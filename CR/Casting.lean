@@ -1,0 +1,140 @@
+/-!
+# CR 601-602, 106, 117.1a, 307.1 — Casting: timing, cost, payment
+
+* 117.1a/307.1  a sorcery-speed spell (sorcery, creature, artifact, ... without flash)
+          can be cast only during its controller's main phase, when the stack is empty;
+          instants (and flash) any time the player has priority
+* 601.2f  total cost = mana cost + additional costs + increases - reductions (generic
+          reductions can't take the generic part below zero, 601.2f)
+* 601.2h  the player pays the total cost; colored requirements need that color,
+          generic can be paid with any mana (106.1, 107.4)
+* 727/601.2 (illegal action) if a cost can't be paid the whole cast is reversed: the
+          game returns to the moment before it began
+-/
+
+namespace CR
+
+structure Mana where
+  w : Nat := 0
+  u : Nat := 0
+  b : Nat := 0
+  r : Nat := 0
+  g : Nat := 0
+  c : Nat := 0
+deriving DecidableEq, Repr
+
+def Mana.total (m : Mana) : Nat := m.w + m.u + m.b + m.r + m.g + m.c
+
+structure Cost where
+  colored : Mana          -- specific symbols ({C} counts as colorless-specific)
+  generic : Nat
+
+/-- 601.2f: increases add generic, reductions remove generic but not below zero -/
+def totalCost (base : Cost) (incr reduce : Nat) : Cost :=
+  { base with generic := base.generic + incr - reduce }
+
+/-- pay `n` generic from amounts in order, each as far as it goes -/
+def spend : Nat → List Nat → List Nat
+  | _, [] => []
+  | n, x :: xs => (x - min n x) :: spend (n - min n x) xs
+
+def ofList : List Nat → Mana
+  | [c, w, u, b, r, g] => { w, u, b, r, g, c }
+  | _ => {}
+
+theorem spend_sum : ∀ (xs : List Nat) (n : Nat), n ≤ xs.sum → (spend n xs).sum + n = xs.sum
+  | [], n, h => by simp at h; simp [spend, h]
+  | x :: xs, n, h => by
+    simp only [spend, List.sum_cons] at *
+    have := spend_sum xs (n - min n x) (by omega)
+    omega
+
+theorem spend_len : ∀ (xs : List Nat) (n : Nat), (spend n xs).length = xs.length
+  | [], _ => rfl
+  | _ :: xs, n => by simp [spend, spend_len xs]
+
+/-- 601.2h: pay colored symbols exactly, then generic from whatever is left
+(here in a fixed order c, w, u, b, r, g; which mana pays generic is the player's
+choice in the rules and does not change whether payment is possible). -/
+def pay (pool : Mana) (k : Cost) : Option Mana :=
+  if k.colored.w ≤ pool.w ∧ k.colored.u ≤ pool.u ∧ k.colored.b ≤ pool.b ∧ k.colored.r ≤ pool.r ∧
+     k.colored.g ≤ pool.g ∧ k.colored.c ≤ pool.c then
+    let p : Mana := { w := pool.w - k.colored.w, u := pool.u - k.colored.u, b := pool.b - k.colored.b,
+                      r := pool.r - k.colored.r, g := pool.g - k.colored.g, c := pool.c - k.colored.c }
+    if k.generic ≤ p.total then some (ofList (spend k.generic [p.c, p.w, p.u, p.b, p.r, p.g]))
+    else none
+  else none
+
+/-- 117.1a/307.1 timing -/
+def mayCast (sorcerySpeed mainPhase ownTurn stackEmpty : Bool) : Bool :=
+  !sorcerySpeed || (mainPhase && ownTurn && stackEmpty)
+
+/-! ## Theorems -/
+
+/-- 601.2h: paying spends exactly the total cost — no mana created or lost -/
+theorem pay_conserves (pool : Mana) (k : Cost) (p' : Mana) (h : pay pool k = some p') :
+    p'.total + k.colored.total + k.generic = pool.total := by
+  unfold pay at h
+  split at h
+  · next hc =>
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hc
+    dsimp only at h
+    split at h
+    · next hg =>
+      simp only [Option.some.injEq] at h; subst h
+      have hs := spend_sum [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] k.generic (by simp [Mana.total] at hg; simp; omega)
+      generalize hl : spend k.generic _ = l at hs
+      have hlen := spend_len [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] k.generic
+      rw [hl] at hlen
+      match l, hlen with
+      | [c, w, u, b, r, g], _ => simp [ofList, Mana.total] at hs ⊢; omega
+    · cases h
+  · cases h
+
+/-- 601.2h: payment succeeds exactly when every colored requirement is covered and
+enough mana remains for the generic part -/
+theorem pay_iff (pool : Mana) (k : Cost) :
+    (pay pool k).isSome = true ↔
+      (k.colored.w ≤ pool.w ∧ k.colored.u ≤ pool.u ∧ k.colored.b ≤ pool.b ∧ k.colored.r ≤ pool.r ∧
+       k.colored.g ≤ pool.g ∧ k.colored.c ≤ pool.c) ∧ k.colored.total + k.generic ≤ pool.total := by
+  unfold pay
+  constructor
+  · intro h
+    split at h
+    · next hc =>
+      dsimp only at h
+      split at h
+      · next hg => refine ⟨hc, ?_⟩; obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hc; simp only [Mana.total] at *; omega
+      · simp at h
+    · simp at h
+  · rintro ⟨hc, ht⟩
+    rw [if_pos hc]
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hc
+    dsimp only
+    rw [if_pos (by simp only [Mana.total] at *; omega)]
+    rfl
+
+/-- 601.2f: reductions never push the generic cost below zero (Nat), and reducing never
+raises the cost -/
+theorem reduce_le (base : Cost) (i r : Nat) : (totalCost base i r).generic ≤ base.generic + i := by
+  simp [totalCost]
+
+/-- 307.1: a sorcery-speed spell can't be cast while anything is on the stack -/
+theorem sorcery_needs_empty_stack (m o : Bool) : mayCast true m o false = false := by
+  simp [mayCast]
+
+/-- 117.1a: instants (no sorcery-speed restriction) can always be cast with priority -/
+theorem instant_any_time (m o e : Bool) : mayCast false m o e = true := by
+  simp [mayCast]
+
+/-- 727: an attempt whose cost can't be paid changes nothing -/
+def tryCast {σ : Type} (s : σ) (pool : Mana) (k : Cost) (commit : σ → Mana → σ) : σ :=
+  match pay pool k with
+  | some p => commit s p
+  | none => s
+
+theorem failed_cast_reverts {σ : Type} (s : σ) (pool : Mana) (k : Cost) (commit : σ → Mana → σ)
+    (h : pay pool k = none) : tryCast s pool k commit = s := by
+  simp [tryCast, h]
+
+end CR
