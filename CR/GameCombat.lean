@@ -47,4 +47,25 @@ theorem dmg_comm (s : Nat) (g : Game) (a n b m : Nat) :
     (intro o _; by_cases h1 : o.p.id = a <;> by_cases h2 : o.p.id = b <;>
       by_cases hz : o.zone = .battlefield <;> simp [h1, h2, hz] <;> (try omega) <;> (by_cases hab : b = a <;> simp_all <;> omega))
 
+/-- damage on the object list alone (present + marking only read objects). -/
+def D (os : List GO) (x : Nat × Nat) : List GO := dmgObjs { objs := os, pls := [] } x.1 x.2
+
+theorem dmgObjs_objs (g : Game) (t n : Nat) : dmgObjs g t n = dmgObjs { objs := g.objs, pls := [] } t n := by
+  unfold dmgObjs present; rfl
+
+theorem D_comm (os : List GO) (x y : Nat × Nat) : D (D os x) y = D (D os y) x := by
+  have h := dmg_comm 0 { objs := os, pls := [] } x.1 x.2 y.1 y.2
+  rw [prim_dmg_objs, prim_dmg_objs, dmgObjs_objs, dmgObjs_objs (prim 0 _ (.dmg y.1 y.2))] at h
+  rw [prim_dmg_objs, prim_dmg_objs] at h
+  exact h
+
+/-- 510.2: a whole list of combat damage, in ANY order, gives the same board. -/
+theorem combat_any_order (os : List GO) (l1 l2 : List (Nat × Nat)) (hp : l1.Perm l2) :
+    l1.foldl D os = l2.foldl D os :=
+  hp.foldl_eq' (fun x _ y _ z => D_comm z x y) os
+
+/-- D is exactly what the spec's damage primitive does to the objects. -/
+theorem prim_is_D (s : Nat) (g : Game) (t n : Nat) : (prim s g (.dmg t n)).objs = D g.objs (t, n) := by
+  rw [prim_dmg_objs, dmgObjs_objs]; rfl
+
 end CR.Gm

@@ -45,7 +45,7 @@ Step 1: random-game runner ON the executable Lean spec (synthetic cards, random 
 Step 1 running 12-05 16:5x: sim/Sim.lean, 1000 games x 200 steps = 13,319 zone events in 14 s, 0 join violations. Mutation check (fresh off by one) -> 124 I1 violations caught, so the checker bites. Next: richer synthetic cards (damage spells, counters, auras, tokens dying), turn steps, more invariants.
 21. GameEff.lean  effect primitives (damage, counters, life) with events; gone target / zero = no-op; effects never move/create objects   DONE 12-05; sim uses them (300 games 0 violations)
 22. GameTarget.lean 601.2c targets at cast (illegal = no cast), 608.2b fizzle to graveyard, fizzle touches nothing else   DONE 12-05; sim casts with targets
-23. GameCombat.lean 510.2 simultaneity: any two damage instructions commute on the board (dmg_comm)   DONE 12-05 (next: lift to permutations; combat step wiring)
+23. GameCombat.lean 510.2 simultaneity: any two damage instructions commute on the board (dmg_comm)   DONE 12-05 + combat_any_order: any permutation of a damage list gives the same board; prim_is_D links to the spec primitive (next: combat step wiring)
 
 ## Engine accuracy route (discussed with user 12-05 16:5x)
 Recommended: a FAST Lean spec (arrays, in-place updates) proved equal to the slow spec in Lean; compiled to ARM64 by our own IR->ARM64 back end (SLIM-LEAN stage 4). Differential game checks run alongside as a check on the compiler. Full proof of hand-written ARM64 = CompCert-scale, not now.
