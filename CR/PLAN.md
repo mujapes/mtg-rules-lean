@@ -27,8 +27,9 @@ ARM64 engine is built on top and checked against the executable Lean spec on sam
 Fill holes from judge material FIRST: Gatherer/WotC rulings (~/mtg/rules/rulings_core_uniq.jsonl,
 extra/rulings_text.txt), MTR (extra/mtr.txt), Commander rules, judge docs. Own judgement only
 when none covers it. Each HOLES-FILLED.md entry names its source.
-12. SBA.lean      704.5a-c,f-k,m,n,p,q,s (todo d,e need all zones; r counter caps) concrete SBAs as SBASys: termination, settled, legend uniqueness   DONE 12-05
+12. SBA.lean      704.5a-c,f-k,m,n,p,q,s (d,e in Game.lean; todo r counter caps) concrete SBAs as SBASys: termination, settled, legend uniqueness   DONE 12-05
 13. Untap.lean    502.1/502.3 untap step, phasing alternation, 500.5 mana empties   DONE 12-05
 
 ## Public mirror
 https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged copy ~/pub/mtg-rules-lean: CR/ + legacy rule proofs (no card files). Sync after new CR files.
+14. Game.lean     one state for all zones; 704.5d/e + SBA moves to graveyard; termination over all states   DONE 12-05 (next: 400.7 ids, triggers from these moves)

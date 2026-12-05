@@ -14,3 +14,5 @@ Block.olean: Declare.olean
 clean:
 	rm -f *.olean *.ilean *.log
 .PHONY: all clean
+Game.olean: SBA.olean Zones.olean
+SBA.olean: Window.olean
