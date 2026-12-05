@@ -32,7 +32,7 @@ def rules (extra : List (BC × Nat) → Bool) (reqs : List (List (BC × Nat) →
 
 /-- Every pair in a legal block uses an eligible blocker and a real attacker (509.1a). -/
 theorem legal_eligible (dp : Nat) (bs : List BC) (atk : List Nat) extra reqs D
-    (h : legal (rules extra reqs) (eligible dp bs atk) D = true) :
+    (h : CR.Decl.legal (rules extra reqs) (eligible dp bs atk) D = true) :
     ∀ p ∈ D, canBlock dp p.1 = true ∧ p.1 ∈ bs ∧ p.2 ∈ atk := by
   intro p hp
   have := legal_sub _ _ D h p hp
@@ -42,16 +42,16 @@ theorem legal_eligible (dp : Nat) (bs : List BC) (atk : List Nat) extra reqs D
 
 /-- 509.1a: in a legal block, a creature without `multi` blocks at most one attacker. -/
 theorem legal_one_each (dp : Nat) (bs : List BC) (atk : List Nat) extra reqs D
-    (h : legal (rules extra reqs) (eligible dp bs atk) D = true) (p : BC × Nat) (hp : p ∈ D)
+    (h : CR.Decl.legal (rules extra reqs) (eligible dp bs atk) D = true) (p : BC × Nat) (hp : p ∈ D)
     (hm : p.1.multi = false) : (D.filter (·.1 == p.1)).length ≤ 1 := by
-  simp only [legal, rules, Bool.and_eq_true] at h
+  simp only [CR.Decl.legal, rules, Bool.and_eq_true] at h
   have := List.all_eq_true.mp h.1.2.1 p hp
   simp [hm] at this; exact this
 
 /-- No blocks is always a candidate obeying 509.1a, so if the extra restrictions allow
 it, a legal block declaration always exists. -/
 theorem legal_exists (dp : Nat) (bs : List BC) (atk : List Nat) extra reqs (h0 : extra [] = true) :
-    ∃ D, legal (rules extra reqs) (eligible dp bs atk) D = true := by
+    ∃ D, CR.Decl.legal (rules extra reqs) (eligible dp bs atk) D = true := by
   have hn : ∀ l : List (BC × Nat), [] ∈ subs l := by
     intro l; induction l with
     | nil => simp [subs]

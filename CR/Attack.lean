@@ -13,7 +13,7 @@ Theorems: legality is decidable (finite search over subsets), a maximal legal de
 always exists (no attack is always restriction-legal when restrictions allow it), and an
 attack obeying every requirement is legal whenever it obeys restrictions.
 -/
-namespace CR
+namespace CR.Atk
 
 structure Cre where
   id : Nat
@@ -115,4 +115,4 @@ theorem legal_basic (ap : Nat) (r : Rules) (cs A : List Cre) (h : legal ap r cs 
   have hs := subs_sub _ A (of_decide_eq_true h.1.1) c hc
   exact (List.mem_filter.mp hs).2
 
-end CR
+end CR.Atk
