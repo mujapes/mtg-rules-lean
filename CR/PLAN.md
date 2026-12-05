@@ -35,3 +35,4 @@ https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged cop
 14. Game.lean     one state for all zones; 704.5d/e + SBA moves to graveyard; termination over all states   DONE 12-05 (400.7 fresh ids + zone events done; next: triggers read Game.evs)
 15. GameTrig.lean triggers on Game: SBA deaths fire own leaves-battlefield abilities (603.10a), events from run   DONE 12-05 (next: put triggers onto stack via Window on Game)
 16. GameWin.lean  117.5 window on Game: SBA rounds collect triggers, then APNAP to stack; game_window_ready, death_trigger_waits   DONE 12-05 (next: priority/resolve on Game)
+17. GamePrio.lean resolution on Game: pop+effect+window; ready after, rest of stack kept (405.5), empty = no-op   DONE 12-05 (next: hook Priority.pass rounds to resolveTop; casting onto Game)
