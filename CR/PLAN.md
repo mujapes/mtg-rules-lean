@@ -36,3 +36,4 @@ https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged cop
 15. GameTrig.lean triggers on Game: SBA deaths fire own leaves-battlefield abilities (603.10a), events from run   DONE 12-05 (next: put triggers onto stack via Window on Game)
 16. GameWin.lean  117.5 window on Game: SBA rounds collect triggers, then APNAP to stack; game_window_ready, death_trigger_waits   DONE 12-05 (next: priority/resolve on Game)
 17. GamePrio.lean resolution on Game: pop+effect+window; ready after, rest of stack kept (405.5), empty = no-op   DONE 12-05 (next: hook Priority.pass rounds to resolveTop; casting onto Game)
+18. GamePass.lean priority rounds on Game: rotate, resolve->AP priority+ready, step ends only on empty stack, act keeps priority   DONE 12-05 (next: casting 601 onto Game, turn loop on Game)
