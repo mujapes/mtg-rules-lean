@@ -2,3 +2,4 @@
 *.ilean
 *.log
 all/
+sim/out.txt

@@ -39,3 +39,8 @@ https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged cop
 18. GamePass.lean priority rounds on Game: rotate, resolve->AP priority+ready, step ends only on empty stack, act keeps priority   DONE 12-05 (next: casting 601 onto Game, turn loop on Game)
 19. GameCast.lean casting on Game: priority-only, 307.1 timing, hand->stack new object + event, pay conserves, 727 unpaid=unchanged   DONE 12-05 (next: turn loop on Game; spell resolution moves card to bf/gy)
 20. GameSpell.lean 608.3 permanent spell -> battlefield, 608.2n instant/sorcery -> graveyard, new objects + events, old id gone   DONE 12-05
+
+## Simulation alongside rules (user OK 12-05 16:45)
+Step 1: random-game runner ON the executable Lean spec (synthetic cards, random choices; checks totality: no stuck/undefined states, invariants hold every step). Est. 2-3 h build, then cheap runs (niced / VPS). Step 2 later: differential vs Forge/XMage/17lands logs (est. a day+ for log translation).
+Step 1 running 12-05 16:5x: sim/Sim.lean, 1000 games x 200 steps = 13,319 zone events in 14 s, 0 join violations. Mutation check (fresh off by one) -> 124 I1 violations caught, so the checker bites. Next: richer synthetic cards (damage spells, counters, auras, tokens dying), turn steps, more invariants.
+21. GameEff.lean  effect primitives (damage, counters, life) with events; gone target / zero = no-op; effects never move/create objects   DONE 12-05; sim uses them (300 games 0 violations)
