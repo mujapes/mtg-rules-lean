@@ -1,4 +1,4 @@
-import CR.GameTarget
+import CR.GameCombatStep
 /-!
 # Random-game runner on the executable spec (step 1 of simulation, 12-05)
 
@@ -85,6 +85,16 @@ def run1 (seed steps : Nat) : List String × Nat := Id.run do
       let t' := castT cost sorc legalT (r / 4096 % 2 == 0) { c := c, tg := tg } pl o.p.id tgt
       c := t'.c; tg := t'.tg
       bad := bad ++ inv c false
+    else if r / 16 % 5 == 1 then
+      -- a combat damage step: each creature of the active player hits a random target (spec damageStep), then the 117.5 window
+      let g := c.ps.s.g
+      let atk := g.objs.filter (fun o => o.zone == .battlefield && o.p.ctrl == c.ps.active)
+      let bf := g.objs.filter (·.zone == .battlefield)
+      let asg := atk.map fun a => (a.p.id, (if r / 32 % 2 == 0 then Tgt.pl (1 - c.ps.active) else Tgt.obj (bf.getD (a.p.id % (bf.length + 1)) a).p.id), a.p.name + 1)
+      let g' := damageStep g (atk.map (·.p.id)) asg
+      let s' := window (wsys abil) 2 c.ps.active { c.ps.s with g := g' }
+      c := { c with ps := { c.ps with s := s' } }
+      bad := bad ++ inv c true
     else
       let ps' := gpass table abil (eff tg) c.ps
       let resolved := ps'.s.stack.length < before || (before > 0 && ps'.passes == 0 && c.ps.passes + 1 ≥ 2)
