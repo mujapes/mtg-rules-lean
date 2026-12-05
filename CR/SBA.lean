@@ -4,6 +4,8 @@ import CR.Window
 
 * 704.5a life ≤ 0 loses   * 704.5b drew from empty library loses   * 704.5c 10+ poison loses
 * 704.5f toughness ≤ 0 dies   * 704.5g lethal damage dies   * 704.5h deathtouch damage dies
+* 704.5i planeswalker with loyalty 0   * 704.5m Aura attached to nothing, to something gone,
+         or to something illegal goes to the graveyard
 * 704.5j legend rule: same name + same controller -> all but one go to the graveyard
 * 704.3  all applicable SBAs happen simultaneously, then check again
 Legend rule choice (704.5j "that player chooses"): modelled as keeping the lowest id;
@@ -28,6 +30,11 @@ structure Perm where
   dt : Bool          -- dealt deathtouch damage since last check
   legend : Bool
   name : Nat
+  pw : Bool := false          -- planeswalker
+  loyalty : Nat := 0
+  aura : Bool := false
+  attached : Option Nat := none
+  attachOK : Bool := true     -- what it is attached to satisfies its enchant restriction
 deriving DecidableEq, Repr
 
 structure G where
@@ -38,7 +45,11 @@ def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty ||
 
 def dies (g : G) (o : Perm) : Bool :=
   decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt)) ||
-  (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && decide (o'.id < o.id))
+  (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && decide (o'.id < o.id)) ||
+  (o.pw && o.loyalty == 0) ||                                             -- 704.5i
+  (o.aura && (match o.attached with                                       -- 704.5m
+    | none => true
+    | some t => !o.attachOK || !(g.bf.any fun x => x.id == t)))
 
 def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g)
 
@@ -126,9 +137,10 @@ theorem legend_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : 
     ¬ a.id < b.id := by
   intro hlt
   have := (List.all_eq_true.mp (settled g).2) b hb
-  simp only [dies, Bool.not_eq_true', Bool.or_eq_false_iff, Bool.and_eq_false_iff] at this
-  rcases this.2 with h | h
-  · simp [lb] at h
-  · have := List.any_eq_false.mp h a ha; simp_all
+  have hd : dies (sbaFix sys g) b = true := by
+    unfold dies; have : (sbaFix sys g).bf.any (fun o' => o'.legend && o'.name == b.name && o'.ctrl == b.ctrl && decide (o'.id < b.id)) = true :=
+      List.any_eq_true.mpr ⟨a, ha, by simp [la, hn, hc, hlt]⟩
+    simp [lb, this]
+  simp [hd] at this
 
 end CR.SB
