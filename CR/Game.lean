@@ -30,6 +30,7 @@ structure Game where
   evs  : List Event := []       -- events emitted so far (Events.lean; triggers read them)
   keep : Nat → Nat := fun _ => 0   -- 704.5j player choice (SB.G.keep)
   out : List (Nat × Bool) := []    -- 702.26 phased-out permanents (id, phased out directly?)
+  down : List (Nat × (Int × Int) × Nat) := []  -- 708 face-down: (id, (P/T, keyword bits)) of its face-down profile
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 

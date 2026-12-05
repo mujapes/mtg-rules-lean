@@ -141,3 +141,70 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 104. Phasing.lean 702.26: Game.out status list (direct/indirect), view g hides phased-out (702.26b); phaseOut/phaseIn change no objs/zones/events (702.26d), out_hidden, attached_hidden (702.26g), phase_round_trip   DONE 12-05 (next: untap-step phasing 702.26a, rules read view)
 105. Phasing 702.26a untap phasing event: goingOut/comingIn from the pre-event state (simultaneous), phaseEvent_skip (702.26m), in_out_disjoint (no flicker), phaseEvent_objs (702.26d)   DONE 12-05 (next: Untap step calls phaseEvent before untapping; SBA/combat read view)
 106. Phasing withView: any rule step runs on view, phased-out objects re-attached unchanged; hidden_untouched (702.26b for every rule at once), withView_none (no phasing = rule as is)   DONE 12-05
+107. FaceDown.lean 708 (morph/megamorph/disguise/manifest/cloak as one profile rule): Game.down, baseFD, turnDown_idem (708.2b), down_base, up_base, turn_no_event (708.8), up_other   DONE 12-05
+108. CopyVal.lean 707.2-707.9 copiable values (layer 1): copyOnto snapshot; copy_gets, copy_fixed (707.2b), copy_of_copy (707.3+707.9b), copy_other, copy_then_layers   DONE 12-05
+109. Faces.lean 709 split + 712 DFC as one face-view rule: split_offstack (709.4b), fused_both (709.4d), flip_flip, dfc_flip (712.8, 701.27/28), split_cost   DONE 12-05
+110. Range.lean 801 limited range of influence (seat distance on the ring of remaining players): self_in_range (801.2b), dist_symm, big_range_all (= no option), neighbour_in_range (801.2a)   DONE 12-05 (next: gate targeting/attacks by inRange 801.3-801.10)
+111. AttackTgt.lean 508.1b/802.3/801.3/506.2 per-attacker targets (player/planeswalker/battle): one_target_each, only_opponents, attacked_in_range   DONE 12-05 (next: FA carries targets; damage to the chosen target)
+112. AttackTgt: defenders_opp (506.2 every defending player is an opponent)   DONE 12-05
+113. AttackTgt: tgtOf + tgtOf_declared (510.1b unblocked damage goes to the declared target, unique by 508.1b)   DONE 12-05 (next: GameDamage player hit uses tgtOf)
+114. GameAtkTgt.lean entryOKT: 510.1a player damage checked per attacker against its declared target; entryOKT_single (all attack dp => = entryOK), entryOKT_pl   DONE 12-05
+115. GameAtkTgt: entryOKP adds 510.1a damage to attacked planeswalker/battle (unblocked only); entryOKP_players (= entryOKT when only players attacked), blocked_no_obj   DONE 12-05 (next: damage step uses entryOKP; trample over to pw 702.19c)
+116. GameAtkTgt entryOKX: 702.19c trample excess onto the attacked planeswalker/battle; entryOKX_no_trample, trample_pw_not_player   DONE 12-05 (next: assignOf excess slot = player OR attacked obj entries, then damage step uses entryOKX)
+117. GameAtkTgt assignOfX: excess slot = attacked player or planeswalker/battle entries, so Combat.legal (trample lethal-first) governs pw damage too; assignOfX_players (= assignOf)   DONE 12-05 (next: amountsOKX + asgOKX, then dealing step variant)
+118. GameAtkTgt asgOKX: full 510.1 multiplayer assignment check (entries per declared target, trample to pw/battle, amounts via Combat.legal); asgOKX_single (two-player = asgOK, so all old combat theorems carry)   DONE 12-05 (next: dealRX flow step gated by asgOKX)
+119. GameAtkTgt dealX: multiplayer combat damage step; dealX_single (= deal in two-player), dealX_player_target (510.1a per attacker)   DONE 12-05. Multiplayer attack targets chain 111-119 complete.
+120. LibOps.lean 701.22 scry/701.25 surveil/701.29 fateseal/701.17 mill as ONE look-split rule: look_perm (no card made/lost), mill_count (min n size, 701.17b), keep_all, look_zero   DONE 12-05 (next: hook into Game zones; 701.24 shuffle, 701.23 search as same family)
+121. LibOps: 701.24 shuffle (any perm), 701.23 search (found cards have quality, fewer allowed 701.23b); search_quality, search_none, search_shuffle_perm   DONE 12-05
+122. Prolif.lean 701.34a proliferate: no_new_kind, plus_one, unchosen, none_id, mono   DONE 12-05 (next: kinds that interact via 122.3 +1/-1 annihilation handled by SBA already)
+123. Fight.lean 701.14: fight_gone (14b), fight_self (14c 2x power), fight_symm, fight_sources   DONE 12-05 (next: feed fight events into DmgResult.dealDmg so deathtouch/lifelink/infect apply)
+124. FightG.lean fight on Game through 120.3 results (LKI: both sources read before), fightG_gone (701.14b), fightG_zero   DONE 12-05
+125. Double.lean 701.10/701.11 double/triple as delta (m-1)*x modification read at resolution: mult_result, double_neg (10c), double_double (=4x), triple_double (=6x)   DONE 12-05
+126. Exchange.lean 701.12 exchange (control, life, numbers) as swap with all-or-nothing gate: not_can (12a), swap_a/b, swap_same (12b), swap_swap, lifeDelta_sum (12c events)   DONE 12-05 (zones 12d-f, text 12h not yet)
+127. Goad.lean 701.15 goad as 508.1d requirements: goad_again (15d), attack_beats_stay, nongoader_max (attack a non-goader = max obeyed), obeyed_le   DONE 12-05 (duration 15a = GameDuration 'until your next turn'; next: 508.1d max-requirements check over a whole declaration)
+128. Require.lean 508.1d/509.1c max-requirements over ANY declaration type: maxOK, all_if_possible, ok_legal (restrictions win), no_reqs   DONE 12-05 (next: Goad.obeyed + 'attacks each combat' as reqs on legalDecl)
+129. GoadReq.lean goad as data for Require: goadReqs_count (= Goad.obeyed), goad_must (if a non-goader can legally be attacked, the goaded creature must attack such a player, 701.15b+508.1d)   DONE 12-05
+130. Regen.lean 701.19 regenerate as destroy replacement (one-use shields 19a, static 19b, can't-be-regenerated 19c, cleanup expiry 514.2): regen_survives, regen_effects, shield_used, no_regen_dies, no_shield_dies, cleanup_then_dies   DONE 12-05 (next: hook into GameReplace / SBA 704.5g lethal-damage destroy)
+131. RegenSBA.lean 704.5f is graveyard not destroy (zero_tough_no_regen), 704.5g/h destroy goes through regen shields (lethal_shield_saves), out_matches (same deaths as SB.dies)   DONE 12-05
+132. Vote.lean 701.38 vote: order from specified player (order_first, order_length), multiple votes contiguous (701.38d ballot), ballot_length, one_each, tally   DONE 12-05
+133. CtrActs.lean 701.37 monstrosity / 701.46 adapt / 701.39 bolster: monstrosity_once, adapt_once, adapt_again, bolster_least, bolster_none   DONE 12-05. LESSON: '-1/-1' inside a Lean comment opens a nested comment (/-).
+134. Explore.lean 701.44 explore (explore_land, explore_nonland_counter, explore_cards conservation; empty library -> counter) + 701.50 connive counters (connive_le, connive_lands)   DONE 12-05
+135. Dig.lean 702.85 cascade / 701.57 discover as one exile-until-hit rule: dig_misses, dig_hit, dig_split (all cards accounted), dig_none (no hit = whole library)   DONE 12-05 (next: bottom random order = LibOps.shuffleOK on misses; cast-free via CastFrom)
+136. Dig finishOK: misses (+unused hit) to bottom in random order via LibOps.shuffleOK; finish_perm (library keeps exactly its cards)   DONE 12-05
+137. Exert.lean 701.43: exert_twice (43b), exert_offbf (43c), exerted_stays_tapped, untaps_after (one untap step only), twice_same_expiry   DONE 12-05 (43d optional attack cost -> 508.1g later)
+138. Amass.lean 701.47: amass_empty (0/0 token + N counters), amass_no_token, amass_chosen (type added once, +N)   DONE 12-05
+139. Populate.lean 701.36 populate (populate_copy only creature tokens you control, populate_none) + 701.35 detain (detain_stops, detain_twice)   DONE 12-05
+140. Populate: detainP with detaining player, canAct (attack/block/activate), turnBegins; detainP_stops, freed_next_turn (701.35a duration)   DONE 12-05
+141. Clash.lean 701.30: wins (strictly higher MV than all others), empty_loses, tie_no_win, not_both, beats_empty   DONE 12-05 (top/bottom choice = LibOps look with n=1)
+142. Evidence.lean 701.59 collect evidence: possible_whole, total_le (any distinct subset of gy sums ≤ whole), impossible (gy total < N => can't), zero_free; psum (Perm preserves Nat sum, no Mathlib)   DONE 12-05. Clash empty-library hole logged in HOLES-FILLED.md
+143. Suspect.lean 701.60: suspect_idem (60d), suspected_menace (60c), leave_clears (60a), copy_not_suspected (60b), loses_all_keeps_flag   DONE 12-05
+144. Forage.lean 701.61 forage (forage_impossible: <3 gy cards and no Food => can't, via Evid.total_le) + 701.63 endure (endure_zero 63b)   DONE 12-05. CHECK: no sorry in tree.
+145. Venture.lean 701.49/309 venture: start_top (49a), follows_arrow (49b), bottom_completes (49c, 309.7), completed_mono   DONE 12-05 (49d quality variant = pick constraint; room abilities = triggers 309.4c later)
+146. Ring.lean 701.54 the Ring tempts you: tempt_counts (54d even if no creature), new_bearer, bearer_yours (always your creature), abilities_cap (4 max), lost_clears (control change)   DONE 12-05
+147. TimeTravel.lean 701.56: no_counter_untouched, at_most_one, to_zero   DONE 12-05
+148. Suspend.lean 702.62: after_eq, fires_nth (cast trigger on exactly N-th upkeep), not_before, travel_fires (701.56 removing last counter also fires)   DONE 12-05
+149. CumUp.lean 702.24 cumulative upkeep: cost_grows, decline_sacrifices, run_total (k paid upkeeps from a counters = k(2a+k+1)/2)   DONE 12-05
+150. Fading.lean 702.32 fading vs 702.63 vanishing: fade_alive, fade_dies (sacrificed upkeep N+1), van_alive, van_dies (sacrificed upkeep N), van_zero_forever, iter_succ'   DONE 12-05
+151. Evolve.lean 702.100 evolve with 603.4 intervening if: same_size_no, grown_no, at_most_one, power_only   DONE 12-05
+152. IntervIf.lean 603.4 intervening-if as one generic rule over any state: false_at_event_never, false_at_res_nothing, self_limiting, stable   DONE 12-05 (next: Triggers/GameTrig carry an optional cond checked at trigger + resolution; Evolve becomes data)
+153. GameIIf.lean 603.4 on Game: firesC (condition read on the look-back state), firesC_true (= fires, old theorems carry), firesC_sub, firesC_false   DONE 12-05 (resolution side = IIf.resolve)
+154. Delayed.lean 603.7 delayed triggers: oneshot_once (7b once even for simultaneous events, then gone), lasting_each (duration: one per event, stays), no_match, fired_ctl (7d-g source/controller fixed)   DONE 12-05 (7c zone check = Leave/LKI; 7a only future events = created after)
+155. StateTrig.lean 603.8 state triggers: no_double, fires_when_free, at_most_once (never re-triggers while pending, over any state sequence)   DONE 12-05
+156. BlockTrig.lean 702.23 rampage / 702.25 flanking / 702.45 bushido: rampage_one, rampage_more (+N per extra blocker), flank_immune, flank_stacks, bushido_split (instances add)   DONE 12-05
+157. Exalted.lean 702.83 exalted + 506.5 attacks alone: two_attackers_none, alone_gets_all, bonus_split (instances add)   DONE 12-05
+157b. Undying.lean 702.93 undying + 702.79 persist as one rule: returns_once, returned_counter, annihilation_resets (704.5q removing the counter lets it return again)   DONE 12-05
+158. Storm.lean 702.40 storm / 702.69 gravestorm as copy-N: first_none, nth_spell, copies_not_counted (707.10 copies don't add), cast_counts   DONE 12-05
+159. Temp.lean dash/blitz/evoke/unearth as one temporary-permanent rule (fate + leave replacement): unearth_always_exiled, unearth_bounce, dash_keeps, blitz_keeps, gone_after   DONE 12-05
+160. Embalm.lean 702.128 embalm / 702.129 eternalize as copy-with-exceptions (707.9b): copy_of_embalmed, eternal_idem, eternal_pt, zombie_added   DONE 12-05 (encore 702.141 / myriad = same token-copy family + delayed sacrifice)
+161. Encore.lean 702.141 encore / 702.116 myriad on AttackTgt: encore_count, encore_targets (only opponents), myriad_not_defender, myriad_count (opps-1)   DONE 12-05
+162. Modular.lean 702.43 modular (LKI count, modular_total) / 702.58 graft (graft_conserves, graft_empty, grafts_conserve)   DONE 12-05
+163. Crew.lean 702.122 crew / 702.171 saddle as Evid's 'distinct subset total ≥ N' rule: crew_impossible, crew_all, crew_zero   DONE 12-05 (same rule now serves collect evidence + crew + saddle)
+164. DayNight.lean 732 day/night check: neither_stays (2c), one_spell_keeps, never_back, to_night_iff (2a), to_day_iff (2b)   DONE 12-05
+165. Monarch.lean 726 monarch: unique, no_hits, hit_steals, miss_keeps, last_wins (simultaneous combat damage: every hit triggers, last resolving decides), none_stays   DONE 12-05 (727 initiative same shape + dungeon Undercity via Venture)
+166. Rad.lean 729 rad counters via LibOps.mill: loss_le, conserve (loss + left = before), no_rad, empty_lib   DONE 12-05
+167. Madness.lean 702.35 madness (madness_never_stuck: ends on stack or gy, never left in exile; no_cast_gy) + 702.94 miracle (second_draw_no, first_draw_ok)   DONE 12-05
+168. SplitSecond.lean 702.61: no_cast, mana_ok, special_ok, free, only_safe (only mana abilities/special actions/pass while on stack)   DONE 12-05 (next: plug allowed into Priority action filter)
+169. PriSS.lean split second in the 117 window: actF_free (= act), actF_blocks_cast, actF_keeps_stack   DONE 12-05
+170. AtkTrig.lean 702.86 annihilator (annihilate_le) / 702.91 battle cry (cry_not_self, cry_others) / 702.121 melee (distinct opponents) / 702.105 dethrone (dethrone_tie, dethrone_most)   DONE 12-05
+171. EntersWith.lean enters-with-counters family 702.44 sunburst (not_cast=0, le_five, one_color) / amplify / devour (devour_zero) / bloodthirst (none) / fabricate / riot   DONE 12-05
+172. Soulbond.lean 702.95: no_self, no_triangle (one partner), unpair_free, partner_free (break frees both)   DONE 12-05. FULL BUILD 23:09: make all exit 0, 130 files, 0 sorry.

@@ -7,7 +7,7 @@
 
 ## Filled
 - Zones.lean: on a zone change the new object's controller resets to its owner (110.2 default). Source: CR 110.2 + 400.7 (not a hole strictly).
-- Events.lean: 0 life change and redundant tap/untap are not events. Source: CR 119.9/119.10 (0 life gain = no event), 120.8 (0 damage); 0 life LOSS not stated in CR, extended by analogy (own judgement, no ruling found locally).
+- Events.lean: 0 life change and redundant tap/untap are not events. Source: CR 119.9/119.10 (0 life gain = no event), 120.8 (0 damage); 0 life LOSS not stated in CR, extended by analogy (own judgement; 12-05 22:3x re-checked all local rulings: none).
 - 514.3a endless cleanup: CR 104.4b (mandatory loop = draw) + MTR 4.4 (lowest iteration count wins, all decline = draw) in Loops.lean. Tie on lowest number: earliest in turn order (own judgement, MTR silent).
 - 704.5j legend rule choice THREADED 12-05: G.keep / Game.keep ranking (any choice expressible: chosen one rank 0); default = lowest id. Source: CR 704.5j.
 - 514.3a DONE 12-05 (GameFlow.again + cleanupActs): cleanup with SBAs/triggers gives priority and repeats. Source: CR 514.3a.
@@ -18,3 +18,8 @@
 First filled as "counters always first"; WRONG. 613.1f puts keyword counters in layer 6 and 613.7c
 timestamps each counter, so ordinary timestamp order decides (a counter placed after the loss
 effect still grants). GameAbil.lean now models each counter as a timestamped layer-6 grant (ctrTs).
+
+701.30 clash with an empty library: CR silent. Filled: reveals nothing, cannot win, any revealed card beats it (Clash.lean). Own call; check rulings.
+
+701.60c suspected + "loses all abilities": modelled as loses-all removing menace/cant-block, flag kept. Real answer depends on timestamps (designation effect vs loses-all); check Murders at Karlov Manor release notes.
+RESOLVED 12-05: WotC ruling 2024-02-02 (MKM suspect cards): "If a suspected creature loses all abilities, it will lose menace and can't block, but it won't stop being suspected." Matches Suspect.lean.
