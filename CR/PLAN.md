@@ -27,7 +27,7 @@ ARM64 engine is built on top and checked against the executable Lean spec on sam
 Fill holes from judge material FIRST: Gatherer/WotC rulings (~/mtg/rules/rulings_core_uniq.jsonl,
 extra/rulings_text.txt), MTR (extra/mtr.txt), Commander rules, judge docs. Own judgement only
 when none covers it. Each HOLES-FILLED.md entry names its source.
-12. SBA.lean      704.5a-c,f-j,m concrete SBAs as SBASys: termination, settled, legend uniqueness   DONE 12-05
+12. SBA.lean      704.5a-c,f-j,m,q concrete SBAs as SBASys: termination, settled, legend uniqueness   DONE 12-05
 13. Untap.lean    502.1/502.3 untap step, phasing alternation, 500.5 mana empties   DONE 12-05
 
 ## Public mirror

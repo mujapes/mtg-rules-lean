@@ -6,6 +6,7 @@ import CR.Window
 * 704.5f toughness ≤ 0 dies   * 704.5g lethal damage dies   * 704.5h deathtouch damage dies
 * 704.5i planeswalker with loyalty 0   * 704.5m Aura attached to nothing, to something gone,
          or to something illegal goes to the graveyard
+* 704.5q plus-one and minus-one counters annihilate (measure counts counters too)
 * 704.5j legend rule: same name + same controller -> all but one go to the graveyard
 * 704.3  all applicable SBAs happen simultaneously, then check again
 Legend rule choice (704.5j "that player chooses"): modelled as keeping the lowest id;
@@ -35,6 +36,8 @@ structure Perm where
   aura : Bool := false
   attached : Option Nat := none
   attachOK : Bool := true     -- what it is attached to satisfies its enchant restriction
+  plus : Nat := 0             -- plus-one counters
+  minus : Nat := 0            -- minus-one counters
 deriving DecidableEq, Repr
 
 structure G where
@@ -51,16 +54,59 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => true
     | some t => !o.attachOK || !(g.bf.any fun x => x.id == t)))
 
-def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g)
+def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
+
+/-- 704.5q: remove N of each, N = the smaller count. -/
+def annihilate (o : Perm) : Perm :=
+  { o with plus := o.plus - min o.plus o.minus, minus := o.minus - min o.plus o.minus }
+
+def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any both
 
 /-- 704.3: everything at once. -/
 def step (g : G) : G :=
   if applies g then
     { pls := g.pls.map fun p => if loses p then { p with lost := true } else p,
-      bf := g.bf.filter fun o => !dies g o }
+      bf := (g.bf.filter fun o => !dies g o).map annihilate }
   else g
 
-def μ (g : G) : Nat := g.bf.length + (g.pls.filter fun p => !p.lost).length
+def w (o : Perm) : Nat := 1 + o.plus + o.minus
+def W (l : List Perm) : Nat := (l.map w).sum
+
+theorem W_filter_le (l : List Perm) (q : Perm → Bool) : W (l.filter q) ≤ W l := by
+  induction l with
+  | nil => simp [W]
+  | cons x xs ih => simp only [List.filter_cons]; split <;> simp_all [W] <;> omega
+
+theorem W_filter_lt (l : List Perm) (q : Perm → Bool) (h : l.any (fun x => !q x) = true) : W (l.filter q) < W l := by
+  induction l with
+  | nil => simp at h
+  | cons x xs ih =>
+    have := W_filter_le xs q
+    simp only [List.filter_cons]; by_cases hx : q x = true
+    · have : xs.any (fun x => !q x) = true := by simp_all
+      have := ih this; simp_all [W, w]
+    · simp [hx, W, w] at *; omega
+
+theorem w_ann (o : Perm) : w (annihilate o) ≤ w o := by simp [w, annihilate]; omega
+theorem w_ann_lt (o : Perm) (h : both o = true) : w (annihilate o) < w o := by
+  simp [both, w, annihilate] at *; omega
+
+theorem W_map_le (l : List Perm) : W (l.map annihilate) ≤ W l := by
+  induction l with
+  | nil => simp [W]
+  | cons x xs ih => have := w_ann x; simp_all [W]; omega
+
+theorem W_map_lt (l : List Perm) (h : l.any both = true) : W (l.map annihilate) < W l := by
+  induction l with
+  | nil => simp at h
+  | cons x xs ih =>
+    have h1 := w_ann x; have h2 := W_map_le xs
+    by_cases hx : both x = true
+    · have := w_ann_lt x hx; simp [W] at *; omega
+    · have : xs.any both = true := by simp_all
+      have := ih this; simp [W] at *; omega
+
+def μ (g : G) : Nat := W g.bf + (g.pls.filter fun p => !p.lost).length
 
 theorem filter_lt {β} (l : List β) (q : β → Bool) (h : l.any (fun x => !q x) = true) :
     (l.filter q).length < l.length := by
@@ -106,10 +152,19 @@ theorem live_lt (ps : List Pl) (h : ps.any loses = true) :
 theorem dec (g : G) (h : applies g = true) : μ (step g) < μ g := by
   unfold μ step; rw [if_pos h]; simp only
   unfold applies at h
-  rcases Bool.or_eq_true _ _ |>.mp h with hp | hb
-  · have := live_lt g.pls hp; have := List.length_filter_le (fun o => !dies g o) g.bf; omega
-  · have := filter_lt g.bf (fun o => !dies g o) (by simpa using hb)
-    have := live_le g.pls; omega
+  have m1 := W_map_le (g.bf.filter fun o => !dies g o)
+  have f1 := W_filter_le g.bf (fun o => !dies g o)
+  have l1 := live_le g.pls
+  rcases Bool.or_eq_true _ _ |>.mp h with h | hc
+  · rcases Bool.or_eq_true _ _ |>.mp h with hp | hb
+    · have := live_lt g.pls hp; omega
+    · have := W_filter_lt g.bf (fun o => !dies g o) (by simpa using hb); omega
+  · by_cases hd : g.bf.any (dies g) = true
+    · have := W_filter_lt g.bf (fun o => !dies g o) (by simpa using hd); omega
+    · obtain ⟨o, ho, hb'⟩ := List.any_eq_true.mp hc
+      have hk : (g.bf.filter fun o => !dies g o).any both = true :=
+        List.any_eq_true.mpr ⟨o, List.mem_filter.mpr ⟨ho, by simp at hd; simp [hd o ho]⟩, hb'⟩
+      have := W_map_lt _ hk; omega
 
 def sys : SBASys G where
   sba := step
@@ -127,8 +182,8 @@ theorem settled (g : G) :
   simp only [sys, applies, Bool.or_eq_false_iff] at this
   simp only [List.all_eq_true, Bool.not_eq_true']
   constructor
-  · intro p hp; simpa using List.any_eq_false.mp this.1 p hp
-  · intro o ho; simpa [sys] using List.any_eq_false.mp this.2 o ho
+  · intro p hp; simpa using List.any_eq_false.mp this.1.1 p hp
+  · intro o ho; simpa [sys] using List.any_eq_false.mp this.1.2 o ho
 
 /-- 704.5j: after the loop, one player controls at most one legend of each name
 (any two distinct ones would make the higher id die). -/
@@ -142,5 +197,11 @@ theorem legend_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : 
       List.any_eq_true.mpr ⟨a, ha, by simp [la, hn, hc, hlt]⟩
     simp [lb, this]
   simp [hd] at this
+
+/-- 704.5q: after the loop no permanent has both plus and minus counters. -/
+theorem counters_settled (g : G) : ∀ o ∈ (sbaFix sys g).bf, both o = false := by
+  have := sbaFix_done sys g
+  simp only [sys, applies, Bool.or_eq_false_iff] at this
+  intro o ho; simpa using List.any_eq_false.mp this.2 o ho
 
 end CR.SB
