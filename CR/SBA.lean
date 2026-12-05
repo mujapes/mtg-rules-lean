@@ -9,6 +9,7 @@ import CR.Window
 * 704.5q plus-one and minus-one counters annihilate (measure counts counters too)
 * 704.5n/p Equipment on illegal permanent, creature/battle attached: unattach (stays)
 * 704.5k world rule: all worlds except the newest go; a tie for newest = all tied go
+* 704.5s Saga at or past its final chapter, no chapter ability pending: sacrificed
 * 704.5j legend rule: same name + same controller -> all but one go to the graveyard
 * 704.3  all applicable SBAs happen simultaneously, then check again
 Legend rule choice (704.5j "that player chooses"): modelled as keeping the lowest id;
@@ -40,6 +41,9 @@ structure Perm where
   attachOK : Bool := true     -- what it is attached to satisfies its enchant restriction
   creatureOrBattle : Bool := false
   worldTs : Option Nat := none   -- has had the world supertype since this time
+  sagaFinal : Option Nat := none   -- Saga with chapter abilities: final chapter number
+  lore : Nat := 0
+  chapterPending : Bool := false   -- source of a chapter ability that triggered and has not left the stack
   plus : Nat := 0             -- plus-one counters
   minus : Nat := 0            -- minus-one counters
 deriving DecidableEq, Repr
@@ -56,6 +60,9 @@ def dies (g : G) (o : Perm) : Bool :=
   (match o.worldTs with                                                  -- 704.5k
     | none => false
     | some t => g.bf.any fun x => x.id != o.id && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||
+  (match o.sagaFinal with                                                -- 704.5s
+    | none => false
+    | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.aura && (match o.attached with                                       -- 704.5m
     | none => true
