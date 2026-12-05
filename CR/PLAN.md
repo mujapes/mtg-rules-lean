@@ -84,3 +84,20 @@ COVERAGE 12-05 18:2x: 134/3182 rules cited directly (4%), 336 counting sub-rules
 50. GameCounter.lean 701.6 counter on WG: counter_gone, counter_keeps_rest, counter_absent, counter_count, counter_pend   DONE 12-05 (next: wardResolve -> counter on WG; moves through replacement loop)
 51. wardW = counter on WG when unpaid; wardW_agrees with GameProtect.wardResolve   DONE 12-05
 52. GameMoveR.lean moves through replacement (Mv proposal): moveR_plain, moveR_prevented, moveR_result (instead), destroyR_nil, destroyR_indestr   DONE 12-05. LESSON: untyped def binders (pick rs) made Lean grind >3 min before erroring; always type def params.
+53. Event.created + GameToken.lean 701.7a create: create_new (fresh id + event), create_keeps, createN_count, createN_fresh   DONE 12-05 (next: ETB triggers read .created; tap/untap 701.26 actions)
+54. 603.6a ETB patterns in GameToken: entersSelf / entersAny cover zone-in and .created (etb_token, etb_card, etb_not_leave)   DONE 12-05
+55. GameTap.lean 701.26 tap/untap actions: tap_same (no change, no event), tap_event, tap_ids, tap_gone   DONE 12-05
+56. Commander.lean 903.8 tax (tax_first, tax_step, cmdCost via totalCost), 903.10a/704.6c ledger (noncombat_ignored, record_mono, loses_stays, separate_commanders)   DONE 12-05 (next: command zone in Zone, 903.9a SBA return, 903.9b replacement exempt from 614.5)
+57. Zone.command (408) added, nothing broke; 903.9b cmdDest (idempotent = may apply repeatedly, cmdDest_idem; gy/exile untouched), 903.9a sbaReturnOK on zone events   DONE 12-05 (next: wire cmdDest into GameMoveR destinations, commander cast from command zone with tax in GameCast)
+58. castCmd: commander cast from command zone on Game with taxed cost (castCmd_priority, castCmd_unpaid, castCmd_counts, cmdCost_generic = base + 2k)   DONE 12-05
+59. moveRC: 903.9b applied after the 616 loop on Game moves (moveRC_plain = GameMoveR for non-commanders, moveRC_never_hand)   DONE 12-05
+60. GO.owner (108.3) + Leave.lean 800.4a leaving player: leave_no_owned, leave_no_control, leave_others   DONE 12-05 (next: priority skips players who left, 800.4a last sentence; 104.2a last player standing wins)
+61. Leave.lean: nextIn (priority/turn order skips players who left; nextIn_in), winner = only player left (104.2a; winner_is_in, winner_alone)   DONE 12-05
+COVERAGE 12-05 19:1x: 194/3182 cited directly (6.1%, was 134), 422 counting sub-rules (13.3%, was 336)
+62. Event.cast (601.2i) + GameCastEv.lean: castE emits it; youCast pattern family; prowess 702.108a (prowess_fires, prowess_creature_quiet, youCast_opponent_quiet, castE_none)   DONE 12-05
+63. GameDuration.lean durations (eot/static/forever), cleanupD = 514.2 damage + eot effects end + P/T refresh (endEot_none, endEot_keeps, endEot_idem, eot_gone_after_cleanup)   DONE 12-05 (next: put cleanupD into the flow's cleanup step)
+64. tickD: turn loop with effect durations (tickD_other = tick outside cleanup, tickD_cleanup_eot, tickD_pos)   DONE 12-05. NOTE: memory guard killed 2 Lean runs 19:0x-19:1x (free ~1 GB); just rerun.
+65. GameFlashback.lean 702.34: castFb from graveyard with flashback cost (fb_needs_keyword, fb_needs_priority), fbDest exile-instead on stack exits (fb_exiled, fbDest_idem, fbDest_plain)   DONE 12-05 (next: generic cast-from-zone permission family: 702.34 flashback, 702.81? retrace, escape, 903.8 commander share one castFrom)
+66. CastFrom.lean 601.3 general cast from any zone with permission/cost (castFrom_forbidden, castFrom_priority, castFrom_unpaid, castFrom_one, toStackFrom_event, gyToStack_general)   DONE 12-05 20:3x (59 files ok). Makefile now includes generated prof/deps.mk for per-file builds when memory is tight.
+67. cast_general: GameCast.cast = castFrom with permission (hand -> mana cost); findHand_general, findIn_zone   DONE 12-05
+68. castFb_general + castCmd_general: flashback and commander casts ARE castFrom with their permission data. BUG FIXED: castCmd used toStack (event said from HAND); now toStackFrom (event names the command zone). findIn/toStackFrom moved to Commander.lean.   DONE 12-05

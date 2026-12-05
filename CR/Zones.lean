@@ -1,7 +1,7 @@
 /-!
 # CR 400 — Zones, objects, and zone-change events
 
-* 400.1  zones: library, hand, battlefield, graveyard, stack, exile (command omitted)
+* 400.1  zones: library, hand, battlefield, graveyard, stack, exile, command (408)
 * 400.7  an object that moves from one zone to another becomes a new object with no
          memory of or relation to its previous existence (exceptions 400.7a-m are
          *look-back* rules handled by triggers/resolution, not by keeping the object)
@@ -13,7 +13,7 @@ The state keeps objects in a list with a fresh-id counter. Every move emits an e
 namespace CR
 
 inductive Zone where
-  | library | hand | battlefield | graveyard | stack | exile
+  | library | hand | battlefield | graveyard | stack | exile | command   -- 408 command zone
 deriving DecidableEq, Repr
 
 structure Obj where

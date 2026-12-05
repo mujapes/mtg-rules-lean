@@ -26,6 +26,8 @@ inductive Event where
   | tap     (o : Nat) (on : Bool)             -- 701.26
   | ctr     (o : Nat) (d : Int)               -- 122.1 (d ≠ 0)
   | target  (sid tgt ctl : Nat)               -- 115.10: stack object `sid` (controlled by `ctl`) targets `tgt`
+  | created (o : Nat)                         -- 111.1/701.7a: a token is created on the battlefield
+  | cast    (sid name ctl : Nat)              -- 601.2i: spell `sid` (card `name`) cast by `ctl`
 deriving DecidableEq, Repr
 
 def setLife (g : GS) (p : Nat) (d : Int) : GS :=

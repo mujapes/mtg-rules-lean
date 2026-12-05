@@ -20,6 +20,7 @@ structure GO where
   zone  : Zone
   token : Bool := false
   copy  : Bool := false      -- a copy of a spell (or of a card), 704.5e
+  owner : Nat := 0           -- 108.3 owner (800.4a); control is p.ctrl
   p     : Perm
 
 structure Game where
