@@ -8,6 +8,7 @@ import CR.Window
          or to something illegal goes to the graveyard
 * 704.5q plus-one and minus-one counters annihilate (measure counts counters too)
 * 704.5n/p Equipment on illegal permanent, creature/battle attached: unattach (stays)
+* 704.5k world rule: all worlds except the newest go; a tie for newest = all tied go
 * 704.5j legend rule: same name + same controller -> all but one go to the graveyard
 * 704.3  all applicable SBAs happen simultaneously, then check again
 Legend rule choice (704.5j "that player chooses"): modelled as keeping the lowest id;
@@ -38,6 +39,7 @@ structure Perm where
   attached : Option Nat := none
   attachOK : Bool := true     -- what it is attached to satisfies its enchant restriction
   creatureOrBattle : Bool := false
+  worldTs : Option Nat := none   -- has had the world supertype since this time
   plus : Nat := 0             -- plus-one counters
   minus : Nat := 0            -- minus-one counters
 deriving DecidableEq, Repr
@@ -51,6 +53,9 @@ def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty ||
 def dies (g : G) (o : Perm) : Bool :=
   decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt)) ||
   (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && decide (o'.id < o.id)) ||
+  (match o.worldTs with                                                  -- 704.5k
+    | none => false
+    | some t => g.bf.any fun x => x.id != o.id && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.aura && (match o.attached with                                       -- 704.5m
     | none => true
@@ -233,5 +238,24 @@ theorem attach_settled (g : G) : ∀ o ∈ (sbaFix sys g).bf, unatt (sbaFix sys 
   have := sbaFix_done sys g
   simp only [sys, applies, Bool.or_eq_false_iff] at this
   intro o ho; have := List.any_eq_false.mp this.2 o ho; simp only [chg, Bool.or_eq_true, not_or, Bool.not_eq_true] at this; exact this.2
+
+/-- 704.5k: after the loop at most one world permanent remains. -/
+theorem world_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : b ∈ (sbaFix sys g).bf)
+    (hne : a.id ≠ b.id) (ta tb : Nat) (wa : a.worldTs = some ta) (wb : b.worldTs = some tb) : False := by
+  have da := (List.all_eq_true.mp (settled g).2) a ha
+  have db := (List.all_eq_true.mp (settled g).2) b hb
+  rcases Nat.le_total ta tb with h | h
+  · have : dies (sbaFix sys g) a = true := by
+      unfold dies; rw [wa]; simp only
+      have : (sbaFix sys g).bf.any (fun x => x.id != a.id && (match x.worldTs with | some u => decide (ta ≤ u) | none => false)) = true :=
+        List.any_eq_true.mpr ⟨b, hb, by simp [wb, h, Ne.symm hne]⟩
+      simp [this]
+    simp [this] at da
+  · have : dies (sbaFix sys g) b = true := by
+      unfold dies; rw [wb]; simp only
+      have : (sbaFix sys g).bf.any (fun x => x.id != b.id && (match x.worldTs with | some u => decide (tb ≤ u) | none => false)) = true :=
+        List.any_eq_true.mpr ⟨a, ha, by simp [wa, h, hne]⟩
+      simp [this]
+    simp [this] at db
 
 end CR.SB
