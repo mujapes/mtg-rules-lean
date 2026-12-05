@@ -53,3 +53,4 @@ Recommended: a FAST Lean spec (arrays, in-place updates) proved equal to the slo
 
 ARM64 formal model for a proved Lean->ARM64 back end: github.com/opencompl/sail-arm-lean (Arm v9.4-a semantics generated from the official ASL via Sail, Lean backend WIP, updated 2025-11-25); Sail Lean backend in rems-project/sail src/sail_lean_backend. Verified 12-05.
 25. GameLayers.lean 613 on Game: P/T computed from base + layered effects (refresh), idempotent, keeps ids, SBA reads layered toughness   DONE 12-05
+26. GameReplace.lean 614-616 joined: every effect instruction passes the replacement loop; none applicable = unchanged; prevented = no change; never moves objects   DONE 12-05
