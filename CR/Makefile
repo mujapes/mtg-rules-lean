@@ -16,3 +16,4 @@ clean:
 .PHONY: all clean
 Game.olean: SBA.olean Zones.olean
 SBA.olean: Window.olean
+Game.olean: Events.olean

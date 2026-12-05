@@ -1,5 +1,5 @@
 import CR.SBA
-import CR.Zones
+import CR.Events
 /-!
 # One game state for all zones — state-based actions across zones
 
@@ -11,8 +11,7 @@ Adds what needed all zones:
   (zone change; a token that moves there then ceases at the next check)
 Termination over ALL game states: measure = 2·(battlefield weight) + objects about to
 cease + players still in the game.
-Simplification noted in HOLES-FILLED.md: the moved object keeps its id here (400.7 new
-identity is Zones.move; joining them is the next step).
+400.7: a moved object gets a fresh id and a zone event is emitted (run_fresh).
 -/
 namespace CR.Gm
 open CR.SB
@@ -26,6 +25,8 @@ structure GO where
 structure Game where
   objs : List GO
   pls  : List Pl
+  fresh : Nat := 0              -- 400.7: next new object id
+  evs  : List Event := []       -- events emitted so far (Events.lean; triggers read them)
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
@@ -44,10 +45,23 @@ def act (V : G) (o : GO) : Option GO :=
 
 def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any ceases
 
+/-- apply `act` to every object; a zone change makes a NEW object with a fresh id
+(400.7) and emits a zone event (603.6a). -/
+def run (V : G) : Nat → List GO → List GO × List Event × Nat
+  | f, [] => ([], [], f)
+  | f, o :: os => match act V o with
+    | none => run V f os
+    | some o' =>
+      if o'.zone = o.zone then let r := run V f os; (o' :: r.1, r.2.1, r.2.2)
+      else
+        let r := run V (f+1) os
+        ({ o' with p := { o'.p with id := f } } :: r.1, .zone o.p.id f o.zone o'.zone :: r.2.1, r.2.2)
+
 def step (g : Game) : Game :=
   if applies g then
+    let r := run (bfView g) g.fresh g.objs
     { pls := g.pls.map (fun p => if loses p then { p with lost := true } else p),
-      objs := g.objs.filterMap (act (bfView g)) }
+      objs := r.1, fresh := r.2.2, evs := g.evs ++ r.2.1 }
   else g
 
 /-! ## measure -/
@@ -118,8 +132,22 @@ theorem M_lt (V : G) : ∀ l : List GO,
       | none => simp [ha, mo] at h1; simp [M] at *; omega
       | some o' => simp [ha, mo] at h1; simp [M] at *; omega
 
+theorem m_id (o : GO) (i : Nat) : m { o with p := { o.p with id := i } } = m o := by
+  simp [m, onBf, ceases, w]
+
+theorem M_run (V : G) : ∀ (f : Nat) (l : List GO), M (run V f l).1 = M (l.filterMap (act V))
+  | _, [] => by simp [run]
+  | f, o :: os => by
+    simp only [run, List.filterMap_cons]
+    cases act V o with
+    | none => exact M_run V f os
+    | some o' =>
+      simp only; split
+      · simp [M] at *; have := M_run V f os; simp [M] at this; omega
+      · have := M_run V (f+1) os; have := m_id o' f; simp [M] at *; omega
+
 theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
-  unfold μ step; rw [if_pos h]; simp only
+  unfold μ step; rw [if_pos h]; simp only; rw [M_run]
   have l1 := live_le g.pls
   have m1 := M_le (bfView g) g.objs
   unfold applies SB.applies at h
@@ -151,5 +179,32 @@ theorem settled (g : Game) :
   refine ⟨?_, this.1⟩
   simp only [List.all_eq_true, Bool.not_eq_true']
   intro o ho; simpa using List.any_eq_false.mp this.2 o ho
+
+/-- the fresh counter only grows. -/
+theorem run_mono (V : G) : ∀ (f : Nat) (l : List GO), f ≤ (run V f l).2.2
+  | _, [] => by simp [run]
+  | f, o :: os => by
+    simp only [run]; cases act V o with
+    | none => exact run_mono V f os
+    | some o' =>
+      simp only; split
+      · simpa using run_mono V f os
+      · have := run_mono V (f+1) os; simp; omega
+
+/-- 400.7: every zone change made by an SBA names a NEW id, never used before
+(between the old counter and the new one). -/
+theorem run_fresh (V : G) : ∀ (f : Nat) (l : List GO) (a n : Nat) (z1 z2 : Zone),
+    Event.zone a n z1 z2 ∈ (run V f l).2.1 → f ≤ n ∧ n < (run V f l).2.2
+  | _, [], _, _, _, _, h => by simp [run] at h
+  | f, o :: os, a, n, z1, z2, h => by
+    simp only [run] at h ⊢; cases ha : act V o with
+    | none => simp only [ha] at h ⊢; exact run_fresh V f os a n z1 z2 h
+    | some o' =>
+      simp only [ha] at h ⊢; split at h
+      · rename_i hz; simp only [hz, if_true]; exact run_fresh V f os a n z1 z2 h
+      · rename_i hz; simp only [hz, if_false]
+        simp only [List.mem_cons] at h; rcases h with h | h
+        · cases h; exact ⟨Nat.le_refl _, Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (run_mono V (f+1) os)⟩
+        · have := run_fresh V (f+1) os a n z1 z2 h; omega
 
 end CR.Gm
