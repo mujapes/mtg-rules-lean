@@ -23,3 +23,5 @@ effect still grants). GameAbil.lean now models each counter as a timestamped lay
 
 701.60c suspected + "loses all abilities": modelled as loses-all removing menace/cant-block, flag kept. Real answer depends on timestamps (designation effect vs loses-all); check Murders at Karlov Manor release notes.
 RESOLVED 12-05: WotC ruling 2024-02-02 (MKM suspect cards): "If a suspected creature loses all abilities, it will lose menace and can't block, but it won't stop being suspected." Matches Suspect.lean.
+
+702.22j + trample attacker blocked by a bander: CR 702.22j says defending player divides "among any number of creatures blocking it". Modelled: no damage to the player (BandDmg.legalBanded). No ruling found locally; old rulings (Mirage era) said trample damage can still go to the player after lethal. CHECK judge material.

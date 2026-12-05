@@ -208,3 +208,27 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 170. AtkTrig.lean 702.86 annihilator (annihilate_le) / 702.91 battle cry (cry_not_self, cry_others) / 702.121 melee (distinct opponents) / 702.105 dethrone (dethrone_tie, dethrone_most)   DONE 12-05
 171. EntersWith.lean enters-with-counters family 702.44 sunburst (not_cast=0, le_five, one_color) / amplify / devour (devour_zero) / bloodthirst (none) / fabricate / riot   DONE 12-05
 172. Soulbond.lean 702.95: no_self, no_triangle (one partner), unpair_free, partner_free (break frees both)   DONE 12-05. FULL BUILD 23:09: make all exit 0, 130 files, 0 sorry.
+173. Merge.lean 731 merged permanents + 702.140 mutate: same_object (731.2c), over_takes_chars / under_keeps_chars (731.2a), keeps_abils (702.140e), token_by_top (731.2d), leaves_all_cards   DONE 12-05
+174. Level.lean 702.87 level up / 711 leveler bands: no_counters (printed section), top_band (open-ended band covers all higher levels)   DONE 12-05 (class 716 = same band shape by class level)
+175. ClassCard.lean 717 class levels: default_one (717.2d), no_skip, step, cumulative (abilities never lost on level up)   DONE 12-05
+176. Adventure.lean 716: adv_exiled (716.3d), no_double_adventure, then_creature, countered_gy   DONE 12-05
+177. Saga.lean 715.2b chapter triggers: split / not_both (each chapter once across additions), remove_none; 702.155a read ahead: read_ahead_skips, read_ahead_chosen, read_ahead_later. NOTE: first draft had read ahead triggering all chapters <= k — WRONG per 702.155a, fixed before commit.   DONE 12-05
+178. Prototype.lean 719: proto_stack_bf (719.3b), proto_gy (719.4), normal_cast   DONE 12-05 (719.3c copy = CopyVal todo)
+179. Meld.lean 701.42/713: token_no, other_pair_no (701.42b,c), mv_sum (713.5c), both_leave (713.8c)   DONE 12-05
+180. FlipCard.lean 710: flip_idem (710.4 one-way), flip_keeps_cost_color (710.1c), off_bf_normal (710.2), leave_forgets, flipped_alt   DONE 12-05
+181. Banding.lean 702.22: one_nonbander (22c), extend_band (22h block spreads to band), extend_keeps, attackerAssigner/blockerAssigner (22j,k defending/active player assigns)   DONE 12-05 (22d same target = AttackTgt constraint; next: feed assigner into GameDamage asgOK)
+182. BandDmg.lean 702.22j: legalBanded (defending player divides freely among blockers), banded_unblocked, banded_superset (non-trample)   DONE 12-05; trample+banding = open hole
+183. Champion.lean 702.72 champion as 607 linked pair: no_choice_sacrificed, illegal_choice_sacrificed, only_linked (607.2a), gone_not_returned (400.7)   DONE 12-05 (hideaway 702.75 / Oblivion-Ring style = same linked-exile shape)
+184. Hideaway.lean 702.75: hide_perm (exiled + new library = old library), from_top   DONE 12-05
+185. Sacrifice.lean 702.110 exploit (exploit_self, exploit_decline) + 702.153 casualty (casualty_small/paid/none)   DONE 12-05
+186. Ascend.lean 702.131: never_lost, nine_not, ten_gets, run_monotone (rest of the game), no_ascend   DONE 12-05
+187. Mentor.lean 702.134 mentor (mentor_not_equal, mentor_fizzles 608.2b) + 702.149 training (alone_no_training, biggest_no_training)   DONE 12-05
+188. Extort.lean 702.112 renown (renown_once) + 702.101 extort (extort_gain, extort_zero_sum 2p)   DONE 12-05 (extort with life-loss replacement: todo)
+189. Afterlife.lean 702.135 afterlife (instances add) + 702.97 scavenge (power, negative=0)   DONE 12-05
+190. Foretell.lean 702.143 foretell (not_same_turn, next_turn_ok, not_opp_turn) + once-per-turn gate for 702.142 boast / 702.57 forecast (second_blocked)   DONE 12-05
+191. Rebound.lean 702.88: hand_exiles, rebound_once (second resolution from exile -> gy), non-hand casts -> gy   DONE 12-05
+192. Cipher.lean 702.99: copy_cant (99a only cards), creature_leaves, card_leaves (99c)   DONE 12-05
+193. Companion.lean 702.139: once (per game), not_revealed, stack_nonempty   DONE 12-05
+194. Partner.lean 702.124: identity_left/right (124c union), all_below (124d per-commander 21), one_reaches   DONE 12-05
+195. Aftermath.lean 702.127: not_from_hand, from_gy, other_half_free, always_exiled (any leave), hand_cast_normal   DONE 12-05 (flashback 702.34 same leave-replacement)
+196. Disturb.lean 702.146: disturb_back (146b), normal_front, disturb_only_gy   DONE 12-05
