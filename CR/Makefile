@@ -25,7 +25,7 @@ GamePass.olean: GamePrio.olean Priority.olean
 GameCast.olean: GamePass.olean Casting.olean
 
 # one-process check of every file (prelude loaded once): `make one`  (~20 s vs ~96 s file by file)
-ORDER := Zones Window Events Layers Depend Priority Triggers Replace Resolve Turn Combat Casting Cleanup Loops Declare Attack Block Strike SBA Untap Game GameTrig GameWin GamePrio GamePass GameCast GameSpell GameEff GameTarget GameCombat GameCombatStep GameLayers GameReplace GameTurn GameTurnMask GameTurnLoop GameFlow GameAttack GameBlock GameDamage GameStrike GameOrder GameLand Evasion GameEvasion GameProtect GameKw GameMove GameCards GameCounter GameMoveR GameToken GameTap Commander Leave GameCastEv GameDuration GameFlashback CastFrom
+ORDER := Zones Window Events Layers Depend Priority Triggers Replace Resolve Turn Combat Casting Cleanup Loops Declare Attack Block Strike SBA Untap Game GameTrig GameWin GamePrio GamePass GameCast GameSpell GameEff GameTarget GameCombat GameCombatStep GameLayers GameReplace GameTurn GameTurnMask GameTurnLoop GameFlow GameAttack GameBlock GameDamage GameStrike GameOrder GameLand Evasion GameEvasion GameProtect GameKw GameMove GameCards GameCounter GameMoveR GameToken GameTap Commander Leave GameCastEv GameDuration GameFlashback CastFrom GameActivate GameEquip GameStatic GameCopy CastKw GameCosts
 one:
 	@mkdir -p all; echo 'noncomputable section' > all/All.lean; for m in $(ORDER); do grep -v '^import ' $$m.lean >> all/All.lean; echo >> all/All.lean; done; echo end >> all/All.lean
 	@nice $(B)/bin/lean all/All.lean > all/All.log 2>&1 && echo "ok   all ($(words $(ORDER)) files)" || { echo FAIL; grep -m5 error all/All.log; exit 1; }

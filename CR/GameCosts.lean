@@ -1,0 +1,142 @@
+import CR.CastKw
+/-!
+# 118 non-mana costs, paid all-or-nothing
+
+* 118.3 a cost can't be paid without the resources to pay it FULLY (no partial payment)
+* 119.4 paying N > 0 life needs life >= N
+* 118.3 example: a tapped permanent can't be tapped to pay a cost
+* each action uses the general moves (400.7 new objects, events): discard (GameCards),
+  sacrifice/exile (GameMove), tap (GameTap)
+-/
+namespace CR.Gm
+open CR
+open CR.Cmd (findIn toStackFrom)
+
+inductive CAct where
+  | discard (card : Nat)          -- a specific card from hand
+  | sac (perm : Nat)              -- 701.21
+  | exileGy (card : Nat)          -- a card from your graveyard (escape)
+  | tapP (perm : Nat)             -- {T}-like: tap an untapped permanent you control
+  | life (n : Nat)                -- 119.4
+
+def lifeOf (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
+
+def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == z && o.p.ctrl == pl
+
+/-- can this one action be paid right now? (118.3) -/
+def canPay (g : Game) (pl : Nat) : CAct → Bool
+  | .discard i => inZ g .hand pl i
+  | .sac i => inZ g .battlefield pl i
+  | .exileGy i => inZ g .graveyard pl i
+  | .tapP i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped
+  | .life n => decide ((n : Int) ≤ lifeOf g pl)
+
+def doPay (g : Game) (pl : Nat) : CAct → Game
+  | .discard i => discard g pl i
+  | .sac i => sacrifice g pl i
+  | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
+  | .tapP i => setTap g i true
+  | .life n => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }
+
+/-- pay a list in order, each checked when it comes up; any failure = none (whole payment void) -/
+def payAll (g : Game) (pl : Nat) : List CAct → Option Game
+  | [] => some g
+  | a :: as => if canPay g pl a then payAll (doPay g pl a) pl as else none
+
+/-! ## Theorems -/
+
+/-- 119.4: you can't pay more life than you have -/
+theorem life_needs_total (g : Game) (pl n : Nat) (h : lifeOf g pl < n) : canPay g pl (.life n) = false := by
+  simp [canPay]; omega
+
+/-- 118.3: a tapped permanent can't pay a tap cost -/
+theorem tapped_cant_pay (g : Game) (pl i : Nat) (h : ∀ o ∈ g.objs, o.p.id = i → o.p.tapped = true) :
+    canPay g pl (.tapP i) = false := by
+  simp only [canPay, List.any_eq_false]; intro o ho; have := h o ho; by_cases hi : o.p.id = i <;> simp_all
+
+/-- 118.3: if the first action can't be paid, nothing is paid -/
+theorem payAll_first_fails (g : Game) (pl : Nat) (a : CAct) (as : List CAct) (h : canPay g pl a = false) :
+    payAll g pl (a :: as) = none := by simp [payAll, h]
+
+theorem payAll_nil (g : Game) (pl : Nat) : payAll g pl [] = some g := rfl
+
+/-! ## castFrom with additional action costs (601.2f-h): card goes to the stack first (601.2a),
+then mana AND the chosen actions are paid; any failure reverts the whole cast (727) -/
+
+/-- `req z n acts`: the player's chosen actions are what this zone's keyword demands
+(e.g. retrace: one discard of a land card). -/
+def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List CAct → Bool) (sorc : Nat → Bool) (m : Bool)
+    (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) : CS :=
+  if c.ps.holder ≠ pl then c else
+  match findIn c.ps.s.g z pl i with
+  | none => c
+  | some o =>
+    if !req z o.p.name acts then c else
+    match perm z o.p.name with
+    | none => c
+    | some k =>
+      if !mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
+      match pay (c.pools.getD pl {}) k with
+      | none => c
+      | some p' =>
+        match payAll (toStackFrom c.ps.s.g o) pl acts with
+        | none => c                                           -- 727: whole cast reverts
+        | some g2 =>
+          let s0 := c.ps.s
+          let s1 : WG := { s0 with g := g2, stack := (s0.g.fresh, 0) :: s0.stack }
+          { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p' }
+
+/-- 727: if the action costs can't all be paid, nothing at all happens (mana not spent either) -/
+theorem castFromA_unpaid (perm req sorc m) (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) (o : GO) (k : Cost) (p' : Mana)
+    (hh : c.ps.holder = pl) (hf : findIn c.ps.s.g z pl i = some o) (hr : req z o.p.name acts = true)
+    (hp : perm z o.p.name = some k) (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (hm : pay (c.pools.getD pl {}) k = some p') (ha : payAll (toStackFrom c.ps.s.g o) pl acts = none) :
+    castFromA perm req sorc m c z pl i acts = c := by
+  simp only [castFromA, hh, ne_eq, not_true_eq_false, if_false, hf, hr, hp, ht, Bool.not_true, Bool.false_eq_true]
+  rw [hm]; simp only [ha]
+
+/-- no action costs: exactly the general cast (castFrom) -/
+theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :
+    castFromA perm (fun _ _ acts => acts.isEmpty) sorc m c z pl i [] = castFrom perm sorc m c z pl i := by
+  unfold castFromA castFrom; split
+  · rfl
+  · split
+    · rfl
+    · simp only [List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, if_false]
+      split
+      · rfl
+      · split
+        · rfl
+        · split
+          · rfl
+          · simp [payAll]
+
+/-- 702.81a retrace's demand: exactly one discard, of a land card -/
+def retraceReq (isLand : Nat → Bool) (g : Game) : List CAct → Bool
+  | [.discard j] => g.objs.any fun o => o.p.id == j && isLand o.p.name
+  | _ => false
+
+/-- 702.133a jump-start: discard exactly one card (any card) -/
+def jumpStartReq : List CAct → Bool
+  | [.discard _] => true
+  | _ => false
+
+/-- 702.138a escape: exile exactly `n` OTHER cards from your graveyard (distinct, not the card itself) -/
+def escapeReq (self n : Nat) (acts : List CAct) : Bool :=
+  acts.length == n &&
+  acts.all (fun a => match a with | .exileGy j => j != self | _ => false) &&
+  ((acts.filterMap fun a => match a with | .exileGy j => some j | _ => none).eraseDups.length == n)
+
+theorem escape_not_self (self n : Nat) (acts : List CAct) (h : escapeReq self n acts = true) :
+    ∀ a ∈ acts, a ≠ .exileGy self := by
+  intro a ha he; subst he
+  simp only [escapeReq, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.1.2 _ ha; simp at this
+
+theorem escape_count (self n : Nat) (acts : List CAct) (h : escapeReq self n acts = true) : acts.length = n := by
+  simp only [escapeReq, Bool.and_eq_true, beq_iff_eq] at h; exact h.1.1
+
+theorem jumpStart_one (acts : List CAct) (h : jumpStartReq acts = true) : acts.length = 1 := by
+  unfold jumpStartReq at h; split at h <;> simp_all
+
+end CR.Gm

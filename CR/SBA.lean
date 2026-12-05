@@ -52,6 +52,7 @@ structure Perm where
   minus : Nat := 0            -- minus-one counters
   capped : Nat := 0           -- 704.5r counters of the kind its ability limits
   cap : Option Nat := none    -- 704.5r "can't have more than N"
+  ts : Nat := 0               -- 613.7 timestamp (new on entering 613.7d, on attaching 613.7e/701.3c)
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
