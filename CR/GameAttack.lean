@@ -64,7 +64,7 @@ theorem declared_tapped (r : Decl.Rules Nat) (fa : FA) (A : List Nat) (h : decla
     by_cases hi : (onBf o0 && A.contains o0.p.id && !o0.p.has SB.Flag.vigil) = true
     · rw [if_pos hi]
     · exfalso; rw [if_neg hi] at hb hm hv; apply hi; simp only [Bool.and_eq_true, List.contains_iff_mem, Bool.not_eq_true']; exact ⟨⟨hb, by simpa using hm⟩, hv⟩
-  · simp_all
+  · rename_i hc; rw [if_neg hc] at h; exact absurd rfl h
 
 /-- 508.8: no attackers declared -> the step after declare attackers is end of combat -/
 theorem no_attackers_skip (t abil eff) (fa : FA) (d) (hs : fa.fs.pos.step = .attackers)

@@ -53,6 +53,7 @@ structure Perm where
   capped : Nat := 0           -- 704.5r counters of the kind its ability limits
   cap : Option Nat := none    -- 704.5r "can't have more than N"
   ts : Nat := 0               -- 613.7 timestamp (new on entering 613.7d, on attaching 613.7e/701.3c)
+  kwc : Nat := 0              -- 122.1b keyword counters present (same bit numbers as kw)
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -75,7 +76,20 @@ def Flag.doubleStrike : Nat := 6
 def Flag.indestr : Nat := 7
 /-- 702.3 defender: can't attack -/
 def Flag.defender : Nat := 8
+/-- 702.9 flying, 702.17 reach, 702.28 shadow, 702.31 horsemanship, 702.36 fear, 702.13 intimidate,
+702.118 skulk, 702.111 menace, "can't be blocked" (evasion family, read by Evasion via GameInfo) -/
+def Flag.flying : Nat := 9
+def Flag.reach : Nat := 10
+def Flag.shadow : Nat := 11
+def Flag.horse : Nat := 12
+def Flag.fear : Nat := 13
+def Flag.intim : Nat := 14
+def Flag.skulk : Nat := 15
+def Flag.menace : Nat := 16
+def Flag.unbl : Nat := 17
 
+/-- `kw` is the layered ability set (613.1f): printed + granted + keyword counters (122.1b),
+    folded in by Gm.refreshK, so a layer-6 'loses all abilities' removes counter keywords too -/
 @[simp] def Perm.has (p : Perm) (k : Nat) : Bool := p.kw.testBit k
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }

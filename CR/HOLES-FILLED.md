@@ -13,3 +13,8 @@
 - 514.3a DONE 12-05 (GameFlow.again + cleanupActs): cleanup with SBAs/triggers gives priority and repeats. Source: CR 514.3a.
 - 302.6 + 702.20 DONE 12-05: Perm.sick (set on every new object by moveTo, cleared at controller untap), Perm.vigil; eligible_not_sick, declared_tapped needs vigil=false. Source: CR 302.6, 702.20b.
 - 702.19 trample + 702.2c deathtouch amounts DONE 12-05 (GameDamage.amountsOK = Combat.legal per attacker; Flag.trample/deathtouch bits). 510.4 first/double strike DONE 12-05 (GameStrike: two damage steps via Strike.strikeSteps, priority between). Source: CR 510.1c, 702.19b, 702.2c.
+
+## 613.1f vs 122.1b: keyword counters under "loses all abilities" (12-05) — NOT A HOLE
+First filled as "counters always first"; WRONG. 613.1f puts keyword counters in layer 6 and 613.7c
+timestamps each counter, so ordinary timestamp order decides (a counter placed after the loss
+effect still grants). GameAbil.lean now models each counter as a timestamped layer-6 grant (ctrTs).

@@ -162,7 +162,7 @@ def moveRC (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (isCmd : N
 /-- non-commanders move exactly as in GameMoveR -/
 theorem moveRC_plain (pick rs) (g : Game) (m : Mv) (opt : Bool) :
     moveRC pick rs (fun _ => false) opt g m = moveR pick rs g m := by
-  unfold moveRC moveR; split <;> simp [cmdDest]
+  unfold moveRC moveR; cases h : (replace pick rs m).1 <;> simp [cmdDest]
 
 /-- 903.9b: if the owner opts in, a commander never ends up in hand or library -/
 theorem moveRC_never_hand (pick rs) (isCmd : Nat → Bool) (g : Game) (m m' : Mv)

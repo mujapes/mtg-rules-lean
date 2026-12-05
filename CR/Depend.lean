@@ -10,8 +10,8 @@ import CR.Layers
 * 613.8c  after each effect is applied, dependencies are re-evaluated (we recompute
           `dep` on the new characteristics every step)
 
-Hole (HOLES-FILLED.md): when no effect is free of dependencies we take the earliest
-timestamp among all remaining, not only those inside the loop.
+613.8b loops: when no effect is ready, the earliest effect INSIDE a dependency loop goes
+next (effects that only wait on a loop keep waiting). No hole left here.
 -/
 namespace CR
 variable {χ : Type}
@@ -50,9 +50,35 @@ theorem takeBest_perm (b : CEff χ → CEff χ → Bool) :
 def ready (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) : Bool :=
   !(es.any fun o => o.ts != e.ts && dep c e o)
 
-/-- ready effects first, then timestamp (613.7, 613.8b). -/
+/-- e reaches f through the dependency relation among the remaining effects, in at most
+`n` steps (paths longer than |es| repeat an effect, so n = |es| suffices). -/
+def reach (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) : Nat → CEff χ → CEff χ → Bool
+  | 0, _, _ => false
+  | n+1, e, f => es.any fun o => o.ts != e.ts && dep c e o && (o.ts == f.ts || reach dep c es n o f)
+
+/-- 613.8b: e is in a dependency loop among the remaining effects -/
+def inLoop (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) : Bool :=
+  reach dep c es es.length e e
+
+/-- 0 = ready (depends on nothing remaining), 1 = in a loop, 2 = waits on a loop -/
+def rank (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) : Nat :=
+  if ready dep c es e then 0 else if inLoop dep c es e then 1 else 2
+
+/-- 613.8b order: ready effects (timestamp order among them); if none, the effects IN a
+dependency loop by timestamp (the rule is ignored for them); effects that merely wait on a
+loop come after. 613.8c: recomputed every step by `sched`. -/
 def better (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (x y : CEff χ) : Bool :=
-  (ready dep c es x && !ready dep c es y) || (ready dep c es x == ready dep c es y && decide (x.ts ≤ y.ts))
+  decide (rank dep c es x < rank dep c es y) || (rank dep c es x == rank dep c es y && decide (x.ts ≤ y.ts))
+
+/-- 613.8b: a ready effect goes before any effect that still depends on another -/
+theorem better_ready (dep) (c : χ) (es) (x y : CEff χ) (hx : ready dep c es x = true) (hy : ready dep c es y = false) :
+    better dep c es x y = true := by
+  simp [better, rank, hx, hy]; split <;> simp
+
+/-- 613.8b loops: with nothing ready, a loop member goes before an effect that only waits on a loop -/
+theorem better_loop (dep) (c : χ) (es) (x y : CEff χ) (hx : ready dep c es x = false) (hy : ready dep c es y = false)
+    (lx : inLoop dep c es x = true) (ly : inLoop dep c es y = false) : better dep c es x y = true := by
+  simp [better, rank, hx, hy, lx, ly]
 
 /-- apply one layer's effects with dependency, re-evaluated each step (613.8c).
 Returns final characteristics and the order applied. Fuel = number of effects. -/

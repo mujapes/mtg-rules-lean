@@ -92,10 +92,8 @@ theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) :
       simp only [if_true]
       split
       · rfl
-      · split
-        · rfl
-        · have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, hz]
-          rw [this]
+      · have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, hz]
+        cases hp : pay (c.pools.getD pl { }) (cost o.p.name) <;> simp [this]
 
 theorem findGy_general (g : Game) (pl i : Nat) : findGy g pl i = findIn g .graveyard pl i := rfl
 
@@ -117,9 +115,7 @@ theorem castFb_general (fbCost : Nat → Option Cost) (sorc m) (x : FS') (pl i :
         simp only
         split
         · rfl
-        · split
-          · rfl
-          · simp only [gyToStack_general _ _ hz]
+        · cases hp : pay (x.c.pools.getD pl { }) k <;> simp [gyToStack_general _ _ hz]
 
 /-- 903.8: commander casting IS the general rule with "from command zone, pay cost + tax". -/
 theorem castCmd_general (cost : Nat → Cost) (sorc m) (x : CR.Cmd.CC) (pl i : Nat) :
@@ -137,6 +133,6 @@ theorem castCmd_general (cost : Nat → Cost) (sorc m) (x : CR.Cmd.CC) (pl i : N
       simp only [if_true]
       split
       · rfl
-      · split <;> rfl
+      · cases hp : pay (x.c.pools.getD pl { }) (Cmd.cmdCost (cost o.p.name) (x.casts o.p.name) 0 0) <;> rfl
 
 end CR.Gm

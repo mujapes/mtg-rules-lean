@@ -19,7 +19,7 @@ namespace CR.Ev
 open CR.Blk
 
 structure Info where
-  kw    : Nat → Nat         -- flag bits by object id (bit numbers below)
+  hasK  : Nat → Nat → Bool  -- object id has keyword (bit numbers below)
   col   : Nat → Nat         -- color bits (W=1 U=2 B=4 R=8 G=16)
   art   : Nat → Bool
   power : Nat → Int
@@ -39,7 +39,7 @@ def K.menace : Nat := 7
 def K.unbl : Nat := 8
 def black : Nat := 4
 
-def has (I : Info) (i k : Nat) : Bool := (I.kw i).testBit k
+def has (I : Info) (i k : Nat) : Bool := I.hasK i k
 
 /-- One blocker `b` may block attacker `a` as far as the single-blocker keywords go. -/
 def pairOK (I : Info) (b a : Nat) : Bool :=

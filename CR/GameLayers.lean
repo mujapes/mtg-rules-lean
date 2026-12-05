@@ -9,6 +9,8 @@ import CR.Layers
 * 611.3a continuous effects from static abilities apply at all times: so before every
          check that reads P/T (SBA 704.5f/g, combat damage 510.1a) the game is refreshed
 * 510.1a a creature with power 0 or less assigns no combat damage (power.toNat)
+* 613.4c plus-one and minus-one counters modify P/T in layer 7c (plus - minus added after effects;
+         additive, so order within 7c does not matter)
 `base` (printed P/T per object) and `effs` (object id, effect) are data supplied by cards.
 -/
 namespace CR.Gm
@@ -20,7 +22,8 @@ def refresh (base : Nat → Int × Int) (effs : List (Nat × CEff (Int × Int)))
   { g with objs := g.objs.map fun o =>
       if o.zone == .battlefield then
         let pt := ptOf base effs o.p.id
-        { o with p := { o.p with power := pt.1.toNat, tough := pt.2 } }
+        let ctr : Int := (o.p.plus : Int) - o.p.minus          -- 613.4c counters, layer 7c
+        { o with p := { o.p with power := (pt.1 + ctr).toNat, tough := pt.2 + ctr } }
       else o }
 
 /-! ## Theorems (all states, all effects) -/
@@ -45,7 +48,7 @@ theorem no_effects_base (base) (effs : List (Nat × CEff (Int × Int))) (i : Nat
 
 /-- 704.5f after refresh: SBA reads the LAYERED toughness of every battlefield permanent. -/
 theorem sba_reads_layers (base effs) (g : Game) (o : GO) (ho : o ∈ (refresh base effs g).objs)
-    (hb : o.zone = .battlefield) : o.p.tough = (ptOf base effs o.p.id).2 := by
+    (hb : o.zone = .battlefield) : o.p.tough = (ptOf base effs o.p.id).2 + ((o.p.plus : Int) - o.p.minus) := by
   unfold refresh at ho; simp only [List.mem_map] at ho
   obtain ⟨x, _, hx⟩ := ho
   split at hx

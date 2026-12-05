@@ -40,11 +40,14 @@ theorem moveR_plain (pick) (rs : List (Rep Mv)) (g : Game) (m : Mv) (h : ∀ r �
 
 /-- with no replacement effects at all, destroy is exactly GameMove.destroy. -/
 theorem destroyR_nil (pick) (g : Game) (t : Nat) : destroyR pick [] g t = destroy g t := by
-  unfold destroyR destroy; split
-  · split
+  unfold destroyR destroy
+  cases hf : findBf g t with
+  | none => rfl
+  | some o =>
+    dsimp only
+    split
     · rfl
     · exact moveR_plain pick [] g _ (by simp)
-  · rfl
 
 /-- 614.6: a move replaced by nothing does not happen. -/
 theorem moveR_prevented (pick) (rs : List (Rep Mv)) (g : Game) (m : Mv) (h : (replace pick rs m).1 = none) :

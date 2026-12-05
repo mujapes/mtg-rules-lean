@@ -7,7 +7,7 @@
           7a characteristic-defining P/T, 7b P/T setting, 7c P/T modifying (incl.
           counters, 613.4c), 7d P/T switching
 * 613.7   within a layer/sublayer, effects apply in timestamp order
-* 613.8   dependency overrides timestamp order — NOT YET (listed in HOLES-FILLED.md as open)
+* 613.8   dependency overrides timestamp order — Depend.lean (sched)
 * 611.3a  characteristics are recomputed continuously; nothing is "remembered"
 
 Characteristics (`χ`) and what each effect does are parameters.

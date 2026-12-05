@@ -100,16 +100,17 @@ theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :
     castFromA perm (fun _ _ acts => acts.isEmpty) sorc m c z pl i [] = castFrom perm sorc m c z pl i := by
   unfold castFromA castFrom; split
   · rfl
-  · split
-    · rfl
-    · simp only [List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, if_false]
-      split
-      · rfl
-      · split
+  · cases hf : findIn c.ps.s.g z pl i with
+    | none => rfl
+    | some o =>
+      simp only [List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, if_false]
+      cases hp : perm z o.p.name with
+      | none => rfl
+      | some k =>
+        simp only
+        split
         · rfl
-        · split
-          · rfl
-          · simp [payAll]
+        · cases hm : pay (c.pools.getD pl { }) k <;> simp [payAll]
 
 /-- 702.81a retrace's demand: exactly one discard, of a land card -/
 def retraceReq (isLand : Nat → Bool) (g : Game) : List CAct → Bool

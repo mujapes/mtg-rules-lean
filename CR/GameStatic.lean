@@ -56,7 +56,8 @@ theorem refreshS_nil (base ds) (g : Game) : refreshS base (fun _ => []) ds g = r
 
 theorem m_refresh (base effs) (o : GO) :
     m (if o.zone == .battlefield then
-         { o with p := { o.p with power := (ptOf base effs o.p.id).1.toNat, tough := (ptOf base effs o.p.id).2 } }
+         { o with p := { o.p with power := ((ptOf base effs o.p.id).1 + ((o.p.plus : Int) - o.p.minus)).toNat,
+                                  tough := (ptOf base effs o.p.id).2 + ((o.p.plus : Int) - o.p.minus) } }
        else o) = m o := by
   split <;> rfl
 

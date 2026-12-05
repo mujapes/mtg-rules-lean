@@ -1,24 +1,33 @@
 Block.olean: Declare.olean 
 CastFrom.olean: GameFlashback.olean 
+CastKw.olean: GameCopy.olean 
 Commander.olean: GameTap.olean 
 Depend.olean: Layers.olean 
 Evasion.olean: Block.olean 
 Events.olean: Zones.olean 
+ExtraTurn.olean: GameInfo.olean 
 Game.olean: SBA.olean Events.olean 
+GameAbil.olean: GameInfo.olean GameLayers.olean  GameStatic.olean
+GameActivate.olean: CastFrom.olean 
 GameAttack.olean: GameFlow.olean Declare.olean 
+GameAura.olean: ExtraTurn.olean 
 GameBlock.olean: GameAttack.olean 
 GameCards.olean: GameMove.olean 
 GameCast.olean: GamePass.olean Casting.olean 
 GameCastEv.olean: Leave.olean 
 GameCombat.olean: GameTarget.olean 
 GameCombatStep.olean: GameCombat.olean Strike.olean 
+GameCopy.olean: GameStatic.olean 
+GameCosts.olean: CastKw.olean 
 GameCounter.olean: GameCards.olean 
 GameDamage.olean: GameBlock.olean GameCombatStep.olean Combat.olean 
 GameDuration.olean: GameCastEv.olean 
 GameEff.olean: GameSpell.olean 
+GameEquip.olean: GameActivate.olean 
 GameEvasion.olean: GameBlock.olean Evasion.olean 
 GameFlashback.olean: GameDuration.olean 
 GameFlow.olean: GameTurnLoop.olean GamePass.olean 
+GameInfo.olean: GameCosts.olean 
 GameKw.olean: GameLand.olean 
 GameLand.olean: GameCast.olean 
 GameLayers.olean: GameCombatStep.olean Layers.olean 
@@ -30,6 +39,7 @@ GamePrio.olean: GameWin.olean
 GameProtect.olean: GameReplace.olean GameTarget.olean GameEvasion.olean 
 GameReplace.olean: GameLayers.olean Replace.olean 
 GameSpell.olean: GameCast.olean 
+GameStatic.olean: GameEquip.olean 
 GameStrike.olean: GameDamage.olean Strike.olean 
 GameTap.olean: GameToken.olean 
 GameTarget.olean: GameEff.olean 
@@ -42,3 +52,4 @@ GameWin.olean: GameTrig.olean
 Leave.olean: Commander.olean 
 SBA.olean: Window.olean 
 Triggers.olean: Zones.olean Window.olean 
+GameCounter.olean: GameProtect.olean
