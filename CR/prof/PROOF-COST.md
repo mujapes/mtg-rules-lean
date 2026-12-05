@@ -50,3 +50,5 @@ Heaviest files: Replace (simp 10 s), SBA (simp 5.4 s), Game (simp 2.6 s).
 All 26 files concatenated, prelude loaded once: **19.9 s** vs 96 s file-by-file (5x). `make one`.
 Needed: no duplicate names across files (Attack -> namespace CR.Atk; Block qualifies Decl.legal).
 New files must be added to ORDER in the Makefile.
+
+Code generation off (`noncomputable section` around the combined file, proofs only): warm runs 17.0 s -> 16.1 s (~6%), as predicted. Machine noise is large (one cold run 40 s); compare alternating runs. Now in `make one`.
