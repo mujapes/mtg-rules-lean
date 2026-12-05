@@ -1,0 +1,75 @@
+import CR.Game
+/-!
+# Triggers on the combined game state (603.2, 603.6a, 603.10a) — SBA deaths trigger
+
+Same machinery as Triggers.lean, on `Game`/`Event`: card abilities are data patterns;
+leaves-the-battlefield events look back to the state before the action.
+Main theorem (all states, all cards): a permanent put into the graveyard by a
+state-based action triggers its own leaves-the-battlefield abilities ("when this dies"),
+even though the object no longer exists afterwards.
+-/
+namespace CR.Gm
+open CR.SB
+
+abbrev GPat := GO → Event → Bool
+
+def looksBack : Event → Bool
+  | .zone _ _ frm _ => frm == .battlefield
+  | _ => false
+
+def lookIn (pre post : Game) (e : Event) : Game := if looksBack e then pre else post
+
+/-- triggered abilities (controller, (object id, ability index)) on one event. -/
+def fires (abil : Nat → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
+  (lookIn pre post e).objs.flatMap fun o =>
+    if onBf o then
+      (List.range (abil o.p.name).length).filterMap fun k =>
+        match (abil o.p.name)[k]? with
+        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, k)⟩ else none
+        | none => none
+    else []
+
+def collect (abil : Nat → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
+  evs.flatMap (fires abil pre post)
+
+/-- an object whose `act` changes its zone shows up as a zone event of `run`. -/
+theorem run_event (V : G) : ∀ (f : Nat) (l : List GO) (o o' : GO), o ∈ l → act V o = some o' →
+    o'.zone ≠ o.zone → ∃ n, Event.zone o.p.id n o.zone o'.zone ∈ (run V f l).2.1
+  | _, [], _, _, h, _, _ => by cases h
+  | f, x :: xs, o, o', h, ha, hz => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp only [run, ha]; rw [if_neg (Ne.symm hz |> fun h => fun e => h e.symm)]
+      exact ⟨f, List.mem_cons_self ..⟩
+    · simp only [run]
+      cases hx : act V x with
+      | none => exact run_event V f xs o o' h ha hz
+      | some x' =>
+        simp only; split
+        · exact run_event V f xs o o' h ha hz
+        · obtain ⟨n, hn⟩ := run_event V (f+1) xs o o' h ha hz
+          exact ⟨n, List.mem_cons_of_mem _ hn⟩
+
+/-- 603.10a on SBAs: a battlefield object that dies by SBA fires each of its abilities
+that match its own move to the graveyard. -/
+theorem sba_death_triggers (abil : Nat → List GPat) (g : Game) (o : GO) (k : Nat) (p : GPat)
+    (ho : o ∈ g.objs) (hb : onBf o = true) (hd : dies (bfView g) o.p = true)
+    (hk : (abil o.p.name)[k]? = some p)
+    (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true) :
+    ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
+      ⟨o.p.ctrl, (o.p.id, k)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
+  have hz : o.zone = .battlefield := by simpa [onBf] using hb
+  have ha : act (bfView g) o = some { o with zone := .graveyard, p := { o.p with attached := none } } := by
+    simp [act, hb, hd]
+  obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
+  rw [hz] at hn
+  refine ⟨n, hn, ?_⟩
+  have hlt : k < (abil o.p.name).length := by
+    rcases List.getElem?_eq_some_iff.mp hk with ⟨h, _⟩; exact h
+  simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
+    looksBack, beq_self_eq_true, if_true]
+  refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
+  simp only [hb, if_true]
+  refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩
+  simp [hk, hp n]
+
+end CR.Gm

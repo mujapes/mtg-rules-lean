@@ -33,3 +33,4 @@ when none covers it. Each HOLES-FILLED.md entry names its source.
 ## Public mirror
 https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged copy ~/pub/mtg-rules-lean: CR/ + legacy rule proofs (no card files). Sync after new CR files.
 14. Game.lean     one state for all zones; 704.5d/e + SBA moves to graveyard; termination over all states   DONE 12-05 (400.7 fresh ids + zone events done; next: triggers read Game.evs)
+15. GameTrig.lean triggers on Game: SBA deaths fire own leaves-battlefield abilities (603.10a), events from run   DONE 12-05 (next: put triggers onto stack via Window on Game)

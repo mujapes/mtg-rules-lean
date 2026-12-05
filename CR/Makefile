@@ -17,3 +17,4 @@ clean:
 Game.olean: SBA.olean Zones.olean
 SBA.olean: Window.olean
 Game.olean: Events.olean
+GameTrig.olean: Game.olean
