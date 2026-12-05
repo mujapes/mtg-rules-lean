@@ -53,3 +53,6 @@ Leave.olean: Commander.olean
 SBA.olean: Window.olean 
 Triggers.olean: Zones.olean Window.olean 
 GameCounter.olean: GameProtect.olean
+DmgResult.olean: GameCombatStep.olean
+DmgResult.olean: GameMove.olean
+DmgResult.olean: GameDamage.olean
