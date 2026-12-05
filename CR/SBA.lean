@@ -40,6 +40,8 @@ structure Perm where
   attached : Option Nat := none
   attachOK : Bool := true     -- what it is attached to satisfies its enchant restriction
   creatureOrBattle : Bool := false
+  tapped : Bool := false
+  power : Nat := 0
   worldTs : Option Nat := none   -- has had the world supertype since this time
   sagaFinal : Option Nat := none   -- Saga with chapter abilities: final chapter number
   lore : Nat := 0
