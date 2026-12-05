@@ -50,3 +50,6 @@ Step 1 running 12-05 16:5x: sim/Sim.lean, 1000 games x 200 steps = 13,319 zone e
 ## Engine accuracy route (discussed with user 12-05 16:5x)
 Recommended: a FAST Lean spec (arrays, in-place updates) proved equal to the slow spec in Lean; compiled to ARM64 by our own IR->ARM64 back end (SLIM-LEAN stage 4). Differential game checks run alongside as a check on the compiler. Full proof of hand-written ARM64 = CompCert-scale, not now.
 24. GameCombatStep.lean 510.1/510.4 damage step on Game: only this step's dealers, unblocked = life loss event, no object moves   DONE 12-05; Perm.power added
+
+ARM64 formal model for a proved Lean->ARM64 back end: github.com/opencompl/sail-arm-lean (Arm v9.4-a semantics generated from the official ASL via Sail, Lean backend WIP, updated 2025-11-25); Sail Lean backend in rems-project/sail src/sail_lean_backend. Verified 12-05.
+25. GameLayers.lean 613 on Game: P/T computed from base + layered effects (refresh), idempotent, keeps ids, SBA reads layered toughness   DONE 12-05
