@@ -57,7 +57,7 @@ structure Waiting (τ : Type) where
 def rank (n active p : Nat) : Nat := (p + n - active) % n
 
 /-- Group by APNAP rank, active player first. Within one player's group the order
-is that player's choice (603.3b); here it is the given order. -/
+is that player's choice (603.3b): the input order (stable sort, own_order_kept). -/
 def apnap {τ : Type} (n active : Nat) (ws : List (Waiting τ)) : List (Waiting τ) :=
   ws.mergeSort fun a b => rank n active a.ctrl ≤ rank n active b.ctrl
 
@@ -111,5 +111,21 @@ theorem window_ready {τ : Type} (W : WinSys σ τ) (n active : Nat) (s : σ) :
     W.applies (window W n active s) = false ∧ W.pend (window W n active s) = [] := by
   unfold window
   exact ⟨W.putIdle _ _ (sbaFix_done _ _), W.pend_clear _ _⟩
+
+/-- 603.3b: a player's own triggers keep the order that player chose (the input order):
+the APNAP sort is stable, so each player's abilities appear in apnap in their chosen order.
+Any choice of order is expressed by supplying `ws` in that order. -/
+theorem own_order_kept {τ : Type} (n active p : Nat) (ws : List (Waiting τ)) :
+    (ws.filter fun w => w.ctrl == p).Sublist (apnap n active ws) := by
+  unfold apnap
+  apply List.sublist_mergeSort
+  · intro a b c hab hbc; simp at *; omega
+  · intro a b; simp; omega
+  · apply List.Pairwise.imp_of_mem (R := fun _ _ => True)
+    · intro a b ha hb _
+      simp only [List.mem_filter, beq_iff_eq] at ha hb
+      simp [ha.2, hb.2]
+    · exact List.Pairwise.imp (fun _ => trivial) (List.pairwise_of_forall (fun _ _ => trivial))
+  · exact List.filter_sublist
 
 end CR

@@ -25,6 +25,7 @@ inductive Event where
   | lifeChg (p : Nat) (d : Int)               -- 119.3 (d ≠ 0)
   | tap     (o : Nat) (on : Bool)             -- 701.26
   | ctr     (o : Nat) (d : Int)               -- 122.1 (d ≠ 0)
+  | target  (sid tgt ctl : Nat)               -- 115.10: stack object `sid` (controlled by `ctl`) targets `tgt`
 deriving DecidableEq, Repr
 
 def setLife (g : GS) (p : Nat) (d : Int) : GS :=

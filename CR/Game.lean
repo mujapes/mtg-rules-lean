@@ -27,10 +27,11 @@ structure Game where
   pls  : List Pl
   fresh : Nat := 0              -- 400.7: next new object id
   evs  : List Event := []       -- events emitted so far (Events.lean; triggers read them)
+  keep : Nat → Nat := fun _ => 0   -- 704.5j player choice (SB.G.keep)
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
-def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p) }
+def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep }
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=

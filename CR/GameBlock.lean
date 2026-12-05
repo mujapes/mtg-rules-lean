@@ -1,0 +1,55 @@
+import CR.GameAttack
+/-!
+# Declaring blockers inside the game flow (509.1, 509.1a)
+
+* 509.1  as the declare blockers step begins (turn-based action, before priority) the
+         defending player declares blockers: (blocker, attacker) pairs; legality = Declare.legal
+         over pairs (restrictions + maximum requirements, proved generically)
+* 509.1a each blocker is an untapped creature the defending player controls, and it blocks
+         a creature that is attacking (summoning sickness does not matter for blocking)
+* blocking does not tap the blocker
+-/
+namespace CR.Gm
+open CR
+
+structure FB where
+  fa : FA
+  blocks : List (Nat × Nat) := []   -- (blocker id, attacker id)
+  declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
+
+def blockersOf (g : Game) (dp : Nat) : List Nat :=
+  (g.objs.filter fun o => onBf o && o.p.creatureOrBattle && o.p.ctrl == dp && !o.p.tapped).map (·.p.id)
+
+/-- 509.1a candidate pairs -/
+def eligibleB (g : Game) (dp : Nat) (atk : List Nat) : List (Nat × Nat) :=
+  (blockersOf g dp).flatMap fun b => atk.map fun a => (b, a)
+
+def canBlock (fb : FB) : Bool :=
+  fb.fa.fs.pos.step == .blockers && fb.fa.fs.ps.passes == 0 && fb.fa.fs.ps.s.stack.isEmpty && !fb.declaredB
+
+def declareB (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (Nat × Nat)) : FB :=
+  if canBlock fb && Decl.legal r (eligibleB fb.fa.fs.ps.s.g dp fb.fa.attackers) B then { fb with blocks := B, declaredB := true } else fb
+
+/-- 509.1a: every declared block pairs an untapped defending creature with a real attacker -/
+theorem block_ok (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (Nat × Nat)) :
+    ∀ x ∈ (declareB r dp fb B).blocks, x ∉ fb.blocks →
+      x.2 ∈ fb.fa.attackers ∧ ∃ o ∈ fb.fa.fs.ps.s.g.objs, o.p.id = x.1 ∧ o.p.tapped = false ∧ o.p.ctrl = dp := by
+  intro x hx hn
+  unfold declareB at hx
+  split at hx
+  · rename_i hc
+    simp only [Bool.and_eq_true, Decl.legal, decide_eq_true_eq] at hc
+    have hm := Decl.subs_sub _ _ hc.2.1.1 x hx
+    simp only [eligibleB, List.mem_flatMap, List.mem_map] at hm
+    obtain ⟨b, hb, a, ha, rfl⟩ := hm
+    simp only [blockersOf, List.mem_map, List.mem_filter] at hb
+    obtain ⟨o, ⟨ho, hc2⟩, rfl⟩ := hb
+    simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hc2
+    exact ⟨ha, o, ho, rfl, hc2.2, hc2.1.2⟩
+  · exact absurd hx hn
+
+/-- blocking changes no object (blockers stay untapped) -/
+theorem block_keeps_game (r dp) (fb : FB) (B) : (declareB r dp fb B).fa = fb.fa := by
+  unfold declareB; split <;> rfl
+
+end CR.Gm

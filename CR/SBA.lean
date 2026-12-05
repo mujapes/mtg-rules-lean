@@ -6,14 +6,15 @@ import CR.Window
 * 704.5f toughness ≤ 0 dies   * 704.5g lethal damage dies   * 704.5h deathtouch damage dies
 * 704.5i planeswalker with loyalty 0   * 704.5m Aura attached to nothing, to something gone,
          or to something illegal goes to the graveyard
+* 704.5r counters over an ability's limit N: all but N removed (cap_settled)
 * 704.5q plus-one and minus-one counters annihilate (measure counts counters too)
 * 704.5n/p Equipment on illegal permanent, creature/battle attached: unattach (stays)
 * 704.5k world rule: all worlds except the newest go; a tie for newest = all tied go
 * 704.5s Saga at or past its final chapter, no chapter ability pending: sacrificed
 * 704.5j legend rule: same name + same controller -> all but one go to the graveyard
 * 704.3  all applicable SBAs happen simultaneously, then check again
-Legend rule choice (704.5j "that player chooses"): modelled as keeping the lowest id;
-the choice becomes a parameter when player choices are threaded (HOLES-FILLED.md).
+Legend rule choice (704.5j "that player chooses"): G.keep ranks the legends; the lowest
+(keep, id) stays. Any choice is a ranking (choose k: keep k = 0, others 1); default = lowest id.
 Instance proves termination (measure: permanents + players still in the game), so
 Window.sbaFix applies to the real 704 list.
 -/
@@ -43,22 +44,55 @@ structure Perm where
   tapped : Bool := false
   power : Nat := 0
   worldTs : Option Nat := none   -- has had the world supertype since this time
+  kw : Nat := 0                 -- flag bits (Flag.*): one field for all keywords/status flags
   sagaFinal : Option Nat := none   -- Saga with chapter abilities: final chapter number
   lore : Nat := 0
   chapterPending : Bool := false   -- source of a chapter ability that triggered and has not left the stack
   plus : Nat := 0             -- plus-one counters
   minus : Nat := 0            -- minus-one counters
+  capped : Nat := 0           -- 704.5r counters of the kind its ability limits
+  cap : Option Nat := none    -- 704.5r "can't have more than N"
 deriving DecidableEq, Repr
+
+/- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
+Perm from slowing as rules grow; same layout as the ARM64 engine). -/
+/-- 302.6: not under its controller's control since their most recent turn began -/
+def Flag.sick : Nat := 0
+/-- 702.20 vigilance -/
+def Flag.vigil : Nat := 1
+/-- 702.10 haste -/
+def Flag.haste : Nat := 2
+/-- 702.19 trample -/
+def Flag.trample : Nat := 3
+/-- 702.2 deathtouch (as a keyword; `dt` = dealt deathtouch damage) -/
+def Flag.deathtouch : Nat := 4
+/-- 702.7 first strike -/
+def Flag.firstStrike : Nat := 5
+/-- 702.4 double strike -/
+def Flag.doubleStrike : Nat := 6
+/-- 702.12 indestructible: not destroyed by lethal damage or deathtouch (704.5g/h); 704.5f still applies -/
+def Flag.indestr : Nat := 7
+/-- 702.3 defender: can't attack -/
+def Flag.defender : Nat := 8
+
+@[simp] def Perm.has (p : Perm) (k : Nat) : Bool := p.kw.testBit k
+@[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
+@[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 
 structure G where
   pls : List Pl
   bf  : List Perm
+  keep : Nat → Nat := fun _ => 0   -- 704.5j choice: among same-name legends the lowest (keep, id) stays
+
+/-- 704.5j order: `a` is kept in preference to `b` -/
+def before (g : G) (a b : Perm) : Bool :=
+  decide (g.keep a.id < g.keep b.id) || (g.keep a.id == g.keep b.id && decide (a.id < b.id))
 
 def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
 
 def dies (g : G) (o : Perm) : Bool :=
-  decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt)) ||
-  (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && decide (o'.id < o.id)) ||
+  decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr) ||
+  (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) ||
   (match o.worldTs with                                                  -- 704.5k
     | none => false
     | some t => g.bf.any fun x => x.id != o.id && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||
@@ -85,10 +119,13 @@ def unatt (g : G) (o : Perm) : Bool :=
     | none => false
     | some t => !o.attachOK || o.creatureOrBattle || !present g t)
 
-def chg (g : G) (o : Perm) : Bool := both o || unatt g o
+/-- 704.5r: more counters of the limited kind than its limit -/
+def over (o : Perm) : Bool := match o.cap with | some n => decide (n < o.capped) | none => false
+
+def chg (g : G) (o : Perm) : Bool := both o || unatt g o || over o
 
 def fixP (g : G) (o : Perm) : Perm :=
-  let o1 := annihilate o
+  let o1 := { annihilate o with capped := match o.cap with | some n => min n o.capped | none => o.capped }
   if unatt g o then { o1 with attached := none } else o1
 
 def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any (chg g)
@@ -100,7 +137,7 @@ def step (g : G) : G :=
       bf := (g.bf.filter fun o => !dies g o).map (fixP g) }
   else g
 
-def w (o : Perm) : Nat := 1 + o.plus + o.minus + (if o.attached.isSome then 1 else 0)
+def w (o : Perm) : Nat := 1 + o.plus + o.minus + o.capped + (if o.attached.isSome then 1 else 0)
 def W (l : List Perm) : Nat := (l.map w).sum
 
 theorem W_filter_le (l : List Perm) (q : Perm → Bool) : W (l.filter q) ≤ W l := by
@@ -119,15 +156,22 @@ theorem W_filter_lt (l : List Perm) (q : Perm → Bool) (h : l.any (fun x => !q 
     · simp [hx, W, w] at *; omega
 
 theorem w_fix (g : G) (o : Perm) : w (fixP g o) ≤ w o := by
-  unfold fixP annihilate w; split <;> (cases o.attached <;> simp) <;> omega
+  unfold fixP; by_cases hu : unatt g o = true
+  · rw [if_pos hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> (try simp) <;> omega
+  · rw [if_neg hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> (try simp) <;> omega
 
 theorem w_fix_lt (g : G) (o : Perm) (h : chg g o = true) : w (fixP g o) < w o := by
   unfold chg at h; unfold fixP
   by_cases hu : unatt g o = true
   · rw [if_pos hu]; unfold unatt at hu; unfold annihilate w
-    cases ha : o.attached <;> simp_all <;> omega
-  · rw [if_neg hu]; have hb : both o = true := by simp_all
-    unfold annihilate w; simp only [both, Bool.and_eq_true, decide_eq_true_eq] at hb; cases o.attached <;> simp <;> omega
+    cases ha : o.attached <;> cases hc : o.cap <;> simp_all <;> omega
+  · rw [if_neg hu]
+    by_cases hb : both o = true
+    · unfold annihilate w; simp only [both, Bool.and_eq_true, decide_eq_true_eq] at hb
+      cases o.attached <;> cases o.cap <;> (try simp) <;> omega
+    · have ho : over o = true := by simp_all
+      unfold over at ho; unfold annihilate w
+      cases hc : o.cap <;> simp_all <;> cases o.attached <;> (try simp) <;> omega
 
 theorem W_map_le (g : G) (l : List Perm) : W (l.map (fixP g)) ≤ W l := by
   induction l with
@@ -224,14 +268,15 @@ theorem settled (g : G) :
   · intro o ho; simpa [sys] using List.any_eq_false.mp this.1.2 o ho
 
 /-- 704.5j: after the loop, one player controls at most one legend of each name
-(any two distinct ones would make the higher id die). -/
+(any two distinct ones: the one not preferred by the player's choice `keep` would die). -/
 theorem legend_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : b ∈ (sbaFix sys g).bf)
     (la : a.legend = true) (lb : b.legend = true) (hn : a.name = b.name) (hc : a.ctrl = b.ctrl) :
-    ¬ a.id < b.id := by
+    before (sbaFix sys g) a b = false := by
+  rw [← Bool.not_eq_true]
   intro hlt
   have := (List.all_eq_true.mp (settled g).2) b hb
   have hd : dies (sbaFix sys g) b = true := by
-    unfold dies; have : (sbaFix sys g).bf.any (fun o' => o'.legend && o'.name == b.name && o'.ctrl == b.ctrl && decide (o'.id < b.id)) = true :=
+    unfold dies; have : (sbaFix sys g).bf.any (fun o' => o'.legend && o'.name == b.name && o'.ctrl == b.ctrl && before (sbaFix sys g) o' b) = true :=
       List.any_eq_true.mpr ⟨a, ha, by simp [la, hn, hc, hlt]⟩
     simp [lb, this]
   simp [hd] at this
@@ -244,6 +289,12 @@ theorem counters_settled (g : G) : ∀ o ∈ (sbaFix sys g).bf, both o = false :
 
 /-- 704.5n/p: after the loop no Equipment, Fortification, creature or battle is attached illegally. -/
 theorem attach_settled (g : G) : ∀ o ∈ (sbaFix sys g).bf, unatt (sbaFix sys g) o = false := by
+  have := sbaFix_done sys g
+  simp only [sys, applies, Bool.or_eq_false_iff] at this
+  intro o ho; have := List.any_eq_false.mp this.2 o ho; simp only [chg, Bool.or_eq_true, not_or, Bool.not_eq_true] at this; exact this.1.2
+
+/-- 704.5r: after the loop no permanent has more counters of a limited kind than its limit. -/
+theorem cap_settled (g : G) : ∀ o ∈ (sbaFix sys g).bf, over o = false := by
   have := sbaFix_done sys g
   simp only [sys, applies, Bool.or_eq_false_iff] at this
   intro o ho; have := List.any_eq_false.mp this.2 o ho; simp only [chg, Bool.or_eq_true, not_or, Bool.not_eq_true] at this; exact this.2
@@ -266,5 +317,19 @@ theorem world_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : b
         List.any_eq_true.mpr ⟨a, ha, by simp [wa, h, hne]⟩
       simp [this]
     simp [this] at db
+
+/-- 702.12b: lethal damage and deathtouch never kill an indestructible creature with
+positive toughness (other SBA reasons — legend, world, Saga, loyalty, Aura — are untouched). -/
+theorem indestr_survives_damage (g : G) (o : Perm) (hi : o.has Flag.indestr = true) (ht : 0 < o.tough)
+    (hrest : (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) = false)
+    (hw : o.worldTs = none) (hs : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false) :
+    dies g o = false := by
+  have : ¬ o.tough ≤ 0 := by omega
+  simp only [Perm.has] at hi
+  simp [dies, hi, this, hw, hs, hp, ha, ht] at hrest ⊢; exact hrest
+
+/-- 704.5f overrides indestructible: toughness 0 or less still goes. -/
+theorem indestr_zero_dies (g : G) (o : Perm) (ht : o.tough ≤ 0) : dies g o = true := by
+  simp [dies, ht]
 
 end CR.SB
