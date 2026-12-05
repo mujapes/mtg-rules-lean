@@ -21,3 +21,4 @@ GameTrig.olean: Game.olean
 GameWin.olean: GameTrig.olean Window.olean
 GamePrio.olean: GameWin.olean
 GamePass.olean: GamePrio.olean Priority.olean
+GameCast.olean: GamePass.olean Casting.olean
