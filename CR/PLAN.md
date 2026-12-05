@@ -38,3 +38,4 @@ https://github.com/mujapes/mtg-rules-lean (public, user 12-05 16:1x). Staged cop
 17. GamePrio.lean resolution on Game: pop+effect+window; ready after, rest of stack kept (405.5), empty = no-op   DONE 12-05 (next: hook Priority.pass rounds to resolveTop; casting onto Game)
 18. GamePass.lean priority rounds on Game: rotate, resolve->AP priority+ready, step ends only on empty stack, act keeps priority   DONE 12-05 (next: casting 601 onto Game, turn loop on Game)
 19. GameCast.lean casting on Game: priority-only, 307.1 timing, hand->stack new object + event, pay conserves, 727 unpaid=unchanged   DONE 12-05 (next: turn loop on Game; spell resolution moves card to bf/gy)
+20. GameSpell.lean 608.3 permanent spell -> battlefield, 608.2n instant/sorcery -> graveyard, new objects + events, old id gone   DONE 12-05

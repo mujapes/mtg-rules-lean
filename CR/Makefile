@@ -24,8 +24,15 @@ GamePass.olean: GamePrio.olean Priority.olean
 GameCast.olean: GamePass.olean Casting.olean
 
 # one-process check of every file (prelude loaded once): `make one`  (~20 s vs ~96 s file by file)
-ORDER := Zones Window Events Layers Depend Priority Triggers Replace Resolve Turn Combat Casting Cleanup Loops Declare Attack Block Strike SBA Untap Game GameTrig GameWin GamePrio GamePass GameCast
+ORDER := Zones Window Events Layers Depend Priority Triggers Replace Resolve Turn Combat Casting Cleanup Loops Declare Attack Block Strike SBA Untap Game GameTrig GameWin GamePrio GamePass GameCast GameSpell
 one:
 	@mkdir -p all; echo 'noncomputable section' > all/All.lean; for m in $(ORDER); do grep -v '^import ' $$m.lean >> all/All.lean; echo >> all/All.lean; done; echo end >> all/All.lean
 	@nice $(B)/bin/lean all/All.lean > all/All.log 2>&1 && echo "ok   all ($(words $(ORDER)) files)" || { echo FAIL; grep -m5 error all/All.log; exit 1; }
 .PHONY: one
+
+# per-declaration cost watch: lists every proof/def taking > 0.5 s in the combined check
+slow:
+	@mkdir -p all; ( echo 'set_option trace.profiler true'; echo 'set_option trace.profiler.threshold 500'; cat all/All.lean ) > all/Slow.lean
+	@nice $(B)/bin/lean all/Slow.lean 2>&1 | grep -E '^\[Elab\.(async|command)\]' | sed -E 's/✅️ //; s/elaborating proof of //' | cut -c1-110 | sort -t[ -k3 -rn | head -25
+.PHONY: slow
+GameSpell.olean: GameCast.olean
