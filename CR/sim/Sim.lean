@@ -1,4 +1,4 @@
-import CR.GameCombatStep
+import CR.GameLayers
 /-!
 # Random-game runner on the executable spec (step 1 of simulation, 12-05)
 
@@ -87,10 +87,19 @@ def run1 (seed steps : Nat) : List String × Nat := Id.run do
       bad := bad ++ inv c false
     else if r / 16 % 5 == 1 then
       -- a combat damage step: each creature of the active player hits a random target (spec damageStep), then the 117.5 window
+      -- 613: refresh layered P/T first (base from card id; anthem +1/+1 from each card-3 legend, ptMod; card 0 sets 0/1, ptSet)
+      let anth := c.ps.s.g.objs.filter (fun o => o.zone == .battlefield && o.p.name == 3)
+      let effs : List (Nat × CEff (Int × Int)) := (c.ps.s.g.objs.filter (·.zone == .battlefield)).flatMap fun o =>
+        (if o.p.name == 0 then [(o.p.id, { layer := .ptSet, ts := 0, f := fun _ => (0, 1) })] else []) ++
+        anth.map fun a => (o.p.id, { layer := .ptMod, ts := a.p.id + 1, f := fun pt => (pt.1 + 1, pt.2 + 1) })
+      let base := fun (_ : Nat) => ((2 : Int), (2 : Int))
+      let gr := refresh base effs c.ps.s.g
+      let s0 := window (wsys abil) 2 c.ps.active { c.ps.s with g := gr }
+      c := { c with ps := { c.ps with s := s0 } }
       let g := c.ps.s.g
       let atk := g.objs.filter (fun o => o.zone == .battlefield && o.p.ctrl == c.ps.active)
       let bf := g.objs.filter (·.zone == .battlefield)
-      let asg := atk.map fun a => (a.p.id, (if r / 32 % 2 == 0 then Tgt.pl (1 - c.ps.active) else Tgt.obj (bf.getD (a.p.id % (bf.length + 1)) a).p.id), a.p.name + 1)
+      let asg := atk.map fun a => (a.p.id, (if r / 32 % 2 == 0 then Tgt.pl (1 - c.ps.active) else Tgt.obj (bf.getD (a.p.id % (bf.length + 1)) a).p.id), a.p.power)
       let g' := damageStep g (atk.map (·.p.id)) asg
       let s' := window (wsys abil) 2 c.ps.active { c.ps.s with g := g' }
       c := { c with ps := { c.ps with s := s' } }
