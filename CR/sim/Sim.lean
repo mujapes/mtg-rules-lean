@@ -1,4 +1,4 @@
-import CR.GameEff
+import CR.GameTarget
 /-!
 # Random-game runner on the executable spec (step 1 of simulation, 12-05)
 
@@ -25,13 +25,10 @@ def abil (c : Nat) : List GPat :=
 /-- card text as data over spec primitives (GameEff); the target is a choice (here: pseudo-random). -/
 def text (c t : Nat) : List Prim :=
   if c == 4 then [.dmg t 2] else if c == 5 then [.minus t 1, .dmgPl 1 1] else if c == 2 then [.plus t 1] else []
-def eff (x : Nat × Nat) (s : WG) : WG :=
-  match findStack s.g x.1 with
-  | none => s
-  | some o =>
-    let bf := s.g.objs.filter (·.zone == .battlefield)
-    let t := (bf.getD (s.g.fresh % (bf.length + 1)) o).p.id
-    { s with g := finishSpell perm (runPrims x.1 s.g (text o.p.name t)) x.1 }
+def legalT (g : Game) (t : Nat) : Bool := present g t
+/-- resolution via the spec (GameTarget.resolveT), target recorded at cast. -/
+def eff (tg : List (Nat × Nat)) (x : Nat × Nat) (s : WG) : WG :=
+  { s with g := resolveT perm legalT text x.1 s.g ((tg.find? (·.1 == x.1)).map (·.2)) }
 
 def table : CR.Table := ⟨2, by decide⟩
 
@@ -75,6 +72,7 @@ def run1 (seed steps : Nat) : List String × Nat := Id.run do
   let mut r := r0
   let mut c := c0
   let mut bad : List String := inv c false
+  let mut tg : List (Nat × Nat) := []
   for _ in [0:steps] do
     r := rnd r
     let pl := c.ps.holder
@@ -82,10 +80,13 @@ def run1 (seed steps : Nat) : List String × Nat := Id.run do
     let before := c.ps.s.stack.length
     if r / 16 % 3 == 0 && !hand.isEmpty then
       let o := hand.getD (r / 64 % hand.length) (mkObj 0 0 0 .hand 1 false)
-      c := cast cost sorc (r / 4096 % 2 == 0) c pl o.p.id
+      let bf := c.ps.s.g.objs.filter (·.zone == .battlefield)
+      let tgt := (bf.getD (r / 8192 % (bf.length + 1)) o).p.id
+      let t' := castT cost sorc legalT (r / 4096 % 2 == 0) { c := c, tg := tg } pl o.p.id tgt
+      c := t'.c; tg := t'.tg
       bad := bad ++ inv c false
     else
-      let ps' := gpass table abil eff c.ps
+      let ps' := gpass table abil (eff tg) c.ps
       let resolved := ps'.s.stack.length < before || (before > 0 && ps'.passes == 0 && c.ps.passes + 1 ≥ 2)
       c := { c with ps := if ps'.stepDone then { ps' with stepDone := false } else ps' }
       bad := bad ++ inv c resolved
