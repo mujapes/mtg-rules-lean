@@ -56,3 +56,4 @@ GameCounter.olean: GameProtect.olean
 DmgResult.olean: GameCombatStep.olean
 DmgResult.olean: GameMove.olean
 DmgResult.olean: GameDamage.olean
+DmgResult.olean: GameStrike.olean

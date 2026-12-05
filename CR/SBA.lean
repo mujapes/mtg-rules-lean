@@ -47,13 +47,15 @@ structure Perm where
   kw : Nat := 0                 -- flag bits (Flag.*): one field for all keywords/status flags
   sagaFinal : Option Nat := none   -- Saga with chapter abilities: final chapter number
   lore : Nat := 0
-  chapterPending : Bool := false   -- source of a chapter ability that triggered and has not left the stack
+  chapterPending : Bool := false   -- source of an ability that triggered and has not left the stack (704.5s chapters, 704.5v Siege)
   plus : Nat := 0             -- plus-one counters
   minus : Nat := 0            -- minus-one counters
   capped : Nat := 0           -- 704.5r counters of the kind its ability limits
   cap : Option Nat := none    -- 704.5r "can't have more than N"
   ts : Nat := 0               -- 613.7 timestamp (new on entering 613.7d, on attaching 613.7e/701.3c)
   kwc : Nat := 0              -- 122.1b keyword counters present (same bit numbers as kw)
+  siege : Bool := false       -- 310.11 Siege battle
+  defense : Nat := 0          -- 310.4 defense counters
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -115,6 +117,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => false
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
+  (o.siege && o.defense == 0 && !o.chapterPending) ||                     -- 704.5v (pending trigger source stays)
   (o.aura && (match o.attached with                                       -- 704.5m
     | none => true
     | some t => !o.attachOK || !(g.bf.any fun x => x.id == t)))
@@ -334,14 +337,15 @@ theorem world_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : b
     simp [this] at db
 
 /-- 702.12b: lethal damage and deathtouch never kill an indestructible creature with
-positive toughness (other SBA reasons — legend, world, Saga, loyalty, Aura — are untouched). -/
+positive toughness (other SBA reasons — legend, world, Saga, loyalty, Siege, Aura — are untouched). -/
 theorem indestr_survives_damage (g : G) (o : Perm) (hi : o.has Flag.indestr = true) (ht : 0 < o.tough)
     (hrest : (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) = false)
-    (hw : o.worldTs = none) (hs : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false) :
+    (hw : o.worldTs = none) (hs : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false)
+    (hb : o.siege = false) :
     dies g o = false := by
   have : ¬ o.tough ≤ 0 := by omega
   simp only [Perm.has] at hi
-  simp [dies, hi, this, hw, hs, hp, ha, ht] at hrest ⊢; exact hrest
+  simp [dies, hi, this, hw, hs, hp, ha, ht, hb] at hrest ⊢; exact hrest
 
 /-- 704.5f overrides indestructible: toughness 0 or less still goes. -/
 theorem indestr_zero_dies (g : G) (o : Perm) (ht : o.tough ≤ 0) : dies g o = true := by

@@ -1,6 +1,7 @@
 import CR.GameCombatStep
 import CR.GameMove
 import CR.GameDamage
+import CR.GameStrike
 /-!
 # 120.3 results of damage, as ONE general table over source keywords and target kind
 
@@ -108,7 +109,8 @@ def applyRes (src : Nat) (g : Game) : Res → Game
   | .poison p n => { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } }
   | .loyaltyOff o n => if !present g o then g else
       onObj g o fun x => { x with p := { x.p with loyalty := x.p.loyalty - n } }
-  | .defenseOff _ _ => g      -- HOLE: battles' defense counters not in Perm yet (lore-like field needed)
+  | .defenseOff o n => if !present g o then g else
+      onObj g o fun x => { x with p := { x.p with defense := x.p.defense - n } }
   | .deathtouched o => if !present g o then g else
       onObj g o fun x => { x with p := { x.p with dt := true } }
 
@@ -231,6 +233,13 @@ theorem dealR_once (tox kind dp) (fd : FD) (a) (h : fd.dealt = true) : dealR tox
 theorem dealR_illegal (tox kind dp) (fd : FD) (a) (h : asgOK fd.fb.fa.fs.ps.s.g fd.fb dp a = false) :
     dealR tox kind dp fd a = fd ∧ deal dp fd a = fd := by
   simp [dealR, deal, h]
+
+/-- first/double strike flow (510.4) with full 120.3 damage results in each damage step -/
+def dealXR (tox : Nat → Nat) (kind : Nat → Kind) (dp : Nat) (x : FX) (asg : List (Nat × Tgt × Nat)) : FX :=
+  dealXG (damageStepR tox kind) dp x asg
+
+theorem dealXR_no_third (tox kind dp) (x : FX) (asg) (h : x.stage = 2) : dealXR tox kind dp x asg = x :=
+  no_third_stepG _ dp x asg h
 
 /-- no assignments, no change -/
 theorem damageStepR_nil (tox kind) (g : Game) (dealers) : damageStepR tox kind g dealers [] = g := rfl
