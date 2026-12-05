@@ -109,4 +109,45 @@ theorem kw_kinds_apart (ks : List Kw) (h : ∀ k ∈ ks, (∃ b, k = .flag b) �
     have ih' := ih (fun k hk => h k (by simp [hk]))
     rcases h k (by simp) with ⟨b, rfl⟩ | ⟨p, rfl⟩ <;> simp [kwAbs, kwCasts, ih']
 
+/-! ## Keyword triggers reach the trigger machinery (603.2) -/
+
+/-- any ability pattern at index k of an object on the battlefield that matches the event
+produces a waiting trigger for that object's controller -/
+theorem fires_at (abil : Nat → List GPat) (pre post : Game) (e : Event) (o : GO)
+    (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (k : Nat) (p : GPat)
+    (hk : (abil o.p.name)[k]? = some p) (hp : p o e = true) :
+    (⟨o.p.ctrl, (o.p.id, k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
+  unfold fires
+  refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
+  simp only [hb, if_true]
+  have hlt : k < (abil o.p.name).length := by
+    rcases Nat.lt_or_ge k (abil o.p.name).length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none h] at hk; cases hk
+  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, hp]⟩
+
+/-- 603.2 + 702: a triggered KEYWORD instance on a permanent triggers like a printed ability
+(its index is after the printed ones) -/
+theorem kw_trigger_fires (printed : Nat → List GPat) (kws : Nat → List Kw) (pre post : Game) (e : Event)
+    (o : GO) (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (j : Nat) (p : GPat)
+    (hj : (kwPats (kws o.p.name))[j]? = some p) (hp : p o e = true) :
+    (⟨o.p.ctrl, (o.p.id, (printed o.p.name).length + j)⟩ : Waiting (Nat × Nat)) ∈
+      fires (allPats printed kws) pre post e :=
+  fires_at _ pre post e o ho hb _ p (by simp [allPats, List.getElem?_append_right, hj]) hp
+
+/-! ## Activated keywords reach activation (602) -/
+
+/-- keyword instance j is ability index printed+j -/
+theorem allAbs_kw (printed kws) (name j : Nat) :
+    (allAbs printed kws name)[(printed name).length + j]? = (kwAbs (kws name))[j]? := by
+  simp [allAbs, List.getElem?_append_right]
+
+/-- adding keywords never changes what activating a printed ability does -/
+theorem activate_printed (printed : Nat → List Ab) (kws) (m) (c : CS) (pl src k : Nat)
+    (hk : ∀ n, k < (printed n).length) :
+    activate (allAbs printed kws) m c pl src k = activate printed m c pl src k := by
+  unfold activate
+  have : ∀ n, (allAbs printed kws n)[k]? = (printed n)[k]? := fun n => allAbs_printed printed kws n k (hk n)
+  simp only [this]
+
 end CR.Gm
