@@ -3,6 +3,7 @@ import CR.GameTurn
 import CR.GameAttack
 import CR.GameStrike
 import CR.GameReplace
+import CR.GameTurnLoop
 /-!
 # Invariant 4: every SPELL entry on the stack (kind 0, see GAP 244 numbering) names an object
 that is on the stack zone; abilities (odd = activated, even>0 = triggered) need no object.
@@ -1251,6 +1252,7 @@ theorem tplayT_ok (R : Rules) (ctr cpy dest tgt legal) :
 structure RCtx where
   pick : List (Rep Prim) → Prim → Nat := fun _ _ => 0
   reps : Game → List (Rep Prim) := fun _ => []
+  drawR : Game → Nat → Option EffI := fun _ _ => none   -- 614.11: "instead of drawing, ..."
 
 /-- combat damage through replacement/prevention (614, 615) -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
@@ -1292,6 +1294,7 @@ structure CC where
 inductive CMove where
   | t (m : TMove)
   | block (dp : Nat) (B : List (Nat × Nat))
+  | draw (ap : Nat)
   | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
@@ -1343,6 +1346,45 @@ def nextStage (s : CC) : Nat :=
   if s.stage = 0 && (s.atk ++ s.blk.map (·.1)).any (fun c => (kwNow s.c.ps.s.g c).fs || (kwNow s.c.ps.s.g c).ds)
   then 1 else 2
 
+/-- 504.1 / 121.1 a draw, unless replaced (614.11) -/
+def drawC (X : RCtx) (ap : Nat) (g : Game) : Game :=
+  match X.drawR g ap with
+  | some e => e.run g
+  | none => drawG ap g
+
+theorem drawL_eq (ap f : Nat) : ∀ l : List GO,
+    drawL ap f l = firstTo (fun o => o.zone != .stack && isLib ap o) .hand f l
+  | [] => rfl
+  | o :: os => by
+    have hq : (o.zone != .stack && isLib ap o) = isLib ap o := by
+      unfold isLib; cases hz : o.zone <;> simp
+    simp only [drawL, firstTo, hq]
+    split
+    · rename_i hl
+      have hz : o.zone = .library := by unfold isLib at hl; simp at hl; exact hl.1
+      rw [hz]
+    · rw [drawL_eq ap f os]
+
+theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
+    drawG ap g = (EffI.first (isLib ap) .hand).run g := by
+  simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack)), drawG, moveFirst, ← drawL_eq]
+  cases hd : drawL ap g.fresh g.objs with
+  | none => simp [hd] at h
+  | some r => rfl
+
+theorem drawC_facts (X : RCtx) (ap : Nat) (g : Game) (h : Valid12 g) :
+    Valid12 (drawC X ap g) ∧ Keeps g (drawC X ap g) ∧ Keeps (drawC X ap g) g ∧
+    (Valid₅ g → Valid₅ (drawC X ap g)) := by
+  unfold drawC; split
+  · rename_i e _
+    exact ⟨e.valid g h, EffI.keeps e g h, EffI.back e g, EffI.valid5 e g⟩
+  · by_cases hs : (drawL ap g.fresh g.objs).isSome
+    · rw [drawG_eff ap g hs]
+      exact ⟨EffI.valid _ g h, EffI.keeps _ g h, EffI.back _ g, EffI.valid5 _ g⟩
+    · have hn : drawL ap g.fresh g.objs = none := by simpa using hs
+      simp only [drawG, hn]
+      exact ⟨h, fun o ho hz => ⟨o, ho, rfl, hz⟩, fun o ho hz => ⟨o, ho, rfl, hz⟩, id⟩
+
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) : CMove → CC → CC
   | .t (.attack ap as), s => { c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
@@ -1351,6 +1393,9 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
   -- 509.1a: only untapped creatures of the defending player, each blocking a declared attacker
   | .block dp B, s => { s with blk := B.filter (eligibleB s.c.ps.s.g dp s.atk).contains }
+  | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
+    let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
+    { s with c := { c1 with ps := { c1.ps with s := window (wsys R.abil) R.table.n ap c1.ps.s } } }
   | .fight dp asg, s =>
     if s.stage < 2 then
       let ds := stepDealersC s
@@ -1395,6 +1440,7 @@ theorem cmove_blocks (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Bloc
     | damage _ _ => exact h
     | check _ _ => exact h
   | fight _ _ => simp only [CMove.apply0]; split <;> exact h
+  | draw _ => exact h
   | block dp B =>
     intro b hb
     simp only [CMove.apply0, List.mem_filter, eligibleB, List.contains_iff_mem, List.mem_flatMap,
@@ -1415,6 +1461,21 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
     have := tplayT_ok R ctr cpy dest tgt legal [m] s.c h h6
     cases m <;> exact this
   | block dp B => exact ⟨h, h6⟩
+  | draw ap =>
+    have f := drawC_facts X ap s.c.ps.s.g h.1
+    have hw : WinOK (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s := by
+      refine ⟨?_, f.2.2.2 h.2.1.2.1, h.2.1.2.2⟩
+      intro x hx hsp
+      obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hsp
+      obtain ⟨o', ho', hid', hz'⟩ := f.2.1 o ho hz
+      exact ⟨o', ho', hid'.trans hid, hz'⟩
+    have w := window_valid4 R.abil R.table.n ap _ hw
+    refine ⟨⟨window_valid R.abil _ _ _ f.1, ⟨w.1, w.2, ?_⟩, window_tokens R.abil _ _ _⟩, ?_⟩
+    · intro v hv
+      have e : (window (wsys R.abil) R.table.n ap (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s).pend = [] :=
+        (window_ready (wsys R.abil) R.table.n ap (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s).2
+      simp only [CMove.apply0] at hv; rw [e] at hv; cases hv
+    · exact window_v6 R.abil _ _ _ (v6_of_back s.c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6)
   | fight dp asg =>
     show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.fight dp asg) s).c ∧ _
     simp only [CMove.apply0]; split
