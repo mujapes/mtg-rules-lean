@@ -191,6 +191,15 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t))
+  | .putOnto t h, g, _ => by
+      show Keeps g (putOnto g t h)
+      rcases putOnto_cases g t h with e | e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_first (fun o => o.p.id == t) .battlefield g
+      · refine keeps_trans _ _ _ (keeps_first (fun o => o.p.id == t) .battlefield g) ?_
+        rcases attachG_cases (mvBf g t) g.fresh h with e2 | e2 <;> rw [e2]
+        · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+        · exact keeps_of_map _ _ (onObj_ids _ _ _ (attachF_id _ h))
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
@@ -247,6 +256,26 @@ theorem firstTo_mem (q : GO → Bool) (z : Zone) (f : Nat) :
         · exact Or.inl (by simp [h1])
         · exact Or.inr h1
 
+theorem mvBf_valid5 (g : Game) (t : Nat) (h : Valid₅ g) : Valid₅ (mvBf g t) := by
+  intro o ho hoz
+  unfold mvBf moveFirst at ho; split at ho
+  · exact h o ho hoz
+  · rename_i r hr
+    rcases firstTo_mem _ .battlefield g.fresh g.objs r hr o ho with ho | ho
+    · exact h o ho hoz
+    · exact absurd (ho.symm.trans hoz) (by decide)
+
+theorem attachG_v5 (g : Game) (a t : Nat) (h : Valid₅ g) : Valid₅ (attachG g a t) := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  · exact h
+  · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+
+theorem putOnto_valid5 (g : Game) (t h : Nat) (hv : Valid₅ g) : Valid₅ (putOnto g t h) := by
+  rcases putOnto_cases g t h with e | e | e <;> rw [e]
+  · exact hv
+  · exact mvBf_valid5 g t hv
+  · exact attachG_v5 _ _ _ (mvBf_valid5 g t hv)
+
 theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run g)
   | .prims src ps, g, h => valid5_of_zt _ _ (runPrims_zt src ps g) h
   | .leave t z, g, h => by
@@ -299,6 +328,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
       · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .putOnto t h, g, hv => putOnto_valid5 g t h hv
   | .under e pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
   | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
@@ -844,10 +874,15 @@ theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
 
 /-! ## after every priority window the board is settled (117.5 + 704.3): consequences -/
 
-/-- 704.5m: on a settled board every Aura is attached, legally, to a permanent that exists -/
+/-- the 704.5m/303.4 condition an Aura satisfies on a settled board -/
+def AuraOK (V : SB.G) (o : SB.Perm) : Prop :=
+  (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostOK o.enchK x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
+  (o.attached = none ∧ ∃ q, o.attachedPl = some q ∧ o.enchK = 4 ∧ (V.pls[q]?).any (fun p => !p.lost) = true)
+
+/-- 704.5m/303.4c-d: on a settled board every Aura enchants, legally, a permanent that exists (not
+itself, matching its enchant restriction) or a player still in the game -/
 theorem settled_auras (g : Game) (h : Gm.applies g = false) :
-    ∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
-      (∃ x ∈ (bfView g).bf, x.id = t) ∧ t ≠ o.id := by
+    ∀ o ∈ (bfView g).bf, o.aura = true → AuraOK (bfView g) o := by
   intro o ho ha
   have hd : SB.dies (bfView g) o = false := by
     simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
@@ -856,11 +891,21 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
   simp only [Bool.or_eq_false_iff, ha, Bool.true_and] at hd
   have hm := hd.2
   revert hm; cases hat : o.attached with
-  | none => simp
+  | none =>
+    cases hp : o.attachedPl with
+    | none => simp
+    | some q =>
+      intro hm
+      simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq, Bool.not_eq_false'] at hm
+      exact Or.inr ⟨hat, q, hp, hm.1, hm.2⟩
   | some t =>
     intro hm
-    simp only [Bool.or_eq_false_iff, Bool.not_eq_false', List.any_eq_true, beq_iff_eq] at hm
-    exact ⟨t, rfl, hm.1.2, hm.2, by simpa using hm.1.1⟩
+    simp only [Bool.or_eq_false_iff, Bool.not_eq_false', beq_eq_false_iff_ne, ne_eq] at hm
+    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hm
+    simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h4
+    obtain ⟨x, hx, hxi, hxh⟩ := h4
+    exact Or.inl ⟨t, hat, h2, ⟨x, hx, hxi, hxh⟩, h1, h3⟩
+
 
 /-- 704.5f/g: on a settled board no creature has toughness ≤ 0 -/
 theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, o.isCreature = true → 0 < o.tough := by
@@ -950,6 +995,26 @@ theorem onObj_ids (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.id =
   · rfl
 
 /-- effects never create stack objects: every stack object after an effect was on the stack before -/
+theorem mvBf_back (g : Game) (t : Nat) : Keeps (mvBf g t) g := by
+  intro o ho hoz
+  unfold mvBf moveFirst at ho; split at ho
+  · exact ⟨o, ho, rfl, hoz⟩
+  · rename_i r hr
+    rcases firstTo_mem _ .battlefield g.fresh g.objs r hr o ho with ho | ho
+    · exact ⟨o, ho, rfl, hoz⟩
+    · exact absurd (ho.symm.trans hoz) (by decide)
+
+theorem attachG_back (g : Game) (a t : Nat) : Keeps (attachG g a t) g := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t)).symm
+
+theorem putOnto_back (g : Game) (t h : Nat) : Keeps (putOnto g t h) g := by
+  rcases putOnto_cases g t h with e | e | e <;> rw [e]
+  · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  · exact mvBf_back g t
+  · exact keeps_trans _ _ _ (attachG_back _ _ _) (mvBf_back g t)
+
 theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .prims src ps, g => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1.symm
   | .leave t z, g => by
@@ -1002,6 +1067,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t)).symm
+  | .putOnto t h, g => putOnto_back g t h
   | .control t pl, g => by
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
@@ -1245,12 +1311,12 @@ refuses itself / illegal attaches, 303.4d/j) to the spell's first still-legal ob
 def auraRes (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) : WG :=
   if isSpell x then
     match ts.find? ok, findBf s.g (s.g.fresh - 1) with
-    | some (.obj h), some o => if o.p.aura then { s with g := attachG s.g o.p.id h } else s
+    | some x, some o => if o.p.aura then { s with g := attachT s.g o.p.id x } else s
     | _, _ => s
   else s
 
 theorem auraRes_cases (ts ok x) (s : WG) :
-    auraRes ts ok x s = s ∨ ∃ a h, auraRes ts ok x s = { s with g := attachG s.g a h } := by
+    auraRes ts ok x s = s ∨ ∃ a h, auraRes ts ok x s = { s with g := attachT s.g a h } := by
   unfold auraRes; split
   · split
     · split
@@ -1271,15 +1337,27 @@ theorem attachG_zt (g : Game) (a t : Nat) : (attachG g a t).objs.map zt = g.objs
 theorem attachG_fresh (g : Game) (a t : Nat) : (attachG g a t).fresh = g.fresh := by
   rcases attachG_cases g a t with e | e <;> rw [e]; rfl
 
-theorem attachWG_T2 (s : WG) (a t : Nat) (h : T2 s) : T2 { s with g := attachG s.g a t } := by
-  refine ⟨transfer _ _ (attachG_map _ a t) (attachG_fresh _ a t) h.1, ?_, valid5_of_zt _ _ (attachG_zt _ a t) h.2.2.1, h.2.2.2⟩
+theorem attachT_map (g : Game) (a : Nat) (t : Tgt) :
+    (attachT g a t).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  rcases attachT_cases g a t with e | ⟨f, hf, e⟩ <;> rw [e]
+  exact onObj_ids g a f (fun x => ⟨(hf x).1, (hf x).2.1⟩)
+
+theorem attachT_zt (g : Game) (a : Nat) (t : Tgt) : (attachT g a t).objs.map zt = g.objs.map zt := by
+  rcases attachT_cases g a t with e | ⟨f, hf, e⟩ <;> rw [e]
+  exact onObj_zt _ _ _ (fun x => by simp [zt, (hf x).2.1, (hf x).2.2.1])
+
+theorem attachT_fresh (g : Game) (a : Nat) (t : Tgt) : (attachT g a t).fresh = g.fresh := by
+  rcases attachT_cases g a t with e | ⟨f, _, e⟩ <;> rw [e]; rfl
+
+theorem attachWG_T2 (s : WG) (a : Nat) (t : Tgt) (h : T2 s) : T2 { s with g := attachT s.g a t } := by
+  refine ⟨transfer _ _ (attachT_map _ a t) (attachT_fresh _ a t) h.1, ?_, valid5_of_zt _ _ (attachT_zt _ a t) h.2.2.1, h.2.2.2⟩
   intro y hy hs
   obtain ⟨o, ho, hi, hz⟩ := h.2.1 y hy hs
-  obtain ⟨o', ho', hi', hz'⟩ := keeps_of_map _ _ (attachG_map s.g a t) o ho hz
+  obtain ⟨o', ho', hi', hz'⟩ := keeps_of_map _ _ (attachT_map s.g a t) o ho hz
   exact ⟨o', ho', hi'.trans hi, hz'⟩
 
-theorem attachWG_v6 (s : WG) (a t : Nat) (h : Valid₆ s) : Valid₆ { s with g := attachG s.g a t } :=
-  v6_of_back s _ (keeps_of_map _ _ (attachG_map s.g a t).symm) (fun x hx _ => hx) h
+theorem attachWG_v6 (s : WG) (a : Nat) (t : Tgt) (h : Valid₆ s) : Valid₆ { s with g := attachT s.g a t } :=
+  v6_of_back s _ (keeps_of_map _ _ (attachT_map s.g a t).symm) (fun x hx _ => hx) h
 
 theorem auraRes_T2 (ts ok x) (s : WG) (h : T2 s) : T2 (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
@@ -1777,6 +1855,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .tap _ _ => rfl
   | .control _ _ => rfl
   | .attach _ _ => rfl
+  | .putOnto _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by
       simp only [EffI.replZ, replZ_id e]; congr 1; funext n; exact replZ_id (k n)

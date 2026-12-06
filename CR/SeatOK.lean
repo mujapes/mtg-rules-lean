@@ -129,6 +129,11 @@ theorem onObj_seats_attach {n : Nat} (g : Game) (a t : Nat) (h : Seats n g) : Se
   · exact h
   · intro x hx; exact onObj_seats g a (attachF g t) (fun _ ho => ho) h x hx
 
+theorem onObj_seats_attachT {n : Nat} (g : Game) (a : Nat) (t : Tgt) (h : Seats n g) : Seats n (attachT g a t) := by
+  rcases attachT_cases g a t with e | ⟨f, hf, e⟩ <;> rw [e]
+  · exact h
+  · intro x hx; exact onObj_seats g a f (fun o ho => by rw [(hf o).2.2.2.1, (hf o).2.2.2.2]; exact ho) h x hx
+
 theorem setTap_seats {n : Nat} (g : Game) (t : Nat) (on : Bool) (h : Seats n g) : Seats n (setTap g t on) := by
   unfold setTap; split
   · exact h
@@ -227,6 +232,12 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .move t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
   | .tap t on, g, _, h => setTap_seats g t on h
   | .attach a t, g, _, h => onObj_seats_attach g a t h
+  | .putOnto t h, g, _, hs => by
+      show Seats n (putOnto g t h)
+      rcases putOnto_cases g t h with e | e | e <;> rw [e]
+      · exact hs
+      · exact moveFirst_seats _ _ g hs
+      · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
   | .control t pl, g, he, h => by
       intro x hx
       refine onObj_seats g t _ ?_ h x hx
@@ -257,6 +268,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .move t z, _ => by unfold EffI.mask; split <;> trivial
   | .tap t on, _ => by unfold EffI.mask; split <;> trivial
   | .attach a t, _ => by unfold EffI.mask; split <;> trivial
+  | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
@@ -355,7 +367,7 @@ theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK 
   · have h1 := effF_seats (maskTbl tbl tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (hT y)) x s h
     rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl tbl tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
     · exact h1
-    · exact onObj_seats_attach _ a t h1
+    · exact onObj_seats_attachT _ a t h1
   · split
     · exact leaveStack_seats _ _ _ h
     · exact h

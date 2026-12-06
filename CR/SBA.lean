@@ -58,6 +58,9 @@ structure Perm where
   defense : Nat := 0          -- 310.4 defense counters
   loyP : Option Nat := none    -- 306.5b printed loyalty (none = card data gives none; counters kept)
   defP : Option Nat := none    -- 310.4b printed defense
+  enchK : Nat := 0             -- 303.4a/702.5 enchant restriction: 0 permanent, 1 creature, 2 planeswalker, 3 battle, 4 player
+  attachedPl : Option Nat := none   -- 303.4 an Aura with enchant player: the player it enchants
+  reconf : Bool := false       -- 702.151 reconfigure (301.5c exception)
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -101,11 +104,20 @@ as its loyalty/defense counters; damage and effects from its old life are gone -
 
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 
+/-- 303.4a: does permanent h satisfy enchant restriction kind k (players: kind 4, never a permanent) -/
+def hostOK (k : Nat) (h : Perm) : Bool :=
+  match k with
+  | 0 => true
+  | 1 => h.creatureOrBattle && !h.siege
+  | 2 => h.pw
+  | 3 => h.siege
+  | _ => false
+
 /-- 400.7: the new object an object becomes when it changes zones: no damage, no counters of any
 kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.4b) -/
 @[simp] def Perm.reborn (p : Perm) : Perm :=
   ({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
-            chapterPending := false, attached := none }.setF Flag.sick).printed
+            chapterPending := false, attached := none, attachedPl := none }.setF Flag.sick).printed
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 
 structure G where
@@ -134,9 +146,11 @@ def dies (g : G) (o : Perm) : Bool :=
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.siege && o.defense == 0 && !o.chapterPending) ||                     -- 704.5v (pending trigger source stays)
-  (o.aura && (match o.attached with                                       -- 704.5m
-    | none => true
-    | some t => t == o.id || !o.attachOK || !(g.bf.any fun x => x.id == t)))   -- 303.4d: not itself
+  (o.aura && (match o.attached with                                       -- 704.5m, 303.4c/d
+    | none => (match o.attachedPl with
+        | none => true
+        | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost))
+    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostOK o.enchK x)))
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 

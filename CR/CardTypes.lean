@@ -29,8 +29,7 @@ theorem aura_rule_in_loop (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX 
     (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s) (is : List FIn)
     (hp : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.stepDone = false) :
     let g := (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
-    ∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
-      (∃ x ∈ (bfView g).bf, x.id = t) ∧ t ≠ o.id :=
+    ∀ o ∈ (bfView g).bf, o.aura = true → AuraOK (bfView g) o :=
   settled_auras _ ((no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp).1
 
 /-- THEOREM (303.4a/608.3): in the loop's resolution, a resolving Aura spell whose first
@@ -43,7 +42,7 @@ theorem aura_spell_enters_attached (ts : List Tgt) (ok : Tgt → Bool) (x : Nat 
   have hid : o.p.id = s.g.fresh - 1 := by
     have := List.find?_some ho; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1
   have hr : auraRes ts ok x s = { s with g := attachG s.g o.p.id h } := by
-    simp [auraRes, hx, hf, ho, ha]
+    simp [auraRes, hx, hf, ho, ha, attachT]
   rw [hr]
   exact attach_does s.g o.p.id h o hh (hid ▸ ho) hbh hl hn
 
@@ -101,8 +100,8 @@ theorem attach_keeps_controllers (g : Game) (a t : Nat) :
 
 /-- THEOREM (301.5c): an Equipment that's also a creature can't become attached by an effect -/
 theorem creature_equipment_cant_equip (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o)
-    (hh : findBf g t = some h) (ha : o.p.aura = false) (hc : o.p.creatureOrBattle = true) :
-    (EffI.attach a t).run g = g := attach_creature g a t o h ho hh ha hc
+    (hh : findBf g t = some h) (ha : o.p.aura = false) (hc : o.p.creatureOrBattle = true) (hr : o.p.reconf = false) :
+    (EffI.attach a t).run g = g := attach_creature g a t o h ho hh ha hc hr
 
 /-! ## 306.5 loyalty, 310.4 defense
 
@@ -398,5 +397,49 @@ theorem new_object (g : Game) (hv : Valid12 g) (y : GO) (hi : y.p.id = g.fresh) 
    fun t z h => new_moveStackObj g t z hv y h hi, fun o h => new_toStack g o hv y h hi,
    fun o h => new_toBf g o hv y h hi, fun q z h => new_moveFirst q z g hv y h hi,
    fun ap h => new_drawG ap g hv y h hi⟩
+
+/-! ## 303.4 enchant restriction vs the current host, Auras on players, 303.4g, reconfigure -/
+
+/-- THEOREM (303.4a/c + 704.5m): the enchant restriction is checked against the host as it is NOW:
+an Aura whose host no longer matches its restriction (kind ≠ 0) is put into the graveyard by the
+next SBA check -/
+theorem aura_host_mismatch_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) (hat : o.attached = some t)
+    (hm : ∀ x ∈ V.bf, x.id = t → SB.hostOK o.enchK x = false) : SB.dies V o = true := by
+  have : V.bf.any (fun x => x.id == t && SB.hostOK o.enchK x) = false := by
+    rw [List.any_eq_false]; intro x hx; cases hxi : (x.id == t) <;> simp_all
+  simp [SB.dies, ha, hat, this]
+
+/-- THEOREM (303.4, enchant player): an Aura spell targeting a player enters enchanting that player -/
+theorem aura_spell_enchants_player (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG)
+    (hx : isSpell x = true) (q : Nat) (hf : ts.find? ok = some (.pl q)) (o : GO)
+    (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true) (hk : o.p.enchK = 4)
+    (hq : q < s.g.pls.length) :
+    ∃ y ∈ (auraRes ts ok x s).g.objs, y.p.id = o.p.id ∧ y.zone = .battlefield ∧ y.p.attachedPl = some q := by
+  have hid : o.p.id = s.g.fresh - 1 := by
+    have := List.find?_some ho; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1
+  have hr : auraRes ts ok x s = { s with g := attachPG s.g o.p.id q } := by
+    simp [auraRes, hx, hf, ho, ha, attachT]
+  rw [hr]
+  exact attachPG_does s.g o.p.id q o (hid ▸ ho) ha hk hq
+
+/-- THEOREM (303.4g, in the effect language): "put Aura card t onto the battlefield attached to h"
+when it can't legally enchant h leaves the game unchanged (the card stays in its zone) -/
+theorem aura_put_stays (g : Game) (t h : Nat) (o hh : GO) (ho : findCard g t = some o)
+    (hb : findBf g h = some hh) (ha : o.p.aura = true) (hl : attachLegal (asNew g o) hh = false) :
+    (EffI.putOnto t h).run g = g := putOnto_aura_stays g t h o hh ho hb ha hl
+
+/-- THEOREM (301.5c exception, 702.151b): a reconfigure Equipment creature may be attached, and
+while attached it is not a creature -/
+theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some o) (hb : findBf g t = some hh)
+    (ha : o.p.aura = false) (hr : o.p.reconf = true) (hn : o.p.id ≠ hh.p.id) (hat : o.p.attached ≠ some t) :
+    ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.p.attached = some t ∧ x.p.creatureOrBattle = false := by
+  have hl : attachLegal o hh = true := by simp [attachLegal, ha, hr, hn]
+  have hm := List.mem_of_find?_eq_some ho
+  have e1 := List.find?_some ho
+  simp only [Bool.and_eq_true, beq_iff_eq] at e1
+  have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
+  have hn' : (o.p.attached != some t) = true := by simpa using hat
+  simp only [attachG, ho, hb, hl, hn', Bool.and_self, ite_true, onObj, List.mem_map]
+  exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
 end CR.CardTypes
