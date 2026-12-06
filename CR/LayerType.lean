@@ -1,0 +1,116 @@
+import CR.GameWin
+import CR.SubtypeType
+import CR.GameStatic
+/-!
+# 613.1d layer 4 (type-changing) as a window rule, step 1 (see PLAN-cardtypes.md)
+`ty g o` gives an object's card-type bits, creature bit and subtypes after type-changing effects.
+`setTY` writes them, then 205.3d drops subtypes whose type is gone (SubtypeType.clean).
+Not yet in WG: this file proves the facts the window proofs will need.
+-/
+namespace CR.Gm
+open CR.SB
+
+theorem μ_lay (typeOf ty pt) (g : Game) : μ (lay typeOf ty pt g) = μ g := by
+  unfold lay; rw [μ_setPT, μ_setTY]
+
+/-- THEOREM (117.5 + 613 layers 4 and 7 + 205.3d): the window with types recomputed before
+power/toughness every round ends with no SBA applying to the recomputed board, no trigger
+waiting, and every object's subtypes matching its types once recomputed -/
+theorem window_ready_typed (typeOf ty pt) (abil : GO → List GPat) (n active : Nat) (s : WG) :
+    applies (lay typeOf ty pt (window (wsysR (lay typeOf ty pt) (μ_lay typeOf ty pt) abil) n active s).g) = false ∧
+    (window (wsysR (lay typeOf ty pt) (μ_lay typeOf ty pt) abil) n active s).pend = [] :=
+  ⟨(window_ready (wsysR (lay typeOf ty pt) (μ_lay typeOf ty pt) abil) n active s).1,
+   chosen_eq_nil _ _ (window_ready (wsysR (lay typeOf ty pt) (μ_lay typeOf ty pt) abil) n active s).2⟩
+
+theorem lay_subsOK (typeOf ty pt) (g : Game) (o : GO) (h : o ∈ (lay typeOf ty pt g).objs) :
+    SubtypeType.subsOK typeOf o.p = true := by
+  obtain ⟨x, hx, rfl⟩ := mem_setPT pt _ o h
+  have := setTY_subsOK typeOf ty g x hx
+  have e := hasType_congr (upd pt (setTY typeOf ty g) x).p x.p (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd])
+  simp only [SubtypeType.subsOK, SubtypeType.fits_congr _ _ e] at this ⊢; simpa [upd] using this
+
+/-- with no type-changing effects (and subtypes already legal) layer 4 is the identity -/
+theorem setTY_none (typeOf) (g : Game) (h : ∀ o ∈ g.objs, SubtypeType.subsOK typeOf o.p = true) :
+    setTY typeOf tyNone g = g := by
+  cases g with | mk objs =>
+  simp only [setTY]; congr 1
+  exact (List.map_congr_left (fun o ho => updT_none typeOf _ o (h o ho))).trans (List.map_id objs)
+
+/-- THEOREM (refinement): with no type-changing effects the typed layer step is exactly today's
+P/T-only step, so the typed window generalises the current one -/
+theorem lay_none (typeOf pt) (g : Game) (h : ∀ o ∈ g.objs, SubtypeType.subsOK typeOf o.p = true) :
+    lay typeOf tyNone pt g = setPT pt g := by
+  unfold lay; rw [setTY_none typeOf g h]
+
+/-! ## a concrete layer-4 rule: printed types + type-changing effects in timestamp order -/
+
+/-- 613.1d: a type-changing effect on object `id`: `set` replaces all types (205.1a), otherwise adds -/
+structure TEff where
+  id : Nat
+  set : Bool
+  v : TyV
+
+def applyT (e : TEff) (cur : TyV) : TyV :=
+  if e.set then e.v else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs ++ e.v.subs⟩
+
+/-- printed types (Perm.tyP, else by name), 702.151b reconfigure, plus 702.122a crew's "becomes a creature until end of turn" (Flag.eotCre, set
+by EffI.animate and cleared at cleanup) so layer 4 never undoes a crew -/
+def start (base : Nat → TyV) (o : GO) : TyV :=
+  let b : TyV := match o.p.tyP with
+    | some t => ⟨t.1, t.2.1, t.2.2⟩      -- 111.4: a token's types come from the effect that made it
+    | none => base o.p.name
+  -- 702.151b: an attached reconfigure permanent isn't a creature
+  let cre := b.cre && !(o.p.reconf && o.p.attached.isSome)
+  ⟨b.ctype, cre || o.p.kw.testBit Flag.eotCre, b.subs⟩
+
+/-- printed types by card name, then the effects (list order = timestamp order, 613.7) -/
+def tyD (base : Nat → TyV) (ds : List TEff) : Game → GO → TyV := fun _ o =>
+  ds.foldl (fun cur e => if e.id = o.p.id then applyT e cur else cur) (start base o)
+
+/-- THEOREM: the effect-driven rule is stable for any P/T rule, so it can be the game's layer 4 -/
+theorem tyD_stable (typeOf) (base ds) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyD base ds) pt := by
+  intro g o; rfl
+
+/-- THEOREM (702.122a with layer 4): a crewed Vehicle stays a creature through recomputation,
+unless a later effect sets its types -/
+theorem crewed_creature (base) (g : Game) (o : GO) (h : o.p.kw.testBit Flag.eotCre = true) :
+    (tyD base [] g o).cre = true := by
+  simp [tyD, start, h]
+
+/-- 205.1a: a later "becomes a [type]" (set) wins over everything before it -/
+theorem set_wins (base) (ds : List TEff) (e : TEff) (g : Game) (o : GO) (he : e.id = o.p.id) (hs : e.set = true) :
+    tyD base (ds ++ [e]) g o = e.v := by
+  simp [tyD, List.foldl_append, he, applyT, hs]
+
+/-- a WG whose layer 4 is driven by type-changing effects -/
+def wgT (typeOf : Nat → Option Nat) (base : Nat → TyV) (ds : List TEff) (s : WG) : WG :=
+  { s with tyOf := typeOf, ty := tyD base ds, tyS := tyD_stable typeOf base ds s.pt }
+
+/-! ## type-changing effects created during the game (stored in Game.teffs) -/
+
+def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩⟩
+
+/-- layer 4 from printed types + the game's current type-changing effects -/
+def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base (g.teffs.map teOf) g o
+
+/-- THEOREM: the game-driven rule is stable (recomputation never touches the stored effects) -/
+theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyG base) pt := by
+  intro g o; rfl
+
+/-- an effect that makes object i gain/become types from now on (611.2 lasting effect) -/
+def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool) (g : Game) : Game := { g with teffs := g.teffs ++ [t] }
+
+theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
+
+/-- 205.1a: a newly created "becomes a [type]" effect decides the object's types -/
+theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) :
+    tyG base (addTE (o.p.id, true, c, cr, sb, e) g) o = ⟨c, cr, sb⟩ := by
+  simp [tyG, addTE, tyD, List.foldl_append, teOf, applyT]
+
+/-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
+Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
+theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool)) :
+    (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true)] } o).cre = true := by
+  simp [tyG, tyD, List.foldl_append, teOf, applyT]
+
+end CR.Gm

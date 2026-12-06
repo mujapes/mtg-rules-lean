@@ -62,6 +62,8 @@ structure Perm where
   attachedPl : Option Nat := none   -- 303.4 an Aura with enchant player: the player it enchants
   reconf : Bool := false       -- 702.151 reconfigure (301.5c exception)
   ctype : Nat := 0             -- 205.2a card types (CT.* bits; creature/planeswalker/battle read from their fields)
+  subs : List Nat := []        -- 205.3 subtypes (ids from the CR 205.3g-n lists)
+  tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -141,6 +143,9 @@ def Perm.anyType (h : Perm) (m : Nat) : Bool := (List.range 7).any fun t => m.te
 m = 0 means any permanent. Codes 0-4 are the older kinds (4 = enchant player). -/
 def enchR (m : Nat) (you : Bool) : Nat := 2 * m + you.toNat + 5
 
+/-- 205.3/303.4a: "enchant [subtype st]" (e.g. enchant Forest), optionally also a type mask m < 1024 -/
+def enchRS (m st : Nat) (you : Bool) : Nat := enchR (m + 1024 * (st + 1)) you
+
 /-- 303.4a: does permanent h satisfy enchant restriction k of an Aura controlled by c
 (players: kind 4, never a permanent) -/
 def hostOK (k c : Nat) (h : Perm) : Bool :=
@@ -150,7 +155,8 @@ def hostOK (k c : Nat) (h : Perm) : Bool :=
   | 2 => h.pw
   | 3 => h.siege
   | 4 => false
-  | r + 5 => (r / 2 == 0 || h.anyType (r / 2)) && (r % 2 == 0 || h.ctrl == c)
+  | r + 5 => ((r / 2 % 1024 == 0 || h.anyType (r / 2 % 1024)) && (r / 2 / 1024 == 0 || h.subs.contains (r / 2 / 1024 - 1)))
+             && (r % 2 == 0 || h.ctrl == c)
 
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 

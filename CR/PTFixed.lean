@@ -145,7 +145,9 @@ theorem entW_pt (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).p
   · split <;> rfl
 
 theorem advStepX_pt (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : (advStepX R X a fs).ps.s.pt = fs.ps.s.pt := by
-  unfold advStepX; dsimp only; exact entW_pt R X _ _
+  unfold advStepX; dsimp only; split
+  · rfl
+  · exact entW_pt R X _ _
 
 theorem settleC_pt (R : Rules) (c : CS) : (settleC R c).ps.s.pt = c.ps.s.pt := by
   unfold settleC; split

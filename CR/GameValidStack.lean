@@ -208,6 +208,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
+  | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .under e pl, g, h => by
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
       exact keeps_of_map _ _ (onObj_ids (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩))
@@ -330,6 +331,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
+  | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .attach a t, g, h => by
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
@@ -423,11 +425,23 @@ theorem setPT_ok (pt) (s : WG) (h : WinOK s) : WinOK { s with g := setPT pt s.g 
     obtain ⟨x, hx, rfl⟩ := mem_setPT pt s.g o ho
     exact h.2.1 x hx hz
 
+theorem setTY_ok (tf ty) (s : WG) (h : WinOK s) : WinOK { s with g := setTY tf ty s.g } := by
+  refine ⟨?_, ?_, h.2.2⟩
+  · intro x hx hs
+    obtain ⟨o, ho, hi, hz⟩ := h.1 x hx hs
+    exact ⟨updT tf ty s.g o, updT_mem tf ty s.g o ho, hi, hz⟩
+  · intro o ho hz
+    obtain ⟨x, hx, rfl⟩ := mem_setTY tf ty s.g o ho
+    exact h.2.1 x hx hz
+
+theorem lay_ok (tf ty pt) (s : WG) (h : WinOK s) : WinOK { s with g := lay tf ty pt s.g } :=
+  setPT_ok pt { s with g := setTY tf ty s.g } (setTY_ok tf ty s h)
+
 theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
     Valid₄ (window (wsys abil) n active s) ∧ Valid₅ (window (wsys abil) n active s).g := by
   have hf := sbaFix_pres (wsys abil).toSBASys WinOK
-    (fun s hs => wstepL_pres abil WinOK (fun s h => setPT_ok s.pt s h) (wstep_ok abil) s hs) s h
-  have hf' := setPT_ok (sbaFix (wsys abil).toSBASys s).pt _ hf
+    (fun s hs => wstepL_pres abil WinOK (fun s h => setPT_ok s.pt s h) (fun s h => setTY_ok s.tyOf s.ty s h) (wstep_ok abil) s hs) s h
+  have hf' := lay_ok (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).pt _ hf
   unfold window
   refine ⟨?_, hf'.2.1⟩
   intro x hx hs
@@ -463,7 +477,7 @@ def Inv (c : CS) : Prop := Valid12 c.ps.s.g ∧ WinOK c.ps.s ∧ TokensOnBf c.ps
 
 theorem window_tokens (abil) (n active : Nat) (s : WG) : TokensOnBf (window (wsys abil) n active s).g := by
   unfold window
-  show TokensOnBf (setPT (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g)
+  show TokensOnBf (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g)
   intro o ho ht
   have hd := sbaFix_done (wsys abil).toSBASys s
   simp only [wsys, applies, Bool.or_eq_false_iff] at hd
@@ -1098,6 +1112,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
+  | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .under e pl, g => by
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
       apply keeps_of_map
@@ -1133,11 +1148,16 @@ theorem setPT_v6 (pt) (s : WG) (h : Valid₆ s) : Valid₆ { s with g := setPT p
   obtain ⟨x, hx, rfl⟩ := mem_setPT pt s.g o ho
   exact h x hx hz
 
+theorem setTY_v6 (tf ty) (s : WG) (h : Valid₆ s) : Valid₆ { s with g := setTY tf ty s.g } := by
+  intro o ho hz
+  obtain ⟨x, hx, rfl⟩ := mem_setTY tf ty s.g o ho
+  exact h x hx hz
+
 theorem window_v6 (abil) (n active : Nat) (s : WG) (h : Valid₆ s) : Valid₆ (window (wsys abil) n active s) := by
   have hf := sbaFix_pres (wsys abil).toSBASys Valid₆
-    (fun s hs => wstepL_pres abil Valid₆ (fun s h => setPT_v6 s.pt s h) (wstep_v6 abil) s hs) s h
+    (fun s hs => wstepL_pres abil Valid₆ (fun s h => setPT_v6 s.pt s h) (fun s h => setTY_v6 s.tyOf s.ty s h) (wstep_v6 abil) s hs) s h
   refine v6_of_back (sbaFix (wsys abil).toSBASys s) _ (fun o ho hz => by
-    obtain ⟨x, hx, rfl⟩ := mem_setPT _ _ o ho; exact ⟨x, hx, rfl, hz⟩) ?_ hf
+    obtain ⟨y, hy, rfl⟩ := mem_setPT _ _ o ho; obtain ⟨x, hx, rfl⟩ := mem_setTY _ _ _ _ hy; exact ⟨x, hx, rfl, hz⟩) ?_ hf
   intro x hx _
   show x ∈ putAll n active _ _
   exact foldl_push_keep _ _ x hx
@@ -1579,9 +1599,11 @@ inductive CMove where
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
 
-def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o
+/-- 506.4: i is still a creature on the battlefield (else it is removed from combat) -/
+def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o && o.p.isCreature
 
-/-- 506.4: a permanent that left the battlefield (or became a new object) is removed from combat -/
+/-- 506.4: a permanent that left the battlefield (or became a new object) or stopped being a
+creature is removed from combat -/
 def prune (s : CC) : CC :=
   let a' := s.atk.filter (onBfId s.c.ps.s.g)
   { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2 }
@@ -1890,6 +1912,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .tap _ _ => rfl
   | .control _ _ => rfl
   | .animate _ => rfl
+  | .typeC _ _ _ _ _ _ _ => rfl
   | .attach _ _ => rfl
   | .attachP _ _ => rfl
   | .putOnto _ _ => rfl

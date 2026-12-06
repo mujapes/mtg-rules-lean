@@ -1,6 +1,6 @@
+import CR.Combat
 import CR.GameBlock
 import CR.GameCombatStep
-import CR.Combat
 /-!
 # Combat damage inside the game flow (510.1, 510.2)
 

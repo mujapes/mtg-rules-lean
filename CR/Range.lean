@@ -32,7 +32,8 @@ theorem big_range_all (ring : List Nat) (r a b : Nat) (h : ring.length ≤ 2 * r
   have h1 : seat ring a < ring.length := List.idxOf_lt_length_of_mem ha
   have h2 : seat ring b < ring.length := List.idxOf_lt_length_of_mem hb
   simp only [seat] at h1 h2; unfold inRange dist seat; apply decide_eq_true; simp only [Nat.min_def]
-  repeat (first | omega | split)
+  generalize ring.idxOf a = x at *; generalize ring.idxOf b = y at *; generalize ring.length = n at *
+  by_cases hxy : x ≤ y <;> simp only [hxy, ite_true, ite_false] <;> split <;> omega
 
 /-- 801.2a: neighbours in the seating order are within range 1 -/
 theorem neighbour_in_range (ring : List Nat) (a b : Nat) (h : seat ring b = seat ring a + 1) :

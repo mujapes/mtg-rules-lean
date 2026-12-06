@@ -32,6 +32,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .tap t on => if ok t then .tap t on else .prims t []
   | .control t pl => if ok t then .control t pl else .prims t []
   | .animate t => if ok t then .animate t else .prims t []
+  | .typeC t st c cr sb e q => if ok t then .typeC t st c cr sb e q else .prims t []
   | .attach a t => if ok t then .attach a t else .prims t []
   | .attachP a q => if okP q then .attachP a q else .prims a []
   | .putOnto t h => if ok h then .putOnto t h else .prims h []
@@ -46,7 +47,7 @@ def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl
 /-- the effect acts on t directly (for `bind`: for some value of "that card") -/
 def EffI.Acts : EffI → Tgt → Prop
   | .prims _ ps, t => t ∈ ps.flatMap primTg
-  | .leave i _, t | .tap i _, t | .control i _, t | .animate i, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
+  | .leave i _, t | .tap i _, t | .control i _, t | .animate i, t | .typeC i _ _ _ _ _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
   | .attachP _ q, t => t = .pl q
   | .token _, _ | .first _ _, _ => False
   | .under e _, t => e.Acts t
@@ -95,6 +96,8 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .animate t', t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
+  | .typeC t' _ _ _ _ _ _, t, h => by
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .attach a t', t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .attachP a q, t, h => by
@@ -140,6 +143,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | tap t on => simp [EffI.mask, hok]
   | control t pl => simp [EffI.mask, hok]
   | animate t => simp [EffI.mask, hok]
+  | typeC t _ _ _ _ _ _ => simp [EffI.mask, hok]
   | attach a t => simp [EffI.mask, hok]
   | attachP a q => simp [EffI.mask, hok]
   | putOnto a t => simp [EffI.mask, hok]
@@ -177,6 +181,7 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | putOnto a t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | control t pl => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | animate t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
+  | typeC t _ _ _ _ _ _ => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | move t z => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | under e pl ih =>
     intro h; simp only [EffI.mask]

@@ -1,36 +1,32 @@
-import CR.TimeTravel
 /-!
-# 702.62 suspend
-* suspend N: exile with N time counters (special action, no stack)
-* upkeep trigger: remove one time counter (if suspended)
-* last counter removed => trigger: cast it without paying (if creature: gains haste)
-Any removal of the LAST counter triggers the cast, including time travel (701.56) and other
-effects. Fires = counter went from 1 to 0.
+# GAP 184 (702.62a, 702.62c): suspend is a special action from hand allowed only when you
+"could begin to cast" the card: same timing + prohibition checks as casting, evaluated
+hypothetically (no cost paid). Haste lasts "until you lose control of the spell or the
+permanent it becomes": one control-continuity flag spanning both objects.
 -/
-namespace CR.Susp2
+namespace CR.Suspend
 
-def upkeep (n : Nat) : Nat := n - 1
-def fires (before after : Nat) : Bool := before ≥ 1 && after = 0
+structure Ctx where
+  sorceryTiming : Bool   -- main phase, empty stack, your priority
+  instantTiming : Bool   -- you have priority
+  prohibited    : Bool   -- some effect says you can't cast it
 
-/-- counters after k upkeeps -/
-def after : Nat → Nat → Nat
-  | 0, n => n
-  | k+1, n => upkeep (after k n)
+def couldBeginCast (instantSpeed : Bool) (c : Ctx) : Bool :=
+  !c.prohibited && (if instantSpeed then c.instantTiming else c.sorceryTiming)
 
-theorem after_eq (k n : Nat) : after k n = n - k := by
-  induction k with
-  | zero => rfl
-  | succ k ih => simp [after, ih, upkeep]; omega
+def canSuspend (inHand instantSpeed : Bool) (c : Ctx) : Bool := inHand && couldBeginCast instantSpeed c
 
-/-- suspend N (N ≥ 1) fires on exactly the N-th upkeep -/
-theorem fires_nth (n : Nat) (h : 1 ≤ n) : fires (after (n-1) n) (after n n) = true := by
-  simp [fires, after_eq]; omega
+theorem suspend_respects_prohibition (h i : Bool) (c : Ctx) (hp : c.prohibited = true) :
+    canSuspend h i c = false := by simp [canSuspend, couldBeginCast, hp]
 
-theorem not_before (n k : Nat) (hk : k + 1 < n) : fires (after k n) (after (k+1) n) = false := by
-  simp [fires, after_eq]; omega
+theorem suspend_sorcery_timing (c : Ctx) (ht : c.sorceryTiming = false) : canSuspend true false c = false := by
+  simp [canSuspend, couldBeginCast, ht]
 
-/-- time travel removing the last counter also fires -/
-theorem travel_fires (tc : Nat → Nat) (ch : Nat → Int) (x : Nat) (h1 : tc x = 1) (hc : ch x = -1) :
-    fires (tc x) (CR.TT.travel tc ch x) = true := by
-  simp [fires, h1, CR.TT.to_zero tc ch x h1 hc]
-end CR.Susp2
+/-- control history across the spell then the permanent: haste holds iff controller never changed -/
+def hasteHolds (you : Nat) (ctrlHistory : List Nat) : Bool := ctrlHistory.all (· == you)
+
+theorem haste_lost (you other : Nat) (h : other ≠ you) (pre post : List Nat) :
+    hasteHolds you (pre ++ other :: post) = false := by
+  simp [hasteHolds, List.all_eq_false]; intro _ e; exact absurd e h
+
+end CR.Suspend

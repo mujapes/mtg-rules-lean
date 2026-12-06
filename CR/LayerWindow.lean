@@ -150,7 +150,7 @@ theorem window_pt (abil) (n a : Nat) (s : WG) : (window (wsys abil) n a s).pt = 
 game's layered values -/
 theorem window_layered (abil) (n a : Nat) (s : WG) :
     ∃ g1, (window (wsys abil) n a s).g = Gm.setPT s.pt g1 :=
-  ⟨(sbaFix (wsys abil).toSBASys s).g, by
+  ⟨setTY (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).g, by
     show Gm.setPT (sbaFix (wsys abil).toSBASys s).pt _ = _
     rw [sbaFix_pres (wsys abil).toSBASys (fun t => t.pt = s.pt) (fun t ht => (wstepL_pt abil t).trans ht) s rfl]⟩
 

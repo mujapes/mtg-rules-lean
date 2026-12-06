@@ -1,4 +1,5 @@
 import CR.GameTrig
+import CR.SubtypeType
 /-!
 # 117.5 window on the combined game: SBAs to fixpoint, then triggers to the stack (APNAP)
 
@@ -46,6 +47,107 @@ theorem ptCre_idem (g : Game) : setPT ptCre (setPT ptCre g) = setPT ptCre g := b
   simp only [Function.comp, upd, ptCre]
   split <;> simp_all
 
+/-! ## 613.1d layer 4: type-changing effects (types, creature bit, subtypes; 205.3d clean) -/
+
+structure TyV where
+  ctype : Nat
+  cre : Bool
+  subs : List Nat
+
+def updT (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) (o : GO) : GO :=
+  let q : Perm := { o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs }
+  { o with p := SubtypeType.clean typeOf q }
+
+def setTY (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) : Game :=
+  { g with objs := g.objs.map (updT typeOf ty g) }
+
+theorem mem_setTY (tf ty) (g : Game) (o : GO) (h : o ∈ (setTY tf ty g).objs) : ∃ x ∈ g.objs, o = updT tf ty g x := by
+  simp only [setTY, List.mem_map] at h; obtain ⟨x, hx, e⟩ := h; exact ⟨x, hx, e.symm⟩
+
+theorem updT_mem (tf ty) (g : Game) (x : GO) (h : x ∈ g.objs) : updT tf ty g x ∈ (setTY tf ty g).objs :=
+  List.mem_map_of_mem h
+
+/-- no type-changing effects: types as stored -/
+def tyNone : Game → GO → TyV := fun _ o => ⟨o.p.ctype, o.p.creatureOrBattle, o.p.subs⟩
+
+/-- layer 4 never changes the window's termination measure (only counters, attachment, zones and
+ceasing count) -/
+theorem μ_setTY (typeOf ty) (g : Game) : μ (setTY typeOf ty g) = μ g := by
+  unfold μ M setTY; simp only [List.map_map]
+  congr 2
+
+/-- with no effects and legal subtypes, layer 4 changes nothing -/
+theorem updT_none (typeOf) (g : Game) (o : GO) (h : SubtypeType.subsOK typeOf o.p = true) :
+    updT typeOf tyNone g o = o := by
+  have := SubtypeType.clean_id typeOf o.p h
+  cases o with | mk z t c ow p dz => cases p; simp only [updT, tyNone] at this ⊢; rw [this]
+
+/-- THEOREM (205.3d in the window): after layer 4 every object's subtypes match its types -/
+theorem setTY_subsOK (typeOf ty) (g : Game) (o : GO) (h : o ∈ (setTY typeOf ty g).objs) :
+    SubtypeType.subsOK typeOf o.p = true := by
+  simp only [setTY, List.mem_map] at h
+  obtain ⟨x, _, rfl⟩ := h
+  exact SubtypeType.clean_ok typeOf _
+
+/-- layer 4 keeps every object's id, zone, controller and owner -/
+theorem updT_keeps (typeOf ty) (g : Game) (o : GO) :
+    (updT typeOf ty g o).zone = o.zone ∧ (updT typeOf ty g o).p.id = o.p.id ∧
+    (updT typeOf ty g o).p.ctrl = o.p.ctrl ∧ (updT typeOf ty g o).owner = o.owner := by
+  simp [updT, SubtypeType.clean]
+
+/-- 613: layers 4 then 7: types first, then power/toughness on the typed board -/
+def lay (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (pt : Game → GO → Nat × Int) (g : Game) : Game :=
+  setPT pt (setTY typeOf ty g)
+
+/-- the object after layers 4+7 -/
+def layo (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) : GO :=
+  upd pt (setTY typeOf ty g) (updT typeOf ty g o)
+
+/-- layer 4 reads no layer-7 result and is stable on its own output: after recomputation every
+object's type rule gives what it gave before -/
+def TyStable (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (pt : Game → GO → Nat × Int) : Prop :=
+  ∀ g o, ty (lay typeOf ty pt g) (layo typeOf ty pt g o) = ty g o
+
+theorem hasType_congr (a b : Perm) (h1 : a.ctype = b.ctype) (h2 : a.creatureOrBattle = b.creatureOrBattle)
+    (h3 : a.pw = b.pw) (h4 : a.siege = b.siege) : a.hasType = b.hasType := by
+  funext t; simp only [Perm.hasType, Perm.isCreature, h1, h2, h3, h4]
+
+theorem updT_again (typeOf ty pt) (g g2 : Game) (o : GO) (h : ty g2 (layo typeOf ty pt g o) = ty g o) :
+    updT typeOf ty g2 (layo typeOf ty pt g o) = layo typeOf ty pt g o := by
+  have e := hasType_congr
+    ({ (layo typeOf ty pt g o).p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
+    ({ o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
+    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
+    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
+  simp only [updT, h, SubtypeType.clean, SubtypeType.fits_congr _ _ e]
+  simp [layo, upd, updT, SubtypeType.clean, List.filter_filter]
+
+/-- THEOREM (613): with a stable type rule and an idempotent P/T rule, recomputing all layers
+twice = once (what the 117.5 window needs) -/
+theorem lay_idem (typeOf ty pt) (hS : TyStable typeOf ty pt)
+    (hP : ∀ g, setPT pt (setPT pt g) = setPT pt g) (g : Game) :
+    lay typeOf ty pt (lay typeOf ty pt g) = lay typeOf ty pt g := by
+  have hT : setTY typeOf ty (lay typeOf ty pt g) = lay typeOf ty pt g := by
+    have : (lay typeOf ty pt g).objs = g.objs.map (layo typeOf ty pt g) := by
+      simp only [lay, setPT, setTY, List.map_map]; rfl
+    show { lay typeOf ty pt g with objs := (lay typeOf ty pt g).objs.map (updT typeOf ty (lay typeOf ty pt g)) } = _
+    rw [this, List.map_map]
+    have e2 : g.objs.map (updT typeOf ty (lay typeOf ty pt g) ∘ layo typeOf ty pt g) = g.objs.map (layo typeOf ty pt g) :=
+      List.map_congr_left (fun o _ => updT_again typeOf ty pt _ _ o (hS _ o))
+    rw [e2, ← this]
+  unfold lay at hT ⊢; rw [hT]; exact hP _
+
+/-- subtypes with no type constraint: the default for the loop -/
+def anyT : Nat → Option Nat := fun _ => none
+
+theorem clean_anyT (h : Perm) : SubtypeType.clean anyT h = h := by
+  cases h; simp [SubtypeType.clean, anyT, SubtypeType.fits]
+
+/-- THEOREM: the no-type-effects default is stable for ANY P/T rule, so a WG default can use it -/
+theorem tyNone_stable (pt : Game → GO → Nat × Int) : TyStable anyT tyNone pt := by
+  intro g o
+  simp [tyNone, layo, upd, updT, clean_anyT]
+
 /-- the window state carries the game's P/T rule (fixed for the game; default: no layers).
 `ptIdem`: recomputing twice = once (613: characteristics come from base + effects) -/
 structure WG where
@@ -54,6 +156,9 @@ structure WG where
   stack : List (Nat × Nat) := []
   pt    : Game → GO → Nat × Int := ptCre
   ptIdem : ∀ g, setPT pt (setPT pt g) = setPT pt g := by exact ptCre_idem
+  tyOf  : Nat → Option Nat := anyT          -- 205.3d: card type of each subtype (none: unconstrained)
+  ty    : Game → GO → TyV := tyNone         -- 613.1d layer 4: types after type-changing effects
+  tyS   : TyStable tyOf ty pt := by exact tyNone_stable _
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=
@@ -66,7 +171,7 @@ def wstep (abil : GO → List GPat) (s : WG) : WG :=
 /-- one SBA round on the recomputed board (613 before 704.3), collecting what it triggered;
 idle when nothing applies -/
 def wstepL (abil : GO → List GPat) (s : WG) : WG :=
-  if applies (setPT s.pt s.g) then wstep abil { s with g := setPT s.pt s.g } else s
+  if applies (lay s.tyOf s.ty s.pt s.g) then wstep abil { s with g := lay s.tyOf s.ty s.pt s.g } else s
 
 /-- 603.3b: the controllers' chosen order of the waiting abilities (stable, so APNAP grouping
 afterwards keeps each player's choice) -/
@@ -99,24 +204,25 @@ theorem chosen_default (g : Game) (ws : List (Waiting (Nat × Nat))) (h : ∀ k,
 
 def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepL abil
-  applies := fun s => applies (setPT s.pt s.g)
+  applies := fun s => applies (lay s.tyOf s.ty s.pt s.g)
   μ := fun s => μ s.g
   dec := fun s h => by
     show μ (wstepL abil s).g < μ s.g
-    unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setPT s.pt s.g]; exact dec _ h
+    unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setTY s.tyOf s.ty s.g, ← μ_setPT s.pt (setTY s.tyOf s.ty s.g)]; exact dec _ h
   idle := fun s h => by unfold wstepL; rw [if_neg (by simp [h])]
   pend := fun s => chosen s.g s.pend
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
-  withStack := fun s st => { s with g := setPT s.pt s.g, stack := st, pend := [] }
+  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [] }
   pend_clear := fun _ _ => by simp [chosen]
-  putIdle := fun s _ h => by show applies (setPT s.pt (setPT s.pt s.g)) = false; rw [s.ptIdem]; exact h
+  putIdle := fun s _ h => by show applies (lay s.tyOf s.ty s.pt (lay s.tyOf s.ty s.pt s.g)) = false; rw [lay_idem _ _ _ s.tyS s.ptIdem]; exact h
 
 /-- a property kept by recomputation and by a plain SBA round is kept by a layered round -/
 theorem wstepL_pres (abil : GO → List GPat) (P : WG → Prop) (hr : ∀ s, P s → P { s with g := setPT s.pt s.g })
+    (ht : ∀ s, P s → P { s with g := setTY s.tyOf s.ty s.g })
     (hw : ∀ s, P s → P (wstep abil s)) (s : WG) (h : P s) : P (wstepL abil s) := by
   unfold wstepL; split
-  · exact hw _ (hr s h)
+  · exact hw _ (hr _ (ht s h))
   · exact h
 
 /-- 117.5 for the real game: after the window, nothing to do before priority. -/

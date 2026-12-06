@@ -248,6 +248,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact hs
       · exact moveFirst_seats _ _ g hs
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
+  | .typeC _ _ _ _ _ _ _, g, _, h => h
   | .animate t, g, _, h => by
       intro x hx; exact onObj_seats g t _ (by exact keepF _ (fun o => ⟨(animF_keep o).2.1, (animF_keep o).1⟩)) h x hx
   | .control t pl, g, he, h => by
@@ -284,6 +285,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .animate t, _ => by unfold EffI.mask; split <;> trivial
+  | .typeC _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
@@ -300,12 +302,18 @@ theorem setPT_seats {n : Nat} (pt) (g : Game) (h : Seats n g) : Seats n (setPT p
   obtain ⟨x, hx, rfl⟩ := mem_setPT pt g o ho
   exact h x hx
 
+theorem setTY_seats {n : Nat} (tf ty) (g : Game) (h : Seats n g) : Seats n (setTY tf ty g) := by
+  intro o ho
+  obtain ⟨x, hx, rfl⟩ := mem_setTY tf ty g o ho
+  exact h x hx
+
 theorem window_seats {n : Nat} (abil) (k active : Nat) (s : WG) (h : Seats n s.g) :
     Seats n (window (wsys abil) k active s).g := by
   unfold window
-  exact setPT_seats _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Seats n s.g)
+  exact setPT_seats _ _ (setTY_seats _ _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Seats n s.g)
     (fun s hs => wstepL_pres abil (fun s => Seats n s.g) (fun s h => setPT_seats s.pt s.g h)
-      (fun s h => wstep_seats abil s h) s hs) s h)
+      (fun s h => setTY_seats s.tyOf s.ty s.g h)
+      (fun s h => wstep_seats abil s h) s hs) s h))
 
 theorem resolveTop_seats {n : Nat} (abil) (eff : (Nat × Nat) → WG → WG)
     (hE : ∀ x s, Seats n s.g → Seats n (eff x s).g) (k active : Nat) (s : WG) (h : Seats n s.g) :
@@ -426,7 +434,8 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
   · exact h
 
 /-- the card pool names only seats -/
-def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ ∀ k m x a, (R.effMX k m x a).seatOK n
+def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ (∀ k m x a, (R.effMX k m x a).seatOK n) ∧
+  ∀ k m x a d, (R.effDv k m x a d).seatOK n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
@@ -531,7 +540,10 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
 
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
-  unfold advStepX; dsimp only; exact entW_seats R X hX _ _ h
+  unfold advStepX; dsimp only
+  by_cases hk : R.skips (pnext R a fs) = true
+  · simp only [hk, ite_true]; exact h
+  · simp only [hk]; exact entW_seats R X hX _ _ h
 
 theorem settleC_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Seats n (settleC R c).ps.s.g := by
   unfold settleC; split
@@ -570,11 +582,15 @@ theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : R
   · exact hX
 
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
-  refine ⟨fun k => ?_, hR.2⟩
+  refine ⟨fun k => ?_, hR.2.1, hR.2.2⟩
   simp only [rulesC, effChosen]
   split
   · split
-    · exact hR.2 _ _ _ _
+    · split
+      · split
+        · exact hR.2.1 _ _ _ _
+        · exact hR.2.2 _ _ _ _ _
+      · exact hR.2.1 _ _ _ _
     · exact hR.1 _
   · exact hR.1 _
 

@@ -1,6 +1,7 @@
 import CR.GameValidStack
 import CR.GameLand
 import CR.DayNightPrev
+import CR.Divide
 /-!
 # Everything at once: the full validity statement for whole games
 (leaf file: new whole-game results go here so edits rebuild only this file)
@@ -154,6 +155,7 @@ structure FC where
   casts : Nat := 0     -- 502.2: spells the active player has cast this turn
   acts : List (Nat × Nat) := []   -- 602.5b: activations this turn (object id, ability index)
   kicks : List (Nat × List Nat) := []   -- 601.2b/702.33: additional costs paid for each spell (spell id -> chosen additional costs)
+  dvs : List (Nat × List Nat) := []   -- 601.2d: announced division among targets per spell id
   chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
   turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
 
@@ -167,7 +169,7 @@ inductive FIn where
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
-  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost and additional costs
+  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
   | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
@@ -210,8 +212,21 @@ def advanceG (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos) : TurnPos :=
   let q := advance n attacked p
   if q.step = .untap then { q with active := nextSeat n g p.active } else q
 
+/-- the next turn position (cleanup repeats if something happened, 514.3a) -/
+def pnext (R : Rules) (attacked : Bool) (fs : FS) : TurnPos :=
+  if fs.pos.step = .cleanup && fs.again then fs.pos else
+  match R.extra fs.pos with
+  | some q => if q.active < R.table.n then q else advanceG R.table.n fs.ps.s.g attacked fs.pos
+  | none => advanceG R.table.n fs.ps.s.g attacked fs.pos
+
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
-  let p := if fs.pos.step = .cleanup && fs.again then fs.pos else advanceG R.table.n fs.ps.s.g attacked fs.pos
+  let p := pnext R attacked fs
+  -- 500.11/614.10: a skipped step is passed as though it didn't exist: no turn-based actions,
+  -- no "at the beginning of" triggers, no priority
+  if R.skips p then
+    { pos := p, again := false,
+      ps := { s := fs.ps.s, active := p.active, holder := p.active, passes := 0, stepDone := true } }
+  else
   let s := entW R X p fs.ps.s
   let act := p.step = .cleanup && cleanupActs s
   { pos := p, again := act,
@@ -470,6 +485,11 @@ def costChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : B
   (match alt with | some j => decide (j < (R.alts nm).length) | none => true) &&
   adds.all (fun j => decide (j < (R.adds nm).length)) && adds.Nodup
 
+/-- 601.2d: a spell that divides an amount (Rules.divs, 0 = none) needs a legal division over its
+targets; one that doesn't divides nothing -/
+def divChoiceOK (R : Rules) (nm md : Nat) (tg : List Tgt) (dv : List Nat) : Bool :=
+  if R.divs nm md == 0 then dv.isEmpty else Divide.divOK (R.divs nm md) tg.length dv
+
 def costPlus (a b : Cost) : Cost :=
   { colored := ⟨a.colored.w + b.colored.w, a.colored.u + b.colored.u, a.colored.b + b.colored.b,
                 a.colored.r + b.colored.r, a.colored.g + b.colored.g, a.colored.c + b.colored.c⟩,
@@ -487,9 +507,13 @@ def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
   fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
 
 /-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
-def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat) : EffI :=
+def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat)
+    (dvs : List (Nat × List Nat) := []) : EffI :=
   if k.2 = 0 then match chs.lookup k.1 with
-    | some c => R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
+    | some c => match dvs.lookup k.1 with
+      | some d => if d.isEmpty then R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
+                  else R.effDv k c.1 c.2.1 ((kicks.lookup k.1).getD []) d
+      | none => R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
     | none => R.eff k
   else R.eff k
 
@@ -505,7 +529,7 @@ draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   if s.turnNo = 1 ∧ R.table.n = 2 then { X with drawR := fun _ _ => some (.prims 0 []) } else X
 
-def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effChosen R s.chs s.kicks }
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := fun k => effChosen R s.chs s.kicks k s.dvs }
 def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
 
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
@@ -597,16 +621,17 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .order pl rk =>                                                                -- 603.3b
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } }
-    | .castC i md x tg alt adds =>                                                   -- 601.2
+    | .castC i md x tg alt adds dv =>                                                -- 601.2
       match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
       | none => s
       | some o =>
-        if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg && costChoiceOK R o.p.name alt adds then
+        if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv then
           let R := { R with cost := costA R o.p.name alt adds }
           let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
+                   dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
                    casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
         else s
     | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
@@ -628,10 +653,13 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   · split
     · exact discStep_ok R ctr cpy dest tgt legal X s i h
     · have e := entW_ok R (skipX R s X)
-        (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
+        (pnext R a (fsOf s)) s.cc.c h.1 h.2.1
       have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } ∧
           Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS).ps.s := by
-        unfold advStepX; dsimp only; exact e
+        unfold advStepX; dsimp only
+        by_cases hk : R.skips (pnext R a (fsOf s)) = true
+        · simp only [hk, ite_true]; exact ⟨h.1, h.2.1⟩
+        · simp only [hk]; exact e
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
@@ -720,13 +748,24 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
   · split
     · refine ⟨discStep_prio R ctr cpy dest tgt legal X s i h.1, ?_⟩
       unfold discStep; split <;> exact h.2
-    · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos).active < R.table.n := by
-        split
+    · have hp : (pnext R a (fsOf s)).active < R.table.n := by
+        unfold pnext; split
         · exact h.2
-        · exact advanceG_active_lt _ hn _ _ _ h.2
+        · split
+          · split
+            · assumption
+            · exact advanceG_active_lt _ hn _ _ _ h.2
+          · exact advanceG_active_lt _ hn _ _ _ h.2
       have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } := by
-        unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
-      exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
+        unfold advStepX; dsimp only
+        by_cases hk : R.skips (pnext R a (fsOf s)) = true
+        · simp only [hk, ite_true]; exact ⟨hp, hp, hn⟩
+        · simp only [hk]; exact ⟨hp, hp, hn⟩
+      refine ⟨settleC_prio R _ h1, ?_⟩
+      unfold advStepX; dsimp only
+      by_cases hk : R.skips (pnext R a (fsOf s)) = true
+      · simp only [hk, ite_true]; exact hp
+      · simp only [hk]; exact hp
   · split
     · split; exact h; exact hcm _ _ _ rfl
     · split; exact hcm _ _ _ rfl; exact h
@@ -816,6 +855,13 @@ theorem castC_bad_cost (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (t
     (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
     (hc : costChoiceOK R o.p.name alt adds = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds) = s := by
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false, Bool.false_and]
+
+/-- 601.2d: an illegal division (a target given 0, parts not adding up) makes the cast illegal -/
+theorem castC_bad_div (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hc : divChoiceOK R o.p.name md tg dv = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false]
 
 /-- 118.9: with an alternative cost chosen, it replaces the mana cost -/
@@ -846,6 +892,14 @@ theorem tgtC_chosen (s : FC) (tgt) (id : Nat) (c : Nat × Nat × List Tgt) (h : 
 theorem effChosen_chosen (R : Rules) (chs kicks) (id : Nat) (c : Nat × Nat × List Tgt) (h : chs.lookup id = some c) :
     effChosen R chs kicks (id, 0) = R.effMX (id, 0) c.1 c.2.1 ((kicks.lookup id).getD []) := by
   simp [effChosen, h]
+
+/-- 601.2d: a spell cast with a division resolves with the effect for that division -/
+theorem effChosen_div (R : Rules) (chs kicks dvs) (id : Nat) (c : Nat × Nat × List Tgt) (d : List Nat)
+    (h : chs.lookup id = some c) (hd : dvs.lookup id = some d) (hne : d ≠ []) :
+    effChosen R chs kicks (id, 0) dvs = R.effDv (id, 0) c.1 c.2.1 ((kicks.lookup id).getD []) d := by
+  cases d with
+  | nil => exact absurd rfl hne
+  | cons a t => simp [effChosen, h, hd]
 
 /-- spells cast without recorded choices, and abilities, resolve exactly as before -/
 theorem effChosen_plain (R : Rules) (chs kicks) (k : Nat × Nat) (h : chs.lookup k.1 = none ∨ k.2 ≠ 0) :

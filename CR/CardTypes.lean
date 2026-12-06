@@ -448,17 +448,33 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
 /-- THEOREM (303.4a/702.5a): an Aura with "enchant [types in m] [you control]" may enchant
 exactly the permanents that have one of those types (any, if m = 0) and, with "you control",
 are controlled by the Aura's controller -/
-theorem enchR_host (m c : Nat) (you : Bool) (h : SB.Perm) :
+theorem enchR_host (m c : Nat) (you : Bool) (h : SB.Perm) (hm : m < 1024) :
     SB.hostOK (SB.enchR m you) c h = ((m == 0 || h.anyType m) && (!you || h.ctrl == c)) := by
-  cases you
-  · show (((2*m+0)/2 == 0 || h.anyType ((2*m+0)/2)) && ((2*m+0) % 2 == 0 || h.ctrl == c)) = _
-    have e1 : (2*m+0)/2 = m := by omega
-    have e2 : (2*m+0)%2 = 0 := by omega
-    simp [e1, e2]
-  · show (((2*m+1)/2 == 0 || h.anyType ((2*m+1)/2)) && ((2*m+1) % 2 == 0 || h.ctrl == c)) = _
-    have e1 : (2*m+1)/2 = m := by omega
-    have e2 : (2*m+1)%2 = 1 := by omega
-    simp [e1, e2]
+  have e1 : (2*m+you.toNat)/2 = m := by cases you <;> simp <;> omega
+  have e3 : m % 1024 = m := Nat.mod_eq_of_lt hm
+  have e4 : m / 1024 = 0 := Nat.div_eq_of_lt hm
+  show (((((2*m+you.toNat)/2 % 1024 == 0 || h.anyType ((2*m+you.toNat)/2 % 1024)) &&
+     ((2*m+you.toNat)/2/1024 == 0 || h.subs.contains ((2*m+you.toNat)/2/1024 - 1)))
+     && ((2*m+you.toNat) % 2 == 0 || h.ctrl == c))) = _
+  rw [e1, e3, e4]
+  cases you <;> simp
+
+/-- THEOREM (205.3, 303.4a): "enchant [subtype st]" accepts exactly the permanents with that
+subtype (e.g. an Aura with enchant Forest can enchant only a Forest) -/
+theorem hostOK_r (r c : Nat) (h : SB.Perm) : SB.hostOK (r + 5) c h =
+    (((r / 2 % 1024 == 0 || h.anyType (r / 2 % 1024)) && (r / 2 / 1024 == 0 || h.subs.contains (r / 2 / 1024 - 1)))
+     && (r % 2 == 0 || h.ctrl == c)) := rfl
+
+theorem enchRS_host (st c : Nat) (h : SB.Perm) :
+    SB.hostOK (SB.enchRS 0 st false) c h = h.subs.contains st := by
+  have ek : SB.enchRS 0 st false = 2 * (1024 * (st + 1)) + 5 := by
+    simp only [SB.enchRS, SB.enchR, Bool.toNat_false]; omega
+  rw [ek, hostOK_r]
+  have e1 : 2 * (1024 * (st + 1)) / 2 = 1024 * (st + 1) := Nat.mul_div_cancel_left _ (by decide)
+  have e2 : 1024 * (st + 1) % 1024 = 0 := Nat.mul_mod_right _ _
+  have e3 : 1024 * (st + 1) / 1024 = st + 1 := Nat.mul_div_cancel_left _ (by decide)
+  have e4 : 2 * (1024 * (st + 1)) % 2 = 0 := Nat.mul_mod_right _ _
+  rw [e1, e2, e3, e4]; simp
 
 /-- 205.2a: a one-type mask asks exactly for that type -/
 theorem anyType_one (h : SB.Perm) (t : Nat) (ht : t < 7) : h.anyType (2 ^ t) = h.hasType t := by
@@ -475,7 +491,7 @@ theorem enchant_land_nonland_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aur
     (hk : o.enchK = SB.enchR (2 ^ SB.CT.land) false)
     (hm : ∀ x ∈ V.bf, x.id = t → x.hasType SB.CT.land = false) : SB.dies V o = true :=
   aura_host_mismatch_dies V o t ha hat (fun x hx hi => by
-    rw [hk, enchR_host, anyType_one x _ (by decide), hm x hx hi]; simp [SB.CT.land])
+    rw [hk, enchR_host _ _ _ _ (by decide), anyType_one x _ (by decide), hm x hx hi]; simp [SB.CT.land])
 
 /-- THEOREM (303.4a/c + 704.5m, "enchant creature you control"): such an Aura goes to the
 graveyard once its host is controlled by another player than the Aura's controller -/
@@ -483,7 +499,7 @@ theorem enchant_creature_you_control_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha
     (hat : o.attached = some t) (hk : o.enchK = SB.enchR (2 ^ SB.CT.creature) true)
     (hm : ∀ x ∈ V.bf, x.id = t → x.ctrl ≠ o.ctrl) : SB.dies V o = true :=
   aura_host_mismatch_dies V o t ha hat (fun x hx hi => by
-    rw [hk, enchR_host]; simp [hm x hx hi])
+    rw [hk, enchR_host _ _ _ _ (by decide)]; simp [hm x hx hi])
 
 /-- THEOREM (303.4a/j + 701.3b): an Aura can't become attached to a permanent its restriction
 doesn't allow (the attach does nothing), whatever the restriction is -/

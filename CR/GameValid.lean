@@ -1,4 +1,5 @@
 import CR.Game
+import CR.Turn
 import CR.GameActivate
 import CR.GameCards
 import CR.GameCast
@@ -330,11 +331,18 @@ theorem wstep_valid (abil) (s : WG) (h : Valid12 s.g) : Valid12 (wstep abil s).g
 theorem setPT_valid (pt) (g : Game) (h : Valid12 g) : Valid12 (setPT pt g) :=
   transfer g _ (by simp only [setPT, List.map_map]; rfl) rfl h
 
+theorem setTY_valid (tf ty) (g : Game) (h : Valid12 g) : Valid12 (setTY tf ty g) :=
+  transfer g _ (by simp only [setTY, List.map_map]; rfl) rfl h
+
+theorem lay_valid (tf ty pt) (g : Game) (h : Valid12 g) : Valid12 (lay tf ty pt g) :=
+  setPT_valid _ _ (setTY_valid _ _ _ h)
+
 theorem window_valid (abil) (n active : Nat) (s : WG) (h : Valid12 s.g) :
     Valid12 (window (wsys abil) n active s).g := by
   unfold window
-  exact setPT_valid _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Valid12 s.g)
+  exact lay_valid _ _ _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Valid12 s.g)
     (fun s hs => wstepL_pres abil (fun s => Valid12 s.g) (fun s h => setPT_valid s.pt s.g h)
+      (fun s h => setTY_valid s.tyOf s.ty s.g h)
       (fun s h => wstep_valid abil s h) s hs) s h)
 
 /-- resolution keeps validity, GIVEN every card effect does (the effect table is a parameter) -/
@@ -385,6 +393,7 @@ inductive EffI where
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
   | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
+  | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none)   -- 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
   | attachP (a q : Nat)                          -- 303.4/701.3a: attach Aura a to player q (enchant player only)
   | putOnto (t h : Nat)                         -- 303.4f/g, 301.5e: put card t onto the battlefield attached to h
@@ -404,7 +413,8 @@ def EffI.run : EffI → Game → Game
   | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
-  | .animate t, g => onObj g t animF
+  | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
+  | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .attach a t, g => attachG g a t
   | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
@@ -421,6 +431,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
   | .animate t, g, h => onObj_valid g t _ animF_id h
+  | .typeC _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .attach a t, g, h => by
       show Valid12 (attachG g a t)
       rcases attachG_cases g a t with e | e <;> rw [e]
@@ -483,8 +494,12 @@ structure Rules where
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
   ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
   effMX : (Nat × Nat) → Nat → Nat → List Nat → EffI := fun k _ _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode, X and additional costs paid ("if it was kicked")
+  effDv : (Nat × Nat) → Nat → Nat → List Nat → List Nat → EffI := fun k m x a _ => effMX k m x a   -- 601.2d: the effect given the announced division (one part per target, in target order)
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
+  divs : Nat → Nat → Nat := fun _ _ => 0   -- 601.2d: amount card nm in mode md divides among its targets (0 = no division)
+  extra : TurnPos → Option TurnPos := fun _ => none   -- 500.10: an effect adds a step right after this one (the new step's position)
+  skips : TurnPos → Bool := fun _ => false   -- 500.11/614.10: steps skipped by effects ("skip your untap step")
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i

@@ -32,6 +32,8 @@ structure Game where
   keep : Nat → Nat := fun _ => 0   -- 704.5j player choice (SB.G.keep)
   out : List (Nat × Bool) := []    -- 702.26 phased-out permanents (id, phased out directly?)
   down : List (Nat × (Int × Int) × Nat) := []  -- 708 face-down: (id, (P/T, keyword bits)) of its face-down profile
+  pteffs : List (Nat × Int × Int × Bool) := []   -- 613.4b P/T-setting effects in timestamp order: (object id, power, toughness, until end of turn?)
+  teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?)
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
