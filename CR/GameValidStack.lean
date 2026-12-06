@@ -1170,7 +1170,7 @@ theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
 /-! ## 608.2b targets: a spell whose target became illegal does nothing and goes to the graveyard -/
 
 def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask)
   if (tgt x).isEmpty || (tgt x).any (legal s.g) then effF (maskTbl tbl tgt (legal s.g)) dest x s else
     if isSpell x then leaveStack s x.1 .graveyard else s
@@ -1183,7 +1183,7 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
   simp [effT, hne, this, hs]
 
 /-- 608.2b: one legal target left is enough for the spell to resolve -/
-theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Nat) (ht : t ∈ tgt x)
+theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgt x)
     (hl : legal s.g t = true) : effT tbl dest tgt legal x s = effF (maskTbl tbl tgt (legal s.g)) dest x s := by
   have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp [effT, this]
@@ -1206,12 +1206,12 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
 
 def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) : TMove → CS → CS
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : TMove → CS → CS
   | .base .pass, c => { c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) c.ps }
   | m, c => m.apply R c
 
 def tplayT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (ms : List TMove) (c : CS) : CS :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (ms : List TMove) (c : CS) : CS :=
   ms.foldl (fun c m => TMove.applyT R ctr cpy dest tgt legal m c) c
 
 theorem gpassT_v6 (t abil) (tbl dest tgt legal) (c : CS) (h : Valid₆ c.ps.s) :
@@ -1422,7 +1422,7 @@ theorem drawC_facts (X : RCtx) (ap : Nat) (g : Game) (h : Valid12 g) :
       exact ⟨h, fun o ho hz => ⟨o, ho, rfl, hz⟩, fun o ho hz => ⟨o, ho, rfl, hz⟩, id⟩
 
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) : CMove → CC → CC
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : CMove → CC → CC
   | .t (.attack ap as), s =>
     { s with
       c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
@@ -1463,7 +1463,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     else s
 
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   prune (m.apply0 R ctr cpy dest tgt legal X s)
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
@@ -1617,7 +1617,7 @@ theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.
 /-! ## THE HEADLINE: a whole game from a fresh start -/
 
 def cplay (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (ms : List CMove) (s : CC) : CC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ms : List CMove) (s : CC) : CC :=
   ms.foldl (fun s m => m.apply R ctr cpy dest tgt legal X s) s
 
 /-- the complete validity statement for one state -/

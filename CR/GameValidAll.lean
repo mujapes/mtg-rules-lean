@@ -111,7 +111,7 @@ theorem flow_ok (t : CR.Table) (abil) (tbl dest tgt legal) (a : Bool) (fs : FS) 
 /-- one input in the real flow: a finished step advances (with its turn-based action);
 otherwise the input is a checked player move (cast, activate, mana ability, pass) -/
 def fstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (a : Bool)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (a : Bool)
     (st : FS × List Mana) (m : Move) : FS × List Mana :=
   if st.1.ps.stepDone then (advStep R.table.n a st.1, st.2)
   else
@@ -119,7 +119,7 @@ def fstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     ({ st.1 with ps := c.ps }, c.pools)
 
 def frun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (a : Bool)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (a : Bool)
     (ms : List Move) (st : FS × List Mana) : FS × List Mana :=
   ms.foldl (fstep R ctr cpy dest tgt legal a) st
 
@@ -194,7 +194,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
 
 /-- one accepted input: the move, then (117.5) SBAs and triggers before anyone gets priority -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
   (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X (m.apply R ctr cpy dest tgt legal X cc)
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
@@ -306,7 +306,7 @@ def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
   (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
 
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
   let ap := s.pos.active
   let dp := (ap + 1) % R.table.n
@@ -330,7 +330,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       else s
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (fcstep R ctr cpy dest tgt legal X a) s
 
 def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
@@ -618,7 +618,7 @@ def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder || !inGame s.c
 
 /-- the whole flow, stopping when the game is over -/
 def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
   if gameOver R.table.n s then s
   -- 800.4a: a player who has left the game makes no choices: on their turn or with their
   -- priority, the only thing that happens is a pass
@@ -626,7 +626,7 @@ def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
   else fcstep R ctr cpy dest tgt legal X a s i
 
 def grun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (gstep R ctr cpy dest tgt legal X a) s
 
 /-- THEOREM (104.2a): once the game is over nothing changes any more, whatever is input -/

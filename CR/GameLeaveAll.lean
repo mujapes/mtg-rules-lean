@@ -183,11 +183,11 @@ def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := s
 
 /-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving -/
 def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
   if gameOver R.table.n s then s else purgeFC R (gstep R ctr cpy dest tgt legal X a s i)
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (lstep R ctr cpy dest tgt legal X a) s
 
 theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (_hs : Settled s) :
