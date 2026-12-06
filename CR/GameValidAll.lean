@@ -27,4 +27,82 @@ theorem no_invalid_game_state_full (R ctr cpy dest tgt legal X) (ms : List CMove
   ⟨no_invalid_game_state R ctr cpy dest tgt legal X ms s hms hid hf hst hp ht hz,
    cplay_prio R ctr cpy dest tgt legal X ms s hpr⟩
 
+/-! ## the real turn flow (GameFlow.move) is a special case -/
+
+theorem firstTo_tok (q : GO → Bool) (z : Zone) (f : Nat) :
+    ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r →
+      ∀ o ∈ r.1, o ∈ l ∨ ∃ x ∈ l, q x = true ∧ o.token = x.token
+  | [], _, h, _, _ => by simp [firstTo] at h
+  | x :: xs, r, h, o, ho => by
+    simp only [firstTo] at h
+    split at h
+    · rename_i hq; cases h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inr ⟨x, List.mem_cons_self, hq, rfl⟩
+      · exact Or.inl (List.mem_cons_of_mem _ ho)
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inl List.mem_cons_self
+      · rcases firstTo_tok q z f xs r' hr' o ho with h1 | ⟨y, hy, hqy, ht⟩
+        · exact Or.inl (List.mem_cons_of_mem _ h1)
+        · exact Or.inr ⟨y, List.mem_cons_of_mem _ hy, hqy, ht⟩
+
+theorem drawG_tokens (ap : Nat) (g : Game) (ht : TokensOnBf g) : TokensOnBf (drawG ap g) := by
+  unfold drawG; split
+  · exact ht
+  · rename_i r hr
+    rw [drawL_eq] at hr
+    intro o ho hk
+    rcases firstTo_tok _ _ _ _ r hr o ho with h1 | ⟨x, hx, hq, htk⟩
+    · exact ht o h1 hk
+    · have hl : x.zone = .library := by
+        simp [isLib] at hq; exact hq.2.1
+      have := ht x hx (htk ▸ hk); rw [hl] at this; cases this
+
+theorem enter_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (enter p c.ps.s.g) c) ∧ Valid₆ (setGame (enter p c.ps.s.g) c).ps.s := by
+  unfold enter; split
+  · exact ⟨editG_inv _ (untap_pure _) c h, editG_v6 _ (untap_pure _) c h6⟩
+  · have f := drawC_facts {} p.active c.ps.s.g h.1
+    simp only [drawC] at f
+    refine ⟨⟨f.1, ⟨?_, f.2.2.2 h.2.1.2.1, h.2.1.2.2⟩, drawG_tokens _ _ h.2.2⟩,
+      v6_of_back c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6⟩
+    intro x hx hsp
+    obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hsp
+    obtain ⟨o', ho', hid', hz'⟩ := f.2.1 o ho hz
+    exact ⟨o', ho', hid'.trans hid, hz'⟩
+  · exact ⟨editG_inv _ cleanup_pure c h, editG_v6 _ cleanup_pure c h6⟩
+  · exact ⟨h, h6⟩
+
+def csOf (fs : FS) (pools : List Mana) : CS := ⟨fs.ps, pools⟩
+
+/-- THEOREM: the rules' own turn flow (500.1 step order, turn-based actions on entering a
+step, priority rounds, resolution) keeps every invariant, provided activated entries are
+abilities (spells only enter the stack by casting). -/
+theorem flow_ok (t : CR.Table) (abil) (tbl dest tgt legal) (a : Bool) (fs : FS) (d : Option (Nat × Nat))
+    (hd : ∀ x, d = some x → isSpell x = false) (pools : List Mana)
+    (h : Inv (csOf fs pools)) (h6 : Valid₆ fs.ps.s) :
+    Inv (csOf (CR.Gm.move t abil (effT tbl dest tgt legal) a fs d) pools) ∧
+    Valid₆ (CR.Gm.move t abil (effT tbl dest tgt legal) a fs d).ps.s := by
+  unfold CR.Gm.move; split
+  · -- advance to the next step and perform its turn-based action
+    have e := enter_ok
+      (if fs.pos.step = .cleanup && fs.again then fs.pos else advance t.n a fs.pos) (csOf fs pools) h h6
+    unfold advStep; dsimp only
+    exact ⟨e.1, e.2⟩
+  · split
+    · exact ⟨gpass_T3 t abil _ (effT_T2 _ _ _ _) (csOf fs pools) h,
+        gpassT_v6 t abil _ _ _ _ (csOf fs pools) h6⟩
+    · rename_i x
+      have hs := hd x rfl
+      refine ⟨⟨h.1, ⟨?_, h.2.1.2.1, h.2.1.2.2⟩, h.2.2⟩, ?_⟩
+      · intro y hy hsp
+        simp only [csOf, gact, List.mem_cons] at hy
+        rcases hy with rfl | hy
+        · rw [hs] at hsp; cases hsp
+        · exact h.2.1.1 y hy hsp
+      · intro o ho hz; exact List.mem_cons_of_mem _ (h6 o ho hz)
+
 end CR.GameValidAll
