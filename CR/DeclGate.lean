@@ -13,7 +13,8 @@ GAPS 252. `CMove.apply0` accepted ANY attack/block declaration made of eligible 
 * `atkCands` : EVERY attack the active player could declare in that state: each eligible
                creature (508.1a) attacks nothing or one of the possible targets;
 * `blkCands` : every subset of the possible (blocker, attacker) pairs (509.1a);
-* `gate`     : `Req.maxOK` over those candidates; other inputs pass;
+* `gate`     : the declaration is one of those candidates and `Req.maxOK` over them;
+               other inputs pass;
 * `dstep`    : a refused declaration changes nothing (the player must declare again).
 
 THEOREMS
@@ -67,9 +68,19 @@ def blkPairs (s : FC) : BDecl :=
 def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
 
 def gate (D : DRules) (s : FC) : FIn → Bool
-  | .attack as => Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as
-  | .block B => Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B
+  | .attack as => decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as
+  | .block B => decide (B ∈ blkCands s) && Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B
   | _ => true
+
+/-- an accepted attack is one of the possible ones and obeys 508.1c/d -/
+theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
+    as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as = true := by
+  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h
+
+/-- an accepted block is one of the possible ones (509.1a pairs) and obeys 509.1b/c -/
+theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :
+    B ∈ blkCands s ∧ Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B = true := by
+  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h
 
 section run
 variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -109,14 +120,14 @@ theorem gated_game_ok (D : DRules) (R : Rules) (hR : RulesOK R.table.n R) (X : R
 theorem accepted_legal (D : DRules) (s : FC) (as : ADecl) (B : BDecl) :
     (gate D s (.attack as) = true → D.aRestr s as = true) ∧
     (gate D s (.block B) = true → D.bRestr s B = true) :=
-  ⟨fun h => Req.ok_legal _ _ _ _ h, fun h => Req.ok_legal _ _ _ _ h⟩
+  ⟨fun h => Req.ok_legal _ _ _ _ (gate_atk h).2, fun h => Req.ok_legal _ _ _ _ (gate_blk h).2⟩
 
 /-- THEOREM (508.1d): if some legal attack obeys every requirement, the accepted one does -/
 theorem accepted_max (D : DRules) (s : FC) (as c : ADecl) (h : gate D s (.attack as) = true)
     (hc : c ∈ atkCands D s) (hl : D.aRestr s c = true)
     (hall : Req.count (D.aReqs s) c = (D.aReqs s).length) :
     Req.count (D.aReqs s) as = (D.aReqs s).length :=
-  Req.all_if_possible _ _ _ _ _ h hc hl hall
+  Req.all_if_possible _ _ _ _ _ (gate_atk h).2 hc hl hall
 
 /-- "creature c can't attack" (a restriction) -/
 def cantAttack (c : Nat) (as : ADecl) : Bool := !as.any (·.1 == c)
@@ -178,7 +189,11 @@ forbidden, some attack / block declaration passes it -/
 theorem exists_ok (D : DRules) (s : FC) :
     (D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
     (D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
-  ⟨fun h => exists_maxOK _ _ _ ⟨[], nil_opts _ _, h⟩,
-   fun h => exists_maxOK _ _ _ ⟨[], nil_subsets _, h⟩⟩
+  ⟨fun h => by
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
+     exact ⟨d, hd, by simp only [gate, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hd, hm⟩⟩,
+   fun h => by
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_subsets _, h⟩
+     exact ⟨d, hd, by simp only [gate, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hd, hm⟩⟩⟩
 
 end CR.DeclGate

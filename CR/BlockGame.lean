@@ -14,6 +14,7 @@ THEOREMS
 * `lure_menace`      : the consistency pair "must be blocked" vs menace: an accepted declaration
                        with fewer than two blockers on a menace attacker leaves it unblocked,
                        lure or not (restriction wins, 101.2);
+* `lure_menace_one`  : strong form: at most one creature able to block it (509.1a) -> unblocked;
 * `lure_when_possible`: if a legal declaration blocks it (and obeys every requirement), the
                        accepted one does.
 -/
@@ -37,7 +38,7 @@ theorem blocked_max (D : DRules) (s : FC) (B c : BDecl) (h : gate D s (.block B)
     (hc : c ∈ blkCands s) (hl : D.bRestr s c = true)
     (hall : Req.count (D.bReqs s) c = (D.bReqs s).length) :
     Req.count (D.bReqs s) B = (D.bReqs s).length :=
-  Req.all_if_possible _ _ _ _ _ h hc hl hall
+  Req.all_if_possible _ _ _ _ _ (gate_blk h).2 hc hl hall
 
 theorem restr_of (D : DRules) (menace cantB lure : FC → List Nat) (s : FC) (B : BDecl)
     (h : gate (withBlocks D menace cantB lure) s (.block B) = true) :
@@ -89,5 +90,24 @@ theorem lure_when_possible (D menace cantB lure) (s : FC) (B c : BDecl) (a : Nat
   apply List.length_filter_eq_length_iff.mp hm
   simp only [withBlocks, List.mem_append, List.mem_map]
   exact Or.inr ⟨a, ha, rfl⟩
+
+theorem sublist_of_subsets {α : Type} : ∀ (l B : List α), B ∈ subsets l → B.Sublist l
+  | [], B, h => by simp [subsets] at h; subst h; exact List.Sublist.slnil
+  | x :: xs, B, h => by
+    simp only [subsets, List.mem_append, List.mem_map] at h
+    rcases h with h | ⟨C, hC, rfl⟩
+    · exact (sublist_of_subsets xs B h).cons x
+    · exact (sublist_of_subsets xs C hC).cons₂ x
+
+/-- THEOREM (101.2 pair, strong form): a menace attacker that at most one creature could block
+(509.1a) is never blocked, even if it must be blocked if able -/
+theorem lure_menace_one (D menace cantB lure) (s : FC) (B : BDecl) (a : Nat)
+    (hm : a ∈ menace s) (hone : ((blkPairs s).filter (·.2 == a)).length ≤ 1)
+    (h : gate (withBlocks D menace cantB lure) s (.block B) = true) :
+    mustBeBlocked a B = false := by
+  have hsub := sublist_of_subsets _ _ (gate_blk h).1
+  have hle : blockersOn B a ≤ 1 :=
+    Nat.le_trans ((hsub.filter (·.2 == a)).length_le) hone
+  exact lure_menace D menace cantB lure s B a hm hle h
 
 end CR.BlockGame
