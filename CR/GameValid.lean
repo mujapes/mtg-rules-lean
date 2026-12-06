@@ -424,6 +424,10 @@ structure Rules where
   abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
   mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
   maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it
+  modes : Nat → Nat := fun _ => 1          -- 700.2: number of modes of a card (1 = not modal)
+  xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
+  ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
+  effMX : (Nat × Nat) → Nat → Nat → EffI := fun k _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode and X
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i

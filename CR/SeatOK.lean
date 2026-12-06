@@ -390,7 +390,7 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
   · exact h
 
 /-- the card pool names only seats -/
-def RulesOK (n : Nat) (R : Rules) : Prop := ∀ x, (R.eff x).seatOK n
+def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ ∀ k m x, (R.effMX k m x).seatOK n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
@@ -398,7 +398,7 @@ theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) 
   | cast pl i => exact cast_seats _ _ _ c pl i h
   | act pl src k => exact activate_seats _ _ c pl src k h
   | mana pl src k paying => exact activateMana_seats _ _ c pl src k h
-  | pass => exact gpass_seats _ _ _ (fun x s hs => effOf_seats R.eff hR x s hs) c.ps h
+  | pass => exact gpass_seats _ _ _ (fun x s hs => effOf_seats R.eff hR.1 x s hs) c.ps h
 
 theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
@@ -419,7 +419,7 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
 theorem tmoveT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) (m : TMove) (c : CS)
     (h : Seats n c.ps.s.g) : Seats n (m.applyT R ctr cpy dest tgt legal c).ps.s.g := by
   unfold TMove.applyT; split
-  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR y) x s hs) c.ps h
+  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR.1 y) x s hs) c.ps h
   · exact tmove_seats R hR _ c h
 
 theorem tplayT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) :
@@ -528,10 +528,20 @@ theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List N
   · exact h1
   · exact enter_seats { p with step := .cleanup } _ h1
 
+theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
+  refine ⟨fun k => ?_, hR.2⟩
+  simp only [rulesC, effChosen]
+  split
+  · split
+    · exact hR.2 _ _ _
+    · exact hR.1 _
+  · exact hR.1 _
+
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
-  have hcm : ∀ m : CMove, Seats n (fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc).c.ps.s.g := fun m =>
-    cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (cmove_seats R hR X hX ctr cpy dest tgt legal m s.cc h)
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), RulesOK n R' → Seats n (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.g := fun R' tg' m hR' =>
+    cmove_seats R' hR' X hX ctr cpy dest tg' legal _ _ (cmove_seats R' hR' X hX ctr cpy dest tg' legal m s.cc h)
+  have hRC : RulesOK n (rulesC s R) := rulesC_ok s R hR
   unfold fcstep; dsimp only
   split
   · split
@@ -540,17 +550,22 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
     · exact settleC_seats R _ (advStepX_seats R X hX a (fsOf s) h)
   · split
-    · exact hcm _
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
+    · exact hcm _ _ _ hRC
+    · split; exact hcm _ _ _ hRC; exact h
+    · split; exact hcm _ _ _ hRC; exact h
+    · split; exact hcm _ _ _ hRC; exact h
     · split
       · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (landC_seats R s.cc.c _ _ h)
       · exact h
-    · split; exact hcm _; exact h
+    · split; exact hcm _ _ _ hRC; exact h
     · exact h
     · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ h
     · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ h
+    · split
+      · exact h
+      · split
+        · exact hcm _ _ _ hRC
+        · exact h
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
 theorem fcrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :

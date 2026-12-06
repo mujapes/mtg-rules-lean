@@ -152,6 +152,7 @@ structure FC where
   drops : Nat := 0     -- 305.2: lands played this turn
   dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
   casts : Nat := 0     -- 502.2: spells the active player has cast this turn
+  chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
 
 inductive FIn where
   | m (mv : Move)
@@ -163,6 +164,7 @@ inductive FIn where
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
+  | castC (i md x : Nat) (tg : List Tgt)   -- 601.2: the priority holder casts hand card i choosing mode md, X = x and targets tg
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -451,6 +453,32 @@ usual leave-the-game handling of 800.4a follows like any loss) -/
 def concedeG (g : Game) (pl : Nat) : Game :=
   { g with pls := g.pls.mapIdx (fun k p => if k = pl then { p with lost := true } else p) }
 
+/-- 601.2b/c/f: the announced choices are legal: an existing mode, X only if the cost has {X}, the
+number of targets the mode needs, every target legal now -/
+def choiceOK (R : Rules) (g : Game) (legal : Game → Tgt → Bool) (nm md x : Nat) (tg : List Tgt) : Bool :=
+  decide (md < R.modes nm) && (R.xs nm != 0 || x == 0) && tg.length == R.ntg nm md && tg.all (legal g)
+
+/-- 601.2f + 107.3: the total cost with X = x (each {X} adds x generic) -/
+def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
+  fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
+
+/-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
+def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (k : Nat × Nat) : EffI :=
+  if k.2 = 0 then match chs.lookup k.1 with
+    | some c => R.effMX k c.1 c.2.1
+    | none => R.eff k
+  else R.eff k
+
+/-- 601.2c: its targets are the ones chosen when it was cast -/
+def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt :=
+  if k.2 = 0 then match s.chs.lookup k.1 with
+    | some c => c.2.2
+    | none => tgt k
+  else tgt k
+
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effChosen R s.chs }
+def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
+
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
 def isCastEv : Event → Bool
   | .zone _ _ fr .stack => fr != .stack
@@ -490,7 +518,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     (s : FC) (i : FIn) : FC :=
   let ap := s.pos.active
   let dp := (ap + 1) % R.table.n
-  let cm := fun (m : CMove) => { s with cc := fcAct R ctr cpy dest tgt legal X ap m s.cc }
+  let cm := fun (m : CMove) => { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap m s.cc }
   if s.cc.c.ps.stepDone then
     if holdC R s then discStep R ctr cpy dest tgt legal X s i else
     let f := advStepX R X a (fsOf s)
@@ -519,6 +547,16 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .order pl rk =>                                                                -- 603.3b
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } }
+    | .castC i md x tg =>                                                            -- 601.2
+      match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
+      | none => s
+      | some o =>
+        if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg then
+          let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
+          { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
+                   chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
+                   casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
+        else s
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -528,10 +566,10 @@ def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.c
 
 theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s) :
     FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
-  have hcm : ∀ m : CMove, FCOK { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } := fun m =>
-    have r := cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1
-    have r2 := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active)) _ r.1 r.2
-    ⟨r2.1, r2.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), FCOK { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := fun R' tg' m =>
+    have r := cmove_ok R' ctr cpy dest tg' legal X m s.cc h.1 h.2.1
+    have r2 := cmove_ok R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ r.1 r.2
+    ⟨r2.1, r2.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only
   split
   · split
@@ -544,10 +582,10 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
-    · exact hcm _
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
+    · exact hcm _ _ _
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
     · rename_i j
       split
       · have l := landC_ok R s.cc.c s.pos.active j h.1 h.2.1
@@ -555,7 +593,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
           { s.cc with c := landC R s.cc.c s.pos.active j } l.1 l.2
         exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
       · exact h
-    · split; exact hcm _; exact h
+    · split; exact hcm _ _ _; exact h
     · exact h
     · rename_i pl
       have l := concedeC_ok s.cc.c pl h.1 h.2.1
@@ -567,6 +605,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
         { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    · split
+      · exact h
+      · split
+        · exact hcm _ _ _
+        · exact h
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -612,8 +655,12 @@ def FCPrio (n : Nat) (s : FC) : Prop := PrioOK n s.cc.c ∧ s.pos.active < n
 theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
     FCPrio R.table.n (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hn := R.table.hn
-  have hcm : ∀ m : CMove, FCPrio R.table.n { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
-    fun m => ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (cmove_prio R ctr cpy dest tgt legal X m s.cc h.1), h.2⟩
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), R'.table.n = R.table.n →
+      FCPrio R.table.n { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := by
+    intro R' tg' m hT
+    have h1 : PrioOK R'.table.n s.cc.c := by rw [hT]; exact h.1
+    have := cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ (cmove_prio R' ctr cpy dest tg' legal X m s.cc h1)
+    rw [hT] at this; exact ⟨this, h.2⟩
   unfold fcstep; dsimp only
   split
   · split
@@ -627,18 +674,23 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
         unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
       exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
-    · exact hcm _
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
+    · exact hcm _ _ _ rfl
+    · split; exact hcm _ _ _ rfl; exact h
+    · split; exact hcm _ _ _ rfl; exact h
+    · split; exact hcm _ _ _ rfl; exact h
     · rename_i j
       split
       · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c s.pos.active j h.1), h.2⟩
       · exact h
-    · split; exact hcm _; exact h
+    · split; exact hcm _ _ _ rfl; exact h
     · exact h
     · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ h.1, h.2⟩
     · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ h.1, h.2⟩
+    · split
+      · exact h
+      · split
+        · exact hcm _ _ _ rfl
+        · exact h
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -694,6 +746,36 @@ theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.ob
   simp only [Gm.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
   simpa using h.2 o ho
 
+
+/-- THEOREM (601.2b/c, 601.5): an illegal announcement (no such mode, X without {X}, wrong
+number of targets, an illegal target) changes nothing -/
+theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hc : choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc]
+
+/-- 107.3 + 601.2f: with X = x the spell costs x more generic per {X} -/
+theorem costX_generic (R : Rules) (nm x : Nat) :
+    (costX R nm x nm).generic = (R.cost nm).generic + x * R.xs nm := by
+  simp [costX]
+
+/-- 601.2c: a spell cast with choices resolves with the targets chosen for it -/
+theorem tgtC_chosen (s : FC) (tgt) (id : Nat) (c : Nat × Nat × List Tgt) (h : s.chs.lookup id = some c) :
+    tgtC s tgt (id, 0) = c.2.2 := by
+  simp [tgtC, h]
+
+/-- 601.2b: ... and with the effect of its chosen mode and X -/
+theorem effChosen_chosen (R : Rules) (chs) (id : Nat) (c : Nat × Nat × List Tgt) (h : chs.lookup id = some c) :
+    effChosen R chs (id, 0) = R.effMX (id, 0) c.1 c.2.1 := by
+  simp [effChosen, h]
+
+/-- spells cast without recorded choices, and abilities, resolve exactly as before -/
+theorem effChosen_plain (R : Rules) (chs) (k : Nat × Nat) (h : chs.lookup k.1 = none ∨ k.2 ≠ 0) :
+    effChosen R chs k = R.eff k := by
+  unfold effChosen; rcases h with h | h
+  · split <;> simp [h]
+  · simp [h]
 /-- 707.10: a copy of a spell is marked as a copy, so once it leaves the stack it ceases -/
 theorem copy_marked (s : WG) (t : Nat) (c : Option Nat) (o : GO) (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (copyWG s t c).g.objs, x.copy = true ∧ x.p.id = s.g.fresh ∧ x.zone = .stack := by
@@ -790,8 +872,8 @@ def Settled (s : FC) : Prop :=
 
 theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Settled s) :
     Settled (fcstep R ctr cpy dest tgt legal X a s i) := by
-  have hcm : ∀ m : CMove, Settled { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
-    fun m _ => fcAct_settled R ctr cpy dest tgt legal X s.pos.active m s.cc
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), Settled { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
+    fun R' tg' m _ => fcAct_settled R' ctr cpy dest tg' legal X s.pos.active m s.cc
   unfold fcstep; dsimp only
   split
   · split
@@ -807,18 +889,23 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · simp [settleC, hc] at hd
       · exact settleC_settled R c (by simpa using hc)
   · split
-    · exact hcm _
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
+    · exact hcm _ _ _
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
     · rename_i j
       split
       · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
       · exact h
-    · split; exact hcm _; exact h
+    · split; exact hcm _ _ _; exact h
     · exact h
     · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
     · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
+    · split
+      · exact h
+      · split
+        · exact hcm _ _ _
+        · exact h
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —

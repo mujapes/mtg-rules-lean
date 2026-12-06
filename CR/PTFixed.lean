@@ -159,8 +159,8 @@ theorem landC_pt (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.pt = 
 
 theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
-  have hcm : ∀ m : CMove, (fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc).c.ps.s.pt = s.cc.c.ps.s.pt :=
-    fun m => (cmove_pt R X ctr cpy dest tgt legal _ _).trans (cmove_pt R X ctr cpy dest tgt legal m s.cc)
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.pt = s.cc.c.ps.s.pt :=
+    fun R' tg' m => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m s.cc)
   unfold fcstep; dsimp only
   split
   · split
@@ -169,17 +169,22 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
       · rfl
     · exact (settleC_pt R _).trans (advStepX_pt R X a (fsOf s))
   · split
-    · exact hcm _
-    · split; exact hcm _; rfl
-    · split; exact hcm _; rfl
-    · split; exact hcm _; rfl
+    · exact hcm _ _ _
+    · split; exact hcm _ _ _; rfl
+    · split; exact hcm _ _ _; rfl
+    · split; exact hcm _ _ _; rfl
     · split
       · exact (cmove_pt R X ctr cpy dest tgt legal _ _).trans (landC_pt R s.cc.c _ _)
       · rfl
-    · split; exact hcm _; rfl
+    · split; exact hcm _ _ _; rfl
     · rfl
     · exact cmove_pt R X ctr cpy dest tgt legal _ _
     · exact cmove_pt R X ctr cpy dest tgt legal _ _
+    · split
+      · rfl
+      · split
+        · exact hcm _ _ _
+        · rfl
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
 theorem fcrun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

@@ -25,8 +25,8 @@ theorem settleC_boardL (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
 
 theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
     BoardL (fcstep R ctr cpy dest tgt legal X a s i) := by
-  have hcm : ∀ m : CMove, BoardL { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
-    fun m _ => fcAct_boardL R ctr cpy dest tgt legal X s.pos.active m s.cc
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), BoardL { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
+    fun R' tg' m _ => fcAct_boardL R' ctr cpy dest tg' legal X s.pos.active m s.cc
   unfold fcstep; dsimp only
   split
   · split
@@ -43,18 +43,23 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
       · simp [settleC, hc] at hd
       · exact settleC_boardL R c (by simpa using hc)
   · split
-    · exact hcm _
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
-    · split; exact hcm _; exact h
+    · exact hcm _ _ _
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
+    · split; exact hcm _ _ _; exact h
     · rename_i j
       split
       · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
       · exact h
-    · split; exact hcm _; exact h
+    · split; exact hcm _ _ _; exact h
     · exact h
     · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
     · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · split
+      · exact h
+      · split
+        · exact hcm _ _ _
+        · exact h
 
 theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)
