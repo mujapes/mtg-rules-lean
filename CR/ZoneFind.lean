@@ -1,0 +1,24 @@
+import CR.GameMain
+/-!
+# 400.7 exceptions: finding the new object
+
+400.7 makes a moved object a new object. 400.7h-j: other parts of the effect that moved it can
+still find it. In the loop that is `EffI.bind e k`: `k` receives the id the moved card gets.
+-/
+namespace CR.ZoneFind
+open CR CR.Gm CR.GameValid CR.GameMain
+
+/-- 400.7j: when "move card t to zone z" moves something, the new object is in zone z with the
+fresh id -/
+theorem move_finds_new (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack)
+    (hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) x = true) :
+    ∃ y ∈ ((EffI.move t z).run g).objs, y.p.id = g.fresh ∧ y.zone = z := by
+  obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ z g.fresh g.objs hx
+  refine ⟨y, ?_, hyi, hyz⟩
+  simp only [EffI.run, if_neg hz, moveFirst, hr]; exact hy
+
+/-- 400.7j: the rest of the effect ("that card") is run with exactly that new id -/
+theorem bind_gets_new (e : EffI) (k : Nat → EffI) (g : Game) :
+    (EffI.bind e k).run g = (k g.fresh).run (e.run g) := rfl
+
+end CR.ZoneFind
