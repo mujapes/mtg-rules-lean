@@ -72,4 +72,24 @@ theorem cda_value (n : Int) (base : Nat → Int × Int) (i t : Nat) :
     ptOf base [(i, ({ layer := .ptCDA, ts := t, f := fun _ => (n, n) } : CEff (Int × Int)))] i = (n, n) := by
   simp [ptOf, chars, order]
 
+/-- THEOREM (604.3): a card in any other zone with a counting CDA gets its CDA effect -/
+theorem cda_any_zone (sab : Nat → List Sab) (q : GO → Bool) (g : Game) (src : GO)
+    (hs : src ∈ g.objs) (hz : onBf src = false) (hq : cdaCount q ∈ sab src.p.name) :
+    (src.p.id, ({ layer := .ptCDA, ts := src.p.ts, f := fun _ => (((g.objs.filter q).length : Int), ((g.objs.filter q).length : Int)) } : CEff (Int × Int))) ∈ cdaZ sab g := by
+  simp only [cdaZ, List.mem_flatMap, List.mem_filter, List.mem_map]
+  refine ⟨src, ⟨hs, by simp [hz]⟩, cdaCount q, hq, (src.p.id, Layer.ptCDA, fun _ => (((g.objs.filter q).length : Int), ((g.objs.filter q).length : Int))), ⟨by simp [cdaCount], by simp⟩, rfl⟩
+
+/-- THEOREM (611.3a vs 604.3): off the battlefield the only static effects are CDAs on their own
+source -/
+theorem cdaZ_only_self (sab : Nat → List Sab) (g : Game) (i : Nat) (e : CEff (Int × Int))
+    (h : (i, e) ∈ cdaZ sab g) :
+    e.layer = .ptCDA ∧ ∃ src ∈ g.objs, onBf src = false ∧ src.p.id = i := by
+  simp only [cdaZ, List.mem_flatMap, List.mem_filter, List.mem_map] at h
+  obtain ⟨src, ⟨hs, hb⟩, s, _, x, ⟨_, hx⟩, he⟩ := h
+  simp only [Bool.and_eq_true, beq_iff_eq] at hx
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨e1, e2⟩ := he
+  subst e2
+  exact ⟨hx.2, src, hs, by simpa using hb, hx.1 ▸ e1⟩
+
 end CR.CDAGame
