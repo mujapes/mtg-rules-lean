@@ -40,4 +40,6 @@ Refinement = the loop's (perfected) behaviour equals the literal existing rule w
 | 1 (613.8b loops) | PTDepend.ptD (timestamp order when no dependency; else scheduler incl. resolved effects by timestamp) | r1_general (P/T-blind abilities: ptD = ptK), r1_depend_static_free, regression R1Witness.r1_fixed | proven |
 | 231 (704.3 terminates) | wsys window, measure μ | r231_window | proven |
 | 78 (613.7a ties) | CEff.pos text position; before breaks ts ties by it (staticEffs, PTLock.lockedEffs) | r78_refines, r78_ties | proven |
-| 220/228, 221-227, 58, 65, 71, 73, 81, 85, 86, 230, 232-237, 240, 241/242 | not in the loop | - | unproven |
+| 58 (502.2 day/night) | FC.dn + FC.casts; dnTurn at each new turn (skip if previous active player left; never on turn 1) | r58_refines (= literal 502.2 on the history), r58_first, r58_left, r58_input_keeps, r58_step_keeps | proven |
+| 86 (616.1 chooser) | RCtx.pick takes the chooser; damageStepR asks chooser g a (affected player, else source controller) | r86_refines (= literal 616.1 affected player), r86_fallback, r86_loop | proven |
+| 220/228, 221-227, 65, 71, 73, 81, 85, 230, 232-237, 240, 241/242 | not in the loop | - | unproven |

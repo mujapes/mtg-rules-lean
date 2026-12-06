@@ -1309,13 +1309,25 @@ theorem tplayT_ok (R : Rules) (ctr cpy dest tgt legal) :
 
 /-- replacement effects in force (614): chosen order and the effects, read off the game -/
 structure RCtx where
-  pick : List (Rep Prim) → Prim → Nat := fun _ _ => 0
+  pick : Nat → List (Rep Prim) → Prim → Nat := fun _ _ _ => 0   -- 616.1: the choosing player (first argument) picks the replacement
   reps : Game → List (Rep Prim) := fun _ => []
   drawR : Game → Nat → Option EffI := fun _ _ => none   -- 614.11: "instead of drawing, ..."
 
-/-- combat damage through replacement/prevention (614, 615) -/
+/-- 616.1 with reword 86: the player who chooses among replacement effects for one combat damage
+event (dealer, recipient, amount): the affected player (the damaged player, or the controller
+of the damaged permanent); if no affected object exists, the controller of the source that
+generates the event (reword 86), seat 0 if that is gone too -/
+def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
+  match a.2.1 with
+  | .pl p => p
+  | .obj t => match permOf g t with
+    | some o => o.ctrl
+    | none => ((permOf g a.1).map (·.ctrl)).getD 0
+
+/-- combat damage through replacement/prevention (614, 615); each event's replacements are
+chosen by its 616.1 chooser -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  runPrimsR X.pick (X.reps g) 0 g ((asg.filter fun a => dealers.contains a.1).map toPrim)
+  (asg.filter fun a => dealers.contains a.1).foldl (fun h a => primR (X.pick (chooser g a)) (X.reps g) 0 h (toPrim a)) g
 
 theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
     (primR pick rs src g q).objs.map zt = g.objs.map zt := by
@@ -1336,10 +1348,21 @@ theorem runPrimsR_facts (pick) (rs : List (Rep Prim)) (src : Nat) : ∀ (ps : Li
     simp only [runPrimsR, List.foldl_cons] at ih ⊢
     exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), ih.2.1.trans hf, ih.2.2.trans (primR_zt pick rs src g q)⟩
 
+theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)) (g : Game),
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).fresh = g.fresh ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).objs.map zt = g.objs.map zt
+  | [], g => ⟨rfl, rfl, rfl⟩
+  | a :: l, g => by
+    have ih := dmgFold_facts X g0 l (primR (X.pick (chooser g0 a)) (X.reps g0) 0 g (toPrim a))
+    have e := runPrimsR_facts (X.pick (chooser g0 a)) (X.reps g0) 0 [toPrim a] g
+    simp only [runPrimsR, List.foldl_cons, List.foldl_nil] at e
+    simp only [List.foldl_cons]
+    exact ⟨ih.1.trans e.1, ih.2.1.trans e.2.1, ih.2.2.trans e.2.2⟩
+
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
-  have f := runPrimsR_facts X.pick (X.reps c.ps.s.g) 0
-    ((asg.filter fun a => ds.contains a.1).map toPrim) c.ps.s.g
+  have f := dmgFold_facts X c.ps.s.g (asg.filter fun a => ds.contains a.1) c.ps.s.g
   exact ⟨setGame_inv _ c h f.1 f.2.1 f.2.2, v6_of_back c.ps.s _ (keeps_of_map _ _ f.1.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where

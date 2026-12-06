@@ -1,5 +1,6 @@
 import CR.GameValidStack
 import CR.GameLand
+import CR.DayNightPrev
 /-!
 # Everything at once: the full validity statement for whole games
 (leaf file: new whole-game results go here so edits rebuild only this file)
@@ -149,6 +150,8 @@ structure FC where
   again : Bool := false
   cc : CC
   drops : Nat := 0     -- 305.2: lands played this turn
+  dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
+  casts : Nat := 0     -- 502.2: spells the active player has cast this turn
 
 inductive FIn where
   | m (mv : Move)
@@ -438,6 +441,26 @@ theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioO
     exact ⟨this.1, this.2.1, R.table.hn⟩
   · exact h
 
+/-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
+def isCastEv : Event → Bool
+  | .zone _ _ fr .stack => fr != .stack
+  | _ => false
+
+def castCount (g : Game) : Nat := (g.evs.filter isCastEv).length
+
+/-- spells the active player `ap` cast with input `mv` (events it added) -/
+def newCasts (ap : Nat) (mv : Move) (g g' : Game) : Nat :=
+  match mv with
+  | .cast pl _ => if pl = ap then castCount g' - castCount g else 0
+  | _ => 0
+
+/-- 502.2 with reword 58: the day/night check as a new turn begins. `pl` was the previous
+turn's active player and cast `n` spells in it. If it is neither day nor night, nothing; if
+that player has left the game, skip (reword 58); otherwise literal 502.2. On the first turn
+there is no previous turn and the check never runs (the loop only calls it when a turn ends). -/
+def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.DayNightPrev.DN :=
+  if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -450,9 +473,11 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } },
-      drops := if f.pos.step = .untap then 0 else s.drops }       -- 305.2: the count starts over each turn
+      drops := if f.pos.step = .untap then 0 else s.drops,
+      casts := if f.pos.step = .untap then 0 else s.casts,
+      dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn }       -- 305.2: the count starts over each turn
   else match i with
-    | .m mv => cm (.t (.base mv))
+    | .m mv => let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510

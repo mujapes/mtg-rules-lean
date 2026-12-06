@@ -15,6 +15,8 @@ Numbers = HOLES.md / REWORDS.md.
 | 1 (613.8b loops) | `PTDepend.ptD` (dependency order, loop group) | `r1_general` (no dependency possible, i.e. P/T-blind abilities: = `ptK`); `r1_depend_static_free`; regression `R1Witness.r1_fixed` (GAPS 261 fixed) | proven |
 | 78 (613.7a ties) | `CEff.pos` = text position (static ability index on the object), `before` breaks ts ties by it; set in `staticEffs` / `PTLock.lockedEffs` | `r78_refines` (no genuine ties: = literal timestamp order), `r78_ties` (ties: earlier text first) | proven |
 | 231 (704.3 terminates) | `wsys` window, measure μ | `r231_window` (= literal "repeat until none applies", fuel-free; ends settled) | proven |
+| 58 (502.2 day/night) | `FC.dn`, `FC.casts`, `dnTurn` at each new turn | `r58_refines` (= literal 502.2 on the turn history), `r58_first`, `r58_left`, `r58_input_keeps`, `r58_step_keeps` | proven |
+| 86 (616.1 chooser) | `RCtx.pick` gets the chooser; `damageStepR` uses `chooser` | `r86_refines` (= literal affected player), `r86_fallback`, `r86_loop` | proven |
 -/
 namespace CR.Refinement
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.DeclGate
@@ -83,4 +85,76 @@ def ds : List DEff := [{ obj := 0, eff := { layer := .ptSet, ts := 5, f := fun _
 theorem r1_fixed : ptD base sab ds g0 bear = (0, 1) ∧ ptK base sab ds g0 bear = (0, 1) := by
   native_decide
 end R1Witness
+
+/-! ## Reword 86 (616.1): who chooses among replacement effects in the loop -/
+
+/-- literal 616.1: the affected player (damaged player, or controller of the damaged
+permanent); undefined (none) when no affected object or player exists -/
+def lit616 (g : Game) (a : Nat × Tgt × Nat) : Option Nat :=
+  match a.2.1 with
+  | .pl p => some p
+  | .obj t => (permOf g t).map (·.ctrl)
+
+/-- REFINEMENT 86: wherever literal 616.1 names the chooser, the loop's chooser is that player -/
+theorem r86_refines (g : Game) (a : Nat × Tgt × Nat) (p : Nat) (h : lit616 g a = some p) :
+    chooser g a = p := by
+  obtain ⟨d, t, n⟩ := a
+  cases t with
+  | pl q => simpa [lit616, chooser] using h
+  | obj i =>
+    simp only [lit616, chooser] at h ⊢
+    cases hp : permOf g i with
+    | none => simp [hp] at h
+    | some o => simp [hp] at h; simpa using h
+
+/-- reword 86 where 616.1 is silent (the damaged object is gone): the controller of the source -/
+theorem r86_fallback (g : Game) (d i n c : Nat) (h : permOf g i = none)
+    (hd : (permOf g d).map (·.ctrl) = some c) : chooser g (d, .obj i, n) = c := by
+  simp [chooser, h, hd]
+
+/-- the loop's combat damage asks exactly that chooser for each event (614/616 through `X.pick`) -/
+theorem r86_loop (X : RCtx) (g : Game) (ds asg) :
+    damageStepR X g ds asg =
+      (asg.filter fun a => ds.contains a.1).foldl
+        (fun h a => primR (X.pick (chooser g a)) (X.reps g) 0 h (toPrim a)) g := rfl
+
+/-! ## Reword 58 (502.2): day/night as each new turn begins -/
+
+/-- REFINEMENT 58: whenever literal 502.2 is defined (there is a previous turn, the loop's
+turn that just ended, and its active player is still in the game), the loop's day/night
+after entering the new turn is literal 502.2 applied to the full turn history -/
+theorem r58_refines (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hist : List CR.DayNightPrev.Turn)
+    (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
+    (hu : (advStepX R X a (fsOf s)).pos.step = .untap)
+    (hin : (s.cc.c.ps.s.g.pls[s.pos.active]?).any (fun x => !x.lost) = true)
+    (hl : hist.getLast? = some ⟨s.pos.active, s.casts⟩) :
+    (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn.map (fun d => CR.DayNightPrev.check d hist) := by
+  simp only [fcstep, hd, hh, ite_true, Bool.false_eq_true, ite_false]
+  rw [if_pos hu]
+  unfold dnTurn; rw [if_pos hin]
+  congr 1; funext d
+  cases d <;> simp [CR.DayNightPrev.check, hl]
+
+/-- reword 58, first half: no previous turn, no change (literal 502.2 undefined) -/
+theorem r58_first (d : CR.DayNightPrev.DN) : CR.DayNightPrev.check d [] = d :=
+  CR.DayNightPrev.first_turn_skip d
+
+/-- reword 58, second half: the previous turn's active player has left, the check is skipped -/
+theorem r58_left (g : Game) (pl n dn) (h : (g.pls[pl]?).any (fun x => !x.lost) = false) :
+    dnTurn g pl n dn = dn := by
+  simp [dnTurn, h]
+
+/-- within a turn day/night never changes: a player input (not a step change) keeps it -/
+theorem r58_input_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : s.cc.c.ps.stepDone = false) :
+    (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn := by
+  unfold fcstep; simp only [h, Bool.false_eq_true, ite_false]
+  split <;> (try split) <;> rfl
+
+/-- a step change that does not begin a new turn keeps it -/
+theorem r58_step_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hd : s.cc.c.ps.stepDone = true)
+    (hh : holdC R s = false) (hu : (advStepX R X a (fsOf s)).pos.step ≠ .untap) :
+    (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn := by
+  simp only [fcstep, hd, hh, ite_true, Bool.false_eq_true, ite_false]
+  rw [if_neg hu]
+
 end CR.Refinement

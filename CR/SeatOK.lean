@@ -154,6 +154,14 @@ theorem runPrimsR_seats {n : Nat} (pick) (rs : List (Rep Prim)) (src : Nat) :
     simp only [runPrimsR, List.foldl_cons]
     exact runPrimsR_seats pick rs src qs (primR pick rs src g q) (primR_seats pick rs src g q h)
 
+theorem dmgFold_seats {n : Nat} (X : RCtx) (g0 : Game) :
+    ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
+      Seats n (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g)
+  | [], _, h => h
+  | a :: l, g, h => by
+    simp only [List.foldl_cons]
+    exact dmgFold_seats X g0 l _ (primR_seats _ _ _ g _ h)
+
 /-! ## SBAs (704): deaths hand control back to the owner, nothing else changes either -/
 
 theorem fixP_ctrl (V : SB.G) (p : SB.Perm) : (SB.fixP V p).ctrl = p.ctrl := by
@@ -454,7 +462,7 @@ theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     exact window_seats R.abil _ _ _ (drawC_seats X hX ap _ h)
   | fight dp asg =>
     simp only [CMove.apply0]; split
-    · exact runPrimsR_seats _ _ _ _ _ h
+    · exact dmgFold_seats X _ _ _ h
     · exact h
 
 /-- THEOREM: in the whole combat loop (casting, abilities, priority, resolution with targets,
