@@ -209,6 +209,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
       simp only [Function.comp]; split <;> simp
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
   | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
+  | .joinAtk _ _ _, g, _ => keeps_of_map _ _ rfl
   | .under e pl, g, h => by
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
       exact keeps_of_map _ _ (onObj_ids (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩))
@@ -332,6 +333,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
+  | .joinAtk _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .attach a t, g, h => by
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
@@ -1113,6 +1115,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
+  | .joinAtk _ _ _, g => keeps_of_map _ _ rfl
   | .under e pl, g => by
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
       apply keeps_of_map
@@ -1575,6 +1578,7 @@ structure CC where
   prot : Nat → Option Nat := fun _ => none  -- 310.11a: the protector of each battle (none = not a protected battle)
   bands : List (List Nat) := []    -- 702.22c: attacking bands (declared with the attack)
   ddef : ATgt → Option Nat := fun _ => none   -- 508.5: the defending player behind each attack target, as at declaration
+  joined : Nat := 0   -- 508.4: how many Game.joinAtk entries combat has already absorbed
 
 /-- 702.22 banding -/
 def _root_.CR.SB.Flag.banding : Nat := 21
@@ -1770,9 +1774,22 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
                snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
     else s
 
+/-- 508.4: what a joinAtk entry attacks -/
+def joinTgt : Nat × Nat → ATgt
+  | (0, n) => .pl n | (1, n) => .pw n | (_, n) => .battle n
+
+/-- 508.4: creatures put onto the battlefield attacking join combat without being declared (no
+508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins -/
+def absorb (s : CC) : CC :=
+  let g := s.c.ps.s.g
+  let nw := (g.joinAtk.drop s.joined).filter fun e => onBfId g e.1 && !s.atk.contains e.1
+  { s with atk := s.atk ++ nw.map (·.1), joined := g.joinAtk.length,
+           dfd := fun i => match nw.find? (·.1 == i) with
+             | some e => joinTgt e.2 | none => s.dfd i }
+
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
-  prune (m.apply0 R ctr cpy dest tgt legal X s)
+  prune (absorb (m.apply0 R ctr cpy dest tgt legal X s))
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
 def CombatOK (s : CC) : Prop :=
@@ -1913,6 +1930,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .control _ _ => rfl
   | .animate _ => rfl
   | .typeC _ _ _ _ _ _ _ => rfl
+  | .joinAtk _ _ _ => rfl
   | .attach _ _ => rfl
   | .attachP _ _ => rfl
   | .putOnto _ _ => rfl
