@@ -97,8 +97,7 @@ def run (V : G) : Nat → List GO → List GO × List Event × Nat
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { pls := g.pls.map (fun p => if loses p then { p with lost := true } else p),
-      objs := r.1, fresh := r.2.2, evs := g.evs ++ r.2.1 }
+    { g with pls := g.pls.map (fun p => if loses p then { p with lost := true } else p), objs := r.1, fresh := r.2.2, evs := g.evs ++ r.2.1 }   -- every other field (effects, phasing, face-down, choices) is kept
   else g
 
 /-! ## measure -/
