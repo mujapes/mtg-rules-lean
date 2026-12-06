@@ -141,6 +141,11 @@ theorem setTap_seats {n : Nat} (g : Game) (t : Nat) (on : Bool) (h : Seats n g) 
     · exact h
     · intro x hx; exact onObj_seats g t _ (by exact keepF _ (fun _ => ⟨rfl, rfl⟩)) h x hx
 
+theorem tapAll_seats {n : Nat} (g : Game) (cs : List Nat) (h : Seats n g) : Seats n (tapAll g cs) := by
+  induction cs generalizing g with
+  | nil => exact h
+  | cons i is ih => exact ih _ (setTap_seats _ _ _ h)
+
 theorem prim_seats {n : Nat} (src : Nat) (g : Game) (q : Prim) (h : Seats n g) : Seats n (prim src g q) := by
   cases q <;> simp only [prim] <;> split <;>
     first
@@ -238,6 +243,8 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact hs
       · exact moveFirst_seats _ _ g hs
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
+  | .animate t, g, _, h => by
+      intro x hx; exact onObj_seats g t _ (by exact keepF _ (fun o => ⟨(animF_keep o).2.1, (animF_keep o).1⟩)) h x hx
   | .control t pl, g, he, h => by
       intro x hx
       refine onObj_seats g t _ ?_ h x hx
@@ -270,6 +277,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .attach a t, _ => by unfold EffI.mask; split <;> trivial
   | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
+  | .animate t, _ => by unfold EffI.mask; split <;> trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
@@ -385,8 +393,8 @@ theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (h : Seats n c
   split; · exact h
   exact toStack_seats _ o hm h
 
-theorem activate_seats {n : Nat} (abil m) (c : CS) (pl src k : Nat) (h : Seats n c.ps.s.g) :
-    Seats n (activate abil m c pl src k).ps.s.g := by
+theorem activate_seats {n : Nat} (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Seats n c.ps.s.g) :
+    Seats n (activate abil m c pl src k cs).ps.s.g := by
   unfold activate
   split; · exact h
   split; · exact h
@@ -396,8 +404,8 @@ theorem activate_seats {n : Nat} (abil m) (c : CS) (pl src k : Nat) (h : Seats n
   split; · exact h
   split; · exact h
   dsimp only; split
-  · exact setTap_seats _ _ _ h
-  · exact h
+  · exact tapAll_seats _ _ (setTap_seats _ _ _ h)
+  · exact tapAll_seats _ _ h
 
 theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h : Seats n c.ps.s.g) :
     Seats n (activateMana mab paying c pl src k).ps.s.g := by
@@ -418,7 +426,7 @@ theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) 
     Seats n (m.apply R c).ps.s.g := by
   cases m with
   | cast pl i => exact cast_seats _ _ _ c pl i h
-  | act pl src k => exact activate_seats _ _ c pl src k h
+  | act pl src k cs => exact activate_seats _ _ c pl src k cs h
   | mana pl src k paying => exact activateMana_seats _ _ c pl src k h
   | pass => exact gpass_seats _ _ _ (fun x s hs => effOf_seats R.eff hR.1 x s hs) c.ps h
 

@@ -4,7 +4,8 @@ import CR.Game
 
 * 502.3  untap step: the active player untaps all their permanents (Untap.lean has phasing
          and "doesn't untap"; here the plain rule on the full Game state)
-* 514.2  cleanup step: all damage marked on permanents is removed (simultaneously)
+* 514.2  cleanup step: all damage marked on permanents is removed (simultaneously) and
+         "until end of turn" creature status (crew, Flag.eotCre) ends
 * both are turn-based actions: no object moves, no new ids, no events (they don't use the stack)
 -/
 namespace CR.Gm
@@ -16,7 +17,7 @@ def untapGO (ap : Nat) (o : GO) : GO :=
 def untapStepG (ap : Nat) (g : Game) : Game := { g with objs := g.objs.map (untapGO ap) }
 
 def clearGO (o : GO) : GO :=
-  if onBf o then { o with p := { o.p with damage := 0, dt := false } } else o
+  if onBf o then { o with p := SB.Perm.clrF { o.p with damage := 0, dt := false, creatureOrBattle := o.p.creatureOrBattle && !o.p.kw.testBit SB.Flag.eotCre } SB.Flag.eotCre } else o
 
 /-- 514.2 -/
 def cleanupG (g : Game) : Game := { g with objs := g.objs.map clearGO }
@@ -61,5 +62,6 @@ theorem untap_idem (ap : Nat) (g : Game) : untapStepG ap (untapStepG ap g) = unt
 theorem cleanup_idem (g : Game) : cleanupG (cleanupG g) = cleanupG g := by
   simp only [cleanupG, List.map_map]; congr 1; apply List.map_congr_left; intro o _
   simp only [Function.comp, clearGO]; split <;> simp_all [onBf]
+  by_cases hb : o.p.kw.testBit SB.Flag.eotCre <;> simp [hb, Nat.testBit_xor]
 
 end CR.Gm

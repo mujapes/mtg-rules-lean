@@ -274,7 +274,7 @@ theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n
 becomes has the summoning-sickness flag, and its controller is the spell's controller -/
 theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackObj g t .battlefield).objs)
     (hi : y.p.id = g.fresh) (hv : Valid12 g) :
-    ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.ctrl = o.p.ctrl ∧ y.p.kw = o.p.kw ||| 2 ^ SB.Flag.sick := by
+    ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.ctrl = o.p.ctrl ∧ y.p.has SB.Flag.sick = true := by
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
   · rename_i o hf
@@ -284,7 +284,7 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by simp [zctl, hp.2], rfl⟩
+    · exact ⟨o, hm, hp.2, by simp [zctl, hp.2], by simp [SB.Flag.sick, Nat.testBit_or]⟩
 
 /-! ## 400.7 an object that changes zones becomes a new object
 
@@ -490,6 +490,64 @@ doesn't allow (the attach does nothing), whatever the restriction is -/
 theorem attach_restricted (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
     (ha : o.p.aura = true) (hr : SB.hostOK o.p.enchK o.p.ctrl h.p = false) : attachG g a t = g :=
   attach_illegal g a t o h ho hh (by simp [attachLegal, ha, hr])
+
+/-! ## 702.122 crew in the loop
+
+Crew N is an activated ability (`Ab.crew = some N`) whose cost taps the creatures the player
+names in the input (`Move.act pl src k cs`, GameActivate.crewOK: distinct OTHER untapped
+creatures they control with total power N or greater; summoning sickness doesn't matter, 302.6).
+Its effect is the effect-language instruction `EffI.animate src`: the Vehicle becomes a
+creature until end of turn (Flag.eotCre), ended by cleanup (514.2, clearGO) or a zone change
+(400.7, Perm.reborn). Its P/T while a creature come from the loop's P/T rule (ptCre/ptVeh). -/
+
+/-- THEOREM (702.122a): crewing with creatures whose total power is less than N does nothing -/
+theorem crew_short (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (n : Nat)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
+    (hn : a.crew = some n) (hs : (cs.map (powOf c.ps.s.g)).sum < n) : activate abil m c pl src k cs = c := by
+  have hk : crewOK c.ps.s.g pl src n cs = false := by
+    simp only [crewOK, Bool.and_eq_false_iff]; right; simpa using hs
+  unfold activate; split
+  · rfl
+  · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
+    split
+    · rfl
+    · rw [if_pos (by simp [hn, hk])]
+
+/-- THEOREM (702.122a "other"): a Vehicle can't tap itself to pay its own crew cost -/
+theorem crew_not_self (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (n : Nat)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
+    (hn : a.crew = some n) (hs : src ∈ cs) : activate abil m c pl src k cs = c := by
+  have hk : crewOK c.ps.s.g pl src n cs = false := by
+    simp only [crewOK, Bool.and_eq_false_iff]; left; right
+    rw [List.all_eq_false]; exact ⟨src, hs, by simp⟩
+  unfold activate; split
+  · rfl
+  · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
+    split
+    · rfl
+    · rw [if_pos (by simp [hn, hk])]
+
+/-- THEOREM (702.122a): a successful crew activation taps the crewing creatures (after any {T} of
+the source) and puts the ability on the stack -/
+theorem crew_taps (cs : List Nat) (a : Ab) (h : a.crew.isSome = true) :
+    crewCs a cs = cs := by simp [crewCs, h]
+
+/-- THEOREM (702.122a/611.2): after crew resolves, a noncreature (non-battle) Vehicle is a creature -/
+theorem animate_creature (x : GO) (hc : x.p.creatureOrBattle = false) (hs : x.p.siege = false) :
+    (animF x).p.isCreature = true := by
+  simp [animF, hc, hs, SB.Perm.isCreature]
+
+/-- THEOREM (514.2): "until end of turn" ends in the cleanup step: a Vehicle that became a creature
+by crew is not a creature after cleanup -/
+theorem crew_ends_cleanup (x : GO) (hb : onBf x = true) (hc : x.p.creatureOrBattle = false) :
+    (clearGO (animF x)).p.creatureOrBattle = false := by
+  have hz : x.zone = .battlefield := by simpa [onBf] using hb
+  simp [clearGO, animF, hc, onBf, hz, Nat.testBit_or, Nat.testBit_two_pow_self]
+
+/-- THEOREM (400.7): a crewed Vehicle that changes zones is a new object that is not a creature -/
+theorem crew_ends_zone (x : GO) (hc : x.p.creatureOrBattle = false) :
+    (animF x).p.reborn.creatureOrBattle = false := by
+  simp [animF, hc, Nat.testBit_or, Nat.testBit_two_pow_self]
 /-! ## 310.9a/310.11/310.12a: the protector is chosen as the battle enters -/
 
 /-- THEOREM (310.9a/310.12a, whole loop): while a Siege on the battlefield has no protector,

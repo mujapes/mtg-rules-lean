@@ -54,7 +54,7 @@ def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i)
 
 def cgate (P : CPerm) (s : FC) : FIn → Bool
   | .m (.cast pl i) => !((castName s pl i).any (P.cantCast s pl))
-  | .m (.act pl src _) => !P.cantAct s pl src
+  | .m (.act pl src _ _) => !P.cantAct s pl src
   | _ => true
 
 section run
@@ -95,10 +95,10 @@ theorem cant_beats_flash (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s
   have : cgate P s (.m (.cast pl i)) = false := by simp [cgate, castName, ho, hc]
   simp [cstep, this]
 
-theorem cant_act_nothing (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat)
+theorem cant_act_nothing (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
     (hc : P.cantAct s pl src = true) :
-    cstep R P ctr cpy dest tgt legal X a s (.m (.act pl src k)) = s := by
-  have : cgate P s (.m (.act pl src k)) = false := by simp [cgate, hc]
+    cstep R P ctr cpy dest tgt legal X a s (.m (.act pl src k cs)) = s := by
+  have : cgate P s (.m (.act pl src k cs)) = false := by simp [cgate, hc]
   simp [cstep, this]
 
 /-- THEOREM: a permission only adds: a cast the card's own timing allows stays allowed -/
@@ -138,9 +138,9 @@ theorem incr_first : (1 + 1 - 2 : Nat) = 0 ∧ ((1 - 2 : Nat) + 1) = 1 := by dec
 
 /-- THEOREM (613.1f layer 6, "loses all abilities"): an object whose abilities are all removed
 in state s can't activate anything: the input changes nothing -/
-theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (o : GO)
+theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
     (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.abG s o l = []) :
-    Move.apply (rulesAt R P s) (.act pl src k) c = c := by
+    Move.apply (rulesAt R P s) (.act pl src k cs) c = c := by
   simp only [Move.apply, rulesAt, activate]
   split
   · rfl

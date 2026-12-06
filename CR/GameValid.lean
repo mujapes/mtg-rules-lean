@@ -280,9 +280,14 @@ theorem setTap_valid (g : Game) (t : Nat) (on : Bool) (h : Valid12 g) : Valid12 
     · exact h
     · exact onObj_valid g t _ (fun _ => ⟨rfl, rfl⟩) h
 
+theorem tapAll_valid (g : Game) (cs : List Nat) (h : Valid12 g) : Valid12 (tapAll g cs) := by
+  induction cs generalizing g with
+  | nil => exact h
+  | cons i is ih => exact ih _ (setTap_valid _ _ _ h)
+
 /-- 602 activating an ability (incl. tap cost) keeps the game valid -/
-theorem activate_valid (abil m) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g) :
-    Valid12 (activate abil m c pl src k).ps.s.g := by
+theorem activate_valid (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid12 c.ps.s.g) :
+    Valid12 (activate abil m c pl src k cs).ps.s.g := by
   unfold activate
   split; · exact h
   split; · exact h
@@ -292,8 +297,8 @@ theorem activate_valid (abil m) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g)
   split; · exact h
   split; · exact h
   dsimp only; split
-  · exact setTap_valid _ _ _ h
-  · exact h
+  · exact tapAll_valid _ _ (setTap_valid _ _ _ h)
+  · exact tapAll_valid _ _ h
 
 /-- 605 mana abilities keep the game valid -/
 theorem activateMana_valid (mab paying) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g) :
@@ -352,6 +357,17 @@ theorem gpass_valid (t abil) (eff : (Nat × Nat) → WG → WG)
 
 /-! ## the effect language: every effect built from these instructions keeps the game valid -/
 
+/-- 702.122a/611.2: a noncreature becomes a creature until end of turn (Flag.eotCre: cleanup 514.2
+and leaving the battlefield 400.7 end it); something already a creature or a battle is unchanged -/
+def animF (x : GO) : GO :=
+  if x.p.creatureOrBattle then x else { x with p := ({ x.p with creatureOrBattle := true } : SB.Perm).setF SB.Flag.eotCre }
+
+theorem animF_id (x : GO) : (animF x).p.id = x.p.id ∧ (animF x).zone = x.zone := by
+  unfold animF; split <;> exact ⟨rfl, rfl⟩
+
+theorem animF_keep (x : GO) : (animF x).p.ctrl = x.p.ctrl ∧ (animF x).owner = x.owner ∧ (animF x).token = x.token := by
+  unfold animF; split <;> exact ⟨rfl, rfl, rfl⟩
+
 /-- 302.6: a permanent that changes controller has not been under its new controller's
 control continuously since their most recent turn began -/
 def gainCtl (p : SB.Perm) (pl : Nat) : SB.Perm :=
@@ -368,6 +384,7 @@ inductive EffI where
   | move (t : Nat) (z : Zone)                    -- 400.7: (target) card t, in any zone but the stack, to zone z
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
+  | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
   | putOnto (t h : Nat)                         -- 303.4f/g, 301.5e: put card t onto the battlefield attached to h
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
@@ -382,6 +399,7 @@ def EffI.run : EffI → Game → Game
   | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && o.p.id == t) z g
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
+  | .animate t, g => onObj g t animF
   | .attach a t, g => attachG g a t
   | .putOnto t h, g => Gm.putOnto g t h
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
@@ -396,6 +414,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
+  | .animate t, g, h => onObj_valid g t _ animF_id h
   | .attach a t, g, h => by
       show Valid12 (attachG g a t)
       rcases attachG_cases g a t with e | e <;> rw [e]
@@ -430,7 +449,7 @@ theorem gpass_valid_lang (t abil) (tbl : (Nat × Nat) → EffI) (p : PS) (h : Va
 
 inductive Move where
   | cast (pl i : Nat)
-  | act (pl src k : Nat)
+  | act (pl src k : Nat) (cs : List Nat := [])   -- cs: creatures tapped for a crew cost (702.122a)
   | mana (pl src k : Nat) (paying : Bool)
   | pass
 
@@ -456,7 +475,7 @@ structure Rules where
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i
-  | .act pl src k, c => activate (fun o => R.abG o (R.ab o.p.name)) R.main c pl src k
+  | .act pl src k cs, c => activate (fun o => R.abG o (R.ab o.p.name)) R.main c pl src k cs
   | .mana pl src k paying, c => activateMana (fun o => R.mabG o (R.mab o.p.name)) paying c pl src k
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
@@ -465,7 +484,7 @@ def play (R : Rules) (ms : List Move) (c : CS) : CS := ms.foldl (fun c m => m.ap
 theorem move_valid (R : Rules) (m : Move) (c : CS) (h : Valid12 c.ps.s.g) : Valid12 (m.apply R c).ps.s.g := by
   cases m with
   | cast pl i => exact cast_valid _ _ _ c pl i h
-  | act pl src k => exact activate_valid _ _ c pl src k h
+  | act pl src k cs => exact activate_valid _ _ c pl src k cs h
   | mana pl src k paying => exact activateMana_valid _ _ c pl src k h
   | pass => exact gpass_valid_lang _ _ _ _ h
 

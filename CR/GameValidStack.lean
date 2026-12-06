@@ -203,6 +203,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
+  | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
   | .under e pl, g, h => by
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
       exact keeps_of_map _ _ (onObj_ids (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩))
@@ -324,6 +325,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         · exact h
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .attach a t, g, h => by
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
@@ -498,7 +500,17 @@ theorem keeps_tap (g : Game) (t : Nat) (on : Bool) : Keeps g (setTap g t on) := 
       unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> rfl
 
-theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (activate abil m c pl src k) := by
+
+theorem tapAll_zt (g : Game) (cs : List Nat) : (tapAll g cs).objs.map zt = g.objs.map zt := by
+  induction cs generalizing g with
+  | nil => rfl
+  | cons i is ih => exact (ih _).trans (setTap_zt _ _ _)
+
+theorem keeps_tapAll (g : Game) (cs : List Nat) : Keeps g (tapAll g cs) := by
+  induction cs generalizing g with
+  | nil => exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  | cons i is ih => exact keeps_trans _ _ _ (keeps_tap _ _ _) (ih _)
+theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Inv c) : Inv (activate abil m c pl src k cs) := by
   unfold activate
   split; · exact h
   split; · exact h
@@ -513,9 +525,11 @@ theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (activ
     · exact Or.inr (by simp [isSpell])
     · exact Or.inl hx
   split
-  · exact ⟨setTap_valid _ _ _ h.1, tap_inv _ _ _ (setTap_zt _ _ _) (keeps_tap _ _ _) hst h.2.1,
-      tokens_zt _ _ (setTap_zt _ _ _) h.2.2⟩
-  · exact ⟨h.1, tap_inv _ _ _ rfl (fun o ho hz => ⟨o, ho, rfl, hz⟩) hst h.2.1, h.2.2⟩
+  · exact ⟨tapAll_valid _ _ (setTap_valid _ _ _ h.1),
+      tap_inv _ _ _ ((tapAll_zt _ _).trans (setTap_zt _ _ _)) (keeps_trans _ _ _ (keeps_tap _ _ _) (keeps_tapAll _ _)) hst h.2.1,
+      tokens_zt _ _ ((tapAll_zt _ _).trans (setTap_zt _ _ _)) h.2.2⟩
+  · exact ⟨tapAll_valid _ _ h.1, tap_inv _ _ _ (tapAll_zt _ _) (keeps_tapAll _ _) hst h.2.1,
+      tokens_zt _ _ (tapAll_zt _ _) h.2.2⟩
 
 theorem activateMana_inv (mab paying) (c : CS) (pl src k : Nat) (h : Inv c) :
     Inv (activateMana mab paying c pl src k) := by
@@ -574,7 +588,7 @@ theorem cast_inv (cost sorc mp) (c : CS) (pl i : Nat) (h : Inv c) : Inv (Gm.cast
 theorem move_inv (R : Rules) (m : Move) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
   cases m with
   | cast pl i => exact cast_inv _ _ _ c pl i h
-  | act pl src k => exact activate_inv _ _ c pl src k h
+  | act pl src k cs => exact activate_inv _ _ c pl src k cs h
   | mana pl src k paying => exact activateMana_inv _ _ c pl src k h
   | pass => exact gpass_inv _ _ _ c h
 
@@ -1071,6 +1085,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .control t pl, g => by
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
+  | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .under e pl, g => by
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
       apply keeps_of_map
@@ -1124,8 +1139,13 @@ theorem editG_v6 (f : GO → GO) (hf : Pure f) (c : CS) (h : Valid₆ c.ps.s) : 
 theorem damage_v6 (ds asg) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (setGame (damageStep c.ps.s.g ds asg) c).ps.s :=
   v6_of_back c.ps.s _ (keeps_of_map _ _ (runPrims_keeps_ids 0 _ _).1.symm) (fun x hx _ => hx) h
 
-theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (h : Valid₆ c.ps.s) :
-    Valid₆ (activate abil m c pl src k).ps.s := by
+theorem tapAll_back (g : Game) (cs : List Nat) : Keeps (tapAll g cs) g := by
+  induction cs generalizing g with
+  | nil => exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  | cons i is ih => exact keeps_trans _ _ _ (ih _) (EffI.back (.tap i true) g)
+
+theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid₆ c.ps.s) :
+    Valid₆ (activate abil m c pl src k cs).ps.s := by
   unfold activate
   split; · exact h
   split; · exact h
@@ -1136,8 +1156,8 @@ theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (h : Valid₆ c.ps.s) :
   split; · exact h
   dsimp only
   split
-  · exact v6_of_back c.ps.s _ (EffI.back (.tap src true) _) (fun x hx _ => List.mem_cons_of_mem _ hx) h
-  · exact v6_of_back c.ps.s _ (fun o ho hz => ⟨o, ho, rfl, hz⟩) (fun x hx _ => List.mem_cons_of_mem _ hx) h
+  · exact v6_of_back c.ps.s _ (keeps_trans _ _ _ (tapAll_back _ _) (EffI.back (.tap src true) _)) (fun x hx _ => List.mem_cons_of_mem _ hx) h
+  · exact v6_of_back c.ps.s _ (tapAll_back _ _) (fun x hx _ => List.mem_cons_of_mem _ hx) h
 
 theorem activateMana_v6 (mab paying) (c : CS) (pl src k : Nat) (h : Valid₆ c.ps.s) :
     Valid₆ (activateMana mab paying c pl src k).ps.s := by
@@ -1272,7 +1292,7 @@ theorem gpassF_v6 (t abil) (tbl dest) (c : CS) (h : Valid₆ c.ps.s) :
 theorem move_v6 (R : Rules) (m : Move) (c : CS) (hm : m ≠ .pass) (h : Valid₆ c.ps.s) : Valid₆ (m.apply R c).ps.s := by
   cases m with
   | cast pl i => exact cast_v6 _ _ _ c pl i h
-  | act pl src k => exact activate_v6 _ _ c pl src k h
+  | act pl src k cs => exact activate_v6 _ _ c pl src k cs h
   | mana pl src k paying => exact activateMana_v6 _ _ c pl src k h
   | pass => exact absurd rfl hm
 
@@ -1854,6 +1874,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .token _ => rfl
   | .tap _ _ => rfl
   | .control _ _ => rfl
+  | .animate _ => rfl
   | .attach _ _ => rfl
   | .putOnto _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
@@ -1935,8 +1956,8 @@ theorem cast_prio (cost sorc mp) (c : CS) (pl i n : Nat) (hn : 0 < n) (h : PrioO
   split; · exact h
   exact ⟨h.1, h.2.1, hn⟩
 
-theorem activate_prio (abil m) (c : CS) (pl src k n : Nat) (hn : 0 < n) (h : PrioOK n c) :
-    PrioOK n (activate abil m c pl src k) := by
+theorem activate_prio (abil m) (c : CS) (pl src k n : Nat) (cs : List Nat) (hn : 0 < n) (h : PrioOK n c) :
+    PrioOK n (activate abil m c pl src k cs) := by
   unfold activate
   split; · exact h
   split; · exact h
@@ -1967,7 +1988,7 @@ theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK
     | base m =>
       cases m with
       | cast pl i => exact cast_prio _ _ _ s.c pl i _ hn h
-      | act pl src k => exact activate_prio _ _ s.c pl src k _ hn h
+      | act pl src k cs => exact activate_prio _ _ s.c pl src k _ cs hn h
       | mana pl src k paying => exact activateMana_prio _ _ s.c pl src k _ h
       | pass => exact gpass_prio _ _ _ s.c h
     | untap _ => exact h

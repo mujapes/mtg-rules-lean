@@ -18,11 +18,29 @@ structure Ab where
   mana  : Cost
   tapC  : Bool := false        -- {T} in the cost
   sorc  : Bool := false        -- activate only as a sorcery
+  crew  : Option Nat := none   -- 702.122a crew N: tap other untapped creatures you control, total power ≥ N
 
 def tapOK (o : GO) : Bool :=
   !o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
 
-def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
+/-- tap each listed permanent in turn -/
+def tapAll (g : Game) : List Nat → Game
+  | [] => g
+  | i :: is => tapAll (setTap g i true) is
+
+/-- power of permanent i on the battlefield (0 if none) -/
+def powOf (g : Game) (i : Nat) : Nat := ((findBf g i).map (·.p.power)).getD 0
+
+/-- 702.122a: cs pays "crew n" of src for pl: distinct other untapped creatures pl controls, total
+power n or greater (summoning-sick creatures may crew: no {T} symbol, 302.6) -/
+def crewOK (g : Game) (pl src n : Nat) (cs : List Nat) : Bool :=
+  decide cs.Nodup && cs.all (fun i => i != src && (findBf g i).any fun o => o.p.ctrl == pl && o.p.isCreature && !o.p.tapped) &&
+    decide (n ≤ (cs.map (powOf g)).sum)
+
+/-- the creatures an activation taps for its crew cost (none if the ability has no crew cost) -/
+def crewCs (a : Ab) (cs : List Nat) : List Nat := if a.crew.isSome then cs else []
+
+def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
   if c.ps.holder ≠ pl then c else
   match findBf c.ps.s.g src with
   | none => c
@@ -32,54 +50,54 @@ def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :
     | none => c
     | some a =>
       if !mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
-      if a.tapC && !tapOK o then c else
+      if (a.tapC && !tapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) then c else
       match pay (c.pools.getD pl {}) a.mana with
       | none => c
       | some p' =>
-        let g1 := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
+        let g1 := tapAll (if a.tapC then setTap c.ps.s.g src true else c.ps.s.g) (crewCs a cs)
         { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
           pools := c.pools.set pl p' }
 
 /-! ## Theorems (all states, all abilities) -/
 
-theorem act_priority (abil m) (c : CS) (pl src k : Nat) (h : c.ps.holder ≠ pl) : activate abil m c pl src k = c := by
+theorem act_priority (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : c.ps.holder ≠ pl) : activate abil m c pl src k cs = c := by
   unfold activate; rw [if_pos h]
 
 /-- 302.6: a summoning-sick creature without haste can't use a {T} ability -/
-theorem act_sick (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
+theorem act_sick (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
     (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
-    (hh : o.p.has SB.Flag.haste = false) : activate abil m c pl src k = c := by
+    (hh : o.p.has SB.Flag.haste = false) : activate abil m c pl src k cs = c := by
   unfold activate; split
   · rfl
   · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
     split
     · rfl
     · have : (a.tapC && !tapOK o) = true := by simp only [SB.Perm.has] at hs hh; simp [tapOK, ht, hcr, hs, hh]
-      rw [if_pos this]
+      rw [if_pos (by rw [this]; rfl)]
 
 /-- a tapped permanent can't pay {T} -/
-theorem act_tapped (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
+theorem act_tapped (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
-    (ht : a.tapC = true) (htp : o.p.tapped = true) : activate abil m c pl src k = c := by
+    (ht : a.tapC = true) (htp : o.p.tapped = true) : activate abil m c pl src k cs = c := by
   unfold activate; split
   · rfl
   · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
     split
     · rfl
     · have : (a.tapC && !tapOK o) = true := by simp [tapOK, ht, htp]
-      rw [if_pos this]
+      rw [if_pos (by rw [this]; rfl)]
 
 /-- only the controller activates -/
-theorem act_controller (abil m) (c : CS) (pl src k : Nat) (o : GO)
-    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl ≠ pl) : activate abil m c pl src k = c := by
+theorem act_controller (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl ≠ pl) : activate abil m c pl src k cs = c := by
   unfold activate; split
   · rfl
   · rw [hf]; simp [hc]
 
 /-- 602.2: an activation adds exactly one stack entry and no object (ids kept) -/
-theorem act_one (abil m) (c : CS) (pl src k : Nat) :
-    activate abil m c pl src k = c ∨ (activate abil m c pl src k).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack := by
+theorem act_one (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
+    activate abil m c pl src k cs = c ∨ (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack := by
   unfold activate; split
   · exact Or.inl rfl
   · split

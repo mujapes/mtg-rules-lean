@@ -95,6 +95,9 @@ def Flag.intim : Nat := 14
 def Flag.skulk : Nat := 15
 def Flag.menace : Nat := 16
 def Flag.unbl : Nat := 17
+/-- 702.122a/611.2: "becomes a creature until end of turn" (crew): the object is a creature only
+because of an effect that ends in the cleanup step (514.2) or when it leaves (400.7) -/
+def Flag.eotCre : Nat := 18
 
 /-- `kw` is the layered ability set (613.1f): printed + granted + keyword counters (122.1b),
     folded in by Gm.refreshK, so a layer-6 'loses all abilities' removes counter keywords too -/
@@ -144,12 +147,15 @@ def hostOK (k c : Nat) (h : Perm) : Bool :=
   | 4 => false
   | r + 5 => (r / 2 == 0 || h.anyType (r / 2)) && (r % 2 == 0 || h.ctrl == c)
 
-/-- 400.7: the new object an object becomes when it changes zones: no damage, no counters of any
-kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.4b) -/
-@[simp] def Perm.reborn (p : Perm) : Perm :=
-  ({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
-            chapterPending := false, attached := none, attachedPl := none }.setF Flag.sick).printed
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
+
+/-- 400.7: the new object an object becomes when it changes zones: no damage, no counters of any
+kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.4b); effects
+from its old life end (an until-end-of-turn creature status, Flag.eotCre) -/
+@[simp] def Perm.reborn (p : Perm) : Perm :=
+  ((({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
+                chapterPending := false, attached := none, attachedPl := none,
+                creatureOrBattle := p.creatureOrBattle && !p.kw.testBit Flag.eotCre } : Perm).clrF Flag.eotCre).setF Flag.sick).printed
 
 structure G where
   pls : List Pl

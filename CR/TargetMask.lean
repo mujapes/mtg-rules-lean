@@ -31,6 +31,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .move t z => if ok t then .move t z else .prims t []
   | .tap t on => if ok t then .tap t on else .prims t []
   | .control t pl => if ok t then .control t pl else .prims t []
+  | .animate t => if ok t then .animate t else .prims t []
   | .attach a t => if ok t then .attach a t else .prims t []
   | .putOnto t h => if ok h then .putOnto t h else .prims h []
   | .under e pl => .under (e.mask ok okP) pl
@@ -44,7 +45,7 @@ def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl
 /-- the effect acts on t directly (for `bind`: for some value of "that card") -/
 def EffI.Acts : EffI → Tgt → Prop
   | .prims _ ps, t => t ∈ ps.flatMap primTg
-  | .leave i _, t | .tap i _, t | .control i _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
+  | .leave i _, t | .tap i _, t | .control i _, t | .animate i, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
   | .token _, _ | .first _ _, _ => False
   | .under e _, t => e.Acts t
   | .seq a b, t => a.Acts t ∨ b.Acts t
@@ -90,6 +91,8 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .control t' pl, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
+  | .animate t', t, h => by
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .attach a t', t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .putOnto a t', t, h => by
@@ -132,6 +135,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | first _ _ => rfl
   | tap t on => simp [EffI.mask, hok]
   | control t pl => simp [EffI.mask, hok]
+  | animate t => simp [EffI.mask, hok]
   | attach a t => simp [EffI.mask, hok]
   | putOnto a t => simp [EffI.mask, hok]
   | move t z => simp [EffI.mask, hok]
@@ -166,6 +170,7 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | attach a t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | putOnto a t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | control t pl => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
+  | animate t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | move t z => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | under e pl ih =>
     intro h; simp only [EffI.mask]

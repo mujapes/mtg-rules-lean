@@ -68,7 +68,7 @@ theorem cast_pt (cost sorc mp) (c : CS) (pl i : Nat) : (Gm.cast cost sorc mp c p
   split; · rfl
   split <;> rfl
 
-theorem activate_pt (abil m) (c : CS) (pl src k : Nat) : (activate abil m c pl src k).ps.s.pt = c.ps.s.pt := by
+theorem activate_pt (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) : (activate abil m c pl src k cs).ps.s.pt = c.ps.s.pt := by
   unfold activate
   split; · rfl
   split; · rfl
@@ -92,7 +92,7 @@ theorem activateMana_pt (mab paying) (c : CS) (pl src k : Nat) :
 theorem move_pt (R : Rules) (m : Move) (c : CS) : (m.apply R c).ps.s.pt = c.ps.s.pt := by
   cases m with
   | cast pl i => exact cast_pt _ _ _ c pl i
-  | act pl src k => exact activate_pt _ _ c pl src k
+  | act pl src k cs => exact activate_pt _ _ c pl src k cs
   | mana pl src k paying => exact activateMana_pt _ _ c pl src k
   | pass => exact gpass_pt _ _ _ (fun x s => effOf_pt R.eff x s) c.ps
 
