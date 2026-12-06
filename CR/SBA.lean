@@ -213,7 +213,8 @@ def chg (g : G) (o : Perm) : Bool := both o || unatt g o || over o
 
 def fixP (g : G) (o : Perm) : Perm :=
   let o1 := { annihilate o with capped := match o.cap with | some n => min n o.capped | none => o.capped }
-  if unatt g o then { o1 with attached := none } else o1
+  -- 702.151b: a reconfigure permanent (always a creature card) is a creature again once unattached
+  if unatt g o then { o1 with attached := none, creatureOrBattle := o1.creatureOrBattle || o1.reconf } else o1
 
 def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any (chg g)
 

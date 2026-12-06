@@ -191,6 +191,10 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t))
+  | .attachP a q, g, _ => by
+      simp only [EffI.run]; rcases attachPG_cases g a q with e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_of_map _ _ (onObj_ids g a _ (attachPF_id g q))
   | .putOnto t h, g, _ => by
       show Keeps g (putOnto g t h)
       rcases putOnto_cases g t h with e | e | e <;> rw [e]
@@ -328,6 +332,10 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .attach a t, g, h => by
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact h
+      · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .attachP a q, g, h => by
+      simp only [EffI.run]; rcases attachPG_cases g a q with e | e <;> rw [e]
       · exact h
       · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .putOnto t h, g, hv => putOnto_valid5 g t h hv
@@ -1081,6 +1089,10 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t)).symm
+  | .attachP a q, g => by
+      simp only [EffI.run]; rcases attachPG_cases g a q with e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_of_map _ _ (onObj_ids g a _ (attachPF_id g q)).symm
   | .putOnto t h, g => putOnto_back g t h
   | .control t pl, g => by
       apply keeps_of_map
@@ -1876,6 +1888,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .control _ _ => rfl
   | .animate _ => rfl
   | .attach _ _ => rfl
+  | .attachP _ _ => rfl
   | .putOnto _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by

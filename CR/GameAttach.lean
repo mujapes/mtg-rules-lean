@@ -87,6 +87,8 @@ def attachPG (g : Game) (a q : Nat) : Game :=
   | some o => if o.p.aura && o.p.enchK == 4 && decide (q < g.pls.length) then onObj g a (attachPF g q) else g
   | none => g
 
+theorem attachPF_id (g : Game) (q : Nat) (x : GO) : (attachPF g q x).p.id = x.p.id ∧ (attachPF g q x).zone = x.zone := ⟨rfl, rfl⟩
+
 theorem attachPG_cases (g : Game) (a q : Nat) : attachPG g a q = g ∨ attachPG g a q = onObj g a (attachPF g q) := by
   unfold attachPG; split
   · split

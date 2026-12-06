@@ -237,6 +237,11 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .move t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
   | .tap t on, g, _, h => setTap_seats g t on h
   | .attach a t, g, _, h => onObj_seats_attach g a t h
+  | .attachP a q, g, _, h => by
+      show Seats n (attachPG g a q)
+      rcases attachPG_cases g a q with e | e <;> rw [e]
+      · exact h
+      · intro x hx; exact onObj_seats g a (attachPF g q) (fun _ ho => ho) h x hx
   | .putOnto t h, g, _, hs => by
       show Seats n (putOnto g t h)
       rcases putOnto_cases g t h with e | e | e <;> rw [e]
@@ -275,6 +280,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .move t z, _ => by unfold EffI.mask; split <;> trivial
   | .tap t on, _ => by unfold EffI.mask; split <;> trivial
   | .attach a t, _ => by unfold EffI.mask; split <;> trivial
+  | .attachP a q, _ => by unfold EffI.mask; split <;> trivial
   | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .animate t, _ => by unfold EffI.mask; split <;> trivial

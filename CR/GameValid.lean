@@ -386,6 +386,7 @@ inductive EffI where
   | control (t pl : Nat)                         -- gain control of a permanent
   | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
+  | attachP (a q : Nat)                          -- 303.4/701.3a: attach Aura a to player q (enchant player only)
   | putOnto (t h : Nat)                         -- 303.4f/g, 301.5e: put card t onto the battlefield attached to h
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
@@ -401,6 +402,7 @@ def EffI.run : EffI → Game → Game
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .animate t, g => onObj g t animF
   | .attach a t, g => attachG g a t
+  | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .bind e k, g => (k g.fresh).run (e.run g)
@@ -420,6 +422,11 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
       · exact onObj_valid g a _ (attachF_id g t) h
+  | .attachP a q, g, h => by
+      show Valid12 (attachPG g a q)
+      rcases attachPG_cases g a q with e | e <;> rw [e]
+      · exact h
+      · exact onObj_valid g a _ (attachPF_id g q) h
   | .putOnto t h, g, hv => by
       show Valid12 (Gm.putOnto g t h)
       rcases putOnto_cases g t h with e | e | e <;> rw [e]

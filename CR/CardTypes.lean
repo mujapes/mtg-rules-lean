@@ -584,4 +584,15 @@ theorem default_noncreature_no_pt (g : Game) (o : GO) (h : o.p.isCreature = fals
 
 theorem default_pt_is_ptCre (g : Game) : ({ g := g } : WG).pt = ptCre := rfl
 
+
+/-- 702.151b: an unattached reconfigure permanent is a creature again (704.5n/p unattach) -/
+theorem reconf_unattach_creature (g : SB.G) (o : SB.Perm) (hu : SB.unatt g o = true) (hr : o.reconf = true) :
+    (SB.fixP g o).attached = none ∧ (SB.fixP g o).creatureOrBattle = true := by
+  simp [SB.fixP, hu, hr, SB.annihilate]
+
+/-- 303.4/701.3a: an effect can attach an Aura with enchant player to a player in the game -/
+theorem attachP_does (g : Game) (a q : Nat) :
+    (EffI.attachP a q).run g = g ∨ (EffI.attachP a q).run g = onObj g a (attachPF g q) :=
+  attachPG_cases g a q
+
 end CR.CardTypes
