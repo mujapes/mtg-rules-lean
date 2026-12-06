@@ -282,10 +282,14 @@ theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : 
     · exact ⟨h.1, h.2.1, R.table.hn⟩
     · exact h
 
-/-- 305.1/305.2/116.2a: may the active player play land card i now? -/
+/-- 305.2: one land per turn, plus one more for each extra drop granted by permanents the
+player controls (e.g. "you may play an additional land on each of your turns") -/
+def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
+  1 + ((g.objs.filter fun o => onBf o && o.p.ctrl == pl).map fun o => R.extraLands o.p.name).sum
+
 def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
   (s.pos.step == .main1 || s.pos.step == .main2) && s.cc.c.ps.holder == s.pos.active &&
-  s.cc.c.ps.s.stack.isEmpty && s.drops == 0 &&
+  s.cc.c.ps.s.stack.isEmpty && decide (s.drops < landsAllowed R s.cc.c.ps.s.g s.pos.active) &&
   (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
 
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -540,12 +544,21 @@ theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : Ef
   simp [entW, hp, drawC, he]
 
 
-/-- THEOREM (305.2): after one land this turn, another land input changes nothing -/
-theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
-    (hd : s.drops ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
+/-- THEOREM (305.2): once the player has used every land drop they have this turn, another
+land input changes nothing (with no extra drops: a second land is refused) -/
+theorem extra_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
+    (hd : landsAllowed R s.cc.c.ps.s.g s.pos.active ≤ s.drops) (hs : s.cc.c.ps.stepDone = false) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
-  have : mayLandF R s i = false := by simp [mayLandF, hd]
+  have : mayLandF R s i = false := by simp [mayLandF]; intros; omega
   simp [fcstep, hs, this]
+
+theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
+    (hx : ∀ n, R.extraLands n = 0) (hd : s.drops ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
+  apply extra_land_refused R ctr cpy dest tgt legal X a s i _ hs
+  have h0 : ∀ l : List GO, (l.map fun o => R.extraLands o.p.name).sum = 0 := by
+    intro l; induction l <;> simp_all
+  simp only [landsAllowed, h0]; omega
 
 /-- THEOREM (305.1, 116.2a): a land is only played in a main phase, with priority held by the
 active player and an empty stack -/

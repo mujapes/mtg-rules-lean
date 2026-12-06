@@ -396,6 +396,7 @@ structure Rules where
   mab : Nat → List MAb
   main : Bool
   isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
+  extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i
