@@ -570,4 +570,57 @@ theorem land_when (R : Rules) (s : FC) (i : Nat) (h : mayLandF R s i = true) :
   simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff] at h
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩
 
+
+/-! ## 104.2a / 104.3: the game ends when at most one player is left in it -/
+
+def inGame (g : Game) (p : Nat) : Bool := (g.pls[p]?).any (fun x => !x.lost)
+
+def alive (n : Nat) (g : Game) : List Nat := (List.range n).filter (inGame g)
+
+/-- 104.2a: a multiplayer game is over once no more than one player remains -/
+def gameOver (n : Nat) (s : FC) : Bool := decide (2 ≤ n) && decide ((alive n s.cc.c.ps.s.g).length ≤ 1)
+
+/-- the whole flow, stopping when the game is over -/
+def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  if gameOver R.table.n s then s else fcstep R ctr cpy dest tgt legal X a s i
+
+def grun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (gstep R ctr cpy dest tgt legal X a) s
+
+/-- THEOREM (104.2a): once the game is over nothing changes any more, whatever is input -/
+theorem over_final (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    gameOver R.table.n s = true → grun R ctr cpy dest tgt legal X a is s = s
+  | [], _, _ => rfl
+  | i :: is, s, h => by
+    have e : gstep R ctr cpy dest tgt legal X a s i = s := by simp [gstep, h]
+    simp only [grun, List.foldl_cons, e]
+    exact over_final R ctr cpy dest tgt legal X a is s h
+
+/-- 104.2a: in a finished game with a player left, that player is the only one still in it (the winner) -/
+theorem one_winner (n : Nat) (s : FC) (h : gameOver n s = true) (p q : Nat)
+    (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) : p = q := by
+  simp only [gameOver, Bool.and_eq_true, decide_eq_true_eq] at h
+  match hl : alive n s.cc.c.ps.s.g, hp, hq with
+  | [x], hp, hq => simp at hp hq; rw [hp, hq]
+  | [], hp, _ => cases hp
+  | _ :: _ :: _, _, _ => rw [hl] at h; simp at h
+
+/-- every whole-game theorem carries over to the stopping flow -/
+theorem grun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    FCOK s → FCPrio R.table.n s → Settled s →
+      FCOK (grun R ctr cpy dest tgt legal X a is s) ∧ FCPrio R.table.n (grun R ctr cpy dest tgt legal X a is s) ∧
+      Settled (grun R ctr cpy dest tgt legal X a is s)
+  | [], _, h, hp, hs => ⟨h, hp, hs⟩
+  | i :: is, s, h, hp, hs => by
+    simp only [grun, List.foldl_cons]
+    apply grun_all R ctr cpy dest tgt legal X a is
+    all_goals (unfold gstep; split)
+    all_goals first
+      | assumption
+      | exact fcstep_ok R ctr cpy dest tgt legal X a s i h
+      | exact fcstep_prio R ctr cpy dest tgt legal X a s i hp
+      | exact fcstep_settled R ctr cpy dest tgt legal X a s i hs
+
 end CR.GameValidAll
