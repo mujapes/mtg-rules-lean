@@ -1,0 +1,101 @@
+import CR.LayerWindow
+/-!
+# The window's P/T rule instantiated with real static abilities (611.3a, 613, 604.3)
+
+`ptS base sab ds` = printed P/T (`base`, by card name lookup supplied by the card data), then
+every continuous effect from static abilities on the battlefield, self-CDAs in other zones and
+resolved effects with durations, in layer order, then counters (613.4c). It is exactly
+`refreshS` (setPT_ptS). It is a legal `WG.pt`: recomputing twice = once (ptS_idem), PROVIDED
+static abilities do not read power/toughness (`PTBlind`): 613.1 orders the layers so that
+P/T (layer 7) is computed last, from what the earlier layers produced; an ability deciding
+WHAT it affects from current P/T would make the result depend on stale P/T.
+-/
+namespace CR.PTStatic
+open CR CR.Gm
+
+/-- the P/T rule: layered P/T plus counters, read from the current game -/
+def ptS (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) : Game → GO → Nat × Int :=
+  fun g o =>
+    let pt := ptOf base (staticEffs sab g ++ cdaZ sab g ++ live ds) o.p.id
+    let ctr : Int := (o.p.plus : Int) - o.p.minus
+    ((pt.1 + ctr).toNat, pt.2 + ctr)
+
+/-- the window's recomputation with `ptS` is `refreshS` -/
+theorem setPT_ptS (base sab ds) (g : Game) : Gm.setPT (ptS base sab ds) g = refreshS base sab ds g := rfl
+
+/-- static abilities that never read power or toughness: changing only P/T of every object
+(any rule) changes no effect they generate -/
+def PTBlind (sab : Nat → List Sab) : Prop :=
+  ∀ (pt : Game → GO → Nat × Int) (g : Game) (n : Nat) (s : Sab), s ∈ sab n →
+    ∀ o ∈ g.objs, s (Gm.setPT pt g) (Gm.upd pt g o) = s g o
+
+theorem fm_congr {α β} {l : List α} {f g : α → List β} (h : ∀ x ∈ l, f x = g x) :
+    l.flatMap f = l.flatMap g := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => simp only [List.flatMap_cons]; rw [h a (by simp), ih (fun x hx => h x (by simp [hx]))]
+
+theorem upd_upd (pt) (g g' : Game) (o : GO) (h : pt g' (Gm.upd pt g o) = pt g o) :
+    Gm.upd pt g' (Gm.upd pt g o) = Gm.upd pt g o := by
+  generalize hx : Gm.upd pt g o = x at h
+  subst hx; unfold Gm.upd at h; unfold Gm.upd; rw [h]
+
+theorem onBf_upd (pt) (g : Game) (o : GO) : onBf (Gm.upd pt g o) = onBf o := rfl
+
+theorem staticEffs_setPT (sab) (h : PTBlind sab) (pt) (g : Game) :
+    staticEffs sab (Gm.setPT pt g) = staticEffs sab g := by
+  unfold staticEffs
+  conv => lhs; rw [show (Gm.setPT pt g).objs = g.objs.map (Gm.upd pt g) from rfl]
+  rw [List.filter_map, List.flatMap_map]
+  have hf : (onBf ∘ Gm.upd pt g) = onBf := rfl
+  rw [hf]
+  apply fm_congr; intro o ho
+  have ho' : o ∈ g.objs := (List.mem_filter.mp ho).1
+  apply fm_congr; intro s hs
+  show List.map _ (s (Gm.setPT pt g) (Gm.upd pt g o)) = _
+  rw [h pt g _ s hs o ho']; rfl
+
+theorem cdaZ_setPT (sab) (h : PTBlind sab) (pt) (g : Game) :
+    cdaZ sab (Gm.setPT pt g) = cdaZ sab g := by
+  unfold cdaZ
+  conv => lhs; rw [show (Gm.setPT pt g).objs = g.objs.map (Gm.upd pt g) from rfl]
+  rw [List.filter_map, List.flatMap_map]
+  have hf : ((fun o => !onBf o) ∘ Gm.upd pt g) = (fun o => !onBf o) := rfl
+  rw [hf]
+  apply fm_congr; intro o ho
+  have ho' : o ∈ g.objs := (List.mem_filter.mp ho).1
+  apply fm_congr; intro s hs
+  show List.map _ (List.filter _ (s (Gm.setPT pt g) (Gm.upd pt g o))) = _
+  rw [h pt g _ s hs o ho']; rfl
+
+/-- 613: with P/T-blind static abilities, recomputing twice = once -/
+theorem ptS_idem (base sab ds) (h : PTBlind sab) (g : Game) :
+    Gm.setPT (ptS base sab ds) (Gm.setPT (ptS base sab ds) g) = Gm.setPT (ptS base sab ds) g := by
+  have e1 := staticEffs_setPT sab h (ptS base sab ds) g
+  have e2 := cdaZ_setPT sab h (ptS base sab ds) g
+  conv => lhs; unfold Gm.setPT
+  simp only [List.map_map]
+  unfold Gm.setPT; congr 1
+  apply List.map_congr_left; intro o _
+  show Gm.upd _ (Gm.setPT _ g) (Gm.upd _ g o) = Gm.upd _ g o
+  have hp : ptS base sab ds (Gm.setPT (ptS base sab ds) g) (Gm.upd (ptS base sab ds) g o) = ptS base sab ds g o := by
+    show (_, _) = (_, _); rw [e1, e2]; rfl
+  exact upd_upd _ _ _ _ hp
+
+/-- the window state whose P/T rule is the real layered one -/
+def wgS (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (h : PTBlind sab)
+    (g : Game) : WG :=
+  { g := g, pt := ptS base sab ds, ptIdem := ptS_idem base sab ds h }
+
+/-- a game with no static abilities qualifies trivially -/
+theorem blind_nil : PTBlind (fun _ => []) := by intro _ _ _ s hs; simp at hs
+
+/-- "equipped/enchanted creature gets +x/+y" reads only `attached`: P/T-blind -/
+theorem blind_attached (x y : Int) (pt) (g : Game) (o : GO) :
+    attachedGets x y (Gm.setPT pt g) (Gm.upd pt g o) = attachedGets x y g o := rfl
+
+/-- the window keeps the layered rule: whole-game invariants of LayerWindow.Main apply with
+`pt := ptS base sab ds` -/
+theorem wgS_pt (base sab ds h) (g : Game) : (wgS base sab ds h g).pt = ptS base sab ds := rfl
+
+end CR.PTStatic
