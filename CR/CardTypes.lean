@@ -1,5 +1,6 @@
 import CR.GameMain
 import CR.PTLayered
+import CR.CastGate
 /-!
 # Chapter 3 card types in the whole-game loop (PLAN-cardtypes.md)
 
@@ -228,5 +229,44 @@ theorem vehicle_printed_plain (base sab) (g : Game) (o : GO) (h : o.p.isCreature
     (hs : ∀ L V, PTLayered.effsAt sab [] L V = []) (hp : o.p.plus = 0) (hm : o.p.minus = 0) :
     ptVeh base sab [] g o = ((base o.p.id).1.toNat, (base o.p.id).2) := by
   simp [ptVeh, h, PTLayered.ptL, PTLayered.rStaged, PTLayered.stage, hs, PTLayered.ctrAdd, PTLayered.eraseO, hp, hm, chars, order, List.mergeSort]
+
+/-! ## 307.5a "any time a sorcery couldn't have been cast"
+
+The check reads only the caster and the state the spell was cast in: the caster had priority,
+it was a main phase of their turn and the stack was empty (307.5). `sorceryTime` is that
+condition on a loop state; the 307.5a check is its negation. Sorcery-speed casting in the
+casting loop (CastGate.rulesAt, real phase) is accepted only at sorcery time, so no sorcery-speed
+spell without a flash permission ever satisfies the 307.5a check.
+-/
+
+/-- 307.5: player pl could cast a sorcery in loop state s now -/
+def sorceryTime (s : FC) (pl : Nat) : Bool :=
+  s.cc.c.ps.holder == pl && CastGate.isMainStep s && pl == s.cc.c.ps.active && s.cc.c.ps.s.stack.isEmpty
+
+/-- 307.5a: "cast any time a sorcery couldn't have been cast" -/
+def castAtNonSorceryTime (s : FC) (pl : Nat) : Bool := !sorceryTime s pl
+
+/-- THEOREM (307.5a): the check is true exactly when the caster lacked priority, or it was not
+a main phase, or not the caster's turn, or the stack was non-empty -/
+theorem nonSorcery_iff (s : FC) (pl : Nat) :
+    castAtNonSorceryTime s pl = true ↔
+      (s.cc.c.ps.holder ≠ pl ∨ CastGate.isMainStep s = false ∨ pl ≠ s.cc.c.ps.active ∨ s.cc.c.ps.s.stack ≠ []) := by
+  unfold castAtNonSorceryTime sorceryTime
+  cases h1 : (s.cc.c.ps.holder == pl) <;> cases h2 : CastGate.isMainStep s <;>
+    cases h3 : (pl == s.cc.c.ps.active) <;> cases h4 : s.cc.c.ps.s.stack.isEmpty <;>
+    simp_all [List.isEmpty_iff]
+
+/-- THEOREM (307.5a + 307.1, in the casting loop): a sorcery-speed spell with no flash
+permission that the loop lets the priority holder cast was cast at sorcery time, so the 307.5a
+check is false for it -/
+theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n : Nat)
+    (hs : R.sorc n = true) (hf : P.flash s s.cc.c.ps.holder n = false)
+    (h : mayCast ((CastGate.rulesAt R P s).sorc n) (CastGate.rulesAt R P s).main
+      (s.cc.c.ps.holder == s.cc.c.ps.active) s.cc.c.ps.s.stack.isEmpty = true) :
+    castAtNonSorceryTime s s.cc.c.ps.holder = false := by
+  obtain ⟨hm, ho, he⟩ := CastGate.sorcery_timing R P s n _ _ hs hf h
+  have hm' : CastGate.isMainStep s = true := by
+    unfold CastGate.isMainStep; rcases hm with hm | hm <;> simp [hm]
+  simp [castAtNonSorceryTime, sorceryTime, hm', ho, he]
 
 end CR.CardTypes
