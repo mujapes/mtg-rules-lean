@@ -130,9 +130,9 @@ theorem settled_valid₃ (g : Game) : Valid₃ (sbaFix sys g) := by
   have hc := hs.2 o.p hbf
   have pres : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t) = true := by
     by_cases ha : o.p.aura = true
-    · have h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK x) = true := by
+    · have h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK o.p.ctrl x) = true := by
         simp only [dies, ht, ha] at hd
-        cases h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK x)
+        cases h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK o.p.ctrl x)
         · simp [h5] at hd
         · rfl
       obtain ⟨y, hy, e⟩ := List.any_eq_true.mp h5

@@ -143,7 +143,7 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · obtain ⟨h1, h2⟩ := hL o hm hp.1
-      simp [Perm.printed, h1, h2]
+      simp [SB.Perm.printed, h1, h2]
 
 /-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
 that many loyalty counters and marks no damage; to a Siege, that many defense counters -/
@@ -207,7 +207,7 @@ theorem ptVeh_idem (base sab ds) (g : Game) :
   exact PTStatic.upd_upd _ _ _ _ (ptVeh_dep base sab ds _ g o)
 
 /-- the loop's window state with this rule (any card pool) -/
-def wgVeh (base sab ds) (g : Game) : WG :=
+def wgVeh (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (g : Game) : WG :=
   { g := g, pt := ptVeh base sab ds, ptIdem := ptVeh_idem base sab ds }
 
 /-- THEOREM (301.7a): a Vehicle (any permanent) that is not a creature has no power/toughness
@@ -404,8 +404,8 @@ theorem new_object (g : Game) (hv : Valid12 g) (y : GO) (hi : y.p.id = g.fresh) 
 an Aura whose host no longer matches its restriction (kind ≠ 0) is put into the graveyard by the
 next SBA check -/
 theorem aura_host_mismatch_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) (hat : o.attached = some t)
-    (hm : ∀ x ∈ V.bf, x.id = t → SB.hostOK o.enchK x = false) : SB.dies V o = true := by
-  have : V.bf.any (fun x => x.id == t && SB.hostOK o.enchK x) = false := by
+    (hm : ∀ x ∈ V.bf, x.id = t → SB.hostOK o.enchK o.ctrl x = false) : SB.dies V o = true := by
+  have : V.bf.any (fun x => x.id == t && SB.hostOK o.enchK o.ctrl x) = false := by
     rw [List.any_eq_false]; intro x hx; cases hxi : (x.id == t) <;> simp_all
   simp [SB.dies, ha, hat, this]
 
@@ -442,6 +442,54 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
   simp only [attachG, ho, hb, hl, hn', Bool.and_self, ite_true, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
+
+/-! ## 205.2a card types on permanents, 303.4a general enchant restrictions -/
+
+/-- THEOREM (303.4a/702.5a): an Aura with "enchant [types in m] [you control]" may enchant
+exactly the permanents that have one of those types (any, if m = 0) and, with "you control",
+are controlled by the Aura's controller -/
+theorem enchR_host (m c : Nat) (you : Bool) (h : SB.Perm) :
+    SB.hostOK (SB.enchR m you) c h = ((m == 0 || h.anyType m) && (!you || h.ctrl == c)) := by
+  cases you
+  · show (((2*m+0)/2 == 0 || h.anyType ((2*m+0)/2)) && ((2*m+0) % 2 == 0 || h.ctrl == c)) = _
+    have e1 : (2*m+0)/2 = m := by omega
+    have e2 : (2*m+0)%2 = 0 := by omega
+    simp [e1, e2]
+  · show (((2*m+1)/2 == 0 || h.anyType ((2*m+1)/2)) && ((2*m+1) % 2 == 0 || h.ctrl == c)) = _
+    have e1 : (2*m+1)/2 = m := by omega
+    have e2 : (2*m+1)%2 = 1 := by omega
+    simp [e1, e2]
+
+/-- 205.2a: a one-type mask asks exactly for that type -/
+theorem anyType_one (h : SB.Perm) (t : Nat) (ht : t < 7) : h.anyType (2 ^ t) = h.hasType t := by
+  simp only [SB.Perm.anyType, Nat.testBit_two_pow]
+  cases hh : h.hasType t
+  · rw [List.any_eq_false]; intro x _; by_cases e : t = x
+    · subst e; simp [hh]
+    · simp [e]
+  · rw [List.any_eq_true]; exact ⟨t, List.mem_range.2 ht, by simp [hh]⟩
+
+/-- THEOREM (303.4a/c + 704.5m, "enchant land"): an Aura with enchant land attached to a
+permanent that is not (or is no longer) a land is put into its owner's graveyard by the next SBA check -/
+theorem enchant_land_nonland_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) (hat : o.attached = some t)
+    (hk : o.enchK = SB.enchR (2 ^ SB.CT.land) false)
+    (hm : ∀ x ∈ V.bf, x.id = t → x.hasType SB.CT.land = false) : SB.dies V o = true :=
+  aura_host_mismatch_dies V o t ha hat (fun x hx hi => by
+    rw [hk, enchR_host, anyType_one x _ (by decide), hm x hx hi]; simp [SB.CT.land])
+
+/-- THEOREM (303.4a/c + 704.5m, "enchant creature you control"): such an Aura goes to the
+graveyard once its host is controlled by another player than the Aura's controller -/
+theorem enchant_creature_you_control_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true)
+    (hat : o.attached = some t) (hk : o.enchK = SB.enchR (2 ^ SB.CT.creature) true)
+    (hm : ∀ x ∈ V.bf, x.id = t → x.ctrl ≠ o.ctrl) : SB.dies V o = true :=
+  aura_host_mismatch_dies V o t ha hat (fun x hx hi => by
+    rw [hk, enchR_host]; simp [hm x hx hi])
+
+/-- THEOREM (303.4a/j + 701.3b): an Aura can't become attached to a permanent its restriction
+doesn't allow (the attach does nothing), whatever the restriction is -/
+theorem attach_restricted (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
+    (ha : o.p.aura = true) (hr : SB.hostOK o.p.enchK o.p.ctrl h.p = false) : attachG g a t = g :=
+  attach_illegal g a t o h ho hh (by simp [attachLegal, ha, hr])
 /-! ## 310.9a/310.11/310.12a: the protector is chosen as the battle enters -/
 
 /-- THEOREM (310.9a/310.12a, whole loop): while a Siege on the battlefield has no protector,

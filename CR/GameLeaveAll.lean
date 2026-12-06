@@ -184,7 +184,7 @@ def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := s
 one (as it enters) before anything else happens -/
 def needProt (s : FC) : Bool := (bfView s.cc.c.ps.s.g).bf.any fun p => p.siege && s.cc.prot p.id == none
 
-def FIn.isProt : FIn → Bool
+def _root_.CR.GameValidAll.FIn.isProt : FIn → Bool
   | .protect _ _ => true
   | _ => false
 

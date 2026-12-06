@@ -61,6 +61,7 @@ structure Perm where
   enchK : Nat := 0             -- 303.4a/702.5 enchant restriction: 0 permanent, 1 creature, 2 planeswalker, 3 battle, 4 player
   attachedPl : Option Nat := none   -- 303.4 an Aura with enchant player: the player it enchants
   reconf : Bool := false       -- 702.151 reconfigure (301.5c exception)
+  ctype : Nat := 0             -- 205.2a card types (CT.* bits; creature/planeswalker/battle read from their fields)
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -104,14 +105,44 @@ as its loyalty/defense counters; damage and effects from its old life are gone -
 
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 
-/-- 303.4a: does permanent h satisfy enchant restriction kind k (players: kind 4, never a permanent) -/
-def hostOK (k : Nat) (h : Perm) : Bool :=
+/-- 302: a creature. In this model a battle is a Siege (310.11), so a creature-or-battle that is
+not a Siege is a creature -/
+def Perm.isCreature (o : Perm) : Bool := o.creatureOrBattle && !o.siege
+
+/-! 205.2a card types as bit numbers of `Perm.ctype`. Creature, planeswalker and battle are read
+from the fields the rules already use for them (isCreature, pw, siege) so the two never disagree. -/
+def CT.artifact : Nat := 0
+def CT.battle : Nat := 1
+def CT.creature : Nat := 2
+def CT.enchantment : Nat := 3
+def CT.kindred : Nat := 4
+def CT.land : Nat := 5
+def CT.planeswalker : Nat := 6
+
+/-- 205.2a: permanent h has card type t -/
+def Perm.hasType (h : Perm) (t : Nat) : Bool :=
+  if t == CT.creature then h.isCreature
+  else if t == CT.planeswalker then h.pw
+  else if t == CT.battle then h.siege
+  else h.ctype.testBit t
+
+/-- h has at least one of the card types in bit mask m -/
+def Perm.anyType (h : Perm) (m : Nat) : Bool := (List.range 7).any fun t => m.testBit t && h.hasType t
+
+/-- 303.4a/702.5a enchant restriction code: "enchant [one of the types in mask m] [you control]".
+m = 0 means any permanent. Codes 0-4 are the older kinds (4 = enchant player). -/
+def enchR (m : Nat) (you : Bool) : Nat := 2 * m + you.toNat + 5
+
+/-- 303.4a: does permanent h satisfy enchant restriction k of an Aura controlled by c
+(players: kind 4, never a permanent) -/
+def hostOK (k c : Nat) (h : Perm) : Bool :=
   match k with
   | 0 => true
-  | 1 => h.creatureOrBattle && !h.siege
+  | 1 => h.isCreature
   | 2 => h.pw
   | 3 => h.siege
-  | _ => false
+  | 4 => false
+  | r + 5 => (r / 2 == 0 || h.anyType (r / 2)) && (r % 2 == 0 || h.ctrl == c)
 
 /-- 400.7: the new object an object becomes when it changes zones: no damage, no counters of any
 kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.4b) -/
@@ -131,9 +162,6 @@ def before (g : G) (a b : Perm) : Bool :=
 
 def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
 
-/-- 302: a creature. In this model a battle is a Siege (310.11), so a creature-or-battle that is
-not a Siege is a creature -/
-def Perm.isCreature (o : Perm) : Bool := o.creatureOrBattle && !o.siege
 
 def dies (g : G) (o : Perm) : Bool :=
   (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr))) ||   -- 704.5f/g/h creatures only
@@ -150,7 +178,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => (match o.attachedPl with
         | none => true
         | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost))
-    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostOK o.enchK x)))
+    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostOK o.enchK o.ctrl x)))
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 

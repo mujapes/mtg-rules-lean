@@ -876,7 +876,7 @@ theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
 
 /-- the 704.5m/303.4 condition an Aura satisfies on a settled board -/
 def AuraOK (V : SB.G) (o : SB.Perm) : Prop :=
-  (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostOK o.enchK x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
+  (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostOK o.enchK o.ctrl x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
   (o.attached = none ∧ ∃ q, o.attachedPl = some q ∧ o.enchK = 4 ∧ (V.pls[q]?).any (fun p => !p.lost) = true)
 
 /-- 704.5m/303.4c-d: on a settled board every Aura enchants, legally, a permanent that exists (not

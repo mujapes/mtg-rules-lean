@@ -18,7 +18,7 @@ open CR
 /-- 303.4d / 301.5c: may permanent `a` become attached to permanent `h` -/
 def attachLegal (a h : GO) : Bool :=
   a.p.id != h.p.id &&
-    (if a.p.aura then a.p.enchK != 4 && SB.hostOK a.p.enchK h.p     -- 303.4a enchant restriction
+    (if a.p.aura then a.p.enchK != 4 && SB.hostOK a.p.enchK a.p.ctrl h.p     -- 303.4a enchant restriction
      else !a.p.creatureOrBattle || a.p.reconf)                       -- 301.5c, reconfigure exception
 
 def attachF (g : Game) (t : Nat) (x : GO) : GO :=
