@@ -1,0 +1,238 @@
+import CR.GameValidAll
+import CR.Leave
+set_option linter.deprecated false
+/-!
+# 800.4a inside the whole-game flow: a player who has left takes their things with them
+
+When a player leaves a multiplayer game (lost = true):
+(1) every object they OWN leaves the game;
+(2) control-changing effects giving them control end (control returns to the owner);
+(3) spells and abilities they control on the stack cease to exist; triggered abilities of
+    theirs that wait to be put on the stack are dropped too;
+(4) anything left under their control is exiled (nothing is, after (2)).
+Done after every input (`lstep`), then SBAs/triggers (117.5) run again, e.g. an aura left
+on an object that went with the player. Every whole-game invariant survives.
+-/
+namespace CR.GameLeaveAll
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+def owns (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.owner == pl
+def ctrls (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.p.ctrl == pl
+
+/-- 800.4a for one player on the stack/trigger state -/
+def purge (pl : Nat) (s : WG) : WG :=
+  { g := { s.g with objs := leaveObjs pl s.g.objs },
+    stack := s.stack.filter fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1),
+    pend := s.pend.filter fun w => w.ctrl != pl }
+
+def lostAt (g : Game) (p : Nat) : Bool := (g.pls[p]?).any (·.lost)
+
+/-- 800.4a for every player who has left -/
+def purgeAll (s : WG) : WG :=
+  (List.range s.g.pls.length).foldl (fun s p => if lostAt s.g p then purge p s else s) s
+
+/-! ## leaveObjs, unfolded -/
+
+def back (pl : Nat) (o : GO) : GO := if o.p.ctrl == pl then { o with p := { o.p with ctrl := o.owner } } else o
+
+theorem leaveObjs_eq (pl : Nat) (os : List GO) :
+    leaveObjs pl os = (os.filter fun o => o.owner != pl).map (back pl) := by
+  simp only [leaveObjs, List.map_map]
+  apply List.map_congr_left
+  intro o ho
+  have hk := (List.mem_filter.mp ho).2
+  simp only [Function.comp, back]
+  by_cases hc : o.p.ctrl = pl <;> simp_all
+
+theorem mem_leave (pl : Nat) (os : List GO) (o' : GO) :
+    o' ∈ leaveObjs pl os ↔ ∃ o ∈ os, o.owner ≠ pl ∧ back pl o = o' := by
+  rw [leaveObjs_eq]; simp [List.mem_map, List.mem_filter, and_assoc]
+
+@[simp] theorem back_id (pl o) : (back pl o).p.id = o.p.id := by unfold back; split <;> rfl
+@[simp] theorem back_zone (pl o) : (back pl o).zone = o.zone := by unfold back; split <;> rfl
+@[simp] theorem back_token (pl o) : (back pl o).token = o.token := by unfold back; split <;> rfl
+@[simp] theorem back_owner (pl o) : (back pl o).owner = o.owner := by unfold back; split <;> rfl
+
+theorem leave_ids (pl : Nat) (os : List GO) :
+    (leaveObjs pl os).map (·.p.id) = (os.filter fun o => o.owner != pl).map (·.p.id) := by
+  rw [leaveObjs_eq, List.map_map]; apply List.map_congr_left; intro o _; simp
+
+/-- ids are unique, so the object with a given id is the only one -/
+theorem nodup_same : ∀ (l : List GO), (l.map (·.p.id)).Nodup → ∀ a ∈ l, ∀ b ∈ l, a.p.id = b.p.id → a = b
+  | [], _, a, ha, _, _, _ => by cases ha
+  | x :: xs, h, a, ha, b, hb, e => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map] at h
+    rcases List.mem_cons.mp ha with ea | ha2 <;> rcases List.mem_cons.mp hb with eb | hb2
+    · rw [ea, eb]
+    · subst ea; exact absurd ⟨b, hb2, e.symm⟩ h.1
+    · subst eb; exact absurd ⟨a, ha2, e⟩ h.1
+    · exact nodup_same xs h.2 a ha2 b hb2 e
+
+/-! ## every invariant survives one player's leaving -/
+
+def WOK (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g ∧ Valid₆ s
+
+theorem purge_ok (pl : Nat) (s : WG) (h : WOK s) : WOK (purge pl s) := by
+  obtain ⟨⟨h1, h2⟩, ⟨h4, h5, hp⟩, ht, h6⟩ := h
+  refine ⟨⟨?_, ?_⟩, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  · intro o' ho'
+    obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
+    show (back pl o).p.id < s.g.fresh; simpa using h1 o ho
+  · show ((leaveObjs pl s.g.objs).map (·.p.id)).Nodup
+    rw [leave_ids]; exact List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) h2
+  · intro x hx hs
+    simp only [purge, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hx
+    obtain ⟨o, ho, hid, hz⟩ := h4 x hx.1 hs
+    have hw : o.owner ≠ pl := by
+      intro e; have := hx.2.1; simp only [owns, List.any_eq_false] at this
+      exact this o ho (by simp [hid, e])
+    exact ⟨back pl o, (mem_leave pl _ _).mpr ⟨o, ho, hw, rfl⟩, by simp [hid], by simp [hz]⟩
+  · intro o' ho' hz
+    obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
+    simpa using h5 o ho (by simpa using hz)
+  · intro w hw; exact hp w (List.mem_filter.mp hw).1
+  · intro o' ho' hk
+    obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
+    simpa using ht o ho (by simpa using hk)
+  · intro o' ho' hz
+    obtain ⟨o, ho, hw, rfl⟩ := (mem_leave pl _ o').mp ho'
+    simp only [back_zone] at hz
+    have he := h6 o ho hz
+    simp only [purge, back_id, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true']
+    refine ⟨he, ?_, by simp [isSpell]⟩
+    simp only [owns, List.any_eq_false]
+    intro b hb hbe
+    simp only [Bool.and_eq_true, beq_iff_eq] at hbe
+    have := nodup_same _ h2 b hb o ho hbe.1
+    subst this; exact hw hbe.2
+
+theorem purgeAll_ok (s : WG) (h : WOK s) : WOK (purgeAll s) := by
+  unfold purgeAll
+  generalize List.range s.g.pls.length = ps
+  induction ps generalizing s with
+  | nil => exact h
+  | cons p ps ih =>
+    simp only [List.foldl_cons]; apply ih; split
+    · exact purge_ok p s h
+    · exact h
+
+/-! ## what leaving does (all states) -/
+
+/-- purging never touches who has lost -/
+theorem purge_pls (pl : Nat) (s : WG) : (purge pl s).g.pls = s.g.pls := rfl
+
+theorem purge_keeps_clean (pl q : Nat) (s : WG) (h : ∀ o ∈ s.g.objs, o.owner ≠ q) :
+    ∀ o ∈ (purge pl s).g.objs, o.owner ≠ q := by
+  intro o' ho'
+  obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
+  simpa using h o ho
+
+theorem purge_clean (pl : Nat) (s : WG) : ∀ o ∈ (purge pl s).g.objs, o.owner ≠ pl := by
+  intro o' ho'
+  obtain ⟨o, _, hw, rfl⟩ := (mem_leave pl _ o').mp ho'
+  simpa using hw
+
+/-- THEOREM (800.4a (1)): afterwards no object in the game is owned by a player who has left -/
+theorem purgeAll_clean (s : WG) (p : Nat) (hp : lostAt s.g p = true) :
+    ∀ o ∈ (purgeAll s).g.objs, o.owner ≠ p := by
+  have hl : p < s.g.pls.length := by
+    simp only [lostAt] at hp
+    cases e : s.g.pls[p]? with
+    | none => simp [e] at hp
+    | some _ => exact (List.getElem?_eq_some_iff.mp e).1
+  unfold purgeAll
+  have key : ∀ (ps : List Nat) (t : WG), t.g.pls = s.g.pls →
+      (p ∈ ps ∨ ∀ o ∈ t.g.objs, o.owner ≠ p) →
+      ∀ o ∈ (ps.foldl (fun s p => if lostAt s.g p then purge p s else s) t).g.objs, o.owner ≠ p := by
+    intro ps
+    induction ps with
+    | nil => intro t _ h; simpa using h
+    | cons q qs ih =>
+      intro t ht h
+      simp only [List.foldl_cons]
+      apply ih
+      · split <;> simp [purge_pls, ht]
+      · by_cases e : q = p
+        · subst e; right
+          rw [if_pos (show lostAt t.g q = true by rw [show lostAt t.g q = lostAt s.g q by simp [lostAt, ht]]; exact hp)]; exact purge_clean q t
+        · rcases h with h | h
+          · rcases List.mem_cons.mp h with h | h
+            · exact absurd h.symm e
+            · exact Or.inl h
+          · right; split
+            · exact purge_keeps_clean q p t h
+            · exact h
+  exact key _ s rfl (Or.inl (List.mem_range.mpr hl))
+
+/-- THEOREM (800.4a (3)): no triggered ability of a player who left waits to go on the stack -/
+theorem purge_no_pend (pl : Nat) (s : WG) : ∀ w ∈ (purge pl s).pend, w.ctrl ≠ pl := by
+  intro w hw; simpa using (List.mem_filter.mp hw).2
+
+/-- THEOREM (800.4a (3)): nothing they owned, and no ability they controlled, stays on the stack -/
+theorem purge_stack (pl : Nat) (s : WG) (x : Nat × Nat) (hx : x ∈ (purge pl s).stack) :
+    owns s.g pl x.1 = false ∧ (isSpell x = false → ctrls s.g pl x.1 = false) := by
+  simp only [purge, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hx
+  refine ⟨hx.2.1, fun hs => ?_⟩
+  have := hx.2.2; simp [hs] at this; exact this
+
+/-! ## in the whole flow -/
+
+def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := purgeAll s.cc.c.ps.s } }
+
+def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := settleC R (pcs s) } }
+
+/-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving -/
+def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  if gameOver R.table.n s then s else purgeFC R (gstep R ctr cpy dest tgt legal X a s i)
+
+def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (lstep R ctr cpy dest tgt legal X a) s
+
+theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (_hs : Settled s) :
+    FCOK (purgeFC R s) ∧ FCPrio R.table.n (purgeFC R s) ∧ Settled (purgeFC R s) := by
+  obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
+  have hw' := purgeAll_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩
+  have hok := settleC_ok R { s.cc.c with ps := { s.cc.c.ps with s := purgeAll s.cc.c.ps.s } }
+    ⟨hw'.1, hw'.2.1, hw'.2.2.1⟩ hw'.2.2.2
+  refine ⟨⟨hok.1, hok.2, prune_ok _⟩, ⟨settleC_prio R _ hp.1, hp.2⟩, ?_⟩
+  intro hd
+  change (settleC R (pcs s)).ps.stepDone = false at hd
+  change Gm.applies (settleC R (pcs s)).ps.s.g = false ∧ (settleC R (pcs s)).ps.s.pend = []
+  generalize pcs s = c at hd ⊢
+  by_cases hc : c.ps.stepDone = true
+  · simp [settleC, hc] at hd
+  · exact settleC_settled R c (by simpa using hc)
+
+/-- THEOREM: whole games with players leaving keep every invariant (FCOK, priority, 117.5) -/
+theorem lrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    FCOK s → FCPrio R.table.n s → Settled s →
+      FCOK (lrun R ctr cpy dest tgt legal X a is s) ∧ FCPrio R.table.n (lrun R ctr cpy dest tgt legal X a is s) ∧
+      Settled (lrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h, hp, hs => ⟨h, hp, hs⟩
+  | i :: is, s, h, hp, hs => by
+    simp only [lrun, List.foldl_cons]
+    apply lrun_all R ctr cpy dest tgt legal X a is
+    all_goals unfold lstep; split
+    all_goals first
+      | assumption
+      | skip
+    all_goals
+      have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
+      simp only [grun, List.foldl_cons, List.foldl_nil] at g
+      have r := purgeFC_all R _ g.1 g.2.1 g.2.2
+    · exact r.1
+    · exact r.2.1
+    · exact r.2.2
+
+/-- THEOREM (104.2a): once the game is over nothing changes any more -/
+theorem lrun_over (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    gameOver R.table.n s = true → lrun R ctr cpy dest tgt legal X a is s = s
+  | [], _, _ => rfl
+  | i :: is, s, h => by
+    have e : lstep R ctr cpy dest tgt legal X a s i = s := by simp [lstep, h]
+    simp only [lrun, List.foldl_cons, e]
+    exact lrun_over R ctr cpy dest tgt legal X a is s h
+
+end CR.GameLeaveAll
