@@ -298,10 +298,10 @@ drawing (drawL), SBA deaths (Game.act, renumbered by Game.run).
 /-- the state of a brand-new object (400.7) -/
 def NewObj (p : SB.Perm) : Prop :=
   p.damage = 0 ∧ p.dt = false ∧ p.tapped = false ∧ p.plus = 0 ∧ p.minus = 0 ∧ p.capped = 0 ∧
-  p.kwc = 0 ∧ p.lore = 0 ∧ p.attached = none ∧ p.has SB.Flag.sick = true
+  p.kwc = 0 ∧ p.lore = 0 ∧ p.attached = none ∧ p.has SB.Flag.sick = true ∧ p.des = []   -- GAPS 134: no designations
 
 theorem reborn_new (p : SB.Perm) : NewObj p.reborn := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl⟩
   simp [SB.Flag.sick, Nat.testBit_or]
 
 theorem NewObj_id (p : SB.Perm) (i : Nat) (h : NewObj p) : NewObj { p with id := i } := h
@@ -384,7 +384,8 @@ theorem new_act (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') (hz : o'.zone 
     · cases h; exact absurd rfl hz
 
 /-- THEOREM (400.7, all moves of the loop): whatever moved, the object it became — numbered by the
-game's fresh counter — has no damage, no counters, is untapped, unattached and summoning-sick -/
+game's fresh counter — has no damage, no counters, no designations (GAPS 134), is untapped,
+unattached and summoning-sick -/
 theorem new_object (g : Game) (hv : Valid12 g) (y : GO) (hi : y.p.id = g.fresh) :
     (∀ o z, y ∈ (moveTo g o z).objs → NewObj y.p) ∧
     (∀ t z, y ∈ (moveBf g t z).objs → NewObj y.p) ∧

@@ -42,6 +42,22 @@ inductive HostP where
   | and (a b : HostP) | or (a b : HostP) | not (a : HostP)
 deriving DecidableEq, Repr
 
+/-- per-object designations (GAPS 134): not abilities and not copiable values (707.2), and
+lost when the object changes zones (400.7: Perm.reborn clears them). Player designations
+(monarch 726, initiative 727, city's blessing 702.131c) are not here: they belong to players/the game. -/
+inductive Desig where
+  | goaded (p : Nat)   -- 701.15b: goaded by player p (a set: 701.15d)
+  | monstrous          -- 701.37b
+  | renowned           -- 702.112b
+  | suspected          -- 701.60
+  | harnessed          -- 701.64 (Aetherdrift harness)
+  | ringBearer         -- 701.54b: its controller's Ring-bearer
+  | saddled            -- 702.171b
+  | solved             -- 720.3b Case solved
+  | sector (k : Nat)   -- 702.158b sector designation (alpha/beta/gamma)
+  | other (k : Nat)    -- any further printed designation, by number
+deriving DecidableEq, Repr
+
 structure Perm where
   id : Nat
   ctrl : Nat
@@ -80,6 +96,7 @@ structure Perm where
   subs : List Nat := []        -- 205.3 subtypes (ids from the CR 205.3g-n lists)
   enchP : HostP := .tt         -- 303.4a: further enchant restriction on the current host
   tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
+  des : List Desig := []       -- GAPS 134: designations (not copiable, cleared on zone change)
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -199,7 +216,7 @@ kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.
 from its old life end (an until-end-of-turn creature status, Flag.eotCre) -/
 @[simp] def Perm.reborn (p : Perm) : Perm :=
   ((({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
-                chapterPending := false, attached := none, attachedPl := none,
+                chapterPending := false, attached := none, attachedPl := none, des := [],
                 creatureOrBattle := p.creatureOrBattle && !p.kw.testBit Flag.eotCre } : Perm).clrF Flag.eotCre).setF Flag.sick).printed
 
 structure G where
