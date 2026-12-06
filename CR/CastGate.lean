@@ -1,0 +1,109 @@
+import CR.GameMain
+/-!
+# 101.2 for casting in the whole-game loop: "can't cast" beats "may cast as though it had flash"
+
+GAPS 253. In the whole-game loop casting timing came only from the card (`Rules.sorc`, 307.1/
+304.5), and nothing could forbid a cast. Two kinds of effects were missing:
+
+* permissions (702.8a flash-granting, 601.3 "you may cast ... as though it had flash"): a state-
+  dependent `flash s pl name`; the step uses `rulesAt`: the card's timing restriction drops when
+  the priority holder has that permission;
+* prohibitions (101.2 "can't cast", "can't activate"): a state-dependent `cantCast s pl name`,
+  `cantAct s pl src`; such an input changes nothing.
+
+THEOREMS
+* `crun_ok`           : every whole-game invariant (`GameMain.GameOK`) holds under both;
+* `cant_beats_flash`  : a prohibited cast changes nothing, whatever permissions exist (101.2);
+* `cant_act_nothing`  : same for a prohibited activation;
+* `flash_only_adds`   : a permission never forbids a cast the card's own timing allowed;
+* `flash_any_time`    : with the permission, the timing check passes at any priority;
+* `none_same`         : with no permissions or prohibitions the step is the plain `lstep`.
+-/
+namespace CR.CastGate
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
+
+structure CPerm where
+  flash    : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, card name)
+  cantCast : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, card name)
+  cantAct  : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, source id)
+
+/-- the rules in force in state s: the priority holder's flash permissions lift sorcery timing -/
+def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
+  { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n }
+
+def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
+
+def cgate (P : CPerm) (s : FC) : FIn → Bool
+  | .m (.cast pl i) => !((castName s pl i).any (P.cantCast s pl))
+  | .m (.act pl src _) => !P.cantAct s pl src
+  | _ => true
+
+section run
+variable (R : Rules) (P : CPerm) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+  (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
+
+def cstep (s : FC) (i : FIn) : FC :=
+  if cgate P s i then lstep (rulesAt R P s) ctr cpy dest tgt legal X a s i else s
+
+def crun (is : List FIn) (s : FC) : FC := is.foldl (cstep R P ctr cpy dest tgt legal X a) s
+end run
+
+theorem rulesAt_ok (R : Rules) (P : CPerm) (s : FC) (hR : RulesOK R.table.n R) :
+    RulesOK (rulesAt R P s).table.n (rulesAt R P s) := hR
+
+/-- THEOREM: under permissions and prohibitions, every input sequence keeps every invariant -/
+theorem crun_ok (R : Rules) (hR : RulesOK R.table.n R) (P : CPerm) (X : RCtx) (hX : RCtxOK R.table.n X)
+    (ctr cpy dest tgt legal a) : ∀ (is : List FIn) (s : FC), GameOK R.table.n s →
+    GameOK R.table.n (crun R P ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => by
+    simp only [crun, List.foldl_cons]
+    apply crun_ok R hR P X hX ctr cpy dest tgt legal a is
+    unfold cstep; split
+    · exact lrun_ok (rulesAt R P s) (rulesAt_ok R P s hR) X hX ctr cpy dest tgt legal a [i] s h
+    · exact h
+
+/-- THEOREM: from a fresh game, any input sequence, permissions and prohibitions -/
+theorem cast_game_ok (R : Rules) (hR : RulesOK R.table.n R) (P : CPerm) (X : RCtx)
+    (hX : RCtxOK R.table.n X) (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s)
+    (is : List FIn) : GameOK R.table.n (crun R P ctr cpy dest tgt legal X a is s) :=
+  crun_ok R hR P X hX ctr cpy dest tgt legal a is s (fresh_ok _ s hs)
+
+/-- THEOREM (101.2): a cast the player can't make changes nothing, whatever permissions exist -/
+theorem cant_beats_flash (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat)
+    (o : GO) (ho : findHand s.cc.c.ps.s.g pl i = some o) (hc : P.cantCast s pl o.p.name = true) :
+    cstep R P ctr cpy dest tgt legal X a s (.m (.cast pl i)) = s := by
+  have : cgate P s (.m (.cast pl i)) = false := by simp [cgate, castName, ho, hc]
+  simp [cstep, this]
+
+theorem cant_act_nothing (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat)
+    (hc : P.cantAct s pl src = true) :
+    cstep R P ctr cpy dest tgt legal X a s (.m (.act pl src k)) = s := by
+  have : cgate P s (.m (.act pl src k)) = false := by simp [cgate, hc]
+  simp [cstep, this]
+
+/-- THEOREM: a permission only adds: a cast the card's own timing allows stays allowed -/
+theorem flash_only_adds (R : Rules) (P : CPerm) (s : FC) (n : Nat) (m own empty : Bool)
+    (h : mayCast (R.sorc n) m own empty = true) :
+    mayCast ((rulesAt R P s).sorc n) m own empty = true := by
+  simp only [rulesAt, mayCast] at *
+  cases hs : R.sorc n <;> simp_all
+
+/-- THEOREM (702.8a/601.3): with the permission, timing never blocks the cast -/
+theorem flash_any_time (R : Rules) (P : CPerm) (s : FC) (n : Nat) (m own empty : Bool)
+    (h : P.flash s s.cc.c.ps.holder n = true) :
+    mayCast ((rulesAt R P s).sorc n) m own empty = true := by
+  simp [rulesAt, mayCast, h]
+
+/-- THEOREM: no permissions and no prohibitions = the plain whole-game step -/
+theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
+    cstep R {} ctr cpy dest tgt legal X a s i = lstep R ctr cpy dest tgt legal X a s i := by
+  have hR : rulesAt R {} s = R := by
+    cases R; simp only [rulesAt, Bool.not_false, Bool.and_true]
+  have hg : cgate {} s i = true := by
+    cases i with
+    | m mv => cases mv <;> simp [cgate]
+    | _ => rfl
+  simp only [cstep, hg, ite_true, hR]
+
+end CR.CastGate
