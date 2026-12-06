@@ -665,7 +665,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, p := ({ o.p with id := g.fresh, attached := none }).printed }],
+               [{ o with zone := z, p := (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).setF SB.Flag.sick).printed }],
              fresh := g.fresh + 1,
              evs := g.evs ++ [.zone t g.fresh .stack z] }
 

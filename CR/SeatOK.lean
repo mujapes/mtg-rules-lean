@@ -301,7 +301,7 @@ theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.
   unfold leaveStack moveStackObj; split
   · exact h
   · rename_i o hf
-    exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) ⟨rfl, Or.inl rfl⟩ h
+    exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o z _ rfl (by simp)) h
 
 /-- 707.10 in the loop: the copy gets the copier as owner and controller (a seated player) -/
 theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, c = some v → v < n)

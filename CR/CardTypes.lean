@@ -269,4 +269,22 @@ theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n
     unfold CastGate.isMainStep; rcases hm with hm | hm <;> simp [hm]
   simp [castAtNonSorceryTime, sorceryTime, hm', ho, he]
 
+/-! ## 608.3/302.6/110.2: a resolving permanent spell enters summoning-sick under its controller -/
+
+/-- THEOREM (302.6, 110.2, GAPS 247 for the resolution path): the permanent a resolving spell
+becomes has the summoning-sickness flag, and its controller is the spell's controller -/
+theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackObj g t .battlefield).objs)
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) :
+    ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.ctrl = o.p.ctrl ∧ y.p.kw = o.p.kw ||| 2 ^ SB.Flag.sick := by
+  unfold moveStackObj at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    rcases hy with ⟨hy, _⟩ | rfl
+    · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+    · exact ⟨o, hm, hp.2, by simp [zctl, hp.2], rfl⟩
+
 end CR.CardTypes
