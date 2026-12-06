@@ -291,11 +291,20 @@ theorem purgeAll_dr (s : WG) : DR s (purgeAll s) := purgeFold_dr _ s
 theorem purgeFC_dr (R : Rules) (s : FC) : DR s.cc.c.ps.s (purgeFC R s).cc.c.ps.s :=
   (settleC_dr R (pcs s)).after (purgeAll_dr s.cc.c.ps.s)
 
+theorem annFC_dr (R ctr cpy dest tgt legal X) (s : FC) :
+    DR s.cc.c.ps.s (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s := by
+  unfold annFC; split
+  · dr_rfl
+  · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => DR s.cc.c.ps.s cc.c.ps.s)
+      (fun cc h => (cmove_dr _ X ctr cpy dest _ legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) h)))
+      annFuel s.cc (by dr_rfl)
+
 theorem lstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     DR s.cc.c.ps.s (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold lstep; split
   · dr_rfl
-  · dr_by (purgeFC_dr R _).after (gstep_dr R X ctr cpy dest tgt legal a s i)
+  · exact (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after (gstep_dr R X ctr cpy dest tgt legal a s i))
 
 /-- MAIN THEOREM: over whole games with players leaving, for any inputs and any cards, the
 delayed triggers at the end were there at the start or are new (uid ≥ the start counter) -/

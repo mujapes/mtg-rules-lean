@@ -232,11 +232,20 @@ theorem purgeAll_pt (s : WG) : (purgeAll s).pt = s.pt := purgeFold_pt _ s
 theorem purgeFC_pt (R : Rules) (s : FC) : (purgeFC R s).cc.c.ps.s.pt = s.cc.c.ps.s.pt :=
   (settleC_pt R (pcs s)).trans (purgeAll_pt s.cc.c.ps.s)
 
+theorem annFC_pt (R ctr cpy dest tgt legal X) (s : FC) :
+    (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold annFC; split
+  · rfl
+  · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => cc.c.ps.s.pt = s.cc.c.ps.s.pt)
+      (fun cc h => (cmove_pt _ X ctr cpy dest _ legal _ _).trans h)
+      annFuel s.cc rfl
+
 theorem lstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold lstep; split
   · rfl
-  · exact (purgeFC_pt R _).trans (gstep_pt R X ctr cpy dest tgt legal a s i)
+  · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (gstep_pt R X ctr cpy dest tgt legal a s i))
 
 /-- MAIN THEOREM: in whole games with players leaving, for any inputs and any cards, the
 window's P/T rule (613 layers) is the one the game started with -/

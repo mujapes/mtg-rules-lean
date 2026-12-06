@@ -91,11 +91,22 @@ theorem purgeFC_boardL (R : Rules) (s : FC) (_h : BoardL s) : BoardL (purgeFC R 
   · simp [settleC, hc] at hd
   · exact settleC_boardL R c (by simpa using hc)
 
+theorem annFC_boardL (R ctr cpy dest tgt legal X) (s : FC) (h : BoardL s) :
+    BoardL (annFC R ctr cpy dest tgt legal X s) := by
+  unfold annFC; split
+  · exact h
+  · rename_i hd
+    intro _
+    exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => Gm.setPT cc.c.ps.s.pt cc.c.ps.s.g = cc.c.ps.s.g)
+      (fun cc _ => CR.PTGame.window_board_layered _ _ _ _)
+      annFuel s.cc (h (by simpa using hd))
+
 theorem lstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
     BoardL (lstep R ctr cpy dest tgt legal X a s i) := by
   unfold lstep; split
   · exact h
-  · exact purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h)
+  · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h))
 
 theorem lrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (lrun R ctr cpy dest tgt legal X a is s)

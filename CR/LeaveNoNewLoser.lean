@@ -77,6 +77,19 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : Settled s) :
     show (window (wsys R.abil) _ _ (purgeAll s.cc.c.ps.s)).g.pls = _
     rw [window_pls _ _ _ _ (by rw [NoLoser, purgeAll_pls]; exact hn), purgeAll_pls]
 
+/-- the announce rounds after a settled state leave every player record unchanged -/
+theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
+    (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls := by
+  unfold annFC; split
+  · rfl
+  · rename_i hd
+    exact (annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => Gm.applies cc.c.ps.s.g = false ∧ cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls)
+      (fun cc hc => ⟨(game_window_ready _ _ _ _).1,
+        (window_pls (rulesC s R).abil _ _ (trigC (rulesC s R).abil cc.c.ps.s.g (annW (tgtC s tgt) cc)).c.ps.s
+          (noLoser_of_settled _ hc.1 : NoLoser cc.c.ps.s.g)).trans hc.2⟩)
+      annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
+
 /-- THEOREM: within one input of the full game (one the 310.9a protector gate lets through), every player who has lost by the end of it
 had already lost before the 800.4a purge ran, so the purge took all their things with them -/
 theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
@@ -87,6 +100,7 @@ theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
   simp only [grun, List.foldl_cons, List.foldl_nil] at g
   simp only [lstep, hg, hn, Bool.false_or]
-  exact purgeFC_pls R _ g.2.2
+  have r := purgeFC_all R _ g.1 g.2.1 g.2.2
+  exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ g.2.2)
 
 end CR.LeaveNoNewLoser

@@ -189,10 +189,36 @@ def _root_.CR.GameValidAll.FIn.isProt : FIn → Bool
   | .protect _ _ _ => true
   | _ => false
 
-/-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving -/
+/-- 603.3d + 115.10 before anyone gets priority: announce-and-collect until nothing new is logged
+(the input's own rounds, a step-start window, the 800.4a window), with the choices made so far -/
+def annFC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
+  if s.cc.c.ps.stepDone then s
+  else { s with cc := annLoop (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active annFuel s.cc }
+
+/-- an announce round keeps FCOK, priority bookkeeping and leaves a settled game -/
+theorem annFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (annFC R ctr cpy dest tgt legal X s) ∧ FCPrio R.table.n (annFC R ctr cpy dest tgt legal X s) ∧
+      Settled (annFC R ctr cpy dest tgt legal X s) := by
+  unfold annFC; split
+  · exact ⟨h, hp, hs⟩
+  · rename_i hd
+    have hP := annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => (Inv cc.c ∧ Valid₆ cc.c.ps.s ∧ CombatOK cc) ∧ PrioOK R.table.n cc.c ∧
+        (Gm.applies cc.c.ps.s.g = false ∧ cc.c.ps.s.pend = []))
+      (fun cc hc =>
+        have r := fcAgain_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active cc hc.1.1 hc.1.2.1
+        ⟨⟨r.1, r.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩,
+         cmove_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X _ _ hc.2.1,
+         game_window_ready _ _ _ _⟩)
+      annFuel s.cc ⟨h, hp.1, hs (by simpa using hd)⟩
+    exact ⟨hP.1, ⟨hP.2.1, hp.2⟩, fun _ => hP.2.2⟩
+
+/-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving, then
+603.3d announcements until nothing new is logged -/
 def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  if gameOver R.table.n s || (needProt s && !i.isProt) then s else purgeFC R (gstep R ctr cpy dest tgt legal X a s i)
+  if gameOver R.table.n s || (needProt s && !i.isProt) then s else annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -229,7 +255,8 @@ theorem lrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     all_goals
       have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
       simp only [grun, List.foldl_cons, List.foldl_nil] at g
-      have r := purgeFC_all R _ g.1 g.2.1 g.2.2
+      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
+      have r := annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
     · exact r.1
     · exact r.2.1
     · exact r.2.2

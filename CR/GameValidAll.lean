@@ -401,6 +401,35 @@ theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
     (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
   game_window_ready R.abil R.table.n ap _
 
+/-- 603.3d + 115.10 + 117.5: announce and collect until nothing new is logged. Each round announces
+the triggered abilities logged since the last announcement (annW) and puts what those target events
+trigger (ward) on the stack (fcAgain), which may log new triggers in turn. The fuel only cuts a chain
+that never ends: a mandatory announce loop (each round logging new targeted triggers, 104.4b);
+`CR.AnnRun.annLoop_stable` shows extra fuel changes nothing once a round logs nothing new. -/
+def annLoop (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) : Nat → CC → CC
+  | 0, cc => cc
+  | k + 1, cc => if cc.c.ps.s.plog.length ≤ cc.c.ps.s.ann then cc
+      else annLoop R ctr cpy dest tgt legal X ap k (fcAgain R ctr cpy dest tgt legal X ap cc)
+
+/-- rounds allowed per input before an announce chain counts as a mandatory loop -/
+def annFuel : Nat := 1024
+
+/-- any property every announce round keeps holds after the loop -/
+theorem annLoop_ind (R ctr cpy dest tgt legal X ap) (P : CC → Prop)
+    (h : ∀ cc, P cc → P (fcAgain R ctr cpy dest tgt legal X ap cc)) :
+    ∀ (k : Nat) (cc : CC), P cc → P (annLoop R ctr cpy dest tgt legal X ap k cc)
+  | 0, _, hp => hp
+  | k + 1, cc, hp => by
+    unfold annLoop; split
+    · exact hp
+    · exact annLoop_ind R ctr cpy dest tgt legal X ap P h k _ (h cc hp)
+
+theorem fcAgain_ok (R ctr cpy dest tgt legal X ap) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (fcAgain R ctr cpy dest tgt legal X ap cc).c ∧ Valid₆ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s :=
+  have ra := annW_ok tgt cc h h6
+  fcRound_ok R ctr cpy dest tgt legal X ap cc _ ra.1 ra.2
+
 /-- 117.5 on entering a step: if a player is about to get priority, SBAs and triggers first -/
 def settleC (R : Rules) (c : CS) : CS :=
   if c.ps.stepDone then c else (TMove.check R.table.n c.ps.active).apply R c

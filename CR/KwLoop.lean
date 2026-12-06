@@ -110,8 +110,8 @@ the declaration gate -/
 theorem evade_not_offered (s : FC) (b a : Nat) (h : evOK s.cc.c.ps.s.g b a = false) :
     (b, a) ∉ blkPairs s := by
   intro hm
-  have := ((CR.ConsistGame.mem_blkPairs s b a).1 hm).2.2.2.2
-  rw [h] at this; cases this
+  obtain ⟨_, _, _, _, he⟩ := (CR.ConsistGame.mem_blkPairs s b a).1 hm
+  rw [h] at he; cases he
 
 /-- THEOREM (702.14c/702.16e in the loop): after the .block move, an attacker in no band is not
 blocked by any creature the evasion gate refuses (whatever B was declared) -/

@@ -706,11 +706,20 @@ theorem purgeAll_seats {n : Nat} (s : WG) (h : Seats n s.g) : Seats n (purgeAll 
 theorem purgeFC_seats {n : Nat} (R : Rules) (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (purgeFC R s).cc.c.ps.s.g :=
   settleC_seats R (pcs s) (purgeAll_seats s.cc.c.ps.s h)
 
+theorem annFC_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal)
+    (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s.g := by
+  unfold annFC; split
+  · exact h
+  · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => Seats n cc.c.ps.s.g)
+      (fun cc hc => cmove_seats _ (rulesC_ok s R hR) X hX ctr cpy dest _ legal _ _ hc)
+      annFuel s.cc h
+
 theorem lstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   unfold lstep; split
   · exact h
-  · exact purgeFC_seats R _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h)
+  · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h))
 
 /-- MAIN THEOREM: in whole games with players leaving (800.4a), from any start where every
 object's owner and controller is a seat (< n), every reachable state keeps that, for any
