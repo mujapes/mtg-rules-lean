@@ -7,7 +7,7 @@ every invariant, the rule stays ptK forever, and at every priority state no SBA 
 the recomputed board.
 -/
 namespace CR.PTLockGame
-open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.GameMain
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
 
 theorem locked_game_ok (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
     (ctr cpy dest tgt legal a) (base sab ds) (s : FC) (hs : PTFresh.FreshL R.table.n s)
