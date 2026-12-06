@@ -164,7 +164,7 @@ theorem tmoveT_dr (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     DR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
   · have hw : DR c.ps.s (wardPay R c).ps.s := by
-      rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, e⟩ <;> rw [e] <;> dr_rfl
+      rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, _, _, e⟩ <;> rw [e] <;> dr_rfl
     exact (gpass_dr _ _ _ (fun x s => effT_dr _ dest tgt legal x s) (wardPay R c).ps).after hw
   · dr_by tmove_dr R _ c
 
@@ -224,7 +224,7 @@ theorem landC_dr (R : Rules) (c : CS) (pl i : Nat) : DR c.ps.s (landC R c pl i).
 theorem fcstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     DR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), DR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m => (cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (cmove_dr R' X ctr cpy dest tg' legal m s.cc))
+    fun R' tg' m => (cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) (cmove_dr R' X ctr cpy dest tg' legal m s.cc)))
   unfold fcstep; dsimp only
   split
   · split

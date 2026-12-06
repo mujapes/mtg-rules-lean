@@ -109,7 +109,7 @@ theorem tmoveT_pt (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
   unfold TMove.applyT; split
   · show (gpass _ _ _ (wardPay R c).ps).s.pt = c.ps.s.pt
     rw [gpass_pt _ _ _ (fun x s => effT_pt _ dest tgt legal x s)]
-    rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, e⟩ <;> rw [e]
+    rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, _, _, e⟩ <;> rw [e]
   · exact tmove_pt R _ c
 
 theorem tplayT_pt (R : Rules) (ctr cpy dest tgt legal) :

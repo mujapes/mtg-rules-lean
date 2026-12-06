@@ -329,11 +329,41 @@ theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
       exact dfire_not_spell d _ w hd
 
-/-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority -/
+/-- 115.10: the becomes-target event of stack object sid (controlled by ctl) for one chosen target -/
+def tgtEv (sid ctl : Nat) : Tgt → Event
+  | .obj i => .target sid i ctl
+  | .pl p => .targetPl sid p ctl
+
+/-- 601.2c/602.2b: moves that put a spell or activated ability on the stack with its targets -/
+def putsTgt : CMove → Bool
+  | .t (.base (.cast _ _)) => true
+  | .t (.base (.act _ _ _ _)) => true
+  | _ => false
+
+/-- 115.10: when a cast or activation pushed x onto the stack, one becomes-target event per chosen
+target of x (tgt x), controlled by the player who cast/activated it (the priority holder, 117.1a);
+any other outcome emits nothing -/
+def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List Event :=
+  if putsTgt m then
+    match post.c.ps.s.stack with
+    | x :: rest => if rest = pre.c.ps.s.stack then (tgt x).map (tgtEv x.1 pre.c.ps.holder) else []
+    | [] => []
+  else []
+
+/-- append events to the game (nothing else changes) -/
+def withEvs (cc : CC) (es : List Event) : CC :=
+  { cc with c := setGame { cc.c.ps.s.g with evs := cc.c.ps.s.g.evs ++ es } cc.c }
+
+theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
+  ⟨setGame_inv _ cc.c h rfl rfl rfl, v6_of_back cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
+/-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
   (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-    (trigC R.abil cc.c.ps.s.g (m.apply R ctr cpy dest tgt legal X cc))
+    (trigC R.abil cc.c.ps.s.g (withEvs (m.apply R ctr cpy dest tgt legal X cc)
+      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/
@@ -727,7 +757,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
         if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv then
           let R := { R with cost := costA R o.p.name alt adds }
           let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
-          { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
+          { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
                    dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
@@ -745,7 +775,8 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), FCOK { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := fun R' tg' m =>
     have r := cmove_ok R' ctr cpy dest tg' legal X m s.cc h.1 h.2.1
-    have rt := trigC_ok R'.abil s.cc.c.ps.s.g _ r.1 r.2
+    have rw := withEvs_ok _ (tgtEvs tg' m s.cc (m.apply R' ctr cpy dest tg' legal X s.cc)) r.1 r.2
+    have rt := trigC_ok R'.abil s.cc.c.ps.s.g _ rw.1 rw.2
     have r2 := cmove_ok R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ rt.1 rt.2
     ⟨r2.1, r2.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only

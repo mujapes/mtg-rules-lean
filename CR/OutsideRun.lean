@@ -176,7 +176,7 @@ theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
-  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (by rw [wardPay_g])
+  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (wardPay_objs R c).2
     exact (gpass_or _ _ _ (fun x s => effT_or _ dest tgt legal x s) (wardPay R c).ps).after hw
   · or_by tmove_or R _ c
 
@@ -238,7 +238,7 @@ theorem landC_or (R : Rules) (c : CS) (pl i : Nat) : OR c.ps.s (landC R c pl i).
 theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     OR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), OR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (cmove_or R' X ctr cpy dest tg' legal m s.cc))
+    fun R' tg' m => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) (cmove_or R' X ctr cpy dest tg' legal m s.cc)))
   unfold fcstep; dsimp only
   split
   · split
