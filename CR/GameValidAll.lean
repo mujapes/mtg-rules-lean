@@ -161,11 +161,22 @@ inductive FIn where
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
+/-- cards in player pl's hand -/
+def handSize (g : Game) (pl : Nat) : Nat := (g.objs.filter (isZ .hand pl)).length
+
+/-- 402.2: pl has more cards in hand than the maximum hand size in effect now -/
+def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
+  match R.maxHand g pl with
+  | none => false
+  | some m => decide (m < handSize g pl)
+
 /-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
 replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
   if p.step = .draw then
     window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
+  -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
+  else if p.step = .cleanup && overMax R s.g p.active then s
   else { s with g := enter p s.g }
 
 theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -173,7 +184,9 @@ theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : 
   unfold entW; split
   · exact cmove_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) X
       (.draw p.active) { c := c } h h6
-  · exact enter_ok p c h h6
+  · split
+    · exact ⟨h, h6⟩
+    · exact enter_ok p c h h6
 
 /-- 800.4a / 102.1: the next turn goes to the next player in turn order who is still in the game;
 players who have left get no turns (if nobody is left in, the plain next seat) -/
@@ -309,15 +322,6 @@ def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
 
 /-! ## 514.1 cleanup: discard down to maximum hand size (402.2) -/
 
-/-- cards in player pl's hand -/
-def handSize (g : Game) (pl : Nat) : Nat := (g.objs.filter (isZ .hand pl)).length
-
-/-- 402.2: pl has more cards in hand than the maximum hand size in effect now -/
-def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
-  match R.maxHand g pl with
-  | none => false
-  | some m => decide (m < handSize g pl)
-
 /-- 701.9a: pl discards card i from their own hand (a new object in the graveyard, 400.7) -/
 def disc1 (pl i : Nat) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) .graveyard
 
@@ -325,6 +329,12 @@ def disc1 (pl i : Nat) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o)
 (choices past the maximum, or not in pl's hand, are ignored) -/
 def discardTo (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
   ids.foldl (fun g i => if overMax R g pl then (disc1 pl i).run g else g) g
+
+/-- 514.1 then 514.2: the discard; once the hand is down to the maximum, damage is removed and
+"until end of turn" effects end (cleanupG). While still over the maximum, nothing else happens. -/
+def discG (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
+  let g1 := discardTo R pl ids g
+  if overMax R g1 pl then g1 else cleanupG g1
 
 /-- 514.1: the cleanup step cannot end while the active player is over maximum hand size -/
 def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && overMax R s.cc.c.ps.s.g s.pos.active
@@ -335,7 +345,7 @@ def discStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat →
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FIn → FC
   | .discard ids =>
     let ap := s.pos.active
-    let c1 : CS := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R ap ids s.cc.c.ps.s.g } } }
+    let c1 : CS := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R ap ids s.cc.c.ps.s.g } } }
     let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
     let quiet := cc2.c.ps.s.stack.isEmpty
     { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
@@ -398,16 +408,24 @@ theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ 
       · exact h
     exact discardTo_ok R pl is _ h1
 
+theorem discG_ok (R : Rules) (pl : Nat) (ids : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (discG R pl ids c.ps.s.g) c) ∧ Valid₆ (setGame (discG R pl ids c.ps.s.g) c).ps.s := by
+  have d := discardTo_ok R pl ids c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
+  have i1 : Inv (setGame (discardTo R pl ids c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
+  unfold discG; dsimp only; split
+  · exact ⟨i1, d.2.2.2⟩
+  · exact ⟨editG_inv _ cleanup_pure _ i1, editG_v6 _ cleanup_pure (setGame (discardTo R pl ids c.ps.s.g) c) d.2.2.2⟩
+
 theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
     (h : Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc) :
     Inv (discStep R ctr cpy dest tgt legal X s i).cc.c ∧ Valid₆ (discStep R ctr cpy dest tgt legal X s i).cc.c.ps.s ∧
       CombatOK (discStep R ctr cpy dest tgt legal X s i).cc := by
   unfold discStep; split
   · rename_i ids
-    have d := discardTo_ok R s.pos.active ids s.cc.c.ps.s ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1⟩
+    have d := discG_ok R s.pos.active ids s.cc.c h.1 h.2.1
     have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R s.pos.active ids s.cc.c.ps.s.g } } } }
-      ⟨d.1, d.2.1, d.2.2.1⟩ d.2.2.2
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } }
+      d.1 d.2
     exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   · exact h
 
@@ -416,7 +434,7 @@ theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioO
   unfold discStep; split
   · rename_i ids
     have := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R s.pos.active ids s.cc.c.ps.s.g } } } } h
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } } h
     exact ⟨this.1, this.2.1, R.table.hn⟩
   · exact h
 

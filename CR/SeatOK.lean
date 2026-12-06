@@ -481,7 +481,9 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
     Seats n (entW R X p s).g := by
   unfold entW; split
   · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
-  · exact enter_seats p s.g h
+  · split
+    · exact h
+    · exact enter_seats p s.g h
 
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
@@ -511,6 +513,13 @@ theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) 
     · exact EffI.run_seats (disc1 pl i) g trivial h
     · exact h
 
+theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List Nat) (g : Game) (h : Seats n g) :
+    Seats n (discG R pl ids g) := by
+  have h1 := discardTo_seats R pl ids g h
+  unfold discG; dsimp only; split
+  · exact h1
+  · exact enter_seats { p with step := .cleanup } _ h1
+
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   have hcm : ∀ m : CMove, Seats n (fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc).c.ps.s.g := fun m =>
@@ -519,7 +528,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
   split
   · split
     · unfold discStep; split
-      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discardTo_seats R s.pos.active _ _ h)
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discG_seats R s.pos s.pos.active _ _ h)
       · exact h
     · exact settleC_seats R _ (advStepX_seats R X hX a (fsOf s) h)
   · split

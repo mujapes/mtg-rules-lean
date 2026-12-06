@@ -130,7 +130,7 @@ theorem cplay_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) :
 theorem entW_pt (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).pt = s.pt := by
   unfold entW; split
   · exact window_pt R.abil _ _ _
-  · rfl
+  · split <;> rfl
 
 theorem advStepX_pt (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : (advStepX R X a fs).ps.s.pt = fs.ps.s.pt := by
   unfold advStepX; dsimp only; exact entW_pt R X _ _
