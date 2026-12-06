@@ -442,4 +442,13 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
   simp only [attachG, ho, hb, hl, hn', Bool.and_self, ite_true, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
+/-! ## 310.9a/310.11/310.12a: the protector is chosen as the battle enters -/
+
+/-- THEOREM (310.9a/310.12a, whole loop): while a Siege on the battlefield has no protector,
+the loop accepts nothing but the protector choice: every other input changes nothing -/
+theorem protector_first (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (hn : needProt s = true) (hi : i.isProt = false) :
+    lstep R ctr cpy dest tgt legal X a s i = s := by
+  simp [lstep, hn, hi]
+
 end CR.CardTypes

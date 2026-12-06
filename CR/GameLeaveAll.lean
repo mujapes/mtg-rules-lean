@@ -180,10 +180,18 @@ def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := purgeAll s.cc
 
 def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := settleC R (pcs s) } }
 
+/-- 310.11/310.12a: some Siege on the battlefield has no protector yet: its controller must choose
+one (as it enters) before anything else happens -/
+def needProt (s : FC) : Bool := (bfView s.cc.c.ps.s.g).bf.any fun p => p.siege && s.cc.prot p.id == none
+
+def FIn.isProt : FIn → Bool
+  | .protect _ _ => true
+  | _ => false
+
 /-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving -/
 def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  if gameOver R.table.n s then s else purgeFC R (gstep R ctr cpy dest tgt legal X a s i)
+  if gameOver R.table.n s || (needProt s && !i.isProt) then s else purgeFC R (gstep R ctr cpy dest tgt legal X a s i)
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
