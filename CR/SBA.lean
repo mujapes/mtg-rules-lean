@@ -283,6 +283,7 @@ structure G where
   bf  : List Perm
   keep : Nat → Nat := fun _ => 0   -- 704.5j choice: among same-name legends the lowest (keep, id) stays
   shield : Nat → Nat → Bool := fun _ _ => false   -- 702.16c: host id has protection from attachment id (Game.bfView reads live kwP6)
+  shieldPl : Nat → Nat → Bool := fun _ _ => false -- 702.16c/e: player seat has protection from attachment id (an Aura enchanting a player; Game.bfView reads Pl.prot)
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=
@@ -310,7 +311,7 @@ def dies (g : G) (o : Perm) : Bool :=
   (o.aura && (match o.attached with                                       -- 704.5m, 303.4c/d
     | none => (match o.attachedPl with
         | none => true
-        | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost))
+        | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost) || g.shieldPl q o.id)
     | some t => t == o.id || !o.attachOK || g.shield t o.id || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)

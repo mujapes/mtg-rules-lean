@@ -985,7 +985,7 @@ theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
 /-- the 704.5m/303.4 condition an Aura satisfies on a settled board -/
 def AuraOK (V : SB.G) (o : SB.Perm) : Prop :=
   (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostA o x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
-  (o.attached = none ∧ ∃ q, o.attachedPl = some q ∧ o.enchK = 4 ∧ (V.pls[q]?).any (fun p => !p.lost) = true)
+  (o.attached = none ∧ ∃ q, o.attachedPl = some q ∧ o.enchK = 4 ∧ (V.pls[q]?).any (fun p => !p.lost) = true ∧ V.shieldPl q o.id = false)
 
 /-- 704.5m/303.4c-d: on a settled board every Aura enchants, legally, a permanent that exists (not
 itself, matching its enchant restriction) or a player still in the game -/
@@ -1005,7 +1005,7 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
     | some q =>
       intro hm
       simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq, Bool.not_eq_false'] at hm
-      exact Or.inr ⟨hat, q, hp, hm.1, hm.2⟩
+      exact Or.inr ⟨hat, q, hp, hm.1.1, hm.1.2, hm.2⟩
   | some t =>
     intro hm
     simp only [Bool.or_eq_false_iff, Bool.not_eq_false', beq_eq_false_iff_ne, ne_eq] at hm

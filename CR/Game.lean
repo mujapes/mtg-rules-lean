@@ -127,11 +127,14 @@ order ("becomes" sets, "is also" adds). Recomputed at every read -/
 def colNow (g : Game) (s : SB.Perm) : Nat :=
   g.ceffs.foldl (fun c e => if e.1 == s.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) s.color
 
+/-- 105.4: how many of the five colours a colour value has -/
+def nCol (c : Nat) : Nat := (List.range 5).countP fun i => c.testBit i
+
 /-- 702.16a/702.14a: THE quality-matching function. A quality code q (the parameter of a
 protection or landwalk instance) names a class of objects by their current characteristics:
 q % 8 = 0 everything (702.16j), 1 card type q/8 (Perm.hasType), 2 subtype q/8 (landwalk types,
 creature types), 3 controlled by player q/8 (702.16k), 4 named q/8, 5 colour q/8 (colNow,
-layer 5), 6 colourless. Every protection/landwalk check in the loop reads only this. -/
+layer 5), 6 colourless, 7 multicoloured (q/8 = 0) / monocoloured (q/8 ≠ 0) (105.4). Every protection/landwalk check in the loop reads only this. -/
 def Qual.hits (g : Game) (q : Nat) (s : SB.Perm) : Bool :=
   match q % 8 with
   | 0 => true
@@ -141,6 +144,7 @@ def Qual.hits (g : Game) (q : Nat) (s : SB.Perm) : Bool :=
   | 4 => s.name == q / 8
   | 5 => (colNow g s).testBit (q / 8)      -- 702.16a "from [colour]" (105.1 Col bits)
   | 6 => colNow g s == 0                    -- 105.2c "from colourless"
+  | 7 => if q / 8 == 0 then decide (2 ≤ nCol (colNow g s)) else nCol (colNow g s) == 1   -- 105.4 q/8 = 0 multicoloured, else monocoloured
   | _ => false
 
 /-- 702.16: o has protection (live layer 6, kwP6) from a quality that source s has -/
@@ -213,7 +217,13 @@ def shieldAtt (g : Game) (t a : Nat) : Bool :=
   | some h, some x => protFrom g h x.p
   | _, _ => false
 
-def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g }
+/-- 702.16c/e for a player host: player pl has protection (Pl.prot) from the attachment (id a) -/
+def shieldPlAtt (g : Game) (pl a : Nat) : Bool :=
+  match objById g a with
+  | some x => protPl g pl x.p
+  | none => false
+
+def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g }
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
