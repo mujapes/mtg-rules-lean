@@ -12,6 +12,34 @@ open CR.Gm CR.GameValid
 
 def isSpell (x : Nat × Nat) : Bool := x.2 == 0
 
+/-! ## 115.4 + 702.16b / 702.18a / 702.11b-d: the GENERAL part of every target rule
+
+The loop's `legal` parameter is only the card-specific part ("target creature"). Everything that
+checks a target (601.2c choice, 608.2b recheck) uses `legalG`, which always intersects it with
+`tgtGen`: protection from the source, shroud, hexproof (from a quality) against an opponent of the
+source's controller, all read live (kwP6 layer 6, colNow layer 5). -/
+
+/-- o has shroud now (702.18a) -/
+def hasShroud (g : Game) (o : GO) : Bool := (kwP6 g o).any fun v => v.1 == SB.Flag.shroud
+
+/-- o has hexproof (from a quality s has) now (702.11b/d; quality 0 = everything = plain hexproof) -/
+def hexFrom (g : Game) (o : GO) (s : SB.Perm) : Bool :=
+  (kwP6 g o).any fun v => v.1 == SB.Flag.hexproof && Qual.hits g v.2 s
+
+/-- the general target rule for a spell/ability whose source is s (controller s.ctrl) -/
+def tgtGen (g : Game) (s : SB.Perm) : Tgt → Bool
+  | .obj t => match objById g t with
+    | some o => !protFrom g o s && !hasShroud g o && !(o.p.ctrl != s.ctrl && hexFrom g o s)
+    | none => true
+  | .pl p => !protPl g p s
+
+/-- the target rule the loop applies: card part `legal` AND the general part for source id src
+(the object anywhere in the game: last known information if it left, 113.7a) -/
+def legalG (legal : Game → Tgt → Bool) (g : Game) (src : Nat) (t : Tgt) : Bool :=
+  legal g t && match objById g src with
+    | some s => tgtGen g s.p t
+    | none => true
+
 def Valid₄ (s : WG) : Prop :=
   ∀ x ∈ s.stack, isSpell x = true → ∃ o ∈ s.g.objs, o.p.id = x.1 ∧ o.zone = .stack
 
@@ -1520,21 +1548,21 @@ def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat �
     if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else { s with stack := s.stack.erase (wardTgt x) }) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
-  if (tgt x).isEmpty || (tgt x).any (legal s.g) then auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) else
+  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) else
     if isSpell x then leaveStack s x.1 .graveyard else s
 
 /-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
 theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).isEmpty = false)
-    (hl : ∀ t ∈ tgt x, legal s.g t = false) (hs : isSpell x = true) :
+    (hl : ∀ t ∈ tgt x, legalG legal s.g x.1 t = false) (hs : isSpell x = true) :
     effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
-  have : (tgt x).any (legal s.g) = false := by simpa using hl
+  have : (tgt x).any (legalG legal s.g x.1) = false := by simpa using hl
   have hw : isWard x = false := by simp [isSpell] at hs; simp [isWard, hs]
   simp [effT, hne, this, hs, hw]
 
 /-- 608.2b: one legal target left is enough for the spell to resolve -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgt x)
-    (hl : legal s.g t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s = auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) := by
-  have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
+    (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s = auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) := by
+  have : (tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp [effT, this, hw]
 
 theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) := by

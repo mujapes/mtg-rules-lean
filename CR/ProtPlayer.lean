@@ -38,7 +38,8 @@ theorem prot_mono (g : Game) (o : GO) (s : SB.Perm)
 
 /-! ## 702.16b: targets, objects and players -/
 
-/-- the loop's target rule (source id, target) with protection on top for objects and players -/
+/-- protection-only target wrapper (kept for its theorems); the loop itself now always applies
+the full general rule GameValidStack.legalG / tgtGen (CR/TargetRule.lean) -/
 def legalT6 (legalT : Game → Nat → Tgt → Bool) (g : Game) (src : Nat) : Tgt → Bool
   | .obj t => legalT g src (.obj t) && !protDmg g src t
   | .pl p => legalT g src (.pl p) && !protDmgPl g src p

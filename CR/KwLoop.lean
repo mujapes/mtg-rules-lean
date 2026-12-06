@@ -72,7 +72,7 @@ theorem prot_no_attach (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some
     (hp : protFrom g h o.p = true) : attachG g a t = g := by
   simp [attachG, ho, hh, hp]
 
-/-- 702.16b: the target rule with protection on top (the loop's `legal` parameter) -/
+/-- 702.16b protection-only wrapper; superseded in the loop by GameValidStack.legalG (CR/TargetRule.lean) -/
 def legalTP6 (legalT : Game → Nat → Nat → Bool) (g : Game) (src t : Nat) : Bool :=
   legalT g src t && !protDmg g src t
 

@@ -158,6 +158,10 @@ def Flag.banding : Nat := 21
 def Flag.landwalk : Nat := 24
 def Flag.protection : Nat := 25
 def Flag.ward : Nat := 26
+/-- 702.11 hexproof (parameter = quality code, Game.Qual.hits; 0 = plain hexproof, 702.11d 'from X'),
+702.18 shroud (parameter ignored): parameterised instances like protection -/
+def Flag.hexproof : Nat := 27
+def Flag.shroud : Nat := 28
 
 /-- 105.1 the five colours as bits of Perm.color -/
 def Col.white : Nat := 0
@@ -178,7 +182,8 @@ def Flag.all : List Nat :=
   [Flag.sick, Flag.vigil, Flag.haste, Flag.trample, Flag.deathtouch, Flag.firstStrike, Flag.doubleStrike,
    Flag.indestr, Flag.defender, Flag.flying, Flag.reach, Flag.shadow, Flag.horse, Flag.fear, Flag.intim,
    Flag.skulk, Flag.menace, Flag.unbl, Flag.eotCre, Flag.infect, Flag.lifelink, Flag.banding,
-   Flag.cantBlock, Flag.wither, Flag.landwalk, Flag.protection, Flag.ward]
+   Flag.cantBlock, Flag.wither, Flag.landwalk, Flag.protection, Flag.ward,
+   Flag.hexproof, Flag.shroud]
 
 theorem Flag.distinct : Flag.all.Nodup := by decide
 /-- all fit the 32 keyword-counter bits (GameAbil.ctrEffs) -/
