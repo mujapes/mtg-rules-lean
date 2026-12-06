@@ -150,7 +150,7 @@ structure FC where
 
 inductive FIn where
   | m (mv : Move)
-  | attack (as : List Nat)
+  | attack (as : List (Nat × Nat))   -- (attacker, player it attacks)
   | block (B : List (Nat × Nat))
   | fight (asg : List (Nat × Tgt × Nat))
 
@@ -169,7 +169,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := { s.cc.c with ps := f.ps } } }
   else match i with
     | .m mv => cm (.t (.base mv))
-    | .attack as => if s.pos.step = .attackers then cm (.t (.attack ap as)) else s      -- 508.1
+    | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
 

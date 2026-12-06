@@ -1290,10 +1290,12 @@ structure CC where
   stage : Nat := 0                 -- 510.4: damage steps already dealt this combat
   snapFS : List Nat := []
   snapDS : List Nat := []
+  dfd : Nat → Nat := fun _ => 0     -- 506.2/508.1b: the player each attacker attacks
 
 inductive CMove where
   | t (m : TMove)
   | block (dp : Nat) (B : List (Nat × Nat))
+  | attackAt (ap : Nat) (as : List (Nat × Nat))   -- 508.1b: (attacker, player it attacks)
   | draw (ap : Nat)
   | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
 
@@ -1308,8 +1310,8 @@ def prune (s : CC) : CC :=
 
 /-- 510.1: an attacker hits the defending player if unblocked, else one of its blockers;
 a blocker hits the attacker it blocks -/
-def combatLegal (atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) : Nat × Tgt × Nat → Bool
-  | (src, .pl p, _) => atk.contains src && !(blk.any (·.2 == src)) && p == dp
+def combatLegal (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → Nat) : Nat × Tgt × Nat → Bool
+  | (src, .pl p, _) => atk.contains src && !(blk.any (·.2 == src)) && p == dfd src
   | (src, .obj t, _) => (atk.contains src && blk.contains (t, src)) || blk.contains (src, t)
 
 def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
@@ -1330,7 +1332,7 @@ def amountsOKC (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (asg : L
   blk.all (fun b => !ds.contains b.1 || ((asg.filter (·.1 == b.1)).map (·.2.2)).sum == powerOf g b.1)
 
 /-- the damage a fight really deals: nothing at all unless the whole assignment is legal -/
-def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) (asg : List (Nat × Tgt × Nat)) :
+def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat → Nat) (asg : List (Nat × Tgt × Nat)) :
     List (Nat × Tgt × Nat) :=
   if asg.all (fun e => ds.contains e.1 && combatLegal atk blk dp e) && amountsOKC g ds atk blk asg then asg else []
 
@@ -1388,11 +1390,18 @@ theorem drawC_facts (X : RCtx) (ap : Nat) (g : Game) (h : Valid12 g) :
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) : CMove → CC → CC
   | .t (.attack ap as), s => { c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
-                               atk := attackersOK ap as s.c.ps.s.g, blk := [] }
+                               atk := attackersOK ap as s.c.ps.s.g, blk := [],
+                               dfd := fun _ => (ap + 1) % R.table.n }
+  | .attackAt ap as, s =>
+    -- an attacker may only attack an opponent seated at the table
+    let ok := as.filter fun x => x.2 != ap && decide (x.2 < R.table.n)
+    { c := (TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c,
+      atk := attackersOK ap (ok.map (·.1)) s.c.ps.s.g, blk := [],
+      dfd := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD ((ap + 1) % R.table.n) }
   | .t .cleanup, s => { c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [] }
   | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
   -- 509.1a: only untapped creatures of the defending player, each blocking a declared attacker
-  | .block dp B, s => { s with blk := B.filter (eligibleB s.c.ps.s.g dp s.atk).contains }
+  | .block dp B, s => { s with blk := B.filter fun b => (eligibleB s.c.ps.s.g dp s.atk).contains b && s.dfd b.2 == dp }
   | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
     let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
     { s with c := { c1 with ps := { c1.ps with s := window (wsys R.abil) R.table.n ap c1.ps.s } } }
@@ -1401,7 +1410,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       let ds := stepDealersC s
       let g := s.c.ps.s.g
       let cs := s.atk ++ s.blk.map (·.1)
-      { s with c := setGame (damageStepR X g ds (fightAsg g ds s.atk s.blk dp asg)) s.c, stage := nextStage s,
+      { s with c := setGame (damageStepR X g ds (fightAsg g ds s.atk s.blk s.dfd asg)) s.c, stage := nextStage s,
                snapFS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).fs) else s.snapFS,
                snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
     else s
@@ -1443,10 +1452,13 @@ theorem cmove_blocks (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Bloc
   | draw _ => exact h
   | block dp B =>
     intro b hb
-    simp only [CMove.apply0, List.mem_filter, eligibleB, List.contains_iff_mem, List.mem_flatMap,
-      List.mem_map] at hb
-    obtain ⟨_, _, _, a, ha, e⟩ := hb
+    have h1 := (List.mem_filter.mp hb).2
+    simp only [Bool.and_eq_true] at h1
+    have h2 := h1.1
+    simp only [eligibleB, List.contains_iff_mem, List.mem_flatMap, List.mem_map] at h2
+    obtain ⟨_, _, a, ha, e⟩ := h2
     rw [← e]; exact ha
+  | attackAt _ _ => intro b hb; cases hb
 
 /-- declared attackers really were eligible when declared (508.1a) -/
 theorem attackers_eligible (ap : Nat) (as : List Nat) (g : Game) :
@@ -1461,6 +1473,9 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
     have := tplayT_ok R ctr cpy dest tgt legal [m] s.c h h6
     cases m <;> exact this
   | block dp B => exact ⟨h, h6⟩
+  | attackAt ap as =>
+    exact tplayT_ok R ctr cpy dest tgt legal
+      [.attack ap ((as.filter fun x => x.2 != ap && decide (x.2 < R.table.n)).map (·.1))] s.c h h6
   | draw ap =>
     have f := drawC_facts X ap s.c.ps.s.g h.1
     have hw : WinOK (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s := by
@@ -1484,7 +1499,7 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
 
 /-- THEOREM (510.1): damage a fight deals is all-or-nothing: if anything is dealt, every
 entry follows the declared blocks and every attacker's and blocker's amounts are legal -/
-theorem fight_follows (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) (asg : List (Nat × Tgt × Nat))
+theorem fight_follows (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat → Nat) (asg : List (Nat × Tgt × Nat))
     (hne : fightAsg g ds atk blk dp asg ≠ []) :
     fightAsg g ds atk blk dp asg = asg ∧ (∀ e ∈ asg, ds.contains e.1 = true ∧ combatLegal atk blk dp e = true) ∧
       amountsOKC g ds atk blk asg = true := by
@@ -1649,6 +1664,7 @@ theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK
     | damage _ _ => exact h
     | check _ _ => exact h
   | block _ _ => exact h
+  | attackAt _ _ => exact h
   | fight _ _ => simp only [CMove.apply0]; split <;> exact h
   | draw _ => exact h
 
