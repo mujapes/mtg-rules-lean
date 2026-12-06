@@ -299,7 +299,7 @@ theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : 
 /-- 305.2: one land per turn, plus one more for each extra drop granted by permanents the
 player controls (e.g. "you may play an additional land on each of your turns") -/
 def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
-  1 + ((g.objs.filter fun o => onBf o && o.p.ctrl == pl).map fun o => R.extraLands o.p.name).sum
+  1 + R.extraP pl + ((g.objs.filter fun o => onBf o && o.p.ctrl == pl).map fun o => R.extraLands o.p.name).sum
 
 def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
   (s.pos.step == .main1 || s.pos.step == .main2) && s.cc.c.ps.holder == s.pos.active &&
@@ -593,12 +593,12 @@ theorem extra_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
   simp [fcstep, hs, this]
 
 theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
-    (hx : ∀ n, R.extraLands n = 0) (hd : s.drops ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
+    (hx : ∀ n, R.extraLands n = 0) (hp : R.extraP s.pos.active = 0) (hd : s.drops ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   apply extra_land_refused R ctr cpy dest tgt legal X a s i _ hs
   have h0 : ∀ l : List GO, (l.map fun o => R.extraLands o.p.name).sum = 0 := by
     intro l; induction l <;> simp_all
-  simp only [landsAllowed, h0]; omega
+  simp only [landsAllowed, h0, hp]; omega
 
 /-- THEOREM (305.1, 116.2a): a land is only played in a main phase, with priority held by the
 active player and an empty stack -/

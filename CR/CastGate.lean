@@ -35,6 +35,7 @@ structure CPerm where
   red      : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost reductions in force
   abG      : FC → GO → List Ab → List Ab := fun _ _ l => l    -- 613.1f layer 6: activated abilities
   mabG     : FC → GO → List MAb → List MAb := fun _ _ l => l  -- 613.1f layer 6: mana abilities
+  extraL   : FC → Nat → Nat := fun _ _ => 0                  -- 305.2: extra land drops granted this turn
   trigG    : FC → GO → List GPat → List GPat := fun _ _ l => l -- 613.1f layer 6: triggered abilities
 
 def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
@@ -44,6 +45,7 @@ def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
   { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
+           extraP := fun pl => R.extraP pl + P.extraL s pl,
            abil := fun o => P.trigG s o (R.abil o),
            abG := fun o l => P.abG s o (R.abG o l), mabG := fun o l => P.mabG s o (R.mabG o l),
            cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
@@ -169,6 +171,11 @@ theorem trig_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
 theorem lost_no_trigger (R : Rules) (P : CPerm) (s : FC) (pre post : Game) (e : Event)
     (hl : ∀ o l, P.trigG s o l = []) : fires (rulesAt R P s).abil pre post e = [] := by
   simp [fires, rulesAt, hl]
+
+/-- THEOREM (305.2): land drops allowed in state s include the extra drops granted by resolved effects -/
+theorem extra_lands (R : Rules) (P : CPerm) (s : FC) (g : Game) (pl : Nat) :
+    landsAllowed (rulesAt R P s) g pl = landsAllowed R g pl + P.extraL s pl := by
+  simp only [landsAllowed, rulesAt]; omega
 
 /-- THEOREM: no permissions and no prohibitions = the plain whole-game step, in the real phase -/
 theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
