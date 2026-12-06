@@ -1601,9 +1601,6 @@ structure CC where
   ddef : ATgt → Option Nat := fun _ => none   -- 508.5: the defending player behind each attack target, as at declaration
   joined : Nat := 0   -- 508.4: how many Game.joinAtk entries combat has already absorbed
 
-/-- 702.22 banding -/
-def _root_.CR.SB.Flag.banding : Nat := 21
-
 /-- 702.22c/d: a declared band is accepted if it has 2+ distinct attacking members, none already
 in a band, at most one without banding, all attacking the same player/planeswalker/battle -/
 def addBand (g : Game) (atk : List Nat) (dfd : Nat → ATgt) (acc : List (List Nat)) (b : List Nat) : List (List Nat) :=

@@ -72,14 +72,31 @@ theorem desig_run_ids (t : Nat) (d : SB.Desig) (on : Bool) (g : Game) :
     ((EffI.desig t d on).run g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) :=
   onObj_ids g t _ (fun x => ⟨desF_id d on x.p, rfl⟩)
 
-/-- THEOREM (509.1a + 701.60c): no blocker candidate can't block; in particular no suspected creature blocks -/
+/-- THEOREM (509.1a + 613.1f): every blocker candidate lacks "can't block" in its layer-6 abilities now -/
 theorem blockers_can_block (g : Game) (dp : Nat) :
-    ∀ i ∈ blockersOf g dp, ∃ o ∈ g.objs, o.p.id = i ∧ o.p.hasD SB.Flag.cantBlock = false := by
+    ∀ i ∈ blockersOf g dp, ∃ o ∈ g.objs, o.p.id = i ∧ (kw6 g o).testBit SB.Flag.cantBlock = false := by
   intro i hi
   simp only [blockersOf, List.mem_map, List.mem_filter] at hi
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := hi
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
   exact ⟨o, ho, rfl, hc.2⟩
+
+theorem desKw_ne (p : SB.Perm) (h : SB.Desig.suspected ∈ p.des) : p.desKw ≠ 0 := by
+  intro h0
+  have := fold_mem SB.Flag.cantBlock p.des 0 _ h (by decide)
+  simp [SB.Perm.desKw] at h0; rw [h0] at this; simp at this
+
+/-- 701.60c in the loop: with no layer-6 effect on it, a suspected permanent can't block now -/
+theorem suspected_cantBlock_now (g : Game) (o : GO) (hs : SB.Desig.suspected ∈ o.p.des)
+    (hn : g.kweffs.filter (·.1 == o.p.id) = []) : (kw6 g o).testBit SB.Flag.cantBlock = true := by
+  have hk : o.p.desKw.testBit SB.Flag.cantBlock = true := by
+    have := grants_had o.p _ _ hs (by decide : SB.Desig.suspected.grants.testBit SB.Flag.cantBlock = true)
+    simp [SB.Perm.hasD] at this
+    rcases this with h | h
+    · exact (fold_mem SB.Flag.cantBlock o.p.des 0 _ hs (by decide))
+    · exact h
+  have hd : o.p.desKw ≠ 0 := desKw_ne o.p hs
+  simp [kw6, desEff, hd, hn, chars, order, Nat.testBit_or, hk]
 
 theorem nodup_id_eq : ∀ (l : List GO), (l.map (·.p.id)).Nodup → ∀ a ∈ l, ∀ b ∈ l, a.p.id = b.p.id → a = b
   | [], _, a, ha, _, _, _ => by cases ha
@@ -91,12 +108,34 @@ theorem nodup_id_eq : ∀ (l : List GO), (l.map (·.p.id)).Nodup → ∀ a ∈ l
     · subst h2; exact absurd ⟨a, h1, e⟩ h.1
     · exact nodup_id_eq xs h.2 a h1 b h2 e
 
+/-- THEOREM (701.60c + 509.1a, in the loop): a suspected permanent with no layer-6 effect on it is
+never a blocker candidate -/
 theorem suspected_never_blocks (g : Game) (dp : Nat) (o : GO) (ho : o ∈ g.objs) (hu : (g.objs.map (·.p.id)).Nodup)
-    (hs : SB.Desig.suspected ∈ o.p.des) : o.p.id ∉ blockersOf g dp := by
+    (hs : SB.Desig.suspected ∈ o.p.des) (hn : g.kweffs.filter (·.1 == o.p.id) = []) : o.p.id ∉ blockersOf g dp := by
   intro hm
   obtain ⟨o', ho', hid, hc⟩ := blockers_can_block g dp _ hm
   have : o' = o := nodup_id_eq _ hu o' ho' o ho hid
   subst this
-  rw [(suspected_menace_cantBlock _ hs).2] at hc; cases hc
+  rw [suspected_cantBlock_now g o' hs hn] at hc; cases hc
+
+/-- THEOREM (613.1f/613.7 + Suspect ruling): a "loses all abilities" later than every other layer-6
+effect on o leaves it no abilities NOW, designation grants included (it stays suspected) -/
+theorem loses_all_now (g : Game) (o : GO) (L : CEff Nat) (hL : (o.p.id, L) ∈ g.kweffs) (h0 : ∀ x, L.f x = 0)
+    (hlast : ∀ e ∈ desEff o ++ (g.kweffs.filter (·.1 == o.p.id)).map (·.2), e ≠ L → before L e = false) :
+    kw6 g o = 0 :=
+  last_const _ _ L 0 (List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨hL, by simp⟩, rfl⟩)) h0 hlast
+
+/-- 613.1f: "o loses all abilities" (timestamp ts) as an effect-language instruction; bookkeeping only -/
+def loseAll (o ts : Nat) : EffI :=
+  .book (fun g => { g with kweffs := g.kweffs ++ [(o, ⟨.ability, ts, 0, fun _ => 0⟩)] }) (fun _ => ⟨rfl, rfl, rfl⟩)
+
+theorem loseAll_adds (o ts : Nat) (g : Game) :
+    (o, (⟨.ability, ts, 0, fun _ => 0⟩ : CEff Nat)) ∈ ((loseAll o ts).run g).kweffs := by
+  simp [loseAll, EffI.run]
+
+/-- 400.7: a moved object (no designations) with no layer-6 effect naming its new id has exactly its stored keywords -/
+theorem new_kwNow (g : Game) (o : GO) (hd : o.p.des = []) (hn : g.kweffs.filter (·.1 == o.p.id) = []) :
+    kw6 g o = o.p.kw := by
+  simp [kw6, desEff, SB.Perm.desKw, hd, hn, chars, order]
 
 end CR.DesG

@@ -1,4 +1,5 @@
 import CR.SBA
+import CR.Layers
 import CR.Events
 /-!
 # One game state for all zones — state-based actions across zones
@@ -73,7 +74,8 @@ structure Game where
   hostC : Nat → Nat := fun _ => 0   -- 303.4f player choice: the host its controller picks for Aura card t entering by an effect that names none
   dnew : List DT := []   -- 603.7a: delayed triggers just created by a resolving effect; trigC moves them to WG.dels
   cleanups : Nat := 0     -- 514.2: number of cleanup turn-based actions so far (ends "this turn" delayed triggers)
-  drefs : List ((Nat × Nat) × Nat × Zone) := []   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
+  drefs : List ((Nat × Nat) × Nat × Zone) := []
+  kweffs : List (Nat × CEff Nat) := []   -- 613.1f layer-6 effects in the game (object id, effect on its keyword bits), e.g. "loses all abilities"   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 

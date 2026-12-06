@@ -141,6 +141,27 @@ def Flag.eotCre : Nat := 18
 /-- "This creature can't block" as a status bit (701.60c, 702.xx defenders-style restrictions) -/
 def Flag.cantBlock : Nat := 22
 
+/-- 702.80 wither (was 18, clashing with eotCre) -/
+def Flag.wither : Nat := 23
+/-- 702.90 infect -/
+def Flag.infect : Nat := 19
+/-- 702.15 lifelink -/
+def Flag.lifelink : Nat := 20
+/-- 702.22 banding -/
+def Flag.banding : Nat := 21
+
+/-- EVERY flag bit, in one place: a new flag is defined above AND added here; `Flag.distinct`
+then refuses to compile if two flags share a bit (the old wither/eotCre clash on 18) -/
+def Flag.all : List Nat :=
+  [Flag.sick, Flag.vigil, Flag.haste, Flag.trample, Flag.deathtouch, Flag.firstStrike, Flag.doubleStrike,
+   Flag.indestr, Flag.defender, Flag.flying, Flag.reach, Flag.shadow, Flag.horse, Flag.fear, Flag.intim,
+   Flag.skulk, Flag.menace, Flag.unbl, Flag.eotCre, Flag.infect, Flag.lifelink, Flag.banding,
+   Flag.cantBlock, Flag.wither]
+
+theorem Flag.distinct : Flag.all.Nodup := by decide
+/-- all fit the 32 keyword-counter bits (GameAbil.ctrEffs) -/
+theorem Flag.lt32 : Flag.all.all (· < 32) = true := by decide
+
 /-- GAPS 131 / 701.60c: abilities a designation gives its permanent while it has it (keyword bits).
 Rule data, one row per designation; designations with no rules meaning (701.37b, 702.112b,
 701.64b, 702.171b, 720.3b) grant nothing. -/

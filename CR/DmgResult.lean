@@ -20,9 +20,9 @@ independently).
 namespace CR.Gm
 open CR
 
-def Flag.wither : Nat := 18
-def Flag.infect : Nat := 19
-def Flag.lifelink : Nat := 20
+abbrev Flag.wither : Nat := SB.Flag.wither     -- bits live in SBA.lean (Flag.all, Flag.distinct)
+abbrev Flag.infect : Nat := SB.Flag.infect
+abbrev Flag.lifelink : Nat := SB.Flag.lifelink
 
 /-- what kind of object the damaged permanent is (several can hold) -/
 structure Kind where
