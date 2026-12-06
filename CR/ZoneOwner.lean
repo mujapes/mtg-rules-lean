@@ -51,4 +51,13 @@ theorem token_owner (g : Game) (p : SB.Perm) :
     ∃ x ∈ (create g p).objs, x.token = true ∧ x.owner = p.ctrl :=
   ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl⟩
 
+
+/-- THEOREM (707.10): a copy made while resolving is owned and controlled by the copying spell's or
+ability's controller -/
+theorem copy_by_copier (s : WG) (t v : Nat) (o : GO)
+    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    ∃ x ∈ (GameValidStack.copyWG s t (some v)).g.objs, x.copy = true ∧ x.owner = v ∧ x.p.ctrl = v := by
+  unfold GameValidStack.copyWG; rw [hf]
+  exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, rfl⟩
+
 end CR.ZoneOwner

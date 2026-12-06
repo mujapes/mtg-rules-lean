@@ -265,8 +265,9 @@ theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.
   · rename_i o hf
     exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) ⟨rfl, Or.inl rfl⟩ h
 
-/-- 707.10 in the loop: the copy keeps the original's owner and controller -/
-theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (h : Seats n s.g) : Seats n (copyWG s t).g := by
+/-- 707.10 in the loop: the copy gets the copier as owner and controller (a seated player) -/
+theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, c = some v → v < n)
+    (h : Seats n s.g) : Seats n (copyWG s t c).g := by
   unfold copyWG; split
   · exact h
   · rename_i o hf
@@ -274,7 +275,16 @@ theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (h : Seats n s.g) : Seats n (c
     simp only [List.mem_append, List.mem_singleton] at hx
     rcases hx with hx | rfl
     · exact h x hx
-    · exact h o (List.mem_of_find?_eq_some hf)
+    · have ho := h o (List.mem_of_find?_eq_some hf)
+      cases hcv : c with
+      | none => simpa [hcv] using ho
+      | some v => have := hc v hcv; simp [hcv, this]
+
+theorem ctlOf_seat {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : ∀ v, ctlOf g i = some v → v < n := by
+  intro v hv
+  simp only [ctlOf, Option.map_eq_some_iff] at hv
+  obtain ⟨o, ho, rfl⟩ := hv
+  exact (h o (List.mem_of_find?_eq_some ho)).2
 
 theorem effOf_seats {n : Nat} (tbl : (Nat × Nat) → EffI) (hT : ∀ y, (tbl y).seatOK n) (x) (s : WG)
     (h : Seats n s.g) : Seats n (effOf tbl x s).g :=
@@ -292,7 +302,7 @@ theorem effCC_seats {n : Nat} (tbl : (Nat × Nat) → EffI × Option Nat × Opti
   have h1 := effC_seats (fun y => ((tbl y).1, (tbl y).2.1)) hT x s h
   unfold effCC; split
   · exact h1
-  · exact copyWG_seats _ _ h1
+  · exact copyWG_seats _ _ _ (ctlOf_seat _ _ h1) h1
 
 theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
     Seats n (effF tbl dest x s).g := by

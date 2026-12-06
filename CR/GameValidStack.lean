@@ -738,15 +738,20 @@ theorem tplayC_inv (R : Rules) (ctr) : ∀ (ms : List TMove) (c : CS), Inv c →
 
 /-! ## 707.10 copying a spell: a new non-token object on the stack with a fresh id, and its own entry -/
 
-def copyWG (s : WG) (t : Nat) : WG :=
+/-- controller of the object with id i (the resolving spell or the source of the resolving ability) -/
+def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == i).map (·.p.ctrl)
+
+/-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
+of the copying spell/ability (falls back to the original's if that is unknown) -/
+def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
   match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => s
   | some o =>
-    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, p := { o.p with id := s.g.fresh } }],
+    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl } }],
                              fresh := s.g.fresh + 1 },
              stack := (s.g.fresh, 0) :: s.stack }
 
-theorem copy_T2 (s : WG) (t : Nat) (h : T2 s) : T2 (copyWG s t) := by
+theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t c) := by
   unfold copyWG; split
   · exact h
   · rename_i o hf
@@ -756,7 +761,7 @@ theorem copy_T2 (s : WG) (t : Nat) (h : T2 s) : T2 (copyWG s t) := by
     have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
       rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
     have v := freshMove s.g.objs s.g.fresh s.g.fresh
-      { o with token := false, copy := true, p := { o.p with id := s.g.fresh } } rfl h.1.1 h.1.2
+      { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl } } rfl h.1.1 h.1.2
     rw [hflt] at v
     refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
     · intro x hx hs
@@ -776,14 +781,14 @@ def effCC (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Na
   let s' := effC (fun y => ((tbl y).1, (tbl y).2.1)) x s
   match (tbl x).2.2 with
   | none => s'
-  | some t => copyWG s' t
+  | some t => copyWG s' t (ctlOf s'.g x.1)
 
 theorem effCC_T2 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : ∀ x s, T2 s → T2 (effCC tbl x s) := by
   intro x s h
   have h1 := effC_T2 (fun y => ((tbl y).1, (tbl y).2.1)) x s h
   unfold effCC; split
   · exact h1
-  · exact copy_T2 _ _ h1
+  · exact copy_T2 _ _ _ h1
 
 def TMove.applyCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) : TMove → CS → CS
   | .base .pass, c => { c with ps := gpass R.table R.abil (effCC (fun x => (R.eff x, ctr x, cpy x))) c.ps }
@@ -1063,7 +1068,7 @@ theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6
       exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
     · exact absurd hoz hz0
 
-theorem copy_v6x (e) (s : WG) (t : Nat) (h : V6x e s) : V6x e (copyWG s t) := by
+theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s) : V6x e (copyWG s t c) := by
   unfold copyWG; split
   · exact h
   · intro o ho hoz he
@@ -1100,7 +1105,7 @@ theorem effCC_v6x (e) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) 
     · exact leave_v6x e _ _ _ (by decide) (effOf_v6x e _ x s h)
   unfold effCC; split
   · exact h1
-  · exact copy_v6x e _ _ h1
+  · exact copy_v6x e _ _ _ h1
 
 /-- popping the top entry: only a spell's own card loses its entry -/
 theorem pop_v6x (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest) (h : Valid₆ s) :

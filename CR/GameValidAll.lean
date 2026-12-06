@@ -445,8 +445,8 @@ theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.ob
   simpa using h.2 o ho
 
 /-- 707.10: a copy of a spell is marked as a copy, so once it leaves the stack it ceases -/
-theorem copy_marked (s : WG) (t : Nat) (o : GO) (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    ∃ x ∈ (copyWG s t).g.objs, x.copy = true ∧ x.p.id = s.g.fresh ∧ x.zone = .stack := by
+theorem copy_marked (s : WG) (t : Nat) (c : Option Nat) (o : GO) (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    ∃ x ∈ (copyWG s t c).g.objs, x.copy = true ∧ x.p.id = s.g.fresh ∧ x.zone = .stack := by
   unfold copyWG; rw [hf]
   exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, (by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2)⟩
