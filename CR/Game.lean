@@ -24,6 +24,17 @@ structure GO where
   p     : Perm
   dz    : Zone := .graveyard -- 614.6: where it goes if it would die (replacement, e.g. exile instead)
 
+/-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
+triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
+created: only later events can trigger it, 603.7a), its trigger event -/
+structure DT where
+  ctrl : Nat
+  src : Nat
+  k : Nat
+  lasting : Bool
+  born : Nat
+  pat : Event → Bool
+
 structure Game where
   objs : List GO
   pls  : List Pl
@@ -37,6 +48,7 @@ structure Game where
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
+  dels : List DT := []   -- 603.7: delayed triggered abilities waiting for their event
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 

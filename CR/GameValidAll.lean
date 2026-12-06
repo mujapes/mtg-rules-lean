@@ -201,6 +201,25 @@ theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 :
     · exact ⟨h, h6⟩
     · exact enter_ok p c h h6
 
+/-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
+duration, else once if any event matches -/
+def dfire (d : DT) (evs : List Event) : List (Waiting (Nat × Nat)) :=
+  if d.lasting then (evs.filter d.pat).map (fun _ => ⟨d.ctrl, (d.src, 2 * d.k + 2)⟩)
+  else if evs.any d.pat then [⟨d.ctrl, (d.src, 2 * d.k + 2)⟩] else []
+
+/-- 603.7b: a one-shot delayed trigger is gone once it triggered -/
+def dleft (d : DT) (evs : List Event) : Bool := d.lasting || !evs.any d.pat
+
+/-- the events a delayed trigger may see: new since `from`, and not before it existed (603.7a) -/
+def devs (g : Game) (frm : Nat) (d : DT) : List Event := g.evs.drop (max d.born frm)
+
+theorem dfire_not_spell (d : DT) (evs) (w : Waiting (Nat × Nat)) (hw : w ∈ dfire d evs) : isSpell w.ab = false := by
+  unfold dfire at hw; split at hw
+  · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hw; exact trig_not_spell _ _
+  · split at hw
+    · rw [List.mem_singleton.mp hw]; exact trig_not_spell _ _
+    · cases hw
+
 /-- step code for the 603.2b begin event -/
 def stepCode : Step → Nat
   | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
@@ -209,7 +228,9 @@ def stepCode : Step → Nat
 /-- 603.2b: when a step begins, every "at the beginning of" ability triggers (they wait for the
 next time a player would get priority, 503.1a/117.3) -/
 def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) : WG :=
-  { s with pend := s.pend ++ collect abil s.g s.g [.begin (stepCode p.step) p.active] }
+  let ev := [Event.begin (stepCode p.step) p.active]
+  { s with g := { s.g with dels := s.g.dels.filter (fun d => dleft d ev) },
+           pend := s.pend ++ (collect abil s.g s.g ev ++ s.g.dels.flatMap (fun d => dfire d ev)) }
 
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG := begT R.abil p (entW0 R X p s)
 
@@ -220,7 +241,10 @@ theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : 
   intro w hw
   rcases List.mem_append.mp hw with hw | hw
   · exact e.1.2.1.2.2 w hw
-  · exact collect_not_spell _ _ _ _ w hw
+  · rcases List.mem_append.mp hw with hw | hw
+    · exact collect_not_spell _ _ _ _ w hw
+    · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
+      exact dfire_not_spell d _ w hd
 
 /-- 800.4a / 102.1: the next turn goes to the next player in turn order who is still in the game;
 players who have left get no turns (if nobody is left in, the plain next seat) -/
@@ -255,12 +279,15 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
             passes := 0, stepDone := noPrio p.step && !act } }
 
 /-- 603.2/603.3a: the events a move produced (outside SBA rounds, whose triggers the window collects
-itself) trigger abilities; leaves-the-battlefield abilities look back to the state before the move -/
+itself) trigger abilities, and waiting delayed triggers (603.7); leaves-the-battlefield abilities
+look back to the state before the move -/
 def trigC (abil : GO → List GPat) (pre : Game) (cc : CC) : CC :=
-  let nw := collect abil pre cc.c.ps.s.g (cc.c.ps.s.g.evs.drop pre.evs.length)
-  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with pend := cc.c.ps.s.pend ++ nw } } } }
+  let g := cc.c.ps.s.g
+  let n0 := pre.evs.length
+  let nw := collect abil pre g (g.evs.drop n0) ++ g.dels.flatMap (fun d => dfire d (devs g n0 d))
+  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d)) }
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g := g', pend := cc.c.ps.s.pend ++ nw } } } }
 
-theorem trigC_g (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.g = cc.c.ps.s.g := rfl
 theorem trigC_pt (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl
 
 theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
@@ -269,7 +296,10 @@ theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
   intro w hw
   rcases List.mem_append.mp hw with hw | hw
   · exact h.2.1.2.2 w hw
-  · exact collect_not_spell _ _ _ _ w hw
+  · rcases List.mem_append.mp hw with hw | hw
+    · exact collect_not_spell _ _ _ _ w hw
+    · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
+      exact dfire_not_spell d _ w hd
 
 /-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)

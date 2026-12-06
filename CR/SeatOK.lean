@@ -250,6 +250,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
   | .typeC _ _ _ _ _ _ _, g, _, h => h
   | .joinAtk _ _ _, g, _, h => h
+  | .delay _ _ _ _ _, g, _, h => h
   | .animate t, g, _, h => by
       intro x hx; exact onObj_seats g t _ (by exact keepF _ (fun o => ⟨(animF_keep o).2.1, (animF_keep o).1⟩)) h x hx
   | .control t pl, g, he, h => by
@@ -288,6 +289,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .animate t, _ => by unfold EffI.mask; split <;> trivial
   | .typeC _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial
   | .joinAtk _ _ _, _ => by unfold EffI.mask; split <;> trivial
+  | .delay _ _ _ _ _, _ => trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
