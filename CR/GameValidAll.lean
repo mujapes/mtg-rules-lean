@@ -1,4 +1,5 @@
 import CR.GameValidStack
+import CR.GameLand
 /-!
 # Everything at once: the full validity statement for whole games
 (leaf file: new whole-game results go here so edits rebuild only this file)
@@ -147,12 +148,14 @@ structure FC where
   pos : TurnPos
   again : Bool := false
   cc : CC
+  drops : Nat := 0     -- 305.2: lands played this turn
 
 inductive FIn where
   | m (mv : Move)
   | attack (as : List (Nat × ATgt))   -- (attacker, player/planeswalker/battle it attacks)
   | block (B : List (Nat × Nat))
   | fight (asg : List (Nat × Tgt × Nat))
+  | land (i : Nat)   -- 305.1: the active player plays land card i
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -211,6 +214,80 @@ theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
   unfold settleC; rw [if_neg (by simp [hd])]
   exact window_ready (wsys R.abil) R.table.n c.ps.active _
 
+/-! ## 305 land drops in the whole flow -/
+
+theorem toBf_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g.objs)
+    (h2 : Valid₂ s.g) (h4 : Valid₄ s) : Valid₄ { s with g := toBf s.g o } := by
+  intro x hx hs
+  obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
+  refine ⟨y, ?_, hid, hyz⟩
+  show y ∈ (toBf s.g o).objs
+  unfold toBf
+  apply survive _ _ _ _ hy
+  intro e
+  have hne : y ≠ o := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+  unfold Valid₂ at h2
+  exact hne (inj_of_nodup _ h2 y o hy hmem e)
+
+theorem toBf_valid5 (g : Game) (o : GO) (h5 : Valid₅ g) : Valid₅ (toBf g o) := by
+  intro x hx hxz
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h5 x hx hxz
+  · cases hxz
+
+theorem toBf_tokens (g : Game) (o : GO) (ht : TokensOnBf g) : TokensOnBf (toBf g o) := by
+  intro x hx hxt
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact ht x hx hxt
+  · rfl
+
+theorem toBf_v6 (s : WG) (o : GO) (h6 : Valid₆ s) : Valid₆ { s with g := toBf s.g o } := by
+  intro x hx hxz
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h6 x hx hxz
+  · cases hxz
+
+/-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/
+def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
+  match findHand c.ps.s.g pl i with
+  | none => c
+  | some o =>
+    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := toBf c.ps.s.g o }, passes := 0 } }
+    else c
+
+theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (landC R c pl i) ∧ Valid₆ (landC R c pl i).ps.s := by
+  unfold landC; split
+  · exact ⟨h, h6⟩
+  · rename_i o ho
+    have hm := find_mem _ _ _ ho
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    have hmem := hm.1; have hz := hm.2.1.2
+    split
+    · exact ⟨⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ rfl h.1.1 h.1.2,
+        ⟨toBf_valid4 c.ps.s o hz hmem h.1.2 h.2.1.1, toBf_valid5 _ o h.2.1.2.1, h.2.1.2.2⟩,
+        toBf_tokens _ o h.2.2⟩, toBf_v6 c.ps.s o h6⟩
+    · exact ⟨h, h6⟩
+
+theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : PrioOK R.table.n (landC R c pl i) := by
+  unfold landC; split
+  · exact h
+  · split
+    · exact ⟨h.1, h.2.1, R.table.hn⟩
+    · exact h
+
+/-- 305.1/305.2/116.2a: may the active player play land card i now? -/
+def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
+  (s.pos.step == .main1 || s.pos.step == .main2) && s.cc.c.ps.holder == s.pos.active &&
+  s.cc.c.ps.s.stack.isEmpty && s.drops == 0 &&
+  (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -221,12 +298,19 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     let f := advStepX R X a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
-    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } } }
+    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } },
+      drops := if f.pos.step = .untap then 0 else s.drops }       -- 305.2: the count starts over each turn
   else match i with
     | .m mv => cm (.t (.base mv))
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
+    | .land i =>                                                                      -- 305.1
+      if mayLandF R s i then
+        { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                         { s.cc with c := landC R s.cc.c ap i },
+                 drops := s.drops + 1 }
+      else s
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -254,6 +338,13 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
+    · rename_i j
+      split
+      · have l := landC_ok R s.cc.c s.pos.active j h.1 h.2.1
+        have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+          { s.cc with c := landC R s.cc.c s.pos.active j } l.1 l.2
+        exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+      · exact h
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -293,6 +384,10 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
+    · rename_i j
+      split
+      · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c s.pos.active j h.1), h.2⟩
+      · exact h
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -422,6 +517,10 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
     · split; exact hcm _; exact h
+    · rename_i j
+      split
+      · exact fun _ => window_ready (wsys R.abil) R.table.n s.pos.active _
+      · exact h
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —
@@ -439,5 +538,21 @@ theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : Ef
     (hp : p.step = .draw) (he : X.drawR s.g p.active = some e) :
     entW R X p s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
   simp [entW, hp, drawC, he]
+
+
+/-- THEOREM (305.2): after one land this turn, another land input changes nothing -/
+theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
+    (hd : s.drops ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
+  have : mayLandF R s i = false := by simp [mayLandF, hd]
+  simp [fcstep, hs, this]
+
+/-- THEOREM (305.1, 116.2a): a land is only played in a main phase, with priority held by the
+active player and an empty stack -/
+theorem land_when (R : Rules) (s : FC) (i : Nat) (h : mayLandF R s i = true) :
+    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ s.cc.c.ps.holder = s.pos.active ∧
+    s.cc.c.ps.s.stack = [] := by
+  simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff] at h
+  exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩
 
 end CR.GameValidAll

@@ -395,6 +395,7 @@ structure Rules where
   ab : Nat → List Ab
   mab : Nat → List MAb
   main : Bool
+  isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i
