@@ -232,3 +232,102 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 194. Partner.lean 702.124: identity_left/right (124c union), all_below (124d per-commander 21), one_reaches   DONE 12-05
 195. Aftermath.lean 702.127: not_from_hand, from_gy, other_half_free, always_exiled (any leave), hand_cast_normal   DONE 12-05 (flashback 702.34 same leave-replacement)
 196. Disturb.lean 702.146: disturb_back (146b), normal_front, disturb_only_gy   DONE 12-05
+197. Escalate.lean 702.120: one_mode_free, each_more   DONE 12-05
+198. Awaken.lean 702.113: still_land, pt (N/N), twice (stacks)   DONE 12-05
+199. Devoid.lean 604.3 CDAs: 702.114 devoid (devoid_colorless, later_wins), 702.73 changeling (changeling_has)   DONE 12-05
+200. Unleash.lean 702.98 unleash (with_counter_no, counter_gone, not_unleash) + 702.68 frenzy   DONE 12-05
+201. Provoke.lean 702.39 as Require data: must_block (if able, it blocks), cant_forced (restrictions win)   DONE 12-05
+202. Reconfig.lean 702.151: attached_not_creature (151b), not_to_self, unattach_creature   DONE 12-05
+203. Enlist.lean 702.154: not_self (154c), not_attacker, sick_no   DONE 12-05
+204. Decayed.lean 702.147: never_blocks, attacked_gone, stayed_home   DONE 12-05
+205. Prevent.lean 615 prevention (amount 615.7 / next-instance 615.8 / static 615.10 / unpreventable 615.12): conserve, unprev_full, amount_total (carry-over), next_once, static_stays   DONE 12-05 (next: several shields — affected player/controller orders them, 616.1; hook into DmgResult before 120.3 results; 702.64 absorb = static 615.10)
+206. Shields.lean 616.1 several shields, affected player orders: conserve (any order), unprev (615.12 all untouched), order-matters examples, length_same   DONE 12-05 (next: hook into DmgResult before 120.3; 702.64 absorb = static)
+207. PrevDmg.lean 615 before 120.3: all_prevented (no results incl lifelink/deathtouch), no_shields, unprev_results   DONE 12-05 (next: wire into combat deal step)
+208. CombatPrev.lean 510.1/510.2+615: assign raw, prevent per target shields (616.1 order), dealP: prevent_shape, prevent_le, prevent_none, dealP_once, dealP_keeps_ids   DONE 12-05 (next: shields live in Game state; 615.5 prevention side effects)
+209. PrevExtra.lean 615.5/615.12/615.12a shields with extra effects (amount-prevented param): extras_once, unprev_extras (all fire with 0), conserve   DONE 12-05 (next: shields live in Game state)
+210. ShieldLife.lean 514.2/611.3 shield lifetimes: Store (recipient, eot|whileOn src, Sh); cleanup_no_eot, cleanup_keeps_static, alive_gone, spent_inert   DONE 12-05 (store kept beside Game to avoid full rebuild; next: 615.6 redirection-free 'prevent damage from source' shields keyed by source)
+211. ShieldMatch.lean applicability (recipient/source/combat-only): others_kept, none_sees, combat_only, other_source   DONE 12-05 (next: 615.11 prevent-and-redirect is 614 replacement? check; then Fog-style 'prevent all combat damage' = static-like eot shield)
+212. Redirect.lean 614.9 redirection (gone_target_nothing, gone_source_nothing, other_recipient) + 615.9 recheck (no_match_kept, match_same)   DONE 12-05 (next: Fog = eot ShieldMatch combatOnly static; then 615 done -> move to 616.2 self-replacement/ordering edge)
+213. Fog.lean 'prevent all combat damage this turn' from general pieces: stops_combat, lets_noncombat, unprev_through   DONE 12-05 (615 complete enough; next: 616.2 ordering edge cases)
+214. BandTrample.lean trample+banding HOLE CLOSED (own call: 702.22j moves chooser, 702.19b keeps legality; no ruling found locally): bandT_no_trample, bandT_lethal_first   DONE 12-05
+215. ProtoCopy.lean 719.3c prototyped flag is copiable: copy_same_look, copy_proto_on_stack, copy_gy_normal   DONE 12-05 (closes 178 todo)
+216. CostActs.lean 601.2f/h non-mana costs as actions (S -> Option S), late = random/library: fail_unchanged (no partial payment), early_first, one_unpayable   DONE 12-05 (NOTE: GameCosts.lean already wires CAct into castFromA — 77 hole was closed earlier; CostActs adds only 601.2h early/late order, not yet in GameCosts)
+217. CouldProduce.lean GAP 14 (106.7 recursive could-produce): least fixed point by iteration; iter_below, iter_mono, stable_least, orchards example = nothing. CONFIRMED by WotC Exotic Orchard ruling 2009-02-01 (not own call)   DONE 12-05
+218. ReqSplit.lean GAP 7 independent case: pointwise_max (per-creature best = global best when no linking restrictions/costs; linear not exponential); linked case = BlockReq full search   DONE 12-05
+219. LoopDraw.lean GAP 5/6 (104.4b): mandatory = step function; state repeat (period p>0) => shift, never_reaches (no unseen outcome ever) => draw safe; optional actions excluded   DONE 12-05 (104.4f limited-range variant = gap 12 todo)
+220. LoopRange.lean GAP 12: drawers (104.4b all players without range option; 104.4f/801.16 loop controllers + in-range): unlimited_all, loop_ctrl_draws, outsider_continues   DONE 12-05
+221. DrawLose.lean GAP 16 (104.3c vs 704.5b): drawN as single draws; agree (flag iff lib < n), drawn_min, up_to_safe   DONE 12-05
+222. WinLose.lean GAP 17 (104.2a vs 104.3f vs 104.4a): batch losses first, then last-standing; winner_remains, loser_never_wins, all_lose_draw, last_standing   DONE 12-05
+223. Undef.lean GAP 11 five 'undefined' meanings = neutral element of consuming op (Neutral class: Nat 0/+, List []/++): undef_inert   DONE 12-05
+224. XValue.lean GAP 13 X decided by one classify (text > free-cast 0 > delayed inherit > choice): text_wins, free_cast_zero, delayed_same   DONE 12-05
+225. APNAPRestart.lean GAP 15 (101.4d restart termination): budget of creatable choices; measure_drops, finishes (≤ pending+budget choices); unbounded = LoopDraw   DONE 12-05
+226. ManaWindow.lean GAP 4 mana ability windows (priority / cast payment / effect asks payment only): not_mid_resolution, when_asked, stack_untouched   DONE 12-05
+227. LayerLock.lean GAP 2 (613.6 lock vs 613.8c): orthogonal — lock WHICH objects at first application, re-evaluate only ORDER; outside_untouched (fold_out, applyAt_out)   DONE 12-05 (next: wire lock into Layers.CEff multi-layer effects)
+228. Override.lean GAP 3 (101.1 scope): situation = one rule hook; other_hooks (override changes no other hook), overrides_here, cant_wins (101.2)   DONE 12-05
+229. DieIgnore.lean GAP 232 (706.6): roll+ignore = one event, emit only kept rolls -> no un-triggering; one_fewer, tie example, no_ignore   DONE 12-05
+230. FaceDownReveal.lean GAP 234 OWN CALL: reveal = printed (708.12 ignores copy too), turn-up = copied (708.10), face-down view unchanged   DONE 12-05
+231. MeldReplace.lean GAP 236 (713.8d literal): same_zone, one_match_moves_both, withCommander (903.9b-c)   DONE 12-05 (flagged)
+232. MergedTransform.lean GAP 240 (731.2i specific exception): none_nothing, non_dfc_untouched, twice_back   DONE 12-05
+233. Sourceless.lean GAPS 226/238/239: sourceless abilities = source none + explicit ctrl; never_matches, unstoppable_by_source, ctrl_defined   DONE 12-05
+234. RefreshBeforeTriggers.lean GAPS 220/228: refresh-then-match after every event; patch_redundant (keyword sentences subsumed, idempotent refresh = refreshK_idem), sees_refreshed   DONE 12-05
+235. Immediate2.lean GAPS 222/243 third automatic-action kind: settle after every atomic event (before SBA); none_pending, settles_by_measure   DONE 12-05
+236. YourCommander.lean GAP 221 OWN CALL conditions = any commander: single_same, either_enough, neither_false   DONE 12-05
+237. ReconfigLayer.lean GAP 223: reconfigure = layer-4 'not creature' with attach timestamp; latest timestamp wins vs animate-all (two examples), printed   DONE 12-05
+238. BackupOrder.lean GAP 224: 'printed below' = later in copiable ability list; copy_same, not_self (count)   DONE 12-05
+239. ZoneScope.lean GAP 225: type-word zone scope per clause, default {battlefield} (109.2); craft adds graveyard; default_no_gy, craft_widens, craft_gy   DONE 12-06
+240. SpeedNull.lean GAP 227: speed = Option Nat; effects read none as 0, SBA tests isNone; read_conflates, sba_separates, raise_le4, raise_starts   DONE 12-06
+241. NameLog.lean GAP 229: append-only (player,name) resolution log; monotone, self_seen   DONE 12-06
+242. CopyExcOrder.lean GAP 233 OWN CALL: literal 707.9f fixed point can be ambiguous (literal_ambiguous); printed order gives one answer (ordered_unique)   DONE 12-06
+243. PrepareOne.lean GAP 237 OWN CALL: one live prepare copy per permanent, create replaces; at_most_one, twice   DONE 12-06
+244. MostRecent.lean GAP 24: 'most recent prevails' = 613 order, last applied wins; latest_wins   DONE 12-06
+245. GrantForm.lean GAP 25: grant iff gains/has + keyword/quoted (Ruxa ruling); phrase_is_quality, vanilla_stays, flying_counts   DONE 12-06
+246. FunctionZones.lean GAP 26 OWN CALL: zone mask = explicit (6b/c/m) alone, else union of clauses, else default; default_when_none, explicit_wins, overlap_union   DONE 12-06
+247. NegClamp.lean GAP 20: clamp default, closed exempt list {double,triple,set}x{life,P,T}; clamps_default, loyalty_clamps, double_power_neg   DONE 12-06
+248. XSlots.lean GAP 21: X per ability slot; ETB reads spellCast X, text X = 0 (107.3m); two_values   DONE 12-06
+249. DefaultController.lean GAP 22: stored defaultCtl + layer-2 overrides; no_override, latest_override, leave_returns   DONE 12-06
+250. FaceDownAnyZone.lean GAP 23: faceDown = object field in all zones, status only on battlefield; 708.9 reveal on leaving unless instruction says face down; spell_to_perm_keeps, leaving_reveals, exile_face_down, stack_not_status   DONE 12-06
+251. LkiQueries.lean GAP 27: existence queries read current game, value queries read LKI when gone; target_gone_illegal, value_gone_uses_lki, value_present_current   DONE 12-06
+252. UnpayableRewind.lean GAP 28: cast = transaction, unpaid -> rewind to saved state; unpayable_no_change, payable_on_stack   DONE 12-06
+253. ExcessOne.lean GAP 29: one excess definition incl. deathtouch + marked damage for redirects AND triggers (Torch the Witness/Megatron rulings); deathtouch_case, marked_case, le_dealt   DONE 12-06
+254. CantBeatsReplace.lean GAP 30 OWN CALL: can't removes event before replacements, symmetric gain/loss; gain_symmetric, loss_symmetric, other_kind_replaced   DONE 12-06
+255. KeywordVariants.lean GAP 31: variant = CR 'is a variant of' sentence; hexproof from, trample over PW; hexproof_from_ok, tow_ok, other_not   DONE 12-06
+256. MarkerPersist.lean GAP 33 (+32 n/a): markers carry persistence zone set; counters none, stickers public (123.5); counters_vanish, sticker_to_gy, sticker_to_hand   DONE 12-06
+257. LiteralScopes.lean GAPS 34+35 literal: sticker PT creature|vehicle vs counter PT creature; differentName asymmetric (201.2c verified); vehicle_split, nameless_never_different, asymmetric   DONE 12-06
+258. NameDB.lean GAP 37 (+36, 38 n/a): name legality = f(card DB); unknown_illegal, db_matters   DONE 12-06
+259. MVSource.lean GAP 39: MV = front MV if object is the transformed DFC (non-copiable flag), else own cost; original_front, copy_zero, differ   DONE 12-06
+260. TypeSetParse.lean GAPS 40+41: setTypes keeps instant/sorcery (literal); longest-match subtype parse; sorcery_creature, artifact_replaced, time_lord   DONE 12-06
+261. MVSymbols.lean GAPS 42+43: symbol MV = max MANA option (life never counts) unifies hybrid+Phyrexian; printed P/T off-battlefield per 208.3; hybrid_2B, phyrexian_B, vehicle_has_pt   DONE 12-06
+262. NoTurnYet.lean GAP 44 OWN CALL: no most-recent turn -> sick; no_turn_sick, before_turn_ok, gained_mid_turn_sick   DONE 12-06
+263. AttachFailExclusive.lean GAPS 45+47 literal: equipment unattached vs aura stays/graveyard; loyalty/defense exclusive; equip_unattached, aura_from_stack, exclusive   DONE 12-06
+264. BasicTypeSet.lean GAP 46 OWN CALL: layer-4 basic type set strips text abilities (printed+copied) + land types, keeps name and granted; keeps_name, loses_copied_text, keeps_granted   DONE 12-06
+265. SameZoneMove.lean GAPS 48(n/a)+49 OWN CALL+50: same-zone move = same object no event unless exile/command; 8 zone ids; gy_to_gy_noop, exile_to_exile_new, same_zone_no_trigger   DONE 12-06
+266. MoveConflict.lean GAPS 51+52(n/a)+53: pick one effect as written; controller = putBy (112.2); chosen_is_one_of, cast_agrees, copy_has_controller   DONE 12-06
+267. CounteredDest.lean GAPS 54+55+56(n/a): countered ability ceases to exist; dungeon added to can't-leave-command list (400.4b); ability_gone, dungeon_stays   DONE 12-06
+268. DayNightPrev.lean GAPS 58+59+60: previous = last completed turn, none -> skip; first_turn_skip, quiet_turn_night, busy_turn_day   DONE 12-06
+269. OrphanAttacker.lean GAP 57: 506.4c wins (rulings: blocked -> damage as normal); blockable by stored 508.5 defender; orphan_blockable, orphan_no_damage   DONE 12-06
+270. CastTuple.lean GAPS 61(n/a)+62+63: whole cast tuple chosen, steps validate in order; sickness = continuous||haste; lookahead_ok, lookahead_bad, haste_ok   DONE 12-06
+271. TriggerTwoPass.lean GAPS 64+65(Immediate2)+66: two-pass trigger order (603.3b), keeps all; visible = public && face up; meta_last, perm_len, revealed_to_one_not   DONE 12-06
+272. LoyaltyOnce.lean GAPS 67(n/a)+68+69: loyalty once/turn per permanent, fresh on new object; mana ability = static text class; second_blocked, fresh_after_blink, targeted_not_mana   DONE 12-06
+273. LkiStatic.lean GAPS 70+71(design)+72: static = existence-gated (no LKI), fixed 608.2 order; gone_no_static, present_static   DONE 12-06
+274. TieVerb.lean GAPS 73+74(FunctionZones)+75: tie -> nobody, part does nothing; is/has seen by ETB, becomes/gains not; tie_nobody, clear_winner, is_seen, becomes_not_seen   DONE 12-06
+275. TextRoles.lean GAPS 76+77+78 OWN CALL: role-tagged tokens for text change; timestamp ties broken by text index; name_untouched, tie_by_text   DONE 12-06
+276. EtbHypo.lean GAPS 79+80+81: ETB replacement loop recomputes hypothetical chars, used reps removed; enables, fuel_bound   DONE 12-06
+277. CantBeatsReplace.lean REVISED for GAPS 30+84 (+82,83 n/a): impossible event -> only self-replacements (614.17c); other_repl_blocked, self_repl_applies, plain_forbidden   DONE 12-06
+278. EventGrain.lean GAPS 85+86 OWN CALL+87: finest+grouped events, per-ability grain; token chooser = effect controller; batch_once, each_three, none_zero   DONE 12-06
+279. DevotionSnap.lean GAPS 88+89+90: devotion reads L1-3 snapshot; 'this X' = object ref; later_irrelevant, ref_stable   DONE 12-06
+280. PartyMatch.lean GAP 91: party = max matching, brute force over 4 roles; greedy_trap, one_changeling, full_party   DONE 12-06
+281. TurnLog.lean GAP 92: per-turn event log cleared at turn start; reset_descend, count_two, spent_sum   DONE 12-06
+282. CrimeOnce.lean GAP 93 (rulings): one crime per spell, initial targets only, at cast/activate/put; one_crime_many_targets, retarget_irrelevant, at_most_one   DONE 12-06
+283. TokenDoubleDiscard.lean GAPS 94+95+96: create vs enter hooks; hidden discard unpayable; double = frozen +X incl negative (701.10c checked); later_not_doubled, negative_doubles, hidden_fails, create_printed, enter_effects   DONE 12-06
+284. ExchangeFight.lean GAPS 97+98+99: two-phase exchange, can't-gain/lose blocks whole exchange (rulings); fight needs both legal; blocked_no_change, normal_swap, one_illegal_nothing   DONE 12-06
+285. GoadRegen.lean GAPS 100+101+102: goad (goader,expiry) set; plural 'the' = each; regen shield one-shot, cantRegen disables; expires, two_goaders_two_reqs, shield_used, cant_regen_dies   DONE 12-06
+286. RevealSearch.lean GAPS 103+104+105: reveal expiry ref; shuffle = new ids; quality search may fail, plain must find (701.23b checked); new_ids, quality_may_fail, plain_must_find, none_none   DONE 12-06
+287. SearchShuffle.lean GAPS 106+107+108: partial view still whole-zone search; one search event per run; constrained shuffle keeps fixed positions; merged, fixed_stays   DONE 12-06
+288. ShuffleDfc.lean GAPS 109+110+111: shuffle always an event; physDfc not copiable, name copiable (clone_takes_name); transform guard snapshot; empty_library_still_shuffles, clone_of_dfc_cant, dfc_copying_still_can, second_does_nothing   DONE 12-06
+289. ClashScheme.lean GAPS 112+113+114: sorcery-back no enter; clash strict win, tie nobody; scheme event w/o move; tie_no_win, strict_win, sorcery_back_no_enter, event_without_move   DONE 12-06
+290. MonstrousVote.lean GAPS 115+116+117: 2HG proliferate one per team; stored monstrous X, once; vote = keyword event; one_per_team, same_team_once, x_stored, only_once   DONE 12-06
+291. Manifest.lean GAPS 118+119+120: turn-up reads printed card; one ETB per manifested card; instant/sorcery revealed, stays down; noncreature_card_cant, sorcery_stays_down, three_events   DONE 12-06
+292. ExertExplore.lean GAPS 121+122 (123 still open, no proof): failed-meld token removed by SBA; exert one bit, no stacking; twice_once, next_step_untaps, exiled_token_gone   DONE 12-06
+293. ExploreQueue.lean GAP 123: sequential explores, gone permanent gets no counter; reveal dependence not modelled; assignment_matters, gone_no_counter   DONE 12-06
+294. AmassRing.lean GAPS 124+126: amass binds chosen Army even with 0; per-player cumulative tempt count; amass_zero_still_binds, first_ring, fourth_needs_four, cumulative   DONE 12-06
+295. GameValidStack.lean + GameValidAll.lean WHOLE-GAME VALIDITY: no_invalid_game_state(_full): from a fresh game, ANY input sequence (cast/act/mana/pass with counter/copy/targets(608.2b multi)/replacements, untap, draw(614.11), attack/block(509.1a)/fight(510.1 amounts, first+double strike), SBA check, cleanup) keeps: unique ids < fresh, stack entries<->cards both ways, tokens only on bf, no pending across window, combat only bf permanents, priority seats in range. Core: GO.dz death-zone replacement (614.6) in Game.act. Note: inputs may come in ANY order (stronger than needed); NEXT: show GameFlow's legal step order is a special case.   DONE 12-06
