@@ -29,3 +29,15 @@
 237 | 723.3c: "...or phases in prepared, if no copy created this way for that permanent exists in exile, its controller creates a copy..."
 240 | 712.7: "Only permanents represented by double-faced tokens and double-faced cards, and merged permanents with at least one such component (see 731.2i), can transform or convert."
 241/242 | 733.1b: "A loop is a sequence of game actions after which the complete game state (including the order of hidden cards and all counts the game tracks) is the same as before it." 733.4: "If the game state repeats through a loop in which every action is mandatory, the game is a draw." Note: mandatory sequences that never repeat a state are still undecidable; the rules should accept this explicitly (e.g. a tournament step cap) rather than imply a draw is always detectable.
+
+## Refinement status in the real game loop (proofs/CR/Refinement.lean)
+Refinement = the loop's (perfected) behaviour equals the literal existing rule wherever the existing rule is defined.
+
+| reword | implemented in loop | theorem | status |
+|---|---|---|---|
+| 57 (506.4c/509.1a) | blkDef (GameValidStack) | r57_blocker | proven |
+| 2 (613.6 lock) | PTLock.ptK | r2_lock (single-layer abilities) | proven |
+| 1 (613.8b loops) | PTDepend.ptD | r1_depend_static_free (no static abilities only) | partial |
+| 231 (704.3 terminates) | wsys window, measure μ | r231_window | proven |
+| 78 (613.7a ties) | no (timestamp order only) | - | unproven |
+| 220/228, 221-227, 58, 65, 71, 73, 81, 85, 86, 230, 232-237, 240, 241/242 | not in the loop | - | unproven |
