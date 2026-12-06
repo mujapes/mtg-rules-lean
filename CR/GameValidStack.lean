@@ -195,6 +195,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .under e pl, g, h => by
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
       exact keeps_of_map _ _ (onObj_ids (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩))
+  | .bind e k, g, h => keeps_trans _ _ _ (EffI.keeps e g h) (EffI.keeps (k g.fresh) _ (EffI.valid e g h))
   | .seq a b, g, h => keeps_trans _ _ _ (EffI.keeps a g h) (EffI.keeps b _ (EffI.valid a g h))
 
 /-! ## no effect puts a token on the stack -/
@@ -282,6 +283,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .under e pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
+  | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
 
 /-! ## the SBA/trigger window -/
@@ -962,6 +964,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
       apply keeps_of_map
       exact (onObj_ids _ g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
+  | .bind e k, g => keeps_trans _ _ _ (EffI.back (k g.fresh) _) (EffI.back e g)
   | .seq a b, g => keeps_trans _ _ _ (EffI.back b _) (EffI.back a g)
 
 theorem foldl_push_keep {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),
@@ -1595,6 +1598,7 @@ def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
   | .first q z => .first q (f 0 z)     -- mill/discard/search: card-independent replacement ("exile instead")
   | .seq a b => .seq (a.replZ f) (b.replZ f)
   | .under e pl => .under (e.replZ f) pl
+  | .bind e k => .bind (e.replZ f) (fun n => (k n).replZ f)
   | e => e
 
 /-- 614.6: a replaced move goes where the replacement says (unless that would be the stack) -/
@@ -1612,6 +1616,8 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .tap _ _ => rfl
   | .control _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
+  | .bind e k => by
+      simp only [EffI.replZ, replZ_id e]; congr 1; funext n; exact replZ_id (k n)
 
 /-- a card table with replacements applied is still a card table: the main theorem covers it -/
 theorem replaced_game_ok (R : Rules) (f : Nat → Zone → Zone) (ctr cpy dest tgt legal) (ms : List TMove) (c : CS)

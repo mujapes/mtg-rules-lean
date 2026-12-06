@@ -355,6 +355,7 @@ inductive EffI where
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
+  | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
 
 def EffI.run : EffI → Game → Game
@@ -365,6 +366,7 @@ def EffI.run : EffI → Game → Game
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
+  | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
@@ -375,6 +377,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
   | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
+  | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
 
 /-- any card-effect table written in the effect language -/

@@ -31,18 +31,21 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .tap t on => if ok t then .tap t on else .prims t []
   | .control t pl => if ok t then .control t pl else .prims t []
   | .under e pl => .under (e.mask ok okP) pl
+  | .bind e k => .bind (e.mask ok okP) (fun n => (k n).mask ok okP)
   | .seq a b => .seq (a.mask ok okP) (b.mask ok okP)
 
 
 /-- every object or player an effect acts on directly -/
 def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl p).map Tgt.pl).toList
 
-def EffI.tgts : EffI → List Tgt
-  | .prims _ ps => ps.flatMap primTg
-  | .leave t _ | .tap t _ | .control t _ => [.obj t]
-  | .token _ | .first _ _ => []
-  | .under e _ => e.tgts
-  | .seq a b => a.tgts ++ b.tgts
+/-- the effect acts on t directly (for `bind`: for some value of "that card") -/
+def EffI.Acts : EffI → Tgt → Prop
+  | .prims _ ps, t => t ∈ ps.flatMap primTg
+  | .leave i _, t | .tap i _, t | .control i _, t => t = .obj i
+  | .token _, _ | .first _ _, _ => False
+  | .under e _, t => e.Acts t
+  | .seq a b, t => a.Acts t ∨ b.Acts t
+  | .bind e k, t => e.Acts t ∨ ∃ n, (k n).Acts t
 
 /-- the legality mask at resolution: a non-target is always fine, a target must still be legal -/
 def tmask (tgt : List Tgt) (legal : Tgt → Bool) (t : Tgt) : Bool := !tgt.contains t || legal t
@@ -68,33 +71,38 @@ theorem primOk_tg (ok okP : Nat → Bool) (p : Prim) (h : primOk ok okP p = true
   · simpa [hq] using h.2
 
 /-- 608.2b: after masking, the effect acts only on objects and players that are fine -/
-theorem mask_tgts (ok okP : Nat → Bool) : ∀ (e : EffI), ∀ t ∈ (e.mask ok okP).tgts,
+theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok okP).Acts t →
     (match t with | .obj i => ok i | .pl q => okP q) = true
   | .prims src ps, t, h => by
-    simp only [EffI.mask, EffI.tgts, List.mem_flatMap, List.mem_filter] at h
+    simp only [EffI.mask, EffI.Acts, List.mem_flatMap, List.mem_filter] at h
     obtain ⟨p, ⟨_, hp⟩, ht⟩ := h
     exact primOk_tg ok okP p hp t ht
   | .leave t' z, t, h => by
-    unfold EffI.mask at h; split at h <;> simp_all [EffI.tgts]
-  | .token _, t, h => by simp [EffI.mask, EffI.tgts] at h
-  | .first _ _, t, h => by simp [EffI.mask, EffI.tgts] at h
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
+  | .token _, t, h => by simp [EffI.mask, EffI.Acts] at h
+  | .first _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .tap t' on, t, h => by
-    unfold EffI.mask at h; split at h <;> simp_all [EffI.tgts]
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .control t' pl, t, h => by
-    unfold EffI.mask at h; split at h <;> simp_all [EffI.tgts]
+    unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .under e _, t, h => by
-    simp only [EffI.mask, EffI.tgts] at h; exact mask_tgts ok okP e t h
+    simp only [EffI.mask, EffI.Acts] at h; exact mask_acts ok okP e t h
   | .seq a b, t, h => by
-    simp only [EffI.mask, EffI.tgts, List.mem_append] at h
+    simp only [EffI.mask, EffI.Acts] at h
     rcases h with h | h
-    · exact mask_tgts ok okP a t h
-    · exact mask_tgts ok okP b t h
+    · exact mask_acts ok okP a t h
+    · exact mask_acts ok okP b t h
+  | .bind e k, t, h => by
+    simp only [EffI.mask, EffI.Acts] at h
+    rcases h with h | ⟨n, h⟩
+    · exact mask_acts ok okP e t h
+    · exact mask_acts ok okP (k n) t h
 
 /-- THEOREM (608.2b): no instruction acts on a target, object or player, that has become illegal -/
 theorem no_illegal_target (tgt : List Tgt) (legal : Tgt → Bool) (e : EffI) (t : Tgt)
-    (ht : t ∈ tgt) (hl : legal t = false) : t ∉ (maskE tgt legal e).tgts := by
+    (ht : t ∈ tgt) (hl : legal t = false) : ¬ (maskE tgt legal e).Acts t := by
   intro h
-  have := mask_tgts _ _ e t h
+  have := mask_acts _ _ e t h
   cases t <;> simp [tmask, hl] at this <;> exact this ht
 
 /-- THEOREM: with every target still legal, the effect is exactly as written -/
@@ -117,10 +125,11 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | control t pl => simp [EffI.mask, hok]
   | under e pl ih => simp [EffI.mask, ih]
   | seq a b iha ihb => simp [EffI.mask, iha, ihb]
+  | bind e k ihe ihk => simp only [EffI.mask, ihe]; congr 1; funext n; exact ihk n
 
 /-- THEOREM: objects and players that were never targets are untouched by masking -/
 theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
-    ∀ (e : EffI), (∀ t ∈ e.tgts, t ∉ tgt) → maskE tgt legal e = e := by
+    ∀ (e : EffI), (∀ t, e.Acts t → t ∉ tgt) → maskE tgt legal e = e := by
   intro e; unfold maskE
   induction e with
   | prims src ps =>
@@ -128,7 +137,8 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
     simp only [EffI.mask, EffI.prims.injEq, true_and]
     apply List.filter_eq_self.mpr
     intro p hp
-    have hn : ∀ t ∈ primTg p, t ∉ tgt := fun t ht => h t (List.mem_flatMap.mpr ⟨p, hp, ht⟩)
+    have hn : ∀ t ∈ primTg p, t ∉ tgt := fun t ht =>
+      h t (by simp only [EffI.Acts]; exact List.mem_flatMap.mpr ⟨p, hp, ht⟩)
     simp only [primOk, Bool.and_eq_true]
     constructor
     · cases ho : primObj p with
@@ -137,15 +147,24 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
     · cases hq : primPl p with
       | none => rfl
       | some q => have := hn (.pl q) (by simp [primTg, hq]); simp [tmask, this]
-  | leave t z => intro h; have := h (.obj t) (by simp [EffI.tgts]); simp [EffI.mask, tmask, this]
+  | leave t z => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | token _ => intro _; rfl
   | first _ _ => intro _; rfl
-  | tap t on => intro h; have := h (.obj t) (by simp [EffI.tgts]); simp [EffI.mask, tmask, this]
-  | control t pl => intro h; have := h (.obj t) (by simp [EffI.tgts]); simp [EffI.mask, tmask, this]
-  | under e pl ih => intro h; simp only [EffI.mask]; rw [ih (fun t ht => h t (by simp [EffI.tgts, ht]))]
+  | tap t on => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
+  | control t pl => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
+  | under e pl ih =>
+    intro h; simp only [EffI.mask]
+    rw [ih (fun t ht => h t (by simp only [EffI.Acts]; exact ht))]
   | seq a b iha ihb =>
     intro h
     simp only [EffI.mask]
-    rw [iha (fun t ht => h t (by simp [EffI.tgts, ht])), ihb (fun t ht => h t (by simp [EffI.tgts, ht]))]
+    rw [iha (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inl ht)),
+        ihb (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inr ht))]
+  | bind e k ihe ihk =>
+    intro h
+    simp only [EffI.mask]
+    rw [ihe (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inl ht))]
+    congr 1; funext n
+    exact ihk n (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inr ⟨n, ht⟩))
 
 end CR.GameValid

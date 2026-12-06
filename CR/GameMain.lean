@@ -80,4 +80,39 @@ theorem under_others (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.ru
     (hi : o.p.id ≠ g.fresh) : o ∈ ((EffI.under e pl).run g).objs := by
   simp only [EffI.run, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi]⟩
 
+/-! ## "that card" (400.7, 610.3): `EffI.bind e k` hands k the new id of what e moved -/
+
+/-- a query that matches something always moves it: the moved card is in zone z with id f -/
+theorem firstTo_hit (p : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO), (∃ x ∈ l, p x = true) →
+    ∃ r, firstTo p z f l = some r ∧ ∃ y ∈ r.1, y.p.id = f ∧ y.zone = z
+  | [], ⟨_, hx, _⟩ => absurd hx List.not_mem_nil
+  | o :: os, ⟨x, hx, hpx⟩ => by
+    unfold firstTo; split
+    · exact ⟨_, rfl, _, List.mem_cons_self .., by simp, rfl⟩
+    · rename_i hn
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact absurd hpx hn
+      · obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit p z f os ⟨x, hx, hpx⟩
+        exact ⟨(o :: r.1, r.2), by simp [hr], y, List.mem_cons_of_mem _ hy, hyi, hyz⟩
+
+/-- "Exile target permanent, then return that card to the battlefield under pl's control" -/
+def blink (t pl : Nat) : EffI :=
+  .bind (.leave t .exile) (fun n => .under (.first (fun o => o.p.id == n) .battlefield) pl)
+
+/-- THEOREM: blinking a permanent that is there returns it, as a new object, under pl's control -/
+theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) :
+    ∃ o' ∈ ((blink t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
+  let g1 := moveBf g t .exile
+  let q : GO → Bool := fun o => o.p.id == g.fresh
+  have hrun : (blink t pl).run g = (EffI.under (.first q .battlefield) pl).run g1 := rfl
+  -- the exiled card is in g1 with id g.fresh
+  have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && q o) x = true := by
+    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).setF SB.Flag.sick }, ?_, by simp [q]⟩
+    simp [g1, moveBf, hf]
+  obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
+  have hy' : y ∈ ((EffI.first q .battlefield).run g1).objs := by
+    simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide), moveFirst, hr]; exact hy
+  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 y hy' hyi hyz
+  exact ⟨o', hrun ▸ ho', hz, hc⟩
+
 end CR.GameMain
