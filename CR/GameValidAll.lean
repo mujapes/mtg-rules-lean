@@ -141,4 +141,70 @@ theorem frun_ok (R ctr cpy dest tgt legal a) : ∀ (ms : List Move) (st : FS × 
   | [], _, h => h
   | m :: ms, st, h => frun_ok R ctr cpy dest tgt legal a ms _ (fstep_ok R ctr cpy dest tgt legal a st m h)
 
+/-! ## the real flow with combat at its own steps (506-511) -/
+
+structure FC where
+  pos : TurnPos
+  again : Bool := false
+  cc : CC
+
+inductive FIn where
+  | m (mv : Move)
+  | attack (as : List Nat)
+  | block (B : List (Nat × Nat))
+  | fight (asg : List (Nat × Tgt × Nat))
+
+def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
+
+def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool)
+    (s : FC) (i : FIn) : FC :=
+  let ap := s.pos.active
+  let dp := (ap + 1) % R.table.n
+  let cm := fun (m : CMove) => { s with cc := m.apply R ctr cpy dest tgt legal X s.cc }
+  if s.cc.c.ps.stepDone then
+    let f := advStep R.table.n a (fsOf s)
+    -- 506.1: a new combat starts with no attackers, blocks or damage steps
+    let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c } else s.cc
+    { pos := f.pos, again := f.again, cc := prune { cc0 with c := { s.cc.c with ps := f.ps } } }
+  else match i with
+    | .m mv => cm (.t (.base mv))
+    | .attack as => if s.pos.step = .attackers then cm (.t (.attack ap as)) else s      -- 508.1
+    | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
+    | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
+
+def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (fcstep R ctr cpy dest tgt legal X a) s
+
+def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
+
+theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s) :
+    FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
+  have hcm : ∀ m : CMove, FCOK { s with cc := m.apply R ctr cpy dest tgt legal X s.cc } := fun m =>
+    ⟨(cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1).1,
+     (cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1).2, cmove_combat R ctr cpy dest tgt legal X m s.cc⟩
+  unfold fcstep; dsimp only
+  split
+  · have e := enter_ok
+      (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos) s.cc.c h.1 h.2.1
+    refine ⟨?_, ?_, prune_ok _⟩
+    · show Inv { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }
+      unfold advStep; dsimp only; exact e.1
+    · show Valid₆ ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS).ps.s
+      unfold advStep; dsimp only; exact e.2
+  · split
+    · exact hcm _
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+
+/-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
+resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
+with first/double strike) — never reach an invalid state. -/
+theorem fcrun_ok (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    FCOK s → FCOK (fcrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => fcrun_ok R ctr cpy dest tgt legal X a is _ (fcstep_ok R ctr cpy dest tgt legal X a s i h)
+
 end CR.GameValidAll
