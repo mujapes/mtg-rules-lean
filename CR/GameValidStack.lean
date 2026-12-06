@@ -1,12 +1,8 @@
 import CR.AttackTgt
-import CR.GameValid
-import CR.TargetMask
-import CR.GameTurn
-import CR.GameAttack
-import CR.GameStrike
-import CR.GameReplace
-import CR.GameTurnLoop
 import CR.Banding
+import CR.GameStrike
+import CR.TargetMask
+import CR.GameReplace
 /-!
 # Invariant 4: every SPELL entry on the stack (kind 0, see GAP 244 numbering) names an object
 that is on the stack zone; abilities (odd = activated, even>0 = triggered) need no object.

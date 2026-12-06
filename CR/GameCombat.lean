@@ -1,4 +1,4 @@
-import CR.GameTarget
+import CR.GameEff
 /-!
 # Combat damage on the combined game (510.2: dealt simultaneously)
 
@@ -21,7 +21,7 @@ theorem present_onObj (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.
 
 def dmgObjs (g : Game) (t n : Nat) : List GO :=
   if n = 0 ∨ !present g t then g.objs else
-    g.objs.map fun o => if o.p.id == t && o.zone == .battlefield then { o with p := hurt n o.p } else o
+    g.objs.map fun o => if o.p.id == t && o.zone == .battlefield then { o with p := { o.p with damage := o.p.damage + n } } else o
 
 theorem prim_dmg_objs (s : Nat) (g : Game) (t n : Nat) : (prim s g (.dmg t n)).objs = dmgObjs g t n := by
   simp only [prim, dmgObjs]; split <;> simp [onObj]
@@ -29,7 +29,7 @@ theorem prim_dmg_objs (s : Nat) (g : Game) (t n : Nat) : (prim s g (.dmg t n)).o
 theorem prim_dmg_present (s : Nat) (g : Game) (t n u : Nat) : present (prim s g (.dmg t n)) u = present g u := by
   simp only [prim]; split
   · rfl
-  · have := present_onObj g t (fun o => { o with p := hurt n o.p }) (fun _ => ⟨rfl, rfl⟩) u
+  · have := present_onObj g t (fun o => { o with p := { o.p with damage := o.p.damage + n } }) (fun _ => ⟨rfl, rfl⟩) u
     unfold present at this ⊢; exact this
 
 theorem present_objs (g h : Game) (e : g.objs = h.objs) (u : Nat) : present g u = present h u := by
@@ -45,7 +45,7 @@ theorem dmg_comm (s : Nat) (g : Game) (a n b m : Nat) :
   by_cases hn : n = 0 <;> by_cases hm : m = 0 <;> by_cases ha : present g a = true <;> by_cases hb : present g b = true <;>
     simp [hn, hm, ha, hb, List.map_map] <;>
     (intro o _; by_cases h1 : o.p.id = a <;> by_cases h2 : o.p.id = b <;>
-      by_cases hz : o.zone = .battlefield <;> simp [h1, h2, hz] <;> (try simp_all [hurt_comm]))
+      by_cases hz : o.zone = .battlefield <;> simp [h1, h2, hz] <;> (try omega) <;> (by_cases hab : b = a <;> simp_all <;> omega))
 
 /-- damage on the object list alone (present + marking only read objects). -/
 def D (os : List GO) (x : Nat × Nat) : List GO := dmgObjs { objs := os, pls := [] } x.1 x.2

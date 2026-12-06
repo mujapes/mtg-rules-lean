@@ -1,4 +1,5 @@
 import CR.CastFrom
+import CR.GameTap
 /-!
 # 602 activated abilities on the game: costs with {T}, 302.6 summoning sickness, stack entry
 
@@ -19,15 +20,15 @@ structure Ab where
   sorc  : Bool := false        -- activate only as a sorcery
 
 def tapOK (o : GO) : Bool :=
-  !o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
+  !o.p.tapped && (!o.p.creatureOrBattle || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
 
-def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
+def activate (abil : Nat → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
   if c.ps.holder ≠ pl then c else
   match findBf c.ps.s.g src with
   | none => c
   | some o =>
     if o.p.ctrl ≠ pl then c else
-    match (abil o)[k]? with
+    match (abil o.p.name)[k]? with
     | none => c
     | some a =>
       if !mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
@@ -46,8 +47,8 @@ theorem act_priority (abil m) (c : CS) (pl src k : Nat) (h : c.ps.holder ≠ pl)
 
 /-- 302.6: a summoning-sick creature without haste can't use a {T} ability -/
 theorem act_sick (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
-    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
-    (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o.p.name)[k]? = some a)
+    (ht : a.tapC = true) (hcr : o.p.creatureOrBattle = true) (hs : o.p.has SB.Flag.sick = true)
     (hh : o.p.has SB.Flag.haste = false) : activate abil m c pl src k = c := by
   unfold activate; split
   · rfl
@@ -59,7 +60,7 @@ theorem act_sick (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
 
 /-- a tapped permanent can't pay {T} -/
 theorem act_tapped (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
-    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o.p.name)[k]? = some a)
     (ht : a.tapC = true) (htp : o.p.tapped = true) : activate abil m c pl src k = c := by
   unfold activate; split
   · rfl
@@ -106,13 +107,13 @@ structure MAb where
 
 /-- 605.3a/b: activated while the player has priority (or is paying a cost: `paying`);
 it doesn't go on the stack and resolves immediately: the mana goes to the pool. -/
-def activateMana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Nat) : CS :=
+def activateMana (mab : Nat → List MAb) (paying : Bool) (c : CS) (pl src k : Nat) : CS :=
   if c.ps.holder ≠ pl && !paying then c else
   match findBf c.ps.s.g src with
   | none => c
   | some o =>
     if o.p.ctrl ≠ pl then c else
-    match (mab o)[k]? with
+    match (mab o.p.name)[k]? with
     | none => c
     | some a =>
       if a.tapC && !tapOK o then c else
@@ -138,8 +139,8 @@ theorem mana_no_stack (mab paying) (c : CS) (pl src k : Nat) :
 
 /-- 302.6 applies to mana abilities too: a sick creature without haste can't tap for mana -/
 theorem mana_sick (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
-    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (mab o)[k]? = some a)
-    (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
+    (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (mab o.p.name)[k]? = some a)
+    (ht : a.tapC = true) (hcr : o.p.creatureOrBattle = true) (hs : o.p.has SB.Flag.sick = true)
     (hh : o.p.has SB.Flag.haste = false) : activateMana mab paying c pl src k = c := by
   unfold activateMana; split
   · rfl

@@ -1,4 +1,5 @@
-import CR.GameEquip
+import CR.GameDuration
+import CR.GameWin
 /-!
 # 611.3 / 613.7a static abilities generate continuous effects, stamped with their source
 
@@ -35,43 +36,39 @@ theorem static_ts (sab) (g : Game) (i : Nat) (e : CEff (Int × Int)) (h : (i, e)
 theorem attachedGets_none (x y : Int) (g : Game) (src : GO) (h : src.p.attached = none) : attachedGets x y g src = [] := by
   simp [attachedGets, h]
 
-/-- 604.3: a characteristic-defining ability works in every zone. Off the battlefield only the
-P/T-defining effects a card's static abilities produce for ITSELF apply (611.3a: other static
-abilities function only on the battlefield) -/
-def cdaZ (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
-  (g.objs.filter fun o => !onBf o).flatMap fun src =>
-    (sab src.p.name).flatMap fun s =>
-      ((s g src).filter fun e => e.1 == src.p.id && e.2.1 == .ptCDA).map fun e =>
-        (e.1, { layer := e.2.1, ts := src.p.ts, f := e.2.2 })
-
-/-- 611.3a + 613: P/T recomputed from base, static-ability effects (from the current game),
-CDAs of cards in other zones (604.3) and the remaining resolved effects with durations -/
+/-- 611.3a + 613: P/T recomputed from base, static-ability effects (from the current game)
+and the remaining resolved effects with durations (GameDuration) -/
 def refreshS (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (g : Game) : Game :=
-  refresh base (staticEffs sab g ++ cdaZ sab g ++ live ds) g
+  refresh base (staticEffs sab g ++ live ds) g
 
 /-- recomputing never creates, removes, renumbers or moves objects -/
 theorem refreshS_ids (base sab ds) (g : Game) :
     (refreshS base sab ds g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
-  simp only [refreshS, refresh, List.map_map]; rfl
+  simp only [refreshS, refresh, List.map_map]; apply List.map_congr_left; intro o _
+  simp only [Function.comp]; split <;> rfl
 
 /-- no static abilities: the old recomputation exactly -/
 theorem refreshS_nil (base ds) (g : Game) : refreshS base (fun _ => []) ds g = refresh base (live ds) g := by
   have : ∀ l : List GO, List.flatMap (fun (_ : GO) => ([] : List (Nat × CEff (Int × Int)))) l = [] := by
     intro l; induction l <;> simp_all
-  simp only [refreshS, staticEffs, cdaZ, List.flatMap_nil]; rw [this, this]; rfl
+  simp only [refreshS, staticEffs, List.flatMap_nil]; rw [this]; rfl
 
 /-! ## 704.3 + 613: recompute P/T before every SBA check; the loop still terminates -/
 
 theorem m_refresh (base effs) (o : GO) :
-    m { o with p := { o.p with power := ((ptOf base effs o.p.id).1 + ((o.p.plus : Int) - o.p.minus)).toNat,
-                               tough := (ptOf base effs o.p.id).2 + ((o.p.plus : Int) - o.p.minus) } } = m o := rfl
+    m (if o.zone == .battlefield then
+         { o with p := { o.p with power := ((ptOf base effs o.p.id).1 + ((o.p.plus : Int) - o.p.minus)).toNat,
+                                  tough := (ptOf base effs o.p.id).2 + ((o.p.plus : Int) - o.p.minus) } }
+       else o) = m o := by
+  split <;> rfl
 
 /-- recomputation keeps the SBA termination measure (it only changes power/toughness) -/
 theorem μ_refresh (base effs) (g : Game) : μ (refresh base effs g) = μ g := by
-  unfold μ M refresh; simp only [List.map_map]; rfl
+  unfold μ M refresh; simp only [List.map_map]
+  congr 2; apply List.map_congr_left; intro o _; exact m_refresh base effs o
 
 /-- one SBA round on the freshly recomputed game -/
-def wstepS (r : Game → Game) (abil : GO → List GPat) (s : WG) : WG := wstep abil { s with g := r s.g }
+def wstepS (r : Game → Game) (abil : Nat → List GPat) (s : WG) : WG := wstep abil { s with g := r s.g }
 
 /-- with any recomputation that keeps μ, each real SBA round still strictly decreases μ
 (704.3 loop terminates with layers in it) -/
@@ -82,11 +79,11 @@ theorem wstepS_dec (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil) (s :
 theorem refreshS_μ (base sab ds) (g : Game) : μ (refreshS base sab ds g) = μ g := μ_refresh _ _ g
 
 /-- one SBA round that first recomputes characteristics; idle when nothing applies -/
-def wstepR (r : Game → Game) (abil : GO → List GPat) (s : WG) : WG :=
+def wstepR (r : Game → Game) (abil : Nat → List GPat) (s : WG) : WG :=
   if applies (r s.g) then wstep abil { s with g := r s.g } else s
 
 /-- 117.5 machine with layers inside: SBAs read recomputed P/T every round -/
-def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
+def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : Nat → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepR r abil
   applies := fun s => applies (r s.g)
   μ := fun s => μ s.g
@@ -102,7 +99,7 @@ def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : GO → List 
 
 /-- 117.5 for the real game WITH layers: after the window no SBA applies to the recomputed
 game and no trigger waits — priority may be given. -/
-theorem window_ready_layers (base sab ds) (abil : GO → List GPat) (n active : Nat) (s : WG) :
+theorem window_ready_layers (base sab ds) (abil : Nat → List GPat) (n active : Nat) (s : WG) :
     applies (refreshS base sab ds (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).g) = false ∧
     (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).pend = [] :=
   window_ready (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s

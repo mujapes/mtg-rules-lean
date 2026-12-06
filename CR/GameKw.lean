@@ -1,4 +1,4 @@
-import CR.GameLand
+import CR.Casting
 /-!
 # Timing keywords: 702.8 flash
 702.8a: a spell with flash may be cast any time its controller could cast an instant.

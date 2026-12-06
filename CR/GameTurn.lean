@@ -1,5 +1,4 @@
 import CR.Game
-import CR.Turn
 /-!
 # Turn-based actions on the combined game (502.3, 514.2)
 

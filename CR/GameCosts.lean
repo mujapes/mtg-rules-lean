@@ -1,4 +1,7 @@
+import CR.CastFrom
 import CR.CastKw
+import CR.Commander
+import CR.GameCards
 /-!
 # 118 non-mana costs, paid all-or-nothing
 
@@ -21,7 +24,7 @@ inductive CAct where
 
 def lifeOf (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
 
-def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == z && holderOf o == pl
+def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == z && o.p.ctrl == pl
 
 /-- can this one action be paid right now? (118.3) -/
 def canPay (g : Game) (pl : Nat) : CAct → Bool

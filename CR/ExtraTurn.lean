@@ -1,4 +1,6 @@
 import CR.GameInfo
+import CR.Leave
+import CR.Turn
 /-!
 # 500.7 extra turns
 

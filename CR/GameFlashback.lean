@@ -1,4 +1,4 @@
-import CR.GameDuration
+import CR.GameCast
 /-!
 # 702.34 flashback: cast from the graveyard; exiled instead of moving anywhere else
 
@@ -11,12 +11,12 @@ namespace CR.Gm
 open CR
 
 def findGy (g : Game) (pl i : Nat) : Option GO :=
-  g.objs.find? fun o => o.p.id == i && o.zone == .graveyard && holderOf o == pl
+  g.objs.find? fun o => o.p.id == i && o.zone == .graveyard && o.p.ctrl == pl
 
 /-- graveyard -> stack as a new object, zone event (400.7) -/
 def gyToStack (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := { o.p with id := g.fresh, ctrl := holderOf o } }],
+                   [{ o with zone := .stack, p := { o.p with id := g.fresh } }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh .graveyard .stack] }
 

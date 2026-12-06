@@ -1,4 +1,4 @@
-import CR.Leave
+import CR.GameCast
 /-!
 # 601.2i "becomes cast" event, and cast triggers (603.2; 702.108 prowess as the example family)
 

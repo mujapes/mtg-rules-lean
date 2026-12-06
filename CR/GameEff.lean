@@ -1,8 +1,8 @@
-import CR.GameSpell
+import CR.Game
 /-!
 # Effect primitives on the combined game (card-independent; cards are data over these)
 
-* 120.3c/e/h damage: marked on a creature, removes loyalty from a planeswalker and defense from a battle (event dmgObj); 120.3a to a player =
+* 120.3e damage to a creature/planeswalker is marked (event dmgObj); 120.3a to a player =
          life loss; 120.8 zero damage is no event
 * 122.1  put / remove counters (plus-one, minus-one) — event ctr
 * 119.3  gain / lose life — event lifeChg (0 = no event, 119.9)
@@ -22,21 +22,6 @@ deriving Repr
 def onObj (g : Game) (i : Nat) (f : GO → GO) : Game :=
   { g with objs := g.objs.map fun o => if o.p.id == i && o.zone == .battlefield then f o else o }
 
-/-- 120.3c/e/h: damage to a permanent. A planeswalker loses that many loyalty counters and a
-Siege battle that many defense counters; damage is marked on everything else, and on a
-planeswalker that is also a creature (`creatureOrBattle`) -/
-def hurt (n : Nat) (p : SB.Perm) : SB.Perm :=
-  { p with damage := if (p.pw || p.siege) && !(p.pw && p.creatureOrBattle) then p.damage else p.damage + n,
-           loyalty := if p.pw then p.loyalty - n else p.loyalty,
-           defense := if p.siege then p.defense - n else p.defense }
-
-@[simp] theorem hurt_id (n : Nat) (p : SB.Perm) : (hurt n p).id = p.id := rfl
-
-theorem hurt_comm (n m : Nat) (p : SB.Perm) : hurt m (hurt n p) = hurt n (hurt m p) := by
-  unfold hurt
-  cases hp : p.pw <;> cases hs : p.siege <;> cases hc : p.creatureOrBattle <;> simp <;> omega
-
-
 def present (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield
 
 def setLife (g : Game) (pl : Nat) (d : Int) : Game :=
@@ -44,7 +29,7 @@ def setLife (g : Game) (pl : Nat) (d : Int) : Game :=
 
 def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := hurt n o.p }) with
+      { onObj g t (fun o => { o with p := { o.p with damage := o.p.damage + n } }) with
         evs := g.evs ++ [.dmgObj src t n] }
   | .dmgPl pl n => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else

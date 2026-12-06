@@ -1,5 +1,3 @@
-import CR.GameInfo
-import CR.GameLayers
 import CR.GameStatic
 /-!
 # 613.1f layer 6 on the combined game: abilities are COMPUTED, keyword counters included
@@ -112,7 +110,7 @@ theorem μ_refreshAll (printed keffs ctrTs base sab ds) (g : Game) :
   unfold refreshAll refreshS; rw [μ_refresh, μ_refreshK]
 
 /-- 117.5/704.3 window with BOTH keyword and P/T layers recomputed every SBA round: terminates -/
-def wsysAll (printed keffs ctrTs base sab ds) (abil : GO → List GPat) :=
+def wsysAll (printed keffs ctrTs base sab ds) (abil : Nat → List GPat) :=
   wsysR (refreshAll printed keffs ctrTs base sab ds) (μ_refreshAll printed keffs ctrTs base sab ds) abil
 
 end CR.Gm

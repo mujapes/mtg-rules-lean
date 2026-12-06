@@ -1,4 +1,4 @@
-import CR.GameKw
+import CR.Game
 /-!
 # Keyword actions that move permanents: 701.8 destroy, 701.21 sacrifice, 701.13 exile
 
@@ -20,7 +20,7 @@ def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).setF SB.Flag.sick }],
+               [{ o with zone := z, p := { o.p with id := g.fresh, attached := none } }],
              fresh := g.fresh + 1,
              evs := g.evs ++ [.zone t g.fresh .battlefield z] }
 

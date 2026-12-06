@@ -1,4 +1,5 @@
-import CR.GameCosts
+import CR.Evasion
+import CR.GameMove
 /-!
 # Evasion data read from the game's permanents (so keyword counters and granted keywords count)
 

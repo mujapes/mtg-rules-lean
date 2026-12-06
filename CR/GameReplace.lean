@@ -1,4 +1,4 @@
-import CR.GameLayers
+import CR.GameEff
 import CR.Replace
 /-!
 # Replacement effects on the combined game (614-616 joined to effect primitives)

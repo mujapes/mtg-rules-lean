@@ -1,4 +1,5 @@
-import CR.GameToken
+import CR.GameEff
+import CR.GameMove
 /-!
 # 701.26 tap and untap as actions, with events
 

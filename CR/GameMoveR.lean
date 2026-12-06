@@ -1,4 +1,6 @@
-import CR.GameCounter
+import CR.Evasion
+import CR.GameMove
+import CR.Replace
 /-!
 # Zone moves through the replacement loop (614.1, 614.6, 616; 701.8/701.21/701.13)
 

@@ -1,4 +1,6 @@
 import CR.GameEff
+import CR.GameSpell
+import CR.GameCast
 /-!
 # Targets on the combined game (601.2c, 608.2b)
 

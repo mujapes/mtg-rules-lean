@@ -1,5 +1,4 @@
-import CR.GameCombat
-import CR.Strike
+import CR.GameEff
 /-!
 # Combat damage step on the combined game (510.1-510.2, 510.4)
 

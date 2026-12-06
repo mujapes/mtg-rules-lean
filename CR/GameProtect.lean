@@ -1,6 +1,5 @@
 import CR.GameReplace
 import CR.GameTarget
-import CR.GameEvasion
 /-!
 # 702.16 protection on the game: D, E, (B in GameEvasion), T
 
