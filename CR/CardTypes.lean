@@ -595,4 +595,24 @@ theorem attachP_does (g : Game) (a q : Nat) :
     (EffI.attachP a q).run g = g ∨ (EffI.attachP a q).run g = onObj g a (attachPF g q) :=
   attachPG_cases g a q
 
+
+theorem firstTo_miss (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO), (∀ x ∈ l, q x = false) →
+    firstTo q z f l = none
+  | [], _ => rfl
+  | o :: os, h => by
+      simp only [firstTo, h o (by simp)]
+      rw [firstTo_miss q z f os (fun x hx => h x (by simp [hx]))]; rfl
+
+/-- 400.4a: an effect that would put an instant or sorcery card onto the battlefield leaves it
+in its previous zone (if every card with that id is an instant/sorcery, nothing changes) -/
+theorem instant_sorcery_stays (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id = t → x.p.nonperm = true) :
+    (EffI.move t .battlefield).run g = g := by
+  simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide)]
+  apply moveFirst_none
+  apply firstTo_miss
+  intro x hx
+  by_cases hi : x.p.id = t
+  · simp [nbf, h x hx hi]
+  · simp [nbf, hi]
+
 end CR.CardTypes

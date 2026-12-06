@@ -39,22 +39,16 @@ theorem settled_lethal (g : Game) (h : Gm.applies g = false) (o : SB.Perm) (ho :
 /-- 704.5i: on a settled board no planeswalker has 0 loyalty -/
 theorem settled_pw (g : Game) (h : Gm.applies g = false) (o : SB.Perm) (ho : o ∈ (bfView g).bf)
     (hp : o.pw = true) : o.loyalty ≠ 0 := by
+  intro h0
   have hd := nodies g h o ho
-  unfold SB.dies at hd
-  simp only [Bool.or_eq_false_iff] at hd
-  have := hd.1.1.2
-  simp only [hp, Bool.true_and, beq_eq_false_iff_ne] at this
-  exact this
+  simp [SB.dies, hp, h0] at hd
 
 /-- 704.5v: on a settled board no Siege (without a pending chapter-style trigger) has 0 defense -/
 theorem settled_siege (g : Game) (h : Gm.applies g = false) (o : SB.Perm) (ho : o ∈ (bfView g).bf)
     (hs : o.siege = true) (hp : o.chapterPending = false) : o.defense ≠ 0 := by
+  intro h0
   have hd := nodies g h o ho
-  unfold SB.dies at hd
-  simp only [Bool.or_eq_false_iff] at hd
-  have := hd.1.2
-  simp only [hs, hp, Bool.true_and, Bool.not_false, Bool.and_true, beq_eq_false_iff_ne] at this
-  exact this
+  simp [SB.dies, hs, hp, h0] at hd
 
 theorem before_total (G : SB.G) (a b : SB.Perm) (hne : a.id ≠ b.id) :
     SB.before G a b = true ∨ SB.before G b a = true := by

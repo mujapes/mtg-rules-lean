@@ -121,6 +121,11 @@ def CT.enchantment : Nat := 3
 def CT.kindred : Nat := 4
 def CT.land : Nat := 5
 def CT.planeswalker : Nat := 6
+def CT.instant : Nat := 7
+def CT.sorcery : Nat := 8
+
+/-- 400.4a: instants and sorceries can never be on the battlefield -/
+def Perm.nonperm (h : Perm) : Bool := h.ctype.testBit CT.instant || h.ctype.testBit CT.sorcery
 
 /-- 205.2a: permanent h has card type t -/
 def Perm.hasType (h : Perm) (t : Nat) : Bool :=

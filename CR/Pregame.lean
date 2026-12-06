@@ -89,7 +89,7 @@ theorem first_DQ (q : GO → Bool) (z : Zone) (hz : z ≠ .stack) (hzb : z ≠ .
     · rename_i r hr
       rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hqo, htk⟩
       · exact h.2.2.1 x h1 ht
-      · exact absurd (h.2.2.1 o ho (htk ▸ ht)) (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2))
+      · exact absurd (h.2.2.1 o ho (htk ▸ ht)) (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2.2))
   · intro x hx hzs
     simp only [EffI.run, if_neg hz, moveFirst] at hx
     split at hx

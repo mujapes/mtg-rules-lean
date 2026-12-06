@@ -392,12 +392,16 @@ inductive EffI where
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
 
+/-- 400.4a: object o may be moved to zone z (instants/sorceries never onto the battlefield).
+First conjunct so that for any other zone it reduces to `true && _` = `_`. -/
+def nbf (z : Zone) (o : GO) : Bool := !(z == .battlefield && o.p.nonperm)
+
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
   | .leave t z, g => if z = .stack then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does)
   | .token p, g => create g p
-  | .first q z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && q o) z g   -- never pulls a spell off the stack
-  | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && o.p.id == t) z g
+  | .first q z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g   -- 400.4a   -- never pulls a spell off the stack
+  | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .animate t, g => onObj g t animF

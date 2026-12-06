@@ -177,8 +177,8 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .prims src ps, g, _ => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1
   | .leave t z, g, h => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_moveBf g t z h.2
   | .token p, g, _ => keeps_create g p
-  | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first q z g
-  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first (fun o => o.p.id == t) z g
+  | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first (fun o => nbf z o && q o) z g
+  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first (fun o => nbf z o && o.p.id == t) z g
   | .tap t on, g, _ => by
       unfold EffI.run setTap; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
@@ -1676,7 +1676,10 @@ theorem drawL_eq (ap f : Nat) : ∀ l : List GO,
 
 theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
     drawG ap g = (EffI.first (isLib ap) .hand).run g := by
-  simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack)), drawG, moveFirst, ← drawL_eq]
+  simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack))]
+  rw [show (fun o : GO => o.zone != Zone.stack && (nbf Zone.hand o && isLib ap o)) =
+      (fun o => o.zone != .stack && isLib ap o) from rfl]
+  simp only [drawG, moveFirst, ← drawL_eq]
   cases hd : drawL ap g.fresh g.objs with
   | none => simp [hd] at h
   | some r => rfl

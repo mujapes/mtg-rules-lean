@@ -100,14 +100,14 @@ def blink (t pl : Nat) : EffI :=
   .bind (.leave t .exile) (fun n => .under (.first (fun o => o.p.id == n) .battlefield) pl)
 
 /-- THEOREM: blinking a permanent that is there returns it, as a new object, under pl's control -/
-theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) :
+theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (hn : o.p.nonperm = false) :
     ∃ o' ∈ ((blink t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
   let g1 := moveBf g t .exile
   let q : GO → Bool := fun o => o.p.id == g.fresh
   have hrun : (blink t pl).run g = (EffI.under (.first q .battlefield) pl).run g1 := rfl
   -- the exiled card is in g1 with id g.fresh
-  have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && q o) x = true := by
-    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp [q]⟩
+  have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && (nbf .battlefield o && q o)) x = true := by
+    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp_all [q, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
     simp [g1, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
   have hy' : y ∈ ((EffI.first q .battlefield).run g1).objs := by
@@ -122,10 +122,10 @@ def reanimate (t pl : Nat) : EffI := .under (.move t .battlefield) pl
 /-- THEOREM: a reanimate target that is still around (not a spell on the stack) comes back
 onto the battlefield, as a new object, under pl's control -/
 theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t)
-    (hz : o.zone ≠ .stack) :
+    (hz : o.zone ≠ .stack) (hn : o.p.nonperm = false) :
     ∃ o' ∈ ((reanimate t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
-  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && o.p.id == t) x = true :=
-    ⟨o, ho, by simp [hi, hz]⟩
+  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbf .battlefield o && o.p.id == t)) x = true :=
+    ⟨o, ho, by simp [nbf, hi, hz, hn]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
   have hy' : y ∈ ((EffI.move t .battlefield).run g).objs := by
     simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide), moveFirst, hr]; exact hy

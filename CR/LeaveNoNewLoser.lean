@@ -77,15 +77,16 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : Settled s) :
     show (window (wsys R.abil) _ _ (purgeAll s.cc.c.ps.s)).g.pls = _
     rw [window_pls _ _ _ _ (by rw [NoLoser, purgeAll_pls]; exact hn), purgeAll_pls]
 
-/-- THEOREM: within one input of the full game, every player who has lost by the end of it
+/-- THEOREM: within one input of the full game (one the 310.9a protector gate lets through), every player who has lost by the end of it
 had already lost before the 800.4a purge ran, so the purge took all their things with them -/
 theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
-    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) (hg : gameOver R.table.n s = false) :
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) (hg : gameOver R.table.n s = false)
+    (hn : (needProt s && !i.isProt) = false) :
     (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.pls =
       (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.pls := by
   have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
   simp only [grun, List.foldl_cons, List.foldl_nil] at g
-  simp only [lstep, hg]
+  simp only [lstep, hg, hn, Bool.false_or]
   exact purgeFC_pls R _ g.2.2
 
 end CR.LeaveNoNewLoser
