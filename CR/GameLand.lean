@@ -18,7 +18,7 @@ structure LS where
 
 def toBf (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .battlefield, p := { o.p with id := g.fresh } }],
+                   [{ o with zone := .battlefield, p := ({ o.p with id := g.fresh }).reborn }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] }
 

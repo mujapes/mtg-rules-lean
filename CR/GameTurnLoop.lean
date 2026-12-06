@@ -17,7 +17,7 @@ def isLib (ap : Nat) (o : GO) : Bool := o.zone == .library && holderOf o == ap
 def drawL (ap f : Nat) : List GO → Option (List GO × Event)
   | [] => none
   | o :: os =>
-    if isLib ap o then some ({ o with zone := .hand, p := (({ o.p with id := f, ctrl := zctl o .hand }).setF SB.Flag.sick).printed } :: os, .zone o.p.id f .library .hand)
+    if isLib ap o then some ({ o with zone := .hand, p := ({ o.p with id := f, ctrl := zctl o .hand }).reborn } :: os, .zone o.p.id f .library .hand)
     else (drawL ap f os).map fun r => (o :: r.1, r.2)
 
 def drawG (ap : Nat) (g : Game) : Game :=

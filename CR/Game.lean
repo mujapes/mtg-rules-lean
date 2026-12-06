@@ -73,7 +73,7 @@ def holderOf (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack the
 /-- per-object SBA result: `none` = ceases to exist. -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := deathZ o.dz, p := { o.p with attached := none, ctrl := o.owner } }
+    if dies V o.p then some { o with zone := deathZ o.dz, p := ({ o.p with ctrl := o.owner }).reborn }
     else some { o with p := fixP V o.p }
   else if ceases o then none else some o
 

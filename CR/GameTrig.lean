@@ -59,7 +59,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
   have hz : o.zone = .battlefield := by simpa [onBf] using hb
-  have ha : act (bfView g) o = some { o with zone := .graveyard, p := { o.p with attached := none, ctrl := o.owner } } := by
+  have ha : act (bfView g) o = some { o with zone := .graveyard, p := ({ o.p with ctrl := o.owner }).reborn } := by
     simp [act, hb, hd, hdz]
   obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
   rw [hz] at hn

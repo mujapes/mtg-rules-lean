@@ -100,6 +100,12 @@ as its loyalty/defense counters; damage and effects from its old life are gone -
 @[simp] def Perm.printed (p : Perm) : Perm := { p with loyalty := p.loyP.getD p.loyalty, defense := p.defP.getD p.defense }
 
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
+
+/-- 400.7: the new object an object becomes when it changes zones: no damage, no counters of any
+kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.4b) -/
+@[simp] def Perm.reborn (p : Perm) : Perm :=
+  ({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
+            chapterPending := false, attached := none }.setF Flag.sick).printed
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 
 structure G where

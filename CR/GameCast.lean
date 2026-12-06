@@ -1,5 +1,5 @@
-import CR.GamePass
 import CR.Casting
+import CR.GamePass
 /-!
 # Casting a spell on the combined game (601.2, 117.1a, 117.3c, 307.1, 727)
 
@@ -22,7 +22,7 @@ def findHand (g : Game) (pl i : Nat) : Option GO :=
 /-- hand -> stack as a new object (400.7), emitting the zone event. -/
 def toStack (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := { o.p with id := g.fresh, ctrl := holderOf o } }],
+                   [{ o with zone := .stack, p := ({ o.p with id := g.fresh, ctrl := holderOf o }).reborn }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh .hand .stack] }
 

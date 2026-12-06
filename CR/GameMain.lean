@@ -107,7 +107,7 @@ theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) :
   have hrun : (blink t pl).run g = (EffI.under (.first q .battlefield) pl).run g1 := rfl
   -- the exiled card is in g1 with id g.fresh
   have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && q o) x = true := by
-    refine ⟨{ o with zone := .exile, p := (({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).setF SB.Flag.sick).printed }, ?_, by simp [q]⟩
+    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp [q]⟩
     simp [g1, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
   have hy' : y ∈ ((EffI.first q .battlefield).run g1).objs := by

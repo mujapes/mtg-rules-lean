@@ -287,4 +287,116 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · exact ⟨o, hm, hp.2, by simp [zctl, hp.2], rfl⟩
 
+/-! ## 400.7 an object that changes zones becomes a new object
+
+Every zone change in the loop builds the new object with `SB.Perm.reborn`: no damage (and no
+deathtouch mark), no counters of any kind (plus-one, minus-one, limited, keyword, lore), untapped,
+unattached, summoning-sick, printed loyalty/defense. Covered: resolution (moveStackObj),
+casting (toStack), playing a land (toBf), effects (moveTo, moveBf, firstTo/moveFirst),
+drawing (drawL), SBA deaths (Game.act, renumbered by Game.run).
+-/
+
+/-- the state of a brand-new object (400.7) -/
+def NewObj (p : SB.Perm) : Prop :=
+  p.damage = 0 ∧ p.dt = false ∧ p.tapped = false ∧ p.plus = 0 ∧ p.minus = 0 ∧ p.capped = 0 ∧
+  p.kwc = 0 ∧ p.lore = 0 ∧ p.attached = none ∧ p.has SB.Flag.sick = true
+
+theorem reborn_new (p : SB.Perm) : NewObj p.reborn := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
+  simp [SB.Flag.sick, Nat.testBit_or]
+
+theorem NewObj_id (p : SB.Perm) (i : Nat) (h : NewObj p) : NewObj { p with id := i } := h
+
+/-- shape shared by moveTo/moveBf/moveStackObj/toStack/toBf: everything kept, plus one new object -/
+theorem new_of_app (g : Game) (l : List GO) (n : GO) (hn : NewObj n.p) (hl : ∀ x ∈ l, x ∈ g.objs)
+    (hv : Valid12 g) (y : GO) (hy : y ∈ l ++ [n]) (hi : y.p.id = g.fresh) : NewObj y.p := by
+  rcases List.mem_append.mp hy with hy | hy
+  · exact absurd (hi ▸ hv.1 y (hl y hy)) (Nat.lt_irrefl _)
+  · rw [List.mem_singleton.mp hy]; exact hn
+
+theorem new_moveTo (g : Game) (o : GO) (z : Zone) (hv : Valid12 g) (y : GO) (hy : y ∈ (moveTo g o z).objs)
+    (hi : y.p.id = g.fresh) : NewObj y.p :=
+  new_of_app g _ _ (reborn_new _) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+
+theorem new_moveBf (g : Game) (t : Nat) (z : Zone) (hv : Valid12 g) (y : GO) (hy : y ∈ (moveBf g t z).objs)
+    (hi : y.p.id = g.fresh) : NewObj y.p := by
+  unfold moveBf at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · exact new_of_app g _ _ (reborn_new _) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+
+theorem new_moveStackObj (g : Game) (t : Nat) (z : Zone) (hv : Valid12 g) (y : GO)
+    (hy : y ∈ (moveStackObj g t z).objs) (hi : y.p.id = g.fresh) : NewObj y.p := by
+  unfold moveStackObj at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · exact new_of_app g _ _ (reborn_new _) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+
+theorem new_toStack (g : Game) (o : GO) (hv : Valid12 g) (y : GO) (hy : y ∈ (toStack g o).objs)
+    (hi : y.p.id = g.fresh) : NewObj y.p :=
+  new_of_app g _ _ (reborn_new _) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+
+theorem new_toBf (g : Game) (o : GO) (hv : Valid12 g) (y : GO) (hy : y ∈ (Gm.toBf g o).objs)
+    (hi : y.p.id = g.fresh) : NewObj y.p :=
+  new_of_app g _ _ (reborn_new _) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+
+theorem new_firstTo (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (r : List GO × Event),
+    firstTo q z f l = some r → ∀ y ∈ r.1, y ∈ l ∨ NewObj y.p
+  | [], _, h, _, _ => by simp [firstTo] at h
+  | x :: xs, r, h, y, hy => by
+    simp only [firstTo] at h
+    split at h
+    · cases h
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact Or.inr (reborn_new _)
+      · exact Or.inl (List.mem_cons_of_mem _ hy)
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact Or.inl List.mem_cons_self
+      · rcases new_firstTo q z f xs r' hr' y hy with h1 | h1
+        · exact Or.inl (List.mem_cons_of_mem _ h1)
+        · exact Or.inr h1
+
+theorem new_moveFirst (q : GO → Bool) (z : Zone) (g : Game) (hv : Valid12 g) (y : GO)
+    (hy : y ∈ (moveFirst q z g).objs) (hi : y.p.id = g.fresh) : NewObj y.p := by
+  unfold moveFirst at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · rename_i r hr
+    rcases new_firstTo q z g.fresh g.objs r hr y hy with h | h
+    · exact absurd (hi ▸ hv.1 y h) (Nat.lt_irrefl _)
+    · exact h
+
+theorem new_drawG (ap : Nat) (g : Game) (hv : Valid12 g) (y : GO) (hy : y ∈ (drawG ap g).objs)
+    (hi : y.p.id = g.fresh) : NewObj y.p := by
+  unfold drawG at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · rename_i r hr
+    rw [drawL_eq] at hr
+    rcases new_firstTo _ _ g.fresh g.objs r hr y hy with h | h
+    · exact absurd (hi ▸ hv.1 y h) (Nat.lt_irrefl _)
+    · exact h
+
+/-- SBA deaths (704.5f-m etc.): an object the SBA moves to another zone is a new object -/
+theorem new_act (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') (hz : o'.zone ≠ o.zone) : NewObj o'.p := by
+  unfold Gm.act at h; split at h
+  · split at h
+    · cases h; exact reborn_new _
+    · cases h; exact absurd rfl hz
+  · split at h
+    · cases h
+    · cases h; exact absurd rfl hz
+
+/-- THEOREM (400.7, all moves of the loop): whatever moved, the object it became — numbered by the
+game's fresh counter — has no damage, no counters, is untapped, unattached and summoning-sick -/
+theorem new_object (g : Game) (hv : Valid12 g) (y : GO) (hi : y.p.id = g.fresh) :
+    (∀ o z, y ∈ (moveTo g o z).objs → NewObj y.p) ∧
+    (∀ t z, y ∈ (moveBf g t z).objs → NewObj y.p) ∧
+    (∀ t z, y ∈ (moveStackObj g t z).objs → NewObj y.p) ∧
+    (∀ o, y ∈ (toStack g o).objs → NewObj y.p) ∧
+    (∀ o, y ∈ (Gm.toBf g o).objs → NewObj y.p) ∧
+    (∀ q z, y ∈ (moveFirst q z g).objs → NewObj y.p) ∧
+    (∀ ap, y ∈ (drawG ap g).objs → NewObj y.p) :=
+  ⟨fun o z h => new_moveTo g o z hv y h hi, fun t z h => new_moveBf g t z hv y h hi,
+   fun t z h => new_moveStackObj g t z hv y h hi, fun o h => new_toStack g o hv y h hi,
+   fun o h => new_toBf g o hv y h hi, fun q z h => new_moveFirst q z g hv y h hi,
+   fun ap h => new_drawG ap g hv y h hi⟩
+
 end CR.CardTypes

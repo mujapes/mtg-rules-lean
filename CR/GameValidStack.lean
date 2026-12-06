@@ -47,7 +47,7 @@ theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g
   intro x hx hs
   simp only [List.mem_cons] at hx
   rcases hx with rfl | hx
-  · exact ⟨{ o with zone := .stack, p := { o.p with id := s.g.fresh, ctrl := holderOf o } }, by simp [toStack], rfl, rfl⟩
+  · exact ⟨{ o with zone := .stack, p := ({ o.p with id := s.g.fresh, ctrl := holderOf o }).reborn }, by simp [toStack], rfl, rfl⟩
   · obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
     refine ⟨y, ?_, hid, hyz⟩
     show y ∈ (toStack s.g o).objs
@@ -665,7 +665,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, p := (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).setF SB.Flag.sick).printed }],
+               [{ o with zone := z, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn }],
              fresh := g.fresh + 1,
              evs := g.evs ++ [.zone t g.fresh .stack z] }
 
@@ -1791,7 +1791,7 @@ theorem replaced_game_ok (R : Rules) (f : Nat → Zone → Zone) (ctr cpy dest t
 /-- 614.6 on SBA deaths: a dying permanent goes where its replacement says (exile, hand,
 library), otherwise to the graveyard; it never stays on the battlefield or reaches the stack -/
 theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) :
-    Gm.act V o = some { o with zone := deathZ o.dz, p := { o.p with attached := none, ctrl := o.owner } } := by
+    Gm.act V o = some { o with zone := deathZ o.dz, p := ({ o.p with ctrl := o.owner }).reborn } := by
   simp [Gm.act, hb, hd]
 
 theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) :
