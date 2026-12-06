@@ -233,10 +233,28 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     ps := { s := s, active := p.active, holder := p.active,
             passes := 0, stepDone := noPrio p.step && !act } }
 
-/-- one accepted input: the move, then (117.5) SBAs and triggers before anyone gets priority -/
+/-- 603.2/603.3a: the events a move produced (outside SBA rounds, whose triggers the window collects
+itself) trigger abilities; leaves-the-battlefield abilities look back to the state before the move -/
+def trigC (abil : GO → List GPat) (pre : Game) (cc : CC) : CC :=
+  let nw := collect abil pre cc.c.ps.s.g (cc.c.ps.s.g.evs.drop pre.evs.length)
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with pend := cc.c.ps.s.pend ++ nw } } } }
+
+theorem trigC_g (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.g = cc.c.ps.s.g := rfl
+theorem trigC_pt (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl
+
+theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (trigC abil pre cc).c ∧ Valid₆ (trigC abil pre cc).c.ps.s := by
+  refine ⟨⟨h.1, ⟨h.2.1.1, h.2.1.2.1, ?_⟩, h.2.2⟩, h6⟩
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact h.2.1.2.2 w hw
+  · exact collect_not_spell _ _ _ _ w hw
+
+/-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
-  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X (m.apply R ctr cpy dest tgt legal X cc)
+  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+    (trigC R.abil cc.c.ps.s.g (m.apply R ctr cpy dest tgt legal X cc))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/
@@ -648,7 +666,8 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), FCOK { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := fun R' tg' m =>
     have r := cmove_ok R' ctr cpy dest tg' legal X m s.cc h.1 h.2.1
-    have r2 := cmove_ok R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ r.1 r.2
+    have rt := trigC_ok R'.abil s.cc.c.ps.s.g _ r.1 r.2
+    have r2 := cmove_ok R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ rt.1 rt.2
     ⟨r2.1, r2.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only
   split

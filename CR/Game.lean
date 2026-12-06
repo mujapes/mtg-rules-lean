@@ -36,6 +36,7 @@ structure Game where
   teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?)
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
+  sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
@@ -97,7 +98,7 @@ def run (V : G) : Nat → List GO → List GO × List Event × Nat
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := g.pls.map (fun p => if loses p then { p with lost := true } else p), objs := r.1, fresh := r.2.2, evs := g.evs ++ r.2.1 }   -- every other field (effects, phasing, face-down, choices) is kept
+    { g with pls := g.pls.map (fun p => if loses p then { p with lost := true } else p), objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 }   -- every other field (effects, phasing, face-down, choices) is kept
   else g
 
 /-! ## measure -/
