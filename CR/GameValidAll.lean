@@ -156,6 +156,28 @@ inductive FIn where
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
+/-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
+replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
+def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
+  if p.step = .draw then
+    window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
+  else { s with g := enter p s.g }
+
+theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by
+  unfold entW; split
+  · exact cmove_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) X
+      (.draw p.active) { c := c } h h6
+  · exact enter_ok p c h h6
+
+def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
+  let p := if fs.pos.step = .cleanup && fs.again then fs.pos else advance R.table.n attacked fs.pos
+  let s := entW R X p fs.ps.s
+  let act := p.step = .cleanup && cleanupActs s
+  { pos := p, again := act,
+    ps := { s := s, active := p.active, holder := p.active,
+            passes := 0, stepDone := noPrio p.step && !act } }
+
 /-- one accepted input: the move, then (117.5) SBAs and triggers before anyone gets priority -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
@@ -196,7 +218,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
   let dp := (ap + 1) % R.table.n
   let cm := fun (m : CMove) => { s with cc := fcAct R ctr cpy dest tgt legal X ap m s.cc }
   if s.cc.c.ps.stepDone then
-    let f := advStep R.table.n a (fsOf s)
+    let f := advStepX R X a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } } }
@@ -220,11 +242,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     ⟨r2.1, r2.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   unfold fcstep; dsimp only
   split
-  · have e := enter_ok
+  · have e := entW_ok R X
       (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos) s.cc.c h.1 h.2.1
-    have e' : Inv { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } ∧
-        Valid₆ ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS).ps.s := by
-      unfold advStep; dsimp only; exact e
+    have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } ∧
+        Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS).ps.s := by
+      unfold advStepX; dsimp only; exact e
     have e2 := settleC_ok R _ e'.1 e'.2
     exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
@@ -263,9 +285,9 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       split
       · exact h.2
       · exact advance_active_lt _ hn _ _ h.2
-    have h1 : PrioOK R.table.n { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } := by
-      unfold advStep; dsimp only; exact ⟨hp, hp, hn⟩
-    exact ⟨settleC_prio R _ h1, by unfold advStep; dsimp only; exact hp⟩
+    have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } := by
+      unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
+    exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -387,10 +409,10 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     fun m _ => fcAct_settled R ctr cpy dest tgt legal X s.pos.active m s.cc
   unfold fcstep; dsimp only
   split
-  · show (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.stepDone = false →
-      Gm.applies (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.s.g = false ∧
-      (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.s.pend = []
-    generalize ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS) = c
+  · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
+      Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g = false ∧
+      (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pend = []
+    generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
     intro hd
     by_cases hc : c.ps.stepDone = true
     · simp [settleC, hc] at hd
@@ -409,5 +431,13 @@ theorem fcrun_settled (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : 
     Settled s → Settled (fcrun R ctr cpy dest tgt legal X a is s)
   | [], _, h => h
   | i :: is, s, h => fcrun_settled R ctr cpy dest tgt legal X a is _ (fcstep_settled R ctr cpy dest tgt legal X a s i h)
+
+
+/-- THEOREM (504.1, 614.11): in the turn flow the draw step's draw is replaced when a draw
+replacement applies — the replacement's effect happens instead of the draw -/
+theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : EffI)
+    (hp : p.step = .draw) (he : X.drawR s.g p.active = some e) :
+    entW R X p s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
+  simp [entW, hp, drawC, he]
 
 end CR.GameValidAll
