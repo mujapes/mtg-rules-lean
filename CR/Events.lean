@@ -25,8 +25,8 @@ inductive Event where
   | lifeChg (p : Nat) (d : Int)               -- 119.3 (d ≠ 0)
   | tap     (o : Nat) (on : Bool)             -- 701.26
   | ctr     (o : Nat) (d : Int)               -- 122.1 (d ≠ 0)
-  | target  (sid tgt ctl : Nat)               -- 115.10: stack object `sid` (controlled by `ctl`) targets `tgt`
-  | targetPl (sid pl ctl : Nat)               -- 115.10: stack object `sid` (controlled by `ctl`) targets player `pl`
+  | target  (sid tgt ctl ix : Nat)            -- 115.10: stack entry (sid, ix) (controlled by `ctl`) targets object `tgt`
+  | targetPl (sid pl ctl ix : Nat)            -- 115.10: stack entry (sid, ix) (controlled by `ctl`) targets player `pl`
   | created (o : Nat)                         -- 111.1/701.7a: a token is created on the battlefield
   | cast    (sid name ctl : Nat)              -- 601.2i: spell `sid` (card `name`) cast by `ctl`
   | begin   (st ap : Nat)                     -- 603.2b: a step or phase begins (step code, active player)

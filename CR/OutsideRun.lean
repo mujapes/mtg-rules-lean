@@ -125,7 +125,9 @@ theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt lega
   unfold effT; split
   · split
     · or_rfl
-    · exact leaveStack_or _ _ _
+    · split
+      · exact leaveStack_or _ _ _
+      · or_rfl
   split
   · exact (auraRes_or _ _ _ _).after (effF_or _ dest x s)
   · split <;> or_rfl
@@ -238,7 +240,7 @@ theorem landC_or (R : Rules) (c : CS) (pl i : Nat) : OR c.ps.s (landC R c pl i).
 theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     OR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), OR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) (cmove_or R' X ctr cpy dest tg' legal m s.cc)))
+    fun R' tg' m => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) ((cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) (cmove_or R' X ctr cpy dest tg' legal m s.cc))))))
   unfold fcstep; dsimp only
   split
   · split

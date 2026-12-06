@@ -147,11 +147,23 @@ theorem paid_isWard (sid a : Nat) : isWard (a, wardRaw sid (wardN - 1)) = true :
 theorem paid_sid (sid a : Nat) : wardSid (a, wardRaw sid (wardN - 1)) = sid := by
   simp only [wardSid, wardRaw, wardN]; omega
 
-/-- THEOREM (702.21a): when a permanent with ward k (live kwP6) becomes the target of a spell or
-ability sid controlled by an opponent, a ward trigger for sid with cost k is collected -/
-theorem ward_fires (abil) (pre post : Game) (sid c : Nat) (o : GO) (k : Nat)
+/-- the entry code names the entry: ability indices below wardM decode exactly -/
+theorem ecode_tgt (y : Nat × Nat) (hy : y.2 < wardM) (k a : Nat) : wardTgt (a, wardKey (ecode y) k) = y := by
+  unfold wardTgt; rw [wardKey_sid]
+  have hm : min y.2 (wardM - 1) = y.2 := Nat.min_eq_left (by omega)
+  have hpos : 0 < wardM := by simp [wardM, wardN]
+  unfold ecode; rw [hm]
+  ext
+  · show (y.1 * wardM + y.2) / wardM = y.1
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hy, Nat.zero_add]
+  · show (y.1 * wardM + y.2) % wardM = y.2
+    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hy]
+
+/-- THEOREM (702.21a): when a permanent with ward k (live kwP6) becomes the target of stack entry
+(sid, ix) controlled by an opponent, a ward trigger naming that entry with cost k is collected -/
+theorem ward_fires (abil) (pre post : Game) (sid c ix : Nat) (o : GO) (k : Nat)
     (ho : o ∈ post.objs) (hb : onBf o = true) (hc : c ≠ o.p.ctrl) (hk : k ∈ wardCosts post o) :
-    ⟨o.p.ctrl, (o.p.id, wardKey sid k)⟩ ∈ fires abil pre post (.target sid o.p.id c) := by
+    ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ ∈ fires abil pre post (.target sid o.p.id c ix) := by
   unfold fires
   refine List.mem_append_right _ ?_
   simp only [lookIn, looksBack, Bool.false_eq_true, ite_false, wardFires]
@@ -160,12 +172,32 @@ theorem ward_fires (abil) (pre post : Game) (sid c : Nat) (o : GO) (k : Nat)
   simp only [hb, beq_self_eq_true, this, Bool.and_self, ite_true]
   exact List.mem_map.mpr ⟨k, hk, rfl⟩
 
-/-- THEOREM (702.21a): an unpaid ward trigger resolving counters the spell/ability it names -/
+/-- THEOREM (701.6a + 702.21a): an unpaid ward trigger naming a spell counters it (card to graveyard) -/
 theorem ward_unpaid_counters (tbl dest tgt legal) (s : WG) (a sid k : Nat) :
-    effT tbl dest tgt legal (a, wardKey sid k) s = counterWG s sid := by
-  have h1 := wardKey_isWard sid k a
-  have h2 : (wardCostOf (a, wardKey sid k) == wardN - 1) = false := by simpa using wardKey_unpaid sid k a
-  simp only [effT, h1, h2, ite_true, Bool.false_eq_true, ite_false, wardKey_sid]
+    effT tbl dest tgt legal (a, wardKey (ecode (sid, 0)) k) s = counterWG s sid := by
+  have h1 := wardKey_isWard (ecode (sid, 0)) k a
+  have h2 : (wardCostOf (a, wardKey (ecode (sid, 0)) k) == wardN - 1) = false := by simpa using wardKey_unpaid _ k a
+  have h3 := ecode_tgt (sid, 0) (by simp [wardM, wardN]) k a
+  simp only [effT, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, isSpell, beq_self_eq_true]
+
+/-- THEOREM (701.6a + 702.21a): an unpaid ward trigger naming an ability (index ix > 0, below
+wardM) counters it: exactly one copy of that entry leaves the stack, everything else stays -/
+theorem ward_unpaid_counters_ability (tbl dest tgt legal) (s : WG) (a src ix k : Nat) (h0 : ix ≠ 0) (hix : ix < wardM) :
+    effT tbl dest tgt legal (a, wardKey (ecode (src, ix)) k) s = { s with stack := s.stack.erase (src, ix) } := by
+  have h1 := wardKey_isWard (ecode (src, ix)) k a
+  have h2 : (wardCostOf (a, wardKey (ecode (src, ix)) k) == wardN - 1) = false := by simpa using wardKey_unpaid _ k a
+  have h3 := ecode_tgt (src, ix) hix k a
+  have h4 : isSpell (src, ix) = false := by simp [isSpell, h0]
+  simp only [effT, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, h4]
+
+/-- the countered ability's entry is removed once (identical entries are interchangeable) -/
+theorem ward_ability_count (tbl dest tgt legal) (s : WG) (a src ix k : Nat) (h0 : ix ≠ 0) (hix : ix < wardM)
+    (hin : (src, ix) ∈ s.stack) :
+    (effT tbl dest tgt legal (a, wardKey (ecode (src, ix)) k) s).stack.count (src, ix) + 1 = s.stack.count (src, ix) := by
+  rw [ward_unpaid_counters_ability tbl dest tgt legal s a src ix k h0 hix]
+  simp only [List.count_erase_self]
+  have := List.count_pos_iff.mpr hin
+  omega
 
 /-- THEOREM (702.21a): a paid ward trigger resolves doing nothing -/
 theorem ward_paid_nothing (tbl dest tgt legal) (s : WG) (a sid : Nat) :
@@ -178,11 +210,11 @@ part, exactly that mana and that life are paid and the trigger becomes paid; obj
 theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (pm : Mana)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < R.table.n) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
-    (hl : ((wardCostML x).2 : Int) ≤ lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSid x)).getD 0))
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSid x)).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = some pm) :
-    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSid x)).getD 0) pm ∧
+    (hl : ((wardCostML x).2 : Int) ≤ lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0))
+    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = some pm) :
+    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest ∧
-      (wardPay R c).ps.s.g = lifeG c.ps.s.g ((ctlOf c.ps.s.g (wardSid x)).getD 0) (wardCostML x).2 := by
+      (wardPay R c).ps.s.g = lifeG c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) (wardCostML x).2 := by
   have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
   unfold wardPay
   simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hl, decide_true, hp]
@@ -196,7 +228,7 @@ theorem ward_no_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × N
 
 theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest)
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSid x)).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = none) :
+    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = none) :
     wardPay R c = c := by
   unfold wardPay; simp only [hst]; split
   · split
@@ -207,7 +239,7 @@ theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat ×
 /-- THEOREM (119.4 + 702.21a "Ward—Pay N life"): with less life than N the ward cost can't be paid -/
 theorem ward_life_short (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest)
-    (hl : lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSid x)).getD 0) < ((wardCostML x).2 : Int)) :
+    (hl : lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) < ((wardCostML x).2 : Int)) :
     wardPay R c = c := by
   unfold wardPay; simp only [hst]; split
   · rw [if_neg (by simp only [decide_eq_true_eq]; omega)]

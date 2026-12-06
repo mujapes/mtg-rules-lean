@@ -92,11 +92,11 @@ theorem wardCosts_iff (g : Game) (o : GO) (c : Nat) :
 controls -/
 def wardPat6 (g : Game) : GPat := fun o e =>
   match e with
-  | .target _ t c => o.p.id == t && !(wardCosts g o).isEmpty && c != o.p.ctrl
+  | .target _ t c _ => o.p.id == t && !(wardCosts g o).isEmpty && c != o.p.ctrl
   | _ => false
 
-theorem ward6_triggers (g : Game) (o : GO) (s c k : Nat) (hw : k ∈ wardCosts g o) (hc : c ≠ o.p.ctrl) :
-    wardPat6 g o (.target s o.p.id c) = true := by
+theorem ward6_triggers (g : Game) (o : GO) (s c k ix : Nat) (hw : k ∈ wardCosts g o) (hc : c ≠ o.p.ctrl) :
+    wardPat6 g o (.target s o.p.id c ix) = true := by
   have : (wardCosts g o).isEmpty = false := by
     cases h : wardCosts g o with
     | nil => rw [h] at hw; cases hw

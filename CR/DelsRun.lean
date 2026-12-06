@@ -112,7 +112,9 @@ theorem effT_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT tbl dest tgt lega
   unfold effT; split
   · split
     · dr_rfl
-    · exact leaveStack_dr _ _ _
+    · split
+      · exact leaveStack_dr _ _ _
+      · dr_rfl
   split
   · exact (auraRes_dr _ _ _ _).after (effF_dr _ dest x s)
   · split <;> dr_rfl
@@ -224,7 +226,7 @@ theorem landC_dr (R : Rules) (c : CS) (pl i : Nat) : DR c.ps.s (landC R c pl i).
 theorem fcstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     DR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), DR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m => (cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) (cmove_dr R' X ctr cpy dest tg' legal m s.cc)))
+    fun R' tg' m => (cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) ((cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) (cmove_dr R' X ctr cpy dest tg' legal m s.cc))))))
   unfold fcstep; dsimp only
   split
   · split

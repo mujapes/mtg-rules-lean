@@ -161,6 +161,8 @@ structure WG where
   tyS   : TyStable tyOf ty pt := by exact tyNone_stable _
   dels  : List DT := []   -- 603.7: delayed triggered abilities waiting for their event (each with its own uid)
   dfresh : Nat := 0       -- next delayed-trigger uid
+  plog  : List (Waiting (Nat × Nat)) := []   -- 603.3d: every triggered ability put on the stack, in order
+  ann   : Nat := 0        -- 603.3d/115.10: how many of plog have announced their targets
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=
@@ -215,7 +217,7 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   pend := fun s => chosen s.g s.pend
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
-  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [] }
+  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [], plog := s.plog ++ s.pend }
   pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun s _ h => by show applies (lay s.tyOf s.ty s.pt (lay s.tyOf s.ty s.pt s.g)) = false; rw [lay_idem _ _ _ s.tyS s.ptIdem]; exact h
 

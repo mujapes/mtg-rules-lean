@@ -414,7 +414,9 @@ theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK 
   unfold effT; split
   · split
     · exact h
-    · exact leaveStack_seats _ _ _ h
+    · split
+      · exact leaveStack_seats _ _ _ h
+      · exact h
   split
   · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x s h
     rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
@@ -628,7 +630,7 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), RulesOK n R' → Seats n (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.g := fun R' tg' m hR' =>
-    cmove_seats R' hR' X hX ctr cpy dest tg' legal _ _ (cmove_seats R' hR' X hX ctr cpy dest tg' legal m s.cc h)
+    cmove_seats R' hR' X hX ctr cpy dest tg' legal _ _ (cmove_seats R' hR' X hX ctr cpy dest tg' legal _ _ (cmove_seats R' hR' X hX ctr cpy dest tg' legal m s.cc h))
   have hRC : RulesOK n (rulesC s R) := rulesC_ok s R hR
   unfold fcstep; dsimp only
   split

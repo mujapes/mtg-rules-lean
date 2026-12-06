@@ -1515,7 +1515,9 @@ theorem auraRes_pt (ts ok x) (s : WG) : (auraRes ts ok x s).pt = s.pt := by
 def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
-  if isWard x then (if wardCostOf x == wardN - 1 then s else counterWG s (wardSid x)) else
+  -- 701.6a: countering a spell moves its card to the graveyard; countering an ability removes its entry
+  if isWard x then (if wardCostOf x == wardN - 1 then s else
+    if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else { s with stack := s.stack.erase (wardTgt x) }) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
   if (tgt x).isEmpty || (tgt x).any (legal s.g) then auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) else
@@ -1540,7 +1542,9 @@ theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt l
   unfold effT; split
   · split
     · exact h
-    · exact counter_inv _ _ h.1 h.2
+    · split
+      · exact counter_inv _ _ h.1 h.2
+      · exact ⟨h.1, ⟨fun y hy hs => h.2.1 y (List.mem_of_mem_erase hy) hs, h.2.2.1, h.2.2.2⟩⟩
   split
   · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
   · split
@@ -1557,7 +1561,14 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     rw [if_neg (by simp [hs])] at hp
     split
     · exact (v6_iff _).2 hp
-    · exact (v6_iff _).2 (leave_v6x none _ _ _ (by decide) hp)
+    · split
+      · exact (v6_iff _).2 (leave_v6x none _ _ _ (by decide) hp)
+      · rename_i hy
+        apply (v6_iff _).2
+        intro o ho hz hne
+        have hm := hp o ho hz hne
+        refine (List.mem_erase_of_ne ?_).mpr hm
+        intro e; rw [← e] at hy; simp [isSpell] at hy
   split
   · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
   · split
@@ -1585,7 +1596,7 @@ def wardPay (R : Rules) (c : CS) : CS :=
   match c.ps.s.stack with
   | x :: rest =>
     if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
-      let pl := (ctlOf c.ps.s.g (wardSid x)).getD 0
+      let pl := (ctlOf c.ps.s.g (wardTgt x).1).getD 0
       -- 119.4: life can be paid only up to the life total
       if decide (((wardCostML x).2 : Int) ≤ lifeAt c.ps.s.g pl) then
         match pay (c.pools.getD pl {}) ⟨{}, (wardCostML x).1⟩ with

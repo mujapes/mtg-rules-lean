@@ -23,8 +23,8 @@ def lookIn (pre post : Game) (e : Event) : Game := if looksBack e then pre else 
 spell or ability sid an opponent controls (115.10 event), each ward instance triggers -/
 def wardFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   match e with
-  | .target sid t c => g.objs.flatMap fun o =>
-      if onBf o && o.p.id == t && c != o.p.ctrl then (wardCosts g o).map fun k => ⟨o.p.ctrl, (o.p.id, wardKey sid k)⟩ else []
+  | .target sid t c ix => g.objs.flatMap fun o =>
+      if onBf o && o.p.id == t && c != o.p.ctrl then (wardCosts g o).map fun k => ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ else []
   | _ => []
 
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/

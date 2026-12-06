@@ -56,7 +56,9 @@ theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
 
 theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt := by
   unfold effT; split
-  · split <;> rfl
+  · split
+    · rfl
+    · split <;> rfl
   split
   · rw [auraRes_pt]; exact effF_pt _ dest x s
   · split <;> rfl
@@ -167,7 +169,7 @@ theorem landC_pt (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.pt = 
 theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.pt = s.cc.c.ps.s.pt :=
-    fun R' tg' m => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m s.cc)
+    fun R' tg' m => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans ((cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m s.cc))
   unfold fcstep; dsimp only
   split
   · split

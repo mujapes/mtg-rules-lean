@@ -329,10 +329,10 @@ theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
       exact dfire_not_spell d _ w hd
 
-/-- 115.10: the becomes-target event of stack object sid (controlled by ctl) for one chosen target -/
-def tgtEv (sid ctl : Nat) : Tgt → Event
-  | .obj i => .target sid i ctl
-  | .pl p => .targetPl sid p ctl
+/-- 115.10: the becomes-target event of stack entry x (controlled by ctl) for one chosen target -/
+def tgtEv (x : Nat × Nat) (ctl : Nat) : Tgt → Event
+  | .obj i => .target x.1 i ctl x.2
+  | .pl p => .targetPl x.1 p ctl x.2
 
 /-- 601.2c/602.2b: moves that put a spell or activated ability on the stack with its targets -/
 def putsTgt : CMove → Bool
@@ -346,7 +346,7 @@ any other outcome emits nothing -/
 def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List Event :=
   if putsTgt m then
     match post.c.ps.s.stack with
-    | x :: rest => if rest = pre.c.ps.s.stack then (tgt x).map (tgtEv x.1 pre.c.ps.holder) else []
+    | x :: rest => if rest = pre.c.ps.s.stack then (tgt x).map (tgtEv x pre.c.ps.holder) else []
     | [] => []
   else []
 
@@ -358,12 +358,41 @@ theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
   ⟨setGame_inv _ cc.c h rfl rfl rfl, v6_of_back cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
 
+/-- 603.3d + 115.10: the becomes-target events of triggered abilities put on the stack since the
+last announcement (plog after ann), each with its controller -/
+def annEvs (tgt : (Nat × Nat) → List Tgt) (s : WG) : List Event :=
+  (s.plog.drop s.ann).flatMap fun w => (tgt w.ab).map (tgtEv w.ab w.ctrl)
+
+/-- announce them: the events join the game, and everything logged is now announced -/
+def annW (tgt : (Nat × Nat) → List Tgt) (cc : CC) : CC :=
+  let c := withEvs cc (annEvs tgt cc.c.ps.s)
+  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length } } } }
+
+theorem annW_ok (tgt) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (annW tgt cc).c ∧ Valid₆ (annW tgt cc).c.ps.s :=
+  withEvs_ok cc _ h h6
+
+/-- one trigger round: collect what the events since `pre` triggered, then (117.5) SBAs and triggers -/
+def fcRound (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (pre cc : CC) : CC :=
+  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X (trigC R.abil pre.c.ps.s.g cc)
+
+theorem fcRound_ok (R ctr cpy dest tgt legal X ap) (pre cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (fcRound R ctr cpy dest tgt legal X ap pre cc).c ∧ Valid₆ (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s :=
+  have rt := trigC_ok R.abil pre.c.ps.s.g cc h h6
+  cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n ap)) _ rt.1 rt.2
+
+/-- 603.3d: the triggered abilities the window just put on the stack announce their targets, and
+what that triggers (ward) is collected and put on the stack in a second round -/
+def fcAgain (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (cc : CC) : CC :=
+  fcRound R ctr cpy dest tgt legal X ap cc (annW tgt cc)
+
 /-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
-  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-    (trigC R.abil cc.c.ps.s.g (withEvs (m.apply R ctr cpy dest tgt legal X cc)
-      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+  fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
+    (annW tgt (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc)))))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/
@@ -776,9 +805,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   have hcm : ∀ (R' : Rules) tg' (m : CMove), FCOK { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := fun R' tg' m =>
     have r := cmove_ok R' ctr cpy dest tg' legal X m s.cc h.1 h.2.1
     have rw := withEvs_ok _ (tgtEvs tg' m s.cc (m.apply R' ctr cpy dest tg' legal X s.cc)) r.1 r.2
-    have rt := trigC_ok R'.abil s.cc.c.ps.s.g _ rw.1 rw.2
-    have r2 := cmove_ok R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ rt.1 rt.2
-    ⟨r2.1, r2.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
+    have ra := annW_ok tg' _ rw.1 rw.2
+    have r2 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active s.cc _ ra.1 ra.2
+    have ra2 := annW_ok tg' _ r2.1 r2.2
+    have r3 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active _ _ ra2.1 ra2.2
+    ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only
   split
   · split
@@ -872,7 +903,8 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       FCPrio R.table.n { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := by
     intro R' tg' m hT
     have h1 : PrioOK R'.table.n s.cc.c := by rw [hT]; exact h.1
-    have := cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ (cmove_prio R' ctr cpy dest tg' legal X m s.cc h1)
+    have := cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _
+      (cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ (cmove_prio R' ctr cpy dest tg' legal X m s.cc h1))
     rw [hT] at this; exact ⟨this, h.2⟩
   unfold fcstep; dsimp only
   split

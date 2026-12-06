@@ -167,9 +167,15 @@ ability index (an object has fewer than wardN printed abilities; costs below war
 def wardN : Nat := 1024
 def wardRaw (sid k : Nat) : Nat := 2 * (wardN + sid * wardN + k) + 2
 def wardKey (sid k : Nat) : Nat := wardRaw sid (min k (wardN - 2))
+/-- 701.6a/702.21a: a stack entry (id, index) as one number, so a ward trigger names the exact
+spell or ability (ability indices below wardM; identical entries are interchangeable) -/
+def wardM : Nat := 4 * wardN
+def ecode (y : Nat × Nat) : Nat := y.1 * wardM + min y.2 (wardM - 1)
 def isWard (x : Nat × Nat) : Bool := x.2 % 2 == 0 && 2 * wardN + 2 ≤ x.2
 def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
 def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
+/-- the stack entry a ward trigger counters -/
+def wardTgt (x : Nat × Nat) : Nat × Nat := (wardSid x / wardM, wardSid x % wardM)
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i

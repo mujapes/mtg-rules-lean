@@ -110,12 +110,12 @@ def addEv (t : TS) (e : Event) : TS :=
 def castTE (cost : Nat → Cost) (sorc : Nat → Bool) (legalT : Game → Nat → Bool) (m : Bool)
     (t : TS) (pl i tgt : Nat) : TS :=
   let t' := castT cost sorc legalT m t pl i tgt
-  if t'.tg.length = t.tg.length then t' else addEv t' (.target t.c.ps.s.g.fresh tgt pl)
+  if t'.tg.length = t.tg.length then t' else addEv t' (.target t.c.ps.s.g.fresh tgt pl 0)
 
 /-- every cast that happened leaves a target event naming the caster -/
 theorem castTE_event (cost sorc legalT m) (t : TS) (pl i tgt : Nat)
     (h : (castT cost sorc legalT m t pl i tgt).tg.length ≠ t.tg.length) :
-    Event.target t.c.ps.s.g.fresh tgt pl ∈ (castTE cost sorc legalT m t pl i tgt).c.ps.s.g.evs := by
+    Event.target t.c.ps.s.g.fresh tgt pl 0 ∈ (castTE cost sorc legalT m t pl i tgt).c.ps.s.g.evs := by
   simp [castTE, h, addEv]
 
 /-- a refused cast emits nothing -/
@@ -127,14 +127,14 @@ theorem castTE_refused (cost sorc legalT m) (t : TS) (pl i tgt : Nat)
 /-- 702.21a: ward triggers when the object becomes the target of something an opponent controls. -/
 def wardPat (ward : Nat → Bool) : GPat := fun o e =>
   match e with
-  | .target _ t c => o.p.id == t && ward o.p.id && c != o.p.ctrl
+  | .target _ t c _ => o.p.id == t && ward o.p.id && c != o.p.ctrl
   | _ => false
 
-theorem ward_triggers (ward : Nat → Bool) (o : GO) (s c : Nat) (hw : ward o.p.id = true) (hc : c ≠ o.p.ctrl) :
-    wardPat ward o (.target s o.p.id c) = true := by simp [wardPat, hw, hc]
+theorem ward_triggers (ward : Nat → Bool) (o : GO) (s c : Nat) (ix : Nat) (hw : ward o.p.id = true) (hc : c ≠ o.p.ctrl) :
+    wardPat ward o (.target s o.p.id c ix) = true := by simp [wardPat, hw, hc]
 
-theorem ward_own_quiet (ward : Nat → Bool) (o : GO) (s : Nat) :
-    wardPat ward o (.target s o.p.id o.p.ctrl) = false := by simp [wardPat]
+theorem ward_own_quiet (ward : Nat → Bool) (o : GO) (s ix : Nat) :
+    wardPat ward o (.target s o.p.id o.p.ctrl ix) = false := by simp [wardPat]
 
 /-! ## 702.16c joined to 704.5m/n: protection makes the SBA remove the attachment -/
 
