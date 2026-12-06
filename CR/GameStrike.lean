@@ -19,9 +19,10 @@ structure FX where
   snapFS : List Nat := []          -- had first strike at step-1 start
   snapDS : List Nat := []          -- had double strike at step-1 start
 
+/-- 510.4/702.7/702.4: first/double strike as layer 6 gives them NOW (kw6: grants, loses-all) -/
 def kwNow (g : Game) (c : Nat) : KW :=
-  match permOf g c with
-  | some p => ⟨p.has SB.Flag.firstStrike, p.has SB.Flag.doubleStrike⟩
+  match g.objs.find? (fun o => o.p.id == c && onBf o) with
+  | some o => ⟨(kw6 g o).testBit SB.Flag.firstStrike, (kw6 g o).testBit SB.Flag.doubleStrike⟩
   | none => ⟨false, false⟩
 
 def kwSnap (x : FX) (c : Nat) : KW := ⟨x.snapFS.contains c, x.snapDS.contains c⟩

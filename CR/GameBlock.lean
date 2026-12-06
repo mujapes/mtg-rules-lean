@@ -18,16 +18,6 @@ structure FB where
   blocks : List (Nat × Nat) := []   -- (blocker id, attacker id)
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
-/-- 701.60c: the designation grants of o as one layer-6 effect, with the object's timestamp -/
-def desEff (o : GO) : List (CEff Nat) :=
-  if o.p.desKw == 0 then [] else [⟨.ability, o.p.ts, 0, (· ||| o.p.desKw)⟩]
-
-/-- 613.1f layer 6 NOW, as the loop reads it: the stored keyword bits (printed + counters) with the
-designation grants and the game's layer-6 effects on o (Game.kweffs) applied in timestamp order (613.7).
-Recomputed at every read, so nothing stale: a later "loses all abilities" removes the grants -/
-def kw6 (g : Game) (o : GO) : Nat :=
-  chars o.p.kw (desEff o ++ (g.kweffs.filter (·.1 == o.p.id)).map (·.2))
-
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
   (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock).map (·.p.id)
 

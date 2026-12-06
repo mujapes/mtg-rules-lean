@@ -58,6 +58,15 @@ structure DT where
   born : Nat
   pat : Event → Bool
 
+/-- 613.1f a layer-6 effect in the game: the object it applies to, the effect on its keyword bits,
+its duration (611.2: same kinds as delayed triggers, DDur; .once counts as no stated end) and
+tag = Game.cleanups when created (an .eot effect ends at the next cleanup, 514.2) -/
+structure KE where
+  id : Nat
+  e : CEff Nat
+  dur : DDur := .game
+  tag : Nat := 0
+
 structure Game where
   objs : List GO
   pls  : List Pl
@@ -75,9 +84,29 @@ structure Game where
   dnew : List DT := []   -- 603.7a: delayed triggers just created by a resolving effect; trigC moves them to WG.dels
   cleanups : Nat := 0     -- 514.2: number of cleanup turn-based actions so far (ends "this turn" delayed triggers)
   drefs : List ((Nat × Nat) × Nat × Zone) := []
-  kweffs : List (Nat × CEff Nat) := []   -- 613.1f layer-6 effects in the game (object id, effect on its keyword bits), e.g. "loses all abilities"   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
+  kweffs : List KE := []   -- 613.1f layer-6 effects in the game, e.g. "loses all abilities" (until end of turn: removed by cleanup)   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
+
+/-- 611.2a/b: a layer-6 effect still applies: "for as long as" holds (eot ones are removed by cleanupG) -/
+def KE.alive (g : Game) (k : KE) : Bool :=
+  match k.dur with
+  | .while c => c g.objs g.pls
+  | _ => true
+
+/-- 701.60c: the designation grants of o (SB.Desig.grants, the one table) as one layer-6 effect,
+with the object's timestamp. THE single definition (layer 6 in GameAbil and the loop's kw6 use it) -/
+def desEff (o : GO) : List (CEff Nat) :=
+  if o.p.desKw == 0 then [] else [⟨.ability, o.p.ts, 0, (· ||| o.p.desKw)⟩]
+
+/-- the layer-6 effects of the game that apply to o now -/
+def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
+  (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map (·.e)
+
+/-- 613.1f layer 6 NOW, as the loop reads it (blocking, combat damage steps): the stored keyword
+bits (printed + counters) with the designation grants and the game's live layer-6 effects on o
+applied in timestamp order (613.7). Recomputed at every read, so nothing goes stale -/
+def kw6 (g : Game) (o : GO) : Nat := chars o.p.kw (desEff o ++ kwEffsOf g o)
 
 /-- 603.7b: a delayed trigger with a stated duration triggers each time -/
 def DT.lasting (d : DT) : Bool := !d.dur.isOnce
