@@ -124,6 +124,11 @@ theorem create_seats {n : Nat} (g : Game) (p : SB.Perm) (hp : p.ctrl < n) (h : S
   · exact h x hx
   · exact ⟨hp, by simpa using hp⟩
 
+theorem onObj_seats_attach {n : Nat} (g : Game) (a t : Nat) (h : Seats n g) : Seats n (attachG g a t) := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  · exact h
+  · intro x hx; exact onObj_seats g a (attachF g t) (fun _ ho => ho) h x hx
+
 theorem setTap_seats {n : Nat} (g : Game) (t : Nat) (on : Bool) (h : Seats n g) : Seats n (setTap g t on) := by
   unfold setTap; split
   · exact h
@@ -221,6 +226,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .first q z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
   | .move t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
   | .tap t on, g, _, h => setTap_seats g t on h
+  | .attach a t, g, _, h => onObj_seats_attach g a t h
   | .control t pl, g, he, h => by
       intro x hx
       refine onObj_seats g t _ ?_ h x hx
@@ -250,6 +256,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .first _ _, _ => trivial
   | .move t z, _ => by unfold EffI.mask; split <;> trivial
   | .tap t on, _ => by unfold EffI.mask; split <;> trivial
+  | .attach a t, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
@@ -345,7 +352,10 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
 theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
     Seats n (effT tbl dest tgt legal x s).g := by
   unfold effT; split
-  · exact effF_seats _ dest (fun y => EffI.mask_seatOK _ _ _ (hT y)) x s h
+  · have h1 := effF_seats (maskTbl tbl tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (hT y)) x s h
+    rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl tbl tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
+    · exact h1
+    · exact onObj_seats_attach _ a t h1
   · split
     · exact leaveStack_seats _ _ _ h
     · exact h

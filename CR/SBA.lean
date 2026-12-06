@@ -124,7 +124,7 @@ def dies (g : G) (o : Perm) : Bool :=
   (o.siege && o.defense == 0 && !o.chapterPending) ||                     -- 704.5v (pending trigger source stays)
   (o.aura && (match o.attached with                                       -- 704.5m
     | none => true
-    | some t => !o.attachOK || !(g.bf.any fun x => x.id == t)))
+    | some t => t == o.id || !o.attachOK || !(g.bf.any fun x => x.id == t)))   -- 303.4d: not itself
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 
@@ -139,7 +139,7 @@ def present (g : G) (t : Nat) : Bool := g.bf.any fun x => x.id == t
 def unatt (g : G) (o : Perm) : Bool :=
   !o.aura && (match o.attached with
     | none => false
-    | some t => !o.attachOK || o.creatureOrBattle || !present g t)
+    | some t => t == o.id || !o.attachOK || o.creatureOrBattle || !present g t)   -- 301.5c: not itself
 
 /-- 704.5r: more counters of the limited kind than its limit -/
 def over (o : Perm) : Bool := match o.cap with | some n => decide (n < o.capped) | none => false

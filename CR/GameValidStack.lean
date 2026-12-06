@@ -187,6 +187,10 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
         · apply keeps_of_map
           unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
           simp only [Function.comp]; split <;> rfl
+  | .attach a t, g, _ => by
+      simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t))
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
@@ -291,6 +295,10 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         · exact h
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .attach a t, g, h => by
+      simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact h
+      · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .under e pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
   | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
@@ -839,7 +847,7 @@ theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
 /-- 704.5m: on a settled board every Aura is attached, legally, to a permanent that exists -/
 theorem settled_auras (g : Game) (h : Gm.applies g = false) :
     ∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
-      ∃ x ∈ (bfView g).bf, x.id = t := by
+      (∃ x ∈ (bfView g).bf, x.id = t) ∧ t ≠ o.id := by
   intro o ho ha
   have hd : SB.dies (bfView g) o = false := by
     simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
@@ -852,7 +860,7 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
   | some t =>
     intro hm
     simp only [Bool.or_eq_false_iff, Bool.not_eq_false', List.any_eq_true, beq_iff_eq] at hm
-    exact ⟨t, rfl, hm.1, hm.2⟩
+    exact ⟨t, rfl, hm.1.2, hm.2, by simpa using hm.1.1⟩
 
 /-- 704.5f/g: on a settled board no creature has toughness ≤ 0 -/
 theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, o.isCreature = true → 0 < o.tough := by
@@ -990,6 +998,10 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
         · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
         · apply keeps_of_map
           exact (onObj_ids g t (fun x => { x with p := { x.p with tapped := on } }) (fun _ => ⟨rfl, rfl⟩)).symm
+  | .attach a t, g => by
+      simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_of_map _ _ (onObj_ids g a _ (attachF_id g t)).symm
   | .control t pl, g => by
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
@@ -1225,10 +1237,67 @@ theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
 
 /-! ## 608.2b targets: a spell whose target became illegal does nothing and goes to the graveyard -/
 
+/-! ## 303.4a/608.3: a resolving Aura spell enters attached to its (first legal) object target
+
+After the spell has left the stack (effF), the new permanent is the object numbered
+`fresh - 1`; if it is an Aura on the battlefield it is attached (GameAttach.attachG, which
+refuses itself / illegal attaches, 303.4d/j) to the spell's first still-legal object target. -/
+def auraRes (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) : WG :=
+  if isSpell x then
+    match ts.find? ok, findBf s.g (s.g.fresh - 1) with
+    | some (.obj h), some o => if o.p.aura then { s with g := attachG s.g o.p.id h } else s
+    | _, _ => s
+  else s
+
+theorem auraRes_cases (ts ok x) (s : WG) :
+    auraRes ts ok x s = s ∨ ∃ a h, auraRes ts ok x s = { s with g := attachG s.g a h } := by
+  unfold auraRes; split
+  · split
+    · split
+      · exact Or.inr ⟨_, _, rfl⟩
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
+
+theorem attachG_map (g : Game) (a t : Nat) :
+    (attachG g a t).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  exact onObj_ids g a _ (attachF_id g t)
+
+theorem attachG_zt (g : Game) (a t : Nat) : (attachG g a t).objs.map zt = g.objs.map zt := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  exact onObj_zt _ _ _ (fun _ => rfl)
+
+theorem attachG_fresh (g : Game) (a t : Nat) : (attachG g a t).fresh = g.fresh := by
+  rcases attachG_cases g a t with e | e <;> rw [e]; rfl
+
+theorem attachWG_T2 (s : WG) (a t : Nat) (h : T2 s) : T2 { s with g := attachG s.g a t } := by
+  refine ⟨transfer _ _ (attachG_map _ a t) (attachG_fresh _ a t) h.1, ?_, valid5_of_zt _ _ (attachG_zt _ a t) h.2.2.1, h.2.2.2⟩
+  intro y hy hs
+  obtain ⟨o, ho, hi, hz⟩ := h.2.1 y hy hs
+  obtain ⟨o', ho', hi', hz'⟩ := keeps_of_map _ _ (attachG_map s.g a t) o ho hz
+  exact ⟨o', ho', hi'.trans hi, hz'⟩
+
+theorem attachWG_v6 (s : WG) (a t : Nat) (h : Valid₆ s) : Valid₆ { s with g := attachG s.g a t } :=
+  v6_of_back s _ (keeps_of_map _ _ (attachG_map s.g a t).symm) (fun x hx _ => hx) h
+
+theorem auraRes_T2 (ts ok x) (s : WG) (h : T2 s) : T2 (auraRes ts ok x s) := by
+  rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
+  · exact h
+  · exact attachWG_T2 s a t h
+
+theorem auraRes_v6 (ts ok x) (s : WG) (h : Valid₆ s) : Valid₆ (auraRes ts ok x s) := by
+  rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
+  · exact h
+  · exact attachWG_v6 s a t h
+
+theorem auraRes_pt (ts ok x) (s : WG) : (auraRes ts ok x s).pt = s.pt := by
+  rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
+
 def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask)
-  if (tgt x).isEmpty || (tgt x).any (legal s.g) then effF (maskTbl tbl tgt (legal s.g)) dest x s else
+  if (tgt x).isEmpty || (tgt x).any (legal s.g) then auraRes (tgt x) (legal s.g) x (effF (maskTbl tbl tgt (legal s.g)) dest x s) else
     if isSpell x then leaveStack s x.1 .graveyard else s
 
 /-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
@@ -1240,14 +1309,14 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
 
 /-- 608.2b: one legal target left is enough for the spell to resolve -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgt x)
-    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = effF (maskTbl tbl tgt (legal s.g)) dest x s := by
+    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = auraRes (tgt x) (legal s.g) x (effF (maskTbl tbl tgt (legal s.g)) dest x s) := by
   have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp [effT, this]
 
 theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) := by
   intro x s h
   unfold effT; split
-  · exact effF_T2 _ _ x s h
+  · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
   · split
     · exact leave_inv _ _ _ (by decide) h.1 h.2
     · exact h
@@ -1256,7 +1325,7 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) := by
   have hp := pop_v6x s x rest hst h
   unfold effT; split
-  · exact effF_v6 _ _ s x rest hst h
+  · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
   · split
     · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
     · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
@@ -1707,6 +1776,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .token _ => rfl
   | .tap _ _ => rfl
   | .control _ _ => rfl
+  | .attach _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by
       simp only [EffI.replZ, replZ_id e]; congr 1; funext n; exact replZ_id (k n)

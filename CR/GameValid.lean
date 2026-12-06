@@ -3,6 +3,7 @@ import CR.GameActivate
 import CR.GameCards
 import CR.GameCast
 import CR.GameCombatStep
+import CR.GameAttach
 import CR.GameMove
 import CR.GamePass
 import CR.GameSpell
@@ -361,6 +362,7 @@ inductive EffI where
   | move (t : Nat) (z : Zone)                    -- 400.7: (target) card t, in any zone but the stack, to zone z
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
+  | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
@@ -373,6 +375,7 @@ def EffI.run : EffI → Game → Game
   | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && o.p.id == t) z g
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
+  | .attach a t, g => attachG g a t
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
@@ -385,6 +388,11 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
+  | .attach a t, g, h => by
+      show Valid12 (attachG g a t)
+      rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact h
+      · exact onObj_valid g a _ (attachF_id g t) h
   | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)

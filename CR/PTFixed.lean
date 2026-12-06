@@ -56,7 +56,7 @@ theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
 
 theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt := by
   unfold effT; split
-  · exact effF_pt _ dest x s
+  · rw [auraRes_pt]; exact effF_pt _ dest x s
   · split <;> rfl
 
 /-! ## player moves -/
