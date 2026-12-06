@@ -140,7 +140,8 @@ theorem cplay_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) :
 /-! ## the rules' own turn flow (FC) -/
 
 theorem entW_pt (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).pt = s.pt := by
-  unfold entW; split
+  show (entW0 R X p s).pt = s.pt
+  unfold entW0; split
   · exact window_pt R.abil _ _ _
   · split <;> rfl
 

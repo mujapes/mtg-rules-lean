@@ -185,21 +185,42 @@ def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
 
 /-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
 replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
-def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
+def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
   if p.step = .draw then
     window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
   else if p.step = .cleanup && overMax R s.g p.active then s
   else { s with g := enter p s.g }
 
-theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
-    Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by
-  unfold entW; split
+theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv { c with ps := { c.ps with s := entW0 R X p c.ps.s } } ∧ Valid₆ (entW0 R X p c.ps.s) := by
+  unfold entW0; split
   · exact cmove_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) X
       (.draw p.active) { c := c } h h6
   · split
     · exact ⟨h, h6⟩
     · exact enter_ok p c h h6
+
+/-- step code for the 603.2b begin event -/
+def stepCode : Step → Nat
+  | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
+  | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
+
+/-- 603.2b: when a step begins, every "at the beginning of" ability triggers (they wait for the
+next time a player would get priority, 503.1a/117.3) -/
+def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) : WG :=
+  { s with pend := s.pend ++ collect abil s.g s.g [.begin (stepCode p.step) p.active] }
+
+def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG := begT R.abil p (entW0 R X p s)
+
+theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by
+  have e := entW0_ok R X p c h h6
+  refine ⟨⟨e.1.1, ⟨e.1.2.1.1, e.1.2.1.2.1, ?_⟩, e.1.2.2⟩, e.2⟩
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact e.1.2.1.2.2 w hw
+  · exact collect_not_spell _ _ _ _ w hw
 
 /-- 800.4a / 102.1: the next turn goes to the next player in turn order who is still in the game;
 players who have left get no turns (if nobody is left in, the plain next seat) -/
@@ -1074,8 +1095,8 @@ theorem fcrun_settled (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : 
 replacement applies — the replacement's effect happens instead of the draw -/
 theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : EffI)
     (hp : p.step = .draw) (he : X.drawR s.g p.active = some e) :
-    entW R X p s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
-  simp [entW, hp, drawC, he]
+    entW0 R X p s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
+  simp [entW0, hp, drawC, he]
 
 
 /-- THEOREM (305.2): once the player has used every land drop they have this turn, another

@@ -534,7 +534,8 @@ theorem enter_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n
 
 theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (s : WG) (h : Seats n s.g) :
     Seats n (entW R X p s).g := by
-  unfold entW; split
+  show Seats n (entW0 R X p s).g
+  unfold entW0; split
   · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
   · split
     · exact h

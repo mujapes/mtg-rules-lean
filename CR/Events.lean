@@ -28,6 +28,7 @@ inductive Event where
   | target  (sid tgt ctl : Nat)               -- 115.10: stack object `sid` (controlled by `ctl`) targets `tgt`
   | created (o : Nat)                         -- 111.1/701.7a: a token is created on the battlefield
   | cast    (sid name ctl : Nat)              -- 601.2i: spell `sid` (card `name`) cast by `ctl`
+  | begin   (st ap : Nat)                     -- 603.2b: a step or phase begins (step code, active player)
 deriving DecidableEq, Repr
 
 def setLife (g : GS) (p : Nat) (d : Int) : GS :=
