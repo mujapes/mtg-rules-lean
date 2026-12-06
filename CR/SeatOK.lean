@@ -502,13 +502,26 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
     · exact toBf_seats c.ps.s.g _ o hm ⟨rfl, Or.inl rfl⟩ h
     · exact h
 
+theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (g : Game), Seats n g → Seats n (discardTo R pl ids g)
+  | [], _, h => h
+  | i :: is, g, h => by
+    unfold discardTo; simp only [List.foldl_cons]
+    apply discardTo_seats R pl is
+    split
+    · exact EffI.run_seats (disc1 pl i) g trivial h
+    · exact h
+
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   have hcm : ∀ m : CMove, Seats n (fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc).c.ps.s.g := fun m =>
     cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (cmove_seats R hR X hX ctr cpy dest tgt legal m s.cc h)
   unfold fcstep; dsimp only
   split
-  · exact settleC_seats R _ (advStepX_seats R X hX a (fsOf s) h)
+  · split
+    · unfold discStep; split
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discardTo_seats R s.pos.active _ _ h)
+      · exact h
+    · exact settleC_seats R _ (advStepX_seats R X hX a (fsOf s) h)
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -518,6 +531,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (landC_seats R s.cc.c _ _ h)
       · exact h
     · split; exact hcm _; exact h
+    · exact h
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
 theorem fcrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :

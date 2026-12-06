@@ -151,7 +151,11 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     fun m => (cmove_pt R X ctr cpy dest tgt legal _ _).trans (cmove_pt R X ctr cpy dest tgt legal m s.cc)
   unfold fcstep; dsimp only
   split
-  · exact (settleC_pt R _).trans (advStepX_pt R X a (fsOf s))
+  · split
+    · unfold discStep; split
+      · exact cmove_pt R X ctr cpy dest tgt legal _ _
+      · rfl
+    · exact (settleC_pt R _).trans (advStepX_pt R X a (fsOf s))
   · split
     · exact hcm _
     · split; exact hcm _; rfl
@@ -161,6 +165,7 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
       · exact (cmove_pt R X ctr cpy dest tgt legal _ _).trans (landC_pt R s.cc.c _ _)
       · rfl
     · split; exact hcm _; rfl
+    · rfl
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
 theorem fcrun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

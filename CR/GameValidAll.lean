@@ -157,6 +157,7 @@ inductive FIn where
   | fight (asg : List (Nat × Tgt × Nat))
   | land (i : Nat)   -- 305.1: the active player plays land card i
   | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
+  | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -306,6 +307,119 @@ def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
   s.cc.c.ps.s.stack.isEmpty && decide (s.drops < landsAllowed R s.cc.c.ps.s.g s.pos.active) &&
   (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
 
+/-! ## 514.1 cleanup: discard down to maximum hand size (402.2) -/
+
+/-- cards in player pl's hand -/
+def handSize (g : Game) (pl : Nat) : Nat := (g.objs.filter (isZ .hand pl)).length
+
+/-- 402.2: pl has more cards in hand than the maximum hand size in effect now -/
+def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
+  match R.maxHand g pl with
+  | none => false
+  | some m => decide (m < handSize g pl)
+
+/-- 701.9a: pl discards card i from their own hand (a new object in the graveyard, 400.7) -/
+def disc1 (pl i : Nat) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) .graveyard
+
+/-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
+(choices past the maximum, or not in pl's hand, are ignored) -/
+def discardTo (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
+  ids.foldl (fun g i => if overMax R g pl then (disc1 pl i).run g else g) g
+
+/-- 514.1: the cleanup step cannot end while the active player is over maximum hand size -/
+def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && overMax R s.cc.c.ps.s.g s.pos.active
+
+/-- 514.1 + 514.3a: the active player's discard, then SBAs/triggers (117.5); if anything went
+on the stack players get priority and another cleanup step follows -/
+def discStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FIn → FC
+  | .discard ids =>
+    let ap := s.pos.active
+    let c1 : CS := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R ap ids s.cc.c.ps.s.g } } }
+    let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
+    let quiet := cc2.c.ps.s.stack.isEmpty
+    { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
+  | _ => s
+
+def DQ (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g ∧ Valid₆ s
+
+theorem firstTo_cases (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) r, firstTo q z f l = some r →
+    ∀ x ∈ r.1, x ∈ l ∨ (x.zone = z ∧ ∃ o ∈ l, q o = true ∧ x.token = o.token)
+  | [], _, h => by simp [firstTo] at h
+  | o :: os, r, h => by
+    intro x hx
+    unfold firstTo at h
+    split at h
+    · rename_i hq
+      cases h
+      simp only [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact Or.inr ⟨rfl, o, List.mem_cons_self .., hq, rfl⟩
+      · exact Or.inl (List.mem_cons_of_mem _ hx)
+    · cases hd : firstTo q z f os with
+      | none => simp [hd] at h
+      | some r' =>
+        simp [hd] at h; subst h
+        simp only [List.mem_cons] at hx
+        rcases hx with rfl | hx
+        · exact Or.inl (List.mem_cons_self ..)
+        · rcases firstTo_cases q z f os r' hd x hx with h1 | ⟨h1, o', ho', h2, h3⟩
+          · exact Or.inl (List.mem_cons_of_mem _ h1)
+          · exact Or.inr ⟨h1, o', List.mem_cons_of_mem _ ho', h2, h3⟩
+
+theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i).run s.g } := by
+  have t2 := effOf_T2 (fun _ => disc1 pl i) (0, 0) s ⟨h.1, h.2.1⟩
+  refine ⟨t2.1, t2.2, ?_, ?_⟩
+  · intro x hx ht
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack)), moveFirst] at hx
+    split at hx
+    · exact h.2.2.1 x hx ht
+    · rename_i r hr
+      rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hq, htk⟩
+      · exact h.2.2.1 x h1 ht
+      · simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
+        have := h.2.2.1 o ho (htk ▸ ht); rw [hq.2.2.1] at this; cases this
+  · intro x hx hz
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack)), moveFirst] at hx
+    split at hx
+    · exact h.2.2.2 x hx hz
+    · rename_i r hr
+      rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨h1, _⟩
+      · exact h.2.2.2 x h1 hz
+      · rw [h1] at hz; cases hz
+
+theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s with g := discardTo R pl ids s.g }
+  | [], _, h => h
+  | i :: is, s, h => by
+    unfold discardTo; simp only [List.foldl_cons]
+    have h1 : DQ { s with g := if overMax R s.g pl then (disc1 pl i).run s.g else s.g } := by
+      split
+      · exact disc1_ok pl i s h
+      · exact h
+    exact discardTo_ok R pl is _ h1
+
+theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
+    (h : Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc) :
+    Inv (discStep R ctr cpy dest tgt legal X s i).cc.c ∧ Valid₆ (discStep R ctr cpy dest tgt legal X s i).cc.c.ps.s ∧
+      CombatOK (discStep R ctr cpy dest tgt legal X s i).cc := by
+  unfold discStep; split
+  · rename_i ids
+    have d := discardTo_ok R s.pos.active ids s.cc.c.ps.s ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1⟩
+    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R s.pos.active ids s.cc.c.ps.s.g } } } }
+      ⟨d.1, d.2.1, d.2.2.1⟩ d.2.2.2
+    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  · exact h
+
+theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioOK R.table.n s.cc.c) :
+    PrioOK R.table.n (discStep R ctr cpy dest tgt legal X s i).cc.c := by
+  unfold discStep; split
+  · rename_i ids
+    have := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discardTo R s.pos.active ids s.cc.c.ps.s.g } } } } h
+    exact ⟨this.1, this.2.1, R.table.hn⟩
+  · exact h
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -313,6 +427,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
   let dp := (ap + 1) % R.table.n
   let cm := fun (m : CMove) => { s with cc := fcAct R ctr cpy dest tgt legal X ap m s.cc }
   if s.cc.c.ps.stepDone then
+    if holdC R s then discStep R ctr cpy dest tgt legal X s i else
     let f := advStepX R X a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
@@ -330,6 +445,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
                  drops := s.drops + 1 }
       else s
     | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
+    | .discard _ => s                                                               -- only in cleanup (514.1)
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -345,13 +461,15 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     ⟨r2.1, r2.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   unfold fcstep; dsimp only
   split
-  · have e := entW_ok R X
-      (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
-    have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } ∧
-        Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS).ps.s := by
-      unfold advStepX; dsimp only; exact e
-    have e2 := settleC_ok R _ e'.1 e'.2
-    exact ⟨e2.1, e2.2, prune_ok _⟩
+  · split
+    · exact discStep_ok R ctr cpy dest tgt legal X s i h
+    · have e := entW_ok R X
+        (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
+      have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } ∧
+          Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS).ps.s := by
+        unfold advStepX; dsimp only; exact e
+      have e2 := settleC_ok R _ e'.1 e'.2
+      exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -365,6 +483,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
         exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
       · exact h
     · split; exact hcm _; exact h
+    · exact h
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -414,13 +533,16 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     fun m => ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (cmove_prio R ctr cpy dest tgt legal X m s.cc h.1), h.2⟩
   unfold fcstep; dsimp only
   split
-  · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos).active < R.table.n := by
-      split
-      · exact h.2
-      · exact advanceG_active_lt _ hn _ _ _ h.2
-    have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } := by
-      unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
-    exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
+  · split
+    · refine ⟨discStep_prio R ctr cpy dest tgt legal X s i h.1, ?_⟩
+      unfold discStep; split <;> exact h.2
+    · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos).active < R.table.n := by
+        split
+        · exact h.2
+        · exact advanceG_active_lt _ hn _ _ _ h.2
+      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } := by
+        unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
+      exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -431,6 +553,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c s.pos.active j h.1), h.2⟩
       · exact h
     · split; exact hcm _; exact h
+    · exact h
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -440,6 +563,14 @@ theorem fcrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
   | [], _, h, hp => ⟨h, hp⟩
   | i :: is, s, h, hp => fcrun_all R ctr cpy dest tgt legal X a is _
       (fcstep_ok R ctr cpy dest tgt legal X a s i h) (fcstep_prio R ctr cpy dest tgt legal X a s i hp)
+
+/-- THEOREM (514.1): while the active player has more cards in hand than their maximum hand
+size, no input ends the cleanup step: the turn position stays where it is -/
+theorem cleanup_holds (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = true) :
+    (fcstep R ctr cpy dest tgt legal X a s i).pos = s.pos := by
+  unfold fcstep; simp only [hd, hh, ite_true]
+  unfold discStep; split <;> rfl
 
 /-- 704.5d/e: on a settled board no token is outside the battlefield and no copy of a card
 or spell is outside the stack/battlefield (they have ceased to exist) -/
@@ -547,14 +678,18 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     fun m _ => fcAct_settled R ctr cpy dest tgt legal X s.pos.active m s.cc
   unfold fcstep; dsimp only
   split
-  · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
-      Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g = false ∧
-      (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pend = []
-    generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
-    intro hd
-    by_cases hc : c.ps.stepDone = true
-    · simp [settleC, hc] at hd
-    · exact settleC_settled R c (by simpa using hc)
+  · split
+    · unfold discStep; split
+      · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
+      · exact h
+    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
+        Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g = false ∧
+        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pend = []
+      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
+      intro hd
+      by_cases hc : c.ps.stepDone = true
+      · simp [settleC, hc] at hd
+      · exact settleC_settled R c (by simpa using hc)
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -565,6 +700,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
       · exact h
     · split; exact hcm _; exact h
+    · exact h
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —
