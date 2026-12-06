@@ -219,7 +219,7 @@ theorem create_valid (g : Game) (p : SB.Perm) (h : Valid12 g) : Valid12 (create 
   have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
     rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega
   have := freshMove g.objs g.fresh g.fresh
-    { zone := .battlefield, token := true, p := { p with id := g.fresh } } rfl h.1 h.2
+    { zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } rfl h.1 h.2
   rw [hf] at this
   exact this
 
@@ -339,6 +339,14 @@ theorem gpass_valid (t abil) (eff : (Nat × Nat) → WG → WG)
 
 /-! ## the effect language: every effect built from these instructions keeps the game valid -/
 
+/-- 302.6: a permanent that changes controller has not been under its new controller's
+control continuously since their most recent turn began -/
+def gainCtl (p : SB.Perm) (pl : Nat) : SB.Perm :=
+  if p.ctrl == pl then p else ({ p with ctrl := pl }).setF SB.Flag.sick
+
+@[simp] theorem gainCtl_id (p : SB.Perm) (pl : Nat) : (gainCtl p pl).id = p.id := by
+  unfold gainCtl; split <;> rfl
+
 inductive EffI where
   | prims (src : Nat) (ps : List Prim)
   | leave (t : Nat) (z : Zone)                  -- destroy/exile/bounce/sacrifice core
@@ -354,7 +362,7 @@ def EffI.run : EffI → Game → Game
   | .token p, g => create g p
   | .first q z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && q o) z g   -- never pulls a spell off the stack
   | .tap t on, g => setTap g t on
-  | .control t pl, g => onObj g t (fun x => { x with p := { x.p with ctrl := pl } })
+  | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .seq a b, g => b.run (a.run g)
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
@@ -363,7 +371,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .token p, g, h => create_valid g p h
   | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
-  | .control t pl, g, h => onObj_valid g t _ (fun _ => ⟨rfl, rfl⟩) h
+  | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
 
 /-- any card-effect table written in the effect language -/

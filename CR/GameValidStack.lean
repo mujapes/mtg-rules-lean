@@ -190,7 +190,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
           simp only [Function.comp]; split <;> rfl
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
-      simp only [Function.comp]; split <;> rfl
+      simp only [Function.comp]; split <;> simp
   | .seq a b, g, h => keeps_trans _ _ _ (EffI.keeps a g h) (EffI.keeps b _ (EffI.valid a g h))
 
 /-! ## no effect puts a token on the stack -/
@@ -947,7 +947,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
           exact (onObj_ids g t (fun x => { x with p := { x.p with tapped := on } }) (fun _ => ⟨rfl, rfl⟩)).symm
   | .control t pl, g => by
       apply keeps_of_map
-      exact (onObj_ids g t (fun x => { x with p := { x.p with ctrl := pl } }) (fun _ => ⟨rfl, rfl⟩)).symm
+      exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
   | .seq a b, g => keeps_trans _ _ _ (EffI.back b _) (EffI.back a g)
 
 theorem foldl_push_keep {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),
