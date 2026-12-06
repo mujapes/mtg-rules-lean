@@ -26,13 +26,15 @@ def Layer.rank : Layer → Nat
 structure CEff (χ : Type) where
   layer : Layer
   ts    : Nat           -- timestamp (613.7)
+  pos   : Nat := 0      -- 613.7a tie (reword 78): position of its source text on the object; granted abilities follow printed text
   f     : χ → χ
 
 variable {χ : Type}
 
 /-- 613.1 + 613.7 order: by layer, then by timestamp -/
 def before (a b : CEff χ) : Bool :=
-  a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank && a.ts ≤ b.ts)
+  a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank &&
+    (a.ts < b.ts || (a.ts == b.ts && a.pos ≤ b.pos)))
 
 def order (es : List (CEff χ)) : List (CEff χ) := es.mergeSort before
 
@@ -68,4 +70,69 @@ theorem layer_first (es : List (CEff χ)) (a b : CEff χ) (h : (order es).Pairwi
 theorem chars_nil (base : χ) : chars base [] = base := by
   simp [chars, order]
 
+
+/-! ## 613.7a ties (reword 78) and refinement of literal 613.7 -/
+
+/-- literal 613.1 + 613.7: by layer, then timestamp (ties: undefined; the stable sort keeps list order) -/
+def beforeTs (a b : CEff χ) : Bool :=
+  a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank && a.ts ≤ b.ts)
+
+theorem merge_congr {α : Type} (le le' : α → α → Bool) : ∀ (xs ys : List α),
+    (∀ a ∈ xs, ∀ b ∈ ys, le a b = le' a b) → xs.merge ys le = xs.merge ys le'
+  | [], ys, _ => by simp
+  | x :: xs, [], _ => by simp
+  | x :: xs, y :: ys, h => by
+    rw [List.cons_merge_cons, List.cons_merge_cons, h x (by simp) y (by simp)]
+    split
+    · rw [merge_congr le le' xs (y :: ys) (fun a ha b hb => h a (by simp [ha]) b hb)]
+    · rw [merge_congr le le' (x :: xs) ys (fun a ha b hb => h a ha b (by simp [hb]))]
+
+/-- sorting depends only on how the comparison acts on the list's own elements -/
+theorem mergeSort_congr {α : Type} (le le' : α → α → Bool) (l : List α)
+    (h : ∀ a ∈ l, ∀ b ∈ l, le a b = le' a b) : l.mergeSort le = l.mergeSort le' := by
+  induction l, le using List.mergeSort.induct generalizing le' with
+  | case1 => simp
+  | case2 => simp
+  | case3 a b xs le _ _ _ ih1 ih2 =>
+    rw [List.mergeSort.eq_def, List.mergeSort.eq_def (a :: b :: xs) le']
+    simp only
+    have hs1 : ∀ x ∈ (List.MergeSort.Internal.splitInTwo ⟨a :: b :: xs, rfl⟩).1.val, x ∈ a :: b :: xs := by
+      intro x hx; rw [List.MergeSort.Internal.splitInTwo_fst] at hx; exact List.mem_of_mem_take hx
+    have hs2 : ∀ x ∈ (List.MergeSort.Internal.splitInTwo ⟨a :: b :: xs, rfl⟩).2.val, x ∈ a :: b :: xs := by
+      intro x hx; rw [List.MergeSort.Internal.splitInTwo_snd] at hx; exact List.mem_of_mem_drop hx
+    rw [← ih1 le' (fun x hx y hy => h x (hs1 x hx) y (hs1 y hy)),
+        ← ih2 le' (fun x hx y hy => h x (hs2 x hx) y (hs2 y hy))]
+    apply merge_congr
+    intro x hx y hy
+    exact h x (hs1 x (List.mem_mergeSort.mp hx)) y (hs2 y (List.mem_mergeSort.mp hy))
+
+/-- REFINEMENT 78: wherever literal 613.7 decides (no two same-layer effects tie on timestamp
+with different text positions), the tie-aware order is exactly the literal timestamp order -/
+theorem order_refines78 (es : List (CEff χ))
+    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.pos = b.pos) :
+    order es = es.mergeSort beforeTs := by
+  unfold order
+  apply mergeSort_congr
+  intro a ha b hb
+  have hh := h a ha b hb
+  rw [Bool.eq_iff_iff]
+  simp only [before, beforeTs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  by_cases e1 : a.layer.rank = b.layer.rank
+  · by_cases e2 : a.ts = b.ts
+    · have := hh e1 e2; omega
+    · omega
+  · omega
+
+theorem chars_refines78 (base : χ) (es : List (CEff χ))
+    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.pos = b.pos) :
+    chars base es = (es.mergeSort beforeTs).foldl (fun c e => e.f c) base := by
+  unfold chars; rw [order_refines78 es h]
+
+/-- 613.7a tie rule (reword 78): same layer and timestamp, earlier text first -/
+theorem tie_text_order (es : List (CEff χ)) (a b : CEff χ)
+    (hab : [b, a].Sublist (order es)) (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts)
+    (hp : a.pos < b.pos) : False := by
+  have := (order_sorted es).sublist hab
+  simp [List.pairwise_cons, before] at this
+  omega
 end CR

@@ -16,8 +16,8 @@ abbrev Sab := Game → GO → List (Nat × Layer × (Int × Int → Int × Int))
 
 def staticEffs (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
   (g.objs.filter onBf).flatMap fun src =>
-    (sab src.p.name).flatMap fun s =>
-      (s g src).map fun e => (e.1, { layer := e.2.1, ts := src.p.ts, f := e.2.2 })
+    (sab src.p.name).zipIdx.flatMap fun si =>
+      (si.1 g src).map fun e => (e.1, { layer := e.2.1, ts := src.p.ts, pos := si.2, f := e.2.2 })
 
 /-- "equipped/enchanted creature gets +x/+y": the general attached-object static ability -/
 def attachedGets (x y : Int) : Sab := fun _ src =>
@@ -59,7 +59,7 @@ theorem refreshS_ids (base sab ds) (g : Game) :
 theorem refreshS_nil (base ds) (g : Game) : refreshS base (fun _ => []) ds g = refresh base (live ds) g := by
   have : ∀ l : List GO, List.flatMap (fun (_ : GO) => ([] : List (Nat × CEff (Int × Int)))) l = [] := by
     intro l; induction l <;> simp_all
-  simp only [refreshS, staticEffs, cdaZ, List.flatMap_nil]; rw [this, this]; rfl
+  simp only [refreshS, staticEffs, cdaZ, List.zipIdx_nil, List.flatMap_nil]; rw [this, this]; rfl
 
 /-! ## 704.3 + 613: recompute P/T before every SBA check; the loop still terminates -/
 

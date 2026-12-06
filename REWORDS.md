@@ -37,7 +37,7 @@ Refinement = the loop's (perfected) behaviour equals the literal existing rule w
 |---|---|---|---|
 | 57 (506.4c/509.1a) | blkDef (GameValidStack) | r57_blocker | proven |
 | 2 (613.6 lock) | PTLock.ptK | r2_lock (single-layer abilities) | proven |
-| 1 (613.8b loops) | PTDepend.ptD | r1_depend_static_free (no static abilities only) | partial |
+| 1 (613.8b loops) | PTDepend.ptD | r1_depend_static_free (no static abilities only); general claim FALSE, witness R1Witness.r1_not_general (ptD applies resolved effects before statics, against 613.7) — GAPS 261 | partial (model bug open) |
 | 231 (704.3 terminates) | wsys window, measure μ | r231_window | proven |
-| 78 (613.7a ties) | no (timestamp order only) | - | unproven |
+| 78 (613.7a ties) | CEff.pos text position; before breaks ts ties by it (staticEffs, PTLock.lockedEffs) | r78_refines, r78_ties | proven |
 | 220/228, 221-227, 58, 65, 71, 73, 81, 85, 86, 230, 232-237, 240, 241/242 | not in the loop | - | unproven |

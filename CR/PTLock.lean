@@ -26,8 +26,8 @@ def firstHit (E : Game) (s : Sab) (src : GO) : List (Layer × (GO → Int × Int
 def lockedEffs (sab : Nat → List Sab) (E : Game) (L : Layer) (rs : List (Layer × (GO → Int × Int))) :
     List (Nat × CEff (Int × Int)) :=
   ((E.objs.filter onBf).flatMap fun src =>
-    (sab src.p.name).flatMap fun s =>
-      (firstHit E s src rs).map fun e => (e.1, ({ layer := e.2.1, ts := src.p.ts, f := e.2.2 } : CEff (Int × Int))))
+    (sab src.p.name).zipIdx.flatMap fun si =>
+      (firstHit E si.1 src rs).map fun e => (e.1, ({ layer := e.2.1, ts := src.p.ts, pos := si.2, f := e.2.2 } : CEff (Int × Int))))
   |>.filter (·.2.layer == L)
 
 def effsK (sab : Nat → List Sab) (ds : List DEff) (E : Game) (L : Layer) (rs : List (Layer × (GO → Int × Int)))

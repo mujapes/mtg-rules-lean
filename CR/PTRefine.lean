@@ -80,11 +80,11 @@ theorem lockedEffs_eq (sab : Nat → List Sab) (h : SingleLayer sab) (E : Game) 
   rw [withPT_objs, List.filter_map, List.flatMap_map]
   simp only [List.filter_flatMap, List.filter_map]
   apply fm_congr; intro src _
-  apply fm_congr; intro s hsab
-  obtain ⟨Ls, hs⟩ := h _ s hsab
-  have := firstHit_filter E s src Ls hs L r pre hpre
-  show List.map _ ((firstHit E s src (pre ++ [(L, r)])).filter (·.2.1 == L)) =
-    List.map _ ((s (withPT E r) (srcAt r src)).filter (·.2.1 == L))
+  apply fm_congr; intro si hsi
+  obtain ⟨Ls, hs⟩ := h _ si.1 (List.fst_mem_of_mem_zipIdx hsi)
+  have := firstHit_filter E si.1 src Ls hs L r pre hpre
+  show List.map _ ((firstHit E si.1 src (pre ++ [(L, r)])).filter (·.2.1 == L)) =
+    List.map _ ((si.1 (withPT E r) (srcAt r src)).filter (·.2.1 == L))
   rw [this]; rfl
 
 theorem stageK_eq (sab : Nat → List Sab) (h : SingleLayer sab) (ds : List DEff) (E : Game)

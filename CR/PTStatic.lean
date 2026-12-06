@@ -51,9 +51,9 @@ theorem staticEffs_setPT (sab) (h : PTBlind sab) (pt) (g : Game) :
   rw [hf]
   apply fm_congr; intro o ho
   have ho' : o ∈ g.objs := (List.mem_filter.mp ho).1
-  apply fm_congr; intro s hs
-  show List.map _ (s (Gm.setPT pt g) (Gm.upd pt g o)) = _
-  rw [h pt g _ s hs o ho']; rfl
+  apply fm_congr; intro si hs
+  show List.map _ (si.1 (Gm.setPT pt g) (Gm.upd pt g o)) = _
+  rw [h pt g _ si.1 (List.fst_mem_of_mem_zipIdx hs) o ho']; rfl
 
 theorem cdaZ_setPT (sab) (h : PTBlind sab) (pt) (g : Game) :
     cdaZ sab (Gm.setPT pt g) = cdaZ sab g := by
