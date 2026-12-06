@@ -1549,4 +1549,41 @@ theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V 
 theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := ⟨_, death_replaced V o hb hd, by simp [hx, deathZ]⟩
 
+/-! ## THE HEADLINE: a whole game from a fresh start -/
+
+def cplay (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (ms : List CMove) (s : CC) : CC :=
+  ms.foldl (fun s m => m.apply R ctr cpy dest tgt legal X s) s
+
+/-- the complete validity statement for one state -/
+def AllValid (s : CC) : Prop := Inv s.c ∧ Valid₆ s.c.ps.s ∧ CombatOK s
+
+theorem cplay_ok (R ctr cpy dest tgt legal X) : ∀ (ms : List CMove) (s : CC), ms ≠ [] →
+    Inv s.c → Valid₆ s.c.ps.s → AllValid (cplay R ctr cpy dest tgt legal X ms s)
+  | [], _, h, _, _ => absurd rfl h
+  | [m], s, _, h, h6 =>
+    have r := cmove_ok R ctr cpy dest tgt legal X m s h h6
+    ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X m s⟩
+  | m :: m' :: ms, s, _, h, h6 =>
+    have r := cmove_ok R ctr cpy dest tgt legal X m s h h6
+    cplay_ok R ctr cpy dest tgt legal X (m' :: ms) _ (by simp) r.1 r.2
+
+/-- MAIN THEOREM. Start a game with objects numbered 0..n-1, nothing on the stack, no tokens.
+Then for ANY card pool written in the effect language (with counters, copies, targets,
+replacement and prevention effects, draw replacements) and ANY sequence of inputs — casting,
+activating, mana, passing priority, untap, draw, attacks, blocks, first/double-strike combat
+damage, SBA checks, cleanup — every reachable state is valid:
+* object ids are unique and below the id counter (400.7),
+* every spell entry on the stack has its card on the stack, and every card on the stack has its entry,
+* no token exists outside the battlefield and none is ever on the stack (111.7, 704.5d),
+* no ability waits to be put on the stack across a priority window,
+* combat only holds permanents on the battlefield, and every block names a current attacker. -/
+theorem no_invalid_game_state (R ctr cpy dest tgt legal X) (ms : List CMove) (s : CC) (hms : ms ≠ [])
+    (hid : s.c.ps.s.g.objs.map (·.p.id) = List.range s.c.ps.s.g.objs.length)
+    (hf : s.c.ps.s.g.fresh = s.c.ps.s.g.objs.length) (hst : s.c.ps.s.stack = []) (hp : s.c.ps.s.pend = [])
+    (ht : ∀ o ∈ s.c.ps.s.g.objs, o.token = false) (hz : ∀ o ∈ s.c.ps.s.g.objs, o.zone ≠ .stack) :
+    AllValid (cplay R ctr cpy dest tgt legal X ms s) :=
+  cplay_ok R ctr cpy dest tgt legal X ms s hms (start_inv s.c hid hf hst hp ht)
+    (fun o ho hzs => absurd hzs (hz o ho))
+
 end CR.GameValidStack
