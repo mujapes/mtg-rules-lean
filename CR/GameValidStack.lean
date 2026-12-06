@@ -216,6 +216,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
+  | .desig t d on, g, _ => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩))
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
   | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g, _ => keeps_of_map _ _ rfl
@@ -342,6 +343,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
         · exact h
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .desig t d on, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .joinAtk _ _ _, g, h => valid5_of_zt _ _ rfl h
@@ -1128,6 +1130,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .control t pl, g => by
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
+  | .desig t d on, g => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩)).symm
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g => keeps_of_map _ _ rfl
@@ -1946,6 +1949,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .token _ => rfl
   | .tap _ _ => rfl
   | .control _ _ => rfl
+  | .desig _ _ _ => rfl
   | .animate _ => rfl
   | .typeC _ _ _ _ _ _ _ => rfl
   | .joinAtk _ _ _ => rfl

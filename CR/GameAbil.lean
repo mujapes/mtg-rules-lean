@@ -18,8 +18,14 @@ open CR
 def ctrEffs (ctrTs : Nat → Nat → Nat) (o : GO) : List (CEff Nat) :=
   ((List.range 32).filter (fun k => o.p.kwc.testBit k)).map fun k => ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩
 
+/-- GAPS 131 / 701.60c: a designation's abilities are a layer-6 grant, there exactly while the
+object has the designation (none after a zone change: Perm.reborn clears des). Timestamp: the
+object's (613.7d); own judgement, see HOLES-FILLED -/
+def desEffs (o : GO) : List (CEff Nat) :=
+  if o.p.desKw == 0 then [] else [⟨.ability, o.p.ts, 0, (· ||| o.p.desKw)⟩]
+
 def kwOf (printed : Nat → Nat) (effs : List (Nat × CEff Nat)) (ctrTs : Nat → Nat → Nat) (o : GO) : Nat :=
-  chars (printed o.p.id) (ctrEffs ctrTs o ++ (effs.filter (·.1 == o.p.id)).map (·.2))
+  chars (printed o.p.id) (ctrEffs ctrTs o ++ desEffs o ++ (effs.filter (·.1 == o.p.id)).map (·.2))
 
 def refreshK (printed : Nat → Nat) (effs : List (Nat × CEff Nat)) (ctrTs : Nat → Nat → Nat) (g : Game) : Game :=
   { g with objs := g.objs.map fun o =>
@@ -29,7 +35,7 @@ def refreshK (printed : Nat → Nat) (effs : List (Nat × CEff Nat)) (ctrTs : Na
 theorem refreshK_idem (printed effs ctrTs) (g : Game) :
     refreshK printed effs ctrTs (refreshK printed effs ctrTs g) = refreshK printed effs ctrTs g := by
   unfold refreshK; simp only [List.map_map]; congr 1; apply List.map_congr_left; intro o _
-  simp only [Function.comp]; split <;> simp_all [kwOf, ctrEffs]
+  simp only [Function.comp]; split <;> simp_all [kwOf, ctrEffs, desEffs, SB.Perm.desKw]
 
 /-- 613.1f/613.7: the effect sorted last decides — if no other effect may come after `L`,
 characteristics are `L.f` of something; a constant effect (loses all abilities -> 0) wins. -/
@@ -79,7 +85,7 @@ theorem last_prop {χ} (base : χ) (es : List (CEff χ)) (L : CEff χ) (P : χ �
 no keywords, counter keywords included -/
 theorem loses_all_kw (printed effs ctrTs) (o : GO) (L : CEff Nat) (hL : L ∈ (effs.filter (·.1 == o.p.id)).map (·.2))
     (h0 : ∀ x, L.f x = 0)
-    (hlast : ∀ e ∈ ctrEffs ctrTs o ++ (effs.filter (·.1 == o.p.id)).map (·.2), e ≠ L → before L e = false) :
+    (hlast : ∀ e ∈ ctrEffs ctrTs o ++ desEffs o ++ (effs.filter (·.1 == o.p.id)).map (·.2), e ≠ L → before L e = false) :
     kwOf printed effs ctrTs o = 0 :=
   last_const _ _ L 0 (List.mem_append_right _ hL) h0 hlast
 
@@ -87,11 +93,11 @@ theorem loses_all_kw (printed effs ctrTs) (o : GO) (L : CEff Nat) (hL : L ∈ (e
 "loses all abilities") still grants its keyword -/
 theorem counter_after_loss (printed effs ctrTs) (o : GO) (k : Nat) (hk : k < 32)
     (hc : o.p.kwc.testBit k = true)
-    (hlast : ∀ e ∈ ctrEffs ctrTs o ++ (effs.filter (·.1 == o.p.id)).map (·.2),
+    (hlast : ∀ e ∈ ctrEffs ctrTs o ++ desEffs o ++ (effs.filter (·.1 == o.p.id)).map (·.2),
       e ≠ ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩ → before ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩ e = false) :
     (kwOf printed effs ctrTs o).testBit k = true := by
   apply last_prop _ _ _ (fun x => x.testBit k = true) _ (fun x => by simp [Nat.testBit_or, Nat.testBit_two_pow_self]) hlast
-  apply List.mem_append_left
+  apply List.mem_append_left; apply List.mem_append_left
   simp only [ctrEffs, List.mem_map, List.mem_filter, List.mem_range]; exact ⟨k, ⟨hk, hc⟩, rfl⟩
 
 /-! ## Layer 6 joined to the SBA window (611.3a: recomputed before every check) -/

@@ -8,6 +8,7 @@ import CR.GameAttack
 * 509.1a each blocker is an untapped creature the defending player controls, and it blocks
          a creature that is attacking (summoning sickness does not matter for blocking)
 * blocking does not tap the blocker
+* 701.60c: a permanent that can't block (status bit or a designation's grant, Perm.hasD) is no candidate
 -/
 namespace CR.Gm
 open CR
@@ -18,7 +19,7 @@ structure FB where
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !o.p.hasD SB.Flag.cantBlock).map (·.p.id)
 
 /-- 509.1a candidate pairs -/
 def eligibleB (g : Game) (dp : Nat) (atk : List Nat) : List (Nat × Nat) :=
@@ -45,7 +46,7 @@ theorem block_ok (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (N
     simp only [blockersOf, List.mem_map, List.mem_filter] at hb
     obtain ⟨o, ⟨ho, hc2⟩, rfl⟩ := hb
     simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hc2
-    exact ⟨ha, o, ho, rfl, hc2.2, hc2.1.2⟩
+    exact ⟨ha, o, ho, rfl, hc2.1.2, hc2.1.1.2⟩
   · exact absurd hx hn
 
 /-- blocking changes no object (blockers stay untapped) -/

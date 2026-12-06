@@ -384,6 +384,27 @@ def gainCtl (p : SB.Perm) (pl : Nat) : SB.Perm :=
 @[simp] theorem gainCtl_id (p : SB.Perm) (pl : Nat) : (gainCtl p pl).id = p.id := by
   unfold gainCtl; split <;> rfl
 
+/-- GAPS 134: p becomes (on) / stops being (off) designation d; designations are a set
+(701.15d etc.: becoming it again does nothing) -/
+def desF (d : SB.Desig) (on : Bool) (p : SB.Perm) : SB.Perm :=
+  if on then (if p.des.contains d then p else { p with des := d :: p.des }) else { p with des := p.des.filter (· != d) }
+
+/-- desF changes nothing but the designation set -/
+theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with des := p.des } = p := by
+  unfold desF; split
+  · split <;> rfl
+  · rfl
+
+@[simp] theorem desF_id (d : SB.Desig) (on : Bool) (p : SB.Perm) : (desF d on p).id = p.id := by
+  unfold desF; split
+  · split <;> rfl
+  · rfl
+
+@[simp] theorem desF_ctrl (d : SB.Desig) (on : Bool) (p : SB.Perm) : (desF d on p).ctrl = p.ctrl := by
+  unfold desF; split
+  · split <;> rfl
+  · rfl
+
 /-- an edit of bookkeeping only (effect lists, delayed triggers, choices, ...): cards, players and
 the id counter are untouched, so every invariant about the board holds by one frame argument -/
 def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls
@@ -399,6 +420,7 @@ inductive EffI where
   | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
   | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none)   -- 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
   | joinAtk (t : Nat) (k n : Nat)   -- 508.4: t is put onto the battlefield attacking (k 0 player n, 1 planeswalker n, 2 battle n); combat picks it up (GameValidStack.absorb)
+  | desig (t : Nat) (d : SB.Desig) (on : Bool)   -- GAPS 134: permanent t becomes (on) / is no longer (off) designated d (701.15b, 701.37b, 701.60, ...)
   | book (f : Game → Game) (hf : BookOnly f)   -- generic bookkeeping effect: new rule features add one of these in a leaf file, no core edit
   | delay (src ctl k : Nat) (o : DOpt) (pat : Event → Bool)   -- 603.7a: create a delayed triggered ability (src's k-th triggered ability, controlled by ctl)
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
@@ -424,6 +446,7 @@ def EffI.run : EffI → Game → Game
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
   | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
+  | .desig t d on, g => onObj g t (fun x => { x with p := desF d on x.p })
   | .book f _, g => f g
   | .delay s c k l p, g => { g with dnew := g.dnew ++ [{ ctrl := c, src := s, k := k, dur := l.dur, ref := l.ref, born := g.evs.length, pat := p, tag := g.cleanups }] }
   | .attach a t, g => attachG g a t
@@ -442,6 +465,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
+  | .desig t d on, g, h => onObj_valid g t _ (fun x => ⟨desF_id d on x.p, rfl⟩) h
   | .animate t, g, h => onObj_valid g t _ animF_id h
   | .typeC _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .joinAtk _ _ _, g, h => transfer g _ rfl rfl h

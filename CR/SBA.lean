@@ -137,6 +137,22 @@ def Flag.eotCre : Nat := 18
 /-- `kw` is the layered ability set (613.1f): printed + granted + keyword counters (122.1b),
     folded in by Gm.refreshK, so a layer-6 'loses all abilities' removes counter keywords too -/
 @[simp] def Perm.has (p : Perm) (k : Nat) : Bool := p.kw.testBit k
+
+/-- "This creature can't block" as a status bit (701.60c, 702.xx defenders-style restrictions) -/
+def Flag.cantBlock : Nat := 22
+
+/-- GAPS 131 / 701.60c: abilities a designation gives its permanent while it has it (keyword bits).
+Rule data, one row per designation; designations with no rules meaning (701.37b, 702.112b,
+701.64b, 702.171b, 720.3b) grant nothing. -/
+def Desig.grants : Desig → Nat
+  | .suspected => 2 ^ Flag.menace ||| 2 ^ Flag.cantBlock
+  | _ => 0
+
+/-- all designation grants of p -/
+def Perm.desKw (p : Perm) : Nat := p.des.foldl (fun a d => a ||| d.grants) 0
+
+/-- has ability/status k: from its layered keyword set or from a designation it has -/
+def Perm.hasD (p : Perm) (k : Nat) : Bool := p.has k || p.desKw.testBit k
 /-- 306.5b/310.4b: an object entering a new zone (400.7) carries its printed loyalty and defense
 as its loyalty/defense counters; damage and effects from its old life are gone -/
 @[simp] def Perm.printed (p : Perm) : Perm := { p with loyalty := p.loyP.getD p.loyalty, defense := p.defP.getD p.defense }
