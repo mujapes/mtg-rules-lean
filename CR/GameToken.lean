@@ -10,8 +10,9 @@ import CR.GameTrig
 namespace CR.Gm
 open CR
 
+/-- 111.2: the player who creates a token owns it (here: the player it is created under) -/
 def create (g : Game) (p : SB.Perm) : Game :=
-  { g with objs := g.objs ++ [{ zone := .battlefield, token := true, p := { p with id := g.fresh } }],
+  { g with objs := g.objs ++ [{ zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.created g.fresh] }
 
@@ -23,7 +24,7 @@ def createN (p : SB.Perm) : Nat → Game → Game
 
 theorem create_new (g : Game) (p : SB.Perm) :
     (create g p).fresh = g.fresh + 1 ∧ (create g p).evs = g.evs ++ [.created g.fresh] ∧
-    { zone := .battlefield, token := true, p := { p with id := g.fresh } } ∈ (create g p).objs := by
+    { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick } ∈ (create g p).objs := by
   simp [create]
 
 /-- creating never removes or changes an existing object -/
@@ -40,7 +41,7 @@ theorem createN_fresh (p : SB.Perm) : ∀ n (g : Game), (createN p n g).fresh = 
 
 /-- a created token is not removed by 704.5d while it stays on the battlefield -/
 theorem token_on_bf_stays (g : Game) (p : SB.Perm) :
-    ({ zone := .battlefield, token := true, p := { p with id := g.fresh } } : GO).zone = .battlefield := rfl
+    ({ zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } : GO).zone = .battlefield := rfl
 
 /-! ## 603.6a enters-the-battlefield, one pattern for every way in -/
 
@@ -60,7 +61,7 @@ def entersAny (g : Game) (q : GO → Bool) : GPat := fun _ e =>
   | _ => false
 
 theorem etb_token (g : Game) (p : SB.Perm) :
-    entersSelf { zone := .battlefield, token := true, p := { p with id := g.fresh } } (.created g.fresh) = true := by
+    entersSelf { zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } (.created g.fresh) = true := by
   simp [entersSelf]
 
 theorem etb_card (o : GO) (old : Nat) (z : Zone) :

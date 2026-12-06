@@ -27,7 +27,7 @@ def attach (ok : Nat → Nat → Bool) (g : Game) (eq tgt : Nat) : Game :=
 /-- 702.6a: equip's legality = target is a creature its controller controls -/
 def equipOK (g : Game) (eq tgt : Nat) : Bool :=
   match findBf g eq, findBf g tgt with
-  | some e, some t => t.p.creatureOrBattle && t.p.ctrl == e.p.ctrl
+  | some e, some t => t.p.isCreature && t.p.ctrl == e.p.ctrl   -- 702.6a: target creature you control
   | _, _ => false
 
 theorem attach_illegal (ok) (g : Game) (eq tgt : Nat) (h : ok eq tgt = false) : attach ok g eq tgt = g := by

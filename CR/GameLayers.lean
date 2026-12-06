@@ -19,25 +19,22 @@ def ptOf (base : Nat → Int × Int) (effs : List (Nat × CEff (Int × Int))) (i
   chars (base i) ((effs.filter (·.1 == i)).map (·.2))
 
 def refresh (base : Nat → Int × Int) (effs : List (Nat × CEff (Int × Int))) (g : Game) : Game :=
-  { g with objs := g.objs.map fun o =>
-      if o.zone == .battlefield then
+  { g with objs := g.objs.map fun o =>      -- 604.3: P/T exist in every zone (CDAs work everywhere)
         let pt := ptOf base effs o.p.id
         let ctr : Int := (o.p.plus : Int) - o.p.minus          -- 613.4c counters, layer 7c
-        { o with p := { o.p with power := (pt.1 + ctr).toNat, tough := pt.2 + ctr } }
-      else o }
+        { o with p := { o.p with power := (pt.1 + ctr).toNat, tough := pt.2 + ctr } } }
 
 /-! ## Theorems (all states, all effects) -/
 
 /-- refreshing twice = once: P/T come from base + effects, never from stale values. -/
 theorem refresh_idem (base effs) (g : Game) : refresh base effs (refresh base effs g) = refresh base effs g := by
-  unfold refresh; simp only [List.map_map]; congr 1; apply List.map_congr_left; intro o _
-  simp only [Function.comp]; split <;> simp_all
+  unfold refresh; simp only [List.map_map]; congr 1
 
 /-- refreshing never moves, creates or removes objects. -/
 theorem refresh_keeps_ids (base effs) (g : Game) :
     (refresh base effs g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
   unfold refresh; simp only [List.map_map]; apply List.map_congr_left; intro o _
-  simp only [Function.comp]; split <;> rfl
+  simp only [Function.comp]
 
 /-- 613.1: with no effects on it, a permanent has its printed toughness. -/
 theorem no_effects_base (base) (effs : List (Nat × CEff (Int × Int))) (i : Nat) (h : ∀ e ∈ effs, e.1 ≠ i) :
@@ -51,8 +48,6 @@ theorem sba_reads_layers (base effs) (g : Game) (o : GO) (ho : o ∈ (refresh ba
     (hb : o.zone = .battlefield) : o.p.tough = (ptOf base effs o.p.id).2 + ((o.p.plus : Int) - o.p.minus) := by
   unfold refresh at ho; simp only [List.mem_map] at ho
   obtain ⟨x, _, hx⟩ := ho
-  split at hx
-  · subst hx; rfl
-  · subst hx; simp_all
+  subst hx; rfl
 
 end CR.Gm

@@ -16,7 +16,7 @@ def findStack (g : Game) (i : Nat) : Option GO :=
 /-- move object `o` to zone `z` as a new object (400.7) with an event. -/
 def moveTo (g : Game) (o : GO) (z : Zone) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := z, p := ({ o.p with id := g.fresh }).setF SB.Flag.sick }],
+                   [{ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z }).setF SB.Flag.sick }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] }
 
@@ -36,7 +36,7 @@ theorem perm_spell_enters (perm : Nat → Bool) (g : Game) (i : Nat) (o : GO)
   have ⟨_, hpo⟩ := find_mem _ _ _ hf
   simp only [Bool.and_eq_true, beq_iff_eq] at hpo
   unfold finishSpell; rw [hf]; simp only [hp, if_true, moveTo]
-  refine ⟨by simp, ?_⟩
+  refine ⟨by simp [hpo.2], ?_⟩
   rw [hpo.1, hpo.2]; simp
 
 /-- 608.2n: an instant/sorcery goes to the graveyard, with an event. -/
