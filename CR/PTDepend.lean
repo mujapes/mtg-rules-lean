@@ -128,14 +128,29 @@ def schedD (E : Game) (L : Layer) (rs : List (Layer × Res)) : Nat → Res → L
     | none => r
     | some a => schedD E L rs n (memo E (applyI E L rs r a)) (ps.filter (·.k != a.k))
 
-/-- one sublayer: cdaZ + live effects first (timestamp order, via `chars`), then the static
-instances one at a time -/
+/-- a resolved effect (or an off-battlefield CDA) as an instance with constant output, so the
+scheduler orders it by its own timestamp among the static instances (GAPS 261) -/
+def tsObj (ts : Nat) : GO :=
+  { zone := .exile, p := { id := 0, ctrl := 0, tough := 0, damage := 0, dt := false,
+                           legend := false, name := 0, power := 0, ts := ts } }
+
+def constIs (n : Nat) (es : List (Nat × CEff (Int × Int))) : List Inst :=
+  number n (es.map fun e => (tsObj e.2.ts, fun _ _ => [(e.1, e.2.layer, e.2.f)]))
+
+/-- does any instance depend on another (613.8a) at the start of the sublayer? -/
+def anyDep (E : Game) (L : Layer) (rs : List (Layer × Res)) (r : Res) (is : List Inst) : Bool :=
+  is.any fun a => is.any fun b => b.k != a.k && depI E L rs r a b
+
+/-- one sublayer. 613.7/613.8: with no dependency among its effects, timestamp order (the
+locked staged rule `stageK`); otherwise the static instances and the sublayer's resolved
+effects / off-battlefield CDAs are applied one at a time in dependency order, each kind by
+its own timestamp (GAPS 261) -/
 def stageD (sab : Nat → List Sab) (ds : List DEff) (E : Game) (L : Layer) (rs : List (Layer × Res))
     (r : Res) : Res :=
-  let r' : Res := memo E fun o =>
-    chars (r o) ((((cdaZ sab (withPT E r) ++ live ds).filter (·.2.layer == L)).filter (·.1 == o.p.id)).map (·.2))
-  let is := insts sab E
-  schedD E L rs is.length r' is
+  let st := insts sab E
+  let is := st ++ constIs st.length ((cdaZ sab (withPT E r) ++ live ds).filter (·.2.layer == L))
+  if anyDep E L rs r is then schedD E L rs is.length r is
+  else stageK sab ds E L (rs ++ [(L, r)]) r
 
 /-- 613.4a-d with 613.6 + 613.8; counters (613.4c) after 7c as in `rLock` -/
 def rDep (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (E : Game) : Res :=
@@ -160,31 +175,79 @@ theorem ptD_idem (base sab ds) (g : Game) :
 def wgD (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (g : Game) : WG :=
   { g := g, pt := ptD base sab ds, ptIdem := ptD_idem base sab ds }
 
-/-! ## Sanity: with no static abilities, ptD = ptK -/
+/-! ## Refinement (reword 1 in general): with no dependency, ptD = ptK
 
-theorem fm_nil {α β : Type} (l : List α) : l.flatMap (fun _ => ([] : List β)) = [] := by
-  induction l with
-  | nil => rfl
-  | cons _ _ ih => simp [ih]
+Inside layer 7 only power/toughness change between partial results, so a static ability can
+depend on another 7x effect only by reading P/T. For P/T-blind abilities (`PTBlind`, which
+includes "no static abilities at all") no instance depends on any other, and the dependency
+rule is exactly the timestamp-order locked rule. -/
 
-/-- the sublayer step when there are no static abilities: only resolved effects -/
-def plain (ds : List DEff) (L : Layer) (r : Res) : Res := fun o =>
-  chars (r o) ((((live ds).filter (·.2.layer == L)).filter (·.1 == o.p.id)).map (·.2))
+theorem number_mem : ∀ (n : Nat) (l : List (GO × Sab)) (a : Inst), a ∈ number n l → (a.src, a.s) ∈ l
+  | _, [], a, h => by simp [number] at h
+  | n, (src, s) :: xs, a, h => by
+    simp only [number, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (number_mem (n+1) xs a h)
 
-theorem stageD_nil (ds) (E : Game) (L : Layer) (rs : List (Layer × Res)) (r : Res) :
-    stageD (fun _ => []) ds E L rs r = plain ds L r := by
-  funext o
-  simp [stageD, plain, insts, number, schedD, cdaZ, fm_nil, memo_eq]
+theorem insts_mem (sab : Nat → List Sab) (E : Game) (a : Inst) (h : a ∈ insts sab E) :
+    a.src ∈ E.objs ∧ a.s ∈ sab a.src.p.name := by
+  have := number_mem 0 _ a h
+  simp only [List.mem_flatMap, List.mem_map, List.mem_filter, Prod.mk.injEq] at this
+  obtain ⟨src, ⟨hs, _⟩, s, hsab, e1, e2⟩ := this
+  subst e1; subst e2; exact ⟨hs, hsab⟩
 
-theorem stageK_nil (ds) (E : Game) (L : Layer) (rs : List (Layer × Res)) (r : Res) :
-    stageK (fun _ => []) ds E L rs r = plain ds L r := by
-  funext o
-  simp [stageK, plain, effsK, lockedEffs, cdaZ, fm_nil]
+theorem constIs_mem (n : Nat) (es : List (Nat × CEff (Int × Int))) (a : Inst) (h : a ∈ constIs n es) :
+    ∃ c, a.s = fun _ _ => c := by
+  have := number_mem n _ a h
+  simp only [List.mem_map, Prod.mk.injEq] at this
+  obtain ⟨e, _, _, e2⟩ := this
+  exact ⟨_, e2.symm⟩
+
+theorem outI_const (E : Game) (L : Layer) (rs : List (Layer × Res)) (r r' : Res) (a : Inst) (c : Out)
+    (hs : a.s = fun _ _ => c) : outI E L rs r a = outI E L rs r' a := by
+  unfold outI; rw [hs]
+
+theorem outI_blind (sab : Nat → List Sab) (h : PTBlind sab) (E : Game) (L : Layer) (rs : List (Layer × Res))
+    (r r' : Res) (a : Inst) (ha : a ∈ insts sab E) : outI E L rs r a = outI E L rs r' a := by
+  obtain ⟨hsrc, hsab⟩ := insts_mem sab E a ha
+  have e : ∀ q : Res, a.s (withPT E q) (srcAt q a.src) = a.s E a.src := fun q =>
+    h (fun _ o => ((q o).1.toNat, (q o).2)) E _ a.s hsab a.src hsrc
+  unfold outI; simp only [e]
+
+theorem anyDep_blind (sab : Nat → List Sab) (h : PTBlind sab) (ds : List DEff) (E : Game) (L : Layer)
+    (rs : List (Layer × Res)) (r : Res) :
+    anyDep E L rs r (insts sab E ++ constIs (insts sab E).length
+      ((cdaZ sab (withPT E r) ++ live ds).filter (·.2.layer == L))) = false := by
+  unfold anyDep
+  rw [List.any_eq_false]; intro a ha
+  rw [Bool.not_eq_true, List.any_eq_false]; intro b _
+  have hout : ∀ r', outI E L rs r' a = outI E L rs r a := by
+    intro r'
+    rcases List.mem_append.mp ha with ha | ha
+    · exact outI_blind sab h E L rs r' r a ha
+    · obtain ⟨c, hc⟩ := constIs_mem _ _ a ha
+      exact outI_const E L rs r' r a c hc
+  simp [depI, hout]
+
+theorem stageD_blind (sab : Nat → List Sab) (h : PTBlind sab) (ds : List DEff) (E : Game) (L : Layer)
+    (rs : List (Layer × Res)) (r : Res) :
+    stageD sab ds E L rs r = stageK sab ds E L (rs ++ [(L, r)]) r := by
+  unfold stageD; simp only
+  rw [anyDep_blind sab h ds E L rs r]; rfl
+
+/-- THEOREM (refinement, reword 1 in general): with no dependency possible (P/T-blind static
+abilities), the dependency rule (613.8) is exactly the timestamp rule (613.7) with 613.6 locking -/
+theorem ptD_eq_ptK (base sab ds) (h : PTBlind sab) : ptD base sab ds = ptK base sab ds := by
+  funext g o
+  simp only [ptD, ptK, rDep, rLock, memo_eq, stageD_blind sab h, List.nil_append, List.cons_append]
+
+theorem blind_nil : PTBlind (fun _ => []) := by
+  intro _ _ _ s hs; cases hs
 
 /-- 613.8 refines the locked rule: with no static abilities, ptD = ptK -/
-theorem ptD_nil (base ds) : ptD base (fun _ => []) ds = ptK base (fun _ => []) ds := by
-  funext g o
-  simp only [ptD, ptK, rDep, rLock, stageD_nil, stageK_nil, memo_eq]
+theorem ptD_nil (base ds) : ptD base (fun _ => []) ds = ptK base (fun _ => []) ds :=
+  ptD_eq_ptK base _ ds blind_nil
 
 
 /-! ## Witness: dependency order inside 7c (613.8a/b)

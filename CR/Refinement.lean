@@ -12,7 +12,7 @@ Numbers = HOLES.md / REWORDS.md.
 |---|---|---|---|
 | 57 (506.4c/509.1a) | `blkDef` (current target, else declared defender 508.5) | `r57_blocker` | proven |
 | 2 (613.6 lock vs 613.8) | `PTLock.ptK` (effects locked at first sublayer) | `r2_lock` (single-layer abilities: = unlocked `ptL`) | proven |
-| 1 (613.8b loops) | `PTDepend.ptD` (dependency order, loop group) | `r1_depend_static_free` (no static abilities: = `ptK`); general claim FALSE: `R1Witness.r1_not_general` (ptD puts resolved effects before statics, against 613.7) | partial, model bug |
+| 1 (613.8b loops) | `PTDepend.ptD` (dependency order, loop group) | `r1_general` (no dependency possible, i.e. P/T-blind abilities: = `ptK`); `r1_depend_static_free`; regression `R1Witness.r1_fixed` (GAPS 261 fixed) | proven |
 | 78 (613.7a ties) | `CEff.pos` = text position (static ability index on the object), `before` breaks ts ties by it; set in `staticEffs` / `PTLock.lockedEffs` | `r78_refines` (no genuine ties: = literal timestamp order), `r78_ties` (ties: earlier text first) | proven |
 | 231 (704.3 terminates) | `wsys` window, measure μ | `r231_window` (= literal "repeat until none applies", fuel-free; ends settled) | proven |
 -/
@@ -59,13 +59,16 @@ theorem r78_ties {χ : Type} (es : List (CEff χ)) (a b : CEff χ) (hab : [b, a]
     (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts) (hp : a.pos < b.pos) : False :=
   tie_text_order es a b hab hl ht hp
 
-/-! ## Reword 1 in general: FALSE for the current `ptD` (model bug, recorded in GAPS)
+/-- REFINEMENT 1 (general): when no effect can depend on another (P/T-blind static abilities:
+inside layer 7 only P/T change), the dependency rule (613.8) is exactly literal 613.7
+timestamp order with 613.6 locking -/
+theorem r1_general (base sab ds) (h : CR.PTStatic.PTBlind sab) :
+    CR.PTDepend.ptD base sab ds = CR.PTLock.ptK base sab ds :=
+  CR.PTDepend.ptD_eq_ptK base sab ds h
 
-`ptD` applies resolved effects (and off-battlefield CDAs) of a sublayer BEFORE all static
-instances, whatever their timestamps. With no dependency at all, literal 613.7 (timestamp
-order) is defined, and `ptK` follows it; `ptD` does not. Witness: a creature whose static
-ability sets its base P/T to 3/3 (7b, timestamp 1) and a resolved "becomes 0/1 until end of
-turn" (7b, timestamp 5). 613.7: the later effect wins, 0/1. -/
+/-! ## GAPS 261 regression: a resolved effect and a static ability in one sublayer follow
+timestamp order (613.7). A static "base P/T 3/3" (7b, timestamp 1) and a resolved "becomes
+0/1" (7b, timestamp 5): the later effect wins, 0/1. (Before the fix ptD gave 3/3.) -/
 namespace R1Witness
 open CR.PTStatic CR.PTLayered CR.PTLock CR.PTDepend
 def abS : Sab := fun _ src => [(src.p.id, .ptSet, fun _ => (3, 3))]
@@ -77,8 +80,7 @@ def bear : GO :=
 def g0 : Game := { objs := [bear], pls := [] }
 def ds : List DEff := [{ obj := 0, eff := { layer := .ptSet, ts := 5, f := fun _ => (0, 1) }, dur := .eot }]
 
-/-- WITNESS: no dependency exists, yet ptD (3/3) ≠ ptK = literal 613.7 (0/1) -/
-theorem r1_not_general : ptD base sab ds g0 bear = (3, 3) ∧ ptK base sab ds g0 bear = (0, 1) := by
+theorem r1_fixed : ptD base sab ds g0 bear = (0, 1) ∧ ptK base sab ds g0 bear = (0, 1) := by
   native_decide
 end R1Witness
 end CR.Refinement
