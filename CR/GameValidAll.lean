@@ -173,8 +173,19 @@ theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : 
       (.draw p.active) { c := c } h h6
   · exact enter_ok p c h h6
 
+/-- 800.4a / 102.1: the next turn goes to the next player in turn order who is still in the game;
+players who have left get no turns (if nobody is left in, the plain next seat) -/
+def nextSeat (n : Nat) (g : Game) (cur : Nat) : Nat :=
+  match (List.range n).find? (fun k => (g.pls[(cur + 1 + k) % n]?).any (fun x => !x.lost)) with
+  | some k => (cur + 1 + k) % n
+  | none => (cur + 1) % n
+
+def advanceG (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos) : TurnPos :=
+  let q := advance n attacked p
+  if q.step = .untap then { q with active := nextSeat n g p.active } else q
+
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
-  let p := if fs.pos.step = .cleanup && fs.again then fs.pos else advance R.table.n attacked fs.pos
+  let p := if fs.pos.step = .cleanup && fs.again then fs.pos else advanceG R.table.n fs.ps.s.g attacked fs.pos
   let s := entW R X p fs.ps.s
   let act := p.step = .cleanup && cleanupActs s
   { pos := p, again := act,
@@ -333,7 +344,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   unfold fcstep; dsimp only
   split
   · have e := entW_ok R X
-      (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos) s.cc.c h.1 h.2.1
+      (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
     have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } ∧
         Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS).ps.s := by
       unfold advStepX; dsimp only; exact e
@@ -369,6 +380,28 @@ theorem advance_active_lt (n : Nat) (hn : 0 < n) (a : Bool) (p : TurnPos) (h : p
     · exact h
     · exact Nat.mod_lt _ hn
 
+theorem nextSeat_lt (n : Nat) (hn : 0 < n) (g : Game) (cur : Nat) : nextSeat n g cur < n := by
+  unfold nextSeat; split <;> exact Nat.mod_lt _ hn
+
+theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : TurnPos) (h : p.active < n) :
+    (advanceG n g a p).active < n := by
+  unfold advanceG; dsimp only; split
+  · exact nextSeat_lt n hn g p.active
+  · exact advance_active_lt n hn a p h
+
+/-- THEOREM (800.4a): a new turn never goes to a player who has left while anyone is still in -/
+theorem advanceG_in (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (hu : (advanceG n g a p).step = .untap)
+    (h : ∃ k, k < n ∧ (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost) = true) :
+    (g.pls[(advanceG n g a p).active]?).any (fun x => !x.lost) = true := by
+  have hs : (advance n a p).step = .untap := by unfold advanceG at hu; dsimp only at hu; split at hu <;> simpa using hu
+  simp only [advanceG, hs, ite_true]
+  unfold nextSeat
+  cases hf : (List.range n).find? (fun k => (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost)) with
+  | some k => have h2 := List.find?_some hf; simp only [hf]; exact h2
+  | none =>
+    obtain ⟨k, hk, hi⟩ := h
+    have := List.find?_eq_none.mp hf k (List.mem_range.mpr hk); simp_all
+
 def FCPrio (n : Nat) (s : FC) : Prop := PrioOK n s.cc.c ∧ s.pos.active < n
 
 theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
@@ -378,10 +411,10 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     fun m => ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (cmove_prio R ctr cpy dest tgt legal X m s.cc h.1), h.2⟩
   unfold fcstep; dsimp only
   split
-  · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos).active < R.table.n := by
+  · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos).active < R.table.n := by
       split
       · exact h.2
-      · exact advance_active_lt _ hn _ _ h.2
+      · exact advanceG_active_lt _ hn _ _ _ h.2
     have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } := by
       unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
     exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
