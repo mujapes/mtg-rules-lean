@@ -354,6 +354,7 @@ inductive EffI where
   | first (q : GO → Bool) (z : Zone)            -- mill / discard / tutor-to-zone
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
+  | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | seq (a b : EffI)
 
 def EffI.run : EffI → Game → Game
@@ -363,6 +364,7 @@ def EffI.run : EffI → Game → Game
   | .first q z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && q o) z g   -- never pulls a spell off the stack
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
+  | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .seq a b, g => b.run (a.run g)
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
@@ -372,6 +374,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
+  | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
 
 /-- any card-effect table written in the effect language -/

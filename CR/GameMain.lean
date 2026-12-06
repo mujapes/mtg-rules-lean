@@ -57,4 +57,27 @@ theorem no_invalid_game_state_ever (R : Rules) (hR : RulesOK R.table.n R) (X : R
     GameOK R.table.n (lrun R ctr cpy dest tgt legal X a is s) :=
   lrun_ok R hR X hX ctr cpy dest tgt legal a is s (fresh_ok _ s hs)
 
+
+/-! ## 110.2a "return it to the battlefield under YOUR control"
+
+`EffI.under e pl` runs `e` (reanimate: `.first q .battlefield`; flicker in place:
+`.leave t .battlefield`) and the object it creates (id = the old counter) is pl's. Covered
+by every theorem above, since it is just another effect-language instruction. -/
+
+/-- 110.2a: the object the effect put onto the battlefield is controlled by the named player -/
+theorem under_ctrl (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.run g).objs)
+    (hi : o.p.id = g.fresh) (hz : o.zone = .battlefield) :
+    ∃ o' ∈ ((EffI.under e pl).run g).objs, o'.p.id = g.fresh ∧ o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
+  refine ⟨{ o with p := gainCtl o.p pl }, ?_, by simp [hi], hz, ?_⟩
+  · simp only [EffI.run, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
+  · show (gainCtl o.p pl).ctrl = pl
+    unfold gainCtl; split
+    · rename_i h; exact beq_iff_eq.mp h
+    · rfl
+
+/-- 110.2a: nothing else changes hands -/
+theorem under_others (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.run g).objs)
+    (hi : o.p.id ≠ g.fresh) : o ∈ ((EffI.under e pl).run g).objs := by
+  simp only [EffI.run, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi]⟩
+
 end CR.GameMain

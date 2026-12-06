@@ -30,6 +30,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .first q z => .first q z
   | .tap t on => if ok t then .tap t on else .prims t []
   | .control t pl => if ok t then .control t pl else .prims t []
+  | .under e pl => .under (e.mask ok okP) pl
   | .seq a b => .seq (a.mask ok okP) (b.mask ok okP)
 
 
@@ -40,6 +41,7 @@ def EffI.tgts : EffI → List Tgt
   | .prims _ ps => ps.flatMap primTg
   | .leave t _ | .tap t _ | .control t _ => [.obj t]
   | .token _ | .first _ _ => []
+  | .under e _ => e.tgts
   | .seq a b => a.tgts ++ b.tgts
 
 /-- the legality mask at resolution: a non-target is always fine, a target must still be legal -/
@@ -80,6 +82,8 @@ theorem mask_tgts (ok okP : Nat → Bool) : ∀ (e : EffI), ∀ t ∈ (e.mask ok
     unfold EffI.mask at h; split at h <;> simp_all [EffI.tgts]
   | .control t' pl, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.tgts]
+  | .under e _, t, h => by
+    simp only [EffI.mask, EffI.tgts] at h; exact mask_tgts ok okP e t h
   | .seq a b, t, h => by
     simp only [EffI.mask, EffI.tgts, List.mem_append] at h
     rcases h with h | h
@@ -111,6 +115,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | first _ _ => rfl
   | tap t on => simp [EffI.mask, hok]
   | control t pl => simp [EffI.mask, hok]
+  | under e pl ih => simp [EffI.mask, ih]
   | seq a b iha ihb => simp [EffI.mask, iha, ihb]
 
 /-- THEOREM: objects and players that were never targets are untouched by masking -/
@@ -137,6 +142,7 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | first _ _ => intro _; rfl
   | tap t on => intro h; have := h (.obj t) (by simp [EffI.tgts]); simp [EffI.mask, tmask, this]
   | control t pl => intro h; have := h (.obj t) (by simp [EffI.tgts]); simp [EffI.mask, tmask, this]
+  | under e pl ih => intro h; simp only [EffI.mask]; rw [ih (fun t ht => h t (by simp [EffI.tgts, ht]))]
   | seq a b iha ihb =>
     intro h
     simp only [EffI.mask]
