@@ -25,7 +25,7 @@ def fires (abil : Nat → List GPat) (pre post : Game) (e : Event) : List (Waiti
     if onBf o then
       (List.range (abil o.p.name).length).filterMap fun k =>
         match (abil o.p.name)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, k)⟩ else none
+        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else []
 
@@ -54,12 +54,13 @@ that match its own move to the graveyard. -/
 theorem sba_death_triggers (abil : Nat → List GPat) (g : Game) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ g.objs) (hb : onBf o = true) (hd : dies (bfView g) o.p = true)
     (hk : (abil o.p.name)[k]? = some p)
-    (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true) :
+    (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
+    (hdz : deathZ o.dz = .graveyard) :   -- not replaced (614.6): a replaced death is no dies event
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
-      ⟨o.p.ctrl, (o.p.id, k)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
+      ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
   have hz : o.zone = .battlefield := by simpa [onBf] using hb
   have ha : act (bfView g) o = some { o with zone := .graveyard, p := { o.p with attached := none } } := by
-    simp [act, hb, hd]
+    simp [act, hb, hd, hdz]
   obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
   rw [hz] at hn
   refine ⟨n, hn, ?_⟩

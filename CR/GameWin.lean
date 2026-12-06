@@ -53,9 +53,10 @@ theorem wstep_keeps (abil : Nat → List GPat) (s : WG) (x : Waiting (Nat × Nat
 theorem death_trigger_waits (abil : Nat → List GPat) (s : WG) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ s.g.objs) (hb : onBf o = true) (hd : dies (bfView s.g) o.p = true)
     (hk : (abil o.p.name)[k]? = some p)
-    (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true) :
-    ⟨o.p.ctrl, (o.p.id, k)⟩ ∈ (wstep abil s).pend := by
-  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp
+    (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
+    (hdz : deathZ o.dz = .graveyard) :
+    ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by
+  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz
   have happ : applies s.g = true := by
     unfold applies SB.applies; simp only [Bool.or_eq_true]
     refine Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩)))

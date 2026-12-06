@@ -1,0 +1,1491 @@
+import CR.GameValid
+import CR.GameTurn
+import CR.GameAttack
+import CR.GameStrike
+import CR.GameReplace
+/-!
+# Invariant 4: every SPELL entry on the stack (kind 0, see GAP 244 numbering) names an object
+that is on the stack zone; abilities (odd = activated, even>0 = triggered) need no object.
+-/
+namespace CR.GameValidStack
+open CR.Gm CR.GameValid
+
+def isSpell (x : Nat × Nat) : Bool := x.2 == 0
+
+def Valid₄ (s : WG) : Prop :=
+  ∀ x ∈ s.stack, isSpell x = true → ∃ o ∈ s.g.objs, o.p.id = x.1 ∧ o.zone = .stack
+
+/-- activated entries are never spells -/
+theorem act_not_spell (src k : Nat) : isSpell (src, 2 * k + 1) = false := by simp [isSpell]
+/-- triggered entries are never spells -/
+theorem trig_not_spell (src k : Nat) : isSpell (src, 2 * k + 2) = false := by simp [isSpell]
+/-- activated and triggered entries never collide -/
+theorem act_ne_trig (a b j k : Nat) : (a, 2 * j + 1) ≠ (b, 2 * k + 2) := by
+  intro h; simp at h; omega
+
+/-- objects other than the removed id survive `filter ++ [new]` -/
+theorem survive (objs : List GO) (t : Nat) (n : GO) (o : GO) (ho : o ∈ objs) (ht : o.p.id ≠ t) :
+    o ∈ objs.filter (fun x => x.p.id != t) ++ [n] := by
+  simp [ho, ht]
+
+theorem inj_of_nodup : ∀ (l : List GO), (l.map (·.p.id)).Nodup →
+    ∀ a b, a ∈ l → b ∈ l → a.p.id = b.p.id → a = b
+  | [], _, _, _, ha, _, _ => by cases ha
+  | x :: xs, h, a, b, ha, hb, e => by
+    rw [List.map_cons, List.nodup_cons] at h
+    simp only [List.mem_cons] at ha hb
+    rcases ha with rfl | ha <;> rcases hb with rfl | hb
+    · rfl
+    · exact absurd (e ▸ List.mem_map_of_mem hb) h.1
+    · exact absurd (e.symm ▸ List.mem_map_of_mem ha) h.1
+    · exact inj_of_nodup xs h.2 a b ha hb e
+
+/-- 601.2a: casting keeps every spell entry backed by a stack object -/
+theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g.objs)
+    (h2 : Valid₂ s.g) (h4 : Valid₄ s) :
+    Valid₄ { s with g := toStack s.g o, stack := (s.g.fresh, 0) :: s.stack } := by
+  intro x hx hs
+  simp only [List.mem_cons] at hx
+  rcases hx with rfl | hx
+  · exact ⟨{ o with zone := .stack, p := { o.p with id := s.g.fresh } }, by simp [toStack], rfl, rfl⟩
+  · obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
+    refine ⟨y, ?_, hid, hyz⟩
+    show y ∈ (toStack s.g o).objs
+    unfold toStack
+    apply survive _ _ _ _ hy
+    intro e
+    -- y (on stack) and o (in hand) share an id: impossible by distinct ids
+    have hne : y ≠ o := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+    unfold Valid₂ at h2
+    exact hne (inj_of_nodup _ h2 y o hy hmem e)
+
+/-- a non-token object on the stack passes through an SBA round unchanged (704.5d needs a token,
+704.5e a copy OFF the stack) -/
+theorem run_keeps_stack (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈ l → o.zone = .stack →
+    o.token = false → o ∈ (run V f l).1
+  | _, [], _, h, _, _ => by cases h
+  | f, x :: xs, o, h, hz, ht => by
+    simp only [run]
+    rcases List.mem_cons.mp h with rfl | h
+    · have ha : Gm.act V o = some o := by
+        simp [Gm.act, onBf, hz, ceases, ht]
+      rw [ha]; simp
+    · have ih := run_keeps_stack V f xs o h hz ht
+      have ih' := run_keeps_stack V (f+1) xs o h hz ht
+      cases Gm.act V x with
+      | none => exact ih
+      | some x' => simp only; split <;> simp [ih, ih']
+
+/-- invariant 5: nothing on the stack is a token (tokens only ever exist on the battlefield) -/
+def Valid₅ (g : Game) : Prop := ∀ o ∈ g.objs, o.zone = .stack → o.token = false
+
+theorem step_valid4 (s : WG) (h4 : Valid₄ s) (h5 : Valid₅ s.g) : Valid₄ { s with g := Gm.step s.g } := by
+  intro x hx hs
+  obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
+  refine ⟨y, ?_, hid, hyz⟩
+  show y ∈ (Gm.step s.g).objs
+  unfold Gm.step; split
+  · exact run_keeps_stack _ _ _ y hy hyz (h5 y hy hyz)
+  · exact hy
+
+/-- after SBAs settle (every time a player gets priority, 117.5), every token is on the
+battlefield: 704.5d removed the rest -/
+def TokensOnBf (g : Game) : Prop := ∀ o ∈ g.objs, o.token = true → o.zone = .battlefield
+
+theorem settled_tokens (g : Game) : TokensOnBf (sbaFix Gm.sys g) := by
+  intro o ho ht
+  have := List.all_eq_true.mp (settled g).1 o ho
+  simp [ceases, ht] at this
+  exact this.1
+
+theorem tokensOnBf_valid5 (g : Game) (h : TokensOnBf g) : Valid₅ g := by
+  intro o ho hz; cases ht : o.token
+  · rfl
+  · have := h o ho ht; rw [hz] at this; cases this
+
+/-- casting from a settled state puts no token on the stack -/
+theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone = .hand)
+    (ht : TokensOnBf g) (h5 : Valid₅ g) : Valid₅ (toStack g o) := by
+  intro x hx hxz
+  unfold toStack at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h5 x hx hxz
+  · cases hto : o.token
+    · rfl
+    · have := ht o hmem hto; rw [hz] at this; cases this
+
+/-! ## effects keep every stack object (by id and zone) -/
+
+def Keeps (g g' : Game) : Prop :=
+  ∀ o ∈ g.objs, o.zone = .stack → ∃ o' ∈ g'.objs, o'.p.id = o.p.id ∧ o'.zone = .stack
+
+theorem keeps_trans (a b c : Game) (h1 : Keeps a b) (h2 : Keeps b c) : Keeps a c := by
+  intro o ho hz
+  obtain ⟨o1, h1m, h1i, h1z⟩ := h1 o ho hz
+  obtain ⟨o2, h2m, h2i, h2z⟩ := h2 o1 h1m h1z
+  exact ⟨o2, h2m, h2i.trans h1i, h2z⟩
+
+theorem keeps_of_map (g g' : Game)
+    (h : g'.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone))) : Keeps g g' := by
+  intro o ho hz
+  have : (o.p.id, o.zone) ∈ g'.objs.map (fun o => (o.p.id, o.zone)) := h ▸ List.mem_map_of_mem ho
+  obtain ⟨o', hm, e⟩ := List.mem_map.mp this
+  simp only [Prod.mk.injEq] at e
+  exact ⟨o', hm, e.1, e.2.trans hz⟩
+
+theorem keeps_moveBf (g : Game) (t : Nat) (z : Zone) (h2 : Valid₂ g) : Keeps g (moveBf g t z) := by
+  intro o ho hz
+  unfold moveBf; split
+  · exact ⟨o, ho, rfl, hz⟩
+  · rename_i b hb
+    have hbm := (find_mem _ _ _ hb)
+    simp only [Bool.and_eq_true, beq_iff_eq] at hbm
+    refine ⟨o, survive _ _ _ _ ho ?_, rfl, hz⟩
+    intro e
+    have : o = b := inj_of_nodup _ h2 o b ho hbm.1 (e.trans hbm.2.1.symm)
+    rw [this] at hz; have := hbm.2.2; simp [onBf, hz] at this
+
+theorem keeps_create (g : Game) (p : SB.Perm) : Keeps g (create g p) := by
+  intro o ho hz; exact ⟨o, by simp [create, ho], rfl, hz⟩
+
+theorem firstTo_keeps (q : GO → Bool) (z : Zone) (f : Nat) (hq : ∀ o, q o = true → o.zone ≠ .stack) :
+    ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r → ∀ o ∈ l, o.zone = .stack → o ∈ r.1
+  | [], _, h, _, _, _ => by simp [firstTo] at h
+  | x :: xs, r, h, o, ho, hz => by
+    simp only [firstTo] at h
+    split at h
+    · rename_i hx; cases h
+      rcases List.mem_cons.mp ho with rfl | ho
+      · exact absurd hz (hq _ hx)
+      · simp [ho]
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      rcases List.mem_cons.mp ho with rfl | ho
+      · simp
+      · simp [firstTo_keeps q z f hq xs r' hr' o ho hz]
+
+theorem keeps_first (q : GO → Bool) (z : Zone) (g : Game) :
+    Keeps g (moveFirst (fun o => o.zone != .stack && q o) z g) := by
+  intro o ho hz
+  unfold moveFirst; split
+  · exact ⟨o, ho, rfl, hz⟩
+  · rename_i r hr
+    refine ⟨o, firstTo_keeps _ z g.fresh ?_ g.objs r hr o ho hz, rfl, hz⟩
+    intro x hx; simp at hx; exact hx.1
+
+theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
+  | .prims src ps, g, _ => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1
+  | .leave t z, g, h => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_moveBf g t z h.2
+  | .token p, g, _ => keeps_create g p
+  | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first q z g
+  | .tap t on, g, _ => by
+      unfold EffI.run setTap; split
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · split
+        · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+        · apply keeps_of_map
+          unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
+          simp only [Function.comp]; split <;> rfl
+  | .control t pl, g, _ => by
+      apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
+      simp only [Function.comp]; split <;> rfl
+  | .seq a b, g, h => keeps_trans _ _ _ (EffI.keeps a g h) (EffI.keeps b _ (EffI.valid a g h))
+
+/-! ## no effect puts a token on the stack -/
+
+def zt (o : GO) : Zone × Bool := (o.zone, o.token)
+
+theorem onObj_zt (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, zt (f o) = zt o) :
+    (onObj g i f).objs.map zt = g.objs.map zt := by
+  unfold onObj; rw [List.map_map]; apply List.map_congr_left; intro o _
+  simp only [Function.comp]; split
+  · exact hf o
+  · rfl
+
+theorem prim_zt (src : Nat) (g : Game) (q : Prim) : (prim src g q).objs.map zt = g.objs.map zt := by
+  cases q <;> simp only [prim] <;> (try split) <;> (try rfl) <;>
+    first | exact onObj_zt _ _ _ (fun _ => rfl) | rfl
+
+theorem runPrims_zt (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).objs.map zt = g.objs.map zt
+  | [], g => rfl
+  | q :: qs, g => by
+    show (runPrims src (prim src g q) qs).objs.map zt = _
+    rw [runPrims_zt src qs, prim_zt]
+
+theorem valid5_of_zt (g g' : Game) (h : g'.objs.map zt = g.objs.map zt) (h5 : Valid₅ g) : Valid₅ g' := by
+  intro o ho hz
+  have : zt o ∈ g.objs.map zt := h ▸ List.mem_map_of_mem ho
+  obtain ⟨x, hx, e⟩ := List.mem_map.mp this
+  simp only [zt, Prod.mk.injEq] at e
+  rw [← e.2]; exact h5 x hx (e.1.trans hz)
+
+theorem firstTo_mem (q : GO → Bool) (z : Zone) (f : Nat) :
+    ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r → ∀ o ∈ r.1, o ∈ l ∨ o.zone = z
+  | [], _, h, _, _ => by simp [firstTo] at h
+  | x :: xs, r, h, o, ho => by
+    simp only [firstTo] at h
+    split at h
+    · cases h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inr rfl
+      · exact Or.inl (by simp [ho])
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inl (by simp)
+      · rcases firstTo_mem q z f xs r' hr' o ho with h1 | h1
+        · exact Or.inl (by simp [h1])
+        · exact Or.inr h1
+
+theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run g)
+  | .prims src ps, g, h => valid5_of_zt _ _ (runPrims_zt src ps g) h
+  | .leave t z, g, h => by
+      simp only [EffI.run]; split
+      · exact h
+      · rename_i hz
+        intro o ho hoz
+        unfold moveBf at ho; split at ho
+        · exact h o ho hoz
+        · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
+          rcases ho with ⟨ho, _⟩ | rfl
+          · exact h o ho hoz
+          · exact absurd hoz hz
+  | .token p, g, h => by
+      intro o ho hoz
+      simp only [EffI.run, create, List.mem_append, List.mem_singleton] at ho
+      rcases ho with ho | rfl
+      · exact h o ho hoz
+      · cases hoz
+  | .first q z, g, h => by
+      simp only [EffI.run]; split
+      · exact h
+      · rename_i hz
+        intro o ho hoz
+        unfold moveFirst at ho; split at ho
+        · exact h o ho hoz
+        · rename_i r hr
+          rcases firstTo_mem _ z g.fresh g.objs r hr o ho with ho | ho
+          · exact h o ho hoz
+          · exact absurd (ho.symm.trans hoz) hz
+  | .tap t on, g, h => by
+      simp only [EffI.run, setTap]; split
+      · exact h
+      · split
+        · exact h
+        · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
+
+/-! ## the SBA/trigger window -/
+
+theorem act_stack (V : SB.G) (x o : GO) (h : Gm.act V x = some o) (hz : o.zone = .stack) : o = x := by
+  unfold Gm.act at h
+  split at h
+  · split at h <;> cases h <;> simp_all [onBf]
+  · split at h <;> cases h; rfl
+
+theorem run_stack_from (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈ (run V f l).1 → o.zone = .stack → o ∈ l
+  | _, [], _, h, _ => by simp [run] at h
+  | f, x :: xs, o, h, hz => by
+    simp only [run] at h
+    cases ha : Gm.act V x with
+    | none => simp only [ha] at h; exact List.mem_cons_of_mem _ (run_stack_from V f xs o h hz)
+    | some x' =>
+      simp only [ha] at h
+      split at h
+      · rcases List.mem_cons.mp h with rfl | h
+        · rw [act_stack V x _ ha hz]; simp
+        · exact List.mem_cons_of_mem _ (run_stack_from V f xs o h hz)
+      · rename_i hzz
+        rcases List.mem_cons.mp h with rfl | h
+        · have := act_stack V x x' ha (by simpa using hz); subst this; exact absurd rfl hzz
+        · exact List.mem_cons_of_mem _ (run_stack_from V (f+1) xs o h hz)
+
+theorem step_valid5 (g : Game) (h : Valid₅ g) : Valid₅ (Gm.step g) := by
+  intro o ho hz
+  unfold Gm.step at ho; split at ho
+  · exact h o (run_stack_from _ _ _ o ho hz) hz
+  · exact h o ho hz
+
+theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈ fires abil pre post e) :
+    isSpell w.ab = false := by
+  unfold fires at hw
+  obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+  split at hw
+  · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+    split at hk
+    · split at hk
+      · cases hk; simp [isSpell]
+      · cases hk
+    · cases hk
+  · cases hw
+
+theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
+    isSpell w.ab = false := by
+  unfold collect at hw
+  obtain ⟨e, _, hw⟩ := List.mem_flatMap.mp hw
+  exact fires_not_spell abil pre post e w hw
+
+def WinOK (s : WG) : Prop := Valid₄ s ∧ Valid₅ s.g ∧ ∀ w ∈ s.pend, isSpell w.ab = false
+
+theorem wstep_ok (abil) (s : WG) (h : WinOK s) : WinOK (wstep abil s) := by
+  unfold wstep; split
+  · refine ⟨fun x hx hs => step_valid4 s h.1 h.2.1 x hx hs, step_valid5 _ h.2.1, ?_⟩
+    intro w hw
+    rcases List.mem_append.mp hw with hw | hw
+    · exact h.2.2 w hw
+    · exact collect_not_spell _ _ _ _ w hw
+  · exact h
+
+theorem foldl_push_mem {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),
+    x ∈ ws.foldl (fun st w => w.ab :: st) st → x ∈ st ∨ ∃ w ∈ ws, w.ab = x
+  | [], st, x, h => Or.inl h
+  | w :: ws, st, x, h => by
+    rcases foldl_push_mem ws (w.ab :: st) x h with h | ⟨v, hv, e⟩
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr ⟨w, by simp, rfl⟩
+      · exact Or.inl h
+    · exact Or.inr ⟨v, by simp [hv], e⟩
+
+theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
+    Valid₄ (window (wsys abil) n active s) ∧ Valid₅ (window (wsys abil) n active s).g := by
+  have hf := sbaFix_pres (wsys abil).toSBASys WinOK (fun s hs => wstep_ok abil s hs) s h
+  unfold window
+  refine ⟨?_, hf.2.1⟩
+  intro x hx hs
+  simp only [wsys, putAll] at hx
+  rcases foldl_push_mem _ _ x hx with hx | ⟨w, hw, rfl⟩
+  · exact hf.1 x hx hs
+  · have := hf.2.2 w ((apnap_perm _ _ _).mem_iff.mp hw); rw [this] at hs; cases hs
+
+/-! ## resolving the top of the stack -/
+
+theorem resolveTop_ok (abil) (tbl : (Nat × Nat) → EffI) (n active : Nat) (s : WG)
+    (h12 : Valid12 s.g) (h : WinOK s) : WinOK (resolveTop abil (effOf tbl) n active s) := by
+  unfold resolveTop; split
+  · exact h
+  · rename_i x rest hst
+    have hin : WinOK (effOf tbl x { s with stack := rest }) := by
+      refine ⟨?_, EffI.valid5 _ _ h.2.1, h.2.2⟩
+      intro y hy hs
+      have hy' : y ∈ s.stack := by rw [hst]; exact List.mem_cons_of_mem _ hy
+      obtain ⟨o, ho, hid, hz⟩ := h.1 y hy' hs
+      obtain ⟨o', ho', hid', hz'⟩ := EffI.keeps (tbl x) s.g h12 o ho hz
+      exact ⟨o', ho', hid'.trans hid, hz'⟩
+    have w := window_valid4 abil n active _ hin
+    exact ⟨w.1, w.2, by
+      intro v hv
+      have := (window_ready (wsys abil) n active (effOf tbl x { s with stack := rest })).2
+      have e : (window (wsys abil) n active (effOf tbl x { s with stack := rest })).pend = [] := this
+      rw [e] at hv; cases hv⟩
+
+/-! ## the full invariant at priority, for every player move -/
+
+def Inv (c : CS) : Prop := Valid12 c.ps.s.g ∧ WinOK c.ps.s ∧ TokensOnBf c.ps.s.g
+
+theorem window_tokens (abil) (n active : Nat) (s : WG) : TokensOnBf (window (wsys abil) n active s).g := by
+  unfold window
+  show TokensOnBf (sbaFix (wsys abil).toSBASys s).g
+  intro o ho ht
+  have hd := sbaFix_done (wsys abil).toSBASys s
+  simp only [wsys, applies, Bool.or_eq_false_iff] at hd
+  have := List.any_eq_false.mp hd.2 o ho
+  simp [ceases, ht] at this; exact this.1
+
+theorem tokens_zt (g g' : Game) (h : g'.objs.map zt = g.objs.map zt) (ht : TokensOnBf g) : TokensOnBf g' := by
+  intro o ho hto
+  have : zt o ∈ g.objs.map zt := h ▸ List.mem_map_of_mem ho
+  obtain ⟨x, hx, e⟩ := List.mem_map.mp this
+  simp only [zt, Prod.mk.injEq] at e
+  rw [← e.1]; exact ht x hx (e.2.trans hto)
+
+theorem setTap_zt (g : Game) (t : Nat) (on : Bool) : (setTap g t on).objs.map zt = g.objs.map zt := by
+  unfold setTap; split
+  · rfl
+  · split
+    · rfl
+    · exact onObj_zt _ _ _ (fun _ => rfl)
+
+theorem winok_g (s : WG) (g : Game) (st : List (Nat × Nat)) (h4 : Valid₄ { s with g := g, stack := st })
+    (h5 : Valid₅ g) (hp : ∀ w ∈ s.pend, isSpell w.ab = false) : WinOK { s with g := g, stack := st } :=
+  ⟨h4, h5, hp⟩
+
+theorem tap_inv (s : WG) (g : Game) (st : List (Nat × Nat)) (hz : g.objs.map zt = s.g.objs.map zt)
+    (hk : Keeps s.g g) (hst : ∀ x ∈ st, x ∈ s.stack ∨ isSpell x = false) (h : WinOK s) :
+    WinOK { s with g := g, stack := st } := by
+  refine ⟨?_, valid5_of_zt _ _ hz h.2.1, h.2.2⟩
+  intro x hx hs
+  rcases hst x hx with hx | hx
+  · obtain ⟨o, ho, hid, hoz⟩ := h.1 x hx hs
+    obtain ⟨o', ho', hid', hz'⟩ := hk o ho hoz
+    exact ⟨o', ho', hid'.trans hid, hz'⟩
+  · rw [hx] at hs; cases hs
+
+theorem keeps_tap (g : Game) (t : Nat) (on : Bool) : Keeps g (setTap g t on) := by
+  unfold setTap; split
+  · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  · split
+    · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+    · apply keeps_of_map
+      unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
+      simp only [Function.comp]; split <;> rfl
+
+theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (activate abil m c pl src k) := by
+  unfold activate
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  dsimp only
+  have hst : ∀ x ∈ (src, 2 * k + 1) :: c.ps.s.stack, x ∈ c.ps.s.stack ∨ isSpell x = false := by
+    intro x hx; rcases List.mem_cons.mp hx with rfl | hx
+    · exact Or.inr (by simp [isSpell])
+    · exact Or.inl hx
+  split
+  · exact ⟨setTap_valid _ _ _ h.1, tap_inv _ _ _ (setTap_zt _ _ _) (keeps_tap _ _ _) hst h.2.1,
+      tokens_zt _ _ (setTap_zt _ _ _) h.2.2⟩
+  · exact ⟨h.1, tap_inv _ _ _ rfl (fun o ho hz => ⟨o, ho, rfl, hz⟩) hst h.2.1, h.2.2⟩
+
+theorem activateMana_inv (mab paying) (c : CS) (pl src k : Nat) (h : Inv c) :
+    Inv (activateMana mab paying c pl src k) := by
+  unfold activateMana
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  dsimp only
+  have hst : ∀ x ∈ c.ps.s.stack, x ∈ c.ps.s.stack ∨ isSpell x = false := fun x hx => Or.inl hx
+  split
+  · exact ⟨setTap_valid _ _ _ h.1, tap_inv _ _ _ (setTap_zt _ _ _) (keeps_tap _ _ _) hst h.2.1,
+      tokens_zt _ _ (setTap_zt _ _ _) h.2.2⟩
+  · exact h
+
+theorem gpass_inv (t abil) (tbl : (Nat × Nat) → EffI) (c : CS) (h : Inv c) :
+    Inv { c with ps := gpass t abil (effOf tbl) c.ps } := by
+  show Valid12 (gpass t abil (effOf tbl) c.ps).s.g ∧ WinOK (gpass t abil (effOf tbl) c.ps).s ∧
+    TokensOnBf (gpass t abil (effOf tbl) c.ps).s.g
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · exact ⟨resolveTop_valid abil _ (effOf_valid tbl) _ _ _ h.1,
+        resolveTop_ok abil tbl _ _ _ h.1 h.2.1, by
+          unfold resolveTop; split
+          · rename_i hs; rename_i hne; simp_all
+          · exact window_tokens abil _ _ _⟩
+
+theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone = .hand) (ht : TokensOnBf g) :
+    TokensOnBf (toStack g o) := by
+  intro x hx hxt
+  unfold toStack at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact ht x hx hxt
+  · have := ht o hmem hxt; rw [hz] at this; cases this
+
+theorem cast_inv (cost sorc mp) (c : CS) (pl i : Nat) (h : Inv c) : Inv (Gm.cast cost sorc mp c pl i) := by
+  unfold Gm.cast
+  split; · exact h
+  split; · exact h
+  rename_i o ho
+  have hm := find_mem _ _ _ ho
+  simp only [Bool.and_eq_true, beq_iff_eq] at hm
+  have hmem := hm.1; have hz := hm.2.1.2
+  split; · exact h
+  split; · exact h
+  exact ⟨toStack_valid _ _ h.1,
+    ⟨toStack_valid4 c.ps.s o hz hmem h.1.2 h.2.1.1, toStack_valid5 _ o hmem hz h.2.2 h.2.1.2.1, h.2.1.2.2⟩,
+    toStack_tokens _ o hmem hz h.2.2⟩
+
+/-! ## THE THEOREM -/
+
+theorem move_inv (R : Rules) (m : Move) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
+  cases m with
+  | cast pl i => exact cast_inv _ _ _ c pl i h
+  | act pl src k => exact activate_inv _ _ c pl src k h
+  | mana pl src k paying => exact activateMana_inv _ _ c pl src k h
+  | pass => exact gpass_inv _ _ _ c h
+
+/-- From any valid priority state, every sequence of player inputs (legal or not) keeps:
+unique ids below the counter, every spell entry on the stack backed by a stack object,
+no token on the stack, no waiting trigger that looks like a spell, all tokens on the battlefield. -/
+theorem play_inv (R : Rules) : ∀ (ms : List Move) (c : CS), Inv c → Inv (play R ms c)
+  | [], c, h => h
+  | m :: ms, c, h => play_inv R ms (m.apply R c) (move_inv R m c h)
+
+/-- a new game (cards numbered 0..n-1, counter n, no tokens, empty stack, nothing waiting)
+satisfies the full invariant, so `play_inv` applies to every game from its first priority -/
+theorem start_inv (c : CS) (hid : c.ps.s.g.objs.map (·.p.id) = List.range c.ps.s.g.objs.length)
+    (hf : c.ps.s.g.fresh = c.ps.s.g.objs.length) (hst : c.ps.s.stack = []) (hp : c.ps.s.pend = [])
+    (ht : ∀ o ∈ c.ps.s.g.objs, o.token = false) : Inv c := by
+  refine ⟨start_valid _ hid hf, ⟨?_, ?_, ?_⟩, ?_⟩
+  · intro x hx; rw [hst] at hx; cases hx
+  · intro o ho _; exact ht o ho
+  · intro w hw; rw [hp] at hw; cases hw
+  · intro o ho hto; rw [ht o ho] at hto; cases hto
+
+theorem new_game_never_invalid (R : Rules) (ms : List Move) (c : CS)
+    (hid : c.ps.s.g.objs.map (·.p.id) = List.range c.ps.s.g.objs.length)
+    (hf : c.ps.s.g.fresh = c.ps.s.g.objs.length) (hst : c.ps.s.stack = []) (hp : c.ps.s.pend = [])
+    (ht : ∀ o ∈ c.ps.s.g.objs, o.token = false) : Inv (play R ms c) :=
+  play_inv R ms c (start_inv c hid hf hst hp ht)
+
+/-! ## turn-based actions and attack declaration: per-object edits that keep id, zone, token -/
+
+def Pure (f : GO → GO) : Prop := ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone ∧ (f o).token = o.token
+
+theorem map_inv (f : GO → GO) (hf : Pure f) (s : WG) (h12 : Valid12 s.g) (hw : WinOK s) (ht : TokensOnBf s.g) :
+    Valid12 { s.g with objs := s.g.objs.map f } ∧ WinOK { s with g := { s.g with objs := s.g.objs.map f } } ∧
+    TokensOnBf { s.g with objs := s.g.objs.map f } := by
+  have hi : ({ s.g with objs := s.g.objs.map f } : Game).objs.map (fun o => (o.p.id, o.zone)) =
+      s.g.objs.map (fun o => (o.p.id, o.zone)) := by
+    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, (hf o).1, (hf o).2.1]
+  have hz : ({ s.g with objs := s.g.objs.map f } : Game).objs.map zt = s.g.objs.map zt := by
+    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, zt, (hf o).2.1, (hf o).2.2]
+  refine ⟨transfer _ _ hi rfl h12, ?_, tokens_zt _ _ hz ht⟩
+  exact tap_inv s _ s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw
+
+theorem untap_pure (ap : Nat) : Pure (untapGO ap) := by
+  intro o; unfold untapGO; split <;> simp [SB.Perm.clrF]
+
+theorem cleanup_pure : Pure clearGO := by
+  intro o; unfold clearGO; split <;> simp
+
+theorem tapIds_pure (as : List Nat) :
+    Pure (fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o) := by
+  intro o; dsimp only; split <;> simp
+
+/-! ## full moves: player inputs plus turn-based steps (502.3 untap, 514.2 cleanup, 508.1 attacks) -/
+
+inductive TMove where
+  | base (m : Move)
+  | untap (ap : Nat)
+  | cleanup
+  | attack (ap : Nat) (as : List Nat)
+  | damage (dealers : List Nat) (asg : List (Nat × Tgt × Nat))
+  | check (n active : Nat)
+
+def editG (f : GO → GO) (c : CS) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with g := { c.ps.s.g with objs := c.ps.s.g.objs.map f } } } }
+
+/-- 508.1a: only eligible creatures of the active player become attackers; others are ignored -/
+def attackF (ap : Nat) (as : List Nat) (g : Game) : GO → GO :=
+  let ok := as.filter (eligible g ap).contains
+  fun o => if onBf o && ok.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o
+
+def setGame (g : Game) (c : CS) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with g := g } } }
+
+/-- any game edit that keeps (id, zone), token flags and the id counter keeps every invariant -/
+theorem setGame_inv (g : Game) (c : CS) (h : Inv c)
+    (hi : g.objs.map (fun o => (o.p.id, o.zone)) = c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)))
+    (hf : g.fresh = c.ps.s.g.fresh) (hz : g.objs.map zt = c.ps.s.g.objs.map zt) : Inv (setGame g c) := by
+  obtain ⟨h12, hw, ht⟩ := h
+  exact ⟨transfer _ _ hi hf h12, tap_inv c.ps.s g c.ps.s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw,
+    tokens_zt _ _ hz ht⟩
+
+def TMove.apply (R : Rules) : TMove → CS → CS
+  | .base m, c => m.apply R c
+  | .untap ap, c => editG (untapGO ap) c
+  | .cleanup, c => editG clearGO c
+  | .attack ap as, c => editG (attackF ap as c.ps.s.g) c
+  | .damage ds asg, c => setGame (damageStep c.ps.s.g ds asg) c
+  | .check n active, c => { c with ps := { c.ps with s := window (wsys R.abil) n active c.ps.s } }
+
+theorem editG_inv (f : GO → GO) (hf : Pure f) (c : CS) (h : Inv c) : Inv (editG f c) := by
+  obtain ⟨h12, hw, ht⟩ := h
+  exact map_inv f hf c.ps.s h12 hw ht
+
+theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
+  cases m with
+  | base m => exact move_inv R m c h
+  | untap ap => exact editG_inv _ (untap_pure ap) c h
+  | cleanup => exact editG_inv _ cleanup_pure c h
+  | attack ap as => exact editG_inv _ (tapIds_pure _) c h
+  | damage ds asg =>
+    exact setGame_inv _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
+  | check n active =>
+    have w := window_valid4 R.abil n active _ h.2.1
+    exact ⟨window_valid R.abil n active _ h.1, ⟨w.1, w.2, by
+      intro v hv; have e := (window_ready (wsys R.abil) n active c.ps.s).2; simp only [wsys] at e; simp only [TMove.apply, e] at hv; cases hv⟩,
+      window_tokens R.abil n active _⟩
+
+def tplay (R : Rules) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c
+
+theorem tplay_inv (R : Rules) : ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplay R ms c)
+  | [], c, h => h
+  | m :: ms, c, h => tplay_inv R ms (m.apply R c) (tmove_inv R m c h)
+
+/-! ## 701.6 countering a spell: its entries leave the stack, its card goes to the graveyard as a new object -/
+
+def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
+  match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  | none => g
+  | some o =>
+    { g with objs := g.objs.filter (fun x => x.p.id != t) ++
+               [{ o with zone := z, p := { o.p with id := g.fresh, attached := none } }],
+             fresh := g.fresh + 1,
+             evs := g.evs ++ [.zone t g.fresh .stack z] }
+
+/-- a spell object leaves the stack to zone z (608.2n resolved, 701.6 countered) -/
+def leaveStack (s : WG) (t : Nat) (z : Zone) : WG :=
+  { s with stack := s.stack.filter (fun y => !(isSpell y && y.1 == t)),
+           g := moveStackObj s.g t z }
+
+def counterWG (s : WG) (t : Nat) : WG := leaveStack s t .graveyard
+
+theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (leaveStack s t z).g ∧ WinOK (leaveStack s t z) := by
+  unfold leaveStack moveStackObj
+  split
+  · refine ⟨h12, ⟨?_, hw.2.1, hw.2.2⟩⟩
+    intro x hx hs; exact hw.1 x (List.mem_filter.mp hx).1 hs
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    refine ⟨freshMove _ _ _ _ rfl h12.1 h12.2, ⟨?_, ?_, hw.2.2⟩⟩
+    · intro x hx hs
+      simp only [List.mem_filter, hs, Bool.true_and, Bool.not_eq_true', beq_eq_false_iff_ne] at hx
+      obtain ⟨o', ho', hid, hz⟩ := hw.1 x hx.1 hs
+      exact ⟨o', survive _ _ _ o' ho' (by rw [hid]; exact hx.2), hid, hz⟩
+    · intro x hx hz
+      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+      rcases hx with ⟨hx, _⟩ | rfl
+      · exact hw.2.1 x hx hz
+      · exact absurd hz hz0
+
+theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=
+  leave_inv s t .graveyard (by decide) h12 hw
+
+/-! ## resolution with stack-level effects: any WG effect that keeps the invariants is safe -/
+
+def T3 (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g
+
+def T2 (s : WG) : Prop := Valid12 s.g ∧ WinOK s
+
+theorem resolveTop_T3 (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s))
+    (n active : Nat) (s : WG) (h : T3 s) : T3 (resolveTop abil eff n active s) := by
+  unfold resolveTop; split
+  · exact h
+  · rename_i x rest hst
+    have hr : T2 { s with stack := rest } := by
+      refine ⟨h.1, ⟨?_, h.2.1.2.1, h.2.1.2.2⟩⟩
+      intro y hy hs; exact h.2.1.1 y (by rw [hst]; exact List.mem_cons_of_mem _ hy) hs
+    have he := hE x _ hr
+    have w := window_valid4 abil n active _ he.2
+    refine ⟨window_valid abil n active _ he.1, ⟨w.1, w.2, ?_⟩, window_tokens abil n active _⟩
+    intro v hv
+    have e : (window (wsys abil) n active (eff x { s with stack := rest })).pend = [] :=
+      (window_ready (wsys abil) n active (eff x { s with stack := rest })).2
+    rw [e] at hv; cases hv
+
+theorem gpass_T3 (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s)) (c : CS) (h : Inv c) :
+    Inv { c with ps := gpass t abil eff c.ps } := by
+  show T3 (gpass t abil eff c.ps).s
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · exact resolveTop_T3 abil eff hE _ _ _ h
+
+/-- a resolving entry: its effect-language part, then (optionally) counter a spell (701.6) -/
+def effC (tbl : (Nat × Nat) → EffI × Option Nat) : (Nat × Nat) → WG → WG := fun x s =>
+  let s' := effOf (fun y => (tbl y).1) x s
+  match (tbl x).2 with
+  | none => s'
+  | some t => counterWG s' t
+
+theorem effOf_T2 (tbl : (Nat × Nat) → EffI) (x) (s : WG) (h : T2 s) : T2 (effOf tbl x s) := by
+  refine ⟨(tbl x).valid s.g h.1, ⟨?_, EffI.valid5 _ _ h.2.2.1, h.2.2.2⟩⟩
+  intro y hy hs
+  obtain ⟨o, ho, hid, hz⟩ := h.2.1 y hy hs
+  obtain ⟨o', ho', hid', hz'⟩ := EffI.keeps (tbl x) s.g h.1 o ho hz
+  exact ⟨o', ho', hid'.trans hid, hz'⟩
+
+theorem effC_T2 (tbl : (Nat × Nat) → EffI × Option Nat) : ∀ x s, T2 s → T2 (effC tbl x s) := by
+  intro x s h
+  have h1 := effOf_T2 (fun y => (tbl y).1) x s h
+  unfold effC; split
+  · exact h1
+  · exact counter_inv _ _ h1.1 h1.2
+
+/-- full game with counterspells: R's card effects plus a per-entry counter target `ctr` -/
+def TMove.applyC (R : Rules) (ctr : (Nat × Nat) → Option Nat) : TMove → CS → CS
+  | .base .pass, c => { c with ps := gpass R.table R.abil (effC (fun x => (R.eff x, ctr x))) c.ps }
+  | m, c => m.apply R c
+
+def tplayC (R : Rules) (ctr : (Nat × Nat) → Option Nat) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.applyC R ctr c) c
+
+/-- THEOREM: with counterspells, combat, turn steps and SBAs, no input sequence breaks any invariant -/
+theorem tplayC_inv (R : Rules) (ctr) : ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplayC R ctr ms c)
+  | [], c, h => h
+  | m :: ms, c, h => by
+    show Inv (tplayC R ctr ms (m.applyC R ctr c))
+    apply tplayC_inv R ctr ms
+    unfold TMove.applyC; split
+    · exact gpass_T3 _ _ _ (effC_T2 _) c h
+    · exact tmove_inv R _ c h
+
+/-! ## 707.10 copying a spell: a new non-token object on the stack with a fresh id, and its own entry -/
+
+def copyWG (s : WG) (t : Nat) : WG :=
+  match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  | none => s
+  | some o =>
+    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, p := { o.p with id := s.g.fresh } }],
+                             fresh := s.g.fresh + 1 },
+             stack := (s.g.fresh, 0) :: s.stack }
+
+theorem copy_T2 (s : WG) (t : Nat) (h : T2 s) : T2 (copyWG s t) := by
+  unfold copyWG; split
+  · exact h
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
+      rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
+    have v := freshMove s.g.objs s.g.fresh s.g.fresh
+      { o with token := false, p := { o.p with id := s.g.fresh } } rfl h.1.1 h.1.2
+    rw [hflt] at v
+    refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
+    · intro x hx hs
+      simp only [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, hp.2⟩
+      · obtain ⟨o', ho', hid, hz⟩ := h.2.1 x hx hs
+        exact ⟨o', List.mem_append_left _ ho', hid, hz⟩
+    · intro x hx hz
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx | rfl
+      · exact h.2.2.1 x hx hz
+      · rfl
+
+/-- resolving entry: effect-language part, then optionally counter a spell, then optionally copy one -/
+def effCC (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Nat) → WG → WG := fun x s =>
+  let s' := effC (fun y => ((tbl y).1, (tbl y).2.1)) x s
+  match (tbl x).2.2 with
+  | none => s'
+  | some t => copyWG s' t
+
+theorem effCC_T2 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : ∀ x s, T2 s → T2 (effCC tbl x s) := by
+  intro x s h
+  have h1 := effC_T2 (fun y => ((tbl y).1, (tbl y).2.1)) x s h
+  unfold effCC; split
+  · exact h1
+  · exact copy_T2 _ _ h1
+
+def TMove.applyCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) : TMove → CS → CS
+  | .base .pass, c => { c with ps := gpass R.table R.abil (effCC (fun x => (R.eff x, ctr x, cpy x))) c.ps }
+  | m, c => m.apply R c
+
+def tplayCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (ms : List TMove) (c : CS) : CS :=
+  ms.foldl (fun c m => m.applyCC R ctr cpy c) c
+
+/-- THEOREM: counterspells + spell copies + combat + turn steps + SBAs: no input sequence breaks any invariant -/
+theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
+    ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplayCC R ctr cpy ms c)
+  | [], c, h => h
+  | m :: ms, c, h => by
+    show Inv (tplayCC R ctr cpy ms (m.applyCC R ctr cpy c))
+    apply tplayCC_inv R ctr cpy ms
+    unfold TMove.applyCC; split
+    · exact gpass_T3 _ _ _ (effCC_T2 _) c h
+    · exact tmove_inv R _ c h
+
+/-! ## after every priority window the board is settled (117.5 + 704.3): consequences -/
+
+/-- 704.5m: on a settled board every Aura is attached, legally, to a permanent that exists -/
+theorem settled_auras (g : Game) (h : Gm.applies g = false) :
+    ∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
+      ∃ x ∈ (bfView g).bf, x.id = t := by
+  intro o ho ha
+  have hd : SB.dies (bfView g) o = false := by
+    simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
+    simpa using h.1.1.2 o ho
+  unfold SB.dies at hd
+  simp only [Bool.or_eq_false_iff, ha, Bool.true_and] at hd
+  have hm := hd.2
+  revert hm; cases hat : o.attached with
+  | none => simp
+  | some t =>
+    intro hm
+    simp only [Bool.or_eq_false_iff, Bool.not_eq_false', List.any_eq_true, beq_iff_eq] at hm
+    exact ⟨t, rfl, hm.1, hm.2⟩
+
+/-- 704.5f/g: on a settled board no creature has toughness ≤ 0 -/
+theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, 0 < o.tough := by
+  intro o ho
+  have hd : SB.dies (bfView g) o = false := by
+    simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
+    simpa using h.1.1.2 o ho
+  unfold SB.dies at hd
+  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at hd
+  omega
+
+/-- the check move always leaves a settled board -/
+theorem check_settled (R : Rules) (n active : Nat) (c : CS) :
+    Gm.applies ((TMove.check n active).apply R c).ps.s.g = false :=
+  (window_ready (wsys R.abil) n active c.ps.s).1
+
+theorem settled_parts (g : Game) (h : Gm.applies g = false) :
+    (∀ p ∈ (bfView g).pls, SB.loses p = false) ∧ (∀ o ∈ (bfView g).bf, SB.chg (bfView g) o = false) := by
+  simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
+  exact ⟨fun p hp => by simpa using h.1.1.1 p hp, fun o ho => by simpa using h.1.2 o ho⟩
+
+/-- 704.5a/b/c: on a settled board every player still in the game has life > 0, did not draw
+from an empty library, and has fewer than 10 poison counters -/
+theorem settled_players (g : Game) (h : Gm.applies g = false) :
+    ∀ p ∈ (bfView g).pls, p.lost = false → 0 < p.life ∧ p.drewEmpty = false ∧ p.poison < 10 := by
+  intro p hp hl
+  have := (settled_parts g h).1 p hp
+  simp only [SB.loses, hl, Bool.not_false, Bool.true_and, Bool.or_eq_false_iff, decide_eq_false_iff_not] at this
+  refine ⟨?_, ?_, ?_⟩ <;> simp_all <;> omega
+
+/-- 704.5q/n/p: on a settled board no permanent has both plus and minus counters, and no
+Equipment/creature is attached illegally or to something gone -/
+theorem settled_counters (g : Game) (h : Gm.applies g = false) :
+    ∀ o ∈ (bfView g).bf, SB.both o = false ∧ SB.unatt (bfView g) o = false := by
+  intro o ho
+  have := (settled_parts g h).2 o ho
+  simp only [SB.chg, Bool.or_eq_false_iff] at this
+  exact ⟨this.1.1, this.1.2⟩
+
+/-! ## 608.2n: a resolved spell's card leaves the stack (graveyard, or battlefield for permanents) -/
+
+def safeZ (z : Zone) : Zone := if z = .stack then .graveyard else z
+
+theorem safeZ_ne (z : Zone) : safeZ z ≠ .stack := by unfold safeZ; split <;> simp_all
+
+def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
+  fun x s => let s' := effCC tbl x s
+    if isSpell x then leaveStack s' x.1 (safeZ (dest x.1)) else s'
+
+theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
+  intro x s h
+  have h1 := effCC_T2 tbl x s h
+  unfold effF; split
+  · exact leave_inv _ _ _ (safeZ_ne _) h1.1 h1.2
+  · exact h1
+
+def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS
+  | .base .pass, c => { c with ps := gpass R.table R.abil (effF (fun x => (R.eff x, ctr x, cpy x)) dest) c.ps }
+  | m, c => m.apply R c
+
+def tplayF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (ms : List TMove) (c : CS) : CS :=
+  ms.foldl (fun c m => m.applyF R ctr cpy dest c) c
+
+/-- THEOREM: full loop with spells leaving the stack on resolution, counters, copies, combat,
+turn steps and SBAs: no input sequence breaks any invariant -/
+theorem tplayF_inv (R : Rules) (ctr cpy dest) :
+    ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplayF R ctr cpy dest ms c)
+  | [], c, h => h
+  | m :: ms, c, h => by
+    show Inv (tplayF R ctr cpy dest ms (m.applyF R ctr cpy dest c))
+    apply tplayF_inv R ctr cpy dest ms
+    unfold TMove.applyF; split
+    · exact gpass_T3 _ _ _ (effF_T2 _ _) c h
+    · exact tmove_inv R _ c h
+
+/-! ## no orphan spells: every object on the stack has its spell entry (towards Valid₆) -/
+
+def Valid₆ (s : WG) : Prop := ∀ o ∈ s.g.objs, o.zone = .stack → (o.p.id, 0) ∈ s.stack
+
+theorem onObj_ids (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) :
+    (onObj g i f).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
+  simp only [Function.comp]; split
+  · simp [hf o]
+  · rfl
+
+/-- effects never create stack objects: every stack object after an effect was on the stack before -/
+theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
+  | .prims src ps, g => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1.symm
+  | .leave t z, g => by
+      simp only [EffI.run]; split
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · rename_i hz0
+        intro o ho hoz
+        unfold moveBf at ho; split at ho
+        · exact ⟨o, ho, rfl, hoz⟩
+        · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
+          rcases ho with ⟨ho, _⟩ | rfl
+          · exact ⟨o, ho, rfl, hoz⟩
+          · exact absurd hoz hz0
+  | .token p, g => by
+      intro o ho hoz
+      simp only [EffI.run, create, List.mem_append, List.mem_singleton] at ho
+      rcases ho with ho | rfl
+      · exact ⟨o, ho, rfl, hoz⟩
+      · cases hoz
+  | .first q z, g => by
+      simp only [EffI.run]; split
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · rename_i hz0
+        intro o ho hoz
+        unfold moveFirst at ho; split at ho
+        · exact ⟨o, ho, rfl, hoz⟩
+        · rename_i r hr
+          rcases firstTo_mem _ z g.fresh g.objs r hr o ho with ho | ho
+          · exact ⟨o, ho, rfl, hoz⟩
+          · exact absurd (ho.symm.trans hoz) hz0
+  | .tap t on, g => by
+      simp only [EffI.run, setTap]; split
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · split
+        · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+        · apply keeps_of_map
+          exact (onObj_ids g t (fun x => { x with p := { x.p with tapped := on } }) (fun _ => ⟨rfl, rfl⟩)).symm
+  | .control t pl, g => by
+      apply keeps_of_map
+      exact (onObj_ids g t (fun x => { x with p := { x.p with ctrl := pl } }) (fun _ => ⟨rfl, rfl⟩)).symm
+  | .seq a b, g => keeps_trans _ _ _ (EffI.back b _) (EffI.back a g)
+
+theorem foldl_push_keep {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),
+    x ∈ st → x ∈ ws.foldl (fun st w => w.ab :: st) st
+  | [], _, _, h => h
+  | w :: ws, st, x, h => foldl_push_keep ws (w.ab :: st) x (List.mem_cons_of_mem _ h)
+
+theorem v6_of_back (s s' : WG) (hb : Keeps s'.g s.g)
+    (hst : ∀ x ∈ s.stack, isSpell x = true → x ∈ s'.stack) (h : Valid₆ s) : Valid₆ s' := by
+  intro o ho hz
+  obtain ⟨o0, ho0, hid, hz0⟩ := hb o ho hz
+  have := hst _ (h o0 ho0 hz0) (by simp [isSpell])
+  rw [hid] at this; exact this
+
+theorem step_back (g : Game) : Keeps (Gm.step g) g := by
+  intro o ho hz
+  unfold Gm.step at ho; split at ho
+  · exact ⟨o, run_stack_from _ _ _ o ho hz, rfl, hz⟩
+  · exact ⟨o, ho, rfl, hz⟩
+
+theorem wstep_v6 (abil) (s : WG) (h : Valid₆ s) : Valid₆ (wstep abil s) := by
+  unfold wstep; split
+  · exact v6_of_back s _ (step_back s.g) (fun x hx _ => hx) h
+  · exact h
+
+theorem window_v6 (abil) (n active : Nat) (s : WG) (h : Valid₆ s) : Valid₆ (window (wsys abil) n active s) := by
+  have hf := sbaFix_pres (wsys abil).toSBASys Valid₆ (fun s hs => wstep_v6 abil s hs) s h
+  refine v6_of_back (sbaFix (wsys abil).toSBASys s) _ (fun o ho hz => ⟨o, ho, rfl, hz⟩) ?_ hf
+  intro x hx _
+  show x ∈ putAll n active _ _
+  exact foldl_push_keep _ _ x hx
+
+theorem editG_v6 (f : GO → GO) (hf : Pure f) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (editG f c).ps.s := by
+  refine v6_of_back c.ps.s _ ?_ (fun x hx _ => hx) h
+  apply keeps_of_map
+  show c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) = (c.ps.s.g.objs.map f).map (fun o => (o.p.id, o.zone))
+  simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, (hf o).1, (hf o).2.1]
+
+theorem damage_v6 (ds asg) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (setGame (damageStep c.ps.s.g ds asg) c).ps.s :=
+  v6_of_back c.ps.s _ (keeps_of_map _ _ (runPrims_keeps_ids 0 _ _).1.symm) (fun x hx _ => hx) h
+
+theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (h : Valid₆ c.ps.s) :
+    Valid₆ (activate abil m c pl src k).ps.s := by
+  unfold activate
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  dsimp only
+  split
+  · exact v6_of_back c.ps.s _ (EffI.back (.tap src true) _) (fun x hx _ => List.mem_cons_of_mem _ hx) h
+  · exact v6_of_back c.ps.s _ (fun o ho hz => ⟨o, ho, rfl, hz⟩) (fun x hx _ => List.mem_cons_of_mem _ hx) h
+
+theorem activateMana_v6 (mab paying) (c : CS) (pl src k : Nat) (h : Valid₆ c.ps.s) :
+    Valid₆ (activateMana mab paying c pl src k).ps.s := by
+  unfold activateMana
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  dsimp only
+  split
+  · exact v6_of_back c.ps.s _ (EffI.back (.tap src true) _) (fun x hx _ => hx) h
+  · exact h
+
+theorem cast_v6 (cost sorc mp) (c : CS) (pl i : Nat) (h : Valid₆ c.ps.s) : Valid₆ (Gm.cast cost sorc mp c pl i).ps.s := by
+  unfold Gm.cast
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  intro x hx hz
+  simp only [toStack, List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact List.mem_cons_of_mem _ (h x hx hz)
+  · exact List.mem_cons_self
+
+/-! ### resolution: while a spell resolves only its own card may lack an entry -/
+
+/-- Valid₆ with an optional exception: the resolving spell `e` -/
+def V6x (e : Option Nat) (s : WG) : Prop :=
+  ∀ o ∈ s.g.objs, o.zone = .stack → e ≠ some o.p.id → (o.p.id, 0) ∈ s.stack
+
+theorem v6x_back (e) (s s' : WG) (hb : Keeps s'.g s.g)
+    (hst : ∀ x ∈ s.stack, isSpell x = true → e ≠ some x.1 → x ∈ s'.stack) (h : V6x e s) : V6x e s' := by
+  intro o ho hz he
+  obtain ⟨o0, ho0, hid, hz0⟩ := hb o ho hz
+  have := hst _ (h o0 ho0 hz0 (by rw [hid]; exact he)) (by simp [isSpell]) (by rw [hid]; exact he)
+  rw [hid] at this; exact this
+
+theorem effOf_v6x (e) (tbl : (Nat × Nat) → EffI) (x) (s : WG) (h : V6x e s) : V6x e (effOf tbl x s) :=
+  v6x_back e s _ (EffI.back (tbl x) s.g) (fun y hy _ _ => hy) h
+
+theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x e s) : V6x e (leaveStack s t z) := by
+  intro o ho hoz he
+  unfold leaveStack moveStackObj at ho ⊢
+  split at ho
+  · rename_i hn
+    have hne : o.p.id ≠ t := by
+      intro ht
+      have := List.find?_eq_none.mp hn o ho
+      simp [ht, hoz] at this
+    simp only [List.mem_filter, isSpell, Bool.not_and, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+    exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
+  · simp only [List.mem_append, List.mem_filter, List.mem_singleton, bne_iff_ne, ne_eq] at ho
+    rcases ho with ⟨ho, hne⟩ | rfl
+    · simp only [List.mem_filter, isSpell, Bool.not_and, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+      exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
+    · exact absurd hoz hz0
+
+theorem copy_v6x (e) (s : WG) (t : Nat) (h : V6x e s) : V6x e (copyWG s t) := by
+  unfold copyWG; split
+  · exact h
+  · intro o ho hoz he
+    simp only [List.mem_append, List.mem_singleton] at ho
+    rcases ho with ho | rfl
+    · exact List.mem_cons_of_mem _ (h o ho hoz he)
+    · exact List.mem_cons_self
+
+/-- the resolving spell's card is the only exception; after it leaves, Valid₆ holds again -/
+theorem leave_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x (some t) s) :
+    Valid₆ (leaveStack s t z) := by
+  intro o ho hoz
+  have h' := leave_v6x (some t) s t z hz0 h o ho hoz
+  apply h'
+  intro e; cases e
+  unfold leaveStack moveStackObj at ho
+  split at ho
+  · rename_i hn
+    have := List.find?_eq_none.mp hn o ho
+    simp [hoz] at this
+  · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
+    rcases ho with ⟨_, hne⟩ | rfl
+    · simp at hne
+    · exact absurd hoz hz0
+
+theorem v6_iff (s : WG) : Valid₆ s ↔ V6x none s :=
+  ⟨fun h o ho hz _ => h o ho hz, fun h o ho hz => h o ho hz (by simp)⟩
+
+theorem effCC_v6x (e) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) (h : V6x e s) :
+    V6x e (effCC tbl x s) := by
+  have h1 : V6x e (effC (fun y => ((tbl y).1, (tbl y).2.1)) x s) := by
+    unfold effC; split
+    · exact effOf_v6x e _ x s h
+    · exact leave_v6x e _ _ _ (by decide) (effOf_v6x e _ x s h)
+  unfold effCC; split
+  · exact h1
+  · exact copy_v6x e _ _ h1
+
+/-- popping the top entry: only a spell's own card loses its entry -/
+theorem pop_v6x (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest) (h : Valid₆ s) :
+    V6x (if isSpell x then some x.1 else none) { s with stack := rest } := by
+  intro o ho hz he
+  have hm := h o ho hz
+  rw [hst] at hm
+  rcases List.mem_cons.mp hm with e | hm
+  · exfalso; apply he
+    have : isSpell x = true := by rw [← e]; rfl
+    rw [this, ← e]; simp
+  · exact hm
+
+theorem effF_v6 (tbl dest) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effF tbl dest x { s with stack := rest }) := by
+  have hp := pop_v6x s x rest hst h
+  unfold effF; split
+  · rename_i hs; rw [if_pos hs] at hp
+    exact leave_self_v6 _ _ _ (safeZ_ne _) (effCC_v6x _ tbl x _ hp)
+  · rename_i hs; rw [if_neg hs] at hp
+    exact (v6_iff _).2 (effCC_v6x _ tbl x _ hp)
+
+theorem gpassF_v6 (t abil) (tbl dest) (c : CS) (h : Valid₆ c.ps.s) :
+    Valid₆ (gpass t abil (effF tbl dest) c.ps).s := by
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · show Valid₆ (resolveTop abil (effF tbl dest) t.n c.ps.active c.ps.s)
+      unfold resolveTop; split
+      · exact h
+      · rename_i x rest hst
+        exact window_v6 abil _ _ _ (effF_v6 tbl dest c.ps.s x rest hst h)
+
+theorem move_v6 (R : Rules) (m : Move) (c : CS) (hm : m ≠ .pass) (h : Valid₆ c.ps.s) : Valid₆ (m.apply R c).ps.s := by
+  cases m with
+  | cast pl i => exact cast_v6 _ _ _ c pl i h
+  | act pl src k => exact activate_v6 _ _ c pl src k h
+  | mana pl src k paying => exact activateMana_v6 _ _ c pl src k h
+  | pass => exact absurd rfl hm
+
+theorem tmoveF_v6 (R : Rules) (ctr cpy dest) (m : TMove) (c : CS) (h : Valid₆ c.ps.s) :
+    Valid₆ (m.applyF R ctr cpy dest c).ps.s := by
+  unfold TMove.applyF; split
+  · exact gpassF_v6 _ _ _ _ c h
+  · rename_i hne
+    cases m with
+    | base m => exact move_v6 R m c (fun e => hne (by rw [e])) h
+    | untap ap => exact editG_v6 _ (untap_pure ap) c h
+    | cleanup => exact editG_v6 _ cleanup_pure c h
+    | attack ap as => exact editG_v6 _ (tapIds_pure _) c h
+    | damage ds asg => exact damage_v6 ds asg c h
+    | check n active => exact window_v6 R.abil n active _ h
+
+/-- THEOREM: no input sequence ever leaves a card on the stack without its spell entry
+(and all earlier invariants hold too) -/
+theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
+    ∀ (ms : List TMove) (c : CS), Inv c → Valid₆ c.ps.s →
+      Inv (tplayF R ctr cpy dest ms c) ∧ Valid₆ (tplayF R ctr cpy dest ms c).ps.s
+  | [], c, h, h6 => ⟨h, h6⟩
+  | m :: ms, c, h, h6 => by
+    show Inv (tplayF R ctr cpy dest ms (m.applyF R ctr cpy dest c)) ∧ Valid₆ (tplayF R ctr cpy dest ms (m.applyF R ctr cpy dest c)).ps.s
+    apply tplayF_v6 R ctr cpy dest ms
+    · have := tplayF_inv R ctr cpy dest [m] c h; exact this
+    · exact tmoveF_v6 R ctr cpy dest m c h6
+
+/-! ## 608.2b targets: a spell whose target became illegal does nothing and goes to the graveyard -/
+
+def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+  if (tgt x).isEmpty || (tgt x).any (legal s.g) then effF tbl dest x s else
+    if isSpell x then leaveStack s x.1 .graveyard else s
+
+/-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
+theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).isEmpty = false)
+    (hl : ∀ t ∈ tgt x, legal s.g t = false) (hs : isSpell x = true) :
+    effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
+  have : (tgt x).any (legal s.g) = false := by simpa using hl
+  simp [effT, hne, this, hs]
+
+/-- 608.2b: one legal target left is enough for the spell to resolve -/
+theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Nat) (ht : t ∈ tgt x)
+    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = effF tbl dest x s := by
+  have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
+  simp [effT, this]
+
+theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) := by
+  intro x s h
+  unfold effT; split
+  · exact effF_T2 _ _ x s h
+  · split
+    · exact leave_inv _ _ _ (by decide) h.1 h.2
+    · exact h
+
+theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) := by
+  have hp := pop_v6x s x rest hst h
+  unfold effT; split
+  · exact effF_v6 _ _ s x rest hst h
+  · split
+    · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
+    · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
+
+def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) : TMove → CS → CS
+  | .base .pass, c => { c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) c.ps }
+  | m, c => m.apply R c
+
+def tplayT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (ms : List TMove) (c : CS) : CS :=
+  ms.foldl (fun c m => TMove.applyT R ctr cpy dest tgt legal m c) c
+
+theorem gpassT_v6 (t abil) (tbl dest tgt legal) (c : CS) (h : Valid₆ c.ps.s) :
+    Valid₆ (gpass t abil (effT tbl dest tgt legal) c.ps).s := by
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · show Valid₆ (resolveTop abil (effT tbl dest tgt legal) t.n c.ps.active c.ps.s)
+      unfold resolveTop; split
+      · exact h
+      · rename_i x rest hst
+        exact window_v6 abil _ _ _ (effT_v6 tbl dest tgt legal c.ps.s x rest hst h)
+
+/-- MAIN THEOREM (current): targets with fizzling, counters, copies, spells leaving the stack,
+combat, turn steps, SBAs and triggers: from any valid start, every input sequence keeps all six
+invariants (ids unique and below the counter, every spell entry has its card on the stack and
+vice versa, no token off the battlefield, no spell trigger pending) -/
+theorem tplayT_ok (R : Rules) (ctr cpy dest tgt legal) :
+    ∀ (ms : List TMove) (c : CS), Inv c → Valid₆ c.ps.s →
+      Inv (tplayT R ctr cpy dest tgt legal ms c) ∧ Valid₆ (tplayT R ctr cpy dest tgt legal ms c).ps.s
+  | [], c, h, h6 => ⟨h, h6⟩
+  | m :: ms, c, h, h6 => by
+    show Inv (tplayT R ctr cpy dest tgt legal ms (m.applyT R ctr cpy dest tgt legal c)) ∧
+      Valid₆ (tplayT R ctr cpy dest tgt legal ms (m.applyT R ctr cpy dest tgt legal c)).ps.s
+    apply tplayT_ok R ctr cpy dest tgt legal ms
+    · unfold TMove.applyT; split
+      · exact gpass_T3 _ _ _ (effT_T2 _ _ _ _) c h
+      · exact tmove_inv R _ c h
+    · unfold TMove.applyT; split
+      · exact gpassT_v6 _ _ _ _ _ _ c h6
+      · rename_i hne
+        have := tmoveF_v6 R ctr cpy dest m c h6
+        unfold TMove.applyF at this; split at this
+        · rename_i hne2; simp_all
+        · exact this
+
+/-! ## combat record: attackers and blocks ride along with the game -/
+
+/-- replacement effects in force (614): chosen order and the effects, read off the game -/
+structure RCtx where
+  pick : List (Rep Prim) → Prim → Nat := fun _ _ => 0
+  reps : Game → List (Rep Prim) := fun _ => []
+
+/-- combat damage through replacement/prevention (614, 615) -/
+def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
+  runPrimsR X.pick (X.reps g) 0 g ((asg.filter fun a => dealers.contains a.1).map toPrim)
+
+theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
+    (primR pick rs src g q).objs.map zt = g.objs.map zt := by
+  unfold primR; split
+  · rfl
+  · exact prim_zt src g _
+
+theorem runPrimsR_facts (pick) (rs : List (Rep Prim)) (src : Nat) : ∀ (ps : List Prim) (g : Game),
+    (runPrimsR pick rs src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (runPrimsR pick rs src g ps).fresh = g.fresh ∧ (runPrimsR pick rs src g ps).objs.map zt = g.objs.map zt
+  | [], g => ⟨rfl, rfl, rfl⟩
+  | q :: qs, g => by
+    have ih := runPrimsR_facts pick rs src qs (primR pick rs src g q)
+    have hf : (primR pick rs src g q).fresh = g.fresh := by
+      unfold primR; split
+      · rfl
+      · exact (prim_keeps_ids src g _).2
+    simp only [runPrimsR, List.foldl_cons] at ih ⊢
+    exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), ih.2.1.trans hf, ih.2.2.trans (primR_zt pick rs src g q)⟩
+
+theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
+  have f := runPrimsR_facts X.pick (X.reps c.ps.s.g) 0
+    ((asg.filter fun a => ds.contains a.1).map toPrim) c.ps.s.g
+  exact ⟨setGame_inv _ c h f.1 f.2.1 f.2.2, v6_of_back c.ps.s _ (keeps_of_map _ _ f.1.symm) (fun x hx _ => hx) h6⟩
+
+structure CC where
+  c   : CS
+  atk : List Nat := []
+  blk : List (Nat × Nat) := []
+  stage : Nat := 0                 -- 510.4: damage steps already dealt this combat
+  snapFS : List Nat := []
+  snapDS : List Nat := []
+
+inductive CMove where
+  | t (m : TMove)
+  | block (dp : Nat) (B : List (Nat × Nat))
+  | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
+
+def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
+
+def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o
+
+/-- 506.4: a permanent that left the battlefield (or became a new object) is removed from combat -/
+def prune (s : CC) : CC :=
+  let a' := s.atk.filter (onBfId s.c.ps.s.g)
+  { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2 }
+
+/-- 510.1: an attacker hits the defending player if unblocked, else one of its blockers;
+a blocker hits the attacker it blocks -/
+def combatLegal (atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) : Nat × Tgt × Nat → Bool
+  | (src, .pl p, _) => atk.contains src && !(blk.any (·.2 == src)) && p == dp
+  | (src, .obj t, _) => (atk.contains src && blk.contains (t, src)) || blk.contains (src, t)
+
+def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
+
+def blkListC (g : Game) (blk : List (Nat × Nat)) (a : Nat) : List CR.Blocker :=
+  (blockersOfA blk a).filterMap fun b => (permOf g b).map fun p => ⟨b, (p.tough - (p.damage : Int)).toNat⟩
+
+def assignOfC (g : Game) (blk : List (Nat × Nat)) (asg : List (Nat × Tgt × Nat)) (a : Nat) : CR.Assign :=
+  ⟨(blkListC g blk a).map (fun b => ((asg.filter fun e => e.1 == a && e.2.1 == .obj b.id).map (·.2.2)).sum),
+   ((asg.filter fun e => e.1 == a && toPl e).map (·.2.2)).sum⟩
+
+def powerOf (g : Game) (i : Nat) : Nat := match permOf g i with | some p => p.power | none => 0
+
+/-- 510.1a/c/d, 702.19b: every attacker's split is legal (Combat.legal) and every blocker
+assigns exactly its power, all to the attacker it blocks -/
+def amountsOKC (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (asg : List (Nat × Tgt × Nat)) : Bool :=
+  atk.all (fun a => !ds.contains a || CR.legal (atkOf g a) (blkListC g blk a) (!(blockersOfA blk a).isEmpty) (assignOfC g blk asg a)) &&
+  blk.all (fun b => !ds.contains b.1 || ((asg.filter (·.1 == b.1)).map (·.2.2)).sum == powerOf g b.1)
+
+/-- the damage a fight really deals: nothing at all unless the whole assignment is legal -/
+def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) (asg : List (Nat × Tgt × Nat)) :
+    List (Nat × Tgt × Nat) :=
+  if asg.all (fun e => ds.contains e.1 && combatLegal atk blk dp e) && amountsOKC g ds atk blk asg then asg else []
+
+/-- 510.4/702.7: who deals damage in this combat damage step -/
+def stepDealersC (s : CC) : List Nat :=
+  let g := s.c.ps.s.g
+  let cs := s.atk ++ s.blk.map (·.1)
+  if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
+  else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
+
+/-- after the first step: one more step only if someone had first or double strike -/
+def nextStage (s : CC) : Nat :=
+  if s.stage = 0 && (s.atk ++ s.blk.map (·.1)).any (fun c => (kwNow s.c.ps.s.g c).fs || (kwNow s.c.ps.s.g c).ds)
+  then 1 else 2
+
+def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) : CMove → CC → CC
+  | .t (.attack ap as), s => { c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
+                               atk := attackersOK ap as s.c.ps.s.g, blk := [] }
+  | .t .cleanup, s => { c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [] }
+  | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
+  -- 509.1a: only untapped creatures of the defending player, each blocking a declared attacker
+  | .block dp B, s => { s with blk := B.filter (eligibleB s.c.ps.s.g dp s.atk).contains }
+  | .fight dp asg, s =>
+    if s.stage < 2 then
+      let ds := stepDealersC s
+      let g := s.c.ps.s.g
+      let cs := s.atk ++ s.blk.map (·.1)
+      { s with c := setGame (damageStepR X g ds (fightAsg g ds s.atk s.blk dp asg)) s.c, stage := nextStage s,
+               snapFS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).fs) else s.snapFS,
+               snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
+    else s
+
+def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
+  prune (m.apply0 R ctr cpy dest tgt legal X s)
+
+/-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
+def CombatOK (s : CC) : Prop :=
+  (∀ a ∈ s.atk, onBfId s.c.ps.s.g a = true) ∧
+  (∀ b ∈ s.blk, onBfId s.c.ps.s.g b.1 = true ∧ b.2 ∈ s.atk)
+
+theorem prune_ok (s : CC) : CombatOK (prune s) := by
+  refine ⟨fun a ha => (List.mem_filter.mp ha).2, fun b hb => ?_⟩
+  simp only [prune, List.mem_filter, Bool.and_eq_true, List.contains_iff_mem] at hb
+  exact ⟨hb.2.1, List.mem_filter.mpr hb.2.2⟩
+
+/-- THEOREM: after every move, combat only contains permanents on the battlefield and blocks
+always name a current attacker (506.4, 509.1a) -/
+theorem cmove_combat (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) :
+    CombatOK (m.apply R ctr cpy dest tgt legal X s) := prune_ok _
+
+/-- every block names a declared attacker and was made by an untapped defending creature -/
+def BlocksOK (s : CC) : Prop := ∀ b ∈ s.blk, b.2 ∈ s.atk
+
+theorem cmove_blocks (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : BlocksOK s) :
+    BlocksOK (m.apply0 R ctr cpy dest tgt legal X s) := by
+  cases m with
+  | t m =>
+    cases m with
+    | attack ap as => intro b hb; cases hb
+    | cleanup => intro b hb; cases hb
+    | base _ => exact h
+    | untap _ => exact h
+    | damage _ _ => exact h
+    | check _ _ => exact h
+  | fight _ _ => simp only [CMove.apply0]; split <;> exact h
+  | block dp B =>
+    intro b hb
+    simp only [CMove.apply0, List.mem_filter, eligibleB, List.contains_iff_mem, List.mem_flatMap,
+      List.mem_map] at hb
+    obtain ⟨_, _, _, a, ha, e⟩ := hb
+    rw [← e]; exact ha
+
+/-- declared attackers really were eligible when declared (508.1a) -/
+theorem attackers_eligible (ap : Nat) (as : List Nat) (g : Game) :
+    ∀ a ∈ attackersOK ap as g, a ∈ eligible g ap := by
+  intro a ha; simp only [attackersOK, List.mem_filter, List.contains_iff_mem] at ha; exact ha.2
+
+theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c) (h6 : Valid₆ s.c.ps.s) :
+    Inv (m.apply R ctr cpy dest tgt legal X s).c ∧ Valid₆ (m.apply R ctr cpy dest tgt legal X s).c.ps.s := by
+  show Inv (m.apply0 R ctr cpy dest tgt legal X s).c ∧ Valid₆ (m.apply0 R ctr cpy dest tgt legal X s).c.ps.s
+  cases m with
+  | t m =>
+    have := tplayT_ok R ctr cpy dest tgt legal [m] s.c h h6
+    cases m <;> exact this
+  | block dp B => exact ⟨h, h6⟩
+  | fight dp asg =>
+    show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.fight dp asg) s).c ∧ _
+    simp only [CMove.apply0]; split
+    · exact damageR_ok X _ _ s.c h h6
+    · exact ⟨h, h6⟩
+
+/-- THEOREM (510.1): damage a fight deals is all-or-nothing: if anything is dealt, every
+entry follows the declared blocks and every attacker's and blocker's amounts are legal -/
+theorem fight_follows (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat) (asg : List (Nat × Tgt × Nat))
+    (hne : fightAsg g ds atk blk dp asg ≠ []) :
+    fightAsg g ds atk blk dp asg = asg ∧ (∀ e ∈ asg, ds.contains e.1 = true ∧ combatLegal atk blk dp e = true) ∧
+      amountsOKC g ds atk blk asg = true := by
+  unfold fightAsg at *
+  split at hne
+  · rename_i h
+    have h' := h
+    simp only [Bool.and_eq_true, List.all_eq_true] at h'
+    exact ⟨if_pos h, fun e he => by simpa using h'.1 e he, h'.2⟩
+  · exact absurd rfl hne
+
+/-- 510.4: never a third combat damage step -/
+theorem no_third_fight (R ctr cpy dest tgt legal X) (dp asg) (s : CC) (h : 2 ≤ s.stage) :
+    CMove.apply0 R ctr cpy dest tgt legal X (.fight dp asg) s = s := by
+  simp only [CMove.apply0]; rw [if_neg (by omega)]
+
+/-- a new attack declaration and the cleanup step both start combat afresh (stage 0) -/
+theorem attack_resets (R ctr cpy dest tgt legal X) (ap as) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.t (.attack ap as)) s).stage = 0 := rfl
+
+theorem cleanup_resets (R ctr cpy dest tgt legal X) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.t .cleanup) s).stage = 0 ∧
+    (CMove.apply0 R ctr cpy dest tgt legal X (.t .cleanup) s).atk = [] := ⟨rfl, rfl⟩
+
+/-! ## 614.6 zone-change replacement on effects ("exile it instead"): a rewrite of the effect
+itself, so every invariant proven for effects holds for the replaced one too -/
+
+def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
+  | .leave t z => .leave t (f t z)
+  | .first q z => .first q (f 0 z)     -- mill/discard/search: card-independent replacement ("exile instead")
+  | .seq a b => .seq (a.replZ f) (b.replZ f)
+  | e => e
+
+/-- 614.6: a replaced move goes where the replacement says (unless that would be the stack) -/
+theorem replZ_leave (f : Nat → Zone → Zone) (g : Game) (t : Nat) (z : Zone) (h : f t z ≠ .stack) :
+    ((EffI.leave t z).replZ f).run g = moveBf g t (f t z) := by
+  simp [EffI.replZ, EffI.run, h]
+
+/-- with no replacement, effects are untouched -/
+theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
+  | .leave _ _ => rfl
+  | .first _ _ => rfl
+  | .seq a b => by simp [EffI.replZ, replZ_id a, replZ_id b]
+  | .prims _ _ => rfl
+  | .token _ => rfl
+  | .tap _ _ => rfl
+  | .control _ _ => rfl
+
+/-- a card table with replacements applied is still a card table: the main theorem covers it -/
+theorem replaced_game_ok (R : Rules) (f : Nat → Zone → Zone) (ctr cpy dest tgt legal) (ms : List TMove) (c : CS)
+    (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    let R' := { R with eff := fun x => (R.eff x).replZ f }
+    Inv (tplayT R' ctr cpy dest tgt legal ms c) ∧ Valid₆ (tplayT R' ctr cpy dest tgt legal ms c).ps.s :=
+  tplayT_ok _ ctr cpy dest tgt legal ms c h h6
+
+/-- 614.6 on SBA deaths: a dying permanent goes where its replacement says (exile, hand,
+library), otherwise to the graveyard; it never stays on the battlefield or reaches the stack -/
+theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) :
+    Gm.act V o = some { o with zone := deathZ o.dz, p := { o.p with attached := none } } := by
+  simp [Gm.act, hb, hd]
+
+theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) :
+    ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := ⟨_, death_replaced V o hb hd, by simp [hx, deathZ]⟩
+
+end CR.GameValidStack

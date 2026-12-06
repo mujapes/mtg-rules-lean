@@ -22,6 +22,7 @@ structure GO where
   copy  : Bool := false      -- a copy of a spell (or of a card), 704.5e
   owner : Nat := 0           -- 108.3 owner (800.4a); control is p.ctrl
   p     : Perm
+  dz    : Zone := .graveyard -- 614.6: where it goes if it would die (replacement, e.g. exile instead)
 
 structure Game where
   objs : List GO
@@ -40,10 +41,22 @@ def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.
 def ceases (o : GO) : Bool :=
   (o.token && o.zone != .battlefield) || (o.copy && o.zone != .stack && o.zone != .battlefield)
 
+/-- a death can be replaced to exile, hand or library; anything else stays the graveyard -/
+def deathZ : Zone → Zone
+  | .exile => .exile
+  | .hand => .hand
+  | .library => .library
+  | _ => .graveyard
+
+@[simp] theorem deathZ_ne_bf (z : Zone) : (deathZ z == .battlefield) = false := by cases z <;> rfl
+@[simp] theorem deathZ_ne_bf' (z : Zone) : (deathZ z = .battlefield) = False := by cases z <;> simp [deathZ]
+@[simp] theorem deathZ_ne_stack (z : Zone) : (deathZ z = .stack) = False := by cases z <;> simp [deathZ]
+@[simp] theorem deathZ_ne_stack' (z : Zone) : (deathZ z == .stack) = false := by cases z <;> rfl
+
 /-- per-object SBA result: `none` = ceases to exist. -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := .graveyard, p := { o.p with attached := none } }
+    if dies V o.p then some { o with zone := deathZ o.dz, p := { o.p with attached := none } }
     else some { o with p := fixP V o.p }
   else if ceases o then none else some o
 
