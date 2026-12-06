@@ -248,6 +248,12 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact hs
       · exact moveFirst_seats _ _ g hs
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
+  | .putOntoC t, g, _, hs => by
+      show Seats n (putOnto g t (pickHost g t))
+      rcases putOnto_cases g t (pickHost g t) with e | e | e <;> rw [e]
+      · exact hs
+      · exact moveFirst_seats _ _ g hs
+      · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
   | .typeC _ _ _ _ _ _ _, g, _, h => h
   | .joinAtk _ _ _, g, _, h => h
   | .book f hf, g, _, h => by intro o ho; simp only [EffI.run, (hf g).1] at ho; exact h o ho
@@ -286,6 +292,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .attach a t, _ => by unfold EffI.mask; split <;> trivial
   | .attachP a q, _ => by unfold EffI.mask; split <;> trivial
   | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
+  | .putOntoC _, _ => trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .animate t, _ => by unfold EffI.mask; split <;> trivial
   | .typeC _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial

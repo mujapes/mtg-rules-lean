@@ -405,8 +405,17 @@ an Aura whose host no longer matches its restriction (kind ≠ 0) is put into th
 next SBA check -/
 theorem aura_host_mismatch_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) (hat : o.attached = some t)
     (hm : ∀ x ∈ V.bf, x.id = t → SB.hostOK o.enchK o.ctrl x = false) : SB.dies V o = true := by
-  have : V.bf.any (fun x => x.id == t && SB.hostOK o.enchK o.ctrl x) = false := by
-    rw [List.any_eq_false]; intro x hx; cases hxi : (x.id == t) <;> simp_all
+  have : V.bf.any (fun x => x.id == t && SB.hostA o x) = false := by
+    rw [List.any_eq_false]; intro x hx; cases hxi : (x.id == t) <;> simp_all [SB.hostA]
+  simp [SB.dies, ha, hat, this]
+
+/-- THEOREM (303.4a + 704.5m, general restriction): an Aura whose CURRENT host fails its general
+enchant condition (any HostP: power, tapped, counters, flags, types, combinations) is put into the
+graveyard by the next SBA check -/
+theorem aura_hostP_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) (hat : o.attached = some t)
+    (hm : ∀ x ∈ V.bf, x.id = t → o.enchP.eval o.ctrl x = false) : SB.dies V o = true := by
+  have : V.bf.any (fun x => x.id == t && SB.hostA o x) = false := by
+    rw [List.any_eq_false]; intro x hx; cases hxi : (x.id == t) <;> simp_all [SB.hostA]
   simp [SB.dies, ha, hat, this]
 
 /-- THEOREM (303.4, enchant player): an Aura spell targeting a player enters enchanting that player -/
@@ -505,7 +514,7 @@ theorem enchant_creature_you_control_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha
 doesn't allow (the attach does nothing), whatever the restriction is -/
 theorem attach_restricted (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
     (ha : o.p.aura = true) (hr : SB.hostOK o.p.enchK o.p.ctrl h.p = false) : attachG g a t = g :=
-  attach_illegal g a t o h ho hh (by simp [attachLegal, ha, hr])
+  attach_illegal g a t o h ho hh (by simp [attachLegal, SB.hostA, ha, hr])
 
 /-! ## 702.122 crew in the loop
 

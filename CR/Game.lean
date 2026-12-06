@@ -68,6 +68,7 @@ structure Game where
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
+  hostC : Nat → Nat := fun _ => 0   -- 303.4f player choice: the host its controller picks for Aura card t entering by an effect that names none
   dels : List DT := []   -- 603.7: delayed triggered abilities waiting for their event
   drefs : List ((Nat × Nat) × Nat × Zone) := []   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 

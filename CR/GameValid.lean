@@ -131,9 +131,9 @@ theorem settled_valid₃ (g : Game) : Valid₃ (sbaFix sys g) := by
   have hc := hs.2 o.p hbf
   have pres : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t) = true := by
     by_cases ha : o.p.aura = true
-    · have h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK o.p.ctrl x) = true := by
+    · have h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostA o.p x) = true := by
         simp only [dies, ht, ha] at hd
-        cases h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostOK o.p.enchK o.p.ctrl x)
+        cases h5 : (bfView (sbaFix sys g)).bf.any (fun x => x.id == t && SB.hostA o.p x)
         · simp [h5] at hd
         · rfl
       obtain ⟨y, hy, e⟩ := List.any_eq_true.mp h5
@@ -404,6 +404,7 @@ inductive EffI where
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
   | attachP (a q : Nat)                          -- 303.4/701.3a: attach Aura a to player q (enchant player only)
   | putOnto (t h : Nat)                         -- 303.4f/g, 301.5e: put card t onto the battlefield attached to h
+  | putOntoC (t : Nat)                          -- 303.4f: put Aura card t onto the battlefield; its controller chooses the host (Game.hostC)
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
@@ -428,6 +429,7 @@ def EffI.run : EffI → Game → Game
   | .attach a t, g => attachG g a t
   | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
+  | .putOntoC t, g => Gm.putOnto g t (pickHost g t)
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
@@ -464,6 +466,15 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
         rcases attachG_cases (mvBf g t) g.fresh h with e2 | e2 <;> rw [e2]
         · exact h1
         · exact onObj_valid _ _ _ (attachF_id _ h) h1
+  | .putOntoC t, g, hv => by
+      show Valid12 (Gm.putOnto g t (pickHost g t))
+      rcases putOnto_cases g t (pickHost g t) with e | e | e <;> rw [e]
+      · exact hv
+      · exact moveFirst_valid _ _ g hv
+      · have h1 := moveFirst_valid (fun o => o.zone != .stack && o.p.id == t) .battlefield g hv
+        rcases attachG_cases (mvBf g t) g.fresh (pickHost g t) with e2 | e2 <;> rw [e2]
+        · exact h1
+        · exact onObj_valid _ _ _ (attachF_id _ (pickHost g t)) h1
   | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)

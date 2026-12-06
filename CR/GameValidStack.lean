@@ -204,6 +204,15 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
         rcases attachG_cases (mvBf g t) g.fresh h with e2 | e2 <;> rw [e2]
         · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
         · exact keeps_of_map _ _ (onObj_ids _ _ _ (attachF_id _ h))
+  | .putOntoC t, g, _ => by
+      show Keeps g (putOnto g t (pickHost g t))
+      rcases putOnto_cases g t (pickHost g t) with e | e | e <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact keeps_first (fun o => o.p.id == t) .battlefield g
+      · refine keeps_trans _ _ _ (keeps_first (fun o => o.p.id == t) .battlefield g) ?_
+        rcases attachG_cases (mvBf g t) g.fresh (pickHost g t) with e2 | e2 <;> rw [e2]
+        · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+        · exact keeps_of_map _ _ (onObj_ids _ _ _ (attachF_id _ (pickHost g t)))
   | .control t pl, g, _ => by
       apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
@@ -347,6 +356,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       · exact h
       · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .putOnto t h, g, hv => putOnto_valid5 g t h hv
+  | .putOntoC t, g, hv => putOnto_valid5 g t (pickHost g t) hv
   | .under e pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
   | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
@@ -918,7 +928,7 @@ theorem tplayCC_inv (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) :
 
 /-- the 704.5m/303.4 condition an Aura satisfies on a settled board -/
 def AuraOK (V : SB.G) (o : SB.Perm) : Prop :=
-  (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostOK o.enchK o.ctrl x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
+  (∃ t, o.attached = some t ∧ o.attachOK = true ∧ (∃ x ∈ V.bf, x.id = t ∧ SB.hostA o x = true) ∧ t ≠ o.id ∧ o.enchK ≠ 4) ∨
   (o.attached = none ∧ ∃ q, o.attachedPl = some q ∧ o.enchK = 4 ∧ (V.pls[q]?).any (fun p => !p.lost) = true)
 
 /-- 704.5m/303.4c-d: on a settled board every Aura enchants, legally, a permanent that exists (not
@@ -1114,6 +1124,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · exact keeps_of_map _ _ (onObj_ids g a _ (attachPF_id g q)).symm
   | .putOnto t h, g => putOnto_back g t h
+  | .putOntoC t, g => putOnto_back g t (pickHost g t)
   | .control t pl, g => by
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
@@ -1943,6 +1954,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .attach _ _ => rfl
   | .attachP _ _ => rfl
   | .putOnto _ _ => rfl
+  | .putOntoC _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by
       simp only [EffI.replZ, replZ_id e]; congr 1; funext n; exact replZ_id (k n)

@@ -27,6 +27,21 @@ structure Pl where
   lost : Bool
 deriving DecidableEq, Repr
 
+/-- 303.4a/702.5a: an enchant restriction beyond kind/types/subtypes, as a condition on the
+CURRENT host (rechecked by 704.5m every SBA check): a small closed language over the host's
+characteristics and status, closed under and/or/not -/
+inductive HostP where
+  | tt
+  | anyType (m : Nat)        -- has one of the card types in mask m (CT bits)
+  | sub (st : Nat)           -- has subtype st
+  | youCtrl                  -- the Aura's controller controls it
+  | tapped (b : Bool)        -- tapped / untapped
+  | powLe (n : Int) | powGe (n : Int) | toughLe (n : Int) | toughGe (n : Int)
+  | flag (k : Nat)           -- has keyword/status flag k (Flag.*)
+  | counters (n : Nat)       -- has at least n +1/+1 counters
+  | and (a b : HostP) | or (a b : HostP) | not (a : HostP)
+deriving DecidableEq, Repr
+
 structure Perm where
   id : Nat
   ctrl : Nat
@@ -63,6 +78,7 @@ structure Perm where
   reconf : Bool := false       -- 702.151 reconfigure (301.5c exception)
   ctype : Nat := 0             -- 205.2a card types (CT.* bits; creature/planeswalker/battle read from their fields)
   subs : List Nat := []        -- 205.3 subtypes (ids from the CR 205.3g-n lists)
+  enchP : HostP := .tt         -- 303.4a: further enchant restriction on the current host
   tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
 deriving DecidableEq, Repr
 
@@ -146,6 +162,21 @@ def enchR (m : Nat) (you : Bool) : Nat := 2 * m + you.toNat + 5
 /-- 205.3/303.4a: "enchant [subtype st]" (e.g. enchant Forest), optionally also a type mask m < 1024 -/
 def enchRS (m st : Nat) (you : Bool) : Nat := enchR (m + 1024 * (st + 1)) you
 
+/-- 303.4a: the general restriction on host h, for an Aura controlled by c -/
+def HostP.eval (c : Nat) (h : Perm) : HostP → Bool
+  | .tt => true
+  | .anyType m => h.anyType m
+  | .sub st => h.subs.contains st
+  | .youCtrl => h.ctrl == c
+  | .tapped b => h.tapped == b
+  | .powLe n => decide ((h.power : Int) ≤ n) | .powGe n => decide (n ≤ (h.power : Int))
+  | .toughLe n => decide (h.tough ≤ n) | .toughGe n => decide (n ≤ h.tough)
+  | .flag k => h.kw.testBit k
+  | .counters n => decide (n ≤ h.plus)
+  | .and a b => a.eval c h && b.eval c h
+  | .or a b => a.eval c h || b.eval c h
+  | .not a => !a.eval c h
+
 /-- 303.4a: does permanent h satisfy enchant restriction k of an Aura controlled by c
 (players: kind 4, never a permanent) -/
 def hostOK (k c : Nat) (h : Perm) : Bool :=
@@ -157,6 +188,9 @@ def hostOK (k c : Nat) (h : Perm) : Bool :=
   | 4 => false
   | r + 5 => ((r / 2 % 1024 == 0 || h.anyType (r / 2 % 1024)) && (r / 2 / 1024 == 0 || h.subs.contains (r / 2 / 1024 - 1)))
              && (r % 2 == 0 || h.ctrl == c)
+
+/-- 303.4a/704.5m: Aura a may enchant permanent h now: its kind restriction and its general one -/
+def hostA (a h : Perm) : Bool := hostOK a.enchK a.ctrl h && a.enchP.eval a.ctrl h
 
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 
@@ -200,7 +234,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => (match o.attachedPl with
         | none => true
         | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost))
-    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostOK o.enchK o.ctrl x)))
+    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 

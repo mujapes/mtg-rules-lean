@@ -18,7 +18,7 @@ open CR
 /-- 303.4d / 301.5c: may permanent `a` become attached to permanent `h` -/
 def attachLegal (a h : GO) : Bool :=
   a.p.id != h.p.id &&
-    (if a.p.aura then a.p.enchK != 4 && SB.hostOK a.p.enchK a.p.ctrl h.p     -- 303.4a enchant restriction
+    (if a.p.aura then a.p.enchK != 4 && SB.hostA a.p h.p     -- 303.4a enchant restriction
      else !a.p.creatureOrBattle || a.p.reconf)                       -- 301.5c, reconfigure exception
 
 def attachF (g : Game) (t : Nat) (x : GO) : GO :=
@@ -146,6 +146,21 @@ def putOnto (g : Game) (t h : Nat) : Game :=
     else if o.p.aura then g else mvBf g t
   | some o, none => if o.p.aura then g else mvBf g t
   | none, _ => g
+
+/-- 303.4f: the legal hosts for card t as it enters (permanents on the battlefield) -/
+def hostOkFor (g : Game) (t h : Nat) : Bool :=
+  match findCard g t, findBf g h with
+  | some o, some hh => attachLegal (asNew g o) hh
+  | _, _ => false
+
+/-- 303.4f: the player's choice (Game.hostC) when it is legal; a choice must be legal, so an
+illegal one is replaced by the first legal permanent; if none is legal it stays as chosen and
+303.4g keeps the Aura in its zone -/
+def pickHost (g : Game) (t : Nat) : Nat :=
+  if hostOkFor g t (g.hostC t) then g.hostC t else
+  match ((g.objs.filter onBf).map (·.p.id)).find? (hostOkFor g t) with
+  | some h => h
+  | none => g.hostC t
 
 theorem putOnto_cases (g : Game) (t h : Nat) :
     putOnto g t h = g ∨ putOnto g t h = mvBf g t ∨ putOnto g t h = attachG (mvBf g t) g.fresh h := by
