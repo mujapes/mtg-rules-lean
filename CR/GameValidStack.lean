@@ -1,5 +1,6 @@
 import CR.AttackTgt
 import CR.GameValid
+import CR.TargetMask
 import CR.GameTurn
 import CR.GameAttack
 import CR.GameStrike
@@ -1170,7 +1171,8 @@ theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
 
 def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) : (Nat × Nat) → WG → WG := fun x s =>
-  if (tgt x).isEmpty || (tgt x).any (legal s.g) then effF tbl dest x s else
+  -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask)
+  if (tgt x).isEmpty || (tgt x).any (legal s.g) then effF (maskTbl tbl tgt (legal s.g)) dest x s else
     if isSpell x then leaveStack s x.1 .graveyard else s
 
 /-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
@@ -1182,7 +1184,7 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
 
 /-- 608.2b: one legal target left is enough for the spell to resolve -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Nat) (ht : t ∈ tgt x)
-    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = effF tbl dest x s := by
+    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = effF (maskTbl tbl tgt (legal s.g)) dest x s := by
   have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp [effT, this]
 
