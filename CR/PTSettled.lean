@@ -60,6 +60,7 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
       · split
         · exact hcm _ _ _
         · exact h
+    · exact hcm _ _ _
 
 theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)
