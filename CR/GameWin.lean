@@ -159,6 +159,8 @@ structure WG where
   tyOf  : Nat → Option Nat := anyT          -- 205.3d: card type of each subtype (none: unconstrained)
   ty    : Game → GO → TyV := tyNone         -- 613.1d layer 4: types after type-changing effects
   tyS   : TyStable tyOf ty pt := by exact tyNone_stable _
+  dels  : List DT := []   -- 603.7: delayed triggered abilities waiting for their event (each with its own uid)
+  dfresh : Nat := 0       -- next delayed-trigger uid
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=

@@ -216,6 +216,19 @@ def drefsOf (ds : List DT) (f : DT → List Event) : List ((Nat × Nat) × Nat �
     | some r => if (dfire d (f d)).isEmpty then [] else [((d.src, 2 * d.k + 2), r)]
     | none => [])
 
+/-- 603.7a: number new delayed triggers k, k+1, ... -/
+def numb (k : Nat) : List DT → List DT
+  | [] => []
+  | d :: ds => { d with uid := k } :: numb (k + 1) ds
+
+theorem numb_ge : ∀ (k : Nat) (l : List DT), ∀ d ∈ numb k l, k ≤ d.uid
+  | _, [], d, h => by simp [numb] at h
+  | k, x :: xs, d, h => by
+    simp only [numb, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact Nat.le_refl _
+    · exact Nat.le_of_succ_le (numb_ge (k + 1) xs d h)
+
 /-- the events a delayed trigger may see: new since `from`, and not before it existed (603.7a) -/
 def devs (g : Game) (frm : Nat) (d : DT) : List Event := g.evs.drop (max d.born frm)
 
@@ -235,8 +248,9 @@ def stepCode : Step → Nat
 next time a player would get priority, 503.1a/117.3) -/
 def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) : WG :=
   let ev := [Event.begin (stepCode p.step) p.active]
-  let ds := s.g.dels.filter (DT.alive s.g)   -- 611.2b: a duration that ended is over
-  { s with g := { s.g with dels := ds.filter (fun d => dleft d ev), drefs := s.g.drefs ++ drefsOf ds (fun _ => ev) },
+  let ds := s.dels.filter (DT.alive s.g)   -- 611.2b/514.2: a duration that ended is over
+  { s with g := { s.g with drefs := s.g.drefs ++ drefsOf ds (fun _ => ev) },
+           dels := ds.filter (fun d => dleft d ev),
            pend := s.pend ++ (collect abil s.g s.g ev ++ ds.flatMap (fun d => dfire d ev)) }
 
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG := begT R.abil p (entW0 R X p s)
@@ -293,10 +307,14 @@ def trigC (abil : GO → List GPat) (pre : Game) (cc : CC) : CC :=
   let n0 := pre.evs.length
   -- 611.2b: a tied trigger sees this move's events only if its object was there before the move
   -- (look-back as for leaving, 603.10a); it is over once the object is gone
-  let nw := collect abil pre g (g.evs.drop n0) ++ (g.dels.filter (DT.alive pre)).flatMap (fun d => dfire d (devs g n0 d))
-  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d) && DT.alive g d),
-                     drefs := g.drefs ++ drefsOf (g.dels.filter (DT.alive pre)) (devs g n0) }
-  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g := g', pend := cc.c.ps.s.pend ++ nw } } } }
+  -- 603.7a: delayed triggers this move created join, each with a fresh uid; they see only later events (born)
+  let s := cc.c.ps.s
+  let nd := numb s.dfresh g.dnew
+  let fs := s.dels.filter (DT.alive pre) ++ nd.filter (DT.alive g)
+  let nw := collect abil pre g (g.evs.drop n0) ++ fs.flatMap (fun d => dfire d (devs g n0 d))
+  let g' := { g with dnew := [], drefs := g.drefs ++ drefsOf fs (devs g n0) }
+  let ds' := (s.dels ++ nd).filter (fun d => dleft d (devs g n0 d) && DT.alive g d)
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { s with g := g', pend := s.pend ++ nw, dels := ds', dfresh := s.dfresh + g.dnew.length } } } }
 
 theorem trigC_pt (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl
 

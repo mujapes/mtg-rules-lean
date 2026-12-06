@@ -52,6 +52,8 @@ structure DT where
   k : Nat
   dur : DDur
   ref : Option (Nat × Zone) := none   -- 603.7c
+  uid : Nat := 0     -- which delayed trigger this is: a fresh number given when it joins the game (WG.dfresh)
+  tag : Nat := 0     -- Game.cleanups when it was created ("this turn" lasts until the next cleanup, 514.2)
   born : Nat
   pat : Event → Bool
 
@@ -69,7 +71,8 @@ structure Game where
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
   hostC : Nat → Nat := fun _ => 0   -- 303.4f player choice: the host its controller picks for Aura card t entering by an effect that names none
-  dels : List DT := []   -- 603.7: delayed triggered abilities waiting for their event
+  dnew : List DT := []   -- 603.7a: delayed triggers just created by a resolving effect; trigC moves them to WG.dels
+  cleanups : Nat := 0     -- 514.2: number of cleanup turn-based actions so far (ends "this turn" delayed triggers)
   drefs : List ((Nat × Nat) × Nat × Zone) := []   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
@@ -81,6 +84,7 @@ def DT.lasting (d : DT) : Bool := !d.dur.isOnce
 def DT.alive (g : Game) (d : DT) : Bool :=
   match d.dur with
   | .while c => c g.objs g.pls
+  | .eot => g.cleanups == d.tag   -- 514.2: over once a cleanup has happened since it was created
   | _ => true
 
 /-- 603.7c: a resolving delayed trigger with stack key y may act on object i only if every

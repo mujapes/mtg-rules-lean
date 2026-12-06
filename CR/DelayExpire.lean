@@ -2,53 +2,54 @@ import CR.GameValidAll
 /-!
 # Delayed trigger durations end (603.7b, 611.2a/b, 514.2)
 
-A delayed trigger (Game.dels) has a duration `DDur`: `once` (603.7b, gone after it triggers),
-`game` (611.2a: no end stated), `eot` ("this turn", ends in cleanup, 514.2) or `tie o`
-("for as long as o is on the battlefield", 611.2b; o leaving = it is gone, 400.7).
-Expiry happens in the loop: cleanupG drops `eot` ones, trigC drops a `tie` whose object is
-gone after the move, begT ignores and drops a `tie` whose object is gone.
+A delayed trigger (WG.dels) has a duration `DDur`: `once` (603.7b, gone after it triggers),
+`game` (611.2a: no end stated), `eot` ("this turn": over once a cleanup happened since it was
+created, Game.cleanups, 514.2) or `while c` ("for as long as", 611.2b; `tie o` = o on the
+battlefield, 400.7). trigC and begT fire only triggers within their duration and drop the rest.
 -/
 
 namespace CR.DelayExpire
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
-/-- 514.2: after cleanup no "this turn" delayed trigger is left -/
-theorem cleanup_ends_eot_dels (g : Game) : ∀ d ∈ (cleanupG g).dels, d.dur.isEot = false := by
-  intro d h; simp only [cleanupG, List.mem_filter] at h; simpa using h.2
+/-- 514.2: a "this turn" delayed trigger created before a cleanup is over after it -/
+theorem cleanup_ends_eot (g : Game) (d : DT) (he : d.dur = .eot) (ht : d.tag = g.cleanups) :
+    DT.alive (cleanupG g) d = false := by
+  simp [DT.alive, he, cleanupG, ht]
 
-/-- 611.2a: lasting delayed triggers without "this turn" survive cleanup -/
-theorem cleanup_keeps_other_dels (g : Game) (d : DT) (h : d ∈ g.dels) (he : d.dur.isEot = false) :
-    d ∈ (cleanupG g).dels := by
-  simp only [cleanupG, List.mem_filter]; exact ⟨h, by simpa using he⟩
+/-- 611.2a: a delayed trigger with no end stated is never over -/
+theorem game_alive (g : Game) (d : DT) (h : d.dur = .game) : DT.alive g d = true := by
+  simp [DT.alive, h]
 
-/-- 611.2b: after any accepted move, every delayed trigger left is still within its duration -/
+/-- 611.2b/514.2: after any accepted move, every delayed trigger left is still within its duration -/
 theorem trigC_dels_alive (abil pre) (cc : CC) :
-    ∀ d ∈ (trigC abil pre cc).c.ps.s.g.dels, DT.alive cc.c.ps.s.g d = true := by
+    ∀ d ∈ (trigC abil pre cc).c.ps.s.dels, DT.alive cc.c.ps.s.g d = true := by
   intro d h; simp only [trigC, List.mem_filter, Bool.and_eq_true] at h; exact h.2.2
 
-/-- 611.2b: after a step begins, every delayed trigger left is within its duration -/
-theorem begT_dels_alive (abil p) (s : WG) : ∀ d ∈ (begT abil p s).g.dels, DT.alive s.g d = true := by
+/-- 611.2b/514.2: after a step begins, every delayed trigger left is within its duration -/
+theorem begT_dels_alive (abil p) (s : WG) : ∀ d ∈ (begT abil p s).dels, DT.alive s.g d = true := by
   intro d h; simp only [begT, List.mem_filter] at h; exact h.1.2
 
 /-- THEOREM (603.7b/611.2b): an expired delayed trigger never fires. Every delayed trigger
-that adds a waiting ability in trigC was within its duration before the move, and lies in dels. -/
+that adds a waiting ability in trigC is in WG.dels and within its duration before the move, or
+was created by this very move (fresh uid, 603.7a) and is within its duration after it -/
 theorem trigC_fires_only_alive (abil pre) (cc : CC) (w : Waiting (Nat × Nat))
     (hw : w ∈ (trigC abil pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
     (hc : w ∉ collect abil pre cc.c.ps.s.g (cc.c.ps.s.g.evs.drop pre.evs.length)) :
-    ∃ d ∈ cc.c.ps.s.g.dels, DT.alive pre d = true ∧
+    ∃ d, ((d ∈ cc.c.ps.s.dels ∧ DT.alive pre d = true) ∨
+          (d ∈ numb cc.c.ps.s.dfresh cc.c.ps.s.g.dnew ∧ DT.alive cc.c.ps.s.g d = true)) ∧
       w ∈ dfire d (devs cc.c.ps.s.g pre.evs.length d) := by
   simp only [trigC, List.mem_append] at hw
   rcases hw with hw | hw | hw
   · exact absurd hw hn
   · exact absurd hw hc
   · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp hw
-    rw [List.mem_filter] at hd; exact ⟨d, hd.1, hd.2, hf⟩
+    rw [List.mem_append, List.mem_filter, List.mem_filter] at hd; exact ⟨d, hd, hf⟩
 
 /-- THEOREM (603.7b/611.2b): the same for the step-begin event -/
 theorem begT_fires_only_alive (abil p) (s : WG) (w : Waiting (Nat × Nat))
     (hw : w ∈ (begT abil p s).pend) (hn : w ∉ s.pend)
     (hc : w ∉ collect abil s.g s.g [Event.begin (stepCode p.step) p.active]) :
-    ∃ d ∈ s.g.dels, DT.alive s.g d = true ∧ w ∈ dfire d [Event.begin (stepCode p.step) p.active] := by
+    ∃ d ∈ s.dels, DT.alive s.g d = true ∧ w ∈ dfire d [Event.begin (stepCode p.step) p.active] := by
   simp only [begT, List.mem_append] at hw
   rcases hw with hw | hw | hw
   · exact absurd hw hn
@@ -56,23 +57,15 @@ theorem begT_fires_only_alive (abil p) (s : WG) (w : Waiting (Nat × Nat))
   · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp hw
     rw [List.mem_filter] at hd; exact ⟨d, hd.1, hd.2, hf⟩
 
-/-- an expired "this turn" trigger, once cleanup has run, never fires in a later step-begin:
-no delayed trigger in the cleaned game is an eot one -/
-theorem eot_dead_after_cleanup (abil p) (g : Game) (s : WG) (hs : s.g = cleanupG g)
-    (w : Waiting (Nat × Nat)) (hw : w ∈ (begT abil p s).pend) (hn : w ∉ s.pend)
-    (hc : w ∉ collect abil s.g s.g [Event.begin (stepCode p.step) p.active]) :
-    ∃ d ∈ s.g.dels, d.dur.isEot = false ∧ w ∈ dfire d [Event.begin (stepCode p.step) p.active] := by
-  obtain ⟨d, hd, _, hf⟩ := begT_fires_only_alive abil p s w hw hn hc
-  exact ⟨d, hd, cleanup_ends_eot_dels g d (hs ▸ hd), hf⟩
+/-- a delayed trigger whose duration is over is dropped at the next step begin -/
+theorem over_dropped (abil p) (s : WG) (d : DT) (ha : DT.alive s.g d = false) :
+    d ∉ (begT abil p s).dels := by
+  intro h; have := begT_dels_alive abil p s d h; rw [ha] at this; cases this
 
-/-- a tied trigger whose object is not on the battlefield never fires at a step begin -/
-theorem tie_gone_never_fires (abil p) (s : WG) (d : DT) (o : Nat) (ht : d.dur = .tie o)
-    (hg : s.g.objs.any (fun x => x.p.id == o && onBf x) = false) :
-    d ∉ (begT abil p s).g.dels ∧ ∀ e ∈ s.g.dels.filter (DT.alive s.g), e ≠ d := by
-  have ha : DT.alive s.g d = false := by simp only [DT.alive, ht, DDur.tie]; simpa [onBf] using hg
-  refine ⟨fun h => ?_, fun e he hed => ?_⟩
-  · have := begT_dels_alive abil p s d h; rw [ha] at this; cases this
-  · rw [List.mem_filter, hed, ha] at he; cases he.2
+/-- a tied trigger whose object is not on the battlefield is over -/
+theorem tie_gone_over (g : Game) (d : DT) (o : Nat) (ht : d.dur = .tie o)
+    (hg : g.objs.any (fun x => x.p.id == o && onBf x) = false) : DT.alive g d = false := by
+  simp only [DT.alive, ht, DDur.tie]; simpa [onBf] using hg
 
 /-- 611.2b: a general "for as long as" duration ends exactly when its condition fails -/
 theorem while_alive (g : Game) (d : DT) (c) (h : d.dur = .while c) : DT.alive g d = c g.objs g.pls := by
@@ -128,5 +121,7 @@ theorem refOk_here (g : Game) (y : Nat × Nat) (i : Nat)
     · simp [h (r) hr h1 h2]
     · simp [h2]
   · simp [h1]
+
+theorem numb_ge_any (k : Nat) (l : List DT) (d : DT) (h : d ∈ numb k l) : k ≤ d.uid := numb_ge k l d h
 
 end CR.DelayExpire

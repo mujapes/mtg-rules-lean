@@ -425,7 +425,7 @@ def EffI.run : EffI → Game → Game
   | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
   | .book f _, g => f g
-  | .delay s c k l p, g => { g with dels := g.dels ++ [{ ctrl := c, src := s, k := k, dur := l.dur, ref := l.ref, born := g.evs.length, pat := p }] }
+  | .delay s c k l p, g => { g with dnew := g.dnew ++ [{ ctrl := c, src := s, k := k, dur := l.dur, ref := l.ref, born := g.evs.length, pat := p, tag := g.cleanups }] }
   | .attach a t, g => attachG g a t
   | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
