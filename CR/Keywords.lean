@@ -118,7 +118,7 @@ theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO
     (hk : (abil o)[k]? = some p) (hp : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires
-  refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
+  refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   simp only [hb, if_true]
   have hlt : k < (abil o).length := by
     rcases Nat.lt_or_ge k (abil o).length with h | h

@@ -442,15 +442,24 @@ theorem step_valid5 (g : Game) (h : Valid₅ g) : Valid₅ (Gm.step g) := by
 theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈ fires abil pre post e) :
     isSpell w.ab = false := by
   unfold fires at hw
-  obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
-  split at hw
-  · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
-    split at hk
-    · split at hk
-      · cases hk; simp [isSpell]
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+    split at hw
+    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+      split at hk
+      · split at hk
+        · cases hk; simp [isSpell]
+        · cases hk
       · cases hk
-    · cases hk
-  · cases hw
+    · cases hw
+  · unfold wardFires at hw
+    split at hw
+    · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+      split at hw
+      · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hw
+        simp [isSpell, wardKey, wardRaw]
+      · cases hw
+    · cases hw
 
 theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
     isSpell w.ab = false := by
@@ -1000,7 +1009,7 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
   | some t =>
     intro hm
     simp only [Bool.or_eq_false_iff, Bool.not_eq_false', beq_eq_false_iff_ne, ne_eq] at hm
-    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hm
+    obtain ⟨⟨⟨⟨h1, h2⟩, _⟩, h3⟩, h4⟩ := hm
     simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h4
     obtain ⟨x, hx, hxi, hxh⟩ := h4
     exact Or.inl ⟨t, hat, h2, ⟨x, hx, hxi, hxh⟩, h1, h3⟩
@@ -1505,6 +1514,8 @@ theorem auraRes_pt (ts ok x) (s : WG) : (auraRes ts ok x s).pt = s.pt := by
 
 def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+  -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
+  if isWard x then (if wardCostOf x == wardN - 1 then s else counterWG s (wardSid x)) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
   if (tgt x).isEmpty || (tgt x).any (legal s.g) then auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) else
@@ -1515,17 +1526,22 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
     (hl : ∀ t ∈ tgt x, legal s.g t = false) (hs : isSpell x = true) :
     effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
   have : (tgt x).any (legal s.g) = false := by simpa using hl
-  simp [effT, hne, this, hs]
+  have hw : isWard x = false := by simp [isSpell] at hs; simp [isWard, hs]
+  simp [effT, hne, this, hs, hw]
 
 /-- 608.2b: one legal target left is enough for the spell to resolve -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgt x)
-    (hl : legal s.g t = true) : effT tbl dest tgt legal x s = auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) := by
+    (hl : legal s.g t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s = auraRes (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) := by
   have : (tgt x).any (legal s.g) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
-  simp [effT, this]
+  simp [effT, this, hw]
 
 theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) := by
   intro x s h
   unfold effT; split
+  · split
+    · exact h
+    · exact counter_inv _ _ h.1 h.2
+  split
   · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
   · split
     · exact leave_inv _ _ _ (by decide) (by decide) h.1 h.2
@@ -1535,15 +1551,81 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) := by
   have hp := pop_v6x s x rest hst h
   unfold effT; split
+  · rename_i hw
+    have hs : isSpell x = false := by
+      simp only [isWard, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw; simp [isSpell]; omega
+    rw [if_neg (by simp [hs])] at hp
+    split
+    · exact (v6_iff _).2 hp
+    · exact (v6_iff _).2 (leave_v6x none _ _ _ (by decide) hp)
+  split
   · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
   · split
     · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
     · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
 
+/-- 702.21a payment: when the round of passes completes with an unpaid ward trigger on top, the
+controller of the spell/ability it names may pay its cost ({k} generic, 601.2h from their pool,
+R.wpay = their choice); paying marks the trigger paid (cost wardN - 1), so it resolves doing nothing -/
+def wardPay (R : Rules) (c : CS) : CS :=
+  match c.ps.s.stack with
+  | x :: rest =>
+    if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
+      match pay (c.pools.getD ((ctlOf c.ps.s.g (wardSid x)).getD 0) {}) ⟨{}, wardCostOf x⟩ with
+      | some p' => { c with pools := c.pools.set ((ctlOf c.ps.s.g (wardSid x)).getD 0) p',
+                            ps := { c.ps with s := { c.ps.s with stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } }
+      | none => c
+    else c
+  | [] => c
+
 def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : TMove → CS → CS
-  | .base .pass, c => { c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) c.ps }
+  | .base .pass, c => { wardPay R c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c).ps }
   | m, c => m.apply R c
+
+/-- wardPay leaves the game alone, or swaps a (non-spell) ward entry on top for its paid twin -/
+theorem wardPay_cases (R : Rules) (c : CS) : wardPay R c = c ∨
+    ∃ (x : Nat × Nat) (rest : List (Nat × Nat)) (P : List Mana), c.ps.s.stack = x :: rest ∧ isWard x = true ∧
+      wardPay R c = { c with pools := P, ps := { c.ps with s := { c.ps.s with stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } } := by
+  unfold wardPay; split
+  · rename_i x rest hst
+    split
+    · rename_i hc
+      simp only [Bool.and_eq_true] at hc
+      split
+      · exact Or.inr ⟨x, rest, _, hst, hc.1.1.2, rfl⟩
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
+
+theorem ward_not_spell (x : Nat × Nat) (h : isWard x = true) : isSpell x = false := by
+  simp only [isWard, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h; simp [isSpell]; omega
+
+theorem wardRaw_not_spell (a sid k : Nat) : isSpell (a, wardRaw sid k) = false := by simp [isSpell, wardRaw]
+
+theorem wardPay_inv (R : Rules) (c : CS) (h : Inv c) : Inv (wardPay R c) := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, hst, hw, e⟩
+  · rw [e]; exact h
+  · rw [e]
+    refine ⟨h.1, ⟨?_, h.2.1.2.1, h.2.1.2.2⟩, h.2.2⟩
+    intro y hy hs
+    rcases List.mem_cons.mp hy with rfl | hy
+    · rw [wardRaw_not_spell] at hs; cases hs
+    · exact h.2.1.1 y (by rw [hst]; exact List.mem_cons_of_mem _ hy) hs
+
+theorem wardPay_v6 (R : Rules) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (wardPay R c).ps.s := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, hst, hw, e⟩
+  · rw [e]; exact h
+  · rw [e]
+    intro o ho hz
+    have hm := h o ho hz
+    rw [hst] at hm
+    rcases List.mem_cons.mp hm with e2 | hm
+    · have := ward_not_spell x hw; rw [← e2] at this; simp [isSpell] at this
+    · exact List.mem_cons_of_mem _ hm
+
+theorem wardPay_g (R : Rules) (c : CS) : (wardPay R c).ps.s.g = c.ps.s.g := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, hst, hw, e⟩ <;> rw [e]
 
 def tplayT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (ms : List TMove) (c : CS) : CS :=
@@ -1574,10 +1656,10 @@ theorem tplayT_ok (R : Rules) (ctr cpy dest tgt legal) :
       Valid₆ (tplayT R ctr cpy dest tgt legal ms (m.applyT R ctr cpy dest tgt legal c)).ps.s
     apply tplayT_ok R ctr cpy dest tgt legal ms
     · unfold TMove.applyT; split
-      · exact gpass_T3 _ _ _ (effT_T2 _ _ _ _) c h
+      · exact gpass_T3 _ _ _ (effT_T2 _ _ _ _) _ (wardPay_inv R c h)
       · exact tmove_inv R _ c h
     · unfold TMove.applyT; split
-      · exact gpassT_v6 _ _ _ _ _ _ c h6
+      · exact gpassT_v6 _ _ _ _ _ _ _ (wardPay_v6 R c h6)
       · rename_i hne
         have := tmoveF_v6 R ctr cpy dest m c h6
         unfold TMove.applyF at this; split at this
@@ -2130,7 +2212,8 @@ theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK
       | cast pl i => exact cast_prio _ _ _ s.c pl i _ hn h
       | act pl src k cs => exact activate_prio _ _ s.c pl src k _ cs hn h
       | mana pl src k paying => exact activateMana_prio _ _ s.c pl src k _ h
-      | pass => exact gpass_prio _ _ _ s.c h
+      | pass => exact gpass_prio _ _ _ _ (by
+          rcases wardPay_cases R s.c with e | ⟨x, rest, P, _, _, e⟩ <;> rw [e] <;> exact h)
     | untap _ => exact h
     | cleanup => exact h
     | attack _ _ => exact h

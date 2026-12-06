@@ -56,6 +56,8 @@ theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
 
 theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt := by
   unfold effT; split
+  · split <;> rfl
+  split
   · rw [auraRes_pt]; exact effF_pt _ dest x s
   · split <;> rfl
 
@@ -105,7 +107,9 @@ theorem tmove_pt (R : Rules) (m : TMove) (c : CS) : (m.apply R c).ps.s.pt = c.ps
 theorem tmoveT_pt (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     (m.applyT R ctr cpy dest tgt legal c).ps.s.pt = c.ps.s.pt := by
   unfold TMove.applyT; split
-  · exact gpass_pt _ _ _ (fun x s => effT_pt _ dest tgt legal x s) c.ps
+  · show (gpass _ _ _ (wardPay R c).ps).s.pt = c.ps.s.pt
+    rw [gpass_pt _ _ _ (fun x s => effT_pt _ dest tgt legal x s)]
+    rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, e⟩ <;> rw [e]
   · exact tmove_pt R _ c
 
 theorem tplayT_pt (R : Rules) (ctr cpy dest tgt legal) :

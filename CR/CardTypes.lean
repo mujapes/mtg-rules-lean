@@ -78,18 +78,18 @@ Reconfigure (702.151) as the exception to 301.5c: GAPS.
 /-- THEOREM (301.5c + 704.5n/p, whole game): from a fresh game, after any inputs, whenever a
 player could hold priority every non-Aura permanent that is attached to something is attached
 to a permanent on the battlefield, legally, is not itself a creature or battle, and is not
-attached to itself. -/
+attached to itself, and the host has no protection from it (704.5n + 702.16c). -/
 theorem equip_rule_in_loop (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
     (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s) (is : List FIn)
     (hp : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.stepDone = false) :
     let g := (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
     ∀ o ∈ (bfView g).bf, o.aura = false → ∀ t, o.attached = some t →
-      t ≠ o.id ∧ o.attachOK = true ∧ o.creatureOrBattle = false ∧ SB.present (bfView g) t = true := by
+      t ≠ o.id ∧ o.attachOK = true ∧ (bfView g).shield t o.id = false ∧ o.creatureOrBattle = false ∧ SB.present (bfView g) t = true := by
   intro g o ho ha t ht
   have hu := (settled_counters _ ((no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp).1 o ho).2
   simp only [SB.unatt, ha, ht, Bool.not_false, Bool.true_and, Bool.or_eq_false_iff, Bool.not_eq_false'] at hu
-  refine ⟨?_, hu.1.1.2, hu.1.2, hu.2⟩
-  have := hu.1.1.1; simpa using this
+  refine ⟨?_, hu.1.1.1.2, hu.1.1.2, hu.1.2, hu.2⟩
+  have := hu.1.1.1.1; simpa using this
 
 /-- THEOREM (301.5d): attaching never changes any object's controller (nor owner) -/
 theorem attach_keeps_controllers (g : Game) (a t : Nat) :

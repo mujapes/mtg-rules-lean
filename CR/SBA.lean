@@ -25,6 +25,7 @@ structure Pl where
   poison : Nat
   drewEmpty : Bool
   lost : Bool
+  prot : List Nat := []   -- 702.16 player protection: quality codes (Game.Qual.hits); 702.16d damage, 702.16b targets
 deriving DecidableEq, Repr
 
 /-- 303.4a/702.5a: an enchant restriction beyond kind/types/subtypes, as a condition on the
@@ -97,6 +98,7 @@ structure Perm where
   enchP : HostP := .tt         -- 303.4a: further enchant restriction on the current host
   tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
   des : List Desig := []       -- GAPS 134: designations (not copiable, cleared on zone change)
+  color : Nat := 0             -- 105.2/202.2 colour bits (Col.*): printed = mana cost symbols + colour indicator (printedColor); layer 5 changes via Game.ceffs
   kwp : List (Nat × Nat) := []  -- 702.1c, GAPS 137: parameterised keyword instances (keyword bit, parameter: landwalk type, protection quality, ward cost, ...), copiable like kw
 deriving DecidableEq, Repr
 
@@ -156,6 +158,19 @@ def Flag.banding : Nat := 21
 def Flag.landwalk : Nat := 24
 def Flag.protection : Nat := 25
 def Flag.ward : Nat := 26
+
+/-- 105.1 the five colours as bits of Perm.color -/
+def Col.white : Nat := 0
+def Col.blue : Nat := 1
+def Col.black : Nat := 2
+def Col.red : Nat := 3
+def Col.green : Nat := 4
+
+/-- 202.2 + 204: an object's printed colour = the colours of the coloured mana symbols in its
+mana cost (each symbol a colour mask; hybrid symbols carry two bits, generic/colourless 0)
+together with its colour indicator, if any. -/
+def printedColor (syms : List Nat) (ind : Option Nat) : Nat :=
+  syms.foldl (· ||| ·) (ind.getD 0)
 
 /-- EVERY flag bit, in one place: a new flag is defined above AND added here; `Flag.distinct`
 then refuses to compile if two flags share a bit (the old wither/eotCre clash on 18) -/
@@ -267,6 +282,7 @@ structure G where
   pls : List Pl
   bf  : List Perm
   keep : Nat → Nat := fun _ => 0   -- 704.5j choice: among same-name legends the lowest (keep, id) stays
+  shield : Nat → Nat → Bool := fun _ _ => false   -- 702.16c: host id has protection from attachment id (Game.bfView reads live kwP6)
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=
@@ -295,7 +311,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => (match o.attachedPl with
         | none => true
         | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost))
-    | some t => t == o.id || !o.attachOK || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))
+    | some t => t == o.id || !o.attachOK || g.shield t o.id || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 
@@ -310,7 +326,7 @@ def present (g : G) (t : Nat) : Bool := g.bf.any fun x => x.id == t
 def unatt (g : G) (o : Perm) : Bool :=
   !o.aura && (match o.attached with
     | none => false
-    | some t => t == o.id || !o.attachOK || o.creatureOrBattle || !present g t)   -- 301.5c: not itself
+    | some t => t == o.id || !o.attachOK || g.shield t o.id || o.creatureOrBattle || !present g t)   -- 301.5c: not itself
 
 /-- 704.5r: more counters of the limited kind than its limit -/
 def over (o : Perm) : Bool := match o.cap with | some n => decide (n < o.capped) | none => false

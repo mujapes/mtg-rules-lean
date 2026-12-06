@@ -20,11 +20,11 @@ def toPrim : Nat × Tgt × Nat → Prim
   | (_, .pl p, n) => .dmgPl p n
 
 /-- 510.4 + 702.16d: an assignment deals damage iff its source deals damage in this step and the
-target object has no protection from the source (live, Game.protDmg); players have none here -/
+target (object or player) has no protection from the source (live: Game.protDmg, protDmgPl) -/
 def dealsNow (g : Game) (dealers : List Nat) (a : Nat × Tgt × Nat) : Bool :=
   dealers.contains a.1 && match a.2.1 with
     | .obj t => !protDmg g a.1 t
-    | .pl _ => true
+    | .pl p => !protDmgPl g a.1 p
 
 /-- one combat damage step: only the sources that deal damage in this step (510.4) do. -/
 def damageStep (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
@@ -37,10 +37,10 @@ theorem nondealer_ignored (g : Game) (dealers : List Nat) (asg : List (Nat × Tg
   simp only [damageStep, List.filter_cons, dealsNow, h, Bool.false_and]; rfl
 
 /-- 510.1a + 120.3a: an unblocked attacker's damage to a player is a life-loss event of
-exactly its amount (nothing else happens to the player). -/
-theorem unblocked_hits_player (g : Game) (src p n : Nat) (hn : n ≠ 0) :
+exactly its amount (nothing else happens to the player), unless the player has protection from it. -/
+theorem unblocked_hits_player (g : Game) (src p n : Nat) (hn : n ≠ 0) (hp : protDmgPl g src p = false) :
     (damageStep g [src] [(src, .pl p, n)]).evs = g.evs ++ [.lifeChg p (-(n : Int))] := by
-  simp [damageStep, dealsNow, runPrims, toPrim, prim, hn, setLife]
+  simp [damageStep, dealsNow, hp, runPrims, toPrim, prim, hn, setLife]
 
 /-- combat damage never moves or creates objects; deaths happen only in the SBA check after. -/
 theorem damage_step_keeps_ids (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) :

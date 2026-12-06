@@ -86,6 +86,7 @@ structure Game where
   cleanups : Nat := 0     -- 514.2: number of cleanup turn-based actions so far (ends "this turn" delayed triggers)
   drefs : List ((Nat × Nat) × Nat × Zone) := []
   outside : List GO := []   -- 400.11: cards outside the game (sideboard, Lessons, wish targets, companion; 400.11a), by owner (GO.owner), zone .outside
+  ceffs : List (Nat × Bool × Nat × Bool) := []   -- 613.1e layer-5 colour effects in timestamp order: (object id, "becomes" (sets) vs "is also" (adds), colour bits, until end of turn?)
   kweffs : List KE := []   -- 613.1f layer-6 effects in the game, e.g. "loses all abilities" (until end of turn: removed by cleanup)   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
@@ -121,33 +122,54 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 costs): computed alongside kw6 from the same effects. Designation grants carry no parameters -/
 def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars o.p.kwp (kwPEffsOf g o)
 
+/-- 613.1e layer 5 NOW: the printed/copied colour, then every colour effect on s in timestamp
+order ("becomes" sets, "is also" adds). Recomputed at every read -/
+def colNow (g : Game) (s : SB.Perm) : Nat :=
+  g.ceffs.foldl (fun c e => if e.1 == s.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) s.color
+
 /-- 702.16a/702.14a: THE quality-matching function. A quality code q (the parameter of a
 protection or landwalk instance) names a class of objects by their current characteristics:
 q % 8 = 0 everything (702.16j), 1 card type q/8 (Perm.hasType), 2 subtype q/8 (landwalk types,
-creature types), 3 controlled by player q/8 (702.16k), 4 named q/8. Colors: no color field on
-Perm yet (GAPS 137 residual). Every protection/landwalk check in the loop reads only this. -/
-def Qual.hits (q : Nat) (s : SB.Perm) : Bool :=
+creature types), 3 controlled by player q/8 (702.16k), 4 named q/8, 5 colour q/8 (colNow,
+layer 5), 6 colourless. Every protection/landwalk check in the loop reads only this. -/
+def Qual.hits (g : Game) (q : Nat) (s : SB.Perm) : Bool :=
   match q % 8 with
   | 0 => true
   | 1 => s.hasType (q / 8)
   | 2 => s.subs.contains (q / 8)
   | 3 => s.ctrl == q / 8
   | 4 => s.name == q / 8
+  | 5 => (colNow g s).testBit (q / 8)      -- 702.16a "from [colour]" (105.1 Col bits)
+  | 6 => colNow g s == 0                    -- 105.2c "from colourless"
   | _ => false
 
 /-- 702.16: o has protection (live layer 6, kwP6) from a quality that source s has -/
 def protFrom (g : Game) (o : GO) (s : SB.Perm) : Bool :=
-  (kwP6 g o).any fun v => v.1 == SB.Flag.protection && Qual.hits v.2 s
+  (kwP6 g o).any fun v => v.1 == SB.Flag.protection && Qual.hits g v.2 s
 
 /-- 702.14c: o has a landwalk (live, kwP6) whose land quality some land player dp controls on
 the battlefield has -/
 def walksVs (g : Game) (o : GO) (dp : Nat) : Bool :=
   (kwP6 g o).any fun v => v.1 == SB.Flag.landwalk &&
-    g.objs.any fun l => l.zone == .battlefield && l.p.ctrl == dp && l.p.hasType SB.CT.land && Qual.hits v.2 l.p
+    g.objs.any fun l => l.zone == .battlefield && l.p.ctrl == dp && l.p.hasType SB.CT.land && Qual.hits g v.2 l.p
 
 /-- 702.21a: ward costs of o now (one per ward instance in kwP6) -/
 def wardCosts (g : Game) (o : GO) : List Nat :=
   ((kwP6 g o).filter fun v => v.1 == SB.Flag.ward).map (·.2)
+
+/-- 702.16: player pl has protection from a quality source s has -/
+def protPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=
+  ((g.pls[pl]?).map (·.prot)).getD [] |>.any fun q => Qual.hits g q s
+
+/-- 702.21a ward triggers as stack keys (object id, wardRaw sid k): the ward of an object for
+the targeting spell/ability sid with cost k. Ward keys are even (triggered) and above every card
+ability index (an object has fewer than wardN printed abilities; costs below wardN - 1); cost wardN - 1 marks "paid" -/
+def wardN : Nat := 1024
+def wardRaw (sid k : Nat) : Nat := 2 * (wardN + sid * wardN + k) + 2
+def wardKey (sid k : Nat) : Nat := wardRaw sid (min k (wardN - 2))
+def isWard (x : Nat × Nat) : Bool := x.2 % 2 == 0 && 2 * wardN + 2 ≤ x.2
+def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
+def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i
@@ -157,6 +179,12 @@ def protDmg (g : Game) (src t : Nat) : Bool :=
   match objById g t, objById g src with
   | some o, some s => protFrom g o s.p
   | _, _ => false
+
+/-- 702.16d for a player: damage from source id src to player pl is prevented -/
+def protDmgPl (g : Game) (src pl : Nat) : Bool :=
+  match objById g src with
+  | some s => protPl g pl s.p
+  | none => false
 
 /-- 603.7b: a delayed trigger with a stated duration triggers each time -/
 def DT.lasting (d : DT) : Bool := !d.dur.isOnce
@@ -173,7 +201,13 @@ reference it made to i still finds i in the expected zone (else it does nothing 
 def refOk (g : Game) (y : Nat × Nat) (i : Nat) : Bool :=
   g.drefs.all (fun r => !(r.1 == y && r.2.1 == i) || g.objs.any (fun x => x.p.id == i && x.zone == r.2.2))
 
-def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep }
+/-- 702.16c, read by 704.5m/n: the host (id t) has protection (live) from the attachment (id a) -/
+def shieldAtt (g : Game) (t a : Nat) : Bool :=
+  match objById g t, objById g a with
+  | some h, some x => protFrom g h x.p
+  | _, _ => false
+
+def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g }
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=

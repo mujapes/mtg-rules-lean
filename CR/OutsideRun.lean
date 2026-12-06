@@ -123,6 +123,10 @@ theorem effF_or (tbl dest) (x) (s : WG) : OR s (effF tbl dest x s) := by
 
 theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt legal x s) := by
   unfold effT; split
+  · split
+    · or_rfl
+    · exact leaveStack_or _ _ _
+  split
   · exact (auraRes_or _ _ _ _).after (effF_or _ dest x s)
   · split <;> or_rfl
 
@@ -172,7 +176,8 @@ theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
-  · or_by gpass_or _ _ _ (fun x s => effT_or _ dest tgt legal x s) c.ps
+  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (by rw [wardPay_g])
+    exact (gpass_or _ _ _ (fun x s => effT_or _ dest tgt legal x s) (wardPay R c).ps).after hw
   · or_by tmove_or R _ c
 
 theorem tplayT_or (R : Rules) (ctr cpy dest tgt legal) :

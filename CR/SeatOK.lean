@@ -412,6 +412,10 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
 theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
     Seats n (effT tbl dest tgt legal x s).g := by
   unfold effT; split
+  · split
+    · exact h
+    · exact leaveStack_seats _ _ _ h
+  split
   · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x s h
     rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
     · exact h1
@@ -490,7 +494,7 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
 theorem tmoveT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) (m : TMove) (c : CS)
     (h : Seats n c.ps.s.g) : Seats n (m.applyT R ctr cpy dest tgt legal c).ps.s.g := by
   unfold TMove.applyT; split
-  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR.1 y) x s hs) c.ps h
+  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR.1 y) x s hs) _ (by rw [wardPay_g]; exact h)
   · exact tmove_seats R hR _ c h
 
 theorem tplayT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) :

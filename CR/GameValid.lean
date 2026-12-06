@@ -590,6 +590,7 @@ structure Rules where
   isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
   extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller
   extraP : Nat → Nat := fun _ => 0          -- 305.2: extra land drops this turn from resolved effects, per player
+  wpay : (Nat × Nat) → Bool := fun _ => false   -- 702.21a: does the targeting spell's controller pay this ward trigger's cost (choice)
   abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
   mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
   maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it

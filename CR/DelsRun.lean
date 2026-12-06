@@ -110,6 +110,10 @@ theorem effF_dr (tbl dest) (x) (s : WG) : DR s (effF tbl dest x s) := by
 
 theorem effT_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT tbl dest tgt legal x s) := by
   unfold effT; split
+  · split
+    · dr_rfl
+    · exact leaveStack_dr _ _ _
+  split
   · exact (auraRes_dr _ _ _ _).after (effF_dr _ dest x s)
   · split <;> dr_rfl
 
@@ -159,7 +163,9 @@ theorem tmove_dr (R : Rules) (m : TMove) (c : CS) : DR c.ps.s (m.apply R c).ps.s
 theorem tmoveT_dr (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     DR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
-  · dr_by gpass_dr _ _ _ (fun x s => effT_dr _ dest tgt legal x s) c.ps
+  · have hw : DR c.ps.s (wardPay R c).ps.s := by
+      rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, e⟩ <;> rw [e] <;> dr_rfl
+    exact (gpass_dr _ _ _ (fun x s => effT_dr _ dest tgt legal x s) (wardPay R c).ps).after hw
   · dr_by tmove_dr R _ c
 
 theorem tplayT_dr (R : Rules) (ctr cpy dest tgt legal) :

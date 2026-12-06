@@ -22,7 +22,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.DeclGate CR.KwPa
 the defending player controls on the battlefield -/
 theorem walksVs_iff (g : Game) (o : GO) (dp : Nat) :
     walksVs g o dp = true ↔ ∃ v ∈ kwP6 g o, v.1 = SB.Flag.landwalk ∧
-      ∃ l ∈ g.objs, l.zone = .battlefield ∧ l.p.ctrl = dp ∧ l.p.hasType SB.CT.land = true ∧ Qual.hits v.2 l.p = true := by
+      ∃ l ∈ g.objs, l.zone = .battlefield ∧ l.p.ctrl = dp ∧ l.p.hasType SB.CT.land = true ∧ Qual.hits g v.2 l.p = true := by
   simp [walksVs, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, and_assoc]
 
 /-- THEOREM (702.14c): an attacker with landwalk X can't be blocked by any creature whose
@@ -30,7 +30,7 @@ controller controls an X land -/
 theorem landwalk_blocks_nothing (g : Game) (b a : Nat) (ao bo : GO)
     (ha : objById g a = some ao) (hb : objById g b = some bo) (v : Nat × Nat) (hv : v ∈ kwP6 g ao)
     (hk : v.1 = SB.Flag.landwalk) (l : GO) (hl : l ∈ g.objs) (hz : l.zone = .battlefield)
-    (hc : l.p.ctrl = bo.p.ctrl) (hland : l.p.hasType SB.CT.land = true) (hq : Qual.hits v.2 l.p = true) :
+    (hc : l.p.ctrl = bo.p.ctrl) (hland : l.p.hasType SB.CT.land = true) (hq : Qual.hits g v.2 l.p = true) :
     evOK g b a = false := by
   have : walksVs g ao bo.p.ctrl = true := (walksVs_iff g ao _).2 ⟨v, hv, hk, l, hl, hz, hc, hland, hq⟩
   simp [evOK, ha, hb, this]
@@ -45,7 +45,7 @@ theorem landwalk_otherwise (g : Game) (b a : Nat) (ao bo : GO)
 /-! ## protection -/
 
 theorem protFrom_iff (g : Game) (o : GO) (s : SB.Perm) :
-    protFrom g o s = true ↔ ∃ v ∈ kwP6 g o, v.1 = SB.Flag.protection ∧ Qual.hits v.2 s = true := by
+    protFrom g o s = true ↔ ∃ v ∈ kwP6 g o, v.1 = SB.Flag.protection ∧ Qual.hits g v.2 s = true := by
   simp [protFrom, List.any_eq_true]
 
 /-- THEOREM (702.16e): no creature with a quality the attacker has protection from passes the
@@ -142,7 +142,7 @@ theorem granted_prot_blocks (g : Game) (b a : Nat) (ao bo : GO) (ha : objById g 
     (hb : objById g b = some bo) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs) (hi : K.id = ao.p.id)
     (hal : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g ao, e ≠ K.pEff → before K.pEff e = false)
-    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits v.2 bo.p = true) :
+    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits g v.2 bo.p = true) :
     evOK g b a = false :=
   prot_blocks_nothing g b a ao bo ha hb
     ((protFrom_iff g ao bo.p).2 ⟨v, grant_all_variants g ao K vs hK hi hal hp hlast v hv, hk, hq⟩)
