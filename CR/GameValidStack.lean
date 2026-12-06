@@ -1586,4 +1586,70 @@ theorem no_invalid_game_state (R ctr cpy dest tgt legal X) (ms : List CMove) (s 
   cplay_ok R ctr cpy dest tgt legal X ms s hms (start_inv s.c hid hf hst hp ht)
     (fun o ho hzs => absurd hzs (hz o ho))
 
+/-! ## priority bookkeeping stays in range (117) -/
+
+def PrioOK (n : Nat) (c : CS) : Prop := c.ps.holder < n ∧ c.ps.active < n ∧ c.ps.passes < n
+
+theorem gpass_prio (t : CR.Table) (abil eff) (c : CS) (h : PrioOK t.n c) :
+    PrioOK t.n { c with ps := gpass t abil eff c.ps } := by
+  unfold PrioOK gpass; split
+  · rename_i hlt
+    exact ⟨Nat.mod_lt _ t.hn, h.2.1, hlt⟩
+  · split
+    · exact ⟨h.1, h.2.1, t.hn⟩
+    · exact ⟨h.2.1, h.2.1, t.hn⟩
+
+theorem cast_prio (cost sorc mp) (c : CS) (pl i n : Nat) (hn : 0 < n) (h : PrioOK n c) :
+    PrioOK n (Gm.cast cost sorc mp c pl i) := by
+  unfold Gm.cast
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  exact ⟨h.1, h.2.1, hn⟩
+
+theorem activate_prio (abil m) (c : CS) (pl src k n : Nat) (hn : 0 < n) (h : PrioOK n c) :
+    PrioOK n (activate abil m c pl src k) := by
+  unfold activate
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  exact ⟨h.1, h.2.1, hn⟩
+
+theorem activateMana_prio (mab paying) (c : CS) (pl src k n : Nat) (h : PrioOK n c) :
+    PrioOK n (activateMana mab paying c pl src k) := by
+  unfold activateMana
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  exact h
+
+theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK R.table.n s.c) :
+    PrioOK R.table.n (m.apply R ctr cpy dest tgt legal X s).c := by
+  have hn := R.table.hn
+  show PrioOK R.table.n (m.apply0 R ctr cpy dest tgt legal X s).c
+  cases m with
+  | t m =>
+    cases m with
+    | base m =>
+      cases m with
+      | cast pl i => exact cast_prio _ _ _ s.c pl i _ hn h
+      | act pl src k => exact activate_prio _ _ s.c pl src k _ hn h
+      | mana pl src k paying => exact activateMana_prio _ _ s.c pl src k _ h
+      | pass => exact gpass_prio _ _ _ s.c h
+    | untap _ => exact h
+    | cleanup => exact h
+    | attack _ _ => exact h
+    | damage _ _ => exact h
+    | check _ _ => exact h
+  | block _ _ => exact h
+  | fight _ _ => simp only [CMove.apply0]; split <;> exact h
+  | draw _ => exact h
+
 end CR.GameValidStack
