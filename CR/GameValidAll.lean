@@ -156,6 +156,7 @@ inductive FIn where
   | block (B : List (Nat × Nat))
   | fight (asg : List (Nat × Tgt × Nat))
   | land (i : Nat)   -- 305.1: the active player plays land card i
+  | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -328,6 +329,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
                          { s.cc with c := landC R s.cc.c ap i },
                  drops := s.drops + 1 }
       else s
+    | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -362,6 +364,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
           { s.cc with c := landC R s.cc.c s.pos.active j } l.1 l.2
         exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
       · exact h
+    · split; exact hcm _; exact h
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -427,6 +430,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       split
       · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c s.pos.active j h.1), h.2⟩
       · exact h
+    · split; exact hcm _; exact h
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -560,6 +564,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       split
       · exact fun _ => window_ready (wsys R.abil) R.table.n s.pos.active _
       · exact h
+    · split; exact hcm _; exact h
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —

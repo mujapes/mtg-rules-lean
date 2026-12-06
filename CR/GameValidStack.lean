@@ -6,6 +6,7 @@ import CR.GameAttack
 import CR.GameStrike
 import CR.GameReplace
 import CR.GameTurnLoop
+import CR.Banding
 /-!
 # Invariant 4: every SPELL entry on the stack (kind 0, see GAP 244 numbering) names an object
 that is on the stack zone; abilities (odd = activated, even>0 = triggered) need no object.
@@ -1334,6 +1335,19 @@ structure CC where
   snapDS : List Nat := []
   dfd : Nat → ATgt := fun _ => .pl 0  -- 506.2/508.1b: the player, planeswalker or battle each attacker attacks
   prot : Nat → Option Nat := fun _ => none  -- 310.11a: the protector of each battle (none = not a protected battle)
+  bands : List (List Nat) := []    -- 702.22c: attacking bands (declared with the attack)
+
+/-- 702.22 banding -/
+def _root_.CR.SB.Flag.banding : Nat := 21
+
+/-- 702.22c/d: a declared band is accepted if it has 2+ distinct attacking members, none already
+in a band, at most one without banding, all attacking the same player/planeswalker/battle -/
+def addBand (g : Game) (atk : List Nat) (dfd : Nat → ATgt) (acc : List (List Nat)) (b : List Nat) : List (List Nat) :=
+  if decide (2 ≤ b.length) && b.eraseDups.length == b.length && b.all atk.contains &&
+     b.all (fun a => !acc.any (·.contains a)) &&
+     Band.bandOK (fun a => (permOf g a).any (·.has SB.Flag.banding)) b &&
+     b.all (fun a => dfd a == dfd (b.headD 0))
+  then acc ++ [b] else acc
 
 inductive CMove where
   | t (m : TMove)
@@ -1342,6 +1356,7 @@ inductive CMove where
   | draw (ap : Nat)
   | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
   | protect (b pl : Nat)   -- 310.11a: the Siege battle b is protected by player pl
+  | band (ap : Nat) (bs : List (List Nat))   -- 702.22c: the attacking player forms bands
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
 
@@ -1466,7 +1481,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     { s with
       c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
       atk := attackersOK ap as s.c.ps.s.g, blk := [],
-      dfd := fun _ => .pl ((ap + 1) % R.table.n), stage := 0, snapFS := [], snapDS := [] }
+      dfd := fun _ => .pl ((ap + 1) % R.table.n), stage := 0, snapFS := [], snapDS := [], bands := [] }
   | .attackAt ap as, s =>
     -- 506.3/508.1b: each attacker attacks an opponent, an opponent's planeswalker or an opponent-protected battle
     let ok := as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2
@@ -1474,16 +1489,20 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       c := (TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c,
       atk := attackersOK ap (ok.map (·.1)) s.c.ps.s.g, blk := [],
       dfd := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD (.pl ((ap + 1) % R.table.n)),
-      stage := 0, snapFS := [], snapDS := [] }
+      stage := 0, snapFS := [], snapDS := [], bands := [] }
   | .t .cleanup, s =>
     { s with
       c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [],
-      stage := 0, snapFS := [], snapDS := [] }
+      stage := 0, snapFS := [], snapDS := [], bands := [] }
   | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
   -- 509.1a/802.4: untapped creatures of the player defending against that attacker (the attacked
   -- player, planeswalker controller or battle protector), each blocking a declared attacker
-  | .block _ B, s => { s with blk := B.filter fun b =>
+  -- 702.22h: a creature blocking one member of a band blocks every member of it
+  | .block _ B, s => { s with blk := (Band.extend s.bands (B.filter fun b =>
+      (defOf s.c.ps.s.g s.prot (s.dfd b.2)).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b)).filter fun b =>
       (defOf s.c.ps.s.g s.prot (s.dfd b.2)).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b }
+  -- 702.22c/d: bands among the declared attackers, declared with them
+  | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
   -- 310.11a: as a Siege enters, its controller chooses an opponent to protect it (once)
   | .protect b pl, s =>
     if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
@@ -1546,6 +1565,7 @@ theorem cmove_blocks (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Bloc
     obtain ⟨_, _, a, ha, e⟩ := h2
     rw [← e]; exact ha
   | attackAt _ _ => intro b hb; cases hb
+  | band _ _ => exact h
 
 /-- declared attackers really were eligible when declared (508.1a) -/
 theorem attackers_eligible (ap : Nat) (as : List Nat) (g : Game) :
@@ -1560,6 +1580,7 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
     have := tplayT_ok R ctr cpy dest tgt legal [m] s.c h h6
     cases m <;> exact this
   | block dp B => exact ⟨h, h6⟩
+  | band _ _ => exact ⟨h, h6⟩
   | protect _ _ => show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.protect _ _) s).c ∧ _; simp only [CMove.apply0]; split <;> exact ⟨h, h6⟩
   | attackAt ap as =>
     have r := tplayT_ok R ctr cpy dest tgt legal
@@ -1763,6 +1784,7 @@ theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK
   | attackAt _ _ => exact h
   | fight _ _ => simp only [CMove.apply0]; split <;> exact h
   | draw _ => exact h
+  | band _ _ => exact h
   | protect _ _ => simp only [CMove.apply0]; split <;> exact h
 
 end CR.GameValidStack

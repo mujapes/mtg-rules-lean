@@ -439,6 +439,7 @@ theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     cases m <;> exact this
   | block dp B => exact h
   | protect _ _ => simp only [CMove.apply0]; split <;> exact h
+  | band _ _ => exact h
   | attackAt ap as =>
     simp only [CMove.apply0]
     exact tmoveT_seats R hR ctr cpy dest tgt legal (.attack ap _) s.c h
@@ -509,6 +510,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
     · split
       · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (landC_seats R s.cc.c _ _ h)
       · exact h
+    · split; exact hcm _; exact h
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
 theorem fcrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :
