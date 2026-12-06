@@ -105,4 +105,40 @@ theorem flow_ok (t : CR.Table) (abil) (tbl dest tgt legal) (a : Bool) (fs : FS) 
         · exact h.2.1.1 y hy hsp
       · intro o ho hz; exact List.mem_cons_of_mem _ (h6 o ho hz)
 
+/-! ## checked turn flow: 500.1 step order with real casting/activation (601/602/605) -/
+
+/-- one input in the real flow: a finished step advances (with its turn-based action);
+otherwise the input is a checked player move (cast, activate, mana ability, pass) -/
+def fstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (a : Bool)
+    (st : FS × List Mana) (m : Move) : FS × List Mana :=
+  if st.1.ps.stepDone then (advStep R.table.n a st.1, st.2)
+  else
+    let c := (TMove.base m).applyT R ctr cpy dest tgt legal ⟨st.1.ps, st.2⟩
+    ({ st.1 with ps := c.ps }, c.pools)
+
+def frun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (a : Bool)
+    (ms : List Move) (st : FS × List Mana) : FS × List Mana :=
+  ms.foldl (fstep R ctr cpy dest tgt legal a) st
+
+def FOK (st : FS × List Mana) : Prop := Inv ⟨st.1.ps, st.2⟩ ∧ Valid₆ st.1.ps.s
+
+theorem fstep_ok (R ctr cpy dest tgt legal a) (st : FS × List Mana) (m : Move) (h : FOK st) :
+    FOK (fstep R ctr cpy dest tgt legal a st m) := by
+  unfold fstep; split
+  · have e := enter_ok
+      (if st.1.pos.step = .cleanup && st.1.again then st.1.pos else advance R.table.n a st.1.pos)
+      ⟨st.1.ps, st.2⟩ h.1 h.2
+    unfold advStep; dsimp only
+    exact ⟨e.1, e.2⟩
+  · exact tplayT_ok R ctr cpy dest tgt legal [.base m] ⟨st.1.ps, st.2⟩ h.1 h.2
+
+/-- THEOREM: a whole game run by the rules' own turn flow, with real casting and activation,
+never reaches an invalid state, from any valid state, for any inputs. -/
+theorem frun_ok (R ctr cpy dest tgt legal a) : ∀ (ms : List Move) (st : FS × List Mana),
+    FOK st → FOK (frun R ctr cpy dest tgt legal a ms st)
+  | [], _, h => h
+  | m :: ms, st, h => frun_ok R ctr cpy dest tgt legal a ms _ (fstep_ok R ctr cpy dest tgt legal a st m h)
+
 end CR.GameValidAll
