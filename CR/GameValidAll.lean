@@ -580,10 +580,17 @@ def alive (n : Nat) (g : Game) : List Nat := (List.range n).filter (inGame g)
 /-- 104.2a: a multiplayer game is over once no more than one player remains -/
 def gameOver (n : Nat) (s : FC) : Bool := decide (2 ≤ n) && decide ((alive n s.cc.c.ps.s.g).length ≤ 1)
 
+/-- 800.4a: the player holding priority or the active player has left the game -/
+def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder || !inGame s.cc.c.ps.s.g s.pos.active
+
 /-- the whole flow, stopping when the game is over -/
 def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  if gameOver R.table.n s then s else fcstep R ctr cpy dest tgt legal X a s i
+  if gameOver R.table.n s then s
+  -- 800.4a: a player who has left the game makes no choices: on their turn or with their
+  -- priority, the only thing that happens is a pass
+  else if out s then fcstep R ctr cpy dest tgt legal X a s (.m .pass)
+  else fcstep R ctr cpy dest tgt legal X a s i
 
 def grun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -617,10 +624,18 @@ theorem grun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     simp only [grun, List.foldl_cons]
     apply grun_all R ctr cpy dest tgt legal X a is
     all_goals (unfold gstep; split)
+    all_goals (try split)
     all_goals first
       | assumption
-      | exact fcstep_ok R ctr cpy dest tgt legal X a s i h
-      | exact fcstep_prio R ctr cpy dest tgt legal X a s i hp
-      | exact fcstep_settled R ctr cpy dest tgt legal X a s i hs
+      | exact fcstep_ok R ctr cpy dest tgt legal X a s _ h
+      | exact fcstep_prio R ctr cpy dest tgt legal X a s _ hp
+      | exact fcstep_settled R ctr cpy dest tgt legal X a s _ hs
+
+
+/-- THEOREM (800.4a): a player who has left the game has no say: while they hold priority or
+it is their turn, every input has exactly the same effect (a pass) -/
+theorem out_no_say (R ctr cpy dest tgt legal X a) (s : FC) (i j : FIn) (h : out s = true) :
+    gstep R ctr cpy dest tgt legal X a s i = gstep R ctr cpy dest tgt legal X a s j := by
+  simp [gstep, h]
 
 end CR.GameValidAll
