@@ -20,7 +20,7 @@ def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, p := { o.p with id := g.fresh, attached := none } }],
+               [{ o with zone := z, p := { o.p with id := g.fresh, attached := none, ctrl := zctl o z } }],
              fresh := g.fresh + 1,
              evs := g.evs ++ [.zone t g.fresh .battlefield z] }
 

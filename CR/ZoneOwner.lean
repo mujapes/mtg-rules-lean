@@ -1,0 +1,40 @@
+import CR.GameValidStack
+/-!
+# 400.3 / 110.2 / 111.2 / 707.10: owners and controllers across zone changes
+
+* 400.3  a card that goes to a library, hand or graveyard goes to its OWNER's;
+         outside the battlefield and the stack its controller is its owner
+* 110.2  entering the battlefield/stack keeps the controller that put it there
+* 111.2  a token is owned by the player it is created under
+* 707.10 a spell copy is owned by the player who controls it
+Before 12-06 07:5x the engine kept the old controller on zone changes (a stolen creature
+that died went to the thief's graveyard) and left every token owned by player 0.
+-/
+namespace CR.ZoneOwner
+open CR CR.Gm
+
+/-- THEOREM (400.3): a permanent that dies by SBA is afterwards controlled by its owner,
+so it is in its owner's graveyard (or wherever a replacement sent it) -/
+theorem sba_death_owner (V : SB.G) (o o' : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
+    (h : Gm.act V o = some o') : o'.p.ctrl = o.owner ∧ o'.owner = o.owner := by
+  simp [Gm.act, hb, hd] at h; subst h; exact ⟨rfl, rfl⟩
+
+/-- THEOREM (400.3): a move to a non-battlefield, non-stack zone hands the object back to its owner -/
+theorem moveTo_owner (g : Game) (o : GO) (z : Zone) (hz : z ≠ .battlefield) (hs : z ≠ .stack) :
+    ∃ x ∈ (moveTo g o z).objs, x.zone = z ∧ x.p.ctrl = o.owner ∧ x.p.id = g.fresh := by
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, rfl⟩
+  have : (z == .battlefield || z == .stack) = false := by simp [hz, hs]
+  simp [zctl, this, SB.Perm.setF]
+
+/-- THEOREM (110.2 / 608.3): a permanent spell enters under the control of the spell's controller -/
+theorem moveTo_bf_keeps (g : Game) (o : GO) :
+    ∃ x ∈ (moveTo g o .battlefield).objs, x.p.ctrl = o.p.ctrl := by
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
+  simp [SB.Perm.setF]
+
+/-- THEOREM (111.2): a created token is owned by the player it is created under -/
+theorem token_owner (g : Game) (p : SB.Perm) :
+    ∃ x ∈ (create g p).objs, x.token = true ∧ x.owner = p.ctrl :=
+  ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl⟩
+
+end CR.ZoneOwner

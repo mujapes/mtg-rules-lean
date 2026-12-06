@@ -15,7 +15,8 @@ def copySpell (w : WG) (sid ctl : Nat) : WG :=
   match w.g.objs.find? (fun o => o.p.id == sid && o.zone == .stack) with
   | none => w
   | some o =>
-    let c : GO := { o with copy := true, p := { o.p with id := w.g.fresh, ctrl := ctl } }
+    -- 707.10: the copy is owned by the player under whose control it was put on the stack
+    let c : GO := { o with copy := true, owner := ctl, p := { o.p with id := w.g.fresh, ctrl := ctl } }
     { w with g := { w.g with objs := w.g.objs ++ [c], fresh := w.g.fresh + 1 },
              stack := (w.g.fresh, 0) :: w.stack }
 

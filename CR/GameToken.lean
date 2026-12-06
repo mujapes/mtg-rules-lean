@@ -10,8 +10,9 @@ import CR.GameMoveR
 namespace CR.Gm
 open CR
 
+/-- 111.2: the player who creates a token owns it (here: the player it is created under) -/
 def create (g : Game) (p : SB.Perm) : Game :=
-  { g with objs := g.objs ++ [{ zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick }],
+  { g with objs := g.objs ++ [{ zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.created g.fresh] }
 
@@ -23,7 +24,7 @@ def createN (p : SB.Perm) : Nat → Game → Game
 
 theorem create_new (g : Game) (p : SB.Perm) :
     (create g p).fresh = g.fresh + 1 ∧ (create g p).evs = g.evs ++ [.created g.fresh] ∧
-    { zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } ∈ (create g p).objs := by
+    { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick } ∈ (create g p).objs := by
   simp [create]
 
 /-- creating never removes or changes an existing object -/

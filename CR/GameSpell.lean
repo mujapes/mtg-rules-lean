@@ -16,7 +16,7 @@ def findStack (g : Game) (i : Nat) : Option GO :=
 /-- move object `o` to zone `z` as a new object (400.7) with an event. -/
 def moveTo (g : Game) (o : GO) (z : Zone) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := z, p := ({ o.p with id := g.fresh }).setF SB.Flag.sick }],
+                   [{ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z }).setF SB.Flag.sick }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] }
 

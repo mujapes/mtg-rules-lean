@@ -219,7 +219,7 @@ theorem create_valid (g : Game) (p : SB.Perm) (h : Valid12 g) : Valid12 (create 
   have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
     rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega
   have := freshMove g.objs g.fresh g.fresh
-    { zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } rfl h.1 h.2
+    { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick } rfl h.1 h.2
   rw [hf] at this
   exact this
 

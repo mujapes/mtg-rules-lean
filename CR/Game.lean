@@ -48,6 +48,16 @@ def deathZ : Zone → Zone
   | .library => .library
   | _ => .graveyard
 
+/-- 400.3 + 110.2: outside the battlefield and the stack an object is in its owner's zone and
+its controller is its owner; moving onto the battlefield or stack keeps the current controller -/
+def zctl (o : GO) (z : Zone) : Nat := if z == .battlefield || z == .stack then o.p.ctrl else o.owner
+@[simp] theorem zctl_bf (o : GO) : zctl o .battlefield = o.p.ctrl := rfl
+@[simp] theorem zctl_stack (o : GO) : zctl o .stack = o.p.ctrl := rfl
+@[simp] theorem zctl_gy (o : GO) : zctl o .graveyard = o.owner := rfl
+@[simp] theorem zctl_exile (o : GO) : zctl o .exile = o.owner := rfl
+@[simp] theorem zctl_hand (o : GO) : zctl o .hand = o.owner := rfl
+@[simp] theorem zctl_library (o : GO) : zctl o .library = o.owner := rfl
+
 @[simp] theorem deathZ_ne_bf (z : Zone) : (deathZ z == .battlefield) = false := by cases z <;> rfl
 @[simp] theorem deathZ_ne_bf' (z : Zone) : (deathZ z = .battlefield) = False := by cases z <;> simp [deathZ]
 @[simp] theorem deathZ_ne_stack (z : Zone) : (deathZ z = .stack) = False := by cases z <;> simp [deathZ]
@@ -56,7 +66,7 @@ def deathZ : Zone → Zone
 /-- per-object SBA result: `none` = ceases to exist. -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := deathZ o.dz, p := { o.p with attached := none } }
+    if dies V o.p then some { o with zone := deathZ o.dz, p := { o.p with attached := none, ctrl := o.owner } }
     else some { o with p := fixP V o.p }
   else if ceases o then none else some o
 

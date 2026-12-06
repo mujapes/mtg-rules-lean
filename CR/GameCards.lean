@@ -19,7 +19,7 @@ def isZ (z : Zone) (pl : Nat) (o : GO) : Bool := o.zone == z && o.p.ctrl == pl
 def firstTo (q : GO → Bool) (z : Zone) (f : Nat) : List GO → Option (List GO × Event)
   | [] => none
   | o :: os =>
-    if q o then some ({ o with zone := z, p := { o.p with id := f } } :: os, .zone o.p.id f o.zone z)
+    if q o then some ({ o with zone := z, p := { o.p with id := f, ctrl := zctl o z } } :: os, .zone o.p.id f o.zone z)
     else (firstTo q z f os).map fun r => (o :: r.1, r.2)
 
 def moveFirst (q : GO → Bool) (z : Zone) (g : Game) : Game :=

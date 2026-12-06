@@ -1608,7 +1608,7 @@ theorem replaced_game_ok (R : Rules) (f : Nat → Zone → Zone) (ctr cpy dest t
 /-- 614.6 on SBA deaths: a dying permanent goes where its replacement says (exile, hand,
 library), otherwise to the graveyard; it never stays on the battlefield or reaches the stack -/
 theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) :
-    Gm.act V o = some { o with zone := deathZ o.dz, p := { o.p with attached := none } } := by
+    Gm.act V o = some { o with zone := deathZ o.dz, p := { o.p with attached := none, ctrl := o.owner } } := by
   simp [Gm.act, hb, hd]
 
 theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) :
