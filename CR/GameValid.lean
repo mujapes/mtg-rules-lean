@@ -419,11 +419,13 @@ structure Rules where
   main : Bool
   isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
   extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller
+  abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
+  mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i
-  | .act pl src k, c => activate R.ab R.main c pl src k
-  | .mana pl src k paying, c => activateMana R.mab paying c pl src k
+  | .act pl src k, c => activate (fun o => R.abG o (R.ab o.p.name)) R.main c pl src k
+  | .mana pl src k paying, c => activateMana (fun o => R.mabG o (R.mab o.p.name)) paying c pl src k
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
 def play (R : Rules) (ms : List Move) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c

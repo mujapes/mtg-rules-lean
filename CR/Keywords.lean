@@ -116,7 +116,7 @@ produces a waiting trigger for that object's controller -/
 theorem fires_at (abil : Nat → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (k : Nat) (p : GPat)
     (hk : (abil o.p.name)[k]? = some p) (hp : p o e = true) :
-    (⟨o.p.ctrl, (o.p.id, k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
+    (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
   simp only [hb, if_true]
@@ -131,7 +131,7 @@ theorem fires_at (abil : Nat → List GPat) (pre post : Game) (e : Event) (o : G
 theorem kw_trigger_fires (printed : Nat → List GPat) (kws : Nat → List Kw) (pre post : Game) (e : Event)
     (o : GO) (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (j : Nat) (p : GPat)
     (hj : (kwPats (kws o.p.name))[j]? = some p) (hp : p o e = true) :
-    (⟨o.p.ctrl, (o.p.id, (printed o.p.name).length + j)⟩ : Waiting (Nat × Nat)) ∈
+    (⟨o.p.ctrl, (o.p.id, 2 * ((printed o.p.name).length + j) + 2)⟩ : Waiting (Nat × Nat)) ∈
       fires (allPats printed kws) pre post e :=
   fires_at _ pre post e o ho hb _ p (by simp [allPats, List.getElem?_append_right, hj]) hp
 
@@ -145,9 +145,10 @@ theorem allAbs_kw (printed kws) (name j : Nat) :
 /-- adding keywords never changes what activating a printed ability does -/
 theorem activate_printed (printed : Nat → List Ab) (kws) (m) (c : CS) (pl src k : Nat)
     (hk : ∀ n, k < (printed n).length) :
-    activate (allAbs printed kws) m c pl src k = activate printed m c pl src k := by
+    activate (fun o => allAbs printed kws o.p.name) m c pl src k = activate (fun o => printed o.p.name) m c pl src k := by
   unfold activate
-  have : ∀ n, (allAbs printed kws n)[k]? = (printed n)[k]? := fun n => allAbs_printed printed kws n k (hk n)
+  have : ∀ o : GO, (allAbs printed kws o.p.name)[k]? = (printed o.p.name)[k]? :=
+    fun o => allAbs_printed printed kws o.p.name k (hk o.p.name)
   simp only [this]
 
 end CR.Gm

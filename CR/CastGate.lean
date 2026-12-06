@@ -19,6 +19,8 @@ THEOREMS
 * `flash_any_time`    : with the permission, the timing check passes at any priority;
 * `sorcery_timing`    : GAPS 254, sorcery timing now uses the real phase (307.1);
 * `cost_in_force`     : 601.2f cost increases/reductions in force apply at cast (GAPS 255);
+* `lost_cant_activate`/`lost_no_mana`/`granted_in_force`: layer-6 ability grants and losses
+                        for activated and mana abilities (GAPS 256);
 * `none_same`         : with no permissions or prohibitions the step is the plain `lstep`
                         in the real phase.
 -/
@@ -31,6 +33,8 @@ structure CPerm where
   cantAct  : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, source id)
   incr     : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost increases in force
   red      : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost reductions in force
+  abG      : FC → GO → List Ab → List Ab := fun _ _ l => l    -- 613.1f layer 6: activated abilities
+  mabG     : FC → GO → List MAb → List MAb := fun _ _ l => l  -- 613.1f layer 6: mana abilities
 
 def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 
@@ -39,6 +43,7 @@ def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
   { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
+           abG := fun o l => P.abG s o (R.abG o l), mabG := fun o l => P.mabG s o (R.mabG o l),
            cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
 
 def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
@@ -126,6 +131,33 @@ theorem cost_in_force (R : Rules) (P : CPerm) (s : FC) (n : Nat) :
 /-- increases before reductions (601.2f): a {1} increase and a {2} reduction on a one-generic
 spell leave 0, where reducing first (floored at 0) would leave 1 -/
 theorem incr_first : (1 + 1 - 2 : Nat) = 0 ∧ ((1 - 2 : Nat) + 1) = 1 := by decide
+
+/-- THEOREM (613.1f layer 6, "loses all abilities"): an object whose abilities are all removed
+in state s can't activate anything: the input changes nothing -/
+theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (o : GO)
+    (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.abG s o l = []) :
+    Move.apply (rulesAt R P s) (.act pl src k) c = c := by
+  simp only [Move.apply, rulesAt, activate]
+  split
+  · rfl
+  · rw [hf]; simp only; split
+    · rfl
+    · simp [hl]
+
+theorem lost_no_mana (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO)
+    (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.mabG s o l = []) :
+    Move.apply (rulesAt R P s) (.mana pl src k paying) c = c := by
+  simp only [Move.apply, rulesAt, activateMana]
+  split
+  · rfl
+  · rw [hf]; simp only; split
+    · rfl
+    · simp [hl]
+
+/-- THEOREM (layer 6 grant): a granted activated ability is activated like a printed one:
+the object's ability list in force is the printed list after every grant/loss in force -/
+theorem granted_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
+    (rulesAt R P s).abG o ((rulesAt R P s).ab o.p.name) = P.abG s o (R.abG o (R.ab o.p.name)) := rfl
 
 /-- THEOREM: no permissions and no prohibitions = the plain whole-game step, in the real phase -/
 theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
