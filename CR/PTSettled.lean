@@ -1,0 +1,104 @@
+import CR.PTGame
+/-!
+# 613 + 117.5: whenever a player can hold priority, the stored board is the layered one
+
+Recomputing P/T on the stored board (Gm.setPT with the state's own rule) changes nothing in
+every reachable state where a player may act; with 117.5 it follows that no SBA applies to
+the recomputed board either.
+-/
+namespace CR.PTSettled
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+/-- whenever a player can hold priority, the board already carries its layered P/T -/
+def BoardL (s : FC) : Prop :=
+  s.cc.c.ps.stepDone = false → Gm.setPT s.cc.c.ps.s.pt s.cc.c.ps.s.g = s.cc.c.ps.s.g
+
+theorem fcAct_boardL (R ctr cpy dest tgt legal X ap m) (cc : CC) :
+    Gm.setPT (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pt (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g =
+      (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
+  CR.PTGame.window_board_layered R.abil R.table.n ap _
+
+theorem settleC_boardL (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
+    Gm.setPT (settleC R c).ps.s.pt (settleC R c).ps.s.g = (settleC R c).ps.s.g := by
+  unfold settleC; rw [if_neg (by simp [hd])]
+  exact CR.PTGame.window_board_layered R.abil R.table.n c.ps.active _
+
+theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
+    BoardL (fcstep R ctr cpy dest tgt legal X a s i) := by
+  have hcm : ∀ m : CMove, BoardL { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
+    fun m _ => fcAct_boardL R ctr cpy dest tgt legal X s.pos.active m s.cc
+  unfold fcstep; dsimp only
+  split
+  · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
+      Gm.setPT (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pt
+        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g =
+      (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g
+    generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
+    intro hd
+    by_cases hc : c.ps.stepDone = true
+    · simp [settleC, hc] at hd
+    · exact settleC_boardL R c (by simpa using hc)
+  · split
+    · exact hcm _
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+    · rename_i j
+      split
+      · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+      · exact h
+    · split; exact hcm _; exact h
+
+theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => fcrun_boardL R ctr cpy dest tgt legal X a is _ (fcstep_boardL R ctr cpy dest tgt legal X a s i h)
+
+theorem gstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
+    BoardL (gstep R ctr cpy dest tgt legal X a s i) := by
+  unfold gstep; split
+  · exact h
+  · split
+    · exact fcstep_boardL R ctr cpy dest tgt legal X a s _ h
+    · exact fcstep_boardL R ctr cpy dest tgt legal X a s _ h
+
+theorem grun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    BoardL s → BoardL (grun R ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => by
+    simp only [grun, List.foldl_cons]
+    exact grun_boardL R ctr cpy dest tgt legal X a is _ (gstep_boardL R ctr cpy dest tgt legal X a s i h)
+
+theorem purgeFC_boardL (R : Rules) (s : FC) (_h : BoardL s) : BoardL (purgeFC R s) := by
+  intro hd
+  change (settleC R (pcs s)).ps.stepDone = false at hd
+  change Gm.setPT (settleC R (pcs s)).ps.s.pt (settleC R (pcs s)).ps.s.g = (settleC R (pcs s)).ps.s.g
+  generalize pcs s = c at hd ⊢
+  by_cases hc : c.ps.stepDone = true
+  · simp [settleC, hc] at hd
+  · exact settleC_boardL R c (by simpa using hc)
+
+theorem lstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
+    BoardL (lstep R ctr cpy dest tgt legal X a s i) := by
+  unfold lstep; split
+  · exact h
+  · exact purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h)
+
+theorem lrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    BoardL s → BoardL (lrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => by
+    simp only [lrun, List.foldl_cons]
+    exact lrun_boardL R ctr cpy dest tgt legal X a is _ (lstep_boardL R ctr cpy dest tgt legal X a s i h)
+
+/-- THEOREM (117.5 under 613): in every state of a whole game (players leaving included) in
+which a player can hold priority, no SBA applies to the RECOMPUTED (layered) board -/
+theorem lrun_settled_layered (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) (hb : BoardL s)
+    (hd : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.stepDone = false) :
+    Gm.applies (Gm.setPT (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.pt
+      (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g) = false := by
+  rw [lrun_boardL R ctr cpy dest tgt legal X a is s hb hd]
+  exact ((lrun_all R ctr cpy dest tgt legal X a is s h hp hs).2.2 hd).1
+
+end CR.PTSettled
