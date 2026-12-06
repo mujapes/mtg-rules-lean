@@ -156,12 +156,24 @@ inductive FIn where
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
+/-- one accepted input: the move, then (117.5) SBAs and triggers before anyone gets priority -/
+def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
+  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X (m.apply R ctr cpy dest tgt legal X cc)
+
+/-- THEOREM (117.5): after every accepted input no state-based action applies and no
+triggered ability is left waiting, so the player who now gets priority sees a settled game -/
+theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
+    Gm.applies (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g = false ∧
+    (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
+  window_ready (wsys R.abil) R.table.n ap _
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
   let ap := s.pos.active
   let dp := (ap + 1) % R.table.n
-  let cm := fun (m : CMove) => { s with cc := m.apply R ctr cpy dest tgt legal X s.cc }
+  let cm := fun (m : CMove) => { s with cc := fcAct R ctr cpy dest tgt legal X ap m s.cc }
   if s.cc.c.ps.stepDone then
     let f := advStep R.table.n a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
@@ -181,9 +193,10 @@ def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.c
 
 theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s) :
     FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
-  have hcm : ∀ m : CMove, FCOK { s with cc := m.apply R ctr cpy dest tgt legal X s.cc } := fun m =>
-    ⟨(cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1).1,
-     (cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1).2, cmove_combat R ctr cpy dest tgt legal X m s.cc⟩
+  have hcm : ∀ m : CMove, FCOK { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } := fun m =>
+    have r := cmove_ok R ctr cpy dest tgt legal X m s.cc h.1 h.2.1
+    have r2 := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active)) _ r.1 r.2
+    ⟨r2.1, r2.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   unfold fcstep; dsimp only
   split
   · have e := enter_ok
@@ -221,8 +234,8 @@ def FCPrio (n : Nat) (s : FC) : Prop := PrioOK n s.cc.c ∧ s.pos.active < n
 theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
     FCPrio R.table.n (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hn := R.table.hn
-  have hcm : ∀ m : CMove, FCPrio R.table.n { s with cc := m.apply R ctr cpy dest tgt legal X s.cc } :=
-    fun m => ⟨cmove_prio R ctr cpy dest tgt legal X m s.cc h.1, h.2⟩
+  have hcm : ∀ m : CMove, FCPrio R.table.n { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
+    fun m => ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (cmove_prio R ctr cpy dest tgt legal X m s.cc h.1), h.2⟩
   unfold fcstep; dsimp only
   split
   · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos).active < R.table.n := by
@@ -328,5 +341,15 @@ theorem protect_once (R ctr cpy dest tgt legal X b pl q) (s : CC) (hq : s.prot b
   split
   · rename_i h; simp [hq] at h
   · exact hq
+
+
+/-- THEOREM (117.5 + 704.5m/f): after every accepted input, every Aura on the battlefield is
+attached to a legal permanent that is on the battlefield, and every creature has toughness > 0 -/
+theorem fcAct_board (R ctr cpy dest tgt legal X ap m) (cc : CC) :
+    let g := (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g
+    (∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
+      ∃ x ∈ (bfView g).bf, x.id = t) ∧ (∀ o ∈ (bfView g).bf, 0 < o.tough) :=
+  ⟨settled_auras _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1,
+   settled_tough _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1⟩
 
 end CR.GameValidAll
