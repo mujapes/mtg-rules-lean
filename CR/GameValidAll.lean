@@ -150,7 +150,7 @@ structure FC where
 
 inductive FIn where
   | m (mv : Move)
-  | attack (as : List (Nat × Nat))   -- (attacker, player it attacks)
+  | attack (as : List (Nat × ATgt))   -- (attacker, player/planeswalker/battle it attacks)
   | block (B : List (Nat × Nat))
   | fight (asg : List (Nat × Tgt × Nat))
 
@@ -165,7 +165,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
   if s.cc.c.ps.stepDone then
     let f := advStep R.table.n a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
-    let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c } else s.cc
+    let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := { s.cc.c with ps := f.ps } } }
   else match i with
     | .m mv => cm (.t (.base mv))
@@ -259,5 +259,74 @@ theorem copy_marked (s : WG) (t : Nat) (o : GO) (hf : s.g.objs.find? (fun o => o
   unfold copyWG; rw [hf]
   exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, (by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2)⟩
+
+/-! ## 506.3 attack targets: players, planeswalkers, battles -/
+
+/-- THEOREM (506.3, 508.1b): after an attack declaration, every attacking creature attacks a
+legal target — an opponent at the table, a planeswalker an opponent controls, or a battle an
+opponent protects -/
+theorem attack_targets_legal (R ctr cpy dest tgt legal X ap as) (s : CC) (a : Nat)
+    (ha : a ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.attackAt ap as) s).atk) :
+    atkTgtOK s.c.ps.s.g s.prot R.table.n ap
+      ((CMove.apply0 R ctr cpy dest tgt legal X (.attackAt ap as) s).dfd a) = true := by
+  simp only [CMove.apply0, attackersOK, List.mem_filter] at ha ⊢
+  obtain ⟨x, hx, hxa⟩ := List.mem_map.mp ha.1
+  cases hf : (as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).find? (·.1 == a) with
+  | none =>
+    exact absurd (List.find?_eq_none.mp hf x hx) (by simp [hxa])
+  | some y =>
+    have hy := List.mem_of_find?_eq_some hf
+    simp only [Option.map_some, Option.getD_some]
+    exact (List.mem_filter.mp hy).2
+
+/-- THEOREM (509.1a, 802.4): every block was made by an untapped creature of the player
+defending against that attacker: the attacked player, the attacked planeswalker's controller
+or the attacked battle's protector -/
+theorem block_by_defender (R ctr cpy dest tgt legal X dp B) (s : CC) (b : Nat × Nat)
+    (hb : b ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).blk) :
+    ∃ d, defOf s.c.ps.s.g s.prot (s.dfd b.2) = some d ∧ b.1 ∈ blockersOf s.c.ps.s.g d := by
+  simp only [CMove.apply0, List.mem_filter, Option.any_eq_true] at hb
+  obtain ⟨_, d, hd, he⟩ := hb
+  simp only [eligibleB, List.contains_iff_mem, List.mem_flatMap, List.mem_map] at he
+  obtain ⟨c, hc, _, _, e⟩ := he
+  exact ⟨d, hd, e ▸ hc⟩
+
+/-- THEOREM (510.1a): combat damage to a permanent is legal only along a blocking relation
+or to the unblocked attacker's own attacked planeswalker/battle -/
+theorem obj_damage_where (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (src t n : Nat)
+    (h : combatLegal atk blk dfd (src, .obj t, n) = true) :
+    blk.contains (t, src) = true ∨ blk.contains (src, t) = true ∨
+      (atk.contains src = true ∧ blk.any (·.2 == src) = false ∧ atkObj (dfd src) = some t) := by
+  simp only [combatLegal, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+  rcases h with ((⟨_, h⟩ | h) | ⟨⟨ha, hb⟩, h⟩)
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · refine Or.inr (Or.inr ⟨ha, hb, ?_⟩)
+    simp only [beq_iff_eq] at h
+    rcases h with h | h <;> rw [h] <;> rfl
+
+/-- player damage only ever goes to the player that attacker attacks (an attacker on a
+planeswalker or battle never hits a player directly) -/
+theorem pl_damage_where (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (src p n : Nat)
+    (h : combatLegal atk blk dfd (src, .pl p, n) = true) : dfd src = .pl p := by
+  simp only [combatLegal, Bool.and_eq_true, beq_iff_eq] at h; exact h.2
+
+
+/-- THEOREM (310.11a): a battle's protector, once chosen, is a seated player other than its
+controller, the battle is a Siege on the battlefield, and the choice is made only once -/
+theorem protect_ok (R ctr cpy dest tgt legal X b pl) (s : CC) (hn : s.prot b = none)
+    (hs : (CMove.apply0 R ctr cpy dest tgt legal X (.protect b pl) s).prot b = some pl) :
+    (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl != pl) = true ∧ pl < R.table.n := by
+  simp only [CMove.apply0] at hs
+  split at hs
+  · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨h.1.1, h.1.2⟩
+  · rw [hn] at hs; cases hs
+
+theorem protect_once (R ctr cpy dest tgt legal X b pl q) (s : CC) (hq : s.prot b = some q) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.protect b pl) s).prot b = some q := by
+  simp only [CMove.apply0]
+  split
+  · rename_i h; simp [hq] at h
+  · exact hq
 
 end CR.GameValidAll
