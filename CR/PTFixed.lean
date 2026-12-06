@@ -184,6 +184,7 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
       · rfl
       · split
         · exact hcm _ _ _
+    · exact hcm _ _ _
         · rfl
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
