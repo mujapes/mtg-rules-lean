@@ -168,6 +168,27 @@ theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
     (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
   window_ready (wsys R.abil) R.table.n ap _
 
+/-- 117.5 on entering a step: if a player is about to get priority, SBAs and triggers first -/
+def settleC (R : Rules) (c : CS) : CS :=
+  if c.ps.stepDone then c else (TMove.check R.table.n c.ps.active).apply R c
+
+theorem settleC_ok (R : Rules) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (settleC R c) ∧ Valid₆ (settleC R c).ps.s := by
+  unfold settleC; split
+  · exact ⟨h, h6⟩
+  · exact tplayT_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+      [.check R.table.n c.ps.active] c h h6
+
+theorem settleC_prio (R : Rules) (c : CS) (h : PrioOK R.table.n c) : PrioOK R.table.n (settleC R c) := by
+  unfold settleC; split
+  · exact h
+  · exact h
+
+theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
+    Gm.applies (settleC R c).ps.s.g = false ∧ (settleC R c).ps.s.pend = [] := by
+  unfold settleC; rw [if_neg (by simp [hd])]
+  exact window_ready (wsys R.abil) R.table.n c.ps.active _
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Nat) (legal : Game → Nat → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -178,7 +199,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     let f := advStep R.table.n a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
-    { pos := f.pos, again := f.again, cc := prune { cc0 with c := { s.cc.c with ps := f.ps } } }
+    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } } }
   else match i with
     | .m mv => cm (.t (.base mv))
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
@@ -201,11 +222,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   split
   · have e := enter_ok
       (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos) s.cc.c h.1 h.2.1
-    refine ⟨?_, ?_, prune_ok _⟩
-    · show Inv { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }
-      unfold advStep; dsimp only; exact e.1
-    · show Valid₆ ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS).ps.s
-      unfold advStep; dsimp only; exact e.2
+    have e' : Inv { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } ∧
+        Valid₆ ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS).ps.s := by
+      unfold advStep; dsimp only; exact e
+    have e2 := settleC_ok R _ e'.1 e'.2
+    exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -242,8 +263,9 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       split
       · exact h.2
       · exact advance_active_lt _ hn _ _ h.2
-    unfold advStep; dsimp only
-    exact ⟨⟨hp, hp, hn⟩, hp⟩
+    have h1 : PrioOK R.table.n { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } := by
+      unfold advStep; dsimp only; exact ⟨hp, hp, hn⟩
+    exact ⟨settleC_prio R _ h1, by unfold advStep; dsimp only; exact hp⟩
   · split
     · exact hcm _
     · split; exact hcm _; exact h
@@ -351,5 +373,41 @@ theorem fcAct_board (R ctr cpy dest tgt legal X ap m) (cc : CC) :
       ∃ x ∈ (bfView g).bf, x.id = t) ∧ (∀ o ∈ (bfView g).bf, 0 < o.tough) :=
   ⟨settled_auras _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1,
    settled_tough _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1⟩
+
+
+/-! ## 117.5 across whole games -/
+
+/-- whenever a player can hold priority, no SBA applies and no trigger waits -/
+def Settled (s : FC) : Prop :=
+  s.cc.c.ps.stepDone = false → Gm.applies s.cc.c.ps.s.g = false ∧ s.cc.c.ps.s.pend = []
+
+theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Settled s) :
+    Settled (fcstep R ctr cpy dest tgt legal X a s i) := by
+  have hcm : ∀ m : CMove, Settled { s with cc := fcAct R ctr cpy dest tgt legal X s.pos.active m s.cc } :=
+    fun m _ => fcAct_settled R ctr cpy dest tgt legal X s.pos.active m s.cc
+  unfold fcstep; dsimp only
+  split
+  · show (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.stepDone = false →
+      Gm.applies (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.s.g = false ∧
+      (settleC R { s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps }).ps.s.pend = []
+    generalize ({ s.cc.c with ps := (advStep R.table.n a (fsOf s)).ps } : CS) = c
+    intro hd
+    by_cases hc : c.ps.stepDone = true
+    · simp [settleC, hc] at hd
+    · exact settleC_settled R c (by simpa using hc)
+  · split
+    · exact hcm _
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+
+/-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
+player can hold priority, no state-based action applies and no triggered ability waits —
+so (704.5) no creature with lethal damage or toughness ≤ 0, no illegal Aura, no player at
+0 life is ever left standing while someone acts -/
+theorem fcrun_settled (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    Settled s → Settled (fcrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h => h
+  | i :: is, s, h => fcrun_settled R ctr cpy dest tgt legal X a is _ (fcstep_settled R ctr cpy dest tgt legal X a s i h)
 
 end CR.GameValidAll
