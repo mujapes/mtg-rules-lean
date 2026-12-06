@@ -35,14 +35,25 @@ theorem mem_setPT (pt) (g : Game) (o : GO) (h : o ∈ (setPT pt g).objs) : ∃ x
 theorem upd_mem (pt) (g : Game) (x : GO) (h : x ∈ g.objs) : upd pt g x ∈ (setPT pt g).objs :=
   List.mem_map_of_mem h
 
+/-- 208.3/301.7a: the default P/T rule: creatures keep their stored P/T, other objects (a Vehicle
+that isn't crewed, any noncreature) have none (0/0) -/
+def ptCre : Game → GO → Nat × Int := fun _ o =>
+  if o.p.creatureOrBattle && !o.p.siege then (o.p.power, o.p.tough) else (0, 0)
+
+theorem ptCre_idem (g : Game) : setPT ptCre (setPT ptCre g) = setPT ptCre g := by
+  simp only [setPT, List.map_map]; congr 1
+  apply List.map_congr_left; intro o _
+  simp only [Function.comp, upd, ptCre]
+  split <;> simp_all
+
 /-- the window state carries the game's P/T rule (fixed for the game; default: no layers).
 `ptIdem`: recomputing twice = once (613: characteristics come from base + effects) -/
 structure WG where
   g     : Game
   pend  : List (Waiting (Nat × Nat)) := []
   stack : List (Nat × Nat) := []
-  pt    : Game → GO → Nat × Int := ptNone
-  ptIdem : ∀ g, setPT pt (setPT pt g) = setPT pt g := by intro g; simp [setPT_none]
+  pt    : Game → GO → Nat × Int := ptCre
+  ptIdem : ∀ g, setPT pt (setPT pt g) = setPT pt g := by exact ptCre_idem
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=

@@ -451,4 +451,14 @@ theorem protector_first (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     lstep R ctr cpy dest tgt legal X a s i = s := by
   simp [lstep, hn, hi]
 
+/-- THEOREM (301.7a/208.3, default loop rule): with the default P/T rule of the loop's window
+state (WG.pt = ptCre), a noncreature (e.g. an uncrewed Vehicle) has no power or toughness
+after any window; a creature keeps its values -/
+theorem default_noncreature_no_pt (g : Game) (o : GO) (h : o.p.isCreature = false) :
+    (Gm.upd ptCre g o).p.power = 0 ∧ (Gm.upd ptCre g o).p.tough = 0 := by
+  simp only [SB.Perm.isCreature] at h
+  simp [Gm.upd, ptCre, h]
+
+theorem default_pt_is_ptCre (g : Game) : ({ g := g } : WG).pt = ptCre := rfl
+
 end CR.CardTypes
