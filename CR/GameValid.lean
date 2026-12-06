@@ -483,6 +483,8 @@ structure Rules where
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
   ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
   effMX : (Nat × Nat) → Nat → Nat → EffI := fun k _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode and X
+  alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
+  adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i

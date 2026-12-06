@@ -165,7 +165,7 @@ inductive FIn where
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
-  | castC (i md x : Nat) (tg : List Tgt)   -- 601.2: the priority holder casts hand card i choosing mode md, X = x and targets tg
+  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost and additional costs
   | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
@@ -462,6 +462,24 @@ number of targets the mode needs, every target legal now -/
 def choiceOK (R : Rules) (g : Game) (legal : Game → Tgt → Bool) (nm md x : Nat) (tg : List Tgt) : Bool :=
   decide (md < R.modes nm) && (R.xs nm != 0 || x == 0) && tg.length == R.ntg nm md && tg.all (legal g)
 
+/-- 601.2b: an alternative cost the card offers (at most one: it is a single choice), additional
+costs the card offers, each chosen at most once -/
+def costChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Bool :=
+  (match alt with | some j => decide (j < (R.alts nm).length) | none => true) &&
+  adds.all (fun j => decide (j < (R.adds nm).length)) && adds.Nodup
+
+def costPlus (a b : Cost) : Cost :=
+  { colored := ⟨a.colored.w + b.colored.w, a.colored.u + b.colored.u, a.colored.b + b.colored.b,
+                a.colored.r + b.colored.r, a.colored.g + b.colored.g, a.colored.c + b.colored.c⟩,
+    generic := a.generic + b.generic }
+
+/-- 601.2f: the base (mana cost or the chosen alternative cost) plus every chosen additional cost -/
+def costA (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  fun n => if n = nm then
+      adds.foldl (fun c j => costPlus c ((R.adds nm).getD j { colored := {}, generic := 0 }))
+        (match alt with | some j => (R.alts nm).getD j (R.cost n) | none => R.cost n)
+    else R.cost n
+
 /-- 601.2f + 107.3: the total cost with X = x (each {X} adds x generic) -/
 def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
   fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
@@ -557,11 +575,12 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .order pl rk =>                                                                -- 603.3b
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } }
-    | .castC i md x tg =>                                                            -- 601.2
+    | .castC i md x tg alt adds =>                                                   -- 601.2
       match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
       | none => s
       | some o =>
-        if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg then
+        if choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg && costChoiceOK R o.p.name alt adds then
+          let R := { R with cost := costA R o.p.name alt adds }
           let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
@@ -766,7 +785,29 @@ theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
     (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
     (hc : choiceOK R s.cc.c.ps.s.g legal o.p.name md x tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.false_and]
+
+/-- 601.2b: choosing an alternative or additional cost the card doesn't offer (or one twice)
+makes the cast illegal: nothing happens -/
+theorem castC_bad_cost (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hc : costChoiceOK R o.p.name alt adds = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds) = s := by
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false]
+
+/-- 118.9: with an alternative cost chosen, it replaces the mana cost -/
+theorem costA_alt (R : Rules) (nm j : Nat) (c : Cost) (h : (R.alts nm)[j]? = some c) :
+    costA R nm (some j) [] nm = c := by
+  simp [costA, List.getD, h]
+
+/-- 601.2f: with no alternative and no additional costs the cost is the mana cost -/
+theorem costA_plain (R : Rules) (nm : Nat) : costA R nm none [] = R.cost := by
+  funext n; unfold costA; split <;> simp_all
+
+/-- 118.8: each chosen additional cost adds its generic part -/
+theorem costA_add_generic (R : Rules) (nm j : Nat) (c : Cost) (h : (R.adds nm)[j]? = some c) :
+    (costA R nm none [j] nm).generic = (R.cost nm).generic + c.generic := by
+  simp [costA, h, costPlus]
 
 /-- 107.3 + 601.2f: with X = x the spell costs x more generic per {X} -/
 theorem costX_generic (R : Rules) (nm x : Nat) :
