@@ -210,6 +210,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
   | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g, _ => keeps_of_map _ _ rfl
+  | .book f hf, g, _ => keeps_of_map _ _ (congrArg (List.map _) (hf g).1)
   | .delay _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .under e pl, g, h => by
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
@@ -335,6 +336,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .joinAtk _ _ _, g, h => valid5_of_zt _ _ rfl h
+  | .book f hf, g, h => valid5_of_zt _ _ (congrArg (List.map _) (hf g).1) h
   | .delay _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .attach a t, g, h => by
       simp only [EffI.run]; rcases attachG_cases g a t with e | e <;> rw [e]
@@ -1118,6 +1120,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g => keeps_of_map _ _ rfl
+  | .book f hf, g => keeps_of_map _ _ (congrArg (List.map _) (hf g).1.symm)
   | .delay _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .under e pl, g => by
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
@@ -1934,6 +1937,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .animate _ => rfl
   | .typeC _ _ _ _ _ _ _ => rfl
   | .joinAtk _ _ _ => rfl
+  | .book _ _ => rfl
   | .delay _ _ _ _ _ => rfl
   | .attach _ _ => rfl
   | .attachP _ _ => rfl
