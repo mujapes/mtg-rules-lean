@@ -164,7 +164,7 @@ theorem tmoveT_ar (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     AR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
   · have hw : AR c.ps.s (wardPay R c).ps.s := by
-      rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, _, _, e⟩ <;> rw [e] <;> ar_rfl
+      rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, _, _, _, e⟩ <;> rw [e] <;> ar_rfl
     exact (gpass_ar _ _ _ (fun x s => effT_ar _ dest tgt legal x s) (wardPay R c).ps).after hw
   · ar_by tmove_ar R _ c
 

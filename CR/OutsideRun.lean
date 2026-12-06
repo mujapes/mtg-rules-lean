@@ -175,10 +175,16 @@ theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s
   | check k active => or_by window_or R.abil k active _
   | _ => or_rfl
 
+theorem wardPay_out (R : Rules) (c : CS) : (wardPay R c).ps.s.g.outside = c.ps.s.g.outside := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, pl, g', _, _, hc, e⟩ <;> rw [e]
+  · show g'.outside = c.ps.s.g.outside
+    exact hc.pres (fun g => g.outside = c.ps.s.g.outside) (fun e g he hg => by
+      rw [run_outside_eq e g (by rcases he with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> exact id)]; exact hg) rfl
+
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
   unfold TMove.applyT; split
-  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (wardPay_objs R c).2
+  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (wardPay_out R c)
     exact (gpass_or _ _ _ (fun x s => effT_or _ dest tgt legal x s) (wardPay R c).ps).after hw
   · or_by tmove_or R _ c
 

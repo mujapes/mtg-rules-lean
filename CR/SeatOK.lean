@@ -493,10 +493,21 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
   | damage ds asg => exact runPrims_seats 0 _ _ h
   | check k active => exact window_seats R.abil k active _ h
 
+/-- payment effects never give anything to a new player (seatOK holds for each) -/
+theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by
+  rcases h with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> trivial
+
+theorem tokGone_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tokGone g) := fun o ho => h o (tokGone_sub g o ho)
+
+theorem wardPay_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Seats n (wardPay R c).ps.s.g := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, pl, g', _, _, hc, e⟩ <;> rw [e]
+  · exact h
+  · exact tokGone_seats _ (hc.pres (Seats n) (fun e g he hg => EffI.run_seats e g (payE_seatOK he) hg) h)
+
 theorem tmoveT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) (m : TMove) (c : CS)
     (h : Seats n c.ps.s.g) : Seats n (m.applyT R ctr cpy dest tgt legal c).ps.s.g := by
   unfold TMove.applyT; split
-  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR.1 y) x s hs) _ (by unfold Seats; rw [(wardPay_objs R c).1]; exact h)
+  · exact gpass_seats _ _ _ (fun x s hs => effT_seats _ dest tgt legal (fun y => hR.1 y) x s hs) _ (wardPay_seats R c h)
   · exact tmove_seats R hR _ c h
 
 theorem tplayT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt legal) :

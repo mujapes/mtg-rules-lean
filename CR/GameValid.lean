@@ -578,6 +578,14 @@ inductive Move where
   | mana (pl src k : Nat) (paying : Bool)
   | pass
 
+/-- 702.21a "Ward—[cost]", 118: one part of a ward cost; a cost is a list of parts, all paid
+(118.3, 601.2h all-or-nothing). Objects for discard/sacrifice are the payer's choice (Rules.wpick) -/
+inductive WPart where
+  | mana (k : Cost)     -- 202, 601.2f mana from the pool
+  | life (n : Nat)      -- 119.4 pay N life
+  | discard             -- 701.9 discard a card (any card in the payer's hand)
+  | sac (q : Nat)       -- 701.21 sacrifice a permanent the payer controls with quality q (Qual.hits)
+
 structure Rules where
   table : CR.Table
   abil : GO → List GPat
@@ -591,6 +599,8 @@ structure Rules where
   extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller
   extraP : Nat → Nat := fun _ => 0          -- 305.2: extra land drops this turn from resolved effects, per player
   wpay : (Nat × Nat) → Bool := fun _ => false   -- 702.21a: does the targeting spell's controller pay this ward trigger's cost (choice)
+  wcost : Nat → List WPart := fun k => [.mana ⟨{}, k⟩]   -- 702.21a: the cost a ward instance's parameter names (card data; default "ward {k}")
+  wpick : (Nat × Nat) → List Nat := fun _ => []    -- 702.21a: the objects the payer chooses, one per discard/sacrifice part in order (choice)
   abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
   mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
   maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it

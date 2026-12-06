@@ -11,8 +11,8 @@ loop (702.21a), player protection (702.16)
 * 704.5m/n: `bfView` gives the SBA view `shield` = host has protection (live) from the
   attachment; an Aura then goes to the graveyard, an Equipment/Fortification falls off
 * ward: `wardFires` (in GameTrig.fires) triggers from live kwP6 on a 115.10 target event; on
-  the completed pass `wardPay` lets the targeting controller pay {k} from their pool (R.wpay =
-  their choice), else `effT` counters the spell/ability
+  the completed pass `wardPay` lets the targeting controller pay the general cost R.wcost k (CR/WardCost.lean;
+  R.wpay = their choice), else `effT` counters the spell/ability
 * players: `Pl.prot` quality codes; combat damage to a protected player is not dealt
 -/
 namespace CR.KwColour
@@ -203,64 +203,6 @@ theorem ward_ability_count (tbl dest tgt legal) (s : WG) (a src ix k : Nat) (h0 
 theorem ward_paid_nothing (tbl dest tgt legal) (s : WG) (a sid : Nat) :
     effT tbl dest tgt legal (a, wardRaw sid (wardN - 1)) s = s := by
   simp [effT, paid_isWard, paid_cost]
-
-/-- THEOREM (702.21a, 601.2h, 119.4): on the completed round of passes with an unpaid ward trigger
-on top, if the targeting controller chooses to pay, has the life and their pool covers the mana
-part, exactly that mana and that life are paid and the trigger becomes paid; objects unchanged -/
-theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (pm : Mana)
-    (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < R.table.n) (hw : isWard x = true)
-    (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
-    (hl : ((wardCostML x).2 : Int) ≤ lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0))
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = some pm) :
-    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) pm ∧
-      (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest ∧
-      (wardPay R c).ps.s.g = lifeG c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) (wardCostML x).2 := by
-  have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
-  unfold wardPay
-  simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hl, decide_true, hp]
-  simp
-
-/-- THEOREM (702.21a): if the controller doesn't pay (or can't: the pool doesn't cover it), the
-pass goes on with the trigger unpaid, and its resolution counters the spell/ability -/
-theorem ward_no_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
-    (hst : c.ps.s.stack = x :: rest) (hc : R.wpay x = false) : wardPay R c = c := by
-  unfold wardPay; simp [hst, hc]
-
-theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
-    (hst : c.ps.s.stack = x :: rest)
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) ⟨{}, (wardCostML x).1⟩ = none) :
-    wardPay R c = c := by
-  unfold wardPay; simp only [hst]; split
-  · split
-    · simp only [hp]
-    · rfl
-  · rfl
-
-/-- THEOREM (119.4 + 702.21a "Ward—Pay N life"): with less life than N the ward cost can't be paid -/
-theorem ward_life_short (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
-    (hst : c.ps.s.stack = x :: rest)
-    (hl : lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) < ((wardCostML x).2 : Int)) :
-    wardPay R c = c := by
-  unfold wardPay; simp only [hst]; split
-  · rw [if_neg (by simp only [decide_eq_true_eq]; omega)]
-  · rfl
-
-/-- a ward parameter wardLife + N (N < wardLife - 1) is "Pay N life": no mana, N life -/
-theorem ward_life_param (sid N a : Nat) (h : N + 2 < wardLife) :
-    wardCostML (a, wardKey sid (wardLife + N)) = (0, N) := by
-  simp only [wardCostML, wardKey_cost]
-  rw [Nat.min_eq_left (by simp only [wardLife, wardN] at *; omega)]
-  simp
-
-/-- a ward parameter k < wardLife is generic mana {k}, no life -/
-theorem ward_mana_param (sid k a : Nat) (h : k < wardLife) :
-    wardCostML (a, wardKey sid k) = (k, 0) := by
-  simp only [wardCostML, wardKey_cost]
-  rw [Nat.min_eq_left (by simp only [wardLife, wardN] at *; omega)]
-  simp [Nat.not_le.mpr h]
-
-/-- paying life changes only life totals and events: objects, ids, zones are untouched -/
-theorem lifeG_objs (g : Game) (pl n : Nat) : (lifeG g pl n).objs = g.objs ∧ (lifeG g pl n).fresh = g.fresh := ⟨rfl, rfl⟩
 
 /-- THEOREM (613.1f + 702.21): after a latest "loses all abilities" a permanent has no ward, so
 targeting it triggers nothing (no ward instances in kwP6) -/
