@@ -1,4 +1,5 @@
 import CR.GameMain
+import CR.PTLayered
 /-!
 # Chapter 3 card types in the whole-game loop (PLAN-cardtypes.md)
 
@@ -179,5 +180,53 @@ theorem battle_protector_not_attacker (g : Game) (prot : Nat → Option Nat) (n 
   simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
   obtain ⟨_, d, hd, hne, hn⟩ := h
   exact ⟨d, hd, hne, hn⟩
+
+/-! ## 301.7 Vehicles (and every noncreature permanent, 208.3)
+
+`ptVeh` is the window's P/T rule (WG.pt, used by every SBA window of the loop) built from the
+staged layered rule PTLayered.ptL: an object has power/toughness only while it is a creature;
+the moment it is one (crewed: its creature status is the layer-4 result on the object) its P/T
+start from its printed values (`base`) and go through layer 7 as usual.
+-/
+
+def ptVeh (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) :
+    Game → GO → Nat × Int :=
+  fun g o => if o.p.isCreature then PTLayered.ptL base sab ds g o else (0, 0)
+
+theorem ptVeh_dep (base sab ds) (q) (g : Game) (o : GO) :
+    ptVeh base sab ds (Gm.setPT q g) (Gm.upd q g o) = ptVeh base sab ds g o := by
+  unfold ptVeh
+  rw [show (Gm.upd q g o).p.isCreature = o.p.isCreature from rfl, PTLayered.ptL_dep]
+
+theorem ptVeh_idem (base sab ds) (g : Game) :
+    Gm.setPT (ptVeh base sab ds) (Gm.setPT (ptVeh base sab ds) g) = Gm.setPT (ptVeh base sab ds) g := by
+  conv => lhs; unfold Gm.setPT
+  simp only [List.map_map]
+  unfold Gm.setPT; congr 1
+  apply List.map_congr_left; intro o _
+  exact PTStatic.upd_upd _ _ _ _ (ptVeh_dep base sab ds _ g o)
+
+/-- the loop's window state with this rule (any card pool) -/
+def wgVeh (base sab ds) (g : Game) : WG :=
+  { g := g, pt := ptVeh base sab ds, ptIdem := ptVeh_idem base sab ds }
+
+/-- THEOREM (301.7a): a Vehicle (any permanent) that is not a creature has no power/toughness
+in the loop: after any window it is 0/0 and no P/T effect reaches it -/
+theorem vehicle_noncreature_no_pt (base sab ds) (g : Game) (o : GO) (h : o.p.isCreature = false) :
+    (Gm.upd (ptVeh base sab ds) g o).p.power = 0 ∧ (Gm.upd (ptVeh base sab ds) g o).p.tough = 0 := by
+  simp [Gm.upd, ptVeh, h]
+
+/-- THEOREM (301.7b): once a Vehicle is a creature, its P/T are the staged layer-7 values starting
+from its printed P/T (other effects may modify or set them) -/
+theorem vehicle_creature_printed (base sab ds) (g : Game) (o : GO) (h : o.p.isCreature = true) :
+    Gm.upd (ptVeh base sab ds) g o = Gm.upd (PTLayered.ptL base sab ds) g o := by
+  simp [Gm.upd, ptVeh, h]
+
+/-- THEOREM (301.7b): with no P/T effects at all, a creature Vehicle has exactly its printed P/T
+(no P/T effects, no plus-one or minus-one counters; power below 0 counts as 0) -/
+theorem vehicle_printed_plain (base sab) (g : Game) (o : GO) (h : o.p.isCreature = true)
+    (hs : ∀ L V, PTLayered.effsAt sab [] L V = []) (hp : o.p.plus = 0) (hm : o.p.minus = 0) :
+    ptVeh base sab [] g o = ((base o.p.id).1.toNat, (base o.p.id).2) := by
+  simp [ptVeh, h, PTLayered.ptL, PTLayered.rStaged, PTLayered.stage, hs, PTLayered.ctrAdd, PTLayered.eraseO, hp, hm, chars, order, List.mergeSort]
 
 end CR.CardTypes
