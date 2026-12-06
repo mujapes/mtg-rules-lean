@@ -21,7 +21,7 @@ structure FA where
 
 /-- 508.1a candidates: untapped creatures of the active player on the battlefield -/
 def eligible (g : Game) (ap : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.creatureOrBattle && o.p.ctrl == ap && !o.p.tapped && (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == ap && !o.p.tapped && (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender).map (·.p.id)
 
 def tapIds (as : List Nat) (g : Game) : Game :=
   { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }

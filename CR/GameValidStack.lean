@@ -848,14 +848,16 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
     exact ⟨t, rfl, hm.1, hm.2⟩
 
 /-- 704.5f/g: on a settled board no creature has toughness ≤ 0 -/
-theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, 0 < o.tough := by
-  intro o ho
+theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, o.isCreature = true → 0 < o.tough := by
+  intro o ho hc
   have hd : SB.dies (bfView g) o = false := by
     simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
     simpa using h.1.1.2 o ho
   unfold SB.dies at hd
-  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at hd
-  omega
+  simp only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, hc] at hd
+  rcases hd.1.1.1.1.1.1 with h1 | h1
+  · cases h1
+  · have h2 := h1.1; simp only [decide_eq_false_iff_not] at h2; omega
 
 /-- the check move always leaves a settled board -/
 theorem check_settled (R : Rules) (n active : Nat) (c : CS) :

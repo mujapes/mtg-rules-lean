@@ -19,7 +19,7 @@ structure Ab where
   sorc  : Bool := false        -- activate only as a sorcery
 
 def tapOK (o : GO) : Bool :=
-  !o.p.tapped && (!o.p.creatureOrBattle || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
+  !o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
 
 def activate (abil : Nat → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
   if c.ps.holder ≠ pl then c else
@@ -36,7 +36,7 @@ def activate (abil : Nat → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS 
       | none => c
       | some p' =>
         let g1 := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
-        { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, k + 1) :: c.ps.s.stack }, passes := 0 },
+        { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
           pools := c.pools.set pl p' }
 
 /-! ## Theorems (all states, all abilities) -/
@@ -47,7 +47,7 @@ theorem act_priority (abil m) (c : CS) (pl src k : Nat) (h : c.ps.holder ≠ pl)
 /-- 302.6: a summoning-sick creature without haste can't use a {T} ability -/
 theorem act_sick (abil m) (c : CS) (pl src k : Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o.p.name)[k]? = some a)
-    (ht : a.tapC = true) (hcr : o.p.creatureOrBattle = true) (hs : o.p.has SB.Flag.sick = true)
+    (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
     (hh : o.p.has SB.Flag.haste = false) : activate abil m c pl src k = c := by
   unfold activate; split
   · rfl
@@ -78,7 +78,7 @@ theorem act_controller (abil m) (c : CS) (pl src k : Nat) (o : GO)
 
 /-- 602.2: an activation adds exactly one stack entry and no object (ids kept) -/
 theorem act_one (abil m) (c : CS) (pl src k : Nat) :
-    activate abil m c pl src k = c ∨ (activate abil m c pl src k).ps.s.stack = (src, k + 1) :: c.ps.s.stack := by
+    activate abil m c pl src k = c ∨ (activate abil m c pl src k).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack := by
   unfold activate; split
   · exact Or.inl rfl
   · split
@@ -139,7 +139,7 @@ theorem mana_no_stack (mab paying) (c : CS) (pl src k : Nat) :
 /-- 302.6 applies to mana abilities too: a sick creature without haste can't tap for mana -/
 theorem mana_sick (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (mab o.p.name)[k]? = some a)
-    (ht : a.tapC = true) (hcr : o.p.creatureOrBattle = true) (hs : o.p.has SB.Flag.sick = true)
+    (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
     (hh : o.p.has SB.Flag.haste = false) : activateMana mab paying c pl src k = c := by
   unfold activateMana; split
   · rfl

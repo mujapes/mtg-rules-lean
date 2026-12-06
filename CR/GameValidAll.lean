@@ -530,7 +530,7 @@ attached to a legal permanent that is on the battlefield, and every creature has
 theorem fcAct_board (R ctr cpy dest tgt legal X ap m) (cc : CC) :
     let g := (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g
     (∀ o ∈ (bfView g).bf, o.aura = true → ∃ t, o.attached = some t ∧ o.attachOK = true ∧
-      ∃ x ∈ (bfView g).bf, x.id = t) ∧ (∀ o ∈ (bfView g).bf, 0 < o.tough) :=
+      ∃ x ∈ (bfView g).bf, x.id = t) ∧ (∀ o ∈ (bfView g).bf, o.isCreature = true → 0 < o.tough) :=
   ⟨settled_auras _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1,
    settled_tough _ (fcAct_settled R ctr cpy dest tgt legal X ap m cc).1⟩
 

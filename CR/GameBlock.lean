@@ -18,7 +18,7 @@ structure FB where
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.creatureOrBattle && o.p.ctrl == dp && !o.p.tapped).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped).map (·.p.id)
 
 /-- 509.1a candidate pairs -/
 def eligibleB (g : Game) (dp : Nat) (atk : List Nat) : List (Nat × Nat) :=

@@ -107,8 +107,12 @@ def before (g : G) (a b : Perm) : Bool :=
 
 def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
 
+/-- 302: a creature. In this model a battle is a Siege (310.11), so a creature-or-battle that is
+not a Siege is a creature -/
+def Perm.isCreature (o : Perm) : Bool := o.creatureOrBattle && !o.siege
+
 def dies (g : G) (o : Perm) : Bool :=
-  decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr) ||
+  (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr))) ||   -- 704.5f/g/h creatures only
   (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) ||
   (match o.worldTs with                                                  -- 704.5k
     | none => false
@@ -347,8 +351,16 @@ theorem indestr_survives_damage (g : G) (o : Perm) (hi : o.has Flag.indestr = tr
   simp only [Perm.has] at hi
   simp [dies, hi, this, hw, hs, hp, ha, ht, hb] at hrest ⊢; exact hrest
 
-/-- 704.5f overrides indestructible: toughness 0 or less still goes. -/
-theorem indestr_zero_dies (g : G) (o : Perm) (ht : o.tough ≤ 0) : dies g o = true := by
-  simp [dies, ht]
+/-- 704.5f overrides indestructible: a creature with toughness 0 or less still goes. -/
+theorem indestr_zero_dies (g : G) (o : Perm) (hc : o.isCreature = true) (ht : o.tough ≤ 0) : dies g o = true := by
+  simp [dies, hc, ht]
+
+/-- 704.5f/g are creature rules: a noncreature permanent (land, artifact, enchantment,
+planeswalker, battle) never dies for its toughness or damage, whatever those fields hold -/
+theorem noncreature_no_tough_death (g : G) (o : Perm) (hc : o.isCreature = false)
+    (hrest : (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) = false)
+    (hw : o.worldTs = none) (hs : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false)
+    (hb : o.siege = false) : dies g o = false := by
+  simp [dies, hc, hw, hs, hp, ha, hb] at hrest ⊢; exact hrest
 
 end CR.SB
