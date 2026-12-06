@@ -207,4 +207,43 @@ theorem fcrun_ok (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
   | [], _, h => h
   | i :: is, s, h => fcrun_ok R ctr cpy dest tgt legal X a is _ (fcstep_ok R ctr cpy dest tgt legal X a s i h)
 
+theorem advance_active_lt (n : Nat) (hn : 0 < n) (a : Bool) (p : TurnPos) (h : p.active < n) :
+    (advance n a p).active < n := by
+  unfold advance; split
+  · split <;> exact h
+  · split <;> exact h
+  · split
+    · exact h
+    · exact Nat.mod_lt _ hn
+
+def FCPrio (n : Nat) (s : FC) : Prop := PrioOK n s.cc.c ∧ s.pos.active < n
+
+theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
+    FCPrio R.table.n (fcstep R ctr cpy dest tgt legal X a s i) := by
+  have hn := R.table.hn
+  have hcm : ∀ m : CMove, FCPrio R.table.n { s with cc := m.apply R ctr cpy dest tgt legal X s.cc } :=
+    fun m => ⟨cmove_prio R ctr cpy dest tgt legal X m s.cc h.1, h.2⟩
+  unfold fcstep; dsimp only
+  split
+  · have hp : (if s.pos.step = .cleanup && s.again then s.pos else advance R.table.n a s.pos).active < R.table.n := by
+      split
+      · exact h.2
+      · exact advance_active_lt _ hn _ _ h.2
+    unfold advStep; dsimp only
+    exact ⟨⟨hp, hp, hn⟩, hp⟩
+  · split
+    · exact hcm _
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+    · split; exact hcm _; exact h
+
+/-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
+satisfies all invariants, including priority/active seats in range. -/
+theorem fcrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
+    FCOK s → FCPrio R.table.n s →
+      FCOK (fcrun R ctr cpy dest tgt legal X a is s) ∧ FCPrio R.table.n (fcrun R ctr cpy dest tgt legal X a is s)
+  | [], _, h, hp => ⟨h, hp⟩
+  | i :: is, s, h, hp => fcrun_all R ctr cpy dest tgt legal X a is _
+      (fcstep_ok R ctr cpy dest tgt legal X a s i h) (fcstep_prio R ctr cpy dest tgt legal X a s i hp)
+
 end CR.GameValidAll
