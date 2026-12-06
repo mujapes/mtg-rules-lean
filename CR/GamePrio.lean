@@ -41,8 +41,10 @@ theorem resolve_keeps_rest (abil) (eff : (Nat × Nat) → WG → WG) (n active :
       rw [sbaFix]; split
       · rename_i h
         rw [ih _ ((wsys abil).dec t h)]
-        show (wstep abil t).stack = t.stack
-        unfold wstep; split <;> rfl
+        show (wstepL abil t).stack = t.stack
+        unfold wstepL wstep; split
+        · rfl
+        · rfl
       · rfl
   rw [show ∀ t st, ((wsys abil).withStack t st).stack = st from fun _ _ => rfl]
   rw [show (wsys abil).pend = (·.pend) from rfl, show (wsys abil).stackOf = (·.stack) from rfl]

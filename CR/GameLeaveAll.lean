@@ -21,9 +21,8 @@ def ctrls (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o
 
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
-  { g := { s.g with objs := leaveObjs pl s.g.objs },
-    stack := s.stack.filter fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1),
-    pend := s.pend.filter fun w => w.ctrl != pl }
+  let g' : Game := { s.g with objs := leaveObjs pl s.g.objs }
+  { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
 
 def lostAt (g : Game) (p : Nat) : Bool := (g.pls[p]?).any (·.lost)
 

@@ -254,10 +254,17 @@ theorem wstep_seats {n : Nat} (abil) (s : WG) (h : Seats n s.g) : Seats n (wstep
   · exact step_seats s.g h
   · exact h
 
+theorem setPT_seats {n : Nat} (pt) (g : Game) (h : Seats n g) : Seats n (setPT pt g) := by
+  intro o ho
+  obtain ⟨x, hx, rfl⟩ := mem_setPT pt g o ho
+  exact h x hx
+
 theorem window_seats {n : Nat} (abil) (k active : Nat) (s : WG) (h : Seats n s.g) :
     Seats n (window (wsys abil) k active s).g := by
   unfold window
-  exact sbaFix_pres (wsys abil).toSBASys (fun s => Seats n s.g) (fun s hs => wstep_seats abil s hs) s h
+  exact setPT_seats _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Seats n s.g)
+    (fun s hs => wstepL_pres abil (fun s => Seats n s.g) (fun s h => setPT_seats s.pt s.g h)
+      (fun s h => wstep_seats abil s h) s hs) s h)
 
 theorem resolveTop_seats {n : Nat} (abil) (eff : (Nat × Nat) → WG → WG)
     (hE : ∀ x s, Seats n s.g → Seats n (eff x s).g) (k active : Nat) (s : WG) (h : Seats n s.g) :

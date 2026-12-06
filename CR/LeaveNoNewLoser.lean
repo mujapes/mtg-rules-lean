@@ -33,7 +33,11 @@ theorem sbaFix_pls (abil) (s : WG) : NoLoser s.g → (sbaFix (wsys abil).toSBASy
   | case1 s hap ih =>
     intro h
     rw [sbaFix, dif_pos hap]
-    have e : ((wsys abil).toSBASys.sba s).g.pls = s.g.pls := wstep_pls abil s h
+    have e : ((wsys abil).toSBASys.sba s).g.pls = s.g.pls := by
+      show (wstepL abil s).g.pls = s.g.pls
+      unfold wstepL; split
+      · exact wstep_pls abil { s with g := setPT s.pt s.g } h
+      · rfl
     rw [ih (fun p hp => h p (e ▸ hp)), e]
   | case2 s hap => intro _; rw [sbaFix, dif_neg hap]
 

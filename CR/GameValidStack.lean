@@ -370,15 +370,26 @@ theorem foldl_push_mem {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : �
       · exact Or.inl h
     · exact Or.inr ⟨v, by simp [hv], e⟩
 
+theorem setPT_ok (pt) (s : WG) (h : WinOK s) : WinOK { s with g := setPT pt s.g } := by
+  refine ⟨?_, ?_, h.2.2⟩
+  · intro x hx hs
+    obtain ⟨o, ho, hi, hz⟩ := h.1 x hx hs
+    exact ⟨upd pt s.g o, upd_mem pt s.g o ho, hi, hz⟩
+  · intro o ho hz
+    obtain ⟨x, hx, rfl⟩ := mem_setPT pt s.g o ho
+    exact h.2.1 x hx hz
+
 theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
     Valid₄ (window (wsys abil) n active s) ∧ Valid₅ (window (wsys abil) n active s).g := by
-  have hf := sbaFix_pres (wsys abil).toSBASys WinOK (fun s hs => wstep_ok abil s hs) s h
+  have hf := sbaFix_pres (wsys abil).toSBASys WinOK
+    (fun s hs => wstepL_pres abil WinOK (fun s h => setPT_ok s.pt s h) (wstep_ok abil) s hs) s h
+  have hf' := setPT_ok (sbaFix (wsys abil).toSBASys s).pt _ hf
   unfold window
-  refine ⟨?_, hf.2.1⟩
+  refine ⟨?_, hf'.2.1⟩
   intro x hx hs
   simp only [wsys, putAll] at hx
   rcases foldl_push_mem _ _ x hx with hx | ⟨w, hw, rfl⟩
-  · exact hf.1 x hx hs
+  · exact hf'.1 x hx hs
   · have := hf.2.2 w ((apnap_perm _ _ _).mem_iff.mp hw); rw [this] at hs; cases hs
 
 /-! ## resolving the top of the stack -/
@@ -408,7 +419,7 @@ def Inv (c : CS) : Prop := Valid12 c.ps.s.g ∧ WinOK c.ps.s ∧ TokensOnBf c.ps
 
 theorem window_tokens (abil) (n active : Nat) (s : WG) : TokensOnBf (window (wsys abil) n active s).g := by
   unfold window
-  show TokensOnBf (sbaFix (wsys abil).toSBASys s).g
+  show TokensOnBf (setPT (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g)
   intro o ho ht
   have hd := sbaFix_done (wsys abil).toSBASys s
   simp only [wsys, applies, Bool.or_eq_false_iff] at hd
@@ -862,7 +873,7 @@ theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView 
 /-- the check move always leaves a settled board -/
 theorem check_settled (R : Rules) (n active : Nat) (c : CS) :
     Gm.applies ((TMove.check n active).apply R c).ps.s.g = false :=
-  (window_ready (wsys R.abil) n active c.ps.s).1
+  (game_window_ready R.abil n active c.ps.s).1
 
 theorem settled_parts (g : Game) (h : Gm.applies g = false) :
     (∀ p ∈ (bfView g).pls, SB.loses p = false) ∧ (∀ o ∈ (bfView g).bf, SB.chg (bfView g) o = false) := by
@@ -1016,9 +1027,16 @@ theorem wstep_v6 (abil) (s : WG) (h : Valid₆ s) : Valid₆ (wstep abil s) := b
   · exact v6_of_back s _ (step_back s.g) (fun x hx _ => hx) h
   · exact h
 
+theorem setPT_v6 (pt) (s : WG) (h : Valid₆ s) : Valid₆ { s with g := setPT pt s.g } := by
+  intro o ho hz
+  obtain ⟨x, hx, rfl⟩ := mem_setPT pt s.g o ho
+  exact h x hx hz
+
 theorem window_v6 (abil) (n active : Nat) (s : WG) (h : Valid₆ s) : Valid₆ (window (wsys abil) n active s) := by
-  have hf := sbaFix_pres (wsys abil).toSBASys Valid₆ (fun s hs => wstep_v6 abil s hs) s h
-  refine v6_of_back (sbaFix (wsys abil).toSBASys s) _ (fun o ho hz => ⟨o, ho, rfl, hz⟩) ?_ hf
+  have hf := sbaFix_pres (wsys abil).toSBASys Valid₆
+    (fun s hs => wstepL_pres abil Valid₆ (fun s h => setPT_v6 s.pt s h) (wstep_v6 abil) s hs) s h
+  refine v6_of_back (sbaFix (wsys abil).toSBASys s) _ (fun o ho hz => by
+    obtain ⟨x, hx, rfl⟩ := mem_setPT _ _ o ho; exact ⟨x, hx, rfl, hz⟩) ?_ hf
   intro x hx _
   show x ∈ putAll n active _ _
   exact foldl_push_keep _ _ x hx

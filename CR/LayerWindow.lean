@@ -127,4 +127,32 @@ theorem windowL_all {n : Nat} (pt abil) (k active : Nat) (s : WG)
     windowL_tokens pt abil k active s, windowL_v6 pt abil k active s h6,
     windowL_seats pt abil k active s hs, (window_ready (wsysL pt abil) k active s).1, hp⟩
 
+
+/-! ## Step 2 (done): the main loop's window `Gm.wsys` is now layered
+
+`WG` carries the game's P/T rule `pt` (default `ptNone` = as stored) with `ptIdem`; every SBA
+round of `Gm.wsys` checks the recomputed board, and the window stores it. -/
+namespace Main
+open CR.Gm
+
+theorem wstepL_pt (abil) (s : WG) : (wstepL abil s).pt = s.pt := by
+  unfold wstepL wstep; split
+  · rfl
+  · rfl
+
+/-- the game's layer rule never changes in the window -/
+theorem window_pt (abil) (n a : Nat) (s : WG) : (window (wsys abil) n a s).pt = s.pt := by
+  unfold window
+  exact sbaFix_pres (wsys abil).toSBASys (fun t => t.pt = s.pt)
+    (fun t ht => (wstepL_pt abil t).trans ht) s rfl
+
+/-- THEOREM (613 before 704.3/117.5): the window ends on a board whose P/T are exactly the
+game's layered values -/
+theorem window_layered (abil) (n a : Nat) (s : WG) :
+    ∃ g1, (window (wsys abil) n a s).g = Gm.setPT s.pt g1 :=
+  ⟨(sbaFix (wsys abil).toSBASys s).g, by
+    show Gm.setPT (sbaFix (wsys abil).toSBASys s).pt _ = _
+    rw [sbaFix_pres (wsys abil).toSBASys (fun t => t.pt = s.pt) (fun t ht => (wstepL_pt abil t).trans ht) s rfl]⟩
+
+end Main
 end CR.LayerWindow

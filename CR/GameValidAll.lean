@@ -203,7 +203,7 @@ triggered ability is left waiting, so the player who now gets priority sees a se
 theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
     Gm.applies (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g = false ∧
     (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
-  window_ready (wsys R.abil) R.table.n ap _
+  game_window_ready R.abil R.table.n ap _
 
 /-- 117.5 on entering a step: if a player is about to get priority, SBAs and triggers first -/
 def settleC (R : Rules) (c : CS) : CS :=
@@ -224,7 +224,7 @@ theorem settleC_prio (R : Rules) (c : CS) (h : PrioOK R.table.n c) : PrioOK R.ta
 theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
     Gm.applies (settleC R c).ps.s.g = false ∧ (settleC R c).ps.s.pend = [] := by
   unfold settleC; rw [if_neg (by simp [hd])]
-  exact window_ready (wsys R.abil) R.table.n c.ps.active _
+  exact game_window_ready R.abil R.table.n c.ps.active _
 
 /-! ## 305 land drops in the whole flow -/
 
@@ -562,7 +562,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     · split; exact hcm _; exact h
     · rename_i j
       split
-      · exact fun _ => window_ready (wsys R.abil) R.table.n s.pos.active _
+      · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
       · exact h
     · split; exact hcm _; exact h
 

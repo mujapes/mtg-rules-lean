@@ -314,10 +314,15 @@ theorem wstep_valid (abil) (s : WG) (h : Valid12 s.g) : Valid12 (wstep abil s).g
   · exact ⟨step_valid _ h.1, step_valid₂ _ h.1 h.2⟩
   · exact h
 
+theorem setPT_valid (pt) (g : Game) (h : Valid12 g) : Valid12 (setPT pt g) :=
+  transfer g _ (by simp only [setPT, List.map_map]; rfl) rfl h
+
 theorem window_valid (abil) (n active : Nat) (s : WG) (h : Valid12 s.g) :
     Valid12 (window (wsys abil) n active s).g := by
   unfold window
-  exact sbaFix_pres (wsys abil).toSBASys (fun s => Valid12 s.g) (fun s hs => wstep_valid abil s hs) s h
+  exact setPT_valid _ _ (sbaFix_pres (wsys abil).toSBASys (fun s => Valid12 s.g)
+    (fun s hs => wstepL_pres abil (fun s => Valid12 s.g) (fun s h => setPT_valid s.pt s.g h)
+      (fun s h => wstep_valid abil s h) s hs) s h)
 
 /-- resolution keeps validity, GIVEN every card effect does (the effect table is a parameter) -/
 theorem resolveTop_valid (abil) (eff : (Nat × Nat) → WG → WG)
