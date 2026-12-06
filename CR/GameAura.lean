@@ -26,7 +26,7 @@ theorem aura_enters_attached (legalT) (g : Game) (sid t : Nat) (o : GO) (hf : fi
     (hl : legalT g t = true) :
     ∃ x ∈ (resolveAura legalT g sid t).objs, x.p.id = g.fresh ∧ x.zone = .battlefield ∧ x.p.attached = some t := by
   simp only [resolveAura, hf, hl, Bool.not_true, Bool.false_eq_true, if_false]
-  refine ⟨{ o with zone := .battlefield, p := { (({ o.p with id := g.fresh, ctrl := zctl o .battlefield }).setF SB.Flag.sick) with attached := some t, ts := g.fresh } }, ?_, rfl, rfl, rfl⟩
+  refine ⟨{ o with zone := .battlefield, p := { ((({ o.p with id := g.fresh, ctrl := zctl o .battlefield }).setF SB.Flag.sick).printed) with attached := some t, ts := g.fresh } }, ?_, rfl, rfl, rfl⟩
   simp only [onObj, moveTo, List.mem_map, List.mem_append, List.mem_singleton]
   exact ⟨_, Or.inr rfl, by simp⟩
 

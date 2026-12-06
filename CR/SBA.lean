@@ -56,6 +56,8 @@ structure Perm where
   kwc : Nat := 0              -- 122.1b keyword counters present (same bit numbers as kw)
   siege : Bool := false       -- 310.11 Siege battle
   defense : Nat := 0          -- 310.4 defense counters
+  loyP : Option Nat := none    -- 306.5b printed loyalty (none = card data gives none; counters kept)
+  defP : Option Nat := none    -- 310.4b printed defense
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
@@ -93,6 +95,10 @@ def Flag.unbl : Nat := 17
 /-- `kw` is the layered ability set (613.1f): printed + granted + keyword counters (122.1b),
     folded in by Gm.refreshK, so a layer-6 'loses all abilities' removes counter keywords too -/
 @[simp] def Perm.has (p : Perm) (k : Nat) : Bool := p.kw.testBit k
+/-- 306.5b/310.4b: an object entering a new zone (400.7) carries its printed loyalty and defense
+as its loyalty/defense counters; damage and effects from its old life are gone -/
+@[simp] def Perm.printed (p : Perm) : Perm := { p with loyalty := p.loyP.getD p.loyalty, defense := p.defP.getD p.defense }
+
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 @[simp] def Perm.clrF (p : Perm) (k : Nat) : Perm := { p with kw := if p.kw.testBit k then p.kw ^^^ 2 ^ k else p.kw }
 

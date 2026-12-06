@@ -16,7 +16,7 @@ def findStack (g : Game) (i : Nat) : Option GO :=
 /-- move object `o` to zone `z` as a new object (400.7) with an event. -/
 def moveTo (g : Game) (o : GO) (z : Zone) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z }).setF SB.Flag.sick }],
+                   [{ o with zone := z, p := (({ o.p with id := g.fresh, ctrl := zctl o z }).setF SB.Flag.sick).printed }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] }
 
@@ -31,7 +31,7 @@ theorem find_mem {β} (l : List β) (p : β → Bool) (x : β) (h : l.find? p = 
 /-- 608.3: a permanent spell ends up on the battlefield as a new object with a fresh id. -/
 theorem perm_spell_enters (perm : Nat → Bool) (g : Game) (i : Nat) (o : GO)
     (hf : findStack g i = some o) (hp : perm o.p.name = true) :
-    { o with zone := .battlefield, p := ({ o.p with id := g.fresh }).setF SB.Flag.sick } ∈ (finishSpell perm g i).objs ∧
+    { o with zone := .battlefield, p := (({ o.p with id := g.fresh }).setF SB.Flag.sick).printed } ∈ (finishSpell perm g i).objs ∧
     Event.zone i g.fresh .stack .battlefield ∈ (finishSpell perm g i).evs := by
   have ⟨_, hpo⟩ := find_mem _ _ _ hf
   simp only [Bool.and_eq_true, beq_iff_eq] at hpo

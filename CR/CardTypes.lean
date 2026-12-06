@@ -102,4 +102,56 @@ theorem creature_equipment_cant_equip (g : Game) (a t : Nat) (o h : GO) (ho : fi
     (hh : findBf g t = some h) (ha : o.p.aura = false) (hc : o.p.creatureOrBattle = true) :
     (EffI.attach a t).run g = g := attach_creature g a t o h ho hh ha hc
 
+/-! ## 306.5 loyalty, 310.4 defense
+
+* 306.5b/310.4b a planeswalker/battle enters with loyalty/defense counters equal to its printed
+  value: every zone change (moveStackObj on resolution, moveTo, moveBf, firstTo) sets the new
+  object's counters from `Perm.printed` (loyP/defP), so damage taken in an earlier life is gone
+* 306.5c/310.4c its loyalty/defense IS the number of those counters (Perm.loyalty/defense are the
+  counter counts; 120.3c/h damage removes that many, GameEff.hurt)
+-/
+
+/-- THEOREM (306.5b/310.4b): a permanent spell resolving (leaving the stack in the loop) enters
+with its printed loyalty and defense, whatever its counters were before -/
+theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) :
+    ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.loyalty = o.p.loyP.getD o.p.loyalty ∧ y.p.defense = o.p.defP.getD o.p.defense := by
+  unfold moveStackObj at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    rcases hy with ⟨hy, _⟩ | rfl
+    · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+    · exact ⟨o, hm, hp.2, rfl, rfl⟩
+
+/-- THEOREM (306.5b): with printed loyalty L, it enters with exactly L loyalty counters -/
+theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) (L D : Nat)
+    (hL : ∀ o ∈ g.objs, o.p.id = t → o.p.loyP = some L ∧ o.p.defP = some D) :
+    y.p.loyalty = L ∧ y.p.defense = D := by
+  unfold moveStackObj at hy; split at hy
+  · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    rcases hy with ⟨hy, _⟩ | rfl
+    · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
+    · obtain ⟨h1, h2⟩ := hL o hm hp.1
+      simp [Perm.printed, h1, h2]
+
+/-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
+that many loyalty counters and marks no damage; to a Siege, that many defense counters -/
+theorem pw_damage_loyalty (n : Nat) (p : SB.Perm) (hp : p.pw = true) (hc : p.creatureOrBattle = false) :
+    (hurt n p).loyalty = p.loyalty - n ∧ (hurt n p).damage = p.damage := by
+  simp [hurt, hp, hc]
+
+theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (hp : p.pw = false) :
+    (hurt n p).defense = p.defense - n ∧ (hurt n p).damage = p.damage := by
+  simp [hurt, hs, hp]
+
 end CR.CardTypes
