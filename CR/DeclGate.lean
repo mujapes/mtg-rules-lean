@@ -1,0 +1,184 @@
+import CR.GameMain
+import CR.Require
+/-!
+# 508.1c/d, 509.1b/c and 101.2 in the whole-game loop: the declaration gate
+
+GAPS 252. `CMove.apply0` accepted ANY attack/block declaration made of eligible creatures:
+"can't attack/block" restrictions (508.1c/509.1b) and "attacks/blocks if able" requirements
+(508.1d/509.1c: obey as many as possible without breaking a restriction) were only standalone
+(`Require.lean`, `Goad.lean`). Here every attack and block input passes a gate first:
+
+* `DRules`   : the restrictions and requirements in force in a state (data: they come from
+               the permanents' abilities and resolved effects, like `Rules.abil`);
+* `atkCands` : EVERY attack the active player could declare in that state: each eligible
+               creature (508.1a) attacks nothing or one of the possible targets;
+* `blkCands` : every subset of the possible (blocker, attacker) pairs (509.1a);
+* `gate`     : `Req.maxOK` over those candidates; other inputs pass;
+* `dstep`    : a refused declaration changes nothing (the player must declare again).
+
+THEOREMS
+* `drun_lrun`        : a gated run IS an ungated run of the accepted inputs, so
+* `gated_game_ok`    : every whole-game invariant (`GameMain.GameOK`) holds under the gate;
+* `accepted_legal`   : an accepted declaration breaks no restriction (101.2: restrictions win);
+* `accepted_max`     : if some legal declaration obeys every requirement, the accepted one does;
+* `cant_beats_must`  : "c can't attack" + "c attacks each combat if able": c never attacks;
+* `exists_ok`        : the gate never deadlocks: if declaring nothing is legal, some
+                       candidate passes (an attack/block declaration is always possible).
+-/
+namespace CR.DeclGate
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
+
+abbrev ADecl := List (Nat × ATgt)
+abbrev BDecl := List (Nat × Nat)
+
+structure DRules where
+  aRestr : FC → ADecl → Bool := fun _ _ => true          -- 508.1c
+  aReqs  : FC → List (ADecl → Bool) := fun _ => []       -- 508.1d
+  aTgts  : FC → List ATgt := fun _ => []                 -- 508.1b: what may be attacked
+  bRestr : FC → BDecl → Bool := fun _ _ => true          -- 509.1b
+  bReqs  : FC → List (BDecl → Bool) := fun _ => []       -- 509.1c
+
+/-- each creature: no attack, or attack one of `ts` -/
+def opts (ts : List ATgt) : List Nat → List ADecl
+  | [] => [[]]
+  | c :: cs => let r := opts ts cs; r ++ ts.flatMap fun t => r.map ((c, t) :: ·)
+
+def subsets {α : Type} : List α → List (List α)
+  | [] => [[]]
+  | x :: xs => let r := subsets xs; r ++ r.map (x :: ·)
+
+theorem nil_opts (ts : List ATgt) : ∀ cs, ([] : ADecl) ∈ opts ts cs
+  | [] => by simp [opts]
+  | c :: cs => by simp only [opts, List.mem_append]; exact Or.inl (nil_opts ts cs)
+
+theorem nil_subsets {α : Type} : ∀ l : List α, [] ∈ subsets l
+  | [] => by simp [subsets]
+  | x :: xs => by simp only [subsets, List.mem_append]; exact Or.inl (nil_subsets xs)
+
+def atkCands (D : DRules) (s : FC) : List ADecl :=
+  opts (D.aTgts s) (Gm.eligible s.cc.c.ps.s.g s.pos.active)
+
+/-- 509.1a: (blocker, attacker) pairs a defending player could declare -/
+def blkPairs (s : FC) : BDecl :=
+  s.cc.atk.flatMap fun a =>
+    ((defOf s.cc.c.ps.s.g s.cc.prot (s.cc.dfd a)).toList).flatMap fun d =>
+      eligibleB s.cc.c.ps.s.g d [a]
+
+def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
+
+def gate (D : DRules) (s : FC) : FIn → Bool
+  | .attack as => Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as
+  | .block B => Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B
+  | _ => true
+
+section run
+variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+  (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
+
+def dstep (s : FC) (i : FIn) : FC :=
+  if gate D s i then lstep R ctr cpy dest tgt legal X a s i else s
+
+def drun (is : List FIn) (s : FC) : FC := is.foldl (dstep D R ctr cpy dest tgt legal X a) s
+
+/-- the inputs the gate lets through, in order -/
+def accepted : List FIn → FC → List FIn
+  | [], _ => []
+  | i :: is, s =>
+    if gate D s i then i :: accepted is (lstep R ctr cpy dest tgt legal X a s i)
+    else accepted is s
+
+/-- THEOREM: a gated run is an ordinary run of the accepted inputs -/
+theorem drun_lrun : ∀ (is : List FIn) (s : FC),
+    drun D R ctr cpy dest tgt legal X a is s =
+      lrun R ctr cpy dest tgt legal X a (accepted D R ctr cpy dest tgt legal X a is s) s
+  | [], _ => rfl
+  | i :: is, s => by
+    simp only [drun, List.foldl_cons, accepted, dstep]
+    split
+    · simp only [lrun, List.foldl_cons]; exact drun_lrun is _
+    · exact drun_lrun is s
+end run
+
+/-- THEOREM: under the gate, every whole-game invariant holds after any input sequence -/
+theorem gated_game_ok (D : DRules) (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx)
+    (hX : RCtxOK R.table.n X) (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s)
+    (is : List FIn) : GameOK R.table.n (drun D R ctr cpy dest tgt legal X a is s) := by
+  rw [drun_lrun]; exact no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs _
+
+/-- THEOREM (101.2, 508.1d/509.1c "without violating restrictions"): accepted = legal -/
+theorem accepted_legal (D : DRules) (s : FC) (as : ADecl) (B : BDecl) :
+    (gate D s (.attack as) = true → D.aRestr s as = true) ∧
+    (gate D s (.block B) = true → D.bRestr s B = true) :=
+  ⟨fun h => Req.ok_legal _ _ _ _ h, fun h => Req.ok_legal _ _ _ _ h⟩
+
+/-- THEOREM (508.1d): if some legal attack obeys every requirement, the accepted one does -/
+theorem accepted_max (D : DRules) (s : FC) (as c : ADecl) (h : gate D s (.attack as) = true)
+    (hc : c ∈ atkCands D s) (hl : D.aRestr s c = true)
+    (hall : Req.count (D.aReqs s) c = (D.aReqs s).length) :
+    Req.count (D.aReqs s) as = (D.aReqs s).length :=
+  Req.all_if_possible _ _ _ _ _ h hc hl hall
+
+/-- "creature c can't attack" (a restriction) -/
+def cantAttack (c : Nat) (as : ADecl) : Bool := !as.any (·.1 == c)
+/-- "creature c attacks each combat if able" (a requirement) -/
+def mustAttack (c : Nat) (as : ADecl) : Bool := as.any (·.1 == c)
+
+/-- THEOREM (101.2 consistency pair): a creature that can't attack never attacks, even when
+it must attack if able, whatever the other restrictions and requirements are -/
+theorem cant_beats_must (D : DRules) (s : FC) (c : Nat) (as : ADecl)
+    (hr : ∀ d, D.aRestr s d = true → cantAttack c d = true)
+    (h : gate D s (.attack as) = true) : ∀ x ∈ as, x.1 ≠ c := by
+  have hl := (accepted_legal D s as []).1 h
+  have := hr as hl
+  simp only [cantAttack, Bool.not_eq_true', List.any_eq_false] at this
+  intro x hx hxc; exact absurd (by simp [hxc]) (this x hx)
+
+/-- the legal candidate obeying the most requirements exists -/
+theorem exists_best {Dt : Type} (lg : Dt → Bool) (reqs : List (Dt → Bool)) : ∀ l : List Dt,
+    (∃ x ∈ l, lg x = true) →
+    ∃ d ∈ l, lg d = true ∧ ∀ c ∈ l, lg c = true → Req.count reqs c ≤ Req.count reqs d
+  | [], ⟨_, hx, _⟩ => absurd hx (List.not_mem_nil)
+  | x :: xs, hex => by
+    by_cases hxs : ∃ y ∈ xs, lg y = true
+    · obtain ⟨d, hd, hld, hmax⟩ := exists_best lg reqs xs hxs
+      by_cases hb : lg x = true ∧ Req.count reqs d < Req.count reqs x
+      · refine ⟨x, List.mem_cons_self .., hb.1, fun c hc hlc => ?_⟩
+        rcases List.mem_cons.mp hc with rfl | hc
+        · exact Nat.le_refl _
+        · have := hmax c hc hlc; omega
+      · refine ⟨d, List.mem_cons_of_mem _ hd, hld, fun c hc hlc => ?_⟩
+        rcases List.mem_cons.mp hc with rfl | hc
+        · by_cases hx : lg c = true
+          · have : ¬ Req.count reqs d < Req.count reqs c := fun h => hb ⟨hx, h⟩
+            omega
+          · exact absurd hlc hx
+        · exact hmax c hc hlc
+    · have hx : lg x = true := by
+        obtain ⟨y, hy, hly⟩ := hex
+        rcases List.mem_cons.mp hy with rfl | hy
+        · exact hly
+        · exact absurd ⟨y, hy, hly⟩ hxs
+      refine ⟨x, List.mem_cons_self .., hx, fun c hc hlc => ?_⟩
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact Nat.le_refl _
+      · exact absurd ⟨c, hc, hlc⟩ hxs
+
+theorem exists_maxOK {Dt : Type} (lg : Dt → Bool) (reqs : List (Dt → Bool)) (l : List Dt)
+    (hex : ∃ x ∈ l, lg x = true) : ∃ d ∈ l, Req.maxOK lg reqs l d = true := by
+  obtain ⟨d, hd, hld, hmax⟩ := exists_best lg reqs l hex
+  refine ⟨d, hd, ?_⟩
+  simp only [Req.maxOK, hld, Bool.true_and, List.all_eq_true]
+  intro c hc
+  by_cases hlc : lg c = true
+  · simp [hlc, hmax c hc hlc]
+  · simp [hlc]
+
+/-- THEOREM: the gate never deadlocks: if declaring no attackers / no blockers is not
+forbidden, some attack / block declaration passes it -/
+theorem exists_ok (D : DRules) (s : FC) :
+    (D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
+    (D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
+  ⟨fun h => exists_maxOK _ _ _ ⟨[], nil_opts _ _, h⟩,
+   fun h => exists_maxOK _ _ _ ⟨[], nil_subsets _, h⟩⟩
+
+end CR.DeclGate
