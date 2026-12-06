@@ -60,4 +60,27 @@ theorem copy_by_copier (s : WG) (t v : Nat) (o : GO)
   unfold GameValidStack.copyWG; rw [hf]
   exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, rfl⟩
 
+
+theorem setF_has (p : SB.Perm) (k : Nat) : (p.setF k).has k = true := by
+  simp [Nat.testBit_or, Nat.testBit_two_pow_self]
+
+/-- THEOREM (302.6 / 400.7): an object an effect moves (return, reanimate, mill, discard, draw) is a
+new object with summoning sickness -/
+theorem firstTo_sick (q : GO → Bool) (z : Zone) (f : Nat) :
+    ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r → ∃ x ∈ r.1, x.p.id = f ∧ x.p.has SB.Flag.sick = true
+  | [], r, h => by simp [firstTo] at h
+  | o :: os, r, h => by
+    simp only [firstTo] at h
+    split at h
+    · cases h; exact ⟨_, List.mem_cons_self .., rfl, setF_has _ _⟩
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      obtain ⟨x, hx, e⟩ := firstTo_sick q z f os r' hr'
+      exact ⟨x, List.mem_cons_of_mem _ hx, e⟩
+
+/-- THEOREM (302.6): a permanent blinked or moved by an effect (moveBf) arrives as a new, sick object -/
+theorem moveBf_sick (g : Game) (t : Nat) (z : Zone) (o : GO) (hf : findBf g t = some o) :
+    ∃ x ∈ (moveBf g t z).objs, x.p.id = g.fresh ∧ x.zone = z ∧ x.p.has SB.Flag.sick = true := by
+  unfold moveBf; rw [hf]
+  exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, setF_has _ _⟩
+
 end CR.ZoneOwner
