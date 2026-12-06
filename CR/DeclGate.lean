@@ -62,7 +62,7 @@ def atkCands (D : DRules) (s : FC) : List ADecl :=
 /-- 509.1a: (blocker, attacker) pairs a defending player could declare -/
 def blkPairs (s : FC) : BDecl :=
   s.cc.atk.flatMap fun a =>
-    ((defOf s.cc.c.ps.s.g s.cc.prot (s.cc.dfd a)).toList).flatMap fun d =>
+    ((blkDef s.cc a).toList).flatMap fun d =>
       eligibleB s.cc.c.ps.s.g d [a]
 
 def blkCands (s : FC) : List BDecl := subsets (blkPairs s)

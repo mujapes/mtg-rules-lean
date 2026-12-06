@@ -69,7 +69,7 @@ theorem block_whole_band (R ctr cpy dest tgt legal X) (dp : Nat) (B : List (Nat 
   · exact List.mem_filter.mpr ⟨hB, hP⟩
   · simp only [Option.any_eq_true] at hP ⊢
     obtain ⟨d, hd, h2⟩ := hP
-    refine ⟨d, by rw [← hdfd a hin a' ha']; exact hd, ?_⟩
+    refine ⟨d, by unfold blkDef at hd ⊢; rw [← hdfd a hin a' ha']; exact hd, ?_⟩
     simp only [eligibleB, List.contains_iff_mem, List.mem_flatMap, List.mem_map] at h2 ⊢
     obtain ⟨b0, hb0, a0, _, e⟩ := h2
     simp only [Prod.mk.injEq] at e

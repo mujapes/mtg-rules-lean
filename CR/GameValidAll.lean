@@ -625,10 +625,11 @@ theorem attack_targets_legal (R ctr cpy dest tgt legal X ap as) (s : CC) (a : Na
 
 /-- THEOREM (509.1a, 802.4): every block was made by an untapped creature of the player
 defending against that attacker: the attacked player, the attacked planeswalker's controller
-or the attacked battle's protector -/
+or the attacked battle's protector (or, if that planeswalker/battle is gone, 506.4c, the
+defending player declared for it, 508.5) -/
 theorem block_by_defender (R ctr cpy dest tgt legal X dp B) (s : CC) (b : Nat × Nat)
     (hb : b ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).blk) :
-    ∃ d, defOf s.c.ps.s.g s.prot (s.dfd b.2) = some d ∧ b.1 ∈ blockersOf s.c.ps.s.g d := by
+    ∃ d, blkDef s b.2 = some d ∧ b.1 ∈ blockersOf s.c.ps.s.g d := by
   simp only [CMove.apply0, List.mem_filter, Option.any_eq_true] at hb
   obtain ⟨_, d, hd, he⟩ := hb
   simp only [eligibleB, List.contains_iff_mem, List.mem_flatMap, List.mem_map] at he
