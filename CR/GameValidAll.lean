@@ -210,6 +210,12 @@ def dfire (d : DT) (evs : List Event) : List (Waiting (Nat × Nat)) :=
 /-- 603.7b: a one-shot delayed trigger is gone once it triggered -/
 def dleft (d : DT) (evs : List Event) : Bool := d.lasting || !evs.any d.pat
 
+/-- 603.7c: the references of the delayed triggers that fired, keyed by the stack key they fire as -/
+def drefsOf (ds : List DT) (f : DT → List Event) : List ((Nat × Nat) × Nat × Zone) :=
+  ds.flatMap (fun d => match d.ref with
+    | some r => if (dfire d (f d)).isEmpty then [] else [((d.src, 2 * d.k + 2), r)]
+    | none => [])
+
 /-- the events a delayed trigger may see: new since `from`, and not before it existed (603.7a) -/
 def devs (g : Game) (frm : Nat) (d : DT) : List Event := g.evs.drop (max d.born frm)
 
@@ -230,7 +236,7 @@ next time a player would get priority, 503.1a/117.3) -/
 def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) : WG :=
   let ev := [Event.begin (stepCode p.step) p.active]
   let ds := s.g.dels.filter (DT.alive s.g)   -- 611.2b: a duration that ended is over
-  { s with g := { s.g with dels := ds.filter (fun d => dleft d ev) },
+  { s with g := { s.g with dels := ds.filter (fun d => dleft d ev), drefs := s.g.drefs ++ drefsOf ds (fun _ => ev) },
            pend := s.pend ++ (collect abil s.g s.g ev ++ ds.flatMap (fun d => dfire d ev)) }
 
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG := begT R.abil p (entW0 R X p s)
@@ -288,7 +294,8 @@ def trigC (abil : GO → List GPat) (pre : Game) (cc : CC) : CC :=
   -- 611.2b: a tied trigger sees this move's events only if its object was there before the move
   -- (look-back as for leaving, 603.10a); it is over once the object is gone
   let nw := collect abil pre g (g.evs.drop n0) ++ (g.dels.filter (DT.alive pre)).flatMap (fun d => dfire d (devs g n0 d))
-  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d) && DT.alive g d) }
+  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d) && DT.alive g d),
+                     drefs := g.drefs ++ drefsOf (g.dels.filter (DT.alive pre)) (devs g n0) }
   { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g := g', pend := cc.c.ps.s.pend ++ nw } } } }
 
 theorem trigC_pt (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl

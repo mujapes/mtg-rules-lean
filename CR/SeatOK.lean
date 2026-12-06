@@ -392,8 +392,8 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
 theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
     Seats n (effT tbl dest tgt legal x s).g := by
   unfold effT; split
-  · have h1 := effF_seats (maskTbl tbl tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (hT y)) x s h
-    rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl tbl tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
+  · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x s h
+    rcases auraRes_cases (tgt x) (legal s.g) x (effF (maskTbl (refTbl s.g tbl) tgt (legal s.g)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
     · exact h1
     · exact onObj_seats_attachT _ a t h1
   · split

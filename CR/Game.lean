@@ -31,14 +31,27 @@ inductive DDur where
   | once        -- 603.7b: no stated duration: triggers only the next time its event occurs
   | game        -- 611.2a: stated duration with no end: the rest of the game
   | eot         -- 603.7b/514.2: "this turn" / "until end of turn": ends in cleanup
-  | tie (o : Nat)   -- 611.2b: "for as long as o remains on the battlefield": ends when o leaves (400.7)
-  deriving DecidableEq
+  | while (c : List GO → List Pl → Bool)   -- 611.2b: "for as long as [condition]": ends once c is false
+                                          -- (any condition on the objects and players; Game holds DTs, so not Game itself)
+
+/-- 611.2b, the common case: "for as long as o remains on the battlefield" (400.7: o leaving ends it) -/
+def DDur.tie (o : Nat) : DDur := .while (fun os _ => os.any (fun x => x.p.id == o && x.zone == .battlefield))
+
+def DDur.isEot : DDur → Bool | .eot => true | _ => false
+def DDur.isOnce : DDur → Bool | .once => true | _ => false
+
+/-- what EffI.delay states: the duration, and (603.7c) the object the trigger refers to with the
+zone it is expected in -/
+structure DOpt where
+  dur : DDur
+  ref : Option (Nat × Zone) := none
 
 structure DT where
   ctrl : Nat
   src : Nat
   k : Nat
   dur : DDur
+  ref : Option (Nat × Zone) := none   -- 603.7c
   born : Nat
   pat : Event → Bool
 
@@ -56,17 +69,23 @@ structure Game where
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
   dels : List DT := []   -- 603.7: delayed triggered abilities waiting for their event
+  drefs : List ((Nat × Nat) × Nat × Zone) := []   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
 /-- 603.7b: a delayed trigger with a stated duration triggers each time -/
-def DT.lasting (d : DT) : Bool := d.dur != .once
+def DT.lasting (d : DT) : Bool := !d.dur.isOnce
 
-/-- 611.2b: the duration has not ended: a tied object is still on the battlefield -/
+/-- 611.2b: the duration has not ended: its "for as long as" condition still holds -/
 def DT.alive (g : Game) (d : DT) : Bool :=
   match d.dur with
-  | .tie o => g.objs.any (fun x => x.p.id == o && onBf x)
+  | .while c => c g.objs g.pls
   | _ => true
+
+/-- 603.7c: a resolving delayed trigger with stack key y may act on object i only if every
+reference it made to i still finds i in the expected zone (else it does nothing to it) -/
+def refOk (g : Game) (y : Nat × Nat) (i : Nat) : Bool :=
+  g.drefs.all (fun r => !(r.1 == y && r.2.1 == i) || g.objs.any (fun x => x.p.id == i && x.zone == r.2.2))
 
 def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep }
 

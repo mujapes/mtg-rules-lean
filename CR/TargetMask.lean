@@ -69,6 +69,12 @@ def maskTbl (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (tgt : (Na
   let ok := fun i => tmask (tgt y) legal (.obj i)
   (maskE (tgt y) legal (tbl y).1, (tbl y).2.1.filter ok, (tbl y).2.2.filter ok)
 
+/-- 603.7c: a fired delayed trigger does nothing to an object it refers to that is no longer in
+the zone it is expected in (an object that left and returned is a new object, 400.7) -/
+def refTbl (g : Game) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Nat) → EffI × Option Nat × Option Nat := fun y =>
+  let ok := refOk g y
+  ((tbl y).1.mask ok (fun _ => true), (tbl y).2.1.filter ok, (tbl y).2.2.filter ok)
+
 /-! ## Theorems (all effects) -/
 
 theorem primOk_tg (ok okP : Nat → Bool) (p : Prim) (h : primOk ok okP p = true) :

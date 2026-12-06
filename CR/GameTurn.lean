@@ -20,7 +20,7 @@ def clearGO (o : GO) : GO :=
   if onBf o then { o with p := SB.Perm.clrF { o.p with damage := 0, dt := false, creatureOrBattle := o.p.creatureOrBattle && !o.p.kw.testBit SB.Flag.eotCre } SB.Flag.eotCre } else o
 
 /-- 514.2 -/
-def cleanupG (g : Game) : Game := { g with objs := g.objs.map clearGO, teffs := g.teffs.filter (fun t => !t.2.2.2.2.2), pteffs := g.pteffs.filter (fun t => !t.2.2.2), dels := g.dels.filter (fun d => d.dur != .eot) }   -- 514.2: "until end of turn" effects end
+def cleanupG (g : Game) : Game := { g with objs := g.objs.map clearGO, teffs := g.teffs.filter (fun t => !t.2.2.2.2.2), pteffs := g.pteffs.filter (fun t => !t.2.2.2), dels := g.dels.filter (fun d => !d.dur.isEot) }   -- 514.2: "until end of turn" effects end
 
 /-- after the untap step, no permanent of the active player on the battlefield is tapped -/
 theorem ap_untapped (ap : Nat) (g : Game) :
