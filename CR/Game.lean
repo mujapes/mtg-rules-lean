@@ -66,6 +66,7 @@ structure KE where
   e : CEff Nat
   dur : DDur := .game
   tag : Nat := 0
+  p : List (Nat × Nat) → List (Nat × Nat) := fun l => l   -- GAPS 137: the same effect on the parameterised keyword list (same layer/timestamp, 613.7)
 
 structure Game where
   objs : List GO
@@ -108,6 +109,17 @@ def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
 bits (printed + counters) with the designation grants and the game's live layer-6 effects on o
 applied in timestamp order (613.7). Recomputed at every read, so nothing goes stale -/
 def kw6 (g : Game) (o : GO) : Nat := chars o.p.kw (desEff o ++ kwEffsOf g o)
+
+/-- GAPS 137, 702.1c: a layer-6 effect acting on the parameterised keyword list, ordered exactly
+like its flag part (same layer, timestamp, text position) -/
+def KE.pEff (k : KE) : CEff (List (Nat × Nat)) := ⟨k.e.layer, k.e.ts, k.e.pos, k.p⟩
+
+def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
+  (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map KE.pEff
+
+/-- 613.1f layer 6 NOW for parameterised keywords (landwalk types, protection qualities, ward
+costs): computed alongside kw6 from the same effects. Designation grants carry no parameters -/
+def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars o.p.kwp (kwPEffsOf g o)
 
 /-- 603.7b: a delayed trigger with a stated duration triggers each time -/
 def DT.lasting (d : DT) : Bool := !d.dur.isOnce

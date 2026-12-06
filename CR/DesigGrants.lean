@@ -130,10 +130,10 @@ theorem loses_all_now (g : Game) (o : GO) (L : CEff Nat) (hL : L ∈ kwEffsOf g 
 /-- 613.1f: "o loses all abilities" (timestamp ts, duration d: 611.2) as an effect-language
 instruction; bookkeeping only. tag = cleanups now, so .eot means "this turn" (514.2) -/
 def loseAll (o ts : Nat) (d : DDur) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [⟨o, ⟨.ability, ts, 0, fun _ => 0⟩, d, g.cleanups⟩] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [⟨o, ⟨.ability, ts, 0, fun _ => 0⟩, d, g.cleanups, fun _ => []⟩] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
 
 theorem loseAll_adds (o ts : Nat) (d : DDur) (g : Game) :
-    (⟨o, ⟨.ability, ts, 0, fun _ => 0⟩, d, g.cleanups⟩ : KE) ∈ ((loseAll o ts d).run g).kweffs := by
+    (⟨o, ⟨.ability, ts, 0, fun _ => 0⟩, d, g.cleanups, fun _ => []⟩ : KE) ∈ ((loseAll o ts d).run g).kweffs := by
   simp [loseAll, EffI.run]
 
 /-- THEOREM (514.2 for layer 6): cleanup ends every "until end of turn" layer-6 effect -/

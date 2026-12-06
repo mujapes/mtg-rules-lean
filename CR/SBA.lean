@@ -97,6 +97,7 @@ structure Perm where
   enchP : HostP := .tt         -- 303.4a: further enchant restriction on the current host
   tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
   des : List Desig := []       -- GAPS 134: designations (not copiable, cleared on zone change)
+  kwp : List (Nat × Nat) := []  -- 702.1c, GAPS 137: parameterised keyword instances (keyword bit, parameter: landwalk type, protection quality, ward cost, ...), copiable like kw
 deriving DecidableEq, Repr
 
 /- flag bit numbers. Adding a keyword adds a number, not a record field (keeps proofs over
