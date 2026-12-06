@@ -123,7 +123,7 @@ theorem cmove_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
     have := tmoveT_pt R ctr cpy dest tgt legal m s.c
     cases m <;> exact this
   | block dp B => rfl
-  | protect _ _ => simp only [CMove.apply0]; split <;> rfl
+  | protect _ _ _ => simp only [CMove.apply0]; split <;> rfl
   | band _ _ => rfl
   | attackAt ap as =>
     simp only [CMove.apply0]

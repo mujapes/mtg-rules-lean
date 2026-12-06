@@ -1562,7 +1562,7 @@ inductive CMove where
   | attackAt (ap : Nat) (as : List (Nat × ATgt))   -- 508.1b: (attacker, what it attacks)
   | draw (ap : Nat)
   | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
-  | protect (b pl : Nat)   -- 310.11a: the Siege battle b is protected by player pl
+  | protect (who b pl : Nat)   -- 310.11a: player who, the Siege battle b's controller, names its protector pl
   | band (ap : Nat) (bs : List (List Nat))   -- 702.22c: the attacking player forms bands
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
@@ -1717,8 +1717,8 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   -- 702.22c/d: bands among the declared attackers, declared with them
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
   -- 310.11a: as a Siege enters, its controller chooses an opponent to protect it (once)
-  | .protect b pl, s =>
-    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
+  | .protect who b pl, s =>
+    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
     then { s with prot := fun x => if x = b then some pl else s.prot x } else s
   | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
     let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
@@ -1768,7 +1768,7 @@ theorem cmove_blocks (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Bloc
     | check _ _ => exact h
   | fight _ _ => simp only [CMove.apply0]; split <;> exact h
   | draw _ => exact h
-  | protect _ _ => simp only [CMove.apply0]; split <;> exact h
+  | protect _ _ _ => simp only [CMove.apply0]; split <;> exact h
   | block dp B =>
     intro b hb
     have h1 := (List.mem_filter.mp hb).2
@@ -1794,7 +1794,7 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
     cases m <;> exact this
   | block dp B => exact ⟨h, h6⟩
   | band _ _ => exact ⟨h, h6⟩
-  | protect _ _ => show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.protect _ _) s).c ∧ _; simp only [CMove.apply0]; split <;> exact ⟨h, h6⟩
+  | protect _ _ _ => show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.protect _ _ _) s).c ∧ _; simp only [CMove.apply0]; split <;> exact ⟨h, h6⟩
   | attackAt ap as =>
     have r := tplayT_ok R ctr cpy dest tgt legal
       [.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))] s.c h h6
@@ -2001,6 +2001,6 @@ theorem cmove_prio (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : PrioOK
   | fight _ _ => simp only [CMove.apply0]; split <;> exact h
   | draw _ => exact h
   | band _ _ => exact h
-  | protect _ _ => simp only [CMove.apply0]; split <;> exact h
+  | protect _ _ _ => simp only [CMove.apply0]; split <;> exact h
 
 end CR.GameValidStack

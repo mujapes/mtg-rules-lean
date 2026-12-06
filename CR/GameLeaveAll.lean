@@ -185,7 +185,7 @@ one (as it enters) before anything else happens -/
 def needProt (s : FC) : Bool := (bfView s.cc.c.ps.s.g).bf.any fun p => p.siege && s.cc.prot p.id == none
 
 def _root_.CR.GameValidAll.FIn.isProt : FIn → Bool
-  | .protect _ _ => true
+  | .protect _ _ _ => true
   | _ => false
 
 /-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving -/

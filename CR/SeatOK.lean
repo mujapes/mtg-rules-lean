@@ -483,7 +483,7 @@ theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     have := tmoveT_seats R hR ctr cpy dest tgt legal m s.c h
     cases m <;> exact this
   | block dp B => exact h
-  | protect _ _ => simp only [CMove.apply0]; split <;> exact h
+  | protect _ _ _ => simp only [CMove.apply0]; split <;> exact h
   | band _ _ => exact h
   | attackAt ap as =>
     simp only [CMove.apply0]

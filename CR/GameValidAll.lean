@@ -166,7 +166,7 @@ inductive FIn where
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
   | castC (i md x : Nat) (tg : List Tgt)   -- 601.2: the priority holder casts hand card i choosing mode md, X = x and targets tg
-  | protect (b pl : Nat)   -- 310.9a/310.12a: the battle b's controller names its protector pl (accepted once, an opponent, Siege on the battlefield)
+  | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -565,7 +565,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
         else s
-    | .protect b pl => cm (.protect b pl)                                           -- 310.9a
+    | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -848,17 +848,18 @@ theorem pl_damage_where (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat �
 
 
 /-- THEOREM (310.11a): a battle's protector, once chosen, is a seated player other than its
+controller, named by that controller (310.9a: who = the controller),
 controller, the battle is a Siege on the battlefield, and the choice is made only once -/
-theorem protect_ok (R ctr cpy dest tgt legal X b pl) (s : CC) (hn : s.prot b = none)
-    (hs : (CMove.apply0 R ctr cpy dest tgt legal X (.protect b pl) s).prot b = some pl) :
-    (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl != pl) = true ∧ pl < R.table.n := by
+theorem protect_ok (R ctr cpy dest tgt legal X who b pl) (s : CC) (hn : s.prot b = none)
+    (hs : (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).prot b = some pl) :
+    (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) = true ∧ pl < R.table.n := by
   simp only [CMove.apply0] at hs
   split at hs
   · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨h.1.1, h.1.2⟩
   · rw [hn] at hs; cases hs
 
-theorem protect_once (R ctr cpy dest tgt legal X b pl q) (s : CC) (hq : s.prot b = some q) :
-    (CMove.apply0 R ctr cpy dest tgt legal X (.protect b pl) s).prot b = some q := by
+theorem protect_once (R ctr cpy dest tgt legal X who b pl q) (s : CC) (hq : s.prot b = some q) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).prot b = some q := by
   simp only [CMove.apply0]
   split
   · rename_i h; simp [hq] at h

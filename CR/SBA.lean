@@ -169,6 +169,10 @@ def before (g : G) (a b : Perm) : Bool :=
 def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
 
 
+/-- 310.11a/310.12a: player c has an opponent still in the game (a legal protector for c's Siege) -/
+def hasOpp (g : G) (c : Nat) : Bool :=
+  (List.range g.pls.length).any fun i => i != c && (g.pls[i]?).any fun p => !p.lost
+
 def dies (g : G) (o : Perm) : Bool :=
   (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr))) ||   -- 704.5f/g/h creatures only
   (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && before g o' o) ||
@@ -180,6 +184,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.siege && o.defense == 0 && !o.chapterPending) ||                     -- 704.5v (pending trigger source stays)
+  (o.siege && !hasOpp g o.ctrl) ||                                         -- 310.11/704.5w: no legal protector exists
   (o.aura && (match o.attached with                                       -- 704.5m, 303.4c/d
     | none => (match o.attachedPl with
         | none => true

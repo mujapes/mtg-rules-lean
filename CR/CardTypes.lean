@@ -167,10 +167,10 @@ theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (hp 
 -/
 
 /-- THEOREM (310.9a, whole loop): FIn.protect is exactly the protector choice move -/
-theorem protect_in_loop (R ctr cpy dest tgt legal X a) (s : FC) (b pl : Nat)
+theorem protect_in_loop (R ctr cpy dest tgt legal X a) (s : FC) (who b pl : Nat)
     (h : s.cc.c.ps.stepDone = false) :
-    fcstep R ctr cpy dest tgt legal X a s (.protect b pl) =
-      { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.protect b pl) s.cc } := by
+    fcstep R ctr cpy dest tgt legal X a s (.protect who b pl) =
+      { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.protect who b pl) s.cc } := by
   simp [fcstep, h]
 
 /-- THEOREM (310.9b/310.12a): an attack on a battle is legal only if it has a protector, that
@@ -557,6 +557,23 @@ theorem protector_first (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     lstep R ctr cpy dest tgt legal X a s i = s := by
   simp [lstep, hn, hi]
 
+
+/-- THEOREM (310.11/704.5w): a Siege whose controller has no opponent left in the game has no
+legal protector and is put into its owner's graveyard by the next SBA check -/
+theorem battle_no_protector_dies (V : SB.G) (o : SB.Perm) (hs : o.siege = true)
+    (hn : SB.hasOpp V o.ctrl = false) : SB.dies V o = true := by
+  simp [SB.dies, hs, hn]
+
+/-- THEOREM (310.9a/310.11a): only the battle's controller chooses its protector: a protector
+choice by anyone else changes nothing -/
+theorem protector_chooser (R ctr cpy dest tgt legal X who b pl) (s : CC)
+    (hw : (permOf s.c.ps.s.g b).any (fun p => p.ctrl == who) = false) :
+    CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s = s := by
+  have : (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) = false := by
+    cases h : permOf s.c.ps.s.g b with
+    | none => rfl
+    | some p => rw [h] at hw; simp at hw; simp [hw]
+  simp [CMove.apply0, this]
 /-- THEOREM (301.7a/208.3, default loop rule): with the default P/T rule of the loop's window
 state (WG.pt = ptCre), a noncreature (e.g. an uncrewed Vehicle) has no power or toughness
 after any window; a creature keeps its values -/
