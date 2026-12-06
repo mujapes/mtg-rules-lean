@@ -152,6 +152,7 @@ structure FC where
   drops : Nat := 0     -- 305.2: lands played this turn
   dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
   casts : Nat := 0     -- 502.2: spells the active player has cast this turn
+  kicks : List (Nat × List Nat) := []   -- 601.2b/702.33: additional costs paid for each spell (spell id -> chosen additional costs)
   chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
   turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
 
@@ -485,9 +486,9 @@ def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
   fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
 
 /-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
-def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (k : Nat × Nat) : EffI :=
+def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat) : EffI :=
   if k.2 = 0 then match chs.lookup k.1 with
-    | some c => R.effMX k c.1 c.2.1
+    | some c => R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
     | none => R.eff k
   else R.eff k
 
@@ -503,7 +504,7 @@ draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   if s.turnNo = 1 ∧ R.table.n = 2 then { X with drawR := fun _ _ => some (.prims 0 []) } else X
 
-def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effChosen R s.chs }
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effChosen R s.chs s.kicks }
 def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
 
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
@@ -584,6 +585,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
+                   kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
                    casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
         else s
     | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
@@ -820,13 +822,13 @@ theorem tgtC_chosen (s : FC) (tgt) (id : Nat) (c : Nat × Nat × List Tgt) (h : 
   simp [tgtC, h]
 
 /-- 601.2b: ... and with the effect of its chosen mode and X -/
-theorem effChosen_chosen (R : Rules) (chs) (id : Nat) (c : Nat × Nat × List Tgt) (h : chs.lookup id = some c) :
-    effChosen R chs (id, 0) = R.effMX (id, 0) c.1 c.2.1 := by
+theorem effChosen_chosen (R : Rules) (chs kicks) (id : Nat) (c : Nat × Nat × List Tgt) (h : chs.lookup id = some c) :
+    effChosen R chs kicks (id, 0) = R.effMX (id, 0) c.1 c.2.1 ((kicks.lookup id).getD []) := by
   simp [effChosen, h]
 
 /-- spells cast without recorded choices, and abilities, resolve exactly as before -/
-theorem effChosen_plain (R : Rules) (chs) (k : Nat × Nat) (h : chs.lookup k.1 = none ∨ k.2 ≠ 0) :
-    effChosen R chs k = R.eff k := by
+theorem effChosen_plain (R : Rules) (chs kicks) (k : Nat × Nat) (h : chs.lookup k.1 = none ∨ k.2 ≠ 0) :
+    effChosen R chs kicks k = R.eff k := by
   unfold effChosen; rcases h with h | h
   · split <;> simp [h]
   · simp [h]

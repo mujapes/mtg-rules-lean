@@ -482,7 +482,7 @@ structure Rules where
   modes : Nat → Nat := fun _ => 1          -- 700.2: number of modes of a card (1 = not modal)
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
   ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
-  effMX : (Nat × Nat) → Nat → Nat → EffI := fun k _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode and X
+  effMX : (Nat × Nat) → Nat → Nat → List Nat → EffI := fun k _ _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode, X and additional costs paid ("if it was kicked")
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
 

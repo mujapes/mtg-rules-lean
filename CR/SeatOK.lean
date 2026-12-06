@@ -426,7 +426,7 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
   · exact h
 
 /-- the card pool names only seats -/
-def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ ∀ k m x, (R.effMX k m x).seatOK n
+def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ ∀ k m x a, (R.effMX k m x a).seatOK n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
@@ -574,7 +574,7 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
   simp only [rulesC, effChosen]
   split
   · split
-    · exact hR.2 _ _ _
+    · exact hR.2 _ _ _ _
     · exact hR.1 _
   · exact hR.1 _
 
