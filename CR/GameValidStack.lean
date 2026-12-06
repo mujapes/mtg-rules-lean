@@ -740,7 +740,7 @@ def copyWG (s : WG) (t : Nat) : WG :=
   match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => s
   | some o =>
-    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, p := { o.p with id := s.g.fresh } }],
+    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, p := { o.p with id := s.g.fresh } }],
                              fresh := s.g.fresh + 1 },
              stack := (s.g.fresh, 0) :: s.stack }
 
@@ -754,7 +754,7 @@ theorem copy_T2 (s : WG) (t : Nat) (h : T2 s) : T2 (copyWG s t) := by
     have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
       rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
     have v := freshMove s.g.objs s.g.fresh s.g.fresh
-      { o with token := false, p := { o.p with id := s.g.fresh } } rfl h.1.1 h.1.2
+      { o with token := false, copy := true, p := { o.p with id := s.g.fresh } } rfl h.1.1 h.1.2
     rw [hflt] at v
     refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
     · intro x hx hs
