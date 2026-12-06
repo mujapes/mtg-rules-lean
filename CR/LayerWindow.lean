@@ -84,10 +84,10 @@ theorem windowL_ok (pt abil) (n active : Nat) (s : WG) (h : WinOK s) :
   simp only [wsysL, wsysR, putAll] at hx
   rcases foldl_push_mem _ _ x hx with hx | ⟨w, hw, rfl⟩
   · exact hf.1 x hx hs
-  · have := hf.2.2 w ((apnap_perm _ _ _).mem_iff.mp hw); rw [this] at hs; cases hs
+  · have := hf.2.2 w ((chosen_perm _ _).mem_iff.mp ((apnap_perm _ _ _).mem_iff.mp hw)); rw [this] at hs; cases hs
 
 theorem windowL_pend (pt abil) (n active : Nat) (s : WG) : (window (wsysL pt abil) n active s).pend = [] :=
-  (window_ready (wsysL pt abil) n active s).2
+  chosen_eq_nil _ _ (window_ready (wsysL pt abil) n active s).2
 
 theorem windowL_tokens (pt abil) (n active : Nat) (s : WG) : TokensOnBf (window (wsysL pt abil) n active s).g := by
   unfold window

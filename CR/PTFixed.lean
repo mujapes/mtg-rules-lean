@@ -179,6 +179,7 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     · split; exact hcm _; rfl
     · rfl
     · exact cmove_pt R X ctr cpy dest tgt legal _ _
+    · exact cmove_pt R X ctr cpy dest tgt legal _ _
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
 theorem fcrun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

@@ -386,7 +386,7 @@ theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
   simp only [wsys, putAll] at hx
   rcases foldl_push_mem _ _ x hx with hx | ⟨w, hw, rfl⟩
   · exact hf'.1 x hx hs
-  · have := hf.2.2 w ((apnap_perm _ _ _).mem_iff.mp hw); rw [this] at hs; cases hs
+  · have := hf.2.2 w ((chosen_perm _ _).mem_iff.mp ((apnap_perm _ _ _).mem_iff.mp hw)); rw [this] at hs; cases hs
 
 /-! ## resolving the top of the stack -/
 
@@ -406,7 +406,7 @@ theorem resolveTop_ok (abil) (tbl : (Nat × Nat) → EffI) (n active : Nat) (s :
     exact ⟨w.1, w.2, by
       intro v hv
       have := (window_ready (wsys abil) n active (effOf tbl x { s with stack := rest })).2
-      have e : (window (wsys abil) n active (effOf tbl x { s with stack := rest })).pend = [] := this
+      have e : (window (wsys abil) n active (effOf tbl x { s with stack := rest })).pend = [] := chosen_eq_nil _ _ this
       rw [e] at hv; cases hv⟩
 
 /-! ## the full invariant at priority, for every player move -/
@@ -641,7 +641,7 @@ theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R 
   | check n active =>
     have w := window_valid4 R.abil n active _ h.2.1
     exact ⟨window_valid R.abil n active _ h.1, ⟨w.1, w.2, by
-      intro v hv; have e := (window_ready (wsys R.abil) n active c.ps.s).2; simp only [wsys] at e; simp only [TMove.apply, e] at hv; cases hv⟩,
+      intro v hv; have e := (game_window_ready R.abil n active c.ps.s).2; simp only [TMove.apply, e] at hv; cases hv⟩,
       window_tokens R.abil n active _⟩
 
 def tplay (R : Rules) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c
@@ -712,7 +712,7 @@ theorem resolveTop_T3 (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T
     refine ⟨window_valid abil n active _ he.1, ⟨w.1, w.2, ?_⟩, window_tokens abil n active _⟩
     intro v hv
     have e : (window (wsys abil) n active (eff x { s with stack := rest })).pend = [] :=
-      (window_ready (wsys abil) n active (eff x { s with stack := rest })).2
+      (game_window_ready abil n active (eff x { s with stack := rest })).2
     rw [e] at hv; cases hv
 
 theorem gpass_T3 (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s)) (c : CS) (h : Inv c) :
@@ -1644,7 +1644,7 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
     refine ⟨⟨window_valid R.abil _ _ _ f.1, ⟨w.1, w.2, ?_⟩, window_tokens R.abil _ _ _⟩, ?_⟩
     · intro v hv
       have e : (window (wsys R.abil) R.table.n ap (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s).pend = [] :=
-        (window_ready (wsys R.abil) R.table.n ap (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s).2
+        (game_window_ready R.abil R.table.n ap (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s).2
       simp only [CMove.apply0] at hv; rw [e] at hv; cases hv
     · exact window_v6 R.abil _ _ _ (v6_of_back s.c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6)
   | fight dp asg =>

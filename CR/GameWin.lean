@@ -57,6 +57,35 @@ idle when nothing applies -/
 def wstepL (abil : GO → List GPat) (s : WG) : WG :=
   if applies (setPT s.pt s.g) then wstep abil { s with g := setPT s.pt s.g } else s
 
+/-- 603.3b: the controllers' chosen order of the waiting abilities (stable, so APNAP grouping
+afterwards keeps each player's choice) -/
+def chosen (g : Game) (ws : List (Waiting (Nat × Nat))) : List (Waiting (Nat × Nat)) :=
+  ws.mergeSort fun a b => decide (g.tord a.ab ≤ g.tord b.ab)
+
+theorem chosen_eq_nil (g : Game) (ws : List (Waiting (Nat × Nat))) (h : chosen g ws = []) : ws = [] := by
+  have := congrArg List.length h
+  simpa [chosen, List.length_mergeSort] using this
+
+/-- 603.3b: nothing lost or invented by the players' ordering -/
+theorem chosen_perm (g : Game) (ws : List (Waiting (Nat × Nat))) : (chosen g ws).Perm ws :=
+  List.mergeSort_perm _ _
+
+/-- 603.3b: the waiting abilities go to the APNAP step in the order their controllers chose -/
+theorem chosen_sorted (g : Game) (ws : List (Waiting (Nat × Nat))) :
+    (chosen g ws).Pairwise fun a b => g.tord a.ab ≤ g.tord b.ab := by
+  have h := List.pairwise_mergeSort (le := fun (a b : Waiting (Nat × Nat)) => decide (g.tord a.ab ≤ g.tord b.ab))
+    (fun a b c hab hbc => by simp at *; omega) (fun a b => by simp; omega) ws
+  exact h.imp (fun hab => by simpa using hab)
+
+/-- with no choice made (all ranks equal) the order they triggered in is kept -/
+theorem chosen_default (g : Game) (ws : List (Waiting (Nat × Nat))) (h : ∀ k, g.tord k = 0) :
+    chosen g ws = ws := by
+  unfold chosen
+  apply List.mergeSort_of_pairwise
+  induction ws with
+  | nil => exact List.Pairwise.nil
+  | cons w t ih => exact List.Pairwise.cons (fun _ _ => by simp [h]) ih
+
 def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepL abil
   applies := fun s => applies (setPT s.pt s.g)
@@ -65,11 +94,11 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
     show μ (wstepL abil s).g < μ s.g
     unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setPT s.pt s.g]; exact dec _ h
   idle := fun s h => by unfold wstepL; rw [if_neg (by simp [h])]
-  pend := (·.pend)
+  pend := fun s => chosen s.g s.pend
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
   withStack := fun s st => { s with g := setPT s.pt s.g, stack := st, pend := [] }
-  pend_clear := fun _ _ => rfl
+  pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun s _ h => by show applies (setPT s.pt (setPT s.pt s.g)) = false; rw [s.ptIdem]; exact h
 
 /-- a property kept by recomputation and by a plain SBA round is kept by a layered round -/
@@ -82,7 +111,7 @@ theorem wstepL_pres (abil : GO → List GPat) (P : WG → Prop) (hr : ∀ s, P s
 /-- 117.5 for the real game: after the window, nothing to do before priority. -/
 theorem game_window_ready (abil : GO → List GPat) (n active : Nat) (s : WG) :
     applies (window (wsys abil) n active s).g = false ∧ (window (wsys abil) n active s).pend = [] :=
-  ⟨sbaFix_done (wsys abil).toSBASys s, (window_ready (wsys abil) n active s).2⟩
+  ⟨sbaFix_done (wsys abil).toSBASys s, chosen_eq_nil _ _ (window_ready (wsys abil) n active s).2⟩
 
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
 theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :

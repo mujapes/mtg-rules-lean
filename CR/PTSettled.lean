@@ -54,6 +54,7 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
     · split; exact hcm _; exact h
     · exact h
     · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
 
 theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)

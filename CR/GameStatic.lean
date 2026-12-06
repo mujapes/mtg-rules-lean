@@ -95,10 +95,10 @@ def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : GO → List 
     show μ (wstepR r abil s).g < μ s.g
     unfold wstepR; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← hr s.g]; exact dec _ h
   idle := fun s h => by unfold wstepR; rw [if_neg (by simp [h])]
-  pend := (·.pend)
+  pend := fun s => chosen s.g s.pend
   stackOf := (·.stack)
   withStack := fun s st => { s with stack := st, pend := [] }
-  pend_clear := fun _ _ => rfl
+  pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun _ _ h => h
 
 /-- 117.5 for the real game WITH layers: after the window no SBA applies to the recomputed
@@ -106,6 +106,7 @@ game and no trigger waits — priority may be given. -/
 theorem window_ready_layers (base sab ds) (abil : GO → List GPat) (n active : Nat) (s : WG) :
     applies (refreshS base sab ds (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).g) = false ∧
     (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).pend = [] :=
-  window_ready (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s
+  ⟨(window_ready (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).1,
+   chosen_eq_nil _ _ (window_ready (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).2⟩
 
 end CR.Gm

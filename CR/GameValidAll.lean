@@ -162,6 +162,7 @@ inductive FIn where
   | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
+  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -470,6 +471,16 @@ there is no previous turn and the check never runs (the loop only calls it when 
 def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.DayNightPrev.DN :=
   if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
 
+/-- 603.3b: pl's ordering choice; only abilities whose source pl controls are affected -/
+def setOrd (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) : Game :=
+  { g with tord := fun k => match rk.lookup k with
+      | some r => if g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) then r else g.tord k
+      | none => g.tord k }
+
+theorem ordC_ok (c : CS) (pl : Nat) (rk) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (setOrd c.ps.s.g pl rk) c) ∧ Valid₆ (setGame (setOrd c.ps.s.g pl rk) c).ps.s :=
+  ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
 theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (concedeG c.ps.s.g pl) c) ∧ Valid₆ (setGame (concedeG c.ps.s.g pl) c).ps.s :=
   ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
@@ -505,6 +516,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .concede pl =>                                                                  -- 104.3a
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } }
+    | .order pl rk =>                                                                -- 603.3b
+      { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                       { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } }
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -547,6 +561,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have l := concedeC_ok s.cc.c pl h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
         { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } l.1 l.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    · rename_i pl rk
+      have l := ordC_ok s.cc.c pl rk h.1 h.2.1
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
@@ -619,6 +638,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     · split; exact hcm _; exact h
     · exact h
     · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ h.1, h.2⟩
+    · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ h.1, h.2⟩
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -657,6 +677,16 @@ theorem cleanup_holds (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   unfold fcstep; simp only [hd, hh, ite_true]
   unfold discStep; split <;> rfl
 
+
+/-- THEOREM (603.3b): a player's ordering input sets the rank of each of their own abilities -/
+theorem order_sets (g : Game) (pl : Nat) (rk) (k : Nat × Nat) (r : Nat) (h : rk.lookup k = some r)
+    (hc : g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) = true) : (setOrd g pl rk).tord k = r := by
+  simp only [setOrd, h, hc, ite_true]
+
+/-- 603.3b: a player cannot order another player's abilities -/
+theorem order_not_others (g : Game) (pl : Nat) (rk) (k : Nat × Nat)
+    (hc : g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) = false) : (setOrd g pl rk).tord k = g.tord k := by
+  simp only [setOrd]; split <;> simp only [hc, Bool.false_eq_true, ite_false]
 /-- 704.5d/e: on a settled board no token is outside the battlefield and no copy of a card
 or spell is outside the stack/battlefield (they have ceased to exist) -/
 theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.objs, ceases o = false := by
@@ -787,6 +817,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · exact h
     · split; exact hcm _; exact h
     · exact h
+    · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
     · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
