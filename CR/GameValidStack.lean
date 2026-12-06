@@ -220,6 +220,11 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
   | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g, _ => keeps_of_map _ _ rfl
+  | .fromOut pl q z, g, _ => by
+      show Keeps g (bringOut g pl q z)
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · exact fun o ho hz => ⟨o, List.mem_append_left _ ho, rfl, hz⟩
   | .book f hf, g, _ => keeps_of_map _ _ (congrArg (List.map _) (hf g).1)
   | .delay _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .under e pl, g, h => by
@@ -347,6 +352,15 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
   | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .joinAtk _ _ _, g, h => valid5_of_zt _ _ rfl h
+  | .fromOut pl q z, g, h => by
+      show Valid₅ (bringOut g pl q z)
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, hz, _, _, _, e⟩ <;> rw [e]
+      · exact h
+      · intro o ho hoz
+        simp only [List.mem_append, List.mem_singleton] at ho
+        rcases ho with ho | rfl
+        · exact h o ho hoz
+        · exact absurd hoz hz
   | .book f hf, g, h => valid5_of_zt _ _ (congrArg (List.map _) (hf g).1) h
   | .delay _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .attach a t, g, h => by
@@ -1134,6 +1148,15 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g => keeps_of_map _ _ rfl
+  | .fromOut pl q z, g => by
+      show Keeps (bringOut g pl q z) g
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, hz, _, _, _, e⟩ <;> rw [e]
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · intro o ho hoz
+        simp only [List.mem_append, List.mem_singleton] at ho
+        rcases ho with ho | rfl
+        · exact ⟨o, ho, rfl, hoz⟩
+        · exact absurd hoz hz
   | .book f hf, g => keeps_of_map _ _ (congrArg (List.map _) (hf g).1.symm)
   | .delay _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .under e pl, g => by
@@ -1950,6 +1973,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .animate _ => rfl
   | .typeC _ _ _ _ _ _ _ => rfl
   | .joinAtk _ _ _ => rfl
+  | .fromOut _ _ _ => rfl
   | .book _ _ => rfl
   | .delay _ _ _ _ _ => rfl
   | .attach _ _ => rfl

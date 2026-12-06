@@ -84,6 +84,7 @@ structure Game where
   dnew : List DT := []   -- 603.7a: delayed triggers just created by a resolving effect; trigC moves them to WG.dels
   cleanups : Nat := 0     -- 514.2: number of cleanup turn-based actions so far (ends "this turn" delayed triggers)
   drefs : List ((Nat × Nat) × Nat × Zone) := []
+  outside : List GO := []   -- 400.11: cards outside the game (sideboard, Lessons, wish targets, companion; 400.11a), by owner (GO.owner); zone field unused here
   kweffs : List KE := []   -- 613.1f layer-6 effects in the game, e.g. "loses all abilities" (until end of turn: removed by cleanup)   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield

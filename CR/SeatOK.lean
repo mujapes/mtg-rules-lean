@@ -224,6 +224,7 @@ theorem step_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (Gm.step g) :=
 def _root_.CR.GameValid.EffI.seatOK (n : Nat) : EffI → Prop
   | .token p => p.ctrl < n
   | .control _ pl => pl < n
+  | .fromOut pl _ _ => pl < n
   | .under e pl => e.seatOK n ∧ pl < n
   | .bind e k => e.seatOK n ∧ ∀ m, (k m).seatOK n
   | .seq a b => a.seatOK n ∧ b.seatOK n
@@ -257,6 +258,15 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
   | .typeC _ _ _ _ _ _ _, g, _, h => h
   | .joinAtk _ _ _, g, _, h => h
+  | .fromOut pl q z, g, he, h => by
+      show Seats n (bringOut g pl q z)
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+      · exact h
+      · intro x hx
+        simp only [List.mem_append, List.mem_singleton] at hx
+        rcases hx with hx | rfl
+        · exact h x hx
+        · exact ⟨he, he⟩
   | .book f hf, g, _, h => by intro o ho; simp only [EffI.run, (hf g).1] at ho; exact h o ho
   | .delay _ _ _ _ _, g, _, h => h
   | .animate t, g, _, h => by
@@ -295,6 +305,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .attachP a q, _ => by unfold EffI.mask; split <;> trivial
   | .putOnto t h, _ => by unfold EffI.mask; split <;> trivial
   | .putOntoC _, _ => trivial
+  | .fromOut _ _ _, he => he
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .animate t, _ => by unfold EffI.mask; split <;> trivial
   | .typeC _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial

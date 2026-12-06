@@ -407,7 +407,47 @@ theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with 
 
 /-- an edit of bookkeeping only (effect lists, delayed triggers, choices, ...): cards, players and
 the id counter are untouched, so every invariant about the board holds by one frame argument -/
-def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls
+def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside
+
+/-- 400.11b: the first card outside the game owned by pl with property q, and the rest -/
+def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
+  | [] => none
+  | c :: cs => if c.owner == pl && q c then some (c, cs) else (pickOut pl q cs).map (fun r => (r.1, c :: r.2))
+
+/-- 400.7/400.11b: a card brought into the game is a new object (fresh id), owned and controlled by pl -/
+def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := { c.p with id := n, ctrl := pl } }
+
+/-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
+into zone z (hand, graveyard, exile, library; not the stack or battlefield) -/
+def bringOut (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : Game :=
+  if z = .stack ∨ z = .battlefield then g else
+  match pickOut pl q g.outside with
+  | none => g
+  | some r => { g with outside := r.2, objs := g.objs ++ [newOut r.1 pl z g.fresh], fresh := g.fresh + 1 }
+
+theorem pickOut_sub (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.1 ∈ l ∧ r.2.Sublist l
+  | [], r, h => by simp [pickOut] at h
+  | c :: cs, r, h => by
+      unfold pickOut at h; split at h
+      · cases h; exact ⟨List.mem_cons_self .., List.sublist_cons_self _ _⟩
+      · cases e : pickOut pl q cs with
+        | none => rw [e] at h; cases h
+        | some r' =>
+          rw [e] at h; cases h
+          have := pickOut_sub pl q cs r' e
+          exact ⟨List.mem_cons_of_mem _ this.1, this.2.cons₂ _⟩
+
+theorem bringOut_cases (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) :
+    bringOut g pl q z = g ∨ ∃ c rest, z ≠ .stack ∧ z ≠ .battlefield ∧ c ∈ g.outside ∧ rest.Sublist g.outside ∧
+      bringOut g pl q z = { g with outside := rest, objs := g.objs ++ [newOut c pl z g.fresh], fresh := g.fresh + 1 } := by
+  unfold bringOut; split
+  · exact .inl rfl
+  · rename_i hz
+    split
+    · exact .inl rfl
+    · rename_i r hr
+      have := pickOut_sub pl q _ r hr
+      exact .inr ⟨r.1, r.2, fun h => hz (.inl h), fun h => hz (.inr h), this.1, this.2, rfl⟩
 
 inductive EffI where
   | prims (src : Nat) (ps : List Prim)
@@ -419,6 +459,7 @@ inductive EffI where
   | control (t pl : Nat)                         -- gain control of a permanent
   | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
   | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none)   -- 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
+  | fromOut (pl : Nat) (q : GO → Bool) (z : Zone)   -- 400.11b: pl puts a card they own with property q from outside the game into z (701.48a learn, wishes)
   | joinAtk (t : Nat) (k n : Nat)   -- 508.4: t is put onto the battlefield attacking (k 0 player n, 1 planeswalker n, 2 battle n); combat picks it up (GameValidStack.absorb)
   | desig (t : Nat) (d : SB.Desig) (on : Bool)   -- GAPS 134: permanent t becomes (on) / is no longer (off) designated d (701.15b, 701.37b, 701.60, ...)
   | book (f : Game → Game) (hf : BookOnly f)   -- generic bookkeeping effect: new rule features add one of these in a leaf file, no core edit
@@ -445,6 +486,7 @@ def EffI.run : EffI → Game → Game
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
   | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
+  | .fromOut pl q z, g => bringOut g pl q z
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
   | .desig t d on, g => onObj g t (fun x => { x with p := desF d on x.p })
   | .book f _, g => f g
@@ -469,6 +511,15 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .animate t, g, h => onObj_valid g t _ animF_id h
   | .typeC _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .joinAtk _ _ _, g, h => transfer g _ rfl rfl h
+  | .fromOut pl q z, g, h => by
+      show Valid12 (bringOut g pl q z)
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+      · exact h
+      · have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
+          rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega
+        have := freshMove g.objs g.fresh g.fresh (newOut c pl z g.fresh) rfl h.1 h.2
+        rw [hf] at this
+        exact this
   | .book f hf, g, h => transfer g _ (congrArg (List.map _) (hf g).1) (hf g).2.1 h
   | .delay _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .attach a t, g, h => by
