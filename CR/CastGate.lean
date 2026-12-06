@@ -17,7 +17,9 @@ THEOREMS
 * `cant_act_nothing`  : same for a prohibited activation;
 * `flash_only_adds`   : a permission never forbids a cast the card's own timing allowed;
 * `flash_any_time`    : with the permission, the timing check passes at any priority;
-* `none_same`         : with no permissions or prohibitions the step is the plain `lstep`.
+* `sorcery_timing`    : GAPS 254, sorcery timing now uses the real phase (307.1);
+* `none_same`         : with no permissions or prohibitions the step is the plain `lstep`
+                        in the real phase.
 -/
 namespace CR.CastGate
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
@@ -27,9 +29,13 @@ structure CPerm where
   cantCast : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, card name)
   cantAct  : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, source id)
 
-/-- the rules in force in state s: the priority holder's flash permissions lift sorcery timing -/
+def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
+
+/-- the rules in force in state s: the priority holder's flash permissions lift sorcery timing;
+`main` is the REAL phase (GAPS 254: `Rules.main` was one fixed Bool for the whole game, so
+sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
-  { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n }
+  { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s }
 
 def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
 
@@ -95,10 +101,21 @@ theorem flash_any_time (R : Rules) (P : CPerm) (s : FC) (n : Nat) (m own empty :
     mayCast ((rulesAt R P s).sorc n) m own empty = true := by
   simp [rulesAt, mayCast, h]
 
-/-- THEOREM: no permissions and no prohibitions = the plain whole-game step -/
+/-- THEOREM (307.1/117.1a): without a permission, a sorcery-speed card passes the timing check
+only in a main phase of its caster's own turn with an empty stack -/
+theorem sorcery_timing (R : Rules) (P : CPerm) (s : FC) (n : Nat) (own empty : Bool)
+    (hs : R.sorc n = true) (hf : P.flash s s.cc.c.ps.holder n = false)
+    (h : mayCast ((rulesAt R P s).sorc n) (rulesAt R P s).main own empty = true) :
+    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ own = true ∧ empty = true := by
+  simp only [rulesAt, mayCast, hs, hf, isMainStep] at h
+  simp at h; obtain ⟨⟨hm, ho⟩, he⟩ := h
+  exact ⟨by rcases hm with hm | hm <;> simp_all, ho, he⟩
+
+/-- THEOREM: no permissions and no prohibitions = the plain whole-game step, in the real phase -/
 theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
-    cstep R {} ctr cpy dest tgt legal X a s i = lstep R ctr cpy dest tgt legal X a s i := by
-  have hR : rulesAt R {} s = R := by
+    cstep R {} ctr cpy dest tgt legal X a s i =
+      lstep { R with main := isMainStep s } ctr cpy dest tgt legal X a s i := by
+  have hR : rulesAt R {} s = { R with main := isMainStep s } := by
     cases R; simp only [rulesAt, Bool.not_false, Bool.and_true]
   have hg : cgate {} s i = true := by
     cases i with
