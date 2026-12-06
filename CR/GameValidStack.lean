@@ -1949,6 +1949,7 @@ def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
   | .leave t z => .leave t (f t z)
   | .first q z => .first q (f 0 z)     -- mill/discard/search: card-independent replacement ("exile instead")
   | .move t z => .move t (f t z)
+  | .fromOut pl q z => .fromOut pl q (f 0 z)   -- 614.6: "put ... instead" applies to cards coming in too
   | .seq a b => .seq (a.replZ f) (b.replZ f)
   | .under e pl => .under (e.replZ f) pl
   | .bind e k => .bind (e.replZ f) (fun n => (k n).replZ f)

@@ -14,6 +14,7 @@ namespace CR
 
 inductive Zone where
   | library | hand | battlefield | graveyard | stack | exile | command   -- 408 command zone
+  | outside   -- 400.11: outside the game (sideboard, Lessons, wishes); Game.outside holds these cards
 deriving DecidableEq, Repr
 
 structure Obj where

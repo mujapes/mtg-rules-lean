@@ -20,6 +20,9 @@ effect and every game state:
 * `fromOut_new`: a card brought in is a new object (400.7): its id is the counter, which no
   object in the game had; it is owned and controlled by the player who brought it in;
 * `fromOut_takes`: the brought-in card left the outside list (one copy removed, rest kept).
+Onto the battlefield the card enters as a new permanent (reborn: summoning sick, no counters or
+attachments) and the move is the event `.zone old new .outside z`, so ETB triggers see it;
+614.6 zone replacement applies (EffI.replZ). Whole games: OutsideRun.outside_never_grows.
 Seats (SeatOK), validity (EffI.valid), stack keeping and token rules cover fromOut in the core
 proofs, so the whole-game theorems (GameMain) include it.
 -/
@@ -34,7 +37,7 @@ structure Fmt where
 
 /-- the outside-the-game zone at the start of a game with n players -/
 def Fmt.outside (f : Fmt) (n : Nat) : List GO :=
-  (List.range n).flatMap fun pl => (f.side pl).map fun p => { zone := .command, owner := pl, p := { p with ctrl := pl } }
+  (List.range n).flatMap fun pl => (f.side pl).map fun p => { zone := .outside, owner := pl, p := { p with ctrl := pl } }
 
 /-- a game started in format f: the outside-the-game zone comes from the format -/
 def Fmt.start (f : Fmt) (g : Game) : Game := { g with outside := f.outside g.pls.length }
@@ -156,13 +159,15 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
 
 /-- 400.7 + 400.11b: a card brought in from outside the game is a new object: its id is the old
-counter, which no object of a valid game had; it enters zone z owned and controlled by pl, and
-the card left the outside-the-game zone -/
+counter, which no object of a valid game had; it enters zone z owned and controlled by pl (never
+an instant/sorcery onto the battlefield, 400.4a), and the move is a zone-change event from
+.outside that triggers see (603.6a) -/
 theorem fromOut_new (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) (h : Valid12 g)
     (hb : bringOut g pl q z ≠ g) :
-    (∀ o ∈ g.objs, o.p.id ≠ g.fresh) ∧ ∃ c ∈ g.outside, q c = true ∧ c.owner = pl ∧
+    (∀ o ∈ g.objs, o.p.id ≠ g.fresh) ∧ ∃ c ∈ g.outside, (nbf z c && q c) = true ∧ c.owner = pl ∧
       newOut c pl z g.fresh ∈ (bringOut g pl q z).objs ∧ (newOut c pl z g.fresh).p.id = g.fresh ∧
-      (newOut c pl z g.fresh).owner = pl ∧ (newOut c pl z g.fresh).p.ctrl = pl ∧ z ≠ .stack ∧ z ≠ .battlefield := by
+      (newOut c pl z g.fresh).owner = pl ∧ (newOut c pl z g.fresh).p.ctrl = pl ∧ z ≠ .stack ∧ z ≠ .outside ∧
+      (bringOut g pl q z).evs = g.evs ++ [.zone c.p.id g.fresh .outside z] := by
   refine ⟨fun o ho e => by have := h.1 o ho; omega, ?_⟩
   unfold bringOut at hb ⊢
   split at hb
@@ -172,9 +177,9 @@ theorem fromOut_new (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) (h : Vali
     · exact absurd rfl hb
     · rename_i r hr
       simp only [hz, if_false, hr]
-      have hm := (pickOut_sub pl q _ r hr).1
-      have hq := pickOut_q pl q g.outside r hr
-      exact ⟨r.1, hm, hq.2, hq.1, by simp, rfl, rfl, rfl, fun e => hz (.inl e), fun e => hz (.inr e)⟩
+      have hm := (pickOut_sub pl _ _ r hr).1
+      have hq := pickOut_q pl _ g.outside r hr
+      exact ⟨r.1, hm, hq.2, hq.1, by simp, rfl, rfl, rfl, fun e => hz (.inl e), fun e => hz (.inr e), rfl⟩
 where
   pickOut_q (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.1.owner = pl ∧ q r.1 = true
     | [], r, h => by simp [pickOut] at h
@@ -196,7 +201,7 @@ theorem fromOut_takes (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) (hb : b
     · exact absurd rfl hb
     · rename_i r hr
       simp only [hz, if_false, hr]
-      exact len pl q g.outside r hr
+      exact len pl _ g.outside r hr
 where
   len (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.2.length + 1 = l.length
     | [], r, h => by simp [pickOut] at h

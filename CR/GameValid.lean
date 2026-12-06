@@ -409,21 +409,28 @@ theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with 
 the id counter are untouched, so every invariant about the board holds by one frame argument -/
 def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside
 
+/-- 400.4a: object o may be moved to zone z (instants/sorceries never onto the battlefield).
+First conjunct so that for any other zone it reduces to `true && _` = `_`. -/
+def nbf (z : Zone) (o : GO) : Bool := !(z == .battlefield && o.p.nonperm)
+
 /-- 400.11b: the first card outside the game owned by pl with property q, and the rest -/
 def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
   | [] => none
   | c :: cs => if c.owner == pl && q c then some (c, cs) else (pickOut pl q cs).map (fun r => (r.1, c :: r.2))
 
 /-- 400.7/400.11b: a card brought into the game is a new object (fresh id), owned and controlled by pl -/
-def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := { c.p with id := n, ctrl := pl } }
+def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := ({ c.p with id := n, ctrl := pl }).reborn }
 
 /-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
-into zone z (hand, graveyard, exile, library; not the stack or battlefield) -/
+into zone z (any zone but the stack and outside itself; onto the battlefield as a new permanent,
+summoning sick like every entering permanent (reborn), never an instant/sorcery, 400.4a). The
+zone-change event (.zone old new .outside z) is what triggers see (603.6a, ETB triggers). -/
 def bringOut (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : Game :=
-  if z = .stack ∨ z = .battlefield then g else
-  match pickOut pl q g.outside with
+  if z = .stack ∨ z = .outside then g else
+  match pickOut pl (fun c => nbf z c && q c) g.outside with
   | none => g
-  | some r => { g with outside := r.2, objs := g.objs ++ [newOut r.1 pl z g.fresh], fresh := g.fresh + 1 }
+  | some r => { g with outside := r.2, objs := g.objs ++ [newOut r.1 pl z g.fresh], fresh := g.fresh + 1,
+                       evs := g.evs ++ [.zone r.1.p.id g.fresh .outside z] }
 
 theorem pickOut_sub (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.1 ∈ l ∧ r.2.Sublist l
   | [], r, h => by simp [pickOut] at h
@@ -435,18 +442,18 @@ theorem pickOut_sub (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × 
         | some r' =>
           rw [e] at h; cases h
           have := pickOut_sub pl q cs r' e
-          exact ⟨List.mem_cons_of_mem _ this.1, this.2.cons₂ _⟩
+          exact ⟨List.mem_cons_of_mem _ this.1, this.2.cons_cons _⟩
 
 theorem bringOut_cases (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) :
-    bringOut g pl q z = g ∨ ∃ c rest, z ≠ .stack ∧ z ≠ .battlefield ∧ c ∈ g.outside ∧ rest.Sublist g.outside ∧
-      bringOut g pl q z = { g with outside := rest, objs := g.objs ++ [newOut c pl z g.fresh], fresh := g.fresh + 1 } := by
+    bringOut g pl q z = g ∨ ∃ c rest, z ≠ .stack ∧ z ≠ .outside ∧ c ∈ g.outside ∧ rest.Sublist g.outside ∧
+      bringOut g pl q z = { g with outside := rest, objs := g.objs ++ [newOut c pl z g.fresh], fresh := g.fresh + 1, evs := g.evs ++ [.zone c.p.id g.fresh .outside z] } := by
   unfold bringOut; split
   · exact .inl rfl
   · rename_i hz
     split
     · exact .inl rfl
     · rename_i r hr
-      have := pickOut_sub pl q _ r hr
+      have := pickOut_sub pl _ _ r hr
       exact .inr ⟨r.1, r.2, fun h => hz (.inl h), fun h => hz (.inr h), this.1, this.2, rfl⟩
 
 inductive EffI where
@@ -472,9 +479,6 @@ inductive EffI where
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
 
-/-- 400.4a: object o may be moved to zone z (instants/sorceries never onto the battlefield).
-First conjunct so that for any other zone it reduces to `true && _` = `_`. -/
-def nbf (z : Zone) (o : GO) : Bool := !(z == .battlefield && o.p.nonperm)
 
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
