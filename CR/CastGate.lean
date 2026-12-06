@@ -18,6 +18,7 @@ THEOREMS
 * `flash_only_adds`   : a permission never forbids a cast the card's own timing allowed;
 * `flash_any_time`    : with the permission, the timing check passes at any priority;
 * `sorcery_timing`    : GAPS 254, sorcery timing now uses the real phase (307.1);
+* `cost_in_force`     : 601.2f cost increases/reductions in force apply at cast (GAPS 255);
 * `none_same`         : with no permissions or prohibitions the step is the plain `lstep`
                         in the real phase.
 -/
@@ -28,6 +29,8 @@ structure CPerm where
   flash    : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, card name)
   cantCast : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, card name)
   cantAct  : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, source id)
+  incr     : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost increases in force
+  red      : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost reductions in force
 
 def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 
@@ -35,7 +38,8 @@ def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 `main` is the REAL phase (GAPS 254: `Rules.main` was one fixed Bool for the whole game, so
 sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
-  { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s }
+  { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
+           cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
 
 def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
 
@@ -111,12 +115,24 @@ theorem sorcery_timing (R : Rules) (P : CPerm) (s : FC) (n : Nat) (own empty : B
   simp at h; obtain ⟨⟨hm, ho⟩, he⟩ := h
   exact ⟨by rcases hm with hm | hm <;> simp_all, ho, he⟩
 
+/-- THEOREM (601.2f): the cost a spell is cast for in state s is the card's cost plus the
+increases, then minus the reductions; colored symbols are never reduced -/
+theorem cost_in_force (R : Rules) (P : CPerm) (s : FC) (n : Nat) :
+    ((rulesAt R P s).cost n).colored = (R.cost n).colored ∧
+    ((rulesAt R P s).cost n).generic =
+      (R.cost n).generic + P.incr s s.cc.c.ps.holder n - P.red s s.cc.c.ps.holder n := by
+  simp [rulesAt, totalCost]
+
+/-- increases before reductions (601.2f): a {1} increase and a {2} reduction on a one-generic
+spell leave 0, where reducing first (floored at 0) would leave 1 -/
+theorem incr_first : (1 + 1 - 2 : Nat) = 0 ∧ ((1 - 2 : Nat) + 1) = 1 := by decide
+
 /-- THEOREM: no permissions and no prohibitions = the plain whole-game step, in the real phase -/
 theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     cstep R {} ctr cpy dest tgt legal X a s i =
       lstep { R with main := isMainStep s } ctr cpy dest tgt legal X a s i := by
   have hR : rulesAt R {} s = { R with main := isMainStep s } := by
-    cases R; simp only [rulesAt, Bool.not_false, Bool.and_true]
+    cases R; simp only [rulesAt, Bool.not_false, Bool.and_true, totalCost, Nat.add_zero, Nat.sub_zero]
   have hg : cgate {} s i = true := by
     cases i with
     | m mv => cases mv <;> simp [cgate]
