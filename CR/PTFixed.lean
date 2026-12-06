@@ -167,7 +167,7 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     · unfold discStep; split
       · exact cmove_pt R X ctr cpy dest tgt legal _ _
       · rfl
-    · exact (settleC_pt R _).trans (advStepX_pt R X a (fsOf s))
+    · exact (settleC_pt R _).trans (advStepX_pt R _ a (fsOf s))
   · split
     · exact hcm _ _ _
     · split; exact hcm _ _ _; rfl

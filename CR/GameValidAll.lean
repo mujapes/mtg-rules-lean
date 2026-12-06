@@ -153,6 +153,7 @@ structure FC where
   dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
   casts : Nat := 0     -- 502.2: spells the active player has cast this turn
   chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
+  turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
 
 inductive FIn where
   | m (mv : Move)
@@ -476,6 +477,11 @@ def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt 
     | none => tgt k
   else tgt k
 
+/-- 103.8a: in a two-player game the starting player skips the draw of their first turn (the
+draw step's draw is replaced by nothing on turn 1) -/
+def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
+  if s.turnNo = 1 ∧ R.table.n = 2 then { X with drawR := fun _ _ => some (.prims 0 []) } else X
+
 def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effChosen R s.chs }
 def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
 
@@ -521,13 +527,14 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
   let cm := fun (m : CMove) => { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap m s.cc }
   if s.cc.c.ps.stepDone then
     if holdC R s then discStep R ctr cpy dest tgt legal X s i else
-    let f := advStepX R X a (fsOf s)
+    let f := advStepX R (skipX R s X) a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps, pools := emptyPools s.cc.c.pools } },
       drops := if f.pos.step = .untap then 0 else s.drops,
       casts := if f.pos.step = .untap then 0 else s.casts,
-      dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn }       -- 305.2: the count starts over each turn
+      dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
+      turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 305.2: the count starts over each turn
   else match i with
     | .m mv => let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
@@ -574,10 +581,10 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   split
   · split
     · exact discStep_ok R ctr cpy dest tgt legal X s i h
-    · have e := entW_ok R X
+    · have e := entW_ok R (skipX R s X)
         (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
-      have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } ∧
-          Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS).ps.s := by
+      have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } ∧
+          Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS).ps.s := by
         unfold advStepX; dsimp only; exact e
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
@@ -670,7 +677,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
         split
         · exact h.2
         · exact advanceG_active_lt _ hn _ _ _ h.2
-      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } := by
+      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } := by
         unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
       exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
@@ -880,10 +887,10 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     · unfold discStep; split
       · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
       · exact h
-    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.stepDone = false →
-        Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g = false ∧
-        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.pend = []
-      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS) = c
+    · show (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.stepDone = false →
+        Gm.applies (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g = false ∧
+        (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.pend = []
+      generalize ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS) = c
       intro hd
       by_cases hc : c.ps.stepDone = true
       · simp [settleC, hc] at hd

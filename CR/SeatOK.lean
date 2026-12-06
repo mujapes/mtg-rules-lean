@@ -528,6 +528,11 @@ theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List N
   · exact h1
   · exact enter_seats { p with step := .cleanup } _ h1
 
+theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : RCtxOK n (skipX R s X) := by
+  unfold skipX; split
+  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact hX
+
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
   refine ⟨fun k => ?_, hR.2⟩
   simp only [rulesC, effChosen]
@@ -548,7 +553,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
     · unfold discStep; split
       · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discG_seats R s.pos s.pos.active _ _ h)
       · exact h
-    · exact settleC_seats R _ (advStepX_seats R X hX a (fsOf s) h)
+    · exact settleC_seats R _ (advStepX_seats R _ (skipX_ok R s X hX) a (fsOf s) h)
   · split
     · exact hcm _ _ _ hRC
     · split; exact hcm _ _ _ hRC; exact h
