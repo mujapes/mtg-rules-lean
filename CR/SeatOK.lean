@@ -581,6 +581,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · split
         · exact hcm _ _ _ hRC
         · exact h
+    · exact hcm _ _ _ hRC
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
 theorem fcrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :

@@ -154,4 +154,30 @@ theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (hp 
     (hurt n p).defense = p.defense - n ∧ (hurt n p).damage = p.damage := by
   simp [hurt, hs, hp]
 
+/-! ## 310.9-310.12 battles
+
+* 310.9a/310.12a the protector is chosen by a loop input (FIn.protect), accepted only for a Siege
+  on the battlefield, naming a seated player other than its controller (protect_ok)
+* 310.9f one protector at a time: once set it is never replaced by FIn.protect (protect_once)
+* 310.9b the protector never attacks it: an attack on a battle is accepted only when its
+  protector is a defending player other than the attacking player (battle_protector_not_attacker)
+* 310.9c only the protector blocks for it (GameValidAll.block_by_defender: blkDef = protector)
+* 310.9g the protector is keyed by object id, unchanged by copy/type changes
+-/
+
+/-- THEOREM (310.9a, whole loop): FIn.protect is exactly the protector choice move -/
+theorem protect_in_loop (R ctr cpy dest tgt legal X a) (s : FC) (b pl : Nat)
+    (h : s.cc.c.ps.stepDone = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.protect b pl) =
+      { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.protect b pl) s.cc } := by
+  simp [fcstep, h]
+
+/-- THEOREM (310.9b/310.12a): an attack on a battle is legal only if it has a protector, that
+protector is seated and is not the attacking player -/
+theorem battle_protector_not_attacker (g : Game) (prot : Nat → Option Nat) (n ap i : Nat)
+    (h : atkTgtOK g prot n ap (.battle i) = true) : ∃ d, prot i = some d ∧ d ≠ ap ∧ d < n := by
+  simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
+  obtain ⟨_, d, hd, hne, hn⟩ := h
+  exact ⟨d, hd, hne, hn⟩
+
 end CR.CardTypes

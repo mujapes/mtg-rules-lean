@@ -166,6 +166,7 @@ inductive FIn where
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
   | castC (i md x : Nat) (tg : List Tgt)   -- 601.2: the priority holder casts hand card i choosing mode md, X = x and targets tg
+  | protect (b pl : Nat)   -- 310.9a/310.12a: the battle b's controller names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -564,6 +565,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
         else s
+    | .protect b pl => cm (.protect b pl)                                           -- 310.9a
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -617,6 +619,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       · split
         · exact hcm _ _ _
         · exact h
+    · exact hcm _ _ _
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -698,6 +701,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · split
         · exact hcm _ _ _ rfl
         · exact h
+    · exact hcm _ _ _ rfl
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -913,6 +917,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · split
         · exact hcm _ _ _
         · exact h
+    · exact hcm _ _ _
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —
