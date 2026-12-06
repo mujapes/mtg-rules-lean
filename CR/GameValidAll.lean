@@ -216,8 +216,9 @@ theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
 
 /-! ## 305 land drops in the whole flow -/
 
-theorem toBf_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g.objs)
+theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone = .hand) (hmem : o0 ∈ s.g.objs) (hid0 : o0.p.id = o.p.id)
     (h2 : Valid₂ s.g) (h4 : Valid₄ s) : Valid₄ { s with g := toBf s.g o } := by
+
   intro x hx hs
   obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
   refine ⟨y, ?_, hid, hyz⟩
@@ -225,9 +226,9 @@ theorem toBf_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g.ob
   unfold toBf
   apply survive _ _ _ _ hy
   intro e
-  have hne : y ≠ o := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+  have hne : y ≠ o0 := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
   unfold Valid₂ at h2
-  exact hne (inj_of_nodup _ h2 y o hy hmem e)
+  exact hne (inj_of_nodup _ h2 y o0 hy hmem (e.trans hid0.symm))
 
 theorem toBf_valid5 (g : Game) (o : GO) (h5 : Valid₅ g) : Valid₅ (toBf g o) := by
   intro x hx hxz
@@ -258,7 +259,8 @@ def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
   match findHand c.ps.s.g pl i with
   | none => c
   | some o =>
-    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := toBf c.ps.s.g o }, passes := 0 } }
+    -- 302.6: the new permanent has not been under its controller's control since the turn began
+    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } }
     else c
 
 theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -271,8 +273,8 @@ theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.
     have hmem := hm.1; have hz := hm.2.1.2
     split
     · exact ⟨⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ rfl h.1.1 h.1.2,
-        ⟨toBf_valid4 c.ps.s o hz hmem h.1.2 h.2.1.1, toBf_valid5 _ o h.2.1.2.1, h.2.1.2.2⟩,
-        toBf_tokens _ o h.2.2⟩, toBf_v6 c.ps.s o h6⟩
+        ⟨toBf_valid4 c.ps.s _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
+        toBf_tokens _ _ h.2.2⟩, toBf_v6 c.ps.s _ h6⟩
     · exact ⟨h, h6⟩
 
 theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : PrioOK R.table.n (landC R c pl i) := by
