@@ -591,7 +591,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
     · exact settleC_seats R _ (advStepX_seats R _ (skipX_ok R s X hX) a (fsOf s) h)
   · split
-    · exact hcm _ _ _ hRC
+    · split; exact h; exact hcm _ _ _ hRC
     · split; exact hcm _ _ _ hRC; exact h
     · split; exact hcm _ _ _ hRC; exact h
     · split; exact hcm _ _ _ hRC; exact h

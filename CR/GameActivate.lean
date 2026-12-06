@@ -19,6 +19,7 @@ structure Ab where
   tapC  : Bool := false        -- {T} in the cost
   sorc  : Bool := false        -- activate only as a sorcery
   crew  : Option Nat := none   -- 702.122a crew N: tap other untapped creatures you control, total power ≥ N
+  perTurn : Option Nat := none -- 602.5b: "activate only once/N times each turn"
 
 def tapOK (o : GO) : Bool :=
   !o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)

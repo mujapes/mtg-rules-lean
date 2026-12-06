@@ -152,6 +152,7 @@ structure FC where
   drops : Nat := 0     -- 305.2: lands played this turn
   dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
   casts : Nat := 0     -- 502.2: spells the active player has cast this turn
+  acts : List (Nat × Nat) := []   -- 602.5b: activations this turn (object id, ability index)
   kicks : List (Nat × List Nat) := []   -- 601.2b/702.33: additional costs paid for each spell (spell id -> chosen additional costs)
   chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
   turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
@@ -541,6 +542,23 @@ theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (concedeG c.ps.s.g pl) c) ∧ Valid₆ (setGame (concedeG c.ps.s.g pl) c).ps.s :=
   ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
 
+/-- 602.5b: activating ability k of object src again would exceed its per-turn limit -/
+def actBlocked (R : Rules) (s : FC) : Move → Bool
+  | .act _ src k _ =>
+    match findBf s.cc.c.ps.s.g src with
+    | some o => match (R.abG o (R.ab o.p.name))[k]? with
+      | some ab => match ab.perTurn with
+        | some n => decide (n ≤ (s.acts.filter (· == (src, k))).length)
+        | none => false
+      | none => false
+    | none => false
+  | _ => false
+
+/-- record an activation that happened (the stack grew) -/
+def recAct (s r : FC) : Move → List (Nat × Nat)
+  | .act _ src k _ => if s.cc.c.ps.s.stack.length < r.cc.c.ps.s.stack.length then (src, k) :: s.acts else s.acts
+  | _ => s.acts
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -555,10 +573,13 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps, pools := emptyPools s.cc.c.pools } },
       drops := if f.pos.step = .untap then 0 else s.drops,
       casts := if f.pos.step = .untap then 0 else s.casts,
+      acts := if f.pos.step = .untap then [] else s.acts,
       dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
       turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 305.2: the count starts over each turn
   else match i with
-    | .m mv => let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g }
+    | .m mv =>
+      if actBlocked R s mv then s else                                                -- 602.5b
+      let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
@@ -614,7 +635,7 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
-    · exact hcm _ _ _
+    · split; exact h; exact hcm _ _ _
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
@@ -707,7 +728,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
         unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
       exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
-    · exact hcm _ _ _ rfl
+    · split; exact h; exact hcm _ _ _ rfl
     · split; exact hcm _ _ _ rfl; exact h
     · split; exact hcm _ _ _ rfl; exact h
     · split; exact hcm _ _ _ rfl; exact h
@@ -945,7 +966,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · simp [settleC, hc] at hd
       · exact settleC_settled R c (by simpa using hc)
   · split
-    · exact hcm _ _ _
+    · split; exact h; exact hcm _ _ _
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
