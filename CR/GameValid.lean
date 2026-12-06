@@ -482,10 +482,10 @@ inductive EffI where
 
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
-  | .leave t z, g => if z = .stack then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does)
+  | .leave t z, g => if z = .stack ∨ z = .outside then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
   | .token p, g => create g p
-  | .first q z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g   -- 400.4a   -- never pulls a spell off the stack
-  | .move t z, g => if z = .stack then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
+  | .first q z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g   -- 400.4a   -- never pulls a spell off the stack
+  | .move t z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
   | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)

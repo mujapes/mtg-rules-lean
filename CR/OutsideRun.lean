@@ -1,5 +1,6 @@
 import CR.DelsRun
 import CR.OutsideGame
+import CR.GameMain
 set_option linter.deprecated false
 /-!
 # GAPS 284: over whole games the outside-the-game zone only shrinks (400.11c)
@@ -10,7 +11,7 @@ changed, order kept). Every step of the loop keeps OR: effects by OutsideGame.ru
 as DelsRun (GAPS 303). Main theorem `lrun_or` and `outside_never_grows`.
 -/
 namespace CR.OutsideRun
-open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.OutsideGame
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.OutsideGame CR.GameMain CR.SeatOK
 
 def OR (s s' : WG) : Prop := s'.g.outside.Sublist s.g.outside
 
@@ -323,5 +324,26 @@ theorem outside_never_grows (R ctr cpy dest tgt legal X a) (is : List FIn) (s : 
 theorem outside_card_was_there (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (c : GO)
     (h : c ∈ (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.outside) : c ∈ s.cc.c.ps.s.g.outside :=
   (outside_never_grows R ctr cpy dest tgt legal X a is s).subset h
+
+/-! ## GAPS 284 residual: no object of the game is ever in zone .outside
+
+Effects naming .outside as destination (leave/first/move, a spell's dest) are refused (400.11b:
+cards in the game stay in it; own call in HOLES-FILLED.md), so Valid₅ (part of the whole-game
+invariant GameOK) states that every object in Game.objs is in a zone other than .outside: the
+only cards outside the game are those in Game.outside. -/
+
+/-- from any state satisfying the whole-game invariant, every input sequence keeps every object
+of the game out of zone .outside -/
+theorem never_in_outside_ok (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
+    (ctr cpy dest tgt legal a) (is : List FIn) (s : FC) (h : GameOK R.table.n s) :
+    ∀ o ∈ (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.objs, o.zone ≠ .outside :=
+  fun o ho => ((lrun_ok R hR X hX ctr cpy dest tgt legal a is s h).1.1.2.1.2.1 o ho).2
+
+/-- MAIN (GAPS 284): from a fresh game, whatever the inputs, no object of the game is ever in
+zone .outside -/
+theorem never_in_outside (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
+    (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s) (is : List FIn) :
+    ∀ o ∈ (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.objs, o.zone ≠ .outside :=
+  never_in_outside_ok R hR X hX ctr cpy dest tgt legal a is s (fresh_ok _ s hs)
 
 end CR.OutsideRun

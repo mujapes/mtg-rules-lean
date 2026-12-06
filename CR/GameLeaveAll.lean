@@ -86,9 +86,10 @@ theorem purge_ok (pl : Nat) (s : WG) (h : WOK s) : WOK (purge pl s) := by
       intro e; have := hx.2.1; simp only [owns, List.any_eq_false] at this
       exact this o ho (by simp [hid, e])
     exact ⟨back pl o, (mem_leave pl _ _).mpr ⟨o, ho, hw, rfl⟩, by simp [hid], by simp [hz]⟩
-  · intro o' ho' hz
+  · intro o' ho'
     obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'
-    simpa using h5 o ho (by simpa using hz)
+    have h5o := h5 o ho
+    exact ⟨fun hz => by simpa using h5o.1 (by simpa using hz), by simpa using h5o.2⟩
   · intro w hw; exact hp w (List.mem_filter.mp hw).1
   · intro o' ho' hk
     obtain ⟨o, ho, _, rfl⟩ := (mem_leave pl _ o').mp ho'

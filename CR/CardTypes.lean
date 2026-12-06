@@ -633,7 +633,7 @@ theorem firstTo_miss (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO),
 in its previous zone (if every card with that id is an instant/sorcery, nothing changes) -/
 theorem instant_sorcery_stays (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id = t → x.p.nonperm = true) :
     (EffI.move t .battlefield).run g = g := by
-  simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide)]
+  simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide)]
   apply moveFirst_none
   apply firstTo_miss
   intro x hx

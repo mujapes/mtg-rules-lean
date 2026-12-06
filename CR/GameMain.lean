@@ -36,6 +36,7 @@ structure Fresh (n : Nat) (s : FC) : Prop where
   pend   : s.cc.c.ps.s.pend = []
   tokens : ∀ o ∈ s.cc.c.ps.s.g.objs, o.token = false
   zones  : ∀ o ∈ s.cc.c.ps.s.g.objs, o.zone ≠ .stack
+  outz   : ∀ o ∈ s.cc.c.ps.s.g.objs, o.zone ≠ .outside   -- 400.11a: sideboard cards live in Game.outside, not objs
   atk    : s.cc.atk = []
   blk    : s.cc.blk = []
   prio   : FCPrio n s
@@ -43,7 +44,7 @@ structure Fresh (n : Nat) (s : FC) : Prop where
   seats  : Seats n s.cc.c.ps.s.g
 
 theorem fresh_ok (n : Nat) (s : FC) (h : Fresh n s) : GameOK n s := by
-  refine ⟨⟨start_inv _ h.ids h.fresh h.stack h.pend h.tokens, ?_, ?_⟩, h.prio, ?_, h.seats⟩
+  refine ⟨⟨start_inv _ h.ids h.fresh h.stack h.pend h.tokens h.outz, ?_, ?_⟩, h.prio, ?_, h.seats⟩
   · intro o ho hz; exact absurd hz (h.zones o ho)
   · refine ⟨fun a ha => ?_, fun b hb => ?_⟩
     · rw [h.atk] at ha; cases ha
@@ -111,7 +112,7 @@ theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (
     simp [g1, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
   have hy' : y ∈ ((EffI.first q .battlefield).run g1).objs := by
-    simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide), moveFirst, hr]; exact hy
+    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]; exact hy
   obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 y hy' hyi hyz
   exact ⟨o', hrun ▸ ho', hz, hc⟩
 
@@ -128,7 +129,7 @@ theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi 
     ⟨o, ho, by simp [nbf, hi, hz, hn]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
   have hy' : y ∈ ((EffI.move t .battlefield).run g).objs := by
-    simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide), moveFirst, hr]; exact hy
+    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]; exact hy
   obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g y hy' hyi hyz
   exact ⟨o', ho', hz', hc⟩
 

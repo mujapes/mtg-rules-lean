@@ -25,9 +25,9 @@ theorem no_invalid_game_state_full (R ctr cpy dest tgt legal X) (ms : List CMove
     (hid : s.c.ps.s.g.objs.map (·.p.id) = List.range s.c.ps.s.g.objs.length)
     (hf : s.c.ps.s.g.fresh = s.c.ps.s.g.objs.length) (hst : s.c.ps.s.stack = []) (hp : s.c.ps.s.pend = [])
     (ht : ∀ o ∈ s.c.ps.s.g.objs, o.token = false) (hz : ∀ o ∈ s.c.ps.s.g.objs, o.zone ≠ .stack)
-    (hpr : PrioOK R.table.n s.c) :
+    (hn : ∀ o ∈ s.c.ps.s.g.objs, o.zone ≠ .outside) (hpr : PrioOK R.table.n s.c) :
     Valid R.table.n (cplay R ctr cpy dest tgt legal X ms s) :=
-  ⟨no_invalid_game_state R ctr cpy dest tgt legal X ms s hms hid hf hst hp ht hz,
+  ⟨no_invalid_game_state R ctr cpy dest tgt legal X ms s hms hid hf hst hp ht hz hn,
    cplay_prio R ctr cpy dest tgt legal X ms s hpr⟩
 
 /-! ## the real turn flow (GameFlow.move) is a special case -/
@@ -380,12 +380,12 @@ theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone = .hand) (hmem : o0 ∈ s
   exact hne (inj_of_nodup _ h2 y o0 hy hmem (e.trans hid0.symm))
 
 theorem toBf_valid5 (g : Game) (o : GO) (h5 : Valid₅ g) : Valid₅ (toBf g o) := by
-  intro x hx hxz
+  intro x hx
   unfold toBf at hx
   simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨hx, _⟩ | rfl
-  · exact h5 x hx hxz
-  · cases hxz
+  · exact h5 x hx
+  · exact ⟨fun e => by simp at e, by simp⟩
 
 theorem toBf_tokens (g : Game) (o : GO) (ht : TokensOnBf g) : TokensOnBf (toBf g o) := by
   intro x hx hxt
@@ -504,7 +504,7 @@ theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i
   have t2 := effOf_T2 (fun _ => disc1 pl i) (0, 0) s ⟨h.1, h.2.1⟩
   refine ⟨t2.1, t2.2, ?_, ?_⟩
   · intro x hx ht
-    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack)), moveFirst] at hx
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
     split at hx
     · exact h.2.2.1 x hx ht
     · rename_i r hr
@@ -515,7 +515,7 @@ theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i
         simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
         have := h.2.2.1 o ho (htk ▸ ht); rw [hq.2.2.1] at this; cases this
   · intro x hx hz
-    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack)), moveFirst] at hx
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
     split at hx
     · exact h.2.2.2 x hx hz
     · rename_i r hr

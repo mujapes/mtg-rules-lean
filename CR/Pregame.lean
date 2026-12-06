@@ -77,13 +77,13 @@ theorem relib_DQ (pl ord) (s : WG) (h : DQ s) : DQ { s with g := relib pl ord s.
 /-! ## moving a card out of hand or library, drawing -/
 
 /-- move the first object matching q (never on the battlefield) to zone z (not the stack/battlefield) -/
-theorem first_DQ (q : GO → Bool) (z : Zone) (hz : z ≠ .stack) (hzb : z ≠ .battlefield)
+theorem first_DQ (q : GO → Bool) (z : Zone) (hz : z ≠ .stack) (hzo : z ≠ .outside) (hzb : z ≠ .battlefield)
     (hq : ∀ o, q o = true → o.zone ≠ .battlefield) (s : WG) (h : DQ s) :
     DQ { s with g := (EffI.first q z).run s.g } := by
   have t2 := effOf_T2 (fun _ => EffI.first q z) (0, 0) s ⟨h.1, h.2.1⟩
   refine ⟨t2.1, t2.2, ?_, ?_⟩
   · intro x hx ht
-    simp only [EffI.run, if_neg hz, moveFirst] at hx
+    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst] at hx
     split at hx
     · exact h.2.2.1 x hx ht
     · rename_i r hr
@@ -91,7 +91,7 @@ theorem first_DQ (q : GO → Bool) (z : Zone) (hz : z ≠ .stack) (hzb : z ≠ .
       · exact h.2.2.1 x h1 ht
       · exact absurd (h.2.2.1 o ho (htk ▸ ht)) (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2.2))
   · intro x hx hzs
-    simp only [EffI.run, if_neg hz, moveFirst] at hx
+    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst] at hx
     split at hx
     · exact h.2.2.2 x hx hzs
     · rename_i r hr
@@ -105,7 +105,7 @@ theorem drawG_DQ (pl : Nat) (s : WG) (h : DQ s) : DQ { s with g := drawG pl s.g 
     have e : (drawG pl s.g).objs = s.g.objs ∧ (drawG pl s.g).fresh = s.g.fresh := by simp [drawG, hn]
     exact perm_DQ s _ (by rw [e.1]) e.2 h
   · rw [drawG_eff pl s.g hs]
-    refine first_DQ _ _ (by decide) (by decide) ?_ s h
+    refine first_DQ _ _ (by decide) (by decide) (by decide) ?_ s h
     intro o ho; simp only [isLib, Bool.and_eq_true, beq_iff_eq] at ho; rw [ho.1]; decide
 
 def draw7 (pl : Nat) (g : Game) : Game := (List.range 7).foldl (fun g _ => drawG pl g) g
@@ -128,7 +128,7 @@ theorem toLibAll_DQ (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s 
   | [], _, h => h
   | i :: is, s, h => by
     unfold toLibAll; simp only [List.foldl_cons]
-    have h1 := first_DQ (fun o => o.p.id == i && isZ .hand pl o) .library (by decide) (by decide)
+    have h1 := first_DQ (fun o => o.p.id == i && isZ .hand pl o) .library (by decide) (by decide) (by decide)
       (by intro o ho; simp only [Bool.and_eq_true, isZ, beq_iff_eq] at ho; rw [ho.2.1]; decide) s h
     exact toLibAll_DQ pl is _ h1
 

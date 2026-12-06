@@ -43,9 +43,9 @@ theorem setPT_ok (pt) (s : WG) (h : WinOK s) : WinOK { s with g := setPT pt s.g 
   · intro x hx hs
     obtain ⟨o, ho, hi, hz⟩ := h.1 x hx hs
     exact ⟨upd pt s.g o, upd_mem pt s.g o ho, hi, hz⟩
-  · intro o ho hz
+  · intro o ho
     obtain ⟨x, hx, rfl⟩ := mem_setPT pt s.g o ho
-    exact h.2.1 x hx hz
+    exact h.2.1 x hx
 
 theorem setPT_v6 (pt) (s : WG) (h : Valid₆ s) : Valid₆ { s with g := setPT pt s.g } := by
   intro o ho hz
