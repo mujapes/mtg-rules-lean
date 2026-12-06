@@ -229,8 +229,9 @@ def stepCode : Step → Nat
 next time a player would get priority, 503.1a/117.3) -/
 def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) : WG :=
   let ev := [Event.begin (stepCode p.step) p.active]
-  { s with g := { s.g with dels := s.g.dels.filter (fun d => dleft d ev) },
-           pend := s.pend ++ (collect abil s.g s.g ev ++ s.g.dels.flatMap (fun d => dfire d ev)) }
+  let ds := s.g.dels.filter (DT.alive s.g)   -- 611.2b: a duration that ended is over
+  { s with g := { s.g with dels := ds.filter (fun d => dleft d ev) },
+           pend := s.pend ++ (collect abil s.g s.g ev ++ ds.flatMap (fun d => dfire d ev)) }
 
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG := begT R.abil p (entW0 R X p s)
 
@@ -284,8 +285,10 @@ look back to the state before the move -/
 def trigC (abil : GO → List GPat) (pre : Game) (cc : CC) : CC :=
   let g := cc.c.ps.s.g
   let n0 := pre.evs.length
-  let nw := collect abil pre g (g.evs.drop n0) ++ g.dels.flatMap (fun d => dfire d (devs g n0 d))
-  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d)) }
+  -- 611.2b: a tied trigger sees this move's events only if its object was there before the move
+  -- (look-back as for leaving, 603.10a); it is over once the object is gone
+  let nw := collect abil pre g (g.evs.drop n0) ++ (g.dels.filter (DT.alive pre)).flatMap (fun d => dfire d (devs g n0 d))
+  let g' := { g with dels := g.dels.filter (fun d => dleft d (devs g n0 d) && DT.alive g d) }
   { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g := g', pend := cc.c.ps.s.pend ++ nw } } } }
 
 theorem trigC_pt (abil pre) (cc : CC) : (trigC abil pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl

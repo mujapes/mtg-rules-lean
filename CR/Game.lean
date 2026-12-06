@@ -27,11 +27,18 @@ structure GO where
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
 triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
 created: only later events can trigger it, 603.7a), its trigger event -/
+inductive DDur where
+  | once        -- 603.7b: no stated duration: triggers only the next time its event occurs
+  | game        -- 611.2a: stated duration with no end: the rest of the game
+  | eot         -- 603.7b/514.2: "this turn" / "until end of turn": ends in cleanup
+  | tie (o : Nat)   -- 611.2b: "for as long as o remains on the battlefield": ends when o leaves (400.7)
+  deriving DecidableEq
+
 structure DT where
   ctrl : Nat
   src : Nat
   k : Nat
-  lasting : Bool
+  dur : DDur
   born : Nat
   pat : Event → Bool
 
@@ -51,6 +58,15 @@ structure Game where
   dels : List DT := []   -- 603.7: delayed triggered abilities waiting for their event
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
+
+/-- 603.7b: a delayed trigger with a stated duration triggers each time -/
+def DT.lasting (d : DT) : Bool := d.dur != .once
+
+/-- 611.2b: the duration has not ended: a tied object is still on the battlefield -/
+def DT.alive (g : Game) (d : DT) : Bool :=
+  match d.dur with
+  | .tie o => g.objs.any (fun x => x.p.id == o && onBf x)
+  | _ => true
 
 def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.p), keep := g.keep }
 

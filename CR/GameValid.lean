@@ -400,7 +400,7 @@ inductive EffI where
   | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none)   -- 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
   | joinAtk (t : Nat) (k n : Nat)   -- 508.4: t is put onto the battlefield attacking (k 0 player n, 1 planeswalker n, 2 battle n); combat picks it up (GameValidStack.absorb)
   | book (f : Game → Game) (hf : BookOnly f)   -- generic bookkeeping effect: new rule features add one of these in a leaf file, no core edit
-  | delay (src ctl k : Nat) (lasting : Bool) (pat : Event → Bool)   -- 603.7a: create a delayed triggered ability (src's k-th triggered ability, controlled by ctl)
+  | delay (src ctl k : Nat) (dur : DDur) (pat : Event → Bool)   -- 603.7a: create a delayed triggered ability (src's k-th triggered ability, controlled by ctl)
   | attach (a t : Nat)                           -- 701.3a: attach permanent a to permanent t (303.4j: illegal = nothing)
   | attachP (a q : Nat)                          -- 303.4/701.3a: attach Aura a to player q (enchant player only)
   | putOnto (t h : Nat)                         -- 303.4f/g, 301.5e: put card t onto the battlefield attached to h
@@ -424,7 +424,7 @@ def EffI.run : EffI → Game → Game
   | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
   | .book f _, g => f g
-  | .delay s c k l p, g => { g with dels := g.dels ++ [⟨c, s, k, l, g.evs.length, p⟩] }
+  | .delay s c k l p, g => { g with dels := g.dels ++ [{ ctrl := c, src := s, k := k, dur := l, born := g.evs.length, pat := p }] }
   | .attach a t, g => attachG g a t
   | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
