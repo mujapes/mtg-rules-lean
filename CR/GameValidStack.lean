@@ -50,7 +50,7 @@ theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g
   intro x hx hs
   simp only [List.mem_cons] at hx
   rcases hx with rfl | hx
-  · exact ⟨{ o with zone := .stack, p := { o.p with id := s.g.fresh } }, by simp [toStack], rfl, rfl⟩
+  · exact ⟨{ o with zone := .stack, p := { o.p with id := s.g.fresh, ctrl := holderOf o } }, by simp [toStack], rfl, rfl⟩
   · obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
     refine ⟨y, ?_, hid, hyz⟩
     show y ∈ (toStack s.g o).objs

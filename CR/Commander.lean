@@ -87,12 +87,12 @@ theorem sbaReturn_only_gy_exile (e : Event) (old n : Nat) (fr to : Zone) (he : e
 open CR.Gm
 
 def findIn (g : Game) (z : Zone) (pl i : Nat) : Option GO :=
-  g.objs.find? fun o => o.p.id == i && o.zone == z && o.p.ctrl == pl
+  g.objs.find? fun o => o.p.id == i && o.zone == z && holderOf o == pl
 
 /-- any zone -> stack as a new object; the zone event names the zone it came from -/
 def toStackFrom (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := { o.p with id := g.fresh } }],
+                   [{ o with zone := .stack, p := { o.p with id := g.fresh, ctrl := holderOf o } }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh o.zone .stack] }
 
@@ -101,7 +101,7 @@ structure CC where
   casts : Nat → Nat := fun _ => 0     -- per commander card (name id): casts from command zone
 
 def findCmd (g : Game) (pl i : Nat) : Option GO :=
-  g.objs.find? fun o => o.p.id == i && o.zone == .command && o.p.ctrl == pl
+  g.objs.find? fun o => o.p.id == i && o.zone == .command && holderOf o == pl
 
 def castCmd (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (x : CC) (pl i : Nat) : CC :=
   if x.c.ps.holder ≠ pl then x else

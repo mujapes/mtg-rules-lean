@@ -36,7 +36,7 @@ theorem perm_spell_enters (perm : Nat → Bool) (g : Game) (i : Nat) (o : GO)
   have ⟨_, hpo⟩ := find_mem _ _ _ hf
   simp only [Bool.and_eq_true, beq_iff_eq] at hpo
   unfold finishSpell; rw [hf]; simp only [hp, if_true, moveTo]
-  refine ⟨by simp, ?_⟩
+  refine ⟨by simp [hpo.2], ?_⟩
   rw [hpo.1, hpo.2]; simp
 
 /-- 608.2n: an instant/sorcery goes to the graveyard, with an event. -/

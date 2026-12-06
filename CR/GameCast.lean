@@ -17,12 +17,12 @@ structure CS where
   pools : List Mana              -- per seat
 
 def findHand (g : Game) (pl i : Nat) : Option GO :=
-  g.objs.find? fun o => o.p.id == i && o.zone == .hand && o.p.ctrl == pl
+  g.objs.find? fun o => o.p.id == i && o.zone == .hand && holderOf o == pl
 
 /-- hand -> stack as a new object (400.7), emitting the zone event. -/
 def toStack (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := { o.p with id := g.fresh } }],
+                   [{ o with zone := .stack, p := { o.p with id := g.fresh, ctrl := holderOf o } }],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.zone o.p.id g.fresh .hand .stack] }
 

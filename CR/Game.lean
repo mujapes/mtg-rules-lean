@@ -49,10 +49,16 @@ def deathZ : Zone → Zone
   | _ => .graveyard
 
 /-- 400.3 + 110.2: outside the battlefield and the stack an object is in its owner's zone and
-its controller is its owner; moving onto the battlefield or stack keeps the current controller -/
-def zctl (o : GO) (z : Zone) : Nat := if z == .battlefield || z == .stack then o.p.ctrl else o.owner
-@[simp] theorem zctl_bf (o : GO) : zctl o .battlefield = o.p.ctrl := rfl
-@[simp] theorem zctl_stack (o : GO) : zctl o .stack = o.p.ctrl := rfl
+its controller is its owner; only a battlefield/stack -> battlefield/stack move (a spell resolving)
+keeps the current controller; a card entering from any other zone comes in under its owner -/
+def zctl (o : GO) (z : Zone) : Nat :=
+  if (z == .battlefield || z == .stack) && (o.zone == .battlefield || o.zone == .stack) then o.p.ctrl else o.owner
+
+/-- 400.3 + 108.3: whose zone an object is in. On the battlefield and the stack: its controller;
+anywhere else (hand, library, graveyard, exile, command): its owner -/
+def holderOf (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then o.p.ctrl else o.owner
+
+@[simp] theorem zctl_stack_bf (o : GO) (h : o.zone = .stack) : zctl o .battlefield = o.p.ctrl := by simp [zctl, h]
 @[simp] theorem zctl_gy (o : GO) : zctl o .graveyard = o.owner := rfl
 @[simp] theorem zctl_exile (o : GO) : zctl o .exile = o.owner := rfl
 @[simp] theorem zctl_hand (o : GO) : zctl o .hand = o.owner := rfl

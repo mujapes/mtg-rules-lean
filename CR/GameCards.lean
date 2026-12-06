@@ -13,7 +13,7 @@ Top of library = first library object of that player in list order (same as draw
 namespace CR.Gm
 open CR
 
-def isZ (z : Zone) (pl : Nat) (o : GO) : Bool := o.zone == z && o.p.ctrl == pl
+def isZ (z : Zone) (pl : Nat) (o : GO) : Bool := o.zone == z && holderOf o == pl
 
 /-- move the first object satisfying `q` to zone `z` as new object `f`. -/
 def firstTo (q : GO → Bool) (z : Zone) (f : Nat) : List GO → Option (List GO × Event)

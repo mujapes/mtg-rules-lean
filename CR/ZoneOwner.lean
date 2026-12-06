@@ -2,7 +2,8 @@ import CR.GameValidStack
 /-!
 # 400.3 / 110.2 / 111.2 / 707.10: owners and controllers across zone changes
 
-* 400.3  a card that goes to a library, hand or graveyard goes to its OWNER's;
+* 400.3  a card that goes to a library, hand or graveyard goes to its OWNER's; all hidden/public
+         zone lookups (hand, library, graveyard, exile, command) go by owner (Game.holderOf);
          outside the battlefield and the stack its controller is its owner
 * 110.2  entering the battlefield/stack keeps the controller that put it there
 * 111.2  a token is owned by the player it is created under
@@ -27,10 +28,23 @@ theorem moveTo_owner (g : Game) (o : GO) (z : Zone) (hz : z ≠ .battlefield) (h
   simp [zctl, this, SB.Perm.setF]
 
 /-- THEOREM (110.2 / 608.3): a permanent spell enters under the control of the spell's controller -/
-theorem moveTo_bf_keeps (g : Game) (o : GO) :
+theorem moveTo_bf_keeps (g : Game) (o : GO) (hs : o.zone = .stack) :
     ∃ x ∈ (moveTo g o .battlefield).objs, x.p.ctrl = o.p.ctrl := by
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
-  simp [SB.Perm.setF]
+  simp [SB.Perm.setF, hs]
+
+/-- THEOREM (110.2a): a card put onto the battlefield from anywhere but the stack comes in under its owner -/
+theorem moveTo_bf_owner (g : Game) (o : GO) (hb : o.zone ≠ .battlefield) (hs : o.zone ≠ .stack) :
+    ∃ x ∈ (moveTo g o .battlefield).objs, x.p.ctrl = o.owner := by
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
+  have : (o.zone == .battlefield || o.zone == .stack) = false := by simp [hb, hs]
+  simp [SB.Perm.setF, zctl, this]
+
+/-- THEOREM (400.3): hands, libraries, graveyards, exile and the command zone are the owner's:
+whoever controlled the object before, only its owner finds it there -/
+theorem holder_off (o : GO) (hb : o.zone ≠ .battlefield) (hs : o.zone ≠ .stack) : holderOf o = o.owner := by
+  have : (o.zone == .battlefield || o.zone == .stack) = false := by simp [hb, hs]
+  simp [holderOf, this]
 
 /-- THEOREM (111.2): a created token is owned by the player it is created under -/
 theorem token_owner (g : Game) (p : SB.Perm) :

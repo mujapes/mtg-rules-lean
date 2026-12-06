@@ -11,7 +11,7 @@ Totality: `tick` is a total function on every (position, game) pair.
 namespace CR.Gm
 open CR
 
-def isLib (ap : Nat) (o : GO) : Bool := o.zone == .library && o.p.ctrl == ap
+def isLib (ap : Nat) (o : GO) : Bool := o.zone == .library && holderOf o == ap
 
 def drawL (ap f : Nat) : List GO → Option (List GO × Event)
   | [] => none
