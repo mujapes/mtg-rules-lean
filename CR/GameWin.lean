@@ -45,7 +45,7 @@ structure WG where
   ptIdem : ∀ g, setPT pt (setPT pt g) = setPT pt g := by intro g; simp [setPT_none]
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
-def wstep (abil : Nat → List GPat) (s : WG) : WG :=
+def wstep (abil : GO → List GPat) (s : WG) : WG :=
   if applies s.g then
     let g' := step s.g
     let new := (run (bfView s.g) s.g.fresh s.g.objs).2.1
@@ -54,10 +54,10 @@ def wstep (abil : Nat → List GPat) (s : WG) : WG :=
 
 /-- one SBA round on the recomputed board (613 before 704.3), collecting what it triggered;
 idle when nothing applies -/
-def wstepL (abil : Nat → List GPat) (s : WG) : WG :=
+def wstepL (abil : GO → List GPat) (s : WG) : WG :=
   if applies (setPT s.pt s.g) then wstep abil { s with g := setPT s.pt s.g } else s
 
-def wsys (abil : Nat → List GPat) : WinSys WG (Nat × Nat) where
+def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepL abil
   applies := fun s => applies (setPT s.pt s.g)
   μ := fun s => μ s.g
@@ -73,28 +73,28 @@ def wsys (abil : Nat → List GPat) : WinSys WG (Nat × Nat) where
   putIdle := fun s _ h => by show applies (setPT s.pt (setPT s.pt s.g)) = false; rw [s.ptIdem]; exact h
 
 /-- a property kept by recomputation and by a plain SBA round is kept by a layered round -/
-theorem wstepL_pres (abil : Nat → List GPat) (P : WG → Prop) (hr : ∀ s, P s → P { s with g := setPT s.pt s.g })
+theorem wstepL_pres (abil : GO → List GPat) (P : WG → Prop) (hr : ∀ s, P s → P { s with g := setPT s.pt s.g })
     (hw : ∀ s, P s → P (wstep abil s)) (s : WG) (h : P s) : P (wstepL abil s) := by
   unfold wstepL; split
   · exact hw _ (hr s h)
   · exact h
 
 /-- 117.5 for the real game: after the window, nothing to do before priority. -/
-theorem game_window_ready (abil : Nat → List GPat) (n active : Nat) (s : WG) :
+theorem game_window_ready (abil : GO → List GPat) (n active : Nat) (s : WG) :
     applies (window (wsys abil) n active s).g = false ∧ (window (wsys abil) n active s).pend = [] :=
   ⟨sbaFix_done (wsys abil).toSBASys s, (window_ready (wsys abil) n active s).2⟩
 
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
-theorem wstep_keeps (abil : Nat → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :
+theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :
     x ∈ (wstep abil s).pend := by
   unfold wstep; split
   · exact List.mem_append_left _ h
   · exact h
 
 /-- an SBA death's own trigger is collected into the waiting list by that round. -/
-theorem death_trigger_waits (abil : Nat → List GPat) (s : WG) (o : GO) (k : Nat) (p : GPat)
+theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ s.g.objs) (hb : onBf o = true) (hd : dies (bfView s.g) o.p = true)
-    (hk : (abil o.p.name)[k]? = some p)
+    (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : deathZ o.dz = .graveyard) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by

@@ -13,7 +13,7 @@ Theorems hold for every state, every effect.
 namespace CR.Gm
 
 /-- one resolution: pop, apply, then the 117.5 window before anyone gets priority. -/
-def resolveTop (abil : Nat → List GPat) (eff : (Nat × Nat) → WG → WG) (n active : Nat) (s : WG) : WG :=
+def resolveTop (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (n active : Nat) (s : WG) : WG :=
   match s.stack with
   | [] => s
   | x :: rest => window (wsys abil) n active (eff x { s with stack := rest })

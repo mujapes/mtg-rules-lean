@@ -18,7 +18,7 @@ structure PS where
   passes   : Nat
   stepDone : Bool := false
 
-def gpass (t : CR.Table) (abil : Nat → List GPat) (eff : (Nat × Nat) → WG → WG) (p : PS) : PS :=
+def gpass (t : CR.Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (p : PS) : PS :=
   if p.passes + 1 < t.n then { p with holder := CR.next t p.holder, passes := p.passes + 1 }
   else match p.s.stack with
     | [] => { p with passes := 0, stepDone := true }

@@ -71,7 +71,7 @@ theorem μ_refresh (base effs) (g : Game) : μ (refresh base effs g) = μ g := b
   unfold μ M refresh; simp only [List.map_map]; rfl
 
 /-- one SBA round on the freshly recomputed game -/
-def wstepS (r : Game → Game) (abil : Nat → List GPat) (s : WG) : WG := wstep abil { s with g := r s.g }
+def wstepS (r : Game → Game) (abil : GO → List GPat) (s : WG) : WG := wstep abil { s with g := r s.g }
 
 /-- with any recomputation that keeps μ, each real SBA round still strictly decreases μ
 (704.3 loop terminates with layers in it) -/
@@ -82,11 +82,11 @@ theorem wstepS_dec (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil) (s :
 theorem refreshS_μ (base sab ds) (g : Game) : μ (refreshS base sab ds g) = μ g := μ_refresh _ _ g
 
 /-- one SBA round that first recomputes characteristics; idle when nothing applies -/
-def wstepR (r : Game → Game) (abil : Nat → List GPat) (s : WG) : WG :=
+def wstepR (r : Game → Game) (abil : GO → List GPat) (s : WG) : WG :=
   if applies (r s.g) then wstep abil { s with g := r s.g } else s
 
 /-- 117.5 machine with layers inside: SBAs read recomputed P/T every round -/
-def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : Nat → List GPat) : WinSys WG (Nat × Nat) where
+def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepR r abil
   applies := fun s => applies (r s.g)
   μ := fun s => μ s.g
@@ -102,7 +102,7 @@ def wsysR (r : Game → Game) (hr : ∀ g, μ (r g) = μ g) (abil : Nat → List
 
 /-- 117.5 for the real game WITH layers: after the window no SBA applies to the recomputed
 game and no trigger waits — priority may be given. -/
-theorem window_ready_layers (base sab ds) (abil : Nat → List GPat) (n active : Nat) (s : WG) :
+theorem window_ready_layers (base sab ds) (abil : GO → List GPat) (n active : Nat) (s : WG) :
     applies (refreshS base sab ds (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).g) = false ∧
     (window (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s).pend = [] :=
   window_ready (wsysR (refreshS base sab ds) (refreshS_μ base sab ds) abil) n active s

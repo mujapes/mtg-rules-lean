@@ -113,15 +113,15 @@ theorem kw_kinds_apart (ks : List Kw) (h : ∀ k ∈ ks, (∃ b, k = .flag b) �
 
 /-- any ability pattern at index k of an object on the battlefield that matches the event
 produces a waiting trigger for that object's controller -/
-theorem fires_at (abil : Nat → List GPat) (pre post : Game) (e : Event) (o : GO)
+theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (k : Nat) (p : GPat)
-    (hk : (abil o.p.name)[k]? = some p) (hp : p o e = true) :
+    (hk : (abil o)[k]? = some p) (hp : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
   simp only [hb, if_true]
-  have hlt : k < (abil o.p.name).length := by
-    rcases Nat.lt_or_ge k (abil o.p.name).length with h | h
+  have hlt : k < (abil o).length := by
+    rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hk; cases hk
   exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, hp]⟩
@@ -132,7 +132,7 @@ theorem kw_trigger_fires (printed : Nat → List GPat) (kws : Nat → List Kw) (
     (o : GO) (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (j : Nat) (p : GPat)
     (hj : (kwPats (kws o.p.name))[j]? = some p) (hp : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * ((printed o.p.name).length + j) + 2)⟩ : Waiting (Nat × Nat)) ∈
-      fires (allPats printed kws) pre post e :=
+      fires (fun o => allPats printed kws o.p.name) pre post e :=
   fires_at _ pre post e o ho hb _ p (by simp [allPats, List.getElem?_append_right, hj]) hp
 
 /-! ## Activated keywords reach activation (602) -/

@@ -31,7 +31,7 @@ theorem upd_mem (pt) (g : Game) (x : GO) (h : x ∈ g.objs) : upd pt g x ∈ (se
   List.mem_map_of_mem h
 
 /-- the layered window -/
-def wsysL (pt : Game → GO → Nat × Int) (abil : Nat → List GPat) := wsysR (setPT pt) (μ_setPT pt) abil
+def wsysL (pt : Game → GO → Nat × Int) (abil : GO → List GPat) := wsysR (setPT pt) (μ_setPT pt) abil
 
 /-! ## recomputation keeps every invariant -/
 

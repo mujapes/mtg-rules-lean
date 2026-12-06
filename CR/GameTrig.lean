@@ -20,16 +20,16 @@ def looksBack : Event → Bool
 def lookIn (pre post : Game) (e : Event) : Game := if looksBack e then pre else post
 
 /-- triggered abilities (controller, (object id, ability index)) on one event. -/
-def fires (abil : Nat → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
+def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   (lookIn pre post e).objs.flatMap fun o =>
     if onBf o then
-      (List.range (abil o.p.name).length).filterMap fun k =>
-        match (abil o.p.name)[k]? with
+      (List.range (abil o).length).filterMap fun k =>
+        match (abil o)[k]? with
         | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else []
 
-def collect (abil : Nat → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
+def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)
 
 /-- an object whose `act` changes its zone shows up as a zone event of `run`. -/
@@ -51,9 +51,9 @@ theorem run_event (V : G) : ∀ (f : Nat) (l : List GO) (o o' : GO), o ∈ l →
 
 /-- 603.10a on SBAs: a battlefield object that dies by SBA fires each of its abilities
 that match its own move to the graveyard. -/
-theorem sba_death_triggers (abil : Nat → List GPat) (g : Game) (o : GO) (k : Nat) (p : GPat)
+theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ g.objs) (hb : onBf o = true) (hd : dies (bfView g) o.p = true)
-    (hk : (abil o.p.name)[k]? = some p)
+    (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : deathZ o.dz = .graveyard) :   -- not replaced (614.6): a replaced death is no dies event
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
@@ -64,7 +64,7 @@ theorem sba_death_triggers (abil : Nat → List GPat) (g : Game) (o : GO) (k : N
   obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
   rw [hz] at hn
   refine ⟨n, hn, ?_⟩
-  have hlt : k < (abil o.p.name).length := by
+  have hlt : k < (abil o).length := by
     rcases List.getElem?_eq_some_iff.mp hk with ⟨h, _⟩; exact h
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
     looksBack, beq_self_eq_true, if_true]

@@ -36,7 +36,7 @@ def declare (r : Decl.Rules Nat) (fa : FA) (A : List Nat) : FA :=
   else fa
 
 /-- the flow with `attacked` taken from the declaration; a new turn forgets attackers -/
-def moveA (t : Table) (abil : Nat → List GPat) (eff : (Nat × Nat) → WG → WG) (fa : FA) (d : Option (Nat × Nat)) : FA :=
+def moveA (t : Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (fa : FA) (d : Option (Nat × Nat)) : FA :=
   let fs' := move t abil eff (!fa.attackers.isEmpty) fa.fs d
   { fs := fs', attackers := if fs'.pos.step = .untap then [] else fa.attackers,
     declared := if fs'.pos.step = .untap then false else fa.declared }

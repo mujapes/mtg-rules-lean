@@ -34,7 +34,7 @@ def advStep (n : Nat) (attacked : Bool) (fs : FS) : FS :=
     ps := { s := s, active := p.active, holder := p.active,
             passes := 0, stepDone := noPrio p.step && !act } }
 
-def move (t : Table) (abil : Nat → List GPat) (eff : (Nat × Nat) → WG → WG) (attacked : Bool)
+def move (t : Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (attacked : Bool)
     (fs : FS) (d : Option (Nat × Nat)) : FS :=
   if fs.ps.stepDone then advStep t.n attacked fs
   else match d with

@@ -65,7 +65,7 @@ def secondStep (x : FX) : FX :=
   { x with fd := { x.fd with fb := { x.fd.fb with fa := { x.fd.fb.fa with fs := { x.fd.fb.fa.fs with
       ps := { x.fd.fb.fa.fs.ps with holder := x.fd.fb.fa.fs.pos.active, passes := 0, stepDone := false } } } } } }
 
-def moveX (t : Table) (abil : Nat → List GPat) (eff : (Nat × Nat) → WG → WG) (x : FX) (d : Option (Nat × Nat)) : FX :=
+def moveX (t : Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG) (x : FX) (d : Option (Nat × Nat)) : FX :=
   if x.fd.fb.fa.fs.ps.stepDone && x.fd.fb.fa.fs.pos.step == .damage && x.stage == 1 then secondStep x
   else { x with fd := { x.fd with fb := { x.fd.fb with fa := moveA t abil eff x.fd.fb.fa d } } }
 

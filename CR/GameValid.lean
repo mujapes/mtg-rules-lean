@@ -410,7 +410,7 @@ inductive Move where
 
 structure Rules where
   table : CR.Table
-  abil : Nat → List GPat
+  abil : GO → List GPat
   eff : (Nat × Nat) → EffI
   cost : Nat → Cost
   sorc : Nat → Bool

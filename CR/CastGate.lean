@@ -35,6 +35,7 @@ structure CPerm where
   red      : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost reductions in force
   abG      : FC → GO → List Ab → List Ab := fun _ _ l => l    -- 613.1f layer 6: activated abilities
   mabG     : FC → GO → List MAb → List MAb := fun _ _ l => l  -- 613.1f layer 6: mana abilities
+  trigG    : FC → GO → List GPat → List GPat := fun _ _ l => l -- 613.1f layer 6: triggered abilities
 
 def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 
@@ -43,6 +44,7 @@ def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
   { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
+           abil := fun o => P.trigG s o (R.abil o),
            abG := fun o l => P.abG s o (R.abG o l), mabG := fun o l => P.mabG s o (R.mabG o l),
            cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
 
@@ -158,6 +160,15 @@ theorem lost_no_mana (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) 
 the object's ability list in force is the printed list after every grant/loss in force -/
 theorem granted_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
     (rulesAt R P s).abG o ((rulesAt R P s).ab o.p.name) = P.abG s o (R.abG o (R.ab o.p.name)) := rfl
+
+/-- THEOREM (layer 6, triggers): in state s an object's triggered abilities are its printed ones
+after every grant/loss in force; an object that lost them all triggers nothing (GAPS 257) -/
+theorem trig_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
+    (rulesAt R P s).abil o = P.trigG s o (R.abil o) := rfl
+
+theorem lost_no_trigger (R : Rules) (P : CPerm) (s : FC) (pre post : Game) (e : Event)
+    (hl : ∀ o l, P.trigG s o l = []) : fires (rulesAt R P s).abil pre post e = [] := by
+  simp [fires, rulesAt, hl]
 
 /-- THEOREM: no permissions and no prohibitions = the plain whole-game step, in the real phase -/
 theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
