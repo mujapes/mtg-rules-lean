@@ -211,6 +211,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .leave t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveBf_seats g t z h
   | .token p, g, he, h => create_seats g p he h
   | .first q z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
+  | .move t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveFirst_seats _ z g h
   | .tap t on, g, _, h => setTap_seats g t on h
   | .control t pl, g, he, h => by
       intro x hx
@@ -239,6 +240,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .leave t z, _ => by unfold EffI.mask; split <;> trivial
   | .token _, he => he
   | .first _ _, _ => trivial
+  | .move t z, _ => by unfold EffI.mask; split <;> trivial
   | .tap t on, _ => by unfold EffI.mask; split <;> trivial
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩

@@ -181,6 +181,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .leave t z, g, h => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_moveBf g t z h.2
   | .token p, g, _ => keeps_create g p
   | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first q z g
+  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_first (fun o => o.p.id == t) z g
   | .tap t on, g, _ => by
       unfold EffI.run setTap; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
@@ -265,6 +266,17 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       · exact h o ho hoz
       · cases hoz
   | .first q z, g, h => by
+      simp only [EffI.run]; split
+      · exact h
+      · rename_i hz
+        intro o ho hoz
+        unfold moveFirst at ho; split at ho
+        · exact h o ho hoz
+        · rename_i r hr
+          rcases firstTo_mem _ z g.fresh g.objs r hr o ho with ho | ho
+          · exact h o ho hoz
+          · exact absurd (ho.symm.trans hoz) hz
+  | .move t z, g, h => by
       simp only [EffI.run]; split
       · exact h
       · rename_i hz
@@ -950,6 +962,17 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
           rcases firstTo_mem _ z g.fresh g.objs r hr o ho with ho | ho
           · exact ⟨o, ho, rfl, hoz⟩
           · exact absurd (ho.symm.trans hoz) hz0
+  | .move t z, g => by
+      simp only [EffI.run]; split
+      · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      · rename_i hz0
+        intro o ho hoz
+        unfold moveFirst at ho; split at ho
+        · exact ⟨o, ho, rfl, hoz⟩
+        · rename_i r hr
+          rcases firstTo_mem _ z g.fresh g.objs r hr o ho with ho | ho
+          · exact ⟨o, ho, rfl, hoz⟩
+          · exact absurd (ho.symm.trans hoz) hz0
   | .tap t on, g => by
       simp only [EffI.run, setTap]; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
@@ -1596,6 +1619,7 @@ itself, so every invariant proven for effects holds for the replaced one too -/
 def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
   | .leave t z => .leave t (f t z)
   | .first q z => .first q (f 0 z)     -- mill/discard/search: card-independent replacement ("exile instead")
+  | .move t z => .move t (f t z)
   | .seq a b => .seq (a.replZ f) (b.replZ f)
   | .under e pl => .under (e.replZ f) pl
   | .bind e k => .bind (e.replZ f) (fun n => (k n).replZ f)
@@ -1610,6 +1634,7 @@ theorem replZ_leave (f : Nat → Zone → Zone) (g : Game) (t : Nat) (z : Zone) 
 theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .leave _ _ => rfl
   | .first _ _ => rfl
+  | .move _ _ => rfl
   | .seq a b => by simp [EffI.replZ, replZ_id a, replZ_id b]
   | .prims _ _ => rfl
   | .token _ => rfl

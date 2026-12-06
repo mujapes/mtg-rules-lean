@@ -115,4 +115,27 @@ theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) :
   obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 y hy' hyi hyz
   exact ⟨o', hrun ▸ ho', hz, hc⟩
 
+/-- "Return target card to the battlefield under pl's control". The card is named by its id, so
+608.2b masking (TargetMask) drops the move if the target became illegal. -/
+def reanimate (t pl : Nat) : EffI := .under (.move t .battlefield) pl
+
+/-- THEOREM: a reanimate target that is still around (not a spell on the stack) comes back
+onto the battlefield, as a new object, under pl's control -/
+theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t)
+    (hz : o.zone ≠ .stack) :
+    ∃ o' ∈ ((reanimate t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
+  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && o.p.id == t) x = true :=
+    ⟨o, ho, by simp [hi, hz]⟩
+  obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
+  have hy' : y ∈ ((EffI.move t .battlefield).run g).objs := by
+    simp only [EffI.run, if_neg (show Zone.battlefield ≠ Zone.stack by decide), moveFirst, hr]; exact hy
+  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g y hy' hyi hyz
+  exact ⟨o', ho', hz', hc⟩
+
+/-- THEOREM (608.2b): an illegal reanimate target is not moved; the effect acts on nothing -/
+theorem reanimate_illegal (tgt : List Tgt) (legal : Tgt → Bool) (t pl : Nat)
+    (ht : Tgt.obj t ∈ tgt) (hl : legal (.obj t) = false) (x : Tgt) :
+    ¬ (maskE tgt legal (reanimate t pl)).Acts x := by
+  simp [maskE, reanimate, EffI.mask, EffI.Acts, tmask, ht, hl]
+
 end CR.GameMain
