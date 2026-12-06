@@ -33,11 +33,11 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
     · unfold discStep; split
       · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
       · exact h
-    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
-        Gm.setPT (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pt
-          (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g =
-        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g
-      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
+    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.stepDone = false →
+        Gm.setPT (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.pt
+          (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g =
+        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g
+      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS) = c
       intro hd
       by_cases hc : c.ps.stepDone = true
       · simp [settleC, hc] at hd
@@ -53,6 +53,7 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
       · exact h
     · split; exact hcm _; exact h
     · exact h
+    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
 
 theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)

@@ -70,12 +70,24 @@ theorem cast_pt (cost sorc mp) (c : CS) (pl i : Nat) : (Gm.cast cost sorc mp c p
 
 theorem activate_pt (abil m) (c : CS) (pl src k : Nat) : (activate abil m c pl src k).ps.s.pt = c.ps.s.pt := by
   unfold activate
-  repeat (first | rfl | split)
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  rfl
 
 theorem activateMana_pt (mab paying) (c : CS) (pl src k : Nat) :
     (activateMana mab paying c pl src k).ps.s.pt = c.ps.s.pt := by
   unfold activateMana
-  repeat (first | rfl | split)
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  split; · rfl
+  rfl
 
 theorem move_pt (R : Rules) (m : Move) (c : CS) : (m.apply R c).ps.s.pt = c.ps.s.pt := by
   cases m with
@@ -166,6 +178,7 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
       · rfl
     · split; exact hcm _; rfl
     · rfl
+    · exact cmove_pt R X ctr cpy dest tgt legal _ _
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
 theorem fcrun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

@@ -161,6 +161,7 @@ inductive FIn where
   | land (i : Nat)   -- 305.1: the active player plays land card i
   | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
+  | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
 
@@ -441,6 +442,14 @@ theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioO
     exact ⟨this.1, this.2.1, R.table.hn⟩
   · exact h
 
+/-- 500.4: when a step or phase ends, unused mana empties from every pool -/
+def emptyPools (ps : List Mana) : List Mana := ps.map (fun _ => {})
+
+/-- 104.3a: player pl concedes: they lose the game (it takes effect at once, 104.3a; the
+usual leave-the-game handling of 800.4a follows like any loss) -/
+def concedeG (g : Game) (pl : Nat) : Game :=
+  { g with pls := g.pls.mapIdx (fun k p => if k = pl then { p with lost := true } else p) }
+
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
 def isCastEv : Event → Bool
   | .zone _ _ fr .stack => fr != .stack
@@ -461,6 +470,10 @@ there is no previous turn and the check never runs (the loop only calls it when 
 def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.DayNightPrev.DN :=
   if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
 
+theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (concedeG c.ps.s.g pl) c) ∧ Valid₆ (setGame (concedeG c.ps.s.g pl) c).ps.s :=
+  ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -472,7 +485,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     let f := advStepX R X a (fsOf s)
     -- 506.1: a new combat starts with no attackers, blocks or damage steps
     let cc0 := if f.pos.step = .beginCombat then { c := s.cc.c, prot := s.cc.prot } else s.cc
-    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps } },
+    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps, pools := emptyPools s.cc.c.pools } },
       drops := if f.pos.step = .untap then 0 else s.drops,
       casts := if f.pos.step = .untap then 0 else s.casts,
       dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn }       -- 305.2: the count starts over each turn
@@ -489,6 +502,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       else s
     | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
     | .discard _ => s                                                               -- only in cleanup (514.1)
+    | .concede pl =>                                                                  -- 104.3a
+      { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                       { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } }
 
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -508,8 +524,8 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     · exact discStep_ok R ctr cpy dest tgt legal X s i h
     · have e := entW_ok R X
         (if s.pos.step = .cleanup && s.again then s.pos else advanceG R.table.n s.cc.c.ps.s.g a s.pos) s.cc.c h.1 h.2.1
-      have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } ∧
-          Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS).ps.s := by
+      have e' : Inv { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } ∧
+          Valid₆ ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS).ps.s := by
         unfold advStepX; dsimp only; exact e
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
@@ -527,6 +543,11 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       · exact h
     · split; exact hcm _; exact h
     · exact h
+    · rename_i pl
+      have l := concedeC_ok s.cc.c pl h.1 h.2.1
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } l.1 l.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
 
 /-- THEOREM: whole games in the rules' turn order — real casting/activation, priority,
 resolution, and combat declared at its own steps (attackers 508, blockers 509, damage 510
@@ -583,7 +604,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
         split
         · exact h.2
         · exact advanceG_active_lt _ hn _ _ _ h.2
-      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps } := by
+      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } := by
         unfold advStepX; dsimp only; exact ⟨hp, hp, hn⟩
       exact ⟨settleC_prio R _ h1, by unfold advStepX; dsimp only; exact hp⟩
   · split
@@ -597,6 +618,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · exact h
     · split; exact hcm _; exact h
     · exact h
+    · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ h.1, h.2⟩
 
 /-- MAIN THEOREM (turn-order form): every state of a whole game run in the rules' turn order
 satisfies all invariants, including priority/active seats in range. -/
@@ -607,6 +629,26 @@ theorem fcrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
   | i :: is, s, h, hp => fcrun_all R ctr cpy dest tgt legal X a is _
       (fcstep_ok R ctr cpy dest tgt legal X a s i h) (fcstep_prio R ctr cpy dest tgt legal X a s i hp)
 
+
+/-- THEOREM (500.4): when a step or phase ends, every mana pool is empty as the next one begins
+(before anything happens in it) -/
+theorem pools_empty_on_step (ps : List Mana) : ∀ m ∈ emptyPools ps, m = {} := by
+  intro m hm; simp only [emptyPools, List.mem_map] at hm; obtain ⟨_, _, rfl⟩ := hm; rfl
+
+theorem emptyPools_length (ps : List Mana) : (emptyPools ps).length = ps.length := by
+  simp [emptyPools]
+
+/-- THEOREM (104.3a): a player who concedes has lost the game -/
+theorem concede_loses (g : Game) (pl : Nat) (h : pl < g.pls.length) :
+    ((concedeG g pl).pls[pl]?).any (fun x => x.lost) = true := by
+  simp [concedeG, h]
+
+/-- 104.3a: conceding changes no other player and no object -/
+theorem concede_others (g : Game) (pl k : Nat) (hk : k ≠ pl) :
+    (concedeG g pl).pls[k]? = g.pls[k]? ∧ (concedeG g pl).objs = g.objs := by
+  refine ⟨?_, rfl⟩
+  simp only [concedeG, List.getElem?_mapIdx]
+  cases g.pls[k]? <;> simp [hk]
 /-- THEOREM (514.1): while the active player has more cards in hand than their maximum hand
 size, no input ends the cleanup step: the turn position stays where it is -/
 theorem cleanup_holds (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
@@ -726,10 +768,10 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     · unfold discStep; split
       · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
       · exact h
-    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.stepDone = false →
-        Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.g = false ∧
-        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps }).ps.s.pend = []
-      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps } : CS) = c
+    · show (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.stepDone = false →
+        Gm.applies (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g = false ∧
+        (settleC R { s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.pend = []
+      generalize ({ s.cc.c with ps := (advStepX R X a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS) = c
       intro hd
       by_cases hc : c.ps.stepDone = true
       · simp [settleC, hc] at hd
@@ -745,6 +787,7 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · exact h
     · split; exact hcm _; exact h
     · exact h
+    · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —
