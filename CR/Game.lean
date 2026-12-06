@@ -121,6 +121,43 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 costs): computed alongside kw6 from the same effects. Designation grants carry no parameters -/
 def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars o.p.kwp (kwPEffsOf g o)
 
+/-- 702.16a/702.14a: THE quality-matching function. A quality code q (the parameter of a
+protection or landwalk instance) names a class of objects by their current characteristics:
+q % 8 = 0 everything (702.16j), 1 card type q/8 (Perm.hasType), 2 subtype q/8 (landwalk types,
+creature types), 3 controlled by player q/8 (702.16k), 4 named q/8. Colors: no color field on
+Perm yet (GAPS 137 residual). Every protection/landwalk check in the loop reads only this. -/
+def Qual.hits (q : Nat) (s : SB.Perm) : Bool :=
+  match q % 8 with
+  | 0 => true
+  | 1 => s.hasType (q / 8)
+  | 2 => s.subs.contains (q / 8)
+  | 3 => s.ctrl == q / 8
+  | 4 => s.name == q / 8
+  | _ => false
+
+/-- 702.16: o has protection (live layer 6, kwP6) from a quality that source s has -/
+def protFrom (g : Game) (o : GO) (s : SB.Perm) : Bool :=
+  (kwP6 g o).any fun v => v.1 == SB.Flag.protection && Qual.hits v.2 s
+
+/-- 702.14c: o has a landwalk (live, kwP6) whose land quality some land player dp controls on
+the battlefield has -/
+def walksVs (g : Game) (o : GO) (dp : Nat) : Bool :=
+  (kwP6 g o).any fun v => v.1 == SB.Flag.landwalk &&
+    g.objs.any fun l => l.zone == .battlefield && l.p.ctrl == dp && l.p.hasType SB.CT.land && Qual.hits v.2 l.p
+
+/-- 702.21a: ward costs of o now (one per ward instance in kwP6) -/
+def wardCosts (g : Game) (o : GO) : List Nat :=
+  ((kwP6 g o).filter fun v => v.1 == SB.Flag.ward).map (·.2)
+
+/-- the object with id i anywhere in the game -/
+def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i
+
+/-- 702.16d: damage from source id src to object id t is prevented by protection -/
+def protDmg (g : Game) (src t : Nat) : Bool :=
+  match objById g t, objById g src with
+  | some o, some s => protFrom g o s.p
+  | _, _ => false
+
 /-- 603.7b: a delayed trigger with a stated duration triggers each time -/
 def DT.lasting (d : DT) : Bool := !d.dur.isOnce
 

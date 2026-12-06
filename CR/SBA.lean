@@ -151,13 +151,19 @@ def Flag.lifelink : Nat := 20
 /-- 702.22 banding -/
 def Flag.banding : Nat := 21
 
+/-- 702.14 landwalk, 702.16 protection, 702.21 ward: keyword ids of parameterised instances
+(Perm.kwp first component; the parameter is a quality code, Game.Qual.hits, or the ward cost) -/
+def Flag.landwalk : Nat := 24
+def Flag.protection : Nat := 25
+def Flag.ward : Nat := 26
+
 /-- EVERY flag bit, in one place: a new flag is defined above AND added here; `Flag.distinct`
 then refuses to compile if two flags share a bit (the old wither/eotCre clash on 18) -/
 def Flag.all : List Nat :=
   [Flag.sick, Flag.vigil, Flag.haste, Flag.trample, Flag.deathtouch, Flag.firstStrike, Flag.doubleStrike,
    Flag.indestr, Flag.defender, Flag.flying, Flag.reach, Flag.shadow, Flag.horse, Flag.fear, Flag.intim,
    Flag.skulk, Flag.menace, Flag.unbl, Flag.eotCre, Flag.infect, Flag.lifelink, Flag.banding,
-   Flag.cantBlock, Flag.wither]
+   Flag.cantBlock, Flag.wither, Flag.landwalk, Flag.protection, Flag.ward]
 
 theorem Flag.distinct : Flag.all.Nodup := by decide
 /-- all fit the 32 keyword-counter bits (GameAbil.ctrEffs) -/

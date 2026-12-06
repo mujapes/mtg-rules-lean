@@ -21,6 +21,14 @@ structure FB where
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
   (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock).map (·.p.id)
 
+/-- 702.14c + 702.16e: may blocker b block attacker a, as far as the attacker's live (kwP6)
+landwalk and protection go: not if it walks a land quality b's controller has on the
+battlefield, not if it has protection from a quality b has. Gone objects: no restriction here -/
+def evOK (g : Game) (b a : Nat) : Bool :=
+  match objById g a, objById g b with
+  | some ao, some bo => !walksVs g ao bo.p.ctrl && !protFrom g ao bo.p
+  | _, _ => true
+
 /-- 509.1a candidate pairs -/
 def eligibleB (g : Game) (dp : Nat) (atk : List Nat) : List (Nat × Nat) :=
   (blockersOf g dp).flatMap fun b => atk.map fun a => (b, a)

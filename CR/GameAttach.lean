@@ -8,6 +8,7 @@ import CR.GameCombatStep
 `EffI.attach`, and the last step of an Aura spell resolving, GameValidStack.auraRes).
 * 303.4d an Aura can't enchant itself; 301.5c an Equipment can't equip itself (same check)
 * 301.5c an Equipment that's also a creature can't equip (reconfigure aside: GAPS)
+* 702.16c nothing attaches to a permanent with protection from it (live kwP6, Game.protFrom)
 * 303.4j/701.3b an attempt to attach where it can't legally go does nothing;
   attaching to what it is already attached to does nothing
 * 701.3c a real attach gives a new timestamp (the game counter value, 613.7e)
@@ -27,7 +28,7 @@ def attachF (g : Game) (t : Nat) (x : GO) : GO :=
 
 def attachG (g : Game) (a t : Nat) : Game :=
   match findBf g a, findBf g t with
-  | some o, some h => if attachLegal o h && o.p.attached != some t then onObj g a (attachF g t) else g
+  | some o, some h => if attachLegal o h && !protFrom g h o.p && o.p.attached != some t then onObj g a (attachF g t) else g
   | _, _ => g
 
 theorem attachG_cases (g : Game) (a t : Nat) : attachG g a t = g ∨ attachG g a t = onObj g a (attachF g t) := by
@@ -61,14 +62,14 @@ theorem attach_creature (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = som
 
 /-- 701.3a: a legal attach puts a onto t (the object a, on the battlefield, now names t) -/
 theorem attach_does (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
-    (hl : attachLegal o h = true) (hn : o.p.attached ≠ some t) :
+    (hl : attachLegal o h = true) (hp : protFrom g h o.p = false) (hn : o.p.attached ≠ some t) :
     ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.zone = .battlefield ∧ x.p.attached = some t := by
   have hm := List.mem_of_find?_eq_some ho
   have e1 := List.find?_some ho
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hn
-  simp only [attachG, ho, hh, hl, hn', Bool.and_self, ite_true, onObj, List.mem_map]
+  simp only [attachG, ho, hh, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
 
 end CR.Gm

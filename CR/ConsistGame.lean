@@ -26,25 +26,25 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.DeclGate
 
 /-- the perfected 509.1a, as a predicate: blocker creature b may block attacker a -/
 def may (s : FC) (b a : Nat) : Prop :=
-  a ∈ s.cc.atk ∧ ∃ d, blkDef s.cc a = some d ∧ b ∈ blockersOf s.cc.c.ps.s.g d
+  a ∈ s.cc.atk ∧ ∃ d, blkDef s.cc a = some d ∧ b ∈ blockersOf s.cc.c.ps.s.g d ∧ evOK s.cc.c.ps.s.g b a = true
 
 theorem mem_blkPairs (s : FC) (b a : Nat) : (b, a) ∈ blkPairs s ↔ may s b a := by
   unfold blkPairs may
-  simp only [List.mem_flatMap, Option.mem_toList, eligibleB, List.mem_map, List.mem_singleton]
+  simp only [List.mem_flatMap, Option.mem_toList, List.mem_filter, eligibleB, List.mem_map, List.mem_singleton]
   constructor
-  · rintro ⟨a', ha', d, hd, b', hb', a'', rfl, e⟩
+  · rintro ⟨a', ha', d, hd, ⟨b', hb', a'', rfl, e⟩, hev⟩
     cases e
-    exact ⟨ha', d, hd, hb'⟩
-  · rintro ⟨ha, d, hd, hb⟩
-    exact ⟨a, ha, d, hd, b, hb, a, rfl, rfl⟩
+    exact ⟨ha', d, hd, hb', hev⟩
+  · rintro ⟨ha, d, hd, hb, hev⟩
+    exact ⟨a, ha, d, hd, ⟨b, hb, a, rfl, rfl⟩, hev⟩
 
 /-- THEOREM (506.4c): an attacker whose planeswalker/battle is gone may still be blocked, by
 any untapped creature of the defending player declared for it -/
 theorem removed_may_be_blocked (s : FC) (a d b : Nat) (ha : a ∈ s.cc.atk)
     (hgone : defOf s.cc.c.ps.s.g s.cc.prot (s.cc.dfd a) = none) (hdecl : s.cc.ddef (s.cc.dfd a) = some d)
-    (hb : b ∈ blockersOf s.cc.c.ps.s.g d) : (b, a) ∈ blkPairs s := by
+    (hb : b ∈ blockersOf s.cc.c.ps.s.g d) (hev : evOK s.cc.c.ps.s.g b a = true) : (b, a) ∈ blkPairs s := by
   rw [mem_blkPairs]
-  exact ⟨ha, d, by simp [blkDef, hgone, hdecl], hb⟩
+  exact ⟨ha, d, by simp [blkDef, hgone, hdecl], hb, hev⟩
 
 /-- THEOREM (509.1a): while the attacker attacks a player/planeswalker/battle, the perfected
 rule names exactly the player behind it -/

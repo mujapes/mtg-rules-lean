@@ -1606,7 +1606,7 @@ def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
 /-- combat damage through replacement/prevention (614, 615); each event's replacements are
 chosen by its 616.1 chooser -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  (asg.filter fun a => dealers.contains a.1).foldl (fun h a => primR (X.pick (chooser g a)) (X.reps g) 0 h (toPrim a)) g
+  (asg.filter (dealsNow g dealers)).foldl (fun h a => primR (X.pick (chooser g a)) (X.reps g) 0 h (toPrim a)) g
 
 theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
     (primR pick rs src g q).objs.map zt = g.objs.map zt := by
@@ -1641,7 +1641,7 @@ theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)
 
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
-  have f := dmgFold_facts X c.ps.s.g (asg.filter fun a => ds.contains a.1) c.ps.s.g
+  have f := dmgFold_facts X c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) c.ps.s.g
   exact ⟨setGame_inv _ c h f.1 f.2.1 f.2.2, v6_of_back c.ps.s _ (keeps_of_map _ _ f.1.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where
@@ -1826,8 +1826,10 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   -- 509.1a/802.4: untapped creatures of the player defending against that attacker (the attacked
   -- player, planeswalker controller or battle protector), each blocking a declared attacker
   -- 702.22h: a creature blocking one member of a band blocks every member of it
+  -- 702.14c/702.16e: a declared block must also pass evOK (landwalk, protection; live kwP6);
+  -- the band extension (702.22h) is not a declaration, so the outer filter is 509.1a only
   | .block _ B, s => { s with blk := (Band.extend s.bands (B.filter fun b =>
-      ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b))).filter fun b =>
+      ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2)).filter fun b =>
       ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) }
   -- 702.22c/d: bands among the declared attackers, declared with them
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }

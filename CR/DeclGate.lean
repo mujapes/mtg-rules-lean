@@ -63,7 +63,7 @@ def atkCands (D : DRules) (s : FC) : List ADecl :=
 def blkPairs (s : FC) : BDecl :=
   s.cc.atk.flatMap fun a =>
     ((blkDef s.cc a).toList).flatMap fun d =>
-      eligibleB s.cc.c.ps.s.g d [a]
+      (eligibleB s.cc.c.ps.s.g d [a]).filter fun p => evOK s.cc.c.ps.s.g p.1 p.2
 
 def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
 

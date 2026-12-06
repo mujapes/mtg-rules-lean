@@ -37,14 +37,14 @@ still-legal target is a permanent it may legally enchant enters attached to it. 
 theorem aura_spell_enters_attached (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG)
     (hx : isSpell x = true) (h : Nat) (hf : ts.find? ok = some (.obj h)) (o hh : GO)
     (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true)
-    (hbh : findBf s.g h = some hh) (hl : attachLegal o hh = true) (hn : o.p.attached ≠ some h) :
+    (hbh : findBf s.g h = some hh) (hl : attachLegal o hh = true) (hp : protFrom s.g hh o.p = false) (hn : o.p.attached ≠ some h) :
     ∃ y ∈ (auraRes ts ok x s).g.objs, y.p.id = o.p.id ∧ y.zone = .battlefield ∧ y.p.attached = some h := by
   have hid : o.p.id = s.g.fresh - 1 := by
     have := List.find?_some ho; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1
   have hr : auraRes ts ok x s = { s with g := attachG s.g o.p.id h } := by
     simp [auraRes, hx, hf, ho, ha, attachT]
   rw [hr]
-  exact attach_does s.g o.p.id h o hh (hid ▸ ho) hbh hl hn
+  exact attach_does s.g o.p.id h o hh (hid ▸ ho) hbh hl hp hn
 
 /-- THEOREM (303.4d): attaching anything to itself does nothing, in every state -/
 theorem aura_not_itself (g : Game) (a : Nat) : (EffI.attach a a).run g = g := attach_self g a
@@ -441,7 +441,7 @@ theorem aura_put_stays (g : Game) (t h : Nat) (o hh : GO) (ho : findCard g t = s
 /-- THEOREM (301.5c exception, 702.151b): a reconfigure Equipment creature may be attached, and
 while attached it is not a creature -/
 theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some o) (hb : findBf g t = some hh)
-    (ha : o.p.aura = false) (hr : o.p.reconf = true) (hn : o.p.id ≠ hh.p.id) (hat : o.p.attached ≠ some t) :
+    (ha : o.p.aura = false) (hr : o.p.reconf = true) (hn : o.p.id ≠ hh.p.id) (hp : protFrom g hh o.p = false) (hat : o.p.attached ≠ some t) :
     ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.p.attached = some t ∧ x.p.creatureOrBattle = false := by
   have hl : attachLegal o hh = true := by simp [attachLegal, ha, hr, hn]
   have hm := List.mem_of_find?_eq_some ho
@@ -449,7 +449,7 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hat
-  simp only [attachG, ho, hb, hl, hn', Bool.and_self, ite_true, onObj, List.mem_map]
+  simp only [attachG, ho, hb, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
 

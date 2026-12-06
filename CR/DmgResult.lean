@@ -152,14 +152,14 @@ def srcOf (g : Game) (i : Nat) : SB.Perm :=
 /-- 510.2: every assignment's results, sources read once from the pre-damage game `g0` -/
 def damageStepR (tox : Nat → Nat) (kind : Nat → Kind) (g0 : Game) (dealers : List Nat)
     (asg : List (Nat × Tgt × Nat)) : Game :=
-  (asg.filter fun a => dealers.contains a.1).foldl
+  (asg.filter (dealsNow g0 dealers)).foldl
     (fun g a => let sp := srcOf g0 a.1; dealDmg sp sp.ctrl (tox a.1) true kind g a.2.1 a.2.2) g0
 
 /-- 510.4: a creature that doesn't deal damage in this step changes nothing -/
 theorem nondealerR (tox kind) (g : Game) (dealers : List Nat) (asg) (a : Nat × Tgt × Nat)
     (h : dealers.contains a.1 = false) :
     damageStepR tox kind g dealers (a :: asg) = damageStepR tox kind g dealers asg := by
-  simp only [damageStepR, List.filter_cons]; rw [if_neg (by simpa using h)]
+  simp only [damageStepR, List.filter_cons, dealsNow, h, Bool.false_and]; rfl
 
 /-- the source id only names the source in events: board and players don't depend on it -/
 theorem prim_src_state (s s' : Nat) (g : Game) (p : Prim) :
