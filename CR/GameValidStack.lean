@@ -1521,8 +1521,9 @@ theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c)
   | block dp B => exact ⟨h, h6⟩
   | protect _ _ => show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.protect _ _) s).c ∧ _; simp only [CMove.apply0]; split <;> exact ⟨h, h6⟩
   | attackAt ap as =>
-    exact tplayT_ok R ctr cpy dest tgt legal
+    have r := tplayT_ok R ctr cpy dest tgt legal
       [.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))] s.c h h6
+    simp only [CMove.apply0]; exact r
   | draw ap =>
     have f := drawC_facts X ap s.c.ps.s.g h.1
     have hw : WinOK (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s := by
