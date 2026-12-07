@@ -358,19 +358,56 @@ theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
   ⟨setGame_inv _ cc.c h rfl rfl rfl, v6_of_back cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
 
+/-- 603.3d: a triggered ability's targets (the controller's choice `tgt`) checked by the loop's
+target rule as it is put on the stack, source = its object -/
+def trigOK (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (g : Game) (w : Waiting (Nat × Nat)) : Bool :=
+  (tgt w.ab).all (legalG legal g w.ab.1)
+
 /-- 603.3d + 115.10: the becomes-target events of triggered abilities put on the stack since the
-last announcement (plog after ann), each with its controller -/
-def annEvs (tgt : (Nat × Nat) → List Tgt) (s : WG) : List Event :=
-  (s.plog.drop s.ann).flatMap fun w => (tgt w.ab).map (tgtEv w.ab w.ctrl)
+last announcement (plog after ann) whose targets are legal, each with its controller -/
+def annEvs (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List Event :=
+  (s.plog.drop s.ann).flatMap fun w => if trigOK tgt legal s.g w then (tgt w.ab).map (tgtEv w.ab w.ctrl) else []
 
-/-- announce them: the events join the game, and everything logged is now announced -/
-def annW (tgt : (Nat × Nat) → List Tgt) (cc : CC) : CC :=
-  let c := withEvs cc (annEvs tgt cc.c.ps.s)
-  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length } } } }
+/-- 603.3d: the newly logged triggers whose targets are not legal: removed from the stack -/
+def annBad (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List (Nat × Nat) :=
+  ((s.plog.drop s.ann).filter fun w => !trigOK tgt legal s.g w && !isSpell w.ab && !isWard w.ab).map (·.ab)
 
-theorem annW_ok (tgt) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
-    Inv (annW tgt cc).c ∧ Valid₆ (annW tgt cc).c.ps.s :=
-  withEvs_ok cc _ h h6
+def dropAll (st : List (Nat × Nat)) (bad : List (Nat × Nat)) : List (Nat × Nat) := bad.foldl List.erase st
+
+theorem dropAll_sub (bad : List (Nat × Nat)) : ∀ st y, y ∈ dropAll st bad → y ∈ st := by
+  induction bad with
+  | nil => intro st y h; exact h
+  | cons b bs ih => intro st y h; exact List.mem_of_mem_erase (ih _ y h)
+
+theorem dropAll_keep (bad : List (Nat × Nat)) (y : Nat × Nat) (hy : y ∉ bad) : ∀ st, y ∈ st → y ∈ dropAll st bad := by
+  induction bad with
+  | nil => intro st h; exact h
+  | cons b bs ih =>
+    intro st h
+    have hb : y ≠ b := fun e => hy (e ▸ List.mem_cons_self ..)
+    exact ih (fun m => hy (List.mem_cons_of_mem _ m)) _ ((List.mem_erase_of_ne hb).mpr h)
+
+/-- ward triggers (702.21a: they counter, they don't target) are never purged -/
+theorem ward_not_bad (tgt legal) (s : WG) (y : Nat × Nat) (hy : isWard y = true) : y ∉ annBad tgt legal s := by
+  intro hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
+  obtain ⟨w, ⟨_, _, hw⟩, e⟩ := hm; rw [e] at hw; rw [hw] at hy; cases hy
+
+/-- announce them: illegal ones leave the stack (603.3d), the events of the rest join the game,
+and everything logged is now announced -/
+def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc : CC) : CC :=
+  let c := withEvs cc (annEvs tgt legal cc.c.ps.s)
+  let st := dropAll c.c.ps.s.stack (annBad tgt legal cc.c.ps.s)
+  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length, stack := st } } } }
+
+theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by
+  have r := withEvs_ok cc (annEvs tgt legal cc.c.ps.s) h h6
+  have hnb : ∀ i, (i, 0) ∉ annBad tgt legal cc.c.ps.s := by
+    intro i hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
+    obtain ⟨w, ⟨_, ⟨_, hs⟩, _⟩, e⟩ := hm; rw [e] at hs; simp [isSpell] at hs
+  refine ⟨⟨r.1.1, ⟨fun y hy hs => r.1.2.1.1 y (dropAll_sub _ _ y hy) hs, r.1.2.1.2.1, r.1.2.1.2.2⟩, r.1.2.2⟩, ?_⟩
+  intro o ho hz
+  exact dropAll_keep _ _ (hnb _) _ (r.2 o ho hz)
 
 /-- one trigger round: collect what the events since `pre` triggered, then (117.5) SBAs and triggers -/
 def fcRound (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -386,13 +423,13 @@ theorem fcRound_ok (R ctr cpy dest tgt legal X ap) (pre cc : CC) (h : Inv cc.c) 
 what that triggers (ward) is collected and put on the stack in a second round -/
 def fcAgain (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (cc : CC) : CC :=
-  fcRound R ctr cpy dest tgt legal X ap cc (annW tgt cc)
+  fcRound R ctr cpy dest tgt legal X ap cc (annW tgt legal cc)
 
 /-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
   fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
-    (annW tgt (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc)))))
+    (annW tgt legal (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc)))))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/
@@ -427,7 +464,7 @@ theorem annLoop_ind (R ctr cpy dest tgt legal X ap) (P : CC → Prop)
 
 theorem fcAgain_ok (R ctr cpy dest tgt legal X ap) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (fcAgain R ctr cpy dest tgt legal X ap cc).c ∧ Valid₆ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s :=
-  have ra := annW_ok tgt cc h h6
+  have ra := annW_ok tgt legal cc h h6
   fcRound_ok R ctr cpy dest tgt legal X ap cc _ ra.1 ra.2
 
 /-- 117.5 on entering a step: if a player is about to get priority, SBAs and triggers first -/
@@ -763,6 +800,12 @@ def actBlocked (R : Rules) (s : FC) : Move → Bool
     | none => false
   | _ => false
 
+/-- 602.2b -> 601.2c: an activation whose chosen targets (tgt) fail the loop's target rule, source
+= the ability's object, is illegal (727: nothing happens) -/
+def actTgtBad (legal : Game → Tgt → Bool) (tgt : (Nat × Nat) → List Tgt) (g : Game) : Move → Bool
+  | .act _ src k _ => !(tgt (src, k)).all (legalG legal g src)
+  | _ => false
+
 /-- record an activation that happened (the stack grew) -/
 def recAct (s r : FC) : Move → List (Nat × Nat)
   | .act _ src k _ => if s.cc.c.ps.s.stack.length < r.cc.c.ps.s.stack.length then (src, k) :: s.acts else s.acts
@@ -789,7 +832,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 305.2: the count starts over each turn
   else match i with
     | .m mv =>
-      if actBlocked R s mv then s else                                                -- 602.5b
+      if actBlocked R s mv || actTgtBad legal (tgtC s tgt) s.cc.c.ps.s.g mv then s else                                                -- 602.5b
       let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
@@ -834,9 +877,9 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
   have hcm : ∀ (R' : Rules) tg' (m : CMove), FCOK { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } := fun R' tg' m =>
     have r := cmove_ok R' ctr cpy dest tg' legal X m s.cc h.1 h.2.1
     have rw := withEvs_ok _ (tgtEvs tg' m s.cc (m.apply R' ctr cpy dest tg' legal X s.cc)) r.1 r.2
-    have ra := annW_ok tg' _ rw.1 rw.2
+    have ra := annW_ok tg' legal _ rw.1 rw.2
     have r2 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active s.cc _ ra.1 ra.2
-    have ra2 := annW_ok tg' _ r2.1 r2.2
+    have ra2 := annW_ok tg' legal _ r2.1 r2.2
     have r3 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active _ _ ra2.1 ra2.2
     ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only

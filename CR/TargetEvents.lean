@@ -78,24 +78,25 @@ theorem tgtEvs_other (tgt) (m : CMove) (pre post : CC) (hm : putsTgt m = false) 
 
 /-- THEOREM (603.3d + 115.10): each triggered ability w logged since the last announcement gives,
 for each target t, exactly as many events as w's entry chose t, summed over the logged copies -/
-theorem annEvs_count (tgt) (s : WG) (y : Nat × Nat) (ctl : Nat) (t : Tgt) :
-    (annEvs tgt s).count (tgtEv y ctl t) =
-      ((s.plog.drop s.ann).map fun w => ((tgt w.ab).map (tgtEv w.ab w.ctrl)).count (tgtEv y ctl t)).sum := by
+theorem annEvs_count (tgt legal) (s : WG) (y : Nat × Nat) (ctl : Nat) (t : Tgt) :
+    (annEvs tgt legal s).count (tgtEv y ctl t) =
+      ((s.plog.drop s.ann).map fun w => (if trigOK tgt legal s.g w then (tgt w.ab).map (tgtEv w.ab w.ctrl) else []).count (tgtEv y ctl t)).sum := by
   unfold annEvs; rw [List.count_flatMap]; rfl
 
 /-- one logged trigger: exactly one event per time each target was chosen -/
-theorem annEvs_one (tgt) (s : WG) (w : Waiting (Nat × Nat)) (hl : s.plog.drop s.ann = [w]) (t : Tgt) :
-    (annEvs tgt s).count (tgtEv w.ab w.ctrl t) = (tgt w.ab).count t := by
-  rw [annEvs_count, hl]; simp [count_map_tgtEv]
+theorem annEvs_one (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hl : s.plog.drop s.ann = [w]) (t : Tgt)
+    (hok : trigOK tgt legal s.g w = true) :
+    (annEvs tgt legal s).count (tgtEv w.ab w.ctrl t) = (tgt w.ab).count t := by
+  rw [annEvs_count, hl]; simp [count_map_tgtEv, hok]
 
 /-- THEOREM: after announcing, nothing is left to announce (no trigger announces twice) -/
-theorem annW_done (tgt) (cc : CC) : annEvs tgt (annW tgt cc).c.ps.s = [] := by
+theorem annW_done (tgt legal) (cc : CC) : annEvs tgt legal (annW tgt legal cc).c.ps.s = [] := by
   simp [annEvs, annW, withEvs, setGame]
 
 /-- a trigger logged after the last announcement is announced: its object targets give events -/
-theorem annEvs_obj (tgt) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.plog.drop s.ann) (i : Nat)
-    (hi : Tgt.obj i ∈ tgt w.ab) : Event.target w.ab.1 i w.ctrl w.ab.2 ∈ annEvs tgt s :=
-  List.mem_flatMap.mpr ⟨w, hw, List.mem_map.mpr ⟨_, hi, rfl⟩⟩
+theorem annEvs_obj (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.plog.drop s.ann) (i : Nat)
+    (hi : Tgt.obj i ∈ tgt w.ab) (hok : trigOK tgt legal s.g w = true) : Event.target w.ab.1 i w.ctrl w.ab.2 ∈ annEvs tgt legal s :=
+  List.mem_flatMap.mpr ⟨w, hw, by rw [if_pos hok]; exact List.mem_map.mpr ⟨_, hi, rfl⟩⟩
 
 /-! ## the window puts every waiting ability on the stack -/
 
@@ -164,9 +165,10 @@ theorem window_logs (abil) (n a : Nat) (s : WG) :
   show (sbaFix (wsys abil).toSBASys s).plog ++ (sbaFix (wsys abil).toSBASys s).pend = _ ∧ _ = _
   exact ⟨by rw [this.1], this.2⟩
 
-theorem fcAgain_keeps (R ctr cpy dest tgt legal X ap) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s.stack) :
+theorem fcAgain_keeps (R ctr cpy dest tgt legal X ap) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s.stack)
+    (hb : y ∉ annBad tgt legal cc.c.ps.s) :
     y ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack :=
-  window_keeps R.abil _ _ _ y hy
+  window_keeps R.abil _ _ _ y (dropAll_keep _ y hb _ hy)
 
 /-! ## ward in real loop runs -/
 
@@ -184,7 +186,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     (hk : k ∈ wardCosts (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g o) :
     (o.p.id, wardKey (ecode x) k) ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.stack := by
   unfold fcAct
-  apply fcAgain_keeps
+  refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound
   rw [check_stack]
   apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode x) k)⟩
@@ -207,7 +209,8 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (pre c2 : CC) (w : Waiti
     (ht : Tgt.obj o.p.id ∈ tgt w.ab)
     (ho : o ∈ (fcRound R ctr cpy dest tgt legal X ap pre c2).c.ps.s.g.objs) (hb : onBf o = true)
     (hc : w.ctrl ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts (fcRound R ctr cpy dest tgt legal X ap pre c2).c.ps.s.g o) :
+    (hk : k ∈ wardCosts (fcRound R ctr cpy dest tgt legal X ap pre c2).c.ps.s.g o)
+    (hok : trigOK tgt legal (fcRound R ctr cpy dest tgt legal X ap pre c2).c.ps.s.g w = true) :
     (o.p.id, wardKey (ecode w.ab) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap pre c2)).c.ps.s.stack := by
   generalize hc3 : fcRound R ctr cpy dest tgt legal X ap pre c2 = c3 at *
   have hl : w ∈ c3.c.ps.s.plog.drop c3.c.ps.s.ann := by
@@ -217,7 +220,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (pre c2 : CC) (w : Waiti
     rw [e3, e.1, e.2]
     have : (trigC R.abil pre.c.ps.s.g c2).c.ps.s.ann = (trigC R.abil pre.c.ps.s.g c2).c.ps.s.plog.length := hann
     rw [this, List.drop_left]; exact hw
-  have he := annEvs_obj tgt c3.c.ps.s w hl o.p.id ht
+  have he := annEvs_obj tgt legal c3.c.ps.s w hl o.p.id ht hok
   unfold fcAgain fcRound
   rw [check_stack]
   apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode w.ab) k)⟩

@@ -42,7 +42,7 @@ theorem AR.after {a b c : WG} (h2 : AR b c) (h1 : AR a b) : AR a c := by
   exact ⟨Nat.le_trans r1.1 r2.1, r2.2⟩
 
 /-- annW: the count moves up to the log length -/
-theorem annW_ar (tgt) (cc : CC) : AR cc.c.ps.s (annW tgt cc).c.ps.s :=
+theorem annW_ar (tgt legal) (cc : CC) : AR cc.c.ps.s (annW tgt legal cc).c.ps.s :=
   ⟨List.prefix_refl _, fun h => ⟨h, Nat.le_refl _⟩⟩
 
 /-! ## the window, resolution, priority -/
@@ -224,7 +224,7 @@ theorem landC_ar (R : Rules) (c : CS) (pl i : Nat) : AR c.ps.s (landC R c pl i).
 theorem fcstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     AR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), AR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m => (cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _).after (AR.same rfl rfl)) ((cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _).after (AR.same rfl rfl)) (cmove_ar R' X ctr cpy dest tg' legal m s.cc))))))
+    fun R' tg' m => (cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) ((cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) (cmove_ar R' X ctr cpy dest tg' legal m s.cc))))))
   unfold fcstep; dsimp only
   split
   · split
@@ -295,7 +295,7 @@ theorem annFC_ar (R ctr cpy dest tgt legal X) (s : FC) :
   · ar_rfl
   · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (fun cc => AR s.cc.c.ps.s cc.c.ps.s)
-      (fun cc h => (cmove_ar _ X ctr cpy dest _ legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _).after (AR.same rfl rfl)) h)))
+      (fun cc h => (cmove_ar _ X ctr cpy dest _ legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) h)))
       annFuel s.cc (by ar_rfl)
 
 theorem lstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
@@ -353,10 +353,10 @@ theorem annLoop_cut (k : Nat) (cc : CC) (h : ¬ annDone (annLoop R ctr cpy dest 
   rw [this]; exact hd
 
 /-- the loop keeps what is on the stack -/
-theorem annLoop_keeps (k : Nat) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s.stack) :
+theorem annLoop_keeps (k : Nat) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s.stack) (hw : isWard y = true) :
     y ∈ (annLoop R ctr cpy dest tgt legal X ap k cc).c.ps.s.stack :=
   annLoop_ind R ctr cpy dest tgt legal X ap (fun c => y ∈ c.c.ps.s.stack)
-    (fun c h => fcAgain_keeps R ctr cpy dest tgt legal X ap c y h) k cc hy
+    (fun c h => fcAgain_keeps R ctr cpy dest tgt legal X ap c y h (ward_not_bad _ _ _ _ hw)) k cc hy
 
 /-- THEOREM (603.3d + 115.10 + 702.21a, any round): a triggered ability w logged but not yet
 announced, targeting a permanent o with ward k controlled by an opponent of w's controller:
@@ -364,9 +364,9 @@ the announce round puts the ward trigger naming w's entry on the stack -/
 theorem ward_on_announce (cc : CC) (w : Waiting (Nat × Nat)) (o : GO) (k : Nat)
     (hl : w ∈ cc.c.ps.s.plog.drop cc.c.ps.s.ann) (ht : Tgt.obj o.p.id ∈ tgt w.ab)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) :
+    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK tgt legal cc.c.ps.s.g w = true) :
     (o.p.id, wardKey (ecode w.ab) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack := by
-  have he := annEvs_obj tgt cc.c.ps.s w hl o.p.id ht
+  have he := annEvs_obj tgt legal cc.c.ps.s w hl o.p.id ht hok
   unfold fcAgain fcRound
   rw [check_stack]
   apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode w.ab) k)⟩
@@ -380,18 +380,19 @@ window logged w: ward from triggers is never late -/
 theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (o : GO) (k : Nat)
     (hl : w ∈ cc.c.ps.s.plog.drop cc.c.ps.s.ann) (ht : Tgt.obj o.p.id ∈ tgt w.ab)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) :
+    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK tgt legal cc.c.ps.s.g w = true) :
     (o.p.id, wardKey (ecode w.ab) k) ∈ (annLoop R ctr cpy dest tgt legal X ap (n + 1) cc).c.ps.s.stack := by
   have hnd : ¬ cc.c.ps.s.plog.length ≤ cc.c.ps.s.ann := by
     intro h; rw [List.drop_eq_nil_of_le h] at hl; cases hl
   rw [annLoop_succ, if_neg hnd]
   exact annLoop_keeps R ctr cpy dest tgt legal X ap n _ _
-    (ward_on_announce R ctr cpy dest tgt legal X ap cc w o k hl ht ho hb hc hk)
+    (ward_on_announce R ctr cpy dest tgt legal X ap cc w o k hl ht ho hb hc hk hok)
+    (by simp [isWard, wardKey, wardRaw]; omega)
 end loop
 
 /-- THEOREM (annW_done for the whole log): when everything logged has announced, nothing is
 left to announce -/
-theorem annDone_nil (tgt) (cc : CC) (h : annDone cc) : annEvs tgt cc.c.ps.s = [] := by
+theorem annDone_nil (tgt legal) (cc : CC) (h : annDone cc) : annEvs tgt legal cc.c.ps.s = [] := by
   simp [annEvs, List.drop_eq_nil_of_le h]
 
 /-- THEOREM (after every input and step entry): when the full game's step ends with a player
@@ -445,8 +446,8 @@ theorem lrun_all_announced (R ctr cpy dest tgt legal X a) (hE : ChainsEnd R ctr 
 theorem lrun_annW_done (R ctr cpy dest tgt legal X a) (hE : ChainsEnd R ctr cpy dest tgt legal X)
     (is : List FIn) (s : FC) (h : AnnOK s)
     (hd : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.stepDone = false) :
-    annEvs tgt (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s = [] :=
-  annDone_nil tgt _ (lrun_all_announced R ctr cpy dest tgt legal X a hE is s h hd)
+    annEvs tgt legal (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s = [] :=
+  annDone_nil tgt legal _ (lrun_all_announced R ctr cpy dest tgt legal X a hE is s h hd)
 
 /-- MAIN THEOREM (603.3d, whole games with players leaving, any inputs, any cards): the trigger
 log at the start is a prefix of the log at the end; the announcement count only goes up and stays

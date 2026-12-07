@@ -165,6 +165,13 @@ def wardCosts (g : Game) (o : GO) : List Nat :=
 def protPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=
   ((g.pls[pl]?).map (·.prot)).getD [] |>.any fun q => Qual.hits g q s
 
+/-- 702.11 player hexproof from a quality source s has (live, like Pl.prot) -/
+def hexPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=
+  ((g.pls[pl]?).map (·.hexq)).getD [] |>.any fun q => Qual.hits g q s
+
+/-- 702.18 player shroud -/
+def shroudPl (g : Game) (pl : Nat) : Bool := ((g.pls[pl]?).map (·.shroud)).getD false
+
 /-- 702.21a ward triggers as stack keys (object id, wardRaw sid k): the ward of an object for
 the targeting spell/ability sid with cost k. Ward keys are even (triggered) and above every card
 ability index (an object has fewer than wardN printed abilities; costs below wardN - 1); cost wardN - 1 marks "paid" -/

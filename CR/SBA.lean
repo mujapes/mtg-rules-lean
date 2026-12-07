@@ -26,6 +26,8 @@ structure Pl where
   drewEmpty : Bool
   lost : Bool
   prot : List Nat := []   -- 702.16 player protection: quality codes (Game.Qual.hits); 702.16d damage, 702.16b targets
+  hexq : List Nat := []   -- 702.11 player hexproof (from quality; 0 = plain): opponents' spells/abilities can't target
+  shroud : Bool := false  -- 702.18 player shroud: nothing can target the player
 deriving DecidableEq, Repr
 
 /-- 303.4a/702.5a: an enchant restriction beyond kind/types/subtypes, as a condition on the

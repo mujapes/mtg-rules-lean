@@ -31,7 +31,7 @@ def tgtGen (g : Game) (s : SB.Perm) : Tgt → Bool
   | .obj t => match objById g t with
     | some o => !protFrom g o s && !hasShroud g o && !(o.p.ctrl != s.ctrl && hexFrom g o s)
     | none => true
-  | .pl p => !protPl g p s
+  | .pl p => !protPl g p s && !shroudPl g p && !(p != s.ctrl && hexPl g p s)
 
 /-- the target rule the loop applies: card part `legal` AND the general part for source id src
 (the object anywhere in the game: last known information if it left, 113.7a) -/

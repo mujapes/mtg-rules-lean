@@ -86,7 +86,7 @@ theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
     exact (annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (fun cc => Gm.applies cc.c.ps.s.g = false ∧ cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls)
       (fun cc hc => ⟨(game_window_ready _ _ _ _).1,
-        (window_pls (rulesC s R).abil _ _ (trigC (rulesC s R).abil cc.c.ps.s.g (annW (tgtC s tgt) cc)).c.ps.s
+        (window_pls (rulesC s R).abil _ _ (trigC (rulesC s R).abil cc.c.ps.s.g (annW (tgtC s tgt) legal cc)).c.ps.s
           (noLoser_of_settled _ hc.1 : NoLoser cc.c.ps.s.g)).trans hc.2⟩)
       annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
 

@@ -30,6 +30,20 @@ theorem gen_hex (g : Game) (s : SB.Perm) (t : Nat) (o : GO) (ho : objById g t = 
 theorem gen_pl (g : Game) (s : SB.Perm) (p : Nat) (hp : protPl g p s = true) :
     tgtGen g s (.pl p) = false := by simp [tgtGen, hp]
 
+/-- 702.18 for players: a player with shroud can't be targeted -/
+theorem gen_pl_shroud (g : Game) (s : SB.Perm) (p : Nat) (hp : shroudPl g p = true) :
+    tgtGen g s (.pl p) = false := by simp [tgtGen, hp]
+
+/-- 702.11 for players: a player with hexproof (from a quality s has) can't be targeted by an
+opponent's spell or ability -/
+theorem gen_pl_hex (g : Game) (s : SB.Perm) (p : Nat) (hc : p ≠ s.ctrl) (hp : hexPl g p s = true) :
+    tgtGen g s (.pl p) = false := by simp [tgtGen, hp, hc]
+
+/-- 702.11b: a player's own spells and abilities can target them through hexproof -/
+theorem gen_pl_hex_own (g : Game) (s : SB.Perm) (p : Nat) (hc : p = s.ctrl)
+    (hp : protPl g p s = false) (hs : shroudPl g p = false) : tgtGen g s (.pl p) = true := by
+  subst hc; simp [tgtGen, hp, hs]
+
 /-- 702.11b: hexproof never stops its own controller's spells and abilities -/
 theorem gen_hex_own (g : Game) (s : SB.Perm) (t : Nat) (o : GO) (ho : objById g t = some o)
     (hc : o.p.ctrl = s.ctrl) (hp : protFrom g o s = false) (hs : hasShroud g o = false) :
@@ -46,12 +60,13 @@ theorem legalG_no_bad (legal) (g : Game) (src : Nat) (s : GO) (hs : objById g sr
     (t : Tgt) (h : legalG legal g src t = true) :
     (∀ tid o, t = .obj tid → objById g tid = some o →
       protFrom g o s.p = false ∧ hasShroud g o = false ∧ (o.p.ctrl ≠ s.p.ctrl → hexFrom g o s.p = false)) ∧
-    (∀ p, t = .pl p → protPl g p s.p = false) := by
+    (∀ p, t = .pl p → protPl g p s.p = false ∧ shroudPl g p = false ∧ (p ≠ s.p.ctrl → hexPl g p s.p = false)) := by
   have hg := (legalG_spec legal g src t s hs h).2
   refine ⟨fun tid o e ho => ?_, fun p e => ?_⟩
   · subst e; simp [tgtGen, ho] at hg
     exact ⟨hg.1.1, hg.1.2, fun hc => hg.2.resolve_left hc⟩
-  · subst e; simpa [tgtGen] using hg
+  · subst e; simp [tgtGen] at hg
+    exact ⟨hg.1.1, hg.1.2, fun hc => hg.2.resolve_left hc⟩
 
 /-! ## 601.2c: every choice of targets the loop accepts -/
 
@@ -139,13 +154,58 @@ theorem lrun_targets_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) 
     ∃ src o, objById g src = some o ∧ ∀ t ∈ e.2.2.2, legal g t = true ∧
       (∀ tid x, t = .obj tid → objById g tid = some x →
         protFrom g x o.p = false ∧ hasShroud g x = false ∧ (x.p.ctrl ≠ o.p.ctrl → hexFrom g x o.p = false)) ∧
-      (∀ p, t = .pl p → protPl g p o.p = false) := by
+      (∀ p, t = .pl p → protPl g p o.p = false ∧ shroudPl g p = false ∧ (p ≠ o.p.ctrl → hexPl g p o.p = false)) := by
   have ht : is.take (j + 1) = is.take j ++ [is[j]] := by
     rw [List.take_add_one, List.getElem?_eq_getElem hj]; rfl
   rw [ht] at he
   simp only [lrun, List.foldl_append, List.foldl_cons, List.foldl_nil] at he hn ⊢
   obtain ⟨src, o, ho, hl⟩ := lstep_newOK R ctr cpy dest tgt legal X a _ is[j] e he hn
   refine ⟨src, o, ho, fun t htm => ⟨(legalG_spec legal _ src t o ho (hl t htm)).1, legalG_no_bad legal _ src o ho t (hl t htm)⟩⟩
+
+/-! ## abilities: 602.2b (activation) and 603.3d (triggers) -/
+
+/-- THEOREM (602.2b -> 601.2c): an activation input whose chosen targets fail the loop's target
+rule (card part or protection/shroud/hexproof, source = the ability's object) changes nothing -/
+theorem act_bad_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
+    (hd : s.cc.c.ps.stepDone = false) (t : Tgt) (ht : t ∈ tgt (src, k))
+    (hk : k ≠ 0) (hb : legalG legal s.cc.c.ps.s.g src t = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs)) = s := by
+  have : actTgtBad legal (tgtC s tgt) s.cc.c.ps.s.g (.act pl src k cs) = true := by
+    simp only [actTgtBad, tgtC, hk, if_false, Bool.not_eq_true', List.all_eq_false]
+    exact ⟨t, ht, by simp [hb]⟩
+  simp [fcstep, hd, this]
+
+/-- THEOREM (whole games, activations): in ANY run, every activation the loop accepts has all its
+targets legal by the card rule and not protected/shrouded/hexproof against it at that moment:
+an input with such a target is a no-op of the flow step (gstep) -/
+theorem lrun_act_ok (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
+    (hd : s.cc.c.ps.stepDone = false) (hk : k ≠ 0) (ho : out s = false)
+    (hbad : ∃ t ∈ tgt (src, k), legalG legal s.cc.c.ps.s.g src t = false) :
+    gstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs)) = s := by
+  obtain ⟨t, ht, hb⟩ := hbad
+  unfold gstep; split
+  · rfl
+  · rw [if_neg (by simp [ho])]; exact act_bad_refused R ctr cpy dest tgt legal X a s pl src k cs hd t ht hk hb
+
+/-- THEOREM (603.3d): a triggered ability put on the stack with a target the loop's rule forbids
+announces nothing (no 115.10 events, so no ward) -/
+theorem trig_bad_silent (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hw : trigOK tgt legal s.g w = false) :
+    (if trigOK tgt legal s.g w then (tgt w.ab).map (tgtEv w.ab w.ctrl) else []) = [] := by simp [hw]
+
+/-- THEOREM (603.3d): and it is taken off the stack by the announcement (one copy per bad trigger) -/
+theorem trig_bad_removed (tgt legal) (cc : CC) :
+    (annW tgt legal cc).c.ps.s.stack = dropAll cc.c.ps.s.stack (annBad tgt legal cc.c.ps.s) := rfl
+
+theorem trig_bad_listed (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.plog.drop s.ann)
+    (hb : trigOK tgt legal s.g w = false) (hs : isSpell w.ab = false) (hwd : isWard w.ab = false) :
+    w.ab ∈ annBad tgt legal s := by
+  simp only [annBad, List.mem_map, List.mem_filter]
+  exact ⟨w, ⟨hw, by simp [hb, hs, hwd]⟩, rfl⟩
+
+/-- what a kept trigger satisfies: every target passed legalG when announced -/
+theorem trig_ok_targets (tgt legal) (g : Game) (w : Waiting (Nat × Nat)) (h : trigOK tgt legal g w = true) :
+    ∀ t ∈ tgt w.ab, legalG legal g w.ab.1 t = true := by
+  simpa [trigOK, List.all_eq_true] using h
 
 /-! ## 608.2b: the recheck at resolution -/
 

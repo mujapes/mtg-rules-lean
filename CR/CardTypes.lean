@@ -646,6 +646,6 @@ theorem instant_sorcery_stays (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id
 theorem act_limit (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (mv : Move)
     (hd : s.cc.c.ps.stepDone = false) (hb : actBlocked R s mv = true) :
     fcstep R ctr cpy dest tgt legal X a s (.m mv) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hb, ite_true]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hb, Bool.true_or, ite_true]
 
 end CR.CardTypes
