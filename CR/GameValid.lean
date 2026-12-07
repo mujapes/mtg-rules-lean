@@ -578,6 +578,33 @@ inductive Move where
   | mana (pl src k : Nat) (paying : Bool)
   | pass
 
+/-- 702.1b: a player named by a keyword parameter: a fixed seat, the controller of the keyword's
+object ("your"), or the payer -/
+inductive KPl where
+  | seat (n : Nat) | ctrl | payer
+
+/-- 702.1b: a keyword parameter given by a variable is an EXPRESSION over the game state, read
+(evaluated) every time it is needed, never stored as a number: constants, a player's life total,
+the number of battlefield permanents with a quality (Qual.hits), the keyword object's power /
+toughness, sums -/
+inductive KX where
+  | const (n : Nat) | life (p : KPl) | count (q : Nat) | pow | tough | add (a b : KX)
+
+def KPl.at (g : Game) (src pl : Nat) : KPl → Nat
+  | .seat n => n
+  | .ctrl => ((g.objs.find? fun o => o.p.id == src).map (·.p.ctrl)).getD 0
+  | .payer => pl
+
+/-- the value of a parameter expression in state g (src = the keyword's object, pl = the payer);
+negative quantities read as 0 (107.1b) -/
+def KX.eval (g : Game) (src pl : Nat) : KX → Nat
+  | .const n => n
+  | .life p => (match g.pls[p.at g src pl]? with | some q => q.life | none => 0).toNat
+  | .count q => (g.objs.filter fun o => o.zone == .battlefield && Qual.hits g q o.p).length
+  | .pow => ((g.objs.find? fun o => o.p.id == src).map (·.p.power)).getD 0
+  | .tough => ((g.objs.find? fun o => o.p.id == src).map (·.p.tough.toNat)).getD 0
+  | .add a b => a.eval g src pl + b.eval g src pl
+
 /-- 702.21a "Ward—[cost]", 118: one part of a ward cost; a cost is a list of parts, all paid
 (118.3, 601.2h all-or-nothing). Objects for discard/sacrifice are the payer's choice (Rules.wpick) -/
 inductive WPart where
@@ -585,6 +612,14 @@ inductive WPart where
   | life (n : Nat)      -- 119.4 pay N life
   | discard             -- 701.9 discard a card (any card in the payer's hand)
   | sac (q : Nat)       -- 701.21 sacrifice a permanent the payer controls with quality q (Qual.hits)
+  | manaX (e : KX)      -- 702.1b "ward {X}": X generic mana, X read when paid
+  | lifeX (e : KX)      -- 702.1b "ward—pay X life", X read when paid
+
+/-- 702.1b: the part as it stands NOW (variables evaluated in g); fixed parts unchanged -/
+def WPart.at (g : Game) (src pl : Nat) : WPart → WPart
+  | .manaX e => .mana ⟨{}, e.eval g src pl⟩
+  | .lifeX e => .life (e.eval g src pl)
+  | p => p
 
 structure Rules where
   table : CR.Table

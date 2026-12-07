@@ -1747,13 +1747,15 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
   | .sac q => match ids with
     | i :: r => if sacOK g pl q i then some (.leave i .graveyard, m, r) else none
     | [] => none
+  | .manaX _ => none   -- never reached: wpay evaluates (WPart.at) first
+  | .lifeX _ => none
 
 /-- pay the parts in order, each checked against the state the earlier parts left; any failure =
 nothing paid at all. Result: the game after the actions and the pool after the mana -/
-def wpay (pl : Nat) : List WPart → Game → Mana → List Nat → Option (Game × Mana)
+def wpay (pl src : Nat) : List WPart → Game → Mana → List Nat → Option (Game × Mana)
   | [], g, m, _ => some (g, m)
-  | p :: ps, g, m, ids => match wpstep pl g m ids p with
-    | some (e, m', r) => wpay pl ps (e.run g) m' r
+  | p :: ps, g, m, ids => match wpstep pl g m ids (p.at g src pl) with   -- 702.1b: X read now
+    | some (e, m', r) => wpay pl src ps (e.run g) m' r
     | none => none
 
 /-- a chain of payment effects from g to g' -/
@@ -1785,14 +1787,16 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
       simp only at h; by_cases hh : sacOK g pl q i = true
       · rw [if_pos hh] at h; cases h; exact Or.inr (Or.inr (Or.inr ⟨i, rfl⟩))
       · rw [if_neg hh] at h; cases h
+  | manaX _ => cases h
+  | lifeX _ => cases h
 
-theorem wpay_chain (pl : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
-    wpay pl ps g m ids = some (g', m') → PayChain pl g g'
+theorem wpay_chain (pl src : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
+    wpay pl src ps g m ids = some (g', m') → PayChain pl g g'
   | [], g, m, ids, g', m', h => by simp only [wpay, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.1]; exact .refl g
   | p :: ps, g, m, ids, g', m', h => by
     simp only [wpay] at h; split at h
     · rename_i e m1 r hs
-      exact .step e g g' (wpstep_payE pl g m ids p e m1 r hs) (wpay_chain pl ps _ m1 r g' m' h)
+      exact .step e g g' (wpstep_payE pl g m ids _ e m1 r hs) (wpay_chain pl src ps _ m1 r g' m' h)
     · cases h
 
 /-- property transport along a payment chain -/
@@ -1815,7 +1819,7 @@ def wardPay (R : Rules) (c : CS) : CS :=
   | x :: rest =>
     if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
       let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
-      match wpay pl (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
+      match wpay pl x.1 (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
       | some r =>
         { c with pools := c.pools.set pl r.2,
                  ps := { c.ps with s := { c.ps.s with g := tokGone r.1, stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } }
@@ -1842,7 +1846,7 @@ theorem wardPay_cases (R : Rules) (c : CS) : wardPay R c = c ∨
       dsimp only
       split
       · rename_i r hp
-        exact Or.inr ⟨x, rest, _, _, r.1, hst, hc.1.1.2, wpay_chain _ _ _ _ _ r.1 r.2 hp, rfl⟩
+        exact Or.inr ⟨x, rest, _, _, r.1, hst, hc.1.1.2, wpay_chain _ _ _ _ _ _ r.1 r.2 hp, rfl⟩
       · exact Or.inl rfl
     · exact Or.inl rfl
   · exact Or.inl rfl
