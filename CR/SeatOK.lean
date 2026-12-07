@@ -257,7 +257,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact hs
       · exact moveFirst_seats _ _ g hs
       · exact onObj_seats_attach _ _ _ (moveFirst_seats _ _ g hs)
-  | .typeC _ _ _ _ _ _ _, g, _, h => h
+  | .typeC _ _ _ _ _ _ _ _, g, _, h => h
   | .joinAtk _ _ _, g, _, h => h
   | .fromOut pl q z, g, he, h => by
       show Seats n (bringOut g pl q z)
@@ -311,7 +311,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .fromOut _ _ _, he => he
   | .control t pl, he => by unfold EffI.mask; split; exact he; trivial
   | .animate t, _ => by unfold EffI.mask; split <;> trivial
-  | .typeC _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial
+  | .typeC _ _ _ _ _ _ _ _, _ => by unfold EffI.mask; split <;> trivial
   | .joinAtk _ _ _, _ => by unfold EffI.mask; split <;> trivial
   | .book _ _, _ => trivial
   | .delay _ _ _ _ _, _ => trivial

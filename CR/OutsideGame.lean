@@ -117,7 +117,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .tap t on, g, _ => setTap_out g t on
   | .control t pl, g, _ => rfl
   | .animate t, g, _ => rfl
-  | .typeC _ _ _ _ _ _ _, g, _ => rfl
+  | .typeC _ _ _ _ _ _ _ _, g, _ => rfl
   | .fromOut _ _ _, g, h => absurd trivial h
   | .joinAtk _ _ _, g, _ => rfl
   | .desig t d on, g, _ => rfl
@@ -147,7 +147,7 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .tap t on, g => by rw [run_outside_eq (.tap t on) g (fun h => h)]; exact .refl _
   | .control t pl, g => by rw [run_outside_eq (.control t pl) g (fun h => h)]; exact .refl _
   | .animate t, g => by rw [run_outside_eq (.animate t) g (fun h => h)]; exact .refl _
-  | .typeC a b c d e f i, g => by rw [run_outside_eq (.typeC a b c d e f i) g (fun h => h)]; exact .refl _
+  | .typeC a b c d e f i j, g => by rw [run_outside_eq (.typeC a b c d e f i j) g (fun h => h)]; exact .refl _
   | .fromOut pl q z, g => bringOut_sub g pl q z
   | .joinAtk a b c, g => by rw [run_outside_eq (.joinAtk a b c) g (fun h => h)]; exact .refl _
   | .desig t d on, g => by rw [run_outside_eq (.desig t d on) g (fun h => h)]; exact .refl _

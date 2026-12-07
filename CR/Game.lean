@@ -82,7 +82,7 @@ structure Game where
   out : List (Nat × Bool) := []    -- 702.26 phased-out permanents (id, phased out directly?)
   down : List (Nat × (Int × Int) × Nat) := []  -- 708 face-down: (id, (P/T, keyword bits)) of its face-down profile
   pteffs : List (Nat × Int × Int × Bool) := []   -- 613.4b P/T-setting effects in timestamp order: (object id, power, toughness, until end of turn?)
-  teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?)
+  teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?, existing subtypes it removes first ("loses all other creature types", 701.72a ruling))
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
@@ -96,6 +96,7 @@ structure Game where
   drefs : List ((Nat × Nat) × Nat × Zone) := []
   outside : List GO := []   -- 400.11: cards outside the game (sideboard, Lessons, wish targets, companion; 400.11a), by owner (GO.owner), zone .outside
   ceffs : List (Nat × Bool × Nat × Bool) := []   -- 613.1e layer-5 colour effects in timestamp order: (object id, "becomes" (sets) vs "is also" (adds), colour bits, until end of turn?)
+  ctleffs : List (Nat × Nat × DDur) := []   -- 613.1b layer-2 control-changing effects in timestamp order: (object id, new controller, duration); EffI.control adds one
   kweffs : List KE := []   -- 613.1f layer-6 effects in the game, e.g. "loses all abilities" (until end of turn: removed by cleanup)   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
 
 def onBf (o : GO) : Bool := o.zone == .battlefield

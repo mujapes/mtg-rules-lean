@@ -49,9 +49,10 @@ structure TEff where
   id : Nat
   set : Bool
   v : TyV
+  drop : Nat → Bool := fun _ => false   -- subtypes removed first ("loses all other creature types")
 
 def applyT (e : TEff) (cur : TyV) : TyV :=
-  if e.set then e.v else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs ++ e.v.subs⟩
+  if e.set then e.v else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs.filter (fun x => !e.drop x) ++ e.v.subs⟩
 
 /-- printed types (Perm.tyP, else by name), 702.151b reconfigure, plus 702.122a crew's "becomes a creature until end of turn" (Flag.eotCre, set
 by EffI.animate and cleared at cleanup) so layer 4 never undoes a crew -/
@@ -88,7 +89,7 @@ def wgT (typeOf : Nat → Option Nat) (base : Nat → TyV) (ds : List TEff) (s :
 
 /-! ## type-changing effects created during the game (stored in Game.teffs) -/
 
-def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩⟩
+def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩, t.2.2.2.2.2.2⟩
 
 /-- layer 4 from printed types + the game's current type-changing effects -/
 def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base (g.teffs.map teOf) g o
@@ -98,19 +99,19 @@ theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable 
   intro g o; rfl
 
 /-- an effect that makes object i gain/become types from now on (611.2 lasting effect) -/
-def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool) (g : Game) : Game := { g with teffs := g.teffs ++ [t] }
+def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) (g : Game) : Game := { g with teffs := g.teffs ++ [t] }
 
 theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
 
 /-- 205.1a: a newly created "becomes a [type]" effect decides the object's types -/
 theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) :
-    tyG base (addTE (o.p.id, true, c, cr, sb, e) g) o = ⟨c, cr, sb⟩ := by
+    tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c, cr, sb⟩ := by
   simp [tyG, addTE, tyD, List.foldl_append, teOf, applyT]
 
 /-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
 Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
-theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool)) :
-    (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true)] } o).cre = true := by
+theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) :
+    (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o).cre = true := by
   simp [tyG, tyD, List.foldl_append, teOf, applyT]
 
 end CR.Gm

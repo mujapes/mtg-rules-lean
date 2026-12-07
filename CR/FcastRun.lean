@@ -79,7 +79,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .tap t on, g, _, x, hx => by rw [show ((EffI.tap t on).run g).fcast = g.fcast from setTap_fc g t on] at hx; exact .inl hx
   | .control t pl, g, _, x, hx => .inl hx
   | .animate t, g, _, x, hx => .inl hx
-  | .typeC _ _ _ _ _ _ _, g, _, x, hx => .inl hx
+  | .typeC _ _ _ _ _ _ _ _, g, _, x, hx => .inl hx
   | .fromOut pl q z, g, _, x, hx => by rw [show ((EffI.fromOut pl q z).run g).fcast = g.fcast from bringOut_fc g pl q z] at hx; exact .inl hx
   | .joinAtk _ _ _, g, _, x, hx => .inl hx
   | .desig t d on, g, _, x, hx => .inl hx
@@ -111,7 +111,7 @@ theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P
   | .tap _ _, _ => by simp only [EffI.mask]; split <;> trivial
   | .control _ _, _ => by simp only [EffI.mask]; split <;> trivial
   | .animate _, _ => by simp only [EffI.mask]; split <;> trivial
-  | .typeC _ _ _ _ _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .typeC _ _ _ _ _ _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
   | .fromOut _ _ _, _ => trivial
   | .joinAtk _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
   | .desig _ _ _, _ => by simp only [EffI.mask]; split <;> trivial

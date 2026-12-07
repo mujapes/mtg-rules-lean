@@ -248,7 +248,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
       simp only [Function.comp]; split <;> simp
   | .desig t d on, g, _ => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩))
   | .animate t, g, _ => keeps_of_map _ _ (onObj_ids g t animF animF_id)
-  | .typeC _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
+  | .typeC _ _ _ _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g, _ => keeps_of_map _ _ rfl
   | .fromOut pl q z, g, _ => by
       show Keeps g (bringOut g pl q z)
@@ -382,7 +382,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .desig t d on, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .animate t, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun x => by simp [zt, (animF_id x).2, (animF_keep x).2.2])) h
-  | .typeC _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
+  | .typeC _ _ _ _ _ _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .joinAtk _ _ _, g, h => valid5_of_zt _ _ rfl h
   | .fromOut pl q z, g, h => by
       show Valid₅ (bringOut g pl q z)
@@ -1228,7 +1228,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
   | .desig t d on, g => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩)).symm
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
-  | .typeC _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
+  | .typeC _ _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .joinAtk _ _ _, g => keeps_of_map _ _ rfl
   | .fromOut pl q z, g => by
       show Keeps (bringOut g pl q z) g
@@ -2388,7 +2388,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .control _ _ => rfl
   | .desig _ _ _ => rfl
   | .animate _ => rfl
-  | .typeC _ _ _ _ _ _ _ => rfl
+  | .typeC _ _ _ _ _ _ _ _ => rfl
   | .joinAtk _ _ _ => rfl
   | .fromOut _ _ _ => rfl
   | .book _ _ => rfl

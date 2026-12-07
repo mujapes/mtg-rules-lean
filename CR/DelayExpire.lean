@@ -77,7 +77,7 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
     simp only [EffI.mask, EffI.Acts, List.mem_flatMap, List.mem_filter] at h ⊢
     obtain ⟨p, ⟨hp, _⟩, ht⟩ := h; exact ⟨p, hp, ht⟩
   | .leave _ _, t, h | .move _ _, t, h | .tap _ _, t, h | .control _ _, t, h | .desig _ _ _, t, h | .animate _, t, h
-  | .typeC _ _ _ _ _ _ _, t, h | .joinAtk _ _ _, t, h | .attach _ _, t, h | .attachP _ _, t, h
+  | .typeC _ _ _ _ _ _ _ _, t, h | .joinAtk _ _ _, t, h | .attach _ _, t, h | .attachP _ _, t, h
   | .putOnto _ _, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .putOntoC _, t, h => by simp [EffI.mask, EffI.Acts] at h

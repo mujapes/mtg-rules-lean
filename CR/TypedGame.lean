@@ -29,11 +29,11 @@ namespace CR.TypedGame
 open CR CR.Gm
 
 /-- THEOREM (514.2): after cleanup no "until end of turn" type-changing effect is left -/
-theorem cleanup_ends_eot (g : Game) (t) (h : t ∈ (cleanupG g).teffs) : t.2.2.2.2.2 = false := by
+theorem cleanup_ends_eot (g : Game) (t) (h : t ∈ (cleanupG g).teffs) : t.2.2.2.2.2.1 = false := by
   simp only [cleanupG, List.mem_filter] at h; simpa using h.2
 
 /-- lasting type-changing effects survive cleanup -/
-theorem cleanup_keeps_lasting (g : Game) (t) (h : t ∈ g.teffs) (hl : t.2.2.2.2.2 = false) : t ∈ (cleanupG g).teffs := by
+theorem cleanup_keeps_lasting (g : Game) (t) (h : t ∈ g.teffs) (hl : t.2.2.2.2.2.1 = false) : t ∈ (cleanupG g).teffs := by
   simp only [cleanupG, List.mem_filter]; exact ⟨h, by simp [hl]⟩
 
 end CR.TypedGame

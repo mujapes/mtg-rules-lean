@@ -33,7 +33,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .control t pl => if ok t then .control t pl else .prims t []
   | .desig t d on => if ok t then .desig t d on else .prims t []
   | .animate t => if ok t then .animate t else .prims t []
-  | .typeC t st c cr sb e q => if ok t then .typeC t st c cr sb e q else .prims t []
+  | .typeC t st c cr sb e q dr => if ok t then .typeC t st c cr sb e q dr else .prims t []
   | .joinAtk t k n => if ok t then .joinAtk t k n else .prims t []
   | .book f hf => .book f hf
   | .delay s c k l p => .delay s c k l p
@@ -55,7 +55,7 @@ def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl
 /-- the effect acts on t directly (for `bind`: for some value of "that card") -/
 def EffI.Acts : EffI → Tgt → Prop
   | .prims _ ps, t => t ∈ ps.flatMap primTg
-  | .leave i _, t | .tap i _, t | .control i _, t | .desig i _ _, t | .animate i, t | .typeC i _ _ _ _ _ _, t | .joinAtk i _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
+  | .leave i _, t | .tap i _, t | .control i _, t | .desig i _ _, t | .animate i, t | .typeC i _ _ _ _ _ _ _, t | .joinAtk i _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
   | .attachP _ q, t => t = .pl q
   | .bottom _ _, _ | .token _, _ | .first _ _, _ | .delay _ _ _ _ _, _ | .book _ _, _ | .putOntoC _, _ | .fromOut _ _ _, _ => False
   | .under e _, t => e.Acts t
@@ -115,7 +115,7 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .animate t', t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
-  | .typeC t' _ _ _ _ _ _, t, h => by
+  | .typeC t' _ _ _ _ _ _ _, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .joinAtk t' _ _, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
@@ -173,7 +173,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | control t pl => simp [EffI.mask, hok]
   | desig t d on => simp [EffI.mask, hok]
   | animate t => simp [EffI.mask, hok]
-  | typeC t _ _ _ _ _ _ => simp [EffI.mask, hok]
+  | typeC t _ _ _ _ _ _ _ => simp [EffI.mask, hok]
   | joinAtk t _ _ => simp [EffI.mask, hok]
   | attach a t => simp [EffI.mask, hok]
   | attachP a q => simp [EffI.mask, hok]
@@ -222,7 +222,7 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | control t pl => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | desig t d on => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | animate t => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
-  | typeC t _ _ _ _ _ _ => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
+  | typeC t _ _ _ _ _ _ _ => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | joinAtk t _ _ => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | move t z => intro h; have := h (.obj t) (by simp [EffI.Acts]); simp [EffI.mask, tmask, this]
   | under e pl ih =>

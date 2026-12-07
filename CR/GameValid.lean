@@ -465,7 +465,7 @@ inductive EffI where
   | tap (t : Nat) (on : Bool)
   | control (t pl : Nat)                         -- gain control of a permanent
   | animate (t : Nat)                            -- 702.122a/611.2: "t becomes a creature until end of turn" (crew)
-  | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none)   -- 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
+  | typeC (t : Nat) (st : Bool) (c : Nat) (cr : Bool) (sb : List Nat) (eot : Bool) (pt : Option (Int × Int) := none) (drop : Nat → Bool := fun _ => false)   -- drop: subtypes it removes first; 611.2/613.1d (+613.4b base P/T, Game.pteffs): t becomes (st) / also is the given types (Game.teffs); eot: until end of turn (514.2)
   | fromOut (pl : Nat) (q : GO → Bool) (z : Zone)   -- 400.11b: pl puts a card they own with property q from outside the game into z (701.48a learn, wishes)
   | joinAtk (t : Nat) (k n : Nat)   -- 508.4: t is put onto the battlefield attacking (k 0 player n, 1 planeswalker n, 2 battle n); combat picks it up (GameValidStack.absorb)
   | desig (t : Nat) (d : SB.Desig) (on : Bool)   -- GAPS 134: permanent t becomes (on) / is no longer (off) designated d (701.15b, 701.37b, 701.60, ...)
@@ -512,9 +512,9 @@ def EffI.run : EffI → Game → Game
   | .first q z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g   -- 400.4a   -- never pulls a spell off the stack
   | .move t z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
-  | .control t pl, g => onObj g t (fun x => { x with p := gainCtl x.p pl })
-  | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
-  | .typeC t st c cr sb e q, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
+  | .control t pl, g => { onObj g t (fun x => { x with p := gainCtl x.p pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 613.1b: also a layer-2 record (611.2a: no stated end)
+  | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
+  | .typeC t st c cr sb e q dr, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e, dr)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .fromOut pl q z, g => bringOut g pl q z
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
   | .desig t d on, g => onObj g t (fun x => { x with p := desF d on x.p })
@@ -540,7 +540,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
   | .desig t d on, g, h => onObj_valid g t _ (fun x => ⟨desF_id d on x.p, rfl⟩) h
   | .animate t, g, h => onObj_valid g t _ animF_id h
-  | .typeC _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
+  | .typeC _ _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .joinAtk _ _ _, g, h => transfer g _ rfl rfl h
   | .fromOut pl q z, g, h => by
       show Valid12 (bringOut g pl q z)
