@@ -110,7 +110,7 @@ theorem while_ends (g : Game) (o : GO) (pre : List (Nat × Nat × DDur)) (pl : N
 
 /-- 613.1b: the layer-2 sync writes the live controller into every permanent -/
 theorem ctlO_ctrl (g : Game) (o : GO) (h : o.zone = .battlefield) : (ctlO g o).p.ctrl = ctlLive g o := by
-  simp [ctlO, h]
+  unfold ctlO; rw [if_pos (by simp [h])]; dsimp only; split <;> rfl
 
 /-! ## layer 4 -/
 

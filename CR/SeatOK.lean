@@ -777,7 +777,8 @@ theorem ctlLive_seat {n : Nat} (g : Game) (o : GO) (h : Seats n g) (ho : o.p.ctr
 theorem setCtl_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (setCtl g) := by
   intro o ho; obtain ⟨x, hx, rfl⟩ := GameLeaveAll.mem_setCtl ho
   unfold ctlO; split
-  · exact ⟨(h x hx).1, ctlLive_seat g x h (h x hx).2⟩
+  · have := ctlLive_seat g x h (h x hx).2
+    split <;> exact ⟨(h x hx).1, by simpa [SB.Perm.setF] using this⟩
   · exact h x hx
 
 theorem purgeFC_seats {n : Nat} (R : Rules) (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (purgeFC R s).cc.c.ps.s.g :=

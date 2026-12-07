@@ -471,7 +471,16 @@ theorem ctlW_sync (s : WG) (o : GO) (ho : o ∈ (ctlW s).g.objs) (hb : o.zone = 
     ∃ x ∈ s.g.objs, x.p.id = o.p.id ∧ o.p.ctrl = ctlLive s.g x := by
   obtain ⟨x, hx, rfl⟩ := mem_setCtl ho
   have hz : x.zone = .battlefield := by rw [← (ctlO_keep s.g x).2.1]; exact hb
-  exact ⟨x, hx, (ctlO_keep s.g x).1.symm, by simp [ctlO, hz]⟩
+  exact ⟨x, hx, (ctlO_keep s.g x).1.symm, CR.Assimilate.ctlO_ctrl s.g x hz⟩
+
+
+/-- 302.6 (GAPS 135 residual): a permanent whose controller changes in layer 2 is summoning sick
+(its new controller has not controlled it continuously since their most recent turn began) -/
+theorem ctl_change_sick (g : Game) (o : GO) (hb : o.zone = .battlefield) (hc : ctlLive g o ≠ o.p.ctrl) :
+    (ctlO g o).p.has SB.Flag.sick = true := by
+  unfold ctlO; rw [if_pos (by simp [hb])]; dsimp only
+  rw [if_neg (by simpa using hc)]
+  simp [SB.Perm.setF, SB.Perm.has, Nat.testBit_or]
 
 /-- whole games keep every lasting control record -/
 theorem lrun_ctl (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (e : Nat × Nat × DDur)

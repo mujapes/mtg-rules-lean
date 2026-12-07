@@ -124,7 +124,11 @@ def ctlLive (g : Game) (o : GO) : Nat :=
 
 /-- layer 2 written into a permanent (base remembered first) -/
 def ctlO (g : Game) (o : GO) : GO :=
-  if o.zone == .battlefield then { o with p := { o.p with bctl := some (baseCtl o), ctrl := ctlLive g o } } else o
+  if o.zone == .battlefield then
+    let p' : Perm := { o.p with bctl := some (baseCtl o), ctrl := ctlLive g o }
+    -- 302.6: a new controller has not controlled it continuously since its turn began
+    { o with p := if ctlLive g o == o.p.ctrl then p' else p'.setF SB.Flag.sick }
+  else o
 
 /-- recompute layer 2 for every permanent -/
 def setCtl (g : Game) : Game := { g with objs := g.objs.map (ctlO g) }
