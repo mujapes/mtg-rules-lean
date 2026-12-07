@@ -18,7 +18,7 @@ def primObj : Prim → Option Nat
 
 /-- the player an instruction acts on -/
 def primPl : Prim → Option Nat
-  | .dmgPl p _ | .life p _ => some p
+  | .dmgPl p _ _ | .life p _ => some p
   | _ => none
 
 def primOk (ok okP : Nat → Bool) (p : Prim) : Bool := (primObj p).all ok && (primPl p).all okP

@@ -1986,7 +1986,7 @@ def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
 /-- combat damage through replacement/prevention (614, 615); each event's replacements are
 chosen by its 616.1 chooser -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  (asg.filter (dealsNow g dealers)).foldl (fun h a => primR (X.pick (chooser g a)) (X.reps g) 0 h (toPrim a)) g
+  (asg.filter (dealsNow g dealers)).foldl (fun h a => primR (X.pick (chooser g a)) (X.reps g) a.1 h (toPrim a)) g
 
 theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
     (primR pick rs src g q).objs.map zt = g.objs.map zt := by
@@ -2008,13 +2008,13 @@ theorem runPrimsR_facts (pick) (rs : List (Rep Prim)) (src : Nat) : ∀ (ps : Li
     exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), ih.2.1.trans hf, ih.2.2.trans (primR_zt pick rs src g q)⟩
 
 theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)) (g : Game),
-    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
-    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).fresh = g.fresh ∧
-    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g).objs.map zt = g.objs.map zt
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) a.1 h (toPrim a)) g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) a.1 h (toPrim a)) g).fresh = g.fresh ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) a.1 h (toPrim a)) g).objs.map zt = g.objs.map zt
   | [], g => ⟨rfl, rfl, rfl⟩
   | a :: l, g => by
-    have ih := dmgFold_facts X g0 l (primR (X.pick (chooser g0 a)) (X.reps g0) 0 g (toPrim a))
-    have e := runPrimsR_facts (X.pick (chooser g0 a)) (X.reps g0) 0 [toPrim a] g
+    have ih := dmgFold_facts X g0 l (primR (X.pick (chooser g0 a)) (X.reps g0) a.1 g (toPrim a))
+    have e := runPrimsR_facts (X.pick (chooser g0 a)) (X.reps g0) a.1 [toPrim a] g
     simp only [runPrimsR, List.foldl_cons, List.foldl_nil] at e
     simp only [List.foldl_cons]
     exact ⟨ih.1.trans e.1, ih.2.1.trans e.2.1, ih.2.2.trans e.2.2⟩

@@ -13,7 +13,7 @@ namespace CR.Gm
 
 def toPrim : Nat × Tgt × Nat → Prim
   | (_, .obj t, n) => .dmg t n
-  | (_, .pl p, n) => .dmgPl p n
+  | (_, .pl p, n) => .dmgPl p n true
 
 /-- 510.4 + 702.16d: an assignment deals damage iff its source deals damage in this step and the
 target (object or player) has no protection from the source (live: Game.protDmg, protDmgPl) -/
@@ -32,10 +32,10 @@ theorem nondealer_ignored (g : Game) (dealers : List Nat) (asg : List (Nat × Tg
     damageStep g dealers (a :: asg) = damageStep g dealers asg := by
   simp only [damageStep, List.filter_cons, dealsNow, h, Bool.false_and]; rfl
 
-/-- 510.1a + 120.3a: an unblocked attacker's damage to a player is a life-loss event of
+/-- 510.1a + 120.3a: an unblocked attacker's damage to a player is a (legacy unsourced: src 0; the loop uses damageStepR with the real source) damage event plus a life-loss event of
 exactly its amount (nothing else happens to the player), unless the player has protection from it. -/
 theorem unblocked_hits_player (g : Game) (src p n : Nat) (hn : n ≠ 0) (hp : protDmgPl g src p = false) :
-    (damageStep g [src] [(src, .pl p, n)]).evs = g.evs ++ [.lifeChg p (-(n : Int))] := by
+    (damageStep g [src] [(src, .pl p, n)]).evs = g.evs ++ [.dmgPl 0 p n true, .lifeChg p (-(n : Int))] := by
   simp [damageStep, dealsNow, hp, runPrims, toPrim, prim, hn, setLife]
 
 /-- combat damage never moves or creates objects; deaths happen only in the SBA check after. -/

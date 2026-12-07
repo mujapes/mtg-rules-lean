@@ -185,7 +185,7 @@ theorem step_plain (tox kind) (g0 g : Game) (a : Nat × Tgt × Nat) (h : plainA 
     have : dealDmg (srcOf g0 src) (srcOf g0 src).ctrl (tox src) true kind g (.pl p) n = prim (srcOf g0 src).id g (.dmgPl p n) := by
       simp only [SB.Perm.has] at hi hl; simp at ht
       simp [dealDmg, results, hn, hi, hl, ht, applyRes]
-    rw [this]; exact prim_src_state _ _ _ _
+    rw [this]; simp only [toPrim, prim, hn, if_false]; simp
   | obj o =>
     rw [dealDmg_plain_creature _ _ _ _ _ g o n (hk o rfl) hw hi hd hl hn]; exact prim_src_state _ _ _ _
 

@@ -14,7 +14,7 @@ namespace CR.Gm
 
 inductive Prim where
   | dmg (tgt n : Nat)          -- object id
-  | dmgPl (pl n : Nat)
+  | dmgPl (pl n : Nat) (cmb : Bool := false)   -- cmb: combat damage (510.2)
   | plus (tgt n : Nat) | minus (tgt n : Nat)
   | life (pl : Nat) (d : Int)
   | poison (pl n : Nat)          -- 122.1/104.3d: pl gets n poison counters (702.70 poisonous, 702.164 toxic, 702.90 infect)
@@ -47,7 +47,7 @@ def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := hurt n o.p }) with
         evs := g.evs ++ [.dmgObj src t n] }
-  | .dmgPl pl n => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }
+  | .dmgPl pl n cmb => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with evs := g.evs ++ [.ctr t n] }
   | .minus t n => if n = 0 ∨ !present g t then g else

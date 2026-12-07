@@ -171,7 +171,7 @@ theorem runPrimsR_seats {n : Nat} (pick) (rs : List (Rep Prim)) (src : Nat) :
 
 theorem dmgFold_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
-      Seats n (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) 0 h (toPrim a)) g)
+      Seats n (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0) a.1 h (toPrim a)) g)
   | [], _, h => h
   | a :: l, g, h => by
     simp only [List.foldl_cons]

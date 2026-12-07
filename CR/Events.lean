@@ -30,6 +30,7 @@ inductive Event where
   | created (o : Nat)                         -- 111.1/701.7a: a token is created on the battlefield
   | cast    (sid name ctl : Nat)              -- 601.2i: spell `sid` (card `name`) cast by `ctl`
   | begin   (st ap : Nat)                     -- 603.2b: a step or phase begins (step code, active player)
+  | dmgPl   (src pl n : Nat) (cmb : Bool)                -- 120.3a/510.2: source src deals n damage to player pl (the life change follows)
 deriving DecidableEq, Repr
 
 def setLife (g : GS) (p : Nat) (d : Int) : GS :=
