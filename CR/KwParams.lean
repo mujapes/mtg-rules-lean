@@ -37,7 +37,7 @@ def grantKE (g : Game) (o s ts : Nat) (d : DDur) (k : Nat) : KE :=
 
 /-- 702.1c: o has every variant of keyword k that s has (timestamp ts, duration d) -/
 def grantFrom (o s ts : Nat) (d : DDur) (k : Nat) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [grantKE g o s ts d k] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [grantKE g o s ts d k] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
 theorem grantFrom_adds (o s ts : Nat) (d : DDur) (k : Nat) (g : Game) :
     grantKE g o s ts d k ∈ ((grantFrom o s ts d k).run g).kweffs := by

@@ -127,7 +127,7 @@ theorem topKind_hit (isLand : Nat → Bool) (mv : Nat → Nat) (N pl : Nat) (g :
 
 /-- the record effects (bookkeeping only) -/
 def recDisc (pl : Nat) : Nat → EffI := fun h =>
-  .book (fun g => { g with disc := g.disc ++ [(pl, h)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with disc := g.disc ++ [(pl, h)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
 abbrev grantFree (pl : Nat) : Nat → EffI := fun h => Dig.grantTo pl h (some .hand)
 
 abbrev backE (pl : Nat) : List Nat → List Nat → EffI := Dig.backE pl

@@ -277,7 +277,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       refine onObj_seats g t _ ?_ h x hx
       intro o ho
       refine ⟨ho.1, ?_⟩
-      show (gainCtl o.p pl).ctrl < n
+      show (gainCtl _ pl).ctrl < n
       unfold gainCtl; split
       · exact ho.2
       · exact he
@@ -759,8 +759,29 @@ theorem purgeFold_seats {n : Nat} : ∀ (l : List Nat) (s : WG), Seats n s.g →
 theorem purgeAll_seats {n : Nat} (s : WG) (h : Seats n s.g) : Seats n (purgeAll s).g :=
   purgeFold_seats _ s h
 
+/-- 613.1b layer 2 keeps every controller a seat: a new controller owns some object (ctlIn) -/
+theorem ctlIn_seat {n : Nat} {g : Game} {pl : Nat} (h : Seats n g) (hi : ctlIn g pl = true) : pl < n := by
+  simp only [ctlIn, List.any_eq_true, beq_iff_eq] at hi
+  obtain ⟨x, hx, rfl⟩ := hi; exact (h x hx).1
+
+theorem ctlLive_seat {n : Nat} (g : Game) (o : GO) (h : Seats n g) (ho : o.p.ctrl < n) : ctlLive g o < n := by
+  unfold ctlLive; split
+  · rename_i e he
+    have := List.mem_of_getLast? he
+    simp only [List.mem_filter, Bool.and_eq_true] at this
+    exact ctlIn_seat h this.2.2
+  · split
+    · exact ctlIn_seat h (by assumption)
+    · exact ho
+
+theorem setCtl_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (setCtl g) := by
+  intro o ho; obtain ⟨x, hx, rfl⟩ := GameLeaveAll.mem_setCtl ho
+  unfold ctlO; split
+  · exact ⟨(h x hx).1, ctlLive_seat g x h (h x hx).2⟩
+  · exact h x hx
+
 theorem purgeFC_seats {n : Nat} (R : Rules) (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (purgeFC R s).cc.c.ps.s.g :=
-  settleC_seats R (pcs s) (purgeAll_seats s.cc.c.ps.s h)
+  settleC_seats R (pcs s) (setCtl_seats _ (purgeAll_seats s.cc.c.ps.s h))
 
 theorem annFC_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal)
     (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s.g := by

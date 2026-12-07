@@ -74,8 +74,9 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : Settled s) :
   · rw [if_pos (by simpa [pcs] using hd)]; exact purgeAll_pls _
   · rw [if_neg (by simpa [pcs] using hd)]
     have hn := noLoser_of_settled _ (hs (by simpa using hd)).1
-    show (window (wsys R.abil) _ _ (purgeAll s.cc.c.ps.s)).g.pls = _
-    rw [window_pls _ _ _ _ (by rw [NoLoser, purgeAll_pls]; exact hn), purgeAll_pls]
+    show (window (wsys R.abil) _ _ (GameLeaveAll.ctlW (purgeAll s.cc.c.ps.s))).g.pls = _
+    rw [window_pls _ _ _ _ (by show NoLoser (setCtl (purgeAll s.cc.c.ps.s).g); rw [NoLoser]; show ∀ p ∈ (purgeAll s.cc.c.ps.s).g.pls, _; rw [purgeAll_pls]; exact hn)]
+    exact purgeAll_pls _
 
 /-- the announce rounds after a settled state leave every player record unchanged -/
 theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :

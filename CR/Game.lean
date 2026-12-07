@@ -101,6 +101,34 @@ structure Game where
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
+/-! ## 613.1b layer 2: control, read live from Game.ctleffs -/
+
+/-- 611.2: a duration still running in g (.eot ones are removed by cleanupG, 514.2) -/
+def DDur.on (g : Game) : DDur → Bool
+  | .while c => c g.objs g.pls
+  | _ => true
+
+/-- a player who is still in the game: owns some object (control can only go to such a player;
+own modelling guard, see HOLES-FILLED: it also keeps every controller a seat) -/
+def ctlIn (g : Game) (pl : Nat) : Bool := g.objs.any (fun x => x.owner == pl)
+
+/-- base controller: who put it onto the battlefield (110.2), before control effects -/
+def baseCtl (o : GO) : Nat := o.p.bctl.getD o.p.ctrl
+
+/-- 613.1b + 613.7: o's controller = the newest control effect on o that still runs (and names a
+player in the game), else its base controller -/
+def ctlLive (g : Game) (o : GO) : Nat :=
+  match (g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1)).getLast? with
+  | some e => e.2.1
+  | none => if ctlIn g (baseCtl o) then baseCtl o else o.p.ctrl
+
+/-- layer 2 written into a permanent (base remembered first) -/
+def ctlO (g : Game) (o : GO) : GO :=
+  if o.zone == .battlefield then { o with p := { o.p with bctl := some (baseCtl o), ctrl := ctlLive g o } } else o
+
+/-- recompute layer 2 for every permanent -/
+def setCtl (g : Game) : Game := { g with objs := g.objs.map (ctlO g) }
+
 /-- 611.2a/b: a layer-6 effect still applies: "for as long as" holds (eot ones are removed by cleanupG) -/
 def KE.alive (g : Game) (k : KE) : Bool :=
   match k.dur with

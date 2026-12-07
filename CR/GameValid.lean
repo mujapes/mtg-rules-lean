@@ -407,7 +407,7 @@ theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with 
 
 /-- an edit of bookkeeping only (effect lists, delayed triggers, choices, ...): cards, players and
 the id counter are untouched, so every invariant about the board holds by one frame argument -/
-def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside
+def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside ∧ (f g).ctleffs = g.ctleffs
 
 /-- 400.4a: object o may be moved to zone z (instants/sorceries never onto the battlefield).
 First conjunct so that for any other zone it reduces to `true && _` = `_`. -/
@@ -512,7 +512,7 @@ def EffI.run : EffI → Game → Game
   | .first q z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g   -- 400.4a   -- never pulls a spell off the stack
   | .move t z, g => if z = .stack ∨ z = .outside then g else moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
-  | .control t pl, g => { onObj g t (fun x => { x with p := gainCtl x.p pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 613.1b: also a layer-2 record (611.2a: no stated end)
+  | .control t pl, g => { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 613.1b: also a layer-2 record (611.2a: no stated end)
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
   | .typeC t st c cr sb e q dr, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e, dr)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .fromOut pl q z, g => bringOut g pl q z
@@ -537,7 +537,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact moveFirst_valid _ z g h
   | .tap t on, g, h => setTap_valid g t on h
-  | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) h
+  | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id _ pl, rfl⟩) h
   | .desig t d on, g, h => onObj_valid g t _ (fun x => ⟨desF_id d on x.p, rfl⟩) h
   | .animate t, g, h => onObj_valid g t _ animF_id h
   | .typeC _ _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h

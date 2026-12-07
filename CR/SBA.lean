@@ -101,6 +101,7 @@ structure Perm where
   tyP : Option (Nat × Bool × List Nat) := none   -- 613.1d base for layer 4: printed (or token-defining, 111.4) card types, creature?, subtypes; none = card data by name
   des : List Desig := []       -- GAPS 134: designations (not copiable, cleared on zone change)
   color : Nat := 0             -- 105.2/202.2 colour bits (Col.*): printed = mana cost symbols + colour indicator (printedColor); layer 5 changes via Game.ceffs
+  bctl : Option Nat := none    -- 613.1b/110.2: base controller (who put it onto the battlefield) under the layer-2 control effects; none = ctrl is the base
   kwp : List (Nat × Nat) := []  -- 702.1c, GAPS 137: parameterised keyword instances (keyword bit, parameter: landwalk type, protection quality, ward cost, ...), copiable like kw
 deriving DecidableEq, Repr
 
@@ -285,7 +286,7 @@ kind, untapped, unattached, summoning-sick, printed loyalty/defense (306.5b/310.
 from its old life end (an until-end-of-turn creature status, Flag.eotCre) -/
 @[simp] def Perm.reborn (p : Perm) : Perm :=
   ((({ p with damage := 0, dt := false, tapped := false, plus := 0, minus := 0, capped := 0, kwc := 0, lore := 0,
-                chapterPending := false, attached := none, attachedPl := none, des := [],
+                chapterPending := false, attached := none, attachedPl := none, des := [], bctl := none,
                 creatureOrBattle := p.creatureOrBattle && !p.kw.testBit Flag.eotCre } : Perm).clrF Flag.eotCre).setF Flag.sick).printed
 
 structure G where

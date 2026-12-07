@@ -23,7 +23,7 @@ def topK (stop : GO → Bool) (pl : Nat) (g : Game) : Nat :=
 
 /-- 608.2g: pl may cast object h now; z = where it goes if not cast (none = it stays) -/
 def grantTo (pl h : Nat) (z : Option Zone) : EffI :=
-  .book (fun g => { g with fcast := g.fcast ++ [(pl, h, z)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with fcast := g.fcast ++ [(pl, h, z)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
 /-- exiled cards back into the library (new ids collected), then to the bottom in random order -/
 def backE (pl : Nat) : List Nat → List Nat → EffI

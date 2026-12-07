@@ -177,7 +177,34 @@ theorem purge_stack (pl : Nat) (s : WG) (x : Nat × Nat) (hx : x ∈ (purge pl s
 
 /-! ## in the whole flow -/
 
-def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := purgeAll s.cc.c.ps.s } }
+/-- 613.1b: layer 2 committed: every permanent's controller recomputed from Game.ctleffs -/
+def ctlW (s : WG) : WG := { s with g := setCtl s.g }
+
+theorem ctlO_keep (g : Game) (o : GO) : (ctlO g o).p.id = o.p.id ∧ (ctlO g o).zone = o.zone ∧
+    (ctlO g o).token = o.token ∧ (ctlO g o).owner = o.owner := by
+  unfold ctlO; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem mem_setCtl {g : Game} {o : GO} (h : o ∈ (setCtl g).objs) : ∃ x ∈ g.objs, o = ctlO g x := by
+  simp only [setCtl, List.mem_map] at h; obtain ⟨x, hx, e⟩ := h; exact ⟨x, hx, e.symm⟩
+
+theorem setCtl_ids (g : Game) : (setCtl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  simp only [setCtl, List.map_map]; apply List.map_congr_left; intro o _
+  simp [(ctlO_keep g o).1, (ctlO_keep g o).2.1]
+
+theorem ctlW_ok (s : WG) (h : WOK s) : WOK (ctlW s) := by
+  obtain ⟨h12, ⟨h4, h5, hp⟩, ht, h6⟩ := h
+  refine ⟨GameValid.transfer s.g _ (setCtl_ids s.g) rfl h12, ⟨?_, ?_, hp⟩, ?_, ?_⟩
+  · intro x hx hs
+    obtain ⟨o, ho, hi, hz⟩ := h4 x hx hs
+    exact ⟨ctlO s.g o, List.mem_map_of_mem ho, by rw [(ctlO_keep _ _).1, hi], by rw [(ctlO_keep _ _).2.1, hz]⟩
+  · intro o ho; obtain ⟨x, hx, rfl⟩ := mem_setCtl ho
+    rw [(ctlO_keep _ _).2.1, (ctlO_keep _ _).2.2.1]; exact h5 x hx
+  · intro o ho; obtain ⟨x, hx, rfl⟩ := mem_setCtl ho
+    rw [(ctlO_keep _ _).2.1, (ctlO_keep _ _).2.2.1]; exact ht x hx
+  · intro o ho; obtain ⟨x, hx, rfl⟩ := mem_setCtl ho
+    rw [(ctlO_keep _ _).2.1, (ctlO_keep _ _).1]; exact h6 x hx
+
+def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
 
 def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := settleC R (pcs s) } }
 
@@ -245,8 +272,8 @@ def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
 theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (_hs : Settled s) :
     FCOK (purgeFC R s) ∧ FCPrio R.table.n (purgeFC R s) ∧ Settled (purgeFC R s) := by
   obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
-  have hw' := purgeAll_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩
-  have hok := settleC_ok R { s.cc.c with ps := { s.cc.c.ps with s := purgeAll s.cc.c.ps.s } }
+  have hw' := ctlW_ok _ (purgeAll_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩)
+  have hok := settleC_ok R { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
     ⟨hw'.1, hw'.2.1, hw'.2.2.1⟩ hw'.2.2.2
   refine ⟨⟨hok.1, hok.2, prune_ok _⟩, ⟨settleC_prio R _ hp.1, hp.2⟩, ?_⟩
   intro hd

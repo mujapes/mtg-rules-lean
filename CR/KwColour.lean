@@ -23,7 +23,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.KwLoop
 /-- 613.1e: a colour-changing effect on object t: "becomes" (st) or "is also" the colours `bits`,
 until end of turn if `eot`. Bookkeeping only: every whole-game theorem covers it -/
 def colorC (t : Nat) (st : Bool) (bits : Nat) (eot : Bool) : EffI :=
-  .book (fun g => { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
 theorem colorC_book (t st bits eot) (g : Game) :
     ((colorC t st bits eot).run g).objs = g.objs ∧ ((colorC t st bits eot).run g).ceffs = g.ceffs ++ [(t, st, bits, eot)] :=

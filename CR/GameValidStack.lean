@@ -1225,7 +1225,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .putOntoC t, g => putOnto_back g t (pickHost g t)
   | .control t pl, g => by
       apply keeps_of_map
-      exact (onObj_ids g t (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm
+      exact (onObj_ids g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) (fun x => ⟨gainCtl_id _ pl, rfl⟩)).symm
   | .desig t d on, g => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩)).symm
   | .animate t, g => keeps_of_map _ _ (onObj_ids g t animF animF_id).symm
   | .typeC _ _ _ _ _ _ _ _, g => keeps_of_map _ _ rfl

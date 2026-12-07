@@ -20,15 +20,9 @@ built only from core constructors.
 namespace CR.Assimilate
 open CR CR.Gm CR.GameValid CR.SB
 
-/-- 611.2: a duration still running in g (.eot ones are removed at cleanup) -/
-def DDur.on (g : Game) : DDur → Bool
-  | .while c => c g.objs g.pls
-  | _ => true
-
-/-- 613.1b + 613.7: layer 2 read from the game's control effects: the latest running one for o,
-else o's own controller -/
-def ctlL (g : Game) (o : GO) : Nat :=
-  ((g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2)).getLast?.map (·.2.1)).getD o.p.ctrl
+/-- 613.1b + 613.7: layer 2 = the loop's live reading Game.ctlLive (newest running control
+effect naming a player in the game, else the base controller) -/
+abbrev ctlL (g : Game) (o : GO) : Nat := ctlLive g o
 
 /-- the creature subtypes (by 205.3 typeOf) -/
 def creSub (typeOf : Nat → Option Nat) (st : Nat) : Bool := typeOf st == some CT.creature
@@ -67,33 +61,56 @@ theorem assim_records (typeOf borg src t pl) (g : Game) :
 
 theorem ctlL_last (g : Game) (o : GO) (pre post : List (Nat × Nat × DDur)) (pl : Nat) (d : DDur)
     (hc : g.ctleffs = pre ++ [(o.p.id, pl, d)] ++ post) (hd : DDur.on g d = true)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) : ctlL g o = pl := by
-  have : post.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2) = [] :=
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g pl = true) : ctlL g o = pl := by
+  have : post.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) = [] :=
     List.filter_eq_nil_iff.2 (fun e he => by simp [hp e he])
-  simp [ctlL, hc, List.filter_append, this, hd]
+  simp [ctlL, ctlLive, hc, List.filter_append, this, hd, hi]
 
 /-- THEOREM (701.72a + 611.2a): in EVERY later state whose control records extend these with
 effects on other objects only (o keeps its id = it stayed on the battlefield, 400.7), o is
 controlled by the assimilator -/
 theorem assim_controls (typeOf borg src pl) (g g' : Game) (o : GO) (post : List (Nat × Nat × DDur))
     (hc : g'.ctleffs = ((assim typeOf borg src o.p.id pl).run g).ctleffs ++ post)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) : ctlL g' o = pl := by
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) : ctlL g' o = pl := by
   rw [(assim_records typeOf borg src o.p.id pl g).1] at hc
-  exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp
+  exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp hi
 
 /-- THEOREM (613.7 timestamps): a later control effect on o overrides assimilate (or any
 earlier one) while its duration runs -/
-theorem later_control_wins (g : Game) (o : GO) (pl : Nat) (d : DDur) (hd : DDur.on { g with ctleffs := g.ctleffs ++ [(o.p.id, pl, d)] } d = true) :
+theorem later_control_wins (g : Game) (o : GO) (pl : Nat) (d : DDur) (hd : DDur.on { g with ctleffs := g.ctleffs ++ [(o.p.id, pl, d)] } d = true)
+    (hi : ctlIn g pl = true) :
     ctlL { g with ctleffs := g.ctleffs ++ [(o.p.id, pl, d)] } o = pl :=
-  ctlL_last _ o g.ctleffs [] pl d (by simp) hd (by simp)
+  ctlL_last _ o g.ctleffs [] pl d (by simp) hd (by simp) hi
 
 /-- THEOREM (613.7 via the core effect): a later `EffI.control` on o, e.g. after assimilate,
 decides o's controller -/
-theorem control_overrides (g : Game) (o : GO) (pl : Nat) : ctlL ((EffI.control o.p.id pl).run g) o = pl :=
-  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run]) rfl (by simp)
+theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true) :
+    ctlL ((EffI.control o.p.id pl).run g) o = pl :=
+  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run]) rfl (by simp) hi
 
-/-- cleanup (514.2) leaves control records alone (duration game never ends there) -/
-theorem cleanup_ctl (g : Game) : (cleanupG g).ctleffs = g.ctleffs := rfl
+/-- cleanup (514.2) ends only "until end of turn" control effects; duration game stays -/
+theorem cleanup_ctl (g : Game) : (cleanupG g).ctleffs = g.ctleffs.filter (fun c => !c.2.2.isEot) := rfl
+
+theorem cleanup_keeps_game (g : Game) (t pl : Nat) (h : (t, pl, DDur.game) ∈ g.ctleffs) :
+    (t, pl, DDur.game) ∈ (cleanupG g).ctleffs := by
+  rw [cleanup_ctl]; exact List.mem_filter.2 ⟨h, rfl⟩
+
+/-- 514.2: an until-end-of-turn control effect is gone after cleanup -/
+theorem cleanup_ends_eot (g : Game) (e) (h : e ∈ (cleanupG g).ctleffs) : e.2.2.isEot = false := by
+  rw [cleanup_ctl] at h; simpa using (List.mem_filter.1 h).2
+
+/-- 611.2b: a "for as long as" control effect whose condition fails is ignored by layer 2 -/
+theorem while_ends (g : Game) (o : GO) (pre : List (Nat × Nat × DDur)) (pl : Nat) (c : List GO → List Pl → Bool)
+    (hc : g.ctleffs = pre ++ [(o.p.id, pl, .while c)]) (hf : c g.objs g.pls = false) :
+    ctlLive g o = ctlLive { g with ctleffs := pre } o := by
+  have : g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) =
+      pre.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) := by
+    rw [hc]; simp [List.filter_append, DDur.on, hf]
+  unfold ctlLive; rw [this]; rfl
+
+/-- 613.1b: the layer-2 sync writes the live controller into every permanent -/
+theorem ctlO_ctrl (g : Game) (o : GO) (h : o.zone = .battlefield) : (ctlO g o).p.ctrl = ctlLive g o := by
+  simp [ctlO, h]
 
 /-! ## layer 4 -/
 
@@ -140,11 +157,12 @@ theorem cleanup_keeps_assim (typeOf borg t) (g : Game) (pre post : List _)
   · intro x hx; exact hp x ((List.mem_filter.1 hx).1)
 
 /-- THEOREM: right after assimilate, both facts hold -/
-theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) :
+theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO)
+    (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
-  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp),
+  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g).2]) (by simp)).1,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g).2]) (by simp)).2.1⟩
 

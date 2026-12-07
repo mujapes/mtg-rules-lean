@@ -121,7 +121,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .fromOut _ _ _, g, h => absurd trivial h
   | .joinAtk _ _ _, g, _ => rfl
   | .desig t d on, g, _ => rfl
-  | .book f hf, g, _ => (hf g).2.2.2
+  | .book f hf, g, _ => (hf g).2.2.2.1
   | .delay _ _ _ _ _, g, _ => rfl
   | .attach a t, g, _ => attachG_out g a t
   | .attachP a q, g, _ => attachPG_out g a q
