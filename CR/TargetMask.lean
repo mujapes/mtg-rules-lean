@@ -45,6 +45,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .under e pl => .under (e.mask ok okP) pl
   | .bind e k => .bind (e.mask ok okP) (fun n => (k n).mask ok okP)
   | .seq a b => .seq (a.mask ok okP) (b.mask ok okP)
+  | .choose pl k imp d n f o => .choose pl k imp d n f (fun i => (o i).mask ok okP)
 
 
 /-- every object or player an effect acts on directly -/
@@ -59,6 +60,7 @@ def EffI.Acts : EffI → Tgt → Prop
   | .under e _, t => e.Acts t
   | .seq a b, t => a.Acts t ∨ b.Acts t
   | .bind e k, t => e.Acts t ∨ ∃ n, (k n).Acts t
+  | .choose _ _ _ _ _ _ o, t => ∃ i, (o i).Acts t
 
 /-- the legality mask at resolution: a non-target is always fine, a target must still be legal -/
 def tmask (tgt : List Tgt) (legal : Tgt → Bool) (t : Tgt) : Bool := !tgt.contains t || legal t
@@ -136,6 +138,9 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
     rcases h with h | ⟨n, h⟩
     · exact mask_acts ok okP e t h
     · exact mask_acts ok okP (k n) t h
+  | .choose _ _ _ _ _ _ o, t, h => by
+    simp only [EffI.mask, EffI.Acts] at h
+    obtain ⟨i, h⟩ := h; exact mask_acts ok okP (o i) t h
 
 /-- THEOREM (608.2b): no instruction acts on a target, object or player, that has become illegal -/
 theorem no_illegal_target (tgt : List Tgt) (legal : Tgt → Bool) (e : EffI) (t : Tgt)
@@ -177,6 +182,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | under e pl ih => simp [EffI.mask, ih]
   | seq a b iha ihb => simp [EffI.mask, iha, ihb]
   | bind e k ihe ihk => simp only [EffI.mask, ihe]; congr 1; funext n; exact ihk n
+  | choose pl k imp d n f o ih => simp only [EffI.mask]; congr 1; funext i; exact ih i
 
 /-- THEOREM: objects and players that were never targets are untouched by masking -/
 theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
@@ -229,5 +235,10 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
     rw [ihe (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inl ht))]
     congr 1; funext n
     exact ihk n (fun t ht => h t (by simp only [EffI.Acts]; exact Or.inr ⟨n, ht⟩))
+  | choose pl k imp d n f o ih =>
+    intro h
+    simp only [EffI.mask]
+    congr 1; funext i
+    exact ih i (fun t ht => h t (by simp only [EffI.Acts]; exact ⟨i, ht⟩))
 
 end CR.GameValid

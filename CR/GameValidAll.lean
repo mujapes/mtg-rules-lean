@@ -168,7 +168,7 @@ inductive FIn where
   | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
-  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (tc : List (Nat × List Tgt) := [])   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once; 603.3d: and chooses targets for their triggers by log index
+  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (tc : List (Nat × List Tgt) := []) (ch : List (Nat × Nat) := [])   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once; 603.3d: and chooses targets for their triggers by log index
   | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
   | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
@@ -802,13 +802,14 @@ def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.
   if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
 
 /-- 603.3b: pl's ordering choice; only abilities whose source pl controls are affected -/
-def setOrd (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) : Game :=
-  { g with tord := fun k => match rk.lookup k with
+def setOrd (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat) := []) : Game :=
+  { g with tord := (fun k => match rk.lookup k with
       | some r => if g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) then r else g.tord k
-      | none => g.tord k }
+      | none => g.tord k),
+           picks := fun q => if q.1 = pl then ((ch.lookup q.2).getD (g.picks q)) else g.picks q }   -- 608.2d: pl's picks for choices (own only)
 
-theorem ordC_ok (c : CS) (pl : Nat) (rk) (h : Inv c) (h6 : Valid₆ c.ps.s) :
-    Inv (setGame (setOrd c.ps.s.g pl rk) c) ∧ Valid₆ (setGame (setOrd c.ps.s.g pl rk) c).ps.s :=
+theorem ordC_ok (c : CS) (pl : Nat) (rk) (ch : List (Nat × Nat)) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (setOrd c.ps.s.g pl rk ch) c) ∧ Valid₆ (setGame (setOrd c.ps.s.g pl rk ch) c).ps.s :=
   ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
 
 theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -896,9 +897,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .concede pl =>                                                                  -- 104.3a
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } }
-    | .order pl rk tc =>                                                             -- 603.3b, 603.3d
+    | .order pl rk tc ch =>                                                          -- 603.3b, 603.3d, 608.2d
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c) pl tc } }
+                       { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc } }
     | .castC i md x tg alt adds dv =>                                                -- 601.2
       match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
       | none => s
@@ -978,10 +979,10 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
         { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
-    · rename_i pl rk tc
-      have l := ordC_ok s.cc.c pl rk h.1 h.2.1
+    · rename_i pl rk tc ch
+      have l := ordC_ok s.cc.c pl rk ch h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c) pl tc } l.1 l.2
+        { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · split
       · exact h

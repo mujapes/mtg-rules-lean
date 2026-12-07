@@ -478,7 +478,15 @@ inductive EffI where
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
+  | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
 
+
+/-- 608.2d: the option pl's choice k selects in g: their pick (Game.picks, a loop input) if it
+is in range and possible now (or impossibility is allowed, 701.55b); otherwise the first
+possible option; d if none is possible -/
+def pickC (g : Game) (pl k : Nat) (imp : Bool) (d n : Nat) (f : Game → Nat → Bool) : Nat :=
+  if g.picks (pl, k) < n && (imp || f g (g.picks (pl, k))) then g.picks (pl, k)
+  else ((List.range n).find? (f g)).getD d
 
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
@@ -502,6 +510,7 @@ def EffI.run : EffI → Game → Game
   | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
+  | .choose pl k imp d n f o, g => (o (pickC g pl k imp d n f)).run g
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
@@ -557,6 +566,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
+  | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h
 
 /-- any card-effect table written in the effect language -/
 def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }

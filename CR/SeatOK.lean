@@ -228,6 +228,7 @@ def _root_.CR.GameValid.EffI.seatOK (n : Nat) : EffI → Prop
   | .under e pl => e.seatOK n ∧ pl < n
   | .bind e k => e.seatOK n ∧ ∀ m, (k m).seatOK n
   | .seq a b => a.seatOK n ∧ b.seatOK n
+  | .choose _ _ _ _ _ _ o => ∀ i, (o i).seatOK n
   | _ => True
 
 theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Seats n g → Seats n (e.run g)
@@ -291,6 +292,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact he.2
   | .bind e k, g, he, h => EffI.run_seats (k g.fresh) _ (he.2 _) (EffI.run_seats e g he.1 h)
   | .seq a b, g, he, h => EffI.run_seats b _ he.2 (EffI.run_seats a g he.1 h)
+  | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
 
 /-- 608.2b masking only drops instructions -/
 theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.seatOK n → (e.mask ok okP).seatOK n
@@ -315,6 +317,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
+  | .choose _ _ _ _ _ _ o, he => fun i => EffI.mask_seatOK ok okP (o i) (he i)
 
 /-! ## the SBA/trigger window, resolution, priority -/
 

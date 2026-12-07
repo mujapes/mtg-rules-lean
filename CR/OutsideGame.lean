@@ -69,6 +69,7 @@ def BringsIn : EffI → Prop
   | .under e _ => BringsIn e
   | .bind e k => BringsIn e ∨ ∃ n, BringsIn (k n)
   | .seq a b => BringsIn a ∨ BringsIn b
+  | .choose _ _ _ _ _ _ o => ∃ i, BringsIn (o i)
   | _ => False
 
 theorem prim_out (src : Nat) (g : Game) (p : Prim) : (prim src g p).outside = g.outside := by
@@ -133,6 +134,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .seq a b, g, h => by
       show (b.run (a.run g)).outside = _
       rw [run_outside_eq b _ (fun h' => h (.inr h')), run_outside_eq a g (fun h' => h (.inl h'))]
+  | .choose pl k imp d n f o, g, h => run_outside_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
 
 /-- 400.11c (no effect adds or alters a card outside the game; at most it takes cards out) -/
 theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g.outside
@@ -157,6 +159,7 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .under e pl, g => run_outside_sub e g
   | .bind e k, g => (run_outside_sub (k g.fresh) (e.run g)).trans (run_outside_sub e g)
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
+  | .choose pl k imp d n f o, g => run_outside_sub (o (pickC g pl k imp d n f)) g
 
 /-- 400.7 + 400.11b: a card brought in from outside the game is a new object: its id is the old
 counter, which no object of a valid game had; it enters zone z owned and controlled by pl (never
