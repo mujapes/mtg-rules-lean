@@ -147,7 +147,7 @@ theorem tapAll_seats {n : Nat} (g : Game) (cs : List Nat) (h : Seats n g) : Seat
   | cons i is ih => exact ih _ (setTap_seats _ _ _ h)
 
 theorem prim_seats {n : Nat} (src : Nat) (g : Game) (q : Prim) (h : Seats n g) : Seats n (prim src g q) := by
-  cases q <;> simp only [prim] <;> split <;>
+  cases q <;> simp only [prim] <;> (try split) <;>
     first
     | exact h
     | (intro x hx; exact onObj_seats g _ _ (by exact keepF _ (fun _ => ⟨rfl, rfl⟩)) h x hx)

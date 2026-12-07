@@ -73,7 +73,7 @@ def BringsIn : EffI → Prop
   | _ => False
 
 theorem prim_out (src : Nat) (g : Game) (p : Prim) : (prim src g p).outside = g.outside := by
-  cases p <;> simp only [prim] <;> split <;> rfl
+  cases p <;> simp only [prim] <;> (try split) <;> first | rfl | simp
 
 theorem runPrims_out (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).outside = g.outside
   | [], _ => rfl

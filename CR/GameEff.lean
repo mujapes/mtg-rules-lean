@@ -17,6 +17,7 @@ inductive Prim where
   | dmgPl (pl n : Nat)
   | plus (tgt n : Nat) | minus (tgt n : Nat)
   | life (pl : Nat) (d : Int)
+  | poison (pl n : Nat)          -- 122.1/104.3d: pl gets n poison counters (702.70 poisonous, 702.164 toxic, 702.90 infect)
 deriving Repr
 
 def onObj (g : Game) (i : Nat) (f : GO → GO) : Game :=
@@ -52,6 +53,7 @@ def prim (src : Nat) (g : Game) : Prim → Game
   | .minus t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with evs := g.evs ++ [.ctr t (-(n : Int))] }
   | .life pl d => if d = 0 then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
+  | .poison pl n => { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
 
 /-- 608.2c: in order. -/
 def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim src) g
@@ -83,6 +85,7 @@ theorem prim_keeps_ids (src : Nat) (g : Game) (q : Prim) :
     first
     | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), rfl⟩
     | exact ⟨rfl, rfl⟩
+    | simp
 
 theorem runPrims_keeps_ids (src : Nat) (ps : List Prim) : ∀ g : Game,
     (runPrims src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧

@@ -13,7 +13,7 @@ namespace CR.CtlRun
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.OutsideGame CR.GameMain CR.SeatOK
 
 theorem prim_ctl (src : Nat) (g : Game) (p : Prim) : (prim src g p).ctleffs = g.ctleffs := by
-  cases p <;> simp only [prim] <;> split <;> rfl
+  cases p <;> simp only [prim] <;> (try split) <;> first | rfl | simp
 
 theorem runPrims_ctl (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).ctleffs = g.ctleffs
   | [], _ => rfl

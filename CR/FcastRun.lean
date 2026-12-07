@@ -34,7 +34,7 @@ def NG (P : Pm → Prop) : EffI → Prop
   | _ => True
 
 theorem prim_fc (src : Nat) (g : Game) (p : Prim) : (prim src g p).fcast = g.fcast := by
-  cases p <;> simp only [prim] <;> split <;> rfl
+  cases p <;> simp only [prim] <;> (try split) <;> first | rfl | simp
 
 theorem runPrims_fc (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).fcast = g.fcast
   | [], _ => rfl

@@ -38,7 +38,7 @@ def assimTE (typeOf : Nat → Option Nat) (borg t : Nat) : Nat × Bool × Nat ×
   (t, false, 2 ^ CT.artifact, true, [borg], false, creSub typeOf)
 
 theorem prim_effs (src) (g : Game) (p : Prim) : (prim src g p).ctleffs = g.ctleffs ∧ (prim src g p).teffs = g.teffs := by
-  cases p <;> simp only [prim] <;> split <;> exact ⟨rfl, rfl⟩
+  cases p <;> simp only [prim] <;> (try split) <;> first | exact ⟨rfl, rfl⟩ | simp
 
 theorem runPrims_effs (src) (ps : List Prim) : ∀ g : Game, (runPrims src g ps).ctleffs = g.ctleffs ∧ (runPrims src g ps).teffs = g.teffs := by
   induction ps with
