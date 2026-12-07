@@ -134,6 +134,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .seq a b, g, h => by
       show (b.run (a.run g)).outside = _
       rw [run_outside_eq b _ (fun h' => h (.inr h')), run_outside_eq a g (fun h' => h (.inl h'))]
+  | .bottom _ _, g, _ => rfl
   | .choose pl k imp d n f o, g, h => run_outside_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
 
 /-- 400.11c (no effect adds or alters a card outside the game; at most it takes cards out) -/
@@ -159,6 +160,7 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .under e pl, g => run_outside_sub e g
   | .bind e k, g => (run_outside_sub (k g.fresh) (e.run g)).trans (run_outside_sub e g)
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
+  | .bottom a b, g => by rw [run_outside_eq (.bottom a b) g (fun h => h)]; exact .refl _
   | .choose pl k imp d n f o, g => run_outside_sub (o (pickC g pl k imp d n f)) g
 
 /-- 400.7 + 400.11b: a card brought in from outside the game is a new object: its id is the old

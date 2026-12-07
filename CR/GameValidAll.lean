@@ -778,7 +778,7 @@ draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   if s.turnNo = 1 ∧ R.table.n = 2 then { X with drawR := fun _ _ => some (.prims 0 []) } else X
 
-def rulesC (s : FC) (R : Rules) : Rules := { R with eff := fun k => effChosen R s.chs s.kicks k s.dvs }
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := fun k => R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs) }
 def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
 
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/

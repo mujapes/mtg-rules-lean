@@ -292,6 +292,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact he.2
   | .bind e k, g, he, h => EffI.run_seats (k g.fresh) _ (he.2 _) (EffI.run_seats e g he.1 h)
   | .seq a b, g, he, h => EffI.run_seats b _ he.2 (EffI.run_seats a g he.1 h)
+  | .bottom pl q, g, _, h => fun o ho => h o ((botObjs_mem g pl q o).mp ho)
   | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
 
 /-- 608.2b masking only drops instructions -/
@@ -317,6 +318,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .under e _, he => ⟨EffI.mask_seatOK ok okP e he.1, he.2⟩
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
+  | .bottom _ _, he => he
   | .choose _ _ _ _ _ _ o, he => fun i => EffI.mask_seatOK ok okP (o i) (he i)
 
 /-! ## the SBA/trigger window, resolution, priority -/
@@ -475,7 +477,7 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
 
 /-- the card pool names only seats -/
 def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ (∀ k m x a, (R.effMX k m x a).seatOK n) ∧
-  ∀ k m x a d, (R.effDv k m x a d).seatOK n
+  (∀ k m x a d, (R.effDv k m x a d).seatOK n) ∧ ∀ ap np k e, e.seatOK n → (R.effCtx ap np k e).seatOK n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
@@ -634,14 +636,14 @@ theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : R
   · exact hX
 
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
-  refine ⟨fun k => ?_, hR.2.1, hR.2.2⟩
-  simp only [rulesC, effChosen]
+  refine ⟨fun k => hR.2.2.2 _ _ _ _ ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
+  simp only [effChosen]
   split
   · split
     · split
       · split
         · exact hR.2.1 _ _ _ _
-        · exact hR.2.2 _ _ _ _ _
+        · exact hR.2.2.1 _ _ _ _ _
       · exact hR.2.1 _ _ _ _
     · exact hR.1 _
   · exact hR.1 _

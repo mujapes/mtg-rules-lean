@@ -263,6 +263,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .bind e k, g, h => keeps_trans _ _ _ (EffI.keeps e g h) (EffI.keeps (k g.fresh) _ (EffI.valid e g h))
   | .seq a b, g, h => keeps_trans _ _ _ (EffI.keeps a g h) (EffI.keeps b _ (EffI.valid a g h))
   | .choose pl k imp d n f o, g, h => EffI.keeps (o (pickC g pl k imp d n f)) g h
+  | .bottom pl q, g, _ => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mpr ho, rfl, hz⟩
 
 /-! ## no effect puts a token on the stack -/
 
@@ -408,6 +409,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
   | .choose pl k imp d n f o, g, h => EffI.valid5 (o (pickC g pl k imp d n f)) g h
+  | .bottom pl q, g, h => fun o ho => h o ((botObjs_mem g pl q o).mp ho)
 
 /-! ## the SBA/trigger window -/
 
@@ -1238,6 +1240,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .bind e k, g => keeps_trans _ _ _ (EffI.back (k g.fresh) _) (EffI.back e g)
   | .seq a b, g => keeps_trans _ _ _ (EffI.back b _) (EffI.back a g)
   | .choose pl k imp d n f o, g => EffI.back (o (pickC g pl k imp d n f)) g
+  | .bottom pl q, g => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mp ho, rfl, hz⟩
 
 theorem foldl_push_keep {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),
     x ∈ st → x ∈ ws.foldl (fun st w => w.ab :: st) st
@@ -2386,6 +2389,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .attachP _ _ => rfl
   | .putOnto _ _ => rfl
   | .putOntoC _ => rfl
+  | .bottom _ _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by
       simp only [EffI.replZ, replZ_id e]; congr 1; funext n; exact replZ_id (k n)

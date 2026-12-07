@@ -478,6 +478,7 @@ inductive EffI where
   | under (e : EffI) (pl : Nat)                  -- 110.2a: "... under pl's control": the object e creates is pl's
   | bind (e : EffI) (k : Nat → EffI)           -- 400.7 + 610.3 "that card": k gets the new id of what e moved/created
   | seq (a b : EffI)
+  | bottom (pl : Nat) (q : GO → Bool)   -- 401.4: pl's library cards with q go to the bottom, in the random order Game.rnd
   | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
 
 
@@ -487,6 +488,22 @@ possible option; d if none is possible -/
 def pickC (g : Game) (pl k : Nat) (imp : Bool) (d n : Nat) (f : Game → Nat → Bool) : Nat :=
   if g.picks (pl, k) < n && (imp || f g (g.picks (pl, k))) then g.picks (pl, k)
   else ((List.range n).find? (f g)).getD d
+
+/-- 401.4: the library cards of pl with q moved to the bottom (end of the object list = bottom),
+ordered by the random key; every other object keeps its place -/
+def botObjs (g : Game) (pl : Nat) (q : GO → Bool) : List GO :=
+  g.objs.filter (fun o => !(isZ .library pl o && q o)) ++
+    (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id))
+
+theorem botObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) : (botObjs g pl q).Perm g.objs := by
+  unfold botObjs
+  refine ((List.mergeSort_perm _ _).append_left _).trans ?_
+  refine List.perm_append_comm.trans ?_
+  have := List.filter_append_perm (fun o => isZ .library pl o && q o) g.objs
+  simpa using this
+
+theorem botObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (o : GO) : o ∈ botObjs g pl q ↔ o ∈ g.objs :=
+  (botObjs_perm g pl q).mem_iff
 
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
@@ -511,6 +528,7 @@ def EffI.run : EffI → Game → Game
   | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
   | .choose pl k imp d n f o, g => (o (pickC g pl k imp d n f)).run g
+  | .bottom pl q, g => { g with objs := botObjs g pl q }
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
@@ -567,6 +585,8 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
   | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h
+  | .bottom pl q, g, h => ⟨fun o ho => h.1 o ((botObjs_mem g pl q o).mp ho),
+      ((botObjs_perm g pl q).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
 
 /-- any card-effect table written in the effect language -/
 def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }
@@ -653,6 +673,7 @@ structure Rules where
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
   ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
   effMX : (Nat × Nat) → Nat → Nat → List Nat → EffI := fun k _ _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode, X and additional costs paid ("if it was kicked")
+  effCtx : Nat → Nat → (Nat × Nat) → EffI → EffI := fun _ _ _ e => e   -- 101.4: the resolving effect built with the loop context (active player, seat count); default unchanged
   effDv : (Nat × Nat) → Nat → Nat → List Nat → List Nat → EffI := fun k m x a _ => effMX k m x a   -- 601.2d: the effect given the announced division (one part per target, in target order)
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once

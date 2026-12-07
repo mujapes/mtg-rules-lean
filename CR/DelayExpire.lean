@@ -82,6 +82,7 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .putOntoC _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .fromOut _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
+  | .bottom _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .token _, t, h | .book _ _, t, h | .delay _ _ _ _ _, t, h | .first _ _, t, h => by
     simp [EffI.mask, EffI.Acts] at h
   | .under e _, t, h => by
