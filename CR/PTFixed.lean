@@ -256,7 +256,9 @@ theorem lstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
     (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold lstep; split
   · rfl
-  · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (gstep_pt R X ctr cpy dest tgt legal a s i))
+  · split
+    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (cmove_pt R X ctr cpy dest tgt legal _ _))
+    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (gstep_pt R X ctr cpy dest tgt legal a s i))
 
 /-- MAIN THEOREM: in whole games with players leaving, for any inputs and any cards, the
 window's P/T rule (613 layers) is the one the game started with -/

@@ -189,6 +189,20 @@ def _root_.CR.GameValidAll.FIn.isProt : FIn → Bool
   | .protect _ _ _ => true
   | _ => false
 
+/-- 608.2g: an input that uses a free-cast permission (casts an object Game.fcast names) -/
+def _root_.CR.GameValidAll.FIn.freeIn (g : Game) : FIn → Bool
+  | .castC i _ _ _ _ _ _ => g.fcast.any (fun f => f.2.1 == i)
+  | _ => false
+
+/-- 608.2g: the free-cast window is open: a resolution let a player cast something now -/
+def waitF (s : FC) : Bool := !s.cc.c.ps.s.g.fcast.isEmpty
+
+/-- 608.2g: the window closes (the player casts nothing more): permissions end, fallbacks apply
+(701.57a: the discovered card into the hand), then SBAs and triggers (117.5) -/
+def dropFC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
+  { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X { s.cc with c := dropC s.cc.c } }
+
 /-- 603.3d + 115.10 before anyone gets priority: announce-and-collect until nothing new is logged
 (the input's own rounds, a step-start window, the 800.4a window), with the choices made so far -/
 def annFC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -218,7 +232,11 @@ theorem annFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPri
 603.3d announcements until nothing new is logged -/
 def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  if gameOver R.table.n s || (needProt s && !i.isProt) then s else annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))
+  if gameOver R.table.n s || (needProt s && !i.isProt) then s
+  -- 608.2g: while a resolution's free casts wait, the only inputs are those casts; anything else
+  -- (e.g. a pass) means the player casts nothing more and the window closes
+  else if waitF s && !(i.freeIn s.cc.c.ps.s.g) then annFC R ctr cpy dest tgt legal X (purgeFC R (dropFC R ctr cpy dest tgt legal X s))
+  else annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -239,6 +257,30 @@ theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) 
   · simp [settleC, hc] at hd
   · exact settleC_settled R c (by simpa using hc)
 
+theorem dropFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) :
+    FCOK (dropFC R ctr cpy dest tgt legal X s) ∧ FCPrio R.table.n (dropFC R ctr cpy dest tgt legal X s) ∧
+      Settled (dropFC R ctr cpy dest tgt legal X s) := by
+  have l := dropC_ok s.cc.c h.1 h.2.1
+  have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active)) { s.cc with c := dropC s.cc.c } l.1 l.2
+  exact ⟨⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩,
+    ⟨cmove_prio R ctr cpy dest tgt legal X _ { s.cc with c := dropC s.cc.c } (dropC_prio _ _ hp.1), hp.2⟩,
+    fun _ => game_window_ready R.abil R.table.n s.pos.active _⟩
+
+theorem lstep_all (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (lstep R ctr cpy dest tgt legal X a s i) ∧ FCPrio R.table.n (lstep R ctr cpy dest tgt legal X a s i) ∧
+      Settled (lstep R ctr cpy dest tgt legal X a s i) := by
+  unfold lstep; split
+  · exact ⟨h, hp, hs⟩
+  · split
+    · have g := dropFC_all R ctr cpy dest tgt legal X s h hp
+      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
+      exact annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
+    · have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
+      simp only [grun, List.foldl_cons, List.foldl_nil] at g
+      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
+      exact annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
+
 /-- THEOREM: whole games with players leaving keep every invariant (FCOK, priority, 117.5) -/
 theorem lrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     FCOK s → FCPrio R.table.n s → Settled s →
@@ -246,20 +288,8 @@ theorem lrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
       Settled (lrun R ctr cpy dest tgt legal X a is s)
   | [], _, h, hp, hs => ⟨h, hp, hs⟩
   | i :: is, s, h, hp, hs => by
-    simp only [lrun, List.foldl_cons]
-    apply lrun_all R ctr cpy dest tgt legal X a is
-    all_goals unfold lstep; split
-    all_goals first
-      | assumption
-      | skip
-    all_goals
-      have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
-      simp only [grun, List.foldl_cons, List.foldl_nil] at g
-      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
-      have r := annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
-    · exact r.1
-    · exact r.2.1
-    · exact r.2.2
+    have r := lstep_all R ctr cpy dest tgt legal X a s i h hp hs
+    exact lrun_all R ctr cpy dest tgt legal X a is _ r.1 r.2.1 r.2.2
 
 /-- THEOREM (104.2a): once the game is over nothing changes any more -/
 theorem lrun_over (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),

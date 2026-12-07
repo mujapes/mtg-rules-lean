@@ -69,7 +69,7 @@ theorem inj_of_nodup : ∀ (l : List GO), (l.map (·.p.id)).Nodup →
     · exact inj_of_nodup xs h.2 a b ha hb e
 
 /-- 601.2a: casting keeps every spell entry backed by a stack object -/
-theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g.objs)
+theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone ≠ .stack) (hmem : o ∈ s.g.objs)
     (h2 : Valid₂ s.g) (h4 : Valid₄ s) :
     Valid₄ { s with g := toStack s.g o, stack := (s.g.fresh, 0) :: s.stack } := by
   intro x hx hs
@@ -83,7 +83,7 @@ theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone = .hand) (hmem : o ∈ s.g
     apply survive _ _ _ _ hy
     intro e
     -- y (on stack) and o (in hand) share an id: impossible by distinct ids
-    have hne : y ≠ o := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+    have hne : y ≠ o := by intro h; rw [h] at hyz; exact hz hyz
     unfold Valid₂ at h2
     exact hne (inj_of_nodup _ h2 y o hy hmem e)
 
@@ -133,7 +133,7 @@ theorem tokensOnBf_valid5 (g : Game) (h : TokensOnBf g) (hn : ∀ o ∈ g.objs, 
   · have := h o ho ht; rw [hz] at this; cases this
 
 /-- casting from a settled state puts no token on the stack -/
-theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone = .hand)
+theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield)
     (ht : TokensOnBf g) (h5 : Valid₅ g) : Valid₅ (toStack g o) := by
   intro x hx
   unfold toStack at hx
@@ -143,7 +143,7 @@ theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone = 
   · refine ⟨fun _ => ?_, by simp⟩
     cases hto : o.token
     · rfl
-    · have := ht o hmem hto; rw [hz] at this; cases this
+    · exact absurd (ht o hmem hto) hz
 
 /-! ## effects keep every stack object (by id and zone) -/
 
@@ -686,28 +686,26 @@ theorem gpass_inv (t abil) (tbl : (Nat × Nat) → EffI) (c : CS) (h : Inv c) :
           · rename_i hs; rename_i hne; simp_all
           · exact window_tokens abil _ _ _⟩
 
-theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone = .hand) (ht : TokensOnBf g) :
+theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield) (ht : TokensOnBf g) :
     TokensOnBf (toStack g o) := by
   intro x hx hxt
   unfold toStack at hx
   simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨hx, _⟩ | rfl
   · exact ht x hx hxt
-  · have := ht o hmem hxt; rw [hz] at this; cases this
+  · exact absurd (ht o hmem hxt) hz
 
 theorem cast_inv (cost sorc mp) (c : CS) (pl i : Nat) (h : Inv c) : Inv (Gm.cast cost sorc mp c pl i) := by
   unfold Gm.cast
   split; · exact h
   split; · exact h
   rename_i o ho
-  have hm := find_mem _ _ _ ho
-  simp only [Bool.and_eq_true, beq_iff_eq] at hm
-  have hmem := hm.1; have hz := hm.2.1.2
+  obtain ⟨hmem, _, hzs, hzb⟩ := findCast_spec _ _ _ _ ho
   split; · exact h
   split; · exact h
   exact ⟨toStack_valid _ _ h.1,
-    ⟨toStack_valid4 c.ps.s o hz hmem h.1.2 h.2.1.1, toStack_valid5 _ o hmem hz h.2.2 h.2.1.2.1, h.2.1.2.2⟩,
-    toStack_tokens _ o hmem hz h.2.2⟩
+    ⟨toStack_valid4 c.ps.s o hzs hmem h.1.2 h.2.1.1, toStack_valid5 _ o hmem hzb h.2.2 h.2.1.2.1, h.2.1.2.2⟩,
+    toStack_tokens _ o hmem hzb h.2.2⟩
 
 /-! ## THE THEOREM -/
 

@@ -1,0 +1,143 @@
+import CR.Discover
+import CR.TargetRule
+/-!
+# 608.2g: casting a spell while another spell or ability resolves (GAPS 128, discover/cascade/free casts)
+
+One general mechanism, used by every "you may cast it (without paying its mana cost)" effect:
+* the resolving effect records a permission `(player, object, fallback zone)` in Game.fcast
+  (discover: `Discover.grantFree`, fallback = hand, 701.57a);
+* core casting (Gm.cast) finds a card in the hand OR an object a permission names (`findCast`,
+  any zone but the stack and the battlefield); for a permitted object priority (117.1a) and
+  timing (307.1) are ignored (608.2g), everything else of 601.2 is the same: the castC input's
+  choiceOK (modes, X, number of targets, every target legal by `legalG`), costChoiceOK,
+  divChoiceOK, payment, the move to the stack as a new object (400.7) with its zone event, the
+  choices recorded for resolution, 115.10 target events;
+* the cost is the alternative cost "nothing" plus the chosen additional costs (118.9, 118.9d,
+  `costFree`); a free cast may not pick another alternative cost (118.9a) and X is 0 (107.3b);
+* the loop (lstep) holds a free-cast window while permissions wait: only castC inputs naming a
+  permitted object are taken; any other input closes it: unused permissions end and their
+  fallbacks apply (`dropFC`: discover's card goes to the hand), then SBAs and triggers.
+Every whole-game theorem (lrun_all, lrun_seats, lrun_targets_ok, ...) covers it.
+-/
+namespace CR.FreeCast
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+/-! ## core casting -/
+
+/-- THEOREM (608.2g, 601.2a): with a permission, an object is cast whoever holds priority and
+whatever the timing: it goes onto the stack on top as a new object, the zone event names the
+zone it came from (exile for discover/cascade), the permission is used up, and exactly the
+cost is paid -/
+theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
+    (hfr : freeFor c.ps.s.g pl i = true) (hf : findCast c.ps.s.g pl i = some o)
+    (hp : pay (c.pools.getD pl {}) (cost o.p.name) = some p') :
+    let c' := Gm.cast cost sorc m c pl i
+    c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
+    c'.ps.s.g.fcast = c.ps.s.g.fcast.filter (fun f => f.2.1 != o.p.id) ∧
+    p'.total + (cost o.p.name).colored.total + (cost o.p.name).generic = (c.pools.getD pl {}).total ∧
+    Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ c'.ps.s.g.evs := by
+  simp only
+  unfold Gm.cast; rw [if_neg (by simp [hfr]), hf]; simp only
+  rw [if_neg (by simp [hfr]), hp]; simp only
+  exact ⟨trivial, rfl, pay_conserves _ _ _ hp, by simp [toStack]⟩
+
+/-- THEOREM (601.3): without any permission waiting, casting is exactly casting from the hand -/
+theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) :
+    findCast c.ps.s.g pl i = findHand c.ps.s.g pl i := findCast_hand _ _ _ h
+
+/-- a permitted object is never on the stack or the battlefield -/
+theorem free_zone (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
+    o.zone ≠ .stack ∧ o.zone ≠ .battlefield := ⟨(findCast_spec _ _ _ _ h).2.2.1, (findCast_spec _ _ _ _ h).2.2.2⟩
+
+/-! ## the cost (118.9) -/
+
+/-- THEOREM (118.9, 118.9d): the free cast's total cost is the alternative cost "nothing" plus
+exactly the chosen additional costs -/
+theorem free_cost (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) :
+    costCast R true nm alt adds nm = adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost := by
+  simp [costCast, costFree]
+
+/-- with X = 0 (107.3b) the X rule adds nothing to it -/
+theorem free_cost_x (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) :
+    costX { R with cost := costCast R true nm alt adds } nm 0 nm =
+      adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost := by
+  simp [costX, costCast, costFree]
+
+/-- THEOREM (118.9): with no additional costs a free cast costs nothing (the mana cost is not paid) -/
+theorem free_cost_nothing (R : Rules) (nm : Nat) (alt : Option Nat) :
+    costCast R true nm alt [] nm = zeroCost := by simp [costCast, costFree]
+
+/-- a normal cast keeps the 601.2f total cost -/
+theorem normal_cost (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) :
+    costCast R false nm alt adds = costA R nm alt adds := rfl
+
+/-! ## the castC input: same legality checks -/
+
+/-- THEOREM (601.2b-d, 608.2g): a castC input that changes anything passed every check of a
+normal cast (choiceOK: modes, X, number of targets, every target legal by legalG; costChoiceOK;
+divChoiceOK), and if it used a permission, also chose no other alternative cost and X = 0 -/
+theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv
+    (hd : s.cc.c.ps.stepDone = false)
+    (hne : fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) ≠ s) :
+    ∃ o, findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
+      choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
+      costChoiceOK R o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
+      (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true → alt = none ∧ x = 0) := by
+  revert hne
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false]
+  split
+  · intro h; exact absurd rfl h
+  · rename_i o hf
+    split
+    · rename_i hc
+      intro _
+      simp only [Bool.and_eq_true] at hc
+      obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hc
+      refine ⟨o, hf, h1, h2, h3, fun hfr => ?_⟩
+      simp only [freeChoiceOK, hfr, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
+        Option.isNone_iff_eq_none] at h4
+      exact h4
+    · intro h; exact absurd rfl h
+
+/-- the caster of a permitted object is the permission's player (not the priority holder) -/
+theorem castPl_free (g : Game) (h i : Nat) (f : Nat × Nat × Option Zone) (hf : g.fcast.find? (fun f => f.2.1 == i) = some f) :
+    castPl g h i = f.1 := by simp [castPl, hf]
+
+theorem castPl_none (g : Game) (h i : Nat) (hn : g.fcast = []) : castPl g h i = h := by simp [castPl, hn]
+
+/-! ## the window -/
+
+/-- THEOREM (608.2g): while permissions wait, an input that does not use one is no normal input:
+the window closes (permissions end, fallbacks apply) and nothing else happens -/
+theorem lstep_decline (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (hg : gameOver R.table.n s = false) (hn : (needProt s && !i.isProt) = false)
+    (hw : waitF s = true) (hi : i.freeIn s.cc.c.ps.s.g = false) :
+    lstep R ctr cpy dest tgt legal X a s i =
+      annFC R ctr cpy dest tgt legal X (purgeFC R (dropFC R ctr cpy dest tgt legal X s)) := by
+  simp [lstep, hg, hn, hw, hi]
+
+/-- THEOREM (608.2g): closing the window leaves no permission -/
+theorem window_closed (c : CS) : (dropC c).ps.s.g.fcast = [] := dropC_fcast c
+
+/-- THEOREM (608.2g): with no permission waiting the window gate is shut: the loop is unchanged -/
+theorem lstep_no_window (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (hg : gameOver R.table.n s = false) (hn : (needProt s && !i.isProt) = false) (h0 : s.cc.c.ps.s.g.fcast = []) :
+    lstep R ctr cpy dest tgt legal X a s i =
+      annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i)) := by
+  simp [lstep, hg, hn, waitF, h0]
+
+/-- THEOREM (701.57a): a discovered card granted for a free cast and not cast goes into its
+owner's hand when the window closes (if it is still where it was) -/
+theorem discover_fallback_hand (g : Game) (pl h : Nat) (o : GO)
+    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && o.zone != .battlefield) = some o) :
+    dropOne g (pl, h, some .hand) = moveTo g o .hand := by
+  simp [dropOne, ho]
+
+/-- discover's permission carries the hand fallback (701.57a) -/
+theorem discover_grant (pl h : Nat) (g : Game) :
+    ((Discover.grantFree pl h).run g).fcast = g.fcast ++ [(pl, h, some .hand)] := rfl
+
+/-- a permission with no fallback leaves the object where it is (608.2g: it stays, e.g. in exile) -/
+theorem stays (g : Game) (pl h : Nat) : dropOne g (pl, h, none) = g := rfl
+
+end CR.FreeCast

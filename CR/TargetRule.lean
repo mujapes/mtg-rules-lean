@@ -89,6 +89,13 @@ theorem findHand_obj (g : Game) (pl i : Nat) (o : GO) (h : findHand g pl i = som
     rw [List.find?_isSome]; exact ⟨o, hm, by simp⟩
   exact Option.isSome_iff_exists.mp this
 
+theorem findCast_obj (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
+    ∃ o', objById g o.p.id = some o' := by
+  have hm := (findCast_spec _ _ _ _ h).1
+  have : (g.objs.find? fun x => x.p.id == o.p.id).isSome := by
+    rw [List.find?_isSome]; exact ⟨o, hm, by simp⟩
+  exact Option.isSome_iff_exists.mp this
+
 /-- THEOREM (601.2c): one flow step never records a target the general rule forbids -/
 theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     NewOK legal s (fcstep R ctr cpy dest tgt legal X a s i) := by
@@ -110,10 +117,10 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
           split at he
           · rcases List.mem_cons.mp he with e1 | e1
             · subst e1
-              obtain ⟨o', ho'⟩ := findHand_obj _ _ _ o hf
+              obtain ⟨o', ho'⟩ := findCast_obj _ _ _ o hf
               refine ⟨o.p.id, o', ho', ?_⟩
               simp only [Bool.and_eq_true] at hc
-              have := hc.1.1
+              have := hc.1.1.1
               simp only [choiceOK, Bool.and_eq_true, List.all_eq_true] at this
               exact this.2
             · exact absurd e1 hn
@@ -140,7 +147,9 @@ theorem lstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     NewOK legal s (lstep R ctr cpy dest tgt legal X a s i) := by
   unfold lstep; split
   · exact newOK_same legal _ _ rfl
-  · have h := gstep_newOK R ctr cpy dest tgt legal X a s i
+  · split
+    · apply newOK_same; unfold annFC; split <;> rfl
+    have h := gstep_newOK R ctr cpy dest tgt legal X a s i
     have e1 : (annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))).chs =
         (gstep R ctr cpy dest tgt legal X a s i).chs := by
       unfold annFC; split <;> rfl

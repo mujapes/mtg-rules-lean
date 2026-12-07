@@ -96,7 +96,7 @@ theorem topKind_hit (isLand : Nat → Bool) (mv : Nat → Nat) (N pl : Nat) (g :
 def recDisc (pl : Nat) : Nat → EffI := fun h =>
   .book (fun g => { g with disc := g.disc ++ [(pl, h)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
 def grantFree (pl : Nat) : Nat → EffI := fun h =>
-  .book (fun g => { g with fcast := g.fcast ++ [(pl, h)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with fcast := g.fcast ++ [(pl, h, some .hand)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
 
 /-- the exiled misses back into the library (new ids collected), then to the bottom in random order -/
 def backE (pl : Nat) : List Nat → List Nat → EffI

@@ -55,6 +55,10 @@ theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R 
   · exact h1
   · exact h1
 
+theorem dropC_out (c : CS) : (dropC c).ps.s.g.outside = c.ps.s.g.outside := by
+  show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).outside = _
+  exact foldl_out _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
+
 syntax "gout" : tactic
 macro_rules | `(tactic| gout) => `(tactic| first | rfl | (split <;> gout) |
   (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
@@ -333,7 +337,10 @@ theorem lstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
     OR s.cc.c.ps.s (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold lstep; split
   · or_rfl
-  · exact (annFC_or R ctr cpy dest tgt legal X _).after ((purgeFC_or R _).after (gstep_or R X ctr cpy dest tgt legal a s i))
+  · split
+    · apply (annFC_or R ctr cpy dest tgt legal X _).after ((purgeFC_or R _).after _)
+      exact OR.mid (cmove_or R X ctr cpy dest tgt legal _ _) rfl (dropC_out _)
+    · exact (annFC_or R ctr cpy dest tgt legal X _).after ((purgeFC_or R _).after (gstep_or R X ctr cpy dest tgt legal a s i))
 
 /-- MAIN THEOREM: over whole games with players leaving, for any inputs and any cards, the
 delayed triggers at the end were there at the start or are new (uid ≥ the start counter) -/

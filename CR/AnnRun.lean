@@ -311,7 +311,10 @@ theorem lstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
     AR s.cc.c.ps.s (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold lstep; split
   · ar_rfl
-  · exact (annFC_ar R ctr cpy dest tgt legal X _).after ((purgeFC_ar R _).after (gstep_ar R X ctr cpy dest tgt legal a s i))
+  · split
+    · apply (annFC_ar R ctr cpy dest tgt legal X _).after ((purgeFC_ar R _).after _)
+      ar_by cmove_ar R X ctr cpy dest tgt legal _ _
+    · exact (annFC_ar R ctr cpy dest tgt legal X _).after ((purgeFC_ar R _).after (gstep_ar R X ctr cpy dest tgt legal a s i))
 
 
 
@@ -424,16 +427,19 @@ def AnnOK (s : FC) : Prop := s.cc.c.ps.stepDone = false → annDone s.cc
 
 theorem lstep_announced (R ctr cpy dest tgt legal X a) (hE : ChainsEnd R ctr cpy dest tgt legal X)
     (s : FC) (i : FIn) (h : AnnOK s) : AnnOK (lstep R ctr cpy dest tgt legal X a s i) := by
-  unfold lstep; split
-  · exact h
-  · intro hd
-    generalize purgeFC R (gstep R ctr cpy dest tgt legal X a s i) = s1 at hd ⊢
+  have key : ∀ s1 : FC, AnnOK (annFC R ctr cpy dest tgt legal X s1) := by
+    intro s1 hd
     by_cases h0 : s1.cc.c.ps.stepDone = true
     · simp [annFC, h0] at hd
     · have e : (annFC R ctr cpy dest tgt legal X s1).cc =
           annLoop (rulesC s1 R) ctr cpy dest (tgtC s1 tgt) legal X s1.pos.active annFuel s1.cc := by
         simp [annFC, h0]
       rw [e]; exact hE s1
+  unfold lstep; split
+  · exact h
+  · split
+    · exact key _
+    · exact key _
 
 /-- MAIN THEOREM (603.3d, whole games): with announce chains that end, after every input and
 every step entry where a player is about to get priority, every triggered ability ever put on

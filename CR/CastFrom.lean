@@ -79,21 +79,29 @@ theorem findHand_general (g : Game) (pl i : Nat) : findHand g pl i = findIn g .h
 theorem findIn_zone (g : Game) (z : Zone) (pl i : Nat) (o : GO) (h : findIn g z pl i = some o) : o.zone = z := by
   have := List.find?_some h; simp at this; exact this.1.2
 
-/-- 601.3 for the hand: ordinary casting (GameCast.cast) IS the general rule with
-"from hand, pay the mana cost" as the permission. -/
-theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) :
+/-- 601.3 for the hand: ordinary casting (GameCast.cast) with no effect-granted permission
+waiting IS the general rule with "from hand, pay the mana cost" as the permission. -/
+theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 : c.ps.s.g.fcast = []) :
     cast cost sorc m c pl i = castFrom (fun z n => if z = .hand then some (cost n) else none) sorc m c .hand pl i := by
-  unfold cast castFrom; rw [findHand_general]
+  have hfr : freeFor c.ps.s.g pl i = false := by simp [freeFor, hf0]
+  unfold cast castFrom; rw [findCast_hand _ _ _ hf0, findHand_general, hfr]
+  simp only [and_true]
   split
   · rfl
   · cases hf : findIn c.ps.s.g .hand pl i with
     | none => rfl
     | some o =>
       have hz := findIn_zone _ _ _ _ _ hf
-      simp only [if_true]
+      simp only [if_true, true_and]
       split
-      · rfl
-      · have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, hz]
+      · rename_i hm; rw [if_pos (by simp [hm])]
+      · rename_i hm
+        have hm' : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true := by
+          cases h : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty
+          · exact absurd h hm
+          · rfl
+        rw [if_neg (by simp [hm'])]
+        have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, hz, hf0]
         cases hp : pay (c.pools.getD pl { }) (cost o.p.name) <;> simp [this]
 
 theorem findGy_general (g : Game) (pl i : Nat) : findGy g pl i = findIn g .graveyard pl i := rfl

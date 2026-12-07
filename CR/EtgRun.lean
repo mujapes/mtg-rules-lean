@@ -353,7 +353,10 @@ theorem lstep_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) (s : FC) (i : FIn
     ER L s.cc.c.ps.s (lstep R ctr cpy dest tgt L X a s i).cc.c.ps.s := by
   unfold lstep; split
   · er_rfl
-  · exact (annFC_er R ctr cpy dest tgt L X _).after ((purgeFC_er R _).after (gstep_er R X ctr cpy dest tgt L a s i))
+  · split
+    · apply (annFC_er R ctr cpy dest tgt L X _).after ((purgeFC_er R _).after _)
+      er_by cmove_er R X ctr cpy dest tgt L _ _
+    · exact (annFC_er R ctr cpy dest tgt L X _).after ((purgeFC_er R _).after (gstep_er R X ctr cpy dest tgt L a s i))
 
 
 

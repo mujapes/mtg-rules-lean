@@ -88,7 +88,7 @@ structure Game where
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
   picks : Nat × Nat → Nat := fun _ => 0   -- 608.2d: option each player picked for choice key k (loop input FIn.order ch)
   rnd : Nat → Nat := fun _ => 0   -- 701.24-style random order: the key the shuffler gives each object id (lower = nearer the top among cards put on the bottom together)
-  fcast : List (Nat × Nat) := []   -- 701.57a: (player, card) the player may cast now without paying its mana cost
+  fcast : List (Nat × Nat × Option Zone) := []   -- 608.2g/601.3: (player, object id, where it goes if not cast) the player may cast now during the resolution that granted it (FIn.castC in the loop's free-cast window)
   disc : List (Nat × Nat) := []   -- 701.57b: (player, card) discovered cards, recorded whether or not cast
   hostC : Nat → Nat := fun _ => 0   -- 303.4f player choice: the host its controller picks for Aura card t entering by an effect that names none
   dnew : List DT := []   -- 603.7a: delayed triggers just created by a resolving effect; trigC moves them to WG.dels

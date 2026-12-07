@@ -313,7 +313,10 @@ theorem lstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
     DR s.cc.c.ps.s (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold lstep; split
   · dr_rfl
-  · exact (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after (gstep_dr R X ctr cpy dest tgt legal a s i))
+  · split
+    · apply (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after _)
+      dr_by cmove_dr R X ctr cpy dest tgt legal _ _
+    · exact (annFC_dr R ctr cpy dest tgt legal X _).after ((purgeFC_dr R _).after (gstep_dr R X ctr cpy dest tgt legal a s i))
 
 /-- MAIN THEOREM: over whole games with players leaving, for any inputs and any cards, the
 delayed triggers at the end were there at the start or are new (uid ≥ the start counter) -/

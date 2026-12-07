@@ -444,7 +444,7 @@ theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (h : Seats n c
   split; · exact h
   split; · exact h
   rename_i o ho
-  have hm := (find_mem _ _ _ ho).1
+  have hm := (findCast_spec _ _ _ _ ho).1
   split; · exact h
   split; · exact h
   exact toStack_seats _ o hm h
@@ -741,11 +741,31 @@ theorem annFC_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
       (fun cc hc => cmove_seats _ (rulesC_ok s R hR) X hX ctr cpy dest _ legal _ _ hc)
       annFuel s.cc h
 
+theorem dropOne_seats {n : Nat} (g : Game) (f : Nat × Nat × Option Zone) (h : Seats n g) : Seats n (dropOne g f) := by
+  unfold dropOne; split
+  · exact h
+  · split
+    · exact h
+    · split
+      · exact h
+      · rename_i o ho; exact moveTo_seats _ o _ (find_mem _ _ _ ho).1 h
+
+theorem dropFold_seats {n : Nat} : ∀ (fs : List (Nat × Nat × Option Zone)) (g : Game), Seats n g → Seats n (fs.foldl dropOne g)
+  | [], _, h => h
+  | f :: fs, g, h => dropFold_seats fs _ (dropOne_seats g f h)
+
+/-- 608.2g: closing the free-cast window (fallback moves) introduces no player -/
+theorem dropC_seats {n : Nat} (c : CS) (h : Seats n c.ps.s.g) : Seats n (dropC c).ps.s.g :=
+  dropFold_seats c.ps.s.g.fcast c.ps.s.g h
+
 theorem lstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   unfold lstep; split
   · exact h
-  · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h))
+  · split
+    · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _
+        (cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (dropC_seats s.cc.c h)))
+    · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h))
 
 /-- MAIN THEOREM: in whole games with players leaving (800.4a), from any start where every
 object's owner and controller is a seat (< n), every reachable state keeps that, for any

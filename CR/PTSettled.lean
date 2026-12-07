@@ -108,7 +108,9 @@ theorem lstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boar
     BoardL (lstep R ctr cpy dest tgt legal X a s i) := by
   unfold lstep; split
   · exact h
-  · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h))
+  · split
+    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (fun _ => CR.PTGame.window_board_layered _ _ _ _))
+    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h))
 
 theorem lrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (lrun R ctr cpy dest tgt legal X a is s)

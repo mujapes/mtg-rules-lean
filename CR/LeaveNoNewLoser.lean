@@ -90,16 +90,16 @@ theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
           (noLoser_of_settled _ hc.1 : NoLoser cc.c.ps.s.g)).trans hc.2⟩)
       annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
 
-/-- THEOREM: within one input of the full game (one the 310.9a protector gate lets through), every player who has lost by the end of it
+/-- THEOREM: within one input of the full game (one the 310.9a protector gate and the 608.2g free-cast window let through), every player who has lost by the end of it
 had already lost before the 800.4a purge ran, so the purge took all their things with them -/
 theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) (hg : gameOver R.table.n s = false)
-    (hn : (needProt s && !i.isProt) = false) :
+    (hn : (needProt s && !i.isProt) = false) (hw : (waitF s && !i.freeIn s.cc.c.ps.s.g) = false) :
     (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.pls =
       (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.pls := by
   have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
   simp only [grun, List.foldl_cons, List.foldl_nil] at g
-  simp only [lstep, hg, hn, Bool.false_or]
+  simp only [lstep, hg, hn, hw, Bool.false_or, Bool.false_eq_true, if_false]
   have r := purgeFC_all R _ g.1 g.2.1 g.2.2
   exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ g.2.2)
 

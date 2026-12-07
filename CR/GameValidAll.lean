@@ -169,7 +169,7 @@ inductive FIn where
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
   | order (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (tc : List (Nat × List Tgt) := []) (ch : List (Nat × Nat) := [])   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once; 603.3d: and chooses targets for their triggers by log index
-  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
+  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := [])   -- 601.2: the priority holder casts hand card i (608.2g: or the player an effect lets cast object i now, Game.fcast) choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
   | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
 def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
@@ -585,6 +585,92 @@ theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : 
     · exact ⟨h.1, h.2.1, R.table.hn⟩
     · exact h
 
+/-! ## 608.2g free casts not taken -/
+
+/-- 608.2g: a granted cast not taken: the object goes where the granting instruction says
+(701.57a discover: into the hand; `none` = it stays), if it is still in a zone a spell can be
+cast from; only non-stack, non-battlefield, in-game destinations -/
+def dropOne (g : Game) (f : Nat × Nat × Option Zone) : Game :=
+  match f.2.2 with
+  | none => g
+  | some z =>
+    if z = .stack ∨ z = .battlefield ∨ z = .outside then g else
+    match g.objs.find? (fun o => o.p.id == f.2.1 && o.zone != .stack && o.zone != .battlefield) with
+    | none => g
+    | some o => moveTo g o z
+
+/-- the free-cast window closes: every permission not used ends (fallbacks applied) -/
+def dropG (g : Game) : Game := { g.fcast.foldl dropOne g with fcast := [] }
+
+def dropC (c : CS) : CS := { c with ps := { c.ps with s := { c.ps.s with g := dropG c.ps.s.g } } }
+
+theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g) (hw : WinOK s) (ht : TokensOnBf s.g)
+    (h6 : Valid₆ s) :
+    Valid12 (dropOne s.g f) ∧ WinOK { s with g := dropOne s.g f } ∧ TokensOnBf (dropOne s.g f) ∧
+      Valid₆ { s with g := dropOne s.g f } := by
+  unfold dropOne; split
+  · exact ⟨h12, hw, ht, h6⟩
+  · rename_i z _
+    split
+    · exact ⟨h12, hw, ht, h6⟩
+    · rename_i hz
+      simp only [not_or] at hz
+      split
+      · exact ⟨h12, hw, ht, h6⟩
+      · rename_i o ho
+        have hm := find_mem _ _ _ ho
+        simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hm
+        obtain ⟨hmem, ⟨_, hzs⟩, hzb⟩ := hm
+        have htok : o.token = false := by
+          cases e : o.token
+          · rfl
+          · exact absurd (ht o hmem e) hzb
+        refine ⟨moveTo_valid _ _ _ h12, ⟨?_, ?_, hw.2.2⟩, ?_, ?_⟩
+        · intro x hx hs
+          obtain ⟨y, hy, hid, hyz⟩ := hw.1 x hx hs
+          refine ⟨y, ?_, hid, hyz⟩
+          show y ∈ (moveTo s.g o z).objs
+          unfold moveTo
+          apply survive _ _ _ _ hy
+          intro e
+          have hne : y ≠ o := by intro h; rw [h] at hyz; exact hzs hyz
+          exact hne (inj_of_nodup _ h12.2 y o hy hmem e)
+        · intro x hx
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact hw.2.1 x hx
+          · exact ⟨fun _ => htok, hz.2.2⟩
+        · intro x hx hxt
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact ht x hx hxt
+          · simp [htok] at hxt
+        · intro x hx hxz
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact h6 x hx hxz
+          · exact absurd hxz hz.1
+
+theorem dropFold_inv : ∀ (fs : List (Nat × Nat × Option Zone)) (s : WG), Valid12 s.g → WinOK s → TokensOnBf s.g → Valid₆ s →
+    Valid12 (fs.foldl dropOne s.g) ∧ WinOK { s with g := fs.foldl dropOne s.g } ∧ TokensOnBf (fs.foldl dropOne s.g) ∧
+      Valid₆ { s with g := fs.foldl dropOne s.g }
+  | [], _, h12, hw, ht, h6 => ⟨h12, hw, ht, h6⟩
+  | f :: fs, s, h12, hw, ht, h6 =>
+    have r := dropOne_inv s f h12 hw ht h6
+    dropFold_inv fs { s with g := dropOne s.g f } r.1 r.2.1 r.2.2.1 r.2.2.2
+
+theorem dropC_ok (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) : Inv (dropC c) ∧ Valid₆ (dropC c).ps.s := by
+  have r := dropFold_inv c.ps.s.g.fcast c.ps.s h.1 h.2.1 h.2.2 h6
+  exact ⟨⟨⟨r.1.1, r.1.2⟩, ⟨r.2.1.1, fun o ho => r.2.1.2.1 o ho, r.2.1.2.2⟩, r.2.2.1⟩, fun o ho => r.2.2.2 o ho⟩
+
+theorem dropC_prio (n : Nat) (c : CS) (h : PrioOK n c) : PrioOK n (dropC c) := h
+
+/-- THEOREM (608.2g): when the window closes no free-cast permission is left -/
+theorem dropC_fcast (c : CS) : (dropC c).ps.s.g.fcast = [] := rfl
+
 /-- 305.2: one land per turn, plus one more for each extra drop granted by permanents the
 player controls (e.g. "you may play an additional land on each of your turns") -/
 def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
@@ -755,6 +841,28 @@ def costA (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → 
 def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
   fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
 
+/-! ## 608.2g casting during a resolution: who casts, what it costs -/
+
+/-- the caster of a castC input: the player an effect lets cast object i now, else the priority holder -/
+def castPl (g : Game) (holder i : Nat) : Nat :=
+  match g.fcast.find? (fun f => f.2.1 == i) with
+  | some f => f.1
+  | none => holder
+
+def zeroCost : Cost := { colored := {}, generic := 0 }
+
+/-- 118.9 + 601.2f: "without paying its mana cost" is an alternative cost of nothing; additional
+costs chosen are still added (118.9d) -/
+def costFree (R : Rules) (nm : Nat) (adds : List Nat) : Nat → Cost :=
+  fun n => if n = nm then adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost else R.cost n
+
+/-- the cost rule of a castC input: free cast (608.2g) or the normal total cost (601.2f) -/
+def costCast (R : Rules) (fr : Bool) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  if fr then costFree R nm adds else costA R nm alt adds
+
+/-- 118.9a: a free cast already uses its one alternative cost; 107.3b: X is 0 -/
+def freeChoiceOK (fr : Bool) (x : Nat) (alt : Option Nat) : Bool := !fr || (alt.isNone && x == 0)
+
 /-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
 def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat)
     (dvs : List (Nat × List Nat) := []) : EffI :=
@@ -900,18 +1008,19 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .order pl rk tc ch =>                                                          -- 603.3b, 603.3d, 608.2d
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc } }
-    | .castC i md x tg alt adds dv =>                                                -- 601.2
-      match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
+    | .castC i md x tg alt adds dv =>                                                -- 601.2, 608.2g
+      match findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i with
       | none => s
       | some o =>
-        if choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv then
-          let R := { R with cost := costA R o.p.name alt adds }
-          let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c s.cc.c.ps.holder i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
-          { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast s.cc.c.ps.holder i))) s.cc,
+        if choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
+            freeChoiceOK (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt then
+          let R := { R with cost := costCast R (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds }
+          let ok := (Gm.cast (costX R o.p.name x) R.sorc R.main s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
+          { s with cc := fcAct (castR s R o.p.name x) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) s.cc,
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
                    dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
-                   casts := if ok && s.cc.c.ps.holder == ap then s.casts + 1 else s.casts }
+                   casts := if ok && castPl s.cc.c.ps.s.g s.cc.c.ps.holder i == ap then s.casts + 1 else s.casts }
         else s
     | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
 
@@ -1157,7 +1266,7 @@ theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.ob
 /-- THEOREM (601.2b/c, 601.5): an illegal announcement (no such mode, X without {X}, wrong
 number of targets, an illegal target) changes nothing -/
 theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) (o : GO)
-    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hc : choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.false_and]
@@ -1165,17 +1274,17 @@ theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
 /-- 601.2b: choosing an alternative or additional cost the card doesn't offer (or one twice)
 makes the cast illegal: nothing happens -/
 theorem castC_bad_cost (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds (o : GO)
-    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hc : costChoiceOK R o.p.name alt adds = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false, Bool.false_and]
 
 /-- 601.2d: an illegal division (a target given 0, parts not adding up) makes the cast illegal -/
 theorem castC_bad_div (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
-    (hd : s.cc.c.ps.stepDone = false) (hf : findHand s.cc.c.ps.s.g s.cc.c.ps.holder i = some o)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hc : divChoiceOK R o.p.name md tg dv = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf, hc, Bool.and_false, Bool.false_and]
 
 /-- 118.9: with an alternative cost chosen, it replaces the mana cost -/
 theorem costA_alt (R : Rules) (nm j : Nat) (c : Cost) (h : (R.alts nm)[j]? = some c) :
