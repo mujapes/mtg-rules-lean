@@ -160,7 +160,7 @@ structure FC where
   turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
 
 inductive FIn where
-  | m (mv : Move)
+  | m (mv : Move) (tg : Option (List Tgt) := none)   -- 602.2b->601.2c: an activation's chosen targets (none = the default choice tgt)
   | attack (as : List (Nat × ATgt))   -- (attacker, player/planeswalker/battle it attacks)
   | block (B : List (Nat × Nat))
   | fight (asg : List (Nat × Tgt × Nat))
@@ -168,7 +168,7 @@ inductive FIn where
   | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
   | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
   | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
-  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat))   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once
+  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (tc : List (Nat × List Tgt) := [])   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once; 603.3d: and chooses targets for their triggers by log index
   | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := [])   -- 601.2: the priority holder casts hand card i choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
   | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
 
@@ -330,9 +330,9 @@ theorem trigC_ok (abil pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
       exact dfire_not_spell d _ w hd
 
 /-- 115.10: the becomes-target event of stack entry x (controlled by ctl) for one chosen target -/
-def tgtEv (x : Nat × Nat) (ctl : Nat) : Tgt → Event
-  | .obj i => .target x.1 i ctl x.2
-  | .pl p => .targetPl x.1 p ctl x.2
+def tgtEv (x : Nat × Nat) (ix ctl : Nat) : Tgt → Event
+  | .obj i => .target x.1 i ctl ix
+  | .pl p => .targetPl x.1 p ctl ix
 
 /-- 601.2c/602.2b: moves that put a spell or activated ability on the stack with its targets -/
 def putsTgt : CMove → Bool
@@ -346,7 +346,10 @@ any other outcome emits nothing -/
 def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List Event :=
   if putsTgt m then
     match post.c.ps.s.stack with
-    | x :: rest => if rest = pre.c.ps.s.stack then (tgt x).map (tgtEv x pre.c.ps.holder) else []
+    | x :: rest => if rest = pre.c.ps.s.stack then
+        (if isSpell x then (tgt x).map (tgtEv x 0 pre.c.ps.holder) else match recOf post.c.ps.s x with
+          | some r => r.2.map (tgtEv x (r.1 + 1) pre.c.ps.holder)
+          | none => []) else []
     | [] => []
   else []
 
@@ -358,6 +361,21 @@ theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
   ⟨setGame_inv _ cc.c h rfl rfl rfl, v6_of_back cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
 
+/-- 603.3d: the targets chosen for the trigger w at log index i: its controller's choice input
+(WG.tch) if any, otherwise the default choice `tgt` -/
+def wch (tgt : (Nat × Nat) → List Tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) : List Tgt :=
+  match s.tch.find? (fun c => c.1 == i && c.2.1 == w.ctrl) with
+  | some c => c.2.2
+  | none => tgt w.ab
+
+/-- the choice function for that one trigger -/
+def wtg (tgt : (Nat × Nat) → List Tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) : (Nat × Nat) → List Tgt :=
+  fun y => if y = w.ab then wch tgt s i w else tgt y
+
+/-- the triggers logged since the last announcement, each with its offset j (log index ann + j,
+entry id efresh + j) -/
+def newW (s : WG) : List (Waiting (Nat × Nat) × Nat) := (s.plog.drop s.ann).zipIdx
+
 /-- 603.3d: a triggered ability's targets (the controller's choice `tgt`) checked by the loop's
 target rule as it is put on the stack, source = its object -/
 def trigOK (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (g : Game) (w : Waiting (Nat × Nat)) : Bool :=
@@ -366,11 +384,17 @@ def trigOK (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (g 
 /-- 603.3d + 115.10: the becomes-target events of triggered abilities put on the stack since the
 last announcement (plog after ann) whose targets are legal, each with its controller -/
 def annEvs (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List Event :=
-  (s.plog.drop s.ann).flatMap fun w => if trigOK tgt legal s.g w then (tgt w.ab).map (tgtEv w.ab w.ctrl) else []
+  (newW s).flatMap fun wj => if trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 then
+    (wch tgt s (s.ann + wj.2) wj.1).map (tgtEv wj.1.ab (s.efresh + wj.2 + 1) wj.1.ctrl) else []
 
 /-- 603.3d: the newly logged triggers whose targets are not legal: removed from the stack -/
 def annBad (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List (Nat × Nat) :=
-  ((s.plog.drop s.ann).filter fun w => !trigOK tgt legal s.g w && !isSpell w.ab && !isWard w.ab).map (·.ab)
+  ((newW s).filter fun wj => !trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 && !isSpell wj.1.ab && !isWard wj.1.ab).map (·.1.ab)
+
+/-- 603.3d: the records of the kept new triggers (entry id, key, chosen targets), in log order -/
+def annRecs (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List (Nat × (Nat × Nat) × List Tgt) :=
+  (newW s).filterMap fun wj => if trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 && !isSpell wj.1.ab then
+    some (s.efresh + wj.2, wj.1.ab, wch tgt s (s.ann + wj.2) wj.1) else none
 
 def dropAll (st : List (Nat × Nat)) (bad : List (Nat × Nat)) : List (Nat × Nat) := bad.foldl List.erase st
 
@@ -397,7 +421,10 @@ and everything logged is now announced -/
 def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc : CC) : CC :=
   let c := withEvs cc (annEvs tgt legal cc.c.ps.s)
   let st := dropAll c.c.ps.s.stack (annBad tgt legal cc.c.ps.s)
-  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length, stack := st } } } }
+  let rs := annRecs tgt legal cc.c.ps.s
+  -- older records are synced to the copies below the new triggers (those on top have no record yet)
+  let old := syncE (dropAll st (rs.map (·.2.1))) cc.c.ps.s.etg
+  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length, stack := st, etg := rs.reverse ++ old, efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
 
 theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by
@@ -803,8 +830,28 @@ def actBlocked (R : Rules) (s : FC) : Move → Bool
 /-- 602.2b -> 601.2c: an activation whose chosen targets (tgt) fail the loop's target rule, source
 = the ability's object, is illegal (727: nothing happens) -/
 def actTgtBad (legal : Game → Tgt → Bool) (tgt : (Nat × Nat) → List Tgt) (g : Game) : Move → Bool
-  | .act _ src k _ => !(tgt (src, k)).all (legalG legal g src)
+  | .act _ src k _ => !(tgt (src, 2 * k + 1)).all (legalG legal g src)
   | _ => false
+
+/-- 602.2b -> 601.2c: the targets an activation input chose (tg), else the default choice -/
+def actTg (tgt : (Nat × Nat) → List Tgt) (tg : Option (List Tgt)) : (Nat × Nat) → List Tgt :=
+  match tg with
+  | some ts => fun _ => ts
+  | none => tgt
+
+/-- 113.7a/601.2c: an activation's record (fresh entry id, its stack key, its targets) goes in
+before the move; if nothing was put, the next sync drops it (it is the newest of its key) -/
+def preAct (s : FC) (ts : (Nat × Nat) → List Tgt) : Move → FC
+  | .act _ src k _ =>
+    let w := s.cc.c.ps.s
+    { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { w with
+        etg := (w.efresh, (src, 2 * k + 1), ts (src, 2 * k + 1)) :: syncE w.stack w.etg, efresh := w.efresh + 1 } } } } }
+  | _ => s
+
+/-- 603.3d: record pl's target choices for their own future triggers (log index not yet reached) -/
+def setTch (c : CS) (pl : Nat) (tc : List (Nat × List Tgt)) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with tch :=
+      (tc.filter (fun x => c.ps.s.plog.length ≤ x.1)).map (fun x => (x.1, pl, x.2)) ++ c.ps.s.tch } } }
 
 /-- record an activation that happened (the stack grew) -/
 def recAct (s r : FC) : Move → List (Nat × Nat)
@@ -831,9 +878,10 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
       turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 305.2: the count starts over each turn
   else match i with
-    | .m mv =>
-      if actBlocked R s mv || actTgtBad legal (tgtC s tgt) s.cc.c.ps.s.g mv then s else                                                -- 602.5b
-      let r := cm (.t (.base mv)); { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
+    | .m mv tg =>
+      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv then s else                                                -- 602.5b
+      let s1 := preAct s (actTg (tgtC s tgt) tg) mv
+      let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
@@ -848,9 +896,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .concede pl =>                                                                  -- 104.3a
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } }
-    | .order pl rk =>                                                                -- 603.3b
+    | .order pl rk tc =>                                                             -- 603.3b, 603.3d
       { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } }
+                       { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c) pl tc } }
     | .castC i md x tg alt adds dv =>                                                -- 601.2
       match findHand s.cc.c.ps.s.g s.cc.c.ps.holder i with
       | none => s
@@ -882,6 +930,14 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
     have ra2 := annW_ok tg' legal _ r2.1 r2.2
     have r3 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active _ _ ra2.1 ra2.2
     ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
+  have hcm' : ∀ (s1 : FC), FCOK s1 → ∀ (R' : Rules) tg' (m : CMove), FCOK { s1 with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s1.cc } := fun s1 h1 R' tg' m =>
+    have r := cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
+    have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (m.apply R' ctr cpy dest tg' legal X s1.cc)) r.1 r.2
+    have ra := annW_ok tg' legal _ rw.1 rw.2
+    have r2 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active s1.cc _ ra.1 ra.2
+    have ra2 := annW_ok tg' legal _ r2.1 r2.2
+    have r3 := fcRound_ok R' ctr cpy dest tg' legal X s.pos.active _ _ ra2.1 ra2.2
+    ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
   unfold fcstep; dsimp only
   split
   · split
@@ -897,7 +953,14 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have e2 := settleC_ok R _ e'.1 e'.2
       exact ⟨e2.1, e2.2, prune_ok _⟩
   · split
-    · split; exact h; exact hcm _ _ _
+    · split
+      · exact h
+      · rename_i mv tg _
+        have h1 : FCOK (preAct s (actTg (tgtC s tgt) tg) mv) := by
+          unfold preAct; split
+          · exact ⟨h.1, h.2.1, h.2.2⟩
+          · exact h
+        exact hcm' _ h1 _ _ _
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
@@ -915,10 +978,10 @@ theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
         { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
-    · rename_i pl rk
+    · rename_i pl rk tc
       have l := ordC_ok s.cc.c pl rk h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c } l.1 l.2
+        { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk) s.cc.c) pl tc } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · split
       · exact h
@@ -978,6 +1041,18 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     have := cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _
       (cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ (cmove_prio R' ctr cpy dest tg' legal X m s.cc h1))
     rw [hT] at this; exact ⟨this, h.2⟩
+  have hcmA : ∀ (mv : Move) tg (R' : Rules) tg' (m : CMove), R'.table.n = R.table.n →
+      FCPrio R.table.n { preAct s tg mv with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m (preAct s tg mv).cc } := by
+    intro mv tg R' tg' m hT
+    have hs : (preAct s tg mv).cc.c.ps = { s.cc.c.ps with s := (preAct s tg mv).cc.c.ps.s } ∧ (preAct s tg mv).pos = s.pos := by
+      unfold preAct; split <;> exact ⟨rfl, rfl⟩
+    have h1 : PrioOK R'.table.n (preAct s tg mv).cc.c := by
+      rw [hT]; unfold preAct; split
+      · exact h.1
+      · exact h.1
+    have := cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _
+      (cmove_prio R' ctr cpy dest tg' legal X (.t (.check R'.table.n s.pos.active)) _ (cmove_prio R' ctr cpy dest tg' legal X m _ h1))
+    rw [hT] at this; exact ⟨this, hs.2 ▸ h.2⟩
   unfold fcstep; dsimp only
   split
   · split
@@ -1002,7 +1077,9 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · simp only [hk, ite_true]; exact hp
       · simp only [hk]; exact hp
   · split
-    · split; exact h; exact hcm _ _ _ rfl
+    · split
+      · exact h
+      · exact hcmA _ _ _ _ _ rfl
     · split; exact hcm _ _ _ rfl; exact h
     · split; exact hcm _ _ _ rfl; exact h
     · split; exact hcm _ _ _ rfl; exact h
@@ -1255,7 +1332,9 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
       · simp [settleC, hc] at hd
       · exact settleC_settled R c (by simpa using hc)
   · split
-    · split; exact h; exact hcm _ _ _
+    · split
+      · exact h
+      · exact fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h

@@ -26,7 +26,7 @@ attackers (blockers) step with nothing declared counts as declaring no attackers
 it must pass the gate too: a creature that must attack can't be kept home by simply passing.
 If no declaration at all passes the gate, passing stays possible (no deadlock). -/
 def passOK (D : DRules) (s : FC) : FIn → Bool
-  | .m .pass =>
+  | .m .pass _ =>
     if s.pos.step == .attackers && s.cc.atk.isEmpty then
       gate D s (.attack []) || !(atkCands D s).any (fun d => gate D s (.attack d))
     else if s.pos.step == .blockers && s.cc.blk.isEmpty then
@@ -93,7 +93,7 @@ theorem pass_or_declare (D : DRules) (s : FC) (h : passOK D s (.m .pass) = false
 
 theorem cgate_none (s : FC) (i : FIn) : cgate {} s i = true := by
   cases i with
-  | m mv => cases mv <;> simp [cgate]
+  | m mv _ => cases mv <;> simp [cgate]
   | _ => rfl
 
 theorem gate_none (s : FC) (i : FIn) (hi : ∀ as, i ≠ .attack as) (hb : ∀ B, i ≠ .block B) :
@@ -118,7 +118,7 @@ theorem passOK_none (s : FC) (i : FIn) : passOK {} s i = true := by
     simp only [gate, Bool.and_eq_true, decide_eq_true_eq]
     exact ⟨nil_subsets _, by simp [Req.maxOK, Req.count]⟩
   cases i with
-  | m mv => cases mv <;> simp [passOK, ha, hb]
+  | m mv _ => cases mv <;> simp [passOK, ha, hb]
   | _ => rfl
 
 theorem rstep_cast (R P ctr cpy dest tgt legal X a) (s : FC) (i : FIn)

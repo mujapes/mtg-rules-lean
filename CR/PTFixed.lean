@@ -54,14 +54,19 @@ theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
   · rw [leaveStack_pt]; exact effCC_pt tbl x s
   · exact effCC_pt tbl x s
 
-theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt := by
-  unfold effT; split
+theorem effT0_pt (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x s).pt = s.pt := by
+  unfold effT0; split
   · split
     · rfl
-    · split <;> rfl
+    · split
+      · rfl
+      · obtain ⟨st, e, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
   · rw [auraRes_pt]; exact effF_pt _ dest x s
   · split <;> rfl
+
+theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt :=
+  effT0_pt tbl dest (tgtE s tgt) legal x s
 
 /-! ## player moves -/
 
@@ -178,7 +183,13 @@ theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
       · rfl
     · exact (settleC_pt R _).trans (advStepX_pt R _ a (fsOf s))
   · split
-    · split; rfl; exact hcm _ _ _
+    · split
+      · rfl
+      · rename_i mv tg _
+        have hp : (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by unfold preAct; split <;> rfl
+        have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s.pt = cc.c.ps.s.pt :=
+          fun R' tg' m cc => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans ((cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m cc))
+        exact (hg _ _ _ _).trans hp
     · split; exact hcm _ _ _; rfl
     · split; exact hcm _ _ _; rfl
     · split; exact hcm _ _ _; rfl

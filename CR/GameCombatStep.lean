@@ -11,10 +11,6 @@ import CR.GameEff
 -/
 namespace CR.Gm
 
-inductive Tgt where
-  | obj (id : Nat) | pl (seat : Nat)
-deriving DecidableEq, Repr
-
 def toPrim : Nat × Tgt × Nat → Prim
   | (_, .obj t, n) => .dmg t n
   | (_, .pl p, n) => .dmgPl p n

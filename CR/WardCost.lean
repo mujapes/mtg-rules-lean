@@ -102,9 +102,9 @@ and the game become exactly the payment's result and the trigger becomes paid -/
 theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (g' : Game) (pm : Mana)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < R.table.n) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
-    (hp : wpay ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) (R.wcost (wardCostOf x)) c.ps.s.g
-      (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) (R.wpick x) = some (g', pm)) :
-    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) pm ∧
+    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) (R.wcost (wardCostOf x)) c.ps.s.g
+      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = some (g', pm)) :
+    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest ∧
       (wardPay R c).ps.s.g = tokGone g' := by
   have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
@@ -121,8 +121,8 @@ theorem ward_no_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × N
 (no partial payment) and the trigger stays unpaid -/
 theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest)
-    (hp : wpay ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) (R.wcost (wardCostOf x)) c.ps.s.g
-      (c.pools.getD ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) {}) (R.wpick x) = none) :
+    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) (R.wcost (wardCostOf x)) c.ps.s.g
+      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = none) :
     wardPay R c = c := by
   unfold wardPay; simp only [hst]; split
   · simp only [hp]
@@ -133,7 +133,7 @@ wardPay changes nothing, whatever the choices -/
 theorem ward_part_unpayable (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest) (p : WPart) (ps1 ps2 : List WPart)
     (hk : R.wcost (wardCostOf x) = ps1 ++ p :: ps2)
-    (hp : ∀ g m ids, wpstep ((ctlOf c.ps.s.g (wardTgt x).1).getD 0) g m ids p = none) :
+    (hp : ∀ g m ids, wpstep ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) g m ids p = none) :
     wardPay R c = c :=
   ward_cant_pay R c x rest hst (by rw [hk]; exact wpay_part_fails _ p hp ps1 ps2 _ _ _)
 

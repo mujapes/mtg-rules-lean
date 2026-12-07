@@ -53,8 +53,8 @@ def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
 def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
 
 def cgate (P : CPerm) (s : FC) : FIn → Bool
-  | .m (.cast pl i) => !((castName s pl i).any (P.cantCast s pl))
-  | .m (.act pl src _ _) => !P.cantAct s pl src
+  | .m (.cast pl i) _ => !((castName s pl i).any (P.cantCast s pl))
+  | .m (.act pl src _ _) _ => !P.cantAct s pl src
   | _ => true
 
 section run
@@ -185,7 +185,7 @@ theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     cases R; simp only [rulesAt, Bool.not_false, Bool.and_true, totalCost, Nat.add_zero, Nat.sub_zero]
   have hg : cgate {} s i = true := by
     cases i with
-    | m mv => cases mv <;> simp [cgate]
+    | m mv _ => cases mv <;> simp [cgate]
     | _ => rfl
   simp only [cstep, hg, ite_true, hR]
 

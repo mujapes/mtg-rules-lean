@@ -119,7 +119,10 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
             · exact absurd e1 hn
           · exact absurd he hn
         · exact newOK_same legal _ _ rfl
-    | m mv => simp only; split <;> exact newOK_same legal _ _ rfl
+    | m mv tg =>
+      simp only; split
+      · exact newOK_same legal _ _ rfl
+      · apply newOK_same; show (preAct s _ mv).chs = s.chs; unfold preAct; split <;> rfl
     | land j => simp only; split <;> exact newOK_same legal _ _ rfl
     | _ => first | exact newOK_same legal _ _ rfl | (simp only; split <;> exact newOK_same legal _ _ rfl)
 
@@ -143,69 +146,146 @@ theorem lstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
       unfold annFC; split <;> rfl
     intro e he hn; rw [e1] at he; exact h e he hn
 
-/-- THEOREM (601.2c + 115.4 + 702.16b/702.18a/702.11b, whole games): in ANY run, every spell's
-chosen targets, at the moment they were chosen, are legal by the card rule and none of them is
-protected from the spell, has shroud, or has hexproof (from a quality of the spell) while
-controlled by an opponent of the spell's controller, and no player target has protection from it -/
-theorem lrun_targets_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (j : Nat) (hj : j < is.length)
-    (e) (he : e ∈ (lrun R ctr cpy dest tgt legal X a (is.take (j + 1)) s).chs)
-    (hn : e ∉ (lrun R ctr cpy dest tgt legal X a (is.take j) s).chs) :
-    let g := (lrun R ctr cpy dest tgt legal X a (is.take j) s).cc.c.ps.s.g
-    ∃ src o, objById g src = some o ∧ ∀ t ∈ e.2.2.2, legal g t = true ∧
-      (∀ tid x, t = .obj tid → objById g tid = some x →
-        protFrom g x o.p = false ∧ hasShroud g x = false ∧ (x.p.ctrl ≠ o.p.ctrl → hexFrom g x o.p = false)) ∧
-      (∀ p, t = .pl p → protPl g p o.p = false ∧ shroudPl g p = false ∧ (p ≠ o.p.ctrl → hexPl g p o.p = false)) := by
-  have ht : is.take (j + 1) = is.take j ++ [is[j]] := by
-    rw [List.take_add_one, List.getElem?_eq_getElem hj]; rfl
-  rw [ht] at he
-  simp only [lrun, List.foldl_append, List.foldl_cons, List.foldl_nil] at he hn ⊢
-  obtain ⟨src, o, ho, hl⟩ := lstep_newOK R ctr cpy dest tgt legal X a _ is[j] e he hn
-  refine ⟨src, o, ho, fun t htm => ⟨(legalG_spec legal _ src t o ho (hl t htm)).1, legalG_no_bad legal _ src o ho t (hl t htm)⟩⟩
-
 /-! ## abilities: 602.2b (activation) and 603.3d (triggers) -/
 
-/-- THEOREM (602.2b -> 601.2c): an activation input whose chosen targets fail the loop's target
-rule (card part or protection/shroud/hexproof, source = the ability's object) changes nothing -/
+/-- THEOREM (602.2b -> 601.2c): an activation input whose chosen targets (tg, else the default
+choice) fail the loop's target rule (card part or protection/shroud/hexproof, source = the
+ability's object) changes nothing -/
 theorem act_bad_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
-    (hd : s.cc.c.ps.stepDone = false) (t : Tgt) (ht : t ∈ tgt (src, k))
-    (hk : k ≠ 0) (hb : legalG legal s.cc.c.ps.s.g src t = false) :
-    fcstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs)) = s := by
-  have : actTgtBad legal (tgtC s tgt) s.cc.c.ps.s.g (.act pl src k cs) = true := by
-    simp only [actTgtBad, tgtC, hk, if_false, Bool.not_eq_true', List.all_eq_false]
+    (tg : Option (List Tgt)) (hd : s.cc.c.ps.stepDone = false) (t : Tgt)
+    (ht : t ∈ actTg (tgtC s tgt) tg (src, 2 * k + 1))
+    (hb : legalG legal s.cc.c.ps.s.g src t = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) tg) = s := by
+  have : actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g (.act pl src k cs) = true := by
+    simp only [actTgtBad, Bool.not_eq_true', List.all_eq_false]
     exact ⟨t, ht, by simp [hb]⟩
   simp [fcstep, hd, this]
 
-/-- THEOREM (whole games, activations): in ANY run, every activation the loop accepts has all its
-targets legal by the card rule and not protected/shrouded/hexproof against it at that moment:
-an input with such a target is a no-op of the flow step (gstep) -/
+/-- THEOREM (whole games, activations): in ANY run, an activation input with a target the loop's
+rule forbids is a no-op of the flow step (gstep) -/
 theorem lrun_act_ok (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
-    (hd : s.cc.c.ps.stepDone = false) (hk : k ≠ 0) (ho : out s = false)
-    (hbad : ∃ t ∈ tgt (src, k), legalG legal s.cc.c.ps.s.g src t = false) :
-    gstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs)) = s := by
+    (tg : Option (List Tgt)) (hd : s.cc.c.ps.stepDone = false) (ho : out s = false)
+    (hbad : ∃ t ∈ actTg (tgtC s tgt) tg (src, 2 * k + 1), legalG legal s.cc.c.ps.s.g src t = false) :
+    gstep R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) tg) = s := by
   obtain ⟨t, ht, hb⟩ := hbad
   unfold gstep; split
   · rfl
-  · rw [if_neg (by simp [ho])]; exact act_bad_refused R ctr cpy dest tgt legal X a s pl src k cs hd t ht hk hb
+  · rw [if_neg (by simp [ho])]; exact act_bad_refused R ctr cpy dest tgt legal X a s pl src k cs tg hd t ht hb
 
-/-- THEOREM (603.3d): a triggered ability put on the stack with a target the loop's rule forbids
-announces nothing (no 115.10 events, so no ward) -/
-theorem trig_bad_silent (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hw : trigOK tgt legal s.g w = false) :
-    (if trigOK tgt legal s.g w then (tgt w.ab).map (tgtEv w.ab w.ctrl) else []) = [] := by simp [hw]
+/-! ## 113.7a: every ability entry keeps its own targets -/
+
+theorem syncE_sub (st : List (Nat × Nat)) : ∀ (l : List (Nat × (Nat × Nat) × List Tgt)) r, r ∈ syncE st l → r ∈ l
+  | [], _, h => by simp [syncE] at h
+  | x :: l, r, h => by
+    unfold syncE at h; split at h
+    · rcases List.mem_cons.mp h with e | e
+      · exact e ▸ List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (syncE_sub st l r e)
+    · exact List.mem_cons_of_mem _ (syncE_sub st l r h)
+
+/-- THEOREM (602.2b/601.2c): an activation input puts a record for its entry: a fresh entry id
+(efresh), the entry's stack key (src, 2k+1), and exactly the targets chosen in the input -/
+theorem preAct_rec (s : FC) (ts : (Nat × Nat) → List Tgt) (pl src k : Nat) (cs : List Nat) :
+    (preAct s ts (.act pl src k cs)).cc.c.ps.s.etg.head? =
+      some (s.cc.c.ps.s.efresh, (src, 2 * k + 1), ts (src, 2 * k + 1)) ∧
+    (preAct s ts (.act pl src k cs)).cc.c.ps.s.efresh = s.cc.c.ps.s.efresh + 1 := ⟨rfl, rfl⟩
+
+/-- THEOREM (113.7a): two activations of the SAME ability with different choices are two entries
+with distinct ids, each with its own targets (the newer is on top: the topmost copy's record) -/
+theorem two_acts_own_targets (s : FC) (ts1 ts2 : (Nat × Nat) → List Tgt) (pl src k : Nat) (cs : List Nat) :
+    let s2 := preAct (preAct s ts1 (.act pl src k cs)) ts2 (.act pl src k cs)
+    s2.cc.c.ps.s.etg.head? = some (s.cc.c.ps.s.efresh + 1, (src, 2 * k + 1), ts2 (src, 2 * k + 1)) ∧
+    recOf s2.cc.c.ps.s (src, 2 * k + 1) = some (s.cc.c.ps.s.efresh + 1, ts2 (src, 2 * k + 1)) := by
+  simp [preAct, recOf]
+
+/-- THEOREM (608.2b): an ability entry resolves with ITS record's targets, whatever the default
+choice says -/
+theorem tgtE_own (s : WG) (tgt) (y : Nat × Nat) (hy : isSpell y = false) (u : Nat) (ts : List Tgt)
+    (h : recOf s y = some (u, ts)) : tgtE s tgt y = ts := by
+  simp [tgtE, hy, h]
+
+/-- a spell resolves with its cast choice (tgt = tgtC: the choice record) -/
+theorem tgtE_spell (s : WG) (tgt) (y : Nat × Nat) (hy : isSpell y = true) : tgtE s tgt y = tgt y := by
+  simp [tgtE, hy]
+
+/-- THEOREM (115.10 + 113.7a): the activation's becomes-target events carry its entry id (u + 1),
+one per target of its own record -/
+theorem tgtEvs_ability (tgt) (m : CMove) (pre post : CC) (x : Nat × Nat) (rest : List (Nat × Nat))
+    (hm : putsTgt m = true) (hp : post.c.ps.s.stack = x :: rest) (hr : rest = pre.c.ps.s.stack)
+    (hs : isSpell x = false) (u : Nat) (ts : List Tgt) (hrec : recOf post.c.ps.s x = some (u, ts)) :
+    tgtEvs tgt m pre post = ts.map (tgtEv x (u + 1) pre.c.ps.holder) := by
+  simp [tgtEvs, hm, hp, hr, hs, hrec]
+
+/-- 701.6a: countering entry u removes only u's record -/
+theorem eraseU_others (s : WG) (u : Nat) (r) (hr : r ∈ s.etg) (hu : r.1 ≠ u) : r ∈ (eraseU s u).etg := by
+  unfold eraseU; split
+  · split
+    · exact hr
+    · simp [hr, hu]
+  · exact hr
+
+theorem eraseU_gone (s : WG) (u : Nat) (r) (hr : r ∈ (eraseU s u).etg) (hs : ∀ y, (∃ r' ∈ s.etg, r'.1 = u ∧ r'.2.1 = y) → isSpell y = false) :
+    r.1 ≠ u ∨ r ∈ s.etg ∧ (s.etg.find? (·.1 == u)) = none := by
+  unfold eraseU at hr; split at hr
+  · rename_i r0 hf
+    have hm := List.mem_of_find?_eq_some hf
+    have h1 : r0.1 = u := by simpa using List.find?_some hf
+    split at hr
+    · rename_i hsp; have := hs r0.2.1 ⟨r0, hm, h1, rfl⟩; rw [this] at hsp; cases hsp
+    · left; simp at hr; exact hr.2
+  · right; exact ⟨hr, by assumption⟩
+
+/-! ## 603.3d: trigger targets are chosen as they are put -/
+
+/-- THEOREM (603.3d): a triggered ability put with a target the loop's rule forbids announces
+nothing (no 115.10 events, so no ward) -/
+theorem trig_bad_silent (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (i : Nat)
+    (hw : trigOK (wtg tgt s i w) legal s.g w = false) (f : Tgt → Event) :
+    (if trigOK (wtg tgt s i w) legal s.g w then (wch tgt s i w).map f else []) = [] := by simp [hw]
 
 /-- THEOREM (603.3d): and it is taken off the stack by the announcement (one copy per bad trigger) -/
 theorem trig_bad_removed (tgt legal) (cc : CC) :
     (annW tgt legal cc).c.ps.s.stack = dropAll cc.c.ps.s.stack (annBad tgt legal cc.c.ps.s) := rfl
 
-theorem trig_bad_listed (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.plog.drop s.ann)
-    (hb : trigOK tgt legal s.g w = false) (hs : isSpell w.ab = false) (hwd : isWard w.ab = false) :
+theorem trig_bad_listed (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (j : Nat) (hw : (w, j) ∈ newW s)
+    (hb : trigOK (wtg tgt s (s.ann + j) w) legal s.g w = false) (hs : isSpell w.ab = false) (hwd : isWard w.ab = false) :
     w.ab ∈ annBad tgt legal s := by
   simp only [annBad, List.mem_map, List.mem_filter]
-  exact ⟨w, ⟨hw, by simp [hb, hs, hwd]⟩, rfl⟩
+  exact ⟨(w, j), ⟨hw, by simp [hb, hs, hwd]⟩, rfl⟩
 
-/-- what a kept trigger satisfies: every target passed legalG when announced -/
-theorem trig_ok_targets (tgt legal) (g : Game) (w : Waiting (Nat × Nat)) (h : trigOK tgt legal g w = true) :
-    ∀ t ∈ tgt w.ab, legalG legal g w.ab.1 t = true := by
-  simpa [trigOK, List.all_eq_true] using h
+/-- what a kept trigger satisfies: every target it was put with passed legalG -/
+theorem trig_ok_targets (tgt legal) (g : Game) (s : WG) (i : Nat) (w : Waiting (Nat × Nat))
+    (h : trigOK (wtg tgt s i w) legal g w = true) : ∀ t ∈ wch tgt s i w, legalG legal g w.ab.1 t = true := by
+  simpa [trigOK, wtg, List.all_eq_true] using h
+
+/-- THEOREM (603.3d): the trigger's controller's choice input decides its targets -/
+theorem wch_chosen (tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) (ts : List Tgt)
+    (h : s.tch.find? (fun c => c.1 == i && c.2.1 == w.ctrl) = some (i, w.ctrl, ts)) : wch tgt s i w = ts := by
+  simp [wch, h]
+
+/-- THEOREM (603.3d, at the moment of choice): every record the announcement creates is a kept
+trigger whose chosen targets all passed the loop's rule (legalG, source = its object) in the state
+it was put in, with a fresh entry id -/
+theorem annRecs_ok (tgt legal) (s : WG) (r) (hr : r ∈ annRecs tgt legal s) :
+    ∃ w j, (w, j) ∈ newW s ∧ r = (s.efresh + j, w.ab, wch tgt s (s.ann + j) w) ∧ isSpell w.ab = false ∧
+      ∀ t ∈ r.2.2, legalG legal s.g r.2.1.1 t = true := by
+  simp only [annRecs, List.mem_filterMap] at hr
+  obtain ⟨⟨w, j⟩, hm, he⟩ := hr
+  split at he
+  · rename_i hc
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
+    cases he
+    exact ⟨w, j, hm, rfl, hc.2, trig_ok_targets tgt legal s.g s _ w hc.1⟩
+  · cases he
+
+/-- the announcement's records: the new ones (newest first) on top of the older, synced ones -/
+theorem annW_etg (tgt legal) (cc : CC) : ∀ r ∈ (annW tgt legal cc).c.ps.s.etg,
+    r ∈ annRecs tgt legal cc.c.ps.s ∨ r ∈ cc.c.ps.s.etg := by
+  intro r hr
+  simp only [annW, withEvs, setGame, List.mem_append, List.mem_reverse] at hr
+  rcases hr with h | h
+  · exact .inl h
+  · exact .inr (syncE_sub _ _ r h)
 
 /-! ## 608.2b: the recheck at resolution -/
 
@@ -232,5 +312,39 @@ theorem res_prot_fizzles (tbl dest tgt legal) (x : Nat × Nat) (st : WG) (s : GO
     (hsp : isSpell x = true) : effT tbl dest tgt legal x st = leaveStack st x.1 .graveyard :=
   res_fizzles tbl dest tgt legal x st s hs hne (fun t ht => by
     obtain ⟨tid, o, e, ho, hp⟩ := hl t ht; subst e; exact .inr (gen_prot _ _ _ o ho hp)) hsp
+
+/-- THEOREM (601.2c/602.2b + 115.4 + 702.16b/702.18a/702.11b, whole games): in ANY run, at the
+moment of choice (the state before the input that makes it):
+* every spell's chosen targets are legal by the card rule and none of them is protected from the
+  spell, has shroud, or has hexproof (from a quality of the spell) while controlled by an opponent
+  of the spell's controller, and no player target has protection/shroud/hexproof against it;
+* every activation input the flow step acts on has every target IT chose (its own choice, stored
+  in its entry's record, `preAct_rec`) passing the same rule (`legalG`, source = the ability's
+  object; `legalG_no_bad` unfolds it).
+Triggered abilities choose as they are put (603.3d), inside the input: `annRecs_ok`. -/
+theorem lrun_targets_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (j : Nat) (hj : j < is.length) :
+    let sj := lrun R ctr cpy dest tgt legal X a (is.take j) s
+    let g := sj.cc.c.ps.s.g
+    (∀ e ∈ (lrun R ctr cpy dest tgt legal X a (is.take (j + 1)) s).chs, e ∉ sj.chs →
+      ∃ src o, objById g src = some o ∧ ∀ t ∈ e.2.2.2, legal g t = true ∧
+        (∀ tid x, t = .obj tid → objById g tid = some x →
+          protFrom g x o.p = false ∧ hasShroud g x = false ∧ (x.p.ctrl ≠ o.p.ctrl → hexFrom g x o.p = false)) ∧
+        (∀ p, t = .pl p → protPl g p o.p = false ∧ shroudPl g p = false ∧ (p ≠ o.p.ctrl → hexPl g p o.p = false))) ∧
+    (∀ pl src k cs tg, is[j] = .m (.act pl src k cs) tg → sj.cc.c.ps.stepDone = false → out sj = false →
+      gstep R ctr cpy dest tgt legal X a sj is[j] ≠ sj →
+      ∀ t ∈ actTg (tgtC sj tgt) tg (src, 2 * k + 1), legalG legal g src t = true) := by
+  have ht : is.take (j + 1) = is.take j ++ [is[j]] := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hj]; rfl
+  refine ⟨?_, ?_⟩
+  · intro e he hn
+    rw [ht] at he
+    simp only [lrun, List.foldl_append, List.foldl_cons, List.foldl_nil] at he hn ⊢
+    obtain ⟨src, o, ho, hl⟩ := lstep_newOK R ctr cpy dest tgt legal X a _ is[j] e he hn
+    exact ⟨src, o, ho, fun t htm => ⟨(legalG_spec legal _ src t o ho (hl t htm)).1, legalG_no_bad legal _ src o ho t (hl t htm)⟩⟩
+  · intro pl src k cs tg hi hd ho hne t htm
+    cases hb : legalG legal _ src t with
+    | true => rfl
+    | false =>
+      exact absurd (by rw [hi]; exact lrun_act_ok R ctr cpy dest tgt legal X a _ pl src k cs tg hd ho ⟨t, htm, hb⟩) hne
 
 end CR.TargetRule

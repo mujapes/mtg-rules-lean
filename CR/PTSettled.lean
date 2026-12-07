@@ -43,7 +43,9 @@ theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boa
       · simp [settleC, hc] at hd
       · exact settleC_boardL R c (by simpa using hc)
   · split
-    · split; exact h; exact hcm _ _ _
+    · split
+      · exact h
+      · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h
     · split; exact hcm _ _ _; exact h

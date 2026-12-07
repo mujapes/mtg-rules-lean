@@ -147,17 +147,18 @@ theorem paid_isWard (sid a : Nat) : isWard (a, wardRaw sid (wardN - 1)) = true :
 theorem paid_sid (sid a : Nat) : wardSid (a, wardRaw sid (wardN - 1)) = sid := by
   simp only [wardSid, wardRaw, wardN]; omega
 
-/-- the entry code names the entry: ability indices below wardM decode exactly -/
-theorem ecode_tgt (y : Nat × Nat) (hy : y.2 < wardM) (k a : Nat) : wardTgt (a, wardKey (ecode y) k) = y := by
-  unfold wardTgt; rw [wardKey_sid]
-  have hm : min y.2 (wardM - 1) = y.2 := Nat.min_eq_left (by omega)
-  have hpos : 0 < wardM := by simp [wardM, wardN]
-  unfold ecode; rw [hm]
-  ext
-  · show (y.1 * wardM + y.2) / wardM = y.1
-    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hy, Nat.zero_add]
-  · show (y.1 * wardM + y.2) % wardM = y.2
-    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hy]
+/-- the entry code names the entry exactly (no cap): a spell (ix = 0) decodes to (its id, 0),
+an ability entry with id u (ix = u + 1) to (u, 1) -/
+theorem ecode_tgt (y : Nat × Nat) (k a : Nat) :
+    wardTgt (a, wardKey (ecode y) k) = if y.2 = 0 then (y.1, 0) else (y.2 - 1, 1) := by
+  unfold wardTgt; rw [wardKey_sid]; unfold ecode
+  by_cases h : y.2 = 0
+  · simp only [h, if_true]; rw [if_pos (by omega)]; congr 1; omega
+  · simp only [h, if_false]; rw [if_neg (by omega)]; congr 1; omega
+
+theorem ecode_inj (y z : Nat × Nat) (h : ecode y = ecode z) :
+    (if y.2 = 0 then (y.1, 0) else (y.2 - 1, 1)) = (if z.2 = 0 then (z.1, 0) else (z.2 - 1, 1)) := by
+  have := ecode_tgt y 0 0; rw [h, ecode_tgt] at this; exact this.symm
 
 /-- THEOREM (702.21a): when a permanent with ward k (live kwP6) becomes the target of stack entry
 (sid, ix) controlled by an opponent, a ward trigger naming that entry with cost k is collected -/
@@ -177,32 +178,53 @@ theorem ward_unpaid_counters (tbl dest tgt legal) (s : WG) (a sid k : Nat) :
     effT tbl dest tgt legal (a, wardKey (ecode (sid, 0)) k) s = counterWG s sid := by
   have h1 := wardKey_isWard (ecode (sid, 0)) k a
   have h2 : (wardCostOf (a, wardKey (ecode (sid, 0)) k) == wardN - 1) = false := by simpa using wardKey_unpaid _ k a
-  have h3 := ecode_tgt (sid, 0) (by simp [wardM, wardN]) k a
-  simp only [effT, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, isSpell, beq_self_eq_true]
+  have h3 := ecode_tgt (sid, 0) k a
+  simp only [effT, effT0, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, isSpell, beq_self_eq_true]
 
-/-- THEOREM (701.6a + 702.21a): an unpaid ward trigger naming an ability (index ix > 0, below
-wardM) counters it: exactly one copy of that entry leaves the stack, everything else stays -/
-theorem ward_unpaid_counters_ability (tbl dest tgt legal) (s : WG) (a src ix k : Nat) (h0 : ix ≠ 0) (hix : ix < wardM) :
-    effT tbl dest tgt legal (a, wardKey (ecode (src, ix)) k) s = { s with stack := s.stack.erase (src, ix) } := by
-  have h1 := wardKey_isWard (ecode (src, ix)) k a
-  have h2 : (wardCostOf (a, wardKey (ecode (src, ix)) k) == wardN - 1) = false := by simpa using wardKey_unpaid _ k a
-  have h3 := ecode_tgt (src, ix) hix k a
-  have h4 : isSpell (src, ix) = false := by simp [isSpell, h0]
-  simp only [effT, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, h4]
+/-- THEOREM (701.6a + 702.21a + 113.7a): an unpaid ward trigger naming an ability entry (its
+target events carry ix = u + 1, u = the entry's own id) counters exactly THAT entry: eraseU u
+removes its own copy and its record, nothing else -/
+theorem ward_unpaid_counters_ability (tbl dest tgt legal) (s : WG) (a src u k : Nat) :
+    effT tbl dest tgt legal (a, wardKey (ecode (src, u + 1)) k) s = eraseU s u := by
+  have h1 := wardKey_isWard (ecode (src, u + 1)) k a
+  have h2 : (wardCostOf (a, wardKey (ecode (src, u + 1)) k) == wardN - 1) = false := by simpa using wardKey_unpaid _ k a
+  have h3 := ecode_tgt (src, u + 1) k a
+  simp only [Nat.add_one_ne_zero, if_false, Nat.add_sub_cancel] at h3
+  have h4 : isSpell (u, 1) = false := by simp [isSpell]
+  simp only [effT, effT0, h1, h2, ite_true, Bool.false_eq_true, ite_false, h3, h4]
 
-/-- the countered ability's entry is removed once (identical entries are interchangeable) -/
-theorem ward_ability_count (tbl dest tgt legal) (s : WG) (a src ix k : Nat) (h0 : ix ≠ 0) (hix : ix < wardM)
-    (hin : (src, ix) ∈ s.stack) :
-    (effT tbl dest tgt legal (a, wardKey (ecode (src, ix)) k) s).stack.count (src, ix) + 1 = s.stack.count (src, ix) := by
-  rw [ward_unpaid_counters_ability tbl dest tgt legal s a src ix k h0 hix]
-  simp only [List.count_erase_self]
-  have := List.count_pos_iff.mpr hin
-  omega
+theorem eraseOcc_count (y : Nat × Nat) : ∀ (r : Nat) (l : List (Nat × Nat)), r < l.count y →
+    (eraseOcc y r l).count y + 1 = l.count y
+  | _, [], h => by simp at h
+  | r, b :: l, h => by
+    unfold eraseOcc
+    by_cases hb : b = y
+    · subst hb; simp only [if_true, List.count_cons_self] at h ⊢
+      split
+      · rfl
+      · rw [List.count_cons_self]; have := eraseOcc_count b (r - 1) l (by omega); omega
+    · simp only [hb, if_false]
+      rw [List.count_cons_of_ne hb] at h ⊢
+      rw [List.count_cons_of_ne hb]; exact eraseOcc_count y r l h
+
+/-- the countered entry: its stack key y loses exactly one copy (the one at its rank), the record
+of entry u goes, every other record stays -/
+theorem ward_ability_count (tbl dest tgt legal) (s : WG) (a src u k : Nat) (r) (hr : s.etg.find? (·.1 == u) = some r)
+    (hs : isSpell r.2.1 = false)
+    (hin : ((s.etg.takeWhile (·.1 != u)).filter (·.2.1 == r.2.1)).length < s.stack.count r.2.1) :
+    (effT tbl dest tgt legal (a, wardKey (ecode (src, u + 1)) k) s).stack.count r.2.1 + 1 = s.stack.count r.2.1 ∧
+    (∀ r' ∈ s.etg, r'.1 ≠ u → r' ∈ (effT tbl dest tgt legal (a, wardKey (ecode (src, u + 1)) k) s).etg) := by
+  rw [ward_unpaid_counters_ability tbl dest tgt legal s a src u k]
+  refine ⟨?_, fun r' hm hne => ?_⟩
+  · simp only [eraseU, hr, hs, Bool.false_eq_true, if_false]
+    exact eraseOcc_count _ _ _ hin
+  · simp only [eraseU, hr, hs, Bool.false_eq_true, if_false, List.mem_filter]
+    exact ⟨hm, by simpa using hne⟩
 
 /-- THEOREM (702.21a): a paid ward trigger resolves doing nothing -/
 theorem ward_paid_nothing (tbl dest tgt legal) (s : WG) (a sid : Nat) :
     effT tbl dest tgt legal (a, wardRaw sid (wardN - 1)) s = s := by
-  simp [effT, paid_isWard, paid_cost]
+  simp [effT, effT0, paid_isWard, paid_cost]
 
 /-- THEOREM (613.1f + 702.21): after a latest "loses all abilities" a permanent has no ward, so
 targeting it triggers nothing (no ward instances in kwP6) -/

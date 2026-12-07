@@ -163,6 +163,9 @@ structure WG where
   dfresh : Nat := 0       -- next delayed-trigger uid
   plog  : List (Waiting (Nat × Nat)) := []   -- 603.3d: every triggered ability put on the stack, in order
   ann   : Nat := 0        -- 603.3d/115.10: how many of plog have announced their targets
+  etg   : List (Nat × (Nat × Nat) × List Tgt) := []   -- 113.7a/601.2c/603.3d: each ability entry's own record (entry id, stack key, chosen targets), newest first
+  efresh : Nat := 0       -- next ability entry id
+  tch   : List (Nat × Nat × List Tgt) := []   -- 603.3d: target choices for triggers about to be put (log index, chooser, targets)
 
 /-- one SBA round, collecting what it triggered (603.2/603.3). -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=

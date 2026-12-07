@@ -106,16 +106,19 @@ theorem effF_ar (tbl dest) (x) (s : WG) : AR s (effF tbl dest x s) := by
   · exact (leaveStack_ar _ _ _).after (effCC_ar tbl x s)
   · ar_by effCC_ar tbl x s
 
-theorem effT_ar (tbl dest tgt legal) (x) (s : WG) : AR s (effT tbl dest tgt legal x s) := by
-  unfold effT; split
+theorem effT0_ar (tbl dest tgt legal) (x) (s : WG) : AR s (effT0 tbl dest tgt legal x s) := by
+  unfold effT0; split
   · split
     · ar_rfl
     · split
       · exact leaveStack_ar _ _ _
-      · ar_rfl
+      · obtain ⟨st, e, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; ar_rfl
   split
   · exact (auraRes_ar _ _ _ _).after (effF_ar _ dest x s)
   · split <;> ar_rfl
+
+theorem effT_ar (tbl dest tgt legal) (x) (s : WG) : AR s (effT tbl dest tgt legal x s) :=
+  effT0_ar tbl dest (tgtE s tgt) legal x s
 
 /-! ## player moves -/
 
@@ -225,6 +228,8 @@ theorem fcstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     AR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), AR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
     fun R' tg' m => (cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) ((cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) (cmove_ar R' X ctr cpy dest tg' legal m s.cc))))))
+  have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), AR cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
+    fun R' tg' m cc => (cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) ((cmove_ar R' X ctr cpy dest tg' legal _ _).after ((trigC_ar _ _ _).after (AR.after ((annW_ar _ _ _).after (AR.same rfl rfl)) (cmove_ar R' X ctr cpy dest tg' legal m cc))))))
   unfold fcstep; dsimp only
   split
   · split
@@ -234,7 +239,11 @@ theorem fcstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     · apply AR.after _ (advStepX_ar R _ a (fsOf s))
       all_goals (try ar_by settleC_ar R _)
   · split
-    · split; ar_rfl; ar_by hcm _ _ _
+    · split
+      · ar_rfl
+      · rename_i mv tg _
+        have hp : AR s.cc.c.ps.s (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s := by unfold preAct; split <;> ar_rfl
+        exact (hg _ _ _ _).after hp
     · split; ar_by hcm _ _ _; ar_rfl
     · split; ar_by hcm _ _ _; ar_rfl
     · split; ar_by hcm _ _ _; ar_rfl
@@ -359,41 +368,34 @@ theorem annLoop_keeps (k : Nat) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s
     (fun c h => fcAgain_keeps R ctr cpy dest tgt legal X ap c y h (ward_not_bad _ _ _ _ hw)) k cc hy
 
 /-- THEOREM (603.3d + 115.10 + 702.21a, any round): a triggered ability w logged but not yet
-announced, targeting a permanent o with ward k controlled by an opponent of w's controller:
-the announce round puts the ward trigger naming w's entry on the stack -/
-theorem ward_on_announce (cc : CC) (w : Waiting (Nat × Nat)) (o : GO) (k : Nat)
-    (hl : w ∈ cc.c.ps.s.plog.drop cc.c.ps.s.ann) (ht : Tgt.obj o.p.id ∈ tgt w.ab)
+announced (offset j), targeting a permanent o with ward k controlled by an opponent of w's
+controller: the announce round puts the ward trigger naming w's OWN entry (id efresh + j) on the stack -/
+theorem ward_on_announce (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO) (k : Nat)
+    (hl : (w, j) ∈ newW cc.c.ps.s) (ht : Tgt.obj o.p.id ∈ wch tgt cc.c.ps.s (cc.c.ps.s.ann + j) w)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK tgt legal cc.c.ps.s.g w = true) :
-    (o.p.id, wardKey (ecode w.ab) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack := by
-  have he := annEvs_obj tgt legal cc.c.ps.s w hl o.p.id ht hok
-  unfold fcAgain fcRound
-  rw [check_stack]
-  apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode w.ab) k)⟩
-  simp only [trigC, annW, withEvs, setGame, List.mem_append]
-  refine .inr (.inl ?_)
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ w.ab.2 o k ho hb hc hk⟩
-  rw [List.drop_left]; exact he
+    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK (wtg tgt cc.c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true) :
+    (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack :=
+  ward_on_trigger R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb hc hk hok
 
 /-- THEOREM: the same at the end of the whole announce loop (any fuel ≥ 1), whichever round or
 window logged w: ward from triggers is never late -/
-theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (o : GO) (k : Nat)
-    (hl : w ∈ cc.c.ps.s.plog.drop cc.c.ps.s.ann) (ht : Tgt.obj o.p.id ∈ tgt w.ab)
+theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO) (k : Nat)
+    (hl : (w, j) ∈ newW cc.c.ps.s) (ht : Tgt.obj o.p.id ∈ wch tgt cc.c.ps.s (cc.c.ps.s.ann + j) w)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK tgt legal cc.c.ps.s.g w = true) :
-    (o.p.id, wardKey (ecode w.ab) k) ∈ (annLoop R ctr cpy dest tgt legal X ap (n + 1) cc).c.ps.s.stack := by
+    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK (wtg tgt cc.c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true) :
+    (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (annLoop R ctr cpy dest tgt legal X ap (n + 1) cc).c.ps.s.stack := by
   have hnd : ¬ cc.c.ps.s.plog.length ≤ cc.c.ps.s.ann := by
-    intro h; rw [List.drop_eq_nil_of_le h] at hl; cases hl
+    intro h; simp only [newW, List.drop_eq_nil_of_le h] at hl; cases hl
   rw [annLoop_succ, if_neg hnd]
   exact annLoop_keeps R ctr cpy dest tgt legal X ap n _ _
-    (ward_on_announce R ctr cpy dest tgt legal X ap cc w o k hl ht ho hb hc hk hok)
+    (ward_on_announce R ctr cpy dest tgt legal X ap cc w j o k hl ht ho hb hc hk hok)
     (by simp [isWard, wardKey, wardRaw]; omega)
 end loop
 
 /-- THEOREM (annW_done for the whole log): when everything logged has announced, nothing is
 left to announce -/
 theorem annDone_nil (tgt legal) (cc : CC) (h : annDone cc) : annEvs tgt legal cc.c.ps.s = [] := by
-  simp [annEvs, List.drop_eq_nil_of_le h]
+  simp [annEvs, newW, List.drop_eq_nil_of_le h]
 
 /-- THEOREM (after every input and step entry): when the full game's step ends with a player
 about to get priority, either every logged trigger has announced its targets, or the announce

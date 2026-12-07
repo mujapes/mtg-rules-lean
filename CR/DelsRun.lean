@@ -108,16 +108,19 @@ theorem effF_dr (tbl dest) (x) (s : WG) : DR s (effF tbl dest x s) := by
   · exact (leaveStack_dr _ _ _).after (effCC_dr tbl x s)
   · dr_by effCC_dr tbl x s
 
-theorem effT_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT tbl dest tgt legal x s) := by
-  unfold effT; split
+theorem effT0_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT0 tbl dest tgt legal x s) := by
+  unfold effT0; split
   · split
     · dr_rfl
     · split
       · exact leaveStack_dr _ _ _
-      · dr_rfl
+      · obtain ⟨st, e, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; dr_rfl
   split
   · exact (auraRes_dr _ _ _ _).after (effF_dr _ dest x s)
   · split <;> dr_rfl
+
+theorem effT_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT tbl dest tgt legal x s) :=
+  effT0_dr tbl dest (tgtE s tgt) legal x s
 
 /-! ## player moves -/
 
@@ -236,7 +239,13 @@ theorem fcstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     · apply DR.after _ (advStepX_dr R _ a (fsOf s))
       all_goals (try dr_by settleC_dr R _)
   · split
-    · split; dr_rfl; dr_by hcm _ _ _
+    · split
+      · dr_rfl
+      · rename_i mv tg _
+        have hp : DR s.cc.c.ps.s (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s := by unfold preAct; split <;> dr_rfl
+        have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), DR cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
+          fun R' tg' m cc => (cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) ((cmove_dr R' X ctr cpy dest tg' legal _ _).after ((trigC_dr _ _ _).after (DR.after (DR.same rfl rfl) (cmove_dr R' X ctr cpy dest tg' legal m cc))))))
+        exact (hg _ _ _ _).after hp
     · split; dr_by hcm _ _ _; dr_rfl
     · split; dr_by hcm _ _ _; dr_rfl
     · split; dr_by hcm _ _ _; dr_rfl

@@ -121,16 +121,19 @@ theorem effF_or (tbl dest) (x) (s : WG) : OR s (effF tbl dest x s) := by
   · exact (leaveStack_or _ _ _).after (effCC_or tbl x s)
   · or_by effCC_or tbl x s
 
-theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt legal x s) := by
-  unfold effT; split
+theorem effT0_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT0 tbl dest tgt legal x s) := by
+  unfold effT0; split
   · split
     · or_rfl
     · split
       · exact leaveStack_or _ _ _
-      · or_rfl
+      · obtain ⟨st, e, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; or_rfl
   split
   · exact (auraRes_or _ _ _ _).after (effF_or _ dest x s)
   · split <;> or_rfl
+
+theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt legal x s) :=
+  effT0_or tbl dest (tgtE s tgt) legal x s
 
 /-! ## player moves -/
 
@@ -247,6 +250,8 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     OR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), OR s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
     fun R' tg' m => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) ((cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) (cmove_or R' X ctr cpy dest tg' legal m s.cc))))))
+  have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), OR cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
+    fun R' tg' m cc => (cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) ((cmove_or R' X ctr cpy dest tg' legal _ _).after ((trigC_or _ _ _).after (OR.after (OR.same rfl) (cmove_or R' X ctr cpy dest tg' legal m cc))))))
   unfold fcstep; dsimp only
   split
   · split
@@ -256,7 +261,11 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     · apply OR.after _ (advStepX_or R _ a (fsOf s))
       all_goals (try or_by settleC_or R _)
   · split
-    · split; or_rfl; or_by hcm _ _ _
+    · split
+      · or_rfl
+      · rename_i mv tg _
+        have hp : OR s.cc.c.ps.s (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s := by unfold preAct; split <;> or_rfl
+        exact (hg _ _ _ _).after hp
     · split; or_by hcm _ _ _; or_rfl
     · split; or_by hcm _ _ _; or_rfl
     · split; or_by hcm _ _ _; or_rfl

@@ -1540,16 +1540,120 @@ theorem auraRes_v6 (ts ok x) (s : WG) (h : Valid₆ s) : Valid₆ (auraRes ts ok
 theorem auraRes_pt (ts ok x) (s : WG) : (auraRes ts ok x s).pt = s.pt := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
 
-def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+/-! ## 113.7a/601.2c/603.3d: each ability entry on the stack keeps its own targets
+
+`WG.etg` holds one record (entry id, stack key, targets) per ability entry, newest first; the r-th
+newest record of a key belongs to the r-th topmost copy of that key on the stack. -/
+
+/-- remove the r-th occurrence (0 = topmost) of y -/
+def eraseOcc (y : Nat × Nat) : Nat → List (Nat × Nat) → List (Nat × Nat)
+  | _, [] => []
+  | r, a :: l => if a = y then (if r = 0 then l else a :: eraseOcc y (r - 1) l) else a :: eraseOcc y r l
+
+theorem mem_of_mem_eraseOcc (y : Nat × Nat) : ∀ (r : Nat) (l : List (Nat × Nat)) (z : Nat × Nat),
+    z ∈ eraseOcc y r l → z ∈ l
+  | _, [], _, h => by simp [eraseOcc] at h
+  | r, a :: l, z, h => by
+    unfold eraseOcc at h; split at h
+    · split at h
+      · exact List.mem_cons_of_mem _ h
+      · rcases List.mem_cons.mp h with e | e
+        · exact e ▸ List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (mem_of_mem_eraseOcc y _ l z e)
+    · rcases List.mem_cons.mp h with e | e
+      · exact e ▸ List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_of_mem_eraseOcc y _ l z e)
+
+theorem mem_eraseOcc_of_ne (y : Nat × Nat) : ∀ (r : Nat) (l : List (Nat × Nat)) (z : Nat × Nat),
+    z ≠ y → z ∈ l → z ∈ eraseOcc y r l
+  | _, [], _, _, h => by simp at h
+  | r, a :: l, z, hn, h => by
+    unfold eraseOcc; rcases List.mem_cons.mp h with e | e
+    · subst e; simp [hn]
+    · split
+      · split
+        · exact e
+        · exact List.mem_cons_of_mem _ (mem_eraseOcc_of_ne y _ l z hn e)
+      · exact List.mem_cons_of_mem _ (mem_eraseOcc_of_ne y _ l z hn e)
+
+/-- the record of the topmost copy of key y: (entry id, targets) -/
+def recOf (s : WG) (y : Nat × Nat) : Option (Nat × List Tgt) :=
+  (s.etg.find? (·.2.1 == y)).map fun r => (r.1, r.2.2)
+
+/-- 608.2b: the targets the entry y was put with: a spell's come from `tgt` (its cast choice), an
+ability entry's from its own record -/
+def tgtE (s : WG) (tgt : (Nat × Nat) → List Tgt) (y : Nat × Nat) : List Tgt :=
+  if isSpell y then tgt y else match recOf s y with
+    | some r => r.2
+    | none => tgt y
+
+/-- keep, per key, only as many records as copies on the stack (the oldest ones: a copy that left
+from the top took the newest record) -/
+def syncE (st : List (Nat × Nat)) : List (Nat × (Nat × Nat) × List Tgt) → List (Nat × (Nat × Nat) × List Tgt)
+  | [] => []
+  | r :: l => if ((syncE st l).filter (·.2.1 == r.2.1)).length < st.count r.2.1 then r :: syncE st l else syncE st l
+
+def syncWG (s : WG) : WG := { s with etg := syncE s.stack s.etg }
+
+/-- 701.6a: counter the ability entry with id u (its own copy, its record goes too) -/
+def eraseU (s : WG) (u : Nat) : WG :=
+  match s.etg.find? (·.1 == u) with
+  | some r => if isSpell r.2.1 then s else
+      { s with stack := eraseOcc r.2.1 ((s.etg.takeWhile (·.1 != u)).filter (·.2.1 == r.2.1)).length s.stack,
+               etg := s.etg.filter (·.1 != u) }
+  | none => s
+
+theorem eraseU_mem (s : WG) (u : Nat) (z : Nat × Nat) (h : z ∈ (eraseU s u).stack) : z ∈ s.stack := by
+  unfold eraseU at h; split at h
+  · split at h
+    · exact h
+    · exact mem_of_mem_eraseOcc _ _ _ z h
+  · exact h
+
+theorem eraseU_keeps (s : WG) (u : Nat) (z : Nat × Nat) (hz : isSpell z = true) (h : z ∈ s.stack) :
+    z ∈ (eraseU s u).stack := by
+  unfold eraseU; split
+  · split
+    · exact h
+    · rename_i hs; exact mem_eraseOcc_of_ne _ _ _ z (by intro e; subst e; simp_all) h
+  · exact h
+
+theorem eraseU_eq (s : WG) (u : Nat) : ∃ st e, eraseU s u = { s with stack := st, etg := e } := by
+  unfold eraseU; split
+  · split
+    · exact ⟨s.stack, s.etg, rfl⟩
+    · exact ⟨_, _, rfl⟩
+  · exact ⟨s.stack, s.etg, rfl⟩
+
+theorem eraseU_g (s : WG) (u : Nat) : (eraseU s u).g = s.g := by
+  unfold eraseU; split
+  · split <;> rfl
+  · rfl
+
+theorem eraseU_pend (s : WG) (u : Nat) : (eraseU s u).pend = s.pend := by
+  unfold eraseU; split
+  · split <;> rfl
+  · rfl
+
+/-- the source of the spell/ability a ward trigger names (whose controller pays) -/
+def wardSrc (s : WG) (x : Nat × Nat) : Nat :=
+  if isSpell (wardTgt x) then (wardTgt x).1 else ((s.etg.find? (·.1 == (wardTgt x).1)).map (·.2.1.1)).getD 0
+
+def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
   -- 701.6a: countering a spell moves its card to the graveyard; countering an ability removes its entry
   if isWard x then (if wardCostOf x == wardN - 1 then s else
-    if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else { s with stack := s.stack.erase (wardTgt x) }) else
+    if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else eraseU s (wardTgt x).1) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
   if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) else
     if isSpell x then leaveStack s x.1 .graveyard else s
+
+/-- the loop's resolution: every entry resolves with its own targets (tgtE) -/
+def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+  effT0 tbl dest (tgtE s tgt) legal x s
 
 /-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
 theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).isEmpty = false)
@@ -1557,32 +1661,44 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
     effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
   have : (tgt x).any (legalG legal s.g x.1) = false := by simpa using hl
   have hw : isWard x = false := by simp [isSpell] at hs; simp [isWard, hs]
-  simp [effT, hne, this, hs, hw]
+  have he : tgtE s tgt x = tgt x := by simp [tgtE, hs]
+  simp only [effT, effT0, he]; simp [hne, this, hs, hw]
 
-/-- 608.2b: one legal target left is enough for the spell to resolve -/
-theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgt x)
-    (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s = auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) := by
-  have : (tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
-  simp [effT, this, hw]
+/-- 608.2b: one legal target left is enough for the spell/ability to resolve (ts = its own targets) -/
+theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgtE s tgt x)
+    (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s =
+      auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x s) := by
+  have : (tgtE s tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
+  simp only [effT, effT0]; simp [this, hw]
 
-theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) := by
+theorem eraseU_T2 (s : WG) (u : Nat) (h : T2 s) : T2 (eraseU s u) := by
+  unfold eraseU; split
+  · split
+    · exact h
+    · exact ⟨h.1, ⟨fun y hy hs => h.2.1 y (mem_of_mem_eraseOcc _ _ _ y hy) hs, h.2.2.1, h.2.2.2⟩⟩
+  · exact h
+
+theorem effT0_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT0 tbl dest tgt legal x s) := by
   intro x s h
-  unfold effT; split
+  unfold effT0; split
   · split
     · exact h
     · split
       · exact counter_inv _ _ h.1 h.2
-      · exact ⟨h.1, ⟨fun y hy hs => h.2.1 y (List.mem_of_mem_erase hy) hs, h.2.2.1, h.2.2.2⟩⟩
+      · exact eraseU_T2 _ _ h
   split
   · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
   · split
     · exact leave_inv _ _ _ (by decide) (by decide) h.1 h.2
     · exact h
 
-theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
-    (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) := by
+theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) :=
+  fun x s h => effT0_T2 tbl dest (tgtE s tgt) legal x s h
+
+theorem effT0_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effT0 tbl dest tgt legal x { s with stack := rest }) := by
   have hp := pop_v6x s x rest hst h
-  unfold effT; split
+  unfold effT0; split
   · rename_i hw
     have hs : isSpell x = false := by
       simp only [isWard, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw; simp [isSpell]; omega
@@ -1591,17 +1707,19 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     · exact (v6_iff _).2 hp
     · split
       · exact (v6_iff _).2 (leave_v6x none _ _ _ (by decide) hp)
-      · rename_i hy
-        apply (v6_iff _).2
+      · apply (v6_iff _).2
         intro o ho hz hne
-        have hm := hp o ho hz hne
-        refine (List.mem_erase_of_ne ?_).mpr hm
-        intro e; rw [← e] at hy; simp [isSpell] at hy
+        rw [eraseU_g] at ho
+        exact eraseU_keeps _ _ _ (by simp [isSpell]) (hp o ho hz hne)
   split
   · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
   · split
     · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
     · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
+
+theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) :=
+  effT0_v6 tbl dest _ legal s x rest hst h
 
 def lifeAt (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
 
@@ -1696,7 +1814,7 @@ def wardPay (R : Rules) (c : CS) : CS :=
   match c.ps.s.stack with
   | x :: rest =>
     if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
-      let pl := (ctlOf c.ps.s.g (wardTgt x).1).getD 0
+      let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
       match wpay pl (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
       | some r =>
         { c with pools := c.pools.set pl r.2,

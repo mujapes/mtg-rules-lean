@@ -148,7 +148,7 @@ theorem r58_left (g : Game) (pl n dn) (h : (g.pls[pl]?).any (fun x => !x.lost) =
 theorem r58_input_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : s.cc.c.ps.stepDone = false) :
     (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn := by
   unfold fcstep; simp only [h, Bool.false_eq_true, ite_false]
-  split <;> (try split) <;> (try split) <;> rfl
+  split <;> (try split) <;> (try split) <;> first | rfl | (unfold preAct; split <;> rfl)
 
 /-- a step change that does not begin a new turn keeps it -/
 theorem r58_step_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hd : s.cc.c.ps.stepDone = true)

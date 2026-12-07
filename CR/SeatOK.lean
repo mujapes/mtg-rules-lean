@@ -409,14 +409,14 @@ theorem effF_seats {n : Nat} (tbl dest) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s 
   · exact leaveStack_seats _ _ _ h1
   · exact h1
 
-theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
-    Seats n (effT tbl dest tgt legal x s).g := by
-  unfold effT; split
+theorem effT0_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
+    Seats n (effT0 tbl dest tgt legal x s).g := by
+  unfold effT0; split
   · split
     · exact h
     · split
       · exact leaveStack_seats _ _ _ h
-      · exact h
+      · rw [eraseU_g]; exact h
   split
   · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x s h
     rcases auraRes_cases (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
@@ -427,6 +427,11 @@ theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK 
     · exact h
 
 /-! ## player moves -/
+
+
+theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK n) (x) (s : WG) (h : Seats n s.g) :
+    Seats n (effT tbl dest tgt legal x s).g :=
+  effT0_seats tbl dest (tgtE s tgt) legal hT x s h
 
 theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (h : Seats n c.ps.s.g) :
     Seats n (Gm.cast cost sorc mp c pl i).ps.s.g := by
@@ -651,7 +656,12 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
     · exact settleC_seats R _ (advStepX_seats R _ (skipX_ok R s X hX) a (fsOf s) h)
   · split
-    · split; exact h; exact hcm _ _ _ hRC
+    · split
+      · exact h
+      · rename_i mv tg _
+        have hp : (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s.g = s.cc.c.ps.s.g := by unfold preAct; split <;> rfl
+        exact cmove_seats _ hRC X hX ctr cpy dest _ legal _ _ (cmove_seats _ hRC X hX ctr cpy dest _ legal _ _
+          (cmove_seats _ hRC X hX ctr cpy dest _ legal _ _ (hp ▸ h)))
     · split; exact hcm _ _ _ hRC; exact h
     · split; exact hcm _ _ _ hRC; exact h
     · split; exact hcm _ _ _ hRC; exact h

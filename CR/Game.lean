@@ -17,6 +17,11 @@ cease + players still in the game.
 namespace CR.Gm
 open CR.SB
 
+/-- 115.1: a target: an object (by id) or a player (by seat) -/
+inductive Tgt where
+  | obj (id : Nat) | pl (seat : Nat)
+deriving DecidableEq, Repr
+
 structure GO where
   zone  : Zone
   token : Bool := false
@@ -178,15 +183,15 @@ ability index (an object has fewer than wardN printed abilities; costs below war
 def wardN : Nat := 1024
 def wardRaw (sid k : Nat) : Nat := 2 * (wardN + sid * wardN + k) + 2
 def wardKey (sid k : Nat) : Nat := wardRaw sid (min k (wardN - 2))
-/-- 701.6a/702.21a: a stack entry (id, index) as one number, so a ward trigger names the exact
-spell or ability (ability indices below wardM; identical entries are interchangeable) -/
-def wardM : Nat := 4 * wardN
-def ecode (y : Nat × Nat) : Nat := y.1 * wardM + min y.2 (wardM - 1)
+/-- 701.6a/702.21a: the entry a ward trigger names, as one number (injective, no cap): a target
+event carries (sid, ix) with ix = 0 for a spell (sid = its unique object id) and ix = u + 1 for an
+ability entry with unique entry id u (113.7a: each ability on the stack is its own object) -/
+def ecode (y : Nat × Nat) : Nat := if y.2 = 0 then 2 * y.1 else 2 * (y.2 - 1) + 1
 def isWard (x : Nat × Nat) : Bool := x.2 % 2 == 0 && 2 * wardN + 2 ≤ x.2
 def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
 def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
-/-- the stack entry a ward trigger counters -/
-def wardTgt (x : Nat × Nat) : Nat × Nat := (wardSid x / wardM, wardSid x % wardM)
+/-- the entry a ward trigger counters: (spell id, 0) or (ability entry id, 1) -/
+def wardTgt (x : Nat × Nat) : Nat × Nat := if wardSid x % 2 = 0 then (wardSid x / 2, 0) else (wardSid x / 2, 1)
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i
