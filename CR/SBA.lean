@@ -164,6 +164,9 @@ def Flag.ward : Nat := 26
 702.18 shroud (parameter ignored): parameterised instances like protection -/
 def Flag.hexproof : Nat := 27
 def Flag.shroud : Nat := 28
+/-- 702.85 cascade: parameterised instance (parameter unused); each instance on a spell triggers
+separately when it is cast (702.85b) -/
+def Flag.cascade : Nat := 29
 
 /-- 105.1 the five colours as bits of Perm.color -/
 def Col.white : Nat := 0
@@ -185,7 +188,7 @@ def Flag.all : List Nat :=
    Flag.indestr, Flag.defender, Flag.flying, Flag.reach, Flag.shadow, Flag.horse, Flag.fear, Flag.intim,
    Flag.skulk, Flag.menace, Flag.unbl, Flag.eotCre, Flag.infect, Flag.lifelink, Flag.banding,
    Flag.cantBlock, Flag.wither, Flag.landwalk, Flag.protection, Flag.ward,
-   Flag.hexproof, Flag.shroud]
+   Flag.hexproof, Flag.shroud, Flag.cascade]
 
 theorem Flag.distinct : Flag.all.Nodup := by decide
 /-- all fit the 32 keyword-counter bits (GameAbil.ctrEffs) -/

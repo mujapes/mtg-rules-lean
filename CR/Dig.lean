@@ -1,53 +1,75 @@
-import CR.LibOps
+import CR.GameValid
 /-!
-# 702.85 cascade / 701.57 discover as ONE "exile until a hit" rule
-Exile cards from the top until a nonland card with mana value ≤ N (cascade: < source's MV,
-i.e. N = mv-1; discover N: ≤ N). That card may be cast without paying (discover: or put in
-hand); the rest go to the bottom in a random order. No hit => all exiled cards go to the bottom.
+# One general dig: "exile cards from the top of your library until ..." (701.57a, 702.85a)
+
+Shared by discover (CR/Discover.lean) and cascade (here, wired into the loop by
+GameValidAll.rulesC): exile the top card while it is not a hit (`stop`), collecting the misses;
+on a hit the `take` effect gets the misses and the hit; an empty library puts the misses back.
+The step-by-step "until" is a forced 608.2d choice (`EffI.choose` with exactly one possible
+option: the state of the top card). Misses go to the bottom in a random order (EffI.bottom).
+Free casts are permissions in Game.fcast (`grantTo`), used in the loop's free-cast window.
 -/
 namespace CR.Dig
+open CR CR.Gm CR.GameValid
 
-def hit (isLand : Nat → Bool) (mv : Nat → Nat) (n : Nat) (c : Nat) : Bool := !isLand c && mv c ≤ n
+/-- the top card of pl's library (the first of pl's library objects) -/
+def topOf (g : Game) (pl : Nat) : Option GO := g.objs.find? (isZ .library pl)
 
-/-- (misses exiled, the hit if any, rest of library) -/
-def dig (p : Nat → Bool) : List Nat → List Nat × Option Nat × List Nat
-  | [] => ([], none, [])
-  | c :: r => if p c then ([], some c, r) else let (m, h, rest) := dig p r; (c :: m, h, rest)
+/-- the state of the top card for a stop rule: 0 = no card, 1 = a hit, 2 = a miss -/
+def topK (stop : GO → Bool) (pl : Nat) (g : Game) : Nat :=
+  match topOf g pl with
+  | none => 0
+  | some o => if stop o then 1 else 2
 
-theorem dig_misses (p : Nat → Bool) (l : List Nat) : ∀ c ∈ (dig p l).1, p c = false := by
-  induction l with
-  | nil => simp [dig]
-  | cons a t ih => unfold dig; split <;> simp_all
+/-- 608.2g: pl may cast object h now; z = where it goes if not cast (none = it stays) -/
+def grantTo (pl h : Nat) (z : Option Zone) : EffI :=
+  .book (fun g => { g with fcast := g.fcast ++ [(pl, h, z)] }) (fun _ => ⟨rfl, rfl, rfl, rfl⟩)
 
-theorem dig_hit (p : Nat → Bool) (l : List Nat) (c : Nat) (h : (dig p l).2.1 = some c) : p c = true := by
-  induction l with
-  | nil => simp [dig] at h
-  | cons a t ih => unfold dig at h; split at h <;> simp_all
+/-- exiled cards back into the library (new ids collected), then to the bottom in random order -/
+def backE (pl : Nat) : List Nat → List Nat → EffI
+  | [], acc => .bottom pl (fun o => acc.contains o.p.id)
+  | m :: r, acc => .bind (.move m .library) (fun x => backE pl r (acc ++ [x]))
 
-/-- every card is accounted for: misses ++ hit ++ rest = library -/
-theorem dig_split (p : Nat → Bool) (l : List Nat) :
-    (dig p l).1 ++ (dig p l).2.1.toList ++ (dig p l).2.2 = l := by
-  induction l with
-  | nil => simp [dig]
-  | cons a t ih => unfold dig; split <;> simp_all
+/-- the general dig with at most `fuel` exiles; kb = key of the forced choice -/
+def dig (pl kb : Nat) (stop : GO → Bool) (take : List Nat → Nat → EffI) : Nat → List Nat → EffI
+  | 0, ms => backE pl ms []
+  | f + 1, ms => .choose pl kb false 0 3 (fun g i => i == topK stop pl g) (fun i =>
+      if i == 1 then .bind (.first (isZ .library pl) .exile) (take ms)
+      else if i == 2 then .bind (.first (isZ .library pl) .exile) (fun x => dig pl kb stop take f (ms ++ [x]))
+      else backE pl ms [])
 
-/-- no hit => the whole library was exiled -/
-theorem dig_none (p : Nat → Bool) (l : List Nat) (h : (dig p l).2.1 = none) : (dig p l).1 = l := by
-  induction l with
-  | nil => simp [dig]
-  | cons a t ih => unfold dig at h ⊢; split at h <;> simp_all
+/-- 702.85a stop: a nonland card with mana value less than N -/
+def cascHit (isLand : Nat → Bool) (mv : Nat → Nat) (N : Nat) (o : GO) : Bool :=
+  !isLand o.p.name && decide (mv o.p.name < N)
 
-/-- finish: the misses (plus the hit if not cast/taken) go to the bottom in a random order.
-`bot` = the chosen random order; `used` = the hit was cast or put in hand. -/
-def finishOK (p : Nat → Bool) (l : List Nat) (used : Bool) (bot newLib : List Nat) : Prop :=
-  let d := dig p l
-  CR.Lib.shuffleOK (d.1 ++ (if used then [] else d.2.1.toList)) bot ∧ newLib = d.2.2 ++ bot
+/-- 702.85a/c: the hit h may be cast without paying its mana cost if the resulting spell's mana
+value is less than N; then the misses go to the bottom in random order. Not cast (declined, or
+too big) = it goes to the bottom with them. A granted but unused permission sends h to the
+library bottom when the window closes (fallback .library: moveTo puts it last = bottom) -/
+def cascTake (pl k N : Nat) (smv : Game → Nat → Nat) (ms : List Nat) (h : Nat) : EffI :=
+  .choose pl k false 1 2 (fun g i => i != 0 || decide (smv g h < N))
+    (fun i => if i == 0 then .seq (grantTo pl h (some .library)) (backE pl ms []) else backE pl (ms ++ [h]) [])
 
-/-- nothing used: the new library holds exactly the old cards -/
-theorem finish_perm (p : Nat → Bool) (l bot newLib : List Nat) (h : finishOK p l false bot newLib) :
-    newLib.Perm l := by
-  obtain ⟨hs, rfl⟩ := h
-  simp only [CR.Lib.shuffleOK, Bool.false_eq_true, if_false] at hs
-  have e := dig_split p l
-  exact (List.perm_append_comm.trans (hs.append_right _)).trans (by rw [e])
+/-- 702.85a: cascade for player pl from a spell with mana value N -/
+def cascE (pl k kb N : Nat) (isLand : Nat → Bool) (mv : Nat → Nat) (smv : Game → Nat → Nat) (fuel : Nat) : EffI :=
+  dig pl kb (cascHit isLand mv N) (cascTake pl k N smv) fuel []
+
+/-- the card name of object sid, or (last known, 608.2h) of the object it became by zone moves -/
+def lastObj (g : Game) : Nat → Nat → Option GO
+  | 0, _ => none
+  | f + 1, sid => match g.objs.find? (·.p.id == sid) with
+    | some o => some o
+    | none => match g.evs.findSome? (fun e => match e with | .zone a b _ _ => if a == sid then some b else none | _ => none) with
+      | some n => lastObj g f n
+      | none => none
+
+/-- 202.3e: the cascading spell's mana value (card MV + X times the {X} count, X from its cast
+choices), and its controller, read when the trigger resolves -/
+def cascLoop (R : Rules) (g : Game) (chs : List (Nat × (Nat × Nat × List Tgt))) (sid : Nat) : EffI :=
+  match lastObj g (g.evs.length + 1) sid with
+  | none => .prims sid []
+  | some o =>
+    let x := ((chs.lookup sid).map (·.2.1)).getD 0
+    cascE o.p.ctrl (cascKey + 1 + sid) cascKey (R.mv o.p.name + R.xs o.p.name * x) R.isLand R.mv R.smv (g.objs.length + 1)
+
 end CR.Dig

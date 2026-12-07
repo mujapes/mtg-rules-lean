@@ -27,6 +27,14 @@ def wardFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
       if onBf o && o.p.id == t && c != o.p.ctrl then (wardCosts g o).map fun k => ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ else []
   | _ => []
 
+/-- 702.85a/b: cascade, built into the loop from live kwP6: when a spell is cast (601.2a: it moves
+to the stack from another zone), each cascade instance it has triggers separately -/
+def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
+  match e with
+  | .zone _ n fr .stack => if fr == .stack then [] else g.objs.flatMap fun o =>
+      if o.zone == .stack && o.p.id == n then List.replicate (cascN g o) ⟨o.p.ctrl, (o.p.id, cascKey)⟩ else []
+  | _ => []
+
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   ((lookIn pre post e).objs.flatMap fun o =>
@@ -36,7 +44,7 @@ def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waitin
         | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else [])
-  ++ wardFires (lookIn pre post e) e
+  ++ (wardFires (lookIn pre post e) e ++ cascFires (lookIn pre post e) e)
 
 def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)

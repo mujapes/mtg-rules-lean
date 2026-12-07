@@ -2,6 +2,7 @@ import CR.GameValidStack
 import CR.GameLand
 import CR.DayNightPrev
 import CR.Divide
+import CR.Dig
 /-!
 # Everything at once: the full validity statement for whole games
 (leaf file: new whole-game results go here so edits rebuild only this file)
@@ -886,7 +887,12 @@ draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   if s.turnNo = 1 ∧ R.table.n = 2 then { X with drawR := fun _ _ => some (.prims 0 []) } else X
 
-def rulesC (s : FC) (R : Rules) : Rules := { R with eff := fun k => R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs) }
+/-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
+by the card data (with the loop context) -/
+def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
+  if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1 else R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs)
+
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
 def castR (s : FC) (R : Rules) (nm x : Nat) : Rules := { rulesC s R with cost := costX R nm x }
 
 /-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/

@@ -635,8 +635,38 @@ theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : R
   · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
   · exact hX
 
+theorem backE_seatOK {n : Nat} (pl : Nat) : ∀ (ms acc : List Nat), (Dig.backE pl ms acc).seatOK n
+  | [], _ => trivial
+  | _ :: r, acc => ⟨trivial, fun _ => backE_seatOK pl r _⟩
+
+theorem dig_seatOK {n : Nat} (pl kb : Nat) (stop : GO → Bool) (take : List Nat → Nat → EffI)
+    (ht : ∀ ms h, (take ms h).seatOK n) : ∀ (f : Nat) (ms : List Nat), (Dig.dig pl kb stop take f ms).seatOK n
+  | 0, ms => backE_seatOK pl ms []
+  | f + 1, ms => fun i => by
+      show (if i == 1 then _ else _ : EffI).seatOK n
+      split
+      · exact ⟨trivial, fun _ => ht _ _⟩
+      · split
+        · exact ⟨trivial, fun _ => dig_seatOK pl kb stop take ht f _⟩
+        · exact backE_seatOK pl ms []
+
+/-- 702.85a: the engine's cascade names no new controller: always seat-safe -/
+theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Dig.cascLoop R g chs sid).seatOK n := by
+  unfold Dig.cascLoop; split
+  · trivial
+  · refine dig_seatOK _ _ _ (Dig.cascTake _ _ _ R.smv) (fun ms h => ?_) _ _
+    intro i
+    show (if i == 0 then _ else _ : EffI).seatOK n
+    split
+    · exact ⟨trivial, backE_seatOK _ _ _⟩
+    · exact backE_seatOK _ _ _
+
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
-  refine ⟨fun k => hR.2.2.2 _ _ _ _ ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
+  refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
+  show (effLoop s R k).seatOK n
+  unfold effLoop; split
+  · exact cascLoop_seatOK _ _ _ _
+  refine hR.2.2.2 _ _ _ _ ?_
   simp only [effChosen]
   split
   · split

@@ -484,14 +484,24 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
         · cases hk
       · cases hk
     · cases hw
-  · unfold wardFires at hw
-    split at hw
-    · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+  · rcases List.mem_append.mp hw with hw | hw
+    · unfold wardFires at hw
       split at hw
-      · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hw
-        simp [isSpell, wardKey, wardRaw]
+      · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+        split at hw
+        · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hw
+          simp [isSpell, wardKey, wardRaw]
+        · cases hw
       · cases hw
-    · cases hw
+    · unfold cascFires at hw
+      split at hw
+      · split at hw
+        · cases hw
+        · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+          split at hw
+          · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
+          · cases hw
+      · cases hw
 
 theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
     isSpell w.ab = false := by

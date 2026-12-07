@@ -192,6 +192,12 @@ event carries (sid, ix) with ix = 0 for a spell (sid = its unique object id) and
 ability entry with unique entry id u (113.7a: each ability on the stack is its own object) -/
 def ecode (y : Nat × Nat) : Nat := if y.2 = 0 then 2 * y.1 else 2 * (y.2 - 1) + 1
 def isWard (x : Nat × Nat) : Bool := x.2 % 2 == 0 && 2 * wardN + 2 ≤ x.2
+/-- 702.85a cascade triggers as stack keys (spell id, cascKey): odd (no activated ability has an
+index of wardN or more), so neither a spell (0), a printed trigger (even) nor a ward key -/
+def cascKey : Nat := 2 * wardN + 1
+def isCasc (x : Nat × Nat) : Bool := x.2 == cascKey
+/-- 702.85b: the cascade instances an object has now (layer 6, kwP6) -/
+def cascN (g : Game) (o : GO) : Nat := ((kwP6 g o).filter fun v => v.1 == SB.Flag.cascade).length
 def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
 def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
 /-- the entry a ward trigger counters: (spell id, 0) or (ability entry id, 1) -/

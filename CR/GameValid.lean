@@ -680,6 +680,8 @@ structure Rules where
   divs : Nat → Nat → Nat := fun _ _ => 0   -- 601.2d: amount card nm in mode md divides among its targets (0 = no division)
   extra : TurnPos → Option TurnPos := fun _ => none   -- 500.10: an effect adds a step right after this one (the new step's position)
   skips : TurnPos → Bool := fun _ => false   -- 500.11/614.10: steps skipped by effects ("skip your untap step")
+  mv : Nat → Nat := fun _ => 0   -- 202.3: a card's mana value by name (card data)
+  smv : Game → Nat → Nat := fun g h => ((g.objs.find? (·.p.id == h)).map (fun o => mv o.p.name)).getD 0   -- 702.85c/701.57a: the mana value object h would have as the spell cast now (X = 0, chosen half: card data); default its card's
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => Gm.cast R.cost R.sorc R.main c pl i
