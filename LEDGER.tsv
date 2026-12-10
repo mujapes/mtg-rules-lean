@@ -21,7 +21,7 @@ rule	class	status	theorem	needs	note
 101.1	behaviour	open		S101-TheMagicGoldenRules	cited only in module header Override
 101.2	behaviour	proved	BlockGame.lure_menace		
 101.2a	behaviour	open		S101-TheMagicGoldenRules	
-101.3	behaviour	proved	Resolve.impossible_skipped		
+101.3	behaviour	partial	Resolve.impossible_skipped		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 101.4	behaviour	proved	Choice.apOrder_head		
 101.4a	behaviour	open		S101-TheMagicGoldenRules	
 101.4b	behaviour	open		S101-TheMagicGoldenRules	
@@ -76,7 +76,7 @@ rule	class	status	theorem	needs	note
 104.3c	behaviour	proved	ConsistGame2.draws_agree		
 104.3d	behaviour	proved	TeamR105.poison_ten_loses	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
 104.3e	behaviour	proved	EffWinLose.lose_lost		
-104.3f	behaviour	proved	BaseContradictions.variantB_L011		
+104.3f	behaviour	partial	BaseContradictions.variantB_L011		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 104.3g	behaviour	proved	TeamR104.team_over_flag	B2	
 104.3h	behaviour	open		S104-EndingtheGame	cited only in module header EffWinLose
 104.3i	behaviour	proved	TeamR106.run_emperor_lost	B2	
@@ -111,10 +111,10 @@ rule	class	status	theorem	needs	note
 106.4a	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.4b	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.5	behaviour	proved	ManaCast.addMana_undefined		
-106.6	behaviour	proved	ManaAdd.rider_keeps_type		
-106.6a	behaviour	proved	ManaAdd.rider_on_all		
+106.6	behaviour	partial	ManaAdd.rider_keeps_type		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+106.6a	behaviour	partial	ManaAdd.rider_on_all		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 106.7	behaviour	open		S106-Mana	cited only in module header CouldProduce
-106.8	behaviour	proved	ManaAdd.hybrid_chosen_half		
+106.8	behaviour	partial	ManaAdd.hybrid_chosen_half		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 106.9	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
 106.10	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
 106.11	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
@@ -164,10 +164,10 @@ rule	class	status	theorem	needs	note
 107.13	behaviour	open		S107-NumbersandSymbols	cited only in module header ColorIndicator
 107.14	behaviour	proved	PlayerCtrGame.payPC_removes		
 107.15	behaviour	open		S107-NumbersandSymbols	cited only in module header SagaChapter
-107.15a	behaviour	proved	SagaChapter.none_without_increase		
-107.15b	behaviour	proved	SagaChapter.two_symbols		
+107.15a	behaviour	partial	SagaChapter.none_without_increase		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+107.15b	behaviour	partial	SagaChapter.two_symbols		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 107.16	behaviour	open		S107-NumbersandSymbols	cited only in module header ClassLevel
-107.16a	behaviour	proved	ClassLevel.needs_sorcery		
+107.16a	behaviour	partial	ClassLevel.needs_sorcery		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 107.17	behaviour	open		S107-NumbersandSymbols	
 107.17a	behaviour	proved	SplitR101a4.ticket_paid	S107-NumbersandSymbols	R101 (a) ticket kind
 107.18	behaviour	open		S107-NumbersandSymbols	cited only in module header Pawprint
@@ -275,7 +275,7 @@ rule	class	status	theorem	needs	note
 113.6b	behaviour	open	FunctionZones.Src	R101 (c) needs ability function-zone gating in the loop	R101 (c) needs ability function-zone gating in the loop
 113.6c	behaviour	open		S113-Abilities	cited only in module header FunctionZones
 113.6d	behaviour	open	GraveCastStatics.only_on_stack	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general
-113.6e	behaviour	proved	FunctionZones.overlap_union		
+113.6e	behaviour	partial	FunctionZones.overlap_union		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 113.6f	behaviour	open	FunctionZones.overlap_union	R101 (c) helper on masks; needs cast-zone permission from any zone	R101 (c) helper on masks; needs cast-zone permission from any zone
 113.6g	behaviour	open		S113-Abilities	
 113.6h	behaviour	open		S113-Abilities	
@@ -356,7 +356,7 @@ rule	class	status	theorem	needs	note
 117.3a	behaviour	proved	GameFlow.new_step_ap_priority		
 117.3b	behaviour	proved	SplitR101a4.active_after_resolve	S117-TimingandPriority	R101 (b) holder conjunct
 117.3c	behaviour	proved	GameCast.cast_ok		
-117.3d	behaviour	proved	Priority.pass_rotates		
+117.3d	behaviour	partial	Priority.pass_rotates		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 117.4	behaviour	proved	GamePass.gpass_resolves		
 117.5	behaviour	proved	GameLeaveAll.lrun_all		
 117.6	behaviour	open		B2	
@@ -722,7 +722,7 @@ rule	class	status	theorem	needs	note
 309.4	behaviour	open		B3	
 309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop
 309.4b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.4c	behaviour	proved	DungeonSba.venture_triggers		
+309.4c	behaviour	partial	DungeonSba.venture_triggers		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
@@ -757,7 +757,7 @@ rule	class	status	theorem	needs	note
 311.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 311.4	behaviour	open		B3	
 311.5	behaviour	open		B3	
-311.6	behaviour	proved	CommandDecks.walk_new_object		
+311.6	behaviour	partial	CommandDecks.walk_new_object		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 311.7	behaviour	open		B3	
 312.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 312.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs phenomenon cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
@@ -819,7 +819,7 @@ rule	class	status	theorem	needs	note
 400.11c	behaviour	proved	OutsideGame.run_outside_eq		
 400.12	behaviour	proved	ZoneAll.all_cards		
 401.1	behaviour	open	KwCtrLoop.ingest_top	R101 (c) theorem is 702.115a's; needs deck-becomes-library	R101 (c) theorem is 702.115a's; needs deck-becomes-library
-401.2	behaviour	proved	PileOrder.putAt_keeps_order		
+401.2	behaviour	partial	PileOrder.putAt_keeps_order		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 401.3	none	open	Zones405.draw_counts	S401-Library	R101 (d) information rule (counting)
 401.4	behaviour	proved	Discover.bottom_same		
 401.5	behaviour	open		S401-Library	
@@ -837,7 +837,7 @@ rule	class	status	theorem	needs	note
 404.2	behaviour	open	PileOrder.putAt_keeps_order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order
 404.3	behaviour	open	PileOrder.legalArr	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine
 405.1	behaviour	proved	Zones4.toStack_new		
-405.2	behaviour	proved	PileOrder.pushAll_old		
+405.2	behaviour	partial	PileOrder.pushAll_old		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 405.3	behaviour	proved	PileWin.putAll_eq_pushAll		
 405.4	behaviour	open		S405-Stack	cited only in module header MoveConflict
 405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
@@ -855,7 +855,7 @@ rule	class	status	theorem	needs	note
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		
 406.3a	behaviour	proved	KwForetellDown.fd_look		
 406.3b	behaviour	open		S406-Exile	
-406.4	behaviour	proved	FDPiles.no_look_no_card		
+406.4	behaviour	partial	FDPiles.no_look_no_card		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 406.5	behaviour	open		S406-Exile	
 406.6	behaviour	open		S406-Exile	
 406.7	behaviour	proved	Zones4.exile_again		
@@ -883,7 +883,7 @@ rule	class	status	theorem	needs	note
 500.11	behaviour	proved	StepPriority.skipped_no_priority		
 500.12	behaviour	open		S500-General	cited only in module header ExtraPhases
 501.1	behaviour	open		S501-BeginningPhase	cited only in module header ExtraPhases
-502.1	behaviour	proved	Untap.phase_twice		
+502.1	behaviour	partial	Untap.phase_twice		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 502.2	behaviour	proved	DayNightLoop.stays		
 502.2a	behaviour	open		B2	
 502.3	behaviour	proved	PhasingLoop.in_untaps		
@@ -935,10 +935,10 @@ rule	class	status	theorem	needs	note
 507.1	behaviour	open	TurnTBA.atStart	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer
 507.2	behaviour	proved	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)
 508.1	behaviour	proved	DeclGate.repeat_attack_refused		
-508.1a	behaviour	proved	Attack.legal_basic		DRIFT? (word-overlap suspect, unverified) GameAttack.declared_eligible:text matches 508.1f
+508.1a	behaviour	partial	Attack.legal_basic		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | DRIFT? (word-overlap suspect, unverified) GameAttack.declared_eligible:text matches 508.1f
 508.1b	behaviour	open	AttackTargets.not_pw	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
-508.1d	behaviour	proved	Attack.legal_is_max		
+508.1d	behaviour	partial	Attack.legal_is_max		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 508.1e	behaviour	proved	CovR94.band_announce		
 508.1f	behaviour	proved	GameAttack.declared_tapped		
 508.1g	behaviour	open		S508-DeclareAttackersStep	cited only in module header Enlist
@@ -974,7 +974,7 @@ rule	class	status	theorem	needs	note
 508.7e	behaviour	open		S508-DeclareAttackersStep	
 508.8	behaviour	proved	GameAttack.no_attackers_skip		
 509.1	behaviour	proved	DeclGate.repeat_block_refused		
-509.1a	behaviour	proved	Block.legal_eligible		DRIFT? (word-overlap suspect, unverified) Block.legal_exists:text matches 509.1c CovR94.block_max:text matches 509.1c
+509.1a	behaviour	partial	Block.legal_eligible		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | DRIFT? (word-overlap suspect, unverified) Block.legal_exists:text matches 509.1c CovR94.block_max:text matches 509.1c
 509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
 509.1c	behaviour	proved	BlockGame.blocked_max		
 509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost
@@ -997,9 +997,9 @@ rule	class	status	theorem	needs	note
 509.4a	behaviour	open		S509-DeclareBlockersStep	
 509.4b	behaviour	open		S509-DeclareBlockersStep	
 510.1	behaviour	proved	GameValidStackP8.fight_follows		
-510.1a	behaviour	proved	Combat.legal_total		
+510.1a	behaviour	partial	Combat.legal_total		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 510.1b	behaviour	open	AttackTgt.tgtOf	tgtOf def; need damage-step theorem: attacker with no current target assigns no damage	tgtOf def; need damage-step theorem: attacker with no current target assigns no damage
-510.1c	behaviour	proved	Combat.blocked_none_left		
+510.1c	behaviour	partial	Combat.blocked_none_left		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 510.1d	behaviour	open		S510-CombatDamageStep	cited only in module header GameDamage
 510.1e	behaviour	open		S510-CombatDamageStep	
 510.2	behaviour	proved	DmgResult.damageStepR_plain		
@@ -1013,17 +1013,17 @@ rule	class	status	theorem	needs	note
 513.1	behaviour	proved	SplitR101a.end_priority	S513-EndStep	R101 (a)
 513.1a	none	open			
 513.2	behaviour	open	TurnTBA.beginTrig	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire
-514.1	behaviour	proved	Cleanup.tba_no_discard		
+514.1	behaviour	partial	Cleanup.tba_no_discard		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
-514.3a	behaviour	proved	Cleanup.quiet_once		
+514.3a	behaviour	partial	Cleanup.quiet_once		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 601.1	none	open			
 601.1a	behaviour	open		S601-CastingSpells	
 601.2	behaviour	proved	CastSacCost.refused_no_sac		
 601.2a	behaviour	proved	GameValidP1.toStack_valid		
 601.2b	behaviour	proved	FreeCast.castC_checks		DRIFT? (word-overlap suspect, unverified) GameValidAllP5.castC_illegal:text matches 601.2c
 601.2c	behaviour	proved	EtgRunP3.lrun_all_targets_ok		
-601.2d	behaviour	proved	Divide.too_many_targets		
+601.2d	behaviour	partial	Divide.too_many_targets		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 601.2e	behaviour	proved	IllegalCast.nothing_to_cast		
 601.2f	behaviour	proved	AffinityLoop.castR_cost		
 601.2g	behaviour	proved	WardCost.mana_short		
@@ -1080,7 +1080,7 @@ rule	class	status	theorem	needs	note
 603.3b	behaviour	proved	GameValidAllP5.order_sets		
 603.3c	behaviour	proved	TargetEvents.sbaFix_wlegal		
 603.3d	behaviour	proved	AnnRunP3.ward_on_announce		
-603.4	behaviour	proved	Evolve.grown_no		
+603.4	behaviour	partial	Evolve.grown_no		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 603.5	behaviour	proved	ResolveInfo.may_nothing	S603-HandlingTriggeredAbilities	R101: theorem is this rule's own content, credited to no other rule
 603.6	none	open	CastFrom.toStackFrom_event	S603-HandlingTriggeredAbilities	vocabulary/definition, no behaviour
 603.6a	behaviour	proved	LookBack.hidden_forward		
@@ -1143,7 +1143,7 @@ rule	class	status	theorem	needs	note
 607.1c	behaviour	open		S607-LinkedAbilities	
 607.1d	behaviour	open		S607-LinkedAbilities	
 607.2	heading	open	LinkedLoop.record	S607-LinkedAbilities	heading/cross-reference
-607.2a	behaviour	proved	Champion.only_linked		
+607.2a	behaviour	partial	Champion.only_linked		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 607.2b	behaviour	open		S607-LinkedAbilities	
 607.2c	behaviour	open		S607-LinkedAbilities	cited only in module header Linked
 607.2d	behaviour	proved	LinkedLoop.uses_latest		
@@ -1166,7 +1166,7 @@ rule	class	status	theorem	needs	note
 608.2	behaviour	proved	Airbend.sxoRun_clears		DRIFT? (word-overlap suspect, unverified) EntryAll.mvBf_enters:text matches 608.2h
 608.2a	behaviour	proved	IntervIfRes.false_nothing		
 608.2b	behaviour	proved	AuraResolve.fizzle_spell		
-608.2c	behaviour	proved	Resolve.steps_in_order		
+608.2c	behaviour	partial	Resolve.steps_in_order		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 608.2d	behaviour	proved	Discover.forced_pick		
 608.2e	behaviour	open	Choice.villain_step	PARTIAL: villain_step is villainous-choice only; need general APNAP multi-step choice processing	PARTIAL: villain_step is villainous-choice only; need general APNAP multi-step choice processing
 608.2f	behaviour	open		S608-ResolvingSpellsandAbilities	
@@ -1206,7 +1206,7 @@ rule	class	status	theorem	needs	note
 610.3c	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.3d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.4	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
-610.4a	behaviour	proved	UntilEffect.untap_step_keeps_out		
+610.4a	behaviour	partial	UntilEffect.untap_step_keeps_out		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 610.4b	behaviour	open	UntilEffect.phaseOutIf	phaseOutIf PO helper; need game-level phase-out-until behaviour	phaseOutIf PO helper; need game-level phase-out-until behaviour
 610.4c	behaviour	open		S610-OneShotEffects	
 610.4d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
@@ -1225,16 +1225,16 @@ rule	class	status	theorem	needs	note
 611.3c	behaviour	open		S611-ContinuousEffects	
 611.3d	behaviour	open		S611-ContinuousEffects	
 612.1	behaviour	open		S612-TextChangingEffects	cited only in module header TextRoles
-612.2	behaviour	proved	TextChange.change_other_use		
+612.2	behaviour	partial	TextChange.change_other_use		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 612.2a	behaviour	open		S612-TextChangingEffects	cited only in module header TextChange
 612.3	behaviour	open	TextChange.change_granted	sibling theorem TextChange.change_granted is this rule's content; credit belongs here	sibling theorem TextChange.change_granted is this rule's content; credit belongs here
 612.4	behaviour	open	TextChange.Txt	Txt structure; need text-change on tokens over Game	Txt structure; need text-change on tokens over Game
-612.5	behaviour	proved	TextChange.exchange_keeps		
+612.5	behaviour	partial	TextChange.exchange_keeps		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 612.6	behaviour	open	TextChange.fullText	fullText Txt helper; need Game-level full-text effect	fullText Txt helper; need Game-level full-text effect
 612.7	behaviour	open		S612-TextChangingEffects	
 612.8	behaviour	open	TextChange.setName	setName Txt helper; need Game-level name-setting effect	setName Txt helper; need Game-level name-setting effect
 612.9	behaviour	open	TextChange.addName	addName Txt helper; need name sticker effect in Game	addName Txt helper; need name sticker effect in Game
-612.10	behaviour	proved	TextChange.change_splice		
+612.10	behaviour	partial	TextChange.change_splice		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 613.1	behaviour	proved	Layers.order_sorted		
 613.1a	behaviour	proved	CopyVal.copy_then_layers		
 613.1b	behaviour	proved	Assimilate.ctlO_ctrl		
@@ -1285,7 +1285,7 @@ rule	class	status	theorem	needs	note
 614.2	heading	open	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	heading/cross-reference
 614.3	behaviour	open		S614-ReplacementEffects	
 614.4	behaviour	proved	NoBackInTime.primRD_prefix		
-614.5	behaviour	proved	Replace.replaceF_sublist		
+614.5	behaviour	partial	Replace.replaceF_sublist		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 614.6	behaviour	proved	DestroyLoop.sba_replaced_kept		
 614.7	behaviour	proved	DmgLoop.primD_null		
 614.7a	behaviour	proved	KwR110e.zero_unreplaced	nullP classifier; need theorem 0-damage prim is not replaced/dealt	R110: primRD (the loop's damage path, damageStepR) on dmg/dmgPl 0 = g for every replacement list and choice
@@ -1325,17 +1325,17 @@ rule	class	status	theorem	needs	note
 615.10	behaviour	open		B8	cited only in module header ShieldLife
 615.11	behaviour	open		B8	
 615.12	behaviour	proved	CounterGuard.shield_unpreventable		
-615.12a	behaviour	proved	PrevExtra.extras_once		
+615.12a	behaviour	partial	PrevExtra.extras_once		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 615.13	behaviour	open		B8	
 616.1	behaviour	proved	Refinement.r86_refines		
-616.1a	behaviour	proved	Replace.cands_lowest		
+616.1a	behaviour	partial	Replace.cands_lowest		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 616.1b	behaviour	open		B8	
 616.1c	behaviour	open		B8	
 616.1d	behaviour	open		B8	
-616.1e	behaviour	proved	Cov616.any_same_tier		
-616.1f	behaviour	proved	Cov616.repeat_step		
+616.1e	behaviour	partial	Cov616.any_same_tier		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+616.1f	behaviour	partial	Cov616.repeat_step		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 616.1g	behaviour	open		B8	
-616.2	behaviour	proved	Cov616.becomes_applicable		
+616.2	behaviour	partial	Cov616.becomes_applicable		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 700.1	behaviour	open		S700-General	cited only in module header Events
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour
 700.2a	behaviour	open		S700-General	
@@ -1346,7 +1346,7 @@ rule	class	status	theorem	needs	note
 700.2f	behaviour	open		B10	
 700.2g	behaviour	open		B4	
 700.2h	behaviour	open		S700-General	
-700.2i	behaviour	proved	Pawprint.worth_append		
+700.2i	behaviour	partial	Pawprint.worth_append		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 700.3	behaviour	open		S700-General	
 700.3a	behaviour	open		S700-General	
 700.3b	behaviour	open		S700-General	
@@ -1404,18 +1404,18 @@ rule	class	status	theorem	needs	note
 701.10	heading	open			cited only in module header Double
 701.10a	behaviour	open		BA/701.10-Double	
 701.10b	behaviour	open		BA/701.10-Double	cited only in module header TokenDoubleDiscard
-701.10c	behaviour	proved	Double.double_neg		
+701.10c	behaviour	partial	Double.double_neg		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.10d	behaviour	open		BA/701.10-Double	cited only in module header Double
 701.10e	behaviour	open		BA/701.10-Double	cited only in module header Double
 701.10f	behaviour	open		BA/701.10-Double	cited only in module header Double
 701.10g	behaviour	open		BA/701.10-Double	
-701.11	heading	proved	Double.triple_double		
+701.11	heading	partial	Double.triple_double		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.11a	behaviour	open		BA/701.11-Triple	
 701.11b	behaviour	open		BA/701.11-Triple	
 701.11c	behaviour	open		BA/701.11-Triple	
 701.12	heading	open			cited only in module header Exchange
 701.12a	behaviour	open		BA/701.12-Exchange	cited only in module header ExchangeFight
-701.12b	behaviour	proved	Exchange.swap_same		
+701.12b	behaviour	partial	Exchange.swap_same		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.12c	behaviour	open	Exchange.lifeDelta	lifeDelta helper; need Game-level life exchange as gain/loss	lifeDelta helper; need Game-level life exchange as gain/loss
 701.12d	behaviour	open		BA/701.12-Exchange	
 701.12e	behaviour	open		BA/701.12-Exchange	
@@ -1427,7 +1427,7 @@ rule	class	status	theorem	needs	note
 701.14	heading	open			cited only in module header FightG
 701.14a	behaviour	open		BA/701.14-Fight	cited only in module header Fight
 701.14b	behaviour	proved	FightG.fightG_gone		
-701.14c	behaviour	proved	Fight.fight_self		
+701.14c	behaviour	partial	Fight.fight_self		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.14d	behaviour	proved	Cov701a.fight_not_combat		
 701.15	heading	open			cited only in module header GoadRegen
 701.15a	behaviour	proved	CovR91.goad_sets		
@@ -1461,7 +1461,7 @@ rule	class	status	theorem	needs	note
 701.21a	behaviour	proved	CastSacCost.xsCast_go		
 701.22	heading	open			cited only in module header LibOps
 701.22a	behaviour	open		BA/701.22-Scry	cited only in module header LibOps
-701.22b	behaviour	proved	LibOps.look_zero		
+701.22b	behaviour	partial	LibOps.look_zero		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.22c	behaviour	open		BA/701.22-Scry	
 701.22d	behaviour	partial	KwR110a.done_fires	BA/701.22-Scry	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.23	heading	restated	LibOps.searchOK		cited only on a definition, no behaviour theorem
@@ -1492,24 +1492,24 @@ rule	class	status	theorem	needs	note
 701.26a	behaviour	proved	GameTap.tap_same		
 701.26b	behaviour	proved	CounterGuard.untapped_keeps_counters		
 701.27	heading	proved	Faces.flip_flip		
-701.27a	behaviour	proved	Transform.turnOver_up		
-701.27b	behaviour	proved	Transform.evOf_not_face		
-701.27c	behaviour	proved	Transform.turnOver_id		
-701.27d	behaviour	proved	Transform.turnOver_not_dfc		
-701.27e	behaviour	proved	Transform.turnOver_instant		
+701.27a	behaviour	partial	Transform.turnOver_up		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.27b	behaviour	partial	Transform.evOf_not_face		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.27c	behaviour	partial	Transform.turnOver_id		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.27d	behaviour	partial	Transform.turnOver_not_dfc		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.27e	behaviour	partial	Transform.turnOver_instant		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.27f	behaviour	open	TransformLoop.tr_objs	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching
-701.27g	behaviour	proved	Transform.guarded_ignored		
+701.27g	behaviour	partial	Transform.guarded_ignored		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.27h	behaviour	proved	TransformCan.becomes_transformed		
 701.27i	behaviour	open		B1	
 701.27j	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-transformed with instant back face	enterTransformed P helper; need Game-level enter-transformed with instant back face
 701.28	heading	restated	Faces.flip_flip		secondary rule on a theorem citing 2 rules
-701.28a	behaviour	proved	Transform.convert_after_transform		
+701.28a	behaviour	partial	Transform.convert_after_transform		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.28b	behaviour	open	Transform.evOf_not_face	evOf_not_face on toy P; need Game-level convert emits no face-up/down event	evOf_not_face on toy P; need Game-level convert emits no face-up/down event
 701.28c	behaviour	proved	SplitR101b.convert_same_object	BA/701.28-Convert	specialisation of TransformLoop.tr_cant
 701.28d	behaviour	proved	TransformCan.not_dfc	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
 701.28e	behaviour	proved	TransformCan.to_instant	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
 701.28f	behaviour	open	Transform.guarded	guarded P helper; need Game-level converted-since guard	guarded P helper; need Game-level converted-since guard
-701.28g	behaviour	proved	Transform.turnOver_noTr		
+701.28g	behaviour	partial	Transform.turnOver_noTr		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.28h	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-converted	enterTransformed P helper; need Game-level enter-converted
 701.29	heading	open			cited only in module header LibOps
 701.29a	behaviour	open		BA/701.29-Fateseal	cited only in module header LibOps
@@ -1520,7 +1520,7 @@ rule	class	status	theorem	needs	note
 701.30d	behaviour	open		BA/701.30-Clash	cited only in module header ClashScheme
 701.31	heading	open			
 701.31a	behaviour	open		B3	
-701.31b	behaviour	proved	CommandDecks.walk_count		
+701.31b	behaviour	partial	CommandDecks.walk_count		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.31c	behaviour	open		B3	
 701.31d	behaviour	open		B3	
 701.32	heading	open			
@@ -1528,8 +1528,8 @@ rule	class	status	theorem	needs	note
 701.32b	behaviour	open		B3	cited only in module header ClashScheme
 701.32c	behaviour	open		B3	
 701.33	heading	open			cited only in module header AbandonScheme
-701.33a	behaviour	proved	AbandonScheme.abandon_needs_ongoing		
-701.33b	behaviour	proved	AbandonScheme.abandon_bottom		
+701.33a	behaviour	partial	AbandonScheme.abandon_needs_ongoing		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.33b	behaviour	partial	AbandonScheme.abandon_bottom		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.34	heading	open			cited only in module header Prolif
 701.34a	behaviour	open		BA/701.34-Proliferate	cited only in module header Prolif
 701.34b	behaviour	open		BA/701.34-Proliferate	cited only in module header MonstrousVote
@@ -1566,7 +1566,7 @@ rule	class	status	theorem	needs	note
 701.42c	behaviour	open		BA/701.42-Meld	cited only in module header Meld
 701.43	heading	restated	Exert.untap		cited only on a definition, no behaviour theorem
 701.43a	behaviour	open		BA/701.43-Exert	cited only in module header Exert
-701.43b	behaviour	proved	Exert.twice_same_expiry		
+701.43b	behaviour	partial	Exert.twice_same_expiry		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 701.43c	behaviour	open		BA/701.43-Exert	cited only in module header Exert
 701.43d	behaviour	open		BA/701.43-Exert	
 701.44	heading	open			cited only in module header Explore
@@ -1685,7 +1685,7 @@ rule	class	status	theorem	needs	note
 702.2	heading	restated	SBAP1.Flag.deathtouch		cited only on a definition, no behaviour theorem
 702.2a	none	open		BK/702.2-Deathtouch	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.2b	behaviour	proved	DmgLoop.hitR_deathtouch		
-702.2c	behaviour	proved	Combat.deathtouch_one		
+702.2c	behaviour	partial	Combat.deathtouch_one		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.2d	behaviour	open	SplitR101c2.deathtouch_any_zone	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.2e	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwKinds
 702.2f	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
@@ -1697,7 +1697,7 @@ rule	class	status	theorem	needs	note
 702.4a	none	open		BK/702.4-DoubleStrike	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
 702.4b	behaviour	proved	KwR98g.T.double_strike_first	BK/702.4-DoubleStrike	R98 loop-level theorem
 702.4c	behaviour	proved	KwR98g.T.lost_double_strike	BK/702.4-DoubleStrike	R98 loop-level theorem
-702.4d	behaviour	proved	Strike.double_strike_hits		
+702.4d	behaviour	partial	Strike.double_strike_hits		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.4e	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
 702.5a	behaviour	open	SplitR101c3.enchant_you_control	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
@@ -1713,14 +1713,14 @@ rule	class	status	theorem	needs	note
 702.7	heading	restated	SBAP1.Flag.firstStrike		cited only on a definition, no behaviour theorem
 702.7a	none	open		BK/702.7-FirstStrike	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
 702.7b	behaviour	proved	KwR98g.T.first_step_only_strikers	BK/702.7-FirstStrike	R98 loop-level theorem
-702.7c	behaviour	proved	Strike.no_double_hit		
+702.7c	behaviour	partial	Strike.no_double_hit		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.7d	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.8	heading	open			cited only in module header GameKw
 702.8a	behaviour	proved	CastGate.flash_any_time		
 702.8b	behaviour	open		BK/702.8-Flash	cited only in module header KwInstances
 702.9	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.9a	none	open		BK/702.9-Flying	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.9b	behaviour	proved	Evasion.flying_blocked_by		
+702.9b	behaviour	partial	Evasion.flying_blocked_by		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.9c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.10	heading	restated	GameAttack.eligible_not_sick		secondary rule on a theorem citing 2 rules (statement has 3 conjuncts, may split)
 702.10a	none	open		BK/702.10-Haste	R109: definitional (kind of ability / cross-reference), no machine behaviour
@@ -1747,7 +1747,7 @@ rule	class	status	theorem	needs	note
 702.14	heading	restated	KwLoop.loses_all_no_evasion		secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
 702.14a	none	open	Game.Qual.hits	BK/702.14-Landwalk	landwalk vocabulary
 702.14b	none	open		BK/702.14-Landwalk	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.14c	behaviour	proved	Evasion.landwalk		
+702.14c	behaviour	partial	Evasion.landwalk		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.14d	behaviour	open	CombatKw.walkUnblockable	helper not on Game loop; needs multi-landwalk theorem on GameBlock	helper not on Game loop; needs multi-landwalk theorem on GameBlock
 702.14e	behaviour	proved	SplitR101c3.landwalk_redundant	BK/702.14-Landwalk	a
 702.15	heading	restated	SBAP1.Flag.lifelink		cited only on a definition, no behaviour theorem
@@ -1762,7 +1762,7 @@ rule	class	status	theorem	needs	note
 702.16b	behaviour	proved	GameProtect.prot_target		
 702.16c	behaviour	proved	GameProtect.prot_attach		
 702.16d	behaviour	proved	GameProtect.prot_damage		
-702.16e	behaviour	proved	Evasion.protection_block		
+702.16e	behaviour	partial	Evasion.protection_block		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.16f	behaviour	proved	KwProtBlock.prot_unblockable		
 702.16g	behaviour	proved	KwProtBlock.prot_any		
 702.16h	behaviour	proved	KwR98g.T.prot_each_colour	BK/702.16-Protection	R98 loop-level theorem
@@ -1771,7 +1771,7 @@ rule	class	status	theorem	needs	note
 702.16k	behaviour	partial	KwR98g.T.prot_player	BK/702.16-Protection	R98 PARTIAL: controlled sources only
 702.16m	behaviour	proved	SplitR101c3.protection_redundant	BK/702.16-Protection	a
 702.16n	behaviour	open		BK/702.16-Protection	cited only in module header ProtQuality
-702.16p	behaviour	proved	ProtQuality.exempt_stays		
+702.16p	behaviour	partial	ProtQuality.exempt_stays		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.17	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.17a	none	open		BK/702.17-Reach	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.17b	behaviour	proved	KwR99a.reach_flying	BK/702.17-Reach	R99 loop-level (evasion table / prune / band / fight)
@@ -1781,7 +1781,7 @@ rule	class	status	theorem	needs	note
 702.18b	behaviour	proved	KwR109a.shroud_redundant		R109: another shroud instance (latest layer-6 kwP6 grant, gainP_kwP6) leaves hasShroud unchanged; player shroud is one Bool
 702.19	heading	restated	SBAP1.Flag.trample		cited only on a definition, no behaviour theorem
 702.19a	behaviour	open		BK/702.19-Trample	cited only in module header KwKinds
-702.19b	behaviour	proved	Combat.no_trample_no_player		
+702.19b	behaviour	partial	Combat.no_trample_no_player		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.19c	behaviour	proved	GameAtkTgt.entryOKX_no_trample		
 702.19d	behaviour	proved	KwR100a.trample_gone_all	BK/702.19-Trample	R100
 702.19e	behaviour	open		BK/702.19-Trample	cited only in module header TrampleWardCum
@@ -1836,7 +1836,7 @@ rule	class	status	theorem	needs	note
 702.27a	behaviour	proved	BuybackRun.paid_to_hand		
 702.28	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.28a	none	open		BK/702.28-Shadow	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.28b	behaviour	proved	Evasion.shadow_matches		
+702.28b	behaviour	partial	Evasion.shadow_matches		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.28c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.29	heading	open			cited only in module header ZoneFunction
 702.29a	behaviour	proved	KwHandAct.cycle_run		
@@ -1934,8 +1934,8 @@ rule	class	status	theorem	needs	note
 702.51c	behaviour	open		BK/702.51-Convoke	cited only in module header KwConvokeLoop
 702.51d	behaviour	open		BK/702.51-Convoke	cited only in module header KwInstances
 702.52	heading	open			cited only in module header DredgeRun
-702.52a	behaviour	proved	Dredge.mills_n		
-702.52b	behaviour	proved	Dredge.short_no_dredge		
+702.52a	behaviour	partial	Dredge.mills_n		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+702.52b	behaviour	partial	Dredge.short_no_dredge		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.53	heading	open			cited only in module header KwSearchLoop
 702.53a	behaviour	proved	KwHandAct.tm_sorcery		
 702.53b	behaviour	open		BK/702.53-Transmute	
@@ -1965,7 +1965,7 @@ rule	class	status	theorem	needs	note
 702.61a	behaviour	open		BK/702.61-SplitSecond	cited only in module header SplitSecond
 702.61b	behaviour	open		BK/702.61-SplitSecond	
 702.61c	behaviour	open		BK/702.61-SplitSecond	cited only in module header KwInstances
-702.62	heading	proved	TimeTravel.to_zero		
+702.62	heading	partial	TimeTravel.to_zero		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.62a	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
 702.62b	none	open	KwStatus.suspended	BK/702.62-Suspend	term definition
 702.62c	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
@@ -2080,8 +2080,8 @@ rule	class	status	theorem	needs	note
 702.95e	behaviour	open		BK/702.95-Soulbond	cited only in module header Soulbond
 702.96	heading	open			
 702.96a	behaviour	open		BK/702.96-Overload	cited only in module header KwRecords9
-702.96b	behaviour	proved	Cov702a.overload_requires_no_targets		
-702.96c	behaviour	proved	Cov702a.overload_text_change		
+702.96b	behaviour	partial	Cov702a.overload_requires_no_targets		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+702.96c	behaviour	partial	Cov702a.overload_text_change		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.97	heading	open			cited only in module header Afterlife
 702.97a	behaviour	open		BK/702.97-Scavenge	cited only in module header LogLkiUses
 702.98	heading	open			cited only in module header Unleash
@@ -2100,9 +2100,9 @@ rule	class	status	theorem	needs	note
 702.101b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.102	heading	open			
 702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
-702.102b	behaviour	proved	Cov702a.fused_combined		
+702.102b	behaviour	partial	Cov702a.fused_combined		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.102c	behaviour	open		BK/702.102-Fuse	cited only in module header KwRecords10
-702.102d	behaviour	proved	Cov702a.fused_left_then_right		
+702.102d	behaviour	partial	Cov702a.fused_left_then_right		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.103	heading	open			
 702.103a	behaviour	open		BK/702.103-Bestow	cited only in module header CostCompose
 702.103b	behaviour	open		BK/702.103-Bestow	
@@ -2210,8 +2210,8 @@ rule	class	status	theorem	needs	note
 702.130a	behaviour	proved	Afflict.loses_life		
 702.130b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.131	heading	open			cited only in module header Ascend
-702.131a	behaviour	proved	Cov702a.ascend_spell		
-702.131b	behaviour	proved	Cov702a.ascend_permanent		
+702.131a	behaviour	partial	Cov702a.ascend_spell		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+702.131b	behaviour	partial	Cov702a.ascend_permanent		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.131c	none	open	SBAP1.Desig	BK/702.131-Ascend	R101 (d) marker designation, no rules meaning
 702.131d	behaviour	open		BK/702.131-Ascend	cited only in module header RefreshBeforeTriggers
 702.132	heading	open			
@@ -2245,7 +2245,7 @@ rule	class	status	theorem	needs	note
 702.140b	behaviour	open	KwStatus.mutating	Bool helper; needs mutate resolution on Game	Bool helper; needs mutate resolution on Game
 702.140c	behaviour	open		BK/702.140-Mutate	
 702.140d	behaviour	open		BK/702.140-Mutate	cited only in module header KwActs
-702.140e	behaviour	proved	Merge.keeps_abils		
+702.140e	behaviour	partial	Merge.keeps_abils		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.140f	behaviour	open		BK/702.140-Mutate	
 702.141	heading	open			cited only in module header Encore
 702.141a	behaviour	open		BK/702.141-Encore	cited only in module header KwKinds
@@ -2273,7 +2273,7 @@ rule	class	status	theorem	needs	note
 702.146a	behaviour	proved	KwDisturbLoop.only_from_graveyard		
 702.146b	behaviour	proved	KwDisturbLoop.cast_marks		
 702.147	heading	open			cited only in module header Decayed
-702.147a	behaviour	proved	Cov702a.decayed_means		
+702.147a	behaviour	partial	Cov702a.decayed_means		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.148	heading	open			cited only in module header KwAltLoop
 702.148a	behaviour	proved	KwAltLoop.alt_cost		
 702.148b	none	open	Game.Game	BK/702.148-Cleave	cross-reference to 612
@@ -2474,7 +2474,7 @@ rule	class	status	theorem	needs	note
 704.1	behaviour	proved	SBAAuto.acts_when_applies		
 704.1a	none	open		S704-StateBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 704.2	behaviour	open	SBAAuto.changes_iff	generic SBASys; needs loop-level SBA-before-priority theorem	generic SBASys; needs loop-level SBA-before-priority theorem
-704.3	behaviour	proved	CommandDecks.scheme_stable		
+704.3	behaviour	partial	CommandDecks.scheme_stable		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 704.4	behaviour	open		S704-StateBasedActions	
 704.5	heading	open	GameValidAllP6.fcrun_settled	S704-StateBasedActions	heading list
 704.5a	behaviour	proved	GameValidStackP4.settled_players		
@@ -2491,7 +2491,7 @@ rule	class	status	theorem	needs	note
 704.5m	behaviour	proved	GameProtect.prot_aura_dies		
 704.5n	behaviour	proved	ControlEvents.step_unatt_logged		
 704.5p	behaviour	proved	AuraNotCreature.cb_unattached		
-704.5q	behaviour	proved	CtrActs.adapt_again		
+704.5q	behaviour	partial	CtrActs.adapt_again		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 704.5r	behaviour	proved	SBALemmas.cap_settled		
 704.5s	behaviour	open	SplitR101c.saga_final_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5t	behaviour	open		S704-StateBasedActions	
@@ -2510,7 +2510,7 @@ rule	class	status	theorem	needs	note
 704.6f	behaviour	open		S704-StateBasedActions	cited only in module header CommandDecks
 704.7	behaviour	open		S704-StateBasedActions	
 704.8	behaviour	open		S704-StateBasedActions	
-705.1	behaviour	proved	CoinFlip.one_outcome_wins		
+705.1	behaviour	partial	CoinFlip.one_outcome_wins		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 705.2	behaviour	open	CoinFlip.wonBy	needs coin win/lose model on Game	needs coin win/lose model on Game
 705.3	behaviour	open	CoinFlip.won	needs stated-result coin flips on Game	needs stated-result coin flips on Game
 706.1	behaviour	proved	CovR91.roll_is_face		
@@ -2518,7 +2518,7 @@ rule	class	status	theorem	needs	note
 706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	sibling theorem is this rule's content
 706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	needs optional/costed die modifiers with mana-ability window
-706.2b	behaviour	proved	DieRoll.add_survives_reroll		
+706.2b	behaviour	partial	DieRoll.add_survives_reroll		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 706.3	behaviour	open		S706-RollingaDie	
 706.3a	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
 706.3b	behaviour	open		S706-RollingaDie	
@@ -2545,7 +2545,7 @@ rule	class	status	theorem	needs	note
 707.8a	behaviour	open		B1	
 707.9	behaviour	open	CopyVal.copyOnto	helper unwired; needs copy exceptions on Game	helper unwired; needs copy exceptions on Game
 707.9a	behaviour	proved	CovR96c.copy_of_copy		
-707.9b	behaviour	proved	Embalm.copy_of_embalmed		
+707.9b	behaviour	partial	Embalm.copy_of_embalmed		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 707.9c	behaviour	open		B4	
 707.9d	behaviour	open		B4	
 707.9e	behaviour	open		B4	
@@ -2858,7 +2858,7 @@ rule	class	status	theorem	needs	note
 731.3c	behaviour	open		S731-MergingwithPermanents	
 731.3d	behaviour	open		S731-MergingwithPermanents	
 731.3e	behaviour	open		S731-MergingwithPermanents	
-732.1	behaviour	proved	DayNight.never_back		DRIFT: DayNightLoop.lean:146 and KwDaybound.lean:6,64 cite bare 726 (old numbering; 726 is now The Monarch) for day/night = 732
+732.1	behaviour	partial	DayNight.never_back		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | DRIFT: DayNightLoop.lean:146 and KwDaybound.lean:6,64 cite bare 726 (old numbering; 726 is now The Monarch) for day/night = 732
 732.1a	behaviour	open		S732-DayandNight	
 732.2	behaviour	open		S732-DayandNight	cited only in module header DayNight
 732.2a	behaviour	proved	CovR95b.day_becomes_night		
@@ -2901,8 +2901,8 @@ rule	class	status	theorem	needs	note
 800.7	behaviour	open		B7	
 801.1	behaviour	proved	MultiR102.mgated_ok	B2	
 801.2	behaviour	proved	MultiR102.tgt_obj_out	B2	cited only in module header Range
-801.2a	behaviour	proved	Range.neighbour_in_range		
-801.2b	behaviour	proved	Range.self_in_range		
+801.2a	behaviour	partial	Range.neighbour_in_range		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+801.2b	behaviour	partial	Range.self_in_range		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 801.2c	behaviour	open		B2	cited only in module header Range
 801.2d	behaviour	proved	MultiR102.atk_battle_out	B2	
 801.3	behaviour	proved	AttackTgt.attacked_in_range		
