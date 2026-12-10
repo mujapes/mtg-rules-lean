@@ -143,7 +143,7 @@ theorem becomes_night (X : RCtx) (db nb : GO → Bool) (t : FC) (hn : t.dn = non
   show becomes db nb t.cc.c.ps.s.g t.dn = _
   rw [hn]; exact dn_nb db nb _ h0 hb
 
-/-- THEOREM (726, 502.2): once it is day or night, the "any time" check keeps it; only the turn check changes it -/
+/-- THEOREM (732, 502.2): once it is day or night, the "any time" check keeps it; only the turn check changes it -/
 theorem stays (X : RCtx) (db nb : GO → Bool) (t : FC) (d : DN) (hn : t.dn = some d) :
     (dnFC (dnX X db nb) t).dn = some d := by
   show becomes db nb t.cc.c.ps.s.g t.dn = _

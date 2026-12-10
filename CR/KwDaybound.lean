@@ -3,7 +3,7 @@ import CR.DayNightPrev
 /-!
 # 702.145 daybound / nightbound on the real Game (R32) — a LEAF
 
-Day/night is the loop's `FC.dn : Option DN` (none = neither, 726); the face up is Game.tback
+Day/night is the loop's `FC.dn : Option DN` (none = neither, 732); the face up is Game.tback
 (TransformLoop.backUp). Card data: `db o` (the front face has daybound), `nb o` (the back face has
 nightbound). The immediate actions of 702.145c/f and the becoming-day/night of 702.145d/g are
 functions on (dn, Game); the transforms are TransformLoop.turnOverG (bookkeeping only, so as an
@@ -61,7 +61,7 @@ theorem dn_nb (db nb) (g : Game) (h0 : g.objs.any (fun o => onBf o && db o) = fa
     (h : g.objs.any (fun o => onBf o && nb o) = true) : becomes db nb g none = some .night := by
   simp [becomes, h0, h]
 
-/-- THEOREM (726): once day or night, the check never makes it neither -/
+/-- THEOREM (732): once day or night, the check never makes it neither -/
 theorem becomes_keeps (db nb) (g : Game) (d : DN) : becomes db nb g (some d) = some d := rfl
 
 /-- THEOREM (702.145c): at night, a front-face-up daybound permanent is among those transformed -/

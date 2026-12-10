@@ -1695,8 +1695,8 @@ rule	class	status	theorem	needs	note
 702.3c	behaviour	open		BK/702.3-Defender	cited only in module header KwInstances
 702.4	heading	restated	SBAP1.Flag.doubleStrike		cited only on a definition, no behaviour theorem
 702.4a	behaviour	open		BK/702.4-DoubleStrike	cited only in module header KwKinds
-702.4b	behaviour	open		BK/702.4-DoubleStrike	cited only in module header Strike
-702.4c	behaviour	open		BK/702.4-DoubleStrike	cited only in module header Strike
+702.4b	behaviour	proved	KwR98g.T.double_strike_first	BK/702.4-DoubleStrike	R98 loop-level theorem
+702.4c	behaviour	proved	KwR98g.T.lost_double_strike	BK/702.4-DoubleStrike	R98 loop-level theorem
 702.4d	behaviour	proved	Strike.double_strike_hits		
 702.4e	behaviour	open		BK/702.4-DoubleStrike	cited only in module header KwInstances
 702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
@@ -1712,7 +1712,7 @@ rule	class	status	theorem	needs	note
 702.6e	behaviour	open		BK/702.6-Equip	
 702.7	heading	restated	SBAP1.Flag.firstStrike		cited only on a definition, no behaviour theorem
 702.7a	behaviour	open		BK/702.7-FirstStrike	cited only in module header KwKinds
-702.7b	behaviour	open		BK/702.7-FirstStrike	cited only in module header Strike
+702.7b	behaviour	proved	KwR98g.T.first_step_only_strikers	BK/702.7-FirstStrike	R98 loop-level theorem
 702.7c	behaviour	proved	Strike.no_double_hit		
 702.7d	behaviour	open		BK/702.7-FirstStrike	cited only in module header KwInstances
 702.8	heading	open			cited only in module header GameKw
@@ -1731,10 +1731,10 @@ rule	class	status	theorem	needs	note
 702.11a	behaviour	restated	KwHexCrew.hexFrom_live	BK/702.11-Hexproof	proof just unfolds a definition
 702.11b	behaviour	proved	GameProtect.hexproof_own		
 702.11c	behaviour	proved	KwHexCrew.hex_player		
-702.11d	behaviour	restated	SBAP1.Flag.hexproof	BK/702.11-Hexproof	cited only on a definition, no behaviour theorem
-702.11e	behaviour	open		BK/702.11-Hexproof	cited only in module header HexproofFamily
+702.11d	behaviour	proved	KwR98g.T.hexproof_from	BK/702.11-Hexproof	R98 loop-level theorem
+702.11e	behaviour	proved	KwR98g.T.lost_hexproof	BK/702.11-Hexproof	R98 loop-level theorem
 702.11f	behaviour	proved	KwHexCrew.hex_any		
-702.11g	behaviour	open		BK/702.11-Hexproof	
+702.11g	behaviour	proved	KwR98g.T.hex_each_colour	BK/702.11-Hexproof	R98 loop-level theorem
 702.11h	behaviour	proved	KwInstances.param_redundant		
 702.12	heading	restated	SBAP1.Flag.indestr		cited only on a definition, no behaviour theorem
 702.12a	behaviour	open		BK/702.12-Indestructible	cited only in module header KwKinds
@@ -1752,7 +1752,7 @@ rule	class	status	theorem	needs	note
 702.14e	behaviour	restated	KwInstances.param_redundant	BK/702.14-Landwalk	secondary rule on a theorem citing 3 rules
 702.15	heading	restated	SBAP1.Flag.lifelink		cited only on a definition, no behaviour theorem
 702.15a	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
-702.15b	behaviour	restated	DmgLoop.rd_lifelink_player	BK/702.15-Lifelink	secondary rule on a theorem citing 2 rules
+702.15b	behaviour	proved	KwR98g.lifelink_obj_events	BK/702.15-Lifelink	R98 loop-level theorem
 702.15c	behaviour	restated	DmgResult.srcOf	BK/702.15-Lifelink	cited only on a definition, no behaviour theorem
 702.15d	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
 702.15e	behaviour	open		BK/702.15-Lifelink	cited only in module header WalkLifelink
@@ -1765,10 +1765,10 @@ rule	class	status	theorem	needs	note
 702.16e	behaviour	proved	Evasion.protection_block		
 702.16f	behaviour	proved	KwProtBlock.prot_unblockable		
 702.16g	behaviour	proved	KwProtBlock.prot_any		
-702.16h	behaviour	open		BK/702.16-Protection	
+702.16h	behaviour	proved	KwR98g.T.prot_each_colour	BK/702.16-Protection	R98 loop-level theorem
 702.16i	behaviour	open		BK/702.16-Protection	
-702.16j	behaviour	restated	Game.Qual.hits	BK/702.16-Protection	cited only on a definition, no behaviour theorem
-702.16k	behaviour	restated	Game.Qual.hits	BK/702.16-Protection	cited only on a definition, no behaviour theorem
+702.16j	behaviour	proved	KwR98g.T.prot_everything	BK/702.16-Protection	R98 loop-level theorem
+702.16k	behaviour	partial	KwR98g.T.prot_player	BK/702.16-Protection	R98 PARTIAL: controlled sources only
 702.16m	behaviour	restated	KwInstances.param_redundant	BK/702.16-Protection	secondary rule on a theorem citing 3 rules
 702.16n	behaviour	open		BK/702.16-Protection	cited only in module header ProtQuality
 702.16p	behaviour	proved	ProtQuality.exempt_stays		
@@ -1777,7 +1777,7 @@ rule	class	status	theorem	needs	note
 702.17b	behaviour	open		BK/702.17-Reach	cited only in module header Evasion
 702.17c	behaviour	open		BK/702.17-Reach	cited only in module header KwInstances
 702.18	heading	proved	TargetRule.gen_pl_shroud		
-702.18a	behaviour	restated	TargetRule.legalG_no_bad	BK/702.18-Shroud	secondary rule on a theorem citing 3 rules (statement has 5 conjuncts, may split)
+702.18a	behaviour	proved	KwR98g.T.shroud_untargetable	BK/702.18-Shroud	R98 loop-level theorem
 702.18b	behaviour	open		BK/702.18-Shroud	cited only in module header KwInstances
 702.19	heading	restated	SBAP1.Flag.trample		cited only on a definition, no behaviour theorem
 702.19a	behaviour	open		BK/702.19-Trample	cited only in module header KwKinds
@@ -1789,7 +1789,7 @@ rule	class	status	theorem	needs	note
 702.19g	behaviour	open		BK/702.19-Trample	cited only in module header KwInstances
 702.20	heading	restated	SBAP1.Flag.vigil		cited only on a definition, no behaviour theorem
 702.20a	behaviour	open		BK/702.20-Vigilance	cited only in module header KwKinds
-702.20b	behaviour	restated	CombatKw.tapsOnAttack	BK/702.20-Vigilance	cited only on a definition, no behaviour theorem
+702.20b	behaviour	proved	KwR98g.vigilance_untouched	BK/702.20-Vigilance	R98 loop-level theorem
 702.20c	behaviour	open		BK/702.20-Vigilance	cited only in module header KwInstances
 702.21	heading	restated	KwColour.lost_ward_no_trigger		secondary rule on a theorem citing 2 rules
 702.21a	behaviour	proved	GameValidAllP2.ward_not_bad		
@@ -2022,7 +2022,7 @@ rule	class	status	theorem	needs	note
 702.79	heading	open			cited only in module header Undying
 702.79a	behaviour	open		BK/702.79-Persist	cited only in module header KwRecords7
 702.80	heading	restated	DmgLoop.hurtR_wither		secondary rule on a theorem citing 3 rules
-702.80a	behaviour	open		BK/702.80-Wither	cited only in module header KwRecords7
+702.80a	behaviour	proved	KwR98g.wither_damage	BK/702.80-Wither	R98 loop-level theorem
 702.80b	behaviour	open		BK/702.80-Wither	cited only in module header KwKinds
 702.80c	behaviour	open		BK/702.80-Wither	cited only in module header KwKinds
 702.80d	behaviour	open		BK/702.80-Wither	cited only in module header KwInstances
@@ -2057,8 +2057,8 @@ rule	class	status	theorem	needs	note
 702.89b	none	open			
 702.90	heading	restated	SBAP1.Flag.infect		cited only on a definition, no behaviour theorem
 702.90a	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
-702.90b	behaviour	restated	DmgLoop.rd_infect_player	BK/702.90-Infect	secondary rule on a theorem citing 2 rules
-702.90c	behaviour	restated	DmgLoop.hurtR_wither	BK/702.90-Infect	secondary rule on a theorem citing 3 rules
+702.90b	behaviour	proved	KwR98g.infect_no_life_loss	BK/702.90-Infect	R98 loop-level theorem
+702.90c	behaviour	proved	KwR98g.infect_damage	BK/702.90-Infect	R98 loop-level theorem
 702.90d	behaviour	restated	DmgResult.srcOf	BK/702.90-Infect	cited only on a definition, no behaviour theorem
 702.90e	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
 702.90f	behaviour	open		BK/702.90-Infect	cited only in module header KwInstances

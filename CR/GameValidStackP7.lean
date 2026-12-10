@@ -85,7 +85,7 @@ structure CC where
   snapFS : List Nat := []
   snapDS : List Nat := []
   dfd : Nat → ATgt := fun _ => .pl 0  -- 506.2/508.1b: the player, planeswalker or battle each attacker attacks
-  prot : Nat → Option Nat := fun _ => none  -- 310.11a: the protector of each battle (none = not a protected battle)
+  prot : Nat → Option Nat := fun _ => none  -- 310.9: the protector of each battle (none = not a protected battle)
   bands : List (List Nat) := []    -- 702.22c: attacking bands (declared with the attack)
   ddef : ATgt → Option Nat := fun _ => none   -- 508.5: the defending player behind each attack target, as at declaration
   joined : Nat := 0   -- 508.4: how many Game.joinAtk entries combat has already absorbed
@@ -107,7 +107,7 @@ inductive CMove where
   | attackAt (ap : Nat) (as : List (Nat × ATgt))   -- 508.1b: (attacker, what it attacks)
   | draw (ap : Nat)
   | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
-  | protect (who b pl : Nat)   -- 310.11a: player who, the Siege battle b's controller, names its protector pl
+  | protect (who b pl : Nat)   -- 310.12a: player who, the Siege battle b's controller, names its protector pl
   | band (ap : Nat) (bs : List (List Nat))   -- 702.22c: the attacking player forms bands
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
@@ -141,7 +141,7 @@ def toExcessC (dfd : Nat → ATgt) (e : Nat × Tgt × Nat) : Bool :=
   | .obj t => atkObj (dfd e.1) == some t
 
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
-the battle's protector (310.11a) -/
+the battle's protector (310.9) -/
 def defOf (g : Game) (prot : Nat → Option Nat) : ATgt → Option Nat
   | .pl p => some p
   | .pw i => (permOf g i).map (·.ctrl)
@@ -269,7 +269,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) }
   -- 702.22c/d: bands among the declared attackers, declared with them
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
-  -- 310.11a: as a Siege enters, its controller chooses an opponent to protect it (once)
+  -- 310.12a: as a Siege enters, its controller chooses an opponent to protect it (once)
   | .protect who b pl, s =>
     if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
     then { s with prot := fun x => if x = b then some pl else s.prot x } else s

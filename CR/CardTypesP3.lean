@@ -160,7 +160,7 @@ theorem battle_no_protector_dies (V : SB.G) (o : SB.Perm) (hs : o.siege = true)
     (hn : SB.hasOpp V o.ctrl = false) : SB.dies V o = true := by
   simp [SB.dies, hs, hn]
 
-/-- THEOREM (310.9a/310.11a): only the battle's controller chooses its protector: a protector
+/-- THEOREM (310.9a/310.12a): only the battle's controller chooses its protector: a protector
 choice by anyone else changes nothing -/
 theorem protector_chooser (R ctr cpy dest tgt legal X who b pl) (s : CC)
     (hw : (permOf s.c.ps.s.g b).any (fun p => p.ctrl == who) = false) :

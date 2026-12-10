@@ -78,7 +78,7 @@ theorem payAll_first_fails (g : Game) (pl : Nat) (a : CAct) (as : List CAct) (h 
 theorem payAll_nil (g : Game) (pl : Nat) : payAll g pl [] = some g := rfl
 
 /-! ## castFrom with additional action costs (601.2f-h): card goes to the stack first (601.2a),
-then mana AND the chosen actions are paid; any failure reverts the whole cast (727) -/
+then mana AND the chosen actions are paid; any failure reverts the whole cast (734) -/
 
 /-- `req z n acts`: the player's chosen actions are what this zone's keyword demands
 (e.g. retrace: one discard of a land card). -/

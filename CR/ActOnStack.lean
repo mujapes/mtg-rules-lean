@@ -4,7 +4,7 @@ import CR.GameValidP3
 
 * 602.2a "[The ability] is created on the stack as an object that's not a card. It becomes the topmost
   object on the stack." The loop's activation (GameActivate.activate, from the battlefield or from a
-  hand) either changes nothing (an illegal or unpaid activation, 727) or puts exactly the entry
+  hand) either changes nothing (an illegal or unpaid activation, 734) or puts exactly the entry
   (source, 2k+1) on top of the stack it found, keeping that stack below.
 * 602.5e "Activated abilities that read 'Activate only as an instant' mean the player must follow the
   timing rules for casting an instant spell": an ability with neither the sorcery restriction nor a

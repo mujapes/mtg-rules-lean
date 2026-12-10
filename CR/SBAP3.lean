@@ -8,7 +8,7 @@ namespace CR.SB
 def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
 
 
-/-- 310.11a/310.12a: player c has an opponent still in the game (a legal protector for c's Siege) -/
+/-- 310.11/310.12a: player c has an opponent still in the game (a legal protector for c's Siege) -/
 def hasOpp (g : G) (c : Nat) : Bool :=
   (List.range g.pls.length).any fun i => i != c && (g.pls[i]?).any fun p => !p.lost
 

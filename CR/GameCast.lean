@@ -1,7 +1,7 @@
 import CR.Casting
 import CR.GamePass
 /-!
-# Casting a spell on the combined game (601.2, 117.1a, 117.3c, 307.1, 727)
+# Casting a spell on the combined game (601.2, 117.1a, 117.3c, 307.1, 734)
 
 * 117.1a/601.2 only the player with priority casts; 307.1 sorcery timing (Casting.mayCast)
 * 601.2a the card moves from hand to the stack — a NEW object (400.7) with a zone event

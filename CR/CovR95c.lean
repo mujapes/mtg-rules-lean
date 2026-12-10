@@ -6,7 +6,7 @@ import CR.GameValidAllP1
 * 613.7b  a continuous effect made by a resolving spell or ability gets its timestamp when it is
           created: the loop's control-changing effect is appended after every earlier one, and it
           is the one that applies (the newest wins, 613.7) (`new_control_effect_latest`)
-* 702.26e a "for as long as" effect tracking a permanent ends when it phases out and is not
+* 702.26f a "for as long as" effect tracking a permanent ends when it phases out and is not
           revived by phasing in (`phased_out_ends_effects`, control effects)
 * 508.4d  a creature put onto the battlefield attacking after blockers were declared is an
           unblocked creature: combat takes it in with no blocker (`joins_unblocked`)
@@ -45,7 +45,7 @@ theorem tie_off (g : Game) (o : Nat) (h : ∀ x ∈ g.objs, x.p.id = o → x.zon
   · simp [hid]
 
 open CR.GameValidAll in
-/-- THEOREM (702.26e): a continuous effect with a "for as long as" duration that tracks a permanent
+/-- THEOREM (702.26f): a continuous effect with a "for as long as" duration that tracks a permanent
 ends when that permanent phases out (it can no longer see it): after the loop's end-of-phasing
 sweep (phEnd) no control-changing effect tied to the phased-out permanent is left, so it does not
 come back when the permanent phases in -/
