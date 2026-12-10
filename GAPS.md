@@ -431,3 +431,17 @@ Audit 12-06 (common rules vs loop) also checked, already in the loop: 117.3c pri
 - (R110) Command-zone fixity (MACHINE GAP): EffI.move/first can move a nontrad (plane/scheme/vanguard/conspiracy/phenomenon) card or dungeon out of the command zone: 400.4b, 309.2c, 311.2, 312.2 (4).
 - (R110) Tokens off the battlefield can still be moved by EffI.move/first before the SBA: 111.8 (1).
 - (R110) Timestamp on zone entry: Perm.reborn keeps the old ts (613.7d) (1).
+
+375. [R112 12-10] R112: rules modelled standalone, absent from the machine (rows stay partial; ordered by rows):
+  - 702.96b 702.96c 702.102b 702.102d 702.131a 702.131b 702.147a (Cov702a, 7): no overload target->each rewrite, fused split characteristics/order, ascend, decayed
+  - 311.6 701.31b 704.3 701.33a 701.33b (CommandDecks, AbandonScheme, 5): no planar/scheme deck, planeswalk, ongoing schemes
+  - 701.10c 701.11 (Double): no doubling/tripling power or other value effect in the machine
+  - 701.12b (Exchange): no exchange action; 701.43b (Exert): no exert; 700.2i (Pawprint): no pawprint modes; 113.6e (FunctionZones): no ability-function-zone union rule
+  - 701.22b (LibOps): no scry (as R111); 702.16p (ProtQuality), 702.140e (Merge): no protection-exempt snapshot, no merged/mutated objects; 707.9b (Embalm): no embalm/copy-exception token
+  - 706.2b (DieRoll): RandomLoop has rolls but no reroll/add order; 732.1 (DayNight): dnTurn keeps day/night but RCtx.dnBecome card data is unconstrained (could return none)
+  - 702.62 (TimeTravel), 615.12a (PrevExtra), 104.3f (BaseContradictions): no time travel, no prevention-shield extra effects; 104.3f is a consistency meta-check
+  - 502.1 (Untap), 610.4a (UntilEffect): machine phStep exists but phase-out-then-in-next-untap / "until" phasing not proved yet (hard transfer, not absent)
+  - 701.27g 701.28g (Transform): machine tback keeps no turn count since a snapshot (turnOverG resets to 1/removes) and canTF has no can't-transform effect input
+  - 612.5 612.10 (TextChange): Game.txt records only word-for-word changes; no text exchange between objects, no spliced text
+  - 106.6 106.6a 106.8 (ManaAdd): the machine has no mana pool (no mana units, riders or hybrid choice; costs are paid abstractly)
+  - 508.1d (Attack): the machine's attack declaration (attackersOK) filters eligibility only; no attack requirements / maximum-obeyed check
