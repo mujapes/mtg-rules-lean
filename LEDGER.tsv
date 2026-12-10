@@ -3014,19 +3014,19 @@ rule	class	status	theorem	needs	note
 809.6	behaviour	open		B2	
 809.6a	behaviour	open		B2	
 809.7	behaviour	open		B2	
-810.1	behaviour	open		B2	
+810.1	behaviour	proved	TeamR103.tgated_ok	B2	
 810.2	behaviour	open		B2	
 810.3	behaviour	open		B2	
-810.4	behaviour	open		B2	
+810.4	behaviour	proved	TeamR103.life_team	B2	
 810.5	behaviour	open		B2	
 810.6	behaviour	open		B2	
 810.7	behaviour	proved	MultiR102.atk_teammate	B2	
-810.8	behaviour	open		B2	
-810.8a	behaviour	open		B2	
-810.8b	behaviour	open		B2	
-810.8c	behaviour	open		B2	
-810.8d	behaviour	open		B2	
-810.9	behaviour	open		B2	
+810.8	behaviour	proved	TeamR103.trun_lrun	B2	
+810.8a	behaviour	proved	TeamR103.mate_left	B2	
+810.8b	behaviour	proved	TeamR103.fix_only_lost	B2	
+810.8c	behaviour	proved	TeamR103.team_life0	B2	
+810.8d	behaviour	proved	TeamR103.team_poison	B2	
+810.9	behaviour	proved	TeamR103.dmg_team	B2	
 810.9a	behaviour	open		B2	
 810.9b	behaviour	open		B2	
 810.9c	behaviour	open		B2	
@@ -3035,7 +3035,7 @@ rule	class	status	theorem	needs	note
 810.9f	behaviour	open		B2	
 810.9g	behaviour	open		B2	
 810.9h	behaviour	open		B2	
-810.10	behaviour	open		B2	
+810.10	behaviour	proved	TeamR103.poison_team	B2	
 810.10a	behaviour	open		B2	
 810.10b	behaviour	open		B2	
 810.10c	behaviour	open		B2	

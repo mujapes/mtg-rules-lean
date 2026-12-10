@@ -124,3 +124,4 @@ RESOLVED 12-05: WotC ruling 2024-02-02 (MKM suspect cards): "If a suspected crea
 - 12-10 R96-3, 702.102a fuse "from their hand": the whole card (no half chosen) is accepted only from the hand (faceOK); from any other zone a half must be chosen. From the CR text itself.
 - 12-10 R96-4, what a set of characteristics keeps when put in use (Gm.wear): OWN CALL: the object's id, controller and attachment stay, every printed value comes from the set.
 - R102-1 801.2c OWN CALL: range distances use the seats of players still in the game at each step (CR/MultiR102.ring), not frozen at turn start; 801.2d object range by controller, unknown object = out of range (OWN CALL)
+810.4/810.9/810.10 R103-1 OWN CALL: shared team life/poison = sum of the members' individual fields (each change happens to a player, 810.9, and moves the team sum by the same amount); 810.8b team loss = each live member concedes via FIn.concede
