@@ -85,7 +85,7 @@ theorem ctlCount_rm (g : Game) (pl : Nat) (q : GO → Bool) : ctlCount (rmPh g) 
 
 /-- THEOREM (702.26b, 603.2): a phased-out permanent has no abilities that trigger -/
 theorem hasAbil_phased (g : Game) (o : GO) (h : o.zone = .phased) : hasAbil g o = false := by
-  simp [hasAbil, onBf_ph o h]
+  simp [hasAbil, onBf_ph o h, cmdAbil, h]
 
 /-- the permanents' part of trigger collection on one event -/
 def firesP (abil : GO → List GPat) (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=

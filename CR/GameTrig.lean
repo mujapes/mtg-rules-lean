@@ -46,9 +46,14 @@ def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
       if o.zone == .stack && o.p.id == n then List.replicate (cascN g o) ⟨o.p.ctrl, (o.p.id, cascKey)⟩ else []
   | _ => []
 
+/-- 113.6p/114.4/311.4/312.5/313.4/314.4/315.5/901.7/904.8 (R107): abilities of emblems and of plane,
+phenomenon, vanguard, scheme and conspiracy cards function in the command zone (a commander card there
+has no functioning abilities: neither flag) -/
+def cmdAbil (o : GO) : Bool := o.zone == .command && (o.emblem || o.p.nontrad)
+
 /-- 708.2a (R26, GAPS 315): a face-down permanent has no abilities (its printed triggered abilities
 don't trigger; Game.down is the face-down record, read in the state the event looks in) -/
-def hasAbil (g : Game) (o : GO) : Bool := onBf o && !(g.down.any (·.1 == o.p.id))
+def hasAbil (g : Game) (o : GO) : Bool := (onBf o || cmdAbil o) && !(g.down.any (·.1 == o.p.id))
 
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=

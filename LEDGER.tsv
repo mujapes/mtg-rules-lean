@@ -284,7 +284,7 @@ rule	class	status	theorem	needs	note
 113.6k	behaviour	open		S113-Abilities	
 113.6m	behaviour	proved	KwHandAct.hand_needs_disc		
 113.6n	behaviour	open		S113-Abilities	
-113.6p	behaviour	open		S113-Abilities	
+113.6p	behaviour	proved	CmdTrigR107.cmd_fires	S113-Abilities	R107 hub GameTrig.cmdAbil; triggered part (statics zone-free card data; command-zone activation open)
 113.7	behaviour	proved	AbilitySource.act_source		
 113.7a	behaviour	proved	AbilitySource.source_gone_stack		
 113.8	behaviour	proved	AbilityWords.act_controller_is_activator		
@@ -295,10 +295,10 @@ rule	class	status	theorem	needs	note
 113.10c	behaviour	open		S113-Abilities	cited only in module header MostRecent
 113.11	behaviour	open		S113-Abilities	
 113.12	behaviour	open		S113-Abilities	cited only in module header GrantForm
-114.1	behaviour	open	EmblemLoop.run_eq_getEmblem	R101 (c) rfl unfolding; needs emblem creation through the loop	R101 (c) rfl unfolding; needs emblem creation through the loop
+114.1	behaviour	proved	EmblemLoop.run_new	R101 (c) rfl unfolding; needs emblem creation through the loop	R107 effect puts emblem in command zone
 114.2	behaviour	proved	EmblemLoop.run_new		
 114.3	behaviour	proved	SplitR101a6.emblem_bare	S114-Emblems	R101 (a)
-114.4	behaviour	open		S114-Emblems	cited only in module header Emblem
+114.4	behaviour	proved	CmdTrigR107.cmd_fires	S114-Emblems	R107 with emblem_has_abil
 114.5	behaviour	proved	CommandTypes.emblemO_not_card		
 115.1	behaviour	proved	EmblemLoop.not_acts		
 115.1a	behaviour	open		S115-Targets	
@@ -714,18 +714,18 @@ rule	class	status	theorem	needs	note
 308.3	none	open			
 309.1	behaviour	open		B3	
 309.2	behaviour	open		B3	
-309.2a	behaviour	open		B3	
+309.2a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop (ext 24)
 309.2b	behaviour	open		B3	
 309.2c	behaviour	open		B3	cited only in module header CounteredDest
 309.2d	behaviour	open		B3	
-309.3	behaviour	open		B3	cited only in module header DungeonSba
+309.3	behaviour	proved	DungeonLoop.run_one_dungeon	B3	R107 real loop
 309.4	behaviour	open		B3	
-309.4a	behaviour	open		B3	cited only in module header DungeonSba
+309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop
 309.4b	behaviour	open		B3	
 309.4c	behaviour	proved	DungeonSba.venture_triggers		
-309.5	behaviour	open		B3	
-309.5a	behaviour	open		B3	cited only in module header DungeonSba
-309.5b	behaviour	open		B3	
+309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
+309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
+309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
 309.6	behaviour	proved	DungeonSba.sba_completes		
 309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
@@ -778,7 +778,7 @@ rule	class	status	theorem	needs	note
 314.3	behaviour	open		B3	
 314.4	behaviour	open		B3	
 314.5	behaviour	open		B3	
-314.6	behaviour	open	CommandDecks.schemeSba	R101 (c) helper only	R101 (c) helper only
+314.6	behaviour	partial	CommandDecks.scheme_bottom	R101 (c) helper only	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
 314.7	behaviour	open		B3	
 315.1	behaviour	open		B3	
 315.2	behaviour	open		B3	
@@ -3071,8 +3071,8 @@ rule	class	status	theorem	needs	note
 901.10b	behaviour	open		B3	
 901.11	behaviour	open		B3	
 901.11a	behaviour	open		B3	
-901.11b	behaviour	open		B3	
-901.11c	behaviour	open		B3	
+901.11b	behaviour	partial	CmdDeckR107.walk_to_top	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+901.11c	behaviour	partial	CmdDeckR107.walk_away_all	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
 901.12	behaviour	open		B3	
 901.12a	behaviour	open		B3	
 901.12b	behaviour	open		B3	
@@ -3134,7 +3134,7 @@ rule	class	status	theorem	needs	note
 903.12c	behaviour	open		B3	
 903.12d	behaviour	open		B3	
 903.12e	behaviour	open		B3	
-903.12f	behaviour	open		B3	
+903.12f	behaviour	proved	VariantLife.brawl_two	B3	R107 with brawl_multi
 903.12g	behaviour	open		B3	
 903.12h	behaviour	open		B3	
 903.13	heading	open			
@@ -3155,9 +3155,9 @@ rule	class	status	theorem	needs	note
 904.6	behaviour	open		B3	
 904.7	behaviour	open		B3	
 904.8	behaviour	open		B3	
-904.9	behaviour	open		B3	
-904.10	behaviour	open		B3	
-904.11	behaviour	open		B3	
+904.9	behaviour	partial	CmdDeckR107.motion_top	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+904.11	behaviour	partial	CommandDecks.scheme_ongoing_stays	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
 904.12	heading	open			
 904.12a	behaviour	open		B3	
 904.12b	behaviour	open		B3	
