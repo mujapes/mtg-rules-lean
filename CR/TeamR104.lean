@@ -27,9 +27,9 @@ theorem tvl_get (g : Game) : ∀ (i j : Nat) (ps : List SB.Pl), (tvl g i ps)[j]?
 
 /-- the loss test the machine applies to seat k with record p in a shared-team game -/
 theorem tv_loses (g : Game) (k : Nat) (p : SB.Pl) : SB.loses (tv g k p) =
-    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || decide (poisonCap g k ≤ teamPoison g k))) := by
+    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || decide (poisonCap g k ≤ teamPoison g k) || p.cdm.any (fun e => decide (21 ≤ e.2)))) := by
   simp only [SB.loses, tv]
-  by_cases h1 : teamLife g k ≤ 0 <;> by_cases h2 : poisonCap g k ≤ teamPoison g k <;> simp [h1, h2] <;> cases p.drewEmpty <;> cases mateLost g k <;> simp
+  by_cases h1 : teamLife g k ≤ 0 <;> by_cases h2 : poisonCap g k ≤ teamPoison g k <;> simp [h1, h2] <;> cases p.drewEmpty <;> cases mateLost g k <;> cases p.cdm.any (fun e => decide (21 ≤ e.2)) <;> simp
 
 /-- the SBA round runs whenever a seat's team view loses -/
 theorem applies_of (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
@@ -80,9 +80,9 @@ positive, the team is under its poison limit, nobody on the team has lost and th
 draw from an empty library -/
 theorem no_individual_loss (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
     (hin : p.lost = false) (hL : 0 < teamLife g k) (hP : teamPoison g k < poisonCap g k)
-    (hM : mateLost g k = false) (hD : p.drewEmpty = false) : ∃ q, (step g).pls[k]? = some q ∧ q.lost = false := by
+    (hM : mateLost g k = false) (hD : p.drewEmpty = false) (hC : p.cdm = []) : ∃ q, (step g).pls[k]? = some q ∧ q.lost = false := by
   have hl : SB.loses (tv g k p) = false := by
-    rw [tv_loses]; simp [hin, hM, hD]; omega
+    rw [tv_loses]; simp [hin, hM, hD, hC]; omega
   by_cases ha : applies g = true
   · rw [step_get g k p hs hk ha, if_neg (by simp [hl])]; exact ⟨p, rfl, hin⟩
   · simp only [step, ha]; exact ⟨p, hk, hin⟩
@@ -180,10 +180,11 @@ theorem mates_eq {g g' : Game} (hl : g'.pls.length = g.pls.length) (ht : g'.team
     mates g' k = mates g k := by simp [mates, teamOf, hl, ht]
 
 theorem teamLife_modify (g g' : Game) (pl : Nat) (d : Int) (hpl : pl < g.pls.length) (ht : g'.team = g.team)
-    (hp : g'.pls = g.pls.modify pl fun p => { p with life := p.life + d }) (k : Nat) :
+    (hp : ∃ h : SB.Pl → SB.Pl, (∀ p, (h p).life = p.life + d) ∧ g'.pls = g.pls.modify pl h) (k : Nat) :
     teamLife g' k = teamLife g k + (if teamOf g pl = teamOf g k then d else 0) := by
+  obtain ⟨hf, hh, hp⟩ := hp
   have hl : g'.pls.length = g.pls.length := by simp [hp]
-  unfold teamLife; rw [mates_eq hl ht, hp, sum_modify (·.life) _ d (fun _ => rfl) g.pls pl hpl, count_mates g k pl hpl]
+  unfold teamLife; rw [mates_eq hl ht, hp, sum_modify (·.life) hf d hh g.pls pl hpl, count_mates g k pl hpl]
   split <;> simp
 
 theorem teamPoison_modify (g g' : Game) (pl n : Nat) (hpl : pl < g.pls.length) (ht : g'.team = g.team)
@@ -207,12 +208,12 @@ theorem team_poison (n : Nat) : (prim src g (.poison pl n)).team = g.team := by 
 shared life total, and to no other team's -/
 theorem life_shared {d : Int} (h : liveP g pl = true) (hd : d ≠ 0) (k : Nat) :
     teamLife (prim src g (.life pl d)) k = teamLife g k + (if teamOf g pl = teamOf g k then d else 0) :=
-  teamLife_modify g _ pl d (TeamR103.liveP_lt h) (team_life _) (by rw [TeamR103.life_pls]; simp [hd, h]) k
+  teamLife_modify g _ pl d (TeamR103.liveP_lt h) (team_life _) ⟨fun p => { p with life := p.life + d }, fun _ => rfl, by rw [TeamR103.life_pls]; simp [hd, h]⟩ k
 
 /-- THEOREM (810.9): damage dealt to a player on the machine lowers that player's team's shared life total -/
 theorem dmg_shared {n : Nat} {cmb : Bool} (h : liveP g pl = true) (hn : n ≠ 0) (k : Nat) :
     teamLife (prim src g (.dmgPl pl n cmb)) k = teamLife g k + (if teamOf g pl = teamOf g k then -(n : Int) else 0) :=
-  teamLife_modify g _ pl _ (TeamR103.liveP_lt h) (team_dmg _ _) (by rw [TeamR103.dmg_pls]; simp [hn, h]) k
+  teamLife_modify g _ pl _ (TeamR103.liveP_lt h) (team_dmg _ _) ⟨fun p => { p with life := p.life + -(n : Int), cdm := TeamR103.cdF g src n cmb p.cdm }, fun _ => rfl, by rw [TeamR103.dmg_pls]; simp [hn, h]⟩ k
 
 /-- THEOREM (810.10): poison counters a player gets on the machine are shared by the team -/
 theorem poison_shared {n : Nat} (h : liveP g pl = true) (k : Nat) :
@@ -229,8 +230,8 @@ open CR CR.Gm CR.GameValidAll
 /-- a Two-Headed Giant position, seats 0 and 1 against seats 2 and 3; seat 1 alone is below 1 life -/
 def w2 : Game where
   objs := []
-  pls := [⟨5, 0, false, false, [], [], false⟩, ⟨-3, 0, false, false, [], [], false⟩,
-          ⟨10, 0, false, false, [], [], false⟩, ⟨-10, 0, false, false, [], [], false⟩]
+  pls := [⟨5, 0, false, false, [], [], false, []⟩, ⟨-3, 0, false, false, [], [], false, []⟩,
+          ⟨10, 0, false, false, [], [], false, []⟩, ⟨-10, 0, false, false, [], [], false, []⟩]
   team := some (fun k => k / 2)
   tshare := true
 

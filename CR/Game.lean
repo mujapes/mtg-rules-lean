@@ -35,6 +35,7 @@ structure GO where
   emblem : Bool := false     -- 114.5 (R17): an emblem: neither a card nor a permanent (CardWords.isCard)
   nrm : Option Perm := none  -- R96 (bundle B1, sections 709 to 723): the card's NORMAL characteristics, present exactly for a card printed with alternative sets of characteristics (card data, never changed by the loop); the set in use is the one written in p (GO.altUp)
   alt : List Perm := []      -- R96: the alternative sets of characteristics printed on the card, in order (split: left half, right half; double-faced: the back face; adventurer/omen/prototype/preparation: the inset frame)
+  cmdr : Option Nat := none  -- 903.3 (R108): commander designation (the commander key; kept by every zone change, which copies the object: 903.3 the designation is a property of the card)
   lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's

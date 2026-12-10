@@ -104,11 +104,54 @@ def setLife (g : Game) (pl : Nat) (d : Int) : Game :=
 /-- 800.4a (R83, GAPS 358): player pl is seated and has not left the game; player effects need it -/
 def liveP (g : Game) (pl : Nat) : Bool := (g.pls[pl]?).any (!·.lost)
 
+/-- 903.3/903.10a (R108): the commander key of the object src as it deals damage: its commander
+designation, unless it is a token or a copy (a copy of a commander is not a commander) -/
+def cmdKey (g : Game) (src : Nat) : Option Nat :=
+  match g.objs.find? (·.p.id == src) with
+  | some o => if o.token || o.copy then none else o.cmdr
+  | none => none
+
+/-- 903.10a (R108): add n to the running total for commander key k -/
+def addCdm (k n : Nat) : List (Nat × Nat) → List (Nat × Nat)
+  | [] => [(k, n)]
+  | (k', m) :: r => if k' = k then (k', m + n) :: r else (k', m) :: addCdm k n r
+
+
+/-- 903.10a (R108): record combat damage n dealt to player pl by src if src is a commander;
+otherwise (noncombat damage, or no commander) the player records are unchanged -/
+def cdmPls (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) : List SB.Pl :=
+  match (if cmb then cmdKey g src else none) with
+  | none => ps
+  | some k => ps.modify pl fun p => { p with cdm := addCdm k n p.cdm }
+
+def cdmRec (g : Game) (src pl n : Nat) (cmb : Bool) (h : Game) : Game := { h with pls := cdmPls g src pl n cmb h.pls }
+
+@[simp] theorem cdmRec_eq (g : Game) (src pl n : Nat) (cmb : Bool) (h : Game) :
+    cdmRec g src pl n cmb h = { h with pls := cdmPls g src pl n cmb h.pls } := rfl
+
+/-- 903.10a (R108): the record only touches the commander-damage tally -/
+theorem cdmPls_spec (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) :
+    ∃ f : SB.Pl → SB.Pl, (∀ p, f p = { p with cdm := (f p).cdm }) ∧ cdmPls g src pl n cmb ps = ps.modify pl f := by
+  unfold cdmPls; split
+  · exact ⟨id, fun _ => rfl, by simp⟩
+  · exact ⟨_, fun _ => rfl, rfl⟩
+
+@[simp] theorem cdmPls_length (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) :
+    (cdmPls g src pl n cmb ps).length = ps.length := by
+  unfold cdmPls; split <;> simp
+
+theorem cdmPls_get (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (i : Nat) :
+    (cdmPls g src pl n cmb ps)[i]?.map (fun p => (p.life, p.poison, p.drewEmpty, p.lost, p.prot, p.hexq, p.shroud)) =
+      ps[i]?.map (fun p => (p.life, p.poison, p.drewEmpty, p.lost, p.prot, p.hexq, p.shroud)) := by
+  unfold cdmPls; split
+  · rfl
+  · simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h] <;> cases ps[i]? <;> rfl
+
 def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
       { onObj g t (fun o => { o with p := hit n o.p }) with   -- 122.1c: a shield counter prevents it (no damage event)
         evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
-  | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
+  | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else { cdmRec g src pl n cmb (setLife g pl (-(n : Int))) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with evs := g.evs ++ [.ctr t n] }
   | .minus t n => if n = 0 ∨ !present g t then g else
@@ -140,7 +183,7 @@ theorem zero_noop (src : Nat) (g : Game) (t pl : Nat) :
 
 /-- R83 (GAPS 358): for a seated player still in the game the player primitives are the old ones -/
 theorem dmgPl_seated (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) (h : liveP g pl = true) :
-    prim src g (.dmgPl pl n cmb) = if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] } := by
+    prim src g (.dmgPl pl n cmb) = if n = 0 then g else { cdmRec g src pl n cmb (setLife g pl (-(n : Int))) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] } := by
   simp [prim, h]
 
 theorem life_seated (src : Nat) (g : Game) (pl : Nat) (d : Int) (h : liveP g pl = true) :

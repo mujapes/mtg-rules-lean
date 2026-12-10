@@ -155,8 +155,8 @@ theorem rivals_left (n : Nat) (s : FC) (T : Nat → Nat) (hn : 2 ≤ n) (ht : s.
 /-- both Two-Headed Giant teams below 1 life (704.6a for both teams, 104.4d) -/
 def w3 : Game where
   objs := []
-  pls := [⟨-1, 0, false, false, [], [], false⟩, ⟨0, 0, false, false, [], [], false⟩,
-          ⟨2, 0, false, false, [], [], false⟩, ⟨-4, 0, false, false, [], [], false⟩]
+  pls := [⟨-1, 0, false, false, [], [], false, []⟩, ⟨0, 0, false, false, [], [], false, []⟩,
+          ⟨2, 0, false, false, [], [], false, []⟩, ⟨-4, 0, false, false, [], [], false, []⟩]
   team := some (fun k => k / 2)
   tshare := true
 

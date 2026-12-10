@@ -27,12 +27,12 @@ def poisoned (p : Pl) : Bool := decide (1 ≤ p.poison)
 
 /-- THEOREM (122.1f): fewer than ten poison counters alone never make a player lose: with life above 0 and
 no draw from an empty library, a poisoned player below ten stays in -/
-theorem poisoned_stays (p : Pl) (hp : p.poison < 10) (hl : 0 < p.life) (hd : p.drewEmpty = false) :
+theorem poisoned_stays (p : Pl) (hp : p.poison < 10) (hl : 0 < p.life) (hd : p.drewEmpty = false) (hc : p.cdm = []) :
     loses p = false := by
   unfold loses
   have h1 : decide (p.life ≤ 0) = false := by simp; omega
   have h2 : decide (10 ≤ p.poison) = false := by simp; omega
-  simp [h1, h2, hd]
+  simp [h1, h2, hd, hc]
 
 /-- THEOREM (122.1g): a Siege with 0 defense that is not the source of a pending trigger is put away -/
 theorem siege_zero_defense (g : G) (o : Perm) (hs : o.siege = true) (hd : o.defense = 0)

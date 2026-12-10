@@ -5,7 +5,7 @@ import CR.SBAP2
 
 namespace CR.SB
 
-def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))
+def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison) || p.cdm.any (fun e => decide (21 ≤ e.2)))   -- 704.6c (R108): 21 combat damage from one commander
 
 
 /-- 310.11/310.12a: player c has an opponent still in the game (a legal protector for c's Siege) -/

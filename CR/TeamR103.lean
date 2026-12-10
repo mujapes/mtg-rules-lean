@@ -60,6 +60,12 @@ theorem liveP_lt {g : Game} {pl : Nat} (h : liveP g pl = true) : pl < g.pls.leng
   | none => simp [hp] at h
   | some x => exact (List.getElem?_eq_some_iff.mp hp).1
 
+/-- R108: the commander-damage tally change of one damage event (identity unless combat damage from a commander) -/
+def cdF (g : Game) (src n : Nat) (cmb : Bool) (c : List (Nat × Nat)) : List (Nat × Nat) :=
+  match (if cmb then cmdKey g src else none) with
+  | none => c
+  | some k => addCdm k n c
+
 section life
 variable {M : MP} {src pl : Nat} {g : Game}
 
@@ -67,8 +73,12 @@ theorem life_pls (d : Int) : (prim src g (.life pl d)).pls =
     if d = 0 ∨ !liveP g pl then g.pls else g.pls.modify pl fun p => { p with life := p.life + d } := by
   simp only [prim]; split <;> rfl
 theorem dmg_pls (n : Nat) (cmb : Bool) : (prim src g (.dmgPl pl n cmb)).pls =
-    if n = 0 ∨ !liveP g pl then g.pls else g.pls.modify pl fun p => { p with life := p.life + -(n : Int) } := by
-  simp only [prim]; split <;> rfl
+    if n = 0 ∨ !liveP g pl then g.pls else g.pls.modify pl fun p => { p with life := p.life + -(n : Int), cdm := cdF g src n cmb p.cdm } := by
+  simp only [prim]; split
+  · rfl
+  · simp only [cdmRec_eq, cdmPls, cdF, setLife]
+    cases hk : (if cmb = true then cmdKey g src else none) <;> simp only [hk] <;>
+      (apply List.ext_getElem?; intro i; simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h, Function.comp_def])
 theorem poison_pls (n : Nat) : (prim src g (.poison pl n)).pls =
     if !liveP g pl then g.pls else g.pls.modify pl fun p => { p with poison := p.poison + n } := by
   simp only [prim]; split <;> rfl

@@ -203,10 +203,34 @@ theorem nondealerR (tox kind) (g : Game) (dealers : List Nat) (asg) (a : Nat × 
     damageStepR tox kind g dealers (a :: asg) = damageStepR tox kind g dealers asg := by
   simp only [damageStepR, List.filter_cons, dealsNow, h, Bool.false_and]; rfl
 
-/-- the source id only names the source in events: board and players don't depend on it -/
-theorem prim_src_state (s s' : Nat) (g : Game) (p : Prim) :
-    (prim s g p).objs = (prim s' g p).objs ∧ (prim s g p).pls = (prim s' g p).pls := by
-  cases p <;> simp only [prim] <;> (try split) <;> simp
+/-- the source id only names the source in events: the board doesn't depend on it, nor do the
+players for damage to an object -/
+theorem prim_src_state (s s' : Nat) (g : Game) (t n : Nat) :
+    (prim s g (.dmg t n)).objs = (prim s' g (.dmg t n)).objs ∧ (prim s g (.dmg t n)).pls = (prim s' g (.dmg t n)).pls := by
+  simp only [prim]; (try split) <;> simp
+
+/-- R108: no object of the game carries a commander designation (then combat damage records nothing) -/
+def noCmd (g : Game) : Prop := ∀ o ∈ g.objs, o.cmdr = none
+
+theorem cmdKey_noCmd (g : Game) (s : Nat) (h : noCmd g) : cmdKey g s = none := by
+  unfold cmdKey; split
+  · rename_i o ho; have := h o (List.mem_of_find?_eq_some ho); simp [this]
+  · rfl
+
+theorem onObj_noCmd (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).cmdr = o.cmdr) (h : noCmd g) :
+    noCmd (onObj g i f) := by
+  intro o ho; simp only [onObj, List.mem_map] at ho; obtain ⟨x, hx, rfl⟩ := ho
+  split
+  · rw [hf]; exact h x hx
+  · exact h x hx
+
+theorem prim_noCmd (s : Nat) (g : Game) (q : Prim) (h : noCmd g) : noCmd (prim s g q) := by
+  intro o ho
+  cases q <;> simp only [prim] at ho <;> (try split at ho) <;>
+    first
+    | exact h o ho
+    | (refine onObj_noCmd g _ _ ?_ h o ho; intro _; rfl)
+
 
 /-- plain assignment: the source has none of wither/infect/deathtouch/lifelink and no toxic;
 an object target is a plain creature (not planeswalker/battle) -/
@@ -215,7 +239,7 @@ def plainA (tox : Nat → Nat) (kind : Nat → Kind) (g0 : Game) (a : Nat × Tgt
   (srcOf g0 a.1).has SB.Flag.deathtouch = false ∧ (srcOf g0 a.1).has Flag.lifelink = false ∧
   tox a.1 = 0 ∧ (∀ o, a.2.1 = .obj o → kind o = ⟨true, false, false⟩)
 
-theorem step_plain (tox kind) (g0 g : Game) (a : Nat × Tgt × Nat) (h : plainA tox kind g0 a) :
+theorem step_plain (tox kind) (g0 g : Game) (a : Nat × Tgt × Nat) (h : plainA tox kind g0 a) (hz : noCmd g) :
     (dealDmg (srcOf g0 a.1) (srcOf g0 a.1).ctrl (tox a.1) true kind g a.2.1 a.2.2).objs = (prim 0 g (toPrim a)).objs ∧
     (dealDmg (srcOf g0 a.1) (srcOf g0 a.1).ctrl (tox a.1) true kind g a.2.1 a.2.2).pls = (prim 0 g (toPrim a)).pls := by
   obtain ⟨hw, hi, hd, hl, ht, hk⟩ := h
@@ -227,32 +251,32 @@ theorem step_plain (tox kind) (g0 g : Game) (a : Nat × Tgt × Nat) (h : plainA 
     have : dealDmg (srcOf g0 src) (srcOf g0 src).ctrl (tox src) true kind g (.pl p) n = prim (srcOf g0 src).id g (.dmgPl p n) := by
       simp only [SB.Perm.has] at hi hl; simp at ht
       simp [dealDmg, results, hn, hi, hl, ht, applyRes]
-    rw [this]; by_cases hv : liveP g p <;> simp [toPrim, prim, hn, hv]
+    rw [this]; by_cases hv : liveP g p <;> simp [toPrim, prim, hn, hv, cdmPls, cmdKey_noCmd g 0 hz]
   | obj o =>
-    rw [dealDmg_plain_creature _ _ _ _ _ g o n (hk o rfl) hw hi hd hl hn]; exact prim_src_state _ _ _ _
+    rw [dealDmg_plain_creature _ _ _ _ _ g o n (hk o rfl) hw hi hd hl hn]; exact prim_src_state _ _ _ _ _
 
 /-- one primitive's objects and players depend only on the objects and players it starts from (R34: split
 out of fold_agree, slowcheck) -/
 theorem prim_agree (g h : Game) (ho : g.objs = h.objs) (hpl : g.pls = h.pls) (q : Prim) :
     (prim 0 g q).objs = (prim 0 h q).objs ∧ (prim 0 g q).pls = (prim 0 h q).pls := by
-  cases q <;> simp only [prim, present, dmgAt, ctrsAt, onObj, setLife, liveP, ho, hpl] <;> (try split) <;> (try split) <;> simp_all
+  cases q <;> simp only [prim, present, dmgAt, ctrsAt, onObj, setLife, liveP, cdmRec_eq, cdmPls, cmdKey, ho, hpl] <;> (try split) <;> (try split) <;> simp_all
 
 /-- the state after a fold depends only on objs/pls of the start (both step kinds) -/
 theorem fold_agree (tox kind) (g0 : Game) (l : List (Nat × Tgt × Nat)) (hp : ∀ a ∈ l, plainA tox kind g0 a) :
-    ∀ g h : Game, g.objs = h.objs → g.pls = h.pls →
+    ∀ g h : Game, g.objs = h.objs → g.pls = h.pls → noCmd h →
       (l.foldl (fun g a => let sp := srcOf g0 a.1; dealDmg sp sp.ctrl (tox a.1) true kind g a.2.1 a.2.2) g).objs =
         (l.foldl (fun g a => prim 0 g (toPrim a)) h).objs ∧
       (l.foldl (fun g a => let sp := srcOf g0 a.1; dealDmg sp sp.ctrl (tox a.1) true kind g a.2.1 a.2.2) g).pls =
         (l.foldl (fun g a => prim 0 g (toPrim a)) h).pls := by
   induction l with
-  | nil => intro g h ho hp'; exact ⟨ho, hp'⟩
+  | nil => intro g h ho hp' _; exact ⟨ho, hp'⟩
   | cons a l ih =>
-    intro g h ho hpl
+    intro g h ho hpl hz
     simp only [List.foldl_cons]
-    have hs := step_plain tox kind g0 g a (hp a (by simp))
+    have hs := step_plain tox kind g0 g a (hp a (by simp)) (by rw [show noCmd g = noCmd h by simp [noCmd, ho]]; exact hz)
     have hq : ∀ q : Prim, (prim 0 g q).objs = (prim 0 h q).objs ∧ (prim 0 g q).pls = (prim 0 h q).pls :=
       fun q => prim_agree g h ho hpl q
-    apply ih (fun b hb => hp b (by simp [hb]))
+    apply ih (fun b hb => hp b (by simp [hb])) _ _ _ _ (prim_noCmd 0 h _ hz)
     · rw [hs.1, (hq _).1]
     · rw [hs.2, (hq _).2]
 
@@ -260,12 +284,12 @@ theorem fold_agree (tox kind) (g0 : Game) (l : List (Nat × Tgt × Nat)) (hp : �
 exactly the same board and players as the original damage step (every earlier combat theorem
 about objects and life totals carries over) -/
 theorem damageStepR_plain (tox kind) (g : Game) (dealers) (asg : List (Nat × Tgt × Nat))
-    (hp : ∀ a ∈ asg, plainA tox kind g a) (hsh : ∀ a ∈ asg, ∀ t, a.2.1 = .obj t → shieldedAt g t = false) :
+    (hp : ∀ a ∈ asg, plainA tox kind g a) (hsh : ∀ a ∈ asg, ∀ t, a.2.1 = .obj t → shieldedAt g t = false) (hz : noCmd g) :
     (damageStepR tox kind g dealers asg).objs = (damageStep g dealers asg).objs ∧
     (damageStepR tox kind g dealers asg).pls = (damageStep g dealers asg).pls := by
   unfold damageStepR damageStep runPrims
   rw [shMerge_none g _ [] (fun a ha => hsh a (List.mem_filter.mp ha).1), List.foldl_map]
-  exact fold_agree tox kind g _ (fun a ha => hp a (List.mem_filter.mp ha).1) g g rfl rfl
+  exact fold_agree tox kind g _ (fun a ha => hp a (List.mem_filter.mp ha).1) g g rfl rfl hz
 
 /-- 510.2 combat damage step of the flow with full 120.3 results (replaces GameDamage.deal) -/
 def dealR (tox : Nat → Nat) (kind : Nat → Kind) (dp : Nat) (fd : FD) (asg : List (Nat × Tgt × Nat)) : FD :=

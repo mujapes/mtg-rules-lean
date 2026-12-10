@@ -54,9 +54,14 @@ theorem damage_loses_life (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) (hn :
   have hn' : n ≠ 0 := by omega
   refine ⟨?_, by simp [prim, hn', hl]⟩
   have := lifeG_setLife g pl (-(n : Int)) h
+  have e := cdmPls_get g src pl n cmb (setLife g pl (-(n : Int))).pls pl
+  have hx : lifeG (cdmRec g src pl n cmb (setLife g pl (-(n : Int)))) pl = lifeG (setLife g pl (-(n : Int))) pl := by
+    simp only [lifeG, cdmRec_eq]
+    cases h1 : (cdmPls g src pl n cmb (setLife g pl (-(n : Int))).pls)[pl]? <;>
+      cases h2 : (setLife g pl (-(n : Int))).pls[pl]? <;> rw [h1, h2] at e <;> simp at e ⊢ <;> exact e.1
   rw [dmgPl_seated src g pl n cmb hl]; simp only [hn', if_false]
-  rw [show lifeG { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] } pl
-      = lifeG (setLife g pl (-(n : Int))) pl from rfl, this]
+  rw [show lifeG { cdmRec g src pl n cmb (setLife g pl (-(n : Int))) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] } pl
+      = lifeG (cdmRec g src pl n cmb (setLife g pl (-(n : Int)))) pl from rfl, hx, this]
   omega
 
 /-- 119.5: "pl's life total becomes n" -/
