@@ -1,0 +1,80 @@
+import CR.GameValidStackP8
+set_option linter.deprecated false
+set_option linter.unusedSimpArgs false
+/-!
+# R110: declaration events of the real combat moves (GameValidStack.declEvs, logged by CMove.apply)
+
+For the block move `.block dp B` (before s0, after s1) and the attack move `.attackAt ap as`:
+* 509.3a `blocker_event`: a creature blocking for the first time (in no old pair) gets blocksAny.
+* 509.3b/509.3d `pair_event`: each new (blocker, attacker) pair gets its own blocks event, so
+  "becomes blocked by a creature" fires once per blocker.
+* 509.3g/508.3f `unblocked_event`: at the (first) blocker declaration each attacker with no blocker
+  gets `unblocked`; the attack declaration logs no `unblocked` event (`attack_no_unblocked`).
+* 508.3d `player_attacks_event`: declaring one or more new attackers logs `playerAttacks ap`.
+* 508.3b `target_attacked_event`: each attacked target of a newly declared attacker gets targetAttacked.
+* 508.3c `creature_target_event`: each newly declared attacker gets creatureAttacksTarget with its target.
+* 508.3e `player_attacked_event`: an attacker attacking player p directly gives playerAttacksPlayer ap p.
+-/
+namespace CR.KwR110d
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+theorem blocker_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (b a : Nat) (h : (b, a) ∈ s1.blk)
+    (fresh : ∀ p ∈ s0.blk, p.1 ≠ b) : Event.blocksAny b ∈ declEvs (.block dp B) s0 s1 := by
+  have hOld : (b, a) ∉ s0.blk := fun hp => fresh _ hp rfl
+  have hNew : (b, a) ∈ s1.blk.eraseDups.filter (fun p => !s0.blk.contains p) := by simp [h, hOld]
+  have hAny : s0.blk.any (fun p => p.1 == b) = false := by
+    simp [List.any_eq_false]; intro x y hxy; exact fresh (x, y) hxy
+  simp only [declEvs, blockEvs]
+  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
+  exact List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr
+    (List.mem_map.mpr ⟨(b, a), hNew, rfl⟩), by simp [hAny]⟩, rfl⟩
+
+theorem pair_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (b a : Nat) (h : (b, a) ∈ s1.blk)
+    (hOld : (b, a) ∉ s0.blk) : Event.blocks b a ∈ declEvs (.block dp B) s0 s1 := by
+  have hNew : (b, a) ∈ s1.blk.eraseDups.filter (fun p => !s0.blk.contains p) := by simp [h, hOld]
+  simp only [declEvs, blockEvs]
+  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_left
+  exact List.mem_map.mpr ⟨(b, a), hNew, rfl⟩
+
+theorem unblocked_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (a : Nat) (hf : s0.blocksDeclared = false)
+    (ha : a ∈ s1.atk) (hn : ∀ p ∈ s1.blk, p.2 ≠ a) : Event.unblocked a ∈ declEvs (.block dp B) s0 s1 := by
+  have hAny : s1.blk.any (fun p => p.2 == a) = false := by
+    simp [List.any_eq_false]; intro x y hxy; exact hn (x, y) hxy
+  simp only [declEvs, unblockedEvs, hf]
+  apply List.mem_append_right
+  exact List.mem_map.mpr ⟨a, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr ha, by simp [hAny]⟩, rfl⟩
+
+theorem attack_no_unblocked (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat) :
+    Event.unblocked a ∉ declEvs (.attackAt ap as) s0 s1 := by
+  simp [declEvs, attackDeclarationEvs, attackEvs, attackPlayerEvs, attackedTargetEvs, creatureAttackEvs]
+
+theorem player_attacks_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.playerAttacks ap ∈ declEvs (.attackAt ap as) s0 s1 := by
+  have hne : (s1.atk.filter (!s0.atk.contains ·)).isEmpty = false := by
+    cases e : (s1.atk.filter (!s0.atk.contains ·)) with
+    | nil => have : a ∈ s1.atk.filter (!s0.atk.contains ·) := by simp [ha, hn]
+             rw [e] at this; cases this
+    | cons _ _ => rfl
+  simp only [declEvs, attackDeclarationEvs, attackEvs, hne]
+  simp
+
+theorem target_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.targetAttacked (s1.dfd a) ∈ declEvs (.attackAt ap as) s0 s1 := by
+  simp only [declEvs, attackDeclarationEvs, attackedTargetEvs]
+  apply List.mem_append_left; apply List.mem_append_right
+  exact List.mem_map.mpr ⟨s1.dfd a, List.mem_eraseDups.mpr (List.mem_map.mpr ⟨a, by simp [ha, hn], rfl⟩), rfl⟩
+
+theorem creature_target_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) :
+    Event.creatureAttacksTarget a ap (s1.dfd a) ∈ declEvs (.attackAt ap as) s0 s1 := by
+  simp only [declEvs, attackDeclarationEvs, creatureAttackEvs]
+  apply List.mem_append_right
+  exact List.mem_map.mpr ⟨a, List.mem_eraseDups.mpr (by simp [ha, hn]), rfl⟩
+
+theorem player_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a p : Nat)
+    (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) (hp : s1.dfd a = .pl p) :
+    Event.playerAttacksPlayer ap p ∈ declEvs (.attackAt ap as) s0 s1 := by
+  simp only [declEvs, attackDeclarationEvs, attackPlayerEvs]
+  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
+  exact List.mem_map.mpr ⟨p, List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨a, by simp [ha, hn], by simp [hp, directPlayer]⟩), rfl⟩
+end CR.KwR110d

@@ -108,8 +108,8 @@ rule	class	status	theorem	needs	note
 106.2	behaviour	open		S106-Mana	
 106.3	behaviour	open		S106-Mana	
 106.4	behaviour	proved	ManaCast.addMana_total		
-106.4a	behaviour	open		S106-Mana	
-106.4b	behaviour	open		S106-Mana	
+106.4a	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
+106.4b	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.5	behaviour	proved	ManaCast.addMana_undefined		
 106.6	behaviour	proved	ManaAdd.rider_keeps_type		
 106.6a	behaviour	proved	ManaAdd.rider_on_all		
@@ -149,7 +149,7 @@ rule	class	status	theorem	needs	note
 107.4d	behaviour	proved	ReduceSym.zero_paid		
 107.4e	behaviour	open	ReduceSym.RSym	R101 (c) needs hybrid symbol payment either way in cast payment	R101 (c) needs hybrid symbol payment either way in cast payment
 107.4f	behaviour	proved	GameValidAllP4.phyG_ok		
-107.4g	behaviour	open		S107-NumbersandSymbols	
+107.4g	none	open		S107-NumbersandSymbols	R110: definition / vocabulary / physical procedure, no machine behaviour
 107.4h	behaviour	proved	SnowCost.payS_short		
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
 107.6	behaviour	proved	ActCosts.act_untap_untapped		
@@ -204,11 +204,11 @@ rule	class	status	theorem	needs	note
 110.2b	behaviour	open		S110-Permanents	cited only in module header DefaultController
 110.3	behaviour	open		S110-Permanents	
 110.4	behaviour	open		S110-Permanents	
-110.4a	behaviour	open		S110-Permanents	
-110.4b	behaviour	open		S110-Permanents	
+110.4a	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
+110.4b	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
 110.4c	behaviour	proved	TypeLoss.loses_all_types_stays		
 110.5	none	open	PermWords.permStatus	S110-Permanents	R101 (d) vocabulary: status
-110.5a	behaviour	open		S110-Permanents	
+110.5a	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
 110.5b	behaviour	proved	PermWords.newOut_untapped		
 110.5c	behaviour	open		S110-Permanents	
 110.5d	none	open	PermWords.permStatus	S110-Permanents	R101 (d) vocabulary: only permanents have status
@@ -218,32 +218,32 @@ rule	class	status	theorem	needs	note
 111.4	behaviour	open	SBAP1.Perm	R101 (c) needs token name/subtype setting on create	R101 (c) needs token name/subtype setting on create
 111.5	behaviour	proved	CovR96c.copy_nonperm_none		
 111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)
-111.7	behaviour	open	GameValidStackP8.no_invalid_game_state	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here
+111.7	behaviour	proved	KwR110f.token_ceases	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R110: on Gm.step: token off battlefield (not phased) makes applies true and act = none (run_drop: dropped, no new object/event)
 111.8	behaviour	open		S111-Tokens	cited only in module header GameToken
 111.9	behaviour	proved	TokenChars111.legendary_named		
 111.10	behaviour	open		B4	
-111.10a	behaviour	open		B4	
-111.10b	behaviour	open		B4	
-111.10c	behaviour	open		B4	
-111.10d	behaviour	open		B4	
-111.10e	behaviour	open		B4	
+111.10a	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10b	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10c	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10d	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10e	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 111.10f	behaviour	proved	Investigate.clue_empty_loses		
-111.10g	behaviour	open		B4	
-111.10h	behaviour	open		B4	
-111.10i	behaviour	open		B4	
-111.10j	behaviour	open		B4	
-111.10k	behaviour	open		B4	
-111.10m	behaviour	open		B4	
-111.10n	behaviour	open		B4	
-111.10p	behaviour	open		B4	
-111.10q	behaviour	open		B4	
-111.10r	behaviour	open		B4	
-111.10s	behaviour	open		B4	
-111.10t	behaviour	open		B4	
-111.10u	behaviour	open		B4	
-111.10v	behaviour	open		B4	
-111.10w	behaviour	open		B4	
-111.10x	behaviour	open		B4	
+111.10g	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10h	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10i	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10j	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10k	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10m	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10n	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10p	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10q	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10r	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10s	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10t	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10u	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10v	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10w	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+111.10x	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 111.11	behaviour	open		B4	
 111.12	behaviour	proved	CovR96c.copy_nonexistent		
 111.13	behaviour	proved	CovR96c.spell_copy_token		
@@ -255,18 +255,18 @@ rule	class	status	theorem	needs	note
 112.3	behaviour	proved	SpellChars.spell_printed		
 112.4	behaviour	proved	SpellChars.effects_follow		
 113.1	behaviour	open		S113-Abilities	
-113.1a	behaviour	open		S113-Abilities	
-113.1b	behaviour	open		S113-Abilities	
-113.1c	behaviour	open		S113-Abilities	
+113.1a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
+113.1b	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
+113.1c	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.2	behaviour	open		S113-Abilities	
-113.2a	behaviour	open		S113-Abilities	
-113.2b	behaviour	open		S113-Abilities	
+113.2a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
+113.2b	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.2c	behaviour	open		S113-Abilities	
-113.2d	behaviour	open		S113-Abilities	
+113.2d	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.3	behaviour	open		S113-Abilities	
-113.3a	behaviour	open		S113-Abilities	
+113.3a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.3b	behaviour	proved	AbilityWords.act_puts_key		
-113.3c	behaviour	open		S113-Abilities	
+113.3c	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.3d	behaviour	proved	KwKinds.static_inert		
 113.4	behaviour	proved	CovR95a.mana_without_priority		
 113.5	behaviour	open		S113-Abilities	cited only in module header LoyaltyOnce
@@ -301,11 +301,11 @@ rule	class	status	theorem	needs	note
 114.4	behaviour	proved	CmdTrigR107.cmd_fires	S114-Emblems	R107 with emblem_has_abil
 114.5	behaviour	proved	CommandTypes.emblemO_not_card		
 115.1	behaviour	proved	EmblemLoop.not_acts		
-115.1a	behaviour	open		S115-Targets	
-115.1b	behaviour	open		S115-Targets	
-115.1c	behaviour	open		S115-Targets	
-115.1d	behaviour	open		S115-Targets	
-115.1e	behaviour	open		S115-Targets	
+115.1a	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
+115.1b	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
+115.1c	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
+115.1d	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
+115.1e	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
 115.2	behaviour	open		S115-Targets	
 115.3	behaviour	proved	ActTargetInst.act_dup_refused		
 115.4	behaviour	open	TargetRule.lrun_targets_ok	R101 (c) needs any-target words as targeting	R101 (c) needs any-target words as targeting
@@ -325,7 +325,7 @@ rule	class	status	theorem	needs	note
 115.9c	behaviour	open		B10	
 115.10	behaviour	proved	TargetEvents.tgtEvs_put		
 115.10a	behaviour	open		S115-Targets	
-115.10b	behaviour	open		S115-Targets	
+115.10b	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
 116.1	behaviour	proved	SpecialNoStack.sa_no_stack		
 116.2	heading	proved	KwExileSA.sa_needs_priority		DRIFT? (word-overlap suspect, unverified) KwExileSA.saG_no_stack:text matches 116.2a
 116.2a	behaviour	proved	GameLand.land_no_stack		
@@ -534,7 +534,7 @@ rule	class	status	theorem	needs	note
 202.1a	behaviour	proved	ColorPay.typed_from_own		
 202.1b	behaviour	open		S202-ManaCostandColor	
 202.2	behaviour	proved	ColorIndicator.split		
-202.2a	behaviour	open		S202-ManaCostandColor	
+202.2a	none	open		S202-ManaCostandColor	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 202.2b	behaviour	proved	ColorCount.no_symbols_colourless		
 202.2c	behaviour	proved	ColorCount.two_symbols_multicoloured		
 202.2d	behaviour	open		S202-ManaCostandColor	
@@ -560,21 +560,21 @@ rule	class	status	theorem	needs	note
 205.2b	behaviour	proved	TypeLine.any_of_one		
 205.2c	behaviour	proved	TypeLine.create_types		
 205.3	heading	restated	CardTypesP3.hostOK_r		proof just unfolds a definition
-205.3a	behaviour	open		S205-TypeLine	
+205.3a	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3b	behaviour	open		S205-TypeLine	cited only in module header TypeSetParse
 205.3c	behaviour	open		S205-TypeLine	
 205.3d	behaviour	proved	GameWin.setTY_subsOK		
 205.3e	behaviour	open		S205-TypeLine	
 205.3f	none	open			
 205.3g	none	open	SBAP1.Perm	S205-TypeLine	R101 (d) list of artifact types
-205.3h	behaviour	open		S205-TypeLine	
-205.3i	behaviour	open		S205-TypeLine	
-205.3j	behaviour	open		S205-TypeLine	
-205.3k	behaviour	open		S205-TypeLine	
+205.3h	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+205.3i	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+205.3j	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+205.3k	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3m	none	open	Devoid.allTypes		R101 (d) list of creature types
-205.3n	behaviour	open		S205-TypeLine	
-205.3p	behaviour	open		S205-TypeLine	
-205.3q	behaviour	open		S205-TypeLine	
+205.3n	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+205.3p	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+205.3q	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3r	behaviour	open		S205-TypeLine	
 205.4	heading	restated	SuperType.reborn_sup		secondary rule on a theorem citing 2 rules
 205.4a	none	open	SBAP1.Sup.basic	S205-TypeLine	R101 (d) list of supertypes
@@ -597,8 +597,8 @@ rule	class	status	theorem	needs	note
 207.2	behaviour	open		S207-TextBox	
 207.2a	none	open			
 207.2b	none	open			
-207.2c	behaviour	open		S207-TextBox	
-207.2d	behaviour	open		S207-TextBox	
+207.2c	none	open		S207-TextBox	R110: definition / vocabulary / physical procedure, no machine behaviour
+207.2d	none	open		S207-TextBox	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 207.3	behaviour	open		S207-TextBox	
 207.4	behaviour	open		S207-TextBox	
 207.5	behaviour	open		S207-TextBox	
@@ -952,11 +952,11 @@ rule	class	status	theorem	needs	note
 508.2b	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority is general (FC carries no step); need step-indexed theorem for declare attackers	triggers_before_priority is general (FC carries no step); need step-indexed theorem for declare attackers
 508.3	behaviour	open		S508-DeclareAttackersStep	
 508.3a	behaviour	proved	CovR92.attacked_after		
-508.3b	behaviour	open	GameValidStackP7.attackedTargetEvs	attackedTargetEvs def; need theorem that declaring attackers emits one targetAttacked per attacked target, none for put-onto-bf attacking	attackedTargetEvs def; need theorem that declaring attackers emits one targetAttacked per attacked target, none for put-onto-bf attacking
-508.3c	behaviour	open	PlayerAttacks.playerAttacksWith	playerAttacksWith is a pattern def; need trigger theorem on declare-attackers events	playerAttacksWith is a pattern def; need trigger theorem on declare-attackers events
-508.3d	behaviour	open	Events.Event	Event type only; need "player attacks" event/trigger emitted on declaration	Event type only; need "player attacks" event/trigger emitted on declaration
-508.3e	behaviour	open	GameValidStackP7.directPlayer	directPlayer def; need trigger theorem for player-attacks-player events	directPlayer def; need trigger theorem for player-attacks-player events
-508.3f	behaviour	open		S508-DeclareAttackersStep	
+508.3b	behaviour	proved	KwR110d.target_attacked_event	attackedTargetEvs def; need theorem that declaring attackers emits one targetAttacked per attacked target, none for put-onto-bf attacking	R110: declEvs of the real declaration move (logged by CMove.apply): attacked target of each new attacker -> targetAttacked (eraseDups: once each)
+508.3c	behaviour	proved	KwR110d.creature_target_event	playerAttacksWith is a pattern def; need trigger theorem on declare-attackers events	R110: declEvs of the real declaration move (logged by CMove.apply): each new attacker -> creatureAttacksTarget a ap target
+508.3d	behaviour	proved	KwR110d.player_attacks_event	Event type only; need "player attacks" event/trigger emitted on declaration	R110: declEvs of the real declaration move (logged by CMove.apply): a new attacker -> playerAttacks ap
+508.3e	behaviour	proved	KwR110d.player_attacked_event	directPlayer def; need trigger theorem for player-attacks-player events	R110: declEvs of the real declaration move (logged by CMove.apply): attacker at player p directly -> playerAttacksPlayer ap p
+508.3f	behaviour	proved	KwR110d.attack_no_unblocked	S508-DeclareAttackersStep	R110: declEvs of the real declaration move (logged by CMove.apply): attack declaration logs no unblocked event; unblocked only at block move (unblocked_event)
 508.4	behaviour	proved	EnterAttacking.joined_attacks		
 508.4a	behaviour	proved	CovR95a.absent_player_never_attacked		
 508.4b	behaviour	open	CovR95a.absent_player_never_attacked	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here
@@ -986,13 +986,13 @@ rule	class	status	theorem	needs	note
 509.2	behaviour	proved	SplitR101a.blockers_priority	S509-DeclareBlockersStep	R101 (a)
 509.2a	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority general (FC has no step); need declare-blockers step-indexed theorem	triggers_before_priority general (FC has no step); need declare-blockers step-indexed theorem
 509.3	heading	open	GameValidStackP8.logC_ok	S509-DeclareBlockersStep	heading/cross-reference
-509.3a	behaviour	open	GameValidStackP7.blockEvs	blockEvs def; need theorem that block declaration emits one blocks event per creature per combat	blockEvs def; need theorem that block declaration emits one blocks event per creature per combat
-509.3b	behaviour	open	Events.Event	Event type only; need theorem one blocks-creature event per blocked attacker	Event type only; need theorem one blocks-creature event per blocked attacker
+509.3a	behaviour	proved	KwR110d.blocker_event	blockEvs def; need theorem that block declaration emits one blocks event per creature per combat	R110: declEvs of the real declaration move (logged by CMove.apply): first-time blocker gets blocksAny
+509.3b	behaviour	proved	KwR110d.pair_event	Event type only; need theorem one blocks-creature event per blocked attacker	R110: declEvs of the real declaration move (logged by CMove.apply): each new (blocker,attacker) pair its own blocks event
 509.3c	behaviour	proved	Afflict.blocked_event		
-509.3d	behaviour	open		S509-DeclareBlockersStep	
+509.3d	behaviour	proved	KwR110d.pair_event	S509-DeclareBlockersStep	R110: declEvs of the real declaration move (logged by CMove.apply): instance of pair_event: one blocks b a per blocker b, so becomes-blocked-by fires once per blocker
 509.3e	behaviour	open		S509-DeclareBlockersStep	
 509.3f	behaviour	open		S509-DeclareBlockersStep	
-509.3g	behaviour	open	GameValidStackP8.unblockedEvs	unblockedEvs def; need theorem over block-declaration move emitting unblocked events	unblockedEvs def; need theorem over block-declaration move emitting unblocked events
+509.3g	behaviour	proved	KwR110d.unblocked_event	unblockedEvs def; need theorem over block-declaration move emitting unblocked events	R110: declEvs of the real declaration move (logged by CMove.apply): first block declaration logs unblocked for each attacker with no blocker
 509.4	behaviour	open		S509-DeclareBlockersStep	
 509.4a	behaviour	open		S509-DeclareBlockersStep	
 509.4b	behaviour	open		S509-DeclareBlockersStep	
@@ -1068,7 +1068,7 @@ rule	class	status	theorem	needs	note
 603.1b	behaviour	open		S603-HandlingTriggeredAbilities	
 603.2	behaviour	proved	Afflict.collected		
 603.2a	behaviour	proved	TrigAnyTime.trig_indep_stack		
-603.2b	behaviour	open	KwMobDelay.endPat	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start
+603.2b	behaviour	proved	KwR110b.begin_all	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start	R110: instance of fires_all (every matching ability of every object with abilities collected on a forward event) with e = .begin st ap
 603.2c	behaviour	proved	TrigOnce.collect_replicate		
 603.2d	behaviour	proved	PhasingLoop.begT_plain		
 603.2e	behaviour	proved	BecomesEvent.tap_event_iff		
@@ -1076,7 +1076,7 @@ rule	class	status	theorem	needs	note
 603.2g	behaviour	proved	TrigOnce.collect_from		
 603.2h	behaviour	proved	GameValidAllP2.trigNew_keeps		
 603.3	behaviour	open	TargetEvents.ward_in_loop	PARTIAL: ward_in_loop covers ward only; need general theorem triggered ability goes on top of stack at next priority	PARTIAL: ward_in_loop covers ward only; need general theorem triggered ability goes on top of stack at next priority
-603.3a	behaviour	open	GameValidAllP2.trigC	trigC def; need theorem pending trigger controller = source controller at trigger time	trigC def; need theorem pending trigger controller = source controller at trigger time
+603.3a	behaviour	proved	KwR110b.fires_ctrl	trigC def; need theorem pending trigger controller = source controller at trigger time	R110: every collected trigger (abilities, ward, cascade) has ctrl = its source's controller in lookIn (game at trigger time)
 603.3b	behaviour	proved	GameValidAllP5.order_sets		
 603.3c	behaviour	proved	TargetEvents.sbaFix_wlegal		
 603.3d	behaviour	proved	AnnRunP3.ward_on_announce		
@@ -1106,7 +1106,7 @@ rule	class	status	theorem	needs	note
 603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
 603.10e	behaviour	proved	CounterLoop.counter_fires_pre		
 603.10f	behaviour	proved	EffLoseLeave.lose_event_iff		
-603.10g	behaviour	open	GameTrig.looksBack	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem
+603.10g	behaviour	proved	KwR110b.pw_away_reads_pre	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem	R110: fires on planeswalkAway = fires on pre (LookBack.fires_back)
 603.11	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12a	behaviour	open		S603-HandlingTriggeredAbilities	
@@ -1260,7 +1260,7 @@ rule	class	status	theorem	needs	note
 613.7b	behaviour	proved	CovR95c.new_control_effect_latest		
 613.7c	behaviour	proved	GameAbil.counter_after_loss		
 613.7d	behaviour	open	SBAP1.Perm	R101 (c) needs timestamp-on-entry theorem	R101 (c) needs timestamp-on-entry theorem
-613.7e	behaviour	open	FaceUpLoop.upG_ts	upG_ts is turning face up; need attach-grants-new-timestamp theorem	upG_ts is turning face up; need attach-grants-new-timestamp theorem
+613.7e	behaviour	proved	KwR110g.attach_new_ts	upG_ts is turning face up; need attach-grants-new-timestamp theorem	R110: EffI.attach (attachG/attachF) on a legal attach gives the attached object ts := g.fresh, attached := t
 613.7f	behaviour	proved	FaceUpLoop.upG_ts		
 613.7g	behaviour	proved	DayNightFace.dnTf_ts		
 613.7h	behaviour	open		B3	
@@ -1288,7 +1288,7 @@ rule	class	status	theorem	needs	note
 614.5	behaviour	proved	Replace.replaceF_sublist		
 614.6	behaviour	proved	DestroyLoop.sba_replaced_kept		
 614.7	behaviour	proved	DmgLoop.primD_null		
-614.7a	behaviour	open	DmgLoop.nullP	nullP classifier; need theorem 0-damage prim is not replaced/dealt	nullP classifier; need theorem 0-damage prim is not replaced/dealt
+614.7a	behaviour	proved	KwR110e.zero_unreplaced	nullP classifier; need theorem 0-damage prim is not replaced/dealt	R110: primRD (the loop's damage path, damageStepR) on dmg/dmgPl 0 = g for every replacement list and choice
 614.8	behaviour	open		B8	
 614.9	behaviour	open		B8	cited only in module header Redirect
 614.10	behaviour	proved	DmgLoop.rd_prevented		
@@ -1463,7 +1463,7 @@ rule	class	status	theorem	needs	note
 701.22a	behaviour	open		BA/701.22-Scry	cited only in module header LibOps
 701.22b	behaviour	proved	LibOps.look_zero		
 701.22c	behaviour	open		BA/701.22-Scry	
-701.22d	behaviour	open		BA/701.22-Scry	
+701.22d	behaviour	partial	KwR110a.done_fires	BA/701.22-Scry	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.23	heading	restated	LibOps.searchOK		cited only on a definition, no behaviour theorem
 701.23a	behaviour	proved	KwSearchLoop.search_found		
 701.23b	behaviour	proved	KwSearchLoop.search_fail		
@@ -1480,14 +1480,14 @@ rule	class	status	theorem	needs	note
 701.24b	behaviour	open		BA/701.24-Shuffle	cited only in module header SearchShuffle
 701.24c	behaviour	open		BA/701.24-Shuffle	cited only in module header ShuffleDfc
 701.24d	behaviour	open		BA/701.24-Shuffle	
-701.24e	behaviour	open		BA/701.24-Shuffle	
+701.24e	behaviour	partial	KwR110a.done_fires	BA/701.24-Shuffle	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.24f	behaviour	open		BA/701.24-Shuffle	
 701.24g	behaviour	open		BA/701.24-Shuffle	
 701.25	heading	open			cited only in module header LibOps
 701.25a	behaviour	open		BA/701.25-Surveil	cited only in module header LibOps
 701.25b	behaviour	open		BA/701.25-Surveil	
 701.25c	behaviour	open		BA/701.25-Surveil	
-701.25d	behaviour	open		BA/701.25-Surveil	
+701.25d	behaviour	partial	KwR110a.done_fires	BA/701.25-Surveil	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.26	heading	proved	GameValidP2.setTap_valid		
 701.26a	behaviour	proved	GameTap.tap_same		
 701.26b	behaviour	proved	CounterGuard.untapped_keeps_counters		
@@ -1571,7 +1571,7 @@ rule	class	status	theorem	needs	note
 701.43d	behaviour	open		BA/701.43-Exert	
 701.44	heading	open			cited only in module header Explore
 701.44a	behaviour	open		BA/701.44-Explore	cited only in module header Explore
-701.44b	behaviour	open		BA/701.44-Explore	
+701.44b	behaviour	partial	KwR110a.done_fires	BA/701.44-Explore	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.44c	behaviour	open		BA/701.44-Explore	
 701.44d	behaviour	open		BA/701.44-Explore	cited only in module header ExploreQueue
 701.45	heading	open			
@@ -1580,7 +1580,7 @@ rule	class	status	theorem	needs	note
 701.46a	behaviour	open		BA/701.46-Adapt	cited only in module header CtrActs
 701.47	heading	open			cited only in module header Amass
 701.47a	behaviour	open		BA/701.47-Amass	cited only in module header Amass
-701.47b	behaviour	open		BA/701.47-Amass	
+701.47b	behaviour	partial	KwR110a.done_fires	BA/701.47-Amass	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.47c	behaviour	open		BA/701.47-Amass	cited only in module header AmassRing
 701.47d	none	open			
 701.48	heading	open			
@@ -1596,7 +1596,7 @@ rule	class	status	theorem	needs	note
 701.50c	behaviour	open		BA/701.50-Connive	
 701.50d	behaviour	open	KwConnive.conniveN	conniveN does draw/discard per card, not N then N; need draw-N-discard-N connive	conniveN does draw/discard per card, not N then N; need draw-N-discard-N connive
 701.50e	behaviour	proved	KwConnive.connive_zero	BA/701.50-Connive	R101: theorem is this rule's own content, credited to no other rule
-701.50f	behaviour	open		BA/701.50-Connive	
+701.50f	behaviour	partial	KwR110a.done_fires	BA/701.50-Connive	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.51	heading	open			
 701.51a	behaviour	open		B6	
 701.51b	behaviour	open		B6	
@@ -1610,7 +1610,7 @@ rule	class	status	theorem	needs	note
 701.54a	behaviour	open		BA/701.54-TheRingTemptsYou	
 701.54b	behaviour	open	SBAP1.Desig	R101 (c) needs ring-bearer not copied theorem	R101 (c) needs ring-bearer not copied theorem
 701.54c	behaviour	open		BA/701.54-TheRingTemptsYou	cited only in module header AmassRing
-701.54d	behaviour	open		BA/701.54-TheRingTemptsYou	
+701.54d	behaviour	partial	KwR110a.done_fires	BA/701.54-TheRingTemptsYou	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.54e	behaviour	open		BA/701.54-TheRingTemptsYou	
 701.55	heading	open			cited only in module header KwVillain
 701.55a	behaviour	proved	KwVillain.villain_a		
@@ -1640,17 +1640,17 @@ rule	class	status	theorem	needs	note
 701.60a	behaviour	proved	DesigGrants.undesig_ends		
 701.60b	none	open	Suspect.copyOf	BA/701.60-Suspect	vocabulary/definition, no behaviour
 701.60c	behaviour	proved	DesigGrants.suspected_menace_cantBlock		
-701.60d	behaviour	open	Designations.undesignate	undesignate/designate_idem are Perm helpers; need Game-level suspect gate	undesignate/designate_idem are Perm helpers; need Game-level suspect gate
+701.60d	behaviour	proved	KwR110c.desig_already	undesignate/designate_idem are Perm helpers; need Game-level suspect gate	R110: machine's designation effect EffI.desig t .suspected true on an already-suspected permanent: run g = g (Game level)
 701.61	heading	open			cited only in module header Forage
 701.61a	behaviour	proved	ForageLoop.forage_game_impossible		
 701.62	heading	open			cited only in module header KwIncubate
 701.62a	behaviour	proved	KwIncubate.dread_down		
-701.62b	behaviour	open		BA/701.62-ManifestDread	
+701.62b	behaviour	partial	KwR110a.done_fires	BA/701.62-ManifestDread	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.63	heading	open			cited only in module header Forage
 701.63a	behaviour	proved	Choice.endure_gone_token		
 701.63b	behaviour	proved	Choice.endure_zero		
 701.64	heading	restated	SBAP1.Desig		cited only on a definition, no behaviour theorem
-701.64a	behaviour	open	Designations.fresh_object_undesignated	fresh_object_undesignated Perm helper; need Game-level harness effect	fresh_object_undesignated Perm helper; need Game-level harness effect
+701.64a	behaviour	proved	KwR110c.desig_already	fresh_object_undesignated Perm helper; need Game-level harness effect	R110: EffI.desig t .harnessed true: harnessed already -> run g = g; not harnessed -> desig_gets adds it, others unchanged
 701.64b	none	open	SBAP2.Desig.grants	BA/701.64-Harness	vocabulary/definition, no behaviour
 701.65	heading	open			cited only in module header Airbend
 701.65a	behaviour	proved	Airbend.sxoOne_grant		
@@ -1666,7 +1666,7 @@ rule	class	status	theorem	needs	note
 701.68a	behaviour	proved	KwActCounters.blight_run		
 701.68b	behaviour	proved	KwActCounters.blight_needs_creature		
 701.68c	behaviour	proved	KwActCounters.blight_only_target		
-701.68d	behaviour	open		BA/701.68-Blight	
+701.68d	behaviour	partial	KwR110a.done_fires	BA/701.68-Blight	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
 701.69	heading	open			cited only in module header HealLoop
 701.69a	behaviour	proved	HealLoop.heal_damage		
 701.70	heading	open			cited only in module header KwRecruit
@@ -2452,7 +2452,7 @@ rule	class	status	theorem	needs	note
 702.196a	behaviour	proved	KwBeamMeUp.beam_one		
 702.196b	behaviour	proved	KwBeamMeUp.beam_cant		
 703.1	behaviour	open		S703-TurnBasedActions	
-703.1a	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
+703.1a	none	open		S703-TurnBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 703.2	behaviour	proved	TurnBasedLoop.tba_no_stack		
 703.3	behaviour	open	TurnBasedLoop.tba_no_stack	needs theorem: TBAs before priority for every TBA step	needs theorem: TBAs before priority for every TBA step
 703.4	behaviour	open		S703-TurnBasedActions	
@@ -2472,7 +2472,7 @@ rule	class	status	theorem	needs	note
 703.4p	behaviour	proved	TurnBasedLoop.cleanup_acts		
 703.4q	behaviour	open		S703-TurnBasedActions	cited only in module header Untap
 704.1	behaviour	proved	SBAAuto.acts_when_applies		
-704.1a	behaviour	open		S704-StateBasedActions	
+704.1a	none	open		S704-StateBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 704.2	behaviour	open	SBAAuto.changes_iff	generic SBASys; needs loop-level SBA-before-priority theorem	generic SBASys; needs loop-level SBA-before-priority theorem
 704.3	behaviour	proved	CommandDecks.scheme_stable		
 704.4	behaviour	open		S704-StateBasedActions	
@@ -2515,7 +2515,7 @@ rule	class	status	theorem	needs	note
 705.3	behaviour	open	CoinFlip.won	needs stated-result coin flips on Game	needs stated-result coin flips on Game
 706.1	behaviour	proved	CovR91.roll_is_face		
 706.1a	behaviour	proved	RandomLoop.roll_face		
-706.1b	behaviour	open		S706-RollingaDie	
+706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	sibling theorem is this rule's content
 706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	needs optional/costed die modifiers with mana-ability window
 706.2b	behaviour	proved	DieRoll.add_survives_reroll		
@@ -2552,7 +2552,7 @@ rule	class	status	theorem	needs	note
 707.9f	behaviour	open	CopyExcOrder.consistent	helper unwired; needs conditional copy exceptions	helper unwired; needs conditional copy exceptions
 707.9g	behaviour	open		B4	
 707.10	behaviour	proved	CopySpellLoop.copy_on_top		
-707.10a	behaviour	open		B4	cited only in module header GameCopy
+707.10a	behaviour	proved	KwR110f.copy_ceases_step	B4	R110: on Gm.step: copy of a spell off stack / copy of card off stack+bf -> applies, act none, run_drop
 707.10b	behaviour	open		B4	
 707.10c	behaviour	open		B10	
 707.10d	behaviour	open		B10	
@@ -2619,12 +2619,12 @@ rule	class	status	theorem	needs	note
 711.7	behaviour	open	ClassGame.level_ignores_counters	sibling theorem is this rule's content	sibling theorem is this rule's content
 712.1	behaviour	open		B1	cited only in module header TransformCan
 712.2	behaviour	open		B1	
-712.2a	behaviour	open		B1	
-712.2b	behaviour	open		B1	
-712.2c	behaviour	open		B1	
+712.2a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+712.2b	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+712.2c	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3	behaviour	open		B1	
-712.3a	behaviour	open		B1	
-712.3b	behaviour	open		B1	
+712.3a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
+712.3b	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3c	none	open			
 712.4	behaviour	open		B1	
 712.5	none	open			
@@ -2969,15 +2969,15 @@ rule	class	status	theorem	needs	note
 805.10f	behaviour	open		B2	
 806.1	behaviour	proved	TeamR105.ffa_individual	B2	
 806.2	behaviour	open		B2	
-806.2a	behaviour	open		B2	
-806.2b	behaviour	open		B2	
-806.2c	behaviour	open		B2	
+806.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+806.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+806.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 806.3	behaviour	open		B2	
 807.1	behaviour	open		B2	
 807.2	behaviour	open		B2	
-807.2a	behaviour	open		B2	
-807.2b	behaviour	open		B2	
-807.2c	behaviour	open		B2	
+807.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+807.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+807.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.3	behaviour	open		B2	
 807.4	behaviour	open		B2	
 807.4a	behaviour	open		B2	
@@ -2996,15 +2996,15 @@ rule	class	status	theorem	needs	note
 808.1	behaviour	proved	TeamR104.team_over	B2	
 808.2	behaviour	open		B2	
 808.3	behaviour	open		B2	
-808.3a	behaviour	open		B2	
-808.3b	behaviour	open		B2	
+808.3a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+808.3b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 808.4	behaviour	open		B2	
 808.5	behaviour	proved	TeamR105.tvt_individual	B2	
 809.1	behaviour	open		B2	
 809.2	behaviour	open		B2	
 809.3	behaviour	open		B2	
 809.3a	behaviour	proved	MultiR102.gen_no_reach2	B2	
-809.3b	behaviour	open		B2	
+809.3b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 809.3c	behaviour	proved	MultiR102.adj_only	B2	
 809.4	behaviour	open		B2	
 809.5	behaviour	proved	TeamR106.emperor_in_own_rules	B2	
@@ -3012,7 +3012,7 @@ rule	class	status	theorem	needs	note
 809.5b	behaviour	proved	TeamR106.emperor_lost_team_loses	B2	
 809.5c	behaviour	open		B2	
 809.6	behaviour	open		B2	
-809.6a	behaviour	open		B2	
+809.6a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 809.7	behaviour	proved	TeamR106.emperor_no_share	B2	
 810.1	behaviour	proved	TeamR103.tgated_ok	B2	
 810.2	behaviour	open		B2	
@@ -3043,9 +3043,9 @@ rule	class	status	theorem	needs	note
 810.11	behaviour	proved	TeamR104.cap_more	B2	
 811.1	behaviour	open		B2	
 811.2	behaviour	open		B2	
-811.2a	behaviour	open		B2	
-811.2b	behaviour	open		B2	
-811.2c	behaviour	open		B2	
+811.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+811.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
+811.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.3	behaviour	open		B2	
 811.4	behaviour	proved	TeamR105.alt_adj_obj	B2	
 811.5	behaviour	proved	TeamR105.tvt_individual	B2	
