@@ -77,7 +77,7 @@ rule	class	status	theorem	needs	note
 104.3d	behaviour	open	Poisonous.poison_gives	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
 104.3e	behaviour	proved	EffWinLose.lose_lost		
 104.3f	behaviour	proved	BaseContradictions.variantB_L011		
-104.3g	behaviour	open		B2	
+104.3g	behaviour	proved	TeamR104.team_over_flag	B2	
 104.3h	behaviour	open		S104-EndingtheGame	cited only in module header EffWinLose
 104.3i	behaviour	open		B2	
 104.3j	behaviour	proved	GameEnd104.cmd21_loses		
@@ -2993,7 +2993,7 @@ rule	class	status	theorem	needs	note
 807.5	behaviour	open		B2	
 807.5a	behaviour	open		B2	
 807.5b	behaviour	open		B2	
-808.1	behaviour	open		B2	
+808.1	behaviour	proved	TeamR104.team_over	B2	
 808.2	behaviour	open		B2	
 808.3	behaviour	open		B2	
 808.3a	behaviour	open		B2	
@@ -3017,16 +3017,16 @@ rule	class	status	theorem	needs	note
 810.1	behaviour	proved	TeamR103.tgated_ok	B2	
 810.2	behaviour	open		B2	
 810.3	behaviour	open		B2	
-810.4	behaviour	proved	TeamR103.life_team	B2	
+810.4	behaviour	proved	TeamR104.life_shared	B2	
 810.5	behaviour	open		B2	
 810.6	behaviour	open		B2	
 810.7	behaviour	proved	MultiR102.atk_teammate	B2	
-810.8	behaviour	proved	TeamR103.trun_lrun	B2	
-810.8a	behaviour	proved	TeamR103.mate_left	B2	
+810.8	behaviour	proved	TeamR104.team_over	B2	
+810.8a	behaviour	proved	TeamR104.mate_lost_loses	B2	
 810.8b	behaviour	proved	TeamR103.fix_only_lost	B2	
-810.8c	behaviour	proved	TeamR103.team_life0	B2	
-810.8d	behaviour	proved	TeamR103.team_poison	B2	
-810.9	behaviour	proved	TeamR103.dmg_team	B2	
+810.8c	behaviour	proved	TeamR104.team_life_loses	B2	
+810.8d	behaviour	proved	TeamR104.team_poison_loses	B2	
+810.9	behaviour	proved	TeamR104.dmg_shared	B2	
 810.9a	behaviour	open		B2	
 810.9b	behaviour	open		B2	
 810.9c	behaviour	open		B2	
@@ -3035,12 +3035,12 @@ rule	class	status	theorem	needs	note
 810.9f	behaviour	open		B2	
 810.9g	behaviour	open		B2	
 810.9h	behaviour	open		B2	
-810.10	behaviour	proved	TeamR103.poison_team	B2	
+810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	open		B2	
 810.10b	behaviour	open		B2	
 810.10c	behaviour	open		B2	
 810.10d	behaviour	open		B2	
-810.11	behaviour	open		B2	
+810.11	behaviour	proved	TeamR104.cap_more	B2	
 811.1	behaviour	open		B2	
 811.2	behaviour	open		B2	
 811.2a	behaviour	open		B2	

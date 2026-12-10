@@ -12,18 +12,21 @@ import CR.GameValidAllP5
 namespace CR.LossEvents
 open CR CR.Gm CR.GameValid CR.GameValidAll
 
+theorem plView_length (g : Game) : (plView g).length = g.pls.length := by
+  unfold plView; split <;> simp [tvl_length]
+
 theorem lostEvs_mem (g : Game) (k : Nat) :
-    Event.lost k ∈ lostEvs g ↔ k < g.pls.length ∧ (g.pls[k]?.map SB.loses).getD false = true := by
+    Event.lost k ∈ lostEvs g ↔ k < g.pls.length ∧ ((plView g)[k]?.map SB.loses).getD false = true := by
   simp [lostEvs]
 
-/-- THEOREM (704.5a-c + 603.10f): when the SBA round applies, every player it makes lose has a
-"lost" event in the round's events -/
-theorem step_lost (g : Game) (k : Nat) (ha : applies g = true) (p : SB.Pl) (hp : g.pls[k]? = some p)
+/-- THEOREM (704.5a-c + 603.10f; 810.8 in a shared-team game, where the SBA check reads the team view
+`plView`): when the SBA round applies, every player it makes lose has a "lost" event in the round's events -/
+theorem step_lost (g : Game) (k : Nat) (ha : applies g = true) (p : SB.Pl) (hp : (plView g)[k]? = some p)
     (hl : SB.loses p = true) : Event.lost k ∈ (step g).sevs := by
   have hk : k < g.pls.length := by
     rcases Nat.lt_or_ge k g.pls.length with h | h
     · exact h
-    · rw [List.getElem?_eq_none h] at hp; cases hp
+    · rw [List.getElem?_eq_none (by rw [plView_length]; exact h)] at hp; cases hp
   have hm : Event.lost k ∈ lostEvs g := (lostEvs_mem g k).mpr ⟨hk, by simp [hp, hl]⟩
   unfold step; rw [if_pos ha]
   exact List.mem_append_left _ (List.mem_append_right _ hm)

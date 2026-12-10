@@ -137,9 +137,26 @@ def inst (g : Game) : Game := { g with entH := allH, entJ := sneakJ }
 def instFC (s : FC) : FC :=
   { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := inst s.cc.c.ps.s.g } } } } }
 
+private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) :
+    plView g' = plView g := by
+  have e0 : teamOf g' = teamOf g := by funext k; simp only [teamOf, h2]
+  have em : mates g' = mates g := by funext k; simp only [mates, e0, h1]
+  have eL : teamLife g' = teamLife g := by funext k; unfold teamLife; rw [em, h1]
+  have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
+  have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
+  have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
+  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
+  have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
+    intro i ps; induction ps generalizing i with
+    | nil => rfl
+    | cons p ps ih => simp only [tvl, ht, ih]
+  unfold plView shared; rw [h2, h3, h1, hl]
 /-- installing keeps a fresh game fresh (Fresh never reads entH/entJ) -/
 theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) :=
-  ⟨h.ids, h.fresh, h.stack, h.pend, h.tokens, h.zones, h.outz, h.atk, h.blk, h.prio, h.sba, h.seats⟩
+  ⟨h.ids, h.fresh, h.stack, h.pend, h.tokens, h.zones, h.outz, h.atk, h.blk, h.prio,
+    (by have e : applies (inst s.cc.c.ps.s.g) = applies s.cc.c.ps.s.g := by
+          unfold applies bfView; rw [plView_congr (g := s.cc.c.ps.s.g) (g' := inst s.cc.c.ps.s.g) rfl rfl rfl]; rfl
+        exact e.trans h.sba), h.seats⟩
 
 /-- THEOREM: the headline validity theorem holds for every game started with the hooks installed -/
 theorem inst_no_invalid (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)

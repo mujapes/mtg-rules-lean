@@ -14,18 +14,20 @@ same event `Event.lost pl` that such triggers look for:
 namespace CR.LoseTriggers
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
-/-- THEOREM (603.9, 704.5a-c): every player an SBA round makes lose is in the round's loss events -/
-theorem sba_loss_event (g : Game) (k : Nat) (h : (g.pls[k]?.map SB.loses).getD false = true) :
+/-- THEOREM (603.9, 704.5a-c; 810.8 via the team view plView): every player an SBA round makes lose is in the round's loss events -/
+theorem sba_loss_event (g : Game) (k : Nat) (h : ((plView g)[k]?.map SB.loses).getD false = true) :
     Event.lost k ∈ lostEvs g := by
   have hk : k < g.pls.length := by
-    cases e : g.pls[k]? with
+    have e0 : (plView g).length = g.pls.length := by unfold plView; split <;> simp [tvl_length]
+    rw [← e0]
+    cases e : (plView g)[k]? with
     | none => rw [e] at h; simp at h
     | some _ => exact (List.getElem?_eq_some_iff.mp e).1
   exact List.mem_map.mpr ⟨k, List.mem_filter.mpr ⟨List.mem_range.mpr hk, h⟩, rfl⟩
 
 /-- THEOREM (603.9): the round's loss events name only players who lose in that round -/
 theorem sba_loss_only (g : Game) (k : Nat) (h : Event.lost k ∈ lostEvs g) :
-    (g.pls[k]?.map SB.loses).getD false = true := by
+    ((plView g)[k]?.map SB.loses).getD false = true := by
   obtain ⟨j, hj, e⟩ := List.mem_map.mp h
   cases e; exact (List.mem_filter.mp hj).2
 

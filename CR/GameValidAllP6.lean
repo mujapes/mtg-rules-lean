@@ -305,8 +305,12 @@ def inGame (g : Game) (p : Nat) : Bool := (g.pls[p]?).any (fun x => !x.lost)
 
 def alive (n : Nat) (g : Game) : List Nat := (List.range n).filter (inGame g)
 
-/-- 104.2a: a multiplayer game is over once no more than one player remains -/
-def gameOver (n : Nat) (s : FC) : Bool := decide (2 ≤ n) && decide ((alive n s.cc.c.ps.s.g).length ≤ 1)
+/-- 104.2a/104.3g/810.8a (R104, GAPS 373): in a team game, every player still in it is on one team -/
+def teamOver (n : Nat) (g : Game) : Bool :=
+  g.team.isSome && (match alive n g with | [] => true | q :: r => r.all (fun p => Gm.teamOf g p == Gm.teamOf g q))
+
+/-- 104.2a: a multiplayer game is over once no more than one player (104.3g/810.8: one team) remains -/
+def gameOver (n : Nat) (s : FC) : Bool := decide (2 ≤ n) && (decide ((alive n s.cc.c.ps.s.g).length ≤ 1) || teamOver n s.cc.c.ps.s.g)
 
 /-- 800.4a: the player holding priority or the active player has left the game -/
 def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder || !inGame s.cc.c.ps.s.g s.pos.active
@@ -334,13 +338,35 @@ theorem over_final (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC)
     exact over_final R ctr cpy dest tgt legal X a is s h
 
 /-- 104.2a: in a finished game with a player left, that player is the only one still in it (the winner) -/
-theorem one_winner (n : Nat) (s : FC) (h : gameOver n s = true) (p q : Nat)
+theorem one_winner (n : Nat) (s : FC) (h : gameOver n s = true) (ht : s.cc.c.ps.s.g.team = none) (p q : Nat)
     (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) : p = q := by
-  simp only [gameOver, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp only [gameOver, teamOver, ht, Option.isSome_none, Bool.false_and, Bool.or_false, Bool.and_eq_true, decide_eq_true_eq] at h
   match hl : alive n s.cc.c.ps.s.g, hp, hq with
   | [x], hp, hq => simp at hp hq; rw [hp, hq]
   | [], hp, _ => cases hp
   | _ :: _ :: _, _, _ => rw [hl] at h; simp at h
+
+/-- 104.2a/104.3g/810.8a (R104): in a finished game, all players still in it are on one team (the winners) -/
+theorem one_team (n : Nat) (s : FC) (h : gameOver n s = true) (p q : Nat)
+    (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) : Gm.teamOf s.cc.c.ps.s.g p = Gm.teamOf s.cc.c.ps.s.g q := by
+  simp only [gameOver, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h.2 with h2 | h2
+  · match hl : alive n s.cc.c.ps.s.g, hp, hq with
+    | [x], hp, hq => simp at hp hq; rw [hp, hq]
+    | [], hp, _ => cases hp
+    | _ :: _ :: _, _, _ => rw [hl] at h2; simp at h2
+  · simp only [teamOver, Bool.and_eq_true] at h2
+    obtain ⟨_, h2⟩ := h2
+    revert hp hq h2
+    cases alive n s.cc.c.ps.s.g with
+    | nil => intro hp; cases hp
+    | cons x r =>
+      intro hp hq h2; simp only [List.all_eq_true, beq_iff_eq] at h2
+      have ex : ∀ y ∈ x :: r, Gm.teamOf s.cc.c.ps.s.g y = Gm.teamOf s.cc.c.ps.s.g x := by
+        intro y hy; rcases List.mem_cons.mp hy with rfl | hy
+        · rfl
+        · exact h2 y hy
+      rw [ex p hp, ex q hq]
 
 /-- every whole-game theorem carries over to the stopping flow -/
 theorem grun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),

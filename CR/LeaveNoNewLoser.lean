@@ -13,14 +13,44 @@ record. So the players after `purgeFC` are exactly the players before it.
 namespace CR.LeaveNoNewLoser
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
-/-- no player record meets a 704.5a-c loss condition -/
-def NoLoser (g : Game) : Prop := ∀ p ∈ g.pls, SB.loses p = false
+/-- no player record meets a 704.5a-c loss condition (810.8a,c,d: as the SBA check reads it, `plView`) -/
+def NoLoser (g : Game) : Prop := ∀ p ∈ plView g, SB.loses p = false
+private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) :
+    plView g' = plView g := by
+  have e0 : teamOf g' = teamOf g := by funext k; simp only [teamOf, h2]
+  have em : mates g' = mates g := by funext k; simp only [mates, e0, h1]
+  have eL : teamLife g' = teamLife g := by funext k; unfold teamLife; rw [em, h1]
+  have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
+  have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
+  have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
+  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
+  have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
+    intro i ps; induction ps generalizing i with
+    | nil => rfl
+    | cons p ps ih => simp only [tvl, ht, ih]
+  unfold plView shared; rw [h2, h3, h1, hl]
+
+private theorem mem_pv {g g' : Game} {p : SB.Pl} (hp : p ∈ plView g') (h1 : g'.pls = g.pls) (h2 : g'.team = g.team)
+    (h3 : g'.tshare = g.tshare) : p ∈ plView g := plView_congr h1 h2 h3 ▸ hp
+
+private theorem tmk_id (g : Game) : ∀ (i : Nat) (ps : List SB.Pl), (∀ p ∈ tvl g i ps, SB.loses p = false) → tmk g i ps = ps
+  | _, [], _ => rfl
+  | i, p :: ps, h => by
+    have h0 := h (tv g i p) (by simp [tvl])
+    have h1 := tmk_id g (i+1) ps (fun q hq => h q (by simp [tvl, hq]))
+    simp [tmk, h0, h1]
+
+private theorem step_team (g : Game) : (Gm.step g).team = g.team ∧ (Gm.step g).tshare = g.tshare := by
+  unfold Gm.step; split <;> exact ⟨rfl, rfl⟩
 
 theorem step_pls (g : Game) (h : NoLoser g) : (Gm.step g).pls = g.pls := by
   unfold Gm.step; split
-  · show g.pls.map _ = g.pls
-    conv => rhs; rw [← List.map_id g.pls]
-    apply List.map_congr_left; intro p hp; simp [h p hp]
+  · show markPls g = g.pls
+    unfold markPls; unfold NoLoser plView at h; split
+    · rename_i hs; rw [if_pos hs] at h; exact tmk_id g 0 g.pls h
+    · rename_i hs; rw [if_neg hs] at h
+      conv => rhs; rw [← List.map_id g.pls]
+      apply List.map_congr_left; intro p hp; simp [h p hp]
   · rfl
 
 theorem wstep_pls (abil) (s : WG) (h : NoLoser s.g) : (wstep abil s).g.pls = s.g.pls := by
@@ -36,9 +66,14 @@ theorem sbaFix_pls (abil) (s : WG) : NoLoser s.g → (sbaFix (wsys abil).toSBASy
     have e : ((wsys abil).toSBASys.sba s).g.pls = s.g.pls := by
       show (wstepL abil s).g.pls = s.g.pls
       unfold wstepL; split
-      · exact wstep_pls abil { s with g := lay s.tyOf s.ty s.pt s.g } h
+      · exact wstep_pls abil { s with g := lay s.tyOf s.ty s.pt s.g } (fun p hp => h p (by rwa [plView_congr (g := s.g) (g' := lay s.tyOf s.ty s.pt s.g) rfl rfl rfl] at hp))
       · rfl
-    rw [ih (fun p hp => h p (e ▸ hp)), e]
+    have et : ((wsys abil).toSBASys.sba s).g.team = s.g.team ∧ ((wsys abil).toSBASys.sba s).g.tshare = s.g.tshare := by
+      show (wstepL abil s).g.team = _ ∧ (wstepL abil s).g.tshare = _
+      unfold wstepL; split
+      · unfold wstep; split <;> first | exact step_team _ | exact ⟨rfl, rfl⟩
+      · exact ⟨rfl, rfl⟩
+    rw [ih (fun p hp => h p (by rwa [plView_congr e et.1 et.2] at hp)), e]
   | case2 s hap => intro _; rw [sbaFix, dif_neg hap]
 
 theorem window_pls (abil) (n a : Nat) (s : WG) (h : NoLoser s.g) :
@@ -55,6 +90,15 @@ theorem purgeAll_pls (s : WG) : (purgeAll s).g.pls = s.g.pls := by
     rw [ih]; split
     · rfl
     · rfl
+
+private theorem purgeAll_team (s : WG) : (purgeAll s).g.team = s.g.team ∧ (purgeAll s).g.tshare = s.g.tshare := by
+  unfold purgeAll
+  generalize List.range s.g.pls.length = l
+  induction l generalizing s with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons p ps ih =>
+    simp only [List.foldl_cons]
+    rw [(ih _).1, (ih _).2]; split <;> exact ⟨rfl, rfl⟩
 
 theorem noLoser_of_settled (g : Game) (h : Gm.applies g = false) : NoLoser g := by
   intro p hp
@@ -75,7 +119,7 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : s.cc.c.ps.stepDone = false → No
   · rw [if_neg (by simpa [pcs] using hd)]
     have hn := hs (by simpa using hd)
     show (window (wsys R.abil) _ _ (GameLeaveAll.ctlW (purgeAll s.cc.c.ps.s))).g.pls = _
-    rw [window_pls _ _ _ _ (by show NoLoser (GameLeaveAll.ctlG (purgeAll s.cc.c.ps.s).g); rw [NoLoser]; show ∀ p ∈ (purgeAll s.cc.c.ps.s).g.pls, _; rw [purgeAll_pls]; exact hn)]
+    rw [window_pls _ _ _ _ (fun p hp => hn p (by rwa [plView_congr (g := s.cc.c.ps.s.g) (g' := (GameLeaveAll.ctlW (purgeAll s.cc.c.ps.s)).g) (purgeAll_pls _) (purgeAll_team _).1 (purgeAll_team _).2] at hp))]
     exact purgeAll_pls _
 
 /-- the announce rounds after a settled state leave every player record unchanged -/
@@ -89,7 +133,7 @@ theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
       (fun cc hc => ⟨(game_window_ready (rulesC s R).abil R.table.n s.pos.active _).1,
         (window_pls (rulesC s R).abil R.table.n s.pos.active
           (trigC (rulesC s R).abil (rulesC s R).tmore (rulesC s R).tonce cc.c.ps.s.g (annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst cc))).c.ps.s
-          (noLoser_of_settled _ hc.1 : NoLoser cc.c.ps.s.g)).trans hc.2⟩)
+          (fun p hp => noLoser_of_settled _ hc.1 p (mem_pv hp rfl rfl rfl))).trans hc.2⟩)
       annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
 
 /-- THEOREM: within one input of the full game (one the 310.9a protector gate and the 608.2g free-cast window let through), every player who has lost by the end of it
@@ -104,6 +148,6 @@ theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   simp only [lstep, hg, hn, hw, Bool.false_or, Bool.false_eq_true, if_false]
   have g' := dnFC_all _ X _ g.1 g.2.1
   have r := purgeFC_all R _ g'.1 g'.2
-  exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ (fun hd p hp => noLoser_of_settled _ (g.2.2 hd).1 p hp))
+  exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ (fun hd p hp => noLoser_of_settled _ (g.2.2 hd).1 p (mem_pv hp rfl rfl rfl)))
 
 end CR.LeaveNoNewLoser
