@@ -726,7 +726,7 @@ rule	class	status	theorem	needs	note
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
-309.6	behaviour	proved	DungeonSba.sba_completes		
+309.6	behaviour	partial	DungeonSba.sba_completes		standalone model only (not on the real loop): not counted (audit 12-10 after R107)
 309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
 310.2	behaviour	proved	SplitR101a2.battle_resolves	S310-Battles	R101 (a)
@@ -765,7 +765,7 @@ rule	class	status	theorem	needs	note
 312.4	behaviour	open		B3	
 312.5	behaviour	open		B3	
 312.6	behaviour	open	CommandDecks.walk_new_object	R101 (c) theorem is 311.6's; needs phenomenon face-down	R101 (c) theorem is 311.6's; needs phenomenon face-down
-312.7	behaviour	proved	CommandDecks.phen_walks		
+312.7	behaviour	partial	CommandDecks.phen_walks		standalone model only (not on the real loop): not counted (audit 12-10 after R107)
 313.1	behaviour	open		B3	
 313.2	behaviour	proved	CommandCards.cmd_not_in_view		
 313.3	behaviour	open		B3	
