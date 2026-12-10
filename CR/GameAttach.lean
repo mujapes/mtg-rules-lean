@@ -16,11 +16,17 @@ import CR.GameCombatStep
 namespace CR.Gm
 open CR
 
+/-- 301.5/301.6 (W0c): subtype ids of Equipment and Fortification (Perm.subs) -/
+def subEquipment : Nat := 9001
+def subFortification : Nat := 9002
+
 /-- 303.4d / 301.5c: may permanent `a` become attached to permanent `h` -/
 def attachLegal (a h : GO) : Bool :=
   a.p.id != h.p.id &&
     (if a.p.aura then a.p.enchK != 4 && SB.hostA a.p h.p     -- 303.4a enchant restriction
-     else !a.p.creatureOrBattle || a.p.reconf)                       -- 301.5c, reconfigure exception
+     else (!a.p.creatureOrBattle || a.p.reconf) &&                 -- 301.5c, reconfigure exception
+       (!a.p.subs.contains subEquipment || h.p.isCreature) &&        -- 301.5 (W0c): an Equipment only to a creature
+       (!a.p.subs.contains subFortification || h.p.ctype.testBit SB.CT.land))   -- 301.6 (W0c): a Fortification only to a land
 
 def attachF (g : Game) (t : Nat) (x : GO) : GO :=
   -- 702.151b: an attached reconfigure permanent is not a creature

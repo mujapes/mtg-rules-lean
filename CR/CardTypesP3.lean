@@ -11,9 +11,11 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 /-- THEOREM (301.5c exception, 702.151b): a reconfigure Equipment creature may be attached, and
 while attached it is not a creature -/
 theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some o) (hb : findBf g t = some hh)
-    (ha : o.p.aura = false) (hr : o.p.reconf = true) (hn : o.p.id ≠ hh.p.id) (hp : protFrom g hh o.p = false) (hat : o.p.attached ≠ some t) :
+    (ha : o.p.aura = false) (hr : o.p.reconf = true) (hn : o.p.id ≠ hh.p.id) (hp : protFrom g hh o.p = false) (hat : o.p.attached ≠ some t)
+    (hk : ((!o.p.subs.contains subEquipment || hh.p.isCreature) && (!o.p.subs.contains subFortification || hh.p.ctype.testBit SB.CT.land)) = true) :
     ∃ x ∈ (attachG g a t).objs, x.p.id = a ∧ x.p.attached = some t ∧ x.p.creatureOrBattle = false := by
-  have hl : attachLegal o hh = true := by simp [attachLegal, ha, hr, hn]
+  have hl : attachLegal o hh = true := by
+    simp only [attachLegal, ha, hr, hn]; simp only [Bool.and_eq_true] at hk; simp [hn] at hk ⊢; exact hk
   have hm := List.mem_of_find?_eq_some ho
   have e1 := List.find?_some ho
   simp only [Bool.and_eq_true, beq_iff_eq] at e1

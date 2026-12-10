@@ -47,4 +47,12 @@ games differing only in the coin input give the same result, and the stated side
 theorem fixed_flip (sd : Coin.Side) (k : Coin.Side → EffI) (g : Game) (c : Nat → Bool) :
     (flipFixed sd k).run g = (k sd).run (bump g) ∧
     (flipFixed sd k).run { g with coinO := c } = (k sd).run (bump { g with coinO := c }) := ⟨rfl, rfl⟩
+
+/-- 706.2: roll an s-sided die with modifiers summing to m: the effect uses natural result + m -/
+def rollMod (s : Nat) (m : Int) (k : Int → EffI) : EffI := roll s (fun r => k ((r : Int) + m))
+
+/-- THEOREM (706.2): the natural result is the die's top face (the input's next roll); modifiers
+add to or subtract from it, and the effect sees the modified result; the roll is counted once -/
+theorem modified_result (s : Nat) (m : Int) (k : Int → EffI) (g : Game) :
+    (rollMod s m k).run g = (k ((face s g : Int) + m)).run (bump g) ∧ (bump g).nRand = g.nRand + 1 := ⟨rfl, rfl⟩
 end CR.CovW0_K39

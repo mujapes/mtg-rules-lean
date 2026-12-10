@@ -41,9 +41,11 @@ creature) attaches to the land: the loop's attach moves it with a new timestamp,
 has protection from it or it is already there (701.3b) -/
 theorem resolve_attaches (g : Game) (f t : Nat) (e l : GO) (he : findBf g f = some e) (hl : findBf g t = some l)
     (hne : e.p.id ≠ l.p.id) (ha : e.p.aura = false) (hc : e.p.creatureOrBattle = false)
-    (hp : protFrom g l e.p = false) (hn : e.p.attached ≠ some t) :
+    (hp : protFrom g l e.p = false) (hn : e.p.attached ≠ some t)
+    (hk : ((!e.p.subs.contains subEquipment || l.p.isCreature) && (!e.p.subs.contains subFortification || l.p.ctype.testBit SB.CT.land)) = true) :
     attachG g f t = onObj g f (attachF g t) := by
-  have h1 : attachLegal e l = true := by simp [attachLegal, hne, ha, hc]
+  have h1 : attachLegal e l = true := by
+    simp only [attachLegal, hne, ha, hc]; simp only [Bool.and_eq_true] at hk; simp [hne] at hk ⊢; exact hk
   have h2 : (e.p.attached != some t) = true := by simpa using hn
   simp [attachG, he, hl, h1, hp, h2]
 

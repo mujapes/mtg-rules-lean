@@ -175,4 +175,90 @@ theorem ring_bearer (pl c : Nat) (g : Game) :
 impossible: the event is logged for every game state and every choice -/
 theorem ring_tempts_event (pl c : Nat) (g : Game) :
     ((ringE pl c).run g).evs = g.evs ++ [.ext 54 [pl, c]] := rfl
+
+theorem find_onObj_other (l : List GO) (t u : Nat) (f : GO → GO) (htu : u ≠ t)
+    (hf : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) :
+    (l.map fun o => if o.p.id == t && o.zone == .battlefield then f o else o).find?
+      (fun o => o.p.id == u && o.zone == .battlefield) =
+    l.find? fun o => o.p.id == u && o.zone == .battlefield := by
+  induction l with
+  | nil => rfl
+  | cons o l ih =>
+    by_cases h : (o.p.id == t && o.zone == .battlefield) = true
+    · have hu : (o.p.id == u && o.zone == .battlefield) = false := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at h; simp [h.1, Ne.symm htu]
+      have hu2 : ((f o).p.id == u && (f o).zone == .battlefield) = false := by rw [(hf o).1, (hf o).2]; exact hu
+      simp only [List.map_cons, h, ite_true, List.find?_cons, hu, hu2, ih]
+    · simp only [Bool.not_eq_true] at h
+      simp only [List.map_cons, h, Bool.false_eq_true, ite_false, List.find?_cons, ih]
+
+theorem objAt_onObj_other (g : Game) (t u : Nat) (f : GO → GO) (htu : u ≠ t)
+    (hf : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) : objAt (onObj g t f) u = objAt g u :=
+  find_onObj_other g.objs t u f htu hf
+
+def ctrlAt (g : Game) (t : Nat) : Nat := ((objAt g t).map (·.p.ctrl)).getD 0
+
+theorem gainCtl_ctrl (p : SB.Perm) (pl : Nat) : (gainCtl p pl).ctrl = pl := by
+  unfold gainCtl; split
+  · rename_i h; simpa using h
+  · simp [SB.Perm.setF]
+
+/-- 701.12: exchange control of a and b: read both controllers as it resolves; if both are there with
+different controllers, each controller gains the other's permanent, else nothing happens -/
+def exchCtlE (a b : Nat) : EffI :=
+  .look (fun g => if present g a && present g b then 1 else 0) (fun ok =>
+    .look (fun g => ctrlAt g a) (fun pa => .look (fun g => ctrlAt g b) (fun pb =>
+      if ok = 1 ∧ pa ≠ pb then .seq (.control a pb) (.control b pa) else .prims a [])))
+
+/-- THEOREM (701.12a): if the entire exchange can't be completed (one of the permanents is gone),
+no part of it happens -/
+theorem exch_all_or_nothing (a b : Nat) (g : Game) (h : (present g a && present g b) = false) :
+    (exchCtlE a b).run g = g := by
+  simp only [exchCtlE, EffI.run, h, Bool.false_eq_true, ite_false]
+  rw [if_neg (fun h => absurd h.1 (by decide))]; rfl
+
+/-- THEOREM (701.12b): permanents of different (live) controllers swap controllers; permanents of
+the same controller: the exchange does nothing -/
+theorem exch_control (a b : Nat) (g : Game) (ha : present g a = true) (hb : present g b = true) :
+    (ctrlAt g a = ctrlAt g b → (exchCtlE a b).run g = g) ∧
+    (ctrlAt g a ≠ ctrlAt g b → liveP g (ctrlAt g a) = true → liveP g (ctrlAt g b) = true →
+      ctrlAt ((exchCtlE a b).run g) a = ctrlAt g b ∧ ctrlAt ((exchCtlE a b).run g) b = ctrlAt g a) := by
+  constructor
+  · intro he; simp [exchCtlE, EffI.run, ha, hb, he, runPrims]
+  · intro hne hla hlb
+    have hab : b ≠ a := by intro h; subst h; exact hne rfl
+    simp only [exchCtlE, EffI.run, ha, hb, Bool.and_self, ite_true]
+    rw [if_pos (by simp [hne])]
+    simp only [EffI.run]
+    simp only [hlb, Bool.true_eq_false, ite_false]
+    rw [if_neg (by simp only [Bool.not_eq_false]; exact hla)]
+    have hpa := (present_iff g a).symm.trans ha
+    have hpb := (present_iff g b).symm.trans hb
+    constructor
+    · change ctrlAt (onObj (onObj g a _) b _) a = _
+      unfold ctrlAt
+      rw [objAt_onObj_other _ _ _ _ (Ne.symm hab) ?_, objAt_onObj _ _ _ ?_]
+      cases h : objAt g a <;> simp_all [gainCtl_ctrl]
+      all_goals (intro o; exact ⟨by simp, rfl⟩)
+    · change ctrlAt (onObj (onObj g a _) b _) b = _
+      unfold ctrlAt
+      rw [objAt_onObj _ _ _ ?_, objAt_onObj_other _ _ _ _ hab ?_]
+      cases h : objAt g b <;> simp_all [gainCtl_ctrl]
+      all_goals (intro o; exact ⟨by simp, rfl⟩)
+
+/-- 701.3d unattach t: it stays on the battlefield but is attached to nothing (generic effect) -/
+def unattachH (t : Nat) (_ : Game) (o : GO) : GO :=
+  if o.p.id == t && o.zone == .battlefield then { o with p := { o.p with attached := none, attachedPl := none } } else o
+
+def unattachE (t : Nat) : EffI :=
+  .gen (unattachH t) (fun g => g) (fun _ o => by unfold unattachH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+/-- THEOREM (701.3d): after "unattach t", t is still on the battlefield (same object) and is attached
+to no object and no player; every other object is unchanged -/
+theorem unattach_spec (t : Nat) (g : Game) :
+    objAt ((unattachE t).run g) t = (objAt g t).map (fun o => { o with p := { o.p with attached := none, attachedPl := none } }) ∧
+    ∀ u, u ≠ t → objAt ((unattachE t).run g) u = objAt g u := by
+  constructor
+  · exact objAt_onObj g t _ (fun o => ⟨rfl, rfl⟩)
+  · intro u hu; exact objAt_onObj_other g t u _ hu (fun o => ⟨rfl, rfl⟩)
 end CR.CovW0_K25
