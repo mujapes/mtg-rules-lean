@@ -20,7 +20,7 @@ rule	class	status	theorem	needs	note
 100.7	none	open			
 101.1	behaviour	open		S101-TheMagicGoldenRules	cited only in module header Override
 101.2	behaviour	proved	BlockGame.lure_menace		
-101.2a	behaviour	open		S101-TheMagicGoldenRules	
+101.2a	none	open		S101-TheMagicGoldenRules	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 101.3	behaviour	proved	ResolveM.impossible_skipped		R112: restated on the machine (ResolveM.impossible_skipped)
 101.4	behaviour	proved	Choice.apOrder_head		
 101.4a	behaviour	open		S101-TheMagicGoldenRules	
@@ -65,7 +65,7 @@ rule	class	status	theorem	needs	note
 103.8b	behaviour	open		B7	cited only in module header FirstTurnDraw
 103.8c	behaviour	proved	FirstTurnDraw.multi_draws		
 104.1	behaviour	proved	GameEnd104.win_not_draw		
-104.2	behaviour	open		S104-EndingtheGame	
+104.2	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour
 104.2a	behaviour	proved	GameLeaveAll.lrun_over		
 104.2b	behaviour	proved	SplitR101a3.effect_wins	S104-EndingtheGame	R101 (a)
 104.2c	behaviour	proved	TeamR105.rivals_left	B2	
@@ -82,7 +82,7 @@ rule	class	status	theorem	needs	note
 104.3i	behaviour	proved	TeamR106.run_emperor_lost	B2	
 104.3j	behaviour	proved	GameEnd104.cmd21_loses		
 104.3k	none	open			
-104.4	behaviour	open		S104-EndingtheGame	
+104.4	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour
 104.4a	behaviour	proved	GameResult.all_lost_draw		
 104.4b	behaviour	proved	AnnRunP3.annLoop_cut		
 104.4c	behaviour	proved	SplitR101a3.effect_draw	S104-EndingtheGame	R101 (a)
@@ -105,7 +105,7 @@ rule	class	status	theorem	needs	note
 106.1	behaviour	proved	CovR113.cast_spends		R113: on the machine (CS.pools, Gm.cast / Move.apply)
 106.1a	none	open	ManaAdd.MT.colored	S106-Mana	R101 (d) vocabulary
 106.1b	none	open	ManaAdd.MT	S106-Mana	R101 (d) vocabulary
-106.2	behaviour	open		S106-Mana	
+106.2	none	open		S106-Mana	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 106.3	behaviour	open		S106-Mana	
 106.4	behaviour	proved	ManaCast.addMana_total		
 106.4a	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
@@ -142,7 +142,7 @@ rule	class	status	theorem	needs	note
 107.3m	behaviour	open	KwCtrLoop.ravenous_enters	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast
 107.3n	behaviour	open	XValue.Src	R101 (c) needs X carried into delayed triggers	R101 (c) needs X carried into delayed triggers
 107.3p	behaviour	open		S107-NumbersandSymbols	
-107.4	behaviour	open		S107-NumbersandSymbols	cited only in module header ReduceSym
+107.4	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.4a	behaviour	proved	ReduceSym.colored_needs_type		
 107.4b	behaviour	proved	ReduceSym.generic_any_type		
 107.4c	behaviour	proved	ReduceSym.colorless_needs_type		
@@ -157,8 +157,8 @@ rule	class	status	theorem	needs	note
 107.8	behaviour	open		S107-NumbersandSymbols	
 107.8a	behaviour	open		S107-NumbersandSymbols	
 107.8b	behaviour	open		S107-NumbersandSymbols	
-107.9	behaviour	open		S107-NumbersandSymbols	
-107.10	behaviour	open		S107-NumbersandSymbols	
+107.9	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+107.10	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.11	behaviour	open		S107-NumbersandSymbols	
 107.12	behaviour	open		S107-NumbersandSymbols	
 107.13	behaviour	open		S107-NumbersandSymbols	cited only in module header ColorIndicator
@@ -181,7 +181,7 @@ rule	class	status	theorem	needs	note
 108.4	behaviour	proved	CardOwner.holder_ctrl		
 108.4a	behaviour	proved	CardOwner.holder_owner		
 108.5	behaviour	proved	CardWords.nontrad_stays		
-108.6	behaviour	open		S108-Cards	
+108.6	heading	open		S108-Cards	W0 Part B: heading in sentence form, no machine behaviour
 109.1	none	open	Emblem.emblem_kind	S109-Objects	R101 (d) vocabulary: kinds of object
 109.2	behaviour	proved	ObjectWords.bare_bf		
 109.2a	behaviour	proved	ObjectWords.card_zone		
@@ -254,16 +254,16 @@ rule	class	status	theorem	needs	note
 112.2a	behaviour	open		B4	
 112.3	behaviour	proved	SpellChars.spell_printed		
 112.4	behaviour	proved	SpellChars.effects_follow		
-113.1	behaviour	open		S113-Abilities	
+113.1	heading	open		S113-Abilities	W0 Part B: heading in sentence form, no machine behaviour
 113.1a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.1b	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.1c	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
-113.2	behaviour	open		S113-Abilities	
+113.2	none	open		S113-Abilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 113.2a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.2b	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.2c	behaviour	open		S113-Abilities	
 113.2d	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
-113.3	behaviour	open		S113-Abilities	
+113.3	heading	open		S113-Abilities	W0 Part B: heading in sentence form, no machine behaviour
 113.3a	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
 113.3b	behaviour	proved	AbilityWords.act_puts_key		
 113.3c	none	open		S113-Abilities	R110: definition / vocabulary / physical procedure, no machine behaviour
@@ -283,7 +283,7 @@ rule	class	status	theorem	needs	note
 113.6j	behaviour	open	GameActivate.handOK	R101 (c) helper only; needs activation from non-battlefield zones theorem	R101 (c) helper only; needs activation from non-battlefield zones theorem
 113.6k	behaviour	open		S113-Abilities	
 113.6m	behaviour	proved	KwHandAct.hand_needs_disc		
-113.6n	behaviour	open		S113-Abilities	
+113.6n	none	open		S113-Abilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 113.6p	behaviour	proved	CmdTrigR107.cmd_fires	S113-Abilities	R107 hub GameTrig.cmdAbil; triggered part (statics zone-free card data; command-zone activation open)
 113.7	behaviour	proved	AbilitySource.act_source		
 113.7a	behaviour	proved	AbilitySource.source_gone_stack		
@@ -346,7 +346,7 @@ rule	class	status	theorem	needs	note
 117.1b	behaviour	open	TimingLoop.instant_speed	R101 (c) rfl on helper; needs activation legal whenever priority	R101 (c) rfl on helper; needs activation legal whenever priority
 117.1c	behaviour	proved	SpecialTiming.needs_priority		
 117.1d	behaviour	proved	CovR113.mana_when_paying		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
-117.2	behaviour	open		S117-TimingandPriority	cited only in module header PriorityActions
+117.2	heading	open		S117-TimingandPriority	W0 Part B: heading in sentence form, no machine behaviour
 117.2a	behaviour	proved	PriorityActions.trigger_no_stack		
 117.2b	behaviour	open		S117-TimingandPriority	cited only in module header LayersAlways
 117.2c	behaviour	open	CovR95b.tba_no_stack_before_priority	R101 (c) theorem is 703's; needs TBA-before-priority stated per step	R101 (c) theorem is 703's; needs TBA-before-priority stated per step
@@ -505,11 +505,11 @@ rule	class	status	theorem	needs	note
 123.8	behaviour	open		B6	cited only in module header LiteralScopes
 123.8a	behaviour	open		B6	
 123.9	behaviour	open		B6	
-200.1	behaviour	open		S200-General	
-200.2	behaviour	open		S200-General	
+200.1	none	open		S200-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+200.2	none	open		S200-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 200.3	behaviour	open		S200-General	
-201.1	behaviour	open		S201-Name	
-201.2	behaviour	open		S201-Name	cited only in module header SuperType
+201.1	none	open		S201-Name	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+201.2	none	open		S201-Name	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 201.2a	behaviour	open	SBALemmas.legend_unique	R101 (c) needs multi-name objects	R101 (c) needs multi-name objects
 201.2b	behaviour	proved	CardName.diffNames_nameless		
 201.2c	behaviour	open	LiteralScopes.differentName	R101 (c) helper only	R101 (c) helper only
@@ -530,7 +530,7 @@ rule	class	status	theorem	needs	note
 201.5b	behaviour	open		S201-Name	
 201.5c	behaviour	open		S201-Name	
 201.6	none	open			
-202.1	behaviour	open		S202-ManaCostandColor	
+202.1	none	open		S202-ManaCostandColor	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 202.1a	behaviour	proved	ColorPay.typed_from_own		
 202.1b	behaviour	open		S202-ManaCostandColor	
 202.2	behaviour	proved	ColorIndicator.split		
@@ -552,7 +552,7 @@ rule	class	status	theorem	needs	note
 203.1	none	open			
 204.1	none	open	ColorIndicator.no_cost	S204-ColorIndicator	R101 (d) card layout
 204.2	behaviour	proved	ColorIndicator.has_indicator		
-205.1	behaviour	open		S205-TypeLine	
+205.1	none	open		S205-TypeLine	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 205.1a	behaviour	proved	LayerType.set_wins		
 205.1b	behaviour	proved	TypeLine.add_keeps_type		
 205.2	heading	open			
@@ -561,7 +561,7 @@ rule	class	status	theorem	needs	note
 205.2c	behaviour	proved	TypeLine.create_types		
 205.3	heading	restated	CardTypesP3.hostOK_r		proof just unfolds a definition
 205.3a	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-205.3b	behaviour	open		S205-TypeLine	cited only in module header TypeSetParse
+205.3b	none	open		S205-TypeLine	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 205.3c	behaviour	open		S205-TypeLine	
 205.3d	behaviour	proved	GameWin.setTY_subsOK		
 205.3e	behaviour	open		S205-TypeLine	
@@ -575,7 +575,7 @@ rule	class	status	theorem	needs	note
 205.3n	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3p	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3q	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-205.3r	behaviour	open		S205-TypeLine	
+205.3r	none	open		S205-TypeLine	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 205.4	heading	restated	SuperType.reborn_sup		secondary rule on a theorem citing 2 rules
 205.4a	none	open	SBAP1.Sup.basic	S205-TypeLine	R101 (d) list of supertypes
 205.4b	behaviour	proved	SuperType.updT_sup		
@@ -593,15 +593,15 @@ rule	class	status	theorem	needs	note
 206.3c	none	open			
 206.4	none	open			
 206.5	none	open			
-207.1	behaviour	open		S207-TextBox	
-207.2	behaviour	open		S207-TextBox	
+207.1	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+207.2	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 207.2a	none	open			
 207.2b	none	open			
 207.2c	none	open		S207-TextBox	R110: definition / vocabulary / physical procedure, no machine behaviour
 207.2d	none	open		S207-TextBox	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-207.3	behaviour	open		S207-TextBox	
-207.4	behaviour	open		S207-TextBox	
-207.5	behaviour	open		S207-TextBox	
+207.3	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+207.4	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+207.5	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 208.1	behaviour	proved	LoyDef.reborn_pt		
 208.2	behaviour	open		S208-PowerToughness	
 208.2a	behaviour	open		S208-PowerToughness	
@@ -625,14 +625,14 @@ rule	class	status	theorem	needs	note
 213.1e	none	open			
 213.1f	none	open			
 213.1g	none	open			
-300.1	behaviour	open		S300-General	
+300.1	none	open		S300-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 300.2	behaviour	open		S300-General	
 300.2a	behaviour	proved	CovR95a.land_with_other_type_not_cast		
 300.2b	behaviour	open		S300-General	
 301.1	behaviour	open		S301-Artifacts	
 301.2	behaviour	proved	SpellResolveLoop.perm_under_controller		
-301.3	behaviour	open		S301-Artifacts	
-301.4	behaviour	open		S301-Artifacts	
+301.3	none	open		S301-Artifacts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+301.4	none	open		S301-Artifacts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 301.5	behaviour	open		S301-Artifacts	cited only in module header KwTokenLoop
 301.5a	behaviour	open		S301-Artifacts	cited only in module header AttachControl
 301.5b	behaviour	proved	AttachControl.control_host_keeps_attachment		
@@ -646,7 +646,7 @@ rule	class	status	theorem	needs	note
 301.7b	behaviour	proved	CardTypesP1.vehicle_creature_printed		
 302.1	behaviour	open		S302-Creatures	
 302.2	behaviour	proved	SplitR101a2.creature_resolves	S302-Creatures	R101 (a)
-302.3	behaviour	open		S302-Creatures	
+302.3	none	open		S302-Creatures	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 302.4	none	open	BaseContradictions.patchedPT	S302-Creatures	R101 (d) vocabulary: which objects have PT
 302.4a	behaviour	open		S302-Creatures	
 302.4b	behaviour	proved	PermBasics.dies_lethal		
@@ -656,7 +656,7 @@ rule	class	status	theorem	needs	note
 302.7	behaviour	proved	PermBasics.hurt_creature		
 303.1	behaviour	open		S303-Enchantments	
 303.2	behaviour	proved	SplitR101a2.enchantment_resolves	S303-Enchantments	R101 (a)
-303.3	behaviour	open		S303-Enchantments	
+303.3	none	open		S303-Enchantments	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 303.4	behaviour	proved	AuraHost.auras_legal_after_window		
 303.4a	behaviour	proved	CardTypesP1.aura_spell_enters_attached		DRIFT? (word-overlap suspect, unverified) CardTypesP3.enchant_land_nonland_dies:text matches 303.4c CardTypesP3.enchant_creature_you_control_dies:text matches 303.4d
 303.4b	behaviour	open		S303-Enchantments	cited only in module header AttachControl
@@ -676,7 +676,7 @@ rule	class	status	theorem	needs	note
 303.7a	behaviour	proved	RoleSBA.older_role_dies		
 304.1	behaviour	open		S304-Instants	
 304.2	behaviour	proved	SpellResolveLoop.to_owner_graveyard		
-304.3	behaviour	open		S304-Instants	
+304.3	none	open		S304-Instants	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 304.4	behaviour	proved	NonpermBf.move_stays		
 304.5	behaviour	open		S304-Instants	cited only in module header CastGate
 305.1	behaviour	proved	GameLand.land_needs_active_priority		
@@ -692,7 +692,7 @@ rule	class	status	theorem	needs	note
 305.9	behaviour	proved	LandNoCast.cast_land_refused		
 306.1	behaviour	open		S306-Planeswalkers	
 306.2	behaviour	proved	SplitR101a2.planeswalker_resolves	S306-Planeswalkers	R101 (a)
-306.3	behaviour	open		S306-Planeswalkers	
+306.3	none	open		S306-Planeswalkers	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 306.4	none	open			
 306.5	behaviour	open		S306-Planeswalkers	cited only in module header CardTypesP1
 306.5a	behaviour	open		S306-Planeswalkers	
@@ -705,12 +705,12 @@ rule	class	status	theorem	needs	note
 306.9	behaviour	proved	PermBasics.dies_loyalty0		
 307.1	behaviour	proved	CastGate.sorcery_timing		
 307.2	behaviour	proved	SplitR101a2.sorcery_resolves	S307-Sorceries	R101 (a)
-307.3	behaviour	open		S307-Sorceries	
+307.3	none	open		S307-Sorceries	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 307.4	behaviour	open	NonpermBf.move_stays	R101 (c) theorem is 304.4's; sorcery not linked to nonperm flag	R101 (c) theorem is 304.4's; sorcery not linked to nonperm flag
 307.5	behaviour	open	CardTypesP2.sorceryTime	R101 (c) helper only	R101 (c) helper only
 307.5a	behaviour	proved	CardTypesP2.nonSorcery_iff		
 308.1	behaviour	open		S308-Kindreds	
-308.2	behaviour	open		S308-Kindreds	
+308.2	none	open		S308-Kindreds	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 308.3	none	open			
 309.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 309.2	behaviour	open		B3	
@@ -789,7 +789,7 @@ rule	class	status	theorem	needs	note
 315.5b	behaviour	open		B3	
 315.6	behaviour	open		B3	
 315.7	behaviour	open		B3	
-400.1	behaviour	open		S400-General	cited only in module header Zones
+400.1	none	open		S400-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 400.2	none	open	GameTrig.publicZ	S400-General	R101 (d) definition of public zone
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
 400.4	behaviour	open		S400-General	
@@ -828,7 +828,7 @@ rule	class	status	theorem	needs	note
 402.1	behaviour	proved	StartHand.drawK_counts		
 402.2	behaviour	open	Vanguard.vgMax	R101 (c) needs max hand size discard theorem	R101 (c) needs max hand size discard theorem
 402.3	none	open	Zones405.draw_counts	S402-Hand	vocabulary/definition, no behaviour
-403.1	behaviour	open		S403-Battlefield	
+403.1	none	open		S403-Battlefield	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 403.2	behaviour	open		S403-Battlefield	
 403.3	behaviour	proved	GameMove.non_perm_untouched		
 403.4	behaviour	proved	SplitR101b.enters_new	S403-Battlefield	specialisation of Zones4.moveTo_new
@@ -841,7 +841,7 @@ rule	class	status	theorem	needs	note
 405.3	behaviour	proved	PileWin.putAll_eq_pushAll		
 405.4	behaviour	open		S405-Stack	cited only in module header MoveConflict
 405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
-405.6	behaviour	open		S405-Stack	cited only in module header Zones405
+405.6	heading	open		S405-Stack	W0 Part B: heading in sentence form, no machine behaviour
 405.6a	behaviour	open		S405-Stack	
 405.6b	behaviour	open		S405-Stack	
 405.6c	behaviour	proved	CovR95a.mana_immediate		
@@ -850,19 +850,19 @@ rule	class	status	theorem	needs	note
 405.6f	behaviour	proved	CovR95a.sba_no_stack		
 405.6g	behaviour	proved	Zones405.concede_no_stack		
 405.6h	behaviour	open		S405-Stack	
-406.1	behaviour	open		S406-Exile	
+406.1	none	open		S406-Exile	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 406.2	behaviour	proved	SplitR101b.exile_moves	S406-Exile	specialisation of Zones4.gy_owner
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		
 406.3a	behaviour	proved	KwForetellDown.fd_look		
 406.3b	behaviour	open		S406-Exile	
 406.4	behaviour	proved	FaceDownLoop.exileFDP_in_pile		R112: restated on the machine (FaceDownLoop.exileFDP_in_pile)
-406.5	behaviour	open		S406-Exile	
+406.5	none	open		S406-Exile	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 406.6	behaviour	open		S406-Exile	
 406.7	behaviour	proved	Zones4.exile_again		
 406.8	none	open			
 407.1	none	open			
 407.2	behaviour	open		S407-Ante	
-407.3	behaviour	open		S407-Ante	
+407.3	none	open		S407-Ante	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 407.4	behaviour	open		S407-Ante	
 408.1	behaviour	proved	Emblem.emblem_cant_be_destroyed		
 408.2	behaviour	proved	SplitR101b.emblem_command	S408-Command	specialisation of EmblemLoop.run_new
@@ -882,7 +882,7 @@ rule	class	status	theorem	needs	note
 500.10a	behaviour	proved	ExtraStepRule.extra_active		
 500.11	behaviour	proved	StepPriority.skipped_no_priority		
 500.12	behaviour	open		S500-General	cited only in module header ExtraPhases
-501.1	behaviour	open		S501-BeginningPhase	cited only in module header ExtraPhases
+501.1	behaviour	proved	CovW0_K01.beginning_order	S501-BeginningPhase	W0 K01: on fcstep/advanceG
 502.1	behaviour	partial	Untap.phase_twice		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 502.2	behaviour	proved	DayNightLoop.stays		
 502.2a	behaviour	open		B2	
@@ -896,13 +896,13 @@ rule	class	status	theorem	needs	note
 505.1	behaviour	proved	TurnTBA.mains_separated		
 505.1a	behaviour	proved	ExtraStepRule.extra_main_post		
 505.1b	behaviour	open		S505-MainPhase	
-505.2	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
+505.2	behaviour	proved	CovW0_K01.main_no_steps	S505-MainPhase	W0 K01: on fcstep/advanceG
 505.3	behaviour	open	TurnTBA.atStart	atStart is a TBA list def; need archenemy scheme-in-motion action in the loop (Rules flag only)	atStart is a TBA list def; need archenemy scheme-in-motion action in the loop (Rules flag only)
 505.4	behaviour	open		S505-MainPhase	
 505.5	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
 505.6	behaviour	proved	SplitR101a.main_priority	S505-MainPhase	R101 (a)
 505.6a	behaviour	proved	CovR93.main_phase_loop		
-505.6b	behaviour	open		S505-MainPhase	cited only in module header GameLand
+505.6b	behaviour	proved	CovW0_K01.land_window	S505-MainPhase	W0 K01: on fcstep/advanceG
 506.1	behaviour	proved	PhaseOrder.combat_stays		
 506.2	behaviour	proved	AttackTgt.defenders_opp		
 506.2a	behaviour	open		B2	
@@ -1018,7 +1018,7 @@ rule	class	status	theorem	needs	note
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
 514.3a	behaviour	proved	GameFlow.cleanup_repeats		R112: restated on the machine (GameFlow.cleanup_repeats)
 601.1	none	open			
-601.1a	behaviour	open		S601-CastingSpells	
+601.1a	none	open		S601-CastingSpells	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 601.2	behaviour	proved	CastSacCost.refused_no_sac		
 601.2a	behaviour	proved	GameValidP1.toStack_valid		
 601.2b	behaviour	proved	FreeCast.castC_checks		DRIFT? (word-overlap suspect, unverified) GameValidAllP5.castC_illegal:text matches 601.2c
@@ -1044,7 +1044,7 @@ rule	class	status	theorem	needs	note
 601.7a	behaviour	open		S601-CastingSpells	
 601.7b	behaviour	open		S601-CastingSpells	
 601.8	behaviour	proved	CostsFixed.castMark_recs		
-602.1	behaviour	open		S602-ActivatingActivatedAbilities	cited only in module header GameActivate
+602.1	none	open		S602-ActivatingActivatedAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 602.1a	behaviour	proved	PayCosts.act_pays_own		
 602.1b	behaviour	open		S602-ActivatingActivatedAbilities	
 602.1c	behaviour	open		S602-ActivatingActivatedAbilities	
@@ -1063,7 +1063,7 @@ rule	class	status	theorem	needs	note
 602.5c	behaviour	proved	ActLimit.other_ability_free		
 602.5d	behaviour	open	GameActivate.handOK	handOK shape check; need sorcery-timing gate theorem for "activate only as a sorcery"	handOK shape check; need sorcery-timing gate theorem for "activate only as a sorcery"
 602.5e	behaviour	proved	ActOnStack.instant_timing		
-603.1	behaviour	open		S603-HandlingTriggeredAbilities	
+603.1	none	open		S603-HandlingTriggeredAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 603.1a	behaviour	open		S603-HandlingTriggeredAbilities	
 603.1b	behaviour	open		S603-HandlingTriggeredAbilities	
 603.2	behaviour	proved	Afflict.collected		
@@ -1110,7 +1110,7 @@ rule	class	status	theorem	needs	note
 603.11	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12a	behaviour	open		S603-HandlingTriggeredAbilities	
-604.1	behaviour	open		S604-HandlingStaticAbilities	
+604.1	none	open		S604-HandlingStaticAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 604.2	behaviour	open		S604-HandlingStaticAbilities	
 604.3	behaviour	proved	CDAGame.cda_value		
 604.3a	behaviour	open		S604-HandlingStaticAbilities	
@@ -1186,19 +1186,19 @@ rule	class	status	theorem	needs	note
 608.3e	behaviour	open		S608-ResolvingSpellsandAbilities	cited only in module header Resolve608
 608.3f	behaviour	proved	CopySpellLoop.copy_resolves_token		
 608.3g	behaviour	open		S608-ResolvingSpellsandAbilities	
-609.1	behaviour	open		S609-Effects	
+609.1	none	open		S609-Effects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 609.2	behaviour	open		S609-Effects	cited only in module header TieVerb
 609.3	behaviour	open		S609-Effects	cited only in module header TieVerb
 609.4	behaviour	open		S609-Effects	
 609.4a	behaviour	open		S609-Effects	
 609.4b	behaviour	open		S609-Effects	
 609.5	behaviour	open		S609-Effects	cited only in module header TieVerb
-609.6	behaviour	open		S609-Effects	
+609.6	heading	open		S609-Effects	W0 Part B: heading in sentence form, no machine behaviour
 609.7	behaviour	open		B8	
 609.7a	behaviour	open		B8	
 609.7b	behaviour	proved	GameValidStackP7.dmg_src_noreps		
 609.7c	behaviour	open		B8	
-610.1	behaviour	open		S610-OneShotEffects	
+610.1	none	open		S610-OneShotEffects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 610.2	behaviour	open		S610-OneShotEffects	
 610.3	behaviour	open	KwTokenLoop.tokAttachE	tokAttachE unrelated; need "until" return-to-zone second effect	tokAttachE unrelated; need "until" return-to-zone second effect
 610.3a	behaviour	open	UntilEffect.tooLate	tooLate is a Setup helper; need resolve-time theorem that zone change does not happen if event already occurred	tooLate is a Setup helper; need resolve-time theorem that zone change does not happen if event already occurred
@@ -1211,7 +1211,7 @@ rule	class	status	theorem	needs	note
 610.4c	behaviour	open		S610-OneShotEffects	
 610.4d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.5	behaviour	open		S610-OneShotEffects	
-611.1	behaviour	open		S611-ContinuousEffects	
+611.1	none	open		S611-ContinuousEffects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 611.2	none	open	CardTypesP3.animate_creature	S611-ContinuousEffects	vocabulary/definition, no behaviour
 611.2a	behaviour	proved	Assimilate.cleanup_keeps_assim		
 611.2b	behaviour	proved	Assimilate.while_ends		
@@ -1336,7 +1336,7 @@ rule	class	status	theorem	needs	note
 616.1f	behaviour	proved	ReplaceM.repeat_step		R112: restated on the machine (ReplaceM.repeat_step)
 616.1g	behaviour	open		B8	
 616.2	behaviour	proved	ReplaceM.becomes_applicable		R112: restated on the machine (ReplaceM.becomes_applicable)
-700.1	behaviour	open		S700-General	cited only in module header Events
+700.1	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour
 700.2a	behaviour	open		S700-General	
 700.2b	behaviour	open		S700-General	
@@ -1369,10 +1369,10 @@ rule	class	status	theorem	needs	note
 700.12a	behaviour	open		S700-General	
 700.13	behaviour	open		S700-General	cited only in module header CrimeOnce
 700.14	behaviour	open		S700-General	
-700.15	behaviour	open		S700-General	
+700.15	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 700.16	behaviour	open		S700-General	
 700.17	behaviour	open		S700-General	
-701.1	behaviour	open		BA/701.1-	
+701.1	heading	open		BA/701.1-	W0 Part B: heading in sentence form, no machine behaviour
 701.2	heading	open			
 701.2a	behaviour	open		BA/701.2-Activate	
 701.3	heading	restated	Events.Event		cited only on a definition, no behaviour theorem
@@ -1405,8 +1405,8 @@ rule	class	status	theorem	needs	note
 701.10a	behaviour	open		BA/701.10-Double	
 701.10b	behaviour	open		BA/701.10-Double	cited only in module header TokenDoubleDiscard
 701.10c	behaviour	partial	Double.double_neg		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
-701.10d	behaviour	open		BA/701.10-Double	cited only in module header Double
-701.10e	behaviour	open		BA/701.10-Double	cited only in module header Double
+701.10d	behaviour	proved	CovW0_K25.double_life	BA/701.10-Double	W0 K25: on machine prims/EffI.run
+701.10e	behaviour	proved	CovW0_K25.double_ctrs	BA/701.10-Double	W0 K25: on machine prims/EffI.run
 701.10f	behaviour	open		BA/701.10-Double	cited only in module header Double
 701.10g	behaviour	open		BA/701.10-Double	
 701.11	heading	partial	Double.triple_double		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
@@ -1416,7 +1416,7 @@ rule	class	status	theorem	needs	note
 701.12	heading	open			cited only in module header Exchange
 701.12a	behaviour	open		BA/701.12-Exchange	cited only in module header ExchangeFight
 701.12b	behaviour	partial	Exchange.swap_same		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
-701.12c	behaviour	open	Exchange.lifeDelta	lifeDelta helper; need Game-level life exchange as gain/loss	lifeDelta helper; need Game-level life exchange as gain/loss
+701.12c	behaviour	proved	CovW0_K25.exchange_life	lifeDelta helper; need Game-level life exchange as gain/loss	W0 K25: on machine prims/EffI.run
 701.12d	behaviour	open		BA/701.12-Exchange	
 701.12e	behaviour	open		BA/701.12-Exchange	
 701.12f	behaviour	open		BA/701.12-Exchange	
@@ -1539,7 +1539,7 @@ rule	class	status	theorem	needs	note
 701.36a	behaviour	proved	PopulateLoop.populate_run		
 701.36b	behaviour	proved	PopulateLoop.populate_none		
 701.37	heading	open			cited only in module header CtrActs
-701.37a	behaviour	open	Designations.monstrosity	monstrosity is a Perm helper; need Game-level monstrosity effect	monstrosity is a Perm helper; need Game-level monstrosity effect
+701.37a	behaviour	proved	CovW0_K25.monstrosity_not	monstrosity is a Perm helper; need Game-level monstrosity effect	W0 K25: on machine prims/EffI.run; +monstrosity_monstrous
 701.37b	none	open	SBAP2.Desig.grants	BA/701.37-Monstrosity	vocabulary/definition, no behaviour
 701.37c	behaviour	open		BA/701.37-Monstrosity	cited only in module header MonstrousVote
 701.38	heading	open			cited only in module header Vote
@@ -1575,9 +1575,9 @@ rule	class	status	theorem	needs	note
 701.44c	behaviour	open		BA/701.44-Explore	
 701.44d	behaviour	open		BA/701.44-Explore	cited only in module header ExploreQueue
 701.45	heading	open			
-701.45a	behaviour	open		BA/701.45-Assemble	
+701.45a	none	open		BA/701.45-Assemble	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 701.46	heading	open			cited only in module header CtrActs
-701.46a	behaviour	open		BA/701.46-Adapt	cited only in module header CtrActs
+701.46a	behaviour	proved	CovW0_K25.adapt_none	BA/701.46-Adapt	W0 K25: on machine prims/EffI.run; +adapt_has
 701.47	heading	open			cited only in module header Amass
 701.47a	behaviour	open		BA/701.47-Amass	cited only in module header Amass
 701.47b	behaviour	partial	KwR110a.done_fires	BA/701.47-Amass	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
@@ -1607,10 +1607,10 @@ rule	class	status	theorem	needs	note
 701.53a	behaviour	proved	KwIncubate.incubate_token		
 701.53b	behaviour	open		BA/701.53-Incubate	cited only in module header KwIncubate
 701.54	heading	open			cited only in module header Ring
-701.54a	behaviour	open		BA/701.54-TheRingTemptsYou	
+701.54a	behaviour	proved	CovW0_K25.ring_bearer	BA/701.54-TheRingTemptsYou	W0 K25: on machine prims/EffI.run (EffI.gen)
 701.54b	behaviour	open	SBAP1.Desig	R101 (c) needs ring-bearer not copied theorem	R101 (c) needs ring-bearer not copied theorem
 701.54c	behaviour	open		BA/701.54-TheRingTemptsYou	cited only in module header AmassRing
-701.54d	behaviour	partial	KwR110a.done_fires	BA/701.54-TheRingTemptsYou	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect)
+701.54d	behaviour	proved	CovW0_K25.ring_tempts_event	BA/701.54-TheRingTemptsYou	W0 K25: on machine prims/EffI.run (EffI.gen)
 701.54e	behaviour	open		BA/701.54-TheRingTemptsYou	
 701.55	heading	open			cited only in module header KwVillain
 701.55a	behaviour	proved	KwVillain.villain_a		
@@ -1677,7 +1677,7 @@ rule	class	status	theorem	needs	note
 701.72a	behaviour	proved	Assimilate.assim_controls		
 701.72b	behaviour	open		BA/701.72-Assimilate	
 701.72c	behaviour	open		BA/701.72-Assimilate	
-702.1	behaviour	open		BK/702.1-	cited only in module header CtrKinds
+702.1	heading	open		BK/702.1-	W0 Part B: heading in sentence form, no machine behaviour
 702.1a	behaviour	open		BK/702.1-	cited only in module header CostCompose
 702.1b	behaviour	proved	WardCost.paid_manaX		
 702.1c	behaviour	proved	KwLoop.granted_prot_blocks		
@@ -2046,7 +2046,7 @@ rule	class	status	theorem	needs	note
 702.86b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.87	heading	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 702.87a	behaviour	proved	CtrKinds.levelUp		
-702.87b	behaviour	open		BK/702.87-LevelUp	
+702.87b	none	open		BK/702.87-LevelUp	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.87c	behaviour	open		BK/702.87-LevelUp	
 702.88	heading	open			cited only in module header Rebound
 702.88a	behaviour	open		BK/702.88-Rebound	cited only in module header KwRecords8
@@ -2226,7 +2226,7 @@ rule	class	status	theorem	needs	note
 702.135a	behaviour	open		BK/702.135-Afterlife	cited only in module header KwKinds
 702.135b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.136	heading	open			cited only in module header EntersWith
-702.136a	behaviour	open		BK/702.136-Riot	cited only in module header KwKinds
+702.136a	behaviour	proved	CovW0_K24.riot_enters	BK/702.136-Riot	W0 K24: on finishSpell ent hook (EntOnly)
 702.136b	behaviour	open		BK/702.136-Riot	cited only in module header KwInstances
 702.137	heading	open			cited only in module header KwAltPaid
 702.137a	behaviour	open	KwAltLoop.alt_cost	spectacle condition not read (GAPS 336: alts per card)	spectacle condition not read (GAPS 336: alts per card)
@@ -2366,7 +2366,7 @@ rule	class	status	theorem	needs	note
 702.171c	behaviour	proved	KwAddLoop.saddle_taps		
 702.172	heading	open			cited only in module header KwAddLoop
 702.172a	behaviour	proved	KwAddLoop.spree_run		
-702.172b	behaviour	open		BK/702.172-Spree	cited only in module header KwAddLoop
+702.172b	none	open		BK/702.172-Spree	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.173	heading	open			cited only in module header KwCondAlt
 702.173a	behaviour	open	SplitR101c2.freerun_after_combat_dmg	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.174	heading	open			cited only in module header KwAddLoop
@@ -2411,7 +2411,7 @@ rule	class	status	theorem	needs	note
 702.183a	behaviour	proved	KwStationLoop.tiered_run		
 702.184	heading	open			cited only in module header KwStationLoop
 702.184a	behaviour	proved	KwStationLoop.station_run		
-702.184b	behaviour	open		BK/702.184-Station	cited only in module header KwStationLoop
+702.184b	none	open		BK/702.184-Station	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.184c	behaviour	open	KwStationLoop.stationBy	sibling station_by_run is this rule's content	sibling station_by_run is this rule's content
 702.185	heading	open			cited only in module header KwVisitLoop
 702.185a	behaviour	proved	KwVisitLoop.warp_dt		
@@ -2455,7 +2455,7 @@ rule	class	status	theorem	needs	note
 703.1a	none	open		S703-TurnBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 703.2	behaviour	proved	TurnBasedLoop.tba_no_stack		
 703.3	behaviour	open	TurnBasedLoop.tba_no_stack	needs theorem: TBAs before priority for every TBA step	needs theorem: TBAs before priority for every TBA step
-703.4	behaviour	open		S703-TurnBasedActions	
+703.4	heading	open		S703-TurnBasedActions	W0 Part B: heading in sentence form, no machine behaviour
 703.4a	behaviour	proved	TurnBasedLoop.untap_step		
 703.4b	behaviour	proved	DayNightFace.untap_ts		
 703.4c	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
@@ -2501,7 +2501,7 @@ rule	class	status	theorem	needs	note
 704.5x	behaviour	open		S704-StateBasedActions	
 704.5y	behaviour	open		S704-StateBasedActions	
 704.5z	behaviour	proved	RoleSBA.newer_role_kills		
-704.6	behaviour	open		S704-StateBasedActions	
+704.6	heading	open		S704-StateBasedActions	W0 Part B: heading in sentence form, no machine behaviour
 704.6a	behaviour	proved	TeamR105.team_life_all	B2	
 704.6b	behaviour	proved	TeamR105.team_poison_all	B2	
 704.6c	behaviour	proved	CmdDmgR108.cmd21_loses	B3	R108 hub (Pl.cdm, GO.cmdr, prim records, SB.loses); real Gm.step; shared: cmd21_loses_shared
@@ -2512,15 +2512,15 @@ rule	class	status	theorem	needs	note
 704.8	behaviour	open		S704-StateBasedActions	
 705.1	behaviour	proved	RandomLoop.flip_two		R112: restated on the machine (RandomLoop.flip_two)
 705.2	behaviour	open	CoinFlip.wonBy	needs coin win/lose model on Game	needs coin win/lose model on Game
-705.3	behaviour	open	CoinFlip.won	needs stated-result coin flips on Game	needs stated-result coin flips on Game
+705.3	behaviour	proved	CovW0_K39.fixed_flip	needs stated-result coin flips on Game	W0 K39: on RandomLoop.flip
 706.1	behaviour	proved	CovR91.roll_is_face		
 706.1a	behaviour	proved	RandomLoop.roll_face		
 706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	sibling theorem is this rule's content
 706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	needs optional/costed die modifiers with mana-ability window
 706.2b	behaviour	partial	DieRoll.add_survives_reroll		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
-706.3	behaviour	open		S706-RollingaDie	
-706.3a	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
+706.3	heading	open		S706-RollingaDie	W0 Part B: heading in sentence form, no machine behaviour
+706.3a	behaviour	proved	CovW0_K39.table_effect	S706-RollingaDie	W0 K39: on RandomLoop.roll (EffI.look dieO)
 706.3b	behaviour	open		S706-RollingaDie	
 706.3c	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
 706.4	behaviour	open		S706-RollingaDie	
@@ -2531,7 +2531,7 @@ rule	class	status	theorem	needs	note
 706.8a	behaviour	proved	CovR91.store_notes		
 706.8b	behaviour	proved	CovR91.reroll_replaces		
 706.8c	behaviour	open		S706-RollingaDie	
-707.1	behaviour	open		B4	cited only in module header CopyVal
+707.1	heading	open		B4	W0 Part B: heading in sentence form, no machine behaviour
 707.2	behaviour	proved	CopyVal.copy_gets		
 707.2a	behaviour	open		B4	
 707.2b	behaviour	proved	CopyVal.copy_fixed		
@@ -2564,7 +2564,7 @@ rule	class	status	theorem	needs	note
 707.12a	behaviour	open		B4	
 707.13	behaviour	open		B4	
 707.14	behaviour	open		B4	
-708.1	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.1	heading	open		S708-FaceDownSpellsandPermanents	W0 Part B: heading in sentence form, no machine behaviour
 708.2	behaviour	proved	SplitR101c3.facedown_listed_pt	S708-FaceDownSpellsandPermanents	a
 708.2a	behaviour	proved	FaceDownLayers.fd_profile		
 708.2b	behaviour	proved	SplitR101c2.down_again_nothing	S708-FaceDownSpellsandPermanents	a
@@ -2578,7 +2578,7 @@ rule	class	status	theorem	needs	note
 708.10	behaviour	open	FaceDownReveal.turnedUp	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game
 708.11	behaviour	open		S708-FaceDownSpellsandPermanents	
 708.12	behaviour	open	FaceDownReveal.revealed	Perm-C model; needs reveal of face-down on Game	Perm-C model; needs reveal of face-down on Game
-709.1	behaviour	open		B1	
+709.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 709.2	behaviour	proved	CovR96a.split_one_card		
 709.3	behaviour	proved	CovR96a.split_needs_half		
 709.3a	behaviour	proved	CovR96a.chosen_evaluated		
@@ -2601,28 +2601,28 @@ rule	class	status	theorem	needs	note
 709.5i	behaviour	open		B1c	
 709.5j	behaviour	open		B1c	
 710.1	behaviour	open		B1	
-710.1a	behaviour	open		B1	
+710.1a	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 710.1b	behaviour	open		B1d	cited only in module header FlipCard
 710.1c	behaviour	open		B1	cited only in module header FlipCard
 710.2	behaviour	open	SplitR101c2.flip_only_normal	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
-710.3	behaviour	open		B1	
+710.3	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 710.4	behaviour	open		B1	cited only in module header FlipCard
 710.5	behaviour	open		B1	
-711.1	behaviour	open		S711-LevelerCards	
+711.1	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 711.2	behaviour	open		S711-LevelerCards	cited only in module header Level
 711.2a	behaviour	open	CtrKinds.band	Perm helper; needs level-band P/T on Game	Perm helper; needs level-band P/T on Game
 711.2b	behaviour	proved	CtrKinds.band_open_mono		
-711.3	behaviour	open		S711-LevelerCards	
+711.3	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 711.4	behaviour	open	Game.FaceC	needs leveler level-up always-on theorem	needs leveler level-up always-on theorem
 711.5	behaviour	proved	CtrKinds.band_below		
 711.6	behaviour	open		B1	
 711.7	behaviour	open	ClassGame.level_ignores_counters	sibling theorem is this rule's content	sibling theorem is this rule's content
-712.1	behaviour	open		B1	cited only in module header TransformCan
-712.2	behaviour	open		B1	
+712.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+712.2	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 712.2a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.2b	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.2c	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-712.3	behaviour	open		B1	
+712.3	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 712.3a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3b	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3c	none	open			
@@ -2651,18 +2651,18 @@ rule	class	status	theorem	needs	note
 712.14	behaviour	open		B1	cited only in module header KwVisitLoop
 712.15	behaviour	proved	CovR95b.transform_same_object		
 712.16	behaviour	open		B1	
-713.1	behaviour	open		B1f	
+713.1	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 713.1a	behaviour	open		B1f	
 713.1b	behaviour	open		B1f	
 713.1c	behaviour	open		B1f	
-713.2	behaviour	open		B1f	
-713.2a	behaviour	open		B1f	
-713.2b	behaviour	open		B1f	
-713.2c	behaviour	open		B1f	
-713.2d	behaviour	open		B1f	
-713.2e	behaviour	open		B1f	
-713.2f	behaviour	open		B1f	
-713.2g	behaviour	open		B1f	
+713.2	heading	open		B1f	W0 Part B: heading in sentence form, no machine behaviour
+713.2a	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2b	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2c	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2d	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2e	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2f	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+713.2g	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 713.3	behaviour	open		B1f	
 713.4	none	open			
 713.5	behaviour	open		B1f	
@@ -2678,14 +2678,14 @@ rule	class	status	theorem	needs	note
 713.8d	behaviour	open		B1f	cited only in module header MeldReplace
 713.8e	behaviour	open		B1f	
 713.9	behaviour	open		B1f	
-714.1	behaviour	open		S714-SubstituteCards	
-714.2	behaviour	open		S714-SubstituteCards	
+714.1	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+714.2	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 714.2a	none	open			
 714.2b	none	restated	SagaGame.loreK		cited only on a definition, no behaviour theorem
 714.2c	none	open			
-714.3	behaviour	open		S714-SubstituteCards	
-714.4	behaviour	open		S714-SubstituteCards	
-714.5	behaviour	open		S714-SubstituteCards	
+714.3	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+714.4	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+714.5	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 715.1	none	open			
 715.1a	behaviour	open		S715-SagaCards	
 715.2	behaviour	open		S715-SagaCards	
@@ -2699,7 +2699,7 @@ rule	class	status	theorem	needs	note
 715.3b	behaviour	open		S715-SagaCards	cited only in module header Saga
 715.3c	behaviour	open		S715-SagaCards	
 715.4	behaviour	open		S715-SagaCards	
-716.1	behaviour	open		B1	
+716.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 716.2	behaviour	open		B1	
 716.2a	behaviour	open		B1	
 716.2b	behaviour	proved	CovR96a.copy_keeps_sets		
@@ -2728,7 +2728,7 @@ rule	class	status	theorem	needs	note
 718.5	behaviour	open		B6	
 718.6	behaviour	open		B6	
 718.6a	behaviour	open		B6	
-719.1	behaviour	open		B1	
+719.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 719.2	behaviour	open		B1	
 719.2a	behaviour	proved	SplitR101c.prototype_copy_alt	B1	a
 719.3	behaviour	proved	CovR96b.prototype_choice		
@@ -2738,13 +2738,13 @@ rule	class	status	theorem	needs	note
 719.3d	behaviour	proved	CovR96c.copy_reads_set_in_use		
 719.4	behaviour	open		B1	cited only in module header Prototype
 719.5	behaviour	open		B1	
-720.1	behaviour	open		S720-CaseCards	
-720.2	behaviour	open		S720-CaseCards	
+720.1	none	open		S720-CaseCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+720.2	none	open		S720-CaseCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 720.3	behaviour	open		S720-CaseCards	
 720.3a	behaviour	open		S720-CaseCards	
 720.3b	behaviour	proved	KwSaddled.solved_cleanup		
 720.3c	behaviour	open		S720-CaseCards	
-721.1	behaviour	open		B1	
+721.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 721.2	behaviour	open		B1	
 721.2a	behaviour	open		B1	
 721.2b	behaviour	proved	SplitR101c.omen_copy_alt	B1	a
@@ -2756,14 +2756,14 @@ rule	class	status	theorem	needs	note
 721.3d	behaviour	open		B1b	
 721.4	behaviour	proved	CovR96b.omen_normal_elsewhere		
 721.5	behaviour	open		B1	
-722.1	behaviour	open		S722-StationCards	
+722.1	none	open		S722-StationCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 722.2	behaviour	open		S722-StationCards	
 722.2a	behaviour	open		S722-StationCards	
 722.2b	behaviour	open		S722-StationCards	
 722.2c	behaviour	open		S722-StationCards	
-722.3	behaviour	open		S722-StationCards	
+722.3	none	open		S722-StationCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 722.4	behaviour	open		S722-StationCards	
-723.1	behaviour	open		B1	
+723.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 723.2	behaviour	open		B1	
 723.2a	behaviour	open		B1	
 723.2b	behaviour	proved	CovR96b.has_prepare_always		
@@ -2864,21 +2864,21 @@ rule	class	status	theorem	needs	note
 732.2a	behaviour	proved	CovR95b.day_becomes_night		
 732.2b	behaviour	proved	CovR95b.night_becomes_day		
 732.2c	behaviour	proved	CovR95b.neither_stays		
-733.1	behaviour	open		S733-TakingShortcuts	
-733.1a	behaviour	open		S733-TakingShortcuts	
+733.1	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+733.1a	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 733.1b	behaviour	open		S733-TakingShortcuts	
 733.1c	none	open			
-733.2	behaviour	open		S733-TakingShortcuts	
-733.2a	behaviour	open		S733-TakingShortcuts	
-733.2b	behaviour	open		S733-TakingShortcuts	
-733.2c	behaviour	open		S733-TakingShortcuts	
+733.2	heading	open		S733-TakingShortcuts	W0 Part B: heading in sentence form, no machine behaviour
+733.2a	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+733.2b	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+733.2c	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 733.3	behaviour	open		S733-TakingShortcuts	
 733.4	behaviour	open		S733-TakingShortcuts	cited only in module header Termination
 733.5	behaviour	open		S733-TakingShortcuts	
 733.6	behaviour	open		S733-TakingShortcuts	
-734.1	behaviour	open	IllegalCast.reverts	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6
-734.2	behaviour	open		S734-HandlingIllegalActions	
-800.1	behaviour	open		B2	
+734.1	behaviour	proved	CovW0_K01.illegal_reversed	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6	W0 K01: on fcstep/advanceG (was PARTIAL IllegalCast.reverts)
+734.2	behaviour	proved	CovW0_K01.illegal_keeps_priority	S734-HandlingIllegalActions	W0 K01: on fcstep/advanceG
+800.1	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 800.2	behaviour	proved	TeamR106.one_variant	B2	
 800.3	none	open			
 800.4	behaviour	proved	TeamR105.goes_on	B2	
@@ -2896,7 +2896,7 @@ rule	class	status	theorem	needs	note
 800.4m	behaviour	open		B2	
 800.4n	behaviour	open		B2	
 800.4p	behaviour	open		B2	
-800.5	behaviour	open		B2	
+800.5	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 800.6	behaviour	open		B7	
 800.7	behaviour	open		B7	
 801.1	behaviour	proved	MultiR102.mgated_ok	B2	
@@ -2968,17 +2968,17 @@ rule	class	status	theorem	needs	note
 805.10e	behaviour	open		B2	
 805.10f	behaviour	open		B2	
 806.1	behaviour	proved	TeamR105.ffa_individual	B2	
-806.2	behaviour	open		B2	
+806.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 806.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 806.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 806.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
-806.3	behaviour	open		B2	
+806.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 807.1	behaviour	open		B2	
-807.2	behaviour	open		B2	
+807.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 807.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
-807.3	behaviour	open		B2	
+807.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 807.4	behaviour	open		B2	
 807.4a	behaviour	open		B2	
 807.4b	behaviour	open		B2	
@@ -2994,15 +2994,15 @@ rule	class	status	theorem	needs	note
 807.5a	behaviour	open		B2	
 807.5b	behaviour	open		B2	
 808.1	behaviour	proved	TeamR104.team_over	B2	
-808.2	behaviour	open		B2	
-808.3	behaviour	open		B2	
+808.2	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
+808.3	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 808.3a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 808.3b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 808.4	behaviour	open		B2	
 808.5	behaviour	proved	TeamR105.tvt_individual	B2	
 809.1	behaviour	open		B2	
 809.2	behaviour	open		B2	
-809.3	behaviour	open		B2	
+809.3	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 809.3a	behaviour	proved	MultiR102.gen_no_reach2	B2	
 809.3b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 809.3c	behaviour	proved	MultiR102.adj_only	B2	
@@ -3016,7 +3016,7 @@ rule	class	status	theorem	needs	note
 809.7	behaviour	proved	TeamR106.emperor_no_share	B2	
 810.1	behaviour	proved	TeamR103.tgated_ok	B2	
 810.2	behaviour	open		B2	
-810.3	behaviour	open		B2	
+810.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 810.4	behaviour	proved	TeamR104.life_shared	B2	
 810.5	behaviour	proved	TeamR106.only_life_shared	B2	
 810.6	behaviour	open		B2	
@@ -3042,15 +3042,15 @@ rule	class	status	theorem	needs	note
 810.10d	behaviour	open		B2	
 810.11	behaviour	proved	TeamR104.cap_more	B2	
 811.1	behaviour	open		B2	
-811.2	behaviour	open		B2	
+811.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 811.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 811.3	behaviour	open		B2	
 811.4	behaviour	proved	TeamR105.alt_adj_obj	B2	
 811.5	behaviour	proved	TeamR105.tvt_individual	B2	
-900.1	behaviour	open		S900-General	
-900.2	behaviour	open		S900-General	
+900.1	heading	open		S900-General	W0 Part B: heading in sentence form, no machine behaviour
+900.2	heading	open		S900-General	W0 Part B: heading in sentence form, no machine behaviour
 901.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
