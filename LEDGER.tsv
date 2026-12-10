@@ -102,7 +102,7 @@ rule	class	status	theorem	needs	note
 105.3	behaviour	open		S105-Colors	
 105.4	behaviour	proved	ProtPlayer.colourless_neither		
 105.5	behaviour	open		S105-Colors	
-106.1	behaviour	open		S106-Mana	cited only in module header ManaAdd
+106.1	behaviour	proved	CovR113.cast_spends		R113: on the machine (CS.pools, Gm.cast / Move.apply)
 106.1a	none	open	ManaAdd.MT.colored	S106-Mana	R101 (d) vocabulary
 106.1b	none	open	ManaAdd.MT	S106-Mana	R101 (d) vocabulary
 106.2	behaviour	open		S106-Mana	
@@ -118,8 +118,8 @@ rule	class	status	theorem	needs	note
 106.9	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
 106.10	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
 106.11	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
-106.12	behaviour	open		S106-Mana	
-106.12a	behaviour	open		S106-Mana	
+106.12	behaviour	proved	CovR113.tap_for_mana		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
+106.12a	behaviour	proved	CovR113.tapped_trig_same_move		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 106.12b	behaviour	open		S106-Mana	
 106.13	behaviour	open	ManaCast.drainTo	R101 (c) PARTIAL: drainTo helper not run by any effect	R101 (c) PARTIAL: drainTo helper not run by any effect
 107.1	behaviour	open		S107-NumbersandSymbols	cited only in module header Numbers
@@ -345,7 +345,7 @@ rule	class	status	theorem	needs	note
 117.1a	behaviour	proved	Casting.instant_any_time		
 117.1b	behaviour	open	TimingLoop.instant_speed	R101 (c) rfl on helper; needs activation legal whenever priority	R101 (c) rfl on helper; needs activation legal whenever priority
 117.1c	behaviour	proved	SpecialTiming.needs_priority		
-117.1d	behaviour	open		S117-TimingandPriority	cited only in module header ManaWindow
+117.1d	behaviour	proved	CovR113.mana_when_paying		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 117.2	behaviour	open		S117-TimingandPriority	cited only in module header PriorityActions
 117.2a	behaviour	proved	PriorityActions.trigger_no_stack		
 117.2b	behaviour	open		S117-TimingandPriority	cited only in module header LayersAlways
@@ -361,15 +361,15 @@ rule	class	status	theorem	needs	note
 117.5	behaviour	proved	GameLeaveAll.lrun_all		
 117.6	behaviour	open		B2	
 117.7	behaviour	proved	TimingLoop.in_response		
-118.1	behaviour	open		S118-Costs	
+118.1	behaviour	proved	CovR113.cast_unpayable		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 118.2	behaviour	open		S118-Costs	
 118.3	behaviour	proved	ActCosts.act_ctr_short		
 118.3a	behaviour	proved	PayCosts.pay_zero		
 118.3b	behaviour	proved	CovR95b.pay_life_subtracts		
-118.3c	behaviour	open		S118-Costs	
+118.3c	behaviour	proved	CovR113.cast_no_forced_mana		R113: on the machine (CS.pools, Gm.cast / Move.apply)
 118.4	behaviour	open		S118-Costs	
 118.5	behaviour	proved	CostReduce.zero_pay		
-118.5a	behaviour	open	CostReduce.zero_still_paid	R101 (c) generic tryCast helper; needs zero-cost cast via the cast move	R101 (c) generic tryCast helper; needs zero-cost cast via the cast move
+118.5a	behaviour	proved	CovR113.cast_zero_cost		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 118.6	behaviour	open		S118-Costs	cited only in module header UnpayableRewind
 118.6a	behaviour	open		S118-Costs	
 118.7	behaviour	proved	CostReduce.red_le		
@@ -1121,14 +1121,14 @@ rule	class	status	theorem	needs	note
 605.1	behaviour	open		S605-ManaAbilities	
 605.1a	behaviour	open		S605-ManaAbilities	cited only in module header LoyaltyOnce
 605.1b	behaviour	open	GameValidP3.mTrig	R101 (c) needs mana-trigger classification (sits in oracle R.mtrig)	R101 (c) needs mana-trigger classification (sits in oracle R.mtrig)
-605.2	behaviour	open		S605-ManaAbilities	
-605.3	behaviour	open		S605-ManaAbilities	cited only in module header ManaAbilityLoop
+605.2	behaviour	proved	CovR113.mana_zero_still_mana		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
+605.3	behaviour	proved	CovR113.mana_act_exceptions		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 605.3a	behaviour	proved	ManaAbilityLoop.mana_needs_window		
 605.3b	behaviour	proved	GameActivate.mana_no_stack		
 605.3c	behaviour	proved	ManaAbilityLoop.mana_resolves	S605-ManaAbilities	R101: theorem is this rule's own content, credited to no other rule
 605.4	behaviour	open		S605-ManaAbilities	
 605.4a	behaviour	proved	ManaTrigLoop.mana_trig_board		
-605.5	behaviour	open		S605-ManaAbilities	
+605.5	behaviour	proved	CovR113.nonmana_uses_stack		R113: on the machine (CS.pools, Gm.cast / Move.apply)
 605.5a	behaviour	open		S605-ManaAbilities	
 605.5b	behaviour	proved	TrigAnyTime.cast_on_stack		
 606.1	behaviour	open		S606-LoyaltyAbilities	

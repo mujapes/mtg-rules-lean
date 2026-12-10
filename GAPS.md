@@ -443,5 +443,5 @@ Audit 12-06 (common rules vs loop) also checked, already in the loop: 117.3c pri
   - 502.1 (Untap), 610.4a (UntilEffect): machine phStep exists but phase-out-then-in-next-untap / "until" phasing not proved yet (hard transfer, not absent)
   - 701.27g 701.28g (Transform): machine tback keeps no turn count since a snapshot (turnOverG resets to 1/removes) and canTF has no can't-transform effect input
   - 612.5 612.10 (TextChange): Game.txt records only word-for-word changes; no text exchange between objects, no spliced text
-  - 106.6 106.6a 106.8 (ManaAdd): the machine has no mana pool (no mana units, riders or hybrid choice; costs are paid abstractly)
+  - 106.6 106.6a 106.8 (ManaAdd): R113: the machine HAS pools (CS.pools, Move.apply .mana, Gm.cast payS, fcstep emptyPoolsK); missing: riders, hybrid choice, mana from non-mana-ability effects (106.3b, 106.13)
   - 508.1d (Attack): the machine's attack declaration (attackersOK) filters eligibility only; no attack requirements / maximum-obeyed check
