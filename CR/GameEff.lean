@@ -129,6 +129,19 @@ def cdmRec (g : Game) (src pl n : Nat) (cmb : Bool) (h : Game) : Game := { h wit
 @[simp] theorem cdmRec_eq (g : Game) (src pl n : Nat) (cmb : Bool) (h : Game) :
     cdmRec g src pl n cmb h = { h with pls := cdmPls g src pl n cmb h.pls } := rfl
 
+/-- R111: the commander-damage record leaves every life total and poison count alone -/
+theorem cdmPls_life (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (q : Nat) :
+    ((cdmPls g src pl n cmb ps)[q]?).map (·.life) = (ps[q]?).map (·.life) := by
+  unfold cdmPls; split
+  · rfl
+  · simp only [List.getElem?_modify]; split <;> cases ps[q]? <;> simp
+
+theorem cdmPls_poison (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (q : Nat) :
+    ((cdmPls g src pl n cmb ps)[q]?).map (·.poison) = (ps[q]?).map (·.poison) := by
+  unfold cdmPls; split
+  · rfl
+  · simp only [List.getElem?_modify]; split <;> cases ps[q]? <;> simp
+
 /-- 903.10a (R108): the record only touches the commander-damage tally -/
 theorem cdmPls_spec (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) :
     ∃ f : SB.Pl → SB.Pl, (∀ p, f p = { p with cdm := (f p).cdm }) ∧ cdmPls g src pl n cmb ps = ps.modify pl f := by

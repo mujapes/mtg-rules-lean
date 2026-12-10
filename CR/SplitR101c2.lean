@@ -85,11 +85,11 @@ theorem phase_indirect_wins (ap : Nat) (g : Game) (i : Nat) (hi : i ∈ PhasingL
     exact Or.inr ⟨i, hi, rfl⟩
 
 /-- 702.174d: gift a Food: the chosen player creates the token, a new object -/
-theorem gift_food_new (pl : Nat) (prof : SB.Perm) (g : Game) :
+theorem gift_food_new (pl : Nat) (prof : SB.Perm) (g : Game) (hl : liveP g pl = true) :
     ((KwAddLoop.giftTok pl prof).run g).fresh = g.fresh + 1 ∧
     ∃ x ∈ ((KwAddLoop.giftTok pl prof).run g).objs, x.p.id = g.fresh ∧ x.p.ctrl = pl := by
-  refine ⟨KwAddLoop.giftTok_fresh pl prof g, ?_⟩
-  simp [KwAddLoop.giftTok, EffI.run, onObj, create]
+  refine ⟨KwAddLoop.giftTok_fresh pl prof g hl, ?_⟩
+  simp [KwAddLoop.giftTok, EffI.run, onObj, create, hl]
   right; unfold gainCtl; split <;> simp_all [SB.Perm.setF]
 
 end CR.SplitR101c2

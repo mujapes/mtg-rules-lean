@@ -80,7 +80,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .first q z, g => by simp only [EffI.run]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)
   | .move t z, g => by simp only [EffI.run]; split; rfl; exact (entZ_tk _ _ _).trans (moveFirst_tk _ _ _)
   | .tap t on, g => setTap_tk g t on
-  | .control t pl, g => rfl
+  | .control t pl, g => by simp only [EffI.run]; split <;> rfl
   | .animate t, g => rfl
   | .typeC _ _ _ _ _ _ _ _, g => rfl
   | .fromOut pl q z, g => bringOut_tk g pl q z
@@ -100,7 +100,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .attachP a q, g => attachPG_tk g a q
   | .putOnto t h, g => putOnto_tk g t h
   | .putOntoC t, g => putOnto_tk g t _
-  | .under e pl, g => run_tk e g
+  | .under e pl, g => by simp only [EffI.run]; split; rfl; exact run_tk e g
   | .bind e k, g => by
       show Game.tk ((k g.fresh).run (e.run g)) = _
       rw [run_tk (k g.fresh) _, run_tk e g]

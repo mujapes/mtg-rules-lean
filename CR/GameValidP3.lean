@@ -98,10 +98,10 @@ def EffI.run : EffI → Game → Game
   | .leave t z, g => if z = .stack ∨ z = .outside then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
   | .token p, g => create g p
   | .tokenOf pk, g => match pk g with | some p => create g p | none => g
-  | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
-  | .move t z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g)   -- 400.4a: an instant/sorcery stays put
+  | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
+  | .move t z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) z g)   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
-  | .control t pl, g => { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 613.1b: also a layer-2 record (611.2a: no stated end)
+  | .control t pl, g => if liveP g pl = false then g else { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 800.4b (R111): never to a player who left   -- 613.1b: also a layer-2 record (611.2a: no stated end)
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
   | .typeC t st c cr sb e q dr, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e, dr)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .fromOut pl q z, g => bringOut g pl q z
@@ -115,7 +115,7 @@ def EffI.run : EffI → Game → Game
   | .attachP a q, g => attachPG g a q
   | .putOnto t h, g => Gm.putOnto g t h
   | .putOntoC t, g => Gm.putOnto g t (pickHost g t)
-  | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
+  | .under e pl, g => if liveP g pl = false then g else onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
   | .bind e k, g => (k g.fresh).run (e.run g)
   | .seq a b, g => b.run (a.run g)
   | .choose pl k imp d n f o, g => (o (pickC g pl k imp d n f)).run g
@@ -159,7 +159,8 @@ theorem sacrifice_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
 def discQ (pl src : Nat) (o : GO) : Bool := o.p.id == src && isZ .hand pl o
 
 theorem discSelf_run (g : Game) (pl src : Nat) : discSelf g pl src = (EffI.first (discQ pl src) .graveyard).run g := by
-  simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]; rfl
+  simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
+  unfold discSelf; congr 1; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
@@ -170,7 +171,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .draw pl, g, h => by simp only [EffI.run]; split; exact h; split; exact moveFirst_valid _ _ g h; exact h
   | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact entZ_valid _ _ _ (moveFirst_valid _ z g h)
   | .tap t on, g, h => setTap_valid g t on h
-  | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id _ pl, rfl⟩) h
+  | .control t pl, g, h => by simp only [EffI.run]; split; exact h; exact onObj_valid g t _ (fun x => ⟨gainCtl_id _ pl, rfl⟩) h
   | .desig t d on, g, h => onObj_valid g t _ (fun x => ⟨desF_id d on x.p, rfl⟩) h
   | .animate t, g, h => onObj_valid g t _ animF_id h
   | .typeC _ _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
@@ -216,7 +217,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
         rcases attachG_cases (mvBf g t) g.fresh (pickHost g t) with e2 | e2 <;> rw [e2]
         · exact h1
         · exact onObj_valid _ _ _ (attachF_id _ (pickHost g t)) h1
-  | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
+  | .under e pl, g, h => by simp only [EffI.run]; split; exact h; exact onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
   | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h

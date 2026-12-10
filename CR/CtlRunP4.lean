@@ -121,9 +121,9 @@ theorem assim_stays (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (pl 
 /-- the same from the assimilate effect itself: right after `assim` resolves in a state of the
 loop, every later state keeps pl's control record for t -/
 theorem assim_run_stays (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (typeOf : Nat → Option Nat) (borg src t pl : Nat) (g0 : Game)
-    (hs : s.cc.c.ps.s.g = (Assimilate.assim typeOf borg src t pl).run g0) :
+    (hs : s.cc.c.ps.s.g = (Assimilate.assim typeOf borg src t pl).run g0) (hl : liveP g0 pl = true) :
     (t, pl, DDur.game) ∈ (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.ctleffs :=
   lrun_ctl R ctr cpy dest tgt legal X a is s _
-    (by rw [hs, (Assimilate.assim_records typeOf borg src t pl g0).1]; simp) rfl
+    (by rw [hs, (Assimilate.assim_records typeOf borg src t pl g0 hl).1]; simp) rfl
 
 end CR.CtlRun

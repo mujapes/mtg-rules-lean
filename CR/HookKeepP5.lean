@@ -42,7 +42,7 @@ theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD 
     simp only [primD]; split
     · exact XE.refl _
     · have h1 : XE g (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb)) := by
         split
         · exact ⟨rfl, rfl, rfl⟩

@@ -84,7 +84,9 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
   simp only [EffI.run, Gm.discard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   congr 1; funext o
-  cases hz : o.zone <;> simp [nbf, isZ, hz] <;> rfl
+  unfold isZ nbfx fixd nbf
+  generalize (o.p.id == i) = a; generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
+  cases o.zone <;> cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl
 
 /-- a sacrifice part: exactly the picked permanent (controlled by the payer, with the quality)
 moved from the battlefield to its owner's graveyard, or exile with a finality counter (701.21a, 122.1h) -/

@@ -219,7 +219,7 @@ rule	class	status	theorem	needs	note
 111.5	behaviour	proved	CovR96c.copy_nonperm_none		
 111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)
 111.7	behaviour	proved	KwR110f.token_ceases	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R110: on Gm.step: token off battlefield (not phased) makes applies true and act = none (run_drop: dropped, no new object/event)
-111.8	behaviour	open		S111-Tokens	cited only in module header GameToken
+111.8	behaviour	partial	HubR111.token_stays	S111-Tokens	R111 hub: token in graveyard/exile/command not moved by EffI.move/first (token_stays, first_skips_tokens); token in hand/library not yet covered
 111.9	behaviour	proved	TokenChars111.legendary_named		
 111.10	behaviour	open		B4	
 111.10a	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
@@ -753,14 +753,14 @@ rule	class	status	theorem	needs	note
 310.12a	behaviour	open	CardTypesP1.battle_protector_not_attacker	R101 (c) needs protector choice among opponents on entering	R101 (c) needs protector choice among opponents on entering
 310.12b	behaviour	open		S310-Battles	
 311.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-311.2	behaviour	open	SBAP2.Perm.nontrad	R101 (c) needs plane cards fixed in command zone	R101 (c) needs plane cards fixed in command zone
+311.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs plane cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 311.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 311.4	behaviour	open		B3	
 311.5	behaviour	open		B3	
 311.6	behaviour	proved	CommandDecks.walk_new_object		
 311.7	behaviour	open		B3	
 312.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-312.2	behaviour	open	SBAP2.Perm.nontrad	R101 (c) needs phenomenon cards fixed in command zone	R101 (c) needs phenomenon cards fixed in command zone
+312.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs phenomenon cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 312.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 312.4	behaviour	open		B3	
 312.5	behaviour	open		B3	
@@ -774,7 +774,7 @@ rule	class	status	theorem	needs	note
 313.6	behaviour	open		B3	
 313.7	behaviour	open		B3	
 314.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-314.2	behaviour	open	CommandCards.cmd_not_in_view	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind
+314.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 314.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 314.4	behaviour	open		B3	
 314.5	behaviour	open		B3	
@@ -782,7 +782,7 @@ rule	class	status	theorem	needs	note
 314.7	behaviour	open		B3	
 315.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-315.3	behaviour	open	CommandCards.cmd_not_in_view	R101 (c) PARTIAL: generic command-zone theorem (313.2); no conspiracy kind	R101 (c) PARTIAL: generic command-zone theorem (313.2); no conspiracy kind
+315.3	behaviour	proved	HubR111.nontrad_stays	R101 (c) PARTIAL: generic command-zone theorem (313.2); no conspiracy kind	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 315.4	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.5	behaviour	proved	CmdTrigR107.cmd_fires	B3	R108: conspiracy has static/triggered only; triggers on real collector (R107), statics zone-free card data
 315.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -794,7 +794,7 @@ rule	class	status	theorem	needs	note
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
 400.4	behaviour	open		S400-General	
 400.4a	behaviour	proved	CardTypesP3.instant_sorcery_stays		
-400.4b	behaviour	open		S400-General	cited only in module header CounteredDest
+400.4b	behaviour	proved	HubR111.nontrad_stays	S400-General	R111 hub: EffI.move/first select with nbfx (fixd): a nontrad card in the command zone stays (move_fixed, first_fixed)
 400.5	behaviour	proved	LibOrder.mill_one_rest		
 400.6	behaviour	open		S400-General	cited only in module header MoveConflict
 400.7	behaviour	proved	CardTypesP2.new_object		
@@ -2883,7 +2883,7 @@ rule	class	status	theorem	needs	note
 800.3	none	open			
 800.4	behaviour	proved	TeamR105.goes_on	B2	
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
-800.4b	behaviour	open		B2	
+800.4b	behaviour	proved	HubR111.under_left	B2	R111 hub: EffI.control/.under check liveP: control to a left player and tokens/objects put under a left player do nothing (control_left, under_left; under_live = old effect)
 800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
 800.4d	behaviour	open		B2	
 800.4e	behaviour	proved	CovR95a.combat_damage_departed		
@@ -3125,7 +3125,7 @@ rule	class	status	theorem	needs	note
 903.9b	behaviour	proved	Commander.moveRC_never_hand		
 903.9c	behaviour	open		B3	
 903.10	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-903.10a	behaviour	proved	CmdDmgR108.cmd21_loses		R108 real machine: combat_recorded, noncombat_not_recorded, copy_not_recorded, total_other
+903.10a	behaviour	proved	CmdDmgR108.cmd21_loses		R108 real machine: combat_recorded, noncombat_not_recorded, copy_not_recorded, total_other; R111: infect combat damage recorded too (HubR111.infect_cmd_recorded on primD)
 903.11	behaviour	open		B3	
 903.11a	behaviour	open		B3	
 903.12	heading	open			

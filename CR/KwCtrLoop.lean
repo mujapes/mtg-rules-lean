@@ -91,9 +91,10 @@ theorem firstTo_some (q : GO → Bool) (z : Zone) (f : Nat) (o : GO) : ∀ (l : 
       exact ⟨_, by rw [hy]; rfl⟩
 
 theorem ingQ (pl : Nat) :
-    (fun o : GO => o.zone != .stack && (nbf .exile o && isZ .library pl o)) = isZ .library pl := by
-  funext o; unfold isZ nbf
-  cases h : o.zone <;> cases holderOf o == pl <;> rfl
+    (fun o : GO => o.zone != .stack && (nbfx .exile o && isZ .library pl o)) = isZ .library pl := by
+  funext o; unfold isZ nbfx fixd nbf
+  generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
+  cases o.zone <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl
 
 /-- THEOREM (702.115a, 401.1): ingest exiles the TOP card of that player's library: whenever the
 library has a card, the exiled object (a new object, the next id) is the top card (Dig.topOf) -/

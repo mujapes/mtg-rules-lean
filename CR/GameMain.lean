@@ -67,10 +67,10 @@ by every theorem above, since it is just another effect-language instruction. -/
 
 /-- 110.2a: the object the effect put onto the battlefield is controlled by the named player -/
 theorem under_ctrl (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.run g).objs)
-    (hi : o.p.id = g.fresh) (hz : o.zone = .battlefield) :
+    (hi : o.p.id = g.fresh) (hz : o.zone = .battlefield) (hl : liveP g pl = true) :
     ∃ o' ∈ ((EffI.under e pl).run g).objs, o'.p.id = g.fresh ∧ o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
   refine ⟨{ o with p := gainCtl o.p pl }, ?_, by simp [hi], hz, ?_⟩
-  · simp only [EffI.run, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
+  · simp only [EffI.run, hl, Bool.true_eq_false, ↓reduceIte, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
   · show (gainCtl o.p pl).ctrl = pl
     unfold gainCtl; split
     · rename_i h; exact beq_iff_eq.mp h
@@ -78,8 +78,8 @@ theorem under_ctrl (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.run 
 
 /-- 110.2a: nothing else changes hands -/
 theorem under_others (e : EffI) (pl : Nat) (g : Game) (o : GO) (ho : o ∈ (e.run g).objs)
-    (hi : o.p.id ≠ g.fresh) : o ∈ ((EffI.under e pl).run g).objs := by
-  simp only [EffI.run, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi]⟩
+    (hi : o.p.id ≠ g.fresh) (hl : liveP g pl = true) : o ∈ ((EffI.under e pl).run g).objs := by
+  simp only [EffI.run, hl, Bool.true_eq_false, ↓reduceIte, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi]⟩
 
 /-! ## "that card" (400.7, 610.3): `EffI.bind e k` hands k the new id of what e moved -/
 
@@ -101,20 +101,21 @@ def blink (t pl : Nat) : EffI :=
   .bind (.leave t .exile) (fun n => .under (.first (fun o => o.p.id == n) .battlefield) pl)
 
 /-- THEOREM: blinking a permanent that is there returns it, as a new object, under pl's control -/
-theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (hn : o.p.nonperm = false) :
+theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (hn : o.p.nonperm = false)
+    (ht : o.token = false) (hl : liveP g pl = true) :
     ∃ o' ∈ ((blink t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
   let g1 := moveBf g t .exile
   let q : GO → Bool := fun o => o.p.id == g.fresh
   have hrun : (blink t pl).run g = (EffI.under (.first q .battlefield) pl).run g1 := rfl
   -- the exiled card is in g1 with id g.fresh
-  have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && (nbf .battlefield o && q o)) x = true := by
-    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp_all [q, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
+  have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && (nbfx .battlefield o && q o)) x = true := by
+    refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp_all [q, nbfx, fixd, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
     simp [g1, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
   have hy' : entFix g1 y ∈ ((EffI.first q .battlefield).run g1).objs := by
     simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
-  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 (entFix g1 y) hy' (by simpa using hyi) (by simpa using hyz)
+  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 (entFix g1 y) hy' (by simpa using hyi) (by simpa using hyz) (by show liveP (moveBf g t .exile) pl = true; unfold moveBf; split <;> exact hl)
   exact ⟨o', hrun ▸ ho', hz, hc⟩
 
 /-- "Return target card to the battlefield under pl's control". The card is named by its id, so
@@ -124,15 +125,15 @@ def reanimate (t pl : Nat) : EffI := .under (.move t .battlefield) pl
 /-- THEOREM: a reanimate target that is still around (not a spell on the stack) comes back
 onto the battlefield, as a new object, under pl's control -/
 theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t)
-    (hz : o.zone ≠ .stack) (hn : o.p.nonperm = false) :
+    (hz : o.zone ≠ .stack) (hn : o.p.nonperm = false) (hfx : fixd o = false) (hl : liveP g pl = true) :
     ∃ o' ∈ ((reanimate t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
-  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbf .battlefield o && o.p.id == t)) x = true :=
-    ⟨o, ho, by simp [nbf, hi, hz, hn]⟩
+  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) x = true :=
+    ⟨o, ho, by simp [nbfx, nbf, hi, hz, hn, hfx]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
   have hy' : entFix g y ∈ ((EffI.move t .battlefield).run g).objs := by
     simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
-  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g (entFix g y) hy' (by simpa using hyi) (by simpa using hyz)
+  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g (entFix g y) hy' (by simpa using hyi) (by simpa using hyz) hl
   exact ⟨o', ho', hz', hc⟩
 
 /-- THEOREM (608.2b): an illegal reanimate target is not moved; the effect acts on nothing -/

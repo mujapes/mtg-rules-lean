@@ -95,7 +95,7 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .move t z, g, _ => by
       simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
   | .tap t on, g, _ => (setTap_xe g t on).hk
-  | .control t pl, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .control t pl, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact XE.hk ⟨rfl, rfl, rfl⟩
   | .animate t, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .typeC _ _ _ _ _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .fromOut pl q z, g, _ => (bringOut_xe g pl q z).hk
@@ -118,7 +118,7 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .attachP a q, g, _ => (attachPG_xe g a q).hk
   | .putOnto t h, g, _ => (putOnto_xe g t h).hk
   | .putOntoC t, g, _ => (putOnto_xe g t _).hk
-  | .under e pl, g, h => run_hk e g h
+  | .under e pl, g, h => by simp only [EffI.run]; split; exact HK.refl _; exact run_hk e g h
   | .bind e k, g, h => (run_hk e g h.1).trans (run_hk (k g.fresh) (e.run g) (h.2 _))
   | .seq a b, g, h => (run_hk a g h.1).trans (run_hk b (a.run g) h.2)
   | .bottom _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩

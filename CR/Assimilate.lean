@@ -50,11 +50,11 @@ theorem runPrims_effs (src) (ps : List Prim) : ∀ g : Game, (runPrims src g ps)
 
 /-- THEOREM (what assimilate records): exactly one layer-2 entry (duration game) and one layer-4
 entry (not until end of turn) -/
-theorem assim_records (typeOf borg src t pl) (g : Game) :
+theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true) :
     ((assim typeOf borg src t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, .game)] ∧
     ((assim typeOf borg src t pl).run g).teffs = g.teffs ++ [assimTE typeOf borg t] := by
   have h := runPrims_effs src [.plus t 1] ((EffI.control t pl).run g)
-  simp only [assim, EffI.run] at h ⊢
+  simp only [assim, EffI.run, hl, Bool.true_eq_false, ↓reduceIte] at h ⊢
   exact ⟨h.1, by rw [h.2]; rfl⟩
 
 /-! ## layer 2 -/
@@ -71,8 +71,8 @@ effects on other objects only (o keeps its id = it stayed on the battlefield, 40
 controlled by the assimilator -/
 theorem assim_controls (typeOf borg src pl) (g g' : Game) (o : GO) (post : List (Nat × Nat × DDur))
     (hc : g'.ctleffs = ((assim typeOf borg src o.p.id pl).run g).ctleffs ++ post)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) : ctlL g' o = pl := by
-  rw [(assim_records typeOf borg src o.p.id pl g).1] at hc
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) (hl : liveP g pl = true) : ctlL g' o = pl := by
+  rw [(assim_records typeOf borg src o.p.id pl g hl).1] at hc
   exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp hi
 
 /-- THEOREM (613.7 timestamps): a later control effect on o overrides assimilate (or any
@@ -84,9 +84,9 @@ theorem later_control_wins (g : Game) (o : GO) (pl : Nat) (d : DDur) (hd : DDur.
 
 /-- THEOREM (613.7 via the core effect): a later `EffI.control` on o, e.g. after assimilate,
 decides o's controller -/
-theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true) :
+theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hl : liveP g pl = true) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true) :
     ctlL ((EffI.control o.p.id pl).run g) o = pl :=
-  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run]) rfl (by simp) hi
+  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run, hl]) rfl (by simp) hi
 
 /-- cleanup (514.2) ends only "until end of turn" control effects; duration game stays -/
 theorem cleanup_ctl (g : Game) : (cleanupG g).ctleffs = g.ctleffs.filter (fun c => !c.2.2.isEot) := rfl
@@ -157,14 +157,14 @@ theorem cleanup_keeps_assim (typeOf borg t) (g : Game) (pre post : List _)
   · intro x hx; exact hp x ((List.mem_filter.1 hx).1)
 
 /-- THEOREM: right after assimilate, both facts hold -/
-theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO)
+theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl = true)
     (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true)
     (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
-  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g).2]) (by simp) hA hX).1,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g).2]) (by simp) hA hX).2.1⟩
+  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl,
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX).1,
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX).2.1⟩
 
 end CR.Assimilate

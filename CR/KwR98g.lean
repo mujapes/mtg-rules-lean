@@ -74,8 +74,8 @@ theorem infect_no_life_loss (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (
     ((primD sp src g (.dmgPl pl n cmb)).pls[pl]?).map (·.poison) = (g.pls[pl]?).map (·.poison + n) := by
   rw [rd_infect_player sp src g pl n cmb hi hl hn ht hv]
   constructor
-  · simp only [List.getElem?_modify]; split <;> cases g.pls[q]? <;> simp
-  · simp only [List.getElem?_modify]; cases g.pls[pl]? <;> simp
+  · simp only [cdmPls_life, List.getElem?_modify]; split <;> cases g.pls[q]? <;> simp
+  · simp only [cdmPls_poison, List.getElem?_modify]; cases g.pls[pl]? <;> simp
 
 /-- THEOREM (702.15b): damage dealt by a lifelink source to a permanent (unshielded, no infect needed)
 is followed by its controller's life gain of that much: the event log ends with the damage and then

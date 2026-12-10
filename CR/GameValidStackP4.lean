@@ -394,6 +394,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .putOnto t h, g => putOnto_back g t h
   | .putOntoC t, g => putOnto_back g t (pickHost g t)
   | .control t pl, g => by
+      simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       apply keeps_of_map
       exact (onObj_ids g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) (fun x => ⟨gainCtl_id _ pl, rfl⟩)).symm
   | .desig t d on, g => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩)).symm
@@ -423,6 +424,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .lose _, _ => keeps_of_map _ _ rfl
   | .delay _ _ _ _ _, g => keeps_of_map _ _ rfl
   | .under e pl, g => by
+      simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       refine keeps_trans _ _ _ ?_ (EffI.back e g)
       apply keeps_of_map
       exact (onObj_ids _ g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩)).symm

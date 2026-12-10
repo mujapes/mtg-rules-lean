@@ -44,7 +44,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .first q z, g, x, h => by simp only [EffI.run]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .move t z, g, x, h => by simp only [EffI.run]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .tap t on, g, x, h => by show x ∈ (setTap g t on).ctleffs; rw [setTap_ctl]; exact h
-  | .control t pl, g, x, h => List.mem_append_left _ h
+  | .control t pl, g, x, h => by simp only [EffI.run]; split; exact h; exact List.mem_append_left _ h
   | .animate t, g, x, h => h
   | .typeC _ _ _ _ _ _ _ _, g, x, h => h
   | .fromOut pl q z, g, x, h => by show x ∈ (bringOut g pl q z).ctleffs; rw [bringOut_ctl]; exact h
@@ -67,7 +67,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .attachP a q, g, x, h => by show x ∈ (attachPG g a q).ctleffs; rw [attachPG_ctl]; exact h
   | .putOnto t h', g, x, h => by show x ∈ (putOnto g t h').ctleffs; rw [putOnto_ctl]; exact h
   | .putOntoC t, g, x, h => by show x ∈ (putOnto g t _).ctleffs; rw [putOnto_ctl]; exact h
-  | .under e pl, g, x, h => by show x ∈ (onObj (e.run g) g.fresh _).ctleffs; exact run_ctl_sub e g x h
+  | .under e pl, g, x, h => by simp only [EffI.run]; split; exact h; show x ∈ (onObj (e.run g) g.fresh _).ctleffs; exact run_ctl_sub e g x h
   | .bind e k, g, x, h => run_ctl_sub (k g.fresh) (e.run g) x (run_ctl_sub e g x h)
   | .seq a b, g, x, h => run_ctl_sub b (a.run g) x (run_ctl_sub a g x h)
   | .bottom _ _, g, x, h => h
@@ -112,7 +112,7 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
   | .attachP a q, g, _ => attachPG_ctl g a q
   | .putOnto t h, g, _ => putOnto_ctl g t h
   | .putOntoC t, g, _ => putOnto_ctl g t _
-  | .under e pl, g, h => run_ctl_eq e g h
+  | .under e pl, g, h => by simp only [EffI.run]; split; rfl; exact run_ctl_eq e g h
   | .bind e k, g, h => by
       show ((k g.fresh).run (e.run g)).ctleffs = _
       rw [run_ctl_eq (k g.fresh) _ (fun h' => h (.inr ⟨_, h'⟩)), run_ctl_eq e g (fun h' => h (.inl h'))]

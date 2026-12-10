@@ -55,7 +55,7 @@ def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
       if !shieldedAt g t && sp.has Flag.lifelink then prim src g1 (.life sp.ctrl n) else g1
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else   -- R84 (GAPS 358, 800.4a)
       let g1 : Game := if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
         else prim src g (.dmgPl pl n cmb)
       let g2 := toxG sp pl cmb g1
       if sp.has Flag.lifelink then prim src g2 (.life sp.ctrl n) else g2
@@ -147,7 +147,7 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
     simp only [primD]; split
     · exact DKeeps.refl g
     · have h1 : DKeeps g (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb)) := by
         split
         · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -221,7 +221,7 @@ theorem rd_lifelink_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
 theorem rd_infect_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (ht : toxOf sp = 0) (hv : liveP g pl = true) :
     primD sp src g (.dmgPl pl n cmb) =
-      { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] } := by
+      { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] } := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, toxG, ht, hv]
 
 /-- 120.3a: plain (no infect, no lifelink) damage to a player is exactly the old life-loss primitive -/

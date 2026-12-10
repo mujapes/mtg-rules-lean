@@ -341,6 +341,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .animate t, g, _, h => by
       intro x hx; exact onObj_seats g t _ (by exact keepF _ (fun o => ⟨(animF_keep o).2.1, (animF_keep o).1⟩)) h x hx
   | .control t pl, g, he, h => by
+      simp only [EffI.run]; split; exact h
       intro x hx
       refine onObj_seats g t _ ?_ h x hx
       intro o ho
@@ -350,6 +351,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact ho.2
       · exact he
   | .under e pl, g, he, h => by
+      simp only [EffI.run]; split; exact h
       intro x hx
       refine onObj_seats _ g.fresh _ ?_ (EffI.run_seats e g he.1 h) x hx
       intro o ho

@@ -283,6 +283,15 @@ theorem genRun_mem (h : Game → GO → GO) (b : Game → Game) (g : Game) (o' :
 First conjunct so that for any other zone it reduces to `true && _` = `_`. -/
 def nbf (z : Zone) (o : GO) : Bool := !(z == .battlefield && o.p.nonperm)
 
+/-- R111: an object an effect can never move: a nontraditional card in the command zone (400.4b,
+311.2/312.2/313.2/314.2/315.3: it remains there), or a token that has already left the
+battlefield for a graveyard, exile or the command zone (111.8: it remains in its current zone until
+the SBA; a token in a hand or library is not covered yet). Zone tests first, so a known zone reduces. -/
+def fixd (o : GO) : Bool := (o.zone == .command && o.p.nontrad) || ((o.zone == .graveyard || o.zone == .exile || o.zone == .command) && o.token)
+
+/-- R111: the effect movers' filter: 400.4a plus `fixd` -/
+def nbfx (z : Zone) (o : GO) : Bool := nbf z o && !fixd o
+
 /-- 400.11b: the first card outside the game owned by pl with property q, and the rest -/
 def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
   | [] => none

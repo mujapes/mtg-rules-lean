@@ -209,8 +209,8 @@ theorem instant_sorcery_stays (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id
   apply firstTo_miss
   intro x hx
   by_cases hi : x.p.id = t
-  · simp [nbf, h x hx hi]
-  · simp [nbf, hi]
+  · simp [nbfx, nbf, h x hx hi]
+  · simp [nbfx, nbf, hi]
 
 
 /-- 602.5b: an activation past the ability's per-turn limit is refused: nothing happens -/

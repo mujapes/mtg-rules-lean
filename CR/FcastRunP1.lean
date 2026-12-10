@@ -64,7 +64,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .move t z, g, _, x, hx => by
       refine .inl ?_; revert hx; simp only [EffI.run]; split; exact id; rw [entZ_fcast, moveFirst_fc]; exact id
   | .tap t on, g, _, x, hx => by rw [show ((EffI.tap t on).run g).fcast = g.fcast from setTap_fc g t on] at hx; exact .inl hx
-  | .control t pl, g, _, x, hx => .inl hx
+  | .control t pl, g, _, x, hx => by revert hx; simp only [EffI.run]; split; exact .inl; exact .inl
   | .animate t, g, _, x, hx => .inl hx
   | .typeC _ _ _ _ _ _ _ _, g, _, x, hx => .inl hx
   | .fromOut pl q z, g, _, x, hx => by rw [show ((EffI.fromOut pl q z).run g).fcast = g.fcast from bringOut_fc g pl q z] at hx; exact .inl hx
@@ -89,7 +89,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .attachP a q, g, _, x, hx => by rw [show ((EffI.attachP a q).run g).fcast = g.fcast from attachPG_fc g a q] at hx; exact .inl hx
   | .putOnto t h, g, _, x, hx => by rw [show ((EffI.putOnto t h).run g).fcast = g.fcast from putOnto_fc g t h] at hx; exact .inl hx
   | .putOntoC t, g, _, x, hx => by rw [show ((EffI.putOntoC t).run g).fcast = g.fcast from putOnto_fc g t _] at hx; exact .inl hx
-  | .under e pl, g, h, x, hx => run_fc e g h x hx
+  | .under e pl, g, h, x, hx => by revert hx; simp only [EffI.run]; split; exact .inl; exact run_fc e g h x
   | .bind e k, g, h, x, hx => by
       rcases run_fc (k g.fresh) (e.run g) (h.2 _) x hx with h1 | h1
       · exact run_fc e g h.1 x h1

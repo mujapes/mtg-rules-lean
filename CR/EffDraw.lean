@@ -14,6 +14,9 @@ open CR CR.Gm CR.GameValid
 theorem draw_some (pl : Nat) (g : Game) (h : g.objs.any (isZ .library pl) = true) (hl : liveP g pl = true) :
     (EffI.draw pl).run g = drawEvG pl ((EffI.first (isZ .library pl) .hand).run g) := by   -- R36 GAPS 345: plus the draw event
   simp [EffI.run, h, hl, entZ]
+  congr 1; congr 1; funext o; unfold isZ nbfx fixd nbf
+  generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
+  cases o.zone <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl
 
 /-- 121.4: with an empty library nothing moves and the attempt is recorded -/
 theorem draw_none (pl : Nat) (g : Game) (h : g.objs.any (isZ .library pl) = false) (hl : liveP g pl = true) :

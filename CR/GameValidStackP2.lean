@@ -90,7 +90,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       · split
         · exact h
         · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
-  | .control t pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
+  | .control t pl, g, h => by simp only [EffI.run]; split; exact h; exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .desig t d on, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .destroy t rz, g, h => by
       rcases destroy_shape g t rz with e | e | ⟨z, h1, h2, e⟩ <;> rw [e]
@@ -129,7 +129,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       · exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) h
   | .putOnto t h, g, hv => putOnto_valid5 g t h hv
   | .putOntoC t, g, hv => putOnto_valid5 g t (pickHost g t) hv
-  | .under e pl, g, h => valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
+  | .under e pl, g, h => by simp only [EffI.run]; split; exact h; exact valid5_of_zt _ _ (onObj_zt _ _ _ (fun _ => rfl)) (EffI.valid5 e g h)
   | .bind e k, g, h => EffI.valid5 (k g.fresh) _ (EffI.valid5 e g h)
   | .seq a b, g, h => EffI.valid5 b _ (EffI.valid5 a g h)
   | .choose pl k imp d n f o, g, h => EffI.valid5 (o (pickC g pl k imp d n f)) g h

@@ -31,7 +31,7 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
     simp only [primD]; split
     · exact h
     · have h1 : Seats n (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + k }), evs := g.evs ++ [.dmgPl src pl k c] }
+          { g with pls := cdmPls g src pl k c (g.pls.modify pl (fun q => { q with poison := q.poison + k })), evs := g.evs ++ [.dmgPl src pl k c] }
           else prim src g (.dmgPl pl k c)) := by
         split
         · exact fun x hx => h x hx

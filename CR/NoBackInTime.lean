@@ -43,16 +43,16 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
     simp only [primD]; split
     · exact List.prefix_refl _
     · have h1 : g.evs <+: (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb)).evs := by
         split
         · exact List.prefix_append _ _
         · exact prim_prefix _ _ _
       have h2 := h1.trans (by rw [toxG_evs]; exact List.prefix_refl _ :
         (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb)).evs <+: (toxG sp pl cmb (if sp.has Flag.infect then
-          { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb))).evs)
       split
       · exact h2.trans (prim_prefix' _ _ _ _ rfl)

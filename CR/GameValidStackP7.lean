@@ -222,8 +222,11 @@ theorem drawL_eq (ap f : Nat) : ∀ l : List GO,
 theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
     drawG ap g = drawEvG ap ((EffI.first (isLib ap) .hand).run g) := by   -- R36: plus the draw event (GAPS 345)
   simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack ∨ Zone.hand = Zone.outside))]
-  rw [show (fun o : GO => o.zone != Zone.stack && (nbf Zone.hand o && isLib ap o)) =
-      (fun o => o.zone != .stack && isLib ap o) from rfl]
+  rw [show (fun o : GO => o.zone != Zone.stack && (nbfx Zone.hand o && isLib ap o)) =
+      (fun o => o.zone != .stack && isLib ap o) from by
+        funext o; unfold isLib nbfx fixd nbf
+        generalize (holderOf o == ap) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
+        cases o.zone <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl]
   simp only [drawG, moveFirst, ← drawL_eq]
   cases hd : drawL ap g.fresh g.objs with
   | none => simp [hd] at h

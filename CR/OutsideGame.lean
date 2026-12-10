@@ -113,7 +113,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .first q z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .tap t on, g, _ => setTap_out g t on
-  | .control t pl, g, _ => rfl
+  | .control t pl, g, _ => by simp only [EffI.run]; split <;> rfl
   | .animate t, g, _ => rfl
   | .typeC _ _ _ _ _ _ _ _, g, _ => rfl
   | .fromOut _ _ _, g, h => absurd trivial h
@@ -131,7 +131,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .attachP a q, g, _ => attachPG_out g a q
   | .putOnto t h, g, _ => putOnto_out g t h
   | .putOntoC t, g, _ => putOnto_out g t _
-  | .under e pl, g, h => run_outside_eq e g h
+  | .under e pl, g, h => by simp only [EffI.run]; split; rfl; exact run_outside_eq e g h
   | .bind e k, g, h => by
       show ((k g.fresh).run (e.run g)).outside = _
       rw [run_outside_eq (k g.fresh) _ (fun h' => h (.inr ⟨_, h'⟩)), run_outside_eq e g (fun h' => h (.inl h'))]
@@ -169,7 +169,7 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .attachP a q, g => by rw [run_outside_eq (.attachP a q) g (fun h => h)]; exact .refl _
   | .putOnto t h, g => by rw [run_outside_eq (.putOnto t h) g (fun h => h)]; exact .refl _
   | .putOntoC t, g => by rw [run_outside_eq (.putOntoC t) g (fun h => h)]; exact .refl _
-  | .under e pl, g => run_outside_sub e g
+  | .under e pl, g => by simp only [EffI.run]; split; exact .refl _; exact run_outside_sub e g
   | .bind e k, g => (run_outside_sub (k g.fresh) (e.run g)).trans (run_outside_sub e g)
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
   | .bottom a b, g => by rw [run_outside_eq (.bottom a b) g (fun h => h)]; exact .refl _

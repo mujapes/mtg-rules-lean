@@ -96,9 +96,9 @@ Treasure, 8/8 Octopus) -/
 def giftTok (pl : Nat) (prof : SB.Perm) : EffI := .under (.token prof) pl
 
 /-- the gift token is the next object -/
-theorem giftTok_fresh (pl : Nat) (prof : SB.Perm) (g : Game) :
+theorem giftTok_fresh (pl : Nat) (prof : SB.Perm) (g : Game) (hl : liveP g pl = true) :
     ((giftTok pl prof).run g).fresh = g.fresh + 1 := by
-  simp [giftTok, EffI.run, onObj, create]
+  simp [giftTok, EffI.run, onObj, create, hl]
 
 /-! ## 702.171 saddle -/
 

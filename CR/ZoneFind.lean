@@ -11,7 +11,7 @@ open CR CR.Gm CR.GameValid CR.GameMain
 /-- 400.7j: when "move card t to zone z" moves something, the new object is in zone z with the
 fresh id -/
 theorem move_finds_new (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (hzo : z ≠ .outside)
-    (hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) x = true) :
+    (hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) x = true) :
     ∃ y ∈ ((EffI.move t z).run g).objs, y.p.id = g.fresh ∧ y.zone = z := by
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ z g.fresh g.objs hx
   simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst, hr]

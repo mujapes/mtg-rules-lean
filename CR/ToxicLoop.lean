@@ -46,7 +46,7 @@ theorem toxG_poison (sp : SB.Perm) (pl : Nat) (g : Game) (h : 0 < toxOf sp) :
 theorem toxic_infect (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g pl = true) :
     primD sp src g (.dmgPl pl n true) =
-      toxG sp pl true { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n true] } := by
+      toxG sp pl true { g with pls := cdmPls g src pl n true (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n true] } := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, hv]
 
 /-- the toxic step never changes objects, ids, fresh or the outside lists (DKeeps) -/

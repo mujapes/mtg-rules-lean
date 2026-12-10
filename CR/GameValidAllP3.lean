@@ -221,10 +221,10 @@ theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i
     · rename_i r hr
       rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hq, htk⟩
       · exact h.2.2.1 x h1 ht
-      · simp only [nbf, show (Zone.graveyard == Zone.battlefield) = false from rfl, Bool.false_and,
+      · simp only [nbfx, nbf, show (Zone.graveyard == Zone.battlefield) = false from rfl, Bool.false_and,
           Bool.not_false, Bool.true_and] at hq
         simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
-        rcases h.2.2.1 o ho (htk ▸ ht) with e | e <;> rw [hq.2.2.1] at e <;> cases e
+        rcases h.2.2.1 o ho (htk ▸ ht) with e | e <;> rw [hq.2.2.2.1] at e <;> cases e
   · intro x hx hz
     simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
     split at hx

@@ -238,8 +238,8 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .leave t z, g, h => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_moveBf g t z h.2
   | .token p, g, _ => keeps_create g p
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split; exact keeps_create g _; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
-  | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => nbf z o && q o) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
-  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => nbf z o && o.p.id == t) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
+  | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => nbfx z o && q o) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
+  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => nbfx z o && o.p.id == t) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
   | .tap t on, g, _ => by
       unfold EffI.run setTap; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
@@ -275,7 +275,8 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
         · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
         · exact keeps_of_map _ _ (onObj_ids _ _ _ (attachF_id _ (pickHost g t)))
   | .control t pl, g, _ => by
-      apply keeps_of_map; unfold EffI.run onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
+      simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+      apply keeps_of_map; unfold onObj; simp only [List.map_map]; apply List.map_congr_left; intro o _
       simp only [Function.comp]; split <;> simp
   | .desig t d on, g, _ => keeps_of_map _ _ (onObj_ids g t (fun x => { x with p := desF d on x.p }) (fun x => ⟨desF_id d on x.p, rfl⟩))
   | .destroy t rz, g, h => by
@@ -300,6 +301,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .lose _, _, _ => keeps_of_map _ _ rfl
   | .delay _ _ _ _ _, g, _ => keeps_of_map _ _ rfl
   | .under e pl, g, h => by
+      simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       refine keeps_trans _ _ _ (EffI.keeps e g h) ?_
       exact keeps_of_map _ _ (onObj_ids (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl }) (fun x => ⟨gainCtl_id x.p pl, rfl⟩))
   | .bind e k, g, h => keeps_trans _ _ _ (EffI.keeps e g h) (EffI.keeps (k g.fresh) _ (EffI.valid e g h))

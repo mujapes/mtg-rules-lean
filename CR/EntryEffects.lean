@@ -39,7 +39,7 @@ theorem entZ_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
 /-- THEOREM (614.12): "put the first card with ... onto the battlefield" -/
 theorem first_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ ((EffI.first q .battlefield).run g).objs) (hi : y.p.id = g.fresh) :
-    ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbf .battlefield o && q o)) .battlefield g).objs,
+    ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && q o)) .battlefield g).objs,
       y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
   simp only [EffI.run] at hy
   rw [if_neg (by simp)] at hy
@@ -48,7 +48,7 @@ theorem first_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
 /-- THEOREM (614.12): "put card t onto the battlefield" -/
 theorem move_enters (t : Nat) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ ((EffI.move t .battlefield).run g).objs) (hi : y.p.id = g.fresh) :
-    ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbf .battlefield o && o.p.id == t)) .battlefield g).objs,
+    ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) .battlefield g).objs,
       y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
   simp only [EffI.run] at hy
   rw [if_neg (by simp)] at hy
@@ -75,11 +75,11 @@ theorem move_new (t : Nat) (g : Game) (hv : Valid12 g) (y : GO)
 
 /-- to any other zone (hand, graveyard, library, exile, command) the effect is the plain move -/
 theorem first_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
-    (EffI.first q z).run g = moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g := by
+    (EffI.first q z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 theorem move_other (t : Nat) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
-    (EffI.move t z).run g = moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g := by
+    (EffI.move t z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) z g := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 end CR.EntryEffects

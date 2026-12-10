@@ -36,7 +36,7 @@ theorem mill_top (g : Game) (pl : Nat) (o : GO) (pre post : List GO) (hs : g.obj
       objs := pre ++ ({ o with zone := .graveyard, p := ({ o.p with id := g.fresh, ctrl := zctl o .graveyard }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh .library .graveyard] } := by
   have hz : o.zone = .library := by simp [isZ] at ho; exact ho.1
   simp only [EffI.run]
-  rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs (fun x hx => by simp [hpre x hx]) (by simp [ho, hz, nbf])]
+  rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs (fun x hx => by simp [hpre x hx]) (by simp [ho, hz, nbfx, fixd, nbf])]
   simp [entZ, hz]
 
 /-- "mill n" as effect-language instructions: n single mills in sequence -/
@@ -51,14 +51,14 @@ theorem millE_succ (pl n : Nat) (g : Game) :
 /-- THEOREM (701.13a): exiling card t moves it to exile from the zone it is in (not the stack) as a
 new object with a zone event from that zone -/
 theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
-    (hpre : ∀ x ∈ pre, x.p.id = t → x.zone = .stack) (ho : o.p.id = t) (hz : o.zone ≠ .stack) :
+    (hpre : ∀ x ∈ pre, x.p.id = t → x.zone = .stack) (ho : o.p.id = t) (hz : o.zone ≠ .stack) (hf : fixd o = false) :
     (EffI.move t .exile).run g = { g with objs := pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone t g.fresh o.zone .exile] } := by
   simp only [EffI.run]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs
     (fun x hx => by
       by_cases h : x.p.id = t
       · simp [hpre x hx h]
-      · simp [h]) (by simp [ho, hz, nbf])]
+      · simp [h]) (by simp [ho, hz, nbfx, hf, nbf])]
   simp [entZ, ho]
 
 /-- THEOREM (701.17c, 610.3): an instruction referring to the milled card ("bind": the rest k gets the

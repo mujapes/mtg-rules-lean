@@ -34,7 +34,7 @@ theorem move_stays (g : Game) (t : Nat) (h : ∀ o ∈ g.objs, o.p.id = t → o.
   · unfold entZ; simp
   intro o ho
   by_cases e : o.p.id = t
-  · simp [nbf, h o ho e]
+  · simp [nbfx, nbf, h o ho e]
   · simp [e]
 
 /-- the same for "put a card with property q onto the battlefield" when every candidate is an
@@ -47,7 +47,7 @@ theorem first_stays (g : Game) (q : GO → Bool) (h : ∀ o ∈ g.objs, q o = tr
   intro o ho
   cases hq : q o
   · simp [hq]
-  · simp [nbf, h o ho hq]
+  · simp [nbfx, nbf, h o ho hq]
 
 /-- the object a battlefield move creates passed `nbf`: it is no instant or sorcery (its card
 types survive the 400.7 rebirth) -/
@@ -89,7 +89,7 @@ theorem move_bf (g : Game) (t : Nat) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
     · exact .inl ho'
     · rename_i r hr
       refine firstTo_bf _ g.fresh ?_ g.objs r hr o' ho'
-      intro x hx; simp only [Bool.and_eq_true] at hx; exact hx.2.1
+      intro x hx; simp only [nbfx, Bool.and_eq_true] at hx; exact hx.2.1.1
   rcases e with rfl | rfl
   · exact key
   · rcases key with h | h
@@ -107,7 +107,7 @@ theorem first_bf (g : Game) (q : GO → Bool) (hv : ∀ x ∈ g.objs, x.p.id < g
     · exact .inl ho'
     · rename_i r hr
       refine firstTo_bf _ g.fresh ?_ g.objs r hr o' ho'
-      intro x hx; simp only [Bool.and_eq_true] at hx; exact hx.2.1
+      intro x hx; simp only [nbfx, Bool.and_eq_true] at hx; exact hx.2.1.1
   rcases e with rfl | rfl
   · exact key
   · rcases key with h | h
