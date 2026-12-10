@@ -60,21 +60,21 @@ rule	class	status	theorem	needs	note
 103.6b	behaviour	open		B7	
 103.6c	behaviour	open		B7	
 103.7	behaviour	open		B7	
-103.8	behaviour	restated	Pregame.pregame	B7	cited only on a definition, no behaviour theorem
+103.8	behaviour	proved	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start
 103.8a	behaviour	proved	FirstTurnDraw.later_draws		
 103.8b	behaviour	open		B7	cited only in module header FirstTurnDraw
 103.8c	behaviour	proved	FirstTurnDraw.multi_draws		
 104.1	behaviour	proved	GameEnd104.win_not_draw		
 104.2	behaviour	open		S104-EndingtheGame	
 104.2a	behaviour	proved	GameLeaveAll.lrun_over		
-104.2b	behaviour	restated	GameValidP2.EffI	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.2b	behaviour	proved	SplitR101a3.effect_wins	S104-EndingtheGame	R101 (a)
 104.2c	behaviour	open		B2	
 104.2d	behaviour	open		B2	
-104.3	behaviour	restated	Game.lostEvs	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.3	heading	open	Game.lostEvs	S104-EndingtheGame	R101 (d) heading
 104.3a	behaviour	proved	GameValidAllP5.concede_loses		
 104.3b	behaviour	proved	LifeZero.zero_life_loses		
 104.3c	behaviour	proved	ConsistGame2.draws_agree		
-104.3d	behaviour	restated	Poisonous.poison_gives	S104-EndingtheGame	secondary rule on a theorem citing 2 rules
+104.3d	behaviour	open	Poisonous.poison_gives	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
 104.3e	behaviour	proved	EffWinLose.lose_lost		
 104.3f	behaviour	proved	BaseContradictions.variantB_L011		
 104.3g	behaviour	open		B2	
@@ -85,26 +85,26 @@ rule	class	status	theorem	needs	note
 104.4	behaviour	open		S104-EndingtheGame	
 104.4a	behaviour	proved	GameResult.all_lost_draw		
 104.4b	behaviour	proved	AnnRunP3.annLoop_cut		
-104.4c	behaviour	restated	EffWinLose.drawTag	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.4c	behaviour	proved	SplitR101a3.effect_draw	S104-EndingtheGame	R101 (a)
 104.4d	behaviour	open		B2	
 104.4e	behaviour	open		B2	
 104.4f	behaviour	open		B2	cited only in module header LoopRange
 104.4g	behaviour	open		B2	
 104.4h	behaviour	open		B2	
 104.4i	none	open			
-104.5	behaviour	restated	BaseContradictions.R104_2a_B	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.5	behaviour	open	BaseContradictions.R104_2a_B	R101 (c) needs player leaving the game on loss/draw in the loop	R101 (c) needs player leaving the game on loss/draw in the loop
 104.6	behaviour	open		B5	
-105.1	behaviour	restated	SBAP1.Col.white	S105-Colors	cited only on a definition, no behaviour theorem
+105.1	none	open	SBAP1.Col.white	S105-Colors	R101 (d) vocabulary: the five colours
 105.2	behaviour	proved	ColorCount.colNow_printed		
 105.2a	behaviour	proved	ColorCount.two_colours		
-105.2b	behaviour	restated	ColorCount.two_symbols_multicoloured	S105-Colors	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+105.2b	none	open	ColorCount.two_symbols_multicoloured	S105-Colors	R101 (d) definition of multicoloured
 105.2c	behaviour	proved	ColorCount.colourless_iff		
 105.3	behaviour	open		S105-Colors	
 105.4	behaviour	proved	ProtPlayer.colourless_neither		
 105.5	behaviour	open		S105-Colors	
 106.1	behaviour	open		S106-Mana	cited only in module header ManaAdd
-106.1a	behaviour	restated	ManaAdd.MT.colored	S106-Mana	cited only on a definition, no behaviour theorem
-106.1b	behaviour	restated	ManaAdd.MT	S106-Mana	cited only on a definition, no behaviour theorem
+106.1a	none	open	ManaAdd.MT.colored	S106-Mana	R101 (d) vocabulary
+106.1b	none	open	ManaAdd.MT	S106-Mana	R101 (d) vocabulary
 106.2	behaviour	open		S106-Mana	
 106.3	behaviour	open		S106-Mana	
 106.4	behaviour	proved	ManaCast.addMana_total		
@@ -115,39 +115,39 @@ rule	class	status	theorem	needs	note
 106.6a	behaviour	proved	ManaAdd.rider_on_all		
 106.7	behaviour	open		S106-Mana	cited only in module header CouldProduce
 106.8	behaviour	proved	ManaAdd.hybrid_chosen_half		
-106.9	behaviour	restated	ManaAdd.phyrexian_colour	S106-Mana	proof just unfolds a definition
-106.10	behaviour	restated	ManaAdd.generic_colorless	S106-Mana	proof just unfolds a definition
-106.11	behaviour	restated	ManaAdd.snow_colorless	S106-Mana	proof just unfolds a definition
+106.9	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
+106.10	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
+106.11	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move
 106.12	behaviour	open		S106-Mana	
 106.12a	behaviour	open		S106-Mana	
 106.12b	behaviour	open		S106-Mana	
-106.13	behaviour	restated	ManaCast.drainTo	S106-Mana	cited only on a definition, no behaviour theorem
+106.13	behaviour	open	ManaCast.drainTo	R101 (c) PARTIAL: drainTo helper not run by any effect	R101 (c) PARTIAL: drainTo helper not run by any effect
 107.1	behaviour	open		S107-NumbersandSymbols	cited only in module header Numbers
 107.1a	behaviour	open		S107-NumbersandSymbols	
 107.1b	behaviour	proved	Numbers.neg_damage_nothing		
 107.1c	behaviour	open		S107-NumbersandSymbols	
-107.2	behaviour	restated	XCost.num	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.2	behaviour	open	XCost.num	R101 (c) needs undefined-number reads in game effects	R101 (c) needs undefined-number reads in game effects
 107.3	behaviour	proved	GameValidAllP5.costX_generic		
 107.3a	behaviour	proved	XCast.costX_at		
 107.3b	behaviour	proved	FreeCast.free_cost_x		
 107.3c	behaviour	open		S107-NumbersandSymbols	
 107.3d	behaviour	open		S107-NumbersandSymbols	
 107.3e	behaviour	open		S107-NumbersandSymbols	
-107.3f	behaviour	restated	XValue.Src	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
-107.3g	behaviour	restated	XCost.mv_off_stack	S107-NumbersandSymbols	proof just unfolds a definition
+107.3f	behaviour	open	XValue.Src	R101 (c) needs controller choice of undefined X	R101 (c) needs controller choice of undefined X
+107.3g	behaviour	open	XCost.mv_off_stack	R101 (c) PARTIAL: rfl on mv helper; needs MV read of off-stack objects in game	R101 (c) PARTIAL: rfl on mv helper; needs MV read of off-stack objects in game
 107.3h	behaviour	open		S107-NumbersandSymbols	
-107.3i	behaviour	restated	XCast.costX_at	S107-NumbersandSymbols	secondary rule on a theorem citing 2 rules
+107.3i	behaviour	open	XCast.costX_at	R101 (c) helper only; needs X shared across object instances in game	R101 (c) helper only; needs X shared across object instances in game
 107.3j	behaviour	open		S107-NumbersandSymbols	cited only in module header XSlots
 107.3k	behaviour	open		S107-NumbersandSymbols	
-107.3m	behaviour	restated	KwCtrLoop.ravenous_enters	S107-NumbersandSymbols	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
-107.3n	behaviour	restated	XValue.Src	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.3m	behaviour	open	KwCtrLoop.ravenous_enters	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast
+107.3n	behaviour	open	XValue.Src	R101 (c) needs X carried into delayed triggers	R101 (c) needs X carried into delayed triggers
 107.3p	behaviour	open		S107-NumbersandSymbols	
 107.4	behaviour	open		S107-NumbersandSymbols	cited only in module header ReduceSym
 107.4a	behaviour	proved	ReduceSym.colored_needs_type		
 107.4b	behaviour	proved	ReduceSym.generic_any_type		
 107.4c	behaviour	proved	ReduceSym.colorless_needs_type		
 107.4d	behaviour	proved	ReduceSym.zero_paid		
-107.4e	behaviour	restated	ReduceSym.RSym	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.4e	behaviour	open	ReduceSym.RSym	R101 (c) needs hybrid symbol payment either way in cast payment	R101 (c) needs hybrid symbol payment either way in cast payment
 107.4f	behaviour	proved	GameValidAllP4.phyG_ok		
 107.4g	behaviour	open		S107-NumbersandSymbols	
 107.4h	behaviour	proved	SnowCost.payS_short		
@@ -169,10 +169,10 @@ rule	class	status	theorem	needs	note
 107.16	behaviour	open		S107-NumbersandSymbols	cited only in module header ClassLevel
 107.16a	behaviour	proved	ClassLevel.needs_sorcery		
 107.17	behaviour	open		S107-NumbersandSymbols	
-107.17a	behaviour	restated	PlayerCtrGame.payPC_removes	S107-NumbersandSymbols	secondary rule on a theorem citing 2 rules
+107.17a	behaviour	proved	SplitR101a4.ticket_paid	S107-NumbersandSymbols	R101 (a) ticket kind
 107.18	behaviour	open		S107-NumbersandSymbols	cited only in module header Pawprint
 108.1	none	open			
-108.2	behaviour	restated	CardWords.newOut_card	S108-Cards	proof just unfolds a definition
+108.2	none	open	CardWords.newOut_card	S108-Cards	R101 (d) meaning of the word card
 108.2a	behaviour	proved	CardWords.all_trad_same		
 108.2b	behaviour	proved	CardWords.token_not_card		
 108.3	behaviour	proved	CardOwner.holder_move		
@@ -182,16 +182,16 @@ rule	class	status	theorem	needs	note
 108.4a	behaviour	proved	CardOwner.holder_owner		
 108.5	behaviour	proved	CardWords.nontrad_stays		
 108.6	behaviour	open		S108-Cards	
-109.1	behaviour	restated	Emblem.emblem_kind	S109-Objects	proof just unfolds a definition
+109.1	none	open	Emblem.emblem_kind	S109-Objects	R101 (d) vocabulary: kinds of object
 109.2	behaviour	proved	ObjectWords.bare_bf		
 109.2a	behaviour	proved	ObjectWords.card_zone		
 109.2b	behaviour	proved	ObjectWords.spell_stack		
 109.2c	behaviour	proved	ObjectWords.source_any		
 109.2d	behaviour	open		S109-Objects	
-109.3	behaviour	restated	CardName.reborn_name	S109-Objects	proof just unfolds a definition
+109.3	none	open	CardName.reborn_name	S109-Objects	R101 (d) list of characteristics
 109.4	behaviour	proved	ControllerRule.off_stack_bf		
 109.4a	behaviour	open		S109-Objects	
-109.4b	behaviour	restated	AbilitySource.trig_source	S109-Objects	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+109.4b	behaviour	proved	AbilitySource.trig_source	S109-Objects	R101: theorem is this rule's own content, credited to no other rule
 109.4c	behaviour	proved	ControllerRule.emblem_controller		
 109.4d	behaviour	open		B3	
 109.4e	behaviour	open		B3	
@@ -207,18 +207,18 @@ rule	class	status	theorem	needs	note
 110.4a	behaviour	open		S110-Permanents	
 110.4b	behaviour	open		S110-Permanents	
 110.4c	behaviour	proved	TypeLoss.loses_all_types_stays		
-110.5	behaviour	restated	PermWords.permStatus	S110-Permanents	cited only on a definition, no behaviour theorem
+110.5	none	open	PermWords.permStatus	S110-Permanents	R101 (d) vocabulary: status
 110.5a	behaviour	open		S110-Permanents	
 110.5b	behaviour	proved	PermWords.newOut_untapped		
 110.5c	behaviour	open		S110-Permanents	
-110.5d	behaviour	restated	PermWords.permStatus	S110-Permanents	cited only on a definition, no behaviour theorem
+110.5d	none	open	PermWords.permStatus	S110-Permanents	R101 (d) vocabulary: only permanents have status
 111.1	behaviour	proved	EntryAll.create_enters		
 111.2	behaviour	proved	TokenWords.made_owner_ctrl		
 111.3	behaviour	proved	TokenChars111.chars_defined		
-111.4	behaviour	restated	SBAP1.Perm	S111-Tokens	cited only on a definition, no behaviour theorem
+111.4	behaviour	open	SBAP1.Perm	R101 (c) needs token name/subtype setting on create	R101 (c) needs token name/subtype setting on create
 111.5	behaviour	proved	CovR96c.copy_nonperm_none		
-111.6	behaviour	restated	TokenWords.made_not_card	S111-Tokens	proof just unfolds a definition
-111.7	behaviour	restated	GameValidStackP8.no_invalid_game_state	S111-Tokens	secondary rule on a theorem citing 3 rules
+111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)
+111.7	behaviour	open	GameValidStackP8.no_invalid_game_state	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here
 111.8	behaviour	open		S111-Tokens	cited only in module header GameToken
 111.9	behaviour	proved	TokenChars111.legendary_named		
 111.10	behaviour	open		B4	
@@ -271,16 +271,16 @@ rule	class	status	theorem	needs	note
 113.4	behaviour	proved	CovR95a.mana_without_priority		
 113.5	behaviour	open		S113-Abilities	cited only in module header LoyaltyOnce
 113.6	behaviour	proved	Triggers.source_on_battlefield		
-113.6a	behaviour	restated	FunctionZones.Src	S113-Abilities	cited only on a definition, no behaviour theorem
-113.6b	behaviour	restated	FunctionZones.Src	S113-Abilities	cited only on a definition, no behaviour theorem
+113.6a	behaviour	open	FunctionZones.Src	R101 (c) needs CDA evaluation in every zone	R101 (c) needs CDA evaluation in every zone
+113.6b	behaviour	open	FunctionZones.Src	R101 (c) needs ability function-zone gating in the loop	R101 (c) needs ability function-zone gating in the loop
 113.6c	behaviour	open		S113-Abilities	cited only in module header FunctionZones
-113.6d	behaviour	restated	GraveCastStatics.only_on_stack	S113-Abilities	secondary rule on a theorem citing 2 rules
+113.6d	behaviour	open	GraveCastStatics.only_on_stack	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general
 113.6e	behaviour	proved	FunctionZones.overlap_union		
-113.6f	behaviour	restated	FunctionZones.overlap_union	S113-Abilities	secondary rule on a theorem citing 2 rules
+113.6f	behaviour	open	FunctionZones.overlap_union	R101 (c) helper on masks; needs cast-zone permission from any zone	R101 (c) helper on masks; needs cast-zone permission from any zone
 113.6g	behaviour	open		S113-Abilities	
 113.6h	behaviour	open		S113-Abilities	
 113.6i	behaviour	open		S113-Abilities	
-113.6j	behaviour	restated	GameActivate.handOK	S113-Abilities	cited only on a definition, no behaviour theorem
+113.6j	behaviour	open	GameActivate.handOK	R101 (c) helper only; needs activation from non-battlefield zones theorem	R101 (c) helper only; needs activation from non-battlefield zones theorem
 113.6k	behaviour	open		S113-Abilities	
 113.6m	behaviour	proved	KwHandAct.hand_needs_disc		
 113.6n	behaviour	open		S113-Abilities	
@@ -295,9 +295,9 @@ rule	class	status	theorem	needs	note
 113.10c	behaviour	open		S113-Abilities	cited only in module header MostRecent
 113.11	behaviour	open		S113-Abilities	
 113.12	behaviour	open		S113-Abilities	cited only in module header GrantForm
-114.1	behaviour	restated	EmblemLoop.run_eq_getEmblem	S114-Emblems	proof just unfolds a definition
+114.1	behaviour	open	EmblemLoop.run_eq_getEmblem	R101 (c) rfl unfolding; needs emblem creation through the loop	R101 (c) rfl unfolding; needs emblem creation through the loop
 114.2	behaviour	proved	EmblemLoop.run_new		
-114.3	behaviour	restated	GameValidP2.emblemNew	S114-Emblems	cited only on a definition, no behaviour theorem
+114.3	behaviour	proved	SplitR101a6.emblem_bare	S114-Emblems	R101 (a)
 114.4	behaviour	open		S114-Emblems	cited only in module header Emblem
 114.5	behaviour	proved	CommandTypes.emblemO_not_card		
 115.1	behaviour	proved	EmblemLoop.not_acts		
@@ -308,7 +308,7 @@ rule	class	status	theorem	needs	note
 115.1e	behaviour	open		S115-Targets	
 115.2	behaviour	open		S115-Targets	
 115.3	behaviour	proved	ActTargetInst.act_dup_refused		
-115.4	behaviour	restated	TargetRule.lrun_targets_ok	S115-Targets	secondary rule on a theorem citing 7 rules
+115.4	behaviour	open	TargetRule.lrun_targets_ok	R101 (c) needs any-target words as targeting	R101 (c) needs any-target words as targeting
 115.5	behaviour	proved	TargetSelf.choice_not_self		
 115.6	behaviour	open		S115-Targets	
 115.7	behaviour	open		B10	
@@ -343,18 +343,18 @@ rule	class	status	theorem	needs	note
 116.3	behaviour	proved	SpecialNoStack.sa_keeps_priority		
 117.1	behaviour	proved	PriorityActions.cast_input_needs_priority		
 117.1a	behaviour	proved	Casting.instant_any_time		
-117.1b	behaviour	restated	TimingLoop.instant_speed	S117-TimingandPriority	proof just unfolds a definition
+117.1b	behaviour	open	TimingLoop.instant_speed	R101 (c) rfl on helper; needs activation legal whenever priority	R101 (c) rfl on helper; needs activation legal whenever priority
 117.1c	behaviour	proved	SpecialTiming.needs_priority		
 117.1d	behaviour	open		S117-TimingandPriority	cited only in module header ManaWindow
 117.2	behaviour	open		S117-TimingandPriority	cited only in module header PriorityActions
 117.2a	behaviour	proved	PriorityActions.trigger_no_stack		
 117.2b	behaviour	open		S117-TimingandPriority	cited only in module header LayersAlways
-117.2c	behaviour	restated	CovR95b.tba_no_stack_before_priority	S117-TimingandPriority	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+117.2c	behaviour	open	CovR95b.tba_no_stack_before_priority	R101 (c) theorem is 703's; needs TBA-before-priority stated per step	R101 (c) theorem is 703's; needs TBA-before-priority stated per step
 117.2d	behaviour	proved	CovR95a.sba_before_priority		
 117.2e	behaviour	open		S117-TimingandPriority	
 117.3	behaviour	open		S117-TimingandPriority	cited only in module header GamePass
 117.3a	behaviour	proved	GameFlow.new_step_ap_priority		
-117.3b	behaviour	restated	GamePass.gpass_resolves	S117-TimingandPriority	secondary rule on a theorem citing 3 rules (statement has 3 conjuncts, may split)
+117.3b	behaviour	proved	SplitR101a4.active_after_resolve	S117-TimingandPriority	R101 (b) holder conjunct
 117.3c	behaviour	proved	GameCast.cast_ok		
 117.3d	behaviour	proved	Priority.pass_rotates		
 117.4	behaviour	proved	GamePass.gpass_resolves		
@@ -369,7 +369,7 @@ rule	class	status	theorem	needs	note
 118.3c	behaviour	open		S118-Costs	
 118.4	behaviour	open		S118-Costs	
 118.5	behaviour	proved	CostReduce.zero_pay		
-118.5a	behaviour	restated	CostReduce.zero_still_paid	S118-Costs	secondary rule on a theorem citing 2 rules
+118.5a	behaviour	open	CostReduce.zero_still_paid	R101 (c) generic tryCast helper; needs zero-cost cast via the cast move	R101 (c) generic tryCast helper; needs zero-cost cast via the cast move
 118.6	behaviour	open		S118-Costs	cited only in module header UnpayableRewind
 118.6a	behaviour	open		S118-Costs	
 118.7	behaviour	proved	CostReduce.red_le		
@@ -378,7 +378,7 @@ rule	class	status	theorem	needs	note
 118.7c	behaviour	proved	CostReduce.colored_overflow		
 118.7d	behaviour	open		S118-Costs	
 118.7e	behaviour	proved	ReduceSym.hybrid_generic_half		
-118.7f	behaviour	restated	ReduceSym.phy_as_colored	S118-Costs	proof just unfolds a definition
+118.7f	behaviour	open	ReduceSym.phy_as_colored	R101 (c) rfl helper; needs Phyrexian reduction in the cast	R101 (c) rfl helper; needs Phyrexian reduction in the cast
 118.7g	behaviour	proved	ReduceSym.snows		
 118.8	behaviour	proved	GameValidAllP5.costA_add_generic		
 118.8a	behaviour	proved	CostChoices.no_choice		
@@ -389,11 +389,11 @@ rule	class	status	theorem	needs	note
 118.9a	behaviour	proved	KwAltLoop.alt_not_free		
 118.9b	behaviour	proved	GraveCastStatics.no_alt_mana_cost		
 118.9c	behaviour	proved	CostChoices.other_card		
-118.9d	behaviour	restated	FreeCast.free_cost	S118-Costs	secondary rule on a theorem citing 2 rules
+118.9d	behaviour	open	FreeCast.free_cost	R101 (c) PARTIAL: free cast only; needs adds/increases/reductions on any alt cost	R101 (c) PARTIAL: free cast only; needs adds/increases/reductions on any alt cost
 118.10	behaviour	proved	CostOnce.sac_once		
 118.11	behaviour	open		S118-Costs	
 118.12	behaviour	proved	IfYouDo.may_paid		
-118.12a	behaviour	restated	IfYouDo.unlessDo	S118-Costs	cited only on a definition, no behaviour theorem
+118.12a	behaviour	open	IfYouDo.unlessDo	R101 (c) definition only; needs unless-effect run theorem	R101 (c) definition only; needs unless-effect run theorem
 118.12b	behaviour	proved	IfYouDo.search_counts		
 118.13	behaviour	open		S118-Costs	
 118.13a	behaviour	open		S118-Costs	
@@ -410,9 +410,9 @@ rule	class	status	theorem	needs	note
 119.3	behaviour	proved	LifeGame.life_adjusts		
 119.4	behaviour	proved	GameCosts.life_needs_total		
 119.4a	behaviour	open		B2	
-119.4b	behaviour	restated	GameCosts.canPay	S119-Life	cited only on a definition, no behaviour theorem
+119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
 119.5	behaviour	proved	LifeGame.setTo_total		
-119.6	behaviour	restated	LifeZero.zero_life_loses	S119-Life	secondary rule on a theorem citing 2 rules
+119.6	behaviour	open	LifeZero.zero_life_loses	R101 (c) same content as 704.5a (proved there); LifeZero is a helper	R101 (c) same content as 704.5a (proved there); LifeZero is a helper
 119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
 119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
 119.9	behaviour	proved	LifeGame.life_event		
@@ -432,16 +432,16 @@ rule	class	status	theorem	needs	note
 120.3g	behaviour	proved	Cov701a.results_noncombat_tox		
 120.3h	behaviour	proved	PermBasics.hurt_battle_nomark		
 120.4	behaviour	proved	DmgProcess.dmgPl_objs		
-120.4a	behaviour	restated	BaseContradictions.R120_4a	S120-Damage	cited only on a definition, no behaviour theorem
-120.4b	behaviour	restated	DmgProcess.dmgPl_events	S120-Damage	secondary rule on a theorem citing 2 rules
+120.4a	behaviour	open	BaseContradictions.R120_4a	R101 (c) needs excess-damage redirection	R101 (c) needs excess-damage redirection
+120.4b	behaviour	open	DmgProcess.dmgPl_events	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order
 120.4c	behaviour	proved	DmgProcess.dmgPl_life		
-120.4d	behaviour	restated	DmgKinds.dmg_event_kind	S120-Damage	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+120.4d	behaviour	open	DmgKinds.dmg_event_kind	R101 (c) theorem is 120.1a's; needs event-last ordering	R101 (c) theorem is 120.1a's; needs event-last ordering
 120.5	behaviour	proved	DamageGame.damage_no_destroy		
 120.6	behaviour	proved	DamageGame.untap_keeps_damage		
-120.7	behaviour	restated	DamageGame.source_named	S120-Damage	secondary rule on a theorem citing 3 rules
+120.7	behaviour	open	DamageGame.source_named	R101 (c) theorem credited to 120.1; needs choose-a-source	R101 (c) theorem credited to 120.1; needs choose-a-source
 120.8	behaviour	proved	CounterGuard.shield_zero_damage		
 120.9	behaviour	proved	DamageBy.prim_other		
-120.10	behaviour	restated	BaseContradictions.R120_10	S120-Damage	cited only on a definition, no behaviour theorem
+120.10	behaviour	open	BaseContradictions.R120_10	R101 (c) needs excess-damage triggers	R101 (c) needs excess-damage triggers
 121.1	behaviour	proved	DrawEvent.eff_draw_event		
 121.2	behaviour	proved	DrawCount.draw_adds_one		
 121.2a	behaviour	open		B8	
@@ -451,9 +451,9 @@ rule	class	status	theorem	needs	note
 121.3	behaviour	proved	Zones405.draw_empty		
 121.3a	behaviour	open		S121-DrawingaCard	
 121.4	behaviour	proved	DrawEvent.eff_draw_empty		
-121.5	behaviour	restated	DrawEvent.move_no_draw	S121-DrawingaCard	proof just unfolds a definition
+121.5	behaviour	proved	DrawEvent.move_no_draw	S121-DrawingaCard	R101: theorem is this rule's own content, credited to no other rule
 121.6	heading	proved	DrawReplace.replaced		
-121.6a	behaviour	restated	DrawReplace.replaced	S121-DrawingaCard	secondary rule on a theorem citing 3 rules
+121.6a	behaviour	open	DrawReplace.replaced	R101 (c) same theorem credited to 121.6 (same content)	R101 (c) same theorem credited to 121.6 (same content)
 121.6b	behaviour	open		B8	
 121.6c	behaviour	open		B8	
 121.7	behaviour	open		B8	
@@ -470,14 +470,14 @@ rule	class	status	theorem	needs	note
 122.1h	behaviour	proved	DestroyLoop.destroy_finality		
 122.1i	behaviour	open		B9	
 122.1j	behaviour	open		S122-Counters	
-122.2	behaviour	restated	CtrKinds.reborn_count	S122-Counters	secondary rule on a theorem citing 2 rules
+122.2	behaviour	open	CtrKinds.reborn_count	R101 (c) rfl on reborn helper; needs statement through a zone move	R101 (c) rfl on reborn helper; needs statement through a zone move
 122.3	behaviour	open		S122-Counters	cited only in module header CounterMove
 122.4	behaviour	open		S122-Counters	cited only in module header CounterMove
 122.5	behaviour	proved	CounterGame.board_gmove		
-122.6	behaviour	restated	EntersAsPart.enters_as	S122-Counters	secondary rule on a theorem citing 2 rules (statement has 3 conjuncts, may split)
+122.6	behaviour	proved	EntersAsPart.enters_as	S122-Counters	R101: theorem is this rule's own content (with 603.6d), credited to no other rule
 122.6a	behaviour	open		S122-Counters	
 122.7	behaviour	open		S122-Counters	cited only in module header CounterMove
-122.8	behaviour	restated	CounterGame.board_gput	S122-Counters	secondary rule on a theorem citing 2 rules
+122.8	behaviour	open	CounterGame.board_gput	R101 (c) needs counters-moving trigger look-back	R101 (c) needs counters-moving trigger look-back
 122.9	behaviour	open		S122-Counters	cited only in module header CounterMove
 123.1	behaviour	open		B6	
 123.2	none	open			
@@ -510,22 +510,22 @@ rule	class	status	theorem	needs	note
 200.3	behaviour	open		S200-General	
 201.1	behaviour	open		S201-Name	
 201.2	behaviour	open		S201-Name	cited only in module header SuperType
-201.2a	behaviour	restated	SBALemmas.legend_unique	S201-Name	secondary rule on a theorem citing 2 rules
+201.2a	behaviour	open	SBALemmas.legend_unique	R101 (c) needs multi-name objects	R101 (c) needs multi-name objects
 201.2b	behaviour	proved	CardName.diffNames_nameless		
-201.2c	behaviour	restated	LiteralScopes.differentName	S201-Name	cited only on a definition, no behaviour theorem
+201.2c	behaviour	open	LiteralScopes.differentName	R101 (c) helper only	R101 (c) helper only
 201.3	behaviour	open		S201-Name	
-201.3a	behaviour	restated	CardName.sameNameI	S201-Name	cited only on a definition, no behaviour theorem
+201.3a	behaviour	open	CardName.sameNameI	R101 (c) helper only; needs interchangeable names in game reads	R101 (c) helper only; needs interchangeable names in game reads
 201.3b	none	open			
 201.3c	none	open			
-201.4	behaviour	restated	SBAP2.sameNm	S201-Name	cited only on a definition, no behaviour theorem
+201.4	behaviour	open	SBAP2.sameNm	R101 (c) needs name choice restricted to Oracle names	R101 (c) needs name choice restricted to Oracle names
 201.4a	behaviour	open		S201-Name	cited only in module header NameDB
 201.4b	behaviour	open		B1	
 201.4c	behaviour	open		B1	
 201.4d	behaviour	open		B1	
 201.4e	behaviour	open		B1	
 201.4f	behaviour	open		B1	
-201.4g	behaviour	restated	CardName.chosen	S201-Name	cited only on a definition, no behaviour theorem
-201.5	behaviour	restated	CardName.byId	S201-Name	cited only on a definition, no behaviour theorem
+201.4g	behaviour	open	CardName.chosen	R101 (c) helper only	R101 (c) helper only
+201.5	behaviour	open	CardName.byId	R101 (c) helper only; needs self-reference by name in effects	R101 (c) helper only; needs self-reference by name in effects
 201.5a	behaviour	open		S201-Name	
 201.5b	behaviour	open		S201-Name	
 201.5c	behaviour	open		S201-Name	
@@ -540,17 +540,17 @@ rule	class	status	theorem	needs	note
 202.2d	behaviour	open		S202-ManaCostandColor	
 202.2e	behaviour	open		S202-ManaCostandColor	
 202.2f	behaviour	open		S202-ManaCostandColor	
-202.3	behaviour	restated	XCost.mv	S202-ManaCostandColor	cited only on a definition, no behaviour theorem
+202.3	behaviour	open	XCost.mv	R101 (c) helper only; needs MV read in game	R101 (c) helper only; needs MV read in game
 202.3a	behaviour	open		B1	
 202.3b	behaviour	open		S202-ManaCostandColor	cited only in module header MVSource
 202.3c	behaviour	open		B1	
 202.3d	behaviour	open		B1	
-202.3e	behaviour	restated	Cascade.casc_spell	S202-ManaCostandColor	secondary rule on a theorem citing 2 rules
+202.3e	behaviour	open	Cascade.casc_spell	R101 (c) PARTIAL: cascade only	R101 (c) PARTIAL: cascade only
 202.3f	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols
 202.3g	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols
-202.4	behaviour	restated	CostChoices.cast_keeps_mv	S202-ManaCostandColor	secondary rule on a theorem citing 3 rules
+202.4	behaviour	open	CostChoices.cast_keeps_mv	R101 (c) theorem credited to 118.8d	R101 (c) theorem credited to 118.8d
 203.1	none	open			
-204.1	behaviour	restated	ColorIndicator.no_cost	S204-ColorIndicator	proof just unfolds a definition
+204.1	none	open	ColorIndicator.no_cost	S204-ColorIndicator	R101 (d) card layout
 204.2	behaviour	proved	ColorIndicator.has_indicator		
 205.1	behaviour	open		S205-TypeLine	
 205.1a	behaviour	proved	LayerType.set_wins		
@@ -566,24 +566,24 @@ rule	class	status	theorem	needs	note
 205.3d	behaviour	proved	GameWin.setTY_subsOK		
 205.3e	behaviour	open		S205-TypeLine	
 205.3f	none	open			
-205.3g	behaviour	restated	SBAP1.Perm	S205-TypeLine	cited only on a definition, no behaviour theorem
+205.3g	none	open	SBAP1.Perm	S205-TypeLine	R101 (d) list of artifact types
 205.3h	behaviour	open		S205-TypeLine	
 205.3i	behaviour	open		S205-TypeLine	
 205.3j	behaviour	open		S205-TypeLine	
 205.3k	behaviour	open		S205-TypeLine	
-205.3m	behaviour	restated	Devoid.allTypes		cited only on a definition (stand-in comment), no behaviour theorem
+205.3m	none	open	Devoid.allTypes		R101 (d) list of creature types
 205.3n	behaviour	open		S205-TypeLine	
 205.3p	behaviour	open		S205-TypeLine	
 205.3q	behaviour	open		S205-TypeLine	
 205.3r	behaviour	open		S205-TypeLine	
 205.4	heading	restated	SuperType.reborn_sup		secondary rule on a theorem citing 2 rules
-205.4a	behaviour	restated	SBAP1.Sup.basic	S205-TypeLine	cited only on a definition, no behaviour theorem
+205.4a	none	open	SBAP1.Sup.basic	S205-TypeLine	R101 (d) list of supertypes
 205.4b	behaviour	proved	SuperType.updT_sup		
 205.4c	behaviour	proved	SuperType.updT_basic		
 205.4d	behaviour	proved	SupertypeSBA.legend_subject		
 205.4e	behaviour	proved	LegendCast.not_bad_of		
 205.4f	behaviour	proved	SupertypeSBA.world_subject		
-205.4g	behaviour	restated	SnowPool.nonsnow_source_same	S205-TypeLine	secondary rule on a theorem citing 2 rules
+205.4g	none	open	SnowPool.nonsnow_source_same	S205-TypeLine	R101 (d) definition of snow permanent
 205.4h	behaviour	open		S205-TypeLine	cited only in module header CommandDecks
 206.1	none	open			
 206.2	none	open			
@@ -607,16 +607,16 @@ rule	class	status	theorem	needs	note
 208.2a	behaviour	open		S208-PowerToughness	
 208.2b	behaviour	open		S208-PowerToughness	
 208.3	behaviour	proved	NoncreaturePT.dies_ignores_pt		
-208.3a	behaviour	restated	NoncreaturePT.dies_ignores_pt	S208-PowerToughness	secondary rule on a theorem citing 2 rules
+208.3a	behaviour	open	NoncreaturePT.dies_ignores_pt	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures
 208.4	behaviour	open		S208-PowerToughness	
 208.4a	behaviour	open		S208-PowerToughness	
 208.4b	behaviour	open		S208-PowerToughness	
-208.5	behaviour	restated	LoyDef.power_default	S208-PowerToughness	proof just unfolds a definition
+208.5	behaviour	open	LoyDef.power_default	R101 (c) rfl default; needs undefined power read in game	R101 (c) rfl default; needs undefined power read in game
 209.1	behaviour	proved	LoyDef.reborn_printed_kept		
 209.2	behaviour	open		S209-Loyalty	cited only in module header LoyaltyOnce
 210.1	behaviour	open		S210-Defense	cited only in module header LoyDef
-211.1	behaviour	restated	Vanguard.vgMax	S211-HandModifier	cited only on a definition, no behaviour theorem
-212.1	behaviour	restated	Vanguard.vgLife	S212-LifeModifier	cited only on a definition, no behaviour theorem
+211.1	none	open	Vanguard.vgMax	S211-HandModifier	R101 (d) card layout
+212.1	none	open	Vanguard.vgLife	S212-LifeModifier	R101 (d) card layout
 213.1	none	open			
 213.1a	none	open			
 213.1b	none	open			
@@ -645,9 +645,9 @@ rule	class	status	theorem	needs	note
 301.7a	behaviour	proved	CardTypesP1.vehicle_noncreature_no_pt		
 301.7b	behaviour	proved	CardTypesP1.vehicle_creature_printed		
 302.1	behaviour	open		S302-Creatures	
-302.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S302-Creatures	secondary rule on a theorem citing 5 rules
+302.2	behaviour	proved	SplitR101a2.creature_resolves	S302-Creatures	R101 (a)
 302.3	behaviour	open		S302-Creatures	
-302.4	behaviour	restated	BaseContradictions.patchedPT	S302-Creatures	cited only on a definition, no behaviour theorem
+302.4	none	open	BaseContradictions.patchedPT	S302-Creatures	R101 (d) vocabulary: which objects have PT
 302.4a	behaviour	open		S302-Creatures	
 302.4b	behaviour	proved	PermBasics.dies_lethal		
 302.4c	behaviour	open		S302-Creatures	
@@ -655,7 +655,7 @@ rule	class	status	theorem	needs	note
 302.6	behaviour	proved	CardTypesP2.resolve_sick_ctrl		
 302.7	behaviour	proved	PermBasics.hurt_creature		
 303.1	behaviour	open		S303-Enchantments	
-303.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S303-Enchantments	secondary rule on a theorem citing 5 rules
+303.2	behaviour	proved	SplitR101a2.enchantment_resolves	S303-Enchantments	R101 (a)
 303.3	behaviour	open		S303-Enchantments	
 303.4	behaviour	proved	AuraHost.auras_legal_after_window		
 303.4a	behaviour	proved	CardTypesP1.aura_spell_enters_attached		DRIFT? (word-overlap suspect, unverified) CardTypesP3.enchant_land_nonland_dies:text matches 303.4c CardTypesP3.enchant_creature_you_control_dies:text matches 303.4d
@@ -672,7 +672,7 @@ rule	class	status	theorem	needs	note
 303.4m	behaviour	open		S303-Enchantments	
 303.5	behaviour	open		S303-Enchantments	
 303.6	behaviour	open		S303-Enchantments	
-303.7	behaviour	restated	CommandTypes.role_tie_same_ctrl	S303-Enchantments	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+303.7	none	open	CommandTypes.role_tie_same_ctrl	S303-Enchantments	R101 (d) subtype exists
 303.7a	behaviour	proved	RoleSBA.older_role_dies		
 304.1	behaviour	open		S304-Instants	
 304.2	behaviour	proved	SpellResolveLoop.to_owner_graveyard		
@@ -691,7 +691,7 @@ rule	class	status	theorem	needs	note
 305.8	behaviour	open		S305-Lands	
 305.9	behaviour	proved	LandNoCast.cast_land_refused		
 306.1	behaviour	open		S306-Planeswalkers	
-306.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S306-Planeswalkers	secondary rule on a theorem citing 5 rules
+306.2	behaviour	proved	SplitR101a2.planeswalker_resolves	S306-Planeswalkers	R101 (a)
 306.3	behaviour	open		S306-Planeswalkers	
 306.4	none	open			
 306.5	behaviour	open		S306-Planeswalkers	cited only in module header CardTypesP1
@@ -704,10 +704,10 @@ rule	class	status	theorem	needs	note
 306.8	behaviour	proved	PermBasics.hurt_pw		
 306.9	behaviour	proved	PermBasics.dies_loyalty0		
 307.1	behaviour	proved	CastGate.sorcery_timing		
-307.2	behaviour	restated	SpellResolveLoop.to_owner_graveyard	S307-Sorceries	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+307.2	behaviour	proved	SplitR101a2.sorcery_resolves	S307-Sorceries	R101 (a)
 307.3	behaviour	open		S307-Sorceries	
-307.4	behaviour	restated	NonpermBf.move_stays	S307-Sorceries	secondary rule on a theorem citing 2 rules
-307.5	behaviour	restated	CardTypesP2.sorceryTime	S307-Sorceries	cited only on a definition, no behaviour theorem
+307.4	behaviour	open	NonpermBf.move_stays	R101 (c) theorem is 304.4's; sorcery not linked to nonperm flag	R101 (c) theorem is 304.4's; sorcery not linked to nonperm flag
+307.5	behaviour	open	CardTypesP2.sorceryTime	R101 (c) helper only	R101 (c) helper only
 307.5a	behaviour	proved	CardTypesP2.nonSorcery_iff		
 308.1	behaviour	open		S308-Kindreds	
 308.2	behaviour	open		S308-Kindreds	
@@ -727,18 +727,18 @@ rule	class	status	theorem	needs	note
 309.5a	behaviour	open		B3	cited only in module header DungeonSba
 309.5b	behaviour	open		B3	
 309.6	behaviour	proved	DungeonSba.sba_completes		
-309.7	behaviour	restated	DungeonSba.sba_completes	B3	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
-310.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S310-Battles	secondary rule on a theorem citing 5 rules
+310.2	behaviour	proved	SplitR101a2.battle_resolves	S310-Battles	R101 (a)
 310.3	behaviour	open		S310-Battles	
-310.4	behaviour	restated	SBAP1.Perm	S310-Battles	cited only on a definition, no behaviour theorem
+310.4	none	open	SBAP1.Perm	S310-Battles	R101 (d) defense is a characteristic (vocabulary)
 310.4a	behaviour	open		S310-Battles	
-310.4b	behaviour	restated	CardTypesP1.enters_with_printed	S310-Battles	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
-310.4c	behaviour	restated	CardTypesP1.pw_damage_loyalty	S310-Battles	secondary rule on a theorem citing 4 rules
+310.4b	behaviour	proved	SplitR101a4.battle_enters_defense	S310-Battles	R101 (b) defense conjunct
+310.4c	none	open	CardTypesP1.pw_damage_loyalty	S310-Battles	R101 (d) definition of defense
 310.5	behaviour	proved	AttackTargets.battle_attackable		
 310.6	behaviour	proved	PermBasics.hurt_battle		
 310.7	behaviour	proved	PermBasics.dies_defense0		
-310.8	behaviour	restated	GameValidStackP7.atkTgtOK	S310-Battles	cited only on a definition, no behaviour theorem
+310.8	behaviour	open	GameValidStackP7.atkTgtOK	R101 (c) needs non-Siege zero-defense SBA	R101 (c) needs non-Siege zero-defense SBA
 310.9	behaviour	open		S310-Battles	cited only in module header CardTypesP1
 310.9a	behaviour	proved	CardTypesP1.protect_in_loop		
 310.9b	behaviour	proved	CardTypesP1.battle_protector_not_attacker		
@@ -747,24 +747,24 @@ rule	class	status	theorem	needs	note
 310.9e	behaviour	open		S310-Battles	
 310.9f	behaviour	open		S310-Battles	cited only in module header CardTypesP1
 310.9g	behaviour	open		S310-Battles	cited only in module header CardTypesP1
-310.10	behaviour	restated	AuraNotCreature.aura_cb_dies	S310-Battles	secondary rule on a theorem citing 2 rules
+310.10	behaviour	open	AuraNotCreature.aura_cb_dies	R101 (c) machine kills the battle; rule unattaches it	R101 (c) machine kills the battle; rule unattaches it
 310.11	behaviour	proved	CardTypesP3.battle_no_protector_dies		
 310.12	behaviour	open		S310-Battles	cited only in module header CardTypesP1
-310.12a	behaviour	restated	CardTypesP1.battle_protector_not_attacker	S310-Battles	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split); DRIFT: 7 decls (SBAP3, CardTypesP3, GameValidAllP6, GameValidStackP7) cite 310.11a, which does not exist in the CR; protector rules are 310.9a-g / 310.11 / 310.12a
+310.12a	behaviour	open	CardTypesP1.battle_protector_not_attacker	R101 (c) needs protector choice among opponents on entering	R101 (c) needs protector choice among opponents on entering
 310.12b	behaviour	open		S310-Battles	
 311.1	behaviour	open		B3	
-311.2	behaviour	restated	SBAP2.Perm.nontrad	B3	cited only on a definition, no behaviour theorem
+311.2	behaviour	open	SBAP2.Perm.nontrad	R101 (c) needs plane cards fixed in command zone	R101 (c) needs plane cards fixed in command zone
 311.3	behaviour	open		B3	
 311.4	behaviour	open		B3	
 311.5	behaviour	open		B3	
 311.6	behaviour	proved	CommandDecks.walk_new_object		
 311.7	behaviour	open		B3	
 312.1	behaviour	open		B3	
-312.2	behaviour	restated	SBAP2.Perm.nontrad	B3	cited only on a definition, no behaviour theorem
+312.2	behaviour	open	SBAP2.Perm.nontrad	R101 (c) needs phenomenon cards fixed in command zone	R101 (c) needs phenomenon cards fixed in command zone
 312.3	behaviour	open		B3	
 312.4	behaviour	open		B3	
 312.5	behaviour	open		B3	
-312.6	behaviour	restated	CommandDecks.walk_new_object	B3	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+312.6	behaviour	open	CommandDecks.walk_new_object	R101 (c) theorem is 311.6's; needs phenomenon face-down	R101 (c) theorem is 311.6's; needs phenomenon face-down
 312.7	behaviour	proved	CommandDecks.phen_walks		
 313.1	behaviour	open		B3	
 313.2	behaviour	proved	CommandCards.cmd_not_in_view		
@@ -774,15 +774,15 @@ rule	class	status	theorem	needs	note
 313.6	behaviour	open		B3	
 313.7	behaviour	open		B3	
 314.1	behaviour	open		B3	
-314.2	behaviour	restated	CommandCards.cmd_not_in_view	B3	secondary rule on a theorem citing 3 rules
+314.2	behaviour	open	CommandCards.cmd_not_in_view	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind
 314.3	behaviour	open		B3	
 314.4	behaviour	open		B3	
 314.5	behaviour	open		B3	
-314.6	behaviour	restated	CommandDecks.schemeSba	B3	cited only on a definition, no behaviour theorem
+314.6	behaviour	open	CommandDecks.schemeSba	R101 (c) helper only	R101 (c) helper only
 314.7	behaviour	open		B3	
 315.1	behaviour	open		B3	
 315.2	behaviour	open		B3	
-315.3	behaviour	restated	CommandCards.cmd_not_in_view	B3	secondary rule on a theorem citing 3 rules
+315.3	behaviour	open	CommandCards.cmd_not_in_view	R101 (c) PARTIAL: generic command-zone theorem (313.2); no conspiracy kind	R101 (c) PARTIAL: generic command-zone theorem (313.2); no conspiracy kind
 315.4	behaviour	open		B3	
 315.5	behaviour	open		B3	
 315.5a	behaviour	open		B3	
@@ -790,7 +790,7 @@ rule	class	status	theorem	needs	note
 315.6	behaviour	open		B3	
 315.7	behaviour	open		B3	
 400.1	behaviour	open		S400-General	cited only in module header Zones
-400.2	behaviour	restated	GameTrig.publicZ	S400-General	cited only on a definition, no behaviour theorem
+400.2	none	open	GameTrig.publicZ	S400-General	R101 (d) definition of public zone
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
 400.4	behaviour	open		S400-General	
 400.4a	behaviour	proved	CardTypesP3.instant_sorcery_stays		
@@ -813,29 +813,29 @@ rule	class	status	theorem	needs	note
 400.8	behaviour	open		S400-General	cited only in module header SameZoneMove
 400.9	behaviour	open		S400-General	
 400.10	behaviour	open		S400-General	cited only in module header SameZoneMove
-400.11	behaviour	restated	Zones.Zone	S400-General	cited only on a definition, no behaviour theorem
-400.11a	behaviour	restated	GameMain.Fresh	S400-General	cited only on a definition, no behaviour theorem
-400.11b	behaviour	restated	CardWords.newOut_card	S400-General	proof just unfolds a definition
+400.11	none	open	Zones.Zone	S400-General	R101 (d) definition of outside the game
+400.11a	none	open	GameMain.Fresh	S400-General	R101 (d) sideboard is outside the game
+400.11b	behaviour	open	CardWords.newOut_card	R101 (c) needs outside cards staying until game end	R101 (c) needs outside cards staying until game end
 400.11c	behaviour	proved	OutsideGame.run_outside_eq		
 400.12	behaviour	proved	ZoneAll.all_cards		
-401.1	behaviour	restated	KwCtrLoop.ingest_top	S401-Library	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+401.1	behaviour	open	KwCtrLoop.ingest_top	R101 (c) theorem is 702.115a's; needs deck-becomes-library	R101 (c) theorem is 702.115a's; needs deck-becomes-library
 401.2	behaviour	proved	PileOrder.putAt_keeps_order		
-401.3	behaviour	restated	Zones405.draw_counts	S401-Library	secondary rule on a theorem citing 3 rules
+401.3	none	open	Zones405.draw_counts	S401-Library	R101 (d) information rule (counting)
 401.4	behaviour	proved	Discover.bottom_same		
 401.5	behaviour	open		S401-Library	
 401.6	behaviour	open		S401-Library	
 401.7	behaviour	open		S401-Library	cited only in module header PileOrder
 402.1	behaviour	proved	StartHand.drawK_counts		
-402.2	behaviour	restated	Vanguard.vgMax	S402-Hand	cited only on a definition, no behaviour theorem
-402.3	behaviour	restated	Zones405.draw_counts	S402-Hand	secondary rule on a theorem citing 3 rules
+402.2	behaviour	open	Vanguard.vgMax	R101 (c) needs max hand size discard theorem	R101 (c) needs max hand size discard theorem
+402.3	none	open	Zones405.draw_counts	S402-Hand	vocabulary/definition, no behaviour
 403.1	behaviour	open		S403-Battlefield	
 403.2	behaviour	open		S403-Battlefield	
 403.3	behaviour	proved	GameMove.non_perm_untouched		
-403.4	behaviour	restated	Zones4.moveTo_new	S403-Battlefield	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+403.4	behaviour	proved	SplitR101b.enters_new	S403-Battlefield	specialisation of Zones4.moveTo_new
 403.5	none	open			
 404.1	behaviour	proved	Zones4.to_gy_ctrl		
-404.2	behaviour	restated	PileOrder.putAt_keeps_order	S404-Graveyard	secondary rule on a theorem citing 2 rules
-404.3	behaviour	restated	PileOrder.legalArr	S404-Graveyard	cited only on a definition, no behaviour theorem
+404.2	behaviour	open	PileOrder.putAt_keeps_order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order
+404.3	behaviour	open	PileOrder.legalArr	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine
 405.1	behaviour	proved	Zones4.toStack_new		
 405.2	behaviour	proved	PileOrder.pushAll_old		
 405.3	behaviour	proved	PileWin.putAll_eq_pushAll		
@@ -851,7 +851,7 @@ rule	class	status	theorem	needs	note
 405.6g	behaviour	proved	Zones405.concede_no_stack		
 405.6h	behaviour	open		S405-Stack	
 406.1	behaviour	open		S406-Exile	
-406.2	behaviour	restated	Zones4.gy_owner	S406-Exile	proof just unfolds a definition
+406.2	behaviour	proved	SplitR101b.exile_moves	S406-Exile	specialisation of Zones4.gy_owner
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		
 406.3a	behaviour	proved	KwForetellDown.fd_look		
 406.3b	behaviour	open		S406-Exile	
@@ -865,7 +865,7 @@ rule	class	status	theorem	needs	note
 407.3	behaviour	open		S407-Ante	
 407.4	behaviour	open		S407-Ante	
 408.1	behaviour	proved	Emblem.emblem_cant_be_destroyed		
-408.2	behaviour	restated	EmblemLoop.run_new	S408-Command	secondary rule on a theorem citing 2 rules (statement has 5 conjuncts, may split)
+408.2	behaviour	proved	SplitR101b.emblem_command	S408-Command	specialisation of EmblemLoop.run_new
 408.3	behaviour	open		B3	
 500.1	behaviour	proved	GameValidAllP1.flow_ok		
 500.2	behaviour	proved	GameFlow.step_changes_only_when_done		
@@ -878,7 +878,7 @@ rule	class	status	theorem	needs	note
 500.7	behaviour	proved	ExtraTurn.extra_lifo		
 500.8	behaviour	proved	ExtraStepRule.extra_turn		
 500.9	behaviour	proved	ExtraStepRule.extras_newest_first		
-500.10	behaviour	restated	GameValidP3.Rules	S500-General	cited only on a definition, no behaviour theorem
+500.10	behaviour	open	GameValidP3.Rules	R101 (c) needs added step creating its phase with other steps skipped	R101 (c) needs added step creating its phase with other steps skipped
 500.10a	behaviour	proved	ExtraStepRule.extra_active		
 500.11	behaviour	proved	StepPriority.skipped_no_priority		
 500.12	behaviour	open		S500-General	cited only in module header ExtraPhases
@@ -890,17 +890,17 @@ rule	class	status	theorem	needs	note
 502.4	behaviour	proved	GameFlow.untap_no_priority		
 503.1	behaviour	proved	StepPriority.gets_priority		
 503.1a	behaviour	proved	CovR95a.triggers_before_priority		
-503.2	behaviour	restated	ExtraPhases.insert_len	S503-UpkeepStep	secondary rule on a theorem citing 1 rules (statement has 0 conjuncts, may split)
+503.2	behaviour	open	ExtraPhases.insert_len	insert_len is a list lemma; need cast-timing gate "after upkeep" over multiple upkeeps in the loop	insert_len is a list lemma; need cast-timing gate "after upkeep" over multiple upkeeps in the loop
 504.1	behaviour	proved	GameTurnLoop.draw_count		
-504.2	behaviour	restated	StepPriority.gets_priority	S504-DrawStep	secondary rule on a theorem citing 7 rules
+504.2	behaviour	proved	SplitR101a.draw_priority	S504-DrawStep	R101 (a)
 505.1	behaviour	proved	TurnTBA.mains_separated		
 505.1a	behaviour	proved	ExtraStepRule.extra_main_post		
 505.1b	behaviour	open		S505-MainPhase	
 505.2	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
-505.3	behaviour	restated	TurnTBA.atStart	S505-MainPhase	cited only on a definition, no behaviour theorem
+505.3	behaviour	open	TurnTBA.atStart	atStart is a TBA list def; need archenemy scheme-in-motion action in the loop (Rules flag only)	atStart is a TBA list def; need archenemy scheme-in-motion action in the loop (Rules flag only)
 505.4	behaviour	open		S505-MainPhase	
 505.5	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
-505.6	behaviour	restated	StepPriority.gets_priority	S505-MainPhase	secondary rule on a theorem citing 7 rules
+505.6	behaviour	proved	SplitR101a.main_priority	S505-MainPhase	R101 (a)
 505.6a	behaviour	proved	CovR93.main_phase_loop		
 505.6b	behaviour	open		S505-MainPhase	cited only in module header GameLand
 506.1	behaviour	proved	PhaseOrder.combat_stays		
@@ -921,8 +921,8 @@ rule	class	status	theorem	needs	note
 506.4c	behaviour	proved	ConsistGame.removed_may_be_blocked		
 506.4d	behaviour	open		S506-CombatPhase	
 506.4e	behaviour	open		S506-CombatPhase	
-506.5	behaviour	restated	Events.Event	S506-CombatPhase	cited only on a definition, no behaviour theorem
-506.6	behaviour	restated	ExtraPhases.afterUpkeepOK	S506-CombatPhase	cited only on a definition, no behaviour theorem
+506.5	none	open	Events.Event	S506-CombatPhase	vocabulary: "attacks/blocks alone" definitions
+506.6	none	open	ExtraPhases.afterUpkeepOK	S506-CombatPhase	vocabulary: "attacks a player alone" definition
 506.7	behaviour	open		S506-CombatPhase	
 506.8	behaviour	proved	CombatTiming.too_late		
 506.8a	behaviour	open		S506-CombatPhase	cited only in module header CombatTiming
@@ -932,11 +932,11 @@ rule	class	status	theorem	needs	note
 506.8e	behaviour	open		S506-CombatPhase	
 506.8f	behaviour	open		S506-CombatPhase	
 506.8g	behaviour	open		S506-CombatPhase	
-507.1	behaviour	restated	TurnTBA.atStart	S507-BeginningofCombatStep	cited only on a definition, no behaviour theorem
-507.2	behaviour	restated	StepPriority.gets_priority	S507-BeginningofCombatStep	secondary rule on a theorem citing 7 rules
+507.1	behaviour	open	TurnTBA.atStart	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer
+507.2	behaviour	proved	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)
 508.1	behaviour	proved	DeclGate.repeat_attack_refused		
 508.1a	behaviour	proved	Attack.legal_basic		DRIFT? (word-overlap suspect, unverified) GameAttack.declared_eligible:text matches 508.1f
-508.1b	behaviour	restated	AttackTargets.not_pw	S508-DeclareAttackersStep	secondary rule on a theorem citing 2 rules
+508.1b	behaviour	open	AttackTargets.not_pw	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
 508.1d	behaviour	proved	Attack.legal_is_max		
 508.1e	behaviour	proved	CovR94.band_announce		
@@ -944,28 +944,28 @@ rule	class	status	theorem	needs	note
 508.1g	behaviour	open		S508-DeclareAttackersStep	cited only in module header Enlist
 508.1h	behaviour	proved	CostGate.unpaid_attack		
 508.1i	behaviour	open		S508-DeclareAttackersStep	cited only in module header CostGate
-508.1j	behaviour	restated	CostGate.cstep	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.1j	behaviour	open	CostGate.cstep	cstep def; need theorem that unpaid/partial attack cost leaves the declaration undone (PARTIAL)	cstep def; need theorem that unpaid/partial attack cost leaves the declaration undone (PARTIAL)
 508.1k	behaviour	proved	CovCombat.chosen_attack		
 508.1m	behaviour	open		S508-DeclareAttackersStep	
 508.2	behaviour	open		S508-DeclareAttackersStep	cited only in module header StepPriority
 508.2a	behaviour	open		S508-DeclareAttackersStep	
-508.2b	behaviour	restated	CovR95a.triggers_before_priority	S508-DeclareAttackersStep	secondary rule on a theorem citing 4 rules
+508.2b	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority is general (FC carries no step); need step-indexed theorem for declare attackers	triggers_before_priority is general (FC carries no step); need step-indexed theorem for declare attackers
 508.3	behaviour	open		S508-DeclareAttackersStep	
 508.3a	behaviour	proved	CovR92.attacked_after		
-508.3b	behaviour	restated	GameValidStackP7.attackedTargetEvs	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
-508.3c	behaviour	restated	PlayerAttacks.playerAttacksWith	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
-508.3d	behaviour	restated	Events.Event	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
-508.3e	behaviour	restated	GameValidStackP7.directPlayer	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.3b	behaviour	open	GameValidStackP7.attackedTargetEvs	attackedTargetEvs def; need theorem that declaring attackers emits one targetAttacked per attacked target, none for put-onto-bf attacking	attackedTargetEvs def; need theorem that declaring attackers emits one targetAttacked per attacked target, none for put-onto-bf attacking
+508.3c	behaviour	open	PlayerAttacks.playerAttacksWith	playerAttacksWith is a pattern def; need trigger theorem on declare-attackers events	playerAttacksWith is a pattern def; need trigger theorem on declare-attackers events
+508.3d	behaviour	open	Events.Event	Event type only; need "player attacks" event/trigger emitted on declaration	Event type only; need "player attacks" event/trigger emitted on declaration
+508.3e	behaviour	open	GameValidStackP7.directPlayer	directPlayer def; need trigger theorem for player-attacks-player events	directPlayer def; need trigger theorem for player-attacks-player events
 508.3f	behaviour	open		S508-DeclareAttackersStep	
 508.4	behaviour	proved	EnterAttacking.joined_attacks		
 508.4a	behaviour	proved	CovR95a.absent_player_never_attacked		
-508.4b	behaviour	restated	CovR95a.absent_player_never_attacked	S508-DeclareAttackersStep	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+508.4b	behaviour	open	CovR95a.absent_player_never_attacked	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here
 508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
 508.4d	behaviour	proved	CovR95c.joins_unblocked		
 508.4e	behaviour	open		S508-DeclareAttackersStep	
-508.5	behaviour	restated	GameValidAllP6.block_by_defender	S508-DeclareAttackersStep	secondary rule on a theorem citing 4 rules
+508.5	behaviour	open	GameValidAllP6.block_by_defender	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities
 508.5a	behaviour	open		S508-DeclareAttackersStep	
-508.6	behaviour	restated	ExtraPhases.not_alone_two	S508-DeclareAttackersStep	secondary rule on a theorem citing 1 rules (statement has 0 conjuncts, may split)
+508.6	none	open	ExtraPhases.not_alone_two	S508-DeclareAttackersStep	vocabulary: "attacking/attacked a player" definitions
 508.7	behaviour	open		S508-DeclareAttackersStep	
 508.7a	behaviour	open		S508-DeclareAttackersStep	
 508.7b	behaviour	open		S508-DeclareAttackersStep	
@@ -977,42 +977,42 @@ rule	class	status	theorem	needs	note
 509.1a	behaviour	proved	Block.legal_eligible		DRIFT? (word-overlap suspect, unverified) Block.legal_exists:text matches 509.1c CovR94.block_max:text matches 509.1c
 509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
 509.1c	behaviour	proved	BlockGame.blocked_max		
-509.1d	behaviour	restated	CostGate.CRules	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost
 509.1e	behaviour	open		S509-DeclareBlockersStep	
 509.1f	behaviour	open		S509-DeclareBlockersStep	
 509.1g	behaviour	proved	CovCombat.chosen_block		
 509.1h	behaviour	proved	CovR91.blocked_iff		
 509.1i	behaviour	open		S509-DeclareBlockersStep	
-509.2	behaviour	restated	StepPriority.gets_priority	S509-DeclareBlockersStep	secondary rule on a theorem citing 7 rules
-509.2a	behaviour	restated	CovR95a.triggers_before_priority	S509-DeclareBlockersStep	secondary rule on a theorem citing 4 rules
-509.3	behaviour	restated	GameValidStackP8.logC_ok	S509-DeclareBlockersStep	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
-509.3a	behaviour	restated	GameValidStackP7.blockEvs	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
-509.3b	behaviour	restated	Events.Event	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.2	behaviour	proved	SplitR101a.blockers_priority	S509-DeclareBlockersStep	R101 (a)
+509.2a	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority general (FC has no step); need declare-blockers step-indexed theorem	triggers_before_priority general (FC has no step); need declare-blockers step-indexed theorem
+509.3	heading	open	GameValidStackP8.logC_ok	S509-DeclareBlockersStep	heading/cross-reference
+509.3a	behaviour	open	GameValidStackP7.blockEvs	blockEvs def; need theorem that block declaration emits one blocks event per creature per combat	blockEvs def; need theorem that block declaration emits one blocks event per creature per combat
+509.3b	behaviour	open	Events.Event	Event type only; need theorem one blocks-creature event per blocked attacker	Event type only; need theorem one blocks-creature event per blocked attacker
 509.3c	behaviour	proved	Afflict.blocked_event		
 509.3d	behaviour	open		S509-DeclareBlockersStep	
 509.3e	behaviour	open		S509-DeclareBlockersStep	
 509.3f	behaviour	open		S509-DeclareBlockersStep	
-509.3g	behaviour	restated	GameValidStackP8.unblockedEvs	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.3g	behaviour	open	GameValidStackP8.unblockedEvs	unblockedEvs def; need theorem over block-declaration move emitting unblocked events	unblockedEvs def; need theorem over block-declaration move emitting unblocked events
 509.4	behaviour	open		S509-DeclareBlockersStep	
 509.4a	behaviour	open		S509-DeclareBlockersStep	
 509.4b	behaviour	open		S509-DeclareBlockersStep	
 510.1	behaviour	proved	GameValidStackP8.fight_follows		
 510.1a	behaviour	proved	Combat.legal_total		
-510.1b	behaviour	restated	AttackTgt.tgtOf	S510-CombatDamageStep	cited only on a definition, no behaviour theorem
+510.1b	behaviour	open	AttackTgt.tgtOf	tgtOf def; need damage-step theorem: attacker with no current target assigns no damage	tgtOf def; need damage-step theorem: attacker with no current target assigns no damage
 510.1c	behaviour	proved	Combat.blocked_none_left		
 510.1d	behaviour	open		S510-CombatDamageStep	cited only in module header GameDamage
 510.1e	behaviour	open		S510-CombatDamageStep	
 510.2	behaviour	proved	DmgResult.damageStepR_plain		
-510.3	behaviour	restated	StepPriority.gets_priority	S510-CombatDamageStep	secondary rule on a theorem citing 7 rules
-510.3a	behaviour	restated	CovR95a.triggers_before_priority	S510-CombatDamageStep	secondary rule on a theorem citing 4 rules
+510.3	behaviour	proved	SplitR101a.damage_priority	S510-CombatDamageStep	R101 (a)
+510.3a	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority general (FC has no step); need combat-damage step-indexed theorem	triggers_before_priority general (FC has no step); need combat-damage step-indexed theorem
 510.4	behaviour	proved	DesigGrants.kwNow_kw6		
 511.1	behaviour	open		S511-EndofCombatStep	cited only in module header TurnTBA
 511.2	behaviour	proved	PhaseOrder.endCombat_last		
-511.3	behaviour	restated	TurnTBA.atStart	S511-EndofCombatStep	cited only on a definition, no behaviour theorem
+511.3	behaviour	open	TurnTBA.atStart	atStart def; need loop theorem that end of combat removes all from combat	atStart def; need loop theorem that end of combat removes all from combat
 512.1	behaviour	proved	TurnTBA.ending_two_steps		
-513.1	behaviour	restated	StepPriority.gets_priority	S513-EndStep	secondary rule on a theorem citing 7 rules
+513.1	behaviour	proved	SplitR101a.end_priority	S513-EndStep	R101 (a)
 513.1a	none	open			
-513.2	behaviour	restated	TurnTBA.beginTrig	S513-EndStep	cited only on a definition, no behaviour theorem
+513.2	behaviour	open	TurnTBA.beginTrig	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire
 514.1	behaviour	proved	Cleanup.tba_no_discard		
 514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
@@ -1028,7 +1028,7 @@ rule	class	status	theorem	needs	note
 601.2f	behaviour	proved	AffinityLoop.castR_cost		
 601.2g	behaviour	proved	WardCost.mana_short		
 601.2h	behaviour	proved	CastSacCost.xsList_ctrl		DRIFT? (word-overlap suspect, unverified) WardCost.ward_pay:text matches 601.2i
-601.2i	behaviour	restated	FDPiles.revealAt	S601-CastingSpells	cited only on a definition, no behaviour theorem
+601.2i	behaviour	open	FDPiles.revealAt	revealAt Nat helper; need cast-completion theorem: cast triggers fire after characteristic-modifying effects	revealAt Nat helper; need cast-completion theorem: cast triggers fire after characteristic-modifying effects
 601.3	behaviour	proved	Airbend.findLast_found		
 601.3a	behaviour	open		S601-CastingSpells	
 601.3b	behaviour	open		S601-CastingSpells	
@@ -1036,9 +1036,9 @@ rule	class	status	theorem	needs	note
 601.3d	behaviour	open		S601-CastingSpells	
 601.3e	behaviour	proved	GraveCastLoop.gy_alt		
 601.3f	behaviour	open		S601-CastingSpells	
-601.4	behaviour	restated	CastTuple.modeStep	S601-CastingSpells	cited only on a definition, no behaviour theorem
-601.5	behaviour	restated	GameValidAllP5.castC_illegal	S601-CastingSpells	secondary rule on a theorem citing 2 rules
-601.6	behaviour	restated	IllegalCast.reverts	S601-CastingSpells	secondary rule on a theorem citing 4 rules
+601.4	behaviour	open	CastTuple.modeStep	modeStep is a toy example; need cast choice order allowing later-chosen cost to enable mode	modeStep is a toy example; need cast choice order allowing later-chosen cost to enable mode
+601.5	behaviour	proved	GameValidAllP5.castC_illegal	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
+601.6	behaviour	proved	IllegalCast.reverts	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
 601.6a	behaviour	open		S601-CastingSpells	
 601.7	behaviour	open		S601-CastingSpells	
 601.7a	behaviour	open		S601-CastingSpells	
@@ -1061,35 +1061,35 @@ rule	class	status	theorem	needs	note
 602.5a	behaviour	open		S602-ActivatingActivatedAbilities	cited only in module header CastTuple
 602.5b	behaviour	proved	ActLimit.blocked_same_obj		
 602.5c	behaviour	proved	ActLimit.other_ability_free		
-602.5d	behaviour	restated	GameActivate.handOK	S602-ActivatingActivatedAbilities	cited only on a definition, no behaviour theorem
+602.5d	behaviour	open	GameActivate.handOK	handOK shape check; need sorcery-timing gate theorem for "activate only as a sorcery"	handOK shape check; need sorcery-timing gate theorem for "activate only as a sorcery"
 602.5e	behaviour	proved	ActOnStack.instant_timing		
 603.1	behaviour	open		S603-HandlingTriggeredAbilities	
 603.1a	behaviour	open		S603-HandlingTriggeredAbilities	
 603.1b	behaviour	open		S603-HandlingTriggeredAbilities	
 603.2	behaviour	proved	Afflict.collected		
 603.2a	behaviour	proved	TrigAnyTime.trig_indep_stack		
-603.2b	behaviour	restated	KwMobDelay.endPat	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.2b	behaviour	open	KwMobDelay.endPat	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start
 603.2c	behaviour	proved	TrigOnce.collect_replicate		
 603.2d	behaviour	proved	PhasingLoop.begT_plain		
 603.2e	behaviour	proved	BecomesEvent.tap_event_iff		
 603.2f	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header TriggerTwoPass
 603.2g	behaviour	proved	TrigOnce.collect_from		
 603.2h	behaviour	proved	GameValidAllP2.trigNew_keeps		
-603.3	behaviour	restated	TargetEvents.ward_in_loop	S603-HandlingTriggeredAbilities	proof just unfolds a definition
-603.3a	behaviour	restated	GameValidAllP2.trigC	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.3	behaviour	open	TargetEvents.ward_in_loop	PARTIAL: ward_in_loop covers ward only; need general theorem triggered ability goes on top of stack at next priority	PARTIAL: ward_in_loop covers ward only; need general theorem triggered ability goes on top of stack at next priority
+603.3a	behaviour	open	GameValidAllP2.trigC	trigC def; need theorem pending trigger controller = source controller at trigger time	trigC def; need theorem pending trigger controller = source controller at trigger time
 603.3b	behaviour	proved	GameValidAllP5.order_sets		
 603.3c	behaviour	proved	TargetEvents.sbaFix_wlegal		
 603.3d	behaviour	proved	AnnRunP3.ward_on_announce		
 603.4	behaviour	proved	Evolve.grown_no		
-603.5	behaviour	restated	ResolveInfo.mayE	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
-603.6	behaviour	restated	CastFrom.toStackFrom_event	S603-HandlingTriggeredAbilities	proof just unfolds a definition
+603.5	behaviour	proved	ResolveInfo.may_nothing	S603-HandlingTriggeredAbilities	R101: theorem is this rule's own content, credited to no other rule
+603.6	none	open	CastFrom.toStackFrom_event	S603-HandlingTriggeredAbilities	vocabulary/definition, no behaviour
 603.6a	behaviour	proved	LookBack.hidden_forward		
 603.6b	behaviour	open		S603-HandlingTriggeredAbilities	
-603.6c	behaviour	restated	KwSacCost.sac_event	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 2 rules
+603.6c	behaviour	proved	SplitR101b.ltb_from_battlefield	S603-HandlingTriggeredAbilities	specialisation of KwSacCost.sac_event
 603.6d	behaviour	proved	EntersAsPart.one_event		
 603.6e	behaviour	open		S603-HandlingTriggeredAbilities	
-603.7	behaviour	restated	SkipStep.skipped_dels	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 2 rules
-603.7a	behaviour	restated	DelayExpire.trigC_fires_only_alive	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 3 rules (statement has 3 conjuncts, may split)
+603.7	none	open	SkipStep.skipped_dels	S603-HandlingTriggeredAbilities	definition of delayed triggered ability
+603.7a	behaviour	open	DelayExpire.trigC_fires_only_alive	sibling DelayExpire.trigC_fires_only_alive is this rule's content; credit belongs here	sibling DelayExpire.trigC_fires_only_alive is this rule's content; credit belongs here
 603.7b	behaviour	proved	DelayExpire.trigC_fires_only_alive		
 603.7c	behaviour	proved	DelayExpire.ref_gone_untouched		
 603.7d	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header DelayedSrc
@@ -1106,7 +1106,7 @@ rule	class	status	theorem	needs	note
 603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
 603.10e	behaviour	proved	CounterLoop.counter_fires_pre		
 603.10f	behaviour	proved	EffLoseLeave.lose_event_iff		
-603.10g	behaviour	restated	GameTrig.looksBack	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.10g	behaviour	open	GameTrig.looksBack	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem
 603.11	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12	behaviour	open		S603-HandlingTriggeredAbilities	
 603.12a	behaviour	open		S603-HandlingTriggeredAbilities	
@@ -1120,12 +1120,12 @@ rule	class	status	theorem	needs	note
 604.7	behaviour	open		S604-HandlingStaticAbilities	cited only in module header LkiStatic
 605.1	behaviour	open		S605-ManaAbilities	
 605.1a	behaviour	open		S605-ManaAbilities	cited only in module header LoyaltyOnce
-605.1b	behaviour	restated	GameValidP3.mTrig	S605-ManaAbilities	cited only on a definition, no behaviour theorem
+605.1b	behaviour	open	GameValidP3.mTrig	R101 (c) needs mana-trigger classification (sits in oracle R.mtrig)	R101 (c) needs mana-trigger classification (sits in oracle R.mtrig)
 605.2	behaviour	open		S605-ManaAbilities	
 605.3	behaviour	open		S605-ManaAbilities	cited only in module header ManaAbilityLoop
 605.3a	behaviour	proved	ManaAbilityLoop.mana_needs_window		
 605.3b	behaviour	proved	GameActivate.mana_no_stack		
-605.3c	behaviour	restated	ManaAbilityLoop.mana_resolves	S605-ManaAbilities	secondary rule on a theorem citing 2 rules
+605.3c	behaviour	proved	ManaAbilityLoop.mana_resolves	S605-ManaAbilities	R101: theorem is this rule's own content, credited to no other rule
 605.4	behaviour	open		S605-ManaAbilities	
 605.4a	behaviour	proved	ManaTrigLoop.mana_trig_board		
 605.5	behaviour	open		S605-ManaAbilities	
@@ -1142,7 +1142,7 @@ rule	class	status	theorem	needs	note
 607.1b	behaviour	open		S607-LinkedAbilities	
 607.1c	behaviour	open		S607-LinkedAbilities	
 607.1d	behaviour	open		S607-LinkedAbilities	
-607.2	behaviour	restated	LinkedLoop.record	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.2	heading	open	LinkedLoop.record	S607-LinkedAbilities	heading/cross-reference
 607.2a	behaviour	proved	Champion.only_linked		
 607.2b	behaviour	open		S607-LinkedAbilities	
 607.2c	behaviour	open		S607-LinkedAbilities	cited only in module header Linked
@@ -1156,11 +1156,11 @@ rule	class	status	theorem	needs	note
 607.2k	behaviour	open		S607-LinkedAbilities	
 607.2m	behaviour	open		S607-LinkedAbilities	
 607.2n	behaviour	open		S607-LinkedAbilities	
-607.2p	behaviour	restated	Linked.carry	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.2p	behaviour	open	Linked.carry	carry is a ledger def; need CDA choice linkage theorem	carry is a ledger def; need CDA choice linkage theorem
 607.2q	behaviour	open		S607-LinkedAbilities	
 607.3	behaviour	proved	LinkedLoop.each_none		
-607.4	behaviour	restated	LinkedLoop.other_pair_unseen	S607-LinkedAbilities	secondary rule on a theorem citing 2 rules
-607.5	behaviour	restated	Linked.Pair	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.4	behaviour	proved	LinkedLoop.other_pair_unseen	S607-LinkedAbilities	R101: theorem is this rule's own content, credited to no other rule
+607.5	behaviour	open	Linked.Pair	Pair inductive only; need theorem granted pair links only within effect	Pair inductive only; need theorem granted pair links only within effect
 607.5a	behaviour	proved	Linked.undefined_does_nothing		
 608.1	behaviour	open		S608-ResolvingSpellsandAbilities	cited only in module header GamePrio
 608.2	behaviour	proved	Airbend.sxoRun_clears		DRIFT? (word-overlap suspect, unverified) EntryAll.mvBf_enters:text matches 608.2h
@@ -1168,7 +1168,7 @@ rule	class	status	theorem	needs	note
 608.2b	behaviour	proved	AuraResolve.fizzle_spell		
 608.2c	behaviour	proved	Resolve.steps_in_order		
 608.2d	behaviour	proved	Discover.forced_pick		
-608.2e	behaviour	restated	Choice.villain_step	S608-ResolvingSpellsandAbilities	proof just unfolds a definition
+608.2e	behaviour	open	Choice.villain_step	PARTIAL: villain_step is villainous-choice only; need general APNAP multi-step choice processing	PARTIAL: villain_step is villainous-choice only; need general APNAP multi-step choice processing
 608.2f	behaviour	open		S608-ResolvingSpellsandAbilities	
 608.2g	behaviour	proved	Cascade.casc_fallback_bottom		DRIFT? (word-overlap suspect, unverified) FreeCast.castC_checks:text matches 608.2b
 608.2h	behaviour	proved	ResolveInfo.look_fixed		
@@ -1200,26 +1200,26 @@ rule	class	status	theorem	needs	note
 609.7c	behaviour	open		B8	
 610.1	behaviour	open		S610-OneShotEffects	
 610.2	behaviour	open		S610-OneShotEffects	
-610.3	behaviour	restated	KwTokenLoop.tokAttachE	S610-OneShotEffects	cited only on a definition, no behaviour theorem
-610.3a	behaviour	restated	UntilEffect.tooLate	S610-OneShotEffects	cited only on a definition, no behaviour theorem
+610.3	behaviour	open	KwTokenLoop.tokAttachE	tokAttachE unrelated; need "until" return-to-zone second effect	tokAttachE unrelated; need "until" return-to-zone second effect
+610.3a	behaviour	open	UntilEffect.tooLate	tooLate is a Setup helper; need resolve-time theorem that zone change does not happen if event already occurred	tooLate is a Setup helper; need resolve-time theorem that zone change does not happen if event already occurred
 610.3b	behaviour	open		S610-OneShotEffects	
 610.3c	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.3d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.4	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.4a	behaviour	proved	UntilEffect.untap_step_keeps_out		
-610.4b	behaviour	restated	UntilEffect.phaseOutIf	S610-OneShotEffects	cited only on a definition, no behaviour theorem
+610.4b	behaviour	open	UntilEffect.phaseOutIf	phaseOutIf PO helper; need game-level phase-out-until behaviour	phaseOutIf PO helper; need game-level phase-out-until behaviour
 610.4c	behaviour	open		S610-OneShotEffects	
 610.4d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
 610.5	behaviour	open		S610-OneShotEffects	
 611.1	behaviour	open		S611-ContinuousEffects	
-611.2	behaviour	restated	CardTypesP3.animate_creature	S611-ContinuousEffects	secondary rule on a theorem citing 2 rules
+611.2	none	open	CardTypesP3.animate_creature	S611-ContinuousEffects	vocabulary/definition, no behaviour
 611.2a	behaviour	proved	Assimilate.cleanup_keeps_assim		
 611.2b	behaviour	proved	Assimilate.while_ends		
 611.2c	behaviour	open		S611-ContinuousEffects	cited only in module header KwParams
-611.2d	behaviour	restated	ResolveInfo.look_fixed	S611-ContinuousEffects	secondary rule on a theorem citing 2 rules
+611.2d	behaviour	proved	SplitR101b.variable_once	S611-ContinuousEffects	specialisation of ResolveInfo.look_fixed
 611.2e	behaviour	open		S611-ContinuousEffects	cited only in module header TieVerb
 611.2f	behaviour	open		S611-ContinuousEffects	
-611.3	behaviour	restated	ShieldLife.alive	S611-ContinuousEffects	cited only on a definition, no behaviour theorem
+611.3	none	open	ShieldLife.alive	S611-ContinuousEffects	vocabulary/definition, no behaviour
 611.3a	behaviour	proved	CDAGame.cdaZ_only_self		
 611.3b	behaviour	proved	StaticWhile.static_from_bf		
 611.3c	behaviour	open		S611-ContinuousEffects	
@@ -1227,13 +1227,13 @@ rule	class	status	theorem	needs	note
 612.1	behaviour	open		S612-TextChangingEffects	cited only in module header TextRoles
 612.2	behaviour	proved	TextChange.change_other_use		
 612.2a	behaviour	open		S612-TextChangingEffects	cited only in module header TextChange
-612.3	behaviour	restated	TextChange.change_granted	S612-TextChangingEffects	proof just unfolds a definition
-612.4	behaviour	restated	TextChange.Txt	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.3	behaviour	open	TextChange.change_granted	sibling theorem TextChange.change_granted is this rule's content; credit belongs here	sibling theorem TextChange.change_granted is this rule's content; credit belongs here
+612.4	behaviour	open	TextChange.Txt	Txt structure; need text-change on tokens over Game	Txt structure; need text-change on tokens over Game
 612.5	behaviour	proved	TextChange.exchange_keeps		
-612.6	behaviour	restated	TextChange.fullText	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.6	behaviour	open	TextChange.fullText	fullText Txt helper; need Game-level full-text effect	fullText Txt helper; need Game-level full-text effect
 612.7	behaviour	open		S612-TextChangingEffects	
-612.8	behaviour	restated	TextChange.setName	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
-612.9	behaviour	restated	TextChange.addName	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.8	behaviour	open	TextChange.setName	setName Txt helper; need Game-level name-setting effect	setName Txt helper; need Game-level name-setting effect
+612.9	behaviour	open	TextChange.addName	addName Txt helper; need name sticker effect in Game	addName Txt helper; need name sticker effect in Game
 612.10	behaviour	proved	TextChange.change_splice		
 613.1	behaviour	proved	Layers.order_sorted		
 613.1a	behaviour	proved	CopyVal.copy_then_layers		
@@ -1251,7 +1251,7 @@ rule	class	status	theorem	needs	note
 613.4	behaviour	proved	PTDepend.ptD_idem		
 613.4a	behaviour	proved	CDAGame.set_beats_cda		
 613.4b	behaviour	proved	FaceDownTransformPT.dt_set_wins		
-613.4c	behaviour	restated	CDAGame.cda_value	S613-InteractionofContinuousEffects	secondary rule on a theorem citing 3 rules
+613.4c	behaviour	open	CDAGame.cda_value	cda_value is layer 7a; need layer 7c modify-P/T theorem	cda_value is layer 7a; need layer 7c modify-P/T theorem
 613.4d	behaviour	proved	Cov613.switch_after_mod		
 613.5	behaviour	proved	LayersAlways.laid_after_window		
 613.6	behaviour	proved	PTLock.locked_first		
@@ -1259,8 +1259,8 @@ rule	class	status	theorem	needs	note
 613.7a	behaviour	proved	GameStatic.static_ts		
 613.7b	behaviour	proved	CovR95c.new_control_effect_latest		
 613.7c	behaviour	proved	GameAbil.counter_after_loss		
-613.7d	behaviour	restated	SBAP1.Perm	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
-613.7e	behaviour	restated	FaceUpLoop.upG_ts	S613-InteractionofContinuousEffects	secondary rule on a theorem citing 2 rules
+613.7d	behaviour	open	SBAP1.Perm	R101 (c) needs timestamp-on-entry theorem	R101 (c) needs timestamp-on-entry theorem
+613.7e	behaviour	open	FaceUpLoop.upG_ts	upG_ts is turning face up; need attach-grants-new-timestamp theorem	upG_ts is turning face up; need attach-grants-new-timestamp theorem
 613.7f	behaviour	proved	FaceUpLoop.upG_ts		
 613.7g	behaviour	proved	DayNightFace.dnTf_ts		
 613.7h	behaviour	open		B3	
@@ -1270,31 +1270,31 @@ rule	class	status	theorem	needs	note
 613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
 613.7n	behaviour	open		S613-InteractionofContinuousEffects	
 613.8	behaviour	proved	Depend.sched_result		
-613.8a	behaviour	restated	PTDepend.anyDep	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
+613.8a	behaviour	open	PTDepend.anyDep	anyDep def; need dependency theorem over layer application	anyDep def; need dependency theorem over layer application
 613.8b	behaviour	proved	Depend.better_ready		
-613.8c	behaviour	restated	Depend.sched	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
+613.8c	behaviour	open	Depend.sched	sched def; need reevaluation theorem	sched def; need reevaluation theorem
 613.9	behaviour	proved	Cov613.later_overrides		
 613.10	behaviour	open		S613-InteractionofContinuousEffects	cited only in module header EtbHypo
 613.11	behaviour	open		S613-InteractionofContinuousEffects	
 614.1	behaviour	proved	DmgLoop.rd_none		
 614.1a	behaviour	proved	GameMoveR.moveR_result		
-614.1b	behaviour	restated	SkipStep.skipped_nothing	S614-ReplacementEffects	secondary rule on a theorem citing 3 rules
+614.1b	behaviour	proved	SplitR101b.skip_no_events	S614-ReplacementEffects	specialisation of SkipStep.skipped_nothing
 614.1c	behaviour	proved	EntryAll.create_plain		
-614.1d	behaviour	restated	EntersAsPart.one_event	S614-ReplacementEffects	secondary rule on a theorem citing 3 rules
+614.1d	behaviour	open	EntersAsPart.one_event	sibling EntersAsPart.one_event is this rule's content; credit belongs here	sibling EntersAsPart.one_event is this rule's content; credit belongs here
 614.1e	behaviour	open		S614-ReplacementEffects	
-614.2	behaviour	restated	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	secondary rule on a theorem citing 2 rules
+614.2	heading	open	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	heading/cross-reference
 614.3	behaviour	open		S614-ReplacementEffects	
 614.4	behaviour	proved	NoBackInTime.primRD_prefix		
 614.5	behaviour	proved	Replace.replaceF_sublist		
 614.6	behaviour	proved	DestroyLoop.sba_replaced_kept		
 614.7	behaviour	proved	DmgLoop.primD_null		
-614.7a	behaviour	restated	DmgLoop.nullP	S614-ReplacementEffects	cited only on a definition, no behaviour theorem
+614.7a	behaviour	open	DmgLoop.nullP	nullP classifier; need theorem 0-damage prim is not replaced/dealt	nullP classifier; need theorem 0-damage prim is not replaced/dealt
 614.8	behaviour	open		B8	
 614.9	behaviour	open		B8	cited only in module header Redirect
 614.10	behaviour	proved	DmgLoop.rd_prevented		
 614.10a	behaviour	proved	SkipStep.skipped_nothing		
 614.10b	behaviour	open		B8	
-614.11	behaviour	restated	DrawReplace.replaced	B8	secondary rule on a theorem citing 3 rules
+614.11	behaviour	open	DrawReplace.replaced	sibling theorem DrawReplace.replaced is this rule's content; credit belongs here	sibling theorem DrawReplace.replaced is this rule's content; credit belongs here
 614.11a	behaviour	open		B8	
 614.11b	behaviour	open		B8	
 614.12	behaviour	proved	EntersLoop.toBf_enters		
@@ -1305,10 +1305,10 @@ rule	class	status	theorem	needs	note
 614.13a	behaviour	open		B8	
 614.13b	behaviour	open		B8	
 614.14	behaviour	open		B8	
-614.15	behaviour	restated	CantBeatsReplace.Repl	B8	cited only on a definition, no behaviour theorem
+614.15	behaviour	open	CantBeatsReplace.Repl	Repl structure; need self-replacement in resolution	Repl structure; need self-replacement in resolution
 614.16	behaviour	open		B8	
 614.17	behaviour	open		B8	
-614.17a	behaviour	restated	NoBackInTime.past_fixed	B8	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+614.17a	behaviour	proved	NoBackInTime.past_fixed	B8	R101: theorem is this rule's own content, credited to no other rule
 614.17b	behaviour	open		B8	
 614.17c	behaviour	open		B8	cited only in module header CantBeatsReplace
 614.17d	behaviour	open		B8	
@@ -1316,12 +1316,12 @@ rule	class	status	theorem	needs	note
 615.1a	behaviour	open		B8	cited only in module header ShieldMatch
 615.2	behaviour	open		B8	
 615.3	behaviour	open		B8	
-615.4	behaviour	restated	NoBackInTime.primRD_prefix	B8	secondary rule on a theorem citing 2 rules
+615.4	behaviour	proved	SplitR101b.prevent_not_back	B8	specialisation of NoBackInTime.primRD_prefix
 615.5	behaviour	open		B8	cited only in module header PrevExtra
-615.6	behaviour	restated	DmgLoop.rd_shield_inert	B8	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+615.6	behaviour	proved	SplitR101b.prevented_no_event	B8	specialisation of DmgLoop.rd_shield_inert
 615.7	behaviour	open		B8	cited only in module header ShieldMerge
 615.8	behaviour	open		B8	cited only in module header ShieldLife
-615.9	behaviour	restated	Redirect.gated	B8	cited only on a definition, no behaviour theorem
+615.9	behaviour	open	Redirect.gated	gated Sh helper; need prevention-shield source recheck in Game	gated Sh helper; need prevention-shield source recheck in Game
 615.10	behaviour	open		B8	cited only in module header ShieldLife
 615.11	behaviour	open		B8	
 615.12	behaviour	proved	CounterGuard.shield_unpreventable		
@@ -1337,11 +1337,11 @@ rule	class	status	theorem	needs	note
 616.1g	behaviour	open		B8	
 616.2	behaviour	proved	Cov616.becomes_applicable		
 700.1	behaviour	open		S700-General	cited only in module header Events
-700.2	behaviour	restated	KwAddLoop.spree_run	S700-General	secondary rule on a theorem citing 2 rules
+700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour
 700.2a	behaviour	open		S700-General	
 700.2b	behaviour	open		S700-General	
 700.2c	behaviour	open		S700-General	
-700.2d	behaviour	restated	Pawprint.legal	S700-General	cited only on a definition, no behaviour theorem
+700.2d	behaviour	open	Pawprint.legal	legal is a list check; need cast gate rejecting duplicate modes	legal is a list check; need cast gate rejecting duplicate modes
 700.2e	behaviour	open		S700-General	cited only in module header DevotionSnap
 700.2f	behaviour	open		B10	
 700.2g	behaviour	open		B4	
@@ -1388,9 +1388,9 @@ rule	class	status	theorem	needs	note
 701.5b	behaviour	open		BA/701.5-Cast	
 701.6	heading	restated	GameValidStackP3.effC		cited only on a definition, no behaviour theorem
 701.6a	behaviour	proved	CounterLoop.counter_card_event		
-701.6b	behaviour	restated	CounterLoop.counterCS	BA/701.6-Counter	cited only on a definition, no behaviour theorem
+701.6b	behaviour	proved	CounterLoop.counter_no_refund	BA/701.6-Counter	R101: theorem is this rule's own content, credited to no other rule
 701.7	heading	open			
-701.7a	behaviour	restated	EntryAll.create_enters	BA/701.7-Create	secondary rule on a theorem citing 3 rules (statement has 5 conjuncts, may split)
+701.7a	behaviour	proved	SplitR101b.token_on_battlefield	BA/701.7-Create	specialisation of EntryAll.create_enters
 701.7b	behaviour	open		BA/701.7-Create	cited only in module header TokenDoubleDiscard
 701.7c	none	open			
 701.8	heading	open			cited only in module header GameMoveR
@@ -1416,7 +1416,7 @@ rule	class	status	theorem	needs	note
 701.12	heading	open			cited only in module header Exchange
 701.12a	behaviour	open		BA/701.12-Exchange	cited only in module header ExchangeFight
 701.12b	behaviour	proved	Exchange.swap_same		
-701.12c	behaviour	restated	Exchange.lifeDelta	BA/701.12-Exchange	cited only on a definition, no behaviour theorem
+701.12c	behaviour	open	Exchange.lifeDelta	lifeDelta helper; need Game-level life exchange as gain/loss	lifeDelta helper; need Game-level life exchange as gain/loss
 701.12d	behaviour	open		BA/701.12-Exchange	
 701.12e	behaviour	open		BA/701.12-Exchange	
 701.12f	behaviour	open		BA/701.12-Exchange	
@@ -1437,7 +1437,7 @@ rule	class	status	theorem	needs	note
 701.16	heading	proved	CovR93.investigate_n		
 701.16a	behaviour	proved	Investigate.investigate_run		
 701.17	heading	open			cited only in module header Rad
-701.17a	behaviour	restated	LibOps.mill	BA/701.17-Mill	cited only on a definition, no behaviour theorem
+701.17a	behaviour	open	LibOps.mill	LibOps.mill list helper; need Game-level mill theorem	LibOps.mill list helper; need Game-level mill theorem
 701.17b	behaviour	proved	GameCards.mill_no_loss		
 701.17c	behaviour	open		BA/701.17-Mill	
 701.17d	behaviour	open		BA/701.17-Mill	cited only in module header GoadRegen
@@ -1449,13 +1449,13 @@ rule	class	status	theorem	needs	note
 701.18e	none	open			
 701.19	heading	restated	Regen.destroy		cited only on a definition, no behaviour theorem
 701.19a	behaviour	open		BA/701.19-Regenerate	cited only in module header RegenSBA
-701.19b	behaviour	restated	Regen.St	BA/701.19-Regenerate	cited only on a definition, no behaviour theorem
+701.19b	behaviour	open	Regen.St	Regen.St structure; need static regeneration replacement in Game	Regen.St structure; need static regeneration replacement in Game
 701.19c	behaviour	open		BA/701.19-Regenerate	cited only in module header Regen
 701.20	heading	proved	CovR93.reveal_shows		
 701.20a	behaviour	open		BA/701.20-Reveal	cited only in module header RevealSearch
 701.20b	behaviour	proved	CovR93.reveal_stays		
 701.20c	behaviour	proved	CovR93.reveal_again		
-701.20d	behaviour	restated	Game.Game	BA/701.20-Reveal	cited only on a definition, no behaviour theorem
+701.20d	behaviour	open	Game.Game	Game structure only; need reorder makes revealed cards new objects	Game structure only; need reorder makes revealed cards new objects
 701.20e	behaviour	proved	CovR93.look_shows		
 701.21	heading	restated	GameValidP3.WPart		cited only on a definition, no behaviour theorem
 701.21a	behaviour	proved	CastSacCost.xsCast_go		
@@ -1497,20 +1497,20 @@ rule	class	status	theorem	needs	note
 701.27c	behaviour	proved	Transform.turnOver_id		
 701.27d	behaviour	proved	Transform.turnOver_not_dfc		
 701.27e	behaviour	proved	Transform.turnOver_instant		
-701.27f	behaviour	restated	TransformLoop.tr_objs	BA/701.27-Transform	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+701.27f	behaviour	open	TransformLoop.tr_objs	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching
 701.27g	behaviour	proved	Transform.guarded_ignored		
 701.27h	behaviour	proved	TransformCan.becomes_transformed		
 701.27i	behaviour	open		B1	
-701.27j	behaviour	restated	Transform.enterTransformed	BA/701.27-Transform	cited only on a definition, no behaviour theorem
+701.27j	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-transformed with instant back face	enterTransformed P helper; need Game-level enter-transformed with instant back face
 701.28	heading	restated	Faces.flip_flip		secondary rule on a theorem citing 2 rules
 701.28a	behaviour	proved	Transform.convert_after_transform		
-701.28b	behaviour	restated	Transform.evOf_not_face	BA/701.28-Convert	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
-701.28c	behaviour	restated	TransformLoop.tr_cant	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
-701.28d	behaviour	restated	TransformCan.not_dfc	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
-701.28e	behaviour	restated	TransformCan.to_instant	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
-701.28f	behaviour	restated	Transform.guarded	BA/701.28-Convert	cited only on a definition, no behaviour theorem
+701.28b	behaviour	open	Transform.evOf_not_face	evOf_not_face on toy P; need Game-level convert emits no face-up/down event	evOf_not_face on toy P; need Game-level convert emits no face-up/down event
+701.28c	behaviour	proved	SplitR101b.convert_same_object	BA/701.28-Convert	specialisation of TransformLoop.tr_cant
+701.28d	behaviour	proved	TransformCan.not_dfc	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
+701.28e	behaviour	proved	TransformCan.to_instant	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
+701.28f	behaviour	open	Transform.guarded	guarded P helper; need Game-level converted-since guard	guarded P helper; need Game-level converted-since guard
 701.28g	behaviour	proved	Transform.turnOver_noTr		
-701.28h	behaviour	restated	Transform.enterTransformed	BA/701.28-Convert	cited only on a definition, no behaviour theorem
+701.28h	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-converted	enterTransformed P helper; need Game-level enter-converted
 701.29	heading	open			cited only in module header LibOps
 701.29a	behaviour	open		BA/701.29-Fateseal	cited only in module header LibOps
 701.30	heading	open			cited only in module header Clash
@@ -1534,27 +1534,27 @@ rule	class	status	theorem	needs	note
 701.34a	behaviour	open		BA/701.34-Proliferate	cited only in module header Prolif
 701.34b	behaviour	open		BA/701.34-Proliferate	cited only in module header MonstrousVote
 701.35	heading	open			cited only in module header Populate
-701.35a	behaviour	restated	Populate.canAct	BA/701.35-Detain	cited only on a definition, no behaviour theorem
+701.35a	behaviour	open	Populate.canAct	canAct list helper; need detain in attack/block/activate gates	canAct list helper; need detain in attack/block/activate gates
 701.36	heading	open			cited only in module header PopulateLoop
 701.36a	behaviour	proved	PopulateLoop.populate_run		
 701.36b	behaviour	proved	PopulateLoop.populate_none		
 701.37	heading	open			cited only in module header CtrActs
-701.37a	behaviour	restated	Designations.monstrosity	BA/701.37-Monstrosity	cited only on a definition, no behaviour theorem
-701.37b	behaviour	restated	SBAP2.Desig.grants	BA/701.37-Monstrosity	cited only on a definition, no behaviour theorem
+701.37a	behaviour	open	Designations.monstrosity	monstrosity is a Perm helper; need Game-level monstrosity effect	monstrosity is a Perm helper; need Game-level monstrosity effect
+701.37b	none	open	SBAP2.Desig.grants	BA/701.37-Monstrosity	vocabulary/definition, no behaviour
 701.37c	behaviour	open		BA/701.37-Monstrosity	cited only in module header MonstrousVote
 701.38	heading	open			cited only in module header Vote
 701.38a	behaviour	open		BA/701.38-Vote	cited only in module header Vote
 701.38b	behaviour	open		BA/701.38-Vote	
 701.38c	behaviour	open		BA/701.38-Vote	cited only in module header MonstrousVote
-701.38d	behaviour	restated	Vote.ballot	BA/701.38-Vote	cited only on a definition, no behaviour theorem
+701.38d	behaviour	open	Vote.ballot	ballot list def; need vote effect in Game	ballot list def; need vote effect in Game
 701.39	heading	open			cited only in module header CtrActs
 701.39a	behaviour	open		BA/701.39-Bolster	cited only in module header CtrActs
 701.40	heading	open			cited only in module header FaceDown
 701.40a	behaviour	proved	KwIncubate.manifest_down		
-701.40b	behaviour	restated	GameValidP3.Rules	BA/701.40-Manifest	cited only on a definition, no behaviour theorem
+701.40b	behaviour	open	GameValidP3.Rules	R101 (c) PARTIAL: up move exists (FaceUpLoop), creature-card + mana-cost condition is in oracle R.mayUp	R101 (c) PARTIAL: up move exists (FaceUpLoop), creature-card + mana-cost condition is in oracle R.mayUp
 701.40c	behaviour	open		BA/701.40-Manifest	
 701.40d	behaviour	open		BA/701.40-Manifest	
-701.40e	behaviour	restated	KwIncubate.manyE	BA/701.40-Manifest	cited only on a definition, no behaviour theorem
+701.40e	behaviour	proved	SplitR101b.manifest_one_at_a_time	BA/701.40-Manifest	specialisation of KwIncubate.manyE_cons
 701.40f	behaviour	proved	KwIncubate.downOnto_blocked		
 701.40g	behaviour	open		BA/701.40-Manifest	cited only in module header Manifest
 701.40h	behaviour	open		BA/701.40-Manifest	
@@ -1584,7 +1584,7 @@ rule	class	status	theorem	needs	note
 701.47c	behaviour	open		BA/701.47-Amass	cited only in module header AmassRing
 701.47d	none	open			
 701.48	heading	open			
-701.48a	behaviour	restated	GameValidP2.EffI	BA/701.48-Learn	cited only on a definition, no behaviour theorem
+701.48a	behaviour	open	GameValidP2.EffI	EffI type only; need learn effect	EffI type only; need learn effect
 701.49	heading	open			cited only in module header Venture
 701.49a	behaviour	open		BA/701.49-VentureintotheDungeon	
 701.49b	behaviour	open		BA/701.49-VentureintotheDungeon	
@@ -1594,8 +1594,8 @@ rule	class	status	theorem	needs	note
 701.50a	behaviour	proved	KwConnive.connive_nonland		
 701.50b	behaviour	proved	KwConnive.connive_gone		
 701.50c	behaviour	open		BA/701.50-Connive	
-701.50d	behaviour	restated	KwConnive.conniveN	BA/701.50-Connive	cited only on a definition, no behaviour theorem
-701.50e	behaviour	restated	KwConnive.connive_zero	BA/701.50-Connive	proof just unfolds a definition
+701.50d	behaviour	open	KwConnive.conniveN	conniveN does draw/discard per card, not N then N; need draw-N-discard-N connive	conniveN does draw/discard per card, not N then N; need draw-N-discard-N connive
+701.50e	behaviour	proved	KwConnive.connive_zero	BA/701.50-Connive	R101: theorem is this rule's own content, credited to no other rule
 701.50f	behaviour	open		BA/701.50-Connive	
 701.51	heading	open			
 701.51a	behaviour	open		B6	
@@ -1608,27 +1608,27 @@ rule	class	status	theorem	needs	note
 701.53b	behaviour	open		BA/701.53-Incubate	cited only in module header KwIncubate
 701.54	heading	open			cited only in module header Ring
 701.54a	behaviour	open		BA/701.54-TheRingTemptsYou	
-701.54b	behaviour	restated	SBAP1.Desig	BA/701.54-TheRingTemptsYou	cited only on a definition, no behaviour theorem
+701.54b	behaviour	open	SBAP1.Desig	R101 (c) needs ring-bearer not copied theorem	R101 (c) needs ring-bearer not copied theorem
 701.54c	behaviour	open		BA/701.54-TheRingTemptsYou	cited only in module header AmassRing
 701.54d	behaviour	open		BA/701.54-TheRingTemptsYou	
 701.54e	behaviour	open		BA/701.54-TheRingTemptsYou	
 701.55	heading	open			cited only in module header KwVillain
 701.55a	behaviour	proved	KwVillain.villain_a		
 701.55b	behaviour	proved	Choice.villain_any		
-701.55c	behaviour	restated	KwVillain.villainTimes	BA/701.55-FaceaVillainousChoice	cited only on a definition, no behaviour theorem
+701.55c	behaviour	open	KwVillain.villainTimes	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here
 701.55d	behaviour	proved	Choice.villain_fold		
 701.56	heading	open			cited only in module header TimeTravel
 701.56a	behaviour	open		BA/701.56-TimeTravel	
 701.57	heading	open			cited only in module header Discover
 701.57a	behaviour	proved	Discover.gdig_hit		
-701.57b	behaviour	restated	Discover.take_records	BA/701.57-Discover	proof just unfolds a definition
-701.57c	behaviour	restated	Discover.too_big_hand	BA/701.57-Discover	secondary rule on a theorem citing 2 rules
+701.57b	behaviour	proved	SplitR101b.discovered_recorded	BA/701.57-Discover	specialisation of Discover.take_records
+701.57c	behaviour	open	Discover.too_big_hand	too_big_hand is pick feasibility; need discovered-card designation regardless of cast/hand	too_big_hand is pick feasibility; need discovered-card designation regardless of cast/hand
 701.58	heading	open			
 701.58a	behaviour	proved	KwIncubate.cloak_ward		
 701.58b	behaviour	open		BA/701.58-Cloak	cited only in module header UpCostLoop
 701.58c	behaviour	open		BA/701.58-Cloak	
 701.58d	behaviour	open		BA/701.58-Cloak	
-701.58e	behaviour	restated	KwIncubate.manyE	BA/701.58-Cloak	cited only on a definition, no behaviour theorem
+701.58e	behaviour	proved	SplitR101b.cloak_one_at_a_time	BA/701.58-Cloak	specialisation of KwIncubate.manyE_cons
 701.58f	behaviour	proved	KwIncubate.downOntoK_blocked		
 701.58g	behaviour	open		BA/701.58-Cloak	
 701.58h	behaviour	open		BA/701.58-Cloak	
@@ -1638,9 +1638,9 @@ rule	class	status	theorem	needs	note
 701.59c	behaviour	open		BA/701.59-CollectEvidence	
 701.60	heading	restated	SBAP1.Desig		cited only on a definition, no behaviour theorem
 701.60a	behaviour	proved	DesigGrants.undesig_ends		
-701.60b	behaviour	restated	Suspect.copyOf	BA/701.60-Suspect	cited only on a definition, no behaviour theorem
+701.60b	none	open	Suspect.copyOf	BA/701.60-Suspect	vocabulary/definition, no behaviour
 701.60c	behaviour	proved	DesigGrants.suspected_menace_cantBlock		
-701.60d	behaviour	restated	Designations.undesignate	BA/701.60-Suspect	cited only on a definition, no behaviour theorem
+701.60d	behaviour	open	Designations.undesignate	undesignate/designate_idem are Perm helpers; need Game-level suspect gate	undesignate/designate_idem are Perm helpers; need Game-level suspect gate
 701.61	heading	open			cited only in module header Forage
 701.61a	behaviour	proved	ForageLoop.forage_game_impossible		
 701.62	heading	open			cited only in module header KwIncubate
@@ -1650,18 +1650,18 @@ rule	class	status	theorem	needs	note
 701.63a	behaviour	proved	Choice.endure_gone_token		
 701.63b	behaviour	proved	Choice.endure_zero		
 701.64	heading	restated	SBAP1.Desig		cited only on a definition, no behaviour theorem
-701.64a	behaviour	restated	Designations.fresh_object_undesignated	BA/701.64-Harness	secondary rule on a theorem citing 3 rules
-701.64b	behaviour	restated	SBAP2.Desig.grants	BA/701.64-Harness	cited only on a definition, no behaviour theorem
+701.64a	behaviour	open	Designations.fresh_object_undesignated	fresh_object_undesignated Perm helper; need Game-level harness effect	fresh_object_undesignated Perm helper; need Game-level harness effect
+701.64b	none	open	SBAP2.Desig.grants	BA/701.64-Harness	vocabulary/definition, no behaviour
 701.65	heading	open			cited only in module header Airbend
 701.65a	behaviour	proved	Airbend.sxoOne_grant		
-701.65b	behaviour	restated	Events.Event	BA/701.65-Airbend	cited only on a definition, no behaviour theorem
+701.65b	behaviour	open	Events.Event	needs airbend event + trigger pattern	needs airbend event + trigger pattern
 701.66	heading	open			cited only in module header KwEarthbend
 701.66a	behaviour	proved	KwEarthbend.earth_types		
 701.66b	behaviour	open		BA/701.66-Earthbend	cited only in module header KwEarthbend
 701.67	heading	open			cited only in module header Waterbend
 701.67a	behaviour	proved	Waterbend.pay_ok		
 701.67b	behaviour	proved	Waterbend.pay_cap		
-701.67c	behaviour	restated	Waterbend.waterbends	BA/701.67-Waterbend	cited only on a definition, no behaviour theorem
+701.67c	behaviour	open	Waterbend.waterbends	waterbend cost not on Game loop; needs pay event + trigger	waterbend cost not on Game loop; needs pay event + trigger
 701.68	heading	open			cited only in module header KwActCounters
 701.68a	behaviour	proved	KwActCounters.blight_run		
 701.68b	behaviour	proved	KwActCounters.blight_needs_creature		
@@ -1686,7 +1686,7 @@ rule	class	status	theorem	needs	note
 702.2a	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwKinds
 702.2b	behaviour	proved	DmgLoop.hitR_deathtouch		
 702.2c	behaviour	proved	Combat.deathtouch_one		
-702.2d	behaviour	restated	KwKinds.srcHas	BK/702.2-Deathtouch	cited only on a definition, no behaviour theorem
+702.2d	behaviour	open	SplitR101c2.deathtouch_any_zone	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.2e	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwKinds
 702.2f	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwInstances
 702.3	heading	restated	SBAP1.Flag.defender		cited only on a definition, no behaviour theorem
@@ -1700,7 +1700,7 @@ rule	class	status	theorem	needs	note
 702.4d	behaviour	proved	Strike.double_strike_hits		
 702.4e	behaviour	open		BK/702.4-DoubleStrike	cited only in module header KwInstances
 702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
-702.5a	behaviour	restated	CardTypesP3.enchR_host	BK/702.5-Enchant	secondary rule on a theorem citing 2 rules
+702.5a	behaviour	open	SplitR101c3.enchant_you_control	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.5b	behaviour	open		BK/702.5-Enchant	
 702.5c	behaviour	proved	KwInstancesPaid.ench_cons		
 702.5d	behaviour	open		BK/702.5-Enchant	cited only in module header KwEnchantPl
@@ -1728,7 +1728,7 @@ rule	class	status	theorem	needs	note
 702.10c	behaviour	proved	CovR95a.haste_taps_for_mana		
 702.10d	behaviour	open		BK/702.10-Haste	cited only in module header KwInstances
 702.11	heading	proved	TargetRule.gen_pl_hex		
-702.11a	behaviour	restated	KwHexCrew.hexFrom_live	BK/702.11-Hexproof	proof just unfolds a definition
+702.11a	none	open	KwHexCrew.hexFrom_live	BK/702.11-Hexproof	classification sentence
 702.11b	behaviour	proved	GameProtect.hexproof_own		
 702.11c	behaviour	proved	KwHexCrew.hex_player		
 702.11d	behaviour	proved	KwR98g.T.hexproof_from	BK/702.11-Hexproof	R98 loop-level theorem
@@ -1745,15 +1745,15 @@ rule	class	status	theorem	needs	note
 702.13b	behaviour	proved	KwR99a.intimidate_blocks	BK/702.13-Intimidate	R99 loop-level (evasion table / prune / band / fight)
 702.13c	behaviour	open		BK/702.13-Intimidate	cited only in module header KwInstances
 702.14	heading	restated	KwLoop.loses_all_no_evasion		secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
-702.14a	behaviour	restated	Game.Qual.hits	BK/702.14-Landwalk	cited only on a definition, no behaviour theorem
+702.14a	none	open	Game.Qual.hits	BK/702.14-Landwalk	landwalk vocabulary
 702.14b	behaviour	open		BK/702.14-Landwalk	cited only in module header KwKinds
 702.14c	behaviour	proved	Evasion.landwalk		
-702.14d	behaviour	restated	CombatKw.walkUnblockable	BK/702.14-Landwalk	cited only on a definition, no behaviour theorem
-702.14e	behaviour	restated	KwInstances.param_redundant	BK/702.14-Landwalk	secondary rule on a theorem citing 3 rules
+702.14d	behaviour	open	CombatKw.walkUnblockable	helper not on Game loop; needs multi-landwalk theorem on GameBlock	helper not on Game loop; needs multi-landwalk theorem on GameBlock
+702.14e	behaviour	proved	SplitR101c3.landwalk_redundant	BK/702.14-Landwalk	a
 702.15	heading	restated	SBAP1.Flag.lifelink		cited only on a definition, no behaviour theorem
 702.15a	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
 702.15b	behaviour	proved	KwR98g.lifelink_obj_events	BK/702.15-Lifelink	R98 loop-level theorem
-702.15c	behaviour	restated	DmgResult.srcOf	BK/702.15-Lifelink	cited only on a definition, no behaviour theorem
+702.15c	behaviour	open	DmgResult.srcOf	srcOf has no LKI (off-bf source = blank perm): needs LKI for lifelink	srcOf has no LKI (off-bf source = blank perm): needs LKI for lifelink
 702.15d	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
 702.15e	behaviour	open		BK/702.15-Lifelink	cited only in module header WalkLifelink
 702.15f	behaviour	open		BK/702.15-Lifelink	cited only in module header KwInstances
@@ -1769,7 +1769,7 @@ rule	class	status	theorem	needs	note
 702.16i	behaviour	open		BK/702.16-Protection	
 702.16j	behaviour	proved	KwR98g.T.prot_everything	BK/702.16-Protection	R98 loop-level theorem
 702.16k	behaviour	partial	KwR98g.T.prot_player	BK/702.16-Protection	R98 PARTIAL: controlled sources only
-702.16m	behaviour	restated	KwInstances.param_redundant	BK/702.16-Protection	secondary rule on a theorem citing 3 rules
+702.16m	behaviour	proved	SplitR101c3.protection_redundant	BK/702.16-Protection	a
 702.16n	behaviour	open		BK/702.16-Protection	cited only in module header ProtQuality
 702.16p	behaviour	proved	ProtQuality.exempt_stays		
 702.17	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
@@ -1803,7 +1803,7 @@ rule	class	status	theorem	needs	note
 702.22f	behaviour	proved	KwR99a.band_pruned	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
 702.22g	behaviour	proved	KwR99a.band_separate	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
 702.22h	behaviour	proved	BandingGame.block_whole_band		
-702.22i	behaviour	restated	CombatKw.bandBlocked	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22i	behaviour	open	CombatKw.bandBlocked	helper not on Game loop; needs band-blocked propagation	helper not on Game loop; needs band-blocked propagation
 702.22j	behaviour	open		BK/702.22-Banding	cited only in module header BandTrample
 702.22k	behaviour	open		BK/702.22-Banding	cited only in module header CombatKw
 702.22m	behaviour	open		BK/702.22-Banding	cited only in module header KwInstances
@@ -1825,7 +1825,7 @@ rule	class	status	theorem	needs	note
 702.26e	behaviour	open		BK/702.26-Phasing	DRIFT: CovR95c.phased_out_ends_effects cites 702.26e but proves 702.26f content (for-as-long-as effect ends on phasing out); 702.26e itself (copiable/characteristic effect on phased-out permanent) unproved
 702.26f	behaviour	proved	PhaseDur.phEnd_ctl_on		DRIFT? (word-overlap suspect, unverified) PhaseDur.phEnd_ctl_on:text matches 702.26d PhaseDur.phEnd_ctl_ended:text matches 702.26d; DRIFT target: CovR95c's 702.26e citation belongs here
 702.26g	behaviour	proved	Phasing.attached_hidden		
-702.26h	behaviour	restated	PhasingLoop.going_out	BK/702.26-Phasing	secondary rule on a theorem citing 2 rules
+702.26h	behaviour	proved	SplitR101c2.phase_indirect_wins	BK/702.26-Phasing	a
 702.26i	behaviour	open		BK/702.26-Phasing	cited only in module header PhaseCycle
 702.26j	behaviour	proved	PhasingEvents.no_unattach_event		
 702.26k	behaviour	proved	PhaseDur.purge_owned		
@@ -1861,7 +1861,7 @@ rule	class	status	theorem	needs	note
 702.33d	behaviour	proved	KwR100b.kicked_declared	BK/702.33-Kicker	R100
 702.33e	behaviour	proved	KwR100b.kicked_linked	BK/702.33-Kicker	R100
 702.33f	behaviour	proved	KwR100b.kicked_each	BK/702.33-Kicker	R100
-702.33g	behaviour	restated	CostCompose.partsDone	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33g	behaviour	open	CostCompose.partsDone	helper unwired; needs kicked-only targets in castC	helper unwired; needs kicked-only targets in castC
 702.33h	behaviour	open		BK/702.33-Kicker	cited only in module header CostCompose
 702.34	heading	open			cited only in module header GameFlashback
 702.34a	behaviour	proved	CastFrom.castFb_general		
@@ -1894,7 +1894,7 @@ rule	class	status	theorem	needs	note
 702.41a	behaviour	proved	AffinityLoop.affinity_red		
 702.41b	behaviour	proved	AffinityLoop.redC_twice		
 702.42	heading	open			
-702.42a	behaviour	restated	CostCompose.entwineModes	BK/702.42-Entwine	cited only on a definition, no behaviour theorem
+702.42a	behaviour	open	CostCompose.entwineModes	helper unwired; needs entwine mode choice in castC	helper unwired; needs entwine mode choice in castC
 702.42b	behaviour	open		BK/702.42-Entwine	cited only in module header KwRecords2
 702.43	heading	open			cited only in module header Modular
 702.43a	behaviour	open		BK/702.43-Modular	cited only in module header LogLkiUses
@@ -1917,7 +1917,7 @@ rule	class	status	theorem	needs	note
 702.47d	behaviour	open		BK/702.47-Splice	
 702.47e	behaviour	open		BK/702.47-Splice	
 702.48	heading	open			
-702.48a	behaviour	restated	CastCostVariants.reduceBy	BK/702.48-Offering	cited only on a definition, no behaviour theorem
+702.48a	behaviour	open	CastCostVariants.reduceBy	helper unwired; needs offering cost on Game cast	helper unwired; needs offering cost on Game cast
 702.48b	behaviour	open		BK/702.48-Offering	cited only in module header CastCostVariants
 702.48c	behaviour	open		BK/702.48-Offering	cited only in module header KwRecords3
 702.49	heading	open			
@@ -1948,7 +1948,7 @@ rule	class	status	theorem	needs	note
 702.55b	behaviour	open		BK/702.55-Haunt	cited only in module header KwRecords4
 702.55c	behaviour	open		BK/702.55-Haunt	
 702.56	heading	open			
-702.56a	behaviour	restated	CostCompose.replicateCopies	BK/702.56-Replicate	cited only on a definition, no behaviour theorem
+702.56a	behaviour	open	CostCompose.replicateCopies	helper unwired; needs replicate copies trigger	helper unwired; needs replicate copies trigger
 702.56b	behaviour	open		BK/702.56-Replicate	cited only in module header KwRecords4
 702.57	heading	open			cited only in module header Foretell
 702.57a	behaviour	open		BK/702.57-Forecast	cited only in module header KwKinds
@@ -1967,7 +1967,7 @@ rule	class	status	theorem	needs	note
 702.61c	behaviour	open		BK/702.61-SplitSecond	cited only in module header KwInstances
 702.62	heading	proved	TimeTravel.to_zero		
 702.62a	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
-702.62b	behaviour	restated	KwStatus.suspended	BK/702.62-Suspend	cited only on a definition, no behaviour theorem
+702.62b	none	open	KwStatus.suspended	BK/702.62-Suspend	term definition
 702.62c	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
 702.62d	behaviour	open		BK/702.62-Suspend	cited only in module header CostCompose
 702.63	heading	open			cited only in module header Fading
@@ -1996,7 +1996,7 @@ rule	class	status	theorem	needs	note
 702.69a	behaviour	open		BK/702.69-Gravestorm	cited only in module header KwRecords6
 702.69b	behaviour	open		BK/702.69-Gravestorm	cited only in module header KwInstances
 702.70	heading	restated	GameEff.Prim		cited only on a definition, no behaviour theorem
-702.70a	behaviour	restated	Poisonous.poisonPat	BK/702.70-Poisonous	cited only on a definition, no behaviour theorem
+702.70a	behaviour	open	SplitR101c2.poisonous_combat_only	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.70b	behaviour	proved	Poisonous.poisonous_instances		
 702.71	heading	open			cited only in module header KwSearchLoop
 702.71a	behaviour	proved	KwSearchLoop.tf_found		
@@ -2017,7 +2017,7 @@ rule	class	status	theorem	needs	note
 702.77a	behaviour	proved	KwCtrLoop.reinforce_run		
 702.77b	behaviour	open		BK/702.77-Reinforce	
 702.78	heading	open			
-702.78a	behaviour	restated	KwRequested.conspireOK	BK/702.78-Conspire	cited only on a definition, no behaviour theorem
+702.78a	behaviour	open	KwRequested.conspireOK	helper unwired; needs conspire cost+copy on Game	helper unwired; needs conspire cost+copy on Game
 702.78b	behaviour	open		BK/702.78-Conspire	cited only in module header KwInstancesPaid
 702.79	heading	open			cited only in module header Undying
 702.79a	behaviour	open		BK/702.79-Persist	cited only in module header KwRecords7
@@ -2027,11 +2027,11 @@ rule	class	status	theorem	needs	note
 702.80c	behaviour	open		BK/702.80-Wither	cited only in module header KwKinds
 702.80d	behaviour	open		BK/702.80-Wither	cited only in module header KwInstances
 702.81	heading	open			cited only in module header CastKw
-702.81a	behaviour	restated	KwGraveCast.mana_cost_from_gy	BK/702.81-Retrace	secondary rule on a theorem citing 2 rules
+702.81a	behaviour	proved	SplitR101c.retrace_mana_cost	BK/702.81-Retrace	a
 702.82	heading	open			cited only in module header EntersWith
-702.82a	behaviour	restated	CastCostVariants.devourCounters	BK/702.82-Devour	cited only on a definition, no behaviour theorem
+702.82a	behaviour	open	CastCostVariants.devourCounters	helper unwired; needs devour ETB replacement on Game	helper unwired; needs devour ETB replacement on Game
 702.82b	behaviour	open		BK/702.82-Devour	cited only in module header KwRecords7
-702.82c	behaviour	restated	CastCostVariants.devourOK	BK/702.82-Devour	cited only on a definition, no behaviour theorem
+702.82c	behaviour	open	CastCostVariants.devourOK	sibling devour_quality is this rule's content; devour ETB not on Game	sibling devour_quality is this rule's content; devour ETB not on Game
 702.83	heading	open			cited only in module header ExaltedGame
 702.83a	behaviour	open		BK/702.83-Exalted	cited only in module header KwKinds
 702.83b	behaviour	open		BK/702.83-Exalted	cited only in module header Keywords
@@ -2059,7 +2059,7 @@ rule	class	status	theorem	needs	note
 702.90a	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
 702.90b	behaviour	proved	KwR98g.infect_no_life_loss	BK/702.90-Infect	R98 loop-level theorem
 702.90c	behaviour	proved	KwR98g.infect_damage	BK/702.90-Infect	R98 loop-level theorem
-702.90d	behaviour	restated	DmgResult.srcOf	BK/702.90-Infect	cited only on a definition, no behaviour theorem
+702.90d	behaviour	open	DmgResult.srcOf	needs LKI for infect (srcOf blank off battlefield)	needs LKI for infect (srcOf blank off battlefield)
 702.90e	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
 702.90f	behaviour	open		BK/702.90-Infect	cited only in module header KwInstances
 702.91	heading	open			cited only in module header AtkTrig
@@ -2075,8 +2075,8 @@ rule	class	status	theorem	needs	note
 702.95	heading	open			cited only in module header Soulbond
 702.95a	behaviour	open		BK/702.95-Soulbond	cited only in module header KwRecords9
 702.95b	behaviour	open		BK/702.95-Soulbond	cited only in module header KwActs
-702.95c	behaviour	restated	KwStatus.pairIf	BK/702.95-Soulbond	cited only on a definition, no behaviour theorem
-702.95d	behaviour	restated	KwStatus.pair	BK/702.95-Soulbond	cited only on a definition, no behaviour theorem
+702.95c	behaviour	open	KwStatus.pairIf	list helper; needs soulbond resolution on Game	list helper; needs soulbond resolution on Game
+702.95d	behaviour	open	KwStatus.pair	list helper; needs soulbond pairing on Game	list helper; needs soulbond pairing on Game
 702.95e	behaviour	open		BK/702.95-Soulbond	cited only in module header Soulbond
 702.96	heading	open			
 702.96a	behaviour	open		BK/702.96-Overload	cited only in module header KwRecords9
@@ -2109,7 +2109,7 @@ rule	class	status	theorem	needs	note
 702.103c	behaviour	open		BK/702.103-Bestow	
 702.103d	behaviour	open		BK/702.103-Bestow	cited only in module header KwRecords10
 702.103e	behaviour	open		BK/702.103-Bestow	cited only in module header KwRecords10
-702.103f	behaviour	restated	KwStatus.bestowedAfter	BK/702.103-Bestow	cited only on a definition, no behaviour theorem
+702.103f	behaviour	open	KwStatus.bestowedAfter	Bool helper; needs bestowed status on Game	Bool helper; needs bestowed status on Game
 702.103g	behaviour	open		BK/702.103-Bestow	cited only in module header KwStatus
 702.104	heading	open			
 702.104a	behaviour	open		BK/702.104-Tribute	
@@ -2127,7 +2127,7 @@ rule	class	status	theorem	needs	note
 702.107	heading	open			cited only in module header KwCtrLoop
 702.107a	behaviour	proved	KwCtrLoop.outlast_run		
 702.108	heading	open			cited only in module header GameCastEv
-702.108a	behaviour	restated	GameCastEv.prowess	BK/702.108-Prowess	cited only on a definition, no behaviour theorem
+702.108a	behaviour	open	SplitR101c2.prowess_not_creature	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.108b	behaviour	open		BK/702.108-Prowess	cited only in module header Keywords
 702.109	heading	open			cited only in module header Temp
 702.109a	behaviour	open		BK/702.109-Dash	cited only in module header CostCompose
@@ -2139,8 +2139,8 @@ rule	class	status	theorem	needs	note
 702.111b	behaviour	proved	BlockGame.menace_kept		
 702.111c	behaviour	open		BK/702.111-Menace	cited only in module header KwInstances
 702.112	heading	open			cited only in module header Extort
-702.112a	behaviour	restated	Designations.renown	BK/702.112-Renown	cited only on a definition, no behaviour theorem
-702.112b	behaviour	restated	SBAP2.Desig.grants	BK/702.112-Renown	cited only on a definition, no behaviour theorem
+702.112a	behaviour	open	Designations.renown	Perm helper unwired; needs renown trigger on Game	Perm helper unwired; needs renown trigger on Game
+702.112b	none	open	SBAP2.Desig.grants	BK/702.112-Renown	designation vocabulary
 702.112c	behaviour	open		BK/702.112-Renown	cited only in module header KwRecords12
 702.113	heading	open			cited only in module header Awaken
 702.113a	behaviour	open		BK/702.113-Awaken	
@@ -2161,18 +2161,18 @@ rule	class	status	theorem	needs	note
 702.118c	behaviour	open		BK/702.118-Skulk	cited only in module header KwInstances
 702.119	heading	open			
 702.119a	behaviour	proved	CastSacCost.emerge_one		
-702.119b	behaviour	restated	CastCostVariants.oneWith	BK/702.119-Emerge	cited only on a definition, no behaviour theorem
+702.119b	behaviour	open	CastCostVariants.oneWith	helper unwired; needs emerge-from-quality cast	helper unwired; needs emerge-from-quality cast
 702.119c	behaviour	proved	CastCostVariants.chosen_read		
 702.120	heading	open			cited only in module header Escalate
-702.120a	behaviour	restated	CostCompose.escalate	BK/702.120-Escalate	cited only on a definition, no behaviour theorem
+702.120a	behaviour	open	CostCompose.escalate	helper unwired; needs escalate cost in castC	helper unwired; needs escalate cost in castC
 702.121	heading	open			cited only in module header AtkTrig
 702.121a	behaviour	open		BK/702.121-Melee	cited only in module header KwKinds
 702.121b	behaviour	open		BK/702.121-Melee	cited only in module header KwInstances
 702.122	heading	open			cited only in module header Crew
 702.122a	behaviour	proved	CardTypesP3.crew_short		
 702.122b	behaviour	proved	KwHexCrew.crewed_by		
-702.122c	behaviour	restated	KwHexCrew.crewedBy	BK/702.122-Crew	cited only on a definition, no behaviour theorem
-702.122d	behaviour	restated	KwStatus.crewOK	BK/702.122-Crew	cited only on a definition, no behaviour theorem
+702.122c	none	open	KwHexCrew.crewedBy	BK/702.122-Crew	term definition
+702.122d	behaviour	open	KwStatus.crewOK	GameActivate.crewOK lacks can't-crew effects	GameActivate.crewOK lacks can't-crew effects
 702.122e	behaviour	open		BK/702.122-Crew	cited only in module header KwActs
 702.123	heading	open			cited only in module header EntersWith
 702.123a	behaviour	open		BK/702.123-Fabricate	cited only in module header KwKinds
@@ -2196,8 +2196,8 @@ rule	class	status	theorem	needs	note
 702.125b	behaviour	proved	Undaunted.lost_not_counted		
 702.125c	behaviour	proved	Undaunted.instances_add		
 702.126	heading	open			cited only in module header PaySub
-702.126a	behaviour	restated	PaySub.subAll_distinct	BK/702.126-Improvise	secondary rule on a theorem citing 3 rules
-702.126b	behaviour	restated	CastCostVariants.improvisePay	BK/702.126-Improvise	cited only on a definition, no behaviour theorem
+702.126a	behaviour	open	PaySub.subAll_distinct	needs improvise tap-artifact payment on Game	needs improvise tap-artifact payment on Game
+702.126b	behaviour	open	CastCostVariants.improvisePay	helper unwired; needs improvise after total cost	helper unwired; needs improvise after total cost
 702.126c	behaviour	open		BK/702.126-Improvise	cited only in module header KwInstances
 702.127	heading	open			cited only in module header Aftermath
 702.127a	behaviour	open		B1	
@@ -2212,7 +2212,7 @@ rule	class	status	theorem	needs	note
 702.131	heading	open			cited only in module header Ascend
 702.131a	behaviour	proved	Cov702a.ascend_spell		
 702.131b	behaviour	proved	Cov702a.ascend_permanent		
-702.131c	behaviour	restated	SBAP1.Desig	BK/702.131-Ascend	cited only on a definition, no behaviour theorem
+702.131c	none	open	SBAP1.Desig	BK/702.131-Ascend	R101 (d) marker designation, no rules meaning
 702.131d	behaviour	open		BK/702.131-Ascend	cited only in module header RefreshBeforeTriggers
 702.132	heading	open			
 702.132a	behaviour	proved	KwAssistLoop.no_assist		
@@ -2229,7 +2229,7 @@ rule	class	status	theorem	needs	note
 702.136a	behaviour	open		BK/702.136-Riot	cited only in module header KwKinds
 702.136b	behaviour	open		BK/702.136-Riot	cited only in module header KwInstances
 702.137	heading	open			cited only in module header KwAltPaid
-702.137a	behaviour	restated	KwAltLoop.alt_cost	BK/702.137-Spectacle	secondary rule on a theorem citing 3 rules
+702.137a	behaviour	open	KwAltLoop.alt_cost	spectacle condition not read (GAPS 336: alts per card)	spectacle condition not read (GAPS 336: alts per card)
 702.138	heading	open			cited only in module header CastKw
 702.138a	behaviour	proved	KwEscapeLoop.not_from_hand		
 702.138b	behaviour	proved	KwEscapeLoop.cast_escaped		
@@ -2242,7 +2242,7 @@ rule	class	status	theorem	needs	note
 702.139d	behaviour	open		BK/702.139-Companion	
 702.140	heading	open			cited only in module header Merge
 702.140a	behaviour	open		BK/702.140-Mutate	
-702.140b	behaviour	restated	KwStatus.mutating	BK/702.140-Mutate	cited only on a definition, no behaviour theorem
+702.140b	behaviour	open	KwStatus.mutating	Bool helper; needs mutate resolution on Game	Bool helper; needs mutate resolution on Game
 702.140c	behaviour	open		BK/702.140-Mutate	
 702.140d	behaviour	open		BK/702.140-Mutate	cited only in module header KwActs
 702.140e	behaviour	proved	Merge.keeps_abils		
@@ -2256,11 +2256,11 @@ rule	class	status	theorem	needs	note
 702.143a	behaviour	proved	KwForetellDown.fd_down		
 702.143b	behaviour	proved	KwStatus.sa_no_move		
 702.143c	behaviour	open		BK/702.143-Foretell	cited only in module header KwActs
-702.143d	behaviour	restated	KwPlotForetell.foretellE	BK/702.143-Foretell	cited only on a definition, no behaviour theorem
+702.143d	behaviour	proved	SplitR101c2.foretell_effect	BK/702.143-Foretell	a
 702.143e	behaviour	open		BK/702.143-Foretell	
 702.143f	behaviour	open		BK/702.143-Foretell	
 702.144	heading	open			
-702.144a	behaviour	restated	KwRequested.demonstrateCopies	BK/702.144-Demonstrate	cited only on a definition, no behaviour theorem
+702.144a	behaviour	open	KwRequested.demonstrateCopies	helper unwired; needs demonstrate trigger	helper unwired; needs demonstrate trigger
 702.145	heading	proved	HookResolveP7.dnFC_key		
 702.145a	behaviour	open		BK/702.145-DayboundandNightbound	
 702.145b	behaviour	proved	DayNightLoop.step_sees_check		
@@ -2276,7 +2276,7 @@ rule	class	status	theorem	needs	note
 702.147a	behaviour	proved	Cov702a.decayed_means		
 702.148	heading	open			cited only in module header KwAltLoop
 702.148a	behaviour	proved	KwAltLoop.alt_cost		
-702.148b	behaviour	restated	Game.Game	BK/702.148-Cleave	cited only on a definition, no behaviour theorem
+702.148b	none	open	Game.Game	BK/702.148-Cleave	cross-reference to 612
 702.149	heading	open			cited only in module header Mentor
 702.149a	behaviour	open		BK/702.149-Training	cited only in module header KwKinds
 702.149b	behaviour	open		BK/702.149-Training	cited only in module header KwInstances
@@ -2298,7 +2298,7 @@ rule	class	status	theorem	needs	note
 702.154c	behaviour	open		BK/702.154-Enlist	cited only in module header KwActs
 702.154d	behaviour	open		BK/702.154-Enlist	cited only in module header KwInstances
 702.155	heading	open			
-702.155a	behaviour	restated	Saga.firedRA	BK/702.155-ReadAhead	cited only on a definition, no behaviour theorem
+702.155a	behaviour	open	Saga.firedRA	needs read ahead on Game loop	needs read ahead on Game loop
 702.155b	behaviour	open		BK/702.155-ReadAhead	
 702.155c	behaviour	open		BK/702.155-ReadAhead	cited only in module header KwInstances
 702.156	heading	open			cited only in module header KwCtrLoop
@@ -2333,30 +2333,30 @@ rule	class	status	theorem	needs	note
 702.165c	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder
 702.165d	behaviour	open		BK/702.165-Backup	
 702.166	heading	open			cited only in module header KwBargain
-702.166a	behaviour	restated	CastSacCost.casualty_none	BK/702.166-Bargain	proof just unfolds a definition
+702.166a	behaviour	open	SplitR101c3.bargain_sacrifice	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.166b	behaviour	proved	KwBargain.bargained_mark		
-702.166c	behaviour	restated	KwBargain.permBargained	BK/702.166-Bargain	cited only on a definition, no behaviour theorem
+702.166c	behaviour	open	KwBargain.permBargained	sibling permBargained_iff is this rule's content	sibling permBargained_iff is this rule's content
 702.166d	behaviour	open		BK/702.166-Bargain	cited only in module header KwBargain
 702.167	heading	open			
 702.167a	behaviour	open		BK/702.167-Craft	
-702.167b	behaviour	restated	ZoneScope.craft	BK/702.167-Craft	cited only on a definition, no behaviour theorem
+702.167b	behaviour	open	ZoneScope.craft	needs craft materials (bf permanent or gy card) on Game	needs craft materials (bf permanent or gy card) on Game
 702.167c	behaviour	open		BK/702.167-Craft	
 702.168	heading	open			cited only in module header FaceDown
-702.168a	behaviour	restated	GameValidP3.Rules	BK/702.168-Disguise	cited only on a definition, no behaviour theorem
+702.168a	behaviour	open	GameValidP3.Rules	R101 (c) needs disguise face-down cast with ward 2	R101 (c) needs disguise face-down cast with ward 2
 702.168b	behaviour	open		BK/702.168-Disguise	
-702.168c	behaviour	restated	FaceDownCast.costFD_plain	BK/702.168-Disguise	secondary rule on a theorem citing 2 rules
-702.168d	behaviour	restated	GameValidP3.Rules	BK/702.168-Disguise	cited only on a definition, no behaviour theorem
+702.168c	behaviour	open	FaceDownCast.costFD_plain	needs face-down cast only via disguise theorem on castC	needs face-down cast only via disguise theorem on castC
+702.168d	behaviour	open	GameValidP3.Rules	R101 (c) PARTIAL: up move exists, disguise cost is in oracle R.mayUp	R101 (c) PARTIAL: up move exists, disguise cost is in oracle R.mayUp
 702.168e	behaviour	open		BK/702.168-Disguise	
 702.168f	behaviour	open		BK/702.168-Disguise	
 702.169	heading	open			cited only in module header KwSolved
-702.169a	behaviour	restated	KwSolved.solvedAb	BK/702.169-Solved	cited only on a definition, no behaviour theorem
+702.169a	behaviour	proved	SplitR101c.solved_off_unsolved	BK/702.169-Solved	a
 702.169b	behaviour	proved	KwSolved.gated_present		
 702.169c	behaviour	proved	KwSolved.trig_gated_off		
 702.169d	behaviour	proved	KwSolved.act_gated_off		
 702.170	heading	open			cited only in module header KwPlotForetell
 702.170a	behaviour	proved	KwExileSA.sa_not_own_turn		
 702.170b	behaviour	open		BK/702.170-Plot	cited only in module header KwStatus
-702.170c	behaviour	restated	KwPlotForetell.plotE	BK/702.170-Plot	cited only on a definition, no behaviour theorem
+702.170c	behaviour	proved	SplitR101c2.plot_effect	BK/702.170-Plot	a
 702.170d	behaviour	proved	KwExileSA.saG_restr		
 702.170e	behaviour	open		BK/702.170-Plot	cited only in module header KwActs
 702.170f	behaviour	open		BK/702.170-Plot	
@@ -2368,15 +2368,15 @@ rule	class	status	theorem	needs	note
 702.172a	behaviour	proved	KwAddLoop.spree_run		
 702.172b	behaviour	open		BK/702.172-Spree	cited only in module header KwAddLoop
 702.173	heading	open			cited only in module header KwCondAlt
-702.173a	behaviour	restated	KwCondAlt.freerunOK	BK/702.173-Freerunning	cited only on a definition, no behaviour theorem
+702.173a	behaviour	open	SplitR101c2.freerun_after_combat_dmg	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.174	heading	open			cited only in module header KwAddLoop
 702.174a	behaviour	proved	KwAddLoop.gift_not_promised		
 702.174b	behaviour	open		BK/702.174-Gift	cited only in module header KwAddPaid
-702.174c	behaviour	restated	KwEventsLoop.giftPat	BK/702.174-Gift	cited only on a definition, no behaviour theorem
-702.174d	behaviour	restated	KwAddLoop.giftTok	BK/702.174-Gift	cited only on a definition, no behaviour theorem
-702.174e	behaviour	restated	KwAddLoop.giftCard	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174c	behaviour	proved	SplitR101c2.gift_triggers	BK/702.174-Gift	a
+702.174d	behaviour	proved	SplitR101c2.gift_food_new	BK/702.174-Gift	a
+702.174e	behaviour	open	KwAddLoop.giftCard	sibling def is the content (giftCard = draw)	sibling def is the content (giftCard = draw)
 702.174f	behaviour	open		BK/702.174-Gift	
-702.174g	behaviour	restated	ExtraTurnLoop.giftTurnE	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174g	behaviour	proved	SplitR101c2.gift_turn_to_chosen	BK/702.174-Gift	b
 702.174h	behaviour	open		BK/702.174-Gift	
 702.174i	behaviour	open		BK/702.174-Gift	
 702.174j	behaviour	proved	KwAddLoop.gift_first		
@@ -2395,42 +2395,42 @@ rule	class	status	theorem	needs	note
 702.178b	behaviour	open		BK/702.178-MaxSpeed	
 702.179	heading	open			cited only in module header KwSpeed
 702.179a	behaviour	proved	KwSpeed.engines_one		
-702.179b	behaviour	restated	KwSpeed.speed?	BK/702.179-StartYourEngines	cited only on a definition, no behaviour theorem
+702.179b	behaviour	open	SplitR101c.no_speed_until_set	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.179c	behaviour	proved	KwSpeed.inc_from_none		
 702.179d	behaviour	proved	KwSpeed.speedUp_inc		
-702.179e	behaviour	restated	KwSpeed.maxActive_iff	BK/702.179-StartYourEngines	secondary rule on a theorem citing 2 rules
-702.179f	behaviour	restated	SpeedNull.raise	BK/702.179-StartYourEngines	cited only on a definition, no behaviour theorem
+702.179e	behaviour	open	KwSpeed.maxActive_iff	sibling theorem KwSpeed.maxActive_iff is this rule's content	sibling theorem KwSpeed.maxActive_iff is this rule's content
+702.179f	behaviour	open	SpeedNull.raise	standalone; needs speed-0 read for effects on Game	standalone; needs speed-0 read for effects on Game
 702.180	heading	open			cited only in module header CastKw
 702.180a	behaviour	proved	KwHarmonizeTap.red_harmonize		
 702.180b	behaviour	proved	KwHarmonizeTap.tapped		
 702.181	heading	open			cited only in module header KwTokenLoop
 702.181a	behaviour	proved	KwMobDelay.mobOneD_dt		
 702.182	heading	open			cited only in module header KwTokenLoop
-702.182a	behaviour	restated	KwTokenLoop.tokAttach_legal	BK/702.182-JobSelect	secondary rule on a theorem citing 3 rules
+702.182a	behaviour	open	KwTokenLoop.tokAttach_legal	sibling is the effect's content; ETB trigger tie PARTIAL	sibling is the effect's content; ETB trigger tie PARTIAL
 702.183	heading	open			cited only in module header KwStationLoop
 702.183a	behaviour	proved	KwStationLoop.tiered_run		
 702.184	heading	open			cited only in module header KwStationLoop
 702.184a	behaviour	proved	KwStationLoop.station_run		
 702.184b	behaviour	open		BK/702.184-Station	cited only in module header KwStationLoop
-702.184c	behaviour	restated	KwStationLoop.stationBy	BK/702.184-Station	cited only on a definition, no behaviour theorem
+702.184c	behaviour	open	KwStationLoop.stationBy	sibling station_by_run is this rule's content	sibling station_by_run is this rule's content
 702.185	heading	open			cited only in module header KwVisitLoop
 702.185a	behaviour	proved	KwVisitLoop.warp_dt		
 702.185b	behaviour	open		BK/702.185-Warp	cited only in module header KwVisitLoop
 702.185c	behaviour	open		BK/702.185-Warp	cited only in module header KwActs
 702.186	heading	open			cited only in module header KwSolved
-702.186a	behaviour	restated	KwSolved.solvedAb	BK/702.186-Infinity	cited only on a definition, no behaviour theorem
-702.186b	behaviour	restated	KwSolved.act_gated_off	BK/702.186-Infinity	secondary rule on a theorem citing 2 rules
+702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
+702.186b	behaviour	proved	SplitR101c.inf_off_unharnessed	BK/702.186-Infinity	a
 702.187	heading	open			cited only in module header KwCondAlt
-702.187a	behaviour	restated	KwCondAlt.discardedThisTurn	BK/702.187-Mayhem	cited only on a definition, no behaviour theorem
+702.187a	behaviour	open	SplitR101c2.mayhem_discarded	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 702.187b	behaviour	open		BK/702.187-Mayhem	cited only in module header CostCompose
 702.187c	behaviour	open		BK/702.187-Mayhem	cited only in module header KwCondAlt
 702.188	heading	open			
-702.188a	behaviour	restated	GameValidP3.Rules	BK/702.188-Webslinging	cited only on a definition, no behaviour theorem
+702.188a	behaviour	open	GameValidP3.Rules	R101 (c) needs web-slinging alt cost (return tapped creature)	R101 (c) needs web-slinging alt cost (return tapped creature)
 702.189	heading	open			
 702.189a	behaviour	proved	KwFirebendLoop.emptyF_keep		
 702.189b	behaviour	open		BK/702.189-Firebending	cited only in module header KwActs
 702.190	heading	open			
-702.190a	behaviour	restated	GameValidP3.Rules	BK/702.190-Sneak	cited only on a definition, no behaviour theorem
+702.190a	behaviour	open	GameValidP3.Rules	R101 (c) needs sneak alt cost (return unblocked creature, blockers step)	R101 (c) needs sneak alt cost (return unblocked creature, blockers step)
 702.190b	behaviour	proved	HookResolveP10.lstep_sneak_attacking		
 702.191	heading	open			cited only in module header KwSpentLoop
 702.191a	behaviour	proved	KwSpentLoop.incr_loop_iff		
@@ -2442,8 +2442,8 @@ rule	class	status	theorem	needs	note
 702.193b	behaviour	proved	KwPowerUp.redBy_generic		
 702.194	heading	open			
 702.194a	behaviour	open		BK/702.194-Teamwork	cited only in module header CostCompose
-702.194b	behaviour	restated	KwKicker.permKicked	BK/702.194-Teamwork	cited only on a definition, no behaviour theorem
-702.194c	behaviour	restated	CostCompose.partsDone	BK/702.194-Teamwork	cited only on a definition, no behaviour theorem
+702.194b	behaviour	open	KwKicker.permKicked	sibling permKicked_iff is this rule's content	sibling permKicked_iff is this rule's content
+702.194c	behaviour	open	CostCompose.partsDone	helper unwired; needs teamwork-only targets in castC	helper unwired; needs teamwork-only targets in castC
 702.195	heading	open			
 702.195a	behaviour	open		BK/702.195-Storied	cited only in module header KwKinds
 702.195b	behaviour	open		BK/702.195-Storied	
@@ -2454,7 +2454,7 @@ rule	class	status	theorem	needs	note
 703.1	behaviour	open		S703-TurnBasedActions	
 703.1a	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
 703.2	behaviour	proved	TurnBasedLoop.tba_no_stack		
-703.3	behaviour	restated	TurnBasedLoop.tba_no_stack	S703-TurnBasedActions	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+703.3	behaviour	open	TurnBasedLoop.tba_no_stack	needs theorem: TBAs before priority for every TBA step	needs theorem: TBAs before priority for every TBA step
 703.4	behaviour	open		S703-TurnBasedActions	
 703.4a	behaviour	proved	TurnBasedLoop.untap_step		
 703.4b	behaviour	proved	DayNightFace.untap_ts		
@@ -2473,18 +2473,18 @@ rule	class	status	theorem	needs	note
 703.4q	behaviour	open		S703-TurnBasedActions	cited only in module header Untap
 704.1	behaviour	proved	SBAAuto.acts_when_applies		
 704.1a	behaviour	open		S704-StateBasedActions	
-704.2	behaviour	restated	SBAAuto.changes_iff	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.2	behaviour	open	SBAAuto.changes_iff	generic SBASys; needs loop-level SBA-before-priority theorem	generic SBASys; needs loop-level SBA-before-priority theorem
 704.3	behaviour	proved	CommandDecks.scheme_stable		
 704.4	behaviour	open		S704-StateBasedActions	
-704.5	behaviour	restated	GameValidAllP6.fcrun_settled	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5	heading	open	GameValidAllP6.fcrun_settled	S704-StateBasedActions	heading list
 704.5a	behaviour	proved	GameValidStackP4.settled_players		
 704.5b	behaviour	proved	EffDraw.draw_none_flag		
-704.5c	behaviour	restated	DmgResult.infect_poison	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5c	behaviour	open	SplitR101c.poison_loses	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5d	behaviour	proved	Emblem.emblem_never_ceases		
 704.5e	behaviour	proved	GameCopy.copy_ceases		
 704.5f	behaviour	proved	CardTypesP2.new_act		
 704.5g	behaviour	proved	SettledBoard.settled_lethal		
-704.5h	behaviour	restated	DmgLoop.hitR_deathtouch	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5h	behaviour	open	SplitR101c.deathtouch_destroyed	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5i	behaviour	proved	SettledBoard.settled_pw		
 704.5j	behaviour	proved	SBALemmas.legend_unique		
 704.5k	behaviour	proved	SBAP3.world_unique		
@@ -2493,11 +2493,11 @@ rule	class	status	theorem	needs	note
 704.5p	behaviour	proved	AuraNotCreature.cb_unattached		
 704.5q	behaviour	proved	CtrActs.adapt_again		
 704.5r	behaviour	proved	SBALemmas.cap_settled		
-704.5s	behaviour	restated	SBAP3.dies	S704-StateBasedActions	cited only on a definition, no behaviour theorem
+704.5s	behaviour	open	SplitR101c.saga_final_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5t	behaviour	open		S704-StateBasedActions	
 704.5u	behaviour	open		S704-StateBasedActions	
 704.5v	behaviour	proved	BattleSBA.nonsiege_zero_defense		
-704.5w	behaviour	restated	CardTypesP3.battle_no_protector_dies	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5w	behaviour	open	SplitR101c.battle_zero_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5x	behaviour	open		S704-StateBasedActions	
 704.5y	behaviour	open		S704-StateBasedActions	
 704.5z	behaviour	proved	RoleSBA.newer_role_kills		
@@ -2511,13 +2511,13 @@ rule	class	status	theorem	needs	note
 704.7	behaviour	open		S704-StateBasedActions	
 704.8	behaviour	open		S704-StateBasedActions	
 705.1	behaviour	proved	CoinFlip.one_outcome_wins		
-705.2	behaviour	restated	CoinFlip.wonBy	S705-FlippingaCoin	cited only on a definition, no behaviour theorem
-705.3	behaviour	restated	CoinFlip.won	S705-FlippingaCoin	cited only on a definition, no behaviour theorem
+705.2	behaviour	open	CoinFlip.wonBy	needs coin win/lose model on Game	needs coin win/lose model on Game
+705.3	behaviour	open	CoinFlip.won	needs stated-result coin flips on Game	needs stated-result coin flips on Game
 706.1	behaviour	proved	CovR91.roll_is_face		
 706.1a	behaviour	proved	RandomLoop.roll_face		
 706.1b	behaviour	open		S706-RollingaDie	
-706.2	behaviour	restated	RandomLoop.roll_result	S706-RollingaDie	proof just unfolds a definition
-706.2a	behaviour	restated	DieRoll.Roll	S706-RollingaDie	cited only on a definition, no behaviour theorem
+706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	sibling theorem is this rule's content
+706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	needs optional/costed die modifiers with mana-ability window
 706.2b	behaviour	proved	DieRoll.add_survives_reroll		
 706.3	behaviour	open		S706-RollingaDie	
 706.3a	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
@@ -2526,7 +2526,7 @@ rule	class	status	theorem	needs	note
 706.4	behaviour	open		S706-RollingaDie	
 706.5	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
 706.6	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
-706.7	behaviour	restated	DieRoll.Roll	S706-RollingaDie	cited only on a definition, no behaviour theorem
+706.7	behaviour	open	DieRoll.Roll	needs planar die (Planechase) roll triggers	needs planar die (Planechase) roll triggers
 706.8	behaviour	open		S706-RollingaDie	
 706.8a	behaviour	proved	CovR91.store_notes		
 706.8b	behaviour	proved	CovR91.reroll_replaces		
@@ -2541,15 +2541,15 @@ rule	class	status	theorem	needs	note
 707.5	behaviour	proved	CovR96c.copy_enters_as_copy		
 707.6	behaviour	open		B4	
 707.7	behaviour	open		B4	
-707.8	behaviour	restated	CovR96c.copy_reads_set_in_use	B1	secondary rule on a theorem citing 2 rules (statement has 8 conjuncts, may split)
+707.8	behaviour	open	CovR96c.copy_reads_set_in_use	sibling theorem is this rule's content	sibling theorem is this rule's content
 707.8a	behaviour	open		B1	
-707.9	behaviour	restated	CopyVal.copyOnto	B4	cited only on a definition, no behaviour theorem
+707.9	behaviour	open	CopyVal.copyOnto	helper unwired; needs copy exceptions on Game	helper unwired; needs copy exceptions on Game
 707.9a	behaviour	proved	CovR96c.copy_of_copy		
 707.9b	behaviour	proved	Embalm.copy_of_embalmed		
 707.9c	behaviour	open		B4	
 707.9d	behaviour	open		B4	
 707.9e	behaviour	open		B4	
-707.9f	behaviour	restated	CopyExcOrder.consistent	B4	cited only on a definition, no behaviour theorem
+707.9f	behaviour	open	CopyExcOrder.consistent	helper unwired; needs conditional copy exceptions	helper unwired; needs conditional copy exceptions
 707.9g	behaviour	open		B4	
 707.10	behaviour	proved	CopySpellLoop.copy_on_top		
 707.10a	behaviour	open		B4	cited only in module header GameCopy
@@ -2565,19 +2565,19 @@ rule	class	status	theorem	needs	note
 707.13	behaviour	open		B4	
 707.14	behaviour	open		B4	
 708.1	behaviour	open		S708-FaceDownSpellsandPermanents	
-708.2	behaviour	restated	FaceUpLoop.up_printed	S708-FaceDownSpellsandPermanents	secondary rule on a theorem citing 2 rules
+708.2	behaviour	proved	SplitR101c3.facedown_listed_pt	S708-FaceDownSpellsandPermanents	a
 708.2a	behaviour	proved	FaceDownLayers.fd_profile		
-708.2b	behaviour	restated	FaceDownLoop.turnDownK	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
-708.3	behaviour	restated	KwIncubate.manifest_objs	S708-FaceDownSpellsandPermanents	proof just unfolds a definition
+708.2b	behaviour	proved	SplitR101c2.down_again_nothing	S708-FaceDownSpellsandPermanents	a
+708.3	behaviour	open	KwIncubate.manifest_objs	needs no-ETB-trigger for face-down entry	needs no-ETB-trigger for face-down entry
 708.4	behaviour	proved	AffinityLoop.affinity_fd		
 708.5	behaviour	open		S708-FaceDownSpellsandPermanents	
 708.6	behaviour	open		S708-FaceDownSpellsandPermanents	
 708.7	behaviour	open		S708-FaceDownSpellsandPermanents	
 708.8	behaviour	proved	FaceDown.up_base		
 708.9	behaviour	proved	HookKeepP7.trigC_hk		
-708.10	behaviour	restated	FaceDownReveal.turnedUp	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
+708.10	behaviour	open	FaceDownReveal.turnedUp	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game
 708.11	behaviour	open		S708-FaceDownSpellsandPermanents	
-708.12	behaviour	restated	FaceDownReveal.revealed	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
+708.12	behaviour	open	FaceDownReveal.revealed	Perm-C model; needs reveal of face-down on Game	Perm-C model; needs reveal of face-down on Game
 709.1	behaviour	open		B1	
 709.2	behaviour	proved	CovR96a.split_one_card		
 709.3	behaviour	proved	CovR96a.split_needs_half		
@@ -2604,19 +2604,19 @@ rule	class	status	theorem	needs	note
 710.1a	behaviour	open		B1	
 710.1b	behaviour	open		B1d	cited only in module header FlipCard
 710.1c	behaviour	open		B1	cited only in module header FlipCard
-710.2	behaviour	restated	FaceStep.faceOK	B1	cited only on a definition, no behaviour theorem
+710.2	behaviour	open	SplitR101c2.flip_only_normal	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 710.3	behaviour	open		B1	
 710.4	behaviour	open		B1	cited only in module header FlipCard
 710.5	behaviour	open		B1	
 711.1	behaviour	open		S711-LevelerCards	
 711.2	behaviour	open		S711-LevelerCards	cited only in module header Level
-711.2a	behaviour	restated	CtrKinds.band	S711-LevelerCards	cited only on a definition, no behaviour theorem
+711.2a	behaviour	open	CtrKinds.band	Perm helper; needs level-band P/T on Game	Perm helper; needs level-band P/T on Game
 711.2b	behaviour	proved	CtrKinds.band_open_mono		
 711.3	behaviour	open		S711-LevelerCards	
-711.4	behaviour	restated	Game.FaceC	S711-LevelerCards	cited only on a definition, no behaviour theorem
+711.4	behaviour	open	Game.FaceC	needs leveler level-up always-on theorem	needs leveler level-up always-on theorem
 711.5	behaviour	proved	CtrKinds.band_below		
 711.6	behaviour	open		B1	
-711.7	behaviour	restated	ClassGame.level_ignores_counters	S711-LevelerCards	proof just unfolds a definition
+711.7	behaviour	open	ClassGame.level_ignores_counters	sibling theorem is this rule's content	sibling theorem is this rule's content
 712.1	behaviour	open		B1	cited only in module header TransformCan
 712.2	behaviour	open		B1	
 712.2a	behaviour	open		B1	
@@ -2638,7 +2638,7 @@ rule	class	status	theorem	needs	note
 712.8	behaviour	proved	FaceDownTransformPT.dt_back		
 712.8a	behaviour	open		B1d	
 712.8b	behaviour	proved	CovR96a.mdfc_choose_face		
-712.8c	behaviour	restated	CovR96a.chosen_evaluated	B1	secondary rule on a theorem citing 6 rules
+712.8c	behaviour	open	CovR96a.chosen_evaluated	sibling theorem CovR96a.chosen_evaluated is this rule's content	sibling theorem CovR96a.chosen_evaluated is this rule's content
 712.8d	behaviour	proved	DayNightFace.dnTf_face		
 712.9	behaviour	proved	CovR96a.mdfc_land_face		
 712.10	behaviour	open		B1	cited only in module header ClashScheme
@@ -2674,7 +2674,7 @@ rule	class	status	theorem	needs	note
 713.8	behaviour	open		B1f	
 713.8a	behaviour	open		B1f	
 713.8b	behaviour	open		B1f	
-713.8c	behaviour	restated	Meld.leave	B1f	cited only on a definition, no behaviour theorem
+713.8c	behaviour	open	Meld.leave	Meld model not on Game loop: needs meld object finding both cards	Meld model not on Game loop: needs meld object finding both cards
 713.8d	behaviour	open		B1f	cited only in module header MeldReplace
 713.8e	behaviour	open		B1f	
 713.9	behaviour	open		B1f	
@@ -2690,7 +2690,7 @@ rule	class	status	theorem	needs	note
 715.1a	behaviour	open		S715-SagaCards	
 715.2	behaviour	open		S715-SagaCards	
 715.2a	behaviour	open		S715-SagaCards	
-715.2b	behaviour	restated	Saga.read_ahead_later	S715-SagaCards	proof just unfolds a definition
+715.2b	behaviour	open	Saga.read_ahead_later	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game
 715.2c	behaviour	open		S715-SagaCards	
 715.2d	behaviour	open		S715-SagaCards	
 715.2e	behaviour	open		S715-SagaCards	
@@ -2703,20 +2703,20 @@ rule	class	status	theorem	needs	note
 716.2	behaviour	open		B1	
 716.2a	behaviour	open		B1	
 716.2b	behaviour	proved	CovR96a.copy_keeps_sets		
-716.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+716.2c	behaviour	open	CovR96b.one_card	sibling theorem CovR96b.one_card is this rule's content	sibling theorem CovR96b.one_card is this rule's content
 716.3	behaviour	proved	CovR96b.adventure_choice		
 716.3a	behaviour	proved	CovR96b.adventure_only_alt_evaluated		
 716.3b	behaviour	proved	CovR96b.adventure_spell_alt_only		
 716.3c	behaviour	proved	CovR96b.adventure_copy		
-716.3d	behaviour	restated	Adventure.C	B1	cited only on a definition, no behaviour theorem
-716.4	behaviour	restated	CovR96a.off_stack_normal	B1	secondary rule on a theorem citing 3 rules
+716.3d	behaviour	open	Adventure.C	Adventure model not on Game; needs exile-on-resolve + play permission	Adventure model not on Game; needs exile-on-resolve + play permission
+716.4	behaviour	open	CovR96a.off_stack_normal	sibling theorem CovR96a.off_stack_normal is this rule's content	sibling theorem CovR96a.off_stack_normal is this rule's content
 716.5	behaviour	open		B1	
 717.1	none	open			
 717.2	behaviour	open		S717-ClassCards	
 717.2a	behaviour	proved	ClassGame.canGain_iff		
 717.2b	behaviour	proved	ClassGame.level_not_copiable		
 717.2c	behaviour	open		S717-ClassCards	
-717.2d	behaviour	restated	ClassGame.levelOf	S717-ClassCards	cited only on a definition, no behaviour theorem
+717.2d	behaviour	proved	SplitR101c.no_level_is_one	S717-ClassCards	a
 717.3	behaviour	open		S717-ClassCards	
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 718.1	behaviour	open		B6	
@@ -2730,9 +2730,9 @@ rule	class	status	theorem	needs	note
 718.6a	behaviour	open		B6	
 719.1	behaviour	open		B1	
 719.2	behaviour	open		B1	
-719.2a	behaviour	restated	CovR96a.copy_keeps_sets	B1	secondary rule on a theorem citing 4 rules (statement has 4 conjuncts, may split)
+719.2a	behaviour	proved	SplitR101c.prototype_copy_alt	B1	a
 719.3	behaviour	proved	CovR96b.prototype_choice		
-719.3a	behaviour	restated	CovR96a.chosen_evaluated	B1	secondary rule on a theorem citing 6 rules
+719.3a	behaviour	open	CovR96a.chosen_evaluated	sibling theorem CovR96a.chosen_evaluated is this rule's content (general form)	sibling theorem CovR96a.chosen_evaluated is this rule's content (general form)
 719.3b	behaviour	proved	CovR96b.prototype_spell_and_permanent		
 719.3c	behaviour	open		B1	cited only in module header Prototype
 719.3d	behaviour	proved	CovR96c.copy_reads_set_in_use		
@@ -2747,8 +2747,8 @@ rule	class	status	theorem	needs	note
 721.1	behaviour	open		B1	
 721.2	behaviour	open		B1	
 721.2a	behaviour	open		B1	
-721.2b	behaviour	restated	CovR96a.copy_keeps_sets	B1	secondary rule on a theorem citing 4 rules (statement has 4 conjuncts, may split)
-721.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+721.2b	behaviour	proved	SplitR101c.omen_copy_alt	B1	a
+721.2c	behaviour	open	CovR96b.one_card	sibling theorem CovR96b.one_card is this rule's content	sibling theorem CovR96b.one_card is this rule's content
 721.3	behaviour	proved	CovR96b.omen_choice		
 721.3a	behaviour	proved	CovR96b.omen_only_alt_evaluated		
 721.3b	behaviour	proved	CovR96b.omen_spell_alt_only		
@@ -2767,13 +2767,13 @@ rule	class	status	theorem	needs	note
 723.2	behaviour	open		B1	
 723.2a	behaviour	open		B1	
 723.2b	behaviour	proved	CovR96b.has_prepare_always		
-723.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+723.2c	behaviour	open	CovR96b.one_card	sibling theorem CovR96b.one_card is this rule's content	sibling theorem CovR96b.one_card is this rule's content
 723.3	behaviour	proved	CovR96b.prepare_never_alt		
 723.3a	behaviour	open		B1e	
 723.3b	behaviour	open		B1e	
 723.3c	behaviour	open		B1e	cited only in module header PrepareOne
 723.3d	behaviour	open		B1e	
-723.4	behaviour	restated	CovR96b.prepare_never_alt	B1	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+723.4	behaviour	proved	SplitR101c.prepare_only_normal	B1	b
 723.5	behaviour	open		B1	
 724.1	behaviour	open		B9	
 724.1a	behaviour	open		B9	
@@ -2844,8 +2844,8 @@ rule	class	status	theorem	needs	note
 731.2	behaviour	open		S731-MergingwithPermanents	cited only in module header Merge
 731.2a	behaviour	open		S731-MergingwithPermanents	cited only in module header Merge
 731.2b	behaviour	open		S731-MergingwithPermanents	
-731.2c	behaviour	restated	Merge.MP	S731-MergingwithPermanents	cited only on a definition, no behaviour theorem
-731.2d	behaviour	restated	Merge.token_by_top	S731-MergingwithPermanents	proof just unfolds a definition
+731.2c	behaviour	open	Merge.MP	needs merged permanents in Game	needs merged permanents in Game
+731.2d	behaviour	open	Merge.token_by_top	Merge model (Mrg) not on Game loop: needs merged permanents in Game	Merge model (Mrg) not on Game loop: needs merged permanents in Game
 731.2e	behaviour	open		S731-MergingwithPermanents	
 731.2f	behaviour	open		S731-MergingwithPermanents	
 731.2g	behaviour	open		S731-MergingwithPermanents	
@@ -2876,7 +2876,7 @@ rule	class	status	theorem	needs	note
 733.4	behaviour	open		S733-TakingShortcuts	cited only in module header Termination
 733.5	behaviour	open		S733-TakingShortcuts	
 733.6	behaviour	open		S733-TakingShortcuts	
-734.1	behaviour	restated	IllegalCast.reverts	S734-HandlingIllegalActions	secondary rule on a theorem citing 4 rules; DRIFT: ActOnStack.lean:7, GameCast.lean:4, GameCosts.lean:81 cite bare 727 (old numbering; 727 is now The Initiative) for illegal-action rewind = 734
+734.1	behaviour	open	IllegalCast.reverts	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6
 734.2	behaviour	open		S734-HandlingIllegalActions	
 800.1	behaviour	open		B2	
 800.2	behaviour	open		B2	
@@ -2884,7 +2884,7 @@ rule	class	status	theorem	needs	note
 800.4	behaviour	open		B2	
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
 800.4b	behaviour	open		B2	
-800.4c	behaviour	restated	DefaultController.dropOverridesOf	B2	cited only on a definition, no behaviour theorem
+800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
 800.4d	behaviour	open		B2	
 800.4e	behaviour	proved	CovR95a.combat_damage_departed		
 800.4f	behaviour	open		B2	
@@ -2933,7 +2933,7 @@ rule	class	status	theorem	needs	note
 802.3	behaviour	open		B2	cited only in module header GameAtkTgt
 802.3a	behaviour	open		B2	
 802.3b	behaviour	proved	CovR95a.band_attacks_one_player		
-802.4	behaviour	restated	GameValidAllP6.block_by_defender	B2	secondary rule on a theorem citing 4 rules
+802.4	behaviour	open	GameValidAllP6.block_by_defender	needs APNAP multi-defender block declaration PARTIAL	needs APNAP multi-defender block declaration PARTIAL
 802.4a	behaviour	proved	CovR95a.block_only_own_attackers		
 802.4b	behaviour	open		B2	
 802.5	behaviour	open		B2	
@@ -3060,7 +3060,7 @@ rule	class	status	theorem	needs	note
 901.6	behaviour	open		B3	
 901.7	behaviour	open		B3	
 901.7a	behaviour	open		B3	
-901.8	behaviour	restated	Events.Event	B3	cited only on a definition, no behaviour theorem
+901.8	behaviour	open	Events.Event	needs planeswalking ability (Planechase)	needs planeswalking ability (Planechase)
 901.9	behaviour	open		B3	
 901.9a	behaviour	open		B3	
 901.9b	behaviour	open		B3	
@@ -3097,13 +3097,13 @@ rule	class	status	theorem	needs	note
 902.7	behaviour	open		B3	
 903.1	behaviour	open		B3	
 903.2	behaviour	open		B3	
-903.3	behaviour	restated	KwPartner.cmdOK	B3	cited only on a definition, no behaviour theorem
+903.3	behaviour	open	KwPartner.cmdOK	deck-construction model only	deck-construction model only
 903.3a	behaviour	open		B3	
 903.3b	behaviour	open		B3	
 903.3c	behaviour	open		B3	
 903.3d	behaviour	open		B3	
 903.3e	behaviour	open		B3	
-903.4	behaviour	restated	KwPartner.CD	B3	cited only on a definition, no behaviour theorem
+903.4	none	open	KwPartner.CD	B3	color identity definition
 903.4a	behaviour	open		B3	
 903.4b	behaviour	open		B3	
 903.4c	none	open			
@@ -3125,7 +3125,7 @@ rule	class	status	theorem	needs	note
 903.9b	behaviour	proved	Commander.moveRC_never_hand		
 903.9c	behaviour	open		B3	
 903.10	behaviour	open		B3	
-903.10a	behaviour	restated	Commander.noncombat_ignored	B3	proof just unfolds a definition
+903.10a	behaviour	open	Commander.noncombat_ignored	needs SBA loss on 21 commander damage on Game	needs SBA loss on 21 commander damage on Game
 903.11	behaviour	open		B3	
 903.11a	behaviour	open		B3	
 903.12	heading	open			
