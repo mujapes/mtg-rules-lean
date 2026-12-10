@@ -52,11 +52,11 @@ theorem bands_ok (R ctr cpy dest tgt legal X) (ap : Nat) (bs : List (List Nat)) 
   simp only [beq_iff_eq] at e1 e2
   rw [e1, e2]
 
-/-- THEOREM (702.22h): a legal block (509.1a and evOK: landwalk, protection) on one member of a band blocks every member still
+/-- THEOREM (702.22h): a block the loop accepts (blkDecl: 509.1a, evOK, evasion table, menace) on one member of a band blocks every member still
 attacking -/
 theorem block_whole_band (R ctr cpy dest tgt legal X) (dp : Nat) (B : List (Nat × Nat)) (s : CC)
     (hs : BandsOK s) (b a a' : Nat) (band : List Nat)
-    (hB : (b, a) ∈ B) (hev : evOK s.c.ps.s.g b a = true)
+    (hB : (b, a) ∈ blkDecl s B)
     (hl : (b, a) ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).blk)
     (hf : s.bands.find? (·.contains a) = some band) (ha' : a' ∈ band) (hat : a' ∈ s.atk) :
     (b, a') ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).blk := by
@@ -66,7 +66,7 @@ theorem block_whole_band (R ctr cpy dest tgt legal X) (dp : Nat) (B : List (Nat 
   simp only [CMove.apply0] at hl ⊢
   have hP := (List.mem_filter.mp hl).2
   refine List.mem_filter.mpr ⟨Band.extend_band _ _ b a a' band ?_ hf ha', ?_⟩
-  · exact List.mem_filter.mpr ⟨hB, by rw [hP, hev]; rfl⟩
+  · exact hB
   · simp only [Option.any_eq_true] at hP ⊢
     obtain ⟨d, hd, h2⟩ := hP
     refine ⟨d, by unfold blkDef at hd ⊢; rw [← hdfd a hin a' ha']; exact hd, ?_⟩

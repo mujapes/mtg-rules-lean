@@ -123,7 +123,8 @@ theorem evade_not_blocked (R ctr cpy dest tgt legal X dp B) (s : CC) (b a : Nat)
   have he := hm.1
   simp only [Band.extend, List.mem_flatMap] at he
   obtain ⟨⟨b0, a0⟩, hd, hx⟩ := he
-  have hd' := (List.mem_filter.mp hd).2
+  simp only [blkDecl, menaceKeep] at hd
+  have hd' := (List.mem_filter.mp (List.mem_filter.mp hd).1).2
   split at hx
   · rename_i band hf
     have hin := List.mem_of_find?_eq_some hf

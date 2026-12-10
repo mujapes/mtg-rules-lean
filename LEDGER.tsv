@@ -1742,7 +1742,7 @@ rule	class	status	theorem	needs	note
 702.12c	behaviour	open		BK/702.12-Indestructible	cited only in module header KwInstances
 702.13	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.13a	behaviour	open		BK/702.13-Intimidate	cited only in module header KwKinds
-702.13b	behaviour	open		BK/702.13-Intimidate	cited only in module header Evasion
+702.13b	behaviour	proved	KwR99a.intimidate_blocks	BK/702.13-Intimidate	R99 loop-level (evasion table / prune / band / fight)
 702.13c	behaviour	open		BK/702.13-Intimidate	cited only in module header KwInstances
 702.14	heading	restated	KwLoop.loses_all_no_evasion		secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
 702.14a	behaviour	restated	Game.Qual.hits	BK/702.14-Landwalk	cited only on a definition, no behaviour theorem
@@ -1774,7 +1774,7 @@ rule	class	status	theorem	needs	note
 702.16p	behaviour	proved	ProtQuality.exempt_stays		
 702.17	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.17a	behaviour	open		BK/702.17-Reach	cited only in module header KwKinds
-702.17b	behaviour	open		BK/702.17-Reach	cited only in module header Evasion
+702.17b	behaviour	proved	KwR99a.reach_flying	BK/702.17-Reach	R99 loop-level (evasion table / prune / band / fight)
 702.17c	behaviour	open		BK/702.17-Reach	cited only in module header KwInstances
 702.18	heading	proved	TargetRule.gen_pl_shroud		
 702.18a	behaviour	proved	KwR98g.T.shroud_untargetable	BK/702.18-Shroud	R98 loop-level theorem
@@ -1785,7 +1785,7 @@ rule	class	status	theorem	needs	note
 702.19c	behaviour	proved	GameAtkTgt.entryOKX_no_trample		
 702.19d	behaviour	restated	CombatKw.trampleToPlayer	BK/702.19-Trample	cited only on a definition, no behaviour theorem
 702.19e	behaviour	open		BK/702.19-Trample	cited only in module header TrampleWardCum
-702.19f	behaviour	restated	CombatKw.pastWalker	BK/702.19-Trample	cited only on a definition, no behaviour theorem
+702.19f	behaviour	proved	KwR99a.pw_attacker_no_player	BK/702.19-Trample	R99 loop-level (evasion table / prune / band / fight)
 702.19g	behaviour	open		BK/702.19-Trample	cited only in module header KwInstances
 702.20	heading	restated	SBAP1.Flag.vigil		cited only on a definition, no behaviour theorem
 702.20a	behaviour	open		BK/702.20-Vigilance	cited only in module header KwKinds
@@ -1798,10 +1798,10 @@ rule	class	status	theorem	needs	note
 702.22a	behaviour	open		BK/702.22-Banding	cited only in module header KwKinds
 702.22b	behaviour	open		BK/702.22-Banding	cited only in module header CombatKw
 702.22c	behaviour	proved	BandingGame.bands_ok		
-702.22d	behaviour	restated	CombatKw.bandOK	BK/702.22-Banding	cited only on a definition, no behaviour theorem
-702.22e	behaviour	restated	CombatKw.removeFrom	BK/702.22-Banding	cited only on a definition, no behaviour theorem
-702.22f	behaviour	restated	CombatKw.removeFrom	BK/702.22-Banding	cited only on a definition, no behaviour theorem
-702.22g	behaviour	restated	CombatKw.memberKw	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22d	behaviour	proved	KwR99a.band_same_target	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
+702.22e	behaviour	proved	KwR99a.band_lasts	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
+702.22f	behaviour	proved	KwR99a.band_pruned	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
+702.22g	behaviour	proved	KwR99a.band_separate	BK/702.22-Banding	R99 loop-level (evasion table / prune / band / fight)
 702.22h	behaviour	proved	BandingGame.block_whole_band		
 702.22i	behaviour	restated	CombatKw.bandBlocked	BK/702.22-Banding	cited only on a definition, no behaviour theorem
 702.22j	behaviour	open		BK/702.22-Banding	cited only in module header BandTrample
@@ -1850,7 +1850,7 @@ rule	class	status	theorem	needs	note
 702.30b	none	open			
 702.31	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.31a	behaviour	open		BK/702.31-Horsemanship	cited only in module header KwKinds
-702.31b	behaviour	open		BK/702.31-Horsemanship	cited only in module header Evasion
+702.31b	behaviour	proved	KwR99a.horsemanship_blocks	BK/702.31-Horsemanship	R99 loop-level (evasion table / prune / band / fight)
 702.31c	behaviour	open		BK/702.31-Horsemanship	cited only in module header KwInstances
 702.32	heading	open			cited only in module header Fading
 702.32a	behaviour	open		BK/702.32-Fading	
@@ -1871,7 +1871,7 @@ rule	class	status	theorem	needs	note
 702.35c	behaviour	open		BK/702.35-Madness	
 702.36	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.36a	behaviour	open		BK/702.36-Fear	cited only in module header KwKinds
-702.36b	behaviour	open		BK/702.36-Fear	cited only in module header Evasion
+702.36b	behaviour	proved	KwR99a.fear_blocks	BK/702.36-Fear	R99 loop-level (evasion table / prune / band / fight)
 702.36c	behaviour	open		BK/702.36-Fear	cited only in module header KwInstances
 702.37	heading	open			cited only in module header FaceDown
 702.37a	behaviour	open		BK/702.37-Morph	
@@ -2157,7 +2157,7 @@ rule	class	status	theorem	needs	note
 702.117a	behaviour	open		BK/702.117-Surge	cited only in module header KwRecords12
 702.118	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.118a	behaviour	open		BK/702.118-Skulk	cited only in module header KwKinds
-702.118b	behaviour	open		BK/702.118-Skulk	cited only in module header Evasion
+702.118b	behaviour	proved	KwR99a.skulk_blocks	BK/702.118-Skulk	R99 loop-level (evasion table / prune / band / fight)
 702.118c	behaviour	open		BK/702.118-Skulk	cited only in module header KwInstances
 702.119	heading	open			
 702.119a	behaviour	proved	CastSacCost.emerge_one		

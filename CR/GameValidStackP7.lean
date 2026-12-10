@@ -119,7 +119,8 @@ def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onB
 creature is removed from combat -/
 def prune (s : CC) : CC :=
   let a' := s.atk.filter (onBfId s.c.ps.s.g)
-  { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2 }
+  { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2,
+           bands := s.bands.map (·.filter a'.contains) }   -- 702.22f: removed from combat, removed from its band
 
 /-- 510.1: an attacker hits the defending player if unblocked, else one of its blockers;
 a blocker hits the attacker it blocks -/
@@ -237,6 +238,53 @@ player it attacks now (509.1a); if its planeswalker/battle is gone (506.4c) it i
 defending player declared for it (508.5) -/
 def blkDef (s : CC) (a : Nat) : Option Nat := (defOf s.c.ps.s.g s.prot (s.dfd a)).or (s.ddef (s.dfd a))
 
+/-! ## R99 hub: evasion keywords as ONE record kind (509.1b restrictions read from the game)
+
+A blocking-restriction keyword is one table entry `EvKw`: the flag bit (read live from layer 6,
+`kw6`, like cantBlock and first strike), whether it is the attacker's or the blocker's keyword,
+and which blockers it allows. The loop's `.block` move keeps a declared pair only if every entry
+allows it (`evPass`), then drops the pairs of a menace attacker left with fewer than two
+distinct blockers (`menaceKeep`). -/
+structure EvKw where
+  flag : Nat
+  onBlocker : Bool             -- the restriction is the blocking creature's keyword (shadow, 2nd half)
+  ok : Game → GO → GO → Bool   -- ok g attacker blocker: this blocker is allowed
+
+/-- a keyword bit on an object, live (layer 6) -/
+def kwOn (g : Game) (o : GO) (f : Nat) : Bool := (kw6 g o).testBit f
+
+def evFlying : EvKw := ⟨SB.Flag.flying, false, fun g _ b => kwOn g b SB.Flag.flying || kwOn g b SB.Flag.reach⟩   -- 702.9b, 702.17b
+def evShadowA : EvKw := ⟨SB.Flag.shadow, false, fun g _ b => kwOn g b SB.Flag.shadow⟩                          -- 702.28b
+def evShadowB : EvKw := ⟨SB.Flag.shadow, true, fun g a _ => kwOn g a SB.Flag.shadow⟩                           -- 702.28b
+def evHorse : EvKw := ⟨SB.Flag.horse, false, fun g _ b => kwOn g b SB.Flag.horse⟩                              -- 702.31b
+def evFear : EvKw := ⟨SB.Flag.fear, false, fun g _ b => b.p.hasType SB.CT.artifact || (colNow g b.p).testBit SB.Col.black⟩    -- 702.36b
+def evIntim : EvKw := ⟨SB.Flag.intim, false, fun g a b => b.p.hasType SB.CT.artifact || (colNow g b.p &&& colNow g a.p) != 0⟩ -- 702.13b
+def evSkulk : EvKw := ⟨SB.Flag.skulk, false, fun _ a b => decide (b.p.power ≤ a.p.power)⟩                     -- 702.118b
+def evUnbl : EvKw := ⟨SB.Flag.unbl, false, fun _ _ _ => false⟩                                               -- "can't be blocked"
+
+def evTable : List EvKw := [evFlying, evShadowA, evShadowB, evHorse, evFear, evIntim, evSkulk, evUnbl]
+
+/-- one entry allows blocker bo on attacker ao -/
+def EvKw.allows (r : EvKw) (g : Game) (ao bo : GO) : Bool :=
+  !kwOn g (if r.onBlocker then bo else ao) r.flag || r.ok g ao bo
+
+/-- every evasion entry allows blocker b on attacker a (gone objects: no restriction here) -/
+def evPass (g : Game) (b a : Nat) : Bool :=
+  match objById g a, objById g b with
+  | some ao, some bo => evTable.all fun r => r.allows g ao bo
+  | _, _ => true
+
+/-- 702.111b: a menace attacker keeps its blocks only if two or more distinct creatures block it -/
+def menaceKeep (g : Game) (P : List (Nat × Nat)) : List (Nat × Nat) :=
+  P.filter fun p => !((objById g p.2).any fun ao => kwOn g ao SB.Flag.menace) ||
+    decide (2 ≤ ((P.filter (·.2 == p.2)).map (·.1)).eraseDups.length)
+
+/-- 509.1a/509.1b: the declared pairs the loop accepts, before the band extension (702.22h) -/
+def blkDecl (s : CC) (B : List (Nat × Nat)) : List (Nat × Nat) :=
+  menaceKeep s.c.ps.s.g (B.filter fun b =>
+    ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2 &&
+      evPass s.c.ps.s.g b.1 b.2)
+
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : CMove → CC → CC
   | .t (.attack ap as), s =>
@@ -264,8 +312,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   -- 702.22h: a creature blocking one member of a band blocks every member of it
   -- 702.14c/702.16e: a declared block must also pass evOK (landwalk, protection; live kwP6);
   -- the band extension (702.22h) is not a declaration, so the outer filter is 509.1a only
-  | .block _ B, s => { s with blocksDeclared := true, blk := (Band.extend s.bands (B.filter fun b =>
-      ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2)).filter fun b =>
+  | .block _ B, s => { s with blocksDeclared := true, blk := (Band.extend s.bands (blkDecl s B)).filter fun b =>
       ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) }
   -- 702.22c/d: bands among the declared attackers, declared with them
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
