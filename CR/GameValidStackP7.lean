@@ -168,10 +168,19 @@ def assignOfC (g : Game) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (asg : L
 
 def powerOf (g : Game) (i : Nat) : Nat := match permOf g i with | some p => p.power | none => 0
 
+/-- 509.1h (R100, GAPS fix): attacker a was recorded blocked this combat (Game.blkd, written at the
+block declaration by logC); it stays blocked even if every blocker is removed -/
+def wasBlk (g : Game) (a : Nat) : Bool := g.blkd.contains (a, true)
+
+/-- R100: the blocked flag the damage step uses: blockers remain, or a was blocked (509.1h) and has
+no trample (702.19e: a blocked trampler whose blockers all left assigns all its damage as if unblocked) -/
+def blkFlag (g : Game) (blk : List (Nat × Nat)) (a : Nat) : Bool :=
+  !(blockersOfA blk a).isEmpty || (wasBlk g a && !(atkOf g a).trample)
+
 /-- 510.1a/c/d, 702.19b: every attacker's split is legal (Combat.legal) and every blocker
 assigns exactly its power, all to the attacker it blocks -/
 def amountsOKC (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (asg : List (Nat × Tgt × Nat)) : Bool :=
-  atk.all (fun a => !ds.contains a || CR.legal (atkOf g a) (blkListC g blk a) (!(blockersOfA blk a).isEmpty) (assignOfC g blk dfd asg a)) &&
+  atk.all (fun a => !ds.contains a || CR.legal (atkOf g a) (blkListC g blk a) (blkFlag g blk a) (assignOfC g blk dfd asg a)) &&
   blk.all (fun b => !ds.contains b.1 || ((asg.filter (·.1 == b.1)).map (·.2.2)).sum == powerOf g b.1)
 
 /-- the damage a fight really deals: nothing at all unless the whole assignment is legal -/

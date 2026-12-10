@@ -254,7 +254,7 @@ theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.ob
 number of targets, an illegal target) changes nothing -/
 theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false) :
+    (hc : choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, chR_up, hc, Bool.and_false, Bool.false_and]
 
@@ -262,14 +262,14 @@ theorem castC_illegal (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
 makes the cast illegal: nothing happens -/
 theorem castC_bad_cost (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : costChoiceOK R o.p.name alt adds = false) :
+    (hc : costChoiceOK (ckR R o) o.p.name alt adds = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc, Bool.and_false, Bool.false_and]
 
 /-- 601.2d: an illegal division (a target given 0, parts not adding up) makes the cast illegal -/
 theorem castC_bad_div (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : divChoiceOK R o.p.name md tg dv = false) :
+    (hc : divChoiceOK (ckR R o) o.p.name md tg dv = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc, Bool.and_false, Bool.false_and]
 

@@ -25,8 +25,8 @@ theorem castC_self_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat
     (hs : Tgt.obj s.cc.c.ps.s.g.fresh ∈ tg) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
   apply castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf
-  cases hc : choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
+  cases hc : choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
   · rfl
-  · exact absurd hs (choice_not_self R _ legal _ _ _ _ tg hc)
+  · exact absurd hs (choice_not_self (ckR R o) _ legal _ _ _ _ tg hc)
 
 end CR.TargetSelf

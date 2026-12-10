@@ -1783,7 +1783,7 @@ rule	class	status	theorem	needs	note
 702.19a	behaviour	open		BK/702.19-Trample	cited only in module header KwKinds
 702.19b	behaviour	proved	Combat.no_trample_no_player		
 702.19c	behaviour	proved	GameAtkTgt.entryOKX_no_trample		
-702.19d	behaviour	restated	CombatKw.trampleToPlayer	BK/702.19-Trample	cited only on a definition, no behaviour theorem
+702.19d	behaviour	proved	KwR100a.trample_gone_all	BK/702.19-Trample	R100
 702.19e	behaviour	open		BK/702.19-Trample	cited only in module header TrampleWardCum
 702.19f	behaviour	proved	KwR99a.pw_attacker_no_player	BK/702.19-Trample	R99 loop-level (evasion table / prune / band / fight)
 702.19g	behaviour	open		BK/702.19-Trample	cited only in module header KwInstances
@@ -1858,9 +1858,9 @@ rule	class	status	theorem	needs	note
 702.33a	behaviour	proved	KwKicker.cost_unkicked		
 702.33b	behaviour	proved	KwKicker.kick_both		
 702.33c	behaviour	proved	CostMod.addAll_replicate_generic		
-702.33d	behaviour	restated	Game.Game	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
-702.33e	behaviour	restated	KwKicker.permKicked	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
-702.33f	behaviour	restated	CostCompose.kickedWith	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33d	behaviour	proved	KwR100b.kicked_declared	BK/702.33-Kicker	R100
+702.33e	behaviour	proved	KwR100b.kicked_linked	BK/702.33-Kicker	R100
+702.33f	behaviour	proved	KwR100b.kicked_each	BK/702.33-Kicker	R100
 702.33g	behaviour	restated	CostCompose.partsDone	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
 702.33h	behaviour	open		BK/702.33-Kicker	cited only in module header CostCompose
 702.34	heading	open			cited only in module header GameFlashback
@@ -2192,7 +2192,7 @@ rule	class	status	theorem	needs	note
 702.124m	behaviour	proved	KwPartner.doc_needs_doctor		
 702.124n	behaviour	proved	KwPartner.family		
 702.125	heading	open			cited only in module header Undaunted
-702.125a	behaviour	restated	Undaunted.red	BK/702.125-Undaunted	cited only on a definition, no behaviour theorem
+702.125a	behaviour	proved	KwR100a.undaunted_red	BK/702.125-Undaunted	R100
 702.125b	behaviour	proved	Undaunted.lost_not_counted		
 702.125c	behaviour	proved	Undaunted.instances_add		
 702.126	heading	open			cited only in module header PaySub

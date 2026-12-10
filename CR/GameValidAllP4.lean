@@ -373,6 +373,80 @@ def credAF (R : Rules) (fd : Bool) (g : Game) (pl nm : Nat) (alt : Option Nat) :
 /-- R83 (GAPS 361): the coloured 601.2f reduction (Rules.credC, a Cost) of card nm, none face down (708.4) -/
 def credCF (R : Rules) (fd : Bool) (g : Game) (pl nm : Nat) : Cost := if fd then { colored := {}, generic := 0 } else R.credC g pl nm
 
+/-! ## R100: cost keywords as ONE record per cost kind, read from the object's characteristics
+
+A cost keyword on a card (Perm.kwp entry (flag, parameter), 702.1c) is one table entry `ckTable flag`:
+its kind and how its cost (or reduction) follows from the parameter. The cast input (`castC`) reads the
+object's keywords through `ckR`: optional additional costs (opt) are appended to `Rules.adds` of the
+card (chosen in `adds`, each at most once, recorded with the spell in `kicks`, read by its linked
+effect `effMX ... adds`), alternative costs (alt) to `Rules.alts` (chosen in `alt`, at most one),
+generic reductions (red) to `Rules.cred` (601.2f). Card data comes first, keywords after it, in kwp
+order. -/
+
+inductive CKind where
+  | opt | alt | red
+  deriving DecidableEq
+
+structure CostKw where
+  kind : CKind
+  cost : Nat → Cost := fun n => { colored := {}, generic := n }            -- opt/alt: the cost named by the parameter (702.1a: "[keyword] cost")
+  red : Game → Nat → Nat → Nat := fun _ _ _ => 0                           -- red: the generic reduction for caster pl and parameter n
+
+/-- keyword flag numbers of the cost keywords (Perm.kwp first component) -/
+def ckKicker : Nat := 200
+def ckBuyback : Nat := 201
+def ckEntwine : Nat := 202
+def ckSquad : Nat := 203
+def ckOffspring : Nat := 204
+def ckReplicate : Nat := 205
+def ckDash : Nat := 210
+def ckEvoke : Nat := 211
+def ckBlitz : Nat := 212
+def ckOverload : Nat := 213
+def ckBestow : Nat := 214
+def ckPrototype : Nat := 215
+def ckEmerge : Nat := 216
+def ckCleave : Nat := 217
+def ckImpending : Nat := 218
+def ckAwaken : Nat := 219
+def ckUndaunted : Nat := 230
+def ckAffinity : Nat := 231
+
+/-- 702.125a undaunted: {1} less per opponent (a player other than pl still in the game, 102.3) -/
+def oppsIn (g : Game) (pl : Nat) : Nat :=
+  ((List.range g.pls.length).filter fun q => q != pl && (g.pls[q]?).any (fun p => !p.lost)).length
+
+/-- 702.41a affinity for [quality n]: {1} less per such permanent pl controls -/
+def affCount (g : Game) (pl n : Nat) : Nat :=
+  (g.objs.filter fun o => o.zone == .battlefield && o.p.ctrl == pl && Qual.hits g n o.p).length
+
+/-- THE table: one entry per cost keyword -/
+def ckTable (f : Nat) : Option CostKw :=
+  if f = ckKicker ∨ f = ckBuyback ∨ f = ckEntwine ∨ f = ckSquad ∨ f = ckOffspring ∨ f = ckReplicate then
+    some { kind := .opt }
+  else if f = ckDash ∨ f = ckEvoke ∨ f = ckBlitz ∨ f = ckOverload ∨ f = ckBestow ∨ f = ckPrototype ∨
+      f = ckEmerge ∨ f = ckCleave ∨ f = ckImpending ∨ f = ckAwaken then
+    some { kind := .alt }
+  else if f = ckUndaunted then some { kind := .red, red := fun g pl _ => oppsIn g pl }
+  else if f = ckAffinity then some { kind := .red, red := fun g pl n => affCount g pl n }
+  else none
+
+/-- the costs of kind k the object's keywords name, in kwp order -/
+def ckCosts (o : GO) (k : CKind) : List Cost :=
+  o.p.kwp.filterMap fun v => (ckTable v.1).bind fun r => if r.kind = k then some (r.cost v.2) else none
+
+/-- the total generic reduction the object's reduction keywords give caster pl now -/
+def ckRed (g : Game) (o : GO) (pl : Nat) : Nat :=
+  (o.p.kwp.map fun v => match ckTable v.1 with
+    | some r => if r.kind = .red then r.red g pl v.2 else 0
+    | none => 0).sum
+
+/-- the rules a cast of object o is made under: card data, then o's cost keywords -/
+def ckR (R : Rules) (o : GO) : Rules :=
+  { R with adds := fun n => if n = o.p.name then R.adds n ++ ckCosts o .opt else R.adds n,
+           alts := fun n => if n = o.p.name then R.alts n ++ ckCosts o .alt else R.alts n,
+           cred := fun g pl n => if n = o.p.name then R.cred g pl n + ckRed g o pl else R.cred g pl n }
+
 /-- R83: reduce card nm's cost by the Cost r (118.7, Cost.redBy); other cards unchanged -/
 def redCC (r : Cost) (nm : Nat) (cost : Nat → Cost) : Nat → Cost := fun n => if n = nm then (cost n).redBy r else cost n
 
@@ -536,6 +610,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       match findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i with   -- 601.3 (R35): or from the graveyard by its own permission
       | none => s
       | some o =>
+        let R := ckR R o   -- R100: the object's cost keywords (ckTable)
         if gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
