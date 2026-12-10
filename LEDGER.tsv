@@ -412,7 +412,7 @@ rule	class	status	theorem	needs	note
 119.4a	behaviour	open		B2	
 119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
 119.5	behaviour	proved	LifeGame.setTo_total		
-119.6	behaviour	open	LifeZero.zero_life_loses	R101 (c) same content as 704.5a (proved there); LifeZero is a helper	R101 (c) same content as 704.5a (proved there); LifeZero is a helper
+119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
 119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
 119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
 119.9	behaviour	proved	LifeGame.life_event		
@@ -453,7 +453,7 @@ rule	class	status	theorem	needs	note
 121.4	behaviour	proved	DrawEvent.eff_draw_empty		
 121.5	behaviour	proved	DrawEvent.move_no_draw	S121-DrawingaCard	R101: theorem is this rule's own content, credited to no other rule
 121.6	heading	proved	DrawReplace.replaced		
-121.6a	behaviour	open	DrawReplace.replaced	R101 (c) same theorem credited to 121.6 (same content)	R101 (c) same theorem credited to 121.6 (same content)
+121.6a	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 121.6a)
 121.6b	behaviour	open		B8	
 121.6c	behaviour	open		B8	
 121.7	behaviour	open		B8	
@@ -870,7 +870,7 @@ rule	class	status	theorem	needs	note
 500.1	behaviour	proved	GameValidAllP1.flow_ok		
 500.2	behaviour	proved	GameFlow.step_changes_only_when_done		
 500.3	behaviour	proved	Turn.cleanup_passes_turn		
-500.4	behaviour	proved	GameValidAllP5.pools_empty_on_step		
+500.4	behaviour	proved	CovR114.pools_empty_after_step		R114: restated on fcstep's emptyPoolsK (was emptyPools helper)
 500.5	behaviour	proved	KwFirebendLoop.emptyF_all		
 500.5a	behaviour	open		B5	
 500.5b	behaviour	open		S500-General	
@@ -938,7 +938,7 @@ rule	class	status	theorem	needs	note
 508.1a	behaviour	proved	DeclM.attacker_can_attack		R112: restated on the machine (DeclM.attacker_can_attack)
 508.1b	behaviour	open	AttackTargets.not_pw	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
-508.1d	behaviour	partial	Attack.legal_is_max		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+508.1d	behaviour	proved	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong
 508.1e	behaviour	proved	CovR94.band_announce		
 508.1f	behaviour	proved	GameAttack.declared_tapped		
 508.1g	behaviour	open		S508-DeclareAttackersStep	cited only in module header Enlist
@@ -959,7 +959,7 @@ rule	class	status	theorem	needs	note
 508.3f	behaviour	proved	KwR110d.attack_no_unblocked	S508-DeclareAttackersStep	R110: declEvs of the real declaration move (logged by CMove.apply): attack declaration logs no unblocked event; unblocked only at block move (unblocked_event)
 508.4	behaviour	proved	EnterAttacking.joined_attacks		
 508.4a	behaviour	proved	CovR95a.absent_player_never_attacked		
-508.4b	behaviour	open	CovR95a.absent_player_never_attacked	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here	sibling theorem CovR95a.absent_player_never_attacked is this rule's content; credit belongs here
+508.4b	behaviour	proved	CovR95a.absent_player_never_attacked		R114: credited (theorem states 508.4a/508.4b)
 508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
 508.4d	behaviour	proved	CovR95c.joins_unblocked		
 508.4e	behaviour	open		S508-DeclareAttackersStep	
@@ -1280,7 +1280,7 @@ rule	class	status	theorem	needs	note
 614.1a	behaviour	proved	GameMoveR.moveR_result		
 614.1b	behaviour	proved	SplitR101b.skip_no_events	S614-ReplacementEffects	specialisation of SkipStep.skipped_nothing
 614.1c	behaviour	proved	EntryAll.create_plain		
-614.1d	behaviour	open	EntersAsPart.one_event	sibling EntersAsPart.one_event is this rule's content; credit belongs here	sibling EntersAsPart.one_event is this rule's content; credit belongs here
+614.1d	behaviour	proved	EntersAsPart.one_event		R114: credited (theorem states 614.1d)
 614.1e	behaviour	open		S614-ReplacementEffects	
 614.2	heading	open	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	heading/cross-reference
 614.3	behaviour	open		S614-ReplacementEffects	
@@ -1294,7 +1294,7 @@ rule	class	status	theorem	needs	note
 614.10	behaviour	proved	DmgLoop.rd_prevented		
 614.10a	behaviour	proved	SkipStep.skipped_nothing		
 614.10b	behaviour	open		B8	
-614.11	behaviour	open	DrawReplace.replaced	sibling theorem DrawReplace.replaced is this rule's content; credit belongs here	sibling theorem DrawReplace.replaced is this rule's content; credit belongs here
+614.11	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 614.11)
 614.11a	behaviour	open		B8	
 614.11b	behaviour	open		B8	
 614.12	behaviour	proved	EntersLoop.toBf_enters		
@@ -2858,9 +2858,9 @@ rule	class	status	theorem	needs	note
 731.3c	behaviour	open		S731-MergingwithPermanents	
 731.3d	behaviour	open		S731-MergingwithPermanents	
 731.3e	behaviour	open		S731-MergingwithPermanents	
-732.1	behaviour	partial	DayNight.never_back		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | DRIFT: DayNightLoop.lean:146 and KwDaybound.lean:6,64 cite bare 726 (old numbering; 726 is now The Monarch) for day/night = 732
+732.1	behaviour	proved	CovR114.dn_never_none		R114: on the machine (dnTurn, FC.dn); R112 absent claim wrong
 732.1a	behaviour	open		S732-DayandNight	
-732.2	behaviour	open		S732-DayandNight	cited only in module header DayNight
+732.2	behaviour	proved	CovR95b.turn_change_dn		R114: the loop's turn change runs the check (fcstep FC.dn)
 732.2a	behaviour	proved	CovR95b.day_becomes_night		
 732.2b	behaviour	proved	CovR95b.night_becomes_day		
 732.2c	behaviour	proved	CovR95b.neither_stays		

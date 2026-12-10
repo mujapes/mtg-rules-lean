@@ -659,3 +659,4 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 610. R109 CR/KwR109b: fires_index, each_triggers, each_distinct: multiple instances of a triggered keyword each trigger separately on GameTrig.fires (16 rows 702.23c..702.149b)
 611. R109 CR/KwR109a: gainPE/gainP_kwP6 (a granted parameterised instance is appended to kwP6 on the loop), shroud_redundant (702.18b); KwR109b also 702.45b 46b 108b 115b 191b
 612. R109 CR/KwR109c: firstTo_split, moveFirst_split, mill_top/millE_succ (701.17a), milled_found (701.17c), exile_from_anywhere (701.13a partial: not from the stack)
+613. R114 CR/CovR114: pools_empty_after_step (500.4 on fcstep's emptyPoolsK), dn_never_none (732.1 on dnTurn); credited existing machine theorems 732.2 508.1d 508.4b 614.1d 614.11 121.6a 119.6
