@@ -68,13 +68,13 @@ rule	class	status	theorem	needs	note
 104.2	behaviour	open		S104-EndingtheGame	
 104.2a	behaviour	proved	GameLeaveAll.lrun_over		
 104.2b	behaviour	proved	SplitR101a3.effect_wins	S104-EndingtheGame	R101 (a)
-104.2c	behaviour	open		B2	
+104.2c	behaviour	proved	TeamR105.rivals_left	B2	
 104.2d	behaviour	open		B2	
 104.3	heading	open	Game.lostEvs	S104-EndingtheGame	R101 (d) heading
 104.3a	behaviour	proved	GameValidAllP5.concede_loses		
 104.3b	behaviour	proved	LifeZero.zero_life_loses		
 104.3c	behaviour	proved	ConsistGame2.draws_agree		
-104.3d	behaviour	open	Poisonous.poison_gives	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
+104.3d	behaviour	proved	TeamR105.poison_ten_loses	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
 104.3e	behaviour	proved	EffWinLose.lose_lost		
 104.3f	behaviour	proved	BaseContradictions.variantB_L011		
 104.3g	behaviour	proved	TeamR104.team_over_flag	B2	
@@ -86,7 +86,7 @@ rule	class	status	theorem	needs	note
 104.4a	behaviour	proved	GameResult.all_lost_draw		
 104.4b	behaviour	proved	AnnRunP3.annLoop_cut		
 104.4c	behaviour	proved	SplitR101a3.effect_draw	S104-EndingtheGame	R101 (a)
-104.4d	behaviour	open		B2	
+104.4d	behaviour	proved	TeamR105.all_teams_lose	B2	
 104.4e	behaviour	open		B2	
 104.4f	behaviour	open		B2	cited only in module header LoopRange
 104.4g	behaviour	open		B2	
@@ -2479,7 +2479,7 @@ rule	class	status	theorem	needs	note
 704.5	heading	open	GameValidAllP6.fcrun_settled	S704-StateBasedActions	heading list
 704.5a	behaviour	proved	GameValidStackP4.settled_players		
 704.5b	behaviour	proved	EffDraw.draw_none_flag		
-704.5c	behaviour	open	SplitR101c.poison_loses	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
+704.5c	behaviour	proved	TeamR105.poison_ten_loses	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop
 704.5d	behaviour	proved	Emblem.emblem_never_ceases		
 704.5e	behaviour	proved	GameCopy.copy_ceases		
 704.5f	behaviour	proved	CardTypesP2.new_act		
@@ -2502,8 +2502,8 @@ rule	class	status	theorem	needs	note
 704.5y	behaviour	open		S704-StateBasedActions	
 704.5z	behaviour	proved	RoleSBA.newer_role_kills		
 704.6	behaviour	open		S704-StateBasedActions	
-704.6a	behaviour	open		B2	
-704.6b	behaviour	open		B2	
+704.6a	behaviour	proved	TeamR105.team_life_all	B2	
+704.6b	behaviour	proved	TeamR105.team_poison_all	B2	
 704.6c	behaviour	open		B3	cited only in module header Commander
 704.6d	behaviour	open		B3	
 704.6e	behaviour	open		S704-StateBasedActions	cited only in module header CommandDecks
@@ -2881,7 +2881,7 @@ rule	class	status	theorem	needs	note
 800.1	behaviour	open		B2	
 800.2	behaviour	open		B2	
 800.3	none	open			
-800.4	behaviour	open		B2	
+800.4	behaviour	proved	TeamR105.goes_on	B2	
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
 800.4b	behaviour	open		B2	
 800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
@@ -2927,19 +2927,19 @@ rule	class	status	theorem	needs	note
 801.16	behaviour	open		B2	cited only in module header LoopRange
 801.17	behaviour	open		B2	
 801.18	behaviour	open		B2	
-802.1	behaviour	open		B2	
-802.2	behaviour	open		B2	
+802.1	behaviour	proved	TeamR105.multi_attack_ok	B2	
+802.2	behaviour	proved	TeamR105.opp_defending	B2	
 802.2a	behaviour	open		B2	
-802.3	behaviour	open		B2	cited only in module header GameAtkTgt
+802.3	behaviour	proved	TeamR105.multi_attack_ok	B2	cited only in module header GameAtkTgt
 802.3a	behaviour	open		B2	
 802.3b	behaviour	proved	CovR95a.band_attacks_one_player		
 802.4	behaviour	open	GameValidAllP6.block_by_defender	needs APNAP multi-defender block declaration PARTIAL	needs APNAP multi-defender block declaration PARTIAL
 802.4a	behaviour	proved	CovR95a.block_only_own_attackers		
 802.4b	behaviour	open		B2	
 802.5	behaviour	open		B2	
-803.1	behaviour	open		B2	
-803.1a	behaviour	open		B2	
-803.1b	behaviour	open		B2	
+803.1	behaviour	proved	TeamR105.near_opp	B2	
+803.1a	behaviour	proved	TeamR105.left_only	B2	
+803.1b	behaviour	proved	TeamR105.right_only	B2	
 804.1	behaviour	open		B2	
 804.2	behaviour	open		B2	
 805.1	behaviour	open		B2	
@@ -2967,7 +2967,7 @@ rule	class	status	theorem	needs	note
 805.10d	behaviour	open		B2	
 805.10e	behaviour	open		B2	
 805.10f	behaviour	open		B2	
-806.1	behaviour	open		B2	
+806.1	behaviour	proved	TeamR105.ffa_individual	B2	
 806.2	behaviour	open		B2	
 806.2a	behaviour	open		B2	
 806.2b	behaviour	open		B2	
@@ -2999,7 +2999,7 @@ rule	class	status	theorem	needs	note
 808.3a	behaviour	open		B2	
 808.3b	behaviour	open		B2	
 808.4	behaviour	open		B2	
-808.5	behaviour	open		B2	
+808.5	behaviour	proved	TeamR105.tvt_individual	B2	
 809.1	behaviour	open		B2	
 809.2	behaviour	open		B2	
 809.3	behaviour	open		B2	
@@ -3047,8 +3047,8 @@ rule	class	status	theorem	needs	note
 811.2b	behaviour	open		B2	
 811.2c	behaviour	open		B2	
 811.3	behaviour	open		B2	
-811.4	behaviour	open		B2	
-811.5	behaviour	open		B2	
+811.4	behaviour	proved	TeamR105.alt_adj_obj	B2	
+811.5	behaviour	proved	TeamR105.tvt_individual	B2	
 900.1	behaviour	open		S900-General	
 900.2	behaviour	open		S900-General	
 901.1	behaviour	open		B3	
