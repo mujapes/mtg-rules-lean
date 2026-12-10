@@ -40,7 +40,7 @@ def dnFlip (db nb : GO → Bool) (dn : Option DN) (g : Game) : Game :=
 
 theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl (fun h i => turnOverG true h i) g).objs = g.objs ∧
     (l.foldl (fun h i => turnOverG true h i) g).fresh = g.fresh ∧ (l.foldl (fun h i => turnOverG true h i) g).pls = g.pls ∧
-    (l.foldl (fun h i => turnOverG true h i) g).outside = g.outside ∧ (l.foldl (fun h i => turnOverG true h i) g).ctleffs = g.ctleffs
+    (l.foldl (fun h i => turnOverG true h i) g).outside = g.outside ∧ ((l.foldl (fun h i => turnOverG true h i) g).ctleffs, (l.foldl (fun h i => turnOverG true h i) g).team, (l.foldl (fun h i => turnOverG true h i) g).tshare, (l.foldl (fun h i => turnOverG true h i) g).emp) = (g.ctleffs, g.team, g.tshare, g.emp)
   | [], _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
   | i :: l, g => by
     have a := turnOverG_book (fun _ _ => true) i g

@@ -239,7 +239,13 @@ theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with 
 
 /-- an edit of bookkeeping only (effect lists, delayed triggers, choices, ...): cards, players and
 the id counter are untouched, so every invariant about the board holds by one frame argument -/
-def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside ∧ (f g).ctleffs = g.ctleffs
+def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside ∧
+  ((f g).ctleffs, (f g).team, (f g).tshare, (f g).emp) = (g.ctleffs, g.team, g.tshare, g.emp)   -- R106 (GAPS 373): the variant structure (810/809.5) is never bookkeeping
+
+theorem BookOnly.ctl {f : Game → Game} (hf : BookOnly f) (g : Game) : (f g).ctleffs = g.ctleffs := congrArg Prod.fst (hf g).2.2.2.2
+theorem BookOnly.team {f : Game → Game} (hf : BookOnly f) (g : Game) : (f g).team = g.team := congrArg (fun x => x.2.1) (hf g).2.2.2.2
+theorem BookOnly.tshare {f : Game → Game} (hf : BookOnly f) (g : Game) : (f g).tshare = g.tshare := congrArg (fun x => x.2.2.1) (hf g).2.2.2.2
+theorem BookOnly.emp {f : Game → Game} (hf : BookOnly f) (g : Game) : (f g).emp = g.emp := congrArg (fun x => x.2.2.2) (hf g).2.2.2.2
 
 /-- item 0 (12-09): an in-place change of objects that keeps what the loop invariants read about
 every object: id, zone, token flag, owner and controller (counters, damage, tapped, attachment,
@@ -256,7 +262,7 @@ theorem genRun_idz (h : Game → GO → GO) (b : Game → Game) (hh : ∀ g, Kep
 
 theorem genRun_frame (h : Game → GO → GO) (b : Game → Game) (hb : BookOnly b) (g : Game) :
     (genRun h b g).fresh = g.fresh ∧ (genRun h b g).pls = g.pls ∧ (genRun h b g).outside = g.outside ∧
-    (genRun h b g).ctleffs = g.ctleffs := ⟨(hb g).2.1, (hb g).2.2.1, (hb g).2.2.2.1, (hb g).2.2.2.2⟩
+    (genRun h b g).ctleffs = g.ctleffs := ⟨(hb g).2.1, (hb g).2.2.1, (hb g).2.2.2.1, hb.ctl g⟩
 
 /-- 603.10f (R40, GAPS 353): one `Event.lost` per player the effect newly makes lose (in range, in `who g`, not yet lost) -/
 def loseEvs (who : Game → List Nat) (g : Game) : List Event :=

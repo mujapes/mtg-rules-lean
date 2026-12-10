@@ -14,11 +14,15 @@ same event `Event.lost pl` that such triggers look for:
 namespace CR.LoseTriggers
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
+private theorem evl_len (g : Game) : ∀ (k : Nat) (ps : List SB.Pl), (evl g k ps).length = ps.length
+  | _, [] => rfl
+  | k, _ :: ps => by simp [evl, evl_len g (k+1) ps]
+
 /-- THEOREM (603.9, 704.5a-c; 810.8 via the team view plView): every player an SBA round makes lose is in the round's loss events -/
 theorem sba_loss_event (g : Game) (k : Nat) (h : ((plView g)[k]?.map SB.loses).getD false = true) :
     Event.lost k ∈ lostEvs g := by
   have hk : k < g.pls.length := by
-    have e0 : (plView g).length = g.pls.length := by unfold plView; split <;> simp [tvl_length]
+    have e0 : (plView g).length = g.pls.length := by unfold plView; split <;> (try split) <;> simp [tvl_length, evl_len]
     rw [← e0]
     cases e : (plView g)[k]? with
     | none => rw [e] at h; simp at h

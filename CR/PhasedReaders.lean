@@ -70,23 +70,11 @@ theorem attack_rm (g : Game) (ap : Nat) : eligible (rmPh g) ap = eligible g ap :
 theorem findBf_rm (g : Game) (t : Nat) : findBf (rmPh g) t = findBf g t := by
   unfold findBf; simp only [rmPh]; rw [find_rm _ (fun o h => by simp [onBf_ph o h])]
 
-private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) :
-    plView g' = plView g := by
-  have e0 : teamOf g' = teamOf g := by funext k; simp only [teamOf, h2]
-  have em : mates g' = mates g := by funext k; simp only [mates, e0, h1]
-  have eL : teamLife g' = teamLife g := by funext k; unfold teamLife; rw [em, h1]
-  have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
-  have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
-  have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
-  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
-  have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
-    intro i ps; induction ps generalizing i with
-    | nil => rfl
-    | cons p ps ih => simp only [tvl, ht, ih]
-  unfold plView shared; rw [h2, h3, h1, hl]
+private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) (h4 : g'.emp = g.emp) :
+    plView g' = plView g := Gm.plView_congr4 h1 h2 h3 h4
 /-- THEOREM (702.26b, 704): the battlefield and players state-based actions look at -/
 theorem sba_rm (g : Game) : (bfView (rmPh g)).bf = (bfView g).bf ∧ (bfView (rmPh g)).pls = (bfView g).pls := by
-  refine ⟨?_, plView_congr rfl rfl rfl⟩; simp only [bfView, rmPh]; rw [filter_rm _ (fun o h => onBf_ph o h)]
+  refine ⟨?_, plView_congr rfl rfl rfl rfl⟩; simp only [bfView, rmPh]; rw [filter_rm _ (fun o h => onBf_ph o h)]
 
 /-- "permanents pl controls with property q" -/
 def ctlCount (g : Game) (pl : Nat) (q : GO → Bool) : Nat := (g.objs.filter fun o => onBf o && (o.p.ctrl == pl && q o)).length

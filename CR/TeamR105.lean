@@ -56,24 +56,24 @@ theorem team_poison_all (g : Game) (k j : Nat) (p : SB.Pl) (hs : shared g = true
 
 /-! ## no shared life: individual losses -/
 
-theorem plain_get (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (hk : g.pls[k]? = some p) :
+theorem plain_get (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (he : empG g = false) (hk : g.pls[k]? = some p) :
     (step g).pls[k]? = some (if SB.loses p then { p with lost := true } else p) := by
   by_cases ha : applies g = true
-  · simp only [step, ha, if_true, markPls, hs]; simp [hk]
+  · simp only [step, ha, if_true, markPls, hs, he]; simp [hk]
   · have hl : SB.loses p = false := by
       cases e : SB.loses p
       · rfl
       · exfalso; apply ha
         have : (plView g).any SB.loses = true := by
-          rw [plain_view g hs]; exact List.any_eq_true.mpr ⟨p, List.mem_of_getElem? hk, e⟩
+          rw [plain_view g hs he]; exact List.any_eq_true.mpr ⟨p, List.mem_of_getElem? hk, e⟩
         simp [applies, SB.applies, bfView, this]
     simp only [step, ha, hl]; simp [hk]
 
 /-- THEOREM (704.5c/104.3d): outside Two-Headed Giant a player with ten or more poison counters loses
 the game in the machine's SBA round -/
-theorem poison_ten_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (hk : g.pls[k]? = some p)
+theorem poison_ten_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (he : empG g = false) (hk : g.pls[k]? = some p)
     (hin : p.lost = false) (hP : 10 ≤ p.poison) : ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
-  rw [plain_get g k p hs hk]
+  rw [plain_get g k p hs he hk]
   have : SB.loses p = true := by simp [SB.loses, hin, hP]
   rw [if_pos this]; exact ⟨_, rfl, rfl⟩
 
@@ -81,20 +81,20 @@ theorem poison_ten_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false
 for their own loss condition; another player's loss changes nothing for them -/
 theorem ffa_individual (g : Game) (k : Nat) (p : SB.Pl) (hn : g.team = none) (hk : g.pls[k]? = some p)
     (hl : SB.loses p = false) : (step g).pls[k]? = some p := by
-  rw [plain_get g k p (none_plain g hn) hk, if_neg (by simp [hl])]
+  rw [plain_get g k p (none_plain g hn) (by simp [empG, hn]) hk, if_neg (by simp [hl])]
 
 /-- THEOREM (808.5: Team vs. Team does not share resources, life included): with teams but no shared
 life, a player whose own record does not lose stays in, whatever happens to teammates -/
 theorem tvt_individual (g : Game) (k : Nat) (p : SB.Pl) (T : Nat → Nat) (ht : g.team = some T)
-    (hsh : g.tshare = false) (hk : g.pls[k]? = some p) (hl : SB.loses p = false) : (step g).pls[k]? = some p := by
-  rw [plain_get g k p (by simp [shared, hsh]) hk, if_neg (by simp [hl])]
+    (hsh : g.tshare = false) (he : g.emp = none) (hk : g.pls[k]? = some p) (hl : SB.loses p = false) : (step g).pls[k]? = some p := by
+  rw [plain_get g k p (by simp [shared, hsh]) (by simp [empG, he]) hk, if_neg (by simp [hl])]
 
 /-- THEOREM (808.5 converse side): with teams but no shared life, a player at 0 or less life loses
 on their own -/
 theorem tvt_life_loses (g : Game) (k : Nat) (p : SB.Pl) (T : Nat → Nat) (ht : g.team = some T)
-    (hsh : g.tshare = false) (hk : g.pls[k]? = some p) (hin : p.lost = false) (hL : p.life ≤ 0) :
+    (hsh : g.tshare = false) (he : g.emp = none) (hk : g.pls[k]? = some p) (hin : p.lost = false) (hL : p.life ≤ 0) :
     ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
-  rw [plain_get g k p (by simp [shared, hsh]) hk]
+  rw [plain_get g k p (by simp [shared, hsh]) (by simp [empG, he]) hk]
   have : SB.loses p = true := by simp [SB.loses, hin, hL]
   rw [if_pos this]; exact ⟨_, rfl, rfl⟩
 

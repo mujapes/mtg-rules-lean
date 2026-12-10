@@ -106,7 +106,7 @@ theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat
     (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) :=
   effT0_v6 tbl dest _ legal s x rest hst h
 
-def lifeAt (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
+def lifeAt (g : Game) (pl : Nat) : Int := lifeV g pl   -- 119.4/810.9a-b (R106): the team total in a shared-team game
 
 /-! ## 702.21a "ward—[cost]": a general cost (Rules.wcost: mana, life, discard, sacrifice, any
 list of them), paid all-or-nothing (118.3, 601.2h) by the controller of the spell/ability the

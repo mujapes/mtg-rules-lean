@@ -80,25 +80,13 @@ theorem emblem_not_on_bf (pl id : Nat) : onBf (emblemO pl id) = false := by
   simp [onBf, emblemO]
 
 
-private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) :
-    plView g' = plView g := by
-  have e0 : teamOf g' = teamOf g := by funext k; simp only [teamOf, h2]
-  have em : mates g' = mates g := by funext k; simp only [mates, e0, h1]
-  have eL : teamLife g' = teamLife g := by funext k; unfold teamLife; rw [em, h1]
-  have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
-  have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
-  have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
-  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
-  have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
-    intro i ps; induction ps generalizing i with
-    | nil => rfl
-    | cons p ps ih => simp only [tvl, ht, ih]
-  unfold plView shared; rw [h2, h3, h1, hl]
+private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) (h4 : g'.emp = g.emp) :
+    plView g' = plView g := Gm.plView_congr4 h1 h2 h3 h4
 /-- the battlefield (what every state-based action and every "permanent" rule looks at) is the
 same with and without the emblem -/
 theorem emblem_not_permanent (g : Game) (pl : Nat) :
     (bfView (getEmblem g pl)).bf = (bfView g).bf ∧ (bfView (getEmblem g pl)).pls = (bfView g).pls := by
-  exact ⟨by simp [bfView, getEmblem, List.filter_append, emblem_not_on_bf], plView_congr rfl rfl rfl⟩
+  exact ⟨by simp [bfView, getEmblem, List.filter_append, emblem_not_on_bf], plView_congr rfl rfl rfl rfl⟩
 
 /-- 704.5d/e never apply: it is neither a token nor a copy, so it does not cease to exist -/
 theorem emblem_never_ceases (pl id : Nat) : ceases (emblemO pl id) = false := by

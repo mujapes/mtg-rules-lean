@@ -59,7 +59,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
       · rw [moveBf_ctl]; exact h
-  | .book f hf, g, x, h => by show x ∈ (f g).ctleffs; rw [(hf g).2.2.2.2]; exact h
+  | .book f hf, g, x, h => by show x ∈ (f g).ctleffs; rw [hf.ctl g]; exact h
   | .gen f b _ hb, g, x, h => by show x ∈ (genRun f b g).ctleffs; rw [(genRun_frame f b hb g).2.2.2]; exact h
   | .lose _, _, x, h => h
   | .delay _ _ _ _ _, g, x, h => h
@@ -104,7 +104,7 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_ctl _ _ _
   | .sacrifice t rz, g, _ => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_ctl _ _ _
-  | .book f hf, g, _ => (hf g).2.2.2.2
+  | .book f hf, g, _ => hf.ctl g
   | .gen f b _ hb, g, _ => (genRun_frame f b hb g).2.2.2
   | .lose _, _, _ => rfl
   | .delay _ _ _ _ _, g, _ => rfl

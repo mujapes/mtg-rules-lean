@@ -154,6 +154,7 @@ structure Game where
   faceCh : Nat → Nat := fun _ => 0   -- 709.3/712.8b/712.9/716.3/719.3/721.3 (R96, bundle B1): the set of characteristics the player chooses for object id as they cast or play it (0 = the normal set, k = the k-th alternative, GO.alt); an input of the game like picks/hostC, read by the loop when the cast or land play is put in (CR/FaceStep.fcstepF)
   team : Option (Nat → Nat) := none   -- 805.1/808/809/810.1 (R104, GAPS 373): team of each seat; none = no teams (every player is their own team, 104.2a/104.3 as before)
   tshare : Bool := false   -- 810.4/810.8c-d/810.10 (R104, GAPS 373): teams share life total and poison counters (Two-Headed Giant); only read when team = some _
+  emp : Option (Nat → Nat) := none   -- 809.5/104.2d/104.3i/104.4h (R106, GAPS 373): Emperor variant: the emperor seat of each team (indexed by team); none = no emperors
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
@@ -442,8 +443,58 @@ def tvl (g : Game) : Nat → List Pl → List Pl
   | _, [] => []
   | k, p :: ps => tv g k p :: tvl g (k+1) ps
 
+/-- 809.5 (R106): the Emperor variant is in force (teams with an emperor each; not with shared life) -/
+def empG (g : Game) : Bool := g.emp.isSome && g.team.isSome && !shared g
+
+/-- 809.5b/104.3i: the emperor of seat k's team has lost (none = no emperor) -/
+def empLost (g : Game) (k : Nat) : Bool :=
+  match g.emp with
+  | none => false
+  | some E => (g.pls[E (teamOf g k)]?.map (·.lost)).getD false
+
+/-- the record SB.loses reads for seat k in an Emperor game: a lost emperor counts as a loss (809.5b) -/
+def ev (g : Game) (k : Nat) (p : Pl) : Pl := { p with drewEmpty := p.drewEmpty || empLost g k }
+
+def evl (g : Game) : Nat → List Pl → List Pl
+  | _, [] => []
+  | k, p :: ps => ev g k p :: evl g (k+1) ps
+
 /-- the player records the SBA check reads: the real ones, or the team view in a shared-team game -/
-def plView (g : Game) : List Pl := if shared g then tvl g 0 g.pls else g.pls
+def plView (g : Game) : List Pl := if shared g then tvl g 0 g.pls else if empG g then evl g 0 g.pls else g.pls
+
+/-- 810.9a/119 (R106): the life total a cost or effect reads for seat k: the team's in a shared-team game -/
+def lifeV (g : Game) (k : Nat) : Int := if shared g then teamLife g k else (g.pls[k]?.map (·.life)).getD 0
+
+/-- 810.10a (R106): the poison counters an effect reads for seat k: the team's in a shared-team game -/
+def poisonV (g : Game) (k : Nat) : Nat := if shared g then teamPoison g k else (g.pls[k]?.map (·.poison)).getD 0
+
+def emk (g : Game) : Nat → List Pl → List Pl
+  | _, [] => []
+  | k, p :: ps => (if loses (ev g k p) then { p with lost := true } else p) :: emk g (k+1) ps
+
+theorem emk_live_le (g : Game) : ∀ (k : Nat) (ps : List Pl),
+    ((emk g k ps).filter fun p => !p.lost).length ≤ (ps.filter fun p => !p.lost).length
+  | _, [] => by simp [emk]
+  | k, p :: ps => by
+    have ih := emk_live_le g (k+1) ps
+    simp only [emk, List.filter_cons]
+    by_cases hl : loses (ev g k p) = true
+    · have : p.lost = false := by simp [loses, ev] at hl; exact hl.1
+      simp [hl, this]; omega
+    · simp only [hl]; simp; cases hp : p.lost <;> simp [hp] <;> omega
+
+theorem emk_live_lt (g : Game) : ∀ (k : Nat) (ps : List Pl), (evl g k ps).any loses = true →
+    ((emk g k ps).filter fun p => !p.lost).length < (ps.filter fun p => !p.lost).length
+  | _, [], h => by simp [evl] at h
+  | k, p :: ps, h => by
+    have hle := emk_live_le g (k+1) ps
+    simp only [emk, List.filter_cons]
+    by_cases hl : loses (ev g k p) = true
+    · have : p.lost = false := by simp [loses, ev] at hl; exact hl.1
+      simp [hl, this]; omega
+    · have h' : (evl g (k+1) ps).any loses = true := by simp [evl] at h; simp_all
+      have := emk_live_lt g (k+1) ps h'
+      simp only [hl]; simp; cases hp : p.lost <;> simp [hp] <;> omega
 
 /-- 704.5a-c / 810.8a,c,d: mark the losers of a shared-team game -/
 def tmk (g : Game) : Nat → List Pl → List Pl
@@ -482,7 +533,29 @@ theorem tmk_live_lt (g : Game) : ∀ (k : Nat) (ps : List Pl), (tvl g k ps).any 
 
 /-- the new player records of an SBA round -/
 def markPls (g : Game) : List Pl :=
-  if shared g then tmk g 0 g.pls else g.pls.map (fun p => if loses p then { p with lost := true } else p)
+  if shared g then tmk g 0 g.pls else if empG g then emk g 0 g.pls else g.pls.map (fun p => if loses p then { p with lost := true } else p)
+
+/-- the SBA view depends only on the players, the teams, shared life and the emperors -/
+theorem plView_congr4 {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) (h4 : g'.emp = g.emp) :
+    plView g' = plView g := by
+  have e0 : teamOf g' = teamOf g := by funext k; simp only [teamOf, h2]
+  have em : mates g' = mates g := by funext k; simp only [mates, e0, h1]
+  have eL : teamLife g' = teamLife g := by funext k; unfold teamLife; rw [em, h1]
+  have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
+  have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
+  have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
+  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
+  have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
+    intro i ps; induction ps generalizing i with
+    | nil => rfl
+    | cons p ps ih => simp only [tvl, ht, ih]
+  have eE : empLost g' = empLost g := by funext k; unfold empLost; rw [h4, e0, h1]
+  have he : ev g' = ev g := by funext k p; unfold ev; rw [eE]
+  have hl2 : ∀ i ps, evl g' i ps = evl g i ps := by
+    intro i ps; induction ps generalizing i with
+    | nil => rfl
+    | cons p ps ih => simp only [evl, he, ih]
+  unfold plView empG shared; rw [h2, h3, h4, h1, hl, hl2]
 
 def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g }
 
@@ -652,13 +725,17 @@ theorem markPls_live_le (g : Game) :
     ((markPls g).filter fun p => !p.lost).length ≤ (g.pls.filter fun p => !p.lost).length := by
   unfold markPls; split
   · exact tmk_live_le g 0 g.pls
-  · exact live_le g.pls
+  · split
+    · exact emk_live_le g 0 g.pls
+    · exact live_le g.pls
 
 theorem markPls_live_lt (g : Game) (h : (plView g).any loses = true) :
     ((markPls g).filter fun p => !p.lost).length < (g.pls.filter fun p => !p.lost).length := by
   unfold markPls; unfold plView at h; split
   · rename_i hs; rw [if_pos hs] at h; exact tmk_live_lt g 0 g.pls h
-  · rename_i hs; rw [if_neg hs] at h; exact live_lt g.pls h
+  · rename_i hs; rw [if_neg hs] at h; split
+    · rename_i he; rw [if_pos he] at h; exact emk_live_lt g 0 g.pls h
+    · rename_i he; rw [if_neg he] at h; exact live_lt g.pls h
 
 theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
   unfold μ step; rw [if_pos h]; simp only; rw [M_run]

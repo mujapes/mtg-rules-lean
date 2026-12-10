@@ -12,8 +12,12 @@ import CR.GameValidAllP5
 namespace CR.LossEvents
 open CR CR.Gm CR.GameValid CR.GameValidAll
 
+private theorem evl_len (g : Game) : ∀ (k : Nat) (ps : List SB.Pl), (evl g k ps).length = ps.length
+  | _, [] => rfl
+  | k, _ :: ps => by simp [evl, evl_len g (k+1) ps]
+
 theorem plView_length (g : Game) : (plView g).length = g.pls.length := by
-  unfold plView; split <;> simp [tvl_length]
+  unfold plView; split <;> (try split) <;> simp [tvl_length, evl_len]
 
 theorem lostEvs_mem (g : Game) (k : Nat) :
     Event.lost k ∈ lostEvs g ↔ k < g.pls.length ∧ ((plView g)[k]?.map SB.loses).getD false = true := by

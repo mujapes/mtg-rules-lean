@@ -97,9 +97,9 @@ theorem cap_more (g : Game) (k m : Nat) (h : (mates g k).length = m + 2) : poiso
 
 /-- THEOREM (104.3b/104.3d/704.5a/c unchanged outside shared-team games): the SBA round reads the
 real player records and marks exactly the individual losers -/
-theorem plain_view (g : Game) (hs : shared g = false) : plView g = g.pls := by simp [plView, hs]
-theorem plain_mark (g : Game) (hs : shared g = false) :
-    markPls g = g.pls.map (fun p => if SB.loses p then { p with lost := true } else p) := by simp [markPls, hs]
+theorem plain_view (g : Game) (hs : shared g = false) (he : empG g = false) : plView g = g.pls := by simp [plView, hs, he]
+theorem plain_mark (g : Game) (hs : shared g = false) (he : empG g = false) :
+    markPls g = g.pls.map (fun p => if SB.loses p then { p with lost := true } else p) := by simp [markPls, hs, he]
 
 /-- no team variant: no shared life -/
 theorem none_plain (g : Game) (h : g.team = none) : shared g = false := by simp [shared, h]

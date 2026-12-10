@@ -47,14 +47,14 @@ def revealOne (g : Game) (i : Nat) : Game :=
 def revealAll (g : Game) : Game := (leftDown g).foldl revealOne g
 
 theorem revealOne_book : ∀ (g : Game) (i : Nat), (revealOne g i).objs = g.objs ∧ (revealOne g i).fresh = g.fresh ∧
-    (revealOne g i).pls = g.pls ∧ (revealOne g i).outside = g.outside ∧ (revealOne g i).ctleffs = g.ctleffs ∧
+    (revealOne g i).pls = g.pls ∧ (revealOne g i).outside = g.outside ∧ ((revealOne g i).ctleffs, (revealOne g i).team, (revealOne g i).tshare, (revealOne g i).emp) = (g.ctleffs, g.team, g.tshare, g.emp) ∧
     (revealOne g i).evs.length ≥ g.evs.length ∧ (revealOne g i).down = g.down := by
   intro g i; unfold revealOne; split
   · exact ⟨rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, rfl⟩
   · simp [Ext.emit, Ext.put]
 
 theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl revealOne g).objs = g.objs ∧ (l.foldl revealOne g).fresh = g.fresh ∧
-    (l.foldl revealOne g).pls = g.pls ∧ (l.foldl revealOne g).outside = g.outside ∧ (l.foldl revealOne g).ctleffs = g.ctleffs ∧
+    (l.foldl revealOne g).pls = g.pls ∧ (l.foldl revealOne g).outside = g.outside ∧ ((l.foldl revealOne g).ctleffs, (l.foldl revealOne g).team, (l.foldl revealOne g).tshare, (l.foldl revealOne g).emp) = (g.ctleffs, g.team, g.tshare, g.emp) ∧
     (l.foldl revealOne g).down = g.down
   | [], _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   | i :: l, g => by

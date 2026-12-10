@@ -34,7 +34,7 @@ theorem transform_same_object (can : Game → Nat → Bool) (i : Nat) (g : Game)
 
 /-- THEOREM (118.3b): paying N life subtracts N from the payer's life total (and spends no mana) -/
 theorem pay_life_subtracts (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (n : Nat) (e : EffI) (m' : Mana)
-    (r : List Nat) (hl : liveP g pl = true) (h : wpstep pl g m ids (.life n) = some (e, m', r)) :
+    (r : List Nat) (hl : liveP g pl = true) (hs : shared g = false) (h : wpstep pl g m ids (.life n) = some (e, m', r)) :
     lifeAt (e.run g) pl = lifeAt g pl - n ∧ m' = m := by
   simp only [wpstep] at h
   split at h
@@ -53,6 +53,9 @@ theorem pay_life_subtracts (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (n 
           { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] } := by
         simp [EffI.run, runPrims, prim, hz, hl]
       rw [key]
+      have e1 : ∀ g' : Game, shared g' = false → lifeAt g' pl = LifeG.lifeG g' pl := fun g' h => by
+        unfold lifeAt lifeV LifeG.lifeG; rw [if_neg (by simp [h])]; cases g'.pls[pl]? <;> rfl
+      rw [e1 g hs, e1 ({ setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }) (by simpa [shared, setLife] using hs)]
       show LifeG.lifeG (setLife g pl (-(n : Int))) pl = LifeG.lifeG g pl - n
       rw [LifeG.lifeG_setLife g pl _ hlt]; omega
   · cases h

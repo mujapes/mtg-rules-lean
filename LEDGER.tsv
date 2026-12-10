@@ -69,7 +69,7 @@ rule	class	status	theorem	needs	note
 104.2a	behaviour	proved	GameLeaveAll.lrun_over		
 104.2b	behaviour	proved	SplitR101a3.effect_wins	S104-EndingtheGame	R101 (a)
 104.2c	behaviour	proved	TeamR105.rivals_left	B2	
-104.2d	behaviour	open		B2	
+104.2d	behaviour	proved	TeamR106.emperor_team_wins	B2	
 104.3	heading	open	Game.lostEvs	S104-EndingtheGame	R101 (d) heading
 104.3a	behaviour	proved	GameValidAllP5.concede_loses		
 104.3b	behaviour	proved	LifeZero.zero_life_loses		
@@ -79,7 +79,7 @@ rule	class	status	theorem	needs	note
 104.3f	behaviour	proved	BaseContradictions.variantB_L011		
 104.3g	behaviour	proved	TeamR104.team_over_flag	B2	
 104.3h	behaviour	open		S104-EndingtheGame	cited only in module header EffWinLose
-104.3i	behaviour	open		B2	
+104.3i	behaviour	proved	TeamR106.run_emperor_lost	B2	
 104.3j	behaviour	proved	GameEnd104.cmd21_loses		
 104.3k	none	open			
 104.4	behaviour	open		S104-EndingtheGame	
@@ -2879,7 +2879,7 @@ rule	class	status	theorem	needs	note
 734.1	behaviour	open	IllegalCast.reverts	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6
 734.2	behaviour	open		S734-HandlingIllegalActions	
 800.1	behaviour	open		B2	
-800.2	behaviour	open		B2	
+800.2	behaviour	proved	TeamR106.one_variant	B2	
 800.3	none	open			
 800.4	behaviour	proved	TeamR105.goes_on	B2	
 800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
@@ -3007,18 +3007,18 @@ rule	class	status	theorem	needs	note
 809.3b	behaviour	open		B2	
 809.3c	behaviour	proved	MultiR102.adj_only	B2	
 809.4	behaviour	open		B2	
-809.5	behaviour	open		B2	
-809.5a	behaviour	open		B2	
-809.5b	behaviour	open		B2	
+809.5	behaviour	proved	TeamR106.emperor_in_own_rules	B2	
+809.5a	behaviour	proved	TeamR106.emperor_team_wins	B2	
+809.5b	behaviour	proved	TeamR106.emperor_lost_team_loses	B2	
 809.5c	behaviour	open		B2	
 809.6	behaviour	open		B2	
 809.6a	behaviour	open		B2	
-809.7	behaviour	open		B2	
+809.7	behaviour	proved	TeamR106.emperor_no_share	B2	
 810.1	behaviour	proved	TeamR103.tgated_ok	B2	
 810.2	behaviour	open		B2	
 810.3	behaviour	open		B2	
 810.4	behaviour	proved	TeamR104.life_shared	B2	
-810.5	behaviour	open		B2	
+810.5	behaviour	proved	TeamR106.only_life_shared	B2	
 810.6	behaviour	open		B2	
 810.7	behaviour	proved	MultiR102.atk_teammate	B2	
 810.8	behaviour	proved	TeamR104.team_over	B2	
@@ -3027,8 +3027,8 @@ rule	class	status	theorem	needs	note
 810.8c	behaviour	proved	TeamR104.team_life_loses	B2	
 810.8d	behaviour	proved	TeamR104.team_poison_loses	B2	
 810.9	behaviour	proved	TeamR104.dmg_shared	B2	
-810.9a	behaviour	open		B2	
-810.9b	behaviour	open		B2	
+810.9a	behaviour	proved	TeamR106.pay_life_team	B2	
+810.9b	behaviour	proved	TeamR106.pay_life_team	B2	
 810.9c	behaviour	open		B2	
 810.9d	behaviour	open		B2	
 810.9e	behaviour	open		B2	

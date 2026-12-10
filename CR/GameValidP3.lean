@@ -280,7 +280,7 @@ def KPl.at (g : Game) (src pl : Nat) : KPl → Nat
 negative quantities read as 0 (107.1b) -/
 def KX.eval (g : Game) (src pl : Nat) : KX → Nat
   | .const n => n
-  | .life p => (match g.pls[p.at g src pl]? with | some q => q.life | none => 0).toNat
+  | .life p => (lifeV g (p.at g src pl)).toNat   -- 810.9a (R106): the team total in a shared-team game
   | .count q => (g.objs.filter fun o => o.zone == .battlefield && Qual.hits g q o.p).length
   | .pow => ((g.objs.find? fun o => o.p.id == src).map (·.p.power)).getD 0
   | .tough => ((g.objs.find? fun o => o.p.id == src).map (·.p.tough.toNat)).getD 0

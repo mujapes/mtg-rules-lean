@@ -26,7 +26,7 @@ inductive CAct where
   | untapS (perm : Nat)           -- 107.6 {Q}: untap this permanent (302.6 for creatures)
   | pctr (k n : Nat)              -- 107.14 {E} / 107.17a tickets: remove n counters of kind k from yourself
 
-def lifeOf (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
+def lifeOf (g : Game) (pl : Nat) : Int := lifeV g pl   -- 810.9a/810.9b (R106): the team total in a shared-team game
 
 def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == z && holderOf o == pl
 
