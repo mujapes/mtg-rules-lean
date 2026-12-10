@@ -147,7 +147,8 @@ theorem facedown_needs_morph (R ctr cpy dest tgt legal X a) (s : FC) (i md x : N
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hp : R.fdProf o.p.name = none) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv true) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, fdChoiceOK, hp,
+  have hp' : (ckR R o).fdProf o.p.name = none := hp
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, fdChoiceOK, hp',
     Option.isSome_none, Bool.not_true, Bool.false_or, Bool.false_and, Bool.and_false]
 
 /-- THEOREM (702.10c): a creature with haste can pay a {T} cost even though it came under its

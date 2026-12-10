@@ -80,7 +80,7 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     (hne : fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) ≠ s) :
     ∃ o, findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
       choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
-      costChoiceOK R o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
+      costChoiceOK (ckR R o) o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
       (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true → alt = none ∧ x = 0) := by
   revert hne
   simp only [fcstep, hd, Bool.false_eq_true, ite_false]

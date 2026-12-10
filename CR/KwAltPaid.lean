@@ -39,7 +39,8 @@ theorem castC_alt_gate (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (t
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hc : altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc, Bool.and_false, Bool.false_and]
+  have hc' : altGate (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt = false := hc
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false, Bool.false_and]
 
 /-- "if its alternative cost j was paid, e1; otherwise e0" read as the spell id resolves -/
 def altIf (id j : Nat) (e1 e0 : EffI) : EffI :=

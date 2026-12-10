@@ -24,8 +24,8 @@ theorem nothing_to_cast (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (
 /-- 601.2e/601.6/734.1: a proposal failing any of the announcement checks (including those that make the player no longer allowed to cast it once the proposal is complete, e.g. 205.4e) reverts completely -/
 theorem reverts (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : (gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds &&
-            divChoiceOK R o.p.name md tg dv &&
+    (hc : (gyChoiceOK (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK (ckR R o) o.p.name alt adds &&
+            divChoiceOK (ckR R o) o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
@@ -36,7 +36,7 @@ theorem bad_division (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hv : divChoiceOK R o.p.name md tg dv = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s :=
-  reverts R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf (by simp [hv])
+  reverts R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf (by have hv' : divChoiceOK (ckR R o) o.p.name md tg dv = false := hv; simp [hv'])
 
 /-- 601.2e: the free-cast check alone (608.2g, and R31 the lasting permissions of 701.65a: no alternative cost, X = 0) -/
 theorem bad_free (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)

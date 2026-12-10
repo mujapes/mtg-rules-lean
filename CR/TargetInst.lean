@@ -66,8 +66,9 @@ theorem castC_dup_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
     (hg : tgroupsOK (R.tinst o.p.name md) tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
   apply castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf
-  cases hc : choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
+  cases hc : choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
   · rfl
-  · rw [choice_groups R _ legal _ _ _ _ tg hc] at hg; cases hg
+  · have h2 : tgroupsOK (R.tinst o.p.name md) tg = true := choice_groups (ckR R o) _ legal _ _ _ _ tg hc
+    rw [h2] at hg; cases hg
 
 end CR.TargetInst
