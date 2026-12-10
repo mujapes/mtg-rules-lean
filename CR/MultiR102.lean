@@ -1,0 +1,284 @@
+import CR.GameMain
+import CR.Range
+/-!
+# R102 (bundle B2): multiplayer options as a gate over the whole-game loop
+
+The options in force (decided before play, 807.2/809.3) are data `MP`:
+* `rng p`   : player p's range of influence (801.2; none = unlimited, the option is off);
+* `team p`  : p's team (805, 809, 810; `id` = free-for-all);
+* `adjOnly` : 809.3c: attacks only on a player seated immediately next to the attacker.
+Distances are counted in seats among players still in the game (`ring`: seats < n with
+`Gm.liveP`). Every input of the loop passes `mgate` first; a refused input changes nothing
+(the player must choose again), an accepted one is an ordinary `lstep`.
+
+THEOREMS (all over the real loop `lstep`/`lrun`):
+* `mrun_lrun`, `mgated_ok`      801.1: the option is a filter on inputs; every invariant holds
+* `atk_out_of_range`            801.3: attacking a player outside the range is refused
+* `atk_teammate`, `atk_self`    801.3/805.10a/810.7: only opponents (other team) can be attacked
+* `no_opp_no_attack`            801.3: no opponent in range -> no attack can be declared
+* `atk_pw_out`, `atk_battle_out` 801.2d/801.3: planeswalker by controller, battle by protector
+* `tgt_pl_out`, `tgt_obj_out`   801.4/801.2/801.5a: targets outside the range are refused
+* `act_out`, `mana_out`         801.6: abilities of objects outside the range can't be activated
+* `adj_only`                    809.3c: Emperor attacks only next seats
+* `emp_reach2`, `gen_no_reach2` 809.3a: emperor range 2, general range 1
+* `self_ok`, `off_ok`           801.2b/801.1: own seat always targetable; option off = old loop
+-/
+namespace CR.MultiR102
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
+
+structure MP where
+  rng : Nat → Option Nat := fun _ => none
+  team : Nat → Nat := id
+  adjOnly : Bool := false
+
+def gOf (s : FC) : Game := s.cc.c.ps.s.g
+
+/-- 801.2/800.4: seats of the players still in the game, in seating order -/
+def ring (n : Nat) (g : Game) : List Nat := (List.range n).filter (liveP g)
+
+def inR (M : MP) (n : Nat) (g : Game) (a b : Nat) : Bool :=
+  match M.rng a with
+  | none => true
+  | some r => inRange (ring n g) r a b
+
+def ctrlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.p.ctrl)
+
+/-- 801.2d: an object is in range iff its controller is -/
+def objIn (M : MP) (n : Nat) (g : Game) (a i : Nat) : Bool :=
+  match ctrlOf g i with
+  | some c => inR M n g a c
+  | none => false
+
+def tgtIn (M : MP) (n : Nat) (g : Game) (a : Nat) : Tgt → Bool
+  | .pl q => inR M n g a q
+  | .obj i => objIn M n g a i
+
+/-- 801.3, 805.10a, 809.3c: q is a player a may attack (or whose permanents a may attack) -/
+def defOK (M : MP) (n : Nat) (g : Game) (a q : Nat) : Bool :=
+  decide (q < n) && liveP g q && a != q && M.team a != M.team q && inR M n g a q &&
+    (!M.adjOnly || dist (ring n g) a q == 1)
+
+def atkIn (M : MP) (n : Nat) (s : FC) (a : Nat) : ATgt → Bool
+  | .pl q => defOK M n (gOf s) a q
+  | .pw i => match ctrlOf (gOf s) i with
+    | some c => defOK M n (gOf s) a c
+    | none => false
+  | .battle i => match s.cc.prot i with
+    | some c => defOK M n (gOf s) a c
+    | none => false
+
+def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
+  | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
+  | .castC _ _ _ tg _ _ _ _ => tg.all (tgtIn M n (gOf s) s.cc.c.ps.holder)
+  | .m (.cast pl _) tg => (tg.getD []).all (tgtIn M n (gOf s) pl)
+  | .m (.act pl src _ _) tg => objIn M n (gOf s) pl src && (tg.getD []).all (tgtIn M n (gOf s) pl)
+  | .m (.mana pl src _ _) _ => objIn M n (gOf s) pl src
+  | _ => true
+
+section run
+variable (M : MP) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+  (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
+
+def mstep (s : FC) (i : FIn) : FC :=
+  if mgate M R.table.n s i then lstep R ctr cpy dest tgt legal X a s i else s
+
+def mrun (is : List FIn) (s : FC) : FC := is.foldl (mstep M R ctr cpy dest tgt legal X a) s
+
+def accepted : List FIn → FC → List FIn
+  | [], _ => []
+  | i :: is, s =>
+    if mgate M R.table.n s i then i :: accepted is (lstep R ctr cpy dest tgt legal X a s i)
+    else accepted is s
+
+/-- 801.1: a run under the options is an ordinary run of the accepted inputs -/
+theorem mrun_lrun : ∀ (is : List FIn) (s : FC),
+    mrun M R ctr cpy dest tgt legal X a is s =
+      lrun R ctr cpy dest tgt legal X a (accepted M R ctr cpy dest tgt legal X a is s) s
+  | [], _ => rfl
+  | i :: is, s => by
+    simp only [mrun, List.foldl_cons, accepted, mstep]
+    split
+    · simp only [lrun, List.foldl_cons]; exact mrun_lrun is _
+    · exact mrun_lrun is s
+
+/-- a refused input leaves the game exactly as it was -/
+theorem refused {s : FC} {i : FIn} (h : mgate M R.table.n s i = false) :
+    mstep M R ctr cpy dest tgt legal X a s i = s := by simp [mstep, h]
+
+theorem accepted_eq {s : FC} {i : FIn} (h : mgate M R.table.n s i = true) :
+    mstep M R ctr cpy dest tgt legal X a s i = lstep R ctr cpy dest tgt legal X a s i := by
+  simp [mstep, h]
+end run
+
+/-- 801.1: under any multiplayer options every whole-game invariant holds -/
+theorem mgated_ok (M : MP) (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx)
+    (hX : RCtxOK R.table.n X) (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s)
+    (is : List FIn) : GameOK R.table.n (mrun M R ctr cpy dest tgt legal X a is s) := by
+  rw [mrun_lrun]; exact no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs _
+
+theorem all_false {α} {l : List α} {f : α → Bool} {x : α} (hx : x ∈ l) (h : f x = false) :
+    l.all f = false := by
+  cases hl : l.all f
+  · rfl
+  · rw [List.all_eq_true] at hl; rw [hl x hx] at h; exact absurd h (by simp)
+
+theorem defOK_inR {M n g a q} (h : inR M n g a q = false) : defOK M n g a q = false := by
+  simp [defOK, h]
+
+section thms
+variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
+  {tgt : (Nat × Nat) → List Tgt} {legal : Game → Tgt → Bool} {X : RCtx} {a : Bool} {s : FC}
+
+/-- 801.3: a creature can't attack a player outside its controller's range of influence -/
+theorem atk_out_of_range {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as)
+    (h : inR M R.table.n (gOf s) s.pos.active q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK_inR h]))
+
+/-- 801.3/805.10a/810.7: a creature can't attack a teammate of its controller -/
+theorem atk_teammate {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as)
+    (h : M.team s.pos.active = M.team q) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK, h]))
+
+/-- 801.3: only opponents: never its own controller -/
+theorem atk_self {as : List (Nat × ATgt)} {c : Nat} (hm : (c, .pl s.pos.active) ∈ as) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  atk_teammate hm rfl
+
+/-- 801.2d/801.3: a planeswalker can be attacked only if its controller could be -/
+theorem atk_pw_out {as : List (Nat × ATgt)} {c i q : Nat} (hm : (c, .pw i) ∈ as)
+    (hc : ctrlOf (gOf s) i = some q) (h : defOK M R.table.n (gOf s) s.pos.active q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, hc, h]))
+
+/-- 801.2d/801.3: a battle can be attacked only if its protector could be -/
+theorem atk_battle_out {as : List (Nat × ATgt)} {c i q : Nat} (hm : (c, .battle i) ∈ as)
+    (hc : s.cc.prot i = some q) (h : defOK M R.table.n (gOf s) s.pos.active q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, hc, h]))
+
+theorem atkIn_some {n s p} {t : ATgt} (h : atkIn M n s p t = true) :
+    ∃ q, defOK M n (gOf s) p q = true := by
+  cases t with
+  | pl q => exact ⟨q, h⟩
+  | pw i => simp only [atkIn] at h; split at h <;> first | exact ⟨_, h⟩ | simp at h
+  | battle i => simp only [atkIn] at h; split at h <;> first | exact ⟨_, h⟩ | simp at h
+
+/-- 801.3: if no opponent is within range, creatures that player controls can't attack -/
+theorem no_opp_no_attack {as : List (Nat × ATgt)} (hne : as ≠ [])
+    (h : ∀ q ∈ ring R.table.n (gOf s), defOK M R.table.n (gOf s) s.pos.active q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s := by
+  apply refused
+  obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil as hne
+  cases hg : atkIn M R.table.n s s.pos.active x.2
+  · exact all_false (f := fun x => atkIn M R.table.n s s.pos.active x.2) hx hg
+  · obtain ⟨q, hq⟩ := atkIn_some hg
+    have hin : q ∈ ring R.table.n (gOf s) := by
+      simp only [defOK, Bool.and_eq_true, decide_eq_true_eq] at hq
+      simp only [ring, List.mem_filter, List.mem_range]; exact ⟨hq.1.1.1.1.1, hq.1.1.1.1.2⟩
+    rw [h q hin] at hq; exact absurd hq (by simp)
+
+/-- 801.4/801.5a: a spell can't target a player outside its caster's range of influence -/
+theorem tgt_pl_out {i md x q : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.pl q ∈ tg)
+    (h : inR M R.table.n (gOf s) s.cc.c.ps.holder q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [tgtIn, h]))
+
+/-- 801.2/801.4: nor an object whose controller is outside that range -/
+theorem tgt_obj_out {i md x o c : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.obj o ∈ tg)
+    (hc : ctrlOf (gOf s) o = some c) (h : inR M R.table.n (gOf s) s.cc.c.ps.holder c = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [tgtIn, objIn, hc, h]))
+
+/-- 801.4: an ability's chosen targets obey the same range -/
+theorem act_tgt_out {pl src k : Nat} {cs : List Nat} {tg : List Tgt} {q : Nat} (hm : Tgt.pl q ∈ tg)
+    (h : inR M R.table.n (gOf s) pl q = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) (some tg)) = s := by
+  apply refused; simp only [mgate, Option.getD_some, Bool.and_eq_false_iff]
+  exact Or.inr (all_false hm (by simp [tgtIn, h]))
+
+/-- 801.6: a player can't activate abilities of an object outside their range of influence -/
+theorem act_out {pl src k : Nat} {cs : List Nat} {tg : Option (List Tgt)}
+    (h : objIn M R.table.n (gOf s) pl src = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) tg) = s := by
+  apply refused; simp [mgate, h]
+
+/-- 801.6 (mana abilities are activated abilities, 605.1a) -/
+theorem mana_out {pl src k : Nat} {py : Bool} {tg : Option (List Tgt)}
+    (h : objIn M R.table.n (gOf s) pl src = false) :
+    mstep M R ctr cpy dest tgt legal X a s (.m (.mana pl src k py) tg) = s := by
+  apply refused; simp [mgate, h]
+
+/-- 809.3c: with the Emperor attack rule a player attacks only a player seated next to them -/
+theorem adj_only {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as) (hM : M.adjOnly = true)
+    (h : dist (ring R.table.n (gOf s)) s.pos.active q ≠ 1) :
+    mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK, hM, h]))
+
+/-- 801.2b: a player may always target themself (the range never refuses it) -/
+theorem self_ok {i md x : Nat} {al ad dv fd} :
+    mstep M R ctr cpy dest tgt legal X a s (.castC i md x [.pl s.cc.c.ps.holder] al ad dv fd) =
+      lstep R ctr cpy dest tgt legal X a s (.castC i md x [.pl s.cc.c.ps.holder] al ad dv fd) := by
+  apply accepted_eq
+  simp only [mgate, tgtIn, inR, List.all_cons, List.all_nil, Bool.and_true]
+  split
+  · rfl
+  · exact self_in_range _ _ _
+
+/-- 801.1: with the option off (unlimited range) the range never refuses a target -/
+theorem off_ok {i md x : Nat} {tg : List Tgt} {al ad dv fd} (hM : ∀ p, M.rng p = none)
+    (hc : ∀ o, Tgt.obj o ∈ tg → (ctrlOf (gOf s) o).isSome) :
+    mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) =
+      lstep R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) := by
+  apply accepted_eq
+  simp only [mgate, List.all_eq_true]
+  intro t ht
+  cases t with
+  | pl q => simp [tgtIn, inR, hM]
+  | obj o =>
+    have := hc o ht
+    simp only [tgtIn, objIn]; split
+    · simp [inR, hM]
+    · simp_all
+
+/-- 805.10b/801.3: an attack declaration that changes the game attacks only living opponents
+(other team) within range -/
+theorem moved_atk {as : List (Nat × ATgt)} (hmv : mstep M R ctr cpy dest tgt legal X a s (.attack as) ≠ s)
+    {c q : Nat} (hm : (c, .pl q) ∈ as) : defOK M R.table.n (gOf s) s.pos.active q = true := by
+  cases hg : mgate M R.table.n s (.attack as)
+  · exact absurd (refused M R ctr cpy dest tgt legal X a hg) hmv
+  · simp only [mgate, List.all_eq_true] at hg; exact hg _ hm
+
+/-- 801.4/801.5a: a cast that changes the game chose only targets within the caster's range -/
+theorem moved_tgt {i md x : Nat} {tg : List Tgt} {al ad dv fd}
+    (hmv : mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) ≠ s) {t : Tgt} (ht : t ∈ tg) :
+    tgtIn M R.table.n (gOf s) s.cc.c.ps.holder t = true := by
+  cases hg : mgate M R.table.n s (.castC i md x tg al ad dv fd)
+  · exact absurd (refused M R ctr cpy dest tgt legal X a hg) hmv
+  · simp only [mgate, List.all_eq_true] at hg; exact hg _ ht
+end thms
+
+/-- 809.3a: the Emperor ranges: 2 for an emperor, 1 for a general -/
+def empMP (emp : Nat → Bool) (team : Nat → Nat) : MP :=
+  { rng := fun p => some (if emp p then 2 else 1), team := team, adjOnly := true }
+
+section emp
+variable {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
+  {tgt : (Nat × Nat) → List Tgt} {legal : Game → Tgt → Bool} {X : RCtx} {a : Bool} {s : FC}
+
+/-- 809.3a: an emperor reaches a player two seats away -/
+theorem emp_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps.holder = true)
+    (hd : dist (ring R.table.n (gOf s)) s.cc.c.ps.holder q ≤ 2) :
+    mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) =
+      lstep R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) := by
+  apply accepted_eq; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
+
+/-- 809.3a: a general does not -/
+theorem gen_no_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps.holder = false)
+    (hd : dist (ring R.table.n (gOf s)) s.cc.c.ps.holder q = 2) :
+    mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) = s := by
+  apply refused; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
+end emp
+
+end CR.MultiR102

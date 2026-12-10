@@ -2899,19 +2899,19 @@ rule	class	status	theorem	needs	note
 800.5	behaviour	open		B2	
 800.6	behaviour	open		B7	
 800.7	behaviour	open		B7	
-801.1	behaviour	open		B2	
-801.2	behaviour	open		B2	cited only in module header Range
+801.1	behaviour	proved	MultiR102.mgated_ok	B2	
+801.2	behaviour	proved	MultiR102.tgt_obj_out	B2	cited only in module header Range
 801.2a	behaviour	proved	Range.neighbour_in_range		
 801.2b	behaviour	proved	Range.self_in_range		
 801.2c	behaviour	open		B2	cited only in module header Range
-801.2d	behaviour	open		B2	
+801.2d	behaviour	proved	MultiR102.atk_battle_out	B2	
 801.3	behaviour	proved	AttackTgt.attacked_in_range		
-801.4	behaviour	open		B2	
+801.4	behaviour	proved	MultiR102.tgt_pl_out	B2	
 801.5	behaviour	open		B2	
-801.5a	behaviour	open		B2	
+801.5a	behaviour	proved	MultiR102.moved_tgt	B2	
 801.5b	behaviour	open		B2	
 801.5c	behaviour	open		B2	
-801.6	behaviour	open		B2	
+801.6	behaviour	proved	MultiR102.act_out	B2	
 801.7	behaviour	open		B2	
 801.7a	behaviour	open		B2	
 801.8	behaviour	open		B2	
@@ -2961,8 +2961,8 @@ rule	class	status	theorem	needs	note
 805.8	behaviour	open		B2	
 805.9	behaviour	open		B2	
 805.10	behaviour	open		B2	
-805.10a	behaviour	open		B2	
-805.10b	behaviour	open		B2	
+805.10a	behaviour	proved	MultiR102.atk_teammate	B2	
+805.10b	behaviour	proved	MultiR102.moved_atk	B2	
 805.10c	behaviour	open		B2	
 805.10d	behaviour	open		B2	
 805.10e	behaviour	open		B2	
@@ -3003,9 +3003,9 @@ rule	class	status	theorem	needs	note
 809.1	behaviour	open		B2	
 809.2	behaviour	open		B2	
 809.3	behaviour	open		B2	
-809.3a	behaviour	open		B2	
+809.3a	behaviour	proved	MultiR102.gen_no_reach2	B2	
 809.3b	behaviour	open		B2	
-809.3c	behaviour	open		B2	
+809.3c	behaviour	proved	MultiR102.adj_only	B2	
 809.4	behaviour	open		B2	
 809.5	behaviour	open		B2	
 809.5a	behaviour	open		B2	
@@ -3020,7 +3020,7 @@ rule	class	status	theorem	needs	note
 810.4	behaviour	open		B2	
 810.5	behaviour	open		B2	
 810.6	behaviour	open		B2	
-810.7	behaviour	open		B2	
+810.7	behaviour	proved	MultiR102.atk_teammate	B2	
 810.8	behaviour	open		B2	
 810.8a	behaviour	open		B2	
 810.8b	behaviour	open		B2	

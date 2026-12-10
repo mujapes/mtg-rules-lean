@@ -123,3 +123,4 @@ RESOLVED 12-05: WotC ruling 2024-02-02 (MKM suspect cards): "If a suspected crea
 - 12-10 R96-2, failed cast after the choice: 601.2e / 732.1 again: the game is as it was before the proposal, so the chosen set does not stay in use on the card (FaceStep.faceBack: no new object made => the old state).
 - 12-10 R96-3, 702.102a fuse "from their hand": the whole card (no half chosen) is accepted only from the hand (faceOK); from any other zone a half must be chosen. From the CR text itself.
 - 12-10 R96-4, what a set of characteristics keeps when put in use (Gm.wear): OWN CALL: the object's id, controller and attachment stay, every printed value comes from the set.
+- R102-1 801.2c OWN CALL: range distances use the seats of players still in the game at each step (CR/MultiR102.ring), not frozen at turn start; 801.2d object range by controller, unknown object = out of range (OWN CALL)
