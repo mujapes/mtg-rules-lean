@@ -15,8 +15,8 @@ Keywords only choose WHICH base and which adds; the arithmetic is this one file.
 namespace CR
 
 def Mana.add (a b : Mana) : Mana := ⟨a.w + b.w, a.u + b.u, a.b + b.b, a.r + b.r, a.g + b.g, a.c + b.c⟩
-def Cost.add (a b : Cost) : Cost := ⟨a.colored.add b.colored, a.generic + b.generic⟩
-def Cost.zero : Cost := ⟨{}, 0⟩
+def Cost.add (a b : Cost) : Cost := ⟨a.colored.add b.colored, a.generic + b.generic, a.snowS + b.snowS, a.phy.add b.phy⟩
+def Cost.zero : Cost := ⟨{}, 0, 0, {}⟩
 
 def addAll (base : Cost) (adds : List Cost) : Cost := adds.foldl Cost.add base
 

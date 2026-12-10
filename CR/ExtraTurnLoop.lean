@@ -1,0 +1,63 @@
+import CR.GameValidAllP5
+/-!
+# 500.7 extra turns created by effects, on the loop (R31, GAPS 337 (4): 702.174g gift an extra turn)
+
+R31 hub: `Game.xturns` lists the players owed extra turns, most recently created first. An effect
+adds one (bookkeeping: `extraTurnE pl`). When the loop starts a new turn (advanceG, the untap step
+of the next turn) the turn goes to the first listed player still in the game (`xtNext`), before the
+normal turn order (500.7: "directly after this turn"; several: most recent first), and that entry
+(with any skipped entries of players who left, 800.4a) is removed (`withXT`).
+* extraTurnE_run: the effect puts pl first (most recently created)
+* next_is_extra: the next turn goes to the owed player
+* next_normal: with nobody owed, the normal next seat (800.4a / 102.1)
+* lifo: two extra turns: the one created last is taken first
+* extra_left_skipped: an extra turn owed to a player who has left is skipped
+* used_up: the extra turn taken is removed from the list
+* giftTurnE: 702.174g "an extra turn" gift = the gift event + the extra turn for the opponent
+-/
+namespace CR.ExtraTurnLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- 500.7: "pl takes an extra turn after this one" -/
+def extraTurnE (pl : Nat) : EffI :=
+  .book (fun g => { g with xturns := pl :: g.xturns }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+theorem extraTurnE_run (pl : Nat) (g : Game) : ((extraTurnE pl).run g).xturns = pl :: g.xturns := rfl
+
+/-- THEOREM (500.7): the next turn goes to the player owed the most recent extra turn (still in) -/
+theorem next_is_extra (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl : Nat)
+    (hu : (advance n a p).step = .untap) (hx : xtNext n g = some pl) : (advanceG n g a p).active = pl := by
+  simp [advanceG, hu, hx]
+
+/-- THEOREM (102.1/800.4a): nobody owed an extra turn: the normal next seat -/
+theorem next_normal (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
+    (hu : (advance n a p).step = .untap) (hx : xtNext n g = none) : (advanceG n g a p).active = nextSeat n g p.active := by
+  simp [advanceG, hu, hx]
+
+/-- THEOREM (500.7 "most recently created is taken first"): after a second extra-turn effect the
+newest owed player (in the game) takes the next turn -/
+theorem lifo (n : Nat) (g : Game) (pl : Nat) (h : xtOK n ((extraTurnE pl).run g) pl = true) :
+    xtNext n ((extraTurnE pl).run g) = some pl := by
+  simp [xtNext, extraTurnE_run, h]
+
+/-- THEOREM (800.4a): an extra turn owed to a player who has left the game is skipped -/
+theorem extra_left_skipped (n : Nat) (g : Game) (pl : Nat) (rest : List Nat) (hl : g.xturns = pl :: rest)
+    (h : xtOK n g pl = false) : xtNext n g = rest.find? (xtOK n g) := by
+  simp [xtNext, hl, h]
+
+/-- THEOREM (500.7): the extra turn taken is used up: the list keeps only what follows it -/
+theorem used_up (n : Nat) (p : TurnPos) (s : WG) (pl : Nat) (rest : List Nat) (hu : p.step = .untap)
+    (hl : s.g.xturns = pl :: rest) (h : xtOK n s.g pl = true) : (withXT n p s).g.xturns = rest := by
+  have hx : (xtNext n s.g).isSome = true := by simp [xtNext, hl, h]
+  simp [withXT, xtAfter, hu, hx, hl, h]
+
+/-- 702.174g: the gift "an extra turn": the opponent gets an extra turn after this one, and the
+gift is given (702.174c event) -/
+def giftTurnE (pl opp : Nat) : EffI :=
+  .seq (extraTurnE opp) (.book (fun g => { g with evs := g.evs ++ [.gift pl opp] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩))
+
+theorem giftTurn_run (pl opp : Nat) (g : Game) :
+    ((giftTurnE pl opp).run g).xturns = opp :: g.xturns ∧ ((giftTurnE pl opp).run g).evs = g.evs ++ [.gift pl opp] :=
+  ⟨rfl, rfl⟩
+
+end CR.ExtraTurnLoop

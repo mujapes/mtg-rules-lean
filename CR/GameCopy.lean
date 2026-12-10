@@ -32,9 +32,9 @@ theorem copy_on_top (w : WG) (sid ctl : Nat) (o : GO)
   simp only [copySpell, h]; exact ⟨trivial, fun x hx => List.mem_append_left _ hx⟩
 
 /-- 704.5e: the copy, once anywhere but the stack (or battlefield for permanent copies), ceases -/
-theorem copy_ceases (o : GO) (hc : o.copy = true) (hz : o.zone ≠ .stack) (hb : o.zone ≠ .battlefield) :
+theorem copy_ceases (o : GO) (hc : o.copy = true) (hz : o.zone ≠ .stack) (hb : o.zone ≠ .battlefield) (hp : o.zone ≠ .phased) :
     ceases o = true := by
-  simp [ceases, hc, hz, hb]
+  simp [ceases, hc, hz, hb, hp]
 
 theorem copy_absent (w : WG) (sid ctl : Nat)
     (h : w.g.objs.find? (fun o => o.p.id == sid && o.zone == .stack) = none) : copySpell w sid ctl = w := by

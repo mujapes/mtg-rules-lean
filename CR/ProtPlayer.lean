@@ -1,4 +1,4 @@
-import CR.WardCost
+import CR.KwColour
 /-!
 # GAPS 137 leftovers: multicoloured / monocoloured qualities (105.4), player protection vs
 targeting (702.16b) and vs Auras enchanting players (702.16c/e + 704.5m)

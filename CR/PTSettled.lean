@@ -23,46 +23,86 @@ theorem settleC_boardL (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
   unfold settleC; rw [if_neg (by simp [hd])]
   exact CR.PTGame.window_board_layered R.abil R.table.n c.ps.active _
 
-theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
+theorem fcstep_boardL_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) (hd : s.cc.c.ps.stepDone = true) :
     BoardL (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), BoardL { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
     fun R' tg' m _ => fcAct_boardL R' ctr cpy dest tg' legal X s.pos.active m s.cc
   unfold fcstep; dsimp only
+  rw [if_pos hd]
+  split
+  · unfold discStep; split
+    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · exact h
+  · show (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.stepDone = false →
+      Gm.setPT (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.s.pt
+        (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.s.g =
+      (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.s.g
+    generalize ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS) = c
+    intro hd
+    by_cases hc : c.ps.stepDone = true
+    · simp [settleC, hc] at hd
+    · exact settleC_boardL R c (by simpa using hc)
+
+/-- R31: the special-action input on its own (keeps fcstep_boardL_in under the heartbeat limit) -/
+theorem fcstep_boardL_sa (R ctr cpy dest tgt legal X a) (s : FC) (pl j k : Nat) (h : BoardL s) (hd : ¬ s.cc.c.ps.stepDone = true) :
+    BoardL (fcstep R ctr cpy dest tgt legal X a s (.exileSA pl j k)) := by
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
   split
   · split
-    · unfold discStep; split
-      · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
-      · exact h
-    · show (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.stepDone = false →
-        Gm.setPT (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.pt
-          (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g =
-        (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools }).ps.s.g
-      generalize ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPools s.cc.c.pools } : CS) = c
-      intro hd
-      by_cases hc : c.ps.stepDone = true
-      · simp [settleC, hc] at hd
-      · exact settleC_boardL R c (by simpa using hc)
-  · split
-    · split
-      · exact h
-      · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
-    · split; exact hcm _ _ _; exact h
-    · split; exact hcm _ _ _; exact h
-    · split; exact hcm _ _ _; exact h
-    · rename_i j
-      split
-      · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
-      · exact h
-    · split; exact hcm _ _ _; exact h
+    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
     · exact h
+  · exact h
+
+/-- item 0 (R32): the generic special-action input on its own (heartbeat limit) -/
+theorem fcstep_boardL_gsa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (h : BoardL s) (hd : ¬ s.cc.c.ps.stepDone = true) :
+    BoardL (fcstep R ctr cpy dest tgt legal X a s (.sa pl k)) := by
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
+  split
+  · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+  · exact h
+
+theorem fcstep_boardL_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) (hd : ¬ s.cc.c.ps.stepDone = true) :
+    BoardL (fcstep R ctr cpy dest tgt legal X a s i) := by
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), BoardL { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
+    fun R' tg' m _ => fcAct_boardL R' ctr cpy dest tg' legal X s.pos.active m s.cc
+  by_cases hg : ∃ pl k, i = .sa pl k
+  · obtain ⟨pl, k, rfl⟩ := hg; exact fcstep_boardL_gsa R ctr cpy dest tgt legal X a s pl k h hd
+  by_cases hi : ∃ pl j k, i = .exileSA pl j k
+  · obtain ⟨pl, j, k, rfl⟩ := hi; exact fcstep_boardL_sa R ctr cpy dest tgt legal X a s pl j k h hd
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
+  split
+  · split
+    · exact h
+    · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
+  · split; exact hcm _ _ _; exact h
+  · split; exact hcm _ _ _; exact h
+  · split; exact hcm _ _ _; exact h
+  · rename_i j
+    split
     · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
-    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · exact h
+  · split; exact hcm _ _ _; exact h
+  · exact h
+  · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+  · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+  · split
+    · exact h
     · split
+      · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
       · exact h
-      · split
-        · exact hcm _ _ _
-        · exact h
-    · exact hcm _ _ _
+  · exact hcm _ _ _
+  · split
+    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · exact h
+  · exfalso; exact hi ⟨_, _, _, rfl⟩
+  · exfalso; exact hg ⟨_, _, rfl⟩
+/-- (R31 split: the step-advance and player-input halves) -/
+theorem fcstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) :
+    BoardL (fcstep R ctr cpy dest tgt legal X a s i) :=
+  if hd : s.cc.c.ps.stepDone = true then fcstep_boardL_done R ctr cpy dest tgt legal X a s i h hd else fcstep_boardL_in R ctr cpy dest tgt legal X a s i h hd
 
 theorem fcrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (fcrun R ctr cpy dest tgt legal X a is s)
@@ -84,7 +124,7 @@ theorem grun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC
     simp only [grun, List.foldl_cons]
     exact grun_boardL R ctr cpy dest tgt legal X a is _ (gstep_boardL R ctr cpy dest tgt legal X a s i h)
 
-theorem purgeFC_boardL (R : Rules) (s : FC) (_h : BoardL s) : BoardL (purgeFC R s) := by
+theorem purgeFC_boardL (R : Rules) (s : FC) : BoardL (purgeFC R s) := by
   intro hd
   change (settleC R (pcs s)).ps.stepDone = false at hd
   change Gm.setPT (settleC R (pcs s)).ps.s.pt (settleC R (pcs s)).ps.s.g = (settleC R (pcs s)).ps.s.g
@@ -109,8 +149,8 @@ theorem lstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boar
   unfold lstep; split
   · exact h
   · split
-    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (fun _ => CR.PTGame.window_board_layered _ _ _ _))
-    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _ (gstep_boardL R ctr cpy dest tgt legal X a s i h))
+    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _)
+    · exact annFC_boardL R ctr cpy dest tgt legal X _ (purgeFC_boardL R _)
 
 theorem lrun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (lrun R ctr cpy dest tgt legal X a is s)

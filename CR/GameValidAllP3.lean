@@ -1,0 +1,428 @@
+import CR.GameValidStack
+import CR.GameLand
+import CR.DayNightPrev
+import CR.Divide
+import CR.Dig
+import CR.GameValidAllP1
+import CR.GameValidAllP2
+-- part 3 of CR.GameValidAll (lines 551-817 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidAll
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+theorem toBf_v6 (s : WG) (o : GO) (h6 : Valid₆ s) : Valid₆ { s with g := toBf s.g o } := by
+  intro x hx hxz
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h6 x hx hxz
+  · cases hxz
+
+/-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/
+def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
+  match findHand c.ps.s.g pl i with
+  | none => c
+  | some o =>
+    -- 302.6: the new permanent has not been under its controller's control since the turn began
+    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } }, passes := 0 } }
+    else c
+
+theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (landC R c pl i) ∧ Valid₆ (landC R c pl i).ps.s := by
+  unfold landC; split
+  · exact ⟨h, h6⟩
+  · rename_i o ho
+    have hm := find_mem _ _ _ ho
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    have hmem := hm.1; have hz := hm.2.1.2
+    split
+    · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
+        ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ rfl h.1.1 h.1.2,
+          ⟨toBf_valid4 c.ps.s _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
+          toBf_tokens _ _ h.2.2⟩
+      have hV := toBf_v6 c.ps.s { o with p := o.p.setF SB.Flag.sick } h6
+      -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
+      have hI' := setGame_inv { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } _ hI rfl rfl rfl
+      have hV' := v6_of_back { c.ps.s with g := toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } }
+        { c.ps.s with g := { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } }
+        (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
+      exact ⟨hI', hV'⟩
+    · exact ⟨h, h6⟩
+
+theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : PrioOK R.table.n (landC R c pl i) := by
+  unfold landC; split
+  · exact h
+  · split
+    · exact ⟨h.1, h.2.1, R.table.hn⟩
+    · exact h
+
+/-! ## 608.2g free casts not taken -/
+
+/-- 608.2g: a granted cast not taken: the object goes where the granting instruction says
+(701.57a discover: into the hand; `none` = it stays), if it is still in a zone a spell can be
+cast from; only non-stack, non-battlefield, in-game destinations -/
+def dropOne (g : Game) (f : Nat × Nat × Option Zone) : Game :=
+  match f.2.2 with
+  | none => g
+  | some z =>
+    if z = .stack ∨ z = .battlefield ∨ z = .outside then g else
+    match g.objs.find? (fun o => o.p.id == f.2.1 && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) with   -- 702.26b (R32): never a phased-out permanent
+    | none => g
+    | some o => moveTo g o z
+
+/-- the free-cast window closes: every permission not used ends (fallbacks applied) -/
+def dropG (g : Game) : Game := { g.fcast.foldl dropOne g with fcast := [] }
+
+def dropC (c : CS) : CS := { c with ps := { c.ps with s := { c.ps.s with g := dropG c.ps.s.g } } }
+
+theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g) (hw : WinOK s) (ht : TokensOnBf s.g)
+    (h6 : Valid₆ s) :
+    Valid12 (dropOne s.g f) ∧ WinOK { s with g := dropOne s.g f } ∧ TokensOnBf (dropOne s.g f) ∧
+      Valid₆ { s with g := dropOne s.g f } := by
+  unfold dropOne; split
+  · exact ⟨h12, hw, ht, h6⟩
+  · rename_i z _
+    split
+    · exact ⟨h12, hw, ht, h6⟩
+    · rename_i hz
+      simp only [not_or] at hz
+      split
+      · exact ⟨h12, hw, ht, h6⟩
+      · rename_i o ho
+        have hm := find_mem _ _ _ ho
+        simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hm
+        obtain ⟨hmem, ⟨_, hzs⟩, hzb, hzp⟩ := hm
+        have htok : o.token = false := by
+          cases e : o.token
+          · rfl
+          · exact absurd (ht o hmem e) (fun e' => e'.elim hzb hzp)
+        refine ⟨moveTo_valid _ _ _ h12, ⟨?_, ?_, hw.2.2⟩, ?_, ?_⟩
+        · intro x hx hs
+          obtain ⟨y, hy, hid, hyz⟩ := hw.1 x hx hs
+          refine ⟨y, ?_, hid, hyz⟩
+          show y ∈ (moveTo s.g o z).objs
+          unfold moveTo
+          apply survive _ _ _ _ hy
+          intro e
+          have hne : y ≠ o := by intro h; rw [h] at hyz; exact hzs hyz
+          exact hne (inj_of_nodup _ h12.2 y o hy hmem e)
+        · intro x hx
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact hw.2.1 x hx
+          · exact ⟨fun _ => htok, hz.2.2⟩
+        · intro x hx hxt
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact ht x hx hxt
+          · simp [htok] at hxt
+        · intro x hx hxz
+          unfold moveTo at hx
+          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+          rcases hx with ⟨hx, _⟩ | rfl
+          · exact h6 x hx hxz
+          · exact absurd hxz hz.1
+
+theorem dropFold_inv : ∀ (fs : List (Nat × Nat × Option Zone)) (s : WG), Valid12 s.g → WinOK s → TokensOnBf s.g → Valid₆ s →
+    Valid12 (fs.foldl dropOne s.g) ∧ WinOK { s with g := fs.foldl dropOne s.g } ∧ TokensOnBf (fs.foldl dropOne s.g) ∧
+      Valid₆ { s with g := fs.foldl dropOne s.g }
+  | [], _, h12, hw, ht, h6 => ⟨h12, hw, ht, h6⟩
+  | f :: fs, s, h12, hw, ht, h6 =>
+    have r := dropOne_inv s f h12 hw ht h6
+    dropFold_inv fs { s with g := dropOne s.g f } r.1 r.2.1 r.2.2.1 r.2.2.2
+
+theorem dropC_ok (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) : Inv (dropC c) ∧ Valid₆ (dropC c).ps.s := by
+  have r := dropFold_inv c.ps.s.g.fcast c.ps.s h.1 h.2.1 h.2.2 h6
+  exact ⟨⟨⟨r.1.1, r.1.2⟩, ⟨r.2.1.1, fun o ho => r.2.1.2.1 o ho, r.2.1.2.2⟩, r.2.2.1⟩, fun o ho => r.2.2.2 o ho⟩
+
+theorem dropC_prio (n : Nat) (c : CS) (h : PrioOK n c) : PrioOK n (dropC c) := h
+
+/-- THEOREM (608.2g): when the window closes no free-cast permission is left -/
+theorem dropC_fcast (c : CS) : (dropC c).ps.s.g.fcast = [] := rfl
+
+/-- 305.2: one land per turn, plus one more for each extra drop granted by permanents the
+player controls (e.g. "you may play an additional land on each of your turns") -/
+def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
+  1 + R.extraP pl + ((g.objs.filter fun o => onBf o && o.p.ctrl == pl).map fun o => R.extraLands o.p.name).sum
+
+/-- 305.1/305.2 (R94, GAPS 366 A2): the count of lands played this turn is `Game.tlands` (written by
+landC, reset at turn start); FC keeps no second counter -/
+def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
+  (s.pos.step == .main1 || s.pos.step == .main2) && s.cc.c.ps.holder == s.pos.active &&
+  s.cc.c.ps.s.stack.isEmpty && decide (s.cc.c.ps.s.g.tlands < landsAllowed R s.cc.c.ps.s.g s.pos.active) &&
+  (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
+
+/-! ## 514.1 cleanup: discard down to maximum hand size (402.2) -/
+
+/-- 701.9a: pl discards card i from their own hand (a new object in the graveyard, 400.7) -/
+def disc1 (pl i : Nat) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) .graveyard
+
+/-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
+(choices past the maximum, or not in pl's hand, are ignored) -/
+def discardTo (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
+  ids.foldl (fun g i => if overMax R g pl then (disc1 pl i).run g else g) g
+
+/-- 514.1 then 514.2: the discard; once the hand is down to the maximum, damage is removed and
+"until end of turn" effects end (cleanupG). While still over the maximum, nothing else happens. -/
+def discG (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
+  let g1 := discardTo R pl ids g
+  if overMax R g1 pl then g1 else cleanupG g1
+
+/-- 514.1: the cleanup step cannot end while the active player is over maximum hand size -/
+def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && overMax R s.cc.c.ps.s.g s.pos.active
+
+/-- 514.1 + 514.3a: the active player's discard, then SBAs/triggers (117.5); if anything went
+on the stack players get priority and another cleanup step follows -/
+def discStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FIn → FC
+  | .discard ids =>
+    let ap := s.pos.active
+    let c1 : CS := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R ap ids s.cc.c.ps.s.g } } }
+    let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
+    let quiet := cc2.c.ps.s.stack.isEmpty
+    { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
+  | _ => s
+
+def DQ (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g ∧ Valid₆ s
+
+theorem firstTo_cases (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) r, firstTo q z f l = some r →
+    ∀ x ∈ r.1, x ∈ l ∨ (x.zone = z ∧ ∃ o ∈ l, q o = true ∧ x.token = o.token)
+  | [], _, h => by simp [firstTo] at h
+  | o :: os, r, h => by
+    intro x hx
+    unfold firstTo at h
+    split at h
+    · rename_i hq
+      cases h
+      simp only [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact Or.inr ⟨rfl, o, List.mem_cons_self .., hq, rfl⟩
+      · exact Or.inl (List.mem_cons_of_mem _ hx)
+    · cases hd : firstTo q z f os with
+      | none => simp [hd] at h
+      | some r' =>
+        simp [hd] at h; subst h
+        simp only [List.mem_cons] at hx
+        rcases hx with rfl | hx
+        · exact Or.inl (List.mem_cons_self ..)
+        · rcases firstTo_cases q z f os r' hd x hx with h1 | ⟨h1, o', ho', h2, h3⟩
+          · exact Or.inl (List.mem_cons_of_mem _ h1)
+          · exact Or.inr ⟨h1, o', List.mem_cons_of_mem _ ho', h2, h3⟩
+
+theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i).run s.g } := by
+  have t2 := effOf_T2 (fun _ => disc1 pl i) (0, 0) s ⟨h.1, h.2.1⟩
+  refine ⟨t2.1, t2.2, ?_, ?_⟩
+  · intro x hx ht
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
+    split at hx
+    · exact h.2.2.1 x hx ht
+    · rename_i r hr
+      rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hq, htk⟩
+      · exact h.2.2.1 x h1 ht
+      · simp only [nbf, show (Zone.graveyard == Zone.battlefield) = false from rfl, Bool.false_and,
+          Bool.not_false, Bool.true_and] at hq
+        simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
+        rcases h.2.2.1 o ho (htk ▸ ht) with e | e <;> rw [hq.2.2.1] at e <;> cases e
+  · intro x hx hz
+    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
+    split at hx
+    · exact h.2.2.2 x hx hz
+    · rename_i r hr
+      rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨h1, _⟩
+      · exact h.2.2.2 x h1 hz
+      · rw [h1] at hz; cases hz
+
+theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s with g := discardTo R pl ids s.g }
+  | [], _, h => h
+  | i :: is, s, h => by
+    unfold discardTo; simp only [List.foldl_cons]
+    have h1 : DQ { s with g := if overMax R s.g pl then (disc1 pl i).run s.g else s.g } := by
+      split
+      · exact disc1_ok pl i s h
+      · exact h
+    exact discardTo_ok R pl is _ h1
+
+theorem discG_ok (R : Rules) (pl : Nat) (ids : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (discG R pl ids c.ps.s.g) c) ∧ Valid₆ (setGame (discG R pl ids c.ps.s.g) c).ps.s := by
+  have d := discardTo_ok R pl ids c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
+  have i1 : Inv (setGame (discardTo R pl ids c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
+  unfold discG; dsimp only; split
+  · exact ⟨i1, d.2.2.2⟩
+  · exact ⟨editG_inv _ cleanup_pure _ i1, editG_v6 _ cleanup_pure (setGame (discardTo R pl ids c.ps.s.g) c) d.2.2.2⟩
+
+theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
+    (h : Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc) :
+    Inv (discStep R ctr cpy dest tgt legal X s i).cc.c ∧ Valid₆ (discStep R ctr cpy dest tgt legal X s i).cc.c.ps.s ∧
+      CombatOK (discStep R ctr cpy dest tgt legal X s i).cc := by
+  unfold discStep; split
+  · rename_i ids
+    have d := discG_ok R s.pos.active ids s.cc.c h.1 h.2.1
+    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } }
+      d.1 d.2
+    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  · exact h
+
+theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioOK R.table.n s.cc.c) :
+    PrioOK R.table.n (discStep R ctr cpy dest tgt legal X s i).cc.c := by
+  unfold discStep; split
+  · rename_i ids
+    have := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } } h
+    exact ⟨this.1, this.2.1, R.table.hn⟩
+  · exact h
+
+/-- 500.4: when a step or phase ends, unused mana empties from every pool -/
+def emptyPools (ps : List Mana) : List Mana := ps.map (fun _ => {})
+
+/-- 702.189a (R43, GAPS 338 (2)): the red each seat keeps when a step ends; only while combat goes on
+(a combat step other than end of combat ends), capped by the red still in the pool -/
+def keepK (inC : Bool) (c : CS) : Nat → Nat := fun q => if inC then min (c.fireK q) (c.pools.getD q {}).r else 0
+
+/-- 500.4 + 702.189a: step-end emptying sparing the kept red -/
+def emptyPoolsK (k : Nat → Nat) (ps : List Mana) : List Mana := ps.mapIdx (fun q _ => ({ r := k q } : Mana))
+
+theorem emptyPoolsK_default (ps : List Mana) : emptyPoolsK (fun _ => 0) ps = emptyPools ps := by
+  apply List.ext_getElem <;> simp [emptyPoolsK, emptyPools]
+
+theorem emptyPoolsK_length (k) (ps : List Mana) : (emptyPoolsK k ps).length = ps.length := by simp [emptyPoolsK]
+
+/-- the step that ends is a combat step before end of combat -/
+def inCombatS (st : Step) : Bool := st = .beginCombat || st = .attackers || st = .blockers || st = .damage
+
+/-- 104.3a: player pl concedes: they lose the game (it takes effect at once, 104.3a; the
+usual leave-the-game handling of 800.4a follows like any loss) -/
+def concedeG (g : Game) (pl : Nat) : Game :=
+  { g with pls := g.pls.mapIdx (fun k p => if k = pl then { p with lost := true } else p),
+           evs := g.evs ++ (if (g.pls[pl]?.map (·.lost)).getD true then [] else [.lost pl]) }   -- R27 (GAPS 318): 104.3a/603.10f the loss is an event
+
+/-- 613.7f (R26, GAPS 328): a permanent turned face up (or face down) gets a new timestamp; the
+loop's timestamps are g.fresh at the time (as attaching, 613.7e, GameAttach) -/
+def stampG (g : Game) (i : Nat) : List GO :=
+  g.objs.map (fun o => if o.p.id == i then { o with p := { o.p with ts := g.fresh } } else o)
+
+theorem stampG_idz (g : Game) (i : Nat) :
+    (stampG g i).map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  simp only [stampG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+
+theorem stampG_zt (g : Game) (i : Nat) : (stampG g i).map zt = g.objs.map zt := by
+  simp only [stampG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+
+/-- 708.8 (R21): turning permanent i face up: it leaves the face-down list (same object, no zone
+change, no event: 708.8; the Game's face-down record is `down`) -/
+def upG (g : Game) (i : Nat) : Game := { g with down := g.down.filter (·.1 != i), objs := stampG g i }
+
+/-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
+that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/
+def upOK (R : Rules) (g : Game) (pl i : Nat) : Bool :=
+  g.down.any (·.1 == i) && g.objs.any (fun o => o.p.id == i && onBf o && o.p.ctrl == pl) && R.mayUp g i
+
+/-- 702.37e/702.168d (R23, GAPS 315c): paying the turn-face-up cost from pl's pool (601.2h-style, 116.2b) -/
+def upPay (R : Rules) (c : CS) (pl i : Nat) : Option Mana := CR.Gm.payS c pl (R.upCost c.ps.s.g i)   -- 107.4h (R27, GAPS 314): {S} needs snow mana
+
+/-- the pool after the turn-face-up cost is paid (unchanged when it can't be: the caller checks upPay) -/
+def upPaid (R : Rules) (c : CS) (pl i : Nat) : CS :=
+  { c with pools := c.pools.set pl ((upPay R c pl i).getD (c.pools.getD pl {})) }
+
+
+/-! ## 116.2 special actions exiling a hand card (R31, GAPS 340 (4)): 702.170a/b plot, 702.143a/b foretell -/
+
+/-- the hand card i (never a stack object) -/
+def saQ (i : Nat) : GO → Bool := fun o => o.zone != .stack && (o.zone == .hand && o.p.id == i)
+
+/-- pl's hand card i and its k-th exile-from-hand special action (card data Rules.exSA: cost paid
+now, cost to cast it later, sorcery timing for that cast?) -/
+def saFind (R : Rules) (g : Game) (pl i k : Nat) : Option (GO × (Cost × Cost × Bool)) :=
+  match findHand g pl i with
+  | some o => match (R.exSA o.p.name)[k]? with
+    | some a => some (o, a)
+    | none => none
+  | none => none
+
+/-- 702.170a/702.143a: the card is exiled (a new object, 400.7, zone event) and its owner gets the
+lasting permission on the new object: castable for the given cost on a later turn (702.170d,
+702.143a), at sorcery timing for plot -/
+def saG (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) : Game :=
+  { moveFirst (saQ i) .exile g with
+    lcast := (owner, g.fresh, a.2.1) :: (moveFirst (saQ i) .exile g).lcast,
+    lcastT := (g.fresh, g.cleanups, true, a.2.2) :: (moveFirst (saQ i) .exile g).lcastT }
+
+/-- the pool after the special action's cost is paid (the caller checks it can be) -/
+def saPaid (c : CS) (pl : Nat) (k : Cost) : CS :=
+  { c with pools := c.pools.set pl ((payS c pl k).getD (c.pools.getD pl {})) }
+
+theorem saG_back (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) :
+    ∀ o ∈ (saG g i owner a).objs, o ∈ g.objs ∨ o.zone = .exile := by
+  intro o ho
+  have ho' : o ∈ (moveFirst (saQ i) .exile g).objs := ho
+  unfold moveFirst at ho'; split at ho'
+  · exact .inl ho'
+  · rename_i r hr; exact firstTo_mem _ _ _ _ r hr o ho'
+
+theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (saG c.ps.s.g i owner a) c) ∧ Valid₆ (setGame (saG c.ps.s.g i owner a) c).ps.s := by
+  have hb := saG_back c.ps.s.g i owner a
+  have hk : Keeps c.ps.s.g (saG c.ps.s.g i owner a) := keeps_first (fun o => o.zone == .hand && o.p.id == i) .exile c.ps.s.g
+  have hback : Keeps (saG c.ps.s.g i owner a) c.ps.s.g := by
+    intro o ho hz
+    rcases hb o ho with ho | ho
+    · exact ⟨o, ho, rfl, hz⟩
+    · rw [ho] at hz; cases hz
+  refine ⟨⟨moveFirst_valid _ _ _ h.1, ⟨?_, ?_, h.2.1.2.2⟩, ?_⟩, v6_of_back c.ps.s _ hback (fun x hx _ => hx) h6⟩
+  · intro x hx hs
+    obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
+    obtain ⟨o', ho', hid', hz'⟩ := hk o ho hz
+    exact ⟨o', ho', hid'.trans hid, hz'⟩
+  · intro o ho
+    rcases hb o ho with ho | ho
+    · exact h.2.1.2.1 o ho
+    · constructor
+      · intro e; rw [ho] at e; cases e
+      · intro e; rw [ho] at e; cases e
+  · intro o ho htk
+    have ho' : o ∈ (moveFirst (saQ i) .exile c.ps.s.g).objs := ho
+    unfold moveFirst at ho'; split at ho'
+    · exact h.2.2 o ho' htk
+    · rename_i r hr
+      rcases CR.GameValidAll.firstTo_tok _ _ _ _ r hr o ho' with h1 | ⟨x, hx, hq, htk'⟩
+      · exact h.2.2 o h1 htk
+      · have hxz : x.zone = .hand := by simp [saQ] at hq; exact hq.2.1
+        rcases h.2.2 x hx (htk' ▸ htk) with e | e <;> rw [hxz] at e <;> cases e
+/-- 601.2b/c/f: the announced choices are legal: an existing mode, X only if the cost has {X}, the
+number of targets the mode needs, every target legal now, none twice within one "target" (115.3) -/
+def choiceOK (R : Rules) (g : Game) (legal : Game → Tgt → Bool) (src nm md x : Nat) (tg : List Tgt) : Bool :=
+  !R.isLand nm &&   -- 305.9 (R20): a land card is never cast as a spell
+    decide (md < R.modes nm) && (R.xs nm != 0 || x == 0) && tg.length == R.ntg nm md && tg.all (legalG legal g src) &&
+    !tg.contains (.obj g.fresh) &&   -- 115.5 (R18): the spell (it will be object g.fresh on the stack) is no target of itself
+    tgroupsOK (R.tinst nm md) tg     -- 115.3 (R19): no duplicate within one instance of "target"
+
+
+/-- 708.2a/708.4 (R31, GAPS 315): a face-down spell has no name and no text: one mode, no {X}, no
+targets, not a land card; its announcement is checked against these characteristics, not the
+printed card's -/
+def fdR (R : Rules) : Rules :=
+  { R with modes := fun _ => 1, ntg := fun _ _ => 0, xs := fun _ => 0, tinst := fun _ _ => [], isLand := fun _ => false }
+
+/-- the card data the castC announcement check reads: the face-down view when cast face down -/
+def chR (R : Rules) (fd : Bool) : Rules := if fd then fdR R else R
+
+theorem chR_up (R : Rules) : chR R false = R := rfl
+
+/-! ## item 0 (12-09): every generic special action (Rules.sa, SAct) keeps the loop invariants, once for all -/
+
+theorem sact_idz (a : SAct) (pl : Nat) (g : Game) :
+    (a.run pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, (a.hh pl g o).1, (a.hh pl g o).2.1]
+
+theorem sact_zt (a : SAct) (pl : Nat) (g : Game) : (a.run pl g).objs.map zt = g.objs.map zt := by
+  simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, zt, (a.hh pl g o).2.1, (a.hh pl g o).2.2.1]
+
+theorem sactC_ok (a : SAct) (pl : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (a.run pl c.ps.s.g) c) ∧ Valid₆ (setGame (a.run pl c.ps.s.g) c).ps.s :=
+  ⟨setGame_inv _ c h (sact_idz a pl _) rfl (sact_zt a pl _),
+   v6_of_back c.ps.s _ (keeps_of_map _ _ (sact_idz a pl _).symm) (fun x hx _ => hx) h6⟩
+end CR.GameValidAll

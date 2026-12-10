@@ -155,7 +155,7 @@ theorem casc_bottom_same (pl : Nat) (q : GO → Bool) (g : Game) :
 /-- THEOREM (608.2g): a granted cascade card not cast goes to its library's bottom (end of the
 object list) when the window closes, if it is still where it was -/
 theorem casc_fallback_bottom (g : Game) (pl h : Nat) (o : GO)
-    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && o.zone != .battlefield) = some o) :
+    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) = some o) :
     dropOne g (pl, h, some .library) = moveTo g o .library ∧
       ∃ rest, (moveTo g o .library).objs = rest ++ [{ o with zone := .library, p := ({ o.p with id := g.fresh, ctrl := zctl o .library }).reborn }] := by
   refine ⟨by simp [dropOne, ho], _, rfl⟩

@@ -1,4 +1,5 @@
 import CR.GameDuration
+import CR.TsApnap
 import CR.GameWin
 /-!
 # 611.3 / 613.7a static abilities generate continuous effects, stamped with their source
@@ -17,7 +18,7 @@ abbrev Sab := Game → GO → List (Nat × Layer × (Int × Int → Int × Int))
 def staticEffs (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
   (g.objs.filter onBf).flatMap fun src =>
     (sab src.p.name).zipIdx.flatMap fun si =>
-      (si.1 g src).map fun e => (e.1, { layer := e.2.1, ts := src.p.ts, pos := si.2, f := e.2.2 })
+      (si.1 g src).map fun e => (e.1, { layer := e.2.1, ts := src.p.ts, ap := TsApnap.rank g.pls.length g.apl src.p.ctrl, pos := si.2, f := e.2.2 })
 
 /-- "equipped/enchanted creature gets +x/+y": the general attached-object static ability -/
 def attachedGets (x y : Int) : Sab := fun _ src =>
@@ -43,7 +44,7 @@ def cdaZ (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :
   (g.objs.filter fun o => !onBf o).flatMap fun src =>
     (sab src.p.name).flatMap fun s =>
       ((s g src).filter fun e => e.1 == src.p.id && e.2.1 == .ptCDA).map fun e =>
-        (e.1, { layer := e.2.1, ts := src.p.ts, f := e.2.2 })
+        (e.1, { layer := e.2.1, ts := src.p.ts, ap := TsApnap.rank g.pls.length g.apl src.p.ctrl, f := e.2.2 })
 
 /-- 611.3a + 613: P/T recomputed from base, static-ability effects (from the current game),
 CDAs of cards in other zones (604.3) and the remaining resolved effects with durations -/

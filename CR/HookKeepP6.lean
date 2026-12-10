@@ -1,0 +1,32 @@
+import CR.HookKeepP5
+set_option linter.deprecated false
+/-!
+# R60 (GAPS 340): HK frame, stage 2 (entering a step)
+
+entW (begin-step triggers, the draw through X.drawR, untap / phasing / cleanup / day-night) and
+advStepX keep the hooks under DrawHK. General: all Rules, all positions.
+-/
+namespace CR.HookKeepP6
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.HookKeep CR.HookKeepP1 CR.HookKeepP2 CR.HookKeepP4 CR.HookKeepP5
+open CR.FcastRun
+
+theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (s : WG) : WK s (entW R X p s) := by
+  refine HK.trans (b := (entW0 R X p s).g) ?_ (XE.hk ⟨rfl, rfl, rfl⟩)
+  show WK s (entW0 R X p s)
+  unfold entW0; split
+  · exact (drawC_hk X hX p.active s.g).trans (window_hk _ _ _ _)
+  · split
+    · exact HK.refl _
+    · apply XE.hk
+      show XE s.g (dnEnter X p (enterP p s.g))
+      refine XE.trans (b := enterP p s.g) ?_ (by unfold dnEnter; split <;> exact ⟨rfl, rfl, rfl⟩)
+      unfold enterP; split
+      · exact ⟨rfl, rfl, rfl⟩
+      · unfold enter; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
+
+theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (a : Bool) (fs : FS) : WK fs.ps.s (advStepX R X a fs).ps.s := by
+  unfold advStepX; dsimp only; split
+  · hkg
+  · exact entW_hk R X hX _ _
+
+end CR.HookKeepP6

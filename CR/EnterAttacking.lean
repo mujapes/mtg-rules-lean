@@ -5,9 +5,9 @@ import CR.GameValidStack
 namespace CR.EnterAttacking
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
-/-- THEOREM (508.4): a new joinAtk entry for a creature on the battlefield makes it an attacker -/
+/-- THEOREM (508.4): a new joinAtk entry that may join (joinOK: 506.3a-c/f) makes it an attacker -/
 theorem joined_attacks (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.joinAtk.drop s.joined)
-    (hb : onBfId s.c.ps.s.g e.1 = true) : e.1 ∈ (absorb s).atk := by
+    (hb : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (absorb s).atk := by
   by_cases hc : s.atk.contains e.1 = true
   · exact List.mem_append_left _ (List.contains_iff_mem.mp hc)
   · apply List.mem_append_right; apply List.mem_map.mpr
@@ -20,9 +20,38 @@ theorem noncreature_never_joins (s : CC) (i : Nat) (hn : onBfId s.c.ps.s.g i = f
   rcases List.mem_append.mp h with h | h
   · exact ha h
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
-    simp_all [List.mem_filter]
+    simp only [List.mem_filter, Bool.and_eq_true] at he
+    simp [joinOK, hn] at he
 
 /-- THEOREM: absorbing never removes an attacker -/
 theorem absorb_keeps (s : CC) : ∀ a ∈ s.atk, a ∈ (absorb s).atk := fun _ h => List.mem_append_left _ h
+
+/-- A creature already attacking survives the first declaration with its original target. -/
+theorem first_declaration_keeps (before after : CC) (ap a : Nat) (decl : List (Nat × ATgt))
+    (hfirst : before.attacksDeclared = false) (ha : a ∈ before.atk) :
+    a ∈ (keepPriorAttackers (.attackAt ap decl) before after).atk ∧
+      (keepPriorAttackers (.attackAt ap decl) before after).dfd a = before.dfd a := by
+  have hne : before.atk ≠ [] := by intro hn; simp [hn] at ha
+  simp [keepPriorAttackers, hfirst, hne, ha]
+
+/-- A prior attacker alone adds no attack or exalted event to the declaration. -/
+theorem prior_attackers_quiet (before after : CC) (ap : Nat) (decl : List (Nat × ATgt))
+    (h : ∀ a ∈ after.atk, a ∈ before.atk) :
+    declEvs (.attackAt ap decl) before after = [] := by
+  have hempty : after.atk.filter (!before.atk.contains ·) = [] := by
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro a ha
+    have hm := h a (List.mem_filter.mp ha).1
+    simp [hm] at ha
+  rw [declEvs, attackDeclarationEvs, hempty]
+  rfl
+
+/-- One newly declared attacker still attacks alone when another creature joined earlier. -/
+theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : List (Nat × ATgt))
+    (hbefore : before.atk = [prior]) (hafter : after.atk = [prior, a]) (hne : a ≠ prior) :
+    declEvs (.attackAt ap decl) before after =
+      [.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
+        attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd := by
+  simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
 
 end CR.EnterAttacking

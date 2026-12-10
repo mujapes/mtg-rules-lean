@@ -33,12 +33,12 @@ def castFb (fbCost : Nat → Option Cost) (sorc : Nat → Bool) (m : Bool) (x : 
     | none => x                                        -- no flashback: can't cast from graveyard
     | some k =>
       if !mayCast (sorc o.p.name) m (pl == x.c.ps.active) x.c.ps.s.stack.isEmpty then x else
-      match pay (x.c.pools.getD pl {}) k with
+      match payS x.c pl k with
       | none => x
       | some p' =>
         let s0 := x.c.ps.s
         let s1 : WG := { s0 with g := gyToStack s0.g o, stack := (s0.g.fresh, 0) :: s0.stack }
-        { c := { ps := { x.c.ps with s := s1, passes := 0 }, pools := x.c.pools.set pl p' },
+        { c := { ps := { x.c.ps with s := s1, passes := 0 }, pools := x.c.pools.set pl p', snow := snowAfter x.c pl k.snowS },
           fb := s0.g.fresh :: x.fb }
 
 /-- 702.34a replacement: a flashback spell leaving the stack goes to exile instead -/

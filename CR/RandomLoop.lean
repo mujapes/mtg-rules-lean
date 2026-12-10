@@ -1,0 +1,85 @@
+import CR.GameValidP3
+import CR.DieRoll
+import CR.CoinFlip
+/-!
+# 705 coin flips and 706 die rolls as inputs of the game loop (GAPS 306, R13)
+
+R13 puts the results of random events into the real `Game`: `Game.dieO n s` is the natural result
+of the n-th random event of the game if it is a roll of an s-sided die, `Game.coinO n` the result of
+the n-th if it is a flip, and `Game.nRand` counts the events so far. Like `Game.rnd` (shuffles) and
+`Game.picks` (choices) they are inputs: every theorem below holds for every value of them.
+The effect language reads them through the general constructor `EffI.look` (read a number from the
+game, continue with it); `roll` / `flip` below are effects built from it plus a bookkeeping step
+(`EffI.book`) that advances the counter, so every whole-game theorem proven for the effect
+language (validity, seats, outside zone, ...) covers rolls and flips unchanged.
+
+* 706.1a the natural result of an N-sided die is one of 1..N: `DieOK` (a property of the input,
+         assumed where needed, never built in).
+* 706.2  the natural result is read before modifiers; modifiers are Die.result's business.
+* 705.1  a flip has two outcomes: `side`.
+* 706/705 two random events of one resolution read two different inputs (n and n+1): a second
+         roll is never forced to repeat the first.
+-/
+namespace CR.RandomLoop
+open CR CR.Gm CR.GameValid
+
+/-- one random event happened: the counter advances (bookkeeping only) -/
+def bump (g : Game) : Game := { g with nRand := g.nRand + 1 }
+
+theorem bump_book : BookOnly bump := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- the natural result the next s-sided roll gives -/
+def face (s : Nat) (g : Game) : Nat := g.dieO g.nRand s
+
+/-- 706: roll an s-sided die and go on with its natural result -/
+def roll (s : Nat) (k : Nat → EffI) : EffI := .look (face s) (fun r => .seq (.book bump bump_book) (k r))
+
+/-- 705.1: the side the next flip shows (true = heads) -/
+def coin (g : Game) : Nat := if g.coinO g.nRand then 1 else 0
+
+def side (n : Nat) : Coin.Side := if n = 1 then .heads else .tails
+
+/-- 705: flip a coin and go on with the side it shows -/
+def flip (k : Coin.Side → EffI) : EffI := .look coin (fun c => .seq (.book bump bump_book) (k (side c)))
+
+/-- 706.1a: the input gives every s-sided roll a face 1..s -/
+def DieOK (g : Game) : Prop := ∀ n s, 0 < s → Die.natOK s (g.dieO n s)
+
+/-! ## Theorems (all games, all inputs) -/
+
+/-- a roll runs its continuation on the input's natural result, with the counter advanced -/
+theorem roll_run (s : Nat) (k : Nat → EffI) (g : Game) :
+    (roll s k).run g = (k (g.dieO g.nRand s)).run (bump g) := rfl
+
+/-- 705: likewise for a flip -/
+theorem flip_run (k : Coin.Side → EffI) (g : Game) :
+    (flip k).run g = (k (side (coin g))).run (bump g) := rfl
+
+/-- 706.1a: with a die-respecting input, the natural result is a face of the die -/
+theorem roll_face (g : Game) (h : DieOK g) (s : Nat) (hs : 0 < s) : Die.natOK s (face s g) := h _ _ hs
+
+/-- 705.1: exactly two outcomes -/
+theorem flip_two (g : Game) : side (coin g) = .heads ∨ side (coin g) = .tails := Coin.two_outcomes _
+
+/-- a flip shows heads exactly when the input says heads -/
+theorem flip_heads (g : Game) : side (coin g) = .heads ↔ g.coinO g.nRand = true := by
+  unfold side coin; cases g.coinO g.nRand <;> simp
+
+/-- bookkeeping only: a roll changes nothing in the game but the counter -/
+theorem bump_keeps (g : Game) : (bump g).objs = g.objs ∧ (bump g).pls = g.pls ∧ (bump g).dieO = g.dieO ∧
+    (bump g).coinO = g.coinO ∧ (bump g).nRand = g.nRand + 1 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- two rolls in a row read two different inputs (the n-th and the n+1-th): independent events -/
+theorem two_rolls (s s' : Nat) (k : Nat → Nat → EffI) (g : Game) :
+    (roll s (fun a => roll s' (fun b => k a b))).run g =
+      (k (g.dieO g.nRand s) (g.dieO (g.nRand + 1) s')).run (bump (bump g)) := rfl
+
+/-- 706.2 on the loop: modifiers are applied to the natural result the input gave -/
+theorem roll_result (s : Nat) (ms : List Int) (g : Game) :
+    Die.result { sides := s, nat := face s g, mods := ms } = (g.dieO g.nRand s : Int) + Die.total ms := rfl
+
+/-- whatever the input, a roll keeps every game valid (it is an effect of the language) -/
+theorem roll_valid (s : Nat) (k : Nat → EffI) (g : Game) (h : Valid12 g) : Valid12 ((roll s k).run g) :=
+  EffI.valid _ g h
+
+end CR.RandomLoop

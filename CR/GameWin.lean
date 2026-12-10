@@ -1,5 +1,6 @@
 import CR.GameTrig
 import CR.SubtypeType
+import CR.TrigMulti
 /-!
 # 117.5 window on the combined game: SBAs to fixpoint, then triggers to the stack (APNAP)
 
@@ -109,8 +110,8 @@ def TyStable (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (pt : Game
   ∀ g o, ty (lay typeOf ty pt g) (layo typeOf ty pt g o) = ty g o
 
 theorem hasType_congr (a b : Perm) (h1 : a.ctype = b.ctype) (h2 : a.creatureOrBattle = b.creatureOrBattle)
-    (h3 : a.pw = b.pw) (h4 : a.siege = b.siege) : a.hasType = b.hasType := by
-  funext t; simp only [Perm.hasType, Perm.isCreature, h1, h2, h3, h4]
+    (h3 : a.pw = b.pw) (h4 : a.siege = b.siege) (h5 : a.battleNS = b.battleNS) : a.hasType = b.hasType := by
+  funext t; simp only [Perm.hasType, Perm.isCreature, h1, h2, h3, h4, h5]
 
 theorem updT_again (typeOf ty pt) (g g2 : Game) (o : GO) (h : ty g2 (layo typeOf ty pt g o) = ty g o) :
     updT typeOf ty g2 (layo typeOf ty pt g o) = layo typeOf ty pt g o := by
@@ -118,7 +119,7 @@ theorem updT_again (typeOf ty pt) (g g2 : Game) (o : GO) (h : ty g2 (layo typeOf
     ({ (layo typeOf ty pt g o).p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
     ({ o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs } : Perm)
     (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
-    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
+    (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean]) (by simp [layo, upd, updT, SubtypeType.clean])
   simp only [updT, h, SubtypeType.clean, SubtypeType.fits_congr _ _ e]
   simp [layo, upd, updT, SubtypeType.clean, List.filter_filter]
 
@@ -166,13 +167,36 @@ structure WG where
   etg   : List (Nat × (Nat × Nat) × List Tgt) := []   -- 113.7a/601.2c/603.3d: each ability entry's own record (entry id, stack key, chosen targets), newest first
   efresh : Nat := 0       -- next ability entry id
   tch   : List (Nat × Nat × List Tgt) := []   -- 603.3d: target choices for triggers about to be put (log index, chooser, targets)
+  -- R33 core pass (a), GAPS 332: the Rules data the SBA-round trigger window needs, carried like pt/ty (reason for
+  -- new WG fields: wstep/wsys take only abil; the loop's Rules reach the window through its state)
+  wmore : Game → List (Waiting (Nat × Nat) → Nat) := fun _ => []   -- 603.2d: Rules.tmore
+  wonce : (Nat × Nat) → Bool := fun _ => false                     -- 603.2h: Rules.tonce
+  wmode : Game → (Nat × Nat) → Option Nat := fun _ _ => none       -- 603.3c: mode chosen for a modal trigger as it is put on the stack (none: not modal)
+  modes : List (Waiting (Nat × Nat) × Nat) := []                   -- 603.3c: each modal trigger put on the stack with its mode, fixed then (append only)
+  wlegal : Game → (Nat × Nat) → Bool := fun _ _ => true             -- 603.3c (R34): false = a modal trigger none of whose modes can be chosen on this board; no mode is chosen and it is removed (never put on the stack)
+  wif : (Nat × Nat) → Game → Bool := fun _ _ => true                -- 603.4 (R36, GAPS 348): the intervening-if condition of triggered ability key, read on the game right after the trigger event; false = it does not trigger (fed from Rules.tif at the start, CR/WinDataFixed)
 
-/-- one SBA round, collecting what it triggered (603.2/603.3). -/
+/-- 603.2h: the controller already took the action of once-each-turn ability ab this turn (= GameValidAllP1.tdoneG) -/
+def wdone (g : Game) (c : Nat) (ab : Nat × Nat) : Bool := g.tdone.any (fun e => e.1 == g.cleanups && e.2.1 == c && e.2.2 == ab)
+
+/-- R33: what an SBA round triggers, after 603.2h (once each turn) and 603.2d (extra triggers), as on the loop;
+R36: and 603.4 (an intervening-if condition false on the board after the event: it does not trigger) -/
+def wnew (s : WG) (g' : Game) (l : List (Waiting (Nat × Nat))) : List (Waiting (Nat × Nat)) :=
+  (TrigMulti.more (s.wmore g') (TrigMulti.onceT s.wonce (wdone g') l)).filter fun w => s.wif w.ab g'
+
+theorem wnew_sub (s : WG) (g' : Game) (l : List (Waiting (Nat × Nat))) (w) (h : w ∈ wnew s g' l) : w ∈ l :=
+  (List.mem_filter.mp (TrigMulti.more_sub _ _ w (List.mem_filter.mp h).1)).1
+
+/-- 603.3c: the modes of the modal triggers about to be put on the stack, chosen on the board they are put from -/
+def modeRec (s : WG) (g : Game) : List (Waiting (Nat × Nat) × Nat) :=
+  (s.pend.filter fun w => s.wlegal g w.ab).filterMap fun w => (s.wmode g w.ab).map fun m => (w, m)
+
+/-- one SBA round, collecting what it triggered (603.2/603.3), after 603.2h/603.2d (R33) -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=
   if applies s.g then
     let g' := step s.g
-    let new := (run (bfView s.g) s.g.fresh s.g.objs).2.1
-    { s with g := g', pend := s.pend ++ collect abil s.g g' new }
+    let new := (run (bfView s.g) s.g.fresh s.g.objs).2.1 ++ lostEvs s.g ++ unattEvs s.g   -- R27: 603.10f "loses the game" triggers; R30: 603.10c unattached
+    { s with g := g', pend := s.pend ++ wnew s g' (collect abil s.g g' new) }
   else s
 
 /-- one SBA round on the recomputed board (613 before 704.3), collecting what it triggered;
@@ -217,10 +241,10 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
     show μ (wstepL abil s).g < μ s.g
     unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setTY s.tyOf s.ty s.g, ← μ_setPT s.pt (setTY s.tyOf s.ty s.g)]; exact dec _ h
   idle := fun s h => by unfold wstepL; rw [if_neg (by simp [h])]
-  pend := fun s => chosen s.g s.pend
+  pend := fun s => chosen s.g (s.pend.filter fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab)   -- 603.3c (R34): a modal trigger with no legal mode is removed
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
-  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [], plog := s.plog ++ s.pend }
+  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [], plog := s.plog ++ s.pend.filter (fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab), modes := s.modes ++ modeRec s (lay s.tyOf s.ty s.pt s.g) }
   pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun s _ h => by show applies (lay s.tyOf s.ty s.pt (lay s.tyOf s.ty s.pt s.g)) = false; rw [lay_idem _ _ _ s.tyS s.ptIdem]; exact h
 
@@ -249,16 +273,17 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
     (ho : o ∈ s.g.objs) (hb : onBf o = true) (hd : dies (bfView s.g) o.p = true)
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
-    (hdz : deathZ o.dz = .graveyard) :
+    (hdz : dieZ o = .graveyard) (hfd : s.g.down.any (·.1 == o.p.id) = false)
+    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by
-  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz
+  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hfd
   have happ : applies s.g = true := by
     unfold applies SB.applies; simp only [Bool.or_eq_true]
     refine Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩)))
     simp only [bfView, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
   unfold wstep; rw [if_pos happ]; simp only
-  refine List.mem_append_right _ ?_
+  refine List.mem_append_right _ (List.mem_filter.mpr ⟨TrigMulti.more_keeps _ _ _ (TrigMulti.onceT_keeps _ _ _ _ ?_ (.inl h1)), by simpa using hif⟩)
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc
-  exact List.mem_flatMap.mpr ⟨_, hn, hc⟩
+  exact List.mem_flatMap.mpr ⟨_, List.mem_append_left _ (List.mem_append_left _ hn), hc⟩
 
 end CR.Gm

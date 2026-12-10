@@ -136,7 +136,85 @@ def findCard (g : Game) (t : Nat) : Option GO := g.objs.find? fun o => o.zone !=
 /-- the card as the new object it will be (its id = the fresh counter) -/
 def asNew (g : Game) (o : GO) : GO := { o with p := { o.p with id := g.fresh } }
 
-def mvBf (g : Game) (t : Nat) : Game := moveFirst (fun o => o.zone != .stack && o.p.id == t) .battlefield g
+def mvBf0 (g : Game) (t : Nat) : Game := moveFirst (fun o => o.zone != .stack && o.p.id == t) .battlefield g
+
+/-- 614.12 (R28, GAPS 326): the "enters tapped / with counters" replacements in force applied to the
+object that just entered as id g0.fresh (only tapped and +1/+1 counters change; entT/entP1 read the
+entering object) -/
+def entFix (g0 : Game) (x : GO) : GO :=
+  if x.p.id == g0.fresh && x.zone == .battlefield then { x with p := entO g0 x .battlefield x.p } else x
+
+/-- an effect putting card t onto the battlefield (400.7 new object, 614.12 entry replacements) -/
+def mvBf (g : Game) (t : Nat) : Game :=
+  if (mvBf0 g t).fresh = g.fresh then mvBf0 g t else { mvBf0 g t with objs := (mvBf0 g t).objs.map (entFix g) }
+
+@[simp] theorem entFix_zone (g0 : Game) (x : GO) : (entFix g0 x).zone = x.zone := by unfold entFix; split <;> rfl
+@[simp] theorem entFix_id (g0 : Game) (x : GO) : (entFix g0 x).p.id = x.p.id := by unfold entFix entO; split <;> simp
+@[simp] theorem entFix_token (g0 : Game) (x : GO) : (entFix g0 x).token = x.token := by unfold entFix; split <;> rfl
+@[simp] theorem entFix_owner (g0 : Game) (x : GO) : (entFix g0 x).owner = x.owner := by unfold entFix; split <;> rfl
+@[simp] theorem entFix_ctrl (g0 : Game) (x : GO) : (entFix g0 x).p.ctrl = x.p.ctrl := by unfold entFix entO; split <;> simp
+@[simp] theorem entFix_attached (g0 : Game) (x : GO) : (entFix g0 x).p.attached = x.p.attached := by unfold entFix entO; split <;> simp
+theorem entFix_old (g0 : Game) (x : GO) (h : x.p.id ≠ g0.fresh) : entFix g0 x = x := by
+  unfold entFix; simp [h]
+
+theorem mvBf_cases (g : Game) (t : Nat) :
+    mvBf g t = mvBf0 g t ∨ mvBf g t = { mvBf0 g t with objs := (mvBf0 g t).objs.map (entFix g) } := by
+  unfold mvBf; split
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
+theorem mvBf_mem (g : Game) (t : Nat) (o : GO) (h : o ∈ (mvBf g t).objs) :
+    ∃ y ∈ (mvBf0 g t).objs, o = y ∨ o = entFix g y := by
+  rcases mvBf_cases g t with e | e <;> rw [e] at h
+  · exact ⟨o, h, Or.inl rfl⟩
+  · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp h; exact ⟨y, hy, Or.inr rfl⟩
+
+@[simp] theorem mvBf_fresh (g : Game) (t : Nat) : (mvBf g t).fresh = (mvBf0 g t).fresh := by
+  rcases mvBf_cases g t with e | e <;> rw [e]
+
+theorem mvBf_idz (g : Game) (t : Nat) :
+    (mvBf g t).objs.map (fun o => (o.p.id, o.zone)) = (mvBf0 g t).objs.map (fun o => (o.p.id, o.zone)) := by
+  rcases mvBf_cases g t with e | e <;> rw [e]
+  simp only [List.map_map]; apply List.map_congr_left; intro o _; simp
+
+/-- 614.12/614.1c (R30, GAPS 326 rest): an effect moving a card to zone z: if z is the battlefield,
+the object that just entered (id g0.fresh) gets the "enters tapped / with counters" replacements
+in force (as mvBf); any other zone: unchanged -/
+def entZ (z : Zone) (g0 g : Game) : Game :=
+  if z = .battlefield ∧ g.fresh ≠ g0.fresh then { g with objs := g.objs.map (entFix g0) } else g
+
+theorem entZ_cases (z : Zone) (g0 g : Game) :
+    entZ z g0 g = g ∨ entZ z g0 g = { g with objs := g.objs.map (entFix g0) } := by
+  unfold entZ; split
+  · exact Or.inr rfl
+  · exact Or.inl rfl
+
+theorem entZ_mem (z : Zone) (g0 g : Game) (o : GO) (h : o ∈ (entZ z g0 g).objs) :
+    ∃ y ∈ g.objs, o = y ∨ o = entFix g0 y := by
+  rcases entZ_cases z g0 g with e | e <;> rw [e] at h
+  · exact ⟨o, h, Or.inl rfl⟩
+  · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp h; exact ⟨y, hy, Or.inr rfl⟩
+
+theorem entZ_idz (z : Zone) (g0 g : Game) :
+    (entZ z g0 g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  rcases entZ_cases z g0 g with e | e <;> rw [e]
+  simp only [List.map_map]; apply List.map_congr_left; intro o _; simp
+
+theorem entZ_other (z : Zone) (g0 g : Game) (h : z ≠ .battlefield) : entZ z g0 g = g := by
+  unfold entZ; rw [if_neg (fun e => h e.1)]
+
+/-- only the object list changes -/
+theorem entZ_only (z : Zone) (g0 g : Game) : ∃ l, entZ z g0 g = { g with objs := l } := by
+  rcases entZ_cases z g0 g with e | e <;> rw [e]
+  · exact ⟨g.objs, rfl⟩
+  · exact ⟨_, rfl⟩
+
+theorem entZ_ctleffs (z : Zone) (g0 g : Game) : (entZ z g0 g).ctleffs = g.ctleffs := by
+  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]
+theorem entZ_fcast (z : Zone) (g0 g : Game) : (entZ z g0 g).fcast = g.fcast := by
+  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]
+theorem entZ_outside (z : Zone) (g0 g : Game) : (entZ z g0 g).outside = g.outside := by
+  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]
 
 /-- 303.4g / 301.5e: an Aura that can't legally enchant h stays where it is; an Equipment or
 Fortification enters unattached; otherwise it enters attached (attachG on the new object) -/

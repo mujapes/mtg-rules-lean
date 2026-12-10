@@ -1,4 +1,5 @@
 import CR.Range
+import CR.Events
 /-!
 # 506.2 / 508.1b / 802 what each attacking creature attacks (multiplayer, range of influence)
 
@@ -10,10 +11,6 @@ import CR.Range
 `what` = targets with their controller/protector seat; `opp` = opponent relation.
 -/
 namespace CR
-
-inductive ATgt where
-  | pl (p : Nat) | pw (id : Nat) | battle (id : Nat)
-deriving DecidableEq, Repr
 
 /-- the player behind a target: the player, the planeswalker's controller, the battle's protector -/
 def ATgt.who (ctl : Nat → Nat) : ATgt → Nat

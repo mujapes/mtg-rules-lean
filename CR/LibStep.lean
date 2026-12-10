@@ -1,0 +1,80 @@
+import CR.GameValidAll
+set_option linter.deprecated false
+/-!
+# Proof library: one accepted input keeps any step relation (R7, kernel/notes/proof-patterns.md)
+
+`fcstep_rel`: every reflexive, transitive relation on window states that each building block of
+`fcstep` keeps (moves, trigger collection, events, announcements, settling, the turn advance,
+land drops, activation records, and the three board-only edits: discard, concession, ordering)
+is kept by a whole input. Replaces the per-relation `unfold fcstep; by_cases; split` trees
+(fcstep_ar/er/dr/fr/pt/or...): a relation file gives its building-block lemmas, nothing else.
+General: quantified over the relation and every argument of `fcstep`.
+-/
+namespace CR.Lib
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
+    (trans : ∀ {a b c : WG}, Rel b c → Rel a b → Rel a c)
+    (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn)
+    (hm : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), Rel cc.c.ps.s (m.apply R' ctr cpy dest tg' legal X cc).c.ps.s)
+    (ht : ∀ abil fx once pre (cc : CC), Rel cc.c.ps.s (trigC abil fx once pre cc).c.ps.s)
+    (hw : ∀ (cc : CC) es, Rel cc.c.ps.s (withEvs cc es).c.ps.s)
+    (ha : ∀ gr tg' (cc : CC), Rel cc.c.ps.s (annW tg' legal (tchPrune gr cc)).c.ps.s)
+    (hs : ∀ c : CS, Rel c.ps.s (settleC R c).ps.s)
+    (hx : ∀ X' (fs : FS), Rel fs.ps.s (advStepX R X' a fs).ps.s)
+    (hl : ∀ (c : CS) pl i, Rel c.ps.s (landC R c pl i).ps.s)
+    (hp : ∀ mv tg, (actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv) = false →
+      Rel s.cc.c.ps.s (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s)
+    (hd : ∀ ids, Rel s.cc.c.ps.s { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g })
+    (hc : ∀ pl, Rel s.cc.c.ps.s (setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c).ps.s)
+    (ho : ∀ pl rk tc ch, Rel s.cc.c.ps.s (setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc).ps.s)
+    (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upG s.cc.c.ps.s.g i) s.cc.c).ps.s)
+    (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
+    (hsa : ∀ i owner a pl k, Rel s.cc.c.ps.s (setGame (saG s.cc.c.ps.s.g i owner a) (saPaid s.cc.c pl k)).ps.s)
+    (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s) :
+    Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
+by
+  have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC),
+      Rel cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
+    fun R' tg' m cc => fcAct_rel Rel trans R' ctr cpy dest tg' legal X _ m cc (hm R' tg') (ht _ _ _) hw (ha R'.trinst tg')
+  have hg2 : ∀ (s2 : FC) (R' : Rules) tg' (m : CMove) (cc : CC),
+      s2.cc = fcAct R' ctr cpy dest tg' legal X s.pos.active m cc → Rel s.cc.c.ps.s cc.c.ps.s → Rel s.cc.c.ps.s s2.cc.c.ps.s :=
+    fun s2 R' tg' m cc he h1 => he ▸ trans (hg R' tg' m cc) h1
+  unfold fcstep; dsimp only
+  by_cases hd' : s.cc.c.ps.stepDone = true
+  · rw [if_pos hd']
+    by_cases hh : holdC R s = true
+    · rw [if_pos hh]; cases i <;> first | exact refl _ | exact trans (hm _ _ _ _) (hd _)
+    · rw [if_neg hh]; exact trans (hs _) (hx (skipX R s X) (fsOf s))
+  · rw [if_neg hd']
+    cases i with
+    | m mv tg =>
+      dsimp only; split
+      · exact refl _
+      · rename_i hb; exact trans (hg _ _ _ _) (hp mv tg (by simpa using hb))
+    | land j => dsimp only; split; exact trans (hm _ _ _ _) (hl _ _ _); exact refl _
+    | discard _ => exact refl _
+    | concede pl => exact trans (hm _ _ _ _) (hc _)
+    | order pl rk tc ch => exact trans (hm _ _ _ _) (ho _ _ _ _)
+    | castC j md x tg alt adds dv fd =>
+      dsimp only; split
+      · exact refl _
+      · split
+        · have hf' : ∀ R' fd ok nm alt sp ad gx asp ph, Rel s.cc.c.ps.s (fdIn R' fd ok nm s.cc.c alt sp ad gx asp ph).ps.s := by
+            intro R' fd ok nm alt sp ad gx asp ph; unfold fdIn; split
+            · exact hf _ _ _ _ _ _ _ _ _
+            · exact refl _
+          exact hg2 _ _ _ _ _ rfl (hf' _ _ _ _ _ _ _ _ _ _)
+        · exact refl _
+    | protect => exact hg _ _ _ _
+    | up pl j => dsimp only; split; exact trans (hm _ _ _ _) (hu _); exact refl _
+    | exileSA pl j k =>
+      dsimp only; split
+      · split
+        · exact trans (hm _ _ _ _) (hsa _ _ _ _ _)
+        · exact refl _
+      · exact refl _
+    | sa pl k => dsimp only; split; exact trans (hm _ _ _ _) (hgs _ _); exact refl _
+    | _ => dsimp only; split; exact hg _ _ _ _; exact refl _
+
+end CR.Lib

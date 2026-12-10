@@ -1,0 +1,106 @@
+import CR.GameValidAllP5
+import CR.FaceDown
+/-!
+# 116.2b / 708.8 / 702.37e: turning a face-down permanent face up is a special action of the loop (R21)
+
+R21 hub edit: loop input `FIn.up pl i` (GameValidAllP1), accepted by `fcstep` only while a player
+holds priority (not in a step with no priority) when pl is the priority holder (116.2b "any time
+they have priority") and `upOK` holds: i is on the battlefield, controlled by pl, recorded face down
+in `Game.down` (708), and `Rules.mayUp` says its own turn-face-up procedure is available and paid
+(702.37e morph / 702.168d disguise / 701.40b manifest / 701.58b cloak: card data + payment choice).
+The action is `upG` (= `Gm.turnUp` of CR/FaceDown): no zone change, no new object, no event, no
+stack entry (116.2b/708.8), followed by the usual SBA/trigger check (117.5); pl keeps priority
+(116.3: the holder is not changed).
+-/
+namespace CR.FaceUpLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- the loop's face-up edit is the face-down module's turnUp on the face-down record -/
+theorem upG_eq_turnUp (g : Game) (i : Nat) : (upG g i).down = (Gm.turnUp g i).down := rfl
+
+/-- 708.8: same objects in the same zones (no zone change, so no new object, 400.7) and no event (no ETB) -/
+theorem upG_objs (g : Game) (i : Nat) :
+    (upG g i).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧ (upG g i).evs = g.evs :=
+  ⟨stampG_idz g i, rfl⟩
+
+/-- 613.7f (R26, GAPS 328): the permanent turned face up gets a new timestamp (the loop's current
+fresh counter, as attaching does, 613.7e); every other object keeps its own -/
+theorem upG_ts (g : Game) (i : Nat) (o : GO) (ho : o ∈ g.objs) :
+    (if o.p.id = i then { o with p := { o.p with ts := g.fresh } } else o) ∈ (upG g i).objs := by
+  simp only [upG, stampG, List.mem_map]; exact ⟨o, ho, by by_cases h : o.p.id = i <;> simp [h]⟩
+
+theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (h : o.p.id ≠ i) : o ∈ g.objs := by
+  simp only [upG, stampG, List.mem_map] at ho
+  obtain ⟨x, hx, e⟩ := ho
+  by_cases hi : x.p.id = i
+  · simp [hi] at e; rw [← e] at h; exact absurd rfl h
+  · simp [hi] at e; exact e ▸ hx
+
+/-- 708.8: after the action i is no longer face down -/
+theorem upG_up (g : Game) (i : Nat) : (upG g i).down.any (·.1 == i) = false := by
+  simp only [upG, List.any_eq_false, List.mem_filter]
+  intro x hx; simpa using hx.2
+
+/-- other face-down permanents stay face down with the same profile -/
+theorem upG_other (g : Game) (i j : Nat) (h : j ≠ i) : downOf (upG g i) j = downOf g j := by
+  have key : ∀ l : List (Nat × (Int × Int) × Nat),
+      (l.filter (·.1 != i)).find? (·.1 == j) = l.find? (·.1 == j) := by
+    intro l; induction l with
+    | nil => rfl
+    | cons x xs ih =>
+      by_cases hx : x.1 = j
+      · have : x.1 ≠ i := by omega
+        simp [List.filter_cons, List.find?_cons, hx, this, h]
+      · have hij' : (i == j) = false := by simp; omega
+        by_cases hi : x.1 = i <;> simp [List.filter_cons, List.find?_cons, hx, hi, ih, hij']
+  simp only [downOf, upG, key]
+
+/-- 708.8 with 708.2: turned face up, its base characteristics are the printed ones again -/
+theorem up_printed (base : Nat → Int × Int) (g : Game) (i : Nat) : baseFD base (upG g i) i = base i :=
+  up_base base g i
+
+/-- 116.2b: the action uses no stack: the board edit leaves the stack and the priority holder as they are -/
+theorem up_no_stack (c : CS) (i : Nat) :
+    (setGame (upG c.ps.s.g i) c).ps.s.stack = c.ps.s.stack ∧ (setGame (upG c.ps.s.g i) c).ps.holder = c.ps.holder :=
+  ⟨rfl, rfl⟩
+
+/-- the loop's step on `FIn.up` while players have priority -/
+theorem fcstep_up (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.up pl i) =
+      if pl == s.cc.c.ps.holder && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
+        { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
+                         { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } }
+      else s := by
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false]
+
+/-- 116.2b: a player without priority can't turn anything face up -/
+theorem up_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false)
+    (hp : pl ≠ s.cc.c.ps.holder) : fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
+  rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
+  have : (pl == s.cc.c.ps.holder) = false := by simpa using hp
+  simp [this]
+
+/-- 702.37e: only a permanent recorded face down can be turned face up -/
+theorem up_needs_down (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false)
+    (hn : s.cc.c.ps.s.g.down.any (·.1 == i) = false) : fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
+  rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
+  simp [upOK, hn]
+
+/-- 702.37e: only its controller turns it face up, and only on the battlefield -/
+theorem up_needs_control (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false)
+    (hn : ∀ o ∈ s.cc.c.ps.s.g.objs, o.p.id = i → onBf o = true → o.p.ctrl ≠ pl) :
+    fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
+  rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
+  have : s.cc.c.ps.s.g.objs.any (fun o => o.p.id == i && onBf o && o.p.ctrl == pl) = false := by
+    rw [List.any_eq_false]; intro o ho hc
+    simp only [Bool.and_eq_true, beq_iff_eq] at hc
+    exact hn o ho hc.1.1 hc.1.2 hc.2
+  simp [upOK, this]
+
+/-- 702.37e: no available (or unpaid) procedure, no turning face up -/
+theorem up_needs_procedure (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false)
+    (hm : R.mayUp s.cc.c.ps.s.g i = false) : fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
+  rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
+  simp [upOK, hm]
+
+end CR.FaceUpLoop

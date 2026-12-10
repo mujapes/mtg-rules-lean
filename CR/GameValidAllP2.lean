@@ -1,0 +1,389 @@
+import CR.GameValidStack
+import CR.GameLand
+import CR.DayNightPrev
+import CR.Divide
+import CR.Dig
+import CR.GameValidAllP1
+import CR.TrigMulti
+import CR.EnterTF
+-- part 2 of CR.GameValidAll (lines 282-550 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidAll
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- 505.1a (R22): every main phase after the first is postcombat: is the turn past its first main phase -/
+def pastMain1 : Step → Bool
+  | .untap | .upkeep | .draw | .main1 => false
+  | _ => true
+
+/-- 500.8/500.10a (R22): an added step or phase lies in the current turn (same turn number, same
+active player): an extra step "on another player's turn" or in another turn adds nothing -/
+def extraOK (cur q : TurnPos) : Bool := q.turn == cur.turn && q.active == cur.active
+
+/-- 505.1a (R22): an added main phase after the first one is a postcombat main phase -/
+def extraLabel (cur q : TurnPos) : TurnPos :=
+  if q.step = .main1 && pastMain1 cur.step then { q with step := .main2 } else q
+
+theorem extraLabel_active (cur q : TurnPos) : (extraLabel cur q).active = q.active := by
+  unfold extraLabel; split <;> rfl
+
+theorem extraLabel_turn (cur q : TurnPos) : (extraLabel cur q).turn = q.turn := by
+  unfold extraLabel; split <;> rfl
+
+/-- 500.9 (R26, GAPS 316): the added steps waiting to be taken next: the ones already queued
+(Game.xq) or, when none is queued, the steps effects added after the current one (Rules.extras, in
+order of creation) taken most recent first, each only if it lies in the current turn (500.10a) -/
+def xqueue (R : Rules) (fs : FS) : List TurnPos :=
+  (if fs.ps.s.g.xq.isEmpty then (R.extras fs.pos).reverse else fs.ps.s.g.xq).filter
+    (fun q => decide (q.active < R.table.n) && extraOK fs.pos q)
+
+/-- the next turn position and the added steps still queued after it -/
+def pnextQ (R : Rules) (attacked : Bool) (fs : FS) : TurnPos × List TurnPos :=
+  if fs.pos.step = .cleanup && fs.again then (fs.pos, fs.ps.s.g.xq) else
+  match xqueue R fs with
+  | q :: rest => (extraLabel fs.pos q, rest)
+  | [] =>
+  (match R.extra fs.pos with
+  | some q => if q.active < R.table.n ∧ extraOK fs.pos q = true then extraLabel fs.pos q else advanceG R.table.n fs.ps.s.g attacked fs.pos
+  | none => advanceG R.table.n fs.ps.s.g attacked fs.pos, [])
+
+/-- the next turn position (cleanup repeats if something happened, 514.3a) -/
+def pnext (R : Rules) (attacked : Bool) (fs : FS) : TurnPos := (pnextQ R attacked fs).1
+
+/-- the window state with the added-step queue written back -/
+def withXq (l : List TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l } }
+
+/-- 500.7 (R31): a new turn that is an extra turn uses it up: the entries before it (players who
+left) and it are removed -/
+def xtAfter (n : Nat) (p : TurnPos) (g : Game) : List Nat :=
+  if p.step = .untap ∧ (xtNext n g).isSome = true then (g.xturns.dropWhile (fun pl => !xtOK n g pl)).drop 1 else g.xturns
+
+def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xturns := xtAfter n p s.g } }
+
+/-- the added-step queue and the extra-turn list written back in one update (advStepX) -/
+def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active } }   -- R43: apl mirrors the active seat (702.161a)
+
+
+theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < R.table.n)
+    (hadv : (advanceG R.table.n fs.ps.s.g att fs.pos).active < R.table.n) : (pnext R att fs).active < R.table.n := by
+  unfold pnext pnextQ
+  split
+  · exact h
+  · split
+    · rename_i q rest hl
+      have hm : q ∈ xqueue R fs := by rw [hl]; simp
+      unfold xqueue at hm
+      have := (List.mem_filter.mp hm).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+      rw [extraLabel_active]; exact this.1
+    · dsimp only; split
+      · split
+        · rename_i hq; rw [extraLabel_active]; exact hq.1
+        · exact hadv
+      · exact hadv
+
+def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
+  let p := pnext R attacked fs
+  -- 500.9 (R26): the added steps still waiting stay recorded in the game
+  let s0 := withXqT (pnextQ R attacked fs).2 R.table.n p fs.ps.s
+  -- 500.11/614.10: a skipped step is passed as though it didn't exist: no turn-based actions,
+  -- no "at the beginning of" triggers, no priority
+  if R.skips p then
+    { pos := p, again := false,
+      ps := { s := s0, active := p.active, holder := p.active, passes := 0, stepDone := true } }
+  else
+  let s := entW R X p s0
+  let act := p.step = .cleanup && cleanupActs s
+  { pos := p, again := act,
+    ps := { s := s, active := p.active, holder := p.active,
+            passes := 0, stepDone := noPrio p.step && !act } }
+
+
+/-- 603.2d/603.2h on the loop (R26, GAPS 332): the abilities this batch triggers, once-each-turn ones whose
+action was taken this turn removed, then each extra-trigger effect in force adds its copies (TrigMulti) -/
+def trigNew (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool)
+    (pre g : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
+  TrigMulti.more (fx g) (TrigMulti.onceT once (tdoneG g) (collect abil pre g evs))
+
+theorem trigNew_sub (abil fx once pre g evs) (w : Waiting (Nat × Nat)) (h : w ∈ trigNew abil fx once pre g evs) :
+    w ∈ collect abil pre g evs :=
+  (List.mem_filter.mp (TrigMulti.more_sub _ _ w h)).1
+
+/-- 603.2h/603.2d: a triggered instance that is not "only once each turn" is kept (copies may be added) -/
+theorem trigNew_keeps (abil fx once pre g evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre g evs)
+    (ho : once w.ab = false) : w ∈ trigNew abil fx once pre g evs :=
+  TrigMulti.more_keeps _ _ w (TrigMulti.onceT_keeps _ _ _ w hw (.inl ho))
+
+/-- 603.2/603.3a: the events a move produced (outside SBA rounds, whose triggers the window collects
+itself) trigger abilities, and waiting delayed triggers (603.7); leaves-the-battlefield abilities
+look back to the state before the move -/
+def trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool) (pre : Game) (cc : CC) : CC :=
+  let n0 := pre.evs.length
+  -- R33 core pass (d): 708.9 reveal of face-down objects that left, 712.11a entering transformed (CR/EnterTF), before collection
+  let g := EnterTF.postMove cc.c.ps.s.g n0
+  -- 611.2b: a tied trigger sees this move's events only if its object was there before the move
+  -- (look-back as for leaving, 603.10a); it is over once the object is gone
+  -- 603.7a: delayed triggers this move created join, each with a fresh uid; they see only later events (born)
+  let s := cc.c.ps.s
+  let nd := numb s.dfresh g.dnew
+  let fs := s.dels.filter (DT.alive pre) ++ nd.filter (DT.alive g)
+  let nw := (trigNew abil fx once pre g (g.evs.drop n0)).filter (fun w => s.wif w.ab g) ++ multT fx once g (fs.flatMap (fun d => dfire d (devs g n0 d)))   -- R31: 603.2d/h for delayed triggers too; R36: 603.4 intervening if (WG.wif, GAPS 348)
+  let g' := { g with dnew := [], drefs := g.drefs ++ drefsOf fs (devs g n0) }
+  let ds' := (s.dels ++ nd).filter (fun d => dleft d (devs g n0 d) && DT.alive g d)
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { s with g := g', pend := s.pend ++ nw, dels := ds', dfresh := s.dfresh + g.dnew.length } } } }
+
+theorem trigC_pt (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl
+
+theorem trigC_ok (abil fx once pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (trigC abil fx once pre cc).c ∧ Valid₆ (trigC abil fx once pre cc).c.ps.s := by
+  refine ⟨⟨h.1, ⟨h.2.1.1, h.2.1.2.1, ?_⟩, h.2.2⟩, h6⟩
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact h.2.1.2.2 w hw
+  · rcases List.mem_append.mp hw with hw | hw
+    · exact collect_not_spell _ _ _ _ w (trigNew_sub _ _ _ _ _ _ w (List.mem_filter.mp hw).1)
+    · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp (multT_sub _ _ _ _ w hw)
+      exact dfire_not_spell d _ w hd
+
+/-- 115.10: the becomes-target event of stack entry x (controlled by ctl) for one chosen target -/
+def tgtEv (x : Nat × Nat) (ix ctl : Nat) : Tgt → Event
+  | .obj i => .target x.1 i ctl ix
+  | .pl p => .targetPl x.1 p ctl ix
+
+/-- 601.2c/602.2b: moves that put a spell or activated ability on the stack with its targets -/
+def putsTgt : CMove → Bool
+  | .t (.base (.cast _ _)) => true
+  | .t (.base (.act _ _ _ _)) => true
+  | _ => false
+
+/-- 115.10: when a cast or activation pushed x onto the stack, one becomes-target event per chosen
+target of x (tgt x), controlled by the player who cast/activated it (the priority holder, 117.1a);
+any other outcome emits nothing -/
+def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List Event :=
+  if putsTgt m then
+    match post.c.ps.s.stack with
+    | x :: rest => if rest = pre.c.ps.s.stack then
+        (if isSpell x then (tgt x).map (tgtEv x 0 pre.c.ps.holder) else match recOf post.c.ps.s x with
+          | some r => r.2.map (tgtEv x (r.1 + 1) pre.c.ps.holder)
+          | none => []) else []
+    | [] => []
+  else []
+
+/-- append events to the game (nothing else changes) -/
+def withEvs (cc : CC) (es : List Event) : CC :=
+  { cc with c := setGame { cc.c.ps.s.g with evs := cc.c.ps.s.g.evs ++ es } cc.c }
+
+theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
+  ⟨setGame_inv _ cc.c h rfl rfl rfl, v6_of_back cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
+/-- 603.3d: the targets chosen for the trigger w at log index i: its controller's choice input
+(WG.tch) if any, otherwise the default choice `tgt` -/
+def wch (tgt : (Nat × Nat) → List Tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) : List Tgt :=
+  match s.tch.find? (fun c => c.1 == i && c.2.1 == w.ctrl) with
+  | some c => c.2.2
+  | none => tgt w.ab
+
+/-- the choice function for that one trigger -/
+def wtg (tgt : (Nat × Nat) → List Tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) : (Nat × Nat) → List Tgt :=
+  fun y => if y = w.ab then wch tgt s i w else tgt y
+
+/-- the triggers logged since the last announcement, each with its offset j (log index ann + j,
+entry id efresh + j) -/
+def newW (s : WG) : List (Waiting (Nat × Nat) × Nat) := (s.plog.drop s.ann).zipIdx
+
+/-- 603.3d: a triggered ability's targets (the controller's choice `tgt`) checked by the loop's
+target rule as it is put on the stack, source = its object -/
+def trigOK (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (g : Game) (w : Waiting (Nat × Nat)) : Bool :=
+  (tgt w.ab).all (legalG legal g w.ab.1)
+
+/-- 603.3d + 115.10: the becomes-target events of triggered abilities put on the stack since the
+last announcement (plog after ann) whose targets are legal, each with its controller -/
+def annEvs (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List Event :=
+  (newW s).flatMap fun wj => if trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 then
+    (wch tgt s (s.ann + wj.2) wj.1).map (tgtEv wj.1.ab (s.efresh + wj.2 + 1) wj.1.ctrl) else []
+
+/-- 603.3d: the newly logged triggers whose targets are not legal: removed from the stack -/
+def annBad (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List (Nat × Nat) :=
+  ((newW s).filter fun wj => !trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 && !isSpell wj.1.ab && !isWard wj.1.ab).map (·.1.ab)
+
+/-- 603.3d: the records of the kept new triggers (entry id, key, chosen targets), in log order -/
+def annRecs (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) : List (Nat × (Nat × Nat) × List Tgt) :=
+  (newW s).filterMap fun wj => if trigOK (wtg tgt s (s.ann + wj.2) wj.1) legal s.g wj.1 && !isSpell wj.1.ab then
+    some (s.efresh + wj.2, wj.1.ab, wch tgt s (s.ann + wj.2) wj.1) else none
+
+def dropAll (st : List (Nat × Nat)) (bad : List (Nat × Nat)) : List (Nat × Nat) := bad.foldl List.erase st
+
+theorem dropAll_sub (bad : List (Nat × Nat)) : ∀ st y, y ∈ dropAll st bad → y ∈ st := by
+  induction bad with
+  | nil => intro st y h; exact h
+  | cons b bs ih => intro st y h; exact List.mem_of_mem_erase (ih _ y h)
+
+theorem dropAll_keep (bad : List (Nat × Nat)) (y : Nat × Nat) (hy : y ∉ bad) : ∀ st, y ∈ st → y ∈ dropAll st bad := by
+  induction bad with
+  | nil => intro st h; exact h
+  | cons b bs ih =>
+    intro st h
+    have hb : y ≠ b := fun e => hy (e ▸ List.mem_cons_self ..)
+    exact ih (fun m => hy (List.mem_cons_of_mem _ m)) _ ((List.mem_erase_of_ne hb).mpr h)
+
+/-- ward triggers (702.21a: they counter, they don't target) are never purged -/
+theorem ward_not_bad (tgt legal) (s : WG) (y : Nat × Nat) (hy : isWard y = true) : y ∉ annBad tgt legal s := by
+  intro hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
+  obtain ⟨w, ⟨_, _, hw⟩, e⟩ := hm; rw [e] at hw; rw [hw] at hy; cases hy
+
+/-- announce them: illegal ones leave the stack (603.3d), the events of the rest join the game,
+and everything logged is now announced -/
+def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc : CC) : CC :=
+  let c := withEvs cc (annEvs tgt legal cc.c.ps.s)
+  let st := dropAll c.c.ps.s.stack (annBad tgt legal cc.c.ps.s)
+  let rs := annRecs tgt legal cc.c.ps.s
+  -- older records are synced to the copies below the new triggers (those on top have no record yet)
+  let old := syncE (dropAll st (rs.map (·.2.1))) cc.c.ps.s.etg
+  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length, stack := st, etg := rs.reverse ++ old, efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
+
+theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by
+  have r := withEvs_ok cc (annEvs tgt legal cc.c.ps.s) h h6
+  have hnb : ∀ i, (i, 0) ∉ annBad tgt legal cc.c.ps.s := by
+    intro i hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
+    obtain ⟨w, ⟨_, ⟨_, hs⟩, _⟩, e⟩ := hm; rw [e] at hs; simp [isSpell] at hs
+  refine ⟨⟨r.1.1, ⟨fun y hy hs => r.1.2.1.1 y (dropAll_sub _ _ y hy) hs, r.1.2.1.2.1, r.1.2.1.2.2⟩, r.1.2.2⟩, ?_⟩
+  intro o ho hz
+  exact dropAll_keep _ _ (hnb _) _ (r.2 o ho hz)
+
+/-- one trigger round: collect what the events since `pre` triggered, then (117.5) SBAs and triggers -/
+def fcRound (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (pre cc : CC) : CC :=
+  (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc)
+
+theorem fcRound_ok (R ctr cpy dest tgt legal X ap) (pre cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (fcRound R ctr cpy dest tgt legal X ap pre cc).c ∧ Valid₆ (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s :=
+  have rt := trigC_ok R.abil R.tmore R.tonce pre.c.ps.s.g cc h h6
+  cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n ap)) _ rt.1 rt.2
+
+/-- 115.3 (R19): the target list cut into consecutive groups of the given sizes (one per instance
+of the word "target"); within each group no object or player is chosen twice. Targets past the
+listed groups are not constrained. -/
+def tgroupsOK : List Nat → List Tgt → Bool
+  | [], _ => true
+  | k :: ks, tg => decide (tg.take k).Nodup && tgroupsOK ks (tg.drop k)
+
+/-- 603.3d + 115.3 (R22): a controller's target choice for a logged trigger (log index c.1) obeys
+that trigger's "target" groups `gr` (Rules.trinst, by the trigger's key); unlogged indices pass -/
+def tchOK (gr : (Nat × Nat) → List Nat) (s : WG) (c : Nat × Nat × List Tgt) : Bool :=
+  match s.plog[c.1]? with
+  | some w => tgroupsOK (gr w.ab) c.2.2
+  | none => true
+
+/-- 603.3d (R22): at announcement, choices that break 115.3 are dropped (the trigger then takes the
+default choice, wch); nothing else changes -/
+def tchPrune (gr : (Nat × Nat) → List Nat) (cc : CC) : CC :=
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with tch := cc.c.ps.s.tch.filter (tchOK gr cc.c.ps.s) } } } }
+
+theorem tchPrune_ok (gr) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (tchPrune gr cc).c ∧ Valid₆ (tchPrune gr cc).c.ps.s := ⟨h, h6⟩
+
+/-- 603.3d: the triggered abilities the window just put on the stack announce their targets, and
+what that triggers (ward) is collected and put on the stack in a second round -/
+def fcAgain (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (cc : CC) : CC :=
+  fcRound R ctr cpy dest tgt legal X ap cc (annW tgt legal (tchPrune R.trinst cc))
+
+/-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
+def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
+  fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
+    (annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))))
+
+/-- THEOREM (117.5): after every accepted input no state-based action applies and no
+triggered ability is left waiting, so the player who now gets priority sees a settled game -/
+theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
+    Gm.applies (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g = false ∧
+    (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
+  game_window_ready R.abil R.table.n ap _
+
+/-- 603.3d + 115.10 + 117.5: announce and collect until nothing new is logged. Each round announces
+the triggered abilities logged since the last announcement (annW) and puts what those target events
+trigger (ward) on the stack (fcAgain), which may log new triggers in turn. The fuel only cuts a chain
+that never ends: a mandatory announce loop (each round logging new targeted triggers, 104.4b);
+`CR.AnnRun.annLoop_stable` shows extra fuel changes nothing once a round logs nothing new. -/
+def annLoop (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) : Nat → CC → CC
+  | 0, cc => cc
+  | k + 1, cc => if cc.c.ps.s.plog.length ≤ cc.c.ps.s.ann then cc
+      else annLoop R ctr cpy dest tgt legal X ap k (fcAgain R ctr cpy dest tgt legal X ap cc)
+
+/-- rounds allowed per input before an announce chain counts as a mandatory loop -/
+def annFuel : Nat := 1024
+
+/-- any property every announce round keeps holds after the loop -/
+theorem annLoop_ind (R ctr cpy dest tgt legal X ap) (P : CC → Prop)
+    (h : ∀ cc, P cc → P (fcAgain R ctr cpy dest tgt legal X ap cc)) :
+    ∀ (k : Nat) (cc : CC), P cc → P (annLoop R ctr cpy dest tgt legal X ap k cc)
+  | 0, _, hp => hp
+  | k + 1, cc, hp => by
+    unfold annLoop; split
+    · exact hp
+    · exact annLoop_ind R ctr cpy dest tgt legal X ap P h k _ (h cc hp)
+
+theorem fcAgain_ok (R ctr cpy dest tgt legal X ap) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (fcAgain R ctr cpy dest tgt legal X ap cc).c ∧ Valid₆ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s :=
+  have rp := tchPrune_ok R.trinst cc h h6
+  have ra := annW_ok tgt legal _ rp.1 rp.2
+  fcRound_ok R ctr cpy dest tgt legal X ap cc _ ra.1 ra.2
+
+/-- 117.5 on entering a step: if a player is about to get priority, SBAs and triggers first -/
+def settleC (R : Rules) (c : CS) : CS :=
+  if c.ps.stepDone then c else (TMove.check R.table.n c.ps.active).apply R c
+
+theorem settleC_ok (R : Rules) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (settleC R c) ∧ Valid₆ (settleC R c).ps.s := by
+  unfold settleC; split
+  · exact ⟨h, h6⟩
+  · exact tplayT_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+      [.check R.table.n c.ps.active] c h h6
+
+theorem settleC_prio (R : Rules) (c : CS) (h : PrioOK R.table.n c) : PrioOK R.table.n (settleC R c) := by
+  unfold settleC; split
+  · exact h
+  · exact h
+
+theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
+    Gm.applies (settleC R c).ps.s.g = false ∧ (settleC R c).ps.s.pend = [] := by
+  unfold settleC; rw [if_neg (by simp [hd])]
+  exact game_window_ready R.abil R.table.n c.ps.active _
+
+/-! ## 305 land drops in the whole flow -/
+
+theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone = .hand) (hmem : o0 ∈ s.g.objs) (hid0 : o0.p.id = o.p.id)
+    (h2 : Valid₂ s.g) (h4 : Valid₄ s) : Valid₄ { s with g := toBf s.g o } := by
+
+  intro x hx hs
+  obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
+  refine ⟨y, ?_, hid, hyz⟩
+  show y ∈ (toBf s.g o).objs
+  unfold toBf
+  apply survive _ _ _ _ hy
+  intro e
+  have hne : y ≠ o0 := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+  unfold Valid₂ at h2
+  exact hne (inj_of_nodup _ h2 y o0 hy hmem (e.trans hid0.symm))
+
+theorem toBf_valid5 (g : Game) (o : GO) (h5 : Valid₅ g) : Valid₅ (toBf g o) := by
+  intro x hx
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h5 x hx
+  · exact ⟨fun e => by simp at e, by simp⟩
+
+theorem toBf_tokens (g : Game) (o : GO) (ht : TokensOnBf g) : TokensOnBf (toBf g o) := by
+  intro x hx hxt
+  unfold toBf at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact ht x hx hxt
+  · exact .inl rfl
+
+end CR.GameValidAll

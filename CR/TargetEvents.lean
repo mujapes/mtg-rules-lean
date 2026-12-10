@@ -1,5 +1,6 @@
 import CR.KwColour
 import CR.GameValidAll
+import CR.PostMoveLoop
 /-!
 # 115.10 "becomes the target" events in the loop (601.2c, 602.2b, 702.21a)
 
@@ -128,7 +129,18 @@ theorem foldl_push_mem {τ : Type} (x : τ) : ∀ (l : List (Waiting τ)) (st : 
       · exact .inl (e ▸ List.mem_cons_self ..)
       · exact .inr ⟨v, hv, e⟩
 
-theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.pend) :
+/-- the window's SBA rounds keep the 603.3c legality data (R34) -/
+theorem sbaFix_wlegal (abil) (s : WG) : (sbaFix (wsys abil).toSBASys s).wlegal = s.wlegal := by
+  refine sbaFix_pres _ (fun t => t.wlegal = s.wlegal) ?_ s rfl
+  intro t ht
+  show (wstepL abil t).wlegal = s.wlegal
+  unfold wstepL; split
+  · unfold wstep; split <;> exact ht
+  · exact ht
+
+/-- the window puts every waiting ability that is not a modal trigger without a legal mode (603.3c, R34) -/
+theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw : w ∈ s.pend)
+    (hl : ∀ g, s.wlegal g w.ab = true) :
     w.ab ∈ (window (wsys abil) n a s).stack := by
   have h1 : w ∈ (sbaFix (wsys abil).toSBASys s).pend := by
     refine sbaFix_pres _ (fun s => w ∈ s.pend) ?_ s hw
@@ -137,10 +149,11 @@ theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw :
     unfold wstepL; split
     · exact wstep_keeps abil _ w hs
     · exact hs
-  show w.ab ∈ putAll n a (chosen _ (sbaFix (wsys abil).toSBASys s).pend) _
+  show w.ab ∈ putAll n a ((wsys abil).pend (sbaFix (wsys abil).toSBASys s)) _
   unfold putAll
   apply foldl_push_mem
-  exact .inr ⟨w, (apnap_perm n a _).mem_iff.mpr ((chosen_perm _ _).mem_iff.mpr h1), rfl⟩
+  refine .inr ⟨w, (apnap_perm n a _).mem_iff.mpr ((chosen_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨h1, ?_⟩)), rfl⟩
+  rw [sbaFix_wlegal]; exact hl _
 
 /-- what the check move does to the stack: the window on the game -/
 theorem check_stack (R ctr cpy dest tgt legal X) (n ap : Nat) (cc : CC) :
@@ -172,14 +185,14 @@ theorem sbaFix_log (abil) (s : WG) :
 
 /-- THEOREM (603.3d): the window logs exactly the waiting abilities it puts on the stack -/
 theorem window_logs (abil) (n a : Nat) (s : WG) :
-    (window (wsys abil) n a s).plog = s.plog ++ (sbaFix (wsys abil).toSBASys s).pend ∧
+    (window (wsys abil) n a s).plog = s.plog ++ (sbaFix (wsys abil).toSBASys s).pend.filter (fun w => (sbaFix (wsys abil).toSBASys s).wlegal (lay (sbaFix (wsys abil).toSBASys s).tyOf (sbaFix (wsys abil).toSBASys s).ty (sbaFix (wsys abil).toSBASys s).pt (sbaFix (wsys abil).toSBASys s).g) w.ab) ∧
     (window (wsys abil) n a s).ann = s.ann := by
   have := sbaFix_log abil s
-  show (sbaFix (wsys abil).toSBASys s).plog ++ (sbaFix (wsys abil).toSBASys s).pend = _ ∧ _ = _
+  show (sbaFix (wsys abil).toSBASys s).plog ++ _ = _ ∧ _ = _
   exact ⟨by rw [this.1], this.2⟩
 
 theorem fcAgain_keeps (R ctr cpy dest tgt legal X ap) (cc : CC) (y : Nat × Nat) (hy : y ∈ cc.c.ps.s.stack)
-    (hb : y ∉ annBad tgt legal cc.c.ps.s) :
+    (hb : y ∉ annBad tgt legal (tchPrune R.trinst cc).c.ps.s) :
     y ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack :=
   window_keeps R.abil _ _ _ y (dropAll_keep _ y hb _ hy)
 
@@ -195,8 +208,10 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     (hev : cc.c.ps.s.g.evs.length ≤ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.evs.length)
     (ht : Tgt.obj o.p.id ∈ (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).2)
     (ho : o ∈ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
-    (hc : cc.c.ps.holder ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g o) :
+    (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
+    (hk : k ∈ wardCosts (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g o)
+    (hwl : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
+    (hwi : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).1)) k) ∈
       (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.stack := by
   unfold fcAct
@@ -204,11 +219,12 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   unfold fcRound
   rw [check_stack]
   generalize m.apply R ctr cpy dest tgt legal X cc = c1 at *
-  apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩
+  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ (fun g => hwl g _)
   have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
-  simp only [trigC, annW, withEvs, setGame, List.mem_append]
-  refine .inr (.inl ?_)
+  simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
+  refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc hk⟩
+  refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]
   exact List.mem_append_right _ (List.mem_append_left _ he)
 
@@ -218,20 +234,33 @@ that target with its OWN entry id, and the ward trigger naming exactly that entr
 after the announcement round -/
 theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO) (k : Nat)
     (hl : (w, j) ∈ newW c3.c.ps.s)
-    (ht : Tgt.obj o.p.id ∈ wch tgt c3.c.ps.s (c3.c.ps.s.ann + j) w)
+    (ht : Tgt.obj o.p.id ∈ wch tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w)
     (ho : o ∈ c3.c.ps.s.g.objs) (hb : onBf o = true)
-    (hc : w.ctrl ≠ o.p.ctrl)
+    (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts c3.c.ps.s.g o)
-    (hok : trigOK (wtg tgt c3.c.ps.s (c3.c.ps.s.ann + j) w) legal c3.c.ps.s.g w = true) :
+    (hok : trigOK (wtg tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w) legal c3.c.ps.s.g w = true)
+    (hwl : ∀ g e, c3.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
+    (hwi : ∀ g e, c3.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap c3).c.ps.s.stack := by
-  have he := annEvs_obj tgt legal c3.c.ps.s w j hl o.p.id ht hok
+  have he := annEvs_obj tgt legal (tchPrune R.trinst c3).c.ps.s w j hl o.p.id ht hok
   unfold fcAgain fcRound
   rw [check_stack]
-  apply window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩
-  simp only [trigC, annW, withEvs, setGame, List.mem_append]
-  refine .inr (.inl ?_)
+  refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ (fun g => hwl g _)
+  simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
+  refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc hk⟩
+  refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.drop_left]; exact he
+
+/-- R33 (b): sacrifices only append events -/
+theorem sacSelf_evs (g : Game) (i : Nat) : g.evs.length ≤ (sacSelf g i true).evs.length := by
+  simp only [sacSelf]; split
+  · exact Nat.le_refl _
+  · simp only [dropCeased, moveBf]; split <;> simp
+
+theorem sacAll_evs : ∀ (l : List Nat) (g : Game), g.evs.length ≤ (sacAll g l).evs.length
+  | [], _ => Nat.le_refl _
+  | i :: l, g => Nat.le_trans (sacSelf_evs g i) (sacAll_evs l _)
 
 /-- casting only appends events -/
 theorem cast_evs (cost sorc mn) (c : CS) (pl i : Nat) :
@@ -252,11 +281,13 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
     (hs : ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
     (hsp : isSpell x = true) (ht : Tgt.obj o.p.id ∈ tgt x)
     (ho : o ∈ ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
-    (hc : cc.c.ps.holder ≠ o.p.ctrl)
-    (hk : k ∈ wardCosts ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g o) :
+    (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
+    (hk : k ∈ wardCosts ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g o)
+    (hwl : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
+    (hwi : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
   by
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (cast_evs _ _ _ cc.c pl i) (by simp [putTs, hsp, ht]) ho hb hc hk
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R cc.c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl cc.c _ (cast_evs _ _ _ cc.c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ cc.c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))) (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents

@@ -1,0 +1,191 @@
+import CR.FaceDown
+import CR.GameValidP3
+import CR.FDPiles
+/-!
+# 708.2-708.3 face-down permanents made by the loop's effects (R22, GAPS 315a)
+
+The effect language already has a bookkeeping constructor (`EffI.book f hf`, f touching no object,
+player or effect list). Turning a permanent face down only writes `Game.down`, so it is such an
+effect: `faceDownE i prof` turns permanent i face down with profile `prof`; `faceDown22 i` is the
+708.2a default (2/2, no keyword bits; no name, types, text or cost: the face-down record carries
+only the listed values). Run by the loop like any effect of a resolving spell or ability.
+
+* 708.2a  the default profile is 2/2 (run_base22), the face-down base replaces the printed one
+* 708.2b  a face-down permanent turned face down again: nothing happens (run_idem)
+* 708.3   no zone change, no event: same objects, same event list (run_objs, run_evs), so nothing
+          "enters" and no enters trigger is fed
+* 708.8   turning it face up again restores the game exactly (up_after_down)
+* 406.3   the record is keyed by object id in any zone (exileFD: exile, then face down on the new id)
+-/
+namespace CR.FaceDownLoop
+open CR CR.Gm CR.GameValid
+
+/-- 708.2a: the default face-down profile: 2/2, no abilities -/
+def prof22 : (Int × Int) × Nat := ((2, 2), 0)
+
+theorem turnDown_book (i : Nat) (prof : (Int × Int) × Nat) : BookOnly (fun g => turnDown g i prof) := by
+  intro g; dsimp only
+  unfold turnDown; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 708.2/708.4 (R22): the loop's effect "turn permanent i face down" with the listed profile -/
+def faceDownE (i : Nat) (prof : (Int × Int) × Nat) : EffI := .book (fun g => turnDown g i prof) (turnDown_book i prof)
+
+/-- 708.2a: with no listed characteristics -/
+def faceDown22 (i : Nat) : EffI := faceDownE i prof22
+
+theorem run_eq (g : Game) (i prof) : (faceDownE i prof).run g = turnDown g i prof := rfl
+
+theorem run_objs (g : Game) (i prof) : ((faceDownE i prof).run g).objs = g.objs := by
+  rw [run_eq]; unfold turnDown; split <;> rfl
+
+theorem run_evs (g : Game) (i prof) : ((faceDownE i prof).run g).evs = g.evs := by
+  rw [run_eq]; unfold turnDown; split <;> rfl
+
+theorem turnDown_new (g : Game) (i prof) (h : downOf g i = none) :
+    turnDown g i prof = { g with down := (i, prof) :: g.down } := by simp [turnDown, h]
+
+theorem run_down (g : Game) (i prof) (h : downOf g i = none) :
+    downOf ((faceDownE i prof).run g) i = some prof := by
+  rw [run_eq, turnDown_new g i prof h]; simp [downOf]
+
+theorem run_base22 (base : Nat → Int × Int) (g : Game) (i : Nat) (h : downOf g i = none) :
+    baseFD base ((faceDown22 i).run g) i = (2, 2) := by
+  rw [faceDown22, run_eq]; exact down_base base g i prof22 h
+
+theorem run_idem (g : Game) (i prof) (h : (downOf g i).isSome) : (faceDownE i prof).run g = g := by
+  rw [run_eq]; exact turnDown_idem g i prof prof h
+
+theorem up_after_down (g : Game) (i prof) (h : downOf g i = none) :
+    turnUp ((faceDownE i prof).run g) i = g := by
+  have hf : g.down.find? (·.1 == i) = none := by simpa [downOf] using h
+  have hfil : g.down.filter (·.1 != i) = g.down := List.filter_eq_self.mpr (fun x hx => by
+    have := List.find?_eq_none.mp hf x hx; simpa using this)
+  rw [run_eq, turnDown_new g i prof h]; simp only [turnUp, List.filter_cons]; simp [hfil]
+
+/-! ## 708.2a/701.58a profile keyword parameters (R27, GAPS 330a): Game.dkwp, read by Game.kwP6 -/
+
+/-- turn i face down with profile prof whose parameterised keywords are kps (cloak: ward {2});
+already face down: nothing (708.2b) -/
+def turnDownK (g : Game) (i : Nat) (prof : (Int × Int) × Nat) (kps : List (Nat × Nat)) : Game :=
+  if (downOf g i).isSome then g else { g with down := (i, prof) :: g.down, dkwp := (i, kps) :: g.dkwp }
+
+theorem turnDownK_book (i : Nat) (prof kps) : BookOnly (fun g => turnDownK g i prof kps) := by
+  intro g; dsimp only
+  unfold turnDownK; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+def faceDownKE (i : Nat) (prof : (Int × Int) × Nat) (kps : List (Nat × Nat)) : EffI :=
+  .book (fun g => turnDownK g i prof kps) (turnDownK_book i prof kps)
+
+theorem turnDownK_new (g : Game) (i prof kps) (h : downOf g i = none) :
+    turnDownK g i prof kps = { g with down := (i, prof) :: g.down, dkwp := (i, kps) :: g.dkwp } := by
+  simp [turnDownK, h]
+
+/-- the record: face down, with the profile and exactly the listed parameters -/
+theorem turnDownK_reads (g : Game) (i prof kps) (h : downOf g i = none) :
+    downOf (turnDownK g i prof kps) i = some prof ∧ downNow (turnDownK g i prof kps) i = true ∧
+    downKwp (turnDownK g i prof kps) i = kps := by
+  rw [turnDownK_new g i prof kps h]; simp [downOf, downNow, downKwp]
+
+/-- THEOREM (708.2a): a face-down object with no layer-6 effects has exactly its profile's
+keyword parameters: the printed ones (protection qualities, landwalk types, ward costs) are gone -/
+theorem kwP6_down (g : Game) (o : GO) (hd : downNow g o.p.id = true) (h : kwPEffsOf g o = []) :
+    kwP6 g o = downKwp g o.p.id := by
+  simp [kwP6, kwpBase, hd, h, chars_nil]
+
+/-- 708.8: once face up again (no layer-6 effects), the printed parameters are back -/
+theorem kwP6_up (g : Game) (o : GO) (h : kwPEffsOf (turnUp g o.p.id) o = []) :
+    kwP6 (turnUp g o.p.id) o = o.p.kwp := by
+  have hu : downNow (turnUp g o.p.id) o.p.id = false := by
+    simp [downNow, turnUp]
+  simp [kwP6, kwpBase, hu, h, chars_nil]
+
+/-- 406.3 (R22): exile card t face down: move it to exile, then turn the new object face down;
+R24 (GAPS 330b): only if the move made a new object (the object counter moved) -/
+def exileFD (t : Nat) (prof : (Int × Int) × Nat) : EffI :=
+  .bind (.move t .exile) (fun j => .look (fun g => if j < g.fresh then 1 else 0)
+    (fun b => if b = 1 then faceDownE j prof else .prims 0 []))
+
+theorem exileFD_run (g : Game) (t prof) (h : g.fresh < ((EffI.move t .exile).run g).fresh) :
+    (exileFD t prof).run g = turnDown ((EffI.move t .exile).run g) g.fresh prof := by
+  have e : (exileFD t prof).run g = ((fun b => if b = 1 then faceDownE g.fresh prof else EffI.prims 0 [])
+      (if g.fresh < ((EffI.move t .exile).run g).fresh then 1 else 0)).run ((EffI.move t .exile).run g) := rfl
+  rw [e, if_pos h]; rfl
+
+/-- nothing was exiled: nothing is turned face down -/
+theorem exileFD_none (g : Game) (t prof) (h : ¬ g.fresh < ((EffI.move t .exile).run g).fresh) :
+    (exileFD t prof).run g = (EffI.move t .exile).run g := by
+  have e : (exileFD t prof).run g = ((fun b => if b = 1 then faceDownE g.fresh prof else EffI.prims 0 [])
+      (if g.fresh < ((EffI.move t .exile).run g).fresh then 1 else 0)).run ((EffI.move t .exile).run g) := rfl
+  rw [e, if_neg h]; rfl
+
+/-- 406.3: the card exiled face down (the new object, id = the old fresh counter) is face down -/
+theorem exileFD_down (g : Game) (t prof) (hm : g.fresh < ((EffI.move t .exile).run g).fresh)
+    (h : downOf ((EffI.move t .exile).run g) g.fresh = none) :
+    downOf ((exileFD t prof).run g) g.fresh = some prof := by
+  rw [exileFD_run g t prof hm, turnDown_new _ _ _ h]; simp [downOf]
+
+/-! ## 406.4 piles on the loop (R26, GAPS 320): Game.dpile / Game.dlook, read by CR/FDPiles -/
+
+/-- 406.4: record card j's pile key (when, how) and who may look at it (406.3: the effect says) -/
+def pileG (j : Nat) (key : Nat × Nat) (lookers : List Nat) (g : Game) : Game :=
+  { g with dpile := (j, key.1, key.2) :: g.dpile, dlook := lookers.map (fun p => (p, j)) ++ g.dlook }
+
+theorem pileG_book (j key lookers) : BookOnly (pileG j key lookers) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 406.3/406.4: exile card t face down with profile prof into the pile `key`, lookers may look at it -/
+def exileFDP (t : Nat) (prof : (Int × Int) × Nat) (key : Nat × Nat) (lookers : List Nat) : EffI :=
+  .bind (.move t .exile) (fun j => .look (fun g => if j < g.fresh then 1 else 0)
+    (fun b => if b = 1 then .seq (faceDownE j prof) (.book (pileG j key lookers) (pileG_book j key lookers)) else .prims 0 []))
+
+/-- the face-down exiled cards of the game as FDPiles sees them: recorded with a pile key, still in
+exile and still face down -/
+def exPiles (g : Game) : List FDPiles.Card :=
+  g.dpile.filterMap fun e =>
+    if g.objs.any (fun o => o.p.id == e.1 && o.zone == .exile) && (downOf g e.1).isSome then some ⟨e.1, (e.2.1, e.2.2)⟩ else none
+
+/-- 406.3: may player pl look at face-down card i -/
+def mayLook (g : Game) (pl i : Nat) : Bool := g.dlook.any (· == (pl, i))
+
+theorem exileFDP_run (g : Game) (t prof key lookers) (h : g.fresh < ((EffI.move t .exile).run g).fresh) :
+    (exileFDP t prof key lookers).run g = pileG g.fresh key lookers (turnDown ((EffI.move t .exile).run g) g.fresh prof) := by
+  have e : (exileFDP t prof key lookers).run g = ((fun b => if b = 1 then EffI.seq (faceDownE g.fresh prof) (.book (pileG g.fresh key lookers) (pileG_book g.fresh key lookers)) else EffI.prims 0 [])
+      (if g.fresh < ((EffI.move t .exile).run g).fresh then 1 else 0)).run ((EffI.move t .exile).run g) := rfl
+  rw [e, if_pos h]; rfl
+
+/-- 406.4 on the loop: the card just exiled face down is in its pile (it is the new object) -/
+theorem exileFDP_in_pile (g : Game) (t prof key lookers) (h : g.fresh < ((EffI.move t .exile).run g).fresh)
+    (hz : ((EffI.move t .exile).run g).objs.any (fun o => o.p.id == g.fresh && o.zone == .exile) = true)
+    (hd : downOf ((EffI.move t .exile).run g) g.fresh = none) :
+    (⟨g.fresh, key⟩ : FDPiles.Card) ∈ FDPiles.pile (exPiles ((exileFDP t prof key lookers).run g)) key := by
+  rw [exileFDP_run g t prof key lookers h, turnDown_new _ _ _ hd]
+  simp [FDPiles.pile, exPiles, pileG, downOf, hz]
+
+/-- 406.3 on the loop: each named looker may look at the card, and nobody else gains permission -/
+theorem exileFDP_look (g : Game) (t prof key lookers) (h : g.fresh < ((EffI.move t .exile).run g).fresh) (pl : Nat) :
+    mayLook ((exileFDP t prof key lookers).run g) pl g.fresh = (lookers.any (· == pl) || mayLook ((EffI.move t .exile).run g) pl g.fresh) := by
+  rw [exileFDP_run g t prof key lookers h]
+  have hd : (turnDown ((EffI.move t .exile).run g) g.fresh prof).dlook = ((EffI.move t .exile).run g).dlook := by
+    unfold turnDown; split <;> rfl
+  simp only [mayLook, pileG, List.any_append, List.any_map, hd]
+  congr 1
+  induction lookers with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.any_cons, ih, Function.comp]
+    by_cases ha : a = pl
+    · simp [ha]
+    · have h1 : ((a, g.fresh) == (pl, g.fresh)) = false := by simp [ha]
+      have h2 : (a == pl) = false := by simp [ha]
+      rw [h1, h2]
+
+/-- 406.4 on the loop: a player who may not look at a face-down card can't name it (FDPiles) -/
+theorem loop_no_look (g : Game) (pl i rnd : Nat) (h : mayLook g pl i = false) :
+    FDPiles.choose (exPiles g) (mayLook g pl) rnd (.card i) = none :=
+  FDPiles.no_look_no_card _ _ rnd i h
+
+/-- 406.4 on the loop: choosing a pile gives one of its cards (random index) -/
+theorem loop_pile_member (g : Game) (pl rnd : Nat) (k : Nat × Nat) (c : FDPiles.Card)
+    (h : FDPiles.choose (exPiles g) (mayLook g pl) rnd (.pile k) = some c) : c ∈ exPiles g ∧ c.key = k :=
+  FDPiles.pile_member _ _ rnd k c h
+
+end CR.FaceDownLoop

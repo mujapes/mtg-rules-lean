@@ -16,7 +16,7 @@ open CR
 
 /-- 122.1b/613.1f: each keyword counter (bit k < 32 of kwc) is a layer-6 grant with its own timestamp -/
 def ctrEffs (ctrTs : Nat → Nat → Nat) (o : GO) : List (CEff Nat) :=
-  ((List.range 32).filter (fun k => o.p.kwc.testBit k)).map fun k => ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩
+  ((List.range 32).filter (fun k => o.p.kwc.testBit k)).map fun k => ⟨.ability, ctrTs o.p.id k, 0, 0, (· ||| 2 ^ k)⟩
 
 def kwOf (printed : Nat → Nat) (effs : List (Nat × CEff Nat)) (ctrTs : Nat → Nat → Nat) (o : GO) : Nat :=
   chars (printed o.p.id) (ctrEffs ctrTs o ++ desEff o ++ (effs.filter (·.1 == o.p.id)).map (·.2))
@@ -88,7 +88,7 @@ theorem loses_all_kw (printed effs ctrTs) (o : GO) (L : CEff Nat) (hL : L ∈ (e
 theorem counter_after_loss (printed effs ctrTs) (o : GO) (k : Nat) (hk : k < 32)
     (hc : o.p.kwc.testBit k = true)
     (hlast : ∀ e ∈ ctrEffs ctrTs o ++ desEff o ++ (effs.filter (·.1 == o.p.id)).map (·.2),
-      e ≠ ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩ → before ⟨.ability, ctrTs o.p.id k, 0, (· ||| 2 ^ k)⟩ e = false) :
+      e ≠ ⟨.ability, ctrTs o.p.id k, 0, 0, (· ||| 2 ^ k)⟩ → before ⟨.ability, ctrTs o.p.id k, 0, 0, (· ||| 2 ^ k)⟩ e = false) :
     (kwOf printed effs ctrTs o).testBit k = true := by
   apply last_prop _ _ _ (fun x => x.testBit k = true) _ (fun x => by simp [Nat.testBit_or, Nat.testBit_two_pow_self]) hlast
   apply List.mem_append_left; apply List.mem_append_left

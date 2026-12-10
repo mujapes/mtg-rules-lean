@@ -28,6 +28,8 @@ def Mana.total (m : Mana) : Nat := m.w + m.u + m.b + m.r + m.g + m.c
 structure Cost where
   colored : Mana          -- specific symbols ({C} counts as colorless-specific)
   generic : Nat
+  snowS : Nat := 0       -- 107.4h (R24): {S} symbols: paid with mana from snow sources (GameCast.payS); generic reductions do not touch it (totalCost)
+  phy : Mana := {}   -- 107.4f/702.150a (R42, GAPS 338 (4)): Phyrexian symbols by colour: each paid with one mana of its colour or 2 life (CR/KwCompleatedLoop.payPhy)
 
 /-- 601.2f: increases add generic, reductions remove generic but not below zero -/
 def totalCost (base : Cost) (incr reduce : Nat) : Cost :=
@@ -61,7 +63,7 @@ def pay (pool : Mana) (k : Cost) : Option Mana :=
      k.colored.g ≤ pool.g ∧ k.colored.c ≤ pool.c then
     let p : Mana := { w := pool.w - k.colored.w, u := pool.u - k.colored.u, b := pool.b - k.colored.b,
                       r := pool.r - k.colored.r, g := pool.g - k.colored.g, c := pool.c - k.colored.c }
-    if k.generic ≤ p.total then some (ofList (spend k.generic [p.c, p.w, p.u, p.b, p.r, p.g]))
+    if k.generic + k.snowS ≤ p.total then some (ofList (spend (k.generic + k.snowS) [p.c, p.w, p.u, p.b, p.r, p.g]))
     else none
   else none
 
@@ -73,7 +75,7 @@ def mayCast (sorcerySpeed mainPhase ownTurn stackEmpty : Bool) : Bool :=
 
 /-- 601.2h: paying spends exactly the total cost — no mana created or lost -/
 theorem pay_conserves (pool : Mana) (k : Cost) (p' : Mana) (h : pay pool k = some p') :
-    p'.total + k.colored.total + k.generic = pool.total := by
+    p'.total + k.colored.total + (k.generic + k.snowS) = pool.total := by
   unfold pay at h
   split at h
   · next hc =>
@@ -82,9 +84,9 @@ theorem pay_conserves (pool : Mana) (k : Cost) (p' : Mana) (h : pay pool k = som
     split at h
     · next hg =>
       simp only [Option.some.injEq] at h; subst h
-      have hs := spend_sum [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] k.generic (by simp [Mana.total] at hg; simp; omega)
-      generalize hl : spend k.generic _ = l at hs
-      have hlen := spend_len [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] k.generic
+      have hs := spend_sum [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] (k.generic + k.snowS) (by simp [Mana.total] at hg; simp; omega)
+      generalize hl : spend (k.generic + k.snowS) _ = l at hs
+      have hlen := spend_len [pool.c - k.colored.c, pool.w - k.colored.w, pool.u - k.colored.u, pool.b - k.colored.b, pool.r - k.colored.r, pool.g - k.colored.g] (k.generic + k.snowS)
       rw [hl] at hlen
       match l, hlen with
       | [c, w, u, b, r, g], _ => simp [ofList, Mana.total] at hs ⊢; omega
@@ -96,7 +98,7 @@ enough mana remains for the generic part -/
 theorem pay_iff (pool : Mana) (k : Cost) :
     (pay pool k).isSome = true ↔
       (k.colored.w ≤ pool.w ∧ k.colored.u ≤ pool.u ∧ k.colored.b ≤ pool.b ∧ k.colored.r ≤ pool.r ∧
-       k.colored.g ≤ pool.g ∧ k.colored.c ≤ pool.c) ∧ k.colored.total + k.generic ≤ pool.total := by
+       k.colored.g ≤ pool.g ∧ k.colored.c ≤ pool.c) ∧ k.colored.total + (k.generic + k.snowS) ≤ pool.total := by
   unfold pay
   constructor
   · intro h

@@ -1,0 +1,723 @@
+import CR.GameValidStack
+import CR.GameLand
+import CR.DayNightPrev
+import CR.Divide
+import CR.Dig
+import CR.GameValidAllP1
+import CR.GameValidAllP2
+import CR.GameValidAllP3
+import CR.KwCompleatedLoop
+import CR.CostReduce
+-- part 4 of CR.GameValidAll (lines 818-1110 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidAll
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- 601.2b: an alternative cost the card offers (at most one: it is a single choice), additional
+costs the card offers, each chosen at most once -/
+def costChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Bool :=
+  (match alt with | some j => decide (j < (R.alts nm).length) | none => true) &&
+  adds.all (fun j => decide (j < (R.adds nm).length)) && adds.Nodup
+
+/-- 601.2b (R30, GAPS 336 (2)): an alternative cost whose availability depends on the game (spectacle 702.137a
+"if an opponent lost life this turn", ...) is offered only when its condition holds now for the caster -/
+def altGate (R : Rules) (g : Game) (pl nm : Nat) : Option Nat → Bool
+  | none => true
+  | some j => R.altOK g pl nm j
+
+/-- 601.2d: a spell that divides an amount (Rules.divs, 0 = none) needs a legal division over its
+targets; one that doesn't divides nothing -/
+def divChoiceOK (R : Rules) (nm md : Nat) (tg : List Tgt) (dv : List Nat) : Bool :=
+  if R.divs nm md == 0 then dv.isEmpty else Divide.divOK (R.divs nm md) tg.length dv
+
+def costPlus (a b : Cost) : Cost :=
+  { colored := ⟨a.colored.w + b.colored.w, a.colored.u + b.colored.u, a.colored.b + b.colored.b,
+                a.colored.r + b.colored.r, a.colored.g + b.colored.g, a.colored.c + b.colored.c⟩,
+    generic := a.generic + b.generic }
+
+/-- 601.2f: the base (mana cost or the chosen alternative cost) plus every chosen additional cost -/
+def costA (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  fun n => if n = nm then
+      adds.foldl (fun c j => costPlus c ((R.adds nm).getD j { colored := {}, generic := 0 }))
+        (match alt with | some j => (R.alts nm).getD j (R.cost n) | none => R.cost n)
+    else R.cost n
+
+/-- 601.2f + 107.3: the total cost with X = x (each {X} adds x generic) -/
+def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
+  fun n => if n = nm then { R.cost n with generic := (R.cost n).generic + x * R.xs n } else R.cost n
+
+/-! ## 608.2g casting during a resolution: who casts, what it costs -/
+
+/-- the caster of a castC input: the player an effect lets cast object i now, else the priority holder -/
+def castPl (g : Game) (holder i : Nat) : Nat :=
+  match g.fcast.find? (fun f => f.2.1 == i) with
+  | some f => f.1
+  | none => holder
+
+def zeroCost : Cost := { colored := {}, generic := 0 }
+
+/-- 118.9 + 601.2f: "without paying its mana cost" is an alternative cost of nothing; additional
+costs chosen are still added (118.9d) -/
+def costFree (R : Rules) (nm : Nat) (adds : List Nat) : Nat → Cost :=
+  fun n => if n = nm then adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) zeroCost else R.cost n
+
+/-- the cost rule of a castC input: free cast (608.2g) or the normal total cost (601.2f) -/
+def costCast (R : Rules) (fr : Bool) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  if fr then costFree R nm adds else costA R nm alt adds
+
+/-- 118.9a: a free cast already uses its one alternative cost; 107.3b: X is 0 -/
+def freeChoiceOK (fr : Bool) (x : Nat) (alt : Option Nat) : Bool := !fr || (alt.isNone && x == 0)
+
+
+/-! ## 701.65a (R31, GAPS 324): casting under a lasting permission (Game.lcast) -/
+
+/-- the cost a lasting permission names for pl casting object i -/
+def lcOf (g : Game) (pl i : Nat) : Option Cost := (g.lcast.find? (fun f => f.1 == pl && f.2.1 == i)).map (·.2.2)
+
+/-- 701.65a/118.9: under a lasting permission the spell costs the permission's cost rather than its
+mana cost, plus the additional costs chosen (601.2f); a free cast now (608.2g) is not changed -/
+def costLast (R : Rules) (g : Game) (pl i nm : Nat) (fr : Bool) (adds : List Nat) (base : Nat → Cost) : Nat → Cost :=
+  match lcOf g pl i with
+  | some k => if fr then base else fun n => if n = nm then adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) k else base n
+  | none => base
+
+/-- 118.9a/107.3b: a cast under a free or lasting permission uses no other alternative cost, X = 0,
+and is not cast face down -/
+def frL (g : Game) (pl i : Nat) : Bool := freeFor g pl i || lastFor g pl i
+
+/-- 702.170d (R31): a lasting permission restricted to sorcery timing makes that spell's timing a
+sorcery's (main phase, empty stack, 307.1) for this cast -/
+def sorcL (g : Game) (pl i nm : Nat) (base : Nat → Bool) : Nat → Bool :=
+  fun n => if n = nm ∧ lastFor g pl i = true ∧ lastSorc g i = true then true else base n
+/-! ## 708.4 / 702.37c / 702.168c casting face down (R27, GAPS 315) -/
+
+/-- 702.37c/702.168c: a face-down spell costs {3} instead of its mana cost -/
+def fdCost : Cost := { colored := {}, generic := 3 }
+
+/-- the cost rule of a face-down cast: {3} plus the additional costs chosen (601.2f) -/
+def costFD (R : Rules) (nm : Nat) (adds : List Nat) : Nat → Cost :=
+  fun n => if n = nm then adds.foldl (fun c j => costPlus c ((R.adds nm).getD j zeroCost)) fdCost else R.cost n
+
+/-- the cost rule of a castC input with the face-down flag -/
+def costCastF (R : Rules) (fd fr : Bool) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  if fd then costFD R nm adds else costCast R fr nm alt adds
+
+/-- 708.4/702.37c: only a card with a face-down profile (morph, megamorph, disguise: card data) may
+be cast face down; paying {3} is itself the alternative way of casting (118.9a: no other
+alternative cost, not "without paying its mana cost"); 107.3b: no X -/
+def fdChoiceOK (R : Rules) (fd fr : Bool) (nm x : Nat) (alt : Option Nat) : Bool :=
+  !fd || ((R.fdProf nm).isSome && !fr && alt.isNone && x == 0)
+
+/-- 708.4: the spell (the next object, id g.fresh) is face down with the card's profile and its
+keyword parameters (Game.down, Game.dkwp) -/
+def fdMark (R : Rules) (nm : Nat) (g : Game) : Game :=
+  match R.fdProf nm with
+  | some prof => if g.down.any (·.1 == g.fresh) then g
+      else { g with down := (g.fresh, prof) :: g.down, dkwp := (g.fresh, R.fdKps nm) :: g.dkwp }
+  | none => g
+
+theorem fdMark_objs (R : Rules) (nm : Nat) (g : Game) : (fdMark R nm g).objs = g.objs ∧ (fdMark R nm g).fresh = g.fresh := by
+  unfold fdMark; split
+  · split <;> exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+
+theorem fdMark_ok (R : Rules) (nm : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (fdMark R nm c.ps.s.g) c) ∧ Valid₆ (setGame (fdMark R nm c.ps.s.g) c).ps.s := by
+  have e := fdMark_objs R nm c.ps.s.g
+  refine ⟨setGame_inv _ c h (congrArg (List.map _) e.1) e.2 (congrArg (List.map _) e.1), v6_of_back c.ps.s _ (keeps_of_map _ _ (congrArg (List.map _) e.1).symm) (fun x hx _ => hx) h6⟩
+
+/-- 601.2b (R30, GAPS 336): the alternative cost chosen for the spell about to get id g.fresh -/
+def altMark : Option Nat → Game → Game
+  | none, g => g
+  | some j, g => { g with altp := (g.fresh, j) :: g.altp }
+
+/-! ## 601.3 (R35, GAPS 344): casting a card from its owner's graveyard under its own permission -/
+
+/-- the graveyard card pl owns with id i, if its card data gives it a graveyard permission (Rules.gyc) -/
+def gyObj (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
+  match g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) with
+  | some o => if (R.gyc o.p.name).isSome then some o else none
+  | none => none
+
+/-- the cast uses the card's own graveyard permission: nothing else lets pl cast it (hand, free or
+lasting permission, an earlier row) and the card has one -/
+def gyUse (R : Rules) (g : Game) (pl i : Nat) : Bool := (findCast g pl i).isNone && (gyObj R g pl i).isSome
+
+/-- the board the cast is looked up and tried on: with the permission row [pl, i] (Game.ext 10) when it is used -/
+def gyP (R : Rules) (g : Game) (pl i : Nat) : Game :=
+  if gyUse R g pl i then { g with ext := fun t => if t = 10 then g.ext 10 ++ [[Int.ofNat pl, Int.ofNat i]] else g.ext t } else g
+
+/-- 601.3/118.9a: under the permission the spell is cast for the permission's alternative cost (none = its
+mana cost), and that cost is offered only there (a flashback cost is not a way to cast it from the hand) -/
+def gyChoiceOK (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Bool :=
+  if gyUse R g pl i then (match R.gyc nm with | some p => alt == p.1 | none => false)
+  else (match R.gyc nm with | some (some j, _) => alt != some j | _ => true)
+
+/-- what the cast records when it goes through: (caster, card id, exile it instead?) -/
+def gxOf (R : Rules) (g : Game) (pl i nm : Nat) : Option (Nat × Nat × Bool) :=
+  if gyUse R g pl i then some (pl, i, ((R.gyc nm).map (·.2)).getD false) else none
+
+/-- the marks: the permission row (Game.ext 10) and, for an "exile it instead" permission, the row
+[spell id] (Game.ext 11, the spell about to get id g.fresh) read by GameValidStack.exZ -/
+def gyMark : Option (Nat × Nat × Bool) → Game → Game
+  | none, g => g
+  | some (pl, i, ex), g => { g with ext := fun t => if t = 10 then g.ext 10 ++ [[Int.ofNat pl, Int.ofNat i]]
+      else if t = 11 ∧ ex = true then g.ext 11 ++ [[Int.ofNat g.fresh]] else g.ext t }
+
+theorem gyP_objs (R : Rules) (g : Game) (pl i : Nat) : (gyP R g pl i).objs = g.objs ∧ (gyP R g pl i).fresh = g.fresh := by
+  unfold gyP; split <;> exact ⟨rfl, rfl⟩
+
+theorem gyP_of_found (R : Rules) (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) : gyP R g pl i = g := by
+  unfold gyP gyUse; rw [h]; rfl
+
+theorem gyMark_objs (x : Option (Nat × Nat × Bool)) (g : Game) : (gyMark x g).objs = g.objs ∧ (gyMark x g).fresh = g.fresh := by
+  cases x with
+  | none => exact ⟨rfl, rfl⟩
+  | some p => exact ⟨rfl, rfl⟩
+
+/-- 601.2h (R30, GAPS 340): the total amount of mana a cost takes (colored, generic and {S} symbols) -/
+def costSpent (k : Cost) : Nat := k.colored.total + k.generic + k.snowS
+
+/-- 601.2h (R30): the amount spent on the spell about to get id g.fresh -/
+def spMark (sp : Nat) (g : Game) : Game := { g with spent := (g.fresh, sp) :: g.spent }
+
+/-- 601.2b (R30): the additional costs paid for the spell about to get id g.fresh -/
+def adMark (ad : List Nat) (g : Game) : Game := { g with addp := (g.fresh, ad) :: g.addp }
+
+/-- R36: add extension-store rows (tag, row) -/
+def cxMark (rows : List (Nat × List Int)) (g : Game) : Game :=
+  { g with ext := fun t => g.ext t ++ (rows.filter (·.1 == t)).map (·.2) }
+
+/-- the cast.s marks: face down (708.4), the alternative cost paid (601.2b), the mana spent (601.2h),
+R36: the card-data rows of the cast (Rules.castExt), keyed by the spell id g.fresh -/
+def castMark (R : Rules) (fd : Bool) (alt : Option Nat) (nm : Nat) (g : Game) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) : Game :=
+  cxMark (R.castExt nm alt g.fresh) <| adMark ad <| spMark sp (altMark alt (gyMark gx (if fd then fdMark R nm g else g)))
+
+theorem castMark_objs (R : Rules) (fd : Bool) (alt : Option Nat) (nm : Nat) (g : Game) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) :
+    (castMark R fd alt nm g sp ad gx).objs = g.objs ∧ (castMark R fd alt nm g sp ad gx).fresh = g.fresh := by
+  have e0 : (if fd then fdMark R nm g else g).objs = g.objs ∧ (if fd then fdMark R nm g else g).fresh = g.fresh := by
+    split
+    · exact fdMark_objs R nm g
+    · exact ⟨rfl, rfl⟩
+  have e1 := gyMark_objs gx (if fd then fdMark R nm g else g)
+  have e : (gyMark gx (if fd then fdMark R nm g else g)).objs = g.objs ∧ (gyMark gx (if fd then fdMark R nm g else g)).fresh = g.fresh :=
+    ⟨e1.1.trans e0.1, e1.2.trans e0.2⟩
+  unfold castMark cxMark spMark adMark; cases alt
+  · exact e
+  · exact e
+
+theorem castMark_shape (R : Rules) (fd : Bool) (alt : Option Nat) (nm : Nat) (g : Game) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) :
+    ∃ d k q t u x, castMark R fd alt nm g sp ad gx = { g with down := d, dkwp := k, altp := q, spent := t, addp := u, ext := x } := by
+  -- R36: the inner marks first (as before R36), then the card-data rows (cxMark) only touch ext
+  have hin : ∃ d k q t u x, (adMark ad <| spMark sp (altMark alt (gyMark gx (if fd then fdMark R nm g else g)))) =
+      { g with down := d, dkwp := k, altp := q, spent := t, addp := u, ext := x } := by
+    unfold spMark adMark
+    have e : ∃ d k, (if fd then fdMark R nm g else g) = { g with down := d, dkwp := k } := by
+      split
+      · unfold fdMark; split
+        · split
+          · exact ⟨g.down, g.dkwp, rfl⟩
+          · exact ⟨_, _, rfl⟩
+        · exact ⟨g.down, g.dkwp, rfl⟩
+      · exact ⟨g.down, g.dkwp, rfl⟩
+    obtain ⟨d, k, e⟩ := e
+    have e2 : ∃ x, gyMark gx (if fd then fdMark R nm g else g) = { g with down := d, dkwp := k, ext := x } := by
+      rw [e]; cases gx with
+      | none => exact ⟨g.ext, rfl⟩
+      | some p => obtain ⟨a, b, c⟩ := p; exact ⟨_, rfl⟩
+    obtain ⟨x, e2⟩ := e2
+    rw [e2]; cases alt
+    · exact ⟨d, k, g.altp, _, _, x, rfl⟩
+    · exact ⟨d, k, _, _, _, x, rfl⟩
+  obtain ⟨d, k, q, t, u, x, h⟩ := hin
+  refine ⟨d, k, q, t, u, fun s => x s ++ ((R.castExt nm alt g.fresh).filter (·.1 == s)).map (·.2), ?_⟩
+  show cxMark _ _ = _
+  rw [h]; rfl
+
+theorem castMark_ok (R : Rules) (fd : Bool) (alt : Option Nat) (nm : Nat) (c : CS) (sp : Nat) (ad : List Nat) (gx : Option (Nat × Nat × Bool)) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (castMark R fd alt nm c.ps.s.g sp ad gx) c) ∧ Valid₆ (setGame (castMark R fd alt nm c.ps.s.g sp ad gx) c).ps.s := by
+  have e := castMark_objs R fd alt nm c.ps.s.g sp ad gx
+  refine ⟨setGame_inv _ c h (congrArg (List.map _) e.1) e.2 (congrArg (List.map _) e.1), v6_of_back c.ps.s _ (keeps_of_map _ _ (congrArg (List.map _) e.1).symm) (fun x hx _ => hx) h6⟩
+
+/-- item 3 (R32): the generic cast cost part, paid as the cast goes through -/
+def xcMark (R : Rules) (nm : Nat) (g : Game) : Game := { g with objs := g.objs.map (R.xcast.h g nm) }
+
+theorem xcMark_idz (R : Rules) (nm : Nat) (g : Game) :
+    (xcMark R nm g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  simp only [xcMark, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, (R.xcast.hh g nm o).1, (R.xcast.hh g nm o).2.1]
+
+theorem xcMark_zt (R : Rules) (nm : Nat) (g : Game) : (xcMark R nm g).objs.map zt = g.objs.map zt := by
+  simp only [xcMark, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, zt, (R.xcast.hh g nm o).2.1, (R.xcast.hh g nm o).2.2.1]
+
+theorem xcMark_ok (R : Rules) (nm : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (xcMark R nm c.ps.s.g) c) ∧ Valid₆ (setGame (xcMark R nm c.ps.s.g) c).ps.s :=
+  ⟨setGame_inv _ c h (xcMark_idz R nm _) rfl (xcMark_zt R nm _),
+   v6_of_back c.ps.s _ (keeps_of_map _ _ (xcMark_idz R nm _).symm) (fun x hx _ => hx) h6⟩
+
+/-! ## 702.132a assist (R35, GAPS 340) -/
+
+/-- the helper the caster pl chose for the spell about to get id g.fresh and the generic amount the helper
+pays: the first row [spell id, caster, helper, amount] of Game.ext 12 for that spell (written by the
+caster's choice, a special-action input of a leaf module, CR/KwAssistLoop); only for a card with assist
+and a helper other than the caster -/
+def asOf (R : Rules) (g : Game) (pl nm : Nat) : Option (Nat × Nat) :=
+  if R.assist nm then
+    match (g.ext 12).find? (fun r => r.take 2 == [Int.ofNat g.fresh, Int.ofNat pl]) with
+    | some [_, _, h, a] => if h.toNat ≠ pl then some (h.toNat, a.toNat) else none
+    | _ => none
+  else none
+
+/-- the generic mana the helper pays (0 without a helper) -/
+def asAmt (R : Rules) (g : Game) (pl nm : Nat) : Nat := ((asOf R g pl nm).map (·.2)).getD 0
+
+/-- the generic cost the helper pays -/
+def asCost (n : Nat) : Cost := { zeroCost with generic := n }
+
+/-- the pools after the helper paid (unchanged without a helper or if the helper can't pay) -/
+def asPools (c : CS) : Option (Nat × Nat) → List Mana
+  | none => c.pools
+  | some (h, n) => match payS c h (asCost n) with
+    | some p => c.pools.set h p
+    | none => c.pools
+
+/-- 702.132a: before the caster pays, the helper pays up to the generic part of the total cost -/
+def asGo (c : CS) (a : Option (Nat × Nat)) : CS := { c with pools := asPools c a }
+
+/-- the helper's part is possible: no more than the generic mana of the total cost, and paid in full -/
+def asOK (c : CS) (total : Cost) : Option (Nat × Nat) → Bool
+  | none => true
+  | some (h, n) => decide (n ≤ total.generic) && (payS c h (asCost n)).isSome
+
+/-- the castC input state: marked face down, with the alternative cost paid, (R35) the graveyard
+permission used and the assist helper's payment made, only when the cast goes through (ok) -/
+def fdIn (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat := none) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) (asp : Option (Nat × Nat) := none) (ph : Nat × Nat := (0, 0)) : CS :=
+  if ok then setGame (phyG ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))) (asGo c asp) else c   -- 107.4f (R44): Phyrexian life paid + phyl mark
+/-- 107.4f (R44): paying Phyrexian life keeps every invariant (objects and the id counter untouched) -/
+theorem phyG_ok (pl n : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (phyG pl n c.ps.s.g) c) ∧ Valid₆ (setGame (phyG pl n c.ps.s.g) c).ps.s := by
+  have e := phyG_objs pl n c.ps.s.g
+  exact ⟨setGame_inv _ c h (congrArg (List.map _) e.1) e.2 (congrArg (List.map _) e.1), v6_of_back c.ps.s _ (keeps_of_map _ _ (congrArg (List.map _) e.1).symm) (fun x hx _ => hx) h6⟩
+
+theorem fdIn_objs (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat := none) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) (asp : Option (Nat × Nat) := none) (ph : Nat × Nat := (0, 0)) :
+    ∃ f : GO → GO, (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g.objs = c.ps.s.g.objs.map f ∧ Kept f ∧
+      (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g.fresh = c.ps.s.g.fresh := by
+  unfold fdIn; split
+  · have e := castMark_objs R fd alt nm c.ps.s.g sp ad gx
+    have p := phyG_objs ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))
+    refine ⟨R.xcast.h (castMark R fd alt nm c.ps.s.g sp ad gx) nm, ?_, R.xcast.hh _ nm, p.2.trans e.2⟩
+    show (phyG ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))).objs = _
+    rw [p.1]; show (castMark R fd alt nm c.ps.s.g sp ad gx).objs.map _ = _; rw [e.1]
+  · exact ⟨fun o => o, by simp, fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
+
+theorem fdIn_ok (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat) (sp : Nat) (ad : List Nat) (gx : Option (Nat × Nat × Bool)) (asp : Option (Nat × Nat)) (ph : Nat × Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (fdIn R fd ok nm c alt sp ad gx asp ph) ∧ Valid₆ (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s := by
+  unfold fdIn; split
+  · have l := castMark_ok R fd alt nm (asGo c asp) sp ad gx h h6
+    have l2 := xcMark_ok R nm (setGame (castMark R fd alt nm c.ps.s.g sp ad gx) (asGo c asp)) l.1 l.2
+    exact phyG_ok ph.1 ph.2 _ l2.1 l2.2
+  · exact ⟨h, h6⟩
+/-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
+def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat)
+    (dvs : List (Nat × List Nat) := []) : EffI :=
+  if k.2 = 0 then match chs.lookup k.1 with
+    | some c => match dvs.lookup k.1 with
+      | some d => if d.isEmpty then R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
+                  else R.effDv k c.1 c.2.1 ((kicks.lookup k.1).getD []) d
+      | none => R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
+    | none => R.eff k
+  else R.eff k
+
+/-- 601.2c: its targets are the ones chosen when it was cast -/
+def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt :=
+  if k.2 = 0 then match s.chs.lookup k.1 with
+    | some c => c.2.2
+    | none => tgt k
+  else tgt k
+
+/-- 502.2 with reword 58: the day/night check as a new turn begins. `pl` was the previous
+turn's active player and cast `n` spells in it. If it is neither day nor night, nothing; if
+that player has left the game, skip (reword 58); otherwise literal 502.2. On the first turn
+there is no previous turn and the check never runs (the loop only calls it when a turn ends). -/
+def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.DayNightPrev.DN :=
+  if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
+
+/-- 103.8a: in a two-player game the starting player skips the draw of their first turn (the
+draw step's draw is replaced by nothing on turn 1) -/
+def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
+  -- R34 (GAPS 341): the day/night as the next step begins (the value fcstep stores in FC.dn when it is the untap step)
+  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn }
+  if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
+
+/-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
+by the card data (with the loop context) -/
+def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
+  if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1 else R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs)
+
+def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
+/-- 601.2f (R27): cost reductions (k generic) apply last, to the total with X, never below zero -/
+def redC (k nm : Nat) (cost : Nat → Cost) : Nat → Cost := fun n => if n = nm then totalCost (cost n) 0 k else cost n
+
+def castR (s : FC) (R : Rules) (nm x : Nat) (k : Nat := 0) : Rules := { rulesC s R with cost := redC k nm (costX R nm x) }
+
+/-- 708.4/702.37c (R28, GAPS 333): a spell cast face down has no name, so the name-keyed 601.2f
+reductions of Rules.cred (e.g. affinity printed on the card) do not apply to it -/
+def credFD (R : Rules) (fd : Bool) (g : Game) (pl nm : Nat) : Nat := if fd then 0 else R.cred g pl nm
+
+theorem credFD_fd (R : Rules) (g : Game) (pl nm : Nat) : credFD R true g pl nm = 0 := rfl
+theorem credFD_up (R : Rules) (g : Game) (pl nm : Nat) : credFD R false g pl nm = R.cred g pl nm := rfl
+
+/-- R37 (GAPS 346 (c)): the reductions that depend on the alternative cost alt chosen for the cast (Rules.credA); none face down -/
+def credAF (R : Rules) (fd : Bool) (g : Game) (pl nm : Nat) (alt : Option Nat) : Nat := if fd then 0 else R.credA g pl nm alt
+/-- R83 (GAPS 361): the coloured 601.2f reduction (Rules.credC, a Cost) of card nm, none face down (708.4) -/
+def credCF (R : Rules) (fd : Bool) (g : Game) (pl nm : Nat) : Cost := if fd then { colored := {}, generic := 0 } else R.credC g pl nm
+
+/-- R83: reduce card nm's cost by the Cost r (118.7, Cost.redBy); other cards unchanged -/
+def redCC (r : Cost) (nm : Nat) (cost : Nat → Cost) : Nat → Cost := fun n => if n = nm then (cost n).redBy r else cost n
+
+theorem redBy_empty (k : Cost) : k.redBy { colored := {}, generic := 0 } = k := by
+  cases k with | mk c gen s p => cases c; simp [Cost.redBy, CostReduce.sub6, CostReduce.over6]
+
+/-- R83: with no coloured reduction the cost is the old one -/
+@[simp] theorem redCC_default (nm : Nat) (cost : Nat → Cost) : redCC { colored := {}, generic := 0 } nm cost = cost := by
+  funext n; unfold redCC; split <;> simp [redBy_empty]
+
+theorem credCF_fd (R : Rules) (g : Game) (pl nm : Nat) : credCF R true g pl nm = { colored := {}, generic := 0 } := rfl
+
+/-- 601.2a: a spell is cast when a card or copy moves to the stack from another zone -/
+def isCastEv : Event → Bool
+  | .zone _ _ fr .stack => fr != .stack
+  | _ => false
+
+def castCount (g : Game) : Nat := (g.evs.filter isCastEv).length
+
+/-- spells the active player `ap` cast with input `mv` (events it added) -/
+def newCasts (ap : Nat) (mv : Move) (g g' : Game) : Nat :=
+  match mv with
+  | .cast pl _ => if pl = ap then castCount g' - castCount g else 0
+  | _ => 0
+
+
+/-- 603.3b: pl's ordering choice; only abilities whose source pl controls are affected -/
+def setOrd (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat) := []) : Game :=
+  { g with tord := (fun k => match rk.lookup k with
+      | some r => if g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) then r else g.tord k
+      | none => g.tord k),
+           picks := fun q => if q.1 = pl then ((ch.lookup q.2).getD (g.picks q)) else g.picks q }   -- 608.2d: pl's picks for choices (own only)
+
+theorem ordC_ok (c : CS) (pl : Nat) (rk) (ch : List (Nat × Nat)) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (setOrd c.ps.s.g pl rk ch) c) ∧ Valid₆ (setGame (setOrd c.ps.s.g pl rk ch) c).ps.s :=
+  ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
+theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (concedeG c.ps.s.g pl) c) ∧ Valid₆ (setGame (concedeG c.ps.s.g pl) c).ps.s :=
+  ⟨setGame_inv _ c h rfl rfl rfl, v6_of_back c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
+theorem upC_ok (c : CS) (i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (upG c.ps.s.g i) c) ∧ Valid₆ (setGame (upG c.ps.s.g i) c).ps.s :=
+  ⟨setGame_inv _ c h (stampG_idz _ i) rfl (stampG_zt _ i), v6_of_back c.ps.s _ (keeps_of_map _ _ (stampG_idz _ i).symm) (fun x hx _ => hx) h6⟩
+
+/-- 606.3 (R26, GAPS 322): a loyalty ability of permanent src was already activated this turn
+(any of its loyalty abilities: once per turn per permanent) -/
+def loyUsed (R : Rules) (s : FC) (o : GO) (src : Nat) : Bool :=
+  s.acts.any fun e => e.1 == src && ((R.abG o (R.ab o.p.name))[e.2]?.any fun a => a.loy.isSome)
+
+/-- 602.5b: activating ability k of object src again would exceed its per-turn limit; 606.3: a
+loyalty ability of a permanent one of whose loyalty abilities was activated this turn -/
+def actBlocked (R : Rules) (s : FC) : Move → Bool
+  | .act _ src k _ =>
+    match findBf s.cc.c.ps.s.g src with
+    | some o => match (R.abG o (R.ab o.p.name))[k]? with
+      | some ab => (match ab.perTurn with
+        | some n => decide (n ≤ (s.acts.filter (· == (src, k))).length)
+        | none => false) || (ab.loy.isSome && loyUsed R s o src)
+      | none => false
+    | none => false
+  | _ => false
+
+/-- 602.2b -> 601.2c: an activation whose chosen targets (tgt) fail the loop's target rule, source
+= the ability's object, is illegal (727: nothing happens) -/
+def actTgtBad (legal : Game → Tgt → Bool) (tgt : (Nat × Nat) → List Tgt) (g : Game) : Move → Bool
+  | .act _ src k _ => !(tgt (src, 2 * k + 1)).all (legalG legal g src)
+  | _ => false
+
+/-- 602.2b -> 115.3 (R20): an activation whose chosen targets name one object or player twice for
+one instance of the word "target" (groups Rules.atinst of the source's card, ability k) -/
+def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
+  | .act _ src k _ =>
+    match findBf g src with
+    | some o => !tgroupsOK (R.atinst o.p.name k) (tgt (src, 2 * k + 1))
+    | none => false
+  | _ => false
+
+/-- 602.2b -> 601.2c: the targets an activation input chose (tg), else the default choice -/
+def actTg (tgt : (Nat × Nat) → List Tgt) (tg : Option (List Tgt)) : (Nat × Nat) → List Tgt :=
+  match tg with
+  | some ts => fun _ => ts
+  | none => tgt
+
+/-- 113.7a/601.2c: an activation's record (fresh entry id, its stack key, its targets) goes in
+before the move; if nothing was put, the next sync drops it (it is the newest of its key) -/
+def preAct (s : FC) (ts : (Nat × Nat) → List Tgt) : Move → FC
+  | .act _ src k _ =>
+    let w := s.cc.c.ps.s
+    { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { w with
+        etg := (w.efresh, (src, 2 * k + 1), ts (src, 2 * k + 1)) :: syncE w.stack w.etg, efresh := w.efresh + 1 } } } } }
+  | _ => s
+
+/-- 603.3d: record pl's target choices for their own future triggers (log index not yet reached) -/
+def setTch (c : CS) (pl : Nat) (tc : List (Nat × List Tgt)) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with tch :=
+      (tc.filter (fun x => c.ps.s.plog.length ≤ x.1)).map (fun x => (x.1, pl, x.2)) ++ c.ps.s.tch } } }
+
+/-- R57 (702.190b, 508.4): the ext 23 row [spell id, kind, target] for an attacking creature returned
+as the cast's cost part (Rules.xret), its defender read from the combat record before the cast -/
+def snkRow (dfd : Nat → ATgt) (sp a : Nat) : List Int :=
+  match dfd a with
+  | .pl n => [Int.ofNat sp, 0, Int.ofNat n] | .pw n => [Int.ofNat sp, 1, Int.ofNat n] | .battle n => [Int.ofNat sp, 2, Int.ofNat n]
+
+/-- the rows written at cast for spell sp: one per attacking creature returned by the cast's
+Rules.xret cost part, tagged 23 -/
+def snkRows (s : FC) (R : Rules) (sp : Nat) : List (Nat × List Int) :=
+  ((R.xret s.cc.c.ps.s.g sp).filter s.cc.atk.contains).map (fun a => (23, snkRow s.cc.dfd sp a))
+
+/-- the cast's card-data rows (Rules.castExt, written by castMark only when the cast goes through)
+plus the defender rows read from the combat record of the state before the cast -/
+def snkR (s : FC) (R : Rules) : Rules :=
+  { R with castExt := fun nm alt sp => R.castExt nm alt sp ++ snkRows s R sp }
+
+
+/-- record an activation that happened (the stack grew) -/
+def recAct (s r : FC) : Move → List (Nat × Nat)
+  | .act _ src k _ => if s.cc.c.ps.s.stack.length < r.cc.c.ps.s.stack.length then (src, k) :: s.acts else s.acts
+  | _ => s.acts
+
+def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
+    (s : FC) (i : FIn) : FC :=
+  let ap := s.pos.active
+  let dp := (ap + 1) % R.table.n
+  let cm := fun (m : CMove) => { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap m s.cc }
+  if s.cc.c.ps.stepDone then
+    if holdC R s then discStep R ctr cpy dest tgt legal X s i else
+    let f := advStepX R (skipX R s X) a (fsOf s)
+    -- 506.1: a new combat starts with no attackers, blocks or damage steps; 506.4/508.4: outside the
+    -- combat steps nothing is attacking (joins made there are used up, never carried into combat)
+    let cc0 := if f.pos.step = .attackers || f.pos.step = .blockers || f.pos.step = .damage || f.pos.step = .endCombat then s.cc
+      else { c := s.cc.c, prot := s.cc.prot, joined := s.cc.c.ps.s.g.joinAtk.length }
+    { pos := f.pos, again := f.again, cc := prune { cc0 with c := settleC R { s.cc.c with ps := f.ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } },
+      casts := if f.pos.step = .untap then 0 else s.casts,
+      acts := if f.pos.step = .untap then [] else s.acts,
+      dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
+      turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the untap TBA)
+  else match i with
+    | .m mv tg =>
+      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv then s else                                                -- 602.5b
+      let s1 := preAct s (actTg (tgtC s tgt) tg) mv
+      let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
+    | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
+    | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
+    | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
+    | .land i =>                                                                      -- 305.1
+      if mayLandF R s i then
+        { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                         { s.cc with c := landC R s.cc.c ap i } }   -- landC counts it (Game.tlands)
+      else s
+    | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
+    | .discard _ => s                                                               -- only in cleanup (514.1)
+    | .concede pl =>                                                                  -- 104.3a
+      { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                       { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } }
+    | .order pl rk tc ch =>                                                          -- 603.3b, 603.3d, 608.2d
+      { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                       { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc } }
+    | .castC i md x tg alt adds dv fd =>                                             -- 601.2, 608.2g, 708.4
+      match findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i with   -- 601.3 (R35): or from the graveyard by its own permission
+      | none => s
+      | some o =>
+        if gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
+            freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
+            !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
+            fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
+            altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt then   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
+          let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name R.sorc }   -- 701.65a, 702.170d (R31)
+          let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
+          let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
+          let R := { R with cost := redCC (credCF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) o.p.name R.cost }   -- R83 (GAPS 361): coloured 601.2f reductions (convoke colour, 702.51a) by 118.7; default: unchanged (redCC_default)
+          let k := credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name   -- 601.2f reductions (R27), none face down (708.4, R28); 702.132a the assist helper's part (R35)
+          let ok := phyOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
+            (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
+          { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (snkR s R) fd ok o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
+                   chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
+                   kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
+                   dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
+                   casts := if ok && castPl s.cc.c.ps.s.g s.cc.c.ps.holder i == ap then s.casts + 1 else s.casts }
+        else s
+    | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
+    | .up pl i =>                                                                     -- 116.2b, 708.8
+      if pl == s.cc.c.ps.holder && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
+        { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                         { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } }
+      else s
+    | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
+      match saFind R s.cc.c.ps.s.g pl i k with
+      | some oa =>
+        if pl == s.cc.c.ps.holder && pl == ap && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty)) &&
+            (payS s.cc.c pl oa.2.1).isSome then
+          { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                           { s.cc with c := setGame (saG s.cc.c.ps.s.g i oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } }
+        else s
+      | none => s
+    | .sa pl k =>                                                                     -- 116.2 generic special action (item 0)
+      if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl then
+        { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+                         { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
+      else s
+
+def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (fcstep R ctr cpy dest tgt legal X a) s
+
+def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
+
+/-- one accepted combat/board move keeps FCOK (shared by every move branch of fcstep) -/
+theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R' : Rules) tg' (m : CMove) :
+    FCOK { s1 with cc := fcAct R' ctr cpy dest tg' legal X ap m s1.cc } :=
+  have r := cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
+  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (m.apply R' ctr cpy dest tg' legal X s1.cc)) r.1 r.2
+  have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
+  have ra := annW_ok tg' legal _ rp.1 rp.2
+  have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap s1.cc _ ra.1 ra.2
+  have rp2 := tchPrune_ok R'.trinst _ r2.1 r2.2
+  have ra2 := annW_ok tg' legal _ rp2.1 rp2.2
+  have r3 := fcRound_ok R' ctr cpy dest tg' legal X ap _ _ ra2.1 ra2.2
+  ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
+
+/-- the same from any combat state whose game state is valid (R27: castC hands fcAct a state
+marked face down, fdIn) -/
+theorem fcAct_ok2 (ctr cpy dest legal X) (ap : Nat) (R' : Rules) tg' (m : CMove) (cc : CC) (s2 : FC)
+    (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) : FCOK s2 :=
+  have r := cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
+  have rw := withEvs_ok _ (tgtEvs tg' m cc (m.apply R' ctr cpy dest tg' legal X cc)) r.1 r.2
+  have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
+  have ra := annW_ok tg' legal _ rp.1 rp.2
+  have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap cc _ ra.1 ra.2
+  have rp2 := tchPrune_ok R'.trinst _ r2.1 r2.2
+  have ra2 := annW_ok tg' legal _ rp2.1 rp2.2
+  have r3 := fcRound_ok R' ctr cpy dest tg' legal X ap _ _ ra2.1 ra2.2
+  have hf : FCOK { s2 with cc := fcAct R' ctr cpy dest tg' legal X ap m cc } := ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
+  by unfold FCOK; rw [he]; exact hf
+
+/-- fcstep_ok, step-advance half (split off R16: the whole tree went over 8M heartbeats) -/
+theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
+    (hd : s.cc.c.ps.stepDone = true) : FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
+  unfold fcstep; dsimp only
+  rw [if_pos hd]
+  split
+  · exact discStep_ok R ctr cpy dest tgt legal X s i h
+  · have hq := setGame_inv { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active } s.cc.c h.1 rfl rfl rfl
+    have hv : Valid₆ (setGame { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active } s.cc.c).ps.s :=
+      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h.2.1
+    have e := entW_ok R (skipX R s X)
+      (pnext R a (fsOf s)) (setGame { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active } s.cc.c) hq hv
+    have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
+        Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
+      unfold advStepX; dsimp only
+      by_cases hk : R.skips (pnext R a (fsOf s)) = true
+      · simp only [hk, ite_true]; exact ⟨hq, hv⟩
+      · simp only [hk]; exact e
+    have e2 := settleC_ok R _ e'.1 e'.2
+    exact ⟨e2.1, e2.2, prune_ok _⟩
+
+/-- item 0 (R32): the generic special-action input on its own (keeps fcstep_ok_in under the heartbeat limit) -/
+theorem fcstep_ok_gsa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (h : FCOK s)
+    (hd : ¬ s.cc.c.ps.stepDone = true) : FCOK (fcstep R ctr cpy dest tgt legal X a s (.sa pl k)) := by
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
+  split
+  · have l := sactC_ok (R.sa k) pl s.cc.c h.1 h.2.1
+    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } l.1 l.2
+    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  · exact h
+
+/-- fcstep_ok for the exile-from-hand special action (R34: split out of fcstep_ok_in, slowcheck) -/
+theorem fcstep_ok_esa (R ctr cpy dest tgt legal X a) (s : FC) (pl j k : Nat) (h : FCOK s)
+    (hd : ¬ s.cc.c.ps.stepDone = true) : FCOK (fcstep R ctr cpy dest tgt legal X a s (.exileSA pl j k)) := by
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
+  split
+  · rename_i oa _
+    split
+    · have l := saC_ok (saPaid s.cc.c pl oa.2.1) j oa.1.owner oa.2 h.1 h.2.1
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (saG s.cc.c.ps.s.g j oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } l.1 l.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    · exact h
+  · exact h
+
+/-- fcstep_ok, player-input half -/
+theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)
+    (hd : ¬ s.cc.c.ps.stepDone = true) : FCOK (fcstep R ctr cpy dest tgt legal X a s i) := by
+  by_cases hi : ∃ pl k, i = .sa pl k
+  · obtain ⟨pl, k, rfl⟩ := hi; exact fcstep_ok_gsa R ctr cpy dest tgt legal X a s pl k h hd
+  by_cases hi2 : ∃ pl j k, i = .exileSA pl j k
+  · obtain ⟨pl, j, k, rfl⟩ := hi2; exact fcstep_ok_esa R ctr cpy dest tgt legal X a s pl j k h hd
+  have hcm := fcAct_fcok ctr cpy dest legal X s.pos.active s h
+  unfold fcstep; dsimp only
+  rw [if_neg hd]
+  split
+  · split
+    · exact h
+    · rename_i mv tg _
+      have h1 : FCOK (preAct s (actTg (tgtC s tgt) tg) mv) := by
+        unfold preAct; split
+        · exact ⟨h.1, h.2.1, h.2.2⟩
+        · exact h
+      exact fcAct_fcok ctr cpy dest legal X s.pos.active _ h1 _ _ _
+  · split; exact hcm _ _ _; exact h
+  · split; exact hcm _ _ _; exact h
+  · split; exact hcm _ _ _; exact h
+  · rename_i j
+    split
+    · have l := landC_ok R s.cc.c s.pos.active j h.1 h.2.1
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := landC R s.cc.c s.pos.active j } l.1 l.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    · exact h
+  · split; exact hcm _ _ _; exact h
+  · exact h
+  · rename_i pl
+    have l := concedeC_ok s.cc.c pl h.1 h.2.1
+    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c } l.1 l.2
+    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  · rename_i pl rk tc ch
+    have l := ordC_ok s.cc.c pl rk ch h.1 h.2.1
+    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      { s.cc with c := setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc } l.1 l.2
+    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+  · split
+    · exact h
+    · split
+      · rename_i o _ _
+        exact fcAct_ok2 ctr cpy dest legal X _ _ _ _ _ _ rfl (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).1 (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).2
+      · exact h
+  · exact hcm _ _ _
+  · rename_i pl j
+    split
+    · have l := upC_ok (upPaid R s.cc.c pl j) j h.1 h.2.1
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (upG s.cc.c.ps.s.g j) (upPaid R s.cc.c pl j) } l.1 l.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    · exact h
+  · exfalso; exact hi2 ⟨_, _, _, rfl⟩
+  · exfalso; exact hi ⟨_, _, rfl⟩
+
+theorem fcstep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s) :
+    FCOK (fcstep R ctr cpy dest tgt legal X a s i) :=
+  if hd : s.cc.c.ps.stepDone = true then fcstep_ok_done R ctr cpy dest tgt legal X a s i h hd
+  else fcstep_ok_in R ctr cpy dest tgt legal X a s i h hd
+
+end CR.GameValidAll

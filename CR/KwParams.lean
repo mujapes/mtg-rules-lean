@@ -33,7 +33,7 @@ def kwPOf (g : Game) (s : Nat) : List KP :=
 
 def grantKE (g : Game) (o s ts : Nat) (d : DDur) (k : Nat) : KE :=
   let vs := variants k (kwPOf g s)
-  ⟨o, ⟨.ability, ts, 0, fun x => if vs = [] then x else x ||| 2 ^ k⟩, d, g.cleanups, grantP vs⟩
+  ⟨o, ⟨.ability, ts, 0, 0, fun x => if vs = [] then x else x ||| 2 ^ k⟩, d, g.cleanups, grantP vs⟩
 
 /-- 702.1c: o has every variant of keyword k that s has (timestamp ts, duration d) -/
 def grantFrom (o s ts : Nat) (d : DDur) (k : Nat) : EffI :=
@@ -89,7 +89,7 @@ theorem loseAll_clears (o ts : Nat) (d : DDur) (g : Game) :
   ⟨_, loseAll_adds o ts d g, rfl, fun _ => rfl, fun _ => rfl⟩
 
 /-- with no layer-6 effects on o, its instances are the stored (printed/copied) ones -/
-theorem kwP6_base (g : Game) (o : GO) (h : kwPEffsOf g o = []) : kwP6 g o = o.p.kwp := by
-  simp [kwP6, h, chars_nil]
+theorem kwP6_base (g : Game) (o : GO) (hu : downNow g o.p.id = false) (h : kwPEffsOf g o = []) : kwP6 g o = o.p.kwp := by
+  simp [kwP6, kwpBase, hu, h, chars_nil]
 
 end CR.KwParams

@@ -1,4 +1,5 @@
 import CR.GameValid
+import CR.LibGFrame
 /-!
 # 400.11: outside the game (GAPS 284, 125)
 
@@ -70,37 +71,32 @@ def BringsIn : EffI → Prop
   | .bind e k => BringsIn e ∨ ∃ n, BringsIn (k n)
   | .seq a b => BringsIn a ∨ BringsIn b
   | .choose _ _ _ _ _ _ o => ∃ i, BringsIn (o i)
+  | .look r k => ∃ i, BringsIn (k i)
   | _ => False
 
-theorem prim_out (src : Nat) (g : Game) (p : Prim) : (prim src g p).outside = g.outside := by
-  cases p <;> simp only [prim] <;> (try split) <;> first | rfl | simp
+theorem prim_out (src : Nat) (g : Game) (p : Prim) : (prim src g p).outside = g.outside :=
+  (Lib.prim_gkeeps src g p).outside
 
-theorem runPrims_out (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).outside = g.outside
-  | [], _ => rfl
-  | p :: ps, g => by
-      show (runPrims src (prim src g p) ps).outside = _
-      rw [runPrims_out src ps, prim_out]
+theorem runPrims_out (src : Nat) : ∀ (ps : List Prim) (g : Game), (runPrims src g ps).outside = g.outside :=
+  fun ps g => (Lib.runPrims_gkeeps src ps g).outside
 
-theorem moveBf_out (g : Game) (t : Nat) (z : Zone) : (moveBf g t z).outside = g.outside := by
-  unfold moveBf; split <;> rfl
+theorem moveBf_out (g : Game) (t : Nat) (z : Zone) : (moveBf g t z).outside = g.outside :=
+  (Lib.moveBf_gkeeps g t z).outside
 
-theorem moveFirst_out (q : GO → Bool) (z : Zone) (g : Game) : (moveFirst q z g).outside = g.outside := by
-  unfold moveFirst; split <;> rfl
+theorem moveFirst_out (q : GO → Bool) (z : Zone) (g : Game) : (moveFirst q z g).outside = g.outside :=
+  (Lib.moveFirst_gkeeps q z g).outside
 
-theorem setTap_out (g : Game) (t : Nat) (on : Bool) : (setTap g t on).outside = g.outside := by
-  unfold setTap; split
-  · rfl
-  · split <;> rfl
+theorem setTap_out (g : Game) (t : Nat) (on : Bool) : (setTap g t on).outside = g.outside :=
+  (Lib.setTap_gkeeps g t on).outside
 
-theorem attachG_out (g : Game) (a t : Nat) : (attachG g a t).outside = g.outside := by
-  rcases attachG_cases g a t with e | e <;> rw [e] <;> rfl
+theorem attachG_out (g : Game) (a t : Nat) : (attachG g a t).outside = g.outside :=
+  (Lib.attachG_gkeeps g a t).outside
 
-theorem attachPG_out (g : Game) (a q : Nat) : (attachPG g a q).outside = g.outside := by
-  rcases attachPG_cases g a q with e | e <;> rw [e] <;> rfl
+theorem attachPG_out (g : Game) (a q : Nat) : (attachPG g a q).outside = g.outside :=
+  (Lib.attachPG_gkeeps g a q).outside
 
-theorem putOnto_out (g : Game) (t h : Nat) : (putOnto g t h).outside = g.outside := by
-  rcases putOnto_cases g t h with e | e | e <;> rw [e]
-  all_goals first | rfl | exact moveFirst_out _ _ _ | (rw [attachG_out]; exact moveFirst_out _ _ _)
+theorem putOnto_out (g : Game) (t h : Nat) : (putOnto g t h).outside = g.outside :=
+  (Lib.putOnto_gkeeps g t h).outside
 
 theorem bringOut_sub (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bringOut g pl q z).outside.Sublist g.outside := by
   rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, hr, e⟩ <;> rw [e]
@@ -112,8 +108,10 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .prims src ps, g, _ => runPrims_out src ps g
   | .leave t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveBf_out _ _ _
   | .token p, g, _ => rfl
-  | .first q z, g, _ => by simp only [EffI.run]; split; rfl; exact moveFirst_out _ _ _
-  | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveFirst_out _ _ _
+  | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
+  | .emblem _, g, _ => rfl
+  | .first q z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
+  | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .tap t on, g, _ => setTap_out g t on
   | .control t pl, g, _ => rfl
   | .animate t, g, _ => rfl
@@ -121,7 +119,13 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .fromOut _ _ _, g, h => absurd trivial h
   | .joinAtk _ _ _, g, _ => rfl
   | .desig t d on, g, _ => rfl
+  | .destroy t rz, g, _ => by
+      rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_out _ _ _
+  | .sacrifice t rz, g, _ => by
+      rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_out _ _ _
   | .book f hf, g, _ => (hf g).2.2.2.1
+  | .gen f b _ hb, g, _ => (genRun_frame f b hb g).2.2.1
+  | .lose _, _, _ => rfl
   | .delay _ _ _ _ _, g, _ => rfl
   | .attach a t, g, _ => attachG_out g a t
   | .attachP a q, g, _ => attachPG_out g a q
@@ -135,13 +139,17 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
       show (b.run (a.run g)).outside = _
       rw [run_outside_eq b _ (fun h' => h (.inr h')), run_outside_eq a g (fun h' => h (.inl h'))]
   | .bottom _ _, g, _ => rfl
+  | .draw _, g, _ => by simp only [EffI.run]; split; rfl; split; exact moveFirst_out _ _ _; rfl
   | .choose pl k imp d n f o, g, h => run_outside_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
+  | .look r k, g, h => run_outside_eq (k (r g)) g (fun h' => h ⟨_, h'⟩)
 
 /-- 400.11c (no effect adds or alters a card outside the game; at most it takes cards out) -/
 theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g.outside
   | .prims src ps, g => by rw [run_outside_eq (.prims src ps) g (fun h => h)]; exact .refl _
   | .leave t z, g => by rw [run_outside_eq (.leave t z) g (fun h => h)]; exact .refl _
   | .token p, g => by rw [run_outside_eq (.token p) g (fun h => h)]; exact .refl _
+  | .tokenOf pk, g => by rw [run_outside_eq (.tokenOf pk) g (fun h => h)]; exact .refl _
+  | .emblem pl, g => by rw [run_outside_eq (.emblem pl) g (fun h => h)]; exact .refl _
   | .first q z, g => by rw [run_outside_eq (.first q z) g (fun h => h)]; exact .refl _
   | .move t z, g => by rw [run_outside_eq (.move t z) g (fun h => h)]; exact .refl _
   | .tap t on, g => by rw [run_outside_eq (.tap t on) g (fun h => h)]; exact .refl _
@@ -151,7 +159,11 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .fromOut pl q z, g => bringOut_sub g pl q z
   | .joinAtk a b c, g => by rw [run_outside_eq (.joinAtk a b c) g (fun h => h)]; exact .refl _
   | .desig t d on, g => by rw [run_outside_eq (.desig t d on) g (fun h => h)]; exact .refl _
+  | .destroy t rz, g => by rw [run_outside_eq (.destroy t rz) g (fun h => h)]; exact .refl _
+  | .sacrifice t rz, g => by rw [run_outside_eq (.sacrifice t rz) g (fun h => h)]; exact .refl _
   | .book f hf, g => by rw [run_outside_eq (.book f hf) g (fun h => h)]; exact .refl _
+  | .gen f b hh hb, g => by rw [run_outside_eq (.gen f b hh hb) g (fun h => h)]; exact .refl _
+  | .lose w, g => by rw [run_outside_eq (.lose w) g (fun h => h)]; exact .refl _
   | .delay a b c d e, g => by rw [run_outside_eq (.delay a b c d e) g (fun h => h)]; exact .refl _
   | .attach a t, g => by rw [run_outside_eq (.attach a t) g (fun h => h)]; exact .refl _
   | .attachP a q, g => by rw [run_outside_eq (.attachP a q) g (fun h => h)]; exact .refl _
@@ -161,7 +173,9 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .bind e k, g => (run_outside_sub (k g.fresh) (e.run g)).trans (run_outside_sub e g)
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
   | .bottom a b, g => by rw [run_outside_eq (.bottom a b) g (fun h => h)]; exact .refl _
+  | .draw a, g => by rw [run_outside_eq (.draw a) g (fun h => h)]; exact .refl _
   | .choose pl k imp d n f o, g => run_outside_sub (o (pickC g pl k imp d n f)) g
+  | .look r k, g => run_outside_sub (k (r g)) g
 
 /-- 400.7 + 400.11b: a card brought in from outside the game is a new object: its id is the old
 counter, which no object of a valid game had; it enters zone z owned and controlled by pl (never

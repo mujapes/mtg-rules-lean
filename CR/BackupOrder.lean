@@ -1,17 +1,23 @@
 /-!
-# GAP 224 (702.165a-c): "printed below this one" = later in the object's COPIABLE ability list
-Copiable values keep ability order (702.165b), so copies/tokens grant the same abilities as the card.
-Abilities granted by other effects are not in the copiable list -> never granted by backup.
+# GAP 224 (702.165a-c): "printed below this one" = later in the object's PRINTED ability list
+702.165b keeps the order of a copy's abilities, but 702.165c and the ruling
+(~/mtg/rules/extra/rulings_text.txt:2879, GAPS 359) say abilities gained due to copy
+effects are ignored: a copy (or copy token) grants nothing. R81 corrected the earlier
+reading "copies grant the same abilities as the card".
 -/
 namespace CR.Backup2
 
-def granted {A} (copiable : List A) (i : Nat) : List A := copiable.drop (i + 1)
+/-- abilities granted by the backup ability at index `i`; `isCopy` = the object's abilities
+come from a copy effect (none of them printed on it) -/
+def granted {A} (isCopy : Bool) (abilities : List A) (i : Nat) : List A :=
+  if isCopy then [] else abilities.drop (i + 1)
 
-/-- a copy has the same copiable list -> same grant -/
-theorem copy_same {A} (l : List A) (i : Nat) : granted (id l) i = granted l i := rfl
+/-- a copy grants nothing, whatever its copiable abilities (165c + ruling) -/
+theorem copy_grants_nothing {A} (l : List A) (i : Nat) : granted true l i = [] := rfl
 
-/-- the backup ability itself (index i) is never among what it grants -/
-theorem not_self {A} (l : List A) (i : Nat) : (granted l i).length = l.length - (i + 1) := by
+/-- the original grants exactly the abilities after its backup ability -/
+theorem original_below {A} (l : List A) (i : Nat) :
+    (granted false l i).length = l.length - (i + 1) := by
   simp [granted]
 
 end CR.Backup2

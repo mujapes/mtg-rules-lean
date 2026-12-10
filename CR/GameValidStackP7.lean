@@ -1,0 +1,380 @@
+import CR.AttackTgt
+import CR.Banding
+import CR.GameStrike
+import CR.TargetMask
+import CR.GameReplace
+import CR.Exalted
+import CR.GameValidStackP1
+import CR.GameValidStackP2
+import CR.GameValidStackP3
+import CR.GameValidStackP4
+import CR.GameValidStackP6
+import CR.ShieldMerge
+import CR.DmgLoop
+-- part 7 of CR.GameValidStack (lines 1976-2304 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidStack
+open CR.Gm CR.GameValid
+
+/-- 616.1 with reword 86: the player who chooses among replacement effects for one combat damage
+event (dealer, recipient, amount): the affected player (the damaged player, or the controller
+of the damaged permanent); if no affected object exists, the controller of the source that
+generates the event (reword 86), seat 0 if that is gone too -/
+def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
+  match a.2.1 with
+  | .pl p => p
+  | .obj t => match permOf g t with
+    | some o => o.ctrl
+    | none => ((permOf g a.1).map (·.ctrl)).getD 0
+
+/-- R14: all damage one shielded permanent would be dealt in the step is one prevented event (shMerge, 122.1c + 510.2).
+combat damage through replacement/prevention (614, 615); each event's replacements are
+chosen by its 616.1 chooser -/
+def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
+  (shMerge g (asg.filter (dealsNow g dealers)) []).foldl (fun h a => primRD (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g
+
+/-- 609.7b/614.2 (R26, GAPS 327): the replacement and prevention effects applied to one combat damage
+event are the ones that apply to damage from THAT source (RCtx.reps reads the source as it deals the
+damage); with none for this source the damage is dealt unmodified -/
+theorem dmg_src_noreps (X : RCtx) (g h : Game) (a : Nat × Tgt × Nat) (hr : X.reps g (srcOf g a.1) = []) :
+    primRD (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a) = primD (srcOf g a.1) a.1 h (toPrim a) := by
+  rw [hr]; exact rd_none _ _ [] a.1 h (toPrim a) (fun r hr => by cases hr)
+
+theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
+    (primR pick rs src g q).objs.map zt = g.objs.map zt := by
+  unfold primR; split
+  · rfl
+  · exact prim_zt src g _
+
+theorem runPrimsR_facts (pick) (rs : List (Rep Prim)) (src : Nat) : ∀ (ps : List Prim) (g : Game),
+    (runPrimsR pick rs src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (runPrimsR pick rs src g ps).fresh = g.fresh ∧ (runPrimsR pick rs src g ps).objs.map zt = g.objs.map zt
+  | [], g => ⟨rfl, rfl, rfl⟩
+  | q :: qs, g => by
+    have ih := runPrimsR_facts pick rs src qs (primR pick rs src g q)
+    have hf : (primR pick rs src g q).fresh = g.fresh := by
+      unfold primR; split
+      · rfl
+      · exact (prim_keeps_ids src g _).2
+    simp only [runPrimsR, List.foldl_cons] at ih ⊢
+    exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), ih.2.1.trans hf, ih.2.2.trans (primR_zt pick rs src g q)⟩
+
+theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)) (g : Game),
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).fresh = g.fresh ∧
+    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).objs.map zt = g.objs.map zt
+  | [], g => ⟨rfl, rfl, rfl⟩
+  | a :: l, g => by
+    have ih := dmgFold_facts X g0 l (primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 g (toPrim a))
+    have e := runPrimsR_facts (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 [toPrim a] g
+    simp only [runPrimsR, List.foldl_cons, List.foldl_nil] at e
+    simp only [List.foldl_cons]
+    exact ⟨ih.1.trans e.1, ih.2.1.trans e.2.1, ih.2.2.trans e.2.2⟩
+
+theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
+  have f := foldl_dkeeps (fun h a => primRD (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (X.reps c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
+    (fun h a => primRD_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) []) c.ps.s.g
+  exact ⟨setGame_inv _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
+
+structure CC where
+  c   : CS
+  atk : List Nat := []
+  blk : List (Nat × Nat) := []
+  stage : Nat := 0                 -- 510.4: damage steps already dealt this combat
+  snapFS : List Nat := []
+  snapDS : List Nat := []
+  dfd : Nat → ATgt := fun _ => .pl 0  -- 506.2/508.1b: the player, planeswalker or battle each attacker attacks
+  prot : Nat → Option Nat := fun _ => none  -- 310.11a: the protector of each battle (none = not a protected battle)
+  bands : List (List Nat) := []    -- 702.22c: attacking bands (declared with the attack)
+  ddef : ATgt → Option Nat := fun _ => none   -- 508.5: the defending player behind each attack target, as at declaration
+  joined : Nat := 0   -- 508.4: how many Game.joinAtk entries combat has already absorbed
+  attacksDeclared : Bool := false  -- 508.1: the attack declaration has been processed
+  blocksDeclared : Bool := false   -- 509.3g: the explicit blocker declaration has been processed
+
+/-- 702.22c/d: a declared band is accepted if it has 2+ distinct attacking members, none already
+in a band, at most one without banding, all attacking the same player/planeswalker/battle -/
+def addBand (g : Game) (atk : List Nat) (dfd : Nat → ATgt) (acc : List (List Nat)) (b : List Nat) : List (List Nat) :=
+  if decide (2 ≤ b.length) && b.eraseDups.length == b.length && b.all atk.contains &&
+     b.all (fun a => !acc.any (·.contains a)) &&
+     Band.bandOK (fun a => (permOf g a).any (·.has SB.Flag.banding)) b &&
+     b.all (fun a => dfd a == dfd (b.headD 0))
+  then acc ++ [b] else acc
+
+inductive CMove where
+  | t (m : TMove)
+  | block (dp : Nat) (B : List (Nat × Nat))
+  | attackAt (ap : Nat) (as : List (Nat × ATgt))   -- 508.1b: (attacker, what it attacks)
+  | draw (ap : Nat)
+  | fight (dp : Nat) (asg : List (Nat × Tgt × Nat))
+  | protect (who b pl : Nat)   -- 310.11a: player who, the Siege battle b's controller, names its protector pl
+  | band (ap : Nat) (bs : List (List Nat))   -- 702.22c: the attacking player forms bands
+
+def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
+
+/-- 506.4: i is still a creature on the battlefield (else it is removed from combat) -/
+def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o && o.p.isCreature
+
+/-- 506.4: a permanent that left the battlefield (or became a new object) or stopped being a
+creature is removed from combat -/
+def prune (s : CC) : CC :=
+  let a' := s.atk.filter (onBfId s.c.ps.s.g)
+  { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2 }
+
+/-- 510.1: an attacker hits the defending player if unblocked, else one of its blockers;
+a blocker hits the attacker it blocks -/
+def combatLegal (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) : Nat × Tgt × Nat → Bool
+  | (src, .pl p, _) => atk.contains src && !(blk.any (·.2 == src)) && dfd src == .pl p
+  | (src, .obj t, _) => (atk.contains src && blk.contains (t, src)) || blk.contains (src, t) ||
+      -- 510.1a: an unblocked attacker hits the planeswalker or battle it attacks
+      (atk.contains src && !(blk.any (·.2 == src)) && (dfd src == .pw t || dfd src == .battle t))
+
+/-- the attacked planeswalker or battle, if any -/
+def atkObj : ATgt → Option Nat
+  | .pl _ => none | .pw i => some i | .battle i => some i
+
+/-- 702.19c/510.1a: where an attacker's damage beyond its blockers goes — the attacked player,
+planeswalker or battle -/
+def toExcessC (dfd : Nat → ATgt) (e : Nat × Tgt × Nat) : Bool :=
+  match e.2.1 with
+  | .pl p => dfd e.1 == .pl p
+  | .obj t => atkObj (dfd e.1) == some t
+
+/-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
+the battle's protector (310.11a) -/
+def defOf (g : Game) (prot : Nat → Option Nat) : ATgt → Option Nat
+  | .pl p => some p
+  | .pw i => (permOf g i).map (·.ctrl)
+  | .battle i => prot i
+
+/-- 506.3/508.1b: an attacker may attack an opponent seated at the table, a planeswalker an
+opponent controls, or a battle an opponent protects (310.8) -/
+def atkTgtOK (g : Game) (prot : Nat → Option Nat) (n ap : Nat) (t : ATgt) : Bool :=
+  (match t with
+    | .pl _ => true
+    | .pw i => (permOf g i).any (·.pw)
+    | .battle i => (permOf g i).any (·.siege)) &&
+  (defOf g prot t).any fun d => d != ap && decide (d < n)
+
+def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
+
+def blkListC (g : Game) (blk : List (Nat × Nat)) (a : Nat) : List CR.Blocker :=
+  (blockersOfA blk a).filterMap fun b => (permOf g b).map fun p => ⟨b, (p.tough - (p.damage : Int)).toNat⟩
+
+def assignOfC (g : Game) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (asg : List (Nat × Tgt × Nat)) (a : Nat) : CR.Assign :=
+  ⟨(blkListC g blk a).map (fun b => ((asg.filter fun e => e.1 == a && e.2.1 == .obj b.id).map (·.2.2)).sum),
+   ((asg.filter fun e => e.1 == a && toExcessC dfd e).map (·.2.2)).sum⟩
+
+def powerOf (g : Game) (i : Nat) : Nat := match permOf g i with | some p => p.power | none => 0
+
+/-- 510.1a/c/d, 702.19b: every attacker's split is legal (Combat.legal) and every blocker
+assigns exactly its power, all to the attacker it blocks -/
+def amountsOKC (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (asg : List (Nat × Tgt × Nat)) : Bool :=
+  atk.all (fun a => !ds.contains a || CR.legal (atkOf g a) (blkListC g blk a) (!(blockersOfA blk a).isEmpty) (assignOfC g blk dfd asg a)) &&
+  blk.all (fun b => !ds.contains b.1 || ((asg.filter (·.1 == b.1)).map (·.2.2)).sum == powerOf g b.1)
+
+/-- the damage a fight really deals: nothing at all unless the whole assignment is legal -/
+def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat → ATgt) (asg : List (Nat × Tgt × Nat)) :
+    List (Nat × Tgt × Nat) :=
+  if asg.all (fun e => ds.contains e.1 && combatLegal atk blk dp e) && amountsOKC g ds atk blk dp asg then asg else []
+
+/-- 510.4/702.7: who deals damage in this combat damage step -/
+def stepDealersC (s : CC) : List Nat :=
+  let g := s.c.ps.s.g
+  let cs := s.atk ++ s.blk.map (·.1)
+  if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
+  else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
+
+/-- after the first step: one more step only if someone had first or double strike -/
+def nextStage (s : CC) : Nat :=
+  if s.stage = 0 && (s.atk ++ s.blk.map (·.1)).any (fun c => (kwNow s.c.ps.s.g c).fs || (kwNow s.c.ps.s.g c).ds)
+  then 1 else 2
+
+/-- 504.1 / 121.1 a draw, unless replaced (614.11) -/
+def drawC (X : RCtx) (ap : Nat) (g : Game) : Game :=
+  match X.drawR g ap with
+  | some e => e.run g
+  | none => drawG ap g
+
+theorem drawL_eq (ap f : Nat) : ∀ l : List GO,
+    drawL ap f l = firstTo (fun o => o.zone != .stack && isLib ap o) .hand f l
+  | [] => rfl
+  | o :: os => by
+    have hq : (o.zone != .stack && isLib ap o) = isLib ap o := by
+      unfold isLib; cases hz : o.zone <;> simp
+    simp only [drawL, firstTo, hq]
+    split
+    · rename_i hl
+      have hz : o.zone = .library := by unfold isLib at hl; simp at hl; exact hl.1
+      rw [hz]
+    · rw [drawL_eq ap f os]
+
+theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
+    drawG ap g = drawEvG ap ((EffI.first (isLib ap) .hand).run g) := by   -- R36: plus the draw event (GAPS 345)
+  simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack ∨ Zone.hand = Zone.outside))]
+  rw [show (fun o : GO => o.zone != Zone.stack && (nbf Zone.hand o && isLib ap o)) =
+      (fun o => o.zone != .stack && isLib ap o) from rfl]
+  simp only [drawG, moveFirst, ← drawL_eq]
+  cases hd : drawL ap g.fresh g.objs with
+  | none => simp [hd] at h
+  | some r => rfl
+
+theorem drawC_facts (X : RCtx) (ap : Nat) (g : Game) (h : Valid12 g) :
+    Valid12 (drawC X ap g) ∧ Keeps g (drawC X ap g) ∧ Keeps (drawC X ap g) g ∧
+    (Valid₅ g → Valid₅ (drawC X ap g)) := by
+  unfold drawC; split
+  · rename_i e _
+    exact ⟨e.valid g h, EffI.keeps e g h, EffI.back e g, EffI.valid5 e g⟩
+  · by_cases hs : (drawL ap g.fresh g.objs).isSome
+    · rw [drawG_eff ap g hs]
+      exact ⟨EffI.valid _ g h, EffI.keeps _ g h, EffI.back _ g, EffI.valid5 _ g⟩
+    · have hn : drawL ap g.fresh g.objs = none := by simpa using hs
+      simp only [drawG, hn]
+      exact ⟨h, fun o ho hz => ⟨o, ho, rfl, hz⟩, fun o ho hz => ⟨o, ho, rfl, hz⟩, id⟩
+
+/-- 509.1a perfected with 506.4c/508.5 (HOLES #57): the player who may block attacker a is the
+player it attacks now (509.1a); if its planeswalker/battle is gone (506.4c) it is still the
+defending player declared for it (508.5) -/
+def blkDef (s : CC) (a : Nat) : Option Nat := (defOf s.c.ps.s.g s.prot (s.dfd a)).or (s.ddef (s.dfd a))
+
+def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : CMove → CC → CC
+  | .t (.attack ap as), s =>
+    { s with
+      c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
+      atk := attackersOK ap as s.c.ps.s.g, blk := [], attacksDeclared := true, blocksDeclared := false,
+      dfd := fun _ => .pl ((ap + 1) % R.table.n), stage := 0, snapFS := [], snapDS := [], bands := [], ddef := fun _ => some ((ap + 1) % R.table.n) }
+  | .attackAt ap as, s =>
+    -- 506.3/508.1b: each attacker attacks an opponent, an opponent's planeswalker or an opponent-protected battle
+    let ok := as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2
+    { s with
+      c := (TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c,
+      atk := attackersOK ap (ok.map (·.1)) s.c.ps.s.g, blk := [], attacksDeclared := true, blocksDeclared := false,
+      dfd := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD (.pl ((ap + 1) % R.table.n)),
+      stage := 0, snapFS := [], snapDS := [], bands := [],
+      ddef := defOf s.c.ps.s.g s.prot }
+  | .t .cleanup, s =>
+    { s with
+      c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [],
+      attacksDeclared := false, blocksDeclared := false,
+      stage := 0, snapFS := [], snapDS := [], bands := [] }
+  | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
+  -- 509.1a/802.4: untapped creatures of the player defending against that attacker (the attacked
+  -- player, planeswalker controller or battle protector), each blocking a declared attacker
+  -- 702.22h: a creature blocking one member of a band blocks every member of it
+  -- 702.14c/702.16e: a declared block must also pass evOK (landwalk, protection; live kwP6);
+  -- the band extension (702.22h) is not a declaration, so the outer filter is 509.1a only
+  | .block _ B, s => { s with blocksDeclared := true, blk := (Band.extend s.bands (B.filter fun b =>
+      ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2)).filter fun b =>
+      ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) }
+  -- 702.22c/d: bands among the declared attackers, declared with them
+  | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
+  -- 310.11a: as a Siege enters, its controller chooses an opponent to protect it (once)
+  | .protect who b pl, s =>
+    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
+    then { s with prot := fun x => if x = b then some pl else s.prot x } else s
+  | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
+    let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
+    { s with c := { c1 with ps := { c1.ps with s := window (wsys R.abil) R.table.n ap c1.ps.s } } }
+  | .fight dp asg, s =>
+    if s.stage < 2 then
+      let ds := stepDealersC s
+      let g := s.c.ps.s.g
+      let cs := s.atk ++ s.blk.map (·.1)
+      { s with c := setGame (damageStepR X g ds (fightAsg g ds s.atk s.blk s.dfd asg)) s.c, stage := nextStage s,
+               snapFS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).fs) else s.snapFS,
+               snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
+    else s
+
+/-- 508.4: what a joinAtk entry attacks -/
+def joinTgt : Nat × Nat → ATgt
+  | (0, n) => .pl n | (1, n) => .pw n | (_, n) => .battle n
+
+/-- 506.3c (R21, R22 GAPS 317: either permanent kind counts, read now): what a joinAtk entry would attack is still there: a player still in the game, a
+planeswalker or a battle on the battlefield -/
+def joinTgtOK (g : Game) : ATgt → Bool
+  | .pl n => (g.pls[n]?).any (fun p => !p.lost)
+  | .pw n => (permOf g n).any (fun p => p.pw || p.siege)
+  | .battle n => (permOf g n).any (fun p => p.pw || p.siege)
+
+/-- 508.4/506.3 (R21): a joinAtk entry joins combat only if it is a creature on the battlefield
+(506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and
+its attack target is legal (506.3c); otherwise it entered the battlefield but never attacks -/
+def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) : Bool :=
+  onBfId g e.1 && (permOf g e.1).any (fun p => p.ctrl == ap && !p.siege) && joinTgtOK g (joinTgt e.2)
+
+/-- 508.4: creatures put onto the battlefield attacking join combat without being declared (no
+508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins -/
+def absorb (s : CC) : CC :=
+  let g := s.c.ps.s.g
+  let nw := (g.joinAtk.drop s.joined).filter fun e => joinOK g s.c.ps.active e && !s.atk.contains e.1
+  { s with atk := s.atk ++ nw.map (·.1), joined := g.joinAtk.length,
+           dfd := fun i => match nw.find? (·.1 == i) with
+             | some e => joinTgt e.2 | none => s.dfd i }
+
+/-- 509.1h (R92): the blocked status the declaration events fix: becomesBlocked a = blocked,
+unblocked a = unblocked (in log order; the latest entry of an attacker is its status) -/
+def blkOf : List Event → List (Nat × Bool)
+  | [] => []
+  | .becomesBlocked a :: es => (a, true) :: blkOf es
+  | .unblocked a :: es => (a, false) :: blkOf es
+  | _ :: es => blkOf es
+
+/-- append events to the game's log (R92: and record the blocked status they fix, 509.1h, in
+Game.blkd; nothing else changes) -/
+def logC (es : List Event) (s : CC) : CC :=
+  let g := s.c.ps.s.g
+  { s with c := setGame { g with evs := if es.isEmpty then g.evs else g.evs ++ es,
+                                 blkd := if es.isEmpty then g.blkd else g.blkd ++ blkOf es } s.c }
+
+/-- 509.3a–d: one event per new pair and one per creature newly blocking or blocked. -/
+def blockEvs (old new : List (Nat × Nat)) : List Event :=
+  let fresh := new.eraseDups.filter fun b => !old.contains b
+  let blockers := (fresh.map Prod.fst).eraseDups.filter fun b => !old.any (fun p => p.1 == b)
+  let blocked := (fresh.map Prod.snd).eraseDups.filter fun a => !old.any (fun p => p.2 == a)
+  (fresh.map fun (b, a) => Event.blocks b a) ++
+    blockers.map Event.blocksAny ++ blocked.map Event.becomesBlocked
+
+theorem blockEvs_same (pairs : List (Nat × Nat)) : blockEvs pairs pairs = [] := by
+  have h : pairs.eraseDups.filter (fun p => !pairs.contains p) = [] := by
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro p hp
+    have hpairs : p ∈ pairs := List.mem_eraseDups.mp (List.mem_filter.mp hp).1
+    simp [List.contains_iff_mem, hpairs] at hp
+  simp [blockEvs, h]
+
+-- A block shared by several creatures creates one summary event for each creature,
+-- even if the same pair reaches the event log through multiple entries.
+example : blockEvs [] [(1, 3), (1, 4), (2, 3), (1, 3)] =
+    [.blocks 1 3, .blocks 1 4, .blocks 2 3, .blocksAny 1, .blocksAny 2,
+      .becomesBlocked 3, .becomesBlocked 4] := by decide
+
+/-- Done by Codex (GAPS 305). Log the declaration before absorbing creatures put onto
+the battlefield attacking (508.3a, 508.4); use the effective block pairs for 509.3. -/
+def attackEvs (ap : Nat) (attackers : List Nat) : List Event :=
+  let declared := attackers.eraseDups
+  declared.map Event.attacks ++ (CR.Exal.alone declared).toList.map (fun a => Event.attacksAlone a ap) ++
+    (if attackers.isEmpty then [] else [Event.playerAttacks ap])
+
+/-- Done by Codex (508.3e). Only a direct attack on a player counts for this event. -/
+def directPlayer : ATgt → Option Nat
+  | .pl p => some p
+  | .pw _ | .battle _ => none
+
+def attackPlayerEvs (ap : Nat) (attackers : List Nat) (target : Nat → ATgt) : List Event :=
+  ((attackers.filterMap fun a => directPlayer (target a)).eraseDups).map (Event.playerAttacksPlayer ap)
+
+/-- Done by Codex (508.3b). Each distinct attacked player or permanent emits one event. -/
+def attackedTargetEvs (attackers : List Nat) (target : Nat → ATgt) : List Event :=
+  ((attackers.map target).eraseDups).map Event.targetAttacked
+
+/-- Done by Codex (508.3a/c). Keep the attacker, its controller, and its exact target together. -/
+def creatureAttackEvs (ap : Nat) (attackers : List Nat) (target : Nat → ATgt) : List Event :=
+  attackers.eraseDups.map fun a => Event.creatureAttacksTarget a ap (target a)
+
+def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
+  let declared := after.atk.filter (!before.atk.contains ·)
+  attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
+    creatureAttackEvs ap declared after.dfd
+
+end CR.GameValidStack

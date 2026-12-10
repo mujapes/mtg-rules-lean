@@ -15,6 +15,31 @@ open CR
 structure CS where
   ps    : PS
   pools : List Mana              -- per seat
+  snow  : Nat → Nat := fun _ => 0   -- 107.4h (R23, GAPS 314): per seat, how much of the pool came from snow sources (read through snowIn)
+  fireK : Nat → Nat := fun _ => 0   -- 702.189a (R42, GAPS 338 (2)): per seat, red mana in the pool not lost until end of combat (CR/KwFirebendLoop.emptyF)
+
+/-- 107.4h/106.11 (R23): the snow mana in pl's pool. Payments spend non-snow mana first (OWN CALL,
+HOLES R23-1: 601.2h lets the player pick; keeping snow is never worse), so the snow part is the
+recorded amount capped by what is left; an emptied pool (500.4) has none. -/
+def snowIn (c : CS) (pl : Nat) : Nat := min (c.snow pl) (c.pools.getD pl {}).total
+
+/-- 107.4h (R24): pay cost k from pl's pool; its {S} part (paid in Casting.pay together with generic)
+needs that much snow mana in the pool (snowIn) -/
+def payS (c : CS) (pl : Nat) (k : Cost) : Option Mana :=
+  if k.snowS ≤ snowIn c pl then pay (c.pools.getD pl {}) k else none
+
+theorem payS_pay {c : CS} {pl : Nat} {k : Cost} {p : Mana} (h : payS c pl k = some p) : pay (c.pools.getD pl {}) k = some p := by
+  unfold payS at h; split at h
+  · exact h
+  · cases h
+
+/-- no {S} part: exactly the old payment -/
+theorem payS_nosnow (c : CS) (pl : Nat) (k : Cost) (h : k.snowS = 0) : payS c pl k = pay (c.pools.getD pl {}) k := by
+  simp [payS, h]
+
+/-- 107.4h (R24): the {S} part was paid with snow mana: the snow record drops by it (the rest of the
+cost is paid with non-snow mana first, the R23-1 default; snowIn caps the record by the pool) -/
+def snowAfter (c : CS) (pl s : Nat) : Nat → Nat := fun q => if q = pl then c.snow q - s else c.snow q
 
 def findHand (g : Game) (pl i : Nat) : Option GO :=
   g.objs.find? fun o => o.p.id == i && o.zone == .hand && holderOf o == pl
@@ -25,13 +50,55 @@ def freeFor (g : Game) (pl i : Nat) : Bool := g.fcast.any (fun f => f.1 == pl &&
 /-- the object an fcast permission names, if it is in a zone a spell can be cast from (not the
 stack, not the battlefield) -/
 def findFree (g : Game) (pl i : Nat) : Option GO :=
-  if freeFor g pl i then g.objs.find? (fun o => o.p.id == i && o.zone != .stack && o.zone != .battlefield) else none
+  if freeFor g pl i && !(g.objs.any fun o => o.p.id == i && o.p.nontrad) then g.objs.find? (fun o => o.p.id == i && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) else none   -- 702.26b (R32): never a phased-out permanent   -- 313.2/314.2/315.3/901.x (R86): never a nontraditional card
 
-/-- 601.3: what pl may begin to cast: a card in their hand, or an object an effect lets them cast now -/
+/-- 701.65a/601.3 (R31, GAPS 324): an exiled object pl may cast under a lasting permission (Game.lcast) -/
+def lastFor (g : Game) (pl i : Nat) : Bool := g.lcast.any (fun f => f.1 == pl && f.2.1 == i)
+
+/-- 702.170d/702.143a/d (R31): restrictions of a lasting permission on object i: (id, turn tag =
+Game.cleanups when given, castable only on a later turn?, only at sorcery timing?) -/
+def lastRestr (g : Game) (i : Nat) : Option (Nat × Nat × Bool × Bool) := g.lcastT.find? (·.1 == i)
+
+/-- the permission may be used now: no restriction, or (if "on a later turn") a cleanup has happened
+since it was given (514.2 ends the turn it was given in) -/
+def laterOK (g : Game) (i : Nat) : Bool :=
+  match lastRestr g i with
+  | some r => !r.2.2.1 || decide (r.2.1 < g.cleanups)
+  | none => true
+
+/-- 702.170d: the permission is "during their main phase while the stack is empty" (sorcery timing) -/
+def lastSorc (g : Game) (i : Nat) : Bool := ((lastRestr g i).map (·.2.2.2)).getD false
+
+def findLast (g : Game) (pl i : Nat) : Option GO :=
+  if lastFor g pl i && laterOK g i then g.objs.find? (fun o => o.p.id == i && o.zone == .exile) else none
+
+/-- 601.3 (R35, GAPS 344): a card's own static ability lets its owner cast it from their graveyard
+(flashback 702.34a, escape 702.138a, harmonize 702.180a, ...). The loop's cast input that uses such a
+permission (card data Rules.gyc, GameValidAllP4.gyP) writes the row [pl, card id] into Game.ext 10
+for that cast; the row names a card id, so it ends with the card's move to the stack (400.7) -/
+def gycFor (g : Game) (pl i : Nat) : Bool := (g.ext 10).any (· == [Int.ofNat pl, Int.ofNat i])
+
+def findGyc (g : Game) (pl i : Nat) : Option GO :=
+  if gycFor g pl i then g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) else none
+
+theorem findGyc_spec (g : Game) (pl i : Nat) (o : GO) (h : findGyc g pl i = some o) :
+    o ∈ g.objs ∧ o.p.id = i ∧ o.zone = .graveyard ∧ o.owner = pl := by
+  unfold findGyc at h; split at h
+  · have := List.mem_of_find?_eq_some h; have hp := List.find?_some h
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    exact ⟨this, hp.1.1, hp.1.2, hp.2⟩
+  · cases h
+
+/-- 601.3: what pl may begin to cast: a card in their hand, an object an effect lets them cast now,
+or an exiled object under a lasting permission, or (R35) a graveyard card under its own permission -/
 def findCast (g : Game) (pl i : Nat) : Option GO :=
   match findHand g pl i with
   | some o => some o
-  | none => findFree g pl i
+  | none => match findFree g pl i with
+    | some o => some o
+    | none => match findLast g pl i with
+      | some o => some o
+      | none => findGyc g pl i
 
 /-- 601.2a: the card moves from its zone to the stack as a new object (400.7), emitting the
 zone event; a used free-cast permission for it is gone -/
@@ -50,13 +117,21 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
   | none => c
   | some o =>
     if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (pl == c.ps.active) c.ps.s.stack.isEmpty = false then c else
-    match pay (c.pools.getD pl {}) (cost o.p.name) with
+    match payS c pl (cost o.p.name) with
     | none => c
     | some p' =>
       let g' := toStack c.ps.s.g o
       { ps := { c.ps with s := { c.ps.s with g := g', stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack },
                            passes := 0 },
-        pools := c.pools.set pl p' }
+        pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS }
+
+theorem findLast_spec (g : Game) (pl i : Nat) (o : GO) (h : findLast g pl i = some o) :
+    o ∈ g.objs ∧ o.p.id = i ∧ o.zone = .exile := by
+  unfold findLast at h; split at h
+  · have := List.mem_of_find?_eq_some h; have hp := List.find?_some h
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    exact ⟨this, hp.1, hp.2⟩
+  · cases h
 
 theorem findCast_spec (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
     o ∈ g.objs ∧ o.p.id = i ∧ o.zone ≠ .stack ∧ o.zone ≠ .battlefield := by
@@ -65,18 +140,47 @@ theorem findCast_spec (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = so
     have := List.mem_of_find?_eq_some ho; have hp := List.find?_some ho
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
     exact ⟨this, hp.1.1, by rw [hp.1.2]; simp, by rw [hp.1.2]; simp⟩
-  · unfold findFree at h; split at h
-    · have := List.mem_of_find?_eq_some h; have hp := List.find?_some h
-      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hp
-      exact ⟨this, hp.1.1, hp.1.2, hp.2⟩
-    · cases h
+  · split at h
+    · rename_i hf; cases h
+      unfold findFree at hf; split at hf
+      · have := List.mem_of_find?_eq_some hf; have hp := List.find?_some hf
+        simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hp
+        exact ⟨this, hp.1.1, hp.1.2, hp.2.1⟩
+      · cases hf
+    · split at h
+      · rename_i hl; cases h
+        obtain ⟨a, b, c⟩ := findLast_spec g pl i o hl
+        exact ⟨a, b, by rw [c]; simp, by rw [c]; simp⟩
+      · obtain ⟨a, b, c, _⟩ := findGyc_spec g pl i o h
+        exact ⟨a, b, by rw [c]; simp, by rw [c]; simp⟩
+
+/-- 702.26b (R32): what can be cast is never a phased-out permanent -/
+theorem findCast_nph (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) : o.zone ≠ .phased := by
+  unfold findCast at h; split at h
+  · rename_i ho; cases h
+    have hp := List.find?_some ho
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    rw [hp.1.2]; simp
+  · split at h
+    · rename_i hf; cases h
+      unfold findFree at hf; split at hf
+      · have hp := List.find?_some hf
+        simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hp
+        exact hp.2.2
+      · cases hf
+    · split at h
+      · rename_i hl; cases h
+        obtain ⟨_, _, c⟩ := findLast_spec g pl i o hl
+        rw [c]; simp
+      · obtain ⟨_, _, c, _⟩ := findGyc_spec g pl i o h
+        rw [c]; simp
 
 theorem findCast_of_hand (g : Game) (pl i : Nat) (o : GO) (h : findHand g pl i = some o) : findCast g pl i = some o := by
   unfold findCast; rw [h]
 
-/-- without a free permission, casting finds exactly the hand card -/
-theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) : findCast g pl i = findHand g pl i := by
-  unfold findCast findFree freeFor; rw [h]; cases findHand g pl i <;> rfl
+/-- without a free or lasting permission, casting finds exactly the hand card -/
+theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) (hl : g.lcast = []) (he : g.ext 10 = []) : findCast g pl i = findHand g pl i := by
+  unfold findCast findFree freeFor findLast lastFor findGyc gycFor; rw [h, hl, he]; cases findHand g pl i <;> rfl
 
 /-! ## Theorems (all states, all cards) -/
 
@@ -86,7 +190,7 @@ theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (h : c.ps.holder
 
 /-- 727: an unpayable cast changes nothing. -/
 theorem cast_unpaid (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findHand c.ps.s.g pl i = some o) (hp : pay (c.pools.getD pl {}) (cost o.p.name) = none) :
+    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name) = none) :
     cast cost sorc m c pl i = c := by
   unfold cast; split
   · rfl
@@ -110,17 +214,17 @@ pool paid exactly the cost (601.2h), and a hand->stack zone event names the new 
 theorem cast_ok (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hp : pay (c.pools.getD pl {}) (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name) = some p') :
     let c' := cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧ c'.ps.holder = pl ∧
-    p'.total + (cost o.p.name).colored.total + (cost o.p.name).generic = (c.pools.getD pl {}).total ∧
+    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total ∧
     Event.zone o.p.id c.ps.s.g.fresh .hand .stack ∈ c'.ps.s.g.evs := by
   simp only
   have hz : o.zone = .hand := by
     have hp := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at hp; exact hp.1.2
   unfold cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
   rw [if_neg (by simp [ht]), hp]; simp only
-  refine ⟨trivial, hh, pay_conserves _ _ _ hp, ?_⟩
+  refine ⟨trivial, hh, pay_conserves _ _ _ (payS_pay hp), ?_⟩
   simp [toStack, hz]
 
 end CR.Gm

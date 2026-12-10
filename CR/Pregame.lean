@@ -78,20 +78,20 @@ theorem relib_DQ (pl ord) (s : WG) (h : DQ s) : DQ { s with g := relib pl ord s.
 
 /-- move the first object matching q (never on the battlefield) to zone z (not the stack/battlefield) -/
 theorem first_DQ (q : GO → Bool) (z : Zone) (hz : z ≠ .stack) (hzo : z ≠ .outside) (hzb : z ≠ .battlefield)
-    (hq : ∀ o, q o = true → o.zone ≠ .battlefield) (s : WG) (h : DQ s) :
+    (hq : ∀ o, q o = true → o.zone ≠ .battlefield ∧ o.zone ≠ .phased) (s : WG) (h : DQ s) :
     DQ { s with g := (EffI.first q z).run s.g } := by
   have t2 := effOf_T2 (fun _ => EffI.first q z) (0, 0) s ⟨h.1, h.2.1⟩
   refine ⟨t2.1, t2.2, ?_, ?_⟩
   · intro x hx ht
-    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst] at hx
+    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), entZ_other _ _ _ hzb, moveFirst] at hx
     split at hx
     · exact h.2.2.1 x hx ht
     · rename_i r hr
       rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hqo, htk⟩
       · exact h.2.2.1 x h1 ht
-      · exact absurd (h.2.2.1 o ho (htk ▸ ht)) (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2.2))
+      · exact absurd (h.2.2.1 o ho (htk ▸ ht)) (fun e => e.elim (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2.2)).1 (hq o (by simp only [Bool.and_eq_true] at hqo; exact hqo.2.2)).2)
   · intro x hx hzs
-    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst] at hx
+    simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), entZ_other _ _ _ hzb, moveFirst] at hx
     split at hx
     · exact h.2.2.2 x hx hzs
     · rename_i r hr
@@ -151,8 +151,8 @@ theorem mullsF_DQ (pl : Nat) : ∀ (l : List (List Nat)) (s : WG), DQ s →
     DQ { s with g := l.foldl (fun g o => mull1 pl o g) s.g }
   | [], _, h => h
   | o :: t, s, h => by
-    simp only [List.foldl_cons]
-    exact mullsF_DQ pl t { s with g := mull1 pl o s.g } (mull1_DQ pl o s h)
+    have r := mullsF_DQ pl t { s with g := mull1 pl o s.g } (mull1_DQ pl o s h)
+    dsimp only at r; simp only [List.foldl_cons]; exact r
 
 theorem mulls_DQ (pl shs bot) (s : WG) (h : DQ s) : DQ { s with g := mulls pl shs bot s.g } := by
   have m := mullsF_DQ pl shs s h
@@ -163,7 +163,8 @@ theorem mulls_DQ (pl shs bot) (s : WG) (h : DQ s) : DQ { s with g := mulls pl sh
       simp only [mulls, if_neg hs]
     rw [e]
     have t := toLibAll_DQ pl (bot.take shs.length) _ m
-    unfold bottomNew; exact relib_DQ pl _ _ t
+    dsimp only [bottomNew]
+    exact relib_DQ pl _ { s with g := toLibAll pl (bot.take shs.length) (shs.foldl (fun g o => mull1 pl o g) s.g) } t
 
 /-! ## the pregame -/
 
@@ -177,9 +178,9 @@ theorem open_DQ (sh0 : Nat → List Nat) : ∀ (l : List Nat) (s : WG), DQ s →
     DQ { s with g := l.foldl (fun g p => draw7 p (shuffle p (sh0 p) g)) s.g }
   | [], _, h => h
   | p :: t, s, h => by
-    simp only [List.foldl_cons]
-    exact open_DQ sh0 t { s with g := draw7 p (shuffle p (sh0 p) s.g) }
+    have r := open_DQ sh0 t { s with g := draw7 p (shuffle p (sh0 p) s.g) }
       (draw7_DQ p { s with g := shuffle p (sh0 p) s.g } (relib_DQ p (sh0 p) s h))
+    dsimp only at r; simp only [List.foldl_cons]; exact r
 
 theorem mullAll_DQ (ml : Nat → List (List Nat) × List Nat) : ∀ (l : List Nat) (s : WG), DQ s →
     DQ { s with g := l.foldl (fun g p => mulls p (ml p).1 (ml p).2 g) s.g }
@@ -196,14 +197,15 @@ theorem pregameG_DQ (n sh0 ml) (s : WG) (h : DQ s) : DQ { s with g := pregameG n
 no combat, turn count 1 -/
 def pregame (n start : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
   let ap := start % n
-  let g := pregameG n sh0 ml s.cc.c.ps.s.g
+  let g := { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0 }   -- 305.2: no land played yet (R94: Game.tlands is the one counter)
   { s with pos := { s.pos with active := ap },
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },
-           turnNo := 1, casts := 0, drops := 0 }
+           turnNo := 1, casts := 0 }
 
 theorem pregame_ok (n start sh0 ml) (s : FC) (h : FCOK s) : FCOK (pregame n start sh0 ml s) := by
-  have d := pregameG_DQ n sh0 ml s.cc.c.ps.s ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1⟩
+  have d := perm_DQ _ { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0 } (List.Perm.refl _) rfl
+    (pregameG_DQ n sh0 ml s.cc.c.ps.s ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1⟩)
   refine ⟨⟨d.1, d.2.1, d.2.2.1⟩, d.2.2.2, ?_, ?_⟩ <;> intro x hx <;> simp [pregame] at hx
 
 theorem pregame_prio (n start sh0 ml) (s : FC) (hn : 0 < n) (h : FCPrio n s) : FCPrio n (pregame n start sh0 ml s) :=

@@ -1,0 +1,478 @@
+import CR.GameValidStack
+import CR.GameLand
+import CR.DayNightPrev
+import CR.Divide
+import CR.Dig
+import CR.Phasing
+import CR.TrigMulti
+-- part 1 of CR.GameValidAll (lines 12-281 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidAll
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+
+/-- the full validity statement for one state, including priority bookkeeping -/
+def Valid (n : Nat) (s : CC) : Prop := AllValid s ∧ PrioOK n s.c
+
+theorem cplay_prio (R ctr cpy dest tgt legal X) : ∀ (ms : List CMove) (s : CC),
+    PrioOK R.table.n s.c → PrioOK R.table.n (cplay R ctr cpy dest tgt legal X ms s).c
+  | [], _, h => h
+  | m :: ms, s, h => cplay_prio R ctr cpy dest tgt legal X ms _ (cmove_prio R ctr cpy dest tgt legal X m s h)
+
+/-- MAIN THEOREM, full form: from a fresh game (objects 0..n-1, empty stack, no tokens,
+priority with a seated player, no passes yet), every state reached by any non-empty input
+sequence satisfies every invariant, including that priority, the active player and the pass
+count always name real seats. -/
+theorem no_invalid_game_state_full (R ctr cpy dest tgt legal X) (ms : List CMove) (s : CC) (hms : ms ≠ [])
+    (hid : s.c.ps.s.g.objs.map (·.p.id) = List.range s.c.ps.s.g.objs.length)
+    (hf : s.c.ps.s.g.fresh = s.c.ps.s.g.objs.length) (hst : s.c.ps.s.stack = []) (hp : s.c.ps.s.pend = [])
+    (ht : ∀ o ∈ s.c.ps.s.g.objs, o.token = false) (hz : ∀ o ∈ s.c.ps.s.g.objs, o.zone ≠ .stack)
+    (hn : ∀ o ∈ s.c.ps.s.g.objs, o.zone ≠ .outside) (hpr : PrioOK R.table.n s.c) :
+    Valid R.table.n (cplay R ctr cpy dest tgt legal X ms s) :=
+  ⟨no_invalid_game_state R ctr cpy dest tgt legal X ms s hms hid hf hst hp ht hz hn,
+   cplay_prio R ctr cpy dest tgt legal X ms s hpr⟩
+
+/-! ## the real turn flow (GameFlow.move) is a special case -/
+
+theorem firstTo_tok (q : GO → Bool) (z : Zone) (f : Nat) :
+    ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r →
+      ∀ o ∈ r.1, o ∈ l ∨ ∃ x ∈ l, q x = true ∧ o.token = x.token
+  | [], _, h, _, _ => by simp [firstTo] at h
+  | x :: xs, r, h, o, ho => by
+    simp only [firstTo] at h
+    split at h
+    · rename_i hq; cases h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inr ⟨x, List.mem_cons_self, hq, rfl⟩
+      · exact Or.inl (List.mem_cons_of_mem _ ho)
+    · obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+      simp only [List.mem_cons] at ho
+      rcases ho with rfl | ho
+      · exact Or.inl List.mem_cons_self
+      · rcases firstTo_tok q z f xs r' hr' o ho with h1 | ⟨y, hy, hqy, ht⟩
+        · exact Or.inl (List.mem_cons_of_mem _ h1)
+        · exact Or.inr ⟨y, List.mem_cons_of_mem _ hy, hqy, ht⟩
+
+theorem drawG_tokens (ap : Nat) (g : Game) (ht : TokensOnBf g) : TokensOnBf (drawG ap g) := by
+  unfold drawG; split
+  · exact ht
+  · rename_i r hr
+    rw [drawL_eq] at hr
+    intro o ho hk
+    rcases firstTo_tok _ _ _ _ r hr o ho with h1 | ⟨x, hx, hq, htk⟩
+    · exact ht o h1 hk
+    · have hl : x.zone = .library := by
+        simp [isLib] at hq; exact hq.2.1
+      rcases ht x hx (htk ▸ hk) with e | e <;> rw [hl] at e <;> cases e
+
+theorem enter_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (enter p c.ps.s.g) c) ∧ Valid₆ (setGame (enter p c.ps.s.g) c).ps.s := by
+  unfold enter; split
+  · exact ⟨editG_inv _ (untap_pure _) c h, editG_v6 _ (untap_pure _) c h6⟩
+  · have f := drawC_facts {} p.active c.ps.s.g h.1
+    simp only [drawC] at f
+    refine ⟨⟨f.1, ⟨?_, f.2.2.2 h.2.1.2.1, h.2.1.2.2⟩, drawG_tokens _ _ h.2.2⟩,
+      v6_of_back c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6⟩
+    intro x hx hsp
+    obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hsp
+    obtain ⟨o', ho', hid', hz'⟩ := f.2.1 o ho hz
+    exact ⟨o', ho', hid'.trans hid, hz'⟩
+  · exact ⟨editG_inv _ cleanup_pure c h, editG_v6 _ cleanup_pure c h6⟩
+  · exact ⟨h, h6⟩
+
+/-! ## 502.1/702.26 the phasing event of the loop's untap step (R31, GAPS 318) -/
+
+/-- 702.26 phasing: its keyword bit (layer 6, read through kw6; bit number new to the tree) -/
+def phBit : Nat := 31
+
+/-- 702.26a: o has phasing now (613.1f layer 6) -/
+def hasPh (g : Game) (o : GO) : Bool := (kw6 g o).testBit phBit
+
+/-- 702.26a/g/h: what phases out in ap's untap step: directly (phased in, with phasing, ap controls)
+and, indirectly, what is attached to those (an object that would do both: only indirectly) -/
+def phOutIds (g : Game) (ap : Nat) : List Nat :=
+  let d := goingOut (hasPh g) g ap
+  let ind := d.flatMap (attachedTo g)
+  d.filter (fun i => !ind.contains i) ++ ind
+
+/-- 702.26f (R33): "for as long as" effects whose condition no longer holds after the phasing event have ended
+(611.2b): they are removed, so phasing back in does not revive them (layer 2 control, layer 6 keyword effects) -/
+def phEnd (g : Game) : Game :=
+  { g with ctleffs := g.ctleffs.filter (fun e => DDur.on g e.2.2), kweffs := g.kweffs.filter (KE.alive g) }
+
+/-- 702.26a + 603.10b: the phasing event (Phasing.phaseEvent: simultaneous, 702.26d no zone change),
+logging a phasedOut event for each permanent that phases out -/
+def phStep (ap : Nat) (g : Game) : Game :=
+  phEnd { phaseEvent (hasPh g) false g ap with evs := g.evs ++ (phOutIds g ap).map Event.phasedOut }
+
+/-- 702.26b: a phased-out permanent does not exist for the untap (502.3) -/
+def untapIn (g : Game) (ap : Nat) (o : GO) : GO := if isOut g o.p.id then o else untapGO ap o
+
+/-- 502.1 then 502.3: phasing, then the active player untaps their (phased-in) permanents -/
+def phUntap (ap : Nat) (g : Game) : Game :=
+  { phStep ap g with objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap),   -- R92: the turn-start resets (Gm.turnStartG)
+                     tlands := 0, goad := (phStep ap g).goad.filter (fun e => e.2.1 != ap), blkd := [] }
+
+/-- the loop's turn-based action on entering a step: the untap step phases first -/
+def enterP (p : TurnPos) (g : Game) : Game := if p.step = .untap then phUntap p.active g else enter p g
+
+theorem untapIn_pure (g : Game) (ap : Nat) : Pure (untapIn g ap) := by
+  intro o; unfold untapIn; split
+  · exact ⟨rfl, rfl, rfl⟩
+  · exact untap_pure ap o
+
+/-- one phasing move of an object: between the battlefield and the phased-out status only -/
+theorem phz_zone (ids : List Nat) (z : Zone) (hz : z = .battlefield ∨ z = .phased) (o : GO) :
+    (phz ids z o).zone = o.zone ∨ ((o.zone = .battlefield ∨ o.zone = .phased) ∧ ((phz ids z o).zone = .battlefield ∨ (phz ids z o).zone = .phased)) := by
+  by_cases h : o.zone = .battlefield ∨ o.zone = .phased
+  · exact .inr ⟨h, phz_bf ids o z hz h⟩
+  · exact .inl (phz_other ids z o (fun e => h (.inl e)) (fun e => h (.inr e)))
+
+/-- the phasing event's object change: phase in (to the battlefield), then phase out -/
+def phF (A B : List Nat) (o : GO) : GO := phz A .phased (phz B .battlefield o)
+
+theorem phF_zone (A B : List Nat) (o : GO) :
+    (phF A B o).zone = o.zone ∨ ((o.zone = .battlefield ∨ o.zone = .phased) ∧ ((phF A B o).zone = .battlefield ∨ (phF A B o).zone = .phased)) := by
+  unfold phF
+  rcases phz_zone B .battlefield (.inl rfl) o with h1 | ⟨h1, h1'⟩ <;>
+    rcases phz_zone A .phased (.inr rfl) (phz B .battlefield o) with h2 | ⟨h2, h2'⟩
+  · exact .inl (h2.trans h1)
+  · exact .inr ⟨h1 ▸ h2, h2'⟩
+  · exact .inr ⟨h1, h2 ▸ h1'⟩
+  · exact .inr ⟨h1, h2'⟩
+
+theorem phStep_shape (ap : Nat) (g : Game) : ∃ A B, (phStep ap g).objs = g.objs.map (phF A B) := by
+  refine ⟨goingOut (hasPh g) g ap ++ (goingOut (hasPh g) g ap).flatMap (attachedTo (phaseIn g (comingIn g ap))),
+    comingIn g ap ++ (comingIn g ap).flatMap (attachedOut g), ?_⟩
+  simp only [phStep, phEnd, phaseEvent, phaseOut, phaseIn, List.map_map, Bool.false_eq_true, ite_false]; rfl
+
+theorem phStep_objs (ap : Nat) (g : Game) : (phStep ap g).objs.map (·.p) = g.objs.map (·.p) ∧ (phStep ap g).fresh = g.fresh := by
+  obtain ⟨A, B, e⟩ := phStep_shape ap g
+  refine ⟨by rw [e, List.map_map]; apply List.map_congr_left; intro o _; simp [phF], by simp [phStep, phEnd, phaseEvent, phaseOut, phaseIn]⟩
+
+theorem phStep_ok (ap : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (phStep ap c.ps.s.g) c) ∧ Valid₆ (setGame (phStep ap c.ps.s.g) c).ps.s := by
+  obtain ⟨A, B, e⟩ := phStep_shape ap c.ps.s.g
+  have hf := (phStep_objs ap c.ps.s.g).2
+  have hid : (phStep ap c.ps.s.g).objs.map (·.p.id) = c.ps.s.g.objs.map (·.p.id) := by
+    rw [e, List.map_map]; apply List.map_congr_left; intro o _; simp [phF]
+  have back : ∀ o' ∈ (phStep ap c.ps.s.g).objs, ∃ o ∈ c.ps.s.g.objs, o' = phF A B o := by
+    intro o' ho'; rw [e] at ho'; obtain ⟨o, ho, rfl⟩ := List.mem_map.mp ho'; exact ⟨o, ho, rfl⟩
+  have hst : ∀ o, (phF A B o).zone = .stack → o.zone = .stack := by
+    intro o hz; rcases phF_zone A B o with h1 | ⟨_, h1 | h1⟩
+    · exact h1 ▸ hz
+    · rw [h1] at hz; cases hz
+    · rw [h1] at hz; cases hz
+  obtain ⟨⟨h1, h2⟩, ⟨h4, h5, hp⟩, ht⟩ := h
+  refine ⟨⟨⟨?_, ?_⟩, ⟨?_, ?_, hp⟩, ?_⟩, ?_⟩
+  · intro o' hm; obtain ⟨o, ho, rfl⟩ := back o' hm
+    show (phF A B o).p.id < (phStep ap c.ps.s.g).fresh; rw [hf]; simpa [phF] using h1 o ho
+  · show ((phStep ap c.ps.s.g).objs.map (·.p.id)).Nodup; rw [hid]; exact h2
+  · intro x hx hs; obtain ⟨o, hm, hi, hz⟩ := h4 x hx hs
+    refine ⟨phF A B o, by show phF A B o ∈ (phStep ap c.ps.s.g).objs; rw [e]; exact List.mem_map_of_mem hm, by simpa [phF] using hi, ?_⟩
+    rcases phF_zone A B o with h1 | ⟨h1, _⟩
+    · exact h1.trans hz
+    · rw [hz] at h1; rcases h1 with h1 | h1 <;> cases h1
+  · intro o' hm; obtain ⟨o, ho, rfl⟩ := back o' hm
+    refine ⟨fun hz => by simpa [phF] using (h5 o ho).1 (hst o hz), ?_⟩
+    rcases phF_zone A B o with h1 | ⟨_, h1 | h1⟩
+    · rw [h1]; exact (h5 o ho).2
+    · rw [h1]; simp
+    · rw [h1]; simp
+  · intro o' hm htk; obtain ⟨o, ho, rfl⟩ := back o' hm
+    have := ht o ho (by simpa [phF] using htk)
+    rcases phF_zone A B o with h1 | ⟨_, h1⟩
+    · rw [h1]; exact this
+    · exact h1
+  · intro o' hm hz; obtain ⟨o, ho, rfl⟩ := back o' hm
+    have := h6 o ho (hst o hz); simpa [phF, setGame] using this
+
+theorem phUntap_ok (ap : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (phUntap ap c.ps.s.g) c) ∧ Valid₆ (setGame (phUntap ap c.ps.s.g) c).ps.s := by
+  have h' := phStep_ok ap c h h6
+  have r1 := editG_inv (untapIn (phStep ap c.ps.s.g) ap) (untapIn_pure _ ap) (setGame (phStep ap c.ps.s.g) c) h'.1
+  have r2 := editG_v6 (untapIn (phStep ap c.ps.s.g) ap) (untapIn_pure _ ap) (setGame (phStep ap c.ps.s.g) c) h'.2
+  have r1' : Inv (setGame (phUntap ap c.ps.s.g) (editG (untapIn (phStep ap c.ps.s.g) ap) (setGame (phStep ap c.ps.s.g) c))) :=
+    setGame_inv _ _ r1 rfl rfl rfl
+  have r2' : Valid₆ (setGame (phUntap ap c.ps.s.g) c).ps.s :=
+    v6_of_back (editG (untapIn (phStep ap c.ps.s.g) ap) (setGame (phStep ap c.ps.s.g) c)).ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) r2
+  exact ⟨r1', r2'⟩
+
+theorem enterP_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (enterP p c.ps.s.g) c) ∧ Valid₆ (setGame (enterP p c.ps.s.g) c).ps.s := by
+  unfold enterP; split
+  · exact phUntap_ok _ c h h6
+  · exact enter_ok p c h h6
+
+def csOf (fs : FS) (pools : List Mana) : CS := { ps := fs.ps, pools := pools }
+
+/-- THEOREM: the rules' own turn flow (500.1 step order, turn-based actions on entering a
+step, priority rounds, resolution) keeps every invariant, provided activated entries are
+abilities (spells only enter the stack by casting). -/
+theorem flow_ok (t : CR.Table) (abil) (tbl dest tgt legal) (a : Bool) (fs : FS) (d : Option (Nat × Nat))
+    (hd : ∀ x, d = some x → isSpell x = false) (pools : List Mana)
+    (h : Inv (csOf fs pools)) (h6 : Valid₆ fs.ps.s) :
+    Inv (csOf (CR.Gm.move t abil (effT tbl dest tgt legal) a fs d) pools) ∧
+    Valid₆ (CR.Gm.move t abil (effT tbl dest tgt legal) a fs d).ps.s := by
+  unfold CR.Gm.move; split
+  · -- advance to the next step and perform its turn-based action
+    have e := enter_ok
+      (if fs.pos.step = .cleanup && fs.again then fs.pos else advance t.n a fs.pos) (csOf fs pools) h h6
+    unfold advStep; dsimp only
+    exact ⟨e.1, e.2⟩
+  · split
+    · exact ⟨gpass_T3 t abil _ (effT_T2 _ _ _ _) (csOf fs pools) h,
+        gpassT_v6 t abil _ _ _ _ (csOf fs pools) h6⟩
+    · rename_i x
+      have hs := hd x rfl
+      refine ⟨⟨h.1, ⟨?_, h.2.1.2.1, h.2.1.2.2⟩, h.2.2⟩, ?_⟩
+      · intro y hy hsp
+        simp only [csOf, gact, List.mem_cons] at hy
+        rcases hy with rfl | hy
+        · rw [hs] at hsp; cases hsp
+        · exact h.2.1.1 y hy hsp
+      · intro o ho hz; exact List.mem_cons_of_mem _ (h6 o ho hz)
+
+/-! ## checked turn flow: 500.1 step order with real casting/activation (601/602/605) -/
+
+/-- one input in the real flow: a finished step advances (with its turn-based action);
+otherwise the input is a checked player move (cast, activate, mana ability, pass) -/
+def fstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (a : Bool)
+    (st : FS × List Mana) (m : Move) : FS × List Mana :=
+  if st.1.ps.stepDone then (advStep R.table.n a st.1, st.2)
+  else
+    let c := (TMove.base m).applyT R ctr cpy dest tgt legal { ps := st.1.ps, pools := st.2 }
+    ({ st.1 with ps := c.ps }, c.pools)
+
+def frun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (a : Bool)
+    (ms : List Move) (st : FS × List Mana) : FS × List Mana :=
+  ms.foldl (fstep R ctr cpy dest tgt legal a) st
+
+def FOK (st : FS × List Mana) : Prop := Inv { ps := st.1.ps, pools := st.2 } ∧ Valid₆ st.1.ps.s
+
+theorem fstep_ok (R ctr cpy dest tgt legal a) (st : FS × List Mana) (m : Move) (h : FOK st) :
+    FOK (fstep R ctr cpy dest tgt legal a st m) := by
+  unfold fstep; split
+  · have e := enter_ok
+      (if st.1.pos.step = .cleanup && st.1.again then st.1.pos else advance R.table.n a st.1.pos)
+      { ps := st.1.ps, pools := st.2 } h.1 h.2
+    unfold advStep; dsimp only
+    exact ⟨e.1, e.2⟩
+  · exact tplayT_ok R ctr cpy dest tgt legal [.base m] { ps := st.1.ps, pools := st.2 } h.1 h.2
+
+/-- THEOREM: a whole game run by the rules' own turn flow, with real casting and activation,
+never reaches an invalid state, from any valid state, for any inputs. -/
+theorem frun_ok (R ctr cpy dest tgt legal a) : ∀ (ms : List Move) (st : FS × List Mana),
+    FOK st → FOK (frun R ctr cpy dest tgt legal a ms st)
+  | [], _, h => h
+  | m :: ms, st, h => frun_ok R ctr cpy dest tgt legal a ms _ (fstep_ok R ctr cpy dest tgt legal a st m h)
+
+/-! ## the real flow with combat at its own steps (506-511) -/
+
+structure FC where
+  pos : TurnPos
+  again : Bool := false
+  cc : CC
+  dn : Option CR.DayNightPrev.DN := none   -- 726: day, night, or neither (none)
+  casts : Nat := 0     -- 502.2: spells the active player has cast this turn
+  acts : List (Nat × Nat) := []   -- 602.5b: activations this turn (object id, ability index)
+  kicks : List (Nat × List Nat) := []   -- 601.2b/702.33: additional costs paid for each spell (spell id -> chosen additional costs)
+  dvs : List (Nat × List Nat) := []   -- 601.2d: announced division among targets per spell id
+  chs : List (Nat × (Nat × Nat × List Tgt)) := []   -- 601.2b-c: choices made for each spell cast with them (spell id -> mode, X, targets)
+  turnNo : Nat := 1   -- 103.8: turns begun so far (the game starts in turn 1)
+
+inductive FIn where
+  | m (mv : Move) (tg : Option (List Tgt) := none)   -- 602.2b->601.2c: an activation's chosen targets (none = the default choice tgt)
+  | attack (as : List (Nat × ATgt))   -- (attacker, player/planeswalker/battle it attacks)
+  | block (B : List (Nat × Nat))
+  | fight (asg : List (Nat × Tgt × Nat))
+  | land (i : Nat)   -- 305.1: the active player plays land card i
+  | band (bs : List (List Nat))   -- 702.22c: bands among the attackers just declared
+  | discard (ids : List Nat)   -- 514.1: the active player discards these hand cards down to maximum hand size
+  | concede (pl : Nat)   -- 104.3a: a player concedes (accepted whenever the loop waits for a player input; an input during a step with no priority only advances the step)
+  | order (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (tc : List (Nat × List Tgt) := []) (ch : List (Nat × Nat) := [])   -- 603.3b: pl ranks their own triggered abilities (source id, ability) for the next time several wait at once; 603.3d: and chooses targets for their triggers by log index
+  | castC (i md x : Nat) (tg : List Tgt) (alt : Option Nat := none) (adds : List Nat := []) (dv : List Nat := []) (fd : Bool := false)   -- 708.4 (R27): fd = cast face down; 601.2: the priority holder casts hand card i (608.2g: or the player an effect lets cast object i now, Game.fcast) choosing mode md, X = x, targets tg, an alternative cost, additional costs and (601.2d) the division among targets
+  | protect (who b pl : Nat)   -- 310.9a/310.12a: player who, the battle b's controller, names its protector pl (accepted once, an opponent, Siege on the battlefield)
+  | up (pl i : Nat)   -- 116.2b/702.37e/708.8 (R21): player pl, holding priority, turns face-down permanent i they control face up (special action: no stack, pl keeps priority, 116.3)
+  | exileSA (pl i k : Nat)   -- 116.2/702.170a,b/702.143a,b (R31): player pl, holding priority on their own turn, exiles hand card i through its k-th exile-from-hand special action (plot: main phase, empty stack), paying its cost; no stack, pl keeps priority
+  | sa (pl k : Nat)   -- item 0 (12-09): GENERIC special action (116.2): player pl, holding priority, takes the rules' k-th special action (Rules.sa k: legality + Kept effect, SAct); no stack, pl keeps priority
+
+def fsOf (s : FC) : FS := ⟨s.pos, s.cc.c.ps, s.again⟩
+
+/-- cards in player pl's hand -/
+def handSize (g : Game) (pl : Nat) : Nat := (g.objs.filter (isZ .hand pl)).length
+
+/-- 402.2: pl has more cards in hand than the maximum hand size in effect now -/
+def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
+  match R.maxHand g pl with
+  | none => false
+  | some m => decide (m < handSize g pl)
+
+/-- 712.8/701.27a (R34): turn the listed permanents over in the back-face record, one after the other
+(as TransformLoop.turnOverG true: back face up -> front, else back) -/
+def flipT (l : List Nat) (tb : List (Nat × Nat)) : List (Nat × Nat) :=
+  l.foldl (fun tb i => if tb.any (·.1 == i) then tb.filter (·.1 != i) else (i, 1) :: tb) tb
+
+/-- 712.8d/e, 613.7g (R37, GAPS 347/350): the day/night transforms of the listed permanents: the back-face
+record is flipped, then each listed permanent gets a new timestamp and, with card data X.dnFace, the face now
+up as its base characteristics (the same request + tfApply step as a card-data transform, TransformFace);
+pending requests of Game.tfq are left as they were -/
+def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
+  { tfApply { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } with tfq := g.tfq }
+
+theorem dnTf_idz (X : RCtx) (l : List Nat) (g : Game) :
+    (dnTf X l g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  simp only [dnTf, tfApply, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, (tfO_pure _ o).1, (tfO_pure _ o).2.1]
+
+theorem dnTf_zt (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).objs.map zt = g.objs.map zt := by
+  simp only [dnTf, tfApply, List.map_map]; apply List.map_congr_left; intro o _
+  simp [Function.comp, zt, (tfO_pure _ o).2.1, (tfO_pure _ o).2.2]
+
+theorem dnTf_ok (X : RCtx) (l : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (dnTf X l c.ps.s.g) c) ∧ Valid₆ (setGame (dnTf X l c.ps.s.g) c).ps.s :=
+  ⟨setGame_inv _ c h (dnTf_idz X l _) rfl (dnTf_zt X l _),
+   v6_of_back c.ps.s _ (keeps_of_map _ _ (dnTf_idz X l _).symm) (fun x hx _ => hx) h6⟩
+
+/-- 702.145c/f, 703.4b (R34, GAPS 341): entering the untap step, after the phasing event and untapping,
+the permanents the day/night of this turn transforms (card data X.dnFlipL, on the board of that moment);
+any other step: nothing. R37: with a new timestamp and the face data (dnTf) -/
+def dnEnter (X : RCtx) (p : TurnPos) (g : Game) : Game :=
+  if p.step = .untap then dnTf X (X.dnFlipL X.dnNow g) g else g
+
+/-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
+replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
+def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
+  if p.step = .draw then
+    window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
+  -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
+  else if p.step = .cleanup && overMax R s.g p.active then s
+  else { s with g := dnEnter X p (enterP p s.g) }   -- R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms
+
+/-- the day/night transforms keep every loop invariant (R34; R37: objects change in place, ids/zones kept) -/
+theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (dnEnter X p c.ps.s.g) c) ∧ Valid₆ (setGame (dnEnter X p c.ps.s.g) c).ps.s := by
+  unfold dnEnter; split
+  · exact dnTf_ok X _ c h h6
+  · exact ⟨h, h6⟩
+
+theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv { c with ps := { c.ps with s := entW0 R X p c.ps.s } } ∧ Valid₆ (entW0 R X p c.ps.s) := by
+  unfold entW0; split
+  · exact cmove_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) X
+      (.draw p.active) { c := c } h h6
+  · split
+    · exact ⟨h, h6⟩
+    · have e := enterP_ok p c h h6
+      exact dnEnter_ok X p _ e.1 e.2
+
+/-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
+duration, else once if any event matches -/
+def dfire (d : DT) (evs : List Event) : List (Waiting (Nat × Nat)) :=
+  if d.lasting then (evs.filter d.pat).map (fun _ => ⟨d.ctrl, (d.src, 2 * d.k + 2)⟩)
+  else if evs.any d.pat then [⟨d.ctrl, (d.src, 2 * d.k + 2)⟩] else []
+
+/-- 603.7b: a one-shot delayed trigger is gone once it triggered -/
+def dleft (d : DT) (evs : List Event) : Bool := d.lasting || !evs.any d.pat
+
+/-- 603.7c: the references of the delayed triggers that fired, keyed by the stack key they fire as -/
+def drefsOf (ds : List DT) (f : DT → List Event) : List ((Nat × Nat) × Nat × Zone) :=
+  ds.flatMap (fun d => match d.ref with
+    | some r => if (dfire d (f d)).isEmpty then [] else [((d.src, 2 * d.k + 2), r)]
+    | none => [])
+
+/-- 603.7a: number new delayed triggers k, k+1, ... -/
+def numb (k : Nat) : List DT → List DT
+  | [] => []
+  | d :: ds => { d with uid := k } :: numb (k + 1) ds
+
+theorem numb_ge : ∀ (k : Nat) (l : List DT), ∀ d ∈ numb k l, k ≤ d.uid
+  | _, [], d, h => by simp [numb] at h
+  | k, x :: xs, d, h => by
+    simp only [numb, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact Nat.le_refl _
+    · exact Nat.le_of_succ_le (numb_ge (k + 1) xs d h)
+
+/-- the events a delayed trigger may see: new since `from`, and not before it existed (603.7a) -/
+def devs (g : Game) (frm : Nat) (d : DT) : List Event := g.evs.drop (max d.born frm)
+
+theorem dfire_not_spell (d : DT) (evs) (w : Waiting (Nat × Nat)) (hw : w ∈ dfire d evs) : isSpell w.ab = false := by
+  unfold dfire at hw; split at hw
+  · obtain ⟨_, _, rfl⟩ := List.mem_map.mp hw; exact trig_not_spell _ _
+  · split at hw
+    · rw [List.mem_singleton.mp hw]; exact trig_not_spell _ _
+    · cases hw
+
+/-- step code for the 603.2b begin event -/
+def stepCode : Step → Nat
+  | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
+  | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
+
+/-- 603.2h (R26): the controller took the action of ability ab this turn (ledger tag = this turn's cleanup count) -/
+def tdoneG (g : Game) (c : Nat) (ab : Nat × Nat) : Bool := g.tdone.any (fun e => e.1 == g.cleanups && e.2.1 == c && e.2.2 == ab)
+
+/-- 603.2d/603.2h (R31, GAPS 332): a batch of triggered instances as it is put into the waiting list:
+once-each-turn ones whose action was taken this turn removed, then the extra-trigger effects in force
+add their copies (TrigMulti) -/
+def multT (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool) (g : Game)
+    (l : List (Waiting (Nat × Nat))) : List (Waiting (Nat × Nat)) :=
+  TrigMulti.more (fx g) (TrigMulti.onceT once (tdoneG g) l)
+
+theorem multT_sub (fx once g l) (w : Waiting (Nat × Nat)) (h : w ∈ multT fx once g l) : w ∈ l :=
+  (List.mem_filter.mp (TrigMulti.more_sub _ _ w h)).1
+
+theorem multT_none (g : Game) (l : List (Waiting (Nat × Nat))) : multT (fun _ => []) (fun _ => false) g l = l := by
+  simp [multT, TrigMulti.more_none, TrigMulti.onceT]
+
+/-- the step-begin triggers (and, R31, delayed triggers firing then): 603.2d/603.2h apply to them
+(fx/once: the Rules' extra-trigger effects and once-each-turn abilities; the defaults: none);
+`more`: further events of the step's turn-based action (702.26a phasing: 603.10b phasedOut) -/
+def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → List (Waiting (Nat × Nat) → Nat) := fun _ => [])
+    (once : (Nat × Nat) → Bool := fun _ => false) (more : List Event := []) : WG :=
+  let ev := Event.begin (stepCode p.step) p.active :: more
+  let ds := s.dels.filter (DT.alive s.g)   -- 611.2b/514.2: a duration that ended is over
+  { s with g := { s.g with drefs := s.g.drefs ++ drefsOf ds (fun _ => ev) },
+           dels := ds.filter (fun d => dleft d ev),
+           pend := s.pend ++ multT fx once s.g (collect abil s.g s.g ev ++ ds.flatMap (fun d => dfire d ev)) }
+
+/-- 502.1/702.26a: the phasedOut events of the untap step's phasing event (none in other steps) -/
+def phEvs (p : TurnPos) (g : Game) : List Event :=
+  if p.step = .untap then (phOutIds g p.active).map Event.phasedOut else []
+
+def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
+  begT R.abil p (entW0 R X p s) R.tmore R.tonce (phEvs p s.g)
+
+theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by
+  have e := entW0_ok R X p c h h6
+  refine ⟨⟨e.1.1, ⟨e.1.2.1.1, e.1.2.1.2.1, ?_⟩, e.1.2.2⟩, e.2⟩
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact e.1.2.1.2.2 w hw
+  · rcases List.mem_append.mp (multT_sub _ _ _ _ w hw) with hw | hw
+    · exact collect_not_spell _ _ _ _ w hw
+    · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
+      exact dfire_not_spell d _ w hd
+
+/-- 800.4a / 102.1: the next turn goes to the next player in turn order who is still in the game;
+players who have left get no turns (if nobody is left in, the plain next seat) -/
+def nextSeat (n : Nat) (g : Game) (cur : Nat) : Nat :=
+  match (List.range n).find? (fun k => (g.pls[(cur + 1 + k) % n]?).any (fun x => !x.lost)) with
+  | some k => (cur + 1 + k) % n
+  | none => (cur + 1) % n
+
+
+/-- 500.7 (R31, GAPS 337 (4)): the player owed the most recently created extra turn who is still in
+the game (800.4a: an extra turn of a player who left is skipped) -/
+def xtOK (n : Nat) (g : Game) (pl : Nat) : Bool := decide (pl < n) && (g.pls[pl]?).any (fun x => !x.lost)
+
+def xtNext (n : Nat) (g : Game) : Option Nat := g.xturns.find? (xtOK n g)
+def advanceG (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos) : TurnPos :=
+  let q := advance n attacked p
+  if q.step = .untap then { q with active := (xtNext n g).getD (nextSeat n g p.active) } else q   -- 500.7 (R31): an extra turn first
+
+end CR.GameValidAll

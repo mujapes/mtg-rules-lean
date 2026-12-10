@@ -74,12 +74,12 @@ theorem flag_drawG_some (ap : Nat) (g : Game) (r) (h : drawL ap g.fresh g.objs =
     flag ap (drawG ap g) = flag ap g ∧ libC ap (drawG ap g).objs + 1 = libC ap g.objs ∧
       (drawG ap g).pls.length = g.pls.length := by
   refine ⟨?_, ?_, ?_⟩
-  · simp [flag, drawG, h]
-  · simp only [drawG, h]; exact drawL_some ap _ _ r h
-  · simp [drawG, h]
+  · simp [flag, drawG, drawEvG, h]
+  · simp only [drawG, drawEvG, h]; exact drawL_some ap _ _ r h
+  · simp [drawG, drawEvG, h]
 
 theorem drawG_len (ap : Nat) (g : Game) : (drawG ap g).pls.length = g.pls.length := by
-  unfold drawG; split <;> simp
+  unfold drawG; split <;> simp [drawEvG]
 
 theorem drawsG_len (ap : Nat) : ∀ n (g : Game), (drawsG ap n g).pls.length = g.pls.length
   | 0, _ => rfl
@@ -137,7 +137,8 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
     ∃ o ∈ s.cc.c.ps.s.g.objs, o.p.id = x.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧
       o.p.ctrl = s.pos.active ∧ o.p.tapped = false ∧
       (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false := by
-  have hm := (opts_mem _ _ as (gate_atk h).1 x hx).1
+  have hc := (opts_mem _ _ as (gate_atk h).1 x hx).1
+  have hm := (List.mem_filter.mp hc).1
   simp only [eligible, List.mem_map, List.mem_filter] at hm
   obtain ⟨o, ⟨ho, hc⟩, hid⟩ := hm
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true] at hc

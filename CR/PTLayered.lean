@@ -61,12 +61,8 @@ theorem ptL_dep (base sab ds) (q) (g : Game) (o : GO) :
 
 /-- THEOREM (613.4, no hypothesis on abilities): staged recomputation twice = once -/
 theorem ptL_idem (base sab ds) (g : Game) :
-    Gm.setPT (ptL base sab ds) (Gm.setPT (ptL base sab ds) g) = Gm.setPT (ptL base sab ds) g := by
-  conv => lhs; unfold Gm.setPT
-  simp only [List.map_map]
-  unfold Gm.setPT; congr 1
-  apply List.map_congr_left; intro o _
-  exact upd_upd _ _ _ _ (ptL_dep base sab ds _ g o)
+    Gm.setPT (ptL base sab ds) (Gm.setPT (ptL base sab ds) g) = Gm.setPT (ptL base sab ds) g :=
+  PTStatic.setPT_idem_of_dep _ (ptL_dep base sab ds) g
 
 /-- the window state with the staged layered rule; any card pool qualifies -/
 def wgL (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (g : Game) : WG :=

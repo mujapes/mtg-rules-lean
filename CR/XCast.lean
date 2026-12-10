@@ -1,0 +1,44 @@
+import CR.GameValidAllP4
+import CR.XCost
+/-!
+# 107.3 X in the game's casting (R17, GAPS 306: XCost connected)
+
+The loop's cast input `FIn.castC i md x ...` carries the announced X (601.2b) and pays
+`costX R nm x`: the card's cost with every one of its `R.xs nm` {X} symbols read as x generic.
+This is exactly the standalone `XCost.at` with base `R.cost nm` and `R.xs nm` symbols, so every
+XCost theorem (at_succ, payable_mono, mv_on_stack ...) holds for the real cast. 107.3b: the loop's
+free cast check `freeChoiceOK` is XCost.legalX (a cast without paying its mana cost has X = 0).
+-/
+namespace CR.XCast
+open CR CR.Gm CR.GameValid CR.GameValidAll
+
+/-- the X cost of card nm as the standalone machine sees it -/
+def xcOf (R : Rules) (nm : Nat) : XCost.XCost := ⟨R.cost nm, R.xs nm⟩
+
+/-- 107.3a/107.3i: the game's cast cost with X = x is XCost.at x -/
+theorem costX_at (R : Rules) (nm x : Nat) : costX R nm x nm = (xcOf R nm).at x := by
+  simp [costX, xcOf, XCost.XCost.at, Nat.mul_comm]
+
+/-- announcing X changes only the cost of the card being cast -/
+theorem costX_other (R : Rules) (nm x n : Nat) (h : n ≠ nm) : costX R nm x n = R.cost n := by
+  simp [costX, h]
+
+/-- X = 0 is the printed cost (107.3: X is a number like any other; 0 adds nothing) -/
+theorem costX_zero (R : Rules) (nm : Nat) : costX R nm 0 = R.cost := by
+  funext n; by_cases h : n = nm <;> simp [costX, h]
+
+/-- 107.3b on the loop: a free cast accepted by freeChoiceOK has a legal X in the XCost sense -/
+theorem free_legalX (fr : Bool) (x : Nat) (alt : Option Nat) (h : freeChoiceOK fr x alt = true) :
+    XCost.legalX fr x = true := by
+  cases fr <;> simp_all [freeChoiceOK, XCost.legalX]
+
+/-- 107.3b: a free cast with X > 0 is refused by the loop -/
+theorem free_pos_refused (x : Nat) (alt : Option Nat) (hx : 0 < x) : freeChoiceOK true x alt = false := by
+  simp [freeChoiceOK]; omega
+
+/-- each further point of X costs one more generic per {X} symbol (XCost.at_succ on the game) -/
+theorem costX_succ (R : Rules) (nm x : Nat) :
+    (costX R nm (x + 1) nm).generic = (costX R nm x nm).generic + R.xs nm := by
+  rw [costX_at, costX_at]; exact XCost.at_succ _ _
+
+end CR.XCast

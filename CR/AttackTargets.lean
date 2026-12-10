@@ -1,0 +1,39 @@
+import CR.GameValidStackP7
+/-!
+# 306.6, 310.5: planeswalkers and battles can be attacked, on the loop's declaration (R34)
+
+The loop's attack declaration (GameValidStackP7, 508.1b) keeps an attacker only if its target passes
+`atkTgtOK`: a player, a planeswalker (Perm.pw) or a battle (Perm.siege) on the battlefield, whose
+defending player (the planeswalker's controller, the battle's protector, 310.9d) is another player at
+the table.
+* 306.6: a planeswalker an opponent controls is a legal attack target (pw_attackable); a permanent
+  that is not a planeswalker can't be attacked as one (not_pw)
+* 310.5: a battle an opponent protects is a legal attack target (battle_attackable); a battle the
+  attacking player protects can't be attacked (own_battle, 310.9d with 508.1b)
+-/
+namespace CR.AttackTargets
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- THEOREM (306.6): a planeswalker controlled by another player at the table can be attacked -/
+theorem pw_attackable (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (p : SB.Perm)
+    (hp : permOf g i = some p) (hw : p.pw = true) (hc : p.ctrl ≠ ap) (hn : p.ctrl < n) :
+    atkTgtOK g prot n ap (.pw i) = true := by
+  simp [atkTgtOK, defOf, hp, hw, hc, hn]
+
+/-- THEOREM (306.6, 508.1b): something that is not a planeswalker can't be attacked as a planeswalker -/
+theorem not_pw (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (h : (permOf g i).any (·.pw) = false) :
+    atkTgtOK g prot n ap (.pw i) = false := by
+  simp [atkTgtOK, h]
+
+/-- THEOREM (310.5, 310.9d): a battle protected by another player at the table can be attacked -/
+theorem battle_attackable (g : Game) (prot : Nat → Option Nat) (n ap i d : Nat) (p : SB.Perm)
+    (hp : permOf g i = some p) (hs : p.siege = true) (hd : prot i = some d) (hc : d ≠ ap) (hn : d < n) :
+    atkTgtOK g prot n ap (.battle i) = true := by
+  simp [atkTgtOK, defOf, hp, hs, hd, hc, hn]
+
+/-- THEOREM (310.9d, 508.1b): a battle the attacking player protects can't be attacked by them -/
+theorem own_battle (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (hd : prot i = some ap) :
+    atkTgtOK g prot n ap (.battle i) = false := by
+  simp [atkTgtOK, defOf, hd]
+
+end CR.AttackTargets

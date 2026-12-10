@@ -24,14 +24,28 @@ def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
              fresh := g.fresh + 1,
              evs := g.evs ++ [.zone t g.fresh .battlefield z] }
 
+/-- 122.1h: where a permanent goes when it would be put into a graveyard from the battlefield:
+exile if it has a finality counter -/
+def finZ (o : GO) : Zone := if o.p.ctrs.contains SB.CK.finality then .exile else .graveyard
+
+/-- 122.1c: the shield replacement: remove one shield counter from permanent t, nothing else -/
+def shieldOff (g : Game) (t : Nat) : Game :=
+  { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then
+      { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.shield } } else x) }
+
+/-- 701.8a destroy (by an effect): 702.12b indestructible stops it; 122.1c a shield counter
+replaces it (one counter removed); 122.1h finality sends it to exile -/
 def destroy (g : Game) (t : Nat) : Game :=
   match findBf g t with
-  | some o => if o.p.has SB.Flag.indestr then g else moveBf g t .graveyard
+  | some o => if o.p.has SB.Flag.indestr then g
+              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else moveBf g t (finZ o)
   | none => g
 
+/-- 701.21a sacrifice (122.1h finality: exile instead; a shield counter does not stop it) -/
 def sacrifice (g : Game) (pl t : Nat) : Game :=
   match findBf g t with
-  | some o => if o.p.ctrl == pl then moveBf g t .graveyard else g
+  | some o => if o.p.ctrl == pl then moveBf g t (finZ o) else g
   | none => g
 
 def exileP (g : Game) (t : Nat) : Game := moveBf g t .exile
@@ -45,7 +59,7 @@ theorem destroy_indestr (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
 
 /-- 701.21a: sacrifice ignores indestructible: the controller's permanent always moves. -/
 theorem sacrifice_moves (g : Game) (pl t : Nat) (o : GO) (hf : findBf g t = some o) (hc : o.p.ctrl = pl) :
-    sacrifice g pl t = moveBf g t .graveyard := by
+    sacrifice g pl t = moveBf g t (finZ o) := by
   simp [sacrifice, hf, hc]
 
 /-- 701.21a: only its controller can sacrifice it. -/
@@ -71,5 +85,30 @@ theorem move_old_gone (g : Game) (t : Nat) (z : Zone) (o : GO) (hf : findBf g t 
 theorem move_gone_noop (g : Game) (pl t : Nat) (z : Zone) (h : findBf g t = none) :
     moveBf g t z = g ∧ destroy g t = g ∧ sacrifice g pl t = g := by
   simp [moveBf, destroy, sacrifice, h]
+
+/-! ## 403.3 / 110.1: only permanents are reached (R10) -/
+
+/-- an id that names no object on the battlefield: no battlefield operation finds it -/
+theorem no_perm_not_found (g : Game) (t : Nat) (h : ∀ o ∈ g.objs, o.p.id = t → o.zone ≠ .battlefield) :
+    findBf g t = none := by
+  simp only [findBf, List.find?_eq_none, onBf]
+  intro o ho hc
+  simp only [Bool.and_eq_true, beq_iff_eq] at hc
+  exact h o ho hc.1 hc.2
+
+/-- 403.3: destroy, sacrifice, exile and every move from the battlefield act on permanents only:
+aimed at an object in any other zone (a card in a graveyard, a spell, an emblem) they change nothing -/
+theorem non_perm_untouched (g : Game) (t who : Nat) (z : Zone)
+    (h : ∀ o ∈ g.objs, o.p.id = t → o.zone ≠ .battlefield) :
+    destroy g t = g ∧ sacrifice g who t = g ∧ exileP g t = g ∧ moveBf g t z = g := by
+  have hf := no_perm_not_found g t h
+  simp [destroy, sacrifice, exileP, moveBf, hf]
+
+/-- ... so no object is made, no id is used and no event is emitted (nothing can trigger) -/
+theorem untouched_nonperm_quiet (g : Game) (t : Nat) (z : Zone)
+    (h : ∀ o ∈ g.objs, o.p.id = t → o.zone ≠ .battlefield) :
+    (moveBf g t z).evs = g.evs ∧ (moveBf g t z).fresh = g.fresh ∧ (moveBf g t z).objs = g.objs := by
+  have e := (non_perm_untouched g t 0 z h).2.2.2
+  rw [e]; exact ⟨rfl, rfl, rfl⟩
 
 end CR.Gm

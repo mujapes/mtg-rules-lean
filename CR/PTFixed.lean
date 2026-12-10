@@ -1,4 +1,7 @@
 import CR.LayerWindow
+import CR.LibFrame
+import CR.LibStep
+import CR.LibKeeps
 set_option linter.deprecated false
 /-!
 # The game's P/T rule (613 layers) never changes over a whole game
@@ -33,15 +36,15 @@ theorem gpass_pt (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff
 
 theorem leaveStack_pt (s : WG) (t : Nat) (z : Zone) : (leaveStack s t z).pt = s.pt := rfl
 
-theorem copyWG_pt (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).pt = s.pt := by
-  unfold copyWG; split <;> rfl
+theorem copyWG_pt (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).pt = s.pt :=
+  (Lib.copyWG_keeps s t c).pt
 
 theorem effOf_pt (tbl : (Nat × Nat) → EffI) (x) (s : WG) : (effOf tbl x s).pt = s.pt := rfl
 
 theorem effC_pt (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : (effC tbl x s).pt = s.pt := by
   unfold effC; split
   · rfl
-  · exact leaveStack_pt _ _ _
+  · show (counterWG _ _).pt = _; unfold counterWG; split <;> rfl
 
 theorem effCC_pt (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     (effCC tbl x s).pt = s.pt := by
@@ -49,18 +52,26 @@ theorem effCC_pt (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (
   · exact effC_pt _ x s
   · rw [copyWG_pt]; exact effC_pt _ x s
 
+theorem sxoRun_pt (s : WG) : (sxoRun s).pt = s.pt :=
+  sxoRun_ind (fun a b => b.pt = a.pt) (fun _ => rfl) (fun _ _ _ a b => b.trans a) (fun _ => rfl) (fun t q => by
+    unfold sxoOne; split
+    · split
+      · exact leaveStack_pt t q.1 .exile
+      · exact leaveStack_pt t q.1 .exile
+    · exact leaveStack_pt t q.1 .exile) s
+
 theorem effF_pt (tbl dest) (x) (s : WG) : (effF tbl dest x s).pt = s.pt := by
   unfold effF; split
-  · rw [leaveStack_pt]; exact effCC_pt tbl x s
-  · exact effCC_pt tbl x s
+  · rw [leaveStack_pt, sxoRun_pt]; exact effCC_pt tbl x s
+  · exact (sxoRun_pt _).trans (effCC_pt tbl x s)
 
 theorem effT0_pt (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x s).pt = s.pt := by
   unfold effT0; split
   · split
     · rfl
     · split
-      · rfl
-      · obtain ⟨st, e, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
+      · unfold counterWG; split <;> rfl
+      · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
   · rw [auraRes_pt]; exact effF_pt _ dest x s
   · split <;> rfl
@@ -70,37 +81,19 @@ theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s
 
 /-! ## player moves -/
 
-theorem cast_pt (cost sorc mp) (c : CS) (pl i : Nat) : (Gm.cast cost sorc mp c pl i).ps.s.pt = c.ps.s.pt := by
-  unfold Gm.cast
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split <;> rfl
+theorem cast_pt (cost sorc mp) (c : CS) (pl i : Nat) : (Gm.cast cost sorc mp c pl i).ps.s.pt = c.ps.s.pt :=
+  (Lib.cast_keeps cost sorc mp c pl i).pt
 
-theorem activate_pt (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) : (activate abil m c pl src k cs).ps.s.pt = c.ps.s.pt := by
-  unfold activate
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  rfl
+theorem activate_pt (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) : (activate abil m c pl src k cs).ps.s.pt = c.ps.s.pt :=
+  (Lib.activate_keeps abil m c pl src k cs).pt
 
 theorem activateMana_pt (mab paying) (c : CS) (pl src k : Nat) :
-    (activateMana mab paying c pl src k).ps.s.pt = c.ps.s.pt := by
-  unfold activateMana
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  split; · rfl
-  rfl
+    (activateMana mab paying c pl src k).ps.s.pt = c.ps.s.pt :=
+  (Lib.activateMana_keeps mab paying c pl src k).pt
 
 theorem move_pt (R : Rules) (m : Move) (c : CS) : (m.apply R c).ps.s.pt = c.ps.s.pt := by
   cases m with
-  | cast pl i => exact cast_pt _ _ _ c pl i
+  | cast pl i => exact Move.cast_cases (fun c' => c'.ps.s.pt = c.ps.s.pt) R c pl i rfl (xsCast_cases (fun c' => c'.ps.s.pt = c.ps.s.pt) R pl c _ (cast_pt _ _ _ c pl i) (fun _ _ _ => cast_pt _ _ _ c pl i))
   | act pl src k cs => exact activate_pt _ _ c pl src k cs
   | mana pl src k paying => exact activateMana_pt _ _ c pl src k
   | pass => exact gpass_pt _ _ _ (fun x s => effOf_pt R.eff x s) c.ps
@@ -116,7 +109,7 @@ theorem tmoveT_pt (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
   unfold TMove.applyT; split
   · show (gpass _ _ _ (wardPay R c).ps).s.pt = c.ps.s.pt
     rw [gpass_pt _ _ _ (fun x s => effT_pt _ dest tgt legal x s)]
-    rcases wardPay_cases R c with e | ⟨x, rest, P, _, _, _, _, _, e⟩ <;> rw [e]
+    rcases wardPay_cases R c with e | ⟨x, rest, P, S, _, _, _, _, _, e⟩ <;> rw [e]
   · exact tmove_pt R _ c
 
 theorem tplayT_pt (R : Rules) (ctr cpy dest tgt legal) :
@@ -166,46 +159,15 @@ theorem settleC_pt (R : Rules) (c : CS) : (settleC R c).ps.s.pt = c.ps.s.pt := b
   · rfl
   · exact window_pt R.abil _ _ _
 
-theorem landC_pt (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.pt = c.ps.s.pt := by
-  unfold landC; split
-  · rfl
-  · split <;> rfl
+theorem landC_pt (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.pt = c.ps.s.pt :=
+  (Lib.landC_keeps R c pl i).pt
 
 theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
-    (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
-  have hcm : ∀ (R' : Rules) tg' (m : CMove), (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.pt = s.cc.c.ps.s.pt :=
-    fun R' tg' m => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans ((cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m s.cc))
-  unfold fcstep; dsimp only
-  split
-  · split
-    · unfold discStep; split
-      · exact cmove_pt R X ctr cpy dest tgt legal _ _
-      · rfl
-    · exact (settleC_pt R _).trans (advStepX_pt R _ a (fsOf s))
-  · split
-    · split
-      · rfl
-      · rename_i mv tg _
-        have hp : (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by unfold preAct; split <;> rfl
-        have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s.pt = cc.c.ps.s.pt :=
-          fun R' tg' m cc => (cmove_pt R' X ctr cpy dest tg' legal _ _).trans ((cmove_pt R' X ctr cpy dest tg' legal _ _).trans (cmove_pt R' X ctr cpy dest tg' legal m cc))
-        exact (hg _ _ _ _).trans hp
-    · split; exact hcm _ _ _; rfl
-    · split; exact hcm _ _ _; rfl
-    · split; exact hcm _ _ _; rfl
-    · split
-      · exact (cmove_pt R X ctr cpy dest tgt legal _ _).trans (landC_pt R s.cc.c _ _)
-      · rfl
-    · split; exact hcm _ _ _; rfl
-    · rfl
-    · exact cmove_pt R X ctr cpy dest tgt legal _ _
-    · exact cmove_pt R X ctr cpy dest tgt legal _ _
-    · split
-      · rfl
-      · split
-        · exact hcm _ _ _
-        · rfl
-    · exact hcm _ _ _
+    (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt :=
+  Lib.fcstep_rel (fun a b => b.pt = a.pt) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i
+    (cmove_pt · X ctr cpy dest · legal) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (settleC_pt R)
+    (fun X' fs => advStepX_pt R X' a fs) (landC_pt R) (fun mv _ _ => by cases mv <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl)
+    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> rfl) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
 
 /-- THEOREM: whole games in the rules' turn order keep the P/T rule -/
 theorem fcrun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
@@ -252,13 +214,16 @@ theorem annFC_pt (R ctr cpy dest tgt legal X) (s : FC) :
       (fun cc h => (cmove_pt _ X ctr cpy dest _ legal _ _).trans h)
       annFuel s.cc rfl
 
+/-- R35: the "any time" day/night step keeps the P/T rule -/
+theorem dnFC_pt (X : RCtx) (t : FC) : (dnFC X t).cc.c.ps.s.pt = t.cc.c.ps.s.pt := rfl
+
 theorem lstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold lstep; split
   · rfl
   · split
-    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (cmove_pt R X ctr cpy dest tgt legal _ _))
-    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans (gstep_pt R X ctr cpy dest tgt legal a s i))
+    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans ((dnFC_pt X _).trans (cmove_pt R X ctr cpy dest tgt legal _ _)))
+    · exact (annFC_pt R ctr cpy dest tgt legal X _).trans ((purgeFC_pt R _).trans ((dnFC_pt X _).trans (gstep_pt R X ctr cpy dest tgt legal a s i)))
 
 /-- MAIN THEOREM: in whole games with players leaving, for any inputs and any cards, the
 window's P/T rule (613 layers) is the one the game started with -/

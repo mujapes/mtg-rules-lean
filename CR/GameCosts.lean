@@ -2,11 +2,12 @@ import CR.CastFrom
 import CR.CastKw
 import CR.Commander
 import CR.GameCards
+import CR.PlayerCtrGame
 /-!
 # 118 non-mana costs, paid all-or-nothing
 
 * 118.3 a cost can't be paid without the resources to pay it FULLY (no partial payment)
-* 119.4 paying N > 0 life needs life >= N
+* 119.4 paying N > 0 life needs life >= N; 119.4b paying 0 life is always possible
 * 118.3 example: a tapped permanent can't be tapped to pay a cost
 * each action uses the general moves (400.7 new objects, events): discard (GameCards),
   sacrifice/exile (GameMove), tap (GameTap)
@@ -21,10 +22,17 @@ inductive CAct where
   | exileGy (card : Nat)          -- a card from your graveyard (escape)
   | tapP (perm : Nat)             -- {T}-like: tap an untapped permanent you control
   | life (n : Nat)                -- 119.4
+  | tapS (perm : Nat)             -- 107.5 {T} in an activation cost: tap THIS permanent (302.6 for creatures)
+  | untapS (perm : Nat)           -- 107.6 {Q}: untap this permanent (302.6 for creatures)
+  | pctr (k n : Nat)              -- 107.14 {E} / 107.17a tickets: remove n counters of kind k from yourself
 
 def lifeOf (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
 
 def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == z && holderOf o == pl
+
+/-- 107.5/107.6 + 302.6: a creature's {T}/{Q} ability needs continuous control since its
+controller's most recent turn began (`sick` clear) or haste (702.10); non-creatures always may -/
+def symOK (o : GO) : Bool := !o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste
 
 /-- can this one action be paid right now? (118.3) -/
 def canPay (g : Game) (pl : Nat) : CAct → Bool
@@ -32,7 +40,10 @@ def canPay (g : Game) (pl : Nat) : CAct → Bool
   | .sac i => inZ g .battlefield pl i
   | .exileGy i => inZ g .graveyard pl i
   | .tapP i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped
-  | .life n => decide ((n : Int) ≤ lifeOf g pl)
+  | .life n => n == 0 || decide ((n : Int) ≤ lifeOf g pl)   -- 119.4b: 0 life can always be paid
+  | .tapS i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped && symOK o
+  | .untapS i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && o.p.tapped && symOK o
+  | .pctr k n => decide (n ≤ g.pctr pl k)
 
 def doPay (g : Game) (pl : Nat) : CAct → Game
   | .discard i => discard g pl i
@@ -40,6 +51,9 @@ def doPay (g : Game) (pl : Nat) : CAct → Game
   | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
   | .tapP i => setTap g i true
   | .life n => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }
+  | .tapS i => setTap g i true
+  | .untapS i => setTap g i false
+  | .pctr k n => (payPC g pl k n).getD g
 
 /-- pay a list in order, each checked when it comes up; any failure = none (whole payment void) -/
 def payAll (g : Game) (pl : Nat) : List CAct → Option Game
@@ -49,7 +63,7 @@ def payAll (g : Game) (pl : Nat) : List CAct → Option Game
 /-! ## Theorems -/
 
 /-- 119.4: you can't pay more life than you have -/
-theorem life_needs_total (g : Game) (pl n : Nat) (h : lifeOf g pl < n) : canPay g pl (.life n) = false := by
+theorem life_needs_total (g : Game) (pl n : Nat) (hn : 0 < n) (h : lifeOf g pl < n) : canPay g pl (.life n) = false := by
   simp [canPay]; omega
 
 /-- 118.3: a tapped permanent can't pay a tap cost -/
@@ -79,7 +93,7 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
     | none => c
     | some k =>
       if !mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
-      match pay (c.pools.getD pl {}) k with
+      match payS c pl k with
       | none => c
       | some p' =>
         match payAll (toStackFrom c.ps.s.g o) pl acts with
@@ -87,13 +101,13 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
         | some g2 =>
           let s0 := c.ps.s
           let s1 : WG := { s0 with g := g2, stack := (s0.g.fresh, 0) :: s0.stack }
-          { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p' }
+          { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
 /-- 727: if the action costs can't all be paid, nothing at all happens (mana not spent either) -/
 theorem castFromA_unpaid (perm req sorc m) (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) (o : GO) (k : Cost) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findIn c.ps.s.g z pl i = some o) (hr : req z o.p.name acts = true)
     (hp : perm z o.p.name = some k) (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hm : pay (c.pools.getD pl {}) k = some p') (ha : payAll (toStackFrom c.ps.s.g o) pl acts = none) :
+    (hm : payS c pl k = some p') (ha : payAll (toStackFrom c.ps.s.g o) pl acts = none) :
     castFromA perm req sorc m c z pl i acts = c := by
   simp only [castFromA, hh, ne_eq, not_true_eq_false, if_false, hf, hr, hp, ht, Bool.not_true, Bool.false_eq_true]
   rw [hm]; simp only [ha]
@@ -113,7 +127,7 @@ theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :
         simp only
         split
         · rfl
-        · cases hm : pay (c.pools.getD pl { }) k <;> simp [payAll]
+        · cases hm : payS c pl k <;> simp [payAll]
 
 /-- 702.81a retrace's demand: exactly one discard, of a land card -/
 def retraceReq (isLand : Nat → Bool) (g : Game) : List CAct → Bool

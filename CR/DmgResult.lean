@@ -2,6 +2,7 @@ import CR.GameCombatStep
 import CR.GameMove
 import CR.GameDamage
 import CR.GameStrike
+import CR.ShieldMerge
 /-!
 # 120.3 results of damage, as ONE general table over source keywords and target kind
 
@@ -106,7 +107,7 @@ def applyRes (src : Nat) (g : Game) : Res → Game
   | .gain p n => prim src g (.life p n)
   | .marked o n => prim src g (.dmg o n)
   | .minusCtr o n => prim src g (.minus o n)
-  | .poison p n => { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } }
+  | .poison p n => prim src g (.poison p n)   -- R84 (GAPS 358): gated by Gm.liveP like the other player prims
   | .loyaltyOff o n => if !present g o then g else
       onObj g o fun x => { x with p := { x.p with loyalty := x.p.loyalty - n } }
   | .defenseOff o n => if !present g o then g else
@@ -114,12 +115,50 @@ def applyRes (src : Nat) (g : Game) : Res → Game
   | .deathtouched o => if !present g o then g else
       onObj g o fun x => { x with p := { x.p with dt := true } }
 
+/-- damage to a permanent with a shield counter (122.1c) is prevented: no damage is dealt, so it
+has no results at all (615.6 "it never happens"; 120.3: results come from damage dealt): no
+lifelink gain, no deathtouch mark, no wither/infect counters; only the counter is removed -/
+def shieldHit (g : Game) : Tgt → Nat → Bool
+  | .obj o, n => shieldedAt g o && n != 0
+  | .pl _, _ => false
+
+/-- 120.1a (R34): no creature, planeswalker or battle kind: damage can't be dealt to it -/
+def noKind (k : Kind) : Bool := !k.creature && !k.pw && !k.battle
+
 /-- deal `n` damage from a source (characteristics `sp`, last known) to `t` -/
 def dealDmg (sp : SB.Perm) (ctl tox : Nat) (combat : Bool) (kind : Nat → Kind) (g : Game) (t : Tgt) (n : Nat) : Game :=
-  (results sp ctl tox combat kind t n).foldl (applyRes sp.id) g
+  match t with
+  | .obj o => if noKind (kind o) then g else   -- 120.1a (R34): nothing at all, not even a shield counter
+      if shieldHit g (.obj o) n then prim sp.id g (.dmg o n)   -- prevented: one counter off, no event
+      else (results sp ctl tox combat kind t n).foldl (applyRes sp.id) g
+  | .pl _ => (results sp ctl tox combat kind t n).foldl (applyRes sp.id) g
+
+/-- 120.1a (R34): damage to an object that is not a creature, planeswalker or battle changes nothing -/
+theorem dealDmg_noKind (sp ctl tox combat kind) (g : Game) (o n : Nat) (h : noKind (kind o) = true) :
+    dealDmg sp ctl tox combat kind g (.obj o) n = g := by
+  simp [dealDmg, h]
 
 theorem dealDmg_zero (sp ctl tox combat kind) (g : Game) (t) : dealDmg sp ctl tox combat kind g t 0 = g := by
-  simp [dealDmg, zero_nothing]
+  cases t <;> simp [dealDmg, shieldHit, zero_nothing]
+
+/-- 122.1c + 615.6 + 120.3: damage to a shielded permanent from ANY source (lifelink, deathtouch,
+wither, infect or not) changes exactly what plain damage would: one shield counter is removed,
+nothing else; in particular no player gains life and no counters are put on it -/
+theorem dealDmg_shielded (sp : SB.Perm) (ctl tox combat kind) (g : Game) (o n : Nat) (hk : noKind (kind o) = false)
+    (hs : shieldedAt g o = true) (hn : n ≠ 0) :
+    dealDmg sp ctl tox combat kind g (.obj o) n = prim sp.id g (.dmg o n) := by
+  simp [dealDmg, shieldHit, hs, hn, hk]
+
+/-- ... and that is: players untouched, no new event -/
+theorem dealDmg_shielded_inert (sp : SB.Perm) (ctl tox combat kind) (g : Game) (o n : Nat)
+    (hs : shieldedAt g o = true) (hn : n ≠ 0) :
+    (dealDmg sp ctl tox combat kind g (.obj o) n).pls = g.pls ∧ (dealDmg sp ctl tox combat kind g (.obj o) n).evs = g.evs := by
+  by_cases hk : noKind (kind o) = true
+  · simp [dealDmg, hk]
+  rw [dealDmg_shielded sp ctl tox combat kind g o n (by simpa using hk) hs hn]
+  by_cases hp : dmgAt g o = true
+  · simp [prim, hn, hp, hs, onObj]
+  · simp [prim, hp]
 
 /-- 120.3a on the game: plain damage to a player = the old plain life-loss primitive (so every
 earlier theorem about plain combat damage still describes what happens) -/
@@ -132,13 +171,16 @@ theorem dealDmg_plain_creature (sp : SB.Perm) (ctl tox combat kind) (g : Game) (
     (hw : sp.has Flag.wither = false) (hi : sp.has Flag.infect = false) (hd : sp.has SB.Flag.deathtouch = false)
     (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) :
     dealDmg sp ctl tox combat kind g (.obj o) n = prim sp.id g (.dmg o n) := by
-  simp [dealDmg, plain_creature sp ctl tox combat kind o n hk hw hi hd hl hn, applyRes]
+  have hk0 : noKind (kind o) = false := by simp [noKind, hk]
+  simp only [dealDmg, hk0, Bool.false_eq_true, ite_false]; split
+  · rfl
+  · simp [plain_creature sp ctl tox combat kind o n hk hw hi hd hl hn, applyRes]
 
 /-- 120.3b + 704.5c: infect damage to a player raises poison by exactly n and leaves life alone -/
 theorem infect_poison (sp : SB.Perm) (ctl kind) (g : Game) (p n) (hi : sp.has Flag.infect = true)
-    (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) :
+    (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g p = true) :
     dealDmg sp ctl 0 false kind g (.pl p) n = { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } } := by
-  simp only [SB.Perm.has] at hi hl; simp [dealDmg, results, hn, hi, hl, applyRes]
+  simp only [SB.Perm.has] at hi hl; simp [dealDmg, results, hn, hi, hl, applyRes, prim, hv]
 
 /-! ## Combat damage step with full damage results (510.2 + 120.3) -/
 
@@ -152,7 +194,7 @@ def srcOf (g : Game) (i : Nat) : SB.Perm :=
 /-- 510.2: every assignment's results, sources read once from the pre-damage game `g0` -/
 def damageStepR (tox : Nat → Nat) (kind : Nat → Kind) (g0 : Game) (dealers : List Nat)
     (asg : List (Nat × Tgt × Nat)) : Game :=
-  (asg.filter (dealsNow g0 dealers)).foldl
+  (shMerge g0 (asg.filter (dealsNow g0 dealers)) []).foldl
     (fun g a => let sp := srcOf g0 a.1; dealDmg sp sp.ctrl (tox a.1) true kind g a.2.1 a.2.2) g0
 
 /-- 510.4: a creature that doesn't deal damage in this step changes nothing -/
@@ -185,9 +227,15 @@ theorem step_plain (tox kind) (g0 g : Game) (a : Nat × Tgt × Nat) (h : plainA 
     have : dealDmg (srcOf g0 src) (srcOf g0 src).ctrl (tox src) true kind g (.pl p) n = prim (srcOf g0 src).id g (.dmgPl p n) := by
       simp only [SB.Perm.has] at hi hl; simp at ht
       simp [dealDmg, results, hn, hi, hl, ht, applyRes]
-    rw [this]; simp only [toPrim, prim, hn, if_false]; simp
+    rw [this]; by_cases hv : liveP g p <;> simp [toPrim, prim, hn, hv]
   | obj o =>
     rw [dealDmg_plain_creature _ _ _ _ _ g o n (hk o rfl) hw hi hd hl hn]; exact prim_src_state _ _ _ _
+
+/-- one primitive's objects and players depend only on the objects and players it starts from (R34: split
+out of fold_agree, slowcheck) -/
+theorem prim_agree (g h : Game) (ho : g.objs = h.objs) (hpl : g.pls = h.pls) (q : Prim) :
+    (prim 0 g q).objs = (prim 0 h q).objs ∧ (prim 0 g q).pls = (prim 0 h q).pls := by
+  cases q <;> simp only [prim, present, dmgAt, ctrsAt, onObj, setLife, liveP, ho, hpl] <;> (try split) <;> (try split) <;> simp_all
 
 /-- the state after a fold depends only on objs/pls of the start (both step kinds) -/
 theorem fold_agree (tox kind) (g0 : Game) (l : List (Nat × Tgt × Nat)) (hp : ∀ a ∈ l, plainA tox kind g0 a) :
@@ -202,8 +250,8 @@ theorem fold_agree (tox kind) (g0 : Game) (l : List (Nat × Tgt × Nat)) (hp : �
     intro g h ho hpl
     simp only [List.foldl_cons]
     have hs := step_plain tox kind g0 g a (hp a (by simp))
-    have hq : ∀ q : Prim, (prim 0 g q).objs = (prim 0 h q).objs ∧ (prim 0 g q).pls = (prim 0 h q).pls := by
-      intro q; cases q <;> simp only [prim, present, onObj, setLife, ho, hpl] <;> (try split) <;> simp [ho, hpl]
+    have hq : ∀ q : Prim, (prim 0 g q).objs = (prim 0 h q).objs ∧ (prim 0 g q).pls = (prim 0 h q).pls :=
+      fun q => prim_agree g h ho hpl q
     apply ih (fun b hb => hp b (by simp [hb]))
     · rw [hs.1, (hq _).1]
     · rw [hs.2, (hq _).2]
@@ -212,11 +260,11 @@ theorem fold_agree (tox kind) (g0 : Game) (l : List (Nat × Tgt × Nat)) (hp : �
 exactly the same board and players as the original damage step (every earlier combat theorem
 about objects and life totals carries over) -/
 theorem damageStepR_plain (tox kind) (g : Game) (dealers) (asg : List (Nat × Tgt × Nat))
-    (hp : ∀ a ∈ asg, plainA tox kind g a) :
+    (hp : ∀ a ∈ asg, plainA tox kind g a) (hsh : ∀ a ∈ asg, ∀ t, a.2.1 = .obj t → shieldedAt g t = false) :
     (damageStepR tox kind g dealers asg).objs = (damageStep g dealers asg).objs ∧
     (damageStepR tox kind g dealers asg).pls = (damageStep g dealers asg).pls := by
   unfold damageStepR damageStep runPrims
-  rw [List.foldl_map]
+  rw [shMerge_none g _ [] (fun a ha => hsh a (List.mem_filter.mp ha).1), List.foldl_map]
   exact fold_agree tox kind g _ (fun a ha => hp a (List.mem_filter.mp ha).1) g g rfl rfl
 
 /-- 510.2 combat damage step of the flow with full 120.3 results (replaces GameDamage.deal) -/

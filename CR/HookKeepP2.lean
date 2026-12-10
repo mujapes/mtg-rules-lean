@@ -1,0 +1,137 @@
+import CR.HookKeepP1
+import CR.FcastRunP2
+set_option linter.deprecated false
+/-!
+# R59 (GAPS 340): HK frame, stage 1 (stack objects, resolution, effect tables)
+
+WK s s' := HK s.g s'.g. moveStackObj only rekeys ext 20 (R56), so it keeps HK; the window, the
+resolution of the top object and the effect-table runners effF / effT keep HK when every table
+entry satisfies HKD. General: all states, all tables.
+-/
+namespace CR.HookKeepP2
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.HookKeep CR.HookKeepP1
+open CR.FcastRun (step_fc)
+
+abbrev WK (s s' : WG) : Prop := HK s.g s'.g
+
+macro "wk_rfl" : tactic => `(tactic| exact XE.hk ⟨rfl, rfl, rfl⟩)
+
+theorem moveStackObj_hk (g : Game) (t : Nat) (z : Zone) : HK g (moveStackObj g t z) := by
+  unfold moveStackObj; split
+  · exact HK.refl _
+  · refine ⟨rfl, rfl, ?_⟩
+    show g.ext 23 <+: (if z = .battlefield then rkX t g.fresh g.ext else g.ext) 23
+    split
+    · rw [rkX_ne _ _ _ _ (by decide)]; exact List.prefix_refl _
+    · exact List.prefix_refl _
+
+theorem leaveStack_hk (s : WG) (t : Nat) (z : Zone) : WK s (leaveStack s t z) := moveStackObj_hk _ _ _
+
+theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
+  unfold counterWG; split
+  · exact (leaveStack_hk s t .graveyard).trans (XE.hk ⟨rfl, rfl, rfl⟩)
+  · exact leaveStack_hk _ _ _
+
+theorem step_xe (g : Game) : XE g (Gm.step g) := by unfold Gm.step; split <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem wstepL_hk (abil) (s : WG) : WK s (wstepL abil s) := by
+  unfold wstepL wstep; split
+  · exact (step_xe _).hk
+  · wk_rfl
+
+theorem window_hk (abil) (k a : Nat) (s : WG) : WK s (window (wsys abil) k a s) := by
+  unfold window
+  exact sbaFix_pres (wsys abil).toSBASys (fun t => WK s t)
+    (fun t ht => ht.trans (wstepL_hk abil t)) s (HK.refl _)
+
+theorem auraRes_hk (ts ok x) (s : WG) : WK s (auraRes ts ok x s) := by
+  rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
+  · exact HK.refl _
+  · cases t with
+    | obj h => exact (attachG_xe _ _ _).hk
+    | pl q => exact (attachPG_xe _ _ _).hk
+
+theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, WK s (eff x s))
+    (k a : Nat) (s : WG) : WK s (resolveTop abil eff k a s) := by
+  unfold resolveTop; split
+  · wk_rfl
+  · refine HK.trans ?_ (window_hk _ _ _ _); refine HK.trans ?_ (hE _ _); wk_rfl
+
+theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) : WK s (copyWG s t c) := by
+  unfold copyWG; split <;> wk_rfl
+
+theorem effOf_hk (tbl : (Nat × Nat) → EffI) (hT : ∀ y, HKD (tbl y)) (x) (s : WG) : WK s (effOf tbl x s) :=
+  run_hk (tbl x) s.g (hT x)
+
+theorem effC_hk (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effC tbl x s) := by
+  unfold effC; split
+  · exact effOf_hk _ hT x s
+  · refine (effOf_hk _ hT x s).trans ?_; exact counterWG_hk _ _
+
+theorem effCC_hk (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) :
+    WK s (effCC tbl x s) := by
+  unfold effCC; split
+  · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (XE.hk ⟨rfl, rfl, rfl⟩)
+  · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (copyWG_hk _ _ _)
+
+theorem sxoRun_hk (s : WG) : WK s (sxoRun s) :=
+  sxoRun_ind WK (fun _ => HK.refl _) (fun _ _ _ a b => a.trans b) (fun _ => XE.hk ⟨rfl, rfl, rfl⟩) (fun t q => by
+    unfold sxoOne; split
+    · split
+      · exact leaveStack_hk _ _ _
+      · refine (leaveStack_hk t q.1 .exile).trans ?_; wk_rfl
+    · exact leaveStack_hk _ _ _) s
+
+theorem effF_hk (tbl dest) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effF tbl dest x s) := by
+  unfold effF; split
+  · exact ((effCC_hk tbl hT x s).trans (sxoRun_hk _)).trans (leaveStack_hk _ _ _)
+  · exact (effCC_hk tbl hT x s).trans (sxoRun_hk _)
+
+theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask ok okP)
+  | .prims _ _, _ => trivial
+  | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
+  | .token _, _ => trivial
+  | .tokenOf _, _ => trivial
+  | .emblem _, _ => trivial
+  | .first _ _, _ => trivial
+  | .move t z, _ => by simp only [EffI.mask]; split <;> trivial
+  | .tap _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .control _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .animate _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .typeC _ _ _ _ _ _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .fromOut _ _ _, _ => trivial
+  | .joinAtk _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .desig _ _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .destroy _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .sacrifice _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .book _ _, h => h
+  | .gen _ _ _ _, h => h
+  | .lose _, h => h
+  | .delay _ _ _ _ _, _ => trivial
+  | .attach _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .attachP _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .putOnto _ _, _ => by simp only [EffI.mask]; split <;> trivial
+  | .putOntoC _, _ => trivial
+  | .under e _, h => mask_HKD ok okP e h
+  | .bind e k, h => ⟨mask_HKD ok okP e h.1, fun n => mask_HKD ok okP (k n) (h.2 n)⟩
+  | .seq a b, h => ⟨mask_HKD ok okP a h.1, mask_HKD ok okP b h.2⟩
+  | .bottom _ _, _ => trivial
+  | .draw _, _ => trivial
+  | .choose _ _ _ _ _ _ o, h => fun i => mask_HKD ok okP (o i) (h i)
+  | .look r k, h => fun i => mask_HKD ok okP (k i) (h i)
+
+theorem effT0_hk (tbl dest tgt legal) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effT0 tbl dest tgt legal x s) := by
+  unfold effT0; split
+  · split
+    · wk_rfl
+    · split
+      · first | exact leaveStack_hk _ _ _ | exact counterWG_hk _ _
+      · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; wk_rfl
+  split
+  · exact (effF_hk _ dest (fun y => mask_HKD _ _ _ (mask_HKD _ _ _ (hT y))) x s).trans (auraRes_hk _ _ _ _)
+  · split <;> first | wk_rfl | exact leaveStack_hk _ _ _ | exact counterWG_hk _ _
+
+theorem effT_hk (tbl dest tgt legal) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effT tbl dest tgt legal x s) :=
+  effT0_hk tbl dest (tgtE s tgt) legal hT x s
+
+end CR.HookKeepP2

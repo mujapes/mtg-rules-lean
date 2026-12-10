@@ -14,7 +14,7 @@ GAPS 252. `CMove.apply0` accepted ANY attack/block declaration made of eligible 
                creature (508.1a) attacks nothing or one of the possible targets;
 * `blkCands` : every subset of the possible (blocker, attacker) pairs (509.1a);
 * `gate`     : the declaration is one of those candidates and `Req.maxOK` over them;
-               other inputs pass;
+               repeat declarations are refused and other inputs pass;
 * `dstep`    : a refused declaration changes nothing (the player must declare again).
 
 THEOREMS
@@ -57,7 +57,7 @@ theorem nil_subsets {α : Type} : ∀ l : List α, [] ∈ subsets l
   | x :: xs => by simp only [subsets, List.mem_append]; exact Or.inl (nil_subsets xs)
 
 def atkCands (D : DRules) (s : FC) : List ADecl :=
-  opts (D.aTgts s) (Gm.eligible s.cc.c.ps.s.g s.pos.active)
+  opts (D.aTgts s) ((Gm.eligible s.cc.c.ps.s.g s.pos.active).filter (!s.cc.atk.contains ·))
 
 /-- 509.1a: (blocker, attacker) pairs a defending player could declare -/
 def blkPairs (s : FC) : BDecl :=
@@ -68,19 +68,31 @@ def blkPairs (s : FC) : BDecl :=
 def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
 
 def gate (D : DRules) (s : FC) : FIn → Bool
-  | .attack as => decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as
-  | .block B => decide (B ∈ blkCands s) && Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B
+  | .attack as => !s.cc.attacksDeclared &&
+      (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)
+  | .block B => !s.cc.blocksDeclared &&
+      (decide (B ∈ blkCands s) && Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B)
   | _ => true
+
+/-- Done by Codex (508.1). The single attacker declaration has already taken effect. -/
+theorem repeat_attack_refused (D : DRules) (s : FC) (as : ADecl) (h : s.cc.attacksDeclared = true) :
+    gate D s (.attack as) = false := by
+  simp [gate, h]
+
+/-- Done by Codex (509.1). The combined blocker declaration has already taken effect. -/
+theorem repeat_block_refused (D : DRules) (s : FC) (B : BDecl) (h : s.cc.blocksDeclared = true) :
+    gate D s (.block B) = false := by
+  simp [gate, h]
 
 /-- an accepted attack is one of the possible ones and obeys 508.1c/d -/
 theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
     as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as = true := by
-  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h
+  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
 
 /-- an accepted block is one of the possible ones (509.1a pairs) and obeys 509.1b/c -/
 theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :
     B ∈ blkCands s ∧ Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B = true := by
-  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h
+  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
 
 section run
 variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -184,16 +196,15 @@ theorem exists_maxOK {Dt : Type} (lg : Dt → Bool) (reqs : List (Dt → Bool)) 
   · simp [hlc, hmax c hc hlc]
   · simp [hlc]
 
-/-- THEOREM: the gate never deadlocks: if declaring no attackers / no blockers is not
-forbidden, some attack / block declaration passes it -/
+/-- Before the relevant declaration, a legal empty candidate guarantees that some declaration passes. -/
 theorem exists_ok (D : DRules) (s : FC) :
-    (D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
-    (D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
-  ⟨fun h => by
+    (s.cc.attacksDeclared = false → D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
+    (s.cc.blocksDeclared = false → D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
+  ⟨fun hfirst h => by
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
-     exact ⟨d, hd, by simp only [gate, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hd, hm⟩⟩,
-   fun h => by
+     exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩,
+   fun hfirst h => by
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_subsets _, h⟩
-     exact ⟨d, hd, by simp only [gate, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hd, hm⟩⟩⟩
+     exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩⟩
 
 end CR.DeclGate

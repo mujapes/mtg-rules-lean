@@ -23,7 +23,7 @@ def drawL (ap f : Nat) : List GO → Option (List GO × Event)
 def drawG (ap : Nat) (g : Game) : Game :=
   match drawL ap g.fresh g.objs with
   | none => { g with pls := g.pls.modify ap fun p => { p with drewEmpty := true } }
-  | some r => { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] }
+  | some r => drawEvG ap { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] }   -- R36 GAPS 345
 
 theorem drawL_length (ap f : Nat) : ∀ (l : List GO) r, drawL ap f l = some r → r.1.length = l.length
   | [], _, h => by simp [drawL] at h
@@ -65,11 +65,11 @@ theorem draw_count (ap : Nat) (g : Game) : (drawG ap g).objs.length = g.objs.len
   · rfl
   · rename_i r h; exact drawL_length ap _ _ r h
 
-/-- 504.1 + 400.7: a successful draw emits exactly one library→hand event with the fresh id -/
+/-- 504.1 + 400.7 + 121.1 (R36): a successful draw emits one library→hand event with the fresh id, then the draw event -/
 theorem draw_one_event (ap : Nat) (g : Game) (r) (h : drawL ap g.fresh g.objs = some r) :
-    ∃ old, (drawG ap g).evs = g.evs ++ [.zone old g.fresh .library .hand] := by
+    ∃ old, (drawG ap g).evs = g.evs ++ [.zone old g.fresh .library .hand, Gm.drawEv ap] := by
   obtain ⟨old, he⟩ := drawL_event ap _ _ r h
-  exact ⟨old, by simp [drawG, h, he]⟩
+  exact ⟨old, by simp [drawG, Gm.drawEvG, h, he]⟩
 
 /-- 704.5b input: with no card in their library, the player is flagged -/
 theorem draw_empty (ap : Nat) (g : Game) (h : ∀ o ∈ g.objs, isLib ap o = false) :
@@ -98,12 +98,16 @@ def tick (n : Nat) (attacked : Bool) (pg : TurnPos × Game) : TurnPos × Game :=
   let p := advance n attacked pg.1
   (p, enter p pg.2)
 
-/-- entering the untap step: the (new) active player's permanents are all untapped -/
+/-- entering the untap step: each of the (new) active player's permanents without a stun counter
+is untapped (122.1d: a stunned one stays tapped) -/
 theorem tick_untap (n : Nat) (a : Bool) (pg : TurnPos × Game) (h : (tick n a pg).1.step = .untap) :
-    ∀ o ∈ (tick n a pg).2.objs, onBf o = true → o.p.ctrl = (tick n a pg).1.active → o.p.tapped = false := by
+    (tick n a pg).2.objs = pg.2.objs.map (untapGO (tick n a pg).1.active) ∧
+    ∀ o ∈ pg.2.objs, onBf o = true → o.p.ctrl = (tick n a pg).1.active →
+      o.p.ctrs.contains SB.CK.stun = false → (untapGO (tick n a pg).1.active o).p.tapped = false := by
+  refine ⟨?_, fun o _ hb hc hs => ap_untapped _ o hb hc hs⟩
   simp only [tick] at *
   simp only [enter, h]
-  exact ap_untapped _ _
+  rfl
 
 /-- entering cleanup: no damage remains -/
 theorem tick_cleanup (n : Nat) (a : Bool) (pg : TurnPos × Game) (h : (tick n a pg).1.step = .cleanup) :

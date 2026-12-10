@@ -115,11 +115,11 @@ theorem kw_kinds_apart (ks : List Kw) (h : ∀ k ∈ ks, (∃ b, k = .flag b) �
 produces a waiting trigger for that object's controller -/
 theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (k : Nat) (p : GPat)
-    (hk : (abil o)[k]? = some p) (hp : p o e = true) :
+    (hk : (abil o)[k]? = some p) (hp : p o e = true) (hfd : (lookIn pre post e).down.any (·.1 == o.p.id) = false) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [hb, if_true]
+  simp only [hasAbil, hb, hfd, Bool.not_false, Bool.and_true, if_true]
   have hlt : k < (abil o).length := by
     rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
@@ -130,10 +130,10 @@ theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO
 (its index is after the printed ones) -/
 theorem kw_trigger_fires (printed : Nat → List GPat) (kws : Nat → List Kw) (pre post : Game) (e : Event)
     (o : GO) (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (j : Nat) (p : GPat)
-    (hj : (kwPats (kws o.p.name))[j]? = some p) (hp : p o e = true) :
+    (hj : (kwPats (kws o.p.name))[j]? = some p) (hp : p o e = true) (hfd : (lookIn pre post e).down.any (·.1 == o.p.id) = false) :
     (⟨o.p.ctrl, (o.p.id, 2 * ((printed o.p.name).length + j) + 2)⟩ : Waiting (Nat × Nat)) ∈
       fires (fun o => allPats printed kws o.p.name) pre post e :=
-  fires_at _ pre post e o ho hb _ p (by simp [allPats, List.getElem?_append_right, hj]) hp
+  fires_at _ pre post e o ho hb _ p (by simp [allPats, List.getElem?_append_right, hj]) hp hfd
 
 /-! ## Activated keywords reach activation (602) -/
 
@@ -146,7 +146,7 @@ theorem allAbs_kw (printed kws) (name j : Nat) :
 theorem activate_printed (printed : Nat → List Ab) (kws) (m) (c : CS) (pl src k : Nat)
     (hk : ∀ n, k < (printed n).length) :
     activate (fun o => allAbs printed kws o.p.name) m c pl src k = activate (fun o => printed o.p.name) m c pl src k := by
-  unfold activate
+  unfold activate actBf handAct
   have : ∀ o : GO, (allAbs printed kws o.p.name)[k]? = (printed o.p.name)[k]? :=
     fun o => allAbs_printed printed kws o.p.name k (hk o.p.name)
   simp only [this]

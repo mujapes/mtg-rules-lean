@@ -30,13 +30,13 @@ def tgtOf (t : TS) (sid : Nat) : Option Nat := (t.tg.find? (·.1 == sid)).map (�
 
 /-- resolve a spell's effect with its recorded target, or fizzle (608.2b). -/
 def resolveT (perm : Nat → Bool) (legalT : Game → Nat → Bool) (text : Nat → Nat → List Prim)
-    (sid : Nat) (g : Game) (tg : Option Nat) : Game :=
+    (sid : Nat) (g : Game) (tg : Option Nat) (ent : Game → Nat → Nat → Game → Game := fun _ _ _ g => g) : Game :=
   match findStack g sid with
   | none => g
   | some o => match tg with
-    | none => finishSpell perm (runPrims sid g (text o.p.name sid)) sid
+    | none => finishSpell perm (runPrims sid g (text o.p.name sid)) sid ent
     | some t =>
-      if legalT g t then finishSpell perm (runPrims sid g (text o.p.name t)) sid
+      if legalT g t then finishSpell perm (runPrims sid g (text o.p.name t)) sid ent
       else moveTo g o .graveyard      -- fizzle: no instructions, to graveyard
 
 /-! ## Theorems (all states) -/

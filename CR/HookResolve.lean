@@ -1,0 +1,52 @@
+import CR.HookKeepP4
+set_option linter.deprecated false
+/-!
+# R62 (GAPS 340): what a resolving pass does to a spell on top
+
+resolveTop / gpass with the spell-leaving effect effF: the game after the pass is exactly
+`window (wsys abil)` (117.5: SBAs + triggers) applied to `leaveStack s' x.1 z`, where
+s' = sxoRun (effCC tbl x {s with stack := rest}) (608.2: the spell's own effect, then
+replacement/sxo follow-ups) and z = safeZ (dest x.1) (608.3: permanent spell → battlefield),
+redirected to exile only by an ext-11 row (exZ). So the moveStackObj in R58 run_resolve is
+applied to s'.g (the game after the spell's own effect), and "followed by" = window.
+General: all tables, all destinations, all states.
+-/
+namespace CR.HookResolve
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- THEOREM (608.2 + 608.3 + 117.5): resolving a spell on top = its effect, leave the stack to
+its destination, then the window -/
+theorem resolveTop_spell (abil) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (n a : Nat) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat))
+    (hs : s.stack = x :: rest) (hx : isSpell x = true) :
+    resolveTop abil (effF tbl dest) n a s =
+      window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 (safeZ (dest x.1))) := by
+  unfold resolveTop; rw [hs]; simp only [effF, hx, if_true]
+
+/-- the game component of leaving the stack -/
+theorem leaveStack_g (s : WG) (t : Nat) (z : Zone) : (leaveStack s t z).g = moveStackObj s.g t (exZ s.g t z) := rfl
+
+/-- permanent spell (dest = battlefield), no ext-11 exile row: the leave is moveStackObj … .battlefield
+on the post-effect game s'.g, then the window -/
+theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) (hx : isSpell x = true)
+    (hd : dest x.1 = .battlefield)
+    (h11 : ((sxoRun (effCC tbl x { s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
+    resolveTop abil (effF tbl dest) n a s =
+      window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield) ∧
+    (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield).g =
+      moveStackObj (sxoRun (effCC tbl x { s with stack := rest })).g x.1 .battlefield := by
+  have hz : safeZ (dest x.1) = .battlefield := by rw [hd]; rfl
+  refine ⟨?_, by rw [leaveStack_g, exZ_plain _ _ _ h11]⟩
+  rw [resolveTop_spell abil tbl dest n a s x rest hs hx, hz]
+
+/-- THEOREM (117.4 lift): the pass completing the round on a permanent spell on top -/
+theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
+    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hd : dest x.1 = .battlefield)
+    (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
+    (gpass t abil (effF tbl dest) p).s =
+      window (wsys abil) t.n p.active (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield) := by
+  unfold gpass; rw [if_neg hn, hs]
+  exact (resolveTop_perm abil tbl dest t.n p.active p.s x rest hs hx hd h11).1
+
+end CR.HookResolve

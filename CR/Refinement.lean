@@ -52,14 +52,14 @@ theorem r231_window (abil : GO → List GPat) (k n active : Nat) (s : WG) (hk : 
 /-- REFINEMENT 78: wherever literal 613.7 decides (no genuine timestamp tie inside a layer), the
 loop's tie-aware order is the literal timestamp order; the characteristics are the same -/
 theorem r78_refines {χ : Type} (base : χ) (es : List (CEff χ))
-    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.pos = b.pos) :
+    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.ap = b.ap ∧ a.pos = b.pos) :
     chars base es = (es.mergeSort beforeTs).foldl (fun c e => e.f c) base :=
   chars_refines78 base es h
 
 /-- 613.7a ties (reword 78): same layer and timestamp, the effect from earlier text applies first -/
 theorem r78_ties {χ : Type} (es : List (CEff χ)) (a b : CEff χ) (hab : [b, a].Sublist (order es))
-    (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts) (hp : a.pos < b.pos) : False :=
-  tie_text_order es a b hab hl ht hp
+    (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts) (ha : a.ap = b.ap) (hp : a.pos < b.pos) : False :=
+  tie_text_order es a b hab hl ht ha hp
 
 /-- REFINEMENT 1 (general): when no effect can depend on another (P/T-blind static abilities:
 inside layer 7 only P/T change), the dependency rule (613.8) is exactly literal 613.7
@@ -115,8 +115,8 @@ theorem r86_fallback (g : Game) (d i n c : Nat) (h : permOf g i = none)
 /-- the loop's combat damage asks exactly that chooser for each event (614/616 through `X.pick`) -/
 theorem r86_loop (X : RCtx) (g : Game) (ds asg) :
     damageStepR X g ds asg =
-      (asg.filter (dealsNow g ds)).foldl
-        (fun h a => primR (X.pick (chooser g a)) (X.reps g) a.1 h (toPrim a)) g := rfl
+      (shMerge g (asg.filter (dealsNow g ds)) []).foldl
+        (fun h a => primRD (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
 
 /-! ## Reword 58 (502.2): day/night as each new turn begins -/
 

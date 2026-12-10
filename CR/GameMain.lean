@@ -111,9 +111,10 @@ theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (
     refine ⟨{ o with zone := .exile, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .exile }).reborn }, ?_, by simp_all [q, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
     simp [g1, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
-  have hy' : y ∈ ((EffI.first q .battlefield).run g1).objs := by
-    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]; exact hy
-  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 y hy' hyi hyz
+  have hy' : entFix g1 y ∈ ((EffI.first q .battlefield).run g1).objs := by
+    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
+    unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
+  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 (entFix g1 y) hy' (by simpa using hyi) (by simpa using hyz)
   exact ⟨o', hrun ▸ ho', hz, hc⟩
 
 /-- "Return target card to the battlefield under pl's control". The card is named by its id, so
@@ -128,9 +129,10 @@ theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi 
   have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbf .battlefield o && o.p.id == t)) x = true :=
     ⟨o, ho, by simp [nbf, hi, hz, hn]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
-  have hy' : y ∈ ((EffI.move t .battlefield).run g).objs := by
-    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]; exact hy
-  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g y hy' hyi hyz
+  have hy' : entFix g y ∈ ((EffI.move t .battlefield).run g).objs := by
+    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
+    unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
+  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g (entFix g y) hy' (by simpa using hyi) (by simpa using hyz)
   exact ⟨o', ho', hz', hc⟩
 
 /-- THEOREM (608.2b): an illegal reanimate target is not moved; the effect acts on nothing -/

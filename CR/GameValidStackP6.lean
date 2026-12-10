@@ -1,0 +1,362 @@
+import CR.AttackTgt
+import CR.Banding
+import CR.GameStrike
+import CR.TargetMask
+import CR.GameReplace
+import CR.Exalted
+import CR.GameValidStackP1
+import CR.GameValidStackP2
+import CR.GameValidStackP3
+import CR.GameValidStackP4
+import CR.GameValidStackP5
+import CR.DayNightPrev
+-- part 6 of CR.GameValidStack (lines 1648-1975 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidStack
+open CR.Gm CR.GameValid
+
+theorem eraseU_pend (s : WG) (u : Nat) : (eraseU s u).pend = s.pend := by
+  unfold eraseU; split
+  · split <;> rfl
+  · rfl
+
+/-- the source of the spell/ability a ward trigger names (whose controller pays) -/
+def wardSrc (s : WG) (x : Nat × Nat) : Nat :=
+  if isSpell (wardTgt x) then (wardTgt x).1 else ((s.etg.find? (·.1 == (wardTgt x).1)).map (·.2.1.1)).getD 0
+
+def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+  -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
+  -- 701.6a: countering a spell moves its card to the graveyard; countering an ability removes its entry
+  if isWard x then (if wardCostOf x == wardN - 1 then s else
+    if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else eraseU s (wardTgt x).1) else
+  -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
+  -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
+  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) else
+    if isSpell x then leaveStack s x.1 .graveyard else s
+
+/-- the loop's resolution: every entry resolves with its own targets (tgtE) -/
+def effT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
+  effT0 tbl dest (tgtE s tgt) legal x s
+
+/-- 608.2b: it fizzles exactly when it has targets and every one is now illegal -/
+theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).isEmpty = false)
+    (hl : ∀ t ∈ tgt x, legalG legal s.g x.1 t = false) (hs : isSpell x = true) :
+    effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
+  have : (tgt x).any (legalG legal s.g x.1) = false := by simpa using hl
+  have hw : isWard x = false := by simp [isSpell] at hs; simp [isWard, hs]
+  have he : tgtE s tgt x = tgt x := by simp [tgtE, hs]
+  simp only [effT, effT0, he]; simp [hne, this, hs, hw]
+
+/-- 608.2b: one legal target left is enough for the spell/ability to resolve (ts = its own targets) -/
+theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgtE s tgt x)
+    (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s =
+      auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x s) := by
+  have : (tgtE s tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
+  simp only [effT, effT0]; simp [this, hw]
+
+theorem eraseU_T2 (s : WG) (u : Nat) (h : T2 s) : T2 (eraseU s u) := by
+  unfold eraseU; split
+  · split
+    · exact h
+    · exact ⟨h.1, ⟨fun y hy hs => h.2.1 y (mem_of_mem_eraseOcc _ _ _ y hy) hs, h.2.2.1, h.2.2.2⟩⟩
+  · exact h
+
+theorem effT0_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT0 tbl dest tgt legal x s) := by
+  intro x s h
+  unfold effT0; split
+  · split
+    · exact h
+    · split
+      · exact counter_inv _ _ h.1 h.2
+      · exact eraseU_T2 _ _ h
+  split
+  · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
+  · split
+    · exact leave_inv _ _ _ (by decide) (by decide) h.1 h.2
+    · exact h
+
+theorem effT_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT tbl dest tgt legal x s) :=
+  fun x s h => effT0_T2 tbl dest (tgtE s tgt) legal x s h
+
+theorem effT0_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effT0 tbl dest tgt legal x { s with stack := rest }) := by
+  have hp := pop_v6x s x rest hst h
+  unfold effT0; split
+  · rename_i hw
+    have hs : isSpell x = false := by
+      simp only [isWard, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw; simp [isSpell]; omega
+    rw [if_neg (by simp [hs])] at hp
+    split
+    · exact (v6_iff _).2 hp
+    · split
+      · exact (v6_iff _).2 (counter_v6x none _ _ hp)
+      · apply (v6_iff _).2
+        intro o ho hz hne
+        rw [eraseU_objs] at ho
+        exact eraseU_keeps _ _ _ (by simp [isSpell]) (hp o ho hz hne)
+  split
+  · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
+  · split
+    · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
+    · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp
+
+theorem effT_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) (hst : s.stack = x :: rest)
+    (h : Valid₆ s) : Valid₆ (effT tbl dest tgt legal x { s with stack := rest }) :=
+  effT0_v6 tbl dest _ legal s x rest hst h
+
+def lifeAt (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
+
+/-! ## 702.21a "ward—[cost]": a general cost (Rules.wcost: mana, life, discard, sacrifice, any
+list of them), paid all-or-nothing (118.3, 601.2h) by the controller of the spell/ability the
+trigger names. Every action is an ordinary effect (EffI), so every effect theorem covers it -/
+
+/-- the effects a payment may run: nothing (mana: pool only), life loss of the payer, a discard
+(first card with the chosen id in the payer's hand), a sacrifice (chosen permanent: graveyard, or exile with a finality counter, 122.1h) -/
+def PayE (pl : Nat) (e : EffI) : Prop :=
+  e = .prims 0 [] ∨ (∃ n : Nat, e = .prims 0 [.life pl (-(n : Int))]) ∨
+    (∃ i, e = .first (fun o => o.p.id == i && isZ .hand pl o) .graveyard) ∨ (∃ i, e = .sacrifice i)
+
+/-- the hand card / controlled permanent with quality q the payer picked (118.3: it must exist) -/
+def inHand (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && isZ .hand pl o
+def sacOK (g : Game) (pl q i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && Qual.hits g q o.p
+
+/-- one part: the effect it runs, the pool after, the picks left; none = can't be paid now (118.3) -/
+def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option (EffI × Mana × List Nat)
+  | .mana k => (pay m k).map fun m' => (.prims 0 [], m', ids)
+  | .life n => if decide ((n : Int) ≤ lifeAt g pl) then some (.prims 0 [.life pl (-(n : Int))], m, ids) else none   -- 119.4
+  | .discard => match ids with
+    | i :: r => if inHand g pl i then some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) else none
+    | [] => none
+  | .sac q => match ids with
+    | i :: r => if sacOK g pl q i then some (.sacrifice i, m, r) else none
+    | [] => none
+  | .manaX _ => none   -- never reached: wpay evaluates (WPart.at) first
+  | .lifeX _ => none
+
+/-- pay the parts in order, each checked against the state the earlier parts left; any failure =
+nothing paid at all. Result: the game after the actions and the pool after the mana -/
+def wpay (pl src : Nat) : List WPart → Game → Mana → List Nat → Option (Game × Mana)
+  | [], g, m, _ => some (g, m)
+  | p :: ps, g, m, ids => match wpstep pl g m ids (p.at g src pl) with   -- 702.1b: X read now
+    | some (e, m', r) => wpay pl src ps (e.run g) m' r
+    | none => none
+
+/-- 107.4h (R30, GAPS 314): the {S} symbols among a ward cost's mana parts (each needs snow mana) -/
+def wSnow : List WPart → Nat
+  | [] => 0
+  | .mana k :: ps => k.snowS + wSnow ps
+  | _ :: ps => wSnow ps
+
+/-- a chain of payment effects from g to g' -/
+inductive PayChain (pl : Nat) : Game → Game → Prop
+  | refl (g : Game) : PayChain pl g g
+  | step (e : EffI) (g g' : Game) (he : PayE pl e) (h : PayChain pl (e.run g) g') : PayChain pl g g'
+
+theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart) (e : EffI) (m' : Mana) (r : List Nat)
+    (h : wpstep pl g m ids p = some (e, m', r)) : PayE pl e := by
+  cases p with
+  | mana k =>
+    unfold wpstep at h; dsimp only at h; cases hp : pay m k <;> rw [hp] at h <;> simp at h
+    rw [← h.1]; exact Or.inl rfl
+  | life n =>
+    unfold wpstep at h; dsimp only at h; by_cases hl : (n : Int) ≤ lifeAt g pl
+    · rw [if_pos (by simpa using hl)] at h; cases h; exact Or.inr (Or.inl ⟨n, rfl⟩)
+    · rw [if_neg (by simpa using hl)] at h; cases h
+  | discard =>
+    unfold wpstep at h; dsimp only at h; cases ids with
+    | nil => cases h
+    | cons i t =>
+      simp only at h; by_cases hh : inHand g pl i = true
+      · rw [if_pos hh] at h; cases h; exact Or.inr (Or.inr (Or.inl ⟨i, rfl⟩))
+      · rw [if_neg hh] at h; cases h
+  | sac q =>
+    unfold wpstep at h; dsimp only at h; cases ids with
+    | nil => cases h
+    | cons i t =>
+      simp only at h; by_cases hh : sacOK g pl q i = true
+      · rw [if_pos hh] at h; cases h; exact Or.inr (Or.inr (Or.inr ⟨i, rfl⟩))
+      · rw [if_neg hh] at h; cases h
+  | manaX _ => cases h
+  | lifeX _ => cases h
+
+theorem wpay_chain (pl src : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
+    wpay pl src ps g m ids = some (g', m') → PayChain pl g g'
+  | [], g, m, ids, g', m', h => by simp only [wpay, Option.some.injEq, Prod.mk.injEq] at h; rw [← h.1]; exact .refl g
+  | p :: ps, g, m, ids, g', m', h => by
+    simp only [wpay] at h; split at h
+    · rename_i e m1 r hs
+      exact .step e g g' (wpstep_payE pl g m ids _ e m1 r hs) (wpay_chain pl src ps _ m1 r g' m' h)
+    · cases h
+
+/-- property transport along a payment chain -/
+theorem PayChain.pres {pl : Nat} (P : Game → Prop) (hP : ∀ e g, PayE pl e → P g → P (e.run g)) :
+    ∀ {g g' : Game}, PayChain pl g g' → P g → P g'
+  | _, _, .refl _, h => h
+  | _, _, .step e g g' he hc, h => PayChain.pres P hP hc (hP e g he h)
+
+/-- 704.5d at once for a token paid away (a sacrificed token): it ceases to exist before anyone
+could see it in the graveyard (own call, HOLES-FILLED: SBAs are checked before the next priority
+and the paid ward trigger resolves doing nothing) -/
+def tokGone (g : Game) : Game := { g with objs := g.objs.filter fun o => !o.token || onBf o || o.zone == .phased }   -- 702.26d (R32): a phased-out token still exists
+
+/-- 702.21a payment: when the round of passes completes with an unpaid ward trigger x on top,
+the controller of the spell/ability it names may (R.wpay) pay its cost R.wcost k with the
+objects they pick (R.wpick); paid = the trigger becomes paid (resolves doing nothing); any part
+unpayable = nothing happens, so the trigger stays unpaid and counters -/
+def wardPay (R : Rules) (c : CS) : CS :=
+  match c.ps.s.stack with
+  | x :: rest =>
+    if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
+      let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
+      match wpay pl x.1 (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
+      | some r =>
+        if wSnow (R.wcost (wardCostOf x)) ≤ snowIn c pl then   -- 107.4h (R30): {S} parts need snow mana in the pool
+        { c with pools := c.pools.set pl r.2, snow := snowAfter c pl (wSnow (R.wcost (wardCostOf x))),
+                 ps := { c.ps with s := { c.ps.s with g := tokGone r.1, stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } }
+        else c
+      | none => c
+    else c
+  | [] => c
+
+def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : TMove → CS → CS
+  | .base .pass, c => { wardPay R c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c).ps }
+  | m, c => m.apply R c
+
+/-- wardPay leaves the game alone, or swaps a (non-spell) ward entry on top for its paid twin
+after a chain of payment effects (and 704.5d for paid-away tokens) -/
+theorem wardPay_cases (R : Rules) (c : CS) : wardPay R c = c ∨
+    ∃ (x : Nat × Nat) (rest : List (Nat × Nat)) (P : List Mana) (S : Nat → Nat) (pl : Nat) (g' : Game), c.ps.s.stack = x :: rest ∧ isWard x = true ∧
+      PayChain pl c.ps.s.g g' ∧
+      wardPay R c = { c with pools := P, snow := S, ps := { c.ps with s := { c.ps.s with g := tokGone g', stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } } := by
+  unfold wardPay; split
+  · rename_i x rest hst
+    split
+    · rename_i hc
+      simp only [Bool.and_eq_true] at hc
+      dsimp only
+      split
+      · rename_i r hp
+        split
+        · exact Or.inr ⟨x, rest, _, _, _, r.1, hst, hc.1.1.2, wpay_chain _ _ _ _ _ _ r.1 r.2 hp, rfl⟩
+        · exact Or.inl rfl
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
+
+theorem ward_not_spell (x : Nat × Nat) (h : isWard x = true) : isSpell x = false := by
+  simp only [isWard, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h; simp [isSpell]; omega
+
+theorem wardRaw_not_spell (a sid k : Nat) : isSpell (a, wardRaw sid k) = false := by simp [isSpell, wardRaw]
+
+theorem tokGone_sub (g : Game) : ∀ o ∈ (tokGone g).objs, o ∈ g.objs := fun o ho => (List.mem_filter.mp ho).1
+
+theorem tokGone_tokens (g : Game) : TokensOnBf (tokGone g) := by
+  intro o ho ht
+  have := (List.mem_filter.mp ho).2; simp [ht, onBf] at this; exact this
+
+theorem tokGone_valid (g : Game) (h : Valid12 g) : Valid12 (tokGone g) :=
+  ⟨fun o ho => h.1 o (tokGone_sub g o ho), (List.filter_sublist.map _).nodup h.2⟩
+
+theorem tokGone_v5 (g : Game) (h : Valid₅ g) : Valid₅ (tokGone g) := fun o ho => h o (tokGone_sub g o ho)
+
+theorem tokGone_keeps (g : Game) (h : Valid₅ g) : Keeps g (tokGone g) := by
+  intro o ho hz
+  refine ⟨o, List.mem_filter.mpr ⟨ho, ?_⟩, rfl, hz⟩
+  simp [(h o ho).1 hz]
+
+theorem tokGone_back (g : Game) : Keeps (tokGone g) g := fun o ho hz => ⟨o, tokGone_sub g o ho, rfl, hz⟩
+
+/-- a payment chain keeps ids valid, every stack object, and Valid₅ -/
+theorem payChain_ok {pl : Nat} {g g' : Game} (hc : PayChain pl g g') (h : Valid12 g) (h5 : Valid₅ g) :
+    Valid12 g' ∧ Keeps g g' ∧ Valid₅ g' :=
+  hc.pres (fun x => Valid12 x ∧ Keeps g x ∧ Valid₅ x)
+    (fun e x _ hx => ⟨EffI.valid e x hx.1, keeps_trans _ _ _ hx.2.1 (EffI.keeps e x hx.1), EffI.valid5 e x hx.2.2⟩)
+    ⟨h, fun o ho hz => ⟨o, ho, rfl, hz⟩, h5⟩
+
+theorem payChain_back {pl : Nat} {g g' : Game} (hc : PayChain pl g g') : Keeps g' g := by
+  induction hc with
+  | refl _ => exact fun o ho hz => ⟨o, ho, rfl, hz⟩
+  | step e g g' _ _ ih => exact keeps_trans _ _ _ ih (EffI.back e g)
+
+theorem wardPay_inv (R : Rules) (c : CS) (h : Inv c) : Inv (wardPay R c) := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', hst, hw, hc, e⟩
+  · rw [e]; exact h
+  · rw [e]
+    obtain ⟨hv, hk, h5⟩ := payChain_ok hc h.1 h.2.1.2.1
+    refine ⟨tokGone_valid g' hv, ⟨?_, tokGone_v5 g' h5, h.2.1.2.2⟩, tokGone_tokens g'⟩
+    intro y hy hs
+    rcases List.mem_cons.mp hy with rfl | hy
+    · rw [wardRaw_not_spell] at hs; cases hs
+    · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 y (by rw [hst]; exact List.mem_cons_of_mem _ hy) hs
+      obtain ⟨o2, ho2, hid2, hz2⟩ := keeps_trans _ _ _ hk (tokGone_keeps g' h5) o ho hz
+      exact ⟨o2, ho2, hid2.trans hid, hz2⟩
+
+theorem wardPay_v6 (R : Rules) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (wardPay R c).ps.s := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', hst, hw, hc, e⟩
+  · rw [e]; exact h
+  · rw [e]
+    intro o ho hz
+    obtain ⟨o1, ho1, hid, hz1⟩ := keeps_trans _ _ _ (tokGone_back g') (payChain_back hc) o ho hz
+    have hm := h o1 ho1 hz1
+    rw [hst, hid] at hm
+    rcases List.mem_cons.mp hm with e2 | hm
+    · have := ward_not_spell x hw; rw [← e2] at this; simp [isSpell] at this
+    · exact List.mem_cons_of_mem _ hm
+
+def tplayT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (ms : List TMove) (c : CS) : CS :=
+  ms.foldl (fun c m => TMove.applyT R ctr cpy dest tgt legal m c) c
+
+theorem gpassT_v6 (t abil) (tbl dest tgt legal) (c : CS) (h : Valid₆ c.ps.s) :
+    Valid₆ (gpass t abil (effT tbl dest tgt legal) c.ps).s := by
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · show Valid₆ (resolveTop abil (effT tbl dest tgt legal) t.n c.ps.active c.ps.s)
+      unfold resolveTop; split
+      · exact h
+      · rename_i x rest hst
+        exact window_v6 abil _ _ _ (effT_v6 tbl dest tgt legal c.ps.s x rest hst h)
+
+/-- MAIN THEOREM (current): targets with fizzling, counters, copies, spells leaving the stack,
+combat, turn steps, SBAs and triggers: from any valid start, every input sequence keeps all six
+invariants (ids unique and below the counter, every spell entry has its card on the stack and
+vice versa, no token off the battlefield, no spell trigger pending) -/
+theorem tplayT_ok (R : Rules) (ctr cpy dest tgt legal) :
+    ∀ (ms : List TMove) (c : CS), Inv c → Valid₆ c.ps.s →
+      Inv (tplayT R ctr cpy dest tgt legal ms c) ∧ Valid₆ (tplayT R ctr cpy dest tgt legal ms c).ps.s
+  | [], c, h, h6 => ⟨h, h6⟩
+  | m :: ms, c, h, h6 => by
+    show Inv (tplayT R ctr cpy dest tgt legal ms (m.applyT R ctr cpy dest tgt legal c)) ∧
+      Valid₆ (tplayT R ctr cpy dest tgt legal ms (m.applyT R ctr cpy dest tgt legal c)).ps.s
+    apply tplayT_ok R ctr cpy dest tgt legal ms
+    · unfold TMove.applyT; split
+      · exact gpass_T3 _ _ _ (effT_T2 _ _ _ _) _ (wardPay_inv R c h)
+      · exact tmove_inv R _ c h
+    · unfold TMove.applyT; split
+      · exact gpassT_v6 _ _ _ _ _ _ _ (wardPay_v6 R c h6)
+      · rename_i hne
+        have := tmoveF_v6 R ctr cpy dest m c h6
+        unfold TMove.applyF at this; split at this
+        · rename_i hne2; simp_all
+        · exact this
+
+/-! ## combat record: attackers and blocks ride along with the game -/
+
+/-- replacement effects in force (614): chosen order and the effects, read off the game -/
+structure RCtx where
+  pick : Nat → List (Rep Prim) → Prim → Nat := fun _ _ _ => 0   -- 616.1: the choosing player (first argument) picks the replacement
+  reps : Game → SB.Perm → List (Rep Prim) := fun _ _ => []   -- R26 (GAPS 327, 609.7b/614.2): the replacement/prevention effects applying to damage from this source, read as the damage is dealt (source = its last known information)
+  drawR : Game → Nat → Option EffI := fun _ _ => none   -- 614.11: "instead of drawing, ..."
+  -- R34 (GAPS 341): reason for new fields: the day/night designation lives in the full loop (FC.dn) and the
+  -- daybound/nightbound abilities are card data; the untap step's entry (GameValidAllP1.entW0) reads both here
+  dnNow : Option CR.DayNightPrev.DN := none   -- 726/502.2: day, night or neither as this step begins (set by the loop, GameValidAllP4.skipX)
+  dnFlipL : Option CR.DayNightPrev.DN → Game → List Nat := fun _ _ => []   -- 702.145c/f: the permanents transformed as it becomes (or is) that day/night (card data; CR/DayNightLoop)
+  dnBecome : Game → Option CR.DayNightPrev.DN → Option CR.DayNightPrev.DN := fun _ d => d   -- 702.145d/g: the day/night after the "any time" check on this board (card data: KwDaybound.becomes; CR/DayNightLoop)
+  dnFace : Game → Nat → Option FaceC := fun _ _ => none   -- R37 (GAPS 347): 712.8d/e card data: the face now up of permanent i after a day/night transform (on the board after the flip), none = no face data; applied with a new timestamp (613.7g, GameValidAllP1.dnTf)
+
+end CR.GameValidStack

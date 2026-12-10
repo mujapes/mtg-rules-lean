@@ -1,4 +1,3 @@
-import CR.Evasion
 import CR.GameMove
 import CR.Replace
 /-!
@@ -25,12 +24,14 @@ def moveR (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (g : Game) 
 /-- 701.8a + 702.12b destroy, now with replacement: indestructible still stops it first. -/
 def destroyR (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (g : Game) (t : Nat) : Game :=
   match findBf g t with
-  | some o => if o.p.has SB.Flag.indestr then g else moveR pick rs g ⟨t, .graveyard⟩
+  | some o => if o.p.has SB.Flag.indestr then g
+              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else moveR pick rs g ⟨t, finZ o⟩
   | none => g
 
 def sacrificeR (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (g : Game) (pl t : Nat) : Game :=
   match findBf g t with
-  | some o => if o.p.ctrl == pl then moveR pick rs g ⟨t, .graveyard⟩ else g
+  | some o => if o.p.ctrl == pl then moveR pick rs g ⟨t, finZ o⟩ else g
   | none => g
 
 /-! ## Theorems (all states, all replacement effects) -/
@@ -49,7 +50,9 @@ theorem destroyR_nil (pick) (g : Game) (t : Nat) : destroyR pick [] g t = destro
     dsimp only
     split
     · rfl
-    · exact moveR_plain pick [] g _ (by simp)
+    · split
+      · rfl
+      · exact moveR_plain pick [] g _ (by simp)
 
 /-- 614.6: a move replaced by nothing does not happen. -/
 theorem moveR_prevented (pick) (rs : List (Rep Mv)) (g : Game) (m : Mv) (h : (replace pick rs m).1 = none) :

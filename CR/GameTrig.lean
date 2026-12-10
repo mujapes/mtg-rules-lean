@@ -13,8 +13,19 @@ open CR.SB
 
 abbrev GPat := GO → Event → Bool
 
+/-- 603.10a (R23, GAPS 318): zones visible to all players (400.2); an object leaving one of them for a
+hand or library "that all players can see" looks back (face-down exile is not separated: OWN CALL R23-2) -/
+def publicZ : Zone → Bool
+  | .battlefield | .graveyard | .stack | .exile | .command => true
+  | _ => false
+
+/-- 603.10a: leaves-the-battlefield (incl. sacrifice), a card leaving a graveyard, and a visible object
+put into a hand or library look back in time; R24 (GAPS 318): so do phasing out (603.10b), becoming
+unattached (603.10c), losing control (603.10d), being countered (603.10e), losing the game (603.10f) and
+planeswalking away (603.10g) -/
 def looksBack : Event → Bool
-  | .zone _ _ frm _ => frm == .battlefield
+  | .zone _ _ frm to => frm == .battlefield || frm == .graveyard || ((to == .hand || to == .library) && publicZ frm)
+  | .phasedOut _ | .unattached _ _ | .ctlLost _ _ | .countered _ | .lost _ | .planeswalkAway _ => true
   | _ => false
 
 def lookIn (pre post : Game) (e : Event) : Game := if looksBack e then pre else post
@@ -35,10 +46,14 @@ def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
       if o.zone == .stack && o.p.id == n then List.replicate (cascN g o) ⟨o.p.ctrl, (o.p.id, cascKey)⟩ else []
   | _ => []
 
+/-- 708.2a (R26, GAPS 315): a face-down permanent has no abilities (its printed triggered abilities
+don't trigger; Game.down is the face-down record, read in the state the event looks in) -/
+def hasAbil (g : Game) (o : GO) : Bool := onBf o && !(g.down.any (·.1 == o.p.id))
+
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   ((lookIn pre post e).objs.flatMap fun o =>
-    if onBf o then
+    if hasAbil (lookIn pre post e) o then
       (List.range (abil o).length).filterMap fun k =>
         match (abil o)[k]? with
         | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
@@ -72,7 +87,8 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     (ho : o ∈ g.objs) (hb : onBf o = true) (hd : dies (bfView g) o.p = true)
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
-    (hdz : deathZ o.dz = .graveyard) :   -- not replaced (614.6): a replaced death is no dies event
+    (hdz : dieZ o = .graveyard)   -- not replaced (614.6): a replaced death is no dies event
+    (hfd : g.down.any (·.1 == o.p.id) = false) :   -- 708.2a: face up
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
   have hz : o.zone = .battlefield := by simpa [onBf] using hb
@@ -86,7 +102,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [hb, if_true]
+  simp only [hasAbil, hb, Bool.true_or, ite_true, hfd, Bool.not_false, Bool.and_true, if_true]
   refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩
   simp [hk, hp n]
 

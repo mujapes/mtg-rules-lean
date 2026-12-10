@@ -1,0 +1,51 @@
+import CR.ManaAbilityLoop
+import CR.GameValidP3
+/-!
+# 605.1b/605.4a triggered mana abilities on the loop (R30, GAPS 325)
+
+R30 hub: `Rules.mtrig g o a` is the mana added by the triggered mana abilities in force that trigger
+on activating mana ability a of o ("whenever you tap a land for mana, add one additional mana of
+any type that land produced"). 605.4a: they don't use the stack and resolve right after the mana
+ability; the loop's mana move (`Move.apply (.mana ..)`) activates the ability as `mTrig`: its
+output plus that mana, in the same step.
+* mana_trig_pool: the pool gets the ability's mana plus the triggered mana, at once (605.3b + 605.4a)
+* mana_trig_none: with no triggered mana ability in force, exactly the old mana ability
+* mana_trig_board: the board changes only by the {T} of the source (no stack entry, no pending trigger)
+* mana_trig_no_stack: the stack and the pending-trigger list are untouched (605.4a "don't use the stack")
+Not modelled: 107.4h a triggered mana ability's mana counts as snow by its own source, while the
+loop records it with the activated ability's source (GAPS 325 rest).
+-/
+namespace CR.ManaTrigLoop
+open CR CR.Gm CR.GameValid
+
+theorem mTrig_out (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).out = a.out.add (R.mtrig g o a) := rfl
+theorem mTrig_tap (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).tapC = a.tapC := rfl
+
+/-- THEOREM (605.3b, 605.4a): the pool holds the ability's mana plus the triggered mana right away -/
+theorem mana_trig_pool (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
+    (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (ha : (R.mabG o (R.mab o.p.name))[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (Move.apply R (.mana pl src k paying) c).pools =
+      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) := by
+  show (activateMana _ paying c pl src k).pools = _
+  exact ManaAbilityLoop.mana_resolves _ paying c pl src k o (mTrig R c.ps.s.g o a) hw hf hc
+    (by simp [ha]) (by simpa [mTrig_tap] using ht)
+
+/-- with no triggered mana abilities in force (mtrig = nothing), the mana ability alone -/
+theorem mana_trig_none (a : MAb) : a.out.add ({} : Mana) = a.out := by
+  cases a with | mk t out => cases out; simp [Mana.add]
+
+/-- THEOREM (605.4a): the board changes only by the source's {T} -/
+theorem mana_trig_board (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) :
+    (Move.apply R (.mana pl src k paying) c).ps.s.g = c.ps.s.g ∨
+    (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true :=
+  ManaAbilityLoop.mana_board _ paying c pl src k
+
+/-- THEOREM (605.4a): no stack entry and no pending trigger: the triggered mana ability resolved at once -/
+theorem mana_trig_no_stack (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) :
+    (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
+    (Move.apply R (.mana pl src k paying) c).ps.s.pend = c.ps.s.pend := by
+  have := ManaAbilityLoop.mana_window (fun o => (R.mabG o (R.mab o.p.name)).map (mTrig R c.ps.s.g o)) paying c pl src k
+  exact ⟨this.1, this.2.1⟩
+
+end CR.ManaTrigLoop

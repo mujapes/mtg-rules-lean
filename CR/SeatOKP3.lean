@@ -1,0 +1,345 @@
+import CR.GameLeaveAll
+import CR.SeatOKP1
+import CR.SeatOKP2
+set_option linter.deprecated false
+-- part 3 of CR.SeatOK (lines 575-851 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.SeatOK
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+/-! ## the rules' own turn flow (FC): turn-based actions, land drops, 117.5 settling -/
+
+theorem enter_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (enter p g) := by
+  unfold enter; split
+  · intro x hx
+    exact map_seats _ _ (by exact keepF _ (fun o => by unfold untapGO; split <;> (try split) <;> simp)) h x hx
+  · exact drawG_seats _ _ h
+  · intro x hx
+    exact map_seats _ _ (by exact keepF _ (fun o => by unfold clearGO; split <;> simp)) h x hx
+  · exact h
+
+theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (enterP p g) := by
+  unfold enterP; split
+  · intro x hx
+    have h' : Seats n (phStep p.active g) := by
+      intro o' ho; obtain ⟨A, B, e⟩ := phStep_shape p.active g; rw [e] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho; simpa [phF] using h o hm
+    exact map_seats _ _ (by exact keepF _ (fun o => by unfold untapIn untapGO; split <;> (try split) <;> (try split) <;> simp)) h' x hx
+  · exact enter_seats p g h
+
+/-- R37: the day/night transforms (dnTf) change no owner or controller -/
+theorem dnTf_seats {n : Nat} (X : RCtx) (l : List Nat) (g : Game) (h : Seats n g) : Seats n (dnTf X l g) :=
+  fun o ho => tfApply_seats { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } h o ho
+
+theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (s : WG) (h : Seats n s.g) :
+    Seats n (entW R X p s).g := by
+  show Seats n (entW0 R X p s).g
+  unfold entW0; split
+  · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
+  · split
+    · exact h
+    · show Seats n (dnEnter X p (enterP p s.g))
+      unfold dnEnter; split
+      · exact dnTf_seats X _ _ (enterP_seats p s.g h)
+      · exact enterP_seats p s.g h
+
+theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
+    Seats n (advStepX R X a fs).ps.s.g := by
+  unfold advStepX; dsimp only
+  by_cases hk : R.skips (pnext R a fs) = true
+  · simp only [hk, ite_true]; exact h
+  · simp only [hk]; exact entW_seats R X hX _ _ h
+
+theorem settleC_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Seats n (settleC R c).ps.s.g := by
+  unfold settleC; split
+  · exact h
+  · exact window_seats R.abil _ _ _ h
+
+/-- 305.1: a land comes in under the player whose hand it was in -/
+theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.ps.s.g) : Seats n (landC R c pl i).ps.s.g := by
+  unfold landC; split
+  · exact h
+  · rename_i o ho
+    have hm := (find_mem _ _ _ ho).1
+    split
+    · exact toBf_seats c.ps.s.g _ o hm ⟨rfl, Or.inl rfl⟩ h
+    · exact h
+
+theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (g : Game), Seats n g → Seats n (discardTo R pl ids g)
+  | [], _, h => h
+  | i :: is, g, h => by
+    unfold discardTo; simp only [List.foldl_cons]
+    apply discardTo_seats R pl is
+    split
+    · exact EffI.run_seats (disc1 pl i) g trivial h
+    · exact h
+
+theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List Nat) (g : Game) (h : Seats n g) :
+    Seats n (discG R pl ids g) := by
+  have h1 := discardTo_seats R pl ids g h
+  unfold discG; dsimp only; split
+  · exact h1
+  · exact enter_seats { p with step := .cleanup } _ h1
+
+theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : RCtxOK n (skipX R s X) := by
+  unfold skipX; split
+  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact hX
+
+theorem backE_seatOK {n : Nat} (pl : Nat) : ∀ (ms acc : List Nat), (Dig.backE pl ms acc).seatOK n
+  | [], _ => trivial
+  | _ :: r, acc => ⟨trivial, fun _ => backE_seatOK pl r _⟩
+
+theorem dig_seatOK {n : Nat} (pl kb : Nat) (stop : GO → Bool) (take : List Nat → Nat → EffI)
+    (ht : ∀ ms h, (take ms h).seatOK n) : ∀ (f : Nat) (ms : List Nat), (Dig.dig pl kb stop take f ms).seatOK n
+  | 0, ms => backE_seatOK pl ms []
+  | f + 1, ms => fun i => by
+      show (if i == 1 then _ else _ : EffI).seatOK n
+      split
+      · exact ⟨trivial, fun _ => ht _ _⟩
+      · split
+        · exact ⟨trivial, fun _ => dig_seatOK pl kb stop take ht f _⟩
+        · exact backE_seatOK pl ms []
+
+/-- 702.85a: the engine's cascade names no new controller: always seat-safe -/
+theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Dig.cascLoop R g chs sid).seatOK n := by
+  unfold Dig.cascLoop; split
+  · trivial
+  · refine dig_seatOK _ _ _ (Dig.cascTake _ _ _ R.smv) (fun ms h => ?_) _ _
+    intro i
+    show (if i == 0 then _ else _ : EffI).seatOK n
+    split
+    · exact ⟨trivial, backE_seatOK _ _ _⟩
+    · exact backE_seatOK _ _ _
+
+theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
+  refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
+  show (effLoop s R k).seatOK n
+  unfold effLoop; split
+  · exact cascLoop_seatOK _ _ _ _
+  refine hR.2.2.2 _ _ _ _ ?_
+  simp only [effChosen]
+  split
+  · split
+    · split
+      · split
+        · exact hR.2.1 _ _ _ _
+        · exact hR.2.2.1 _ _ _ _ _
+      · exact hR.2.1 _ _ _ _
+    · exact hR.1 _
+  · exact hR.1 _
+
+theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g) : Seats n g' :=
+  fun o ho => h o (e ▸ ho)
+
+/-- 613.7f: the new timestamp of a permanent turned face up keeps owners and controllers -/
+theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : Seats n (upG g i) := by
+  intro o ho
+  simp only [upG, stampG, List.mem_map] at ho
+  obtain ⟨x, hx, e⟩ := ho
+  have := h x hx
+  by_cases hi : x.p.id = i
+  · simp [hi] at e; rw [← e]; exact this
+  · simp [hi] at e; rw [← e]; exact this
+
+theorem trigC_objs (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
+theorem withEvs_objs (cc : CC) (es) : (withEvs cc es).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
+theorem annW_objs (tgt legal) (cc : CC) : (annW tgt legal cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
+theorem prune_objs (gr) (cc : CC) : (tchPrune gr cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
+
+theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
+    (ctr cpy dest tgt legal ap m) (cc : CC) (h : Seats n cc.c.ps.s.g) :
+    Seats n (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
+  -- Seats only reads `objs`: pass through trigC/annW/withEvs by objs equalities, so no
+  -- unification compares whole games through fcAct's definition
+  have h1 := cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
+  have ha := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) (seats_objs (withEvs_objs _ _) h1))
+  have h2 := cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
+    (seats_objs (trigC_objs R.abil R.tmore R.tonce cc.c.ps.s.g _) ha)
+  have hb := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) h2)
+  cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
+    (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) hb)
+
+/-- fcAct_seats for a result given by its cc (R27: the face-down marked castC input) -/
+theorem fcAct_seats2 {n : Nat} (R : Rules) (X : RCtx) (ctr cpy dest tgt legal ap m) (cc : CC) (s2 : FC)
+    (he : s2.cc = fcAct R ctr cpy dest tgt legal X ap m cc) (hR : RulesOK n R) (hX : RCtxOK n X)
+    (h : Seats n cc.c.ps.s.g) : Seats n s2.cc.c.ps.s.g := by
+  rw [he]; exact fcAct_seats R hR X hX ctr cpy dest tgt legal ap m cc h
+
+/-- item 3 (R32): the cast marks and the generic cast cost part keep owners and controllers -/
+theorem fdIn_seats {n : Nat} (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat) (sp : Nat) (ad : List Nat) (gx : Option (Nat × Nat × Bool)) (asp : Option (Nat × Nat)) (ph : Nat × Nat)
+    (h : Seats n c.ps.s.g) : Seats n (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g := by
+  obtain ⟨f, e, hk, _⟩ := fdIn_objs R fd ok nm c alt sp ad gx asp ph
+  intro o' ho; rw [e] at ho; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ho
+  rw [(hk x).2.2.2.1, (hk x).2.2.2.2]; exact h x hx
+
+theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
+    (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
+  have hcm : ∀ (R' : Rules) tg' (m : CMove), RulesOK n R' → Seats n (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.g := fun R' tg' m hR' =>
+    fcAct_seats R' hR' X hX ctr cpy dest tg' legal s.pos.active m s.cc h
+  have hRC : RulesOK n (rulesC s R) := rulesC_ok s R hR
+  unfold fcstep; dsimp only
+  by_cases hd : s.cc.c.ps.stepDone = true
+  · rw [if_pos hd]
+    split
+    · unfold discStep; split
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discG_seats R s.pos s.pos.active _ _ h)
+      · exact h
+    · exact settleC_seats R _ (advStepX_seats R _ (skipX_ok R s X hX) a (fsOf s) h)
+  · rw [if_neg hd]
+    split
+    · split
+      · exact h
+      · rename_i mv tg _
+        have hp : (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s.g = s.cc.c.ps.s.g := by unfold preAct; split <;> rfl
+        exact fcAct_seats (rulesC s R) hRC X hX ctr cpy dest _ legal s.pos.active (.t (.base mv)) _ (hp ▸ h)
+    · split; exact hcm _ _ _ hRC; exact h
+    · split; exact hcm _ _ _ hRC; exact h
+    · split; exact hcm _ _ _ hRC; exact h
+    · split
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (landC_seats R s.cc.c _ _ h)
+      · exact h
+    · split; exact hcm _ _ _ hRC; exact h
+    · exact h
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ h
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ h
+    · split
+      · exact h
+      · split
+        · rename_i o _ _
+          exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl hRC hX (fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h)
+        · exact h
+    · exact hcm _ _ _ hRC
+    · split
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (upG_seats _ _ h)
+      · exact h
+    · split
+      · split
+        · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (moveFirst_seats _ _ _ h)
+        · exact h
+      · exact h
+    · rename_i pl k
+      split
+      · refine cmove_seats R hR X hX ctr cpy dest tgt legal _ _ ?_
+        intro o' ho; simp only [setGame, SAct.run, List.mem_map] at ho; obtain ⟨o, hm, rfl⟩ := ho
+        rw [((R.sa k).hh pl _ o).2.2.2.1, ((R.sa k).hh pl _ o).2.2.2.2]; exact h o hm
+      · exact h
+
+/-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
+theorem fcrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :
+    ∀ (is : List FIn) (s : FC), Seats n s.cc.c.ps.s.g → Seats n (fcrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
+  | [], _, h => h
+  | i :: is, s, h => fcrun_seats R hR X hX ctr cpy dest tgt legal a is _ (fcstep_seats R hR X hX ctr cpy dest tgt legal a s i h)
+
+theorem gstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
+    (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
+  unfold gstep; split
+  · exact h
+  · split
+    · exact fcstep_seats R hR X hX ctr cpy dest tgt legal a s _ h
+    · exact fcstep_seats R hR X hX ctr cpy dest tgt legal a s _ h
+
+theorem grun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :
+    ∀ (is : List FIn) (s : FC), Seats n s.cc.c.ps.s.g → Seats n (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
+  | [], _, h => h
+  | i :: is, s, h => grun_seats R hR X hX ctr cpy dest tgt legal a is _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h)
+
+/-! ## 800.4a players leaving: their objects go, control returns to the owner -/
+
+theorem back_D (pl : Nat) (o : GO) : D o (back pl o) := by
+  unfold back; split
+  · exact ⟨rfl, Or.inr rfl⟩
+  · exact D_refl o
+
+theorem purge_seats {n : Nat} (pl : Nat) (s : WG) (h : Seats n s.g) : Seats n (purge pl s).g := by
+  refine seats_of (g := s.g) ?_ h
+  intro o' ho'
+  obtain ⟨o, ho, _, e⟩ := (mem_leave pl s.g.objs o').mp ho'
+  exact ⟨o, ho, e ▸ back_D pl o⟩
+
+theorem purgeFold_seats {n : Nat} : ∀ (l : List Nat) (s : WG), Seats n s.g →
+    Seats n (l.foldl (fun s p => if lostAt s.g p then purge p s else s) s).g
+  | [], _, h => h
+  | p :: ps, s, h => by
+    simp only [List.foldl_cons]
+    apply purgeFold_seats ps
+    split
+    · exact purge_seats p s h
+    · exact h
+
+theorem purgeAll_seats {n : Nat} (s : WG) (h : Seats n s.g) : Seats n (purgeAll s).g :=
+  purgeFold_seats _ s h
+
+/-- 613.1b layer 2 keeps every controller a seat: a new controller owns some object (ctlIn) -/
+theorem ctlIn_seat {n : Nat} {g : Game} {pl : Nat} (h : Seats n g) (hi : ctlIn g pl = true) : pl < n := by
+  simp only [ctlIn, List.any_eq_true, beq_iff_eq] at hi
+  obtain ⟨x, hx, rfl⟩ := hi; exact (h x hx).1
+
+theorem ctlLive_seat {n : Nat} (g : Game) (o : GO) (h : Seats n g) (ho : o.p.ctrl < n) : ctlLive g o < n := by
+  unfold ctlLive; split
+  · rename_i e he
+    have := List.mem_of_getLast? he
+    simp only [List.mem_filter, Bool.and_eq_true] at this
+    exact ctlIn_seat h this.2.2
+  · split
+    · exact ctlIn_seat h (by assumption)
+    · exact ho
+
+theorem setCtl_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (setCtl g) := by
+  intro o ho; obtain ⟨x, hx, rfl⟩ := GameLeaveAll.mem_setCtl ho
+  unfold ctlO; split
+  · have := ctlLive_seat g x h (h x hx).2
+    split <;> exact ⟨(h x hx).1, by simpa [SB.Perm.setF] using this⟩
+  · exact h x hx
+
+theorem purgeFC_seats {n : Nat} (R : Rules) (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (purgeFC R s).cc.c.ps.s.g :=
+  settleC_seats R (pcs s) (setCtl_seats _ (purgeAll_seats s.cc.c.ps.s h))
+
+theorem annFC_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal)
+    (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (annFC R ctr cpy dest tgt legal X s).cc.c.ps.s.g := by
+  unfold annFC; split
+  · exact h
+  · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+      (fun cc => Seats n cc.c.ps.s.g)
+      (fun cc hc => cmove_seats _ (rulesC_ok s R hR) X hX ctr cpy dest _ legal _ _ hc)
+      annFuel s.cc h
+
+theorem dropOne_seats {n : Nat} (g : Game) (f : Nat × Nat × Option Zone) (h : Seats n g) : Seats n (dropOne g f) := by
+  unfold dropOne; split
+  · exact h
+  · split
+    · exact h
+    · split
+      · exact h
+      · rename_i o ho; exact moveTo_seats _ o _ (find_mem _ _ _ ho).1 h
+
+theorem dropFold_seats {n : Nat} : ∀ (fs : List (Nat × Nat × Option Zone)) (g : Game), Seats n g → Seats n (fs.foldl dropOne g)
+  | [], _, h => h
+  | f :: fs, g, h => dropFold_seats fs _ (dropOne_seats g f h)
+
+/-- 608.2g: closing the free-cast window (fallback moves) introduces no player -/
+theorem dropC_seats {n : Nat} (c : CS) (h : Seats n c.ps.s.g) : Seats n (dropC c).ps.s.g :=
+  dropFold_seats c.ps.s.g.fcast c.ps.s.g h
+
+/-- R35: the "any time" day/night step changes no owner or controller -/
+theorem dnFC_seats {n : Nat} (X : RCtx) (t : FC) (h : Seats n t.cc.c.ps.s.g) : Seats n (dnFC X t).cc.c.ps.s.g :=
+  dnTf_seats X _ _ h
+
+theorem lstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
+    (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
+  unfold lstep; split
+  · exact h
+  · split
+    · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X _
+        (cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (dropC_seats s.cc.c h))))
+    · exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X _ (gstep_seats R hR X hX ctr cpy dest tgt legal a s i h)))
+
+/-- MAIN THEOREM: in whole games with players leaving (800.4a), from any start where every
+object's owner and controller is a seat (< n), every reachable state keeps that, for any
+inputs, provided the card effects and draw replacements only create tokens for / give control
+to seats. Nothing else (zone moves, casting, copies, SBA deaths, leaving) can introduce a player. -/
+theorem lrun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :
+    ∀ (is : List FIn) (s : FC), Seats n s.cc.c.ps.s.g → Seats n (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
+  | [], _, h => h
+  | i :: is, s, h => lrun_seats R hR X hX ctr cpy dest tgt legal a is _ (lstep_seats R hR X hX ctr cpy dest tgt legal a s i h)
+
+end CR.SeatOK

@@ -23,23 +23,59 @@ def view (g : Game) : Game := { g with objs := g.objs.filter fun o => !isOut g o
 def attachedTo (g : Game) (i : Nat) : List Nat :=
   (g.objs.filter fun o => onBf o && o.p.attached == some i).map (·.p.id)
 
+/-- 702.26b/d (R32, GAPS 318): the phased-out status is the zone value `.phased`. It is not a zone
+change in the rules' sense (702.26d): same object and id, no zone event, owner, controller, counters,
+damage, tapped state and attachment all kept. Every reader of the loop that looks at the battlefield
+(onBf, zone = .battlefield) therefore treats a phased-out permanent as though it does not exist. -/
+def phz (ids : List Nat) (z : Zone) (o : GO) : GO :=
+  if ids.contains o.p.id && (o.zone == .battlefield || o.zone == .phased) then { o with zone := z } else o
+
+/-- objects phased out attached to `i` (they come back with it, 702.26g) -/
+def attachedOut (g : Game) (i : Nat) : List Nat :=
+  (g.objs.filter fun o => o.zone == .phased && o.p.attached == some i).map (·.p.id)
+
 /-- phase out a set of permanents directly, their attachments indirectly (702.26g/h) -/
 def phaseOut (g : Game) (ids : List Nat) : Game :=
   let ind := ids.flatMap (attachedTo g)
   let direct := ids.filter fun i => !ind.contains i
-  { g with out := g.out ++ direct.map (·, true) ++ ind.map (·, false) }
+  { g with out := g.out ++ direct.map (·, true) ++ ind.map (·, false), objs := g.objs.map (phz (ids ++ ind) .phased) }
 
 /-- phase in the directly phased-out permanents in `ids` and everything indirectly out with them -/
 def phaseIn (g : Game) (ids : List Nat) : Game :=
-  let back := ids ++ ids.flatMap (attachedTo g)
-  { g with out := g.out.filter fun e => !back.contains e.1 }
+  let back := ids ++ ids.flatMap (attachedOut g)
+  { g with out := g.out.filter (fun e => !back.contains e.1), objs := g.objs.map (phz back .battlefield) }
 
 /-! ## Theorems (all states) -/
 
-/-- 702.26d: phasing changes no object, zone or player: only the status list -/
-theorem phaseOut_objs (g : Game) (ids) : (phaseOut g ids).objs = g.objs ∧ (phaseOut g ids).evs = g.evs ∧
-    (phaseOut g ids).pls = g.pls := ⟨rfl, rfl, rfl⟩
-theorem phaseIn_objs (g : Game) (ids) : (phaseIn g ids).objs = g.objs ∧ (phaseIn g ids).evs = g.evs := ⟨rfl, rfl⟩
+@[simp] theorem phz_id (ids z o) : (phz ids z o).p.id = o.p.id := by unfold phz; split <;> rfl
+@[simp] theorem phz_p (ids z o) : (phz ids z o).p = o.p := by unfold phz; split <;> rfl
+@[simp] theorem phz_token (ids z o) : (phz ids z o).token = o.token := by unfold phz; split <;> rfl
+@[simp] theorem phz_owner (ids z o) : (phz ids z o).owner = o.owner := by unfold phz; split <;> rfl
+
+/-- objects outside the battlefield (and not phased out) never change zone by phasing -/
+theorem phz_other (ids z o) (h1 : o.zone ≠ .battlefield) (h2 : o.zone ≠ .phased) : (phz ids z o).zone = o.zone := by
+  unfold phz; rw [if_neg (by simp [h1, h2])]
+
+/-- phasing moves a permanent only between the battlefield and the phased-out status -/
+theorem phz_bf (ids o) (z : Zone) (hz : z = .battlefield ∨ z = .phased) (h : o.zone = .battlefield ∨ o.zone = .phased) :
+    (phz ids z o).zone = .battlefield ∨ (phz ids z o).zone = .phased := by
+  unfold phz; split
+  · exact hz
+  · exact h
+
+/-- 702.26d: phasing changes no object identity, owner, characteristics or event: only the status -/
+theorem phaseOut_objs (g : Game) (ids) : (phaseOut g ids).objs.map (·.p) = g.objs.map (·.p) ∧ (phaseOut g ids).evs = g.evs ∧
+    (phaseOut g ids).pls = g.pls := ⟨by simp [phaseOut, Function.comp_def], rfl, rfl⟩
+theorem phaseIn_objs (g : Game) (ids) : (phaseIn g ids).objs.map (·.p) = g.objs.map (·.p) ∧ (phaseIn g ids).evs = g.evs :=
+  ⟨by simp [phaseIn, Function.comp_def], rfl⟩
+
+/-- 702.26b: a battlefield permanent that phases out is no longer on the battlefield (it does not exist for any reader) -/
+theorem phaseOut_off (g : Game) (ids : List Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id ∈ ids) (hb : onBf o = true) :
+    phz (ids ++ ids.flatMap (attachedTo g)) .phased o ∈ (phaseOut g ids).objs ∧ onBf (phz (ids ++ ids.flatMap (attachedTo g)) .phased o) = false := by
+  refine ⟨List.mem_map_of_mem ho, ?_⟩
+  have : (ids ++ ids.flatMap (attachedTo g)).contains o.p.id = true := List.contains_iff_mem.mpr (List.mem_append_left _ hi)
+  simp only [onBf, beq_iff_eq] at hb
+  unfold phz; rw [if_pos (by rw [this]; simp [hb])]; rfl
 
 theorem isOut_of_mem (g : Game) (i : Nat) (b : Bool) (h : (i, b) ∈ g.out) : isOut g i = true :=
   List.any_eq_true.mpr ⟨_, h, by simp⟩
@@ -64,6 +100,18 @@ theorem attached_hidden (g : Game) (ids : List Nat) (i a : Nat) (h : i ∈ ids) 
     simp only [phaseOut, List.mem_append, List.mem_map]
     exact Or.inr ⟨a, List.mem_flatMap.mpr ⟨i, h, ha⟩, rfl⟩))
 
+theorem attached_phased (g : Game) (ids : List Nat) (i x : Nat) (hi : i ∈ ids) (hx : x ∈ attachedTo g i) :
+    x ∈ attachedOut (phaseOut g ids) i := by
+  have hx0 := hx
+  simp only [attachedTo, List.mem_map, List.mem_filter] at hx
+  obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := hx
+  simp only [Bool.and_eq_true, onBf, beq_iff_eq] at hc
+  have hin : (ids ++ ids.flatMap (attachedTo g)).contains o.p.id = true :=
+    List.contains_iff_mem.mpr (List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi, hx0⟩))
+  simp only [attachedOut, phaseOut, List.mem_map, List.mem_filter]
+  refine ⟨phz _ .phased o, ⟨⟨o, ho, rfl⟩, ?_⟩, by simp⟩
+  unfold phz; rw [if_pos (by rw [hin]; simp [hc.1])]; simp [hc.2]
+
 /-- 702.26c: phasing back in what phased out (nothing else out before) leaves nothing out -/
 theorem phase_round_trip (g : Game) (ids : List Nat) (h0 : g.out = []) :
     (phaseIn (phaseOut g ids) ids).out = [] := by
@@ -72,7 +120,8 @@ theorem phase_round_trip (g : Game) (ids : List Nat) (h0 : g.out = []) :
   intro e he
   rcases he with ⟨x, ⟨hx, _⟩, rfl⟩ | ⟨x, hx, rfl⟩
   · simp [List.contains_iff_mem, hx]
-  · have hm : x ∈ ids ++ ids.flatMap (attachedTo (phaseOut g ids)) := List.mem_append_right _ hx
+  · have hm : x ∈ ids ++ ids.flatMap (attachedOut (phaseOut g ids)) := List.mem_append_right _ (by
+      obtain ⟨i, hi, ha⟩ := List.mem_flatMap.mp hx; exact List.mem_flatMap.mpr ⟨i, hi, attached_phased g ids i x hi ha⟩)
     have hc := List.contains_iff_mem.mpr hm
     simp only [phaseOut, h0, List.nil_append] at hc
     rw [hc]; simp
@@ -105,7 +154,7 @@ def goingOut (hasPh : GO → Bool) (g : Game) (pl : Nat) : List Nat :=
 
 /-- permanents of the active player that phased out DIRECTLY: they phase in (702.26h) -/
 def comingIn (g : Game) (pl : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.ctrl == pl && g.out.contains (o.p.id, true)).map (·.p.id)
+  (g.objs.filter fun o => o.zone == .phased && o.p.ctrl == pl && g.out.contains (o.p.id, true)).map (·.p.id)
 
 /-- both lists come from the state BEFORE the event (simultaneous); 702.26m: skipped untap = no event -/
 def phaseEvent (hasPh : GO → Bool) (skip : Bool) (g : Game) (pl : Nat) : Game :=
@@ -124,9 +173,12 @@ theorem in_out_disjoint (hasPh) (g : Game) (pl i : Nat) (hi : i ∈ comingIn g p
     simp only [Bool.and_eq_true] at h1; exact List.contains_iff_mem.mp h1.2, by simp⟩
   rw [← he] at this; simp_all
 
-/-- 702.26d: the phasing event moves no object and emits no event -/
+/-- 702.26d: the phasing event changes no object's identity or characteristics (only the phased-out
+status) and emits no event -/
 theorem phaseEvent_objs (hasPh skip) (g : Game) (pl) :
-    (phaseEvent hasPh skip g pl).objs = g.objs ∧ (phaseEvent hasPh skip g pl).evs = g.evs := by
-  unfold phaseEvent; split <;> exact ⟨rfl, rfl⟩
+    (phaseEvent hasPh skip g pl).objs.map (·.p) = g.objs.map (·.p) ∧ (phaseEvent hasPh skip g pl).evs = g.evs := by
+  unfold phaseEvent; split
+  · exact ⟨rfl, rfl⟩
+  · exact ⟨(phaseOut_objs _ _).1.trans (phaseIn_objs _ _).1, rfl⟩
 
 end CR.Gm

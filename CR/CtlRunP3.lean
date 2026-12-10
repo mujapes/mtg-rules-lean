@@ -1,0 +1,107 @@
+import CR.OutsideRun
+import CR.Assimilate
+import CR.CtlRunP1
+import CR.CtlRunP2
+set_option linter.deprecated false
+-- part 3 of CR.CtlRun (lines 265-368 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.CtlRun
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.OutsideGame CR.GameMain CR.SeatOK
+
+theorem activate_or (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) : OR c.ps.s (activate abil m c pl src k cs).ps.s :=
+  OR.of_keeps (Lib.activate_keeps abil m c pl src k cs)
+
+theorem activateMana_or (mab paying) (c : CS) (pl src k : Nat) :
+    OR c.ps.s (activateMana mab paying c pl src k).ps.s :=
+  OR.of_keeps (Lib.activateMana_keeps mab paying c pl src k)
+
+theorem move_or (R : Rules) (m : Move) (c : CS) : OR c.ps.s (m.apply R c).ps.s := by
+  cases m with
+  | cast pl i => (rw [Move.apply_cast]; split; ck_rfl; (unfold xsCast; split; ck_by cast_or _ _ _ c pl i; ck_by cast_or _ _ _ c pl i))
+  | act pl src k cs => ck_by activate_or _ _ c pl src k cs
+  | mana pl src k paying => ck_by activateMana_or _ _ c pl src k
+  | pass => ck_by gpass_or _ _ _ (fun x s => effOf_or R.eff x s) c.ps
+
+theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s := by
+  cases m with
+  | base m => ck_by move_or R m c
+  | check k active => ck_by window_or R.abil k active _
+  | _ => ck_rfl
+
+theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
+  rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]
+  · show g'.ctleffs = c.ps.s.g.ctleffs
+    exact hc.pres (fun g => g.ctleffs = c.ps.s.g.ctleffs) (fun e g he hg => by
+      rw [run_ctl_eq e g (by rcases he with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> exact id)]; exact hg) rfl
+
+theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
+    OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
+  unfold TMove.applyT; split
+  · have hw : OR c.ps.s (wardPay R c).ps.s := OR.same (wardPay_ctl R c)
+    exact (gpass_or _ _ _ (fun x s => effT_or _ dest tgt legal x s) (wardPay R c).ps).after hw
+  · ck_by tmove_or R _ c
+
+theorem tplayT_or (R : Rules) (ctr cpy dest tgt legal) :
+    ∀ (ms : List TMove) (c : CS), OR c.ps.s (tplayT R ctr cpy dest tgt legal ms c).ps.s
+  | [], _ => by ck_rfl
+  | m :: ms, c => (tplayT_or R ctr cpy dest tgt legal ms _).after (tmoveT_or R ctr cpy dest tgt legal m c)
+
+/-! ## the combat loop (CMove) -/
+
+theorem cmove_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s : CC) :
+    OR s.c.ps.s (m.apply R ctr cpy dest tgt legal X s).c.ps.s := by
+  show OR s.c.ps.s (m.apply0 R ctr cpy dest tgt legal X s).c.ps.s
+  cases m with
+  | t m =>
+    have := tmoveT_or R ctr cpy dest tgt legal m s.c
+    cases m <;> ck_by this
+  | block dp B => ck_rfl
+  | protect _ _ _ => simp only [CMove.apply0]; split <;> ck_rfl
+  | band _ _ => ck_rfl
+  | attackAt ap as =>
+    simp only [CMove.apply0]
+    ck_by tmoveT_or R ctr cpy dest tgt legal (.attack ap _) s.c
+  | draw ap =>
+    show OR s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
+    exact (window_or _ _ _ _).after (OR.sub (drawC_ctl X ap s.c.ps.s.g))
+  | fight dp asg => simp only [CMove.apply0]; split <;> ck_rfl
+
+/-- the combat loop keeps OR (no delayed trigger returns) -/
+theorem cplay_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) :
+    ∀ (ms : List CMove) (s : CC), OR s.c.ps.s (cplay R ctr cpy dest tgt legal X ms s).c.ps.s
+  | [], _ => by ck_rfl
+  | m :: ms, s => (cplay_or R X ctr cpy dest tgt legal ms _).after (cmove_or R X ctr cpy dest tgt legal m s)
+
+/-! ## the rules' own turn flow (FC) -/
+
+theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p s) := by
+  refine (begT_or _ _ _).after ?_
+  show OR s (entW0 R X p s)
+  unfold entW0; split
+  · exact (window_or _ _ _ _).after (OR.sub (drawC_ctl X p.active s.g))
+  · split
+    · ck_rfl
+    · intro e he hl
+      show e ∈ (dnEnter X p (enterP p s.g)).ctleffs
+      rw [show (dnEnter X p (enterP p s.g)).ctleffs = (enterP p s.g).ctleffs by unfold dnEnter; split <;> rfl]
+      revert e hl he; unfold enterP; split
+      · intro e he hl
+        simp only [phUntap, phStep, phEnd, List.mem_filter]
+        refine ⟨by simpa [phaseEvent, phaseOut, phaseIn] using he, ?_⟩
+        revert hl; cases e.2.2 <;> simp [DDur.lasting, DDur.on]
+      · exact fun e he hl => enter_ctl p s.g e he (DDur.lasting_eot _ hl)
+
+theorem advStepX_or (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : OR fs.ps.s (advStepX R X a fs).ps.s := by
+  unfold advStepX; dsimp only; split
+  · ck_rfl
+  · ck_by entW_or R X _ _
+
+theorem settleC_or (R : Rules) (c : CS) : OR c.ps.s (settleC R c).ps.s := by
+  unfold settleC; split
+  · ck_rfl
+  · ck_by window_or R.abil _ _ _
+
+theorem landC_or (R : Rules) (c : CS) (pl i : Nat) : OR c.ps.s (landC R c pl i).ps.s :=
+  OR.of_keeps (Lib.landC_keeps R c pl i)
+
+end CR.CtlRun

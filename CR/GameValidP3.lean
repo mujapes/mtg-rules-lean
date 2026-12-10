@@ -1,0 +1,478 @@
+import CR.Game
+import CR.Turn
+import CR.GameActivate
+import CR.GameCards
+import CR.GameCast
+import CR.GameCombatStep
+import CR.GameAttach
+import CR.GameMove
+import CR.GamePass
+import CR.GameSpell
+import CR.GameTap
+import CR.GameToken
+import CR.PrepareOne
+import CR.GameValidP1
+import CR.GameValidP2
+-- part 3 of CR.GameValid (lines 485-715 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValid
+open CR.Gm CR.SB
+
+/-- 608.2d: the option pl's choice k selects in g: their pick (Game.picks, a loop input) if it
+is in range and possible now (or impossibility is allowed, 701.55b); otherwise the first
+possible option; d if none is possible -/
+def pickC (g : Game) (pl k : Nat) (imp : Bool) (d n : Nat) (f : Game → Nat → Bool) : Nat :=
+  if g.picks (pl, k) < n && (imp || f g (g.picks (pl, k))) then g.picks (pl, k)
+  else ((List.range n).find? (f g)).getD d
+
+/-- 401.4: the library cards of pl with q moved to the bottom (end of the object list = bottom),
+ordered by the random key; every other object keeps its place -/
+def botObjs (g : Game) (pl : Nat) (q : GO → Bool) : List GO :=
+  g.objs.filter (fun o => !(isZ .library pl o && q o)) ++
+    (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id))
+
+theorem botObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) : (botObjs g pl q).Perm g.objs := by
+  unfold botObjs
+  refine ((List.mergeSort_perm _ _).append_left _).trans ?_
+  refine List.perm_append_comm.trans ?_
+  have := List.filter_append_perm (fun o => isZ .library pl o && q o) g.objs
+  simpa using this
+
+theorem botObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (o : GO) : o ∈ botObjs g pl q ↔ o ∈ g.objs :=
+  (botObjs_perm g pl q).mem_iff
+
+/-- 701.21a + 122.1h: sacrifice permanent t: to its owner's graveyard, or exile with a finality
+counter; indestructible and shield counters do not stop it -/
+def sacG (g : Game) (t : Nat) : Game :=
+  match findBf g t with
+  | some o => moveBf g t (finZ o)
+  | none => g
+
+/-- 122.1c: the shield replacement as an object update (removes one shield counter) -/
+def shF (x : GO) : GO := { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.shield } }
+
+theorem shieldOff_eq (g : Game) (t : Nat) : shieldOff g t = onObj g t shF := rfl
+
+/-- 614.6 then 122.1h (616.1 order as Game.dieZ, OWN CALL HOLES-FILLED): the replacement rz rewrites the graveyard
+destination first; a finality counter then sends a permanent still headed for the graveyard to exile -/
+def finAfter (o : GO) (z : Zone) : Zone := if z = .graveyard then finZ o else z
+
+/-- 701.8a destroy with a 614.6 zone replacement rz (rz = id: Gm.destroy). Effects never put a permanent onto
+the stack or outside the game (as EffI.leave): such a replaced destination does nothing -/
+def destroyZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
+  match findBf g t with
+  | some o => if o.p.has SB.Flag.indestr then g
+              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
+              else moveBf g t (finAfter o (rz .graveyard))
+  | none => g
+
+/-- 701.21a sacrifice with a 614.6 zone replacement rz (rz = id: sacG) -/
+def sacZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
+  match findBf g t with
+  | some o => if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
+              else moveBf g t (finAfter o (rz .graveyard))
+  | none => g
+
+theorem finAfter_id (o : GO) : finAfter o (id .graveyard) = finZ o := by simp [finAfter]
+
+theorem finZ_ne (o : GO) : finZ o ≠ .stack ∧ finZ o ≠ .outside := by unfold finZ; split <;> simp
+
+theorem destroyZ_id (g : Game) (t : Nat) : destroyZ g t id = Gm.destroy g t := by
+  unfold destroyZ Gm.destroy
+  cases findBf g t with
+  | none => rfl
+  | some o => simp [finAfter, (finZ_ne o).1, (finZ_ne o).2]
+
+theorem sacZ_id (g : Game) (t : Nat) : sacZ g t id = sacG g t := by
+  unfold sacZ sacG
+  cases findBf g t with
+  | none => rfl
+  | some o => simp [finAfter, (finZ_ne o).1, (finZ_ne o).2]
+
+theorem finZ_cases (o : GO) : finZ o = .graveyard ∨ finZ o = .exile := by
+  unfold finZ; split <;> simp
+
+def EffI.run : EffI → Game → Game
+  | .prims src ps, g => runPrims src g ps
+  | .leave t z, g => if z = .stack ∨ z = .outside then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
+  | .token p, g => create g p
+  | .tokenOf pk, g => match pk g with | some p => create g p | none => g
+  | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbf z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
+  | .move t z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbf z o && o.p.id == t)) z g)   -- 400.4a: an instant/sorcery stays put
+  | .tap t on, g => setTap g t on
+  | .control t pl, g => { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 613.1b: also a layer-2 record (611.2a: no stated end)
+  | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
+  | .typeC t st c cr sb e q dr, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e, dr)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
+  | .fromOut pl q z, g => bringOut g pl q z
+  | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
+  | .desig t d on, g => onObj g t (fun x => { x with p := desF d on x.p })
+  | .book f _, g => f g
+  | .gen h b _ _, g => genRun h b g
+  | .lose w, g => loseRun w g
+  | .delay s c k l p, g => { g with dnew := g.dnew ++ [{ ctrl := c, src := s, k := k, dur := l.dur, ref := l.ref, born := g.evs.length, pat := p, tag := g.cleanups }] }
+  | .attach a t, g => attachG g a t
+  | .attachP a q, g => attachPG g a q
+  | .putOnto t h, g => Gm.putOnto g t h
+  | .putOntoC t, g => Gm.putOnto g t (pickHost g t)
+  | .under e pl, g => onObj (e.run g) g.fresh (fun x => { x with p := gainCtl x.p pl })   -- new object id = old counter
+  | .bind e k, g => (k g.fresh).run (e.run g)
+  | .seq a b, g => b.run (a.run g)
+  | .choose pl k imp d n f o, g => (o (pickC g pl k imp d n f)).run g
+  | .destroy t rz, g => destroyZ g t rz
+  | .sacrifice t rz, g => sacZ g t rz
+  | .look r k, g => (k (r g)).run g
+  | .emblem pl, g => emblemG g pl
+  | .bottom pl q, g => { g with objs := botObjs g pl q }
+  | .draw pl, g => if !liveP g pl then g else if g.objs.any (isZ .library pl) then drawEvG pl (moveFirst (fun o => o.zone != .stack && (nbf .hand o && isZ .library pl o)) .hand g) else drewG g pl   -- R36 GAPS 345: 121.1 a draw emits its own event
+
+/-- the loop's destroy (701.8a) is one of: nothing (702.12b indestructible, or gone), the
+shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
+theorem destroy_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
+    (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = onObj g t shF ∨
+      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.destroy t rz).run g = moveBf g t z := by
+  simp only [EffI.run, destroyZ]
+  split
+  · split
+    · exact .inl rfl
+    · split
+      · exact .inr (.inl rfl)
+      · split
+        · exact .inl rfl
+        · rename_i hz; exact .inr (.inr ⟨_, fun e => hz (.inl e), fun e => hz (.inr e), rfl⟩)
+  · exact .inl rfl
+
+/-- the loop's sacrifice (701.21a) is nothing (gone) or a battlefield move to the graveyard or
+exile (122.1h) -/
+theorem sacrifice_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
+    (EffI.sacrifice t rz).run g = g ∨
+      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.sacrifice t rz).run g = moveBf g t z := by
+  simp only [EffI.run, sacZ]
+  split
+  · split
+    · exact .inl rfl
+    · rename_i hz; exact .inr ⟨_, fun e => hz (.inl e), fun e => hz (.inr e), rfl⟩
+  · exact .inl rfl
+
+/-- R30 (GAPS 334): the discard-this-card cost is the loop's own "discard" instruction
+(EffI.first to the graveyard, 701.9a) on the source card in its owner's hand -/
+def discQ (pl src : Nat) (o : GO) : Bool := o.p.id == src && isZ .hand pl o
+
+theorem discSelf_run (g : Game) (pl src : Nat) : discSelf g pl src = (EffI.first (discQ pl src) .graveyard).run g := by
+  simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]; rfl
+
+theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
+  | .prims src ps, g, h => runPrims_valid src ps g h
+  | .leave t z, g, h => by simp only [EffI.run]; split; exact h; exact moveBf_valid g t z h
+  | .token p, g, h => create_valid g p h
+  | .tokenOf pk, g, h => by simp only [EffI.run]; split; exact create_valid g _ h; exact h
+  | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact entZ_valid _ _ _ (moveFirst_valid _ z g h)
+  | .draw pl, g, h => by simp only [EffI.run]; split; exact h; split; exact moveFirst_valid _ _ g h; exact h
+  | .move t z, g, h => by simp only [EffI.run]; split; exact h; exact entZ_valid _ _ _ (moveFirst_valid _ z g h)
+  | .tap t on, g, h => setTap_valid g t on h
+  | .control t pl, g, h => onObj_valid g t _ (fun x => ⟨gainCtl_id _ pl, rfl⟩) h
+  | .desig t d on, g, h => onObj_valid g t _ (fun x => ⟨desF_id d on x.p, rfl⟩) h
+  | .animate t, g, h => onObj_valid g t _ animF_id h
+  | .typeC _ _ _ _ _ _ _ _, g, h => transfer g _ rfl rfl h
+  | .joinAtk _ _ _, g, h => transfer g _ rfl rfl h
+  | .fromOut pl q z, g, h => by
+      show Valid12 (bringOut g pl q z)
+      rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+      · exact h
+      · have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
+          rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega
+        have := freshMove g.objs g.fresh g.fresh (newOut c pl z g.fresh) rfl h.1 h.2
+        rw [hf] at this
+        exact this
+  | .book f hf, g, h => transfer g _ (congrArg (List.map _) (hf g).1) (hf g).2.1 h
+  | .gen hm b hh hb, g, h => transfer g _ (genRun_idz hm b hh g) (genRun_frame hm b hb g).1 h
+  | .lose w, g, h => transfer g _ rfl rfl h
+  | .delay _ _ _ _ _, g, h => transfer g _ rfl rfl h
+  | .attach a t, g, h => by
+      show Valid12 (attachG g a t)
+      rcases attachG_cases g a t with e | e <;> rw [e]
+      · exact h
+      · exact onObj_valid g a _ (attachF_id g t) h
+  | .attachP a q, g, h => by
+      show Valid12 (attachPG g a q)
+      rcases attachPG_cases g a q with e | e <;> rw [e]
+      · exact h
+      · exact onObj_valid g a _ (attachPF_id g q) h
+  | .putOnto t h, g, hv => by
+      show Valid12 (Gm.putOnto g t h)
+      rcases putOnto_cases g t h with e | e | e <;> rw [e]
+      · exact hv
+      · exact mvBf_valid g t (moveFirst_valid _ _ g hv)
+      · have h1 := mvBf_valid g t (moveFirst_valid (fun o => o.zone != .stack && o.p.id == t) .battlefield g hv)
+        rcases attachG_cases (mvBf g t) g.fresh h with e2 | e2 <;> rw [e2]
+        · exact h1
+        · exact onObj_valid _ _ _ (attachF_id _ h) h1
+  | .putOntoC t, g, hv => by
+      show Valid12 (Gm.putOnto g t (pickHost g t))
+      rcases putOnto_cases g t (pickHost g t) with e | e | e <;> rw [e]
+      · exact hv
+      · exact mvBf_valid g t (moveFirst_valid _ _ g hv)
+      · have h1 := mvBf_valid g t (moveFirst_valid (fun o => o.zone != .stack && o.p.id == t) .battlefield g hv)
+        rcases attachG_cases (mvBf g t) g.fresh (pickHost g t) with e2 | e2 <;> rw [e2]
+        · exact h1
+        · exact onObj_valid _ _ _ (attachF_id _ (pickHost g t)) h1
+  | .under e pl, g, h => onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
+  | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
+  | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
+  | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h
+  | .look r k, g, h => EffI.valid (k (r g)) g h
+  | .emblem pl, g, h => by
+      have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
+        rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega
+      have := freshMove g.objs g.fresh g.fresh (emblemNew pl g.fresh) rfl h.1 h.2
+      rw [hf] at this
+      exact this
+  | .destroy t rz, g, h => by
+      rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
+      · exact h
+      · exact onObj_valid g t shF (fun _ => ⟨rfl, rfl⟩) h
+      · exact moveBf_valid g t z h
+  | .sacrifice t rz, g, h => by
+      rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
+      · exact h
+      · exact moveBf_valid g t z h
+  | .bottom pl q, g, h => ⟨fun o ho => h.1 o ((botObjs_mem g pl q o).mp ho),
+      ((botObjs_perm g pl q).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
+
+/-- any card-effect table written in the effect language -/
+def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }
+
+theorem effOf_valid (tbl : (Nat × Nat) → EffI) : ∀ x s, Valid12 s.g → Valid12 (effOf tbl x s).g :=
+  fun x s h => (tbl x).valid s.g h
+
+/-- MAIN (so far): with effects written in the effect language, passing priority —
+including resolution and the SBA/trigger window — never produces an invalid game. -/
+theorem gpass_valid_lang (t abil) (tbl : (Nat × Nat) → EffI) (p : PS) (h : Valid12 p.s.g) :
+    Valid12 (gpass t abil (effOf tbl) p).s.g :=
+  gpass_valid t abil _ (effOf_valid tbl) p h
+
+/-! ## whole games: any sequence of player moves from a valid start stays valid -/
+
+inductive Move where
+  | cast (pl i : Nat)
+  | act (pl src k : Nat) (cs : List Nat := [])   -- cs: creatures tapped for a crew cost (702.122a)
+  | mana (pl src k : Nat) (paying : Bool)
+  | pass
+
+/-- 702.1b: a player named by a keyword parameter: a fixed seat, the controller of the keyword's
+object ("your"), or the payer -/
+inductive KPl where
+  | seat (n : Nat) | ctrl | payer
+
+/-- 702.1b: a keyword parameter given by a variable is an EXPRESSION over the game state, read
+(evaluated) every time it is needed, never stored as a number: constants, a player's life total,
+the number of battlefield permanents with a quality (Qual.hits), the keyword object's power /
+toughness, sums -/
+inductive KX where
+  | const (n : Nat) | life (p : KPl) | count (q : Nat) | pow | tough | add (a b : KX)
+
+def KPl.at (g : Game) (src pl : Nat) : KPl → Nat
+  | .seat n => n
+  | .ctrl => ((g.objs.find? fun o => o.p.id == src).map (·.p.ctrl)).getD 0
+  | .payer => pl
+
+/-- the value of a parameter expression in state g (src = the keyword's object, pl = the payer);
+negative quantities read as 0 (107.1b) -/
+def KX.eval (g : Game) (src pl : Nat) : KX → Nat
+  | .const n => n
+  | .life p => (match g.pls[p.at g src pl]? with | some q => q.life | none => 0).toNat
+  | .count q => (g.objs.filter fun o => o.zone == .battlefield && Qual.hits g q o.p).length
+  | .pow => ((g.objs.find? fun o => o.p.id == src).map (·.p.power)).getD 0
+  | .tough => ((g.objs.find? fun o => o.p.id == src).map (·.p.tough.toNat)).getD 0
+  | .add a b => a.eval g src pl + b.eval g src pl
+
+/-- 702.21a "Ward—[cost]", 118: one part of a ward cost; a cost is a list of parts, all paid
+(118.3, 601.2h all-or-nothing). Objects for discard/sacrifice are the payer's choice (Rules.wpick) -/
+inductive WPart where
+  | mana (k : Cost)     -- 202, 601.2f mana from the pool
+  | life (n : Nat)      -- 119.4 pay N life
+  | discard             -- 701.9 discard a card (any card in the payer's hand)
+  | sac (q : Nat)       -- 701.21 sacrifice a permanent the payer controls with quality q (Qual.hits)
+  | manaX (e : KX)      -- 702.1b "ward {X}": X generic mana, X read when paid
+  | lifeX (e : KX)      -- 702.1b "ward—pay X life", X read when paid
+
+/-- 702.1b: the part as it stands NOW (variables evaluated in g); fixed parts unchanged -/
+def WPart.at (g : Game) (src pl : Nat) : WPart → WPart
+  | .manaX e => .mana ⟨{}, e.eval g src pl, 0, {}⟩
+  | .lifeX e => .life (e.eval g src pl)
+  | p => p
+
+
+/-- item 0 (12-09): a GENERIC special action (116.2) supplied by the rules record: when player pl may take
+it (ok: turn position, game, player; the loop adds "pl holds priority") and what it does: each object
+changed in place by h (Kept: id, zone, token, owner, controller stay) and new extension-store records e
+(Game.ext). Nothing else of the game changes, so every loop frame holds by construction. A new special
+action = a leaf module giving one of these. -/
+structure SAct where
+  ok : TurnPos → Game → Nat → Bool := fun _ _ _ => false
+  h : Nat → Game → GO → GO := fun _ _ o => o
+  e : Nat → Game → Nat → List (List Int) := fun _ g => g.ext
+  hh : ∀ pl g, Kept (h pl g) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- the game after special action a taken by pl -/
+def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game := { g with objs := g.objs.map (a.h pl g), ext := a.e pl g }
+
+/-- item 3 (R32): a GENERIC cast cost part (601.2g-h) supplied by the rules record: an in-place change
+of objects (Kept) made when a cast goes through, e.g. tapping the creatures chosen for convoke /
+artifacts for improvise (the choice is an input of the game, read from Game.ext for the spell about to
+get id g.fresh; a matching cost reduction goes through Rules.cred). Proved once for all of them. -/
+structure XCast where
+  h : Game → Nat → GO → GO := fun _ _ o => o
+  hh : ∀ g nm, Kept (h g nm) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+structure Rules where
+  table : CR.Table
+  abil : GO → List GPat
+  eff : (Nat × Nat) → EffI
+  cost : Nat → Cost
+  sorc : Nat → Bool
+  ab : Nat → List Ab
+  mab : Nat → List MAb
+  main : Bool
+  isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
+  mayUp : Game → Nat → Bool := fun _ _ => false   -- 116.2b/702.37e/702.168d/701.40b (R21): face-down permanent i may be turned face up now by its own procedure (it has a morph/disguise cost it would have face up, or is a manifested/cloaked creature card) and the cost is paid (card data + payment choice)
+  upCost : Game → Nat → Cost := fun _ _ => ⟨{}, 0, 0, {}⟩   -- 702.37e/702.168d (R23, GAPS 315c): the cost of face-down permanent i's turn-face-up procedure (morph/disguise cost; {0} for manifest/cloak of a creature card, 701.40b); the loop pays it from the pool
+  extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller
+  extraP : Nat → Nat := fun _ => 0          -- 305.2: extra land drops this turn from resolved effects, per player
+  wpay : (Nat × Nat) → Bool := fun _ => false   -- 702.21a: does the targeting spell's controller pay this ward trigger's cost (choice)
+  wcost : Nat → List WPart := fun k => [.mana ⟨{}, k, 0, {}⟩]   -- 702.21a: the cost a ward instance's parameter names (card data; default "ward {k}")
+  wpick : (Nat × Nat) → List Nat := fun _ => []    -- 702.21a: the objects the payer chooses, one per discard/sacrifice part in order (choice)
+  abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
+  mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
+  maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it
+  modes : Nat → Nat := fun _ => 1          -- 700.2: number of modes of a card (1 = not modal)
+  xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
+  ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode
+  atinst : Nat → Nat → List Nat := fun _ _ => []   -- 115.3 (R20): the same groups for activated ability k of card nm (602.2b)
+  trinst : Nat × Nat → List Nat := fun _ => []   -- 115.3/603.3d (R22): the "target" groups of triggered ability key (source, ability); checked when the trigger is announced (GameValidAll.tchPrune)
+  tinst : Nat → Nat → List Nat := fun _ _ => []   -- 115.3 (R19): sizes of the consecutive groups of the target list, one per instance of the word "target" (per mode); targets past the listed groups are ungrouped
+  effMX : (Nat × Nat) → Nat → Nat → List Nat → EffI := fun k _ _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode, X and additional costs paid ("if it was kicked")
+  effCtx : Nat → Nat → (Nat × Nat) → EffI → EffI := fun _ _ _ e => e   -- 101.4: the resolving effect built with the loop context (active player, seat count); default unchanged
+  effDv : (Nat × Nat) → Nat → Nat → List Nat → List Nat → EffI := fun k m x a _ => effMX k m x a   -- 601.2d: the effect given the announced division (one part per target, in target order)
+  alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
+  altOK : Game → Nat → Nat → Nat → Bool := fun _ _ _ _ => true   -- 601.2b (R30, GAPS 336): may player pl choose alternative cost j of card nm in game g now (card-data condition such as spectacle's, 702.137a)
+  mtrig : Game → GO → MAb → Mana := fun _ _ _ => {}   -- 605.1b/605.4a (R30, GAPS 325): the mana added by triggered mana abilities in force that trigger on activating mana ability a of o (they resolve at once, no stack)
+  adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
+  divs : Nat → Nat → Nat := fun _ _ => 0   -- 601.2d: amount card nm in mode md divides among its targets (0 = no division)
+  extra : TurnPos → Option TurnPos := fun _ => none   -- 500.10: an effect adds a step right after this one (the new step's position)
+  skips : TurnPos → Bool := fun _ => false   -- 500.11/614.10: steps skipped by effects ("skip your untap step")
+  mv : Nat → Nat := fun _ => 0   -- 202.3: a card's mana value by name (card data)
+  extras : TurnPos → List TurnPos := fun _ => []   -- 500.9/500.10 (R26, GAPS 316): steps/phases effects added right after this one, in order of creation (the most recent is taken first)
+  tmore : Game → List (Waiting (Nat × Nat) → Nat) := fun _ => []   -- 603.2d (R26, GAPS 332): static "triggers an additional time" effects in force (card data read from the game); additive
+  tonce : (Nat × Nat) → Bool := fun _ => false   -- 603.2h (R26): triggered ability key worded "this ability triggers only once each turn"
+  tif : (Nat × Nat) → Game → Bool := fun _ _ => true   -- 603.4 (R36, GAPS 348): intervening-if condition of triggered ability key (card data), read on the game right after the event; the loop reads it from WG.wif, which a game starts with (CR/WinDataFixed.lrun_rules)
+  smv : Game → Nat → Nat := fun g h => ((g.objs.find? (·.p.id == h)).map (fun o => mv o.p.name)).getD 0   -- 702.85c/701.57a: the mana value object h would have as the spell cast now (X = 0, chosen half: card data); default its card's
+  fdProf : Nat → Option ((Int × Int) × Nat) := fun _ => none   -- 708.4/702.37c/702.168c (R27, GAPS 315): the face-down profile a card may be cast with (morph/megamorph: 2/2 no abilities; disguise: + ward bit), none = it can't be cast face down (card data)
+  fdKps : Nat → List (Nat × Nat) := fun _ => []   -- 702.168a (R27): keyword parameters of that profile (disguise: (ward, 2)), Game.dkwp
+  sa : Nat → SAct := fun _ => {}   -- item 0 (12-09): generic special actions (FIn.sa pl k takes the k-th), each given by a leaf module
+  xcast : XCast := {}   -- item 3 (R32): generic cast cost part (XCast), applied by the loop when a cast goes through (GameValidAllP4.fdIn)
+  xsac : Game → Nat → List Nat := fun _ _ => []   -- R33 core pass (b): permanents the caster sacrifices as a cast cost part (601.2h; emerge 702.119a, casualty 702.153a, bargain 702.166a, "as an additional cost, sacrifice ..."), for the spell that gets id g.fresh in game g (the choice is an input of the game, read from Game.ext by card data); sacrificed (701.21a) as the cast goes through, only those the caster controls
+  xexi : Game → Nat → List Nat := fun _ _ => []   -- R33 core pass (b): cards the caster exiles from their graveyard as a cast cost part (601.2h; delve 702.66a, escape-style "exile N other cards"), for the spell that gets id g.fresh; only cards they own in a graveyard
+  xret : Game → Nat → List Nat := fun _ _ => []   -- R33 core pass (b): permanents the caster returns to their owners' hands as a cast cost part (601.2h; web-slinging 702.188a, sneak 702.190a), for the spell that gets id g.fresh; only those the caster controls
+  cred : Game → Nat → Nat → Nat := fun _ _ _ => 0   -- 601.2f/702.41a (R27): generic cost reduction in force when player pl casts card nm now (affinity: the count of what pl controls; card data read from the game)
+  credC : Game → Nat → Nat → Cost := fun _ _ _ => { colored := {}, generic := 0 }   -- R83 (GAPS 361): 601.2f coloured reductions (702.51a convoke paying a creature's colour, ruling 13479) applied by 118.7 (Cost.redBy) before the generic cred; default none (credC_default)
+  credA : Game → Nat → Nat → Option Nat → Nat := fun _ _ _ _ => 0   -- R37 (GAPS 346 (c)): 601.2f reductions that depend on the alternative cost chosen (card data; 702.180a harmonize: the tapped creature's power), added to cred by castC (GameValidAllP4.credAF)
+  gyc : Nat → Option (Option Nat × Bool) := fun _ => none   -- 601.3 (R35, GAPS 344): card nm's own static permission to be cast from its owner's graveyard (flashback 702.34a, escape 702.138a, harmonize 702.180a, jump-start 702.133a, retrace 702.81a): (alternative cost index it must be cast for, none = its mana cost; exiled instead whenever it would leave the stack)
+  assist : Nat → Bool := fun _ => false   -- 702.132a (R35, GAPS 340): card nm has assist (another player chosen by the caster may pay generic mana of its total cost)
+  castExt : Nat → Option Nat → Nat → List (Nat × List Int) := fun _ _ _ => []   -- R36 (GAPS 346 (b)): card nm cast for alternative cost alt (none = its mana cost) as spell id sp: extension-store rows (tag, row) the cast writes as it goes through (disturb 702.146b marks the spell for EnterTF, 712.11a). Reason for a new field: castMark had no card-data hook keyed by the cost paid; the rows only touch Game.ext, which no invariant reads
+  exSA : Nat → List (Cost × Cost × Bool) := fun _ => []   -- 116.2/702.170a/702.143a (R31, GAPS 340 (4)): special actions exiling this card from its owner's hand: (cost paid now, cost to cast it later, sorcery timing for that cast?)
+
+/-- 305.9 (R20): the object pl would cast by `.cast pl i` is a land card (by its card name; a modal
+DFC with a land back face is cast by its front face name), which can never be cast as a spell -/
+def landCast (R : Rules) (c : CS) (pl i : Nat) : Bool :=
+  (findCast c.ps.s.g pl i).any (fun o => R.isLand o.p.name)
+
+/-- 205.4e (R21): the object pl would cast is a legendary instant or sorcery and pl controls no
+legendary creature or legendary planeswalker on the battlefield (a phased-out one is treated as though it does not exist, 702.26b) -/
+def legCastBad (c : CS) (pl i : Nat) : Bool :=
+  (findCast c.ps.s.g pl i).any (fun o => o.p.legend && o.p.nonperm) &&
+    !(c.ps.s.g.objs.any fun x => onBf x && !(c.ps.s.g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.legend && (x.p.isCreature || x.p.pw))
+
+/-- 605.4a (R30, GAPS 325): a mana ability as activated in g: its output plus the mana of the triggered
+mana abilities it triggers (605.1b), which resolve immediately after it -/
+def mTrig (R : Rules) (g : Game) (o : GO) (a : MAb) : MAb := { a with out := a.out.add (R.mtrig g o a) }
+
+/-- R33 (b): exile card i from pl's graveyard (one zone change, 400.7) -/
+def exQ (pl i : Nat) : GO → Bool := fun o => o.zone != .stack && (o.p.id == i && o.zone == .graveyard && o.owner == pl)
+
+def exGy (pl : Nat) (g : Game) (l : List Nat) : Game := l.foldl (fun g i => moveFirst (exQ pl i) .exile g) g
+
+theorem exGy_valid (pl : Nat) : ∀ (l : List Nat) (g : Game), Valid12 g → Valid12 (exGy pl g l)
+  | [], _, h => h
+  | i :: l, g, h => exGy_valid pl l _ (moveFirst_valid _ _ _ h)
+
+theorem exGy_outside (pl : Nat) : ∀ (l : List Nat) (g : Game), (exGy pl g l).outside = g.outside
+  | [], _ => rfl
+  | i :: l, g => (exGy_outside pl l _).trans (by show (moveFirst (exQ pl i) .exile g).outside = g.outside; unfold moveFirst; split <;> rfl)
+theorem exGy_fcast (pl : Nat) : ∀ (l : List Nat) (g : Game), (exGy pl g l).fcast = g.fcast
+  | [], _ => rfl
+  | i :: l, g => (exGy_fcast pl l _).trans (by show (moveFirst (exQ pl i) .exile g).fcast = g.fcast; unfold moveFirst; split <;> rfl)
+theorem exGy_ctleffs (pl : Nat) : ∀ (l : List Nat) (g : Game), (exGy pl g l).ctleffs = g.ctleffs
+  | [], _ => rfl
+  | i :: l, g => (exGy_ctleffs pl l _).trans (by show (moveFirst (exQ pl i) .exile g).ctleffs = g.ctleffs; unfold moveFirst; split <;> rfl)
+theorem exGy_evs (pl : Nat) : ∀ (l : List Nat) (g : Game), g.evs.length ≤ (exGy pl g l).evs.length
+  | [], _ => Nat.le_refl _
+  | i :: l, g => Nat.le_trans (by show g.evs.length ≤ (moveFirst (exQ pl i) .exile g).evs.length; unfold moveFirst; split <;> simp) (exGy_evs pl l _)
+
+/-- R33 (b): after a cast that went through (a new object), the caster sacrifices the permanents of the cast cost part -/
+def xsList (R : Rules) (pl : Nat) (c c' : CS) : List Nat :=
+  (R.xsac c.ps.s.g c.ps.s.g.fresh).filter (fun i => (findBf c'.ps.s.g i).any (·.p.ctrl == pl))
+
+def xrList (R : Rules) (pl : Nat) (c c' : CS) : List Nat :=
+  (R.xret c.ps.s.g c.ps.s.g.fresh).filter (fun i => (findBf c'.ps.s.g i).any (·.p.ctrl == pl))
+
+def xsCast (R : Rules) (pl : Nat) (c c' : CS) : CS :=
+  if c'.ps.s.g.fresh = c.ps.s.g.fresh then c'
+  else { c' with ps := { c'.ps with s := { c'.ps.s with g := exGy pl (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) } } }
+
+/-- every property of the cast result kept by the caster's sacrifices holds after the cost part -/
+theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : P c')
+    (h1 : ∀ l r e, P { c' with ps := { c'.ps with s := { c'.ps.s with g := exGy pl (retAll (sacAll c'.ps.s.g l) r) e } } }) : P (xsCast R pl c c') := by
+  unfold xsCast; split
+  · exact h0
+  · exact h1 _ _ _
+
+def Move.apply (R : Rules) : Move → CS → CS
+  | .cast pl i, c => if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
+  | .act pl src k cs, c => activate (fun o => R.abG o (R.ab o.p.name)) R.main c pl src k cs
+  | .mana pl src k paying, c => activateMana (fun o => (R.mabG o (R.mab o.p.name)).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
+  | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
+
+theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :
+    (Move.cast pl i).apply R c = if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i) := rfl
+
+/-- any property the unchanged state and the core cast both have holds after a `.cast` move -/
+theorem Move.cast_cases (P : CS → Prop) (R : Rules) (c : CS) (pl i : Nat) (h0 : P c)
+    (h1 : P (xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i))) : P ((Move.cast pl i).apply R c) := by
+  rw [Move.apply_cast]; split <;> assumption
+
+def play (R : Rules) (ms : List Move) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c
+
+theorem move_valid (R : Rules) (m : Move) (c : CS) (h : Valid12 c.ps.s.g) : Valid12 (m.apply R c).ps.s.g := by
+  cases m with
+  | cast pl i => exact Move.cast_cases (fun c => Valid12 c.ps.s.g) R c pl i h (xsCast_cases (fun c => Valid12 c.ps.s.g) R pl c _ (cast_valid _ _ _ c pl i h) (fun l r e => exGy_valid pl e _ (retAll_valid r _ (sacAll_valid l _ (cast_valid _ _ _ c pl i h)))))
+  | act pl src k cs => exact activate_valid _ _ c pl src k cs h
+  | mana pl src k paying => exact activateMana_valid _ _ c pl src k h
+  | pass => exact gpass_valid_lang _ _ _ _ h
+
+/-- THEOREM: no sequence of legal-or-illegal player inputs ever reaches a game state with a
+duplicated or out-of-range object id, for any card pool written in the effect language. -/
+theorem play_valid (R : Rules) : ∀ (ms : List Move) (c : CS), Valid12 c.ps.s.g → Valid12 (play R ms c).ps.s.g
+  | [], c, h => h
+  | m :: ms, c, h => play_valid R ms (m.apply R c) (move_valid R m c h)
+
+/-- a fresh game: objects numbered 0..n-1, counter n -/
+theorem start_valid (g : Game) (h : g.objs.map (·.p.id) = List.range g.objs.length) (hf : g.fresh = g.objs.length) :
+    Valid12 g := by
+  constructor
+  · intro o ho
+    have : o.p.id ∈ List.range g.objs.length := h ▸ List.mem_map_of_mem ho
+    rw [hf]; simpa using this
+  · unfold Valid₂; rw [h]; exact List.nodup_range
+
+end CR.GameValid

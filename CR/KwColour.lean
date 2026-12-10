@@ -121,8 +121,8 @@ theorem player_prot_no_damage (g : Game) (dealers : List Nat) (src p n : Nat) (a
 
 theorem player_prot_no_damageR (X : RCtx) (g : Game) (dealers : List Nat) (src p n : Nat) (asg : List (Nat × Tgt × Nat))
     (h : protDmgPl g src p = true) :
-    damageStepR X g dealers ((src, .pl p, n) :: asg) = damageStepR X g dealers asg := by
-  simp [damageStepR, List.filter_cons, dealsNow, h]
+    GameValidStack.damageStepR X g dealers ((src, .pl p, n) :: asg) = GameValidStack.damageStepR X g dealers asg := by
+  simp [GameValidStack.damageStepR, List.filter_cons, dealsNow, h]
 
 /-! ## ward in the stack loop -/
 

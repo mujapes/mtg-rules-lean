@@ -34,9 +34,9 @@ theorem nondealer_ignored (g : Game) (dealers : List Nat) (asg : List (Nat × Tg
 
 /-- 510.1a + 120.3a: an unblocked attacker's damage to a player is a (legacy unsourced: src 0; the loop uses damageStepR with the real source) damage event plus a life-loss event of
 exactly its amount (nothing else happens to the player), unless the player has protection from it. -/
-theorem unblocked_hits_player (g : Game) (src p n : Nat) (hn : n ≠ 0) (hp : protDmgPl g src p = false) :
+theorem unblocked_hits_player (g : Game) (src p n : Nat) (hn : n ≠ 0) (hp : protDmgPl g src p = false) (hl : liveP g p = true) :
     (damageStep g [src] [(src, .pl p, n)]).evs = g.evs ++ [.dmgPl 0 p n true, .lifeChg p (-(n : Int))] := by
-  simp [damageStep, dealsNow, hp, runPrims, toPrim, prim, hn, setLife]
+  simp [damageStep, dealsNow, hp, runPrims, toPrim, prim, hn, hl, setLife]
 
 /-- combat damage never moves or creates objects; deaths happen only in the SBA check after. -/
 theorem damage_step_keeps_ids (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) :

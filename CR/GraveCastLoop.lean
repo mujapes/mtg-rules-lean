@@ -1,0 +1,184 @@
+import CR.GameValidAllP4
+import CR.GameFlashback
+/-!
+# 601.3 casting from a graveyard by a card's own permission, on the loop (R35, GAPS 344)
+
+* 601.3 "A player can begin to cast a spell only if a rule or effect allows that player to cast it";
+  601.3e "If a rule or effect states that a spell can be cast only by paying an alternative cost ...".
+* 702.34a flashback, 702.138a escape, 702.180a harmonize: "You may cast this card from your graveyard"
+  for an alternative cost; 702.133a jump-start and 702.81a retrace: from the graveyard for its mana cost
+  plus an additional cost. Flashback, jump-start and harmonize add: "If the [...] cost was paid, exile
+  this card instead of putting it anywhere else any time it would leave the stack."
+
+On the loop: card data `Rules.gyc nm = some (alt, ex)`; the castC input looks the card up on the board
+`gyP` (its owner's permission row [pl, id] in Game.ext 10 added only when nothing else lets pl cast it),
+forces the alternative cost (`gyChoiceOK`), and as the cast goes through `castMark` records the row and,
+for an exiling permission, the row [spell id] in Game.ext 11 that `leaveStack` reads (`exZ`).
+-/
+namespace CR.GraveCastLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- 601.3: a permission row of another board does not matter: casting looks at hand, free and lasting
+permissions first, none of which read Game.ext -/
+theorem findCast_ext (g : Game) (pl i : Nat) (e : Nat → List (List Int)) (h : findCast g pl i = none) :
+    findCast { g with ext := e } pl i = findGyc { g with ext := e } pl i := by
+  unfold findCast at h ⊢
+  revert h
+  show (match findHand g pl i with
+      | some o => some o
+      | none => match findFree g pl i with
+        | some o => some o
+        | none => match findLast g pl i with
+          | some o => some o
+          | none => findGyc g pl i) = none →
+    (match findHand g pl i with
+      | some o => some o
+      | none => match findFree g pl i with
+        | some o => some o
+        | none => match findLast g pl i with
+          | some o => some o
+          | none => findGyc { g with ext := e } pl i) = findGyc { g with ext := e } pl i
+  intro h
+  cases h1 : findHand g pl i with
+  | some o => rw [h1] at h; cases h
+  | none =>
+    rw [h1] at h; simp only at h ⊢
+    cases h2 : findFree g pl i with
+    | some o => rw [h2] at h; cases h
+    | none =>
+      rw [h2] at h; simp only at h ⊢
+      cases h3 : findLast g pl i with
+      | some o => rw [h3] at h; cases h
+      | none => rfl
+
+/-- 601.3 (702.34a ...): when the cast uses the card's own permission, the card it finds is that
+graveyard card, owned by the caster, whose card data gives the permission -/
+theorem perm_found (R : Rules) (g : Game) (pl i : Nat) (h : gyUse R g pl i = true) :
+    ∃ o, findCast (gyP R g pl i) pl i = some o ∧ o.zone = .graveyard ∧ o.owner = pl ∧ o.p.id = i ∧
+      (R.gyc o.p.name).isSome = true := by
+  have hu := h
+  unfold gyUse at h
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
+  obtain ⟨hn, hs⟩ := h
+  unfold gyObj at hs
+  split at hs
+  · rename_i o hf
+    split at hs
+    · rename_i hg
+      have hp := List.find?_some hf
+      simp only [Bool.and_eq_true, beq_iff_eq] at hp
+      refine ⟨o, ?_, hp.1.2, hp.2, hp.1.1, hg⟩
+      unfold gyP; rw [if_pos hu, findCast_ext g pl i _ hn]
+      unfold findGyc gycFor; rw [if_pos (by simp)]
+      exact hf
+    · cases hs
+  · cases hs
+
+/-- without the permission (or when something else already lets pl cast it) the board is unchanged -/
+theorem perm_unused (R : Rules) (g : Game) (pl i : Nat) (h : gyUse R g pl i = false) : gyP R g pl i = g := by
+  unfold gyP; rw [if_neg (by simp [h])]
+
+/-- 601.3: a card with no graveyard permission is never found in a graveyard by its own permission -/
+theorem no_perm (R : Rules) (g : Game) (pl i : Nat) (o : GO)
+    (ho : g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) = some o)
+    (hn : R.gyc o.p.name = none) : gyUse R g pl i = false := by
+  unfold gyUse gyObj; rw [ho]; simp [hn]
+
+/-- 601.3: without a permission row the plain cast (Move.cast, which pays the mana cost) never finds a
+card in a graveyard through the graveyard permission: the row is written only by a castC that uses it -/
+theorem no_row (g : Game) (pl i : Nat) (h : gycFor g pl i = false) : findGyc g pl i = none := by
+  unfold findGyc; rw [if_neg (by simp [h])]
+
+/-- 601.3e/118.9a: from the graveyard the spell is cast for exactly the permission's alternative cost
+(none = its mana cost) -/
+theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (p : Option Nat × Bool)
+    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some p) :
+    gyChoiceOK R g pl i nm alt = true ↔ alt = p.1 := by
+  unfold gyChoiceOK; rw [if_pos hu, hp]; simp
+
+/-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
+anywhere else -/
+theorem gy_alt_only_there (R : Rules) (g : Game) (pl i nm j : Nat) (b : Bool)
+    (hu : gyUse R g pl i = false) (hp : R.gyc nm = some (some j, b)) :
+    gyChoiceOK R g pl i nm (some j) = false := by
+  unfold gyChoiceOK; rw [if_neg (by simp [hu]), hp]; simp
+
+/-- the cast records (caster, card, exile?) exactly when it uses the permission -/
+theorem gx_some (R : Rules) (g : Game) (pl i nm : Nat) (a : Option Nat) (ex : Bool) (hu : gyUse R g pl i = true)
+    (hp : R.gyc nm = some (a, ex)) : gxOf R g pl i nm = some (pl, i, ex) := by
+  unfold gxOf; rw [if_pos hu, hp]; rfl
+
+theorem gx_none (R : Rules) (g : Game) (pl i nm : Nat) (hu : gyUse R g pl i = false) : gxOf R g pl i nm = none := by
+  unfold gxOf; rw [if_neg (by simp [hu])]
+
+/-- the marks: an exiling permission records the spell about to get id g.fresh in Game.ext 11 -/
+theorem mark_exile_row (pl i : Nat) (g : Game) :
+    (gyMark (some (pl, i, true)) g).ext 11 = g.ext 11 ++ [[Int.ofNat g.fresh]] := by
+  simp [gyMark]
+
+/-- a permission that does not exile (escape, retrace) records no exile row -/
+theorem mark_no_exile (pl i : Nat) (g : Game) : (gyMark (some (pl, i, false)) g).ext 11 = g.ext 11 := by
+  simp [gyMark]
+
+theorem mark_perm_row (pl i : Nat) (ex : Bool) (g : Game) :
+    (gyMark (some (pl, i, ex)) g).ext 10 = g.ext 10 ++ [[Int.ofNat pl, Int.ofNat i]] := by
+  simp [gyMark]
+
+/-- the cast.s marks keep the exile rows the permission marked (the other marks do not touch Game.ext;
+R36: the card-data rows Rules.castExt are added on top) -/
+theorem castMark_ext (R : Rules) (fd : Bool) (alt : Option Nat) (nm : Nat) (g : Game) (sp : Nat) (ad : List Nat)
+    (gx : Option (Nat × Nat × Bool)) :
+    (castMark R fd alt nm g sp ad gx).ext = (cxMark (R.castExt nm alt g.fresh) (gyMark gx g)).ext := by
+  suffices hi : (adMark ad <| spMark sp (altMark alt (gyMark gx (if fd then fdMark R nm g else g)))).ext = (gyMark gx g).ext by
+    show (cxMark _ _).ext = _; simp only [cxMark, hi]
+  have e : (if fd then fdMark R nm g else g).ext = g.ext ∧ (if fd then fdMark R nm g else g).fresh = g.fresh := by
+    split
+    · unfold fdMark; split
+      · split <;> exact ⟨rfl, rfl⟩
+      · exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+  unfold spMark adMark
+  cases gx with
+  | none => cases alt <;> exact e.1
+  | some p =>
+    obtain ⟨a, b, c⟩ := p
+    have k : ∀ G : Game, G.ext = g.ext → G.fresh = g.fresh → (gyMark (some (a, b, c)) G).ext = (gyMark (some (a, b, c)) g).ext := by
+      intro G h1 h2; simp only [gyMark, h1, h2]
+    cases alt <;> exact k _ e.1 e.2
+
+/-- R36: rows of other tags than t leave tag t as it was -/
+theorem cxMark_other (rows : List (Nat × List Int)) (G : Game) (t : Nat) (h : ∀ r ∈ rows, r.1 ≠ t) :
+    (cxMark rows G).ext t = G.ext t := by
+  have : rows.filter (·.1 == t) = [] := List.filter_eq_nil_iff.mpr (fun r hr => by simpa using h r hr)
+  simp [cxMark, this]
+
+/-- 702.34a "exile this card instead of putting it anywhere else any time it would leave the stack":
+a spell with the exile row leaves the stack for exile, whatever zone it was going to (resolution,
+countering, a return to hand) -/
+theorem exiled_instead (s : WG) (t : Nat) (z : Zone) (o : GO)
+    (hr : (s.g.ext 11).any (· == [Int.ofNat t]) = true)
+    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    Event.zone t s.g.fresh .stack .exile ∈ (leaveStack s t z).g.evs ∧
+    ∃ x ∈ (leaveStack s t z).g.objs, x.zone = .exile ∧ x.p.id = s.g.fresh := by
+  have hz : exZ s.g t z = .exile := by unfold exZ; rw [if_pos hr]
+  unfold leaveStack; simp only; rw [hz]
+  unfold moveStackObj; rw [hf]
+  refine ⟨by simp, _, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
+  exact (entS_id _ _ _ _).trans (entO_id _ _ _ _)
+
+/-- every other spell leaves the stack for the zone it was going to -/
+theorem plain_leave (s : WG) (t : Nat) (z : Zone) (hr : (s.g.ext 11).any (· == [Int.ofNat t]) = false) :
+    (leaveStack s t z).g = moveStackObj s.g t z := by
+  unfold leaveStack; simp only; rw [exZ_plain _ _ _ hr]
+
+
+/-- GAPS 306-style connection: the loop's exile-instead destination is the standalone machine's
+702.34a replacement (CR/GameFlashback.fbDest) with "cast with flashback" read from the exile row -/
+theorem exZ_is_fbDest (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) :
+    exZ g t z = Gm.fbDest ((g.ext 11).any (· == [Int.ofNat t])) z := by
+  unfold exZ Gm.fbDest
+  cases h : (g.ext 11).any (· == [Int.ofNat t])
+  · simp
+  · simp [hz]
+
+end CR.GraveCastLoop

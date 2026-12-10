@@ -1,5 +1,8 @@
-import CR.CastFrom
+import CR.GameCards
+import CR.GameFlashback
+import CR.Commander
 import CR.GameTap
+import CR.PlayerCtrGame
 /-!
 # 602 activated abilities on the game: costs with {T}, 302.6 summoning sickness, stack entry
 
@@ -14,12 +17,88 @@ import CR.GameTap
 namespace CR.Gm
 open CR
 
+/-- item 3 (R32): a GENERIC additional activation cost part (extension point): when it can be paid
+(ok: game before paying, payer, source, the objects the activation names, cs) and what paying does:
+an in-place change of objects keeping id, zone, token flag, owner and controller (e.g. "tap an
+untapped creature you control", "put a counter on", "remove a counter from another permanent").
+Every activation invariant is proved once for all of them; a new cost part = a leaf module. -/
+structure XCost where
+  ok : Game → Nat → Nat → List Nat → Bool := fun _ _ _ _ => true
+  h : Game → Nat → Nat → List Nat → GO → GO := fun _ _ _ _ o => o
+  hh : ∀ g pl src cs o, (h g pl src cs o).p.id = o.p.id ∧ (h g pl src cs o).zone = o.zone ∧ (h g pl src cs o).token = o.token ∧
+    (h g pl src cs o).owner = o.owner ∧ (h g pl src cs o).p.ctrl = o.p.ctrl := by intro _ _ _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 structure Ab where
   mana  : Cost
   tapC  : Bool := false        -- {T} in the cost
   sorc  : Bool := false        -- activate only as a sorcery
   crew  : Option Nat := none   -- 702.122a crew N: tap other untapped creatures you control, total power ≥ N
   perTurn : Option Nat := none -- 602.5b: "activate only once/N times each turn"
+  untapC : Bool := false       -- 107.6 (R17): {Q} in the cost: untap this permanent (302.6 for creatures)
+  ctrC : List (Nat × Nat) := []   -- 107.14/107.17a (R17): remove n counters of kind k from yourself, (k, n) each
+  loy : Option Int := none   -- 606.4 (R26, GAPS 322): loyalty cost [+N]/[−N]/[0] (none = not a loyalty ability)
+  sacC : Bool := false       -- 602.2b/701.21a (R29, GAPS 334): "sacrifice this permanent" in the cost
+  discC : Bool := false      -- 602.2b/701.9a (R30, GAPS 334): "discard this card" in the cost; the ability functions only in its owner's hand (113.6m)
+  once : Bool := false       -- 702.177a exhaust (R30, GAPS 337 (2)): "activate only once" (game-long, per object: a new object is a new id, 400.7)
+  pup : Option Cost := none   -- 702.193a power-up (R31, GAPS 340 (2)): the permanent's mana cost (card data): the cost is reduced by it while the permanent entered this turn (actCost)
+  one : Bool := false   -- 702.184a station (R31, GAPS 338 (1)): the crew-type cost taps exactly ONE other untapped creature
+  xc : Option XCost := none   -- item 3 (R32): a generic additional cost part (XCost), paid after the others
+  sacO : Option (Game → Nat → Nat → List Nat → Bool) := none   -- item 3 (R32): "sacrifice [chosen permanents]" in the cost: the chosen objects cs must satisfy this (card data: "a creature", "two artifacts", ...); each must be a permanent the payer controls other than the source; they are sacrificed (701.21a) as the cost is paid
+
+
+/-- 606.4-606.6 (R26, GAPS 322): a loyalty cost can be paid: removing N loyalty counters needs at
+least N on the permanent (adding or {0} always can) -/
+def loyOK (o : GO) : Option Int → Bool
+  | none => true
+  | some n => decide (0 ≤ (o.p.loyalty : Int) + n)
+
+/-- 606.4: paying the loyalty cost: put or remove that many loyalty counters on the source -/
+def loyG (g : Game) (src : Nat) : Option Int → Game
+  | none => g
+  | some n => { g with objs := g.objs.map fun x =>
+      if x.p.id == src && x.zone == .battlefield then { x with p := { x.p with loyalty := ((x.p.loyalty : Int) + n).toNat } } else x }
+
+theorem loyG_idz (g : Game) (src : Nat) (l : Option Int) :
+    (loyG g src l).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  cases l with
+  | none => rfl
+  | some n => simp only [loyG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+
+theorem loyG_zt (g : Game) (src : Nat) (l : Option Int) :
+    (loyG g src l).objs.map (fun o => (o.zone, o.token)) = g.objs.map (fun o => (o.zone, o.token)) := by
+  cases l with
+  | none => rfl
+  | some n => simp only [loyG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+
+theorem loyG_none (g : Game) (src : Nat) : loyG g src none = g := rfl
+
+theorem loyG_fcast (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).fcast = g.fcast := by cases l <;> rfl
+
+/-- 107.6 + 302.6: {Q} can be paid: the source is tapped, and a creature needs continuous control or haste -/
+def untapOK (o : GO) : Bool :=
+  o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
+
+/-- 107.14/107.17a/118.3: remove the listed player counters in order; any shortfall = none (nothing paid) -/
+def payCtrs (g : Game) (pl : Nat) : List (Nat × Nat) → Option Game
+  | [] => some g
+  | (k, n) :: r => match payPC g pl k n with
+    | none => none
+    | some g' => payCtrs g' pl r
+
+/-- paying player counters changes only the player-counter field -/
+theorem payCtrs_only (pl : Nat) : ∀ (l : List (Nat × Nat)) (g g' : Game), payCtrs g pl l = some g' →
+    ∃ f, g' = { g with pctr := f }
+  | [], g, g', h => by simp [payCtrs] at h; subst h; exact ⟨g.pctr, rfl⟩
+  | (k, n) :: r, g, g', h => by
+    simp only [payCtrs] at h
+    split at h
+    · simp at h
+    · rename_i g1 h1
+      obtain ⟨f, rfl⟩ := payCtrs_only pl r g1 g' h
+      unfold payPC at h1
+      cases hb : CR.PlayerCtrPay.payC (g.pctr pl) k n with
+      | none => rw [hb] at h1; simp at h1
+      | some b => rw [hb] at h1; simp at h1; subst h1; exact ⟨f, rfl⟩
 
 def tapOK (o : GO) : Bool :=
   !o.p.tapped && (!o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste)
@@ -41,35 +120,263 @@ def crewOK (g : Game) (pl src n : Nat) (cs : List Nat) : Bool :=
 /-- the creatures an activation taps for its crew cost (none if the ability has no crew cost) -/
 def crewCs (a : Ab) (cs : List Nat) : List Nat := if a.crew.isSome then cs else []
 
-def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
-  if c.ps.holder ≠ pl then c else
-  match findBf c.ps.s.g src with
+
+/-- 704.5d (R29, GAPS 334; OWN CALL HOLES-FILLED R29-1): a token put into a graveyard or exile by a
+cost ceases to exist; the cost removes it at once (the state-based check would remove it before
+anyone gets priority, 117.5, and the activating player keeps priority, 117.3c) -/
+def ceasedTok (x : GO) : Bool := x.token && (x.zone == .graveyard || x.zone == .exile)
+
+def dropCeased (g : Game) : Game := { g with objs := g.objs.filter (fun x => !ceasedTok x) }
+
+/-- 602.2b/601.2h + 701.21a (R29, GAPS 334): "sacrifice this permanent" as part of an activation
+cost: the source goes to its owner's graveyard (exile with a finality counter, 122.1h) -/
+def sacSelf (g : Game) (src : Nat) : Bool → Game
+  | false => g
+  | true => match findBf g src with
+    | none => g
+    | some o => dropCeased (moveBf g src (finZ o))
+
+theorem sacSelf_false (g : Game) (src : Nat) : sacSelf g src false = g := rfl
+
+theorem sacSelf_fcast (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).fcast = g.fcast := by
+  cases b
+  · rfl
+  · simp only [sacSelf]; split
+    · rfl
+    · simp only [dropCeased, moveBf]; split <;> rfl
+
+theorem sacSelf_outside (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).outside = g.outside := by
+  cases b
+  · rfl
+  · simp only [sacSelf]; split
+    · rfl
+    · simp only [dropCeased, moveBf]; split <;> rfl
+
+theorem sacSelf_ctleffs (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).ctleffs = g.ctleffs := by
+  cases b
+  · rfl
+  · simp only [sacSelf]; split
+    · rfl
+    · simp only [dropCeased, moveBf]; split <;> rfl
+
+/-- every object after the sacrifice was an object of the plain battlefield move -/
+theorem sacSelf_mem (g : Game) (src : Nat) (b : Bool) (x : GO) (hx : x ∈ (sacSelf g src b).objs) :
+    x ∈ g.objs ∨ ∃ o, findBf g src = some o ∧ x ∈ (moveBf g src (finZ o)).objs ∧ ceasedTok x = false := by
+  cases b
+  · exact .inl hx
+  · simp only [sacSelf] at hx; split at hx
+    · exact .inl hx
+    · rename_i o ho
+      simp only [dropCeased, List.mem_filter, Bool.not_eq_true'] at hx
+      exact .inr ⟨o, ho, hx.1, hx.2⟩
+
+/-- a token put into a hand ceases to exist (111.7, 704.5d), here at once -/
+def dropTok (g : Game) : Game := { g with objs := g.objs.filter (fun x => !(x.token && x.zone == .hand)) }
+
+/-- R33 (b): "return a permanent you control to its owner's hand" as a cast cost part (web-slinging 702.188a,
+sneak 702.190a): permanent src to its owner's hand as a new object (400.7), tokens then cease (704.5d) -/
+def retBf (g : Game) (src : Nat) : Game :=
+  match findBf g src with
+  | none => g
+  | some _ => dropTok (moveBf g src .hand)
+
+def retAll (g : Game) (l : List Nat) : Game := l.foldl retBf g
+
+theorem retBf_fcast (g : Game) (src : Nat) : (retBf g src).fcast = g.fcast := by
+  simp only [retBf]; split
+  · rfl
+  · simp only [dropTok, moveBf]; split <;> rfl
+theorem retBf_outside (g : Game) (src : Nat) : (retBf g src).outside = g.outside := by
+  simp only [retBf]; split
+  · rfl
+  · simp only [dropTok, moveBf]; split <;> rfl
+theorem retBf_ctleffs (g : Game) (src : Nat) : (retBf g src).ctleffs = g.ctleffs := by
+  simp only [retBf]; split
+  · rfl
+  · simp only [dropTok, moveBf]; split <;> rfl
+theorem retBf_mem (g : Game) (src : Nat) (x : GO) (hx : x ∈ (retBf g src).objs) :
+    x ∈ g.objs ∨ (x ∈ (moveBf g src .hand).objs ∧ (x.token && x.zone == .hand) = false) := by
+  simp only [retBf] at hx; split at hx
+  · exact .inl hx
+  · simp only [dropTok, List.mem_filter, Bool.not_eq_true'] at hx
+    exact .inr ⟨hx.1, hx.2⟩
+theorem retAll_fcast : ∀ (l : List Nat) (g : Game), (retAll g l).fcast = g.fcast
+  | [], _ => rfl
+  | i :: l, g => (retAll_fcast l (retBf g i)).trans (retBf_fcast g i)
+theorem retAll_outside : ∀ (l : List Nat) (g : Game), (retAll g l).outside = g.outside
+  | [], _ => rfl
+  | i :: l, g => (retAll_outside l (retBf g i)).trans (retBf_outside g i)
+theorem retAll_ctleffs : ∀ (l : List Nat) (g : Game), (retAll g l).ctleffs = g.ctleffs
+  | [], _ => rfl
+  | i :: l, g => (retAll_ctleffs l (retBf g i)).trans (retBf_ctleffs g i)
+theorem retBf_evs (g : Game) (src : Nat) : g.evs.length ≤ (retBf g src).evs.length := by
+  simp only [retBf]; split
+  · exact Nat.le_refl _
+  · simp only [dropTok, moveBf]; split <;> simp
+theorem retAll_evs : ∀ (l : List Nat) (g : Game), g.evs.length ≤ (retAll g l).evs.length
+  | [], _ => Nat.le_refl _
+  | i :: l, g => Nat.le_trans (retBf_evs g i) (retAll_evs l _)
+
+/-- 702.177a (R30, GAPS 337 (2)): ability k of object src was activated as an "only once" ability -/
+def exhDone (g : Game) (src k : Nat) : Bool := g.exh.any (fun e => e.2.1 == src && e.2.2.1 == k)
+
+/-- the ledger entry an "only once" activation writes -/
+def exhMark (g : Game) (pl src k : Nat) : Bool → Game
+  | false => g
+  | true => { g with exh := (pl, src, k, g.cleanups) :: g.exh }
+
+theorem exhMark_objs (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k b).objs = g.objs := by cases b <;> rfl
+theorem exhMark_fcast (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k b).fcast = g.fcast := by cases b <;> rfl
+
+/-- 701.9a (R30, GAPS 334): discarding the source card as a cost: it goes from its owner's hand to
+the graveyard as a new object (400.7). The query excludes stack objects (like EffI.first) -/
+def discSelf (g : Game) (pl src : Nat) : Game :=
+  moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) .graveyard g
+
+/-- 602.2 + 113.6m/113.6j (R30, GAPS 334): an ability with "discard this card" in its cost
+(cycling 702.29a, transmute 702.53a, reinforce 702.77a, ...) is activated from its owner's hand:
+the player has priority, the card is in their hand, the ability is a discard-self ability, timing
+(602.5d), the mana is paid (601.2g-h) and the card is discarded; one stack entry, no permanent
+cost parts ({T}, {Q}, crew, loyalty, sacrifice, counters can't be paid from the hand: refused) -/
+-- the hand path's shape check: discard-self and no permanent-only cost part
+def handOK (a : Ab) : Bool :=
+  a.discC && !a.tapC && !a.untapC && a.crew.isNone && a.loy.isNone && !a.sacC && a.ctrC.isEmpty
+
+def handAct (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
+  match findHand c.ps.s.g pl src with
   | none => c
   | some o =>
-    if o.p.ctrl ≠ pl then c else
     match (abil o)[k]? with
     | none => c
     | some a =>
-      if !mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
-      if (a.tapC && !tapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) then c else
-      match pay (c.pools.getD pl {}) a.mana with
+      if !handOK a || !mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
+      match payS c pl a.mana with
       | none => c
       | some p' =>
-        let g1 := tapAll (if a.tapC then setTap c.ps.s.g src true else c.ps.s.g) (crewCs a cs)
-        { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
-          pools := c.pools.set pl p' }
+        { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+          pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
+
+/-- every result of a hand activation is c or the generic tail -/
+theorem handAct_cases (abil m) (c : CS) (pl src k : Nat) :
+    handAct abil m c pl src k = c ∨ ∃ (a : Ab) (p' : Mana),
+      handAct abil m c pl src k =
+        { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+          pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
+  unfold handAct
+  split; · exact .inl rfl
+  split; · exact .inl rfl
+  rename_i a _
+  split; · exact .inl rfl
+  split; · exact .inl rfl
+  rename_i p' _
+  exact .inr ⟨a, p', rfl⟩
+
+
+/-! ## 702.193 power-up (R31, GAPS 340 (2)): an activation cost reduced by the permanent's mana cost -/
+
+/-- 702.193b/118.7: reduce cost k by the mana cost r: each coloured (and colourless) symbol of r
+reduces the same symbol of k, any excess and r's generic reduce k's generic; {S} is not reduced -/
+def redBy (k r : Cost) : Cost :=
+  let ex := (r.colored.w - k.colored.w) + (r.colored.u - k.colored.u) + (r.colored.b - k.colored.b) +
+            (r.colored.r - k.colored.r) + (r.colored.g - k.colored.g) + (r.colored.c - k.colored.c)
+  { colored := { w := k.colored.w - r.colored.w, u := k.colored.u - r.colored.u, b := k.colored.b - r.colored.b,
+                 r := k.colored.r - r.colored.r, g := k.colored.g - r.colored.g, c := k.colored.c - r.colored.c },
+    generic := k.generic - (r.generic + ex), snowS := k.snowS, phy := k.phy }
+
+/-- 702.193a "if this permanent entered this turn": a zone event onto the battlefield (or a token
+creation) naming src among this turn's events (Game.tst, 500.1/514.2) -/
+def enteredTurn (g : Game) (src : Nat) : Bool :=
+  (g.evs.drop g.tst).any fun e => match e with
+    | .zone _ n _ .battlefield => n == src
+    | .created o => o == src
+    | _ => false
+
+/-- the mana cost actually paid for ability a of src (702.193a: reduced while it entered this turn) -/
+def actCost (g : Game) (src : Nat) (a : Ab) : Cost :=
+  match a.pup with
+  | some r => if enteredTurn g src then redBy a.mana r else a.mana
+  | none => a.mana
+
+/-- 702.184a (R31): the activation remembers which creatures its crew-type cost tapped (station reads
+the tapped creature's power as it resolves) -/
+def crewRec (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : Game :=
+  { g with crewd := if a.crew.isSome then (src, cs) :: g.crewd else g.crewd }
+
+theorem crewRec_objs (g : Game) (src : Nat) (a : Ab) (cs : List Nat) :
+    (crewRec g src a cs).objs = g.objs ∧ (crewRec g src a cs).fresh = g.fresh ∧ (crewRec g src a cs).pls = g.pls := by
+  exact ⟨rfl, rfl, rfl⟩
+/-- item 3 (R32): the permanents a "sacrifice [other permanents]" cost part sacrifices -/
+def sacOs (a : Ab) (cs : List Nat) : List Nat := if a.sacO.isSome then cs else []
+
+/-- 701.21a: sacrifice each of them (one at a time, as sacSelf does for the source) -/
+def sacAll (g : Game) (l : List Nat) : Game := l.foldl (fun g i => sacSelf g i true) g
+
+/-- the chosen permanents may pay: the card's condition, each controlled by the payer on the battlefield, none the source -/
+def sacOOK (a : Ab) (g : Game) (pl src : Nat) (cs : List Nat) : Bool :=
+  a.sacO.all fun q => q g pl src cs && decide cs.Nodup && cs.all (fun i => i != src && (findBf g i).any (·.p.ctrl == pl))
+
+theorem sacAll_fcast : ∀ (l : List Nat) (g : Game), (sacAll g l).fcast = g.fcast
+  | [], _ => rfl
+  | i :: l, g => (sacAll_fcast l (sacSelf g i true)).trans (sacSelf_fcast g i true)
+theorem sacAll_outside : ∀ (l : List Nat) (g : Game), (sacAll g l).outside = g.outside
+  | [], _ => rfl
+  | i :: l, g => (sacAll_outside l (sacSelf g i true)).trans (sacSelf_outside g i true)
+theorem sacAll_ctleffs : ∀ (l : List Nat) (g : Game), (sacAll g l).ctleffs = g.ctleffs
+  | [], _ => rfl
+  | i :: l, g => (sacAll_ctleffs l (sacSelf g i true)).trans (sacSelf_ctleffs g i true)
+
+/-- item 3 (R32): paying the generic cost part (objects changed in place) -/
+def xPay (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) : Game :=
+  match a.xc with
+  | none => g
+  | some x => { g with objs := g.objs.map (x.h g pl src cs) }
+
+theorem xPay_none (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) (h : a.xc = none) : xPay a pl src cs g = g := by
+  simp [xPay, h]
+
+/-- every field but the objects is kept; the objects keep id, zone, token, owner, controller -/
+theorem xPay_shape (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) :
+    ∃ f : GO → GO, (xPay a pl src cs g) = { g with objs := g.objs.map f } ∧
+      ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone ∧ (f o).token = o.token ∧ (f o).owner = o.owner ∧ (f o).p.ctrl = o.p.ctrl := by
+  unfold xPay; split
+  · exact ⟨fun o => o, by simp, fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
+  · rename_i x _; exact ⟨x.h g pl src cs, rfl, x.hh g pl src cs⟩
+
+/-- 602.2 (R30): the battlefield path of an activation, source o found on the battlefield -/
+def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) : CS :=
+  if o.p.ctrl ≠ pl then c else
+  match (abil o)[k]? with
+  | none => c
+  | some a =>
+    if !mayCast (a.sorc || a.loy.isSome) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else   -- 606.3: loyalty abilities at sorcery speed
+    if (a.tapC && !tapOK o) || (a.untapC && !untapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) || !loyOK o a.loy || a.discC || (a.once && exhDone c.ps.s.g src k) || (a.one && cs.length != 1) || !(a.xc.all fun x => x.ok c.ps.s.g pl src cs) || !sacOOK a c.ps.s.g pl src cs then c else
+    match payS c pl (actCost c.ps.s.g src a) with   -- 702.193a (R31)
+    | none => c
+    | some p' =>
+    match payCtrs c.ps.s.g pl a.ctrC with
+    | none => c
+    | some g0 =>
+      let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
+      { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+        pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
+
+def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
+  if c.ps.holder ≠ pl then c else
+  match findBf c.ps.s.g src with
+  | none => handAct abil m c pl src k
+  | some o => actBf abil m c pl src k cs o
 
 /-! ## Theorems (all states, all abilities) -/
 
 theorem act_priority (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : c.ps.holder ≠ pl) : activate abil m c pl src k cs = c := by
-  unfold activate; rw [if_pos h]
+  unfold activate actBf; rw [if_pos h]
 
 /-- 302.6: a summoning-sick creature without haste can't use a {T} ability -/
 theorem act_sick (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
     (ht : a.tapC = true) (hcr : o.p.isCreature = true) (hs : o.p.has SB.Flag.sick = true)
     (hh : o.p.has SB.Flag.haste = false) : activate abil m c pl src k cs = c := by
-  unfold activate; split
+  unfold activate actBf; split
   · rfl
   · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
     split
@@ -81,7 +388,7 @@ theorem act_sick (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a 
 theorem act_tapped (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
     (ht : a.tapC = true) (htp : o.p.tapped = true) : activate abil m c pl src k cs = c := by
-  unfold activate; split
+  unfold activate actBf; split
   · rfl
   · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
     split
@@ -92,17 +399,19 @@ theorem act_tapped (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
 /-- only the controller activates -/
 theorem act_controller (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl ≠ pl) : activate abil m c pl src k cs = c := by
-  unfold activate; split
+  unfold activate actBf; split
   · rfl
   · rw [hf]; simp [hc]
 
 /-- 602.2: an activation adds exactly one stack entry and no object (ids kept) -/
 theorem act_one (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
     activate abil m c pl src k cs = c ∨ (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack := by
-  unfold activate; split
+  unfold activate actBf; split
   · exact Or.inl rfl
   · split
-    · exact Or.inl rfl
+    · rcases handAct_cases abil m c pl src k with h | ⟨a, p', h⟩ <;> rw [h]
+      · exact Or.inl rfl
+      · exact Or.inr rfl
     · split
       · exact Or.inl rfl
       · split
@@ -113,7 +422,33 @@ theorem act_one (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
             · exact Or.inl rfl
             · split
               · exact Or.inl rfl
-              · exact Or.inr rfl
+              · split
+                · exact Or.inl rfl
+                · exact Or.inr rfl
+
+/-- the battlefield path's result (R30): taps, crew, loyalty, sacrifice, exhaust ledger, stack entry, pool -/
+def actTail (c : CS) (pl src k : Nat) (cs : List Nat) (a : Ab) (g0 : Game) (p' : Mana) : CS :=
+  let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
+  { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+    pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
+
+/-- induction over the three shapes of an activation: nothing, the hand path, the battlefield path
+(R30: one case split here, reused by the invariant proofs) -/
+theorem activate_ind (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (P : CS → Prop) (h1 : P c)
+    (h2 : P (handAct abil m c pl src k)) (h3 : ∀ a g0 p', payCtrs c.ps.s.g pl a.ctrC = some g0 → P (actTail c pl src k cs a g0 p')) :
+    P (activate abil m c pl src k cs) := by
+  unfold activate
+  split; · exact h1
+  split; · exact h2
+  unfold actBf
+  split; · exact h1
+  split; · exact h1
+  split; · exact h1
+  split; · exact h1
+  split; · exact h1
+  split; · exact h1
+  rename_i g0 hq
+  exact h3 _ g0 _ hq
 
 /-! ## 605 mana abilities: no stack, immediate -/
 
@@ -138,7 +473,9 @@ def activateMana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Na
       if a.tapC && !tapOK o then c else
       let g1 := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
       { ps := { c.ps with s := { c.ps.s with g := g1 } },
-        pools := c.pools.set pl ((c.pools.getD pl {}).add a.out) }
+        pools := c.pools.set pl ((c.pools.getD pl {}).add a.out),
+        -- 107.4h (R23): mana from a snow source is recorded as snow; the old record is first capped by the pool
+        snow := fun q => if q = pl then snowIn c pl + (if o.p.sup.testBit 1 then a.out.total else 0) else c.snow q }
 
 /-- 605.3b: a mana ability never touches the stack, nor who has priority -/
 theorem mana_no_stack (mab paying) (c : CS) (pl src k : Nat) :

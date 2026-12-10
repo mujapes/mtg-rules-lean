@@ -26,7 +26,7 @@ theorem lay_subsOK (typeOf ty pt) (g : Game) (o : GO) (h : o ∈ (lay typeOf ty 
     SubtypeType.subsOK typeOf o.p = true := by
   obtain ⟨x, hx, rfl⟩ := mem_setPT pt _ o h
   have := setTY_subsOK typeOf ty g x hx
-  have e := hasType_congr (upd pt (setTY typeOf ty g) x).p x.p (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd])
+  have e := hasType_congr (upd pt (setTY typeOf ty g) x).p x.p (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd]) (by simp [upd])
   simp only [SubtypeType.subsOK, SubtypeType.fits_congr _ _ e] at this ⊢; simpa [upd] using this
 
 /-- with no type-changing effects (and subtypes already legal) layer 4 is the identity -/
@@ -51,8 +51,11 @@ structure TEff where
   v : TyV
   drop : Nat → Bool := fun _ => false   -- subtypes removed first ("loses all other creature types")
 
+/-- 205.1a (R20): the instant and sorcery card-type bits, which a "becomes [type]" effect keeps -/
+def isMask : Nat := 2 ^ SB.CT.instant ||| 2 ^ SB.CT.sorcery
+
 def applyT (e : TEff) (cur : TyV) : TyV :=
-  if e.set then e.v else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs.filter (fun x => !e.drop x) ++ e.v.subs⟩
+  if e.set then { e.v with ctype := e.v.ctype ||| (cur.ctype &&& isMask) } else ⟨cur.ctype ||| e.v.ctype, cur.cre || e.v.cre, cur.subs.filter (fun x => !e.drop x) ++ e.v.subs⟩
 
 /-- printed types (Perm.tyP, else by name), 702.151b reconfigure, plus 702.122a crew's "becomes a creature until end of turn" (Flag.eotCre, set
 by EffI.animate and cleared at cleanup) so layer 4 never undoes a crew -/
@@ -78,9 +81,10 @@ theorem crewed_creature (base) (g : Game) (o : GO) (h : o.p.kw.testBit Flag.eotC
     (tyD base [] g o).cre = true := by
   simp [tyD, start, h]
 
-/-- 205.1a: a later "becomes a [type]" (set) wins over everything before it -/
+/-- 205.1a: a later "becomes a [type]" (set) wins over everything before it, except that an instant
+or sorcery keeps that card type (R20) -/
 theorem set_wins (base) (ds : List TEff) (e : TEff) (g : Game) (o : GO) (he : e.id = o.p.id) (hs : e.set = true) :
-    tyD base (ds ++ [e]) g o = e.v := by
+    tyD base (ds ++ [e]) g o = { e.v with ctype := e.v.ctype ||| ((tyD base ds g o).ctype &&& isMask) } := by
   simp [tyD, List.foldl_append, he, applyT, hs]
 
 /-- a WG whose layer 4 is driven by type-changing effects -/
@@ -91,8 +95,28 @@ def wgT (typeOf : Nat → Option Nat) (base : Nat → TyV) (ds : List TEff) (s :
 
 def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩, t.2.2.2.2.2.2⟩
 
-/-- layer 4 from printed types + the game's current type-changing effects -/
-def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base (g.teffs.map teOf) g o
+/-- R43 (GAPS 338 (3), 702.161a): the turn-conditioned type effects in force: those of the active player (Game.apl) -/
+def apTE (g : Game) : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) :=
+  (g.teffAP.filter (fun e => e.1 = g.apl)).map (·.2)
+
+/-- R48 (702.176a): o's impending cost was paid (Game.ext 20 = GameSpell.impPaidTag holds a row [id], written on entry) -/
+def impPaid (g : Game) (o : GO) : Bool := (g.ext 20).any (fun r => r == [(o.p.id : Int)])
+
+/-- R48 (702.176a third ability, 613.7a): "as long as its impending cost was paid and it has a time
+counter (kind 4) on it, it's not a creature": a static ability of the permanent itself, so its timestamp
+is the object's (older than every effect that names the new object): a layer-4 entry placed FIRST that
+keeps the printed types and removes creature -/
+def impE (base : Nat → TyV) (g : Game) (o : GO) : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) :=
+  if impPaid g o && decide (0 < o.p.ctrs.count 4) then [(o.p.id, true, (start base o).ctype, false, (start base o).subs, false, fun _ => false)] else []
+
+@[simp] theorem impE_default (base) (g : Game) (o : GO) (h : g.ext 20 = []) : impE base g o = [] := by
+  simp [impE, impPaid, h]
+
+/-- layer 4 from printed types + the game's current type-changing effects, the active player's turn-conditioned ones (apTE, static: older timestamps) first -/
+def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base ((impE base g o ++ apTE g ++ g.teffs).map teOf) g o
+
+theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
+  simp [tyG, apTE, h, hx]
 
 /-- THEOREM: the game-driven rule is stable (recomputation never touches the stored effects) -/
 theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyG base) pt := by
@@ -105,13 +129,15 @@ theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
 
 /-- 205.1a: a newly created "becomes a [type]" effect decides the object's types -/
 theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) :
-    tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c, cr, sb⟩ := by
-  simp [tyG, addTE, tyD, List.foldl_append, teOf, applyT]
+    tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c ||| ((tyG base g o).ctype &&& isMask), cr, sb⟩ := by
+  have ea : apTE (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = apTE g := rfl
+  have ei : impE base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = impE base g o := rfl
+  simp only [tyG, ea, ei]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT]
 
 /-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
 Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
 theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) :
     (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o).cre = true := by
-  simp [tyG, tyD, List.foldl_append, teOf, applyT]
+  simp only [tyG, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT]
 
 end CR.Gm

@@ -1,0 +1,80 @@
+import CR.GameCombatStep
+namespace CR.Gm
+
+/-! ## 122.1c + 510.2 + 615.6: simultaneous combat damage to a permanent with a shield counter (R14)
+
+All combat damage is dealt at once (510.2): the damage a shielded permanent would be dealt in one
+combat damage step is ONE event, so the shield counter's prevention effect ("If damage would be
+dealt to this permanent, prevent that damage and remove a shield counter from it", 122.1c)
+prevents all of it and removes exactly one counter, however many sources assigned damage to it.
+HOLES-FILLED R14-1 (CR reading, no local ruling: own call on 510.2 + 122.1c + 615.6/615.7).
+`shMerge g l` keeps the first nonzero assignment to each permanent shielded in g (that one runs
+through `prim .dmg`, which prevents it and removes one counter) and drops the others. -/
+def shMerge (g : Game) : List (Nat × Tgt × Nat) → List Nat → List (Nat × Tgt × Nat)
+  | [], _ => []
+  | a :: l, seen => match a.2.1 with
+    | .obj t => if shieldedAt g t && a.2.2 != 0 then
+        (if seen.contains t then shMerge g l seen else a :: shMerge g l (t :: seen))
+      else a :: shMerge g l seen
+    | .pl _ => a :: shMerge g l seen
+
+/-- with no shielded target the merge changes nothing (every earlier combat theorem holds) -/
+theorem shMerge_none (g : Game) : ∀ (l : List (Nat × Tgt × Nat)) (seen : List Nat),
+    (∀ a ∈ l, ∀ t, a.2.1 = .obj t → shieldedAt g t = false) → shMerge g l seen = l
+  | [], _, _ => rfl
+  | a :: l, seen, h => by
+    obtain ⟨s, tg, n⟩ := a
+    have ih := shMerge_none g l seen (fun b hb => h b (by simp [hb]))
+    cases tg with
+    | pl p => simp [shMerge, ih]
+    | obj t => simp [shMerge, h (s, .obj t, n) (by simp) t rfl, ih]
+
+/-- the merge only drops assignments: its result is a sublist -/
+theorem shMerge_sub (g : Game) : ∀ (l : List (Nat × Tgt × Nat)) (seen : List Nat), (shMerge g l seen).Sublist l
+  | [], _ => List.Sublist.slnil
+  | a :: l, seen => by
+    obtain ⟨s, tg, n⟩ := a
+    cases tg with
+    | pl p => exact (shMerge_sub g l seen).cons_cons _
+    | obj t =>
+      simp only [shMerge]; split
+      · split
+        · exact (shMerge_sub g l seen).cons _
+        · exact (shMerge_sub g l _).cons_cons _
+      · exact (shMerge_sub g l seen).cons_cons _
+
+/-- once a shielded permanent has had its one event, no further nonzero assignment to it survives -/
+theorem shMerge_seen (g : Game) (t : Nat) : ∀ (l : List (Nat × Tgt × Nat)) (seen : List Nat), t ∈ seen →
+    ∀ a ∈ shMerge g l seen, a.2.1 = .obj t → shieldedAt g t = true → a.2.2 = 0
+  | [], _, _ => by simp [shMerge]
+  | (s, tg, n) :: l, seen, hs => by
+    intro a ha hat hsh
+    cases tg with
+    | pl p =>
+      simp only [shMerge, List.mem_cons] at ha
+      rcases ha with rfl | ha
+      · cases hat
+      · exact shMerge_seen g t l seen hs a ha hat hsh
+    | obj u =>
+      simp only [shMerge] at ha
+      split at ha
+      · rename_i hc
+        split at ha
+        · exact shMerge_seen g t l seen hs a ha hat hsh
+        · rcases List.mem_cons.mp ha with rfl | ha
+          · simp at hat; subst hat; simp_all
+          · exact shMerge_seen g t l (u :: seen) (List.mem_cons_of_mem _ hs) a ha hat hsh
+      · rename_i hc
+        rcases List.mem_cons.mp ha with rfl | ha
+        · simp at hat; subst hat; simp_all
+        · exact shMerge_seen g t l seen hs a ha hat hsh
+
+/-- 122.1c + 510.2: the first nonzero assignment to a shielded permanent is kept (it is prevented
+and removes one shield counter through prim) and every later one in the step is dropped -/
+theorem shMerge_first (g : Game) (s t n : Nat) (l : List (Nat × Tgt × Nat)) (seen : List Nat)
+    (ht : shieldedAt g t = true) (hn : n ≠ 0) (hs : t ∉ seen) :
+    shMerge g ((s, .obj t, n) :: l) seen = (s, .obj t, n) :: shMerge g l (t :: seen) ∧
+    ∀ a ∈ shMerge g l (t :: seen), a.2.1 = .obj t → a.2.2 = 0 := by
+  refine ⟨by simp [shMerge, ht, hn, hs], fun a ha hat => shMerge_seen g t l (t :: seen) (by simp) a ha hat ht⟩
+
+end CR.Gm

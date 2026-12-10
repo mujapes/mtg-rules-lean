@@ -64,8 +64,8 @@ theorem prot_no_damage (g : Game) (dealers : List Nat) (src t n : Nat) (asg : Li
 
 theorem prot_no_damageR (X : RCtx) (g : Game) (dealers : List Nat) (src t n : Nat) (asg : List (Nat × Tgt × Nat))
     (h : protDmg g src t = true) :
-    damageStepR X g dealers ((src, .obj t, n) :: asg) = damageStepR X g dealers asg := by
-  simp [damageStepR, List.filter_cons, dealsNow, h]
+    GameValidStack.damageStepR X g dealers ((src, .obj t, n) :: asg) = GameValidStack.damageStepR X g dealers asg := by
+  simp [GameValidStack.damageStepR, List.filter_cons, dealsNow, h]
 
 /-- THEOREM (702.16c): nothing attaches to a permanent with protection from it -/
 theorem prot_no_attach (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)

@@ -12,8 +12,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 
 structure CRules where
   D : DRules := {}
-  aCost : FC → ADecl → Cost := fun _ _ => ⟨{}, 0⟩   -- 508.1h total cost of this attack
-  bCost : FC → BDecl → Cost := fun _ _ => ⟨{}, 0⟩   -- 509.1d total cost of this block
+  aCost : FC → ADecl → Cost := fun _ _ => ⟨{}, 0, 0, {}⟩   -- 508.1h total cost of this attack
+  bCost : FC → BDecl → Cost := fun _ _ => ⟨{}, 0, 0, {}⟩   -- 509.1d total cost of this block
   bPayer : FC → Nat := fun _ => 0              -- the defending player who pays
 
 def poolOf (s : FC) (pl : Nat) : Mana := s.cc.c.pools.getD pl {}

@@ -1,0 +1,409 @@
+import CR.AttackTgt
+import CR.Banding
+import CR.GameStrike
+import CR.TargetMask
+import CR.GameReplace
+import CR.Exalted
+import CR.GameValidStackP1
+import CR.GameValidStackP2
+-- part 3 of CR.GameValidStack (lines 671-991 of the pre-split file; kernel/notes/module-splits.md)
+
+namespace CR.GameValidStack
+open CR.Gm CR.GameValid
+
+theorem activateMana_inv (mab paying) (c : CS) (pl src k : Nat) (h : Inv c) :
+    Inv (activateMana mab paying c pl src k) := by
+  unfold activateMana
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  split; · exact h
+  dsimp only
+  have hst : ∀ x ∈ c.ps.s.stack, x ∈ c.ps.s.stack ∨ isSpell x = false := fun x hx => Or.inl hx
+  split
+  · exact ⟨setTap_valid _ _ _ h.1, tap_inv _ _ _ (setTap_zt _ _ _) (keeps_tap _ _ _) hst h.2.1,
+      tokens_zt _ _ (setTap_zt _ _ _) h.2.2⟩
+  · exact h
+
+theorem gpass_inv (t abil) (tbl : (Nat × Nat) → EffI) (c : CS) (h : Inv c) :
+    Inv { c with ps := gpass t abil (effOf tbl) c.ps } := by
+  show Valid12 (gpass t abil (effOf tbl) c.ps).s.g ∧ WinOK (gpass t abil (effOf tbl) c.ps).s ∧
+    TokensOnBf (gpass t abil (effOf tbl) c.ps).s.g
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · exact ⟨resolveTop_valid abil _ (effOf_valid tbl) _ _ _ h.1,
+        resolveTop_ok abil tbl _ _ _ h.1 h.2.1, by
+          unfold resolveTop; split
+          · rename_i hs; rename_i hne; simp_all
+          · exact window_tokens abil _ _ _⟩
+
+theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield) (hph : o.zone ≠ .phased) (ht : TokensOnBf g) :
+    TokensOnBf (toStack g o) := by
+  intro x hx hxt
+  unfold toStack at hx
+  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact ht x hx hxt
+  · exact absurd (ht o hmem hxt) (fun e => e.elim hz hph)
+
+theorem cast_inv (cost sorc mp) (c : CS) (pl i : Nat) (h : Inv c) : Inv (Gm.cast cost sorc mp c pl i) := by
+  unfold Gm.cast
+  split; · exact h
+  split; · exact h
+  rename_i o ho
+  obtain ⟨hmem, _, hzs, hzb⟩ := findCast_spec _ _ _ _ ho
+  split; · exact h
+  split; · exact h
+  exact ⟨toStack_valid _ _ h.1,
+    ⟨toStack_valid4 c.ps.s o hzs hmem h.1.2 h.2.1.1, toStack_valid5 _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2 h.2.1.2.1, h.2.1.2.2⟩,
+    toStack_tokens _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2⟩
+
+/-! ## THE THEOREM -/
+
+theorem move_inv (R : Rules) (m : Move) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
+  cases m with
+  | cast pl i => exact Move.cast_cases Inv R c pl i h (xsCast_cases Inv R pl c _ (cast_inv _ _ _ c pl i h) (fun l q e => have h' := cast_inv _ _ _ c pl i h; have r := sacAll_inv3 l _ h'.1 h'.2.1 h'.2.2; have r1 := retAll_inv3 q _ r.1 r.2.1 r.2.2; have r2 := exGy_inv3 pl e _ r1.1 r1.2.1 r1.2.2; ⟨r2.1, r2.2.1, r2.2.2⟩))
+  | act pl src k cs => exact activate_inv _ _ c pl src k cs h
+  | mana pl src k paying => exact activateMana_inv _ _ c pl src k h
+  | pass => exact gpass_inv _ _ _ c h
+
+/-- From any valid priority state, every sequence of player inputs (legal or not) keeps:
+unique ids below the counter, every spell entry on the stack backed by a stack object,
+no token on the stack, no waiting trigger that looks like a spell, all tokens on the battlefield. -/
+theorem play_inv (R : Rules) : ∀ (ms : List Move) (c : CS), Inv c → Inv (play R ms c)
+  | [], c, h => h
+  | m :: ms, c, h => play_inv R ms (m.apply R c) (move_inv R m c h)
+
+/-- a new game (cards numbered 0..n-1, counter n, no tokens, empty stack, nothing waiting)
+satisfies the full invariant, so `play_inv` applies to every game from its first priority -/
+theorem start_inv (c : CS) (hid : c.ps.s.g.objs.map (·.p.id) = List.range c.ps.s.g.objs.length)
+    (hf : c.ps.s.g.fresh = c.ps.s.g.objs.length) (hst : c.ps.s.stack = []) (hp : c.ps.s.pend = [])
+    (ht : ∀ o ∈ c.ps.s.g.objs, o.token = false) (hn : ∀ o ∈ c.ps.s.g.objs, o.zone ≠ .outside) : Inv c := by
+  refine ⟨start_valid _ hid hf, ⟨?_, ?_, ?_⟩, ?_⟩
+  · intro x hx; rw [hst] at hx; cases hx
+  · intro o ho; exact ⟨fun _ => ht o ho, hn o ho⟩
+  · intro w hw; rw [hp] at hw; cases hw
+  · intro o ho hto; rw [ht o ho] at hto; cases hto
+
+theorem new_game_never_invalid (R : Rules) (ms : List Move) (c : CS)
+    (hid : c.ps.s.g.objs.map (·.p.id) = List.range c.ps.s.g.objs.length)
+    (hf : c.ps.s.g.fresh = c.ps.s.g.objs.length) (hst : c.ps.s.stack = []) (hp : c.ps.s.pend = [])
+    (ht : ∀ o ∈ c.ps.s.g.objs, o.token = false) (hn : ∀ o ∈ c.ps.s.g.objs, o.zone ≠ .outside) : Inv (play R ms c) :=
+  play_inv R ms c (start_inv c hid hf hst hp ht hn)
+
+/-! ## turn-based actions and attack declaration: per-object edits that keep id, zone, token -/
+
+def Pure (f : GO → GO) : Prop := ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone ∧ (f o).token = o.token
+
+theorem map_inv (f : GO → GO) (hf : Pure f) (s : WG) (h12 : Valid12 s.g) (hw : WinOK s) (ht : TokensOnBf s.g) :
+    Valid12 { s.g with objs := s.g.objs.map f } ∧ WinOK { s with g := { s.g with objs := s.g.objs.map f } } ∧
+    TokensOnBf { s.g with objs := s.g.objs.map f } := by
+  have hi : ({ s.g with objs := s.g.objs.map f } : Game).objs.map (fun o => (o.p.id, o.zone)) =
+      s.g.objs.map (fun o => (o.p.id, o.zone)) := by
+    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, (hf o).1, (hf o).2.1]
+  have hz : ({ s.g with objs := s.g.objs.map f } : Game).objs.map zt = s.g.objs.map zt := by
+    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, zt, (hf o).2.1, (hf o).2.2]
+  refine ⟨transfer _ _ hi rfl h12, ?_, tokens_zt _ _ hz ht⟩
+  exact tap_inv s _ s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw
+
+theorem untap_pure (ap : Nat) : Pure (untapGO ap) := by
+  intro o; unfold untapGO; split <;> (try split) <;> simp [SB.Perm.clrF]
+
+theorem cleanup_pure : Pure clearGO := by
+  intro o; unfold clearGO; split <;> simp
+
+theorem tapIds_pure (as : List Nat) :
+    Pure (fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o) := by
+  intro o; dsimp only; split <;> simp
+
+/-! ## full moves: player inputs plus turn-based steps (502.3 untap, 514.2 cleanup, 508.1 attacks) -/
+
+inductive TMove where
+  | base (m : Move)
+  | untap (ap : Nat)
+  | cleanup
+  | attack (ap : Nat) (as : List Nat)
+  | damage (dealers : List Nat) (asg : List (Nat × Tgt × Nat))
+  | check (n active : Nat)
+
+def editG (f : GO → GO) (c : CS) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with g := { c.ps.s.g with objs := c.ps.s.g.objs.map f } } } }
+
+/-- 508.1a: only eligible creatures of the active player become attackers; others are ignored -/
+def attackF (ap : Nat) (as : List Nat) (g : Game) : GO → GO :=
+  let ok := as.filter (eligible g ap).contains
+  fun o => if onBf o && ok.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o
+
+def setGame (g : Game) (c : CS) : CS :=
+  { c with ps := { c.ps with s := { c.ps.s with g := g } } }
+
+/-- any game edit that keeps (id, zone), token flags and the id counter keeps every invariant -/
+theorem setGame_inv (g : Game) (c : CS) (h : Inv c)
+    (hi : g.objs.map (fun o => (o.p.id, o.zone)) = c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)))
+    (hf : g.fresh = c.ps.s.g.fresh) (hz : g.objs.map zt = c.ps.s.g.objs.map zt) : Inv (setGame g c) := by
+  obtain ⟨h12, hw, ht⟩ := h
+  exact ⟨transfer _ _ hi hf h12, tap_inv c.ps.s g c.ps.s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw,
+    tokens_zt _ _ hz ht⟩
+
+def TMove.apply (R : Rules) : TMove → CS → CS
+  | .base m, c => m.apply R c
+  | .untap ap, c => editG (untapGO ap) c
+  | .cleanup, c => editG clearGO c
+  | .attack ap as, c => editG (attackF ap as c.ps.s.g) c
+  | .damage ds asg, c => setGame (damageStep c.ps.s.g ds asg) c
+  | .check n active, c => { c with ps := { c.ps with s := window (wsys R.abil) n active c.ps.s } }
+
+theorem editG_inv (f : GO → GO) (hf : Pure f) (c : CS) (h : Inv c) : Inv (editG f c) := by
+  obtain ⟨h12, hw, ht⟩ := h
+  exact map_inv f hf c.ps.s h12 hw ht
+
+theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
+  cases m with
+  | base m => exact move_inv R m c h
+  | untap ap => exact editG_inv _ (untap_pure ap) c h
+  | cleanup => exact editG_inv _ cleanup_pure c h
+  | attack ap as => exact editG_inv _ (tapIds_pure _) c h
+  | damage ds asg =>
+    exact setGame_inv _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
+  | check n active =>
+    have w := window_valid4 R.abil n active _ h.2.1
+    exact ⟨window_valid R.abil n active _ h.1, ⟨w.1, w.2, by
+      intro v hv; have e := (game_window_ready R.abil n active c.ps.s).2; simp only [TMove.apply, e] at hv; cases hv⟩,
+      window_tokens R.abil n active _⟩
+
+def tplay (R : Rules) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c
+
+theorem tplay_inv (R : Rules) : ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplay R ms c)
+  | [], c, h => h
+  | m :: ms, c, h => tplay_inv R ms (m.apply R c) (tmove_inv R m c h)
+
+/-! ## 701.6 countering a spell: its entries leave the stack, its card goes to the graveyard as a new object -/
+
+/-- 112.4 (R18): effects that changed a permanent spell's characteristics follow it onto the battlefield:
+entries of the object t move to the new id n -/
+def rekey {β} (t n : Nat) (l : List (Nat × β)) : List (Nat × β) := l.map fun e => if e.1 = t then (n, e.2) else e
+
+/-- 614.12 (R27): the entry modification touches only tapped and the +1/+1 counters -/
+theorem entO_id (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).id = p.id := by
+  unfold entO; split <;> rfl
+
+theorem entO_attached (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).attached = p.attached := by
+  unfold entO; split <;> rfl
+
+theorem entO_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).ctrl = p.ctrl := by
+  unfold entO; split <;> rfl
+
+/-- R54: the resolving-spell entry hook frame: only tapped/loyalty/ctrs; everything else kept -/
+theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
+    ∃ t l c, entS g o z p = { p with tapped := t, loyalty := l, ctrs := c } := by
+  unfold entS; split
+  · exact ⟨_, _, _, rfl⟩
+  · exact ⟨p.tapped, p.loyalty, p.ctrs, rfl⟩
+
+@[simp] theorem entS_id (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).id = p.id := by
+  unfold entS; split <;> rfl
+@[simp] theorem entS_attached (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).attached = p.attached := by
+  unfold entS; split <;> rfl
+@[simp] theorem entS_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).ctrl = p.ctrl := by
+  unfold entS; split <;> rfl
+
+/-- R54: with no hook installed (Game defaults) the resolving entry is exactly as before -/
+@[simp] theorem entS_default (g : Game) (o : GO) (z : Zone) (p : SB.Perm)
+    (h : g.entH = fun _ _ _ _ p => p) : entS g o z p = p := by
+  unfold entS; split <;> simp [h]
+
+@[simp] theorem entJA_default (g : Game) (o : GO) (z : Zone) (n : Nat)
+    (h : g.entJ = fun _ _ => none) : entJA g o z n = [] := by
+  unfold entJA; split <;> simp [h]
+
+/-- R56: ext 20 rows [t] (impending paid, written at cast by Rules.castExt) move to the new id n; other slots kept -/
+def rkX (t n : Nat) (x : Nat → List (List Int)) : Nat → List (List Int) :=
+  fun s => if s = 20 then (x 20).map (fun r => if r = [Int.ofNat t] then [Int.ofNat n] else r) else x s
+
+@[simp] theorem rkX_ne (t n : Nat) (x : Nat → List (List Int)) (s : Nat) (h : s ≠ 20) : rkX t n x s = x s := by simp [rkX, h]
+
+def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
+  match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  | none => g
+  | some o =>
+    { g with objs := g.objs.filter (fun x => x.p.id != t) ++
+               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn) }],   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
+             fresh := g.fresh + 1,
+             joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
+             evs := g.evs ++ [.zone t g.fresh .stack z],
+             ext := if z = .battlefield then rkX t g.fresh g.ext else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
+             teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs,
+             pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
+
+/-- 702.34a/702.133a/702.180a (R35, GAPS 344): a spell cast under a graveyard permission that says
+"exile it instead if it would leave the stack" (row [id] in Game.ext 11, written by the loop as it was
+cast: GameValidAllP4.gyMark) goes to exile wherever else it would go (614.1a replacement) -/
+def exZ (g : Game) (t : Nat) (z : Zone) : Zone := if (g.ext 11).any (· == [Int.ofNat t]) then .exile else z
+
+theorem exZ_ne_stack (g : Game) (t : Nat) (z : Zone) (h : z ≠ .stack) : exZ g t z ≠ .stack := by
+  unfold exZ; split
+  · decide
+  · exact h
+
+theorem exZ_ne_outside (g : Game) (t : Nat) (z : Zone) (h : z ≠ .outside) : exZ g t z ≠ .outside := by
+  unfold exZ; split
+  · decide
+  · exact h
+
+/-- without the row, the spell goes where it would go -/
+theorem exZ_plain (g : Game) (t : Nat) (z : Zone) (h : (g.ext 11).any (· == [Int.ofNat t]) = false) : exZ g t z = z := by
+  unfold exZ; rw [h]; rfl
+
+/-- a spell object leaves the stack to zone z (608.2n resolved, 701.6 countered), or to exile if it was
+cast under an "exile it instead" permission (R35) -/
+def leaveStack (s : WG) (t : Nat) (z : Zone) : WG :=
+  { s with stack := s.stack.filter (fun y => !(isSpell y && y.1 == t)),
+           g := moveStackObj s.g t (exZ s.g t z) }
+
+/-- 701.6a + 603.10e (R24): countering a spell on the stack also emits the `countered` event (looked back at, GameTrig.looksBack); nothing on the stack under t: no event -/
+def counterWG (s : WG) (t : Nat) : WG :=
+  if s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) then
+    { leaveStack s t .graveyard with g := { (leaveStack s t .graveyard).g with evs := (leaveStack s t .graveyard).g.evs ++ [.countered t] } }
+  else leaveStack s t .graveyard
+
+theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (leaveStack s t z).g ∧ WinOK (leaveStack s t z) := by
+  unfold leaveStack moveStackObj
+  split
+  · refine ⟨h12, ⟨?_, hw.2.1, hw.2.2⟩⟩
+    intro x hx hs; exact hw.1 x (List.mem_filter.mp hx).1 hs
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    refine ⟨freshMove _ _ _ _ ((entS_id _ _ _ _).trans (entO_id _ _ _ _)) h12.1 h12.2, ⟨?_, ?_, hw.2.2⟩⟩
+    · intro x hx hs
+      simp only [List.mem_filter, hs, Bool.true_and, Bool.not_eq_true', beq_eq_false_iff_ne] at hx
+      obtain ⟨o', ho', hid, hz⟩ := hw.1 x hx.1 hs
+      exact ⟨o', survive _ _ _ o' ho' (by rw [hid]; exact hx.2), hid, hz⟩
+    · intro x hx
+      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+      rcases hx with ⟨hx, _⟩ | rfl
+      · exact hw.2.1 x hx
+      · exact ⟨fun hz => absurd hz (exZ_ne_stack _ _ _ hz0), exZ_ne_outside _ _ _ hzo⟩
+
+theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=
+  by have h := leave_inv s t .graveyard (by decide) (by decide) h12 hw
+     unfold counterWG; split
+     · exact h
+     · exact h
+
+/-! ## resolution with stack-level effects: any WG effect that keeps the invariants is safe -/
+
+def T3 (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g
+
+def T2 (s : WG) : Prop := Valid12 s.g ∧ WinOK s
+
+theorem resolveTop_T3 (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s))
+    (n active : Nat) (s : WG) (h : T3 s) : T3 (resolveTop abil eff n active s) := by
+  unfold resolveTop; split
+  · exact h
+  · rename_i x rest hst
+    have hr : T2 { s with stack := rest } := by
+      refine ⟨h.1, ⟨?_, h.2.1.2.1, h.2.1.2.2⟩⟩
+      intro y hy hs; exact h.2.1.1 y (by rw [hst]; exact List.mem_cons_of_mem _ hy) hs
+    have he := hE x _ hr
+    have w := window_valid4 abil n active _ he.2
+    refine ⟨window_valid abil n active _ he.1, ⟨w.1, w.2, ?_⟩, window_tokens abil n active _⟩
+    intro v hv
+    have e : (window (wsys abil) n active (eff x { s with stack := rest })).pend = [] :=
+      (game_window_ready abil n active (eff x { s with stack := rest })).2
+    rw [e] at hv; cases hv
+
+theorem gpass_T3 (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s)) (c : CS) (h : Inv c) :
+    Inv { c with ps := gpass t abil eff c.ps } := by
+  show T3 (gpass t abil eff c.ps).s
+  unfold gpass; split
+  · exact h
+  · split
+    · exact h
+    · exact resolveTop_T3 abil eff hE _ _ _ h
+
+/-- a resolving entry: its effect-language part, then (optionally) counter a spell (701.6) -/
+def effC (tbl : (Nat × Nat) → EffI × Option Nat) : (Nat × Nat) → WG → WG := fun x s =>
+  let s' := effOf (fun y => (tbl y).1) x s
+  match (tbl x).2 with
+  | none => s'
+  | some t => counterWG s' t
+
+theorem effOf_T2 (tbl : (Nat × Nat) → EffI) (x) (s : WG) (h : T2 s) : T2 (effOf tbl x s) := by
+  refine ⟨(tbl x).valid s.g h.1, ⟨?_, EffI.valid5 _ _ h.2.2.1, h.2.2.2⟩⟩
+  intro y hy hs
+  obtain ⟨o, ho, hid, hz⟩ := h.2.1 y hy hs
+  obtain ⟨o', ho', hid', hz'⟩ := EffI.keeps (tbl x) s.g h.1 o ho hz
+  exact ⟨o', ho', hid'.trans hid, hz'⟩
+
+theorem effC_T2 (tbl : (Nat × Nat) → EffI × Option Nat) : ∀ x s, T2 s → T2 (effC tbl x s) := by
+  intro x s h
+  have h1 := effOf_T2 (fun y => (tbl y).1) x s h
+  unfold effC; split
+  · exact h1
+  · exact counter_inv _ _ h1.1 h1.2
+
+/-- full game with counterspells: R's card effects plus a per-entry counter target `ctr` -/
+def TMove.applyC (R : Rules) (ctr : (Nat × Nat) → Option Nat) : TMove → CS → CS
+  | .base .pass, c => { c with ps := gpass R.table R.abil (effC (fun x => (R.eff x, ctr x))) c.ps }
+  | m, c => m.apply R c
+
+def tplayC (R : Rules) (ctr : (Nat × Nat) → Option Nat) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.applyC R ctr c) c
+
+/-- THEOREM: with counterspells, combat, turn steps and SBAs, no input sequence breaks any invariant -/
+theorem tplayC_inv (R : Rules) (ctr) : ∀ (ms : List TMove) (c : CS), Inv c → Inv (tplayC R ctr ms c)
+  | [], c, h => h
+  | m :: ms, c, h => by
+    show Inv (tplayC R ctr ms (m.applyC R ctr c))
+    apply tplayC_inv R ctr ms
+    unfold TMove.applyC; split
+    · exact gpass_T3 _ _ _ (effC_T2 _) c h
+    · exact tmove_inv R _ c h
+
+/-! ## 707.10 copying a spell: a new non-token object on the stack with a fresh id, and its own entry -/
+
+/-- controller of the object with id i (the resolving spell or the source of the resolving ability) -/
+def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == i).map (·.p.ctrl)
+
+/-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
+of the copying spell/ability (falls back to the original's if that is unknown) -/
+def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
+  match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  | none => s
+  | some o =>
+    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } }],
+                             fresh := s.g.fresh + 1 },
+             stack := (s.g.fresh, 0) :: s.stack }
+
+theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t c) := by
+  unfold copyWG; split
+  · exact h
+  · rename_i o hf
+    have hm := List.mem_of_find?_eq_some hf
+    have hp := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
+      rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
+    have v := freshMove s.g.objs s.g.fresh s.g.fresh
+      { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } } rfl h.1.1 h.1.2
+    rw [hflt] at v
+    refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
+    · intro x hx hs
+      simp only [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, hp.2⟩
+      · obtain ⟨o', ho', hid, hz⟩ := h.2.1 x hx hs
+        exact ⟨o', List.mem_append_left _ ho', hid, hz⟩
+    · intro x hx
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx | rfl
+      · exact h.2.2.1 x hx
+      · exact ⟨fun _ => rfl, by show o.zone ≠ _; rw [hp.2]; decide⟩
+
+end CR.GameValidStack

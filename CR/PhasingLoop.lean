@@ -1,0 +1,107 @@
+import CR.GameValidAllP1
+/-!
+# 702.26 phasing as a step of the loop; 603.2d/603.2h at step begins (R31, GAPS 318, 332)
+
+R31 hub (GameValidAllP1): entering the untap step the loop runs `phUntap`: the phasing event of
+702.26a (Phasing.phaseEvent: simultaneous; permanents with phasing (layer-6 bit `phBit`, read through
+kw6) that the active player controls phase out, their Auras/Equipment/Fortifications indirectly
+(702.26g/h); those that phased out directly under that player phase in with what phased out with them)
+and then the untap of 502.3, which skips phased-out permanents (702.26b). Every permanent that phases
+out is logged as a `phasedOut` event (603.10b) and handed to the step-begin trigger collection
+(`begT ... more`). The step-begin collection (and delayed triggers firing then) now goes through the
+Rules' extra-trigger effects and "only once each turn" ledger (`multT`, 603.2d/603.2h).
+
+Theorems:
+* phStep_objs_eq: 702.26d phasing changes no object identity or characteristics (only the phased-out status, R32), no zone event
+* phStep_evs: 603.10b one phasedOut event per permanent phasing out, in order
+* going_out: 702.26a a phased-in permanent with phasing the active player controls is phased out after
+* attached_out: 702.26g what is attached to it is phased out too
+* out_stays_tapped: 702.26b a phased-out permanent is not untapped
+* in_untaps: 502.3 a phased-in permanent of the active player without a stun counter is untapped
+* entW_untap: the loop's untap step collects triggers on the begin event AND the phasedOut events
+* entW_other: other steps hand no extra events
+* begT_more_rules: 603.2d/h apply at step begins; begT_once_blocks: an "only once each turn"
+  triggered ability whose action was taken this turn does not trigger at a step begin either
+-/
+namespace CR.PhasingLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+theorem phStep_objs_eq (ap : Nat) (g : Game) : (phStep ap g).objs.map (·.p) = g.objs.map (·.p) := (phStep_objs ap g).1
+
+/-- THEOREM (603.10b, 702.26d): the phasing event logs exactly the phasedOut events, no zone event -/
+theorem phStep_evs (ap : Nat) (g : Game) : (phStep ap g).evs = g.evs ++ (phOutIds g ap).map Event.phasedOut := rfl
+
+/-- 702.26g: the indirectly phasing attachments, and the directly phasing permanents (702.26h) -/
+def indL (g : Game) (ap : Nat) : List Nat := (goingOut (hasPh g) g ap).flatMap (attachedTo (phaseIn g (comingIn g ap)))
+def dirL (g : Game) (ap : Nat) : List Nat := (goingOut (hasPh g) g ap).filter (fun i => !(indL g ap).contains i)
+
+theorem phStep_out (ap : Nat) (g : Game) :
+    (phStep ap g).out = (phaseIn g (comingIn g ap)).out ++ (dirL g ap).map (·, true) ++ (indL g ap).map (·, false) := rfl
+
+/-- THEOREM (702.26a): a phased-in permanent with phasing that the active player controls is
+phased out after the untap step's phasing event (directly or, 702.26h, indirectly) -/
+theorem going_out (ap : Nat) (g : Game) (i : Nat) (hi : i ∈ goingOut (hasPh g) g ap) : isOut (phStep ap g) i = true := by
+  unfold isOut; rw [phStep_out]
+  by_cases hc : (indL g ap).contains i = true
+  · exact List.any_eq_true.mpr ⟨(i, false), by simp only [List.mem_append, List.mem_map]; exact Or.inr ⟨i, List.contains_iff_mem.mp hc, rfl⟩, by simp⟩
+  · exact List.any_eq_true.mpr ⟨(i, true), by
+      simp only [List.mem_append, List.mem_map, List.mem_filter]
+      exact Or.inl (Or.inr ⟨i, by unfold dirL; exact List.mem_filter.mpr ⟨hi, by simpa using hc⟩, rfl⟩), by simp⟩
+
+/-- THEOREM (702.26g): what is attached to such a permanent phases out with it (indirectly) -/
+theorem attached_out (ap : Nat) (g : Game) (i a : Nat) (hi : i ∈ goingOut (hasPh g) g ap)
+    (ha : a ∈ attachedTo (phaseIn g (comingIn g ap)) i) : isOut (phStep ap g) a = true := by
+  unfold isOut; rw [phStep_out]
+  have : a ∈ indL g ap :=
+    List.mem_flatMap.mpr ⟨i, hi, ha⟩
+  exact List.any_eq_true.mpr ⟨(a, false), by simp only [List.mem_append, List.mem_map]; exact Or.inr ⟨a, this, rfl⟩, by simp⟩
+
+/-- THEOREM (702.26b): a phased-out permanent is not untapped by the untap step (it is the same object) -/
+theorem out_stays_tapped (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = true) :
+    untapIn (phStep ap g) ap o = o := by
+  simp [untapIn, ho]
+
+/-- THEOREM (502.3): a phased-in permanent of the active player without a stun counter is untapped -/
+theorem in_untaps (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = false)
+    (hb : onBf o = true) (hc : o.p.ctrl = ap) (hs : o.p.ctrs.contains SB.CK.stun = false) :
+    (untapIn (phStep ap g) ap o).p.tapped = false := by
+  simp only [untapIn, ho]; exact ap_untapped ap o hb hc hs
+
+/-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
+theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl
+
+/-- THEOREM (603.10b, 702.26a): entering the untap step, triggers are collected on the begin event
+and on the phasedOut events of the phasing event -/
+theorem entW_untap (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
+    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce ((phOutIds s.g p.active).map Event.phasedOut) := by
+  simp [entW, phEvs, h]
+
+theorem entW_other (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step ≠ .untap) :
+    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce [] := by
+  simp [entW, phEvs, h]
+
+/-- THEOREM (603.2d/603.2h at a step begin): the new waiting instances are the begin-event (and
+delayed) triggers run through the Rules' multipliers and once-each-turn ledger -/
+theorem begT_more_rules (abil p) (s : WG) (fx once mo) :
+    (begT abil p s fx once mo).pend = s.pend ++ multT fx once s.g
+      (collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) ++
+       (s.dels.filter (DT.alive s.g)).flatMap (fun d => dfire d (Event.begin (stepCode p.step) p.active :: mo))) := rfl
+
+/-- THEOREM (603.2h): an "only once each turn" instance whose action its controller took this turn
+does not trigger at a step begin (begin-event or delayed) -/
+theorem begT_once_blocks (abil p) (s : WG) (fx once mo) (w : Waiting (Nat × Nat))
+    (ho : once w.ab = true) (hd : tdoneG s.g w.ctrl w.ab = true) (hn : w ∉ s.pend) :
+    w ∉ (begT abil p s fx once mo).pend := by
+  rw [begT_more_rules]; intro h
+  rcases List.mem_append.mp h with h | h
+  · exact hn h
+  · exact TrigMulti.onceT_blocks once (tdoneG s.g) _ w ho hd (TrigMulti.more_sub _ _ w h)
+
+/-- 603.2d: with no extra-trigger effect and no once-each-turn ability the collection is the plain one -/
+theorem begT_plain (abil p) (s : WG) (mo) :
+    (begT abil p s (fun _ => []) (fun _ => false) mo).pend = s.pend ++
+      (collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) ++
+       (s.dels.filter (DT.alive s.g)).flatMap (fun d => dfire d (Event.begin (stepCode p.step) p.active :: mo))) := by
+  rw [begT_more_rules, multT_none]
+
+end CR.PhasingLoop

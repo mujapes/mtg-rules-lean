@@ -21,54 +21,58 @@ theorem game_alive (g : Game) (d : DT) (h : d.dur = .game) : DT.alive g d = true
   simp [DT.alive, h]
 
 /-- 611.2b/514.2: after any accepted move, every delayed trigger left is still within its duration -/
-theorem trigC_dels_alive (abil pre) (cc : CC) :
-    ∀ d ∈ (trigC abil pre cc).c.ps.s.dels, DT.alive cc.c.ps.s.g d = true := by
+theorem trigC_dels_alive (abil fx once pre) (cc : CC) :
+    ∀ d ∈ (trigC abil fx once pre cc).c.ps.s.dels, DT.alive cc.c.ps.s.g d = true := by
   intro d h; simp only [trigC, List.mem_filter, Bool.and_eq_true] at h; exact h.2.2
 
 /-- 611.2b/514.2: after a step begins, every delayed trigger left is within its duration -/
-theorem begT_dels_alive (abil p) (s : WG) : ∀ d ∈ (begT abil p s).dels, DT.alive s.g d = true := by
+theorem begT_dels_alive (abil p) (s : WG) {fx once mo} : ∀ d ∈ (begT abil p s fx once mo).dels, DT.alive s.g d = true := by
   intro d h; simp only [begT, List.mem_filter] at h; exact h.1.2
 
 /-- THEOREM (603.7b/611.2b): an expired delayed trigger never fires. Every delayed trigger
 that adds a waiting ability in trigC is in WG.dels and within its duration before the move, or
 was created by this very move (fresh uid, 603.7a) and is within its duration after it -/
-theorem trigC_fires_only_alive (abil pre) (cc : CC) (w : Waiting (Nat × Nat))
-    (hw : w ∈ (trigC abil pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
-    (hc : w ∉ collect abil pre cc.c.ps.s.g (cc.c.ps.s.g.evs.drop pre.evs.length)) :
+theorem trigC_fires_only_alive (abil fx once pre) (cc : CC) (w : Waiting (Nat × Nat))
+    (hw : w ∈ (trigC abil fx once pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
+    (hc : w ∉ collect abil pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length) ((EnterTF.postMove cc.c.ps.s.g pre.evs.length).evs.drop pre.evs.length)) :
     ∃ d, ((d ∈ cc.c.ps.s.dels ∧ DT.alive pre d = true) ∨
           (d ∈ numb cc.c.ps.s.dfresh cc.c.ps.s.g.dnew ∧ DT.alive cc.c.ps.s.g d = true)) ∧
-      w ∈ dfire d (devs cc.c.ps.s.g pre.evs.length d) := by
+      w ∈ dfire d (devs (EnterTF.postMove cc.c.ps.s.g pre.evs.length) pre.evs.length d) := by
   simp only [trigC, List.mem_append] at hw
   rcases hw with hw | hw | hw
   · exact absurd hw hn
-  · exact absurd hw hc
-  · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp hw
+  · exact absurd (trigNew_sub _ _ _ _ _ _ w (List.mem_filter.mp hw).1) hc
+  · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp (multT_sub _ _ _ _ w hw)
     rw [List.mem_append, List.mem_filter, List.mem_filter] at hd; exact ⟨d, hd, hf⟩
 
-/-- THEOREM (603.7b/611.2b): the same for the step-begin event -/
-theorem begT_fires_only_alive (abil p) (s : WG) (w : Waiting (Nat × Nat))
-    (hw : w ∈ (begT abil p s).pend) (hn : w ∉ s.pend)
-    (hc : w ∉ collect abil s.g s.g [Event.begin (stepCode p.step) p.active]) :
-    ∃ d ∈ s.dels, DT.alive s.g d = true ∧ w ∈ dfire d [Event.begin (stepCode p.step) p.active] := by
+/-- THEOREM (603.7b/611.2b): the same for the step-begin event (and the events of the step's
+turn-based action, R31 mo; extra-trigger copies and once-each-turn removal, R31, add nothing new) -/
+theorem begT_fires_only_alive (abil p) (s : WG) {fx once mo} (w : Waiting (Nat × Nat))
+    (hw : w ∈ (begT abil p s fx once mo).pend) (hn : w ∉ s.pend)
+    (hc : w ∉ collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo)) :
+    ∃ d ∈ s.dels, DT.alive s.g d = true ∧ w ∈ dfire d (Event.begin (stepCode p.step) p.active :: mo) := by
   simp only [begT, List.mem_append] at hw
-  rcases hw with hw | hw | hw
+  rcases hw with hw | hw
   · exact absurd hw hn
-  · exact absurd hw hc
-  · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp hw
-    rw [List.mem_filter] at hd; exact ⟨d, hd.1, hd.2, hf⟩
+  · rcases List.mem_append.mp (multT_sub _ _ _ _ w hw) with hw | hw
+    · exact absurd hw hc
+    · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp hw
+      rw [List.mem_filter] at hd; exact ⟨d, hd.1, hd.2, hf⟩
 
 /-- a delayed trigger whose duration is over is dropped at the next step begin -/
-theorem over_dropped (abil p) (s : WG) (d : DT) (ha : DT.alive s.g d = false) :
-    d ∉ (begT abil p s).dels := by
+theorem over_dropped (abil p) (s : WG) {fx once mo} (d : DT) (ha : DT.alive s.g d = false) :
+    d ∉ (begT abil p s fx once mo).dels := by
   intro h; have := begT_dels_alive abil p s d h; rw [ha] at this; cases this
 
 /-- a tied trigger whose object is not on the battlefield is over -/
 theorem tie_gone_over (g : Game) (d : DT) (o : Nat) (ht : d.dur = .tie o)
     (hg : g.objs.any (fun x => x.p.id == o && onBf x) = false) : DT.alive g d = false := by
-  simp only [DT.alive, ht, DDur.tie]; simpa [onBf] using hg
+  have h2 : (liveObjs g).any (fun x => x.p.id == o && x.zone == .battlefield) = false := by
+    simp only [List.any_eq_false] at hg ⊢; intro x hx; simpa [onBf] using hg x (List.mem_filter.mp hx).1
+  simpa [DT.alive, ht, DDur.tie] using h2
 
 /-- 611.2b: a general "for as long as" duration ends exactly when its condition fails -/
-theorem while_alive (g : Game) (d : DT) (c) (h : d.dur = .while c) : DT.alive g d = c g.objs g.pls := by
+theorem while_alive (g : Game) (d : DT) (c) (h : d.dur = .while c) : DT.alive g d = c (liveObjs g) g.pls := by
   simp only [DT.alive, h]
 
 /-- masking only removes instructions -/
@@ -76,14 +80,14 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
   | .prims src ps, t, h => by
     simp only [EffI.mask, EffI.Acts, List.mem_flatMap, List.mem_filter] at h ⊢
     obtain ⟨p, ⟨hp, _⟩, ht⟩ := h; exact ⟨p, hp, ht⟩
-  | .leave _ _, t, h | .move _ _, t, h | .tap _ _, t, h | .control _ _, t, h | .desig _ _ _, t, h | .animate _, t, h
+  | .leave _ _, t, h | .move _ _, t, h | .tap _ _, t, h | .control _ _, t, h | .desig _ _ _, t, h | .destroy _ _, t, h | .sacrifice _ _, t, h | .animate _, t, h
   | .typeC _ _ _ _ _ _ _ _, t, h | .joinAtk _ _ _, t, h | .attach _ _, t, h | .attachP _ _, t, h
   | .putOnto _ _, t, h => by
     unfold EffI.mask at h; split at h <;> simp_all [EffI.Acts]
   | .putOntoC _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .fromOut _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .bottom _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
-  | .token _, t, h | .book _ _, t, h | .delay _ _ _ _ _, t, h | .first _ _, t, h => by
+  | .token _, t, h | .tokenOf _, t, h | .emblem _, t, h | .book _ _, t, h | .gen _ _ _ _, t, h | .lose _, t, h | .delay _ _ _ _ _, t, h | .first _ _, t, h => by
     simp [EffI.mask, EffI.Acts] at h
   | .under e _, t, h => by
     simp only [EffI.mask, EffI.Acts] at h ⊢; exact mask_sub ok okP e t h
@@ -100,6 +104,9 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
   | .choose _ _ _ _ _ _ o, t, h => by
     simp only [EffI.mask, EffI.Acts] at h ⊢
     obtain ⟨i, h⟩ := h; exact ⟨i, mask_sub ok okP (o i) t h⟩
+  | .look _ k, t, h => by
+    simp only [EffI.mask, EffI.Acts] at h ⊢
+    obtain ⟨i, h⟩ := h; exact ⟨i, mask_sub ok okP (k i) t h⟩
 
 /-- THEOREM (603.7c): the effect a resolving ability with stack key y actually runs (effT: targets
 masked over the reference mask) never acts on an object that a fired delayed trigger with key y

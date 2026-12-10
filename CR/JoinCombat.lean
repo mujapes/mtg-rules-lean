@@ -1,0 +1,82 @@
+import CR.EnterAttacking
+/-!
+# 506.3a-c / 506.3f: put onto the battlefield attacking, but never an attacking creature (R21)
+
+R21 hub edit (GameValidStackP7.absorb): a Game.joinAtk entry joins combat only when `joinOK` holds.
+Before R21 any creature on the battlefield named by an entry joined, whoever controlled it and
+whatever it was told to attack. Proved here on the loop's combat state for all states:
+* 506.3a/508.4c  a noncreature permanent never joins (no creature on the battlefield)
+* 506.3b         a creature controlled by a player other than the attacking (active) player never joins
+* 506.3c         a creature told to attack a player who has left the game, or a planeswalker /
+                 battle that is not (or no longer) one on the battlefield, never joins
+* 506.3f         a permanent that is also a battle never joins
+In each case the permanent has still entered the battlefield (the entry itself is untouched).
+-/
+namespace CR.JoinCombat
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- the general form: an object that no new entry lets join stays out of the attackers -/
+theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
+    (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e = false) :
+    i ∉ (absorb s).atk := by
+  intro h
+  rcases List.mem_append.mp h with h | h
+  · exact ha h
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+    simp only [List.mem_filter, Bool.and_eq_true] at he
+    rw [hn e he.1 rfl] at he; exact Bool.false_ne_true he.2.1
+
+/-- 506.3b: controlled by a player other than the attacking player: never attacking -/
+theorem other_ctrl_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
+    (hp : permOf s.c.ps.s.g i = some p) (hc : p.ctrl ≠ s.c.ps.active) : i ∉ (absorb s).atk := by
+  apply not_join s i ha
+  intro e _ he
+  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.siege) = false := by
+    rw [he, hp]; simp [hc]
+  simp [joinOK, this]
+
+/-- 506.3f: a battle (Siege) put onto the battlefield attacking is never attacking -/
+theorem battle_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
+    (hp : permOf s.c.ps.s.g i = some p) (hs : p.siege = true) : i ∉ (absorb s).atk := by
+  apply not_join s i ha
+  intro e _ he
+  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.siege) = false := by
+    rw [he, hp]; simp [hs]
+  simp [joinOK, this]
+
+/-- 506.3c: every entry for i names an attack target that is gone or of the wrong kind: never attacking -/
+theorem bad_target_never (s : CC) (i : Nat) (ha : i ∉ s.atk)
+    (ht : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinTgtOK s.c.ps.s.g (joinTgt e.2) = false) :
+    i ∉ (absorb s).atk := by
+  apply not_join s i ha
+  intro e he hi
+  simp [joinOK, ht e he hi]
+
+/-- 506.3c for players: a player who has left the game (lost) can't be attacked by a joining creature -/
+theorem left_player_target (g : Game) (n : Nat) (q : SB.Pl) (hq : g.pls[n]? = some q) (hl : q.lost = true) :
+    joinTgtOK g (.pl n) = false := by
+  simp [joinTgtOK, hq, hl]
+
+/-- 506.3c: a planeswalker target that is no planeswalker or battle on the battlefield now (R22:
+either kind counts) -/
+theorem gone_pw_target (g : Game) (n : Nat) (h : ∀ p, permOf g n = some p → p.pw = false ∧ p.siege = false) :
+    joinTgtOK g (.pw n) = false := by
+  simp only [joinTgtOK]
+  cases hp : permOf g n with
+  | none => rfl
+  | some p => simp [(h p hp).1, (h p hp).2]
+
+
+/-- 506.3c (R22, GAPS 317): the target is read now: an entry recorded against a planeswalker whose
+object is now a battle (or the reverse) still has a legal target -/
+theorem kind_switch (g : Game) (n : Nat) (p : SB.Perm) (hp : permOf g n = some p) (hk : (p.pw || p.siege) = true) :
+    joinTgtOK g (.pw n) = true ∧ joinTgtOK g (.battle n) = true := by
+  simp [joinTgtOK, hp, hk]
+/-- 506.3a/508.4c: an object that is not a creature on the battlefield never joins -/
+theorem noncreature_never (s : CC) (i : Nat) (ha : i ∉ s.atk) (hb : onBfId s.c.ps.s.g i = false) :
+    i ∉ (absorb s).atk := by
+  apply not_join s i ha
+  intro e _ he
+  simp [joinOK, he, hb]
+
+end CR.JoinCombat

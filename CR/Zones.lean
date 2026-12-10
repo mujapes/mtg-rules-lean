@@ -15,6 +15,7 @@ namespace CR
 inductive Zone where
   | library | hand | battlefield | graveyard | stack | exile | command   -- 408 command zone
   | outside   -- 400.11: outside the game (sideboard, Lessons, wishes); Game.outside holds these cards
+  | phased    -- 702.26b/d (R32, GAPS 318): the PHASED-OUT status of a permanent (not a zone change in the rules' sense: same object, no zone event; CR/Phasing). A core constructor on purpose: every reader of the battlefield must not see it, which no extension point can give
 deriving DecidableEq, Repr
 
 structure Obj where

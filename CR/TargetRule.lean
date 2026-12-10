@@ -100,12 +100,14 @@ theorem findCast_obj (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = som
 theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     NewOK legal s (fcstep R ctr cpy dest tgt legal X a s i) := by
   unfold fcstep
-  split
-  · split
+  by_cases hd : s.cc.c.ps.stepDone = true
+  · rw [if_pos hd]
+    split
     · apply newOK_same; cases i <;> rfl
     · exact newOK_nil legal _ _ rfl
-  · cases i with
-    | castC i md x tg alt adds dv =>
+  · rw [if_neg hd]
+    cases i with
+    | castC i md x tg alt adds dv fd =>
       simp only
       split
       · exact newOK_same legal _ _ rfl
@@ -118,11 +120,11 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
           · rcases List.mem_cons.mp he with e1 | e1
             · subst e1
               obtain ⟨o', ho'⟩ := findCast_obj _ _ _ o hf
-              refine ⟨o.p.id, o', ho', ?_⟩
+              refine ⟨o.p.id, o', (by unfold objById at ho' ⊢; rwa [(gyP_objs R _ _ _).1] at ho'), ?_⟩
               simp only [Bool.and_eq_true] at hc
-              have := hc.1.1.1
+              have := hc.1.1.1.1.1.1.2
               simp only [choiceOK, Bool.and_eq_true, List.all_eq_true] at this
-              exact this.2
+              exact this.1.1.2
             · exact absurd e1 hn
           · exact absurd he hn
         · exact newOK_same legal _ _ rfl
@@ -131,6 +133,10 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
       · exact newOK_same legal _ _ rfl
       · apply newOK_same; show (preAct s _ mv).chs = s.chs; unfold preAct; split <;> rfl
     | land j => simp only; split <;> exact newOK_same legal _ _ rfl
+    | exileSA _ _ _ =>
+      simp only; split
+      · split <;> exact newOK_same legal _ _ rfl
+      · exact newOK_same legal _ _ rfl
     | _ => first | exact newOK_same legal _ _ rfl | (simp only; split <;> exact newOK_same legal _ _ rfl)
 
 theorem gstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
@@ -150,10 +156,12 @@ theorem lstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
   · split
     · apply newOK_same; unfold annFC; split <;> rfl
     have h := gstep_newOK R ctr cpy dest tgt legal X a s i
-    have e1 : (annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))).chs =
+    have e1 : (annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))).chs =
         (gstep R ctr cpy dest tgt legal X a s i).chs := by
       unfold annFC; split <;> rfl
-    intro e he hn; rw [e1] at he; exact h e he hn
+    intro e he hn
+    have he' : e ∈ (annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))).chs := he
+    rw [e1] at he'; exact h e he' hn
 
 /-! ## abilities: 602.2b (activation) and 603.3d (triggers) -/
 

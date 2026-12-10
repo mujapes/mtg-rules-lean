@@ -75,7 +75,7 @@ theorem cda_value (n : Int) (base : Nat → Int × Int) (i t : Nat) :
 /-- THEOREM (604.3): a card in any other zone with a counting CDA gets its CDA effect -/
 theorem cda_any_zone (sab : Nat → List Sab) (q : GO → Bool) (g : Game) (src : GO)
     (hs : src ∈ g.objs) (hz : onBf src = false) (hq : cdaCount q ∈ sab src.p.name) :
-    (src.p.id, ({ layer := .ptCDA, ts := src.p.ts, f := fun _ => (((g.objs.filter q).length : Int), ((g.objs.filter q).length : Int)) } : CEff (Int × Int))) ∈ cdaZ sab g := by
+    (src.p.id, ({ layer := .ptCDA, ts := src.p.ts, ap := TsApnap.rank g.pls.length g.apl src.p.ctrl, f := fun _ => (((g.objs.filter q).length : Int), ((g.objs.filter q).length : Int)) } : CEff (Int × Int))) ∈ cdaZ sab g := by
   simp only [cdaZ, List.mem_flatMap, List.mem_filter, List.mem_map]
   refine ⟨src, ⟨hs, by simp [hz]⟩, cdaCount q, hq, (src.p.id, Layer.ptCDA, fun _ => (((g.objs.filter q).length : Int), ((g.objs.filter q).length : Int))), ⟨by simp [cdaCount], by simp⟩, rfl⟩
 

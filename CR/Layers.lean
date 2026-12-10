@@ -26,6 +26,7 @@ def Layer.rank : Layer → Nat
 structure CEff (χ : Type) where
   layer : Layer
   ts    : Nat           -- timestamp (613.7)
+  ap    : Nat := 0      -- 613.7m (R85, GAPS 351): APNAP key among equal timestamps (controller rank, TsApnap.rank); 0 = none
   pos   : Nat := 0      -- 613.7a tie (reword 78): position of its source text on the object; granted abilities follow printed text
   f     : χ → χ
 
@@ -34,7 +35,7 @@ variable {χ : Type}
 /-- 613.1 + 613.7 order: by layer, then by timestamp -/
 def before (a b : CEff χ) : Bool :=
   a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank &&
-    (a.ts < b.ts || (a.ts == b.ts && a.pos ≤ b.pos)))
+    (a.ts < b.ts || (a.ts == b.ts && (a.ap < b.ap || (a.ap == b.ap && a.pos ≤ b.pos)))))
 
 def order (es : List (CEff χ)) : List (CEff χ) := es.mergeSort before
 
@@ -51,6 +52,24 @@ theorem before_trans (a b c : CEff χ) (h1 : before a b = true) (h2 : before b c
 theorem before_total (a b : CEff χ) : before a b = true ∨ before b a = true := by
   simp only [before, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
   omega
+
+/-- R85 (GAPS 351): with distinct timestamps (or no APNAP keys) the order is the old (ts, pos) one -/
+theorem before_distinct (a b : CEff χ) (h : a.ts ≠ b.ts) :
+    before a b = (a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank && a.ts < b.ts)) := by
+  have e : (a.ts == b.ts) = false := by simpa using h
+  simp only [before, e, Bool.false_and, Bool.or_false]
+
+theorem before_ap_default (a b : CEff χ) (ha : a.ap = b.ap) :
+    before a b = (a.layer.rank < b.layer.rank || (a.layer.rank == b.layer.rank &&
+      (a.ts < b.ts || (a.ts == b.ts && a.pos ≤ b.pos)))) := by
+  simp [before, ha]
+
+/-- 613.7m (R85, GAPS 351): same layer, same timestamp, earlier APNAP key: strictly first -/
+theorem before_apnap (a b : CEff χ) (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts)
+    (h : a.ap < b.ap) : before a b = true ∧ before b a = false := by
+  constructor
+  · simp only [before, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega
+  · simp only [before, Bool.or_eq_false_iff, Bool.and_eq_false_iff, decide_eq_false_iff_not, beq_eq_false_iff_ne]; omega
 
 /-- every effect is applied exactly once (the ordering is a permutation) -/
 theorem order_perm (es : List (CEff χ)) : (order es).Perm es := List.mergeSort_perm _ _
@@ -109,7 +128,7 @@ theorem mergeSort_congr {α : Type} (le le' : α → α → Bool) (l : List α)
 /-- REFINEMENT 78: wherever literal 613.7 decides (no two same-layer effects tie on timestamp
 with different text positions), the tie-aware order is exactly the literal timestamp order -/
 theorem order_refines78 (es : List (CEff χ))
-    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.pos = b.pos) :
+    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.ap = b.ap ∧ a.pos = b.pos) :
     order es = es.mergeSort beforeTs := by
   unfold order
   apply mergeSort_congr
@@ -119,19 +138,28 @@ theorem order_refines78 (es : List (CEff χ))
   simp only [before, beforeTs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
   by_cases e1 : a.layer.rank = b.layer.rank
   · by_cases e2 : a.ts = b.ts
-    · have := hh e1 e2; omega
+    · obtain ⟨h1, h2⟩ := hh e1 e2; omega
     · omega
   · omega
 
 theorem chars_refines78 (base : χ) (es : List (CEff χ))
-    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.pos = b.pos) :
+    (h : ∀ a ∈ es, ∀ b ∈ es, a.layer.rank = b.layer.rank → a.ts = b.ts → a.ap = b.ap ∧ a.pos = b.pos) :
     chars base es = (es.mergeSort beforeTs).foldl (fun c e => e.f c) base := by
   unfold chars; rw [order_refines78 es h]
 
 /-- 613.7a tie rule (reword 78): same layer and timestamp, earlier text first -/
 theorem tie_text_order (es : List (CEff χ)) (a b : CEff χ)
     (hab : [b, a].Sublist (order es)) (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts)
-    (hp : a.pos < b.pos) : False := by
+    (ha : a.ap = b.ap) (hp : a.pos < b.pos) : False := by
+  have := (order_sorted es).sublist hab
+  simp [List.pairwise_cons, before] at this
+  omega
+
+/-- 613.7m (R85, GAPS 351): among effects of one layer stamped simultaneously, the one whose source's
+controller is earlier in APNAP order is never applied after the other, whatever the text positions -/
+theorem tie_apnap_order (es : List (CEff χ)) (a b : CEff χ)
+    (hab : [b, a].Sublist (order es)) (hl : a.layer.rank = b.layer.rank) (ht : a.ts = b.ts)
+    (ha : a.ap < b.ap) : False := by
   have := (order_sorted es).sublist hab
   simp [List.pairwise_cons, before] at this
   omega

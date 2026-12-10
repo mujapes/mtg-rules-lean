@@ -141,7 +141,7 @@ in state s can't activate anything: the input changes nothing -/
 theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
     (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.abG s o l = []) :
     Move.apply (rulesAt R P s) (.act pl src k cs) c = c := by
-  simp only [Move.apply, rulesAt, activate]
+  simp only [Move.apply, rulesAt, activate, actBf]
   split
   · rfl
   · rw [hf]; simp only; split

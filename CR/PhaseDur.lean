@@ -1,0 +1,62 @@
+import CR.GameLeaveAll
+/-!
+# 702.26b/f/k/n on the loop: durations and leaving players (R33 core pass (c))
+
+* 702.26b for "for as long as" conditions: every duration test (DDur.on for control effects,
+  KE.alive for layer-6 keyword effects, DT.alive for delayed triggers) reads `liveObjs g`, the
+  objects minus the phased-out ones, so a phased-out permanent does not count for any condition.
+* 702.26f: the untap step's phasing event ends (removes) every control and keyword effect whose
+  "for as long as" condition fails after the permanents phased out (GameValidAllP1.phEnd), so a
+  permanent phasing back in is not affected by them again.
+* 702.26k: a leaving player's phased-out permanents leave the game with the player (800.4a purge
+  removes every object they own, whatever its zone), with no zone-change event (nothing triggers).
+* 702.26n (second sentence) is NOT modelled as written: see GAPS 318.
+-/
+namespace CR.PhaseDur
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+/-- THEOREM (702.26b): no "for as long as" condition sees a phased-out permanent -/
+theorem live_not_phased (g : Game) (o : GO) (h : o ∈ liveObjs g) : o.zone ≠ .phased := by
+  have := (List.mem_filter.mp h).2; simpa using this
+
+/-- THEOREM: every object that is not phased out is seen -/
+theorem live_keeps (g : Game) (o : GO) (ho : o ∈ g.objs) (hz : o.zone ≠ .phased) : o ∈ liveObjs g :=
+  List.mem_filter.mpr ⟨ho, by simpa using hz⟩
+
+/-- THEOREM (702.26b): a condition decides the same with or without the phased-out permanents added -/
+theorem on_while (g : Game) (c : List GO → List SB.Pl → Bool) : DDur.on g (.while c) = c (liveObjs g) g.pls := rfl
+
+/-- THEOREM (702.26f, 611.2b): after the phasing event every remaining control effect's duration is running -/
+theorem phEnd_ctl_on (g : Game) (e) (h : e ∈ (phEnd g).ctleffs) : DDur.on g e.2.2 = true :=
+  (List.mem_filter.mp h).2
+
+/-- THEOREM (702.26f): a control effect whose "for as long as" condition failed at the phasing event is gone -/
+theorem phEnd_ctl_ended (g : Game) (e) (h : DDur.on g e.2.2 = false) : e ∉ (phEnd g).ctleffs := fun hm => by
+  have := phEnd_ctl_on g e hm; rw [h] at this; exact Bool.false_ne_true this
+
+/-- THEOREM (702.26f): the same for layer-6 keyword effects -/
+theorem phEnd_kw_ended (g : Game) (k : KE) (h : KE.alive g k = false) : k ∉ (phEnd g).kweffs := fun hm => by
+  have := (List.mem_filter.mp hm).2; rw [h] at this; exact Bool.false_ne_true this
+
+/-- THEOREM: effects without a "for as long as" duration are untouched -/
+theorem phEnd_ctl_keeps (g : Game) (e) (he : e ∈ g.ctleffs) (hd : DDur.on g e.2.2 = true) : e ∈ (phEnd g).ctleffs :=
+  List.mem_filter.mpr ⟨he, hd⟩
+
+/-- THEOREM (702.26f, the common case 611.2b "for as long as o remains on the battlefield"): an effect
+tied to a permanent ends when it phases out -/
+theorem tie_phased (g : Game) (o : Nat) (h : ∀ x ∈ g.objs, x.p.id = o → x.zone = .phased) :
+    DDur.on g (DDur.tie o) = false := by
+  simp only [DDur.on, DDur.tie, liveObjs, List.any_eq_false, List.mem_filter]
+  intro x ⟨hx, _⟩ hc; simp only [Bool.and_eq_true, beq_iff_eq] at hc
+  have := h x hx hc.1; rw [this] at hc; exact absurd hc.2 (by decide)
+
+/-- THEOREM (702.26k, 800.4a): every object a leaving player owns, phased out or not, leaves the game -/
+theorem purge_owned (pl : Nat) (s : WG) (o : GO) (h : o ∈ (purge pl s).g.objs) : o.owner ≠ pl := by
+  simp only [purge, leaveObjs_eq, List.mem_map, List.mem_filter] at h
+  obtain ⟨x, ⟨_, hx⟩, rfl⟩ := h
+  simp only [bne_iff_ne, ne_eq] at hx; unfold back; split <;> exact hx
+
+/-- THEOREM (702.26k): leaving creates no zone-change event, so no leaves-the-battlefield ability triggers -/
+theorem purge_evs (pl : Nat) (s : WG) : (purge pl s).g.evs = s.g.evs := rfl
+
+end CR.PhaseDur

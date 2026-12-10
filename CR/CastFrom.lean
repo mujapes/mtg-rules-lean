@@ -22,12 +22,12 @@ def castFrom (perm : Zone → Nat → Option Cost) (sorc : Nat → Bool) (m : Bo
     | none => c
     | some k =>
       if !mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
-      match pay (c.pools.getD pl {}) k with
+      match payS c pl k with
       | none => c
       | some p' =>
         let s0 := c.ps.s
         let s1 : WG := { s0 with g := toStackFrom s0.g o, stack := (s0.g.fresh, 0) :: s0.stack }
-        { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p' }
+        { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
 /-! ## Theorems (all zones, all permission rules) -/
 
@@ -43,7 +43,7 @@ theorem castFrom_priority (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (h : c.
 
 theorem castFrom_unpaid (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (o : GO) (k : Cost)
     (hf : findIn c.ps.s.g z pl i = some o) (hp : perm z o.p.name = some k)
-    (hn : pay (c.pools.getD pl {}) k = none) : castFrom perm sorc m c z pl i = c := by
+    (hn : payS c pl k = none) : castFrom perm sorc m c z pl i = c := by
   unfold castFrom; split
   · rfl
   · rw [hf]; simp only [hp]; split
@@ -81,10 +81,10 @@ theorem findIn_zone (g : Game) (z : Zone) (pl i : Nat) (o : GO) (h : findIn g z 
 
 /-- 601.3 for the hand: ordinary casting (GameCast.cast) with no effect-granted permission
 waiting IS the general rule with "from hand, pay the mana cost" as the permission. -/
-theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 : c.ps.s.g.fcast = []) :
+theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 : c.ps.s.g.fcast = []) (hl0 : c.ps.s.g.lcast = []) (he0 : c.ps.s.g.ext 10 = []) :
     cast cost sorc m c pl i = castFrom (fun z n => if z = .hand then some (cost n) else none) sorc m c .hand pl i := by
   have hfr : freeFor c.ps.s.g pl i = false := by simp [freeFor, hf0]
-  unfold cast castFrom; rw [findCast_hand _ _ _ hf0, findHand_general, hfr]
+  unfold cast castFrom; rw [findCast_hand _ _ _ hf0 hl0 he0, findHand_general, hfr]
   simp only [and_true]
   split
   · rfl
@@ -102,7 +102,7 @@ theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 :
           · rfl
         rw [if_neg (by simp [hm'])]
         have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, hz, hf0]
-        cases hp : pay (c.pools.getD pl { }) (cost o.p.name) <;> simp [this]
+        cases hp : payS c pl (cost o.p.name) <;> simp [this]
 
 theorem findGy_general (g : Game) (pl i : Nat) : findGy g pl i = findIn g .graveyard pl i := rfl
 
@@ -124,7 +124,7 @@ theorem castFb_general (fbCost : Nat → Option Cost) (sorc m) (x : FS') (pl i :
         simp only
         split
         · rfl
-        · cases hp : pay (x.c.pools.getD pl { }) k <;> simp [gyToStack_general _ _ hz]
+        · cases hp : payS x.c pl k <;> simp [gyToStack_general _ _ hz]
 
 /-- 903.8: commander casting IS the general rule with "from command zone, pay cost + tax". -/
 theorem castCmd_general (cost : Nat → Cost) (sorc m) (x : CR.Cmd.CC) (pl i : Nat) :
@@ -142,6 +142,6 @@ theorem castCmd_general (cost : Nat → Cost) (sorc m) (x : CR.Cmd.CC) (pl i : N
       simp only [if_true]
       split
       · rfl
-      · cases hp : pay (x.c.pools.getD pl { }) (Cmd.cmdCost (cost o.p.name) (x.casts o.p.name) 0 0) <;> rfl
+      · cases hp : payS x.c pl (Cmd.cmdCost (cost o.p.name) (x.casts o.p.name) 0 0) <;> rfl
 
 end CR.Gm

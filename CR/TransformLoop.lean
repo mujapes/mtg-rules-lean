@@ -1,0 +1,182 @@
+import CR.FaceDownLayers
+import CR.FaceDownLoop
+import CR.Transform
+import CR.TextChange
+/-!
+# 701.27/701.28/712.8 transform and convert, 612 text changes, on the loop's Game (R27, GAPS 331)
+
+Two records in the real `Game`, written by bookkeeping effects of the loop (`EffI.book`: no object,
+player or effect list touched) and read by the layer functions:
+* `Game.tback` (id, times turned over): the permanents whose BACK face is up (712.8). Transforming
+  (701.27a) and converting (701.28a) turn the permanent over: `turnOverG`, effect `transformE can i`
+  where `can` is the card data of 701.27d/701.28c (a double-faced card whose other face is not an
+  instant/sorcery, no "can't transform" effect)
+  - 701.27c/701.28b same object: no object changes, no zone change, no event (tr_objs, tr_evs),
+    so every effect on it keeps applying (701.27f) and nothing "enters"
+  - 701.27d/701.28c: an object that can't be turned over is untouched (tr_cant)
+  - transforming twice turns it back (tr_twice); the count of turns is kept (701.27g, "transforms
+    into" watchers; Transform.guarded)
+  - 712.8 / 613.2: the base P/T is the up face's (card data `back` by card name), later layer-7b
+    setting effects still apply on top: the WG P/T rule `ptTF` (tf_back, tf_front, tf_set_wins)
+* `Game.txt` (id, use code, word a, word b): 612 text-changing effects in timestamp order, the
+  layer-3 step (613.1c): `wordNow g i u w` is word w (used as u) of object i after all of them, in
+  timestamp order (txt_seq: exactly TextChange.chW applied effect after effect, the standalone
+  rule machine), other objects and other uses untouched (txt_other_obj, txt_other_use)
+-/
+namespace CR.TransformLoop
+open CR CR.Gm CR.GameValid CR.PTRuntime CR.FaceDownLayers
+
+/-! ## 712.8 the up face record -/
+
+def backUp (g : Game) (i : Nat) : Bool := g.tback.any (·.1 == i)
+
+/-- 701.27a/701.28a: turn permanent i over (front -> back, back -> front) if it can be (701.27d) -/
+def turnOverG (can : Bool) (g : Game) (i : Nat) : Game :=
+  if !can then g
+  else if backUp g i then { g with tback := g.tback.filter (·.1 != i) }
+  else { g with tback := (i, 1) :: g.tback }
+
+theorem turnOverG_book (can : Game → Nat → Bool) (i : Nat) : BookOnly (fun g => turnOverG (can g i) g i) := by
+  intro g; dsimp only
+  unfold turnOverG; split
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- the loop's effect "transform / convert permanent i"; `can` = card data (701.27d, 701.28c) -/
+def transformE (can : Game → Nat → Bool) (i : Nat) : EffI :=
+  .book (fun g => turnOverG (can g i) g i) (turnOverG_book can i)
+
+theorem tr_run (can : Game → Nat → Bool) (i : Nat) (g : Game) :
+    (transformE can i).run g = turnOverG (can g i) g i := rfl
+
+/-- THEOREM (701.27c, 701.28b, 701.27f): same object, no zone change, no event -/
+theorem tr_objs (can i) (g : Game) : ((transformE can i).run g).objs = g.objs ∧
+    ((transformE can i).run g).evs = g.evs ∧ ((transformE can i).run g).fresh = g.fresh := by
+  rw [tr_run]; unfold turnOverG; split
+  · exact ⟨rfl, rfl, rfl⟩
+  · split <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- THEOREM (701.27d/701.28c): a permanent that can't transform is untouched -/
+theorem tr_cant (can i) (g : Game) (h : can g i = false) : (transformE can i).run g = g := by
+  rw [tr_run]; simp [turnOverG, h]
+
+/-- THEOREM (701.27a, 712.8): a front-up permanent that can transform has its back face up after -/
+theorem tr_to_back (can i) (g : Game) (hc : can g i = true) (hf : backUp g i = false) :
+    backUp ((transformE can i).run g) i = true := by
+  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [hc]), if_neg (by simp [hf])]; simp [backUp]
+
+/-- THEOREM (701.27a): a back-up permanent transforms to its front face -/
+theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hb : backUp g i = true) :
+    backUp ((transformE can i).run g) i = false := by
+  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [hc]), if_pos hb]; simp [backUp]
+
+/-- transforming twice turns it back (when it can both times) -/
+theorem tr_twice (can i) (g : Game) (hc : ∀ g', can g' i = true) :
+    backUp ((transformE can i).run ((transformE can i).run g)) i = backUp g i := by
+  cases hb : backUp g i
+  · exact tr_to_front can i _ (hc _) (tr_to_back can i g (hc _) hb)
+  · have h1 := tr_to_front can i g (hc _) hb
+    exact tr_to_back can i _ (hc _) h1
+
+/-- other permanents keep their faces -/
+theorem tr_other (can i j) (g : Game) (h : j ≠ i) : backUp ((transformE can i).run g) j = backUp g j := by
+  rw [tr_run]; unfold turnOverG; split
+  · rfl
+  · split
+    · simp only [backUp, List.any_filter]
+      congr 1; funext x; by_cases hx : x.1 = j
+      · have : x.1 ≠ i := by omega
+        simp [hx, h]
+      · simp [hx]
+    · simp only [backUp, List.any_cons]
+      have : (i == j) = false := by simp; omega
+      simp [this]
+
+/-- the standalone machine (CR/Transform) agrees: turning over swaps the up face -/
+theorem tr_matches (p : Transform.P) (h : Transform.can p = true) : (Transform.turnOver p).up = p.up.other :=
+  Transform.turnOver_up p h
+
+/-! ## 712.8 + 613.2/613.4b: the P/T layer reads the up face -/
+
+/-- P/T rule: latest P/T-setting effect, else the back face's printed P/T (card data, by card name)
+when the back face is up, else the object's own values -/
+def ptTF (back : Nat → Option (Int × Int)) : Game → GO → Nat × Int := fun g o =>
+  match lastSet g o.p.id with
+  | some v => (v.1.toNat, v.2)
+  | none =>
+    if backUp g o.p.id then
+      match back o.p.name with
+      | some b => (b.1.toNat, b.2)
+      | none => ptCre g o
+    else ptCre g o
+
+/-- THEOREM (712.8): a back-up permanent with no P/T-setting effect has its back face's P/T -/
+theorem tf_back (back) (g : Game) (o : GO) (b : Int × Int) (hb : backUp g o.p.id = true)
+    (hn : back o.p.name = some b) (hl : lastSet g o.p.id = none) : ptTF back g o = (b.1.toNat, b.2) := by
+  simp [ptTF, hl, hb, hn]
+
+/-- THEOREM (712.8): front face up: exactly the runtime rule of PTRuntime -/
+theorem tf_front (back) (g : Game) (o : GO) (hf : backUp g o.p.id = false) : ptTF back g o = ptG g o := by
+  unfold ptTF ptG; cases lastSet g o.p.id <;> simp [hf]
+
+/-- THEOREM (613.4b, 701.27f): a P/T-setting effect keeps applying through a transform -/
+theorem tf_set_wins (back) (g : Game) (o : GO) (v : Int × Int) (hl : lastSet g o.p.id = some v) :
+    ptTF back g o = (v.1.toNat, v.2) := by simp [ptTF, hl]
+
+/-! ## 612 / 613.1c layer 3: text-changing effects on the Game -/
+
+def useCode : TextChange.Use → Nat
+  | .color => 0 | .landType => 1 | .creatureType => 2 | .otherSub => 3 | .plain => 4
+
+/-- 612.2: the loop's effect "change the text of object i: word a used as u becomes b" -/
+def txtE (i : Nat) (u : TextChange.Use) (a b : Nat) : EffI :=
+  .book (fun g => { g with txt := g.txt ++ [(i, useCode u, a, b)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+/-- one recorded change applied to a word of object i (TextChange.chW on the loop's record) -/
+def stepW (i : Nat) (w : TextChange.Word) (e : Nat × Nat × Nat × Nat) : TextChange.Word :=
+  if e.1 == i && e.2.1 == useCode w.use && e.2.2.1 == w.v then { w with v := e.2.2.2 } else w
+
+/-- 613.1c: word w of object i after every text-changing effect, in timestamp order -/
+def wordNow (g : Game) (i : Nat) (w : TextChange.Word) : TextChange.Word := g.txt.foldl (stepW i) w
+
+theorem useCode_inj (u v : TextChange.Use) (h : useCode u = useCode v) : u = v := by
+  cases u <;> cases v <;> simp_all [useCode]
+
+/-- THEOREM (612.2 on the loop): a recorded change is exactly the standalone rule's chW -/
+theorem stepW_chW (i : Nat) (w : TextChange.Word) (u : TextChange.Use) (a b : Nat) :
+    stepW i w (i, useCode u, a, b) = TextChange.chW u a b w := by
+  unfold stepW TextChange.chW
+  by_cases hu : w.use = u <;> by_cases ha : w.v = a
+  · subst hu; subst ha; simp
+  · have : (a == w.v) = false := by simp; omega
+    simp [hu, ha, this]
+  · have : (useCode u == useCode w.use) = false := by
+      simp only [beq_eq_false_iff_ne]; intro h; exact hu (useCode_inj _ _ h).symm
+    simp [hu, this]
+  · have : (useCode u == useCode w.use) = false := by
+      simp only [beq_eq_false_iff_ne]; intro h; exact hu (useCode_inj _ _ h).symm
+    simp [hu, this]
+
+/-- THEOREM (613.1c, 613.7): a new text change applies after all earlier ones (timestamp order) -/
+theorem txt_seq (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) :
+    wordNow ((txtE i u a b).run g) i w = TextChange.chW u a b (wordNow g i w) := by
+  show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
+  rw [List.foldl_append]; exact stepW_chW i _ u a b
+
+/-- THEOREM (612.2): a change to object i does not touch any other object's words -/
+theorem txt_other_obj (g : Game) (i j : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : j ≠ i) :
+    wordNow ((txtE i u a b).run g) j w = wordNow g j w := by
+  show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW j) w = _
+  rw [List.foldl_append]
+  have : (i == j) = false := by simp; omega
+  simp [stepW, this, wordNow]
+
+/-- THEOREM (612.2): words used another way are untouched -/
+theorem txt_other_use (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : (wordNow g i w).use ≠ u) :
+    wordNow ((txtE i u a b).run g) i w = wordNow g i w := by
+  rw [txt_seq]; exact TextChange.change_other_use u a b _ h
+
+/-- a text change creates no object and no event (it is a layer-3 effect, not a game action) -/
+theorem txt_objs (i u a b) (g : Game) : ((txtE i u a b).run g).objs = g.objs ∧ ((txtE i u a b).run g).evs = g.evs := ⟨rfl, rfl⟩
+
+end CR.TransformLoop

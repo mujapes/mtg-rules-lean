@@ -1,4 +1,5 @@
-import CR.LayerWindow
+import CR.SeatOK
+import CR.GameStatic
 /-!
 # The window's P/T rule instantiated with real static abilities (611.3a, 613, 604.3)
 
@@ -39,6 +40,19 @@ theorem upd_upd (pt) (g g' : Game) (o : GO) (h : pt g' (Gm.upd pt g o) = pt g o)
     Gm.upd pt g' (Gm.upd pt g o) = Gm.upd pt g o := by
   generalize hx : Gm.upd pt g o = x at h
   subst hx; unfold Gm.upd at h; unfold Gm.upd; rw [h]
+
+/-- any P/T rule that ignores stored P/T is idempotent. Shared by the `*_idem` theorems:
+`congrArg` on the objects field instead of `congr 1`, which first tried (and failed, after
+unfolding the whole rule) to close the goal by defeq. -/
+theorem setPT_idem_of_dep (pt : Game → GO → Nat × Int)
+    (hd : ∀ q (g : Game) (o : GO), pt (Gm.setPT q g) (Gm.upd q g o) = pt g o) (g : Game) :
+    Gm.setPT pt (Gm.setPT pt g) = Gm.setPT pt g := by
+  conv => lhs; unfold Gm.setPT
+  simp only [List.map_map]
+  unfold Gm.setPT
+  refine congrArg (fun l => { g with objs := l }) ?_
+  apply List.map_congr_left; intro o _
+  exact upd_upd _ _ _ _ (hd _ g o)
 
 theorem onBf_upd (pt) (g : Game) (o : GO) : onBf (Gm.upd pt g o) = onBf o := rfl
 

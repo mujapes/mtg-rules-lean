@@ -1,5 +1,4 @@
 import CR.Discover
-import CR.TargetRule
 /-!
 # 608.2g: casting a spell while another spell or ability resolves (GAPS 128, discover/cascade/free casts)
 
@@ -30,20 +29,20 @@ zone it came from (exile for discover/cascade), the permission is used up, and e
 cost is paid -/
 theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hfr : freeFor c.ps.s.g pl i = true) (hf : findCast c.ps.s.g pl i = some o)
-    (hp : pay (c.pools.getD pl {}) (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name) = some p') :
     let c' := Gm.cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     c'.ps.s.g.fcast = c.ps.s.g.fcast.filter (fun f => f.2.1 != o.p.id) ∧
-    p'.total + (cost o.p.name).colored.total + (cost o.p.name).generic = (c.pools.getD pl {}).total ∧
+    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total ∧
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ c'.ps.s.g.evs := by
   simp only
   unfold Gm.cast; rw [if_neg (by simp [hfr]), hf]; simp only
   rw [if_neg (by simp [hfr]), hp]; simp only
-  exact ⟨trivial, rfl, pay_conserves _ _ _ hp, by simp [toStack]⟩
+  exact ⟨trivial, rfl, pay_conserves _ _ _ (payS_pay hp), by simp [toStack]⟩
 
 /-- THEOREM (601.3): without any permission waiting, casting is exactly casting from the hand -/
-theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) :
-    findCast c.ps.s.g pl i = findHand c.ps.s.g pl i := findCast_hand _ _ _ h
+theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.s.g.lcast = []) (he : c.ps.s.g.ext 10 = []) :
+    findCast c.ps.s.g pl i = findHand c.ps.s.g pl i := findCast_hand _ _ _ h hl he
 
 /-- a permitted object is never on the stack or the battlefield -/
 theorem free_zone (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
@@ -75,11 +74,11 @@ theorem normal_cost (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) 
 
 /-- THEOREM (601.2b-d, 608.2g): a castC input that changes anything passed every check of a
 normal cast (choiceOK: modes, X, number of targets, every target legal by legalG; costChoiceOK;
-divChoiceOK), and if it used a permission, also chose no other alternative cost and X = 0 -/
+divChoiceOK), and if it used a permission, also chose no other alternative cost and X = 0 (R35: the object is looked up on the board with the graveyard permission row when that permission is used, GameValidAllP4.gyP) -/
 theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv
     (hd : s.cc.c.ps.stepDone = false)
     (hne : fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) ≠ s) :
-    ∃ o, findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
+    ∃ o, findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
       choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
       costChoiceOK R o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
       (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true → alt = none ∧ x = 0) := by
@@ -92,9 +91,9 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     · rename_i hc
       intro _
       simp only [Bool.and_eq_true] at hc
-      obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hc
+      obtain ⟨⟨⟨⟨⟨⟨⟨_, h1⟩, h2⟩, h3⟩, h4⟩, _⟩, _⟩, _⟩ := hc
       refine ⟨o, hf, h1, h2, h3, fun hfr => ?_⟩
-      simp only [freeChoiceOK, hfr, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
+      simp only [freeChoiceOK, frL, hfr, Bool.true_or, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
         Option.isNone_iff_eq_none] at h4
       exact h4
     · intro h; exact absurd rfl h
@@ -113,7 +112,7 @@ theorem lstep_decline (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hg : gameOver R.table.n s = false) (hn : (needProt s && !i.isProt) = false)
     (hw : waitF s = true) (hi : i.freeIn s.cc.c.ps.s.g = false) :
     lstep R ctr cpy dest tgt legal X a s i =
-      annFC R ctr cpy dest tgt legal X (purgeFC R (dropFC R ctr cpy dest tgt legal X s)) := by
+      annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (dropFC R ctr cpy dest tgt legal X s))) := by
   simp [lstep, hg, hn, hw, hi]
 
 /-- THEOREM (608.2g): closing the window leaves no permission -/
@@ -123,13 +122,13 @@ theorem window_closed (c : CS) : (dropC c).ps.s.g.fcast = [] := dropC_fcast c
 theorem lstep_no_window (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hg : gameOver R.table.n s = false) (hn : (needProt s && !i.isProt) = false) (h0 : s.cc.c.ps.s.g.fcast = []) :
     lstep R ctr cpy dest tgt legal X a s i =
-      annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i)) := by
+      annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) := by
   simp [lstep, hg, hn, waitF, h0]
 
 /-- THEOREM (701.57a): a discovered card granted for a free cast and not cast goes into its
 owner's hand when the window closes (if it is still where it was) -/
 theorem discover_fallback_hand (g : Game) (pl h : Nat) (o : GO)
-    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && o.zone != .battlefield) = some o) :
+    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) = some o) :
     dropOne g (pl, h, some .hand) = moveTo g o .hand := by
   simp [dropOne, ho]
 

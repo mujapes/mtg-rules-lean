@@ -177,8 +177,17 @@ theorem purge_stack (pl : Nat) (s : WG) (x : Nat × Nat) (hx : x ∈ (purge pl s
 
 /-! ## in the whole flow -/
 
-/-- 613.1b: layer 2 committed: every permanent's controller recomputed from Game.ctleffs -/
-def ctlW (s : WG) : WG := { s with g := setCtl s.g }
+/-- 603.10d/613.1b (R30, GAPS 318): a player loses control of every permanent whose recomputed
+controller differs (old controller named) -/
+def ctlLostEvs (g : Game) : List Event :=
+  (g.objs.filter (fun o => o.zone == .battlefield && (ctlO g o).p.ctrl != o.p.ctrl)).map (fun o => .ctlLost o.p.id o.p.ctrl)
+
+/-- the recomputation with its control-change events in the log -/
+def ctlG (g : Game) : Game := { setCtl g with evs := g.evs ++ ctlLostEvs g }
+
+/-- 613.1b: layer 2 committed: every permanent's controller recomputed from Game.ctleffs (R30: and
+every loss of control logged, 603.10d) -/
+def ctlW (s : WG) : WG := { s with g := ctlG s.g }
 
 theorem ctlO_keep (g : Game) (o : GO) : (ctlO g o).p.id = o.p.id ∧ (ctlO g o).zone = o.zone ∧
     (ctlO g o).token = o.token ∧ (ctlO g o).owner = o.owner := by
@@ -220,7 +229,7 @@ def _root_.CR.GameValidAll.FIn.isProt : FIn → Bool
 
 /-- 608.2g: an input that uses a free-cast permission (casts an object Game.fcast names) -/
 def _root_.CR.GameValidAll.FIn.freeIn (g : Game) : FIn → Bool
-  | .castC i _ _ _ _ _ _ => g.fcast.any (fun f => f.2.1 == i)
+  | .castC i _ _ _ _ _ _ _ => g.fcast.any (fun f => f.2.1 == i)
   | _ => false
 
 /-- 608.2g: the free-cast window is open: a resolution let a player cast something now -/
@@ -253,9 +262,19 @@ theorem annFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPri
         have r := fcAgain_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active cc hc.1.1 hc.1.2.1
         ⟨⟨r.1, r.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩,
          cmove_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X _ _ hc.2.1,
-         game_window_ready _ _ _ _⟩)
+         game_window_ready (rulesC s R).abil R.table.n s.pos.active _⟩)
       annFuel s.cc ⟨h, hp.1, hs (by simpa using hd)⟩
     exact ⟨hP.1, ⟨hP.2.1, hp.2⟩, fun _ => hP.2.2⟩
+
+/-- 702.145d/g (R34, GAPS 341): "any time" a permanent with daybound/nightbound is controlled and it is neither
+day nor night, it becomes day/night: checked after every input on the board it leaves (card data RCtx.dnBecome);
+the designation (FC.dn). R35 (GAPS 341, 702.145c/f "any time it's night/day"): then the permanents that
+day/night transforms (card data RCtx.dnFlipL, on this board) are transformed: bookkeeping on Game.tback only,
+as at the untap step (GameValidAllP1.dnEnter). R37 (GAPS 347/350): through dnTf (new timestamp 613.7g, face data
+712.8d/e); a permanent that stops being a creature leaves combat (506.4, prune) -/
+def dnFC (X : RCtx) (s : FC) : FC :=
+  { s with dn := X.dnBecome s.cc.c.ps.s.g s.dn,
+           cc := prune { s.cc with c := setGame (dnTf X (X.dnFlipL (X.dnBecome s.cc.c.ps.s.g s.dn) s.cc.c.ps.s.g) s.cc.c.ps.s.g) s.cc.c } }
 
 /-- one input of the full game: the flow step (incl. 800.4a no-say), then 800.4a leaving, then
 603.3d announcements until nothing new is logged -/
@@ -264,14 +283,15 @@ def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
   if gameOver R.table.n s || (needProt s && !i.isProt) then s
   -- 608.2g: while a resolution's free casts wait, the only inputs are those casts; anything else
   -- (e.g. a pass) means the player casts nothing more and the window closes
-  else if waitF s && !(i.freeIn s.cc.c.ps.s.g) then annFC R ctr cpy dest tgt legal X (purgeFC R (dropFC R ctr cpy dest tgt legal X s))
-  else annFC R ctr cpy dest tgt legal X (purgeFC R (gstep R ctr cpy dest tgt legal X a s i))
+  else if waitF s && !(i.freeIn s.cc.c.ps.s.g) then annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (dropFC R ctr cpy dest tgt legal X s)))
+  -- R35: the day/night check and its transforms come before the purge's window (settleC: layers, SBAs, triggers)
+  else annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (lstep R ctr cpy dest tgt legal X a) s
 
-theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (_hs : Settled s) :
+theorem purgeFC_all (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) :
     FCOK (purgeFC R s) ∧ FCPrio R.table.n (purgeFC R s) ∧ Settled (purgeFC R s) := by
   obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
   have hw' := ctlW_ok _ (purgeAll_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩)
@@ -295,6 +315,13 @@ theorem dropFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPr
     ⟨cmove_prio R ctr cpy dest tgt legal X _ { s.cc with c := dropC s.cc.c } (dropC_prio _ _ hp.1), hp.2⟩,
     fun _ => game_window_ready R.abil R.table.n s.pos.active _⟩
 
+/-- R35: the "any time" day/night step keeps every loop invariant (R37: objects change in place, combat pruned);
+settledness is restored by the purge's window that follows -/
+theorem dnFC_all (n : Nat) (X : RCtx) (t : FC) (h : FCOK t) (hp : FCPrio n t) :
+    FCOK (dnFC X t) ∧ FCPrio n (dnFC X t) := by
+  have e := dnTf_ok X (X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g) t.cc.c h.1 h.2.1
+  exact ⟨⟨e.1, e.2, prune_ok _⟩, hp⟩
+
 theorem lstep_all (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
     FCOK (lstep R ctr cpy dest tgt legal X a s i) ∧ FCPrio R.table.n (lstep R ctr cpy dest tgt legal X a s i) ∧
@@ -302,14 +329,15 @@ theorem lstep_all (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   unfold lstep; split
   · exact ⟨h, hp, hs⟩
   · split
-    · have g := dropFC_all R ctr cpy dest tgt legal X s h hp
-      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
+    · have g0 := dropFC_all R ctr cpy dest tgt legal X s h hp
+      have g := dnFC_all _ X _ g0.1 g0.2.1
+      have r0 := purgeFC_all R _ g.1 g.2
       exact annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
-    · have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
-      simp only [grun, List.foldl_cons, List.foldl_nil] at g
-      have r0 := purgeFC_all R _ g.1 g.2.1 g.2.2
+    · have g0 := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
+      simp only [grun, List.foldl_cons, List.foldl_nil] at g0
+      have g := dnFC_all _ X _ g0.1 g0.2.1
+      have r0 := purgeFC_all R _ g.1 g.2
       exact annFC_all R ctr cpy dest tgt legal X _ r0.1 r0.2.1 r0.2.2
-
 /-- THEOREM: whole games with players leaving keep every invariant (FCOK, priority, 117.5) -/
 theorem lrun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     FCOK s → FCPrio R.table.n s → Settled s →

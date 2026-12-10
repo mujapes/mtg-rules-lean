@@ -66,16 +66,16 @@ theorem noLoser_of_settled (g : Game) (h : Gm.applies g = false) : NoLoser g := 
 
 /-- THEOREM: the 800.4a purge and the SBA/trigger window after it leave every player record
 unchanged; in particular nobody starts losing there -/
-theorem purgeFC_pls (R : Rules) (s : FC) (hs : Settled s) :
+theorem purgeFC_pls (R : Rules) (s : FC) (hs : s.cc.c.ps.stepDone = false → NoLoser s.cc.c.ps.s.g) :
     (purgeFC R s).cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls := by
   show (settleC R (pcs s)).ps.s.g.pls = s.cc.c.ps.s.g.pls
   unfold settleC
   by_cases hd : s.cc.c.ps.stepDone = true
   · rw [if_pos (by simpa [pcs] using hd)]; exact purgeAll_pls _
   · rw [if_neg (by simpa [pcs] using hd)]
-    have hn := noLoser_of_settled _ (hs (by simpa using hd)).1
+    have hn := hs (by simpa using hd)
     show (window (wsys R.abil) _ _ (GameLeaveAll.ctlW (purgeAll s.cc.c.ps.s))).g.pls = _
-    rw [window_pls _ _ _ _ (by show NoLoser (setCtl (purgeAll s.cc.c.ps.s).g); rw [NoLoser]; show ∀ p ∈ (purgeAll s.cc.c.ps.s).g.pls, _; rw [purgeAll_pls]; exact hn)]
+    rw [window_pls _ _ _ _ (by show NoLoser (GameLeaveAll.ctlG (purgeAll s.cc.c.ps.s).g); rw [NoLoser]; show ∀ p ∈ (purgeAll s.cc.c.ps.s).g.pls, _; rw [purgeAll_pls]; exact hn)]
     exact purgeAll_pls _
 
 /-- the announce rounds after a settled state leave every player record unchanged -/
@@ -86,8 +86,9 @@ theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
   · rename_i hd
     exact (annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (fun cc => Gm.applies cc.c.ps.s.g = false ∧ cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls)
-      (fun cc hc => ⟨(game_window_ready _ _ _ _).1,
-        (window_pls (rulesC s R).abil _ _ (trigC (rulesC s R).abil cc.c.ps.s.g (annW (tgtC s tgt) legal cc)).c.ps.s
+      (fun cc hc => ⟨(game_window_ready (rulesC s R).abil R.table.n s.pos.active _).1,
+        (window_pls (rulesC s R).abil R.table.n s.pos.active
+          (trigC (rulesC s R).abil (rulesC s R).tmore (rulesC s R).tonce cc.c.ps.s.g (annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst cc))).c.ps.s
           (noLoser_of_settled _ hc.1 : NoLoser cc.c.ps.s.g)).trans hc.2⟩)
       annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
 
@@ -101,7 +102,8 @@ theorem lstep_losers (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   have g := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
   simp only [grun, List.foldl_cons, List.foldl_nil] at g
   simp only [lstep, hg, hn, hw, Bool.false_or, Bool.false_eq_true, if_false]
-  have r := purgeFC_all R _ g.1 g.2.1 g.2.2
-  exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ g.2.2)
+  have g' := dnFC_all _ X _ g.1 g.2.1
+  have r := purgeFC_all R _ g'.1 g'.2
+  exact (annFC_pls R ctr cpy dest tgt legal X _ r.2.2).trans (purgeFC_pls R _ (fun hd p hp => noLoser_of_settled _ (g.2.2 hd).1 p hp))
 
 end CR.LeaveNoNewLoser

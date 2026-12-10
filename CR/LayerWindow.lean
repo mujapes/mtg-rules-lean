@@ -96,7 +96,7 @@ theorem windowL_tokens (pt abil) (n active : Nat) (s : WG) : TokensOnBf (window 
   have hd := sbaFix_done (wsysL pt abil).toSBASys s
   simp only [wsysL, wsysR, applies, Bool.or_eq_false_iff] at hd
   have := List.any_eq_false.mp hd.2 (upd pt _ o) (upd_mem pt _ o ho)
-  simp [ceases, upd, ht] at this; exact this.1
+  simp [ceases, upd, ht] at this; by_cases hb : o.zone = .battlefield; exact .inl hb; exact .inr (this.1 hb)
 
 theorem windowL_v6 (pt abil) (n active : Nat) (s : WG) (h : Valid₆ s) : Valid₆ (window (wsysL pt abil) n active s) := by
   have hf := sbaFix_pres (wsysL pt abil).toSBASys Valid₆

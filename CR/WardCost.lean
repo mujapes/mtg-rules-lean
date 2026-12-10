@@ -9,7 +9,7 @@ passes with the unpaid trigger on top) is the choice of the controller of the sp
 trigger names: whether (`R.wpay`) and which objects (`R.wpick`, one per discard/sacrifice part).
 Parts are paid in order, each checked against the state the earlier ones left (`wpay`); any
 part that can't be paid voids the whole payment (118.3), the trigger stays unpaid and counters.
-Every action is an ordinary effect (`PayE`: life prim, `.first` from hand, `.leave` from the
+Every action is an ordinary effect (`PayE`: life prim, `.first` from hand, `.sacrifice` of a
 battlefield), so all whole-game theorems cover the payment (`wardPay_inv`, `wardPay_v6`,
 `wardPay_seats`, `wardPay_out`, AR/DR/PT unchanged).
 -/
@@ -70,11 +70,11 @@ theorem part_mana (pl : Nat) (k : Cost) (g : Game) (m m' : Mana) (ids : List Nat
   simp [wpstep, h, EffI.run, runPrims]
 
 /-- a life part: the payer's life changes by exactly -N (one lifeChg event, 119.3), nothing else -/
-theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : Int) ≤ lifeAt g pl) :
+theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : Int) ≤ lifeAt g pl) (hv : liveP g pl = true) :
     wpstep pl g m ids (.life n) = some (.prims 0 [.life pl (-(n : Int))], m, ids) ∧
     (EffI.prims 0 [.life pl (-(n : Int))]).run g =
       (if (-(n : Int)) = 0 then g else { Gm.setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }) := by
-  refine ⟨by simp [wpstep, h], rfl⟩
+  refine ⟨by simp [wpstep, h], by simp only [EffI.run, runPrims, List.foldl, prim, hv]; simp⟩
 
 /-- a discard part: exactly the general discard (701.9) of the picked card -/
 theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true) :
@@ -82,17 +82,17 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
     (EffI.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard).run g = Gm.discard g pl i := by
   refine ⟨by simp [wpstep, h], ?_⟩
   simp only [EffI.run, Gm.discard]
-  rw [if_neg (by simp)]
+  rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   congr 1; funext o
   cases hz : o.zone <;> simp [nbf, isZ, hz] <;> rfl
 
 /-- a sacrifice part: exactly the picked permanent (controlled by the payer, with the quality)
-moved from the battlefield to its owner's graveyard (701.21a) -/
+moved from the battlefield to its owner's graveyard, or exile with a finality counter (701.21a, 122.1h) -/
 theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK g pl q i = true) :
-    wpstep pl g m (i :: r) (.sac q) = some (.leave i .graveyard, m, r) ∧
-    (EffI.leave i .graveyard).run g = moveBf g i .graveyard := by
+    wpstep pl g m (i :: r) (.sac q) = some (.sacrifice i, m, r) ∧
+    (EffI.sacrifice i).run g = sacG g i := by
   refine ⟨by simp [wpstep, h], ?_⟩
-  simp [EffI.run]
+  simp [EffI.run, sacZ_id]
 
 /-! ## the loop -/
 
@@ -103,13 +103,14 @@ theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < R.table.n) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) x.1 (R.wcost (wardCostOf x)) c.ps.s.g
-      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = some (g', pm)) :
+      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = some (g', pm))
+    (hs : wSnow (R.wcost (wardCostOf x)) ≤ snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) :
     (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest ∧
       (wardPay R c).ps.s.g = tokGone g' := by
   have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
   unfold wardPay
-  simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hp]
+  simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hp, hs]
   simp
 
 /-- THEOREM (702.21a): not paying leaves everything as it was; the trigger then counters -/
@@ -146,13 +147,13 @@ theorem ward_resolution (tbl dest tgt legal) (s : WG) (a sid k : Nat) :
   ⟨ward_paid_nothing tbl dest tgt legal s a sid, ward_unpaid_counters tbl dest tgt legal s a sid k⟩
 
 /-- the default card data reads parameter k as "ward {k}" -/
-theorem wcost_default (k : Nat) (R : Rules) (h : R.wcost = fun k => [.mana ⟨{}, k⟩]) :
-    R.wcost k = [.mana ⟨{}, k⟩] := by rw [h]
+theorem wcost_default (k : Nat) (R : Rules) (h : R.wcost = fun k => [.mana ⟨{}, k, 0, {}⟩]) :
+    R.wcost k = [.mana ⟨{}, k, 0, {}⟩] := by rw [h]
 
 /-! ## 702.1b: variable parameters are read at payment time -/
 
 /-- constants are what they were: a constant X part is exactly the fixed part, in every state -/
-theorem manaX_const (g : Game) (src pl n : Nat) : (WPart.manaX (.const n)).at g src pl = .mana ⟨{}, n⟩ := rfl
+theorem manaX_const (g : Game) (src pl n : Nat) : (WPart.manaX (.const n)).at g src pl = .mana ⟨{}, n, 0, {}⟩ := rfl
 theorem lifeX_const (g : Game) (src pl n : Nat) : (WPart.lifeX (.const n)).at g src pl = .life n := rfl
 
 /-- fixed parts are untouched by evaluation, whatever the state -/
@@ -181,12 +182,12 @@ theorem _root_.CR.GameValid.KX.eval_closed (e : KX) (g g' : Game) (src src' pl p
 /-- THEOREM (702.1b): the mana a "ward {X}" part takes is X evaluated in the state at the moment
 it is paid (after the earlier parts ran), not when ward triggered -/
 theorem paid_manaX (pl src : Nat) (e : KX) (g : Game) (m m' : Mana) (ids : List Nat)
-    (h : pay m ⟨{}, e.eval g src pl⟩ = some m') :
+    (h : pay m ⟨{}, e.eval g src pl, 0, {}⟩ = some m') :
     wpstep pl g m ids ((WPart.manaX e).at g src pl) = some (.prims 0 [], m', ids) := by
   simp [WPart.at, wpstep, h]
 
 theorem short_manaX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
-    (h : pay m ⟨{}, e.eval g src pl⟩ = none) :
+    (h : pay m ⟨{}, e.eval g src pl, 0, {}⟩ = none) :
     wpstep pl g m ids ((WPart.manaX e).at g src pl) = none := by
   simp [WPart.at, wpstep, h]
 
@@ -196,7 +197,7 @@ theorem paid_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat
     (h : ((e.eval g src pl : Nat) : Int) ≤ lifeAt g pl) :
     wpstep pl g m ids ((WPart.lifeX e).at g src pl) =
       some (.prims 0 [.life pl (-((e.eval g src pl : Nat) : Int))], m, ids) := by
-  simp only [WPart.at]; exact (part_life pl _ g m ids h).1
+  simp only [WPart.at]; simp [wpstep, h]
 
 theorem short_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
     (h : lifeAt g pl < ((e.eval g src pl : Nat) : Int)) :
@@ -220,11 +221,11 @@ theorem ward_pays_X_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat 
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (hk : R.wcost (wardCostOf x) = [.manaX e])
     (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {})
-      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)⟩ = some pm) :
+      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0), 0, {}⟩ = some pm) :
     (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest :=
   let r := ward_pay R c x rest (EffI.run (.prims 0 []) c.ps.s.g) pm hst hround hw hu hc
-    (by rw [hk]; simp only [wpay, paid_manaX _ _ e _ _ _ _ hp])
+    (by rw [hk]; simp only [wpay, paid_manaX _ _ e _ _ _ _ hp]) (by rw [hk]; exact Nat.zero_le _)
   ⟨r.1, r.2.1⟩
 
 /-- THEOREM (702.1b, 702.21a): same for "pay X life": the payer loses X as evaluated at payment -/
@@ -237,14 +238,14 @@ theorem ward_pays_lifeX_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (
     (wardPay R c).ps.s.g = tokGone ((EffI.prims 0 [.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
       (-((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int))]).run c.ps.s.g) :=
   (ward_pay R c x rest _ (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) hst hround hw hu hc
-    (by rw [hk]; simp only [wpay, paid_lifeX _ _ e _ _ _ hl])).2.2
+    (by rw [hk]; simp only [wpay, paid_lifeX _ _ e _ _ _ hl]) (by rw [hk]; exact Nat.zero_le _)).2.2
 
 /-- THEOREM (702.1b): when X can't be covered at payment time, nothing is paid and the trigger
 counters, even if it could have been covered when ward triggered -/
 theorem ward_X_short_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX)
     (hst : c.ps.s.stack = x :: rest) (hk : R.wcost (wardCostOf x) = [.manaX e])
     (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {})
-      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)⟩ = none) :
+      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0), 0, {}⟩ = none) :
     wardPay R c = c :=
   ward_cant_pay R c x rest hst (by rw [hk]; simp only [wpay, short_manaX _ _ e _ _ _ hp])
 

@@ -18,6 +18,10 @@ inductive Prim where
   | plus (tgt n : Nat) | minus (tgt n : Nat)
   | life (pl : Nat) (d : Int)
   | poison (pl n : Nat)          -- 122.1/104.3d: pl gets n poison counters (702.70 poisonous, 702.164 toxic, 702.90 infect)
+  | ctr (tgt k n : Nat)          -- 122.1 (R17): put n counters of kind k (Perm.ctrs code SB.CK.*: level 711, keyword CK.kw b 122.1b) on tgt
+  | unctr (tgt k n : Nat)        -- 122.1/122.1b (R18): remove up to n counters of kind k (Perm.ctrs) from tgt; a keyword counter kind keeps its keyword while one is left
+  | loy (tgt n : Nat)           -- 122.1/701.71a (R26, GAPS 329): put n loyalty counters on tgt (Perm.loyalty; "empower")
+  | heal (tgt n : Nat)          -- 701.69a (R24, GAPS 319): remove up to n marked damage from tgt ("is healed" = n large enough)
 deriving Repr
 
 def onObj (g : Game) (i : Nat) (f : GO → GO) : Game :=
@@ -40,20 +44,84 @@ theorem hurt_comm (n m : Nat) (p : SB.Perm) : hurt m (hurt n p) = hurt n (hurt m
 
 def present (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield
 
+/-- 120.1a (R34): damage can be dealt only to a creature, planeswalker or battle (on the battlefield) -/
+def dmgAt (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield && (o.p.creatureOrBattle || o.p.pw)
+
+theorem dmgAt_present {g : Game} {i : Nat} (h : dmgAt g i = true) : present g i = true := by
+  unfold dmgAt at h; unfold present
+  obtain ⟨o, ho, hc⟩ := List.any_eq_true.mp h
+  simp only [Bool.and_eq_true] at hc
+  exact List.any_eq_true.mpr ⟨o, ho, by simp [hc.1.1, hc.1.2]⟩
+
+theorem dmgAt_of_gone {g : Game} {i : Nat} (h : present g i = false) : dmgAt g i = false := by
+  cases e : dmgAt g i
+  · rfl
+  · rw [dmgAt_present e] at h; cases h
+
+/-- 122.1c: the permanent has at least one shield counter (Perm.ctrs, kind SB.CK.shield) -/
+def shielded (p : SB.Perm) : Bool := p.ctrs.contains SB.CK.shield
+
+/-- 122.1c + 615: damage that would be dealt to a permanent: one or more shield counters prevent ALL of it
+and exactly one shield counter is removed (ruling: "more than one shield counter ... only one is removed");
+otherwise the damage is dealt (hurt) -/
+def hit (n : Nat) (p : SB.Perm) : SB.Perm :=
+  if shielded p then { p with ctrs := p.ctrs.erase SB.CK.shield } else hurt n p
+
+@[simp] theorem hit_id (n : Nat) (p : SB.Perm) : (hit n p).id = p.id := by unfold hit; split <;> rfl
+
+/-- 122.1c: the permanent t on the battlefield has a shield counter -/
+def shieldedAt (g : Game) (t : Nat) : Bool := g.objs.any fun o => o.p.id == t && o.zone == .battlefield && shielded o.p
+
+/-- 122.1 (R17): n counters of kind k (Perm.ctrs code) added; 122.1b a keyword counter (kind CK.kw b)
+gives the keyword: its kwc bit b is set -/
+def addC (k n : Nat) (p : SB.Perm) : SB.Perm :=
+  { p with ctrs := p.ctrs ++ List.replicate n k,
+           kwc := if SB.CK.kwBase ≤ k then p.kwc ||| 2 ^ (k - SB.CK.kwBase) else p.kwc }
+
+@[simp] theorem addC_id (k n : Nat) (p : SB.Perm) : (addC k n p).id = p.id := rfl
+
+/-- erase up to n copies of k -/
+def eraseN (k : Nat) : Nat → List Nat → List Nat
+  | 0, l => l
+  | n + 1, l => eraseN k n (l.erase k)
+
+/-- 122.1/122.1b (R18): up to n counters of kind k removed; a keyword counter kind loses its keyword
+(kwc bit cleared) only when the last counter of that kind is removed (kwc recomputed from the count) -/
+def remC (k n : Nat) (p : SB.Perm) : SB.Perm :=
+  { p with ctrs := eraseN k n p.ctrs,
+           kwc := if SB.CK.kwBase ≤ k && 0 < p.ctrs.count k && (eraseN k n p.ctrs).count k == 0
+                    && p.kwc.testBit (k - SB.CK.kwBase) then p.kwc ^^^ 2 ^ (k - SB.CK.kwBase) else p.kwc }
+
+@[simp] theorem remC_id (k n : Nat) (p : SB.Perm) : (remC k n p).id = p.id := rfl
+
+/-- how many counters of kind k the battlefield permanent t has (0 if none) -/
+def ctrsAt (g : Game) (t k : Nat) : Nat :=
+  ((g.objs.find? fun o => o.p.id == t && o.zone == .battlefield).map (fun o => o.p.ctrs.count k)).getD 0
+
 def setLife (g : Game) (pl : Nat) (d : Int) : Game :=
   { g with pls := g.pls.modify pl fun p => { p with life := p.life + d } }
 
+/-- 800.4a (R83, GAPS 358): player pl is seated and has not left the game; player effects need it -/
+def liveP (g : Game) (pl : Nat) : Bool := (g.pls[pl]?).any (!·.lost)
+
 def prim (src : Nat) (g : Game) : Prim → Game
-  | .dmg t n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := hurt n o.p }) with
-        evs := g.evs ++ [.dmgObj src t n] }
-  | .dmgPl pl n cmb => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
+  | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
+      { onObj g t (fun o => { o with p := hit n o.p }) with   -- 122.1c: a shield counter prevents it (no damage event)
+        evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
+  | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with evs := g.evs ++ [.ctr t n] }
   | .minus t n => if n = 0 ∨ !present g t then g else
       { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with evs := g.evs ++ [.ctr t (-(n : Int))] }
-  | .life pl d => if d = 0 then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
-  | .poison pl n => { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
+  | .life pl d => if d = 0 ∨ !liveP g pl then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
+  | .poison pl n => if !liveP g pl then g else { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
+  | .ctr t k n => if n = 0 ∨ !present g t then g else
+      { onObj g t (fun o => { o with p := addC k n o.p }) with evs := g.evs ++ [.ctr t n] }
+  | .unctr t k n => if n = 0 ∨ ctrsAt g t k = 0 then g else
+      { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] }
+  | .heal t n => if n = 0 ∨ !present g t then g else onObj g t (fun o => { o with p := { o.p with damage := o.p.damage - n } })
+  | .loy t n => if n = 0 ∨ !present g t then g else
+      { onObj g t (fun o => { o with p := { o.p with loyalty := o.p.loyalty + n } }) with evs := g.evs ++ [.ctr t n] }
 
 /-- 608.2c: in order. -/
 def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim src) g
@@ -63,12 +131,30 @@ def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim sr
 /-- 608.2b/101.3: an instruction on an object that is gone changes nothing. -/
 theorem gone_noop (src : Nat) (g : Game) (t n : Nat) (h : present g t = false) :
     prim src g (.dmg t n) = g ∧ prim src g (.plus t n) = g ∧ prim src g (.minus t n) = g := by
-  simp [prim, h]
+  simp [prim, h, dmgAt_of_gone h]
 
 /-- 120.8 / 119.9: zero amounts are not events and change nothing. -/
 theorem zero_noop (src : Nat) (g : Game) (t pl : Nat) :
     prim src g (.dmg t 0) = g ∧ prim src g (.dmgPl pl 0) = g ∧ prim src g (.life pl 0) = g := by
   simp [prim]
+
+/-- R83 (GAPS 358): for a seated player still in the game the player primitives are the old ones -/
+theorem dmgPl_seated (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) (h : liveP g pl = true) :
+    prim src g (.dmgPl pl n cmb) = if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] } := by
+  simp [prim, h]
+
+theorem life_seated (src : Nat) (g : Game) (pl : Nat) (d : Int) (h : liveP g pl = true) :
+    prim src g (.life pl d) = if d = 0 then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] } := by
+  simp [prim, h]
+
+theorem poison_seated (src : Nat) (g : Game) (pl n : Nat) (h : liveP g pl = true) :
+    prim src g (.poison pl n) = { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } := by
+  simp [prim, h]
+
+/-- 800.4a: an unseated or departed player: no change, no event -/
+theorem player_dead (src : Nat) (g : Game) (pl n : Nat) (d : Int) (cmb : Bool) (h : liveP g pl = false) :
+    prim src g (.dmgPl pl n cmb) = g ∧ prim src g (.life pl d) = g ∧ prim src g (.poison pl n) = g := by
+  simp [prim, h]
 
 theorem onObj_ids (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) :
     (onObj g i f).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
@@ -84,6 +170,7 @@ theorem prim_keeps_ids (src : Nat) (g : Game) (q : Prim) :
   cases q <;> simp only [prim] <;> (try split) <;> (try exact ⟨rfl, rfl⟩) <;>
     first
     | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), rfl⟩
+    | exact ⟨onObj_ids _ _ _ (fun o => ⟨hit_id _ o.p, rfl⟩), rfl⟩
     | exact ⟨rfl, rfl⟩
     | simp
 
@@ -97,5 +184,37 @@ theorem runPrims_keeps_ids (src : Nat) (ps : List Prim) : ∀ g : Game,
     have h1 := prim_keeps_ids src g q
     have h2 := ih (prim src g q)
     exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+
+
+/-- 122.1c: damage to a permanent with a shield counter: prevented (no damage marked, no loyalty/defense
+lost) and one shield counter removed -/
+theorem hit_shielded (n : Nat) (p : SB.Perm) (h : shielded p = true) :
+    hit n p = { p with ctrs := p.ctrs.erase SB.CK.shield } ∧ (hit n p).damage = p.damage := by
+  constructor <;> simp [hit, h]
+
+/-- without a shield counter damage is dealt exactly as before (120.3) -/
+theorem hit_unshielded (n : Nat) (p : SB.Perm) (h : shielded p = false) : hit n p = hurt n p := by
+  simp [hit, h]
+
+/-- 122.1c on the game: damage to a shielded permanent is no damage event (it was prevented, 615) -/
+theorem dmg_shielded_noevent (src : Nat) (g : Game) (t n : Nat) (h : shieldedAt g t = true) :
+    (prim src g (.dmg t n)).evs = g.evs := by
+  simp only [prim]; split
+  · rfl
+  · simp [h]
+
+/-- with no shield counter on t, the damage primitive is exactly the old one (hurt + dmgObj event) -/
+theorem dmg_unshielded (src : Nat) (g : Game) (t n : Nat) (hn : n ≠ 0) (hp : dmgAt g t = true)
+    (h : ∀ o ∈ g.objs, o.p.id = t → o.zone = .battlefield → shielded o.p = false) :
+    prim src g (.dmg t n) = { onObj g t (fun o => { o with p := hurt n o.p }) with evs := g.evs ++ [.dmgObj src t n] } := by
+  have hs : shieldedAt g t = false := by
+    unfold shieldedAt; rw [List.any_eq_false]; intro o ho; have := h o ho
+    by_cases h1 : o.p.id = t <;> by_cases h2 : o.zone = .battlefield <;> simp_all
+  have e : onObj g t (fun o => { o with p := hit n o.p }) = onObj g t (fun o => { o with p := hurt n o.p }) := by
+    unfold onObj; congr 1; apply List.map_congr_left; intro o ho
+    split
+    · rename_i hc; simp at hc; show ({ o with p := hit n o.p } : GO) = { o with p := hurt n o.p }; rw [hit_unshielded _ _ (h o ho hc.1 hc.2)]
+    · rfl
+  simp [prim, hn, hp, hs, e]
 
 end CR.Gm

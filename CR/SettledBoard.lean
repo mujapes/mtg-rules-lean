@@ -56,24 +56,24 @@ theorem before_total (G : SB.G) (a b : SB.Perm) (hne : a.id ≠ b.id) :
   omega
 
 theorem legend_dies (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.legend = true) (hlb : b.legend = true)
-    (hn : b.name = a.name) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) : SB.dies G a = true := by
+    (hn : b.name = a.name) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) (hz : a.name ≠ 0) : SB.dies G a = true := by
   unfold SB.dies
-  have : (a.legend && G.bf.any fun o' => o'.legend && o'.name == a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
+  have : (a.legend && G.bf.any fun o' => o'.legend && SB.sameNm o'.name a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
     simp only [hla, Bool.true_and, List.any_eq_true, Bool.and_eq_true, beq_iff_eq]
-    exact ⟨b, hb, ⟨⟨⟨hlb, hn⟩, hc⟩, hbf⟩⟩
+    exact ⟨b, hb, ⟨⟨⟨hlb, by simp [SB.sameNm, hn, hz]⟩, hc⟩, hbf⟩⟩
   simp [this]
 
 /-- 704.5j: on a settled board no player controls two legendary permanents with the same name -/
 theorem settled_legend (g : Game) (h : Gm.applies g = false) (a b : SB.Perm)
     (ha : a ∈ (bfView g).bf) (hb : b ∈ (bfView g).bf) (hla : a.legend = true) (hlb : b.legend = true)
-    (hn : a.name = b.name) (hc : a.ctrl = b.ctrl) : a.id = b.id := by
+    (hn : a.name = b.name) (hc : a.ctrl = b.ctrl) (hz : a.name ≠ 0) : a.id = b.id := by
   by_cases e : a.id = b.id
   · exact e
   exfalso; have hne := e
   rcases before_total (bfView g) a b hne with h1 | h1
-  · have := legend_dies _ b a ha hlb hla hn hc h1
+  · have := legend_dies _ b a ha hlb hla hn hc h1 (hn ▸ hz)
     rw [nodies g h b hb] at this; cases this
-  · have := legend_dies _ a b hb hla hlb hn.symm hc.symm h1
+  · have := legend_dies _ a b hb hla hlb hn.symm hc.symm h1 hz
     rw [nodies g h a ha] at this; cases this
 
 /-- THEOREM: in every game reachable from a fresh start, whenever a player could receive
@@ -86,12 +86,12 @@ theorem reachable_board (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : 
     (∀ o ∈ (bfView g).bf, o.pw = true → o.loyalty ≠ 0) ∧
     (∀ o ∈ (bfView g).bf, o.siege = true → o.chapterPending = false → o.defense ≠ 0) ∧
     (∀ x ∈ (bfView g).bf, ∀ y ∈ (bfView g).bf, x.legend = true → y.legend = true →
-      x.name = y.name → x.ctrl = y.ctrl → x.id = y.id) := by
+      x.name = y.name → x.ctrl = y.ctrl → x.name ≠ 0 → x.id = y.id) := by
   have hg := (no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp
   intro g
   exact ⟨fun o ho hc hi => settled_lethal _ hg.1 o ho hc hi,
          fun o ho hpw => settled_pw _ hg.1 o ho hpw,
          fun o ho hsg hcp => settled_siege _ hg.1 o ho hsg hcp,
-         fun x hx y hy hlx hly hn hc => settled_legend _ hg.1 x y hx hy hlx hly hn hc⟩
+         fun x hx y hy hlx hly hn hc hz => settled_legend _ hg.1 x y hx hy hlx hly hn hc hz⟩
 
 end CR.SettledBoard

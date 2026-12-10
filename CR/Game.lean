@@ -1,6 +1,9 @@
+import CR.Casting
 import CR.SBA
 import CR.Layers
 import CR.Events
+import CR.Linked
+import CR.Turn
 /-!
 # One game state for all zones — state-based actions across zones
 
@@ -29,6 +32,7 @@ structure GO where
   owner : Nat := 0           -- 108.3 owner (800.4a); control is p.ctrl
   p     : Perm
   dz    : Zone := .graveyard -- 614.6: where it goes if it would die (replacement, e.g. exile instead)
+  emblem : Bool := false     -- 114.5 (R17): an emblem: neither a card nor a permanent (CardWords.isCard)
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
 triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
@@ -73,6 +77,15 @@ structure KE where
   tag : Nat := 0
   p : List (Nat × Nat) → List (Nat × Nat) := fun l => l   -- GAPS 137: the same effect on the parameterised keyword list (same layer/timestamp, 613.7)
 
+/-- 712.8/711.4 (R31, GAPS 331): the copiable characteristics of the face now up that the loop writes
+into a permanent when it is turned over (card data supplied by the transforming effect): keyword
+bits (layer-6 base), parameterised keywords, colour (layer-5 base), printed types (layer-4 base) -/
+structure FaceC where
+  kw : Nat
+  kwp : List (Nat × Nat) := []
+  color : Nat
+  tyP : Option (Nat × Bool × List Nat)
+
 structure Game where
   objs : List GO
   pls  : List Pl
@@ -98,14 +111,72 @@ structure Game where
   ceffs : List (Nat × Bool × Nat × Bool) := []   -- 613.1e layer-5 colour effects in timestamp order: (object id, "becomes" (sets) vs "is also" (adds), colour bits, until end of turn?)
   ctleffs : List (Nat × Nat × DDur) := []   -- 613.1b layer-2 control-changing effects in timestamp order: (object id, new controller, duration); EffI.control adds one
   kweffs : List KE := []   -- 613.1f layer-6 effects in the game, e.g. "loses all abilities" (until end of turn: removed by cleanup)   -- 603.7c: fired delayed triggers (stack key) and the object + zone they refer to
+  -- R13 (GAPS 306): random results are inputs of the game, read by the loop's EffI.look (like rnd/picks:
+  -- every theorem holds for every value of these fields)
+  dieO : Nat → Nat → Nat := fun _ _ => 1   -- 706.1a/706.2: natural result of the n-th die roll of the game with an s-sided die (dieO n s)
+  coinO : Nat → Bool := fun _ => true      -- 705.1: result of the n-th coin flip of the game (true = heads)
+  nRand : Nat := 0                         -- 705/706: die rolls + coin flips made so far (the index into dieO / coinO)
+  links : CR.Linked.Ledger := []          -- 607.2: the linked-ability ledger (CR.Linked: object id, pair, what the first ability did: card, object or chosen value)
+  dpile : List (Nat × Nat × Nat) := []   -- 406.4 (R26, GAPS 320): face-down exiled card id and its pile key (when, how: given by the exiling effect)
+  dlook : List (Nat × Nat) := []   -- 406.3/406.4 (R26): (player, object id): the player may look at that face-down card
+  xq : List TurnPos := []   -- 500.9 (R26, GAPS 316): steps/phases added after an earlier one still waiting to be taken, next first
+  tdone : List (Nat × Nat × (Nat × Nat)) := []   -- 603.2h (R26, GAPS 332): "only once each turn" ledger: (turn tag = cleanups when taken, controller, ability key) whose action was taken; written by the resolving effect (EffI.book)
+  pctr : Nat → Nat → Nat := fun _ _ => 0   -- 122.1/107.14/107.17a (R14, GAPS 306): counters on players other than poison, pctr player kind = how many (energy, tickets, experience, rad)
+  dkwp : List (Nat × List (Nat × Nat)) := []   -- 708.2a/701.58a (R27, GAPS 330a): (id, keyword parameters of its face-down profile, e.g. cloak's (ward, 2)); read by kwP6 while the id is in Game.down
+  tback : List (Nat × Nat) := []   -- 712.8/701.27a/701.28a (R27, GAPS 331): (id, turns) of permanents whose BACK face is up (CR/TransformLoop: transform/convert as bookkeeping, P/T layer ptTF)
+  txt : List (Nat × Nat × Nat × Nat) := []   -- 612/613.1c (R27, GAPS 331): text-changing effects in timestamp order: (object id, word use code, word a, word b) (CR/TransformLoop.wordNow)
+  entT : GO → Bool := fun _ => false   -- 614.1c/614.12 (R27, GAPS 326): replacement effects in force that make object o (the card or spell about to enter) enter the battlefield tapped
+  entP1 : GO → Nat := fun _ => 0       -- 614.1c/614.12 (R27, GAPS 326): +1/+1 counters o enters with (122.6: they are put on it as it enters)
+  entH : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → Perm → Perm := fun _ _ _ _ p => p   -- R54 (GAPS 340): card-data hook for a RESOLVING PERMANENT SPELL entering (moveStackObj only), reads (altp, phyl, ext); only tapped/loyalty/ctrs are kept (entS)
+  entJ : (Nat → List (List Int)) → GO → Option (Nat × Nat) := fun _ _ => none   -- 508.4/702.190b (R54): it enters attacking (target kind, target), card data reading ext
+  altp : List (Nat × Nat) := []   -- 601.2b/601.2f (R30, GAPS 336): (spell id, index of the alternative cost paid for it), written by the loop's castC as the cast goes through; the resolving effect reads it ("if its cleave cost was paid", 702.148b)
+  tst : Nat := 0   -- 500.1/514.2 (R30, GAPS 336 (2)): length of evs when the current turn's events began (set at cleanup, 514.2); "this turn" = evs.drop tst
+  spent : List (Nat × Nat) := []   -- 601.2h/702.191a (R30, GAPS 340 (1)): (spell id, total amount of mana spent to cast it), written by the loop's castC as the cast goes through
+  addp : List (Nat × List Nat) := []   -- 601.2b/702.33d (R30, GAPS 337 (3)): (spell id, additional costs paid for it), written by castC; a permanent finds its spell through the zone event stack -> battlefield (400.7)
+  exh : List (Nat × Nat × Nat × Nat) := []   -- 702.177a/b (R30, GAPS 337 (2)): game-long ledger of "activate only once" abilities activated: (player, source id, ability index, turn tag = cleanups)
+  sxo : List (Nat × Option Cost) := []   -- 701.65a/608.2 (R31, GAPS 324): stack objects the resolving effect exiles (spell id, and for a card the cost its owner may cast it for while it remains exiled); applied and cleared by the loop right after the effect (GameValidStackP4.sxoRun)
+  lcast : List (Nat × Nat × Cost) := []   -- 701.65a/601.3 (R31, GAPS 324): lasting cast permissions: (player, exiled object id, cost paid rather than its mana cost); ends when the object leaves exile (400.7 new id)
+  lcastT : List (Nat × Nat × Bool × Bool) := []   -- 702.170d/702.143a,d (R31): restrictions on a lasting permission: (object id, turn tag = cleanups when given, only on a later turn?, only at sorcery timing?)
+  xturns : List Nat := []   -- 500.7 (R31, GAPS 337 (4)): players owed extra turns created by effects, most recently created first; the loop gives the next turn to the first one still in the game (GameValidAllP1.advanceG) and removes it (GameValidAllP2.withXT)
+  goad : List (Nat × Nat × Nat) := []   -- 701.15a-c (R91, GAPS 364): goad designations (creature id, goading player, turn tag = cleanups when goaded); several players may goad one creature (701.15c)
+  dstore : List (Nat × Nat × Nat) := []   -- 706.8a-b (R91, GAPS 364): stored die results on permanents (permanent id, die sides, value), oldest first
+  blkd : List (Nat × Bool) := []   -- 509.1h (R91, GAPS 365): blocked status fixed at the declare-blockers step (attacker id, blocked?)
+  tlands : Nat := 0   -- 701.18a/305.2 (R92, unblock row 4): lands played this turn (by the active player); written by the loop's land play (landC), reset when a turn starts (Gm.untapStepG / phUntap). Spells cast and attacks this turn are read from the event log (evs.drop tst)
+  rvl : List (Nat × Option Nat) := []   -- 701.20/701.20e (R93, unblock row 5): cards revealed or looked at, oldest first: (object id, none = shown to all players (reveal), some p = shown only to player p (look)); written by the reveal/look effects (CR/CovR93, EffI.book), never by a zone change (701.20b); keyed by object id, so a card that changes zones (400.7, 701.20d) is a new object without the entry
+  crewd : List (Nat × List Nat) := []   -- 702.184a (R31, GAPS 338 (1)): (source id, the creatures tapped for its latest crew-type cost), written by the loop's activation; read by the resolving effect (station: the tapped creature's power)
+  tfq : List (Nat × Option FaceC) := []   -- 712.8/613.7f (R31, GAPS 331): permanents the resolving effect turned over (id, the face now up, if card data gives one); applied and cleared by the loop right after the effect: new timestamp (613.7f) and the face's characteristics as the layer bases (GameValidStackP4.tfApply)
+  phyl : List (Nat × Nat) := []   -- 702.150a/107.4f (R42, GAPS 338 (4)): (spell id, Phyrexian symbols paid with 2 life each); read on entry (CR/KwCompleatedLoop)
+  apl : Nat := 0   -- 102.1/500 (R42, GAPS 338 (3)): mirror of the active player seat for Game-level conditions
+  teffAP : List (Nat × Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d/702.161a (R42, GAPS 338 (3)): (seat, type-changing effect) in force only while seat = apl (CR/KwLivingMetalLoop)
+  ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
+/-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
+with counters" replacement effects in force for o; any other destination zone: unchanged -/
+def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
+  if z = .battlefield then { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o } else p
+
+/-- R54 (GAPS 340): the resolving-spell entry hook (Game.entH) on the loop's own path (moveStackObj):
+only tapped (can only become tapped), loyalty and the kind-coded counters change -/
+def entS (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
+  if z = .battlefield then
+    { p with tapped := p.tapped || (g.entH g.altp g.phyl g.ext o p).tapped,
+             loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs }
+  else p
+
+/-- R54: the 508.4 rows a resolving spell adds as it enters (Game.entJ), for new id n -/
+def entJA (g : Game) (o : GO) (z : Zone) (n : Nat) : List (Nat × Nat × Nat) :=
+  if z = .battlefield then ((g.entJ g.ext o).map (fun a => (n, a.1, a.2))).toList else []
+
 /-! ## 613.1b layer 2: control, read live from Game.ctleffs -/
+
+/-- 702.26b (R33): what a "for as long as" condition sees: phased-out permanents are treated as though they do not exist -/
+def liveObjs (g : Game) : List GO := g.objs.filter (·.zone != .phased)
 
 /-- 611.2: a duration still running in g (.eot ones are removed by cleanupG, 514.2) -/
 def DDur.on (g : Game) : DDur → Bool
-  | .while c => c g.objs g.pls
+  | .while c => c (liveObjs g) g.pls
   | _ => true
 
 /-- a player who is still in the game: owns some object (control can only go to such a player;
@@ -136,13 +207,13 @@ def setCtl (g : Game) : Game := { g with objs := g.objs.map (ctlO g) }
 /-- 611.2a/b: a layer-6 effect still applies: "for as long as" holds (eot ones are removed by cleanupG) -/
 def KE.alive (g : Game) (k : KE) : Bool :=
   match k.dur with
-  | .while c => c g.objs g.pls
+  | .while c => c (liveObjs g) g.pls
   | _ => true
 
 /-- 701.60c: the designation grants of o (SB.Desig.grants, the one table) as one layer-6 effect,
 with the object's timestamp. THE single definition (layer 6 in GameAbil and the loop's kw6 use it) -/
 def desEff (o : GO) : List (CEff Nat) :=
-  if o.p.desKw == 0 then [] else [⟨.ability, o.p.ts, 0, (· ||| o.p.desKw)⟩]
+  if o.p.desKw == 0 then [] else [⟨.ability, o.p.ts, 0, 0, (· ||| o.p.desKw)⟩]
 
 /-- the layer-6 effects of the game that apply to o now -/
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
@@ -155,14 +226,24 @@ def kw6 (g : Game) (o : GO) : Nat := chars o.p.kw (desEff o ++ kwEffsOf g o)
 
 /-- GAPS 137, 702.1c: a layer-6 effect acting on the parameterised keyword list, ordered exactly
 like its flag part (same layer, timestamp, text position) -/
-def KE.pEff (k : KE) : CEff (List (Nat × Nat)) := ⟨k.e.layer, k.e.ts, k.e.pos, k.p⟩
+def KE.pEff (k : KE) : CEff (List (Nat × Nat)) := ⟨k.e.layer, k.e.ts, k.e.ap, k.e.pos, k.p⟩
 
 def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
   (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map KE.pEff
 
+/-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
+def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)
+
+/-- 708.2a/701.58a: the keyword parameters of i's face-down profile (cloak: ward {2}); none listed: none -/
+def downKwp (g : Game) (i : Nat) : List (Nat × Nat) := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD []
+
+/-- the base of the parameterised keyword layer: a face-down object has its profile's list, its
+printed/copied list is not there (708.2a); a face-up object has its stored list -/
+def kwpBase (g : Game) (o : GO) : List (Nat × Nat) := if downNow g o.p.id then downKwp g o.p.id else o.p.kwp
+
 /-- 613.1f layer 6 NOW for parameterised keywords (landwalk types, protection qualities, ward
 costs): computed alongside kw6 from the same effects. Designation grants carry no parameters -/
-def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars o.p.kwp (kwPEffsOf g o)
+def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars (kwpBase g o) (kwPEffsOf g o)
 
 /-- 613.1e layer 5 NOW: the printed/copied colour, then every colour effect on s in timestamp
 order ("becomes" sets, "is also" adds). Recomputed at every read -/
@@ -257,7 +338,7 @@ def DT.lasting (d : DT) : Bool := !d.dur.isOnce
 /-- 611.2b: the duration has not ended: its "for as long as" condition still holds -/
 def DT.alive (g : Game) (d : DT) : Bool :=
   match d.dur with
-  | .while c => c g.objs g.pls
+  | .while c => c (liveObjs g) g.pls
   | .eot => g.cleanups == d.tag   -- 514.2: over once a cleanup has happened since it was created
   | _ => true
 
@@ -282,7 +363,7 @@ def bfView (g : Game) : G := { pls := g.pls, bf := (g.objs.filter onBf).map (·.
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
-  (o.token && o.zone != .battlefield) || (o.copy && o.zone != .stack && o.zone != .battlefield)
+  (o.token && o.zone != .battlefield && o.zone != .phased) || (o.copy && o.zone != .stack && o.zone != .battlefield && o.zone != .phased)   -- 702.26d (R32): phased-out tokens and copies continue to exist
 
 /-- a death can be replaced to exile, hand or library; anything else stays the graveyard -/
 def deathZ : Zone → Zone
@@ -312,10 +393,21 @@ def holderOf (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack the
 @[simp] theorem deathZ_ne_stack (z : Zone) : (deathZ z = .stack) = False := by cases z <;> simp [deathZ]
 @[simp] theorem deathZ_ne_stack' (z : Zone) : (deathZ z == .stack) = false := by cases z <;> rfl
 
+/-- 122.1h + 614.6 (OWN CALL on order, HOLES-FILLED): where an SBA death goes. A replacement
+(o.dz) to exile/hand/library is kept; a death that would reach the graveyard goes to exile
+instead when the permanent has a finality counter -/
+def dieZ (o : GO) : Zone :=
+  if deathZ o.dz == .graveyard && o.p.ctrs.contains SB.CK.finality then .exile else deathZ o.dz
+
+@[simp] theorem dieZ_ne_bf (o : GO) : (dieZ o == .battlefield) = false := by unfold dieZ; split <;> simp
+@[simp] theorem dieZ_ne_bf' (o : GO) : (dieZ o = .battlefield) = False := by unfold dieZ; split <;> simp
+@[simp] theorem dieZ_ne_stack (o : GO) : (dieZ o = .stack) = False := by unfold dieZ; split <;> simp
+@[simp] theorem dieZ_ne_stack' (o : GO) : (dieZ o == .stack) = false := by unfold dieZ; split <;> simp
+
 /-- per-object SBA result: `none` = ceases to exist. -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := deathZ o.dz, p := ({ o.p with ctrl := o.owner }).reborn }
+    if dies V o.p then some { o with zone := dieZ o, p := ({ o.p with ctrl := o.owner }).reborn }
     else some { o with p := fixP V o.p }
   else if ceases o then none else some o
 
@@ -333,10 +425,20 @@ def run (V : G) : Nat → List GO → List GO × List Event × Nat
         let r := run V (f+1) os
         ({ o' with p := { o'.p with id := f } } :: r.1, .zone o.p.id f o.zone o'.zone :: r.2.1, r.2.2)
 
+/-- 104.3/603.10f (R27, GAPS 318): a "lost" event for every player the SBA round makes lose the game -/
+def lostEvs (g : Game) : List Event :=
+  ((List.range g.pls.length).filter (fun k => (g.pls[k]?.map loses).getD false)).map Event.lost
+
+/-- 704.5n/704.5p/603.10c (R30, GAPS 318): an "unattached" event for every permanent the SBA round
+unattaches (it stays on the battlefield; SB.fixP clears its attachment) -/
+def unattEvs (g : Game) : List Event :=
+  g.objs.filterMap fun o =>
+    if onBf o && !dies (bfView g) o.p && unatt (bfView g) o.p then o.p.attached.map (fun h => Event.unattached o.p.id h) else none
+
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := g.pls.map (fun p => if loses p then { p with lost := true } else p), objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 }   -- every other field (effects, phasing, face-down, choices) is kept
+    { g with pls := g.pls.map (fun p => if loses p then { p with lost := true } else p), objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g }   -- every other field (effects, phasing, face-down, choices) is kept
   else g
 
 /-! ## measure -/
@@ -482,4 +584,12 @@ theorem run_fresh (V : G) : ∀ (f : Nat) (l : List GO) (a n : Nat) (z1 z2 : Zon
         · cases h; exact ⟨Nat.le_refl _, Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (run_mono V (f+1) os)⟩
         · have := run_fresh V (f+1) os a n z1 z2 h; omega
 
+end CR.Gm
+
+namespace CR.Gm
+/-- 121.1/121.5 (R36, GAPS 345): "player pl draws a card" is an event of its own (Event.ext tag 13 [pl]),
+emitted after the library-to-hand zone event by every draw (turn draw GameTurnLoop.drawG, EffI .draw);
+a library-to-hand move that is not a draw does not emit it. -/
+def drawEv (pl : Nat) : Event := .ext 13 [(pl : Int)]
+def drawEvG (pl : Nat) (g : Game) : Game := { g with evs := g.evs ++ [drawEv pl] }
 end CR.Gm

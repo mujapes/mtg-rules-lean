@@ -1,0 +1,128 @@
+import CR.HookKeep
+import CR.FcastRunP1
+set_option linter.deprecated false
+/-!
+# R59 (GAPS 340): HK frame, stage 1 (board operations and EffI.run)
+
+XE g g': entH, entJ and the whole ext store unchanged (stronger than HK). Every board operation keeps
+XE by computation; an effect keeps HK when its card-data parts (EffI.book f, EffI.gen's b) do: HKD.
+General: all games, all arguments.
+-/
+namespace CR.HookKeepP1
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.HookKeep
+
+structure XE (g g' : Game) : Prop where
+  h : g'.entH = g.entH
+  j : g'.entJ = g.entJ
+  x : g'.ext = g.ext
+
+theorem XE.refl (g : Game) : XE g g := ⟨rfl, rfl, rfl⟩
+theorem XE.trans {a b c : Game} (h1 : XE a b) (h2 : XE b c) : XE a c :=
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2, h2.3.trans h1.3⟩
+theorem XE.hk {g g' : Game} (h : XE g g') : HK g g' := ⟨h.1, h.2, h.3 ▸ List.prefix_refl _⟩
+
+theorem foldl_xe {α : Type} (f : Game → α → Game) (hf : ∀ g a, XE g (f g a)) :
+    ∀ (l : List α) (g : Game), XE g (l.foldl f g)
+  | [], g => XE.refl g
+  | a :: l, g => (hf g a).trans (foldl_xe f hf l (f g a))
+
+theorem prim_xe (src : Nat) (g : Game) (p : Prim) : XE g (prim src g p) := by
+  cases p <;> simp only [prim] <;> (try split) <;> refine ⟨?_, ?_, ?_⟩ <;> first | rfl | simp
+
+theorem runPrims_xe (src : Nat) (ps : List Prim) (g : Game) : XE g (runPrims src g ps) :=
+  foldl_xe _ (prim_xe src) ps g
+
+theorem moveBf_xe (g : Game) (t : Nat) (z : Zone) : XE g (moveBf g t z) := by
+  unfold moveBf; split <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem moveFirst_xe (q : GO → Bool) (z : Zone) (g : Game) : XE g (moveFirst q z g) := by
+  unfold moveFirst; split <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem entZ_xe (z : Zone) (g0 g : Game) : XE g (entZ z g0 g) := by
+  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]; exact ⟨rfl, rfl, rfl⟩
+
+theorem setTap_xe (g : Game) (t : Nat) (on : Bool) : XE g (setTap g t on) := by
+  unfold setTap; split
+  · exact XE.refl _
+  · split <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem attachG_xe (g : Game) (a t : Nat) : XE g (attachG g a t) := by
+  rcases attachG_cases g a t with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem attachPG_xe (g : Game) (a q : Nat) : XE g (attachPG g a q) := by
+  rcases attachPG_cases g a q with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem mvBf_xe (g : Game) (t : Nat) : XE g (mvBf g t) := by
+  rcases mvBf_cases g t with e | e <;> rw [e]
+  all_goals first | exact moveFirst_xe _ _ _ | exact (moveFirst_xe _ _ _).trans ⟨rfl, rfl, rfl⟩
+
+theorem putOnto_xe (g : Game) (t h : Nat) : XE g (putOnto g t h) := by
+  rcases putOnto_cases g t h with e | e | e <;> rw [e]
+  all_goals first | exact XE.refl _ | exact mvBf_xe _ _ | exact (mvBf_xe _ _).trans (attachG_xe _ _ _)
+
+theorem bringOut_xe (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : XE g (bringOut g pl q z) := by
+  rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+  · exact XE.refl _
+  · exact ⟨rfl, rfl, rfl⟩
+
+/-- card data condition: the bookkeeping parts of an effect keep HK -/
+def HKD : EffI → Prop
+  | .book f _ => ∀ g, HK g (f g)
+  | .gen _ b _ _ => ∀ g, HK g (b g)
+  | .lose _ => True
+  | .under e _ => HKD e
+  | .bind e k => HKD e ∧ ∀ n, HKD (k n)
+  | .seq a b => HKD a ∧ HKD b
+  | .choose _ _ _ _ _ _ o => ∀ i, HKD (o i)
+  | .look r k => ∀ i, HKD (k i)
+  | _ => True
+
+/-- THEOREM: an effect keeps the entry hooks and only extends ext 23 when its card-data parts do -/
+theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
+  | .prims src ps, g, _ => (runPrims_xe src ps g).hk
+  | .leave t z, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact (moveBf_xe _ _ _).hk
+  | .token p, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩
+  | .emblem _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .draw _, g, _ => by
+      simp only [EffI.run, drawEvG]; split
+      · exact XE.hk ⟨rfl, rfl, rfl⟩
+      split
+      · exact ((moveFirst_xe _ _ _).trans ⟨rfl, rfl, rfl⟩).hk
+      · exact XE.hk ⟨rfl, rfl, rfl⟩
+  | .first q z, g, _ => by
+      simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
+  | .move t z, g, _ => by
+      simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
+  | .tap t on, g, _ => (setTap_xe g t on).hk
+  | .control t pl, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .animate t, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .typeC _ _ _ _ _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .fromOut pl q z, g, _ => (bringOut_xe g pl q z).hk
+  | .joinAtk _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .desig t d on, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .destroy t rz, g, _ => by
+      rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
+      · exact HK.refl _
+      · exact XE.hk ⟨rfl, rfl, rfl⟩
+      · exact (moveBf_xe _ _ _).hk
+  | .sacrifice t rz, g, _ => by
+      rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
+      · exact HK.refl _
+      · exact (moveBf_xe _ _ _).hk
+  | .book f hf, g, h => h g
+  | .gen f b _ _, g, h => h g
+  | .lose _, _, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .delay _ _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .attach a t, g, _ => (attachG_xe g a t).hk
+  | .attachP a q, g, _ => (attachPG_xe g a q).hk
+  | .putOnto t h, g, _ => (putOnto_xe g t h).hk
+  | .putOntoC t, g, _ => (putOnto_xe g t _).hk
+  | .under e pl, g, h => run_hk e g h
+  | .bind e k, g, h => (run_hk e g h.1).trans (run_hk (k g.fresh) (e.run g) (h.2 _))
+  | .seq a b, g, h => (run_hk a g h.1).trans (run_hk b (a.run g) h.2)
+  | .bottom _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .choose pl k imp d n f o, g, h => run_hk (o (pickC g pl k imp d n f)) g (h _)
+  | .look r k, g, h => run_hk (k (r g)) g (h _)
+
+end CR.HookKeepP1
