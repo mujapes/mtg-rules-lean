@@ -1,0 +1,3183 @@
+rule	class	status	theorem	needs	note
+100.1	none	open			
+100.1a	none	open			
+100.1b	none	open			
+100.2	none	open			
+100.2a	none	open			
+100.2b	none	open			
+100.2c	none	open			
+100.2d	none	open			
+100.3	none	open			
+100.4	none	open			
+100.4a	none	open			
+100.4b	none	open			
+100.4c	none	open			
+100.4d	none	open			
+100.5	none	open			
+100.6	none	open			
+100.6a	none	open			
+100.6b	none	open			
+100.7	none	open			
+101.1	behaviour	open		S101-TheMagicGoldenRules	cited only in module header Override
+101.2	behaviour	proved	BlockGame.lure_menace		
+101.2a	behaviour	open		S101-TheMagicGoldenRules	
+101.3	behaviour	proved	Resolve.impossible_skipped		
+101.4	behaviour	proved	Choice.apOrder_head		
+101.4a	behaviour	open		S101-TheMagicGoldenRules	
+101.4b	behaviour	open		S101-TheMagicGoldenRules	
+101.4c	behaviour	open		S101-TheMagicGoldenRules	
+101.4d	behaviour	open		S101-TheMagicGoldenRules	cited only in module header APNAPRestart
+101.4e	behaviour	open		S101-TheMagicGoldenRules	
+102.1	behaviour	proved	ExtraTurnLoop.next_normal		
+102.2	behaviour	open		S102-Players	
+102.3	behaviour	open		S102-Players	
+102.4	behaviour	open		S102-Players	
+103.1	behaviour	proved	Pregame.pregame_start		
+103.1a	behaviour	open		B7	
+103.1b	behaviour	open		B7	
+103.1c	behaviour	open		B7	
+103.2	behaviour	open		B7	
+103.2a	behaviour	open		B7	
+103.2b	behaviour	open		B7	
+103.2c	behaviour	open		B7	
+103.2d	behaviour	open		B7	
+103.2e	behaviour	open		B7	
+103.3	behaviour	proved	Pregame.shuffle_same_cards		
+103.3a	behaviour	open		B7	
+103.4	behaviour	proved	StartLife.normal_start		
+103.4a	behaviour	open		B7	cited only in module header StartLife
+103.4b	behaviour	proved	GameEnd104.vanguard_start_life		
+103.4c	behaviour	proved	GameEnd104.commander_start_life		
+103.4d	behaviour	open		B7	
+103.4e	behaviour	open		B7	
+103.5	behaviour	proved	DrawCount.opening_seven_draws		
+103.5a	behaviour	open		B7	cited only in module header Vanguard
+103.5b	behaviour	open		B7	
+103.5c	behaviour	open		B7	
+103.5d	behaviour	open		B7	
+103.6	behaviour	open		B7	cited only in module header Pregame
+103.6a	behaviour	open		B7	
+103.6b	behaviour	open		B7	
+103.6c	behaviour	open		B7	
+103.7	behaviour	open		B7	
+103.8	behaviour	restated	Pregame.pregame	B7	cited only on a definition, no behaviour theorem
+103.8a	behaviour	proved	FirstTurnDraw.later_draws		
+103.8b	behaviour	open		B7	cited only in module header FirstTurnDraw
+103.8c	behaviour	proved	FirstTurnDraw.multi_draws		
+104.1	behaviour	proved	GameEnd104.win_not_draw		
+104.2	behaviour	open		S104-EndingtheGame	
+104.2a	behaviour	proved	GameLeaveAll.lrun_over		
+104.2b	behaviour	restated	GameValidP2.EffI	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.2c	behaviour	open		B2	
+104.2d	behaviour	open		B2	
+104.3	behaviour	restated	Game.lostEvs	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.3a	behaviour	proved	GameValidAllP5.concede_loses		
+104.3b	behaviour	proved	LifeZero.zero_life_loses		
+104.3c	behaviour	proved	ConsistGame2.draws_agree		
+104.3d	behaviour	restated	Poisonous.poison_gives	S104-EndingtheGame	secondary rule on a theorem citing 2 rules
+104.3e	behaviour	proved	EffWinLose.lose_lost		
+104.3f	behaviour	proved	BaseContradictions.variantB_L011		
+104.3g	behaviour	open		B2	
+104.3h	behaviour	open		S104-EndingtheGame	cited only in module header EffWinLose
+104.3i	behaviour	open		B2	
+104.3j	behaviour	proved	GameEnd104.cmd21_loses		
+104.3k	none	open			
+104.4	behaviour	open		S104-EndingtheGame	
+104.4a	behaviour	proved	GameResult.all_lost_draw		
+104.4b	behaviour	proved	AnnRunP3.annLoop_cut		
+104.4c	behaviour	restated	EffWinLose.drawTag	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.4d	behaviour	open		B2	
+104.4e	behaviour	open		B2	
+104.4f	behaviour	open		B2	cited only in module header LoopRange
+104.4g	behaviour	open		B2	
+104.4h	behaviour	open		B2	
+104.4i	none	open			
+104.5	behaviour	restated	BaseContradictions.R104_2a_B	S104-EndingtheGame	cited only on a definition, no behaviour theorem
+104.6	behaviour	open		B5	
+105.1	behaviour	restated	SBAP1.Col.white	S105-Colors	cited only on a definition, no behaviour theorem
+105.2	behaviour	proved	ColorCount.colNow_printed		
+105.2a	behaviour	proved	ColorCount.two_colours		
+105.2b	behaviour	restated	ColorCount.two_symbols_multicoloured	S105-Colors	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+105.2c	behaviour	proved	ColorCount.colourless_iff		
+105.3	behaviour	open		S105-Colors	
+105.4	behaviour	proved	ProtPlayer.colourless_neither		
+105.5	behaviour	open		S105-Colors	
+106.1	behaviour	open		S106-Mana	cited only in module header ManaAdd
+106.1a	behaviour	restated	ManaAdd.MT.colored	S106-Mana	cited only on a definition, no behaviour theorem
+106.1b	behaviour	restated	ManaAdd.MT	S106-Mana	cited only on a definition, no behaviour theorem
+106.2	behaviour	open		S106-Mana	
+106.3	behaviour	open		S106-Mana	
+106.4	behaviour	proved	ManaCast.addMana_total		
+106.4a	behaviour	open		S106-Mana	
+106.4b	behaviour	open		S106-Mana	
+106.5	behaviour	proved	ManaCast.addMana_undefined		
+106.6	behaviour	proved	ManaAdd.rider_keeps_type		
+106.6a	behaviour	proved	ManaAdd.rider_on_all		
+106.7	behaviour	open		S106-Mana	cited only in module header CouldProduce
+106.8	behaviour	proved	ManaAdd.hybrid_chosen_half		
+106.9	behaviour	restated	ManaAdd.phyrexian_colour	S106-Mana	proof just unfolds a definition
+106.10	behaviour	restated	ManaAdd.generic_colorless	S106-Mana	proof just unfolds a definition
+106.11	behaviour	restated	ManaAdd.snow_colorless	S106-Mana	proof just unfolds a definition
+106.12	behaviour	open		S106-Mana	
+106.12a	behaviour	open		S106-Mana	
+106.12b	behaviour	open		S106-Mana	
+106.13	behaviour	restated	ManaCast.drainTo	S106-Mana	cited only on a definition, no behaviour theorem
+107.1	behaviour	open		S107-NumbersandSymbols	cited only in module header Numbers
+107.1a	behaviour	open		S107-NumbersandSymbols	
+107.1b	behaviour	proved	Numbers.neg_damage_nothing		
+107.1c	behaviour	open		S107-NumbersandSymbols	
+107.2	behaviour	restated	XCost.num	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.3	behaviour	proved	GameValidAllP5.costX_generic		
+107.3a	behaviour	proved	XCast.costX_at		
+107.3b	behaviour	proved	FreeCast.free_cost_x		
+107.3c	behaviour	open		S107-NumbersandSymbols	
+107.3d	behaviour	open		S107-NumbersandSymbols	
+107.3e	behaviour	open		S107-NumbersandSymbols	
+107.3f	behaviour	restated	XValue.Src	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.3g	behaviour	restated	XCost.mv_off_stack	S107-NumbersandSymbols	proof just unfolds a definition
+107.3h	behaviour	open		S107-NumbersandSymbols	
+107.3i	behaviour	restated	XCast.costX_at	S107-NumbersandSymbols	secondary rule on a theorem citing 2 rules
+107.3j	behaviour	open		S107-NumbersandSymbols	cited only in module header XSlots
+107.3k	behaviour	open		S107-NumbersandSymbols	
+107.3m	behaviour	restated	KwCtrLoop.ravenous_enters	S107-NumbersandSymbols	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+107.3n	behaviour	restated	XValue.Src	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.3p	behaviour	open		S107-NumbersandSymbols	
+107.4	behaviour	open		S107-NumbersandSymbols	cited only in module header ReduceSym
+107.4a	behaviour	proved	ReduceSym.colored_needs_type		
+107.4b	behaviour	proved	ReduceSym.generic_any_type		
+107.4c	behaviour	proved	ReduceSym.colorless_needs_type		
+107.4d	behaviour	proved	ReduceSym.zero_paid		
+107.4e	behaviour	restated	ReduceSym.RSym	S107-NumbersandSymbols	cited only on a definition, no behaviour theorem
+107.4f	behaviour	proved	GameValidAllP4.phyG_ok		
+107.4g	behaviour	open		S107-NumbersandSymbols	
+107.4h	behaviour	proved	SnowCost.payS_short		
+107.5	behaviour	proved	TapSymbol.tapS_tapped		
+107.6	behaviour	proved	ActCosts.act_untap_untapped		
+107.7	behaviour	open		S107-NumbersandSymbols	
+107.8	behaviour	open		S107-NumbersandSymbols	
+107.8a	behaviour	open		S107-NumbersandSymbols	
+107.8b	behaviour	open		S107-NumbersandSymbols	
+107.9	behaviour	open		S107-NumbersandSymbols	
+107.10	behaviour	open		S107-NumbersandSymbols	
+107.11	behaviour	open		S107-NumbersandSymbols	
+107.12	behaviour	open		S107-NumbersandSymbols	
+107.13	behaviour	open		S107-NumbersandSymbols	cited only in module header ColorIndicator
+107.14	behaviour	proved	PlayerCtrGame.payPC_removes		
+107.15	behaviour	open		S107-NumbersandSymbols	cited only in module header SagaChapter
+107.15a	behaviour	proved	SagaChapter.none_without_increase		
+107.15b	behaviour	proved	SagaChapter.two_symbols		
+107.16	behaviour	open		S107-NumbersandSymbols	cited only in module header ClassLevel
+107.16a	behaviour	proved	ClassLevel.needs_sorcery		
+107.17	behaviour	open		S107-NumbersandSymbols	
+107.17a	behaviour	restated	PlayerCtrGame.payPC_removes	S107-NumbersandSymbols	secondary rule on a theorem citing 2 rules
+107.18	behaviour	open		S107-NumbersandSymbols	cited only in module header Pawprint
+108.1	none	open			
+108.2	behaviour	restated	CardWords.newOut_card	S108-Cards	proof just unfolds a definition
+108.2a	behaviour	proved	CardWords.all_trad_same		
+108.2b	behaviour	proved	CardWords.token_not_card		
+108.3	behaviour	proved	CardOwner.holder_move		
+108.3a	behaviour	open		S108-Cards	
+108.3b	behaviour	open		S108-Cards	
+108.4	behaviour	proved	CardOwner.holder_ctrl		
+108.4a	behaviour	proved	CardOwner.holder_owner		
+108.5	behaviour	proved	CardWords.nontrad_stays		
+108.6	behaviour	open		S108-Cards	
+109.1	behaviour	restated	Emblem.emblem_kind	S109-Objects	proof just unfolds a definition
+109.2	behaviour	proved	ObjectWords.bare_bf		
+109.2a	behaviour	proved	ObjectWords.card_zone		
+109.2b	behaviour	proved	ObjectWords.spell_stack		
+109.2c	behaviour	proved	ObjectWords.source_any		
+109.2d	behaviour	open		S109-Objects	
+109.3	behaviour	restated	CardName.reborn_name	S109-Objects	proof just unfolds a definition
+109.4	behaviour	proved	ControllerRule.off_stack_bf		
+109.4a	behaviour	open		S109-Objects	
+109.4b	behaviour	restated	AbilitySource.trig_source	S109-Objects	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+109.4c	behaviour	proved	ControllerRule.emblem_controller		
+109.4d	behaviour	open		B3	
+109.4e	behaviour	open		B3	
+109.4f	behaviour	open		B3	
+109.4g	behaviour	open		B3	
+109.5	behaviour	proved	ObjectWords.you_holder		
+110.1	behaviour	proved	PermWords.leave_not_perm		
+110.2	behaviour	proved	PopulateLoop.populate_seatOK		
+110.2a	behaviour	proved	GameMain.under_ctrl		
+110.2b	behaviour	open		S110-Permanents	cited only in module header DefaultController
+110.3	behaviour	open		S110-Permanents	
+110.4	behaviour	open		S110-Permanents	
+110.4a	behaviour	open		S110-Permanents	
+110.4b	behaviour	open		S110-Permanents	
+110.4c	behaviour	proved	TypeLoss.loses_all_types_stays		
+110.5	behaviour	restated	PermWords.permStatus	S110-Permanents	cited only on a definition, no behaviour theorem
+110.5a	behaviour	open		S110-Permanents	
+110.5b	behaviour	proved	PermWords.newOut_untapped		
+110.5c	behaviour	open		S110-Permanents	
+110.5d	behaviour	restated	PermWords.permStatus	S110-Permanents	cited only on a definition, no behaviour theorem
+111.1	behaviour	proved	EntryAll.create_enters		
+111.2	behaviour	proved	TokenWords.made_owner_ctrl		
+111.3	behaviour	proved	TokenChars111.chars_defined		
+111.4	behaviour	restated	SBAP1.Perm	S111-Tokens	cited only on a definition, no behaviour theorem
+111.5	behaviour	proved	CovR96c.copy_nonperm_none		
+111.6	behaviour	restated	TokenWords.made_not_card	S111-Tokens	proof just unfolds a definition
+111.7	behaviour	restated	GameValidStackP8.no_invalid_game_state	S111-Tokens	secondary rule on a theorem citing 3 rules
+111.8	behaviour	open		S111-Tokens	cited only in module header GameToken
+111.9	behaviour	proved	TokenChars111.legendary_named		
+111.10	behaviour	open		B4	
+111.10a	behaviour	open		B4	
+111.10b	behaviour	open		B4	
+111.10c	behaviour	open		B4	
+111.10d	behaviour	open		B4	
+111.10e	behaviour	open		B4	
+111.10f	behaviour	proved	Investigate.clue_empty_loses		
+111.10g	behaviour	open		B4	
+111.10h	behaviour	open		B4	
+111.10i	behaviour	open		B4	
+111.10j	behaviour	open		B4	
+111.10k	behaviour	open		B4	
+111.10m	behaviour	open		B4	
+111.10n	behaviour	open		B4	
+111.10p	behaviour	open		B4	
+111.10q	behaviour	open		B4	
+111.10r	behaviour	open		B4	
+111.10s	behaviour	open		B4	
+111.10t	behaviour	open		B4	
+111.10u	behaviour	open		B4	
+111.10v	behaviour	open		B4	
+111.10w	behaviour	open		B4	
+111.10x	behaviour	open		B4	
+111.11	behaviour	open		B4	
+111.12	behaviour	proved	CovR96c.copy_nonexistent		
+111.13	behaviour	proved	CovR96c.spell_copy_token		
+112.1	behaviour	proved	SpellWords.spell_is		
+112.1a	behaviour	open		S112-Spells	cited only in module header SpellWords
+112.1b	behaviour	open		B4	
+112.2	behaviour	proved	SpellWords.spell_owner_ctrl		
+112.2a	behaviour	open		B4	
+112.3	behaviour	proved	SpellChars.spell_printed		
+112.4	behaviour	proved	SpellChars.effects_follow		
+113.1	behaviour	open		S113-Abilities	
+113.1a	behaviour	open		S113-Abilities	
+113.1b	behaviour	open		S113-Abilities	
+113.1c	behaviour	open		S113-Abilities	
+113.2	behaviour	open		S113-Abilities	
+113.2a	behaviour	open		S113-Abilities	
+113.2b	behaviour	open		S113-Abilities	
+113.2c	behaviour	open		S113-Abilities	
+113.2d	behaviour	open		S113-Abilities	
+113.3	behaviour	open		S113-Abilities	
+113.3a	behaviour	open		S113-Abilities	
+113.3b	behaviour	proved	AbilityWords.act_puts_key		
+113.3c	behaviour	open		S113-Abilities	
+113.3d	behaviour	proved	KwKinds.static_inert		
+113.4	behaviour	proved	CovR95a.mana_without_priority		
+113.5	behaviour	open		S113-Abilities	cited only in module header LoyaltyOnce
+113.6	behaviour	proved	Triggers.source_on_battlefield		
+113.6a	behaviour	restated	FunctionZones.Src	S113-Abilities	cited only on a definition, no behaviour theorem
+113.6b	behaviour	restated	FunctionZones.Src	S113-Abilities	cited only on a definition, no behaviour theorem
+113.6c	behaviour	open		S113-Abilities	cited only in module header FunctionZones
+113.6d	behaviour	restated	GraveCastStatics.only_on_stack	S113-Abilities	secondary rule on a theorem citing 2 rules
+113.6e	behaviour	proved	FunctionZones.overlap_union		
+113.6f	behaviour	restated	FunctionZones.overlap_union	S113-Abilities	secondary rule on a theorem citing 2 rules
+113.6g	behaviour	open		S113-Abilities	
+113.6h	behaviour	open		S113-Abilities	
+113.6i	behaviour	open		S113-Abilities	
+113.6j	behaviour	restated	GameActivate.handOK	S113-Abilities	cited only on a definition, no behaviour theorem
+113.6k	behaviour	open		S113-Abilities	
+113.6m	behaviour	proved	KwHandAct.hand_needs_disc		
+113.6n	behaviour	open		S113-Abilities	
+113.6p	behaviour	open		S113-Abilities	
+113.7	behaviour	proved	AbilitySource.act_source		
+113.7a	behaviour	proved	AbilitySource.source_gone_stack		
+113.8	behaviour	proved	AbilityWords.act_controller_is_activator		
+113.9	behaviour	proved	AbilityWords.leave_keeps_abilities		
+113.10	behaviour	proved	LoseAbility.loses_flag		
+113.10a	behaviour	open		S113-Abilities	
+113.10b	behaviour	proved	LoseAbility.loses_all_instances		
+113.10c	behaviour	open		S113-Abilities	cited only in module header MostRecent
+113.11	behaviour	open		S113-Abilities	
+113.12	behaviour	open		S113-Abilities	cited only in module header GrantForm
+114.1	behaviour	restated	EmblemLoop.run_eq_getEmblem	S114-Emblems	proof just unfolds a definition
+114.2	behaviour	proved	EmblemLoop.run_new		
+114.3	behaviour	restated	GameValidP2.emblemNew	S114-Emblems	cited only on a definition, no behaviour theorem
+114.4	behaviour	open		S114-Emblems	cited only in module header Emblem
+114.5	behaviour	proved	CommandTypes.emblemO_not_card		
+115.1	behaviour	proved	EmblemLoop.not_acts		
+115.1a	behaviour	open		S115-Targets	
+115.1b	behaviour	open		S115-Targets	
+115.1c	behaviour	open		S115-Targets	
+115.1d	behaviour	open		S115-Targets	
+115.1e	behaviour	open		S115-Targets	
+115.2	behaviour	open		S115-Targets	
+115.3	behaviour	proved	ActTargetInst.act_dup_refused		
+115.4	behaviour	restated	TargetRule.lrun_targets_ok	S115-Targets	secondary rule on a theorem citing 7 rules
+115.5	behaviour	proved	TargetSelf.choice_not_self		
+115.6	behaviour	open		S115-Targets	
+115.7	behaviour	open		B10	
+115.7a	behaviour	open		B10	
+115.7b	behaviour	open		B10	
+115.7c	behaviour	open		B10	
+115.7d	behaviour	open		B10	
+115.7e	behaviour	open		B10	
+115.7f	behaviour	open		B10	
+115.8	behaviour	open		B10	
+115.9	behaviour	open		B10	
+115.9a	behaviour	open		B10	
+115.9b	behaviour	open		B10	cited only in module header LkiQueries
+115.9c	behaviour	open		B10	
+115.10	behaviour	proved	TargetEvents.tgtEvs_put		
+115.10a	behaviour	open		S115-Targets	
+115.10b	behaviour	open		S115-Targets	
+116.1	behaviour	proved	SpecialNoStack.sa_no_stack		
+116.2	heading	proved	KwExileSA.sa_needs_priority		DRIFT? (word-overlap suspect, unverified) KwExileSA.saG_no_stack:text matches 116.2a
+116.2a	behaviour	proved	GameLand.land_no_stack		
+116.2b	behaviour	proved	FaceUpLoop.up_no_stack		
+116.2c	behaviour	proved	SpecialLater.sa_needs_priority		
+116.2d	behaviour	open		S116-SpecialActions	cited only in module header SpecialLater
+116.2e	behaviour	open		S116-SpecialActions	
+116.2f	behaviour	open		S116-SpecialActions	
+116.2g	behaviour	open		S116-SpecialActions	cited only in module header Companion
+116.2h	behaviour	open		S116-SpecialActions	cited only in module header KwExileSA
+116.2i	behaviour	open		B3	
+116.2j	behaviour	open		B3	
+116.2k	behaviour	open		S116-SpecialActions	cited only in module header KwExileSA
+116.2m	behaviour	open		S116-SpecialActions	
+116.3	behaviour	proved	SpecialNoStack.sa_keeps_priority		
+117.1	behaviour	proved	PriorityActions.cast_input_needs_priority		
+117.1a	behaviour	proved	Casting.instant_any_time		
+117.1b	behaviour	restated	TimingLoop.instant_speed	S117-TimingandPriority	proof just unfolds a definition
+117.1c	behaviour	proved	SpecialTiming.needs_priority		
+117.1d	behaviour	open		S117-TimingandPriority	cited only in module header ManaWindow
+117.2	behaviour	open		S117-TimingandPriority	cited only in module header PriorityActions
+117.2a	behaviour	proved	PriorityActions.trigger_no_stack		
+117.2b	behaviour	open		S117-TimingandPriority	cited only in module header LayersAlways
+117.2c	behaviour	restated	CovR95b.tba_no_stack_before_priority	S117-TimingandPriority	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+117.2d	behaviour	proved	CovR95a.sba_before_priority		
+117.2e	behaviour	open		S117-TimingandPriority	
+117.3	behaviour	open		S117-TimingandPriority	cited only in module header GamePass
+117.3a	behaviour	proved	GameFlow.new_step_ap_priority		
+117.3b	behaviour	restated	GamePass.gpass_resolves	S117-TimingandPriority	secondary rule on a theorem citing 3 rules (statement has 3 conjuncts, may split)
+117.3c	behaviour	proved	GameCast.cast_ok		
+117.3d	behaviour	proved	Priority.pass_rotates		
+117.4	behaviour	proved	GamePass.gpass_resolves		
+117.5	behaviour	proved	GameLeaveAll.lrun_all		
+117.6	behaviour	open		B2	
+117.7	behaviour	proved	TimingLoop.in_response		
+118.1	behaviour	open		S118-Costs	
+118.2	behaviour	open		S118-Costs	
+118.3	behaviour	proved	ActCosts.act_ctr_short		
+118.3a	behaviour	proved	PayCosts.pay_zero		
+118.3b	behaviour	proved	CovR95b.pay_life_subtracts		
+118.3c	behaviour	open		S118-Costs	
+118.4	behaviour	open		S118-Costs	
+118.5	behaviour	proved	CostReduce.zero_pay		
+118.5a	behaviour	restated	CostReduce.zero_still_paid	S118-Costs	secondary rule on a theorem citing 2 rules
+118.6	behaviour	open		S118-Costs	cited only in module header UnpayableRewind
+118.6a	behaviour	open		S118-Costs	
+118.7	behaviour	proved	CostReduce.red_le		
+118.7a	behaviour	proved	CostReduce.generic_only		
+118.7b	behaviour	proved	CostReduce.excess_to_generic		
+118.7c	behaviour	proved	CostReduce.colored_overflow		
+118.7d	behaviour	open		S118-Costs	
+118.7e	behaviour	proved	ReduceSym.hybrid_generic_half		
+118.7f	behaviour	restated	ReduceSym.phy_as_colored	S118-Costs	proof just unfolds a definition
+118.7g	behaviour	proved	ReduceSym.snows		
+118.8	behaviour	proved	GameValidAllP5.costA_add_generic		
+118.8a	behaviour	proved	CostChoices.no_choice		
+118.8b	behaviour	open		S118-Costs	
+118.8c	behaviour	open		S118-Costs	
+118.8d	behaviour	proved	CostChoices.cast_keeps_mv		
+118.9	behaviour	proved	CostChoices.alt_base		
+118.9a	behaviour	proved	KwAltLoop.alt_not_free		
+118.9b	behaviour	proved	GraveCastStatics.no_alt_mana_cost		
+118.9c	behaviour	proved	CostChoices.other_card		
+118.9d	behaviour	restated	FreeCast.free_cost	S118-Costs	secondary rule on a theorem citing 2 rules
+118.10	behaviour	proved	CostOnce.sac_once		
+118.11	behaviour	open		S118-Costs	
+118.12	behaviour	proved	IfYouDo.may_paid		
+118.12a	behaviour	restated	IfYouDo.unlessDo	S118-Costs	cited only on a definition, no behaviour theorem
+118.12b	behaviour	proved	IfYouDo.search_counts		
+118.13	behaviour	open		S118-Costs	
+118.13a	behaviour	open		S118-Costs	
+118.13b	behaviour	open		S118-Costs	
+118.13c	behaviour	open		S118-Costs	
+118.14	behaviour	open		S118-Costs	
+119.1	behaviour	proved	StartLife.no_player_loses		
+119.1a	behaviour	open		S119-Life	cited only in module header StartLife
+119.1b	behaviour	open		S119-Life	cited only in module header StartLife
+119.1c	behaviour	proved	StartLife.commander_start		
+119.1d	behaviour	proved	VariantLife.brawl_two		
+119.1e	behaviour	proved	VariantLife.arch_life		
+119.2	behaviour	proved	LifeGame.damage_loses_life		
+119.3	behaviour	proved	LifeGame.life_adjusts		
+119.4	behaviour	proved	GameCosts.life_needs_total		
+119.4a	behaviour	open		B2	
+119.4b	behaviour	restated	GameCosts.canPay	S119-Life	cited only on a definition, no behaviour theorem
+119.5	behaviour	proved	LifeGame.setTo_total		
+119.6	behaviour	restated	LifeZero.zero_life_loses	S119-Life	secondary rule on a theorem citing 2 rules
+119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
+119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace
+119.9	behaviour	proved	LifeGame.life_event		
+119.10	behaviour	open		B8	
+120.1	behaviour	proved	DamageGame.source_named		
+120.1a	behaviour	proved	DmgKinds.prim_not_dealt		
+120.2	heading	open			cited only in module header DmgProcess
+120.2a	behaviour	open		S120-Damage	
+120.2b	behaviour	proved	DmgProcess.dmgPl_events		
+120.3	behaviour	proved	GameEff.hit_unshielded		
+120.3a	behaviour	proved	DmgLoop.rd_plain_player		
+120.3b	behaviour	proved	DmgLoop.rd_infect_player		
+120.3c	behaviour	proved	PermBasics.hurt_pw_nomark		
+120.3d	behaviour	proved	DmgLoop.hurtR_wither		
+120.3e	behaviour	proved	DamageGame.damage_marked		
+120.3f	behaviour	proved	DmgLoop.rd_lifelink_player		
+120.3g	behaviour	proved	Cov701a.results_noncombat_tox		
+120.3h	behaviour	proved	PermBasics.hurt_battle_nomark		
+120.4	behaviour	proved	DmgProcess.dmgPl_objs		
+120.4a	behaviour	restated	BaseContradictions.R120_4a	S120-Damage	cited only on a definition, no behaviour theorem
+120.4b	behaviour	restated	DmgProcess.dmgPl_events	S120-Damage	secondary rule on a theorem citing 2 rules
+120.4c	behaviour	proved	DmgProcess.dmgPl_life		
+120.4d	behaviour	restated	DmgKinds.dmg_event_kind	S120-Damage	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+120.5	behaviour	proved	DamageGame.damage_no_destroy		
+120.6	behaviour	proved	DamageGame.untap_keeps_damage		
+120.7	behaviour	restated	DamageGame.source_named	S120-Damage	secondary rule on a theorem citing 3 rules
+120.8	behaviour	proved	CounterGuard.shield_zero_damage		
+120.9	behaviour	proved	DamageBy.prim_other		
+120.10	behaviour	restated	BaseContradictions.R120_10	S120-Damage	cited only on a definition, no behaviour theorem
+121.1	behaviour	proved	DrawEvent.eff_draw_event		
+121.2	behaviour	proved	DrawCount.draw_adds_one		
+121.2a	behaviour	open		B8	
+121.2b	behaviour	proved	DrawLimit.second_nothing		
+121.2c	behaviour	proved	DrawEach.drawEach_lib		
+121.2d	behaviour	open		B2	
+121.3	behaviour	proved	Zones405.draw_empty		
+121.3a	behaviour	open		S121-DrawingaCard	
+121.4	behaviour	proved	DrawEvent.eff_draw_empty		
+121.5	behaviour	restated	DrawEvent.move_no_draw	S121-DrawingaCard	proof just unfolds a definition
+121.6	heading	proved	DrawReplace.replaced		
+121.6a	behaviour	restated	DrawReplace.replaced	S121-DrawingaCard	secondary rule on a theorem citing 3 rules
+121.6b	behaviour	open		B8	
+121.6c	behaviour	open		B8	
+121.7	behaviour	open		B8	
+121.8	behaviour	open		S121-DrawingaCard	
+121.9	behaviour	open		S121-DrawingaCard	
+122.1	behaviour	proved	CounterGame.board_gput		
+122.1a	behaviour	open		S122-Counters	cited only in module header LiteralScopes
+122.1b	behaviour	proved	CtrKinds.addC_kw		
+122.1c	behaviour	proved	DestroyLoop.destroy_shield		
+122.1d	behaviour	proved	GameTurn.untap_idem		
+122.1e	behaviour	proved	CounterSBA.zero_loyalty		
+122.1f	behaviour	proved	CounterSBA.ten_poison		
+122.1g	behaviour	proved	CounterSBA.siege_zero_defense		
+122.1h	behaviour	proved	DestroyLoop.destroy_finality		
+122.1i	behaviour	open		B9	
+122.1j	behaviour	open		S122-Counters	
+122.2	behaviour	restated	CtrKinds.reborn_count	S122-Counters	secondary rule on a theorem citing 2 rules
+122.3	behaviour	open		S122-Counters	cited only in module header CounterMove
+122.4	behaviour	open		S122-Counters	cited only in module header CounterMove
+122.5	behaviour	proved	CounterGame.board_gmove		
+122.6	behaviour	restated	EntersAsPart.enters_as	S122-Counters	secondary rule on a theorem citing 2 rules (statement has 3 conjuncts, may split)
+122.6a	behaviour	open		S122-Counters	
+122.7	behaviour	open		S122-Counters	cited only in module header CounterMove
+122.8	behaviour	restated	CounterGame.board_gput	S122-Counters	secondary rule on a theorem citing 2 rules
+122.9	behaviour	open		S122-Counters	cited only in module header CounterMove
+123.1	behaviour	open		B6	
+123.2	none	open			
+123.2a	none	open			
+123.2b	none	open			
+123.2c	behaviour	open		B6	
+123.3	behaviour	open		B6	
+123.3a	behaviour	open		B6	
+123.3b	behaviour	open		B6	
+123.3c	behaviour	open		B6	
+123.3d	behaviour	open		B6	
+123.4	behaviour	open		B6	
+123.5	behaviour	open		B6	cited only in module header MarkerPersist
+123.5a	behaviour	open		B6	
+123.5b	behaviour	open		B6	
+123.5c	behaviour	open		B6	
+123.6	behaviour	open		B6	
+123.6a	behaviour	open		B6	
+123.6b	behaviour	open		B6	
+123.6c	behaviour	open		B6	
+123.6d	behaviour	open		B6	
+123.6e	behaviour	open		B6	
+123.7	behaviour	open		B6	
+123.7a	behaviour	open		B6	
+123.8	behaviour	open		B6	cited only in module header LiteralScopes
+123.8a	behaviour	open		B6	
+123.9	behaviour	open		B6	
+200.1	behaviour	open		S200-General	
+200.2	behaviour	open		S200-General	
+200.3	behaviour	open		S200-General	
+201.1	behaviour	open		S201-Name	
+201.2	behaviour	open		S201-Name	cited only in module header SuperType
+201.2a	behaviour	restated	SBALemmas.legend_unique	S201-Name	secondary rule on a theorem citing 2 rules
+201.2b	behaviour	proved	CardName.diffNames_nameless		
+201.2c	behaviour	restated	LiteralScopes.differentName	S201-Name	cited only on a definition, no behaviour theorem
+201.3	behaviour	open		S201-Name	
+201.3a	behaviour	restated	CardName.sameNameI	S201-Name	cited only on a definition, no behaviour theorem
+201.3b	none	open			
+201.3c	none	open			
+201.4	behaviour	restated	SBAP2.sameNm	S201-Name	cited only on a definition, no behaviour theorem
+201.4a	behaviour	open		S201-Name	cited only in module header NameDB
+201.4b	behaviour	open		B1	
+201.4c	behaviour	open		B1	
+201.4d	behaviour	open		B1	
+201.4e	behaviour	open		B1	
+201.4f	behaviour	open		B1	
+201.4g	behaviour	restated	CardName.chosen	S201-Name	cited only on a definition, no behaviour theorem
+201.5	behaviour	restated	CardName.byId	S201-Name	cited only on a definition, no behaviour theorem
+201.5a	behaviour	open		S201-Name	
+201.5b	behaviour	open		S201-Name	
+201.5c	behaviour	open		S201-Name	
+201.6	none	open			
+202.1	behaviour	open		S202-ManaCostandColor	
+202.1a	behaviour	proved	ColorPay.typed_from_own		
+202.1b	behaviour	open		S202-ManaCostandColor	
+202.2	behaviour	proved	ColorIndicator.split		
+202.2a	behaviour	open		S202-ManaCostandColor	
+202.2b	behaviour	proved	ColorCount.no_symbols_colourless		
+202.2c	behaviour	proved	ColorCount.two_symbols_multicoloured		
+202.2d	behaviour	open		S202-ManaCostandColor	
+202.2e	behaviour	open		S202-ManaCostandColor	
+202.2f	behaviour	open		S202-ManaCostandColor	
+202.3	behaviour	restated	XCost.mv	S202-ManaCostandColor	cited only on a definition, no behaviour theorem
+202.3a	behaviour	open		B1	
+202.3b	behaviour	open		S202-ManaCostandColor	cited only in module header MVSource
+202.3c	behaviour	open		B1	
+202.3d	behaviour	open		B1	
+202.3e	behaviour	restated	Cascade.casc_spell	S202-ManaCostandColor	secondary rule on a theorem citing 2 rules
+202.3f	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols
+202.3g	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols
+202.4	behaviour	restated	CostChoices.cast_keeps_mv	S202-ManaCostandColor	secondary rule on a theorem citing 3 rules
+203.1	none	open			
+204.1	behaviour	restated	ColorIndicator.no_cost	S204-ColorIndicator	proof just unfolds a definition
+204.2	behaviour	proved	ColorIndicator.has_indicator		
+205.1	behaviour	open		S205-TypeLine	
+205.1a	behaviour	proved	LayerType.set_wins		
+205.1b	behaviour	proved	TypeLine.add_keeps_type		
+205.2	heading	open			
+205.2a	behaviour	proved	CardTypesP3.anyType_one		
+205.2b	behaviour	proved	TypeLine.any_of_one		
+205.2c	behaviour	proved	TypeLine.create_types		
+205.3	heading	restated	CardTypesP3.hostOK_r		proof just unfolds a definition
+205.3a	behaviour	open		S205-TypeLine	
+205.3b	behaviour	open		S205-TypeLine	cited only in module header TypeSetParse
+205.3c	behaviour	open		S205-TypeLine	
+205.3d	behaviour	proved	GameWin.setTY_subsOK		
+205.3e	behaviour	open		S205-TypeLine	
+205.3f	none	open			
+205.3g	behaviour	restated	SBAP1.Perm	S205-TypeLine	cited only on a definition, no behaviour theorem
+205.3h	behaviour	open		S205-TypeLine	
+205.3i	behaviour	open		S205-TypeLine	
+205.3j	behaviour	open		S205-TypeLine	
+205.3k	behaviour	open		S205-TypeLine	
+205.3m	behaviour	restated	Devoid.allTypes		cited only on a definition (stand-in comment), no behaviour theorem
+205.3n	behaviour	open		S205-TypeLine	
+205.3p	behaviour	open		S205-TypeLine	
+205.3q	behaviour	open		S205-TypeLine	
+205.3r	behaviour	open		S205-TypeLine	
+205.4	heading	restated	SuperType.reborn_sup		secondary rule on a theorem citing 2 rules
+205.4a	behaviour	restated	SBAP1.Sup.basic	S205-TypeLine	cited only on a definition, no behaviour theorem
+205.4b	behaviour	proved	SuperType.updT_sup		
+205.4c	behaviour	proved	SuperType.updT_basic		
+205.4d	behaviour	proved	SupertypeSBA.legend_subject		
+205.4e	behaviour	proved	LegendCast.not_bad_of		
+205.4f	behaviour	proved	SupertypeSBA.world_subject		
+205.4g	behaviour	restated	SnowPool.nonsnow_source_same	S205-TypeLine	secondary rule on a theorem citing 2 rules
+205.4h	behaviour	open		S205-TypeLine	cited only in module header CommandDecks
+206.1	none	open			
+206.2	none	open			
+206.3	none	open			
+206.3a	none	open			
+206.3b	none	open			
+206.3c	none	open			
+206.4	none	open			
+206.5	none	open			
+207.1	behaviour	open		S207-TextBox	
+207.2	behaviour	open		S207-TextBox	
+207.2a	none	open			
+207.2b	none	open			
+207.2c	behaviour	open		S207-TextBox	
+207.2d	behaviour	open		S207-TextBox	
+207.3	behaviour	open		S207-TextBox	
+207.4	behaviour	open		S207-TextBox	
+207.5	behaviour	open		S207-TextBox	
+208.1	behaviour	proved	LoyDef.reborn_pt		
+208.2	behaviour	open		S208-PowerToughness	
+208.2a	behaviour	open		S208-PowerToughness	
+208.2b	behaviour	open		S208-PowerToughness	
+208.3	behaviour	proved	NoncreaturePT.dies_ignores_pt		
+208.3a	behaviour	restated	NoncreaturePT.dies_ignores_pt	S208-PowerToughness	secondary rule on a theorem citing 2 rules
+208.4	behaviour	open		S208-PowerToughness	
+208.4a	behaviour	open		S208-PowerToughness	
+208.4b	behaviour	open		S208-PowerToughness	
+208.5	behaviour	restated	LoyDef.power_default	S208-PowerToughness	proof just unfolds a definition
+209.1	behaviour	proved	LoyDef.reborn_printed_kept		
+209.2	behaviour	open		S209-Loyalty	cited only in module header LoyaltyOnce
+210.1	behaviour	open		S210-Defense	cited only in module header LoyDef
+211.1	behaviour	restated	Vanguard.vgMax	S211-HandModifier	cited only on a definition, no behaviour theorem
+212.1	behaviour	restated	Vanguard.vgLife	S212-LifeModifier	cited only on a definition, no behaviour theorem
+213.1	none	open			
+213.1a	none	open			
+213.1b	none	open			
+213.1c	none	open			
+213.1d	none	open			
+213.1e	none	open			
+213.1f	none	open			
+213.1g	none	open			
+300.1	behaviour	open		S300-General	
+300.2	behaviour	open		S300-General	
+300.2a	behaviour	proved	CovR95a.land_with_other_type_not_cast		
+300.2b	behaviour	open		S300-General	
+301.1	behaviour	open		S301-Artifacts	
+301.2	behaviour	proved	SpellResolveLoop.perm_under_controller		
+301.3	behaviour	open		S301-Artifacts	
+301.4	behaviour	open		S301-Artifacts	
+301.5	behaviour	open		S301-Artifacts	cited only in module header KwTokenLoop
+301.5a	behaviour	open		S301-Artifacts	cited only in module header AttachControl
+301.5b	behaviour	proved	AttachControl.control_host_keeps_attachment		
+301.5c	behaviour	proved	CardTypesP1.equip_rule_in_loop		
+301.5d	behaviour	proved	CardTypesP1.attach_keeps_controllers		
+301.5e	behaviour	proved	GameAttach.putOnto_equip_unattached		
+301.5f	behaviour	open		S301-Artifacts	
+301.6	behaviour	open		S301-Artifacts	cited only in module header FortifyLoop
+301.7	behaviour	open		S301-Artifacts	cited only in module header CardTypesP1
+301.7a	behaviour	proved	CardTypesP1.vehicle_noncreature_no_pt		
+301.7b	behaviour	proved	CardTypesP1.vehicle_creature_printed		
+302.1	behaviour	open		S302-Creatures	
+302.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S302-Creatures	secondary rule on a theorem citing 5 rules
+302.3	behaviour	open		S302-Creatures	
+302.4	behaviour	restated	BaseContradictions.patchedPT	S302-Creatures	cited only on a definition, no behaviour theorem
+302.4a	behaviour	open		S302-Creatures	
+302.4b	behaviour	proved	PermBasics.dies_lethal		
+302.4c	behaviour	open		S302-Creatures	
+302.5	behaviour	open		S302-Creatures	
+302.6	behaviour	proved	CardTypesP2.resolve_sick_ctrl		
+302.7	behaviour	proved	PermBasics.hurt_creature		
+303.1	behaviour	open		S303-Enchantments	
+303.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S303-Enchantments	secondary rule on a theorem citing 5 rules
+303.3	behaviour	open		S303-Enchantments	
+303.4	behaviour	proved	AuraHost.auras_legal_after_window		
+303.4a	behaviour	proved	CardTypesP1.aura_spell_enters_attached		DRIFT? (word-overlap suspect, unverified) CardTypesP3.enchant_land_nonland_dies:text matches 303.4c CardTypesP3.enchant_creature_you_control_dies:text matches 303.4d
+303.4b	behaviour	open		S303-Enchantments	cited only in module header AttachControl
+303.4c	behaviour	proved	CardTypesP1.aura_rule_in_loop		
+303.4d	behaviour	proved	AuraNotCreature.aura_cb_dies		
+303.4e	behaviour	proved	AttachControl.control_other		
+303.4f	behaviour	proved	AuraHost.pickHost_choice		
+303.4g	behaviour	proved	CardTypesP2.aura_put_stays		
+303.4h	behaviour	proved	CardTypesP1.leave_stack_unattached		
+303.4i	behaviour	open		S303-Enchantments	cited only in module header AttachFailExclusive
+303.4j	behaviour	proved	CardTypesP1.attach_illegal_nothing		
+303.4k	behaviour	open		S303-Enchantments	
+303.4m	behaviour	open		S303-Enchantments	
+303.5	behaviour	open		S303-Enchantments	
+303.6	behaviour	open		S303-Enchantments	
+303.7	behaviour	restated	CommandTypes.role_tie_same_ctrl	S303-Enchantments	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+303.7a	behaviour	proved	RoleSBA.older_role_dies		
+304.1	behaviour	open		S304-Instants	
+304.2	behaviour	proved	SpellResolveLoop.to_owner_graveyard		
+304.3	behaviour	open		S304-Instants	
+304.4	behaviour	proved	NonpermBf.move_stays		
+304.5	behaviour	open		S304-Instants	cited only in module header CastGate
+305.1	behaviour	proved	GameLand.land_needs_active_priority		
+305.2	behaviour	proved	CastGate.extra_lands		
+305.2a	behaviour	open		S305-Lands	cited only in module header DayNightPrev
+305.2b	behaviour	proved	LandPlayLoop.no_more_lands		
+305.3	behaviour	proved	LandPlayLoop.only_active		
+305.4	behaviour	proved	LandPlayLoop.mvBf_tlands'		
+305.5	behaviour	open		S305-Lands	
+305.6	behaviour	open		S305-Lands	
+305.7	behaviour	open		S305-Lands	cited only in module header BasicTypeSet
+305.8	behaviour	open		S305-Lands	
+305.9	behaviour	proved	LandNoCast.cast_land_refused		
+306.1	behaviour	open		S306-Planeswalkers	
+306.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S306-Planeswalkers	secondary rule on a theorem citing 5 rules
+306.3	behaviour	open		S306-Planeswalkers	
+306.4	none	open			
+306.5	behaviour	open		S306-Planeswalkers	cited only in module header CardTypesP1
+306.5a	behaviour	open		S306-Planeswalkers	
+306.5b	behaviour	proved	CardTypesP1.enters_with_printed		
+306.5c	behaviour	proved	CardTypesP1.pw_damage_loyalty		
+306.5d	behaviour	open		S306-Planeswalkers	cited only in module header LoyaltyOnce
+306.6	behaviour	proved	AttackTargets.pw_attackable		
+306.7	none	open			
+306.8	behaviour	proved	PermBasics.hurt_pw		
+306.9	behaviour	proved	PermBasics.dies_loyalty0		
+307.1	behaviour	proved	CastGate.sorcery_timing		
+307.2	behaviour	restated	SpellResolveLoop.to_owner_graveyard	S307-Sorceries	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+307.3	behaviour	open		S307-Sorceries	
+307.4	behaviour	restated	NonpermBf.move_stays	S307-Sorceries	secondary rule on a theorem citing 2 rules
+307.5	behaviour	restated	CardTypesP2.sorceryTime	S307-Sorceries	cited only on a definition, no behaviour theorem
+307.5a	behaviour	proved	CardTypesP2.nonSorcery_iff		
+308.1	behaviour	open		S308-Kindreds	
+308.2	behaviour	open		S308-Kindreds	
+308.3	none	open			
+309.1	behaviour	open		B3	
+309.2	behaviour	open		B3	
+309.2a	behaviour	open		B3	
+309.2b	behaviour	open		B3	
+309.2c	behaviour	open		B3	cited only in module header CounteredDest
+309.2d	behaviour	open		B3	
+309.3	behaviour	open		B3	cited only in module header DungeonSba
+309.4	behaviour	open		B3	
+309.4a	behaviour	open		B3	cited only in module header DungeonSba
+309.4b	behaviour	open		B3	
+309.4c	behaviour	proved	DungeonSba.venture_triggers		
+309.5	behaviour	open		B3	
+309.5a	behaviour	open		B3	cited only in module header DungeonSba
+309.5b	behaviour	open		B3	
+309.6	behaviour	proved	DungeonSba.sba_completes		
+309.7	behaviour	restated	DungeonSba.sba_completes	B3	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+310.1	behaviour	proved	BattleSBA.nonsiege_types		
+310.2	behaviour	restated	SpellResolveLoop.perm_under_controller	S310-Battles	secondary rule on a theorem citing 5 rules
+310.3	behaviour	open		S310-Battles	
+310.4	behaviour	restated	SBAP1.Perm	S310-Battles	cited only on a definition, no behaviour theorem
+310.4a	behaviour	open		S310-Battles	
+310.4b	behaviour	restated	CardTypesP1.enters_with_printed	S310-Battles	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+310.4c	behaviour	restated	CardTypesP1.pw_damage_loyalty	S310-Battles	secondary rule on a theorem citing 4 rules
+310.5	behaviour	proved	AttackTargets.battle_attackable		
+310.6	behaviour	proved	PermBasics.hurt_battle		
+310.7	behaviour	proved	PermBasics.dies_defense0		
+310.8	behaviour	restated	GameValidStackP7.atkTgtOK	S310-Battles	cited only on a definition, no behaviour theorem
+310.9	behaviour	open		S310-Battles	cited only in module header CardTypesP1
+310.9a	behaviour	proved	CardTypesP1.protect_in_loop		
+310.9b	behaviour	proved	CardTypesP1.battle_protector_not_attacker		
+310.9c	behaviour	open		S310-Battles	cited only in module header CardTypesP1
+310.9d	behaviour	proved	AttackTargets.own_battle		
+310.9e	behaviour	open		S310-Battles	
+310.9f	behaviour	open		S310-Battles	cited only in module header CardTypesP1
+310.9g	behaviour	open		S310-Battles	cited only in module header CardTypesP1
+310.10	behaviour	restated	AuraNotCreature.aura_cb_dies	S310-Battles	secondary rule on a theorem citing 2 rules
+310.11	behaviour	proved	CardTypesP3.battle_no_protector_dies		
+310.12	behaviour	open		S310-Battles	cited only in module header CardTypesP1
+310.12a	behaviour	restated	CardTypesP1.battle_protector_not_attacker	S310-Battles	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split); DRIFT: 7 decls (SBAP3, CardTypesP3, GameValidAllP6, GameValidStackP7) cite 310.11a, which does not exist in the CR; protector rules are 310.9a-g / 310.11 / 310.12a
+310.12b	behaviour	open		S310-Battles	
+311.1	behaviour	open		B3	
+311.2	behaviour	restated	SBAP2.Perm.nontrad	B3	cited only on a definition, no behaviour theorem
+311.3	behaviour	open		B3	
+311.4	behaviour	open		B3	
+311.5	behaviour	open		B3	
+311.6	behaviour	proved	CommandDecks.walk_new_object		
+311.7	behaviour	open		B3	
+312.1	behaviour	open		B3	
+312.2	behaviour	restated	SBAP2.Perm.nontrad	B3	cited only on a definition, no behaviour theorem
+312.3	behaviour	open		B3	
+312.4	behaviour	open		B3	
+312.5	behaviour	open		B3	
+312.6	behaviour	restated	CommandDecks.walk_new_object	B3	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+312.7	behaviour	proved	CommandDecks.phen_walks		
+313.1	behaviour	open		B3	
+313.2	behaviour	proved	CommandCards.cmd_not_in_view		
+313.3	behaviour	open		B3	
+313.4	behaviour	open		B3	
+313.5	behaviour	open		B3	
+313.6	behaviour	open		B3	
+313.7	behaviour	open		B3	
+314.1	behaviour	open		B3	
+314.2	behaviour	restated	CommandCards.cmd_not_in_view	B3	secondary rule on a theorem citing 3 rules
+314.3	behaviour	open		B3	
+314.4	behaviour	open		B3	
+314.5	behaviour	open		B3	
+314.6	behaviour	restated	CommandDecks.schemeSba	B3	cited only on a definition, no behaviour theorem
+314.7	behaviour	open		B3	
+315.1	behaviour	open		B3	
+315.2	behaviour	open		B3	
+315.3	behaviour	restated	CommandCards.cmd_not_in_view	B3	secondary rule on a theorem citing 3 rules
+315.4	behaviour	open		B3	
+315.5	behaviour	open		B3	
+315.5a	behaviour	open		B3	
+315.5b	behaviour	open		B3	
+315.6	behaviour	open		B3	
+315.7	behaviour	open		B3	
+400.1	behaviour	open		S400-General	cited only in module header Zones
+400.2	behaviour	restated	GameTrig.publicZ	S400-General	cited only on a definition, no behaviour theorem
+400.3	behaviour	proved	ZoneOwner.sba_death_owner		
+400.4	behaviour	open		S400-General	
+400.4a	behaviour	proved	CardTypesP3.instant_sorcery_stays		
+400.4b	behaviour	open		S400-General	cited only in module header CounteredDest
+400.5	behaviour	proved	LibOrder.mill_one_rest		
+400.6	behaviour	open		S400-General	cited only in module header MoveConflict
+400.7	behaviour	proved	CardTypesP2.new_object		
+400.7a	behaviour	open		S400-General	cited only in module header Zones
+400.7b	behaviour	open		S400-General	
+400.7c	behaviour	open		S400-General	
+400.7d	behaviour	open		S400-General	
+400.7e	behaviour	open		S400-General	
+400.7f	behaviour	open		S400-General	
+400.7g	behaviour	open		S400-General	
+400.7h	behaviour	open		S400-General	cited only in module header ZoneFind
+400.7i	behaviour	open		S400-General	
+400.7j	behaviour	proved	ZoneFind.move_finds_new		
+400.7k	behaviour	open		S400-General	
+400.7m	behaviour	open		B6	
+400.8	behaviour	open		S400-General	cited only in module header SameZoneMove
+400.9	behaviour	open		S400-General	
+400.10	behaviour	open		S400-General	cited only in module header SameZoneMove
+400.11	behaviour	restated	Zones.Zone	S400-General	cited only on a definition, no behaviour theorem
+400.11a	behaviour	restated	GameMain.Fresh	S400-General	cited only on a definition, no behaviour theorem
+400.11b	behaviour	restated	CardWords.newOut_card	S400-General	proof just unfolds a definition
+400.11c	behaviour	proved	OutsideGame.run_outside_eq		
+400.12	behaviour	proved	ZoneAll.all_cards		
+401.1	behaviour	restated	KwCtrLoop.ingest_top	S401-Library	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+401.2	behaviour	proved	PileOrder.putAt_keeps_order		
+401.3	behaviour	restated	Zones405.draw_counts	S401-Library	secondary rule on a theorem citing 3 rules
+401.4	behaviour	proved	Discover.bottom_same		
+401.5	behaviour	open		S401-Library	
+401.6	behaviour	open		S401-Library	
+401.7	behaviour	open		S401-Library	cited only in module header PileOrder
+402.1	behaviour	proved	StartHand.drawK_counts		
+402.2	behaviour	restated	Vanguard.vgMax	S402-Hand	cited only on a definition, no behaviour theorem
+402.3	behaviour	restated	Zones405.draw_counts	S402-Hand	secondary rule on a theorem citing 3 rules
+403.1	behaviour	open		S403-Battlefield	
+403.2	behaviour	open		S403-Battlefield	
+403.3	behaviour	proved	GameMove.non_perm_untouched		
+403.4	behaviour	restated	Zones4.moveTo_new	S403-Battlefield	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+403.5	none	open			
+404.1	behaviour	proved	Zones4.to_gy_ctrl		
+404.2	behaviour	restated	PileOrder.putAt_keeps_order	S404-Graveyard	secondary rule on a theorem citing 2 rules
+404.3	behaviour	restated	PileOrder.legalArr	S404-Graveyard	cited only on a definition, no behaviour theorem
+405.1	behaviour	proved	Zones4.toStack_new		
+405.2	behaviour	proved	PileOrder.pushAll_old		
+405.3	behaviour	proved	PileWin.putAll_eq_pushAll		
+405.4	behaviour	open		S405-Stack	cited only in module header MoveConflict
+405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
+405.6	behaviour	open		S405-Stack	cited only in module header Zones405
+405.6a	behaviour	open		S405-Stack	
+405.6b	behaviour	open		S405-Stack	
+405.6c	behaviour	proved	CovR95a.mana_immediate		
+405.6d	behaviour	proved	Zones405.land_no_stack		
+405.6e	behaviour	proved	CovR95b.tba_no_stack_before_priority		
+405.6f	behaviour	proved	CovR95a.sba_no_stack		
+405.6g	behaviour	proved	Zones405.concede_no_stack		
+405.6h	behaviour	open		S405-Stack	
+406.1	behaviour	open		S406-Exile	
+406.2	behaviour	restated	Zones4.gy_owner	S406-Exile	proof just unfolds a definition
+406.3	behaviour	proved	FaceDownLoop.exileFD_down		
+406.3a	behaviour	proved	KwForetellDown.fd_look		
+406.3b	behaviour	open		S406-Exile	
+406.4	behaviour	proved	FDPiles.no_look_no_card		
+406.5	behaviour	open		S406-Exile	
+406.6	behaviour	open		S406-Exile	
+406.7	behaviour	proved	Zones4.exile_again		
+406.8	none	open			
+407.1	none	open			
+407.2	behaviour	open		S407-Ante	
+407.3	behaviour	open		S407-Ante	
+407.4	behaviour	open		S407-Ante	
+408.1	behaviour	proved	Emblem.emblem_cant_be_destroyed		
+408.2	behaviour	restated	EmblemLoop.run_new	S408-Command	secondary rule on a theorem citing 2 rules (statement has 5 conjuncts, may split)
+408.3	behaviour	open		B3	
+500.1	behaviour	proved	GameValidAllP1.flow_ok		
+500.2	behaviour	proved	GameFlow.step_changes_only_when_done		
+500.3	behaviour	proved	Turn.cleanup_passes_turn		
+500.4	behaviour	proved	GameValidAllP5.pools_empty_on_step		
+500.5	behaviour	proved	KwFirebendLoop.emptyF_all		
+500.5a	behaviour	open		B5	
+500.5b	behaviour	open		S500-General	
+500.6	behaviour	proved	CovR92.begin_triggers		
+500.7	behaviour	proved	ExtraTurn.extra_lifo		
+500.8	behaviour	proved	ExtraStepRule.extra_turn		
+500.9	behaviour	proved	ExtraStepRule.extras_newest_first		
+500.10	behaviour	restated	GameValidP3.Rules	S500-General	cited only on a definition, no behaviour theorem
+500.10a	behaviour	proved	ExtraStepRule.extra_active		
+500.11	behaviour	proved	StepPriority.skipped_no_priority		
+500.12	behaviour	open		S500-General	cited only in module header ExtraPhases
+501.1	behaviour	open		S501-BeginningPhase	cited only in module header ExtraPhases
+502.1	behaviour	proved	Untap.phase_twice		
+502.2	behaviour	proved	DayNightLoop.stays		
+502.2a	behaviour	open		B2	
+502.3	behaviour	proved	PhasingLoop.in_untaps		
+502.4	behaviour	proved	GameFlow.untap_no_priority		
+503.1	behaviour	proved	StepPriority.gets_priority		
+503.1a	behaviour	proved	CovR95a.triggers_before_priority		
+503.2	behaviour	restated	ExtraPhases.insert_len	S503-UpkeepStep	secondary rule on a theorem citing 1 rules (statement has 0 conjuncts, may split)
+504.1	behaviour	proved	GameTurnLoop.draw_count		
+504.2	behaviour	restated	StepPriority.gets_priority	S504-DrawStep	secondary rule on a theorem citing 7 rules
+505.1	behaviour	proved	TurnTBA.mains_separated		
+505.1a	behaviour	proved	ExtraStepRule.extra_main_post		
+505.1b	behaviour	open		S505-MainPhase	
+505.2	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
+505.3	behaviour	restated	TurnTBA.atStart	S505-MainPhase	cited only on a definition, no behaviour theorem
+505.4	behaviour	open		S505-MainPhase	
+505.5	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
+505.6	behaviour	restated	StepPriority.gets_priority	S505-MainPhase	secondary rule on a theorem citing 7 rules
+505.6a	behaviour	proved	CovR93.main_phase_loop		
+505.6b	behaviour	open		S505-MainPhase	cited only in module header GameLand
+506.1	behaviour	proved	PhaseOrder.combat_stays		
+506.2	behaviour	proved	AttackTgt.defenders_opp		
+506.2a	behaviour	open		B2	
+506.2b	behaviour	open		B2	
+506.3	behaviour	proved	GameValidAllP6.attack_targets_legal		
+506.3a	behaviour	proved	JoinCombat.noncreature_never		
+506.3b	behaviour	proved	JoinCombat.other_ctrl_never		
+506.3c	behaviour	proved	JoinCombat.bad_target_never		
+506.3d	behaviour	open		S506-CombatPhase	cited only in module header EnterAttackConvoke
+506.3e	behaviour	open		S506-CombatPhase	
+506.3f	behaviour	proved	JoinCombat.battle_never		
+506.3g	behaviour	open		S506-CombatPhase	
+506.4	behaviour	proved	DayNightLoop.check_only_dn		
+506.4a	behaviour	open		S506-CombatPhase	cited only in module header CombatStay
+506.4b	behaviour	proved	CombatStay.tap_keeps_combat		
+506.4c	behaviour	proved	ConsistGame.removed_may_be_blocked		
+506.4d	behaviour	open		S506-CombatPhase	
+506.4e	behaviour	open		S506-CombatPhase	
+506.5	behaviour	restated	Events.Event	S506-CombatPhase	cited only on a definition, no behaviour theorem
+506.6	behaviour	restated	ExtraPhases.afterUpkeepOK	S506-CombatPhase	cited only on a definition, no behaviour theorem
+506.7	behaviour	open		S506-CombatPhase	
+506.8	behaviour	proved	CombatTiming.too_late		
+506.8a	behaviour	open		S506-CombatPhase	cited only in module header CombatTiming
+506.8b	behaviour	open		S506-CombatPhase	
+506.8c	behaviour	open		S506-CombatPhase	
+506.8d	behaviour	open		S506-CombatPhase	
+506.8e	behaviour	open		S506-CombatPhase	
+506.8f	behaviour	open		S506-CombatPhase	
+506.8g	behaviour	open		S506-CombatPhase	
+507.1	behaviour	restated	TurnTBA.atStart	S507-BeginningofCombatStep	cited only on a definition, no behaviour theorem
+507.2	behaviour	restated	StepPriority.gets_priority	S507-BeginningofCombatStep	secondary rule on a theorem citing 7 rules
+508.1	behaviour	proved	DeclGate.repeat_attack_refused		
+508.1a	behaviour	proved	Attack.legal_basic		DRIFT? (word-overlap suspect, unverified) GameAttack.declared_eligible:text matches 508.1f
+508.1b	behaviour	restated	AttackTargets.not_pw	S508-DeclareAttackersStep	secondary rule on a theorem citing 2 rules
+508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
+508.1d	behaviour	proved	Attack.legal_is_max		
+508.1e	behaviour	proved	CovR94.band_announce		
+508.1f	behaviour	proved	GameAttack.declared_tapped		
+508.1g	behaviour	open		S508-DeclareAttackersStep	cited only in module header Enlist
+508.1h	behaviour	proved	CostGate.unpaid_attack		
+508.1i	behaviour	open		S508-DeclareAttackersStep	cited only in module header CostGate
+508.1j	behaviour	restated	CostGate.cstep	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.1k	behaviour	proved	CovCombat.chosen_attack		
+508.1m	behaviour	open		S508-DeclareAttackersStep	
+508.2	behaviour	open		S508-DeclareAttackersStep	cited only in module header StepPriority
+508.2a	behaviour	open		S508-DeclareAttackersStep	
+508.2b	behaviour	restated	CovR95a.triggers_before_priority	S508-DeclareAttackersStep	secondary rule on a theorem citing 4 rules
+508.3	behaviour	open		S508-DeclareAttackersStep	
+508.3a	behaviour	proved	CovR92.attacked_after		
+508.3b	behaviour	restated	GameValidStackP7.attackedTargetEvs	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.3c	behaviour	restated	PlayerAttacks.playerAttacksWith	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.3d	behaviour	restated	Events.Event	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.3e	behaviour	restated	GameValidStackP7.directPlayer	S508-DeclareAttackersStep	cited only on a definition, no behaviour theorem
+508.3f	behaviour	open		S508-DeclareAttackersStep	
+508.4	behaviour	proved	EnterAttacking.joined_attacks		
+508.4a	behaviour	proved	CovR95a.absent_player_never_attacked		
+508.4b	behaviour	restated	CovR95a.absent_player_never_attacked	S508-DeclareAttackersStep	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
+508.4d	behaviour	proved	CovR95c.joins_unblocked		
+508.4e	behaviour	open		S508-DeclareAttackersStep	
+508.5	behaviour	restated	GameValidAllP6.block_by_defender	S508-DeclareAttackersStep	secondary rule on a theorem citing 4 rules
+508.5a	behaviour	open		S508-DeclareAttackersStep	
+508.6	behaviour	restated	ExtraPhases.not_alone_two	S508-DeclareAttackersStep	secondary rule on a theorem citing 1 rules (statement has 0 conjuncts, may split)
+508.7	behaviour	open		S508-DeclareAttackersStep	
+508.7a	behaviour	open		S508-DeclareAttackersStep	
+508.7b	behaviour	open		S508-DeclareAttackersStep	
+508.7c	behaviour	open		S508-DeclareAttackersStep	
+508.7d	behaviour	open		S508-DeclareAttackersStep	
+508.7e	behaviour	open		S508-DeclareAttackersStep	
+508.8	behaviour	proved	GameAttack.no_attackers_skip		
+509.1	behaviour	proved	DeclGate.repeat_block_refused		
+509.1a	behaviour	proved	Block.legal_eligible		DRIFT? (word-overlap suspect, unverified) Block.legal_exists:text matches 509.1c CovR94.block_max:text matches 509.1c
+509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
+509.1c	behaviour	proved	BlockGame.blocked_max		
+509.1d	behaviour	restated	CostGate.CRules	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.1e	behaviour	open		S509-DeclareBlockersStep	
+509.1f	behaviour	open		S509-DeclareBlockersStep	
+509.1g	behaviour	proved	CovCombat.chosen_block		
+509.1h	behaviour	proved	CovR91.blocked_iff		
+509.1i	behaviour	open		S509-DeclareBlockersStep	
+509.2	behaviour	restated	StepPriority.gets_priority	S509-DeclareBlockersStep	secondary rule on a theorem citing 7 rules
+509.2a	behaviour	restated	CovR95a.triggers_before_priority	S509-DeclareBlockersStep	secondary rule on a theorem citing 4 rules
+509.3	behaviour	restated	GameValidStackP8.logC_ok	S509-DeclareBlockersStep	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+509.3a	behaviour	restated	GameValidStackP7.blockEvs	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.3b	behaviour	restated	Events.Event	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.3c	behaviour	proved	Afflict.blocked_event		
+509.3d	behaviour	open		S509-DeclareBlockersStep	
+509.3e	behaviour	open		S509-DeclareBlockersStep	
+509.3f	behaviour	open		S509-DeclareBlockersStep	
+509.3g	behaviour	restated	GameValidStackP8.unblockedEvs	S509-DeclareBlockersStep	cited only on a definition, no behaviour theorem
+509.4	behaviour	open		S509-DeclareBlockersStep	
+509.4a	behaviour	open		S509-DeclareBlockersStep	
+509.4b	behaviour	open		S509-DeclareBlockersStep	
+510.1	behaviour	proved	GameValidStackP8.fight_follows		
+510.1a	behaviour	proved	Combat.legal_total		
+510.1b	behaviour	restated	AttackTgt.tgtOf	S510-CombatDamageStep	cited only on a definition, no behaviour theorem
+510.1c	behaviour	proved	Combat.blocked_none_left		
+510.1d	behaviour	open		S510-CombatDamageStep	cited only in module header GameDamage
+510.1e	behaviour	open		S510-CombatDamageStep	
+510.2	behaviour	proved	DmgResult.damageStepR_plain		
+510.3	behaviour	restated	StepPriority.gets_priority	S510-CombatDamageStep	secondary rule on a theorem citing 7 rules
+510.3a	behaviour	restated	CovR95a.triggers_before_priority	S510-CombatDamageStep	secondary rule on a theorem citing 4 rules
+510.4	behaviour	proved	DesigGrants.kwNow_kw6		
+511.1	behaviour	open		S511-EndofCombatStep	cited only in module header TurnTBA
+511.2	behaviour	proved	PhaseOrder.endCombat_last		
+511.3	behaviour	restated	TurnTBA.atStart	S511-EndofCombatStep	cited only on a definition, no behaviour theorem
+512.1	behaviour	proved	TurnTBA.ending_two_steps		
+513.1	behaviour	restated	StepPriority.gets_priority	S513-EndStep	secondary rule on a theorem citing 7 rules
+513.1a	none	open			
+513.2	behaviour	restated	TurnTBA.beginTrig	S513-EndStep	cited only on a definition, no behaviour theorem
+514.1	behaviour	proved	Cleanup.tba_no_discard		
+514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
+514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
+514.3a	behaviour	proved	Cleanup.quiet_once		
+601.1	none	open			
+601.1a	behaviour	open		S601-CastingSpells	
+601.2	behaviour	proved	CastSacCost.refused_no_sac		
+601.2a	behaviour	proved	GameValidP1.toStack_valid		
+601.2b	behaviour	proved	FreeCast.castC_checks		DRIFT? (word-overlap suspect, unverified) GameValidAllP5.castC_illegal:text matches 601.2c
+601.2c	behaviour	proved	EtgRunP3.lrun_all_targets_ok		
+601.2d	behaviour	proved	Divide.too_many_targets		
+601.2e	behaviour	proved	IllegalCast.nothing_to_cast		
+601.2f	behaviour	proved	AffinityLoop.castR_cost		
+601.2g	behaviour	proved	WardCost.mana_short		
+601.2h	behaviour	proved	CastSacCost.xsList_ctrl		DRIFT? (word-overlap suspect, unverified) WardCost.ward_pay:text matches 601.2i
+601.2i	behaviour	restated	FDPiles.revealAt	S601-CastingSpells	cited only on a definition, no behaviour theorem
+601.3	behaviour	proved	Airbend.findLast_found		
+601.3a	behaviour	open		S601-CastingSpells	
+601.3b	behaviour	open		S601-CastingSpells	
+601.3c	behaviour	open		S601-CastingSpells	
+601.3d	behaviour	open		S601-CastingSpells	
+601.3e	behaviour	proved	GraveCastLoop.gy_alt		
+601.3f	behaviour	open		S601-CastingSpells	
+601.4	behaviour	restated	CastTuple.modeStep	S601-CastingSpells	cited only on a definition, no behaviour theorem
+601.5	behaviour	restated	GameValidAllP5.castC_illegal	S601-CastingSpells	secondary rule on a theorem citing 2 rules
+601.6	behaviour	restated	IllegalCast.reverts	S601-CastingSpells	secondary rule on a theorem citing 4 rules
+601.6a	behaviour	open		S601-CastingSpells	
+601.7	behaviour	open		S601-CastingSpells	
+601.7a	behaviour	open		S601-CastingSpells	
+601.7b	behaviour	open		S601-CastingSpells	
+601.8	behaviour	proved	CostsFixed.castMark_recs		
+602.1	behaviour	open		S602-ActivatingActivatedAbilities	cited only in module header GameActivate
+602.1a	behaviour	proved	PayCosts.act_pays_own		
+602.1b	behaviour	open		S602-ActivatingActivatedAbilities	
+602.1c	behaviour	open		S602-ActivatingActivatedAbilities	
+602.1d	none	open			
+602.1e	behaviour	open		S602-ActivatingActivatedAbilities	
+602.2	behaviour	proved	GameActivate.act_one		
+602.2a	behaviour	proved	ActOnStack.act_top		
+602.2b	behaviour	proved	EtgRunP1.preAct_er		
+602.3	behaviour	open		S602-ActivatingActivatedAbilities	
+602.3a	behaviour	open		S602-ActivatingActivatedAbilities	
+602.3b	behaviour	open		S602-ActivatingActivatedAbilities	
+602.4	behaviour	open		S602-ActivatingActivatedAbilities	
+602.5	behaviour	proved	CovR95a.prohibited_not_begun		
+602.5a	behaviour	open		S602-ActivatingActivatedAbilities	cited only in module header CastTuple
+602.5b	behaviour	proved	ActLimit.blocked_same_obj		
+602.5c	behaviour	proved	ActLimit.other_ability_free		
+602.5d	behaviour	restated	GameActivate.handOK	S602-ActivatingActivatedAbilities	cited only on a definition, no behaviour theorem
+602.5e	behaviour	proved	ActOnStack.instant_timing		
+603.1	behaviour	open		S603-HandlingTriggeredAbilities	
+603.1a	behaviour	open		S603-HandlingTriggeredAbilities	
+603.1b	behaviour	open		S603-HandlingTriggeredAbilities	
+603.2	behaviour	proved	Afflict.collected		
+603.2a	behaviour	proved	TrigAnyTime.trig_indep_stack		
+603.2b	behaviour	restated	KwMobDelay.endPat	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.2c	behaviour	proved	TrigOnce.collect_replicate		
+603.2d	behaviour	proved	PhasingLoop.begT_plain		
+603.2e	behaviour	proved	BecomesEvent.tap_event_iff		
+603.2f	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header TriggerTwoPass
+603.2g	behaviour	proved	TrigOnce.collect_from		
+603.2h	behaviour	proved	GameValidAllP2.trigNew_keeps		
+603.3	behaviour	restated	TargetEvents.ward_in_loop	S603-HandlingTriggeredAbilities	proof just unfolds a definition
+603.3a	behaviour	restated	GameValidAllP2.trigC	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.3b	behaviour	proved	GameValidAllP5.order_sets		
+603.3c	behaviour	proved	TargetEvents.sbaFix_wlegal		
+603.3d	behaviour	proved	AnnRunP3.ward_on_announce		
+603.4	behaviour	proved	Evolve.grown_no		
+603.5	behaviour	restated	ResolveInfo.mayE	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.6	behaviour	restated	CastFrom.toStackFrom_event	S603-HandlingTriggeredAbilities	proof just unfolds a definition
+603.6a	behaviour	proved	LookBack.hidden_forward		
+603.6b	behaviour	open		S603-HandlingTriggeredAbilities	
+603.6c	behaviour	restated	KwSacCost.sac_event	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 2 rules
+603.6d	behaviour	proved	EntersAsPart.one_event		
+603.6e	behaviour	open		S603-HandlingTriggeredAbilities	
+603.7	behaviour	restated	SkipStep.skipped_dels	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 2 rules
+603.7a	behaviour	restated	DelayExpire.trigC_fires_only_alive	S603-HandlingTriggeredAbilities	secondary rule on a theorem citing 3 rules (statement has 3 conjuncts, may split)
+603.7b	behaviour	proved	DelayExpire.trigC_fires_only_alive		
+603.7c	behaviour	proved	DelayExpire.ref_gone_untouched		
+603.7d	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header DelayedSrc
+603.7e	behaviour	open		S603-HandlingTriggeredAbilities	
+603.7f	behaviour	open		S603-HandlingTriggeredAbilities	
+603.7g	behaviour	open		S603-HandlingTriggeredAbilities	
+603.7h	behaviour	open		S603-HandlingTriggeredAbilities	
+603.8	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header StateTrig
+603.9	behaviour	proved	LoseTriggers.sba_loss_event		
+603.10	behaviour	proved	LookBack.nonzone_forward		
+603.10a	behaviour	proved	GameTrig.sba_death_triggers		
+603.10b	behaviour	proved	LookBackAll.fires_listed		
+603.10c	behaviour	proved	LookBackAll.unattach_reads_pre		
+603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
+603.10e	behaviour	proved	CounterLoop.counter_fires_pre		
+603.10f	behaviour	proved	EffLoseLeave.lose_event_iff		
+603.10g	behaviour	restated	GameTrig.looksBack	S603-HandlingTriggeredAbilities	cited only on a definition, no behaviour theorem
+603.11	behaviour	open		S603-HandlingTriggeredAbilities	
+603.12	behaviour	open		S603-HandlingTriggeredAbilities	
+603.12a	behaviour	open		S603-HandlingTriggeredAbilities	
+604.1	behaviour	open		S604-HandlingStaticAbilities	
+604.2	behaviour	open		S604-HandlingStaticAbilities	
+604.3	behaviour	proved	CDAGame.cda_value		
+604.3a	behaviour	open		S604-HandlingStaticAbilities	
+604.4	behaviour	open		S604-HandlingStaticAbilities	
+604.5	behaviour	proved	GraveCastStatics.only_on_stack		
+604.6	behaviour	proved	GraveCastStatics.used_in_graveyard		
+604.7	behaviour	open		S604-HandlingStaticAbilities	cited only in module header LkiStatic
+605.1	behaviour	open		S605-ManaAbilities	
+605.1a	behaviour	open		S605-ManaAbilities	cited only in module header LoyaltyOnce
+605.1b	behaviour	restated	GameValidP3.mTrig	S605-ManaAbilities	cited only on a definition, no behaviour theorem
+605.2	behaviour	open		S605-ManaAbilities	
+605.3	behaviour	open		S605-ManaAbilities	cited only in module header ManaAbilityLoop
+605.3a	behaviour	proved	ManaAbilityLoop.mana_needs_window		
+605.3b	behaviour	proved	GameActivate.mana_no_stack		
+605.3c	behaviour	restated	ManaAbilityLoop.mana_resolves	S605-ManaAbilities	secondary rule on a theorem citing 2 rules
+605.4	behaviour	open		S605-ManaAbilities	
+605.4a	behaviour	proved	ManaTrigLoop.mana_trig_board		
+605.5	behaviour	open		S605-ManaAbilities	
+605.5a	behaviour	open		S605-ManaAbilities	
+605.5b	behaviour	proved	TrigAnyTime.cast_on_stack		
+606.1	behaviour	open		S606-LoyaltyAbilities	
+606.2	behaviour	proved	CovR93.loyalty_iff_symbol		
+606.3	behaviour	proved	ActLimit.loy_once		
+606.4	behaviour	proved	ActLimit.loy_short		
+606.5	behaviour	proved	LoyaltyCost.pay_perm		
+606.6	behaviour	proved	LoyaltyCost.pay_neg_needs		
+607.1	behaviour	proved	LinkedLoop.refers_after_record		
+607.1a	behaviour	open		S607-LinkedAbilities	
+607.1b	behaviour	open		S607-LinkedAbilities	
+607.1c	behaviour	open		S607-LinkedAbilities	
+607.1d	behaviour	open		S607-LinkedAbilities	
+607.2	behaviour	restated	LinkedLoop.record	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.2a	behaviour	proved	Champion.only_linked		
+607.2b	behaviour	open		S607-LinkedAbilities	
+607.2c	behaviour	open		S607-LinkedAbilities	cited only in module header Linked
+607.2d	behaviour	proved	LinkedLoop.uses_latest		
+607.2e	behaviour	open		S607-LinkedAbilities	cited only in module header Linked
+607.2f	behaviour	open		S607-LinkedAbilities	
+607.2g	behaviour	open		S607-LinkedAbilities	cited only in module header Linked
+607.2h	behaviour	open		S607-LinkedAbilities	
+607.2i	behaviour	open		S607-LinkedAbilities	
+607.2j	behaviour	open		S607-LinkedAbilities	
+607.2k	behaviour	open		S607-LinkedAbilities	
+607.2m	behaviour	open		S607-LinkedAbilities	
+607.2n	behaviour	open		S607-LinkedAbilities	
+607.2p	behaviour	restated	Linked.carry	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.2q	behaviour	open		S607-LinkedAbilities	
+607.3	behaviour	proved	LinkedLoop.each_none		
+607.4	behaviour	restated	LinkedLoop.other_pair_unseen	S607-LinkedAbilities	secondary rule on a theorem citing 2 rules
+607.5	behaviour	restated	Linked.Pair	S607-LinkedAbilities	cited only on a definition, no behaviour theorem
+607.5a	behaviour	proved	Linked.undefined_does_nothing		
+608.1	behaviour	open		S608-ResolvingSpellsandAbilities	cited only in module header GamePrio
+608.2	behaviour	proved	Airbend.sxoRun_clears		DRIFT? (word-overlap suspect, unverified) EntryAll.mvBf_enters:text matches 608.2h
+608.2a	behaviour	proved	IntervIfRes.false_nothing		
+608.2b	behaviour	proved	AuraResolve.fizzle_spell		
+608.2c	behaviour	proved	Resolve.steps_in_order		
+608.2d	behaviour	proved	Discover.forced_pick		
+608.2e	behaviour	restated	Choice.villain_step	S608-ResolvingSpellsandAbilities	proof just unfolds a definition
+608.2f	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.2g	behaviour	proved	Cascade.casc_fallback_bottom		DRIFT? (word-overlap suspect, unverified) FreeCast.castC_checks:text matches 608.2b
+608.2h	behaviour	proved	ResolveInfo.look_fixed		
+608.2i	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.2j	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.2k	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.2m	behaviour	proved	SpellResolveLoop.left_while_resolving		
+608.2n	behaviour	proved	GameSpell.nonperm_to_gy		
+608.2p	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.3	behaviour	proved	GameSpell.perm_spell_enters		DRIFT? (word-overlap suspect, unverified) ZoneOwner.moveTo_bf_keeps:text matches 608.3a
+608.3a	behaviour	proved	AuraResolve.nonaura_same		
+608.3b	behaviour	proved	AuraResolve.no_target_same		
+608.3c	behaviour	proved	AuraResolve.aura_attached		
+608.3d	behaviour	open		S608-ResolvingSpellsandAbilities	
+608.3e	behaviour	open		S608-ResolvingSpellsandAbilities	cited only in module header Resolve608
+608.3f	behaviour	proved	CopySpellLoop.copy_resolves_token		
+608.3g	behaviour	open		S608-ResolvingSpellsandAbilities	
+609.1	behaviour	open		S609-Effects	
+609.2	behaviour	open		S609-Effects	cited only in module header TieVerb
+609.3	behaviour	open		S609-Effects	cited only in module header TieVerb
+609.4	behaviour	open		S609-Effects	
+609.4a	behaviour	open		S609-Effects	
+609.4b	behaviour	open		S609-Effects	
+609.5	behaviour	open		S609-Effects	cited only in module header TieVerb
+609.6	behaviour	open		S609-Effects	
+609.7	behaviour	open		B8	
+609.7a	behaviour	open		B8	
+609.7b	behaviour	proved	GameValidStackP7.dmg_src_noreps		
+609.7c	behaviour	open		B8	
+610.1	behaviour	open		S610-OneShotEffects	
+610.2	behaviour	open		S610-OneShotEffects	
+610.3	behaviour	restated	KwTokenLoop.tokAttachE	S610-OneShotEffects	cited only on a definition, no behaviour theorem
+610.3a	behaviour	restated	UntilEffect.tooLate	S610-OneShotEffects	cited only on a definition, no behaviour theorem
+610.3b	behaviour	open		S610-OneShotEffects	
+610.3c	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
+610.3d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
+610.4	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
+610.4a	behaviour	proved	UntilEffect.untap_step_keeps_out		
+610.4b	behaviour	restated	UntilEffect.phaseOutIf	S610-OneShotEffects	cited only on a definition, no behaviour theorem
+610.4c	behaviour	open		S610-OneShotEffects	
+610.4d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect
+610.5	behaviour	open		S610-OneShotEffects	
+611.1	behaviour	open		S611-ContinuousEffects	
+611.2	behaviour	restated	CardTypesP3.animate_creature	S611-ContinuousEffects	secondary rule on a theorem citing 2 rules
+611.2a	behaviour	proved	Assimilate.cleanup_keeps_assim		
+611.2b	behaviour	proved	Assimilate.while_ends		
+611.2c	behaviour	open		S611-ContinuousEffects	cited only in module header KwParams
+611.2d	behaviour	restated	ResolveInfo.look_fixed	S611-ContinuousEffects	secondary rule on a theorem citing 2 rules
+611.2e	behaviour	open		S611-ContinuousEffects	cited only in module header TieVerb
+611.2f	behaviour	open		S611-ContinuousEffects	
+611.3	behaviour	restated	ShieldLife.alive	S611-ContinuousEffects	cited only on a definition, no behaviour theorem
+611.3a	behaviour	proved	CDAGame.cdaZ_only_self		
+611.3b	behaviour	proved	StaticWhile.static_from_bf		
+611.3c	behaviour	open		S611-ContinuousEffects	
+611.3d	behaviour	open		S611-ContinuousEffects	
+612.1	behaviour	open		S612-TextChangingEffects	cited only in module header TextRoles
+612.2	behaviour	proved	TextChange.change_other_use		
+612.2a	behaviour	open		S612-TextChangingEffects	cited only in module header TextChange
+612.3	behaviour	restated	TextChange.change_granted	S612-TextChangingEffects	proof just unfolds a definition
+612.4	behaviour	restated	TextChange.Txt	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.5	behaviour	proved	TextChange.exchange_keeps		
+612.6	behaviour	restated	TextChange.fullText	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.7	behaviour	open		S612-TextChangingEffects	
+612.8	behaviour	restated	TextChange.setName	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.9	behaviour	restated	TextChange.addName	S612-TextChangingEffects	cited only on a definition, no behaviour theorem
+612.10	behaviour	proved	TextChange.change_splice		
+613.1	behaviour	proved	Layers.order_sorted		
+613.1a	behaviour	proved	CopyVal.copy_then_layers		
+613.1b	behaviour	proved	Assimilate.ctlO_ctrl		
+613.1c	behaviour	proved	TransformLoop.txt_seq		
+613.1d	behaviour	proved	FaceDownTypes.fd_ty_effects		
+613.1e	behaviour	proved	KwColour.becomes_latest		
+613.1f	behaviour	proved	CastGate.lost_cant_activate		
+613.1g	behaviour	proved	Cov613.l7_after		
+613.2	behaviour	open		S613-InteractionofContinuousEffects	cited only in module header TransformLoop
+613.2a	behaviour	open		S613-InteractionofContinuousEffects	cited only in module header EtbHypo
+613.2b	behaviour	proved	FaceDownLayers.fd_set_wins		
+613.2c	behaviour	open		B4	
+613.3	behaviour	open		S613-InteractionofContinuousEffects	cited only in module header Devoid
+613.4	behaviour	proved	PTDepend.ptD_idem		
+613.4a	behaviour	proved	CDAGame.set_beats_cda		
+613.4b	behaviour	proved	FaceDownTransformPT.dt_set_wins		
+613.4c	behaviour	restated	CDAGame.cda_value	S613-InteractionofContinuousEffects	secondary rule on a theorem citing 3 rules
+613.4d	behaviour	proved	Cov613.switch_after_mod		
+613.5	behaviour	proved	LayersAlways.laid_after_window		
+613.6	behaviour	proved	PTLock.locked_first		
+613.7	behaviour	proved	Assimilate.later_control_wins		
+613.7a	behaviour	proved	GameStatic.static_ts		
+613.7b	behaviour	proved	CovR95c.new_control_effect_latest		
+613.7c	behaviour	proved	GameAbil.counter_after_loss		
+613.7d	behaviour	restated	SBAP1.Perm	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
+613.7e	behaviour	restated	FaceUpLoop.upG_ts	S613-InteractionofContinuousEffects	secondary rule on a theorem citing 2 rules
+613.7f	behaviour	proved	FaceUpLoop.upG_ts		
+613.7g	behaviour	proved	DayNightFace.dnTf_ts		
+613.7h	behaviour	open		B3	
+613.7i	behaviour	open		B3	
+613.7j	behaviour	open		B3	
+613.7k	behaviour	open		B6	
+613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
+613.7n	behaviour	open		S613-InteractionofContinuousEffects	
+613.8	behaviour	proved	Depend.sched_result		
+613.8a	behaviour	restated	PTDepend.anyDep	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
+613.8b	behaviour	proved	Depend.better_ready		
+613.8c	behaviour	restated	Depend.sched	S613-InteractionofContinuousEffects	cited only on a definition, no behaviour theorem
+613.9	behaviour	proved	Cov613.later_overrides		
+613.10	behaviour	open		S613-InteractionofContinuousEffects	cited only in module header EtbHypo
+613.11	behaviour	open		S613-InteractionofContinuousEffects	
+614.1	behaviour	proved	DmgLoop.rd_none		
+614.1a	behaviour	proved	GameMoveR.moveR_result		
+614.1b	behaviour	restated	SkipStep.skipped_nothing	S614-ReplacementEffects	secondary rule on a theorem citing 3 rules
+614.1c	behaviour	proved	EntryAll.create_plain		
+614.1d	behaviour	restated	EntersAsPart.one_event	S614-ReplacementEffects	secondary rule on a theorem citing 3 rules
+614.1e	behaviour	open		S614-ReplacementEffects	
+614.2	behaviour	restated	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	secondary rule on a theorem citing 2 rules
+614.3	behaviour	open		S614-ReplacementEffects	
+614.4	behaviour	proved	NoBackInTime.primRD_prefix		
+614.5	behaviour	proved	Replace.replaceF_sublist		
+614.6	behaviour	proved	DestroyLoop.sba_replaced_kept		
+614.7	behaviour	proved	DmgLoop.primD_null		
+614.7a	behaviour	restated	DmgLoop.nullP	S614-ReplacementEffects	cited only on a definition, no behaviour theorem
+614.8	behaviour	open		B8	
+614.9	behaviour	open		B8	cited only in module header Redirect
+614.10	behaviour	proved	DmgLoop.rd_prevented		
+614.10a	behaviour	proved	SkipStep.skipped_nothing		
+614.10b	behaviour	open		B8	
+614.11	behaviour	restated	DrawReplace.replaced	B8	secondary rule on a theorem citing 3 rules
+614.11a	behaviour	open		B8	
+614.11b	behaviour	open		B8	
+614.12	behaviour	proved	EntersLoop.toBf_enters		
+614.12a	behaviour	open		B8	
+614.12b	behaviour	open		B8	
+614.12c	behaviour	open		B8	
+614.13	behaviour	open		B8	
+614.13a	behaviour	open		B8	
+614.13b	behaviour	open		B8	
+614.14	behaviour	open		B8	
+614.15	behaviour	restated	CantBeatsReplace.Repl	B8	cited only on a definition, no behaviour theorem
+614.16	behaviour	open		B8	
+614.17	behaviour	open		B8	
+614.17a	behaviour	restated	NoBackInTime.past_fixed	B8	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+614.17b	behaviour	open		B8	
+614.17c	behaviour	open		B8	cited only in module header CantBeatsReplace
+614.17d	behaviour	open		B8	
+615.1	behaviour	open		B8	
+615.1a	behaviour	open		B8	cited only in module header ShieldMatch
+615.2	behaviour	open		B8	
+615.3	behaviour	open		B8	
+615.4	behaviour	restated	NoBackInTime.primRD_prefix	B8	secondary rule on a theorem citing 2 rules
+615.5	behaviour	open		B8	cited only in module header PrevExtra
+615.6	behaviour	restated	DmgLoop.rd_shield_inert	B8	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+615.7	behaviour	open		B8	cited only in module header ShieldMerge
+615.8	behaviour	open		B8	cited only in module header ShieldLife
+615.9	behaviour	restated	Redirect.gated	B8	cited only on a definition, no behaviour theorem
+615.10	behaviour	open		B8	cited only in module header ShieldLife
+615.11	behaviour	open		B8	
+615.12	behaviour	proved	CounterGuard.shield_unpreventable		
+615.12a	behaviour	proved	PrevExtra.extras_once		
+615.13	behaviour	open		B8	
+616.1	behaviour	proved	Refinement.r86_refines		
+616.1a	behaviour	proved	Replace.cands_lowest		
+616.1b	behaviour	open		B8	
+616.1c	behaviour	open		B8	
+616.1d	behaviour	open		B8	
+616.1e	behaviour	proved	Cov616.any_same_tier		
+616.1f	behaviour	proved	Cov616.repeat_step		
+616.1g	behaviour	open		B8	
+616.2	behaviour	proved	Cov616.becomes_applicable		
+700.1	behaviour	open		S700-General	cited only in module header Events
+700.2	behaviour	restated	KwAddLoop.spree_run	S700-General	secondary rule on a theorem citing 2 rules
+700.2a	behaviour	open		S700-General	
+700.2b	behaviour	open		S700-General	
+700.2c	behaviour	open		S700-General	
+700.2d	behaviour	restated	Pawprint.legal	S700-General	cited only on a definition, no behaviour theorem
+700.2e	behaviour	open		S700-General	cited only in module header DevotionSnap
+700.2f	behaviour	open		B10	
+700.2g	behaviour	open		B4	
+700.2h	behaviour	open		S700-General	
+700.2i	behaviour	proved	Pawprint.worth_append		
+700.3	behaviour	open		S700-General	
+700.3a	behaviour	open		S700-General	
+700.3b	behaviour	open		S700-General	
+700.3c	behaviour	open		S700-General	
+700.3d	behaviour	open		S700-General	
+700.4	behaviour	open		S700-General	
+700.5	behaviour	open		S700-General	
+700.5a	behaviour	open		S700-General	cited only in module header DevotionSnap
+700.6	behaviour	open		S700-General	
+700.7	behaviour	open		S700-General	cited only in module header DevotionSnap
+700.8	behaviour	open		S700-General	
+700.8a	behaviour	open		S700-General	
+700.8b	behaviour	open		S700-General	cited only in module header PartyMatch
+700.8c	behaviour	open		S700-General	
+700.8d	behaviour	open		S700-General	
+700.9	behaviour	open		S700-General	
+700.10	behaviour	open		S700-General	cited only in module header TurnLog
+700.11	behaviour	open		S700-General	
+700.12	behaviour	open		S700-General	
+700.12a	behaviour	open		S700-General	
+700.13	behaviour	open		S700-General	cited only in module header CrimeOnce
+700.14	behaviour	open		S700-General	
+700.15	behaviour	open		S700-General	
+700.16	behaviour	open		S700-General	
+700.17	behaviour	open		S700-General	
+701.1	behaviour	open		BA/701.1-	
+701.2	heading	open			
+701.2a	behaviour	open		BA/701.2-Activate	
+701.3	heading	restated	Events.Event		cited only on a definition, no behaviour theorem
+701.3a	behaviour	proved	GameAttach.attach_does		
+701.3b	behaviour	proved	KwTokenLoop.tokAttach_cases		
+701.3c	behaviour	proved	GameEquip.attach_new_ts		
+701.3d	behaviour	open		BA/701.3-Attach	
+701.4	heading	open			cited only in module header Behold
+701.4a	behaviour	proved	Behold.not_others		
+701.4b	behaviour	proved	Behold.none_quality		
+701.5	heading	open			
+701.5a	behaviour	open		BA/701.5-Cast	
+701.5b	behaviour	open		BA/701.5-Cast	
+701.6	heading	restated	GameValidStackP3.effC		cited only on a definition, no behaviour theorem
+701.6a	behaviour	proved	CounterLoop.counter_card_event		
+701.6b	behaviour	restated	CounterLoop.counterCS	BA/701.6-Counter	cited only on a definition, no behaviour theorem
+701.7	heading	open			
+701.7a	behaviour	restated	EntryAll.create_enters	BA/701.7-Create	secondary rule on a theorem citing 3 rules (statement has 5 conjuncts, may split)
+701.7b	behaviour	open		BA/701.7-Create	cited only in module header TokenDoubleDiscard
+701.7c	none	open			
+701.8	heading	open			cited only in module header GameMoveR
+701.8a	behaviour	proved	DestroyLoop.destroy_gone		
+701.8b	behaviour	open		BA/701.8-Destroy	
+701.8c	behaviour	open		BA/701.8-Destroy	cited only in module header Regen
+701.9	heading	proved	WardCost.part_discard		
+701.9a	behaviour	proved	KwHandAct.disc_event		
+701.9b	behaviour	open		BA/701.9-Discard	
+701.9c	behaviour	open		BA/701.9-Discard	cited only in module header TokenDoubleDiscard
+701.10	heading	open			cited only in module header Double
+701.10a	behaviour	open		BA/701.10-Double	
+701.10b	behaviour	open		BA/701.10-Double	cited only in module header TokenDoubleDiscard
+701.10c	behaviour	proved	Double.double_neg		
+701.10d	behaviour	open		BA/701.10-Double	cited only in module header Double
+701.10e	behaviour	open		BA/701.10-Double	cited only in module header Double
+701.10f	behaviour	open		BA/701.10-Double	cited only in module header Double
+701.10g	behaviour	open		BA/701.10-Double	
+701.11	heading	proved	Double.triple_double		
+701.11a	behaviour	open		BA/701.11-Triple	
+701.11b	behaviour	open		BA/701.11-Triple	
+701.11c	behaviour	open		BA/701.11-Triple	
+701.12	heading	open			cited only in module header Exchange
+701.12a	behaviour	open		BA/701.12-Exchange	cited only in module header ExchangeFight
+701.12b	behaviour	proved	Exchange.swap_same		
+701.12c	behaviour	restated	Exchange.lifeDelta	BA/701.12-Exchange	cited only on a definition, no behaviour theorem
+701.12d	behaviour	open		BA/701.12-Exchange	
+701.12e	behaviour	open		BA/701.12-Exchange	
+701.12f	behaviour	open		BA/701.12-Exchange	
+701.12g	behaviour	open		BA/701.12-Exchange	
+701.12h	behaviour	open		BA/701.12-Exchange	
+701.13	heading	open			cited only in module header GameMoveR
+701.13a	behaviour	open		BA/701.13-Exile	cited only in module header GameMove
+701.14	heading	open			cited only in module header FightG
+701.14a	behaviour	open		BA/701.14-Fight	cited only in module header Fight
+701.14b	behaviour	proved	FightG.fightG_gone		
+701.14c	behaviour	proved	Fight.fight_self		
+701.14d	behaviour	proved	Cov701a.fight_not_combat		
+701.15	heading	open			cited only in module header GoadRegen
+701.15a	behaviour	proved	CovR91.goad_sets		
+701.15b	behaviour	proved	CovR94.goad_in_reqs		
+701.15c	behaviour	proved	CovR91.goad_multi		
+701.15d	behaviour	proved	CovR94.goad_again_same		
+701.16	heading	proved	CovR93.investigate_n		
+701.16a	behaviour	proved	Investigate.investigate_run		
+701.17	heading	open			cited only in module header Rad
+701.17a	behaviour	restated	LibOps.mill	BA/701.17-Mill	cited only on a definition, no behaviour theorem
+701.17b	behaviour	proved	GameCards.mill_no_loss		
+701.17c	behaviour	open		BA/701.17-Mill	
+701.17d	behaviour	open		BA/701.17-Mill	cited only in module header GoadRegen
+701.18	heading	open			cited only in module header CovR92
+701.18a	behaviour	proved	CovR92.may_play_iff		
+701.18b	behaviour	proved	CovR92.play_card		
+701.18c	behaviour	open		BA/701.18-Play	
+701.18d	none	open			
+701.18e	none	open			
+701.19	heading	restated	Regen.destroy		cited only on a definition, no behaviour theorem
+701.19a	behaviour	open		BA/701.19-Regenerate	cited only in module header RegenSBA
+701.19b	behaviour	restated	Regen.St	BA/701.19-Regenerate	cited only on a definition, no behaviour theorem
+701.19c	behaviour	open		BA/701.19-Regenerate	cited only in module header Regen
+701.20	heading	proved	CovR93.reveal_shows		
+701.20a	behaviour	open		BA/701.20-Reveal	cited only in module header RevealSearch
+701.20b	behaviour	proved	CovR93.reveal_stays		
+701.20c	behaviour	proved	CovR93.reveal_again		
+701.20d	behaviour	restated	Game.Game	BA/701.20-Reveal	cited only on a definition, no behaviour theorem
+701.20e	behaviour	proved	CovR93.look_shows		
+701.21	heading	restated	GameValidP3.WPart		cited only on a definition, no behaviour theorem
+701.21a	behaviour	proved	CastSacCost.xsCast_go		
+701.22	heading	open			cited only in module header LibOps
+701.22a	behaviour	open		BA/701.22-Scry	cited only in module header LibOps
+701.22b	behaviour	proved	LibOps.look_zero		
+701.22c	behaviour	open		BA/701.22-Scry	
+701.22d	behaviour	open		BA/701.22-Scry	
+701.23	heading	restated	LibOps.searchOK		cited only on a definition, no behaviour theorem
+701.23a	behaviour	proved	KwSearchLoop.search_found		
+701.23b	behaviour	proved	KwSearchLoop.search_fail		
+701.23c	behaviour	open		BA/701.23-Search	cited only in module header Undef
+701.23d	behaviour	open		BA/701.23-Search	
+701.23e	behaviour	open		BA/701.23-Search	
+701.23f	behaviour	open		BA/701.23-Search	cited only in module header SearchShuffle
+701.23g	behaviour	open		BA/701.23-Search	
+701.23h	behaviour	open		BA/701.23-Search	cited only in module header SearchShuffle
+701.23i	behaviour	open		BA/701.23-Search	
+701.23j	behaviour	open		BA/701.23-Search	
+701.24	heading	restated	Pregame.shuffle		cited only on a definition, no behaviour theorem
+701.24a	behaviour	proved	KwSearchLoop.shuffle_perm		
+701.24b	behaviour	open		BA/701.24-Shuffle	cited only in module header SearchShuffle
+701.24c	behaviour	open		BA/701.24-Shuffle	cited only in module header ShuffleDfc
+701.24d	behaviour	open		BA/701.24-Shuffle	
+701.24e	behaviour	open		BA/701.24-Shuffle	
+701.24f	behaviour	open		BA/701.24-Shuffle	
+701.24g	behaviour	open		BA/701.24-Shuffle	
+701.25	heading	open			cited only in module header LibOps
+701.25a	behaviour	open		BA/701.25-Surveil	cited only in module header LibOps
+701.25b	behaviour	open		BA/701.25-Surveil	
+701.25c	behaviour	open		BA/701.25-Surveil	
+701.25d	behaviour	open		BA/701.25-Surveil	
+701.26	heading	proved	GameValidP2.setTap_valid		
+701.26a	behaviour	proved	GameTap.tap_same		
+701.26b	behaviour	proved	CounterGuard.untapped_keeps_counters		
+701.27	heading	proved	Faces.flip_flip		
+701.27a	behaviour	proved	Transform.turnOver_up		
+701.27b	behaviour	proved	Transform.evOf_not_face		
+701.27c	behaviour	proved	Transform.turnOver_id		
+701.27d	behaviour	proved	Transform.turnOver_not_dfc		
+701.27e	behaviour	proved	Transform.turnOver_instant		
+701.27f	behaviour	restated	TransformLoop.tr_objs	BA/701.27-Transform	secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+701.27g	behaviour	proved	Transform.guarded_ignored		
+701.27h	behaviour	proved	TransformCan.becomes_transformed		
+701.27i	behaviour	open		B1	
+701.27j	behaviour	restated	Transform.enterTransformed	BA/701.27-Transform	cited only on a definition, no behaviour theorem
+701.28	heading	restated	Faces.flip_flip		secondary rule on a theorem citing 2 rules
+701.28a	behaviour	proved	Transform.convert_after_transform		
+701.28b	behaviour	restated	Transform.evOf_not_face	BA/701.28-Convert	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+701.28c	behaviour	restated	TransformLoop.tr_cant	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
+701.28d	behaviour	restated	TransformCan.not_dfc	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
+701.28e	behaviour	restated	TransformCan.to_instant	BA/701.28-Convert	secondary rule on a theorem citing 2 rules
+701.28f	behaviour	restated	Transform.guarded	BA/701.28-Convert	cited only on a definition, no behaviour theorem
+701.28g	behaviour	proved	Transform.turnOver_noTr		
+701.28h	behaviour	restated	Transform.enterTransformed	BA/701.28-Convert	cited only on a definition, no behaviour theorem
+701.29	heading	open			cited only in module header LibOps
+701.29a	behaviour	open		BA/701.29-Fateseal	cited only in module header LibOps
+701.30	heading	open			cited only in module header Clash
+701.30a	behaviour	open		BA/701.30-Clash	
+701.30b	behaviour	open		BA/701.30-Clash	
+701.30c	behaviour	open		BA/701.30-Clash	cited only in module header Clash
+701.30d	behaviour	open		BA/701.30-Clash	cited only in module header ClashScheme
+701.31	heading	open			
+701.31a	behaviour	open		B3	
+701.31b	behaviour	proved	CommandDecks.walk_count		
+701.31c	behaviour	open		B3	
+701.31d	behaviour	open		B3	
+701.32	heading	open			
+701.32a	behaviour	open		B3	
+701.32b	behaviour	open		B3	cited only in module header ClashScheme
+701.32c	behaviour	open		B3	
+701.33	heading	open			cited only in module header AbandonScheme
+701.33a	behaviour	proved	AbandonScheme.abandon_needs_ongoing		
+701.33b	behaviour	proved	AbandonScheme.abandon_bottom		
+701.34	heading	open			cited only in module header Prolif
+701.34a	behaviour	open		BA/701.34-Proliferate	cited only in module header Prolif
+701.34b	behaviour	open		BA/701.34-Proliferate	cited only in module header MonstrousVote
+701.35	heading	open			cited only in module header Populate
+701.35a	behaviour	restated	Populate.canAct	BA/701.35-Detain	cited only on a definition, no behaviour theorem
+701.36	heading	open			cited only in module header PopulateLoop
+701.36a	behaviour	proved	PopulateLoop.populate_run		
+701.36b	behaviour	proved	PopulateLoop.populate_none		
+701.37	heading	open			cited only in module header CtrActs
+701.37a	behaviour	restated	Designations.monstrosity	BA/701.37-Monstrosity	cited only on a definition, no behaviour theorem
+701.37b	behaviour	restated	SBAP2.Desig.grants	BA/701.37-Monstrosity	cited only on a definition, no behaviour theorem
+701.37c	behaviour	open		BA/701.37-Monstrosity	cited only in module header MonstrousVote
+701.38	heading	open			cited only in module header Vote
+701.38a	behaviour	open		BA/701.38-Vote	cited only in module header Vote
+701.38b	behaviour	open		BA/701.38-Vote	
+701.38c	behaviour	open		BA/701.38-Vote	cited only in module header MonstrousVote
+701.38d	behaviour	restated	Vote.ballot	BA/701.38-Vote	cited only on a definition, no behaviour theorem
+701.39	heading	open			cited only in module header CtrActs
+701.39a	behaviour	open		BA/701.39-Bolster	cited only in module header CtrActs
+701.40	heading	open			cited only in module header FaceDown
+701.40a	behaviour	proved	KwIncubate.manifest_down		
+701.40b	behaviour	restated	GameValidP3.Rules	BA/701.40-Manifest	cited only on a definition, no behaviour theorem
+701.40c	behaviour	open		BA/701.40-Manifest	
+701.40d	behaviour	open		BA/701.40-Manifest	
+701.40e	behaviour	restated	KwIncubate.manyE	BA/701.40-Manifest	cited only on a definition, no behaviour theorem
+701.40f	behaviour	proved	KwIncubate.downOnto_blocked		
+701.40g	behaviour	open		BA/701.40-Manifest	cited only in module header Manifest
+701.40h	behaviour	open		BA/701.40-Manifest	
+701.41	heading	open			cited only in module header KwActCounters
+701.41a	behaviour	proved	KwActCounters.plus_one		
+701.42	heading	open			cited only in module header Meld
+701.42a	behaviour	open		BA/701.42-Meld	
+701.42b	behaviour	open		BA/701.42-Meld	cited only in module header Meld
+701.42c	behaviour	open		BA/701.42-Meld	cited only in module header Meld
+701.43	heading	restated	Exert.untap		cited only on a definition, no behaviour theorem
+701.43a	behaviour	open		BA/701.43-Exert	cited only in module header Exert
+701.43b	behaviour	proved	Exert.twice_same_expiry		
+701.43c	behaviour	open		BA/701.43-Exert	cited only in module header Exert
+701.43d	behaviour	open		BA/701.43-Exert	
+701.44	heading	open			cited only in module header Explore
+701.44a	behaviour	open		BA/701.44-Explore	cited only in module header Explore
+701.44b	behaviour	open		BA/701.44-Explore	
+701.44c	behaviour	open		BA/701.44-Explore	
+701.44d	behaviour	open		BA/701.44-Explore	cited only in module header ExploreQueue
+701.45	heading	open			
+701.45a	behaviour	open		BA/701.45-Assemble	
+701.46	heading	open			cited only in module header CtrActs
+701.46a	behaviour	open		BA/701.46-Adapt	cited only in module header CtrActs
+701.47	heading	open			cited only in module header Amass
+701.47a	behaviour	open		BA/701.47-Amass	cited only in module header Amass
+701.47b	behaviour	open		BA/701.47-Amass	
+701.47c	behaviour	open		BA/701.47-Amass	cited only in module header AmassRing
+701.47d	none	open			
+701.48	heading	open			
+701.48a	behaviour	restated	GameValidP2.EffI	BA/701.48-Learn	cited only on a definition, no behaviour theorem
+701.49	heading	open			cited only in module header Venture
+701.49a	behaviour	open		BA/701.49-VentureintotheDungeon	
+701.49b	behaviour	open		BA/701.49-VentureintotheDungeon	
+701.49c	behaviour	open		BA/701.49-VentureintotheDungeon	
+701.49d	behaviour	open		BA/701.49-VentureintotheDungeon	
+701.50	heading	open			cited only in module header KwConnive
+701.50a	behaviour	proved	KwConnive.connive_nonland		
+701.50b	behaviour	proved	KwConnive.connive_gone		
+701.50c	behaviour	open		BA/701.50-Connive	
+701.50d	behaviour	restated	KwConnive.conniveN	BA/701.50-Connive	cited only on a definition, no behaviour theorem
+701.50e	behaviour	restated	KwConnive.connive_zero	BA/701.50-Connive	proof just unfolds a definition
+701.50f	behaviour	open		BA/701.50-Connive	
+701.51	heading	open			
+701.51a	behaviour	open		B6	
+701.51b	behaviour	open		B6	
+701.51c	behaviour	open		B6	
+701.52	heading	open			cited only in module header KwVisitLoop
+701.52a	behaviour	proved	KwVisitLoop.visited_iff		
+701.53	heading	open			cited only in module header KwIncubate
+701.53a	behaviour	proved	KwIncubate.incubate_token		
+701.53b	behaviour	open		BA/701.53-Incubate	cited only in module header KwIncubate
+701.54	heading	open			cited only in module header Ring
+701.54a	behaviour	open		BA/701.54-TheRingTemptsYou	
+701.54b	behaviour	restated	SBAP1.Desig	BA/701.54-TheRingTemptsYou	cited only on a definition, no behaviour theorem
+701.54c	behaviour	open		BA/701.54-TheRingTemptsYou	cited only in module header AmassRing
+701.54d	behaviour	open		BA/701.54-TheRingTemptsYou	
+701.54e	behaviour	open		BA/701.54-TheRingTemptsYou	
+701.55	heading	open			cited only in module header KwVillain
+701.55a	behaviour	proved	KwVillain.villain_a		
+701.55b	behaviour	proved	Choice.villain_any		
+701.55c	behaviour	restated	KwVillain.villainTimes	BA/701.55-FaceaVillainousChoice	cited only on a definition, no behaviour theorem
+701.55d	behaviour	proved	Choice.villain_fold		
+701.56	heading	open			cited only in module header TimeTravel
+701.56a	behaviour	open		BA/701.56-TimeTravel	
+701.57	heading	open			cited only in module header Discover
+701.57a	behaviour	proved	Discover.gdig_hit		
+701.57b	behaviour	restated	Discover.take_records	BA/701.57-Discover	proof just unfolds a definition
+701.57c	behaviour	restated	Discover.too_big_hand	BA/701.57-Discover	secondary rule on a theorem citing 2 rules
+701.58	heading	open			
+701.58a	behaviour	proved	KwIncubate.cloak_ward		
+701.58b	behaviour	open		BA/701.58-Cloak	cited only in module header UpCostLoop
+701.58c	behaviour	open		BA/701.58-Cloak	
+701.58d	behaviour	open		BA/701.58-Cloak	
+701.58e	behaviour	restated	KwIncubate.manyE	BA/701.58-Cloak	cited only on a definition, no behaviour theorem
+701.58f	behaviour	proved	KwIncubate.downOntoK_blocked		
+701.58g	behaviour	open		BA/701.58-Cloak	
+701.58h	behaviour	open		BA/701.58-Cloak	
+701.59	heading	open			cited only in module header EvidenceLoop
+701.59a	behaviour	proved	EvidenceLoop.evidence_whole		
+701.59b	behaviour	proved	EvidenceLoop.evidence_impossible		
+701.59c	behaviour	open		BA/701.59-CollectEvidence	
+701.60	heading	restated	SBAP1.Desig		cited only on a definition, no behaviour theorem
+701.60a	behaviour	proved	DesigGrants.undesig_ends		
+701.60b	behaviour	restated	Suspect.copyOf	BA/701.60-Suspect	cited only on a definition, no behaviour theorem
+701.60c	behaviour	proved	DesigGrants.suspected_menace_cantBlock		
+701.60d	behaviour	restated	Designations.undesignate	BA/701.60-Suspect	cited only on a definition, no behaviour theorem
+701.61	heading	open			cited only in module header Forage
+701.61a	behaviour	proved	ForageLoop.forage_game_impossible		
+701.62	heading	open			cited only in module header KwIncubate
+701.62a	behaviour	proved	KwIncubate.dread_down		
+701.62b	behaviour	open		BA/701.62-ManifestDread	
+701.63	heading	open			cited only in module header Forage
+701.63a	behaviour	proved	Choice.endure_gone_token		
+701.63b	behaviour	proved	Choice.endure_zero		
+701.64	heading	restated	SBAP1.Desig		cited only on a definition, no behaviour theorem
+701.64a	behaviour	restated	Designations.fresh_object_undesignated	BA/701.64-Harness	secondary rule on a theorem citing 3 rules
+701.64b	behaviour	restated	SBAP2.Desig.grants	BA/701.64-Harness	cited only on a definition, no behaviour theorem
+701.65	heading	open			cited only in module header Airbend
+701.65a	behaviour	proved	Airbend.sxoOne_grant		
+701.65b	behaviour	restated	Events.Event	BA/701.65-Airbend	cited only on a definition, no behaviour theorem
+701.66	heading	open			cited only in module header KwEarthbend
+701.66a	behaviour	proved	KwEarthbend.earth_types		
+701.66b	behaviour	open		BA/701.66-Earthbend	cited only in module header KwEarthbend
+701.67	heading	open			cited only in module header Waterbend
+701.67a	behaviour	proved	Waterbend.pay_ok		
+701.67b	behaviour	proved	Waterbend.pay_cap		
+701.67c	behaviour	restated	Waterbend.waterbends	BA/701.67-Waterbend	cited only on a definition, no behaviour theorem
+701.68	heading	open			cited only in module header KwActCounters
+701.68a	behaviour	proved	KwActCounters.blight_run		
+701.68b	behaviour	proved	KwActCounters.blight_needs_creature		
+701.68c	behaviour	proved	KwActCounters.blight_only_target		
+701.68d	behaviour	open		BA/701.68-Blight	
+701.69	heading	open			cited only in module header HealLoop
+701.69a	behaviour	proved	HealLoop.heal_damage		
+701.70	heading	open			cited only in module header KwRecruit
+701.70a	behaviour	proved	KwRecruit.recruit_nonland		
+701.71	heading	open			
+701.71a	behaviour	proved	ActLimit.prim_loy		
+701.72	heading	open			
+701.72a	behaviour	proved	Assimilate.assim_controls		
+701.72b	behaviour	open		BA/701.72-Assimilate	
+701.72c	behaviour	open		BA/701.72-Assimilate	
+702.1	behaviour	open		BK/702.1-	cited only in module header CtrKinds
+702.1a	behaviour	open		BK/702.1-	cited only in module header CostCompose
+702.1b	behaviour	proved	WardCost.paid_manaX		
+702.1c	behaviour	proved	KwLoop.granted_prot_blocks		
+702.1d	behaviour	open		BK/702.1-	
+702.2	heading	restated	SBAP1.Flag.deathtouch		cited only on a definition, no behaviour theorem
+702.2a	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwKinds
+702.2b	behaviour	proved	DmgLoop.hitR_deathtouch		
+702.2c	behaviour	proved	Combat.deathtouch_one		
+702.2d	behaviour	restated	KwKinds.srcHas	BK/702.2-Deathtouch	cited only on a definition, no behaviour theorem
+702.2e	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwKinds
+702.2f	behaviour	open		BK/702.2-Deathtouch	cited only in module header KwInstances
+702.3	heading	restated	SBAP1.Flag.defender		cited only on a definition, no behaviour theorem
+702.3a	behaviour	open		BK/702.3-Defender	cited only in module header KwKinds
+702.3b	behaviour	proved	GameAttack.eligible_no_defender		
+702.3c	behaviour	open		BK/702.3-Defender	cited only in module header KwInstances
+702.4	heading	restated	SBAP1.Flag.doubleStrike		cited only on a definition, no behaviour theorem
+702.4a	behaviour	open		BK/702.4-DoubleStrike	cited only in module header KwKinds
+702.4b	behaviour	open		BK/702.4-DoubleStrike	cited only in module header Strike
+702.4c	behaviour	open		BK/702.4-DoubleStrike	cited only in module header Strike
+702.4d	behaviour	proved	Strike.double_strike_hits		
+702.4e	behaviour	open		BK/702.4-DoubleStrike	cited only in module header KwInstances
+702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
+702.5a	behaviour	restated	CardTypesP3.enchR_host	BK/702.5-Enchant	secondary rule on a theorem citing 2 rules
+702.5b	behaviour	open		BK/702.5-Enchant	
+702.5c	behaviour	proved	KwInstancesPaid.ench_cons		
+702.5d	behaviour	open		BK/702.5-Enchant	cited only in module header KwEnchantPl
+702.6	heading	open			cited only in module header GameEquip
+702.6a	behaviour	proved	GameEquip.equip_not_opponent		
+702.6b	behaviour	open		BK/702.6-Equip	
+702.6c	behaviour	open		BK/702.6-Equip	cited only in module header EquipQuality
+702.6d	behaviour	open		BK/702.6-Equip	
+702.6e	behaviour	open		BK/702.6-Equip	
+702.7	heading	restated	SBAP1.Flag.firstStrike		cited only on a definition, no behaviour theorem
+702.7a	behaviour	open		BK/702.7-FirstStrike	cited only in module header KwKinds
+702.7b	behaviour	open		BK/702.7-FirstStrike	cited only in module header Strike
+702.7c	behaviour	proved	Strike.no_double_hit		
+702.7d	behaviour	open		BK/702.7-FirstStrike	cited only in module header KwInstances
+702.8	heading	open			cited only in module header GameKw
+702.8a	behaviour	proved	CastGate.flash_any_time		
+702.8b	behaviour	open		BK/702.8-Flash	cited only in module header KwInstances
+702.9	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.9a	behaviour	open		BK/702.9-Flying	cited only in module header KwKinds
+702.9b	behaviour	proved	Evasion.flying_blocked_by		
+702.9c	behaviour	open		BK/702.9-Flying	cited only in module header KwInstances
+702.10	heading	restated	GameAttack.eligible_not_sick		secondary rule on a theorem citing 2 rules (statement has 3 conjuncts, may split)
+702.10a	behaviour	open		BK/702.10-Haste	cited only in module header KwKinds
+702.10b	behaviour	proved	ConsistGame2.haste_allows		
+702.10c	behaviour	proved	CovR95a.haste_taps_for_mana		
+702.10d	behaviour	open		BK/702.10-Haste	cited only in module header KwInstances
+702.11	heading	proved	TargetRule.gen_pl_hex		
+702.11a	behaviour	restated	KwHexCrew.hexFrom_live	BK/702.11-Hexproof	proof just unfolds a definition
+702.11b	behaviour	proved	GameProtect.hexproof_own		
+702.11c	behaviour	proved	KwHexCrew.hex_player		
+702.11d	behaviour	restated	SBAP1.Flag.hexproof	BK/702.11-Hexproof	cited only on a definition, no behaviour theorem
+702.11e	behaviour	open		BK/702.11-Hexproof	cited only in module header HexproofFamily
+702.11f	behaviour	proved	KwHexCrew.hex_any		
+702.11g	behaviour	open		BK/702.11-Hexproof	
+702.11h	behaviour	proved	KwInstances.param_redundant		
+702.12	heading	restated	SBAP1.Flag.indestr		cited only on a definition, no behaviour theorem
+702.12a	behaviour	open		BK/702.12-Indestructible	cited only in module header KwKinds
+702.12b	behaviour	proved	DestroyLoop.destroy_indestr		
+702.12c	behaviour	open		BK/702.12-Indestructible	cited only in module header KwInstances
+702.13	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.13a	behaviour	open		BK/702.13-Intimidate	cited only in module header KwKinds
+702.13b	behaviour	open		BK/702.13-Intimidate	cited only in module header Evasion
+702.13c	behaviour	open		BK/702.13-Intimidate	cited only in module header KwInstances
+702.14	heading	restated	KwLoop.loses_all_no_evasion		secondary rule on a theorem citing 3 rules (statement has 2 conjuncts, may split)
+702.14a	behaviour	restated	Game.Qual.hits	BK/702.14-Landwalk	cited only on a definition, no behaviour theorem
+702.14b	behaviour	open		BK/702.14-Landwalk	cited only in module header KwKinds
+702.14c	behaviour	proved	Evasion.landwalk		
+702.14d	behaviour	restated	CombatKw.walkUnblockable	BK/702.14-Landwalk	cited only on a definition, no behaviour theorem
+702.14e	behaviour	restated	KwInstances.param_redundant	BK/702.14-Landwalk	secondary rule on a theorem citing 3 rules
+702.15	heading	restated	SBAP1.Flag.lifelink		cited only on a definition, no behaviour theorem
+702.15a	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
+702.15b	behaviour	restated	DmgLoop.rd_lifelink_player	BK/702.15-Lifelink	secondary rule on a theorem citing 2 rules
+702.15c	behaviour	restated	DmgResult.srcOf	BK/702.15-Lifelink	cited only on a definition, no behaviour theorem
+702.15d	behaviour	open		BK/702.15-Lifelink	cited only in module header KwKinds
+702.15e	behaviour	open		BK/702.15-Lifelink	cited only in module header WalkLifelink
+702.15f	behaviour	open		BK/702.15-Lifelink	cited only in module header KwInstances
+702.16	heading	proved	KwColour.prot_colour		
+702.16a	behaviour	proved	ProtPlayer.prot_multi		
+702.16b	behaviour	proved	GameProtect.prot_target		
+702.16c	behaviour	proved	GameProtect.prot_attach		
+702.16d	behaviour	proved	GameProtect.prot_damage		
+702.16e	behaviour	proved	Evasion.protection_block		
+702.16f	behaviour	proved	KwProtBlock.prot_unblockable		
+702.16g	behaviour	proved	KwProtBlock.prot_any		
+702.16h	behaviour	open		BK/702.16-Protection	
+702.16i	behaviour	open		BK/702.16-Protection	
+702.16j	behaviour	restated	Game.Qual.hits	BK/702.16-Protection	cited only on a definition, no behaviour theorem
+702.16k	behaviour	restated	Game.Qual.hits	BK/702.16-Protection	cited only on a definition, no behaviour theorem
+702.16m	behaviour	restated	KwInstances.param_redundant	BK/702.16-Protection	secondary rule on a theorem citing 3 rules
+702.16n	behaviour	open		BK/702.16-Protection	cited only in module header ProtQuality
+702.16p	behaviour	proved	ProtQuality.exempt_stays		
+702.17	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.17a	behaviour	open		BK/702.17-Reach	cited only in module header KwKinds
+702.17b	behaviour	open		BK/702.17-Reach	cited only in module header Evasion
+702.17c	behaviour	open		BK/702.17-Reach	cited only in module header KwInstances
+702.18	heading	proved	TargetRule.gen_pl_shroud		
+702.18a	behaviour	restated	TargetRule.legalG_no_bad	BK/702.18-Shroud	secondary rule on a theorem citing 3 rules (statement has 5 conjuncts, may split)
+702.18b	behaviour	open		BK/702.18-Shroud	cited only in module header KwInstances
+702.19	heading	restated	SBAP1.Flag.trample		cited only on a definition, no behaviour theorem
+702.19a	behaviour	open		BK/702.19-Trample	cited only in module header KwKinds
+702.19b	behaviour	proved	Combat.no_trample_no_player		
+702.19c	behaviour	proved	GameAtkTgt.entryOKX_no_trample		
+702.19d	behaviour	restated	CombatKw.trampleToPlayer	BK/702.19-Trample	cited only on a definition, no behaviour theorem
+702.19e	behaviour	open		BK/702.19-Trample	cited only in module header TrampleWardCum
+702.19f	behaviour	restated	CombatKw.pastWalker	BK/702.19-Trample	cited only on a definition, no behaviour theorem
+702.19g	behaviour	open		BK/702.19-Trample	cited only in module header KwInstances
+702.20	heading	restated	SBAP1.Flag.vigil		cited only on a definition, no behaviour theorem
+702.20a	behaviour	open		BK/702.20-Vigilance	cited only in module header KwKinds
+702.20b	behaviour	restated	CombatKw.tapsOnAttack	BK/702.20-Vigilance	cited only on a definition, no behaviour theorem
+702.20c	behaviour	open		BK/702.20-Vigilance	cited only in module header KwInstances
+702.21	heading	restated	KwColour.lost_ward_no_trigger		secondary rule on a theorem citing 2 rules
+702.21a	behaviour	proved	GameValidAllP2.ward_not_bad		
+702.21b	behaviour	open		BK/702.21-Ward	cited only in module header TrampleWardCum
+702.22	heading	restated	SBAP1.Flag.banding		cited only on a definition, no behaviour theorem
+702.22a	behaviour	open		BK/702.22-Banding	cited only in module header KwKinds
+702.22b	behaviour	open		BK/702.22-Banding	cited only in module header CombatKw
+702.22c	behaviour	proved	BandingGame.bands_ok		
+702.22d	behaviour	restated	CombatKw.bandOK	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22e	behaviour	restated	CombatKw.removeFrom	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22f	behaviour	restated	CombatKw.removeFrom	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22g	behaviour	restated	CombatKw.memberKw	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22h	behaviour	proved	BandingGame.block_whole_band		
+702.22i	behaviour	restated	CombatKw.bandBlocked	BK/702.22-Banding	cited only on a definition, no behaviour theorem
+702.22j	behaviour	open		BK/702.22-Banding	cited only in module header BandTrample
+702.22k	behaviour	open		BK/702.22-Banding	cited only in module header CombatKw
+702.22m	behaviour	open		BK/702.22-Banding	cited only in module header KwInstances
+702.23	heading	open			cited only in module header Rampage
+702.23a	behaviour	open		BK/702.23-Rampage	cited only in module header KwKinds
+702.23b	behaviour	open		BK/702.23-Rampage	cited only in module header Rampage
+702.23c	behaviour	open		BK/702.23-Rampage	cited only in module header BlockTrig
+702.24	heading	open			cited only in module header CumUp
+702.24a	behaviour	open		BK/702.24-CumulativeUpkeep	cited only in module header TrampleWardCum
+702.24b	behaviour	open		BK/702.24-CumulativeUpkeep	cited only in module header CumUp
+702.25	heading	open			cited only in module header BlockTrig
+702.25a	behaviour	open		BK/702.25-Flanking	cited only in module header KwKinds
+702.25b	behaviour	open		BK/702.25-Flanking	cited only in module header BlockTrig
+702.26	heading	restated	GameValidAllP1.phBit		cited only on a definition, no behaviour theorem
+702.26a	behaviour	proved	PhasingLoop.going_out		
+702.26b	behaviour	proved	GameCast.findCast_nph		DRIFT? (word-overlap suspect, unverified) PhasedReaders.sba_rm:text matches 702.26i
+702.26c	behaviour	proved	PhasedReaders.phaseIn_back		
+702.26d	behaviour	proved	PhasedReaders.token_stays		
+702.26e	behaviour	open		BK/702.26-Phasing	DRIFT: CovR95c.phased_out_ends_effects cites 702.26e but proves 702.26f content (for-as-long-as effect ends on phasing out); 702.26e itself (copiable/characteristic effect on phased-out permanent) unproved
+702.26f	behaviour	proved	PhaseDur.phEnd_ctl_on		DRIFT? (word-overlap suspect, unverified) PhaseDur.phEnd_ctl_on:text matches 702.26d PhaseDur.phEnd_ctl_ended:text matches 702.26d; DRIFT target: CovR95c's 702.26e citation belongs here
+702.26g	behaviour	proved	Phasing.attached_hidden		
+702.26h	behaviour	restated	PhasingLoop.going_out	BK/702.26-Phasing	secondary rule on a theorem citing 2 rules
+702.26i	behaviour	open		BK/702.26-Phasing	cited only in module header PhaseCycle
+702.26j	behaviour	proved	PhasingEvents.no_unattach_event		
+702.26k	behaviour	proved	PhaseDur.purge_owned		
+702.26m	behaviour	proved	PhasingEvents.skip_none		
+702.26n	behaviour	open		BK/702.26-Phasing	cited only in module header PhaseDur
+702.26p	behaviour	open		BK/702.26-Phasing	cited only in module header KwInstances
+702.27	heading	open			cited only in module header BuybackRun
+702.27a	behaviour	proved	BuybackRun.paid_to_hand		
+702.28	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.28a	behaviour	open		BK/702.28-Shadow	cited only in module header KwKinds
+702.28b	behaviour	proved	Evasion.shadow_matches		
+702.28c	behaviour	open		BK/702.28-Shadow	cited only in module header KwInstances
+702.29	heading	open			cited only in module header ZoneFunction
+702.29a	behaviour	proved	KwHandAct.cycle_run		
+702.29b	behaviour	open		BK/702.29-Cycling	cited only in module header PhaseCycle
+702.29c	behaviour	open		BK/702.29-Cycling	cited only in module header PhaseCycle
+702.29d	behaviour	open		BK/702.29-Cycling	
+702.29e	behaviour	open		BK/702.29-Cycling	
+702.29f	behaviour	open		BK/702.29-Cycling	cited only in module header KwRecords
+702.30	heading	open			
+702.30a	behaviour	open		BK/702.30-Echo	cited only in module header KwRecords
+702.30b	none	open			
+702.31	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.31a	behaviour	open		BK/702.31-Horsemanship	cited only in module header KwKinds
+702.31b	behaviour	open		BK/702.31-Horsemanship	cited only in module header Evasion
+702.31c	behaviour	open		BK/702.31-Horsemanship	cited only in module header KwInstances
+702.32	heading	open			cited only in module header Fading
+702.32a	behaviour	open		BK/702.32-Fading	
+702.33	heading	restated	GameValidAllP1.FC		cited only on a definition, no behaviour theorem
+702.33a	behaviour	proved	KwKicker.cost_unkicked		
+702.33b	behaviour	proved	KwKicker.kick_both		
+702.33c	behaviour	proved	CostMod.addAll_replicate_generic		
+702.33d	behaviour	restated	Game.Game	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33e	behaviour	restated	KwKicker.permKicked	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33f	behaviour	restated	CostCompose.kickedWith	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33g	behaviour	restated	CostCompose.partsDone	BK/702.33-Kicker	cited only on a definition, no behaviour theorem
+702.33h	behaviour	open		BK/702.33-Kicker	cited only in module header CostCompose
+702.34	heading	open			cited only in module header GameFlashback
+702.34a	behaviour	proved	CastFrom.castFb_general		
+702.35	heading	open			cited only in module header Madness
+702.35a	behaviour	open		BK/702.35-Madness	cited only in module header Madness
+702.35b	behaviour	open		BK/702.35-Madness	cited only in module header CostCompose
+702.35c	behaviour	open		BK/702.35-Madness	
+702.36	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.36a	behaviour	open		BK/702.36-Fear	cited only in module header KwKinds
+702.36b	behaviour	open		BK/702.36-Fear	cited only in module header Evasion
+702.36c	behaviour	open		BK/702.36-Fear	cited only in module header KwInstances
+702.37	heading	open			cited only in module header FaceDown
+702.37a	behaviour	open		BK/702.37-Morph	
+702.37b	behaviour	open		BK/702.37-Morph	
+702.37c	behaviour	proved	FaceDownCast.costFD_plain		
+702.37d	behaviour	proved	CovR95a.facedown_needs_morph		
+702.37e	behaviour	proved	FaceUpLoop.up_needs_down		
+702.37f	behaviour	open		BK/702.37-Morph	
+702.37g	behaviour	open		BK/702.37-Morph	
+702.38	heading	open			cited only in module header EntersWith
+702.38a	behaviour	open		BK/702.38-Amplify	cited only in module header KwRecords2
+702.38b	behaviour	open		BK/702.38-Amplify	cited only in module header KwInstances
+702.39	heading	open			cited only in module header Provoke
+702.39a	behaviour	open		BK/702.39-Provoke	cited only in module header KwKinds
+702.39b	behaviour	open		BK/702.39-Provoke	cited only in module header KwInstances
+702.40	heading	open			cited only in module header Storm
+702.40a	behaviour	open		BK/702.40-Storm	cited only in module header LogLkiUses
+702.40b	behaviour	open		BK/702.40-Storm	cited only in module header Storm
+702.41	heading	open			cited only in module header CostMod
+702.41a	behaviour	proved	AffinityLoop.affinity_red		
+702.41b	behaviour	proved	AffinityLoop.redC_twice		
+702.42	heading	open			
+702.42a	behaviour	restated	CostCompose.entwineModes	BK/702.42-Entwine	cited only on a definition, no behaviour theorem
+702.42b	behaviour	open		BK/702.42-Entwine	cited only in module header KwRecords2
+702.43	heading	open			cited only in module header Modular
+702.43a	behaviour	open		BK/702.43-Modular	cited only in module header LogLkiUses
+702.43b	behaviour	open		BK/702.43-Modular	cited only in module header KwInstances
+702.44	heading	open			cited only in module header EntersWith
+702.44a	behaviour	open		BK/702.44-Sunburst	cited only in module header KwRecords2
+702.44b	behaviour	open		BK/702.44-Sunburst	
+702.44c	behaviour	open		BK/702.44-Sunburst	cited only in module header EntersWith
+702.44d	behaviour	proved	KwInstancesPaid.sep_cons		
+702.45	heading	open			cited only in module header Bushido
+702.45a	behaviour	open		BK/702.45-Bushido	cited only in module header KwKinds
+702.45b	behaviour	open		BK/702.45-Bushido	cited only in module header BlockTrig
+702.46	heading	open			cited only in module header SoulshiftLoop
+702.46a	behaviour	proved	SoulshiftLoop.soulshift_waits		
+702.46b	behaviour	open		BK/702.46-Soulshift	cited only in module header SoulshiftLoop
+702.47	heading	open			
+702.47a	behaviour	open		BK/702.47-Splice	cited only in module header Splice
+702.47b	behaviour	open		BK/702.47-Splice	cited only in module header KwRecords3
+702.47c	behaviour	open		BK/702.47-Splice	cited only in module header KwRecords3
+702.47d	behaviour	open		BK/702.47-Splice	
+702.47e	behaviour	open		BK/702.47-Splice	
+702.48	heading	open			
+702.48a	behaviour	restated	CastCostVariants.reduceBy	BK/702.48-Offering	cited only on a definition, no behaviour theorem
+702.48b	behaviour	open		BK/702.48-Offering	cited only in module header CastCostVariants
+702.48c	behaviour	open		BK/702.48-Offering	cited only in module header KwRecords3
+702.49	heading	open			
+702.49a	behaviour	open		BK/702.49-Ninjutsu	cited only in module header KwKinds
+702.49b	behaviour	open		BK/702.49-Ninjutsu	
+702.49c	behaviour	open		BK/702.49-Ninjutsu	cited only in module header KwRecords3
+702.49d	behaviour	open		BK/702.49-Ninjutsu	
+702.50	heading	open			
+702.50a	behaviour	open		BK/702.50-Epic	cited only in module header KwRecords3
+702.50b	behaviour	open		BK/702.50-Epic	
+702.51	heading	restated	KwConvokeLoop.cvRed_le		secondary rule on a theorem citing 2 rules
+702.51a	behaviour	proved	KwConvokeColor.one_mana		
+702.51b	behaviour	proved	KwConvokeLoop.convoke_kept		
+702.51c	behaviour	open		BK/702.51-Convoke	cited only in module header KwConvokeLoop
+702.51d	behaviour	open		BK/702.51-Convoke	cited only in module header KwInstances
+702.52	heading	open			cited only in module header DredgeRun
+702.52a	behaviour	proved	Dredge.mills_n		
+702.52b	behaviour	proved	Dredge.short_no_dredge		
+702.53	heading	open			cited only in module header KwSearchLoop
+702.53a	behaviour	proved	KwHandAct.tm_sorcery		
+702.53b	behaviour	open		BK/702.53-Transmute	
+702.54	heading	open			cited only in module header EntersWith
+702.54a	behaviour	open		BK/702.54-Bloodthirst	cited only in module header KwRecords4
+702.54b	behaviour	open		BK/702.54-Bloodthirst	
+702.54c	behaviour	open		BK/702.54-Bloodthirst	cited only in module header KwInstancesPaid
+702.55	heading	open			cited only in module header ZoneFunction
+702.55a	behaviour	open		BK/702.55-Haunt	cited only in module header KwKinds
+702.55b	behaviour	open		BK/702.55-Haunt	cited only in module header KwRecords4
+702.55c	behaviour	open		BK/702.55-Haunt	
+702.56	heading	open			
+702.56a	behaviour	restated	CostCompose.replicateCopies	BK/702.56-Replicate	cited only on a definition, no behaviour theorem
+702.56b	behaviour	open		BK/702.56-Replicate	cited only in module header KwRecords4
+702.57	heading	open			cited only in module header Foretell
+702.57a	behaviour	open		BK/702.57-Forecast	cited only in module header KwKinds
+702.57b	behaviour	open		BK/702.57-Forecast	cited only in module header KwRecords4
+702.58	heading	open			cited only in module header Modular
+702.58a	behaviour	proved	KwGraft.loop		
+702.58b	behaviour	open		BK/702.58-Graft	cited only in module header KwInstances
+702.59	heading	open			
+702.59a	behaviour	open		BK/702.59-Recover	cited only in module header KwRecords5
+702.60	heading	open			cited only in module header KwSearchLoop
+702.60a	behaviour	proved	KwSearchLoop.revealed_iff		
+702.60b	behaviour	open		BK/702.60-Ripple	cited only in module header KwSearchLoop
+702.61	heading	open			cited only in module header SplitSecond
+702.61a	behaviour	open		BK/702.61-SplitSecond	cited only in module header SplitSecond
+702.61b	behaviour	open		BK/702.61-SplitSecond	
+702.61c	behaviour	open		BK/702.61-SplitSecond	cited only in module header KwInstances
+702.62	heading	proved	TimeTravel.to_zero		
+702.62a	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
+702.62b	behaviour	restated	KwStatus.suspended	BK/702.62-Suspend	cited only on a definition, no behaviour theorem
+702.62c	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend
+702.62d	behaviour	open		BK/702.62-Suspend	cited only in module header CostCompose
+702.63	heading	open			cited only in module header Fading
+702.63a	behaviour	proved	KwVanishing.loop		
+702.63b	behaviour	open		BK/702.63-Vanishing	
+702.63c	behaviour	open		BK/702.63-Vanishing	cited only in module header KwInstances
+702.64	heading	open			
+702.64a	behaviour	open		BK/702.64-Absorb	cited only in module header KwKinds
+702.64b	behaviour	open		BK/702.64-Absorb	cited only in module header KwRecords5
+702.64c	behaviour	open		BK/702.64-Absorb	cited only in module header KwInstancesPaid
+702.65	heading	open			
+702.65a	behaviour	open		BK/702.65-AuraSwap	cited only in module header KwKinds
+702.65b	behaviour	open		BK/702.65-AuraSwap	cited only in module header KwRecords5
+702.66	heading	open			cited only in module header PaySub
+702.66a	behaviour	proved	CastSacCost.delve_le		
+702.66b	behaviour	open		BK/702.66-Delve	cited only in module header KwRecords6
+702.66c	behaviour	open		BK/702.66-Delve	cited only in module header KwInstances
+702.67	heading	open			cited only in module header FortifyLoop
+702.67a	behaviour	proved	FortifyLoop.resolve_attaches		
+702.67b	behaviour	open		BK/702.67-Fortify	cited only in module header FortifyLoop
+702.67c	behaviour	proved	KwInstancesPaid.fort_cons		
+702.68	heading	open			cited only in module header Unleash
+702.68a	behaviour	open		BK/702.68-Frenzy	cited only in module header KwKinds
+702.68b	behaviour	open		BK/702.68-Frenzy	cited only in module header KwInstances
+702.69	heading	open			cited only in module header Storm
+702.69a	behaviour	open		BK/702.69-Gravestorm	cited only in module header KwRecords6
+702.69b	behaviour	open		BK/702.69-Gravestorm	cited only in module header KwInstances
+702.70	heading	restated	GameEff.Prim		cited only on a definition, no behaviour theorem
+702.70a	behaviour	restated	Poisonous.poisonPat	BK/702.70-Poisonous	cited only on a definition, no behaviour theorem
+702.70b	behaviour	proved	Poisonous.poisonous_instances		
+702.71	heading	open			cited only in module header KwSearchLoop
+702.71a	behaviour	proved	KwSearchLoop.tf_found		
+702.72	heading	open			cited only in module header Champion
+702.72a	behaviour	open		BK/702.72-Champion	cited only in module header KwRecords6
+702.72b	behaviour	open		BK/702.72-Champion	
+702.72c	behaviour	open		BK/702.72-Champion	cited only in module header KwActs
+702.73	heading	open			cited only in module header Devoid
+702.73a	behaviour	open		BK/702.73-Changeling	cited only in module header ZoneFunction
+702.74	heading	open			cited only in module header Temp
+702.74a	behaviour	open		BK/702.74-Evoke	cited only in module header CostCompose
+702.75	heading	open			cited only in module header Hideaway
+702.75a	behaviour	open		BK/702.75-Hideaway	cited only in module header KwRecords6
+702.75b	none	open			
+702.76	heading	open			
+702.76a	behaviour	open		BK/702.76-Prowl	cited only in module header KwRecords7
+702.77	heading	open			cited only in module header KwCtrLoop
+702.77a	behaviour	proved	KwCtrLoop.reinforce_run		
+702.77b	behaviour	open		BK/702.77-Reinforce	
+702.78	heading	open			
+702.78a	behaviour	restated	KwRequested.conspireOK	BK/702.78-Conspire	cited only on a definition, no behaviour theorem
+702.78b	behaviour	open		BK/702.78-Conspire	cited only in module header KwInstancesPaid
+702.79	heading	open			cited only in module header Undying
+702.79a	behaviour	open		BK/702.79-Persist	cited only in module header KwRecords7
+702.80	heading	restated	DmgLoop.hurtR_wither		secondary rule on a theorem citing 3 rules
+702.80a	behaviour	open		BK/702.80-Wither	cited only in module header KwRecords7
+702.80b	behaviour	open		BK/702.80-Wither	cited only in module header KwKinds
+702.80c	behaviour	open		BK/702.80-Wither	cited only in module header KwKinds
+702.80d	behaviour	open		BK/702.80-Wither	cited only in module header KwInstances
+702.81	heading	open			cited only in module header CastKw
+702.81a	behaviour	restated	KwGraveCast.mana_cost_from_gy	BK/702.81-Retrace	secondary rule on a theorem citing 2 rules
+702.82	heading	open			cited only in module header EntersWith
+702.82a	behaviour	restated	CastCostVariants.devourCounters	BK/702.82-Devour	cited only on a definition, no behaviour theorem
+702.82b	behaviour	open		BK/702.82-Devour	cited only in module header KwRecords7
+702.82c	behaviour	restated	CastCostVariants.devourOK	BK/702.82-Devour	cited only on a definition, no behaviour theorem
+702.83	heading	open			cited only in module header ExaltedGame
+702.83a	behaviour	open		BK/702.83-Exalted	cited only in module header KwKinds
+702.83b	behaviour	open		BK/702.83-Exalted	cited only in module header Keywords
+702.84	heading	open			cited only in module header Temp
+702.84a	behaviour	open		BK/702.84-Unearth	cited only in module header KwRecords7
+702.85	heading	restated	SBAP1.Flag.cascade		cited only on a definition, no behaviour theorem
+702.85a	behaviour	proved	Cascade.casc_not_from_stack		
+702.85b	behaviour	proved	Cascade.casc_each		
+702.85c	behaviour	proved	Cascade.casc_too_big		
+702.86	heading	open			cited only in module header AtkTrig
+702.86a	behaviour	open		BK/702.86-Annihilator	cited only in module header KwRecords8
+702.86b	behaviour	open		BK/702.86-Annihilator	cited only in module header KwInstances
+702.87	heading	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
+702.87a	behaviour	proved	CtrKinds.levelUp		
+702.87b	behaviour	open		BK/702.87-LevelUp	
+702.87c	behaviour	open		BK/702.87-LevelUp	
+702.88	heading	open			cited only in module header Rebound
+702.88a	behaviour	open		BK/702.88-Rebound	cited only in module header KwRecords8
+702.88b	behaviour	open		BK/702.88-Rebound	cited only in module header CostCompose
+702.88c	behaviour	open		BK/702.88-Rebound	cited only in module header KwInstances
+702.89	heading	open			
+702.89a	behaviour	open		BK/702.89-UmbraArmor	cited only in module header UmbraRegen
+702.89b	none	open			
+702.90	heading	restated	SBAP1.Flag.infect		cited only on a definition, no behaviour theorem
+702.90a	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
+702.90b	behaviour	restated	DmgLoop.rd_infect_player	BK/702.90-Infect	secondary rule on a theorem citing 2 rules
+702.90c	behaviour	restated	DmgLoop.hurtR_wither	BK/702.90-Infect	secondary rule on a theorem citing 3 rules
+702.90d	behaviour	restated	DmgResult.srcOf	BK/702.90-Infect	cited only on a definition, no behaviour theorem
+702.90e	behaviour	open		BK/702.90-Infect	cited only in module header KwKinds
+702.90f	behaviour	open		BK/702.90-Infect	cited only in module header KwInstances
+702.91	heading	open			cited only in module header AtkTrig
+702.91a	behaviour	open		BK/702.91-BattleCry	cited only in module header KwKinds
+702.91b	behaviour	open		BK/702.91-BattleCry	cited only in module header KwInstances
+702.92	heading	open			cited only in module header Reconfig
+702.92a	behaviour	open		BK/702.92-LivingWeapon	cited only in module header KwKinds
+702.93	heading	open			cited only in module header Undying
+702.93a	behaviour	open		BK/702.93-Undying	cited only in module header KwKinds
+702.94	heading	open			cited only in module header Madness
+702.94a	behaviour	open		BK/702.94-Miracle	cited only in module header Madness
+702.94b	behaviour	open		BK/702.94-Miracle	
+702.95	heading	open			cited only in module header Soulbond
+702.95a	behaviour	open		BK/702.95-Soulbond	cited only in module header KwRecords9
+702.95b	behaviour	open		BK/702.95-Soulbond	cited only in module header KwActs
+702.95c	behaviour	restated	KwStatus.pairIf	BK/702.95-Soulbond	cited only on a definition, no behaviour theorem
+702.95d	behaviour	restated	KwStatus.pair	BK/702.95-Soulbond	cited only on a definition, no behaviour theorem
+702.95e	behaviour	open		BK/702.95-Soulbond	cited only in module header Soulbond
+702.96	heading	open			
+702.96a	behaviour	open		BK/702.96-Overload	cited only in module header KwRecords9
+702.96b	behaviour	proved	Cov702a.overload_requires_no_targets		
+702.96c	behaviour	proved	Cov702a.overload_text_change		
+702.97	heading	open			cited only in module header Afterlife
+702.97a	behaviour	open		BK/702.97-Scavenge	cited only in module header LogLkiUses
+702.98	heading	open			cited only in module header Unleash
+702.98a	behaviour	proved	KwUnleash.loop		
+702.99	heading	open			cited only in module header Cipher
+702.99a	behaviour	open		BK/702.99-Cipher	
+702.99b	behaviour	open		BK/702.99-Cipher	cited only in module header KwActs
+702.99c	behaviour	open		BK/702.99-Cipher	cited only in module header KwRecords9
+702.100	heading	open			cited only in module header Evolve
+702.100a	behaviour	open		BK/702.100-Evolve	cited only in module header KwRecords10
+702.100b	behaviour	open		BK/702.100-Evolve	cited only in module header KwActs
+702.100c	behaviour	open		BK/702.100-Evolve	cited only in module header Evolve
+702.100d	behaviour	open		BK/702.100-Evolve	cited only in module header KwInstances
+702.101	heading	open			cited only in module header Extort
+702.101a	behaviour	open		BK/702.101-Extort	cited only in module header UmbraRegen
+702.101b	behaviour	open		BK/702.101-Extort	cited only in module header KwInstances
+702.102	heading	open			
+702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
+702.102b	behaviour	proved	Cov702a.fused_combined		
+702.102c	behaviour	open		BK/702.102-Fuse	cited only in module header KwRecords10
+702.102d	behaviour	proved	Cov702a.fused_left_then_right		
+702.103	heading	open			
+702.103a	behaviour	open		BK/702.103-Bestow	cited only in module header CostCompose
+702.103b	behaviour	open		BK/702.103-Bestow	
+702.103c	behaviour	open		BK/702.103-Bestow	
+702.103d	behaviour	open		BK/702.103-Bestow	cited only in module header KwRecords10
+702.103e	behaviour	open		BK/702.103-Bestow	cited only in module header KwRecords10
+702.103f	behaviour	restated	KwStatus.bestowedAfter	BK/702.103-Bestow	cited only on a definition, no behaviour theorem
+702.103g	behaviour	open		BK/702.103-Bestow	cited only in module header KwStatus
+702.104	heading	open			
+702.104a	behaviour	open		BK/702.104-Tribute	
+702.104b	behaviour	open		BK/702.104-Tribute	cited only in module header CastRecord
+702.105	heading	open			cited only in module header AtkTrig
+702.105a	behaviour	open		BK/702.105-Dethrone	cited only in module header KwRecords11
+702.105b	behaviour	open		BK/702.105-Dethrone	cited only in module header KwInstances
+702.106	heading	open			cited only in module header KwRecords11
+702.106a	behaviour	open		BK/702.106-HiddenAgenda	
+702.106b	behaviour	open		BK/702.106-HiddenAgenda	
+702.106c	behaviour	open		BK/702.106-HiddenAgenda	cited only in module header KwStatus
+702.106d	behaviour	open		BK/702.106-HiddenAgenda	
+702.106e	behaviour	open		BK/702.106-HiddenAgenda	
+702.106f	behaviour	open		BK/702.106-HiddenAgenda	
+702.107	heading	open			cited only in module header KwCtrLoop
+702.107a	behaviour	proved	KwCtrLoop.outlast_run		
+702.108	heading	open			cited only in module header GameCastEv
+702.108a	behaviour	restated	GameCastEv.prowess	BK/702.108-Prowess	cited only on a definition, no behaviour theorem
+702.108b	behaviour	open		BK/702.108-Prowess	cited only in module header Keywords
+702.109	heading	open			cited only in module header Temp
+702.109a	behaviour	open		BK/702.109-Dash	cited only in module header CostCompose
+702.110	heading	open			cited only in module header Sacrifice
+702.110a	behaviour	open		BK/702.110-Exploit	cited only in module header KwKinds
+702.110b	behaviour	open		BK/702.110-Exploit	cited only in module header KwActs
+702.111	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.111a	behaviour	open		BK/702.111-Menace	cited only in module header KwKinds
+702.111b	behaviour	proved	BlockGame.menace_kept		
+702.111c	behaviour	open		BK/702.111-Menace	cited only in module header KwInstances
+702.112	heading	open			cited only in module header Extort
+702.112a	behaviour	restated	Designations.renown	BK/702.112-Renown	cited only on a definition, no behaviour theorem
+702.112b	behaviour	restated	SBAP2.Desig.grants	BK/702.112-Renown	cited only on a definition, no behaviour theorem
+702.112c	behaviour	open		BK/702.112-Renown	cited only in module header KwRecords12
+702.113	heading	open			cited only in module header Awaken
+702.113a	behaviour	open		BK/702.113-Awaken	
+702.113b	behaviour	open		BK/702.113-Awaken	
+702.114	heading	open			cited only in module header Devoid
+702.114a	behaviour	open		BK/702.114-Devoid	cited only in module header KwKinds
+702.115	heading	open			cited only in module header KwCtrLoop
+702.115a	behaviour	proved	KwCtrLoop.ingest_top		
+702.115b	behaviour	open		BK/702.115-Ingest	cited only in module header KwCtrLoop
+702.116	heading	open			cited only in module header Encore
+702.116a	behaviour	open		BK/702.116-Myriad	cited only in module header KwRecords12
+702.116b	behaviour	open		BK/702.116-Myriad	cited only in module header KwInstances
+702.117	heading	open			
+702.117a	behaviour	open		BK/702.117-Surge	cited only in module header KwRecords12
+702.118	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
+702.118a	behaviour	open		BK/702.118-Skulk	cited only in module header KwKinds
+702.118b	behaviour	open		BK/702.118-Skulk	cited only in module header Evasion
+702.118c	behaviour	open		BK/702.118-Skulk	cited only in module header KwInstances
+702.119	heading	open			
+702.119a	behaviour	proved	CastSacCost.emerge_one		
+702.119b	behaviour	restated	CastCostVariants.oneWith	BK/702.119-Emerge	cited only on a definition, no behaviour theorem
+702.119c	behaviour	proved	CastCostVariants.chosen_read		
+702.120	heading	open			cited only in module header Escalate
+702.120a	behaviour	restated	CostCompose.escalate	BK/702.120-Escalate	cited only on a definition, no behaviour theorem
+702.121	heading	open			cited only in module header AtkTrig
+702.121a	behaviour	open		BK/702.121-Melee	cited only in module header KwKinds
+702.121b	behaviour	open		BK/702.121-Melee	cited only in module header KwInstances
+702.122	heading	open			cited only in module header Crew
+702.122a	behaviour	proved	CardTypesP3.crew_short		
+702.122b	behaviour	proved	KwHexCrew.crewed_by		
+702.122c	behaviour	restated	KwHexCrew.crewedBy	BK/702.122-Crew	cited only on a definition, no behaviour theorem
+702.122d	behaviour	restated	KwStatus.crewOK	BK/702.122-Crew	cited only on a definition, no behaviour theorem
+702.122e	behaviour	open		BK/702.122-Crew	cited only in module header KwActs
+702.123	heading	open			cited only in module header EntersWith
+702.123a	behaviour	open		BK/702.123-Fabricate	cited only in module header KwKinds
+702.123b	behaviour	open		BK/702.123-Fabricate	cited only in module header KwInstances
+702.124	heading	open			cited only in module header Partner
+702.124a	none	restated	KwPartner.cmdOK		cited only on a definition, no behaviour theorem
+702.124b	behaviour	proved	KwPartner.deck_98		
+702.124c	behaviour	proved	KwPartner.ident_pair		
+702.124d	behaviour	proved	KwPartner.tax_independent		
+702.124e	behaviour	open		BK/702.124-Partner	cited only in module header YourCommander
+702.124f	behaviour	proved	KwPartner.mixed_fails		
+702.124g	behaviour	proved	KwPartner.cmd_le_two		
+702.124h	behaviour	proved	KwPartner.partner_pair		
+702.124i	behaviour	proved	KwPartner.text_differs		
+702.124j	behaviour	proved	KwPartner.with_names		
+702.124k	behaviour	proved	KwPartner.bg_needs_background		
+702.124m	behaviour	proved	KwPartner.doc_needs_doctor		
+702.124n	behaviour	proved	KwPartner.family		
+702.125	heading	open			cited only in module header Undaunted
+702.125a	behaviour	restated	Undaunted.red	BK/702.125-Undaunted	cited only on a definition, no behaviour theorem
+702.125b	behaviour	proved	Undaunted.lost_not_counted		
+702.125c	behaviour	proved	Undaunted.instances_add		
+702.126	heading	open			cited only in module header PaySub
+702.126a	behaviour	restated	PaySub.subAll_distinct	BK/702.126-Improvise	secondary rule on a theorem citing 3 rules
+702.126b	behaviour	restated	CastCostVariants.improvisePay	BK/702.126-Improvise	cited only on a definition, no behaviour theorem
+702.126c	behaviour	open		BK/702.126-Improvise	cited only in module header KwInstances
+702.127	heading	open			cited only in module header Aftermath
+702.127a	behaviour	open		B1	
+702.128	heading	open			cited only in module header Embalm
+702.128a	behaviour	open		BK/702.128-Embalm	cited only in module header KwKinds
+702.128b	behaviour	open		BK/702.128-Embalm	cited only in module header KwActs
+702.129	heading	open			cited only in module header Embalm
+702.129a	behaviour	open		BK/702.129-Eternalize	cited only in module header KwKinds
+702.130	heading	open			cited only in module header Afflict
+702.130a	behaviour	proved	Afflict.loses_life		
+702.130b	behaviour	open		BK/702.130-Afflict	cited only in module header KwInstances
+702.131	heading	open			cited only in module header Ascend
+702.131a	behaviour	proved	Cov702a.ascend_spell		
+702.131b	behaviour	proved	Cov702a.ascend_permanent		
+702.131c	behaviour	restated	SBAP1.Desig	BK/702.131-Ascend	cited only on a definition, no behaviour theorem
+702.131d	behaviour	open		BK/702.131-Ascend	cited only in module header RefreshBeforeTriggers
+702.132	heading	open			
+702.132a	behaviour	proved	KwAssistLoop.no_assist		
+702.133	heading	open			cited only in module header CastKw
+702.133a	behaviour	proved	KwGraveCast.mana_cost_from_gy		
+702.134	heading	open			cited only in module header Mentor
+702.134a	behaviour	open		BK/702.134-Mentor	cited only in module header KwKinds
+702.134b	behaviour	open		BK/702.134-Mentor	cited only in module header KwInstances
+702.134c	behaviour	open		BK/702.134-Mentor	cited only in module header KwActs
+702.135	heading	open			cited only in module header Afterlife
+702.135a	behaviour	open		BK/702.135-Afterlife	cited only in module header KwKinds
+702.135b	behaviour	open		BK/702.135-Afterlife	cited only in module header KwInstances
+702.136	heading	open			cited only in module header EntersWith
+702.136a	behaviour	open		BK/702.136-Riot	cited only in module header KwKinds
+702.136b	behaviour	open		BK/702.136-Riot	cited only in module header KwInstances
+702.137	heading	open			cited only in module header KwAltPaid
+702.137a	behaviour	restated	KwAltLoop.alt_cost	BK/702.137-Spectacle	secondary rule on a theorem citing 3 rules
+702.138	heading	open			cited only in module header CastKw
+702.138a	behaviour	proved	KwEscapeLoop.not_from_hand		
+702.138b	behaviour	proved	KwEscapeLoop.cast_escaped		
+702.138c	behaviour	open		BK/702.138-Escape	
+702.138d	behaviour	proved	KwEscapeLoop.escapes_with		
+702.139	heading	restated	GameValidP2.bringOut		cited only on a definition, no behaviour theorem
+702.139a	behaviour	open		BK/702.139-Companion	
+702.139b	behaviour	open		BK/702.139-Companion	
+702.139c	behaviour	open		BK/702.139-Companion	cited only in module header KwStatus
+702.139d	behaviour	open		BK/702.139-Companion	
+702.140	heading	open			cited only in module header Merge
+702.140a	behaviour	open		BK/702.140-Mutate	
+702.140b	behaviour	restated	KwStatus.mutating	BK/702.140-Mutate	cited only on a definition, no behaviour theorem
+702.140c	behaviour	open		BK/702.140-Mutate	
+702.140d	behaviour	open		BK/702.140-Mutate	cited only in module header KwActs
+702.140e	behaviour	proved	Merge.keeps_abils		
+702.140f	behaviour	open		BK/702.140-Mutate	
+702.141	heading	open			cited only in module header Encore
+702.141a	behaviour	open		BK/702.141-Encore	cited only in module header KwKinds
+702.142	heading	open			cited only in module header Foretell
+702.142a	behaviour	open		BK/702.142-Boast	
+702.142b	behaviour	open		BK/702.142-Boast	cited only in module header KwActs
+702.143	heading	open			cited only in module header KwPlotForetell
+702.143a	behaviour	proved	KwForetellDown.fd_down		
+702.143b	behaviour	proved	KwStatus.sa_no_move		
+702.143c	behaviour	open		BK/702.143-Foretell	cited only in module header KwActs
+702.143d	behaviour	restated	KwPlotForetell.foretellE	BK/702.143-Foretell	cited only on a definition, no behaviour theorem
+702.143e	behaviour	open		BK/702.143-Foretell	
+702.143f	behaviour	open		BK/702.143-Foretell	
+702.144	heading	open			
+702.144a	behaviour	restated	KwRequested.demonstrateCopies	BK/702.144-Demonstrate	cited only on a definition, no behaviour theorem
+702.145	heading	proved	HookResolveP7.dnFC_key		
+702.145a	behaviour	open		BK/702.145-DayboundandNightbound	
+702.145b	behaviour	proved	DayNightLoop.step_sees_check		
+702.145c	behaviour	proved	DayNightFace.anytime_ts		
+702.145d	behaviour	proved	DayNightLoop.lstep_checks		
+702.145e	behaviour	open		BK/702.145-DayboundandNightbound	cited only in module header DayboundLock
+702.145f	behaviour	proved	DayNightLoop.day_transforms		
+702.145g	behaviour	proved	DayNightLoop.becomes_night		
+702.146	heading	open			cited only in module header Disturb
+702.146a	behaviour	proved	KwDisturbLoop.only_from_graveyard		
+702.146b	behaviour	proved	KwDisturbLoop.cast_marks		
+702.147	heading	open			cited only in module header Decayed
+702.147a	behaviour	proved	Cov702a.decayed_means		
+702.148	heading	open			cited only in module header KwAltLoop
+702.148a	behaviour	proved	KwAltLoop.alt_cost		
+702.148b	behaviour	restated	Game.Game	BK/702.148-Cleave	cited only on a definition, no behaviour theorem
+702.149	heading	open			cited only in module header Mentor
+702.149a	behaviour	open		BK/702.149-Training	cited only in module header KwKinds
+702.149b	behaviour	open		BK/702.149-Training	cited only in module header KwInstances
+702.149c	behaviour	open		BK/702.149-Training	cited only in module header KwActs
+702.150	heading	open			
+702.150a	behaviour	proved	HookResolveP3.gpass_comp		
+702.151	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
+702.151a	behaviour	open		BK/702.151-Reconfigure	cited only in module header KwKinds
+702.151b	behaviour	proved	CardTypesP3.reconf_unattach_creature		
+702.152	heading	open			cited only in module header Temp
+702.152a	behaviour	open		BK/702.152-Blitz	cited only in module header CostCompose
+702.152b	behaviour	proved	KwInstancesPaid.one_alt		
+702.153	heading	open			cited only in module header Sacrifice
+702.153a	behaviour	proved	CastSacCost.casualty_power		
+702.153b	behaviour	open		BK/702.153-Casualty	cited only in module header KwInstancesPaid
+702.154	heading	open			cited only in module header Enlist
+702.154a	behaviour	open		BK/702.154-Enlist	
+702.154b	behaviour	open		BK/702.154-Enlist	
+702.154c	behaviour	open		BK/702.154-Enlist	cited only in module header KwActs
+702.154d	behaviour	open		BK/702.154-Enlist	cited only in module header KwInstances
+702.155	heading	open			
+702.155a	behaviour	restated	Saga.firedRA	BK/702.155-ReadAhead	cited only on a definition, no behaviour theorem
+702.155b	behaviour	open		BK/702.155-ReadAhead	
+702.155c	behaviour	open		BK/702.155-ReadAhead	cited only in module header KwInstances
+702.156	heading	open			cited only in module header KwCtrLoop
+702.156a	behaviour	proved	KwCtrLoop.ravenous_enters		
+702.157	heading	open			cited only in module header KwSquadOffspring
+702.157a	behaviour	proved	KwSquadOffspring.squad_zero		
+702.157b	behaviour	open		BK/702.157-Squad	cited only in module header KwInstancesPaid
+702.158	heading	open			cited only in module header KwSector
+702.158a	behaviour	open		BK/702.158-SpaceSculptor	
+702.158b	behaviour	proved	KwSector.assign_only_bf		
+702.158c	behaviour	proved	KwSector.assign_all		
+702.158d	behaviour	proved	KwSector.inSector_iff		
+702.158e	behaviour	proved	KwSector.same_symm		
+702.159	heading	open			cited only in module header KwVisitLoop
+702.159a	behaviour	proved	KwEventsLoop.visit_fires		
+702.159b	behaviour	open		BK/702.159-Visit	cited only in module header KwVisitLoop
+702.160	heading	open			cited only in module header KwAltLoop
+702.160a	behaviour	open		BK/702.160-Prototype	cited only in module header CostCompose
+702.161	heading	open			
+702.161a	behaviour	proved	KwLivingMetalLoop.lm_creature		
+702.162	heading	open			cited only in module header KwVisitLoop
+702.162a	behaviour	proved	KwVisitLoop.mtm_cost		
+702.163	heading	open			cited only in module header KwTokenLoop
+702.163a	behaviour	proved	KwTokenLoop.tokAttach_legal		
+702.164	heading	restated	GameEff.Prim		cited only on a definition, no behaviour theorem
+702.164a	behaviour	open		BK/702.164-Toxic	cited only in module header KwKinds
+702.164b	behaviour	proved	ToxicLoop.toxOf_cons		
+702.164c	behaviour	proved	ToxicLoop.toxic_infect		
+702.165	heading	open			
+702.165a	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder
+702.165b	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder
+702.165c	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder
+702.165d	behaviour	open		BK/702.165-Backup	
+702.166	heading	open			cited only in module header KwBargain
+702.166a	behaviour	restated	CastSacCost.casualty_none	BK/702.166-Bargain	proof just unfolds a definition
+702.166b	behaviour	proved	KwBargain.bargained_mark		
+702.166c	behaviour	restated	KwBargain.permBargained	BK/702.166-Bargain	cited only on a definition, no behaviour theorem
+702.166d	behaviour	open		BK/702.166-Bargain	cited only in module header KwBargain
+702.167	heading	open			
+702.167a	behaviour	open		BK/702.167-Craft	
+702.167b	behaviour	restated	ZoneScope.craft	BK/702.167-Craft	cited only on a definition, no behaviour theorem
+702.167c	behaviour	open		BK/702.167-Craft	
+702.168	heading	open			cited only in module header FaceDown
+702.168a	behaviour	restated	GameValidP3.Rules	BK/702.168-Disguise	cited only on a definition, no behaviour theorem
+702.168b	behaviour	open		BK/702.168-Disguise	
+702.168c	behaviour	restated	FaceDownCast.costFD_plain	BK/702.168-Disguise	secondary rule on a theorem citing 2 rules
+702.168d	behaviour	restated	GameValidP3.Rules	BK/702.168-Disguise	cited only on a definition, no behaviour theorem
+702.168e	behaviour	open		BK/702.168-Disguise	
+702.168f	behaviour	open		BK/702.168-Disguise	
+702.169	heading	open			cited only in module header KwSolved
+702.169a	behaviour	restated	KwSolved.solvedAb	BK/702.169-Solved	cited only on a definition, no behaviour theorem
+702.169b	behaviour	proved	KwSolved.gated_present		
+702.169c	behaviour	proved	KwSolved.trig_gated_off		
+702.169d	behaviour	proved	KwSolved.act_gated_off		
+702.170	heading	open			cited only in module header KwPlotForetell
+702.170a	behaviour	proved	KwExileSA.sa_not_own_turn		
+702.170b	behaviour	open		BK/702.170-Plot	cited only in module header KwStatus
+702.170c	behaviour	restated	KwPlotForetell.plotE	BK/702.170-Plot	cited only on a definition, no behaviour theorem
+702.170d	behaviour	proved	KwExileSA.saG_restr		
+702.170e	behaviour	open		BK/702.170-Plot	cited only in module header KwActs
+702.170f	behaviour	open		BK/702.170-Plot	
+702.171	heading	open			cited only in module header KwAddLoop
+702.171a	behaviour	proved	KwAddLoop.saddle_short		
+702.171b	behaviour	proved	KwSaddled.saddled_cleanup		
+702.171c	behaviour	proved	KwAddLoop.saddle_taps		
+702.172	heading	open			cited only in module header KwAddLoop
+702.172a	behaviour	proved	KwAddLoop.spree_run		
+702.172b	behaviour	open		BK/702.172-Spree	cited only in module header KwAddLoop
+702.173	heading	open			cited only in module header KwCondAlt
+702.173a	behaviour	restated	KwCondAlt.freerunOK	BK/702.173-Freerunning	cited only on a definition, no behaviour theorem
+702.174	heading	open			cited only in module header KwAddLoop
+702.174a	behaviour	proved	KwAddLoop.gift_not_promised		
+702.174b	behaviour	open		BK/702.174-Gift	cited only in module header KwAddPaid
+702.174c	behaviour	restated	KwEventsLoop.giftPat	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174d	behaviour	restated	KwAddLoop.giftTok	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174e	behaviour	restated	KwAddLoop.giftCard	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174f	behaviour	open		BK/702.174-Gift	
+702.174g	behaviour	restated	ExtraTurnLoop.giftTurnE	BK/702.174-Gift	cited only on a definition, no behaviour theorem
+702.174h	behaviour	open		BK/702.174-Gift	
+702.174i	behaviour	open		BK/702.174-Gift	
+702.174j	behaviour	proved	KwAddLoop.gift_first		
+702.174k	behaviour	open		BK/702.174-Gift	
+702.174m	behaviour	open		BK/702.174-Gift	cited only in module header KwAddLoop
+702.175	heading	open			cited only in module header KwSquadOffspring
+702.175a	behaviour	proved	KwSquadOffspring.off_unpaid		
+702.175b	behaviour	open		BK/702.175-Offspring	cited only in module header KwInstancesPaid
+702.176	heading	open			cited only in module header KwImpendingLoop
+702.176a	behaviour	proved	HookResolveP3.gpass_imp		
+702.177	heading	open			cited only in module header KwExhaust
+702.177a	behaviour	proved	KwExhaust.exh_refused		
+702.177b	behaviour	proved	KwExhaust.exh_turn_mark		
+702.178	heading	open			cited only in module header KwSpeed
+702.178a	behaviour	proved	KwSpeed.maxActive_iff		
+702.178b	behaviour	open		BK/702.178-MaxSpeed	
+702.179	heading	open			cited only in module header KwSpeed
+702.179a	behaviour	proved	KwSpeed.engines_one		
+702.179b	behaviour	restated	KwSpeed.speed?	BK/702.179-StartYourEngines	cited only on a definition, no behaviour theorem
+702.179c	behaviour	proved	KwSpeed.inc_from_none		
+702.179d	behaviour	proved	KwSpeed.speedUp_inc		
+702.179e	behaviour	restated	KwSpeed.maxActive_iff	BK/702.179-StartYourEngines	secondary rule on a theorem citing 2 rules
+702.179f	behaviour	restated	SpeedNull.raise	BK/702.179-StartYourEngines	cited only on a definition, no behaviour theorem
+702.180	heading	open			cited only in module header CastKw
+702.180a	behaviour	proved	KwHarmonizeTap.red_harmonize		
+702.180b	behaviour	proved	KwHarmonizeTap.tapped		
+702.181	heading	open			cited only in module header KwTokenLoop
+702.181a	behaviour	proved	KwMobDelay.mobOneD_dt		
+702.182	heading	open			cited only in module header KwTokenLoop
+702.182a	behaviour	restated	KwTokenLoop.tokAttach_legal	BK/702.182-JobSelect	secondary rule on a theorem citing 3 rules
+702.183	heading	open			cited only in module header KwStationLoop
+702.183a	behaviour	proved	KwStationLoop.tiered_run		
+702.184	heading	open			cited only in module header KwStationLoop
+702.184a	behaviour	proved	KwStationLoop.station_run		
+702.184b	behaviour	open		BK/702.184-Station	cited only in module header KwStationLoop
+702.184c	behaviour	restated	KwStationLoop.stationBy	BK/702.184-Station	cited only on a definition, no behaviour theorem
+702.185	heading	open			cited only in module header KwVisitLoop
+702.185a	behaviour	proved	KwVisitLoop.warp_dt		
+702.185b	behaviour	open		BK/702.185-Warp	cited only in module header KwVisitLoop
+702.185c	behaviour	open		BK/702.185-Warp	cited only in module header KwActs
+702.186	heading	open			cited only in module header KwSolved
+702.186a	behaviour	restated	KwSolved.solvedAb	BK/702.186-Infinity	cited only on a definition, no behaviour theorem
+702.186b	behaviour	restated	KwSolved.act_gated_off	BK/702.186-Infinity	secondary rule on a theorem citing 2 rules
+702.187	heading	open			cited only in module header KwCondAlt
+702.187a	behaviour	restated	KwCondAlt.discardedThisTurn	BK/702.187-Mayhem	cited only on a definition, no behaviour theorem
+702.187b	behaviour	open		BK/702.187-Mayhem	cited only in module header CostCompose
+702.187c	behaviour	open		BK/702.187-Mayhem	cited only in module header KwCondAlt
+702.188	heading	open			
+702.188a	behaviour	restated	GameValidP3.Rules	BK/702.188-Webslinging	cited only on a definition, no behaviour theorem
+702.189	heading	open			
+702.189a	behaviour	proved	KwFirebendLoop.emptyF_keep		
+702.189b	behaviour	open		BK/702.189-Firebending	cited only in module header KwActs
+702.190	heading	open			
+702.190a	behaviour	restated	GameValidP3.Rules	BK/702.190-Sneak	cited only on a definition, no behaviour theorem
+702.190b	behaviour	proved	HookResolveP10.lstep_sneak_attacking		
+702.191	heading	open			cited only in module header KwSpentLoop
+702.191a	behaviour	proved	KwSpentLoop.incr_loop_iff		
+702.191b	behaviour	open		BK/702.191-Increment	cited only in module header KwCondAlt
+702.192	heading	open			
+702.192a	behaviour	open		BK/702.192-Paradigm	cited only in module header NameLog
+702.193	heading	open			cited only in module header KwPowerUp
+702.193a	behaviour	proved	KwPowerUp.entered_of_event		
+702.193b	behaviour	proved	KwPowerUp.redBy_generic		
+702.194	heading	open			
+702.194a	behaviour	open		BK/702.194-Teamwork	cited only in module header CostCompose
+702.194b	behaviour	restated	KwKicker.permKicked	BK/702.194-Teamwork	cited only on a definition, no behaviour theorem
+702.194c	behaviour	restated	CostCompose.partsDone	BK/702.194-Teamwork	cited only on a definition, no behaviour theorem
+702.195	heading	open			
+702.195a	behaviour	open		BK/702.195-Storied	cited only in module header KwKinds
+702.195b	behaviour	open		BK/702.195-Storied	
+702.195c	behaviour	open		BK/702.195-Storied	cited only in module header RefreshBeforeTriggers
+702.196	heading	open			cited only in module header KwBeamMeUp
+702.196a	behaviour	proved	KwBeamMeUp.beam_one		
+702.196b	behaviour	proved	KwBeamMeUp.beam_cant		
+703.1	behaviour	open		S703-TurnBasedActions	
+703.1a	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
+703.2	behaviour	proved	TurnBasedLoop.tba_no_stack		
+703.3	behaviour	restated	TurnBasedLoop.tba_no_stack	S703-TurnBasedActions	secondary rule on a theorem citing 2 rules (statement has 1 conjuncts, may split)
+703.4	behaviour	open		S703-TurnBasedActions	
+703.4a	behaviour	proved	TurnBasedLoop.untap_step		
+703.4b	behaviour	proved	DayNightFace.untap_ts		
+703.4c	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
+703.4d	behaviour	proved	TurnBasedLoop.draw_step		
+703.4e	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
+703.4f	behaviour	open		S703-TurnBasedActions	
+703.4g	behaviour	open		B6	
+703.4h	behaviour	open		S703-TurnBasedActions	
+703.4i	behaviour	proved	CovR95a.attack_tba		
+703.4j	behaviour	proved	CovR95a.block_tba		
+703.4k	behaviour	proved	CovR95a.assign_tba		
+703.4m	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop
+703.4n	behaviour	proved	TurnBasedLoop.cleanup_waits		
+703.4p	behaviour	proved	TurnBasedLoop.cleanup_acts		
+703.4q	behaviour	open		S703-TurnBasedActions	cited only in module header Untap
+704.1	behaviour	proved	SBAAuto.acts_when_applies		
+704.1a	behaviour	open		S704-StateBasedActions	
+704.2	behaviour	restated	SBAAuto.changes_iff	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.3	behaviour	proved	CommandDecks.scheme_stable		
+704.4	behaviour	open		S704-StateBasedActions	
+704.5	behaviour	restated	GameValidAllP6.fcrun_settled	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5a	behaviour	proved	GameValidStackP4.settled_players		
+704.5b	behaviour	proved	EffDraw.draw_none_flag		
+704.5c	behaviour	restated	DmgResult.infect_poison	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5d	behaviour	proved	Emblem.emblem_never_ceases		
+704.5e	behaviour	proved	GameCopy.copy_ceases		
+704.5f	behaviour	proved	CardTypesP2.new_act		
+704.5g	behaviour	proved	SettledBoard.settled_lethal		
+704.5h	behaviour	restated	DmgLoop.hitR_deathtouch	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5i	behaviour	proved	SettledBoard.settled_pw		
+704.5j	behaviour	proved	SBALemmas.legend_unique		
+704.5k	behaviour	proved	SBAP3.world_unique		
+704.5m	behaviour	proved	GameProtect.prot_aura_dies		
+704.5n	behaviour	proved	ControlEvents.step_unatt_logged		
+704.5p	behaviour	proved	AuraNotCreature.cb_unattached		
+704.5q	behaviour	proved	CtrActs.adapt_again		
+704.5r	behaviour	proved	SBALemmas.cap_settled		
+704.5s	behaviour	restated	SBAP3.dies	S704-StateBasedActions	cited only on a definition, no behaviour theorem
+704.5t	behaviour	open		S704-StateBasedActions	
+704.5u	behaviour	open		S704-StateBasedActions	
+704.5v	behaviour	proved	BattleSBA.nonsiege_zero_defense		
+704.5w	behaviour	restated	CardTypesP3.battle_no_protector_dies	S704-StateBasedActions	secondary rule on a theorem citing 2 rules
+704.5x	behaviour	open		S704-StateBasedActions	
+704.5y	behaviour	open		S704-StateBasedActions	
+704.5z	behaviour	proved	RoleSBA.newer_role_kills		
+704.6	behaviour	open		S704-StateBasedActions	
+704.6a	behaviour	open		B2	
+704.6b	behaviour	open		B2	
+704.6c	behaviour	open		B3	cited only in module header Commander
+704.6d	behaviour	open		B3	
+704.6e	behaviour	open		S704-StateBasedActions	cited only in module header CommandDecks
+704.6f	behaviour	open		S704-StateBasedActions	cited only in module header CommandDecks
+704.7	behaviour	open		S704-StateBasedActions	
+704.8	behaviour	open		S704-StateBasedActions	
+705.1	behaviour	proved	CoinFlip.one_outcome_wins		
+705.2	behaviour	restated	CoinFlip.wonBy	S705-FlippingaCoin	cited only on a definition, no behaviour theorem
+705.3	behaviour	restated	CoinFlip.won	S705-FlippingaCoin	cited only on a definition, no behaviour theorem
+706.1	behaviour	proved	CovR91.roll_is_face		
+706.1a	behaviour	proved	RandomLoop.roll_face		
+706.1b	behaviour	open		S706-RollingaDie	
+706.2	behaviour	restated	RandomLoop.roll_result	S706-RollingaDie	proof just unfolds a definition
+706.2a	behaviour	restated	DieRoll.Roll	S706-RollingaDie	cited only on a definition, no behaviour theorem
+706.2b	behaviour	proved	DieRoll.add_survives_reroll		
+706.3	behaviour	open		S706-RollingaDie	
+706.3a	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
+706.3b	behaviour	open		S706-RollingaDie	
+706.3c	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
+706.4	behaviour	open		S706-RollingaDie	
+706.5	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
+706.6	behaviour	open		S706-RollingaDie	cited only in module header DieRoll
+706.7	behaviour	restated	DieRoll.Roll	S706-RollingaDie	cited only on a definition, no behaviour theorem
+706.8	behaviour	open		S706-RollingaDie	
+706.8a	behaviour	proved	CovR91.store_notes		
+706.8b	behaviour	proved	CovR91.reroll_replaces		
+706.8c	behaviour	open		S706-RollingaDie	
+707.1	behaviour	open		B4	cited only in module header CopyVal
+707.2	behaviour	proved	CopyVal.copy_gets		
+707.2a	behaviour	open		B4	
+707.2b	behaviour	proved	CopyVal.copy_fixed		
+707.2c	behaviour	open		B4	
+707.3	behaviour	proved	CopyVal.copy_of_copy		
+707.4	behaviour	open		B4	
+707.5	behaviour	proved	CovR96c.copy_enters_as_copy		
+707.6	behaviour	open		B4	
+707.7	behaviour	open		B4	
+707.8	behaviour	restated	CovR96c.copy_reads_set_in_use	B1	secondary rule on a theorem citing 2 rules (statement has 8 conjuncts, may split)
+707.8a	behaviour	open		B1	
+707.9	behaviour	restated	CopyVal.copyOnto	B4	cited only on a definition, no behaviour theorem
+707.9a	behaviour	proved	CovR96c.copy_of_copy		
+707.9b	behaviour	proved	Embalm.copy_of_embalmed		
+707.9c	behaviour	open		B4	
+707.9d	behaviour	open		B4	
+707.9e	behaviour	open		B4	
+707.9f	behaviour	restated	CopyExcOrder.consistent	B4	cited only on a definition, no behaviour theorem
+707.9g	behaviour	open		B4	
+707.10	behaviour	proved	CopySpellLoop.copy_on_top		
+707.10a	behaviour	open		B4	cited only in module header GameCopy
+707.10b	behaviour	open		B4	
+707.10c	behaviour	open		B10	
+707.10d	behaviour	open		B10	
+707.10e	behaviour	open		B10	
+707.10f	behaviour	open		B4	
+707.10g	behaviour	proved	CovR96c.faced_spell_copy		
+707.11	behaviour	open		B4	
+707.12	behaviour	open		B4	
+707.12a	behaviour	open		B4	
+707.13	behaviour	open		B4	
+707.14	behaviour	open		B4	
+708.1	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.2	behaviour	restated	FaceUpLoop.up_printed	S708-FaceDownSpellsandPermanents	secondary rule on a theorem citing 2 rules
+708.2a	behaviour	proved	FaceDownLayers.fd_profile		
+708.2b	behaviour	restated	FaceDownLoop.turnDownK	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
+708.3	behaviour	restated	KwIncubate.manifest_objs	S708-FaceDownSpellsandPermanents	proof just unfolds a definition
+708.4	behaviour	proved	AffinityLoop.affinity_fd		
+708.5	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.6	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.7	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.8	behaviour	proved	FaceDown.up_base		
+708.9	behaviour	proved	HookKeepP7.trigC_hk		
+708.10	behaviour	restated	FaceDownReveal.turnedUp	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
+708.11	behaviour	open		S708-FaceDownSpellsandPermanents	
+708.12	behaviour	restated	FaceDownReveal.revealed	S708-FaceDownSpellsandPermanents	cited only on a definition, no behaviour theorem
+709.1	behaviour	open		B1	
+709.2	behaviour	proved	CovR96a.split_one_card		
+709.3	behaviour	proved	CovR96a.split_needs_half		
+709.3a	behaviour	proved	CovR96a.chosen_evaluated		
+709.3b	behaviour	proved	CovR96a.spell_has_chosen		
+709.3c	behaviour	open		B1	
+709.4	behaviour	proved	CovR96a.off_stack_normal		
+709.4a	behaviour	open		B1	
+709.4b	behaviour	proved	Faces.split_offstack		
+709.4c	behaviour	open		B1	
+709.4d	behaviour	proved	Faces.fused_both		
+709.5	behaviour	open		B1c	
+709.5a	behaviour	open		B1c	
+709.5b	behaviour	open		B1c	cited only in module header RoomStack
+709.5c	behaviour	open		B1c	
+709.5d	behaviour	open		B1c	
+709.5e	behaviour	open		B1c	
+709.5f	behaviour	open		B1c	
+709.5g	behaviour	open		B1c	
+709.5h	behaviour	open		B1c	
+709.5i	behaviour	open		B1c	
+709.5j	behaviour	open		B1c	
+710.1	behaviour	open		B1	
+710.1a	behaviour	open		B1	
+710.1b	behaviour	open		B1d	cited only in module header FlipCard
+710.1c	behaviour	open		B1	cited only in module header FlipCard
+710.2	behaviour	restated	FaceStep.faceOK	B1	cited only on a definition, no behaviour theorem
+710.3	behaviour	open		B1	
+710.4	behaviour	open		B1	cited only in module header FlipCard
+710.5	behaviour	open		B1	
+711.1	behaviour	open		S711-LevelerCards	
+711.2	behaviour	open		S711-LevelerCards	cited only in module header Level
+711.2a	behaviour	restated	CtrKinds.band	S711-LevelerCards	cited only on a definition, no behaviour theorem
+711.2b	behaviour	proved	CtrKinds.band_open_mono		
+711.3	behaviour	open		S711-LevelerCards	
+711.4	behaviour	restated	Game.FaceC	S711-LevelerCards	cited only on a definition, no behaviour theorem
+711.5	behaviour	proved	CtrKinds.band_below		
+711.6	behaviour	open		B1	
+711.7	behaviour	restated	ClassGame.level_ignores_counters	S711-LevelerCards	proof just unfolds a definition
+712.1	behaviour	open		B1	cited only in module header TransformCan
+712.2	behaviour	open		B1	
+712.2a	behaviour	open		B1	
+712.2b	behaviour	open		B1	
+712.2c	behaviour	open		B1	
+712.3	behaviour	open		B1	
+712.3a	behaviour	open		B1	
+712.3b	behaviour	open		B1	
+712.3c	none	open			
+712.4	behaviour	open		B1	
+712.5	none	open			
+712.6	behaviour	open		B1	
+712.6a	behaviour	open		B1a	
+712.6b	behaviour	open		B1	
+712.6c	behaviour	open		B1d	
+712.6d	behaviour	open		B1d	
+712.6e	behaviour	proved	CovR96a.onto_bf_keeps		
+712.7	behaviour	open		B1	cited only in module header MergedTransform
+712.8	behaviour	proved	FaceDownTransformPT.dt_back		
+712.8a	behaviour	open		B1d	
+712.8b	behaviour	proved	CovR96a.mdfc_choose_face		
+712.8c	behaviour	restated	CovR96a.chosen_evaluated	B1	secondary rule on a theorem citing 6 rules
+712.8d	behaviour	proved	DayNightFace.dnTf_face		
+712.9	behaviour	proved	CovR96a.mdfc_land_face		
+712.10	behaviour	open		B1	cited only in module header ClashScheme
+712.11	behaviour	open		B1a	
+712.11a	behaviour	proved	PostMoveLoop.loop_enters_transformed		
+712.11b	behaviour	open		B1	
+712.12	behaviour	open		B1	
+712.12a	behaviour	open		B1d	
+712.13	behaviour	open		B1d	
+712.14	behaviour	open		B1	cited only in module header KwVisitLoop
+712.15	behaviour	proved	CovR95b.transform_same_object		
+712.16	behaviour	open		B1	
+713.1	behaviour	open		B1f	
+713.1a	behaviour	open		B1f	
+713.1b	behaviour	open		B1f	
+713.1c	behaviour	open		B1f	
+713.2	behaviour	open		B1f	
+713.2a	behaviour	open		B1f	
+713.2b	behaviour	open		B1f	
+713.2c	behaviour	open		B1f	
+713.2d	behaviour	open		B1f	
+713.2e	behaviour	open		B1f	
+713.2f	behaviour	open		B1f	
+713.2g	behaviour	open		B1f	
+713.3	behaviour	open		B1f	
+713.4	none	open			
+713.5	behaviour	open		B1f	
+713.5a	behaviour	open		B1f	
+713.5b	behaviour	open		B1f	
+713.5c	behaviour	open		B1f	cited only in module header Meld
+713.6	behaviour	open		B1f	
+713.7	behaviour	open		B1f	
+713.8	behaviour	open		B1f	
+713.8a	behaviour	open		B1f	
+713.8b	behaviour	open		B1f	
+713.8c	behaviour	restated	Meld.leave	B1f	cited only on a definition, no behaviour theorem
+713.8d	behaviour	open		B1f	cited only in module header MeldReplace
+713.8e	behaviour	open		B1f	
+713.9	behaviour	open		B1f	
+714.1	behaviour	open		S714-SubstituteCards	
+714.2	behaviour	open		S714-SubstituteCards	
+714.2a	none	open			
+714.2b	none	restated	SagaGame.loreK		cited only on a definition, no behaviour theorem
+714.2c	none	open			
+714.3	behaviour	open		S714-SubstituteCards	
+714.4	behaviour	open		S714-SubstituteCards	
+714.5	behaviour	open		S714-SubstituteCards	
+715.1	none	open			
+715.1a	behaviour	open		S715-SagaCards	
+715.2	behaviour	open		S715-SagaCards	
+715.2a	behaviour	open		S715-SagaCards	
+715.2b	behaviour	restated	Saga.read_ahead_later	S715-SagaCards	proof just unfolds a definition
+715.2c	behaviour	open		S715-SagaCards	
+715.2d	behaviour	open		S715-SagaCards	
+715.2e	behaviour	open		S715-SagaCards	
+715.3	behaviour	open		S715-SagaCards	
+715.3a	behaviour	open		S715-SagaCards	
+715.3b	behaviour	open		S715-SagaCards	cited only in module header Saga
+715.3c	behaviour	open		S715-SagaCards	
+715.4	behaviour	open		S715-SagaCards	
+716.1	behaviour	open		B1	
+716.2	behaviour	open		B1	
+716.2a	behaviour	open		B1	
+716.2b	behaviour	proved	CovR96a.copy_keeps_sets		
+716.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+716.3	behaviour	proved	CovR96b.adventure_choice		
+716.3a	behaviour	proved	CovR96b.adventure_only_alt_evaluated		
+716.3b	behaviour	proved	CovR96b.adventure_spell_alt_only		
+716.3c	behaviour	proved	CovR96b.adventure_copy		
+716.3d	behaviour	restated	Adventure.C	B1	cited only on a definition, no behaviour theorem
+716.4	behaviour	restated	CovR96a.off_stack_normal	B1	secondary rule on a theorem citing 3 rules
+716.5	behaviour	open		B1	
+717.1	none	open			
+717.2	behaviour	open		S717-ClassCards	
+717.2a	behaviour	proved	ClassGame.canGain_iff		
+717.2b	behaviour	proved	ClassGame.level_not_copiable		
+717.2c	behaviour	open		S717-ClassCards	
+717.2d	behaviour	restated	ClassGame.levelOf	S717-ClassCards	cited only on a definition, no behaviour theorem
+717.3	behaviour	open		S717-ClassCards	
+717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
+718.1	behaviour	open		B6	
+718.2	behaviour	open		B6	
+718.2a	none	open			
+718.2b	none	open			
+718.3	behaviour	open		B6	
+718.4	behaviour	open		B6	
+718.5	behaviour	open		B6	
+718.6	behaviour	open		B6	
+718.6a	behaviour	open		B6	
+719.1	behaviour	open		B1	
+719.2	behaviour	open		B1	
+719.2a	behaviour	restated	CovR96a.copy_keeps_sets	B1	secondary rule on a theorem citing 4 rules (statement has 4 conjuncts, may split)
+719.3	behaviour	proved	CovR96b.prototype_choice		
+719.3a	behaviour	restated	CovR96a.chosen_evaluated	B1	secondary rule on a theorem citing 6 rules
+719.3b	behaviour	proved	CovR96b.prototype_spell_and_permanent		
+719.3c	behaviour	open		B1	cited only in module header Prototype
+719.3d	behaviour	proved	CovR96c.copy_reads_set_in_use		
+719.4	behaviour	open		B1	cited only in module header Prototype
+719.5	behaviour	open		B1	
+720.1	behaviour	open		S720-CaseCards	
+720.2	behaviour	open		S720-CaseCards	
+720.3	behaviour	open		S720-CaseCards	
+720.3a	behaviour	open		S720-CaseCards	
+720.3b	behaviour	proved	KwSaddled.solved_cleanup		
+720.3c	behaviour	open		S720-CaseCards	
+721.1	behaviour	open		B1	
+721.2	behaviour	open		B1	
+721.2a	behaviour	open		B1	
+721.2b	behaviour	restated	CovR96a.copy_keeps_sets	B1	secondary rule on a theorem citing 4 rules (statement has 4 conjuncts, may split)
+721.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+721.3	behaviour	proved	CovR96b.omen_choice		
+721.3a	behaviour	proved	CovR96b.omen_only_alt_evaluated		
+721.3b	behaviour	proved	CovR96b.omen_spell_alt_only		
+721.3c	behaviour	proved	CovR96b.omen_copy		
+721.3d	behaviour	open		B1b	
+721.4	behaviour	proved	CovR96b.omen_normal_elsewhere		
+721.5	behaviour	open		B1	
+722.1	behaviour	open		S722-StationCards	
+722.2	behaviour	open		S722-StationCards	
+722.2a	behaviour	open		S722-StationCards	
+722.2b	behaviour	open		S722-StationCards	
+722.2c	behaviour	open		S722-StationCards	
+722.3	behaviour	open		S722-StationCards	
+722.4	behaviour	open		S722-StationCards	
+723.1	behaviour	open		B1	
+723.2	behaviour	open		B1	
+723.2a	behaviour	open		B1	
+723.2b	behaviour	proved	CovR96b.has_prepare_always		
+723.2c	behaviour	restated	CovR96b.one_card	B1	secondary rule on a theorem citing 4 rules
+723.3	behaviour	proved	CovR96b.prepare_never_alt		
+723.3a	behaviour	open		B1e	
+723.3b	behaviour	open		B1e	
+723.3c	behaviour	open		B1e	cited only in module header PrepareOne
+723.3d	behaviour	open		B1e	
+723.4	behaviour	restated	CovR96b.prepare_never_alt	B1	secondary rule on a theorem citing 2 rules (statement has 2 conjuncts, may split)
+723.5	behaviour	open		B1	
+724.1	behaviour	open		B9	
+724.1a	behaviour	open		B9	
+724.1b	behaviour	open		B9	
+724.2	behaviour	open		B9	
+724.3	behaviour	open		B9	
+724.4	behaviour	open		B9	
+724.5	behaviour	open		B9	
+724.5a	behaviour	open		B9	
+724.5b	behaviour	open		B9	
+724.6	behaviour	open		B9	
+724.7	behaviour	open		B9	
+724.8	behaviour	open		B9	
+724.9	behaviour	open		B9	
+725.1	behaviour	open		B5	
+725.1a	behaviour	open		B5	
+725.1b	behaviour	open		B5	
+725.1c	behaviour	open		B5	
+725.1d	behaviour	open		B5	
+725.1e	behaviour	open		B5	
+725.1f	behaviour	open		B5	
+725.2	behaviour	open		B5	
+725.2a	behaviour	open		B5	
+725.2b	behaviour	open		B5	
+725.2c	behaviour	open		B5	
+725.2d	behaviour	open		B5	
+725.2e	behaviour	open		B5	
+725.2f	behaviour	open		B5	
+725.2g	behaviour	open		B5	
+726.1	behaviour	open		B9	
+726.2	behaviour	open		B9	cited only in module header Sourceless
+726.3	behaviour	open		B9	
+726.4	behaviour	open		B9	
+726.5	behaviour	open		B9	
+727.1	behaviour	open		B9	
+727.2	behaviour	open		B9	cited only in module header Sourceless
+727.3	behaviour	open		B9	
+727.4	behaviour	open		B9	
+727.5	behaviour	open		B9	
+728.1	behaviour	open		B5	
+728.1a	behaviour	open		B5	
+728.2	behaviour	open		B5	
+728.3	behaviour	open		B5	
+728.4	behaviour	open		B5	
+728.5	behaviour	open		B5	
+728.5a	behaviour	open		B5	
+728.6	behaviour	open		B5	
+728.7	behaviour	open		B5	
+729.1	behaviour	open		B9	cited only in module header Sourceless
+729.1a	behaviour	open		B9	
+730.1	behaviour	open		B5	
+730.1a	behaviour	open		B5	
+730.1b	behaviour	open		B5	
+730.2	behaviour	open		B5	
+730.2a	behaviour	open		B5	
+730.2b	behaviour	open		B5	
+730.2c	behaviour	open		B5	
+730.3	behaviour	open		B5	
+730.4	behaviour	open		B5	
+730.4a	behaviour	open		B5	
+730.4b	behaviour	open		B5	
+730.5	behaviour	open		B5	
+730.5a	behaviour	open		B5	
+730.5b	behaviour	open		B5	
+730.5c	behaviour	open		B5	
+730.6	behaviour	open		B5	
+731.1	behaviour	open		S731-MergingwithPermanents	
+731.2	behaviour	open		S731-MergingwithPermanents	cited only in module header Merge
+731.2a	behaviour	open		S731-MergingwithPermanents	cited only in module header Merge
+731.2b	behaviour	open		S731-MergingwithPermanents	
+731.2c	behaviour	restated	Merge.MP	S731-MergingwithPermanents	cited only on a definition, no behaviour theorem
+731.2d	behaviour	restated	Merge.token_by_top	S731-MergingwithPermanents	proof just unfolds a definition
+731.2e	behaviour	open		S731-MergingwithPermanents	
+731.2f	behaviour	open		S731-MergingwithPermanents	
+731.2g	behaviour	open		S731-MergingwithPermanents	
+731.2h	behaviour	open		S731-MergingwithPermanents	
+731.2i	behaviour	open		S731-MergingwithPermanents	cited only in module header MergedTransform
+731.2j	behaviour	open		S731-MergingwithPermanents	
+731.3	behaviour	open		S731-MergingwithPermanents	cited only in module header Merge
+731.3a	behaviour	open		S731-MergingwithPermanents	
+731.3b	behaviour	open		S731-MergingwithPermanents	
+731.3c	behaviour	open		S731-MergingwithPermanents	
+731.3d	behaviour	open		S731-MergingwithPermanents	
+731.3e	behaviour	open		S731-MergingwithPermanents	
+732.1	behaviour	proved	DayNight.never_back		DRIFT: DayNightLoop.lean:146 and KwDaybound.lean:6,64 cite bare 726 (old numbering; 726 is now The Monarch) for day/night = 732
+732.1a	behaviour	open		S732-DayandNight	
+732.2	behaviour	open		S732-DayandNight	cited only in module header DayNight
+732.2a	behaviour	proved	CovR95b.day_becomes_night		
+732.2b	behaviour	proved	CovR95b.night_becomes_day		
+732.2c	behaviour	proved	CovR95b.neither_stays		
+733.1	behaviour	open		S733-TakingShortcuts	
+733.1a	behaviour	open		S733-TakingShortcuts	
+733.1b	behaviour	open		S733-TakingShortcuts	
+733.1c	none	open			
+733.2	behaviour	open		S733-TakingShortcuts	
+733.2a	behaviour	open		S733-TakingShortcuts	
+733.2b	behaviour	open		S733-TakingShortcuts	
+733.2c	behaviour	open		S733-TakingShortcuts	
+733.3	behaviour	open		S733-TakingShortcuts	
+733.4	behaviour	open		S733-TakingShortcuts	cited only in module header Termination
+733.5	behaviour	open		S733-TakingShortcuts	
+733.6	behaviour	open		S733-TakingShortcuts	
+734.1	behaviour	restated	IllegalCast.reverts	S734-HandlingIllegalActions	secondary rule on a theorem citing 4 rules; DRIFT: ActOnStack.lean:7, GameCast.lean:4, GameCosts.lean:81 cite bare 727 (old numbering; 727 is now The Initiative) for illegal-action rewind = 734
+734.2	behaviour	open		S734-HandlingIllegalActions	
+800.1	behaviour	open		B2	
+800.2	behaviour	open		B2	
+800.3	none	open			
+800.4	behaviour	open		B2	
+800.4a	behaviour	proved	EffLoseLeave.lose_lostAt		
+800.4b	behaviour	open		B2	
+800.4c	behaviour	restated	DefaultController.dropOverridesOf	B2	cited only on a definition, no behaviour theorem
+800.4d	behaviour	open		B2	
+800.4e	behaviour	proved	CovR95a.combat_damage_departed		
+800.4f	behaviour	open		B2	
+800.4g	behaviour	open		B2	
+800.4h	behaviour	open		B2	cited only in module header ExtraTurn
+800.4i	behaviour	open		B2	
+800.4j	behaviour	open		B2	
+800.4k	behaviour	proved	CovR95a.departed_player_no_turn		
+800.4m	behaviour	open		B2	
+800.4n	behaviour	open		B2	
+800.4p	behaviour	open		B2	
+800.5	behaviour	open		B2	
+800.6	behaviour	open		B7	
+800.7	behaviour	open		B7	
+801.1	behaviour	open		B2	
+801.2	behaviour	open		B2	cited only in module header Range
+801.2a	behaviour	proved	Range.neighbour_in_range		
+801.2b	behaviour	proved	Range.self_in_range		
+801.2c	behaviour	open		B2	cited only in module header Range
+801.2d	behaviour	open		B2	
+801.3	behaviour	proved	AttackTgt.attacked_in_range		
+801.4	behaviour	open		B2	
+801.5	behaviour	open		B2	
+801.5a	behaviour	open		B2	
+801.5b	behaviour	open		B2	
+801.5c	behaviour	open		B2	
+801.6	behaviour	open		B2	
+801.7	behaviour	open		B2	
+801.7a	behaviour	open		B2	
+801.8	behaviour	open		B2	
+801.9	behaviour	open		B2	
+801.10	behaviour	open		B2	
+801.11	behaviour	open		B2	
+801.12	behaviour	open		B2	
+801.13	behaviour	open		B2	cited only in module header Range
+801.13a	behaviour	open		B2	
+801.13b	behaviour	open		B2	
+801.14	behaviour	open		B2	
+801.15	behaviour	open		B2	
+801.16	behaviour	open		B2	cited only in module header LoopRange
+801.17	behaviour	open		B2	
+801.18	behaviour	open		B2	
+802.1	behaviour	open		B2	
+802.2	behaviour	open		B2	
+802.2a	behaviour	open		B2	
+802.3	behaviour	open		B2	cited only in module header GameAtkTgt
+802.3a	behaviour	open		B2	
+802.3b	behaviour	proved	CovR95a.band_attacks_one_player		
+802.4	behaviour	restated	GameValidAllP6.block_by_defender	B2	secondary rule on a theorem citing 4 rules
+802.4a	behaviour	proved	CovR95a.block_only_own_attackers		
+802.4b	behaviour	open		B2	
+802.5	behaviour	open		B2	
+803.1	behaviour	open		B2	
+803.1a	behaviour	open		B2	
+803.1b	behaviour	open		B2	
+804.1	behaviour	open		B2	
+804.2	behaviour	open		B2	
+805.1	behaviour	open		B2	
+805.2	behaviour	open		B2	
+805.3	behaviour	open		B2	
+805.3a	behaviour	open		B2	
+805.3b	behaviour	open		B2	
+805.4	behaviour	open		B2	
+805.4a	behaviour	open		B2	
+805.4b	behaviour	open		B2	
+805.4c	behaviour	open		B2	
+805.4d	behaviour	open		B2	
+805.5	behaviour	open		B2	
+805.5a	behaviour	open		B2	
+805.5b	behaviour	open		B2	
+805.6	behaviour	open		B2	
+805.6a	behaviour	open		B2	
+805.7	behaviour	open		B2	
+805.8	behaviour	open		B2	
+805.9	behaviour	open		B2	
+805.10	behaviour	open		B2	
+805.10a	behaviour	open		B2	
+805.10b	behaviour	open		B2	
+805.10c	behaviour	open		B2	
+805.10d	behaviour	open		B2	
+805.10e	behaviour	open		B2	
+805.10f	behaviour	open		B2	
+806.1	behaviour	open		B2	
+806.2	behaviour	open		B2	
+806.2a	behaviour	open		B2	
+806.2b	behaviour	open		B2	
+806.2c	behaviour	open		B2	
+806.3	behaviour	open		B2	
+807.1	behaviour	open		B2	
+807.2	behaviour	open		B2	
+807.2a	behaviour	open		B2	
+807.2b	behaviour	open		B2	
+807.2c	behaviour	open		B2	
+807.3	behaviour	open		B2	
+807.4	behaviour	open		B2	
+807.4a	behaviour	open		B2	
+807.4b	behaviour	open		B2	
+807.4c	behaviour	open		B2	
+807.4d	behaviour	open		B2	
+807.4e	behaviour	open		B2	
+807.4f	behaviour	open		B2	
+807.4g	behaviour	open		B2	
+807.4h	behaviour	open		B2	
+807.4i	behaviour	open		B2	
+807.4j	behaviour	open		B2	
+807.5	behaviour	open		B2	
+807.5a	behaviour	open		B2	
+807.5b	behaviour	open		B2	
+808.1	behaviour	open		B2	
+808.2	behaviour	open		B2	
+808.3	behaviour	open		B2	
+808.3a	behaviour	open		B2	
+808.3b	behaviour	open		B2	
+808.4	behaviour	open		B2	
+808.5	behaviour	open		B2	
+809.1	behaviour	open		B2	
+809.2	behaviour	open		B2	
+809.3	behaviour	open		B2	
+809.3a	behaviour	open		B2	
+809.3b	behaviour	open		B2	
+809.3c	behaviour	open		B2	
+809.4	behaviour	open		B2	
+809.5	behaviour	open		B2	
+809.5a	behaviour	open		B2	
+809.5b	behaviour	open		B2	
+809.5c	behaviour	open		B2	
+809.6	behaviour	open		B2	
+809.6a	behaviour	open		B2	
+809.7	behaviour	open		B2	
+810.1	behaviour	open		B2	
+810.2	behaviour	open		B2	
+810.3	behaviour	open		B2	
+810.4	behaviour	open		B2	
+810.5	behaviour	open		B2	
+810.6	behaviour	open		B2	
+810.7	behaviour	open		B2	
+810.8	behaviour	open		B2	
+810.8a	behaviour	open		B2	
+810.8b	behaviour	open		B2	
+810.8c	behaviour	open		B2	
+810.8d	behaviour	open		B2	
+810.9	behaviour	open		B2	
+810.9a	behaviour	open		B2	
+810.9b	behaviour	open		B2	
+810.9c	behaviour	open		B2	
+810.9d	behaviour	open		B2	
+810.9e	behaviour	open		B2	
+810.9f	behaviour	open		B2	
+810.9g	behaviour	open		B2	
+810.9h	behaviour	open		B2	
+810.10	behaviour	open		B2	
+810.10a	behaviour	open		B2	
+810.10b	behaviour	open		B2	
+810.10c	behaviour	open		B2	
+810.10d	behaviour	open		B2	
+810.11	behaviour	open		B2	
+811.1	behaviour	open		B2	
+811.2	behaviour	open		B2	
+811.2a	behaviour	open		B2	
+811.2b	behaviour	open		B2	
+811.2c	behaviour	open		B2	
+811.3	behaviour	open		B2	
+811.4	behaviour	open		B2	
+811.5	behaviour	open		B2	
+900.1	behaviour	open		S900-General	
+900.2	behaviour	open		S900-General	
+901.1	behaviour	open		B3	
+901.2	behaviour	open		B3	
+901.3	behaviour	open		B3	
+901.3a	behaviour	open		B3	
+901.4	behaviour	open		B3	
+901.5	behaviour	open		B3	
+901.6	behaviour	open		B3	
+901.7	behaviour	open		B3	
+901.7a	behaviour	open		B3	
+901.8	behaviour	restated	Events.Event	B3	cited only on a definition, no behaviour theorem
+901.9	behaviour	open		B3	
+901.9a	behaviour	open		B3	
+901.9b	behaviour	open		B3	
+901.9c	behaviour	open		B3	
+901.9d	behaviour	open		B3	
+901.10	behaviour	open		B3	
+901.10a	behaviour	open		B3	
+901.10b	behaviour	open		B3	
+901.11	behaviour	open		B3	
+901.11a	behaviour	open		B3	
+901.11b	behaviour	open		B3	
+901.11c	behaviour	open		B3	
+901.12	behaviour	open		B3	
+901.12a	behaviour	open		B3	
+901.12b	behaviour	open		B3	
+901.12c	behaviour	open		B3	
+901.12d	behaviour	open		B3	
+901.13	behaviour	open		B3	
+901.14	behaviour	open		B3	
+901.14a	behaviour	open		B3	
+901.14b	behaviour	open		B3	
+901.15	heading	open			
+901.15a	behaviour	open		B3	
+901.15b	behaviour	open		B3	
+901.15c	behaviour	open		B3	
+902.1	behaviour	open		B3	
+902.2	behaviour	open		B3	
+902.3	behaviour	open		B3	
+902.4	behaviour	open		B3	cited only in module header Vanguard
+902.5	behaviour	open		B3	cited only in module header Vanguard
+902.5a	behaviour	open		B3	
+902.5b	behaviour	open		B3	cited only in module header Vanguard
+902.6	behaviour	open		B3	
+902.7	behaviour	open		B3	
+903.1	behaviour	open		B3	
+903.2	behaviour	open		B3	
+903.3	behaviour	restated	KwPartner.cmdOK	B3	cited only on a definition, no behaviour theorem
+903.3a	behaviour	open		B3	
+903.3b	behaviour	open		B3	
+903.3c	behaviour	open		B3	
+903.3d	behaviour	open		B3	
+903.3e	behaviour	open		B3	
+903.4	behaviour	restated	KwPartner.CD	B3	cited only on a definition, no behaviour theorem
+903.4a	behaviour	open		B3	
+903.4b	behaviour	open		B3	
+903.4c	none	open			
+903.4d	behaviour	open		B3	
+903.4e	behaviour	open		B3	
+903.4f	behaviour	open		B3	cited only in module header Undef
+903.5	none	open			
+903.5a	behaviour	open		B3	
+903.5b	none	open			
+903.5c	behaviour	open		B3	
+903.5d	behaviour	open		B3	
+903.5e	behaviour	open		B3	
+903.5f	none	open			
+903.6	behaviour	open		B7	
+903.7	behaviour	open		B7	
+903.8	behaviour	proved	CastFrom.castCmd_general		
+903.9	behaviour	open		B3	cited only in module header Commander
+903.9a	behaviour	proved	Commander.cmdDest_gy		
+903.9b	behaviour	proved	Commander.moveRC_never_hand		
+903.9c	behaviour	open		B3	
+903.10	behaviour	open		B3	
+903.10a	behaviour	restated	Commander.noncombat_ignored	B3	proof just unfolds a definition
+903.11	behaviour	open		B3	
+903.11a	behaviour	open		B3	
+903.12	heading	open			
+903.12a	behaviour	open		B3	
+903.12b	behaviour	open		B3	
+903.12c	behaviour	open		B3	
+903.12d	behaviour	open		B3	
+903.12e	behaviour	open		B3	
+903.12f	behaviour	open		B3	
+903.12g	behaviour	open		B3	
+903.12h	behaviour	open		B3	
+903.13	heading	open			
+903.13a	behaviour	open		B3	
+903.13b	behaviour	open		B3	
+903.13c	behaviour	open		B3	
+903.13d	behaviour	open		B3	
+903.13e	behaviour	open		B3	
+903.13f	none	open			
+903.13g	behaviour	open		B3	
+904.1	behaviour	open		B3	
+904.2	behaviour	open		B3	
+904.2a	behaviour	open		B3	
+904.2b	behaviour	open		B3	
+904.3	behaviour	open		B3	cited only in module header AbandonScheme
+904.4	behaviour	open		B3	
+904.5	behaviour	proved	VariantLife.arch_others		
+904.6	behaviour	open		B3	
+904.7	behaviour	open		B3	
+904.8	behaviour	open		B3	
+904.9	behaviour	open		B3	
+904.10	behaviour	open		B3	
+904.11	behaviour	open		B3	
+904.12	heading	open			
+904.12a	behaviour	open		B3	
+904.12b	behaviour	open		B3	
+904.12c	behaviour	open		B3	
+904.13	heading	open			
+904.13a	behaviour	open		B3	
+904.13b	behaviour	open		B3	cited only in module header VariantLife
+904.13c	behaviour	open		B3	
+904.13d	behaviour	open		B3	
+905.1	behaviour	open		B3	
+905.1a	behaviour	open		B3	
+905.1b	behaviour	open		B3	
+905.1c	behaviour	open		B3	
+905.1d	behaviour	open		B3	
+905.2	behaviour	open		B3	
+905.2a	behaviour	open		B3	
+905.2b	behaviour	open		B3	
+905.2c	behaviour	open		B3	
+905.3	behaviour	open		B3	
+905.4	behaviour	open		B3	
+905.4a	behaviour	open		B3	
+905.5	behaviour	open		B3	
+905.6	behaviour	open		B3	
