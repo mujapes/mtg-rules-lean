@@ -73,7 +73,7 @@ theorem gstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · ar_rfl
   · split
     · ar_by fcstep_ar R X ctr cpy dest tgt legal a s _
-    · ar_by fcstep_ar R X ctr cpy dest tgt legal a s _
+    · ar_by GameValidAll.fcstepF_relW (AR) (fun _ => AR.same rfl rfl) (fun h2 h1 => h2.after h1) R ctr cpy dest tgt legal X a (fun s i => fcstep_ar R X ctr cpy dest tgt legal a s i) (fun _ _ _ => by ar_rfl) s i   -- R96
 
 theorem grun_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), AR s.cc.c.ps.s (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s

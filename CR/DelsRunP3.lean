@@ -28,7 +28,7 @@ theorem gstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · dr_rfl
   · split
     · dr_by fcstep_dr R X ctr cpy dest tgt legal a s _
-    · dr_by fcstep_dr R X ctr cpy dest tgt legal a s _
+    · dr_by GameValidAll.fcstepF_relW (DR) (fun _ => DR.same rfl rfl) (fun h2 h1 => h2.after h1) R ctr cpy dest tgt legal X a (fun s i => fcstep_dr R X ctr cpy dest tgt legal a s i) (fun _ _ _ => by dr_rfl) s i   -- R96
 
 theorem grun_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), DR s.cc.c.ps.s (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s

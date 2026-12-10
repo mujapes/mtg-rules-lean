@@ -184,7 +184,7 @@ theorem gstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (e
   · fr_rfl
   · split
     · fr_by fcstep_fr R hR hL X hX ctr cpy dest tgt legal a s _
-    · fr_by fcstep_fr R hR hL X hX ctr cpy dest tgt legal a s _
+    · fr_by GameValidAll.fcstepF_relW (FR P) (fun _ => FR.same rfl) FR.after R ctr cpy dest tgt legal X a (fun s i => fcstep_fr R hR hL X hX ctr cpy dest tgt legal a s i) (fun _ _ _ => FR.same rfl) s i   -- R96
 
 theorem grun_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (effLoop s R y)) (X : RCtx) (hX : DrawNG P X) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), FR P s.cc.c.ps.s (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s

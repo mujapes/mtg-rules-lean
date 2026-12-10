@@ -15,15 +15,15 @@ permanent spell (`GameValidStack.moveStackObj` to the battlefield, 608.3).
 namespace CR.EntersLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
-theorem entO_other (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : z ≠ .battlefield) : entO g o z p = p := by
-  simp [entO, h]
+theorem entO_other (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : z ≠ .battlefield) (hn : o.nrm = none) : entO g o z p = p := by   -- R96: a card with alternative sets gets its normal set there (CovR96a.off_stack_normal)
+  simp [entO, h, nrmP, hn]
 
 /-- no "enters tapped / with counters" effect for o: the entering permanent is unchanged -/
-theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = false) (hp : g.entP1 o = 0) :
+theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = false) (hp : g.entP1 o = 0) (hn : o.nrm = none) :
     entO g o z p = p := by
   unfold entO; split
   · simp [ht, hp]
-  · rfl
+  · simp [nrmP, hn]
 
 /-- THEOREM (614.12, 305.1): a land played enters as a new object (id = the object counter) on the
 battlefield, tapped exactly when an "enters tapped" effect applies to it, with the +1/+1 counters

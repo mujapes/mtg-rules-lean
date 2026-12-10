@@ -119,9 +119,10 @@ theorem entS_loy (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (hH : ∀ a b c o 
 /-- THEOREM (306.5b/310.4b): a permanent spell resolving (leaving the stack in the loop) enters
 with its printed loyalty and defense, whatever its counters were before -/
 theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
-    (hi : y.p.id = g.fresh) (hv : Valid12 g)
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) (hz : z = .battlefield)   -- R96: entering the battlefield (any other zone: a card with alternative sets gets its normal set, CovR96a.off_stack_normal)
     (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty) :   -- R54: no loyalty entry replacement (702.150a changes it: KwEntHook.comp_loop)
     ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.loyalty = o.p.loyP.getD o.p.loyalty ∧ y.p.defense = o.p.defP.getD o.p.defense := by
+  subst hz
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
   · rename_i o hf
@@ -131,13 +132,14 @@ theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entS_loy _ _ _ _ hH]; unfold entO; split <;> rfl, by rw [entS_def]; unfold entO; split <;> rfl⟩
+    · exact ⟨o, hm, hp.2, by rw [entS_loy _ _ _ _ hH]; simp [entO], by rw [entS_def]; simp [entO]⟩
 
 /-- THEOREM (306.5b): with printed loyalty L, it enters with exactly L loyalty counters -/
 theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
-    (hi : y.p.id = g.fresh) (hv : Valid12 g) (L D : Nat) (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty)
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) (hz : z = .battlefield) (L D : Nat) (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty)   -- R96: as enters_with_printed
     (hL : ∀ o ∈ g.objs, o.p.id = t → o.p.loyP = some L ∧ o.p.defP = some D) :
     y.p.loyalty = L ∧ y.p.defense = D := by
+  subst hz
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
   · rename_i o hf
@@ -148,7 +150,7 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · obtain ⟨h1, h2⟩ := hL o hm hp.1
-      rw [entS_loy _ _ _ _ hH, entS_def]; unfold entO; split <;> simp [SB.Perm.printed, h1, h2]
+      rw [entS_loy _ _ _ _ hH, entS_def]; simp [entO, SB.Perm.printed, h1, h2]
 
 /-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
 that many loyalty counters and marks no damage; to a Siege, that many defense counters -/

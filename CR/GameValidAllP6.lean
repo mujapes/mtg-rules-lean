@@ -8,6 +8,7 @@ import CR.GameValidAllP2
 import CR.GameValidAllP3
 import CR.GameValidAllP4
 import CR.GameValidAllP5
+import CR.FaceStep
 -- part 6 of CR.GameValidAll (lines 1359-1628 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -203,6 +204,58 @@ theorem fcstep_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Se
     Settled (fcstep R ctr cpy dest tgt legal X a s i) :=
   if hd : s.cc.c.ps.stepDone = true then fcstep_settled_done R ctr cpy dest tgt legal X a s i h hd else fcstep_settled_in R ctr cpy dest tgt legal X a s i h hd
 
+/-- R96: a cast or land play either leaves the state as it was or ends in a settled window -/
+theorem fcstep_same_or_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (hi : (∃ j md x tg alt adds dv fd, i = .castC j md x tg alt adds dv fd) ∨ ∃ j, i = .land j) :
+    fcstep R ctr cpy dest tgt legal X a s i = s ∨ Settled (fcstep R ctr cpy dest tgt legal X a s i) := by
+  by_cases hd : s.cc.c.ps.stepDone = true
+  · exact Or.inr (fcstep_settled_done R ctr cpy dest tgt legal X a s i (fun h0 => by rw [hd] at h0; cases h0) hd)
+  · rcases hi with ⟨j, md, x, tg, alt, adds, dv, fd, rfl⟩ | ⟨j, rfl⟩
+    · unfold fcstep; dsimp only
+      rw [if_neg hd]
+      split
+      · exact Or.inl rfl
+      · split
+        · exact Or.inr (fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _)
+        · exact Or.inl rfl
+    · unfold fcstep; dsimp only
+      rw [if_neg hd]
+      split
+      · exact Or.inr (fun _ => game_window_ready R.abil R.table.n s.pos.active _)
+      · exact Or.inl rfl
+
+/-- R96: the loop's step with the choice of characteristics (FaceStep.fcstepF) keeps 117.5 -/
+theorem fcstepF_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Settled s) :
+    Settled (fcstepF R ctr cpy dest tgt legal X a s i) := by
+  have key : ∀ (run : FC → FC) (land : Bool) (j : Nat), (∀ s', Settled s' → Settled (run s')) →
+      (∀ s', run s' = s' ∨ Settled (run s')) → Settled (faceStep run land s j) := by
+    intro run land j h1 h2
+    unfold faceStep; split
+    · exact h1 s h
+    · split
+      · exact h1 s h
+      · split
+        · unfold faceBack; split
+          · exact h
+          · rename_i hne
+            rcases h2 (faceIn s j (s.cc.c.ps.s.g.faceCh j)) with e | e
+            · have e' : (run (faceIn s j (s.cc.c.ps.s.g.faceCh j))).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh := by rw [e]; rfl
+              exact absurd e' hne
+            · exact e
+        · exact h
+  cases i with
+  | castC j md x tg alt adds dv fd =>
+    unfold fcstepF; dsimp only; split
+    · exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
+    · exact key _ false j (fun s' hs' => fcstep_settled R ctr cpy dest tgt legal X a s' _ hs')
+        (fun s' => fcstep_same_or_settled R ctr cpy dest tgt legal X a s' _ (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))
+  | land j =>
+    unfold fcstepF; dsimp only; split
+    · exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
+    · exact key _ true j (fun s' hs' => fcstep_settled R ctr cpy dest tgt legal X a s' _ hs')
+        (fun s' => fcstep_same_or_settled R ctr cpy dest tgt legal X a s' _ (Or.inr ⟨_, rfl⟩))
+  | _ => exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
+
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —
 so (704.5) no creature with lethal damage or toughness ≤ 0, no illegal Aura, no player at
@@ -265,7 +318,7 @@ def gstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
   -- 800.4a: a player who has left the game makes no choices: on their turn or with their
   -- priority, the only thing that happens is a pass
   else if out s then fcstep R ctr cpy dest tgt legal X a s (.m .pass)
-  else fcstep R ctr cpy dest tgt legal X a s i
+  else fcstepF R ctr cpy dest tgt legal X a s i   -- R96 (bundle B1): casts and land plays go through the choice of the card's set of characteristics (CR/FaceStep)
 
 def grun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
@@ -305,6 +358,9 @@ theorem grun_all (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
       | exact fcstep_ok R ctr cpy dest tgt legal X a s _ h
       | exact fcstep_prio R ctr cpy dest tgt legal X a s _ hp
       | exact fcstep_settled R ctr cpy dest tgt legal X a s _ hs
+      | exact fcstepF_ok R ctr cpy dest tgt legal X a s _ h
+      | exact fcstepF_prio R ctr cpy dest tgt legal X a s _ hp
+      | exact fcstepF_settled R ctr cpy dest tgt legal X a s _ hs
 
 
 /-- THEOREM (800.4a): a player who has left the game has no say: while they hold priority or

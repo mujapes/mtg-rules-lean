@@ -181,7 +181,7 @@ theorem gstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · rfl
   · split
     · exact fcstep_pt R X ctr cpy dest tgt legal a s _
-    · exact fcstep_pt R X ctr cpy dest tgt legal a s _
+    · exact GameValidAll.fcstepF_relW (fun a b => b.pt = a.pt) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R ctr cpy dest tgt legal X a (fun s i => fcstep_pt R X ctr cpy dest tgt legal a s i) (fun _ _ _ => rfl) s i   -- R96
 
 theorem grun_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.pt = s.cc.c.ps.s.pt

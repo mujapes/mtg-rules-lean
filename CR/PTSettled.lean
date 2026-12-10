@@ -115,7 +115,7 @@ theorem gstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boar
   · exact h
   · split
     · exact fcstep_boardL R ctr cpy dest tgt legal X a s _ h
-    · exact fcstep_boardL R ctr cpy dest tgt legal X a s _ h
+    · exact fcstepF_or BoardL R ctr cpy dest tgt legal X a (fun s i h => fcstep_boardL R ctr cpy dest tgt legal X a s i h) (fun s i hi hd => fcstep_put_or R ctr cpy dest tgt legal X a s i (fun cc => cc.c.ps.stepDone = false → Gm.setPT cc.c.ps.s.pt cc.c.ps.s.g = cc.c.ps.s.g) (fun R' tg' m cc _ => fcAct_boardL R' ctr cpy dest tg' legal X s.pos.active m cc) (fun cc _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _) hi hd) s i h   -- R96
 
 theorem grun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (grun R ctr cpy dest tgt legal X a is s)

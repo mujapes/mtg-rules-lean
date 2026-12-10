@@ -188,13 +188,19 @@ def rekey {β} (t n : Nat) (l : List (Nat × β)) : List (Nat × β) := l.map fu
 
 /-- 614.12 (R27): the entry modification touches only tapped and the +1/+1 counters -/
 theorem entO_id (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).id = p.id := by
-  unfold entO; split <;> rfl
+  unfold entO; split
+  · rfl
+  · unfold nrmP; split <;> rfl
 
 theorem entO_attached (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).attached = p.attached := by
-  unfold entO; split <;> rfl
+  unfold entO; split
+  · rfl
+  · unfold nrmP; split <;> rfl
 
 theorem entO_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).ctrl = p.ctrl := by
-  unfold entO; split <;> rfl
+  unfold entO; split
+  · rfl
+  · unfold nrmP; split <;> rfl
 
 /-- R54: the resolving-spell entry hook frame: only tapped/loyalty/ctrs; everything else kept -/
 theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :

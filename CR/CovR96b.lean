@@ -1,0 +1,212 @@
+import CR.CovR96a
+set_option linter.deprecated false
+/-!
+# R96 (bundle B1, card faces) part 2: adventurer (716), omen (721), prototype (719), preparation (723) cards
+
+The layout-specific behaviour of the loop's cast (`FaceStep.fcstepF`, run by gstep / lstep): which
+choices of a set of characteristics each layout allows (`faceOK`), what the loop then evaluates,
+what is on the stack, what the spell becomes when it leaves the stack, what a copy is.
+General forms are in CR/CovR96a; here each is tied to the layout whose rule states it.
+Quantified over every rules record, state and input; no card names.
+
+Not claimed (GAPS 370): 716.3d and the matching Omen rule (where the resolving spell goes: the loop's `dest` is not
+layout-aware), a prototyped permanent leaving the battlefield (719.4 for permanents), the prepared
+designation and its exiled copy (the rest of 723.3).
+-/
+namespace CR.CovR96b
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovR96a
+
+/-- THEOREM (709.2 / 716.2c / 721.2c / 723.2c, one statement for every layout): a card printed with
+several sets of characteristics is ONE card. Choosing a set makes no second object anywhere: the
+game has as many objects, and every player as many cards in hand, as before the choice. -/
+theorem one_card (s : FC) (j k pl : Nat) :
+    (faceIn s j k).cc.c.ps.s.g.objs.length = s.cc.c.ps.s.g.objs.length ∧
+    handSize (faceIn s j k).cc.c.ps.s.g pl = handSize s.cc.c.ps.s.g pl :=
+  split_one_card s j k pl
+
+/-- a cast that does not go through leaves no trace of the choice: the game is exactly as before
+(the chosen set never stays in use on a card in a hand, graveyard, library or exile) -/
+theorem failed_cast_no_trace (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hfr : (fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd)).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s := by
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn] at hfr ⊢
+  split
+  · rename_i hk; rw [if_pos hk] at hfr
+    unfold faceBack at hfr ⊢; split
+    · rfl
+    · rename_i hne; rw [if_neg hne] at hfr; exact absurd hfr hne
+  · rfl
+
+/-- the two choices of a card whose inset frame (or other face) may be cast: both are accepted -/
+theorem two_choices (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n f : SB.Perm) (k : Nat)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hl : o.lay = Lay.adventure ∨ o.lay = Lay.omen ∨ o.lay = Lay.prototype) (hb : o.alt = [f])
+    (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) := by
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn, hk]
+  have : faceOK false o k = true := by
+    have hk' : k = 0 ∨ k = 1 := by omega
+    rcases hl with hl | hl | hl <;> rcases hk' with rfl | rfl <;>
+      simp [faceOK, hl, hb, Lay.mdfc, Lay.split, Lay.fuse, Lay.adventure, Lay.omen, Lay.prototype]
+  simp [this]
+
+/-! ## 716 adventurer cards -/
+
+/-- THEOREM (716.3): as a player casts an adventurer card they choose whether they cast it normally
+or as an Adventure: the loop accepts either choice and runs its cast with the card's normal set
+(choice 0) or the Adventure's set (choice 1) in use. -/
+theorem adventure_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n f : SB.Perm) (k : Nat)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hl : o.lay = Lay.adventure) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
+    (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
+  ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inl hl) hb hk h1,
+   showAlt_zero o n hn, showAlt_alt o 0 f (by simp [hb])⟩
+
+/-- THEOREM (716.3a): casting an adventurer card as an Adventure, only the alternative
+characteristics are evaluated to see if it can be cast: the announcement check failing for the
+Adventure's set refuses the cast, whatever the creature (normal) set would allow. -/
+theorem adventure_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) (o : GO) (n f : SB.Perm)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
+    (_hl : o.lay = Lay.adventure) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = 1)
+    (hc : choiceOK R (faceIn s j 1).cc.c.ps.s.g legal j f.name md x tg = false) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s :=
+  chosen_evaluated R ctr cpy dest tgt legal X a s j md x tg o n f 0 hd ho hn hh hk (by simp [hb]) hc
+
+/-- THEOREM (716.3b): while on the stack as an Adventure, the spell has only its alternative
+characteristics: the object the loop's cast puts on the stack carries the Adventure's set (its name
+is the Adventure's, not the card's). -/
+theorem adventure_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
+  ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
+
+/-- THEOREM (716.3c + 716.2b): if an Adventure spell is copied, the copy is also an Adventure: the
+loop's copy has the alternative characteristics in use (the same name as the spell, not the card's
+normal name), and the alternative set itself is among the values copied. -/
+theorem adventure_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.adventure) (hu : o.altUp = true) :
+    (CR.CopySpellLoop.copyObj s c o).lay = Lay.adventure ∧ (CR.CopySpellLoop.copyObj s c o).altUp = true ∧
+    (CR.CopySpellLoop.copyObj s c o).p.name = o.p.name ∧ (CR.CopySpellLoop.copyObj s c o).alt = o.alt :=
+  ⟨hl, hu, rfl, rfl⟩
+
+/-- ("has an Adventure", a definition of the phrase: not counted) an object "has an Adventure" whether or not it currently uses it: the printed
+alternative set stays on the object through the choice, the cast and the move off the stack. -/
+theorem has_adventure_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.adventure) :
+    (o.showAlt k).lay = Lay.adventure ∧ (o.showAlt k).alt = o.alt ∧
+    (∃ x ∈ (toStack g o).objs, x.p.id = g.fresh ∧ x.lay = Lay.adventure ∧ x.alt = o.alt) :=
+  ⟨(showAlt_data o k).2.2.1.trans hl, (showAlt_data o k).2.1,
+   by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩⟩
+
+/-! ## 721 omen cards -/
+
+/-- THEOREM (721.3): as a player casts an omen card they choose whether they cast it normally or as
+an Omen: either choice is accepted by the loop. -/
+theorem omen_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n f : SB.Perm) (k : Nat)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hl : o.lay = Lay.omen) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) ∧
+    (o.showAlt 0).p = wear n o.p ∧ (o.showAlt 1).p = wear f o.p :=
+  ⟨two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inr (Or.inl hl)) hb hk h1,
+   showAlt_zero o n hn, showAlt_alt o 0 f (by simp [hb])⟩
+
+/-- THEOREM (721.3a): casting an omen card as an Omen, only the alternative characteristics are
+evaluated to see if it can be cast. -/
+theorem omen_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) (o : GO) (n f : SB.Perm)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
+    (_hl : o.lay = Lay.omen) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = 1)
+    (hc : choiceOK R (faceIn s j 1).cc.c.ps.s.g legal j f.name md x tg = false) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s :=
+  chosen_evaluated R ctr cpy dest tgt legal X a s j md x tg o n f 0 hd ho hn hh hk (by simp [hb]) hc
+
+/-- THEOREM (721.3b): while on the stack as an Omen, the spell has only its alternative
+characteristics. -/
+theorem omen_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
+  ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
+
+/-- THEOREM (721.4): in every zone except the stack, and on the stack when not cast as an Omen, an
+omen card has only its normal characteristics: (a) the Omen spell leaving the stack for any zone but
+the battlefield (an Omen is never a permanent spell) becomes an object with exactly the normal set;
+(b) cast normally, the set in use is the normal one; (c) a cast that fails leaves the card as it was. -/
+theorem omen_normal_elsewhere (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.Perm)
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hn : o.nrm = some n)
+    (_hl : o.lay = Lay.omen) (hz : z ≠ .battlefield) :
+    ({ o with zone := z, token := o.token || (o.copy && z == .battlefield),
+              p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn) } ∈ (moveStackObj g t z).objs) ∧
+    (wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn)).name = n.name ∧
+    (o.showAlt 0).p = wear n o.p :=
+  ⟨off_stack_normal g t z o n hf hn hz, rfl, showAlt_zero o n hn⟩
+
+/-- THEOREM (721.3c + 721.2b): if an Omen spell is copied, the copy is also an Omen, with the
+alternative characteristics in use; the alternative set is among the values copied. -/
+theorem omen_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.omen) (hu : o.altUp = true) :
+    (CR.CopySpellLoop.copyObj s c o).lay = Lay.omen ∧ (CR.CopySpellLoop.copyObj s c o).altUp = true ∧
+    (CR.CopySpellLoop.copyObj s c o).p.name = o.p.name ∧ (CR.CopySpellLoop.copyObj s c o).alt = o.alt :=
+  ⟨hl, hu, rfl, rfl⟩
+
+/-- ("has an Omen", a definition: not counted) an object "has an Omen" whether or not it currently uses it. -/
+theorem has_omen_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.omen) :
+    (o.showAlt k).lay = Lay.omen ∧ (o.showAlt k).alt = o.alt ∧
+    (∃ x ∈ (toStack g o).objs, x.p.id = g.fresh ∧ x.lay = Lay.omen ∧ x.alt = o.alt) :=
+  ⟨(showAlt_data o k).2.2.1.trans hl, (showAlt_data o k).2.1,
+   by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩⟩
+
+/-! ## 719 prototype cards -/
+
+/-- THEOREM (719.3): as a player casts a prototype card they choose whether they cast it normally or
+as a prototyped spell: either choice is accepted by the loop. -/
+theorem prototype_choice (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n f : SB.Perm) (k : Nat)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hl : o.lay = Lay.prototype) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) :=
+  two_choices R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n f k hd ho hn (Or.inr (Or.inr hl)) hb hk h1
+
+/-- THEOREM (719.3b + 719.2a): both a prototyped spell and the permanent it becomes have only the
+alternative set: the spell the loop's cast puts on the stack carries it, the permanent the resolving
+spell becomes keeps the set that was on the stack (same name key, with the printed sets and layout
+still on the object), and the loop's copy of the spell has it too. -/
+theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
+    (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (s : WG) (c : Option Nat) :
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (∃ x ∈ (moveStackObj g' t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g'.fresh ∧ x.p.name = sp.p.name ∧
+      x.nrm = sp.nrm ∧ x.alt = sp.alt ∧ x.lay = sp.lay) ∧
+    ((CR.CopySpellLoop.copyObj s c sp).alt = sp.alt ∧ (CR.CopySpellLoop.copyObj s c sp).p.name = sp.p.name) :=
+  ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf, rfl, rfl⟩
+
+/-! ## 723 preparation cards -/
+
+/-- THEOREM (723.3 + 723.4): a preparation card can't be cast using the alternative characteristics
+of its inset frame: the loop refuses every such choice; so (723.4) the card is only ever cast with
+its normal set in use. -/
+theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm)
+    (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
+    (hl : o.lay = Lay.prepare) :
+    (∀ k, s.cc.c.ps.s.g.faceCh j = k + 1 → fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s) ∧
+    (s.cc.c.ps.s.g.faceCh j = 0 → fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
+        faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j 0) (.castC j md x tg alt adds dv fd)) ∧
+      (o.showAlt 0).p = wear n o.p) := by
+  refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn⟩⟩
+  · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
+      (by simp [faceOK, hk, hl, Lay.prepare, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
+  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn, hk]
+    have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.prepare, Lay.split, Lay.fuse]
+    simp [this]
+
+/-- THEOREM (723.2b; the phrase "has a prepare spell" is a definition, not counted): an object has a prepare spell whether or not anything uses it, and
+the prepare spell's characteristics are among the values copied. -/
+theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepare) (s : WG) (c : Option Nat) :
+    (o.showAlt k).lay = Lay.prepare ∧ (o.showAlt k).alt = o.alt ∧
+    (∃ x ∈ (toStack g o).objs, x.p.id = g.fresh ∧ x.lay = Lay.prepare ∧ x.alt = o.alt) ∧
+    (CR.CopySpellLoop.copyObj s c o).alt = o.alt ∧ (CR.CopySpellLoop.copyObj s c o).lay = Lay.prepare :=
+  ⟨(showAlt_data o k).2.2.1.trans hl, (showAlt_data o k).2.1,
+   by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩, rfl, hl⟩
+
+end CR.CovR96b

@@ -69,7 +69,7 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entS_ctrl, entO_ctrl]; simp [zctl, hp.2], by unfold entS entO; split <;> (try split) <;> simp [SB.Flag.sick, Nat.testBit_or]⟩
+    · exact ⟨o, hm, hp.2, by rw [entS_ctrl, entO_ctrl]; simp [zctl, hp.2], by simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩
 
 /-! ## 400.7 an object that changes zones becomes a new object
 
@@ -105,7 +105,12 @@ theorem entO_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObj p) : 
   obtain ⟨a, b, _, _, e, f, k, l, m, n, q⟩ := h
   unfold entO; split
   · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
-  · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
+  · unfold nrmP; split
+    · have hs : p.kw.testBit SB.Flag.sick = true := n
+      refine ⟨a, b, rfl, rfl, e, f, k, l, m, ?_, q⟩   -- R96: the normal set on the new object keeps its status
+      show ((if p.kw.testBit SB.Flag.sick then _ ||| 2 ^ SB.Flag.sick else _) : Nat).testBit SB.Flag.sick = true
+      rw [if_pos hs]; simp [SB.Flag.sick, Nat.testBit_or]
+    · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
 
 /-- R54: the resolving-spell entry hook keeps the NewObjE form (it changes only tapped/loyalty/ctrs) -/
 theorem entS_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) : NewObjE (entS g o z p) := by

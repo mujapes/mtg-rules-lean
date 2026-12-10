@@ -117,6 +117,9 @@ theorem gstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (eff
     WK s.cc.c.ps.s (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold gstep; split
   · exact HK.refl _
-  · split <;> exact fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s _
+  · split
+    · exact fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s _
+    · exact GameValidAll.fcstepF_rel (fun a b => WK a.cc.c.ps.s b.cc.c.ps.s) (fun _ => HK.refl _) (fun h1 h2 => h1.trans h2) R ctr cpy dest tgt legal X a
+        (fun s i => fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s i) (fun s j k => saRun_hk (GameValidAll.faceSA j k) 0 _ (List.prefix_refl _)) s i   -- R96
 
 end CR.HookKeepP7

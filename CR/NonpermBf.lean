@@ -94,7 +94,7 @@ theorem move_bf (g : Game) (t : Nat) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
   · exact key
   · rcases key with h | h
     · exact .inl (by rw [entFix_old g o' (Nat.ne_of_lt (hv o' h))]; exact h)
-    · exact .inr (by unfold entFix entO; split <;> (try split) <;> exact h)
+    · exact .inr (by unfold entFix; split <;> (try simp only [entO, ↓reduceIte]) <;> exact h)
 
 theorem first_bf (g : Game) (q : GO → Bool) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
     ∀ o ∈ ((EffI.first q .battlefield).run g).objs, o ∈ g.objs ∨ o.p.nonperm = false := by
@@ -112,6 +112,6 @@ theorem first_bf (g : Game) (q : GO → Bool) (hv : ∀ x ∈ g.objs, x.p.id < g
   · exact key
   · rcases key with h | h
     · exact .inl (by rw [entFix_old g o' (Nat.ne_of_lt (hv o' h))]; exact h)
-    · exact .inr (by unfold entFix entO; split <;> (try split) <;> exact h)
+    · exact .inr (by unfold entFix; split <;> (try simp only [entO, ↓reduceIte]) <;> exact h)
 
 end CR.NonpermBf

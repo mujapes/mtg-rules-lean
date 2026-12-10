@@ -139,26 +139,61 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
       · exact newOK_same legal _ _ rfl
     | _ => first | exact newOK_same legal _ _ rfl | (simp only; split <;> exact newOK_same legal _ _ rfl)
 
+/-- R96 (bundle B1): a cast is looked at with the card's chosen set of characteristics in use
+(FaceStep.faceIn): the state the loop's target rule reads is s itself or s with that choice applied
+(same recorded choices) -/
+def Seen (s s0 : FC) : Prop := s0.chs = s.chs ∧ (s0 = s ∨ ∃ j k, s0 = faceIn s j k)
+
+theorem fcstepF_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
+    ∃ s0, Seen s s0 ∧ NewOK legal s0 (fcstepF R ctr cpy dest tgt legal X a s i) := by
+  have h0 : ∃ s0, Seen s s0 ∧ NewOK legal s0 (fcstep R ctr cpy dest tgt legal X a s i) :=
+    ⟨s, ⟨rfl, Or.inl rfl⟩, fcstep_newOK R ctr cpy dest tgt legal X a s i⟩
+  have hs : ∃ s0, Seen s s0 ∧ NewOK legal s0 s := ⟨s, ⟨rfl, Or.inl rfl⟩, newOK_same legal _ _ rfl⟩
+  have key : ∀ (land : Bool) (j : Nat), ∃ s0, Seen s s0 ∧
+      NewOK legal s0 (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j) := by
+    intro land j
+    unfold faceStep; split
+    · exact h0
+    · split
+      · exact h0
+      · split
+        · unfold faceBack; split
+          · exact hs
+          · exact ⟨faceIn s j _, ⟨rfl, Or.inr ⟨_, _, rfl⟩⟩, fcstep_newOK R ctr cpy dest tgt legal X a _ i⟩
+        · exact hs
+  cases i with
+  | castC j md x tg alt adds dv fd =>
+    unfold fcstepF; dsimp only; split
+    · exact h0
+    · exact key false j
+  | land j =>
+    unfold fcstepF; dsimp only; split
+    · exact h0
+    · exact key true j
+  | _ => exact h0
+
 theorem gstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
-    NewOK legal s (gstep R ctr cpy dest tgt legal X a s i) := by
+    ∃ s0, Seen s s0 ∧ NewOK legal s0 (gstep R ctr cpy dest tgt legal X a s i) := by
   unfold gstep; split
-  · exact newOK_same legal _ _ rfl
+  · exact ⟨s, ⟨rfl, Or.inl rfl⟩, newOK_same legal _ _ rfl⟩
   · split
-    · exact fcstep_newOK R ctr cpy dest tgt legal X a s _
-    · exact fcstep_newOK R ctr cpy dest tgt legal X a s _
+    · exact ⟨s, ⟨rfl, Or.inl rfl⟩, fcstep_newOK R ctr cpy dest tgt legal X a s _⟩
+    · exact fcstepF_newOK R ctr cpy dest tgt legal X a s i
 
 /-- THEOREM (601.2c, whole input): an input of the full game (flow step, 800.4a purge, 603.3d
-announcements) records only targets that were legal by the loop's rule when they were chosen -/
+announcements) records only targets that were legal by the loop's rule when they were chosen
+(R96: in the state the cast was looked at, `Seen`: the card's chosen set of characteristics in use) -/
 theorem lstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
-    NewOK legal s (lstep R ctr cpy dest tgt legal X a s i) := by
+    ∃ s0, Seen s s0 ∧ NewOK legal s0 (lstep R ctr cpy dest tgt legal X a s i) := by
   unfold lstep; split
-  · exact newOK_same legal _ _ rfl
+  · exact ⟨s, ⟨rfl, Or.inl rfl⟩, newOK_same legal _ _ rfl⟩
   · split
-    · apply newOK_same; unfold annFC; split <;> rfl
-    have h := gstep_newOK R ctr cpy dest tgt legal X a s i
+    · refine ⟨s, ⟨rfl, Or.inl rfl⟩, ?_⟩; apply newOK_same; unfold annFC; split <;> rfl
+    obtain ⟨s0, hs0, h⟩ := gstep_newOK R ctr cpy dest tgt legal X a s i
     have e1 : (annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))).chs =
         (gstep R ctr cpy dest tgt legal X a s i).chs := by
       unfold annFC; split <;> rfl
+    refine ⟨s0, hs0, ?_⟩
     intro e he hn
     have he' : e ∈ (annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))).chs := he
     rw [e1] at he'; exact h e he' hn
@@ -342,7 +377,7 @@ Triggered abilities choose as they are put (603.3d), inside the input: `annRecs_
 theorem lrun_targets_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (j : Nat) (hj : j < is.length) :
     let sj := lrun R ctr cpy dest tgt legal X a (is.take j) s
     let g := sj.cc.c.ps.s.g
-    (∀ e ∈ (lrun R ctr cpy dest tgt legal X a (is.take (j + 1)) s).chs, e ∉ sj.chs →
+    (∃ s0, Seen sj s0 ∧ let g := s0.cc.c.ps.s.g; ∀ e ∈ (lrun R ctr cpy dest tgt legal X a (is.take (j + 1)) s).chs, e ∉ sj.chs →   -- R96: g = the game the cast was looked at in (the chosen set of characteristics in use)
       ∃ src o, objById g src = some o ∧ ∀ t ∈ e.2.2.2, legal g t = true ∧
         (∀ tid x, t = .obj tid → objById g tid = some x →
           protFrom g x o.p = false ∧ hasShroud g x = false ∧ (x.p.ctrl ≠ o.p.ctrl → hexFrom g x o.p = false)) ∧
@@ -353,10 +388,11 @@ theorem lrun_targets_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) 
   have ht : is.take (j + 1) = is.take j ++ [is[j]] := by
     rw [List.take_add_one, List.getElem?_eq_getElem hj]; rfl
   refine ⟨?_, ?_⟩
-  · intro e he hn
-    rw [ht] at he
-    simp only [lrun, List.foldl_append, List.foldl_cons, List.foldl_nil] at he hn ⊢
-    obtain ⟨src, o, ho, hl⟩ := lstep_newOK R ctr cpy dest tgt legal X a _ is[j] e he hn
+  · rw [ht]
+    simp only [lrun, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    obtain ⟨s0, hs0, h⟩ := lstep_newOK R ctr cpy dest tgt legal X a (List.foldl (lstep R ctr cpy dest tgt legal X a) s (is.take j)) is[j]
+    refine ⟨s0, hs0, fun e he hn => ?_⟩
+    obtain ⟨src, o, ho, hl⟩ := h e he (by rw [hs0.1]; exact hn)
     exact ⟨src, o, ho, fun t htm => ⟨(legalG_spec legal _ src t o ho (hl t htm)).1, legalG_no_bad legal _ src o ho t (hl t htm)⟩⟩
   · intro pl src k cs tg hi hd ho hne t htm
     cases hb : legalG legal _ src t with

@@ -29,7 +29,7 @@ theorem gstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i :
   · ck_rfl
   · split
     · ck_by fcstep_or R X ctr cpy dest tgt legal a s _
-    · ck_by fcstep_or R X ctr cpy dest tgt legal a s _
+    · ck_by GameValidAll.fcstepF_relW (OR) (fun _ => OR.same rfl) OR.after R ctr cpy dest tgt legal X a (fun s i => fcstep_or R X ctr cpy dest tgt legal a s i) (fun _ _ _ => by ck_rfl) s i   -- R96
 
 theorem grun_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), OR s.cc.c.ps.s (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s

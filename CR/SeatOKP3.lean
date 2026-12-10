@@ -236,7 +236,7 @@ theorem gstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
   · exact h
   · split
     · exact fcstep_seats R hR X hX ctr cpy dest tgt legal a s _ h
-    · exact fcstep_seats R hR X hX ctr cpy dest tgt legal a s _ h
+    · exact fcstepF_ind (fun s => Seats n s.cc.c.ps.s.g) R ctr cpy dest tgt legal X a (fun s i h => fcstep_seats R hR X hX ctr cpy dest tgt legal a s i h) (fun s j k h o' ho => by obtain ⟨o, hm, rfl⟩ := faceIn_mem s j k o' ho; rw [(faceH_kept j k o).2.2.2.1, (faceH_kept j k o).2.2.2.2]; exact h o hm) s i h   -- R96
 
 theorem grun_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), Seats n s.cc.c.ps.s.g → Seats n (grun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g

@@ -64,7 +64,7 @@ theorem entZ_keep_x (z : Zone) (g M : Game) (x : GO) (hx : x ∈ M.objs) :
     ∃ x' ∈ (entZ z g M).objs, x'.p.id = x.p.id ∧ x'.zone = x.zone ∧ x'.p.name = x.p.name := by
   rcases entZ_cases z g M with e | e <;> rw [e]
   · exact ⟨x, hx, rfl, rfl, rfl⟩
-  · exact ⟨entFix g x, List.mem_map_of_mem hx, by simp, by simp, by unfold entFix entO; split <;> (try split) <;> rfl⟩
+  · exact ⟨entFix g x, List.mem_map_of_mem hx, by simp, by simp, by unfold entFix; split <;> (try simp only [entO, ↓reduceIte]) <;> rfl⟩
 
 /-- THEOREM (701.23a): when the search finds (choice 0) and changes the game, the card found was
 in pl's library with q, and it is now in z as a new object (the next id) with the same name -/

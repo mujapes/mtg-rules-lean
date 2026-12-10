@@ -33,7 +33,7 @@ theorem gstep_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) (s : FC) (i : FIn
   · er_rfl
   · split
     · er_by fcstep_er R X ctr cpy dest tgt L a s _
-    · er_by fcstep_er R X ctr cpy dest tgt L a s _
+    · er_by GameValidAll.fcstepF_relW (ER L) (fun _ => ER.same rfl rfl) (fun h2 h1 => h2.after h1) R ctr cpy dest tgt L X a (fun s i => fcstep_er R X ctr cpy dest tgt L a s i) (fun _ _ _ => by er_rfl) s i   -- R96
 
 theorem grun_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) :
     ∀ (is : List FIn) (s : FC), ER L s.cc.c.ps.s (grun R ctr cpy dest tgt L X a is s).cc.c.ps.s

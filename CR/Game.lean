@@ -33,6 +33,9 @@ structure GO where
   p     : Perm
   dz    : Zone := .graveyard -- 614.6: where it goes if it would die (replacement, e.g. exile instead)
   emblem : Bool := false     -- 114.5 (R17): an emblem: neither a card nor a permanent (CardWords.isCard)
+  nrm : Option Perm := none  -- R96 (bundle B1, sections 709 to 723): the card's NORMAL characteristics, present exactly for a card printed with alternative sets of characteristics (card data, never changed by the loop); the set in use is the one written in p (GO.altUp)
+  alt : List Perm := []      -- R96: the alternative sets of characteristics printed on the card, in order (split: left half, right half; double-faced: the back face; adventurer/omen/prototype/preparation: the inset frame)
+  lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
 triggered abilities it is (its effect), lasting (stated duration, 603.7b), born (Game.evs length when
@@ -148,14 +151,59 @@ structure Game where
   phyl : List (Nat × Nat) := []   -- 702.150a/107.4f (R42, GAPS 338 (4)): (spell id, Phyrexian symbols paid with 2 life each); read on entry (CR/KwCompleatedLoop)
   apl : Nat := 0   -- 102.1/500 (R42, GAPS 338 (3)): mirror of the active player seat for Game-level conditions
   teffAP : List (Nat × Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d/702.161a (R42, GAPS 338 (3)): (seat, type-changing effect) in force only while seat = apl (CR/KwLivingMetalLoop)
+  faceCh : Nat → Nat := fun _ => 0   -- 709.3/712.8b/712.9/716.3/719.3/721.3 (R96, bundle B1): the set of characteristics the player chooses for object id as they cast or play it (0 = the normal set, k = the k-th alternative, GO.alt); an input of the game like picks/hostC, read by the loop when the cast or land play is put in (CR/FaceStep.fcstepF)
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
+/-! ## 709-723 (R96, bundle B1): cards with alternative sets of characteristics -/
+
+/-- the layouts the loop tells apart (GO.lay) -/
+def Lay.split : Nat := 1      -- 709: two halves (alt = [left, right]); the normal set is the two halves combined (709.4)
+def Lay.fuse : Nat := 2       -- 709 + fuse (702.102a): a split card with fuse
+def Lay.flip : Nat := 3       -- 710
+def Lay.tdfc : Nat := 4       -- 712: nonmodal double-faced
+def Lay.mdfc : Nat := 5       -- 712: modal double-faced
+def Lay.adventure : Nat := 6  -- 716
+def Lay.omen : Nat := 7       -- 721
+def Lay.prototype : Nat := 8  -- 719
+def Lay.prepare : Nat := 9    -- 723
+def Lay.meld : Nat := 10      -- 713
+
+/-- the set of characteristics f on the object whose permanent record is p: everything printed comes
+from f; which object it is (id), who controls it, and its status (attachment, timestamp, damage, tapped,
+counters, designations, summoning sickness) stay -/
+def wear (f p : Perm) : Perm :=
+  { f with id := p.id, ctrl := p.ctrl, bctl := p.bctl, attached := p.attached, attachedPl := p.attachedPl, ts := p.ts,
+           damage := p.damage, dt := p.dt, tapped := p.tapped, plus := p.plus, minus := p.minus, capped := p.capped,
+           kwc := p.kwc, lore := p.lore, ctrs := p.ctrs, chapterPending := p.chapterPending, des := p.des,
+           kw := if p.kw.testBit SB.Flag.sick then f.kw ||| 2 ^ SB.Flag.sick else f.kw }
+
+/-- 709.4/716.4/721.4: the normal characteristics of o written on the record p (an object
+printed with one set of characteristics: p itself) -/
+def nrmP (o : GO) (p : Perm) : Perm :=
+  match o.nrm with
+  | some n => wear n p
+  | none => p
+
+/-- an alternative set of characteristics is in use on o (its name is not its normal name) -/
+def GO.altUp (o : GO) : Bool :=
+  match o.nrm with
+  | some n => o.p.name != n.name
+  | none => false
+
+/-- 709.3/712.8b/716.3/719.3/721.3: o with its k-th alternative set of characteristics in use (k = 0,
+or no such set: its normal set) -/
+def GO.showAlt (k : Nat) (o : GO) : GO :=
+  match k, o.alt[k - 1]? with
+  | k' + 1, some f => { o with p := wear f o.p }
+  | _, _ => { o with p := nrmP o o.p }
+
 /-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
-with counters" replacement effects in force for o; any other destination zone: unchanged -/
+with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
+an object printed with alternative sets of characteristics has only its normal set there -/
 def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
-  if z = .battlefield then { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o } else p
+  if z = .battlefield then { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o } else nrmP o p
 
 /-- R54 (GAPS 340): the resolving-spell entry hook (Game.entH) on the loop's own path (moveStackObj):
 only tapped (can only become tapped), loyalty and the kind-coded counters change -/

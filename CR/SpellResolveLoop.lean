@@ -33,7 +33,7 @@ theorem to_owner_graveyard (g : Game) (t : Nat) (o : GO)
     ∃ o' ∈ (moveStackObj g t .graveyard).objs, o'.zone = .graveyard ∧ o'.owner = o.owner ∧ o'.p.ctrl = o.owner := by
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, ?_⟩
-  simp [entO, zctl, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+  simp [entO_ctrl, zctl, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 /-- THEOREM (304.2, 307.2, 608.2n): resolving a spell follows its effect first and then moves it -/
 theorem effect_then_moved (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) (x : Nat × Nat) (s : WG)

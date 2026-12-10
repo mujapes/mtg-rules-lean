@@ -86,7 +86,7 @@ theorem sxoOne_exiled (s : WG) (e : Nat × Option Cost) (o : GO)
   have hz : exZ s.g e.1 .exile = .exile := by unfold exZ; split <;> rfl
   simp only [leaveStack, hz, moveStackObj, hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, rfl, rfl⟩
-  simp [entO, SB.Perm.reborn]
+  simp [entO_id, SB.Perm.reborn]
 
 /-- THEOREM (601.3, 701.65a): while it remains exiled, the permission finds the object for that player -/
 theorem findLast_found (g : Game) (pl i : Nat) (k : Cost) (o : GO) (hl : (pl, i, k) ∈ g.lcast) (hr : laterOK g i = true)
