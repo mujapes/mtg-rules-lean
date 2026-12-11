@@ -903,3 +903,4 @@ CR/Zones
 CR/Zones4
 CR/Zones405
 CR/CopyCopiable
+CR/CopyLoop

@@ -2532,7 +2532,7 @@ rule	class	status	theorem	needs	note	wired
 706.8b	behaviour	proved	CovR91.reroll_replaces			loop
 706.8c	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)	
 707.1	heading	open		B4	W0 Part B: heading in sentence form, no machine behaviour	
-707.2	behaviour	proved-island	CopyCopiable.ptB_copy		12-11 AUDIT: theorem CopyCopiable.ptB_copy does not resolve to any declaration; set open. 12-11 late: copies wear copiable values (l1k: layer 1 over records with layer-4/7 results erased; P/T key pk / set cpt); loop P/T rule ptStore starts from ptB, types from keyT; also ptB_ignores_pt, keyT_copiable, l1k_ignores_types	island
+707.2	behaviour	proved	CopyLoop.copy_copiable		12-11: the loop copy step (copyE, EffI) writes the source copiable values l1k (layer 1 over records with layer-4/7 results erased; P/T key pk / set cpt), unchanged by the loop writes lay/setPT; ptB/l1k/ptStore/tyG are not in the lrun closure (WG.pt/ty are parameters), so CopyCopiable.ptB_copy etc. stay helpers	loop
 707.2a	behaviour	proved-island	CovW1_K11.wear_fields	B4	W1: colour, keyword bits/params (rules text) copied with the copiable values	helper
 707.2b	behaviour	proved-island	CopyVal.copy_fixed			island
 707.2c	behaviour	proved	CovW1_K11.copy_values	B4	W1: values read once, when the effect applies (snapshot written into p)	loop
