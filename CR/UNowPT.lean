@@ -400,4 +400,24 @@ theorem cnt_ev (ids : List Nat) (m : M PV) (src : Nat) (s : CV → CV → Bool) 
 /-- the start of layer 7 is the layer-6 result of the same pass, with the copiable (layer-1) P/T -/
 theorem pBase_fst (base : Nat → Int × Int) (g : Game) (v : M CV) (j : Nat) : (pBase base g v j).1 = v j := rfl
 
+
+/-- THEOREM (613.4, general: any game, any card table): in the layer-7 list of the one pass a row of a later
+sublayer (7a < 7b < 7c < 7d) is never placed before a row of an earlier one, whatever the timestamps -/
+theorem sub_order (ptab : Nat → List PAb) (g : Game) (a b : PRow) (ka kb : Nat)
+    (hab : [PRow.ce kb b, PRow.ce ka a].Sublist (order (pCes (pRows ptab g))))
+    (hl : a.layer.rank < b.layer.rank) : False := by
+  have := (order_sorted _).sublist hab
+  simp [List.pairwise_cons, before, PRow.ce] at this
+  omega
+
+/-- THEOREM (613.4a + 613.3, general): in every sublayer of the one pass's layer 7, for any game, the CDA rows are
+applied as one group BEFORE all other rows of that sublayer (the stage's definition, read off the pass) -/
+theorem cda_group_first (tb base ptab) (g : Game) (o : GO) :
+    uAll tb base ptab g o = (List.range' 1 10).foldl (fun c r =>
+      let L := (order (pCes (pRows ptab g))).filter (·.layer.rank == r)
+      LayerPass.grp (LayerPass.depA (depP (objIds g) (pRows ptab g)) (cdaP (pRows ptab g)))
+        (LayerPass.grp (LayerPass.depA (depP (objIds g) (pRows ptab g)) (cdaP (pRows ptab g))) c
+          (L.filter (cdaP (pRows ptab g)))) (L.filter (! cdaP (pRows ptab g) ·)))
+      (pBase base g (uNow tb g o)) := rfl
+
 end CR.UNowPT
