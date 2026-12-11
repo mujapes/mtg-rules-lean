@@ -61,24 +61,24 @@ def inLoop (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff
   reach dep c es es.length e e
 
 /-- 0 = ready (depends on nothing remaining), 1 = in a loop, 2 = waits on a loop -/
-def rank (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) : Nat :=
+def depRank (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) : Nat :=
   if ready dep c es e then 0 else if inLoop dep c es e then 1 else 2
 
 /-- 613.8b order: ready effects (timestamp order among them); if none, the effects IN a
 dependency loop by timestamp (the rule is ignored for them); effects that merely wait on a
 loop come after. 613.8c: recomputed every step by `sched`. -/
 def better (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (x y : CEff χ) : Bool :=
-  decide (rank dep c es x < rank dep c es y) || (rank dep c es x == rank dep c es y && decide (x.ts ≤ y.ts))
+  decide (depRank dep c es x < depRank dep c es y) || (depRank dep c es x == depRank dep c es y && decide (x.ts ≤ y.ts))
 
 /-- 613.8b: a ready effect goes before any effect that still depends on another -/
 theorem better_ready (dep) (c : χ) (es) (x y : CEff χ) (hx : ready dep c es x = true) (hy : ready dep c es y = false) :
     better dep c es x y = true := by
-  simp [better, rank, hx, hy]; split <;> simp
+  simp [better, depRank, hx, hy]; split <;> simp
 
 /-- 613.8b loops: with nothing ready, a loop member goes before an effect that only waits on a loop -/
 theorem better_loop (dep) (c : χ) (es) (x y : CEff χ) (hx : ready dep c es x = false) (hy : ready dep c es y = false)
     (lx : inLoop dep c es x = true) (ly : inLoop dep c es y = false) : better dep c es x y = true := by
-  simp [better, rank, hx, hy, lx, ly]
+  simp [better, depRank, hx, hy, lx, ly]
 
 /-- apply one layer's effects with dependency, re-evaluated each step (613.8c).
 Returns final characteristics and the order applied. Fuel = number of effects. -/

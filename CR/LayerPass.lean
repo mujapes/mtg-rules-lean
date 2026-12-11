@@ -111,11 +111,11 @@ timestamp goes first (613.7) -/
 theorem first_ready (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ)) (e : CEff χ) (r)
     (h : takeBest (better dep c es) es = some (e, r)) (x : CEff χ) (hx : x ∈ es) (hr : ready dep c es x = true) :
     ready dep c es e = true ∧ ∀ o ∈ es, o.ts ≠ e.ts → dep c e o = false := by
-  have hm := takeBest_min (rank dep c es) es e r h x hx
-  have hx0 : rank dep c es x = 0 := by simp [rank, hr]
-  have he0 : rank dep c es e = 0 := by unfold keyLe at hm; omega
+  have hm := takeBest_min (depRank dep c es) es e r h x hx
+  have hx0 : depRank dep c es x = 0 := by simp [depRank, hr]
+  have he0 : depRank dep c es e = 0 := by unfold keyLe at hm; omega
   have hre : ready dep c es e = true := by
-    unfold rank at he0; split at he0
+    unfold depRank at he0; split at he0
     · assumption
     · split at he0 <;> simp at he0
   refine ⟨hre, fun o ho hne => ?_⟩
@@ -130,10 +130,10 @@ theorem first_earliest (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es 
     (h : takeBest (better dep c es) es = some (e, r)) (hall : ∀ x ∈ es, ready dep c es x = true) :
     ∀ z ∈ es, e.ts ≤ z.ts := by
   intro z hz
-  have hm := takeBest_min (rank dep c es) es e r h z hz
+  have hm := takeBest_min (depRank dep c es) es e r h z hz
   have he : e ∈ es := (takeBest_perm _ es e r h).subset (List.mem_cons_self ..)
-  have h1 : rank dep c es e = 0 := by simp [rank, hall e he]
-  have h2 : rank dep c es z = 0 := by simp [rank, hall z hz]
+  have h1 : depRank dep c es e = 0 := by simp [depRank, hall e he]
+  have h2 : depRank dep c es z = 0 := by simp [depRank, hall z hz]
   unfold keyLe at hm; omega
 
 /-- 613.8c: after each application the order of the remaining effects is re-evaluated: the next step
@@ -175,4 +175,104 @@ theorem rules_last (dep isCDA base es pdep p0 pes rdep r0 res isCost costOrd) :
     o.ru = (costOrd ((res o.ch o.pl).filter isCost)).foldl (fun x e => e.f x)
              (grp rdep r0 ((res o.ch o.pl).filter (! isCost ·))) := rfl
 
+
+/-! ## Bridge: with no dependency and no CDA flag, the pass over a layer-sorted list is the plain fold,
+so the pass over `order es` is `Layers.chars` (the readers switched to the pass keep their values) -/
+
+/-- no dependency (card data without 613.8 interactions) -/
+def noDep : χ → CEff χ → CEff χ → Bool := fun _ _ _ => false
+
+theorem depRank_noDep (c : χ) (es : List (CEff χ)) (e : CEff χ) : depRank noDep c es e = 0 := by
+  simp [depRank, ready, noDep]
+
+theorem takeBest_sorted (c : χ) (es : List (CEff χ)) :
+    ∀ (x : CEff χ) (xs : List (CEff χ)), (x :: xs).Pairwise (fun a b => a.ts ≤ b.ts) →
+      takeBest (better noDep c es) (x :: xs) = some (x, xs)
+  | x, [], _ => by simp [takeBest]
+  | x, z :: zs, h => by
+    have ih := takeBest_sorted c es z zs (List.Pairwise.of_cons h)
+    have hxz : x.ts ≤ z.ts := List.rel_of_pairwise_cons h (List.mem_cons_self ..)
+    unfold takeBest; rw [ih]; simp [better, depRank_noDep, hxz]
+
+theorem sched_sorted (c : χ) : ∀ (n : Nat) (l : List (CEff χ)), l.length ≤ n →
+    l.Pairwise (fun a b => a.ts ≤ b.ts) → (sched noDep n c l).1 = l.foldl (fun c e => e.f c) c := by
+  intro n; induction n generalizing c with
+  | zero => intro l hl _; cases l with
+    | nil => rfl
+    | cons _ _ => simp at hl
+  | succ n ih => intro l hl hp; cases l with
+    | nil => simp [sched, takeBest]
+    | cons x xs =>
+      simp only [sched, takeBest_sorted c _ x xs hp, List.foldl_cons]
+      exact ih _ xs (by simp at hl; omega) (List.Pairwise.of_cons hp)
+
+def noCDA : CEff χ → Bool := fun _ => false
+
+/-- the layer groups of a rank-sorted list with all ranks in [a, a+n) concatenate back to it -/
+theorem split_rank (a : Nat) : ∀ (l : List (CEff χ)), l.Pairwise (fun x y => x.layer.rank ≤ y.layer.rank) →
+    (∀ x ∈ l, a ≤ x.layer.rank) → l = l.filter (·.layer.rank == a) ++ l.filter (fun x => !(x.layer.rank == a))
+  | [], _, _ => rfl
+  | x :: xs, hp, ha => by
+    have ih := split_rank a xs (List.Pairwise.of_cons hp) (fun y hy => ha y (List.mem_cons_of_mem _ hy))
+    by_cases hx : x.layer.rank = a
+    · simp only [List.filter_cons, hx, beq_self_eq_true, if_true, List.cons_append]; simp; exact ih
+    · have hgt : a < x.layer.rank := by have := ha x (List.mem_cons_self ..); omega
+      have h0 : xs.filter (·.layer.rank == a) = [] := by
+        rw [List.filter_eq_nil_iff]; intro y hy
+        have := List.rel_of_pairwise_cons hp hy; simp; omega
+      have h1 : xs.filter (fun x => !(x.layer.rank == a)) = xs := by
+        rw [List.filter_eq_self]; intro y hy
+        have := List.rel_of_pairwise_cons hp hy; simp; omega
+      simp [List.filter_cons, hx, h0, h1]
+
+theorem passFold (f : χ → CEff χ → χ) : ∀ (n a : Nat) (l : List (CEff χ)) (c : χ),
+    l.Pairwise (fun x y => x.layer.rank ≤ y.layer.rank) → (∀ x ∈ l, a ≤ x.layer.rank ∧ x.layer.rank < a + n) →
+    (List.range' a n).foldl (fun c r => (l.filter (·.layer.rank == r)).foldl f c) c = l.foldl f c
+  | 0, a, l, c, _, hr => by
+    cases l with
+    | nil => rfl
+    | cons x _ => have := hr x (List.mem_cons_self ..); omega
+  | n+1, a, l, c, hp, hr => by
+    rw [List.range'_succ, List.foldl_cons]
+    have hs := split_rank a l hp (fun x hx => (hr x hx).1)
+    have hp2 : (l.filter (fun x => !(x.layer.rank == a))).Pairwise (fun x y => x.layer.rank ≤ y.layer.rank) :=
+      List.Pairwise.filter _ hp
+    have hr2 : ∀ x ∈ l.filter (fun x => !(x.layer.rank == a)), a + 1 ≤ x.layer.rank ∧ x.layer.rank < a + 1 + n := by
+      intro x hx; simp at hx; have := hr x hx.1; omega
+    have ih := passFold f n (a+1) _ ((l.filter (·.layer.rank == a)).foldl f c) hp2 hr2
+    have hcong : ∀ r ∈ List.range' (a+1) n, l.filter (·.layer.rank == r) =
+        (l.filter (fun x => !(x.layer.rank == a))).filter (·.layer.rank == r) := by
+      intro r hr'; simp [List.mem_range'] at hr'; rw [List.filter_filter]
+      congr 1; funext x; by_cases h : x.layer.rank = r <;> simp [h] <;> omega
+    have e := foldl_congr_mem (fun c (x : List (CEff χ)) => x.foldl f c) (fun c (x : List (CEff χ)) => x.foldl f c) _
+      (fun r => l.filter (·.layer.rank == r)) (fun r => (l.filter (fun x => !(x.layer.rank == a))).filter (·.layer.rank == r)) hcong
+      ((l.filter (·.layer.rank == a)).foldl f c)
+    rw [e, ih, ← List.foldl_append, ← hs]
+where
+  foldl_congr_mem {β : Type} (g h : χ → β → χ) : ∀ (rs : List Nat) (k k' : Nat → β),
+      (∀ r ∈ rs, k r = k' r) → ∀ c0, rs.foldl (fun c r => g c (k r)) c0 = rs.foldl (fun c r => g c (k' r)) c0 := by
+    intro rs k k' hk c0; induction rs generalizing c0 with
+    | nil => rfl
+    | cons r rs ih => simp only [List.foldl_cons]; rw [hk r (List.mem_cons_self ..)]; exact ih (fun r h => hk r (List.mem_cons_of_mem _ h)) _
+
+theorem rank_range (L : Layer) : 1 ≤ L.rank ∧ L.rank < 11 := by cases L <;> simp [Layer.rank]
+
+/-- BRIDGE: the pass (no dependency, no CDA flag) over the layer-ordered effects is `Layers.chars` -/
+theorem charPass_order (base : χ) (es : List (CEff χ)) :
+    charPass noDep noCDA base (order es) = chars base es := by
+  have hs := order_sorted es
+  have hp : (order es).Pairwise (fun x y => x.layer.rank ≤ y.layer.rank) :=
+    hs.imp (fun {a b} h => by simp [before] at h; omega)
+  unfold charPass chars
+  rw [← passFold (fun c e => e.f c) 10 1 (order es) base hp (fun x _ => by have := rank_range x.layer; omega)]
+  congr 1; funext c r
+  have hd : depA (χ := χ) noDep noCDA = noDep := by funext c e o; simp [depA, noDep]
+  have h0 : ∀ l : List (CEff χ), l.filter noCDA = [] := fun l => List.filter_eq_nil_iff.2 (by simp [noCDA])
+  have h1 : ∀ l : List (CEff χ), l.filter (fun x => !noCDA x) = l := fun l => List.filter_eq_self.2 (by simp [noCDA])
+  simp only [stepL, grp, hd, h0, h1, List.length_nil]
+  show (sched noDep _ (sched noDep 0 c []).1 _).1 = _
+  simp only [sched]
+  apply sched_sorted _ _ _ (Nat.le_refl _)
+  apply (hs.filter _).imp_of_mem
+  intro a b ha hb h; simp at ha hb; simp [before] at h; omega
 end CR.LayerPass

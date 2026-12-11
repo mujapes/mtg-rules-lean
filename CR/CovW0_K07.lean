@@ -7,10 +7,12 @@ open CR CR.Gm
 
 /-- THEOREM (105.3): a colour effect that sets a colour, newest in timestamp order, replaces all
 previous colours; one that adds a colour ("in addition") keeps them -/
-theorem colour_replaces (g : Game) (s : SB.Perm) (c : Nat) (e : Bool) :
+theorem colour_replaces (g : Game) (s : SB.Perm) (c : Nat) (e : Bool) (hs : lsRows g s.id .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s = c ∧
     colNow { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s = colNow g s ||| c := by
-  constructor <;> simp [colNow, List.foldl_append]
+  constructor
+  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s hs]; simp [colOld, List.foldl_append]
+  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append]
 
 /-- THEOREM (113.6a): characteristic-defining P/T apply in every zone: after the layer refresh every
 object, wherever it is, has the P/T its base and effects define (plus counters) -/

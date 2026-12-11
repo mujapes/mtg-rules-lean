@@ -30,23 +30,23 @@ theorem colorC_book (t st bits eot) (g : Game) :
   ⟨rfl, rfl⟩
 
 /-- THEOREM (613.1e, 613.7): the latest "becomes [colours]" effect on s decides its colour -/
-theorem becomes_latest (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) :
+theorem becomes_latest (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) (hs : lsRows g s.id .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s = bits := by
-  simp [colNow, List.foldl_append]
+  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s hs]; simp [colOld, List.foldl_append]
 
 /-- THEOREM (613.1e): "is also [colour]" keeps every colour it had and adds the new ones -/
-theorem also_adds (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) :
+theorem also_adds (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) (hs : lsRows g s.id .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, false, bits, eot)] } s = colNow g s ||| bits := by
-  simp [colNow, List.foldl_append]
+  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, bits, eot)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append]
 
 /-- effects on other objects never change s's colour -/
 theorem other_keeps (g : Game) (s : SB.Perm) (t st bits eot) (h : t ≠ s.id) :
     colNow { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] } s = colNow g s := by
-  simp [colNow, List.foldl_append, h]
+  rw [colNow_eq, colNow_eq]; congr 2; simp [colEffs, List.filter_append, h]
 
 /-- no colour effects: the printed (or copied) colour -/
-theorem colNow_base (g : Game) (s : SB.Perm) (h : g.ceffs = []) : colNow g s = s.color := by
-  simp [colNow, h]
+theorem colNow_base (g : Game) (s : SB.Perm) (h : g.ceffs = []) (hs : lsRows g s.id .color = []) : colNow g s = s.color := by
+  rw [colNow_old g s hs]; simp [colOld, h]
 
 /-- 202.2: a mana symbol's colour is part of the printed colour -/
 theorem printed_has_symbol (syms : List Nat) (ind : Option Nat) (c : Nat) (hc : c ∈ syms) (i : Nat)

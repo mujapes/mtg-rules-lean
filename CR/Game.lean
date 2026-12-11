@@ -1,6 +1,7 @@
 import CR.Casting
 import CR.SBA
 import CR.Layers
+import CR.LayerPass
 import CR.Events
 import CR.Linked
 import CR.Turn
@@ -338,10 +339,38 @@ def desEff (o : GO) : List (CEff Nat) :=
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
   (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map (·.e)
 
+/-! ## THE LAYER STORE (613, tag 69 of the extension store; kernel/notes/ext-tags.md)
+Rows `[object or player id, rank, mode, value, timestamp, end]`: rank 5 colour bits (layer 5), 6 keyword bits
+(layer 6), 11 player protection quality (613.10 player stage); mode 0 sets, 1 adds, 2 removes; end -1 = no stated
+end, otherwise the Game.cleanups value at creation (until end of turn, 514.2). The loop's readers (colNow, kw6,
+kwP6, protPl) apply them with the general pass `LayerPass.charPass` / `LayerPass.grp` -/
+def lsTag : Nat := 69
+
+def lsLive (g : Game) (st : Int) : Bool := decide (st < 0) || decide (st = (g.cleanups : Int))
+
+def lsBits (md : Int) (v : Nat) : Nat → Nat :=
+  if md = 0 then fun _ => v else if md = 1 then (· ||| v) else fun c => c ^^^ (c &&& v)
+
+/-- the live store rows of rank L.rank on object i, as layer-L effects with their timestamps -/
+def lsRows (g : Game) (i : Nat) (L : Layer) : List (CEff Nat) :=
+  (g.ext lsTag).filterMap fun row => match row with
+    | [obj, rk, md, v, ts, st] =>
+      if obj.toNat == i && rk == (L.rank : Int) && lsLive g st then some ⟨L, ts.toNat, 0, 0, lsBits md v.toNat⟩ else none
+    | _ => none
+
 /-- 613.1f layer 6 NOW, as the loop reads it (blocking, combat damage steps): the stored keyword
 bits (printed + counters) with the designation grants and the game's live layer-6 effects on o
 applied in timestamp order (613.7). Recomputed at every read, so nothing goes stale -/
-def kw6 (g : Game) (o : GO) : Nat := chars o.p.kw (desEff o ++ kwEffsOf g o)
+def kw6 (g : Game) (o : GO) : Nat :=
+  LayerPass.charPass LayerPass.noDep LayerPass.noCDA o.p.kw (order (desEff o ++ kwEffsOf g o ++ lsRows g o.p.id .ability))
+
+/-- BRIDGE: kw6 is the layer fold of the old effects plus the store's layer-6 rows -/
+theorem kw6_eq (g : Game) (o : GO) : kw6 g o = chars o.p.kw (desEff o ++ kwEffsOf g o ++ lsRows g o.p.id .ability) :=
+  LayerPass.charPass_order _ _
+
+/-- BRIDGE: with no store rows on o, kw6 is the old reader -/
+theorem kw6_old (g : Game) (o : GO) (h : lsRows g o.p.id .ability = []) : kw6 g o = chars o.p.kw (desEff o ++ kwEffsOf g o) := by
+  rw [kw6_eq, h, List.append_nil]
 
 /-- GAPS 137, 702.1c: a layer-6 effect acting on the parameterised keyword list, ordered exactly
 like its flag part (same layer, timestamp, text position) -/
@@ -362,13 +391,49 @@ def kwpBase (g : Game) (o : GO) : List (Nat × Nat) := if downNow g o.p.id then 
 
 /-- 613.1f layer 6 NOW for parameterised keywords (landwalk types, protection qualities, ward
 costs): computed alongside kw6 from the same effects. Designation grants carry no parameters -/
-def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := chars (kwpBase g o) (kwPEffsOf g o)
+def kwP6 (g : Game) (o : GO) : List (Nat × Nat) :=
+  LayerPass.charPass LayerPass.noDep LayerPass.noCDA (kwpBase g o) (order (kwPEffsOf g o))
+
+/-- BRIDGE: kwP6 is the old reader -/
+theorem kwP6_eq (g : Game) (o : GO) : kwP6 g o = chars (kwpBase g o) (kwPEffsOf g o) := LayerPass.charPass_order _ _
 
 /-- 613.1e layer 5 NOW: the printed/copied colour, then every colour effect on s in timestamp
 order ("becomes" sets, "is also" adds). Recomputed at every read -/
-def colNow (g : Game) (s : SB.Perm) : Nat :=
+def colOld (g : Game) (s : SB.Perm) : Nat :=
   g.ceffs.foldl (fun c e => if e.1 == s.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) s.color
 
+/-- the game's colour effects on s (Game.ceffs, list = timestamp order) as layer-5 effects -/
+def colEffs (g : Game) (s : SB.Perm) : List (CEff Nat) :=
+  (g.ceffs.filter (·.1 == s.id)).map fun e => ⟨.color, 0, 0, 0, if e.2.1 then fun _ => e.2.2.1 else (· ||| e.2.2.1)⟩
+
+/-- 613.1e layer 5 NOW: the general pass over Game.ceffs and the store's layer-5 rows on s -/
+def colNow (g : Game) (s : SB.Perm) : Nat :=
+  LayerPass.charPass LayerPass.noDep LayerPass.noCDA s.color (order (colEffs g s ++ lsRows g s.id .color))
+
+theorem colNow_eq (g : Game) (s : SB.Perm) : colNow g s = chars s.color (colEffs g s ++ lsRows g s.id .color) :=
+  LayerPass.charPass_order _ _
+
+theorem colEffs_fold (i : Nat) : ∀ (l : List (Nat × Bool × Nat × Bool)) (c : Nat),
+    ((l.filter (·.1 == i)).map (fun e => (⟨.color, 0, 0, 0, if e.2.1 then fun _ => e.2.2.1 else (· ||| e.2.2.1)⟩ : CEff Nat))).foldl
+      (fun c e => e.f c) c = l.foldl (fun c e => if e.1 == i then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) c
+  | [], _ => rfl
+  | e :: l, c => by
+    by_cases h : e.1 == i
+    · simp only [List.filter_cons, h, if_true, List.map_cons, List.foldl_cons]
+      rw [colEffs_fold i l]; congr 1; by_cases h2 : e.2.1 <;> simp [h2]
+    · simp only [List.filter_cons, h, List.foldl_cons]; simp only [Bool.false_eq_true, if_false]; exact colEffs_fold i l c
+
+/-- BRIDGE: with no store rows on s, colNow is the old reader (Game.ceffs folded in list order) -/
+theorem colNow_old (g : Game) (s : SB.Perm) (h : lsRows g s.id .color = []) : colNow g s = colOld g s := by
+  rw [colNow_eq, h, List.append_nil]; unfold chars order colEffs colOld
+  rw [List.mergeSort_of_pairwise]
+  · exact colEffs_fold s.id g.ceffs s.color
+  · have hm : ∀ a ∈ (g.ceffs.filter (·.1 == s.id)).map (fun e => (⟨.color, 0, 0, 0, if e.2.1 then fun _ => e.2.2.1 else (· ||| e.2.2.1)⟩ : CEff Nat)),
+        a.layer = .color ∧ a.ts = 0 ∧ a.ap = 0 ∧ a.pos = 0 := by
+      intro a ha; obtain ⟨x, _, rfl⟩ := List.mem_map.1 ha; exact ⟨rfl, rfl, rfl, rfl⟩
+    apply List.Pairwise.imp_of_mem _ (List.pairwise_of_forall (R := fun _ _ => True) (fun _ _ => trivial))
+    intro a b ha hb _; obtain ⟨h1, h2, h3, h4⟩ := hm a ha; obtain ⟨h5, h6, h7, h8⟩ := hm b hb
+    simp [before, h1, h2, h3, h4, h5, h6, h7, h8]
 /-- 105.4: how many of the five colours a colour value has -/
 def nCol (c : Nat) : Nat := (List.range 5).countP fun i => c.testBit i
 
@@ -431,9 +496,21 @@ def walksVs (g : Game) (o : GO) (dp : Nat) : Bool :=
 def wardCosts (g : Game) (o : GO) : List Nat :=
   ((kwP6 g o).filter fun v => v.1 == SB.Flag.ward).map (·.2)
 
-/-- 702.16: player pl has protection from a quality source s has -/
+/-- the store's player-stage rows on player pl (613.10): add / remove a protection quality -/
+def lsPl (g : Game) (pl : Nat) : List (CEff (List Nat)) :=
+  (g.ext lsTag).filterMap fun row => match row with
+    | [p, rk, md, v, ts, st] =>
+      if p.toNat == pl && rk == 11 && lsLive g st then
+        some ⟨.copy, ts.toNat, 0, 0, if md = 2 then (·.filter (· != v.toNat)) else (· ++ [v.toNat])⟩ else none
+    | _ => none
+
+/-- 613.10: player pl's protection qualities NOW: the stored ones, then the player-stage effects in
+timestamp order (LayerPass.grp, sorted by timestamp first) -/
+def protQ (g : Game) (pl : Nat) : List Nat :=
+  LayerPass.grp LayerPass.noDep (((g.pls[pl]?).map (·.prot)).getD []) ((lsPl g pl).mergeSort (fun a b => a.ts ≤ b.ts))
+
 def protPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=
-  ((g.pls[pl]?).map (·.prot)).getD [] |>.any fun q => Qual.hits g q s
+  (protQ g pl).any fun q => Qual.hits g q s
 
 /-- 702.11 player hexproof from a quality source s has (live, like Pl.prot) -/
 def hexPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=

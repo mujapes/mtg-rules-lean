@@ -90,14 +90,14 @@ theorem turnDownK_reads (g : Game) (i prof kps) (h : downOf g i = none) :
 keyword parameters: the printed ones (protection qualities, landwalk types, ward costs) are gone -/
 theorem kwP6_down (g : Game) (o : GO) (hd : downNow g o.p.id = true) (h : kwPEffsOf g o = []) :
     kwP6 g o = downKwp g o.p.id := by
-  simp [kwP6, kwpBase, hd, h, chars_nil]
+  rw [kwP6_eq]; simp [kwpBase, hd, h, chars_nil]
 
 /-- 708.8: once face up again (no layer-6 effects), the printed parameters are back -/
 theorem kwP6_up (g : Game) (o : GO) (h : kwPEffsOf (turnUp g o.p.id) o = []) :
     kwP6 (turnUp g o.p.id) o = o.p.kwp := by
   have hu : downNow (turnUp g o.p.id) o.p.id = false := by
     simp [downNow, turnUp]
-  simp [kwP6, kwpBase, hu, h, chars_nil]
+  rw [kwP6_eq]; simp [kwpBase, hu, h, chars_nil]
 
 /-- 406.3 (R22): exile card t face down: move it to exile, then turn the new object face down;
 R24 (GAPS 330b): only if the move made a new object (the object counter moved) -/
