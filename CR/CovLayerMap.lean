@@ -51,14 +51,14 @@ theorem kw_dep_first (g : Game) (o : GO) (b a : LayerMap.Row Nat) (hr : lsAll g 
 /-- THEOREM (604.2 for colour rows): a non-CDA colour row whose source is not on the battlefield does
 nothing (the static ability does not function) -/
 theorem col_static_off_bf (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
-    (he : colEffs g s = []) (ha : r.alive = false) : colNow g s = s.color := by
+    (he : colEffs g s = []) (ha : r.alive = false) : colNow g s = (l1 g s).color := by
   unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, ha]
 
 /-- THEOREM (604.3 for colour rows): an object's own characteristic-defining colour row applies in every
 zone: with no other colour effect, its colour is the CDA's value -/
 theorem col_cda_every_zone (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
     (he : colEffs g s = []) (ha : r.alive = true) (ht : r.tgt = (s.id : Int)) :
-    colNow g s = r.f s.color := by
+    colNow g s = r.f (l1 g s).color := by
   unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, LayerMap.Row.hits, ha, ht]
 
 end CR.CovLayerMap
