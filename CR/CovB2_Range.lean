@@ -1,0 +1,191 @@
+import CR.MultiR102
+import CR.EffWinLose
+/-!
+# B2 (801, limited range of influence) on the effect side
+
+MultiR102 gates the loop's INPUTS by range (targets, attacks, activations). This module gives the
+effect side over the real `EffI.run`, built only from existing effect constructors (look/seq/prims/
+attach/lose/book), so every loop invariant already holds for them:
+
+* `rg c e`      801.10: a part of an effect runs only if its object/player is in its controller's
+                range AT THE TIME that part happens (read with `EffI.look`); otherwise it does nothing.
+* `primsR`      801.10: a primitive list, each part guarded; the rest works normally (`primsR_cons`);
+                with the option off it is the old `runPrims` (`primsR_off`).
+* `attachR`     801.8/801.9: attaching an Aura/Equipment/Fortification to an object outside the
+                controller's range does nothing (the SBA half of 801.8/801.9 is not covered here).
+* `winR`        801.14: "pl wins" = pl's opponents within pl's range lose; others are untouched.
+* `drawR`       801.15: the game is a draw for the controller and everyone in its range; they leave
+                (lost flag + the 104.4c draw record, EffWinLose.drawTag); everyone else plays on.
+-/
+namespace CR.CovB2_Range
+open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose
+
+/-- guard: run `e` only if `c` holds in the game as the part resolves -/
+def rg (c : Game → Bool) (e : EffI) : EffI :=
+  .look (fun g => if c g then 1 else 0) (fun b => if b = 1 then e else .prims 0 [])
+
+theorem rg_in (c : Game → Bool) (e : EffI) (g : Game) (h : c g = true) : (rg c e).run g = e.run g := by
+  simp [rg, EffI.run, h]
+
+theorem rg_out (c : Game → Bool) (e : EffI) (g : Game) (h : c g = false) : (rg c e).run g = g := by
+  simp [rg, EffI.run, h, runPrims]
+
+/-- 801.2d/801.10: the object or player a primitive affects is in range of controller a -/
+def pIn (M : MP) (n : Nat) (a : Nat) (g : Game) : Prim → Bool
+  | .dmg t _ => objIn M n g a t
+  | .dmgPl pl _ _ => inR M n g a pl
+  | .plus t _ => objIn M n g a t
+  | .minus t _ => objIn M n g a t
+  | .life pl _ => inR M n g a pl
+  | .poison pl _ => inR M n g a pl
+  | .ctr t _ _ => objIn M n g a t
+  | .unctr t _ _ => objIn M n g a t
+  | .loy t _ => objIn M n g a t
+  | .heal t _ => objIn M n g a t
+
+def primsR (M : MP) (n a src : Nat) : List Prim → EffI
+  | [] => .prims src []
+  | p :: ps => .seq (rg (fun g => pIn M n a g p) (.prims src [p])) (primsR M n a src ps)
+
+/-- THEOREM (801.10): each part is checked as it happens: an in-range part is the ordinary
+primitive, an out-of-range part does nothing, and the rest of the effect works normally -/
+theorem primsR_cons (M : MP) (n a src : Nat) (p : Prim) (ps : List Prim) (g : Game) :
+    (primsR M n a src (p :: ps)).run g =
+      (primsR M n a src ps).run (if pIn M n a g p then prim src g p else g) := by
+  cases h : pIn M n a g p
+  · have e := rg_out (fun g => pIn M n a g p) (.prims src [p]) g h
+    simp only [primsR, EffI.run]; rw [e]; simp [h]
+  · have e := rg_in (fun g => pIn M n a g p) (.prims src [p]) g h
+    simp only [primsR, EffI.run]; rw [e]; simp [h, EffI.run, runPrims]
+
+/-- THEOREM (801.10): a part aimed at a player outside the controller's range does nothing -/
+theorem out_pl_noop (M : MP) (n a src : Nat) (p : Prim) (g : Game) (h : pIn M n a g p = false) :
+    (primsR M n a src [p]).run g = g := by
+  rw [primsR_cons, h]; simp [primsR, EffI.run, runPrims]
+
+/-- with the option off every part is in range -/
+theorem pIn_off (M : MP) (n a : Nat) (g : Game) (p : Prim) (hM : M.rng a = none)
+    (hc : ∀ t, ctrlOf g t ≠ none) : pIn M n a g p = true := by
+  have hr : ∀ q, inR M n g a q = true := fun q => by simp [inR, hM]
+  have ho : ∀ t, objIn M n g a t = true := fun t => by
+    unfold objIn; cases e : ctrlOf g t with
+    | none => exact absurd e (hc t)
+    | some c => exact hr c
+  cases p <;> simp [pIn, hr, ho]
+
+/-- THEOREM (801.1/801.10): a player without a limited range: a part aimed at a player is the old
+primitive -/
+theorem pl_part_off (M : MP) (n a src pl k : Nat) (cmb : Bool) (g : Game) (hM : M.rng a = none) :
+    (primsR M n a src [.dmgPl pl k cmb]).run g = prim src g (.dmgPl pl k cmb) ∧
+    (∀ d : Int, (primsR M n a src [.life pl d]).run g = prim src g (.life pl d)) := by
+  have hr : inR M n g a pl = true := by simp [inR, hM]
+  refine ⟨?_, fun d => ?_⟩ <;> rw [primsR_cons] <;> simp [pIn, hr, primsR, EffI.run, runPrims]
+
+/-- 801.8/801.9: attach only to an object in the controller's range -/
+def attachR (M : MP) (n a src t : Nat) : EffI := rg (fun g => objIn M n g a t) (.attach src t)
+
+/-- THEOREM (801.8/801.9): an Aura, Equipment or Fortification can't become attached to an object
+outside its controller's range: the attach does nothing; in range it is the ordinary attach -/
+theorem attachR_out (M : MP) (n a src t : Nat) (g : Game) (h : objIn M n g a t = false) :
+    (attachR M n a src t).run g = g := rg_out _ _ _ h
+theorem attachR_in (M : MP) (n a src t : Nat) (g : Game) (h : objIn M n g a t = true) :
+    (attachR M n a src t).run g = attachG g src t := rg_in _ _ _ h
+
+/-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
+def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
+  (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q
+def winR (M : MP) (n pl : Nat) : EffI := .lose (winWho M n pl)
+
+/-- THEOREM (801.14): an opponent within the winner's range loses -/
+theorem win_in_loses (M : MP) (n pl q : Nat) (g : Game) (p : SB.Pl) (hp : g.pls[q]? = some p)
+    (hne : q ≠ pl) (ht : M.team q ≠ M.team pl) (hr : inR M n g pl q = true) :
+    ((winR M n pl).run g).pls[q]? = some { p with lost := true } := by
+  apply lose_lost _ _ _ _ _ hp; have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
+  simp [winWho, hl, hne, ht, hr]
+
+/-- THEOREM (801.14): a player outside the winner's range (or the winner, or a teammate) is untouched -/
+theorem win_out_stays (M : MP) (n pl q : Nat) (g : Game)
+    (h : q = pl ∨ M.team q = M.team pl ∨ inR M n g pl q = false) :
+    ((winR M n pl).run g).pls[q]? = g.pls[q]? := by
+  apply lose_other; simp only [winWho, List.mem_filter, not_and, Bool.and_eq_true, bne_iff_ne, ne_eq]
+  intro _; rcases h with h | h | h <;> simp [h]
+
+/-- 801.15: the players for whom the game is a draw: the controller and everyone in its range -/
+def drawWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
+  (List.range g.pls.length).filter fun q => q == pl || inR M n g pl q
+def drawR (M : MP) (n pl : Nat) : EffI := .seq drawE (.lose (drawWho M n pl))
+
+/-- THEOREM (801.15): the controller and every player in its range leave the game (the draw is
+recorded), every player outside it is untouched and keeps playing -/
+theorem drawR_spec (M : MP) (n pl q : Nat) (g : Game) :
+    isDraw ((drawR M n pl).run g) = true ∧
+    (∀ p, g.pls[q]? = some p → (q = pl ∨ inR M n g pl q = true) →
+      ((drawR M n pl).run g).pls[q]? = some { p with lost := true }) ∧
+    (q ≠ pl → inR M n g pl q = false → ((drawR M n pl).run g).pls[q]? = g.pls[q]?) := by
+  have hb : (drawE.run g).pls = g.pls := draw_pls g
+  refine ⟨?_, fun p hp hq => ?_, fun hne hr => ?_⟩
+  · simp only [drawR, EffI.run]
+    simp only [isDraw, loseRun, drawE, EffI.run, Ext.put] at *; simp
+  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+    have hp' : (drawE.run g).pls[q]? = some p := by rw [hb]; exact hp
+    apply lose_lost _ _ _ _ _ hp'
+    have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
+    simp only [drawWho, List.mem_filter, List.mem_range, hb, Bool.or_eq_true, beq_iff_eq]
+    exact ⟨hl, hq⟩
+  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+    rw [lose_other, hb]
+    simp only [drawWho, List.mem_filter, Bool.or_eq_true, beq_iff_eq, not_and]
+    intro _ h; rcases h with h | h
+    · exact hne h
+    · rw [show (drawE.run g) = drawE.run g from rfl] at h
+      have : inR M n (drawE.run g) pl q = inR M n g pl q := by
+        have hl : liveP (drawE.run g) = liveP g := by funext k; simp only [liveP, hb]
+        simp [inR, ring, hl]
+      rw [this, hr] at h; cases h
+
+end CR.CovB2_Range
+
+namespace CR.CovB2_Range
+open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose
+
+/-- 801.16/104.4f: a mandatory loop: the game is a draw for each player controlling an object in the
+loop (`inLoop`) and for each player within the range of influence of any of them -/
+def loopWho (M : MP) (n : Nat) (inLoop : Nat → Bool) (g : Game) : List Nat :=
+  (List.range g.pls.length).filter fun q =>
+    inLoop q || (List.range g.pls.length).any fun l => inLoop l && inR M n g l q
+def loopR (M : MP) (n : Nat) (inLoop : Nat → Bool) : EffI := .seq drawE (.lose (loopWho M n inLoop))
+
+theorem drawE_liveP (g : Game) : liveP (drawE.run g) = liveP g := by
+  funext k; simp only [liveP, draw_pls]
+
+/-- THEOREM (801.16/104.4f): every loop controller, and every player in range of one, leaves with a
+draw; a player neither in the loop nor in range of any loop controller is untouched -/
+theorem loopR_spec (M : MP) (n : Nat) (inLoop : Nat → Bool) (q : Nat) (g : Game) :
+    isDraw ((loopR M n inLoop).run g) = true ∧
+    (∀ p, g.pls[q]? = some p → (inLoop q = true ∨ ∃ l < g.pls.length, inLoop l = true ∧ inR M n g l q = true) →
+      ((loopR M n inLoop).run g).pls[q]? = some { p with lost := true }) ∧
+    (inLoop q = false → (∀ l, inLoop l = true → inR M n g l q = false) →
+      ((loopR M n inLoop).run g).pls[q]? = g.pls[q]?) := by
+  have hb : (drawE.run g).pls = g.pls := draw_pls g
+  have hi : ∀ l, inR M n (drawE.run g) l q = inR M n g l q := fun l => by
+    simp [inR, ring, drawE_liveP]
+  refine ⟨?_, fun p hp hq => ?_, fun h1 h2 => ?_⟩
+  · simp only [loopR, EffI.run]; simp only [isDraw, loseRun, drawE, EffI.run, Ext.put] at *; simp
+  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+    have hp' : (drawE.run g).pls[q]? = some p := by rw [hb]; exact hp
+    apply lose_lost _ _ _ _ _ hp'
+    have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
+    simp only [loopWho, List.mem_filter, List.mem_range, hb, Bool.or_eq_true, List.any_eq_true,
+      Bool.and_eq_true, hi]
+    refine ⟨hl, ?_⟩
+    rcases hq with h | ⟨l, hl', h1, h2⟩
+    · exact .inl h
+    · exact .inr ⟨l, hl', h1, h2⟩
+  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+    rw [lose_other, hb]
+    simp only [loopWho, List.mem_filter, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, hi, not_and]
+    intro _ h; rcases h with h | ⟨l, _, h3, h4⟩
+    · rw [h1] at h; cases h
+    · rw [h2 l h3] at h4; cases h4
+
+end CR.CovB2_Range

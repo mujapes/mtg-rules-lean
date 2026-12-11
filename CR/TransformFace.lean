@@ -97,7 +97,7 @@ theorem tfApply_other (g : Game) (o : GO) (h : g.tfq.find? (·.1 == o.p.id) = no
 
 /-- THEOREM (712.8 + 613.1e): layer 5 starts from the face's colour; colour effects apply on top -/
 theorem colNow_face (g g' : Game) (o : GO) (i : Nat) (f : FaceC) (hb : onBf o = true)
-    (he : g.tfq.find? (·.1 == o.p.id) = some (i, some f)) (hs : lsRows g' o.p.id .color = []) :
+    (he : g.tfq.find? (·.1 == o.p.id) = some (i, some f)) (hs : lsAll g' 5 .color = []) :
     colNow g' (tfO g o).p = g'.ceffs.foldl (fun c e => if e.1 == o.p.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) f.color := by
   have hf := tfApply_face g o i f hb he
   have hid : (tfO g o).p.id = o.p.id := (tfO_pure g o).1

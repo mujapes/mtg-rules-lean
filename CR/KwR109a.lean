@@ -71,7 +71,7 @@ another grant of b that is the latest layer-6 effect on o leaves o's layer-6 key
 theorem gain_redundant (g : Game) (o : GO) (ts b : Nat) (d : DDur)
     (hb : (kw6 g o).testBit b = true)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainKE o.p.id ts b d g.cleanups] } (gainKE o.p.id ts b d g.cleanups) = true)
-    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, before e (gainKE o.p.id ts b d g.cleanups).e = true) (hs : lsRows g o.p.id .ability = []) :
+    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, before e (gainKE o.p.id ts b d g.cleanups).e = true) (hs : lsAll g 6 .ability = []) :
     kw6 ((gainKwE o.p.id ts b d).run g) o = kw6 g o := by
   simp only [gainKwE, EffI.run]
   have hk : kwEffsOf { g with kweffs := g.kweffs ++ [gainKE o.p.id ts b d g.cleanups] } o =
@@ -89,7 +89,7 @@ keyword answer for o is unchanged by the redundant grant -/
 theorem gain_redundant_kwOn (g : Game) (o : GO) (ts b : Nat) (d : DDur)
     (hb : kwOn g o b = true)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainKE o.p.id ts b d g.cleanups] } (gainKE o.p.id ts b d g.cleanups) = true)
-    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, before e (gainKE o.p.id ts b d g.cleanups).e = true) (hs : lsRows g o.p.id .ability = []) (f : Nat) :
+    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, before e (gainKE o.p.id ts b d g.cleanups).e = true) (hs : lsAll g 6 .ability = []) (f : Nat) :
     kwOn ((gainKwE o.p.id ts b d).run g) o f = kwOn g o f := by
   unfold kwOn; rw [gain_redundant g o ts b d hb hal hlast hs]
 
@@ -102,7 +102,7 @@ def gainPE (t ts : Nat) (v : Nat × Nat) (d : DDur) : EffI :=
 /-- the new instance is appended to o's parameterised keywords now (latest layer-6 effect) -/
 theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } (gainPKE o.p.id ts v d g.cleanups) = true)
-    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts v d g.cleanups).pEff = true) :
+    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts v d g.cleanups).pEff = true) (hP : lsAllP g = []) :
     kwP6 ((gainPE o.p.id ts v d).run g) o = kwP6 g o ++ [v] := by
   simp only [gainPE, EffI.run]
   have hk : kwPEffsOf { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } o =
@@ -110,7 +110,7 @@ theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
     simp only [kwPEffsOf, List.filter_append, List.map_append]
     simp only [KE.alive, liveObjs] at hal ⊢
     simp only [gainPKE] at hal ⊢; simp [List.filter, hal]
-  simp only [kwP6_eq]; rw [hk]
+  rw [kwP6_eq _ _ hP, kwP6_eq _ _ hP]; rw [hk]
   have hb : kwpBase { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } o = kwpBase g o := rfl
   rw [hb]; unfold chars; rw [order_snoc _ _ hlast, List.foldl_append]
   simp [KE.pEff, gainPKE]

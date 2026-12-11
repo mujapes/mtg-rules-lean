@@ -136,8 +136,59 @@ def txtE (i : Nat) (u : TextChange.Use) (a b : Nat) : EffI :=
 def stepW (i : Nat) (w : TextChange.Word) (e : Nat × Nat × Nat × Nat) : TextChange.Word :=
   if e.1 == i && e.2.1 == useCode w.use && e.2.2.1 == w.v then { w with v := e.2.2.2 } else w
 
-/-- 613.1c: word w of object i after every text-changing effect, in timestamp order -/
-def wordNow (g : Game) (i : Nat) (w : TextChange.Word) : TextChange.Word := g.txt.foldl (stepW i) w
+/-- 613.1c: word w of object i after every recorded text-changing effect (Game.txt), in timestamp order
+(the pre-store part of layer 3) -/
+def wordOld (g : Game) (i : Nat) (w : TextChange.Word) : TextChange.Word := g.txt.foldl (stepW i) w
+
+/-- the store's layer-3 rows (rank 3 of tag 69): `[obj, 3, use, a, b, ts, end, cda, src]`: word a used as `use`
+becomes b on object obj (obj < 0: every battlefield object); cda / src as for Game.lsRowN (613.3, 604.2/604.3) -/
+def txtRow (g : Game) : List Int → Option (LayerMap.Row TextChange.Word)
+  | obj :: r :: u :: a :: b :: ts :: st :: cda :: src :: _ =>
+    if r == 3 && lsLive g st then
+      some ⟨.text, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g, fun _ => true,
+        fun w => if useCode w.use == u.toNat && w.v == a.toNat then { w with v := b.toNat } else w⟩
+    else none
+  | _ => none
+
+def txtRows (g : Game) : List (LayerMap.Row TextChange.Word) := (g.ext lsTag).filterMap (txtRow g)
+
+/-- object i's own recorded text changes as layer-3 effects (list order = timestamp order) -/
+def txtEffs (g : Game) (i : Nat) : List (CEff TextChange.Word) :=
+  (g.txt.filter (·.1 == i)).map fun e => ⟨.text, 0, 0, 0, fun w => stepW i w e⟩
+
+/-- 613.1c layer 3 NOW: the general map pass (613.3 CDA-first, 613.8 dependency) over i's recorded text
+changes and the store's layer-3 rows -/
+def wordNow (g : Game) (i : Nat) (w : TextChange.Word) : TextChange.Word :=
+  LayerMap.pass (objIds g) (fun _ => w) i (txtEffs g i) (txtRows g) i
+
+theorem txtEffs_fold (i : Nat) : ∀ (l : List (Nat × Nat × Nat × Nat)) (w : TextChange.Word),
+    ((l.filter (·.1 == i)).map (fun e => (⟨.text, 0, 0, 0, fun w => stepW i w e⟩ : CEff TextChange.Word))).foldl
+      (fun c e => e.f c) w = l.foldl (stepW i) w
+  | [], _ => rfl
+  | e :: l, w => by
+    by_cases h : e.1 == i
+    · simp only [List.filter_cons, h, if_true, List.map_cons, List.foldl_cons]; exact txtEffs_fold i l _
+    · have hs : stepW i w e = w := by simp [stepW, h]
+      simp only [List.filter_cons, h, Bool.false_eq_true, if_false, List.foldl_cons, hs]; exact txtEffs_fold i l w
+
+/-- BRIDGE: with no layer-3 store rows, wordNow is the old fold -/
+theorem wordNow_old (g : Game) (i : Nat) (w : TextChange.Word) (h : txtRows g = []) : wordNow g i w = wordOld g i w := by
+  unfold wordNow; rw [h, LayerMap.pass_nil]; unfold chars order txtEffs wordOld
+  rw [List.mergeSort_of_pairwise]
+  · exact txtEffs_fold i g.txt w
+  · have hm : ∀ a ∈ (g.txt.filter (·.1 == i)).map (fun e => (⟨.text, 0, 0, 0, fun w => stepW i w e⟩ : CEff TextChange.Word)),
+        a.layer = .text ∧ a.ts = 0 ∧ a.ap = 0 ∧ a.pos = 0 := by
+      intro a ha; obtain ⟨x, _, rfl⟩ := List.mem_map.1 ha; exact ⟨rfl, rfl, rfl, rfl⟩
+    apply List.Pairwise.imp_of_mem _ (List.pairwise_of_forall (R := fun _ _ => True) (fun _ _ => trivial))
+    intro a b ha hb _; obtain ⟨h1, h2, h3, h4⟩ := hm a ha; obtain ⟨h5, h6, h7, h8⟩ := hm b hb
+    simp [before, h1, h2, h3, h4, h5, h6, h7, h8]
+
+/-- THEOREM (613.3 on layer 3): a characteristic-defining text row applies before an older non-CDA one -/
+theorem txt_cda_first (g : Game) (i : Nat) (w : TextChange.Word) (n c : LayerMap.Row TextChange.Word)
+    (hr : txtRows g = [n, c]) (ht : g.txt.filter (·.1 == i) = []) (hl : n.layer = c.layer)
+    (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
+    wordNow g i w = n.g (c.g (fun _ => w)) i := by
+  unfold wordNow; rw [hr]; unfold txtEffs; rw [ht, List.map_nil, LayerMap.cda_first _ _ _ n c hl hn hc hts]
 
 theorem useCode_inj (u v : TextChange.Use) (h : useCode u = useCode v) : u = v := by
   cases u <;> cases v <;> simp_all [useCode]
@@ -158,23 +209,23 @@ theorem stepW_chW (i : Nat) (w : TextChange.Word) (u : TextChange.Use) (a b : Na
     simp [hu, this]
 
 /-- THEOREM (613.1c, 613.7): a new text change applies after all earlier ones (timestamp order) -/
-theorem txt_seq (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) :
+theorem txt_seq (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (hr : txtRows g = []) :
     wordNow ((txtE i u a b).run g) i w = TextChange.chW u a b (wordNow g i w) := by
-  show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
+  rw [wordNow_old _ _ _ hr, wordNow_old _ _ _ hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
   rw [List.foldl_append]; exact stepW_chW i _ u a b
 
 /-- THEOREM (612.2): a change to object i does not touch any other object's words -/
-theorem txt_other_obj (g : Game) (i j : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : j ≠ i) :
+theorem txt_other_obj (g : Game) (i j : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : j ≠ i) (hr : txtRows g = []) :
     wordNow ((txtE i u a b).run g) j w = wordNow g j w := by
-  show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW j) w = _
+  rw [wordNow_old _ _ _ hr, wordNow_old _ _ _ hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW j) w = _
   rw [List.foldl_append]
   have : (i == j) = false := by simp; omega
-  simp [stepW, this, wordNow]
+  simp [stepW, this, wordOld]
 
 /-- THEOREM (612.2): words used another way are untouched -/
-theorem txt_other_use (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : (wordNow g i w).use ≠ u) :
+theorem txt_other_use (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : (wordNow g i w).use ≠ u) (hr : txtRows g = []) :
     wordNow ((txtE i u a b).run g) i w = wordNow g i w := by
-  rw [txt_seq]; exact TextChange.change_other_use u a b _ h
+  rw [txt_seq g i u a b w hr]; exact TextChange.change_other_use u a b _ h
 
 /-- a text change creates no object and no event (it is a layer-3 effect, not a game action) -/
 theorem txt_objs (i u a b) (g : Game) : ((txtE i u a b).run g).objs = g.objs ∧ ((txtE i u a b).run g).evs = g.evs := ⟨rfl, rfl⟩
