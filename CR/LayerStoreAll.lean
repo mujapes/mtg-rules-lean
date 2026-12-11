@@ -43,7 +43,7 @@ theorem lsAll_rowE (r : Int) (rk : Nat) (hrk : r = (rk : Int)) (L : Layer) (t : 
   subst hrk
   have ho : ((rowE (mkRow rk t md v false)).run g).objs = g.objs := by simp [rowE_run]
   have hN : lsRowN ((rowE (mkRow rk t md v false)).run g) rk L = lsRowN g rk L := by
-    funext row; unfold lsRowN lsOnBf; rw [ho]; rfl
+    funext row; unfold lsRowN lsSel lsOnBf; rw [ho]; rfl
   unfold lsAll; rw [hN]
   simp [rowE_run, Ext.put, mkRow, List.filterMap_append, lsRowN, lsLive, rowN]
 
