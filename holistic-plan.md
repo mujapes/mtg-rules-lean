@@ -423,3 +423,93 @@ Not built, with the obstacle hit:
   rules open); token status of a merged permanent (EffI.gen Kept fixes token).
 - K07 52 rows not folded: P/T is GameLayers.refresh over WG.pt (7b only); 7c/dependency/CDA need a
   layer store read by WG.pt and an Layers.order dependency relation.
+
+## W1c obstacles (2026-12-11): tally of the open wave-1 rows by obstacle note
+At the start (365 rows: 341 open + 24 partial; ledger.tsv joined with clusters.tsv wave 1, classified by
+the note text with awk, first match wins; B-numbers = this brief's items):
+| obstacle | rows |
+|---|---|
+| O other specific (W6) | 54 |
+| B1 layer 7 store + 613.8 | 53 |
+| P split halves / card parts | 34 |
+| B3 components / meld-merge | 25 |
+| B2 effect damage path | 24 |
+| K copy/token data | 23 |
+| E expressible, not written | 20 |
+| R restate/credit on machine | 19 |
+| B5 entry replacement / control on entry | 19 |
+| B4 battle protector on Game | 14 |
+| N card-name domain | 13 |
+| T transform/face actions | 11 |
+| Y can't-event list | 10 |
+| Q quality codes | 9 |
+| V missing event kind | 8 |
+| C cast path / mana (W2) | 8 |
+| D draw replacement sequence | 7 |
+| X text-change readers | 5 |
+| B6 mutate resolution | 5 |
+| I keyword instance counts | 3 |
+| L linked abilities | 1 |
+
+## W1c (2026-12-11): third combined pass (engine pieces B1-B6) + leaves; ledger 1129 -> 1166
+Built (one hub rebuild for the hub items; the rest are leaves over existing extension points):
+- B1 K07 layer-7 store: CR/LayerStore (ext tag 41 rows [obj, kind set/modify/switch, a, b, ts, end]);
+  `ptStore base sab` = PTDepend.ptD (7a-7d, counters in 7c, 613.6 locking, 613.8 dependency re-evaluated)
+  over the live rows + Game.pteffs, read from the current game; idempotent for every sab (a legal WG.pt,
+  `wgStore`); effects modE/setE/switchE/doubleE/tripleE are EffI.gen rows; "until end of turn" ends at
+  the cleanup by the Game.cleanups stamp (no cleanup edit). Leaf CovW1c_K07.
+- B2 effect damage through the keyword-aware path: CR/EffDmg. NO invariant lemma needed a new version:
+  `dmgKE`/`dmgPlKE`/`primE`/`dmgRE` are composites of look/seq/gen/prims whose run IS DmgLoop.primD /
+  primRD (dmgKE_eq, dmgPlKE_eq, primE_eq, dmgRE_eq); source read anywhere, else Game.lki (srcK);
+  replacement/prevention `rs : Game -> reps` read from the game, write-back via wbG. Leaf CovW1c_K19.
+- B3 components in the same step: CovW1c_K14b.leaveParts (permanent + every component in ONE effect,
+  leaveParts_all: none left in the component zone). NOT changed: moveBf itself and the SBA path (a
+  permanent destroyed by an SBA still sends its components one round later); a moveBf rewrite touches
+  47 modules / 54 unfold sites with exact fresh+1 / single-event statements, and the SBA same-round
+  version needs the dying permanent's dz/regeneration in the SB view (G has Perm only).
+- B4 battle protector: GameValidStackP7.protNow (designated protector while valid, else the controller's
+  choice now) read by defOf (attack legality, defending player, blkDef). Restructure instead of a
+  measure change: reassignment is a function of the game, so no SBA round and no Gm.m term; the
+  graveyard case stays SB.dies/hasOpp. Leaf CovW1c_K16.
+- B5 control-changing entry replacement: Game.entC + Game.entCtl in moveStackObj (616.1b first; entO/entS
+  keep ctrl); SeatOKP2.leaveStack_seats generalised (entry controller = usual or an existing object's
+  controller, so Seats needs no players-length invariant). Leaf CovW1c_K24.
+- B6 mutate: no hook widening needed on the loop's path: the spell's effect marks the stack object as a
+  component (GO.partOf, EffI.gen) and takes the target's characteristics (on top), destination .phased;
+  moveStackObj keeps partOf. Leaf CovW1c_K14.
+- Leaves for expressible rows: CovW1c_K25 (surveil, explore incl. LKI, shuffle keeping found cards out,
+  scry 0).
+Existing theorems given a new hypothesis (no control-changing entry replacement, g.entC = none):
+CardTypesP2.resolve_sick_ctrl, SpellResolveLoop.perm_under_controller, SplitR101a2.enters_typed +
+creature/enchantment/planeswalker/battle_resolves; AttackTargets.battle_attackable (protOK). Restated:
+AttackTargets.own_battle, CardTypesP1.battle_protector_not_attacker (protNow), CounterLoop.moveStack_obj,
+CovR96a/CovR96b off-stack records, SpellChars.entered, KwEntHook/HookResolveP3/KwGraft/KwUnleash/
+KwVanishing entry records (entCtl).
+Stated approximations (W1c): protNow picks the first appropriate player in seat order (the controller's choice is not an input) and does not check 704.5x's "no creature is attacking it" condition; LayerStore gives Game.pteffs rows timestamp 0 (they apply before the store's own 7b rows); value theorems of CovW1c_K07 assume no static P/T abilities (sab = none, so ptD = ptK); mergeP keeps id, controller, damage, counters, tapped, attachment, timestamp, designations and takes every other field from the top card (abilities of the lower cards are not unioned by mergeP).
+Rows proved per cluster: K07 9, K19 8, K16 6, K25 5, K09 3, K10 3, K14 2, K24 1 (= 37; CovW1c_K10 added after the first gate: shuffle_anyway, shuffle_one_top, surveil_extra).
+Open wave-1 rows after W1c (328; table counted at 331 before the 3 CovW1c_K10 rows, all three from "E expressible"), by obstacle (W1c notes first, else the old classifier):
+| obstacle | rows |
+|---|---|
+| O other specific (W6) | 54 |
+| B1 layers beyond the P/T store (colour/type/ability layers, CDAs, rekeying, readers) | 52 |
+| P split halves / card parts | 34 |
+| K copy/token data | 23 |
+| B3 meld/merge: order choice, face-down/flip/DFC components, commander, replacement on all components | 22 |
+| B5 entry: other entry replacements (copy/face/choices/zone changes inside entry) | 18 |
+| R restate/credit on machine | 17 |
+| E expressible, not written | 16 |
+| N card-name domain | 13 |
+| T transform/face actions | 11 |
+| Y can't-event list | 10 |
+| Q quality codes | 9 |
+| V missing event kind | 8 |
+| C cast path / mana (W2) | 8 |
+| D draw replacement sequence | 7 |
+| B2 damage: redirection, simultaneity, life-gain replacement, leaves not written | 7 |
+| X text-change readers | 5 |
+| B6 mutate: cast-side, target-dependent destination, event, rekeying | 5 |
+| B1 layer 7 store + 613.8 | 4 |
+| I keyword instance counts | 3 |
+| B4 battles: remaining combat/definitional rows | 3 |
+| L linked abilities | 1 |
+| B3 components / meld-merge | 1 |

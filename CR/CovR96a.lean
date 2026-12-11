@@ -148,10 +148,10 @@ exactly the card's normal set of characteristics. -/
 theorem off_stack_normal (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.Perm)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hn : o.nrm = some n) (hz : z ≠ .battlefield) :
     { o with zone := z, token := o.token || (o.copy && z == .battlefield),
-             p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs := by
+             p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs := by
   have h := CR.CounterLoop.moveStack_obj g t z o hf
-  have e : entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn) =
-      wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn) := by
+  have e : entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) =
+      wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) := by
     simp [entS, entO, hz, nrmP, hn]
   rw [e] at h; exact h
 

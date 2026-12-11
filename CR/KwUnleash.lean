@@ -22,7 +22,7 @@ def hook (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (
 new permanent has exactly N more kind-0 counters than without the hook -/
 theorem loop (g : Game) (o : GO) (hH : g.entH = hook) :
     (newP g o).ctrs =
-      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn).ctrs
+      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn).ctrs
         ++ List.replicate (nV g.ext o) 0 := by
   simp only [newP, entS, ↓reduceIte, hH, hook]
 

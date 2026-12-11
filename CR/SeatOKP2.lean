@@ -140,7 +140,14 @@ theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.
   unfold leaveStack moveStackObj; split
   · exact h
   · rename_i o hf
-    exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o (exZ s.g t z) _ rfl (by rw [entS_ctrl, entO_ctrl]; simp)) h
+    rcases entCtl_cases s.g o (exZ s.g t z) with e | ⟨x, hx, e⟩   -- W1c (B5): the entry controller is the usual one or an existing object's controller
+    · exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o (exZ s.g t z) _ rfl (by rw [entS_ctrl, entO_ctrl]; simp [e])) h
+    · intro y hy
+      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+      rcases hy with ⟨hy, _⟩ | rfl
+      · exact h y hy
+      · refine ⟨(h o (List.mem_of_find?_eq_some hf)).1, ?_⟩
+        rw [entS_ctrl, entO_ctrl]; simp [e, (h x hx).2]
 
 theorem counterWG_seats {n : Nat} (s : WG) (t : Nat) (h : Seats n s.g) : Seats n (counterWG s t).g := by
   unfold counterWG; split

@@ -18,14 +18,14 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 /-- THEOREM (301.2, 302.2, 303.2, 306.2, 310.2): a spell that leaves the stack to the battlefield
 enters as a new object under the control of the spell's controller -/
 theorem perm_under_controller (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : g.entC o = none) :   -- W1c: no control-changing entry replacement (616.1b)
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.id = g.fresh ∧ o'.p.ctrl = o.p.ctrl := by
   have hz : o.zone = .stack := by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, ?_⟩
   · simp [entO, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
-  · simp [entO, zctl, hz, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+  · simp [entO, entCtl_none g o _ hc, zctl, hz, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 /-- THEOREM (304.2, 307.2, 400.3): a spell put into a graveyard as it leaves the stack is held by its owner -/
 theorem to_owner_graveyard (g : Game) (t : Nat) (o : GO)
@@ -33,7 +33,7 @@ theorem to_owner_graveyard (g : Game) (t : Nat) (o : GO)
     ∃ o' ∈ (moveStackObj g t .graveyard).objs, o'.zone = .graveyard ∧ o'.owner = o.owner ∧ o'.p.ctrl = o.owner := by
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, ?_⟩
-  simp [entO_ctrl, zctl, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+  simp [entO_ctrl, entCtl_nbf g o .graveyard (by decide), zctl, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 /-- THEOREM (304.2, 307.2, 608.2n): resolving a spell follows its effect first and then moves it -/
 theorem effect_then_moved (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) (x : Nat × Nat) (s : WG)

@@ -27,12 +27,12 @@ theorem not_pw (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (h : (permO
 
 /-- THEOREM (310.5, 310.9d): a battle protected by another player at the table can be attacked -/
 theorem battle_attackable (g : Game) (prot : Nat → Option Nat) (n ap i d : Nat) (p : SB.Perm)
-    (hp : permOf g i = some p) (hs : p.siege = true) (hd : prot i = some d) (hc : d ≠ ap) (hn : d < n) :
+    (hp : permOf g i = some p) (hs : p.siege = true) (hd : prot i = some d) (hok : protOK g i d = true) (hc : d ≠ ap) (hn : d < n) :   -- W1c: hok, the protector can still be its protector (704.5y)
     atkTgtOK g prot n ap (.battle i) = true := by
-  simp [atkTgtOK, defOf, hp, hs, hd, hc, hn]
+  simp [atkTgtOK, defOf, protNow, hp, hs, hd, hok, hc, hn]
 
 /-- THEOREM (310.9d, 508.1b): a battle the attacking player protects can't be attacked by them -/
-theorem own_battle (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (hd : prot i = some ap) :
+theorem own_battle (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (hd : protNow g prot i = some ap) :   -- W1c: the protector as of now (704.5x/y)
     atkTgtOK g prot n ap (.battle i) = false := by
   simp [atkTgtOK, defOf, hd]
 

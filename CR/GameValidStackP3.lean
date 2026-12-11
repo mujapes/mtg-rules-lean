@@ -236,7 +236,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn) }],   -- W1: 613.7d timestamp on entry   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
+               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) }],   -- W1: 613.7d timestamp on entry   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
              fresh := g.fresh + 1,
              joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
              evs := g.evs ++ [.zone t g.fresh .stack z],

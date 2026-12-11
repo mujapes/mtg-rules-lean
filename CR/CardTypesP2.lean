@@ -58,7 +58,7 @@ theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n
 /-- THEOREM (302.6, 110.2, GAPS 247 for the resolution path): the permanent a resolving spell
 becomes has the summoning-sickness flag, and its controller is the spell's controller -/
 theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackObj g t .battlefield).objs)
-    (hi : y.p.id = g.fresh) (hv : Valid12 g) :
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) (hc : ∀ o, g.entC o = none) :   -- W1c: no control-changing entry replacement (616.1b, Game.entC)
     ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.ctrl = o.p.ctrl ∧ y.p.has SB.Flag.sick = true := by
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
@@ -69,7 +69,7 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entS_ctrl, entO_ctrl]; simp [zctl, hp.2], by simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩
+    · exact ⟨o, hm, hp.2, by rw [entS_ctrl, entO_ctrl]; simp [entCtl_none g o _ (hc o), zctl, hp.2], by simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩
 
 /-! ## 400.7 an object that changes zones becomes a new object
 

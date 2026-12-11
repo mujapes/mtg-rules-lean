@@ -183,7 +183,7 @@ theorem protect_in_loop (R ctr cpy dest tgt legal X a) (s : FC) (who b pl : Nat)
 /-- THEOREM (310.9b/310.12a): an attack on a battle is legal only if it has a protector, that
 protector is seated and is not the attacking player -/
 theorem battle_protector_not_attacker (g : Game) (prot : Nat → Option Nat) (n ap i : Nat)
-    (h : atkTgtOK g prot n ap (.battle i) = true) : ∃ d, prot i = some d ∧ d ≠ ap ∧ d < n := by
+    (h : atkTgtOK g prot n ap (.battle i) = true) : ∃ d, protNow g prot i = some d ∧ d ≠ ap ∧ d < n := by   -- W1c: protNow (704.5x/y)
   simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
   obtain ⟨_, d, hd, hne, hn⟩ := h
   exact ⟨d, hd, hne, hn⟩

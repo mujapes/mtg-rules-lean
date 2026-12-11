@@ -65,7 +65,7 @@ theorem fold_rekey (t n : Nat) (o o' : GO) (ho : o.p.id = t) (ho' : o'.p.id = n)
 
 /-- the permanent a resolving permanent spell becomes -/
 def entered (g : Game) (o : GO) : GO :=
-  { o with zone := .battlefield, token := o.token || o.copy, p := entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn) }   -- 614.12 (R27), R54 hook
+  { o with zone := .battlefield, token := o.token || o.copy, p := entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn) }   -- 614.12 (R27), R54 hook; W1c: entry controller (616.1b)
 
 /-- the moved spell: the new object is in the game and the type-changing effects now name it -/
 theorem move_bf (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :

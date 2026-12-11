@@ -141,12 +141,33 @@ def toExcessC (dfd : Nat → ATgt) (e : Nat × Tgt × Nat) : Bool :=
   | .pl p => dfd e.1 == .pl p
   | .obj t => atkObj (dfd e.1) == some t
 
+/-- W1c (310.9, 310.12a, 704.5x/y): p can be battle b's protector now: p is in the game, and for a Siege
+an opponent of its controller (310.12a), for a battle with no battle type its controller (704.5x); for
+a permanent that is not (or no longer) a battle, or is gone, any player still in the game (310.9g:
+the protector does not change when it stops being a battle) -/
+def protOK (g : Game) (b p : Nat) : Bool :=
+  liveP g p && (permOf g b).all fun q => if q.siege then q.ctrl != p else if q.battleNS then q.ctrl == p else true
+
+/-- 704.5x/704.5y: the player the battle's controller chooses when a protector is needed (the first
+appropriate player in seat order; none: no player can be chosen) -/
+def protPick (g : Game) (b : Nat) : Option Nat := (List.range g.pls.length).find? (protOK g b)
+
+/-- W1c (B4, 704.5x/704.5y as state-based actions): the battle's protector as the loop sees it: the
+designated one (CC.prot, chosen by the controller as a Siege enters, 310.12a) while it can be the
+protector; otherwise (none designated, or one who can't be its protector) the one the controller
+chooses now. The choice is a function of the game, so performing it as an SBA (before any player
+gets priority) or reading it here is the same; no SBA round and no termination measure change -/
+def protNow (g : Game) (prot : Nat → Option Nat) (b : Nat) : Option Nat :=
+  match prot b with
+  | some p => if protOK g b p then some p else protPick g b
+  | none => protPick g b
+
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
 the battle's protector (310.9) -/
 def defOf (g : Game) (prot : Nat → Option Nat) : ATgt → Option Nat
   | .pl p => some p
   | .pw i => (permOf g i).map (·.ctrl)
-  | .battle i => prot i
+  | .battle i => protNow g prot i   -- W1c: the protector as of now (704.5x/y)
 
 /-- 506.3/508.1b: an attacker may attack an opponent seated at the table, a planeswalker an
 opponent controls, or a battle an opponent protects (310.8) -/

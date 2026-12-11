@@ -136,6 +136,7 @@ structure Game where
   entP1 : GO → Nat := fun _ => 0       -- 614.1c/614.12 (R27, GAPS 326): +1/+1 counters o enters with (122.6: they are put on it as it enters)
   entH : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → Perm → Perm := fun _ _ _ _ p => p   -- R54 (GAPS 340): card-data hook for a RESOLVING PERMANENT SPELL entering (moveStackObj only), reads (altp, phyl, ext); only tapped/loyalty/ctrs are kept (entS)
   entJ : (Nat → List (List Int)) → GO → Option (Nat × Nat) := fun _ _ => none   -- 508.4/702.190b (R54): it enters attacking (target kind, target), card data reading ext
+  entC : GO → Option Nat := fun _ => none   -- W1c (B5, 616.1b/614.12/110.2): control-changing entry replacement for a resolving permanent spell: the id of the object under whose controller's control it enters ("enters under your control" of that object's effect); none = no such replacement (default). Applied first among the entry replacements (616.1b), before entO/entS
   altp : List (Nat × Nat) := []   -- 601.2b/601.2f (R30, GAPS 336): (spell id, index of the alternative cost paid for it), written by the loop's castC as the cast goes through; the resolving effect reads it ("if its cleave cost was paid", 702.148b)
   tst : Nat := 0   -- 500.1/514.2 (R30, GAPS 336 (2)): length of evs when the current turn's events began (set at cleanup, 514.2); "this turn" = evs.drop tst
   spent : List (Nat × Nat) := []   -- 601.2h/702.191a (R30, GAPS 340 (1)): (spell id, total amount of mana spent to cast it), written by the loop's castC as the cast goes through
@@ -656,6 +657,36 @@ its controller is its owner; only a battlefield/stack -> battlefield/stack move 
 keeps the current controller; a card entering from any other zone comes in under its owner -/
 def zctl (o : GO) (z : Zone) : Nat :=
   if (z == .battlefield || z == .stack) && (o.zone == .battlefield || o.zone == .stack) then o.p.ctrl else o.owner
+
+/-- W1c (B5, 616.1b, 110.2): the controller a resolving permanent spell enters under: a control-changing
+entry replacement (Game.entC, the object whose controller gets it) is applied first; without one, or if
+that object is gone, the usual controller (zctl) -/
+def entCtl (g : Game) (o : GO) (z : Zone) : Nat :=
+  if z = .battlefield then
+    match g.entC o with
+    | some s => match g.objs.find? (fun x => x.p.id == s) with
+      | some x => x.p.ctrl
+      | none => zctl o z
+    | none => zctl o z
+  else zctl o z
+
+/-- with no control-changing entry replacement, the usual controller -/
+theorem entCtl_none (g : Game) (o : GO) (z : Zone) (h : g.entC o = none) : entCtl g o z = zctl o z := by
+  unfold entCtl; split <;> simp [h]
+
+/-- off the battlefield, the usual controller -/
+theorem entCtl_nbf (g : Game) (o : GO) (z : Zone) (h : z ≠ .battlefield) : entCtl g o z = zctl o z := by
+  unfold entCtl; simp [h]
+
+/-- the entry controller is the usual one or the controller of an object in the game -/
+theorem entCtl_cases (g : Game) (o : GO) (z : Zone) : entCtl g o z = zctl o z ∨ ∃ x ∈ g.objs, entCtl g o z = x.p.ctrl := by
+  unfold entCtl; split
+  · split
+    · split
+      · rename_i x hx; exact Or.inr ⟨x, List.mem_of_find?_eq_some hx, rfl⟩
+      · exact Or.inl rfl
+    · exact Or.inl rfl
+  · exact Or.inl rfl
 
 /-- 400.3 + 108.3: whose zone an object is in. On the battlefield and the stack: its controller;
 anywhere else (hand, library, graveyard, exile, command): its owner -/
