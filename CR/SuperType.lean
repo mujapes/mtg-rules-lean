@@ -52,9 +52,9 @@ theorem set_cre_subs (e : TEff) (cur : TyV) (hs : e.set = true) :
 
 /-- on the real game: a newly created setting effect on an instant spell leaves it an instant -/
 theorem addTE_set_instant (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool)
-    (h : (tyG base g o).ctype.testBit CT.instant = true) :
+    (h : (tyG base g o).ctype.testBit CT.instant = true) (hR : rowsT g = []) :
     (tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o).ctype.testBit CT.instant = true := by
-  rw [addTE_set]; simp [Nat.testBit_or, Nat.testBit_and, h, isMask_instant]
+  rw [addTE_set base g o c cr sb e hR]; simp [Nat.testBit_or, Nat.testBit_and, h, isMask_instant]
 
 /-! ## 205.4 supertypes -/
 

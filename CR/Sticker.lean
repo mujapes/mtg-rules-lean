@@ -1,0 +1,76 @@
+import CR.LayerStore
+import CR.PlayerCtrGame
+/-!
+# W4: stickers (123) as layer effects on the machine's stores
+
+A sticker is not an object (123.1): it is a row of the sticker store (extension tag 80)
+  `[owner, sticker id, kind, object id or -1, timestamp, a, b]`
+(kind 0 name, 1 ability (a = keyword bit), 2 power/toughness (a/b), 3 art). The stickers a player has access
+to (the chosen sheets, 123.2c) are rows of tag 81 `[player, sticker id, kind, a, b, ticket cost]`.
+Putting a sticker on an object (`putE`):
+* the object's owner must be the player (123.3b), the sticker one they have access to and not on an
+  object they own (123.3), and they must pay its ticket cost in ticket counters (123.3c, 107.17);
+* it gets a new timestamp (the game's next object number, 613.7k);
+* its effect goes into the machine's layer stores: a power/toughness sticker is a 7b "sets base power and
+  toughness" row of the layer-7 store (LayerStore, tag 41) read by the loop's P/T rule (123.8); an ability
+  sticker is a layer-6 effect in Game.kweffs read by kw6 (123.7, 613.1f).
+-/
+namespace CR.Sticker
+open CR CR.Gm CR.GameValid
+
+def sTag : Nat := 80
+def accTag : Nat := 81
+
+/-- the access row of sticker s for player pl, if any -/
+def acc (g : Game) (pl s : Nat) : Option (List Int) :=
+  (g.ext accTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])
+
+/-- the object sticker s (of player pl) is on now, if any -/
+def onObj (g : Game) (pl s : Nat) : Option Int :=
+  ((g.ext sTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])).map (fun r => r.getD 3 (-1))
+
+/-- 123.4: object i is stickered: some sticker is on it now -/
+def stickered (g : Game) (i : Nat) : Bool := (g.ext sTag).any (fun r => r.getD 3 (-1) == (i : Int))
+
+def ownerOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.owner)
+
+/-- 123.3, 123.3b, 123.3c: pl may put sticker s on object i now: they own i, have access to s, s is
+on no object they own (here: on no object), and they have the ticket counters for its cost -/
+def canPut (g : Game) (pl s i : Nat) : Bool :=
+  ownerOf g i == some pl && (acc g pl s).isSome && (onObj g pl s).all (· < 0) &&
+  decide (((acc g pl s).map (fun r => (r.getD 5 0).toNat)).getD 0 ≤ g.pctr pl PK.ticket)
+
+def cost (g : Game) (pl s : Nat) : Nat := ((acc g pl s).map (fun r => (r.getD 5 0).toNat)).getD 0
+
+def kindOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 2 0)).getD 0
+def aOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 3 0)).getD 0
+def bOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 4 0)).getD 0
+
+/-- the sticker row once placed -/
+def row (g : Game) (pl s i : Nat) : List Int :=
+  [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s]
+
+/-- the bookkeeping of a placement: pay the tickets, record the sticker (new timestamp), and put its
+effect into the layer stores -/
+def place (pl s i : Nat) (g : Game) : Game :=
+  let g1 := { g with pctr := fun q j => if q = pl ∧ j = PK.ticket then g.pctr q j - cost g pl s else g.pctr q j,
+                     ext := fun t => if t = sTag then (g.ext sTag).filter (fun r => r.take 2 != [(pl : Int), (s : Int)]) ++ [row g pl s i] else g.ext t }
+  if kindOf g pl s = 2 then
+    { g1 with ext := fun t => if t = LayerStore.tag then g1.ext t ++ [[(i : Int), 0, aOf g pl s, bOf g pl s, (g.fresh : Int), -1]] else g1.ext t }
+  else if kindOf g pl s = 1 then
+    { g1 with kweffs := g1.kweffs ++ [⟨i, ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩, .game, g.cleanups, fun l => l⟩] }
+  else g1
+
+/-- "pl puts sticker s on object i": does nothing unless allowed (123.3b) -/
+def put (pl s i : Nat) (g : Game) : Game := if canPut g pl s i then place pl s i g else g
+
+theorem put_book (pl s i : Nat) : BookOnly (put pl s i) := by
+  intro g; unfold put place; split
+  · dsimp only; split
+    · simp
+    · split <;> simp
+  · simp
+
+def putE (pl s i : Nat) : EffI := .book (put pl s i) (put_book pl s i)
+
+end CR.Sticker

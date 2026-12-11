@@ -27,7 +27,12 @@ def tyFD (base : Nat → TyV) : Game → GO → TyV := fun g o =>
   | none => tyG base g o
 
 theorem tyFD_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyFD base) pt := by
-  intro g o; rfl
+  intro g o
+  have hd : downOf (lay typeOf (tyFD base) pt g) o.p.id = downOf g o.p.id := rfl
+  simp only [tyFD, layo_id, hd]
+  split
+  · rfl
+  · exact tyG_lay typeOf (tyFD base) base pt g o
 
 /-- a game whose layers 4 and 7 read the face-down record -/
 def wgFDT (tf : Nat → Option Nat) (base : Nat → TyV) (s : WG) : WG :=

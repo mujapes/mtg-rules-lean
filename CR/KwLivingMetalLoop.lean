@@ -19,10 +19,11 @@ def lmTE (id : Nat) : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat →
 def addLM (seat id : Nat) (g : Game) : Game := { g with teffAP := g.teffAP ++ [(seat, lmTE id)] }
 
 /-- no conditional effect of the active player: layer 4 is the old one -/
-theorem tyGL_off (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffAP, e.1 ≠ g.apl) : tyGL base g o = tyG base g o := by
+theorem tyGL_off (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffAP, e.1 ≠ g.apl) (hR : rowsT g = []) : tyGL base g o = tyG base g o := by
+  rw [tyG_old base g o hR]
   have : apTE g = [] := by
     simp only [apTE, List.map_eq_nil_iff, List.filter_eq_nil_iff, decide_eq_true_eq]; exact h
-  simp [tyGL, tyG, this]
+  simp [tyGL, tyOld, this]
 
 /-- THEOREM 702.161a: during its controller's turn a living metal permanent is a creature, whatever
 the other conditional effects (its entry comes last among them), with no later stored type effect
@@ -46,11 +47,12 @@ end CR.Gm
 
 namespace CR.Gm
 open CR.SB
-/-- R43: tyGL is the loop's layer 4 -/
-theorem tyGL_eq (base) : tyGL base = tyG base := rfl
+/-- R43: tyGL is the loop's layer 4 whenever the store holds no layer-4 rows (LayerType.tyG_old) -/
+theorem tyGL_eq (base) (g : Game) (o : GO) (hR : rowsT g = []) : tyGL base g o = tyG base g o := (tyG_old base g o hR).symm
 
 /-- THEOREM 702.161a on the loop: in the loop's own layer 4 (tyG), a living metal permanent of the active
 player is a creature -/
-theorem lm_creature_loop (base) (g : Game) (o : GO) (ht : g.teffs = []) : (tyG base (addLM g.apl o.p.id g) o).cre = true :=
-  lm_creature base g o ht
+theorem lm_creature_loop (base) (g : Game) (o : GO) (ht : g.teffs = []) (hR : rowsT g = []) : (tyG base (addLM g.apl o.p.id g) o).cre = true := by
+  rw [← tyGL_eq base (addLM g.apl o.p.id g) o hR]; exact
+    lm_creature base g o ht
 end CR.Gm

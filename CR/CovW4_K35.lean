@@ -1,0 +1,51 @@
+import CR.PregameV
+import CR.SpecialLater
+/-!
+# W4 K35 Vanguard / Conspiracy on the loop: the conspiracy special action (Rules.sa = PregameV.consUp),
+command-zone abilities (GameTrig.hasAbil)
+-/
+namespace CR.CovW4_K35
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CZDeck CR.PregameV
+
+/-- THEOREM (313.4, 902.7, 315.5, 901.7, 904.8): a vanguard, conspiracy, plane, phenomenon or scheme card
+in the command zone that is not face down has functioning abilities there (the trigger collector reads it,
+GameTrig.hasAbil); while face down it has none (315.5b) -/
+theorem cmd_functions (g : Game) (o : GO) (hz : o.zone = .command) (hn : o.p.nontrad = true)
+    (hd : g.down.any (·.1 == o.p.id) = false) : GameTrig.hasAbil g o = true := by
+  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn, hd]
+
+theorem facedown_silent (g : Game) (o : GO) (hd : g.down.any (·.1 == o.p.id) = true) : GameTrig.hasAbil g o = false := by
+  simp [GameTrig.hasAbil, hd]
+
+/-- THEOREM (116.2j, 702.106c, 905.4a): turning a face-down conspiracy face up is a special action its
+controller may take whenever they hold priority (any step, stack empty or not): the loop takes it and the
+card leaves the face-down record, keeping its zone, and gets a new timestamp (613.7j); the move is logged -/
+theorem consUp_taken (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hk : R.sa i = consUp i)
+    (hd : s.cc.c.ps.stepDone = false) (hh : pl = s.cc.c.ps.holder)
+    (ho : (consUp i).ok s.pos s.cc.c.ps.s.g pl = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.sa pl i) =
+      { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
+                     { s.cc with c := setGame ((consUp i).run pl s.cc.c.ps.s.g) s.cc.c } } := by
+  rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl i hd]; unfold SpecialLater.saRes
+  rw [hk, if_pos]; simp [hh, ho, consUp]
+
+theorem consUp_run (pl i : Nat) (g : Game) :
+    ((consUp i).run pl g).down.any (·.1 == i) = false ∧
+    ((consUp i).run pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    (∀ o ∈ ((consUp i).run pl g).objs, o.p.id = i → o.p.ts = g.fresh) ∧
+    ((consUp i).run pl g).evs = g.evs ++ [Event.ext consTag [(i : Int)]] := by
+  refine ⟨?_, ?_, ?_, by simp [SAct.run, consUp]⟩
+  · simp [SAct.run, consUp, List.any_filter]
+  · simp only [SAct.run, consUp, List.map_map]; apply List.map_congr_left; intro o _
+    simp only [Function.comp]; split <;> rfl
+  · intro o ho hi; simp only [SAct.run, consUp, List.mem_map] at ho
+    obtain ⟨x, _, rfl⟩ := ho; split at hi <;> simp_all
+
+/-- THEOREM (116.2j, 905.4a): only its controller can turn it face up, and only while it is face down -/
+theorem consUp_needs (pl i : Nat) (g : Game) (pos : TurnPos) (h : (consUp i).ok pos g pl = true) :
+    (∃ o ∈ g.objs, o.p.id = i ∧ o.zone = .command ∧ o.p.ctrl = pl) ∧ g.down.any (·.1 == i) = true := by
+  simp only [consUp, Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨o, ho, ⟨⟨⟨h1, h2⟩, h3⟩, _⟩⟩, h4⟩ := h
+  exact ⟨⟨o, ho, h1, h2, h3⟩, by simpa using h4⟩
+
+end CR.CovW4_K35

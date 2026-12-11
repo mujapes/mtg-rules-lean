@@ -1,0 +1,284 @@
+import CR.GameValidAll
+/-!
+# W4: ONE command-zone deck mechanism (planar decks 901, scheme decks 904, Attraction decks 717/718)
+
+A command-zone deck is a face-down supplementary deck whose cards stay in the command zone
+(901.4, 904.4) with face-up active cards beside it. On the real Game:
+* the cards are ordinary objects (GO) in zone `.command`; a card in the deck is face down: its id is
+  in `Game.down`, so it has no abilities (GameTrig.hasAbil, 708.2a) while a face-up one's abilities
+  function from the command zone (GameTrig.cmdAbil, 901.7/904.8);
+* the order of each deck is the extension record `deckTag` (rows [kind, owner, id], top first) and the
+  face-up cards taken from a deck are `upTag` (rows [kind, owner, id], oldest first);
+* `turnUp` (move the top card off the deck, face up), `toBottom` (turn a face-up card face down, put
+  it on the bottom of its owner's deck) are the two moves; planeswalk (701.31b), set in motion
+  (701.32b), abandon (701.33b) are instances; each logs an event `Event.ext evTag [kind, player, id]`.
+* the planar die (901.9, 116.2i) is a generic special action (Rules.sa, SAct) rolling the die
+  (Game.dieO / nRand) and logging the roll (Event.roll, 706.7) and chaos / planeswalk events, whose
+  triggered abilities the loop collects (W4 hub: the .sa branch runs fcRound);
+* the planeswalking ability (901.8), chaos abilities (311.7) and encounter triggers (312.5) are rows of
+  the game-inherent trigger table Game.gT; the archenemy's scheme (904.9) is the variant turn-based
+  action Rules.tba.
+-/
+namespace CR.CZDeck
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- deck kinds -/
+def kPlanar : Nat := 0
+def kScheme : Nat := 1
+def kAttr : Nat := 2
+
+/-- extension tags (ext-tags.md 70-73) -/
+def deckTag : Nat := 70
+def upTag : Nat := 71
+def evTag : Nat := 72      -- Event.ext 72 [kind, player, id]: id was turned face up off the top of a deck (planeswalked to / set in motion / opened)
+def chaosTag : Nat := 73   -- Event.ext 73 [player]: chaos ensued for that player (311.7, 901.9b)
+def pwTag : Nat := 74      -- Event.ext 74 [player]: the planar die came up {PW} (901.9c)
+def botTag : Nat := 75     -- Event.ext 75 [kind, player, id]: id was turned face down and put on the bottom (planeswalked away from / abandoned)
+
+/-! ## the record: one row [kind, owner, ids...] per (deck kind, owner) under each tag -/
+
+def key (k pl : Nat) : List Int := [(k : Int), (pl : Int)]
+
+def isK (k pl : Nat) (r : List Int) : Bool := r.take 2 == key k pl
+
+/-- the id list stored under tag t for (k, pl) (the last row with that key) -/
+def getL (t k pl : Nat) (e : Nat → List (List Int)) : List Nat :=
+  (((e t).filter (isK k pl)).getLast?.map (fun r => (r.drop 2).map Int.toNat)).getD []
+
+/-- store l under tag t for (k, pl), every other record kept -/
+def setL (t k pl : Nat) (l : List Nat) (e : Nat → List (List Int)) : Nat → List (List Int) :=
+  fun x => if x = t then (e t).filter (fun r => !isK k pl r) ++ [key k pl ++ l.map (fun i => (i : Int))] else e x
+
+theorem isK_new (k pl : Nat) (l : List Nat) : isK k pl (key k pl ++ l.map (fun i => (i : Int))) = true := by
+  simp [isK, key]
+
+theorem key_inj {k pl k' pl' : Nat} (h : isK k' pl' (key k pl ++ l) = true) : k = k' ∧ pl = pl' := by
+  simp [isK, key] at h; omega
+
+theorem getL_setL (t k pl : Nat) (l : List Nat) (e : Nat → List (List Int)) : getL t k pl (setL t k pl l e) = l := by
+  simp only [getL, setL, ite_true, List.filter_append]
+  rw [show (List.filter (isK k pl) (List.filter (fun r => !isK k pl r) (e t))) = [] by
+        rw [List.filter_filter]; apply List.filter_eq_nil_iff.mpr; intro a _; simp]
+  simp [isK_new, key, Function.comp_def]
+
+theorem getL_setL_tag (t t' k pl k' pl' : Nat) (l : List Nat) (e : Nat → List (List Int)) (h : t' ≠ t) :
+    getL t' k' pl' (setL t k pl l e) = getL t' k' pl' e := by
+  simp [getL, setL, h]
+
+theorem getL_setL_key (t k pl k' pl' : Nat) (l : List Nat) (e : Nat → List (List Int)) (h : ¬ (k = k' ∧ pl = pl')) :
+    getL t k' pl' (setL t k pl l e) = getL t k' pl' e := by
+  simp only [getL, setL, ite_true, List.filter_append, List.filter_filter]
+  have hn : isK k' pl' (key k pl ++ l.map (fun i => (i : Int))) = false := by
+    cases hc : isK k' pl' (key k pl ++ l.map (fun i => (i : Int))); · rfl
+    exact absurd (key_inj hc) h
+  have hf : ∀ r ∈ e t, (isK k' pl' r && !isK k pl r) = isK k' pl' r := by
+    intro r _
+    cases h1 : isK k' pl' r; · rfl
+    cases h2 : isK k pl r
+    · rfl
+    · exfalso; apply h
+      simp only [isK, key, beq_iff_eq] at h1 h2; rw [h1] at h2
+      simp at h2; omega
+  rw [List.filter_congr hf]; simp [hn]
+
+/-- pl's k-deck, top first -/
+def deck (g : Game) (k pl : Nat) : List Nat := getL deckTag k pl g.ext
+
+/-- pl's face-up cards of kind k, oldest first -/
+def ups (g : Game) (k pl : Nat) : List Nat := getL upTag k pl g.ext
+
+/-- the face-down profile a deck card has in Game.down (no characteristics, 708.2) -/
+def fdRow (i : Nat) : Nat × (Int × Int) × Nat := (i, (0, 0), 0)
+
+/-! ## the two moves -/
+
+/-- move the top card of pl's k-deck off the deck and turn it face up (701.31b, 701.32b, 701.51b):
+it leaves the deck list, joins pl's face-up list, leaves the face-down record; the move is logged -/
+def turnUp (k pl : Nat) (g : Game) : Game :=
+  match deck g k pl with
+  | [] => g
+  | i :: r =>
+    { g with ext := setL upTag k pl (ups g k pl ++ [i]) (setL deckTag k pl r g.ext),
+             down := g.down.filter (·.1 != i),
+             evs := g.evs ++ [Event.ext evTag [(k : Int), (pl : Int), (i : Int)]] }
+
+/-- turn every face-up card of pl's of kind k face down and put them on the bottom of pl's k-deck,
+in order (701.31b, 701.33b, 904.10) -/
+def bottomAll (k pl : Nat) (g : Game) : Game :=
+  { g with ext := setL deckTag k pl (deck g k pl ++ ups g k pl) (setL upTag k pl [] g.ext),
+           down := g.down ++ (ups g k pl).map fdRow,
+           evs := g.evs ++ (ups g k pl).map (fun i => Event.ext botTag [(k : Int), (pl : Int), (i : Int)]) }
+
+/-- turn the single face-up card i of pl's (kind k) face down, to the bottom of pl's k-deck -/
+def toBottom (k pl i : Nat) (g : Game) : Game :=
+  if i ∈ ups g k pl then
+    { g with ext := setL deckTag k pl (deck g k pl ++ [i]) (setL upTag k pl ((ups g k pl).erase i) g.ext),
+             down := g.down ++ [fdRow i],
+             evs := g.evs ++ [Event.ext botTag [(k : Int), (pl : Int), (i : Int)]] }
+  else g
+
+/-- every player's face-up cards of kind k to the bottom of their owners' decks (seats 0 .. n-1) -/
+def allBottom (k : Nat) (g : Game) : Game := (List.range g.pls.length).foldl (fun g pl => bottomAll k pl g) g
+
+/-- 701.31b: to planeswalk: each face-up plane / phenomenon to the bottom of its owner's planar deck,
+then the top card of the planeswalking player's planar deck face up -/
+def planeswalk (pl : Nat) (g : Game) : Game := turnUp kPlanar pl (allBottom kPlanar g)
+
+/-- 701.32b: set the top scheme of pl's scheme deck in motion -/
+def setMotion (pl : Nat) (g : Game) : Game := turnUp kScheme pl g
+
+/-- 205.4h: object i is an ongoing scheme (supertype ongoing) -/
+def ongoing (g : Game) (i : Nat) : Bool :=
+  g.objs.any (fun o => o.p.id == i && o.p.sup.testBit SB.Sup.ongoing)
+
+/-- 701.33a/b: abandon scheme i: only a face-up ongoing scheme; turned face down, to the bottom -/
+def abandon (pl i : Nat) (g : Game) : Game :=
+  if ongoing g i then toBottom kScheme pl i g else g
+
+/-! ## frames: every move is bookkeeping (objects, players, fresh id, outside, variant untouched) -/
+
+theorem turnUp_book (k pl : Nat) : BookOnly (turnUp k pl) := by
+  intro g; unfold turnUp; split <;> simp
+
+theorem bottomAll_book (k pl : Nat) : BookOnly (bottomAll k pl) := by
+  intro g; simp [bottomAll]
+
+theorem toBottom_book (k pl i : Nat) : BookOnly (toBottom k pl i) := by
+  intro g; unfold toBottom; split <;> simp
+
+theorem BookOnly.comp {f h : Game → Game} (hf : BookOnly f) (hh : BookOnly h) : BookOnly (fun g => f (h g)) := by
+  intro g
+  obtain ⟨a1, a2, a3, a4, a5⟩ := hf (h g)
+  obtain ⟨b1, b2, b3, b4, b5⟩ := hh g
+  exact ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5⟩
+
+theorem foldl_book (F : Nat → Game → Game) (hF : ∀ x, BookOnly (F x)) :
+    ∀ (l : List Nat), BookOnly (fun g => l.foldl (fun g x => F x g) g)
+  | [] => by intro g; simp
+  | x :: t => by
+    have := BookOnly.comp (foldl_book F hF t) (hF x)
+    intro g; exact this g
+
+theorem allBottom_pls (k : Nat) (g : Game) (n : Nat) (l : List Nat) :
+    ((l.foldl (fun g pl => bottomAll k pl g) g)).pls = g.pls := (foldl_book (bottomAll k) (bottomAll_book k) l g).2.2.1
+
+theorem allBottom_book (k : Nat) : BookOnly (allBottom k) := by
+  intro g; unfold allBottom; exact foldl_book (bottomAll k) (bottomAll_book k) _ g
+
+theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) :=
+  BookOnly.comp (turnUp_book kPlanar pl) (allBottom_book kPlanar)
+
+theorem setMotion_book (pl : Nat) : BookOnly (setMotion pl) := turnUp_book kScheme pl
+
+theorem abandon_book (pl i : Nat) : BookOnly (abandon pl i) := by
+  intro g; unfold abandon; split
+  · exact toBottom_book kScheme pl i g
+  · simp
+
+
+/-! ## the variant designations and card data the mechanism reads -/
+
+def archTag : Nat := 76    -- rows [player]: the archenemy (904.3)
+def litTag : Nat := 77     -- rows [card name, lit numbers...]: an Attraction's lit numbers (card data, 718.4)
+def visitTag : Nat := 78   -- (not a store) reserved
+
+/-- 718.1: the Attraction artifact subtype -/
+def Sub.attraction : Nat := 9040
+
+/-- a Planechase game: some planar deck or face-up plane is recorded -/
+def planechase (g : Game) : Bool :=
+  ((g.ext deckTag) ++ (g.ext upTag)).any (fun r => r.head? == some (kPlanar : Int))
+
+def archenemy (g : Game) (pl : Nat) : Bool := (g.ext archTag).contains [(pl : Int)]
+
+/-- the planar die's faces (107.11, 107.12, 901.3; HOLE W4-1: which natural result is which face is
+the die's printing; one {CHAOS} face, one {PW} face, four blank) -/
+def pdChaos : Nat := 1
+def pdPW : Nat := 6
+
+/-- what rolling the planar die logs (706.7, 901.9a-d): the roll itself (kind 2 = the planar die, so
+"whenever a player rolls one or more dice" triggers, 901.9d), then chaos or the {PW} face -/
+def pdEvs (pl r : Nat) : List Event :=
+  [Event.roll pl 6 r 2] ++ (if r = pdChaos then [Event.ext chaosTag [(pl : Int)]] else [])
+    ++ (if r = pdPW then [Event.ext pwTag [(pl : Int)]] else [])
+
+/-- 116.2i / 901.9: the planar die as a special action: the active player, holding priority, in a main
+phase of their turn, with the stack empty, in a Planechase game; one die roll (Game.dieO, nRand) -/
+def planarDie : SAct where
+  ok := fun pos g pl => (pos.step == .main1 || pos.step == .main2) && pl == pos.active && planechase g
+  se := true
+  nr := fun _ _ => 1
+  ev := fun pl g => pdEvs pl (g.dieO g.nRand 6)
+
+/-- the ids stored in rows of kind k under tag t, any owner -/
+def idsK (e : Nat → List (List Int)) (t k : Nat) : List Nat :=
+  ((e t).filter (fun r => r.head? == some (k : Int))).flatMap (fun r => (r.drop 2).map Int.toNat)
+
+def hasType (v : GV) (i c : Nat) : Bool := v.objs.any (fun o => o.p.id == i && o.p.ctype.testBit c)
+
+/-- 901.8: the planeswalking ability (inherent): when the planar die comes up {PW}, it triggers for the
+player who rolled -/
+def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
+  match e with
+  | .ext t a => if t = pwTag then (a.head?.map (fun p => (p.toNat, p.toNat))).toList else []
+  | _ => []
+
+/-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
+planar controller (the active player, 311.5/901.6) -/
+def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .ext t _ => if t = chaosTag then ((idsK v.ext upTag kPlanar).filter (fun i => hasType v i SB.CT.plane)).map (fun i => (v.apl, i)) else []
+  | _ => []
+
+/-- 312.5: "when you encounter [this phenomenon]": it triggers when it is turned face up (planeswalked
+to), controlled by the planar controller -/
+def encRow : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .ext t a => if t = evTag ∧ a.head? = some (kPlanar : Int) then
+      ((a.drop 2).map Int.toNat).filter (fun i => hasType v i SB.CT.phenomenon) |>.map (fun i => (v.apl, i)) else []
+  | _ => []
+
+/-- 701.32b/314.5: "when you set this scheme in motion" triggers when the scheme is turned face up off the
+scheme deck, controlled by its owner -/
+def motionRow : GV → Event → List (Nat × Nat) := fun _ e =>
+  match e with
+  | .ext t a => if t = evTag ∧ a.head? = some (kScheme : Int) then
+      ((a.drop 2).map Int.toNat).map (fun i => ((a.getD 1 0).toNat, i)) else []
+  | _ => []
+
+/-- 718.4/718.5: the visit abilities of an Attraction trigger on its controller's roll to visit (kind 1)
+when the result is one of its lit numbers (card data under litTag, keyed by card name) -/
+def lit (v : GV) (o : GO) (r : Nat) : Bool :=
+  (v.ext litTag).any (fun row => row.head? == some (o.p.name : Int) && (row.drop 1).contains (r : Int))
+
+def visitRow : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .roll pl _ r k => if k = 1 then
+      ((v.objs.filter (fun o => o.zone == .battlefield && o.p.ctrl == pl && o.p.subs.contains Sub.attraction && lit v o r)).map
+        (fun o => (pl, o.p.id))) else []
+  | _ => []
+
+/-- the inherent rows a Planechase / Archenemy / Attraction game adds to Game.gT -/
+def czRows : List (GV → Event → List (Nat × Nat)) := [pwRow, chaosRow, encRow, motionRow, visitRow]
+
+/-! ## the variant turn-based action (Rules.tba): 505.3 set a scheme in motion, 505.5 roll to visit -/
+
+/-- 505.5/718.4: pl controls an Attraction -/
+def hasAttr (g : Game) (pl : Nat) : Bool :=
+  g.objs.any (fun o => o.zone == .battlefield && o.p.ctrl == pl && o.p.subs.contains Sub.attraction)
+
+/-- the turn-based action at the beginning of pl's precombat main phase: the archenemy sets the top
+scheme in motion (505.3, 703.4e, 904.9); then a player controlling an Attraction rolls to visit (505.5,
+718.4: a six-sided die, roll kind 1) -/
+def tbaF (pl : Nat) (g : Game) : Game :=
+  let g1 := if archenemy g pl then setMotion pl g else g
+  if hasAttr g1 pl then { g1 with evs := g1.evs ++ [Event.roll pl 6 (g1.dieO g1.nRand 6) 1], nRand := g1.nRand + 1 } else g1
+
+def variantTba : SAct where
+  ok := fun pos _ _ => pos.step == .main1
+  e := fun pl g => (tbaF pl g).ext
+  ev := fun pl g => (tbaF pl g).evs.drop g.evs.length
+  nr := fun pl g => (tbaF pl g).nRand - g.nRand
+  dn := fun pl g => (tbaF pl g).down
+
+end CR.CZDeck
