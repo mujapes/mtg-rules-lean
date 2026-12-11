@@ -74,6 +74,29 @@ def POp.ap (ids : List Nat) (m : M PV) (src : Nat) : POp → Int × Int → Int 
   | .mod a b, pt => (pt.1 + a.ev ids m src, pt.2 + b.ev ids m src)
   | .sw, pt => (pt.2, pt.1)
 
+
+/-! ## 612.1-612.2 word model for P/T selectors: colour words and subtype words (basic land types, creature
+types) of the SOURCE's rules text, read through the source's layer-3 substitutions (CV.txt, `wordOf`) -/
+
+/-- use codes of text words: a colour word (value = colour bit index 0-4), a subtype word (value = subtype id) -/
+def wCol : Nat := 1000001
+def wSub : Nat := 1000002
+
+/-- a colour requirement (bit set) read through the source's colour-word substitutions -/
+def xcol (src : CV) (b : Nat) : Nat :=
+  (List.range 5).foldl (fun acc i => if b.testBit i then acc ||| (1 <<< wordOf src wCol i) else acc) 0
+
+/-- a structured selector written in words: card types (not text-changeable), colour words, subtype words -/
+structure PSel where
+  ctype : Nat
+  col : Nat
+  subs : List Nat
+
+/-- the selector as the source's CURRENT text reads it (612.2: a text-changing effect on the source changes which
+objects its ability selects) -/
+def PSel.ok (s : PSel) (src obj : CV) : Bool :=
+  obj.bf && (obj.ty.ctype &&& s.ctype) == s.ctype && (obj.col &&& xcol src s.col) == xcol src s.col &&
+    s.subs.all fun w => obj.ty.subs.contains (wordOf src wSub w)
 /-- a static P/T ability as card data in the row language: its sublayer, whether it affects only its source,
 whether it excludes its source, the selector (source value, object value), the change -/
 structure PAb where
@@ -81,6 +104,8 @@ structure PAb where
   self : Bool
   other : Bool
   sel : CV → CV → Bool
+  /-- when set, the selector is this worded one (612), not `sel` -/
+  ws : Option PSel := none
   op : POp
   /-- 613.6: parts of one ability in different sublayers share a group number; the `stamp` part (applied first)
   records the objects it applies to, the `fromLock` parts apply to exactly those, even if the ability is gone -/
@@ -176,7 +201,8 @@ def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf),
-   fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) && a.sel (m j).1 (m i).1,
+   fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
+     (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => a.op.ap ids m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
 
 def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
@@ -426,9 +452,9 @@ theorem abRow_lost (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k
 of this pass and the earlier 7x rows): an object is affected exactly when the selector holds of (source value,
 object value), the source excluded for "other" -/
 theorem abRow_hits (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
-    (hs : a.self = false) (i : Nat) :
+    (hs : a.self = false) (hn : a.ws = none) (i : Nat) :
     (abRow ptab ids g j nm k a).hits m i = ((!a.other || i != j) && a.sel (m j).1 (m i).1) := by
-  simp [PRow.hits, abRow, hs, hfl]
+  simp [PRow.hits, abRow, hs, hfl, hn]
 
 /-- THEOREM (value expressions read the live view): "+1/+1 for each [selector]" counts on the current map -/
 theorem cnt_ev (ids : List Nat) (m : M PV) (src : Nat) (s : CV → CV → Bool) :
