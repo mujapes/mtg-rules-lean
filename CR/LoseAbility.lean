@@ -49,8 +49,8 @@ theorem loses_all_instances (g : Game) (o : GO) (ts k : Nat) (d : DDur) (tag : N
     (hL : (loseKE o.p.id ts k d tag).pEff ∈ kwPEffsOf g o)
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ (loseKE o.p.id ts k d tag).pEff →
       CR.before (loseKE o.p.id ts k d tag).pEff e = false)
-    (hP : lsAllP g = []) : ∀ x ∈ kwP6 g o, x.1 ≠ k := by
-  rw [kwP6_eq _ _ hP]
+    (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) : ∀ x ∈ kwP6 g o, x.1 ≠ k := by
+  rw [kwP6_eq _ _ hP hX hT]
   have := last_prop (kwpBase g o) (kwPEffsOf g o) _ (fun l : List (Nat × Nat) => ∀ x ∈ l, x.1 ≠ k) hL
     (fun l x hx => by
       simp only [KE.pEff, loseKE, List.mem_filter, bne_iff_ne, ne_eq] at hx

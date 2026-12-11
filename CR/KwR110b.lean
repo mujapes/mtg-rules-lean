@@ -17,7 +17,7 @@ open CR CR.Gm
 
 theorem fires_all (abil : GO → List GPat) (pre post : Game) (e : Event) (hf : looksBack e = false)
     (o : GO) (ho : o ∈ post.objs) (ha : hasAbil post o = true) (k : Nat) (p : GPat)
-    (hp : (abil o)[k]? = some p) (hm : p o e = true) :
+    (hp : (abil o)[k]? = some p) (hth : trigHas post o k = true) (hm : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires; apply List.mem_append_left
   have hl : lookIn pre post e = post := by simp [lookIn, hf]
@@ -25,14 +25,14 @@ theorem fires_all (abil : GO → List GPat) (pre post : Game) (e : Event) (hf : 
   rw [if_pos ha]; apply List.mem_filterMap.mpr
   have hk : k < (abil o).length := by
     rcases (List.getElem?_eq_some_iff.mp hp) with ⟨h, _⟩; exact h
-  exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm]⟩
+  exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm, hth]⟩
 
 /-- THEOREM (603.2b): when a step or phase begins, every "at the beginning of" ability matching it triggers -/
 theorem begin_all (abil : GO → List GPat) (pre post : Game) (st ap : Nat)
     (o : GO) (ho : o ∈ post.objs) (ha : hasAbil post o = true) (k : Nat) (p : GPat)
-    (hp : (abil o)[k]? = some p) (hm : p o (.begin st ap) = true) :
+    (hp : (abil o)[k]? = some p) (hth : trigHas post o k = true) (hm : p o (.begin st ap) = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post (.begin st ap) :=
-  fires_all abil pre post _ rfl o ho ha k p hp hm
+  fires_all abil pre post _ rfl o ho ha k p hp hth hm
 
 /-- W3: the keyword / inherent tables' triggers carry table keys -/
 theorem tab_isKT (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ tabFires g e) : isKT w.ab = true := by

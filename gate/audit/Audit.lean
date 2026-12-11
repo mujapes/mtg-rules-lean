@@ -55,7 +55,7 @@ drawL = none, downOf = none ...) is a case split and does not count as a guard. 
 def isStore (n : Name) : Bool :=
   let s := lastC n
   ["lsAll", "lsAllC", "lsAllK", "lsAllP", "lsAllPl", "rowsT", "txtRows", "desEff", "kwEffsOf", "kwPEffsOf",
-   "colEffs", "reps", "ext", "ctleffs"].contains s || s.endsWith "effs" || s.endsWith "EffsOf"
+   "colEffs", "reps", "ext", "ctleffs", "uOwn", "uOwnOf", "uRows", "txt"].contains s || s.endsWith "effs" || s.endsWith "EffsOf"
 
 /-- state types of the loop (in its closure): Game, WG, and the loop states CS / PS / FC / S -/
 def isState (L : NameSet) (n : Name) : Bool := ["Game", "WG", "CS", "PS", "FC", "S"].contains (lastC n) && (`CR).isPrefixOf n && L.contains n

@@ -21,7 +21,7 @@ def impPat : GPat := fun o e => match e with
 /-- THEOREM: any card whose k-th triggered pattern is impPat, on the battlefield with abilities and a time
 counter, triggers (controller, (id, 2k+2)) when its controller's end step begins -/
 theorem imp_trig_endstep (abil : GO → List GPat) (p : TurnPos) (s : WG) (o : GO) (k : Nat)
-    (ho : o ∈ s.g.objs) (ha : hasAbil s.g o = true) (hk : (abil o)[k]? = some impPat)
+    (ho : o ∈ s.g.objs) (ha : hasAbil s.g o = true) (hk : (abil o)[k]? = some impPat) (hth : trigHas s.g o k = true)
     (hs : p.step = .endStep) (hc : p.active = o.p.ctrl) (ht : 0 < timeN o) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ (begT abil p s).pend := by
   have hl : k < (abil o).length := by
@@ -39,7 +39,7 @@ theorem imp_trig_endstep (abil : GO → List GPat) (p : TurnPos) (s : WG) (o : G
   rw [if_pos ha]
   refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hl, ?_⟩
   rw [hk]
-  simp [impPat, hs, hc, ht]
+  simp [impPat, hs, hc, ht, hth]
 
 /-- THEOREM: N end steps of the trigger (N runs of the time-counter removal) take an impending
 permanent entered with N counters back to the loop's printed layer 4 -/

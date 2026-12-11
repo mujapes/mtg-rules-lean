@@ -86,10 +86,60 @@ def cmdAbil (o : GO) : Bool := o.zone == .command && (o.emblem || o.p.nontrad)
 modelled: the trigger key indexes the card's own list) -/
 def lostAll (g : Game) (i : Nat) : Bool := (abRows g i).any (·.2.1 == 1)
 
-/-- 708.2a (R26, GAPS 315): a face-down permanent has no abilities (its printed triggered abilities
-don't trigger; Game.down is the face-down record, read in the state the event looks in); 113.3: nor does one
-that lost all abilities -/
-def hasAbil (g : Game) (o : GO) : Bool := (onBf o || cmdAbil o) && !(g.down.any (·.1 == o.p.id)) && !lostAll g o.p.id
+open UNow in
+/-- with no rank-13 store row and no type row that removes rules-text abilities (305.7), the ability fields of o's
+value in the one pass are those of its layer-1 value -/
+theorem abF3_pass (g : Game) (o : GO)
+    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    abF3 (uNow g.tbase g o o.p.id) = abF3 (cvOf g.tbase g o) := by
+  have keepO : ∀ e ∈ uOwnOf g o, ∀ c, abF3 (e.f c) = abF3 c := by
+    intro e he c
+    rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ <;> rfl
+  have v := view_marked g.tbase g o 6 abF3 (fun c v => { c with abP := v.1, abG := v.2.1, abX := v.2.2 })
+    (fun _ _ => rfl)
+    (by intro r hr c
+        rcases uRows_kinds g r hr with ⟨t, ht, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
+        · simp [abF3, uTr, hl t ht]
+        · rcases uC_form g r h1 c with e | ⟨v, e⟩ <;> rw [e] <;> rfl
+        · obtain ⟨s, l, e⟩ := uX_form g r h1 c; rw [e]; rfl
+        · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; rw [e]; rfl
+        · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; rw [e]; rfl
+        · obtain ⟨l, e⟩ := uP_form g r h1 c; rw [e]; rfl
+        · rw [ha] at h1; cases h1)
+    (fun e he _ c => keepO e he c)
+    (fun e he c c' hcc => by rw [keepO e he c, keepO e he c', hcc])
+    (by simp)
+  rw [v]
+  apply fold_keep
+  intro e he w
+  have hm : e ∈ uOwnOf g o := (List.mem_filter.1 ((List.Perm.mem_iff (List.mergeSort_perm _ _)).1 he)).1
+  simp only [phiF, keepO e hm]; rfl
+
+/-- 113 / 613.1f / 708.2a / 305.7 (core item 3, triggered abilities BY INSTANCE): object o has its card's triggered
+ability k NOW iff the ONE layer pass's value of o still carries its printed instances (abP: not face down, not lost
+by "loses all abilities" or by a 305.7 type change) and instance k was not removed by a "loses this ability" row -/
+def trigHas (g : Game) (o : GO) (k : Nat) : Bool :=
+  match (UNow.uNow g.tbase g o o.p.id).abP with
+  | some nm => !((UNow.uNow g.tbase g o o.p.id).abX.contains (nm, k))
+  | none => false
+
+/-- where abilities function (113.6): on the battlefield, or the command-zone objects of cmdAbil; whether each
+triggered ability is still there is `trigHas` -/
+def hasAbil (_g : Game) (o : GO) : Bool := onBf o || cmdAbil o
+
+/-- BRIDGE: not face down, no rank-13 row, no 305.7 loss: o has every printed triggered ability -/
+theorem trigHas_plain (g : Game) (o : GO) (k : Nat) (hd : downNow g o.p.id = false)
+    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    trigHas g o k = true := by
+  have hv := abF3_pass g o ha hl
+  simp only [abF3, UNow.cvOf, hd, Prod.mk.injEq] at hv
+  obtain ⟨h1, -, h3⟩ := hv
+  unfold trigHas; rw [h1, h3]; simp
+
+/-- 113.3 on the pass: after a newest "loses all abilities" row (or face down) no triggered ability is there -/
+theorem trigHas_none (g : Game) (o : GO) (k : Nat) (h : (UNow.uNow g.tbase g o o.p.id).abP = none) :
+    trigHas g o k = false := by
+  unfold trigHas; rw [h]
 
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
@@ -97,7 +147,7 @@ def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waitin
     if hasAbil (lookIn pre post e) o then
       (List.range (abil o).length).filterMap fun k =>
         match (abil o)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+        | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else [])
   ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e))
@@ -129,8 +179,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard)   -- not replaced (614.6): a replaced death is no dies event
-    (hfd : g.down.any (·.1 == o.p.id) = false)   -- 708.2a: face up
-    (hla : lostAll g o.p.id = false)   -- 113.3: has not lost all abilities
+    (hth : trigHas g o k = true)   -- 113 by instance: o still has triggered ability k (face up, not lost, 708.2a/113.3)
     (hrg : o.rgn = []) :   -- W1b: no regeneration shield (701.19a would replace the death)
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
@@ -145,8 +194,8 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [hasAbil, hb, Bool.true_or, ite_true, hfd, hla, Bool.not_false, Bool.and_true, if_true]
+  simp only [hasAbil, hb, Bool.true_or, ite_true]
   refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩
-  simp [hk, hp n]
+  simp [hk, hp n, hth]
 
 end CR.Gm

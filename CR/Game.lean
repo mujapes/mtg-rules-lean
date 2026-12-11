@@ -606,15 +606,15 @@ def abBase {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List (Nat
 def abInst {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List (Nat × Nat × β) :=
   (abRows g s.id).foldl (abStep tab) (abBase tab g s)
 
-/-- the abilities object s has NOW (card table `tab` by name: Rules.ab, Rules.mab, ...) -/
-def abNow {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List β := (abInst tab g s).map (·.2.2)
+/-- the OLD separate ability fold (kept for bridges; the loop reads `abNow`, the projection of the one pass) -/
+def abNowP {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List β := (abInst tab g s).map (·.2.2)
 
 /-- BRIDGE: no copy row on s, not face down, no rank-13 row on it: its printed abilities -/
-theorem abNow_plain {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) (h1 : l1Hit g s.id = false)
-    (hr : abRows g s.id = []) : abNow tab g s = tab s.name := by
+theorem abNowP_plain {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) (h1 : l1Hit g s.id = false)
+    (hr : abRows g s.id = []) : abNowP tab g s = tab s.name := by
   have hd : g.down.any (·.1 == s.id) = false := by
     unfold l1Hit at h1; simp only [Bool.or_eq_false_iff] at h1; exact h1.2
-  unfold abNow abInst; rw [hr, List.foldl_nil]; unfold abBase; rw [hd, l1_plain g s h1]
+  unfold abNowP abInst; rw [hr, List.foldl_nil]; unfold abBase; rw [hd, l1_plain g s h1]
   simp [List.map_map, Function.comp_def, List.zipIdx_map_fst]
 
 /-- THEOREM (113.3 + 613.1f): after a newest "loses all abilities" row, an object has only the abilities granted
@@ -949,12 +949,19 @@ def uC (g : Game) : List Int → Option URow
     else none
   | _ => none
 
+/-- 612 (layer 3, 613.1c) on the pass: the substitution w = (use, a, b) is recorded in the text list, and every
+keyword parameter of the CURRENT value (the printed / copied parameters: layer 3 comes before any layer-6 grant, so a
+granted keyword keeps its words) whose keyword is `use` and whose word is a becomes b ("protection from red" ->
+"protection from blue", "swampwalk" -> "islandwalk"); the use code of a keyword parameter is its keyword flag -/
+def txK (w : Nat × Nat × Nat) (c : CV) : CV :=
+  { c with txt := c.txt ++ [w], kwp := c.kwp.map fun x => if x.1 == w.1 && x.2 == w.2.1 then (x.1, w.2.2) else x }
+
 /-- rank 3 (layer 3) `[obj, 3, use, a, b, ts, end, cda, src, tail...]`: word a used as `use` becomes b -/
 def uX (g : Game) : List Int → Option URow
   | obj :: r :: u :: a :: b :: ts :: st :: cda :: src :: rest =>
     if r == 3 && lsLive g st then
       some ⟨.text, obj, ts.toNat, cda != 0, src == 0, srcLive (cda != 0) src.toNat, selU rest,
-        fun c => { c with txt := c.txt ++ [(u.toNat, a.toNat, b.toNat)] }⟩
+        txK (u.toNat, a.toNat, b.toNat)⟩
     else none
   | _ => none
 
@@ -1011,7 +1018,7 @@ def onF {β : Type} (L : Layer) (get : CV → β) (put : CV → β → CV) (e : 
 (each keyword effect carries its "for as long as" test, 611.2b) -/
 def uOwnOf (g : Game) (x : GO) : List (CEff CV) :=
   (ctlEffs g x).map (onF .control (·.ctrl) fun c v => { c with ctrl := v }) ++
-  (g.txt.filter (·.1 == x.p.id)).map (fun e => ⟨.text, 0, 0, 0, fun c => { c with txt := c.txt ++ [e.2] }⟩) ++
+  (g.txt.filter (·.1 == x.p.id)).map (fun e => ⟨.text, 0, 0, 0, txK e.2⟩) ++
   (colEffs g x.p).map (onF .color (·.col) fun c v => { c with col := v }) ++
   (desEff x ++ kwEffsOf g x).map (onF .ability (·.kw) fun c v => { c with kw := v }) ++
   (kwPEffsOf g x).map (onF .ability (·.kwp) fun c v => { c with kwp := v })
@@ -1429,11 +1436,11 @@ theorem uC_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uC g))
     · cases h
   · cases h
 
-theorem uX_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uX g)) : ∀ c, ∃ s, r.f c = { c with txt := s } := by
+theorem uX_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uX g)) : ∀ c, ∃ s l, r.f c = { c with txt := s, kwp := l } := by
   obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
   unfold uX at h; split at h
   · split at h
-    · cases h; intro c; exact ⟨_, rfl⟩
+    · cases h; intro c; exact ⟨_, _, rfl⟩
     · cases h
   · cases h
 
@@ -1471,13 +1478,13 @@ theorem uA_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uA g))
 
 /-- the rows of the store, by kind -/
 theorem uRows_kinds (g : Game) (r : URow) (h : r ∈ uRows g) :
-    (∃ t, r = uTr t) ∨ r ∈ (g.ext lsTag).filterMap (uC g) ∨ r ∈ (g.ext lsTag).filterMap (uX g) ∨
+    (∃ t ∈ rowsT g, r = uTr t) ∨ r ∈ (g.ext lsTag).filterMap (uC g) ∨ r ∈ (g.ext lsTag).filterMap (uX g) ∨
     r ∈ (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ∨
     r ∈ (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ∨
     r ∈ (g.ext lsTag).filterMap (uP g) ∨ r ∈ (g.ext lsTag).filterMap (uA g) := by
   unfold uRows at h; simp only [List.mem_append] at h
   rcases h with h | (((((h | h) | h) | h) | h) | h)
-  · obtain ⟨t, _, rfl⟩ := List.mem_map.1 h; exact Or.inl ⟨t, rfl⟩
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 h; exact Or.inl ⟨t, ht, rfl⟩
   · exact Or.inr (Or.inl h)
   · exact Or.inr (Or.inr (Or.inl h))
   · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
@@ -1511,7 +1518,7 @@ theorem filt_map_layer {β : Type} (r : Nat) (L : Layer) (l : List β) (f : β �
 /-- o's own effects by layer -/
 theorem own_rank (g : Game) (x : GO) (r : Nat) : (uOwnOf g x).filter (·.layer.rank == r) =
     (if r = 2 then (ctlEffs g x).map (onF .control (·.ctrl) fun c v => { c with ctrl := v }) else []) ++
-    (if r = 3 then (g.txt.filter (·.1 == x.p.id)).map (fun e => (⟨.text, 0, 0, 0, fun c => { c with txt := c.txt ++ [e.2] }⟩ : CEff CV)) else []) ++
+    (if r = 3 then (g.txt.filter (·.1 == x.p.id)).map (fun e => (⟨.text, 0, 0, 0, txK e.2⟩ : CEff CV)) else []) ++
     (if r = 5 then (colEffs g x.p).map (onF .color (·.col) fun c v => { c with col := v }) else []) ++
     (if r = 6 then (desEff x ++ kwEffsOf g x).map (onF .ability (·.kw) fun c v => { c with kw := v }) else []) ++
     (if r = 6 then (kwPEffsOf g x).map (onF .ability (·.kwp) fun c v => { c with kwp := v }) else []) := by
@@ -1523,14 +1530,14 @@ theorem own_rank (g : Game) (x : GO) (r : Nat) : (uOwnOf g x).filter (·.layer.r
 
 theorem own_cases (g : Game) (x : GO) (e : CEff CV) (h : e ∈ uOwnOf g x) :
     (∃ e0, e = onF .control (·.ctrl) (fun c v => { c with ctrl := v }) e0) ∨
-    (∃ w : Nat × Nat × Nat, e = ⟨.text, 0, 0, 0, fun c => { c with txt := c.txt ++ [w] }⟩) ∨
+    (∃ w ∈ g.txt.filter (·.1 == x.p.id), e = ⟨.text, 0, 0, 0, txK w.2⟩) ∨
     (∃ e0, e = onF .color (·.col) (fun c v => { c with col := v }) e0) ∨
     (∃ e0, e = onF .ability (·.kw) (fun c v => { c with kw := v }) e0) ∨
     (∃ e0, e = onF .ability (·.kwp) (fun c v => { c with kwp := v }) e0) := by
   unfold uOwnOf at h; simp only [List.mem_append, List.mem_map] at h
-  rcases h with ((((⟨e0, _, rfl⟩ | ⟨w, _, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩)
+  rcases h with ((((⟨e0, _, rfl⟩ | ⟨w, hw, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩)
   · exact Or.inl ⟨e0, rfl⟩
-  · exact Or.inr (Or.inl ⟨w.2, rfl⟩)
+  · exact Or.inr (Or.inl ⟨w, hw, rfl⟩)
   · exact Or.inr (Or.inr (Or.inl ⟨e0, rfl⟩))
   · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨e0, rfl⟩)))
   · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨e0, rfl⟩)))
@@ -1605,15 +1612,15 @@ theorem rows_keep (g : Game) (r : URow) (hr : r ∈ uRows g) (c : CV) :
     (r ∈ (g.ext lsTag).filterMap (uC g) ∨ (r.f c).ctrl = c.ctrl) ∧
     (r ∈ (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ∨ (r.f c).col = c.col) ∧
     (r ∈ (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ∨ (r.f c).kw = c.kw) ∧
-    (r ∈ (g.ext lsTag).filterMap (uP g) ∨ (r.f c).kwp = c.kwp) := by
-  rcases uRows_kinds g r hr with ⟨t, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
-  · exact ⟨Or.inr rfl, Or.inr rfl, Or.inr rfl, Or.inr rfl⟩
-  · refine ⟨Or.inl h1, ?_, ?_, ?_⟩ <;> right <;> rcases uC_form g r h1 c with e | ⟨v, e⟩ <;> rw [e]
-  · obtain ⟨s, e⟩ := uX_form g r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e])⟩
-  · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; exact ⟨Or.inr (by rw [e]), Or.inl h1, Or.inr (by rw [e]), Or.inr (by rw [e])⟩
-  · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inl h1, Or.inr (by rw [e])⟩
+    (r ∈ (g.ext lsTag).filterMap (uP g) ∨ r ∈ (g.ext lsTag).filterMap (uX g) ∨ (r.f c).kwp = c.kwp) := by
+  rcases uRows_kinds g r hr with ⟨t, _, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
+  · exact ⟨Or.inr rfl, Or.inr rfl, Or.inr rfl, Or.inr (Or.inr rfl)⟩
+  · refine ⟨Or.inl h1, ?_, ?_, Or.inr (Or.inr ?_)⟩ <;> rcases uC_form g r h1 c with e | ⟨v, e⟩ <;> first | (right; rw [e]) | rw [e]
+  · obtain ⟨s, l, e⟩ := uX_form g r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (Or.inl h1)⟩
+  · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; exact ⟨Or.inr (by rw [e]), Or.inl h1, Or.inr (by rw [e]), Or.inr (Or.inr (by rw [e]))⟩
+  · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inl h1, Or.inr (Or.inr (by rw [e]))⟩
   · obtain ⟨l, e⟩ := uP_form g r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inl h1⟩
-  · obtain ⟨a, b, x, e⟩ := uA_form g r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e])⟩
+  · obtain ⟨a, b, x, e⟩ := uA_form g r h1 c; exact ⟨Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (by rw [e]), Or.inr (Or.inr (by rw [e]))⟩
 
 end CR.UNow
 
@@ -1651,21 +1658,21 @@ theorem colNow_pre (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow
   have h5 : (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) = [] := uN_nil g 5 .color _ _ h
   have hrow : ∀ r ∈ uRows g, ∀ c, (r.f c).col = c.col := by
     intro r hr c
-    rcases uRows_kinds g r hr with ⟨t, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
+    rcases uRows_kinds g r hr with ⟨t, _, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
     · rfl
     · rcases uC_form g r h1 c with e | ⟨v, e⟩ <;> rw [e]
-    · obtain ⟨s, e⟩ := uX_form g r h1 c; rw [e]
+    · obtain ⟨s, l, e⟩ := uX_form g r h1 c; rw [e]
     · rw [h5] at h1; cases h1
     · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; rw [e]
     · obtain ⟨l, e⟩ := uP_form g r h1 c; rw [e]
     · obtain ⟨a, b, x, e⟩ := uA_form g r h1 c; rw [e]
   have v := view_marked g.tbase g (goOf g s) 5 (·.col) (fun c v => { c with col := v }) (fun _ _ => rfl) hrow
     (by intro e he hr c
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
         all_goals first | rfl | (exfalso; exact hr rfl))
     (by intro e he c c' hcc
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
-        all_goals simp [onF, hcc])
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        all_goals simp [onF, txK, hcc])
     (by simp)
   unfold colNow; rw [show s.id = (goOf g s).p.id by rw [goOf_p], v, own_rank]
   simp only [ite_true, show ¬ (5 = 2) from by omega, show ¬ (5 = 3) from by omega, show ¬ (5 = 6) from by omega,
@@ -1685,11 +1692,11 @@ theorem ctlLive_old (g : Game) (o : GO) (h : lsAllC g = []) : ctlLive g o = ctlO
         · rw [h2] at h1; cases h1
         · exact h1)
     (by intro e he hr c
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
         all_goals first | rfl | (exfalso; exact hr rfl))
     (by intro e he c c' hcc
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
-        all_goals simp [onF, hcc])
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        all_goals simp [onF, txK, hcc])
     (by simp)
   unfold ctlLive; rw [v, own_rank]
   simp only [ite_true, show ¬ (2 = 3) from by omega, show ¬ (2 = 5) from by omega, show ¬ (2 = 6) from by omega,
@@ -1708,11 +1715,11 @@ theorem kw6_old (g : Game) (o : GO) (h : lsAll g 6 .ability = []) :
         · rw [h6] at h1; cases h1
         · exact h1)
     (by intro e he hr c
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
         all_goals first | rfl | (exfalso; exact hr rfl))
     (by intro e he c c' hcc
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
-        all_goals simp [onF, hcc])
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        all_goals simp [onF, txK, hcc])
     (by simp)
   unfold kw6; rw [v, own_rank]
   simp only [ite_true, show ¬ (6 = 2) from by omega, show ¬ (6 = 3) from by omega, show ¬ (6 = 5) from by omega,
@@ -1722,20 +1729,23 @@ theorem kw6_old (g : Game) (o : GO) (h : lsAll g 6 .ability = []) :
   rfl
 
 open UNow in
-/-- BRIDGE: with no rank-12 rows, the keyword-parameter projection is the old fold -/
-theorem kwP6_eq (g : Game) (o : GO) (h : lsAllP g = []) :
+/-- BRIDGE: with no rank-12 rows, no rank-3 (text) rows and no text change on o, the keyword-parameter projection
+is the old fold -/
+theorem kwP6_eq (g : Game) (o : GO) (h : lsAllP g = []) (hx : (g.ext lsTag).filterMap (uX g) = [])
+    (htx : g.txt.filter (·.1 == o.p.id) = []) :
     kwP6 g o = chars (kwpBase g o) (kwPEffsOf g o) := by
   have h12 := uP_nil g h
   have v := view_marked g.tbase g o 6 (·.kwp) (fun c v => { c with kwp := v }) (fun _ _ => rfl)
-    (by intro r hr c; rcases (rows_keep g r hr c).2.2.2 with h1 | h1
+    (by intro r hr c; rcases (rows_keep g r hr c).2.2.2 with h1 | h1 | h1
         · rw [h12] at h1; cases h1
+        · rw [hx] at h1; cases h1
         · exact h1)
     (by intro e he hr c
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
-        all_goals first | rfl | (exfalso; exact hr rfl))
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        all_goals first | rfl | (exfalso; exact hr rfl) | (exfalso; rw [htx] at hw; cases hw))
     (by intro e he c c' hcc
-        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
-        all_goals simp [onF, hcc])
+        rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩
+        all_goals simp [onF, txK, hcc])
     (by simp)
   unfold kwP6; rw [v, own_rank]
   simp only [ite_true, show ¬ (6 = 2) from by omega, show ¬ (6 = 3) from by omega, show ¬ (6 = 5) from by omega,
@@ -1744,6 +1754,91 @@ theorem kwP6_eq (g : Game) (o : GO) (h : lsAllP g = []) :
   rw [order_onF _ _ _ _ (kwp_ok g o), fold_onF (·.kwp) (fun c v => { c with kwp := v }) (fun _ _ => rfl) .ability]
   rfl
 
+
+open UNow in
+/-- 113 / 613.1f / 612 (core item 3): the abilities object s has NOW = the ability instances of the ONE pass's value
+of s (UNow.abOf: its layer-1 name's printed abilities unless face down, lost by 305.7 in layer 4 or by a
+"loses all abilities" row, then the granted instances, in 613.7 order inside layer 6); card table `tab` by name -/
+def abNow {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) : List β :=
+  (abOf tab (UNow.uNow g.tbase g (goOf g s) s.id)).map (·.2.2)
+
+/-- the ability fields of a value -/
+def abF3 (c : UNow.CV) : Option Nat × List (Nat × Nat) × List (Nat × Nat) := (c.abP, c.abG, c.abX)
+
+theorem fold_keep {β κ : Type} (φ : κ → β → β) (X : List κ) (h : ∀ e ∈ X, ∀ v, φ e v = v) (v : β) :
+    X.foldl (fun v e => φ e v) v = v := by
+  induction X generalizing v with
+  | nil => rfl
+  | cons e X ih => simp only [List.foldl_cons]; rw [h e (by simp) v]; exact ih (fun e he => h e (by simp [he])) v
+
+open UNow in
+/-- BRIDGE: with no rank-13 store row and no type row that removes rules-text abilities (305.7), s has the
+abilities of its layer-1 value (none face down) -/
+theorem abNow_base {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm)
+    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    abNow tab g s = (abOf tab (cvOf g.tbase g (goOf g s))).map (·.2.2) := by
+  have keepO : ∀ e ∈ uOwnOf g (goOf g s), ∀ c, abF3 (e.f c) = abF3 c := by
+    intro e he c
+    rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ <;> rfl
+  have v := view_marked g.tbase g (goOf g s) 6 abF3 (fun c v => { c with abP := v.1, abG := v.2.1, abX := v.2.2 })
+    (fun _ _ => rfl)
+    (by intro r hr c
+        rcases uRows_kinds g r hr with ⟨t, ht, rfl⟩ | h1 | h1 | h1 | h1 | h1 | h1
+        · simp [abF3, uTr, hl t ht]
+        · rcases uC_form g r h1 c with e | ⟨v, e⟩ <;> rw [e] <;> rfl
+        · obtain ⟨s, l, e⟩ := uX_form g r h1 c; rw [e]; rfl
+        · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; rw [e]; rfl
+        · obtain ⟨v, e⟩ := uN_form g _ _ _ _ r h1 c; rw [e]; rfl
+        · obtain ⟨l, e⟩ := uP_form g r h1 c; rw [e]; rfl
+        · rw [ha] at h1; cases h1)
+    (fun e he _ c => keepO e he c)
+    (fun e he c c' hcc => by rw [keepO e he c, keepO e he c', hcc])
+    (by simp)
+  have hv : abF3 (uNow g.tbase g (goOf g s) s.id) = abF3 (cvOf g.tbase g (goOf g s)) := by
+    rw [show s.id = (goOf g s).p.id by rw [goOf_p], v]
+    apply fold_keep
+    intro e he w
+    have hm : e ∈ uOwnOf g (goOf g s) := by
+      have := (List.mem_filter.1 ((List.Perm.mem_iff (List.mergeSort_perm _ _)).1 he)).1; exact this
+    simp only [phiF, keepO e hm]; rfl
+  unfold abNow
+  have e1 : ∀ c c' : UNow.CV, abF3 c = abF3 c' → abOf tab c = abOf tab c' := by
+    intro c c' h; simp only [abF3, Prod.mk.injEq] at h; obtain ⟨h1, h2, h3⟩ := h; simp only [abOf, h1, h2, h3]
+  rw [e1 _ _ hv]
+
+open UNow in
+/-- THEOREM (113.3 + 613.1f on the one pass): s not face down, no rank-13 row, no 305.7 loss: s has the abilities
+of its layer-1 name (a copy has the copied card's abilities) -/
+theorem abNow_l1 {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = false)
+    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    abNow tab g s = tab (l1 g s).name := by
+  rw [abNow_base tab g s ha hl]
+  simp only [abOf, cvOf, goOf_p, hd]
+  simp [List.filter_eq_self.2 (fun _ _ => rfl), List.map_map, Function.comp_def, List.zipIdx_map_fst]
+
+open UNow in
+/-- THEOREM (708.2a on the one pass): a face-down object with no rank-13 row has no abilities -/
+theorem abNow_down {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = true)
+    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    abNow tab g s = [] := by
+  rw [abNow_base tab g s ha hl]
+  simp [abOf, cvOf, goOf_p, hd]
+
+open UNow in
+/-- every ability an object has now is some card's ability (instances come from the card table) -/
+theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (a : β) (h : a ∈ abNow tab g s) :
+    ∃ n, a ∈ tab n := by
+  unfold abNow abOf at h
+  simp only [List.map_append, List.mem_append, List.mem_map, List.mem_filter, List.mem_filterMap] at h
+  rcases h with ⟨x, ⟨hx, _⟩, rfl⟩ | ⟨x, ⟨e, _, he⟩, rfl⟩
+  · split at hx
+    · rename_i nm _
+      obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hx
+      exact ⟨nm, by have := List.mem_zipIdx' hz; rw [this.2]; exact List.getElem_mem _⟩
+    · simp at hx
+  · cases hk : (tab e.1)[e.2]? with
+    | none => rw [hk] at he; cases he
+    | some b => rw [hk] at he; cases he; exact ⟨e.1, List.mem_of_getElem? hk⟩
 
 open UNow in
 theorem own_ctl (g : Game) (x : GO) (e : CEff CV) (h : e ∈ uOwnOf g x) :

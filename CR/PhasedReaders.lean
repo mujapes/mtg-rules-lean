@@ -93,7 +93,7 @@ def firesP (abil : GO → List GPat) (g : Game) (e : Event) : List (Waiting (Nat
     if hasAbil g o then
       (List.range (abil o).length).filterMap fun k =>
         match (abil o)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+        | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else []
 
@@ -102,7 +102,9 @@ theorem fires_split (abil) (pre post : Game) (e : Event) :
 
 /-- THEOREM (702.26b, 603.2): the triggered abilities of permanents on an event are the same with
 phased-out permanents removed (in the state the event is looked at, 603.10) -/
-theorem fires_rm (abil) (g : Game) (e : Event) : firesP abil (rmPh g) e = firesP abil g e := by
+theorem fires_rm (abil) (g : Game) (e : Event) (ht : trigHas (rmPh g) = trigHas g) :
+    firesP abil (rmPh g) e = firesP abil g e := by
+  unfold firesP; rw [ht]
   show (g.objs.filter fun o => o.zone != .phased).flatMap _ = g.objs.flatMap _
   exact flatMap_rm _ (fun o h => by simp [hasAbil_phased (rmPh g) o h]) g.objs
 

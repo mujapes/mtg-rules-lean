@@ -29,7 +29,7 @@ as its source and that object's controller (on the board the event is looked at)
 theorem trig_source (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ (lookIn pre post e).objs.flatMap (fun o => if hasAbil (lookIn pre post e) o then
       (List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+        | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none) else [])) :
     ∃ o ∈ (lookIn pre post e).objs, w.ab.1 = o.p.id ∧ w.ctrl = o.p.ctrl := by
   obtain ⟨o, ho, hw⟩ := List.mem_flatMap.mp hw

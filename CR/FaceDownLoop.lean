@@ -88,16 +88,16 @@ theorem turnDownK_reads (g : Game) (i prof kps) (h : downOf g i = none) :
 
 /-- THEOREM (708.2a): a face-down object with no layer-6 effects has exactly its profile's
 keyword parameters: the printed ones (protection qualities, landwalk types, ward costs) are gone -/
-theorem kwP6_down (g : Game) (o : GO) (hd : downNow g o.p.id = true) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) :
+theorem kwP6_down (g : Game) (o : GO) (hd : downNow g o.p.id = true) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) :
     kwP6 g o = downKwp g o.p.id := by
-  rw [kwP6_eq _ _ hP]; simp [kwpBase, hd, h, chars_nil]
+  rw [kwP6_eq _ _ hP hX hT]; simp [kwpBase, hd, h, chars_nil]
 
 /-- 708.8: once face up again (no layer-6 effects), the printed parameters (as layer 1 leaves them: l1, no face-down step) are back -/
-theorem kwP6_up (g : Game) (o : GO) (h : kwPEffsOf (turnUp g o.p.id) o = []) (hP : lsAllP (turnUp g o.p.id) = []) :
+theorem kwP6_up (g : Game) (o : GO) (h : kwPEffsOf (turnUp g o.p.id) o = []) (hP : lsAllP (turnUp g o.p.id) = []) (hX : ((turnUp g o.p.id).ext lsTag).filterMap (UNow.uX (turnUp g o.p.id)) = []) (hT : (turnUp g o.p.id).txt.filter (·.1 == o.p.id) = []) :
     kwP6 (turnUp g o.p.id) o = (l1 (turnUp g o.p.id) o.p).kwp := by
   have hu : downNow (turnUp g o.p.id) o.p.id = false := by
     simp [downNow, turnUp]
-  rw [kwP6_eq _ _ hP]; simp [kwpBase, hu, h, chars_nil]
+  rw [kwP6_eq _ _ hP hX hT]; simp [kwpBase, hu, h, chars_nil]
 
 /-- 406.3 (R22): exile card t face down: move it to exile, then turn the new object face down;
 R24 (GAPS 330b): only if the move made a new object (the object counter moved) -/

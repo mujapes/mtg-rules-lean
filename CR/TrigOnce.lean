@@ -57,20 +57,20 @@ theorem nodup_filterMap {β : Type} (f : Nat → Option β) (inj : ∀ a a' b, b
       exact ha (this ▸ ha')
 
 /-- the triggers of one object o on one event -/
-def objFires (abil : GO → List GPat) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
+def objFires (abil : GO → List GPat) (g : Game) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
   (List.range (abil o).length).filterMap fun k =>
     match (abil o)[k]? with
-    | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+    | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
     | none => none
 
 
 /-- the loop's `fires` is objFires over the objects that saw the event, plus ward and cascade -/
 theorem fires_eq (abil : GO → List GPat) (pre post : Game) (e : Event) :
-    fires abil pre post e = ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then objFires abil o e else [])
+    fires abil pre post e = ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then objFires abil (lookIn pre post e) o e else [])
       ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e)) := rfl
-theorem objFires_key (abil : GO → List GPat) (o : GO) (e : Event) (k : Nat) (w : Waiting (Nat × Nat))
+theorem objFires_key (abil : GO → List GPat) (g : Game) (o : GO) (e : Event) (k : Nat) (w : Waiting (Nat × Nat))
     (h : w ∈ (match (abil o)[k]? with
-      | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+      | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
       | none => none : Option (Waiting (Nat × Nat)))) : w.ab = (o.p.id, 2 * k + 2) := by
   split at h
   · split at h
@@ -79,12 +79,12 @@ theorem objFires_key (abil : GO → List GPat) (o : GO) (e : Event) (k : Nat) (w
   · cases h
 
 /-- 603.2c: on one event each triggered ability of one object triggers at most once -/
-theorem perObj_nodup (abil : GO → List GPat) (o : GO) (e : Event) : (objFires abil o e).Nodup := by
+theorem perObj_nodup (abil : GO → List GPat) (g : Game) (o : GO) (e : Event) : (objFires abil g o e).Nodup := by
   unfold objFires
   apply nodup_filterMap _ _ _ List.nodup_range
   intro a a' w h h'
-  have e1 := objFires_key abil o e a w h
-  have e2 := objFires_key abil o e a' w h'
+  have e1 := objFires_key abil g o e a w h
+  have e2 := objFires_key abil g o e a' w h'
   rw [e1] at e2; simp at e2; omega
 
 end CR.TrigOnce

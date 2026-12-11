@@ -33,8 +33,6 @@ structure CPerm where
   cantAct  : FC → Nat → Nat → Bool := fun _ _ _ => false   -- (state, player, source id)
   incr     : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost increases in force
   red      : FC → Nat → Nat → Nat := fun _ _ _ => 0       -- 601.2f cost reductions in force
-  abG      : FC → GO → List Ab → List Ab := fun _ _ l => l    -- 613.1f layer 6: activated abilities
-  mabG     : FC → GO → List MAb → List MAb := fun _ _ l => l  -- 613.1f layer 6: mana abilities
   extraL   : FC → Nat → Nat := fun _ _ => 0                  -- 305.2: extra land drops granted this turn
   trigG    : FC → GO → List GPat → List GPat := fun _ _ l => l -- 613.1f layer 6: triggered abilities
 
@@ -47,7 +45,6 @@ def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
   { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
            extraP := fun pl => R.extraP pl + P.extraL s pl,
            abil := fun o => P.trigG s o (R.abil o),
-           abG := fun o l => P.abG s o (R.abG o l), mabG := fun o l => P.mabG s o (R.mabG o l),
            cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
 
 def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i).map (·.p.name)
@@ -136,10 +133,10 @@ theorem cost_in_force (R : Rules) (P : CPerm) (s : FC) (n : Nat) :
 spell leave 0, where reducing first (floored at 0) would leave 1 -/
 theorem incr_first : (1 + 1 - 2 : Nat) = 0 ∧ ((1 - 2 : Nat) + 1) = 1 := by decide
 
-/-- THEOREM (613.1f layer 6, "loses all abilities"): an object whose abilities are all removed
-in state s can't activate anything: the input changes nothing -/
+/-- THEOREM (613.1f layer 6, "loses all abilities", on the one pass: Gm.abNow): an object that has no activated abilities
+now (lost all, face down, ...) can't activate anything: the input changes nothing -/
 theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
-    (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.abG s o l = []) :
+    (hf : findBf c.ps.s.g src = some o) (hl : abNow R.ab c.ps.s.g o.p = []) :
     Move.apply (rulesAt R P s) (.act pl src k cs) c = c := by
   simp only [Move.apply, rulesAt, activate, actBf]
   split
@@ -149,7 +146,7 @@ theorem lost_cant_activate (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k :
     · simp [hl]
 
 theorem lost_no_mana (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO)
-    (hf : findBf c.ps.s.g src = some o) (hl : ∀ l, P.mabG s o l = []) :
+    (hf : findBf c.ps.s.g src = some o) (hl : abNow R.mab c.ps.s.g o.p = []) :
     Move.apply (rulesAt R P s) (.mana pl src k paying) c = c := by
   simp only [Move.apply, rulesAt, activateMana]
   split
@@ -157,11 +154,6 @@ theorem lost_no_mana (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl src k : Nat) 
   · rw [hf]; simp only; split
     · rfl
     · simp [hl]
-
-/-- THEOREM (layer 6 grant): a granted activated ability is activated like a printed one:
-the object's ability list in force is the printed list after every grant/loss in force -/
-theorem granted_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
-    (rulesAt R P s).abG o ((rulesAt R P s).ab o.p.name) = P.abG s o (R.abG o (R.ab o.p.name)) := rfl
 
 /-- THEOREM (layer 6, triggers): in state s an object's triggered abilities are its printed ones
 after every grant/loss in force; an object that lost them all triggers nothing but ward, cascade and the W3 keyword table (GAPS 257; all read live kwP6, which loses-all empties) -/

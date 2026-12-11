@@ -379,8 +379,6 @@ structure Rules where
   wpay : (Nat × Nat) → Bool := fun _ => false   -- 702.21a: does the targeting spell's controller pay this ward trigger's cost (choice)
   wcost : Nat → List WPart := fun k => [.mana ⟨{}, k, 0, {}⟩]   -- 702.21a: the cost a ward instance's parameter names (card data; default "ward {k}")
   wpick : (Nat × Nat) → List Nat := fun _ => []    -- 702.21a: the objects the payer chooses, one per discard/sacrifice part in order (choice)
-  abG : GO → List Ab → List Ab := fun _ l => l      -- 613.1f layer 6: activated abilities the object has (grants/losses)
-  mabG : GO → List MAb → List MAb := fun _ l => l   -- 613.1f layer 6: mana abilities the object has
   maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it
   modes : Nat → Nat := fun _ => 1          -- 700.2: number of modes of a card (1 = not modal)
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
@@ -486,8 +484,8 @@ theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : 
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
-  | .act pl src k cs, c => activate (fun o => R.abG o (abNow R.ab c.ps.s.g o.p)) R.main c pl src k cs
-  | .mana pl src k paying, c => activateMana (fun o => (R.mabG o (abNow R.mab c.ps.s.g o.p)).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
+  | .act pl src k cs, c => activate (fun o => abNow R.ab c.ps.s.g o.p) R.main c pl src k cs
+  | .mana pl src k paying, c => activateMana (fun o => (abNow R.mab c.ps.s.g o.p).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
 theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :

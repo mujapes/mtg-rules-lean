@@ -27,11 +27,13 @@ theorem fmc {α β : Type} {l : List α} {f h : α → List β} (e : ∀ x ∈ l
 
 /-- 611.3b: only battlefield objects count: dropping every object elsewhere changes nothing -/
 theorem static_only_bf (sab : Nat → List Sab) (g : Game)
-    (hb : ∀ src ∈ g.objs, onBf src = true → ∀ si ∈ (sab src.p.name).zipIdx,
-      si.1 { g with objs := g.objs.filter onBf } src = si.1 g src) :
+    (hb : ∀ src ∈ g.objs, onBf src = true → ∀ si ∈ (abNow sab g src.p).zipIdx,
+      si.1 { g with objs := g.objs.filter onBf } src = si.1 g src)
+    (ha : ∀ src ∈ g.objs, onBf src = true → abNow sab { g with objs := g.objs.filter onBf } src.p = abNow sab g src.p) :
     staticEffs sab { g with objs := g.objs.filter onBf } = staticEffs sab g := by
   unfold staticEffs; simp only [List.filter_filter, Bool.and_self]
   apply fmc; intro src hs
+  rw [ha src (List.mem_filter.1 hs).1 (List.mem_filter.1 hs).2]
   apply fmc; intro si hsi
   rw [hb src (List.mem_filter.1 hs).1 (List.mem_filter.1 hs).2 si hsi]
 

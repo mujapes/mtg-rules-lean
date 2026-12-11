@@ -15,9 +15,13 @@ open CR
 
 abbrev Sab := Game → GO → List (Nat × Layer × (Int × Int → Int × Int))
 
+/-- an empty card table gives no ability instance -/
+@[simp] theorem abNow_nil {β : Type} (g : Game) (s : SB.Perm) : abNow (fun _ => ([] : List β)) g s = [] := by
+  unfold abNow UNow.abOf; split <;> simp
+
 def staticEffs (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
   (g.objs.filter onBf).flatMap fun src =>
-    (sab src.p.name).zipIdx.flatMap fun si =>
+    (abNow sab g src.p).zipIdx.flatMap fun si =>
       (si.1 g src).map fun e => (e.1, { layer := e.2.1, ts := src.p.ts, ap := TsApnap.rank g.pls.length g.apl src.p.ctrl, pos := si.2, f := e.2.2 })
 
 /-- "equipped/enchanted creature gets +x/+y": the general attached-object static ability -/
@@ -42,7 +46,7 @@ P/T-defining effects a card's static abilities produce for ITSELF apply (611.3a:
 abilities function only on the battlefield) -/
 def cdaZ (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
   (g.objs.filter fun o => !onBf o).flatMap fun src =>
-    (sab src.p.name).flatMap fun s =>
+    (abNow sab g src.p).flatMap fun s =>
       ((s g src).filter fun e => e.1 == src.p.id && e.2.1 == .ptCDA).map fun e =>
         (e.1, { layer := e.2.1, ts := src.p.ts, ap := TsApnap.rank g.pls.length g.apl src.p.ctrl, f := e.2.2 })
 
@@ -60,7 +64,9 @@ theorem refreshS_ids (base sab ds) (g : Game) :
 theorem refreshS_nil (base ds) (g : Game) : refreshS base (fun _ => []) ds g = refresh base (live ds) g := by
   have : ∀ l : List GO, List.flatMap (fun (_ : GO) => ([] : List (Nat × CEff (Int × Int)))) l = [] := by
     intro l; induction l <;> simp_all
-  simp only [refreshS, staticEffs, cdaZ, List.zipIdx_nil, List.flatMap_nil]; rw [this, this]; rfl
+  have h0 : ∀ s : SB.Perm, abNow (fun _ => ([] : List Sab)) g s = [] := by
+    intro s; unfold abNow UNow.abOf; split <;> simp
+  simp only [refreshS, staticEffs, cdaZ, h0, List.zipIdx_nil, List.flatMap_nil]; rw [this, this]; rfl
 
 /-! ## 704.3 + 613: recompute P/T before every SBA check; the loop still terminates -/
 

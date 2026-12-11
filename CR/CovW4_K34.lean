@@ -140,18 +140,22 @@ theorem abandon_spec (pl i : Nat) (g : Game) (ho : ongoing g i = true) (hu : i �
 /-! ## 901.7 / 904.8: face-up cards function, deck cards don't -/
 
 /-- THEOREM (901.7, 904.8, 311.4, 314.4): a plane / phenomenon / scheme card in the command zone has
-functioning abilities (the trigger collector's hasAbil) exactly while it is not face down: setting it in
+functioning abilities (the trigger collector's hasAbil; whether each triggered one is there: trigHas): setting it in
 motion / planeswalking to it (turnUp) turns its abilities on -/
 theorem up_functions (k pl i : Nat) (r : List Nat) (g : Game) (h : deck g k pl = i :: r) (o : GO)
     (hz : o.zone = .command) (hn : o.p.nontrad = true) (hi : o.p.id = i) :
     GameTrig.hasAbil (turnUp k pl g) o = true := by
-  have t := deck_turnUp k pl i r g h
-  simp only [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn, t.2.2.1, hi]
-  simp [List.any_filter]
+  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn]
 
-theorem down_silent (g : Game) (o : GO) (h : fdRow o.p.id ∈ g.down) : GameTrig.hasAbil g o = false := by
-  simp only [GameTrig.hasAbil, Bool.and_eq_false_iff, Bool.not_eq_false']
-  right; exact List.any_eq_true.mpr ⟨_, h, by simp [fdRow]⟩
+/-- 708.2a on the one pass: a face-down card (no rank-13 row, no 305.7 loss) has none of its triggered abilities -/
+theorem down_silent (g : Game) (o : GO) (k : Nat) (h : fdRow o.p.id ∈ g.down)
+    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    GameTrig.trigHas g o k = false := by
+  have hd : g.down.any (·.1 == o.p.id) = true := List.any_eq_true.mpr ⟨_, h, by simp [fdRow]⟩
+  apply GameTrig.trigHas_none
+  have hv := GameTrig.abF3_pass g o ha hl
+  simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
+  rw [hv.1]; simp [downNow, hd]
 
 
 /-! ## the planar die (116.2i, 901.9, 107.11, 107.12, 706.7) -/

@@ -11,11 +11,16 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CZDeck CR.Pregam
 in the command zone that is not face down has functioning abilities there (the trigger collector reads it,
 GameTrig.hasAbil); while face down it has none (315.5b) -/
 theorem cmd_functions (g : Game) (o : GO) (hz : o.zone = .command) (hn : o.p.nontrad = true)
-    (hd : g.down.any (·.1 == o.p.id) = false) : GameTrig.hasAbil g o = true := by
-  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn, hd]
+    : GameTrig.hasAbil g o = true := by
+  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn]
 
-theorem facedown_silent (g : Game) (o : GO) (hd : g.down.any (·.1 == o.p.id) = true) : GameTrig.hasAbil g o = false := by
-  simp [GameTrig.hasAbil, hd]
+theorem facedown_silent (g : Game) (o : GO) (k : Nat) (hd : g.down.any (·.1 == o.p.id) = true)
+    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    GameTrig.trigHas g o k = false := by
+  apply GameTrig.trigHas_none
+  have hv := GameTrig.abF3_pass g o ha hl
+  simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
+  rw [hv.1]; simp [downNow, hd]
 
 /-- THEOREM (116.2j, 702.106c, 905.4a): turning a face-down conspiracy face up is a special action its
 controller may take whenever they hold priority (any step, stack empty or not): the loop takes it and the
