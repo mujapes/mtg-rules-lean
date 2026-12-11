@@ -39,7 +39,8 @@ theorem spell_effects_order (base) (g : Game) (o : GO) (e) (he : e.1 = o.p.id) (
   have hA' : apTE { g with teffs := g.teffs ++ [e] } = [] := hA
   have hX' : impE base { g with teffs := g.teffs ++ [e] } o = [] := hX
   rw [tyG_old base { g with teffs := g.teffs ++ [e] } o hR, tyG_old base g o hR, keyT_teffs]
-  simp [tyOld, impE_keyT_nil base g o hX, hA, hA', tyD, List.foldl_append, teOf, he, keyT_id]
+  have hX2 : impE base { g with teffs := g.teffs ++ [e] } (keyT g o) = [] := impE_keyT_nil base g o hX
+  simp [tyOld, impE_keyT_nil base g o hX, hX2, hA, hA', tyD, List.foldl_append, teOf, he, keyT_id]
 
 /-! ## 112.4 -/
 

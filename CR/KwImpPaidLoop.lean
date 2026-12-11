@@ -40,14 +40,15 @@ theorem imp_paid_noncreature (base) (g : Game) (t : Nat) (o : GO)
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
       ∀ y : GO, y.p.id = x.p.id → 0 < timeN y →
         (∀ e ∈ apTE (moveStackObj g t .battlefield) ++ (moveStackObj g t .battlefield).teffs, e.1 ≠ y.p.id) →
+        l1Hit (moveStackObj g t .battlefield) y.p.id = false →
         tyG base (moveStackObj g t .battlefield) y = { start base y with cre := false } := by
   obtain ⟨x, hx, hz, _, hxp, hp2⟩ := imp_paid_follows g t o hf hp
-  refine ⟨x, hx, hz, hxp, fun y hy ht hn => imp_loop_noncreature base _ y ?_ ht hn hR⟩
+  refine ⟨x, hx, hz, hxp, fun y hy ht hn hl => imp_loop_noncreature base _ y ?_ ht hn hR hl⟩
   simpa [impPaid, hy] using hp2
 
 /-- THEOREM: the last time counter removed => layer 4 is the old one (a creature again if printed so) -/
-theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) (hR : rowsT g' = []) :
+theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) (hR : rowsT g' = []) (hl : l1Hit g' y.p.id = false) :
     tyG base g' y = tyD base ((apTE g' ++ g'.teffs).map teOf) g' y :=
-  imp_loop_creature_again base g' y h0 hR
+  imp_loop_creature_again base g' y h0 hR hl
 
 end CR.KwImpPaidLoop

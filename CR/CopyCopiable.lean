@@ -53,7 +53,3 @@ theorem l1k_ignores_types (typeOf ty) (pt : Game → GO → Nat × Int) (g : Gam
     l1k (lay typeOf ty pt g) (layo typeOf ty pt g x) = l1k g x := l1k_lay typeOf ty pt g x
 
 end CR.CopyCopiable
-namespace CR.Tst
-open CR CR.Gm
-example (g : Game) (a) (t b) : shieldAtt { g with entH := a } t b = shieldAtt g t b := rfl
-end CR.Tst

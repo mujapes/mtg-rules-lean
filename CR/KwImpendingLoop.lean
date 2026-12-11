@@ -126,30 +126,30 @@ private theorem fold_skip (o : GO) (c : TyV) (l : List (Nat × Bool × Nat × Bo
 /-- THEOREM (702.176a on the loop): impending paid + a time counter, no other type effect on it:
 the loop's layer 4 says not a creature, with its printed card types and subtypes kept -/
 theorem imp_loop_noncreature (base) (g : Game) (o : GO) (hp : impPaid g o = true) (ht : 0 < timeN o)
-    (hn : ∀ e ∈ apTE g ++ g.teffs, e.1 ≠ o.p.id) (hR : rowsT g = []) :
+    (hn : ∀ e ∈ apTE g ++ g.teffs, e.1 ≠ o.p.id) (hR : rowsT g = []) (hl : l1Hit g o.p.id = false) :
     tyG base g o = { start base o with cre := false } := by
   have hi : impE base g o = [(o.p.id, true, (start base o).ctype, false, (start base o).subs, false, fun _ => false)] := by
     simp only [impE, hp, Bool.true_and]; rw [timeN_hub] at ht; simp [ht]
-  rw [tyG_old base g o hR]
+  rw [tyG_old_plain base g o hR hl]
   simp only [tyOld, tyD, hi, List.cons_append, List.nil_append, List.map_cons, List.foldl_cons]
   rw [fold_skip o _ _ hn]
   simp [teOf, applyT]
   try (apply Nat.eq_of_testBit_eq; intro j; simp only [Nat.testBit_or, Nat.testBit_and]; cases Nat.testBit _ j <;> simp)
 
 /-- the leaf's tyImp agrees with the hub on the creature bit (hasImp := impending paid) -/
-theorem tyImp_hub (base) (g : Game) (o : GO) (hn : ∀ e ∈ apTE g ++ g.teffs, e.1 ≠ o.p.id) (hR : rowsT g = []) :
+theorem tyImp_hub (base) (g : Game) (o : GO) (hn : ∀ e ∈ apTE g ++ g.teffs, e.1 ≠ o.p.id) (hR : rowsT g = []) (hl : l1Hit g o.p.id = false) :
     (tyImp (impPaid g) base g o).cre = (tyG base g o).cre := by
   by_cases h : impPaid g o = true ∧ 0 < timeN o
-  · rw [imp_noncreature _ _ _ _ h.1 h.2, imp_loop_noncreature base g o h.1 h.2 hn hR]
+  · rw [imp_noncreature _ _ _ _ h.1 h.2, imp_loop_noncreature base g o h.1 h.2 hn hR hl]
   · rw [imp_off]; by_cases h1 : impPaid g o = true
     · right; exact Nat.eq_zero_of_not_pos (fun ht => h ⟨h1, ht⟩)
     · left; simpa using h1
 
 /-- THEOREM: the last time counter gone, layer 4 is the loop's old one (a creature again if printed so) -/
-theorem imp_loop_creature_again (base) (g : Game) (o : GO) (h0 : timeN o = 0) (hR : rowsT g = []) :
+theorem imp_loop_creature_again (base) (g : Game) (o : GO) (h0 : timeN o = 0) (hR : rowsT g = []) (hl : l1Hit g o.p.id = false) :
     tyG base g o = tyD base ((apTE g ++ g.teffs).map teOf) g o := by
   have : impE base g o = [] := by rw [timeN_hub] at h0; simp [impE, h0]
-  rw [tyG_old base g o hR]; simp only [tyOld, this, List.nil_append]
+  rw [tyG_old_plain base g o hR hl]; simp only [tyOld, this, List.nil_append]
 
 /-- THEOREM: cast normally (no alternative cost recorded for spell i): finishSpell's impending step does nothing -/
 theorem imp_cast_normally (g0 : Game) (i nm : Nat) (g : Game) (h : g0.altp.lookup i = none) : impEnt g0 i nm g = g :=
