@@ -32,6 +32,9 @@ structure Row (α : Type) where
   scope : Nat → Bool
   need : α → Bool
   f : α → α
+  /-- 613.7n: from a resolving spell/ability (613.7b); at an equal timestamp a static ability's effect (res =
+  false) is applied first. Store rows: a row with a source is static, a row without one is from a resolution -/
+  res : Bool
 
 def rowKey : Nat := 1000000
 
@@ -40,7 +43,7 @@ def Row.hits (r : Row α) (m : M α) (i : Nat) : Bool :=
 
 def Row.g (r : Row α) (m : M α) : M α := fun j => if r.alive && r.hits m j then r.f (m j) else m j
 
-def Row.ce (k : Nat) (r : Row α) : CEff (M α) := ⟨r.layer, r.ts, 0, rowKey + k, r.g⟩
+def Row.ce (k : Nat) (r : Row α) : CEff (M α) := ⟨r.layer, r.ts, if r.res then 1 else 0, rowKey + k, r.g⟩
 
 def rowOf (rs : List (Row α)) (e : CEff (M α)) : Option (Row α) :=
   if rowKey ≤ e.pos then rs[e.pos - rowKey]? else none
@@ -285,4 +288,34 @@ theorem ts_order (ids : List Nat) (base : M α) (i : Nat) (a b : Row α) (hl : a
   rfl
 
 
+
+/-- THEOREM 613.7n (store-row key): two rows on one object in one layer with the SAME timestamp, one from a
+static ability (res = false), one from a resolving spell or ability (res = true): the static ability's effect
+is applied first, whatever the store order -/
+theorem static_first (ids : List Nat) (base : M α) (i : Nat) (b a : Row α) (hl : a.layer = b.layer)
+    (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts = b.ts) (hra : a.res = false) (hrb : b.res = true)
+    (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) :
+    pass ids base i [] [b, a] = b.g (a.g base) := by
+  unfold pass; simp only [List.map_nil, List.nil_append, ces_two]
+  have ho : order [Row.ce 0 b, Row.ce 1 a] = [Row.ce 1 a, Row.ce 0 b] := by
+    unfold order; simp [List.mergeSort, List.merge, before, Row.ce, hl, hts, hra, hrb]
+  rw [ho]
+  rw [charPass_one _ _ _ _ a.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [Row.ce, hl])]
+  have h1 : [Row.ce 1 a, Row.ce 0 b].filter (cdaR [b, a]) = [] := by simp [cdaR, rowOf_0, rowOf_1, ha, hb]
+  have h2 : [Row.ce 1 a, Row.ce 0 b].filter (fun e => !cdaR [b, a] e) = [Row.ce 1 a, Row.ce 0 b] := by
+    simp [cdaR, rowOf_0, rowOf_1, ha, hb]
+  rw [h1, h2]
+  show LayerPass.grp _ base _ = _
+  have dz : ∀ m o, LayerPass.depA (depR ids [b, a]) (cdaR [b, a]) m (Row.ce 1 a) o = false := by
+    intro m o; simp [LayerPass.depA, depR, rowOf_1, Row.hits, hta]
+  have dz1 : ∀ m o, LayerPass.depA (depR ids [b, a]) (cdaR [b, a]) m (Row.ce 0 b) o = false := by
+    intro m o; simp [LayerPass.depA, depR, rowOf_0, Row.hits, htb]
+  generalize hD : LayerPass.depA (depR ids [b, a]) (cdaR [b, a]) = D
+  rw [hD] at dz dz1
+  have bt : better D base [Row.ce 1 a, Row.ce 0 b] (Row.ce 1 a) (Row.ce 0 b) = true := by
+    simp only [better, depRank, ready, List.any_cons, List.any_nil, dz, dz1, Bool.and_false, Bool.or_false, Bool.not_false, if_true]
+    simp [Row.ce, hts, hra, hrb]
+  show (sched D 2 base [Row.ce 1 a, Row.ce 0 b]).1 = _
+  simp only [sched, takeBest, bt, ite_true]
+  rfl
 end CR.LayerMap

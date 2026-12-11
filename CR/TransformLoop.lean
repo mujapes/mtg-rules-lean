@@ -146,7 +146,7 @@ def txtRow (g : Game) : List Int → Option (LayerMap.Row TextChange.Word)
   | obj :: r :: u :: a :: b :: ts :: st :: cda :: src :: _ =>
     if r == 3 && lsLive g st then
       some ⟨.text, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g, fun _ => true,
-        fun w => if useCode w.use == u.toNat && w.v == a.toNat then { w with v := b.toNat } else w⟩
+        fun w => if useCode w.use == u.toNat && w.v == a.toNat then { w with v := b.toNat } else w, src == 0⟩
     else none
   | _ => none
 

@@ -355,7 +355,7 @@ def lsRowC (g : Game) : List Int → Option (LayerMap.Row Nat)
   | obj :: r :: _md :: v :: ts :: st :: cda :: src :: need :: _ =>
     if r == 2 && lsLive g st then
       some ⟨.control, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g,
-        fun c => decide (need < 0) || c == need.toNat, fun c => if ctlIn g v.toNat then v.toNat else c⟩
+        fun c => decide (need < 0) || c == need.toNat, fun c => if ctlIn g v.toNat then v.toNat else c, src == 0⟩
     else none
   | _ => none
 
@@ -438,7 +438,7 @@ def lsRowK (g : Game) : List Int → Option (LayerMap.Row Perm)
   | obj :: r :: _md :: src :: ts :: st :: _ =>
     if r == 1 && lsLive g st then
       match g.objs.find? (·.p.id == src.toNat) with
-      | some s => some ⟨.copy, obj, ts.toNat, false, true, fun _ => true, fun _ => true, fun c => wear s.p c⟩
+      | some s => some ⟨.copy, obj, ts.toNat, false, true, fun _ => true, fun _ => true, fun c => wear s.p c, true⟩
       | none => none
     else none
   | _ => none
@@ -551,10 +551,10 @@ every zone, 604.3); otherwise it exists only while its source src is on the batt
 every battlefield object whose CURRENT value has all `need` bits (read during the pass, 613.8a(b)) -/
 def lsRowN (g : Game) (rk : Nat) (L : Layer) : List Int → Option (LayerMap.Row Nat)
   | [obj, r, md, v, ts, st] =>
-    if r == (rk : Int) && lsLive g st then some ⟨L, obj, ts.toNat, false, true, fun _ => true, fun _ => true, lsBits md v.toNat⟩ else none
+    if r == (rk : Int) && lsLive g st then some ⟨L, obj, ts.toNat, false, true, fun _ => true, fun _ => true, lsBits md v.toNat, true⟩ else none
   | obj :: r :: md :: v :: ts :: st :: cda :: src :: need :: _ =>
     if r == (rk : Int) && lsLive g st then
-      some ⟨L, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g, fun c => (c &&& need.toNat) == need.toNat, lsBits md v.toNat⟩
+      some ⟨L, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g, fun c => (c &&& need.toNat) == need.toNat, lsBits md v.toNat, src == 0⟩
     else none
   | _ => none
 
@@ -604,7 +604,7 @@ def lsRowP (g : Game) : List Int → Option (LayerMap.Row (List (Nat × Nat)))
   | obj :: r :: md :: k :: p :: ts :: st :: cda :: src :: _ =>
     if r == 12 && lsLive g st then
       some ⟨.ability, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g, fun _ => true,
-        if md == 2 then (·.filter (·.1 != k.toNat)) else (· ++ [(k.toNat, p.toNat)])⟩
+        if md == 2 then (·.filter (·.1 != k.toNat)) else (· ++ [(k.toNat, p.toNat)]), src == 0⟩
     else none
   | _ => none
 
@@ -741,11 +741,11 @@ def lsRowPl (g : Game) : List Int → Option (LayerMap.Row (List Nat))
   | [p, r, md, v, ts, st] =>
     if r == 11 && lsLive g st then
       some ⟨.copy, p, ts.toNat, false, true, fun _ => true, fun _ => true,
-        if md = 2 then (·.filter (· != v.toNat)) else (· ++ [v.toNat])⟩ else none
+        if md = 2 then (·.filter (· != v.toNat)) else (· ++ [v.toNat]), true⟩ else none
   | p :: r :: md :: v :: ts :: st :: _ :: src :: need :: _ =>
     if r == 11 && lsLive g st then
       some ⟨.copy, p, ts.toNat, false, lsOnBf g src.toNat, fun j => decide (j < g.pls.length), (·.contains need.toNat),
-        if md = 2 then (·.filter (· != v.toNat)) else (· ++ [v.toNat])⟩ else none
+        if md = 2 then (·.filter (· != v.toNat)) else (· ++ [v.toNat]), src == 0⟩ else none
   | _ => none
 
 def lsAllPl (g : Game) : List (LayerMap.Row (List Nat)) := (g.ext lsTag).filterMap (lsRowPl g)
