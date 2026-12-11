@@ -7,7 +7,7 @@ open CR CR.Gm
 
 /-- THEOREM (105.3): a colour effect that sets a colour, newest in timestamp order, replaces all
 previous colours; one that adds a colour ("in addition") keeps them -/
-theorem colour_replaces (g : Game) (s : SB.Perm) (c : Nat) (e : Bool) (hs : lsRows g s.id .color = []) :
+theorem colour_replaces (g : Game) (s : SB.Perm) (c : Nat) (e : Bool) (hs : lsAll g 5 .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s = c ∧
     colNow { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s = colNow g s ||| c := by
   constructor

@@ -164,8 +164,8 @@ abilities" / loses-hexproof effect, KwParams.loses_all_params) it has no "hexpro
 quality: an opponent's spell can target it as far as hexproof goes -/
 theorem lost_hexproof (g : Game) (o : GO) (K : KE) (hK : K ∈ g.kweffs) (hi : K.id = o.p.id)
     (ha : K.alive g = true) (h0 : ∀ x, K.p x = [])
-    (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false) (s : SB.Perm) : hexFrom g o s = false := by
-  simp [hexFrom, KwParams.loses_all_params g o K hK hi ha h0 hlast]
+    (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false) (s : SB.Perm) (hP : lsAllP g = []) : hexFrom g o s = false := by
+  simp [hexFrom, KwParams.loses_all_params g o K hK hi ha h0 hlast hP]
 
 
 /-! ## First strike / double strike through the strike flow (GameStrike.stepDealers, 510.4) -/

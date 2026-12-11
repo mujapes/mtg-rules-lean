@@ -37,20 +37,20 @@ theorem loseKwE_adds (o ts k : Nat) (d : DDur) (g : Game) :
 
 /-- THEOREM (113.10/113.10b, flag): the latest layer-6 effect on o being a loss of k, o does not have k now -/
 theorem loses_flag (g : Game) (o : GO) (ts k : Nat) (d : DDur) (tag : Nat)
-    (hL : (loseKE o.p.id ts k d tag).e ∈ desEff o ++ kwEffsOf g o ++ lsRows g o.p.id .ability)
-    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o ++ lsRows g o.p.id .ability, e ≠ (loseKE o.p.id ts k d tag).e →
+    (hL : (loseKE o.p.id ts k d tag).e ∈ desEff o ++ kwEffsOf g o) (hs : lsAll g 6 .ability = [])
+    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, e ≠ (loseKE o.p.id ts k d tag).e →
       CR.before (loseKE o.p.id ts k d tag).e e = false) :
     (kw6 g o).testBit k = false := by
-  rw [kw6_eq]; exact last_prop _ _ _ (fun x => x.testBit k = false) hL (fun x => clr_bit k x) hlast
+  rw [kw6_old g o hs]; exact last_prop _ _ _ (fun x => x.testBit k = false) hL (fun x => clr_bit k x) hlast
 
 /-- THEOREM (113.10b, all instances): the latest parameterised layer-6 effect on o being a loss of k, no
 instance of k is left (every ward cost, every protection quality, ...) -/
 theorem loses_all_instances (g : Game) (o : GO) (ts k : Nat) (d : DDur) (tag : Nat)
     (hL : (loseKE o.p.id ts k d tag).pEff ∈ kwPEffsOf g o)
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ (loseKE o.p.id ts k d tag).pEff →
-      CR.before (loseKE o.p.id ts k d tag).pEff e = false) :
-    ∀ x ∈ kwP6 g o, x.1 ≠ k := by
-  rw [kwP6_eq]
+      CR.before (loseKE o.p.id ts k d tag).pEff e = false)
+    (hP : lsAllP g = []) : ∀ x ∈ kwP6 g o, x.1 ≠ k := by
+  rw [kwP6_eq _ _ hP]
   have := last_prop (kwpBase g o) (kwPEffsOf g o) _ (fun l : List (Nat × Nat) => ∀ x ∈ l, x.1 ≠ k) hL
     (fun l x hx => by
       simp only [KE.pEff, loseKE, List.mem_filter, bne_iff_ne, ne_eq] at hx

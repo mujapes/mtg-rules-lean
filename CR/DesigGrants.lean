@@ -90,7 +90,7 @@ theorem desKw_ne (p : SB.Perm) (h : SB.Desig.suspected ∈ p.des) : p.desKw ≠ 
 
 /-- 701.60c in the loop: with no layer-6 effect on it, a suspected permanent can't block now -/
 theorem suspected_cantBlock_now (g : Game) (o : GO) (hs : SB.Desig.suspected ∈ o.p.des)
-    (hn : kwEffsOf g o = []) (hls : lsRows g o.p.id .ability = []) : (kw6 g o).testBit SB.Flag.cantBlock = true := by
+    (hn : kwEffsOf g o = []) (hls : lsAll g 6 .ability = []) : (kw6 g o).testBit SB.Flag.cantBlock = true := by
   have hk : o.p.desKw.testBit SB.Flag.cantBlock = true := by
     have := grants_had o.p _ _ hs (by decide : SB.Desig.suspected.grants.testBit SB.Flag.cantBlock = true)
     simp [SB.Perm.hasD] at this
@@ -113,7 +113,7 @@ theorem nodup_id_eq : ∀ (l : List GO), (l.map (·.p.id)).Nodup → ∀ a ∈ l
 /-- THEOREM (701.60c + 509.1a, in the loop): a suspected permanent with no layer-6 effect on it is
 never a blocker candidate -/
 theorem suspected_never_blocks (g : Game) (dp : Nat) (o : GO) (ho : o ∈ g.objs) (hu : (g.objs.map (·.p.id)).Nodup)
-    (hs : SB.Desig.suspected ∈ o.p.des) (hn : kwEffsOf g o = []) (hls : lsRows g o.p.id .ability = []) : o.p.id ∉ blockersOf g dp := by
+    (hs : SB.Desig.suspected ∈ o.p.des) (hn : kwEffsOf g o = []) (hls : lsAll g 6 .ability = []) : o.p.id ∉ blockersOf g dp := by
   intro hm
   obtain ⟨o', ho', hid, hc⟩ := blockers_can_block g dp _ hm
   have : o' = o := nodup_id_eq _ hu o' ho' o ho hid
@@ -123,9 +123,9 @@ theorem suspected_never_blocks (g : Game) (dp : Nat) (o : GO) (ho : o ∈ g.objs
 /-- THEOREM (613.1f/613.7 + Suspect ruling): a live "loses all abilities" later than every other
 layer-6 effect on o leaves it no abilities NOW, designation grants included (it stays suspected) -/
 theorem loses_all_now (g : Game) (o : GO) (L : CEff Nat) (hL : L ∈ kwEffsOf g o) (h0 : ∀ x, L.f x = 0)
-    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o ++ lsRows g o.p.id .ability, e ≠ L → before L e = false) :
+    (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, e ≠ L → before L e = false) (hs : lsAll g 6 .ability = []) :
     kw6 g o = 0 := by
-  rw [kw6_eq]; exact last_const _ _ L 0 (List.mem_append_left _ (List.mem_append_right _ hL)) h0 hlast
+  rw [kw6_old g o hs]; exact last_const _ _ L 0 (List.mem_append_right _ hL) h0 hlast
 
 /-- 613.1f: "o loses all abilities" (timestamp ts, duration d: 611.2) as an effect-language
 instruction; bookkeeping only. tag = cleanups now, so .eot means "this turn" (514.2) -/
@@ -162,7 +162,7 @@ theorem lost_all_no_strike (g : Game) (o : GO) (h : g.objs.find? (fun x => x.p.i
   rw [kwNow_kw6 g o h, h0]; simp
 
 /-- 400.7: a moved object (no designations) with no live layer-6 effect naming its new id has exactly its stored keywords -/
-theorem new_kw6 (g : Game) (o : GO) (hd : o.p.des = []) (hn : kwEffsOf g o = []) (hs : lsRows g o.p.id .ability = []) :
+theorem new_kw6 (g : Game) (o : GO) (hd : o.p.des = []) (hn : kwEffsOf g o = []) (hs : lsAll g 6 .ability = []) :
     kw6 g o = o.p.kw := by
   rw [kw6_old g o hs]; simp [ desEff, SB.Perm.desKw, hd, hn, chars, order]
 
