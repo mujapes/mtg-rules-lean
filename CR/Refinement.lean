@@ -27,12 +27,6 @@ theorem r57_blocker (s : FC) (a d : Nat)
     (h : defOf s.cc.c.ps.s.g s.cc.prot (s.cc.dfd a) = some d) : blkDef s.cc a = some d :=
   CR.ConsistGame.present_is_509 s a d h
 
-/-- REFINEMENT 2: for abilities whose effects lie in one layer (where literal 613.6/613.8 never
-conflict), the locked rule the loop uses equals the literal per-sublayer rule -/
-theorem r2_lock (base sab ds) (h : CR.PTRefine.SingleLayer sab) (hw : CR.PTRefine.PTBlindW sab) :
-    CR.PTLock.ptK base sab ds = CR.PTLayered.ptL base sab ds :=
-  CR.PTRefine.ptK_eq_ptL base sab ds h hw
-
 /-- REFINEMENT 1 (partial): with no static abilities (no dependency can exist) the
 dependency-ordered rule equals the timestamp-ordered locked rule -/
 theorem r1_depend_static_free (base ds) :
