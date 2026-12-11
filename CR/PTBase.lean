@@ -12,8 +12,8 @@ namespace CR.PTBase
 open CR CR.Gm CR.PTDepend CR.PTLock CR.PTLayered CR.PTStatic CR.LayerStore CR.CovW1c_K07
 
 /-- the P/T pass stopped after layer 7b (613.4a, 613.4b), every static ability included -/
-def rBase (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (E : Game) : Res :=
-  let r0 : Res := fun o => base o.p.id
+def rBase (base : Nat → Int × Int) (sab : Nat → List Sab) (ds : List DEff) (E : Game) : PTDepend.Res :=
+  let r0 : PTDepend.Res := fun o => base o.p.id
   let r1 := memo E (stageD sab ds E .ptCDA [] r0)
   memo E (stageD sab ds E .ptSet [(.ptCDA, r0)] r1)
 
@@ -28,7 +28,8 @@ theorem rDep_after_base (base : Nat → Int × Int) (sab : Nat → List Sab) (ds
       stageD sab ds E .ptSwitch [(.ptCDA, fun o => base o.p.id), (.ptSet, memo E (stageD sab ds E .ptCDA [] (fun o => base o.p.id))),
           (.ptMod, rBase base sab ds E)]
         (memo E (ctrAdd (memo E (stageD sab ds E .ptMod [(.ptCDA, fun o => base o.p.id),
-          (.ptSet, memo E (stageD sab ds E .ptCDA [] (fun o => base o.p.id)))] (rBase base sab ds E))))) := rfl
+          (.ptSet, memo E (stageD sab ds E .ptCDA [] (fun o => base o.p.id)))] (rBase base sab ds E))))) := by
+  unfold rDep rBase; rfl
 
 /-- with no static P/T abilities the accessor is the fold of 7a then 7b (CovW1c_K07.baseI) -/
 theorem ptBase_nil (base : Nat → Int × Int) (g : Game) (o : GO) : ptBase base (fun _ => []) g o = baseI base g o := by
