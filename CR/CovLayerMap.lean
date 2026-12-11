@@ -9,10 +9,10 @@ namespace CR.CovLayerMap
 open CR CR.Gm
 
 /-- the starting map of the colour pass -/
-def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id then s.color else
-  match g.objs.find? (·.p.id == j) with | some x => colOld g x.p | none => 0
+def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id then (l1 g s).color else
+  match g.objs.find? (·.p.id == j) with | some x => colOld g (l1 g x.p) | none => 0
 
-def kwBase (g : Game) (o : GO) : LayerMap.M Nat := fun j => if j == o.p.id then o.p.kw else
+def kwBase (g : Game) (o : GO) : LayerMap.M Nat := fun j => if j == o.p.id then (l1 g o.p).kw else
   match g.objs.find? (·.p.id == j) with | some x => kwPre g x | none => 0
 
 /-- THEOREM (613.3 in layer 5, in the loop): a characteristic-defining colour row is applied before a
