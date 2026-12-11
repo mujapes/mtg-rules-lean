@@ -103,4 +103,4 @@ jobs:
             echo; echo "slowest:"; echo '```'; sort -k3,3nr v.txt | head -15; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
-          [ "$bad" -eq 0 ] && [ "$ok" -eq "$tot" ] && [ "${{ needs.leaves.result }}" = success ]
+          echo "ok=$ok bad=$bad tot=$tot"; [ "${bad:-1}" -eq 0 ] && [ "${ok:-0}" -eq "${tot:-1}" ] && [ "${{ needs.leaves.result }}" = success ]
