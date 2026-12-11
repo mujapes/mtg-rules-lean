@@ -40,7 +40,10 @@ def rowN (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) : LayerMap.Row N
 
 theorem lsAll_rowE (rk : Nat) (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) :
     lsAll ((rowE (mkRow rk t md v false)).run g) rk L = lsAll g rk L ++ [rowN L t md v g] := by
-  unfold lsAll; rw [show lsRowN ((rowE (mkRow rk t md v false)).run g) rk L = lsRowN g rk L from rfl]
+  have ho : ((rowE (mkRow rk t md v false)).run g).objs = g.objs := by simp [rowE_run]
+  have hN : lsRowN ((rowE (mkRow rk t md v false)).run g) rk L = lsRowN g rk L := by
+    funext row; unfold lsRowN lsOnBf; rw [ho]; rfl
+  unfold lsAll; rw [hN]
   simp [rowE_run, Ext.put, mkRow, List.filterMap_append, lsRowN, lsLive, rowN]
 
 /-- two fixed-target non-CDA rows of one layer in store order with non-decreasing timestamps: applied in that order -/
@@ -67,7 +70,7 @@ theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) 
   have r1 : ∀ m es, ready D m es (LayerMap.Row.ce 0 a) = true := fun m es => by simp [ready, d1]
   have r2 : ∀ m es, ready D m es (LayerMap.Row.ce 1 b) = true := fun m es => by simp [ready, d2]
   have bt : better D base [LayerMap.Row.ce 0 a, LayerMap.Row.ce 1 b] (LayerMap.Row.ce 0 a) (LayerMap.Row.ce 1 b) = true := by
-    simp [better, depRank, r1, r2, LayerMap.Row.ce, hts]
+    simp only [better, depRank, r1, r2, ite_true]; simp [LayerMap.Row.ce, hts]
   show (sched D 2 base [LayerMap.Row.ce 0 a, LayerMap.Row.ce 1 b]).1 = _
   simp only [sched, takeBest, bt, ite_true]
   rfl

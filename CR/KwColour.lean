@@ -42,7 +42,7 @@ theorem also_adds (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) (hs : lsAll
 /-- effects on other objects never change s's colour -/
 theorem other_keeps (g : Game) (s : SB.Perm) (t st bits eot) (h : t ≠ s.id) (hs : lsAll g 5 .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] } s = colNow g s := by
-  rw [colNow_pre _ s hs, colNow_pre g s hs]; congr 1; simp [colEffs, List.filter_append, h]
+  rw [colNow_pre { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] } s hs, colNow_pre g s hs]; congr 1; simp [colEffs, List.filter_append, h]
 
 /-- no colour effects: the printed (or copied) colour -/
 theorem colNow_base (g : Game) (s : SB.Perm) (h : g.ceffs = []) (hs : lsAll g 5 .color = []) : colNow g s = s.color := by

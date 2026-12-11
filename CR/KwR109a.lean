@@ -120,8 +120,8 @@ theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
 theorem shroud_redundant (g : Game) (o : GO) (ts q : Nat) (d : DDur)
     (hs : CR.GameValidStack.hasShroud g o = true)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups] } (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups) = true)
-    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups).pEff = true) :
+    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups).pEff = true) (hP : lsAllP g = []) :
     CR.GameValidStack.hasShroud ((gainPE o.p.id ts (SB.Flag.shroud, q) d).run g) o = CR.GameValidStack.hasShroud g o := by
   unfold CR.GameValidStack.hasShroud at hs ⊢
-  rw [gainP_kwP6 g o ts _ d hal hlast, List.any_append, hs]; simp
+  rw [gainP_kwP6 g o ts _ d hal hlast hP, List.any_append, hs]; simp
 end CR.KwR109a

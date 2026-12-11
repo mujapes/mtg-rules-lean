@@ -101,7 +101,7 @@ theorem colNow_face (g g' : Game) (o : GO) (i : Nat) (f : FaceC) (hb : onBf o = 
     colNow g' (tfO g o).p = g'.ceffs.foldl (fun c e => if e.1 == o.p.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) f.color := by
   have hf := tfApply_face g o i f hb he
   have hid : (tfO g o).p.id = o.p.id := (tfO_pure g o).1
-  rw [colNow_old g' _ (by rw [hid]; exact hs)]; unfold colOld; rw [hf.2.2.1, hid]
+  rw [colNow_old g' _ hs]; unfold colOld; rw [hf.2.2.1, hid]
 
 /-- the request list is cleared by the application -/
 theorem tfApply_clears (g : Game) : (tfApply g).tfq = [] := rfl
