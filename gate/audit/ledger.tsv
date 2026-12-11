@@ -1240,7 +1240,7 @@ rule	class	status	theorem	needs	note	wired
 613.1b	behaviour	proved	Assimilate.ctlO_ctrl			loop
 613.1c	behaviour	proved-guarded	TransformLoop.txt_seq			guarded
 613.1d	behaviour	proved	FaceDownTypes.fd_ty_effects			loop
-613.1e	behaviour	proved-guarded	LayerSel.col_one_row		12-11 late: colour layer on colNow, unguarded (own colour effects in order, then the store row; selector tail reads layer-2/4 results: LayerSel.rowN_hits, rowC_hits); was KwColour.becomes_latest (guarded)	guarded
+613.1e	behaviour	proved	UNowTie.col_layer5		12-12: general on the pass (any own effects/rows), unaudited; was 12-11 late: colour layer on colNow, unguarded (own colour effects in order, then the store row; selector tail reads layer-2/4 results: LayerSel.rowN_hits, rowC_hits); was KwColour.becomes_latest (guarded)	guarded
 613.1f	behaviour	proved	CastGate.lost_cant_activate			loop
 613.1g	behaviour	proved-island	Cov613.l7_after			helper
 613.2	behaviour	proved	CovW1b_K11.facedown_copy	S613-InteractionofContinuousEffects	cited only in module header TransformLoop | W1b: 1a copy values written in p, 1b face-down profile read over them; later copy effects overwrite earlier (timestamp order); +CovW1_K11.copy_values	loop
@@ -1248,11 +1248,11 @@ rule	class	status	theorem	needs	note	wired
 613.2b	behaviour	proved	Gm.l1_down		12-11 step 2: face-down is the last layer-1 step (Gm.fdP inside Gm.l1, the base of colNow/kw6/kwP6): a face-down object with no copy row reads colourless, nameless, no subtypes; types (tyG) and P/T (ptFD) still use their own paths. Was FaceDownLayers.fd_set_wins (island). 	loop
 613.2c	behaviour	proved	CovW1_K11.copy_values	B4	W1: after layer 1 the record p holds the copiable values (+wear_fields)	loop
 613.3	behaviour	proved-island	LayerPass.cda_first	S613-InteractionofContinuousEffects	LayerPass (general pass over a store of CEff: layers 1-7 rank order, CDA-first per layer, depA 613.8a clauses, sched re-evaluation, then player stage then rule stage with 601.2f cost order as parameter); loop wiring of non-P/T characteristics to this pass still open (Game readers kwP6/colNow/teffs not switched) | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop	helper
-613.4	behaviour	proved	PTDepend.ptD_idem			loop
-613.4a	behaviour	proved-island	CDAGame.set_beats_cda			helper
+613.4	behaviour	proved	UNowPT.ptA_idem		12-12: layer 7 stages of the one pass = Canon P/T reader, unaudited; was 	loop
+613.4a	behaviour	proved	UNowPT.uPT_cda_first		12-12 layer-7 stage, unaudited; was 	helper
 613.4b	behaviour	proved-island	FaceDownTransformPT.dt_set_wins			island
 613.4c	behaviour	proved	CovW1c_K07.modE_pt	cda_value is layer 7a; need layer 7c modify-P/T theorem	cda_value is layer 7a; need layer 7c modify-P/T theorem | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: layer store (LayerStore.ptStore, WG.pt): a resolved +a/+b changes layered P/T by exactly a/b whatever other 7c effects, counters, timestamps	loop
-613.4d	behaviour	proved-island	Cov613.switch_after_mod			helper
+613.4d	behaviour	proved	UNowPT.uPT_sub		12-12 layer-7 stage sublayer order, unaudited; was 	helper
 613.5	behaviour	proved	LayersAlways.laid_after_window			loop
 613.6	behaviour	proved	PTLock.locked_first			loop
 613.7	behaviour	proved-guarded	Assimilate.later_control_wins			guarded
@@ -1268,7 +1268,7 @@ rule	class	status	theorem	needs	note	wired
 613.7j	behaviour	open		B3		
 613.7k	behaviour	open		B6		
 613.7m	behaviour	proved-island	CommandTypes.role_tie_same_ctrl			island
-613.7n	behaviour	proved-guarded	CovLayerMap.col_static_first	S613-InteractionofContinuousEffects	12-11 late: unguarded (colEffs=[] removed via PassIndep.pass_indep + CovLayerMap.order_eq_of stable-sort uniqueness); own colour effects first, then static row, then resolving row	guarded
+613.7n	behaviour	proved	UNowTie.static_before_res	S613-InteractionofContinuousEffects	12-12: general on the pass's 613.7 list, unaudited; was 12-11 late: unguarded (colEffs=[] removed via PassIndep.pass_indep + CovLayerMap.order_eq_of stable-sort uniqueness); own colour effects first, then static row, then resolving row	guarded
 613.8	behaviour	proved-island	Depend.sched_result		 | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop	helper
 613.8a	behaviour	proved-island	LayerPass.first_ready	anyDep def; need dependency theorem over layer application	LayerPass (general pass over a store of CEff: layers 1-7 rank order, CDA-first per layer, depA 613.8a clauses, sched re-evaluation, then player stage then rule stage with 601.2f cost order as parameter); loop wiring of non-P/T characteristics to this pass still open (Game readers kwP6/colNow/teffs not switched) | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop	helper
 613.8b	behaviour	proved-island	Depend.better_ready			helper
