@@ -1,5 +1,6 @@
 CR.APNAPRestart
 CR.AbandonScheme
+CR.AbilInst
 CR.AbilitySource
 CR.AbilityWords
 CR.ActCosts
@@ -47,6 +48,7 @@ CR.BlockTrig
 CR.Bushido
 CR.BuybackRun
 CR.CDAGame
+CR.Canon
 CR.CantBeatsReplace
 CR.CardName
 CR.CardOwner
@@ -100,6 +102,7 @@ CR.ControlEvents
 CR.ControllerRule
 CR.CopyCopiable
 CR.CopyExcOrder
+CR.CopyLoop
 CR.CopySpellLoop
 CR.CopyVal
 CR.CostActs
@@ -240,6 +243,8 @@ CR.CovW3_W1e
 CR.CovW3_W2a
 CR.CovW3_W2b
 CR.CovW3_W2c
+CR.CovW4_K34
+CR.CovW4_K35
 CR.Crew
 CR.CrimeOnce
 CR.CtlRun
@@ -355,6 +360,7 @@ CR.FaceDown
 CR.FaceDownAnyZone
 CR.FaceDownCast
 CR.FaceDownChoice
+CR.FaceDownL1
 CR.FaceDownLayers
 CR.FaceDownLoop
 CR.FaceDownReveal
@@ -594,7 +600,9 @@ CR.LandNoCast
 CR.LandPlayLoop
 CR.LayerLock
 CR.LayerMap
+CR.LayerOld
 CR.LayerPass
+CR.LayerSel
 CR.LayerStore
 CR.LayerStoreAll
 CR.LayerType
@@ -690,6 +698,7 @@ CR.PTSettled
 CR.PTStatic
 CR.Partner
 CR.PartyMatch
+CR.PassIndep
 CR.Pawprint
 CR.PayCosts
 CR.PermBasics
@@ -860,6 +869,7 @@ CR.TypeLine
 CR.TypeLoss
 CR.TypeSetParse
 CR.TypedGame
+CR.UNow
 CR.UmbraRegen
 CR.Undef
 CR.Undying
@@ -893,7 +903,3 @@ CR.ZoneScope
 CR.Zones
 CR.Zones4
 CR.Zones405
-CR.CopyLoop
-CR.FaceDownL1
-CR.Canon
-CR.PassIndep
