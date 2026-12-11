@@ -213,6 +213,17 @@ def Lay.prototype : Nat := 8  -- 719
 def Lay.prepare : Nat := 9    -- 723
 def Lay.meld : Nat := 10      -- 713
 
+/-- 707.2/110.5: the bits of the keyword word that are STATUS, not copiable abilities: summoning sickness
+(302.6) and "is a creature until end of turn" from crew (702.122a, an effect, Flag.eotCre) -/
+def statM : Nat := 2 ^ SB.Flag.sick ||| 2 ^ SB.Flag.eotCre
+
+/-- 707.2: keyword word worn over a record: the copiable bits of f, the status bits of p -/
+def kwWear (f p : Nat) : Nat := (f ^^^ (f &&& statM)) ||| (p &&& statM)
+
+theorem kwWear_testBit (f p k : Nat) :
+    (kwWear f p).testBit k = if (statM.testBit k) then p.testBit k else f.testBit k := by
+  unfold kwWear; by_cases h : statM.testBit k <;> simp [Nat.testBit_xor, Nat.testBit_or, Nat.testBit_and, h]
+
 /-- the set of characteristics f on the object whose permanent record is p: everything printed comes
 from f; which object it is (id), who controls it, and its status (attachment, timestamp, damage, tapped,
 counters, designations, summoning sickness) stay -/
@@ -220,7 +231,7 @@ def wear (f p : Perm) : Perm :=
   { f with id := p.id, ctrl := p.ctrl, bctl := p.bctl, attached := p.attached, attachedPl := p.attachedPl, ts := p.ts,
            damage := p.damage, dt := p.dt, tapped := p.tapped, plus := p.plus, minus := p.minus, capped := p.capped,
            kwc := p.kwc, lore := p.lore, ctrs := p.ctrs, chapterPending := p.chapterPending, des := p.des,
-           kw := if p.kw.testBit SB.Flag.sick then f.kw ||| 2 ^ SB.Flag.sick else f.kw }
+           kw := kwWear f.kw p.kw }
 
 /-- 709.4/716.4/721.4: the normal characteristics of o written on the record p (an object
 printed with one set of characteristics: p itself) -/
@@ -443,7 +454,7 @@ def fdP (g : Game) (i : Nat) (c : Perm) : Perm :=
       creatureOrBattle := true, power := e.2.1.1.toNat, tough := e.2.1.2, tyP := some (0, true, []),
       cpt := some e.2.1,
       kwp := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD [],
-      kw := if c.kw.testBit SB.Flag.sick then e.2.2 ||| 2 ^ SB.Flag.sick else e.2.2 }
+      kw := kwWear e.2.2 c.kw }
   | none => c
 
 /-- 707.2: the copiable values source s offers when its layer-1 value is v: v, carrying the key of the printed

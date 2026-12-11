@@ -61,4 +61,13 @@ theorem col_cda_every_zone (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr :
     colNow g s = r.f (l1 g s).color := by
   unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, LayerMap.Row.hits, ha, ht]
 
+
+/-- THEOREM (613.7n in layer 5, in the loop): a colour row from a resolving spell or ability (b, `res`) and a row
+from the object's own static ability (a) with the same timestamp: the static row is applied first, the
+resolving one last, whatever their order in the store -/
+theorem col_static_first (g : Game) (s : SB.Perm) (b a : LayerMap.Row Nat) (hr : lsAll g 5 .color = [b, a])
+    (he : colEffs g s = []) (hl : a.layer = b.layer) (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts = b.ts)
+    (hra : a.res = false) (hrb : b.res = true) (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) :
+    colNow g s = b.g (a.g (colBase g s)) s.id := by
+  unfold colNow; rw [hr, he, LayerMap.static_first _ _ _ b a hl ha hb hts hra hrb hta htb]; rfl
 end CR.CovLayerMap

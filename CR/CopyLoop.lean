@@ -20,4 +20,19 @@ theorem copy_copiable (base : Nat → Int × Int) (typeOf ty) (pt : Game → GO 
   obtain ⟨x, hx, h1, -, -⟩ := copy_values t src exc g o s ho hi hb hs
   exact ⟨⟨x, hx, h1⟩, l1k_lay typeOf ty pt g s, LayerStore.ptB_setPT base q g⟩
 
+
+/-- 707.2: a copy's keyword word: every copiable bit from the copiable values, the status bits (summoning
+sickness 302.6, crewed "creature until end of turn" 702.122a) from the copy's own record, never from the source -/
+theorem wear_kw (f p : SB.Perm) (k : Nat) :
+    (wear f p).kw.testBit k = if statM.testBit k then p.kw.testBit k else f.kw.testBit k := kwWear_testBit _ _ _
+
+/-- 707.2 (crew is not copied): the copy made by the loop is crewed exactly when it was itself -/
+theorem copy_not_crewed (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm)
+    (g : Game) (o s : GO) (ho : o ∈ g.objs) (hi : o.p.id = t) (hb : onBf o = true) (hs : objById g src = some s) :
+    ∃ x ∈ ((copyE t src exc).run g).objs, x.p.kw.testBit SB.Flag.eotCre = o.p.kw.testBit SB.Flag.eotCre ∧
+      x.p.kw.testBit SB.Flag.sick = o.p.kw.testBit SB.Flag.sick := by
+  obtain ⟨x, hx, h1, -, -⟩ := copy_values t src exc g o s ho hi hb hs
+  refine ⟨x, hx, ?_, ?_⟩
+  · rw [h1, wear_kw, if_pos (by decide : statM.testBit SB.Flag.eotCre = true)]
+  · rw [h1, wear_kw, if_pos (by decide : statM.testBit SB.Flag.sick = true)]
 end CR.CopyLoop
