@@ -2,23 +2,23 @@ import CR.PregameV
 import CR.SpecialLater
 /-!
 # W4 K35 Vanguard / Conspiracy on the loop: the conspiracy special action (Rules.sa = PregameV.consUp),
-command-zone abilities (GameTrig.hasAbil)
+command-zone abilities (Gm.hasAbil)
 -/
 namespace CR.CovW4_K35
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CZDeck CR.PregameV
 
 /-- THEOREM (313.4, 902.7, 315.5, 901.7, 904.8): a vanguard, conspiracy, plane, phenomenon or scheme card
 in the command zone that is not face down has functioning abilities there (the trigger collector reads it,
-GameTrig.hasAbil); while face down it has none (315.5b) -/
+Gm.hasAbil); while face down it has none (315.5b) -/
 theorem cmd_functions (g : Game) (o : GO) (hz : o.zone = .command) (hn : o.p.nontrad = true)
-    : GameTrig.hasAbil g o = true := by
-  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn]
+    : Gm.hasAbil g o = true := by
+  simp [Gm.hasAbil, Gm.cmdAbil, hz, hn]
 
 theorem facedown_silent (g : Game) (o : GO) (k : Nat) (hd : g.down.any (·.1 == o.p.id) = true)
     (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
-    GameTrig.trigHas g o k = false := by
-  apply GameTrig.trigHas_none
-  have hv := GameTrig.abF3_pass g o ha hl
+    Gm.trigHas g o k = false := by
+  apply Gm.trigHas_none
+  have hv := Gm.abF3_pass g o ha hl
   simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
   rw [hv.1]; simp [downNow, hd]
 
@@ -32,7 +32,7 @@ theorem consUp_taken (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hk : 
       { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                      { s.cc with c := setGame ((consUp i).run pl s.cc.c.ps.s.g) s.cc.c } } := by
   rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl i hd]; unfold SpecialLater.saRes
-  rw [hk, if_pos]; simp [hh, ho, consUp]
+  rw [hk, if_pos]; subst hh; simpa [consUp, SAct.ok] using ho
 
 theorem consUp_run (pl i : Nat) (g : Game) :
     ((consUp i).run pl g).down.any (·.1 == i) = false ∧

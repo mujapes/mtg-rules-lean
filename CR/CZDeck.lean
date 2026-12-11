@@ -47,9 +47,9 @@ def getL (t k pl : Nat) (e : Nat → List (List Int)) : List Nat :=
 
 /-- store l under tag t for (k, pl), every other record kept -/
 def setL (t k pl : Nat) (l : List Nat) (e : Nat → List (List Int)) : Nat → List (List Int) :=
-  fun x => if x = t then (e t).filter (fun r => !isK k pl r) ++ [key k pl ++ l.map (fun i => (i : Int))] else e x
+  fun x => if x = t then (e t).filter (fun r => !isK k pl r) ++ [key k pl ++ l.map (fun (i : Nat) => (i : Int))] else e x
 
-theorem isK_new (k pl : Nat) (l : List Nat) : isK k pl (key k pl ++ l.map (fun i => (i : Int))) = true := by
+theorem isK_new (k pl : Nat) (l : List Nat) : isK k pl (key k pl ++ l.map (fun (i : Nat) => (i : Int))) = true := by
   simp [isK, key]
 
 theorem key_inj {k pl k' pl' : Nat} (h : isK k' pl' (key k pl ++ l) = true) : k = k' ∧ pl = pl' := by
@@ -59,7 +59,7 @@ theorem getL_setL (t k pl : Nat) (l : List Nat) (e : Nat → List (List Int)) : 
   simp only [getL, setL, ite_true, List.filter_append]
   rw [show (List.filter (isK k pl) (List.filter (fun r => !isK k pl r) (e t))) = [] by
         rw [List.filter_filter]; apply List.filter_eq_nil_iff.mpr; intro a _; simp]
-  simp [isK_new, key, Function.comp_def]
+  have hk := isK_new k pl l; simp only [key, List.cons_append, List.nil_append] at hk; simp [hk, key, Function.comp_def]
 
 theorem getL_setL_tag (t t' k pl k' pl' : Nat) (l : List Nat) (e : Nat → List (List Int)) (h : t' ≠ t) :
     getL t' k' pl' (setL t k pl l e) = getL t' k' pl' e := by
@@ -68,8 +68,8 @@ theorem getL_setL_tag (t t' k pl k' pl' : Nat) (l : List Nat) (e : Nat → List 
 theorem getL_setL_key (t k pl k' pl' : Nat) (l : List Nat) (e : Nat → List (List Int)) (h : ¬ (k = k' ∧ pl = pl')) :
     getL t k' pl' (setL t k pl l e) = getL t k' pl' e := by
   simp only [getL, setL, ite_true, List.filter_append, List.filter_filter]
-  have hn : isK k' pl' (key k pl ++ l.map (fun i => (i : Int))) = false := by
-    cases hc : isK k' pl' (key k pl ++ l.map (fun i => (i : Int))); · rfl
+  have hn : isK k' pl' (key k pl ++ l.map (fun (i : Nat) => (i : Int))) = false := by
+    cases hc : isK k' pl' (key k pl ++ l.map (fun (i : Nat) => (i : Int))); · rfl
     exact absurd (key_inj hc) h
   have hf : ∀ r ∈ e t, (isK k' pl' r && !isK k pl r) = isK k' pl' r := by
     intro r _
@@ -107,7 +107,7 @@ in order (701.31b, 701.33b, 904.10) -/
 def bottomAll (k pl : Nat) (g : Game) : Game :=
   { g with ext := setL deckTag k pl (deck g k pl ++ ups g k pl) (setL upTag k pl [] g.ext),
            down := g.down ++ (ups g k pl).map fdRow,
-           evs := g.evs ++ (ups g k pl).map (fun i => Event.ext botTag [(k : Int), (pl : Int), (i : Int)]) }
+           evs := g.evs ++ (ups g k pl).map (fun (i : Nat) => Event.ext botTag [(k : Int), (pl : Int), (i : Int)]) }
 
 /-- turn the single face-up card i of pl's (kind k) face down, to the bottom of pl's k-deck -/
 def toBottom (k pl i : Nat) (g : Game) : Game :=
@@ -166,7 +166,7 @@ theorem allBottom_book (k : Nat) : BookOnly (allBottom k) := by
   intro g; unfold allBottom; exact foldl_book (bottomAll k) (bottomAll_book k) _ g
 
 theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) :=
-  BookOnly.comp (turnUp_book kPlanar pl) (allBottom_book kPlanar)
+  show BookOnly (fun g => turnUp kPlanar pl (allBottom kPlanar g)) from BookOnly.comp (turnUp_book kPlanar pl) (allBottom_book kPlanar)
 
 theorem setMotion_book (pl : Nat) : BookOnly (setMotion pl) := turnUp_book kScheme pl
 

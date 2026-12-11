@@ -372,7 +372,7 @@ def objIds (g : Game) : List Nat := g.objs.map (·.p.id)
 /-- the old layer-2 reader (newest running control effect in Game.ctleffs, else the base controller);
 `ctlLive` below IS this whenever the store has no rank-2 rows (`ctlLive_old`) -/
 def ctlOld (g : Game) (o : GO) : Nat :=
-  match (g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1)).getLast? with
+  match (g.ctleffs.filter (fun e => e.1 == o.p.id && ctlIn g e.2.1)).getLast? with
   | some e => e.2.1
   | none => if ctlIn g (baseCtl o) then baseCtl o else o.p.ctrl
 
@@ -382,7 +382,7 @@ def ctlBase (g : Game) (o : GO) : Nat := if ctlIn g (baseCtl o) then baseCtl o e
 /-- o's running Game.ctleffs records as layer-2 effects (list order = timestamp order; equal keys, so the
 stable sort keeps the list order) -/
 def ctlEffs (g : Game) (o : GO) : List (CEff Nat) :=
-  (g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1)).map
+  (g.ctleffs.filter (fun e => e.1 == o.p.id && ctlIn g e.2.1)).map
     fun e => ⟨.control, 0, 0, 0, fun _ => e.2.1⟩
 
 /-- the store's rank-2 rows (layer 2, 613.1b): `[obj, 2, md, pl, ts, end, cda, src, need]`: obj gets
@@ -673,7 +673,7 @@ def kwN (e : CEff Nat) : CEff Nat := ⟨.ability, e.ts, e.ap, min e.pos (LayerMa
 
 /-- the layer-6 effects of the game that apply to o now (in layer 6, 613.1f) -/
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
-  (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map (fun k => kwN k.e)
+  (g.kweffs.filter (fun k => k.id == o.p.id)).map (fun k => kwN k.e)
 
 
 /-- STORE ROWS THROUGH THE GENERAL PASS (LayerMap): a rank-`rk` row of tag 69 as a map-pass row of layer L.
@@ -700,7 +700,7 @@ like its flag part (same layer, timestamp, text position) -/
 def KE.pEff (k : KE) : CEff (List (Nat × Nat)) := ⟨.ability, k.e.ts, k.e.ap, min k.e.pos (LayerMap.rowKey - 1), k.p⟩
 
 def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
-  (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map KE.pEff
+  (g.kweffs.filter (fun k => k.id == o.p.id)).map KE.pEff
 
 /-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
 def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)

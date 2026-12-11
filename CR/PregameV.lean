@@ -80,11 +80,11 @@ def mullsV (c : Cfg) (pl : Nat) (shs : List (List Nat)) (bot : List Nat) (g : Ga
 
 /-- 103.2a/c/e: zone set-up before shuffling -/
 def setupZ (c : Cfg) (g : Game) : Game :=
-  let g1 := { g with objs := g.objs.map (fun o => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) }
-  let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g) g1
-  let g3 := { g2 with objs := g2.objs.map (fun o => if c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
+  let g1 := { g with objs := g.objs.map (fun (o : GO) => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) }
+  let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
+  let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
   { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
-             dlook := g3.dlook ++ (g3.objs.filter (fun o => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun o => (o.owner, o.p.id)) }
+             dlook := g3.dlook ++ (g3.objs.filter (fun (o : GO) => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun (o : GO) => (o.owner, o.p.id)) }
 
 /-- 103.3a: the supplementary decks recorded, face down -/
 def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
@@ -126,7 +126,7 @@ def consTag : Nat := 79   -- Event.ext 79 [id]: a face-down conspiracy was turne
 controller may take any time they have priority (no timing beyond that, no stack): it leaves the face-down
 record and gets a new timestamp (613.7j) -/
 def consUp (i : Nat) : SAct where
-  ok := fun _ g pl => g.objs.any (fun o => o.p.id == i && o.zone == .command && o.p.ctrl == pl &&
+  ok := fun _ g pl => g.objs.any (fun (o : GO) => o.p.id == i && o.zone == .command && o.p.ctrl == pl &&
                                            o.p.ctype.testBit SB.CT.conspiracy) && g.down.any (·.1 == i)
   h := fun _ g o => if o.p.id == i then { o with p := { o.p with ts := g.fresh } } else o
   hh := by intro _ _ o; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩

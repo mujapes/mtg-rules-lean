@@ -12,10 +12,10 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CZDeck
 /-! ## the record algebra (used below) -/
 
 theorem deck_turnUp (k pl i : Nat) (r : List Nat) (g : Game) (h : deck g k pl = i :: r) :
-    deck (turnUp k pl g) k pl = r ∧ ups (turnUp k pl g) k pl = ups g k pl ++ [i] ∧
-    (turnUp k pl g).down = g.down.filter (·.1 != i) ∧
-    (turnUp k pl g).evs = g.evs ++ [Event.ext evTag [(k : Int), (pl : Int), (i : Int)]] := by
-  unfold turnUp; rw [h]
+    deck (CZDeck.turnUp k pl g) k pl = r ∧ ups (CZDeck.turnUp k pl g) k pl = ups g k pl ++ [i] ∧
+    (CZDeck.turnUp k pl g).down = g.down.filter (·.1 != i) ∧
+    (CZDeck.turnUp k pl g).evs = g.evs ++ [Event.ext evTag [(k : Int), (pl : Int), (i : Int)]] := by
+  unfold CZDeck.turnUp; rw [h]
   refine ⟨?_, ?_, rfl, rfl⟩
   · show getL deckTag k pl (setL upTag k pl _ (setL deckTag k pl r g.ext)) = r
     rw [getL_setL_tag _ _ _ _ _ _ _ _ (by decide), getL_setL]
@@ -23,8 +23,8 @@ theorem deck_turnUp (k pl i : Nat) (r : List Nat) (g : Game) (h : deck g k pl = 
     rw [getL_setL]
 
 theorem turnUp_other (k pl k' pl' : Nat) (g : Game) (hne : ¬ (k = k' ∧ pl = pl')) :
-    deck (turnUp k pl g) k' pl' = deck g k' pl' ∧ ups (turnUp k pl g) k' pl' = ups g k' pl' := by
-  unfold turnUp; split
+    deck (CZDeck.turnUp k pl g) k' pl' = deck g k' pl' ∧ ups (CZDeck.turnUp k pl g) k' pl' = ups g k' pl' := by
+  unfold CZDeck.turnUp; split
   · exact ⟨rfl, rfl⟩
   · constructor
     · show getL deckTag k' pl' (setL upTag k pl _ (setL deckTag k pl _ g.ext)) = getL deckTag k' pl' g.ext
@@ -91,14 +91,14 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hpl : pl < g.pls.length) (i : Nat
   have hu : ups (allBottom kPlanar g) kPlanar pl = [] := ((fb pl).1 (List.mem_range.mpr hpl)).2
   have t := deck_turnUp kPlanar pl i r (allBottom kPlanar g) hb
   refine ⟨?_, t.1, ?_, ?_, (planeswalk_book pl g).1⟩
-  · show ups (turnUp kPlanar pl (allBottom kPlanar g)) kPlanar pl = [i]
+  · show ups (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar pl = [i]
     rw [t.2.1, hu]; rfl
   · intro q hq hne
     have o := turnUp_other kPlanar pl kPlanar q (allBottom kPlanar g) (fun h => hne h.2.symm)
-    show ups (turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = [] ∧ deck (turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = _
+    show ups (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = [] ∧ deck (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = _
     rw [o.1, o.2]; unfold allBottom
     exact ⟨((fb q).1 (List.mem_range.mpr hq)).2, ((fb q).1 (List.mem_range.mpr hq)).1⟩
-  · show (turnUp kPlanar pl (allBottom kPlanar g)).evs.getLast? = _
+  · show (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)).evs.getLast? = _
     rw [t.2.2.2]; simp
 
 /-- THEOREM (901.4, 904.4): planeswalking, setting a scheme in motion and abandoning a scheme move no
@@ -141,19 +141,19 @@ theorem abandon_spec (pl i : Nat) (g : Game) (ho : ongoing g i = true) (hu : i �
 
 /-- THEOREM (901.7, 904.8, 311.4, 314.4): a plane / phenomenon / scheme card in the command zone has
 functioning abilities (the trigger collector's hasAbil; whether each triggered one is there: trigHas): setting it in
-motion / planeswalking to it (turnUp) turns its abilities on -/
+motion / planeswalking to it (CZDeck.turnUp) turns its abilities on -/
 theorem up_functions (k pl i : Nat) (r : List Nat) (g : Game) (h : deck g k pl = i :: r) (o : GO)
     (hz : o.zone = .command) (hn : o.p.nontrad = true) (hi : o.p.id = i) :
-    GameTrig.hasAbil (turnUp k pl g) o = true := by
-  simp [GameTrig.hasAbil, GameTrig.cmdAbil, hz, hn]
+    Gm.hasAbil (CZDeck.turnUp k pl g) o = true := by
+  simp [Gm.hasAbil, Gm.cmdAbil, hz, hn]
 
 /-- 708.2a on the one pass: a face-down card (no rank-13 row, no 305.7 loss) has none of its triggered abilities -/
 theorem down_silent (g : Game) (o : GO) (k : Nat) (h : fdRow o.p.id ∈ g.down)
     (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
-    GameTrig.trigHas g o k = false := by
+    Gm.trigHas g o k = false := by
   have hd : g.down.any (·.1 == o.p.id) = true := List.any_eq_true.mpr ⟨_, h, by simp [fdRow]⟩
-  apply GameTrig.trigHas_none
-  have hv := GameTrig.abF3_pass g o ha hl
+  apply Gm.trigHas_none
+  have hv := Gm.abF3_pass g o ha hl
   simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
   rw [hv.1]; simp [downNow, hd]
 
@@ -174,13 +174,11 @@ theorem pd_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hk : R.s
   rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold SpecialLater.saRes
   rw [if_neg]; rw [hk]; simp only [planarDie, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true',
     List.isEmpty_iff, not_and]
-  intro _ h1 h2
+  intro h0 h1
   rcases hbad with hb | hb | hb
-  · rcases h1.1 with e | e <;> simp_all
-  · exact absurd h1.2.1 hb
-  · rcases h2 with e | e
-    · exact Bool.noConfusion e
-    · exact hb e
+  · rcases h0.2.1.1 with e | e <;> simp_all
+  · exact absurd h0.2.1.2 hb
+  · simp_all
 
 /-- THEOREM (116.2i, 116.3, 901.9): taken: the game is the roll's game (the loop then collects what it
 triggered and checks state-based actions, fcRound); no stack entry is made for the roll itself -/
@@ -216,7 +214,7 @@ theorem pd_chaos (pl : Nat) (g : Game) (h : g.dieO g.nRand 6 = pdChaos) (j : Nat
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
   refine ⟨j, chaosRow, by simpa [SAct.run, planarDie] using ht, (g.apl, i), ?_, rfl⟩
   have hv : hasType (planarDie.run pl g).view i SB.CT.plane = true := by simpa [SAct.run, planarDie, Game.view, hasType] using hp
-  simp only [chaosRow, if_pos rfl, List.mem_map, List.mem_filter]
+  simp only [chaosRow, if_pos rfl, ite_true, List.mem_map, List.mem_filter]
   refine ⟨i, ⟨?_, hv⟩, ?_⟩
   · simpa [SAct.run, planarDie, Game.view] using hi
   · simp [SAct.run, planarDie, Game.view]
@@ -245,7 +243,7 @@ theorem enc_fires (pl i : Nat) (g : Game) (j : Nat) (ht : g.gT[j]? = some encRow
     (⟨g.apl, (i, gtKey j g.apl i)⟩ : Waiting (Nat × Nat)) ∈ gtFires g (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) := by
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
   refine ⟨j, encRow, ht, (g.apl, i), ?_, rfl⟩
-  simp [encRow, hp, kPlanar, Game.view]
+  simp only [encRow, kPlanar]; rw [if_pos (by simp)]; simp only [List.drop, List.map, List.filter, List.mem_map]; refine ⟨i, ?_, rfl⟩; simp [show hasType g.view i SB.CT.phenomenon = true from hp]
 
 /-- THEOREM (701.32b, 314.5, 109.4f, 904.7, 109.2d, 314.7): setting scheme i in motion triggers its
 "when you set this scheme in motion" ability with i itself as "this scheme", controlled by its owner pl -/
