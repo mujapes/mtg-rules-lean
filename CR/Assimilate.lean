@@ -161,11 +161,12 @@ theorem cleanup_keeps_assim (typeOf borg t) (g : Game) (pre post : List _)
 /-- THEOREM: right after assimilate, both facts hold -/
 theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl = true)
     (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true)
-    (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = []) :
+    (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = [])
+    (hs : lsAllC ((assim typeOf borg src o.p.id pl).run g) = []) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
-  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl,
+  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl hs,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).1,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).2.1⟩
 

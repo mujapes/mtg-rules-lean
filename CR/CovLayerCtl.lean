@@ -8,7 +8,7 @@ rows: a row on o decides o's controller; of two rows the newer one is applied la
 static ability whose source has left the battlefield does nothing (604.2).
 -/
 namespace CR.CovLayerCtl
-open CR
+open CR CR.Gm
 
 /-- THEOREM (613.1b on the pass): one live store control row on o, no Game.ctleffs record on o: o's
 controller is the row's change applied to o's base controller -/
@@ -31,8 +31,9 @@ battlefield is not alive: it changes no controller -/
 theorem ctl_static_off_bf (g : Game) (obj md v ts st src need : Int) (rest : List Int) (r : LayerMap.Row Nat)
     (h : lsRowC g (obj :: 2 :: md :: v :: ts :: st :: 0 :: src :: need :: rest) = some r)
     (hb : lsOnBf g src.toNat = false) : r.alive = false ∧ ∀ m, r.g m = m := by
-  unfold lsRowC at h; split at h
-  · cases h; refine ⟨by simp [hb], fun m => ?_⟩; funext j; simp [LayerMap.Row.g, hb]
-  · cases h
+  simp only [lsRowC] at h
+  split at h
+  · injection h with h'; subst h'; exact ⟨by simp [hb], fun m => by funext j; simp [LayerMap.Row.g, hb]⟩
+  · simp at h
 
 end CR.CovLayerCtl

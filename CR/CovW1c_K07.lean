@@ -261,17 +261,21 @@ theorem modE_cleanup (t : Game → Nat) (a b : Game → Int) (g : Game) :
     dsOf (cleanupG ((modE t a b true).run g)) = dsOf (cleanupG g) ∧
     dsOf (cleanupG ((modE t a b false).run g)) = dsOf (cleanupG g) ++
       [{ obj := t g, eff := LayerStore.effOf 1 (a g) (b g) g.fresh (g.ext tag).length, dur := .forever }] := by
-  obtain ⟨he1, -, -, -⟩ := rowE_ext (mkRow 1 t a b true) g
-  obtain ⟨he2, -, -, -⟩ := rowE_ext (mkRow 1 t a b false) g
+  obtain ⟨he1, ho1, -, -⟩ := rowE_ext (mkRow 1 t a b true) g
+  obtain ⟨he2, ho2, -, -⟩ := rowE_ext (mkRow 1 t a b false) g
+  have hb1 : lsOnBf (cleanupG ((modE t a b true).run g)) = lsOnBf (cleanupG g) := by
+    funext i; simp only [lsOnBf, cleanupG]; unfold modE; rw [ho1]
+  have hb2 : lsOnBf (cleanupG ((modE t a b false).run g)) = lsOnBf (cleanupG g) := by
+    funext i; simp only [lsOnBf, cleanupG]; unfold modE; rw [ho2]
   constructor
-  · show ((cleanupG ((modE t a b true).run g)).ext tag).zipIdx.filterMap (decode (g.cleanups + 1)) = (g.ext tag).zipIdx.filterMap (decode (g.cleanups + 1))
+  · show ((cleanupG ((modE t a b true).run g)).ext tag).zipIdx.filterMap (decodeG (g.cleanups + 1) (lsOnBf (cleanupG ((modE t a b true).run g)))) = (g.ext tag).zipIdx.filterMap (decodeG (g.cleanups + 1) (lsOnBf (cleanupG g)))
     have : (cleanupG ((modE t a b true).run g)).ext tag = g.ext tag ++ [mkRow 1 t a b true g] := he1
-    rw [this, List.zipIdx_append, List.filterMap_append]
-    simp [List.zipIdx, decode, mkRow, liveRow]; omega
-  · show ((cleanupG ((modE t a b false).run g)).ext tag).zipIdx.filterMap (decode (g.cleanups + 1)) = (g.ext tag).zipIdx.filterMap (decode (g.cleanups + 1)) ++ _
+    rw [this, hb1, List.zipIdx_append, List.filterMap_append]
+    simp [List.zipIdx, decodeG, decode, mkRow, liveRow]; omega
+  · show ((cleanupG ((modE t a b false).run g)).ext tag).zipIdx.filterMap (decodeG (g.cleanups + 1) (lsOnBf (cleanupG ((modE t a b false).run g)))) = (g.ext tag).zipIdx.filterMap (decodeG (g.cleanups + 1) (lsOnBf (cleanupG g))) ++ _
     have : (cleanupG ((modE t a b false).run g)).ext tag = g.ext tag ++ [mkRow 1 t a b false g] := he2
-    rw [this, List.zipIdx_append, List.filterMap_append]
-    simp [List.zipIdx, decode, mkRow, liveRow]
+    rw [this, hb2, List.zipIdx_append, List.filterMap_append]
+    simp [List.zipIdx, decodeG, decode, mkRow, liveRow]
 
 
 /-- SCHEMA (701.10a): doubling creates a MODIFYING effect, not a setting one: the base power/toughness
