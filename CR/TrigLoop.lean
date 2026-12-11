@@ -67,30 +67,35 @@ theorem trigNew_length (abil fx once pre g evs) :
   TrigMulti.more_length _ _
 
 
-/-- 708.2a (R26, GAPS 315): a face-down permanent has no abilities: none of its triggered abilities
-is collected by the loop (the state the event looks in decides, 603.10) -/
-theorem facedown_no_abil (g : Game) (o : GO) (h : g.down.any (·.1 == o.p.id) = true) : hasAbil g o = false := by
-  simp [hasAbil, h]
+/-- 708.2a (R26, GAPS 315) on the one pass: a face-down object (no rank-13 row, no 305.7 loss) has no printed
+triggered ability instance, so none of them is collected by the loop (the state the event looks in decides) -/
+theorem facedown_no_abil (g : Game) (o : GO) (k : Nat) (h : g.down.any (·.1 == o.p.id) = true)
+    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    trigHas g o k = false := by
+  apply trigHas_none
+  have hv := abF3_pass g o ha hl
+  simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
+  rw [hv.1]; simp [downNow, h]
 
-/-- 708.2a on the loop's trigger list: every ability-index trigger of the event's objects comes
-from a face-up permanent (ward/cascade come from their own builders) -/
+/-- 113 / 708.2a on the loop's trigger list: every ability-index trigger of the event's objects is an ability
+instance the object HAS in the state the event looks in (trigHas: face up, not lost) -/
 theorem fires_faceup (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ (lookIn pre post e).objs.flatMap (fun o => if hasAbil (lookIn pre post e) o then
-      (List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none) else [])) :
-    ∃ o ∈ (lookIn pre post e).objs, (lookIn pre post e).down.any (·.1 == o.p.id) = false ∧ w.ctrl = o.p.ctrl := by
+      ((List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
+        | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+        | none => none)) ++ grantFires (lookIn pre post e) o e else [])) :
+    ∃ o ∈ (lookIn pre post e).objs, (∃ k, trigHas (lookIn pre post e) o k = true ∧ w = ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩) ∨
+      w ∈ grantFires (lookIn pre post e) o e := by
   obtain ⟨o, ho, hw⟩ := List.mem_flatMap.mp hw
-  by_cases hd : (lookIn pre post e).down.any (·.1 == o.p.id) = true
-  · rw [facedown_no_abil _ o hd] at hw; simp at hw
-  · refine ⟨o, ho, by simpa only [Bool.not_eq_true] using hd, ?_⟩
-    split at hw
+  split at hw
+  · rcases List.mem_append.mp hw with hw | hw
     · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
       split at hk
       · split at hk
-        · cases hk; rfl
+        · rename_i hc; cases hk; exact ⟨o, ho, Or.inl ⟨k, (by rw [Bool.and_eq_true] at hc; exact hc.1), rfl⟩⟩
         · cases hk
       · cases hk
-    · simp at hw
+    · exact ⟨o, ho, Or.inr hw⟩
+  · simp at hw
 
 end CR.TrigLoop

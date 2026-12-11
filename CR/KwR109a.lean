@@ -78,7 +78,7 @@ theorem gain_redundant (g : Game) (o : GO) (ts b : Nat) (d : DDur)
       kwEffsOf g o ++ [(gainKE o.p.id ts b d g.cleanups).e] := by
     simp only [kwEffsOf, List.filter_append, List.map_append]
     simp only [KE.alive, liveObjs] at hal ⊢
-    simp only [gainKE] at hal ⊢; simp [List.filter, hal]
+    simp only [gainKE] at hal ⊢; simp [List.filter, hal, kwN]
   rw [kw6_old _ o (by exact hs), kw6_old g o hs, hk, ← List.append_assoc]
   unfold chars; rw [order_snoc _ _ hlast, List.foldl_append]
   simp only [List.foldl_cons, List.foldl_nil, gainKE]
@@ -102,7 +102,7 @@ def gainPE (t ts : Nat) (v : Nat × Nat) (d : DDur) : EffI :=
 /-- the new instance is appended to o's parameterised keywords now (latest layer-6 effect) -/
 theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } (gainPKE o.p.id ts v d g.cleanups) = true)
-    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts v d g.cleanups).pEff = true) (hP : lsAllP g = []) :
+    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts v d g.cleanups).pEff = true) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) :
     kwP6 ((gainPE o.p.id ts v d).run g) o = kwP6 g o ++ [v] := by
   simp only [gainPE, EffI.run]
   have hk : kwPEffsOf { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } o =
@@ -110,7 +110,7 @@ theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
     simp only [kwPEffsOf, List.filter_append, List.map_append]
     simp only [KE.alive, liveObjs] at hal ⊢
     simp only [gainPKE] at hal ⊢; simp [List.filter, hal]
-  rw [kwP6_eq ({ g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] }) o hP, kwP6_eq g o hP]; rw [hk]
+  rw [kwP6_eq ({ g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] }) o hP hX hT, kwP6_eq g o hP hX hT]; rw [hk]
   have hb : kwpBase { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } o = kwpBase g o := rfl
   rw [hb]; unfold chars; rw [order_snoc _ _ hlast, List.foldl_append]
   simp [KE.pEff, gainPKE]
@@ -120,8 +120,8 @@ theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
 theorem shroud_redundant (g : Game) (o : GO) (ts q : Nat) (d : DDur)
     (hs : CR.GameValidStack.hasShroud g o = true)
     (hal : KE.alive { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups] } (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups) = true)
-    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups).pEff = true) (hP : lsAllP g = []) :
+    (hlast : ∀ e ∈ kwPEffsOf g o, before e (gainPKE o.p.id ts (SB.Flag.shroud, q) d g.cleanups).pEff = true) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) :
     CR.GameValidStack.hasShroud ((gainPE o.p.id ts (SB.Flag.shroud, q) d).run g) o = CR.GameValidStack.hasShroud g o := by
   unfold CR.GameValidStack.hasShroud at hs ⊢
-  rw [gainP_kwP6 g o ts _ d hal hlast hP, List.any_append, hs]; simp
+  rw [gainP_kwP6 g o ts _ d hal hlast hP hX hT, List.any_append, hs]; simp
 end CR.KwR109a

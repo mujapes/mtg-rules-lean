@@ -28,7 +28,7 @@ theorem pay_zero (m : Mana) : pay m { colored := {}, generic := 0 } = some m := 
 (plus triggered mana) to the controller's pool, in one move -/
 theorem tap_for_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) :
     (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) := by
@@ -42,7 +42,7 @@ theorem tap_for_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : 
 (R.mtrig) is in the pool after the very move that tapped it; nothing went on the stack or waits -/
 theorem tapped_trig_same_move (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true)
     (hl : pl < c.pools.length) :
     (Move.apply R (.mana pl src k paying) c).pools.getD pl {} =
       (c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a)) ∧
@@ -58,7 +58,7 @@ payment is asked of them (paying), even without priority: either way the mana is
 neither: nothing happens -/
 theorem mana_when_paying (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) ∧
     (c.ps.holder ≠ pl → paying = false → Move.apply R (.mana pl src k paying) c = c) := by
@@ -69,7 +69,7 @@ theorem mana_when_paying (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (
 resolves at once: the pool grows, the stack and the priority holder stay -/
 theorem mana_act_exceptions (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
@@ -82,7 +82,7 @@ theorem mana_act_exceptions (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool
 no stack, the pool keeps its contents -/
 theorem mana_zero_still_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (ht : (a.tapC && !tapOK o) = false)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false)
     (h0 : a.out.add (R.mtrig c.ps.s.g o a) = {}) :
     (Move.apply R (.mana pl src k paying) c).pools = c.pools.set pl (c.pools.getD pl {}) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack := by
@@ -157,11 +157,11 @@ untapped land with "{T}: add {G}", holds priority, pool {G}{G}) -/
 
 def wLand : GO := { zone := .battlefield, p := { id := 7, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 1 } }
 def wCS : CS := { ps := { s := { g := { objs := [wLand], pls := [] } }, active := 0, holder := 0, passes := 0 }, pools := [{ g := 2 }] }
-def wR (R0 : Rules) : Rules := { R0 with mab := fun _ => [{ tapC := true, out := { g := 1 } }], mabG := fun _ l => l }
+def wR (R0 : Rules) : Rules := { R0 with mab := fun _ => [{ tapC := true, out := { g := 1 } }] }
 
 example (R0 : Rules) : ∃ o a, findBf wCS.ps.s.g 7 = some o ∧ o.p.ctrl = 0 ∧
-    ((wR R0).mabG o (abNow (wR R0).mab wCS.ps.s.g o.p))[0]? = some a ∧ a.tapC = true ∧ tapOK o = true ∧ 0 < wCS.pools.length :=
-  ⟨wLand, { tapC := true, out := { g := 1 } }, rfl, rfl, by simp only [wR]; rw [Gm.abNow_plain _ _ _ (by rfl) (by unfold abRows; rw [show (wCS.ps.s.g.ext lsTag).filterMap (abRowI wCS.ps.s.g wLand.p.id) = [] from rfl]; simp)]; rfl, rfl, by decide, by decide⟩
+    (abNow (wR R0).mab wCS.ps.s.g o.p)[0]? = some a ∧ a.tapC = true ∧ tapOK o = true ∧ 0 < wCS.pools.length :=
+  ⟨wLand, { tapC := true, out := { g := 1 } }, rfl, rfl, by simp only [wR]; rw [Gm.abNow_l1 _ _ _ (by rfl) (by rfl) (fun t ht => absurd ht (by rw [show rowsT wCS.ps.s.g = [] from rfl]; simp))]; rfl, rfl, by decide, by decide⟩
 
 example : findCast wCS.ps.s.g 0 7 = none ∧ payS wCS 0 { colored := { u := 1 }, generic := 0 } = none := by
   refine ⟨?_, by decide⟩; simp [findCast, findHand, wCS, wLand, findFree, freeFor, findLast, lastFor, findGyc, gycFor]

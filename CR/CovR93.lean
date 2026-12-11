@@ -73,7 +73,7 @@ theorem main_phase_move (R : Rules) (P : CPerm) (s : FC) (c : CS) (pl i : Nat) (
 the loyalty symbol (Ab.loy): apart from a printed per-turn limit (602.5b), the once-per-turn rule of
 loyalty abilities (606.3) applies iff the symbol is there -/
 theorem loyalty_iff_symbol (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
-    (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
+    (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (abNow R.ab s.cc.c.ps.s.g o.p)[k]? = some ab)
     (hp : ab.perTurn = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = (ab.loy.isSome && loyUsed R s o src) := by
   simp only [actBlocked, hf, ha, hp, Bool.false_or, hs, Bool.or_false, hw, Bool.not_true]
@@ -81,7 +81,7 @@ theorem loyalty_iff_symbol (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat)
 /-- 606.2: an ability without the loyalty symbol is not a loyalty ability: activating loyalty
 abilities of the same permanent this turn never limits it -/
 theorem no_symbol_not_loyalty (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
-    (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
+    (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (abNow R.ab s.cc.c.ps.s.g o.p)[k]? = some ab)
     (hp : ab.perTurn = none) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = false := by
   rw [loyalty_iff_symbol R s pl src k cs o ab hf ha hp hs hw, hl]; rfl
@@ -89,14 +89,14 @@ theorem no_symbol_not_loyalty (R : Rules) (s : FC) (pl src k : Nat) (cs : List N
 /-- 606.2: activating an ability without the loyalty symbol is not activating a loyalty ability: it
 does not count toward 606.3 -/
 theorem no_symbol_not_counted (R : Rules) (s : FC) (o : GO) (src k : Nat) (ab : Ab)
-    (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab) (hl : ab.loy = none) :
+    (ha : (abNow R.ab s.cc.c.ps.s.g o.p)[k]? = some ab) (hl : ab.loy = none) :
     loyUsed R { s with acts := (src, k) :: s.acts } o src = loyUsed R s o src := by
   simp [loyUsed, List.any_cons, ha, hl]
 
 /-- 606.2: one activation of an ability WITH the symbol is a loyalty activation: afterwards the
 permanent's loyalty abilities count as used this turn -/
 theorem symbol_counted (R : Rules) (s : FC) (o : GO) (src k : Nat) (ab : Ab)
-    (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab) (hl : ab.loy.isSome = true) :
+    (ha : (abNow R.ab s.cc.c.ps.s.g o.p)[k]? = some ab) (hl : ab.loy.isSome = true) :
     loyUsed R { s with acts := (src, k) :: s.acts } o src = true := by
   simp [loyUsed, List.any_cons, ha, hl]
 

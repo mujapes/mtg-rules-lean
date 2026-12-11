@@ -29,9 +29,9 @@ theorem r57_blocker (s : FC) (a d : Nat)
 
 /-- REFINEMENT 2: for abilities whose effects lie in one layer (where literal 613.6/613.8 never
 conflict), the locked rule the loop uses equals the literal per-sublayer rule -/
-theorem r2_lock (base sab ds) (h : CR.PTRefine.SingleLayer sab) :
+theorem r2_lock (base sab ds) (h : CR.PTRefine.SingleLayer sab) (hw : CR.PTRefine.PTBlindW sab) :
     CR.PTLock.ptK base sab ds = CR.PTLayered.ptL base sab ds :=
-  CR.PTRefine.ptK_eq_ptL base sab ds h
+  CR.PTRefine.ptK_eq_ptL base sab ds h hw
 
 /-- REFINEMENT 1 (partial): with no static abilities (no dependency can exist) the
 dependency-ordered rule equals the timestamp-ordered locked rule -/

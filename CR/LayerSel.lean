@@ -8,34 +8,35 @@ tb and is controlled by cn (cn < 0: anyone), read from the object's current reco
 the loop wrote. "All creatures are black", "creatures you control have flying", "gain control of all artifacts".
 -/
 namespace CR.LayerSel
-open CR CR.Gm
+open CR CR.Gm CR.UNow
 
-/-- THEOREM (611.3c, 613.1): a colour / keyword store row on "every object" with selector (tb, cn) hits exactly
-the battlefield objects with all type bits tb, controlled by cn, whose current value has its `need` bits -/
-theorem rowN_hits (g : Game) (rk : Nat) (L : Layer) (obj md v ts st cda src need tb cn : Int) (rest : List Int)
-    (r : LayerMap.Row Nat) (h : lsRowN g rk L (obj :: rk :: md :: v :: ts :: st :: cda :: src :: need :: tb :: cn :: rest) = some r)
-    (ho : obj < 0) (m : LayerMap.M Nat) (j : Nat) :
-    r.hits m j = ((g.objs.any fun x => x.p.id == j && x.zone == .battlefield &&
-      (x.p.ctype &&& tb.toNat) == tb.toNat && (decide (cn < 0) || x.p.ctrl == cn.toNat)) &&
-      ((m j &&& need.toNat) == need.toNat)) := by
-  simp only [lsRowN] at h
+/-- THEOREM (611.3c, 613.1, on the one pass): a colour / keyword store row on "every object" with selector (tb, cn)
+hits exactly the objects whose CURRENT value in the pass (the result of the earlier layers of the same pass) is on
+the battlefield, has all type bits tb, is controlled by cn (cn < 0: anyone) and has the row's `need` bits -/
+theorem rowN_hits (g : Game) (rk : Int) (L : Layer) (get : CV → Nat) (put : CV → Nat → CV)
+    (obj md v ts st cda src need tb cn : Int) (rest : List Int)
+    (r : URow) (h : uN g rk L get put (obj :: rk :: md :: v :: ts :: st :: cda :: src :: need :: tb :: cn :: rest) = some r)
+    (ho : obj < 0) (m : LayerMap.M CV) (j : Nat) :
+    r.hits m j = ((m j).bf && ((m j).ty.ctype &&& tb.toNat) == tb.toNat && (decide (cn < 0) || (m j).ctrl == cn.toNat) &&
+      (get (m j) &&& need.toNat) == need.toNat) := by
+  simp only [uN] at h
   split at h
   · injection h with h; subst h
-    simp [LayerMap.Row.hits, lsSel, Int.not_le.2 ho]
+    simp [URow.hits, selU, Int.not_le.2 ho]
   · cases h
 
-/-- THEOREM (611.3c, 613.1b): a control store row on "every object" with selector (tb, cn) hits exactly the
-battlefield objects with all type bits tb, controlled by cn, whose current controller is `need` (need < 0: any) -/
+/-- THEOREM (611.3c, 613.1b, on the one pass): a control store row on "every object" with selector (tb, cn) hits
+exactly the objects whose current value in the pass is on the battlefield, has all type bits tb, is controlled by
+cn, and whose current controller is `need` (need < 0: any) -/
 theorem rowC_hits (g : Game) (obj md v ts st cda src need tb cn : Int) (rest : List Int)
-    (r : LayerMap.Row Nat) (h : lsRowC g (obj :: 2 :: md :: v :: ts :: st :: cda :: src :: need :: tb :: cn :: rest) = some r)
-    (ho : obj < 0) (m : LayerMap.M Nat) (j : Nat) :
-    r.hits m j = ((g.objs.any fun x => x.p.id == j && x.zone == .battlefield &&
-      (x.p.ctype &&& tb.toNat) == tb.toNat && (decide (cn < 0) || x.p.ctrl == cn.toNat)) &&
-      (decide (need < 0) || m j == need.toNat)) := by
-  simp only [lsRowC] at h
+    (r : URow) (h : uC g (obj :: 2 :: md :: v :: ts :: st :: cda :: src :: need :: tb :: cn :: rest) = some r)
+    (ho : obj < 0) (m : LayerMap.M CV) (j : Nat) :
+    r.hits m j = ((m j).bf && ((m j).ty.ctype &&& tb.toNat) == tb.toNat && (decide (cn < 0) || (m j).ctrl == cn.toNat) &&
+      (decide (need < 0) || (m j).ctrl == need.toNat)) := by
+  simp only [uC] at h
   split at h
   · injection h with h; subst h
-    simp [LayerMap.Row.hits, lsSel, Int.not_le.2 ho]
+    simp [URow.hits, selU, Int.not_le.2 ho]
   · cases h
 
 /-- 613.7 sort: own effects (all at key 0) then one store row -/
@@ -63,39 +64,9 @@ theorem order_one {χ : Type} (P : List (CEff χ)) (e : CEff χ)
       have h := hPQ _ hm1
       simp at hy; subst hy; simp [List.zipIdxLE, h]
 
-/-- THEOREM (613.1e with 611.3c, in the loop, no guard): one non-CDA colour store row with no colour condition
-(`need` = 0, e.g. "all creatures [you control] are black"): s's colour = its own colour effects (Game.ceffs, in
-order) over its layer-1 colour, then the row, which hits s iff s is a battlefield object of the selector's types
-and controller (rowN_hits) -/
-theorem col_one_row (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r]) (hc : r.cda = false)
-    (hn : ∀ c, r.need c = true) :
-    colNow g s = r.g (((colEffs g s).map (LayerMap.lift s.id)).foldl (fun c e => e.f c) (CovLayerMap.colBase g s)) s.id := by
-  have hl : r.layer = .color := CovLayerMap.lsAll_layer g 5 .color r (by rw [hr]; simp)
-  have hpre : ∀ e ∈ colEffs g s, e.layer = .color ∧ e.ts = 0 ∧ e.ap = 0 ∧ e.pos = 0 := by
-    intro e he; unfold colEffs at he; obtain ⟨x, _, rfl⟩ := List.mem_map.1 he; exact ⟨rfl, rfl, rfl, rfl⟩
-  unfold colNow; rw [hr]
-  rw [PassIndep.pass_indep _ _ _ _ _ .color (fun e he => (hpre e he).1)
-    (fun x hx => by simp at hx; subst hx; exact hl)
-    (fun x hx => by simp at hx; subst hx; exact hc)
-    (fun m e o => by
-      unfold LayerMap.depR
-      cases hk : LayerMap.rowOf [r] e with
-      | none => rfl
-      | some x =>
-        have hm : x = r := by
-          unfold LayerMap.rowOf at hk; split at hk
-          · have := List.mem_of_getElem? hk; simpa using this
-          · cases hk
-        subst hm; simp [LayerMap.Row.hits, hn])]
-  have hP : ∀ e ∈ (colEffs g s).map (LayerMap.lift s.id), e.layer = .color ∧ e.ts = 0 ∧ e.ap = 0 ∧ e.pos = 0 := by
-    intro e he; obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he; exact hpre x hx
-  rw [show LayerMap.ces [r] = [LayerMap.Row.ce 0 r] from rfl]
-  rw [order_one _ _ (fun p hp q hq => by
-      obtain ⟨h1, h2, h3, h4⟩ := hP p hp; obtain ⟨k1, k2, k3, k4⟩ := hP q hq
-      simp [before, h1, h2, h3, h4, k1, k2, k3, k4])
-    (fun p hp => by
-      obtain ⟨h1, h2, h3, h4⟩ := hP p hp
-      simp [before, LayerMap.Row.ce, LayerMap.rowKey, h1, h2, h3, h4, hl]
-      cases r.res <;> simp <;> omega)]
-  rw [List.foldl_append]; rfl
+/-- THEOREM (613.1e with 611.3c, on the one pass): one colour store row and no own effects: s's colour is the
+row applied to the pass's start (the row hits s iff its selector holds of s's current value, rowN_hits) -/
+theorem col_one_row (g : Game) (s : SB.Perm) (r : URow) (hr : uRows g = [r]) (he : uOwn g (goOf g s) = []) :
+    colNow g s = (r.g (uBase g.tbase g (goOf g s)) s.id).col := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_one]
 end CR.LayerSel

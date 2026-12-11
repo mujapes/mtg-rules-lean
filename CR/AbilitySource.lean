@@ -28,19 +28,26 @@ theorem act_source (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : activ
 as its source and that object's controller (on the board the event is looked at) as its controller -/
 theorem trig_source (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ (lookIn pre post e).objs.flatMap (fun o => if hasAbil (lookIn pre post e) o then
-      (List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
-        | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none) else [])) :
+      ((List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
+        | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+        | none => none)) ++ grantFires (lookIn pre post e) o e else [])) :
     ∃ o ∈ (lookIn pre post e).objs, w.ab.1 = o.p.id ∧ w.ctrl = o.p.ctrl := by
   obtain ⟨o, ho, hw⟩ := List.mem_flatMap.mp hw
   refine ⟨o, ho, ?_⟩
   split at hw
-  · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
-    split at hk
-    · split at hk
-      · cases hk; exact ⟨rfl, rfl⟩
+  · rcases List.mem_append.mp hw with hw | hw
+    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+      split at hk
+      · split at hk
+        · cases hk; exact ⟨rfl, rfl⟩
+        · cases hk
       · cases hk
-    · cases hk
+    · unfold grantFires at hw; obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp hw
+      split at hx
+      · split at hx
+        · cases hx; exact ⟨rfl, rfl⟩
+        · cases hx
+      · cases hx
   · simp at hw
 
 /-- THEOREM (113.7a): an SBA round (destroying sources included) leaves every ability on the stack where it is -/

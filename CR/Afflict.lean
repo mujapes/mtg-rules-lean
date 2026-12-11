@@ -47,8 +47,7 @@ theorem blocked_event (old new : List (Nat × Nat)) (b a : Nat) (h : (b, a) ∈ 
 theorem collected (abil : GO → List GPat) (pre post : Game) (o : GO) (k b : Nat)
     (old new : List (Nat × Nat)) (ho : o ∈ post.objs) (hb : onBf o = true)
     (hk : (abil o)[k]? = some pat) (h : (b, o.p.id) ∈ new)
-    (fresh : ∀ p ∈ old, p.2 ≠ o.p.id) (hfd : post.down.any (·.1 == o.p.id) = false)
-    (hla : lostAll post o.p.id = false) :
+    (fresh : ∀ p ∈ old, p.2 ≠ o.p.id) (hth : trigHas post o k = true) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil pre post (blockEvs old new) := by
   obtain ⟨hlt, _⟩ := List.getElem?_eq_some_iff.mp hk
   apply List.mem_flatMap.mpr
@@ -57,8 +56,8 @@ theorem collected (abil : GO → List GPat) (pre post : Game) (o : GO) (k b : Na
   apply List.mem_append_left
   apply List.mem_flatMap.mpr
   refine ⟨o, ho, ?_⟩
-  simp only [hasAbil, hb, hfd, hla, Bool.not_false, Bool.and_true, ite_true]
-  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, triggers_self]⟩
+  simp only [hasAbil, hb, Bool.true_or, ite_true]
+  exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, triggers_self, hth]⟩)
 
 /-- 702.130a: the instruction is life loss for the relevant seat. -/
 theorem loses_life (seats : Nat) (combat : CC) (g : Game) (src n pl : Nat)

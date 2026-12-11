@@ -205,30 +205,13 @@ theorem abStep_mem {β : Type} (tab : Nat → List β) (l : List (Nat × Nat × 
   · simp at hx
   · exact h x (List.mem_filter.1 hx).1
 
-/-- every ability an object has now is some card's ability (core item 3: instances come from the card table) -/
-theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (a : β) (h : a ∈ abNow tab g s) :
-    ∃ n, a ∈ tab n := by
-  unfold abNow abInst at h
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 h
-  refine ⟨x.1, ?_⟩
-  have hb : ∀ y ∈ abBase tab g s, y.2.2 ∈ tab y.1 := by
-    intro y hy; unfold abBase at hy; split at hy
-    · simp at hy
-    · obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hy
-      have := List.mem_zipIdx' hz; rw [this.2]; exact List.getElem_mem _
-  have key : ∀ (rs : List (Nat × Nat × Nat × Nat)) (l : List (Nat × Nat × β)), (∀ y ∈ l, y.2.2 ∈ tab y.1) →
-      ∀ y ∈ rs.foldl (abStep tab) l, y.2.2 ∈ tab y.1 := by
-    intro rs; induction rs with
-    | nil => intro l hl; exact hl
-    | cons e rs ih => intro l hl; exact ih _ (abStep_mem tab l e hl)
-  exact key _ _ hb x hx
 
 theorem insts_mem (sab : Nat → List Sab) (E : Game) (a : Inst) (h : a ∈ insts sab E) :
     a.src ∈ E.objs ∧ ∃ n, a.s ∈ sab n := by
   have := number_mem 0 _ a h
   simp only [List.mem_flatMap, List.mem_map, List.mem_filter, Prod.mk.injEq] at this
   obtain ⟨src, ⟨hs, _⟩, s, hsab, e1, e2⟩ := this
-  subst e1; subst e2; exact ⟨hs, abNow_mem _ _ _ _ hsab⟩
+  subst e1; subst e2; exact ⟨hs, Gm.abNow_mem _ _ _ _ hsab⟩
 
 
 /-- THEOREM (113.3 + 613.1f + 708.2a, layer 7 on the loop): a source that has no static abilities NOW (lost all of

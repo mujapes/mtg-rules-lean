@@ -507,7 +507,7 @@ theorem upC_ok (c : CS) (i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
 /-- 606.3 (R26, GAPS 322): a loyalty ability of permanent src was already activated this turn
 (any of its loyalty abilities: once per turn per permanent) -/
 def loyUsed (R : Rules) (s : FC) (o : GO) (src : Nat) : Bool :=
-  s.acts.any fun e => e.1 == src && ((R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[e.2]?.any fun a => a.loy.isSome)
+  s.acts.any fun e => e.1 == src && ((abNow R.ab s.cc.c.ps.s.g o.p)[e.2]?.any fun a => a.loy.isSome)
 
 /-! ## W2 (cast pipeline): split second, the cost/mode coupling gate, type-derived timing -/
 
@@ -570,7 +570,7 @@ while a spell with split second is on the stack, no spell is cast and no non-man
 def actBlocked (R : Rules) (s : FC) : Move → Bool
   | .act _ src k _ =>
     (match findBf s.cc.c.ps.s.g src with
-    | some o => match (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? with
+    | some o => match (abNow R.ab s.cc.c.ps.s.g o.p)[k]? with
       | some ab => (match ab.perTurn with
         | some n => decide (n ≤ (s.acts.filter (· == (src, k))).length)
         | none => false) || (ab.loy.isSome && loyUsed R s o src)

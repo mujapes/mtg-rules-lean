@@ -28,7 +28,7 @@ theorem fm_nil {α β : Type} (l : List α) : l.flatMap (fun _ => ([] : List β)
 
 theorem stageK_nil (ds : List DEff) (E : Game) (L : Layer) (rs) (r : GO → Int × Int) (o : GO) :
     stageK (fun _ => []) ds E L rs r o = chars (r o) (on ds L o.p.id) := by
-  simp [stageK, effsK, lockedEffs, cdaZ, on, fm_nil, List.filter_filter, Bool.and_comm]
+  simp [stageK, effsK, lockedEffs, cdaZ, on, fm_nil, List.filter_filter, Bool.and_comm, abNow_nil]
 
 /-- with no static P/T abilities the staged rule is: 7a, 7b, 7c then counters, 7d, each a fold -/
 def layered (base : Nat → Int × Int) (ds : List DEff) (o : GO) : Int × Int :=

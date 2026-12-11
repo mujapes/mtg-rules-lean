@@ -15,18 +15,18 @@ Legality here = "a battlefield object with that id exists" (more conditions, e.g
 namespace CR.Gm
 open CR
 
-structure TS where
+structure TgS where
   c  : CS
   tg : List (Nat × Nat) := []      -- (stack object id, target id)
 
 def castT (cost : Nat → Cost) (sorc : Nat → Bool) (legalT : Game → Nat → Bool) (m : Bool)
-    (t : TS) (pl i tgt : Nat) : TS :=
+    (t : TgS) (pl i tgt : Nat) : TgS :=
   if !legalT t.c.ps.s.g tgt then t else
   let c' := cast cost sorc m t.c pl i
   if c'.ps.s.stack.length = t.c.ps.s.stack.length then t   -- cast did not happen
   else { c := c', tg := (t.c.ps.s.g.fresh, tgt) :: t.tg }
 
-def tgtOf (t : TS) (sid : Nat) : Option Nat := (t.tg.find? (·.1 == sid)).map (·.2)
+def tgtOf (t : TgS) (sid : Nat) : Option Nat := (t.tg.find? (·.1 == sid)).map (·.2)
 
 /-- resolve a spell's effect with its recorded target, or fizzle (608.2b). -/
 def resolveT (perm : Nat → Bool) (legalT : Game → Nat → Bool) (text : Nat → Nat → List Prim)
@@ -42,7 +42,7 @@ def resolveT (perm : Nat → Bool) (legalT : Game → Nat → Bool) (text : Nat 
 /-! ## Theorems (all states) -/
 
 /-- 601.2c/727: an illegal target choice changes nothing. -/
-theorem castT_illegal (cost sorc legalT m) (t : TS) (pl i tgt : Nat) (h : legalT t.c.ps.s.g tgt = false) :
+theorem castT_illegal (cost sorc legalT m) (t : TgS) (pl i tgt : Nat) (h : legalT t.c.ps.s.g tgt = false) :
     castT cost sorc legalT m t pl i tgt = t := by
   unfold castT; simp [h]
 

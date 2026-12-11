@@ -12,32 +12,50 @@ open CR CR.Gm
 
 variable {β : Type}
 
-/-- THEOREM (707.2 + 113): an object that is not face down and has no ability rows has exactly the abilities of
-its layer-1 name: a copy has the abilities of what it copies -/
-theorem abNow_l1 (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : g.down.any (·.1 == s.id) = false)
-    (hr : abRows g s.id = []) : abNow tab g s = tab (l1 g s).name := by
-  unfold abNow abInst; rw [hr, List.foldl_nil]; unfold abBase; rw [hd]
-  simp [List.map_map, Function.comp_def, List.zipIdx_map_fst]
+/-- a rank-13 row of the one pass: object i, timestamp ts, mode md (0 gain, 1 lose all, 2 lose one), instance (nm, k) -/
+def abRowU (i ts md nm k : Nat) : UNow.URow :=
+  ⟨.ability, (i : Int), ts, false, false, fun _ => true, fun _ => false, UNow.abF md nm k⟩
 
-/-- THEOREM (708.2a): a face-down object with no ability rows has no abilities from its card -/
-theorem abNow_down (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : g.down.any (·.1 == s.id) = true)
-    (hr : abRows g s.id = []) : abNow tab g s = [] := by
-  unfold abNow abInst; rw [hr, List.foldl_nil]; unfold abBase; rw [hd]; rfl
+theorem uA_row (g : Game) (i ts md nm k : Nat) (st : Int) (hl : lsLive g st = true) (rest : List Int) :
+    UNow.uA g ((i : Int) :: abRk :: (md : Int) :: (nm : Int) :: (ts : Int) :: st :: (k : Int) :: rest) = some (abRowU i ts md nm k) := by
+  simp [UNow.uA, hl, abRowU]
 
-/-- THEOREM (113.3, 613.1f): after the newest "loses all abilities" row, the object has exactly the abilities
-granted by the rows after it (in timestamp order); its printed abilities and earlier grants are gone -/
-theorem abNow_lose_all (tab : Nat → List β) (g : Game) (s : SB.Perm) (pre post : List (Nat × Nat × Nat × Nat))
-    (ts nm k : Nat) (hr : abRows g s.id = pre ++ (ts, 1, nm, k) :: post) :
-    abNow tab g s = (post.foldl (abStep tab) []).map (·.2.2) := by
-  unfold abNow abInst; rw [hr, abInst_lose]
+/-- the pass with only rank-13 rows on s and no own effects: the value at s -/
+theorem uNow_ab2 (g : Game) (s : SB.Perm) (a b : UNow.URow) (hr : UNow.uRows g = [a, b])
+    (he : UNow.uOwn g (goOf g s) = []) (hl : a.layer = b.layer) (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts < b.ts)
+    (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) (hal : ∀ m, a.alive m = true) (hbl : ∀ m, b.alive m = true) :
+    UNow.uNow g.tbase g (goOf g s) = b.g (a.g (UNow.uBase g.tbase g (goOf g s))) := by
+  rw [UNow.uNow_store _ _ _ he, hr]
+  exact UNow.uPass_ts_order _ _ a b hl ha hb hts hta htb (fun m => by rw [hal, hal]) (fun m => by rw [hbl, hbl])
 
-/-- THEOREM (613.1f, 113.2c): an object with one grant row of ability k of card nm (and not face down) has its
-layer-1 abilities followed by the granted one -/
-theorem abNow_grant (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : g.down.any (·.1 == s.id) = false)
-    (ts nm k : Nat) (a : β) (hr : abRows g s.id = [(ts, 0, nm, k)]) (ha : (tab nm)[k]? = some a) :
+/-- THEOREM (113.3 + 613.7 in layer 6, on the one pass): an object not face down with a grant row (older) and a
+"loses all abilities" row (newer) on it, nothing else: it has NO abilities (its printed ones and the grant gone) -/
+theorem abNow_grant_then_lose (tab : Nat → List β) (g : Game) (s : SB.Perm) (t1 t2 nm k nm' k' : Nat)
+    (hr : UNow.uRows g = [abRowU s.id t1 0 nm k, abRowU s.id t2 1 nm' k']) (he : UNow.uOwn g (goOf g s) = [])
+    (hts : t1 < t2) : abNow tab g s = [] := by
+  unfold abNow
+  rw [uNow_ab2 g s _ _ hr he rfl rfl rfl hts (by simp [abRowU]) (by simp [abRowU]) (fun _ => rfl) (fun _ => rfl)]
+  simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF, UNow.abOf]
+
+/-- THEOREM (113.3 + 613.7 in layer 6, on the one pass): "loses all abilities" (older) then a grant of instance
+(nm, k) (newer), nothing else: the object has exactly the granted ability -/
+theorem abNow_lose_then_grant (tab : Nat → List β) (g : Game) (s : SB.Perm) (t1 t2 nm k nm' k' : Nat) (a : β)
+    (hr : UNow.uRows g = [abRowU s.id t1 1 nm' k', abRowU s.id t2 0 nm k]) (he : UNow.uOwn g (goOf g s) = [])
+    (hts : t1 < t2) (ha : (tab nm)[k]? = some a) : abNow tab g s = [a] := by
+  unfold abNow
+  rw [uNow_ab2 g s _ _ hr he rfl rfl rfl hts (by simp [abRowU]) (by simp [abRowU]) (fun _ => rfl) (fun _ => rfl)]
+  simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF, UNow.abOf, ha]
+
+/-- THEOREM (613.1f, 113.2c, on the one pass): an object not face down with one grant row of ability k of card nm
+(nothing else) has its layer-1 abilities followed by the granted one -/
+theorem abNow_grant (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = false)
+    (ts nm k : Nat) (a : β) (hr : UNow.uRows g = [abRowU s.id ts 0 nm k]) (he : UNow.uOwn g (goOf g s) = [])
+    (ha : (tab nm)[k]? = some a) :
     abNow tab g s = tab (l1 g s).name ++ [a] := by
-  unfold abNow abInst; rw [hr]; unfold abBase; rw [hd]
-  simp [abStep, ha, List.map_map, Function.comp_def, List.zipIdx_map_fst]
+  unfold abNow; rw [UNow.uNow_store _ _ _ he, hr, UNow.uPass_one]
+  simp only [UNow.URow.g, abRowU, UNow.URow.hits, UNow.uBase, goOf_p]
+  simp [UNow.abF, UNow.abOf, UNow.cvOf, goOf_p, hd, ha, List.map_map, Function.comp_def, List.zipIdx_map_fst,
+    List.filter_eq_self.2 (fun _ _ => rfl)]
 
 /-- THEOREM (613.1f, 113): an object losing instance (nm, k) keeps every other instance -/
 theorem abStep_lose_one (tab : Nat → List β) (l : List (Nat × Nat × β)) (ts nm k : Nat) :
@@ -53,9 +71,28 @@ def abRow (t : Game → Nat) (md : Nat) (nm k : Nat) (eot : Bool) (g : Game) : L
 def abE (t : Game → Nat) (md nm k : Nat) (eot : Bool) : GameValid.EffI := LayerStoreAll.rowE (abRow t md nm k eot)
 
 
-/-- THEOREM (113.3, 603.2, on the loop's trigger collection GameTrig.fires): an object with a live "loses all
-abilities" row has no functioning abilities: none of its card's triggered abilities triggers -/
-theorem lost_no_trig (g : Game) (o : GO) (h : lostAll g o.p.id = true) : hasAbil g o = false := by
-  simp [hasAbil, h]
+/-- THEOREM (113.3, 603.2, on the loop's trigger collection GameTrig.fires, triggers by instance): an object whose
+one-pass value carries a "loses all abilities" row (here: the only row, no own effects) has none of its card's
+triggered abilities: trigHas is false for every index, so fires emits none of them -/
+theorem lost_no_trig (g : Game) (o : GO) (ts nm k j : Nat) (hr : UNow.uRows g = [abRowU o.p.id ts 1 nm k])
+    (he : UNow.uOwn g o = []) : trigHas g o j = false := by
+  apply trigHas_none
+  rw [UNow.uNow_store _ _ _ he, hr, UNow.uPass_one]
+  simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF]
+
+/-- a grant row alone on o (no own effects): the granted instance is in o's one-pass value -/
+theorem grant_abG (g : Game) (o : GO) (ts nm k : Nat) (hr : UNow.uRows g = [abRowU o.p.id ts 0 nm k])
+    (he : UNow.uOwn g o = []) : (nm, k) ∈ (UNow.uNow g.tbase g o o.p.id).abG := by
+  rw [UNow.uNow_store _ _ _ he, hr, UNow.uPass_one]
+  simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF]
+
+/-- THEOREM (113 / 613.1f / 603.2 on the loop's trigger collection): a TRIGGERED ability granted by a rank-13 row
+(instance k of card nm, pattern (Game.trgT nm)[k]) triggers on a matching event, with the instance's key -/
+theorem granted_trigger_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
+    (ho : o ∈ (lookIn pre post e).objs) (hb : hasAbil (lookIn pre post e) o = true) (ts nm k : Nat) (p : GPat)
+    (hr : UNow.uRows (lookIn pre post e) = [abRowU o.p.id ts 0 nm k]) (he : UNow.uOwn (lookIn pre post e) o = [])
+    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
+    (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e :=
+  granted_fires abil pre post e o ho hb nm k p (grant_abG _ o ts nm k hr he) hp hm
 
 end CR.AbilInst

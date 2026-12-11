@@ -24,7 +24,7 @@ theorem mTrig_tap (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).ta
 /-- THEOREM (605.3b, 605.4a): the pool holds the ability's mana plus the triggered mana right away -/
 theorem mana_trig_pool (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (R.mabG o (abNow R.mab c.ps.s.g o.p))[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) := by
   show (activateMana _ paying c pl src k).pools = _
@@ -45,7 +45,7 @@ theorem mana_trig_board (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) :
 theorem mana_trig_no_stack (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) :
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.pend = c.ps.s.pend := by
-  have := ManaAbilityLoop.mana_window (fun o => (R.mabG o (abNow R.mab c.ps.s.g o.p)).map (mTrig R c.ps.s.g o)) paying c pl src k
+  have := ManaAbilityLoop.mana_window (fun o => (abNow R.mab c.ps.s.g o.p).map (mTrig R c.ps.s.g o)) paying c pl src k
   exact ⟨this.1, this.2.1⟩
 
 end CR.ManaTrigLoop

@@ -17,11 +17,11 @@ open CR CR.Gm
 the command zone whose triggered ability matches an event triggers it, controlled by its controller -/
 theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ (lookIn pre post e).objs) (hz : o.zone = .command) (hc : o.emblem = true ∨ o.p.nontrad = true)
-    (hfd : (lookIn pre post e).down.any (·.1 == o.p.id) = false) (hla : lostAll (lookIn pre post e) o.p.id = false)
+    (hth : trigHas (lookIn pre post e) o k = true)
     (hk : (abil o)[k]? = some p) (hp : p o e = true) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ fires abil pre post e := by
   have hh : hasAbil (lookIn pre post e) o = true := by
-    rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc, hfd, hla]
+    rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc]
   unfold fires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   rw [if_pos hh]
@@ -29,13 +29,13 @@ theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : G
     rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hk; cases hk
-  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hkl, by simp [hk, hp]⟩
+  exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hkl, by simp [hk, hp, hth]⟩)
 
 /-- THEOREM (114.4 on the emblem the loop's effect makes): an emblem object (Gm.emblemO) has
-functioning abilities in the command zone unless it is face down -/
-theorem emblem_has_abil (g : Game) (pl id : Nat) (hfd : g.down.any (·.1 == id) = false) (hla : lostAll g id = false) :
+functioning abilities in the command zone (whether each one is still there: trigHas) -/
+theorem emblem_has_abil (g : Game) (pl id : Nat) :
     hasAbil g (emblemO pl id) = true := by
-  simp [hasAbil, cmdAbil, emblemO, emblemP, hfd, hla]
+  simp [hasAbil, cmdAbil, emblemO, emblemP]
 
 /-- THEOREM (113.6p by omission, 113.6): an object in the command zone that is neither an emblem nor a
 nontraditional card (a commander) has no functioning triggered abilities there -/
@@ -43,8 +43,14 @@ theorem cmd_other_silent (g : Game) (o : GO) (hz : o.zone = .command) (he : o.em
     (hn : o.p.nontrad = false) : hasAbil g o = false := by
   simp [hasAbil, cmdAbil, onBf, hz, he, hn]
 
-/-- THEOREM (708.2a kept): a face-down object never has functioning abilities, in any zone -/
-theorem down_silent (g : Game) (o : GO) (h : g.down.any (·.1 == o.p.id) = true) : hasAbil g o = false := by
-  simp [hasAbil, h]
+/-- THEOREM (708.2a kept, on the one pass): a face-down object (no rank-13 row, no 305.7 loss) has none of its
+triggered abilities, in any zone -/
+theorem down_silent (g : Game) (o : GO) (k : Nat) (h : g.down.any (·.1 == o.p.id) = true)
+    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    trigHas g o k = false := by
+  apply trigHas_none
+  have hv := abF3_pass g o ha hl
+  simp only [abF3, UNow.cvOf, Prod.mk.injEq] at hv
+  rw [hv.1]; simp [downNow, h]
 
 end CR.CmdTrigR107

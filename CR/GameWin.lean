@@ -50,11 +50,6 @@ theorem ptCre_idem (g : Game) : setPT ptCre (setPT ptCre g) = setPT ptCre g := b
 
 /-! ## 613.1d layer 4: type-changing effects (types, creature bit, subtypes; 205.3d clean) -/
 
-structure TyV where
-  ctype : Nat
-  cre : Bool
-  subs : List Nat
-
 def updT (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) (o : GO) : GO :=
   let q : Perm := { o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs }
   { o with p := SubtypeType.clean typeOf q }
@@ -273,10 +268,10 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
     (ho : o ∈ s.g.objs) (hb : onBf o = true) (hd : dies (bfView s.g) o.p = true)
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
-    (hdz : dieZ o = .graveyard) (hfd : s.g.down.any (·.1 == o.p.id) = false)
-    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) (hla : lostAll s.g o.p.id = false) :
+    (hdz : dieZ o = .graveyard) (hth : trigHas s.g o k = true)
+    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by
-  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hfd hla hrg
+  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hth hrg
   have happ : applies s.g = true := by
     unfold applies SB.applies; simp only [Bool.or_eq_true]
     refine Or.inl (Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩))))

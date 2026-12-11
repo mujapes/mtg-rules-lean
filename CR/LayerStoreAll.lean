@@ -1,4 +1,5 @@
 import CR.LayerStore
+import CR.UNow
 /-!
 # Effects that write the general layer store (Game.lsTag = 69) and what the loop's readers see
 Rows `[id, rank, mode, value, timestamp, end]` (Game.lean, THE LAYER STORE): rank 5 colour, 6 keyword
@@ -76,34 +77,49 @@ theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) 
   simp only [sched, takeBest, bt, ite_true]
   rfl
 
-/-- 611.2c/611.2e + 613.1e on the loop's reader: a colour row written for object t applies to it at the
-very next read: with no other colour effect on it, its colour is the row's (set / add / remove) applied
-to its printed colour -/
-theorem colE_applies (t : Game → Nat) (md v : Int) (g : Game) (s : SB.Perm) (hi : s.id = t g)
-    (hc : ∀ e ∈ g.ceffs, e.1 ≠ s.id) (hr : lsAll g 5 .color = []) :
-    colNow ((colE t md v false).run g) s = lsBits md v.toNat (l1 ((colE t md v false).run g) s).color := by
-  unfold colNow colE
-  have e5 := lsAll_rowE 5 5 rfl .color t md v g
-  rw [e5, hr, List.nil_append]
-  have h0 : colEffs ((rowE (mkRow 5 t md v false)).run g) s = [] := by
-    unfold colEffs; rw [List.map_eq_nil_iff, List.filter_eq_nil_iff]
-    intro e he; have := hc e he; simpa [rowE_run, Ext.put] using this
-  rw [h0, LayerMap.pass_one]; simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, hi]
+/-- the store row a fixed-target bit effect of rank 5 / 6 writes, as a row of the one pass -/
+def uRowN (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) (get : UNow.CV → Nat) (put : UNow.CV → Nat → UNow.CV) : UNow.URow :=
+  ⟨L, ((t g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, fun c => put c (lsBits md v.toNat (get c))⟩
 
-/-- 113.10c on the loop's reader (layer 6): an object with no other layer-6 effect, given an ability
-bit by one row and losing it by a later row, does not have it; the reverse order gives it -/
+theorem uRows_colE (t : Game → Nat) (md v : Int) (g : Game) (hg : g.ext lsTag = []) :
+    UNow.uRows ((colE t md v false).run g) = [uRowN .color t md v g (fun c : UNow.CV => c.col) fun c v => { c with col := v }] := by
+  simp [UNow.uRows, rowsT, colE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA,
+    lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
+
+/-- 611.2c/611.2e + 613.1e on the loop's reader (the one pass): a colour row written for object t applies to it
+at the very next read: with no other store row and no own effects, its colour is the row's (set / add / remove)
+applied to its layer-1 colour -/
+theorem colE_applies (t : Game → Nat) (md v : Int) (g : Game) (s : SB.Perm) (hi : s.id = t g)
+    (hg : g.ext lsTag = []) (ho : UNow.uOwn ((colE t md v false).run g) (goOf ((colE t md v false).run g) s) = []) :
+    colNow ((colE t md v false).run g) s = lsBits md v.toNat (l1 ((colE t md v false).run g) s).color := by
+  unfold colNow; rw [UNow.uNow_store _ _ _ ho, uRows_colE t md v g hg, UNow.uPass_one]
+  simp [UNow.URow.g, UNow.URow.hits, uRowN, hi, UNow.uBase, UNow.cvOf, goOf_p]
+
+theorem uRows_kwE2 (t : Game → Nat) (v : Int) (g : Game) (hg : g.ext lsTag = []) :
+    UNow.uRows ((kwE t 2 v false).run ((kwE t 1 v false).run g)) =
+      [uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }),
+       uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v })] := by
+  simp [UNow.uRows, rowsT, kwE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA,
+    lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
+
+/-- 113.10c on the loop's reader (layer 6 of the one pass): an object with no other store row and no own
+effects, given an ability bit by one row and losing it by a later row, does not have it; the reverse order
+gives it -/
 theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p.id = t g)
-    (hi2 : o.p.id = t ((kwE t 1 v false).run g))
-    (hd : desEff o = []) (hk : kwEffsOf ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o = [])
-    (hr : lsAll g 6 .ability = []) :
+    (hi2 : o.p.id = t ((kwE t 1 v false).run g)) (hg : g.ext lsTag = [])
+    (ho : UNow.uOwn ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o = []) :
     kw6 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o =
       lsBits 2 v.toNat (lsBits 1 v.toNat (l1 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o.p).kw) := by
-  rw [kw6_eq, hd, hk]; unfold kwE
-  have e2 := lsAll_rowE 6 6 rfl .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g); have e1 := lsAll_rowE 6 6 rfl .ability t 1 v g
-  rw [e2, e1, hr]; simp only [List.nil_append, List.singleton_append]
-  rw [fixed_two _ _ _ (rowN .ability t 1 v g) (rowN .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g)) rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN]) rfl]
-  have hi3 : o.p.id = t ((rowE (mkRow 6 t 1 v false)).run g) := hi2
-  simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, ← hi, ← hi3]
+  rw [kw6_eq, UNow.uNow_store _ _ _ ho, uRows_kwE2 t v g hg]
+  rw [UNow.uPass_fixed_two _ _ (uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
+    (uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
+    rfl rfl rfl ?_ rfl ?_ ?_ ?_ ?_]
+  simp [UNow.URow.g, UNow.URow.hits, uRowN, ← hi, ← hi2, UNow.uBase, UNow.cvOf]
+  · simp [uRowN, kwE, rowE_run, Ext.put]
+  · simp [uRowN]
+  · simp [uRowN]
+  · intro _; rfl
+  · intro _; rfl
 
 /-- 613.10 + 702.16 on the loop's reader: a player-protection row on a player with no other
 player-stage rows gives that player protection from every source with the quality -/

@@ -45,7 +45,7 @@ theorem prot_only_damage (prot col pick rs src) (g : Game) (q : Prim) (h : ∀ t
   | _ => rfl
 
 /-- 702.16b: a spell from such a source can't target it — the cast is refused (601.2c). -/
-theorem prot_target (prot col src legalT cost sorc m) (t : TS) (pl i tgt : Nat)
+theorem prot_target (prot col src legalT cost sorc m) (t : TgS) (pl i tgt : Nat)
     (h : shields prot col tgt src = true) :
     castT cost sorc (legalTP prot col src legalT) m t pl i tgt = t :=
   castT_illegal cost sorc _ m t pl i tgt (by simp [legalTP, h])
@@ -71,11 +71,11 @@ structure TK where
 def legalTK (k : TK) (caster : Nat) (legalT : Game → Nat → Bool) (g : Game) (t : Nat) : Bool :=
   legalT g t && !k.shroud t && (!k.hexproof t || k.ctrl t == caster)
 
-theorem shroud_target (k : TK) (caster legalT cost sorc m) (s : TS) (pl i tgt : Nat) (h : k.shroud tgt = true) :
+theorem shroud_target (k : TK) (caster legalT cost sorc m) (s : TgS) (pl i tgt : Nat) (h : k.shroud tgt = true) :
     castT cost sorc (legalTK k caster legalT) m s pl i tgt = s :=
   castT_illegal cost sorc _ m s pl i tgt (by simp [legalTK, h])
 
-theorem hexproof_target (k : TK) (caster legalT cost sorc m) (s : TS) (pl i tgt : Nat)
+theorem hexproof_target (k : TK) (caster legalT cost sorc m) (s : TgS) (pl i tgt : Nat)
     (h : k.hexproof tgt = true) (ho : k.ctrl tgt ≠ caster) :
     castT cost sorc (legalTK k caster legalT) m s pl i tgt = s :=
   castT_illegal cost sorc _ m s pl i tgt (by simp [legalTK, h, ho])
@@ -102,24 +102,24 @@ theorem ward_keeps_others (stack sid) :
 
 /-! ## 115.10 becomes-target event, and ward's trigger condition (702.21a) -/
 
-def addEv (t : TS) (e : Event) : TS :=
+def addEv (t : TgS) (e : Event) : TgS :=
   { t with c := { t.c with ps := { t.c.ps with s := { t.c.ps.s with g :=
     { t.c.ps.s.g with evs := t.c.ps.s.g.evs ++ [e] } } } } }
 
 /-- casting with a target; a cast that happened emits "stack object targets tgt" (115.10). -/
 def castTE (cost : Nat → Cost) (sorc : Nat → Bool) (legalT : Game → Nat → Bool) (m : Bool)
-    (t : TS) (pl i tgt : Nat) : TS :=
+    (t : TgS) (pl i tgt : Nat) : TgS :=
   let t' := castT cost sorc legalT m t pl i tgt
   if t'.tg.length = t.tg.length then t' else addEv t' (.target t.c.ps.s.g.fresh tgt pl 0)
 
 /-- every cast that happened leaves a target event naming the caster -/
-theorem castTE_event (cost sorc legalT m) (t : TS) (pl i tgt : Nat)
+theorem castTE_event (cost sorc legalT m) (t : TgS) (pl i tgt : Nat)
     (h : (castT cost sorc legalT m t pl i tgt).tg.length ≠ t.tg.length) :
     Event.target t.c.ps.s.g.fresh tgt pl 0 ∈ (castTE cost sorc legalT m t pl i tgt).c.ps.s.g.evs := by
   simp [castTE, h, addEv]
 
 /-- a refused cast emits nothing -/
-theorem castTE_refused (cost sorc legalT m) (t : TS) (pl i tgt : Nat)
+theorem castTE_refused (cost sorc legalT m) (t : TgS) (pl i tgt : Nat)
     (h : (castT cost sorc legalT m t pl i tgt).tg.length = t.tg.length) :
     castTE cost sorc legalT m t pl i tgt = castT cost sorc legalT m t pl i tgt := by
   simp [castTE, h]

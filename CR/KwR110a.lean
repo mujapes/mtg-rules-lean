@@ -39,16 +39,17 @@ theorem done_new (body : EffI) (tag : Nat) (args : Game → List Int) (g : Game)
 
 /-- a non-zone extension event does not look back: triggers read the post-resolution game -/
 theorem fires_ext (abil : GO → List GPat) (pre post : Game) (o : GO) (ho : o ∈ post.objs)
-    (ha : hasAbil post o = true) (k : Nat) (p : GPat) (hp : (abil o)[k]? = some p) (tag : Nat) (a : List Int)
+    (ha : hasAbil post o = true) (k : Nat) (p : GPat) (hp : (abil o)[k]? = some p) (hth : trigHas post o k = true)
+    (tag : Nat) (a : List Int)
     (hm : p o (.ext tag a) = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post (.ext tag a) := by
   unfold fires; apply List.mem_append_left
   have hl : lookIn pre post (.ext tag a) = post := by simp [lookIn, looksBack]
   rw [hl]; apply List.mem_flatMap.mpr; refine ⟨o, ho, ?_⟩
-  rw [if_pos ha]; apply List.mem_filterMap.mpr
+  rw [if_pos ha]; apply List.mem_append_left; apply List.mem_filterMap.mpr
   have hk : k < (abil o).length := by
     rcases (List.getElem?_eq_some_iff.mp hp) with ⟨h, _⟩; exact h
-  exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm]⟩
+  exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm, hth]⟩
 
 /-- THEOREM (603.2 on the loop): every triggered ability matching X's completion event, of a
 permanent with abilities after the resolution, is among the abilities collected from the events
@@ -56,12 +57,13 @@ since the resolution began, whatever the body did -/
 theorem done_fires (abil : GO → List GPat) (pre : Game) (body : EffI) (tag : Nat) (args : Game → List Int)
     (g : Game) (n : Nat) (hn : n ≤ (body.run g).evs.length) (o : GO)
     (ho : o ∈ ((doneE body tag args).run g).objs) (ha : hasAbil ((doneE body tag args).run g) o = true)
-    (k : Nat) (p : GPat) (hp : (abil o)[k]? = some p) (hm : p o (.ext tag (args (body.run g))) = true) :
+    (k : Nat) (p : GPat) (hp : (abil o)[k]? = some p) (hth : trigHas ((doneE body tag args).run g) o k = true)
+    (hm : p o (.ext tag (args (body.run g))) = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈
       collect abil pre ((doneE body tag args).run g) (((doneE body tag args).run g).evs.drop n) := by
   rw [done_new body tag args g n hn]; unfold collect
   rw [List.flatMap_append]; apply List.mem_append_right
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  exact fires_ext abil pre _ o ho ha k p hp tag _ hm
+  exact fires_ext abil pre _ o ho ha k p hp hth tag _ hm
 
 end CR.KwR110a

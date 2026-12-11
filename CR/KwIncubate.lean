@@ -140,13 +140,14 @@ object counter), with no layer-6 effects on it, has exactly one ward instance an
 whatever the card's printed ward costs; so GameTrig.wardFires asks {2} for it -/
 theorem cloak_ward (g : Game) (t : Nat) (o : GO) (hm : g.fresh < ((EffI.move t .battlefield).run g).fresh)
     (h : downOf ((EffI.move t .battlefield).run g) g.fresh = none) (hid : o.p.id = g.fresh)
-    (hk : kwPEffsOf ((cloakE t).run g) o = []) (hP : lsAllP ((cloakE t).run g) = []) :
+    (hk : kwPEffsOf ((cloakE t).run g) o = []) (hP : lsAllP ((cloakE t).run g) = []) (hX : (((cloakE t).run g).ext lsTag).filterMap (UNow.uX ((cloakE t).run g)) = [])
+    (hT : ((cloakE t).run g).txt.filter (·.1 == o.p.id) = []) :
     wardCosts ((cloakE t).run g) o = [2] := by
   have e : (cloakE t).run g = turnDownK ((EffI.move t .battlefield).run g) g.fresh profCloak cloakKps := by
     unfold cloakE; exact downOntoK_moved g t _ _ hm
   have r := turnDownK_reads _ g.fresh profCloak cloakKps h
   have hd : downNow ((cloakE t).run g) o.p.id = true := by rw [e, hid]; exact r.2.1
-  unfold wardCosts; rw [kwP6_down _ o hd hk hP, hid, e, r.2.2]; rfl
+  unfold wardCosts; rw [kwP6_down _ o hd hk hP hX hT, hid, e, r.2.2]; rfl
 
 /-- 701.40e/701.58e: several cards, one at a time, in the listed order -/
 def manyE (f : Nat → EffI) (ts : List Nat) : EffI := ts.foldr (fun t e => .seq (f t) e) (.prims 0 [])
