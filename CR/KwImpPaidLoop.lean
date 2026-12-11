@@ -13,7 +13,7 @@ open CR CR.SB CR.GameValid CR.GameValidStack CR.Gm CR.KwEntHook
 
 /-- the hub step: rows [t] of ext 20 become [new id] when the spell t resolves to the battlefield -/
 theorem rk_mem (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
     [Int.ofNat g.fresh] ∈ (moveStackObj g t .battlefield).ext 20 := by
   simp only [moveStackObj, hf, ↓reduceIte, rkX, List.mem_map]; exact ⟨_, hp, by simp⟩
 
@@ -25,7 +25,7 @@ theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t 
 
 /-- THEOREM (702.176a on the loop): impending paid at cast (row [t]) => the permanent the loop creates is impPaid -/
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧
       x.p = newP g o ∧ impPaid (moveStackObj g t .battlefield) x = true := by
   obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
