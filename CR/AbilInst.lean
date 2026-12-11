@@ -52,4 +52,10 @@ def abRow (t : Game → Nat) (md : Nat) (nm k : Nat) (eot : Bool) (g : Game) : L
 
 def abE (t : Game → Nat) (md nm k : Nat) (eot : Bool) : GameValid.EffI := LayerStoreAll.rowE (abRow t md nm k eot)
 
+
+/-- THEOREM (113.3, 603.2, on the loop's trigger collection GameTrig.fires): an object with a live "loses all
+abilities" row has no functioning abilities: none of its card's triggered abilities triggers -/
+theorem lost_no_trig (g : Game) (o : GO) (h : lostAll g o.p.id = true) : hasAbil g o = false := by
+  simp [hasAbil, h]
+
 end CR.AbilInst

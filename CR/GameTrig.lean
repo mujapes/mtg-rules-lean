@@ -81,10 +81,15 @@ def tabFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) := ktFires g e
 phenomenon, vanguard, scheme and conspiracy cards function in the command zone (a commander card there
 has no functioning abilities: neither flag) -/
 def cmdAbil (o : GO) : Bool := o.zone == .command && (o.emblem || o.p.nontrad)
+/-- 113.3 + 613.1f (core item 3, 12-11 late): a live rank-13 "loses all abilities" row is on object i
+(Game.abRows); it then has none of its card's triggered abilities (granting a triggered ability is not
+modelled: the trigger key indexes the card's own list) -/
+def lostAll (g : Game) (i : Nat) : Bool := (abRows g i).any (·.2.1 == 1)
 
 /-- 708.2a (R26, GAPS 315): a face-down permanent has no abilities (its printed triggered abilities
-don't trigger; Game.down is the face-down record, read in the state the event looks in) -/
-def hasAbil (g : Game) (o : GO) : Bool := (onBf o || cmdAbil o) && !(g.down.any (·.1 == o.p.id))
+don't trigger; Game.down is the face-down record, read in the state the event looks in); 113.3: nor does one
+that lost all abilities -/
+def hasAbil (g : Game) (o : GO) : Bool := (onBf o || cmdAbil o) && !(g.down.any (·.1 == o.p.id)) && !lostAll g o.p.id
 
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
@@ -125,6 +130,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard)   -- not replaced (614.6): a replaced death is no dies event
     (hfd : g.down.any (·.1 == o.p.id) = false)   -- 708.2a: face up
+    (hla : lostAll g o.p.id = false)   -- 113.3: has not lost all abilities
     (hrg : o.rgn = []) :   -- W1b: no regeneration shield (701.19a would replace the death)
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
@@ -139,7 +145,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [hasAbil, hb, Bool.true_or, ite_true, hfd, Bool.not_false, Bool.and_true, if_true]
+  simp only [hasAbil, hb, Bool.true_or, ite_true, hfd, hla, Bool.not_false, Bool.and_true, if_true]
   refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩
   simp [hk, hp n]
 
