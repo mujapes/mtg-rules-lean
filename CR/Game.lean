@@ -612,6 +612,57 @@ def erG (g : Game) : Game := { g with objs := g.objs.map (fun o => { o with p :=
 source's printed values as modified by copy effects and face-down status, never the source's other effects) -/
 def l1k (g : Game) (o : GO) : Perm := l1 (erG g) (erP o.p)
 
+/-! ## ABILITY INSTANCES (core item 3, 12-11 late: 113.1-113.3, 602, 605, 613.1f layer 6, 707.2, 708.2)
+An object's activated / mana abilities are a list of INSTANCES `(source card name, index in its text, ability)`:
+- base: the abilities of its LAYER-1 name (`l1`: a copy has its source's copiable abilities, 707.2), none while
+  face down (708.2a);
+- then the store's rank-13 rows on it (`[obj, 13, md, nm, ts, end, k]`), in timestamp order (613.7, layer 6):
+  md 0 = gains ability k of card nm (granted instance), 1 = loses all abilities, 2 = loses that instance.
+The loop's activation / mana / loyalty lookups read `abNow`, not the printed record's name. -/
+def abRk : Int := 13
+
+/-- the live rank-13 rows on object i as (timestamp, mode, card name, index) -/
+def abRowI (g : Game) (i : Nat) : List Int → Option (Nat × Nat × Nat × Nat)
+  | obj :: r :: md :: nm :: ts :: st :: k :: _ =>
+    if r == abRk && lsLive g st && obj == (i : Int) then some (ts.toNat, md.toNat, nm.toNat, k.toNat) else none
+  | _ => none
+
+def abRows (g : Game) (i : Nat) : List (Nat × Nat × Nat × Nat) :=
+  ((g.ext lsTag).filterMap (abRowI g i)).mergeSort (fun a b => decide (a.1 ≤ b.1))
+
+def abStep {β : Type} (tab : Nat → List β) (l : List (Nat × Nat × β)) (e : Nat × Nat × Nat × Nat) : List (Nat × Nat × β) :=
+  match e.2.1 with
+  | 0 => match (tab e.2.2.1)[e.2.2.2]? with
+    | some a => l ++ [(e.2.2.1, e.2.2.2, a)]
+    | none => l
+  | 1 => []
+  | _ => l.filter fun x => !(x.1 == e.2.2.1 && x.2.1 == e.2.2.2)
+
+/-- the printed instances: those of the layer-1 name, none face down -/
+def abBase {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List (Nat × Nat × β) :=
+  if g.down.any (·.1 == s.id) then [] else
+    let nm := (l1 g s).name; (tab nm).zipIdx.map fun x => (nm, x.2, x.1)
+
+def abInst {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List (Nat × Nat × β) :=
+  (abRows g s.id).foldl (abStep tab) (abBase tab g s)
+
+/-- the abilities object s has NOW (card table `tab` by name: Rules.ab, Rules.mab, ...) -/
+def abNow {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) : List β := (abInst tab g s).map (·.2.2)
+
+/-- BRIDGE: no copy row on s, not face down, no rank-13 row on it: its printed abilities -/
+theorem abNow_plain {β : Type} (tab : Nat → List β) (g : Game) (s : Perm) (h1 : l1Hit g s.id = false)
+    (hr : abRows g s.id = []) : abNow tab g s = tab s.name := by
+  have hd : g.down.any (·.1 == s.id) = false := by
+    unfold l1Hit at h1; simp only [Bool.or_eq_false_iff] at h1; exact h1.2
+  unfold abNow abInst; rw [hr, List.foldl_nil]; unfold abBase; rw [hd, l1_plain g s h1]
+  simp [List.map_map, Function.comp_def, List.zipIdx_map_fst]
+
+/-- THEOREM (113.3 + 613.1f): after a newest "loses all abilities" row, an object has only the abilities granted
+later -/
+theorem abInst_lose {β : Type} (tab : Nat → List β) (l : List (Nat × Nat × β)) (pre post : List (Nat × Nat × Nat × Nat))
+    (ts nm k : Nat) : (pre ++ (ts, 1, nm, k) :: post).foldl (abStep tab) l = post.foldl (abStep tab) [] := by
+  rw [List.foldl_append, List.foldl_cons]; rfl
+
 theorem l1Hit_congr (g g' : Game) (ho : g'.objs.map (·.p.id) = g.objs.map (·.p.id)) (he : g'.ext lsTag = g.ext lsTag)
     (hc : g'.cleanups = g.cleanups) (hd : g'.down = g.down) (i : Nat) : l1Hit g' i = l1Hit g i := by
   have ht : (lsAllK g').map (·.tgt) = (lsAllK g).map (·.tgt) := by

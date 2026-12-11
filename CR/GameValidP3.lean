@@ -486,8 +486,8 @@ theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : 
 
 def Move.apply (R : Rules) : Move → CS → CS
   | .cast pl i, c => if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
-  | .act pl src k cs, c => activate (fun o => R.abG o (R.ab o.p.name)) R.main c pl src k cs
-  | .mana pl src k paying, c => activateMana (fun o => (R.mabG o (R.mab o.p.name)).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
+  | .act pl src k cs, c => activate (fun o => R.abG o (abNow R.ab c.ps.s.g o.p)) R.main c pl src k cs
+  | .mana pl src k paying, c => activateMana (fun o => (R.mabG o (abNow R.mab c.ps.s.g o.p)).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
 theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :
