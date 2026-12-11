@@ -906,3 +906,4 @@ CR/CopyCopiable
 CR/CopyLoop
 CR/FaceDownL1
 CR/Canon
+CR/PassIndep

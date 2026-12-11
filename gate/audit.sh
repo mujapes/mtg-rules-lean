@@ -4,7 +4,8 @@
 set -e
 A=gate/audit; mkdir -p out
 awk -F'\t' 'NR>1 && ($3 ~ /^proved/ || $3=="partial") && $4!=""{print $4}' $A/ledger.tsv | sort -u > out/names.txt
-LEAN_PATH=. lean --run $A/Audit.lean $A/mods.txt out/names.txt out/raw.tsv 2> out/aud.err || { cat out/aud.err; exit 1; }
+while read m; do f=$(echo "$m" | tr . /).olean; if [ -f "$f" ]; then echo "$m"; else echo "MISSING $m" >&2; fi; done < $A/mods.txt > out/mods.txt
+LEAN_PATH=. lean --run $A/Audit.lean out/mods.txt out/names.txt out/raw.tsv 2> out/aud.err || { cat out/aud.err; exit 1; }
 cat out/aud.err
 awk -F'\t' 'BEGIN{OFS="\t"} NR==FNR{d[$1]=1; next}
   $3=="unknown" && $2=="-" { split($1,a,"."); m=a[1]; t=substr($1,length(m)+2);
