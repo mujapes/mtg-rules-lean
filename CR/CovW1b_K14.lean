@@ -106,12 +106,12 @@ abilities (keyword bits) of each component; its status (damage, counters, timest
 theorem merge_top (t x : Nat) (g : Game) (o c : GO) (ho : o ∈ g.objs) (hot : o.p.id = t) (hob : onBf o = true)
     (hc : g.objs.find? (fun c => c.p.id == x && c.zone == .phased) = some c) :
     ∃ y ∈ ((mergeStep t x true).run g).objs, y.p.id = t ∧ y.p.name = c.p.name ∧ y.p.ctype = c.p.ctype ∧
-      y.p.kw = (c.p.kw ||| o.p.kw) ||| (if o.p.kw.testBit SB.Flag.sick then 2 ^ SB.Flag.sick else 0) ∧
+      y.p.kw = kwWear (c.p.kw ||| o.p.kw) o.p.kw ∧
       y.p.damage = o.p.damage ∧ y.p.ts = o.p.ts := by
   refine ⟨mergeH t x true g o, List.mem_map_of_mem ho, ?_⟩
   simp only [mergeH, hot, hob, beq_self_eq_true, Bool.and_self, if_true, hc]
   refine ⟨by simp [wear, hot], by simp [wear], by simp [wear], ?_, by simp [wear], by simp [wear]⟩
-  simp only [wear]; split <;> simp_all
+  simp [wear]
 
 /-- 731.2 (under): merged under, the permanent keeps its own characteristics -/
 theorem merge_under (t x : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hot : o.p.id = t) (hob : onBf o = true) :

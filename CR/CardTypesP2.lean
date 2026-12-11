@@ -108,8 +108,8 @@ theorem entO_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObj p) : 
   · unfold nrmP; split
     · have hs : p.kw.testBit SB.Flag.sick = true := n
       refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, q⟩   -- R96: the normal set on the new object keeps its status
-      show ((if p.kw.testBit SB.Flag.sick then _ ||| 2 ^ SB.Flag.sick else _) : Nat).testBit SB.Flag.sick = true
-      rw [if_pos hs]; simp [SB.Flag.sick, Nat.testBit_or]
+      show (kwWear _ p.kw).testBit SB.Flag.sick = true
+      rw [kwWear_testBit, if_pos (by decide : statM.testBit SB.Flag.sick = true)]; exact hs
     · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
 
 /-- R54: the resolving-spell entry hook keeps the NewObjE form (it changes only tapped/loyalty/ctrs) -/
