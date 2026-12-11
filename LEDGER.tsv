@@ -26,7 +26,7 @@ rule	class	status	theorem	needs	note
 101.4a	behaviour	open	CovW3_K01.chooseAll_run	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3 open: face-down choices from hidden zones (101.4a): choices are ids read from Game.picks; no "chosen face down / clearly indicated" record
 101.4b	behaviour	proved	CovW3_K01.first_choice	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3: each player's choice key encodes the earlier choices (hkey), so it may depend on them; chooseAll asks in order
 101.4c	behaviour	proved	CovW3_K01.chooseAll_run	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3: a player's several choices are consecutive entries of the order, made one after another
-101.4d	behaviour	open	CovW3_K01.chooseAll_run	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3 open: restarting APNAP order when a later choice creates choices for earlier players: chooseAll takes a fixed order list; a restart needs the order computed from the choices made (not written) | W3 open: APNAP restart when a later choice creates choices for earlier players: CovW3_K01.chooseAll takes the order as a fixed list; a restart needs the order recomputed from the choices made (a choice-dependent order function)
+101.4d	behaviour	open	CovW3_K01.chooseAll_run	S101-TheMagicGoldenRules	SWEEP: needs a choice-dependent APNAP order: CovW3_K01.chooseAll takes the order as a fixed list of players; restarting APNAP when a later choice creates choices for earlier players needs the remaining order computed from the choices already made (Game.picks) inside the EffI.choose sequence
 101.4e	behaviour	proved	CovW3_K01.apOrder_spec	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3: APNAP order from the starting (active) player, every seat once
 102.1	behaviour	proved	ExtraTurnLoop.next_normal		
 102.2	behaviour	open		S102-Players	
@@ -76,7 +76,7 @@ rule	class	status	theorem	needs	note
 104.3c	behaviour	proved	ConsistGame2.draws_agree		
 104.3d	behaviour	proved	TeamR105.poison_ten_loses	R101 (c) same content as 704.5c; needs poison SBA theorem	R101 (c) same content as 704.5c; needs poison SBA theorem
 104.3e	behaviour	proved	EffWinLose.lose_lost		
-104.3f	behaviour	partial	BaseContradictions.variantB_L011		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+104.3f	behaviour	proved	CovSweep_Misc.win_and_lose_loses		SWEEP: proved on the machine (CovSweep_Misc.win_and_lose_loses)
 104.3g	behaviour	proved	TeamR104.team_over_flag	B2	
 104.3h	behaviour	open		S104-EndingtheGame	cited only in module header EffWinLose
 104.3i	behaviour	proved	TeamR106.run_emperor_lost	B2	
@@ -111,10 +111,10 @@ rule	class	status	theorem	needs	note
 106.4a	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.4b	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.5	behaviour	proved	ManaCast.addMana_undefined		
-106.6	behaviour	partial	ManaAdd.rider_keeps_type		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W2 open: mana riders/restrictions: Mana is counts per type; no per-mana restriction or rider data in the pool
-106.6a	behaviour	partial	ManaAdd.rider_on_all		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1 open: mana-increasing replacements: mana production has no replacement step (W6)
+106.6	behaviour	partial	ManaAdd.rider_keeps_type		SWEEP: needs per-mana riders/restrictions: Casting.Mana (pool) is counts per type only and GameActivate.MAb.out is a Mana; no restriction/rider/delayed-trigger data travels with produced mana
+106.6a	behaviour	partial	ManaAdd.rider_on_all		SWEEP: needs a replacement step on mana production: GameActivate.activateMana adds MAb.out to the pool directly (no Rep on production) and the pool carries no riders (Casting.Mana counts only)
 106.7	behaviour	open		S106-Mana	cited only in module header CouldProduce | W2 open: "could produce" reads: no machine function computes the mana types a permanent could produce
-106.8	behaviour	partial	ManaAdd.hybrid_chosen_half		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W2 open: hybrid symbol added to a pool: MAb.out is Mana (no symbols); needs symbol kinds in mana production with the half choice (W6)
+106.8	behaviour	partial	ManaAdd.hybrid_chosen_half		SWEEP: needs mana symbols on production: GameActivate.MAb.out is Casting.Mana (counts per colour, no hybrid symbol) and no payer half-choice row; hub item: a Sym kind on MAb plus a choice read by activateMana
 106.9	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move | W2 open: as 106.8 (Phyrexian symbol added -> one mana of its colour)
 106.10	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move | W2 open: as 106.8 (generic symbol added -> colorless)
 106.11	behaviour	open	ManaAdd	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move	R101 (c) PARTIAL: rfl on Pool add helper; needs symbol kinds through the mana-ability move | W2 open: as 106.8 (snow symbol added -> colorless)
@@ -130,7 +130,7 @@ rule	class	status	theorem	needs	note
 107.3	behaviour	proved	GameValidAllP5.costX_generic		
 107.3a	behaviour	proved	XCast.costX_at		
 107.3b	behaviour	proved	FreeCast.free_cost_x		
-107.3c	behaviour	open		S107-NumbersandSymbols	W2 open: X defined by the text: X is the castC input; W2 writes [spell, X, mode] (ext 55) at cast; readers not written
+107.3c	behaviour	proved	CovSweep_Cast.text_x_no_choice		SWEEP: proved on the machine (CovSweep_Cast.text_x_no_choice)
 107.3d	behaviour	open		S107-NumbersandSymbols	W2 open: X in special-action costs (suspend/morph): upCost/exSA costs have no X
 107.3e	behaviour	open		S107-NumbersandSymbols	W2 open: X of another object's cost: W2 ext 55 row is the source; reader and persistence to resolution not proven
 107.3f	behaviour	open	XValue.Src	R101 (c) needs controller choice of undefined X	R101 (c) needs controller choice of undefined X | W2 open: undefined X chosen by the controller at resolution: no X choice in EffI
@@ -139,7 +139,7 @@ rule	class	status	theorem	needs	note
 107.3i	behaviour	open	XCast.costX_at	R101 (c) helper only; needs X shared across object instances in game	R101 (c) helper only; needs X shared across object instances in game | W2 open: all X on an object equal: not stated
 107.3j	behaviour	open		S107-NumbersandSymbols	cited only in module header XSlots | W2 open: X in gained abilities: not stated
 107.3k	behaviour	open		S107-NumbersandSymbols	W2 open: activation-cost X independent: Ab has no X
-107.3m	behaviour	open	KwCtrLoop.ravenous_enters	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast	R101 (c) PARTIAL: ravenous only; needs general ETB X from cast | W2 open: ETB ability reading the spell's X: W2 ext 55 [spell, X, mode] written by castC; KwAddPaid.spellOfPerm links permanent -> spell; persistence of the row through the loop not proven, reader not written
+107.3m	behaviour	proved	CovSweep_Cast.etb_x_of_spell		SWEEP: proved on the machine (CovSweep_Cast.etb_x_of_spell)
 107.3n	behaviour	open	XValue.Src	R101 (c) needs X carried into delayed triggers	R101 (c) needs X carried into delayed triggers | W2 open: delayed trigger reading X of the creating spell: as 107.3m
 107.3p	behaviour	open		S107-NumbersandSymbols	W2 open: Y follows X: no Y on the machine
 107.4	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
@@ -154,7 +154,7 @@ rule	class	status	theorem	needs	note
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
 107.6	behaviour	proved	ActCosts.act_untap_untapped		
 107.7	behaviour	open		S107-NumbersandSymbols	W0b -> W6: iconography of the loyalty cost; its behaviour is 606.2/606.4 (proved); no distinct machine behaviour
-107.8	behaviour	open		S107-NumbersandSymbols	W3 open: a level symbol's static gives base P/T (expressible as a Sab 7b effect read by the layer store) AND abilities: static keyword grants are not on the machine (layer-6 entries Game.kweffs come only from resolved effects; Rules.abG grants activated abilities only)
+107.8	behaviour	open		S107-NumbersandSymbols	SWEEP: needs static keyword/ability grants: a level symbol's static gives abilities, but layer-6 entries come only from resolved effects (Game.kweffs) and Rules.abG grants activated abilities only; the base P/T half would be a Sab 7b row of the layer store
 107.8a	behaviour	open		S107-NumbersandSymbols	W3 open: as 107.8 (level band N1-N2 by Perm.ctrs count of CK.level)
 107.8b	behaviour	open		S107-NumbersandSymbols	W3 open: as 107.8 (N3+)
 107.9	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
@@ -201,7 +201,7 @@ rule	class	status	theorem	needs	note
 110.1	behaviour	proved	PermWords.leave_not_perm		
 110.2	behaviour	proved	PopulateLoop.populate_seatOK		
 110.2a	behaviour	proved	GameMain.under_ctrl		
-110.2b	behaviour	open		S110-Permanents	cited only in module header DefaultController | W2 open: expressible (CovW1c_K24.enters_under gives the permanent's controller = spell's controller; base controller Perm.bctl not set to the caster on control change of a spell); leaf not written
+110.2b	behaviour	open		S110-Permanents	SWEEP: needs the caster kept apart from the controller on a stack object: GO has owner and p.ctrl only; when Game.ctleffs moves a permanent spell to another player, moveStackObj (entCtl/zctl, Game.lean:716) gives the permanent its current controller and leaves p.bctl unset, so the default controller = the player who put the spell on the stack is not recorded
 110.3	behaviour	open		S110-Permanents	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: P/T store built; the statement covers every characteristic (layers 1-6), and layers 3 (text) and 6 (abilities as bits) have no characteristic-wide store read by the loop
 110.4	behaviour	open		S110-Permanents	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: not a layer question: permanent types vs instant/sorcery entering (nonperm is an oracle flag, see 307.4/400.4 type-derived quality)
 110.4a	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
@@ -215,11 +215,11 @@ rule	class	status	theorem	needs	note
 111.1	behaviour	proved	EntryAll.create_enters		
 111.2	behaviour	proved	TokenWords.made_owner_ctrl		
 111.3	behaviour	proved	TokenChars111.chars_defined		
-111.4	behaviour	partial	CovW1b_K11.token_name_subs	R101 (c) needs token name/subtype setting on create	R101 (c) needs token name/subtype setting on create | W1b: name and subtypes set by the creating profile; the "subtypes + Token" default name is string-level, not modelled
+111.4	behaviour	partial	CovW1b_K11.token_name_subs	R101 (c) needs token name/subtype setting on create	SWEEP: partial stays: names are Nat codes (Perm.name); the default token name "subtypes + Token" needs a name derived from the subtype list in the token profile (GameValidP2 EffI.token takes a fixed profile); name/subtype independence after creation is CovW1b_K11
 111.5	behaviour	proved	CovR96c.copy_nonperm_none		
 111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)
 111.7	behaviour	proved	KwR110f.token_ceases	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R110: on Gm.step: token off battlefield (not phased) makes applies true and act = none (run_drop: dropped, no new object/event)
-111.8	behaviour	partial	HubR111.token_stays	S111-Tokens	W0c BLOCKED: tried fixd in hand/library (hub); it contradicts the discard-cost path discSelf (GameValidP3:161), which moves a token from hand to graveyard; making 111.8 whole needs discSelf and every hand/library mover to respect fixd together, a W1 rework of the movers | W1 open: token that left the battlefield can't move again: W0c attempt contradicted the discard-cost path; redesign = fixd on the mover side for tokens only (W6)
+111.8	behaviour	partial	HubR111.token_stays	S111-Tokens	SWEEP: needs mover-side token fixing: making a token that left the battlefield stay put needs GameValidP3 discSelf (hand->graveyard discard cost) and every hand/library mover to refuse tokens together (W0c fixd attempt contradicted discSelf); hub item
 111.9	behaviour	proved	TokenChars111.legendary_named		
 111.10	behaviour	open		B4	W1 open: permanent copy effects are on the machine (CovW1_K11.copyE) but this row needs a piece not in W1: token table / token name+subtype on create (111.x), cast-a-copy and spell/ability copies (707.10-707.14, 112.x), CDA exception (707.9d), copied choices/links (707.6/707.7), face-down copies (708.10) | W1b obstacle: predefined tokens: their abilities (mana, sacrifice) are rules-table entries keyed by name, not Perm data, so a token table cannot give them
 111.10a	none	open		B4	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
@@ -273,9 +273,9 @@ rule	class	status	theorem	needs	note
 113.6	behaviour	proved	Triggers.source_on_battlefield		
 113.6a	behaviour	proved	CovW0_K07.cda_every_zone	R101 (c) needs CDA evaluation in every zone	W0b K07: on colNow/refresh
 113.6b	behaviour	proved	CovW2c_K23.graveyard_only	R101 (c) needs ability function-zone gating in the loop	R101 (c) needs ability function-zone gating in the loop | W2: proved
-113.6c	behaviour	open		S113-Abilities	cited only in module header FunctionZones | W2 open: "functions everywhere except": abilities are card data by name (zone-free) except Ab.zk/handAct paths; an outside-the-game statement has no machine reader; not written
-113.6d	behaviour	open	GraveCastStatics.only_on_stack	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general | W2 open: cost-modifying statics function on the stack: Rules.alts/adds/cred are read by name at cast; a "functions on the stack" (after the cast) reader does not exist; not written
-113.6e	behaviour	partial	FunctionZones.overlap_union		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W2 open: "restricts how it can be cast, functions in any zone it could be cast from and on the stack": Rules timing/permissions are by name (zone-free); granted-ability variant (layer 6 Rules.abG for spells) not wired to cast; not written
+113.6c	behaviour	open		S113-Abilities	SWEEP: needs zones of function on abilities: abilities are card data by name (Rules.ab/abG, Sab statics read only from battlefield objects, cdaZ only CDAs); no ability carries a "functions except in zones Z" field, and nothing reads abilities of Game.outside cards
+113.6d	behaviour	open	GraveCastStatics.only_on_stack	R101 (c) theorem is 604.5's; needs alt-cost abilities functioning on stack in general	SWEEP: needs a stack moment inside casting: castC computes the whole cost (costA/credC/credA by card name) in one input before the card moves, so there is no state where the card is on the stack and a cost-modifying ability could be shown to function there
+113.6e	behaviour	partial	FunctionZones.overlap_union		SWEEP: partial stays: needs zones of function for cast-modifying abilities (timing and permissions are by card name, zone-free) and the granted-ability variant (Rules.abG is for activated abilities of permanents, not wired to castC)
 113.6f	behaviour	open	FunctionZones.overlap_union	R101 (c) helper on masks; needs cast-zone permission from any zone	R101 (c) helper on masks; needs cast-zone permission from any zone | W2 open: zone permissions functioning everywhere: gyc/lcast are by name/permission rows; outside-the-game casting (400.11) not supported by findCast
 113.6g	behaviour	open		S113-Abilities	W2 open: "can't be countered / can't be copied" statics: no can't-be-countered flag read by the counter effect (W6)
 113.6h	behaviour	proved	CovW2_W1e.enters_modified	S113-Abilities	W0b -> W1: missing hook: ETB replacement / 'enters with' abilities ordered with other replacements (614.12) and 'can't have counters' checked at entry need the W1 ETB replacement tiers; entry counters placed by a chosen player need a placer field | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): entCtl adds the control step; "abilities that modify how the object enters" are entO/entS hooks: the statement that they function as it enters (before entering) is not written | W2 warm-up: proved
@@ -331,7 +331,7 @@ rule	class	status	theorem	needs	note
 116.2a	behaviour	proved	GameLand.land_no_stack		
 116.2b	behaviour	proved	FaceUpLoop.up_no_stack		
 116.2c	behaviour	proved	SpecialLater.sa_needs_priority		
-116.2d	behaviour	open		S116-SpecialActions	cited only in module header SpecialLater | W2 open: special action ignoring a static effect for a duration: expressible as a generic SAct (Rules.sa) writing an ext row the static reads; no leaf written
+116.2d	behaviour	proved	CovSweep_Loop.ignore_sa		SWEEP: proved on the machine (CovSweep_Loop.ignore_sa)
 116.2e	behaviour	open		S116-SpecialActions	W2 open: discarding a card as a special action (Circling Vultures): the generic SAct is Kept-only (no zone change); needs a zone-changing special-action input (W6)
 116.2f	behaviour	proved	CovW2_K22b.suspend_timing	S116-SpecialActions	W2 (2026-12-11)
 116.2g	behaviour	open		S116-SpecialActions	cited only in module header Companion
@@ -343,15 +343,15 @@ rule	class	status	theorem	needs	note
 116.3	behaviour	proved	SpecialNoStack.sa_keeps_priority		
 117.1	behaviour	proved	PriorityActions.cast_input_needs_priority		
 117.1a	behaviour	proved	Casting.instant_any_time		
-117.1b	behaviour	open	TimingLoop.instant_speed	R101 (c) rfl on helper; needs activation legal whenever priority	W0b -> W3: missing hook: needs a loop theorem that every non-refused activation input by the priority holder reaches activate (fcAct) at any step; priority gate is spread over fcstep/preAct | W3 open: an activation input accepted at any step while the player holds priority: the gate is spread over fcstep/preAct/actBlocked; statement not written
+117.1b	behaviour	proved	CovSweep_Loop.act_any_step		SWEEP: proved on the machine (CovSweep_Loop.act_any_step)
 117.1c	behaviour	proved	SpecialTiming.needs_priority		
 117.1d	behaviour	proved	CovR113.mana_when_paying		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 117.2	heading	open		S117-TimingandPriority	W0 Part B: heading in sentence form, no machine behaviour
 117.2a	behaviour	proved	PriorityActions.trigger_no_stack		
-117.2b	behaviour	open		S117-TimingandPriority	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3 open: definitional (static abilities apply through the layer recomputation, not through priority)
+117.2b	behaviour	open		S117-TimingandPriority	SWEEP: definitional, no separate machine consequence: static abilities are Sab functions read by the layer recomputation (Gm.staticEffs) after every input; they are never inputs or stack entries, so priority has nothing to apply to
 117.2c	behaviour	proved	CovW3_K01b.advance_enters	R101 (c) theorem is 703's; needs TBA-before-priority stated per step	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3: entering a step the loop performs the turn-based action first (entW0, no stack: TurnBasedLoop.tba_no_stack), then collects triggers (begT), and the active player gets priority
 117.2d	behaviour	proved	CovR95a.sba_before_priority		
-117.2e	behaviour	open		S117-TimingandPriority	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3 open: no input is accepted during a resolution because the resolution happens inside one input (gpass): by construction; statement not written
+117.2e	behaviour	open		S117-TimingandPriority	SWEEP: no machine situation: a resolution happens inside one loop input (gpass in fcAct) and EffI.run is Game -> Game with no access to the priority holder (CS.ps.holder), so there is no state during a resolution at which priority could be held; nothing observable to state
 117.3	behaviour	open		S117-TimingandPriority	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3 open: heading of 117.3a-d
 117.3a	behaviour	proved	GameFlow.new_step_ap_priority		
 117.3b	behaviour	proved	SplitR101a4.active_after_resolve	S117-TimingandPriority	R101 (b) holder conjunct
@@ -362,7 +362,7 @@ rule	class	status	theorem	needs	note
 117.6	behaviour	open		B2	
 117.7	behaviour	proved	TimingLoop.in_response		
 118.1	behaviour	proved	CovR113.cast_unpayable		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
-118.2	behaviour	open		S118-Costs	W2 open: mana abilities during payment: castC pays from the pool already filled (FIn .m .mana before); statement not written
+118.2	behaviour	open		S118-Costs	SWEEP: no machine situation: castC has no payment step; mana abilities are separate inputs (.m (.mana ..)) taken before the cast input, which pays from the pool in one step (Gm.cast/payS); "during payment" is not a loop state
 118.3	behaviour	proved	ActCosts.act_ctr_short		
 118.3a	behaviour	proved	PayCosts.pay_zero		
 118.3b	behaviour	proved	CovR95b.pay_life_subtracts		
@@ -435,10 +435,10 @@ rule	class	status	theorem	needs	note
 120.4a	behaviour	open	BaseContradictions.R120_4a	R101 (c) needs excess-damage redirection	R101 (c) needs excess-damage redirection | W1 open: excess damage redirection: no redirect step in primRD (W6) | W1c (B2): excess damage redirection: no redirect rewrite producing two events (Rep rewrites one Prim to one)
 120.4b	behaviour	proved	CovW1c_K19.replaced_then_dealt	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order | W1 open: replacement/prevention step order for EFFECT damage: EffI.prims has no RCtx (combat only) (W6) | W1c: effect damage: replacement/prevention from the game first, then dealt (EffDmg.dmgRE = primRD)
 120.4c	behaviour	proved	DmgProcess.dmgPl_life		
-120.4d	behaviour	open	DmgKinds.dmg_event_kind	R101 (c) theorem is 120.1a's; needs event-last ordering	R101 (c) theorem is 120.1a's; needs event-last ordering | W1 open: event-last ordering for effect damage: EffI.prims has no RCtx (W6) | W1c (B2): the event occurs last: dmgRE emits the damage event after replacement (primD); a statement about trigger timing not written
+120.4d	behaviour	proved	CovSweep_Dmg.event_last		SWEEP: proved on the machine (CovSweep_Dmg.event_last)
 120.5	behaviour	proved	DamageGame.damage_no_destroy		
 120.6	behaviour	proved	DamageGame.untap_keeps_damage		
-120.7	behaviour	open	DamageGame.source_named	R101 (c) theorem credited to 120.1; needs choose-a-source	R101 (c) theorem credited to 120.1; needs choose-a-source | W1 open: choose a source of damage: needs a chosen-source record read by RCtx.reps; effect damage has no RCtx (W6) | W1c (B2): choosing a source: needs a chosen-source record read by rs (dmgRE accepts rs : Game -> reps, so expressible); leaf not written
+120.7	behaviour	proved	CovSweep_Dmg.chosen_source		SWEEP: proved on the machine (CovSweep_Dmg.chosen_source)
 120.8	behaviour	proved	CounterGuard.shield_zero_damage		
 120.9	behaviour	proved	DamageBy.prim_other		
 120.10	behaviour	open	BaseContradictions.R120_10	R101 (c) needs excess-damage triggers	R101 (c) needs excess-damage triggers | W1 open: excess-damage triggers: no excess amount recorded in the damage event (W6)
@@ -469,7 +469,7 @@ rule	class	status	theorem	needs	note
 122.1g	behaviour	proved	CounterSBA.siege_zero_defense		
 122.1h	behaviour	proved	DestroyLoop.destroy_finality		
 122.1i	behaviour	proved	CovW3_K26b.rad_fires	B9	W3: rad counters (Game.pctr pl 3) make the inherent ability trigger at the beginning of that player's precombat main phase
-122.1j	behaviour	open		S122-Counters	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: hone counters: a static 7c effect of the Equipment on its host; expressible as a PTStatic Sab (store reads it) but no leaf written; also needs the hone counter kind code in Perm.ctrs
+122.1j	behaviour	proved	CovSweep_Layer.hone_gives		SWEEP: proved on the machine (CovSweep_Layer.hone_gives)
 122.2	behaviour	proved	CovW0_K10.counters_not_retained	R101 (c) rfl on reborn helper; needs statement through a zone move	W0b K10: through moveBf (was rfl on reborn)
 122.3	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement
 122.4	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement
@@ -477,8 +477,8 @@ rule	class	status	theorem	needs	note
 122.6	behaviour	proved	EntersAsPart.enters_as	S122-Counters	R101: theorem is this rule's own content (with 603.6d), credited to no other rule
 122.6a	behaviour	open		S122-Counters	W0b -> W1: missing hook: ETB replacement / 'enters with' abilities ordered with other replacements (614.12) and 'can't have counters' checked at entry need the W1 ETB replacement tiers; entry counters placed by a chosen player need a placer field | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): who puts entering counters (entP1/entH) is not recorded
 122.7	behaviour	open		S122-Counters	cited only in module header CounterMove | W3 open: "the Nth counter of a kind" needs counter events with their kind: Event.ctr carries no kind (Prim.ctr/unctr log .ctr t n)
-122.8	behaviour	open	CounterGame.board_gput	R101 (c) needs counters-moving trigger look-back	W0b -> W1: missing hook: moving counters from a permanent that left needs last-known information (LKI snapshot, W1) | W1b obstacle: Game.lki is written (moveBf, SBA round) but no counter-moving effect reads it; the 122.8/9 effects are triggered/activated abilities whose source is gone, needing an EffI reading Game.lki by source id (leaf possible, not written)
-122.9	behaviour	open		S122-Counters	W0b -> W1: missing hook: moving counters from a permanent that left needs last-known information (LKI snapshot, W1) | W1b obstacle: Game.lki is written (moveBf, SBA round) but no counter-moving effect reads it; the 122.8/9 effects are triggered/activated abilities whose source is gone, needing an EffI reading Game.lki by source id (leaf possible, not written)
+122.8	behaviour	proved	CovSweep_Lki.left_puts_same		SWEEP: proved on the machine (CovSweep_Lki.left_puts_same)
+122.9	behaviour	proved	CovSweep_Lki.sac_cost_puts_same		SWEEP: proved on the machine (CovSweep_Lki.sac_cost_puts_same)
 123.1	behaviour	open		B6	
 123.2	none	open			
 123.2a	none	open			
@@ -513,7 +513,7 @@ rule	class	status	theorem	needs	note
 201.2a	behaviour	open	SBALemmas.legend_unique	R101 (c) needs multi-name objects	R101 (c) needs multi-name objects | W1b obstacle: objects have one name (Perm.name); multi-name objects (split cards' two names) are not represented in the name field the legend rule and effects read
 201.2b	behaviour	proved	CardName.diffNames_nameless		
 201.2c	behaviour	open	LiteralScopes.differentName	R101 (c) helper only	R101 (c) helper only | W1b obstacle: as 201.2a: "different name" over multi-name objects
-201.3	behaviour	open		S201-Name	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: no interchangeable-name table on the machine (card data absent)
+201.3	behaviour	open		S201-Name	SWEEP: needs an interchangeable-name table: names are Nat codes compared with == (Perm.name); Rules has no name-equivalence relation that same-name checks (legend rule, "named") could read
 201.3a	behaviour	open	CardName.sameNameI	R101 (c) helper only; needs interchangeable names in game reads	R101 (c) helper only; needs interchangeable names in game reads | W1b obstacle: as 201.3
 201.3b	none	open			
 201.3c	none	open			
@@ -526,13 +526,13 @@ rule	class	status	theorem	needs	note
 201.4f	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: adventure/omen/prepare inset frame offered
 201.4g	behaviour	open	CardName.chosen	R101 (c) helper only	R101 (c) helper only | W1b obstacle: as 201.3: choosing one interchangeable name cannot choose its partner without the table
 201.5	behaviour	proved	CovW1b_K06.tracks_through_copy	R101 (c) helper only; needs self-reference by name in effects	R101 (c) helper only; needs self-reference by name in effects | W1b: effects refer to the object by id; a name/characteristics change (copy) keeps the id, the lookup finds the same object
-201.5a	behaviour	open		S201-Name	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: granted abilities carry no text referring to their source by name (abilities are bits/card-data tables)
-201.5b	behaviour	open		S201-Name	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: as 201.5a
-201.5c	behaviour	open		S201-Name	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: shortened names are printed text; names are codes
+201.5a	behaviour	open		S201-Name	SWEEP: needs ability text that names its source: abilities are card-data tables by name (Rules.ab/abG), a granted ability carries no reference to "this object's name", so "refers only to the first ability's source" has no machine reader
+201.5b	behaviour	open		S201-Name	SWEEP: needs ability text that names its source: granted abilities (Rules.abG, layer 6 Game.kweffs) carry no self-name reference to rename; no machine reader
+201.5c	behaviour	open		S201-Name	SWEEP: needs printed text: shortened names are text; the machine has names as Nat codes only (no text), so there is nothing to treat as the full name
 201.6	none	open			
 202.1	none	open		S202-ManaCostandColor	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 202.1a	behaviour	proved	ColorPay.typed_from_own		
-202.1b	behaviour	open		S202-ManaCostandColor	W2c: the unpayable-cost gate (Rules.noMC, CovW2c_K04.unpayable) is the machine content; this definitional row (which objects have no mana cost: lands, tokens, ...) has no statement of its own
+202.1b	behaviour	proved	CovSweep_Cast.land_not_cast		SWEEP: proved on the machine (CovSweep_Cast.land_not_cast)
 202.2	behaviour	proved	ColorIndicator.split		
 202.2a	none	open		S202-ManaCostandColor	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 202.2b	behaviour	proved	ColorCount.no_symbols_colourless		
@@ -548,7 +548,7 @@ rule	class	status	theorem	needs	note
 202.3e	behaviour	open	Cascade.casc_spell	R101 (c) PARTIAL: cascade only	R101 (c) PARTIAL: cascade only | W2 open: MV with X on the stack: no MV reader of the ext 55 X row
 202.3f	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols | W2 open: as 202.3 (hybrid largest component)
 202.3g	behaviour	open		S202-ManaCostandColor	cited only in module header MVSymbols | W2 open: as 202.3 (Phyrexian symbol counts 1)
-202.4	behaviour	open	CostChoices.cast_keeps_mv	R101 (c) theorem credited to 118.8d	R101 (c) theorem credited to 118.8d | W2 open: additional costs aren't part of the mana cost: costA adds them on top of R.cost (machine def); row statement not written
+202.4	behaviour	proved	CovSweep_Cost.additional_not_mana_cost		SWEEP: proved on the machine (CovSweep_Cost.additional_not_mana_cost)
 203.1	none	open			
 204.1	none	open	ColorIndicator.no_cost	S204-ColorIndicator	R101 (d) card layout
 204.2	behaviour	proved	ColorIndicator.has_indicator		
@@ -562,9 +562,9 @@ rule	class	status	theorem	needs	note
 205.3	heading	restated	CardTypesP3.hostOK_r		proof just unfolds a definition
 205.3a	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 205.3b	none	open		S205-TypeLine	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-205.3c	behaviour	open		S205-TypeLine	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: subtype-to-type correlation: WG.tyOf gives one card type per subtype; multi-type correlation statement not written (layer 4, not the P/T store)
+205.3c	behaviour	open		S205-TypeLine	SWEEP: needs subtype-to-card-type correlation per object: WG.tyOf is one global map subtype -> card type; for a multi-type card nothing checks or uses that each of its subtypes belongs to one of its own card types
 205.3d	behaviour	proved	GameWin.setTY_subsOK		
-205.3e	behaviour	open		S205-TypeLine	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: subtype choice: WG.tyOf gives the card type of a subtype but no "existing subtypes" domain is on the machine
+205.3e	behaviour	open		S205-TypeLine	SWEEP: needs an existing-subtype domain per card type: WG.tyOf maps a subtype to its card type but EffI.choose feasibility has no list of existing subtypes to restrict the choice to
 205.3f	none	open			
 205.3g	none	open	SBAP1.Perm	S205-TypeLine	R101 (d) list of artifact types
 205.3h	none	open		S205-TypeLine	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
@@ -603,8 +603,8 @@ rule	class	status	theorem	needs	note
 207.4	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 207.5	none	open		S207-TextBox	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 208.1	behaviour	proved	LoyDef.reborn_pt		
-208.2	behaviour	open		S208-PowerToughness	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: star P/T = a CDA: the store rule applies PTStatic.cdaZ in every zone; a leaf stating the star value equals the CDA output on the machine not written
-208.2a	behaviour	open		S208-PowerToughness	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: as 208.2 (CDA in 7a via cdaZ/sab); leaf not written
+208.2	behaviour	open		S208-PowerToughness	SWEEP: no machine consequence beyond 208.2a: a star in printed P/T is card data (PTStatic base by name) and its value is the CDA's (proved for 208.2a: CovSweep_Layer.cda_every_zone)
+208.2a	behaviour	proved	CovSweep_Layer.cda_every_zone		SWEEP: proved on the machine (CovSweep_Layer.cda_every_zone)
 208.2b	behaviour	open		S208-PowerToughness	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: "enters as one of several P/T values" is an entry replacement choice (B5 family: entO/entS cannot set P/T; needs a set-P/T entry hook)
 208.3	behaviour	proved	NoncreaturePT.dies_ignores_pt		
 208.3a	behaviour	open	NoncreaturePT.dies_ignores_pt	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: the store applies to any object id; stating "does nothing until it is a creature" needs a reader that ignores noncreature P/T (ptCre), which the store rule does not do
@@ -641,7 +641,7 @@ rule	class	status	theorem	needs	note
 301.5e	behaviour	proved	GameAttach.putOnto_equip_unattached		
 301.5f	behaviour	open		S301-Artifacts	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids
 301.6	behaviour	proved	CovW0c.fortify_needs_land	S301-Artifacts	W0c hub: attachLegal host types (GameAttach); theorem on attachG
-301.7	behaviour	open		S301-Artifacts	cited only in module header CardTypesP1 | W2 open: Vehicles/crew becoming artifact creatures: crew effect is card data; statement not written
+301.7	behaviour	proved	CovSweep_Eff.crewed_artifact_creature		SWEEP: proved on the machine (CovSweep_Eff.crewed_artifact_creature)
 301.7a	behaviour	proved	CardTypesP1.vehicle_noncreature_no_pt		
 301.7b	behaviour	proved	CardTypesP1.vehicle_creature_printed		
 302.1	behaviour	proved	CovW2_K03.creature_timing	S302-Creatures	W2 (2026-12-11)
@@ -686,7 +686,7 @@ rule	class	status	theorem	needs	note
 305.3	behaviour	proved	LandPlayLoop.only_active		
 305.4	behaviour	proved	LandPlayLoop.mvBf_tlands'		
 305.5	behaviour	open		S305-Lands	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: land subtypes listing is card layout; single-word/multiple subtypes is data, not machine behaviour (reclass candidate)
-305.6	behaviour	partial	CovW1b_K27.prot_x	S305-Lands	W1 open: Qual.hits uses all 8 residues of q % 8; adding historic/outlaw/modified/party/devotion/basic codes re-encodes every existing quality theorem (separate pass, W6) | W1b: "basic land type" quality (q/8 = 5, +basic_type); the intrinsic mana ability is card data, not stated
+305.6	behaviour	partial	CovW1b_K27.prot_x	S305-Lands	SWEEP: partial stays: needs intrinsic mana abilities from basic land types: mana abilities are card data (GameActivate.MAb lists by name); a land's basic land type does not generate the "{T}: Add" ability on the machine; the "basic land type" quality is CovW1b_K27.prot_x
 305.7	behaviour	open		S305-Lands	cited only in module header BasicTypeSet | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: setting a basic land type removes old land types and abilities: typeC drop list exists (teffs) but ability loss/gain from land types (layer 6 intrinsic mana abilities) is not tied to subtypes
 305.8	behaviour	proved	CovW1b_K27.prot_x	S305-Lands	W1 open: Qual.hits uses all 8 residues of q % 8; adding historic/outlaw/modified/party/devotion/basic codes re-encodes every existing quality theorem (separate pass, W6) | W1b: basic land (q/8 = 4, +basic_land)
 305.9	behaviour	proved	LandNoCast.cast_land_refused		
@@ -726,7 +726,7 @@ rule	class	status	theorem	needs	note
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
-309.6	behaviour	partial	DungeonSba.sba_completes		standalone model only (not on the real loop): not counted (audit 12-10 after R107) | W3 open: completing a dungeon whose bottom room ability left the stack (SBA) needs the SBA check to see the stack (as 715.4); DungeonLoop completes on the next venture instead
+309.6	behaviour	partial	DungeonSba.sba_completes		SWEEP: partial stays: needs an SBA that sees the stack: Gm.applies/SB.step take the Game only (no stack, no pending room trigger), so completing the dungeon when the bottom room's ability has left the stack is not on the SBA; DungeonLoop completes on the next venture
 309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
 310.2	behaviour	proved	SplitR101a2.battle_resolves	S310-Battles	R101 (a)
@@ -744,12 +744,12 @@ rule	class	status	theorem	needs	note
 310.9b	behaviour	proved	CardTypesP1.battle_protector_not_attacker		
 310.9c	behaviour	proved	CovW2_W1d.battle_blockers	S310-Battles	cited only in module header CardTypesP1 | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c (B4): blocking restriction to the protector's creatures: blkDef reads defOf (protNow) but the "creatures controlled by other players can't block" statement is not written | W2 warm-up: proved
 310.9d	behaviour	proved	AttackTargets.own_battle		
-310.9e	behaviour	open		S310-Battles	W1 open: the protector map is CS.prot (combat state) while SBAs run on Game; 704.5x/y and protector-change rules need prot on Game (W6) | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c (B4): naming the protector = protNow (definitional pointer)
+310.9e	behaviour	open		S310-Battles	SWEEP: definitional, no separate machine consequence: "the player who protects a battle" is the machine's protector function GameValidStackP7.protNow (read by defOf); there is no other reader to state it for
 310.9f	behaviour	proved	CovW1c_K16.protNow_keep	S310-Battles	cited only in module header CardTypesP1 | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c B4: a valid designated protector stays the protector
 310.9g	behaviour	proved	CovW1c_K16.not_battle_keeps	S310-Battles	cited only in module header CardTypesP1 | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c B4: the protector does not change when it stops being a battle
-310.10	behaviour	open	AuraNotCreature.aura_cb_dies	R101 (c) machine kills the battle; rule unattaches it	R101 (c) machine kills the battle; rule unattaches it | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: battle attached to a permanent becomes unattached: SB.unatt has creatureOrBattle in its unattach list (SBAP3); statement for battles not written
+310.10	behaviour	open	AuraNotCreature.aura_cb_dies	R101 (c) machine kills the battle; rule unattaches it	SWEEP: needs battle Auras unattached, not put into the graveyard: SBAP3.dies (line 30) puts an Aura with creatureOrBattle into the graveyard (303.4d reading), while SB.unatt (line 43) excludes Auras; 310.10 needs a battle flag separate from creatureOrBattle (Perm merges creature and battle) so a battle Aura is unattached and stays
 310.11	behaviour	proved	CardTypesP3.battle_no_protector_dies		
-310.12	behaviour	open		S310-Battles	cited only in module header CardTypesP1 | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: Siege subtype pointer (definitional)
+310.12	behaviour	open		S310-Battles	SWEEP: definitional, no separate machine consequence: Siege is the Perm.siege flag; the special rules are the 310.11/704.5w rows that read it
 310.12a	behaviour	proved	CovW1c_K16.siege_opponent	R101 (c) needs protector choice among opponents on entering	R101 (c) needs protector choice among opponents on entering | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c B4: a Siege's protector is an opponent of its controller, in the game
 310.12b	behaviour	open		S310-Battles	W1 open: the protector map is CS.prot (combat state) while SBAs run on Game; 704.5x/y and protector-change rules need prot on Game (W6) | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: Siege's intrinsic exile-and-cast trigger: cast-transformed path (W2)
 311.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -757,7 +757,7 @@ rule	class	status	theorem	needs	note
 311.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 311.4	behaviour	open		B3	
 311.5	behaviour	open		B3	
-311.6	behaviour	partial	CommandDecks.walk_new_object		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+311.6	behaviour	partial	CommandDecks.walk_new_object		SWEEP: needs a plane slot in Game: no face-up plane/planar deck field (CommandCards.lean:14: planar deck, scheme deck have no Game fields); CommandDecks is a standalone model
 311.7	behaviour	open		B3	
 312.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 312.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs phenomenon cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
@@ -765,7 +765,7 @@ rule	class	status	theorem	needs	note
 312.4	behaviour	open		B3	
 312.5	behaviour	open		B3	
 312.6	behaviour	open	CommandDecks.walk_new_object	R101 (c) theorem is 311.6's; needs phenomenon face-down	R101 (c) theorem is 311.6's; needs phenomenon face-down
-312.7	behaviour	partial	CommandDecks.phen_walks		standalone model only (not on the real loop): not counted (audit 12-10 after R107)
+312.7	behaviour	partial	CommandDecks.phen_walks		SWEEP: needs the planar deck, planar controller and the planeswalk action in Game, and an SBA that sees pending triggers (Gm.applies reads Game only); CommandDecks is a standalone model
 313.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 313.2	behaviour	proved	CommandCards.cmd_not_in_view		
 313.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -778,7 +778,7 @@ rule	class	status	theorem	needs	note
 314.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 314.4	behaviour	open		B3	
 314.5	behaviour	open		B3	
-314.6	behaviour	partial	CommandDecks.scheme_bottom	R101 (c) helper only	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+314.6	behaviour	partial	CommandDecks.scheme_bottom	R101 (c) helper only	SWEEP: needs the scheme deck (ordered, per archenemy) and face-up scheme slot with an ongoing flag in Game, and an SBA that sees pending/waiting scheme triggers (Gm.applies reads Game only)
 314.7	behaviour	open		B3	
 315.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -801,11 +801,11 @@ rule	class	status	theorem	needs	note
 400.7a	behaviour	open		S400-General	W0b -> W1: missing hook: stack-object effects (ceffs/teffs keyed by spell id) are not carried to the permanent's new id at resolution (finishSpell gives a fresh id) | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: store rows (tag 41) keyed by the spell id are not rekeyed when the spell becomes a permanent (moveStackObj rekeys teffs/pteffs only): needs rkX for tag 41 in moveStackObj (hub)
 400.7b	behaviour	open		S400-General	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: static grants to a permanent spell: kweffs keyed by spell id are not rekeyed at resolution (as 400.7a)
 400.7c	behaviour	open		S400-General	W1 open: prevention following a permanent spell onto the battlefield: reps keyed by id are not rekeyed at resolution (W6)
-400.7d	behaviour	open		S400-General	W1 open: permanent reads the spell it was: addp/altp keyed by spell id; leaf not written in W1 | W1b obstacle: permanent reads its spell's record (altp/addp/spent keyed by spell id, found through the stack -> battlefield zone event); leaf not written in W1b (time)
+400.7d	behaviour	proved	CovSweep_Cast.perm_reads_spell		SWEEP: proved on the machine (CovSweep_Cast.perm_reads_spell)
 400.7e	behaviour	open		S400-General	W3 open: a leave trigger finds the object's new id in its zone event (Event.zone old new ..); stating "can find it" needs effects reading the triggering event (the key carries one subject: done for kw rows, e.g. undying/persist return the new id) - for printed abilities the effect does not receive the event
 400.7f	behaviour	open		S400-General	W3 open: Aura going to the graveyard at the same time as the enchanted permanent: the Aura leaves later by SBA (704.5m), not in the same event; finding it needs the SBA event chain
 400.7g	behaviour	open		S400-General	W2 open: cast permission granted as an ability continuing on the new stack object: lcast/fcast name the old id (400.7); no carry-over to the new id
-400.7h	behaviour	open		S400-General	cited only in module header ZoneFind | W2 open: effect finding the new stack object of the card it let be cast: fcast permission names the old id; no link old -> new id recorded for effects (zone event has both ids: expressible, not written)
+400.7h	behaviour	open		S400-General	SWEEP: needs the old -> new id link for cast permissions: Game.fcast/lcast name the card's old id; the cast's zone event (old id, new id) is in Game.evs but no effect-side reader maps the permission's card to the spell it became (EffI.bind gives new ids only for EffI moves)
 400.7i	behaviour	open		S400-General	W2 open: as 400.7h for a land played by an effect's permission
 400.7j	behaviour	proved	ZoneFind.move_finds_new		
 400.7k	behaviour	open		S400-General	W1 open: madness follow-up: madness permission not modelled (W2 K22)
@@ -826,10 +826,10 @@ rule	class	status	theorem	needs	note
 401.6	behaviour	open		S401-Library	W1 open: top card revealed changes: as 401.5 (W6)
 401.7	behaviour	open		S401-Library	cited only in module header PileOrder | W1 open: Nth from the top: EffI.arrange puts cards on top/bottom only; no positional insert (W6)
 402.1	behaviour	proved	StartHand.drawK_counts		
-402.2	behaviour	open	Vanguard.vgMax	R101 (c) needs max hand size discard theorem	W0b -> W3: missing hook: maximum hand size is the cleanup discard (GameValidAllP3 disc1); needs a loop theorem on cleanup leaving hand size <= max (W3 turn) | W3 open: maximum hand size enforcement at cleanup (holdC/discStep): a theorem that the cleanup leaves at most the maximum in hand is not written
+402.2	behaviour	proved	CovSweep_Loop.max_hand_cleanup		SWEEP: proved on the machine (CovSweep_Loop.max_hand_cleanup)
 402.3	none	open	Zones405.draw_counts	S402-Hand	vocabulary/definition, no behaviour
 403.1	none	open		S403-Battlefield	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-403.2	behaviour	open		S403-Battlefield	W0b -> W6: no distinct hook: effects reach only battlefield objects by onObj (stated as 609.2, CovW0_K06.prim_off_bf); a separate 'checks' theorem would restate present
+403.2	behaviour	open		S403-Battlefield	SWEEP: no distinct machine consequence: effects reach permanents only through battlefield lookups (onObj, findBf; CovW0_K06.prim_off_bf proves the off-battlefield case for 609.2); other zones are reached only by effects naming them (EffI.first/move with a zone); a 403.2 statement would be that same proof again
 403.3	behaviour	proved	GameMove.non_perm_untouched		
 403.4	behaviour	proved	SplitR101b.enters_new	S403-Battlefield	specialisation of Zones4.moveTo_new
 403.5	none	open			
@@ -842,8 +842,8 @@ rule	class	status	theorem	needs	note
 405.4	behaviour	open		S405-Stack	W0b -> W1: missing hook: stack objects keep a GO with printed characteristics; abilities on the stack have no 'text only' object kind (needs GO kind for abilities) | W1 open: abilities on the stack are text only: stack objects keep a GO with printed characteristics (W6)
 405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
 405.6	heading	open		S405-Stack	W0 Part B: heading in sentence form, no machine behaviour
-405.6a	behaviour	open		S405-Stack	W0b -> W6: definitional: effects and static abilities are not stack objects (EffI.run never pushes the stack); a theorem would restate the movers' stack guard already credited
-405.6b	behaviour	open		S405-Stack	W0b -> W6: definitional: effects and static abilities are not stack objects (EffI.run never pushes the stack); a theorem would restate the movers' stack guard already credited
+405.6a	behaviour	open		S405-Stack	SWEEP: no distinct machine consequence: EffI.run is Game -> Game and never creates a stack entry; delayed triggers it creates go to Game.dnew and onto the stack only when they trigger (trigC); this is the type of EffI.run, already used by the 603.7 rows
+405.6b	behaviour	open		S405-Stack	SWEEP: no distinct machine consequence: static abilities are Sab functions read by the layer rule (Gm.staticEffs) and never stack entries; nothing in the loop could put them there
 405.6c	behaviour	proved	CovR95a.mana_immediate		
 405.6d	behaviour	proved	Zones405.land_no_stack		
 405.6e	behaviour	proved	CovR95b.tba_no_stack_before_priority		
@@ -854,7 +854,7 @@ rule	class	status	theorem	needs	note
 406.2	behaviour	proved	SplitR101b.exile_moves	S406-Exile	specialisation of Zones4.gy_owner
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		
 406.3a	behaviour	proved	KwForetellDown.fd_look		
-406.3b	behaviour	open		S406-Exile	W1 open: cast from face-down exile with qualities: dlook/dpile exist; cast-permission leaf not written in W1 | W1b obstacle: cast from face-down exile with a quality: cast path (W2 K12)
+406.3b	behaviour	open		S406-Exile	SWEEP: needs a cast permission from face-down exile with a quality check: Game.dlook/dpile record who may look at face-down exiled cards, but no cast permission (fcast/lcast) is conditioned on dlook or on the quality of the face-up spell it becomes
 406.4	behaviour	proved	FaceDownLoop.exileFDP_in_pile		R112: restated on the machine (FaceDownLoop.exileFDP_in_pile)
 406.5	none	open		S406-Exile	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 406.6	behaviour	proved	CovW0_K43.exiled_with	S406-Exile	W0b K43: Linked ledger fed by machine EffI
@@ -916,7 +916,7 @@ rule	class	status	theorem	needs	note
 506.3f	behaviour	proved	JoinCombat.battle_never		
 506.3g	behaviour	open		S506-CombatPhase	W1 open: the protector map is CS.prot (combat state) while SBAs run on Game; 704.5x/y and protector-change rules need prot on Game (W6) | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: effects making a battle attack/block: joinAtk does not filter battles
 506.4	behaviour	proved	DayNightLoop.check_only_dn		
-506.4a	behaviour	open		S506-CombatPhase	cited only in module header CombatStay | W3 open: an attacker stays attacking whatever restriction appears after declaration: prune removes only non-creatures/left (HookResolveP12 AtkK) - statement not written for this rule
+506.4a	behaviour	proved	CovSweep_Loop.declared_stay		SWEEP: proved on the machine (CovSweep_Loop.declared_stay)
 506.4b	behaviour	proved	CombatStay.tap_keeps_combat		
 506.4c	behaviour	proved	ConsistGame.removed_may_be_blocked		
 506.4d	behaviour	open		S506-CombatPhase	W3 open: a permanent both blocking and an attacked planeswalker: prune reads creature status only; the planeswalker side of combat is not tracked
@@ -962,7 +962,7 @@ rule	class	status	theorem	needs	note
 508.4b	behaviour	proved	CovR95a.absent_player_never_attacked		R114: credited (theorem states 508.4a/508.4b)
 508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
 508.4d	behaviour	proved	CovR95c.joins_unblocked		
-508.4e	behaviour	open		S508-DeclareAttackersStep	W3 open: several effects putting a creature onto the battlefield attacking: joinAtk keeps the first legal row per creature (absorbA filters ones already attacking) - statement not written
+508.4e	behaviour	open		S508-DeclareAttackersStep	SWEEP: needs an "unspecified" attack target for joinAtk rows: every Game.joinAtk row names a target (GameValidStackP7.joinTgt: player/planeswalker/battle); with several rows for one creature absorbA keeps the first legal one, so a row without a specification cannot defer to one with it
 508.5	behaviour	open	GameValidAllP6.block_by_defender	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities | W3 open: the defending player an attacking creature's ability refers to: CC.ddef records it; effects cannot read the combat state (CC is not visible to EffI)
 508.5a	behaviour	open		S508-DeclareAttackersStep	
 508.6	none	open	ExtraPhases.not_alone_two	S508-DeclareAttackersStep	vocabulary: "attacking/attacked a player" definitions
@@ -1012,7 +1012,7 @@ rule	class	status	theorem	needs	note
 512.1	behaviour	proved	TurnTBA.ending_two_steps		
 513.1	behaviour	proved	SplitR101a.end_priority	S513-EndStep	R101 (a)
 513.1a	none	open			
-513.2	behaviour	open	TurnTBA.beginTrig	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire	W0b -> W3: missing hook: 'at the beginning of the end step' triggers collect only events after the step began (trigC born index for step triggers) — W3 | W3 open: a trigger step reads only the events logged by its own move (trigC: evs.drop n0), so a step-begin event logged before is not read again; the statement about "next turn's end step" is not written
+513.2	behaviour	open	TurnTBA.beginTrig	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire	SWEEP: needs a collector lemma: trigC (GameValidAllP2:120) reads only the events of the current move (from pre.evs.length); a lemma that a step-begin event logged by an earlier move never fires a trigger of an object that entered later is not proved, so "won't trigger until the next end step" is not stated
 514.1	behaviour	proved	CleanupM.no_discard		R112: restated on the machine (CleanupM.no_discard)
 514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
@@ -1028,18 +1028,18 @@ rule	class	status	theorem	needs	note
 601.2f	behaviour	proved	AffinityLoop.castR_cost		
 601.2g	behaviour	proved	WardCost.mana_short		
 601.2h	behaviour	proved	CastSacCost.xsList_ctrl		DRIFT? (word-overlap suspect, unverified) WardCost.ward_pay:text matches 601.2i
-601.2i	behaviour	open	FDPiles.revealAt	revealAt Nat helper; need cast-completion theorem: cast triggers fire after characteristic-modifying effects	revealAt Nat helper; need cast-completion theorem: cast triggers fire after characteristic-modifying effects | W2 open: cast triggers fire after characteristic-modifying effects as the spell becomes cast: castC applies marks (castMark) before the cast move; an ordering statement against cast triggers not written
+601.2i	behaviour	open	FDPiles.revealAt	revealAt Nat helper; need cast-completion theorem: cast triggers fire after characteristic-modifying effects	SWEEP: needs an ordering statement through fcAct: castC applies the cast marks (castMark/fdIn: face-down profile, alternative cost, spent) before the cast move and trigC collects the cast event afterwards; a lemma that cast triggers see the marked characteristics is not proved
 601.3	behaviour	proved	Airbend.findLast_found		
-601.3a	behaviour	open		S601-CastingSpells	W2 open: proposal lookahead for prohibitions: castC takes every choice in one input (prohibitions are checked on the full choice), so 601.3a holds by construction; statement not written
+601.3a	behaviour	proved	CovSweep_Cost.prohibition_by_choices		SWEEP: proved on the machine (CovSweep_Cost.prohibition_by_choices)
 601.3b	behaviour	open		S601-CastingSpells	W2 open: as 601.3a for "as though it had flash" effects (no as-though-flash effect reader besides Rules.flashIf by cost choice)
 601.3c	behaviour	proved	CovW2_K03.flash_if_paid	S601-CastingSpells	W2 (2026-12-11)
 601.3d	behaviour	open		S601-CastingSpells	W2 open: flash "if conditions are met": Rules.flashIf reads only the cost choices, not the game (no condition on the game state)
 601.3e	behaviour	proved	GraveCastLoop.gy_alt		
 601.3f	behaviour	open		S601-CastingSpells	W2 open: casting face-down exiled cards only if the player can look at them: findLast does not consult Game.dlook
-601.4	behaviour	open	CastTuple.modeStep	modeStep is a toy example; need cast choice order allowing later-chosen cost to enable mode	modeStep is a toy example; need cast choice order allowing later-chosen cost to enable mode | W2 open: choices made in order with later choices enabling earlier options: castC is one input with all choices (holds by construction); not written
+601.4	behaviour	proved	CovSweep_Cost.later_choice_enables		SWEEP: proved on the machine (CovSweep_Cost.later_choice_enables)
 601.5	behaviour	proved	GameValidAllP5.castC_illegal	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
 601.6	behaviour	proved	IllegalCast.reverts	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
-601.6a	behaviour	open		S601-CastingSpells	W2 open: continuing to cast as though it had flash after the condition stops: castC is atomic (no intermediate state); not written
+601.6a	behaviour	open		S601-CastingSpells	SWEEP: no machine situation: castC is one input; the flash condition (Rules.flashIf on the chosen costs, sorcW) is read once from the state before the input, and no loop state exists between beginning and completing the cast in which the condition could stop being met
 601.7	behaviour	open		S601-CastingSpells	W2 open: an opponent makes a casting choice: FIn inputs carry no chooser seat (the castC choices are the caster's); needs a chooser in the castC choice record (W6)
 601.7a	behaviour	open		S601-CastingSpells	W2 open: as 601.7
 601.7b	behaviour	open		S601-CastingSpells	W2 open: as 601.7 (simultaneous instructions during casting)
@@ -1047,7 +1047,7 @@ rule	class	status	theorem	needs	note
 602.1	none	open		S602-ActivatingActivatedAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 602.1a	behaviour	proved	PayCosts.act_pays_own		
 602.1b	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: activation instructions after the colon (who may activate, when, cost aspects): Ab fields cover cost/timing (sorc, perTurn, W2b actWhen); "which players can activate" not modelled (only the controller)
-602.1c	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: definitional (only activated abilities are activated); not written
+602.1c	behaviour	open		S602-ActivatingActivatedAbilities	SWEEP: definitional with no machine consequence: the only activation input is Move.act (activated abilities, Rules.ab/abG); triggered and static abilities have no activation path
 602.1d	none	open			
 602.1e	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: modifications of "activation cost" applying to the total cost: actCost has power-up only; no generic activation-cost modifier
 602.2	behaviour	proved	GameActivate.act_one		
@@ -1065,7 +1065,7 @@ rule	class	status	theorem	needs	note
 602.5e	behaviour	proved	ActOnStack.instant_timing		
 603.1	none	open		S603-HandlingTriggeredAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 603.1a	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: target restrictions written after the effect: target legality is card data (legal / trinst), not text; no behaviour to state
-603.1b	behaviour	open		S603-HandlingTriggeredAbilities	W0b -> W3: missing hook: trigger conditions are single patterns (GPat); no multi-condition 'all of them happened this period' record | W3 open: "all" of several trigger conditions during a period: a trigger is one pattern per event (GPat / KT.pat); a period-wide conjunction needs a history pattern (expressible via the event log for kw rows, not written)
+603.1b	behaviour	open		S603-HandlingTriggeredAbilities	SWEEP: needs multi-condition history patterns: a trigger is one pattern per event (GPat / KT.pat); "all of these conditions happened this period" needs a pattern over the event log since a period start (Game.tst gives turn start only)
 603.2	behaviour	proved	Afflict.collected		
 603.2a	behaviour	proved	TrigAnyTime.trig_indep_stack		
 603.2b	behaviour	proved	KwR110b.begin_all	endPat is an event pattern; need loop theorem that all begin-step triggers fire at step start	R110: instance of fires_all (every matching ability of every object with abilities collected on a forward event) with e = .begin st ap
@@ -1108,7 +1108,7 @@ rule	class	status	theorem	needs	note
 603.10f	behaviour	proved	EffLoseLeave.lose_event_iff		
 603.10g	behaviour	proved	KwR110b.pw_away_reads_pre	looksBack is an event classifier; need planeswalk-away look-back in trigger collection theorem	R110: fires on planeswalkAway = fires on pre (LookBack.fires_back)
 603.11	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: static linked to triggered abilities in one paragraph: linked by card data (Game.links); no statement
-603.12	behaviour	open		S603-HandlingTriggeredAbilities	W0b -> W3: missing hook: reflexive triggers ('when you do') need a trigger created by the resolving effect that matches the effect's own action (EffI.delay with a pattern on this resolution's events, once-only flag) | W3 open: reflexive triggers: EffI.delay created by the effect sees only events after its creation (DT.born), so "earlier during the resolution" events are not seen; an effect can create it before acting (then it works as a delayed trigger) - statement through trigC not written
+603.12	behaviour	open		S603-HandlingTriggeredAbilities	SWEEP: needs reflexive triggers that see earlier events of the same resolution: EffI.delay creates a delayed trigger whose pattern sees only events after its creation (DT.born); "when you do" for an action earlier in the effect needs the trigger born at the start of the resolution with a once-only flag
 603.12a	behaviour	open		S603-HandlingTriggeredAbilities	W0b -> W3: missing hook: reflexive triggers ('when you do') need a trigger created by the resolving effect that matches the effect's own action (EffI.delay with a pattern on this resolution's events, once-only flag) | W3 open: as 603.12
 604.1	none	open		S604-HandlingStaticAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 604.2	behaviour	open		S604-HandlingStaticAbilities	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: static abilities as continuous effects: PTStatic.sab covers P/T only; prevention/replacement static effects are RCtx.reps (combat) not tied to source presence
@@ -1148,16 +1148,16 @@ rule	class	status	theorem	needs	note
 607.2c	behaviour	proved	CovW0_K43.created_with	S607-LinkedAbilities	W0b K43: Linked ledger fed by machine EffI
 607.2d	behaviour	proved	LinkedLoop.uses_latest		
 607.2e	behaviour	open		S607-LinkedAbilities	W0b -> W6: missing hook: noted information (607.2e) is the same ledger write; needs a distinct note/read path to be a separate behaviour
-607.2f	behaviour	open		S607-LinkedAbilities	W0b -> W2: missing hook: anchor-word / word choice not recorded by the cast/ETB choice record (castC choice) | W2 open: linked word choices: Game.links ledger exists; not written
+607.2f	behaviour	open		S607-LinkedAbilities	SWEEP: needs word choices recorded with the object: castC/entry hooks record X/mode (ext 55), alt/adds; no record of a chosen word (anchor word) that a second ability could read through Game.links
 607.2g	behaviour	open		S607-LinkedAbilities	W0b -> W2: missing hook: cast pipeline must record the cost paid/exiled into Game.links (castC -> LinkedLoop.record) | W2 open: cost paid as it entered: no entry-cost record
 607.2h	behaviour	open		S607-LinkedAbilities	W0b -> W3: missing hook: triggered/static abilities of one paragraph need a pair id on GameTrig collected triggers | W3 open: static + triggered abilities of one paragraph linked: card data (links ledger), no statement
 607.2i	behaviour	proved	CovW2_K22b.linked_paid	S607-LinkedAbilities	W0b -> W2: missing hook: cast pipeline must record the cost paid/exiled into Game.links (castC -> LinkedLoop.record) | W2: proved
-607.2j	behaviour	open		S607-LinkedAbilities	W0b -> W2: missing hook: cast pipeline must record the cost paid/exiled into Game.links (castC -> LinkedLoop.record) | W2 open: variable additional cost "as cast": W2 ext 55 records X only; not written
+607.2j	behaviour	open		S607-LinkedAbilities	SWEEP: needs the variable additional cost value recorded per spell: ext 55 records X and mode only; Rules.adds are fixed costs with no chosen amount, so "the value paid as it was cast" has no record
 607.2k	behaviour	proved	CovW3_K21d.champ_leave_one	S607-LinkedAbilities	W0b -> W3: missing hook: triggered/static abilities of one paragraph need a pair id on GameTrig collected triggers | W3: champion's two abilities are linked (ext 67 rows written by the first, read by the second)
-607.2m	behaviour	open		S607-LinkedAbilities	W0b -> W2: missing hook: anchor-word / word choice not recorded by the cast/ETB choice record (castC choice) | W2 open: anchor words: Game.faceCh-like choice not written
+607.2m	behaviour	open		S607-LinkedAbilities	SWEEP: needs anchor-word choice records: no Game field or ext row records the anchor word chosen as the object entered (as Game.faceCh does for faces), so linked anchor-word abilities have nothing to read
 607.2n	behaviour	open		S607-LinkedAbilities	W0b -> W4: missing hook: pregame procedure (Pregame.lean) writing Game.links before the game
 607.2p	behaviour	open	Linked.carry	carry is a ledger def; need CDA choice linkage theorem	W0b -> W4: missing hook: pregame procedure (Pregame.lean) writing Game.links before the game
-607.2q	behaviour	open		S607-LinkedAbilities	W0b -> W2: missing hook: cast pipeline must record the cost paid/exiled into Game.links (castC -> LinkedLoop.record) | W2 open: cards exiled while paying the cast cost (Rules.xexi) linked to "exiled with": links not written by xsCast
+607.2q	behaviour	open		S607-LinkedAbilities	SWEEP: needs the cast's exiled cards linked to the permanent: xsCast exiles Rules.xexi cards (exGy) but writes no Game.links entry; "exiled with [this]" needs castC to record those ids under the spell's id for the permanent to read through spellOfPerm
 607.3	behaviour	proved	LinkedLoop.each_none		
 607.4	behaviour	proved	LinkedLoop.other_pair_unseen	S607-LinkedAbilities	R101: theorem is this rule's own content, credited to no other rule
 607.5	behaviour	open	Linked.Pair	Pair inductive only; need theorem granted pair links only within effect	Pair inductive only; need theorem granted pair links only within effect | W1b obstacle: as 607.1d
@@ -1197,7 +1197,7 @@ rule	class	status	theorem	needs	note
 609.7	behaviour	open		B8	W1 open: damage from a chosen source: chosen-source record + effect-damage replacement (W6)
 609.7a	behaviour	open		B8	W1 open: choose a source on the stack/bf/LKI: chosen-source record (W6)
 609.7b	behaviour	proved	GameValidStackP7.dmg_src_noreps		
-609.7c	behaviour	open		B8	W1 open: static prevention by source properties: RCtx.reps can express it for combat; effect damage has no RCtx (W6) | W1c (B2): static prevention by source properties: dmgRE takes rs from the game, so expressible; source-property static table not written | W3 open: as 615.8 (prevention by properties of the source: the reps cannot see the source)
+609.7c	behaviour	proved	CovSweep_Dmg.source_any_zone		SWEEP: proved on the machine (CovSweep_Dmg.source_any_zone)
 610.1	none	open		S610-OneShotEffects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 610.2	behaviour	open		S610-OneShotEffects	W0b -> W6: same content as 603.7a (CovW0_K05.delay_created); a one-shot creating a delayed ability has no further machine behaviour to state
 610.3	behaviour	proved	CovW1b_K06.until_exiles	tokAttachE unrelated; need "until" return-to-zone second effect	tokAttachE unrelated; need "until" return-to-zone second effect | W1b: untilE = guarded exile + delayed trigger referring to the exiled card (DOpt.ref); retE returns the referred card (ret_run); 603.7c mask (DelayExpire) if it left exile
@@ -1206,7 +1206,7 @@ rule	class	status	theorem	needs	note
 610.3c	behaviour	proved	CovW1b_K06.return_owner	S610-OneShotEffects	cited only in module header UntilEffect | W1b: exile -> battlefield move gives the owner control (zctl)
 610.3d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect | W1b obstacle: simultaneity of several returns: each fired delayed trigger resolves separately on the stack; no simultaneous application of several one-shot effects
 610.4	behaviour	proved	CovW3_K20b.until_requests	S610-OneShotEffects	cited only in module header UntilEffect | W3 open: no effect phases a permanent out or in: EffI has no phasing case (EffI.gen keeps zones, EffI.move gives a new id); W3 built only the "until" exclusion from the untap-step phasing (ext 61) | W3c hub: phasing requests (Game.phq) carried out by the loop right after the effect (phApply in sxoRun: loop_applies, request_phases_out); "until" = request + ext 61 record + the second effect as a delayed trigger on the event referring to the permanent (phBackE requests its phasing in)
-610.4a	behaviour	partial	CovW3_K20b.back_requests		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3 partial: an "until" phase-out (ext 61) does not phase in by the untap TBA; phasing in by other effects (and the second one-shot effect) needs an effect that phases permanents in/out: EffI has no phasing case (EffI.gen keeps zones, EffI.move gives a new id) | W3c partial: not phased in by the untap TBA (CovW3_K20.until_not_in); other effects may phase it in (requests); "the second effect doesn't happen if it phased in by another effect even if it phased out again" is not tracked (no phase-in history)
+610.4a	behaviour	partial	CovW3_K20b.back_requests		SWEEP: partial stays: needs a phase-in history: Game.out keeps (id, phased out directly?) only; "phased in by another effect, even if phased out again" needs a per-request record of phase-ins (Phasing / GameValidStackP4.phApply); untap-step part is CovW3_K20.until_not_in
 610.4b	behaviour	proved	CovW3_K20b.until_passed	phaseOutIf PO helper; need game-level phase-out-until behaviour	phaseOutIf PO helper; need game-level phase-out-until behaviour | W3 open: as 610.4 | W3c: the event (source leaving) already happened when the effect would phase out: nothing happens (as 610.3a/b on the machine)
 610.4c	behaviour	proved	CovW3_K20b.until_passed	S610-OneShotEffects	W3 open: as 610.4 | W3c: as 610.4b for a resolving triggered ability
 610.4d	behaviour	open		S610-OneShotEffects	cited only in module header UntilEffect | W3 open: as 610.4 | W3c open: the second one-shot effects are delayed triggers (each its own stack entry), not simultaneous one-shot effects after the event
@@ -1217,24 +1217,24 @@ rule	class	status	theorem	needs	note
 611.2b	behaviour	proved	Assimilate.while_ends		
 611.2c	behaviour	proved	CovW3_K21e.modE_other	S611-ContinuousEffects	W0b -> W1: missing hook: continuous effects store object ids, not a locked set computed at start; needs affected-set snapshot in teffs/ceffs | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: store rows fix the object id when created (LayerStore.mkRow); a set-of-objects effect ("creatures you control get +1/+1") needs a row per object chosen at creation: leaf not written | W3 warm-up: a resolved P/T effect names its objects when it is created (store row ids; battleCry_eff picks the set as it resolves) and changes no other object's P/T, whatever happens later
 611.2d	behaviour	proved	SplitR101b.variable_once	S611-ContinuousEffects	specialisation of ResolveInfo.look_fixed
-611.2e	behaviour	open		S611-ContinuousEffects	cited only in module header TieVerb | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: "puts a permanent onto the battlefield and it is [characteristic]": needs the store row keyed to the new id created by the same effect (EffI.bind + rowE): leaf not written
+611.2e	behaviour	open		S611-ContinuousEffects	SWEEP: needs the layer-store row keyed to the new object created by the same effect: LayerStore rows (ext 41) name an object id; EffI.bind gives the new id but a store row written in the same effect is not applied simultaneously with entry (the store is read after moveStackObj/entS), and only P/T kinds exist (no "is [colour/type]" store)
 611.2f	behaviour	open		S611-ContinuousEffects	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: effects on the next spell cast: no store keyed by future spells (cast path, W2)
 611.3	none	open	ShieldLife.alive	S611-ContinuousEffects	vocabulary/definition, no behaviour
 611.3a	behaviour	proved	CDAGame.cdaZ_only_self		
 611.3b	behaviour	proved	StaticWhile.static_from_bf		
 611.3c	behaviour	open		S611-ContinuousEffects	W0b -> W1: missing hook: layer effects are not applied as the permanent enters (entW/refresh run after the move); needs refresh inside moveTo for the battlefield | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh
-611.3d	behaviour	open		S611-ContinuousEffects	W2 open: static abilities granting a cast-enabling ability lasting with the object: not written
+611.3d	behaviour	open		S611-ContinuousEffects	SWEEP: needs static grants of cast-enabling abilities with a lasting battlefield ability: Rules.abG grants activated abilities of permanents only; nothing grants a card an ability that functions after it is cast, so the duration split has no machine object
 612.1	behaviour	open		S612-TextChangingEffects	cited only in module header TextRoles | W1b obstacle: text-changing effects (Game.txt) are read only by CR/TransformLoop.wordNow, which no loop reader calls
 612.2	behaviour	proved	TransformLoop.txt_other_use		R112: restated on the machine (TransformLoop.txt_other_use)
 612.2a	behaviour	open		S612-TextChangingEffects	cited only in module header TextChange | W1b obstacle: as 612.1
 612.3	behaviour	open	TextChange.change_granted	sibling theorem TextChange.change_granted is this rule's content; credit belongs here	sibling theorem TextChange.change_granted is this rule's content; credit belongs here | W1b obstacle: as 612.1
 612.4	behaviour	open	TextChange.Txt	Txt structure; need text-change on tokens over Game	Txt structure; need text-change on tokens over Game | W1b obstacle: as 612.1
-612.5	behaviour	partial	TextChange.exchange_keeps		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: as 612.1 (text box exchange)
+612.5	behaviour	partial	TextChange.exchange_keeps		SWEEP: partial stays: needs a text-box exchange record (Game.txt holds single word replacements; abilities are Rules.ab by name, not text a permanent could swap); TextChange is a standalone model
 612.6	behaviour	open	TextChange.fullText	fullText Txt helper; need Game-level full-text effect	fullText Txt helper; need Game-level full-text effect | W1b obstacle: as 612.1 (full text)
-612.7	behaviour	open		S612-TextChangingEffects	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: as 612.1 (all names)
+612.7	behaviour	open		S612-TextChangingEffects	SWEEP: needs a card-name domain for "choose a card name" and readers of Game.txt on the loop: Game.txt is read only by TransformLoop.wordNow (off the loop's characteristics)
 612.8	behaviour	open	TextChange.setName	setName Txt helper; need Game-level name-setting effect	setName Txt helper; need Game-level name-setting effect | W1b obstacle: as 612.1 (name setting)
 612.9	behaviour	open	TextChange.addName	addName Txt helper; need name sticker effect in Game	addName Txt helper; need name sticker effect in Game
-612.10	behaviour	partial	TextChange.change_splice		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: splice adds text: no spell text in the machine (W2 K22)
+612.10	behaviour	partial	TextChange.change_splice		SWEEP: partial stays: needs spell text on the machine (splice adds text): a spell's effect is Rules.eff by name/mode, there is no text to add or change; TextChange is a standalone model
 613.1	behaviour	proved	Layers.order_sorted		
 613.1a	behaviour	proved	CopyVal.copy_then_layers		
 613.1b	behaviour	proved	Assimilate.ctlO_ctrl		
@@ -1270,9 +1270,9 @@ rule	class	status	theorem	needs	note
 613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
 613.7n	behaviour	open		S613-InteractionofContinuousEffects	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: simultaneous timestamps static vs resolving: store rows take g.fresh, statics take the source ts; tie order not stated
 613.8	behaviour	proved	Depend.sched_result		
-613.8a	behaviour	open	PTDepend.anyDep	anyDep def; need dependency theorem over layer application	anyDep def; need dependency theorem over layer application | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: PTDepend.depI (613.8a for P/T sublayers) is read by the store rule; a general dependency theorem over applying the store rows (beyond the dep_order witness) not written
+613.8a	behaviour	open	PTDepend.anyDep	anyDep def; need dependency theorem over layer application	SWEEP: needs a dependency theorem over the store's application: PTDepend.depI/anyDep define dependency for P/T sublayers and schedD applies it; a general theorem that a dependent effect is applied after its dependee (beyond the PTDepend.dep_order instance) is not proved, and dependency for layers 1-6 has no store
 613.8b	behaviour	proved	Depend.better_ready		
-613.8c	behaviour	open	Depend.sched	sched def; need reevaluation theorem	sched def; need reevaluation theorem | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: as 613.8a: schedD re-evaluates after each application; a general reevaluation theorem not written
+613.8c	behaviour	open	Depend.sched	sched def; need reevaluation theorem	SWEEP: needs a reevaluation theorem: PTDepend.schedD recomputes readiness (readyI over the remaining instances) after each application; a theorem that the order changes when dependency changes mid-application is not proved (only the dep_order instance)
 613.9	behaviour	proved	Cov613.later_overrides		
 613.10	behaviour	open		S613-InteractionofContinuousEffects	W0b -> W1: missing hook: player-affecting and rule-affecting effects have no ordering stage after characteristics in the layer pass | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: player-affecting effects have no layer pass (Pl.prot is set directly)
 613.11	behaviour	open		S613-InteractionofContinuousEffects	W0b -> W1: missing hook: player-affecting and rule-affecting effects have no ordering stage after characteristics in the layer pass | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: rule-affecting effects have no ordering stage
@@ -1315,17 +1315,17 @@ rule	class	status	theorem	needs	note
 615.1	behaviour	proved	CovW1c_K19.prevented	B8	W1 open: prevention effects apply as events happen: combat path only (primRD); effect damage has no RCtx (W6) | W1c: prevention applies as the event happens on effect damage too: fully prevented = only the write-back
 615.1a	behaviour	open		B8	cited only in module header ShieldMatch | W1 open: "prevent" effects: combat path only (W6)
 615.2	behaviour	open		B8	W1 open: prevention from a source: as 609.7 (W6)
-615.3	behaviour	open		B8	W1 open: no casting restriction on prevention spells: not written in W1
+615.3	behaviour	open		B8	SWEEP: no machine consequence: castC and activation checks never look at what kind of effect a spell or ability creates (no prevention-specific gate), and prevention rows end by their own write-back (Game.repW) or duration; there is no restriction to show absent beyond the gate's definition
 615.4	behaviour	proved	SplitR101b.prevent_not_back	B8	specialisation of NoBackInTime.primRD_prefix
 615.5	behaviour	open		B8	cited only in module header PrevExtra | W1 open: prevention with an additional effect reading the amount prevented: the trace (Game.repW) carries it but no effect reads it yet (W6)
 615.6	behaviour	proved	SplitR101b.prevented_no_event	B8	specialisation of DmgLoop.rd_shield_inert
 615.7	behaviour	proved	CovW1_K09.shield_reduces	B8	cited only in module header ShieldMerge | W1: hub H4 (Game.repW write-back, ext tag 40, after the 616.1 loop in primRD); +shield_absorbs, shield_record_after: shield of N lowers by what it prevented (combat damage path)
-615.8	behaviour	open		B8	cited only in module header ShieldLife | W1 open: "next time source would deal damage" shield: write-back exists (Game.repW); one-event shield leaf not written in W1 | W3 open: "the next time a specific source would deal damage": a prevention replacement (Rep Prim) sees only the damage primitive (Prim.dmg target amount), not its source: primRD passes no source to the reps
+615.8	behaviour	proved	CovSweep_Dmg.next_instance		SWEEP: proved on the machine (CovSweep_Dmg.next_instance)
 615.9	behaviour	open	Redirect.gated	gated Sh helper; need prevention-shield source recheck in Game	gated Sh helper; need prevention-shield source recheck in Game | W1 open: source-of-choice prevention with recheck: chosen-source record (W6)
 615.10	behaviour	proved	CovW2_W1b.static_per_event	B8	cited only in module header ShieldLife | W1 open: static "prevent N of that damage" per event: expressible as RCtx.reps without write-back; leaf not written in W1 | W2 warm-up: proved
 615.11	behaviour	proved	CovW3_W1e.each_shield	B8	W1 open: "next N to each of" shields: one record per object with the W1 write-back; leaf not written in W1 | W3 warm-up: one shield record per creature (each_shield); a shield applies only to damage to its creature (shield_own) and is depleted only by what its own tag prevented (deplete_own; CovW1_K09.shield_absorbs/reduces per creature)
 615.12	behaviour	proved	CounterGuard.shield_unpreventable		
-615.12a	behaviour	partial	PrevExtra.extras_once		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1 open: once-per-event prevention: replaceF drops a used rep (614.5) but no W1 theorem restated it on the machine
+615.12a	behaviour	proved	CovSweep_Dmg.unpreventable_once		SWEEP: proved on the machine (CovSweep_Dmg.unpreventable_once)
 615.13	behaviour	open		B8	W1 open: "when damage is prevented" triggers: no prevention event emitted (W6)
 616.1	behaviour	proved	Refinement.r86_refines		
 616.1a	behaviour	proved	ReplaceM.lowest_first		R112: restated on the machine (ReplaceM.lowest_first)
@@ -1421,9 +1421,9 @@ rule	class	status	theorem	needs	note
 701.12e	behaviour	open		BA/701.12-Exchange	W0b -> W1: missing hook: zone-for-zone card exchange (701.12d-f) needs a simultaneous two-way mover keeping attachments (GameMove has one-way movers only) | W1 open: exchange with attachments: as 701.12d (W6)
 701.12f	behaviour	open		BA/701.12-Exchange	W0b -> W1: missing hook: zone-for-zone card exchange (701.12d-f) needs a simultaneous two-way mover keeping attachments (GameMove has one-way movers only) | W1 open: exchange of two zones: as 701.12d (W6)
 701.12g	behaviour	open		BA/701.12-Exchange	W0b -> W6: life part identical to 701.12c (CovW0_K25.exchange_life); other numerical values (P/T) need W1 P/T-setting exchange
-701.12h	behaviour	open		BA/701.12-Exchange	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b obstacle: as 612.5
+701.12h	behaviour	open		BA/701.12-Exchange	SWEEP: needs a text-box exchange record: Game.txt holds word replacements (id, use, word a, word b) only; exchanging whole rules text needs an ability-table swap read by Rules.ab/abG
 701.13	heading	open			cited only in module header GameMoveR
-701.13a	behaviour	partial	KwR109c.exile_from_anywhere	BA/701.13-Exile	W0b -> W6: no distinct hook: exile = EffI.move t .exile from any zone; the definition is matched, behaviour is 400.7/406 (proved)
+701.13a	behaviour	partial	KwR109c.exile_from_anywhere	BA/701.13-Exile	SWEEP: partial stays: "from wherever it is" spans three movers: EffI.move (any zone but the stack and battlefield-only cases, KwR109c.exile_from_anywhere), EffI.leave/moveBf (battlefield) and Game.sxo (stack, GameValidStackP4.sxoRun); one statement over all three is not proved
 701.14	heading	open			cited only in module header FightG
 701.14a	behaviour	open		BA/701.14-Fight	W0b -> W1: missing hook: fight damage needs the layered power read at resolution and simultaneous damage of both creatures (prim .dmg in sequence re-reads shields/LKI); needs W1 LKI snapshot | W1 open: fight: needs layered power at resolution and effect damage with source results (effect damage has no keyword results) (W6) | W1c (B2): fight = two simultaneous damage events with layered power: dmgKE deals one at a time (second reads the first's results)
 701.14b	behaviour	proved	FightG.fightG_gone		
@@ -1450,7 +1450,7 @@ rule	class	status	theorem	needs	note
 701.19	heading	restated	Regen.destroy		cited only on a definition, no behaviour theorem
 701.19a	behaviour	proved	CovW1_K09.regen_replaces	BA/701.19-Regenerate	cited only in module header RegenSBA | W1: hub H5 (GO.rgn, dRep in destroyZ); +regen_expired (this turn), regen_then_destroy; removal from combat not on Game (HOLES-FILLED W1-1)
 701.19b	behaviour	open	Regen.St	Regen.St structure; need static regeneration replacement in Game	Regen.St structure; need static regeneration replacement in Game | W1 open: static regeneration (each time): needs a static destroy replacement table read by destroyZ; W1 dRep reads only one-shot shields (GO.rgn) (W6)
-701.19c	behaviour	partial	CovW1_K09.regenE_record	BA/701.19-Regenerate	cited only in module header Regen | W1: creating a shield is not regenerating (record unchanged); "can't be regenerated" not modelled
+701.19c	behaviour	partial	CovW1_K09.regenE_record	BA/701.19-Regenerate	SWEEP: partial stays: needs a "can't be regenerated" status: Gm.regenSBA (Game.lean:771) and the effect destroy (destroyZ) consult GO.rgn only; the shield-creation-is-not-regenerating half is CovW1_K09.regenE_record
 701.20	heading	proved	CovR93.reveal_shows		
 701.20a	behaviour	open		BA/701.20-Reveal	W0b -> W6: missing hook: reveal has no visibility state (who saw which card, for how long); hidden-information model absent
 701.20b	behaviour	proved	CovR93.reveal_stays		
@@ -1472,7 +1472,7 @@ rule	class	status	theorem	needs	note
 701.23e	behaviour	proved	CovW1b_K10.search_no_reveal	BA/701.23-Search	W1 open: search without reveal: hidden-info (Game.rvl) leaf not written in W1 | W1b: the search writes no reveal record (Game.rvl unchanged)
 701.23f	behaviour	open		BA/701.23-Search	cited only in module header SearchShuffle | W1 open: search replaced by portion: no search replacement (W6)
 701.23g	behaviour	proved	CovW2_W1b.search_anyway	BA/701.23-Search	W1 open: search with optional actions: leaf not written in W1 | W1b obstacle: optional search with impossible follow-up: EffI.choose with imp = true; leaf not written in W1b (time) | W2 warm-up: proved
-701.23h	behaviour	open		BA/701.23-Search	cited only in module header SearchShuffle | W1b obstacle: repeated searches = one search: not written
+701.23h	behaviour	open		BA/701.23-Search	SWEEP: needs search as a recorded action: EffI.first moves one card per call and logs no search event, so "the player searches only once" (one search for several instructions, seen by "whenever a player searches") has no machine reader
 701.23i	behaviour	open		BA/701.23-Search	W1 open: simultaneous searches: no simultaneous multi-player search (W6)
 701.23j	behaviour	proved	CovW1b_K10.from_outside	BA/701.23-Search	W1 open: search outside the game: EffI.fromOut exists; leaf not written in W1 | W1b: search outside the game = EffI.fromOut: a card the player owns there
 701.24	heading	restated	Pregame.shuffle		cited only on a definition, no behaviour theorem
@@ -1498,7 +1498,7 @@ rule	class	status	theorem	needs	note
 701.27d	behaviour	proved	TransformM.tf_not_dfc		R112: restated on the machine (TransformM.tf_not_dfc)
 701.27e	behaviour	proved	TransformM.tf_to_instant		R112: restated on the machine (TransformM.tf_to_instant)
 701.27f	behaviour	open	TransformLoop.tr_objs	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching	PARTIAL: tr_objs gives same object; need "transforms into" trigger matching | W1b obstacle: no "transforms" event in Events (tfq/tback bookkeeping only), so "transforms into" triggers have nothing to match
-701.27g	behaviour	partial	Transform.guarded_ignored		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: needs a record of whether the permanent transformed since the ability was put on the stack (Game.tback keeps a turn count only)
+701.27g	behaviour	partial	Transform.guarded_ignored		SWEEP: partial stays: needs a per-object transform history: Game.tback keeps (id, turns) only; "hasn't transformed since the ability was put on the stack" needs a transform event or counter compared with the stack entry's time
 701.27h	behaviour	proved	TransformCan.becomes_transformed		
 701.27i	behaviour	open		B1	W1 open: needs a face piece not in W1: GO.parts (split halves 709.5x, meld 202.3c), transform/convert restrictions and triggers (701.27/701.28), Adventure/Omen exile destination (716.3d/721.3d), prepared/aftermath/fuse casting paths; W1 hub gave only the off-battlefield normal set (CovW1_K13) | W1b obstacle: "as transforms" abilities: no replacement step on the transform (tfApply writes the face directly)
 701.27j	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-transformed with instant back face	enterTransformed P helper; need Game-level enter-transformed with instant back face | W1b obstacle: entering transformed with an instant back face: entry path has no face check (712.11b) | W1c (B5): entering transformed with an instant/sorcery back face: no face check on entry
@@ -1509,18 +1509,18 @@ rule	class	status	theorem	needs	note
 701.28d	behaviour	proved	TransformCan.not_dfc	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
 701.28e	behaviour	proved	TransformCan.to_instant	BA/701.28-Convert	R101: theorem is this rule's own content, credited to no other rule
 701.28f	behaviour	open	Transform.guarded	guarded P helper; need Game-level converted-since guard	guarded P helper; need Game-level converted-since guard | W1b obstacle: as 701.27g
-701.28g	behaviour	partial	Transform.turnOver_noTr		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: no "can't transform" restriction on the machine
+701.28g	behaviour	partial	Transform.turnOver_noTr		SWEEP: partial stays: needs a "can't transform" restriction on the machine (no Game/Perm field read by TransformLoop or the convert path)
 701.28h	behaviour	open	Transform.enterTransformed	enterTransformed P helper; need Game-level enter-converted	enterTransformed P helper; need Game-level enter-converted | W1b obstacle: as 701.27j
 701.29	heading	open			cited only in module header LibOps
 701.29a	behaviour	proved	CovW1_K25.scry_shape	BA/701.29-Fateseal	cited only in module header LibOps | W1: fateseal = scryE on an opponent's library with the fatesealer's choices (bot/key)
 701.30	heading	open			cited only in module header Clash
 701.30a	behaviour	proved	CovW1b_K25.clash_bottom	BA/701.30-Clash	W1 open: clash: reveal + arrange bottom choice; leaf not written in W1 (pieces exist) | W1b: clash = reveal top (Game.rvl, clash_reveals) then the player's bottom choice via EffI.arrange (clash_stays otherwise)
-701.30b	behaviour	open		BA/701.30-Clash	W1 open: clash with an opponent: leaf not written in W1 | W1b obstacle: clash with an opponent = two clashE in sequence; the simultaneity of the reveal is not represented (sequential reveals)
+701.30b	behaviour	open		BA/701.30-Clash	SWEEP: needs a simultaneous two-player reveal: CovW1b_K25.clashE reveals one player's top card per call; "you and that opponent each clash" is two sequential clashE with two reveal records, not one simultaneous reveal
 701.30c	behaviour	open		BA/701.30-Clash	cited only in module header Clash | W1b obstacle: as 701.30b (APNAP decisions after simultaneous reveal)
 701.30d	behaviour	open		BA/701.30-Clash	cited only in module header ClashScheme | W1 open: clash winner by mana value: needs mana value on GO (W2 K04)
 701.31	heading	open			
 701.31a	behaviour	open		B3	
-701.31b	behaviour	partial	CommandDecks.walk_count		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.31b	behaviour	partial	CommandDecks.walk_count		SWEEP: needs the planar deck in Game (top card, bottom placement, face-up planes); no Game field (CommandCards.lean:14)
 701.31c	behaviour	open		B3	
 701.31d	behaviour	open		B3	
 701.32	heading	open			
@@ -1528,8 +1528,8 @@ rule	class	status	theorem	needs	note
 701.32b	behaviour	open		B3	cited only in module header ClashScheme
 701.32c	behaviour	open		B3	
 701.33	heading	open			cited only in module header AbandonScheme
-701.33a	behaviour	partial	AbandonScheme.abandon_needs_ongoing		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
-701.33b	behaviour	partial	AbandonScheme.abandon_bottom		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
+701.33a	behaviour	partial	AbandonScheme.abandon_needs_ongoing		SWEEP: needs face-up ongoing schemes in Game (scheme slot with the ongoing flag) and an abandon action; no Game field
+701.33b	behaviour	partial	AbandonScheme.abandon_bottom		SWEEP: needs the scheme deck in Game (bottom placement on abandon); no Game field
 701.34	heading	open			cited only in module header Prolif
 701.34a	behaviour	proved	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)
 701.34b	behaviour	open		BA/701.34-Proliferate	cited only in module header MonstrousVote
@@ -1544,8 +1544,8 @@ rule	class	status	theorem	needs	note
 701.37c	behaviour	open		BA/701.37-Monstrosity	W0b -> W2: missing hook: 'monstrosity X' value must be recorded as it becomes monstrous (Linked/ext record from the activation X) — X lives in the activation, not the effect | W2 open: monstrosity X referenced: no X record on monstrous
 701.38	heading	open			cited only in module header Vote
 701.38a	behaviour	proved	CovW3_K01.vote_run	BA/701.38-Vote	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3: a vote = chooseAll in turn order from the specified player; the action sees every vote
-701.38b	behaviour	open		BA/701.38-Vote	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3 open: definitional (vote choices may be objects, words or values): CovW3_K01.chooseAll's options are numbers interpreted by the effect
-701.38c	behaviour	open		BA/701.38-Vote	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3 open: definitional ("voting" refers to an actual vote)
+701.38b	behaviour	open		BA/701.38-Vote	SWEEP: definitional, no separate machine consequence: vote options are option indices of EffI.choose/CovW3_K01.chooseAll interpreted by the effect (objects, words or values alike)
+701.38c	behaviour	open		BA/701.38-Vote	SWEEP: definitional, no separate machine consequence: "voting" is a card-data naming of a chooseAll sequence; the machine has no vote event to distinguish an actual vote from other choices
 701.38d	behaviour	proved	CovW3_K01.vote_run	ballot list def; need vote effect in Game	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3: a player's several votes are consecutive, at the time they would vote
 701.39	heading	open			cited only in module header CtrActs
 701.39a	behaviour	open		BA/701.39-Bolster	W0b -> W1: missing hook: bolster picks least LAYERED toughness among your creatures (needs refresh-before-read + tie choice); prims read stored Perm.tough | W1 open: bolster: least layered toughness needs refresh before read (W6)
@@ -1562,18 +1562,18 @@ rule	class	status	theorem	needs	note
 701.41a	behaviour	proved	KwActCounters.plus_one		
 701.42	heading	open			cited only in module header Meld
 701.42a	behaviour	proved	CovW1b_K14.meld_one_permanent	BA/701.42-Meld	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b hub GO.partOf: the loop's moves put a onto the battlefield and b into the component zone; meldStep writes the combined back face on a (cvo kept) and links b
-701.42b	behaviour	partial	CovW1b_K14.meld_refused	BA/701.42-Meld	cited only in module header Meld | W1b: the guard is card data (meld pair, not tokens); refusal proved, the pair table is not on the machine
+701.42b	behaviour	partial	CovW1b_K14.meld_refused	BA/701.42-Meld	SWEEP: partial stays: needs a meld-pair table on Rules: the pair guard is a parameter of the meld effect (CovW1b_K14), not card data read by the machine
 701.42c	behaviour	proved	CovW1b_K14.meld_refused	BA/701.42-Meld	cited only in module header Meld | W1b: a meld that can't happen (guard false) changes nothing
 701.43	heading	restated	Exert.untap		cited only on a definition, no behaviour theorem
 701.43a	behaviour	open		BA/701.43-Exert	cited only in module header Exert | W3 open: exert: the untap step reads no exert record (untapIn skips only phased-out; stun counters are a different rule)
-701.43b	behaviour	partial	Exert.twice_same_expiry		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3 open: as 701.43a
+701.43b	behaviour	partial	Exert.twice_same_expiry		SWEEP: partial stays: needs exert on the machine: no "exerted" status in Game/Perm read by the untap TBA (untapStepG untaps every permanent the active player controls); Exert is a standalone model
 701.43c	behaviour	open		BA/701.43-Exert	cited only in module header Exert | W3 open: as 701.43a
 701.43d	behaviour	open		BA/701.43-Exert	W3 open: "exert as it attacks" is an optional cost to attack (508.1g): the attack declaration has no cost step
 701.44	heading	open			cited only in module header Explore
 701.44a	behaviour	proved	CovW1c_K25.explore_shape	BA/701.44-Explore	W0b -> W1: missing hook: explore reveals the TOP library card (no library order accessor on Game.objs), LKI for a gone explorer, APNAP for simultaneous explores | W1b obstacle: explore is expressible (nthId top card, EffI.move to hand / prims plus 1 / optional move to graveyard); leaf not written in W1b (time) | W1c: explore: reveal top; land to hand, else +1/+1 counter and optional graveyard
 701.44b	behaviour	proved	CovW3_W1a.explore_event_last	BA/701.44-Explore	W0b -> W1: missing hook: explore reveals the TOP library card (no library order accessor on Game.objs), LKI for a gone explorer, APNAP for simultaneous explores | W1 open: explore completion event: Event.ext explore not wired (W6) | W3 warm-up: exploreE logs the explore event after the process
 701.44c	behaviour	proved	CovW1c_K25.explore_lki	BA/701.44-Explore	W0b -> W1: missing hook: explore reveals the TOP library card (no library order accessor on Game.objs), LKI for a gone explorer, APNAP for simultaneous explores | W1b obstacle: as 701.44a with Game.lki for a gone explorer; not written | W1c: gone explorer: last known information decides its controller
-701.44d	behaviour	open		BA/701.44-Explore	W0b -> W1: missing hook: explore reveals the TOP library card (no library order accessor on Game.objs), LKI for a gone explorer, APNAP for simultaneous explores | W1b obstacle: as 701.44a (APNAP order of several explores); not written
+701.44d	behaviour	open		BA/701.44-Explore	SWEEP: needs APNAP ordering of several simultaneous explores: each explore is one exploreE effect; several permanents exploring at once are separate stack entries/effects with no APNAP sequence over them inside one effect
 701.45	heading	open			
 701.45a	none	open		BA/701.45-Assemble	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 701.46	heading	open			cited only in module header CtrActs
@@ -1584,7 +1584,7 @@ rule	class	status	theorem	needs	note
 701.47c	behaviour	open		BA/701.47-Amass	W0b -> W1: missing hook: amass needs adding a creature subtype to an existing creature (layer-4 subtype add on an Army) and 'the amassed Army' reference record | W1b obstacle: as 701.47a
 701.47d	none	open			
 701.48	heading	open			
-701.48a	behaviour	open	GameValidP2.EffI	EffI type only; need learn effect	W0b -> W2: missing hook: learn = optional discard then draw, else Lesson from outside (EffI.fromOut exists) — needs 'if you do' result of the discard choice (bind on discard success) | W2 open: learn (outside-the-game Lesson): not written
+701.48a	behaviour	open	GameValidP2.EffI	EffI type only; need learn effect	SWEEP: needs "if you do" on a discard choice: learn = may discard then draw, or a Lesson from outside (EffI.fromOut); EffI.bind gives the new id of what moved but no branch on whether the optional discard happened
 701.49	heading	open			cited only in module header Venture
 701.49a	behaviour	proved	DungeonLoop.run_start	BA/701.49-VentureintotheDungeon	W3 audit: the machine's venture (DungeonLoop.ventureE, an EffI on Game.ext 24) starts the chosen dungeon at its topmost room
 701.49b	behaviour	proved	DungeonLoop.run_arrow	BA/701.49-VentureintotheDungeon	W3 audit: not on the bottommost room: the marker follows an arrow to the chosen room
@@ -1681,7 +1681,7 @@ rule	class	status	theorem	needs	note
 702.1a	behaviour	proved	CovW2_K03c.keyword_cost	BK/702.1-	cited only in module header CostCompose | W2 open: "[keyword] cost" refers to the keyword's variable cost: CostKw.cost of the parameter; statement not written | W2: proved
 702.1b	behaviour	proved	WardCost.paid_manaX		
 702.1c	behaviour	proved	KwLoop.granted_prot_blocks		
-702.1d	behaviour	open		BK/702.1-	W0b -> W1: missing hook: keywords are single bits, instance count not represented (flash redundancy; 'with [keyword]' = has); needs keyword instance list | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: "object with keyword" refers to kw bits / kwP6; statement not written (not damage-path)
+702.1d	behaviour	open		BK/702.1-	SWEEP: needs keyword instance lists for "with [keyword]": keyword presence is a bit (Perm.kw) or a kwP6 list per object; "with [keyword ability]" readers are card-data filters, there is no machine reader of "an object with a [keyword] ability" separate from the bit
 702.2	heading	restated	SBAP1.Flag.deathtouch		cited only on a definition, no behaviour theorem
 702.2a	none	open		BK/702.2-Deathtouch	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.2b	behaviour	proved	DmgLoop.hitR_deathtouch		
@@ -1700,15 +1700,15 @@ rule	class	status	theorem	needs	note
 702.4d	behaviour	proved	StrikeM.double_strike_hits		R112: restated on the machine (StrikeM.double_strike_hits)
 702.4e	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
-702.5a	behaviour	open	SplitR101c3.enchant_you_control	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	W0b -> W2: missing hook: enchant restricts what an Aura SPELL can target (cast pipeline target legality from enchK); only attach legality is on the machine | W2 open: enchant restriction for Aura spells' targets: hostOK/enchK exist; target-restriction statement not written
+702.5a	behaviour	open	SplitR101c3.enchant_you_control	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: needs enchant restrictions on Aura spell targets: SB.hostOK/enchK check what an Aura can enchant (704.5m), but the cast's target check (choiceOK, legalG) does not read the Aura's enchant restriction
 702.5b	none	open		BK/702.5-Enchant	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.5c	behaviour	proved	KwInstancesPaid.ench_cons		
 702.5d	behaviour	proved	CovW0_K18.player_aura	BK/702.5-Enchant	W0b K18: on GameAttach putOnto/attachG/attachPG
 702.6	heading	open			cited only in module header GameEquip
 702.6a	behaviour	proved	GameEquip.equip_not_opponent		
 702.6b	none	open		BK/702.6-Equip	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.6c	behaviour	open		BK/702.6-Equip	cited only in module header EquipQuality | W2 open: equip [quality] restrictions: equip is card data (Ab + target rule); not written
-702.6d	behaviour	open		BK/702.6-Equip	W2 open: multiple equip abilities: not written
+702.6c	behaviour	open		BK/702.6-Equip	SWEEP: needs equip as a machine ability: equip is card data (an Ab entry with a target rule); "equip [quality]" target restrictions live in the card's target function, not in a machine equip definition
+702.6d	behaviour	open		BK/702.6-Equip	SWEEP: no machine consequence to state separately: abilities are indexed entries of Rules.ab, each activated by its own index (Move.act src k); several equip entries are activated independently by construction
 702.6e	behaviour	open		BK/702.6-Equip	W2 open: equip planeswalker: attach treats a planeswalker as a creature: attachP has no "as though creature"
 702.7	heading	restated	SBAP1.Flag.firstStrike		cited only on a definition, no behaviour theorem
 702.7a	none	open		BK/702.7-FirstStrike	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
@@ -1768,10 +1768,10 @@ rule	class	status	theorem	needs	note
 702.16h	behaviour	proved	KwR98g.T.prot_each_colour	BK/702.16-Protection	R98 loop-level theorem
 702.16i	behaviour	proved	CovW2_W1c.protection_each	BK/702.16-Protection	W0b -> W1: missing hook: protection from each [set] must expand into separate protection instances (kwp list entries) in layer 6; kwP6 carries one quality per entry, no 'each' expansion | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: "protection from each" shorthand: kwp instances per quality exist; statement not written | W2 warm-up: proved
 702.16j	behaviour	proved	KwR98g.T.prot_everything	BK/702.16-Protection	R98 loop-level theorem
-702.16k	behaviour	partial	KwR98g.T.prot_player	BK/702.16-Protection	R98 PARTIAL: controlled sources only | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: protection from a player: no player quality code in Qual.hits
+702.16k	behaviour	partial	KwR98g.T.prot_player	BK/702.16-Protection	SWEEP: partial stays: needs a player quality code: protection from a player is Pl/Perm prot lists of Qual codes (Game.Qual.hits) with no code for "controlled/owned by player p" beyond controlled sources (KwR98g)
 702.16m	behaviour	proved	SplitR101c3.protection_redundant	BK/702.16-Protection	a
 702.16n	behaviour	open		BK/702.16-Protection	cited only in module header ProtQuality | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: "this effect doesn't remove" Aura exceptions: no exemption list in SB.unatt
-702.16p	behaviour	partial	ProtQuality.exempt_stays		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf
+702.16p	behaviour	partial	ProtQuality.exempt_stays		SWEEP: partial stays: needs protection exemptions on the machine: Qual.hits has no "except" variant, so "protection from X except Y" keeps Y blocked; ProtQuality is a standalone model
 702.17	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.17a	none	open		BK/702.17-Reach	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.17b	behaviour	proved	KwR99a.reach_flying	BK/702.17-Reach	R99 loop-level (evasion table / prune / band / fight)
@@ -1813,7 +1813,7 @@ rule	class	status	theorem	needs	note
 702.23c	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.24	heading	open			cited only in module header CumUp
 702.24a	behaviour	open		BK/702.24-CumulativeUpkeep	cited only in module header TrampleWardCum | W3 open: paying a cost while an ability resolves: EffI.run is Game -> Game and mana pools live in CS (Gm.CS.pools), so no effect can pay mana; ward's "unless pays" is the only payment step (Rules.wpay) - needs an in-resolution payment step
-702.24b	behaviour	open		BK/702.24-CumulativeUpkeep	cited only in module header CumUp | W3 open: as 702.24a (the age counters themselves are expressible: Prim.ctr kind)
+702.24b	behaviour	open		BK/702.24-CumulativeUpkeep	SWEEP: needs payment inside a resolution (702.24a open): cumulative upkeep's "pay for each age counter" needs pools during EffI.run (Game -> Game, pools are in CS); per-instance triggering is kwT and age counters are Perm.ctrs by kind
 702.25	heading	open			cited only in module header BlockTrig
 702.25a	behaviour	proved	CovW3_K21.flanking_iff	BK/702.25-Flanking	cited only in module header KwKinds | W3: blocked by a creature without (live) flanking -> blocker -1/-1 (flanking_iff, flanking_eff)
 702.25b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
@@ -1882,7 +1882,7 @@ rule	class	status	theorem	needs	note
 702.37f	behaviour	open		BK/702.37-Morph	W2 open: X in morph costs: upCost has no X
 702.37g	none	open		BK/702.37-Morph	R109: cross-reference / physical procedure, no machine behaviour
 702.38	heading	open			cited only in module header EntersWith
-702.38a	behaviour	open		BK/702.38-Amplify	W0b -> W2: missing hook: amplify reveals hand cards sharing a creature type as it enters: needs the reveal choice recorded by castC/finishSpell (and W1 type-derived Qual to share creature types) | W2 open: amplify: entry hook (finishSpell ent) leaf not written
+702.38a	behaviour	open		BK/702.38-Amplify	SWEEP: needs a reveal choice at entry: amplify reveals hand cards sharing a creature type as it enters; the entry hook Game.entH reads altp/phyl/ext only (no hand reveal input) and creature-type sharing needs subtype lists on hand cards
 702.38b	behaviour	open		BK/702.38-Amplify	W0b -> W2: missing hook: amplify reveals hand cards sharing a creature type as it enters: needs the reveal choice recorded by castC/finishSpell (and W1 type-derived Qual to share creature types) | W2 open: as 702.38a
 702.39	heading	open			cited only in module header Provoke
 702.39a	behaviour	open		BK/702.39-Provoke	cited only in module header KwKinds | W3 open: provoke targets a creature; a triggered ability's effect (Rules.eff of its key) cannot read the targets chosen for its stack entry (WG.etg/tgtE are used only for legality and TargetMask masking) - needs the effect indexed by the entry's targets; plus "block if able" requirement (BlockGame lure is card data) | W3d open: the target is now readable (Game.cur), but "block this creature if able" is a requirement on the block declaration (BlockGame lure is card data), not an effect the provoke ability can create
@@ -1922,8 +1922,8 @@ rule	class	status	theorem	needs	note
 702.48c	behaviour	proved	CovW2_K22e.offering_reduction	BK/702.48-Offering	cited only in module header KwRecords3 | W2: proved
 702.49	heading	open			
 702.49a	behaviour	open		BK/702.49-Ninjutsu	cited only in module header KwKinds | W2c open: ninjutsu activates from the hand keeping the card (Ab.zk 2, CovW2c_K23.hand_keep), but its cost part "return an unblocked attacking creature you control" is not payable on the hand path (handAct pays mana only; Ab.xc/sacO are battlefield-path parts)
-702.49b	behaviour	open		BK/702.49-Ninjutsu	W2 open: ninjutsu card revealed until the ability leaves the stack: Game.rvl not written by the hand-keep path
-702.49c	behaviour	open		BK/702.49-Ninjutsu	cited only in module header KwRecords3 | W2 open: ninjutsu: enters attacking the same defender: Game.entJ exists (sneak precedent); ninjutsu effect not written
+702.49b	behaviour	open		BK/702.49-Ninjutsu	SWEEP: needs the hand-keeping activation (GameActivate handAct, Ab.zk) to write Game.rvl for the revealed card and a reveal end when the ability leaves the stack (rvl has no end marker)
+702.49c	behaviour	open		BK/702.49-Ninjutsu	SWEEP: needs the attacked target readable by an effect: what the returned attacker attacked is CC.dfd (combat state); EffI.run is Game -> Game, so the ninjutsu effect cannot name the same player/planeswalker/battle for EffI.joinAtk
 702.49d	behaviour	open		BK/702.49-Ninjutsu	
 702.50	heading	open			
 702.50a	behaviour	open		BK/702.50-Epic	cited only in module header KwRecords3 | W3 open: epic's copy each upkeep needs a spell copy by a delayed trigger outside the stack resolution (the loop copies only by cpy of a resolving entry) and a per-player cast prohibition (castGate reads card data, not player state)
@@ -1932,7 +1932,7 @@ rule	class	status	theorem	needs	note
 702.51a	behaviour	proved	KwConvokeColor.one_mana		
 702.51b	behaviour	proved	KwConvokeLoop.convoke_kept		
 702.51c	behaviour	proved	KwConvokeLoop.convoked	BK/702.51-Convoke	cited only in module header KwConvokeLoop | W2: proved
-702.51d	behaviour	open		BK/702.51-Convoke	cited only in module header KwInstances | W2 open: redundant convoke instances: convoke is card data (credC), not per-instance; statement not written
+702.51d	behaviour	open		BK/702.51-Convoke	SWEEP: no machine consequence to state separately: convoke is a cast-cost reduction by card name (Rules.credC/KwConvokeLoop), one function per card, so a second instance has nothing to add; redundancy holds by construction
 702.52	heading	open			cited only in module header DredgeRun
 702.52a	behaviour	proved	DredgeRun.legal_dredges		R112: restated on the machine (DredgeRun.legal_dredges)
 702.52b	behaviour	proved	DredgeRun.short_draws		R112: restated on the machine (DredgeRun.short_draws)
@@ -1975,7 +1975,7 @@ rule	class	status	theorem	needs	note
 702.63b	behaviour	open		BK/702.63-Vanishing	W3 open: "when the last time counter is removed" needs counter events with their kind: Event.ctr carries no kind (Prim.ctr/unctr log .ctr t n for any kind)
 702.63c	behaviour	proved	CovW3_K21.each_separately	BK/702.63-Vanishing	cited only in module header KwInstances | W3: vanishing row; one trigger per instance
 702.64	heading	open			
-702.64a	behaviour	open		BK/702.64-Absorb	cited only in module header KwKinds | W1 open: absorb: static per-source prevention expressible in RCtx.reps (combat only); no keyword table feeding reps (W6)
+702.64a	behaviour	proved	CovSweep_Dmg.absorb_prevents		SWEEP: proved on the machine (CovSweep_Dmg.absorb_prevents)
 702.64b	behaviour	open		BK/702.64-Absorb	cited only in module header KwRecords5 | W1 open: absorb per source per time: as 702.64a (W6)
 702.64c	behaviour	open		BK/702.64-Absorb	cited only in module header KwInstancesPaid | W1 open: multiple absorb instances: keyword instances are single bits (W6)
 702.65	heading	open			
@@ -1984,7 +1984,7 @@ rule	class	status	theorem	needs	note
 702.66	heading	open			cited only in module header PaySub
 702.66a	behaviour	proved	CastSacCost.delve_le		
 702.66b	behaviour	proved	CovW2_K22d.delve_after_total	BK/702.66-Delve	cited only in module header KwRecords6 | W2: proved
-702.66c	behaviour	open		BK/702.66-Delve	cited only in module header KwInstances | W2 open: redundant delve: not written
+702.66c	behaviour	open		BK/702.66-Delve	SWEEP: no machine consequence to state separately: delve is the cast-cost part Rules.xexi by card name (one list per spell), so a second instance has nothing to add; redundancy holds by construction
 702.67	heading	open			cited only in module header FortifyLoop
 702.67a	behaviour	proved	FortifyLoop.resolve_attaches		
 702.67b	none	open		BK/702.67-Fortify	R109: cross-reference / physical procedure, no machine behaviour
@@ -2070,7 +2070,7 @@ rule	class	status	theorem	needs	note
 702.93	heading	open			cited only in module header Undying
 702.93a	behaviour	proved	CovW3_K21.undying_iff	BK/702.93-Undying	cited only in module header KwKinds | W3: dies with no +1/+1 counters (LKI via look-back) -> return with +1/+1 counter (undying_iff, undying_eff)
 702.94	heading	open			cited only in module header Madness
-702.94a	behaviour	open		BK/702.94-Miracle	cited only in module header Madness | W3 open: miracle (reveal as the first draw, then cast for its cost while the trigger resolves): needs a cast-during-resolution permission with a cost (Game.fcast has no cost; lcast is a lasting permission) - not written
+702.94a	behaviour	open		BK/702.94-Miracle	SWEEP: needs a cast-during-resolution permission with a cost: Game.fcast (608.2g) has no cost and Game.lcast is a lasting permission; miracle's "cast it by paying [cost]" while the trigger resolves needs fcast with a cost
 702.94b	behaviour	open		BK/702.94-Miracle	W3 open: as 702.94a (revealed until the ability leaves the stack: Game.rvl)
 702.95	heading	open			cited only in module header Soulbond
 702.95a	behaviour	proved	CovW3_K21c.soulbond_self	BK/702.95-Soulbond	cited only in module header KwRecords9 | W3 open: soulbond pairing (a pair record lasting while both are creatures under your control): not written in W3 | W3: both soulbond triggers as one kw row (soulbond_self/_other) with the pairing effect (pair_made)
@@ -2081,7 +2081,7 @@ rule	class	status	theorem	needs	note
 702.96	heading	open			
 702.96a	behaviour	proved	CovW2_K22c.overload_def	BK/702.96-Overload	cited only in module header KwRecords9 | W2: proved
 702.96b	behaviour	proved	CovW2_K22.overload_no_targets		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W2: proved
-702.96c	behaviour	partial	Cov702a.overload_text_change		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W2 open: overload's text change: the variant mode stands for the changed text; no text-change record
+702.96c	behaviour	partial	Cov702a.overload_text_change		SWEEP: partial stays: needs a text-change record for "target" -> "each": overload is a variant mode (Rules.mOK, odd mode); the changed text itself is not on the machine
 702.97	heading	open			cited only in module header Afterlife
 702.97a	behaviour	proved	CovW2c_K23.scavenge	BK/702.97-Scavenge	cited only in module header LogLkiUses | W2: proved
 702.98	heading	open			cited only in module header Unleash
@@ -2100,9 +2100,9 @@ rule	class	status	theorem	needs	note
 702.101b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.102	heading	open			
 702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
-702.102b	behaviour	partial	Cov702a.fused_combined		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: fused split spell: combined characteristics of both halves are not computed (GO.alt holds the halves separately)
+702.102b	behaviour	partial	Cov702a.fused_combined		SWEEP: partial stays: needs combined characteristics of a fused split card on the stack: GO.alt holds the halves separately and the stack object takes one face (faceCh); no union of both halves
 702.102c	behaviour	open		BK/702.102-Fuse	cited only in module header KwRecords10 | W1b obstacle: fuse total cost: cast path (W2)
-702.102d	behaviour	partial	Cov702a.fused_left_then_right		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle: fuse resolution order: one effect per spell on the stack (W2)
+702.102d	behaviour	partial	Cov702a.fused_left_then_right		SWEEP: partial stays: needs one spell with two effects in order: a stack entry resolves one Rules.eff (by name/mode); fuse's left-then-right needs a two-part effect read from both halves
 702.103	heading	open			
 702.103a	behaviour	proved	CovW2_K22c.bestow_def	BK/702.103-Bestow	cited only in module header CostCompose | W2: proved
 702.103b	behaviour	open		BK/702.103-Bestow	W2 open: bestowed Aura spell status (type change on the stack): no bestowed designation on the machine
@@ -2161,7 +2161,7 @@ rule	class	status	theorem	needs	note
 702.118c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.119	heading	open			
 702.119a	behaviour	proved	CastSacCost.emerge_one		
-702.119b	behaviour	open	CastCostVariants.oneWith	helper unwired; needs emerge-from-quality cast	helper unwired; needs emerge-from-quality cast | W2 open: emerge from [quality]: xsac + credA exist; leaf not written
+702.119b	behaviour	proved	CovSweep_Cost.emerge_quality		SWEEP: proved on the machine (CovSweep_Cost.emerge_quality)
 702.119c	behaviour	proved	CastCostVariants.chosen_read		
 702.120	heading	open			cited only in module header Escalate
 702.120a	behaviour	proved	CovW2_K22.escalate_beyond_first	helper unwired; needs escalate cost in castC	helper unwired; needs escalate cost in castC | W2: proved
@@ -2211,7 +2211,7 @@ rule	class	status	theorem	needs	note
 702.130b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.131	heading	open			cited only in module header Ascend
 702.131a	behaviour	proved	CovW3_K26c.ascend_eff		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3 open: city's blessing "for the rest of the game" from a static checked any time: needs a state-based designation check in the 117.5 window (as 603.8); the spell version is expressible as an effect (not written) | W3: ascend on an instant/sorcery: with ten or more permanents and no city's blessing the player gets it (ext 68 record, never removed); otherwise nothing
-702.131b	behaviour	partial	Cov702a.ascend_permanent		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3 open: as 702.131a
+702.131b	behaviour	partial	Cov702a.ascend_permanent		SWEEP: partial stays: needs a state check for ascend on permanents: Gm.applies/SB.step see the Game but have no "gets the city's blessing" action; a static condition check outside SBAs is not on the loop (W3 not built)
 702.131c	none	open	SBAP1.Desig	BK/702.131-Ascend	R101 (d) marker designation, no rules meaning
 702.131d	behaviour	open		BK/702.131-Ascend	cited only in module header RefreshBeforeTriggers | W3 open: as 702.131a (continuous effects reapplied before triggers: the window recomputes layers first, lay)
 702.132	heading	open			
@@ -2233,7 +2233,7 @@ rule	class	status	theorem	needs	note
 702.138	heading	open			cited only in module header CastKw
 702.138a	behaviour	proved	KwEscapeLoop.not_from_hand		
 702.138b	behaviour	proved	KwEscapeLoop.cast_escaped		
-702.138c	behaviour	open		BK/702.138-Escape	W0b -> W2: missing hook: 'escaped' cast-method record not passed to the entry hook (finishSpell ent sees g0, id, name only); needs castC alt-cost record | W2 open: escape counters: KwEscapeLoop.escaped gives the status; entry-hook leaf not written
+702.138c	behaviour	proved	CovSweep_Kw.escapes_with_counters		SWEEP: proved on the machine (CovSweep_Kw.escapes_with_counters)
 702.138d	behaviour	proved	KwEscapeLoop.escapes_with		
 702.139	heading	restated	GameValidP2.bringOut		cited only on a definition, no behaviour theorem
 702.139a	behaviour	open		BK/702.139-Companion	
@@ -2255,7 +2255,7 @@ rule	class	status	theorem	needs	note
 702.143	heading	open			cited only in module header KwPlotForetell
 702.143a	behaviour	proved	KwForetellDown.fd_down		
 702.143b	behaviour	proved	KwStatus.sa_no_move		
-702.143c	behaviour	open		BK/702.143-Foretell	cited only in module header KwActs | W2 open: "foretold" status: saK marks the foretold exile (dpile key 143); a reader for the spell cast from it not written
+702.143c	behaviour	proved	CovSweep_Kw.foretold_by_action		SWEEP: proved on the machine (CovSweep_Kw.foretold_by_action)
 702.143d	behaviour	proved	SplitR101c2.foretell_effect	BK/702.143-Foretell	a
 702.143e	behaviour	open		BK/702.143-Foretell	W2 open: distinguishable foretold cards: bookkeeping obligation
 702.143f	behaviour	open		BK/702.143-Foretell	
@@ -2273,7 +2273,7 @@ rule	class	status	theorem	needs	note
 702.146a	behaviour	proved	KwDisturbLoop.only_from_graveyard		
 702.146b	behaviour	proved	KwDisturbLoop.cast_marks		
 702.147	heading	open			cited only in module header Decayed
-702.147a	behaviour	partial	CovW3_K21.decayed_eff		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3: trigger half proved (decayed_iff, decayed_eff: delayed end-of-combat sacrifice); static "can't block" half not tied to the keyword (BlockGame cantB is card data) | W3 partial: trigger half proved (CovW3_K21.decayed_iff/_eff); the static "can't block" is the cantBlock flag as card data, not tied to the keyword
+702.147a	behaviour	partial	CovW3_K21.decayed_eff		SWEEP: partial stays: needs the keyword tied to blocking: decayed's "can't block" is BlockGame card data (cantB), not read from the live keyword; the trigger half is CovW3_K21.decayed_eff
 702.148	heading	open			cited only in module header KwAltLoop
 702.148a	behaviour	proved	KwAltLoop.alt_cost		
 702.148b	none	open	Game.Game	BK/702.148-Cleave	cross-reference to 612
@@ -2284,7 +2284,7 @@ rule	class	status	theorem	needs	note
 702.150	heading	open			
 702.150a	behaviour	proved	HookResolveP3.gpass_comp		
 702.151	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
-702.151a	behaviour	open		BK/702.151-Reconfigure	cited only in module header KwKinds | W2 open: reconfigure attach/unattach abilities: reconf flag exists; abilities not written
+702.151a	behaviour	open		BK/702.151-Reconfigure	SWEEP: needs an unattach effect: EffI has attach/attachP/putOnto but no "unattach this permanent" case (GameValidP2:371); reconfigure's attach half is EffI.attach, the creature status after unattach is SB.fixP (reconf)
 702.151b	behaviour	proved	CardTypesP3.reconf_unattach_creature		
 702.152	heading	open			cited only in module header Temp
 702.152a	behaviour	open		BK/702.152-Blitz	cited only in module header CostCompose | W2 open: blitz's sacrifice/draw delayed trigger (W3)
@@ -2298,7 +2298,7 @@ rule	class	status	theorem	needs	note
 702.154c	behaviour	open		BK/702.154-Enlist	cited only in module header KwActs | W3 open: as 702.154a
 702.154d	behaviour	open		BK/702.154-Enlist	cited only in module header KwInstances | W3 open: as 702.154a
 702.155	heading	open			
-702.155a	behaviour	open	Saga.firedRA	needs read ahead on Game loop	needs read ahead on Game loop | W3 open: read ahead's trigger restriction on the turn it entered needs the lore counters it entered with to be a lore event (entS sets lore without an event) and the entry turn (event log): not written
+702.155a	behaviour	open	Saga.firedRA	needs read ahead on Game loop	SWEEP: needs the lore counters a Saga enters with as a lore event and the entry turn: entS sets lore without an event (Game.entS), so read ahead's "chapters below the chosen one don't trigger" has no event to suppress
 702.155b	behaviour	open	CovW3_K15b.saga_enters_ra	BK/702.155-ReadAhead	W3b partial: as 715.3b
 702.155c	behaviour	proved	CovW3_K15b.ra_redundant	BK/702.155-ReadAhead	cited only in module header KwInstances | W3: the rule reads only whether a read-ahead instance exists
 702.156	heading	open			cited only in module header KwCtrLoop
@@ -2333,14 +2333,14 @@ rule	class	status	theorem	needs	note
 702.165c	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder | W1b obstacle: as 702.165b
 702.165d	behaviour	open		BK/702.165-Backup	W1 open: permanent copy effects are on the machine (CovW1_K11.copyE) but this row needs a piece not in W1: token table / token name+subtype on create (111.x), cast-a-copy and spell/ability copies (707.10-707.14, 112.x), CDA exception (707.9d), copied choices/links (707.6/707.7), face-down copies (708.10) | W1b obstacle: as 702.165b
 702.166	heading	open			cited only in module header KwBargain
-702.166a	behaviour	open	SplitR101c3.bargain_sacrifice	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W2 open: bargain cost: xsac (CastSacCost.bargainOK) + adds; through-loop statement not written
+702.166a	behaviour	proved	CovSweep_Cost.bargain_sac		SWEEP: proved on the machine (CovSweep_Cost.bargain_sac)
 702.166b	behaviour	proved	KwBargain.bargained_mark		
 702.166c	behaviour	proved	CovW2_K22b.bargain_linked	sibling permBargained_iff is this rule's content	sibling permBargained_iff is this rule's content | W2: proved
 702.166d	behaviour	proved	CovW2_K22.bargain_targets	BK/702.166-Bargain	cited only in module header KwBargain | W2: proved
 702.167	heading	open			
-702.167a	behaviour	open		BK/702.167-Craft	W2 open: craft: exile this + materials from battlefield/graveyard as cost: Ab.xc generic cost exists; craft leaf not written
+702.167a	behaviour	open		BK/702.167-Craft	SWEEP: needs exile activation costs: Ab (GameActivate:25-48) has sacC/sacO/discC/ctrC/xc (xc keeps every zone) but no "exile this permanent" or "exile chosen permanents/graveyard cards" cost part
 702.167b	behaviour	open	ZoneScope.craft	needs craft materials (bf permanent or gy card) on Game	needs craft materials (bf permanent or gy card) on Game | W2 open: as 702.167a
-702.167c	behaviour	open		BK/702.167-Craft	W2 open: "exiled cards used to craft it": links ledger not written by the cost
+702.167c	behaviour	open		BK/702.167-Craft	SWEEP: needs the craft cost's exiled cards recorded in Game.links for the returned permanent; the craft exile cost itself is not on the machine (702.167a)
 702.168	heading	open			cited only in module header FaceDown
 702.168a	behaviour	proved	CovW2_K12b.disguise_def	R101 (c) needs disguise face-down cast with ward 2	R101 (c) needs disguise face-down cast with ward 2 | W2: proved
 702.168b	behaviour	open		BK/702.168-Disguise	W2 open: covered by CovW2_K12b.disguise_def (profile 2/2 + ward {2} via fdKps) as 702.168a's statement; the announcement/hidden-card handling of this row has no separate statement
@@ -2358,7 +2358,7 @@ rule	class	status	theorem	needs	note
 702.170b	behaviour	proved	CovW2_K22b.plot_no_stack	BK/702.170-Plot	cited only in module header KwStatus | W2: proved
 702.170c	behaviour	proved	SplitR101c2.plot_effect	BK/702.170-Plot	a
 702.170d	behaviour	proved	KwExileSA.saG_restr		
-702.170e	behaviour	open		BK/702.170-Plot	cited only in module header KwActs | W2 open: definitional (plotting = the special action)
+702.170e	behaviour	open		BK/702.170-Plot	SWEEP: definitional, no separate machine consequence: plotting is the exile special action of kind 1 (Rules.exSAk, saTime; 116.2k/702.170b proved); no reader of "plotted" other than that action exists
 702.170f	behaviour	open		BK/702.170-Plot	W2 open: plot from another zone: saFind looks only in the hand
 702.171	heading	open			cited only in module header KwAddLoop
 702.171a	behaviour	proved	KwAddLoop.saddle_short		
@@ -2371,10 +2371,10 @@ rule	class	status	theorem	needs	note
 702.173a	behaviour	proved	CovW2_K22b.freerunning_gate	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W2: proved
 702.174	heading	open			cited only in module header KwAddLoop
 702.174a	behaviour	proved	KwAddLoop.gift_not_promised		
-702.174b	behaviour	open		BK/702.174-Gift	cited only in module header KwAddPaid | W2 open: gift's second ability (ETB trigger W3 / spell part effMX): not written
+702.174b	behaviour	open		BK/702.174-Gift	SWEEP: needs the gift trigger on permanents: "when this enters, if its gift cost was paid" needs an enters trigger whose intervening if reads KwAddPaid.permPaid through spellOfPerm; the kwT table has no entry-with-paid-cost condition (the spell part is effMX, 702.174k)
 702.174c	behaviour	proved	SplitR101c2.gift_triggers	BK/702.174-Gift	a
 702.174d	behaviour	proved	SplitR101c2.gift_food_new	BK/702.174-Gift	a
-702.174e	behaviour	open	KwAddLoop.giftCard	sibling def is the content (giftCard = draw)	sibling def is the content (giftCard = draw) | W2 open: gift kinds as effects (draw/token): not written
+702.174e	behaviour	open	KwAddLoop.giftCard	sibling def is the content (giftCard = draw)	SWEEP: no distinct machine consequence: "gift a card" is KwAddLoop.giftCard = EffI.draw for the chosen player (card data); a theorem would only repeat that definition
 702.174f	behaviour	open		BK/702.174-Gift	W2 open: as 702.174e
 702.174g	behaviour	proved	SplitR101c2.gift_turn_to_chosen	BK/702.174-Gift	b
 702.174h	behaviour	open		BK/702.174-Gift	W2 open: as 702.174e
@@ -2384,7 +2384,7 @@ rule	class	status	theorem	needs	note
 702.174m	behaviour	proved	CovW2_K22.gift_targets	BK/702.174-Gift	cited only in module header KwAddLoop | W2: proved
 702.175	heading	open			cited only in module header KwSquadOffspring
 702.175a	behaviour	proved	KwSquadOffspring.off_unpaid		
-702.175b	behaviour	open		BK/702.175-Offspring	cited only in module header KwInstancesPaid | W2 open: offspring instances paid separately: each kwp instance is its own ckTable opt index; statement not written
+702.175b	behaviour	proved	CovSweep_Cast.offspring_separate		SWEEP: proved on the machine (CovSweep_Cast.offspring_separate)
 702.176	heading	open			cited only in module header KwImpendingLoop
 702.176a	behaviour	proved	HookResolveP3.gpass_imp		
 702.177	heading	open			cited only in module header KwExhaust
@@ -2395,11 +2395,11 @@ rule	class	status	theorem	needs	note
 702.178b	behaviour	open		BK/702.178-MaxSpeed	W3 open: max speed grants abilities: static grants (as 107.8)
 702.179	heading	open			cited only in module header KwSpeed
 702.179a	behaviour	proved	KwSpeed.engines_one		
-702.179b	behaviour	open	SplitR101c.no_speed_until_set	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W3 open: definitional: no speed until set (KwSpeed.speed? = none without a row)
+702.179b	behaviour	open	SplitR101c.no_speed_until_set	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: definitional, no separate machine consequence: speed is a KwSpeed ext row; "no speed until set" is the absence of a row (KwSpeed.speed? = none), which is the definition itself
 702.179c	behaviour	proved	KwSpeed.inc_from_none		
 702.179d	behaviour	proved	KwSpeed.speedUp_inc		
-702.179e	behaviour	open	KwSpeed.maxActive_iff	sibling theorem KwSpeed.maxActive_iff is this rule's content	sibling theorem KwSpeed.maxActive_iff is this rule's content | W3 open: definitional: max speed = speed 4 (KwSpeed.maxActive_iff)
-702.179f	behaviour	open	SpeedNull.raise	standalone; needs speed-0 read for effects on Game	standalone; needs speed-0 read for effects on Game | W3 open: definitional: no speed reads as 0 (KwSpeed.speedN)
+702.179e	behaviour	open	KwSpeed.maxActive_iff	sibling theorem KwSpeed.maxActive_iff is this rule's content	SWEEP: definitional, no separate machine consequence: max speed = speed 4 is KwSpeed.maxActive_iff (credited to the speed rows); stating it again would only repeat that definition
+702.179f	behaviour	open	SpeedNull.raise	standalone; needs speed-0 read for effects on Game	SWEEP: definitional, no separate machine consequence: an effect reading a missing speed gets 0 by KwSpeed.speedN's default, which is the definition itself
 702.180	heading	open			cited only in module header CastKw
 702.180a	behaviour	proved	KwHarmonizeTap.red_harmonize		
 702.180b	behaviour	proved	KwHarmonizeTap.tapped		
@@ -2421,11 +2421,11 @@ rule	class	status	theorem	needs	note
 702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
 702.186b	behaviour	proved	SplitR101c.inf_off_unharnessed	BK/702.186-Infinity	a
 702.187	heading	open			cited only in module header KwCondAlt
-702.187a	behaviour	open	SplitR101c2.mayhem_discarded	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W2 open: mayhem: the gate needs the specific card (Rules.altOK has no object id; gyc has no condition)
+702.187a	behaviour	open	SplitR101c2.mayhem_discarded	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: needs the cast gate to see the specific card: mayhem functions while the card is in a graveyard, but Rules.altOK has no object id and Rules.gyc has no condition (it was discarded this turn)
 702.187b	behaviour	open		BK/702.187-Mayhem	cited only in module header CostCompose | W2 open: as 702.187a
 702.187c	behaviour	open		BK/702.187-Mayhem	cited only in module header KwCondAlt | W2 open: as 702.187a
 702.188	heading	open			
-702.188a	behaviour	open	GameValidP3.Rules	R101 (c) needs web-slinging alt cost (return tapped creature)	R101 (c) needs web-slinging alt cost (return tapped creature) | W2 open: web-slinging: alt cost + return a tapped creature (Rules.xret reading altp): leaf not written
+702.188a	behaviour	proved	CovSweep_Cost.web_tapped		SWEEP: proved on the machine (CovSweep_Cost.web_tapped)
 702.189	heading	open			
 702.189a	behaviour	proved	KwFirebendLoop.emptyF_keep		
 702.189b	behaviour	open		BK/702.189-Firebending	cited only in module header KwActs | W3 open: firebending adds mana to a pool (CS), which no effect can reach (as 702.24a)
@@ -2467,7 +2467,7 @@ rule	class	status	theorem	needs	note
 703.4i	behaviour	proved	CovR95a.attack_tba		
 703.4j	behaviour	proved	CovR95a.block_tba		
 703.4k	behaviour	proved	CovR95a.assign_tba		
-703.4m	behaviour	open		S703-TurnBasedActions	cited only in module header TurnBasedLoop | W3 open: combat damage dealt simultaneously after assignment: damageStepR deals the whole accepted assignment in one step - statement not written
+703.4m	behaviour	open		S703-TurnBasedActions	SWEEP: needs an order-independence lemma for the damage fold: damageStepR (GameValidStackP7:33) deals the accepted assignment in one step but folds primRD entry by entry over the evolving game; simultaneity (the result does not depend on the order of the entries) is not proved
 703.4n	behaviour	proved	TurnBasedLoop.cleanup_waits		
 703.4p	behaviour	proved	TurnBasedLoop.cleanup_acts		
 703.4q	behaviour	open		S703-TurnBasedActions	W0b -> W6: same as 500.4 (CovR114.pools_empty_after_step, emptyPoolsK); no distinct statement
@@ -2475,7 +2475,7 @@ rule	class	status	theorem	needs	note
 704.1a	none	open		S704-StateBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 704.2	behaviour	proved	GameValidAllP6.fcstep_settled	generic SBASys; needs loop-level SBA-before-priority theorem	W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 audit: after every input, any state in which a player may get priority is an SBA fixpoint; the check takes no player input
 704.3	behaviour	proved	GameValidAllP6.fcstep_settled		W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 audit: every state in which a player may get priority (stepDone false) after any input is an SBA fixpoint with no waiting trigger (the window repeats the check until nothing applies)
-704.4	behaviour	open		S704-StateBasedActions	W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 open: SBAs ignore what happens during a resolution: the check runs only after the input (fcAct_settled) - statement contrasting with triggers not written
+704.4	behaviour	open		S704-StateBasedActions	SWEEP: no machine situation: SBAs run only in the 117.5 check after an input (fcAct, settleC); a resolution happens inside EffI.run (Game -> Game), which never calls the SBA step, so there is no state during a resolution to state it over
 704.5	heading	open	GameValidAllP6.fcrun_settled	S704-StateBasedActions	heading list
 704.5a	behaviour	proved	GameValidStackP4.settled_players		
 704.5b	behaviour	proved	EffDraw.draw_none_flag		
@@ -2493,7 +2493,7 @@ rule	class	status	theorem	needs	note
 704.5p	behaviour	proved	AuraNotCreature.cb_unattached		
 704.5q	behaviour	proved	GameValidStackP4.settled_counters		R112: restated on the machine (GameValidStackP4.settled_counters)
 704.5r	behaviour	proved	SBALemmas.cap_settled		
-704.5s	behaviour	open	SplitR101c.saga_final_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W3 open: as 715.4
+704.5s	behaviour	open	SplitR101c.saga_final_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: needs an SBA that sees the stack: Gm.applies/SB.step read the Game only, so "not the source of a chapter ability that has triggered but not yet left the stack" cannot be checked (as 715.4)
 704.5t	behaviour	open		S704-StateBasedActions	W3 open: as 309.6
 704.5u	behaviour	open		S704-StateBasedActions	W3 open: as 702.158a
 704.5v	behaviour	proved	CovW1_K16.siege_zero_gone		W1 re-credit: was BattleSBA.nonsiege_zero_defense (704.5w content); pending-source exception BattleSBA.siege_pending_stays
@@ -2512,13 +2512,13 @@ rule	class	status	theorem	needs	note
 704.8	behaviour	open		S704-StateBasedActions	W0b -> W1: missing hook: SBA results are not passed through replacement effects as one event (704.7), and SBA leaves need LKI from the pre-SBA board (704.8): W1 replacement + LKI | W1b obstacle: SBA results are applied by Gm.act per object with no replacement list (only the regeneration shield was added); a general replacement of SBA events (704.7) needs RCtx in Game.step, whose termination measure is per object (Gm.m) and would need a measure for replaced events
 705.1	behaviour	proved	RandomLoop.flip_two		R112: restated on the machine (RandomLoop.flip_two)
 705.2	behaviour	open	CoinFlip.wonBy	needs coin win/lose model on Game	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
-705.3	behaviour	open		needs stated-result coin flips on Game	W0b -> W6: only a rfl restatement over a helper is available (CovW0_K39.fixed_flip / modified_result); needs an override/modifier field in the machine's roll/flip (Game.coinO/dieO) to be behaviour
+705.3	behaviour	open		needs stated-result coin flips on Game	SWEEP: needs a coin override on the machine: RandomLoop.flip reads Game.coinO only; a stated result needs an override row (per flip index) read by flip, otherwise the "stated" flip is card data ignoring the side (CovW0_K39.fixed_flip, rfl)
 706.1	behaviour	proved	CovR91.roll_is_face		
 706.1a	behaviour	proved	RandomLoop.roll_face		
 706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	W0b -> W6: only a rfl restatement over a helper is available (CovW0_K39.fixed_flip / modified_result); needs an override/modifier field in the machine's roll/flip (Game.coinO/dieO) to be behaviour
-706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	W0b -> W6: only a rfl restatement over a helper is available (CovW0_K39.fixed_flip / modified_result); needs an override/modifier field in the machine's roll/flip (Game.coinO/dieO) to be behaviour
-706.2b	behaviour	partial	DieRoll.add_survives_reroll		W0b -> W6: only a rfl restatement over a helper is available (CovW0_K39.fixed_flip / modified_result); needs an override/modifier field in the machine's roll/flip (Game.coinO/dieO) to be behaviour
+706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	SWEEP: needs die modifiers on the machine: RandomLoop.roll passes the natural face (Game.dieO) to card data; there is no modifier record (sources of modifiers, 706.2) the loop applies, so "final result after all modifiers" is card data (CovW0_K39.modified_result, rfl)
+706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	SWEEP: needs optional/costed die modifiers with a mana-ability window during the resolution: EffI.run is Game -> Game (pools in CS), no payment step inside a roll
+706.2b	behaviour	partial	DieRoll.add_survives_reroll		SWEEP: partial stays: needs the modifier choice order (reroll first, then additions) on the machine; DieRoll is a standalone model of Roll/mods
 706.3	heading	open		S706-RollingaDie	W0 Part B: heading in sentence form, no machine behaviour
 706.3a	behaviour	proved	CovW0_K39.table_effect	S706-RollingaDie	W0 K39: on RandomLoop.roll (EffI.look dieO)
 706.3b	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
@@ -2606,7 +2606,7 @@ rule	class	status	theorem	needs	note
 710.1c	behaviour	open		B1	cited only in module header FlipCard | W1b obstacle: as 710.1 (colour/mana cost unchanged on flip)
 710.2	behaviour	proved	CovW1_K13.leave_normal	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W1: other zones: normal set (leaveP); flipped set on bf via GO.showAlt (R96)
 710.3	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-710.4	behaviour	partial	CovW1_K13.leave_normal	B1	cited only in module header FlipCard | W1: "retains no memory" on leaving proved; one-way flipping not stated
+710.4	behaviour	partial	CovW1_K13.leave_normal	B1	SWEEP: partial stays: needs a flipped status: the machine turns permanents over through Game.tfq/tback (TransformLoop), with no flip-specific record and no guard against turning a flipped permanent back; the "no memory after leaving" half is CovW1_K13.leave_normal
 710.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: flip alternative name may be chosen
 711.1	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 711.2	behaviour	open		S711-LevelerCards	cited only in module header Level | W3 open: as 107.8
@@ -2668,7 +2668,7 @@ rule	class	status	theorem	needs	note
 713.5	behaviour	open		B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1c (B3): each face's characteristics: GO.nrm/alt; no statement
 713.5a	behaviour	proved	CovW1b_K14.meld_leaves_front	B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b: leaving the battlefield restores own values (cvo) and the normal (front) set
 713.5b	behaviour	open		B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: front face up on the battlefield: no meld-card face statement beyond the normal set | W1c (B3): front-face-only characteristics on the battlefield: no statement
-713.5c	behaviour	partial	CovW1b_K14.meld_one_permanent	B1f	cited only in module header Meld | W1b: only the combined back face's characteristics; mana value of the front faces not modelled (no mana cost on Perm)
+713.5c	behaviour	partial	CovW1b_K14.meld_one_permanent	B1f	SWEEP: partial stays: needs mana costs on permanents: Perm has no mana cost (mana value is Rules.mv by name), so the melded permanent's mana value as the sum of its front faces has no machine value
 713.6	behaviour	proved	CovW1b_K14.meld_one_permanent	B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b: they are a single permanent (b is a component, not on the battlefield)
 713.7	behaviour	open		B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: meld cards can't be turned face down: no face-down refusal by GO.lay (W2 K12) | W1c (B3): meld cards can't be turned face down: no check in the face-down path
 713.8	behaviour	proved	CovW1b_K14.component_follows	B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b hub: the SBA round moves each component to the zone the melded permanent went to (own zone event); +dest_of_event. The components arrive in the SBA round after the permanent's own move (before any player gets priority)
@@ -2689,7 +2689,7 @@ rule	class	status	theorem	needs	note
 715.1	none	open			
 715.1a	behaviour	open		S715-SagaCards	W3 open: Saga creature abilities independent of chapter symbols: printed abilities are card data (Rules.abil), chapters are kw rows: independent by construction; no statement
 715.2	behaviour	proved	CovW3_K15.chapter_iff	S715-SagaCards	W3: a chapter symbol is a triggered keyword instance (kwChapter, N) in the machine's keyword table
-715.2a	behaviour	open		S715-SagaCards	W3 open: definitional (the Roman numeral is the instance parameter N of the chapter keyword, CovW3_K15.chapterT)
+715.2a	behaviour	open		S715-SagaCards	SWEEP: definitional, no separate machine consequence: the Roman numeral is the instance parameter N of the chapter keyword (CovW3_K15.chapterT); the chapter rows read it
 715.2b	behaviour	proved	CovW3_K15.chapter_on_main	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game | W3: chapter row chapterT on the lore events of the 505.4 TBA (chapter_iff exact crossing; chapter_on_main: trigger reaches the waiting list at the precombat main)
 715.2c	behaviour	proved	CovW3_K15.two_chapters	S715-SagaCards	W3: {rN1},{rN2} = two instances, each triggers on its own crossing
 715.2d	behaviour	open		S715-SagaCards	W3 open: final chapter number from the chapter instances is CovW3_K15b.finalCh, but the SBA 704.5s reads the card-data field Perm.sagaFinal; tying them needs the SBA round to read live keyword instances (SBAP3 hub)
@@ -2715,7 +2715,7 @@ rule	class	status	theorem	needs	note
 717.2	behaviour	open		S717-ClassCards	W3 open: as 107.16
 717.2a	behaviour	proved	ClassGame.canGain_iff		
 717.2b	behaviour	proved	ClassGame.level_not_copiable		
-717.2c	behaviour	open		S717-ClassCards	W3 open: as 107.16 (definitional: "gain a Class level" = activate a level bar)
+717.2c	behaviour	open		S717-ClassCards	SWEEP: definitional, no separate machine consequence: "gain a Class level" is activating a level-bar ability (an Ab entry); nothing on the machine refers to the phrase
 717.2d	behaviour	proved	SplitR101c.no_level_is_one	S717-ClassCards	a
 717.3	behaviour	open		S717-ClassCards	W3 open: as 107.16
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
@@ -2840,7 +2840,7 @@ rule	class	status	theorem	needs	note
 730.5b	behaviour	open		B5	
 730.5c	behaviour	open		B5	
 730.6	behaviour	open		B5	
-731.1	behaviour	open		S731-MergingwithPermanents	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: mutate is the only merge keyword: as 608.3d | W1c (B6): keyword pointer (mutate is the only merge keyword): definitional
+731.1	behaviour	open		S731-MergingwithPermanents	SWEEP: definitional, no separate machine consequence: the only merge keyword is mutate (702.140, CovW1c_K14 B6); this row only points there
 731.2	behaviour	proved	CovW1b_K14.merge_same_object	S731-MergingwithPermanents	cited only in module header Merge | W1b: mergeStep links the component under or on top; merge_top / merge_under
 731.2a	behaviour	proved	CovW1b_K14.merge_top	S731-MergingwithPermanents	cited only in module header Merge | W1b: only the topmost component's characteristics (copiable change kept in cvo)
 731.2b	behaviour	proved	CovW1b_K14.merge_same_object	S731-MergingwithPermanents	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b: no new object / no zone event for the permanent (not just entered)
@@ -2859,7 +2859,7 @@ rule	class	status	theorem	needs	note
 731.3d	behaviour	open		S731-MergingwithPermanents	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: as 713.8d | W1c (B3): a replacement applied to one component applies to all: Gm.act moves components by pdest, not through the permanent's replacement (dz) choice
 731.3e	behaviour	open		S731-MergingwithPermanents	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: as 713.8d | W1c (B3): "card" replacements applying to components: no card/token split in the component move
 732.1	behaviour	proved	CovR114.dn_never_none		R114: on the machine (dnTurn, FC.dn); R112 absent claim wrong
-732.1a	behaviour	open		S732-DayandNight	W1 open: needs a face piece not in W1: GO.parts (split halves 709.5x, meld 202.3c), transform/convert restrictions and triggers (701.27/701.28), Adventure/Omen exile destination (716.3d/721.3d), prepared/aftermath/fuse casting paths; W1 hub gave only the off-battlefield normal set (CovW1_K13) | W1b obstacle: day/night designation wording: CR/DayNightLoop machine; this row not restated
+732.1a	behaviour	proved	CovSweep_Misc.dn_swap		SWEEP: proved on the machine (CovSweep_Misc.dn_swap)
 732.2	behaviour	proved	CovR95b.turn_change_dn		R114: the loop's turn change runs the check (fcstep FC.dn)
 732.2a	behaviour	proved	CovR95b.day_becomes_night		
 732.2b	behaviour	proved	CovR95b.night_becomes_day		
@@ -3071,8 +3071,8 @@ rule	class	status	theorem	needs	note
 901.10b	behaviour	open		B3	
 901.11	behaviour	open		B3	
 901.11a	behaviour	open		B3	
-901.11b	behaviour	partial	CmdDeckR107.walk_to_top	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
-901.11c	behaviour	partial	CmdDeckR107.walk_away_all	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+901.11b	behaviour	partial	CmdDeckR107.walk_to_top	B3	SWEEP: needs the planar deck in Game (planeswalk moves the top card face up); no Game field; CmdDeckR107 is a standalone model
+901.11c	behaviour	partial	CmdDeckR107.walk_away_all	B3	SWEEP: needs the planar deck and face-up plane slot in Game (planeswalking away puts face-up cards on the bottom); no Game field
 901.12	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12b	behaviour	open		B3	
@@ -3155,9 +3155,9 @@ rule	class	status	theorem	needs	note
 904.6	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.7	behaviour	open		B3	
 904.8	behaviour	open		B3	
-904.9	behaviour	partial	CmdDeckR107.motion_top	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
-904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
-904.11	behaviour	partial	CommandDecks.scheme_ongoing_stays	B3	R107 standalone model only (not on the real loop): not counted; needs scheme/planar deck in Game
+904.9	behaviour	partial	CmdDeckR107.motion_top	B3	SWEEP: needs the scheme deck in Game for the set-in-motion TBA (TurnTBA lists .scheme at main1 only as a label; entW0 has no scheme action)
+904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	SWEEP: needs the scheme deck and face-up scheme slot in Game plus an SBA that sees scheme triggers on the stack/waiting (Gm.applies reads Game only)
+904.11	behaviour	partial	CommandDecks.scheme_ongoing_stays	B3	SWEEP: needs face-up ongoing schemes in Game (ongoing flag) and the abandon action; no Game field
 904.12	heading	open			
 904.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.12b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

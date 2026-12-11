@@ -667,3 +667,9 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 618. W1 CR/CovW1_K25: arrange_top/arrange_bottom/arrange_same_objects (EffI.arrange schema), scryE, scry_shape, scry_same_objects (701.22a 701.29a)
 619. W1 CR/CovW1_K11: copyE (layer-1 copy effect on EffI.gen), copy_values (613.2a 613.2c 707.2c 707.9 707.9b 707.9c), wear_fields (707.2a), copy_keeps_des (701.54b), copy_face_up (707.8), copy_no_zone_change/recopy_keeps_original (707.4), copy_ends_on_leave
 620. W1 CR/CovW1_K16: siege_zero_gone (704.5v re-credit); CR/CovW1_K10: search_finds (701.23d)
+621. SWEEP CR/CovSweep_Loop: max_hand_cleanup (402.2), declared_stay (506.4a), act_any_step (117.1b), ignore_sa (116.2d)
+622. SWEEP CR/CovSweep_Misc: win_and_lose_loses (104.3f), dn_swap (732.1a); CR/CovSweep_Lki: left_puts_same (122.8), sac_cost_puts_same (122.9)
+623. SWEEP CR/CovSweep_Cost: additional_not_mana_cost (202.4), emerge_quality (702.119b), bargain_sac (702.166a), web_tapped (702.188a), later_choice_enables (601.4), prohibition_by_choices (601.3a)
+624. SWEEP CR/CovSweep_Cast: perm_reads_spell (400.7d), etb_x_of_spell (107.3m), text_x_no_choice (107.3c), offspring_separate (702.175b), land_not_cast (202.1b); CR/CovSweep_Kw: escapes_with_counters (702.138c), foretold_by_action (702.143c)
+625. SWEEP CR/CovSweep_Layer: cda_every_zone (208.2a), hone_gives (122.1j); CR/CovSweep_Eff: crewed_artifact_creature (301.7)
+626. SWEEP CR/CovSweep_Dmg: event_last (120.4d), unpreventable_once (615.12a), source_any_zone (609.7c), next_instance (615.8), chosen_source (120.7), absorb_prevents (702.64a)
