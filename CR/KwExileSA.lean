@@ -32,10 +32,10 @@ def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl i k : Nat) : FC :=
   match saFind R s.cc.c.ps.s.g pl i k with
   | some oa =>
-    if pl == s.cc.c.ps.holder && pl == s.pos.active && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty)) &&
+    if pl == s.cc.c.ps.holder && saTime R s pl oa k &&
         (payS s.cc.c pl oa.2.1).isSome then
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := setGame (saG s.cc.c.ps.s.g i oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } }
+                       { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }
     else s
   | none => s
 
@@ -54,19 +54,24 @@ theorem sa_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat)
 
 /-- THEOREM (702.170a, 702.143a): only during the player's own turn -/
 theorem sa_not_own_turn (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hp : pl ≠ s.pos.active) : fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
+    (hp : pl ≠ s.pos.active) (hk : ∀ oa, saFind R s.cc.c.ps.s.g pl i k = some oa → R.exSAk oa.1.p.name k ≠ 2) :
+    fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold saRes
   have : (pl == s.pos.active) = false := by simpa using hp
   split
-  · simp [this]
+  · rename_i oa hf
+    have hk' := hk oa hf
+    have ht : saTime R s pl oa k = false := by
+      unfold saTime; split <;> simp_all
+    simp [ht]
   · rfl
 
 /-- THEOREM (702.170a): a sorcery-timed action (plot) needs a main phase and an empty stack -/
 theorem sa_plot_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (oa : GO × (Cost × Cost × Bool)) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hs : oa.2.2.2 = true)
+    (oa : GO × (Cost × Cost × Bool)) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hs : oa.2.2.2 = true) (hk : R.exSAk oa.1.p.name k = 0)
     (hne : s.cc.c.ps.s.stack.isEmpty = false) : fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold saRes; rw [hf]
-  simp [hs, hne]
+  simp [saTime, hk, hs, hne]
 
 /-- THEOREM: without such a hand card and action nothing happens -/
 theorem sa_no_card (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)

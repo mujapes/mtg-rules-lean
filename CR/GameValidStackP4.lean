@@ -533,13 +533,23 @@ theorem xPay_back (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) : Keeps (xP
   apply keeps_of_map; simp only [List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (hf o).1, (hf o).2.1]
 
+/-- W2c: the activation cost's move of the card itself (discard, exile from the graveyard, or none) keeps every stack object -/
+theorem selfCost_back (a : Ab) (g : Game) (pl src : Nat) : Keeps (selfCost a g pl src) g := by
+  intro o ho hz
+  unfold selfCost moveFirst at ho; split at ho
+  · exact ⟨o, ho, rfl, hz⟩
+  · rename_i r hr
+    rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz', _⟩
+    · exact ⟨o, ho, rfl, hz⟩
+    · rw [hz'] at hz; unfold selfZ at hz; split at hz <;> cases hz
+
 theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid₆ c.ps.s) :
     Valid₆ (activate abil m c pl src k cs).ps.s :=
 by
   refine activate_ind abil m c pl src k cs (fun r => Valid₆ r.ps.s) h ?_ ?_
   · rcases handAct_cases abil m c pl src k with e2 | ⟨a, p', e2⟩ <;> rw [e2]
     · exact h
-    · exact v6_of_back c.ps.s _ (by rw [discSelf_run]; exact EffI.back _ _) (fun x hx _ => List.mem_cons_of_mem _ hx) h
+    · exact v6_of_back c.ps.s _ (selfCost_back _ _ _ _) (fun x hx _ => List.mem_cons_of_mem _ hx) h
   · intro a g0 p' hq
     obtain ⟨f, rfl⟩ := payCtrs_only pl _ _ _ hq
     have hk0 : Keeps { c.ps.s.g with pctr := f } c.ps.s.g := fun o ho hz => ⟨o, ho, rfl, hz⟩

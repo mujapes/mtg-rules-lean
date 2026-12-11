@@ -25,29 +25,29 @@ theorem needs_priority (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)
 
 /-- THEOREM (117.1c second sentence): the main-phase kind outside a main phase does nothing -/
 theorem restricted_main (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool)) (hd : s.cc.c.ps.stepDone = false)
-    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = true)
+    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = true) (hk : R.exSAk oa.1.p.name k = 0)
     (hm : s.pos.step ≠ .main1 ∧ s.pos.step ≠ .main2) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf]
-  rw [if_neg (by simp [hr, hm.1, hm.2])]
+  rw [if_neg (by simp [saTime, hk, hr, hm.1, hm.2])]
 
 /-- THEOREM (117.1c second sentence): the main-phase kind with a non-empty stack does nothing -/
 theorem restricted_empty (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool)) (hd : s.cc.c.ps.stepDone = false)
-    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = true) (hs : s.cc.c.ps.s.stack ≠ []) :
+    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = true) (hk : R.exSAk oa.1.p.name k = 0) (hs : s.cc.c.ps.s.stack ≠ []) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf]
   have : s.cc.c.ps.s.stack.isEmpty = false := by cases h : s.cc.c.ps.s.stack <;> simp_all
-  rw [if_neg (by simp [hr, this])]
+  rw [if_neg (by simp [saTime, hk, hr, this])]
 
 /-- THEOREM (117.1c first sentence): the unrestricted kind is not held to the main phase or an empty
 stack: whenever its holder (the active player) can pay, the action is taken -/
 theorem unrestricted_any_time (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool)) (hd : s.cc.c.ps.stepDone = false)
-    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = false)
+    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = false) (hk : R.exSAk oa.1.p.name k = 0)
     (hh : pl = s.cc.c.ps.holder) (ha : pl = s.pos.active) (hp : (payS s.cc.c pl oa.2.1).isSome = true) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := setGame (saG s.cc.c.ps.s.g i oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } } := by
+                       { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } } := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf]
-  subst hh; rw [if_pos (by simp [hr, ← ha, hp])]
+  subst hh; rw [if_pos (by simp [saTime, hk, hr, ← ha, hp])]
 
 end CR.SpecialTiming

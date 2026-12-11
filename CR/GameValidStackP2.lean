@@ -632,16 +632,41 @@ theorem exGy_inv3 (pl : Nat) : ∀ (l : List Nat) (s : WG), Valid12 s.g → WinO
     exGy_inv3 pl l { s with g := moveFirst (exQ pl i) .exile s.g } (moveFirst_valid _ _ _ h1) (winok_exOne s pl i h2 h3)
       (exOne_parts s.g pl i h2.2.1 h3).2
 
+/-- W2c: the activation cost's move of the card itself (discard from the hand, exile from the graveyard,
+or none) keeps 4/5 and tokens on the battlefield (a card in a hand or graveyard is never a token) -/
+theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
+    Valid₅ (selfCost a g pl src) ∧ TokensOnBf (selfCost a g pl src) := by
+  unfold selfCost moveFirst; split
+  · exact ⟨hv5, ht⟩
+  · rename_i r hr
+    constructor
+    · intro o ho
+      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
+      · exact hv5 o ho
+      · rw [hz]; unfold selfZ; split <;> simp
+    · intro o ho hto
+      rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
+      · exact ht o ho hto
+      · exfalso
+        have hxz : x.zone = .hand ∨ x.zone = .graveyard := by
+          unfold selfQ selfP at hq
+          split at hq
+          · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hq; exact .inr hq.2.2.1
+          · split at hq
+            · simp at hq
+            · simp only [isZ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hq; exact .inl hq.2.2.1
+        rcases hxz with hxz | hxz <;> rcases ht x hx (htk ▸ hto) with e | e <;> rw [hxz] at e <;> cases e
+
 theorem handAct_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (handAct abil m c pl src k) := by
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
-  · have hp := discSelf_parts c.ps.s.g pl src h.2.1.2.1 h.2.2
+  · have hp := selfCost_parts a c.ps.s.g pl src h.2.1.2.1 h.2.2
     refine ⟨moveFirst_valid _ _ _ h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
     intro x hx hs
     rcases List.mem_cons.mp hx with rfl | hx
     · simp [isSpell] at hs
     · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
-      obtain ⟨o', ho', hid', hz'⟩ := keeps_first _ .graveyard c.ps.s.g o ho hz
+      obtain ⟨o', ho', hid', hz'⟩ := keeps_first (selfP a pl src) (selfZ a) c.ps.s.g o ho hz
       exact ⟨o', ho', hid'.trans hid, hz'⟩
 
 theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Inv c) : Inv (activate abil m c pl src k cs) :=

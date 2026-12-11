@@ -27,23 +27,23 @@ theorem blocked_any_player (R : Rules) (s : FC) (pl pl' src k : Nat) (cs : List 
 
 theorem blocked_iff (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab) (n : Nat)
     (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hn : ab.perTurn = some n) (hl : ab.loy = none) :
+    (hn : ab.perTurn = some n) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = decide (n ≤ (s.acts.filter (· == (src, k))).length) := by
-  simp [actBlocked, ho, ha, hn, hl]
+  simp [actBlocked, ho, ha, hn, hl, hs, hw]
 
 theorem unlimited_free (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab)
     (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hn : ab.perTurn = none) (hl : ab.loy = none) :
+    (hn : ab.perTurn = none) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = false := by
-  simp [actBlocked, ho, ha, hn, hl]
+  simp [actBlocked, ho, ha, hn, hl, hs, hw]
 
 /-- 602.5b: same source object as far as its abilities go (e.g. after a control change), same
 activation record: same verdict -/
 theorem blocked_same_obj (R : Rules) (s s' : FC) (pl src k : Nat) (cs : List Nat) (o o' : GO)
     (ho : findBf s.cc.c.ps.s.g src = some o) (ho' : findBf s'.cc.c.ps.s.g src = some o')
-    (hab : R.abG o' (R.ab o'.p.name) = R.abG o (R.ab o.p.name)) (hacts : s'.acts = s.acts) :
+    (hab : R.abG o' (R.ab o'.p.name) = R.abG o (R.ab o.p.name)) (hacts : s'.acts = s.acts) (hs : ssOn s'.cc.c.ps.s.g = ssOn s.cc.c.ps.s.g) (hw : R.actWhen o' k s'.pos s'.cc.c.ps.s.g = R.actWhen o k s.pos s.cc.c.ps.s.g) :
     actBlocked R s' (.act pl src k cs) = actBlocked R s (.act pl src k cs) := by
-  simp only [actBlocked, loyUsed, ho, ho', hab, hacts]
+  simp only [actBlocked, loyUsed, ho, ho', hab, hacts, hs, hw]
 
 /-- 602.5c: recording an activation of another ability of the object does not count (unless both
 are loyalty abilities, 606.3: see loy_once) -/
@@ -85,8 +85,8 @@ theorem loy_once (R : Rules) (s : FC) (pl src k k' : Nat) (cs : List Nat) (o : G
 blocks nothing (only a printed per-turn limit can) -/
 theorem loy_first (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
     (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hn : ab.perTurn = none) (hu : loyUsed R s o src = false) : actBlocked R s (.act pl src k cs) = false := by
-  simp [actBlocked, ho, ha, hn, hu]
+    (hn : ab.perTurn = none) (hu : loyUsed R s o src = false) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) : actBlocked R s (.act pl src k cs) = false := by
+  simp [actBlocked, ho, ha, hn, hu, hs, hw]
 
 /-- 606.4-606.6: a loyalty cost that would remove more loyalty counters than the permanent has
 can't be paid: the activation does nothing -/

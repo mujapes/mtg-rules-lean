@@ -98,8 +98,8 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
     · split
       · split
         · refine HK.trans ?_ (hcR _ _)
-          show HK _ (saG _ _ _ _)
-          exact (moveFirst_xe _ _ _).hk.trans ⟨rfl, rfl, List.prefix_refl _⟩
+          show HK _ (saK _ _ _ (saG _ _ _ _))
+          exact ((moveFirst_xe _ _ _).hk.trans ⟨rfl, rfl, List.prefix_refl _⟩).trans ⟨rfl, rfl, List.prefix_refl _⟩
         · exact HK.refl _
       · exact HK.refl _
     · split

@@ -317,7 +317,8 @@ def upG (g : Game) (i : Nat) : Game := { g with down := g.down.filter (·.1 != i
 /-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/
 def upOK (R : Rules) (g : Game) (pl i : Nat) : Bool :=
-  g.down.any (·.1 == i) && g.objs.any (fun o => o.p.id == i && onBf o && o.p.ctrl == pl) && R.mayUp g i
+  g.down.any (·.1 == i) && g.objs.any (fun o => o.p.id == i && onBf o && o.p.ctrl == pl) && R.mayUp g i &&
+    !(g.objs.any fun o => o.p.id == i && onBf o && o.p.nonperm)   -- W2 (701.40g, 701.58g): a face-down permanent represented by an instant or sorcery card is revealed and stays face down
 
 /-- 702.37e/702.168d (R23, GAPS 315c): paying the turn-face-up cost from pl's pool (601.2h-style, 116.2b) -/
 def upPay (R : Rules) (c : CS) (pl i : Nat) : Option Mana := CR.Gm.payS c pl (R.upCost c.ps.s.g i)   -- 107.4h (R27, GAPS 314): {S} needs snow mana

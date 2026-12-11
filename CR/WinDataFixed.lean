@@ -223,7 +223,7 @@ theorem fcstep_wd (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
   Lib.fcstep_rel (fun a b => b.wd = a.wd) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i
     (cmove_wd · X ctr cpy dest · legal) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (settleC_wd R)
     (fun X' fs => advStepX_wd R X' a fs) (landC_wd R) (fun mv _ _ => by cases mv <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl)
-    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> rfl) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl)
+    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ => rfl)
 
 /-- THEOREM: whole games in the rules' turn order keep the window's trigger data -/
 theorem fcrun_wd (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

@@ -14,10 +14,26 @@ import CR.FaceStep
 namespace CR.GameValidAll
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
-/-- 601.2c: a spell cast with choices resolves with the targets chosen for it -/
-theorem tgtC_chosen (s : FC) (tgt) (id : Nat) (c : Nat × Nat × List Tgt) (h : s.chs.lookup id = some c) :
+/-- the overlay of 115.7 target changes is the identity when no change names the spell -/
+theorem retgtL_none (rows : List (List Int)) (id : Nat) (h : ∀ r ∈ rows, r.take 1 ≠ [Int.ofNat id]) :
+    ∀ (j : Nat) (ts : List Tgt), retgtL rows id j ts = ts
+  | _, [] => rfl
+  | j, t :: ts => by
+    have e : (rows.filter (fun r => r.take 2 == [Int.ofNat id, Int.ofNat j])) = [] := by
+      rw [List.filter_eq_nil_iff]; intro r hr he
+      have h1 := h r hr
+      simp only [beq_iff_eq] at he
+      apply h1
+      have := congrArg (List.take 1) he
+      simpa [List.take_take] using this
+    simp only [retgtL, retgtAt, e, List.getLast?_nil, retgtL_none rows id h (j + 1) ts]
+
+/-- 601.2c: a spell cast with choices resolves with the targets chosen for it (W2: unless a 115.7
+effect changed them: no ext 52 row names the spell) -/
+theorem tgtC_chosen (s : FC) (tgt) (id : Nat) (c : Nat × Nat × List Tgt) (h : s.chs.lookup id = some c)
+    (hn : ∀ r ∈ s.cc.c.ps.s.g.ext 52, r.take 1 ≠ [Int.ofNat id]) :
     tgtC s tgt (id, 0) = c.2.2 := by
-  simp [tgtC, h]
+  simp [tgtC, h, retgtL_none _ id hn 0 c.2.2]
 
 /-- 601.2b: ... and with the effect of its chosen mode and X -/
 theorem effChosen_chosen (R : Rules) (chs kicks) (id : Nat) (c : Nat × Nat × List Tgt) (h : chs.lookup id = some c) :

@@ -19,7 +19,7 @@ theorem fcstep_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) (s : FC) (i : FI
     (cmove_er · X ctr cpy dest · L) (trigC_er) (fun _ _ => by er_rfl) (fun gr tg cc => annW_er tg L (tchPrune gr cc)) (settleC_er R)
     (fun X' fs => advStepX_er R X' a fs) (landC_er R) (fun mv _ hb => preAct_er s _ mv (Bool.or_eq_false_iff.mp (Bool.or_eq_false_iff.mp hb).1).2)
     (fun _ => by er_rfl) (fun _ => by er_rfl) (fun _ _ _ _ => by er_rfl) (fun _ => by er_rfl)
-    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> er_rfl) (fun _ _ _ _ _ => by er_rfl) (fun _ _ => by er_rfl)
+    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> er_rfl) (fun _ _ _ _ _ _ => by er_rfl) (fun _ _ => by er_rfl)
 
 /-- whole games in the rules' turn order keep ER L -/
 theorem fcrun_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) :

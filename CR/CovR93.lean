@@ -74,17 +74,17 @@ the loyalty symbol (Ab.loy): apart from a printed per-turn limit (602.5b), the o
 loyalty abilities (606.3) applies iff the symbol is there -/
 theorem loyalty_iff_symbol (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
     (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hp : ab.perTurn = none) :
+    (hp : ab.perTurn = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = (ab.loy.isSome && loyUsed R s o src) := by
-  simp only [actBlocked, hf, ha, hp, Bool.false_or]
+  simp only [actBlocked, hf, ha, hp, Bool.false_or, hs, Bool.or_false, hw, Bool.not_true]
 
 /-- 606.2: an ability without the loyalty symbol is not a loyalty ability: activating loyalty
 abilities of the same permanent this turn never limits it -/
 theorem no_symbol_not_loyalty (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
     (hf : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hp : ab.perTurn = none) (hl : ab.loy = none) :
+    (hp : ab.perTurn = none) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = false := by
-  rw [loyalty_iff_symbol R s pl src k cs o ab hf ha hp, hl]; rfl
+  rw [loyalty_iff_symbol R s pl src k cs o ab hf ha hp hs hw, hl]; rfl
 
 /-- 606.2: activating an ability without the loyalty symbol is not activating a loyalty ability: it
 does not count toward 606.3 -/

@@ -513,3 +513,79 @@ Open wave-1 rows after W1c (328; table counted at 331 before the 3 CovW1c_K10 ro
 | B4 battles: remaining combat/definitional rows | 3 |
 | L linked abilities | 1 |
 | B3 components / meld-merge | 1 |
+
+## W2 engine edit: verified pieces (W2 worker, 2026-12-11): cast pipeline, 301 wave-2 rows
+Inventory: every wave-2 row's full CR text read (clusters.tsv wave 2 joined with CompRules), each "missing"
+claim grepped against the machine. Pieces grouped by the shared change; three hub rebuilds (W2, W2b, W2c:
+the brief asked for one; W2b/W2c were added after W2 went green because the remaining verified pieces were
+cheap enough to build the same session rather than leave to W6; disclosed).
+
+DROPPED, already on the machine (rows proved as leaves on it, no hub edit):
+- cost keywords as card data: Rules.alts/altOK (alternative costs with game conditions: spectacle, freerunning),
+  Rules.adds + FC.kicks + effMX (optional additional costs and the abilities linked to them: kicker, bargain,
+  gift promise, teamwork, collect evidence, 607.2i), ckTable alt kinds (overload, awaken, bestow, evoke, dash,
+  blitz, ...), Rules.xsac/xexi/xret (cast cost parts: offering's sacrifice), Rules.cred/credC/credA (118.7
+  reductions), FreeCast (cast without paying the mana cost: suspend's and rebound's casts), exSA (plot, foretell).
+- modes: choiceOK (mode exists, target count per mode, targets legal) = 700.2a/700.2c.
+- the hand activation path (R30 handAct, discard-this-card): cycling/typecycling/transmute/reinforce rows.
+- face-up special action FIn.up with Rules.mayUp/upCost (manifest, cloak, morph, disguise procedures).
+- EffI.choose (608.2d) = "unless" (118.12a).
+
+BUILT:
+| piece | hub file | rows it unlocks |
+|---|---|---|
+| W2 G1 ONE mode/cost coupling gate `Rules.mOK nm md alt adds` + split second `ssOn` in the cast input's last check `castGate` | GameValidP3 (Rules), GameValidAllP4 (castC) | 700.2h/2d/2i, 107.18, 702.33g, 702.42a, 702.120a, 702.96b, 702.113b, 702.166d, 702.174m, 702.194c, 702.61a (cast side), K22c variants 702.96a/113a/103a |
+| W2 G2 split second in `actBlocked` (.cast and non-mana .act moves) | GameValidAllP4 | 702.61a/b/c |
+| W2 G3 type-derived timing in castC: `Rules.tyTime`, `flashO`, cost-conditional flash `flashIf` (`sorcW`) | GameValidP3, GameValidAllP4 | 300.2, 300.2b, 301.1, 302.1, 303.1, 304.1, 306.1, 308.1, 601.3c, 702.48a |
+| W2 G4 exile special actions: timing kinds `Rules.exSAk` (`saTime`: plot own turn + empty stack, suspend = could begin to cast, foretell own turn) | GameValidP3, GameValidAllP4 | 116.2f, 116.2k, 702.170b |
+| W2 G6 115.7 target overlay: `tgtC` reads ext 52 rows [spell, position, kind, id] (`retgtL`) | GameValidAllP4 | 115.7, 115.7a-f, 115.8, 700.2f |
+| W2 G8 X/mode row at cast: ext 55 [spell id, X, mode] via `xR` (castExt) | GameValidAllP4 | none yet (readers and persistence to resolution not written: 107.3e/m/n, 202.3e) |
+| W2 G9 `upOK` refuses a face-down instant/sorcery card | GameValidAllP3 | 701.40g, 701.58g |
+| W2b per-card timing windows `Rules.castWhen nm pos g` (castGate) and `Rules.actWhen o k pos g` (actBlocked) | GameValidP3, GameValidAllP4 | 506.8a/b/c/g, 702.142a/b |
+| W2c graveyard / hand-keeping activation `Ab.zk` (`findHG`, `zoneOK`, `selfCost`) | GameActivate (+ GameValidStackP2/P4, TeamRun, KwHandAct, AbilityWords) | 113.6b, 113.6j, 702.84a, 702.97a, 702.128a, 702.129a, 702.141a, 702.49a, 702.57a |
+| W2c unpayable mana cost `Rules.noMC` (castGate, with the alternative/free/face-down exception) | GameValidP3, GameValidAllP4 | 118.6, 118.6a, 202.1b |
+| W2c exile special action results `saK`: suspend gives no later cast permission, foretell exiles face down (Game.dpile/dlook) | GameValidAllP4 (+ Lib.fcstep_rel hsa, 8 users) | 116.2h |
+
+Existing theorems given a new hypothesis or restated (all re-proved in the same rebuilds):
+- split second / ability windows (W2 G2, W2b): ActLimit.blocked_iff, unlimited_free, loy_first (+ `ssOn g = false`,
+  `R.actWhen o k pos g = true`), ActLimit.blocked_same_obj (+ the same two as equalities between the states),
+  CovR93.loyalty_iff_symbol, no_symbol_not_loyalty (+ both).
+- exile special action kinds (W2 G4, W2c saK): SpecialTiming.restricted_main/restricted_empty/unrestricted_any_time
+  (+ `R.exSAk .. k = 0`; the accepted result is `saK .. (saG ..)`), KwExileSA.sa_not_own_turn (+ "kind is not 2":
+  suspend may be taken on any turn), KwExileSA.sa_plot_timing (+ kind 0), KwExileSA.saRes restated (saTime, saK);
+  Lib.fcstep_rel's hypothesis hsa now quantifies over the kind (saK); its 8 users (AnnRunP2, CtlRunP4,
+  OutsideRunP3, DelsRunP3, EtgRunP3, PTFixed, TeamRun, WinDataFixed) take one more argument, proofs unchanged;
+  HookKeepP7 (one `show`).
+- 115.7 overlay (W2 G6): GameValidAllP6.tgtC_chosen (+ no ext 52 row names the spell).
+- graveyard / hand-keeping activation (W2c): KwHandAct.hand_run, hand_needs_disc, hand_perm_cost_refused (+ `a.zk = 0`),
+  KwHandAct.hand_not_held (+ no graveyard card with that id owned by the player), AbilityWords.act_controller_is_activator
+  restated (the card is found in the hand OR the graveyard: findHG); handAct_cases now has `selfCost a ...` for
+  `discSelf ...` (users: GameValidStackP2 selfCost_parts, GameValidStackP4 selfCost_back, TeamRun selfCost_tk new;
+  the others unchanged).
+- the cast gate's extra conjunct shifted two positional proofs (KwR100b.cast_records, TargetRule, FreeCast.castC_checks:
+  statements unchanged).
+
+NOT BUILT (with the obstacle hit or the reason):
+- symbol kinds in mana production and hybrid payment (106.8-106.11, 107.4e, 118.13x; 21 rows with pool effects):
+  MAb.out and Cost carry no symbols; activateMana/payS feed ~30 Keeps/invariant lemmas (activateMana_keeps 1.64M
+  heartbeats); not attempted this session (W6 hub item: `Sym` kind on production + payer choice row).
+- X readers (107.3c/e/m/n, 202.3e): the [spell, X, mode] row is written at cast (ext 55), but no lemma shows ext rows
+  survive fcAct (cast move + rounds) to resolution; without it a reader theorem would assume its conclusion.
+- per-instance keyword payments ("any number of times": replicate, squad): costChoiceOK requires adds.Nodup.
+- choices by another player (601.7x, 602.3x, 700.2e): FIn inputs have no chooser seat.
+- 506.8d-f: step beginnings are not in Game.evs (begT gives the begin event to trigger collection only).
+- splice (702.47a-e): Rules.adds is keyed by the cast card's name; costs offered by other cards in hand need adds
+  read from the game.
+- bestowed status (702.103b/d-g), "as turned face up" hook in upG (614.1e, 708.11, 702.37b, 303.4k).
+
+Leaves: CovW2_K22, K22b, K22c, K22d, K22e, K03, K03b, K03c, K12, K12b, K23, K38, K06, W1, W1b-W1e (warm-up), CovW2b_K03,
+CovW2c_K23, CovW2c_K04, CovW2c_K22. Stated approximations: the `.m (.cast)` move keeps the free card-data timing
+(Rules.sorc); type-derived timing (tyTime) is on the castC input. Paid/unpaid text variants are two modes of the
+card (odd = paid) coupled by Rules.mOK. 506.8 windows read the step code only (not which combat).
+
+W2 result (2026-12-11): ledger behaviour proved 1166 -> 1280 (+114: 107 wave-2 rows and 7 warm-up wave-1 rows: 701.54e,
+615.10, 702.14d, 702.16i, 701.23g, 310.9c, 113.6h). Wave-2 rows proved per cluster: K22 30, K03 25, K23 15, K12 13, K38 12, K04 7, K19 3, K06 1, K43 1.
+Wave-2 rows left (194, each with a "W2 open"/"W2b obstacle"/"W2c open" note in ledger.tsv): missing piece named in
+the note 129, expressible on the machine but no statement written 45, trigger part (W3) 12, definitional / holds by
+construction 8. Warm-up (wave-1 "expressible"/"restate" rows, 33): 7 proved (CovW2_W1, W1b, W1c, W1d, W1e); the other 26
+keep their W1/W1b/W1c notes (not attempted: time went to the three hub passes and the wave-2 leaves).

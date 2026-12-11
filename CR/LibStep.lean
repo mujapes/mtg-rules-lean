@@ -30,7 +30,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (ho : ∀ pl rk tc ch, Rel s.cc.c.ps.s (setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc).ps.s)
     (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upG s.cc.c.ps.s.g i) s.cc.c).ps.s)
     (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
-    (hsa : ∀ i owner a pl k, Rel s.cc.c.ps.s (setGame (saG s.cc.c.ps.s.g i owner a) (saPaid s.cc.c pl k)).ps.s)
+    (hsa : ∀ kd i owner a pl k, Rel s.cc.c.ps.s (setGame (saK kd owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i owner a)) (saPaid s.cc.c pl k)).ps.s)   -- W2c: with the kind's bookkeeping (saK)
     (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
@@ -71,7 +71,7 @@ by
     | exileSA pl j k =>
       dsimp only; split
       · split
-        · exact trans (hm _ _ _ _) (hsa _ _ _ _ _)
+        · exact trans (hm _ _ _ _) (hsa _ _ _ _ _ _)
         · exact refl _
       · exact refl _
     | sa pl k => dsimp only; split; exact trans (hm _ _ _ _) (hgs _ _); exact refl _

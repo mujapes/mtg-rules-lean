@@ -35,11 +35,11 @@ theorem counter_keeps_ability (s : WG) (t : Nat) (y : Nat × Nat) (hy : y ∈ s.
 theorem independent_of_source (s : WG) (g' : Game) : ({ s with g := g' } : WG).stack = s.stack := rfl
 
 /-- 113.8 + 602.2: an activation that does anything was made by the player with priority who controls
-the source on the battlefield, or (R30, 113.6m) holds the card in their hand (the ability's controller is that player) -/
+the source on the battlefield, or (R30, 113.6m) holds the card in their hand, or (W2c, 113.6b) owns it in their graveyard (the ability's controller is that player) -/
 theorem act_controller_is_activator (abil m) (c : CS) (pl src k : Nat) (cs : List Nat)
     (h : activate abil m c pl src k cs ≠ c) :
     c.ps.holder = pl ∧ ((∃ o, findBf c.ps.s.g src = some o ∧ o.p.ctrl = pl) ∨
-      (findBf c.ps.s.g src = none ∧ ∃ o, findHand c.ps.s.g pl src = some o)) := by
+      (findBf c.ps.s.g src = none ∧ ∃ o, findHG c.ps.s.g pl src = some o)) := by
   unfold activate actBf at h
   by_cases hh : c.ps.holder = pl
   · refine ⟨hh, ?_⟩
@@ -49,7 +49,7 @@ theorem act_controller_is_activator (abil m) (c : CS) (pl src k : Nat) (cs : Lis
       refine .inr ⟨rfl, ?_⟩
       rw [hf] at h; simp only at h
       unfold handAct at h
-      cases hh2 : findHand c.ps.s.g pl src with
+      cases hh2 : findHG c.ps.s.g pl src with
       | none => rw [hh2] at h; exact absurd rfl h
       | some o => exact ⟨o, rfl⟩
     | some o =>

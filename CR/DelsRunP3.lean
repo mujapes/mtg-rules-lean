@@ -14,7 +14,7 @@ theorem fcstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (cmove_dr · X ctr cpy dest · legal) (trigC_dr) (fun _ _ => by dr_rfl) (fun _ _ _ => by dr_rfl) (settleC_dr R)
     (fun X' fs => advStepX_dr R X' a fs) (landC_dr R) (fun mv _ _ => by unfold preAct; split <;> dr_rfl)
     (fun _ => by dr_rfl) (fun _ => by dr_rfl) (fun _ _ _ _ => by dr_rfl) (fun _ => by dr_rfl)
-    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> dr_rfl) (fun _ _ _ _ _ => by dr_rfl) (fun _ _ => by dr_rfl)
+    (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> dr_rfl) (fun _ _ _ _ _ _ => by dr_rfl) (fun _ _ => by dr_rfl)
 
 /-- whole games in the rules' turn order keep DR -/
 theorem fcrun_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

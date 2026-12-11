@@ -31,29 +31,33 @@ abbrev handShape (a : Ab) : Bool := handOK a
 /-- THEOREM (602.2, 113.6m, 701.9a): the activation from the hand, as the loop computes it -/
 theorem hand_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
-    (ha : (abil o)[k]? = some a) (hs : handOK a = true)
+    (ha : (abil o)[k]? = some a) (hs : handOK a = true) (hz : a.zk = 0)
     (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     activate abil m c pl src k cs =
       { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
-  unfold activate actBf handAct
+  have hzh : o.zone = .hand := by have := List.find?_some hh; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.2
+  have hzo : zoneOK a o = true := by simp [zoneOK, hz, hzh, hs]
+  rw [← selfCost_disc a c.ps.s.g pl src hz]
+  unfold activate actBf handAct findHG
   rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [ha]; simp only
-  rw [if_neg (by simp [hs, ht]), hm]
+  rw [if_neg (by simp [hzo, ht]), hm]
 
 /-- THEOREM (113.6m): an ability without "discard this card" is not activated from the hand -/
 theorem hand_needs_disc (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
-    (ha : (abil o)[k]? = some a) (hd : a.discC = false) : activate abil m c pl src k cs = c := by
-  unfold activate actBf handAct
+    (ha : (abil o)[k]? = some a) (hd : a.discC = false) (hz : a.zk = 0) : activate abil m c pl src k cs = c := by
+  unfold activate actBf handAct findHG
   split; · rfl
-  rw [hb]; simp only; rw [hh]; simp only; rw [ha]; simp only; rw [if_pos (by simp [handOK, hd])]
+  rw [hb]; simp only; rw [hh]; simp only; rw [ha]; simp only; rw [if_pos (by simp [zoneOK, hz, handOK, hd])]
 
 /-- THEOREM (113.6m, 602.2): no activation from a card outside the player's hand (and off the battlefield) -/
 theorem hand_not_held (abil m) (c : CS) (pl src k : Nat) (cs : List Nat)
-    (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none) : activate abil m c pl src k cs = c := by
-  unfold activate actBf handAct
+    (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
+    (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = none) : activate abil m c pl src k cs = c := by
+  unfold activate actBf handAct findHG
   split; · rfl
-  rw [hb]; simp only; rw [hh]
+  rw [hb]; simp only; rw [hh]; simp only; rw [hg]
 
 /-- THEOREM (113.6m, 601.2h): a discard-self ability is refused on the battlefield -/
 theorem bf_disc_refused (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
@@ -70,11 +74,11 @@ theorem bf_disc_refused (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
 /-- THEOREM (601.2h, 602.2b): a cost part only a permanent can pay refuses the hand activation -/
 theorem hand_perm_cost_refused (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
-    (ha : (abil o)[k]? = some a) (hs : handOK a = false) : activate abil m c pl src k cs = c := by
-  unfold activate actBf handAct
+    (ha : (abil o)[k]? = some a) (hs : handOK a = false) (hz : a.zk = 0) : activate abil m c pl src k cs = c := by
+  unfold activate actBf handAct findHG
   split; · rfl
   rw [hb]; simp only; rw [hh]; simp only; rw [ha]; simp only
-  rw [if_pos (by simp [hs])]
+  rw [if_pos (by simp [zoneOK, hz, hs])]
 
 /-- the first object of a list found by an equivalent query is the one firstTo moves -/
 theorem firstTo_find (q p : GO → Bool) (z : Zone) (f : Nat) (hq : ∀ x, q x = p x) :
@@ -122,7 +126,7 @@ theorem tm_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (tmAb mc)) (ht : mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
     activate abil m c pl src k cs = c := by
-  unfold activate actBf handAct
+  unfold activate actBf handAct findHG
   rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [ha]; simp only
   rw [if_pos (by simp [tmAb, ht])]
 
@@ -133,7 +137,7 @@ theorem cycle_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (m
     (hm : payS c pl mc = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] := by
-  rw [hand_run abil m c pl src k cs o (cycAb mc) p' hp hb hh ha rfl ht hm]
+  rw [hand_run abil m c pl src k cs o (cycAb mc) p' hp hb hh ha rfl rfl ht hm]
   exact ⟨rfl, (disc_event _ _ _ o hh).1⟩
 
 end CR.KwHandAct

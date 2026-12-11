@@ -261,6 +261,8 @@ theorem exhMark_tk (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k 
 theorem loyG_tk (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).tk = g.tk := by cases l <;> rfl
 theorem discSelf_tk (g : Game) (pl src : Nat) : (discSelf g pl src).tk = g.tk := by
   unfold discSelf; first | rfl | exact moveFirst_tk _ _ _ | (split <;> first | rfl | exact moveFirst_tk _ _ _)
+theorem selfCost_tk (a : Ab) (g : Game) (pl src : Nat) : (selfCost a g pl src).tk = g.tk := by
+  unfold selfCost; first | rfl | exact moveFirst_tk _ _ _ | (split <;> first | rfl | exact moveFirst_tk _ _ _)
 
 theorem cast_tr (cost sorc mp) (c : CS) (pl i : Nat) : TR c.ps.s (Gm.cast cost sorc mp c pl i).ps.s := by
   unfold TR Gm.cast
@@ -277,7 +279,7 @@ theorem activate_tr (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) : TR c.ps
   cases findBf c.ps.s.g src with
   | none =>
     rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
-    exact discSelf_tk _ _ _
+    exact selfCost_tk _ _ _ _
   | some o =>
     dsimp only
     by_cases h2 : o.p.ctrl ≠ pl
@@ -411,7 +413,7 @@ theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (cmove_tr · X ctr cpy dest · legal) (trigC_tr) (fun _ _ => by tr_rfl) (fun _ _ _ => by tr_rfl) (settleC_tr R)
     (fun X' fs => advStepX_tr R X' a fs) (landC_tr R) (fun mv _ _ => by unfold preAct; split <;> tr_rfl)
     (fun _ => by tr_rfl) (fun _ => by tr_rfl) (fun _ _ _ _ => by tr_rfl) (fun _ => by tr_rfl)
-    (fun R' fd alt nm sp ad gx pl n => TR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).tk = _; rw [show ∀ g, (phyG pl n g).tk = g.tk from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).tk = _; rw [e]; rfl)) (fun _ _ _ _ _ => TR.same (by show (moveFirst _ _ _).tk = _; exact moveFirst_tk _ _ _)) (fun _ _ => TR.same rfl)
+    (fun R' fd alt nm sp ad gx pl n => TR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).tk = _; rw [show ∀ g, (phyG pl n g).tk = g.tk from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).tk = _; rw [e]; rfl)) (fun _ _ _ _ _ _ => TR.same (by show (moveFirst _ _ _).tk = _; exact moveFirst_tk _ _ _)) (fun _ _ => TR.same rfl)
 
 /-- whole games in the rules' turn order keep TR -/
 theorem fcrun_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

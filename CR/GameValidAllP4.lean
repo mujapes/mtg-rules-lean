@@ -329,10 +329,22 @@ def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks 
     | none => R.eff k
   else R.eff k
 
-/-- 601.2c: its targets are the ones chosen when it was cast -/
+/-- W2 (115.7, 115.7a-f): a target change made by an effect, ext 52 row [spell id, position, kind (0 player,
+1 object), id]: the latest row for (spell, position) replaces the target chosen at that position; every
+other target, the mode, X and the division stay as chosen (115.7f, 115.8, 700.2f) -/
+def retgtAt (rows : List (List Int)) (id j : Nat) (t : Tgt) : Tgt :=
+  match (rows.filter (fun r => r.take 2 == [Int.ofNat id, Int.ofNat j])).getLast? with
+  | some [_, _, k, n] => if k == 0 then .pl n.toNat else if k == 1 then .obj n.toNat else t
+  | _ => t
+
+def retgtL (rows : List (List Int)) (id : Nat) : Nat → List Tgt → List Tgt
+  | _, [] => []
+  | j, t :: ts => retgtAt rows id j t :: retgtL rows id (j + 1) ts
+
+/-- 601.2c: its targets are the ones chosen when it was cast (W2: as changed since by 115.7 effects) -/
 def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt :=
   if k.2 = 0 then match s.chs.lookup k.1 with
-    | some c => c.2.2
+    | some c => retgtL (s.cc.c.ps.s.g.ext 52) k.1 0 c.2.2
     | none => tgt k
   else tgt k
 
@@ -497,17 +509,77 @@ theorem upC_ok (c : CS) (i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
 def loyUsed (R : Rules) (s : FC) (o : GO) (src : Nat) : Bool :=
   s.acts.any fun e => e.1 == src && ((R.abG o (R.ab o.p.name))[e.2]?.any fun a => a.loy.isSome)
 
+/-! ## W2 (cast pipeline): split second, the cost/mode coupling gate, type-derived timing -/
+
+/-- 702.61a: keyword flag bit of split second (SB.Perm.kw; one bit, so several instances are one, 702.61c) -/
+def ssFlag : Nat := 61
+
+/-- 702.61a: a spell with split second is on the stack -/
+def ssOn (g : Game) : Bool := g.objs.any fun o => o.zone == .stack && o.p.kw.testBit ssFlag
+
+/-- 601.2b/601.2c/601.2f (W2): the cast input's last check: no split second on the stack (702.61a), and the
+mode chosen fits the cost choices (Rules.mOK: 700.2h mode costs, entwine/escalate, the kicked / bargained /
+gift / teamwork / awaken / overload variant of the text and its targets) -/
+def castGate (R : Rules) (g : Game) (pos : TurnPos) (nm md : Nat) (alt : Option Nat) (adds : List Nat) (fr : Bool) : Bool :=
+  !ssOn g && R.mOK nm md alt adds && R.castWhen nm pos g &&   -- W2b: the card's own timing window (506.8a-f)
+    (!R.noMC nm || alt.isSome || fr)   -- W2c (118.6a): a card with no mana cost only for another cost (fr: a free or cost-naming permission, or face down)
+
+/-- 307.1/304.1/702.8a (W2): sorcery timing from the card's types: not an instant (a kindred instant has the
+instant type, 308.1) and no flash -/
+def tySorc (R : Rules) (o : GO) : Bool := !(o.p.ctype.testBit SB.CT.instant) && !R.flashO o
+
+/-- the timing rule of a castC input for object o with cost choices alt/adds: as though it had flash when
+the choices give it (601.3c), else from its types (tyTime), else the card data base -/
+def sorcW (R : Rules) (o : GO) (alt : Option Nat) (adds : List Nat) (base : Nat → Bool) : Nat → Bool :=
+  fun n => !(R.flashIf n alt adds && n == o.p.name) && (if R.tyTime && n == o.p.name then tySorc R o else base n)
+
+/-- 116.2f/116.2h/116.2k (W2): when player pl may take the exiling special action k of hand card oa.1 now
+(besides holding priority): by its timing kind Rules.exSAk -/
+def saTime (R : Rules) (s : FC) (pl : Nat) (oa : GO × (Cost × Cost × Bool)) (k : Nat) : Bool :=
+  match R.exSAk oa.1.p.name k with
+  | 1 => pl == s.pos.active && s.cc.c.ps.s.stack.isEmpty                       -- 116.2k plot: own turn, empty stack
+  | 2 => mayCast (if R.tyTime then tySorc R oa.1 else R.sorc oa.1.p.name)       -- 116.2f suspend: whenever pl could begin to cast it
+          (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (pl == s.pos.active) s.cc.c.ps.s.stack.isEmpty
+  | 3 => pl == s.pos.active                                                    -- 116.2h foretell: during pl's turn
+  | _ => pl == s.pos.active && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty))
+
+/-- W2c (702.62a, 702.143a): what the special action leaves besides the exiled card (R31 saG): kind 2
+(suspend) gives no later cast permission (it is cast by its own trigger); kind 3 (foretell) exiles the
+card face down (406.3: a face-down exiled card, pile key (turn tag, 143)) and its owner may look at it
+(406.4); the other kinds as R31. Only bookkeeping fields change (objects, id counter, events: saG's) -/
+def saK (kind owner : Nat) (g0 g1 : Game) : Game :=
+  { g1 with lcast := if kind = 2 then g0.lcast else g1.lcast,
+            lcastT := if kind = 2 then g0.lcastT else g1.lcastT,
+            dpile := if kind = 3 then (g0.fresh, g0.cleanups, 143) :: g1.dpile else g1.dpile,
+            dlook := if kind = 3 then (owner, g0.fresh) :: g1.dlook else g1.dlook }
+
+theorem saK_ok (kind owner : Nat) (g0 g1 : Game) (c : CS) (h : Inv (setGame g1 c)) (h6 : Valid₆ (setGame g1 c).ps.s) :
+    Inv (setGame (saK kind owner g0 g1) c) ∧ Valid₆ (setGame (saK kind owner g0 g1) c).ps.s :=
+  ⟨setGame_inv _ (setGame g1 c) h rfl rfl rfl, v6_of_back (setGame g1 c).ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+
+/-- 107.3/700.2 (W2): the cast writes the row [spell id, X, mode] (ext 55) as it goes through, so the
+permanent the spell becomes, its delayed triggers and anything reading the spell find the X and the mode
+chosen for it (107.3e/m/n, 202.3e) -/
+def xR (md x : Nat) (R : Rules) : Rules :=
+  { R with castExt := fun nm alt sp => R.castExt nm alt sp ++ [(55, [Int.ofNat sp, Int.ofNat x, Int.ofNat md])] }
+
 /-- 602.5b: activating ability k of object src again would exceed its per-turn limit; 606.3: a
-loyalty ability of a permanent one of whose loyalty abilities was activated this turn -/
+loyalty ability of a permanent one of whose loyalty abilities was activated this turn; W2 (702.61a/b):
+while a spell with split second is on the stack, no spell is cast and no non-mana ability is activated
+(mana abilities are the separate `.mana` move; special actions are other inputs) -/
 def actBlocked (R : Rules) (s : FC) : Move → Bool
   | .act _ src k _ =>
-    match findBf s.cc.c.ps.s.g src with
+    (match findBf s.cc.c.ps.s.g src with
     | some o => match (R.abG o (R.ab o.p.name))[k]? with
       | some ab => (match ab.perTurn with
         | some n => decide (n ≤ (s.acts.filter (· == (src, k))).length)
         | none => false) || (ab.loy.isSome && loyUsed R s o src)
       | none => false
-    | none => false
+    | none => false) || ssOn s.cc.c.ps.s.g ||
+    (match findBf s.cc.c.ps.s.g src with   -- W2b: the ability's own timing window / condition (506.8g, 702.142a)
+    | some o => !R.actWhen o k s.pos s.cc.c.ps.s.g
+    | none => false)
+  | .cast _ _ => ssOn s.cc.c.ps.s.g
   | _ => false
 
 /-- 602.2b -> 601.2c: an activation whose chosen targets (tgt) fail the loop's target rule, source
@@ -615,15 +687,16 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
-            altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt then   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
-          let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name R.sorc }   -- 701.65a, 702.170d (R31)
+            altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
+            castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
+          let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
           let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
           let R := { R with cost := redCC (credCF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) o.p.name R.cost }   -- R83 (GAPS 361): coloured 601.2f reductions (convoke colour, 702.51a) by 118.7; default: unchanged (redCC_default)
           let k := credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name   -- 601.2f reductions (R27), none face down (708.4, R28); 702.132a the assist helper's part (R35)
           let ok := phyOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
-          { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (snkR s R) fd ok o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
+          { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s R)) fd ok o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
                    chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
                    kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
                    dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
@@ -638,10 +711,10 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
       match saFind R s.cc.c.ps.s.g pl i k with
       | some oa =>
-        if pl == s.cc.c.ps.holder && pl == ap && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty)) &&
+        if pl == s.cc.c.ps.holder && saTime R s pl oa k &&   -- W2: timing kind (Rules.exSAk)
             (payS s.cc.c pl oa.2.1).isSome then
           { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                           { s.cc with c := setGame (saG s.cc.c.ps.s.g i oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } }
+                           { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }
         else s
       | none => s
     | .sa pl k =>                                                                     -- 116.2 generic special action (item 0)
@@ -725,9 +798,10 @@ theorem fcstep_ok_esa (R ctr cpy dest tgt legal X a) (s : FC) (pl j k : Nat) (h 
   split
   · rename_i oa _
     split
-    · have l := saC_ok (saPaid s.cc.c pl oa.2.1) j oa.1.owner oa.2 h.1 h.2.1
+    · have l0 := saC_ok (saPaid s.cc.c pl oa.2.1) j oa.1.owner oa.2 h.1 h.2.1
+      have l := saK_ok (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g j oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) l0.1 l0.2
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setGame (saG s.cc.c.ps.s.g j oa.1.owner oa.2) (saPaid s.cc.c pl oa.2.1) } l.1 l.2
+        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g j oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · exact h
   · exact h

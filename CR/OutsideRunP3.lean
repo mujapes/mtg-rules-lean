@@ -15,7 +15,7 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (cmove_or · X ctr cpy dest · legal) (trigC_or) (fun _ _ => by or_rfl) (fun _ _ _ => by or_rfl) (settleC_or R)
     (fun X' fs => advStepX_or R X' a fs) (landC_or R) (fun mv _ _ => by unfold preAct; split <;> or_rfl)
     (fun _ => by or_rfl) (fun _ => by or_rfl) (fun _ _ _ _ => by or_rfl) (fun _ => by or_rfl)
-    (fun R' fd alt nm sp ad gx pl n => OR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).outside = _; rw [show ∀ g, (phyG pl n g).outside = g.outside from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).outside = _; rw [e])) (fun _ _ _ _ _ => OR.same (by show (moveFirst _ _ _).outside = _; exact moveFirst_out _ _ _)) (fun _ _ => OR.same rfl)
+    (fun R' fd alt nm sp ad gx pl n => OR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).outside = _; rw [show ∀ g, (phyG pl n g).outside = g.outside from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).outside = _; rw [e])) (fun _ _ _ _ _ _ => OR.same (by show (moveFirst _ _ _).outside = _; exact moveFirst_out _ _ _)) (fun _ _ => OR.same rfl)
 
 /-- whole games in the rules' turn order keep OR -/
 theorem fcrun_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
