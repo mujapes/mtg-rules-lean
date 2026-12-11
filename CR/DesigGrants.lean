@@ -161,9 +161,9 @@ theorem lost_all_no_strike (g : Game) (o : GO) (h : g.objs.find? (fun x => x.p.i
     (h0 : kw6 g o = 0) : kwNow g o.p.id = ⟨false, false⟩ := by
   rw [kwNow_kw6 g o h, h0]; simp
 
-/-- 400.7: a moved object (no designations) with no live layer-6 effect naming its new id has exactly its stored keywords -/
+/-- 400.7: a moved object (no designations) with no live layer-6 effect naming its new id has exactly its stored keywords (as layer 1 leaves them: l1) -/
 theorem new_kw6 (g : Game) (o : GO) (hd : o.p.des = []) (hn : kwEffsOf g o = []) (hs : lsAll g 6 .ability = []) :
-    kw6 g o = o.p.kw := by
+    kw6 g o = (l1 g o.p).kw := by
   rw [kw6_old g o hs]; simp [ desEff, SB.Perm.desKw, hd, hn, chars, order]
 
 end CR.DesG

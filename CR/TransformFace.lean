@@ -97,11 +97,11 @@ theorem tfApply_other (g : Game) (o : GO) (h : g.tfq.find? (·.1 == o.p.id) = no
 
 /-- THEOREM (712.8 + 613.1e): layer 5 starts from the face's colour; colour effects apply on top -/
 theorem colNow_face (g g' : Game) (o : GO) (i : Nat) (f : FaceC) (hb : onBf o = true)
-    (he : g.tfq.find? (·.1 == o.p.id) = some (i, some f)) (hs : lsAll g' 5 .color = []) :
+    (he : g.tfq.find? (·.1 == o.p.id) = some (i, some f)) (hs : lsAll g' 5 .color = []) (hl : l1Hit g' o.p.id = false) :
     colNow g' (tfO g o).p = g'.ceffs.foldl (fun c e => if e.1 == o.p.id then (if e.2.1 then e.2.2.1 else c ||| e.2.2.1) else c) f.color := by
   have hf := tfApply_face g o i f hb he
   have hid : (tfO g o).p.id = o.p.id := (tfO_pure g o).1
-  rw [colNow_old g' _ hs]; unfold colOld; rw [hf.2.2.1, hid]
+  rw [colNow_old g' _ hs, l1_plain g' _ (by rw [hid]; exact hl)]; unfold colOld; rw [hf.2.2.1, hid]
 
 /-- the request list is cleared by the application -/
 theorem tfApply_clears (g : Game) : (tfApply g).tfq = [] := rfl

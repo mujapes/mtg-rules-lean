@@ -73,8 +73,8 @@ theorem no_symbols_colourless (syms : List Nat) (h : ∀ c ∈ syms, c = 0) : nC
   rw [ColorInd.colourless syms h]; rfl
 
 /-- THEOREM (105.2 on the loop): with no colour-changing effect (613.1e layer 5), the current colour the loop
-counts is the printed one -/
-theorem colNow_printed (g : Game) (s : Perm) (h : g.ceffs = []) (hs : lsAll g 5 .color = []) : colNow g s = s.color := by
+counts is the printed one as layer 1 leaves it (copy effects, face-down 613.2b: l1; = s.color by l1_plain when neither) -/
+theorem colNow_printed (g : Game) (s : Perm) (h : g.ceffs = []) (hs : lsAll g 5 .color = []) : colNow g s = (l1 g s).color := by
   rw [colNow_old g s hs]; simp [colOld, h]
 
 end CR.ColorCount

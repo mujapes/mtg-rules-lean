@@ -36,7 +36,7 @@ theorem lsRows_rowE (r : Int) (t : Game → Nat) (md v : Int) (g : Game) (i : Na
 
 /-- the old-form row an effect writes, as a map-pass row -/
 def rowN (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) : LayerMap.Row Nat :=
-  ⟨L, ((t g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, lsBits md v.toNat⟩
+  ⟨L, ((t g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, lsBits md v.toNat, true⟩
 
 theorem lsAll_rowE (r : Int) (rk : Nat) (hrk : r = (rk : Int)) (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) :
     lsAll ((rowE (mkRow r t md v false)).run g) rk L = lsAll g rk L ++ [rowN L t md v g] := by
@@ -50,10 +50,10 @@ theorem lsAll_rowE (r : Int) (rk : Nat) (hrk : r = (rk : Int)) (L : Layer) (t : 
 /-- two fixed-target non-CDA rows of one layer in store order with non-decreasing timestamps: applied in that order -/
 theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) (a b : LayerMap.Row α)
     (hl : a.layer = b.layer) (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts ≤ b.ts)
-    (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) :
+    (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) (hr : a.res = b.res) :
     LayerMap.pass ids base i [] [a, b] = b.g (a.g base) := by
   unfold LayerMap.pass; simp only [List.map_nil, List.nil_append, LayerMap.ces_two]
-  rw [LayerMap.order_two _ _ (by simp [before, LayerMap.Row.ce, hl]; omega)]
+  rw [LayerMap.order_two _ _ (by simp [before, LayerMap.Row.ce, hl, hr]; omega)]
   rw [LayerMap.charPass_one _ _ _ _ a.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [LayerMap.Row.ce, hl])]
   have h1 : [LayerMap.Row.ce 0 a, LayerMap.Row.ce 1 b].filter (LayerMap.cdaR [a, b]) = [] := by
     simp [LayerMap.cdaR, LayerMap.rowOf_0, LayerMap.rowOf_1, ha, hb]
@@ -71,7 +71,7 @@ theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) 
   have r1 : ∀ m es, ready D m es (LayerMap.Row.ce 0 a) = true := fun m es => by simp [ready, d1]
   have r2 : ∀ m es, ready D m es (LayerMap.Row.ce 1 b) = true := fun m es => by simp [ready, d2]
   have bt : better D base [LayerMap.Row.ce 0 a, LayerMap.Row.ce 1 b] (LayerMap.Row.ce 0 a) (LayerMap.Row.ce 1 b) = true := by
-    simp only [better, depRank, r1, r2, ite_true]; simp [LayerMap.Row.ce, hts]
+    simp only [better, depRank, r1, r2, ite_true]; simp [LayerMap.Row.ce, hts, hr]
   show (sched D 2 base [LayerMap.Row.ce 0 a, LayerMap.Row.ce 1 b]).1 = _
   simp only [sched, takeBest, bt, ite_true]
   rfl
@@ -81,7 +81,7 @@ very next read: with no other colour effect on it, its colour is the row's (set 
 to its printed colour -/
 theorem colE_applies (t : Game → Nat) (md v : Int) (g : Game) (s : SB.Perm) (hi : s.id = t g)
     (hc : ∀ e ∈ g.ceffs, e.1 ≠ s.id) (hr : lsAll g 5 .color = []) :
-    colNow ((colE t md v false).run g) s = lsBits md v.toNat s.color := by
+    colNow ((colE t md v false).run g) s = lsBits md v.toNat (l1 ((colE t md v false).run g) s).color := by
   unfold colNow colE
   have e5 := lsAll_rowE 5 5 rfl .color t md v g
   rw [e5, hr, List.nil_append]
@@ -97,11 +97,11 @@ theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p
     (hd : desEff o = []) (hk : kwEffsOf ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o = [])
     (hr : lsAll g 6 .ability = []) :
     kw6 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o =
-      lsBits 2 v.toNat (lsBits 1 v.toNat o.p.kw) := by
+      lsBits 2 v.toNat (lsBits 1 v.toNat (l1 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o.p).kw) := by
   rw [kw6_eq, hd, hk]; unfold kwE
   have e2 := lsAll_rowE 6 6 rfl .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g); have e1 := lsAll_rowE 6 6 rfl .ability t 1 v g
   rw [e2, e1, hr]; simp only [List.nil_append, List.singleton_append]
-  rw [fixed_two _ _ _ (rowN .ability t 1 v g) (rowN .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g)) rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN])]
+  rw [fixed_two _ _ _ (rowN .ability t 1 v g) (rowN .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g)) rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN]) rfl]
   have hi3 : o.p.id = t ((rowE (mkRow 6 t 1 v false)).run g) := hi2
   simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, ← hi, ← hi3]
 
@@ -114,7 +114,7 @@ theorem protE_gives (pl : Game → Nat) (q : Nat) (g : Game) (s : SB.Perm)
   have hN : lsRowPl ((protE pl q false).run g) = lsRowPl g := by
     funext row; unfold lsRowPl lsOnBf; rw [ho]; rfl
   have hl : lsAllPl ((protE pl q false).run g) =
-      lsAllPl g ++ [⟨.copy, ((pl g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, (· ++ [q])⟩] := by
+      lsAllPl g ++ [⟨.copy, ((pl g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, (· ++ [q]), true⟩] := by
     unfold lsAllPl; rw [hN]; simp [lsRowPl, protE, rowE_run, Ext.put, mkRow, List.filterMap_append, lsLive]
   unfold protPl protQ
   rw [hl, hr, List.nil_append, LayerMap.pass_one]

@@ -9,10 +9,10 @@ namespace CR.CovLayerMap
 open CR CR.Gm
 
 /-- the starting map of the colour pass -/
-def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id then s.color else
-  match g.objs.find? (·.p.id == j) with | some x => colOld g x.p | none => 0
+def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id then (l1 g s).color else
+  match g.objs.find? (·.p.id == j) with | some x => colOld g (l1 g x.p) | none => 0
 
-def kwBase (g : Game) (o : GO) : LayerMap.M Nat := fun j => if j == o.p.id then o.p.kw else
+def kwBase (g : Game) (o : GO) : LayerMap.M Nat := fun j => if j == o.p.id then (l1 g o.p).kw else
   match g.objs.find? (·.p.id == j) with | some x => kwPre g x | none => 0
 
 /-- THEOREM (613.3 in layer 5, in the loop): a characteristic-defining colour row is applied before a
@@ -51,14 +51,14 @@ theorem kw_dep_first (g : Game) (o : GO) (b a : LayerMap.Row Nat) (hr : lsAll g 
 /-- THEOREM (604.2 for colour rows): a non-CDA colour row whose source is not on the battlefield does
 nothing (the static ability does not function) -/
 theorem col_static_off_bf (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
-    (he : colEffs g s = []) (ha : r.alive = false) : colNow g s = s.color := by
+    (he : colEffs g s = []) (ha : r.alive = false) : colNow g s = (l1 g s).color := by
   unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, ha]
 
 /-- THEOREM (604.3 for colour rows): an object's own characteristic-defining colour row applies in every
 zone: with no other colour effect, its colour is the CDA's value -/
 theorem col_cda_every_zone (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
     (he : colEffs g s = []) (ha : r.alive = true) (ht : r.tgt = (s.id : Int)) :
-    colNow g s = r.f s.color := by
+    colNow g s = r.f (l1 g s).color := by
   unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, LayerMap.Row.hits, ha, ht]
 
 end CR.CovLayerMap

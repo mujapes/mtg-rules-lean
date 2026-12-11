@@ -88,8 +88,8 @@ theorem loseAll_clears (o ts : Nat) (d : DDur) (g : Game) :
     ∃ K ∈ ((loseAll o ts d).run g).kweffs, K.id = o ∧ (∀ x, K.e.f x = 0) ∧ ∀ x, K.p x = [] :=
   ⟨_, loseAll_adds o ts d g, rfl, fun _ => rfl, fun _ => rfl⟩
 
-/-- with no layer-6 effects on o, its instances are the stored (printed/copied) ones -/
-theorem kwP6_base (g : Game) (o : GO) (hu : downNow g o.p.id = false) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) : kwP6 g o = o.p.kwp := by
+/-- with no layer-6 effects on o, its instances are the stored (printed/copied) ones as layer 1 leaves them (l1) -/
+theorem kwP6_base (g : Game) (o : GO) (hu : downNow g o.p.id = false) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) : kwP6 g o = (l1 g o.p).kwp := by
   rw [kwP6_eq _ _ hP]; simp [kwpBase, hu, h, chars_nil]
 
 end CR.KwParams

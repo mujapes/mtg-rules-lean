@@ -11,8 +11,8 @@ theorem colour_replaces (g : Game) (s : SB.Perm) (c : Nat) (e : Bool) (hs : lsAl
     colNow { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s = c ∧
     colNow { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s = colNow g s ||| c := by
   constructor
-  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s hs]; simp [colOld, List.foldl_append]
-  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append]
+  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, c, e)] } s hs]; simp [colOld, List.foldl_append, l1_ceffs, l1_id]
+  · rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, c, e)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append, l1_ceffs, l1_id]
 
 /-- THEOREM (113.6a): characteristic-defining P/T apply in every zone: after the layer refresh every
 object, wherever it is, has the P/T its base and effects define (plus counters) -/
