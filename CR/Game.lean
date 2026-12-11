@@ -431,36 +431,103 @@ theorem ctlLive_cases (g : Game) (o : GO) (P : Nat → Prop) (hin : ∀ pl, ctlI
 
 /-! ## 613.2 layer 1 (copy) through the general pass -/
 
-/-- the store's rank-1 rows (613.2a, 707.2): `[obj, 1, md, src, ts, end, ...]`: obj becomes a copy of src:
-src's copiable values as they are now (its record, which already holds any copy effect written into it,
-707.2/613.2c) worn over obj's values by `wear` (non-copiable values stay obj's own, 613.2c) -/
-def lsRowK (g : Game) : List Int → Option (LayerMap.Row Perm)
+/-- 613.2b / 708.2a: being face down is the LAST layer-1 step, worn over the copy result: a creature
+(the profile's P/T, also as the copiable P/T value `cpt`) with no name, no colour, no subtypes, no other card
+type or supertype, no mana cost, only the profile's keywords (bits Game.down, parameters Game.dkwp);
+non-copiable values (status, counters, summoning sickness as `wear` keeps it) stay -/
+def fdP (g : Game) (i : Nat) (c : Perm) : Perm :=
+  match g.down.find? (·.1 == i) with
+  | some e =>
+    { c with
+      name := 0, color := 0, subs := [], ctype := 0, legend := false, pw := false,
+      creatureOrBattle := true, power := e.2.1.1.toNat, tough := e.2.1.2, tyP := some (0, true, []),
+      cpt := some e.2.1,
+      kwp := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD [],
+      kw := if c.kw.testBit SB.Flag.sick then e.2.2 ||| 2 ^ SB.Flag.sick else e.2.2 }
+  | none => c
+
+/-- 707.2: the copiable values source s offers when its layer-1 value is v: v, carrying the key of the printed
+values it wears (s's own id unless v already carries another object's key) -/
+def cvKey (s : GO) (v : Perm) : Perm := { v with pk := some (v.pk.getD s.p.id) }
+
+/-- a store rank-1 row `[obj, 1, md, src, ts, end, ...]` (613.2a, 707.2): obj becomes a copy of src, worn
+with `wear` (non-copiable values stay obj's own, 613.2c); `v s` = the copiable values src offers -/
+def lsRowKv (g : Game) (v : GO → Perm) : List Int → Option (LayerMap.Row Perm)
   | obj :: r :: _md :: src :: ts :: st :: _ =>
     if r == 1 && lsLive g st then
       match g.objs.find? (·.p.id == src.toNat) with
-      | some s => some ⟨.copy, obj, ts.toNat, false, true, fun _ => true, fun _ => true, fun c => wear s.p c, true⟩
+      | some s => some ⟨.copy, obj, ts.toNat, false, true, fun _ => true, fun _ => true, fun c => wear (v s) c, true⟩
       | none => none
     else none
   | _ => none
-
-def lsAllK (g : Game) : List (LayerMap.Row Perm) := (g.ext lsTag).filterMap (lsRowK g)
 
 /-- the copy effect already written into o (GO.cvo = o's own values) as a layer-1 effect -/
 def cpPre (o : GO) : List (CEff Perm) := match o.cvo with
   | some _ => [⟨.copy, 0, 0, 0, fun _ => o.p⟩]
   | none => []
 
-/-- 613.2a-c: o's copiable values NOW: the general map pass over layer 1 from o's own values (GO.cvo, or
-p when not copying): the copy effect written into o, then the store's rank-1 copy rows in timestamp /
-dependency order -/
-def cpNow (g : Game) (o : GO) : Perm :=
+/-- the layer-1 copy pass of o over rows rs: from o's own values (GO.cvo, or p when not copying): the copy
+effect written into o, then the rows in timestamp / dependency order -/
+def cpPass (g : Game) (rs : List (LayerMap.Row Perm)) (o : GO) : Perm :=
   LayerMap.pass (objIds g) (fun j => if j == o.p.id then o.cvo.getD o.p else
       match g.objs.find? (·.p.id == j) with | some x => x.p | none => o.p)
-    o.p.id (cpPre o) (lsAllK g) o.p.id
+    o.p.id (cpPre o) rs o.p.id
+
+/-- 707.2 (copiable values = values as modified by OTHER copy effects and by face-down status): the rank-1
+rows at depth n: depth 0 wears each source's record (its written copy) after face-down; depth n+1 wears each
+source's layer-1 value computed with the depth-n rows (a copy of a copy through store rows) -/
+def rowsK (g : Game) : Nat → List (LayerMap.Row Perm)
+  | 0 => (g.ext lsTag).filterMap (lsRowKv g (fun s => cvKey s (fdP g s.p.id s.p)))
+  | n + 1 => (g.ext lsTag).filterMap (lsRowKv g (fun s => cvKey s (fdP g s.p.id (cpPass g (rowsK g n) s))))
+
+/-- the store's rank-1 rows: depth = number of objects (a copy chain without a cycle is never longer) -/
+def lsAllK (g : Game) : List (LayerMap.Row Perm) := rowsK g g.objs.length
+
+/-- the depth-0 row reader (kept for readers that only need which rows exist) -/
+def lsRowK (g : Game) : List Int → Option (LayerMap.Row Perm) := lsRowKv g (fun s => cvKey s (fdP g s.p.id s.p))
+
+/-- 613.2a-c: o's copiable values NOW: the general map pass over layer 1 -/
+def cpNow (g : Game) (o : GO) : Perm := cpPass g (lsAllK g) o
+
+theorem find_isSome_ids (l : List GO) (k : Nat) : (l.find? (·.p.id == k)).isSome = (l.map (·.p.id)).any (· == k) := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => rw [List.find?_cons, List.map_cons, List.any_cons]; cases h : (x.p.id == k) <;> simp [ih]
+
+/-- the target / existence of a rank-1 row does not depend on the values it wears -/
+def tgtK (g : Game) : List Int → Option Int
+  | obj :: r :: _md :: src :: _ts :: st :: _ =>
+    if r == 1 && lsLive g st && (g.objs.map (·.p.id)).any (· == src.toNat) then some obj else none
+  | _ => none
+
+theorem lsRowKv_tgt (g : Game) (v : GO → Perm) (row : List Int) : (lsRowKv g v row).map (·.tgt) = tgtK g row := by
+  unfold lsRowKv tgtK; split
+  · rename_i _obj _r _md src _ts _st _tl
+    rw [← find_isSome_ids]
+    cases hf : g.objs.find? (·.p.id == src.toNat) <;> simp
+  · rfl
+
+theorem rowsK_tgt (g : Game) (n : Nat) : (rowsK g n).map (·.tgt) = (g.ext lsTag).filterMap (tgtK g) := by
+  cases n <;> simp only [rowsK, List.map_filterMap, lsRowKv_tgt]
+
+theorem lsAllK_tgt (g : Game) : (lsAllK g).map (·.tgt) = (g.ext lsTag).filterMap (tgtK g) := rowsK_tgt g _
+
+/-- CONGRUENCE: layer 1 reads only the objects, the store, the cleanup count and the face-down lists -/
+theorem lsAllK_congr (g g' : Game) (ho : g'.objs = g.objs) (he : g'.ext lsTag = g.ext lsTag)
+    (hc : g'.cleanups = g.cleanups) (hd : g'.down = g.down) (hk : g'.dkwp = g.dkwp) : lsAllK g' = lsAllK g := by
+  have hv : ∀ v, lsRowKv g' v = lsRowKv g v := by
+    intro v; funext row; unfold lsRowKv lsLive; rw [ho, hc]
+  have hf : fdP g' = fdP g := by funext i c; unfold fdP; rw [hd, hk]
+  have hp : cpPass g' = cpPass g := by funext rs o; unfold cpPass objIds; rw [ho]
+  have hr : ∀ n, rowsK g' n = rowsK g n := by
+    intro n; induction n with
+    | zero => simp only [rowsK, hv, hf, he]
+    | succ n ih => simp only [rowsK, hv, hf, hp, ih, he]
+  unfold lsAllK; rw [hr, ho]
 
 /-- BRIDGE: with no rank-1 store rows, layer 1 is the record written into the object (the old behaviour) -/
 theorem cpNow_old (g : Game) (o : GO) (h : lsAllK g = []) : cpNow g o = o.p := by
-  unfold cpNow; rw [h, LayerMap.pass_nil]
+  unfold cpNow cpPass; rw [h, LayerMap.pass_nil]
   simp only [beq_self_eq_true, if_true]
   unfold cpPre; cases o.cvo <;> simp [chars, order, List.mergeSort_singleton]
 
@@ -472,30 +539,15 @@ theorem cp_newer_wins (g : Game) (o : GO) (a b : LayerMap.Row Perm) (hrs : lsAll
     (hal : a.alive = true) (hbl : b.alive = true) (s : Perm) (hf : ∀ c, b.f c = wear s c) :
     cpNow g o = wear s (a.f o.p) := by
   have hp : cpPre o = [] := by unfold cpPre; rw [hn]
-  unfold cpNow; rw [hp, hrs, LayerMap.ts_order _ _ _ a b hl hca hcb hts (by rw [hia]; omega) (by rw [hib]; omega)]
+  unfold cpNow cpPass; rw [hp, hrs, LayerMap.ts_order _ _ _ a b hl hca hcb hts (by rw [hia]; omega) (by rw [hib]; omega)]
   simp [LayerMap.Row.g, LayerMap.Row.hits, hia, hib, hal, hbl, hf, hn]
-
-
-/-- 613.2b / 708.2a: being face down is the LAST layer-1 step, worn over the copy result: a creature
-(the profile's P/T) with no name, no colour, no subtypes, no other card type or supertype, no mana cost,
-only the profile's keywords (bits Game.down, parameters Game.dkwp); non-copiable values (status, counters,
-summoning sickness as `wear` keeps it) stay -/
-def fdP (g : Game) (i : Nat) (c : Perm) : Perm :=
-  match g.down.find? (·.1 == i) with
-  | some e =>
-    { c with
-      name := 0, color := 0, subs := [], ctype := 0, legend := false, pw := false,
-      creatureOrBattle := true, power := e.2.1.1.toNat, tough := e.2.1.2, tyP := some (0, true, []),
-      kwp := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD [],
-      kw := if c.kw.testBit SB.Flag.sick then e.2.2 ||| 2 ^ SB.Flag.sick else e.2.2 }
-  | none => c
 
 /-- does layer 1 change object i beyond its record (a rank-1 copy row on i, or i face down)? -/
 def l1Hit (g : Game) (i : Nat) : Bool := (lsAllK g).any (·.tgt == (i : Int)) || g.down.any (·.1 == i)
 
 /-- 613.2 LAYER 1 AS EVERY CHARACTERISTIC READER'S BASE: the record s, through the copy pass (cpNow: the copy
-written into the object, then rank-1 rows by timestamp/dependency) and then face-down (613.2b). Layers 4-6
-(tyG, colNow, kw6, kwP6) start from this value -/
+written into the object, then rank-1 rows by timestamp/dependency) and then face-down (613.2b). Layers 4-7
+(tyG, colNow, kw6, kwP6, ptStore) start from this value -/
 def l1 (g : Game) (s : Perm) : Perm :=
   if l1Hit g s.id then { fdP g s.id (match g.objs.find? (·.p.id == s.id) with | some o => cpNow g o | none => s) with id := s.id } else s
 
@@ -504,8 +556,10 @@ theorem l1_id (g : Game) (s : Perm) : (l1 g s).id = s.id := by unfold l1; split 
 /-- BRIDGE: an object with no rank-1 row on it and not face down: layer 1 is its record -/
 theorem l1_plain (g : Game) (s : Perm) (h : l1Hit g s.id = false) : l1 g s = s := by simp [l1, h]
 /-- layer 1 does not read the effect lists of layers 2-7 -/
-theorem l1_ceffs (g : Game) (c) (s : Perm) : l1 { g with ceffs := c } s = l1 g s := rfl
-theorem l1_kweffs (g : Game) (c) (s : Perm) : l1 { g with kweffs := c } s = l1 g s := rfl
+theorem l1_ceffs (g : Game) (c) (s : Perm) : l1 { g with ceffs := c } s = l1 g s := by
+  unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with ceffs := c } rfl rfl rfl rfl rfl]; rfl
+theorem l1_kweffs (g : Game) (c) (s : Perm) : l1 { g with kweffs := c } s = l1 g s := by
+  unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with kweffs := c } rfl rfl rfl rfl rfl]; rfl
 
 
 theorem l1_nil (g : Game) (s : Perm) (hk : lsAllK g = []) (hd : g.down = []) : l1 g s = s :=
@@ -521,6 +575,47 @@ theorem l1_down (g : Game) (s : Perm) (e) (hk : (lsAllK g).any (·.tgt == (s.id 
   rcases hf with hf | ⟨o, hf, ho⟩
   · rw [hf]; simp [fdP, he]
   · rw [hf]; simp only [ho]; simp [fdP, he]
+/-! ## Layer 1 apart from the values layers 4 and 7 write into records (707.2: copiable values) -/
+
+/-- the record without what layers 4 and 7 write into it (types, P/T): what is left is copiable or status -/
+def erP (p : Perm) : Perm := { p with ctype := 0, creatureOrBattle := false, subs := [], power := 0, tough := 0 }
+def erG (g : Game) : Game := { g with objs := g.objs.map (fun o => { o with p := erP o.p }) }
+
+/-- 707.2 o's COPIABLE layer-1 value: layer 1 over records with no layer-4/7 results in them (a copy wears its
+source's printed values as modified by copy effects and face-down status, never the source's other effects) -/
+def l1k (g : Game) (o : GO) : Perm := l1 (erG g) (erP o.p)
+
+theorem l1Hit_congr (g g' : Game) (ho : g'.objs.map (·.p.id) = g.objs.map (·.p.id)) (he : g'.ext lsTag = g.ext lsTag)
+    (hc : g'.cleanups = g.cleanups) (hd : g'.down = g.down) (i : Nat) : l1Hit g' i = l1Hit g i := by
+  have ht : (lsAllK g').map (·.tgt) = (lsAllK g).map (·.tgt) := by
+    rw [lsAllK_tgt, lsAllK_tgt, he]; congr 1; funext row
+    unfold tgtK lsLive; simp only [hc, ho]
+  have hany : (lsAllK g').any (·.tgt == (i : Int)) = (lsAllK g).any (·.tgt == (i : Int)) := by
+    have := congrArg (fun l : List Int => l.any (· == (i : Int))) ht
+    simpa [List.any_map, Function.comp_def] using this
+  unfold l1Hit; rw [hd, hany]
+
+/-- BRIDGE: an object with no copy row on it and not face down: its copiable value is its record without the
+layer-4/7 results -/
+theorem l1k_plain (g : Game) (o : GO) (h : l1Hit g o.p.id = false) : l1k g o = erP o.p := by
+  unfold l1k; apply l1_plain
+  rw [show (erP o.p).id = o.p.id from rfl, l1Hit_congr g (erG g) (by simp [erG, List.map_map, erP]) rfl rfl rfl]; exact h
+/-- 707.2/613.2/613.2b (layer 7 base): the P/T a copiable value carries: a set value (face-down profile, copy
+exception), else the printed P/T of the object whose printed values it wears (its own when not a copy) -/
+def ptB (base : Nat → Int × Int) (g : Game) (i : Nat) : Int × Int :=
+  match g.objs.find? (·.p.id == i) with
+  | some o => let v := l1k g o; v.cpt.getD (base (v.pk.getD i))
+  | none => base i
+
+/-- BRIDGE: an object that is not a copy and not face down (no copy row, no key or set P/T in its record) has its
+printed P/T as the base -/
+theorem ptB_plain (base) (g : Game) (o : GO) (hf : g.objs.find? (·.p.id == o.p.id) = some o)
+    (h : l1Hit g o.p.id = false) (hk : o.p.pk = none) (hc : o.p.cpt = none) : ptB base g o.p.id = base o.p.id := by
+  unfold ptB; rw [hf]; simp only [l1k_plain g o h]; simp [erP, hk, hc]
+
+theorem erG_erG (g : Game) : erG (erG g) = erG g := by
+  simp only [erG, List.map_map]; rfl
+
 /-- layer 2 written into a permanent (base remembered first) -/
 def ctlO (g : Game) (o : GO) : GO :=
   if o.zone == .battlefield then
