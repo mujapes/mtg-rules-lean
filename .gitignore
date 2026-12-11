@@ -1,0 +1,6 @@
+gate.mk
+core.txt
+leaves.txt
+gate-out/
+*.olean
+*.ilean

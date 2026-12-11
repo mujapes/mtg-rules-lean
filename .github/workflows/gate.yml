@@ -1,0 +1,106 @@
+name: trusted gate
+# Rebuilds EVERY CR module from source with the Lean kernel check on (the phone's `chk --gate`,
+# fast paths off). Stock Lean 4.36.0 (the release the phone toolchain is built from), ARM64 runners.
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  LEAN_VER: "4.36.0"
+  LEAN_COMMIT: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  SHARDS: "16"
+jobs:
+  core:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSfL -o lean.tar.zst "https://github.com/leanprover/lean4/releases/download/v${LEAN_VER}/lean-${LEAN_VER}-linux_aarch64.tar.zst"
+          mkdir -p "$HOME/lean" && tar --zstd -xf lean.tar.zst -C "$HOME/lean" --strip-components=1
+          echo "$HOME/lean/bin" >> "$GITHUB_PATH"
+          "$HOME/lean/bin/lean" --version | tee /dev/stderr | grep -q "$LEAN_COMMIT"
+      - name: rules
+        shell: bash
+        run: bash gate/mkrules.sh
+      - name: build core (every module imported by another), kernel check on
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p gate-out; s=$(date +%s)
+          make -k -j"$(nproc)" -f gate.mk $(sed 's/$/.olean/' core.txt) || true
+          echo "core wall $(( $(date +%s) - s )) s" | tee gate-out/core-time.txt
+          grep -c "olean:" gate.mk > gate-out/total.txt
+          touch gate-out/verdicts.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core
+          path: |
+            CR/**/*.olean
+            CR/**/*.ilean
+            gate-out/
+          retention-days: 3
+  leaves:
+    needs: core
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSfL -o lean.tar.zst "https://github.com/leanprover/lean4/releases/download/v${LEAN_VER}/lean-${LEAN_VER}-linux_aarch64.tar.zst"
+          mkdir -p "$HOME/lean" && tar --zstd -xf lean.tar.zst -C "$HOME/lean" --strip-components=1
+          echo "$HOME/lean/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: core
+      - name: build shard
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash gate/mkrules.sh
+          mv gate-out/verdicts.txt gate-out/core-verdicts.txt
+          # core oleans come from the core job (built here from source, never from the phone)
+          find CR -name '*.olean' -exec touch {} +
+          make -k -j"$(nproc)" -f gate.mk $(bash gate/shard.sh ${{ matrix.shard }} "$SHARDS") || true
+          touch gate-out/verdicts.txt
+          mkdir -p sv && cp gate-out/verdicts.txt sv/verdicts-${{ matrix.shard }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdicts-${{ matrix.shard }}
+          path: sv/
+          retention-days: 7
+  summary:
+    needs: [core, leaves]
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - name: summarise
+        shell: bash
+        run: |
+          set -uo pipefail
+          cat all/core/gate-out/verdicts.txt all/verdicts-*/verdicts-*.txt 2>/dev/null | sort -u -k2,2 > v.txt || true
+          ok=$(grep -c '^ok ' v.txt || true); bad=$(grep -c '^FAIL ' v.txt || true)
+          tot=$(cat all/core/gate-out/total.txt 2>/dev/null || echo 0); miss=$(( tot - ok - bad ))
+          {
+            echo "## trusted gate: $ok of $tot ok, $bad FAILED, $miss not built (a dependency failed); kernel check on, from source"
+            cat all/core/gate-out/core-time.txt 2>/dev/null || true
+            if [ "$bad" -gt 0 ]; then echo; echo '```'; grep '^FAIL ' v.txt; echo '```'; fi
+            echo; echo "slowest:"; echo '```'; sort -k3,3nr v.txt | head -15; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+          [ "$bad" -eq 0 ] && [ "$ok" -eq "$tot" ] && [ "${{ needs.leaves.result }}" = success ]
