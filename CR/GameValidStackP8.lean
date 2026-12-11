@@ -44,7 +44,7 @@ def keepPriorAttackers (m : CMove) (before after : CC) : CC :=
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
-  prune (absorb (keepPriorAttackers m s (logC (declEvs m s s1) s1)))
+  prune (absorbM m (keepPriorAttackers m s (logC (declEvs m s s1) s1)))
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
 def CombatOK (s : CC) : Prop :=

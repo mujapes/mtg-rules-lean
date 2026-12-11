@@ -197,8 +197,21 @@ theorem tfApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tfApply g)
   intro x hx
   exact map_seats _ _ (keepF _ (tfO_keep g)) h x hx
 
+theorem phApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (phApply g) := by
+  have key : ∀ (l : List (List Nat × Bool)) (acc : List GO × List (Nat × Bool) × List Event),
+      (∀ o ∈ acc.1, o.owner < n ∧ o.p.ctrl < n) → ∀ o ∈ (l.foldl (phStepF g) acc).1, o.owner < n ∧ o.p.ctrl < n := by
+    intro l; induction l with
+    | nil => intro acc ha; exact ha
+    | cons r rs ih =>
+      intro acc ha; refine ih _ ?_
+      show ∀ o ∈ (phOne { g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } r).objs, o.owner < n ∧ o.p.ctrl < n
+      unfold phOne; split
+      · intro x hx; exact map_seats _ _ (keepF _ (fun o => ⟨by simp, by simp⟩)) ha x hx
+      · intro x hx; exact map_seats _ _ (keepF _ (fun o => ⟨by simp, by simp⟩)) ha x hx
+  exact key g.phq (g.objs, g.out, g.evs) h
+
 theorem sxoRun_seats {n : Nat} (s : WG) (h : Seats n s.g) : Seats n (sxoRun s).g := by
-  refine sxoRun_pres (fun s => Seats n s.g) (fun s h => tfApply_seats { s.g with sxo := [] } h) ?_ s h
+  refine sxoRun_pres (fun s => Seats n s.g) (fun s h => tfApply_seats _ (phApply_seats { s.g with sxo := [] } h)) ?_ s h
   intro t q ht
   have hl := leaveStack_seats t q.1 .exile ht
   unfold sxoOne; split
@@ -223,8 +236,8 @@ theorem effT0_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK
       · exact counterWG_seats _ _ h
       · exact fun o ho => h o (by rw [eraseU_objs] at ho; exact ho)
   split
-  · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x s h
-    rcases auraRes_cases (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) with e | ⟨a, t, e⟩ <;> rw [e]
+  · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x (if isSpell x then s else curSet x (tgt x) legal s) (by split <;> exact h)
+    rcases auraRes_cases (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s)) with e | ⟨a, t, e⟩ <;> rw [e]
     · exact h1
     · exact onObj_seats_attachT _ a t h1
   · split

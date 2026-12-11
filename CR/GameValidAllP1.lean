@@ -343,6 +343,33 @@ any other step: nothing. R37: with a new timestamp and the face data (dnTf) -/
 def dnEnter (X : RCtx) (p : TurnPos) (g : Game) : Game :=
   if p.step = .untap then dnTf X (X.dnFlipL X.dnNow g) g else g
 
+/-- W3 (715.2, 702.1): the keyword flag of a chapter symbol (instance parameter = its chapter
+number N) in the parameterised keyword list; a Saga "with one or more chapter abilities" has one -/
+def kwChapter : Nat := 200
+
+/-- W3 (505.4, 703.4f, 715.3c): o is a Saga permanent ap controls with one or more chapter abilities
+(live layer 6, kwP6) -/
+def sagaOn (g : Game) (ap : Nat) (o : GO) : Bool :=
+  o.zone == .battlefield && o.p.ctrl == ap && (kwP6 g o).any (fun v => v.1 == kwChapter)
+
+/-- W3: extension-event tag of a lore counter put on a Saga: [id, lore before, lore after] -/
+def loreTag : Nat := 60
+
+/-- W3 (715.2b): the events of the lore-counter action, one per Saga: [id, lore before, lore after] -/
+def loreEvs (p : TurnPos) (g : Game) : List Event :=
+  if p.step = .main1 then
+    (g.objs.filter (sagaOn g p.active)).map fun o => Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]
+  else []
+
+/-- W3 (505.4, 703.4f, 715.3c): entering the active player's precombat main phase, the turn-based
+action puts a lore counter on each Saga they control with one or more chapter abilities (no stack),
+logging loreEvs -/
+def loreG (p : TurnPos) (g : Game) : Game :=
+  if p.step = .main1 then
+    { g with objs := g.objs.map (fun o => if sagaOn g p.active o then { o with p := { o.p with lore := o.p.lore + 1 } } else o),
+             evs := g.evs ++ loreEvs p g }
+  else g
+
 /-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
 replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
 def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
@@ -350,7 +377,7 @@ def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
     window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
   else if p.step = .cleanup && overMax R s.g p.active then s
-  else { s with g := dnEnter X p (enterP p s.g) }   -- R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms
+  else { s with g := loreG p (dnEnter X p (enterP p s.g)) }   -- R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
 
 /-- the day/night transforms keep every loop invariant (R34; R37: objects change in place, ids/zones kept) -/
 theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -358,6 +385,25 @@ theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ 
   unfold dnEnter; split
   · exact dnTf_ok X _ c h h6
   · exact ⟨h, h6⟩
+
+theorem loreO_idz (p : TurnPos) (g : Game) :
+    (loreG p g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  unfold loreG; split
+  · simp only [List.map_map]; apply List.map_congr_left; intro o _
+    simp only [Function.comp]; split <;> rfl
+  · rfl
+
+theorem loreO_zt (p : TurnPos) (g : Game) : (loreG p g).objs.map zt = g.objs.map zt := by
+  unfold loreG; split
+  · simp only [List.map_map]; apply List.map_congr_left; intro o _
+    simp only [Function.comp]; split <;> rfl
+  · rfl
+
+/-- W3: the lore-counter action keeps every loop invariant (objects change in place, ids/zones kept) -/
+theorem loreG_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (loreG p c.ps.s.g) c) ∧ Valid₆ (setGame (loreG p c.ps.s.g) c).ps.s :=
+  ⟨setGame_inv _ c h (loreO_idz p _) (by unfold loreG; split <;> rfl) (loreO_zt p _),
+   v6_of_back c.ps.s _ (keeps_of_map _ _ (loreO_idz p _).symm) (fun x hx _ => hx) h6⟩
 
 theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv { c with ps := { c.ps with s := entW0 R X p c.ps.s } } ∧ Valid₆ (entW0 R X p c.ps.s) := by
@@ -367,7 +413,8 @@ theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 :
   · split
     · exact ⟨h, h6⟩
     · have e := enterP_ok p c h h6
-      exact dnEnter_ok X p _ e.1 e.2
+      have e2 := dnEnter_ok X p _ e.1 e.2
+      exact loreG_ok p _ e2.1 e2.2
 
 /-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
 duration, else once if any event matches -/
@@ -435,7 +482,7 @@ def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → List (W
     (once : (Nat × Nat) → Bool := fun _ => false) (more : List Event := []) : WG :=
   let ev := Event.begin (stepCode p.step) p.active :: more
   let ds := s.dels.filter (DT.alive s.g)   -- 611.2b/514.2: a duration that ended is over
-  { s with g := { s.g with drefs := s.g.drefs ++ drefsOf ds (fun _ => ev) },
+  { s with g := { s.g with drefs := s.g.drefs ++ drefsOf ds (fun _ => ev), evs := s.g.evs ++ [Event.begin (stepCode p.step) p.active] },   -- W3 (500.1, 506.8d-f): the step-begin event also goes into the game log (the turn-based actions log their own: phStep, loreG)
            dels := ds.filter (fun d => dleft d ev),
            pend := s.pend ++ multT fx once s.g (collect abil s.g s.g ev ++ ds.flatMap (fun d => dfire d ev)) }
 
@@ -444,7 +491,7 @@ def phEvs (p : TurnPos) (g : Game) : List Event :=
   if p.step = .untap then (phOutIds g p.active).map Event.phasedOut else []
 
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
-  begT R.abil p (entW0 R X p s) R.tmore R.tonce (phEvs p s.g)
+  begT R.abil p (entW0 R X p s) R.tmore R.tonce (phEvs p s.g ++ loreEvs p s.g)   -- W3: 715.2b lore events of the 505.4 action
 
 theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by

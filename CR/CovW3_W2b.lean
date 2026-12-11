@@ -1,0 +1,83 @@
+import CR.CovW2b_K03
+/-!
+# W3: combat windows that need the step history (506.8d, 506.8e, 506.8f)
+
+W3 hub: the step-begin events are logged in the game (GameValidAllP1.begT appends Event.begin), so a
+card's window (Rules.castWhen nm pos g) can read which combat this is and which steps began this turn
+(g.evs.drop g.tst). Windows: `firstBefore st` = "only before [st] (not 'during combat')": before the
+point of the FIRST combat phase of the turn (506.8d), only before the declare attackers step ends if
+blockers/damage are skipped (506.8e: the step [st] never begins), only before the precombat main phase
+ends if the combat phase is skipped; `afterBlk` = "only during combat after blockers are declared"
+(506.8f: not in a combat whose declare blockers step was skipped).
+-/
+namespace CR.CovW3_W2b
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovW2b_K03
+
+/-- begin events of step code c this turn -/
+def begun (g : Game) (c : Nat) : Nat :=
+  ((g.evs.drop g.tst).filter (fun e => match e with | .begin c' _ => c' == c | _ => false)).length
+
+/-- the events after the last beginning of combat this turn -/
+def thisCombat (g : Game) : List Event :=
+  (g.evs.drop g.tst).foldl (fun acc e => match e with | .begin 4 _ => [] | _ => acc ++ [e]) []
+
+def firstBefore (st : Step) (pos : TurnPos) (g : Game) : Bool :=
+  (begun g (stepCode .beginCombat) == 0 && begun g (stepCode .main2) == 0) ||
+  (begun g (stepCode .beginCombat) == 1 && inCombat pos && beforeStep st pos)
+
+def afterBlk (pos : TurnPos) (g : Game) : Bool :=
+  inCombat pos && fromStep .blockers pos && (thisCombat g).any (fun e => match e with | .begin 6 _ => true | _ => false)
+
+/-- THEOREM (W3 hub, 500.1, 603.2b): entering a step logs exactly its begin event (after the turn-based
+action's own events) -/
+theorem begT_logs (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx once mo) :
+    (begT abil p s fx once mo).g.evs = s.g.evs ++ [Event.begin (stepCode p.step) p.active] := rfl
+
+/-- THEOREM (506.8d): "only before [a point in combat]" without "during combat": once a second combat
+phase has begun this turn the spell can't be cast; in the first combat only before that point -/
+theorem first_combat_only (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (st : Step) (hR : R.castWhen o.p.name = firstBefore st) :
+    (2 ≤ begun s.cc.c.ps.s.g (stepCode .beginCombat) → fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s) ∧
+    (begun s.cc.c.ps.s.g (stepCode .beginCombat) = 1 → (inCombat s.pos && beforeStep st s.pos) = false →
+      fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s) := by
+  refine ⟨fun h2 => window_closed R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf ?_,
+          fun h1 hb => window_closed R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf ?_⟩
+  · rw [hR]; unfold firstBefore
+    have e1 : (begun s.cc.c.ps.s.g (stepCode .beginCombat) == 0) = false := by simp; omega
+    have e2 : (begun s.cc.c.ps.s.g (stepCode .beginCombat) == 1) = false := by simp; omega
+    simp [e1, e2]
+  · rw [hR]; unfold firstBefore
+    have e1 : (begun s.cc.c.ps.s.g (stepCode .beginCombat) == 0) = false := by simp; omega
+    simp [e1, h1, hb]
+
+/-- THEOREM (506.8e): if blockers and damage are skipped in the first combat (no attackers), the window
+"only before blockers are declared" is closed from the end of combat step on (that is: only before the
+declare attackers step ends); if the combat phase was skipped, it is closed once the postcombat main
+phase has begun (only before the precombat main phase ends) -/
+theorem skipped_point (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (hR : R.castWhen o.p.name = firstBefore .blockers) :
+    (begun s.cc.c.ps.s.g (stepCode .beginCombat) = 1 → s.pos.step = .endCombat →
+      fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s) ∧
+    (begun s.cc.c.ps.s.g (stepCode .beginCombat) = 0 → 1 ≤ begun s.cc.c.ps.s.g (stepCode .main2) →
+      fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s) := by
+  refine ⟨fun h1 he => window_closed R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf ?_,
+          fun h0 hm => window_closed R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf ?_⟩
+  · rw [hR]; unfold firstBefore
+    have e1 : (begun s.cc.c.ps.s.g (stepCode .beginCombat) == 0) = false := by simp; omega
+    simp only [stepCode] at h1 e1 ⊢; simp [h1, beforeStep, he, stepCode]
+  · rw [hR]; unfold firstBefore
+    have e2 : (begun s.cc.c.ps.s.g (stepCode .main2) == 0) = false := by simp; omega
+    simp [h0, e2]
+
+/-- THEOREM (506.8f): "only during combat after blockers are declared": in a combat whose declare
+blockers step did not begin (skipped, 508.8), the spell can't be cast -/
+theorem after_blockers_skipped (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO)
+    (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (hR : R.castWhen o.p.name = afterBlk)
+    (hn : (thisCombat s.cc.c.ps.s.g).any (fun e => match e with | .begin 6 _ => true | _ => false) = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s :=
+  window_closed R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf (by rw [hR]; simp [afterBlk, hn])
+
+end CR.CovW3_W2b

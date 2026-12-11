@@ -1,0 +1,102 @@
+import CR.KwTrigRes
+/-!
+# W3 K15: Sagas on the machine: the lore-counter turn-based action and chapter abilities
+
+W3 hub: entering the active player's precombat main phase, the loop's step entry (entW0) puts a lore
+counter on each Saga that player controls with one or more chapter abilities (GameValidAllP1.loreG:
+live chapter instances in kwP6, flag kwChapter) and logs one event per Saga, Event.ext loreTag
+[id, lore before, lore after] (loreEvs), which the step-begin collection (begT) reads with the begin
+event. A chapter symbol {rN} is a keyword instance (kwChapter, N): the table row `chapterT` triggers
+it when the lore count of its Saga went from below N to at least N (715.2b).
+-/
+namespace CR.CovW3_K15
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.KwTrigGen CR.KwTrigRes
+
+/-- 715.2b: "{rN} — [effect]" means "when one or more lore counters are put onto this Saga, if the
+number of lore counters on it was less than N and became at least N, [effect]" -/
+def chapterT : KT := { flag := kwChapter, pat := fun _ o n e => match e with
+  | .ext t [i, b, a] => if t == loreTag && i == (o.p.id : Int) && decide (b < (n : Int)) && decide ((n : Int) ≤ a) then some o.p.id else none
+  | _ => none }
+
+/-- THEOREM (715.2, 715.2b, 107.15): a chapter instance N of a Saga triggers exactly on a lore event of
+that Saga whose count went from below N to at least N -/
+theorem chapter_iff (v : GV) (o : GO) (n : Nat) (e : Event) (x : Nat) :
+    chapterT.pat v o n e = some x ↔ ∃ b a : Int, e = .ext loreTag [(o.p.id : Int), b, a] ∧ b < n ∧ (n : Int) ≤ a ∧ x = o.p.id := by
+  simp only [chapterT]; split
+  · rename_i t i b a; constructor
+    · intro h; split at h
+      · rename_i hc; simp at h hc; subst h; obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := hc; exact ⟨b, a, rfl, h1, h2, rfl⟩
+      · cases h
+    · rintro ⟨b', a', hh, h1, h2, rfl⟩; simp at hh; obtain ⟨rfl, rfl, rfl, rfl⟩ := hh; simp [h1, h2]
+  · constructor
+    · intro h; cases h
+    · rintro ⟨b, a, rfl, _⟩; rename_i hh; exact absurd rfl (hh loreTag (o.p.id : Int) b a)
+
+/-- THEOREM (505.4, 703.4f, 715.3c, 715.3): entering the active player's precombat main phase, the
+turn-based action puts one lore counter on each Saga they control with one or more chapter abilities
+(and on nothing else), logs one lore event per such Saga, and uses no stack (stack and waiting list
+untouched) -/
+theorem lore_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .main1) :
+    entW0 R X p s = { s with g := loreG p s.g } ∧
+    (loreG p s.g).objs = s.g.objs.map (fun o => if sagaOn s.g p.active o then { o with p := { o.p with lore := o.p.lore + 1 } } else o) ∧
+    (loreG p s.g).evs = s.g.evs ++ (s.g.objs.filter (sagaOn s.g p.active)).map
+      (fun o => Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) ∧
+    (entW0 R X p s).stack = s.stack ∧ (entW0 R X p s).pend = s.pend := by
+  have e0 : entW0 R X p s = { s with g := loreG p s.g } := by
+    simp [entW0, h, enterP, enter, dnEnter]
+  refine ⟨e0, by simp [loreG, h], by simp [loreG, loreEvs, h], by rw [e0], by rw [e0]⟩
+
+/-- THEOREM (505.4, 715.3c): no other step puts lore counters -/
+theorem lore_only_main (p : TurnPos) (g : Game) (h : p.step ≠ .main1) : loreG p g = g ∧ loreEvs p g = [] := by
+  simp [loreG, loreEvs, h]
+
+/-- a table trigger on one of the extra events handed to the step-begin collection (the turn-based
+action's events: phasing 603.10b, lore counters 715.2b) is put into the waiting list -/
+theorem kt_begT_more (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → List (Waiting (Nat × Nat) → Nat))
+    (once : (Nat × Nat) → Bool) (mo : List Event) (w : Waiting (Nat × Nat)) (e : Event) (he : e ∈ mo)
+    (hw : w ∈ tabFires s.g e) (ho : once w.ab = false) :
+    w ∈ (begT abil p s fx once mo).pend := by
+  have hf : w ∈ fires abil s.g s.g e := by
+    unfold fires
+    have : lookIn s.g s.g e = s.g := by simp [lookIn]
+    rw [this]
+    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
+  have hc : w ∈ collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) :=
+    List.mem_flatMap.mpr ⟨e, List.mem_cons_of_mem _ he, hf⟩
+  unfold begT
+  exact List.mem_append_right _ (TrigMulti.more_keeps _ _ w
+    (TrigMulti.onceT_keeps _ _ _ w (List.mem_append_left _ hc) (.inl ho)))
+
+/-- THEOREM (715.2b, 505.4, 603.2, 603.3): on the loop, at the beginning of the precombat main phase a
+Saga controlled by the active player, with lore count N - 1 and a chapter instance N (live, face up,
+table row j = chapterT), triggers that chapter ability as the lore counter goes on: the trigger is in
+the waiting list when the step's priority is given (unless "only once each turn") -/
+theorem chapter_on_main (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (hm : p.step = .main1)
+    (o : GO) (ho : o ∈ s.g.objs) (hs : sagaOn s.g p.active o = true)
+    (o' : GO) (ho' : o' ∈ (entW0 R X p s).g.objs) (hid : o'.p.id = o.p.id) (hz : o'.zone = .battlefield)
+    (hd : downNow (entW0 R X p s).g o'.p.id = false) (j : Nat) (ht : (entW0 R X p s).g.kwT[j]? = some chapterT)
+    (hc : (kwChapter, o.p.lore + 1) ∈ kwP6 (entW0 R X p s).g o')
+    (hon : R.tonce (o'.p.id, kwKey j (o.p.lore + 1) o'.p.ctrl o'.p.id) = false) :
+    (⟨o'.p.ctrl, (o'.p.id, kwKey j (o.p.lore + 1) o'.p.ctrl o'.p.id)⟩ : Waiting (Nat × Nat)) ∈ (entW R X p s).pend := by
+  have he : Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)] ∈ phEvs p s.g ++ loreEvs p s.g := by
+    refine List.mem_append_right _ ?_
+    simp only [loreEvs, hm, if_true]
+    exact List.mem_map.mpr ⟨o, List.mem_filter.mpr ⟨ho, hs⟩, rfl⟩
+  have hx : chapterT.pat (entW0 R X p s).g.view o' (o.p.lore + 1) (Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) = some o'.p.id := by
+    rw [chapter_iff]; exact ⟨_, _, by rw [hid], by omega, by omega, rfl⟩
+  have hk := kt_fires_mem _ _ o' ho' hd j chapterT ht hz _ hc _ hx
+  rw [trigCtl_bf o' hz] at hk
+  exact kt_begT_more R.abil p _ R.tmore R.tonce _ _ _ he (List.mem_append_left _ hk) hon
+
+/-- THEOREM (715.2c): "{rN1}, {rN2} — [effect]" is two chapter instances: each triggers on its own
+crossing; when one lore event crosses both, both trigger (separately) -/
+theorem two_chapters (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : downNow g o.p.id = false)
+    (hz : o.zone = .battlefield) (j : Nat) (ht : g.kwT[j]? = some chapterT) (n1 n2 : Nat)
+    (h1 : (kwChapter, n1) ∈ kwP6 g o) (h2 : (kwChapter, n2) ∈ kwP6 g o) (b a : Int)
+    (he : e = .ext loreTag [(o.p.id : Int), b, a]) (c1 : b < n1 ∧ (n1 : Int) ≤ a) (c2 : b < n2 ∧ (n2 : Int) ≤ a) :
+    (⟨trigCtl o, (o.p.id, kwKey j n1 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e ∧
+    (⟨trigCtl o, (o.p.id, kwKey j n2 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e :=
+  ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ ((chapter_iff _ o n1 e _).mpr ⟨b, a, he, c1.1, c1.2, rfl⟩),
+   kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ ((chapter_iff _ o n2 e _).mpr ⟨b, a, he, c2.1, c2.2, rfl⟩)⟩
+
+end CR.CovW3_K15

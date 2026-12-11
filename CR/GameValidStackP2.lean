@@ -223,6 +223,27 @@ theorem step_valid5 (g : Game) (h : Valid₅ g) : Valid₅ (Gm.step g) := by
   · exact ⟨fun hz => (h o (run_stack_from _ _ _ o ho hz)).1 hz, run_not_out _ _ _ (fun x hx => (h x hx).2) o ho⟩
   · exact h o ho
 
+/-- W3: the triggered-keyword and game-inherent tables give no spell entries (their keys are odd and above cascKey) -/
+theorem tab_not_spell (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ tabFires g e) : isSpell w.ab = false := by
+  unfold tabFires ktFires gtFires at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+    split at hw
+    · cases hw
+    · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
+      split at hw
+      · split at hw
+        · obtain ⟨v, _, hv⟩ := List.mem_filterMap.mp hw
+          obtain ⟨x, _, rfl⟩ := Option.map_eq_some_iff.mp hv
+          simp [isSpell, kwKey, ktBase]
+        · cases hw
+      · cases hw
+  · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
+    split at hw
+    · obtain ⟨cx, _, rfl⟩ := List.mem_map.mp hw
+      simp [isSpell, gtKey, ktBase]
+    · cases hw
+
 theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈ fires abil pre post e) :
     isSpell w.ab = false := by
   unfold fires at hw
@@ -245,15 +266,17 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
           simp [isSpell, wardKey, wardRaw]
         · cases hw
       · cases hw
-    · unfold cascFires at hw
-      split at hw
-      · split at hw
-        · cases hw
-        · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
-          split at hw
-          · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
+    · rcases List.mem_append.mp hw with hw | hw
+      · unfold cascFires at hw
+        split at hw
+        · split at hw
           · cases hw
-      · cases hw
+          · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+            split at hw
+            · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
+            · cases hw
+        · cases hw
+      · exact tab_not_spell _ e w hw
 
 theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
     isSpell w.ab = false := by

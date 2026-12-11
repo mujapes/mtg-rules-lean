@@ -589,3 +589,72 @@ Wave-2 rows left (194, each with a "W2 open"/"W2b obstacle"/"W2c open" note in l
 the note 129, expressible on the machine but no statement written 45, trigger part (W3) 12, definitional / holds by
 construction 8. Warm-up (wave-1 "expressible"/"restate" rows, 33): 7 proved (CovW2_W1, W1b, W1c, W1d, W1e); the other 26
 keep their W1/W1b/W1c notes (not attempted: time went to the three hub passes and the wave-2 leaves).
+
+## W3 engine edit: verified pieces (W3 worker, 2026-12-11): triggers, turn, combat — 298 wave-3 rows + warm-up
+Inventory: every wave-3 row's CR text read (clusters.tsv wave 3 joined with CompRules, joined lines), each
+"missing" claim grepped against the machine (e.g. `grep endTurn|725.1` = 0, `atkCost|508.1g` = 0, `reselect|508.7` = 0,
+`joinBlk|509.4` = 0; Perm.chapterPending is reset but never set by the loop; no EffI case phases a permanent;
+Rules.wcost has no game argument; Event.ctr carries no counter kind; effects cannot read their entry's targets:
+TargetMask only masks). Two hub rebuilds (W3, W3b), each green on the fast path; trusted sliced gate over 860
+targets passed after W3b (04:15).
+
+DROPPED, already on the machine (rows proved as leaves): triggered keywords as card data were possible (Rules.abil),
+but only the table makes them follow LIVE keywords; the venture state (DungeonLoop, ext 24: 701.49a-c, 309.4); gpass
+resolution (608.1); fcstep_settled (704.2, 704.3); the combat damage legality (fightAsg/CR.legal: 120.2a, 302.4a,
+510.1d/e, 702.19a); airbend's event (701.65b); ext rows for designations (monarch, initiative, city's blessing).
+
+BUILT:
+| piece | hub file | rows it unlocks |
+|---|---|---|
+| W3 T1 triggered-keyword table `Game.kwT : List KT` (flag, zone, condition on GV view + object + parameter + event) read by the collector from LIVE kwP6, once per instance, controller trigCtl (108.4a), keys kwKey (odd, above cascKey) | Game, GameTrig (ktFires/tabFires in fires) | K21 43 rows, K15 chapters, K25/K43 |
+| W3 T2 game-inherent trigger table `Game.gT` (no source, (controller, subject) per event), keys gtKey | Game, GameTrig (gtFires) | 726.2, 727.2 (part), 729.1, 122.1i |
+| W3 T3 step-begin events logged in Game.evs (begT) | GameValidAllP1 | 506.8d-f, 503.2, 505.1b, 500.12; battle cry/melee/training "this combat" |
+| W3 T4 lore-counter turn-based action at the precombat main (loreG, loreEvs, kwChapter) | GameValidAllP1 (entW0, entW) | 505.4, 703.4f, 715.3c, 715.2b/2c, 715.3, 107.15, 715.2 |
+| W3 T5 "until" phase-outs not phased in by the untap step (ext 61 in comingIn) | Phasing | 610.4a (part) |
+| W3b T6 entry hook keeps lore (entS) | Game | 715.3a/b, 702.155b (resolving Sagas; partial) |
+| W3b T7 creatures put onto the battlefield blocking (Game.joinBlk, absorbB) | Game, GameValidStackP7/P8 | 509.4, 509.4a/b, 506.3e |
+| W3b T8 reselecting what an attacker attacks (Game.reatk, absorbR, not during the check) | Game, GameValidStackP7/P8 | 508.7, 508.7a-c |
+| W3b T9 trigger view GV carries player counters and the turn tag | Game | 729.1 rad |
+| W3c T10 effect-level phasing: requests Game.phq carried out by the loop right after the effect (GameValidStackP4.phApply/phOne in sxoRun; phase out only from the battlefield, in only if phased out directly; phasedOut events) | Game, GameValidStackP4 (+P5/SeatOKP2 lemmas) | 610.4, 610.4b/c |
+| W3d T11 the resolving ability's entry and its still-legal targets (Game.cur, written by effT0 via curSet before the effect; spells unchanged) | Game, GameValidStackP6 (+ relation lemma files) | 702.134a/c, 702.55a-c, 702.43a, 702.165a (part) |
+Leaf-level "pieces" written on existing extension points: ActEv completion events (scry/surveil/explore/shuffle/blight/
+earthbend/manifest dread/amass/connive), APNAP choice sequences (CovW3_K01), rad counters, monarch/initiative holders.
+
+Existing theorems given a new hypothesis or restated (re-proved in the same rebuilds): KwR110b.fires_ctrl (+ `isKT w.ab
+= false`: table triggers are controlled by trigCtl/the inherent row); CastGate.lost_no_trigger (RHS + tabFires);
+TrigOnce.fires_eq, PhasedReaders.fires_split, Cascade.casc_in_fires, GameValidStackP2.fires_not_spell (shape with
+tabFires); PhasingLoop.entW_other (more = loreEvs); TurnBasedLoop.untap_step/cleanup_acts (proof only); entS_frame (+
+lore); CardTypesP2.NewObjE (lore excluded like tapped/plus); CovR95c.joins_unblocked (+ no joinBlk entry pending);
+HookResolveP12.check_dfd (proof: reselection not taken in the check); CovW1_K25.scry_shape/scry_same_objects (scry ends
+with its event); CovW1c_K25 surveil/explore theorems now about surveilCore/exploreCore (the event-logging actions are
+surveilE/exploreE); KwEarthbend earth_* about earthbendCore; KwIncubate dread_* about dreadCore; KwSearchLoop.shuffleE and
+KwActCounters.blightE log events (blightE takes the player). W3c: sxoRun_ind/sxoRun_pres take the h0 step with phApply,
+Airbend.sxoRun_clears restated (tfApply (phApply ..)). W3d: GameValidStackP6.one_legal_resolves and
+AuraResolve.resolves_if_legal restated (the effect runs on curSet .. for an ability, on the state itself for a spell).
+
+NOT BUILT (designed; the obstacle met):
+- ending the turn / the combat phase (725.1-725.2g, 500.5a; 16 rows): needs an FC-level step (exile the stack, drop
+  the waiting list, the window, position to the end step / end of combat with stepDone so the normal advance enters
+  cleanup / main2). fcstep is unfolded by 25 proofs in 14 modules and used in 34 simp sets; the TMove .check
+  alternative breaks every check/window identity theorem (HookResolve*, TargetEvents, GameValidStackP4). Not attempted.
+- (built as W3c) effect-level phasing; left: 610.4d (the second effects are delayed triggers, not simultaneous one-shot
+  effects) and the "phased in by another effect" history of 610.4a.
+- SBA reading the stack (704.5s/715.4 chapter pending, 704.5t/309.6 dungeon room pending) and state checks (603.8,
+  ascend/storied statics 702.131b/d, 702.195a-c, 704.5u): Gm.applies/step see only Game.
+- (built as W3d for abilities) effects reading their own entry; left: spells (the sneak/HookResolve chain states the spell
+  resolution on the exact pre-effect state), delayed-trigger controllers (603.7d-g: the entry does not carry its
+  controller), provoke's "block if able" requirement (702.39a).
+- in-resolution payment (702.24a/b, 30a, 101a, 59a) and attack/block costs (508.1g-j, 509.1d-f, 701.43d, 702.154a-d):
+  pools are in CS, EffI.run is Game -> Game; the declarations have no cost step.
+- static ability grants of keywords/types (levelers, Classes, station, max speed: 14 rows): layer-6 entries come only
+  from resolved effects (Game.kweffs) or designations.
+- N copies per resolution (storm, gravestorm, demonstrate, epic, cipher, paradigm): effCC copies at most one spell.
+
+Leaves: KwTrigGen, KwTrigRes, ActEv, CovW3_K21, K21b-h, K15, K15b, K26, K26b, K26c, K27, K02, K02b, K02c, K05, K20, K20b, K01,
+K01b-d, K06, K25, K25b, W1a-e, W2a-c. HOLES W3-1..7.
+
+W3 result (2026-12-11): ledger behaviour proved 1280 -> 1426 (+146: 130 wave-3 rows, 10 wave-1 and 6 wave-2 rows, 12 of them warm-up rows).
+Wave-3 rows proved per cluster: K21 49, K02 24, K01 12, K26 12, K15 10, K25 8, K20 6, K17 4, K06 2, K05 1, K27 1, K43 1 (see ledger).
+Wave-3 rows left (168), each with a "W3" note naming the missing piece or "definitional". Warm-up: 12 of 103 proved
+(event-logging actions, proliferate, amass, discover, 611.2c, 602.4, 615.11) plus 4 other wave-1/2 rows (701.25c, 506.8d-f); the other 91 keep their W1/W2 notes (not
+re-attempted: time went to the two hub passes and the wave-3 leaves).

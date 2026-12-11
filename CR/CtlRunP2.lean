@@ -122,7 +122,7 @@ theorem effT0_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT0 tbl dest tgt le
       · first | exact leaveStack_or _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_or s (wardTgt x).1 .graveyard | exact leaveStack_or _ _ _)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; ck_rfl
   split
-  · exact (auraRes_or _ _ _ _).after (effF_or _ dest x s)
+  · exact (auraRes_or _ _ _ _).after ((effF_or _ dest x _).after (show OR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> ck_rfl))
   · split <;> ck_rfl
 
 theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt legal x s) :=

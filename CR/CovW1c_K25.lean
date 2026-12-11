@@ -25,7 +25,7 @@ def toGy : List Nat → EffI
   | i :: is => .seq (.move i .graveyard) (toGy is)
 
 /-- 701.25a: surveil n by pl: gy = cards pl puts into the graveyard, key = order of the rest on top -/
-def surveilE (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) : EffI :=
+def surveilCore (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) : EffI :=
   freeze pl n [] fun ids =>
     .seq (toGy (ids.filter gy)) (.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key)
 
@@ -36,14 +36,14 @@ looks at additional cards (701.25b) is the same shape with those cards among the
 theorem surveil_shape (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
     ∃ ids : List Nat, ∃ g1 : Game,
       g1 = (toGy (ids.filter gy)).run g ∧
-      (surveilE pl n gy key).run g = (EffI.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key).run g1 ∧
-      lib ((surveilE pl n gy key).run g) pl =
+      (surveilCore pl n gy key).run g = (EffI.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key).run g1 ∧
+      lib ((surveilCore pl n gy key).run g) pl =
         arrSel g1 pl (fun o => ids.contains o.p.id && !gy o.p.id) (key g1) ++
           (lib g1 pl).filter (fun o => !(ids.contains o.p.id && !gy o.p.id)) := by
   obtain ⟨ids, h⟩ := freeze_run pl (fun ids => .seq (toGy (ids.filter gy))
       (.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key)) g n []
   refine ⟨ids, _, rfl, h, ?_⟩
-  unfold surveilE; rw [h]
+  unfold surveilCore; rw [h]
   show lib ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key).run ((toGy (ids.filter gy)).run g)) pl = _
   exact arrange_top _ pl _ key
 
@@ -59,12 +59,24 @@ def topLand (g : Game) (c : Nat) : Bool :=
 /-- 701.44a: explorer e (an object id) explores: its controller (read wherever e is, else last known
 information, 701.44c) reveals the top card c of their library; a land goes to their hand; otherwise
 e gets a +1/+1 counter and the player may (gy, their choice) put c into their graveyard -/
-def exploreE (e : Nat) (gy : Bool) : EffI :=
+def exploreCore (e : Nat) (gy : Bool) : EffI :=
   .look (fun g => (srcK g e).ctrl) fun pl =>
   .look (fun g => nthId g pl 0) fun c =>
   .look (fun g => if topLand g c then 1 else 0) fun l =>
   .seq (.gen (fun _ o => o) (CovW1b_K25.revealB c) (fun _ => kept_id') (CovW1b_K25.revealB_book c))
     (if l = 1 then .move c .hand else .seq (.prims e [.plus e 1]) (if gy then .move c .graveyard else .prims e []))
+
+
+/-- W3 (701.25a/701.25c/701.25d): surveil = the process, then the surveil event [11, pl, n] (none for surveil 0) -/
+def surveilE (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) : EffI := .seq (surveilCore pl n gy key) (ActEv.actEv 11 pl n)
+
+/-- W3 (701.44a/701.44b): explore = the process, then the explore event [12, explorer, 1] -/
+def exploreE (e : Nat) (gy : Bool) : EffI := .seq (exploreCore e gy) (ActEv.actEv 12 e 1)
+
+theorem surveil_run (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
+    (surveilE pl n gy key).run g = (ActEv.actEv 11 pl n).run ((surveilCore pl n gy key).run g) := rfl
+theorem explore_run (e : Nat) (gy : Bool) (g : Game) :
+    (exploreE e gy).run g = (ActEv.actEv 12 e 1).run ((exploreCore e gy).run g) := rfl
 
 theorem revealB_run (c : Nat) (g : Game) :
     (EffI.gen (fun _ o => o) (CovW1b_K25.revealB c) (fun _ => kept_id') (CovW1b_K25.revealB_book c)).run g = CovW1b_K25.revealB c g := by
@@ -80,8 +92,8 @@ theorem explore_shape (e : Nat) (gy : Bool) (g : Game) :
     let c := nthId g pl 0
     let g1 := CovW1b_K25.revealB c g
     (c, none) ∈ g1.rvl ∧
-    (topLand g c = true → (exploreE e gy).run g = (EffI.move c .hand).run g1) ∧
-    (topLand g c = false → (exploreE e gy).run g =
+    (topLand g c = true → (exploreCore e gy).run g = (EffI.move c .hand).run g1) ∧
+    (topLand g c = false → (exploreCore e gy).run g =
         (if gy then EffI.move c .graveyard else EffI.prims e []).run (prim e g1 (.plus e 1))) := by
   refine ⟨by simp [CovW1b_K25.revealB], ?_, ?_⟩
   · intro hl
@@ -135,7 +147,7 @@ theorem explore_lki (e : Nat) (gy : Bool) (g : Game) (hg : g.objs.find? (·.p.id
     (hl : g.lki.reverse.find? (·.id == e) = some p) :
     (srcK g e).ctrl = p.ctrl ∧
     (topLand g (nthId g p.ctrl 0) = true →
-      (exploreE e gy).run g = (EffI.move (nthId g p.ctrl 0) .hand).run (CovW1b_K25.revealB (nthId g p.ctrl 0) g)) := by
+      (exploreCore e gy).run g = (EffI.move (nthId g p.ctrl 0) .hand).run (CovW1b_K25.revealB (nthId g p.ctrl 0) g)) := by
   have hk : srcK g e = p := by rw [CovW1c_K19.srcK_gone g e hg, hl]; rfl
   refine ⟨by rw [hk], fun ht => ?_⟩
   have := (explore_shape e gy g).2.1

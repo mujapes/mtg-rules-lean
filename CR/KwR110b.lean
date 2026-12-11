@@ -34,10 +34,32 @@ theorem begin_all (abil : GO → List GPat) (pre post : Game) (st ap : Nat)
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post (.begin st ap) :=
   fires_all abil pre post _ rfl o ho ha k p hp hm
 
+/-- W3: the keyword / inherent tables' triggers carry table keys -/
+theorem tab_isKT (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ tabFires g e) : isKT w.ab = true := by
+  unfold tabFires ktFires gtFires at hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+    split at hw
+    · cases hw
+    · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
+      split at hw
+      · split at hw
+        · obtain ⟨v, _, hv⟩ := List.mem_filterMap.mp hw
+          obtain ⟨x, _, rfl⟩ := Option.map_eq_some_iff.mp hv
+          simp only [isKT, Bool.and_eq_true, beq_iff_eq]; exact ⟨by simp only [kwKey, ktBase, wardN]; omega, decide_eq_true (by simp only [kwKey]; omega)⟩
+        · cases hw
+      · cases hw
+  · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
+    split at hw
+    · obtain ⟨cx, _, rfl⟩ := List.mem_map.mp hw
+      simp only [isKT, Bool.and_eq_true, beq_iff_eq]; exact ⟨by simp only [gtKey, ktBase, wardN]; omega, decide_eq_true (by simp only [gtKey]; omega)⟩
+    · cases hw
+
 /-- THEOREM (603.3a): a collected trigger's controller is its source object's controller in the
-game the trigger event is read in, and the ability is that object's -/
+game the trigger event is read in, and the ability is that object's (W3: for an entry that is not from the
+keyword / inherent tables, whose controller is trigCtl or the inherent row's, KwTrigGen) -/
 theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
-    (hw : w ∈ fires abil pre post e) :
+    (hw : w ∈ fires abil pre post e) (hk : isKT w.ab = false) :
     ∃ o ∈ (lookIn pre post e).objs, w.ctrl = o.p.ctrl ∧ w.ab.1 = o.p.id := by
   unfold fires at hw
   rcases List.mem_append.mp hw with h | h
@@ -57,14 +79,16 @@ theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : 
         · obtain ⟨_, _, hk⟩ := List.mem_map.mp hx; cases hk; exact ⟨o, ho, rfl, rfl⟩
         · cases hx
       · cases h
-    · unfold cascFires at h; split at h
-      · split at h
+    · rcases List.mem_append.mp h with h | h
+      · unfold cascFires at h; split at h
+        · split at h
+          · cases h
+          · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
+            split at hx
+            · rw [(List.eq_of_mem_replicate hx)]; exact ⟨o, ho, rfl, rfl⟩
+            · cases hx
         · cases h
-        · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
-          split at hx
-          · rw [(List.eq_of_mem_replicate hx)]; exact ⟨o, ho, rfl, rfl⟩
-          · cases hx
-      · cases h
+      · rw [tab_isKT _ e w h] at hk; cases hk
 
 /-- THEOREM (603.10g): abilities that trigger on planeswalking away read the game before the event -/
 theorem pw_away_reads_pre (abil : GO → List GPat) (pre post : Game) (pl : Nat) :

@@ -152,9 +152,18 @@ theorem withView_none (f : Game → Game) (g : Game) (h : g.out = []) : (withVie
 def goingOut (hasPh : GO → Bool) (g : Game) (pl : Nat) : List Nat :=
   (g.objs.filter fun o => onBf o && o.p.ctrl == pl && hasPh o && !isOut g o.p.id).map (·.p.id)
 
-/-- permanents of the active player that phased out DIRECTLY: they phase in (702.26h) -/
+/-- W3 (610.4, 610.4a): extension-store tag of permanents phased out "until" an event: rows [id];
+such a permanent does not phase in by the untap step's phasing (it phases in by the second one-shot
+effect, or by another effect) -/
+def phUntilTag : Nat := 61
+
+/-- W3 (610.4a): permanent i was phased out "until" an event -/
+def phUntil (g : Game) (i : Nat) : Bool := (g.ext phUntilTag).any (fun r => r.head? == some (i : Int))
+
+/-- permanents of the active player that phased out DIRECTLY: they phase in (702.26h); W3: not those
+phased out "until" an event (610.4a) -/
 def comingIn (g : Game) (pl : Nat) : List Nat :=
-  (g.objs.filter fun o => o.zone == .phased && o.p.ctrl == pl && g.out.contains (o.p.id, true)).map (·.p.id)
+  (g.objs.filter fun o => o.zone == .phased && o.p.ctrl == pl && g.out.contains (o.p.id, true) && !phUntil g o.p.id).map (·.p.id)
 
 /-- both lists come from the state BEFORE the event (simultaneous); 702.26m: skipped untap = no event -/
 def phaseEvent (hasPh : GO → Bool) (skip : Bool) (g : Game) (pl : Nat) : Game :=
@@ -170,7 +179,7 @@ theorem in_out_disjoint (hasPh) (g : Game) (pl i : Nat) (hi : i ∈ comingIn g p
   obtain ⟨o, ⟨_, h1⟩, rfl⟩ := hi
   obtain ⟨o', ⟨_, h2⟩, he⟩ := ho
   have : isOut g o.p.id = true := List.any_eq_true.mpr ⟨(o.p.id, true), by
-    simp only [Bool.and_eq_true] at h1; exact List.contains_iff_mem.mp h1.2, by simp⟩
+    simp only [Bool.and_eq_true] at h1; exact List.contains_iff_mem.mp h1.1.2, by simp⟩
   rw [← he] at this; simp_all
 
 /-- 702.26d: the phasing event changes no object's identity or characteristics (only the phased-out

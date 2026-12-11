@@ -98,7 +98,7 @@ def firesP (abil : GO → List GPat) (g : Game) (e : Event) : List (Waiting (Nat
     else []
 
 theorem fires_split (abil) (pre post : Game) (e : Event) :
-    fires abil pre post e = firesP abil (lookIn pre post e) e ++ (wardFires (lookIn pre post e) e ++ cascFires (lookIn pre post e) e) := rfl
+    fires abil pre post e = firesP abil (lookIn pre post e) e ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e)) := rfl
 
 /-- THEOREM (702.26b, 603.2): the triggered abilities of permanents on an event are the same with
 phased-out permanents removed (in the state the event is looked at, 603.10) -/

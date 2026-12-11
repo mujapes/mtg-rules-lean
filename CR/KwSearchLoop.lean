@@ -1,4 +1,5 @@
 import CR.Dig
+import CR.ActEv
 /-!
 # 702.53 transmute, 702.60 ripple, 702.71 transfigure on the loop (R28)
 
@@ -28,7 +29,7 @@ namespace CR.KwSearchLoop
 open CR CR.Gm CR.GameValid
 
 /-- 701.24 on the loop: all of pl's library cards to the bottom in the game's random order -/
-def shuffleE (pl : Nat) : EffI := .bottom pl (fun _ => true)
+def shuffleE (pl : Nat) : EffI := .seq (.bottom pl (fun _ => true)) (ActEv.actEv 13 pl 1)   -- W3 (701.24e): then the shuffle event, whatever the library size
 
 /-- 701.23a/b: pl searches the library for a card with q and puts it into z, or fails to find -/
 def searchE (pl k : Nat) (q : GO → Bool) (z : Zone) : EffI :=

@@ -62,7 +62,7 @@ theorem casc_key (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ c
 /-- THEOREM (603.2): cascade triggers are part of what the loop collects on every event -/
 theorem casc_in_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ cascFires (lookIn pre post e) e) : w ∈ fires abil pre post e := by
-  unfold fires; exact List.mem_append_right _ (List.mem_append_right _ hw)
+  unfold fires; exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hw))
 
 /-- a cascade key is no spell, no ward trigger, no printed triggered or activated ability -/
 theorem casc_key_kinds (x : Nat × Nat) (h : isCasc x = true) :

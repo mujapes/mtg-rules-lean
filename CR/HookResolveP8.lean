@@ -53,14 +53,14 @@ theorem apply_pass_g (R ctr cpy dest tgt legal X) (c : CC) :
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.objs ∧
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.joinAtk := by
-  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, absorb, keepPriorAttackers, logC, setGame]
+  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, logC, setGame]
 
 /-- 508.4 (R21): the absorb that ends every move puts a not-yet-absorbed joinAtk row whose
 creature passes joinOK into CC.atk (and prune keeps it: joinOK says it is on the battlefield) -/
 theorem absorb_prune_atk (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.joinAtk.drop s.joined)
     (hj : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (prune (absorb s)).atk := by
   have hb : onBfId s.c.ps.s.g e.1 = true := by simp [joinOK] at hj; exact hj.1.1
-  simp only [prune, absorb, List.mem_filter, List.mem_append, List.mem_map]
+  simp only [prune, absorb, absorbB, absorbA, List.mem_filter, List.mem_append, List.mem_map]
   refine ⟨?_, hb⟩
   by_cases hc : s.atk.contains e.1 = true
   · exact Or.inl (by simpa using hc)
@@ -73,6 +73,7 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
     (hj : joinOK ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g
       ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e = true) :
     e.1 ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).atk := by
+  show e.1 ∈ (prune (absorb (keepPriorAttackers (.t (.base .pass)) c (logC (declEvs (.t (.base .pass)) c ((CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c)) ((CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c))))).atk
   exact absorb_prune_atk _ e he hj
 
 /-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/

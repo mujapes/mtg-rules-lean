@@ -246,7 +246,7 @@ theorem effT0_tr (tbl dest tgt legal) (x) (s : WG) : TR s (effT0 tbl dest tgt le
       · first | exact leaveStack_tr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_tr s (wardTgt x).1 .graveyard | exact leaveStack_tr _ _ _)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; tr_rfl
   split
-  · exact (auraRes_tr _ _ _ _).after (effF_tr _ dest x s)
+  · exact (auraRes_tr _ _ _ _).after ((effF_tr _ dest x _).after (show TR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> tr_rfl))
   · split <;> tr_rfl
 
 theorem effT_tr (tbl dest tgt legal) (x) (s : WG) : TR s (effT tbl dest tgt legal x s) :=
@@ -386,7 +386,8 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
   · split
     · tr_rfl
     · apply TR.same
-      show (dnEnter X p (enterP p s.g)).tk = s.g.tk
+      show (loreG p (dnEnter X p (enterP p s.g))).tk = s.g.tk
+      rw [show (loreG p (dnEnter X p (enterP p s.g))).tk = (dnEnter X p (enterP p s.g)).tk by unfold loreG; split <;> rfl]
       rw [show (dnEnter X p (enterP p s.g)).tk = (enterP p s.g).tk by unfold dnEnter; split <;> rfl]
       unfold enterP; split
       · rfl

@@ -113,7 +113,7 @@ theorem effT0_ar (tbl dest tgt legal) (x) (s : WG) : AR s (effT0 tbl dest tgt le
       · first | exact leaveStack_ar _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_ar s (wardTgt x).1 .graveyard | exact leaveStack_ar _ _ _)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; ar_rfl
   split
-  · exact (auraRes_ar _ _ _ _).after (effF_ar _ dest x s)
+  · exact (auraRes_ar _ _ _ _).after ((effF_ar _ dest x _).after (show AR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> ar_rfl))
   · split <;> ar_rfl
 
 theorem effT_ar (tbl dest tgt legal) (x) (s : WG) : AR s (effT tbl dest tgt legal x s) :=

@@ -19,7 +19,7 @@ theorem prune_keep (s : CC) (a : Nat) (h : a ∈ s.atk) (hb : onBfId s.c.ps.s.g 
   simp only [prune, List.mem_filter]; exact ⟨h, hb⟩
 
 theorem absorb_keep (s : CC) (a : Nat) (h : a ∈ s.atk) : a ∈ (absorb s).atk := by
-  simp only [absorb, List.mem_append]; exact Or.inl h
+  simp only [absorb, absorbB, absorbA, List.mem_append]; exact Or.inl h
 
 /-- 117.5: the check move keeps an attacker still on the battlefield -/
 theorem check_keep (R ctr cpy dest tgt legal X n ap) (s : CC) (a : Nat) (h : a ∈ s.atk)

@@ -1,3 +1,4 @@
+import CR.ActEv
 import CR.FaceDownLoop
 import CR.GameToken
 /-!
@@ -13,7 +14,7 @@ import CR.GameToken
           701.40e/701.58e several cards one at a time (manyE)
           on the new object (400.7): `manifestE t`
 * 701.62a manifest dread: of the two cards looked at, manifest the chosen one `m`, put the other `r`
-          into the graveyard: `dreadE m r`. Which two cards are the top two and which one is chosen
+          into the graveyard: `dreadCore m r`. Which two cards are the top two and which one is chosen
           are the player's look/choice (608.2d, card data of the instruction).
 -/
 namespace CR.KwIncubate
@@ -84,16 +85,16 @@ theorem manifest_objs (g : Game) (t : Nat) :
   · rw [downOnto_blocked g t _ hm]; exact ⟨rfl, rfl⟩
 
 /-- 701.62a: manifest the chosen card m, then the other card r goes to the graveyard -/
-def dreadE (m r : Nat) : EffI := .seq (manifestE m) (.move r .graveyard)
+def dreadCore (m r : Nat) : EffI := .seq (manifestE m) (.move r .graveyard)
 
 theorem dread_run (g : Game) (m r : Nat) :
-    (dreadE m r).run g = (EffI.move r .graveyard).run ((manifestE m).run g) := rfl
+    (dreadCore m r).run g = (EffI.move r .graveyard).run ((manifestE m).run g) := rfl
 
 /-- 701.62a: the manifested card is face down after the whole instruction: putting the other card
 into the graveyard does not touch the face-down record -/
 theorem dread_down (g : Game) (m r : Nat) (hm : g.fresh < ((EffI.move m .battlefield).run g).fresh)
     (h : downOf ((EffI.move m .battlefield).run g) g.fresh = none) :
-    downOf ((dreadE m r).run g) g.fresh = some prof22 := by
+    downOf ((dreadCore m r).run g) g.fresh = some prof22 := by
   rw [dread_run]
   have e : ((EffI.move r .graveyard).run ((manifestE m).run g)).down = ((manifestE m).run g).down := by
     simp only [EffI.run]; split
@@ -152,5 +153,16 @@ def manyE (f : Nat → EffI) (ts : List Nat) : EffI := ts.foldr (fun t e => .seq
 
 theorem manyE_cons (f : Nat → EffI) (t : Nat) (ts : List Nat) (g : Game) :
     (manyE f (t :: ts)).run g = (manyE f ts).run ((f t).run g) := rfl
+
+/-- W3 (701.62a/b): manifest dread = the process above (dreadCore), then the manifest-dread event
+[16, player, 1] (ActEv) -/
+def dreadE (pl m r : Nat) : EffI := .seq (dreadCore m r) (ActEv.actEv 16 pl 1)
+
+/-- THEOREM (701.62b): an ability that triggers whenever a player manifests dread triggers after the
+whole process: its event is the last one logged, whatever was possible; the objects are the process's -/
+theorem dread_event (pl m r : Nat) (g : Game) :
+    ((dreadE pl m r).run g).evs = ((dreadCore m r).run g).evs ++ [.ext ActEv.evTag [16, (pl : Int), 1]] ∧
+    ((dreadE pl m r).run g).objs = ((dreadCore m r).run g).objs :=
+  ⟨ActEv.actEv_last 16 pl 1 _ (by decide), (ActEv.actEv_objs 16 pl 1 _).1⟩
 
 end CR.KwIncubate

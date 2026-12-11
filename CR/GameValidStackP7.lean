@@ -89,6 +89,8 @@ structure CC where
   bands : List (List Nat) := []    -- 702.22c: attacking bands (declared with the attack)
   ddef : ATgt → Option Nat := fun _ => none   -- 508.5: the defending player behind each attack target, as at declaration
   joined : Nat := 0   -- 508.4: how many Game.joinAtk entries combat has already absorbed
+  joinedB : Nat := 0   -- W3b (509.4): how many Game.joinBlk entries combat has already absorbed
+  joinedR : Nat := 0   -- W3b (508.7): how many Game.reatk entries combat has already absorbed
   attacksDeclared : Bool := false  -- 508.1: the attack declaration has been processed
   blocksDeclared : Bool := false   -- 509.3g: the explicit blocker declaration has been processed
 
@@ -383,14 +385,54 @@ its attack target is legal (506.3c); otherwise it entered the battlefield but ne
 def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) : Bool :=
   onBfId g e.1 && (permOf g e.1).any (fun p => p.ctrl == ap && !p.siege) && joinTgtOK g (joinTgt e.2)
 
+/-- W3b (509.4a, 506.3e): a creature put onto the battlefield blocking attacker a is blocking only if it
+is a creature on the battlefield, a is still attacking, and its controller is a defending player for a
+(the attacked player, the attacked planeswalker's controller, or the attacked battle's protector) -/
+def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
+  onBfId s.c.ps.s.g e.1 && s.atk.contains e.2 &&
+    (permOf s.c.ps.s.g e.1).any (fun p => defOf s.c.ps.s.g s.prot (s.dfd e.2) == some p.ctrl)
+
+/-- W3b (508.7c): a reselected attack target must be an opponent of the attacking creature's
+controller (the active player), a planeswalker an opponent controls or a battle an opponent protects -/
+def reatkOK (s : CC) (e : Nat × ATgt) : Bool :=
+  s.atk.contains e.1 && atkTgtOK s.c.ps.s.g s.prot s.c.ps.s.g.pls.length s.c.ps.active e.2
+
 /-- 508.4: creatures put onto the battlefield attacking join combat without being declared (no
-508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins -/
-def absorb (s : CC) : CC :=
+508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins.
+W3b: creatures put onto the battlefield blocking join the blocks (509.4: no block declaration, no
+block events: they never "blocked"; 509.4a/506.3e: only when legal), and reselections change what an
+attacker attacks (508.7: no new attack, no event; 508.7c: only when legal) -/
+def absorbA (s : CC) : CC :=
   let g := s.c.ps.s.g
   let nw := (g.joinAtk.drop s.joined).filter fun e => joinOK g s.c.ps.active e && !s.atk.contains e.1
   { s with atk := s.atk ++ nw.map (·.1), joined := g.joinAtk.length,
            dfd := fun i => match nw.find? (·.1 == i) with
              | some e => joinTgt e.2 | none => s.dfd i }
+
+/-- W3b (509.4): the creatures put onto the battlefield blocking join the blocks when legal -/
+def absorbB (s1 : CC) : CC :=
+  { s1 with blk := s1.blk ++ (s1.c.ps.s.g.joinBlk.drop s1.joinedB).filter (joinBlkOK s1), joinedB := s1.c.ps.s.g.joinBlk.length }
+
+def absorb (s : CC) : CC := absorbB (absorbA s)
+
+/-- W3b (508.7): when b, legal reselections change what the attackers attack (the latest one counts);
+when not b, nothing (the record's fields are kept as they are) -/
+def absorbR (b : Bool) (s : CC) : CC :=
+  let nr := if b then (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s) else []
+  { s with joinedR := if b then s.c.ps.s.g.reatk.length else s.joinedR,
+           dfd := fun i => match nr.reverse.find? (·.1 == i) with
+             | some e => e.2 | none => s.dfd i }
+
+/-- the 117.5 check move (no effect resolves during it) -/
+def isChk : CMove → Bool
+  | .t (.check _ _) => true
+  | _ => false
+
+theorem absorbR_false_dfd (s : CC) : (absorbR false s).dfd = s.dfd := by funext i; rfl
+
+/-- the move's absorption: attackers and blocks joined after every move; reselections after every
+move but the 117.5 check -/
+def absorbM (m : CMove) (s : CC) : CC := absorbR (!isChk m) (absorb s)
 
 /-- 509.1h (R92): the blocked status the declaration events fix: becomesBlocked a = blocked,
 unblocked a = unblocked (in log order; the latest entry of an attacker is its status) -/

@@ -24,6 +24,10 @@ theorem eraseU_pend (s : WG) (u : Nat) : (eraseU s u).pend = s.pend := by
 def wardSrc (s : WG) (x : Nat × Nat) : Nat :=
   if isSpell (wardTgt x) then (wardTgt x).1 else ((s.etg.find? (·.1 == (wardTgt x).1)).map (·.2.1.1)).getD 0
 
+/-- W3d: the entry now resolving and its targets still legal, recorded for its effect (Game.cur) -/
+def curSet (x : Nat × Nat) (ts : List Tgt) (legal : Game → Tgt → Bool) (s : WG) : WG :=
+  { s with g := { s.g with cur := some (x, ts.filter (legalG legal s.g x.1)) } }
+
 def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
@@ -32,7 +36,7 @@ def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat 
     if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else eraseU s (wardTgt x).1) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
-  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) else
+  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s)) else
     if isSpell x then leaveStack s x.1 .graveyard else s
 
 /-- the loop's resolution: every entry resolves with its own targets (tgtE) -/
@@ -52,7 +56,7 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
 /-- 608.2b: one legal target left is enough for the spell/ability to resolve (ts = its own targets) -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgtE s tgt x)
     (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s =
-      auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x s) := by
+      auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgtE s tgt x) legal s)) := by
   have : (tgtE s tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp only [effT, effT0]; simp [this, hw]
 
@@ -72,7 +76,7 @@ theorem effT0_T2 (tbl dest tgt legal) : ∀ x s, T2 s → T2 (effT0 tbl dest tgt
       · exact counter_inv _ _ h.1 h.2
       · exact eraseU_T2 _ _ h
   split
-  · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x s h)
+  · exact auraRes_T2 _ _ x _ (effF_T2 _ _ x _ (by split; exact h; exact ⟨h.1, h.2⟩))
   · split
     · exact leave_inv _ _ _ (by decide) (by decide) h.1 h.2
     · exact h
@@ -97,7 +101,7 @@ theorem effT0_v6 (tbl dest tgt legal) (s : WG) (x : Nat × Nat) (rest : List (Na
         rw [eraseU_objs] at ho
         exact eraseU_keeps _ _ _ (by simp [isSpell]) (hp o ho hz hne)
   split
-  · exact auraRes_v6 _ _ x _ (effF_v6 _ _ s x rest hst h)
+  · exact auraRes_v6 _ _ x _ (by split; exact effF_v6 _ _ s x rest hst h; exact effF_v6 _ _ (curSet x (tgt x) legal s) x rest hst h)
   · split
     · rename_i hs; rw [if_pos hs] at hp; exact leave_self_v6 _ _ _ (by decide) hp
     · rename_i hs; rw [if_neg hs] at hp; exact (v6_iff _).2 hp

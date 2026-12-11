@@ -32,7 +32,7 @@ theorem fizzle_ability (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hw : isWa
 theorem resolves_if_legal (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hw : isWard x = false)
     (hl : ((tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1)) = true) :
     effT0 tbl dest tgt legal x s =
-      auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x s) := by
+      auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s)) := by
   unfold effT0; simp only [hw, Bool.false_eq_true, if_false]; rw [if_pos hl]
 
 /-- 608.3c: the new permanent is an Aura and a target is still legal: it is attached to it -/

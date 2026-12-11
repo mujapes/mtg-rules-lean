@@ -133,8 +133,38 @@ theorem tfApply_v6x (e) (s : WG) (h : V6x e s) : V6x e { s with g := tfApply s.g
   obtain ⟨o0, ho0, rfl⟩ := List.mem_map.mp ho'
   rw [(tfO_pure _ o0).2.1] at hz; rw [(tfO_pure _ o0).1] at he ⊢; exact h o0 ho0 hz he
 
+/-- W3c: phasing requests change no stack object (only battlefield/phased zones) -/
+theorem phOne_v6x (e) (s : WG) (r : List Nat × Bool) (h : V6x e s) : V6x e { s with g := phOne s.g r } := by
+  have key : ∀ (L : List Nat) (z : Zone) (g' : Game), g'.objs = s.g.objs.map (phz L z) →
+      (z = .battlefield ∨ z = .phased) → V6x e { s with g := g' } := by
+    intro L z g' hg hz o ho hs he
+    rw [hg] at ho; obtain ⟨o0, ho0, rfl⟩ := List.mem_map.mp ho
+    by_cases hb : o0.zone = .battlefield ∨ o0.zone = .phased
+    · rcases phz_bf L o0 z hz hb with e1 | e1 <;> rw [e1] at hs <;> cases hs
+    · have hb1 : o0.zone ≠ .battlefield := fun h => hb (.inl h)
+      have hb2 : o0.zone ≠ .phased := fun h => hb (.inr h)
+      rw [phz_other L z o0 hb1 hb2] at hs
+      have := h o0 ho0 hs (by simpa using he); simpa using this
+  unfold phOne; split
+  · exact key _ .phased _ rfl (.inr rfl)
+  · exact key _ .battlefield _ rfl (.inl rfl)
+
+theorem phApply_v6x (e) (s : WG) (h : V6x e s) : V6x e { s with g := phApply s.g } := by
+  have tr : ∀ g1 g2 : Game, V6x e { s with g := g1 } → g2.objs = g1.objs → V6x e { s with g := g2 } := by
+    intro g1 g2 h1 ho o hm; rw [ho] at hm; exact h1 o hm
+  have key : ∀ (l : List (List Nat × Bool)) (acc : List GO × List (Nat × Bool) × List Event),
+      V6x e { s with g := { s.g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } } →
+      V6x e { s with g := { s.g with objs := (l.foldl (phStepF s.g) acc).1, out := (l.foldl (phStepF s.g) acc).2.1,
+                                     evs := (l.foldl (phStepF s.g) acc).2.2 } } := by
+    intro l; induction l with
+    | nil => intro acc ha; exact ha
+    | cons r rs ih =>
+      intro acc ha; refine ih _ ?_
+      exact tr _ _ (phOne_v6x e { s with g := { s.g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } } r ha) rfl
+  exact tr _ _ (key s.g.phq (s.g.objs, s.g.out, s.g.evs) h) rfl
+
 theorem sxoRun_v6x (e) (s : WG) (h : V6x e s) : V6x e (sxoRun s) := by
-  refine sxoRun_pres (V6x e) (fun s h => tfApply_v6x e { s with g := { s.g with sxo := [] } } h) ?_ s h
+  refine sxoRun_pres (V6x e) (fun s h => tfApply_v6x e _ (phApply_v6x e { s with g := { s.g with sxo := [] } } h)) ?_ s h
   intro t q ht
   have hl := leave_v6x e t q.1 .exile (by decide) ht
   unfold sxoOne; split

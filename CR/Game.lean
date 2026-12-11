@@ -93,6 +93,30 @@ structure FaceC where
   color : Nat
   tyP : Option (Nat × Bool × List Nat)
 
+/-- W3 (603.2, 702.1): the part of the game a trigger condition reads (a Game field cannot mention
+Game itself): objects, players, the event log with the start of this turn, the active player and the
+extension store -/
+structure GV where
+  objs : List GO
+  pls : List Pl
+  evs : List Event
+  tst : Nat
+  apl : Nat
+  ext : Nat → List (List Int)
+  kw : Nat → List (Nat × Nat) := fun _ => []   -- live parameterised keyword instances of object id (kwP6)
+  kwb : Nat → Nat := fun _ => 0   -- live keyword bits of object id (kw6)
+  pctr : Nat → Nat → Nat := fun _ _ => 0   -- W3b: player counters (Game.pctr: rad, energy, ...)
+  cleanups : Nat := 0   -- W3b: Game.cleanups (turn tag)
+
+/-- W3 (702.1, 603.2, 113.6k): one row of the triggered-keyword table. An object with a keyword
+instance (flag, parameter) in its live parameterised keyword list (kwP6, layer 6) in zone `zone`
+triggers when `pat view object parameter event` is `some x`; x = the object or player the
+ability refers to ("that creature", "that player"), carried in the trigger's stack key -/
+structure KT where
+  flag : Nat
+  zone : Zone := .battlefield
+  pat : GV → GO → Nat → Event → Option Nat
+
 structure Game where
   objs : List GO
   pls  : List Pl
@@ -163,6 +187,12 @@ structure Game where
   lki : List Perm := []   -- W1 (608.2h/113.7a/702.2e/702.15c/702.80b/702.90d): last known information: the permanent record of each object as it last existed on the battlefield, newest last; written by the battlefield mover (moveBf), read by the damage-source lookup (srcOf) when the source is gone
   repW : List (Nat × Nat × Nat) → (Nat → List (List Int)) → (Nat → List (List Int)) := fun _ x => x   -- W1 (615.7/615.8/615.10/615.11/702.64b): write-back of the replacement/prevention effects applied to one event: the trace (effect tag, amount before, amount after) of the 616.1 loop goes to card data that updates its records in the extension store (a "prevent the next N" shield decreases N); only Game.ext changes. Default: nothing
 
+  kwT : List KT := []   -- W3 (702.1/603.2): the triggered-keyword table (exalted, bushido, chapter symbols, ...), read by the trigger collector (GameTrig.ktFires) from every object's live keyword instances; default none
+  cur : Option ((Nat × Nat) × List Tgt) := none   -- W3d (608.2b, 603.7d-e, 702.134a ...): the stack entry now resolving and its targets still legal, written by the loop just before the entry's effect runs (GameValidStackP6.effT0, curSet); an effect reads it to act on its own targets or name its own source
+  phq : List (List Nat × Bool) := []   -- W3c (610.4, 702.26): phasing requests of the resolving effect: (permanents, true = phase out / false = phase in), carried out by the loop right after the effect (GameValidStackP4.phApply in sxoRun) and cleared
+  joinBlk : List (Nat × Nat) := []   -- W3b (509.4, 509.4a, 506.3e): (creature id, attacker it blocks) put onto the battlefield blocking, in order; combat absorbs new entries when legal (GameValidStackP7.absorb)
+  reatk : List (Nat × ATgt) := []   -- W3b (508.7, 508.7a-c): (attacking creature, newly selected player/planeswalker/battle) from reselect effects, in order; combat absorbs new legal entries into what the creature attacks (no new attack event)
+  gT : List (GV → Event → List (Nat × Nat)) := []   -- W3 (726.2, 727.2, 729.1, ...): game-inherent triggered abilities with no source: on an event, the (controller, subject) pairs for which row j triggers; default none
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
@@ -250,7 +280,8 @@ only tapped (can only become tapped), loyalty and the kind-coded counters change
 def entS (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
   if z = .battlefield then
     { p with tapped := p.tapped || (g.entH g.altp g.phyl g.ext o p).tapped,
-             loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs }
+             loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs,
+             lore := (g.entH g.altp g.phyl g.ext o p).lore }   -- W3b (715.3a/b, 702.155b): lore counters it enters with
   else p
 
 /-- R54: the 508.4 rows a resolving spell adds as it enters (Game.entJ), for new id n -/
@@ -432,6 +463,27 @@ def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
 def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
 /-- the entry a ward trigger counters: (spell id, 0) or (ability entry id, 1) -/
 def wardTgt (x : Nat × Nat) : Nat × Nat := if wardSid x % 2 = 0 then (wardSid x / 2, 0) else (wardSid x / 2, 1)
+
+/-! ## W3: stack keys of triggered keywords (KT rows) and game-inherent triggers (Game.gT)
+Odd and above cascKey, so never a spell (0), a printed trigger (even), a ward key (even) or a cascade
+key. Keyword key: row j (< 64), parameter p (< 1024), controller c (< 64), subject x; inherent key:
+row j, controller c, subject x (the stack entry's source number is x: such an ability has no source). -/
+def ktBase : Nat := 2 * wardN + 3
+def kwKey (j p c x : Nat) : Nat := ktBase + 4 * (j + 64 * (c + 64 * (p + 1024 * x)))
+def gtKey (j c x : Nat) : Nat := ktBase + 2 + 4 * (j + 64 * (c + 64 * x))
+/-- the entry is a triggered keyword or a game-inherent trigger -/
+def isKT (k : Nat × Nat) : Bool := k.2 % 2 == 1 && ktBase ≤ k.2
+/-- the entry is a game-inherent trigger (Game.gT) -/
+def isGT (k : Nat × Nat) : Bool := isKT k && (k.2 - ktBase) % 4 == 2
+def ktJ (k : Nat × Nat) : Nat := (k.2 - ktBase) / 4 % 64
+def ktC (k : Nat × Nat) : Nat := (k.2 - ktBase) / 4 / 64 % 64
+def ktP (k : Nat × Nat) : Nat := (k.2 - ktBase) / 4 / 64 / 64 % 1024
+def ktX (k : Nat × Nat) : Nat := if isGT k then (k.2 - ktBase) / 4 / 64 / 64 else (k.2 - ktBase) / 4 / 64 / 64 / 1024
+
+/-- W3: the view a trigger condition reads -/
+def Game.view (g : Game) : GV :=
+  ⟨g.objs, g.pls, g.evs, g.tst, g.apl, g.ext, fun i => ((g.objs.find? (·.p.id == i)).map (kwP6 g)).getD [],
+   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups⟩
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i

@@ -46,6 +46,37 @@ def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
       if o.zone == .stack && o.p.id == n then List.replicate (cascN g o) ⟨o.p.ctrl, (o.p.id, cascKey)⟩ else []
   | _ => []
 
+/-- W3 (113.6k, 603.3a, 108.4a): who controls a triggered ability of o: the controller of a
+permanent or a spell, the owner of a card in any other zone -/
+def trigCtl (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then o.p.ctrl else o.owner
+
+/-- W3 (702.1, 603.2, "each instance triggers separately"): the triggered keywords on one event. For
+every object face up (708.2a) and every row j of the keyword table g.kwT whose zone the object is
+in, each instance (flag, parameter) of that keyword in the object's live list (kwP6, layer 6:
+printed, copied, granted or lost) whose condition matches the event triggers once, under trigCtl o,
+with stack key (o's id, kwKey j parameter controller subject) -/
+def ktFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
+  g.objs.flatMap fun o =>
+    if downNow g o.p.id then [] else
+    (List.range g.kwT.length).flatMap fun j =>
+      match g.kwT[j]? with
+      | some t => if o.zone == t.zone then
+          ((kwP6 g o).filter (fun v => v.1 == t.flag)).filterMap fun v =>
+            (t.pat g.view o v.2 e).map fun x => ⟨trigCtl o, (o.p.id, kwKey j v.2 (trigCtl o) x)⟩
+        else []
+      | none => []
+
+/-- W3 (726.2, 727.2, 729.1, 603.2): game-inherent triggered abilities (no source): row j of g.gT
+gives, for the event, the (controller, subject) pairs it triggers for; stack key (x, gtKey j c x) -/
+def gtFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
+  (List.range g.gT.length).flatMap fun j =>
+    match g.gT[j]? with
+    | some t => (t g.view e).map fun cx => ⟨cx.1, (cx.2, gtKey j cx.1 cx.2)⟩
+    | none => []
+
+/-- W3: both tables -/
+def tabFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) := ktFires g e ++ gtFires g e
+
 /-- 113.6p/114.4/311.4/312.5/313.4/314.4/315.5/901.7/904.8 (R107): abilities of emblems and of plane,
 phenomenon, vanguard, scheme and conspiracy cards function in the command zone (a commander card there
 has no functioning abilities: neither flag) -/
@@ -64,7 +95,7 @@ def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waitin
         | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
         | none => none
     else [])
-  ++ (wardFires (lookIn pre post e) e ++ cascFires (lookIn pre post e) e)
+  ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e))
 
 def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)

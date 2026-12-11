@@ -30,6 +30,15 @@ theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats 
 theorem dnTf_seats {n : Nat} (X : RCtx) (l : List Nat) (g : Game) (h : Seats n g) : Seats n (dnTf X l g) :=
   fun o ho => tfApply_seats { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } h o ho
 
+theorem loreG_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (loreG p g) := by
+  unfold loreG; split
+  · intro o ho
+    obtain ⟨o0, h0, rfl⟩ := List.mem_map.mp ho
+    split
+    · exact h o0 h0
+    · exact h o0 h0
+  · exact h
+
 theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (s : WG) (h : Seats n s.g) :
     Seats n (entW R X p s).g := by
   show Seats n (entW0 R X p s).g
@@ -37,7 +46,8 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
   · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
   · split
     · exact h
-    · show Seats n (dnEnter X p (enterP p s.g))
+    · refine loreG_seats p _ ?_
+      show Seats n (dnEnter X p (enterP p s.g))
       unfold dnEnter; split
       · exact dnTf_seats X _ _ (enterP_seats p s.g h)
       · exact enterP_seats p s.g h

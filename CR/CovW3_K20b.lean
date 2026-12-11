@@ -1,0 +1,75 @@
+import CR.CovW3_K20
+import CR.CovW1b_K06
+/-!
+# W3c K20: phasing out "until" an event (610.4, 610.4a-c) with the W3c hub's phasing requests
+
+W3c hub: a resolving effect requests phasing (Game.phq: (permanents, out?)), and the loop carries the
+requests out right after the effect (GameValidStackP4.phApply, first step of sxoRun): phasing out
+(Phasing.phaseOut: directly, with what is attached indirectly, logging phasedOut events) only for
+permanents on the battlefield, phasing in only for those phased out directly. "Phase out t until src
+leaves the battlefield" = if src is still there: the request, the "until" record (ext 61: the untap
+step's phasing does not phase it in, 610.4a) and the second one-shot effect as a delayed trigger on
+src leaving (603.7c reference to t); otherwise nothing (610.4b/c, as 610.3a/b).
+-/
+namespace CR.CovW3_K20b
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.CovW1b_K06
+
+def untilB (t : Nat) (g : Game) : Game :=
+  { g with phq := g.phq ++ [([t], true)], ext := fun x => if x = phUntilTag then g.ext x ++ [[(t : Int)]] else g.ext x }
+
+/-- 610.4: phase out t until src leaves the battlefield -/
+def phUntilE (src ctl k t : Nat) : EffI :=
+  .look (fun g => CovW1b_K06.onBfId g src) fun b =>
+    if b = 1 then .seq (.book (untilB t) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)) (.delay src ctl k ⟨.once, some (t, .phased)⟩ (leavesPat src))
+    else .prims 0 []
+
+/-- 610.4: the second one-shot effect: phase in the referred permanent (refOf: the delayed trigger's reference) -/
+def phBackE (y : Nat × Nat) : EffI :=
+  .look (fun g => refOf g y) fun i => .book (fun g => { g with phq := g.phq ++ [([i], false)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+/-- THEOREM (610.4b, 610.4c): if src has already left the battlefield when the effect would phase t out,
+nothing happens -/
+theorem until_passed (src ctl k t : Nat) (g : Game) (h : findBf g src = none) : (phUntilE src ctl k t).run g = g := by
+  simp [phUntilE, CovW1b_K06.onBfId, h, EffI.run, runPrims]
+
+/-- THEOREM (610.4): otherwise the effect requests t's phasing out, records it as phased out "until",
+and creates the second one-shot effect, a delayed trigger of src on src leaving the battlefield that
+refers to t -/
+theorem until_requests (src ctl k t : Nat) (g : Game) (s : GO) (h : findBf g src = some s) :
+    ((phUntilE src ctl k t).run g).phq = g.phq ++ [([t], true)] ∧
+    phUntil ((phUntilE src ctl k t).run g) t = true ∧
+    ((phUntilE src ctl k t).run g).dnew = g.dnew ++ [DT.mk ctl src k .once (some (t, .phased)) 0 g.cleanups g.evs.length (leavesPat src)] := by
+  have hb : CovW1b_K06.onBfId g src = 1 := by simp [CovW1b_K06.onBfId, h]
+  simp only [phUntilE, EffI.run, hb, if_true]
+  refine ⟨rfl, ?_, rfl⟩
+  simp [phUntil, untilB]
+
+/-- THEOREM (610.4, 702.26a): carrying out a phase-out request: a requested permanent on the
+battlefield is phased out (the same object, zone .phased) and its phasedOut event is logged -/
+theorem request_phases_out (g : Game) (t : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t) (hz : o.zone = .battlefield) :
+    ∃ o' ∈ (phOne g ([t], true)).objs, o'.p = o.p ∧ o'.zone = .phased ∧ Event.phasedOut t ∈ (phOne g ([t], true)).evs := by
+  have hin : g.objs.any (fun x => x.p.id == t && x.zone == .battlefield) = true :=
+    List.any_eq_true.mpr ⟨o, ho, by simp [hi, hz]⟩
+  have hf : [t].filter (fun i => g.objs.any (fun x => x.p.id == i && x.zone == .battlefield)) = [t] := by simp [hin]
+  refine ⟨phz ([t] ++ [t].flatMap (attachedTo g)) .phased o, ?_, phz_p _ _ _, ?_, ?_⟩
+  · simp only [phOne, if_true, hf]; exact List.mem_map_of_mem ho
+  · unfold phz; rw [if_pos (by simp [hi, hz])]
+  · simp only [phOne, if_true, hf]; simp
+
+/-- THEOREM (610.4): the second effect requests the referred permanent's phasing in; carried out, a
+permanent phased out directly comes back (it is not taken in otherwise: 610.4a, a permanent that
+phased in by another effect is no longer phased out directly) -/
+theorem back_requests (y : Nat × Nat) (g : Game) :
+    ((phBackE y).run g).phq = g.phq ++ [([refOf g y], false)] := rfl
+
+/-- THEOREM (610.4, 702.26a): the loop carries out a single phasing request right after the effect
+(phApply, first step of sxoRun): the objects are those of that request's phasing, the request is
+cleared, and nothing but the objects, the phased-out list and the log changes -/
+theorem loop_applies (g : Game) (r : List Nat × Bool) (h : g.phq = [r]) :
+    (phApply g).objs = (phOne { g with objs := g.objs, out := g.out, evs := g.evs } r).objs ∧ (phApply g).phq = [] ∧
+    (phApply g).ext = g.ext ∧ (phApply g).fresh = g.fresh := by
+  refine ⟨?_, rfl, rfl, rfl⟩
+  show (g.phq.foldl (phStepF g) (g.objs, g.out, g.evs)).1 = _
+  rw [h]; rfl
+
+end CR.CovW3_K20b

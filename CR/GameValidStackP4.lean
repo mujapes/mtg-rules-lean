@@ -7,6 +7,7 @@ import CR.Exalted
 import CR.GameValidStackP1
 import CR.GameValidStackP2
 import CR.GameValidStackP3
+import CR.Phasing
 -- part 4 of CR.GameValidStack (lines 992-1324 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -192,13 +193,82 @@ def sxoGo : List (Nat × Option Cost) → WG → WG
   | [], s => s
   | e :: es, s => sxoGo es (sxoOne s e)
 
-/-- the requests are taken (cleared) and carried out in order -/
-def sxoRun (s : WG) : WG := sxoGo s.g.sxo { s with g := tfApply { s.g with sxo := [] } }
+/-! ## W3c (610.4, 702.26): phasing requested by a resolving effect (Game.phq), carried out right after it -/
+
+/-- the permanents of ids now on the battlefield (phase out) / phased out directly (phase in) -/
+def phOne (g : Game) (r : List Nat × Bool) : Game :=
+  if r.2 then
+    let ids := r.1.filter (fun i => g.objs.any (fun o => o.p.id == i && o.zone == .battlefield))
+    { phaseOut g ids with evs := g.evs ++ ids.map Event.phasedOut }
+  else phaseIn g (r.1.filter (fun i => g.out.contains (i, true)))
+
+theorem phz_T2 (L : List Nat) (z : Zone) (hz : z = .battlefield ∨ z = .phased) (s : WG) (h : T2 s) (g' : Game)
+    (hg : g'.objs = s.g.objs.map (phz L z)) (hf : g'.fresh = s.g.fresh) : T2 { s with g := g' } := by
+  obtain ⟨⟨h1, h2⟩, h4, h5, hp⟩ := h
+  have hid : g'.objs.map (·.p.id) = s.g.objs.map (·.p.id) := by
+    rw [hg, List.map_map]; apply List.map_congr_left; intro o _; simp
+  refine ⟨⟨fun o' ho' => ?_, ?_⟩, fun x hx hs => ?_, fun o' ho' => ?_, hp⟩
+  · rw [hg] at ho'; obtain ⟨o, ho, rfl⟩ := List.mem_map.mp ho'
+    show (phz L z o).p.id < g'.fresh; rw [hf]; simpa using h1 o ho
+  · show (g'.objs.map (·.p.id)).Nodup; rw [hid]; exact h2
+  · obtain ⟨o, ho, hi, hoz⟩ := h4 x hx hs
+    refine ⟨phz L z o, by show phz L z o ∈ g'.objs; rw [hg]; exact List.mem_map_of_mem ho, by simpa using hi, ?_⟩
+    rw [phz_other L z o (by rw [hoz]; decide) (by rw [hoz]; decide)]; exact hoz
+  · rw [hg] at ho'; obtain ⟨o, ho, rfl⟩ := List.mem_map.mp ho'
+    by_cases hb : o.zone = .battlefield ∨ o.zone = .phased
+    · rcases phz_bf L o z hz hb with e | e
+      · exact ⟨fun hs => (by rw [e] at hs; cases hs), by rw [e]; decide⟩
+      · exact ⟨fun hs => (by rw [e] at hs; cases hs), by rw [e]; decide⟩
+    · have h1 : o.zone ≠ .battlefield := fun h => hb (.inl h)
+      have h2 : o.zone ≠ .phased := fun h => hb (.inr h)
+      rw [phz_other L z o h1 h2]
+      exact ⟨fun hs => by rw [phz_token]; exact (h5 o ho).1 hs, (h5 o ho).2⟩
+theorem phOne_T2 (s : WG) (r : List Nat × Bool) (h : T2 s) : T2 { s with g := phOne s.g r } := by
+  unfold phOne; split
+  · exact phz_T2 _ .phased (.inr rfl) s h _ rfl rfl
+  · exact phz_T2 _ .battlefield (.inl rfl) s h _ rfl rfl
+
+/-- one request on the objects / phased-out list / log carried along (every other field is g's) -/
+def phStepF (g : Game) (acc : List GO × List (Nat × Bool) × List Event) (r : List Nat × Bool) :
+    List GO × List (Nat × Bool) × List Event :=
+  let g'' := phOne { g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } r
+  (g''.objs, g''.out, g''.evs)
+
+def phFold (g : Game) : List GO × List (Nat × Bool) × List Event := g.phq.foldl (phStepF g) (g.objs, g.out, g.evs)
+
+/-- the requests are taken (cleared) and carried out in order; written as an update of the objects,
+the phased-out list and the log only, so every other field is g's by definition -/
+def phApply (g : Game) : Game := { g with objs := (phFold g).1, out := (phFold g).2.1, evs := (phFold g).2.2, phq := [] }
+
+theorem T2_objs (s : WG) (g1 g2 : Game) (h : T2 { s with g := g1 }) (ho : g2.objs = g1.objs) (hf : g2.fresh = g1.fresh) :
+    T2 { s with g := g2 } := by
+  obtain ⟨⟨h1, h2⟩, h4, h5, hp⟩ := h
+  refine ⟨⟨fun o hm => ?_, ?_⟩, fun x hx hs => ?_, fun o hm => ?_, hp⟩
+  · rw [ho] at hm; rw [hf]; exact h1 o hm
+  · show (g2.objs.map (·.p.id)).Nodup; rw [ho]; exact h2
+  · obtain ⟨o, hm, hh⟩ := h4 x hx hs; exact ⟨o, by show o ∈ g2.objs; rw [ho]; exact hm, hh⟩
+  · rw [ho] at hm; exact h5 o hm
+
+theorem phApply_T2 (s : WG) (h : T2 s) : T2 { s with g := phApply s.g } := by
+  have key : ∀ (l : List (List Nat × Bool)) (acc : List GO × List (Nat × Bool) × List Event),
+      T2 { s with g := { s.g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } } →
+      T2 { s with g := { s.g with objs := (l.foldl (phStepF s.g) acc).1, out := (l.foldl (phStepF s.g) acc).2.1,
+                                  evs := (l.foldl (phStepF s.g) acc).2.2 } } := by
+    intro l; induction l with
+    | nil => intro acc ha; exact ha
+    | cons r rs ih =>
+      intro acc ha; refine ih _ ?_
+      have h1 := phOne_T2 { s with g := { s.g with objs := acc.1, out := acc.2.1, evs := acc.2.2 } } r ha
+      exact T2_objs s _ _ h1 rfl (by unfold phOne; split <;> rfl)
+  have := key s.g.phq (s.g.objs, s.g.out, s.g.evs) h
+  exact T2_objs s _ _ this rfl rfl
+
+def sxoRun (s : WG) : WG := sxoGo s.g.sxo { s with g := tfApply (phApply { s.g with sxo := [] }) }   -- W3c: the phasing requests first
 
 /-- frame principle: a transitive relation that holds for clearing the requests and for one exile
 holds for the whole run -/
 theorem sxoRun_ind (P : WG → WG → Prop) (hr : ∀ s, P s s) (htr : ∀ a b c, P a b → P b c → P a c)
-    (h0 : ∀ s : WG, P s { s with g := tfApply { s.g with sxo := [] } }) (h1 : ∀ s e, P s (sxoOne s e)) (s : WG) :
+    (h0 : ∀ s : WG, P s { s with g := tfApply (phApply { s.g with sxo := [] }) }) (h1 : ∀ s e, P s (sxoOne s e)) (s : WG) :
     P s (sxoRun s) := by
   have go : ∀ es t, P t (sxoGo es t) := by
     intro es; induction es with
@@ -207,7 +277,7 @@ theorem sxoRun_ind (P : WG → WG → Prop) (hr : ∀ s, P s s) (htr : ∀ a b c
   exact htr _ _ _ (h0 s) (go _ _)
 
 /-- the same for a one-state property -/
-theorem sxoRun_pres (Q : WG → Prop) (h0 : ∀ s : WG, Q s → Q { s with g := tfApply { s.g with sxo := [] } })
+theorem sxoRun_pres (Q : WG → Prop) (h0 : ∀ s : WG, Q s → Q { s with g := tfApply (phApply { s.g with sxo := [] }) })
     (h1 : ∀ s e, Q s → Q (sxoOne s e)) (s : WG) (h : Q s) : Q (sxoRun s) := by
   have go : ∀ es t, Q t → Q (sxoGo es t) := by
     intro es; induction es with
@@ -224,7 +294,7 @@ theorem sxoOne_T2 (s : WG) (e : Nat × Option Cost) (h : T2 s) : T2 (sxoOne s e)
   · exact hl
 
 theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
-  sxoRun_pres T2 (fun s h => tfApply_T2 { s with g := { s.g with sxo := [] } } h) sxoOne_T2 s h
+  sxoRun_pres T2 (fun s h => tfApply_T2 _ (phApply_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
 
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)

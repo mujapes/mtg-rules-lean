@@ -202,12 +202,12 @@ theorem entO_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).
   · rfl
   · unfold nrmP; split <;> rfl
 
-/-- R54: the resolving-spell entry hook frame: only tapped/loyalty/ctrs; everything else kept -/
+/-- R54: the resolving-spell entry hook frame: only tapped/loyalty/ctrs (W3b: and lore); everything else kept -/
 theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
-    ∃ t l c, entS g o z p = { p with tapped := t, loyalty := l, ctrs := c } := by
+    ∃ t l c r, entS g o z p = { p with tapped := t, loyalty := l, ctrs := c, lore := r } := by
   unfold entS; split
-  · exact ⟨_, _, _, rfl⟩
-  · exact ⟨p.tapped, p.loyalty, p.ctrs, rfl⟩
+  · exact ⟨_, _, _, _, rfl⟩
+  · exact ⟨p.tapped, p.loyalty, p.ctrs, p.lore, rfl⟩
 
 @[simp] theorem entS_id (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).id = p.id := by
   unfold entS; split <;> rfl

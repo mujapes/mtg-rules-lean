@@ -73,7 +73,7 @@ theorem effT0_pt (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x
       · unfold counterWG; split <;> rfl
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
-  · rw [auraRes_pt]; exact effF_pt _ dest x s
+  · rw [auraRes_pt, effF_pt]; split <;> rfl
   · split <;> rfl
 
 theorem effT_pt (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).pt = s.pt :=

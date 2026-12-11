@@ -94,7 +94,8 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
   · split
     · fr_rfl
     · apply FR.same
-      show (dnEnter X p (enterP p s.g)).fcast = s.g.fcast
+      show (loreG p (dnEnter X p (enterP p s.g))).fcast = s.g.fcast
+      rw [show (loreG p (dnEnter X p (enterP p s.g))).fcast = (dnEnter X p (enterP p s.g)).fcast by unfold loreG; split <;> rfl]
       rw [show (dnEnter X p (enterP p s.g)).fcast = (enterP p s.g).fcast by unfold dnEnter; split <;> rfl]
       unfold enterP; split
       · rfl

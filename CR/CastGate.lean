@@ -164,12 +164,12 @@ theorem granted_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
     (rulesAt R P s).abG o ((rulesAt R P s).ab o.p.name) = P.abG s o (R.abG o (R.ab o.p.name)) := rfl
 
 /-- THEOREM (layer 6, triggers): in state s an object's triggered abilities are its printed ones
-after every grant/loss in force; an object that lost them all triggers nothing but ward and cascade (GAPS 257; both read live kwP6, which loses-all empties) -/
+after every grant/loss in force; an object that lost them all triggers nothing but ward, cascade and the W3 keyword table (GAPS 257; all read live kwP6, which loses-all empties) -/
 theorem trig_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
     (rulesAt R P s).abil o = P.trigG s o (R.abil o) := rfl
 
 theorem lost_no_trigger (R : Rules) (P : CPerm) (s : FC) (pre post : Game) (e : Event)
-    (hl : ∀ o l, P.trigG s o l = []) : fires (rulesAt R P s).abil pre post e = wardFires (lookIn pre post e) e ++ cascFires (lookIn pre post e) e := by
+    (hl : ∀ o l, P.trigG s o l = []) : fires (rulesAt R P s).abil pre post e = wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e) := by
   simp [fires, rulesAt, hl]
 
 /-- THEOREM (305.2): land drops allowed in state s include the extra drops granted by resolved effects -/

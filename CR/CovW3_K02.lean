@@ -1,0 +1,76 @@
+import CR.GameValidStackP8
+/-!
+# W3 K02: creatures put onto the battlefield blocking (509.4, 506.3e) and reselecting what an
+# attacker attacks (508.7) on the machine's combat state
+
+W3b hub: an effect records (creature, attacker) in Game.joinBlk (509.4: the creature is put onto the
+battlefield blocking that attacker) or (attacker, new target) in Game.reatk (508.7: reselect); every
+move ends with the absorption (CMove.apply: prune (absorbM m ..)): attackers joining (absorbA), blocks
+joining (absorbB, only when legal: joinBlkOK, 509.4a/506.3e) and, after any move but the 117.5 check,
+reselections (absorbR, only when legal: reatkOK, 508.7c). None of them logs an event (the creature
+never "blocked"; the attacker does not attack again).
+-/
+namespace CR.CovW3_K02
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- THEOREM (509.4, 509.4a, 506.3e): a creature put onto the battlefield blocking attacker a becomes a
+blocking creature of a exactly when it is a creature on the battlefield, a is still attacking and its
+controller is a defending player for a (the attacked player, the attacked planeswalker's controller,
+the attacked battle's protector); blocks already there are kept -/
+theorem joinBlk_blocks (s : CC) (e : Nat × Nat) (he : e ∈ s.c.ps.s.g.joinBlk.drop s.joinedB) :
+    e ∈ (absorb s).blk ↔ e ∈ s.blk ∨ joinBlkOK (absorbA s) e = true := by
+  show e ∈ s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s)) ↔ _
+  simp only [List.mem_append, List.mem_filter]
+  constructor
+  · rintro (h | ⟨_, h⟩)
+    · exact .inl h
+    · exact .inr h
+  · rintro (h | h)
+    · exact .inl h
+    · exact .inr ⟨he, h⟩
+
+/-- THEOREM (509.4a, 506.3e): if the attacker is no longer attacking, or the creature's controller is
+not a defending player for it, the creature (put onto the battlefield) is not a blocking creature -/
+theorem joinBlk_refused (s : CC) (e : Nat × Nat) (hn : e ∉ s.blk) (hk : joinBlkOK (absorbA s) e = false) :
+    e ∉ (absorb s).blk := by
+  show e ∉ s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s))
+  simp only [List.mem_append, List.mem_filter, not_or]
+  exact ⟨hn, fun h => by rw [hk] at h; exact Bool.false_ne_true h.2⟩
+
+/-- THEOREM (509.4, 509.4b, 508.7a): taking in blocks and reselections logs nothing and changes no
+game object: no "blocks" event (the creature never blocked), no attack event (no second attack); and
+their legality reads only joinBlkOK / reatkOK, not the declarations' requirements and restrictions -/
+theorem absorb_no_events (m : CMove) (s : CC) : (absorbM m s).c = s.c := rfl
+
+/-- THEOREM (508.7a): a reselection does not remove the creature from combat (attackers and blocks unchanged) -/
+theorem reselect_keeps_attacking (b : Bool) (s : CC) : (absorbR b s).atk = s.atk ∧ (absorbR b s).blk = s.blk := ⟨rfl, rfl⟩
+
+/-- THEOREM (508.7c, 508.7b): an illegal reselection (not an opponent of the attacking player, not a
+planeswalker an opponent controls or a battle an opponent protects, or the creature no longer
+attacking) is not taken -/
+theorem reselect_refused (s : CC) (e : Nat × ATgt) (hk : reatkOK s e = false) :
+    e ∉ (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s) := by
+  intro h; rw [(List.mem_filter.mp h).2] at hk; cases hk
+
+/-- THEOREM (508.7): what the creature attacks after the move is its latest legal reselection -/
+theorem reselect_dfd (s : CC) (a : Nat) (t : ATgt)
+    (hf : ((s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)).reverse.find? (·.1 == a) = some (a, t)) :
+    (absorbR true s).dfd a = t := by
+  show (match ((s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)).reverse.find? (·.1 == a) with
+    | some e => e.2 | none => s.dfd a) = t
+  rw [hf]
+
+/-- THEOREM (508.7): with no legal reselection for a, what it attacks is unchanged -/
+theorem reselect_none (s : CC) (a : Nat)
+    (hn : ∀ e ∈ (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s), e.1 ≠ a) :
+    (absorbR true s).dfd a = s.dfd a := by
+  show (match ((s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)).reverse.find? (·.1 == a) with
+    | some e => e.2 | none => s.dfd a) = _
+  rw [List.find?_eq_none.mpr (fun e he => by simpa using hn e (List.mem_reverse.mp he))]
+
+/-- THEOREM (509.4, 508.7 on the loop): after any move but a check, the move's absorption is the
+reselection step over the attackers and blocks joined -/
+theorem move_absorbs (m : CMove) (hm : isChk m = false) (s : CC) : absorbM m s = absorbR true (absorb s) := by
+  simp [absorbM, hm]
+
+end CR.CovW3_K02

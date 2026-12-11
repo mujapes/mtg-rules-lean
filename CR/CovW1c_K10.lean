@@ -48,9 +48,9 @@ theorem freeze_add (pl : Nat) (k : List Nat → EffI) :
 the first n and are included among the cards the player puts into the graveyard or back on top (one
 choice over all n + m looked-at cards) -/
 theorem surveil_extra (pl n m : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
-    (surveilE pl (n + m) gy key).run g =
+    (surveilCore pl (n + m) gy key).run g =
       (freeze pl n [] fun ids0 => freeze pl m ids0 fun ids =>
         .seq (toGy (ids.filter gy)) (.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key)).run g := by
-  unfold surveilE; rw [freeze_add]
+  unfold surveilCore; rw [freeze_add]
 
 end CR.CovW1c_K10

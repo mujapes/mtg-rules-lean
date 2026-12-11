@@ -99,25 +99,25 @@ theorem new_of_appP (P : SB.Perm → Prop) (g : Game) (l : List GO) (n : GO) (hn
   · rw [List.mem_singleton.mp hy]; exact hn
 
 /-- 614.12 (R27): a new object apart from what "enters tapped / with +1/+1 counters" effects gave it -/
-def NewObjE (p : SB.Perm) : Prop := NewObj { p with tapped := false, plus := 0 }
+def NewObjE (p : SB.Perm) : Prop := NewObj { p with tapped := false, plus := 0, lore := 0 }   -- W3b: lore counters it enters with (715.3a/b) are an entry effect too
 
 theorem entO_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObj p) : NewObjE (entO g o z p) := by
   obtain ⟨a, b, _, _, e, f, k, l, m, n, q⟩ := h
   unfold entO; split
-  · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
+  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
   · unfold nrmP; split
     · have hs : p.kw.testBit SB.Flag.sick = true := n
-      refine ⟨a, b, rfl, rfl, e, f, k, l, m, ?_, q⟩   -- R96: the normal set on the new object keeps its status
+      refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, q⟩   -- R96: the normal set on the new object keeps its status
       show ((if p.kw.testBit SB.Flag.sick then _ ||| 2 ^ SB.Flag.sick else _) : Nat).testBit SB.Flag.sick = true
       rw [if_pos hs]; simp [SB.Flag.sick, Nat.testBit_or]
-    · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
+    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
 
 /-- R54: the resolving-spell entry hook keeps the NewObjE form (it changes only tapped/loyalty/ctrs) -/
 theorem entS_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) : NewObjE (entS g o z p) := by
   obtain ⟨a, b, _, _, e, f, k, l, m, n, q⟩ := h
   unfold entS; split
-  · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
-  · exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
+  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
 
 theorem new_of_app (g : Game) (l : List GO) (n : GO) (hn : NewObj n.p) (hl : ∀ x ∈ l, x ∈ g.objs)
     (hv : Valid12 g) (y : GO) (hy : y ∈ l ++ [n]) (hi : y.p.id = g.fresh) : NewObj y.p := by

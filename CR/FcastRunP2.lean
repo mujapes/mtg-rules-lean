@@ -112,7 +112,7 @@ theorem effT0_fr (tbl dest tgt legal) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) 
       · first | exact leaveStack_fr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_fr s (wardTgt x).1 .graveyard | exact leaveStack_fr _ _ _)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; fr_rfl
   split
-  · exact (auraRes_fr _ _ _ _).after (effF_fr _ dest (fun y => mask_NG _ _ _ (mask_NG _ _ _ (hT y))) x s)
+  · exact (auraRes_fr _ _ _ _).after ((effF_fr _ dest (fun y => mask_NG _ _ _ (mask_NG _ _ _ (hT y))) x _).after (show FR P s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> fr_rfl))
   · split <;> fr_rfl
 
 theorem effT_fr (tbl dest tgt legal) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effT tbl dest tgt legal x s) :=

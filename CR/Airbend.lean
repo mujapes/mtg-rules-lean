@@ -121,7 +121,7 @@ theorem costLast_none (R : Rules) (g : Game) (pl i nm : Nat) (fr : Bool) (adds :
   simp [costLast, h]
 
 /-- THEOREM (608.2, 701.65a): the loop's resolution carries out and clears the requests -/
-theorem sxoRun_clears (s : WG) (h : s.g.sxo = []) : sxoRun s = { s with g := tfApply { s.g with sxo := [] } } := by
+theorem sxoRun_clears (s : WG) (h : s.g.sxo = []) : sxoRun s = { s with g := tfApply (phApply { s.g with sxo := [] }) } := by
   simp [sxoRun, h, sxoGo]
 
 end CR.Airbend

@@ -82,7 +82,8 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
   · split
     · ck_rfl
     · intro e he hl
-      show e ∈ (dnEnter X p (enterP p s.g)).ctleffs
+      show e ∈ (loreG p (dnEnter X p (enterP p s.g))).ctleffs
+      rw [show (loreG p (dnEnter X p (enterP p s.g))).ctleffs = (dnEnter X p (enterP p s.g)).ctleffs by unfold loreG; split <;> rfl]
       rw [show (dnEnter X p (enterP p s.g)).ctleffs = (enterP p s.g).ctleffs by unfold dnEnter; split <;> rfl]
       revert e hl he; unfold enterP; split
       · intro e he hl

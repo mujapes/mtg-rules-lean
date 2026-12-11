@@ -30,9 +30,13 @@ theorem new_control_effect_latest (t pl : Nat) (g : Game) (o : GO) (ho : o.p.id 
 /-- THEOREM (508.4d): a creature that joins combat by being put onto the battlefield attacking
 after blockers were declared is unblocked: taking it in adds no block, and no recorded block is
 of it (every recorded block is of an attacker that was already there) -/
-theorem joins_unblocked (s : CC) (i : Nat) (ha : i ∉ s.atk) (hb : ∀ b ∈ s.blk, b.2 ∈ s.atk) :
+theorem joins_unblocked (s : CC) (i : Nat) (ha : i ∉ s.atk) (hb : ∀ b ∈ s.blk, b.2 ∈ s.atk)
+    (hj : s.c.ps.s.g.joinBlk.drop s.joinedB = []) :   -- W3b: no creature put onto the battlefield blocking in the same move (509.4)
     (absorb s).blk = s.blk ∧ ∀ b ∈ (absorb s).blk, b.2 ≠ i :=
-  ⟨rfl, fun b h e => ha (e ▸ hb b h)⟩
+  have e0 : (absorb s).blk = s.blk := by
+    show s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter _ = s.blk
+    rw [hj]; simp
+  ⟨e0, fun b h e => ha (e ▸ hb b (e0 ▸ h))⟩
 
 /-- a "for as long as o remains on the battlefield" duration is over while o is phased out -/
 theorem tie_off (g : Game) (o : Nat) (h : ∀ x ∈ g.objs, x.p.id = o → x.zone = .phased) :

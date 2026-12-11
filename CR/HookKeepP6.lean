@@ -18,7 +18,8 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (s : WG) : 
   · split
     · exact HK.refl _
     · apply XE.hk
-      show XE s.g (dnEnter X p (enterP p s.g))
+      show XE s.g (loreG p (dnEnter X p (enterP p s.g)))
+      refine XE.trans (b := dnEnter X p (enterP p s.g)) ?_ (by unfold loreG; split <;> exact ⟨rfl, rfl, rfl⟩)
       refine XE.trans (b := enterP p s.g) ?_ (by unfold dnEnter; split <;> exact ⟨rfl, rfl, rfl⟩)
       unfold enterP; split
       · exact ⟨rfl, rfl, rfl⟩

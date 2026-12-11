@@ -142,7 +142,7 @@ theorem prune_dfd (s : CC) : (prune s).dfd = s.dfd := rfl
 
 /-- 508.4: absorb only records defenders for NEW joiners (not already in atk) -/
 theorem absorb_dfd (s : CC) (a : Nat) (h : a ∈ s.atk) : (absorb s).dfd a = s.dfd a := by
-  simp only [absorb]
+  simp only [absorb, absorbB, absorbA]
   rw [List.find?_eq_none.mpr]
   intro e he
   simp only [List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at he
@@ -154,7 +154,9 @@ theorem absorb_dfd (s : CC) (a : Nat) (h : a ∈ s.atk) : (absorb s).dfd a = s.d
 theorem check_dfd (R ctr cpy dest tgt legal X n ap) (s : CC) (a : Nat) (h : a ∈ s.atk) :
     ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X s).dfd a = s.dfd a := by
   unfold CMove.apply
-  rw [prune_dfd, absorb_dfd _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h)]
+  rw [prune_dfd]
+  show (absorbR false (absorb _)).dfd a = _
+  rw [absorbR_false_dfd, absorb_dfd _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h)]
   simp [keepPriorAttackers, logC, CMove.apply0]
 
 /-- the combined invariant with the recorded defender d -/

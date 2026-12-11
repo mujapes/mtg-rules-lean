@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ActEv
 /-!
 # 701.41 support, 701.68 blight: keyword actions that put counters, on the loop's effects (R23)
 
@@ -16,8 +17,8 @@ open CR CR.Gm CR.GameValid
 /-- 701.41a: support on the listed targets -/
 def supportE (src : Nat) (ts : List Nat) : GameValid.EffI := .prims src (ts.map fun t => .plus t 1)
 
-/-- 701.68a: blight N on creature t -/
-def blightE (src t n : Nat) : GameValid.EffI := .prims src [.minus t n]
+/-- 701.68a: player pl blights N on creature t; W3 (701.68d): then the blight event [17, pl, n] (ActEv) -/
+def blightE (pl src t n : Nat) : GameValid.EffI := .seq (.prims src [.minus t n]) (ActEv.actEv 17 pl n)
 
 /-- 701.68b: pl can choose to blight N only if they control a creature on the battlefield -/
 def blightOK (g : Game) (pl n : Nat) : Bool :=

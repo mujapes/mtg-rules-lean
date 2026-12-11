@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ActEv
 /-!
 # W1 K25/K10: library arrangement on the machine (EffI.arrange): scry, fateseal, surveil
 
@@ -62,11 +63,12 @@ def freeze (pl : Nat) : Nat → List Nat → (List Nat → EffI) → EffI
   | n + 1, acc, k => .look (fun g => nthId g pl acc.length) (fun i => freeze pl n (acc ++ [i]) k)
 
 /-- 701.22a scry n by player `who` on library of `pl` (fateseal 701.29a: pl an opponent): of the looked-at
-cards, those with bot (who's choice) go to the bottom in who's order key, the others on top in that order -/
+cards, those with bot (who's choice) go to the bottom in who's order key, the others on top in that order;
+W3 (701.22d/701.22b): then the scry event [10, pl, n] is logged (none for scry 0) -/
 def scryE (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) : EffI :=
-  freeze pl n [] fun ids =>
+  .seq (freeze pl n [] fun ids =>
     .seq (.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key)
-         (.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key)
+         (.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key)) (ActEv.actEv 10 pl n)
 
 theorem freeze_run (pl : Nat) (k : List Nat → EffI) (g : Game) :
     ∀ (n : Nat) (acc : List Nat), ∃ ids, (freeze pl n acc k).run g = (k ids).run g
@@ -77,27 +79,34 @@ theorem freeze_run (pl : Nat) (k : List Nat → EffI) (g : Game) :
 
 /-- SCHEMA (701.22a scry, 701.29a fateseal): after the scry, the library of pl is: the looked-at cards
 kept on top, in the chosen order; then every card not looked at, in its old order; then the looked-at
-cards put on the bottom, in the chosen order. Same objects throughout (no zone change, 400.7 n/a). -/
+cards put on the bottom, in the chosen order. Same objects throughout (no zone change, 400.7 n/a);
+W3: the scry event comes last (ActEv) -/
 theorem scry_shape (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
     ∃ ids : List Nat, ∃ g1 : Game,
       g1 = (EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g ∧
-      (scryE pl n bot key).run g = (EffI.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key).run g1 ∧
+      (scryE pl n bot key).run g = (ActEv.actEv 10 pl n).run ((EffI.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key).run g1) ∧
       lib g1 pl = arrSel g pl (fun o => ids.contains o.p.id && !bot o.p.id) (key g) ++
                     (lib g pl).filter (fun o => !(ids.contains o.p.id && !bot o.p.id)) ∧
       lib ((scryE pl n bot key).run g) pl = (lib g1 pl).filter (fun o => !(ids.contains o.p.id && bot o.p.id)) ++
                     arrSel g1 pl (fun o => ids.contains o.p.id && bot o.p.id) (key g1) := by
   obtain ⟨ids, h⟩ := freeze_run pl (fun ids => .seq (.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key)
          (.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key)) g n []
-  refine ⟨ids, _, rfl, h, arrange_top g pl _ key, ?_⟩
-  unfold scryE; rw [h]
+  have hr : (scryE pl n bot key).run g = (ActEv.actEv 10 pl n).run ((EffI.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key).run
+      ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g)) := by
+    show (ActEv.actEv 10 pl n).run ((freeze pl n [] _).run g) = _
+    rw [h]; rfl
+  refine ⟨ids, _, rfl, hr, arrange_top g pl _ key, ?_⟩
+  rw [hr]
+  show (((ActEv.actEv 10 pl n).run _).objs).filter (isZ .library pl) = _
+  rw [(ActEv.actEv_objs 10 pl n _).1]
   exact arrange_bottom ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g) pl (fun _ o => ids.contains o.p.id && bot o.p.id) key
 
 /-- 701.22a/701.29a: scrying moves no card between zones and creates no object -/
 theorem scry_same_objects (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
     ((scryE pl n bot key).run g).objs.Perm g.objs ∧ ((scryE pl n bot key).run g).fresh = g.fresh := by
-  obtain ⟨ids, h⟩ := freeze_run pl (fun ids => .seq (.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key)
-         (.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key)) g n []
-  unfold scryE; rw [h]
+  obtain ⟨ids, g1, hg1, hr, _⟩ := scry_shape pl n bot key g
+  subst hg1
+  rw [hr, (ActEv.actEv_objs 10 pl n _).1, (ActEv.actEv_objs 10 pl n _).2]
   have a1 := arrange_same_objects g pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key
   have a2 := arrange_same_objects ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g)
     pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key

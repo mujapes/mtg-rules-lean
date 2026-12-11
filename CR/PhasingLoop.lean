@@ -19,7 +19,7 @@ Theorems:
 * out_stays_tapped: 702.26b a phased-out permanent is not untapped
 * in_untaps: 502.3 a phased-in permanent of the active player without a stun counter is untapped
 * entW_untap: the loop's untap step collects triggers on the begin event AND the phasedOut events
-* entW_other: other steps hand no extra events
+* entW_other: other steps hand no phasing events (W3: the precombat main phase hands the lore events of 505.4, loreEvs)
 * begT_more_rules: 603.2d/h apply at step begins; begT_once_blocks: an "only once each turn"
   triggered ability whose action was taken this turn does not trigger at a step begin either
 -/
@@ -74,11 +74,11 @@ theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g)
 and on the phasedOut events of the phasing event -/
 theorem entW_untap (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
     entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce ((phOutIds s.g p.active).map Event.phasedOut) := by
-  simp [entW, phEvs, h]
+  simp [entW, phEvs, loreEvs, h]
 
 theorem entW_other (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step ≠ .untap) :
-    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce [] := by
-  simp [entW, phEvs, h]
+    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce (loreEvs p s.g) := by
+  simp [entW, phEvs, loreEvs, h]
 
 /-- THEOREM (603.2d/603.2h at a step begin): the new waiting instances are the begin-event (and
 delayed) triggers run through the Rules' multipliers and once-each-turn ledger -/

@@ -118,7 +118,7 @@ theorem effT0_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT0 tbl dest tgt le
       · first | exact leaveStack_dr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_dr s (wardTgt x).1 .graveyard | dr_rfl)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; dr_rfl
   split
-  · exact (auraRes_dr _ _ _ _).after (effF_dr _ dest x s)
+  · exact (auraRes_dr _ _ _ _).after ((effF_dr _ dest x _).after (show DR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> dr_rfl))
   · split <;> dr_rfl
 
 theorem effT_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT tbl dest tgt legal x s) :=

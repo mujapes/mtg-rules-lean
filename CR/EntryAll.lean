@@ -17,7 +17,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.CardTypes
 
 theorem newE_of_new (p : SB.Perm) (h : NewObj p) : NewObjE p := by
   obtain ⟨a, b, c, d, e, f, k, l, m, n, q⟩ := h
-  exact ⟨a, b, rfl, rfl, e, f, k, l, m, n, q⟩
+  exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
 
 theorem entFix_newE (g : Game) (y : GO) (h : NewObj y.p) : NewObjE (entFix g y).p := by
   unfold entFix; split
