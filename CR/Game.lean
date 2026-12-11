@@ -475,6 +475,48 @@ theorem cp_newer_wins (g : Game) (o : GO) (a b : LayerMap.Row Perm) (hrs : lsAll
   unfold cpNow; rw [hp, hrs, LayerMap.ts_order _ _ _ a b hl hca hcb hts (by rw [hia]; omega) (by rw [hib]; omega)]
   simp [LayerMap.Row.g, LayerMap.Row.hits, hia, hib, hal, hbl, hf, hn]
 
+
+/-- 613.2b / 708.2a: being face down is the LAST layer-1 step, worn over the copy result: a creature
+(the profile's P/T) with no name, no colour, no subtypes, no other card type or supertype, no mana cost,
+only the profile's keywords (bits Game.down, parameters Game.dkwp); non-copiable values (status, counters,
+summoning sickness as `wear` keeps it) stay -/
+def fdP (g : Game) (i : Nat) (c : Perm) : Perm :=
+  match g.down.find? (·.1 == i) with
+  | some e =>
+    { c with
+      name := 0, color := 0, subs := [], ctype := 0, legend := false, pw := false,
+      creatureOrBattle := true, power := e.2.1.1.toNat, tough := e.2.1.2, tyP := some (0, true, []),
+      kwp := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD [],
+      kw := if c.kw.testBit SB.Flag.sick then e.2.2 ||| 2 ^ SB.Flag.sick else e.2.2 }
+  | none => c
+
+/-- does layer 1 change object i beyond its record (a rank-1 copy row on i, or i face down)? -/
+def l1Hit (g : Game) (i : Nat) : Bool := (lsAllK g).any (·.tgt == (i : Int)) || g.down.any (·.1 == i)
+
+/-- 613.2 LAYER 1 AS EVERY CHARACTERISTIC READER'S BASE: the record s, through the copy pass (cpNow: the copy
+written into the object, then rank-1 rows by timestamp/dependency) and then face-down (613.2b). Layers 4-6
+(tyG, colNow, kw6, kwP6) start from this value -/
+def l1 (g : Game) (s : Perm) : Perm :=
+  if l1Hit g s.id then { fdP g s.id (match g.objs.find? (·.p.id == s.id) with | some o => cpNow g o | none => s) with id := s.id } else s
+
+theorem l1_id (g : Game) (s : Perm) : (l1 g s).id = s.id := by unfold l1; split <;> rfl
+
+/-- BRIDGE: an object with no rank-1 row on it and not face down: layer 1 is its record -/
+theorem l1_plain (g : Game) (s : Perm) (h : l1Hit g s.id = false) : l1 g s = s := by simp [l1, h]
+
+theorem l1_nil (g : Game) (s : Perm) (hk : lsAllK g = []) (hd : g.down = []) : l1 g s = s :=
+  l1_plain g s (by simp [l1Hit, hk, hd])
+
+/-- 613.2b: a face-down object with no copy row reads as the face-down profile -/
+theorem l1_down (g : Game) (s : Perm) (e) (hk : (lsAllK g).any (·.tgt == (s.id : Int)) = false)
+    (hf : g.objs.find? (·.p.id == s.id) = none ∨ ∃ o, g.objs.find? (·.p.id == s.id) = some o ∧ cpNow g o = s)
+    (he : g.down.find? (·.1 == s.id) = some e) : (l1 g s).color = 0 ∧ (l1 g s).name = 0 ∧ (l1 g s).subs = [] := by
+  have hd : g.down.any (·.1 == s.id) = true := by
+    rw [List.any_eq_true]; have := List.find?_some he; exact ⟨e, List.mem_of_find?_eq_some he, this⟩
+  unfold l1; simp only [l1Hit, hk, hd, Bool.false_or, if_true]
+  rcases hf with hf | ⟨o, hf, ho⟩
+  · rw [hf]; simp [fdP, he]
+  · rw [hf]; simp only [ho]; simp [fdP, he]
 /-- layer 2 written into a permanent (base remembered first) -/
 def ctlO (g : Game) (o : GO) : GO :=
   if o.zone == .battlefield then
@@ -519,24 +561,24 @@ def lsRowN (g : Game) (rk : Nat) (L : Layer) : List Int → Option (LayerMap.Row
 /-- every live rank-rk row of the store, in store order -/
 def lsAll (g : Game) (rk : Nat) (L : Layer) : List (LayerMap.Row Nat) := (g.ext lsTag).filterMap (lsRowN g rk L)
 /-- the pre-store layer-6 value of an object (printed/stored keyword bits, designation grants, Game.kweffs) -/
-def kwPre (g : Game) (o : GO) : Nat := chars o.p.kw (desEff o ++ kwEffsOf g o)
+def kwPre (g : Game) (o : GO) : Nat := chars (l1 g o.p).kw (desEff o ++ kwEffsOf g o)
 
 /-- 613.1f layer 6 NOW, as the loop reads it (blocking, combat damage steps): the general pass over
 EVERY object's keyword bits: o's own effects (designations, Game.kweffs) lifted with their timestamps and
 the store's rank-6 rows, with real CDA-first (613.3) and real dependency (613.8); other objects start
 from their pre-store value. Recomputed at every read, so nothing goes stale -/
 def kw6 (g : Game) (o : GO) : Nat :=
-  LayerMap.pass (objIds g) (fun j => if j == o.p.id then o.p.kw else
+  LayerMap.pass (objIds g) (fun j => if j == o.p.id then (l1 g o.p).kw else
       match g.objs.find? (·.p.id == j) with | some x => kwPre g x | none => 0)
     o.p.id (desEff o ++ kwEffsOf g o) (lsAll g 6 .ability) o.p.id
 
 /-- BRIDGE: kw6 is the general map pass -/
-theorem kw6_eq (g : Game) (o : GO) : kw6 g o = LayerMap.pass (objIds g) (fun j => if j == o.p.id then o.p.kw else
+theorem kw6_eq (g : Game) (o : GO) : kw6 g o = LayerMap.pass (objIds g) (fun j => if j == o.p.id then (l1 g o.p).kw else
       match g.objs.find? (·.p.id == j) with | some x => kwPre g x | none => 0)
     o.p.id (desEff o ++ kwEffsOf g o) (lsAll g 6 .ability) o.p.id := rfl
 
-/-- BRIDGE: with no rank-6 store rows, kw6 is the old reader -/
-theorem kw6_old (g : Game) (o : GO) (h : lsAll g 6 .ability = []) : kw6 g o = chars o.p.kw (desEff o ++ kwEffsOf g o) := by
+/-- BRIDGE: with no rank-6 store rows, kw6 is the old reader over the layer-1 value -/
+theorem kw6_old (g : Game) (o : GO) (h : lsAll g 6 .ability = []) : kw6 g o = chars (l1 g o.p).kw (desEff o ++ kwEffsOf g o) := by
   rw [kw6_eq, h, LayerMap.pass_nil]; simp
 /-- GAPS 137, 702.1c: a layer-6 effect acting on the parameterised keyword list, ordered exactly
 like its flag part (same layer, timestamp, text position) -/
@@ -553,7 +595,7 @@ def downKwp (g : Game) (i : Nat) : List (Nat × Nat) := ((g.dkwp.find? (·.1 == 
 
 /-- the base of the parameterised keyword layer: a face-down object has its profile's list, its
 printed/copied list is not there (708.2a); a face-up object has its stored list -/
-def kwpBase (g : Game) (o : GO) : List (Nat × Nat) := if downNow g o.p.id then downKwp g o.p.id else o.p.kwp
+def kwpBase (g : Game) (o : GO) : List (Nat × Nat) := if downNow g o.p.id then downKwp g o.p.id else (l1 g o.p).kwp
 
 /-- the store's rank-12 rows (layer 6, parameterised keywords: 702.14 landwalk types, 702.16 protection
 qualities, 702.21 ward costs): `[obj, 12, md, k, p, ts, end, cda, src]`, md 1 gains instance (k, p), md 2 loses
@@ -591,11 +633,11 @@ def colEffs (g : Game) (s : SB.Perm) : List (CEff Nat) :=
 /-- 613.1e layer 5 NOW: the general map pass over every object's colour: s's own colour effects
 (Game.ceffs) lifted, plus the store's rank-5 rows, with 613.3 CDA-first and 613.8 dependency -/
 def colNow (g : Game) (s : SB.Perm) : Nat :=
-  LayerMap.pass (objIds g) (fun j => if j == s.id then s.color else
-      match g.objs.find? (·.p.id == j) with | some x => colOld g x.p | none => 0)
+  LayerMap.pass (objIds g) (fun j => if j == s.id then (l1 g s).color else
+      match g.objs.find? (·.p.id == j) with | some x => colOld g (l1 g x.p) | none => 0)
     s.id (colEffs g s) (lsAll g 5 .color) s.id
 
-theorem colNow_pre (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow g s = chars s.color (colEffs g s) := by
+theorem colNow_pre (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow g s = chars (l1 g s).color (colEffs g s) := by
   unfold colNow; rw [h, LayerMap.pass_nil]; simp
 theorem colEffs_fold (i : Nat) : ∀ (l : List (Nat × Bool × Nat × Bool)) (c : Nat),
     ((l.filter (·.1 == i)).map (fun e => (⟨.color, 0, 0, 0, if e.2.1 then fun _ => e.2.2.1 else (· ||| e.2.2.1)⟩ : CEff Nat))).foldl
@@ -608,8 +650,8 @@ theorem colEffs_fold (i : Nat) : ∀ (l : List (Nat × Bool × Nat × Bool)) (c 
     · simp only [List.filter_cons, h, List.foldl_cons]; simp only [Bool.false_eq_true, if_false]; exact colEffs_fold i l c
 
 /-- BRIDGE: with no store rows on s, colNow is the old reader (Game.ceffs folded in list order) -/
-theorem colNow_old (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow g s = colOld g s := by
-  rw [colNow_pre g s h]; unfold chars order colEffs colOld
+theorem colOld_chars (g : Game) (s : SB.Perm) : chars s.color (colEffs g s) = colOld g s := by
+  unfold chars order colEffs colOld
   rw [List.mergeSort_of_pairwise]
   · exact colEffs_fold s.id g.ceffs s.color
   · have hm : ∀ a ∈ (g.ceffs.filter (·.1 == s.id)).map (fun e => (⟨.color, 0, 0, 0, if e.2.1 then fun _ => e.2.2.1 else (· ||| e.2.2.1)⟩ : CEff Nat)),
@@ -618,6 +660,10 @@ theorem colNow_old (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow
     apply List.Pairwise.imp_of_mem _ (List.pairwise_of_forall (R := fun _ _ => True) (fun _ _ => trivial))
     intro a b ha hb _; obtain ⟨h1, h2, h3, h4⟩ := hm a ha; obtain ⟨h5, h6, h7, h8⟩ := hm b hb
     simp [before, h1, h2, h3, h4, h5, h6, h7, h8]
+/-- BRIDGE: with no rank-5 store rows, colNow is the old reader over the layer-1 value (copy, face-down) -/
+theorem colNow_old (g : Game) (s : SB.Perm) (h : lsAll g 5 .color = []) : colNow g s = colOld g (l1 g s) := by
+  rw [colNow_pre g s h, show colEffs g s = colEffs g (l1 g s) by simp [colEffs, l1_id], colOld_chars]
+
 /-- 105.4: how many of the five colours a colour value has -/
 def nCol (c : Nat) : Nat := (List.range 5).countP fun i => c.testBit i
 

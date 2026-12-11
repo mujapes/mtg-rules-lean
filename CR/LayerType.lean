@@ -186,9 +186,9 @@ def cdaT (rs : List TRow) (e : CEff TM) : Bool := rs.any (fun r => r.ts == e.ts 
 
 /-- the pass starts from every object's pre-store layer-4 value (o itself for its own id) -/
 def baseM (base : Nat → TyV) (g : Game) (o : GO) : TM := fun i =>
-  if i == o.p.id then ⟨tyOld base g o, o.zone == .battlefield, false⟩ else
+  if i == o.p.id then ⟨tyOld base g { o with p := l1 g o.p }, o.zone == .battlefield, false⟩ else
   match g.objs.find? (·.p.id == i) with
-  | some x => ⟨tyOld base g x, x.zone == .battlefield, false⟩
+  | some x => ⟨tyOld base g { x with p := l1 g x.p }, x.zone == .battlefield, false⟩
   | none => ⟨⟨0, false, []⟩, false, false⟩
 
 /-- the general pass (LayerPass.charPass) with real CDA-first and real dependency over the store -/
