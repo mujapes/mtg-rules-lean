@@ -1,5 +1,6 @@
 CR/APNAPRestart
 CR/AbandonScheme
+CR/AbilInst
 CR/AbilitySource
 CR/AbilityWords
 CR/ActCosts
@@ -47,6 +48,7 @@ CR/BlockTrig
 CR/Bushido
 CR/BuybackRun
 CR/CDAGame
+CR/Canon
 CR/CantBeatsReplace
 CR/CardName
 CR/CardOwner
@@ -98,7 +100,9 @@ CR/ConsistGame
 CR/ConsistGame2
 CR/ControlEvents
 CR/ControllerRule
+CR/CopyCopiable
 CR/CopyExcOrder
+CR/CopyLoop
 CR/CopySpellLoop
 CR/CopyVal
 CR/CostActs
@@ -355,6 +359,7 @@ CR/FaceDown
 CR/FaceDownAnyZone
 CR/FaceDownCast
 CR/FaceDownChoice
+CR/FaceDownL1
 CR/FaceDownLayers
 CR/FaceDownLoop
 CR/FaceDownReveal
@@ -601,6 +606,7 @@ CR/LandPlayLoop
 CR/LayerLock
 CR/LayerMap
 CR/LayerPass
+CR/LayerSel
 CR/LayerStore
 CR/LayerStoreAll
 CR/LayerType
@@ -696,6 +702,7 @@ CR/PTSettled
 CR/PTStatic
 CR/Partner
 CR/PartyMatch
+CR/PassIndep
 CR/Pawprint
 CR/PayCosts
 CR/PaySub
@@ -902,6 +909,3 @@ CR/ZoneScope
 CR/Zones
 CR/Zones4
 CR/Zones405
-CR/CopyCopiable
-CR/CopyLoop
-CR/FaceDownL1

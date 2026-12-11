@@ -26,13 +26,13 @@ theorem blocked_any_player (R : Rules) (s : FC) (pl pl' src k : Nat) (cs : List 
     actBlocked R s (.act pl src k cs) = actBlocked R s (.act pl' src k cs) := rfl
 
 theorem blocked_iff (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab) (n : Nat)
-    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
+    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
     (hn : ab.perTurn = some n) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = decide (n ≤ (s.acts.filter (· == (src, k))).length) := by
   simp [actBlocked, ho, ha, hn, hl, hs, hw]
 
 theorem unlimited_free (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab)
-    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
+    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
     (hn : ab.perTurn = none) (hl : ab.loy = none) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) :
     actBlocked R s (.act pl src k cs) = false := by
   simp [actBlocked, ho, ha, hn, hl, hs, hw]
@@ -41,14 +41,14 @@ theorem unlimited_free (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o 
 activation record: same verdict -/
 theorem blocked_same_obj (R : Rules) (s s' : FC) (pl src k : Nat) (cs : List Nat) (o o' : GO)
     (ho : findBf s.cc.c.ps.s.g src = some o) (ho' : findBf s'.cc.c.ps.s.g src = some o')
-    (hab : R.abG o' (R.ab o'.p.name) = R.abG o (R.ab o.p.name)) (hacts : s'.acts = s.acts) (hs : ssOn s'.cc.c.ps.s.g = ssOn s.cc.c.ps.s.g) (hw : R.actWhen o' k s'.pos s'.cc.c.ps.s.g = R.actWhen o k s.pos s.cc.c.ps.s.g) :
+    (hab : R.abG o' (abNow R.ab s'.cc.c.ps.s.g o'.p) = R.abG o (abNow R.ab s.cc.c.ps.s.g o.p)) (hacts : s'.acts = s.acts) (hs : ssOn s'.cc.c.ps.s.g = ssOn s.cc.c.ps.s.g) (hw : R.actWhen o' k s'.pos s'.cc.c.ps.s.g = R.actWhen o k s.pos s.cc.c.ps.s.g) :
     actBlocked R s' (.act pl src k cs) = actBlocked R s (.act pl src k cs) := by
   simp only [actBlocked, loyUsed, ho, ho', hab, hacts, hs, hw]
 
 /-- 602.5c: recording an activation of another ability of the object does not count (unless both
 are loyalty abilities, 606.3: see loy_once) -/
 theorem other_ability_free (R : Rules) (s : FC) (pl src k k' : Nat) (cs : List Nat) (hk : k' ≠ k)
-    (hl : ∀ o, findBf s.cc.c.ps.s.g src = some o → ((R.abG o (R.ab o.p.name))[k']?).any (fun a => a.loy.isSome) = false) :
+    (hl : ∀ o, findBf s.cc.c.ps.s.g src = some o → ((R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k']?).any (fun a => a.loy.isSome) = false) :
     actBlocked R { s with acts := (src, k') :: s.acts } (.act pl src k cs) = actBlocked R s (.act pl src k cs) := by
   have e : ((src, k') :: s.acts).filter (· == (src, k)) = s.acts.filter (· == (src, k)) := by
     simp [List.filter_cons, hk]
@@ -73,8 +73,8 @@ theorem other_object_free (R : Rules) (s : FC) (pl src src' k k' : Nat) (cs : Li
 (recorded in the loop's activation list, reset in the untap step), no loyalty ability of it can be
 activated again this turn -/
 theorem loy_once (R : Rules) (s : FC) (pl src k k' : Nat) (cs : List Nat) (o : GO) (ab ab' : Ab)
-    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
-    (hl : ab.loy.isSome = true) (hk : (src, k') ∈ s.acts) (ha' : (R.abG o (R.ab o.p.name))[k']? = some ab')
+    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
+    (hl : ab.loy.isSome = true) (hk : (src, k') ∈ s.acts) (ha' : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k']? = some ab')
     (hl' : ab'.loy.isSome = true) : actBlocked R s (.act pl src k cs) = true := by
   have hu : loyUsed R s o src = true := by
     simp only [loyUsed, List.any_eq_true]
@@ -84,7 +84,7 @@ theorem loy_once (R : Rules) (s : FC) (pl src k k' : Nat) (cs : List Nat) (o : G
 /-- 606.3: before any loyalty ability of the permanent was activated this turn, the loyalty rule
 blocks nothing (only a printed per-turn limit can) -/
 theorem loy_first (R : Rules) (s : FC) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
-    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (R.ab o.p.name))[k]? = some ab)
+    (ho : findBf s.cc.c.ps.s.g src = some o) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[k]? = some ab)
     (hn : ab.perTurn = none) (hu : loyUsed R s o src = false) (hs : ssOn s.cc.c.ps.s.g = false) (hw : R.actWhen o k s.pos s.cc.c.ps.s.g = true) : actBlocked R s (.act pl src k cs) = false := by
   simp [actBlocked, ho, ha, hn, hu, hs, hw]
 

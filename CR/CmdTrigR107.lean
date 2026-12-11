@@ -17,11 +17,11 @@ open CR CR.Gm
 the command zone whose triggered ability matches an event triggers it, controlled by its controller -/
 theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ (lookIn pre post e).objs) (hz : o.zone = .command) (hc : o.emblem = true ∨ o.p.nontrad = true)
-    (hfd : (lookIn pre post e).down.any (·.1 == o.p.id) = false)
+    (hfd : (lookIn pre post e).down.any (·.1 == o.p.id) = false) (hla : lostAll (lookIn pre post e) o.p.id = false)
     (hk : (abil o)[k]? = some p) (hp : p o e = true) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ fires abil pre post e := by
   have hh : hasAbil (lookIn pre post e) o = true := by
-    rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc, hfd]
+    rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc, hfd, hla]
   unfold fires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   rw [if_pos hh]
@@ -33,9 +33,9 @@ theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : G
 
 /-- THEOREM (114.4 on the emblem the loop's effect makes): an emblem object (Gm.emblemO) has
 functioning abilities in the command zone unless it is face down -/
-theorem emblem_has_abil (g : Game) (pl id : Nat) (hfd : g.down.any (·.1 == id) = false) :
+theorem emblem_has_abil (g : Game) (pl id : Nat) (hfd : g.down.any (·.1 == id) = false) (hla : lostAll g id = false) :
     hasAbil g (emblemO pl id) = true := by
-  simp [hasAbil, cmdAbil, emblemO, emblemP, hfd]
+  simp [hasAbil, cmdAbil, emblemO, emblemP, hfd, hla]
 
 /-- THEOREM (113.6p by omission, 113.6): an object in the command zone that is neither an emblem nor a
 nontraditional card (a commander) has no functioning triggered abilities there -/

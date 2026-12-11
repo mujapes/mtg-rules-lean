@@ -90,7 +90,7 @@ limit of once each turn, Ab.perTurn = 1) can't be activated if the creature did 
 a second time in a turn -/
 theorem boast (R ctr cpy dest tgt legal X a) (s : FC) (pl src kb : Nat) (cs : List Nat) (tg : Option (List Tgt)) (o : GO) (ab : Ab)
     (hd : s.cc.c.ps.stepDone = false) (ho : findBf s.cc.c.ps.s.g src = some o)
-    (hR : R.actWhen o kb = fun _ g => attackedTurn g o.p.id) (ha : (R.abG o (R.ab o.p.name))[kb]? = some ab)
+    (hR : R.actWhen o kb = fun _ g => attackedTurn g o.p.id) (ha : (R.abG o (abNow R.ab s.cc.c.ps.s.g o.p))[kb]? = some ab)
     (hp : ab.perTurn = some 1) :
     (attackedTurn s.cc.c.ps.s.g o.p.id = false → fcstep R ctr cpy dest tgt legal X a s (.m (.act pl src kb cs) tg) = s) ∧
     ((src, kb) ∈ s.acts → fcstep R ctr cpy dest tgt legal X a s (.m (.act pl src kb cs) tg) = s) := by

@@ -75,9 +75,10 @@ def number : Nat → List (GO × Sab) → List Inst
   | _, [] => []
   | n, (src, s) :: xs => ⟨n, src, s⟩ :: number (n+1) xs
 
-/-- the static-ability instances: every (battlefield source, its static ability) -/
+/-- the static-ability instances: every (battlefield source, each static ability it HAS NOW: Game.abNow, the
+layer-1 name's abilities, none face down, granted / lost by rank-13 rows, core item 3) -/
 def insts (sab : Nat → List Sab) (E : Game) : List Inst :=
-  number 0 ((E.objs.filter onBf).flatMap fun src => (sab src.p.name).map fun s => (src, s))
+  number 0 ((E.objs.filter onBf).flatMap fun src => (abNow sab E src.p).map fun s => (src, s))
 
 /-- the instance's layer-L output on partial result `r`; `rs` = views of the EARLIER sublayers
 (613.6: an ability that already applied there keeps that output) -/
@@ -190,13 +191,55 @@ theorem number_mem : ∀ (n : Nat) (l : List (GO × Sab)) (a : Inst), a ∈ numb
     · exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (number_mem (n+1) xs a h)
 
+theorem abStep_mem {β : Type} (tab : Nat → List β) (l : List (Nat × Nat × β)) (e : Nat × Nat × Nat × Nat)
+    (h : ∀ x ∈ l, x.2.2 ∈ tab x.1) : ∀ x ∈ abStep tab l e, x.2.2 ∈ tab x.1 := by
+  intro x hx
+  unfold abStep at hx
+  split at hx
+  · split at hx
+    · rename_i a ha
+      rw [List.mem_append] at hx; rcases hx with hx | hx
+      · exact h x hx
+      · simp at hx; subst hx; exact List.mem_of_getElem? ha
+    · exact h x hx
+  · simp at hx
+  · exact h x (List.mem_filter.1 hx).1
+
+/-- every ability an object has now is some card's ability (core item 3: instances come from the card table) -/
+theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (a : β) (h : a ∈ abNow tab g s) :
+    ∃ n, a ∈ tab n := by
+  unfold abNow abInst at h
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 h
+  refine ⟨x.1, ?_⟩
+  have hb : ∀ y ∈ abBase tab g s, y.2.2 ∈ tab y.1 := by
+    intro y hy; unfold abBase at hy; split at hy
+    · simp at hy
+    · obtain ⟨z, hz, rfl⟩ := List.mem_map.1 hy
+      have := List.mem_zipIdx' hz; rw [this.2]; exact List.getElem_mem _
+  have key : ∀ (rs : List (Nat × Nat × Nat × Nat)) (l : List (Nat × Nat × β)), (∀ y ∈ l, y.2.2 ∈ tab y.1) →
+      ∀ y ∈ rs.foldl (abStep tab) l, y.2.2 ∈ tab y.1 := by
+    intro rs; induction rs with
+    | nil => intro l hl; exact hl
+    | cons e rs ih => intro l hl; exact ih _ (abStep_mem tab l e hl)
+  exact key _ _ hb x hx
+
 theorem insts_mem (sab : Nat → List Sab) (E : Game) (a : Inst) (h : a ∈ insts sab E) :
-    a.src ∈ E.objs ∧ a.s ∈ sab a.src.p.name := by
+    a.src ∈ E.objs ∧ ∃ n, a.s ∈ sab n := by
   have := number_mem 0 _ a h
   simp only [List.mem_flatMap, List.mem_map, List.mem_filter, Prod.mk.injEq] at this
   obtain ⟨src, ⟨hs, _⟩, s, hsab, e1, e2⟩ := this
-  subst e1; subst e2; exact ⟨hs, hsab⟩
+  subst e1; subst e2; exact ⟨hs, abNow_mem _ _ _ _ hsab⟩
 
+
+/-- THEOREM (113.3 + 613.1f + 708.2a, layer 7 on the loop): a source that has no static abilities NOW (lost all of
+them, or face down with none granted: AbilInst.abNow_lose_all / abNow_down) contributes no P/T instance, whatever
+its printed card says -/
+theorem insts_have (sab : Nat → List Sab) (E : Game) (a : Inst) (h : a ∈ insts sab E) :
+    a.s ∈ abNow sab E a.src.p := by
+  have := number_mem 0 _ a h
+  simp only [List.mem_flatMap, List.mem_map, List.mem_filter, Prod.mk.injEq] at this
+  obtain ⟨src, ⟨_, _⟩, s, hsab, e1, e2⟩ := this
+  subst e1; subst e2; exact hsab
 theorem constIs_mem (n : Nat) (es : List (Nat × CEff (Int × Int))) (a : Inst) (h : a ∈ constIs n es) :
     ∃ c, a.s = fun _ _ => c := by
   have := number_mem n _ a h
@@ -210,7 +253,7 @@ theorem outI_const (E : Game) (L : Layer) (rs : List (Layer × Res)) (r r' : Res
 
 theorem outI_blind (sab : Nat → List Sab) (h : PTBlind sab) (E : Game) (L : Layer) (rs : List (Layer × Res))
     (r r' : Res) (a : Inst) (ha : a ∈ insts sab E) : outI E L rs r a = outI E L rs r' a := by
-  obtain ⟨hsrc, hsab⟩ := insts_mem sab E a ha
+  obtain ⟨hsrc, _, hsab⟩ := insts_mem sab E a ha
   have e : ∀ q : Res, a.s (withPT E q) (srcAt q a.src) = a.s E a.src := fun q =>
     h (fun _ o => ((q o).1.toNat, (q o).2)) E _ a.s hsab a.src hsrc
   unfold outI; simp only [e]

@@ -37,9 +37,9 @@ round has its soulshift trigger waiting after that round -/
 theorem soulshift_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat)
     (ho : o ∈ s.g.objs) (hb : onBf o = true) (hd : dies (bfView s.g) o.p = true)
     (hk : (abil o)[k]? = some pat) (hdz : dieZ o = .graveyard) (hfd : s.g.down.any (·.1 == o.p.id) = false)
-    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) :
+    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) (hla : lostAll s.g o.p.id = false) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend :=
-  death_trigger_waits abil s o k pat ho hb hd hk (pat_dies o) hdz hfd h1 hif hrg
+  death_trigger_waits abil s o k pat ho hb hd hk (pat_dies o) hdz hfd h1 hif hrg hla
 
 /-- 702.46a target: a Spirit card with mana value ≤ n in player pl's graveyard -/
 def legalSS (spirit : GO → Bool) (mv : GO → Nat) (n pl : Nat) : Game → Tgt → Bool := fun g t =>
