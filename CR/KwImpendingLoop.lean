@@ -168,8 +168,8 @@ theorem imp_enters_with (g0 : Game) (i nm : Nat) (g : Game) (x : GO) (hx : x ∈
 
 /-- THEOREM (702.176a fourth ability, end-step removal via endE): one time counter left, endE runs,
 the loop's layer 4 no longer removes creature -/
-theorem imp_endstep_last (base) (g : Game) (o : GO) (h1 : timeN o = 1) (hR : rowsT g = []) :
+theorem imp_endstep_last (base) (g : Game) (o : GO) (h1 : timeN o = 1) (hR : rowsT g = []) (hl : l1Hit g (subTime o.p.id o).p.id = false) :
     tyG base g (subTime o.p.id o) = tyD base ((apTE g ++ g.teffs).map teOf) g (subTime o.p.id o) :=
-  imp_loop_creature_again base g _ (by rw [subTime_n _ _ rfl, h1]) hR
+  imp_loop_creature_again base g _ (by rw [subTime_n _ _ rfl, h1]) hR hl
 
 end CR.Gm
