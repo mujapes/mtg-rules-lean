@@ -154,8 +154,14 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
 theorem act_stack (V : SB.G) (x o : GO) (h : Gm.act V x = some o) (hz : o.zone = .stack) : o = x := by
   unfold Gm.act at h
   split at h
-  · split at h <;> cases h <;> simp_all [onBf]
-  · split at h <;> cases h; rfl
+  · split at h
+    · split at h <;> cases h <;> simp_all [onBf]
+    · cases h; simp_all [onBf]
+  · split at h
+    · cases h
+    · split at h
+      · rename_i z hp; cases h; exact absurd hz (pdest_spec V x z hp).2.1
+      · cases h; rfl
 
 theorem run_stack_from (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈ (run V f l).1 → o.zone = .stack → o ∈ l
   | _, [], _, h, _ => by simp [run] at h
@@ -181,10 +187,16 @@ theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split; decide
 theorem act_not_out (V : SB.G) (x o : GO) (h : Gm.act V x = some o) (hx : x.zone ≠ .outside) : o.zone ≠ .outside := by
   unfold Gm.act at h
   split at h
-  · split at h <;> cases h
-    · exact dieZ_out _
-    · exact hx
-  · split at h <;> cases h; exact hx
+  · split at h
+    · split at h <;> cases h
+      · exact hx
+      · exact dieZ_out _
+    · cases h; exact hx
+  · split at h
+    · cases h
+    · split at h
+      · rename_i z hp; cases h; exact (pdest_spec V x z hp).2.2.1
+      · cases h; exact hx
 
 /-- an SBA round never puts an object outside the game (deaths go to deathZ, GAPS 284) -/
 theorem run_not_out (V : SB.G) : ∀ (f : Nat) (l : List GO), (∀ x ∈ l, x.zone ≠ .outside) →
@@ -335,7 +347,7 @@ theorem window_tokens (abil) (n active : Nat) (s : WG) : TokensOnBf (window (wsy
   intro o ho ht
   have hd := sbaFix_done (wsys abil).toSBASys s
   simp only [wsys, applies, Bool.or_eq_false_iff] at hd
-  have := List.any_eq_false.mp hd.2 o ho
+  have := List.any_eq_false.mp hd.1.2 o ho
   simp [ceases, ht] at this; by_cases hb : o.zone = .battlefield; exact .inl hb; exact .inr (this.1 hb)
 
 theorem tokens_zt (g g' : Game) (h : g'.objs.map zt = g.objs.map zt) (ht : TokensOnBf g) : TokensOnBf g' := by

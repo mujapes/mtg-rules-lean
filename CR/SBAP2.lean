@@ -133,6 +133,8 @@ structure G where
   keep : Nat → Nat := fun _ => 0   -- 704.5j choice: among same-name legends the lowest (keep, id) stays
   shield : Nat → Nat → Bool := fun _ _ => false   -- 702.16c: host id has protection from attachment id (Game.bfView reads live kwP6)
   shieldPl : Nat → Nat → Bool := fun _ _ => false -- 702.16c/e: player seat has protection from attachment id (an Aura enchanting a player; Game.bfView reads Pl.prot)
+  turn : Nat := 0   -- W1b (701.19a, 514.2): the current turn tag (Game.cleanups), so a regeneration shield made this turn replaces destruction by 704.5g/h (Game.act)
+  partDest : Nat → Option Nat := fun _ => none   -- W1b (713.8/731.3): where permanent i went when it left the battlefield (zone code, Gm.zcode), read by the components of a melded/merged permanent (GO.partOf)
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=

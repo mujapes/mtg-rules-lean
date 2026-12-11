@@ -16,7 +16,7 @@ theorem act_gone (V : SB.G) (o : GO) (hb : onBf o = false) (hc : ceases o = true
   simp [act, hb, hc]
 
 theorem applies_of (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : ceases o = true) : Gm.applies g = true := by
-  simp only [Gm.applies, Bool.or_eq_true]; exact .inr (List.any_eq_true.mpr ⟨o, ho, hc⟩)
+  simp only [Gm.applies, Bool.or_eq_true]; exact .inl (.inr (List.any_eq_true.mpr ⟨o, ho, hc⟩))
 
 /-- the object is dropped by the SBA run: run on o :: l is run on l -/
 theorem run_drop (V : SB.G) (f : Nat) (o : GO) (l : List GO) (h : act V o = none) : run V f (o :: l) = run V f l := by

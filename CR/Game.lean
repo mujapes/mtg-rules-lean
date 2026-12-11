@@ -38,6 +38,7 @@ structure GO where
   cmdr : Option Nat := none  -- 903.3 (R108): commander designation (the commander key; kept by every zone change, which copies the object: 903.3 the designation is a property of the card)
   cvo : Option Perm := none  -- W1 (613.2/707.2, layer 1): the object's own characteristics while a copy effect has written another object's copiable values into p (none = not copying); the battlefield mover restores them when it leaves (400.7: the new object is not a copy)
   rgn : List Nat := []       -- W1 (701.19a/614.8): regeneration shields on this permanent, each by the Game.cleanups value when created ("the next time it would be destroyed this turn": only one made this turn, 514.2, is alive); a new object (400.7) has none
+  partOf : Option Nat := none   -- W1b (GO.parts, 713.4, 713.8, 731.2, 731.3): this card is a component of the melded or merged permanent with id i (that object carries the characteristics, 713.4/731.2); a component sits in zone .phased, which every reader of the battlefield already treats as not there, and goes to the zone the permanent went to when it leaves the battlefield (the SBA round, Gm.act)
   lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
@@ -339,6 +340,34 @@ def colNow (g : Game) (s : SB.Perm) : Nat :=
 /-- 105.4: how many of the five colours a colour value has -/
 def nCol (c : Nat) : Nat := (List.range 5).countP fun i => c.testBit i
 
+/-! ## W1b: further qualities (code 0 with q / 8 = k ≥ 1; code 0 with q / 8 = 0 stays "everything") -/
+
+/-- subtype ids read by the further qualities (card data uses the same codes; Equipment is 9001, GameAttach) -/
+def Sub.saga : Nat := 9010
+def Sub.villain : Nat := 9016
+def Sub.outlaws : List Nat := [9011, 9012, 9013, 9014, 9015]   -- 700.12: Assassin, Mercenary, Pirate, Rogue, Warlock
+def Sub.basics : List Nat := [9020, 9021, 9022, 9023, 9024]    -- 305.6: Plains, Island, Swamp, Mountain, Forest
+
+/-- 105.5: the ten colour pairs as colour values (Col bits): WU WB UB UR BR BG RG RW GW GU -/
+def colPairs : List Nat := [3, 5, 6, 10, 12, 20, 24, 9, 17, 18]
+
+/-- 700.9: s has a counter on it, or is equipped, or is enchanted by an Aura its controller controls -/
+def modifiedQ (g : Game) (s : SB.Perm) : Bool :=
+  decide (0 < s.plus + s.minus + s.capped + s.lore + s.ctrs.length + s.loyalty + s.defense) || s.kwc != 0 ||
+  g.objs.any (fun x => x.zone == .battlefield && x.p.attached == some s.id && (x.p.subs.contains 9001 || (x.p.aura && x.p.ctrl == s.ctrl)))
+
+/-- the further qualities: 1 historic (700.6), 2 outlaw (700.12), 3 modified (700.9), 4 basic land (305.8),
+5 has a basic land type (305.6), 6 worthy (700.16), 7..16 exactly the colour pair colPairs[k-7] (105.5) -/
+def Qual.x (g : Game) (k : Nat) (s : SB.Perm) : Bool :=
+  if k = 1 then s.legend || s.hasType SB.CT.artifact || s.subs.contains Sub.saga
+  else if k = 2 then s.subs.any (fun t => Sub.outlaws.contains t)
+  else if k = 3 then modifiedQ g s
+  else if k = 4 then s.sup.testBit SB.Sup.basic && s.hasType SB.CT.land
+  else if k = 5 then s.subs.any (fun t => Sub.basics.contains t)
+  else if k = 6 then s.legend && !s.subs.contains Sub.villain && ((colNow g s).testBit SB.Col.red || (colNow g s).testBit SB.Col.white)
+  else if 7 ≤ k && k < 17 then (colPairs[k - 7]?).any (fun c => colNow g s == c)
+  else false
+
 /-- 702.16a/702.14a: THE quality-matching function. A quality code q (the parameter of a
 protection or landwalk instance) names a class of objects by their current characteristics:
 q % 8 = 0 everything (702.16j), 1 card type q/8 (Perm.hasType), 2 subtype q/8 (landwalk types,
@@ -346,7 +375,7 @@ creature types), 3 controlled by player q/8 (702.16k), 4 named q/8, 5 colour q/8
 layer 5), 6 colourless, 7 multicoloured (q/8 = 0) / monocoloured (q/8 ≠ 0) (105.4). Every protection/landwalk check in the loop reads only this. -/
 def Qual.hits (g : Game) (q : Nat) (s : SB.Perm) : Bool :=
   match q % 8 with
-  | 0 => true
+  | 0 => q / 8 == 0 || Qual.x g (q / 8) s   -- W1b: q / 8 = 0 everything (702.16j); else a further quality (Qual.x)
   | 1 => s.hasType (q / 8)
   | 2 => s.subs.contains (q / 8)
   | 3 => s.ctrl == q / 8
@@ -592,7 +621,24 @@ theorem plView_congr4 {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team
     | cons p ps ih => simp only [evl, he, ih]
   unfold plView empG shared; rw [h2, h3, h4, h1, hl, hl2]
 
-def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g }
+/-- W1b: zone codes (SB.G.partDest carries a zone as a number) -/
+def zcode : Zone → Nat
+  | .library => 0 | .hand => 1 | .battlefield => 2 | .graveyard => 3 | .stack => 4 | .exile => 5 | .command => 6
+  | .outside => 7 | .phased => 8
+
+def zdec : Nat → Zone
+  | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile | 6 => .command
+  | 7 => .outside | _ => .phased
+
+@[simp] theorem zdec_zcode (z : Zone) : zdec (zcode z) = z := by cases z <;> rfl
+
+/-- W1b (713.8/731.3): where permanent i went when it left the battlefield: the zone of the first zone
+event (moves by effects in evs, SBA moves in sevs) that took object i off the battlefield -/
+def partDestOf (g : Game) (i : Nat) : Option Nat :=
+  ((g.evs ++ g.sevs).find? (fun e => match e with | .zone a _ z1 _ => a == i && z1 == .battlefield | _ => false)).bind
+    (fun e => match e with | .zone _ _ _ z2 => some (zcode z2) | _ => none)
+
+def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -637,14 +683,37 @@ def dieZ (o : GO) : Zone :=
 @[simp] theorem dieZ_ne_stack (o : GO) : (dieZ o = .stack) = False := by unfold dieZ; split <;> simp
 @[simp] theorem dieZ_ne_stack' (o : GO) : (dieZ o == .stack) = false := by unfold dieZ; split <;> simp
 
-/-- per-object SBA result: `none` = ceases to exist. -/
+/-- W1b (701.19a/614.8 on 704.5g/h): o would be destroyed by the SBA only because of its damage (marked
+damage or deathtouch: without them it would not die) and has a regeneration shield made this turn -/
+def regenSBA (V : G) (o : GO) : Bool := o.rgn.contains V.turn && !dies V { o.p with damage := 0, dt := false }
+
+/-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
+(never the battlefield, the stack or outside the game) -/
+def pdest (V : G) (o : GO) : Option Zone :=
+  if o.zone = .phased then
+    match o.partOf.bind V.partDest with
+    | some c => if zdec c = .battlefield ∨ zdec c = .stack ∨ zdec c = .outside then none else some (zdec c)
+    | none => none
+  else none
+
+/-- W1b (713.8/731.3): o is a component of a melded/merged permanent that has left the battlefield -/
+def partGo (V : G) (o : GO) : Bool := !onBf o && (pdest V o).isSome
+
+/-- per-object SBA result: `none` = ceases to exist. W1b: regeneration replaces destruction by damage
+(the permanent stays: damage and deathtouch mark removed, tapped, one shield used); a component of a
+permanent that left the battlefield goes to the zone that permanent went to -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
+    if dies V o.p then
+      if regenSBA V o then some { o with rgn := o.rgn.erase V.turn, p := { o.p with damage := 0, dt := false, tapped := true } }
+      else some { o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
     else some { o with p := fixP V o.p }
-  else if ceases o then none else some o
+  else if ceases o then none
+  else match pdest V o with
+    | some z => some { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn }
+    | none => some o
 
-def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any ceases
+def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any ceases || g.objs.any (partGo (bfView g))
 
 /-- apply `act` to every object; a zone change makes a NEW object with a fresh id
 (400.7) and emits a zone event (603.6a). -/
@@ -676,7 +745,8 @@ def step (g : Game) : Game :=
 
 /-! ## measure -/
 
-def m (o : GO) : Nat := (if onBf o then 2 * w o.p else 0) + (if ceases o then 1 else 0)
+def m (o : GO) : Nat := (if onBf o then 2 * w o.p + o.rgn.length else 0) + (if ceases o then 1 else 0) +
+  (if !onBf o && o.partOf.isSome then 2 else 0)   -- W1b: a regeneration shield used and a component moved each decrease it
 def M (l : List GO) : Nat := (l.map m).sum
 def mo : Option GO → Nat | none => 0 | some o => m o
 
@@ -684,33 +754,95 @@ def μ (g : Game) : Nat := M g.objs + (g.pls.filter fun p => !p.lost).length
 
 theorem w_pos (p : Perm) : 1 ≤ w p := by unfold w; omega
 
+theorem pdest_spec (V : G) (o : GO) (z : Zone) (h : pdest V o = some z) :
+    z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside ∧ o.partOf.isSome = true ∧ o.zone = .phased := by
+  unfold pdest at h
+  by_cases hz : o.zone = .phased
+  · rw [if_pos hz] at h
+    cases hc : o.partOf.bind V.partDest with
+    | none => rw [hc] at h; cases h
+    | some c =>
+      rw [hc] at h; simp only at h
+      by_cases hb : zdec c = .battlefield ∨ zdec c = .stack ∨ zdec c = .outside
+      · rw [if_pos hb] at h; cases h
+      · rw [if_neg hb] at h; cases h
+        simp only [not_or] at hb
+        refine ⟨hb.1, hb.2.1, hb.2.2, ?_, hz⟩
+        cases hp : o.partOf with
+        | none => rw [hp] at hc; cases hc
+        | some _ => rfl
+  · rw [if_neg hz] at h; cases h
+
+/-- W1b: the objects an SBA round touches -/
+def touch (V : G) (o : GO) : Bool := (onBf o && (dies V o.p || chg V o.p)) || ceases o || partGo V o
+
+theorem w_regen (p : Perm) : w { p with damage := 0, dt := false, tapped := true } = w p := by simp [w]
+
 theorem act_le (V : G) (o : GO) : mo (act V o) ≤ m o := by
-  unfold act; by_cases hb : onBf o = true
-  · rw [if_pos hb]; split
-    · have := w_pos o.p; have hz : o.zone = .battlefield := by simpa [onBf] using hb
-      simp [mo, m, onBf, ceases, hz]; split <;> omega
-    · have := w_fix V o.p; have hz : o.zone = .battlefield := by simpa [onBf] using hb
-      simp [mo, m, onBf, ceases, hz]; omega
-  · rw [if_neg hb]; split
-    · simp [mo]
-    · simp [mo]
+  unfold act
+  by_cases hb : onBf o = true
+  · have hz : o.zone = .battlefield := by simpa [onBf] using hb
+    rw [if_pos hb]
+    by_cases hd : dies V o.p = true
+    · rw [if_pos hd]
+      by_cases hr : regenSBA V o = true
+      · rw [if_pos hr]
+        have := List.length_erase_le (l := o.rgn) (a := V.turn)
+        simp only [mo, m, onBf, ceases, hz, w_regen]; simp; omega
+      · rw [if_neg hr]; have := w_pos o.p
+        simp only [mo, m, onBf]; simp [ceases, hz]; split <;> omega
+    · rw [if_neg hd]; have := w_fix V o.p
+      simp only [mo, m, onBf]; simp [ceases, hz]; omega
+  · rw [if_neg hb]
+    by_cases hc : ceases o = true
+    · rw [if_pos hc]; simp [mo]
+    · rw [if_neg hc]
+      cases hp : pdest V o with
+      | none => simp [mo]
+      | some z =>
+        obtain ⟨hz, -, -, hs, -⟩ := pdest_spec V o z hp
+        have hb' : o.zone ≠ .battlefield := by simpa [onBf] using hb
+        have hc1 : ∀ x : GO, (if ceases x = true then 1 else 0) ≤ 1 := fun x => by split <;> omega
+        have := hc1 { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn }
+        simp only [mo, m, onBf] at this ⊢; simp [hz, hb', hs] at this ⊢; omega
 
 /-- strict decrease for every object that an SBA touches. -/
-theorem act_lt (V : G) (o : GO)
-    (h : (onBf o && (dies V o.p || chg V o.p)) || ceases o = true) : mo (act V o) < m o := by
-  unfold act; by_cases hb : onBf o = true
-  · rw [if_pos hb]
-    have hc : ceases o = false := by simp [onBf] at hb; simp [ceases, hb]
-    have hw := w_pos o.p
-    split
-    · rename_i hd; simp only [mo, m]; simp [onBf] at hb ⊢; simp [hb, ceases]; split <;> omega
-    · rename_i hd
-      have hch : chg V o.p = true := by simp_all
+theorem act_lt (V : G) (o : GO) (h : touch V o = true) : mo (act V o) < m o := by
+  unfold act
+  by_cases hb : onBf o = true
+  · have hz : o.zone = .battlefield := by simpa [onBf] using hb
+    have hc : ceases o = false := by simp [ceases, hz]
+    have hpg : partGo V o = false := by simp [partGo, hb]
+    rw [if_pos hb]
+    by_cases hd : dies V o.p = true
+    · rw [if_pos hd]
+      by_cases hr : regenSBA V o = true
+      · rw [if_pos hr]
+        have hm : V.turn ∈ o.rgn := by
+          simp only [regenSBA, Bool.and_eq_true] at hr; exact List.elem_iff.mp hr.1
+        have := List.length_erase_of_mem hm
+        have hpos : 0 < o.rgn.length := List.length_pos_of_mem hm
+        simp only [mo, m, onBf, ceases, hz, w_regen]; simp; omega
+      · rw [if_neg hr]; have := w_pos o.p
+        simp only [mo, m, onBf]; simp [ceases, hz]; split <;> omega
+    · rw [if_neg hd]
+      have hch : chg V o.p = true := by simp [touch, hb, hd, hc, hpg] at h; exact h
       have := w_fix_lt V o.p hch
-      simp only [mo, m]; simp [onBf] at hb ⊢; simp [hb, ceases]; omega
+      simp only [mo, m, onBf]; simp [ceases, hz]; omega
   · rw [if_neg hb]
-    have hc : ceases o = true := by simp_all
-    rw [if_pos hc]; simp [mo, m, hc]
+    by_cases hc : ceases o = true
+    · rw [if_pos hc]; simp only [mo, m, hc, if_true]; omega
+    · rw [if_neg hc]
+      have hg : partGo V o = true := by simp [touch, hb, hc] at h; exact h
+      have hb2 : onBf o = false := by simpa using hb
+      cases hp : pdest V o with
+      | none => simp [partGo, hp] at hg
+      | some z =>
+        obtain ⟨hz, -, -, hs, -⟩ := pdest_spec V o z hp
+        have hb' : o.zone ≠ .battlefield := by simpa [onBf] using hb
+        have hc1 : ∀ x : GO, (if ceases x = true then 1 else 0) ≤ 1 := fun x => by split <;> omega
+        have := hc1 { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn }
+        simp only [mo, m, onBf] at this ⊢; simp [hz, hb', hs] at this ⊢; omega
 
 theorem M_le (V : G) : ∀ l : List GO, M (l.filterMap (act V)) ≤ M l
   | [] => by simp [M]
@@ -721,21 +853,19 @@ theorem M_le (V : G) : ∀ l : List GO, M (l.filterMap (act V)) ≤ M l
     | none => simp [ha, mo] at h1; simp [M] at *; omega
     | some o' => simp [ha, mo] at h1; simp [M] at *; omega
 
-theorem M_lt (V : G) : ∀ l : List GO,
-    l.any (fun o => (onBf o && (dies V o.p || chg V o.p)) || ceases o) = true →
-    M (l.filterMap (act V)) < M l
+theorem M_lt (V : G) : ∀ l : List GO, l.any (touch V) = true → M (l.filterMap (act V)) < M l
   | [], h => by simp at h
   | o :: os, h => by
     have h1 := act_le V o; have h2 := M_le V os
     simp only [List.filterMap_cons]
-    by_cases ho : ((onBf o && (dies V o.p || chg V o.p)) || ceases o) = true
+    by_cases ho : touch V o = true
     · have := act_lt V o ho
       cases ha : act V o with
       | none => simp [ha, mo] at this; simp [M] at *; omega
       | some o' => simp [ha, mo] at this; simp [M] at *; omega
-    · have h' : os.any (fun o => (onBf o && (dies V o.p || chg V o.p)) || ceases o) = true := by
+    · have h' : os.any (touch V) = true := by
         simp only [List.any_cons, Bool.or_eq_true] at h; rcases h with h | h
-        · exact absurd (by simp only [Bool.or_eq_true]; exact h) ho
+        · exact absurd h ho
         · exact h
       have := M_lt V os h'
       cases ha : act V o with
@@ -781,16 +911,18 @@ theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
   have m1 := M_le (bfView g) g.objs
   unfold applies SB.applies at h
   simp only [Bool.or_eq_true] at h
-  rcases h with ((hp | hd) | hc) | hz
+  rcases h with (((hp | hd) | hc) | hz) | hq
   · have := markPls_live_lt g hp; omega
   · obtain ⟨q, hq, hdq⟩ := List.any_eq_true.mp hd
     simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
-    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [hob, hdq]⟩); omega
+    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hdq]⟩); omega
   · obtain ⟨q, hq, hcq⟩ := List.any_eq_true.mp hc
     simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
-    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [hob, hcq]⟩); omega
+    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hcq]⟩); omega
   · obtain ⟨o, ho, hco⟩ := List.any_eq_true.mp hz
-    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [hco]⟩); omega
+    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hco]⟩); omega
+  · obtain ⟨o, ho, hqo⟩ := List.any_eq_true.mp hq
+    have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hqo]⟩); omega
 
 def sys : SBASys Game where
   sba := step
@@ -805,9 +937,9 @@ theorem settled (g : Game) :
     (sbaFix sys g).objs.all (fun o => !ceases o) = true ∧ SB.applies (bfView (sbaFix sys g)) = false := by
   have := sbaFix_done sys g
   simp only [sys, applies, Bool.or_eq_false_iff] at this
-  refine ⟨?_, this.1⟩
+  refine ⟨?_, this.1.1⟩
   simp only [List.all_eq_true, Bool.not_eq_true']
-  intro o ho; simpa using List.any_eq_false.mp this.2 o ho
+  intro o ho; simpa using List.any_eq_false.mp this.1.2 o ho
 
 /-- the fresh counter only grows. -/
 theorem run_mono (V : G) : ∀ (f : Nat) (l : List GO), f ≤ (run V f l).2.2

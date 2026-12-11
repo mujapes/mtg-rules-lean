@@ -22,8 +22,12 @@ def Valid₁ (g : Game) : Prop := ∀ o ∈ g.objs, o.p.id < g.fresh
 theorem act_id (V : G) (o o' : GO) (h : Gm.act V o = some o') : o'.p.id = o.p.id := by
   unfold Gm.act at h
   split at h
-  · split at h <;> (cases h; simp [fixP, annihilate]; try split <;> rfl)
-  · split at h <;> cases h; rfl
+  · split at h
+    · split at h <;> (cases h; simp)
+    · cases h; simp [fixP, annihilate]; try split <;> rfl
+  · split at h
+    · cases h
+    · split at h <;> cases h <;> simp
 
 theorem run_bound (V : G) : ∀ (f : Nat) (l : List GO), (∀ o ∈ l, o.p.id < f) →
     ∀ o ∈ (run V f l).1, o.p.id < (run V f l).2.2

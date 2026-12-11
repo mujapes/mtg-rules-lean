@@ -16,9 +16,9 @@ open CR CR.Gm
 
 /-- THEOREM (400.3): a permanent that dies by SBA is afterwards controlled by its owner,
 so it is in its owner's graveyard (or wherever a replacement sent it) -/
-theorem sba_death_owner (V : SB.G) (o o' : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
+theorem sba_death_owner (V : SB.G) (o o' : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : o.rgn = [])
     (h : Gm.act V o = some o') : o'.p.ctrl = o.owner ∧ o'.owner = o.owner := by
-  simp [Gm.act, hb, hd] at h; subst h; exact ⟨rfl, rfl⟩
+  simp [Gm.act, hb, hd, regenSBA, hrg] at h; subst h; exact ⟨rfl, rfl⟩
 
 /-- THEOREM (400.3): a move to a non-battlefield, non-stack zone hands the object back to its owner -/
 theorem moveTo_owner (g : Game) (o : GO) (z : Zone) (hz : z ≠ .battlefield) (hs : z ≠ .stack) :

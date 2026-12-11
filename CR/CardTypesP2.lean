@@ -189,11 +189,15 @@ theorem new_drawG (ap : Nat) (g : Game) (hv : Valid12 g) (y : GO) (hy : y ∈ (d
 theorem new_act (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') (hz : o'.zone ≠ o.zone) : NewObj o'.p := by
   unfold Gm.act at h; split at h
   · split at h
-    · cases h; exact reborn_new _
+    · split at h
+      · cases h; exact absurd rfl hz
+      · cases h; exact reborn_new _
     · cases h; exact absurd rfl hz
   · split at h
     · cases h
-    · cases h; exact absurd rfl hz
+    · split at h
+      · cases h; exact reborn_new _
+      · cases h; exact absurd rfl hz
 
 /-- THEOREM (400.7, all moves of the loop): whatever moved, the object it became — numbered by the
 game's fresh counter — has no damage, no counters, no designations (GAPS 134), is untapped (a land

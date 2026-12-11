@@ -16,7 +16,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 theorem nodies (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, SB.dies (bfView g) o = false := by
   intro o ho
   simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
-  simpa using h.1.1.2 o ho
+  simpa using h.1.1.1.2 o ho
 
 /-- 704.5g/h: on a settled board a creature without indestructible has less damage than toughness
 and no deathtouch damage -/

@@ -58,7 +58,7 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
   intro o ho ha
   have hd : SB.dies (bfView g) o = false := by
     simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
-    simpa using h.1.1.2 o ho
+    simpa using h.1.1.1.2 o ho
   unfold SB.dies at hd
   simp only [Bool.or_eq_false_iff, ha, Bool.true_and] at hd
   have hm := hd.2
@@ -84,7 +84,7 @@ theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView 
   intro o ho hc
   have hd : SB.dies (bfView g) o = false := by
     simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
-    simpa using h.1.1.2 o ho
+    simpa using h.1.1.1.2 o ho
   unfold SB.dies at hd
   simp only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, hc] at hd
   rcases hd.1.1.1.1.1.1 with h1 | h1
@@ -99,7 +99,7 @@ theorem check_settled (R : Rules) (n active : Nat) (c : CS) :
 theorem settled_parts (g : Game) (h : Gm.applies g = false) :
     (∀ p ∈ (bfView g).pls, SB.loses p = false) ∧ (∀ o ∈ (bfView g).bf, SB.chg (bfView g) o = false) := by
   simp only [Gm.applies, SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
-  exact ⟨fun p hp => by simpa using h.1.1.1 p hp, fun o ho => by simpa using h.1.2 o ho⟩
+  exact ⟨fun p hp => by simpa using h.1.1.1.1 p hp, fun o ho => by simpa using h.1.1.2 o ho⟩
 
 /-- 704.5a/b/c: on a settled board every player still in the game has life > 0, did not draw
 from an empty library, and has fewer than 10 poison counters -/

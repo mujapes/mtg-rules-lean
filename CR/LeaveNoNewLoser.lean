@@ -100,7 +100,7 @@ private theorem purgeAll_team (s : WG) : (purgeAll s).g.team = s.g.team ∧ (pur
 theorem noLoser_of_settled (g : Game) (h : Gm.applies g = false) : NoLoser g := by
   intro p hp
   simp only [Gm.applies, Bool.or_eq_false_iff] at h
-  have := h.1
+  have := h.1.1
   simp only [SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at this
   have h1 := this.1.1 p (by simpa [bfView] using hp)
   simpa using h1

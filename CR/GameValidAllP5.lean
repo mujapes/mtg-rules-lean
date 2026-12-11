@@ -247,7 +247,7 @@ or spell is outside the stack/battlefield (they have ceased to exist) -/
 theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.objs, ceases o = false := by
   intro o ho
   simp only [Gm.applies, Bool.or_eq_false_iff, List.any_eq_false] at h
-  simpa using h.2 o ho
+  simpa using h.1.2 o ho
 
 
 /-- THEOREM (601.2b/c, 601.5): an illegal announcement (no such mode, X without {X}, wrong

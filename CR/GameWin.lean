@@ -274,12 +274,12 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard) (hfd : s.g.down.any (·.1 == o.p.id) = false)
-    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) :
+    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by
-  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hfd
+  obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hfd hrg
   have happ : applies s.g = true := by
     unfold applies SB.applies; simp only [Bool.or_eq_true]
-    refine Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩)))
+    refine Or.inl (Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩))))
     simp only [bfView, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
   unfold wstep; rw [if_pos happ]; simp only
   refine List.mem_append_right _ (List.mem_filter.mpr ⟨TrigMulti.more_keeps _ _ _ (TrigMulti.onceT_keeps _ _ _ _ ?_ (.inl h1)), by simpa using hif⟩)

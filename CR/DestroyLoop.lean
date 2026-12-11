@@ -74,27 +74,27 @@ theorem sacrifice_moves (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
 
 /-- 122.1h on state-based deaths: a dying permanent with a finality counter whose death is not
 replaced elsewhere goes to exile -/
-theorem sba_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
+theorem sba_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : o.rgn = [])
     (hg : deathZ o.dz = .graveyard) (hn : o.p.ctrs.contains SB.CK.finality = true) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := by
-  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp [Gm.act, hb, hd, regenSBA, hrg], ?_⟩
   have hn' : SB.CK.finality ∈ o.p.ctrs := by simpa using hn
   simp [dieZ, hg, hn']
 
 /-- without a finality counter an SBA death goes where it went before (graveyard or replacement) -/
-theorem sba_no_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
+theorem sba_no_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : o.rgn = [])
     (hn : o.p.ctrs.contains SB.CK.finality = false) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = deathZ o.dz := by
-  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp [Gm.act, hb, hd, regenSBA, hrg], ?_⟩
   have hn' : SB.CK.finality ∉ o.p.ctrs := by simpa using hn
   simp [dieZ, hn']
 
 /-- 614.6 then 122.1h (OWN CALL): a death already replaced to exile/hand/library keeps that
 destination; finality only redirects a death that would reach the graveyard -/
-theorem sba_replaced_kept (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
+theorem sba_replaced_kept (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : o.rgn = [])
     (hg : deathZ o.dz ≠ .graveyard) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = deathZ o.dz := by
-  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp [Gm.act, hb, hd, regenSBA, hrg], ?_⟩
   simp [dieZ, hg]
 
 end CR.DestroyLoop

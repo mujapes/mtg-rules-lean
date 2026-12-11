@@ -93,12 +93,13 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard)   -- not replaced (614.6): a replaced death is no dies event
-    (hfd : g.down.any (·.1 == o.p.id) = false) :   -- 708.2a: face up
+    (hfd : g.down.any (·.1 == o.p.id) = false)   -- 708.2a: face up
+    (hrg : o.rgn = []) :   -- W1b: no regeneration shield (701.19a would replace the death)
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
   have hz : o.zone = .battlefield := by simpa [onBf] using hb
-  have ha : act (bfView g) o = some { o with zone := .graveyard, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
-    simp [act, hb, hd, hdz]
+  have ha : act (bfView g) o = some { o with zone := .graveyard, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
+    simp [act, hb, hd, hdz, regenSBA, hrg]
   obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
   rw [hz] at hn
   refine ⟨n, hn, ?_⟩

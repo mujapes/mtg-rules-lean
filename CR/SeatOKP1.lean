@@ -215,11 +215,15 @@ theorem act_D (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') : D o o' := by
   unfold Gm.act at h
   split at h
   · split at h
-    · cases h; exact ⟨rfl, Or.inr (by simp)⟩
+    · split at h
+      · cases h; exact ⟨rfl, Or.inl rfl⟩
+      · cases h; exact ⟨rfl, Or.inr (by simp)⟩
     · cases h; exact ⟨rfl, Or.inl (fixP_ctrl V o.p)⟩
   · split at h
     · cases h
-    · cases h; exact D_refl o
+    · split at h
+      · cases h; exact ⟨rfl, Or.inr (by simp)⟩
+      · cases h; exact D_refl o
 
 theorem run_desc (V : SB.G) : ∀ (f : Nat) (l : List GO), ∀ o' ∈ (run V f l).1, ∃ o ∈ l, D o o'
   | _, [], o', h => by simp [run] at h

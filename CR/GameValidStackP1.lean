@@ -96,7 +96,7 @@ theorem run_keeps_stack (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈
     simp only [run]
     rcases List.mem_cons.mp h with rfl | h
     · have ha : Gm.act V o = some o := by
-        simp [Gm.act, onBf, hz, ceases, ht]
+        simp [Gm.act, onBf, hz, ceases, ht, pdest]
       rw [ha]; simp
     · have ih := run_keeps_stack V f xs o h hz ht
       have ih' := run_keeps_stack V (f+1) xs o h hz ht

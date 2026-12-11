@@ -403,3 +403,23 @@ Existing theorems that needed a new hypothesis (no regeneration shields in the g
 destroy_moves/destroy_finality, ExileInstead.destroy_exiled/shield_first/finality_after/replZ_destroy; restated with the
 write-back: DmgLoop.rd_prevented, ReplaceNull.nonnull_same. LKI (H3) is kept and read by srcOf, but no W1 row credits it:
 effect damage (EffI.prims) applies no source keyword results, so 702.2e/15c/80b/90d need that piece first (W6).
+
+## W1b (2026-12-11): second combined hub pass + leaves
+Built in one rebuild: B1 GO.partOf (components of melded/merged permanents in zone .phased; the SBA
+round moves each to the zone its permanent went to, SB.G.partDest read from the permanent's zone
+event); B3 regeneration in the SBA round (SB.G.turn, Gm.regenSBA, measure Gm.m counts shields and
+pending components); B6 Qual.hits code 0 with q/8 >= 1 = Qual.x (no existing code re-encoded).
+Leaves CovW1b_K06/K08/K10/K11/K14/K25/K27. Ledger 1066 -> 1129. Full trusted gate ok (816 targets, 481 s), audit 0.
+Not built, with the obstacle hit:
+- B2 effect damage keywords: EffI.run .prims folds GameEff.prim; switching to DmgLoop.primD needs a
+  primD version of 37 prim_X/runPrims_X invariant lemmas in 19 modules.
+- B4 ETB replacement ordering: entry hooks are fixed functions in entO/entS (15 modules unfold entO;
+  entO_ctrl/id/attached feed Seats/Ctl/Valid); a control-changing 616.1b replacement needs a hypothesis
+  in each.
+- B5 protector: CS.prot is combat state (CardTypesP3 states apply0 .protect = identity on the game);
+  an SBA reassignment has no weight in Gm.m/SB.w.
+- B1 limits: mutate resolution (finishSpell ent hook frame EntOnly forbids moving the spell into the
+  component zone); components move one SBA round after the permanent (713.8a-e, 731.3a-e same-event
+  rules open); token status of a merged permanent (EffI.gen Kept fixes token).
+- K07 52 rows not folded: P/T is GameLayers.refresh over WG.pt (7b only); 7c/dependency/CDA need a
+  layer store read by WG.pt and an Layers.order dependency relation.
