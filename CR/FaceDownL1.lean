@@ -43,6 +43,6 @@ theorem ptFD_l1 (base : Nat → Int × Int) (g : Game) (o : GO) (prof) (hf : g.o
     ptFD g o = match lastSet g o.p.id with
       | some v => (v.1.toNat, v.2)
       | none => ((ptB base g o.p.id).1.toNat, (ptB base g o.p.id).2) := by
-  rw [ptB_fd base g o prof hf hd]; unfold ptFD; rw [hd]
+  rw [ptB_fd base g o prof hf hd]; unfold ptFD; rw [hd]; rfl
 
 end CR.FaceDownL1
