@@ -63,18 +63,28 @@ theorem grp_indep (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (l : List
     grp dep c l = l.foldl (fun c e => e.f c) c := by
   unfold grp; rw [sched_indep dep _ c l h]; exact sched_sorted c _ l (Nat.le_refl _) hs
 
+theorem mem_zw {β : Type} (f : Nat → Row α → β) : ∀ (ks : List Nat) (rs : List (Row α)) (e : β),
+    e ∈ List.zipWith f ks rs → ∃ k, ∃ r ∈ rs, e = f k r
+  | [], _, _, h => by simp at h
+  | _ :: _, [], _, h => by simp at h
+  | k :: ks, r :: rs, e, h => by
+    rw [List.zipWith_cons_cons, List.mem_cons] at h
+    rcases h with h | h
+    · exact ⟨k, r, List.mem_cons_self .., h⟩
+    · obtain ⟨k', r', hr', he⟩ := mem_zw f ks rs e h
+      exact ⟨k', r', List.mem_cons_of_mem _ hr', he⟩
+
 theorem mem_ces (rs : List (Row α)) (e : CEff (M α)) (h : e ∈ ces rs) : ∃ k, ∃ r ∈ rs, e = Row.ce k r := by
   unfold ces at h
-  obtain ⟨k, _, r, hr, he⟩ := List.of_mem_zipWith h
-  exact ⟨k, r, hr, he⟩
+  exact mem_zw _ _ _ e h
 
 /-- THE PASS LEMMA (613.1 + 613.3 + 613.7 + 613.8): own effects and store rows of one layer, no CDA row,
 no row whose reach any effect changes: the general pass = every effect folded in 613.7 order -/
 theorem pass_indep (ids : List Nat) (base : M α) (i : Nat) (pre : List (CEff α)) (rs : List (Row α)) (L : Layer)
     (hL : ∀ e ∈ pre, e.layer = L) (hR : ∀ r ∈ rs, r.layer = L) (hc : ∀ r ∈ rs, r.cda = false)
     (hd : ∀ m e o, depR ids rs m e o = false) :
-    pass ids base i pre rs = (order (pre.map (lift i) ++ ces rs)).foldl (fun c e => e.f c) base := by
-  unfold pass
+    LayerMap.pass ids base i pre rs = (order (pre.map (lift i) ++ ces rs)).foldl (fun c e => e.f c) base := by
+  unfold LayerMap.pass
   have hlay : ∀ e ∈ order (pre.map (lift i) ++ ces rs), e.layer = L := by
     intro e he
     rw [order, List.mem_mergeSort, List.mem_append] at he
