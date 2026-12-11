@@ -124,6 +124,7 @@ CR/Cov701a
 CR/Cov702a
 CR/CovB2_Range
 CR/CovCombat
+CR/CovLayerCtl
 CR/CovLayerMap
 CR/CovR113
 CR/CovR114

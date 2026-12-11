@@ -107,7 +107,7 @@ theorem while_ends (g : Game) (o : GO) (pre : List (Nat × Nat × DDur)) (pl : N
   have : g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) =
       pre.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) := by
     rw [hc]; simp [List.filter_append, DDur.on, hf]
-  rw [ctlLive_old g o hs, ctlLive_old _ o hs]; unfold ctlOld; rw [this]; rfl
+  rw [ctlLive_old g o hs, ctlLive_old { g with ctleffs := pre } o hs]; unfold ctlOld; rw [this]; rfl
 
 /-- 613.1b: the layer-2 sync writes the live controller into every permanent -/
 theorem ctlO_ctrl (g : Game) (o : GO) (h : o.zone = .battlefield) : (ctlO g o).p.ctrl = ctlLive g o := by

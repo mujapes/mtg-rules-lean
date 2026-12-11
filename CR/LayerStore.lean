@@ -76,7 +76,11 @@ effects of the current game -/
 def ptStore (base : Nat → Int × Int) (sab : Nat → List Sab) : Game → GO → Nat × Int :=
   fun g o => ptD base sab (dsAll g) g o
 
-theorem dsAll_setPT (q) (g : Game) : dsAll (Gm.setPT q g) = dsAll g := rfl
+theorem lsOnBf_setPT (q) (g : Game) : lsOnBf (Gm.setPT q g) = lsOnBf g := by
+  funext i; simp only [lsOnBf, Gm.setPT, List.any_map]; rfl
+
+theorem dsAll_setPT (q) (g : Game) : dsAll (Gm.setPT q g) = dsAll g := by
+  simp only [dsAll, dsOf, lsOnBf_setPT]; rfl
 
 theorem ptStore_dep (base sab) (q) (g : Game) (o : GO) :
     ptStore base sab (Gm.setPT q g) (Gm.upd q g o) = ptStore base sab g o := by
