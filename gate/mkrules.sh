@@ -5,7 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : > gate.mk; : > imported.tmp; : > all.tmp
-find CR -name '*.lean' | LC_ALL=C sort | while read -r f; do
+# gate/modules.txt = the modules registered in the source repo's Makefile.cr (unregistered drafts such
+# as CR/sim are not gated there either); without it every CR/**/*.lean
+if [ -f gate/modules.txt ]; then src() { sed 's/$/.lean/' gate/modules.txt; }; else src() { find CR -name '*.lean' | LC_ALL=C sort; }; fi
+src | while read -r f; do
+  [ -f "$f" ] || { echo "listed but missing: $f" >&2; continue; }
   m=${f%.lean}
   echo "$m" >> all.tmp
   deps=""
