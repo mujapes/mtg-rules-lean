@@ -92,9 +92,9 @@ theorem kwP6_down (g : Game) (o : GO) (hd : downNow g o.p.id = true) (h : kwPEff
     kwP6 g o = downKwp g o.p.id := by
   rw [kwP6_eq _ _ hP]; simp [kwpBase, hd, h, chars_nil]
 
-/-- 708.8: once face up again (no layer-6 effects), the printed parameters are back -/
+/-- 708.8: once face up again (no layer-6 effects), the printed parameters (as layer 1 leaves them: l1, no face-down step) are back -/
 theorem kwP6_up (g : Game) (o : GO) (h : kwPEffsOf (turnUp g o.p.id) o = []) (hP : lsAllP (turnUp g o.p.id) = []) :
-    kwP6 (turnUp g o.p.id) o = o.p.kwp := by
+    kwP6 (turnUp g o.p.id) o = (l1 (turnUp g o.p.id) o.p).kwp := by
   have hu : downNow (turnUp g o.p.id) o.p.id = false := by
     simp [downNow, turnUp]
   rw [kwP6_eq _ _ hP]; simp [kwpBase, hu, h, chars_nil]

@@ -32,20 +32,20 @@ theorem colorC_book (t st bits eot) (g : Game) :
 /-- THEOREM (613.1e, 613.7): the latest "becomes [colours]" effect on s decides its colour -/
 theorem becomes_latest (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) (hs : lsAll g 5 .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s = bits := by
-  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s hs]; simp [colOld, List.foldl_append]
+  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s hs]; simp [colOld, List.foldl_append, l1_ceffs, l1_id]
 
 /-- THEOREM (613.1e): "is also [colour]" keeps every colour it had and adds the new ones -/
 theorem also_adds (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool) (hs : lsAll g 5 .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(s.id, false, bits, eot)] } s = colNow g s ||| bits := by
-  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, bits, eot)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append]
+  rw [colNow_old { g with ceffs := g.ceffs ++ [(s.id, false, bits, eot)] } s hs, colNow_old g s hs]; simp [colOld, List.foldl_append, l1_ceffs, l1_id]
 
 /-- effects on other objects never change s's colour -/
 theorem other_keeps (g : Game) (s : SB.Perm) (t st bits eot) (h : t ≠ s.id) (hs : lsAll g 5 .color = []) :
     colNow { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] } s = colNow g s := by
   rw [colNow_pre { g with ceffs := g.ceffs ++ [(t, st, bits, eot)] } s hs, colNow_pre g s hs]; congr 1; simp [colEffs, List.filter_append, h]
 
-/-- no colour effects: the printed (or copied) colour -/
-theorem colNow_base (g : Game) (s : SB.Perm) (h : g.ceffs = []) (hs : lsAll g 5 .color = []) : colNow g s = s.color := by
+/-- no colour effects: the layer-1 colour (printed, or copied, or none when face down: l1) -/
+theorem colNow_base (g : Game) (s : SB.Perm) (h : g.ceffs = []) (hs : lsAll g 5 .color = []) : colNow g s = (l1 g s).color := by
   rw [colNow_old g s hs]; simp [colOld, h]
 
 /-- 202.2: a mana symbol's colour is part of the printed colour -/

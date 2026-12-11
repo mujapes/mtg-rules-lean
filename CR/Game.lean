@@ -503,6 +503,10 @@ theorem l1_id (g : Game) (s : Perm) : (l1 g s).id = s.id := by unfold l1; split 
 
 /-- BRIDGE: an object with no rank-1 row on it and not face down: layer 1 is its record -/
 theorem l1_plain (g : Game) (s : Perm) (h : l1Hit g s.id = false) : l1 g s = s := by simp [l1, h]
+/-- layer 1 does not read the effect lists of layers 2-7 -/
+theorem l1_ceffs (g : Game) (c) (s : Perm) : l1 { g with ceffs := c } s = l1 g s := rfl
+theorem l1_kweffs (g : Game) (c) (s : Perm) : l1 { g with kweffs := c } s = l1 g s := rfl
+
 
 theorem l1_nil (g : Game) (s : Perm) (hk : lsAllK g = []) (hd : g.down = []) : l1 g s = s :=
   l1_plain g s (by simp [l1Hit, hk, hd])
