@@ -269,7 +269,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ (fun g => hwl g _)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc hk⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by rw [wardCosts_post]; exact hk)⟩
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.drop_left]; exact he
 
