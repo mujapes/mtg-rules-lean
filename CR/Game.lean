@@ -307,12 +307,173 @@ def ctlIn (g : Game) (pl : Nat) : Bool := g.objs.any (fun x => x.owner == pl)
 /-- base controller: who put it onto the battlefield (110.2), before control effects -/
 def baseCtl (o : GO) : Nat := o.p.bctl.getD o.p.ctrl
 
-/-- 613.1b + 613.7: o's controller = the newest control effect on o that still runs (and names a
-player in the game), else its base controller -/
-def ctlLive (g : Game) (o : GO) : Nat :=
+/-! ## THE LAYER STORE (613, tag 69 of the extension store; kernel/notes/ext-tags.md)
+Rows `[object or player id, rank, mode, value, timestamp, end]`: rank 5 colour bits (layer 5), 6 keyword bits
+(layer 6), 11 player protection quality (613.10 player stage); mode 0 sets, 1 adds, 2 removes; end -1 = no stated
+end, otherwise the Game.cleanups value at creation (until end of turn, 514.2). The loop's readers (colNow, kw6,
+kwP6, protPl) apply them with the general pass `LayerPass.charPass` / `LayerPass.grp` -/
+def lsTag : Nat := 69
+
+def lsLive (g : Game) (st : Int) : Bool := decide (st < 0) || decide (st = (g.cleanups : Int))
+
+def lsBits (md : Int) (v : Nat) : Nat → Nat :=
+  if md = 0 then fun _ => v else if md = 1 then (· ||| v) else fun c => c ^^^ (c &&& v)
+
+/-- the live store rows of rank L.rank on object i, as layer-L effects with their timestamps -/
+def lsRows (g : Game) (i : Nat) (L : Layer) : List (CEff Nat) :=
+  (g.ext lsTag).filterMap fun row => match row with
+    | [obj, rk, md, v, ts, st] =>
+      if obj.toNat == i && rk == (L.rank : Int) && lsLive g st then some ⟨L, ts.toNat, 0, 0, lsBits md v.toNat⟩ else none
+    | _ => none
+
+/-- object i is on the battlefield now -/
+def lsOnBf (g : Game) (i : Nat) : Bool := g.objs.any fun x => x.p.id == i && x.zone == .battlefield
+
+/-- the ids the layer pass ranges over (613.8a(b) "what it applies to") -/
+def objIds (g : Game) : List Nat := g.objs.map (·.p.id)
+
+/-- the old layer-2 reader (newest running control effect in Game.ctleffs, else the base controller);
+`ctlLive` below IS this whenever the store has no rank-2 rows (`ctlLive_old`) -/
+def ctlOld (g : Game) (o : GO) : Nat :=
   match (g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1)).getLast? with
   | some e => e.2.1
   | none => if ctlIn g (baseCtl o) then baseCtl o else o.p.ctrl
+
+/-- layer 2 before any effect: the base controller (110.2) if still in the game -/
+def ctlBase (g : Game) (o : GO) : Nat := if ctlIn g (baseCtl o) then baseCtl o else o.p.ctrl
+
+/-- o's running Game.ctleffs records as layer-2 effects (list order = timestamp order; equal keys, so the
+stable sort keeps the list order) -/
+def ctlEffs (g : Game) (o : GO) : List (CEff Nat) :=
+  (g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1)).map
+    fun e => ⟨.control, 0, 0, 0, fun _ => e.2.1⟩
+
+/-- the store's rank-2 rows (layer 2, 613.1b): `[obj, 2, md, pl, ts, end, cda, src, need]`: obj gets
+controller pl (if pl is still in the game); obj < 0 = every battlefield object whose CURRENT controller is
+`need` (need < 0: every one; read during the pass, 613.8a(b)); cda / src as for lsRowN (604.2/604.3) -/
+def lsRowC (g : Game) : List Int → Option (LayerMap.Row Nat)
+  | obj :: r :: _md :: v :: ts :: st :: cda :: src :: need :: _ =>
+    if r == 2 && lsLive g st then
+      some ⟨.control, obj, ts.toNat, cda != 0, cda != 0 || lsOnBf g src.toNat, lsOnBf g,
+        fun c => decide (need < 0) || c == need.toNat, fun c => if ctlIn g v.toNat then v.toNat else c⟩
+    else none
+  | _ => none
+
+def lsAllC (g : Game) : List (LayerMap.Row Nat) := (g.ext lsTag).filterMap (lsRowC g)
+
+/-- 613.1b + 613.7 + 613.3 + 613.8: o's controller NOW = the general map pass over every object's
+controller: o's running control records (Game.ctleffs) lifted, plus the store's rank-2 rows, with
+CDA-first and dependency; other objects start from their old-reader controller -/
+def ctlLive (g : Game) (o : GO) : Nat :=
+  LayerMap.pass (objIds g) (fun j => if j == o.p.id then ctlBase g o else
+      match g.objs.find? (·.p.id == j) with | some x => ctlOld g x | none => 0)
+    o.p.id (ctlEffs g o) (lsAllC g) o.p.id
+
+theorem ctl_fold (l : List (Nat × Nat × DDur)) : ∀ c : Nat,
+    (l.map fun e => (⟨.control, 0, 0, 0, fun _ => e.2.1⟩ : CEff Nat)).foldl (fun c e => e.f c) c =
+      match l.getLast? with | some e => e.2.1 | none => c := by
+  induction l with
+  | nil => intro c; rfl
+  | cons a t ih =>
+    intro c; simp only [List.map_cons, List.foldl_cons]; rw [ih]
+    cases t with
+    | nil => rfl
+    | cons b u => simp [List.getLast?_cons]
+
+theorem ctl_order (l : List (Nat × Nat × DDur)) :
+    order (l.map fun e => (⟨.control, 0, 0, 0, fun _ => e.2.1⟩ : CEff Nat)) =
+      l.map fun e => (⟨.control, 0, 0, 0, fun _ => e.2.1⟩ : CEff Nat) := by
+  unfold order; apply List.mergeSort_of_pairwise
+  rw [List.pairwise_map]; apply List.pairwise_of_forall; intro a b; simp [before]
+
+/-- BRIDGE: with no rank-2 store rows, ctlLive is the old reader -/
+theorem ctlLive_old (g : Game) (o : GO) (h : lsAllC g = []) : ctlLive g o = ctlOld g o := by
+  unfold ctlLive; rw [h, LayerMap.pass_nil]
+  simp only [beq_self_eq_true, if_true, chars, ctlEffs, ctl_order, ctl_fold, ctlOld, ctlBase]
+
+/-- every value the layer-2 pass can produce is the base controller, o's stored controller, or a player
+in the game (ctlIn): every record and row sets a player in the game or changes nothing -/
+theorem ctlLive_cases (g : Game) (o : GO) (P : Nat → Prop) (hin : ∀ pl, ctlIn g pl = true → P pl)
+    (ho : P o.p.ctrl) (hx : ∀ x ∈ g.objs, P x.p.ctrl) (h0 : P 0) : P (ctlLive g o) := by
+  have hold : ∀ x : GO, P x.p.ctrl → P (ctlOld g x) := by
+    intro x hxc; unfold ctlOld; split
+    · rename_i e he
+      have := List.mem_of_getLast? he
+      simp only [List.mem_filter, Bool.and_eq_true] at this
+      exact hin _ this.2.2
+    · split
+      · exact hin _ (by assumption)
+      · exact hxc
+  unfold ctlLive
+  refine LayerMap.pass_inv P _ _ _ _ _ ?_ ?_ ?_ o.p.id
+  · intro j; split
+    · unfold ctlBase; split
+      · exact hin _ (by assumption)
+      · exact ho
+    · split
+      · rename_i x hf; exact hold x (hx x (List.mem_of_find?_eq_some hf))
+      · exact h0
+  · intro e he x _
+    unfold ctlEffs at he
+    obtain ⟨e0, h0', rfl⟩ := List.mem_map.1 he
+    simp only [List.mem_filter, Bool.and_eq_true] at h0'
+    exact hin _ h0'.2.2
+  · intro r hr x hxp
+    obtain ⟨row, _, hrow⟩ := List.mem_filterMap.1 hr
+    unfold lsRowC at hrow; split at hrow
+    · split at hrow
+      · cases hrow; show P (if ctlIn g _ then _ else x); split
+        · exact hin _ (by assumption)
+        · exact hxp
+      · cases hrow
+    · cases hrow
+
+
+/-! ## 613.2 layer 1 (copy) through the general pass -/
+
+/-- the store's rank-1 rows (613.2a, 707.2): `[obj, 1, md, src, ts, end, ...]`: obj becomes a copy of src:
+src's copiable values as they are now (its record, which already holds any copy effect written into it,
+707.2/613.2c) worn over obj's values by `wear` (non-copiable values stay obj's own, 613.2c) -/
+def lsRowK (g : Game) : List Int → Option (LayerMap.Row Perm)
+  | obj :: r :: _md :: src :: ts :: st :: _ =>
+    if r == 1 && lsLive g st then
+      match g.objs.find? (·.p.id == src.toNat) with
+      | some s => some ⟨.copy, obj, ts.toNat, false, true, fun _ => true, fun _ => true, fun c => wear s.p c⟩
+      | none => none
+    else none
+  | _ => none
+
+def lsAllK (g : Game) : List (LayerMap.Row Perm) := (g.ext lsTag).filterMap (lsRowK g)
+
+/-- the copy effect already written into o (GO.cvo = o's own values) as a layer-1 effect -/
+def cpPre (o : GO) : List (CEff Perm) := match o.cvo with
+  | some _ => [⟨.copy, 0, 0, 0, fun _ => o.p⟩]
+  | none => []
+
+/-- 613.2a-c: o's copiable values NOW: the general map pass over layer 1 from o's own values (GO.cvo, or
+p when not copying): the copy effect written into o, then the store's rank-1 copy rows in timestamp /
+dependency order -/
+def cpNow (g : Game) (o : GO) : Perm :=
+  LayerMap.pass (objIds g) (fun j => if j == o.p.id then o.cvo.getD o.p else
+      match g.objs.find? (·.p.id == j) with | some x => x.p | none => o.p)
+    o.p.id (cpPre o) (lsAllK g) o.p.id
+
+/-- BRIDGE: with no rank-1 store rows, layer 1 is the record written into the object (the old behaviour) -/
+theorem cpNow_old (g : Game) (o : GO) (h : lsAllK g = []) : cpNow g o = o.p := by
+  unfold cpNow; rw [h, LayerMap.pass_nil]
+  simp only [beq_self_eq_true, if_true]
+  unfold cpPre; cases o.cvo <;> simp [chars, order, List.mergeSort_singleton]
+
+/-- 613.2a + 613.7 (layer 1 on the pass): of two copy rows on o the NEWER one is applied last, on top of the
+older one's result (for a full copy, the newer source's copiable values decide) -/
+theorem cp_newer_wins (g : Game) (o : GO) (a b : LayerMap.Row Perm) (hrs : lsAllK g = [a, b])
+    (hn : o.cvo = none) (hl : a.layer = b.layer) (hca : a.cda = false) (hcb : b.cda = false)
+    (hts : a.ts < b.ts) (hia : a.tgt = (o.p.id : Int)) (hib : b.tgt = (o.p.id : Int))
+    (hal : a.alive = true) (hbl : b.alive = true) (s : Perm) (hf : ∀ c, b.f c = wear s c) :
+    cpNow g o = wear s (a.f o.p) := by
+  have hp : cpPre o = [] := by unfold cpPre; rw [hn]
+  unfold cpNow; rw [hp, hrs, LayerMap.ts_order _ _ _ a b hl hca hcb hts (by rw [hia]; omega) (by rw [hib]; omega)]
+  simp [LayerMap.Row.g, LayerMap.Row.hits, hia, hib, hal, hbl, hf, hn]
 
 /-- layer 2 written into a permanent (base remembered first) -/
 def ctlO (g : Game) (o : GO) : GO :=
@@ -340,30 +501,6 @@ def desEff (o : GO) : List (CEff Nat) :=
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
   (g.kweffs.filter (fun k => k.id == o.p.id && k.alive g)).map (·.e)
 
-/-! ## THE LAYER STORE (613, tag 69 of the extension store; kernel/notes/ext-tags.md)
-Rows `[object or player id, rank, mode, value, timestamp, end]`: rank 5 colour bits (layer 5), 6 keyword bits
-(layer 6), 11 player protection quality (613.10 player stage); mode 0 sets, 1 adds, 2 removes; end -1 = no stated
-end, otherwise the Game.cleanups value at creation (until end of turn, 514.2). The loop's readers (colNow, kw6,
-kwP6, protPl) apply them with the general pass `LayerPass.charPass` / `LayerPass.grp` -/
-def lsTag : Nat := 69
-
-def lsLive (g : Game) (st : Int) : Bool := decide (st < 0) || decide (st = (g.cleanups : Int))
-
-def lsBits (md : Int) (v : Nat) : Nat → Nat :=
-  if md = 0 then fun _ => v else if md = 1 then (· ||| v) else fun c => c ^^^ (c &&& v)
-
-/-- the live store rows of rank L.rank on object i, as layer-L effects with their timestamps -/
-def lsRows (g : Game) (i : Nat) (L : Layer) : List (CEff Nat) :=
-  (g.ext lsTag).filterMap fun row => match row with
-    | [obj, rk, md, v, ts, st] =>
-      if obj.toNat == i && rk == (L.rank : Int) && lsLive g st then some ⟨L, ts.toNat, 0, 0, lsBits md v.toNat⟩ else none
-    | _ => none
-
-/-- object i is on the battlefield now -/
-def lsOnBf (g : Game) (i : Nat) : Bool := g.objs.any fun x => x.p.id == i && x.zone == .battlefield
-
-/-- the ids the layer pass ranges over (613.8a(b) "what it applies to") -/
-def objIds (g : Game) : List Nat := g.objs.map (·.p.id)
 
 /-- STORE ROWS THROUGH THE GENERAL PASS (LayerMap): a rank-`rk` row of tag 69 as a map-pass row of layer L.
 `[obj, rk, md, v, ts, end]` (old form): object obj, from no CDA, always existing.

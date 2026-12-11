@@ -290,15 +290,8 @@ theorem ctlIn_seat {n : Nat} {g : Game} {pl : Nat} (h : Seats n g) (hi : ctlIn g
   simp only [ctlIn, List.any_eq_true, beq_iff_eq] at hi
   obtain ⟨x, hx, rfl⟩ := hi; exact (h x hx).1
 
-theorem ctlLive_seat {n : Nat} (g : Game) (o : GO) (h : Seats n g) (ho : o.p.ctrl < n) : ctlLive g o < n := by
-  unfold ctlLive; split
-  · rename_i e he
-    have := List.mem_of_getLast? he
-    simp only [List.mem_filter, Bool.and_eq_true] at this
-    exact ctlIn_seat h this.2.2
-  · split
-    · exact ctlIn_seat h (by assumption)
-    · exact ho
+theorem ctlLive_seat {n : Nat} (g : Game) (o : GO) (h : Seats n g) (ho : o.p.ctrl < n) : ctlLive g o < n :=
+  ctlLive_cases g o (· < n) (fun _ hi => ctlIn_seat h hi) ho (fun x hx => (h x hx).2) (Nat.lt_of_le_of_lt (Nat.zero_le _) ho)
 
 theorem setCtl_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (setCtl g) := by
   intro o ho; obtain ⟨x, hx, rfl⟩ := GameLeaveAll.mem_setCtl ho

@@ -61,32 +61,33 @@ theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true)
 
 theorem ctlL_last (g : Game) (o : GO) (pre post : List (Nat × Nat × DDur)) (pl : Nat) (d : DDur)
     (hc : g.ctleffs = pre ++ [(o.p.id, pl, d)] ++ post) (hd : DDur.on g d = true)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g pl = true) : ctlL g o = pl := by
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g pl = true) (hs : lsAllC g = []) : ctlL g o = pl := by
   have : post.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) = [] :=
     List.filter_eq_nil_iff.2 (fun e he => by simp [hp e he])
-  simp [ctlL, ctlLive, hc, List.filter_append, this, hd, hi]
+  rw [ctlL, ctlLive_old g o hs]; simp [ctlOld, hc, List.filter_append, this, hd, hi]
 
 /-- THEOREM (701.72a + 611.2a): in EVERY later state whose control records extend these with
 effects on other objects only (o keeps its id = it stayed on the battlefield, 400.7), o is
 controlled by the assimilator -/
 theorem assim_controls (typeOf borg src pl) (g g' : Game) (o : GO) (post : List (Nat × Nat × DDur))
     (hc : g'.ctleffs = ((assim typeOf borg src o.p.id pl).run g).ctleffs ++ post)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) (hl : liveP g pl = true) : ctlL g' o = pl := by
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) (hl : liveP g pl = true) (hs : lsAllC g' = []) : ctlL g' o = pl := by
   rw [(assim_records typeOf borg src o.p.id pl g hl).1] at hc
-  exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp hi
+  exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp hi hs
 
 /-- THEOREM (613.7 timestamps): a later control effect on o overrides assimilate (or any
 earlier one) while its duration runs -/
 theorem later_control_wins (g : Game) (o : GO) (pl : Nat) (d : DDur) (hd : DDur.on { g with ctleffs := g.ctleffs ++ [(o.p.id, pl, d)] } d = true)
-    (hi : ctlIn g pl = true) :
+    (hi : ctlIn g pl = true) (hs : lsAllC g = []) :
     ctlL { g with ctleffs := g.ctleffs ++ [(o.p.id, pl, d)] } o = pl :=
-  ctlL_last _ o g.ctleffs [] pl d (by simp) hd (by simp) hi
+  ctlL_last _ o g.ctleffs [] pl d (by simp) hd (by simp) hi hs
 
 /-- THEOREM (613.7 via the core effect): a later `EffI.control` on o, e.g. after assimilate,
 decides o's controller -/
-theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hl : liveP g pl = true) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true) :
+theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hl : liveP g pl = true) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true)
+    (hs : lsAllC ((EffI.control o.p.id pl).run g) = []) :
     ctlL ((EffI.control o.p.id pl).run g) o = pl :=
-  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run, hl]) rfl (by simp) hi
+  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run, hl]) rfl (by simp) hi hs
 
 /-- cleanup (514.2) ends only "until end of turn" control effects; duration game stays -/
 theorem cleanup_ctl (g : Game) : (cleanupG g).ctleffs = g.ctleffs.filter (fun c => !c.2.2.isEot) := rfl
@@ -101,12 +102,12 @@ theorem cleanup_ends_eot (g : Game) (e) (h : e ∈ (cleanupG g).ctleffs) : e.2.2
 
 /-- 611.2b: a "for as long as" control effect whose condition fails is ignored by layer 2 -/
 theorem while_ends (g : Game) (o : GO) (pre : List (Nat × Nat × DDur)) (pl : Nat) (c : List GO → List Pl → Bool)
-    (hc : g.ctleffs = pre ++ [(o.p.id, pl, .while c)]) (hf : c (liveObjs g) g.pls = false) :
+    (hc : g.ctleffs = pre ++ [(o.p.id, pl, .while c)]) (hf : c (liveObjs g) g.pls = false) (hs : lsAllC g = []) :
     ctlLive g o = ctlLive { g with ctleffs := pre } o := by
   have : g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) =
       pre.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) := by
     rw [hc]; simp [List.filter_append, DDur.on, hf]
-  unfold ctlLive; rw [this]; rfl
+  rw [ctlLive_old g o hs, ctlLive_old { g with ctleffs := pre } o hs]; unfold ctlOld; rw [this]; rfl
 
 /-- 613.1b: the layer-2 sync writes the live controller into every permanent -/
 theorem ctlO_ctrl (g : Game) (o : GO) (h : o.zone = .battlefield) : (ctlO g o).p.ctrl = ctlLive g o := by
@@ -160,11 +161,12 @@ theorem cleanup_keeps_assim (typeOf borg t) (g : Game) (pre post : List _)
 /-- THEOREM: right after assimilate, both facts hold -/
 theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl = true)
     (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true)
-    (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = []) :
+    (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = [])
+    (hs : lsAllC ((assim typeOf borg src o.p.id pl).run g) = []) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
-  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl,
+  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl hs,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).1,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).2.1⟩
 

@@ -18,13 +18,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 timestamp at that moment: it is placed after every earlier control effect, and so it is the one
 that decides the object's controller right after -/
 theorem new_control_effect_latest (t pl : Nat) (g : Game) (o : GO) (ho : o.p.id = t) (hl : liveP g pl = true)
-    (hin : ctlIn ((EffI.control t pl).run g) pl = true) :
+    (hin : ctlIn ((EffI.control t pl).run g) pl = true) (hs : lsAllC ((EffI.control t pl).run g) = []) :
     ((EffI.control t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, .game)] ∧
     ctlLive ((EffI.control t pl).run g) o = pl := by
   have e : ((EffI.control t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, DDur.game)] := by
     simp only [EffI.run, hl, Bool.true_eq_false, ↓reduceIte]; try rfl
   refine ⟨e, ?_⟩
-  unfold ctlLive; rw [e, List.filter_append]
+  rw [ctlLive_old _ _ hs]; unfold ctlOld; rw [e, List.filter_append]
   simp [ho, DDur.on, hin]
 
 /-- THEOREM (508.4d): a creature that joins combat by being put onto the battlefield attacking
