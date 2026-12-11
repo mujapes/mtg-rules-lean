@@ -41,8 +41,8 @@ theorem endAct_objs (key : Nat) (offered) (pl : Nat) (g : Game) : ((endAct key o
 /-- the loop's result of the generic special action -/
 def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt)
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl k : Nat) : FC :=
-  if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl then
-    { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
+  if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
+    { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                      { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
   else s
 

@@ -59,6 +59,7 @@ theorem sa_no_move (a : SAct) (pl : Nat) (g : Game) :
   simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (a.hh pl g o).1, (a.hh pl g o).2.1]
 
-theorem sa_no_event (a : SAct) (pl : Nat) (g : Game) : (a.run pl g).evs = g.evs := rfl
+theorem sa_no_event (a : SAct) (pl : Nat) (g : Game) (he : a.ev pl g = []) : (a.run pl g).evs = g.evs := by
+  simp [SAct.run, he]
 
 end CR.KwStatus

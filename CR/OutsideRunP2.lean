@@ -90,7 +90,8 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
   · split
     · or_rfl
     · apply OR.same
-      show (loreG p (dnEnter X p (enterP p s.g))).outside = s.g.outside
+      show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).outside = s.g.outside
+      rw [show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).outside = (loreG p (dnEnter X p (enterP p s.g))).outside by unfold tbaG; split <;> rfl]
       rw [show (loreG p (dnEnter X p (enterP p s.g))).outside = (dnEnter X p (enterP p s.g)).outside by unfold loreG; split <;> rfl]
       rw [show (dnEnter X p (enterP p s.g)).outside = (enterP p s.g).outside by unfold dnEnter; split <;> rfl]
       unfold enterP; split

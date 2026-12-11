@@ -17,6 +17,7 @@ structure HKAll (R : Rules) (X : RCtx) : Prop where
   loop : ∀ s y, HKD (effLoop s R y)
   draw : DrawHK X
   sa : SaHK R
+  tb : HookKeepP6.TbaHK R   -- W4: the variant turn-based action only appends ext 23 rows
 
 theorem purgeFold_hk : ∀ (l : List Nat) (s : WG),
     WK s (l.foldl (fun s p => if lostAt s.g p then purge p s else s) s)
@@ -67,7 +68,7 @@ theorem lstep_hk (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy dest tgt legal 
   · exact HK.refl _
   · split
     · exact post_hk R ctr cpy dest tgt legal X h.loop h.draw _ _ (dropFC_hk R ctr cpy dest tgt legal X h.eff h.draw s)
-    · exact post_hk R ctr cpy dest tgt legal X h.loop h.draw _ _ (gstep_hk R h.eff h.loop X h.draw h.sa ctr cpy dest tgt legal a s i)
+    · exact post_hk R ctr cpy dest tgt legal X h.loop h.draw _ _ (gstep_hk R h.eff h.loop X h.draw h.sa h.tb ctr cpy dest tgt legal a s i)
 
 /-- THEOREM: R58's card-data assumption StepKeeps holds under HKAll -/
 theorem stepKeeps_of (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy dest tgt legal a) :

@@ -10,7 +10,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 action); with the advance, the active player then gets priority (CovW3_K01b.advance_enters) -/
 theorem end_of_combat_no_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .endCombat) :
     entW0 R X p s = s := by
-  simp [entW0, h, enterP, enter, dnEnter, loreG]
+  simp [entW0, h, enterP, enter, dnEnter, loreG, tbaG]
 
 /-- THEOREM (508.2a, 509.3f, 508.4): only the attack and block declarations log declaration events:
 every other move (casting, resolving, the check, damage, ... and taking in creatures put onto the

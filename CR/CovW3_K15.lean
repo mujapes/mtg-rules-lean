@@ -36,14 +36,15 @@ theorem chapter_iff (v : GV) (o : GO) (n : Nat) (e : Event) (x : Nat) :
 turn-based action puts one lore counter on each Saga they control with one or more chapter abilities
 (and on nothing else), logs one lore event per such Saga, and uses no stack (stack and waiting list
 untouched) -/
-theorem lore_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .main1) :
+theorem lore_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .main1)
+    (htb : R.tba.ok p (loreG p s.g) p.active = false) :
     entW0 R X p s = { s with g := loreG p s.g } ∧
     (loreG p s.g).objs = s.g.objs.map (fun o => if sagaOn s.g p.active o then { o with p := { o.p with lore := o.p.lore + 1 } } else o) ∧
     (loreG p s.g).evs = s.g.evs ++ (s.g.objs.filter (sagaOn s.g p.active)).map
       (fun o => Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) ∧
     (entW0 R X p s).stack = s.stack ∧ (entW0 R X p s).pend = s.pend := by
   have e0 : entW0 R X p s = { s with g := loreG p s.g } := by
-    simp [entW0, h, enterP, enter, dnEnter]
+    simp [entW0, h, enterP, enter, dnEnter, tbaG, htb]
   refine ⟨e0, by simp [loreG, h], by simp [loreG, loreEvs, h], by rw [e0], by rw [e0]⟩
 
 /-- THEOREM (505.4, 715.3c): no other step puts lore counters -/

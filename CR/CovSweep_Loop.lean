@@ -63,14 +63,15 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 (a generic special action Rules.sa k whose run writes the record the static ability reads) is taken any
 time that player holds priority and its own condition holds: the record is written and the loop goes on
 with its 117.5 check; by a player without priority it does nothing -/
-theorem ignore_sa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false) :
+theorem ignore_sa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false)
+    (hse : (R.sa k).se = false) :
     (pl = s.cc.c.ps.holder → (R.sa k).ok s.pos s.cc.c.ps.s.g pl = true →
       fcstep R ctr cpy dest tgt legal X a s (.sa pl k) =
-        { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
+        { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                          { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }) ∧
     (pl ≠ s.cc.c.ps.holder → fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s) := by
   constructor
-  · intro hp ho; subst hp; simp [fcstep, hd, ho]
+  · intro hp ho; subst hp; simp [fcstep, hd, ho, hse]
   · intro hp; simp [fcstep, hd, hp]
 
 end CR.CovSweep_Loop

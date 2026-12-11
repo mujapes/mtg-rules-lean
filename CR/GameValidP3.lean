@@ -344,10 +344,15 @@ structure SAct where
   ok : TurnPos → Game → Nat → Bool := fun _ _ _ => false
   h : Nat → Game → GO → GO := fun _ _ o => o
   e : Nat → Game → Nat → List (List Int) := fun _ g => g.ext
+  ev : Nat → Game → List Event := fun _ _ => []   -- W4 (116.2i, 901.9, 701.51, 505.5): events the action logs (a die roll, chaos ensues, ...); the loop collects what they trigger (fcRound)
+  nr : Nat → Game → Nat := fun _ _ => 0   -- W4 (706.2): how many die rolls / coin flips it makes (advances Game.nRand, the index into dieO)
+  dn : Nat → Game → List (Nat × (Int × Int) × Nat) := fun _ g => g.down   -- W4 (708.2a, 311.6, 901.4): the face-down record after the action (a command-zone card turned face up / down)
+  se : Bool := false   -- W4 (901.9, 116.2i): the action may be taken only while the stack is empty (the loop checks WG.stack, which the game record does not show)
   hh : ∀ pl g, Kept (h pl g) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- the game after special action a taken by pl -/
-def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game := { g with objs := g.objs.map (a.h pl g), ext := a.e pl g }
+def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game :=
+  { g with objs := g.objs.map (a.h pl g), ext := a.e pl g, evs := g.evs ++ a.ev pl g, nRand := g.nRand + a.nr pl g, down := a.dn pl g }
 
 /-- item 3 (R32): a GENERIC cast cost part (601.2g-h) supplied by the rules record: an in-place change
 of objects (Kept) made when a cast goes through, e.g. tapping the creatures chosen for convoke /
@@ -402,6 +407,7 @@ structure Rules where
   fdProf : Nat → Option ((Int × Int) × Nat) := fun _ => none   -- 708.4/702.37c/702.168c (R27, GAPS 315): the face-down profile a card may be cast with (morph/megamorph: 2/2 no abilities; disguise: + ward bit), none = it can't be cast face down (card data)
   fdKps : Nat → List (Nat × Nat) := fun _ => []   -- 702.168a (R27): keyword parameters of that profile (disguise: (ward, 2)), Game.dkwp
   sa : Nat → SAct := fun _ => {}   -- item 0 (12-09): generic special actions (FIn.sa pl k takes the k-th), each given by a leaf module
+  tba : SAct := {}   -- W4 (505.3, 505.5, 703.4e, 718.4, 904.9): the variant's game-level turn-based action as a step begins (ok: the step entered, the game, the active player): taken by the loop on entering the step (GameValidAllP1.entW0, after the lore counters), its events collected like the step-begin events; default none
   xcast : XCast := {}   -- item 3 (R32): generic cast cost part (XCast), applied by the loop when a cast goes through (GameValidAllP4.fdIn)
   xsac : Game → Nat → List Nat := fun _ _ => []   -- R33 core pass (b): permanents the caster sacrifices as a cast cost part (601.2h; emerge 702.119a, casualty 702.153a, bargain 702.166a, "as an additional cost, sacrifice ..."), for the spell that gets id g.fresh in game g (the choice is an input of the game, read from Game.ext by card data); sacrificed (701.21a) as the cast goes through, only those the caster controls
   xexi : Game → Nat → List Nat := fun _ _ => []   -- R33 core pass (b): cards the caster exiles from their graveyard as a cast cost part (601.2h; delve 702.66a, escape-style "exile N other cards"), for the spell that gets id g.fresh; only cards they own in a graveyard

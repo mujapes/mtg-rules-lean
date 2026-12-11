@@ -18,10 +18,10 @@ variable (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
 /-- THEOREM (116.1): a special action taken: the stack afterwards is the trigger window run on the
 board the action made, with the stack exactly as it was before the action -/
 theorem sa_no_stack (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hok : (pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl) = true) :
+    (hok : (pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty)) = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
       (fcstep R ctr cpy dest tgt legal X a s (.sa pl k)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
-  refine ⟨{ s.cc.c.ps.s with g := (R.sa k).run pl s.cc.c.ps.s.g }, rfl, ?_⟩
+  refine ⟨(trigC R.abil R.tmore R.tonce s.cc.c.ps.s.g { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c }).c.ps.s, rfl, ?_⟩
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hok, ite_true]; rfl
 
 /-- THEOREM (116.3): the player who took a special action still has priority afterwards -/

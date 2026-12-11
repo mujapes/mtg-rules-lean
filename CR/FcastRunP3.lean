@@ -94,7 +94,8 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
   · split
     · fr_rfl
     · apply FR.same
-      show (loreG p (dnEnter X p (enterP p s.g))).fcast = s.g.fcast
+      show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).fcast = s.g.fcast
+      rw [show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).fcast = (loreG p (dnEnter X p (enterP p s.g))).fcast by unfold tbaG; split <;> rfl]
       rw [show (loreG p (dnEnter X p (enterP p s.g))).fcast = (dnEnter X p (enterP p s.g)).fcast by unfold loreG; split <;> rfl]
       rw [show (dnEnter X p (enterP p s.g)).fcast = (enterP p s.g).fcast by unfold dnEnter; split <;> rfl]
       unfold enterP; split
@@ -169,8 +170,8 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
         · fr_rfl
       · fr_rfl
     · split
-      · apply FR.mid (cmove_fr R hR X hX ctr cpy dest tgt legal _ _) rfl
-        show (SAct.run _ _ _).fcast = _; rfl
+      · unfold fcRound
+        exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after ((trigC_fr _ _ _ _ _).after (FR.same rfl))
       · fr_rfl
 
 /-- whole games in the rules' turn order keep FR P -/

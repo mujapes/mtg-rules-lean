@@ -718,8 +718,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
         else s
       | none => s
     | .sa pl k =>                                                                     -- 116.2 generic special action (item 0)
-      if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl then
-        { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
+      if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
+        { s with cc := fcRound R ctr cpy dest tgt legal X ap s.cc   -- W4: what the action's events trigger is collected (603.2), then 117.5
                          { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
       else s
 
@@ -785,9 +785,9 @@ theorem fcstep_ok_gsa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (h : 
   rw [if_neg hd]
   split
   · have l := sactC_ok (R.sa k) pl s.cc.c h.1 h.2.1
-    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+    have r := fcRound_ok R ctr cpy dest tgt legal X s.pos.active s.cc
       { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } l.1 l.2
-    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    exact ⟨r.1, r.2, by unfold fcRound; exact cmove_combat R ctr cpy dest tgt legal X _ _⟩
   · exact h
 
 /-- fcstep_ok for the exile-from-hand special action (R34: split out of fcstep_ok_in, slowcheck) -/

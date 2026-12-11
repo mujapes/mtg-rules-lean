@@ -370,6 +370,30 @@ def loreG (p : TurnPos) (g : Game) : Game :=
              evs := g.evs ++ loreEvs p g }
   else g
 
+/-- W4 (505.3, 505.5, 703.4e, 718.4, 904.9): the variant's game-level turn-based action (Rules.tba, a
+special-action record: objects changed in place, extension records, events, die rolls, face-down record)
+taken as the active player's precombat main phase begins (505.3, 505.5: the only steps with such actions) when its condition holds -/
+def tbaG (R : Rules) (p : TurnPos) (g : Game) : Game :=
+  if p.step = .main1 && R.tba.ok p g p.active then R.tba.run p.active g else g
+
+theorem tbaG_idz (R : Rules) (p : TurnPos) (g : Game) :
+    (tbaG R p g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  unfold tbaG; split
+  · simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
+    simp [Function.comp, (R.tba.hh p.active g o).1, (R.tba.hh p.active g o).2.1]
+  · rfl
+
+theorem tbaG_zt (R : Rules) (p : TurnPos) (g : Game) : (tbaG R p g).objs.map zt = g.objs.map zt := by
+  unfold tbaG; split
+  · simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
+    simp [Function.comp, zt, (R.tba.hh p.active g o).2.1, (R.tba.hh p.active g o).2.2.1]
+  · rfl
+
+theorem tbaG_ok (R : Rules) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (tbaG R p c.ps.s.g) c) ∧ Valid₆ (setGame (tbaG R p c.ps.s.g) c).ps.s :=
+  ⟨setGame_inv _ c h (tbaG_idz R p _) (by unfold tbaG; split <;> rfl) (tbaG_zt R p _),
+   v6_of_back c.ps.s _ (keeps_of_map _ _ (tbaG_idz R p _).symm) (fun x hx _ => hx) h6⟩
+
 /-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
 replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
 def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
@@ -377,7 +401,7 @@ def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
     window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
   else if p.step = .cleanup && overMax R s.g p.active then s
-  else { s with g := loreG p (dnEnter X p (enterP p s.g)) }   -- R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
+  else { s with g := tbaG R p (loreG p (dnEnter X p (enterP p s.g))) }   -- W4: the variant turn-based action (tbaG); R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
 
 /-- the day/night transforms keep every loop invariant (R34; R37: objects change in place, ids/zones kept) -/
 theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -414,7 +438,8 @@ theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 :
     · exact ⟨h, h6⟩
     · have e := enterP_ok p c h h6
       have e2 := dnEnter_ok X p _ e.1 e.2
-      exact loreG_ok p _ e2.1 e2.2
+      have e3 := loreG_ok p _ e2.1 e2.2
+      exact tbaG_ok R p _ e3.1 e3.2
 
 /-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
 duration, else once if any event matches -/

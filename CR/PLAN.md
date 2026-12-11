@@ -673,3 +673,4 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 624. SWEEP CR/CovSweep_Cast: perm_reads_spell (400.7d), etb_x_of_spell (107.3m), text_x_no_choice (107.3c), offspring_separate (702.175b), land_not_cast (202.1b); CR/CovSweep_Kw: escapes_with_counters (702.138c), foretold_by_action (702.143c)
 625. SWEEP CR/CovSweep_Layer: cda_every_zone (208.2a), hone_gives (122.1j); CR/CovSweep_Eff: crewed_artifact_creature (301.7)
 626. SWEEP CR/CovSweep_Dmg: event_last (120.4d), unpreventable_once (615.12a), source_any_zone (609.7c), next_instance (615.8), chosen_source (120.7), absorb_prevents (702.64a)
+627. LAYER PASS CR/LayerPass: cda_first (613.3), first_ready (613.8a), reeval (613.8c), players_after (613.10), rules_last (613.11); also depA_same_layer/depA_cda/depA_indep, first_earliest, grp_all

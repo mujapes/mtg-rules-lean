@@ -54,7 +54,7 @@ theorem fcAct_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
     (fun _ _ => HK.refl _) (fun _ => HK.refl _)
 
 theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
-    (hS : SaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
+    (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     WK s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm := fun tg' m cc => fcAct_hk (rulesC s R) (hL s) X hX ctr cpy dest tg' legal s.pos.active m cc
   have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (∀ y, HKD (R'.eff y)) →
@@ -68,7 +68,7 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
     · unfold discStep; split
       · refine HK.trans ?_ (hcR _ _); exact discG_hk _ _ _ _
       · exact HK.refl _
-    · exact HK.trans (advStepX_hk R _ (skipX_hk R s X hX) a (fsOf s)) (settleC_hk R _)
+    · exact HK.trans (advStepX_hk R _ (skipX_hk R s X hX) hT a (fsOf s)) (settleC_hk R _)
   · rw [if_neg hd]
     split
     · split
@@ -103,23 +103,23 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
         · exact HK.refl _
       · exact HK.refl _
     · split
-      · exact (saRun_hk _ _ _ (hS _ _ _)).trans (hcR _ _)
+      · unfold fcRound; exact ((saRun_hk _ _ _ (hS _ _ _)).trans (trigC_hk _ _ _ _ _)).trans (hcR _ _)
       · exact HK.refl _
 
 theorem fcrun_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
-    (hS : SaHK R) (ctr cpy dest tgt legal a) :
+    (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) :
     ∀ (is : List FIn) (s : FC), WK s.cc.c.ps.s (fcrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s
   | [], _ => HK.refl _
-  | i :: is, s => (fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s i).trans (fcrun_hk R hR hL X hX hS ctr cpy dest tgt legal a is _)
+  | i :: is, s => (fcstep_hk R hR hL X hX hS hT ctr cpy dest tgt legal a s i).trans (fcrun_hk R hR hL X hX hS hT ctr cpy dest tgt legal a is _)
 
 theorem gstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
-    (hS : SaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
+    (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     WK s.cc.c.ps.s (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   unfold gstep; split
   · exact HK.refl _
   · split
-    · exact fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s _
+    · exact fcstep_hk R hR hL X hX hS hT ctr cpy dest tgt legal a s _
     · exact GameValidAll.fcstepF_rel (fun a b => WK a.cc.c.ps.s b.cc.c.ps.s) (fun _ => HK.refl _) (fun h1 h2 => h1.trans h2) R ctr cpy dest tgt legal X a
-        (fun s i => fcstep_hk R hR hL X hX hS ctr cpy dest tgt legal a s i) (fun s j k => saRun_hk (GameValidAll.faceSA j k) 0 _ (List.prefix_refl _)) s i   -- R96
+        (fun s i => fcstep_hk R hR hL X hX hS hT ctr cpy dest tgt legal a s i) (fun s j k => saRun_hk (GameValidAll.faceSA j k) 0 _ (List.prefix_refl _)) s i   -- R96
 
 end CR.HookKeepP7

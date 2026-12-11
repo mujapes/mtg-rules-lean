@@ -26,7 +26,7 @@ theorem draw_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .d
 /-- THEOREM (703.4a/b/c, 502.1-502.3): entering the untap step, phasing, untapping, then the day/night transforms (R34, CR/DayNightLoop) -/
 theorem untap_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
     entW0 R X p s = { s with g := dnEnter X p (phUntap p.active s.g) } := by
-  simp [entW0, h, enterP, loreG]
+  simp [entW0, h, enterP, loreG, tbaG]
 
 /-- THEOREM (703.4b position, 502.2/502.3): the untap step's untapping reads the board after the phasing event -/
 theorem phUntap_order (ap : Nat) (g : Game) :
@@ -41,7 +41,7 @@ theorem cleanup_waits (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step 
 theorem cleanup_acts (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : overMax R s.g p.active = false) :
     entW0 R X p s = { s with g := cleanupG s.g } := by
   have hd : dnEnter X p (cleanupG s.g) = cleanupG s.g := by simp [dnEnter, flipT, h]
-  simp [entW0, h, ho, enterP, hd, enter, loreG]
+  simp [entW0, h, ho, enterP, hd, enter, loreG, tbaG]
 
 /-- THEOREM (703.2/703.3): a turn-based action outside the draw step puts nothing on the stack and
 gives no priority: the stack and the waiting triggers are untouched -/

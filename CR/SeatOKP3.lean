@@ -39,6 +39,12 @@ theorem loreG_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n
     · exact h o0 h0
   · exact h
 
+theorem tbaG_seats {n : Nat} (R : Rules) (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (tbaG R p g) := by
+  unfold tbaG; split
+  · intro o' ho; simp only [SAct.run] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
+    rw [((R.tba).hh p.active g o).2.2.2.1, ((R.tba).hh p.active g o).2.2.2.2]; exact h o hm
+  · exact h
+
 theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (s : WG) (h : Seats n s.g) :
     Seats n (entW R X p s).g := by
   show Seats n (entW0 R X p s).g
@@ -46,7 +52,7 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
   · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
   · split
     · exact h
-    · refine loreG_seats p _ ?_
+    · refine tbaG_seats R p _ (loreG_seats p _ ?_)
       show Seats n (dnEnter X p (enterP p s.g))
       unfold dnEnter; split
       · exact dnTf_seats X _ _ (enterP_seats p s.g h)
@@ -229,8 +235,8 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
     · rename_i pl k
       split
-      · refine cmove_seats R hR X hX ctr cpy dest tgt legal _ _ ?_
-        intro o' ho; simp only [setGame, SAct.run, List.mem_map] at ho; obtain ⟨o, hm, rfl⟩ := ho
+      · refine cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) ?_)
+        intro o' ho; simp only [setGame, SAct.run] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
         rw [((R.sa k).hh pl _ o).2.2.2.1, ((R.sa k).hh pl _ o).2.2.2.2]; exact h o hm
       · exact h
 
