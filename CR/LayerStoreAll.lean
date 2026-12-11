@@ -114,7 +114,7 @@ theorem protE_gives (pl : Game → Nat) (q : Nat) (g : Game) (s : SB.Perm)
   have hN : lsRowPl ((protE pl q false).run g) = lsRowPl g := by
     funext row; unfold lsRowPl lsOnBf; rw [ho]; rfl
   have hl : lsAllPl ((protE pl q false).run g) =
-      lsAllPl g ++ [⟨.copy, ((pl g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, (· ++ [q])⟩] := by
+      lsAllPl g ++ [⟨.copy, ((pl g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, (· ++ [q]), true⟩] := by
     unfold lsAllPl; rw [hN]; simp [lsRowPl, protE, rowE_run, Ext.put, mkRow, List.filterMap_append, lsLive]
   unfold protPl protQ
   rw [hl, hr, List.nil_append, LayerMap.pass_one]
