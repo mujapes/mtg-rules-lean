@@ -605,6 +605,7 @@ CR/LandNoCast
 CR/LandPlayLoop
 CR/LayerLock
 CR/LayerMap
+CR/LayerOld
 CR/LayerOrd
 CR/LayerPass
 CR/LayerSel
@@ -879,7 +880,6 @@ CR/TypeLoss
 CR/TypeSetParse
 CR/TypedGame
 CR/UNow
-CR/UNowRd
 CR/UmbraRegen
 CR/Undaunted
 CR/Undef

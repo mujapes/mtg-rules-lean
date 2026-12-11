@@ -50,11 +50,6 @@ theorem ptCre_idem (g : Game) : setPT ptCre (setPT ptCre g) = setPT ptCre g := b
 
 /-! ## 613.1d layer 4: type-changing effects (types, creature bit, subtypes; 205.3d clean) -/
 
-structure TyV where
-  ctype : Nat
-  cre : Bool
-  subs : List Nat
-
 def updT (typeOf : Nat → Option Nat) (ty : Game → GO → TyV) (g : Game) (o : GO) : GO :=
   let q : Perm := { o.p with ctype := (ty g o).ctype, creatureOrBattle := (ty g o).cre, subs := (ty g o).subs }
   { o with p := SubtypeType.clean typeOf q }

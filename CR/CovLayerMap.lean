@@ -7,7 +7,7 @@ The loop's colour reader `colNow` and keyword reader `kw6` are the general map p
 store's rank-5 / rank-6 rows. All theorems are quantified over every game, object and pair of rows.
 -/
 namespace CR.CovLayerMap
-open CR CR.Gm
+open CR CR.Gm CR.UNow
 
 /-- the starting map of the colour pass -/
 def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id then (l1 g s).color else
@@ -16,52 +16,54 @@ def colBase (g : Game) (s : SB.Perm) : LayerMap.M Nat := fun j => if j == s.id t
 def kwBase (g : Game) (o : GO) : LayerMap.M Nat := fun j => if j == o.p.id then (l1 g o.p).kw else
   match g.objs.find? (·.p.id == j) with | some x => kwPre g x | none => 0
 
-/-- THEOREM (613.3 in layer 5, in the loop): a characteristic-defining colour row is applied before a
+/-- THEOREM (613.3 in layer 5, on the one pass): a characteristic-defining colour row is applied before a
 non-CDA one, even when the CDA row is newer -/
-theorem col_cda_first (g : Game) (s : SB.Perm) (n c : LayerMap.Row Nat) (hr : lsAll g 5 .color = [n, c])
-    (he : colEffs g s = []) (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
-    colNow g s = n.g (c.g (colBase g s)) s.id := by
-  unfold colNow; rw [hr, he, LayerMap.cda_first _ _ _ n c hl hn hc hts]; rfl
+theorem col_cda_first (g : Game) (s : SB.Perm) (n c : URow) (hr : uRows g = [n, c]) (he : uOwn g (goOf g s) = [])
+    (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
+    colNow g s = (n.g (c.g (uBase g.tbase g (goOf g s))) s.id).col := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_cda_first _ _ n c hl hn hc hts]
 
-/-- THEOREM (613.8 in layer 5, in the loop): an older colour row b that applies to "objects of colour X"
-depends on a newer row a that changes which objects have colour X (and not the other way round): a is
+/-- THEOREM (613.8 in layer 5, on the one pass): an older colour row b that applies to objects chosen by their
+current value depends on a newer row a that changes which objects that is (and not the other way round): a is
 applied first, b applies to the result -/
-theorem col_dep_first (g : Game) (s : SB.Perm) (b a : LayerMap.Row Nat) (hr : lsAll g 5 .color = [b, a])
-    (he : colEffs g s = []) (hl : b.layer = a.layer) (hb : b.cda = false) (ha : a.cda = false) (hts : b.ts < a.ts)
-    (hd : ∃ j ∈ objIds g, b.hits (colBase g s) j ≠ b.hits (a.g (colBase g s)) j)
-    (hi : ∀ j ∈ objIds g, a.hits (b.g (colBase g s)) j = a.hits (colBase g s) j) :
-    colNow g s = b.g (a.g (colBase g s)) s.id := by
-  unfold colNow; rw [hr, he]; exact congrFun (LayerMap.dep_first _ _ _ b a hl hb ha hts hd hi) s.id
+theorem col_dep_first (g : Game) (s : SB.Perm) (b a : URow) (hr : uRows g = [b, a]) (he : uOwn g (goOf g s) = [])
+    (hl : b.layer = a.layer) (hb : b.cda = false) (ha : a.cda = false) (hts : b.ts < a.ts)
+    (hd : ∃ j ∈ objIds g, b.hits (uBase g.tbase g (goOf g s)) j ≠ b.hits (a.g (uBase g.tbase g (goOf g s))) j)
+    (hi : ∀ j ∈ objIds g, a.hits (b.g (uBase g.tbase g (goOf g s))) j = a.hits (uBase g.tbase g (goOf g s)) j)
+    (hia : a.alive (b.g (uBase g.tbase g (goOf g s))) = a.alive (uBase g.tbase g (goOf g s))) :
+    colNow g s = (b.g (a.g (uBase g.tbase g (goOf g s))) s.id).col := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_dep_first _ _ b a hl hb ha hts hd hi hia]
 
-/-- THEOREM (613.3 in layer 6, in the loop) -/
-theorem kw_cda_first (g : Game) (o : GO) (n c : LayerMap.Row Nat) (hr : lsAll g 6 .ability = [n, c])
-    (he : desEff o ++ kwEffsOf g o = []) (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true)
-    (hts : n.ts < c.ts) : kw6 g o = n.g (c.g (kwBase g o)) o.p.id := by
-  rw [kw6_eq, hr, he, LayerMap.cda_first _ _ _ n c hl hn hc hts]; rfl
+/-- THEOREM (613.3 in layer 6, on the one pass) -/
+theorem kw_cda_first (g : Game) (o : GO) (n c : URow) (hr : uRows g = [n, c]) (he : uOwn g o = [])
+    (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
+    kw6 g o = (n.g (c.g (uBase g.tbase g o)) o.p.id).kw := by
+  rw [kw6_eq, uNow_store _ _ _ he, hr, uPass_cda_first _ _ n c hl hn hc hts]
 
-/-- THEOREM (613.8 in layer 6, in the loop): "creatures with flying have X" (older) waits for an effect
+/-- THEOREM (613.8 in layer 6, on the one pass): "creatures with flying have X" (older) waits for an effect
 granting flying (newer) and then applies to its result -/
-theorem kw_dep_first (g : Game) (o : GO) (b a : LayerMap.Row Nat) (hr : lsAll g 6 .ability = [b, a])
-    (he : desEff o ++ kwEffsOf g o = []) (hl : b.layer = a.layer) (hb : b.cda = false) (ha : a.cda = false)
-    (hts : b.ts < a.ts)
-    (hd : ∃ j ∈ objIds g, b.hits (kwBase g o) j ≠ b.hits (a.g (kwBase g o)) j)
-    (hi : ∀ j ∈ objIds g, a.hits (b.g (kwBase g o)) j = a.hits (kwBase g o) j) :
-    kw6 g o = b.g (a.g (kwBase g o)) o.p.id := by
-  rw [kw6_eq, hr, he]; exact congrFun (LayerMap.dep_first _ _ _ b a hl hb ha hts hd hi) o.p.id
+theorem kw_dep_first (g : Game) (o : GO) (b a : URow) (hr : uRows g = [b, a]) (he : uOwn g o = [])
+    (hl : b.layer = a.layer) (hb : b.cda = false) (ha : a.cda = false) (hts : b.ts < a.ts)
+    (hd : ∃ j ∈ objIds g, b.hits (uBase g.tbase g o) j ≠ b.hits (a.g (uBase g.tbase g o)) j)
+    (hi : ∀ j ∈ objIds g, a.hits (b.g (uBase g.tbase g o)) j = a.hits (uBase g.tbase g o) j)
+    (hia : a.alive (b.g (uBase g.tbase g o)) = a.alive (uBase g.tbase g o)) :
+    kw6 g o = (b.g (a.g (uBase g.tbase g o)) o.p.id).kw := by
+  rw [kw6_eq, uNow_store _ _ _ he, hr, uPass_dep_first _ _ b a hl hb ha hts hd hi hia]
 
-/-- THEOREM (604.2 for colour rows): a non-CDA colour row whose source is not on the battlefield does
-nothing (the static ability does not function) -/
-theorem col_static_off_bf (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
-    (he : colEffs g s = []) (ha : r.alive = false) : colNow g s = (l1 g s).color := by
-  unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, ha]
+/-- THEOREM (604.2 for colour rows, on the one pass): a row that is not alive on the pass's start (a static
+ability whose source is off the battlefield) does nothing: the colour is the layer-1 colour -/
+theorem col_static_off_bf (g : Game) (s : SB.Perm) (r : URow) (hr : uRows g = [r]) (he : uOwn g (goOf g s) = [])
+    (ha : r.alive (uBase g.tbase g (goOf g s)) = false) : colNow g s = (l1 g s).color := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_one]
+  simp [URow.g, ha, uBase, cvOf, goOf_p]
 
-/-- THEOREM (604.3 for colour rows): an object's own characteristic-defining colour row applies in every
-zone: with no other colour effect, its colour is the CDA's value -/
-theorem col_cda_every_zone (g : Game) (s : SB.Perm) (r : LayerMap.Row Nat) (hr : lsAll g 5 .color = [r])
-    (he : colEffs g s = []) (ha : r.alive = true) (ht : r.tgt = (s.id : Int)) :
-    colNow g s = r.f (l1 g s).color := by
-  unfold colNow; rw [hr, he, LayerMap.pass_one]; simp [LayerMap.Row.g, LayerMap.Row.hits, ha, ht]
-
+/-- THEOREM (604.3 for colour rows, on the one pass): an object's own characteristic-defining colour row applies
+in every zone: with no other effect, its colour is the CDA's value on its layer-1 value -/
+theorem col_cda_every_zone (g : Game) (s : SB.Perm) (r : URow) (hr : uRows g = [r]) (he : uOwn g (goOf g s) = [])
+    (ha : r.alive (uBase g.tbase g (goOf g s)) = true) (ht : r.tgt = (s.id : Int)) :
+    colNow g s = (r.f (cvOf g.tbase g (goOf g s))).col := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_one]
+  simp [URow.g, URow.hits, ha, ht, uBase, goOf_p]
 
 theorem lsAll_layer (g : Game) (rk : Nat) (L : Layer) (r : LayerMap.Row Nat) (h : r ∈ lsAll g rk L) : r.layer = L := by
   unfold lsAll at h
@@ -127,44 +129,14 @@ theorem order_static_first {χ : Type} (P : List (CEff χ)) (eb ea : CEff χ)
       have hm1 : x1 ∈ P := by have := List.mem_zipIdx' hx; rw [this.2]; exact List.getElem_mem _
       have h := hPQ _ hm1
       simp at hy; rcases hy with rfl | rfl <;> simp [List.zipIdxLE, h]
-/-- THEOREM (613.7n in layer 5, in the loop, unguarded since 12-11 late): a colour row from a resolving spell or
-ability (b, `res`) and a row from a static ability (a) with the same timestamp, both on fixed objects: after the
-object's own colour effects (Game.ceffs, in their order), the static row is applied first and the resolving one
-last, whatever their order in the store -/
-theorem col_static_first (g : Game) (s : SB.Perm) (b a : LayerMap.Row Nat) (hr : lsAll g 5 .color = [b, a])
-    (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts = b.ts)
-    (hra : a.res = false) (hrb : b.res = true) (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) :
-    colNow g s = b.g (a.g (((colEffs g s).map (LayerMap.lift s.id)).foldl (fun c e => e.f c) (colBase g s))) s.id := by
-  have hla : a.layer = .color := lsAll_layer g 5 .color a (by rw [hr]; simp)
-  have hlb : b.layer = .color := lsAll_layer g 5 .color b (by rw [hr]; simp)
-  have hpre : ∀ e ∈ colEffs g s, e.layer = .color ∧ e.ts = 0 ∧ e.ap = 0 ∧ e.pos = 0 := by
-    intro e he; unfold colEffs at he; obtain ⟨x, _, rfl⟩ := List.mem_map.1 he; exact ⟨rfl, rfl, rfl, rfl⟩
-  unfold colNow; rw [hr]
-  rw [PassIndep.pass_indep _ _ _ _ _ .color (fun e he => (hpre e he).1)
-    (fun r hr' => by simp at hr'; rcases hr' with rfl | rfl <;> assumption)
-    (fun r hr' => by simp at hr'; rcases hr' with rfl | rfl <;> assumption)
-    (fun m e o => by
-      unfold LayerMap.depR
-      cases hk : LayerMap.rowOf [b, a] e with
-      | none => rfl
-      | some r =>
-        have hm : r = b ∨ r = a := by
-          unfold LayerMap.rowOf at hk; split at hk
-          · have := List.mem_of_getElem? hk; simpa using this
-          · cases hk
-        rcases hm with rfl | rfl <;> simp [LayerMap.Row.hits, hta, htb])]
-  rw [LayerMap.ces_two]
-  have hP : ∀ e ∈ (colEffs g s).map (LayerMap.lift s.id), e.layer = .color ∧ e.ts = 0 ∧ e.ap = 0 ∧ e.pos = 0 := by
-    intro e he; obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he; exact hpre x hx
-  rw [order_static_first _ (LayerMap.Row.ce 0 b) (LayerMap.Row.ce 1 a)
-    (fun p hp q hq => by
-      obtain ⟨h1, h2, h3, h4⟩ := hP p hp; obtain ⟨k1, k2, k3, k4⟩ := hP q hq
-      simp [before, h1, h2, h3, h4, k1, k2, k3, k4])
-    (fun p hp => by
-      obtain ⟨h1, h2, h3, h4⟩ := hP p hp
-      simp [before, LayerMap.Row.ce, LayerMap.rowKey, h1, h2, h3, h4, hla, hlb, hra, hrb]
-      omega)
-    (by simp [before, LayerMap.Row.ce, hla, hlb, hts, hra, hrb])
-    (by simp [before, LayerMap.Row.ce, hla, hlb, hts, hra, hrb])]
-  rw [List.foldl_append]; rfl
+/-- THEOREM (613.7n in layer 5, on the one pass): a colour row from a resolving spell or ability (b, `res`) and a
+row from a static ability (a) with the same timestamp, both on fixed objects: the static row is applied first and
+the resolving one last, whatever their order in the store -/
+theorem col_static_first (g : Game) (s : SB.Perm) (b a : URow) (hr : uRows g = [b, a]) (he : uOwn g (goOf g s) = [])
+    (hl : a.layer = b.layer) (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts = b.ts)
+    (hra : a.res = false) (hrb : b.res = true) (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt)
+    (hal : ∀ m, a.alive m = a.alive (uBase g.tbase g (goOf g s)))
+    (hbl : ∀ m, b.alive m = b.alive (uBase g.tbase g (goOf g s))) :
+    colNow g s = (b.g (a.g (uBase g.tbase g (goOf g s))) s.id).col := by
+  unfold colNow; rw [uNow_store _ _ _ he, hr, uPass_static_first _ _ b a hl ha hb hts hra hrb hta htb hal hbl]
 end CR.CovLayerMap

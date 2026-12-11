@@ -78,7 +78,7 @@ theorem gain_redundant (g : Game) (o : GO) (ts b : Nat) (d : DDur)
       kwEffsOf g o ++ [(gainKE o.p.id ts b d g.cleanups).e] := by
     simp only [kwEffsOf, List.filter_append, List.map_append]
     simp only [KE.alive, liveObjs] at hal ⊢
-    simp only [gainKE] at hal ⊢; simp [List.filter, hal]
+    simp only [gainKE] at hal ⊢; simp [List.filter, hal, kwN]
   rw [kw6_old _ o (by exact hs), kw6_old g o hs, hk, ← List.append_assoc]
   unfold chars; rw [order_snoc _ _ hlast, List.foldl_append]
   simp only [List.foldl_cons, List.foldl_nil, gainKE]

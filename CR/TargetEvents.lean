@@ -211,20 +211,32 @@ theorem revealAll_ls : ∀ (l : List Nat) (g : Game),
     · rfl
     · simp [Ext.emit, Ext.put, RevealLoop.revTag, lsTag]
 
-/-- the reveal step after a move (EnterTF.postMove) never touches the layer store: kwP6 reads the same -/
+theorem revealAll_20 : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext 20 = g.ext 20
+  | [], _ => rfl
+  | i :: l, g => by
+    rw [List.foldl_cons, revealAll_20 l]
+    unfold RevealLoop.revealOne; split
+    · rfl
+    · simp [Ext.emit, Ext.put, RevealLoop.revTag]
+
+/-- the part of the game the one layer pass reads: every field but the log and the back-face list, and the
+store only at the layer store (lsTag) and the impending rows (ext 20) -/
+def uG (g : Game) : Game :=
+  { g with evs := [], tback := [], ext := fun t => if t == lsTag then g.ext lsTag else if t == 20 then g.ext 20 else [] }
+
+/-- THEOREM (congruence of the one pass): UNow.uNow reads g only through uG g (definitional) -/
+theorem uNow_view (tb : Nat → TyV) (g : Game) (o : GO) : UNow.uNow tb g o = UNow.uNow tb (uG g) o := rfl
+
+theorem uG_post (g : Game) (n0 : Nat) : uG (EnterTF.postMove g n0) = uG g := by
+  have h1 := revealAll_ls (RevealLoop.leftDown g) g
+  have h2 := revealAll_20 (RevealLoop.leftDown g) g
+  unfold uG EnterTF.postMove RevealLoop.revealAll
+  simp only [h1, h2]
+
+/-- the reveal step after a move (EnterTF.postMove) never touches what the one pass reads: kwP6 reads the same -/
 theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) o = kwP6 g o := by
-  have hP : lsRowP (EnterTF.postMove g n0) = lsRowP g := by funext row; unfold lsRowP lsOnBf lsLive; rfl
-  have hA : lsAllP (EnterTF.postMove g n0) = lsAllP g := by
-    unfold lsAllP; rw [hP]
-    show List.filterMap _ ((RevealLoop.revealAll g).ext lsTag) = _
-    rw [RevealLoop.revealAll, revealAll_ls]
-  have hAK : lsAllK (EnterTF.postMove g n0) = lsAllK g :=
-    lsAllK_congr g _ rfl (by show (RevealLoop.revealAll g).ext lsTag = _; rw [RevealLoop.revealAll, revealAll_ls]) rfl rfl rfl
-  have hl : ∀ s, l1 (EnterTF.postMove g n0) s = l1 g s := by
-    intro s; unfold l1 l1Hit cpNow; rw [hAK]; rfl
-  have hb : ∀ x, kwpBase (EnterTF.postMove g n0) x = kwpBase g x := by
-    intro x; unfold kwpBase; rw [hl]; rfl
-  unfold kwP6; rw [hA]; simp only [hb]; rfl
+  unfold kwP6; rw [uNow_view, uG_post, ← uNow_view]; rfl
 
 theorem wardCosts_post (g : Game) (n0 : Nat) (o : GO) : wardCosts (EnterTF.postMove g n0) o = wardCosts g o := by
   unfold wardCosts; rw [kwP6_post]

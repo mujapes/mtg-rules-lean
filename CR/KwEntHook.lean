@@ -139,12 +139,23 @@ def instFC (s : FC) : FC :=
 
 private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) (h4 : g'.emp = g.emp) :
     plView g' = plView g := Gm.plView_congr4 h1 h2 h3 h4
+theorem sh_ent (g : Game) (h j) : shieldAtt { g with entH := h, entJ := j } = shieldAtt g := rfl
+theorem shP_ent (g : Game) (h j) : shieldPlAtt { g with entH := h, entJ := j } = shieldPlAtt g := rfl
+
+theorem inst_bf (g : Game) : bfView (inst g) = bfView g := by
+  unfold bfView; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl]
+  rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
+
+theorem inst_applies (g : Game) : applies (inst g) = applies g := by
+  have h1 : (inst g).objs = g.objs := rfl
+  simp only [applies, inst_bf, h1]
+
+theorem instFC_g (s : FC) : (instFC s).cc.c.ps.s.g = inst s.cc.c.ps.s.g := rfl
+
 /-- installing keeps a fresh game fresh (Fresh never reads entH/entJ) -/
 theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) :=
   ⟨h.ids, h.fresh, h.stack, h.pend, h.tokens, h.zones, h.outz, h.atk, h.blk, h.prio,
-    (by have e : applies (inst s.cc.c.ps.s.g) = applies s.cc.c.ps.s.g := by
-          unfold applies bfView; rw [plView_congr (g := s.cc.c.ps.s.g) (g' := inst s.cc.c.ps.s.g) rfl rfl rfl rfl]; rfl
-        exact e.trans h.sba), h.seats⟩
+    (by rw [instFC_g, inst_applies]; exact h.sba), h.seats⟩
 
 /-- THEOREM: the headline validity theorem holds for every game started with the hooks installed -/
 theorem inst_no_invalid (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
