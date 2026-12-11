@@ -25,7 +25,7 @@ theorem finish_none (perm : Nat → Bool) (g : Game) (i : Nat) (h : findStack g 
   simp [finishSpell, h]
 
 /-- the object that comes out of resolution -/
-def outObj (g : Game) (o : GO) (z : Zone) : GO := { o with zone := z, token := o.token || (o.copy && z == .battlefield), p := ({ o.p with id := g.fresh, ctrl := zctl o z }).reborn }
+def outObj (g : Game) (o : GO) (z : Zone) : GO := { o with zone := z, token := o.token || (o.copy && z == .battlefield), p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn }
 
 theorem finish_eq (perm : Nat → Bool) (g : Game) (i : Nat) (o : GO) (hf : findStack g i = some o) (hn : phyRow g i = none) (hm : impN g i o.p.name = 0) :
     finishSpell perm g i = moveTo g (outGO o (if perm o.p.name then .battlefield else .graveyard)) (if perm o.p.name then .battlefield else .graveyard) := by

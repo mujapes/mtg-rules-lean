@@ -12,7 +12,7 @@ open CR
 
 /-- the token as created, before the 614.12 entry replacements (111.2: owner = the creating player) -/
 def tokO (g : Game) (p : SB.Perm) : GO :=
-  { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh }).setF SB.Flag.sick }
+  { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh, ts := g.fresh }).setF SB.Flag.sick }
 
 /-- 614.12 (R28, GAPS 326): the token as it enters, "enters tapped / with counters" applied -/
 def tokE (g : Game) (p : SB.Perm) : GO := { tokO g p with p := entO g (tokO g p) .battlefield (tokO g p).p }
@@ -65,7 +65,7 @@ theorem createN_fresh (p : SB.Perm) : ∀ n (g : Game), (createN p n g).fresh = 
 
 /-- a created token is not removed by 704.5d while it stays on the battlefield -/
 theorem token_on_bf_stays (g : Game) (p : SB.Perm) :
-    ({ zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } : GO).zone = .battlefield := rfl
+    ({ zone := .battlefield, token := true, p := ({ p with id := g.fresh, ts := g.fresh }).setF SB.Flag.sick } : GO).zone = .battlefield := rfl
 
 /-! ## 603.6a enters-the-battlefield, one pattern for every way in -/
 
@@ -85,7 +85,7 @@ def entersAny (g : Game) (q : GO → Bool) : GPat := fun _ e =>
   | _ => false
 
 theorem etb_token (g : Game) (p : SB.Perm) :
-    entersSelf { zone := .battlefield, token := true, p := ({ p with id := g.fresh }).setF SB.Flag.sick } (.created g.fresh) = true := by
+    entersSelf { zone := .battlefield, token := true, p := ({ p with id := g.fresh, ts := g.fresh }).setF SB.Flag.sick } (.created g.fresh) = true := by
   simp [entersSelf]
 
 theorem etb_card (o : GO) (old : Nat) (z : Zone) :

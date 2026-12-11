@@ -17,7 +17,7 @@ def postG (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x : Nat × 
 
 /-- the hook-free entry record (614.1c base) -/
 def baseP (g : Game) (o : GO) : SB.Perm :=
-  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn
+  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn
 
 /-- the record the entry hook gives -/
 def newKey (g : Game) (o : GO) : Nat × Zone × Bool × Nat × List Nat :=

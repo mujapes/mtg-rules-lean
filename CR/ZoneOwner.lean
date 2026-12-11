@@ -81,6 +81,6 @@ theorem firstTo_sick (q : GO → Bool) (z : Zone) (f : Nat) :
 theorem moveBf_sick (g : Game) (t : Nat) (z : Zone) (o : GO) (hf : findBf g t = some o) :
     ∃ x ∈ (moveBf g t z).objs, x.p.id = g.fresh ∧ x.zone = z ∧ x.p.has SB.Flag.sick = true := by
   unfold moveBf; rw [hf]
-  exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, setF_has _ _⟩
+  exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by simp, rfl, setF_has _ _⟩
 
 end CR.ZoneOwner

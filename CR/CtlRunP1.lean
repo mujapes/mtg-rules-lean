@@ -71,6 +71,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .bind e k, g, x, h => run_ctl_sub (k g.fresh) (e.run g) x (run_ctl_sub e g x h)
   | .seq a b, g, x, h => run_ctl_sub b (a.run g) x (run_ctl_sub a g x h)
   | .bottom _ _, g, x, h => h
+  | .arrange _ _ _ _, g, x, h => h
   | .draw _, g, x, h => by simp only [EffI.run, drawEvG]; split; exact h; split; rw [moveFirst_ctl]; exact h; exact h
   | .choose pl k imp d n f o, g, x, h => run_ctl_sub (o (pickC g pl k imp d n f)) g x h
   | .look r k, g, x, h => run_ctl_sub (k (r g)) g x h
@@ -120,6 +121,7 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
       show (b.run (a.run g)).ctleffs = _
       rw [run_ctl_eq b _ (fun h' => h (.inr h')), run_ctl_eq a g (fun h' => h (.inl h'))]
   | .bottom _ _, g, _ => rfl
+  | .arrange _ _ _ _, g, _ => rfl
   | .draw _, g, _ => by simp only [EffI.run]; split; rfl; split; exact moveFirst_ctl _ _ _; rfl
   | .choose pl k imp d n f o, g, h => run_ctl_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
   | .look r k, g, h => run_ctl_eq (k (r g)) g (fun h' => h ⟨_, h'⟩)

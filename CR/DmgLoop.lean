@@ -68,12 +68,61 @@ def nullP : Prim → Bool
   | .life _ d => d == 0
   | .poison _ _ => false
 
-/-- 614-616 then 120.3: the event that comes out of the replacement loop is dealt with its results -/
+/-- W1: the amount of an event (damage, counters, life change); poison: 0 -/
+def Prim.amt : Prim → Nat
+  | .dmg _ n | .dmgPl _ n _ | .plus _ n | .minus _ n | .ctr _ _ n | .unctr _ _ n | .heal _ n | .loy _ n => n
+  | .life _ d => d.natAbs
+  | .poison _ _ => 0
+
+/-- W1 (616.1, 615.7): the trace of the 616.1 loop on event e, step by step exactly as `replaceF`
+walks it: (tag of the effect applied, amount before, amount after; 0 after = replaced by nothing) -/
+def replTraceF (pick : List (Rep Prim) → Prim → Nat) : Nat → List (Rep Prim) → Prim → List (Nat × Nat × Nat)
+  | 0, _, _ => []
+  | n + 1, rs, e =>
+    match cands rs e with
+    | [] => []
+    | c :: cs =>
+      let r := (c :: cs).getD (pick (c :: cs) e) c
+      match r.rewrite e with
+      | none => [(r.tag, e.amt, 0)]
+      | some e' => (r.tag, e.amt, e'.amt) :: replTraceF pick n (rs.filter (·.tag != r.tag)) e'
+
+def replTrace (pick : List (Rep Prim) → Prim → Nat) (rs : List (Rep Prim)) (e : Prim) : List (Nat × Nat × Nat) :=
+  replTraceF pick rs.length rs e
+
+/-- W1: the one extension-store tag the replacement write-back may change (ext-tags.md: 40, replacement/prevention records) -/
+def repTag : Nat := 40
+
+/-- W1 (615.7/615.8/615.10/615.11/702.64b): after the 616.1 loop, the effects that applied update their
+own records (Game.repW, card data on the extension store); nothing applied: nothing changes -/
+def wbG (tr : List (Nat × Nat × Nat)) (g : Game) : Game :=
+  if tr.isEmpty then g else { g with ext := fun s => if s = repTag then g.repW tr g.ext s else g.ext s }
+
+theorem wbG_ext_other (tr : List (Nat × Nat × Nat)) (g : Game) (s : Nat) (h : s ≠ repTag) : (wbG tr g).ext s = g.ext s := by
+  unfold wbG; split
+  · rfl
+  · simp [h]
+
+theorem wbG_hooks (tr : List (Nat × Nat × Nat)) (g : Game) : (wbG tr g).entH = g.entH ∧ (wbG tr g).entJ = g.entJ ∧ (wbG tr g).objs = g.objs ∧ (wbG tr g).pls = g.pls ∧ (wbG tr g).evs = g.evs := by
+  unfold wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem replTrace_none (pick) (rs : List (Rep Prim)) (e : Prim) (h : ∀ r ∈ rs, r.applies e = false) :
+    replTrace pick rs e = [] := by
+  have hc : cands rs e = [] := by
+    unfold cands; simp only
+    have : rs.filter (·.applies e) = [] := List.filter_eq_nil_iff.mpr (by simpa using h)
+    simp [this]
+  unfold replTrace; cases rs.length with
+  | zero => rfl
+  | succ n => simp [replTraceF, hc]
+
+/-- 614-616 then 120.3: the event that comes out of the replacement loop is dealt with its results;
+W1: the effects that applied write back first (wbG) -/
 def primRD (sp : SB.Perm) (pick : List (Rep Prim) → Prim → Nat) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) : Game :=
   if nullP q then g else
   match (replace pick rs q).1 with
-  | none => g
-  | some q' => primD sp src g q'
+  | none => wbG (replTrace pick rs q) g
+  | some q' => primD sp src (wbG (replTrace pick rs q) g) q'
 
 /-! ## Frame facts (needed by the loop's invariants) -/
 
@@ -169,12 +218,17 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
 theorem primD_null (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : nullP q = true) : primD sp src g q = g := by
   cases q <;> simp only [nullP, beq_iff_eq] at h <;> (first | exact absurd h (by decide) | (subst h; simp [primD, prim]))
 
+theorem wbG_dkeeps (tr) (g : Game) : DKeeps g (wbG tr g) := by
+  unfold wbG; split
+  · exact DKeeps.refl g
+  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 theorem primRD_dkeeps (sp pick rs src) (g : Game) (q : Prim) : DKeeps g (primRD sp pick rs src g q) := by
   unfold primRD; split
   · exact DKeeps.refl g
   · split
-    · exact DKeeps.refl g
-    · exact primD_dkeeps _ _ _ _
+    · exact wbG_dkeeps _ g
+    · exact (wbG_dkeeps _ g).trans (primD_dkeeps _ _ _ _)
 
 theorem foldl_dkeeps {α : Type} (f : Game → α → Game) (hf : ∀ g a, DKeeps g (f g a)) :
     ∀ (l : List α) (g : Game), DKeeps g (l.foldl f g)
@@ -185,13 +239,15 @@ theorem foldl_dkeeps {α : Type} (f : Game → α → Game) (hf : ∀ g a, DKeep
 
 /-- 615/614.10: an event replaced by nothing has no results at all (no lifelink, no deathtouch, no counters) -/
 theorem rd_prevented (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim)
-    (h : (replace pick rs q).1 = none) : primRD sp pick rs src g q = g := by
-  unfold primRD; rw [h]; split <;> rfl
+    (h : (replace pick rs q).1 = none) : primRD sp pick rs src g q = g ∨ primRD sp pick rs src g q = wbG (replTrace pick rs q) g := by
+  unfold primRD; rw [h]; split
+  · exact .inl rfl
+  · exact .inr rfl
 
 /-- 614.1: no applicable replacement: the event is dealt as proposed, with its results -/
 theorem rd_none (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim)
     (h : ∀ r ∈ rs, r.applies q = false) : primRD sp pick rs src g q = primD sp src g q := by
-  unfold primRD; rw [replace_none_apply pick rs q h]; split
+  unfold primRD; rw [replace_none_apply pick rs q h, replTrace_none pick rs q h]; split
   · rename_i hn; exact (primD_null sp src g q hn).symm
   · rfl
 

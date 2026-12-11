@@ -401,7 +401,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .destroy t rz, g => by
       rcases destroy_shape g t rz with e | e | ⟨z, h1, h2, e⟩ <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
-      · exact keeps_of_map _ _ (onObj_ids g t shF (fun _ => ⟨rfl, rfl⟩)).symm
+      · exact keeps_of_map _ _ (onObj_ids g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩)).symm
       · exact moveBf_back g t z (by simp [h1, h2])
   | .sacrifice t rz, g => by
       rcases sacrifice_shape g t rz with e | ⟨z, h1, h2, e⟩ <;> rw [e]
@@ -433,6 +433,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .choose pl k imp d n f o, g => EffI.back (o (pickC g pl k imp d n f)) g
   | .look r k, g => EffI.back (k (r g)) g
   | .bottom pl q, g => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mp ho, rfl, hz⟩
+  | .arrange pl q tp k, g => fun o ho hz => ⟨o, (arrObjs_mem g pl (q g) tp (k g) o).mp ho, rfl, hz⟩
   | .draw pl, g => by
       simp only [EffI.run]; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩

@@ -66,14 +66,17 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
   | heal t n => exact prim_prefix src g _
   | loy t n => exact prim_prefix src g _
 
+theorem wbG_evs' (tr : List (Nat × Nat × Nat)) (g : Game) : (wbG tr g).evs = g.evs := by
+  unfold wbG; split <;> rfl
+
 /-- 614.4/615.4: after the replacement loop, the instruction only adds to the history -/
 theorem primRD_prefix (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) :
     g.evs <+: (primRD sp pick rs src g q).evs := by
   unfold primRD; split
   · exact List.prefix_refl _
   · split
-    · exact List.prefix_refl _
-    · exact primD_prefix _ _ _ _
+    · rw [wbG_evs']; exact List.prefix_refl _
+    · exact List.IsPrefix.trans (by rw [wbG_evs']; exact List.prefix_refl _) (primD_prefix sp src _ _)
 
 /-- 608.2c: a list of instructions, in order -/
 def runRD (sp : SB.Perm) (pick : List (Rep Prim) → Prim → Nat) (rs : List (Rep Prim)) (src : Nat) (g : Game) (ps : List Prim) : Game :=

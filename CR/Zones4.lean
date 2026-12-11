@@ -29,7 +29,7 @@ theorem moveTo_old_gone (g : Game) (o : GO) (z : Zone) (x : GO) (hx : x ∈ (mov
 
 /-- 400.7/403.4: the new object is in zone z with the next id, a fresh status, and one zone event -/
 theorem moveTo_new (g : Game) (o : GO) (z : Zone) :
-    { o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z }).reborn } ∈ (moveTo g o z).objs ∧
+    { o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn } ∈ (moveTo g o z).objs ∧
     (moveTo g o z).fresh = g.fresh + 1 ∧ (moveTo g o z).evs = g.evs ++ [.zone o.p.id g.fresh o.zone z] := by
   simp [moveTo]
 

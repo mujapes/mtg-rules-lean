@@ -108,6 +108,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
       show Game.tk (b.run (a.run g)) = _
       rw [run_tk b _, run_tk a g]
   | .bottom _ _, g => rfl
+  | .arrange _ _ _ _, g => rfl
   | .draw _, g => by simp only [EffI.run]; split; rfl; split; exact moveFirst_tk _ _ _; rfl
   | .choose pl k imp d n f o, g => run_tk (o (pickC g pl k imp d n f)) g
   | .look r k, g => run_tk (k (r g)) g
@@ -141,11 +142,12 @@ theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk :
   cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk]) <;> rfl
 
 theorem primRD_tk (sp pick rs src) (g : Game) (q : Prim) : (primRD sp pick rs src g q).tk = g.tk := by
+  have hw : (wbG (replTrace pick rs q) g).tk = g.tk := by unfold wbG; split <;> rfl
   unfold primRD; split
   · rfl
   · split
-    · rfl
-    · exact primD_tk _ _ _ _
+    · exact hw
+    · rw [primD_tk]; exact hw
 
 theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).tk = g.tk :=
   foldl_tk _ (fun h a => primRD_tk _ _ _ _ h _) _ g

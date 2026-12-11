@@ -145,7 +145,7 @@ theorem emblem_survives (g : Game) (e : GO) (he : e ∈ g.objs) (hz : e.zone = .
     | some o => by_cases hi : o.p.has SB.Flag.indestr = true
                 · simp only [hi, if_true]; exact he
                 · dsimp only; rw [if_neg hi]; split
-                  · simp only [shieldOff, List.mem_map]; exact ⟨e, he, by simp [onBf, hz]⟩
+                  · simp only [repOff, List.mem_map]; exact ⟨e, he, by simp [onBf, hz]⟩
                   · exact hm _
   · unfold sacrifice
     cases findBf g t with

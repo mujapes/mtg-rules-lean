@@ -41,6 +41,32 @@ theorem botObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) : (botObjs g pl q).
 theorem botObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (o : GO) : o ∈ botObjs g pl q ↔ o ∈ g.objs :=
   (botObjs_perm g pl q).mem_iff
 
+/-- W1 (EffI.arrange): pl's library cards with q, in the chosen order (key, lower first) -/
+def arrSel (g : Game) (pl : Nat) (q : GO → Bool) (key : Nat → Nat) : List GO :=
+  (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (key a.p.id ≤ key b.p.id))
+
+/-- W1: those cards on top of the library (start of the object list: first among pl's library cards)
+or on the bottom (end of the list); every other object keeps its relative place -/
+def arrObjs (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) : List GO :=
+  if top then arrSel g pl q key ++ g.objs.filter (fun o => !(isZ .library pl o && q o))
+  else g.objs.filter (fun o => !(isZ .library pl o && q o)) ++ arrSel g pl q key
+
+theorem arrObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) :
+    (arrObjs g pl q top key).Perm g.objs := by
+  have h2 : (g.objs.filter (fun o => !(isZ .library pl o && q o)) ++ arrSel g pl q key).Perm g.objs := by
+    unfold arrSel
+    refine ((List.mergeSort_perm _ _).append_left _).trans ?_
+    refine List.perm_append_comm.trans ?_
+    have := List.filter_append_perm (fun o => isZ .library pl o && q o) g.objs
+    simpa using this
+  unfold arrObjs; split
+  · exact List.perm_append_comm.trans h2
+  · exact h2
+
+theorem arrObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) (o : GO) :
+    o ∈ arrObjs g pl q top key ↔ o ∈ g.objs :=
+  (arrObjs_perm g pl q top key).mem_iff
+
 /-- 701.21a + 122.1h: sacrifice permanent t: to its owner's graveyard, or exile with a finality
 counter; indestructible and shield counters do not stop it -/
 def sacG (g : Game) (t : Nat) : Game :=
@@ -53,6 +79,8 @@ def shF (x : GO) : GO := { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.s
 
 theorem shieldOff_eq (g : Game) (t : Nat) : shieldOff g t = onObj g t shF := rfl
 
+theorem repOff_eq (g : Game) (t : Nat) : repOff g t = onObj g t (dRep g.cleanups) := rfl
+
 /-- 614.6 then 122.1h (616.1 order as Game.dieZ, OWN CALL HOLES-FILLED): the replacement rz rewrites the graveyard
 destination first; a finality counter then sends a permanent still headed for the graveyard to exile -/
 def finAfter (o : GO) (z : Zone) : Zone := if z = .graveyard then finZ o else z
@@ -62,7 +90,7 @@ the stack or outside the game (as EffI.leave): such a replaced destination does 
 def destroyZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
   match findBf g t with
   | some o => if o.p.has SB.Flag.indestr then g
-              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t   -- W1: 701.19a regeneration or 122.1c shield (dRep)
               else if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
               else moveBf g t (finAfter o (rz .graveyard))
   | none => g
@@ -124,12 +152,13 @@ def EffI.run : EffI → Game → Game
   | .look r k, g => (k (r g)).run g
   | .emblem pl, g => emblemG g pl
   | .bottom pl q, g => { g with objs := botObjs g pl q }
+  | .arrange pl q tp k, g => { g with objs := arrObjs g pl (q g) tp (k g) }   -- W1: no zone change, no new object
   | .draw pl, g => if !liveP g pl then g else if g.objs.any (isZ .library pl) then drawEvG pl (moveFirst (fun o => o.zone != .stack && (nbf .hand o && isZ .library pl o)) .hand g) else drewG g pl   -- R36 GAPS 345: 121.1 a draw emits its own event
 
 /-- the loop's destroy (701.8a) is one of: nothing (702.12b indestructible, or gone), the
 shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
 theorem destroy_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
-    (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = onObj g t shF ∨
+    (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = onObj g t (dRep g.cleanups) ∨
       ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.destroy t rz).run g = moveBf g t z := by
   simp only [EffI.run, destroyZ]
   split
@@ -231,7 +260,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .destroy t rz, g, h => by
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
-      · exact onObj_valid g t shF (fun _ => ⟨rfl, rfl⟩) h
+      · exact onObj_valid g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩) h
       · exact moveBf_valid g t z h
   | .sacrifice t rz, g, h => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
@@ -239,6 +268,8 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       · exact moveBf_valid g t z h
   | .bottom pl q, g, h => ⟨fun o ho => h.1 o ((botObjs_mem g pl q o).mp ho),
       ((botObjs_perm g pl q).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
+  | .arrange pl q tp k, g, h => ⟨fun o ho => h.1 o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho),
+      ((arrObjs_perm g pl (q g) tp (k g)).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
 
 /-- any card-effect table written in the effect language -/
 def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }

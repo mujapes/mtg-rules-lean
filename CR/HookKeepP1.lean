@@ -122,6 +122,7 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .bind e k, g, h => (run_hk e g h.1).trans (run_hk (k g.fresh) (e.run g) (h.2 _))
   | .seq a b, g, h => (run_hk a g h.1).trans (run_hk b (a.run g) h.2)
   | .bottom _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
+  | .arrange _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .choose pl k imp d n f o, g, h => run_hk (o (pickC g pl k imp d n f)) g (h _)
   | .look r k, g, h => run_hk (k (r g)) g (h _)
 

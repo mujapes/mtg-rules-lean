@@ -99,6 +99,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
       · exact run_fc a g h.1 x h1
       · exact .inr h1
   | .bottom _ _, g, _, x, hx => .inl hx
+  | .arrange _ _ _ _, g, _, x, hx => .inl hx
   | .choose pl k imp d n f o, g, h, x, hx => run_fc (o (pickC g pl k imp d n f)) g (h _) x hx
   | .look r k, g, h, x, hx => run_fc (k (r g)) g (h _) x hx
 
@@ -132,6 +133,7 @@ theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P
   | .bind e k, h => ⟨mask_NG ok okP e h.1, fun n => mask_NG ok okP (k n) (h.2 n)⟩
   | .seq a b, h => ⟨mask_NG ok okP a h.1, mask_NG ok okP b h.2⟩
   | .bottom _ _, _ => trivial
+  | .arrange _ _ _ _, _ => trivial
   | .draw _, _ => trivial
   | .choose _ _ _ _ _ _ o, h => fun i => mask_NG ok okP (o i) (h i)
   | .look r k, h => fun i => mask_NG ok okP (k i) (h i)

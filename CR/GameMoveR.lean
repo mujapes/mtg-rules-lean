@@ -25,7 +25,7 @@ def moveR (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (g : Game) 
 def destroyR (pick : List (Rep Mv) → Mv → Nat) (rs : List (Rep Mv)) (g : Game) (t : Nat) : Game :=
   match findBf g t with
   | some o => if o.p.has SB.Flag.indestr then g
-              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t   -- W1: 701.19a regeneration or 122.1c shield (GameMove.dRep)
               else moveR pick rs g ⟨t, finZ o⟩
   | none => g
 

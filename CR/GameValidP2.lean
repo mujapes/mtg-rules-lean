@@ -298,7 +298,7 @@ def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
   | c :: cs => if c.owner == pl && q c then some (c, cs) else (pickOut pl q cs).map (fun r => (r.1, c :: r.2))
 
 /-- 400.7/400.11b: a card brought into the game is a new object (fresh id), owned and controlled by pl -/
-def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := ({ c.p with id := n, ctrl := pl }).reborn }
+def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := ({ c.p with id := n, ctrl := pl, ts := n }).reborn }   -- W1: 613.7d
 
 /-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
 into zone z (any zone but the stack and outside itself; onto the battlefield as a new permanent,
@@ -378,6 +378,7 @@ inductive EffI where
   | destroy (t : Nat) (rz : Zone → Zone := id)   -- rz: 614.6 "instead" zone replacement of the graveyard destination (EffI.replZ; id = none); 701.8a/702.12b/122.1c/122.1h: destroy permanent t (Gm.destroy: indestructible stops it, a shield counter replaces it, a finality counter exiles it)
   | sacrifice (t : Nat) (rz : Zone → Zone := id)   -- rz as for destroy; 701.21a/122.1h: permanent t is sacrificed (graveyard, exile with a finality counter; indestructible and shield do not stop it)
   | bottom (pl : Nat) (q : GO → Bool)   -- 401.4: pl's library cards with q go to the bottom, in the random order Game.rnd
+  | arrange (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)   -- W1 (401.7, 701.22a/701.25a/701.29a/701.30a, 701.23/24): pl's library cards with q are put on top (top) or on the bottom of that library in the order the deciding player chose (key, read as the effect resolves: lower first, e.g. from Game.picks); no zone change (400.7 does not apply), every other object keeps its place
   | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
   | emblem (pl : Nat)   -- 114.1 (R19): pl gets an emblem (emblemG: a new command-zone object, no event)
   | look (r : Game → Nat) (k : Nat → EffI)   -- R13: read a number from the game as the effect resolves and go on with k: 706 a die result (Game.dieO), 705 a flip (Game.coinO), 607.2 the linked-ability ledger (Game.links)

@@ -27,25 +27,35 @@ theorem destroy_indestr (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = true) : (EffI.destroy t).run g = g := by
   simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, if_true]
 
+/-- W1: with no regeneration shield in the game, the destruction replacement is the shield counter alone -/
+theorem repOff_plain (g : Game) (t : Nat) (hr : ∀ x ∈ g.objs, x.rgn = []) : repOff g t = shieldOff g t := by
+  unfold repOff shieldOff; congr 1; apply List.map_congr_left; intro x hx; split
+  · simp [dRep, regAlive, hr x hx]
+  · rfl
+
+theorem noregen_o {g : Game} {t : Nat} {o : GO} (hf : findBf g t = some o) (hr : ∀ x ∈ g.objs, x.rgn = []) :
+    regAlive g.cleanups o = false := by
+  simp [regAlive, hr o (List.mem_of_find?_eq_some hf)]
+
 /-- 122.1c: a shield counter replaces the destruction: one shield counter is removed instead -/
 theorem destroy_shield (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
-    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = true) :
+    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = true) (hr : ∀ x ∈ g.objs, x.rgn = []) :
     (EffI.destroy t).run g = shieldOff g t := by
-  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs, if_true]; rfl
+  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs, noregen_o hf hr, Bool.false_or, if_true, Bool.false_eq_true, ite_false]; exact repOff_plain g t hr
 
 /-- 701.8a + 122.1h: otherwise it moves to its owner's graveyard, or to exile with finality -/
 theorem destroy_moves (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
-    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false) :
+    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = []) :
     (EffI.destroy t).run g = moveBf g t (finZ o) := by
-  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs]; rfl
+  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs, noregen_o hf hr, Bool.false_or, Bool.false_eq_true, ite_false]
 
 /-- 122.1h: a destroyed permanent with a finality counter is exiled -/
 theorem destroy_finality (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
-    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false)
+    (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = [])
     (hn : o.p.ctrs.contains SB.CK.finality = true) :
     (EffI.destroy t).run g = moveBf g t .exile := by
   have hn' : SB.CK.finality ∈ o.p.ctrs := by simpa using hn
-  rw [destroy_moves g t o hf hi hs]; simp [finZ, hn']
+  rw [destroy_moves g t o hf hi hs hr]; simp [finZ, hn']
 
 /-- the shield replacement moves nothing: same objects (one counter fewer), no zone event,
 no new object (the permanent stays the same object, 400.7 does not apply) -/
@@ -67,7 +77,7 @@ replaced elsewhere goes to exile -/
 theorem sba_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
     (hg : deathZ o.dz = .graveyard) (hn : o.p.ctrs.contains SB.CK.finality = true) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := by
-  refine ⟨{ o with zone := dieZ o, p := ({ o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
   have hn' : SB.CK.finality ∈ o.p.ctrs := by simpa using hn
   simp [dieZ, hg, hn']
 
@@ -75,7 +85,7 @@ theorem sba_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.
 theorem sba_no_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
     (hn : o.p.ctrs.contains SB.CK.finality = false) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = deathZ o.dz := by
-  refine ⟨{ o with zone := dieZ o, p := ({ o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
   have hn' : SB.CK.finality ∉ o.p.ctrs := by simpa using hn
   simp [dieZ, hn']
 
@@ -84,7 +94,7 @@ destination; finality only redirects a death that would reach the graveyard -/
 theorem sba_replaced_kept (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true)
     (hg : deathZ o.dz ≠ .graveyard) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = deathZ o.dz := by
-  refine ⟨{ o with zone := dieZ o, p := ({ o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
+  refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp only [Gm.act, hb, hd, if_true], ?_⟩
   simp [dieZ, hg]
 
 end CR.DestroyLoop

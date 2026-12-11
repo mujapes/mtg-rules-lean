@@ -362,3 +362,44 @@ ledger (Game.lean:123) has no loop writer (grep 'links :=' = 0): EffI.book write
 - **K39-DiceCoins** W0 (12): 705.2 705.3 706.2 706.2a 706.2b 706.3b 706.3c 706.4 706.5 706.6 706.8 706.8c
 - **K40-SBACounters** W0 (5): 122.3 122.4 122.8 122.9 704.5h
 - **K43-Linked** W0 (17): 406.6 607.1a 607.1c 607.2b 607.2c 607.2e 607.2f 607.2g 607.2h 607.2i 607.2j 607.2k 607.2m 607.2n 607.2p 607.2q 614.14
+
+## W1 engine edit: verified pieces (W1 worker, 2026-12-10)
+Inventory from clusters.tsv wave 1 (449 rows) + ledger notes, each claim grepped against the machine
+(Game*/SBAP*/DmgLoop/DmgResult/Replace/Layers/Events/Hook*/FaceStep/TeamRun).
+
+DROPPED, already on the machine (rows go to leaf proofs, no hub edit):
+- name choice (K08 201.4x, 709.4a ... 723.5): `EffI.choose pl k imp d n feas opts` + `Game.picks` is a chosen value with
+  a feasibility gate; no `Game.nameCh` needed.
+- search / shuffle (K10 701.23x/701.24x): `EffI.first q z` (search-to-zone), `EffI.bottom pl q` with `Game.rnd` (ZoneAll.wholeLib).
+- prevention/replacement read from the game (K09 609.7, 615.1/1a/2, 702.64): `RCtx.reps : Game → Perm → List (Rep Prim)` +
+  616.1 `replace` with `pick` in the combat-damage path (GameValidStackP7 dmg fold, primRD). Missing is only the write-back.
+- "until" return (K06 610.3x): `EffI.delay` with `DOpt.ref` (603.7c object it refers to) + `EffI.bind` (new id).
+- text-changing store `Game.txt`, face choice `Game.faceCh`, face set on the stack (moveStackObj applies entO/nrmP).
+- normal set when going stack -> other zone: present (entO in moveStackObj). Missing only on battlefield -> zone (moveBf).
+
+IMPLEMENTED in the one W1 hub pass:
+| piece | hub file | rows it unlocks |
+|---|---|---|
+| H1 timestamp on zone entry (ts := new id) in moveBf, firstTo, moveStackObj | GameMove, GameCards, GameValidStackP3 | 613.7d, 400.7 (K07) |
+| H2 leaving the battlefield: normal characteristics (nrmP) and copy undone (GO.cvo restored, 400.7/707) | Game (GO.cvo), GameMove | K13 712.6a/719.4/716.x off-battlefield rows; K11 copy rows (copy = leaf EffI.gen writing copiable values with wear, cvo saved) |
+| H3 last known information: Game.lki written by moveBf, read by srcOf when the source is gone | Game, GameMove, DmgResult | K19 702.2e 702.15c 702.80b 702.90d (+e rows) |
+| H4 replacement/prevention write-back: Game.repW (ext-only) applied after the 616.1 loop in primRD, trace = Replace.replTrace | Game, Replace, DmgLoop | K09 shield depletion 615.7/615.8/615.10/615.11, 702.64b, 615.5 |
+| H5 regeneration shield: Game.regen read by the effect destroy (destroyZ) | Game, GameValidP3 | K09 701.19a 614.8 701.8c 702.89a (effect destroy) |
+| H6 EffI.arrange (library reorder to top/bottom in a chosen order, no zone change) | GameValidP2/P3 + invariant cases | K10 401.7, K25 701.22a 701.25a 701.29a 701.30a |
+
+NOT DONE in this pass (reason):
+- GO.parts (meld/merge, split halves): splitting one object into n cards on leaving changes `fresh + 1` in every mover
+  theorem; needs its own pass (K14 46, K13 709.5x).
+- 704.5x/704.5y: the protector map is `CS.prot` (combat state), SBAs run on `Game`; needs prot moved into Game (K16).
+- Qual codes (K27): Qual.hits uses all 8 residues of q % 8; widening re-encodes every existing quality theorem.
+- prevention/replacement for non-combat (effect) damage: EffI.run `.prims` has no RCtx; needs reps stored in Game.
+- SBA-destruction regeneration (704.5g): SB.step is per-object on the bf view; regen there needs a game write.
+
+W1 result (2026-12-11): hub pass H1-H6 built in one rebuild loop, full trusted gate ok (809 targets, 399 s), audit-imports 0; leaf modules CovW1_K07 (613.7d), CovW1_K13 (712.6a 710.2
+719.4; 710.4 partial), CovW1_K09 (701.19a 614.8 701.8c 615.7; 701.19c partial), CovW1_K25 (701.22a 701.29a),
+CovW1_K11 (613.2a 613.2c 707.2a 707.2c 707.4 707.8 707.9 707.9b 707.9c 701.54b), CovW1_K10 (701.23d), CovW1_K16 (704.5v
+re-credit). Every other wave-1 row carries a "W1 open: ..." reason in ledger.tsv naming the missing piece (W6 input).
+Existing theorems that needed a new hypothesis (no regeneration shields in the game, `hr`): DestroyLoop.destroy_shield/
+destroy_moves/destroy_finality, ExileInstead.destroy_exiled/shield_first/finality_after/replZ_destroy; restated with the
+write-back: DmgLoop.rd_prevented, ReplaceNull.nonnull_same. LKI (H3) is kept and read by srcOf, but no W1 row credits it:
+effect damage (EffI.prims) applies no source keyword results, so 702.2e/15c/80b/90d need that piece first (W6).

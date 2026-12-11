@@ -14,7 +14,7 @@ open CR CR.Gm
 /-- firstTo: if the moved object no longer satisfies the selection (it left the zone), the
 selected objects after the move are the old ones minus the first, in the same order -/
 theorem firstTo_rest (q : GO → Bool) (z : Zone) (f : Nat)
-    (hq : ∀ o : GO, q { o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z }).reborn } = false) :
+    (hq : ∀ o : GO, q { o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z, ts := f }).reborn } = false) :
     ∀ (l : List GO) r, firstTo q z f l = some r → r.1.filter q = (l.filter q).tail
   | [], _, h => by simp [firstTo] at h
   | o :: os, r, h => by

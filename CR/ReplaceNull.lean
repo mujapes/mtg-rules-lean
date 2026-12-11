@@ -34,7 +34,7 @@ theorem zero_counters_nothing (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : 
 
 /-- every real instruction: the replacement loop as before (the event that comes out is dealt) -/
 theorem nonnull_same (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q q' : Prim) (h : nullP q = false)
-    (hr : (replace pick rs q).1 = some q') : primRD sp pick rs src g q = primD sp src g q' := by
+    (hr : (replace pick rs q).1 = some q') : primRD sp pick rs src g q = primD sp src (wbG (replTrace pick rs q) g) q' := by
   unfold primRD; rw [if_neg (by simp [h]), hr]
 
 /-- damage of n > 0 is never null -/

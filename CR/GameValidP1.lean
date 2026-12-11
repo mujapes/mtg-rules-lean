@@ -170,7 +170,7 @@ theorem freshMove (objs : List GO) (f t : Nat) (n : GO) (hn : n.p.id = f)
 theorem moveBf_valid (g : Game) (t : Nat) (z : Zone) (h : Valid12 g) : Valid12 (moveBf g t z) := by
   unfold moveBf; split
   · exact h
-  · exact freshMove g.objs g.fresh t _ rfl h.1 h.2
+  · exact freshMove g.objs g.fresh t _ (by simp) h.1 h.2
 
 theorem moveTo_valid (g : Game) (o : GO) (z : Zone) (h : Valid12 g) : Valid12 (moveTo g o z) := by
   unfold moveTo

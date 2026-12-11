@@ -87,6 +87,7 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
   | .putOntoC _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .fromOut _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .bottom _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
+  | .arrange _ _ _ _, t, h => by simp [EffI.mask, EffI.Acts] at h
   | .token _, t, h | .tokenOf _, t, h | .emblem _, t, h | .book _ _, t, h | .gen _ _ _ _, t, h | .lose _, t, h | .delay _ _ _ _ _, t, h | .first _ _, t, h => by
     simp [EffI.mask, EffI.Acts] at h
   | .under e _, t, h => by

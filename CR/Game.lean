@@ -36,6 +36,8 @@ structure GO where
   nrm : Option Perm := none  -- R96 (bundle B1, sections 709 to 723): the card's NORMAL characteristics, present exactly for a card printed with alternative sets of characteristics (card data, never changed by the loop); the set in use is the one written in p (GO.altUp)
   alt : List Perm := []      -- R96: the alternative sets of characteristics printed on the card, in order (split: left half, right half; double-faced: the back face; adventurer/omen/prototype/preparation: the inset frame)
   cmdr : Option Nat := none  -- 903.3 (R108): commander designation (the commander key; kept by every zone change, which copies the object: 903.3 the designation is a property of the card)
+  cvo : Option Perm := none  -- W1 (613.2/707.2, layer 1): the object's own characteristics while a copy effect has written another object's copiable values into p (none = not copying); the battlefield mover restores them when it leaves (400.7: the new object is not a copy)
+  rgn : List Nat := []       -- W1 (701.19a/614.8): regeneration shields on this permanent, each by the Game.cleanups value when created ("the next time it would be destroyed this turn": only one made this turn, 514.2, is alive); a new object (400.7) has none
   lay : Nat := 0             -- R96: the card's layout (Gm.Lay: 0 = ordinary, split, fuse split, flip, nonmodal DFC, modal DFC, adventurer, omen, prototype, preparation, meld)
 
 /-- 603.7 a delayed triggered ability waiting in the game: controller, source, which of the source's
@@ -156,6 +158,9 @@ structure Game where
   team : Option (Nat → Nat) := none   -- 805.1/808/809/810.1 (R104, GAPS 373): team of each seat; none = no teams (every player is their own team, 104.2a/104.3 as before)
   tshare : Bool := false   -- 810.4/810.8c-d/810.10 (R104, GAPS 373): teams share life total and poison counters (Two-Headed Giant); only read when team = some _
   emp : Option (Nat → Nat) := none   -- 809.5/104.2d/104.3i/104.4h (R106, GAPS 373): Emperor variant: the emperor seat of each team (indexed by team); none = no emperors
+  lki : List Perm := []   -- W1 (608.2h/113.7a/702.2e/702.15c/702.80b/702.90d): last known information: the permanent record of each object as it last existed on the battlefield, newest last; written by the battlefield mover (moveBf), read by the damage-source lookup (srcOf) when the source is gone
+  repW : List (Nat × Nat × Nat) → (Nat → List (List Int)) → (Nat → List (List Int)) := fun _ x => x   -- W1 (615.7/615.8/615.10/615.11/702.64b): write-back of the replacement/prevention effects applied to one event: the trace (effect tag, amount before, amount after) of the 616.1 loop goes to card data that updates its records in the extension store (a "prevent the next N" shield decreases N); only Game.ext changes. Default: nothing
+
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
@@ -189,6 +194,35 @@ def nrmP (o : GO) (p : Perm) : Perm :=
   match o.nrm with
   | some n => wear n p
   | none => p
+
+/-- W1 (400.7, 707.2, 712.6a/716.4/719.4/721.4): the characteristics an object has after it leaves the
+battlefield: a copy effect on it no longer applies (its own values, GO.cvo, come back) and a card printed
+with alternative sets has only its normal set; every other object: unchanged -/
+def leaveP (o : GO) (p : Perm) : Perm :=
+  nrmP o (match o.cvo with
+    | some c => wear c p
+    | none => p)
+
+@[simp] theorem leaveP_plain (o : GO) (p : Perm) (h1 : o.cvo = none) (h2 : o.nrm = none) : leaveP o p = p := by
+  simp [leaveP, nrmP, h1, h2]
+
+@[simp] theorem leaveP_id (o : GO) (p : Perm) : (leaveP o p).id = p.id := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
+
+@[simp] theorem leaveP_ctrl (o : GO) (p : Perm) : (leaveP o p).ctrl = p.ctrl := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
+
+@[simp] theorem leaveP_attached (o : GO) (p : Perm) : (leaveP o p).attached = p.attached := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
+
+@[simp] theorem leaveP_ts (o : GO) (p : Perm) : (leaveP o p).ts = p.ts := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
+
+@[simp] theorem leaveP_attachedPl (o : GO) (p : Perm) : (leaveP o p).attachedPl = p.attachedPl := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
+
+@[simp] theorem leaveP_bctl (o : GO) (p : Perm) : (leaveP o p).bctl = p.bctl := by
+  unfold leaveP nrmP; split <;> split <;> simp [wear]
 
 /-- an alternative set of characteristics is in use on o (its name is not its normal name) -/
 def GO.altUp (o : GO) : Bool :=
@@ -606,7 +640,7 @@ def dieZ (o : GO) : Zone :=
 /-- per-object SBA result: `none` = ceases to exist. -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
-    if dies V o.p then some { o with zone := dieZ o, p := ({ o.p with ctrl := o.owner }).reborn }
+    if dies V o.p then some { o with zone := dieZ o, cvo := none, rgn := [], p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
     else some { o with p := fixP V o.p }
   else if ceases o then none else some o
 
@@ -622,7 +656,7 @@ def run (V : G) : Nat → List GO → List GO × List Event × Nat
       if o'.zone = o.zone then let r := run V f os; (o' :: r.1, r.2.1, r.2.2)
       else
         let r := run V (f+1) os
-        ({ o' with p := { o'.p with id := f } } :: r.1, .zone o.p.id f o.zone o'.zone :: r.2.1, r.2.2)
+        ({ o' with p := { o'.p with id := f, ts := f } } :: r.1, .zone o.p.id f o.zone o'.zone :: r.2.1, r.2.2)
 
 /-- 104.3/603.10f (R27, GAPS 318): a "lost" event for every player the SBA round makes lose the game -/
 def lostEvs (g : Game) : List Event :=
@@ -637,7 +671,7 @@ def unattEvs (g : Game) : List Event :=
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g }   -- every other field (effects, phasing, face-down, choices) is kept
+    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g, lki := g.lki ++ (g.objs.filter onBf).map (·.p) }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
   else g
 
 /-! ## measure -/
@@ -708,6 +742,9 @@ theorem M_lt (V : G) : ∀ l : List GO,
       | none => simp [ha, mo] at h1; simp [M] at *; omega
       | some o' => simp [ha, mo] at h1; simp [M] at *; omega
 
+theorem m_idts (o : GO) (i : Nat) : m { o with p := { o.p with id := i, ts := i } } = m o := by
+  simp [m, onBf, ceases, w]
+
 theorem m_id (o : GO) (i : Nat) : m { o with p := { o.p with id := i } } = m o := by
   simp [m, onBf, ceases, w]
 
@@ -720,7 +757,7 @@ theorem M_run (V : G) : ∀ (f : Nat) (l : List GO), M (run V f l).1 = M (l.filt
     | some o' =>
       simp only; split
       · simp [M] at *; have := M_run V f os; simp [M] at this; omega
-      · have := M_run V (f+1) os; have := m_id o' f; simp [M] at *; omega
+      · have := M_run V (f+1) os; have := m_idts o' f; simp [M] at *; omega
 
 theorem markPls_live_le (g : Game) :
     ((markPls g).filter fun p => !p.lost).length ≤ (g.pls.filter fun p => !p.lost).length := by

@@ -102,7 +102,7 @@ theorem sneakEnt_only : EntOnly sneakEnt := by
 theorem sneak_res_tapped (perm : Nat → Bool) (g : Game) (i : Nat) (o : GO) (k n : Nat)
     (hf : findStack g i = some o) (hn : phyRow g i = none) (hm : impN g i o.p.name = 0) (hp : perm o.p.name = true)
     (hs : sneakPaid g i o.p.name = true) (ht : sneakTgt g i = some (k, n)) :
-    let x : GO := { o with zone := .battlefield, token := o.token || o.copy, p := ({ o.p with id := g.fresh }).reborn }
+    let x : GO := { o with zone := .battlefield, token := o.token || o.copy, p := ({ o.p with id := g.fresh, ts := g.fresh }).reborn }
     { x with p := { x.p with tapped := true } } ∈ (finishSpell perm g i sneakEnt).objs := by
   intro x
   rw [finish_ent perm g i o _ hf]

@@ -72,7 +72,7 @@ theorem moveBf_seats {n : Nat} (g : Game) (t : Nat) (z : Zone) (h : Seats n g) :
   · exact h
   · rename_i o hf
     have hm := (find_mem _ _ _ hf).1
-    exact seats_filter_app g.objs t o _ hm (D_zctl o z _ rfl rfl) h
+    exact seats_filter_app g.objs t o _ hm (D_zctl o z _ (by simp) (by simp)) h
 
 
 theorem crewRec_seats {n : Nat} (g : Game) (src : Nat) (a : Ab) (cs : List Nat) (h : Seats n g) : Seats n (crewRec g src a cs) := by
@@ -215,7 +215,7 @@ theorem act_D (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') : D o o' := by
   unfold Gm.act at h
   split at h
   · split at h
-    · cases h; exact ⟨rfl, Or.inr rfl⟩
+    · cases h; exact ⟨rfl, Or.inr (by simp)⟩
     · cases h; exact ⟨rfl, Or.inl (fixP_ctrl V o.p)⟩
   · split at h
     · cases h
@@ -363,6 +363,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .bind e k, g, he, h => EffI.run_seats (k g.fresh) _ (he.2 _) (EffI.run_seats e g he.1 h)
   | .seq a b, g, he, h => EffI.run_seats b _ he.2 (EffI.run_seats a g he.1 h)
   | .bottom pl q, g, _, h => fun o ho => h o ((botObjs_mem g pl q o).mp ho)
+  | .arrange pl q tp k, g, _, h => fun o ho => h o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho)
   | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
   | .look r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h
 

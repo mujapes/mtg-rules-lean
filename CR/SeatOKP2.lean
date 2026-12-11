@@ -44,11 +44,13 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
 
 theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (primRD sp pick rs src g q) := by
+  have hw : Seats n (wbG (replTrace pick rs q) g) := by
+    intro o ho; rw [(wbG_hooks _ g).2.2.1] at ho; exact h o ho
   unfold primRD; split
   · exact h
   · split
-    · exact h
-    · exact primD_seats _ _ _ _ h
+    · exact hw
+    · exact primD_seats _ _ _ _ hw
 
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
@@ -88,6 +90,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
   | .bottom _ _, he => he
+  | .arrange _ _ _ _, he => he
   | .draw _, he => he
   | .choose _ _ _ _ _ _ o, he => fun i => EffI.mask_seatOK ok okP (o i) (he i)
   | .look r k, he => fun i => EffI.mask_seatOK ok okP (k i) (he i)

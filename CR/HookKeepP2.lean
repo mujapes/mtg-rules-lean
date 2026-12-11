@@ -116,6 +116,7 @@ theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask
   | .bind e k, h => ⟨mask_HKD ok okP e h.1, fun n => mask_HKD ok okP (k n) (h.2 n)⟩
   | .seq a b, h => ⟨mask_HKD ok okP a h.1, mask_HKD ok okP b h.2⟩
   | .bottom _ _, _ => trivial
+  | .arrange _ _ _ _, _ => trivial
   | .draw _, _ => trivial
   | .choose _ _ _ _ _ _ o, h => fun i => mask_HKD ok okP (o i) (h i)
   | .look r k, h => fun i => mask_HKD ok okP (k i) (h i)

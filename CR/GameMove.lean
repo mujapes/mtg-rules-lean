@@ -14,15 +14,19 @@ open CR
 
 def findBf (g : Game) (t : Nat) : Option GO := g.objs.find? fun o => o.p.id == t && onBf o
 
-/-- battlefield -> zone z as a new object, attachments cleared, one zone event. -/
+/-- battlefield -> zone z as a new object, attachments cleared, one zone event.
+W1: 613.7d the new object gets a timestamp as it enters (ts = its new id, the loop's clock g.fresh);
+400.7/707.2/712.6a it is no longer a copy and has its normal characteristics (leaveP, GO.cvo cleared);
+608.2h/113.7a its last known information (the record as it last existed on the battlefield) is kept in Game.lki -/
 def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
   match findBf g t with
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn }],
+               [{ o with zone := z, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn }],
              fresh := g.fresh + 1,
-             evs := g.evs ++ [.zone t g.fresh .battlefield z] }
+             evs := g.evs ++ [.zone t g.fresh .battlefield z],
+             lki := g.lki ++ [o.p] }
 
 /-- 122.1h: where a permanent goes when it would be put into a graveyard from the battlefield:
 exile if it has a finality counter -/
@@ -33,12 +37,31 @@ def shieldOff (g : Game) (t : Nat) : Game :=
   { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then
       { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.shield } } else x) }
 
-/-- 701.8a destroy (by an effect): 702.12b indestructible stops it; 122.1c a shield counter
-replaces it (one counter removed); 122.1h finality sends it to exile -/
+/-- W1 (701.19a): x has a regeneration shield made this turn (Game.cleanups = c) -/
+def regAlive (c : Nat) (x : GO) : Bool := x.rgn.contains c
+
+/-- W1: the destruction replacements on the object itself, as one update: 701.19a regeneration (one
+shield used: all damage removed, deathtouch mark gone, tapped) if a shield made this turn is there,
+else 122.1c one shield counter removed. Both are replacement effects of the affected permanent's
+controller (616.1); OWN CALL (HOLES): the regeneration shield applies first. Removal from combat
+(701.19a) is the combat state's business (not on Game) -/
+def dRep (c : Nat) (x : GO) : GO :=
+  { x with rgn := if regAlive c x then x.rgn.erase c else x.rgn,
+           p := { x.p with tapped := x.p.tapped || regAlive c x,
+                           damage := if regAlive c x then 0 else x.p.damage,
+                           dt := x.p.dt && !regAlive c x,
+                           ctrs := if regAlive c x then x.p.ctrs else x.p.ctrs.erase SB.CK.shield } }
+
+/-- the destruction replacement on permanent t (regeneration or shield counter), nothing else -/
+def repOff (g : Game) (t : Nat) : Game :=
+  { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then dRep g.cleanups x else x) }
+
+/-- 701.8a destroy (by an effect): 702.12b indestructible stops it; 701.19a a regeneration shield
+or 122.1c a shield counter replaces it; 122.1h finality sends it to exile -/
 def destroy (g : Game) (t : Nat) : Game :=
   match findBf g t with
   | some o => if o.p.has SB.Flag.indestr then g
-              else if o.p.ctrs.contains SB.CK.shield then shieldOff g t
+              else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t
               else moveBf g t (finZ o)
   | none => g
 

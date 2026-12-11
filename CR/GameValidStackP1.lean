@@ -282,7 +282,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .destroy t rz, g, h => by
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
-      · exact keeps_of_map _ _ (onObj_ids g t shF (fun _ => ⟨rfl, rfl⟩))
+      · exact keeps_of_map _ _ (onObj_ids g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩))
       · exact keeps_moveBf g t z h.2
   | .sacrifice t rz, g, h => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
@@ -310,6 +310,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .look r k, g, h => EffI.keeps (k (r g)) g h
   | .emblem pl, g, _ => fun o ho hz => ⟨o, by simp [EffI.run, emblemG, ho], rfl, hz⟩
   | .bottom pl q, g, _ => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mpr ho, rfl, hz⟩
+  | .arrange pl q tp k, g, _ => fun o ho hz => ⟨o, (arrObjs_mem g pl (q g) tp (k g) o).mpr ho, rfl, hz⟩
   | .draw pl, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; split; exact keeps_first (fun o => nbf .hand o && isZ .library pl o) .hand g; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
 
 /-! ## no effect puts a token on the stack -/

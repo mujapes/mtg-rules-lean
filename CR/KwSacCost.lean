@@ -53,7 +53,7 @@ theorem sac_event (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) :
 /-- THEOREM (400.7): a nontoken source is in the graveyard (or exile) as the new object -/
 theorem sac_nontoken_card (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (ht : o.token = false) :
     ∃ x ∈ (sacSelf g src true).objs, x.p.id = g.fresh ∧ x.zone = finZ o := by
-  refine ⟨{ o with zone := finZ o, p := ({ o.p with id := g.fresh, attached := none, ctrl := zctl o (finZ o) }).reborn }, ?_, rfl, rfl⟩
+  refine ⟨{ o with zone := finZ o, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o (finZ o), ts := g.fresh }).reborn }, ?_, by simp, rfl⟩
   simp [sacSelf, hf, dropCeased, moveBf, ceasedTok, ht]
 
 /-- THEOREM (704.5d, OWN CALL R29-1): a token source ceases to exist -/

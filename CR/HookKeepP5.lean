@@ -53,15 +53,25 @@ theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD 
       · exact h2
   | _ => simp only [primD]; exact hp _ _
 
-theorem primRD_xe (sp pick rs src) (g : Game) (q : Prim) : XE g (primRD sp pick rs src g q) := by
-  unfold primRD; split
-  · exact XE.refl g
-  · split
-    · exact XE.refl g
-    · exact primD_xe _ _ _ _
+theorem wbG_hk (tr : List (Nat × Nat × Nat)) (g : Game) : HK g (wbG tr g) :=
+  ⟨(wbG_hooks tr g).1, (wbG_hooks tr g).2.1, by
+    rw [wbG_ext_other tr g _ (by simp [KwSneak.sneakTgtTag, repTag])]; exact List.prefix_refl _⟩
 
-theorem damageStepR_xe (X : RCtx) (g : Game) (ds asg) : XE g (damageStepR X g ds asg) :=
-  foldl_xe _ (fun h a => primRD_xe _ _ _ _ h _) _ g
+/-- W1: the replacement write-back changes only ext tag 40, so the combat damage step keeps HK (no longer XE) -/
+theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick rs src g q) := by
+  unfold primRD; split
+  · exact HK.refl g
+  · split
+    · exact wbG_hk _ g
+    · exact (wbG_hk _ g).trans (primD_xe _ _ _ _).hk
+
+theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
+    ∀ (l : List α) (g : Game), HK g (l.foldl f g)
+  | [], g => HK.refl g
+  | a :: l, g => (hf g a).trans (foldl_hk' f hf l (f g a))
+
+theorem damageStepR_hk (X : RCtx) (g : Game) (ds asg) : HK g (damageStepR X g ds asg) :=
+  foldl_hk' _ (fun h a => primRD_hk _ _ _ _ h _) _ g
 
 theorem tmove_hk(R : Rules) (hR : ∀ y, HKD (R.eff y)) (m : TMove) (c : CS) : WK c.ps.s (m.apply R c).ps.s := by
   cases m with
@@ -115,7 +125,7 @@ theorem cmove_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
     exact (drawC_hk X hX ap s.c.ps.s.g).trans (window_hk _ _ _ _)
   | fight dp asg =>
     simp only [CMove.apply0]; split
-    · exact (damageStepR_xe _ _ _ _).hk
+    · exact damageStepR_hk _ _ _ _
     · exact HK.refl _
 
 theorem cplay_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK X) (ctr cpy dest tgt legal) :

@@ -189,7 +189,7 @@ theorem infect_poison (sp : SB.Perm) (ctl kind) (g : Game) (p n) (hi : sp.has Fl
 def srcOf (g : Game) (i : Nat) : SB.Perm :=
   match findBf g i with
   | some o => o.p
-  | none => { id := i, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 0 }
+  | none => (g.lki.reverse.find? (·.id == i)).getD { id := i, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 0 }   -- W1: gone from the battlefield: its last known information (newest Game.lki record), 608.2h, 702.2e/15c/80b/90d
 
 /-- 510.2: every assignment's results, sources read once from the pre-damage game `g0` -/
 def damageStepR (tox : Nat → Nat) (kind : Nat → Kind) (g0 : Game) (dealers : List Nat)

@@ -66,7 +66,7 @@ def allH (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (p : 
 
 /-- the permanent a resolving spell o becomes (the object moveStackObj appends) -/
 def newP (g : Game) (o : GO) : SB.Perm :=
-  entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn)
+  entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn)
 
 theorem resolve_obj (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
@@ -98,7 +98,7 @@ theorem sneak_loop (g : Game) (t : Nat) (o : GO)
 theorem sneak_loop_normal (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
     (hH : g.entH = sneakH) (hJ : g.entJ = sneakJ) (ht : KwSneak.sneakTgt g o.p.id = none) :
-    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn ∧
+    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn ∧
     (moveStackObj g t .battlefield).joinAtk = g.joinAtk := by
   refine ⟨?_, ?_⟩
   · simp only [newP, entS, ↓reduceIte, hH, sneakH]
@@ -109,19 +109,19 @@ theorem sneak_loop_normal (g : Game) (t : Nat) (o : GO)
 theorem comp_loop (g : Game) (o : GO) (hH : g.entH = compH) (e : Nat × Nat)
     (he : g.phyl.find? (·.1 == o.p.id) = some e) :
     (newP g o).loyalty =
-      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn).loyalty - 2 * e.2 := by
+      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn).loyalty - 2 * e.2 := by
   simp only [newP, entS, ↓reduceIte, hH, compH, he]
 
 /-- (3) THEOREM 702.176a on the loop: impending N paid => enters with N more time counters (kind 4) -/
 theorem imp_loop (g : Game) (o : GO) (hH : g.entH = impH) :
     (newP g o).ctrs =
-      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn).ctrs
+      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn).ctrs
         ++ List.replicate (impN g o.p.id o.p.name) 4 := by
   simp only [newP, entS, ↓reduceIte, hH, impH, impNV_eq]
 
 /-- no hook installed: the loop's entry is exactly the pre-R54 one -/
 theorem newP_default (g : Game) (o : GO) (hH : g.entH = fun _ _ _ _ p => p) :
-    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn := by
+    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn := by
   simp [newP, hH]
 
 end CR.KwEntHook
@@ -154,7 +154,7 @@ theorem inst_no_invalid (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : 
 
 /-- the base permanent before the hook -/
 abbrev baseP (g : Game) (o : GO) : SB.Perm :=
-  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield }).reborn
+  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := zctl o .battlefield, ts := g.fresh }).reborn
 
 /-- with allH installed: sneak paid + defender recorded => tapped (compH/impH keep tapped) -/
 theorem all_tapped (g : Game) (o : GO) (hH : g.entH = allH)

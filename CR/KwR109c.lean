@@ -17,7 +17,7 @@ open CR CR.Gm CR.GameValid
 theorem firstTo_split (q : GO → Bool) (z : Zone) (f : Nat) (o : GO) (post : List GO) :
     ∀ (pre : List GO), (∀ x ∈ pre, q x = false) → q o = true →
     firstTo q z f (pre ++ o :: post) =
-      some (pre ++ { o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z }).reborn } :: post, .zone o.p.id f o.zone z)
+      some (pre ++ { o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z, ts := f }).reborn } :: post, .zone o.p.id f o.zone z)
   | [], _, ho => by simp [firstTo, ho]
   | x :: pre, h, ho => by
     have ih := firstTo_split q z f o post pre (fun y hy => h y (by simp [hy])) ho
@@ -25,7 +25,7 @@ theorem firstTo_split (q : GO → Bool) (z : Zone) (f : Nat) (o : GO) (post : Li
 
 theorem moveFirst_split (q : GO → Bool) (z : Zone) (g : Game) (o : GO) (pre post : List GO)
     (hs : g.objs = pre ++ o :: post) (hpre : ∀ x ∈ pre, q x = false) (ho : q o = true) :
-    moveFirst q z g = { g with objs := pre ++ ({ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] } := by
+    moveFirst q z g = { g with objs := pre ++ ({ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] } := by
   unfold moveFirst; rw [hs, firstTo_split q z g.fresh o post pre hpre ho]
 
 /-- THEOREM (701.17a, one card): milling moves pl's top library card (the first library object of
@@ -33,7 +33,7 @@ pl) into the graveyard as a new object, the rest of the game's objects in place,
 theorem mill_top (g : Game) (pl : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
     (hpre : ∀ x ∈ pre, isZ .library pl x = false) (ho : isZ .library pl o = true) :
     (EffI.first (isZ .library pl) .graveyard).run g = { g with
-      objs := pre ++ ({ o with zone := .graveyard, p := ({ o.p with id := g.fresh, ctrl := zctl o .graveyard }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh .library .graveyard] } := by
+      objs := pre ++ ({ o with zone := .graveyard, p := ({ o.p with id := g.fresh, ctrl := zctl o .graveyard, ts := g.fresh }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh .library .graveyard] } := by
   have hz : o.zone = .library := by simp [isZ] at ho; exact ho.1
   simp only [EffI.run]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs (fun x hx => by simp [hpre x hx]) (by simp [ho, hz, nbfx, fixd, nbf])]
@@ -52,7 +52,7 @@ theorem millE_succ (pl n : Nat) (g : Game) :
 new object with a zone event from that zone -/
 theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
     (hpre : ∀ x ∈ pre, x.p.id = t → x.zone = .stack) (ho : o.p.id = t) (hz : o.zone ≠ .stack) (hf : fixd o = false) :
-    (EffI.move t .exile).run g = { g with objs := pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone t g.fresh o.zone .exile] } := by
+    (EffI.move t .exile).run g = { g with objs := pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile, ts := g.fresh }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone t g.fresh o.zone .exile] } := by
   simp only [EffI.run]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs
     (fun x hx => by

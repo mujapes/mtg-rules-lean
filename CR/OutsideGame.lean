@@ -139,6 +139,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
       show (b.run (a.run g)).outside = _
       rw [run_outside_eq b _ (fun h' => h (.inr h')), run_outside_eq a g (fun h' => h (.inl h'))]
   | .bottom _ _, g, _ => rfl
+  | .arrange _ _ _ _, g, _ => rfl
   | .draw _, g, _ => by simp only [EffI.run]; split; rfl; split; exact moveFirst_out _ _ _; rfl
   | .choose pl k imp d n f o, g, h => run_outside_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
   | .look r k, g, h => run_outside_eq (k (r g)) g (fun h' => h ⟨_, h'⟩)
@@ -173,6 +174,7 @@ theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g
   | .bind e k, g => (run_outside_sub (k g.fresh) (e.run g)).trans (run_outside_sub e g)
   | .seq a b, g => (run_outside_sub b (a.run g)).trans (run_outside_sub a g)
   | .bottom a b, g => by rw [run_outside_eq (.bottom a b) g (fun h => h)]; exact .refl _
+  | .arrange a b c d, g => by rw [run_outside_eq (.arrange a b c d) g (fun h => h)]; exact .refl _
   | .draw a, g => by rw [run_outside_eq (.draw a) g (fun h => h)]; exact .refl _
   | .choose pl k imp d n f o, g => run_outside_sub (o (pickC g pl k imp d n f)) g
   | .look r k, g => run_outside_sub (k (r g)) g

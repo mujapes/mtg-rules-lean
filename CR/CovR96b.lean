@@ -139,8 +139,8 @@ theorem omen_normal_elsewhere (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.P
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hn : o.nrm = some n)
     (_hl : o.lay = Lay.omen) (hz : z ≠ .battlefield) :
     ({ o with zone := z, token := o.token || (o.copy && z == .battlefield),
-              p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn) } ∈ (moveStackObj g t z).objs) ∧
-    (wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z }).reborn)).name = n.name ∧
+              p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs) ∧
+    (wear n (({ o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn)).name = n.name ∧
     (o.showAlt 0).p = wear n o.p :=
   ⟨off_stack_normal g t z o n hf hn hz, rfl, showAlt_zero o n hn⟩
 

@@ -157,7 +157,7 @@ object list) when the window closes, if it is still where it was -/
 theorem casc_fallback_bottom (g : Game) (pl h : Nat) (o : GO)
     (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) = some o) :
     dropOne g (pl, h, some .library) = moveTo g o .library ∧
-      ∃ rest, (moveTo g o .library).objs = rest ++ [{ o with zone := .library, p := ({ o.p with id := g.fresh, ctrl := zctl o .library }).reborn }] := by
+      ∃ rest, (moveTo g o .library).objs = rest ++ [{ o with zone := .library, p := ({ o.p with id := g.fresh, ctrl := zctl o .library, ts := g.fresh }).reborn }] := by
   refine ⟨by simp [dropOne, ho], _, rfl⟩
 
 /-- whole game: cascade is an EffI -/

@@ -660,3 +660,10 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
 611. R109 CR/KwR109a: gainPE/gainP_kwP6 (a granted parameterised instance is appended to kwP6 on the loop), shroud_redundant (702.18b); KwR109b also 702.45b 46b 108b 115b 191b
 612. R109 CR/KwR109c: firstTo_split, moveFirst_split, mill_top/millE_succ (701.17a), milled_found (701.17c), exile_from_anywhere (701.13a partial: not from the stack)
 613. R114 CR/CovR114: pools_empty_after_step (500.4 on fcstep's emptyPoolsK), dn_never_none (732.1 on dnTurn); credited existing machine theorems 732.2 508.1d 508.4b 614.1d 614.11 121.6a 119.6
+614. W1 hub (one pass): 613.7d timestamps in moveBf/firstTo/moveStackObj/SBA run; GO.cvo + leaveP (off-battlefield normal set, copy undone) in moveBf and SBA act; Game.lki (moveBf, SBA round) read by srcOf; Game.repW write-back after the 616.1 loop in primRD (replTrace, wbG); GO.rgn regeneration shields in destroy/destroyZ/destroyR (dRep, repOff); EffI.arrange (arrObjs). New hypothesis (no regeneration shields, hr) on DestroyLoop.destroy_shield/moves/finality and ExileInstead.destroy_exiled/shield_first/finality_after/replZ_destroy; rd_prevented/nonnull_same restated with wbG.
+615. W1 CR/CovW1_K07: moveBf_stamp, firstTo_stamp, moveFirst_stamp, moveStack_stamp (613.7d)
+616. W1 CR/CovW1_K13: leave_normal (712.6a 710.2 719.4; 710.4 partial), leave_keeps_alts, leave_old_gone
+617. W1 CR/CovW1_K09: regenE, regen_replaces (701.19a 614.8 701.8c), regen_expired, regen_then_destroy, regenE_record (701.19c partial); shRep/shW, shield_absorbs, shield_reduces (615.7), shW_row
+618. W1 CR/CovW1_K25: arrange_top/arrange_bottom/arrange_same_objects (EffI.arrange schema), scryE, scry_shape, scry_same_objects (701.22a 701.29a)
+619. W1 CR/CovW1_K11: copyE (layer-1 copy effect on EffI.gen), copy_values (613.2a 613.2c 707.2c 707.9 707.9b 707.9c), wear_fields (707.2a), copy_keeps_des (701.54b), copy_face_up (707.8), copy_no_zone_change/recopy_keeps_original (707.4), copy_ends_on_leave
+620. W1 CR/CovW1_K16: siege_zero_gone (704.5v re-credit); CR/CovW1_K10: search_finds (701.23d)
