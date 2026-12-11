@@ -100,9 +100,10 @@ theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p
       lsBits 2 v.toNat (lsBits 1 v.toNat o.p.kw) := by
   rw [kw6_eq, hd, hk]; unfold kwE
   have e2 := lsAll_rowE 6 6 rfl .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g); have e1 := lsAll_rowE 6 6 rfl .ability t 1 v g
-  rw [e2, e1, hr, List.nil_append, List.singleton_append]
-  rw [fixed_two _ _ _ _ _ rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN])]
-  simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, ← hi, ← hi2]
+  rw [e2, e1, hr]; simp only [List.nil_append, List.singleton_append]
+  rw [fixed_two _ _ _ (rowN .ability t 1 v g) (rowN .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g)) rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN])]
+  have hi3 : o.p.id = t ((rowE (mkRow 6 t 1 v false)).run g) := hi2
+  simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, ← hi, ← hi3]
 
 /-- 613.10 + 702.16 on the loop's reader: a player-protection row on a player with no other
 player-stage rows gives that player protection from every source with the quality -/
