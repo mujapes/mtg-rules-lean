@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# gate/audit.sh: trust audit on the runner (kernel/audit/run.sh, repo-root layout). Inputs in gate/audit/:
+# Audit.lean mods.txt dropmods.txt ledger.tsv (synced by the phone's stage.sh). Output: out/audit.tsv out/report.md
+set -e
+A=gate/audit; mkdir -p out
+awk -F'\t' 'NR>1 && ($3 ~ /^proved/ || $3=="partial") && $4!=""{print $4}' $A/ledger.tsv | sort -u > out/names.txt
+LEAN_PATH=. lean --run $A/Audit.lean $A/mods.txt out/names.txt out/raw.tsv 2> out/aud.err || { cat out/aud.err; exit 1; }
+cat out/aud.err
+awk -F'\t' 'BEGIN{OFS="\t"} NR==FNR{d[$1]=1; next}
+  $3=="unknown" && $2=="-" { split($1,a,"."); m=a[1]; t=substr($1,length(m)+2);
+    cmd="grep -lE \"(theorem|lemma) ([A-Za-z0-9_.]*\\.)?" t "( |$)\" CR/" m ".lean 2>/dev/null"; f=""; cmd | getline f; close(cmd)
+    if (f!="" && (m in d)) { $3="island"; $6="(module conflicts with the loop environment)" } }
+  {print}' $A/dropmods.txt out/raw.tsv > out/audit.tsv
+{ echo "## trust audit"; awk -F'\t' '{c[$3]++} END{for(k in c) printf "%s=%d ", k, c[k]; print ""}' out/audit.tsv; } > out/report.md
+cat out/report.md

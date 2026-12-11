@@ -76,6 +76,7 @@ jobs:
           make -k -j"$(nproc)" -f gate.mk $(bash gate/shard.sh ${{ matrix.shard }} "$SHARDS") || true
           touch gate-out/verdicts.txt
           mkdir -p sv && cp gate-out/verdicts.txt sv/verdicts-${{ matrix.shard }}.txt
+          tar cf sv/ol.tar $(bash gate/shard.sh ${{ matrix.shard }} "$SHARDS" | while read f; do [ -f "$f" ] && echo "$f"; done) 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: verdicts-${{ matrix.shard }}
@@ -104,3 +105,37 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
           echo "ok=$ok bad=$bad tot=$tot"; [ "${bad:-1}" -eq 0 ] && [ "${ok:-0}" -eq "${tot:-1}" ] && [ "${{ needs.leaves.result }}" = success ]
+  audit:
+    needs: [core, leaves]
+    if: always() && needs.core.result == 'success'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSfL -o lean.tar.zst "https://github.com/leanprover/lean4/releases/download/v${LEAN_VER}/lean-${LEAN_VER}-linux_aarch64.tar.zst"
+          mkdir -p "$HOME/lean" && tar --zstd -xf lean.tar.zst -C "$HOME/lean" --strip-components=1
+          echo "$HOME/lean/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: core
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verdicts-*
+          path: all
+      - name: audit
+        shell: bash
+        run: |
+          set -eu
+          for t in all/*/ol.tar; do tar xf "$t"; done
+          bash gate/audit.sh
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit
+          path: out/
+          retention-days: 14

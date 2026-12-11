@@ -1,0 +1,50 @@
+import CR.CopyCopiable
+import CR.PTFixed
+import CR.GameMain
+/-!
+# The canonical game instance (12-11, trust audit entry)
+
+The loop `GameLeaveAll.lrun` reads P/T and types through the window state's fields `WG.pt` / `WG.ty`
+(defaults: `ptCre` / `tyNone`, no layers). Before this module every layered rule had its own partial
+instance (`wgStore`, `wgD`, `wgP`, `wgFD`, `wgDT`); none was THE game. `wgC` is: one definition wiring
+the full layer readers into the loop:
+- 613.1a layer 1 (copy, face-down profile) + 613.4 layers 7a-7d with 613.6/613.8 + run-time effects:
+  `ptStore base sab` (= `ptD (ptB base g) sab (dsAll g)`, pteffs included);
+- 613.1d layer 4 (types): `tyG tbase`, subtype -> type map `tf`.
+`crun` = the loop run on that instance: the audit's loop entry.
+-/
+namespace CR.Canon
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.GameMain CR.LayerStore
+
+/-- THE canonical window state: every layer reader the loop consults is the full rule -/
+def wgC (base : Nat → Int × Int) (sab : Nat → List Sab) (tf : Nat → Option Nat) (tbase : Nat → TyV)
+    (s : WG) : WG :=
+  { s with pt := ptStore base sab, ptIdem := ptStore_idem base sab, tyOf := tf, ty := tyG tbase,
+           tyS := tyG_stable tf tbase (ptStore base sab) }
+
+/-- a loop state put on the canonical instance -/
+def fcC (base : Nat → Int × Int) (sab : Nat → List Sab) (tf : Nat → Option Nat) (tbase : Nat → TyV) (s : FC) : FC :=
+  { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := wgC base sab tf tbase s.cc.c.ps.s } } } }
+
+/-- THE GAME: the loop run on the canonical instance (audit entry) -/
+def crun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn)
+    (base : Nat → Int × Int) (sab : Nat → List Sab) (tf : Nat → Option Nat) (tbase : Nat → TyV) (s : FC) : FC :=
+  lrun R ctr cpy dest tgt legal X a is (fcC base sab tf tbase s)
+
+/-- well-formed (1): a fresh game stays fresh on the canonical instance (Fresh reads no layer field) -/
+theorem fresh_C (n base sab tf tbase) (s : FC) (h : Fresh n s) : Fresh n (fcC base sab tf tbase s) :=
+  ⟨h.ids, h.fresh, h.stack, h.pend, h.tokens, h.zones, h.outz, h.atk, h.blk, h.prio, h.sba, h.seats⟩
+
+/-- THEOREM (well-formed (2)): the canonical game never reaches an invalid state, for any inputs -/
+theorem crun_ok (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
+    (ctr cpy dest tgt legal a) (base sab tf tbase) (s : FC) (hs : Fresh R.table.n s) (is : List FIn) :
+    GameOK R.table.n (crun R ctr cpy dest tgt legal X a is base sab tf tbase s) :=
+  no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a _ (fresh_C _ base sab tf tbase s hs) is
+
+/-- THEOREM (well-formed (3)): along the whole canonical game the P/T rule stays the full layer rule -/
+theorem crun_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List FIn) (base sab tf tbase) (s : FC) :
+    (crun R ctr cpy dest tgt legal X a is base sab tf tbase s).cc.c.ps.s.pt = ptStore base sab :=
+  PTFixed.lrun_pt R ctr cpy dest tgt legal X a is _
+
+end CR.Canon

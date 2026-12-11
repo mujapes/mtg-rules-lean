@@ -905,3 +905,4 @@ CR/Zones405
 CR/CopyCopiable
 CR/CopyLoop
 CR/FaceDownL1
+CR/Canon
