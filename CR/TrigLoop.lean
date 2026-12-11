@@ -29,9 +29,9 @@ theorem trigNew_plain (abil pre g evs) :
 post-move marks, R33: 708.9 reveals, 712.11a) kept where the intervening if holds (603.4, R36), then the delayed triggers -/
 theorem trigC_pend (abil fx once pre) (cc : CC) :
     ∃ rest, (trigC abil fx once pre cc).c.ps.s.pend =
-      cc.c.ps.s.pend ++ ((trigNew abil fx once pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length)
-        ((EnterTF.postMove cc.c.ps.s.g pre.evs.length).evs.drop pre.evs.length)).filter
-          (fun w => cc.c.ps.s.wif w.ab (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) ++ rest) :=   -- R36: 603.4 filter
+      cc.c.ps.s.pend ++ ((trigNew abil fx once pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length))
+        ((GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)).evs.drop pre.evs.length)).filter
+          (fun w => cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length))) ++ rest) :=   -- R36: 603.4 filter
   ⟨_, rfl⟩
 
 /-- 603.2h on the loop: an "only once each turn" instance whose controller took its action this

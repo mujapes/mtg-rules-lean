@@ -58,7 +58,7 @@ theorem variants_all (k : Nat) (l : List KP) (v : KP) (hv : v ∈ l) (hk : v.1 =
 theorem pEff_mem (g : Game) (o : GO) (k : KE) (hk : k ∈ g.kweffs) (hi : k.id = o.p.id) (ha : k.alive g = true) :
     k.pEff ∈ kwPEffsOf g o := by
   simp only [kwPEffsOf, List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq]
-  exact ⟨k, ⟨hk, hi, ha⟩, rfl⟩
+  exact ⟨k, ⟨hk, hi⟩, rfl⟩
 
 /-- THEOREM (702.1c): a live grant of keyword k, later than every other layer-6 effect on o,
 gives o EVERY variant of k in the granted list (each landwalk type / protection quality) -/

@@ -420,4 +420,118 @@ theorem cda_group_first (tb base ptab) (g : Game) (o : GO) :
           (L.filter (cdaP (pRows ptab g)))) (L.filter (! cdaP (pRows ptab g) ·)))
       (pBase base g (uNow tb g o)) := rfl
 
+
+/-! ## Item 1, last gap closed (round 4): the pass reads no P/T record, so every reader agrees
+611.2b conditions are no longer evaluated inside the pass (the loop ends failed "for as long as" effects in
+trigC, GameValidAllP1.phEnd), and layer 1 reads records with P/T 0 (Gm.l1G / cpNow). Hence the pass on the
+P/T-erased game IS the pass on the game: the P/T reader `ptA` and the readers of layers 1-6 project ONE pass. -/
+
+open PTLayered in
+theorem objIds_erase (g : Game) : objIds (erase g) = objIds g := by
+  simp [objIds, erase, List.map_map, eraseO]
+
+open PTLayered in
+theorem l1G_erase (g : Game) : l1G (erase g) = l1G g := by
+  simp only [l1G, erase, List.map_map]; rfl
+
+open PTLayered in
+theorem lsAllK_erase (g : Game) : lsAllK (erase g) = lsAllK g := by
+  unfold lsAllK; rw [l1G_erase]; simp [erase]
+
+open PTLayered in
+theorem find_erase (g : Game) (i : Nat) :
+    (erase g).objs.find? (·.p.id == i) = (g.objs.find? (·.p.id == i)).map eraseO := by
+  simp only [erase, List.find?_map]; rfl
+
+open PTLayered in
+theorem l1Hit_erase (g : Game) (i : Nat) : l1Hit (erase g) i = l1Hit g i := by
+  unfold l1Hit; rw [lsAllK_erase]; rfl
+
+open PTLayered in
+theorem cpNow_erase (g : Game) (x : GO) : cpNow (erase g) (eraseO x) = cpNow g x := by
+  unfold cpNow; rw [l1G_erase, lsAllK_erase]; rfl
+
+theorem fdP_noP (g : Game) (i : Nat) (s : SB.Perm) : noP (fdP g i (noP s)) = noP (fdP g i s) := by
+  unfold fdP; split <;> rfl
+
+open PTLayered in
+/-- layer 1 of an erased record differs from layer 1 of the record at most in P/T -/
+theorem l1_erase (g : Game) (s : SB.Perm) :
+    noP (l1 (erase g) (noP s)) = noP (l1 g s) := by
+  have hid : (noP s).id = s.id := rfl
+  have e1 : ∀ p : SB.Perm, noP { p with id := s.id } = { noP p with id := s.id } := fun _ => rfl
+  unfold l1; rw [hid, l1Hit_erase, find_erase]
+  split
+  · cases h : g.objs.find? (·.p.id == s.id) with
+    | none =>
+      simp only [Option.map_none]; rw [e1, e1]
+      exact congrArg (fun p => { p with id := s.id }) (fdP_noP g s.id s)
+    | some x => simp only [Option.map_some, cpNow_erase]; rfl
+  · rfl
+
+open PTLayered in
+theorem erG_erase (g : Game) : erG (erase g) = erG g := by
+  simp only [erG, erase, List.map_map]; rfl
+
+open PTLayered in
+theorem cvOf_erase (tb : Nat → TyV) (g : Game) (x : GO) : cvOf tb (erase g) (eraseO x) = cvOf tb g x := by
+  have hl : noP (l1 (erase g) (eraseO x).p) = noP (l1 g x.p) := l1_erase g x.p
+  have hc : (l1 (erase g) (eraseO x).p).color = (l1 g x.p).color := by have := congrArg SB.Perm.color hl; exact this
+  have hk : (l1 (erase g) (eraseO x).p).kw = (l1 g x.p).kw := by have := congrArg SB.Perm.kw hl; exact this
+  have hn : (l1 (erase g) (eraseO x).p).name = (l1 g x.p).name := by have := congrArg SB.Perm.name hl; exact this
+  have hp : (l1 (erase g) (eraseO x).p).kwp = (l1 g x.p).kwp := by have := congrArg SB.Perm.kwp hl; exact this
+  have hci : ∀ pl, ctlIn (erase g) pl = ctlIn g pl := by intro pl; simp [ctlIn, erase]; rfl
+  have hkey : keyT (erase g) (eraseO x) = eraseO (keyT g x) := by
+    unfold keyT l1k; rw [erG_erase]; rfl
+  unfold cvOf
+  rw [hkey, hc, hk, hn]
+  simp only [kwpBase, hp, ctlBase, hci]
+  rfl
+
+open PTLayered in
+theorem uBase_erase (tb : Nat → TyV) (g : Game) (o : GO) : uBase tb (erase g) (eraseO o) = uBase tb g o := by
+  funext j; unfold uBase; rw [find_erase]
+  show (if j == o.p.id then _ else _) = _
+  split
+  · exact cvOf_erase tb g o
+  · cases g.objs.find? (·.p.id == j) with
+    | none => rfl
+    | some x => exact cvOf_erase tb g x
+
+
+open PTLayered in
+theorem ctlIn_erase (g : Game) (pl : Nat) : ctlIn (erase g) pl = ctlIn g pl := by
+  simp only [ctlIn, erase, List.any_map]; rfl
+
+open PTLayered in
+theorem uOwnOf_erase (g : Game) (x : GO) : uOwnOf (erase g) (eraseO x) = uOwnOf g x := by
+  unfold uOwnOf ctlEffs kwEffsOf kwPEffsOf
+  simp only [ctlIn_erase]; rfl
+
+open PTLayered in
+theorem uOwn_erase (g : Game) (o : GO) : uOwn (erase g) (eraseO o) = uOwn g o := by
+  unfold uOwn; rw [uOwnOf_erase]
+  simp only [erase, List.filter_map, List.flatMap_map]
+  congr 1; congr 1; funext x; exact congrArg (List.map _) (uOwnOf_erase g x)
+
+open PTLayered in
+theorem uRows_erase (g : Game) : uRows (erase g) = uRows g := by
+  unfold uRows rowsT uC uN uP uA uX
+  simp only [ctlIn_erase]; rfl
+
+open PTLayered in
+/-- THEOREM (item 1 closed, round 4): the one pass on the P/T-erased game IS the pass on the game: the layer pass
+reads no power / toughness record, with no hypothesis -/
+theorem uNow_erase (tb : Nat → TyV) (g : Game) (o : GO) : uNow tb (erase g) (eraseO o) = uNow tb g o := by
+  unfold uNow; rw [objIds_erase, uBase_erase, uOwn_erase, uRows_erase]
+
+/-- THEOREM (one pass, every reader, no hypothesis): the P/T the loop writes is the P/T projection of the SAME pass
+whose other projections are the controller, text, types, colour, keywords and ability instances the loop reads -/
+theorem ptA_onePass (base ptab) (g : Game) (o : GO) :
+    ptA base ptab g o = (((uPT (objIds g) (pRows ptab (PTLayered.erase g))
+      (pBase base (PTLayered.erase g) (uNow g.tbase g o))) o.p.id).2.1.toNat,
+      ((uPT (objIds g) (pRows ptab (PTLayered.erase g))
+      (pBase base (PTLayered.erase g) (uNow g.tbase g o))) o.p.id).2.2) := by
+  unfold ptA uAll; rw [uNow_erase, objIds_erase]
+
 end CR.UNowPT

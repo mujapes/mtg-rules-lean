@@ -62,7 +62,7 @@ theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true)
 theorem ctlL_last (g : Game) (o : GO) (pre post : List (Nat × Nat × DDur)) (pl : Nat) (d : DDur)
     (hc : g.ctleffs = pre ++ [(o.p.id, pl, d)] ++ post) (hd : DDur.on g d = true)
     (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g pl = true) (hs : lsAllC g = []) : ctlL g o = pl := by
-  have : post.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) = [] :=
+  have : post.filter (fun e => e.1 == o.p.id && ctlIn g e.2.1) = [] :=
     List.filter_eq_nil_iff.2 (fun e he => by simp [hp e he])
   rw [ctlL, ctlLive_old g o hs]; simp [ctlOld, hc, List.filter_append, this, hd, hi]
 
@@ -100,15 +100,16 @@ theorem cleanup_keeps_game (g : Game) (t pl : Nat) (h : (t, pl, DDur.game) ∈ g
 theorem cleanup_ends_eot (g : Game) (e) (h : e ∈ (cleanupG g).ctleffs) : e.2.2.isEot = false := by
   rw [cleanup_ctl] at h; simpa using (List.mem_filter.1 h).2
 
-/-- 611.2b: a "for as long as" control effect whose condition fails is ignored by layer 2 -/
+/-- 611.2b (round 4): a "for as long as" control effect whose condition fails is ENDED by the loop (trigC applies
+GameValidAll.phEnd after every move): the game after the ending is the game without it -/
 theorem while_ends (g : Game) (o : GO) (pre : List (Nat × Nat × DDur)) (pl : Nat) (c : List GO → List Pl → Bool)
-    (hc : g.ctleffs = pre ++ [(o.p.id, pl, .while c)]) (hf : c (liveObjs g) g.pls = false) (hs : lsAllC g = []) :
-    ctlLive g o = ctlLive { g with ctleffs := pre } o := by
-  have : g.ctleffs.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) =
-      pre.filter (fun e => e.1 == o.p.id && DDur.on g e.2.2 && ctlIn g e.2.1) := by
-    rw [hc]; simp [List.filter_append, DDur.on, hf]
-  rw [ctlLive_old g o hs, ctlLive_old { g with ctleffs := pre } o hs]; unfold ctlOld; rw [this]; rfl
-
+    (hc : g.ctleffs = pre ++ [(o.p.id, pl, .while c)]) (hf : c (liveObjs g) g.pls = false) :
+    ctlLive (GameValidAll.phEnd g) o = ctlLive (GameValidAll.phEnd { g with ctleffs := pre }) o := by
+  have : GameValidAll.phEnd g = GameValidAll.phEnd { g with ctleffs := pre } := by
+    have hf' : c (List.filter (fun x => x.zone != Zone.phased) g.objs) g.pls = false := hf
+    have hk : List.filter (KE.alive { g with ctleffs := pre }) g.kweffs = List.filter (KE.alive g) g.kweffs := rfl
+    unfold GameValidAll.phEnd; rw [hc, hk]; simp [List.filter_append, DDur.on, liveObjs, hf']
+  rw [this]
 /-- 613.1b: the layer-2 sync writes the live controller into every permanent -/
 theorem ctlO_ctrl (g : Game) (o : GO) (h : o.zone = .battlefield) : (ctlO g o).p.ctrl = ctlLive g o := by
   unfold ctlO; rw [if_pos (by simp [h])]; dsimp only; split <;> rfl
