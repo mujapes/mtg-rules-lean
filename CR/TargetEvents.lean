@@ -218,11 +218,8 @@ theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) 
     unfold lsAllP; rw [hP]
     show List.filterMap _ ((RevealLoop.revealAll g).ext lsTag) = _
     rw [RevealLoop.revealAll, revealAll_ls]
-  have hK : lsRowK (EnterTF.postMove g n0) = lsRowK g := by funext row; unfold lsRowK lsLive; rfl
-  have hAK : lsAllK (EnterTF.postMove g n0) = lsAllK g := by
-    unfold lsAllK; rw [hK]
-    show List.filterMap _ ((RevealLoop.revealAll g).ext lsTag) = _
-    rw [RevealLoop.revealAll, revealAll_ls]
+  have hAK : lsAllK (EnterTF.postMove g n0) = lsAllK g :=
+    lsAllK_congr g _ rfl (by show (RevealLoop.revealAll g).ext lsTag = _; rw [RevealLoop.revealAll, revealAll_ls]) rfl rfl rfl
   have hl : ∀ s, l1 (EnterTF.postMove g n0) s = l1 g s := by
     intro s; unfold l1 l1Hit cpNow; rw [hAK]; rfl
   have hb : ∀ x, kwpBase (EnterTF.postMove g n0) x = kwpBase g x := by

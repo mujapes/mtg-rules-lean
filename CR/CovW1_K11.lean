@@ -16,7 +16,7 @@ open CR CR.Gm CR.GameValid
 def cpH (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o : GO) : GO :=
   if o.p.id == t && onBf o then
     match objById g src with
-    | some s => { o with cvo := some (o.cvo.getD o.p), p := wear (exc s.p o.p) o.p }
+    | some s => { o with cvo := some (o.cvo.getD o.p), p := wear (exc (cvKey s (l1k g s)) o.p) o.p }
     | none => o
   else o
 
@@ -38,7 +38,7 @@ after the exceptions exc; every non-copiable value of t (id, controller, attachm
 damage, tapped status, counters, designations) is t's own -/
 theorem copy_values (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) (o s : GO) (ho : o ∈ g.objs)
     (hi : o.p.id = t) (hb : onBf o = true) (hs : objById g src = some s) :
-    ∃ x ∈ ((copyE t src exc).run g).objs, x.p = wear (exc s.p o.p) o.p ∧ x.cvo = some (o.cvo.getD o.p) ∧ x.zone = o.zone :=
+    ∃ x ∈ ((copyE t src exc).run g).objs, x.p = wear (exc (cvKey s (l1k g s)) o.p) o.p ∧ x.cvo = some (o.cvo.getD o.p) ∧ x.zone = o.zone :=
   ⟨cpH t src exc g o, List.mem_map_of_mem ho, by simp [cpH, hi, hb, hs], by simp [cpH, hi, hb, hs], by simp [cpH, hi, hb, hs]⟩
 
 /-- the copiable fields copied, the status fields kept: the content of `wear` (707.2, 613.2c) -/
@@ -61,12 +61,15 @@ theorem copy_keeps_des (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g 
 
 
 /-- 707.8: copying a double-faced (or any multi-face) permanent uses the values of the face now up (its
-record p), not the card's normal set: with no exception, the copy has src's current name and types -/
+record p) through layer 1 (707.2: copiable values only, l1k: copy effects and face-down applied, no other
+effects), not the card's normal set: the copy has src's copiable name, type keys, colour, and the key of its printed P/T
+(or its set P/T value) -/
 theorem copy_face_up (t src : Nat) (g : Game) (o s : GO) (ho : o ∈ g.objs)
     (hi : o.p.id = t) (hb : onBf o = true) (hs : objById g src = some s) :
-    ∃ x ∈ ((copyE t src (fun a _ => a)).run g).objs, x.p.name = s.p.name ∧ x.p.ctype = s.p.ctype ∧ x.p.subs = s.p.subs ∧ x.p.color = s.p.color := by
+    ∃ x ∈ ((copyE t src (fun a _ => a)).run g).objs, x.p.name = (l1k g s).name ∧ x.p.tyP = (l1k g s).tyP ∧ x.p.color = (l1k g s).color ∧
+      x.p.pk = some ((l1k g s).pk.getD s.p.id) ∧ x.p.cpt = (l1k g s).cpt := by
   obtain ⟨x, hx, h1, -, -⟩ := copy_values t src (fun a _ => a) g o s ho hi hb hs
-  exact ⟨x, hx, by rw [h1]; simp [wear], by rw [h1]; simp [wear], by rw [h1]; simp [wear], by rw [h1]; simp [wear]⟩
+  exact ⟨x, hx, by rw [h1]; simp [wear, cvKey], by rw [h1]; simp [wear, cvKey], by rw [h1]; simp [wear, cvKey], by rw [h1]; simp [wear, cvKey], by rw [h1]; simp [wear, cvKey]⟩
 /-- 707.4: a permanent that copies something else while staying on the battlefield does not change
 zones: no zone event, no new object, same ids -/
 theorem copy_no_zone_change (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game) :

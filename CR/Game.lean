@@ -480,8 +480,14 @@ def rowsK (g : Game) : Nat → List (LayerMap.Row Perm)
   | 0 => (g.ext lsTag).filterMap (lsRowKv g (fun s => cvKey s (fdP g s.p.id s.p)))
   | n + 1 => (g.ext lsTag).filterMap (lsRowKv g (fun s => cvKey s (fdP g s.p.id (cpPass g (rowsK g n) s))))
 
+/-- the part of the game layer 1 reads (objects, the store, the cleanup count, face-down lists), so every reader
+of layer 1 is definitionally unchanged by any other field -/
+def l1G (g : Game) : Game :=
+  { objs := g.objs, pls := [], ext := fun t => if t == lsTag then g.ext lsTag else [], cleanups := g.cleanups,
+    down := g.down, dkwp := g.dkwp }
+
 /-- the store's rank-1 rows: depth = number of objects (a copy chain without a cycle is never longer) -/
-def lsAllK (g : Game) : List (LayerMap.Row Perm) := rowsK g g.objs.length
+def lsAllK (g : Game) : List (LayerMap.Row Perm) := rowsK (l1G g) g.objs.length
 
 /-- the depth-0 row reader (kept for readers that only need which rows exist) -/
 def lsRowK (g : Game) : List Int → Option (LayerMap.Row Perm) := lsRowKv g (fun s => cvKey s (fdP g s.p.id s.p))
@@ -510,20 +516,14 @@ theorem lsRowKv_tgt (g : Game) (v : GO → Perm) (row : List Int) : (lsRowKv g v
 theorem rowsK_tgt (g : Game) (n : Nat) : (rowsK g n).map (·.tgt) = (g.ext lsTag).filterMap (tgtK g) := by
   cases n <;> simp only [rowsK, List.map_filterMap, lsRowKv_tgt]
 
-theorem lsAllK_tgt (g : Game) : (lsAllK g).map (·.tgt) = (g.ext lsTag).filterMap (tgtK g) := rowsK_tgt g _
+theorem lsAllK_tgt (g : Game) : (lsAllK g).map (·.tgt) = (g.ext lsTag).filterMap (tgtK g) := by
+  rw [lsAllK, rowsK_tgt]; simp only [l1G, beq_self_eq_true, if_true]; rfl
 
 /-- CONGRUENCE: layer 1 reads only the objects, the store, the cleanup count and the face-down lists -/
 theorem lsAllK_congr (g g' : Game) (ho : g'.objs = g.objs) (he : g'.ext lsTag = g.ext lsTag)
     (hc : g'.cleanups = g.cleanups) (hd : g'.down = g.down) (hk : g'.dkwp = g.dkwp) : lsAllK g' = lsAllK g := by
-  have hv : ∀ v, lsRowKv g' v = lsRowKv g v := by
-    intro v; funext row; unfold lsRowKv lsLive; rw [ho, hc]
-  have hf : fdP g' = fdP g := by funext i c; unfold fdP; rw [hd, hk]
-  have hp : cpPass g' = cpPass g := by funext rs o; unfold cpPass objIds; rw [ho]
-  have hr : ∀ n, rowsK g' n = rowsK g n := by
-    intro n; induction n with
-    | zero => simp only [rowsK, hv, hf, he]
-    | succ n ih => simp only [rowsK, hv, hf, hp, ih, he]
-  unfold lsAllK; rw [hr, ho]
+  have : l1G g' = l1G g := by simp only [l1G, ho, he, hc, hd, hk]
+  unfold lsAllK; rw [this, ho]
 
 /-- BRIDGE: with no rank-1 store rows, layer 1 is the record written into the object (the old behaviour) -/
 theorem cpNow_old (g : Game) (o : GO) (h : lsAllK g = []) : cpNow g o = o.p := by
@@ -557,9 +557,9 @@ theorem l1_id (g : Game) (s : Perm) : (l1 g s).id = s.id := by unfold l1; split 
 theorem l1_plain (g : Game) (s : Perm) (h : l1Hit g s.id = false) : l1 g s = s := by simp [l1, h]
 /-- layer 1 does not read the effect lists of layers 2-7 -/
 theorem l1_ceffs (g : Game) (c) (s : Perm) : l1 { g with ceffs := c } s = l1 g s := by
-  unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with ceffs := c } rfl rfl rfl rfl rfl]; rfl
+  rfl
 theorem l1_kweffs (g : Game) (c) (s : Perm) : l1 { g with kweffs := c } s = l1 g s := by
-  unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with kweffs := c } rfl rfl rfl rfl rfl]; rfl
+  rfl
 
 
 theorem l1_nil (g : Game) (s : Perm) (hk : lsAllK g = []) (hd : g.down = []) : l1 g s = s :=

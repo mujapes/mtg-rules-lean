@@ -133,11 +133,11 @@ theorem assim_types (typeOf borg base) (g' : Game) (o : GO) (pre post : List _)
     (ht : g'.teffs = pre ++ [assimTE typeOf borg o.p.id] ++ post)
     (hp : ∀ x ∈ post, x.1 ≠ o.p.id) (hA : apTE g' = []) (hX : impE base g' o = []) (hR : rowsT g' = []) :
     let v := tyG base g' o
-    let w := tyD base (pre.map teOf) g' o
+    let w := tyD base (pre.map teOf) g' (keyT g' o)
     v.ctype = w.ctype ||| 2 ^ CT.artifact ∧ v.cre = true ∧
     v.subs = w.subs.filter (fun x => !creSub typeOf x) ++ [borg] := by
   simp only [tyG_old base g' o hR]
-  simp only [tyOld, hX, hA, List.nil_append, ht, List.map_append, List.map_cons, List.map_nil]
+  simp only [tyOld, impE_keyT_nil base g' o hX, hA, List.nil_append, ht, List.map_append, List.map_cons, List.map_nil]
   rw [tyD_tail base _ _ _ _ _ rfl (by intro x hx; obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact hp y hy)]
   simp [applyT, teOf, assimTE]
 

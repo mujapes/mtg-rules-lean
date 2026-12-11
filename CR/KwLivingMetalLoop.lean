@@ -10,7 +10,7 @@ namespace CR.Gm
 open CR.SB
 
 /-- layer 4 with the turn-conditioned effects after the stored ones -/
-def tyGL (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base ((impE base g o ++ apTE g ++ g.teffs).map teOf) g o
+def tyGL (base : Nat → TyV) : Game → GO → TyV := fun g o => tyD base ((impE base g (keyT g o) ++ apTE g ++ g.teffs).map teOf) g (keyT g o)
 
 /-- 702.161a: the living metal effect of permanent id: "is also a creature", lasting (not until end of turn) -/
 def lmTE (id : Nat) : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool) := (id, false, 0, true, [], false, fun _ => false)
@@ -34,13 +34,13 @@ theorem lm_creature (base) (g : Game) (o : GO) (ht : g.teffs = []) :
     simp only [apTE, addLM, List.filter_append, List.map_append]; simp; try rfl
   have e2 : (addLM g.apl o.p.id g).teffs = [] := ht
   simp only [tyGL, e, e2, tyD, ← List.append_assoc, List.map_append, List.foldl_append]
-  simp [teOf, applyT, lmTE]
+  simp [teOf, applyT, lmTE, keyT_id]
 
 /-- THEOREM 702.161a: on another player's turn the ability does nothing -/
 theorem lm_offturn (base) (g : Game) (o : GO) (seat : Nat) (hs : seat ≠ g.apl) :
     tyGL base (addLM seat o.p.id g) o = tyGL base g o := by
   have e : apTE (addLM seat o.p.id g) = apTE g := by simp [apTE, addLM, List.filter_append, hs]; try rfl
-  have ei : impE base (addLM seat o.p.id g) o = impE base g o := rfl
+  have ei : ∀ x, impE base (addLM seat o.p.id g) x = impE base g x := fun _ => rfl
   simp only [tyGL, e, ei]; rfl
 
 end CR.Gm

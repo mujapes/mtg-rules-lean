@@ -47,12 +47,12 @@ theorem tyG_one (base) (g : Game) (o : GO) (r : TRow) (hr : rowsT g = [r]) :
     have h2 : ([r].map TRow.ce).filter (fun e => !cdaT [r] e) = [] := by simp [cdaT, TRow.ce, hc]
     rw [h1, h2]; rfl
 
-theorem baseM_self (base) (g : Game) (o : GO) : baseM base g o o.p.id = ⟨tyOld base g o, o.zone == .battlefield, false⟩ := by
+theorem baseM_self (base) (g : Game) (o : GO) : baseM base g o o.p.id = ⟨tyOld base g (keyT g o), o.zone == .battlefield, false⟩ := by
   simp [baseM]
 
 /-- 604.2: a (non-CDA) static ability's layer-4 effect does nothing while its source is off the battlefield -/
 theorem static_off_bf (base) (g : Game) (o : GO) (r : TRow) (hr : rowsT g = [r]) (hc : r.cda = false)
-    (hz : (baseM base g o r.src).bf = false) : tyG base g o = tyOld base g o := by
+    (hz : (baseM base g o r.src).bf = false) : tyG base g o = tyOld base g (keyT g o) := by
   rw [tyG_one base g o r hr]
   have : r.alive (baseM base g o) = false := by simp [TRow.alive, hc, hz]
   simp [TRow.f, this, baseM_self]
@@ -61,7 +61,7 @@ theorem static_off_bf (base) (g : Game) (o : GO) (r : TRow) (hr : rowsT g = [r])
 layer-4 ability applies in EVERY zone (its rules text is not removed by an earlier effect) -/
 theorem cda_every_zone (base) (g : Game) (o : GO) (r : TRow) (hr : rowsT g = [r]) (hc : r.cda = true)
     (hs : r.src = o.p.id) (ht : r.tgt = (o.p.id : Int)) :
-    tyG base g o = (r.ap ⟨tyOld base g o, o.zone == .battlefield, false⟩).ty := by
+    tyG base g o = (r.ap ⟨tyOld base g (keyT g o), o.zone == .battlefield, false⟩).ty := by
   rw [tyG_one base g o r hr]
   have ha : r.alive (baseM base g o) = true := by simp [TRow.alive, hc, hs, baseM_self]
   have hh : r.hits (baseM base g o) o.p.id = true := by simp [TRow.hits, ht]
@@ -89,11 +89,11 @@ theorem set_land_kills (r q : TRow) (m : TM) (hm : r.md = 2) (ha : r.alive m = t
 /-- 305.7 in the loop -/
 theorem set_land_loop (base) (g : Game) (o : GO) (r : TRow) (hr : rowsT g = [r]) (hm : r.md = 2)
     (ha : r.alive (baseM base g o) = true) (hh : r.hits (baseM base g o) o.p.id = true) :
-    (tyG base g o).ctype = (tyOld base g o).ctype ∧ (tyG base g o).cre = (tyOld base g o).cre ∧
-    (tyG base g o).subs = (tyOld base g o).subs.filter (fun x => !r.drop.contains x) ++ r.subs := by
+    (tyG base g o).ctype = (tyOld base g (keyT g o)).ctype ∧ (tyG base g o).cre = (tyOld base g (keyT g o)).cre ∧
+    (tyG base g o).subs = (tyOld base g (keyT g o)).subs.filter (fun x => !r.drop.contains x) ++ r.subs := by
   rw [tyG_one base g o r hr]
   simp only [TRow.f, ha, hh, Bool.and_self, if_true, baseM_self]
-  have := set_land_sub r ⟨tyOld base g o, o.zone == .battlefield, false⟩ hm
+  have := set_land_sub r ⟨tyOld base g (keyT g o), o.zone == .battlefield, false⟩ hm
   exact ⟨this.1, this.2.1, this.2.2.1⟩
 
 /-- 613.3 IN THE LOOP: a characteristic-defining layer-4 effect is applied before an other layer-4

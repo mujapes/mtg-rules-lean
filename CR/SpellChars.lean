@@ -21,8 +21,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- 112.3: with no effect on it, a spell's types are the printed ones -/
 theorem spell_printed (base) (g : Game) (o : GO) (h : ∀ e ∈ g.teffs, e.1 ≠ o.p.id) (hA : apTE g = []) (hX : impE base g o = []) (hR : rowsT g = []) :
-    tyG base g o = start base o := by
-  rw [tyG_old base g o hR]; unfold tyOld; rw [hX, hA, List.nil_append, List.nil_append]; unfold tyD
+    tyG base g o = start base (keyT g o) := by
+  rw [tyG_old base g o hR]; unfold tyOld; rw [impE_keyT_nil base g o hX, hA, List.nil_append, List.nil_append]; unfold tyD
   suffices ∀ (l : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) cur, (∀ e ∈ l, e.1 ≠ o.p.id) →
       (l.map teOf).foldl (fun cur e => if e.id = o.p.id then applyT e cur else cur) cur = cur from this _ _ h
   intro l; induction l with
@@ -38,8 +38,8 @@ theorem spell_effects_order (base) (g : Game) (o : GO) (e) (he : e.1 = o.p.id) (
     tyG base { g with teffs := g.teffs ++ [e] } o = applyT (teOf e) (tyG base g o) := by
   have hA' : apTE { g with teffs := g.teffs ++ [e] } = [] := hA
   have hX' : impE base { g with teffs := g.teffs ++ [e] } o = [] := hX
-  rw [tyG_old base { g with teffs := g.teffs ++ [e] } o hR, tyG_old base g o hR]
-  simp [tyOld, hX, hX', hA, hA', tyD, List.foldl_append, teOf, he]
+  rw [tyG_old base { g with teffs := g.teffs ++ [e] } o hR, tyG_old base g o hR, keyT_teffs]
+  simp [tyOld, impE_keyT_nil base g o hX, hA, hA', tyD, List.foldl_append, teOf, he, keyT_id]
 
 /-! ## 112.4 -/
 
@@ -80,11 +80,11 @@ with every type-changing effect that applied to the spell still applied (the fre
 which Valid-style freshness gives; the spell was not a crewed or attached object) -/
 theorem effects_follow (base) (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hfr : ∀ e ∈ g.teffs, e.1 ≠ g.fresh) (hs : start base (entered g o) = start base o) (hA : apTE g = []) (hA' : apTE (moveStackObj g t .battlefield) = []) (hX : impE base g o = []) (hX' : impE base (moveStackObj g t .battlefield) (entered g o) = []) (hR : rowsT g = []) (hR' : rowsT (moveStackObj g t .battlefield) = []) :
+    (hfr : ∀ e ∈ g.teffs, e.1 ≠ g.fresh) (hs : start base (entered g o) = start base o) (hA : apTE g = []) (hA' : apTE (moveStackObj g t .battlefield) = []) (hX : impE base g o = []) (hX' : impE base (moveStackObj g t .battlefield) (entered g o) = []) (hl : l1Hit g o.p.id = false) (hl' : l1Hit (moveStackObj g t .battlefield) (entered g o).p.id = false) (hR : rowsT g = []) (hR' : rowsT (moveStackObj g t .battlefield) = []) :
     tyG base (moveStackObj g t .battlefield) (entered g o) = tyG base g o := by
   have ho : o.p.id = t := by
     have := List.find?_some hf; simp at this; exact this.1
-  rw [tyG_old base _ _ hR', tyG_old base g o hR]; unfold tyOld; rw [hX, hX', hA, hA', List.nil_append, List.nil_append, (move_bf g t o hf).2.1]
+  rw [tyG_old_plain base _ _ hR' hl', tyG_old_plain base g o hR hl]; unfold tyOld; rw [hX, hX', hA, hA', List.nil_append, List.nil_append, (move_bf g t o hf).2.1]
   unfold tyD; rw [hs]
   exact fold_rekey t g.fresh o (entered g o) ho rfl g.teffs _ hfr
 

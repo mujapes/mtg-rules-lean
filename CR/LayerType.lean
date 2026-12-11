@@ -281,6 +281,9 @@ theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable 
 theorem keyT_id (g : Game) (x : GO) : (keyT g x).p.id = x.p.id := rfl
 theorem l1_teffs (g : Game) (t) (s : Perm) : l1 { g with teffs := t } s = l1 g s := by
   unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with teffs := t } rfl rfl rfl rfl rfl]; rfl
+theorem impE_keyT_nil (base) (g : Game) (o : GO) (h : impE base g o = []) : impE base g (keyT g o) = [] := by
+  revert h; unfold impE impPaid; simp only [keyT]; split <;> simp_all
+
 theorem keyT_teffs (g : Game) (t) (x : GO) : keyT { g with teffs := t } x = keyT g x := by
   unfold keyT l1k; rw [show erG { g with teffs := t } = { erG g with teffs := t } from rfl, l1_teffs]
 
