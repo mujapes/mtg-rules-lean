@@ -36,18 +36,18 @@ theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
 
 /-- THEOREM: ... and so, with a time counter and no other type effect on it, not a creature (printed types kept) -/
 theorem imp_paid_noncreature (base) (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
       ∀ y : GO, y.p.id = x.p.id → 0 < timeN y →
         (∀ e ∈ apTE (moveStackObj g t .battlefield) ++ (moveStackObj g t .battlefield).teffs, e.1 ≠ y.p.id) →
         tyG base (moveStackObj g t .battlefield) y = { start base y with cre := false } := by
   obtain ⟨x, hx, hz, _, hxp, hp2⟩ := imp_paid_follows g t o hf hp
-  refine ⟨x, hx, hz, hxp, fun y hy ht hn => imp_loop_noncreature base _ y ?_ ht hn⟩
+  refine ⟨x, hx, hz, hxp, fun y hy ht hn => imp_loop_noncreature base _ y ?_ ht hn hR⟩
   simpa [impPaid, hy] using hp2
 
 /-- THEOREM: the last time counter removed => layer 4 is the old one (a creature again if printed so) -/
-theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) :
+theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) (hR : rowsT g' = []) :
     tyG base g' y = tyD base ((apTE g' ++ g'.teffs).map teOf) g' y :=
-  imp_loop_creature_again base g' y h0
+  imp_loop_creature_again base g' y h0 hR
 
 end CR.KwImpPaidLoop

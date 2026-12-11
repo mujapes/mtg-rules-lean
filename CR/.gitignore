@@ -3,3 +3,15 @@
 *.log
 all/
 sim/out.txt
+*.iface
+*.ifseen
+.iftmp.*/
+.newthm.log
+*.ifthms
+*.newthm
+.ifnew.*/
+*.deps
+*.deps.prev
+*.deps.tmp
+*.dbase
+*.dlog
