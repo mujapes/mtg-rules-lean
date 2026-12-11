@@ -91,9 +91,9 @@ theorem round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre cc :
 of the move is on the stack when the round ends (given it is not "only once each turn", its
 intervening-if holds and it can be put) -/
 theorem kt_round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre cc : CC) (e : Event) (w : Waiting (Nat × Nat))
-    (he : e ∈ (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length).evs.drop pre.c.ps.s.g.evs.length)
-    (hk : w ∈ tabFires (lookIn pre.c.ps.s.g (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length) e) e)
-    (ho : R.tonce w.ab = false) (hi : cc.c.ps.s.wif w.ab (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length) = true)
+    (he : e ∈ (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)).evs.drop pre.c.ps.s.g.evs.length)
+    (hk : w ∈ tabFires (lookIn pre.c.ps.s.g (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) e) e)
+    (ho : R.tonce w.ab = false) (hi : cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) = true)
     (hl : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
       s.wlegal (lay (sbaFix (wsys R.abil).toSBASys s).tyOf (sbaFix (wsys R.abil).toSBASys s).ty
         (sbaFix (wsys R.abil).toSBASys s).pt (sbaFix (wsys R.abil).toSBASys s).g) w.ab = true) :

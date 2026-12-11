@@ -161,8 +161,11 @@ theorem trig_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
     (rulesAt R P s).abil o = P.trigG s o (R.abil o) := rfl
 
 theorem lost_no_trigger (R : Rules) (P : CPerm) (s : FC) (pre post : Game) (e : Event)
-    (hl : ∀ o l, P.trigG s o l = []) (hg : ∀ o, grantFires (lookIn pre post e) o e = []) : fires (rulesAt R P s).abil pre post e = wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e) := by
-  simp [fires, rulesAt, hl, hg]
+    (hl : ∀ o l, P.trigG s o l = []) :
+    fires (rulesAt R P s).abil pre post e =
+      ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then grantFires (lookIn pre post e) o e else []) ++
+      (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e)) := by
+  simp [fires, rulesAt, hl]
 
 /-- THEOREM (305.2): land drops allowed in state s include the extra drops granted by resolved effects -/
 theorem extra_lands (R : Rules) (P : CPerm) (s : FC) (g : Game) (pl : Nat) :

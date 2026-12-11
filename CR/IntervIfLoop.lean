@@ -33,9 +33,9 @@ before, or is one of the move's delayed triggers, or is a new instance whose int
 the game after the move: one whose condition is false does not trigger -/
 theorem loop_if_holds (abil fx once pre) (cc : CC) :
     ∃ rest : List (Waiting (Nat × Nat)), ∀ w ∈ (trigC abil fx once pre cc).c.ps.s.pend, w ∈ cc.c.ps.s.pend ∨ w ∈ rest ∨
-      (w ∈ trigNew abil fx once pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length)
-        ((EnterTF.postMove cc.c.ps.s.g pre.evs.length).evs.drop pre.evs.length) ∧
-       cc.c.ps.s.wif w.ab (EnterTF.postMove cc.c.ps.s.g pre.evs.length) = true) := by
+      (w ∈ trigNew abil fx once pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length))
+        ((GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)).evs.drop pre.evs.length) ∧
+       cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) = true) := by
   obtain ⟨rest, h⟩ := TrigLoop.trigC_pend abil fx once pre cc
   refine ⟨rest, fun w hw => ?_⟩
   rw [h] at hw

@@ -62,7 +62,11 @@ theorem window_or (abil) (k a : Nat) (s : WG) : OR s (window (wsys abil) k a s) 
     (fun t ht => (wstepL_or abil t).after ht) s (by ck_rfl)
 
 /-- trigC: fired once-only triggers and expired ones go, new ones get fresh uids -/
-theorem trigC_or (abil fx once pre) (cc : CC) : OR cc.c.ps.s (trigC abil fx once pre cc).c.ps.s := by ck_rfl
+theorem trigC_or (abil fx once pre) (cc : CC) : OR cc.c.ps.s (trigC abil fx once pre cc).c.ps.s := by
+  intro e he hl
+  simp only [trigC, GameValidAll.phEnd, List.mem_filter]
+  refine ⟨he, ?_⟩
+  rcases e with ⟨a, b, d⟩; cases d <;> simp_all [DDur.lasting, DDur.on]
 
 theorem begT_or (abil p) (s : WG) {fx once mo} : OR s (begT abil p s fx once mo) := by ck_rfl
 

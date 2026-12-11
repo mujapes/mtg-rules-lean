@@ -241,6 +241,19 @@ theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) 
 theorem wardCosts_post (g : Game) (n0 : Nat) (o : GO) : wardCosts (EnterTF.postMove g n0) o = wardCosts g o := by
   unfold wardCosts; rw [kwP6_post]
 
+/-- the loop's 611.2b ending (phEnd) reads only what the pass reads, so it commutes with the view -/
+theorem uG_phEnd (g : Game) : uG (GameValidAll.phEnd g) = GameValidAll.phEnd (uG g) := rfl
+
+theorem uG_phEnd_post (g : Game) (n0 : Nat) :
+    uG (GameValidAll.phEnd (EnterTF.postMove g n0)) = uG (GameValidAll.phEnd g) := by
+  rw [uG_phEnd, uG_post, ← uG_phEnd]
+
+theorem wardCosts_phpost (g : Game) (n0 : Nat) (o : GO) :
+    wardCosts (GameValidAll.phEnd (EnterTF.postMove g n0)) o = wardCosts (GameValidAll.phEnd g) o := by
+  have ht : (GameValidAll.phEnd (EnterTF.postMove g n0)).tbase = (GameValidAll.phEnd g).tbase :=
+    by have := congrArg Game.tbase (uG_phEnd_post g n0); exact this
+  unfold wardCosts kwP6; rw [ht, uNow_view, uG_phEnd_post, ← uNow_view]
+
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
     (hs : (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
@@ -248,7 +261,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     (ht : Tgt.obj o.p.id ∈ (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).2)
     (ho : o ∈ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g o)
+    (hk : k ∈ wardCosts (GameValidAll.phEnd (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g) o)
     (hwl : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).1)) k) ∈
@@ -262,7 +275,8 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by rw [wardCosts_post]; exact hk)⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by rw [wardCosts_phpost _ cc.c.ps.s.g.evs.length]; exact hk)⟩
+  simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]
   exact List.mem_append_right _ (List.mem_append_left _ he)
@@ -276,7 +290,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
     (ht : Tgt.obj o.p.id ∈ wch tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w)
     (ho : o ∈ c3.c.ps.s.g.objs) (hb : onBf o = true)
     (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts c3.c.ps.s.g o)
+    (hk : k ∈ wardCosts (GameValidAll.phEnd c3.c.ps.s.g) o)
     (hok : trigOK (wtg tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w) legal c3.c.ps.s.g w = true)
     (hwl : ∀ g e, c3.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, c3.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
@@ -287,7 +301,8 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ (fun g => hwl g _)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by rw [wardCosts_post]; exact hk)⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]; exact hk)⟩
+  simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.drop_left]; exact he
 
@@ -321,7 +336,7 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
     (hsp : isSpell x = true) (ht : Tgt.obj o.p.id ∈ tgt x)
     (ho : o ∈ ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g o)
+    (hk : k ∈ wardCosts (GameValidAll.phEnd ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g) o)
     (hwl : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
