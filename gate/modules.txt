@@ -605,6 +605,7 @@ CR/LandNoCast
 CR/LandPlayLoop
 CR/LayerLock
 CR/LayerMap
+CR/LayerOrd
 CR/LayerPass
 CR/LayerSel
 CR/LayerStore
@@ -703,6 +704,7 @@ CR/PTStatic
 CR/Partner
 CR/PartyMatch
 CR/PassIndep
+CR/PassSim
 CR/Pawprint
 CR/PayCosts
 CR/PaySub
@@ -874,6 +876,7 @@ CR/TypeLine
 CR/TypeLoss
 CR/TypeSetParse
 CR/TypedGame
+CR/UNow
 CR/UmbraRegen
 CR/Undaunted
 CR/Undef
