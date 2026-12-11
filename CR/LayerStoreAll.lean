@@ -40,7 +40,8 @@ def rowN (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) : LayerMap.Row N
 
 theorem lsAll_rowE (rk : Nat) (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) :
     lsAll ((rowE (mkRow rk t md v false)).run g) rk L = lsAll g rk L ++ [rowN L t md v g] := by
-  simp [lsAll, lsRowN, rowE_run, Ext.put, mkRow, List.filterMap_append, lsLive, rowN, lsOnBf]
+  unfold lsAll; rw [show lsRowN ((rowE (mkRow rk t md v false)).run g) rk L = lsRowN g rk L from rfl]
+  simp [rowE_run, Ext.put, mkRow, List.filterMap_append, lsRowN, lsLive, rowN]
 
 /-- two fixed-target non-CDA rows of one layer in store order with non-decreasing timestamps: applied in that order -/
 theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) (a b : LayerMap.Row α)

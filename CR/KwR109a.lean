@@ -110,7 +110,7 @@ theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)
     simp only [kwPEffsOf, List.filter_append, List.map_append]
     simp only [KE.alive, liveObjs] at hal ⊢
     simp only [gainPKE] at hal ⊢; simp [List.filter, hal]
-  rw [kwP6_eq _ _ hP, kwP6_eq _ _ hP]; rw [hk]
+  rw [kwP6_eq ({ g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] }) o hP, kwP6_eq g o hP]; rw [hk]
   have hb : kwpBase { g with kweffs := g.kweffs ++ [gainPKE o.p.id ts v d g.cleanups] } o = kwpBase g o := rfl
   rw [hb]; unfold chars; rw [order_snoc _ _ hlast, List.foldl_append]
   simp [KE.pEff, gainPKE]

@@ -211,13 +211,13 @@ theorem stepW_chW (i : Nat) (w : TextChange.Word) (u : TextChange.Use) (a b : Na
 /-- THEOREM (613.1c, 613.7): a new text change applies after all earlier ones (timestamp order) -/
 theorem txt_seq (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (hr : txtRows g = []) :
     wordNow ((txtE i u a b).run g) i w = TextChange.chW u a b (wordNow g i w) := by
-  rw [wordNow_old _ _ _ hr, wordNow_old _ _ _ hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
+  rw [wordNow_old ((txtE i u a b).run g) i w hr, wordNow_old g i w hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
   rw [List.foldl_append]; exact stepW_chW i _ u a b
 
 /-- THEOREM (612.2): a change to object i does not touch any other object's words -/
 theorem txt_other_obj (g : Game) (i j : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : j ≠ i) (hr : txtRows g = []) :
     wordNow ((txtE i u a b).run g) j w = wordNow g j w := by
-  rw [wordNow_old _ _ _ hr, wordNow_old _ _ _ hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW j) w = _
+  rw [wordNow_old ((txtE i u a b).run g) j w hr, wordNow_old g j w hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW j) w = _
   rw [List.foldl_append]
   have : (i == j) = false := by simp; omega
   simp [stepW, this, wordOld]
