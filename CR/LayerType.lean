@@ -1,6 +1,7 @@
 import CR.GameWin
 import CR.SubtypeType
 import CR.GameStatic
+import CR.PassSim
 /-!
 # 613.1d layer 4 (type-changing) as a window rule, step 1 (see PLAN-cardtypes.md)
 `ty g o` gives an object's card-type bits, creature bit and subtypes after type-changing effects.
@@ -203,8 +204,6 @@ def baseM (base : Nat → TyV) (g : Game) (o : GO) : TM := fun i =>
 def passT (base : Nat → TyV) (g : Game) (o : GO) : TM :=
   LayerPass.charPass (depT (g.objs.map (·.p.id)) (rowsT g)) (cdaT (rowsT g)) (baseM base g o) ((rowsT g).map TRow.ce)
 
-/-- 613.1d layer 4 as the loop reads it (WG.ty = tyG base) -/
-def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => (passT base g o o.p.id).ty
 
 theorem stepL_nil {χ : Type} (dep : χ → CEff χ → CEff χ → Bool) (isCDA) (c : χ) (r : Nat) : LayerPass.stepL dep isCDA [] c r = c := by
   simp [LayerPass.stepL, LayerPass.grp, sched]
@@ -214,20 +213,6 @@ theorem charPass_nil {χ : Type} (dep : χ → CEff χ → CEff χ → Bool) (is
   generalize List.range' 1 10 = l; induction l generalizing c with
   | nil => rfl
   | cons _ _ ih => exact ih c
-
-/-- BRIDGE: tyG is the general pass over the store -/
-theorem tyG_eq (base) (g : Game) (o : GO) : tyG base g o = (passT base g o o.p.id).ty := rfl
-
-/-- BRIDGE: with no layer-4 rows in the store, tyG is the old reader -/
-theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = []) : tyG base g o = tyOld base g (keyT g o) := by
-  simp [tyG, passT, h, charPass_nil, baseM]
-
-/-- BRIDGE: no layer-4 rows and o is not a copy / not face down: the old reader -/
-theorem tyG_old_plain (base) (g : Game) (o : GO) (h : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyOld base g o := by
-  rw [tyG_old base g o h, keyT_plain g o hl]
-
-theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) (hr : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
-  rw [tyG_old_plain base g o hr hl, tyOld_default base g o h hx]
 
 theorem tyOld_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (x : GO) :
     tyOld base (lay typeOf ty pt g) (layo typeOf ty pt g x) = tyOld base g x := rfl
@@ -267,13 +252,523 @@ theorem baseM_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game
     | none => rfl
     | some x => simp only [Option.map_some]; rw [tyOld_keyT_lay, layo_zone]
 
+end CR.Gm
+
+namespace CR.UNow
+open CR CR.Gm CR.SB CR.LayerMap
+
+/-- one object's characteristics on the pass -/
+structure CV where
+  ctrl : Nat
+  txt : List (Nat × Nat × Nat)
+  ty : TyV
+  bf : Bool
+  lost : Bool
+  col : Nat
+  kw : Nat
+  kwp : List (Nat × Nat)
+  abP : Option Nat
+  abG : List (Nat × Nat)
+  abX : List (Nat × Nat)
+
+def cv0 : CV := ⟨0, [], ⟨0, false, []⟩, false, false, 0, 0, [], none, [], []⟩
+
+/-- the layer-4 part of a value (what the type rows read and write) -/
+def CV.tv (v : CV) : TS := ⟨v.ty, v.bf, v.lost⟩
+def tsV (m : M CV) : TM := fun i => (m i).tv
+
+/-- ONE row type for every store rank: layer, fixed target (≥ 0) or selector `need` read on the current value,
+timestamp, CDA flag, 613.7n `res`, existence read on the current map (604.2/604.3/305.7), the change -/
+structure URow where
+  layer : Layer
+  tgt : Int
+  ts : Nat
+  cda : Bool
+  res : Bool
+  alive : M CV → Bool
+  need : CV → Bool
+  f : CV → CV
+
+def URow.hits (r : URow) (m : M CV) (i : Nat) : Bool := if 0 ≤ r.tgt then i == r.tgt.toNat else r.need (m i)
+def URow.g (r : URow) (m : M CV) : M CV := fun j => if r.alive m && r.hits m j then r.f (m j) else m j
+/-- a store row as an effect of the pass: 613.7n key `ap` 0 (static) / 2 (resolution); even keys mark effects that
+are not the read object's own (see `mark`) -/
+def URow.ce (k : Nat) (r : URow) : CEff (M CV) := ⟨r.layer, r.ts, if r.res then 2 else 0, rowKey + k, r.g⟩
+
+def uRowOf (rs : List URow) (e : CEff (M CV)) : Option URow := if rowKey ≤ e.pos then rs[e.pos - rowKey]? else none
+
+/-- 613.8a(b): e depends on o when applying o changes e's existence or what e applies to -/
+def depU (ids : List Nat) (rs : List URow) (m : M CV) (e o : CEff (M CV)) : Bool :=
+  match uRowOf rs e with
+  | some r => r.alive m != r.alive (o.f m) || ids.any fun i => r.hits m i != r.hits (o.f m) i
+  | none => false
+
+def cdaU (rs : List URow) (e : CEff (M CV)) : Bool := (uRowOf rs e).any (·.cda)
+
+def uCes (rs : List URow) : List (CEff (M CV)) := rs.zipIdx.map fun p => URow.ce p.2 p.1
+
+/-- 613.1: the effect list layer by layer, each layer in 613.7 order -/
+def uEs (own : List (CEff (M CV))) (rs : List URow) : List (CEff (M CV)) :=
+  (List.range' 1 10).flatMap fun r => order ((own ++ uCes rs).filter (·.layer.rank == r))
+
+def uPass (ids : List Nat) (base : M CV) (own : List (CEff (M CV))) (rs : List URow) : M CV :=
+  LayerPass.charPass (depU ids rs) (cdaU rs) base (uEs own rs)
+
+/-! ## The store rows -/
+
+/-- 611.3c selector tail `tb :: cn :: _` read on the CURRENT value: on the battlefield, every card-type bit of
+tb (layer 4 result of this pass), controlled by cn (cn ≥ 0; layer 2 result of this pass). No tail: on the
+battlefield -/
+def selU : List Int → CV → Bool
+  | tb :: cn :: _, v => v.bf && (v.ty.ctype &&& tb.toNat) == tb.toNat && (decide (cn < 0) || v.ctrl == cn.toNat)
+  | _, v => v.bf
+
+/-- 604.2/604.3/305.7 on the current map: the source still has its rules-text abilities and is on the
+battlefield, or the row is from a characteristic-defining ability -/
+def srcLive (cda : Bool) (src : Nat) (m : M CV) : Bool := !(m src).lost && (cda || (m src).bf)
+
+/-- rank 4 (layer 4): the TRow read by `parseT`, on the type view -/
+def uTr (t : TRow) : URow :=
+  ⟨.type, t.tgt, t.ts, t.cda, false, fun m => t.alive (tsV m), fun c => c.bf && (c.ty.ctype &&& t.need) == t.need,
+   fun c => let s := t.ap c.tv; { c with ty := s.ty, lost := s.lost, abP := if s.lost then none else c.abP }⟩
+
+/-- rank 2 (layer 2) `[obj, 2, md, pl, ts, end, cda, src, need, tail...]` -/
+def uC (g : Game) : List Int → Option URow
+  | obj :: r :: _md :: v :: ts :: st :: cda :: src :: need :: rest =>
+    if r == 2 && lsLive g st then
+      some ⟨.control, obj, ts.toNat, cda != 0, src == 0, srcLive (cda != 0) src.toNat,
+        fun c => selU rest c && (decide (need < 0) || c.ctrl == need.toNat),
+        fun c => if ctlIn g v.toNat then { c with ctrl := v.toNat } else c⟩
+    else none
+  | _ => none
+
+/-- rank 3 (layer 3) `[obj, 3, use, a, b, ts, end, cda, src, tail...]`: word a used as `use` becomes b -/
+def uX (g : Game) : List Int → Option URow
+  | obj :: r :: u :: a :: b :: ts :: st :: cda :: src :: rest =>
+    if r == 3 && lsLive g st then
+      some ⟨.text, obj, ts.toNat, cda != 0, src == 0, srcLive (cda != 0) src.toNat, selU rest,
+        fun c => { c with txt := c.txt ++ [(u.toNat, a.toNat, b.toNat)] }⟩
+    else none
+  | _ => none
+
+/-- ranks 5 / 6 (bits of one field): `[obj, rk, md, v, ts, end]` or `[obj, rk, md, v, ts, end, cda, src, need, tail...]` -/
+def uN (g : Game) (rk : Int) (L : Layer) (get : CV → Nat) (put : CV → Nat → CV) : List Int → Option URow
+  | [obj, r, md, v, ts, st] =>
+    if r == rk && lsLive g st then some ⟨L, obj, ts.toNat, false, true, fun _ => true, fun _ => true,
+      fun c => put c (lsBits md v.toNat (get c))⟩ else none
+  | obj :: r :: md :: v :: ts :: st :: cda :: src :: need :: rest =>
+    if r == rk && lsLive g st then
+      some ⟨L, obj, ts.toNat, cda != 0, src == 0, srcLive (cda != 0) src.toNat,
+        fun c => selU rest c && (get c &&& need.toNat) == need.toNat, fun c => put c (lsBits md v.toNat (get c))⟩
+    else none
+  | _ => none
+
+/-- rank 12 (layer 6, keyword parameters) `[obj, 12, md, k, p, ts, end, cda, src, tail...]` -/
+def uP (g : Game) : List Int → Option URow
+  | obj :: r :: md :: k :: p :: ts :: st :: cda :: src :: rest =>
+    if r == 12 && lsLive g st then
+      some ⟨.ability, obj, ts.toNat, cda != 0, src == 0, srcLive (cda != 0) src.toNat, selU rest,
+        fun c => { c with kwp := if md == 2 then c.kwp.filter (·.1 != k.toNat) else c.kwp ++ [(k.toNat, p.toNat)] }⟩
+    else none
+  | _ => none
+
+/-- the ability-instance change of a rank-13 row: 0 gains instance (nm, k), 1 loses all, 2 loses (nm, k) -/
+def abF (md nm k : Nat) (c : CV) : CV :=
+  match md with
+  | 0 => { c with abG := c.abG ++ [(nm, k)] }
+  | 1 => { c with abP := none, abG := [] }
+  | _ => { c with abX := c.abX ++ [(nm, k)], abG := c.abG.filter (· != (nm, k)) }
+
+/-- rank 13 (layer 6, abilities) `[obj, 13, md, nm, ts, end, k, ...]` -/
+def uA (g : Game) : List Int → Option URow
+  | obj :: r :: md :: nm :: ts :: st :: k :: _ =>
+    if r == abRk && lsLive g st then
+      some ⟨.ability, obj, ts.toNat, false, false, fun _ => true, fun _ => false, abF md.toNat nm.toNat k.toNat⟩
+    else none
+  | _ => none
+
+/-- every live store row, type rows first -/
+def uRows (g : Game) : List URow :=
+  (rowsT g).map uTr ++ ((g.ext lsTag).filterMap (uC g) ++ (g.ext lsTag).filterMap (uX g) ++
+    (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ++
+    (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ++
+    (g.ext lsTag).filterMap (uP g) ++ (g.ext lsTag).filterMap (uA g))
+
+/-! ## Own effects and the start -/
+
+/-- an effect on one field, put in its layer -/
+def onF {β : Type} (L : Layer) (get : CV → β) (put : CV → β → CV) (e : CEff β) : CEff CV :=
+  ⟨L, e.ts, e.ap, min e.pos (rowKey - 1), fun c => put c (e.f (get c))⟩
+
+/-- o's own effects: control records, text changes, colour effects, designation grants and keyword effects
+(each keyword effect carries its "for as long as" test, 611.2b) -/
+def uOwnOf (g : Game) (x : GO) : List (CEff CV) :=
+  (ctlEffs g x).map (onF .control (·.ctrl) fun c v => { c with ctrl := v }) ++
+  (g.txt.filter (·.1 == x.p.id)).map (fun e => ⟨.text, 0, 0, 0, fun c => { c with txt := c.txt ++ [e.2] }⟩) ++
+  (colEffs g x.p).map (onF .color (·.col) fun c v => { c with col := v }) ++
+  (desEff x ++ kwEffsOf g x).map (onF .ability (·.kw) fun c v => { c with kw := v }) ++
+  (kwPEffsOf g x).map (onF .ability (·.kwp) fun c v => { c with kwp := v })
+
+/-- 613.7 keys of an own effect on the pass: `ap` doubled, odd exactly for the READ object's own effects (so a reader
+can pick its own effects out of the shared pass; the order of keys is unchanged) -/
+def mark (b : Bool) (e : CEff (M CV)) : CEff (M CV) := ⟨e.layer, e.ts, 2 * e.ap + (if b then 1 else 0), e.pos, e.f⟩
+
+def uOwn (g : Game) (o : GO) : List (CEff (M CV)) :=
+  (uOwnOf g o).map (fun e => mark true (lift o.p.id e)) ++
+    (g.objs.filter (·.p.id != o.p.id)).flatMap fun x => (uOwnOf g x).map (fun e => mark false (lift x.p.id e))
+
+/-- layer 1 (copy, face-down) of one object as the pass's start -/
+def cvOf (tb : Nat → TyV) (g : Game) (x : GO) : CV :=
+  ⟨ctlBase g x, [], tyOld tb g (keyT g x), x.zone == .battlefield, false, (l1 g x.p).color, (l1 g x.p).kw,
+   kwpBase g x, if downNow g x.p.id then none else some (l1 g x.p).name, [], []⟩
+
+def uBase (tb : Nat → TyV) (g : Game) (o : GO) : M CV := fun j =>
+  if j == o.p.id then cvOf tb g o else
+  match g.objs.find? (·.p.id == j) with
+  | some x => cvOf tb g x
+  | none => cv0
+
+/-- THE ONE PASS -/
+def uNow (tb : Nat → TyV) (g : Game) (o : GO) : M CV := uPass (objIds g) (uBase tb g o) (uOwn g o) (uRows g)
+
+/-! ## Readers = projections -/
+def tyU (tb : Nat → TyV) (g : Game) (o : GO) : TyV := (uNow tb g o o.p.id).ty
+def ctlU (tb : Nat → TyV) (g : Game) (o : GO) : Nat := (uNow tb g o o.p.id).ctrl
+def colU (tb : Nat → TyV) (g : Game) (o : GO) : Nat := (uNow tb g o o.p.id).col
+def kwU (tb : Nat → TyV) (g : Game) (o : GO) : Nat := (uNow tb g o o.p.id).kw
+def kwpU (tb : Nat → TyV) (g : Game) (o : GO) : List (Nat × Nat) := (uNow tb g o o.p.id).kwp
+
+/-- 612/613.1c: a word (use code, value) after the object's text substitutions, in the pass's order -/
+def wordOf (v : CV) (u w : Nat) : Nat := v.txt.foldl (fun w s => if s.1 == u && s.2.1 == w then s.2.2 else w) w
+
+/-- 113/613.1f: the ability instances of a value: the printed abilities of its layer-1 name (unless lost or
+removed), then the granted instances; each with the text substitutions that apply to it (layer 3 feeds the
+lookup: an ability reads its words through `wordOf`) -/
+def abOf {β : Type} (tab : Nat → List β) (v : CV) : List (Nat × Nat × β) :=
+  ((match v.abP with
+    | some nm => (tab nm).zipIdx.map fun (x : β × Nat) => (nm, x.2, x.1)
+    | none => []).filter fun (x : Nat × Nat × β) => !v.abX.contains (x.1, x.2.1)) ++
+  v.abG.filterMap fun e => ((tab e.1)[e.2]?).map fun a => (e.1, e.2, a)
+
+def abU {β : Type} (tab : Nat → List β) (tb : Nat → TyV) (g : Game) (o : GO) : List β :=
+  (abOf tab (uNow tb g o o.p.id)).map (·.2.2)
+
+
+/-! ## Structure of the effect list -/
+
+theorem mem_uCes (rs : List URow) (e : CEff (M CV)) (h : e ∈ uCes rs) : ∃ k r, rs[k]? = some r ∧ e = URow.ce k r := by
+  unfold uCes at h; obtain ⟨p, hp, rfl⟩ := List.mem_map.1 h
+  exact ⟨p.2, p.1, List.mem_zipIdx_iff_getElem?.1 hp, rfl⟩
+
+theorem uRowOf_ce (rs : List URow) (k : Nat) (r : URow) (h : rs[k]? = some r) : uRowOf rs (URow.ce k r) = some r := by
+  simp [uRowOf, URow.ce, h]
+
+theorem filter_flatMap_range (own : List (CEff (M CV))) (rs : List URow) (r : Nat) (hr : r ∈ List.range' 1 10) :
+    (uEs own rs).filter (·.layer.rank == r) = order ((own ++ uCes rs).filter (·.layer.rank == r)) := by
+  unfold uEs; rw [List.filter_flatMap]
+  have key : ∀ q, (order ((own ++ uCes rs).filter (·.layer.rank == q))).filter (·.layer.rank == r) =
+      if q = r then order ((own ++ uCes rs).filter (·.layer.rank == r)) else [] := by
+    intro q; split
+    · subst q; apply List.filter_eq_self.2; intro e he
+      have := (List.mem_filter.1 ((order_perm _).mem_iff.1 he)).2; exact this
+    · rename_i hq; apply List.filter_eq_nil_iff.2; intro e he
+      have := (List.mem_filter.1 ((order_perm _).mem_iff.1 he)).2
+      simp at this ⊢; omega
+  simp only [key]
+  have hn : (List.range' 1 10).Nodup := List.nodup_range' ..
+  generalize List.range' 1 10 = l at hr hn
+  induction l with
+  | nil => simp at hr
+  | cons a t ih =>
+    rw [List.flatMap_cons]; rw [List.nodup_cons] at hn
+    by_cases ha : a = r
+    · subst ha; simp only [ite_true]
+      have : t.flatMap (fun q => if q = a then order ((own ++ uCes rs).filter (·.layer.rank == a)) else []) = [] := by
+        apply List.flatMap_eq_nil_iff.2; intro q hq; have : q ≠ a := fun h => hn.1 (h ▸ hq); simp [this]
+      rw [this, List.append_nil]
+    · simp only [ha, ite_false, List.nil_append]
+      exact ih (List.mem_of_ne_of_mem (fun h => ha h.symm) hr) hn.2
+
+theorem filter_out_range (own : List (CEff (M CV))) (rs : List URow) (r : Nat) (hr : r ∉ List.range' 1 10) :
+    (uEs own rs).filter (·.layer.rank == r) = [] := by
+  apply List.filter_eq_nil_iff.2; intro e he
+  unfold uEs at he; obtain ⟨q, hq, he⟩ := List.mem_flatMap.1 he
+  have := (List.mem_filter.1 ((order_perm _).mem_iff.1 he)).2
+  have hb := LayerPass.rank_range e.layer
+  simp at this hr ⊢; intro h; rw [h] at hb; omega
+
+/-! ## What touches the layer-4 view -/
+
+/-- a row of the store other than a type row is not in layer 4 and keeps the type view -/
+def KeepsTv (r : URow) : Prop := r.layer.rank ≠ 4 ∧ ∀ c, (r.f c).tv = c.tv
+
+theorem uC_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uC g)) : KeepsTv r := by
+  obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
+  unfold uC at h; split at h
+  · split at h
+    · cases h; refine ⟨by simp [Layer.rank], fun c => ?_⟩; simp only; split <;> rfl
+    · cases h
+  · cases h
+
+theorem uX_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uX g)) : KeepsTv r := by
+  obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
+  unfold uX at h; split at h
+  · split at h
+    · cases h; exact ⟨by simp [Layer.rank], fun c => rfl⟩
+    · cases h
+  · cases h
+
+theorem uN_keeps (g : Game) (rk : Int) (L : Layer) (get : CV → Nat) (put : CV → Nat → CV) (hL : L.rank ≠ 4)
+    (hp : ∀ c v, (put c v).tv = c.tv) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uN g rk L get put)) : KeepsTv r := by
+  obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
+  unfold uN at h; split at h
+  · split at h
+    · cases h; exact ⟨hL, fun c => hp _ _⟩
+    · cases h
+  · split at h
+    · cases h; exact ⟨hL, fun c => hp _ _⟩
+    · cases h
+  · cases h
+
+theorem uP_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uP g)) : KeepsTv r := by
+  obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
+  unfold uP at h; split at h
+  · split at h
+    · cases h; exact ⟨by simp [Layer.rank], fun c => rfl⟩
+    · cases h
+  · cases h
+
+theorem abF_tv (md nm k : Nat) (c : CV) : (abF md nm k c).tv = c.tv := by
+  unfold abF; split <;> rfl
+
+theorem uA_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uA g)) : KeepsTv r := by
+  obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
+  unfold uA at h; split at h
+  · split at h
+    · cases h; exact ⟨by simp [Layer.rank], fun c => abF_tv _ _ _ c⟩
+    · cases h
+  · cases h
+
+/-- every non-type row of the store keeps the type view -/
+theorem rest_keeps (g : Game) (r : URow)
+    (h : r ∈ (g.ext lsTag).filterMap (uC g) ++ (g.ext lsTag).filterMap (uX g) ++
+    (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ++
+    (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ++
+    (g.ext lsTag).filterMap (uP g) ++ (g.ext lsTag).filterMap (uA g)) : KeepsTv r := by
+  simp only [List.mem_append] at h
+  rcases h with ((((h | h) | h) | h) | h) | h
+  · exact uC_keeps g r h
+  · exact uX_keeps g r h
+  · exact uN_keeps g 5 .color (·.col) (fun c v => { c with col := v }) (by simp [Layer.rank]) (fun _ _ => rfl) r h
+  · exact uN_keeps g 6 .ability (·.kw) (fun c v => { c with kw := v }) (by simp [Layer.rank]) (fun _ _ => rfl) r h
+  · exact uP_keeps g r h
+  · exact uA_keeps g r h
+
+theorem onF_tv {β : Type} (L : Layer) (get : CV → β) (put : CV → β → CV) (hp : ∀ c v, (put c v).tv = c.tv)
+    (e : CEff β) (c : CV) : ((onF L get put e).f c).tv = c.tv := hp _ _
+
+/-- every own effect is outside layer 4 and keeps the type view -/
+theorem own_keeps (g : Game) (x : GO) (e : CEff CV) (h : e ∈ uOwnOf g x) : e.layer.rank ≠ 4 ∧ ∀ c, (e.f c).tv = c.tv := by
+  unfold uOwnOf at h; simp only [List.mem_append, List.mem_map] at h
+  rcases h with ((((⟨e0, _, rfl⟩ | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩) | ⟨e0, _, rfl⟩)
+  all_goals exact ⟨by simp [Layer.rank, onF], fun c => rfl⟩
+
+theorem uOwn_keeps (g : Game) (o : GO) (e : CEff (M CV)) (h : e ∈ uOwn g o) :
+    e.layer.rank ≠ 4 ∧ ∀ m, tsV (e.f m) = tsV m := by
+  have lk : ∀ (b : Bool) (i : Nat) (e0 : CEff CV), (e0.layer.rank ≠ 4 ∧ ∀ c, (e0.f c).tv = c.tv) →
+      (mark b (lift i e0)).layer.rank ≠ 4 ∧ ∀ m, tsV ((mark b (lift i e0)).f m) = tsV m := by
+    intro b i e0 ⟨h1, h2⟩; refine ⟨h1, fun m => ?_⟩; funext j; simp only [tsV, lift, mark]; split
+    · exact h2 _
+    · rfl
+  unfold uOwn at h; rcases List.mem_append.1 h with h | h
+  · obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ _ (own_keeps g o e0 h0)
+  · obtain ⟨x, _, h⟩ := List.mem_flatMap.1 h
+    obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ _ (own_keeps g x e0 h0)
+
+/-- a type row on the type view IS the TRow effect (`TRow.f`) -/
+theorem tsV_uTr (t : TRow) (m : M CV) : tsV ((uTr t).g m) = t.f (tsV m) := by
+  funext j
+  have hv : ∀ s : TS, (⟨(t.ap s).ty, s.bf, (t.ap s).lost⟩ : TS) = t.ap s := by
+    intro s; unfold TRow.ap; split
+    · rfl
+    · split <;> rfl
+  have hh : (uTr t).hits m j = t.hits (tsV m) j := by
+    simp only [URow.hits, TRow.hits, uTr, tsV, CV.tv]; rfl
+  have key : ∀ b : Bool, CV.tv (if b = true then (uTr t).f (m j) else m j) = if b = true then t.ap (m j).tv else (m j).tv := by
+    intro b; cases b
+    · rfl
+    · exact hv _
+  show CV.tv (if ((uTr t).alive m && (uTr t).hits m j) = true then (uTr t).f (m j) else m j) = TRow.f t (tsV m) j
+  rw [key]; simp only [hh, TRow.f]; rfl
+
+
+theorem mem_uEs (own : List (CEff (M CV))) (rs : List URow) (e : CEff (M CV)) (h : e ∈ uEs own rs) : e ∈ own ++ uCes rs := by
+  unfold uEs at h; obtain ⟨q, _, he⟩ := List.mem_flatMap.1 h
+  exact (List.mem_filter.1 ((order_perm _).mem_iff.1 he)).1
+
+theorem g_keeps (r : URow) (h : ∀ c, (r.f c).tv = c.tv) (m : M CV) : tsV (r.g m) = tsV m := by
+  funext j; simp only [tsV, URow.g]; split
+  · exact h _
+  · rfl
+
+theorem uRows_get (g : Game) (k : Nat) (r : URow) (h : (uRows g)[k]? = some r) :
+    (∃ t ∈ rowsT g, r = uTr t) ∨ KeepsTv r := by
+  have hm := List.mem_of_getElem? h
+  unfold uRows at hm; rcases List.mem_append.1 hm with h1 | h1
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 h1; exact Or.inl ⟨t, ht, rfl⟩
+  · exact Or.inr (rest_keeps g r h1)
+
+theorem tsV_uBase (tb : Nat → TyV) (g : Game) (o : GO) : tsV (uBase tb g o) = baseM tb g o := by
+  funext j; simp only [tsV, uBase, baseM]; split
+  · rfl
+  · cases g.objs.find? (·.p.id == j) <;> rfl
+
+/-- THEOREM (layer 4 alone decides the type view): with no layer-4 row in the store, the one pass leaves every
+object's types, battlefield bit and 305.7 flag at the start value (layers 2, 3, 5, 6 never touch them) -/
+theorem tsV_uNow_old (tb : Nat → TyV) (g : Game) (o : GO) (h : rowsT g = []) : tsV (uNow tb g o) = baseM tb g o := by
+  rw [← tsV_uBase]; unfold uNow uPass
+  apply PassSim.charPass_pres tsV
+  intro e he
+  rcases List.mem_append.1 (mem_uEs _ _ e he) with h1 | h1
+  · exact (uOwn_keeps g o e h1).2
+  · obtain ⟨k, r, hk, rfl⟩ := mem_uCes _ e h1
+    rcases uRows_get g k r hk with ⟨t, ht, _⟩ | hr
+    · rw [h] at ht; cases ht
+    · exact g_keeps r hr.2
+
+/-- BRIDGE: with no layer-4 rows the type projection of the one pass is the pre-store layer-4 fold -/
+theorem tyU_old (tb : Nat → TyV) (g : Game) (o : GO) (h : rowsT g = []) : tyU tb g o = tyOld tb g (keyT g o) := by
+  have := congrFun (tsV_uNow_old tb g o h) o.p.id
+  simp only [tsV, CV.tv, baseM] at this; unfold tyU; simp at this; rw [this.1]
+
+
+/-! ## Layer 4 of the one pass is stable under the window's recomputation (WG.tyS) -/
+
+theorem own_no4 (g : Game) (o : GO) : (uOwn g o).filter (·.layer.rank == 4) = [] :=
+  List.filter_eq_nil_iff.2 (fun e he => by simpa using (uOwn_keeps g o e he).1)
+
+/-- the layer-4 stage of the one pass: exactly the store's type rows, in 613.7 order -/
+theorem filt4 (g : Game) (o : GO) :
+    (uEs (uOwn g o) (uRows g)).filter (·.layer.rank == 4) = order (uCes ((rowsT g).map uTr)) := by
+  rw [filter_flatMap_range _ _ 4 (by simp)]
+  congr 1
+  rw [List.filter_append, own_no4, List.nil_append]
+  unfold uCes uRows; rw [List.zipIdx_append, List.map_append, List.filter_append]
+  have h2 : (((rowsT g).map uTr).zipIdx.map fun p => URow.ce p.2 p.1).filter (·.layer.rank == 4) =
+      ((rowsT g).map uTr).zipIdx.map fun p => URow.ce p.2 p.1 := by
+    apply List.filter_eq_self.2; intro e he
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 he
+    obtain ⟨t, _, ht⟩ := List.mem_map.1 (List.fst_mem_of_mem_zipIdx hp)
+    simp [URow.ce, ← ht, uTr, Layer.rank]
+  rw [h2]
+  have h3 : ∀ (B : List URow) (n : Nat), (∀ r ∈ B, KeepsTv r) →
+      ((B.zipIdx n).map fun p => URow.ce p.2 p.1).filter (·.layer.rank == 4) = [] := by
+    intro B n hB; apply List.filter_eq_nil_iff.2; intro e he
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.1 he
+    have := (hB _ (List.fst_mem_of_mem_zipIdx hp)).1
+    simp [URow.ce, this]
+  rw [h3 _ _ (fun r hr => rest_keeps g r hr), List.append_nil]
+
+theorem uRows_prefix (g : Game) (k : Nat) (t : TRow) (h : ((rowsT g).map uTr)[k]? = some (uTr t)) :
+    (uRows g)[k]? = some (uTr t) := by
+  unfold uRows; rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 h).1]; exact h
+
+theorem mem_order_ce (g : Game) (e : CEff (M CV)) (h : e ∈ order (uCes ((rowsT g).map uTr))) :
+    ∃ k t, ((rowsT g).map uTr)[k]? = some (uTr t) ∧ e = URow.ce k (uTr t) := by
+  obtain ⟨k, r, hk, rfl⟩ := mem_uCes _ e ((order_perm _).mem_iff.1 h)
+  obtain ⟨t, _, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? hk)
+  exact ⟨k, t, hk, rfl⟩
+
+theorem uTr_alive (t : TRow) (m : M CV) : (uTr t).alive m = t.alive (tsV m) := rfl
+
+theorem uTr_hits (t : TRow) (m : M CV) (i : Nat) : (uTr t).hits m i = t.hits (tsV m) i := by
+  simp only [URow.hits, TRow.hits, uTr, tsV, CV.tv]; rfl
+
+/-- the layer-4 stage reads only the type view: its CDA flags and 613.8 dependency verdicts agree for every two
+maps with the same type view, in any two games whose store has the same type rows -/
+theorem dep4 (g g' : Game) (hT : rowsT g' = rowsT g) (hi : objIds g' = objIds g) (x y : M CV) (hxy : tsV x = tsV y)
+    (e o : CEff (M CV)) (he : e ∈ order (uCes ((rowsT g).map uTr))) (ho : o ∈ order (uCes ((rowsT g).map uTr))) :
+    LayerPass.depA (depU (objIds g) (uRows g)) (cdaU (uRows g)) x e o =
+      LayerPass.depA (depU (objIds g') (uRows g')) (cdaU (uRows g')) y e o := by
+  obtain ⟨k, t, hk, rfl⟩ := mem_order_ce g e he
+  obtain ⟨k', t', hk', rfl⟩ := mem_order_ce g _ ho
+  have r1 := uRowOf_ce _ k _ (uRows_prefix g k t hk)
+  have r2 := uRowOf_ce _ k _ (uRows_prefix g' k t (by rw [hT]; exact hk))
+  have r1' := uRowOf_ce _ k' _ (uRows_prefix g k' t' hk')
+  have r2' := uRowOf_ce _ k' _ (uRows_prefix g' k' t' (by rw [hT]; exact hk'))
+  have of : ∀ m, tsV ((URow.ce k' (uTr t')).f m) = t'.f (tsV m) := fun m => tsV_uTr t' m
+  simp only [LayerPass.depA, cdaU, depU, r1, r2, r1', r2', hi, uTr_alive, uTr_hits, of, hxy]
+
+theorem objIds_lay (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) : objIds (lay typeOf ty pt g) = objIds g := by
+  simp [objIds, lay_objs, List.map_map, Function.comp_def, layo_id]
+
+/-- THEOREM (WG.tyS for the one pass): recomputing layers 4 + 7 into the records (the window step `lay`, with
+ANY type and P/T rule) never changes the type view of the one pass -/
+theorem tsV_lay (typeOf ty) (pt : Game → GO → Nat × Int) (tb : Nat → TyV) (g : Game) (o : GO) :
+    tsV (uNow tb (lay typeOf ty pt g) (layo typeOf ty pt g o)) = tsV (uNow tb g o) := by
+  have hT : rowsT (lay typeOf ty pt g) = rowsT g := rfl
+  unfold uNow uPass
+  apply PassSim.charPass_sim tsV
+  · rw [tsV_uBase, tsV_uBase, baseM_lay]
+  · intro r
+    by_cases h4 : r = 4
+    · subst h4; left
+      rw [filt4, filt4, hT]
+      refine ⟨rfl, ?_, ?_, ?_⟩
+      · intro e he; obtain ⟨k, t, hk, rfl⟩ := mem_order_ce g e he
+        simp only [cdaU, uRowOf_ce _ k _ (uRows_prefix g k t hk),
+          uRowOf_ce _ k _ (uRows_prefix (lay typeOf ty pt g) k t (by rw [hT]; exact hk))]
+      · intro x y hxy e o he ho; exact dep4 (lay typeOf ty pt g) g hT.symm (objIds_lay typeOf ty pt g).symm x y hxy e o he ho
+      · intro e he x y hxy; obtain ⟨k, t, _, rfl⟩ := mem_order_ce _ e (by rw [hT]; exact he)
+        show tsV ((uTr t).g x) = tsV ((uTr t).g y); rw [tsV_uTr, tsV_uTr, hxy]
+    · right
+      have keep : ∀ (g : Game) (o : GO) e, e ∈ (uEs (uOwn g o) (uRows g)).filter (·.layer.rank == r) →
+          ∀ m, tsV (e.f m) = tsV m := by
+        intro g o e he
+        have hr := (List.mem_filter.1 he).2
+        rcases List.mem_append.1 (mem_uEs _ _ e (List.mem_filter.1 he).1) with h1 | h1
+        · exact (uOwn_keeps g o e h1).2
+        · obtain ⟨k, rr, hk, rfl⟩ := mem_uCes _ _ h1
+          rcases uRows_get g k rr hk with ⟨t, _, rfl⟩ | hk2
+          · simp [URow.ce, uTr, Layer.rank] at hr; exact absurd hr.symm h4
+          · exact g_keeps rr hk2.2
+      exact ⟨keep _ _, keep _ _⟩
+
+/-- THEOREM: the type projection of the one pass is a valid WG.ty (stable under the window step) -/
+theorem tyU_stable (typeOf) (tb : Nat → TyV) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyU tb) pt := by
+  intro g o
+  have := congrFun (tsV_lay typeOf (tyU tb) pt tb g o) o.p.id
+  unfold tyU; rw [layo_id]; exact congrArg TS.ty this
+
+end CR.UNow
+
+namespace CR.Gm
+open CR.SB
+
+/-- 613.1d layer 4 as the loop reads it (WG.ty = tyG base): THE TYPE PROJECTION OF THE ONE LAYER PASS
+(`UNow.uNow`: every layer, every store rank, selectors read on the live map) -/
+def tyG (base : Nat → TyV) : Game → GO → TyV := fun g o => (UNow.uNow base g o o.p.id).ty
+
+/-- BRIDGE: tyG is the projection of the one pass -/
+theorem tyG_eq (base) (g : Game) (o : GO) : tyG base g o = UNow.tyU base g o := rfl
+
+/-- BRIDGE: with no layer-4 rows in the store, tyG is the old reader -/
+theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = []) : tyG base g o = tyOld base g (keyT g o) :=
+  UNow.tyU_old base g o h
+
+/-- BRIDGE: no layer-4 rows and o is not a copy / not face down: the old reader -/
+theorem tyG_old_plain (base) (g : Game) (o : GO) (h : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyOld base g o := by
+  rw [tyG_old base g o h, keyT_plain g o hl]
+
+theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) (hr : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
+  rw [tyG_old_plain base g o hr hl, tyOld_default base g o h hx]
+
 /-- recomputing layers 4+7 with ANY layer-4 rule never changes what tyG reads -/
 theorem tyG_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) :
     tyG base (lay typeOf ty pt g) (layo typeOf ty pt g o) = tyG base g o := by
-  have hr : rowsT (lay typeOf ty pt g) = rowsT g := rfl
-  have hi : (lay typeOf ty pt g).objs.map (·.p.id) = g.objs.map (·.p.id) := by
-    simp [lay_objs, List.map_map, Function.comp_def, layo_id]
-  simp only [tyG, passT, hr, hi, baseM_lay, layo_id]
+  have := congrFun (UNow.tsV_lay typeOf ty pt base g o) o.p.id
+  show (UNow.uNow base _ _ (layo typeOf ty pt g o).p.id).ty = _
+  rw [layo_id]; exact congrArg TS.ty this
 
 theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyG base) pt :=
   fun g o => tyG_lay typeOf (tyG base) base pt g o
