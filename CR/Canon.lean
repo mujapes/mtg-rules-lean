@@ -1,4 +1,3 @@
-import CR.CopyCopiable
 import CR.PTFixed
 import CR.GameMain
 import CR.UNowPT
@@ -18,7 +17,7 @@ the full layer readers into the loop:
 `crun` = the loop run on that instance: the audit's loop entry.
 -/
 namespace CR.Canon
-open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.GameMain CR.SeatOK CR.LayerStore
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.GameMain CR.SeatOK
 
 /-- THE canonical window state: every layer reader the loop consults is the full rule -/
 def wgC (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat)

@@ -120,7 +120,9 @@ look back to the state before the move -/
 def trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool) (pre : Game) (cc : CC) : CC :=
   let n0 := pre.evs.length
   -- R33 core pass (d): 708.9 reveal of face-down objects that left, 712.11a entering transformed (CR/EnterTF), before collection
-  let g := EnterTF.postMove cc.c.ps.s.g n0
+  -- 611.2b (round 4): "for as long as" effects whose condition fails now END here (removed, never revived);
+  -- the layer pass never evaluates conditions
+  let g := phEnd (EnterTF.postMove cc.c.ps.s.g n0)
   -- 611.2b: a tied trigger sees this move's events only if its object was there before the move
   -- (look-back as for leaving, 603.10a); it is over once the object is gone
   -- 603.7a: delayed triggers this move created join, each with a fresh uid; they see only later events (born)

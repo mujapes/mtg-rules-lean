@@ -1,3 +1,4 @@
+import CR.UNowTie
 import CR.KwParams
 import CR.ConsistGame
 set_option linter.deprecated false
@@ -143,18 +144,18 @@ theorem granted_prot_blocks (g : Game) (b a : Nat) (ao bo : GO) (ha : objById g 
     (hb : objById g b = some bo) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs) (hi : K.id = ao.p.id)
     (hal : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g ao, e ≠ K.pEff → before K.pEff e = false)
-    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits g v.2 bo.p = true) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == ao.p.id) = []) :
+    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits g v.2 bo.p = true) (hP : lsAllP g = []) :
     evOK g b a = false :=
   prot_blocks_nothing g b a ao bo ha hb
-    ((protFrom_iff g ao bo.p).2 ⟨v, grant_all_variants g ao K vs hK hi hal hp hlast hP hX hT v hv, hk, hq⟩)
+    ((protFrom_iff g ao bo.p).2 ⟨v, grant_all_variants g ao K vs hK hi hal hp hlast hP v hv, hk, hq⟩)
 
 /-- THEOREM (613.1f + 702.14/702.16): after a latest "loses all abilities", the attacker evades
 nothing, is protected from nothing, and takes all damage -/
 theorem loses_all_no_evasion (g : Game) (o : GO) (K : KE) (hK : K ∈ g.kweffs) (hi : K.id = o.p.id)
     (hal : K.alive g = true) (h0 : ∀ x, K.p x = [])
-    (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) :
+    (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false) (hP : lsAllP g = []) :
     (∀ dp, walksVs g o dp = false) ∧ (∀ s, protFrom g o s = false) ∧ wardCosts g o = [] := by
-  have e := loses_all_params g o K hK hi hal h0 hlast hP hX hT
+  have e := loses_all_params g o K hK hi hal h0 hlast hP
   simp [walksVs, protFrom, wardCosts, e]
 
 end CR.KwLoop

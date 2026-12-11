@@ -1,3 +1,4 @@
+import CR.UNowTie
 import CR.DesigGrants
 set_option linter.deprecated false
 /-!
@@ -58,15 +59,15 @@ theorem variants_all (k : Nat) (l : List KP) (v : KP) (hv : v ∈ l) (hk : v.1 =
 theorem pEff_mem (g : Game) (o : GO) (k : KE) (hk : k ∈ g.kweffs) (hi : k.id = o.p.id) (ha : k.alive g = true) :
     k.pEff ∈ kwPEffsOf g o := by
   simp only [kwPEffsOf, List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq]
-  exact ⟨k, ⟨hk, hi, ha⟩, rfl⟩
+  exact ⟨k, ⟨hk, hi⟩, rfl⟩
 
 /-- THEOREM (702.1c): a live grant of keyword k, later than every other layer-6 effect on o,
 gives o EVERY variant of k in the granted list (each landwalk type / protection quality) -/
 theorem grant_all_variants (g : Game) (o : GO) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs)
     (hi : K.id = o.p.id) (ha : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false)
-    (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) : ∀ v ∈ vs, v ∈ kwP6 g o := by
-  rw [kwP6_eq _ _ hP hX hT]; exact last_prop _ _ K.pEff (fun l => ∀ v ∈ vs, v ∈ l) (pEff_mem g o K hK hi ha)
+    (hP : lsAllP g = []) : ∀ v ∈ vs, v ∈ kwP6 g o := by
+  rw [UNowTie.kwP6_text _ _ hP]; exact last_prop _ _ K.pEff (fun l => ∀ v ∈ vs, v ∈ l) (pEff_mem g o K hK hi ha)
     (fun x v hv => by show v ∈ K.p x; rw [hp]; exact grantP_has vs x v hv) hlast
 
 /-- the grant made by grantFrom carries every variant of k that the source had when it started -/
@@ -80,8 +81,8 @@ effect on o removes every parameterised keyword too (granted variants included) 
 theorem loses_all_params (g : Game) (o : GO) (K : KE) (hK : K ∈ g.kweffs) (hi : K.id = o.p.id)
     (ha : K.alive g = true) (h0 : ∀ x, K.p x = [])
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false)
-    (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) : kwP6 g o = [] := by
-  rw [kwP6_eq _ _ hP hX hT]; exact last_const _ _ K.pEff [] (pEff_mem g o K hK hi ha) h0 hlast
+    (hP : lsAllP g = []) : kwP6 g o = [] := by
+  rw [UNowTie.kwP6_text _ _ hP]; exact last_const _ _ K.pEff [] (pEff_mem g o K hK hi ha) h0 hlast
 
 /-- loseAll's entry clears both parts: bits (kw6) and instances (kwP6) -/
 theorem loseAll_clears (o ts : Nat) (d : DDur) (g : Game) :

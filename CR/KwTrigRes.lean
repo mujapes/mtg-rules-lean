@@ -21,14 +21,14 @@ logged reaches the waiting list of the loop's trigger step, when it is not "only
 and its intervening-if holds right after the event -/
 theorem kt_trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool)
     (pre : Game) (cc : CC) (e : Event) (w : Waiting (Nat × Nat))
-    (he : e ∈ (EnterTF.postMove cc.c.ps.s.g pre.evs.length).evs.drop pre.evs.length)
-    (hw : w ∈ tabFires (lookIn pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length) e) e)
-    (ho : once w.ab = false) (hi : cc.c.ps.s.wif w.ab (EnterTF.postMove cc.c.ps.s.g pre.evs.length) = true) :
+    (he : e ∈ (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)).evs.drop pre.evs.length)
+    (hw : w ∈ tabFires (lookIn pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) e) e)
+    (ho : once w.ab = false) (hi : cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) = true) :
     w ∈ (trigC abil fx once pre cc).c.ps.s.pend := by
-  have hf : w ∈ fires abil pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length) e := by
+  have hf : w ∈ fires abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) e := by
     unfold fires
     exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
-  have hc := trigNew_keeps abil fx once pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length) _ w
+  have hc := trigNew_keeps abil fx once pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) _ w
     (List.mem_flatMap.mpr ⟨e, he, hf⟩) ho
   unfold trigC
   exact List.mem_append_right _ (List.mem_append_left _ (List.mem_filter.mpr ⟨hc, hi⟩))

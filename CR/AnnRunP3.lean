@@ -61,7 +61,7 @@ controller: the announce round puts the ward trigger naming w's OWN entry (id ef
 theorem ward_on_announce (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO) (k : Nat)
     (hl : (w, j) ∈ newW cc.c.ps.s) (ht : Tgt.obj o.p.id ∈ wch tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
+    (hk : k ∈ wardCosts (GameValidAll.phEnd cc.c.ps.s.g) o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
     (hwl : ∀ g e, cc.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, cc.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.stack :=
@@ -72,7 +72,7 @@ window logged w: ward from triggers is never late -/
 theorem ward_in_annLoop (n : Nat) (cc : CC) (w : Waiting (Nat × Nat)) (j : Nat) (o : GO) (k : Nat)
     (hl : (w, j) ∈ newW cc.c.ps.s) (ht : Tgt.obj o.p.id ∈ wch tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w)
     (ho : o ∈ cc.c.ps.s.g.objs) (hb : onBf o = true) (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts cc.c.ps.s.g o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
+    (hk : k ∈ wardCosts (GameValidAll.phEnd cc.c.ps.s.g) o) (hok : trigOK (wtg tgt (tchPrune R.trinst cc).c.ps.s (cc.c.ps.s.ann + j) w) legal cc.c.ps.s.g w = true)
     (hwl : ∀ g e, cc.c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
     (hwi : ∀ g e, cc.c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (w.ab.1, cc.c.ps.s.efresh + j + 1)) k) ∈ (annLoop R ctr cpy dest tgt legal X ap (n + 1) cc).c.ps.s.stack := by

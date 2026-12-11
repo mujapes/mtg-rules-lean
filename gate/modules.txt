@@ -48,6 +48,7 @@ CR/BlockTrig
 CR/Bushido
 CR/BuybackRun
 CR/CDAGame
+CR/CZDeck
 CR/Canon
 CR/CantBeatsReplace
 CR/CardName
@@ -244,6 +245,8 @@ CR/CovW3_W1e
 CR/CovW3_W2a
 CR/CovW3_W2b
 CR/CovW3_W2c
+CR/CovW4_K34
+CR/CovW4_K35
 CR/Crew
 CR/CrimeOnce
 CR/CtlRun
@@ -729,6 +732,7 @@ CR/Populate
 CR/PopulateLoop
 CR/PostMoveLoop
 CR/Pregame
+CR/PregameV
 CR/PrepareOne
 CR/PrevDmg
 CR/PrevExtra
@@ -756,6 +760,7 @@ CR/Refinement
 CR/RefreshBeforeTriggers
 CR/Regen
 CR/RegenSBA
+CR/ReplOne
 CR/Replace
 CR/ReplaceM
 CR/ReplaceNull

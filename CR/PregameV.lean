@@ -1,0 +1,136 @@
+import CR.Pregame
+import CR.CZDeck
+/-!
+# W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
+
+`pregameV c s` is the machine's start of a game: the variant configuration `c` (who starts, starting
+life, hand modifiers, free mulligan, commanders, conspiracies, sideboards, supplementary decks) on top
+of the 103 procedure of CR/Pregame (shuffles, opening hands, London mulligans):
+1. 103.1: the starting player: chosen by the 103.1 method (`c.start`, for team games the first player
+   of the chosen team, 805.3/808.4), the archenemy instead (103.1b), then Power Play (103.1c) after it;
+2. 103.2a-c/e: sideboard cards set aside outside the game, commanders put face up into the command
+   zone, conspiracies (face down with hidden agenda) into the command zone;
+3. 103.3a: the supplementary decks (planar, scheme, Attraction) are recorded in their shuffled order,
+   face down in the command zone (the CZDeck record);
+4. 103.4/119.1: starting life totals; 103.5: opening hands of 7 plus the vanguard hand modifier and
+   mulligans (the first one free in multiplayer and Brawl, 103.5c/800.6);
+5. 103.7: in Planechase the starting player turns the top card of their planar deck face up.
+-/
+namespace CR.PregameV
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.Pregame CR.CZDeck
+
+/-- the game variant (for its starting life, 103.4) -/
+inductive V where
+  | normal | commander | brawl2 | brawlM | twoHG | archenemy (a : Nat) | vanguard
+deriving DecidableEq
+
+structure Cfg where
+  v : V := .normal
+  multi : Bool := false             -- a multiplayer game (800)
+  start : Nat := 0                  -- 103.1 result of the random method (team games: first player of the chosen team, 805.3)
+  power : Option Nat := none        -- 103.1c: the controller of Power Play (applies after 103.1)
+  hmod : Nat → Int := fun _ => 0    -- 103.5a/313.6: vanguard hand modifier
+  lmod : Nat → Int := fun _ => 0    -- 119.1b/313.7: vanguard life modifier
+  cmdrs : List Nat := []            -- 103.2c: ids of the commanders (in the deck)
+  side : List Nat := []             -- 103.2a: ids set aside as sideboard (outside the game)
+  consp : List (Nat × Bool) := []   -- 103.2e: (id, hidden agenda?) conspiracies from the sideboard to the command zone
+  vang : List Nat := []             -- 902.4: each player's vanguard card, face up in the command zone
+  plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
+  schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
+  attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
+
+/-- 103.1, 103.1b, 103.1c: the starting player -/
+def startOf (c : Cfg) : Nat :=
+  match c.power with
+  | some p => p
+  | none => match c.v with
+    | .archenemy a => a
+    | _ => c.start
+
+/-- 103.4: the starting life total of the variant (two-player Brawl 25, multiplayer Brawl 30,
+Commander 40, Two-Headed Giant team 30 (103.4a/119.1a), the archenemy 40 (103.4e), vanguard 20 plus the
+life modifier (119.1b)), 20 otherwise -/
+def life0 (c : Cfg) (pl : Nat) : Int :=
+  match c.v with
+  | .commander => 40
+  | .brawl2 => 25
+  | .brawlM => 30
+  | .twoHG => 30
+  | .archenemy a => if pl = a then 40 else 20
+  | .vanguard => 20 + c.lmod pl
+  | .normal => 20
+
+/-- 103.5a: the opening hand size -/
+def handN (c : Cfg) (pl : Nat) : Nat := (7 + c.hmod pl).toNat
+
+/-- 103.5c/800.6: the first mulligan is free in multiplayer and in any Brawl game -/
+def freeMull (c : Cfg) : Bool := c.multi || c.v == .brawl2 || c.v == .brawlM
+
+/-- cards put on the bottom after `m` mulligans (103.5, 103.5c) -/
+def bottomN (c : Cfg) (m : Nat) : Nat := if freeMull c then m - 1 else m
+
+/-- draw k cards -/
+def drawN (pl k : Nat) (g : Game) : Game := (List.range k).foldl (fun g _ => drawG pl g) g
+
+/-- London mulligan with the variant's count: shuffle-redraw per mulligan, then bottomN cards on the bottom -/
+def mullsV (c : Cfg) (pl : Nat) (shs : List (List Nat)) (bot : List Nat) (g : Game) : Game :=
+  if shs = [] then g else
+  let g1 := shs.foldl (fun g o => drawN pl (handN c pl) (toLibAll pl (handIds pl g) (shuffle pl o g))) g
+  bottomNew pl g1.fresh (toLibAll pl (bot.take (bottomN c shs.length)) g1)
+
+/-- 103.2a/c/e: zone set-up before shuffling -/
+def setupZ (c : Cfg) (g : Game) : Game :=
+  let g1 := { g with objs := g.objs.map (fun (o : GO) => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) }
+  let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
+  let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
+  { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
+             dlook := g3.dlook ++ (g3.objs.filter (fun (o : GO) => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun (o : GO) => (o.owner, o.p.id)) }
+
+/-- 103.3a: the supplementary decks recorded, face down -/
+def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
+  (List.range n).foldl (fun g pl =>
+    { g with ext := setL deckTag kAttr pl (c.attrs pl) (setL deckTag kScheme pl (c.schemes pl) (setL deckTag kPlanar pl (c.plan pl) g.ext)),
+             down := g.down ++ (c.plan pl ++ c.schemes pl ++ c.attrs pl).map fdRow }) g
+
+/-- 103.4: starting life totals -/
+def setLife (c : Cfg) (g : Game) : Game :=
+  { g with pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := life0 c x.1 }) }
+
+/-- the whole procedure on the game record -/
+def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
+  let g1 := setupD c n (setupZ c g)
+  let g2 := (List.range n).foldl (fun g p => drawN p (handN c p) (shuffle p (sh0 p) g)) g1
+  let g3 := (List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g) g2
+  let g4 := setLife c g3
+  if (List.range n).any (fun p => c.plan p ≠ []) then turnUp kPlanar (startOf c % n) g4 else g4
+
+/-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/
+def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
+  let ap := startOf c % n
+  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with tlands := 0 }
+  { s with pos := { s.pos with active := ap },
+           cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
+                   prot := s.cc.prot },
+           turnNo := 1, casts := 0 }
+
+
+/-! ## the variants' standing pieces on the loop's records -/
+
+/-- 902.5b/313.6: in a Vanguard game a player's maximum hand size is seven plus their hand modifier (the
+loop's Rules.maxHand, read by the cleanup discard, 514.1) -/
+def vanguardMax (hm : Nat → Int) : Game → Nat → Option Nat := fun _ pl => some (7 + hm pl).toNat
+
+def consTag : Nat := 79   -- Event.ext 79 [id]: a face-down conspiracy was turned face up (702.106c)
+
+/-- 116.2j/702.106c/905.4a: turning face-down conspiracy card i face up is a special action its
+controller may take any time they have priority (no timing beyond that, no stack): it leaves the face-down
+record and gets a new timestamp (613.7j) -/
+def consUp (i : Nat) : SAct where
+  ok := fun _ g pl => g.objs.any (fun (o : GO) => o.p.id == i && o.zone == .command && o.p.ctrl == pl &&
+                                           o.p.ctype.testBit SB.CT.conspiracy) && g.down.any (·.1 == i)
+  h := fun _ g o => if o.p.id == i then { o with p := { o.p with ts := g.fresh } } else o
+  hh := by intro _ _ o; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  dn := fun _ g => g.down.filter (·.1 != i)
+  ev := fun _ _ => [Event.ext consTag [(i : Int)]]
+
+end CR.PregameV

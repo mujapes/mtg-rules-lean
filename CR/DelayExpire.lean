@@ -34,10 +34,10 @@ that adds a waiting ability in trigC is in WG.dels and within its duration befor
 was created by this very move (fresh uid, 603.7a) and is within its duration after it -/
 theorem trigC_fires_only_alive (abil fx once pre) (cc : CC) (w : Waiting (Nat × Nat))
     (hw : w ∈ (trigC abil fx once pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
-    (hc : w ∉ collect abil pre (EnterTF.postMove cc.c.ps.s.g pre.evs.length) ((EnterTF.postMove cc.c.ps.s.g pre.evs.length).evs.drop pre.evs.length)) :
+    (hc : w ∉ collect abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) ((GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)).evs.drop pre.evs.length)) :
     ∃ d, ((d ∈ cc.c.ps.s.dels ∧ DT.alive pre d = true) ∨
           (d ∈ numb cc.c.ps.s.dfresh cc.c.ps.s.g.dnew ∧ DT.alive cc.c.ps.s.g d = true)) ∧
-      w ∈ dfire d (devs (EnterTF.postMove cc.c.ps.s.g pre.evs.length) pre.evs.length d) := by
+      w ∈ dfire d (devs (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) pre.evs.length d) := by
   simp only [trigC, List.mem_append] at hw
   rcases hw with hw | hw | hw
   · exact absurd hw hn
