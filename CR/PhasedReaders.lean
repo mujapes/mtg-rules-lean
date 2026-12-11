@@ -91,10 +91,10 @@ theorem hasAbil_phased (g : Game) (o : GO) (h : o.zone = .phased) : hasAbil g o 
 def firesP (abil : GO → List GPat) (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   g.objs.flatMap fun o =>
     if hasAbil g o then
-      (List.range (abil o).length).filterMap fun k =>
+      ((List.range (abil o).length).filterMap fun k =>
         match (abil o)[k]? with
         | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none
+        | none => none) ++ grantFires g o e
     else []
 
 theorem fires_split (abil) (pre post : Game) (e : Event) :
@@ -102,9 +102,9 @@ theorem fires_split (abil) (pre post : Game) (e : Event) :
 
 /-- THEOREM (702.26b, 603.2): the triggered abilities of permanents on an event are the same with
 phased-out permanents removed (in the state the event is looked at, 603.10) -/
-theorem fires_rm (abil) (g : Game) (e : Event) (ht : trigHas (rmPh g) = trigHas g) :
+theorem fires_rm (abil) (g : Game) (e : Event) (ht : trigHas (rmPh g) = trigHas g) (hg : grantFires (rmPh g) = grantFires g) :
     firesP abil (rmPh g) e = firesP abil g e := by
-  unfold firesP; rw [ht]
+  unfold firesP; rw [ht, hg]
   show (g.objs.filter fun o => o.zone != .phased).flatMap _ = g.objs.flatMap _
   exact flatMap_rm _ (fun o h => by simp [hasAbil_phased (rmPh g) o h]) g.objs
 

@@ -205,6 +205,7 @@ structure Game where
   gT : List (GV → Event → List (Nat × Nat)) := []   -- W3 (726.2, 727.2, 729.1, ...): game-inherent triggered abilities with no source: on an event, the (controller, subject) pairs for which row j triggers; default none
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
   tbase : Nat → TyV := fun _ => ⟨0, false, []⟩   -- 613.1d: printed card types by card name (the layer-4 start of the one layer pass; Canon.fcC puts the card table here)
+  trgT : Nat → List (GO → Event → Bool) := fun _ => []   -- 113/613.1f card data: triggered-ability patterns by card name, read for instances GRANTED by rank-13 rows (GameTrig.grantFires); card data resolves their stack key GameTrig.grantKey
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 

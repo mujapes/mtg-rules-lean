@@ -66,7 +66,7 @@ def objFires (abil : GO → List GPat) (g : Game) (o : GO) (e : Event) : List (W
 
 /-- the loop's `fires` is objFires over the objects that saw the event, plus ward and cascade -/
 theorem fires_eq (abil : GO → List GPat) (pre post : Game) (e : Event) :
-    fires abil pre post e = ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then objFires abil (lookIn pre post e) o e else [])
+    fires abil pre post e = ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then objFires abil (lookIn pre post e) o e ++ grantFires (lookIn pre post e) o e else [])
       ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e)) := rfl
 theorem objFires_key (abil : GO → List GPat) (g : Game) (o : GO) (e : Event) (k : Nat) (w : Waiting (Nat × Nat))
     (h : w ∈ (match (abil o)[k]? with

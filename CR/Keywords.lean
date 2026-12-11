@@ -124,7 +124,7 @@ theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO
     rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hk; cases hk
-  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, hp, hth]⟩
+  exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, hp, hth]⟩)
 
 /-- 603.2 + 702: a triggered KEYWORD instance on a permanent triggers like a printed ability
 (its index is after the printed ones) -/

@@ -141,19 +141,45 @@ theorem trigHas_none (g : Game) (o : GO) (k : Nat) (h : (UNow.uNow g.tbase g o o
     trigHas g o k = false := by
   unfold trigHas; rw [h]
 
+/-- the stack key of a GRANTED triggered-ability instance (nm, k): even like every triggered key, above every
+printed index (2^32 offset), injective in (nm, k) (Cantor pairing); card data resolves it (Rules.eff) -/
+def grantKey (nm k : Nat) : Nat := 2 * (2 ^ 32 + ((nm + k) * (nm + k + 1) / 2 + k)) + 2
+
+/-- 113 / 613.1f: the GRANTED triggered-ability instances (nm, k) o has in the one pass (abG: granted by rank-13
+rows, kept through later "loses" rows) whose pattern (Game.trgT nm)[k] matches the event -/
+def grantFires (g : Game) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
+  (UNow.uNow g.tbase g o o.p.id).abG.filterMap fun x =>
+    match (g.trgT x.1)[x.2]? with
+    | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, grantKey x.1 x.2)⟩ else none
+    | none => none
+
 /-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   ((lookIn pre post e).objs.flatMap fun o =>
     if hasAbil (lookIn pre post e) o then
-      (List.range (abil o).length).filterMap fun k =>
+      ((List.range (abil o).length).filterMap fun k =>
         match (abil o)[k]? with
         | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none
+        | none => none) ++ grantFires (lookIn pre post e) o e
     else [])
   ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e))
 
 def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)
+
+/-- THEOREM (113 / 613.1f / 603.2, triggered abilities GRANTED by instance): an object where abilities function
+whose one-pass value carries a granted instance (nm, k) whose pattern matches the event triggers it, with the
+instance's own stack key -/
+theorem granted_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
+    (ho : o ∈ (lookIn pre post e).objs) (hb : hasAbil (lookIn pre post e) o = true) (nm k : Nat) (p : GPat)
+    (hg : (nm, k) ∈ (UNow.uNow (lookIn pre post e).tbase (lookIn pre post e) o o.p.id).abG)
+    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
+    (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
+  unfold fires
+  refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
+  rw [if_pos hb]
+  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(nm, k), hg, ?_⟩)
+  simp [hp, hm]
 
 /-- an object whose `act` changes its zone shows up as a zone event of `run`. -/
 theorem run_event (V : G) : ∀ (f : Nat) (l : List GO) (o o' : GO), o ∈ l → act V o = some o' →
@@ -195,7 +221,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   simp only [hasAbil, hb, Bool.true_or, ite_true]
-  refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩
+  refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩)
   simp [hk, hp n, hth]
 
 end CR.Gm

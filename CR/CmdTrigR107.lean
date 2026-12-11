@@ -29,7 +29,7 @@ theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : G
     rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
     · rw [List.getElem?_eq_none h] at hk; cases hk
-  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hkl, by simp [hk, hp, hth]⟩
+  exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hkl, by simp [hk, hp, hth]⟩)
 
 /-- THEOREM (114.4 on the emblem the loop's effect makes): an emblem object (Gm.emblemO) has
 functioning abilities in the command zone (whether each one is still there: trigHas) -/

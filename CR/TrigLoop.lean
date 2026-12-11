@@ -81,18 +81,21 @@ theorem facedown_no_abil (g : Game) (o : GO) (k : Nat) (h : g.down.any (·.1 == 
 instance the object HAS in the state the event looks in (trigHas: face up, not lost) -/
 theorem fires_faceup (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ (lookIn pre post e).objs.flatMap (fun o => if hasAbil (lookIn pre post e) o then
-      (List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
+      ((List.range (abil o).length).filterMap (fun k => match (abil o)[k]? with
         | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none) else [])) :
-    ∃ o ∈ (lookIn pre post e).objs, ∃ k, trigHas (lookIn pre post e) o k = true ∧ w = ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ := by
+        | none => none)) ++ grantFires (lookIn pre post e) o e else [])) :
+    ∃ o ∈ (lookIn pre post e).objs, (∃ k, trigHas (lookIn pre post e) o k = true ∧ w = ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩) ∨
+      w ∈ grantFires (lookIn pre post e) o e := by
   obtain ⟨o, ho, hw⟩ := List.mem_flatMap.mp hw
   split at hw
-  · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
-    split at hk
-    · split at hk
-      · rename_i hc; cases hk; exact ⟨o, ho, k, (by rw [Bool.and_eq_true] at hc; exact hc.1), rfl⟩
+  · rcases List.mem_append.mp hw with hw | hw
+    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+      split at hk
+      · split at hk
+        · rename_i hc; cases hk; exact ⟨o, ho, Or.inl ⟨k, (by rw [Bool.and_eq_true] at hc; exact hc.1), rfl⟩⟩
+        · cases hk
       · cases hk
-    · cases hk
+    · exact ⟨o, ho, Or.inr hw⟩
   · simp at hw
 
 end CR.TrigLoop

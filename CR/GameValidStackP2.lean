@@ -250,12 +250,20 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
   rcases List.mem_append.mp hw with hw | hw
   · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
     split at hw
-    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
-      split at hk
-      · split at hk
-        · cases hk; simp [isSpell]
+    · rcases List.mem_append.mp hw with hw | hw
+      · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+        split at hk
+        · split at hk
+          · cases hk; simp [isSpell]
+          · cases hk
         · cases hk
-      · cases hk
+      · unfold grantFires at hw
+        obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp hw
+        split at hx
+        · split at hx
+          · cases hx; simp [isSpell, grantKey]
+          · cases hx
+        · cases hx
     · cases hw
   · rcases List.mem_append.mp hw with hw | hw
     · unfold wardFires at hw

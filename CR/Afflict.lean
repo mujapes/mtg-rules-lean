@@ -57,7 +57,7 @@ theorem collected (abil : GO → List GPat) (pre post : Game) (o : GO) (k b : Na
   apply List.mem_flatMap.mpr
   refine ⟨o, ho, ?_⟩
   simp only [hasAbil, hb, Bool.true_or, ite_true]
-  exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, triggers_self, hth]⟩
+  exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, by simp [hk, triggers_self, hth]⟩)
 
 /-- 702.130a: the instruction is life loss for the relevant seat. -/
 theorem loses_life (seats : Nat) (combat : CC) (g : Game) (src n pl : Nat)

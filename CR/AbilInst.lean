@@ -80,4 +80,19 @@ theorem lost_no_trig (g : Game) (o : GO) (ts nm k j : Nat) (hr : UNow.uRows g = 
   rw [UNow.uNow_store _ _ _ he, hr, UNow.uPass_one]
   simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF]
 
+/-- a grant row alone on o (no own effects): the granted instance is in o's one-pass value -/
+theorem grant_abG (g : Game) (o : GO) (ts nm k : Nat) (hr : UNow.uRows g = [abRowU o.p.id ts 0 nm k])
+    (he : UNow.uOwn g o = []) : (nm, k) ∈ (UNow.uNow g.tbase g o o.p.id).abG := by
+  rw [UNow.uNow_store _ _ _ he, hr, UNow.uPass_one]
+  simp [UNow.URow.g, UNow.URow.hits, abRowU, UNow.abF]
+
+/-- THEOREM (113 / 613.1f / 603.2 on the loop's trigger collection): a TRIGGERED ability granted by a rank-13 row
+(instance k of card nm, pattern (Game.trgT nm)[k]) triggers on a matching event, with the instance's key -/
+theorem granted_trigger_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
+    (ho : o ∈ (lookIn pre post e).objs) (hb : hasAbil (lookIn pre post e) o = true) (ts nm k : Nat) (p : GPat)
+    (hr : UNow.uRows (lookIn pre post e) = [abRowU o.p.id ts 0 nm k]) (he : UNow.uOwn (lookIn pre post e) o = [])
+    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
+    (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e :=
+  granted_fires abil pre post e o ho hb nm k p (grant_abG _ o ts nm k hr he) hp hm
+
 end CR.AbilInst

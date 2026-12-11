@@ -37,7 +37,7 @@ theorem imp_trig_endstep (abil : GO → List GPat) (p : TurnPos) (s : WG) (o : G
   apply List.mem_append_left
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
   rw [if_pos ha]
-  refine List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hl, ?_⟩
+  refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hl, ?_⟩)
   rw [hk]
   simp [impPat, hs, hc, ht, hth]
 

@@ -22,7 +22,7 @@ theorem fires_index (abil : GO → List GPat) (pre post : Game) (e : Event) (o :
   apply List.mem_flatMap.mpr
   refine ⟨o, ho, ?_⟩
   rw [if_pos ha]
-  apply List.mem_filterMap.mpr
+  apply List.mem_append_left; apply List.mem_filterMap.mpr
   refine ⟨k, List.mem_range.mpr (List.getElem?_eq_some_iff.mp hk).1, ?_⟩
   simp [hk, hp, hth]
 

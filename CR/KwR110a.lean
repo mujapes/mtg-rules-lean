@@ -46,7 +46,7 @@ theorem fires_ext (abil : GO → List GPat) (pre post : Game) (o : GO) (ho : o �
   unfold fires; apply List.mem_append_left
   have hl : lookIn pre post (.ext tag a) = post := by simp [lookIn, looksBack]
   rw [hl]; apply List.mem_flatMap.mpr; refine ⟨o, ho, ?_⟩
-  rw [if_pos ha]; apply List.mem_filterMap.mpr
+  rw [if_pos ha]; apply List.mem_append_left; apply List.mem_filterMap.mpr
   have hk : k < (abil o).length := by
     rcases (List.getElem?_eq_some_iff.mp hp) with ⟨h, _⟩; exact h
   exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm, hth]⟩

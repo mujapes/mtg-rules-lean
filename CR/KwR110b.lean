@@ -22,7 +22,7 @@ theorem fires_all (abil : GO → List GPat) (pre post : Game) (e : Event) (hf : 
   unfold fires; apply List.mem_append_left
   have hl : lookIn pre post e = post := by simp [lookIn, hf]
   rw [hl]; apply List.mem_flatMap.mpr; refine ⟨o, ho, ?_⟩
-  rw [if_pos ha]; apply List.mem_filterMap.mpr
+  rw [if_pos ha]; apply List.mem_append_left; apply List.mem_filterMap.mpr
   have hk : k < (abil o).length := by
     rcases (List.getElem?_eq_some_iff.mp hp) with ⟨h, _⟩; exact h
   exact ⟨k, List.mem_range.mpr hk, by simp [hp, hm, hth]⟩
@@ -65,12 +65,20 @@ theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : 
   rcases List.mem_append.mp hw with h | h
   · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
     split at hx
-    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hx
-      split at hk
-      · split at hk
-        · cases hk; exact ⟨o, ho, rfl, rfl⟩
+    · rcases List.mem_append.mp hx with hx | hx
+      · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hx
+        split at hk
+        · split at hk
+          · cases hk; exact ⟨o, ho, rfl, rfl⟩
+          · cases hk
         · cases hk
-      · cases hk
+      · unfold grantFires at hx
+        obtain ⟨x, _, hx2⟩ := List.mem_filterMap.mp hx
+        split at hx2
+        · split at hx2
+          · cases hx2; exact ⟨o, ho, rfl, rfl⟩
+          · cases hx2
+        · cases hx2
     · cases hx
   · rcases List.mem_append.mp h with h | h
     · unfold wardFires at h; split at h
