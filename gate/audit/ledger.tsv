@@ -469,7 +469,7 @@ rule	class	status	theorem	needs	note	wired
 122.1g	behaviour	proved-island	CounterSBA.siege_zero_defense			helper
 122.1h	behaviour	proved	DestroyLoop.destroy_finality			loop
 122.1i	behaviour	proved	CovW3_K26b.rad_fires	B9	W3: rad counters (Game.pctr pl 3) make the inherent ability trigger at the beginning of that player's precombat main phase	loop
-122.1j	behaviour	proved-island	CovSweep_Layer.hone_gives		SWEEP: proved on the machine (CovSweep_Layer.hone_gives)	helper
+122.1j	behaviour	proved	CovSweep_Layer.hone_gives		SWEEP: proved on the machine (CovSweep_Layer.hone_gives)	loop
 122.2	behaviour	proved	CovW0_K10.counters_not_retained	R101 (c) rfl on reborn helper; needs statement through a zone move	W0b K10: through moveBf (was rfl on reborn)	loop
 122.3	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement	
 122.4	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement	
@@ -1240,7 +1240,7 @@ rule	class	status	theorem	needs	note	wired
 613.1b	behaviour	proved	Assimilate.ctlO_ctrl			loop
 613.1c	behaviour	proved-guarded	TransformLoop.txt_seq			guarded
 613.1d	behaviour	proved	FaceDownTypes.fd_ty_effects			loop
-613.1e	behaviour	proved	LayerSel.col_one_row		12-11 late: colour layer on colNow, unguarded (own colour effects in order, then the store row; selector tail reads layer-2/4 results: LayerSel.rowN_hits, rowC_hits); was KwColour.becomes_latest (guarded)	loop
+613.1e	behaviour	proved-guarded	LayerSel.col_one_row		12-11 late: colour layer on colNow, unguarded (own colour effects in order, then the store row; selector tail reads layer-2/4 results: LayerSel.rowN_hits, rowC_hits); was KwColour.becomes_latest (guarded)	guarded
 613.1f	behaviour	proved	CastGate.lost_cant_activate			loop
 613.1g	behaviour	proved-island	Cov613.l7_after			helper
 613.2	behaviour	proved	CovW1b_K11.facedown_copy	S613-InteractionofContinuousEffects	cited only in module header TransformLoop | W1b: 1a copy values written in p, 1b face-down profile read over them; later copy effects overwrite earlier (timestamp order); +CovW1_K11.copy_values	loop
@@ -1268,7 +1268,7 @@ rule	class	status	theorem	needs	note	wired
 613.7j	behaviour	open		B3		
 613.7k	behaviour	open		B6		
 613.7m	behaviour	proved-island	CommandTypes.role_tie_same_ctrl			island
-613.7n	behaviour	proved	CovLayerMap.col_static_first	S613-InteractionofContinuousEffects	12-11 late: unguarded (colEffs=[] removed via PassIndep.pass_indep + CovLayerMap.order_eq_of stable-sort uniqueness); own colour effects first, then static row, then resolving row	
+613.7n	behaviour	proved-guarded	CovLayerMap.col_static_first	S613-InteractionofContinuousEffects	12-11 late: unguarded (colEffs=[] removed via PassIndep.pass_indep + CovLayerMap.order_eq_of stable-sort uniqueness); own colour effects first, then static row, then resolving row	guarded
 613.8	behaviour	proved-island	Depend.sched_result		 | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop	helper
 613.8a	behaviour	proved-island	LayerPass.first_ready	anyDep def; need dependency theorem over layer application	LayerPass (general pass over a store of CEff: layers 1-7 rank order, CDA-first per layer, depA 613.8a clauses, sched re-evaluation, then player stage then rule stage with 601.2f cost order as parameter); loop wiring of non-P/T characteristics to this pass still open (Game readers kwP6/colNow/teffs not switched) | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop	helper
 613.8b	behaviour	proved-island	Depend.better_ready			helper

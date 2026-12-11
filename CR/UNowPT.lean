@@ -1,0 +1,403 @@
+import CR.LayerType
+import CR.PTLock
+import CR.LayerOrd
+/-!
+# Layer 7 (613.4a-d) as the last stages of the ONE layer pass (core item 1, 12-11/12 night)
+
+The pass `UNow.uNow` applies layers 1-6 (ranks 1-6) to the per-object value `CV`. This module adds the P/T
+stages 7a-7d (ranks 7-10) on the SAME map, extended by the P/T value: `PV = CV × (Int × Int)`.
+`uAll` = layers 1-6 (`uNow`), then 7a-7d (`uPT`), each sublayer through the generic pass
+`LayerPass.charPass` (613.3 CDA first, 613.7 timestamp order, 613.8 dependency on existence and affected
+set). Since `charPass` filters by rank and every row here has rank 7-10, the stage is exactly the ranks
+7-10 of one charPass continued from the layer-6 result.
+
+THE P/T ROW LANGUAGE (`PRow`): sublayer, fixed target or selector read on the CURRENT map (the layer-1..6
+results of this pass and the P/T of earlier 7x rows, 611.3c), timestamp, CDA flag, 613.7n `res`, existence
+read on the current map (604.2/604.3), and the change of the P/T value, which may read the current map
+through VALUE EXPRESSIONS (`PE`): constants (X records are constants written at resolution), counts of
+objects matching a selector, the source's / another object's current P/T, sums and integer multiples.
+
+Rows of the pass (`pRows`):
+* Game.pteffs (613.4b set rows, list order = timestamp order);
+* the P/T store rows (tag 41, `[obj, k, a, b, ts, end]`, `[obj, k, a, b, ts, end, src]`: k = 0 set 7b,
+  1 modify 7c, other switch 7d; a sourced row exists while its source is on the battlefield IN THE PASS);
+* plus-one / minus-one counters (613.4c, 7c, timestamp 0);
+* static P/T abilities: card data `ptab : Nat → List PAb` (by card name, indexed like every ability table),
+  instance (nm, k) of object j is a row that exists while j's CURRENT layer-6 value has that instance
+  (`UNow.abOf`: printed abilities of its layer-1 name unless lost / removed, plus rank-13 grants) and j is on
+  the battlefield (CDAs: every zone, 604.3).
+
+The P/T reader `ptA` reads the pass on the game with stored P/T erased (as the previous engine did): the
+written P/T records are layer 7's own output and never an input (idempotent: `ptA_idem`).
+-/
+namespace CR.UNowPT
+open CR CR.Gm CR.UNow CR.LayerMap
+
+/-- one object's value in layer 7: its layer-1..6 value and its P/T -/
+abbrev PV := CV × (Int × Int)
+
+/-- value expressions of P/T rows, read on the current map of the pass -/
+inductive PE where
+  | k : Int → PE
+  /-- the number of objects (other than the source when the flag is set) whose current value satisfies the
+  selector (source value, object value): "for each other creature you control" -/
+  | cnt : (CV → CV → Bool) → Bool → PE
+  | spw : PE
+  | stg : PE
+  | pwOf : Nat → PE
+  | tgOf : Nat → PE
+  | add : PE → PE → PE
+  | mul : Int → PE → PE
+
+def PE.ev (ids : List Nat) (m : M PV) (src : Nat) : PE → Int
+  | .k n => n
+  | .cnt s o => ((ids.filter fun i => (!o || i != src) && s (m src).1 (m i).1).length : Int)
+  | .spw => (m src).2.1
+  | .stg => (m src).2.2
+  | .pwOf j => (m j).2.1
+  | .tgOf j => (m j).2.2
+  | .add a b => a.ev ids m src + b.ev ids m src
+  | .mul n a => n * a.ev ids m src
+
+/-- the P/T change: 7a/7b set to values, 7c modify by values, 7d switch -/
+inductive POp where
+  | set : PE → PE → POp
+  | mod : PE → PE → POp
+  | sw : POp
+
+def POp.ap (ids : List Nat) (m : M PV) (src : Nat) : POp → Int × Int → Int × Int
+  | .set a b, _ => (a.ev ids m src, b.ev ids m src)
+  | .mod a b, pt => (pt.1 + a.ev ids m src, pt.2 + b.ev ids m src)
+  | .sw, pt => (pt.2, pt.1)
+
+/-- a static P/T ability as card data in the row language: its sublayer, whether it affects only its source,
+whether it excludes its source, the selector (source value, object value), the change -/
+structure PAb where
+  sub : Layer
+  self : Bool
+  other : Bool
+  sel : CV → CV → Bool
+  op : POp
+
+/-- ONE P/T row type -/
+structure PRow where
+  layer : Layer
+  tgt : Int
+  ts : Nat
+  cda : Bool
+  res : Bool
+  alive : M PV → Bool
+  need : M PV → Nat → Bool
+  f : M PV → Int × Int → Int × Int
+
+def PRow.hits (r : PRow) (m : M PV) (i : Nat) : Bool := if 0 ≤ r.tgt then i == r.tgt.toNat else r.need m i
+def PRow.g (r : PRow) (m : M PV) : M PV := fun j => if r.alive m && r.hits m j then ((m j).1, r.f m (m j).2) else m j
+def PRow.ce (k : Nat) (r : PRow) : CEff (M PV) := ⟨r.layer, r.ts, if r.res then 2 else 0, k, r.g⟩
+
+def pRowOf (rs : List PRow) (e : CEff (M PV)) : Option PRow := rs[e.pos]?
+
+/-- 613.8a(b): e depends on o when applying o changes e's existence or what e applies to -/
+def depP (ids : List Nat) (rs : List PRow) (m : M PV) (e o : CEff (M PV)) : Bool :=
+  match pRowOf rs e with
+  | some r => r.alive m != r.alive (o.f m) || ids.any fun i => r.hits m i != r.hits (o.f m) i
+  | none => false
+
+def cdaP (rs : List PRow) (e : CEff (M PV)) : Bool := (pRowOf rs e).any (·.cda)
+
+def pCes (rs : List PRow) : List (CEff (M PV)) := rs.zipIdx.map fun p => PRow.ce p.2 p.1
+
+/-- THE LAYER-7 STAGES of the pass: 7a-7d over the rows, 613.3 / 613.7 / 613.8 by the generic pass -/
+def uPT (ids : List Nat) (rs : List PRow) (m : M PV) : M PV :=
+  LayerPass.charPass (depP ids rs) (cdaP rs) m (order (pCes rs))
+
+/-! ## The rows of a game -/
+
+/-- the P/T store tag (= LayerStore.tag, kernel/notes/ext-tags.md) -/
+def ptTag : Nat := 41
+
+def subOf (k : Int) : Layer := if k = 0 then .ptSet else if k = 1 then .ptMod else .ptSwitch
+
+def kOp (k a b : Int) : Int × Int → Int × Int :=
+  if k = 0 then fun _ => (a, b) else if k = 1 then fun pt => (pt.1 + a, pt.2 + b) else fun pt => (pt.2, pt.1)
+
+/-- a P/T store row (tag 41) as a pass row; a sourced row exists while its source is on the battlefield in the
+pass (604.2) -/
+def storeRow (cl : Nat) : List Int → Option PRow
+  | [obj, k, a, b, ts, st] =>
+    if decide (st < 0) || decide (st = (cl : Int)) then
+      some ⟨subOf k, obj, ts.toNat, false, true, fun _ => true, fun _ _ => false, fun _ => kOp k a b⟩ else none
+  | [obj, k, a, b, ts, st, src] =>
+    if decide (st < 0) || decide (st = (cl : Int)) then
+      some ⟨subOf k, obj, ts.toNat, false, decide (src < 0), fun m => decide (src < 0) || (m src.toNat).1.bf,
+        fun _ _ => false, fun _ => kOp k a b⟩ else none
+  | _ => none
+
+/-- 613.4b: Game.pteffs as 7b rows -/
+def pteRow (e : Nat × Int × Int × Bool) : PRow :=
+  ⟨.ptSet, e.1, 0, false, true, fun _ => true, fun _ _ => false, fun _ _ => (e.2.1, e.2.2.1)⟩
+
+/-- 613.4c: an object's plus-one / minus-one counters as a 7c row -/
+def ctrRow (x : GO) : PRow :=
+  ⟨.ptMod, x.p.id, 0, false, true, fun _ => true, fun _ _ => false,
+   fun _ pt => (pt.1 + ((x.p.plus : Int) - x.p.minus), pt.2 + ((x.p.plus : Int) - x.p.minus))⟩
+
+/-- whether a value currently has ability instance (nm, k) of the table -/
+def hasI {β : Type} (tab : Nat → List β) (v : CV) (nm k : Nat) : Bool :=
+  (abOf tab v).any fun x => x.1 == nm && x.2.1 == k
+
+def nub : List Nat → List Nat
+  | [] => []
+  | a :: l => if (nub l).contains a then nub l else a :: nub l
+
+/-- the card names whose abilities an object can have in the pass: layer-1 names and rank-13 grants -/
+def names (g : Game) : List Nat :=
+  nub ((g.objs.map fun x => (l1 g x.p).name) ++
+    (g.ext lsTag).filterMap fun r => match r with
+      | _ :: rk :: _ :: nm :: _ => if rk == abRk then some nm.toNat else none
+      | _ => none)
+
+def tsOf (g : Game) (j : Nat) : Nat := ((g.objs.find? (·.p.id == j)).map (·.p.ts)).getD 0
+
+/-- instance (nm, k) = ability a of object j as a pass row -/
+def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
+  ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
+   fun m => hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf),
+   fun m i => (!a.other || i != j) && a.sel (m j).1 (m i).1,
+   fun m pt => a.op.ap ids m j pt⟩
+
+def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
+  (objIds g).flatMap fun j => (names g).flatMap fun nm =>
+    (ptab nm).zipIdx.map fun p => abRow ptab (objIds g) g j nm p.2 p.1
+
+def pRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
+  g.pteffs.map pteRow ++ (g.ext ptTag).filterMap (storeRow g.cleanups) ++ g.objs.map ctrRow ++
+    absRows ptab g
+
+/-! ## The whole pass and the P/T reader -/
+
+/-- the layer-7 start: each object's layer-1..6 value and its layer-1 (copiable) P/T -/
+def pBase (base : Nat → Int × Int) (g : Game) (v : M CV) : M PV := fun j => (v j, ptB base g j)
+
+/-- THE ONE PASS, layers 1-7: layers 1-6 (`uNow`), then 7a-7d -/
+def uAll (tb : Nat → TyV) (base : Nat → Int × Int) (ptab : Nat → List PAb) (g : Game) (o : GO) : M PV :=
+  uPT (objIds g) (pRows ptab g) (pBase base g (uNow tb g o))
+
+/-- THE P/T READER of the loop: the P/T projection of the one pass, on the game with stored P/T erased (the
+records are layer 7's own output) -/
+def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → Nat × Int := fun g o =>
+  let v := (uAll g.tbase base ptab (PTLayered.erase g) (PTLayered.eraseO o) o.p.id).2; (v.1.toNat, v.2)
+
+theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
+    ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
+  unfold ptA; rw [PTLayered.erase_setPT, PTLayered.eraseO_upd]; rfl
+
+/-- THEOREM: recomputing twice = once, for every card table: a legal window P/T rule -/
+theorem ptA_idem (base ptab) (g : Game) :
+    Gm.setPT (ptA base ptab) (Gm.setPT (ptA base ptab) g) = Gm.setPT (ptA base ptab) g :=
+  PTLock.idem_of_dep _ (ptA_dep base ptab) g
+
+/-- the layer-1..6 part of a value is never changed by a layer-7 row -/
+theorem g_fst (r : PRow) (m : M PV) (j : Nat) : (r.g m j).1 = (m j).1 := by
+  unfold PRow.g; split <;> rfl
+
+end CR.UNowPT
+
+namespace CR.UNowPT
+open CR CR.Gm CR.UNow CR.LayerMap
+
+theorem mem_pCes (rs : List PRow) (e : CEff (M PV)) (h : e ∈ pCes rs) : ∃ k r, rs[k]? = some r ∧ e = PRow.ce k r := by
+  unfold pCes at h; obtain ⟨⟨r, k⟩, hk, rfl⟩ := List.mem_map.1 h
+  obtain ⟨hk1, hk2⟩ := List.mem_zipIdx' hk
+  exact ⟨k, r, by rw [hk2]; exact List.getElem?_eq_getElem hk1, rfl⟩
+
+/-- THEOREM (613.1, layer order): the layer-7 stages never change an object's layer-1..6 value: every
+characteristic reader of layers 1-6 (control, text, types, colour, keywords, ability instances) is the
+projection of the WHOLE pass `uAll` -/
+theorem uAll_fst (tb base ptab) (g : Game) (o : GO) (j : Nat) :
+    (uAll tb base ptab g o j).1 = uNow tb g o j := by
+  unfold uAll uPT
+  have := PassSim.charPass_pres (fun m : M PV => (m j).1) (depP (objIds g) (pRows ptab g)) (cdaP (pRows ptab g))
+    (order (pCes (pRows ptab g))) (pBase base g (uNow tb g o)) (by
+      intro e he x
+      have he' : e ∈ pCes (pRows ptab g) := (List.mem_mergeSort.1 he)
+      unfold pCes at he'; obtain ⟨⟨r, k⟩, _, rfl⟩ := List.mem_map.1 he'
+      exact g_fst r x j)
+  exact this
+
+end CR.UNowPT
+
+/-! ## 613.4 / 613.3 / 613.7 / 613.7n / 613.8 on the layer-7 stages (the generic pass, any rows) -/
+namespace CR.UNowPT
+open CR CR.Gm CR.UNow CR.LayerMap
+
+theorem pCes_two (a b : PRow) : pCes [a, b] = [PRow.ce 0 a, PRow.ce 1 b] := rfl
+theorem pRowOf_0 (a b : PRow) : pRowOf [a, b] (PRow.ce 0 a) = some a := rfl
+theorem pRowOf_1 (a b : PRow) : pRowOf [a, b] (PRow.ce 1 b) = some b := rfl
+
+/-- THEOREM (613.4: 7a, 7b, 7c, 7d in order): of two rows in different sublayers the earlier sublayer is applied
+first and the later row reads its RESULT, whatever the timestamps -/
+theorem uPT_sub (ids : List Nat) (m : M PV) (a b : PRow) (hl : a.layer.rank < b.layer.rank) :
+    uPT ids [a, b] m = b.g (a.g m) := by
+  unfold uPT
+  have ho : order (pCes [a, b]) = [PRow.ce 0 a, PRow.ce 1 b] :=
+    LayerMap.order_two _ _ (by simp [before, PRow.ce, hl])
+  rw [ho, LayerOrd.charPass_le1]
+  · rw [← ho, LayerPass.charPass_order, pCes_two, chars, ← pCes_two, ho]; rfl
+  · intro r; simp only [List.filter_cons, List.filter_nil, PRow.ce]
+    by_cases h1 : a.layer.rank = r <;> by_cases h2 : b.layer.rank = r <;> simp [h1, h2] <;> omega
+
+theorem uPT_cda_first (ids : List Nat) (base : M PV) (n c : PRow) (hl : n.layer = c.layer)
+    (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
+    uPT ids [n, c] base = n.g (c.g base) := by
+  unfold uPT; rw [pCes_two, LayerMap.order_two _ _ (by simp [before, PRow.ce, hl, hts])]
+  rw [LayerMap.charPass_one _ _ _ _ n.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [PRow.ce, hl])]
+  have h1 : [PRow.ce 0 n, PRow.ce 1 c].filter (cdaP [n, c]) = [PRow.ce 1 c] := by
+    simp [cdaP, pRowOf_0, pRowOf_1, hn, hc]
+  have h2 : [PRow.ce 0 n, PRow.ce 1 c].filter (fun e => !cdaP [n, c] e) = [PRow.ce 0 n] := by
+    simp [cdaP, pRowOf_0, pRowOf_1, hn, hc]
+  rw [h1, h2]; rfl
+
+/-- THEOREM (613.7 on the layer-7 stages): two non-CDA rows of one layer on fixed objects apply in timestamp order -/
+theorem uPT_ts_order (ids : List Nat) (base : M PV) (a b : PRow) (hl : a.layer = b.layer)
+    (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts < b.ts) (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt)
+    (hal : ∀ m, a.alive m = a.alive base) (hbl : ∀ m, b.alive m = b.alive base) :
+    uPT ids [a, b] base = b.g (a.g base) := by
+  unfold uPT; rw [pCes_two, LayerMap.order_two _ _ (by simp [before, PRow.ce, hl, hts])]
+  rw [LayerMap.charPass_one _ _ _ _ a.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [PRow.ce, hl])]
+  have h1 : [PRow.ce 0 a, PRow.ce 1 b].filter (cdaP [a, b]) = [] := by simp [cdaP, pRowOf_0, pRowOf_1, ha, hb]
+  have h2 : [PRow.ce 0 a, PRow.ce 1 b].filter (fun e => !cdaP [a, b] e) = [PRow.ce 0 a, PRow.ce 1 b] := by
+    simp [cdaP, pRowOf_0, pRowOf_1, ha, hb]
+  rw [h1, h2]
+  show LayerPass.grp _ base _ = _
+  have dz : ∀ m o, LayerPass.depA (depP ids [a, b]) (cdaP [a, b]) m (PRow.ce 0 a) o = false := by
+    intro m o; simp [LayerPass.depA, depP, pRowOf_0, PRow.hits, hta, hal]
+  have dz1 : ∀ m o, LayerPass.depA (depP ids [a, b]) (cdaP [a, b]) m (PRow.ce 1 b) o = false := by
+    intro m o; simp [LayerPass.depA, depP, pRowOf_1, PRow.hits, htb, hbl]
+  generalize hD : LayerPass.depA (depP ids [a, b]) (cdaP [a, b]) = D
+  rw [hD] at dz dz1
+  have bt : better D base [PRow.ce 0 a, PRow.ce 1 b] (PRow.ce 0 a) (PRow.ce 1 b) = true := by
+    simp only [better, depRank, ready, List.any_cons, List.any_nil, dz, dz1, Bool.and_false, Bool.or_false, Bool.not_false, if_true]
+    simp [PRow.ce, Nat.le_of_lt hts]
+  show (sched D 2 base [PRow.ce 0 a, PRow.ce 1 b]).1 = _
+  simp only [sched, takeBest, bt, ite_true]
+  rfl
+
+/-- THEOREM (613.8a-b on the layer-7 stages): b (older) applies to objects chosen by their current value and a changes
+which objects that is, while b changes neither a's existence nor what a applies to: a is applied FIRST -/
+theorem uPT_dep_first (ids : List Nat) (base : M PV) (b a : PRow) (hl : b.layer = a.layer)
+    (hb : b.cda = false) (ha : a.cda = false) (hts : b.ts < a.ts)
+    (hd : ∃ j ∈ ids, b.hits base j ≠ b.hits (a.g base) j)
+    (hi : ∀ j ∈ ids, a.hits (b.g base) j = a.hits base j) (hia : a.alive (b.g base) = a.alive base) :
+    uPT ids [b, a] base = b.g (a.g base) := by
+  unfold uPT; rw [pCes_two, LayerMap.order_two _ _ (by simp [before, PRow.ce, hl, hts])]
+  rw [LayerMap.charPass_one _ _ _ _ b.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [PRow.ce, hl])]
+  have h1 : [PRow.ce 0 b, PRow.ce 1 a].filter (cdaP [b, a]) = [] := by simp [cdaP, pRowOf_0, pRowOf_1, hb, ha]
+  have h2 : [PRow.ce 0 b, PRow.ce 1 a].filter (fun e => !cdaP [b, a] e) = [PRow.ce 0 b, PRow.ce 1 a] := by
+    simp [cdaP, pRowOf_0, pRowOf_1, hb, ha]
+  rw [h1, h2]
+  show LayerPass.grp _ base _ = _
+  generalize hD : LayerPass.depA (depP ids [b, a]) (cdaP [b, a]) = D
+  have dab : D base (PRow.ce 1 a) (PRow.ce 0 b) = false := by
+    subst hD
+    have hany : (ids.any fun j => a.hits base j != a.hits ((PRow.ce 0 b).f base) j) = false := by
+      simp only [List.any_eq_false]; intro j hj; simp [PRow.ce, hi j hj]
+    have hu := pRowOf_1 b a
+    simp only [LayerPass.depA, depP, hu]
+    simp only [PRow.ce] at hany ⊢
+    simp [hany, hia]
+  have dba : D base (PRow.ce 0 b) (PRow.ce 1 a) = true := by
+    subst hD
+    obtain ⟨j, hj, hne⟩ := hd
+    have hany : (ids.any fun j => b.hits base j != b.hits ((PRow.ce 1 a).f base) j) = true :=
+      List.any_eq_true.2 ⟨j, hj, by simpa [PRow.ce] using hne⟩
+    simp only [LayerPass.depA, depP, cdaP, pRowOf_0, pRowOf_1, hany, ha, hb, Option.any_some, Bool.or_true, Bool.and_true]
+    simp [PRow.ce, hl]
+  have ra : ready D base [PRow.ce 0 b, PRow.ce 1 a] (PRow.ce 1 a) = true := by
+    simp only [ready, List.any_cons, List.any_nil, dab, bne_self_eq_false, Bool.and_false, Bool.false_and, Bool.or_false, Bool.not_false]
+  have rb : ready D base [PRow.ce 0 b, PRow.ce 1 a] (PRow.ce 0 b) = false := by
+    have hne : ((PRow.ce 1 a).ts != (PRow.ce 0 b).ts) = true := by simp [PRow.ce]; omega
+    simp only [ready, List.any_cons, List.any_nil, dba, hne, bne_self_eq_false, Bool.false_and, Bool.and_true, Bool.false_or, Bool.or_false, Bool.not_true]
+  have bt : better D base [PRow.ce 0 b, PRow.ce 1 a] (PRow.ce 0 b) (PRow.ce 1 a) = false := by
+    simp [better, depRank, ra, rb]; split <;> simp
+  show (sched D 2 base [PRow.ce 0 b, PRow.ce 1 a]).1 = _
+  simp only [sched, takeBest, bt, Bool.false_eq_true, ite_false]
+  rfl
+
+/-- THEOREM (613.7n on the layer-7 stages): two rows of one layer with the SAME timestamp on fixed objects, one from a
+static ability (res = false), one from a resolving spell or ability: the static ability's effect is applied first,
+whatever the store order -/
+theorem uPT_static_first (ids : List Nat) (base : M PV) (b a : PRow) (hl : a.layer = b.layer)
+    (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts = b.ts) (hra : a.res = false) (hrb : b.res = true)
+    (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt)
+    (hal : ∀ m, a.alive m = a.alive base) (hbl : ∀ m, b.alive m = b.alive base) :
+    uPT ids [b, a] base = b.g (a.g base) := by
+  unfold uPT; rw [pCes_two]
+  have ho : order [PRow.ce 0 b, PRow.ce 1 a] = [PRow.ce 1 a, PRow.ce 0 b] := by
+    unfold order; simp [List.mergeSort, List.merge, before, PRow.ce, hl, hts, hra, hrb]
+  rw [ho]
+  rw [LayerMap.charPass_one _ _ _ _ a.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [PRow.ce, hl])]
+  have h1 : [PRow.ce 1 a, PRow.ce 0 b].filter (cdaP [b, a]) = [] := by simp [cdaP, pRowOf_0, pRowOf_1, ha, hb]
+  have h2 : [PRow.ce 1 a, PRow.ce 0 b].filter (fun e => !cdaP [b, a] e) = [PRow.ce 1 a, PRow.ce 0 b] := by
+    simp [cdaP, pRowOf_0, pRowOf_1, ha, hb]
+  rw [h1, h2]
+  show LayerPass.grp _ base _ = _
+  have dz : ∀ m o, LayerPass.depA (depP ids [b, a]) (cdaP [b, a]) m (PRow.ce 1 a) o = false := by
+    intro m o; simp [LayerPass.depA, depP, pRowOf_1, PRow.hits, hta, hal]
+  have dz1 : ∀ m o, LayerPass.depA (depP ids [b, a]) (cdaP [b, a]) m (PRow.ce 0 b) o = false := by
+    intro m o; simp [LayerPass.depA, depP, pRowOf_0, PRow.hits, htb, hbl]
+  generalize hD : LayerPass.depA (depP ids [b, a]) (cdaP [b, a]) = D
+  rw [hD] at dz dz1
+  have bt : better D base [PRow.ce 1 a, PRow.ce 0 b] (PRow.ce 1 a) (PRow.ce 0 b) = true := by
+    simp only [better, depRank, ready, List.any_cons, List.any_nil, dz, dz1, Bool.and_false, Bool.or_false, Bool.not_false, if_true]
+    simp [PRow.ce, hts, hra, hrb]
+  show (sched D 2 base [PRow.ce 1 a, PRow.ce 0 b]).1 = _
+  simp only [sched, takeBest, bt, ite_true]
+  rfl
+
+/-- one store row alone on the pass -/
+theorem uPT_one (ids : List Nat) (base : M PV) (r : PRow) : uPT ids [r] base = r.g base := by
+  unfold uPT
+  have hc1 : pCes [r] = [PRow.ce 0 r] := rfl
+  have ho : order [PRow.ce 0 r] = [PRow.ce 0 r] := by simp [order]
+  rw [hc1, ho, LayerMap.charPass_one _ _ _ _ r.layer (by simp [PRow.ce])]
+  cases hc : r.cda
+  · have h1 : [PRow.ce 0 r].filter (cdaP [r]) = [] := by simp [cdaP, pRowOf, PRow.ce, hc]
+    have h2 : [PRow.ce 0 r].filter (fun e => !cdaP [r] e) = [PRow.ce 0 r] := by simp [cdaP, pRowOf, PRow.ce, hc]
+    rw [h1, h2]; rfl
+  · have h1 : [PRow.ce 0 r].filter (cdaP [r]) = [PRow.ce 0 r] := by simp [cdaP, pRowOf, PRow.ce, hc]
+    have h2 : [PRow.ce 0 r].filter (fun e => !cdaP [r] e) = [] := by simp [cdaP, pRowOf, PRow.ce, hc]
+    rw [h1, h2]; rfl
+
+
+/-! ## Static P/T abilities in the pass: existence read on the layer-6 result (613.1 order, 611.3b, 604.2) -/
+
+/-- THEOREM (611.3b + 604.2 on the pass): a static P/T ability (not a CDA) of an object that is not on the
+battlefield IN THE PASS (its current value) does nothing -/
+theorem abRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV)
+    (hc : (a.sub == .ptCDA) = false) (hb : (m j).1.bf = false) : (abRow ptab ids g j nm k a).g m = m := by
+  funext i; simp [PRow.g, abRow, hc, hb]
+
+/-- THEOREM (613.1 layer order: layer 6 before layer 7): an instance the object's layer-1..6 value no longer has
+(lost all abilities, lost this one, 305.7 land-type change, face down) applies no layer-7 effect, whatever its
+timestamp: P/T abilities exist exactly as the pass's layer-6 result says -/
+theorem abRow_lost (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV)
+    (h : hasI ptab (m j).1 nm k = false) : (abRow ptab ids g j nm k a).g m = m := by
+  funext i; simp [PRow.g, abRow, h]
+
+/-- THEOREM (611.3c on the pass): a static P/T ability's affected set is read on the CURRENT values (layers 1-6
+of this pass and the earlier 7x rows): an object is affected exactly when the selector holds of (source value,
+object value), the source excluded for "other" -/
+theorem abRow_hits (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV)
+    (hs : a.self = false) (i : Nat) :
+    (abRow ptab ids g j nm k a).hits m i = ((!a.other || i != j) && a.sel (m j).1 (m i).1) := by
+  simp [PRow.hits, abRow, hs]
+
+/-- THEOREM (value expressions read the live view): "+1/+1 for each [selector]" counts on the current map -/
+theorem cnt_ev (ids : List Nat) (m : M PV) (src : Nat) (s : CV → CV → Bool) :
+    (PE.cnt s true).ev ids m src = ((ids.filter fun i => i != src && s (m src).1 (m i).1).length : Int) := by
+  simp [PE.ev]
+
+/-- the start of layer 7 is the layer-6 result of the same pass, with the copiable (layer-1) P/T -/
+theorem pBase_fst (base : Nat → Int × Int) (g : Game) (v : M CV) (j : Nat) : (pBase base g v j).1 = v j := rfl
+
+end CR.UNowPT

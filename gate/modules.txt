@@ -880,6 +880,7 @@ CR/TypeLoss
 CR/TypeSetParse
 CR/TypedGame
 CR/UNow
+CR/UNowPT
 CR/UmbraRegen
 CR/Undaunted
 CR/Undef
