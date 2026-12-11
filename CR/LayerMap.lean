@@ -199,4 +199,90 @@ theorem dep_first (ids : List Nat) (base : M α) (i : Nat) (b a : Row α) (hl : 
   simp only [sched, takeBest, bt, Bool.false_eq_true, ite_false]
   rfl
 
+theorem mem_zw (e : CEff (M α)) : ∀ (ks : List Nat) (rs : List (Row α)),
+    e ∈ ks.zipWith (fun k r => Row.ce k r) rs → ∃ k, ∃ r ∈ rs, e = Row.ce k r
+  | [], _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | k :: ks, r :: rs, h => by
+    simp only [List.zipWith_cons_cons, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨k, r, by simp, rfl⟩
+    · obtain ⟨k', r', hr, rfl⟩ := mem_zw e ks rs h; exact ⟨k', r', by simp [hr], rfl⟩
+
+/-! ## Invariants: a property every effect keeps holds after the whole pass (used for 613.1b seats) -/
+
+theorem fold_inv {χ : Type} (P : χ → Prop) : ∀ (l : List (CEff χ)) (c : χ), P c →
+    (∀ e ∈ l, ∀ x, P x → P (e.f x)) → P (l.foldl (fun c e => e.f c) c)
+  | [], _, hc, _ => hc
+  | e :: l, c, hc, he => by
+    rw [List.foldl_cons]
+    exact fold_inv P l _ (he e (by simp) c hc) (fun x hx => he x (by simp [hx]))
+
+theorem grp_inv {χ : Type} (P : χ → Prop) (dep : χ → CEff χ → CEff χ → Bool) (c : χ) (es : List (CEff χ))
+    (hc : P c) (he : ∀ e ∈ es, ∀ x, P x → P (e.f x)) : P (LayerPass.grp dep c es) := by
+  unfold LayerPass.grp; rw [sched_result]
+  exact fold_inv P _ c hc (fun e h => he e ((sched_perm dep _ c es (Nat.le_refl _)).mem_iff.1 h))
+
+theorem charPass_inv {χ : Type} (P : χ → Prop) (dep : χ → CEff χ → CEff χ → Bool) (isCDA : CEff χ → Bool)
+    (base : χ) (es : List (CEff χ)) (hb : P base) (he : ∀ e ∈ es, ∀ x, P x → P (e.f x)) :
+    P (LayerPass.charPass dep isCDA base es) := by
+  unfold LayerPass.charPass
+  have : ∀ (l : List Nat) (c : χ), P c → P (l.foldl (LayerPass.stepL dep isCDA es) c) := by
+    intro l; induction l with
+    | nil => intro c hc; exact hc
+    | cons r t ih =>
+      intro c hc; rw [List.foldl_cons]; apply ih
+      unfold LayerPass.stepL
+      exact grp_inv P _ _ _ (grp_inv P _ _ _ hc (fun e h x hx => he e (by simp at h; exact h.1) x hx))
+        (fun e h x hx => he e (by simp at h; exact h.1) x hx)
+  exact this _ base hb
+
+/-- THEOREM (invariant of the map pass): if every entry of the start map has P and every effect of the
+object read and every row keeps P, every entry of the result has P -/
+theorem pass_inv (P : α → Prop) (ids : List Nat) (base : M α) (i : Nat) (pre : List (CEff α)) (rs : List (Row α))
+    (hb : ∀ j, P (base j)) (hp : ∀ e ∈ pre, ∀ x, P x → P (e.f x)) (hr : ∀ r ∈ rs, ∀ x, P x → P (r.f x)) :
+    ∀ j, P (pass ids base i pre rs j) := by
+  unfold pass
+  apply charPass_inv (fun m : M α => ∀ j, P (m j)) _ _ base _ hb
+  intro e he m hm
+  have he' := (order_perm _).mem_iff.1 he
+  rcases List.mem_append.1 he' with h | h
+  · obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h
+    intro j; simp only [lift]; split
+    · exact hp e0 h0 _ (hm j)
+    · exact hm j
+  · obtain ⟨k, r, hrm, rfl⟩ := mem_zw e _ rs h
+    show ∀ j, P (Row.g r m j)
+    intro j; simp only [Row.g]; split
+    · exact hr r hrm _ (hm j)
+    · exact hm j
+
+
+/-- THEOREM (613.7 on the map pass, every characteristic): two non-CDA rows of one layer on fixed objects
+(no dependency possible: what they apply to does not depend on values) apply in timestamp order -/
+theorem ts_order (ids : List Nat) (base : M α) (i : Nat) (a b : Row α) (hl : a.layer = b.layer)
+    (ha : a.cda = false) (hb : b.cda = false) (hts : a.ts < b.ts) (hta : 0 ≤ a.tgt) (htb : 0 ≤ b.tgt) :
+    pass ids base i [] [a, b] = b.g (a.g base) := by
+  unfold pass; simp only [List.map_nil, List.nil_append, ces_two]
+  rw [order_two _ _ (by simp [before, Row.ce, hl, hts])]
+  rw [charPass_one _ _ _ _ a.layer (by intro e he; simp at he; rcases he with rfl | rfl <;> simp [Row.ce, hl])]
+  have h1 : [Row.ce 0 a, Row.ce 1 b].filter (cdaR [a, b]) = [] := by simp [cdaR, rowOf_0, rowOf_1, ha, hb]
+  have h2 : [Row.ce 0 a, Row.ce 1 b].filter (fun e => !cdaR [a, b] e) = [Row.ce 0 a, Row.ce 1 b] := by
+    simp [cdaR, rowOf_0, rowOf_1, ha, hb]
+  rw [h1, h2]
+  show LayerPass.grp _ base _ = _
+  have dz : ∀ m o, LayerPass.depA (depR ids [a, b]) (cdaR [a, b]) m (Row.ce 0 a) o = false := by
+    intro m o; simp [LayerPass.depA, depR, rowOf_0, Row.hits, hta]
+  have dz1 : ∀ m o, LayerPass.depA (depR ids [a, b]) (cdaR [a, b]) m (Row.ce 1 b) o = false := by
+    intro m o; simp [LayerPass.depA, depR, rowOf_1, Row.hits, htb]
+  generalize hD : LayerPass.depA (depR ids [a, b]) (cdaR [a, b]) = D
+  rw [hD] at dz dz1
+  have bt : better D base [Row.ce 0 a, Row.ce 1 b] (Row.ce 0 a) (Row.ce 1 b) = true := by
+    simp only [better, depRank, ready, List.any_cons, List.any_nil, dz, dz1, Bool.and_false, Bool.or_false, Bool.not_false, if_true]
+    simp [Row.ce, Nat.le_of_lt hts]
+  show (sched D 2 base [Row.ce 0 a, Row.ce 1 b]).1 = _
+  simp only [sched, takeBest, bt, ite_true]
+  rfl
+
+
 end CR.LayerMap

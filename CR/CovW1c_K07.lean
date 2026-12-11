@@ -105,12 +105,17 @@ theorem effOf_mod (k a b : Int) (ts pos : Nat) (h : (LayerStore.effOf k a b ts p
 theorem dsOf_eff (g : Game) (d : DEff) (hd : d ∈ dsOf g) : ∃ k a b ts pos, d.eff = LayerStore.effOf k a b ts pos := by
   unfold dsOf at hd
   obtain ⟨⟨l, pos⟩, _, h⟩ := List.mem_filterMap.mp hd
-  unfold decode at h
+  unfold decodeG at h
   split at h
   · split at h
     · cases h; exact ⟨_, _, _, _, _, rfl⟩
     · cases h
-  · cases h
+  · unfold decode at h
+    split at h
+    · split at h
+      · cases h; exact ⟨_, _, _, _, _, rfl⟩
+      · cases h
+    · cases h
 
 /-- every 7c effect alive in the game is a translation (the store has no other 7c kind; Game.pteffs are 7b) -/
 theorem mod_tr (g : Game) (i : Nat) : ∀ x ∈ on (dsAll g) .ptMod i, ∃ dx, Tr x dx := by
@@ -127,11 +132,12 @@ theorem mod_tr (g : Game) (i : Nat) : ∀ x ∈ on (dsAll g) .ptMod i, ∃ dx, T
 
 /-- the store after a row is written -/
 theorem dsAll_rowE (row : Game → List Int) (g : Game) :
-    dsAll ((rowE row).run g) = dsAll g ++ (decode g.cleanups (row g, (g.ext tag).length)).toList := by
-  obtain ⟨he, -, hc, hp⟩ := rowE_ext row g
-  simp only [dsAll, dsOf, dsP, he, hc, hp, List.zipIdx_append, List.filterMap_append, List.append_assoc]
+    dsAll ((rowE row).run g) = dsAll g ++ (decodeG g.cleanups (lsOnBf g) (row g, (g.ext tag).length)).toList := by
+  obtain ⟨he, ho, hc, hp⟩ := rowE_ext row g
+  have hb : lsOnBf ((rowE row).run g) = lsOnBf g := by funext i; simp only [lsOnBf, ho]
+  simp only [dsAll, dsOf, dsP, he, hc, hp, hb, List.zipIdx_append, List.filterMap_append, List.append_assoc]
   congr 2
-  cases h : decode g.cleanups (row g, (g.ext tag).length) <;> simp [List.zipIdx, h]
+  cases h : decodeG g.cleanups (lsOnBf g) (row g, (g.ext tag).length) <;> simp [List.zipIdx, h]
 
 /-- the effect a modification row becomes -/
 def modD (t : Game → Nat) (a b : Game → Int) (eot : Bool) (g : Game) : DEff :=
@@ -143,7 +149,7 @@ theorem decode_mod (t : Game → Nat) (a b : Game → Int) (eot : Bool) (g : Gam
 
 theorem dsAll_modE (t : Game → Nat) (a b : Game → Int) (eot : Bool) (g : Game) :
     dsAll ((modE t a b eot).run g) = dsAll g ++ [modD t a b eot g] := by
-  unfold modE; rw [dsAll_rowE, decode_mod]; rfl
+  unfold modE; rw [dsAll_rowE, decodeG_old _ _ _ (by simp [mkRow]), decode_mod]; rfl
 
 /-- SCHEMA (613.4c, 613.7, 611.3a): when "t gets +a/+b" resolves, the layered power and toughness of
 t (an Int pair: layers 7a-7d, counters in 7c) change by exactly a and b, whatever other modifications,

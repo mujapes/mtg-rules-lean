@@ -41,8 +41,26 @@ def decode (cl : Nat) : List Int × Nat → Option DEff
     else none
   | _ => none
 
+/-- 604.2 FOR P/T ROWS: `[obj, k, a, b, ts, end, src]` with src >= 0 is the effect of a static ability of
+object src: it exists only while src is on the battlefield (bf = lsOnBf of the current game); src < 0
+and the 6-field form are resolved effects (611.2, no source condition) -/
+def decodeG (cl : Nat) (bf : Nat → Bool) : List Int × Nat → Option DEff
+  | ([obj, k, a, b, ts, st, src], pos) =>
+    if liveRow cl st && (decide (src < 0) || bf src.toNat) then
+      some { obj := obj.toNat, eff := effOf k a b ts.toNat pos, dur := if st < 0 then .forever else .eot }
+    else none
+  | x => decode cl x
+
+/-- BRIDGE: on a row that is not of the 7-field (sourced) form, decodeG is the old decode -/
+theorem decodeG_old (cl : Nat) (bf : Nat → Bool) (x : List Int × Nat) (h : x.1.length ≠ 7) : decodeG cl bf x = decode cl x := by
+  rcases x with ⟨l, pos⟩
+  match l, h with
+  | [_, _, _, _, _, _, _], h => simp at h
+  | [], _ | [_], _ | [_, _], _ | [_, _, _], _ | [_, _, _, _], _ | [_, _, _, _, _], _ | [_, _, _, _, _, _], _ => rfl
+  | _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _, _ => rfl
+
 /-- the live store effects -/
-def dsOf (g : Game) : List DEff := (g.ext tag).zipIdx.filterMap (decode g.cleanups)
+def dsOf (g : Game) : List DEff := (g.ext tag).zipIdx.filterMap (decodeG g.cleanups (lsOnBf g))
 
 /-- 613.4b effects of Game.pteffs (EffI.typeC "becomes a p/t creature"), in their list (timestamp) order,
 before the store's own 7b rows -/
@@ -114,5 +132,21 @@ theorem rowE_ext (row : Game → List Int) (g : Game) :
     ((rowE row).run g).ext tag = g.ext tag ++ [row g] ∧ ((rowE row).run g).objs = g.objs ∧
       ((rowE row).run g).cleanups = g.cleanups ∧ ((rowE row).run g).pteffs = g.pteffs := by
   refine ⟨by simp [rowE_run, Ext.put], by simp [rowE_run, Ext.put], rfl, rfl⟩
+
+
+/-- THEOREM (604.2 for P/T rows): a P/T row of a static ability (7-field form, src ≥ 0) whose source is
+not on the battlefield generates no effect: the P/T rule does not see it -/
+theorem src_gone (cl : Nat) (bf : Nat → Bool) (obj k a b ts st src : Int) (pos : Nat) (hs : 0 ≤ src)
+    (hb : bf src.toNat = false) : decodeG cl bf ([obj, k, a, b, ts, st, src], pos) = none := by
+  have : decide (src < 0) = false := by simp; omega
+  simp [decodeG, hb, this]
+
+/-- THEOREM (604.2 for P/T rows): while its source is on the battlefield (and its duration runs) the row is
+a live effect of its layer on obj -/
+theorem src_on (cl : Nat) (bf : Nat → Bool) (obj k a b ts st src : Int) (pos : Nat)
+    (hb : bf src.toNat = true) (hl : liveRow cl st = true) :
+    decodeG cl bf ([obj, k, a, b, ts, st, src], pos) =
+      some { obj := obj.toNat, eff := effOf k a b ts.toNat pos, dur := if st < 0 then .forever else .eot } := by
+  simp [decodeG, hb, hl]
 
 end CR.LayerStore

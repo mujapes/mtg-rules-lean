@@ -114,9 +114,9 @@ theorem assim_stays (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (pl 
     let g := (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
     (o.p.id, pl, DDur.game) ∈ g.ctleffs ∧
     ∀ pre post, g.ctleffs = pre ++ [(o.p.id, pl, DDur.game)] ++ post → (∀ e ∈ post, e.1 ≠ o.p.id) →
-      ctlIn g pl = true → ctlLive g o = pl :=
+      ctlIn g pl = true → lsAllC g = [] → ctlLive g o = pl :=
   ⟨lrun_ctl R ctr cpy dest tgt legal X a is s _ he rfl,
-   fun pre post hc hp hi => Assimilate.ctlL_last _ o pre post pl .game hc rfl hp hi⟩
+   fun pre post hc hp hi hs => Assimilate.ctlL_last _ o pre post pl .game hc rfl hp hi hs⟩
 
 /-- the same from the assimilate effect itself: right after `assim` resolves in a state of the
 loop, every later state keeps pl's control record for t -/
