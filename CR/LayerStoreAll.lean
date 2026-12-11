@@ -82,7 +82,8 @@ theorem colE_applies (t : Game → Nat) (md v : Int) (g : Game) (s : SB.Perm) (h
     (hc : ∀ e ∈ g.ceffs, e.1 ≠ s.id) (hr : lsAll g 5 .color = []) :
     colNow ((colE t md v false).run g) s = lsBits md v.toNat s.color := by
   unfold colNow colE
-  rw [lsAll_rowE 5 .color t md v g, hr, List.nil_append]
+  have e5 := lsAll_rowE 5 .color t md v g; simp only [Nat.cast_ofNat] at e5
+  rw [e5, hr, List.nil_append]
   have h0 : colEffs ((rowE (mkRow 5 t md v false)).run g) s = [] := by
     unfold colEffs; rw [List.map_eq_nil_iff, List.filter_eq_nil_iff]
     intro e he; have := hc e he; simpa [rowE_run, Ext.put] using this
@@ -97,7 +98,9 @@ theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p
     kw6 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o =
       lsBits 2 v.toNat (lsBits 1 v.toNat o.p.kw) := by
   rw [kw6_eq, hd, hk]; unfold kwE
-  rw [lsAll_rowE 6 .ability t 2 v _, lsAll_rowE 6 .ability t 1 v g, hr, List.nil_append, List.singleton_append, List.nil_append]
+  have e2 := lsAll_rowE 6 .ability t 2 v ((rowE (mkRow 6 t 1 v false)).run g); have e1 := lsAll_rowE 6 .ability t 1 v g
+  simp only [Nat.cast_ofNat] at e1 e2
+  rw [e2, e1, hr, List.nil_append, List.singleton_append]
   rw [fixed_two _ _ _ _ _ rfl rfl rfl (by simp [rowN, rowE_run, Ext.put]) (by simp [rowN]) (by simp [rowN])]
   simp [LayerMap.Row.g, LayerMap.Row.hits, rowN, ← hi, ← hi2]
 

@@ -202,6 +202,27 @@ theorem fcAgain_keeps (R ctr cpy dest tgt legal X ap) (cc : CC) (y : Nat × Nat)
 priority holder) and one target of x is a permanent o with ward k whose controller is an opponent
 of that player, then after the input (its trigger rounds and windows) the ward trigger naming x
 with cost k is on the stack. `hev`: the move kept the events it found (moves only append). -/
+theorem revealAll_ls : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext lsTag = g.ext lsTag
+  | [], _ => rfl
+  | i :: l, g => by
+    rw [List.foldl_cons, revealAll_ls l]
+    unfold RevealLoop.revealOne; split
+    · rfl
+    · simp [Ext.emit, Ext.put, RevealLoop.revTag, lsTag]
+
+/-- the reveal step after a move (EnterTF.postMove) never touches the layer store: kwP6 reads the same -/
+theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) o = kwP6 g o := by
+  have hP : lsRowP (EnterTF.postMove g n0) = lsRowP g := by funext row; unfold lsRowP lsOnBf lsLive; rfl
+  have hA : lsAllP (EnterTF.postMove g n0) = lsAllP g := by
+    unfold lsAllP; rw [hP]
+    show List.filterMap _ ((RevealLoop.revealAll g).ext lsTag) = _
+    rw [RevealLoop.revealAll, revealAll_ls]
+  unfold kwP6; rw [hA]; rfl
+
+theorem wardCosts_post (g : Game) (n0 : Nat) (o : GO) : wardCosts (EnterTF.postMove g n0) o = wardCosts g o := by
+  unfold wardCosts; rw [kwP6_post]
+
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
     (hs : (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
@@ -223,7 +244,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc hk⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by rw [wardCosts_post]; exact hk)⟩
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]
   exact List.mem_append_right _ (List.mem_append_left _ he)
