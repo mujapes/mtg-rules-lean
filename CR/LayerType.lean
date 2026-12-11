@@ -291,7 +291,9 @@ structure URow where
 
 def URow.hits (r : URow) (m : M CV) (i : Nat) : Bool := if 0 ≤ r.tgt then i == r.tgt.toNat else r.need (m i)
 def URow.g (r : URow) (m : M CV) : M CV := fun j => if r.alive m && r.hits m j then r.f (m j) else m j
-def URow.ce (k : Nat) (r : URow) : CEff (M CV) := ⟨r.layer, r.ts, if r.res then 1 else 0, rowKey + k, r.g⟩
+/-- a store row as an effect of the pass: 613.7n key `ap` 0 (static) / 2 (resolution); even keys mark effects that
+are not the read object's own (see `mark`) -/
+def URow.ce (k : Nat) (r : URow) : CEff (M CV) := ⟨r.layer, r.ts, if r.res then 2 else 0, rowKey + k, r.g⟩
 
 def uRowOf (rs : List URow) (e : CEff (M CV)) : Option URow := if rowKey ≤ e.pos then rs[e.pos - rowKey]? else none
 
@@ -396,7 +398,7 @@ def uRows (g : Game) : List URow :=
 
 /-- an effect on one field, put in its layer -/
 def onF {β : Type} (L : Layer) (get : CV → β) (put : CV → β → CV) (e : CEff β) : CEff CV :=
-  ⟨L, e.ts, e.ap, e.pos, fun c => put c (e.f (get c))⟩
+  ⟨L, e.ts, e.ap, min e.pos (rowKey - 1), fun c => put c (e.f (get c))⟩
 
 /-- o's own effects: control records, text changes, colour effects, designation grants and keyword effects
 (each keyword effect carries its "for as long as" test, 611.2b) -/
@@ -407,8 +409,13 @@ def uOwnOf (g : Game) (x : GO) : List (CEff CV) :=
   (desEff x ++ kwEffsOf g x).map (onF .ability (·.kw) fun c v => { c with kw := v }) ++
   (kwPEffsOf g x).map (onF .ability (·.kwp) fun c v => { c with kwp := v })
 
+/-- 613.7 keys of an own effect on the pass: `ap` doubled, odd exactly for the READ object's own effects (so a reader
+can pick its own effects out of the shared pass; the order of keys is unchanged) -/
+def mark (b : Bool) (e : CEff (M CV)) : CEff (M CV) := ⟨e.layer, e.ts, 2 * e.ap + (if b then 1 else 0), e.pos, e.f⟩
+
 def uOwn (g : Game) (o : GO) : List (CEff (M CV)) :=
-  (uOwnOf g o).map (lift o.p.id) ++ (g.objs.filter (·.p.id != o.p.id)).flatMap fun x => (uOwnOf g x).map (lift x.p.id)
+  (uOwnOf g o).map (fun e => mark true (lift o.p.id e)) ++
+    (g.objs.filter (·.p.id != o.p.id)).flatMap fun x => (uOwnOf g x).map (fun e => mark false (lift x.p.id e))
 
 /-- layer 1 (copy, face-down) of one object as the pass's start -/
 def cvOf (tb : Nat → TyV) (g : Game) (x : GO) : CV :=
@@ -568,15 +575,15 @@ theorem own_keeps (g : Game) (x : GO) (e : CEff CV) (h : e ∈ uOwnOf g x) : e.l
 
 theorem uOwn_keeps (g : Game) (o : GO) (e : CEff (M CV)) (h : e ∈ uOwn g o) :
     e.layer.rank ≠ 4 ∧ ∀ m, tsV (e.f m) = tsV m := by
-  have lk : ∀ (i : Nat) (e0 : CEff CV), (e0.layer.rank ≠ 4 ∧ ∀ c, (e0.f c).tv = c.tv) →
-      (lift i e0).layer.rank ≠ 4 ∧ ∀ m, tsV ((lift i e0).f m) = tsV m := by
-    intro i e0 ⟨h1, h2⟩; refine ⟨h1, fun m => ?_⟩; funext j; simp only [tsV, lift]; split
+  have lk : ∀ (b : Bool) (i : Nat) (e0 : CEff CV), (e0.layer.rank ≠ 4 ∧ ∀ c, (e0.f c).tv = c.tv) →
+      (mark b (lift i e0)).layer.rank ≠ 4 ∧ ∀ m, tsV ((mark b (lift i e0)).f m) = tsV m := by
+    intro b i e0 ⟨h1, h2⟩; refine ⟨h1, fun m => ?_⟩; funext j; simp only [tsV, lift, mark]; split
     · exact h2 _
     · rfl
   unfold uOwn at h; rcases List.mem_append.1 h with h | h
-  · obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ (own_keeps g o e0 h0)
+  · obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ _ (own_keeps g o e0 h0)
   · obtain ⟨x, _, h⟩ := List.mem_flatMap.1 h
-    obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ (own_keeps g x e0 h0)
+    obtain ⟨e0, h0, rfl⟩ := List.mem_map.1 h; exact lk _ _ _ (own_keeps g x e0 h0)
 
 /-- a type row on the type view IS the TRow effect (`TRow.f`) -/
 theorem tsV_uTr (t : TRow) (m : M CV) : tsV ((uTr t).g m) = t.f (tsV m) := by

@@ -704,6 +704,7 @@ CR/PTStatic
 CR/Partner
 CR/PartyMatch
 CR/PassIndep
+CR/PassRel
 CR/PassSim
 CR/Pawprint
 CR/PayCosts
@@ -793,6 +794,7 @@ CR/ShuffleDfc
 CR/SkipStep
 CR/SnowCost
 CR/SnowPool
+CR/SortFilter
 CR/Soulbond
 CR/SoulshiftLoop
 CR/Sourceless
@@ -877,6 +879,7 @@ CR/TypeLoss
 CR/TypeSetParse
 CR/TypedGame
 CR/UNow
+CR/UNowRd
 CR/UmbraRegen
 CR/Undaunted
 CR/Undef
