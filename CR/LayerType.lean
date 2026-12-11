@@ -184,11 +184,19 @@ def depT (ids : List Nat) (rs : List TRow) (m : TM) (e o : CEff TM) : Bool :=
 /-- 613.3: the effect comes from a characteristic-defining ability -/
 def cdaT (rs : List TRow) (e : CEff TM) : Bool := rs.any (fun r => r.ts == e.ts && r.cda)
 
-/-- the pass starts from every object's pre-store layer-4 value (o itself for its own id) -/
+/-- 613.2 + 707.2: the layer-4 start reads the printed-type keys (token-defining types tyP, card name) of the
+object's COPIABLE layer-1 value (l1k: copy effects and face-down applied, no layer-4/7 results); everything
+else (id, counters, crewed/reconfigure status) from its own record -/
+def keyT (g : Game) (x : GO) : GO := { x with p := { x.p with tyP := (l1k g x).tyP, name := (l1k g x).name } }
+
+theorem keyT_plain (g : Game) (x : GO) (h : l1Hit g x.p.id = false) : keyT g x = x := by
+  unfold keyT; rw [l1k_plain g x h]; rfl
+
+/-- the pass starts from every object's pre-store layer-4 value (o itself for its own id), from layer 1 -/
 def baseM (base : Nat → TyV) (g : Game) (o : GO) : TM := fun i =>
-  if i == o.p.id then ⟨tyOld base g o, o.zone == .battlefield, false⟩ else
+  if i == o.p.id then ⟨tyOld base g (keyT g o), o.zone == .battlefield, false⟩ else
   match g.objs.find? (·.p.id == i) with
-  | some x => ⟨tyOld base g x, x.zone == .battlefield, false⟩
+  | some x => ⟨tyOld base g (keyT g x), x.zone == .battlefield, false⟩
   | none => ⟨⟨0, false, []⟩, false, false⟩
 
 /-- the general pass (LayerPass.charPass) with real CDA-first and real dependency over the store -/
@@ -211,11 +219,15 @@ theorem charPass_nil {χ : Type} (dep : χ → CEff χ → CEff χ → Bool) (is
 theorem tyG_eq (base) (g : Game) (o : GO) : tyG base g o = (passT base g o o.p.id).ty := rfl
 
 /-- BRIDGE: with no layer-4 rows in the store, tyG is the old reader -/
-theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = []) : tyG base g o = tyOld base g o := by
+theorem tyG_old (base) (g : Game) (o : GO) (h : rowsT g = []) : tyG base g o = tyOld base g (keyT g o) := by
   simp [tyG, passT, h, charPass_nil, baseM]
 
-theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) (hr : rowsT g = []) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
-  rw [tyG_old base g o hr, tyOld_default base g o h hx]
+/-- BRIDGE: no layer-4 rows and o is not a copy / not face down: the old reader -/
+theorem tyG_old_plain (base) (g : Game) (o : GO) (h : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyOld base g o := by
+  rw [tyG_old base g o h, keyT_plain g o hl]
+
+theorem tyG_default (base) (g : Game) (o : GO) (h : g.teffAP = []) (hx : g.ext 20 = []) (hr : rowsT g = []) (hl : l1Hit g o.p.id = false) : tyG base g o = tyD base (g.teffs.map teOf) g o := by
+  rw [tyG_old_plain base g o hr hl, tyOld_default base g o h hx]
 
 theorem tyOld_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (x : GO) :
     tyOld base (lay typeOf ty pt g) (layo typeOf ty pt g x) = tyOld base g x := rfl
@@ -229,17 +241,31 @@ theorem layo_zone (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) (x : 
 theorem lay_objs (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) : (lay typeOf ty pt g).objs = g.objs.map (layo typeOf ty pt g) := by
   simp [lay, setPT, setTY, layo, List.map_map]
 
+theorem erG_lay (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) : erG (lay typeOf ty pt g) = erG g := by
+  simp only [erG, lay, setPT, setTY, List.map_map]
+  all_goals first | rfl | (congr 1; apply List.map_congr_left; intro o _; simp [upd, updT, SubtypeType.clean, erP, Function.comp_def])
+
+/-- layer 1 (copiable values) does not read what layers 4 and 7 write -/
+theorem l1k_lay (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) (x : GO) :
+    l1k (lay typeOf ty pt g) (layo typeOf ty pt g x) = l1k g x := by
+  unfold l1k; rw [erG_lay]; congr 1
+  all_goals simp [erP, layo, upd, updT, SubtypeType.clean]
+
+theorem tyOld_keyT_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (x : GO) :
+    tyOld base (lay typeOf ty pt g) (keyT (lay typeOf ty pt g) (layo typeOf ty pt g x)) = tyOld base g (keyT g x) := by
+  unfold keyT; rw [l1k_lay]; rfl
+
 theorem baseM_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) :
     baseM base (lay typeOf ty pt g) (layo typeOf ty pt g o) = baseM base g o := by
   funext i; unfold baseM
-  rw [layo_id, tyOld_lay, layo_zone, lay_objs, List.find?_map]
+  rw [layo_id, tyOld_keyT_lay, layo_zone, lay_objs, List.find?_map]
   have hp : ((fun y : GO => y.p.id == i) ∘ layo typeOf ty pt g) = (fun y : GO => y.p.id == i) := by
     funext y; simp [layo_id]
   rw [hp]; split
   · rfl
   · cases g.objs.find? (fun y => y.p.id == i) with
     | none => rfl
-    | some x => simp only [Option.map_some]; rw [tyOld_lay, layo_zone]
+    | some x => simp only [Option.map_some]; rw [tyOld_keyT_lay, layo_zone]
 
 /-- recomputing layers 4+7 with ANY layer-4 rule never changes what tyG reads -/
 theorem tyG_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) (o : GO) :
@@ -252,6 +278,15 @@ theorem tyG_lay (typeOf ty) (base) (pt : Game → GO → Nat × Int) (g : Game) 
 theorem tyG_stable (typeOf) (base) (pt : Game → GO → Nat × Int) : TyStable typeOf (tyG base) pt :=
   fun g o => tyG_lay typeOf (tyG base) base pt g o
 /-- an effect that makes object i gain/become types from now on (611.2 lasting effect) -/
+theorem keyT_id (g : Game) (x : GO) : (keyT g x).p.id = x.p.id := rfl
+theorem l1_teffs (g : Game) (t) (s : Perm) : l1 { g with teffs := t } s = l1 g s := by
+  unfold l1 l1Hit cpNow; rw [lsAllK_congr g { g with teffs := t } rfl rfl rfl rfl rfl]; rfl
+theorem impE_keyT_nil (base) (g : Game) (o : GO) (h : impE base g o = []) : impE base g (keyT g o) = [] := by
+  revert h; unfold impE impPaid; simp only [keyT]; split <;> simp_all
+
+theorem keyT_teffs (g : Game) (t) (x : GO) : keyT { g with teffs := t } x = keyT g x := by
+  unfold keyT l1k; rw [show erG { g with teffs := t } = { erG g with teffs := t } from rfl, l1_teffs]
+
 def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) (g : Game) : Game := { g with teffs := g.teffs ++ [t] }
 
 theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
@@ -260,13 +295,13 @@ theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
 theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Nat) (e : Bool) (hr : rowsT g = []) :
     tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c ||| ((tyG base g o).ctype &&& isMask), cr, sb⟩ := by
   have ea : apTE (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = apTE g := rfl
-  have ei : impE base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = impE base g o := rfl
-  rw [tyG_old base (addTE _ g) o hr, tyG_old base g o hr]; simp only [tyOld, ea, ei]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT]
+  have ei : ∀ x, impE base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) x = impE base g x := fun _ => rfl
+  rw [tyG_old base (addTE _ g) o hr, tyG_old base g o hr, show keyT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = keyT g o from keyT_teffs g _ o]; simp only [tyOld, ea, ei, keyT_id]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 /-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
 Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
 theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) (hr : rowsT g = []) :
     (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o).cre = true := by
-  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o hr]; simp only [tyOld, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT]
+  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o hr, keyT_teffs]; simp only [tyOld, keyT_id, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 end CR.Gm

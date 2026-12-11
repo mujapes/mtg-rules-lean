@@ -71,10 +71,25 @@ def dsP (g : Game) : List DEff :=
 /-- every resolved P/T effect alive in the game -/
 def dsAll (g : Game) : List DEff := dsP g ++ dsOf g
 
+theorem erG_setPT (q) (g : Game) : erG (Gm.setPT q g) = erG g := by
+  simp only [erG, Gm.setPT, List.map_map]; rfl
+
+/-- layer 1 (the copiable P/T base, 707.2) does not read the P/T layer 7 writes -/
+theorem ptB_setPT (base) (q) (g : Game) : ptB base (Gm.setPT q g) = ptB base g := by
+  have hl : ∀ o, l1k (Gm.setPT q g) (Gm.upd q g o) = l1k g o := by
+    intro o; unfold l1k; rw [erG_setPT]; rfl
+  funext i; unfold ptB
+  have hf : (Gm.setPT q g).objs.find? (·.p.id == i) = (g.objs.find? (·.p.id == i)).map (Gm.upd q g) := by
+    simp only [Gm.setPT, List.find?_map]; rfl
+  rw [hf]; cases g.objs.find? (·.p.id == i) with
+  | none => rfl
+  | some o => simp only [Option.map_some, hl]
+
 /-- THE P/T RULE: layers 7a-7d with dependency (613.8) over static abilities `sab` and the live
-effects of the current game -/
+effects of the current game, from layer 1: each object's base P/T is the one its copiable values carry
+(ptB: printed P/T of the object it is a copy of, or the face-down profile / a copy exception's set value) -/
 def ptStore (base : Nat → Int × Int) (sab : Nat → List Sab) : Game → GO → Nat × Int :=
-  fun g o => ptD base sab (dsAll g) g o
+  fun g o => ptD (ptB base g) sab (dsAll g) g o
 
 theorem lsOnBf_setPT (q) (g : Game) : lsOnBf (Gm.setPT q g) = lsOnBf g := by
   funext i; simp only [lsOnBf, Gm.setPT, List.any_map]; rfl
@@ -84,7 +99,7 @@ theorem dsAll_setPT (q) (g : Game) : dsAll (Gm.setPT q g) = dsAll g := by
 
 theorem ptStore_dep (base sab) (q) (g : Game) (o : GO) :
     ptStore base sab (Gm.setPT q g) (Gm.upd q g o) = ptStore base sab g o := by
-  unfold ptStore; rw [dsAll_setPT]; exact ptD_dep base sab (dsAll g) q g o
+  unfold ptStore; rw [dsAll_setPT, ptB_setPT]; exact ptD_dep (ptB base g) sab (dsAll g) q g o
 
 /-- THEOREM (611.3a/613.1): recomputing with the store twice = once, for every family of static
 abilities and every store: the rule is a legal window P/T rule -/

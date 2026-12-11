@@ -93,6 +93,8 @@ structure Perm where
   kwp : List (Nat × Nat) := []  -- 702.1c, GAPS 137: parameterised keyword instances (keyword bit, parameter: landwalk type, protection quality, ward cost, ...), copiable like kw
   ctrs : List Nat := []     -- 122.1 counters of kinds with no field of their own, one entry per counter (kind code CK.*): 122.1c shield, 122.1d stun, 122.1h finality, ...
   sup : Nat := 0             -- 205.4a supertypes other than legendary/world (Sup.* bits: basic, snow, ongoing); R20
+  pk : Option Nat := none    -- 707.2/613.2 (copiable printed values): the object whose printed P/T this record's copiable values carry (a copy effect writes the source's key); none = its own id
+  cpt : Option (Int × Int) := none   -- 707.2/613.2b/708.2a: a P/T SET as a copiable value (face-down profile, a copy exception "except it is N/N", 707.9b); wins over pk
 deriving DecidableEq, Repr
 
 /-- 122.1d stun counter (kind code in Perm.ctrs) -/
