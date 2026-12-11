@@ -13,7 +13,7 @@ open CR CR.SB CR.GameValid CR.GameValidStack CR.Gm CR.KwEntHook
 
 /-- the hub step: rows [t] of ext 20 become [new id] when the spell t resolves to the battlefield -/
 theorem rk_mem (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
     [Int.ofNat g.fresh] ∈ (moveStackObj g t .battlefield).ext 20 := by
   simp only [moveStackObj, hf, ↓reduceIte, rkX, List.mem_map]; exact ⟨_, hp, by simp⟩
 
@@ -25,7 +25,7 @@ theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t 
 
 /-- THEOREM (702.176a on the loop): impending paid at cast (row [t]) => the permanent the loop creates is impPaid -/
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧
       x.p = newP g o ∧ impPaid (moveStackObj g t .battlefield) x = true := by
   obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
@@ -36,18 +36,18 @@ theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
 
 /-- THEOREM: ... and so, with a time counter and no other type effect on it, not a creature (printed types kept) -/
 theorem imp_paid_noncreature (base) (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
       ∀ y : GO, y.p.id = x.p.id → 0 < timeN y →
         (∀ e ∈ apTE (moveStackObj g t .battlefield) ++ (moveStackObj g t .battlefield).teffs, e.1 ≠ y.p.id) →
         tyG base (moveStackObj g t .battlefield) y = { start base y with cre := false } := by
   obtain ⟨x, hx, hz, _, hxp, hp2⟩ := imp_paid_follows g t o hf hp
-  refine ⟨x, hx, hz, hxp, fun y hy ht hn => imp_loop_noncreature base _ y ?_ ht hn⟩
+  refine ⟨x, hx, hz, hxp, fun y hy ht hn => imp_loop_noncreature base _ y ?_ ht hn hR⟩
   simpa [impPaid, hy] using hp2
 
 /-- THEOREM: the last time counter removed => layer 4 is the old one (a creature again if printed so) -/
-theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) :
+theorem imp_paid_creature_again (base) (g' : Game) (y : GO) (h0 : timeN y = 0) (hR : rowsT g' = []) :
     tyG base g' y = tyD base ((apTE g' ++ g'.teffs).map teOf) g' y :=
-  imp_loop_creature_again base g' y h0
+  imp_loop_creature_again base g' y h0 hR
 
 end CR.KwImpPaidLoop

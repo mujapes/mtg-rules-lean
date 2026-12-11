@@ -43,8 +43,8 @@ theorem imp_trig_endstep (abil : GO → List GPat) (p : TurnPos) (s : WG) (o : G
 
 /-- THEOREM: N end steps of the trigger (N runs of the time-counter removal) take an impending
 permanent entered with N counters back to the loop's printed layer 4 -/
-theorem imp_after_n_endsteps (base) (g : Game) (o : GO) (n : Nat) (hn : timeN o = n) :
+theorem imp_after_n_endsteps (base) (g : Game) (o : GO) (n : Nat) (hn : timeN o = n) (hR : rowsT g = []) :
     tyG base g (subK n o.p.id o) = tyD base ((apTE g ++ g.teffs).map teOf) g (subK n o.p.id o) :=
-  imp_loop_creature_again base g _ (by rw [(subK_n o.p.id n o rfl).1, hn, Nat.sub_self])
+  imp_loop_creature_again base g _ (by rw [(subK_n o.p.id n o rfl).1, hn, Nat.sub_self]) hR
 
 end CR.Gm
