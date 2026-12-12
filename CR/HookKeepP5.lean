@@ -27,8 +27,8 @@ theorem drawC_hk (X : RCtx) (hX : DrawHK X) (ap : Nat) (g : Game) : HK g (drawC 
 
 theorem skipX_hk (R : Rules) (s : FC) (X : RCtx) (hX : DrawHK X) : DrawHK (skipX R s X) := by
   unfold skipX; split
-  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact ReplKeep.drawWith_all HKD _ hX (fun ap => ReplKeep.replT_HKD _ trivial)
+  · refine ⟨?_, hX.2⟩; intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact ⟨ReplKeep.drawWith_all HKD _ hX.1 (fun ap => ReplKeep.replT_HKD _ trivial), hX.2⟩
 
 theorem wbG_hk (tr : List (Nat × Nat × Nat)) (g : Game) : HK g (wbG tr g) :=
   ⟨(wbG_hooks tr g).1, (wbG_hooks tr g).2.1, by

@@ -326,7 +326,7 @@ theorem skip_row (g : Game) (pl : Nat) (st : Step) (ha : ∃ r ∈ rows g, r.app
       obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hl
       rw [hn']; simp only [replaceF, hc]
       rw [hn _ (show _ ∈ cands _ _ by rw [hc]; exact getD_mem c cs _)]; rfl
-  unfold skipNow; rw [h]; rfl
+  unfold skipNow; rw [Option.isNone_iff_eq_none.mp h]; rfl
 
 end CR.ReplRules
 
