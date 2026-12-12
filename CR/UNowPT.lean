@@ -247,9 +247,11 @@ def uAll (tb : Nat → TyV) (base : Nat → Int × Int) (ptab : Nat → List PAb
   uPT (objIds g) (pRows ptab g) (pBase base g (uNow tb g o))
 
 /-- THE P/T READER of the loop: the P/T projection of the one pass, on the game with stored P/T erased (the
-records are layer 7's own output) -/
+records are layer 7's own output). R13 (208.3, 301.7): an object that is not a creature after layer 4 of the same
+pass has no power or toughness (0, 0), even with a printed P/T (a Vehicle) -/
 def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → Nat × Int := fun g o =>
-  let v := (uAll g.tbase base ptab (erase g) (eraseO o) o.p.id).2.pt; (v.1.toNat, v.2)
+  let w := uAll g.tbase base ptab (erase g) (eraseO o) o.p.id
+  if w.1.ty.cre then (w.2.pt.1.toNat, w.2.pt.2) else (0, 0)
 
 theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
     ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
@@ -575,13 +577,22 @@ theorem uNow_erase (tb : Nat → TyV) (g : Game) (o : GO) : uNow tb (erase g) (e
   unfold uNow; rw [objIds_erase, uBase_erase, uOwn_erase, uRows_erase]
 
 /-- THEOREM (one pass, every reader, no hypothesis): the P/T the loop writes is the P/T projection of the SAME pass
-whose other projections are the controller, text, types, colour, keywords and ability instances the loop reads -/
-theorem ptA_onePass (base ptab) (g : Game) (o : GO) :
+whose other projections are the controller, text, types, colour, keywords and ability instances the loop reads
+(a creature after layer 4 of that pass; otherwise none, 208.3) -/
+theorem ptA_onePass (base ptab) (g : Game) (o : GO)
+    (hc : ((uPT (objIds g) (pRows ptab (erase g)) (pBase base (erase g) (uNow g.tbase g o))) o.p.id).1.ty.cre = true) :
     ptA base ptab g o = (((uPT (objIds g) (pRows ptab (erase g))
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.1.toNat,
       ((uPT (objIds g) (pRows ptab (erase g))
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.2) := by
-  unfold ptA uAll; rw [uNow_erase, objIds_erase]
+  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp only [hc, if_true]
+
+/-- THEOREM (208.3, 301.7a on the loop's P/T reader): an object that the one pass does not make a creature has no
+power or toughness, whatever is printed on it -/
+theorem ptA_noncreature (base ptab) (g : Game) (o : GO)
+    (hc : ((uPT (objIds g) (pRows ptab (erase g)) (pBase base (erase g) (uNow g.tbase g o))) o.p.id).1.ty.cre = false) :
+    ptA base ptab g o = (0, 0) := by
+  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp only [hc]; rfl
 
 
 /-- THEOREM (613.6 on the pass): a part of a multi-sublayer ability that reads the lock applies, in its sublayer,
