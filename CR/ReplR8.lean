@@ -256,7 +256,7 @@ theorem primsK_plain (src : Nat) (q : Prim) (g : Game) (hw : witherish (srcOf g 
 
 /-- THEOREM (core item 5, 702.2b deathtouch / 702.80 wither / 702.90 infect on card effects): an effect's damage
 runs primD with its source's characteristics, so DmgLoop.hitR_deathtouch (the creature is marked), hurtR_wither
-(-1/-1 counters instead of damage) and rd_infect_player apply to card effects as to combat damage -/
+(minus-one counters instead of damage) and rd_infect_player apply to card effects as to combat damage -/
 theorem effect_run (src : Nat) (ps : List Prim) (g : Game) :
     (EffI.primsK src ps).run g = ps.foldl (primD (srcOf g src) src) g := rfl
 

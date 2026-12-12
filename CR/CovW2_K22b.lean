@@ -47,12 +47,13 @@ stack empty and the cost paid it is taken; on another player's turn or with a no
 theorem plot_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 1) :
     (pl = s.cc.c.ps.holder → pl = s.pos.active → s.cc.c.ps.s.stack = [] → (payS s.cc.c pl oa.2.1).isSome = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (pl ≠ s.pos.active → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (s.cc.c.ps.s.stack ≠ [] → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
-  refine ⟨fun hh ha he hp => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp,
+  refine ⟨fun hh ha he hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp hmv,
     fun ha => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, ha]),
     fun he => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf ?_⟩
   have : s.cc.c.ps.s.stack.isEmpty = false := by cases h : s.cc.c.ps.s.stack <;> simp_all
