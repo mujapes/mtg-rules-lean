@@ -160,8 +160,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: core
-      - uses: actions/download-artifact@v4
-        with:
       - name: slowcheck (heartbeat profiler, threshold 8M, allow-list gate/slowcheck.allow)
         shell: bash
         run: |
