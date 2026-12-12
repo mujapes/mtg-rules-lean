@@ -75,4 +75,11 @@ theorem dkG_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b))
   | .create _ n => htk n
   | .skip _ _ => hi
   | .act _ _ => ha _ _
+theorem drawWith_all (P : EffI → Prop) (d : Game → Nat → Option EffI) (hd : ∀ g ap e, d g ap = some e → P e)
+    (hr : ∀ ap, P (replT (.draw ap))) : ∀ g ap e, drawWith d g ap = some e → P e := by
+  intro g ap e h
+  rcases drawWith_cases d g ap e h with h | h
+  · exact hd g ap e h
+  · rw [h]; exact hr ap
+
 end CR.ReplKeep

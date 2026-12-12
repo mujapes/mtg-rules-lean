@@ -9,7 +9,7 @@ table IS `replT` of the card data's effect (`effLoop_replT`, by definition), so 
 `Canon.crun`.
 -/
 namespace CR.ReplRules
-open CR CR.Gm CR.GameValid CR.GameValidAll CR.ReplOne CR.ReplGame
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplOne CR.ReplGame
 
 /-- THEOREM (reachability): the loop resolves every stack entry with the one replacement step around the
 card data's effect -/
@@ -253,5 +253,38 @@ theorem indestr_no_event (g : Game) (t : Nat) (o : GO) (h : findBf g t = some o)
     (replT (.destroy t rz)).run g = (EffI.destroy t rz).run g := by
   show (evT _ _ _).run g = _
   rw [evT_run, h]; simp only [Option.bind_some]; rw [if_pos hi]
+
+/-! ## the draw step's draw and combat damage (outside the effect table) -/
+
+/-- THEOREM (504.1 / 614.11 on the loop): the draw step's draw goes through the game's rows (drawWith), except
+the 103.8a skipped first draw of a two-player game -/
+theorem loop_draw (R : Rules) (s : FC) (X : RCtx) (h : ¬(s.turnNo = 1 ∧ R.table.n = 2)) :
+    (skipX R s X).drawR = drawWith X.drawR := by
+  unfold skipX; rw [if_neg h]
+
+/-- THEOREM (510.2 / 615 on the loop): combat damage is replaced through the card data's rows for that source
+AND the game's stateless rows (prevention of all, redirection, amount changes, can't happen) -/
+theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) :
+    (skipX R s X).reps = fun g sp => withRows (X.reps g sp) g sp := by
+  unfold skipX; split <;> rfl
+
+theorem foldl_max_ge : ∀ (xs : List (Rep Prim)) (m : Nat),
+    m ≤ xs.foldl (fun m r => max m (r.tag + 1)) m ∧ ∀ x ∈ xs, x.tag < xs.foldl (fun m r => max m (r.tag + 1)) m
+  | [], m => ⟨Nat.le_refl _, by simp⟩
+  | y :: ys, m => by
+    have ih := foldl_max_ge ys (max m (y.tag + 1))
+    refine ⟨Nat.le_trans (Nat.le_max_left _ _) ih.1, ?_⟩
+    intro x hx; simp only [List.mem_cons] at hx; rcases hx with rfl | hx
+    · exact Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_right _ _)) ih.1
+    · exact ih.2 x hx
+
+/-- THEOREM (614.5 in combat): the game's rows never share a tag with a card-data row, so "once per event"
+stays per row -/
+theorem withRows_tags (xs : List (Rep Prim)) (g : Game) (sp : SB.Perm) :
+    ∀ x ∈ xs, ∀ r ∈ (stateless g).map (unP (offOf xs) sp.id), x.tag ≠ r.tag := by
+  intro x hx r hr
+  obtain ⟨r', _, rfl⟩ := List.mem_map.mp hr
+  have := (foldl_max_ge xs 0).2 x hx
+  unfold unP offOf; simp only; omega
 
 end CR.ReplRules

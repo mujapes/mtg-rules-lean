@@ -437,4 +437,50 @@ def replT : EffI → EffI
   | .look r k => .look r (fun i => replT (k i))
   | e => e
 
+/-- 504.1 / 614.11 (core item 2): the draw step's draw. Card data "instead of drawing" (RCtx.drawR) as before;
+otherwise, when a row of the game applies to the draw, it is the effect draw through the one step (replT);
+otherwise none (the draw step's own draw, GameValidStackP7.drawC) -/
+def drawWith (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) : Option EffI :=
+  match d g ap with
+  | some e => some e
+  | none => if (rows g).any (·.applies (.draw ap)) then some (replT (.draw ap)) else none
+
+/-- with no card-data replacement and no applicable row, the draw step draws as before -/
+theorem drawWith_none (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) (hd : d g ap = none)
+    (h : ∀ r ∈ rows g, r.applies (.draw ap) = false) : drawWith d g ap = none := by
+  unfold drawWith; rw [hd]; simp only
+  rw [if_neg]; simp only [List.any_eq_true, not_exists, not_and]; intro r hr; simp [h r hr]
+
+/-- what drawWith hands the loop is the card data's or the one step's draw -/
+theorem drawWith_cases (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) (e : EffI) (h : drawWith d g ap = some e) :
+    d g ap = some e ∨ e = replT (.draw ap) := by
+  unfold drawWith at h; split at h
+  · rename_i e' he; exact .inl (he.trans h)
+  · split at h
+    · exact .inr (Option.some.inj h).symm
+    · cases h
+
+/-! ## combat damage (510.2) through the game's rows -/
+
+/-- a row of the one list seen as a replacement of a damage primitive from source `src` (tag shifted by `off`) -/
+def unP (off src : Nat) (r : Rep REv) : Rep Prim where
+  tag := off + r.tag
+  tier := r.tier
+  applies := fun q => r.applies (.prim src q)
+  rewrite := fun q => match r.rewrite (.prim src q) with
+    | none => none
+    | some (.prim _ q') => some q'
+    | some _ => some q
+
+/-- the stored rows without state (no amount to use up, not one-shot): they need no write-back -/
+def stateless (g : Game) : List (Rep REv) :=
+  (g.ext rTag).zipIdx.filterMap fun p => (parse p.1).bind fun r => if r.act = 1 ∨ r.once = true then none else some (rowRep g (3 * p.2) r)
+
+/-- first tag above every card-data row: the game's rows never share a tag with them (614.5 stays per row) -/
+def offOf (xs : List (Rep Prim)) : Nat := xs.foldl (fun m r => max m (r.tag + 1)) 0
+
+/-- the loop's combat replacement list: the card data's rows for this source, then the game's stateless rows -/
+def withRows (xs : List (Rep Prim)) (g : Game) (sp : SB.Perm) : List (Rep Prim) :=
+  xs ++ (stateless g).map (unP (offOf xs) sp.id)
+
 end CR.ReplGame

@@ -360,7 +360,7 @@ def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.
 draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   -- R34 (GAPS 341): the day/night as the next step begins (the value fcstep stores in FC.dn when it is the untap step)
-  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn }
+  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn, drawR := ReplGame.drawWith X.drawR, reps := fun g sp => ReplGame.withRows (X.reps g sp) g sp }   -- core item 2: the draw step's draw and combat damage through the game's replacement rows
   if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
