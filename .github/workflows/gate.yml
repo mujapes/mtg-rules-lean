@@ -165,7 +165,7 @@ jobs:
         run: |
           set +e -u
           find CR -name '*.olean' -exec touch {} +
-          mods=$(sed 's#CR/##' gate/modules.txt | awk -v i=${{ matrix.shard }} '(NR-1)%8==i')
+          mods=$(sed 's#CR/##' gate/modules.txt | sed -n "$(( ${{ matrix.shard }} + 1 ))~8p")
           OUT=$PWD/slow-out bash gate/slowcheck.sh $mods | tee slow.txt
           tail -1 slow.txt >> "$GITHUB_STEP_SUMMARY"
           grep -q " 0 failing$" slow.txt
