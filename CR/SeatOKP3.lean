@@ -1,6 +1,7 @@
 import CR.GameLeaveAll
 import CR.SeatOKP1
 import CR.SeatOKP2
+import CR.ReplSeat
 set_option linter.deprecated false
 -- part 3 of CR.SeatOK (lines 575-851 of the pre-split file; kernel/notes/module-splits.md)
 
@@ -130,7 +131,8 @@ theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Di
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
   refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
   show (effLoop s R k).seatOK n
-  unfold effLoop; split
+  refine ReplKeep.replT_seat n _ ?_
+  unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2 _ _ _ _ ?_
   simp only [effChosen]

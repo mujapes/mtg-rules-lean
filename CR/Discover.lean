@@ -22,13 +22,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.Choice
 /-! ## the loop context -/
 
 theorem rulesC_eff (s : FC) (R : Rules) (k : Nat × Nat) (hk : isCasc k = false) :
-    (rulesC s R).eff k = R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs) := by
-  simp [rulesC, effLoop, hk]
+    (rulesC s R).eff k = ReplGame.replT (R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs)) := by
+  simp [rulesC, effLoop, effLoop0, hk]
 
 /-- 702.85a: a cascade key resolves as the engine's cascade (Dig.cascLoop) -/
 theorem rulesC_casc (s : FC) (R : Rules) (k : Nat × Nat) (hk : isCasc k = true) :
-    (rulesC s R).eff k = Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1 := by
-  simp [rulesC, effLoop, hk]
+    (rulesC s R).eff k = ReplGame.replT (Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1) := by
+  simp [rulesC, effLoop, effLoop0, hk]
 
 /-- THEOREM (701.55d, 101.4): a card whose effect is a villainous choice (effCtx) resolves in the
 loop as villainous choice from the REAL active player of the loop state over the real seats; when
@@ -37,9 +37,9 @@ theorem villain_loop_active (s : FC) (R : Rules) (y : Nat × Nat) (faces : Nat �
     (f : Game → Nat → Bool) (o : Nat → Nat → EffI)
     (hR : R.effCtx = fun ap np k e => if k = y then villainous np ap faces kc f o else e) (hy : isCasc y = false)
     (ha : s.pos.active < R.table.n) (hf : faces s.pos.active = true) :
-    (rulesC s R).eff y = villainous R.table.n s.pos.active faces kc f o ∧
+    (rulesC s R).eff y = ReplGame.replT (villainous R.table.n s.pos.active faces kc f o) ∧
       ((apOrder R.table.n s.pos.active).filter faces).head? = some s.pos.active := by
-  refine ⟨by rw [rulesC_eff _ _ _ hy, hR]; exact if_pos rfl, ?_⟩
+  refine ⟨by rw [rulesC_eff _ _ _ hy, hR]; exact congrArg _ (if_pos rfl), ?_⟩
   have hn : 0 < R.table.n := by omega
   have e : apOrder R.table.n s.pos.active =
       s.pos.active :: (List.range' 1 (R.table.n - 1)).map (fun i => (s.pos.active + i) % R.table.n) := by
