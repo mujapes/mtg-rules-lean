@@ -16,11 +16,11 @@ syntax "hkg" : tactic
 macro_rules | `(tactic| hkg) => `(tactic| first | exact HK.refl _ | exact XE.hk ⟨rfl, rfl, rfl⟩ | (split <;> hkg))
 
 /-- card-data condition on the draw replacement: every effect it yields keeps the hooks -/
-def DrawHK (X : RCtx) : Prop := ∀ g ap e, X.drawR g ap = some e → HKD e
+def DrawHK (X : RCtx) : Prop := (∀ g ap e, X.drawR g ap = some e → HKD e) ∧ (∀ g s e, X.skThen g s = some e → HKD e)   -- R10: and the skip-then-act actions
 
 theorem drawC_hk (X : RCtx) (hX : DrawHK X) (ap : Nat) (g : Game) : HK g (drawC X ap g) := by
   unfold drawC; split
-  · rename_i e he; exact run_hk e g (hX g ap e he)
+  · rename_i e he; exact run_hk e g (hX.1 g ap e he)
   · unfold drawG; split
     · exact XE.hk ⟨rfl, rfl, rfl⟩
     · unfold drawEvG; hkg

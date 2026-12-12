@@ -90,6 +90,25 @@ def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
     ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs.ps.s).g
       (pnext R attacked fs).active (pnext R attacked fs).step
 
+/-- R10 (614.10b): the first thing of a step that is taken: the skip marks end (clrSk) and the action of a
+skip-then-act effect whose skip happened (pending row [-1, src] of the marks) is taken (card data X.skThen);
+several pending: the first (OWN CALL) -/
+def thenG (X : RCtx) (g : Game) : Game :=
+  match (g.ext ReplGame.skTag).find? (fun r => r.head? == some (-1)) with
+  | none => ReplGame.clrSk g
+  | some r => match X.skThen (ReplGame.clrSk g) (r.getD 1 0).toNat with
+    | some e => e.run (ReplGame.clrSk g)
+    | none => ReplGame.clrSk g
+
+/-- R10: a property of the cleared game and of every skip-then-act action's run on it holds after thenG -/
+theorem thenG_ind (P : Game → Prop) (X : RCtx) (g : Game) (h0 : P (ReplGame.clrSk g))
+    (h1 : ∀ s e, X.skThen (ReplGame.clrSk g) s = some e → P (e.run (ReplGame.clrSk g))) : P (thenG X g) := by
+  unfold thenG; split
+  · exact h0
+  · split
+    · rename_i e he; exact h1 _ e he
+    · exact h0
+
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   let p := pnext R attacked fs
   -- 500.9 (R26): the added steps still waiting stay recorded in the game
@@ -100,7 +119,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     { pos := p, again := false,
       ps := { s := { s0 with g := ReplGame.skipWb s0.g p.active p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
   else
-  let s := entW R X p { s0 with g := ReplGame.clrSk s0.g }   -- R9 (614.10): a step taken ends every skip mark
+  let s := entW R X p { s0 with g := thenG X s0.g }   -- R9 (614.10): a step taken ends every skip mark; R10 614.10b: then-actions first
   let act := p.step = .cleanup && cleanupActs s
   { pos := p, again := act,
     ps := { s := s, active := p.active, holder := p.active,

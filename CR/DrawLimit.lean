@@ -43,10 +43,11 @@ theorem unlimited_as_before (lim X) (g : Game) (pl : Nat) (hl : lim g pl = false
 
 /-- THEOREM: the restriction introduces no player (the loop's seat invariant still applies) -/
 theorem oneDraw_ok {n : Nat} (lim X) (h : RCtxOK n X) : RCtxOK n (oneDraw lim X) := by
+  refine ⟨?_, h.2⟩
   intro g ap e he
   simp only [oneDraw] at he
   split at he
   · cases he; trivial
-  · exact h g ap e he
+  · exact h.1 g ap e he
 
 end CR.DrawLimit

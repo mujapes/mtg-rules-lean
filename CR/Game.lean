@@ -2678,6 +2678,7 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 9, .move i fr .battlefield m => some (.move i fr .battlefield { m with ctl := r.x.toNat + 1 })   -- 616.1b / 110.2
     | 12, .move i fr .battlefield m => some (.move i fr .battlefield { m with cp := r.x.toNat + 1 })   -- R8 616.1c / 707.2: enters as a copy of x
     | 13, .move i fr .battlefield m => some (.move i fr .battlefield { m with back := true })   -- R8 616.1d: enters back face up
+    | 14, .skip _ _ => some (.act r.src.toNat 2)                          -- R10 614.10b: skip, then the source's action (ReplGame.thenG)
     | _, e => some e
 
 /-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
