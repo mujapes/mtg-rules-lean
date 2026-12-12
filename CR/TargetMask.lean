@@ -25,6 +25,7 @@ def primOk (ok okP : Nat → Bool) (p : Prim) : Bool := (primObj p).all ok && (p
 
 def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .prims src ps => .prims src (ps.filter (primOk ok okP))
+  | .primsK src ps => .primsK src (ps.filter (primOk ok okP))
   | .leave t z => if ok t then .leave t z else .prims t []
   | .token p => .token p
   | .tokenOf pk => .tokenOf pk
@@ -64,6 +65,7 @@ def primTg (p : Prim) : List Tgt := ((primObj p).map Tgt.obj).toList ++ ((primPl
 /-- the effect acts on t directly (for `bind`: for some value of "that card") -/
 def EffI.Acts : EffI → Tgt → Prop
   | .prims _ ps, t => t ∈ ps.flatMap primTg
+  | .primsK _ ps, t => t ∈ ps.flatMap primTg
   | .leave i _, t | .tap i _, t | .control i _, t | .desig i _ _, t | .destroy i _, t | .sacrifice i _, t | .animate i, t | .typeC i _ _ _ _ _ _ _, t | .joinAtk i _ _, t | .move i _, t | .attach _ i, t | .putOnto _ i, t => t = .obj i
   | .attachP _ q, t => t = .pl q
   | .draw _, _ | .bottom _ _, _ | .arrange _ _ _ _, _ | .token _, _ | .tokenOf _, _ | .emblem _, _ | .first _ _, _ | .delay _ _ _ _ _, _ | .book _ _, _ | .gen _ _ _ _, _ | .lose _, _ | .putOntoC _, _ | .fromOut _ _ _, _ => False
@@ -106,6 +108,10 @@ theorem primOk_tg (ok okP : Nat → Bool) (p : Prim) (h : primOk ok okP p = true
 theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok okP).Acts t →
     (match t with | .obj i => ok i | .pl q => okP q) = true
   | .prims src ps, t, h => by
+    simp only [EffI.mask, EffI.Acts, List.mem_flatMap, List.mem_filter] at h
+    obtain ⟨p, ⟨_, hp⟩, ht⟩ := h
+    exact primOk_tg ok okP p hp t ht
+  | .primsK src ps, t, h => by
     simp only [EffI.mask, EffI.Acts, List.mem_flatMap, List.mem_filter] at h
     obtain ⟨p, ⟨_, hp⟩, ht⟩ := h
     exact primOk_tg ok okP p hp t ht
@@ -187,6 +193,10 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
     simp only [EffI.mask, EffI.prims.injEq, true_and]
     exact List.filter_eq_self.mpr fun p _ => by
       simp only [primOk]; cases primObj p <;> cases primPl p <;> simp [hok]
+  | primsK src ps =>
+    simp only [EffI.mask, EffI.primsK.injEq, true_and]
+    exact List.filter_eq_self.mpr fun p _ => by
+      simp only [primOk]; cases primObj p <;> cases primPl p <;> simp [hok]
   | leave t z => simp [EffI.mask, hok]
   | token _ => rfl
   | tokenOf _ => rfl
@@ -227,6 +237,21 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
   | prims src ps =>
     intro h
     simp only [EffI.mask, EffI.prims.injEq, true_and]
+    apply List.filter_eq_self.mpr
+    intro p hp
+    have hn : ∀ t ∈ primTg p, t ∉ tgt := fun t ht =>
+      h t (by simp only [EffI.Acts]; exact List.mem_flatMap.mpr ⟨p, hp, ht⟩)
+    simp only [primOk, Bool.and_eq_true]
+    constructor
+    · cases ho : primObj p with
+      | none => rfl
+      | some i => have := hn (.obj i) (by simp [primTg, ho]); simp [tmask, this]
+    · cases hq : primPl p with
+      | none => rfl
+      | some q => have := hn (.pl q) (by simp [primTg, hq]); simp [tmask, this]
+  | primsK src ps =>
+    intro h
+    simp only [EffI.mask, EffI.primsK.injEq, true_and]
     apply List.filter_eq_self.mpr
     intro p hp
     have hn : ∀ t ∈ primTg p, t ∉ tgt := fun t ht =>

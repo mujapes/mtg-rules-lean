@@ -193,6 +193,11 @@ theorem discSelf_run (g : Game) (pl src : Nat) : discSelf g pl src = (EffI.first
   simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   unfold discSelf; congr 1; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
 
+/-- R8 core item 5: the keyword-aware damage of card effects keeps ids, zones, tokens, the id counter, outside,
+control effects and cast permissions -/
+theorem primsK_dk (src : Nat) (ps : List Prim) (g : Game) : DKeeps g ((EffI.primsK src ps).run g) :=
+  foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g
+
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
   | .primsK src ps, g, h => transfer g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h

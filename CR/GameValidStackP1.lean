@@ -235,6 +235,7 @@ theorem keeps_mvBf (g : Game) (t : Nat) : Keeps g (mvBf g t) :=
 
 theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .prims src ps, g, _ => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1
+  | .primsK src ps, g, _ => keeps_of_map _ _ (primsK_dk src ps g).ids
   | .leave t z, g, h => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_moveBf g t z h.2
   | .token p, g, _ => keeps_create g p
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split; exact keeps_create g _; exact fun o ho hz => ⟨o, ho, rfl, hz⟩

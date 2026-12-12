@@ -106,6 +106,7 @@ theorem bringOut_sub (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bring
 /-- 400.11c: an effect that does not explicitly bring cards in leaves outside the game alone -/
 theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).outside = g.outside
   | .prims src ps, g, _ => runPrims_out src ps g
+  | .primsK src ps, g, _ => (primsK_dk src ps g).outside
   | .leave t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveBf_out _ _ _
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
@@ -147,6 +148,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
 /-- 400.11c (no effect adds or alters a card outside the game; at most it takes cards out) -/
 theorem run_outside_sub : ∀ (e : EffI) (g : Game), (e.run g).outside.Sublist g.outside
   | .prims src ps, g => by rw [run_outside_eq (.prims src ps) g (fun h => h)]; exact .refl _
+  | .primsK src ps, g => by rw [run_outside_eq (.primsK src ps) g (fun h => h)]; exact .refl _
   | .leave t z, g => by rw [run_outside_eq (.leave t z) g (fun h => h)]; exact .refl _
   | .token p, g => by rw [run_outside_eq (.token p) g (fun h => h)]; exact .refl _
   | .tokenOf pk, g => by rw [run_outside_eq (.tokenOf pk) g (fun h => h)]; exact .refl _

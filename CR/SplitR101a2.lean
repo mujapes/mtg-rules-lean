@@ -8,41 +8,41 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- a spell leaving the stack to the battlefield enters under its controller, keeping its card types -/
 theorem enters_typed (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : g.entC o = none) :   -- W1c: no control-changing entry replacement (616.1b)
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.id = g.fresh ∧
       o'.p.ctrl = o.p.ctrl ∧ o'.p.ctype = o.p.ctype ∧ o'.p.pw = o.p.pw := by
   have hz : o.zone = .stack := by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, ?_, ?_, ?_⟩ <;>
-    simp [entS, entO, entCtl_none g o _ hc, zctl, hz, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+    simp [entS, entO, entCtl_none g o _, zctl, hz, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 /-- 302.2: a creature spell resolves onto the battlefield under its controller's control, a creature -/
 theorem creature_resolves (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.creature = true) (he : g.entC o = none) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.creature = true) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.ctrl = o.p.ctrl ∧
       o'.p.ctype.testBit SB.CT.creature = true := by
-  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf he; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
+  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
 
 /-- 303.2: an enchantment spell resolves onto the battlefield under its controller's control -/
 theorem enchantment_resolves (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.enchantment = true) (he : g.entC o = none) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.enchantment = true) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.ctrl = o.p.ctrl ∧
       o'.p.ctype.testBit SB.CT.enchantment = true := by
-  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf he; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
+  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
 
 /-- 306.2: a planeswalker spell resolves onto the battlefield under its controller's control -/
 theorem planeswalker_resolves (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.pw = true) (he : g.entC o = none) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.pw = true) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.ctrl = o.p.ctrl ∧ o'.p.pw = true := by
-  obtain ⟨o', h1, h2, -, h4, -, h6⟩ := enters_typed g t o hf he; exact ⟨o', h1, h2, h4, h6 ▸ hc⟩
+  obtain ⟨o', h1, h2, -, h4, -, h6⟩ := enters_typed g t o hf; exact ⟨o', h1, h2, h4, h6 ▸ hc⟩
 
 /-- 310.2: a battle spell resolves onto the battlefield under its controller's control -/
 theorem battle_resolves (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.battle = true) (he : g.entC o = none) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hc : o.p.ctype.testBit SB.CT.battle = true) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.ctrl = o.p.ctrl ∧
       o'.p.ctype.testBit SB.CT.battle = true := by
-  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf he; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
+  obtain ⟨o', h1, h2, -, h4, h5, -⟩ := enters_typed g t o hf; exact ⟨o', h1, h2, h4, h5 ▸ hc⟩
 
 /-- 307.2: resolving a sorcery follows its effect first, then puts it away; put into a graveyard
 it is in its owner's graveyard -/
