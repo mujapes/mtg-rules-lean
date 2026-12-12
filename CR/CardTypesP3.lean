@@ -160,7 +160,8 @@ theorem protector_first (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
 legal protector and is put into its owner's graveyard by the next SBA check -/
 theorem battle_no_protector_dies (V : SB.G) (o : SB.Perm) (hs : o.siege = true)
     (hn : SB.hasOpp V o.ctrl = false) (ha : V.atkB.contains o.id = false) : SB.dies V o = true := by   -- R12: and it is not being attacked (310.11)
-  simp [SB.dies, hs, hn, ha]
+  have ha2 : o.id ∉ V.atkB := by simpa using ha
+  simp [SB.dies, hs, hn, ha2]
 
 /-- THEOREM (310.9a/310.12a): only the battle's controller chooses its protector: a protector
 choice by anyone else changes nothing -/

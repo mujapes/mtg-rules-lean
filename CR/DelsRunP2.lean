@@ -54,7 +54,7 @@ theorem cmove_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => dr_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    dr_by tmoveT_dr R ctr cpy dest tgt legal (.attack ap _) s.c
+    dr_by tmoveT_dr R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap => dr_by window_dr R.abil _ _ _
   | fight dp asg => simp only [CMove.apply0]; split <;> dr_rfl
 

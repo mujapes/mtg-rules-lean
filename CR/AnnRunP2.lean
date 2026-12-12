@@ -21,7 +21,7 @@ theorem cmove_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => ar_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    ar_by tmoveT_ar R ctr cpy dest tgt legal (.attack ap _) s.c
+    ar_by tmoveT_ar R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap => ar_by window_ar R.abil _ _ _
   | fight dp asg => simp only [CMove.apply0]; split <;> ar_rfl
 

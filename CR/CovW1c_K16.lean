@@ -66,8 +66,8 @@ theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : 
   split
   · split
     · rfl
-    · rw [if_neg (by simp [hna])]; exact hpick
-  · rw [if_neg (by simp [hna])]; exact hpick
+    · rw [if_neg (by simpa using hna)]; exact hpick
+  · rw [if_neg (by simpa using hna)]; exact hpick
 
 /-- SCHEMA (310.12a, 704.5y): the protector of a Siege is an opponent of its controller, in the game -/
 theorem siege_opponent (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : SB.Perm)

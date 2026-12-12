@@ -110,7 +110,7 @@ theorem cmove_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
   | band _ _ => hkg
   | attackAt ap as =>
     simp only [CMove.apply0]
-    exact tmoveT_hk R hR ctr cpy dest tgt legal (.attack ap _) s.c
+    exact tmoveT_hk R hR ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show HK s.c.ps.s.g (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g }).g
     exact (drawC_hk X hX ap s.c.ps.s.g).trans (window_hk _ _ _ _)

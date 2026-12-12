@@ -378,7 +378,7 @@ theorem cmove_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => tr_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    tr_by tmoveT_tr R ctr cpy dest tgt legal (.attack ap _) s.c
+    tr_by tmoveT_tr R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show TR s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
     exact (window_tr _ _ _ _).after (drawC_tk X ap s.c.ps.s.g)

@@ -94,7 +94,7 @@ theorem cmove_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L) (m : CMove) (s : CC
   | band _ _ => er_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    er_by tmoveT_er R ctr cpy dest tgt L (.attack ap _) s.c
+    er_by tmoveT_er R ctr cpy dest tgt L (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap => er_by window_er R.abil _ _ _
   | fight dp asg => simp only [CMove.apply0]; split <;> er_rfl
 
