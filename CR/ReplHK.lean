@@ -7,9 +7,8 @@ open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.HookKeep CR.HookKeepP1
 theorem wbF_hk (ev : Game → Option REv) (g : Game) : HK g (wbF ev g) := by
   unfold wbF; split
   · exact HK.refl _
-  · unfold ReplGame.wbG; split
-    · exact HK.refl _
-    · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+  · unfold prevLog ReplGame.wbG; split <;> split
+    all_goals first | exact HK.refl _ | exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
 
 theorem idb_HKD : HKD (.book (fun g => g) id_book) := fun g => HK.refl g
 
@@ -24,7 +23,7 @@ theorem dkG_HKD (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z,
     (ht : ∀ n, HKD (tok n)) : ∀ e, HKD (dkG mk tok e) :=
   dkG_all HKD (fun _ _ ha hb => ⟨ha, hb⟩) idb_HKD (fun _ => fun g => HK.refl g) (fun _ _ => trivial)
     (fun _ _ => fun g => ⟨rfl, rfl, by simp [ctlRow, lsTag, KwSneak.sneakTgtTag]⟩) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun g => HK.refl g)
-    (fun _ _ he hk => ⟨he, hk⟩) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
 
 /-! ## HKD -/
 
@@ -45,7 +44,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .bind e k, h => ⟨replT_HKD e h.1, fun n => replT_HKD (k n) (h.2 n)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_HKD (o i) (h i)
   | .look r k, h => fun i => replT_HKD (k i) (h i)
-  | .tap _ _, h => h
+  | .tap _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
@@ -54,10 +53,10 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, h => h
+  | .lose _, _ => trivial
   | .delay _ _ _ _ _, h => h
-  | .attach _ _, h => h
-  | .attachP _ _, h => h
+  | .attach _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
+  | .attachP _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .putOnto _ _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h

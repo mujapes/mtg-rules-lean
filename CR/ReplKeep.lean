@@ -47,14 +47,22 @@ theorem rep_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b))
 
 theorem entE_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b)) (hi : P (.book (fun g => g) id_book))
     (ht : ∀ nid, P (.gen (tapF nid) (fun g => g) (tapF_kept nid) id_book)) (hp : ∀ s q, P (.prims s q))
-    (hc : ∀ nid pl, P (.book (ctlRow nid pl) (ctlRow_book nid pl))) (m : EntM) (nid : Nat) : P (entE m nid) := by
+    (hc : ∀ nid pl, P (.book (ctlRow nid pl) (ctlRow_book nid pl)))
+    (hcp : ∀ nid src, P (copyF nid src)) (hbk : ∀ nid, P (.book (backF nid) (backF_book nid)))
+    (m : EntM) (nid : Nat) : P (entE m nid) := by
   unfold entE
-  refine hs _ _ ?_ (hs _ _ (hp _ _) ?_)
+  refine hs _ _ ?_ (hs _ _ (hp _ _) (hs _ _ ?_ (hs _ _ ?_ ?_)))
   · split
     · exact ht _
     · exact hi
   · split
     · exact hc _ _
+    · exact hi
+  · split
+    · exact hcp _ _
+    · exact hi
+  · split
+    · exact hbk _
     · exact hi
 
 theorem dkG_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b)) (hi : P (.book (fun g => g) id_book))
@@ -62,19 +70,29 @@ theorem dkG_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b))
     (hc : ∀ nid pl, P (.book (ctlRow nid pl) (ctlRow_book nid pl))) (hdr : ∀ p, P (.draw p)) (hde : ∀ i rz, P (.destroy i rz))
     (ha : ∀ i k, P (.gen (actF i k) (fun g => g) (actF_kept i k) id_book))
     (hbd : ∀ e k, P e → (∀ n, P (k n)) → P (.bind e k))
+    (hcp : ∀ nid src, P (copyF nid src)) (hbk : ∀ nid, P (.book (backF nid) (backF_book nid)))
+    (htp : ∀ i on, P (.tap i on)) (hat : ∀ a t, P (.attach a t)) (hap : ∀ a t, P (.attachP a t))
+    (hlo : ∀ p, P (.lose (fun _ => [p])))
     (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z, P (mk i z)) (htk : ∀ n, P (tok n)) :
     ∀ e, P (dkG mk tok e)
   | .prim _ _ => hp _ _
   | .draw _ => hdr _
   | .move i _ to m => by
-      show P (if m.tap = false ∧ m.p1 = 0 ∧ m.ctl = 0 then mk i to else .bind (mk i to) (entE m))
+      show P (if m.plain then mk i to else .bind (mk i to) (entE m))
       split
       · exact hm _ _
-      · exact hbd _ _ (hm _ _) (fun n => entE_all P hs hi ht hp hc m n)
+      · exact hbd _ _ (hm _ _) (fun n => entE_all P hs hi ht hp hc hcp hbk m n)
   | .destroy _ => hde _ _
   | .create _ n => htk n
   | .skip _ _ => hi
   | .act _ _ => ha _ _
+  | .tap _ _ => htp _ _
+  | .attach a t pl => by
+      show P (if pl then .attachP a t else .attach a t)
+      split
+      · exact hap _ _
+      · exact hat _ _
+  | .lose _ => hlo _
 theorem drawWith_all (P : EffI → Prop) (d : Game → Nat → Option EffI) (hd : ∀ g ap e, d g ap = some e → P e)
     (hr : ∀ ap, P (replT (.draw ap))) : ∀ g ap e, drawWith d g ap = some e → P e := by
   intro g ap e h

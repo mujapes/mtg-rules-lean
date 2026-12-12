@@ -19,7 +19,11 @@ theorem tier1_none {g : Game} {r : Rep REv} (hr : r ∈ rows g) (h1 : r.tier = 1
       · omega
       · split at h1
         · assumption
-        · split at h1 <;> omega
+        · split at h1
+          · omega
+          · split at h1
+            · omega
+            · split at h1 <;> omega
     simp [rw, ha]
   · simp [regRow] at h1
   · simp [shRow] at h1

@@ -2321,6 +2321,8 @@ structure EntM where
   tap : Bool := false
   p1 : Nat := 0
   ctl : Nat := 0
+  cp : Nat := 0      -- R8 616.1c: enters as a copy of object cp - 1 (0 = not)
+  back : Bool := false   -- R8 616.1d: enters with its back face up
 
 /-- the one replacement-event type -/
 inductive REv where
@@ -2330,6 +2332,9 @@ inductive REv where
   | destroy (i : Nat)                           -- 701.8: destruction (701.19 regeneration, 122.1c shield)
   | create (pl n : Nat)                         -- 111.1/614.16: n tokens for pl
   | skip (pl step : Nat)                        -- 614.10: a step / phase / turn of pl
+  | tap (i : Nat) (on : Bool)                   -- R8 701.26a: object i becomes tapped (on) / untapped
+  | attach (a t : Nat) (pl : Bool)             -- R8 701.3a: a becomes attached to object t (pl: to player t)
+  | lose (pl : Nat)                            -- R8 104.3: player pl loses the game
   | act (i k : Nat)                             -- a replacement's own result on object i: 0 regenerate (701.19a), 1 shield counter off (122.1c)
 /-- THE ONE replacement step -/
 def repl (pick : List (Rep REv) → REv → Nat) (rs : List (Rep REv)) (e : REv) : Option REv × List (Rep REv) :=
@@ -2355,10 +2360,10 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage; a b c: filters (-1 any): object/player, source /
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game; a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
-counters, 9 enters under player x's control, 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
+counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
 once: the row is used up by one event ("the next time") -/
 structure RRow where
   src : Int
@@ -2397,6 +2402,9 @@ def pmatch (r : RRow) : REv → Bool
   | .destroy i => r.pat == 7 && flt r.a i
   | .create p _ => r.pat == 8 && flt r.a p
   | .skip p st => r.pat == 9 && flt r.a p && flt r.b st
+  | .tap i on => (if on then r.pat == 11 else r.pat == 12) && flt r.a i
+  | .attach a t _ => r.pat == 13 && flt r.a a && flt r.b t
+  | .lose p => r.pat == 14 && flt r.a p
   | .act _ _ => false
 
 def _root_.CR.Gm.Prim.setAmt : Prim → Nat → Prim
@@ -2421,12 +2429,14 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 7, .move i fr .battlefield m => some (.move i fr .battlefield { m with tap := true })   -- 614.1c / 614.12
     | 8, .move i fr .battlefield m => some (.move i fr .battlefield { m with p1 := m.p1 + r.x.toNat })   -- 614.1c / 122.6
     | 9, .move i fr .battlefield m => some (.move i fr .battlefield { m with ctl := r.x.toNat + 1 })   -- 616.1b / 110.2
+    | 12, .move i fr .battlefield m => some (.move i fr .battlefield { m with cp := r.x.toNat + 1 })   -- R8 616.1c / 707.2: enters as a copy of x
+    | 13, .move i fr .battlefield m => some (.move i fr .battlefield { m with back := true })   -- R8 616.1d: enters back face up
     | _, e => some e
 
 /-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
 then every other one (616.1e). R7 (614.17c): a "can't" row (act 11) comes right after the
 self-replacements, so only those can modify an event that can't happen -/
-def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 11 then 1 else if r.act = 9 then 2 else 4
+def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 11 then 1 else if r.act = 9 then 2 else if r.act = 12 then 3 else if r.act = 13 then 4 else 5
 
 /-- 615.1a: a prevention effect on a damage event (an amount shield act 1, or prevent-all act 0) -/
 def isDmg : REv → Bool
@@ -2460,12 +2470,12 @@ def stored (g : Game) : List (Rep REv) :=
 /-- 701.19a / 122.1c: the rules' own destruction replacements as rows: a regeneration shield made this turn,
 a shield counter -/
 def regRow (g : Game) (o : GO) : Rep REv :=
-  { tag := 3 * o.p.id + 1, tier := 4,
+  { tag := 3 * o.p.id + 1, tier := 5,
     applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && regAlive g.cleanups o | _ => false,
     rewrite := fun e => match e with | .destroy i => some (.act i 0) | e => some e }
 
 def shRow (o : GO) : Rep REv :=
-  { tag := 3 * o.p.id + 2, tier := 4,
+  { tag := 3 * o.p.id + 2, tier := 5,
     applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && o.p.ctrs.contains SB.CK.shield | _ => false,
     rewrite := fun e => match e with | .destroy i => some (.act i 1) | e => some e }
 
@@ -2482,7 +2492,8 @@ def who (g : Game) : REv → Nat
       | .dmgPl p _ _ | .life p _ | .poison p _ => p
       | .dmg t _ | .plus t _ | .minus t _ | .ctr t _ _ | .unctr t _ _ | .loy t _ | .heal t _ =>
           ((g.objs.find? (·.p.id == t)).map (·.p.ctrl)).getD 0
-  | .draw p | .create p _ | .skip p _ => p
+  | .draw p | .create p _ | .skip p _ | .lose p => p
+  | .tap i _ | .attach i _ _ => ((g.objs.find? (·.p.id == i)).map (·.p.ctrl)).getD 0
   | .move i _ _ _ | .destroy i | .act i _ => ((g.objs.find? (·.p.id == i)).map (·.p.ctrl)).getD 0
 
 /-- choice key of a replacement choice: one per moment of the game (the event log's length) -/

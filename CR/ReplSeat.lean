@@ -15,7 +15,7 @@ theorem dkG_seat (n : Nat) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm
     (ht : ∀ k, (tok k).seatOK n) : ∀ e, (dkG mk tok e).seatOK n :=
   dkG_all (EffI.seatOK n) (fun _ _ ha hb => ⟨ha, hb⟩) trivial (fun _ => trivial) (fun _ _ => trivial)
     (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
-    (fun _ _ he hk => ⟨he, hk⟩) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
 /-! ## seatOK -/
 
 theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
@@ -34,7 +34,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .bind e k, h => ⟨replT_seat n e h.1, fun m => replT_seat n (k m) (h.2 m)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_seat n (o i) (h i)
   | .look r k, h => fun i => replT_seat n (k i) (h i)
-  | .tap _ _, h => h
+  | .tap _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
@@ -43,10 +43,10 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, h => h
+  | .lose _, _ => trivial
   | .delay _ _ _ _ _, h => h
-  | .attach _ _, h => h
-  | .attachP _ _, h => h
+  | .attach _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
+  | .attachP _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .putOnto _ _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h
