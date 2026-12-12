@@ -767,6 +767,7 @@ CR/ReplIdle
 CR/ReplKeep
 CR/ReplNG
 CR/ReplOne
+CR/ReplR6
 CR/ReplRules
 CR/ReplSeat
 CR/ReplStack

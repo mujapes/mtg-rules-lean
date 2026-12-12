@@ -35,7 +35,9 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
 
 theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : Bool) (fs : FS) : WK fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
-  · hkg
+  · refine ⟨rfl, rfl, ?_⟩
+    show _ <+: (ReplGame.wbG _ _).ext 23
+    unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, withXqT, KwSneak.sneakTgtTag]
   · exact entW_hk R X hX hT _ _
 
 end CR.HookKeepP6
