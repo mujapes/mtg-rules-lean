@@ -37,8 +37,6 @@ def shieldOff (g : Game) (t : Nat) : Game :=
   { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then
       { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.shield } } else x) }
 
-/-- W1 (701.19a): x has a regeneration shield made this turn (Game.cleanups = c) -/
-def regAlive (c : Nat) (x : GO) : Bool := x.rgn.contains c
 
 /-- W1: the destruction replacements on the object itself, as one update: 701.19a regeneration (one
 shield used: all damage removed, deathtouch mark gone, tapped) if a shield made this turn is there,

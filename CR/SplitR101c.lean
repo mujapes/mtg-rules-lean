@@ -64,9 +64,10 @@ theorem battle_zero_dies (V : SB.G) (o : SB.Perm) (hd : o.defense = 0) (hn : o.b
 
 /-- 704.5h: a creature with toughness > 0 dealt deathtouch damage (and not indestructible) is destroyed -/
 theorem deathtouch_destroyed (V : SB.G) (o : SB.Perm) (hc : o.isCreature = true) (ht : 0 < o.tough)
-    (hdt : o.dt = true) (hi : o.has SB.Flag.indestr = false) : SB.dies V o = true := by
+    (hdt : o.dt = true) (hi : o.has SB.Flag.indestr = false)
+    (hn : V.nodest o.id = false) : SB.dies V o = true := by
   have : o.kw.testBit SB.Flag.indestr = false := hi
-  simp [SB.dies, hc, ht, hdt, this]
+  simp [SB.dies, hc, ht, hdt, this, hn]
 
 /-- 702.169a: a Case's solved ability can't be activated while it isn't solved -/
 theorem solved_off_unsolved (base extra : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat)

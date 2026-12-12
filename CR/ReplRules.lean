@@ -129,14 +129,12 @@ theorem first_lowest (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (h
 
 /-- THEOREM (616.1a / 614.15): a self-replacement row is of the first tier; no other stored row is -/
 theorem tier_self (r : RRow) : tierOf r = 0 ↔ r.self = true := by
-  unfold tierOf; split
-  · simp_all
-  · rename_i h; simp only [Bool.not_eq_true] at h; simp only [h]; split <;> simp
+  unfold tierOf; by_cases h1 : r.self = true <;> by_cases h2 : r.act = 11 <;> by_cases h3 : r.act = 9 <;> simp [h1, h2, h3]
 
 /-- THEOREM (616.1b): a control-on-entry row (act 9) comes before every row of 616.1e (not self, not control) -/
-theorem tier_control (r r' : RRow) (h : r.self = false) (hc : r.act = 9) (h' : r'.self = false) (hc' : r'.act ≠ 9) :
+theorem tier_control (r r' : RRow) (h : r.self = false) (hc : r.act = 9) (h' : r'.self = false) (hc' : r'.act ≠ 9) (hk : r'.act ≠ 11) :
     tierOf r < tierOf r' := by
-  unfold tierOf; simp [h, hc, h', hc']
+  unfold tierOf; simp [h, hc, h', hc', hk]
 
 /-- THEOREM (616.1a with 616.1): when a self-replacement applies, the affected player must choose among
 self-replacements first -/

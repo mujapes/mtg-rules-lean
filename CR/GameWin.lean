@@ -269,7 +269,7 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
     (hk : (abil o)[k]? = some p)
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard) (hth : trigHas s.g o k = true)
-    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : o.rgn = []) :
+    (h1 : s.wonce (o.p.id, 2 * k + 2) = false) (hif : s.wif (o.p.id, 2 * k + 2) (step s.g) = true) (hrg : (bfView s.g).dout o.p.id = 0) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ (wstep abil s).pend := by
   obtain ⟨n, hn, hc⟩ := sba_death_triggers abil s.g o k p ho hb hd hk hp hdz hth hrg
   have happ : applies s.g = true := by

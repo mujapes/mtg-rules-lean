@@ -206,12 +206,12 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
     (hp : ∀ n, p o (.zone o.p.id n .battlefield .graveyard) = true)
     (hdz : dieZ o = .graveyard)   -- not replaced (614.6): a replaced death is no dies event
     (hth : trigHas g o k = true)   -- 113 by instance: o still has triggered ability k (face up, not lost, 708.2a/113.3)
-    (hrg : o.rgn = []) :   -- W1b: no regeneration shield (701.19a would replace the death)
+    (hrg : (bfView g).dout o.p.id = 0) :   -- R7: the one step leaves its SBA event as written (no regeneration 701.19a, shield 122.1c or 614.6 row)
     ∃ n, Event.zone o.p.id n .battlefield .graveyard ∈ (run (bfView g) g.fresh g.objs).2.1 ∧
       ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ collect abil g (step g) [.zone o.p.id n .battlefield .graveyard] := by
   have hz : o.zone = .battlefield := by simpa [onBf] using hb
   have ha : act (bfView g) o = some { o with zone := .graveyard, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
-    simp [act, hb, hd, hdz, regenSBA, hrg]
+    simp [act, hb, hd, hdz, hrg]
   obtain ⟨n, hn⟩ := run_event (bfView g) g.fresh g.objs o _ ho ha (by simp [hz])
   rw [hz] at hn
   refine ⟨n, hn, ?_⟩

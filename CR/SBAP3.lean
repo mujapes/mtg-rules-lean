@@ -13,7 +13,7 @@ def hasOpp (g : G) (c : Nat) : Bool :=
   (List.range g.pls.length).any fun i => i != c && (g.pls[i]?).any fun p => !p.lost
 
 def dies (g : G) (o : Perm) : Bool :=
-  (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr))) ||   -- 704.5f/g/h creatures only
+  (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr && !g.nodest o.id))) ||   -- 704.5f/g/h creatures only
   (o.legend && g.bf.any fun o' => o'.legend && sameNm o'.name o.name && o'.ctrl == o.ctrl && before g o' o) ||
   (match o.worldTs with                                                  -- 704.5k
     | none => false

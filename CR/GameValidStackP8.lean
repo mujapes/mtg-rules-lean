@@ -235,11 +235,11 @@ theorem replaced_game_ok (R : Rules) (f : Nat → Zone → Zone) (ctr cpy dest t
 
 /-- 614.6 on SBA deaths: a dying permanent goes where its replacement says (exile, hand,
 library), otherwise to the graveyard; it never stays on the battlefield or reaches the stack -/
-theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : o.rgn = []) :
+theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : V.dout o.p.id = 0) :
     Gm.act V o = some { o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
-  simp [Gm.act, hb, hd, regenSBA, hrg]
+  simp [Gm.act, hb, hd, hrg]
 
-theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) (hrg : o.rgn = []) :
+theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) (hrg : V.dout o.p.id = 0) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := ⟨_, death_replaced V o hb hd hrg, by simp [dieZ, hx, deathZ]⟩
 
 /-! ## THE HEADLINE: a whole game from a fresh start -/

@@ -14,26 +14,6 @@ call `repl` (see core-audit round 4).
 namespace CR.ReplOne
 open CR CR.Gm
 
-/-- 614.1c/614.12/616.1b: what an entering object's replacement effects changed: enters tapped, with
-`p1` +1/+1 counters (122.6), under the control of player `ctl - 1` (0 = unchanged) -/
-structure EntM where
-  tap : Bool := false
-  p1 : Nat := 0
-  ctl : Nat := 0
-
-/-- the one replacement-event type -/
-inductive REv where
-  | prim (src : Nat) (q : Prim)                 -- 120/615 damage, 614.16 counters, 119 life, poison (src: the source)
-  | draw (pl : Nat)                             -- 121.1/614.11: one card drawn
-  | move (i : Nat) (fr to : Zone) (m : EntM)    -- 400.7/614.6/614.12: object i from zone fr to zone to
-  | destroy (i : Nat)                           -- 701.8: destruction (701.19 regeneration, 122.1c shield)
-  | create (pl n : Nat)                         -- 111.1/614.16: n tokens for pl
-  | skip (pl step : Nat)                        -- 614.10: a step / phase / turn of pl
-  | act (i k : Nat)                             -- a replacement's own result on object i: 0 regenerate (701.19a), 1 shield counter off (122.1c)
-/-- THE ONE replacement step -/
-def repl (pick : List (Rep REv) → REv → Nat) (rs : List (Rep REv)) (e : REv) : Option REv × List (Rep REv) :=
-  replace pick rs e
-
 /-- a replacement effect on effect primitives as a row of the one list (it applies to no other kind) -/
 def liftP (r : Rep Prim) : Rep REv where
   tag := r.tag

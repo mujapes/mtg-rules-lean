@@ -213,13 +213,22 @@ theorem fixP_ctrl (V : SB.G) (p : SB.Perm) : (SB.fixP V p).ctrl = p.ctrl := by
 
 theorem act_D (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') : D o o' := by
   unfold Gm.act at h
-  split at h
-  · split at h
-    · split at h
-      · cases h; exact ⟨rfl, Or.inl rfl⟩
-      · cases h; exact ⟨rfl, Or.inr (by simp)⟩
-    · cases h; exact ⟨rfl, Or.inl (fixP_ctrl V o.p)⟩
-  · split at h
+  by_cases hb : onBf o = true
+  · rw [if_pos hb] at h
+    by_cases hd : SB.dies V o.p = true
+    · rw [if_pos hd] at h
+      by_cases h1 : (V.dout o.p.id == 1 && dmgOnly V o) = true
+      · rw [if_pos h1] at h; cases h; exact ⟨rfl, Or.inl rfl⟩
+      rw [if_neg h1] at h
+      by_cases h2 : (V.dout o.p.id == 2 && dmgOnly V o) = true
+      · rw [if_pos h2] at h; cases h; exact ⟨rfl, Or.inl rfl⟩
+      rw [if_neg h2] at h
+      by_cases h3 : (V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield) = true
+      · rw [if_pos h3] at h; cases h; exact ⟨rfl, Or.inl rfl⟩
+      rw [if_neg h3] at h; cases h; exact ⟨rfl, Or.inr (by simp)⟩
+    · rw [if_neg hd] at h; cases h; exact ⟨rfl, Or.inl (fixP_ctrl V o.p)⟩
+  · rw [if_neg hb] at h
+    split at h
     · cases h
     · split at h
       · cases h; exact ⟨rfl, Or.inr (by simp)⟩
