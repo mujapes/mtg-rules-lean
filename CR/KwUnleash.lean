@@ -21,8 +21,11 @@ def hook (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (
 /-- THEOREM on the loop (R9: the rule is the game's own entry code, no installed hook): for every game,
 every resolving permanent spell's new permanent gets exactly the N counters of kind 0 of this rule, as one
 block of the counters the entry rules add -/
-theorem loop (g : Game) (o : GO) : List.replicate (nV g.ext o) 0 <:+: (newP g o).ctrs := by
-  rw [newP_ctrs]
+theorem loop (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ List.replicate (EntR.nOf g.ext 73 o.p.id) 0 <:+: x.p.ctrs := by
+  obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
+  refine ⟨x, hx, hz, ?_⟩
+  rw [hxp, entCopyZ_ctrs, newP_ctrs]
   exact ⟨(baseP g o).ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0, _,
     by simp only [EntR.addC, List.append_assoc]; rfl⟩
 
