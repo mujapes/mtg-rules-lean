@@ -21,6 +21,7 @@ theorem pick_ok (g : Game) (b p : Nat) (h : protPick g b = some p) : protOK g b 
       cases he : (c :: cs)[g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)]? with
       | none => simp
       | some x => simpa using List.mem_of_getElem? he
+    generalize (c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c = x at hm ⊢
     rw [← hl] at hm
     exact (List.mem_filter.mp hm).2
 
