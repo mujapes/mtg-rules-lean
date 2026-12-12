@@ -104,7 +104,7 @@ theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat
   have hk : skipsAt R a fs = true := by
     unfold skipsAt; simp [skipNow, hs, skd]
   refine ⟨hk, ?_⟩
-  simp only [advStepX, hk, ite_true, skipWb, ite_true]
+  rw [ReplR8.skipped_step_marks R X a fs hk]
   unfold marks; simp [hs, thenOf]
 
 /-- THEOREM (614.10b on the loop): the first thing of the next step taken is the pending action (card data
