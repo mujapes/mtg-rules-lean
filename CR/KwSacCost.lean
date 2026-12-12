@@ -46,6 +46,13 @@ theorem sac_gone (g : Game) (src : Nat) (h93 : g.ext 93 = []) : findBf (sacSelf 
     · simp [hi] at hne
     · simp only [onBf]; unfold finZ; split <;> simp
 
+/-- THEOREM (400.7, 603.6c, R10): the move the one step decided (cost record) is logged as one zone event from
+the battlefield -/
+theorem sac_event_z (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (z : Zone)
+    (hz : g.costZ src (finZ o) = some z) :
+    (sacSelf g src true).evs = g.evs ++ [.zone src g.fresh .battlefield z] := by
+  simp [sacSelf, hf, hz, dropCeased, moveBf]
+
 /-- THEOREM (400.7, 603.6c): the move is logged as one zone event from the battlefield -/
 theorem sac_event (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (h93 : g.ext 93 = []) :
     (sacSelf g src true).evs = g.evs ++ [.zone src g.fresh .battlefield (finZ o)] := by

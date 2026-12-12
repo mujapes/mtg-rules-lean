@@ -310,7 +310,15 @@ def costRows (g : Game) : List (List Int) :=
     (match ReplGame.replG g (.move o.p.id .battlefield .graveyard {}) with
      | none => [[2, (o.p.id : Int)]]
      | some (.move _ _ z _) => if z = .graveyard ∨ z = .battlefield ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
-     | some _ => []))
+     | some _ => [])) ++
+  -- R10 (item 2, cost kinds): discard-the-card (hand -> graveyard) and exile-from-the-graveyard costs, keyed by
+  -- the card's id like the sacrifice rows (ids are unique: GameActivate.discSelf / selfCost read costZ)
+  (g.objs.filter (fun o => o.zone == .hand || o.zone == .graveyard)).flatMap (fun o =>
+    let zt : Zone := if o.zone == .hand then .graveyard else .exile
+    match ReplGame.replG g (.move o.p.id o.zone zt {}) with
+     | none => [[2, (o.p.id : Int)]]
+     | some (.move _ _ z _) => if z = zt ∨ z = .battlefield ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
+     | some _ => [])
 
 /-- the state the move's payment sees: the cost record written -/
 def costIn (cc : CC) : CC :=

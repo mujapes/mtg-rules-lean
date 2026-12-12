@@ -121,7 +121,7 @@ theorem loy_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) 
 activation's board change on the source's loyalty) -/
 theorem loyG_src (g : Game) (src : Nat) (n : Int) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = src)
     (hz : o.zone = .battlefield) :
-    { o with p := { o.p with loyalty := ((o.p.loyalty : Int) + n).toNat } } ∈ (loyG g src (some n)).objs := by
+    { o with p := { o.p with loyalty := ((o.p.loyalty : Int) + loyAmt g src n).toNat } } ∈ (loyG g src (some n)).objs := by
   simp only [loyG, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
 
 /-- 701.71a / 122.1: the loop's Prim.loy puts n loyalty counters on a present permanent -/

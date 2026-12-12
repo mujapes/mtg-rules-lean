@@ -151,9 +151,14 @@ the protector does not change when it stops being a battle) -/
 def protOK (g : Game) (b p : Nat) : Bool :=
   liveP g p && (permOf g b).all fun q => if q.siege then q.ctrl != p else if q.battleNS then q.ctrl == p else true
 
-/-- 704.5x/704.5y: the player the battle's controller chooses when a protector is needed (the first
-appropriate player in seat order; none: no player can be chosen) -/
-def protPick (g : Game) (b : Nat) : Option Nat := (List.range g.pls.length).find? (protOK g b)
+/-- R10 (704.5x/704.5y: the battle's CONTROLLER CHOOSES an appropriate player): the choice input of the loop
+(Game.picks, key (controller, pKey + battle id)) selects among the appropriate players in seat order (default:
+the first); none: no player can be chosen -/
+def pKey : Nat := 2 ^ 42
+def protPick (g : Game) (b : Nat) : Option Nat :=
+  match (List.range g.pls.length).filter (protOK g b) with
+  | [] => none
+  | c :: cs => some ((c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c)
 
 /-- W1c (B4, 704.5x/704.5y as state-based actions): the battle's protector as the loop sees it: the
 designated one (CC.prot, chosen by the controller as a Siege enters, 310.12a) while it can be the

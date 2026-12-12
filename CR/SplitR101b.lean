@@ -33,9 +33,11 @@ theorem emblem_command (g : Game) (pl : Nat) :
   ⟨_, h.1, h.2.2.1, h.2.2.2.1⟩
 
 /-- 603.6c: sacrificing a permanent logs a zone change from the battlefield (leaves-the-battlefield) -/
-theorem ltb_from_battlefield (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (h93 : g.ext 93 = []) :
-    ∃ z, Event.zone src g.fresh .battlefield z ∈ (sacSelf g src true).evs :=
-  ⟨finZ o, by rw [KwSacCost.sac_event g src o hf h93]; simp⟩
+theorem ltb_from_battlefield (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) :
+    (∃ z, Event.zone src g.fresh .battlefield z ∈ (sacSelf g src true).evs) ∨ sacSelf g src true = g := by   -- R10: or the one step replaced the cost move by nothing (614.6)
+  cases hz : g.costZ src (finZ o) with
+  | none => exact .inr (by simp [sacSelf, hf, hz])
+  | some z => exact .inl ⟨z, by rw [KwSacCost.sac_event_z g src o hf z hz]; simp⟩
 
 /-- 614.1b: a skipped step happens not at all: no events are generated -/
 theorem skip_no_events (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :

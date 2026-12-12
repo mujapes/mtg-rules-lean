@@ -53,11 +53,23 @@ def loyOK (o : GO) : Option Int → Bool
   | none => true
   | some n => decide (0 ≤ (o.p.loyalty : Int) + n)
 
+/-- R10 (item 2, 606.4 + 614.1 / 614.16, HOLES R9): a loyalty cost that PUTS counters is a counter event offered
+to the one replacement step (doubling it, replacing it by nothing); the cost still counts as paid. Removing
+counters ({-N}) is no event any row pattern names (pat 2 = counters put), so it is paid as written. A result
+naming another permanent or kind is not applied (OWN CALL) -/
+def loyAmt (g : Game) (src : Nat) (n : Int) : Int :=
+  if 0 < n then
+    match ReplGame.replG g (.prim src (.loy src n.toNat)) with
+    | none => 0
+    | some (.prim _ (.loy t m)) => if t = src then (m : Int) else n
+    | some _ => n
+  else n
+
 /-- 606.4: paying the loyalty cost: put or remove that many loyalty counters on the source -/
 def loyG (g : Game) (src : Nat) : Option Int → Game
   | none => g
   | some n => { g with objs := g.objs.map fun x =>
-      if x.p.id == src && x.zone == .battlefield then { x with p := { x.p with loyalty := ((x.p.loyalty : Int) + n).toNat } } else x }
+      if x.p.id == src && x.zone == .battlefield then { x with p := { x.p with loyalty := ((x.p.loyalty : Int) + loyAmt g src n).toNat } } else x }
 
 theorem loyG_idz (g : Game) (src : Nat) (l : Option Int) :
     (loyG g src l).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
@@ -243,7 +255,9 @@ theorem exhMark_fcast (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src
 /-- 701.9a (R30, GAPS 334): discarding the source card as a cost: it goes from its owner's hand to
 the graveyard as a new object (400.7). The query excludes stack objects (like EffI.first) -/
 def discSelf (g : Game) (pl src : Nat) : Game :=
-  moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) .graveyard g
+  match g.costZ src .graveyard with   -- R10 (item 2): the discard cost as the one step decided (cost record ext 93)
+  | none => g
+  | some z => moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z g
 
 /-- 602.2 + 113.6m/113.6j (R30, GAPS 334): an ability with "discard this card" in its cost
 (cycling 702.29a, transmute 702.53a, reinforce 702.77a, ...) is activated from its owner's hand:
@@ -276,10 +290,23 @@ def selfP (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.p.id == src &&
   (if a.zk = 1 then isZ .graveyard pl o else if a.zk = 2 ∨ a.zk = 3 then false else isZ .hand pl o)
 def selfQ (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.zone != .stack && selfP a pl src o
 def selfZ (a : Ab) : Zone := if a.zk = 1 then .exile else .graveyard
-def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game := moveFirst (selfQ a pl src) (selfZ a) g
+def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=
+  match g.costZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
+  | none => g
+  | some z => moveFirst (selfQ a pl src) z g
+
+/-- R10: a property of the game and of every first-match move holds after the cost's move of the card -/
+theorem selfCost_ind (P : Game → Prop) (a : Ab) (g : Game) (pl src : Nat) (h0 : P g)
+    (h1 : ∀ z, P (moveFirst (selfQ a pl src) z g)) : P (selfCost a g pl src) := by
+  unfold selfCost; split
+  · exact h0
+  · exact h1 _
 
 theorem selfCost_disc (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 0) : selfCost a g pl src = discSelf g pl src := by
-  unfold selfCost selfZ discSelf; rw [if_neg (by omega)]; congr 1; funext o; simp [selfQ, selfP, h]
+  unfold selfCost selfZ discSelf; rw [if_neg (by omega)]
+  cases g.costZ src .graveyard with
+  | none => rfl
+  | some z => dsimp only; congr 1; funext o; simp [selfQ, selfP, h]
 
 def handAct (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
   match findHG c.ps.s.g pl src with
