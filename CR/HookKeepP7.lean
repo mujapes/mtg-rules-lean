@@ -34,10 +34,17 @@ theorem foldl_hk {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g
   | [], _ => HK.refl _
   | a :: l, g => (hf g a).trans (foldl_hk f hf l _)
 
+theorem discWb_hk (g : Game) (pl i : Nat) : HK g (discWb g pl i) := by
+  refine ⟨rfl, rfl, ?_⟩
+  show g.ext KwSneak.sneakTgtTag <+: (if _ then _ else g.ext) KwSneak.sneakTgtTag
+  split
+  · unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, KwSneak.sneakTgtTag]
+  · exact List.prefix_refl _
+
 theorem discG_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : HK g (discG R pl ids g) := by
   have h1 : HK g (discardTo R pl ids g) :=
     foldl_hk _ (fun g i => by split
-                              · exact run_hk (disc1 pl i) g trivial
+                              · exact (discWb_hk g pl i).trans (run_hk _ _ trivial)
                               · exact HK.refl _) ids g
   unfold discG; dsimp only; split
   · exact h1

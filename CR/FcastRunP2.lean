@@ -13,14 +13,14 @@ theorem primR_fc (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).f
   (Lib.primR_gkeeps pick rs src g q).fcast
 
 theorem damageStepR_fc (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).fcast = g.fcast :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).fcast
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).fcast
 
 theorem first_fc (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first q z).run g).fcast = g.fcast := by
   simp only [EffI.run]; split; rfl; exact (entZ_fcast _ _ _).trans (moveFirst_fc _ _ _)
 
 theorem discG_fc (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).fcast = g.fcast := by
   have h1 : (discardTo R pl ids g).fcast = g.fcast :=
-    foldl_fc _ (fun h i => by split; exact first_fc _ _ h; rfl) ids g
+    foldl_fc _ (fun h i => by split; exact first_fc _ _ (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1
@@ -32,7 +32,7 @@ theorem skipX_ng (R : Rules) (s : FC) (X : RCtx) (hX : DrawNG P X) : DrawNG P (s
 
 syntax "gfc" : tactic
 macro_rules | `(tactic| gfc) => `(tactic| first | rfl | (split <;> gfc) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_fc, attachPG_fc, runPrims_fc, moveFirst_fc, moveBf_fc, setTap_fc,
     putOnto_fc, step_fc, tapAll_fc, sacAll_fcast, retAll_fcast, exGy_fcast, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_fc, discG_fc] <;> gfc))
 

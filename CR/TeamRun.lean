@@ -149,12 +149,23 @@ theorem primRD_tk (sp pick rs src) (g : Game) (q : Prim) : (primRD sp pick rs sr
     · exact hw
     · rw [primD_tk]; exact hw
 
+theorem primGR_tk (sp pick rs src) (g : Game) (q : Prim) : (ReplDmg.primGR sp pick rs src g q).tk = g.tk := by
+  have hw : ∀ off tr, (ReplDmg.wbB off tr g).tk = g.tk := by
+    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; rfl
+  unfold ReplDmg.primGR; split
+  · exact primRD_tk _ _ _ _ _ _
+  · split
+    · rfl
+    · split
+      · exact hw _ _
+      · rw [primD_tk]; exact hw _ _
+
 theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).tk = g.tk :=
-  foldl_tk _ (fun h a => primRD_tk _ _ _ _ h _) _ g
+  foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g
 
 theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).tk = g.tk := by
   have h1 : (discardTo R pl ids g).tk = g.tk :=
-    foldl_tk _ (fun h i => by split; exact run_tk (disc1 pl i) h; rfl) ids g
+    foldl_tk _ (fun h i => by split; exact run_tk (disc1 pl i (discZ h i)) (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1
@@ -165,7 +176,7 @@ theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
 
 syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_tk, attachPG_tk, runPrims_tk, moveFirst_tk, moveBf_tk, setTap_tk,
     putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk] <;> gtk))
 

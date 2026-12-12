@@ -158,6 +158,7 @@ theorem run_sneakR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 
     ¬ c.c.ps.passes + 1 < R.table.n → c.c.ps.s.stack = x :: rest → isSpell x = true →
     tgtC s tgt x = [] → dest x.1 = .battlefield →
     (G.ext 11).any (· == [Int.ofNat x.1]) = false →
+    (∀ r ∈ ReplGame.rows G, r.applies (.move x.1 .stack .battlefield {}) = false) →
     G.objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o →
     KwSneak.sneakPaid G o.p.id o.p.name = true →
     pre.find? (fun r => r.head? == some (o.p.id : Int)) = none →
@@ -176,14 +177,14 @@ theorem run_sneakR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 
     (G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk ∧
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
       G.fresh ∈ M.atk) := by
-  intro s1 s c tbl W G M c0 Gs D P F hg hpr hw hi hd hb hn hs hx ht hdx h11 hf hp hpre he
+  intro s1 s c tbl W G M c0 Gs D P F hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he
     hsW hs1 hdn hl hsP hs2
   obtain ⟨hH, hJ, hk1⟩ := post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest
   obtain ⟨k, n, hT, hjt⟩ := post_snk _ _ hk1 dfd o.p.id a' pre hpre he
   refine ⟨k, n, hjt, ?_⟩
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hf hH hJ hp hT (LReach (leaveStack W x.1 .battlefield)) .start
+    hn hs hx hdx h11 hr hf hH hJ hp hT (LReach (leaveStack W x.1 .battlefield)) .start
     (fun t ht => .step _ t ht) (fun t ht y hy e hz => hsW t ht y hy ⟨e, hz⟩)
   refine ⟨?_, by rw [he'.2]; exact hj, fun h1 h2 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]

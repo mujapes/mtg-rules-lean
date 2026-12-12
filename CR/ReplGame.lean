@@ -124,7 +124,7 @@ object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life l
 7 destruction, 8 token creation, 9 skip, 10 any damage; a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
-counters, 9 enters under player x's control; fin: -1 lasting / Game.cleanups value ("this turn");
+counters, 9 enters under player x's control, 10 "damage can't be prevented" marker (615.12, never a candidate); fin: -1 lasting / Game.cleanups value ("this turn");
 once: the row is used up by one event ("the next time") -/
 structure RRow where
   src : Int
@@ -192,8 +192,29 @@ def rw (r : RRow) (e : REv) : Option REv :=
 then every other one (616.1e) -/
 def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 9 then 1 else 4
 
+/-- 615.1a: a prevention effect on a damage event (an amount shield act 1, or prevent-all act 0) -/
+def isDmg : REv → Bool
+  | .prim _ (.dmg _ _) | .prim _ (.dmgPl _ _ _) => true
+  | _ => false
+
+def prevK (r : RRow) (e : REv) : Bool := isDmg e && (r.act == 0 || r.act == 1)
+
+/-- 615.12: a "damage can't be prevented" row (act 10) in force matches the event -/
+def noPrev (g : Game) (e : REv) : Bool :=
+  (g.ext rTag).any fun l => match parse l with
+    | some r => r.act == 10 && alive g r && pmatch r e
+    | none => false
+
+/-- 614.9: a redirection to a permanent happens only while it is a creature, planeswalker or battle on the
+battlefield (else the damage is not redirected: the row does not apply) -/
+def redirOK (g : Game) (r : RRow) : Bool := r.act != 3 || r.y == 1 || dmgAt g r.x.toNat
+
+/-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
+markers, never candidates; 615.12: while one matches a damage event, no prevention row applies to it -/
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
-  { tag := tag, tier := tierOf r, applies := fun e => alive g r && pmatch r e, rewrite := rw r }
+  { tag := tag, tier := tierOf r,
+    applies := fun e => alive g r && pmatch r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
+    rewrite := rw r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/
 def stored (g : Game) : List (Rep REv) :=
@@ -489,9 +510,14 @@ def stepCode : Step → Nat
   | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
   | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
 
-/-- 614.10 / 500.11: a step of player pl is skipped when the game's stateless rows replace it by nothing
-(one-shot "skip your next ..." rows would need a write-back on the step advance: not offered here) -/
+/-- 614.10 / 500.11: a step of player pl is skipped when the one step on the game's rows replaces it by nothing
+(one-shot "skip your next ..." rows included: the step advance writes them back, skipWb) -/
 def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
-  (repl (pickG g) (stateless g) (.skip pl (stepCode st))).1.isNone
+  (replG g (.skip pl (stepCode st))).isNone
+
+/-- 614.10a: the write-back of a skipped step (a one-shot "skip your next ..." row is used up; the next one
+waits for the next occurrence) -/
+def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
+  { g with ext := (wbG (traceG g (.skip pl (stepCode st))) g).ext }
 
 end CR.ReplGame

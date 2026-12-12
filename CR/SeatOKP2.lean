@@ -52,13 +52,25 @@ theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
     · exact hw
     · exact primD_seats _ _ _ _ hw
 
+theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
+    Seats n (ReplDmg.primGR sp pick rs src g q) := by
+  have hw : ∀ off tr, Seats n (ReplDmg.wbB off tr g) := by
+    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; exact h
+  unfold ReplDmg.primGR; split
+  · exact primRD_seats _ _ _ _ _ _ h
+  · split
+    · exact h
+    · split
+      · exact hw _ _
+      · exact primD_seats _ _ _ _ (hw _ _)
+
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
-      Seats n (l.foldl (fun h a => primRD (srcOf g0 a.1) (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
+      Seats n (l.foldl (fun h a => ReplDmg.primGR (srcOf g0 a.1) (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
   | [], _, h => h
   | a :: l, g, h => by
     simp only [List.foldl_cons]
-    exact dmgFoldD_seats X g0 l _ (primRD_seats _ _ _ _ g _ h)
+    exact dmgFoldD_seats X g0 l _ (primGR_seats _ _ _ _ g _ h)
 
 /-- 608.2b masking only drops instructions -/
 theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.seatOK n → (e.mask ok okP).seatOK n
@@ -136,18 +148,22 @@ theorem gpass_seats {n : Nat} (t abil) (eff : (Nat × Nat) → WG → WG)
     · exact h
     · exact resolveTop_seats abil eff hE _ _ _ h
 
-theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.g) : Seats n (leaveStack s t z).g := by
-  unfold leaveStack moveStackObj; split
+theorem moveStackObj_seats {n : Nat} (g : Game) (t : Nat) (z : Zone) (h : Seats n g) : Seats n (moveStackObj g t z) := by
+  unfold moveStackObj; split
   · exact h
   · rename_i o hf
-    rcases entCtl_cases s.g o (exZ s.g t z) with e | ⟨x, hx, e⟩   -- W1c (B5): the entry controller is the usual one or an existing object's controller
-    · exact seats_filter_app s.g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o (exZ s.g t z) _ rfl (by rw [entS_ctrl, entO_ctrl]; simp [e])) h
+    rcases entCtl_cases g o (z) with e | ⟨x, hx, e⟩   -- W1c (B5): the entry controller is the usual one or an existing object's controller
+    · exact seats_filter_app g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o (z) _ rfl (by rw [entS_ctrl, entO_ctrl]; simp [e])) h
     · intro y hy
       simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
       rcases hy with ⟨hy, _⟩ | rfl
       · exact h y hy
       · refine ⟨(h o (List.mem_of_find?_eq_some hf)).1, ?_⟩
         rw [entS_ctrl, entO_ctrl]; simp [e, (h x hx).2]
+
+theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.g) : Seats n (leaveStack s t z).g := by
+  obtain ⟨x, hx⟩ := leaveStack_eq s t z
+  rw [hx]; exact moveStackObj_seats (lsS s t z).g t _ h
 
 theorem counterWG_seats {n : Nat} (s : WG) (t : Nat) (h : Seats n s.g) : Seats n (counterWG s t).g := by
   unfold counterWG; split

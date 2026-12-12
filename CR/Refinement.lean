@@ -110,7 +110,7 @@ theorem r86_fallback (g : Game) (d i n c : Nat) (h : permOf g i = none)
 theorem r86_loop (X : RCtx) (g : Game) (ds asg) :
     damageStepR X g ds asg =
       (shMerge g (asg.filter (dealsNow g ds)) []).foldl
-        (fun h a => primRD (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
+        (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
 
 /-! ## Reword 58 (502.2): day/night as each new turn begins -/
 

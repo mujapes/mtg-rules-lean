@@ -83,7 +83,7 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
         · exact hadv
       · exact hadv
 
-/-- 614.10 / 500.11: the next step is skipped: by the card data (Rules.skips) or by a stateless row of the
+/-- 614.10 / 500.11: the next step is skipped: by the card data (Rules.skips) or by the one replacement step on the
 game's one replacement list (core item 2, ReplGame.skipNow) -/
 def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
   R.skips (pnext R attacked fs) ||
@@ -98,7 +98,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   -- no "at the beginning of" triggers, no priority
   if skipsAt R attacked fs then
     { pos := p, again := false,
-      ps := { s := s0, active := p.active, holder := p.active, passes := 0, stepDone := true } }
+      ps := { s := { s0 with g := ReplGame.skipWb s0.g p.active p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
   else
   let s := entW R X p s0
   let act := p.step = .cleanup && cleanupActs s

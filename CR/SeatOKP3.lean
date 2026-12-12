@@ -87,7 +87,7 @@ theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) 
     unfold discardTo; simp only [List.foldl_cons]
     apply discardTo_seats R pl is
     split
-    · exact EffI.run_seats (disc1 pl i) g trivial h
+    · exact EffI.run_seats (disc1 pl i (discZ g i)) (discWb g pl i) trivial h
     · exact h
 
 theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List Nat) (g : Game) (h : Seats n g) :

@@ -23,14 +23,14 @@ theorem primR_ctl (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).
   (Lib.primR_gkeeps pick rs src g q).ctleffs
 
 theorem damageStepR_ctl (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).ctleffs = g.ctleffs :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).ctleffs
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).ctleffs
 
 theorem cleanupG_keeps (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (cleanupG g).ctleffs :=
   fun e he hl => List.mem_filter.2 ⟨he, by simp [hl]⟩
 
 theorem discG_ctl (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (discG R pl ids g).ctleffs := by
   have h1 : (discardTo R pl ids g).ctleffs = g.ctleffs :=
-    foldl_ctl _ (fun h i => by split; exact run_ctl_eq (disc1 pl i) h (fun x => x); rfl) ids g
+    foldl_ctl _ (fun h i => by split; exact run_ctl_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
   intro e he hl
   unfold discG; dsimp only; split
   · rw [h1]; exact he
@@ -42,7 +42,7 @@ theorem dropC_ctl (c : CS) : (dropC c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
 
 syntax "gctl" : tactic
 macro_rules | `(tactic| gctl) => `(tactic| first | rfl | (split <;> gctl) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_ctl, attachPG_ctl, runPrims_ctl, moveFirst_ctl, moveBf_ctl, setTap_ctl,
     putOnto_ctl, step_ctl, tapAll_ctl, sacAll_ctleffs, retAll_ctleffs, exGy_ctleffs, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_ctl] <;> gctl))
 

@@ -13,7 +13,7 @@ theorem between_steps (R : Rules) (X : RCtx) (a : Bool) (fs : FS) :
     (skipsAt R a fs = false → (advStepX R X a fs).ps.s.g.evs =
       (entW0 R X (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s)).g.evs ++
         [Event.begin (stepCode (pnext R a fs).step) (pnext R a fs).active]) := by
-  refine ⟨fun h => by simp [advStepX, h, withXqT], fun h => ?_⟩
+  refine ⟨fun h => by simp [advStepX, h, withXqT, ReplGame.skipWb], fun h => ?_⟩
   rw [(CovW3_K01b.advance_enters R X a fs h).1]
   rfl
 

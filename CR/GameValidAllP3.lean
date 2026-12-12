@@ -156,13 +156,33 @@ def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
 
 /-! ## 514.1 cleanup: discard down to maximum hand size (402.2) -/
 
-/-- 701.9a: pl discards card i from their own hand (a new object in the graveyard, 400.7) -/
-def disc1 (pl i : Nat) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) .graveyard
+/-- 701.9a: pl discards card i from their own hand to zone z (normally the graveyard; a new object, 400.7) -/
+def disc1 (pl i : Nat) (z : Zone := .graveyard) : EffI := .first (fun o => o.p.id == i && isZ .hand pl o) z
+
+/-- 514.1 / 614.6 (core item 2): the discard of card i is the event `.move i .hand .graveyard` of the one
+replacement step on the game's rows: it goes where a row sends it, unless that is the battlefield, the stack or
+outside the game (OWN CALL: then as written) -/
+def discZ (g : Game) (i : Nat) : Zone :=
+  match ReplGame.replG g (.move i .hand .graveyard {}) with
+  | some (.move _ _ z _) => if z = .battlefield ∨ z = .stack ∨ z = .outside then .graveyard else z
+  | _ => .graveyard
+
+/-- the rows that applied to the discard write back (only when the card is in pl's hand: an event) -/
+def discWb (g : Game) (pl i : Nat) : Game :=
+  { g with ext := if g.objs.any (fun o => o.p.id == i && isZ .hand pl o)
+      then (ReplGame.wbG (ReplGame.traceG g (.move i .hand .graveyard {})) g).ext else g.ext }
+
+theorem discZ_ok (g : Game) (i : Nat) : discZ g i ≠ .battlefield ∧ discZ g i ≠ .stack ∧ discZ g i ≠ .outside := by
+  unfold discZ; split
+  · split
+    · exact ⟨by decide, by decide, by decide⟩
+    · rename_i h; simp only [not_or] at h; exact h
+  · exact ⟨by decide, by decide, by decide⟩
 
 /-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
-(choices past the maximum, or not in pl's hand, are ignored) -/
+(choices past the maximum, or not in pl's hand, are ignored); each discard through the game's rows -/
 def discardTo (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
-  ids.foldl (fun g i => if overMax R g pl then (disc1 pl i).run g else g) g
+  ids.foldl (fun g i => if overMax R g pl then (disc1 pl i (discZ g i)).run (discWb g pl i) else g) g
 
 /-- 514.1 then 514.2: the discard; once the hand is down to the maximum, damage is removed and
 "until end of turn" effects end (cleanupG). While still over the maximum, nothing else happens. -/
@@ -211,36 +231,39 @@ theorem firstTo_cases (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO)
           · exact Or.inl (List.mem_cons_of_mem _ h1)
           · exact Or.inr ⟨h1, o', List.mem_cons_of_mem _ ho', h2, h3⟩
 
-theorem disc1_ok (pl i : Nat) (s : WG) (h : DQ s) : DQ { s with g := (disc1 pl i).run s.g } := by
-  have t2 := effOf_T2 (fun _ => disc1 pl i) (0, 0) s ⟨h.1, h.2.1⟩
+theorem disc1_ok (pl i : Nat) (z : Zone) (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) (s : WG) (h : DQ s) :
+    DQ { s with g := (disc1 pl i z).run s.g } := by
+  have hz' : ¬ (z = .stack ∨ z = .outside) := by rintro (e | e); exact hz.2.1 e; exact hz.2.2 e
+  have hb : (z == Zone.battlefield) = false := by simp [hz.1]
+  have he : ∀ g0 g : Game, entZ z g0 g = g := fun g0 g => by unfold entZ; rw [if_neg (fun e => hz.1 e.1)]
+  have t2 := effOf_T2 (fun _ => disc1 pl i z) (0, 0) s ⟨h.1, h.2.1⟩
   refine ⟨t2.1, t2.2, ?_, ?_⟩
   · intro x hx ht
-    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
+    simp only [disc1, EffI.run, if_neg hz', moveFirst, he] at hx
     split at hx
     · exact h.2.2.1 x hx ht
     · rename_i r hr
       rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨_, o, ho, hq, htk⟩
       · exact h.2.2.1 x h1 ht
-      · simp only [nbfx, nbf, show (Zone.graveyard == Zone.battlefield) = false from rfl, Bool.false_and,
-          Bool.not_false, Bool.true_and] at hq
+      · simp only [nbfx, nbf, hb, Bool.false_and, Bool.not_false, Bool.true_and] at hq
         simp only [Bool.and_eq_true, isZ, beq_iff_eq] at hq
         rcases h.2.2.1 o ho (htk ▸ ht) with e | e <;> rw [hq.2.2.2.1] at e <;> cases e
-  · intro x hx hz
-    simp only [disc1, EffI.run, if_neg (by decide : ¬ (Zone.graveyard = Zone.stack ∨ Zone.graveyard = Zone.outside)), moveFirst] at hx
+  · intro x hx hzs
+    simp only [disc1, EffI.run, if_neg hz', moveFirst, he] at hx
     split at hx
-    · exact h.2.2.2 x hx hz
+    · exact h.2.2.2 x hx hzs
     · rename_i r hr
       rcases firstTo_cases _ _ _ _ r hr x hx with h1 | ⟨h1, _⟩
-      · exact h.2.2.2 x h1 hz
-      · rw [h1] at hz; cases hz
+      · exact h.2.2.2 x h1 hzs
+      · rw [h1] at hzs; exact absurd hzs hz.2.1
 
 theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s with g := discardTo R pl ids s.g }
   | [], _, h => h
   | i :: is, s, h => by
     unfold discardTo; simp only [List.foldl_cons]
-    have h1 : DQ { s with g := if overMax R s.g pl then (disc1 pl i).run s.g else s.g } := by
+    have h1 : DQ { s with g := if overMax R s.g pl then (disc1 pl i (discZ s.g i)).run (discWb s.g pl i) else s.g } := by
       split
-      · exact disc1_ok pl i s h
+      · exact disc1_ok pl i _ (discZ_ok s.g i) { s with g := discWb s.g pl i } h
       · exact h
     exact discardTo_ok R pl is _ h1
 

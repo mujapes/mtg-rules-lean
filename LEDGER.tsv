@@ -1290,9 +1290,9 @@ rule	class	status	theorem	needs	note	wired
 614.7	behaviour	proved	DmgLoop.primD_null			loop
 614.7a	behaviour	proved	KwR110e.zero_unreplaced	nullP classifier; need theorem 0-damage prim is not replaced/dealt	R110: primRD (the loop's damage path, damageStepR) on dmg/dmgPl 0 = g for every replacement list and choice	loop
 614.8	behaviour	proved	CovW1_K09.regen_replaces	B8	W1: regeneration replaces the effect destroy (destroyZ); SBA destruction not yet (HOLES-FILLED W1-1)	loop
-614.9	behaviour	partial	ReplRules.redirect	B8	R5 item 2: redirection rows (act 3) on effect + combat damage; 614.9 'no longer there' case not stated | cited only in module header Redirect | W1 open: damage redirection to another object: no redirect step (W6)	loop
-614.10	behaviour	proved	ReplRules.skip_row		R5 item 2: a step skipped by a stateless row of the game's one list (skipsAt on the step advance, loop_skip); one-shot skips not offered | 	loop
-614.10a	behaviour	proved-island	SkipStep.skipped_nothing			helper
+614.9	behaviour	proved	ReplR6.redirect_gone		R6 item 2: redirection rows (act 3) on effect + combat damage (ReplRules.redirect); the 'no longer a creature/planeswalker/battle on the battlefield' case: the row does not apply (redirect_gone)	loop
+614.10	behaviour	proved	ReplRules.skip_row		R6 item 2: a step skipped by any row of the game's one list (skipsAt on the step advance, loop_skip), one-shot rows written back (skipWb); turns and phases are not skip events	loop
+614.10a	behaviour	proved-island	ReplR6.skip_once_gone		R6: a one-shot skip row is used up by the occurrence it skips (wbRow on the step advance's write-back); the next one waits; was island SkipStep.skipped_nothing	helper
 614.10b	behaviour	open		B8	W1 open: skip-then-act: skip replacements are not RCtx events (W6)	
 614.11	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 614.11)	loop
 614.11a	behaviour	open		B8	W1 open: draw sequence resume: as 121.6b (W6)	
@@ -1324,7 +1324,7 @@ rule	class	status	theorem	needs	note	wired
 615.9	behaviour	open	Redirect.gated	gated Sh helper; need prevention-shield source recheck in Game	gated Sh helper; need prevention-shield source recheck in Game | W1 open: source-of-choice prevention with recheck: chosen-source record (W6)	
 615.10	behaviour	proved	CovW2_W1b.static_per_event	B8	cited only in module header ShieldLife | W1 open: static "prevent N of that damage" per event: expressible as RCtx.reps without write-back; leaf not written in W1 | W2 warm-up: proved	loop
 615.11	behaviour	proved	CovW3_W1e.each_shield	B8	W1 open: "next N to each of" shields: one record per object with the W1 write-back; leaf not written in W1 | W3 warm-up: one shield record per creature (each_shield); a shield applies only to damage to its creature (shield_own) and is depleted only by what its own tag prevented (deplete_own; CovW1_K09.shield_absorbs/reduces per creature)	loop
-615.12	behaviour	proved-island	CounterGuard.shield_unpreventable			island
+615.12	behaviour	proved	ReplR6.cant_prevent		R6: can't-be-prevented rows (act 10): no prevention row of the game applies to a matching damage event, no shield reduced; was island CounterGuard.shield_unpreventable	loop
 615.12a	behaviour	proved-island	CovSweep_Dmg.unpreventable_once		SWEEP: proved on the machine (CovSweep_Dmg.unpreventable_once)	helper
 615.13	behaviour	open		B8	W1 open: "when damage is prevented" triggers: no prevention event emitted (W6)	
 616.1	behaviour	proved	Refinement.r86_refines			loop

@@ -30,13 +30,14 @@ theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
+    (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, keyOf y = newKey (postG tbl x p rest) o →
       SB.dies (bfView (wb t)) y.p = false) :
     ∃ y ∈ (gpass t abil (effF tbl dest) p).s.g.objs, keyOf y = newKey (postG tbl x p rest) o := by
-  have hg := (resolveTop_perm abil tbl dest t.n p.active p.s x rest hs hx hd h11).2
+  have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨y, hy, hz, hyp⟩ := KwEntHook.resolve_obj _ x.1 o hf
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
   exact window_key abil t.n p.active _ _ rfl I hI hpres hsafe
@@ -48,6 +49,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
     (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
+    (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
     (hH : (postG tbl x p rest).entH = KwEntHook.compH)
     (he : (postG tbl x p rest).phyl.find? (·.1 == o.p.id) = some e)
@@ -57,7 +59,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
       SB.dies (bfView (wb t)) y.p = false) :
     ∃ y ∈ (gpass t abil (effF tbl dest) p).s.g.objs, y.zone = .battlefield ∧
       y.p.loyalty = (baseP (postG tbl x p rest) o).loyalty - 2 * e.2 := by
-  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hf I hI hpres hsafe
+  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
   exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o hH e he]; rfl⟩
 
@@ -67,6 +69,7 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
+    (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
     (hH : (postG tbl x p rest).entH = KwEntHook.impH)
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
@@ -76,7 +79,7 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     ∃ y ∈ (gpass t abil (effF tbl dest) p).s.g.objs, y.zone = .battlefield ∧
       y.p.ctrs = (baseP (postG tbl x p rest) o).ctrs
         ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 := by
-  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hf I hI hpres hsafe
+  obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
   exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2, KwEntHook.imp_loop _ o hH]; rfl⟩
 

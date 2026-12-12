@@ -34,11 +34,13 @@ theorem counter_none_evs (s : WG) (t : Nat) (h : s.g.objs.any (fun o => o.p.id =
 
 /-- 701.6a: the card goes to the graveyard first, with its own zone event -/
 theorem counter_card_event (s : WG) (t : Nat) (o : GO)
-    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hx : (s.g.ext 11).any (· == [Int.ofNat t]) = false) :
+    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hx : (s.g.ext 11).any (· == [Int.ofNat t]) = false)
+    (hr : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack .graveyard {}) = false) :
     (counterWG s t).g.evs = s.g.evs ++ [.zone t s.g.fresh .stack .graveyard, .countered t] := by
   have h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true :=
     List.any_eq_true.2 ⟨o, List.mem_of_find?_eq_some hf, (List.find?_some hf :)⟩
-  rw [counter_evs s t h]; simp [leaveStack, exZ_plain _ _ _ hx, moveStackObj, hf]
+  rw [counter_evs s t h, leaveStack_norow s t .graveyard (by rw [exZ_plain _ _ _ hx]; exact hr)]
+  simp [leaveRaw, exZ_plain _ _ _ hx, moveStackObj, hf]
 
 /-- 603.10e: a "whenever a spell is countered" trigger looks back -/
 theorem counter_fires_pre (abil : GO → List GPat) (pre post : Game) (t : Nat) :

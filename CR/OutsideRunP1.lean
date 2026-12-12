@@ -40,11 +40,11 @@ theorem primR_out (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).
   (Lib.primR_gkeeps pick rs src g q).outside
 
 theorem damageStepR_out (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).outside = g.outside :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).outside
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).outside
 
 theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).outside = g.outside := by
   have h1 : (discardTo R pl ids g).outside = g.outside :=
-    foldl_out _ (fun h i => by split; exact run_outside_eq (disc1 pl i) h (fun x => x); rfl) ids g
+    foldl_out _ (fun h i => by split; exact run_outside_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1
@@ -55,7 +55,7 @@ theorem dropC_out (c : CS) : (dropC c).ps.s.g.outside = c.ps.s.g.outside := by
 
 syntax "gout" : tactic
 macro_rules | `(tactic| gout) => `(tactic| first | rfl | (split <;> gout) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_out, attachPG_out, runPrims_out, moveFirst_out, moveBf_out, setTap_out,
     putOnto_out, step_out, tapAll_out, sacAll_outside, retAll_outside, exGy_outside, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_out, discG_out] <;> gout))
 

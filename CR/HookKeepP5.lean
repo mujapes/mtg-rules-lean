@@ -66,13 +66,27 @@ theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick 
     · exact wbG_hk _ g
     · exact (wbG_hk _ g).trans (primD_xe _ _ _ _).hk
 
+theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR sp pick rs src g q) := by
+  have hw : ∀ off tr, HK g (ReplDmg.wbB off tr g) := by
+    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g
+    refine ⟨by rw [he], by rw [he], ?_⟩
+    rw [ReplDmg.wbB_ext off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
+    exact List.prefix_refl _
+  unfold ReplDmg.primGR; split
+  · exact primRD_hk _ _ _ _ _ _
+  · split
+    · exact HK.refl g
+    · split
+      · exact hw _ _
+      · exact (hw _ _).trans (primD_xe _ _ _ _).hk
+
 theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
     ∀ (l : List α) (g : Game), HK g (l.foldl f g)
   | [], g => HK.refl g
   | a :: l, g => (hf g a).trans (foldl_hk' f hf l (f g a))
 
 theorem damageStepR_hk (X : RCtx) (g : Game) (ds asg) : HK g (damageStepR X g ds asg) :=
-  foldl_hk' _ (fun h a => primRD_hk _ _ _ _ h _) _ g
+  foldl_hk' _ (fun h a => primGR_hk _ _ _ _ h _) _ g
 
 theorem tmove_hk(R : Rules) (hR : ∀ y, HKD (R.eff y)) (m : TMove) (c : CS) : WK c.ps.s (m.apply R c).ps.s := by
   cases m with

@@ -6,6 +6,7 @@ import CR.GameReplace
 import CR.Exalted
 import CR.GameValidStackP1
 import CR.GameValidStackP2
+import CR.ReplStack
 -- part 3 of CR.GameValidStack (lines 671-991 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -263,11 +264,41 @@ theorem exZ_ne_outside (g : Game) (t : Nat) (z : Zone) (h : z ≠ .outside) : ex
 theorem exZ_plain (g : Game) (t : Nat) (z : Zone) (h : (g.ext 11).any (· == [Int.ofNat t]) = false) : exZ g t z = z := by
   unfold exZ; rw [h]; rfl
 
+/-- the move of a spell object off the stack as written (no replacement step): the target of the bridge -/
+def leaveRaw (s : WG) (t : Nat) (z : Zone) : WG :=
+  { s with stack := s.stack.filter (fun y => !(isSpell y && y.1 == t)), g := moveStackObj s.g t z }
+
+/-- the game the spell's move runs on: the rows that applied written back, the rows' entry modifications
+on the entry hooks (ReplStack) -/
+def lsS (s : WG) (t : Nat) (z : Zone) : WG :=
+  { s with g := ReplStack.hookG (ReplStack.outG s.g t (exZ s.g t z)) t (ReplStack.outZ s.g t (exZ s.g t z)).2 }
+
+/-- where the spell goes after the game's rows (614.6) -/
+def lsZ (s : WG) (t : Nat) (z : Zone) : Zone := (ReplStack.outZ s.g t (exZ s.g t z)).1
+
 /-- a spell object leaves the stack to zone z (608.2n resolved, 701.6 countered), or to exile if it was
-cast under an "exile it instead" permission (R35) -/
+cast under an "exile it instead" permission (R35). Core item 2 (614.6 / 614.12 / 616.1b): the move is an
+event of the one replacement step on the game's rows (ReplStack.outZ): it goes where the rows say, enters
+the battlefield as the rows say (tapped, +1/+1 counters through the entry machinery entO; control as a
+layer-2 row), and the rows that applied write back (ReplStack.outG) -/
 def leaveStack (s : WG) (t : Nat) (z : Zone) : WG :=
-  { s with stack := s.stack.filter (fun y => !(isSpell y && y.1 == t)),
-           g := moveStackObj s.g t (exZ s.g t z) }
+  { leaveRaw (lsS s t z) t (lsZ s t z) with
+    g := ReplStack.fin s.g (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g }
+
+/-- leaveStack is the move as written on the hooked game, then only the entry hooks and the extension store
+change -/
+theorem leaveStack_eq (s : WG) (t : Nat) (z : Zone) : ∃ e,
+    leaveStack s t z = { leaveRaw (lsS s t z) t (lsZ s t z) with
+      g := { (leaveRaw (lsS s t z) t (lsZ s t z)).g with entT := s.g.entT, entP1 := s.g.entP1, ext := e } } := by
+  obtain ⟨e, he⟩ := ReplStack.fin_eq s.g (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g
+  exact ⟨e, by unfold leaveStack; rw [he]⟩
+
+theorem lsZ_ne_stack (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) : lsZ s t z ≠ .stack :=
+  ReplStack.outZ_ne_stack s.g t (exZ s.g t z) (exZ_ne_stack _ _ _ hz0)
+
+theorem lsZ_ok (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) : lsZ s t z ≠ .stack ∧ lsZ s t z ≠ .outside :=
+  ReplStack.outZ_ok s.g t (exZ s.g t z) (exZ_ne_stack _ _ _ hz0) (exZ_ne_outside _ _ _ hzo)
+
 
 /-- 701.6a + 603.10e (R24): countering a spell on the stack also emits the `countered` event (looked back at, GameTrig.looksBack); nothing on the stack under t: no event -/
 def counterWG (s : WG) (t : Nat) : WG :=
@@ -275,9 +306,9 @@ def counterWG (s : WG) (t : Nat) : WG :=
     { leaveStack s t .graveyard with g := { (leaveStack s t .graveyard).g with evs := (leaveStack s t .graveyard).g.evs ++ [.countered t] } }
   else leaveStack s t .graveyard
 
-theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) (h12 : Valid12 s.g) (hw : WinOK s) :
-    Valid12 (leaveStack s t z).g ∧ WinOK (leaveStack s t z) := by
-  unfold leaveStack moveStackObj
+theorem leaveRaw_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (leaveRaw s t z).g ∧ WinOK (leaveRaw s t z) := by
+  unfold leaveRaw moveStackObj
   split
   · refine ⟨h12, ⟨?_, hw.2.1, hw.2.2⟩⟩
     intro x hx hs; exact hw.1 x (List.mem_filter.mp hx).1 hs
@@ -294,7 +325,27 @@ theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z �
       simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
       rcases hx with ⟨hx, _⟩ | rfl
       · exact hw.2.1 x hx
-      · exact ⟨fun hz => absurd hz (exZ_ne_stack _ _ _ hz0), exZ_ne_outside _ _ _ hzo⟩
+      · exact ⟨fun hz => absurd hz hz0, hzo⟩
+
+theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .outside) (h12 : Valid12 s.g) (hw : WinOK s) :
+    Valid12 (leaveStack s t z).g ∧ WinOK (leaveStack s t z) := by
+  have hz := ReplStack.outZ_ok s.g t (exZ s.g t z) (exZ_ne_stack _ _ _ hz0) (exZ_ne_outside _ _ _ hzo)
+  have r := leaveRaw_inv (lsS s t z) t _ hz.1 hz.2 h12 hw
+  obtain ⟨e, he⟩ := leaveStack_eq s t z
+  rw [he]; exact r
+
+theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z).entT = g.entT ∧ (moveStackObj g t z).entP1 = g.entP1 := by
+  unfold moveStackObj; split <;> exact ⟨rfl, rfl⟩
+
+/-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
+theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
+    (h : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack (exZ s.g t z) {}) = false) :
+    leaveStack s t z = leaveRaw s t (exZ s.g t z) := by
+  obtain ⟨h1, h2⟩ := ReplStack.outZ_none _ _ _ h
+  unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
+  unfold ReplStack.fin; simp only [Nat.lt_irrefl, ite_false]
+  have ⟨a, b⟩ := moveStackObj_hooks s.g t (exZ s.g t z)
+  unfold leaveRaw; rw [← a, ← b]
 
 theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
     Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=

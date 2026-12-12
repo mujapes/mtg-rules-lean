@@ -54,9 +54,9 @@ theorem v6x_back (e) (s s' : WG) (hb : Keeps s'.g s.g)
 theorem effOf_v6x (e) (tbl : (Nat × Nat) → EffI) (x) (s : WG) (h : V6x e s) : V6x e (effOf tbl x s) :=
   v6x_back e s _ (EffI.back (tbl x) s.g) (fun y hy _ _ => hy) h
 
-theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x e s) : V6x e (leaveStack s t z) := by
+theorem leaveRaw_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x e s) : V6x e (leaveRaw s t z) := by
   intro o ho hoz he
-  unfold leaveStack moveStackObj at ho ⊢
+  unfold leaveRaw moveStackObj at ho ⊢
   split at ho
   · rename_i hn
     have hne : o.p.id ≠ t := by
@@ -69,7 +69,11 @@ theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6
     rcases ho with ⟨ho, hne⟩ | rfl
     · simp only [List.mem_filter, isSpell, Bool.not_and, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
       exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
-    · exact absurd hoz (exZ_ne_stack _ _ _ hz0)
+    · exact absurd hoz hz0
+
+theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x e s) : V6x e (leaveStack s t z) := by
+  obtain ⟨x, hx⟩ := leaveStack_eq s t z
+  rw [hx]; exact leaveRaw_v6x e (lsS s t z) t _ (lsZ_ne_stack s t z hz0) h
 
 theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s) : V6x e (copyWG s t c) := by
   unfold copyWG; split
@@ -81,13 +85,13 @@ theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s) : V6x e (
     · exact List.mem_cons_self
 
 /-- the resolving spell's card is the only exception; after it leaves, Valid₆ holds again -/
-theorem leave_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x (some t) s) :
-    Valid₆ (leaveStack s t z) := by
+theorem leaveRaw_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x (some t) s) :
+    Valid₆ (leaveRaw s t z) := by
   intro o ho hoz
-  have h' := leave_v6x (some t) s t z hz0 h o ho hoz
+  have h' := leaveRaw_v6x (some t) s t z hz0 h o ho hoz
   apply h'
   intro e; cases e
-  unfold leaveStack moveStackObj at ho
+  unfold leaveRaw moveStackObj at ho
   split at ho
   · rename_i hn
     have := List.find?_eq_none.mp hn o ho
@@ -95,7 +99,12 @@ theorem leave_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6
   · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
     rcases ho with ⟨_, hne⟩ | ho
     · simp at hne
-    · rw [ho] at hoz; exact absurd hoz (exZ_ne_stack _ _ _ hz0)
+    · rw [ho] at hoz; exact absurd hoz hz0
+
+theorem leave_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6x (some t) s) :
+    Valid₆ (leaveStack s t z) := by
+  obtain ⟨x, hx⟩ := leaveStack_eq s t z
+  rw [hx]; exact leaveRaw_self_v6 (lsS s t z) t _ (lsZ_ne_stack s t z hz0) h
 
 theorem v6_iff (s : WG) : Valid₆ s ↔ V6x none s :=
   ⟨fun h o ho hz _ => h o ho hz, fun h o ho hz => h o ho hz (by simp)⟩

@@ -262,11 +262,15 @@ theorem loop_draw (R : Rules) (s : FC) (X : RCtx) (h : ¬(s.turnNo = 1 ∧ R.tab
     (skipX R s X).drawR = drawWith X.drawR := by
   unfold skipX; rw [if_neg h]
 
-/-- THEOREM (510.2 / 615 on the loop): combat damage is replaced through the card data's rows for that source
-AND the game's stateless rows (prevention of all, redirection, amount changes, can't happen) -/
-theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) :
-    (skipX R s X).reps = fun g sp => withRows (X.reps g sp) g sp := by
+/-- THEOREM (510.2 / 615 on the loop): the loop hands combat damage the card data's rows unchanged; every
+combat damage event of the step reads the game's stored rows itself, stateful ones included, from the
+current game and writes the used ones back (GameValidStack.damageStepR = fold of ReplDmg.primGR) -/
+theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) : (skipX R s X).reps = X.reps := by
   unfold skipX; split <;> rfl
+
+theorem loop_combat_step (X : RCtx) (g : Game) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) :
+    GameValidStack.damageStepR X g ds asg =
+      (shMerge g (asg.filter (dealsNow g ds)) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (GameValidStack.chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
 
 theorem foldl_max_ge : ∀ (xs : List (Rep Prim)) (m : Nat),
     m ≤ xs.foldl (fun m r => max m (r.tag + 1)) m ∧ ∀ x ∈ xs, x.tag < xs.foldl (fun m r => max m (r.tag + 1)) m
@@ -303,22 +307,22 @@ theorem shield_game (g : Game) (tr : List (Nat × Nat × Nat)) (htr : tr ≠ [])
   | cons a l => simp
 
 /-- THEOREM (614.10 / 500.11 on the loop): the next step is skipped when the card data says so OR the game's
-stateless rows replace that step of its active player by nothing; a skipped step is passed with no
+rows replace that step of its active player by nothing (one-shot rows written back: skipWb); a skipped step is passed with no
 turn-based actions and no priority (advStepX's skip branch) -/
 theorem loop_skip (R : Rules) (a : Bool) (fs : FS) :
     skipsAt R a fs = (R.skips (pnext R a fs) ||
       skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g (pnext R a fs).active (pnext R a fs).step) := rfl
 
-/-- THEOREM (614.10): a stateless "skip" row (pattern 9, act 0) that applies to player pl's step, alone among
+/-- THEOREM (614.10): a "skip" row (pattern 9, act 0, lasting or one-shot) that applies to player pl's step, alone among
 the applicable candidates' choices, skips it -/
-theorem skip_row (g : Game) (pl : Nat) (st : Step) (ha : ∃ r ∈ stateless g, r.applies (.skip pl (ReplGame.stepCode st)) = true)
-    (hn : ∀ c ∈ cands (stateless g) (.skip pl (ReplGame.stepCode st)), c.rewrite (.skip pl (ReplGame.stepCode st)) = none) :
+theorem skip_row (g : Game) (pl : Nat) (st : Step) (ha : ∃ r ∈ rows g, r.applies (.skip pl (ReplGame.stepCode st)) = true)
+    (hn : ∀ c ∈ cands (rows g) (.skip pl (ReplGame.stepCode st)), c.rewrite (.skip pl (ReplGame.stepCode st)) = none) :
     skipNow g pl st = true := by
-  unfold skipNow repl replace
-  cases hc : cands (stateless g) (.skip pl (ReplGame.stepCode st)) with
+  unfold skipNow replG repl replace
+  cases hc : cands (rows g) (.skip pl (ReplGame.stepCode st)) with
   | nil => exact absurd hc (cands_ne ha)
   | cons c cs =>
-    have hl : (stateless g).length ≠ 0 := by
+    have hl : (rows g).length ≠ 0 := by
       intro h0; obtain ⟨r, hr, _⟩ := ha; rw [List.length_eq_zero_iff.mp h0] at hr; cases hr
     obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hl
     rw [hn']; simp only [replaceF, hc]
