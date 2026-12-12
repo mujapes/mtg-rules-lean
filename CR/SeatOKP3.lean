@@ -1,6 +1,7 @@
 import CR.GameLeaveAll
 import CR.SeatOKP1
 import CR.SeatOKP2
+import CR.ReplSeat
 set_option linter.deprecated false
 -- part 3 of CR.SeatOK (lines 575-851 of the pre-split file; kernel/notes/module-splits.md)
 
@@ -61,7 +62,7 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
   unfold advStepX; dsimp only
-  by_cases hk : R.skips (pnext R a fs) = true
+  by_cases hk : skipsAt R a fs = true
   · simp only [hk, ite_true]; exact h
   · simp only [hk]; exact entW_seats R X hX _ _ h
 
@@ -99,7 +100,7 @@ theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List N
 theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : RCtxOK n (skipX R s X) := by
   unfold skipX; split
   · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact hX
+  · exact ReplKeep.drawWith_all (EffI.seatOK n) _ hX (fun ap => ReplKeep.replT_seat n _ trivial)
 
 theorem backE_seatOK {n : Nat} (pl : Nat) : ∀ (ms acc : List Nat), (Dig.backE pl ms acc).seatOK n
   | [], _ => trivial
@@ -130,7 +131,8 @@ theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Di
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
   refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
   show (effLoop s R k).seatOK n
-  unfold effLoop; split
+  refine ReplKeep.replT_seat n _ ?_
+  unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2 _ _ _ _ ?_
   simp only [effChosen]

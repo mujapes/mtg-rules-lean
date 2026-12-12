@@ -1,0 +1,65 @@
+import CR.ReplKeep
+import CR.FcastRunP1
+/-! Core item 2: the one replacement step (ReplGame.replT) keeps NG (no new cast permissions). -/
+namespace CR.ReplKeep
+open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.FcastRun
+
+theorem wbF_fcast (ev : Game → Option REv) (g : Game) : (wbF ev g).fcast = g.fcast := by
+  unfold wbF; split
+  · rfl
+  · unfold ReplGame.wbG; split <;> rfl
+
+theorem evT_NG (P) (ev : Game → Option REv) (dk : REv → EffI) (orig : EffI)
+    (hd : ∀ e, NG P (dk e)) (ho : NG P orig) : NG P (evT ev dk orig) :=
+  evT_all (NG P) (fun _ _ h => h) (fun _ _ ha hb => ⟨ha, hb⟩) ev dk orig
+    (fun g x hx => .inl (by rw [wbF_fcast] at hx; exact hx)) hd ho
+
+theorem idb_NG (P) : NG P (.book (fun g => g) id_book) := fun _ _ hx => .inl hx
+
+theorem rep_NG (P) (e : EffI) (h : NG P e) : ∀ n, NG P (rep e n) :=
+  rep_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) e h
+
+theorem dkG_NG (P) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z, NG P (mk i z))
+    (ht : ∀ n, NG P (tok n)) : ∀ e, NG P (dkG mk tok e) :=
+  dkG_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial)
+    (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun _ _ hx => .inl hx)
+    (fun _ _ he hk => ⟨he, hk⟩) mk tok hm ht
+/-! ## NG -/
+
+
+theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
+  | .prims src ps, _ =>
+      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+  | .draw pl, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .leave t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .move t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .first q z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .destroy t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .sacrifice t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .token p, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P _ trivial)) trivial
+  | .tokenOf pk, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P _ trivial)) trivial
+  | .seq a b, h => ⟨replT_NG P a h.1, replT_NG P b h.2⟩
+  | .under e pl, h => replT_NG P e h
+  | .bind e k, h => ⟨replT_NG P e h.1, fun n => replT_NG P (k n) (h.2 n)⟩
+  | .choose _ _ _ _ _ _ o, h => fun i => replT_NG P (o i) (h i)
+  | .look r k, h => fun i => replT_NG P (k i) (h i)
+  | .tap _ _, h => h
+  | .control _ _, h => h
+  | .animate _, h => h
+  | .typeC _ _ _ _ _ _ _ _, h => h
+  | .fromOut _ _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .joinAtk _ _ _, h => h
+  | .desig _ _ _, h => h
+  | .book _ _, h => h
+  | .gen _ _ _ _, h => h
+  | .lose _, h => h
+  | .delay _ _ _ _ _, h => h
+  | .attach _ _, h => h
+  | .attachP _ _, h => h
+  | .putOnto _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
+  | .putOntoC _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
+  | .bottom _ _, h => h
+  | .arrange _ _ _ _, h => h
+  | .emblem _, h => h
+
+end CR.ReplKeep

@@ -14,14 +14,22 @@ call `repl` (see core-audit round 4).
 namespace CR.ReplOne
 open CR CR.Gm
 
+/-- 614.1c/614.12/616.1b: what an entering object's replacement effects changed: enters tapped, with
+`p1` +1/+1 counters (122.6), under the control of player `ctl - 1` (0 = unchanged) -/
+structure EntM where
+  tap : Bool := false
+  p1 : Nat := 0
+  ctl : Nat := 0
+
 /-- the one replacement-event type -/
 inductive REv where
-  | prim (q : Prim)
-  | draw (pl : Nat)
-  | move (i : Nat) (to : Zone)
-  | create (pl n : Nat)
-  | skip (pl step : Nat)
-
+  | prim (src : Nat) (q : Prim)                 -- 120/615 damage, 614.16 counters, 119 life, poison (src: the source)
+  | draw (pl : Nat)                             -- 121.1/614.11: one card drawn
+  | move (i : Nat) (fr to : Zone) (m : EntM)    -- 400.7/614.6/614.12: object i from zone fr to zone to
+  | destroy (i : Nat)                           -- 701.8: destruction (701.19 regeneration, 122.1c shield)
+  | create (pl n : Nat)                         -- 111.1/614.16: n tokens for pl
+  | skip (pl step : Nat)                        -- 614.10: a step / phase / turn of pl
+  | act (i k : Nat)                             -- a replacement's own result on object i: 0 regenerate (701.19a), 1 shield counter off (122.1c)
 /-- THE ONE replacement step -/
 def repl (pick : List (Rep REv) → REv → Nat) (rs : List (Rep REv)) (e : REv) : Option REv × List (Rep REv) :=
   replace pick rs e
@@ -30,13 +38,13 @@ def repl (pick : List (Rep REv) → REv → Nat) (rs : List (Rep REv)) (e : REv)
 def liftP (r : Rep Prim) : Rep REv where
   tag := r.tag
   tier := r.tier
-  applies := fun e => match e with | .prim q => r.applies q | _ => false
-  rewrite := fun e => match e with | .prim q => (r.rewrite q).map .prim | e => some e
+  applies := fun e => match e with | .prim _ q => r.applies q | _ => false
+  rewrite := fun e => match e with | .prim s q => (r.rewrite q).map (.prim s) | e => some e
 
-theorem cands_liftP (rs : List (Rep Prim)) (q : Prim) :
-    cands (rs.map liftP) (.prim q) = (cands rs q).map liftP := by
+theorem cands_liftP (rs : List (Rep Prim)) (s : Nat) (q : Prim) :
+    cands (rs.map liftP) (.prim s q) = (cands rs q).map liftP := by
   unfold cands
-  have hf : (rs.map liftP).filter (·.applies (.prim q)) = (rs.filter (·.applies q)).map liftP := by
+  have hf : (rs.map liftP).filter (·.applies (.prim s q)) = (rs.filter (·.applies q)).map liftP := by
     rw [List.filter_map]; rfl
   simp only [hf, List.map_map]
   have ht : ((fun r : Rep REv => r.tier) ∘ liftP) = (fun r : Rep Prim => r.tier) := rfl
@@ -48,10 +56,10 @@ theorem getD_map' {α β : Type} (f : α → β) (l : List α) (i : Nat) (d : α
 
 /-- BRIDGE (614.5 + 616.1 on the one list): with the chooser reading the same candidates, the one step on the lifted
 rows yields the lifted result of the old per-kind step, fuel by fuel -/
-theorem replaceF_liftP (pick : List (Rep Prim) → Prim → Nat) (pick' : List (Rep REv) → REv → Nat)
-    (hp : ∀ cs q, pick' (cs.map liftP) (.prim q) = pick cs q) :
+theorem replaceF_liftP (pick : List (Rep Prim) → Prim → Nat) (pick' : List (Rep REv) → REv → Nat) (s : Nat)
+    (hp : ∀ cs q, pick' (cs.map liftP) (.prim s q) = pick cs q) :
     ∀ (n : Nat) (rs : List (Rep Prim)) (q : Prim),
-      (replaceF pick' n (rs.map liftP) (.prim q)).1 = (replaceF pick n rs q).1.map .prim := by
+      (replaceF pick' n (rs.map liftP) (.prim s q)).1 = (replaceF pick n rs q).1.map (.prim s) := by
   intro n
   induction n with
   | zero => intro rs q; rfl
@@ -78,10 +86,10 @@ theorem replaceF_liftP (pick : List (Rep Prim) → Prim → Nat) (pick' : List (
 
 /-- THEOREM (bridge): the loop's combat-damage replacement (DmgLoop.primRD over X.reps) is the one step `repl` on
 the lifted rows -/
-theorem replace_liftP (pick : List (Rep Prim) → Prim → Nat) (pick' : List (Rep REv) → REv → Nat)
-    (hp : ∀ cs q, pick' (cs.map liftP) (.prim q) = pick cs q) (rs : List (Rep Prim)) (q : Prim) :
-    (repl pick' (rs.map liftP) (.prim q)).1 = (replace pick rs q).1.map .prim := by
-  unfold repl replace; rw [List.length_map]; exact replaceF_liftP pick pick' hp _ rs q
+theorem replace_liftP (pick : List (Rep Prim) → Prim → Nat) (pick' : List (Rep REv) → REv → Nat) (s : Nat)
+    (hp : ∀ cs q, pick' (cs.map liftP) (.prim s q) = pick cs q) (rs : List (Rep Prim)) (q : Prim) :
+    (repl pick' (rs.map liftP) (.prim s q)).1 = (replace pick rs q).1.map (.prim s) := by
+  unfold repl replace; rw [List.length_map]; exact replaceF_liftP pick pick' s hp _ rs q
 
 /-- THEOREM (614.5 on the one step): the rows left after an event are a sublist of the rows offered: each row is
 used at most once on an event -/

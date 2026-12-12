@@ -72,7 +72,7 @@ theorem casc_key_kinds (x : Nat × Nat) (h : isCasc x = true) :
 
 /-- THEOREM (702.85a): in the loop a cascade trigger resolves as the engine's cascade -/
 theorem casc_resolves (s : FC) (R : Rules) (x : Nat × Nat) (h : isCasc x = true) :
-    (rulesC s R).eff x = cascLoop R s.cc.c.ps.s.g s.chs x.1 := rulesC_casc s R x h
+    (rulesC s R).eff x = ReplGame.replT (cascLoop R s.cc.c.ps.s.g s.chs x.1) := rulesC_casc s R x h
 
 /-- THEOREM (702.85a, 202.3e): the spell's mana value read at resolution is its card MV plus X
 times its {X} count (X from its cast choices), for you = its controller -/

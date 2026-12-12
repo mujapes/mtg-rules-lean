@@ -84,7 +84,7 @@ theorem extras_two (R : Rules) (fs : FS) (a b : TurnPos)
     List.cons_append, List.filter_cons, hb, ha, if_true, List.filter_nil]
 
 /-- the step advance writes the rest of the queue back into the game (it persists across steps) -/
-theorem advStepX_xq_skip (R : Rules) (X : RCtx) (att : Bool) (fs : FS) (hs : R.skips (pnext R att fs) = true) :
+theorem advStepX_xq_skip (R : Rules) (X : RCtx) (att : Bool) (fs : FS) (hs : skipsAt R att fs = true) :
     (advStepX R X att fs).ps.s.g.xq = (pnextQ R att fs).2 := by
   simp [advStepX, hs, withXqT]
 

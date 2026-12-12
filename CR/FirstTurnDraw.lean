@@ -12,19 +12,19 @@ the step the day/night of the turn, R34 GAPS 341: CR/DayNightLoop.)
 namespace CR.FirstTurnDraw
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
-/-- THEOREM (103.8c): with any number of players other than two, nobody's first draw is skipped -/
-theorem multi_draws (R : Rules) (s : FC) (X : RCtx) (h : R.table.n ≠ 2) : (skipX R s X).drawR = X.drawR := by
+/-- THEOREM (103.8c): with any number of players other than two, nobody's first draw is skipped (core item 2: the draw goes through the game's replacement rows, ReplGame.drawWith) -/
+theorem multi_draws (R : Rules) (s : FC) (X : RCtx) (h : R.table.n ≠ 2) : (skipX R s X).drawR = ReplGame.drawWith X.drawR := by
   simp [skipX, h]
 
 /-- THEOREM (103.8a only on the first turn, 504.1): after turn 1 the draw step's draw is never replaced by the rule -/
-theorem later_draws (R : Rules) (s : FC) (X : RCtx) (h : s.turnNo ≠ 1) : (skipX R s X).drawR = X.drawR := by
+theorem later_draws (R : Rules) (s : FC) (X : RCtx) (h : s.turnNo ≠ 1) : (skipX R s X).drawR = ReplGame.drawWith X.drawR := by
   simp [skipX, h]
 
 /-- THEOREM (103.8a): the rule only ever touches the draw replacement (besides handing on the day/night) -/
 theorem skip_only_draw (R : Rules) (s : FC) (X : RCtx) :
-    ∃ d, skipX R s X = { X with drawR := d, dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn } := by
+    ∃ d, skipX R s X = { X with drawR := d, dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn, reps := fun g sp => ReplGame.withRows (X.reps g sp) g sp } := by
   unfold skipX; split
   · exact ⟨_, rfl⟩
-  · exact ⟨X.drawR, rfl⟩
+  · exact ⟨_, rfl⟩
 
 end CR.FirstTurnDraw

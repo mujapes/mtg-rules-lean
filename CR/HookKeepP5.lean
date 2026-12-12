@@ -1,3 +1,4 @@
+import CR.ReplHK
 import CR.HookKeepP4
 set_option linter.deprecated false
 /-!
@@ -27,7 +28,7 @@ theorem drawC_hk (X : RCtx) (hX : DrawHK X) (ap : Nat) (g : Game) : HK g (drawC 
 theorem skipX_hk (R : Rules) (s : FC) (X : RCtx) (hX : DrawHK X) : DrawHK (skipX R s X) := by
   unfold skipX; split
   · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact hX
+  · exact ReplKeep.drawWith_all HKD _ hX (fun ap => ReplKeep.replT_HKD _ trivial)
 
 theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD sp src g q) := by
   have hp := fun g q => prim_xe src g q

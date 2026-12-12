@@ -1,3 +1,4 @@
+import CR.ReplGame
 import CR.GameValidStack
 import CR.GameLand
 import CR.DayNightPrev
@@ -82,13 +83,20 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
         · exact hadv
       · exact hadv
 
+/-- 614.10 / 500.11: the next step is skipped: by the card data (Rules.skips) or by a stateless row of the
+game's one replacement list (core item 2, ReplGame.skipNow) -/
+def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
+  R.skips (pnext R attacked fs) ||
+    ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs.ps.s).g
+      (pnext R attacked fs).active (pnext R attacked fs).step
+
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   let p := pnext R attacked fs
   -- 500.9 (R26): the added steps still waiting stay recorded in the game
   let s0 := withXqT (pnextQ R attacked fs).2 R.table.n p fs.ps.s
   -- 500.11/614.10: a skipped step is passed as though it didn't exist: no turn-based actions,
   -- no "at the beginning of" triggers, no priority
-  if R.skips p then
+  if skipsAt R attacked fs then
     { pos := p, again := false,
       ps := { s := s0, active := p.active, holder := p.active, passes := 0, stepDone := true } }
   else

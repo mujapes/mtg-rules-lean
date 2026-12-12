@@ -9,7 +9,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 /-- THEOREM (117.2c, 703.3, 117.3a): entering a step that is not skipped, the loop first performs the
 step's turn-based action (entW0), then collects what triggered (begT, on the step-begin event and the
 action's events), and the active player is the one to get priority (holder = active, no passes) -/
-theorem advance_enters (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : R.skips (pnext R a fs) = false) :
+theorem advance_enters (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
     (advStepX R X a fs).ps.s =
       begT R.abil (pnext R a fs) (entW0 R X (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s))
         R.tmore R.tonce (phEvs (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g ++

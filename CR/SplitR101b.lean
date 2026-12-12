@@ -38,7 +38,7 @@ theorem ltb_from_battlefield (g : Game) (src : Nat) (o : GO) (hf : findBf g src 
   ⟨finZ o, by rw [KwSacCost.sac_event g src o hf]; simp⟩
 
 /-- 614.1b: a skipped step happens not at all: no events are generated -/
-theorem skip_no_events (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : R.skips (pnext R a fs) = true) :
+theorem skip_no_events (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.g.evs = fs.ps.s.g.evs := (SkipStep.skipped_nothing R X a fs h).1
 
 /-- 615.4: prevention of a damage event cannot change events already logged -/

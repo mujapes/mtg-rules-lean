@@ -1,3 +1,4 @@
+import CR.ReplGame
 import CR.GameValidStack
 import CR.GameLand
 import CR.DayNightPrev
@@ -359,13 +360,17 @@ def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.
 draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   -- R34 (GAPS 341): the day/night as the next step begins (the value fcstep stores in FC.dn when it is the untap step)
-  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn }
+  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn, drawR := ReplGame.drawWith X.drawR, reps := fun g sp => ReplGame.withRows (X.reps g sp) g sp }   -- core item 2: the draw step's draw and combat damage through the game's replacement rows
   if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
 by the card data (with the loop context) -/
-def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
+def effLoop0 (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
   if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1 else R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs)
+
+/-- core item 2 (614-616): every event of the resolving effect goes through the one replacement step on the
+game's rows (ReplGame.replT) -/
+def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI := ReplGame.replT (effLoop0 s R k)
 
 def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
 /-- 601.2f (R27): cost reductions (k generic) apply last, to the total with X, never below zero -/
@@ -772,7 +777,7 @@ theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FC
     have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
         Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
       unfold advStepX; dsimp only
-      by_cases hk : R.skips (pnext R a (fsOf s)) = true
+      by_cases hk : skipsAt R a (fsOf s) = true
       · simp only [hk, ite_true]; exact ⟨hq, hv⟩
       · simp only [hk]; exact e
     have e2 := settleC_ok R _ e'.1 e'.2

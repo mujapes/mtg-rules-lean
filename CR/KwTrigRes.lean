@@ -54,10 +54,10 @@ theorem kt_begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → 
 (Rules.eff: the table's effect, under the loop context effCtx), never as a spell's chosen mode/X/kicker
 variant, a ward or a cascade -/
 theorem kt_resolves (s : FC) (R : Rules) (k : Nat × Nat) (hk : isKT k = true) :
-    effLoop s R k = R.effCtx s.pos.active R.table.n k (R.eff k) := by
+    effLoop s R k = ReplGame.replT (R.effCtx s.pos.active R.table.n k (R.eff k)) := by
   have hc := (kt_not_other k hk).2.2.2
   have h0 := (kt_not_other k hk).1
-  simp [effLoop, hc, effChosen, h0]
+  simp [effLoop, effLoop0, hc, effChosen, h0]
 
 /-- 603.4: an effect guarded by an intervening-if condition, checked again as it resolves -/
 def ifE (c : Game → Bool) (e : EffI) : EffI := .look (fun g => if c g then 1 else 0) (fun b => if b = 1 then e else .prims 0 [])

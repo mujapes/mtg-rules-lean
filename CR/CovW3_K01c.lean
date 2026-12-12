@@ -9,8 +9,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 step logs nothing; an entered step logs only its turn-based action's events (entW0) and then its
 begin event -/
 theorem between_steps (R : Rules) (X : RCtx) (a : Bool) (fs : FS) :
-    (R.skips (pnext R a fs) = true → (advStepX R X a fs).ps.s.g.evs = fs.ps.s.g.evs) ∧
-    (R.skips (pnext R a fs) = false → (advStepX R X a fs).ps.s.g.evs =
+    (skipsAt R a fs = true → (advStepX R X a fs).ps.s.g.evs = fs.ps.s.g.evs) ∧
+    (skipsAt R a fs = false → (advStepX R X a fs).ps.s.g.evs =
       (entW0 R X (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s)).g.evs ++
         [Event.begin (stepCode (pnext R a fs).step) (pnext R a fs).active]) := by
   refine ⟨fun h => by simp [advStepX, h, withXqT], fun h => ?_⟩
