@@ -130,7 +130,7 @@ theorem component_follows (g : Game) (o : GO) (i : Nat) (z : Zone) (ho : o ∈ g
       ∃ n, Event.zone o.p.id n .phased z ∈ (Gm.run (bfView g) g.fresh g.objs).2.1 := by
   have hb : onBf o = false := by simp [onBf, hz]
   have hpd : pdest (bfView g) o = some z := by
-    simp [pdest, hz, hp, bfView, hd, hzb, hzs, hzo]
+    simp [pdest, hz, hp, bfView, partDestNow, hd, hzb, hzs, hzo]
   have ha : Gm.act (bfView g) o = some { o with zone := z, partOf := none, p := ({ o.p with ctrl := o.owner }).reborn } := by
     simp [Gm.act, hb, hc, hpd]
   refine ⟨ha, ?_, ?_⟩
