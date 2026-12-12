@@ -1,0 +1,85 @@
+import CR.ReplR8
+import CR.KwCompleatedLoop
+/-!
+# Core item 2, round 10: the closing theorem (614-616 on every input of the loop)
+
+`cost_kinds`: every cost kind that is an event (tap, sacrifice, discard the card, exile it from the graveyard,
+life payment, loyalty counters put) is offered to the one replacement step: replaced by nothing, the cost
+changes no state (the cost still counts as paid, HOLES R9). Counter removal ({-N} loyalty, player counters,
+permanent counters removed) is no event a row pattern names (614 rows: counters PUT, pat 2); mana is no event.
+
+`closing`: the inputs of the loop step (FIn) that are declarations (block, band, protect, order, up, generic
+special action) change no zone / damage / counter / life / draw / tap / attach state by their own action; the
+others reach those states only through `repl` (with_rows on effects, sbaZ, leaveStack, moveDest / castOK /
+saDest, ReplDmg.primGR, replG on attack taps, the cost record): the conjunction below collects the no-state half
+over all arguments, `cost_kinds` the cost half.
+-/
+namespace CR.ReplClose
+open CR CR.Gm CR.ReplOne CR.ReplGame CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplR8
+
+/-- a discard-the-card cost the one step replaced by nothing leaves the game as it is -/
+theorem disc_replaced (g : Game) (pl src : Nat) (h : g.costZ src .graveyard = none) : discSelf g pl src = g := by
+  simp [discSelf, h]
+
+/-- a cost moving the card itself (discard / exile from the graveyard) replaced by nothing: no change -/
+theorem self_replaced (a : Ab) (g : Game) (pl src : Nat) (h : g.costZ src (selfZ a) = none) : selfCost a g pl src = g := by
+  simp [selfCost, h]
+
+/-- the discard / exile cost goes where the one step sends it (graveyard or exile) -/
+theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.costZ src (selfZ a) = some z) :
+    selfCost a g pl src = moveFirst (selfQ a pl src) z g ∧ (z = .graveyard ∨ z = .exile) :=
+  ⟨by simp [selfCost, h], Game.costZ_ge _ _ _ _ h (by unfold selfZ; split <;> simp)⟩
+
+/-- a life payment the one step replaced by nothing loses no life -/
+theorem life_replaced (g : Game) (pl n : Nat) (h : replG g (.prim pl (.life pl (-(2 * n : Int)))) = none) :
+    KwCompleatedLoop.phyLoss g pl n = 0 := by
+  simp [KwCompleatedLoop.phyLoss, h]
+
+/-- a loyalty cost putting counters, replaced by nothing, puts none -/
+theorem loy_replaced (g : Game) (src : Nat) (n : Int) (hn : 0 < n)
+    (h : replG g (.prim src (.loy src n.toNat)) = none) : loyAmt g src n = 0 := by
+  simp [loyAmt, hn, h]
+
+/-- removing loyalty counters is paid as written (no row pattern names a removal) -/
+theorem loy_remove (g : Game) (src : Nat) (n : Int) (hn : n ≤ 0) : loyAmt g src n = n := by
+  simp [loyAmt, show ¬ (0 < n) by omega]
+
+/-- THEOREM (item 2, cost half): every cost event kind is offered to the one replacement step -/
+theorem cost_kinds :
+    (∀ (g : Game) t, g.costNoTap t = true → setTap g t true = g) ∧
+    (∀ (g : Game) src o, findBf g src = some o → g.costZ src (finZ o) = none → sacSelf g src true = g) ∧
+    (∀ (g : Game) pl src, g.costZ src .graveyard = none → discSelf g pl src = g) ∧
+    (∀ (a : Ab) (g : Game) pl src, g.costZ src (selfZ a) = none → selfCost a g pl src = g) ∧
+    (∀ (g : Game) pl n, replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → KwCompleatedLoop.phyLoss g pl n = 0) ∧
+    (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) :=
+  ⟨cost_tap_replaced, cost_sac_replaced, disc_replaced, self_replaced, life_replaced, loy_replaced⟩
+
+/-- THEOREM (item 2, declaration half): the declarations among the loop's inputs change no replaceable state
+by their own action (509.1, 702.22c, 310.12a, 603.3b, 708.8, 116.2 under SActPure) -/
+theorem closing_no_state :
+    (∀ R ctr cpy dest tgt legal X dp B (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).c = s.c) ∧
+    (∀ R ctr cpy dest tgt legal X ap bs (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.band ap bs) s).c = s.c) ∧
+    (∀ R ctr cpy dest tgt legal X who b pl (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c = s.c) ∧
+    (∀ (g : Game) pl rk ch, evState (setOrd g pl rk ch) = evState g) ∧
+    (∀ (g : Game) i, evState (upG g i) = evState g) ∧
+    (∀ (a : SAct), SActPure a → ∀ pl (g : Game), evState (a.run pl g) = evState g) :=
+  ⟨block_no_state, band_no_state, protect_no_state, order_no_state, up_no_state,
+   fun a hp pl g => by
+     obtain ⟨h1, h2⟩ := sa_no_event_state a hp pl g
+     simp only [evState, h1, h2]⟩
+
+
+/-- THEOREM (616.1b-d on the game's one replacement step): the row replG applies first to an event (ReplRules.
+replG_step) has a tier no greater than any row of the game that applies to it: while a control-on-entry row
+(tier 2, 616.1b) applies, no copy row (tier 3, 616.1c) or back-face row (tier 4, 616.1d) is applied; while a copy
+row applies, no back-face row or other effect (tier 5, 616.1e) is applied first -/
+theorem ent_order (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs)
+    (x : Rep REv) (hx : x ∈ rows g) (ha : x.applies e = true) :
+    ((c :: cs).getD (g.picks (who g e, rKey + g.evs.length)) c).tier ≤ x.tier :=
+  (ReplRules.first_lowest g e c cs hc).2.2 x hx ha
+
+/-- a stored copy-on-entry row of the game is a tier-3 row, a back-face row tier 4, a control row tier 2 (616.1b-d) -/
+theorem copy_tier (r : RRow) (h : r.self = false ∧ r.act = 12) : tierOf r = 3 := by simp [tierOf, h]
+theorem back_tier (r : RRow) (h : r.self = false ∧ r.act = 13) : tierOf r = 4 := by simp [tierOf, h]
+theorem ctl_tier (r : RRow) (h : r.self = false ∧ r.act = 9) : tierOf r = 2 := by simp [tierOf, h]
+end CR.ReplClose
