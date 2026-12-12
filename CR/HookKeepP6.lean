@@ -39,7 +39,8 @@ theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : B
     show _ <+: (ReplGame.skipWb _ _ _).ext 23
     unfold ReplGame.skipWb; dsimp only
     rw [if_neg (by decide)]
-    unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, withXqT, KwSneak.sneakTgtTag]
+    rw [show ∀ tr (g : Game), (ReplGame.wbG tr g).ext 23 = g.ext 23 from fun tr g => by unfold ReplGame.wbG; split <;> simp [ReplGame.rTag]]
+    exact List.prefix_refl _
   · exact entW_hk R X hX hT _ _
 
 end CR.HookKeepP6
