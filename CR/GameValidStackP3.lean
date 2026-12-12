@@ -219,12 +219,12 @@ theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
 
 /-- R54: with no hook installed (Game defaults) the resolving entry is exactly as before -/
 @[simp] theorem entS_default (g : Game) (o : GO) (z : Zone) (p : SB.Perm)
-    (h : g.entH = fun _ _ _ _ p => p) : entS g o z p = p := by
-  unfold entS; split <;> simp [h]
+    (h : EntR.allH g.altp g.phyl g.ext o p = p) : entS g o z p = p := by
+  unfold entS; split <;> simp [Game.entH, h]
 
 @[simp] theorem entJA_default (g : Game) (o : GO) (z : Zone) (n : Nat)
-    (h : g.entJ = fun _ _ => none) : entJA g o z n = [] := by
-  unfold entJA; split <;> simp [h]
+    (h : EntR.sneakTgtV g.ext o.p.id = none) : entJA g o z n = [] := by
+  unfold entJA; split <;> simp [Game.entJ, h]
 
 /-- R56: ext 20 rows [t] (impending paid, written at cast by Rules.castExt) move to the new id n; other slots kept -/
 def rkX (t n : Nat) (x : Nat → List (List Int)) : Nat → List (List Int) :=
@@ -289,7 +289,7 @@ def leaveStack (s : WG) (t : Nat) (z : Zone) : WG :=
 change -/
 theorem leaveStack_eq (s : WG) (t : Nat) (z : Zone) : ∃ e,
     leaveStack s t z = { leaveRaw (lsS s t z) t (lsZ s t z) with
-      g := { (leaveRaw (lsS s t z) t (lsZ s t z)).g with entT := s.g.entT, entP1 := s.g.entP1, ext := e } } := by
+      g := { (leaveRaw (lsS s t z) t (lsZ s t z)).g with ext := e } } := by
   obtain ⟨e, he⟩ := ReplStack.fin_eq s.g (ReplStack.outZ s.g t (exZ s.g t z)).2 (leaveRaw (lsS s t z) t (lsZ s t z)).g
   exact ⟨e, by unfold leaveStack; rw [he]⟩
 
@@ -334,8 +334,10 @@ theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z �
   obtain ⟨e, he⟩ := leaveStack_eq s t z
   rw [he]; exact r
 
-theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z).entT = g.entT ∧ (moveStackObj g t z).entP1 = g.entP1 := by
-  unfold moveStackObj; split <;> exact ⟨rfl, rfl⟩
+theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z).ext 91 = g.ext 91 := by
+  unfold moveStackObj; split
+  · rfl
+  · dsimp only; split <;> simp [rkX]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
@@ -343,9 +345,7 @@ theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
     leaveStack s t z = leaveRaw s t (exZ s.g t z) := by
   obtain ⟨h1, h2⟩ := ReplStack.outZ_none _ _ _ h
   unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
-  unfold ReplStack.fin; simp only [Nat.lt_irrefl, ite_false]
-  have ⟨a, b⟩ := moveStackObj_hooks s.g t (exZ s.g t z)
-  unfold leaveRaw; rw [← a, ← b]
+  rw [ReplStack.fin_nil _ _ (by unfold leaveRaw; exact moveStackObj_hooks _ _ _)]
 
 theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
     Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=

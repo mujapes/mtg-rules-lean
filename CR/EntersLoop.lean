@@ -36,12 +36,12 @@ theorem toBf_enters (g : Game) (o : GO) :
 /-- THEOREM (614.12, 608.3): a permanent spell resolving onto the battlefield enters tapped / with
 counters as the effects in force say -/
 theorem stack_enters (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : ∀ a b c o p, (g.entH a b c o p).tapped = p.tapped) :   -- R54: no hook taps it (702.190b sneak does: KwEntHook.sneak_loop)
+    (hH : EntR.sneakTgtV g.ext o.p.id = none) :   -- R9: no 702.190b sneak defender row (sneak taps it: KwEntHook.sneak_loop)
     ∃ n ∈ (moveStackObj g t .battlefield).objs, n.p.id = g.fresh ∧ n.zone = .battlefield ∧
       n.p.tapped = g.entT o ∧ n.p.plus = g.entP1 o := by
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_⟩
-  simp [entS, entO, hH]
+  simp [entS, entO, Game.entH, EntR.allH_tapped, EntR.sneakH_eq, hH]
 
 /-- R54: the +1/+1 counters whatever the resolving-entry hook does (it never touches plus) -/
 theorem stack_enters_plus (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :

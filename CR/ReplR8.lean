@@ -274,3 +274,109 @@ theorem effect_infect (src pl n : Nat) (g : Game) (hi : (srcOf g src).has Flag.i
   rd_infect_player _ _ _ _ _ _ hi hl hn ht hv
 
 end CR.ReplR8
+
+/-! ## R9 item E (614.10): a skip mark always ends -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.ReplGame
+
+/-- no mark survives clrSk -/
+theorem clrSk_unmarked (g : Game) (pl : Nat) (st : Step) : marked (clrSk g) pl st = false := by
+  simp [marked, clrSk]
+
+theorem clrSk_marks (g : Game) : (clrSk g).ext skTag = [] := by simp [clrSk]
+
+/-- THEOREM (614.10, R9): on the loop's step advance, a step that is TAKEN (not skipped) starts from a game
+with no skip mark at all: every turn / phase skip in progress ends at the latest at the first step taken
+after it, also when its phase's last step was never visited (an added step, 500.9, jumped past it) -/
+theorem taken_step_unmarked (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
+    (advStepX R X a fs).ps.s =
+      entW R X (pnext R a fs) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with
+        g := clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g } := by
+  simp [advStepX, h]
+
+/-- and a skipped step writes only the marks of its own turn / phase (ReplGame.marks): the marks stored
+after any step advance are either none (step taken) or the skip in progress -/
+theorem skipped_step_marks (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
+    (advStepX R X a fs).ps.s.g.ext skTag =
+      marks (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g (pnext R a fs).active (pnext R a fs).step := by
+  simp [advStepX, h, skipWb]
+
+end CR.ReplR8
+
+/-! ## R9 item B (616.1c / 616.1d) on the effect path: an effect's move replaced into "enters as a copy" /
+"enters back face up" runs the move, then the entry modifications (entE, whose last part is entX) -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.ReplRules
+
+theorem entE_tail (m : EntM) (nid : Nat) : ∃ a b c, entE m nid = .seq a (.seq b (.seq c (entX m nid))) :=
+  ⟨_, _, _, rfl⟩
+
+/-- THEOREM (616.1c/616.1d, 614.1c on the loop's effect runner replT): whenever the one step turns an effect's
+event into a move with entry modifications (a copy row act 12: cp > 0; a back-face row act 13: back), the
+instruction's run is the move as replaced followed by the entry modifications, which end with entX (copy of
+object cp - 1, 707.2; back face up, 712.8) on the new object -/
+theorem entry_mods_run (I : EffI) (ev : Game → Option REv) (mk : Nat → Zone → EffI) (tok : Nat → EffI)
+    (h : evInstr I = some (ev, dkG mk tok)) (g : Game) (e : REv) (hv : ev g = some e)
+    (i : Nat) (fr to : Zone) (m : EntM) (hr : replG g e = some (.move i fr to m))
+    (hne : enc (.move i fr to m) ≠ enc e) (hm : ¬ m.plain) :
+    (replT I).run g = (EffI.bind (mk i to) (entE m)).run (wbF ev g) := by
+  rw [with_rows I ev (dkG mk tok) h g e hv, hr]
+  simp only [hne, if_false, dkG, hm]
+
+/-- the copy case: a copy row's outcome is never plain -/
+theorem copy_not_plain (m : EntM) (hc : 0 < m.cp) : ¬ m.plain := fun h => by
+  have := h.2.2.2.1; omega
+
+theorem back_not_plain (m : EntM) (hb : m.back = true) : ¬ m.plain := fun h => by
+  have := h.2.2.2.2; rw [hb] at this; exact Bool.noConfusion this
+
+end CR.ReplR8
+
+/-! ## R9 item G (FIn.sa): the generic special action under a well-formedness predicate -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid
+
+/-- well-formedness of a generic special action (card data): its object map keeps every replaceable piece of
+state (tapped, damage, counters, plus and minus counters, attachment, loyalty); Kept (SAct.hh) already keeps
+id, zone, token, owner and controller; SAct.run never touches life, the library or the hand -/
+def SActPure (a : SAct) : Prop :=
+  ∀ pl g o, (a.h pl g o).p.tapped = o.p.tapped ∧ (a.h pl g o).p.damage = o.p.damage ∧
+    (a.h pl g o).p.ctrs = o.p.ctrs ∧ (a.h pl g o).p.plus = o.p.plus ∧ (a.h pl g o).p.minus = o.p.minus ∧
+    (a.h pl g o).p.attached = o.p.attached ∧ (a.h pl g o).p.loyalty = o.p.loyalty
+
+/-- THEOREM (item G, FIn.sa): a well-formed generic special action changes no zone, damage, counter, life,
+draw (library / hand), tap or attach state: every object keeps all of them, the players are unchanged -/
+theorem sa_no_event_state (a : SAct) (hp : SActPure a) (pl : Nat) (g : Game) :
+    (a.run pl g).pls = g.pls ∧
+    (a.run pl g).objs.map (fun o => (o.p.id, o.zone, o.p.tapped, o.p.damage, o.p.ctrs, o.p.plus, o.p.minus, o.p.attached, o.p.loyalty)) =
+      g.objs.map (fun o => (o.p.id, o.zone, o.p.tapped, o.p.damage, o.p.ctrs, o.p.plus, o.p.minus, o.p.attached, o.p.loyalty)) := by
+  refine ⟨rfl, ?_⟩
+  simp only [SAct.run, List.map_map]
+  apply List.map_congr_left
+  intro o _
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hp pl g o
+  obtain ⟨k1, k2, _, _, _⟩ := a.hh pl g o
+  simp only [Function.comp, h1, h2, h3, h4, h5, h6, h7, k1, k2]
+
+end CR.ReplR8
+
+/-! ## R9 item C: a land play enters as the one step's rows say -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidAll
+
+/-- THEOREM (305.1, 614.1c, 614.12, 122.6; R9 item C, on the loop's land play landC): the land played is a new
+object on the battlefield that is tapped when the one step's rows make its move "enter tapped", and has
+the step's +1/+1 counters on top of what the entry record already held -/
+theorem land_enters_as_rows (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
+    (hl : R.isLand o.p.name = true) :
+    ∃ n ∈ (landC R c pl i).ps.s.g.objs, n.p.id = c.ps.s.g.fresh ∧ n.zone = .battlefield ∧
+      ((landMods c.ps.s.g o.p.id).tap = true → n.p.tapped = true) ∧
+      c.ps.s.g.entP1 { o with p := o.p.setF SB.Flag.sick } + (landMods c.ps.s.g o.p.id).p1 ≤ n.p.plus := by
+  simp only [landC, hf, hl, ite_true, toBf]
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, fun ht => ?_, ?_⟩
+  ·
+    have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ { o with p := o.p.setF SB.Flag.sick } rfl ht; simp only [entO, ↓reduceIte, e, Bool.or_true]
+  ·
+    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entO, ↓reduceIte, e]; omega
+
+end CR.ReplR8

@@ -108,8 +108,6 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.objs.find?
       (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.entH = KwEntHook.sneakH)
-    (hJ : (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.entJ = KwEntHook.sneakJ)
     (hp : KwSneak.sneakPaid (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g o.p.id o.p.name = true)
     (hT : KwSneak.sneakTgt (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g o.p.id = some (k, n))
     (hsafe : ∀ t, ∀ y ∈ (wb t).objs, y.p.id = (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.fresh →
@@ -132,7 +130,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
   have he := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   rw [← htb] at he
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hH hJ hp hT (fun _ => True) trivial (fun _ _ => trivial)
+    hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
   refine ⟨?_, by rw [he.2]; exact hj, fun h1 h2 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
@@ -178,16 +176,16 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
     ⟨y, by rw [← hc, he.1]; exact hy, hk⟩ hdn hl hA
 
 /-- THEOREM (702.150a on lstep): compleated: loyalty = entry loyalty - 2 per life-paid symbol -/
-theorem lstep_comp_loy (g : Game) (o y : GO) (e : Nat × Nat) (hH : g.entH = KwEntHook.compH)
+theorem lstep_comp_loy (g : Game) (o y : GO) (e : Nat × Nat) 
     (he : g.phyl.find? (·.1 == o.p.id) = some e) (hk : keyOf y = newKey g o) :
     y.zone = .battlefield ∧ y.p.loyalty = (baseP g o).loyalty - 2 * e.2 := by
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o hH e he]; rfl⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o e he]; rfl⟩
 
 /-- THEOREM (702.176a on lstep): impending: counters = entry counters ++ N time counters -/
-theorem lstep_imp_ctrs (g : Game) (o y : GO) (hH : g.entH = KwEntHook.impH) (hk : keyOf y = newKey g o) :
-    y.zone = .battlefield ∧ y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
+theorem lstep_imp_ctrs (g : Game) (o y : GO) (hk : keyOf y = newKey g o) :
+    y.zone = .battlefield ∧ ∃ more, y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.2, KwEntHook.imp_loop _ o hH]; rfl⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.2]; exact KwEntHook.imp_loop _ o⟩
 
 end CR.HookResolve

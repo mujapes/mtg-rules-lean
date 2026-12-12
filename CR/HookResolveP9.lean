@@ -19,13 +19,11 @@ open CR.HookKeep CR.HookKeepP1 CR.HookKeepP2 CR.HookKeepP8 CR.KwEntHook
 /-- 702.190b on moveStackObj with all three hooks installed (allH) -/
 theorem sneak_loop_all (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : g.entH = allH) (hJ : g.entJ = sneakJ)
     (hp : KwSneak.sneakPaid g o.p.id o.p.name = true) (k n : Nat) (ht : KwSneak.sneakTgt g o.p.id = some (k, n)) :
     (∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧ x.p.tapped = true) ∧
     (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk := by
   obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
-  refine ⟨⟨x, hx, hz, by rw [hxp, newP, entS_id, entO_id]; rfl, by rw [hxp]; exact all_tapped g o hH hp k n ht⟩, ?_⟩
-  rw [resolve_join g t o hf]; simp [entJA, hJ, sneakJ, sneakTgtV_eq, ht]
+  exact KwEntHook.sneak_loop g t o hf hp k n ht
 
 /-- gpass_sneak with allH in place of sneakH -/
 theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k n : Nat)
@@ -35,8 +33,6 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { p.s with stack := rest })).g.objs.find?
       (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (sxoRun (effCC tbl x { p.s with stack := rest })).g.entH = allH)
-    (hJ : (sxoRun (effCC tbl x { p.s with stack := rest })).g.entJ = sneakJ)
     (hp : KwSneak.sneakPaid (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id o.p.name = true)
     (ht : KwSneak.sneakTgt (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id = some (k, n))
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
@@ -48,7 +44,7 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
     ((sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh, k, n) ∈
       (gpass t abil (effF tbl dest) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
-  obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := sneak_loop_all _ x.1 o hf hH hJ hp k n ht
+  obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := sneak_loop_all _ x.1 o hf hp k n ht
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
   refine ⟨?_, ?_⟩
   · obtain ⟨y', hy', e⟩ := window_key abil t.n p.active _ (keyOf y) (by simp [keyOf, hz]) I hI hpres
@@ -138,7 +134,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
   intro M
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hH hJ hp hT (fun _ => True) trivial (fun _ _ => trivial)
+    hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
   refine ⟨?_, by rw [he'.2]; exact hj, fun h1 h2 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
@@ -162,7 +158,7 @@ theorem run_comp_loy (R ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 : FC) (i
   intro s g he hk
   have hH := (post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest).1
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.1, all_loyalty _ o hH e he]; rfl⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.1, comp_loop _ o e he]; rfl⟩
 
 /-- THEOREM (702.176a, hooks derived): impending time counters on the post-effect game of a run's pass -/
 theorem run_imp_ctrs (R ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 : FC) (is1 is2 : List FIn) (x rest)
@@ -171,10 +167,10 @@ theorem run_imp_ctrs (R ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 : FC) (i
     let g := postG (tblT (fun y => ((rulesC s R).eff y, ctr y, cpy y)) (tgtC s tgt) legal x
       { s.cc.c.ps.s with stack := rest }) x s.cc.c.ps rest
     keyOf y = newKey g o →
-    y.zone = .battlefield ∧ y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
+    y.zone = .battlefield ∧ ∃ more, y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
   intro s g hk
   have hH := (post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest).1
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.2, all_ctrs _ o hH]; rfl⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.2]; exact imp_loop _ o⟩
 
 end CR.HookResolve

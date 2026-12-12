@@ -32,26 +32,42 @@ def outZ (g : Game) (t : Nat) (z : Zone) : Zone × EntM :=
 def outG (g : Game) (t : Nat) (z : Zone) : Game :=
   { g with ext := if onSt g t then (ReplGame.wbG (traceG g (.move t .stack z {})) g).ext else g.ext }
 /-- 614.1c / 614.12: the entry modifications reach the entering permanent through the game's own entry
-machinery (Game.entT / entP1, read by entO as the spell enters): for the duration of the move only -/
+machinery (the entry record, ext 91, read by Game.entT / entP1 in entO as the spell enters): for the
+duration of the move only -/
 def hookG (g : Game) (t : Nat) (m : EntM) : Game :=
-  { g with entT := fun o => g.entT o || (o.p.id == t && m.tap),
-           entP1 := fun o => g.entP1 o + (if o.p.id == t then m.p1 else 0) }
+  { g with ext := fun k => if k = 91 && (m.tap || m.p1 != 0) then g.ext 91 ++ [[(t : Int), if m.tap then 1 else 0, (m.p1 : Int)]] else g.ext k }
 
-/-- after the move: the entry hooks are the game's again; 616.1b "enters under player pl's control" is a
+/-- after the move: the entry record is the game's again; 616.1b "enters under player pl's control" is a
 layer-2 row of the layer store for the new object `n` (like the effect step's entE / ctlRow) -/
 def fin (g0 : Game) (m : EntM) (g : Game) : Game :=
-  if 0 < m.ctl then { g with entT := g0.entT, entP1 := g0.entP1, ext := (ctlRow g0.fresh (m.ctl - 1) g).ext }
-  else { g with entT := g0.entT, entP1 := g0.entP1 }
+  if 0 < m.ctl then { g with ext := fun k => if k = 91 then g0.ext 91 else (ctlRow g0.fresh (m.ctl - 1) g).ext k }
+  else { g with ext := fun k => if k = 91 then g0.ext 91 else g.ext k }
 
-/-- fin changes only the entry hooks and the extension store -/
-theorem fin_eq (g0 : Game) (m : EntM) (g : Game) : ∃ e, fin g0 m g = { g with entT := g0.entT, entP1 := g0.entP1, ext := e } := by
+/-- fin changes only the extension store -/
+theorem fin_eq (g0 : Game) (m : EntM) (g : Game) : ∃ e, fin g0 m g = { g with ext := e } := by
   unfold fin; split
   · exact ⟨_, rfl⟩
-  · exact ⟨g.ext, rfl⟩
+  · exact ⟨_, rfl⟩
 
 @[simp] theorem hookG_nil (g : Game) (t : Nat) : hookG g t {} = g := by
-  unfold hookG; cases g; simp only [Game.mk.injEq, and_true, true_and]
-  constructor <;> funext o <;> simp
+  unfold hookG; cases g; simp only [Game.mk.injEq, true_and, and_true]; funext k; simp
+
+/-- no entry modification and the entry record untouched by the move: fin changes nothing -/
+theorem fin_nil (g0 g : Game) (h : g.ext 91 = g0.ext 91) : fin g0 {} g = g := by
+  unfold fin; simp only [Nat.lt_irrefl, ite_false]; cases g; simp only [Game.mk.injEq, true_and, and_true]; funext k; split <;> simp_all
+
+/-- R9: the entry record after hookG: o (the object moving, id t) enters tapped when the step says so -/
+theorem hookG_entT (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) (hm : m.tap = true) :
+    (hookG g t m).entT o = true := by
+  simp [hookG, Game.entT, hm, ho]
+
+/-- R9: and with the step's +1/+1 counters on top of the record's -/
+theorem hookG_entP1 (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) :
+    (hookG g t m).entP1 o = g.entP1 o + m.p1 := by
+  by_cases h : (m.tap || m.p1 != 0) = true
+  · simp [hookG, Game.entP1, h, ho, List.filter_append, List.foldl_append]
+  · simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, Bool.not_eq_true, Decidable.not_not] at h
+    simp [hookG, Game.entP1, h.1, h.2]
 
 theorem okZ_ne (z : Zone) (h : okZ z = true) : z ≠ .stack ∧ z ≠ .outside := by
   cases z <;> simp_all [okZ]

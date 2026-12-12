@@ -240,7 +240,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
   intro hjd hjo
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, _⟩, _⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hH hJ hp hT (LReach (leaveStack W x.1 .battlefield)) .start
+    hn hs hx hdx h11 hr hf hp hT (LReach (leaveStack W x.1 .battlefield)) .start
     (fun t ht => .step _ t ht) (fun t ht y hy e hz => hsW t ht y hy ⟨e, hz⟩)
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
   have hk1' : (keyOf y).1 = G.fresh := by simp only [keyOf]; exact hid

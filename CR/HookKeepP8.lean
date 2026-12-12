@@ -76,7 +76,7 @@ theorem stepKeeps_of (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy dest tgt le
   fun s i => lstep_hk R X h ctr cpy dest tgt legal a s i
 
 /-- THEOREM (R58 run_resolve under HKAll) -/
-theorem run_resolve_of (R ctr cpy dest tgt legal X a) (h : HKAll R X)
+theorem run_resolve_of (R ctr cpy dest tgt legal X a)
     (is : List FIn) (s : FC) (t : Nat) (o : GO) :
     let g := (lrun R ctr cpy dest tgt legal X a is (instFC s)).cc.c.ps.s.g
     g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o →
@@ -84,8 +84,8 @@ theorem run_resolve_of (R ctr cpy dest tgt legal X a) (h : HKAll R X)
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
         x.p.tapped = true ∧ (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk) ∧
       (∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
-      x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 :=
-  run_resolve R ctr cpy dest tgt legal X a (stepKeeps_of R X h ctr cpy dest tgt legal a) is s t o
+      ∃ more, x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more :=
+  run_resolve R ctr cpy dest tgt legal X a is s t o
 
 /-- THEOREM (R58 run_snk_read under HKAll) -/
 theorem run_snk_read_of (R ctr cpy dest tgt legal X a) (h : HKAll R X)

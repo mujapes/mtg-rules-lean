@@ -18,13 +18,25 @@ theorem toBf_v6 (s : WG) (o : GO) (h6 : Valid₆ s) : Valid₆ { s with g := toB
   · exact h6 x hx hxz
   · cases hxz
 
+/-- R9 (item C, 614.1c / 614.12 / 616.1b): the entry modifications the one replacement step gives a land's
+move from the hand to the battlefield (no row: none) -/
+def landMods (g : Game) (i : Nat) : ReplOne.EntM :=
+  match ReplGame.replG g (.move i .hand .battlefield {}) with
+  | some (.move _ _ .battlefield m) => m
+  | _ => {}
+
+/-- the store after the land entered: the entry record is the game's again; "enters under player pl's
+control" (616.1b) is a layer-2 row for the new object (as for a resolving spell, ReplStack.fin) -/
+def landExt (g0 : Game) (m : ReplOne.EntM) (g : Game) : Nat → List (List Int) :=
+  fun k => if k = 91 then g0.ext 91 else if 0 < m.ctl then (ReplGame.ctlRow g0.fresh (m.ctl - 1) g).ext k else g.ext k
+
 /-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/
 def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
   match findHand c.ps.s.g pl i with
   | none => c
   | some o =>
     -- 302.6: the new permanent has not been under its controller's control since the turn began
-    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } }, passes := 0 } }
+    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
     else c
 
 theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -36,15 +48,15 @@ theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.
     simp only [Bool.and_eq_true, beq_iff_eq] at hm
     have hmem := hm.1; have hz := hm.2.1.2
     split
-    · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
+    · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
         ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ rfl h.1.1 h.1.2,
-          ⟨toBf_valid4 c.ps.s _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
+          ⟨toBf_valid4 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
           toBf_tokens _ _ h.2.2⟩
-      have hV := toBf_v6 c.ps.s { o with p := o.p.setF SB.Flag.sick } h6
+      have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } { o with p := o.p.setF SB.Flag.sick } h6
       -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
-      have hI' := setGame_inv { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } _ hI rfl rfl rfl
-      have hV' := v6_of_back { c.ps.s with g := toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } }
-        { c.ps.s with g := { toBf c.ps.s.g { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1 } }
+      have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
+      have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }
+        { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }
         (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
       exact ⟨hI', hV'⟩
     · exact ⟨h, h6⟩

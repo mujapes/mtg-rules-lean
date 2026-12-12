@@ -108,8 +108,6 @@ theorem gpass_sneak (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { p.s with stack := rest })).g.objs.find?
       (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (sxoRun (effCC tbl x { p.s with stack := rest })).g.entH = KwEntHook.sneakH)
-    (hJ : (sxoRun (effCC tbl x { p.s with stack := rest })).g.entJ = KwEntHook.sneakJ)
     (hp : KwSneak.sneakPaid (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id o.p.name = true)
     (ht : KwSneak.sneakTgt (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id = some (k, n))
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
@@ -121,7 +119,7 @@ theorem gpass_sneak (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k
     ((sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh, k, n) ∈
       (gpass t abil (effF tbl dest) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
-  obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := KwEntHook.sneak_loop _ x.1 o hf hH hJ hp k n ht
+  obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := KwEntHook.sneak_loop _ x.1 o hf hp k n ht
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
   refine ⟨?_, ?_⟩
   · obtain ⟨y', hy', e⟩ := window_key abil t.n p.active _ (keyOf y) (by simp [keyOf, hz]) I hI hpres

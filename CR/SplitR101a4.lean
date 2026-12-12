@@ -13,7 +13,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 /-- 310.4b: a permanent spell entering the battlefield from the stack has its printed defense -/
 theorem battle_enters_defense (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackObj g t .battlefield).objs)
     (hi : y.p.id = g.fresh) (hv : Valid12 g)
-    (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty) :
+    (hH : g.phyl.find? (·.1 == t) = none) :
     ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.defense = o.p.defP.getD o.p.defense :=
   let ⟨o, h1, h2, _, h4⟩ := CardTypes.enters_with_printed g t .battlefield y hy hi hv rfl hH; ⟨o, h1, h2, h4⟩
 
