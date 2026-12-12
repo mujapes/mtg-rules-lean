@@ -12,17 +12,6 @@ A spell's effect = list of primitives, run before finishSpell (608.2n/608.3).
 -/
 namespace CR.Gm
 
-inductive Prim where
-  | dmg (tgt n : Nat)          -- object id
-  | dmgPl (pl n : Nat) (cmb : Bool := false)   -- cmb: combat damage (510.2)
-  | plus (tgt n : Nat) | minus (tgt n : Nat)
-  | life (pl : Nat) (d : Int)
-  | poison (pl n : Nat)          -- 122.1/104.3d: pl gets n poison counters (702.70 poisonous, 702.164 toxic, 702.90 infect)
-  | ctr (tgt k n : Nat)          -- 122.1 (R17): put n counters of kind k (Perm.ctrs code SB.CK.*: level 711, keyword CK.kw b 122.1b) on tgt
-  | unctr (tgt k n : Nat)        -- 122.1/122.1b (R18): remove up to n counters of kind k (Perm.ctrs) from tgt; a keyword counter kind keeps its keyword while one is left
-  | loy (tgt n : Nat)           -- 122.1/701.71a (R26, GAPS 329): put n loyalty counters on tgt (Perm.loyalty; "empower")
-  | heal (tgt n : Nat)          -- 701.69a (R24, GAPS 319): remove up to n marked damage from tgt ("is healed" = n large enough)
-deriving Repr
 
 def onObj (g : Game) (i : Nat) (f : GO → GO) : Game :=
   { g with objs := g.objs.map fun o => if o.p.id == i && o.zone == .battlefield then f o else o }
@@ -44,8 +33,6 @@ theorem hurt_comm (n m : Nat) (p : SB.Perm) : hurt m (hurt n p) = hurt n (hurt m
 
 def present (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield
 
-/-- 120.1a (R34): damage can be dealt only to a creature, planeswalker or battle (on the battlefield) -/
-def dmgAt (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield && (o.p.creatureOrBattle || o.p.pw)
 
 theorem dmgAt_present {g : Game} {i : Nat} (h : dmgAt g i = true) : present g i = true := by
   unfold dmgAt at h; unfold present

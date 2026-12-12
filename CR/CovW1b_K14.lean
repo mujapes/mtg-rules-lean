@@ -146,23 +146,23 @@ theorem dest_of_event (g : Game) (i n : Nat) (z : Zone) (h : g.evs = [.zone i n 
 
 /-! ## regeneration in the SBA round (701.19a, 614.8 on 704.5g/h) -/
 
-/-- SCHEMA 701.19a / 614.8 / 701.8b: a permanent the SBA round would destroy only because of its damage
-(lethal damage or deathtouch), with a regeneration shield made this turn, is regenerated instead: it
-stays on the battlefield (same object), all damage and the deathtouch mark are removed, it is tapped,
-one shield is used -/
+/-- SCHEMA 701.19a / 614.8 / 701.8b (R7: through the one step): a permanent the SBA round would destroy
+only because of its damage (lethal damage or deathtouch) whose destruction event the one step turns into
+regeneration by its own shield (outcome code 1, SB.G.dout from ReplGame.replG on the game's rows) is
+regenerated instead: it stays on the battlefield (same object), all damage and the deathtouch mark are
+removed, it is tapped, one shield made this turn is used -/
 theorem sba_regenerates (g : Game) (o : GO) (hb : onBf o = true) (hd : SB.dies (bfView g) o.p = true)
-    (hr : o.rgn.contains g.cleanups = true) (hn : SB.dies (bfView g) { o.p with damage := 0, dt := false } = false) :
+    (hr : (bfView g).dout o.p.id = 1) (hn : SB.dies (bfView g) { o.p with damage := 0, dt := false } = false) :
     Gm.act (bfView g) o = some { o with rgn := o.rgn.erase g.cleanups, p := { o.p with damage := 0, dt := false, tapped := true } } := by
-  have hrs : regenSBA (bfView g) o = true := by
-    unfold regenSBA; rw [hn]; have : (bfView g).turn = g.cleanups := rfl; rw [this, hr]; rfl
-  simp only [Gm.act, hb, hd, hrs, if_true]; rfl
+  have hdo : dmgOnly (bfView g) o = true := by simp [dmgOnly, hn]
+  simp only [Gm.act, hb, hd, hr, hdo, if_true]; rfl
 
-/-- 701.8b / 704.5f: what is not destruction is not replaced: a permanent that would die even without its
-damage (zero toughness, legend rule, ...) is not regenerated -/
+/-- 701.8b / 704.5f: what is not destruction is not regenerated: a permanent that would die even without
+its damage (zero toughness, legend rule, ...) goes to the zone of its SBA event's outcome (614.6 rows) -/
 theorem sba_not_destruction (g : Game) (o : GO) (hb : onBf o = true) (hd : SB.dies (bfView g) o.p = true)
     (hn : SB.dies (bfView g) { o.p with damage := 0, dt := false } = true) :
-    Gm.act (bfView g) o = some { o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
-  have hrs : regenSBA (bfView g) o = false := by simp [regenSBA, hn]
-  simp only [Gm.act, hb, hd, hrs, if_true, Bool.false_eq_true, if_false]
+    Gm.act (bfView g) o = some { o with zone := sbaZ o ((bfView g).dout o.p.id), cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
+  have hdo : dmgOnly (bfView g) o = false := by simp [dmgOnly, hn]
+  simp only [Gm.act, hb, hd, hdo, if_true, Bool.and_false, Bool.false_eq_true, if_false]
 
 end CR.CovW1b_K14

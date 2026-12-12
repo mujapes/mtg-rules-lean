@@ -61,18 +61,6 @@ def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
       if sp.has Flag.lifelink then prim src g2 (.life sp.ctrl n) else g2
   | q => prim src g q
 
-/-- 614.7/614.7a (R24): an instruction with amount 0 is no event (120.8, 119.9, 122.1): there is
-nothing for a replacement effect to replace -/
-def nullP : Prim → Bool
-  | .dmg _ n | .dmgPl _ n _ | .plus _ n | .minus _ n | .ctr _ _ n | .unctr _ _ n | .heal _ n | .loy _ n => n == 0
-  | .life _ d => d == 0
-  | .poison _ _ => false
-
-/-- W1: the amount of an event (damage, counters, life change); poison: 0 -/
-def Prim.amt : Prim → Nat
-  | .dmg _ n | .dmgPl _ n _ | .plus _ n | .minus _ n | .ctr _ _ n | .unctr _ _ n | .heal _ n | .loy _ n => n
-  | .life _ d => d.natAbs
-  | .poison _ _ => 0
 
 /-- W1 (616.1, 615.7): the trace of the 616.1 loop on event e, step by step exactly as `replaceF`
 walks it: (tag of the effect applied, amount before, amount after; 0 after = replaced by nothing) -/

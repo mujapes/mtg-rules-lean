@@ -1,3 +1,4 @@
+import CR.Replace
 import CR.Casting
 import CR.SBA
 import CR.Layers
@@ -2269,6 +2270,264 @@ theorem plView_congr4 {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team
     | cons p ps ih => simp only [evl, he, ih]
   unfold plView empG shared; rw [h2, h3, h4, h1, hl, hl2]
 
+end CR.Gm
+
+/-! # R7 (core item 2): the replacement event type and the game's rows live HERE, below the SBA round, so
+that state-based zone changes are events of the one step (hoisted from GameEff, DmgLoop, GameMove,
+ReplOne, ReplGame; same names) -/
+namespace CR.Gm
+open CR.SB
+
+inductive Prim where
+  | dmg (tgt n : Nat)          -- object id
+  | dmgPl (pl n : Nat) (cmb : Bool := false)   -- cmb: combat damage (510.2)
+  | plus (tgt n : Nat) | minus (tgt n : Nat)
+  | life (pl : Nat) (d : Int)
+  | poison (pl n : Nat)          -- 122.1/104.3d: pl gets n poison counters (702.70 poisonous, 702.164 toxic, 702.90 infect)
+  | ctr (tgt k n : Nat)          -- 122.1 (R17): put n counters of kind k (Perm.ctrs code SB.CK.*: level 711, keyword CK.kw b 122.1b) on tgt
+  | unctr (tgt k n : Nat)        -- 122.1/122.1b (R18): remove up to n counters of kind k (Perm.ctrs) from tgt; a keyword counter kind keeps its keyword while one is left
+  | loy (tgt n : Nat)           -- 122.1/701.71a (R26, GAPS 329): put n loyalty counters on tgt (Perm.loyalty; "empower")
+  | heal (tgt n : Nat)          -- 701.69a (R24, GAPS 319): remove up to n marked damage from tgt ("is healed" = n large enough)
+deriving Repr
+
+/-- 614.7/614.7a (R24): an instruction with amount 0 is no event (120.8, 119.9, 122.1): there is
+nothing for a replacement effect to replace -/
+def nullP : Prim → Bool
+  | .dmg _ n | .dmgPl _ n _ | .plus _ n | .minus _ n | .ctr _ _ n | .unctr _ _ n | .heal _ n | .loy _ n => n == 0
+  | .life _ d => d == 0
+  | .poison _ _ => false
+
+/-- W1: the amount of an event (damage, counters, life change); poison: 0 -/
+def Prim.amt : Prim → Nat
+  | .dmg _ n | .dmgPl _ n _ | .plus _ n | .minus _ n | .ctr _ _ n | .unctr _ _ n | .heal _ n | .loy _ n => n
+  | .life _ d => d.natAbs
+  | .poison _ _ => 0
+
+/-- 120.1a (R34): damage can be dealt only to a creature, planeswalker or battle (on the battlefield) -/
+def dmgAt (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield && (o.p.creatureOrBattle || o.p.pw)
+
+/-- W1 (701.19a): x has a regeneration shield made this turn (Game.cleanups = c) -/
+def regAlive (c : Nat) (x : GO) : Bool := x.rgn.contains c
+
+end CR.Gm
+
+namespace CR.ReplOne
+open CR CR.Gm
+
+
+/-- 614.1c/614.12/616.1b: what an entering object's replacement effects changed: enters tapped, with
+`p1` +1/+1 counters (122.6), under the control of player `ctl - 1` (0 = unchanged) -/
+structure EntM where
+  tap : Bool := false
+  p1 : Nat := 0
+  ctl : Nat := 0
+
+/-- the one replacement-event type -/
+inductive REv where
+  | prim (src : Nat) (q : Prim)                 -- 120/615 damage, 614.16 counters, 119 life, poison (src: the source)
+  | draw (pl : Nat)                             -- 121.1/614.11: one card drawn
+  | move (i : Nat) (fr to : Zone) (m : EntM)    -- 400.7/614.6/614.12: object i from zone fr to zone to
+  | destroy (i : Nat)                           -- 701.8: destruction (701.19 regeneration, 122.1c shield)
+  | create (pl n : Nat)                         -- 111.1/614.16: n tokens for pl
+  | skip (pl step : Nat)                        -- 614.10: a step / phase / turn of pl
+  | act (i k : Nat)                             -- a replacement's own result on object i: 0 regenerate (701.19a), 1 shield counter off (122.1c)
+/-- THE ONE replacement step -/
+def repl (pick : List (Rep REv) → REv → Nat) (rs : List (Rep REv)) (e : REv) : Option REv × List (Rep REv) :=
+  replace pick rs e
+
+end CR.ReplOne
+
+namespace CR.ReplGame
+open CR CR.Gm CR.ReplOne
+
+
+def zc : Zone → Nat
+  | .library => 0 | .hand => 1 | .battlefield => 2 | .graveyard => 3 | .stack => 4 | .exile => 5
+  | .command => 6 | .outside => 7 | .phased => 8
+
+def zd : Nat → Zone
+  | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile
+  | 6 => .command | 7 => .outside | _ => .phased
+
+
+/-- the extension-store tag of the replacement rows (ext-tags.md) -/
+def rTag : Nat := 70
+
+/-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
+object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
+7 destruction, 8 token creation, 9 skip, 10 any damage; a b c: filters (-1 any): object/player, source /
+from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
+object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
+counters, 9 enters under player x's control, 10 "damage can't be prevented" marker (615.12, never a candidate); fin: -1 lasting / Game.cleanups value ("this turn");
+once: the row is used up by one event ("the next time") -/
+structure RRow where
+  src : Int
+  self : Bool
+  pat : Nat
+  a : Int
+  b : Int
+  c : Int
+  act : Nat
+  x : Int
+  y : Int
+  fin : Int
+  once : Bool
+
+def parse : List Int → Option RRow
+  | [src, sf, pat, a, b, c, act, x, y, fin, once] =>
+      some ⟨src, sf != 0, pat.toNat, a, b, c, act.toNat, x, y, fin, once != 0⟩
+  | _ => none
+
+/-- the source of a row is in force: no source object (a resolved effect's shield) or on the battlefield
+(a static ability, 611.3a); its duration has not ended (514.2) -/
+def alive (g : Game) (r : RRow) : Bool := (decide (r.src < 0) || lsOnBf g r.src.toNat) && lsLive g r.fin
+
+def flt (f : Int) (v : Nat) : Bool := decide (f < 0) || decide (f = (v : Int))
+
+/-- the event kind / filters of a row (614.7a: an instruction of amount 0 is no event) -/
+def pmatch (r : RRow) : REv → Bool
+  | .prim s q => !nullP q && match q with
+      | .dmg t _ => (r.pat == 0 || r.pat == 10) && flt r.a t && flt r.b s
+      | .dmgPl p _ _ => (r.pat == 1 || r.pat == 10) && flt r.a p && flt r.b s
+      | .plus t _ | .ctr t _ _ | .loy t _ => r.pat == 2 && flt r.a t
+      | .life p d => ((r.pat == 3 && decide (0 < d)) || (r.pat == 4 && decide (d < 0))) && flt r.a p
+      | _ => false
+  | .draw p => r.pat == 5 && flt r.a p
+  | .move i fr to _ => r.pat == 6 && flt r.a i && flt r.b (zc fr) && flt r.c (zc to)
+  | .destroy i => r.pat == 7 && flt r.a i
+  | .create p _ => r.pat == 8 && flt r.a p
+  | .skip p st => r.pat == 9 && flt r.a p && flt r.b st
+  | .act _ _ => false
+
+def _root_.CR.Gm.Prim.setAmt : Prim → Nat → Prim
+  | .dmg t _, m => .dmg t m | .dmgPl p _ c, m => .dmgPl p m c | .plus t _, m => .plus t m
+  | .minus t _, m => .minus t m | .life p d, m => .life p (if d < 0 then -(m : Int) else m)
+  | .poison p n, _ => .poison p n | .ctr t k _, m => .ctr t k m | .unctr t k _, m => .unctr t k m
+  | .loy t _, m => .loy t m | .heal t _, m => .heal t m
+
+/-- what the row does to the event (none: the event does not happen) -/
+def rw (r : RRow) (e : REv) : Option REv :=
+  match r.act, e with
+    | 0, _ => none                                                     -- 614.17 / 615.1 / 614.10
+    | 1, .prim s q => if q.amt ≤ r.x.toNat then none else some (.prim s (q.setAmt (q.amt - r.x.toNat)))   -- 615.6/615.7
+    | 2, .move i fr _ m => some (.move i fr (zd r.x.toNat) m)            -- 614.6
+    | 2, .destroy i => some (.move i .battlefield (zd r.x.toNat) {})
+    | 3, .prim s (.dmg _ n) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n else .dmg r.x.toNat n))   -- 614.9
+    | 3, .prim s (.dmgPl _ n cb) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n cb else .dmg r.x.toNat n))
+    | 4, .prim s q => let m := (q.amt * r.x + r.y).toNat; if m = 0 then none else some (.prim s (q.setAmt m))   -- 614.1a / 614.16
+    | 4, .create p n => let m := (n * r.x + r.y).toNat; if m = 0 then none else some (.create p m)   -- 614.16
+    | 5, .destroy i => some (.act i 0)                                  -- 701.19a / 614.8
+    | 7, .move i fr .battlefield m => some (.move i fr .battlefield { m with tap := true })   -- 614.1c / 614.12
+    | 8, .move i fr .battlefield m => some (.move i fr .battlefield { m with p1 := m.p1 + r.x.toNat })   -- 614.1c / 122.6
+    | 9, .move i fr .battlefield m => some (.move i fr .battlefield { m with ctl := r.x.toNat + 1 })   -- 616.1b / 110.2
+    | _, e => some e
+
+/-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
+then every other one (616.1e) -/
+def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 9 then 1 else 4
+
+/-- 615.1a: a prevention effect on a damage event (an amount shield act 1, or prevent-all act 0) -/
+def isDmg : REv → Bool
+  | .prim _ (.dmg _ _) | .prim _ (.dmgPl _ _ _) => true
+  | _ => false
+
+def prevK (r : RRow) (e : REv) : Bool := isDmg e && (r.act == 0 || r.act == 1)
+
+/-- 615.12: a "damage can't be prevented" row (act 10) in force matches the event -/
+def noPrev (g : Game) (e : REv) : Bool :=
+  (g.ext rTag).any fun l => match parse l with
+    | some r => r.act == 10 && alive g r && pmatch r e
+    | none => false
+
+/-- 614.9: a redirection to a permanent happens only while it is a creature, planeswalker or battle on the
+battlefield (else the damage is not redirected: the row does not apply) -/
+def redirOK (g : Game) (r : RRow) : Bool := r.act != 3 || r.y == 1 || dmgAt g r.x.toNat
+
+/-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
+markers, never candidates; 615.12: while one matches a damage event, no prevention row applies to it -/
+def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
+  { tag := tag, tier := tierOf r,
+    applies := fun e => alive g r && pmatch r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
+    rewrite := rw r }
+
+/-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/
+def stored (g : Game) : List (Rep REv) :=
+  ((g.ext rTag).zipIdx.filterMap fun p => (parse p.1).map (rowRep g (3 * p.2)))
+
+
+/-- 701.19a / 122.1c: the rules' own destruction replacements as rows: a regeneration shield made this turn,
+a shield counter -/
+def regRow (g : Game) (o : GO) : Rep REv :=
+  { tag := 3 * o.p.id + 1, tier := 4,
+    applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && regAlive g.cleanups o | _ => false,
+    rewrite := fun e => match e with | .destroy i => some (.act i 0) | e => some e }
+
+def shRow (o : GO) : Rep REv :=
+  { tag := 3 * o.p.id + 2, tier := 4,
+    applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && o.p.ctrs.contains SB.CK.shield | _ => false,
+    rewrite := fun e => match e with | .destroy i => some (.act i 1) | e => some e }
+
+def derived (g : Game) : List (Rep REv) := g.objs.map (regRow g) ++ g.objs.map shRow
+
+/-- THE replacement list of the game -/
+def rows (g : Game) : List (Rep REv) := stored g ++ derived g
+
+/-! ## the chooser (616.1) and the write-back -/
+
+/-- the affected player (616.1): the player, or the controller of the affected object -/
+def who (g : Game) : REv → Nat
+  | .prim _ q => match q with
+      | .dmgPl p _ _ | .life p _ | .poison p _ => p
+      | .dmg t _ | .plus t _ | .minus t _ | .ctr t _ _ | .unctr t _ _ | .loy t _ | .heal t _ =>
+          ((g.objs.find? (·.p.id == t)).map (·.p.ctrl)).getD 0
+  | .draw p | .create p _ | .skip p _ => p
+  | .move i _ _ _ | .destroy i | .act i _ => ((g.objs.find? (·.p.id == i)).map (·.p.ctrl)).getD 0
+
+/-- choice key of a replacement choice: one per moment of the game (the event log's length) -/
+def rKey : Nat := 2 ^ 41
+
+def pickG (g : Game) (cs : List (Rep REv)) (e : REv) : Nat := g.picks (who g e, rKey + g.evs.length + 0 * cs.length)
+
+def _root_.CR.ReplOne.REv.amt : REv → Nat
+  | .prim _ q => q.amt | .create _ n => n | _ => 1
+
+/-- the 616.1 loop's trace on event e: (tag, amount before, amount after; 0 = replaced by nothing) -/
+def traceF (pick : List (Rep REv) → REv → Nat) : Nat → List (Rep REv) → REv → List (Nat × Nat × Nat)
+  | 0, _, _ => []
+  | n + 1, rs, e =>
+    match cands rs e with
+    | [] => []
+    | c :: cs =>
+      let r := (c :: cs).getD (pick (c :: cs) e) c
+      match r.rewrite e with
+      | none => [(r.tag, e.amt, 0)]
+      | some e' => (r.tag, e.amt, e'.amt) :: traceF pick n (rs.filter (·.tag != r.tag)) e'
+
+/-- one stored row after the event: a used one-shot row goes; an amount shield (act 1) shrinks by what it
+prevented and goes at 0 (615.7) -/
+def wbRow (tr : List (Nat × Nat × Nat)) (p : List Int × Nat) : Option (List Int) :=
+  match tr.find? (·.1 == 3 * p.2), parse p.1 with
+  | some (_, bef, aft), some r =>
+      if r.act = 1 then
+        let left := r.x - ((bef - aft : Nat) : Int)
+        if left ≤ 0 then none else some [r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act, left, r.y, r.fin, if r.once then 1 else 0]
+      else if r.once then none else some p.1
+  | _, _ => some p.1
+
+def wbG (tr : List (Nat × Nat × Nat)) (g : Game) : Game :=
+  if tr.isEmpty then g else { g with ext := fun s => if s = rTag then (g.ext rTag).zipIdx.filterMap (wbRow tr) else g.ext s }
+
+/-- the trace of the one step on the game's rows -/
+def traceG (g : Game) (e : REv) : List (Nat × Nat × Nat) := traceF (pickG g) (rows g).length (rows g) e
+
+/-- THE ONE STEP ON THE GAME: `repl` with the game's rows and the affected player's choice -/
+def replG (g : Game) (e : REv) : Option REv := (repl (pickG g) (rows g) e).1
+
+end CR.ReplGame
+
+namespace CR.Gm
+open CR.SB
+
 /-- W1b: zone codes (SB.G.partDest carries a zone as a number) -/
 def zcode : Zone → Nat
   | .library => 0 | .hand => 1 | .battlefield => 2 | .graveyard => 3 | .stack => 4 | .exile => 5 | .command => 6
@@ -2286,7 +2545,8 @@ def partDestOf (g : Game) (i : Nat) : Option Nat :=
   ((g.evs ++ g.sevs).find? (fun e => match e with | .zone a _ z1 _ => a == i && z1 == .battlefield | _ => false)).bind
     (fun e => match e with | .zone _ _ _ z2 => some (zcode z2) | _ => none)
 
-def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g }   -- W1b
+/-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -2361,9 +2621,50 @@ def dieZ (o : GO) : Zone :=
 @[simp] theorem dieZ_ne_stack (o : GO) : (dieZ o = .stack) = False := by unfold dieZ; split <;> simp
 @[simp] theorem dieZ_ne_stack' (o : GO) : (dieZ o == .stack) = false := by unfold dieZ; split <;> simp
 
-/-- W1b (701.19a/614.8 on 704.5g/h): o would be destroyed by the SBA only because of its damage (marked
-damage or deathtouch: without them it would not die) and has a regeneration shield made this turn -/
-def regenSBA (V : G) (o : GO) : Bool := o.rgn.contains V.turn && !dies V { o.p with damage := 0, dt := false }
+/-- R7 (704.5g/h): o would be destroyed by the SBA only because of its damage (marked damage or
+deathtouch: without them it would not die) -/
+def dmgOnly (V : G) (o : GO) : Bool := !dies V { o.p with damage := 0, dt := false }
+
+/-- R7 (614-616 on 704.3): the SBA event of a permanent the round removes: destruction (704.5g/h, lethal
+damage or deathtouch: 701.8) or being put into its death zone (every other 704.5 death: 704.5f, i, j, ...) -/
+def sbaE (g : Game) (o : GO) : ReplOne.REv :=
+  if dmgOnly (bfView0 g) o then .destroy o.p.id else .move o.p.id .battlefield (dieZ o) {}
+
+/-- R7: what the one step makes of an SBA event, as a code (SB.G.dout): 0 as written, 1 regenerated by
+the object's own shield (701.19a, the derived row 3 * id + 1), 2 regenerated by a stored row, 3 a shield
+counter removed instead (122.1c), 10 + zone code: put into that zone instead (614.6) -/
+def outCode (g : Game) (e : ReplOne.REv) : Nat :=
+  match ReplGame.replG g e with
+  | some (.act i 0) => if (ReplGame.traceG g e).any (·.1 == 3 * i + 1) then 1 else 2
+  | some (.act _ 1) => 3
+  | some (.move _ _ z _) => 10 + ReplGame.zc z
+  | _ => 0
+
+/-- R7: the SBA view of the game; the game's replacement rows decide (through the ONE step `replG`)
+which destructions happen (nodest: replaced by nothing, 614.17) and what each SBA event becomes (dout) -/
+def doutOf (g : Game) (i : Nat) : Nat :=
+  match g.objs.find? (fun o => o.p.id == i && onBf o) with
+  | some o => outCode g (sbaE g o)
+  | none => 0
+
+def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+
+/-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
+put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
+(OWN CALL: a row result "battlefield / stack / outside" leaves the death as written, as ReplStack does) -/
+def sbaZ (o : GO) (c : Nat) : Zone :=
+  if 10 ≤ c then
+    match ReplGame.zd (c - 10) with
+    | .graveyard => .graveyard | .exile => .exile | .hand => .hand | .library => .library | .command => .command
+    | _ => dieZ o
+  else dieZ o
+
+@[simp] theorem sbaZ_ne_bf' (o : GO) (c : Nat) : (sbaZ o c = .battlefield) = False := by
+  unfold sbaZ; split
+  · split <;> simp
+  · simp
+
+@[simp] theorem sbaZ_zero (o : GO) : sbaZ o 0 = dieZ o := by simp [sbaZ]
 
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
 (never the battlefield, the stack or outside the game) -/
@@ -2377,14 +2678,17 @@ def pdest (V : G) (o : GO) : Option Zone :=
 /-- W1b (713.8/731.3): o is a component of a melded/merged permanent that has left the battlefield -/
 def partGo (V : G) (o : GO) : Bool := !onBf o && (pdest V o).isSome
 
-/-- per-object SBA result: `none` = ceases to exist. W1b: regeneration replaces destruction by damage
-(the permanent stays: damage and deathtouch mark removed, tapped, one shield used); a component of a
-permanent that left the battlefield goes to the zone that permanent went to -/
+/-- per-object SBA result: `none` = ceases to exist. R7: a dying permanent's SBA event (sbaE) went through
+the one step (SB.G.dout): regenerated (701.19a: damage and deathtouch mark removed, tapped; by its own
+shield: that shield used), a shield counter removed instead (122.1c), or put into the zone the rows chose
+(sbaZ); a component of a permanent that left the battlefield goes to the zone that permanent went to -/
 def act (V : G) (o : GO) : Option GO :=
   if onBf o then
     if dies V o.p then
-      if regenSBA V o then some { o with rgn := o.rgn.erase V.turn, p := { o.p with damage := 0, dt := false, tapped := true } }
-      else some { o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
+      if V.dout o.p.id == 1 && dmgOnly V o then some { o with rgn := o.rgn.erase V.turn, p := { o.p with damage := 0, dt := false, tapped := true } }
+      else if V.dout o.p.id == 2 && dmgOnly V o then some { o with p := { o.p with damage := 0, dt := false, tapped := true } }
+      else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then some { o with p := { o.p with ctrs := o.p.ctrs.erase SB.CK.shield } }
+      else some { o with zone := sbaZ o (V.dout o.p.id), cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
     else some { o with p := fixP V o.p }
   else if ceases o then none
   else match pdest V o with
@@ -2415,15 +2719,25 @@ def unattEvs (g : Game) : List Event :=
   g.objs.filterMap fun o =>
     if onBf o && !dies (bfView g) o.p && unatt (bfView g) o.p then o.p.attached.map (fun h => Event.unattached o.p.id h) else none
 
+/-- R7 (615.7/614.5 on 704): the rows the round's SBA events used, written back through the one
+write-back (one-shot rows go): the traces of every permanent that would die in the round -/
+def sbaTr (g : Game) : List (Nat × Nat × Nat) :=
+  (g.objs.filter fun o => onBf o && dies (bfView0 g) o.p).flatMap fun o => ReplGame.traceG g (sbaE g o)
+
+def sbaExt (g : Game) : Nat → List (List Int) := (ReplGame.wbG (sbaTr g) g).ext
+
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g, lki := g.lki ++ (g.objs.filter onBf).map (·.p) }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
+    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g, lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
   else g
 
 /-! ## measure -/
 
-def m (o : GO) : Nat := (if onBf o then 2 * w o.p + o.rgn.length else 0) + (if ceases o then 1 else 0) +
+/-- R7: 1 while a permanent has marked damage or a deathtouch mark (a regeneration removes them) -/
+def dT (p : Perm) : Nat := if p.damage = 0 ∧ p.dt = false then 0 else 1
+
+def m (o : GO) : Nat := (if onBf o then 2 * w o.p + o.rgn.length + dT o.p + o.p.ctrs.count SB.CK.shield else 0) + (if ceases o then 1 else 0) +
   (if !onBf o && o.partOf.isSome then 2 else 0)   -- W1b: a regeneration shield used and a component moved each decrease it
 def M (l : List GO) : Nat := (l.map m).sum
 def mo : Option GO → Nat | none => 0 | some o => m o
@@ -2456,22 +2770,56 @@ def touch (V : G) (o : GO) : Bool := (onBf o && (dies V o.p || chg V o.p)) || ce
 
 theorem w_regen (p : Perm) : w { p with damage := 0, dt := false, tapped := true } = w p := by simp [w]
 
+@[simp] theorem fixP_damage (V : G) (p : Perm) : (fixP V p).damage = p.damage := by by_cases h : unatt V p = true <;> simp [fixP, h, annihilate]
+@[simp] theorem fixP_dt (V : G) (p : Perm) : (fixP V p).dt = p.dt := by by_cases h : unatt V p = true <;> simp [fixP, h, annihilate]
+@[simp] theorem fixP_ctrs (V : G) (p : Perm) : (fixP V p).ctrs = p.ctrs := by by_cases h : unatt V p = true <;> simp [fixP, h, annihilate]
+
+@[simp] theorem sbaZ_ne_bf (o : GO) (c : Nat) : (sbaZ o c == .battlefield) = false := by
+  have := sbaZ_ne_bf' o c; cases h : sbaZ o c <;> simp_all
+
+@[simp] theorem dT_fix (V : G) (p : Perm) : dT (fixP V p) = dT p := by simp [dT]
+
+/-- R7: a permanent that dies only because of its damage has damage or a deathtouch mark -/
+theorem dT_one (V : G) (o : GO) (h1 : dmgOnly V o = true) (h2 : dies V o.p = true) : dT o.p = 1 := by
+  unfold dT; split
+  · rename_i hc
+    have e : ({ o.p with damage := 0, dt := false } : Perm) = o.p := by rw [← hc.1, ← hc.2]
+    simp [dmgOnly, e, h2] at h1
+  · rfl
+
+/-- R7: every SBA death decreases the measure, whatever the rows made of it -/
+theorem act_dies_lt (V : G) (o : GO) (hz : o.zone = .battlefield) (hd : dies V o.p = true) : mo (act V o) < m o := by
+  have hb : onBf o = true := by simp [onBf, hz]
+  have h0 : dT { o.p with damage := 0, dt := false, tapped := true } = 0 := by simp [dT]
+  unfold act; rw [if_pos hb, if_pos hd]
+  split
+  · rename_i h; simp only [Bool.and_eq_true] at h
+    have h1 := dT_one V o h.2 hd
+    have := List.length_erase_le (l := o.rgn) (a := V.turn)
+    simp only [mo, m, onBf, ceases, hz, w_regen, h0, h1]; simp; omega
+  · split
+    · rename_i _ h; simp only [Bool.and_eq_true] at h
+      have h1 := dT_one V o h.2 hd
+      simp only [mo, m, onBf, ceases, hz, w_regen, h0, h1]; simp
+    · split
+      · rename_i _ _ h; simp only [Bool.and_eq_true] at h
+        have hc : 0 < o.p.ctrs.count SB.CK.shield := List.count_pos_iff.mpr (List.elem_iff.mp h.2)
+        have := List.count_erase_self (a := SB.CK.shield) (l := o.p.ctrs)
+        have h2 : dT { o.p with ctrs := o.p.ctrs.erase SB.CK.shield } = dT o.p := rfl
+        have hw : w { o.p with ctrs := o.p.ctrs.erase SB.CK.shield } = w o.p := rfl
+        simp only [mo, m, onBf, ceases, hz, h2, hw]; simp; omega
+      · have := w_pos o.p
+        simp only [mo, m, onBf]; simp [ceases, hz]; split <;> omega
+
 theorem act_le (V : G) (o : GO) : mo (act V o) ≤ m o := by
-  unfold act
   by_cases hb : onBf o = true
   · have hz : o.zone = .battlefield := by simpa [onBf] using hb
-    rw [if_pos hb]
     by_cases hd : dies V o.p = true
-    · rw [if_pos hd]
-      by_cases hr : regenSBA V o = true
-      · rw [if_pos hr]
-        have := List.length_erase_le (l := o.rgn) (a := V.turn)
-        simp only [mo, m, onBf, ceases, hz, w_regen]; simp; omega
-      · rw [if_neg hr]; have := w_pos o.p
-        simp only [mo, m, onBf]; simp [ceases, hz]; split <;> omega
-    · rw [if_neg hd]; have := w_fix V o.p
-      simp only [mo, m, onBf]; simp [ceases, hz]; omega
-  · rw [if_neg hb]
+    · exact Nat.le_of_lt (act_dies_lt V o hz hd)
+    · unfold act; rw [if_pos hb, if_neg hd]; have := w_fix V o.p
+      simp only [mo, m, onBf]; simp [ceases, hz]; have := dT_fix V o.p; omega
+  · unfold act
+    rw [if_neg hb]
     by_cases hc : ceases o = true
     · rw [if_pos hc]; simp [mo]
     · rw [if_neg hc]
@@ -2494,19 +2842,11 @@ theorem act_lt (V : G) (o : GO) (h : touch V o = true) : mo (act V o) < m o := b
     rw [if_pos hb]
     by_cases hd : dies V o.p = true
     · rw [if_pos hd]
-      by_cases hr : regenSBA V o = true
-      · rw [if_pos hr]
-        have hm : V.turn ∈ o.rgn := by
-          simp only [regenSBA, Bool.and_eq_true] at hr; exact List.elem_iff.mp hr.1
-        have := List.length_erase_of_mem hm
-        have hpos : 0 < o.rgn.length := List.length_pos_of_mem hm
-        simp only [mo, m, onBf, ceases, hz, w_regen]; simp; omega
-      · rw [if_neg hr]; have := w_pos o.p
-        simp only [mo, m, onBf]; simp [ceases, hz]; split <;> omega
+      have := act_dies_lt V o hz hd; unfold act at this; rw [if_pos hb, if_pos hd] at this; exact this
     · rw [if_neg hd]
       have hch : chg V o.p = true := by simp [touch, hb, hd, hc, hpg] at h; exact h
       have := w_fix_lt V o.p hch
-      simp only [mo, m, onBf]; simp [ceases, hz]; omega
+      simp only [mo, m, onBf]; simp [ceases, hz]; have := dT_fix V o.p; omega
   · rw [if_neg hb]
     by_cases hc : ceases o = true
     · rw [if_pos hc]; simp only [mo, m, hc, if_true]; omega
@@ -2551,10 +2891,10 @@ theorem M_lt (V : G) : ∀ l : List GO, l.any (touch V) = true → M (l.filterMa
       | some o' => simp [ha, mo] at h1; simp [M] at *; omega
 
 theorem m_idts (o : GO) (i : Nat) : m { o with p := { o.p with id := i, ts := i } } = m o := by
-  simp [m, onBf, ceases, w]
+  simp [m, onBf, ceases, w, dT]
 
 theorem m_id (o : GO) (i : Nat) : m { o with p := { o.p with id := i } } = m o := by
-  simp [m, onBf, ceases, w]
+  simp [m, onBf, ceases, w, dT]
 
 theorem M_run (V : G) : ∀ (f : Nat) (l : List GO), M (run V f l).1 = M (l.filterMap (act V))
   | _, [] => by simp [run]
