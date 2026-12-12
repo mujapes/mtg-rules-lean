@@ -47,11 +47,19 @@ theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
   · exact (leaveStack_hk s t .graveyard).trans (XE.hk ⟨rfl, rfl, rfl⟩)
   · exact leaveStack_hk _ _ _
 
-theorem step_xe (g : Game) : XE g (Gm.step g) := by unfold Gm.step; split <;> exact ⟨rfl, rfl, rfl⟩
+/-- R7: the SBA round writes back only the replacement rows (ext 70) -/
+theorem step_hk (g : Game) : HK g (Gm.step g) := by
+  unfold Gm.step; split
+  · refine ⟨rfl, rfl, ?_⟩
+    show g.ext KwSneak.sneakTgtTag <+: sbaExt g KwSneak.sneakTgtTag
+    unfold sbaExt ReplGame.wbG; split
+    · exact List.prefix_refl _
+    · simp [ReplGame.rTag, KwSneak.sneakTgtTag]
+  · exact HK.refl _
 
 theorem wstepL_hk (abil) (s : WG) : WK s (wstepL abil s) := by
   unfold wstepL wstep; split
-  · exact (step_xe _).hk
+  · exact step_hk _
   · wk_rfl
 
 theorem window_hk (abil) (k a : Nat) (s : WG) : WK s (window (wsys abil) k a s) := by
