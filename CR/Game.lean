@@ -2679,8 +2679,14 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 9, .move i fr .battlefield m => some (.move i fr .battlefield { m with ctl := r.x.toNat + 1 })   -- 616.1b / 110.2
     | 12, .move i fr .battlefield m => some (.move i fr .battlefield { m with cp := r.x.toNat + 1 })   -- R8 616.1c / 707.2: enters as a copy of x
     | 13, .move i fr .battlefield m => some (.move i fr .battlefield { m with back := true })   -- R8 616.1d: enters back face up
-    | 14, .skip _ _ => some (.act r.src.toNat 2)                          -- R10 614.10b: skip, then the source's action (ReplGame.thenG)
     | _, e => some e
+
+/-- R11 (614.10b): a skip-then-act row (act 14) replaces the skip by its source's pending action (.act src 2,
+read by ReplGame.skd / thenOf); every other row as `rw` -/
+def rwT (r : RRow) (e : REv) : Option REv :=
+  if r.act = 14 then (match e with | .skip _ _ => some (.act r.src.toNat 2) | e => some e) else rw r e
+
+theorem rwT_eq (r : RRow) (h : r.act ≠ 14) : rwT r = rw r := by funext e; simp [rwT, h]
 
 /-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
 then every other one (616.1e). R7 (614.17c): a "can't" row (act 11) comes right after the
@@ -2709,7 +2715,7 @@ markers, never candidates; 615.12: while one matches a damage event, no preventi
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
   { tag := tag, tier := tierOf r,
     applies := fun e => alive g r && pmatch r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
-    rewrite := rw r }
+    rewrite := rwT r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/
 def stored (g : Game) : List (Rep REv) :=

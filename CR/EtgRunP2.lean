@@ -113,10 +113,16 @@ theorem entW_er (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : ER L s (entW R X
   · er_by window_er R.abil _ _ _
   · split <;> er_rfl
 
+
+theorem thenW_er (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : ER L s (thenW R X p src s) := by
+  unfold thenW; split
+  · er_rfl
+  · show ER L s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]; er_by window_er R.abil _ _ _
+
 theorem advStepX_er (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : ER L fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · er_rfl
-  · er_by entW_er R X _ _
+  · er_by (entW_er R X _ _).after (thenW_er R X _ _ _)
 
 theorem settleC_er (R : Rules) (c : CS) : ER L c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

@@ -59,12 +59,23 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
       · exact dnTf_seats X _ _ (enterP_seats p s.g h)
       · exact enterP_seats p s.g h
 
+
+theorem thenW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (src : Option Nat) (s : WG) (h : Seats n s.g) :
+    Seats n (thenW R X p src s).g := by
+  unfold thenW; split
+  · exact h
+  · rename_i e he
+    obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
+    have hX2 : RCtxOK n { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
+    show Seats n (entW0 R _ _ s).g; unfold entW0; rw [if_pos rfl]
+    exact window_seats R.abil _ _ _ (drawC_seats _ hX2 p.active s.g h)
+
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
   unfold advStepX; dsimp only
   by_cases hk : skipsAt R a fs = true
   · simp only [hk, ite_true]; exact h
-  · simp only [hk]; exact entW_seats R X hX _ _ h
+  · simp only [hk]; exact entW_seats R X hX _ _ (thenW_seats R X hX _ _ _ h)
 
 theorem settleC_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Seats n (settleC R c).ps.s.g := by
   unfold settleC; split

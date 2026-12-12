@@ -169,7 +169,7 @@ theorem once_gone (tr : List (Nat × Nat × Nat)) (row : List Int) (i bef aft : 
 
 /-- THEOREM (614.6 / 614.1b "instead"): a zone-change replacement sends the object to its zone instead -/
 theorem dest_change (g : Game) (k : Nat) (r : RRow) (i : Nat) (fr to : Zone) (m : EntM) (h : r.act = 2) :
-    (rowRep g k r).rewrite (.move i fr to m) = some (.move i fr (zd r.x.toNat) m) := by show rw r _ = _; unfold rw; rw [h]; rfl
+    (rowRep g k r).rewrite (.move i fr to m) = some (.move i fr (zd r.x.toNat) m) := by show rwT r _ = _; rw [rwT_eq r (by rw [h]; decide)]; unfold rw; rw [h]; rfl
 
 /-- THEOREM (614.9): damage redirected to another object or player -/
 theorem redirect (g : Game) (k : Nat) (r : RRow) (s t n : Nat) (h : r.act = 3) :
