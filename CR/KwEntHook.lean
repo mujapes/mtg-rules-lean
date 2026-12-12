@@ -142,10 +142,35 @@ private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team =
 theorem sh_ent (g : Game) (h j) : shieldAtt { g with entH := h, entJ := j } = shieldAtt g := rfl
 theorem shP_ent (g : Game) (h j) : shieldPlAtt { g with entH := h, entJ := j } = shieldPlAtt g := rfl
 
-theorem inst_bf (g : Game) : bfView (inst g) = bfView g := by
-  unfold bfView; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl]
-  rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
+theorem inst_rows (g : Game) : ReplGame.rows (inst g) = ReplGame.rows g := by
+  have h1 : (inst g).ext = g.ext := rfl
+  have h2 : (inst g).objs = g.objs := rfl
+  have h3 : (inst g).cleanups = g.cleanups := rfl
+  have ha : ReplGame.alive (inst g) = ReplGame.alive g := by funext r; unfold ReplGame.alive lsOnBf lsLive; simp only [h2, h3]
+  unfold ReplGame.rows ReplGame.stored ReplGame.derived ReplGame.regRow ReplGame.rowRep ReplGame.alive
+    ReplGame.noPrev ReplGame.redirOK lsOnBf lsLive dmgAt
+  simp only [h1, h2, h3, ha]
 
+theorem inst_pick (g : Game) : ReplGame.pickG (inst g) = ReplGame.pickG g := by
+  have h2 : (inst g).objs = g.objs := rfl
+  have h4 : (inst g).picks = g.picks := rfl
+  have h5 : (inst g).evs = g.evs := rfl
+  funext cs e; unfold ReplGame.pickG ReplGame.who; simp only [h2, h4, h5]
+
+theorem inst_bf (g : Game) : bfView (inst g) = bfView g := by
+  have h0 : bfView0 (inst g) = bfView0 g := by
+    unfold bfView0; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl]
+    rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
+  have hr : ∀ e, ReplGame.replG (inst g) e = ReplGame.replG g e := fun e => by
+    unfold ReplGame.replG; rw [inst_rows, inst_pick]
+  have ht : ∀ e, ReplGame.traceG (inst g) e = ReplGame.traceG g e := fun e => by
+    unfold ReplGame.traceG; rw [inst_rows, inst_pick]
+  have h2 : (inst g).objs = g.objs := rfl
+  have hd : doutOf (inst g) = doutOf g := by
+    funext i; unfold doutOf outCode sbaE; rw [h0]; simp only [hr, ht, h2]
+  unfold bfView; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl, hd]
+  simp only [hr]
+  rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
 theorem inst_applies (g : Game) : applies (inst g) = applies g := by
   have h1 : (inst g).objs = g.objs := rfl
   simp only [applies, inst_bf, h1]

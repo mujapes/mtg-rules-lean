@@ -187,13 +187,23 @@ theorem new_drawG (ap : Nat) (g : Game) (hv : Valid12 g) (y : GO) (hy : y ∈ (d
 
 /-- SBA deaths (704.5f-m etc.): an object the SBA moves to another zone is a new object -/
 theorem new_act (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') (hz : o'.zone ≠ o.zone) : NewObj o'.p := by
-  unfold Gm.act at h; split at h
-  · split at h
-    · split at h
-      · cases h; exact absurd rfl hz
-      · cases h; exact reborn_new _
-    · cases h; exact absurd rfl hz
-  · split at h
+  unfold Gm.act at h
+  by_cases hb : onBf o = true
+  · rw [if_pos hb] at h
+    by_cases hd : SB.dies V o.p = true
+    · rw [if_pos hd] at h
+      by_cases h1 : (V.dout o.p.id == 1 && dmgOnly V o) = true
+      · rw [if_pos h1] at h; cases h; exact absurd rfl hz
+      rw [if_neg h1] at h
+      by_cases h2 : (V.dout o.p.id == 2 && dmgOnly V o) = true
+      · rw [if_pos h2] at h; cases h; exact absurd rfl hz
+      rw [if_neg h2] at h
+      by_cases h3 : (V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield) = true
+      · rw [if_pos h3] at h; cases h; exact absurd rfl hz
+      rw [if_neg h3] at h; cases h; exact reborn_new _
+    · rw [if_neg hd] at h; cases h; exact absurd rfl hz
+  · rw [if_neg hb] at h
+    split at h
     · cases h
     · split at h
       · cases h; exact reborn_new _

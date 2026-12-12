@@ -21,19 +21,20 @@ theorem nodies (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView g).bf, 
 /-- 704.5g/h: on a settled board a creature without indestructible has less damage than toughness
 and no deathtouch damage -/
 theorem settled_lethal (g : Game) (h : Gm.applies g = false) (o : SB.Perm) (ho : o ∈ (bfView g).bf)
-    (hc : o.isCreature = true) (hi : o.has SB.Flag.indestr = false) :
+    (hc : o.isCreature = true) (hi : o.has SB.Flag.indestr = false)
+    (hn : (bfView g).nodest o.id = false) :   -- R7: no row replaces its destruction by nothing (614.17)
     (o.damage : Int) < o.tough ∧ o.dt = false := by
   have hd := nodies g h o ho
   have ht := settled_tough g h o ho hc
   have hi' : o.kw.testBit SB.Flag.indestr = false := by simpa [SB.Perm.has] using hi
   refine ⟨?_, ?_⟩
   · by_cases hlt : o.tough ≤ (o.damage : Int)
-    · have hx : SB.dies (bfView g) o = true := by simp [SB.dies, hc, hi, hi', ht, hlt]
+    · have hx : SB.dies (bfView g) o = true := by simp [SB.dies, hc, hi, hi', ht, hlt, hn]
       rw [hd] at hx; cases hx
     · omega
   · cases hdt : o.dt
     · rfl
-    · have hx : SB.dies (bfView g) o = true := by simp [SB.dies, hc, hi, hi', ht, hdt]
+    · have hx : SB.dies (bfView g) o = true := by simp [SB.dies, hc, hi, hi', ht, hdt, hn]
       rw [hd] at hx; cases hx
 
 /-- 704.5i: on a settled board no planeswalker has 0 loyalty -/
@@ -82,14 +83,14 @@ theorem reachable_board (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : 
     (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s) (is : List FIn)
     (hp : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.stepDone = false) :
     let g := (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g
-    (∀ o ∈ (bfView g).bf, o.isCreature = true → o.has SB.Flag.indestr = false → (o.damage : Int) < o.tough ∧ o.dt = false) ∧
+    (∀ o ∈ (bfView g).bf, o.isCreature = true → o.has SB.Flag.indestr = false → (bfView g).nodest o.id = false → (o.damage : Int) < o.tough ∧ o.dt = false) ∧
     (∀ o ∈ (bfView g).bf, o.pw = true → o.loyalty ≠ 0) ∧
     (∀ o ∈ (bfView g).bf, o.siege = true → o.chapterPending = false → o.defense ≠ 0) ∧
     (∀ x ∈ (bfView g).bf, ∀ y ∈ (bfView g).bf, x.legend = true → y.legend = true →
       x.name = y.name → x.ctrl = y.ctrl → x.name ≠ 0 → x.id = y.id) := by
   have hg := (no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp
   intro g
-  exact ⟨fun o ho hc hi => settled_lethal _ hg.1 o ho hc hi,
+  exact ⟨fun o ho hc hi hn => settled_lethal _ hg.1 o ho hc hi hn,
          fun o ho hpw => settled_pw _ hg.1 o ho hpw,
          fun o ho hsg hcp => settled_siege _ hg.1 o ho hsg hcp,
          fun x hx y hy hlx hly hn hc hz => settled_legend _ hg.1 x y hx hy hlx hly hn hc hz⟩
