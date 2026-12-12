@@ -43,7 +43,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, _ => trivial
+  | .lose who, _ => by show (loseT who).seatOK n; exact lookL_all (EffI.seatOK n) (fun _ _ h => h) (saved who) _ (fun _ => ⟨trivial, trivial⟩)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h

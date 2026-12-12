@@ -4,6 +4,15 @@ import CR.HookKeepP1
 namespace CR.ReplKeep
 open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.HookKeep CR.HookKeepP1
 
+theorem loseWb_hk : ∀ (S : List Nat) (g : Game), HK g (loseWb S g)
+  | [], g => HK.refl g
+  | p :: S, g => by
+    have h1 : HK g (ReplGame.wbG (traceG g (.lose p)) g) := by
+      unfold ReplGame.wbG; split
+      · exact HK.refl _
+      · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+    exact h1.trans (loseWb_hk S _)
+
 theorem wbF_hk (ev : Game → Option REv) (g : Game) : HK g (wbF ev g) := by
   unfold wbF; split
   · exact HK.refl _
@@ -53,7 +62,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, _ => trivial
+  | .lose who, _ => by show HKD (loseT who); exact lookL_all HKD (fun _ _ h => h) (saved who) _ (fun S => ⟨loseWb_hk S, trivial⟩)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h

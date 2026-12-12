@@ -137,11 +137,4 @@ theorem shW_row (tr : List (Nat × Nat × Nat)) (x : Nat → List (List Int)) (t
 theorem used_one (k n m : Nat) : used k [(k, n, m)] = n - m := by simp [used]
 
 
-/-- 615.7 end to end: with the shield card data as the game's write-back (Game.repW = shW), after an
-event the shield prevented part of, the record holds N minus what it prevented -/
-theorem shield_record_after (tr : List (Nat × Nat × Nat)) (g : Game) (hw : g.repW = shW) (t a k : Int)
-    (h : g.ext shTag = [[t, a, k]]) (hne : tr ≠ []) :
-    (wbG tr g).ext shTag = [[t, max 0 (a - (used k.toNat tr : Int)), k]] := by
-  have h' : g.ext 40 = [[t, a, k]] := h
-  unfold wbG; rw [if_neg (by simpa using hne)]; simp [hw, shW, h', repTag, shTag]
 end CR.CovW1_K09

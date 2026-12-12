@@ -67,18 +67,18 @@ theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick 
     · exact (wbG_hk _ g).trans (primD_xe _ _ _ _).hk
 
 theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR sp pick rs src g q) := by
-  have hw : ∀ off tr, HK g (ReplDmg.wbB off tr g) := by
-    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g
+  have hw : ∀ s q off tr, HK g (ReplDmg.wbB s q off tr g) := by
+    intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g
     refine ⟨by rw [he], by rw [he], ?_⟩
-    rw [ReplDmg.wbB_ext off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
+    rw [ReplDmg.wbB_ext s q off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
     exact List.prefix_refl _
   unfold ReplDmg.primGR; split
   · exact primRD_hk _ _ _ _ _ _
   · split
     · exact HK.refl g
     · split
-      · exact hw _ _
-      · exact (hw _ _).trans (primD_xe _ _ _ _).hk
+      · exact hw _ _ _ _
+      · exact (hw _ _ _ _).trans (primD_xe _ _ _ _).hk
 
 theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
     ∀ (l : List α) (g : Game), HK g (l.foldl f g)

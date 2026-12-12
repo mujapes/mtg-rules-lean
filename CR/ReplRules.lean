@@ -316,15 +316,17 @@ the applicable candidates' choices, skips it -/
 theorem skip_row (g : Game) (pl : Nat) (st : Step) (ha : ∃ r ∈ rows g, r.applies (.skip pl (ReplGame.stepCode st)) = true)
     (hn : ∀ c ∈ cands (rows g) (.skip pl (ReplGame.stepCode st)), c.rewrite (.skip pl (ReplGame.stepCode st)) = none) :
     skipNow g pl st = true := by
-  unfold skipNow replG repl replace
-  cases hc : cands (rows g) (.skip pl (ReplGame.stepCode st)) with
-  | nil => exact absurd hc (cands_ne ha)
-  | cons c cs =>
-    have hl : (rows g).length ≠ 0 := by
-      intro h0; obtain ⟨r, hr, _⟩ := ha; rw [List.length_eq_zero_iff.mp h0] at hr; cases hr
-    obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hl
-    rw [hn']; simp only [replaceF, hc]
-    rw [hn _ (show _ ∈ cands _ _ by rw [hc]; exact getD_mem c cs _)]; rfl
+  have h : (replG g (.skip pl (ReplGame.stepCode st))).isNone = true := by
+    unfold replG repl replace
+    cases hc : cands (rows g) (.skip pl (ReplGame.stepCode st)) with
+    | nil => exact absurd hc (cands_ne ha)
+    | cons c cs =>
+      have hl : (rows g).length ≠ 0 := by
+        intro h0; obtain ⟨r, hr, _⟩ := ha; rw [List.length_eq_zero_iff.mp h0] at hr; cases hr
+      obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hl
+      rw [hn']; simp only [replaceF, hc]
+      rw [hn _ (show _ ∈ cands _ _ by rw [hc]; exact getD_mem c cs _)]; rfl
+  unfold skipNow; rw [h]; rfl
 
 end CR.ReplRules
 

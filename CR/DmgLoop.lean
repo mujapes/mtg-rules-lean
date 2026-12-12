@@ -81,10 +81,12 @@ def replTrace (pick : List (Rep Prim) → Prim → Nat) (rs : List (Rep Prim)) (
 /-- W1: the one extension-store tag the replacement write-back may change (ext-tags.md: 40, replacement/prevention records) -/
 def repTag : Nat := 40
 
-/-- W1 (615.7/615.8/615.10/615.11/702.64b): after the 616.1 loop, the effects that applied update their
-own records (Game.repW, card data on the extension store); nothing applied: nothing changes -/
+/-- R8 (item 8): Game.repW is DELETED. The card data's replacement list (RCtx.reps) is stateless: nothing of it
+is written back; every replacement / prevention effect with state ("prevent the next N", one-shot) is a row of
+the game's one list (tag 70, ReplGame.wbG writes it back). This step is the identity on the game (kept as a
+definition so the old statements read unchanged). -/
 def wbG (tr : List (Nat × Nat × Nat)) (g : Game) : Game :=
-  if tr.isEmpty then g else { g with ext := fun s => if s = repTag then g.repW tr g.ext s else g.ext s }
+  if tr.isEmpty then g else { g with ext := fun s => if s = repTag then g.ext s else g.ext s }
 
 theorem wbG_ext_other (tr : List (Nat × Nat × Nat)) (g : Game) (s : Nat) (h : s ≠ repTag) : (wbG tr g).ext s = g.ext s := by
   unfold wbG; split

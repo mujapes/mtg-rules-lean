@@ -54,15 +54,15 @@ theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
 
 theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (ReplDmg.primGR sp pick rs src g q) := by
-  have hw : ∀ off tr, Seats n (ReplDmg.wbB off tr g) := by
-    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; exact h
+  have hw : ∀ s q off tr, Seats n (ReplDmg.wbB s q off tr g) := by
+    intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g; rw [he]; exact h
   unfold ReplDmg.primGR; split
   · exact primRD_seats _ _ _ _ _ _ h
   · split
     · exact h
     · split
-      · exact hw _ _
-      · exact primD_seats _ _ _ _ (hw _ _)
+      · exact hw _ _ _ _
+      · exact primD_seats _ _ _ _ (hw _ _ _ _)
 
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →

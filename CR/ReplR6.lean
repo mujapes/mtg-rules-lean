@@ -31,8 +31,9 @@ theorem redirect_gone (g : Game) (k : Nat) (r : RRow) (e : REv) (h3 : r.act = 3)
 the one step's trace on the skip event (a one-shot "skip your next" row that applied is gone); nothing else
 of the game changes -/
 theorem skip_wb_only_ext (g : Game) (pl : Nat) (st : Step) :
-    ∃ e, skipWb g pl st = { g with ext := e } ∧ ∀ s, s ≠ rTag → e s = g.ext s := by
-  refine ⟨_, rfl, fun s hs => ?_⟩
+    ∃ e, skipWb g pl st = { g with ext := e } ∧ ∀ s, s ≠ rTag → s ≠ skTag → e s = g.ext s := by
+  refine ⟨_, rfl, fun s hs hk => ?_⟩
+  simp only [hk, if_false]
   unfold ReplGame.wbG; split
   · rfl
   · simp [hs]

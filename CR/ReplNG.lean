@@ -4,6 +4,12 @@ import CR.FcastRunP1
 namespace CR.ReplKeep
 open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.FcastRun
 
+theorem loseWb_fcast : ∀ (S : List Nat) (g : Game), (loseWb S g).fcast = g.fcast
+  | [], _ => rfl
+  | p :: S, g => by
+    show (loseWb S (ReplGame.wbG _ g)).fcast = _
+    rw [loseWb_fcast S]; unfold ReplGame.wbG; split <;> rfl
+
 theorem wbF_fcast (ev : Game → Option REv) (g : Game) : (wbF ev g).fcast = g.fcast := by
   unfold wbF; split
   · rfl
@@ -52,7 +58,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, _ => trivial
+  | .lose who, _ => by show NG P (loseT who); exact lookL_all (NG P) (fun _ _ h => h) (saved who) _ (fun S => ⟨fun g x hx => .inl (by rw [loseWb_fcast] at hx; exact hx), trivial⟩)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h

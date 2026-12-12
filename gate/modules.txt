@@ -351,6 +351,7 @@ CR/ExileInstead
 CR/Explore
 CR/ExploreQueue
 CR/ExtStore
+CR/ExtTags
 CR/Extort
 CR/ExtortInfect
 CR/ExtraPhases
