@@ -247,11 +247,11 @@ def uAll (tb : Nat → TyV) (base : Nat → Int × Int) (ptab : Nat → List PAb
   uPT (objIds g) (pRows ptab g) (pBase base g (uNow tb g o))
 
 /-- THE P/T READER of the loop: the P/T projection of the one pass, on the game with stored P/T erased (the
-records are layer 7's own output). R13 (208.3, 301.7): an object that is not a creature after layer 4 of the same
-pass has no power or toughness (0, 0), even with a printed P/T (a Vehicle) -/
+records are layer 7's own output). R13 (208.3, 301.7): a PERMANENT that is not a creature after layer 4 of the same
+pass has no power or toughness (0, 0), even with a printed P/T (a Vehicle); off the battlefield printed P/T stay (208.3) -/
 def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → Nat × Int := fun g o =>
   let w := uAll g.tbase base ptab (erase g) (eraseO o) o.p.id
-  if w.1.ty.cre then (w.2.pt.1.toNat, w.2.pt.2) else (0, 0)
+  if onBf o && !w.1.ty.cre then (0, 0) else (w.2.pt.1.toNat, w.2.pt.2)
 
 theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
     ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
@@ -585,14 +585,14 @@ theorem ptA_onePass (base ptab) (g : Game) (o : GO)
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.1.toNat,
       ((uPT (objIds g) (pRows ptab (erase g))
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.2) := by
-  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp only [hc, if_true]
+  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp [hc]
 
-/-- THEOREM (208.3, 301.7a on the loop's P/T reader): an object that the one pass does not make a creature has no
+/-- THEOREM (208.3, 301.7a on the loop's P/T reader): a permanent that the one pass does not make a creature has no
 power or toughness, whatever is printed on it -/
-theorem ptA_noncreature (base ptab) (g : Game) (o : GO)
+theorem ptA_noncreature (base ptab) (g : Game) (o : GO) (hb : onBf o = true)
     (hc : ((uPT (objIds g) (pRows ptab (erase g)) (pBase base (erase g) (uNow g.tbase g o))) o.p.id).1.ty.cre = false) :
     ptA base ptab g o = (0, 0) := by
-  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp only [hc]; rfl
+  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp [hb, hc]
 
 
 /-- THEOREM (613.6 on the pass): a part of a multi-sublayer ability that reads the lock applies, in its sublayer,

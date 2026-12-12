@@ -51,14 +51,14 @@ theorem crun_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List F
   PTFixed.lrun_pt R ctr cpy dest tgt legal X a is _
 
 /-- THEOREM (208.3, 301.7a/b on the canonical game): along the whole game the P/T the loop gives an object is
-(0, 0) while the one pass does not make it a creature (a Vehicle not crewed), and the layer-7 result of the same
+(0, 0) while it is a permanent the one pass does not make a creature (a Vehicle not crewed), and the layer-7 result of the same
 pass from its printed values once it is one -/
 theorem crun_noncreature_no_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List FIn) (base ptab tf)
-    (s : FC) (g : Game) (o : GO)
+    (s : FC) (g : Game) (o : GO) (hb : onBf o = true)
     (hc : ((UNowPT.uPT (objIds g) (UNowPT.pRows ptab (UNowPT.erase g)) (UNowPT.pBase base (UNowPT.erase g)
       (UNow.uNow g.tbase g o))) o.p.id).1.ty.cre = false) :
     (crun R ctr cpy dest tgt legal X a is base ptab tf s).cc.c.ps.s.pt g o = (0, 0) := by
-  rw [crun_pt]; exact UNowPT.ptA_noncreature base ptab g o hc
+  rw [crun_pt]; exact UNowPT.ptA_noncreature base ptab g o hb hc
 
 theorem crun_creature_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List FIn) (base ptab tf)
     (s : FC) (g : Game) (o : GO)
