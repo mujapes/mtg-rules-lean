@@ -54,8 +54,9 @@ theorem keep_same (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 2 ∨ a.zk = 3)
     rw [if_neg h1, if_pos h]; simp
   unfold selfCost; split
   · rfl
+  rename_i z _
   unfold moveFirst
-  have : ∀ (l : List GO) (f : Nat), firstTo (selfQ a pl src) (selfZ a) f l = none := by
+  have : ∀ (l : List GO) (f : Nat), firstTo (selfQ a pl src) z f l = none := by
     intro l f; induction l with
     | nil => rfl
     | cons x xs ih => simp only [firstTo, hq, Bool.false_eq_true, ite_false, ih, Option.map_none]

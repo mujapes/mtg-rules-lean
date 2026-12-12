@@ -32,8 +32,8 @@ theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.costZ src
 
 /-- a life payment the one step replaced by nothing loses no life -/
 theorem life_replaced (g : Game) (pl n : Nat) (h : replG g (.prim pl (.life pl (-(2 * n : Int)))) = none) :
-    KwCompleatedLoop.phyLoss g pl n = 0 := by
-  simp [KwCompleatedLoop.phyLoss, h]
+    phyLoss g pl n = 0 := by
+  simp [phyLoss, h]
 
 /-- a loyalty cost putting counters, replaced by nothing, puts none -/
 theorem loy_replaced (g : Game) (src : Nat) (n : Int) (hn : 0 < n)
@@ -50,7 +50,7 @@ theorem cost_kinds :
     (∀ (g : Game) src o, findBf g src = some o → g.costZ src (finZ o) = none → sacSelf g src true = g) ∧
     (∀ (g : Game) pl src, g.costZ src .graveyard = none → discSelf g pl src = g) ∧
     (∀ (a : Ab) (g : Game) pl src, g.costZ src (selfZ a) = none → selfCost a g pl src = g) ∧
-    (∀ (g : Game) pl n, replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → KwCompleatedLoop.phyLoss g pl n = 0) ∧
+    (∀ (g : Game) pl n, replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → phyLoss g pl n = 0) ∧
     (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) :=
   ⟨cost_tap_replaced, cost_sac_replaced, disc_replaced, self_replaced, life_replaced, loy_replaced⟩
 
