@@ -23,7 +23,7 @@ theorem primR_ctl (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).
   (Lib.primR_gkeeps pick rs src g q).ctleffs
 
 theorem damageStepR_ctl (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).ctleffs = g.ctleffs :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).ctleffs
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).ctleffs
 
 theorem cleanupG_keeps (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (cleanupG g).ctleffs :=
   fun e he hl => List.mem_filter.2 ⟨he, by simp [hl]⟩

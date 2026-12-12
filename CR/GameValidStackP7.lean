@@ -11,6 +11,7 @@ import CR.GameValidStackP4
 import CR.GameValidStackP6
 import CR.ShieldMerge
 import CR.DmgLoop
+import CR.ReplDmg
 -- part 7 of CR.GameValidStack (lines 1976-2304 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -31,7 +32,7 @@ def chooser (g : Game) (a : Nat × Tgt × Nat) : Nat :=
 combat damage through replacement/prevention (614, 615); each event's replacements are
 chosen by its 616.1 chooser -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  (shMerge g (asg.filter (dealsNow g dealers)) []).foldl (fun h a => primRD (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g
+  (shMerge g (asg.filter (dealsNow g dealers)) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g
 
 /-- 609.7b/614.2 (R26, GAPS 327): the replacement and prevention effects applied to one combat damage
 event are the ones that apply to damage from THAT source (RCtx.reps reads the source as it deals the
@@ -73,8 +74,8 @@ theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)
 
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
-  have f := foldl_dkeeps (fun h a => primRD (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (X.reps c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
-    (fun h a => primRD_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) []) c.ps.s.g
+  have f := foldl_dkeeps (fun h a => ReplDmg.primGR (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (X.reps c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
+    (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) []) c.ps.s.g
   exact ⟨setGame_inv _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where

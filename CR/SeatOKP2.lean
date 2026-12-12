@@ -52,13 +52,25 @@ theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
     · exact hw
     · exact primD_seats _ _ _ _ hw
 
+theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
+    Seats n (ReplDmg.primGR sp pick rs src g q) := by
+  have hw : ∀ off tr, Seats n (ReplDmg.wbB off tr g) := by
+    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; exact h
+  unfold ReplDmg.primGR; split
+  · exact primRD_seats _ _ _ _ _ _ h
+  · split
+    · exact h
+    · split
+      · exact hw _ _
+      · exact primD_seats _ _ _ _ (hw _ _)
+
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
-      Seats n (l.foldl (fun h a => primRD (srcOf g0 a.1) (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
+      Seats n (l.foldl (fun h a => ReplDmg.primGR (srcOf g0 a.1) (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
   | [], _, h => h
   | a :: l, g, h => by
     simp only [List.foldl_cons]
-    exact dmgFoldD_seats X g0 l _ (primRD_seats _ _ _ _ g _ h)
+    exact dmgFoldD_seats X g0 l _ (primGR_seats _ _ _ _ g _ h)
 
 /-- 608.2b masking only drops instructions -/
 theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.seatOK n → (e.mask ok okP).seatOK n

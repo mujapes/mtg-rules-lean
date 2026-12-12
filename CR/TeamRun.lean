@@ -149,8 +149,19 @@ theorem primRD_tk (sp pick rs src) (g : Game) (q : Prim) : (primRD sp pick rs sr
     · exact hw
     · rw [primD_tk]; exact hw
 
+theorem primGR_tk (sp pick rs src) (g : Game) (q : Prim) : (ReplDmg.primGR sp pick rs src g q).tk = g.tk := by
+  have hw : ∀ off tr, (ReplDmg.wbB off tr g).tk = g.tk := by
+    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; rfl
+  unfold ReplDmg.primGR; split
+  · exact primRD_tk _ _ _ _ _ _
+  · split
+    · rfl
+    · split
+      · exact hw _ _
+      · rw [primD_tk]; exact hw _ _
+
 theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).tk = g.tk :=
-  foldl_tk _ (fun h a => primRD_tk _ _ _ _ h _) _ g
+  foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g
 
 theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).tk = g.tk := by
   have h1 : (discardTo R pl ids g).tk = g.tk :=

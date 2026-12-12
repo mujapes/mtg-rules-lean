@@ -22,7 +22,7 @@ theorem later_draws (R : Rules) (s : FC) (X : RCtx) (h : s.turnNo ≠ 1) : (skip
 
 /-- THEOREM (103.8a): the rule only ever touches the draw replacement (besides handing on the day/night) -/
 theorem skip_only_draw (R : Rules) (s : FC) (X : RCtx) :
-    ∃ d, skipX R s X = { X with drawR := d, dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn, reps := fun g sp => ReplGame.withRows (X.reps g sp) g sp } := by
+    ∃ d, skipX R s X = { X with drawR := d, dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn } := by
   unfold skipX; split
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩

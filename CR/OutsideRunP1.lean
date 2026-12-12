@@ -40,7 +40,7 @@ theorem primR_out (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).
   (Lib.primR_gkeeps pick rs src g q).outside
 
 theorem damageStepR_out (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).outside = g.outside :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).outside
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).outside
 
 theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).outside = g.outside := by
   have h1 : (discardTo R pl ids g).outside = g.outside :=

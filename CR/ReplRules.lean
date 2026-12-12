@@ -262,11 +262,15 @@ theorem loop_draw (R : Rules) (s : FC) (X : RCtx) (h : ¬(s.turnNo = 1 ∧ R.tab
     (skipX R s X).drawR = drawWith X.drawR := by
   unfold skipX; rw [if_neg h]
 
-/-- THEOREM (510.2 / 615 on the loop): combat damage is replaced through the card data's rows for that source
-AND the game's stateless rows (prevention of all, redirection, amount changes, can't happen) -/
-theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) :
-    (skipX R s X).reps = fun g sp => withRows (X.reps g sp) g sp := by
+/-- THEOREM (510.2 / 615 on the loop): the loop hands combat damage the card data's rows unchanged; every
+combat damage event of the step reads the game's stored rows itself, stateful ones included, from the
+current game and writes the used ones back (GameValidStack.damageStepR = fold of ReplDmg.primGR) -/
+theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) : (skipX R s X).reps = X.reps := by
   unfold skipX; split <;> rfl
+
+theorem loop_combat_step (X : RCtx) (g : Game) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) :
+    GameValidStack.damageStepR X g ds asg =
+      (shMerge g (asg.filter (dealsNow g ds)) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (GameValidStack.chooser g a)) (X.reps g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
 
 theorem foldl_max_ge : ∀ (xs : List (Rep Prim)) (m : Nat),
     m ≤ xs.foldl (fun m r => max m (r.tag + 1)) m ∧ ∀ x ∈ xs, x.tag < xs.foldl (fun m r => max m (r.tag + 1)) m

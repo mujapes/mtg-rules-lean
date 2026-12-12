@@ -13,7 +13,7 @@ theorem primR_fc (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).f
   (Lib.primR_gkeeps pick rs src g q).fcast
 
 theorem damageStepR_fc (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).fcast = g.fcast :=
-  (foldl_dkeeps _ (fun h a => primRD_dkeeps _ _ _ _ h _) _ g).fcast
+  (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).fcast
 
 theorem first_fc (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first q z).run g).fcast = g.fcast := by
   simp only [EffI.run]; split; rfl; exact (entZ_fcast _ _ _).trans (moveFirst_fc _ _ _)

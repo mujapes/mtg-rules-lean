@@ -760,6 +760,7 @@ CR/Refinement
 CR/RefreshBeforeTriggers
 CR/Regen
 CR/RegenSBA
+CR/ReplDmg
 CR/ReplGame
 CR/ReplHK
 CR/ReplIdle
@@ -768,6 +769,7 @@ CR/ReplNG
 CR/ReplOne
 CR/ReplRules
 CR/ReplSeat
+CR/ReplStack
 CR/Replace
 CR/ReplaceM
 CR/ReplaceNull
