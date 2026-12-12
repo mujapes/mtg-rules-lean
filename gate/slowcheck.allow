@@ -1,0 +1,4 @@
+# MODULE<TAB>ERE matched against "declaration-text | dominant-step-text" (see slowcheck.sh).
+# Known statement-bound items (kernel/notes/corpus-costs.md Day 4); keep this list short.
+TargetMask	608\.2b: after masking
+SBAP1	structure Perm where
