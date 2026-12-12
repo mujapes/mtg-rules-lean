@@ -50,7 +50,7 @@ theorem cost_kinds :
     (∀ (g : Game) src o, findBf g src = some o → g.costZ src (finZ o) = none → sacSelf g src true = g) ∧
     (∀ (g : Game) pl src, g.costZ src .graveyard = none → discSelf g pl src = g) ∧
     (∀ (a : Ab) (g : Game) pl src, g.costZ src (selfZ a) = none → selfCost a g pl src = g) ∧
-    (∀ (g : Game) pl n, replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → phyLoss g pl n = 0) ∧
+    (∀ (g : Game) (pl n : Nat), replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → phyLoss g pl n = 0) ∧
     (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) :=
   ⟨cost_tap_replaced, cost_sac_replaced, disc_replaced, self_replaced, life_replaced, loy_replaced⟩
 

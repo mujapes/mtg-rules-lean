@@ -11,7 +11,18 @@ namespace CR.CovW1c_K16
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
 theorem pick_ok (g : Game) (b p : Nat) (h : protPick g b = some p) : protOK g b p = true := by
-  unfold protPick at h; exact List.find?_some h
+  unfold protPick at h
+  split at h
+  · cases h
+  · rename_i c cs hl
+    cases h
+    have hm : (c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c ∈ c :: cs := by
+      rw [List.getD_eq_getElem?_getD]
+      cases he : (c :: cs)[g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)]? with
+      | none => simp
+      | some x => simpa using List.mem_of_getElem? he
+    rw [← hl] at hm
+    exact (List.mem_filter.mp hm).2
 
 /-- SCHEMA (704.5x, 704.5y, 310.12a): whenever the battle has a protector as the loop reads it, that
 player can be its protector: in the game, an opponent of a Siege's controller, the controller of a
@@ -42,7 +53,11 @@ always has a protector (none designated, or one who can't be: the controller cho
 theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : p < g.pls.length)
     (hok : protOK g b p = true) : (protNow g prot b).isSome = true := by
   unfold protNow
-  have hpick : (protPick g b).isSome = true := find_range_some _ _ p hp hok
+  have hpick : (protPick g b).isSome = true := by
+    have hm : p ∈ (List.range g.pls.length).filter (protOK g b) := List.mem_filter.mpr ⟨List.mem_range.mpr hp, hok⟩
+    unfold protPick; split
+    · rename_i hl; rw [hl] at hm; simp at hm
+    · rfl
   split
   · split
     · rfl
