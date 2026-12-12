@@ -245,7 +245,7 @@ theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.
   have h1 : (V.dout o.p.id == 1) = false := by rw [hrg]; rfl
   have h2 : (V.dout o.p.id == 2) = false := by rw [hrg]; rfl
   have h3 : (V.dout o.p.id == 3) = false := by rw [hrg]; rfl
-  refine ⟨_, by simp only [Gm.act, hb, hd, if_true, h1, h2, h3, Bool.false_and, Bool.false_eq_true, if_false], ?_⟩
+  refine ⟨_, by simp only [Gm.act, hb, hd, if_true, h1, h2, h3, Bool.false_and, Bool.false_eq_true, if_false]; rfl, ?_⟩
   rw [hrg]; rfl
 
 /-! ## THE HEADLINE: a whole game from a fresh start -/
