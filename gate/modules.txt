@@ -762,6 +762,7 @@ CR/Regen
 CR/RegenSBA
 CR/ReplGame
 CR/ReplHK
+CR/ReplIdle
 CR/ReplKeep
 CR/ReplNG
 CR/ReplOne
