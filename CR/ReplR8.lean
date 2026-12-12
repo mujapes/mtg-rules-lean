@@ -486,3 +486,34 @@ theorem cost_sac_replaced (g : Game) (src : Nat) (o : GO) (hf : findBf g src = s
   simp [sacSelf, hf, h]
 
 end CR.ReplR8
+
+/-! ## R9 item G: the inputs that change no zone / damage / counter / life / draw / tap / attach state -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- the replaceable state of a game: objects' (id, zone, tapped, damage, counters, plus, minus, attached,
+loyalty) and the players -/
+def evState (g : Game) := (g.objs.map (fun o => (o.p.id, o.zone, o.p.tapped, o.p.damage, o.p.ctrs, o.p.plus, o.p.minus, o.p.attached, o.p.loyalty)), g.pls)
+
+/-- THEOREM (509.1 block, 702.22c band, 310.12a protect: declarations, no event of 614): the move changes no
+game record at all -/
+theorem block_no_state (R ctr cpy dest tgt legal X dp B) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).c = s.c := rfl
+theorem band_no_state (R ctr cpy dest tgt legal X ap bs) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.band ap bs) s).c = s.c := rfl
+theorem protect_no_state (R ctr cpy dest tgt legal X who b pl) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c = s.c := by
+  simp only [CMove.apply0]; split <;> rfl
+
+/-- THEOREM (603.3b ordering, 608.2d choices): ordering triggers changes no replaceable state -/
+theorem order_no_state (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat)) :
+    evState (setOrd g pl rk ch) = evState g := rfl
+
+/-- THEOREM (116.2b / 708.8 turning face up: no zone change, not an event of 614): only the timestamp of the
+permanent changes (613.7f) -/
+theorem up_no_state (g : Game) (i : Nat) : evState (upG g i) = evState g := by
+  simp only [evState, upG, stampG, List.map_map]
+  congr 1
+  apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+
+end CR.ReplR8
