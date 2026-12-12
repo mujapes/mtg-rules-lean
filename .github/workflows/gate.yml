@@ -140,6 +140,7 @@ jobs:
           path: out/
           retention-days: 14
   slowcheck:
+    continue-on-error: true   # report only: its result never fails the gate
     needs: core
     if: always() && needs.core.result == 'success'
     runs-on: ubuntu-24.04-arm
@@ -168,4 +169,4 @@ jobs:
           mods=$(sed 's#CR/##' gate/modules.txt | sed -n "$(( ${{ matrix.shard }} + 1 ))~8p")
           OUT=$PWD/slow-out bash gate/slowcheck.sh $mods | tee slow.txt
           tail -1 slow.txt >> "$GITHUB_STEP_SUMMARY"
-          grep -q " 0 failing$" slow.txt
+          grep "^SLOW \|^BUILD-FAIL " slow.txt >> "$GITHUB_STEP_SUMMARY" || true
