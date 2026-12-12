@@ -99,13 +99,13 @@ theorem then_skips (src : Nat) : skd (some (.act src 2)) = true := rfl
 outcome, the step is skipped and the pending action of src is recorded in the marks -/
 theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat)
     (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g
-      (.skip (pnext R a fs).active (stepCode (pnext R a fs).step)) = some (.act src 2)) :
+      (.skip (pnext R a fs).active (ReplGame.stepCode (pnext R a fs).step)) = some (.act src 2)) :
     skipsAt R a fs = true ∧ [-1, (src : Int)] ∈ (advStepX R X a fs).ps.s.g.ext skTag := by
   have hk : skipsAt R a fs = true := by
     unfold skipsAt; simp [skipNow, hs, skd]
   refine ⟨hk, ?_⟩
   rw [ReplR8.skipped_step_marks R X a fs hk]
-  unfold marks; simp [hs, thenOf]
+  unfold ReplGame.marks; simp [hs, thenOf]
 
 /-- THEOREM (614.10b on the loop): the first thing of the next step taken is the pending action (card data
 X.skThen of its source), with SBAs and triggers after it as after a draw; then the step's own entry -/
