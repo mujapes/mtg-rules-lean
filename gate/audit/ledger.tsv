@@ -438,7 +438,7 @@ rule	class	status	theorem	needs	note	wired
 120.4d	behaviour	proved	CovSweep_Dmg.event_last		SWEEP: proved on the machine (CovSweep_Dmg.event_last)	loop
 120.5	behaviour	proved	DamageGame.damage_no_destroy			loop
 120.6	behaviour	proved-island	DamageGame.untap_keeps_damage			helper
-120.7	behaviour	proved	CovSweep_Dmg.chosen_source		SWEEP: proved on the machine (CovSweep_Dmg.chosen_source)	loop
+120.7	behaviour	proved-guarded	CovSweep_Dmg.chosen_source		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 120.8	behaviour	proved-island	CounterGuard.shield_zero_damage			island
 120.9	behaviour	proved	DamageBy.prim_other			loop
 120.10	behaviour	open	BaseContradictions.R120_10	R101 (c) needs excess-damage triggers	R101 (c) needs excess-damage triggers | W1 open: excess-damage triggers: no excess amount recorded in the damage event (W6)	
@@ -469,7 +469,7 @@ rule	class	status	theorem	needs	note	wired
 122.1g	behaviour	proved-island	CounterSBA.siege_zero_defense			helper
 122.1h	behaviour	proved	DestroyLoop.destroy_finality			loop
 122.1i	behaviour	proved	CovW3_K26b.rad_fires	B9	W3: rad counters (Game.pctr pl 3) make the inherent ability trigger at the beginning of that player's precombat main phase	loop
-122.1j	behaviour	proved	CovSweep_Layer.hone_gives		SWEEP: proved on the machine (CovSweep_Layer.hone_gives)	loop
+122.1j	behaviour	proved-guarded	CovSweep_Layer.hone_gives		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 122.2	behaviour	proved	CovW0_K10.counters_not_retained	R101 (c) rfl on reborn helper; needs statement through a zone move	W0b K10: through moveBf (was rfl on reborn)	loop
 122.3	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement	
 122.4	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement	
@@ -610,7 +610,7 @@ rule	class	status	theorem	needs	note	wired
 208.3a	behaviour	open	NoncreaturePT.dies_ignores_pt	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures	R101 (c) PARTIAL: SBA only; needs PT effects on noncreatures | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: the store applies to any object id; stating "does nothing until it is a creature" needs a reader that ignores noncreature P/T (ptCre), which the store rule does not do | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 208.4	behaviour	proved	PTBase.set_is_base		CORE 12-11: base P/T accessor PTBase.ptBase = the loop P/T pass (ptD, all static abilities) stopped after 7b (rDep_after_base) | LAYER (7b): needs a base P/T accessor (P/T after layers 1-7b) the loop's effects can read; not done 12-11	loop
 208.4a	behaviour	proved	PTBase.set_is_base		CORE 12-11: a 7b set effect is the base P/T; a later 7c modification leaves it | LAYER (7b): as 208.4, base P/T accessor not done 12-11	loop
-208.4b	behaviour	proved	CovW1c_K07.modE_base	S208-PowerToughness	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: base P/T = after 7a/7b; modifications change P/T but not base P/T	loop
+208.4b	behaviour	proved-island	CovW1c_K07.modE_base	S208-PowerToughness	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
 208.5	behaviour	open	LoyDef.power_default	R101 (c) rfl default; needs undefined power read in game	R101 (c) rfl default; needs undefined power read in game | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: "no value = 0": power is Nat on Perm (toNat), toughness Int; the store computes Int pairs (ptI); a no-value marker does not exist in card data | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 209.1	behaviour	proved-island	LoyDef.reborn_printed_kept			helper
 209.2	behaviour	open		S209-Loyalty	W0b -> W6: same text as 113.5 (CovW0_K03.loyalty_timing) / 606.3; no distinct behaviour to state, cannot be credited twice	
@@ -642,8 +642,8 @@ rule	class	status	theorem	needs	note	wired
 301.5f	behaviour	open		S301-Artifacts	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 301.6	behaviour	proved	CovW0c.fortify_needs_land	S301-Artifacts	W0c hub: attachLegal host types (GameAttach); theorem on attachG	loop
 301.7	behaviour	proved	CovSweep_Eff.crewed_artifact_creature		SWEEP: proved on the machine (CovSweep_Eff.crewed_artifact_creature)	loop
-301.7a	behaviour	proved	CardTypesP1.vehicle_noncreature_no_pt			loop
-301.7b	behaviour	proved	CardTypesP1.vehicle_creature_printed			loop
+301.7a	behaviour	proved-island	CardTypesP1.vehicle_noncreature_no_pt		R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
+301.7b	behaviour	proved-island	CardTypesP1.vehicle_creature_printed		R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
 302.1	behaviour	proved	CovW2_K03.creature_timing	S302-Creatures	W2 (2026-12-11)	loop
 302.2	behaviour	proved	SplitR101a2.creature_resolves	S302-Creatures	R101 (a)	loop
 302.3	none	open		S302-Creatures	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
@@ -789,7 +789,7 @@ rule	class	status	theorem	needs	note	wired
 315.5b	behaviour	open		B3		
 315.6	behaviour	open		B3		
 315.7	behaviour	open		B3		
-400.1	none	open		S400-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
+400.1	behaviour	open		S400-General	R13 review of W0 Part B: states behaviour (400.1: own library/hand/graveyard per player, other zones shared), back to open	
 400.2	none	open	GameTrig.publicZ	S400-General	R101 (d) definition of public zone	
 400.3	behaviour	proved-island	ZoneOwner.sba_death_owner			helper
 400.4	behaviour	open		S400-General	W0b -> W1: missing hook: nonperm is an oracle flag, not derived from the sorcery/instant card type (needs W1 type-derived Qual) | W1 open: card types and zones: nonperm flag not derived from type (W2)	
@@ -828,7 +828,7 @@ rule	class	status	theorem	needs	note	wired
 402.1	behaviour	proved-island	StartHand.drawK_counts			island
 402.2	behaviour	proved	CovSweep_Loop.max_hand_cleanup		SWEEP: proved on the machine (CovSweep_Loop.max_hand_cleanup)	loop
 402.3	none	open	Zones405.draw_counts	S402-Hand	vocabulary/definition, no behaviour	
-403.1	none	open		S403-Battlefield	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
+403.1	behaviour	open		S403-Battlefield	R13 review of W0 Part B: states behaviour (403.1: the battlefield starts out empty: an initial-state fact), back to open	
 403.2	behaviour	open		S403-Battlefield	SWEEP: no distinct machine consequence: effects reach permanents only through battlefield lookups (onObj, findBf; CovW0_K06.prim_off_bf proves the off-battlefield case for 609.2); other zones are reached only by effects naming them (EffI.first/move with a zone); a 403.2 statement would be that same proof again	
 403.3	behaviour	proved	GameMove.non_perm_untouched			loop
 403.4	behaviour	proved	SplitR101b.enters_new	S403-Battlefield	specialisation of Zones4.moveTo_new	loop
@@ -1251,7 +1251,7 @@ rule	class	status	theorem	needs	note	wired
 613.4	behaviour	proved	UNowPT.ptA_idem		12-12: layer 7 stages of the one pass = Canon P/T reader, unaudited; was 	loop
 613.4a	behaviour	proved	UNowPT.cda_group_first		12-12 layer-7 stage, unaudited; was 	loop
 613.4b	behaviour	proved-island	FaceDownTransformPT.dt_set_wins			island
-613.4c	behaviour	proved	CovW1c_K07.modE_pt	cda_value is layer 7a; need layer 7c modify-P/T theorem	cda_value is layer 7a; need layer 7c modify-P/T theorem | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: layer store (LayerStore.ptStore, WG.pt): a resolved +a/+b changes layered P/T by exactly a/b whatever other 7c effects, counters, timestamps	loop
+613.4c	behaviour	proved-island	CovW1c_K07.modE_pt	cda_value is layer 7a; need layer 7c modify-P/T theorem	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
 613.4d	behaviour	proved	UNowPT.sub_order		12-12 layer-7 stage sublayer order, unaudited; was 	loop
 613.5	behaviour	proved	LayersAlways.laid_after_window			loop
 613.6	behaviour	proved	UNowPT.lock_part			loop
@@ -1320,7 +1320,7 @@ rule	class	status	theorem	needs	note	wired
 615.5	behaviour	open		B8	R10 (12-12 honesty pass): missing: prevention with an additional effect reading the amount prevented (the trace has the amount; no row act runs an effect)	
 615.6	behaviour	proved	SplitR101b.prevented_no_event	B8	specialisation of DmgLoop.rd_shield_inert	loop
 615.7	behaviour	proved	CovW1_K09.shield_reduces	B8	cited only in module header ShieldMerge | W1: hub H4 (Game.repW write-back, ext tag 40, after the 616.1 loop in primRD); +shield_absorbs, shield_record_after: shield of N lowers by what it prevented (combat damage path)	loop
-615.8	behaviour	proved	CovSweep_Dmg.next_instance		SWEEP: proved on the machine (CovSweep_Dmg.next_instance)	loop
+615.8	behaviour	proved-guarded	CovSweep_Dmg.next_instance		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 615.9	behaviour	open	Redirect.gated	gated Sh helper; need prevention-shield source recheck in Game	R10 (12-12 honesty pass): missing: prevention from a source of choice with recheck of the chosen source	
 615.10	behaviour	proved	CovW2_W1b.static_per_event	B8	cited only in module header ShieldLife | W1 open: static "prevent N of that damage" per event: expressible as RCtx.reps without write-back; leaf not written in W1 | W2 warm-up: proved	loop
 615.11	behaviour	proved	CovW3_W1e.each_shield	B8	W1 open: "next N to each of" shields: one record per object with the W1 write-back; leaf not written in W1 | W3 warm-up: one shield record per creature (each_shield); a shield applies only to damage to its creature (shield_own) and is depleted only by what its own tag prevented (deplete_own; CovW1_K09.shield_absorbs/reduces per creature)	loop
@@ -1336,7 +1336,7 @@ rule	class	status	theorem	needs	note	wired
 616.1f	behaviour	proved	ReplRules.replG_step		R5 item 2: repeated on the remaining rows and the modified event | R112: restated on the machine (ReplaceM.repeat_step)	loop
 616.1g	behaviour	open		B8	R10 (12-12 honesty pass): REv has no compound event (each event is atomic), so nested application does not arise; missing: a statement that repl is applied per atomic event of a compound action	
 616.2	behaviour	proved	ReplRules.replG_step		R5 item 2: cands recomputed on the modified event | R112: restated on the machine (ReplaceM.becomes_applicable)	loop
-700.1	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
+700.1	behaviour	open		S700-General	R13 review of W0 Part B: states behaviour (700.1: one happening may be one event to one ability and several to another), back to open	
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour	
 700.2a	behaviour	proved	CovW2_K03b.illegal_mode	S700-General	W2 (2026-12-11)	loop
 700.2b	behaviour	open		S700-General	W2 open: modal triggered abilities (W3 trigger table)	
@@ -1402,17 +1402,17 @@ rule	class	status	theorem	needs	note	wired
 701.9b	behaviour	open		BA/701.9-Discard	W0b -> W2: missing hook: discard choice is EffI.first q (first match), no chooser/random-discard input (Game.rnd/picks) per discard | W2 open: discard chosen by another player / at random: no discard effect with a chooser or random choice wired (cleanup discard only)	
 701.9c	behaviour	open		BA/701.9-Discard	cited only in module header TokenDoubleDiscard | W1 open: discard to a hidden zone: discard replacement destinations not modelled (W6)	
 701.10	heading	open			cited only in module header Double	
-701.10a	behaviour	proved	CovW1c_K07.double_mod_not_set	BA/701.10-Double	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: doubling is a 7c modification: base P/T unchanged, power doubled (store rule)	loop
-701.10b	behaviour	proved	CovW1c_K07.double_pt	BA/701.10-Double	cited only in module header TokenDoubleDiscard | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: doubling = +X with X the layered power as it resolves: afterwards 2X	loop
-701.10c	behaviour	proved	CovW1c_K07.double_neg		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: negative power p becomes p - (0 - p)	loop
+701.10a	behaviour	proved-island	CovW1c_K07.double_mod_not_set	BA/701.10-Double	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
+701.10b	behaviour	proved-island	CovW1c_K07.double_pt	BA/701.10-Double	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
+701.10c	behaviour	proved-island	CovW1c_K07.double_neg		R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
 701.10d	behaviour	proved	CovW0_K25.double_life	BA/701.10-Double	W0 K25: on machine prims/EffI.run	loop
 701.10e	behaviour	proved	CovW0_K25.double_ctrs	BA/701.10-Double	W0 K25: on machine prims/EffI.run	loop
 701.10f	behaviour	open		BA/701.10-Double	W0b -> W2: missing hook: mana pools live in CS (Gm.cast), not Game, so no EffI can add mana; doubling mana needs an EffI.mana writing CS.pools | W2 open: doubling mana in a pool: EffI cannot reach CS pools	
 701.10g	behaviour	proved	CovW1c_K19.doubled	BA/701.10-Double	W1 open: damage doubling: expressible as a Rep in RCtx.reps (combat only); effect damage has no RCtx (W6) | W1c: damage doubling is a replacement: effect damage dealt as 2n with every keyword result	loop
 701.11	heading	partial	Double.triple_double		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 	island
-701.11a	behaviour	proved	CovW1c_K07.triple_mod_not_set	BA/701.11-Triple	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: tripling is a 7c modification: base P/T unchanged, P/T tripled	loop
-701.11b	behaviour	proved	CovW1c_K07.triple_pt	BA/701.11-Triple	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: tripling = +2X: afterwards 3X	loop
-701.11c	behaviour	proved	CovW1c_K07.triple_neg	BA/701.11-Triple	W1 open: W1 hub added only 613.7d timestamps; this row needs a layer store the loop reads (7c modify effects, 613.8 dependency order, CDAs in all zones, printed loyalty/defense off the battlefield, player/rule-affecting stage) - not in the W1 hub | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: negative value v becomes v - 2(0 - v)	loop
+701.11a	behaviour	proved-island	CovW1c_K07.triple_mod_not_set	BA/701.11-Triple	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
+701.11b	behaviour	proved-island	CovW1c_K07.triple_pt	BA/701.11-Triple	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
+701.11c	behaviour	proved-island	CovW1c_K07.triple_neg	BA/701.11-Triple	R13 item 3: stated on an old P/T engine reader (PTLayered.ptL / LayerStore.ptI), not on crun's UNowPT.ptA	island
 701.12	heading	open			cited only in module header Exchange	
 701.12a	behaviour	proved	CovW0_K25.exch_all_or_nothing	BA/701.12-Exchange	W0b K25: on EffI.control/look	loop
 701.12b	behaviour	proved	CovW0_K25.exch_control		W0b K25: on EffI.control/look	loop
@@ -1975,7 +1975,7 @@ rule	class	status	theorem	needs	note	wired
 702.63b	behaviour	open		BK/702.63-Vanishing	W3 open: "when the last time counter is removed" needs counter events with their kind: Event.ctr carries no kind (Prim.ctr/unctr log .ctr t n for any kind)	
 702.63c	behaviour	proved	CovW3_K21.each_separately	BK/702.63-Vanishing	cited only in module header KwInstances | W3: vanishing row; one trigger per instance	loop
 702.64	heading	open				
-702.64a	behaviour	proved	CovSweep_Dmg.absorb_prevents		SWEEP: proved on the machine (CovSweep_Dmg.absorb_prevents)	loop
+702.64a	behaviour	proved-island	CovSweep_Dmg.absorb_prevents		R13 trust review: absorbRep is a hand-built row list, not the game's rows	island
 702.64b	behaviour	open		BK/702.64-Absorb	cited only in module header KwRecords5 | W1 open: absorb per source per time: as 702.64a (W6)	
 702.64c	behaviour	open		BK/702.64-Absorb	cited only in module header KwInstancesPaid | W1 open: multiple absorb instances: keyword instances are single bits (W6)	
 702.65	heading	open				
@@ -2161,7 +2161,7 @@ rule	class	status	theorem	needs	note	wired
 702.118c	behaviour	proved-guarded	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop	guarded
 702.119	heading	open				
 702.119a	behaviour	proved-island	CastSacCost.emerge_one			island
-702.119b	behaviour	proved	CovSweep_Cost.emerge_quality		SWEEP: proved on the machine (CovSweep_Cost.emerge_quality)	loop
+702.119b	behaviour	proved-guarded	CovSweep_Cost.emerge_quality		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 702.119c	behaviour	proved	CastCostVariants.chosen_read			loop
 702.120	heading	open			cited only in module header Escalate	
 702.120a	behaviour	proved	CovW2_K22.escalate_beyond_first	helper unwired; needs escalate cost in castC	helper unwired; needs escalate cost in castC | W2: proved	loop
@@ -2333,7 +2333,7 @@ rule	class	status	theorem	needs	note	wired
 702.165c	behaviour	open		BK/702.165-Backup	cited only in module header BackupOrder | W1b obstacle: as 702.165b | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 702.165d	behaviour	open		BK/702.165-Backup	W1 open: permanent copy effects are on the machine (CovW1_K11.copyE) but this row needs a piece not in W1: token table / token name+subtype on create (111.x), cast-a-copy and spell/ability copies (707.10-707.14, 112.x), CDA exception (707.9d), copied choices/links (707.6/707.7), face-down copies (708.10) | W1b obstacle: as 702.165b | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 702.166	heading	open			cited only in module header KwBargain	
-702.166a	behaviour	proved	CovSweep_Cost.bargain_sac		SWEEP: proved on the machine (CovSweep_Cost.bargain_sac)	loop
+702.166a	behaviour	proved-guarded	CovSweep_Cost.bargain_sac		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 702.166b	behaviour	proved	KwBargain.bargained_mark			loop
 702.166c	behaviour	proved	CovW2_K22b.bargain_linked	sibling permBargained_iff is this rule's content	sibling permBargained_iff is this rule's content | W2: proved	loop
 702.166d	behaviour	proved	CovW2_K22.bargain_targets	BK/702.166-Bargain	cited only in module header KwBargain | W2: proved	loop
@@ -2425,7 +2425,7 @@ rule	class	status	theorem	needs	note	wired
 702.187b	behaviour	open		BK/702.187-Mayhem	cited only in module header CostCompose | W2 open: as 702.187a	
 702.187c	behaviour	open		BK/702.187-Mayhem	cited only in module header KwCondAlt | W2 open: as 702.187a	
 702.188	heading	open				
-702.188a	behaviour	proved	CovSweep_Cost.web_tapped		SWEEP: proved on the machine (CovSweep_Cost.web_tapped)	loop
+702.188a	behaviour	proved-guarded	CovSweep_Cost.web_tapped		R13 trust review: the rule's behaviour is a hypothesis on card data (legal choice / static given / shield used up); not enforced by the loop	guarded
 702.189	heading	open				
 702.189a	behaviour	proved-island	KwFirebendLoop.emptyF_keep			island
 702.189b	behaviour	open		BK/702.189-Firebending	cited only in module header KwActs | W3 open: firebending adds mana to a pool (CS), which no effect can reach (as 702.24a)	
@@ -2651,7 +2651,7 @@ rule	class	status	theorem	needs	note	wired
 712.14	behaviour	open		B1	cited only in module header KwVisitLoop | W2 open: hidden DFC in exile: physical-substitute rule, no machine content	
 712.15	behaviour	proved	CovR95b.transform_same_object			loop
 712.16	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: either face's name	loop
-713.1	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
+713.1	behaviour	open		B1f	R13 review of W0 Part B: states behaviour (713.1: meld cards are not double-faced cards), back to open	
 713.1a	behaviour	proved	CovW1b_K14.meld_one_permanent	B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b: both cards become one permanent with back faces combined	loop
 713.1b	behaviour	open		B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: back faces used only for the melded permanent: card data | W1c (B3): back faces of a meld pair only define the melded permanent: GO.alt holds them; no statement | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	
 713.1c	behaviour	open		B1f	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: meld cards can't transform: no transform refusal by GO.lay | W1c (B3): meld cards cannot transform: tfApply has no meld check | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield	

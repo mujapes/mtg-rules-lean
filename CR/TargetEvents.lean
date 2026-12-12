@@ -344,7 +344,9 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
     (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
   by
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R (costIn cc).c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl (costIn cc).c _ (cast_evs _ _ _ (costIn cc).c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ (costIn cc).c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))) (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
+    have hev : cc.c.ps.s.g.evs.length ≤ (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g.evs.length :=
+      Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R (costIn cc).c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl (costIn cc).c _ (cast_evs _ _ _ (costIn cc).c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ (costIn cc).c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents
