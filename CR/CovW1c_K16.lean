@@ -113,10 +113,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 is not replaced: the battle has no protector until combat ends -/
 theorem protNow_waits (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
     (hn : protOK g b p = false) (ha : g.atkB.contains b = true) : protNow g prot b = none := by
-  simp [protNow, hd, hn, ha]
+  have ha2 : b ∈ g.atkB := by simpa using ha
+  simp [protNow, hd, hn, ha2]
 
 /-- THEOREM (310.11): a Siege that is being attacked is not put into the graveyard for lack of a protector -/
 theorem attacked_siege_waits (V : SB.G) (o : SB.Perm) (ha : V.atkB.contains o.id = true) :
-    (o.siege && !SB.hasOpp V o.ctrl && !V.atkB.contains o.id) = false := by simp [ha]
+    (o.siege && !SB.hasOpp V o.ctrl && !V.atkB.contains o.id) = false := by
+  have ha2 : o.id ∈ V.atkB := by simpa using ha
+  simp [ha2]
 
 end CR.CovW1c_K16
