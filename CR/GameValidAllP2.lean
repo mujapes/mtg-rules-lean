@@ -100,7 +100,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     { pos := p, again := false,
       ps := { s := { s0 with g := ReplGame.skipWb s0.g p.active p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
   else
-  let s := entW R X p s0
+  let s := entW R X p { s0 with g := ReplGame.clrSk s0.g }   -- R9 (614.10): a step taken ends every skip mark
   let act := p.step = .cleanup && cleanupActs s
   { pos := p, again := act,
     ps := { s := s, active := p.active, holder := p.active,

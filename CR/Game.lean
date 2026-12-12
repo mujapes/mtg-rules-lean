@@ -166,10 +166,6 @@ structure Game where
   dkwp : List (Nat × List (Nat × Nat)) := []   -- 708.2a/701.58a (R27, GAPS 330a): (id, keyword parameters of its face-down profile, e.g. cloak's (ward, 2)); read by kwP6 while the id is in Game.down
   tback : List (Nat × Nat) := []   -- 712.8/701.27a/701.28a (R27, GAPS 331): (id, turns) of permanents whose BACK face is up (CR/TransformLoop: transform/convert as bookkeeping, P/T layer ptTF)
   txt : List (Nat × Nat × Nat × Nat) := []   -- 612/613.1c (R27, GAPS 331): text-changing effects in timestamp order: (object id, word use code, word a, word b) (CR/TransformLoop.wordNow)
-  entT : GO → Bool := fun _ => false   -- 614.1c/614.12 (R27, GAPS 326): replacement effects in force that make object o (the card or spell about to enter) enter the battlefield tapped
-  entP1 : GO → Nat := fun _ => 0       -- 614.1c/614.12 (R27, GAPS 326): +1/+1 counters o enters with (122.6: they are put on it as it enters)
-  entH : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → Perm → Perm := fun _ _ _ _ p => p   -- R54 (GAPS 340): card-data hook for a RESOLVING PERMANENT SPELL entering (moveStackObj only), reads (altp, phyl, ext); only tapped/loyalty/ctrs are kept (entS)
-  entJ : (Nat → List (List Int)) → GO → Option (Nat × Nat) := fun _ _ => none   -- 508.4/702.190b (R54): it enters attacking (target kind, target), card data reading ext
   altp : List (Nat × Nat) := []   -- 601.2b/601.2f (R30, GAPS 336): (spell id, index of the alternative cost paid for it), written by the loop's castC as the cast goes through; the resolving effect reads it ("if its cleave cost was paid", 702.148b)
   tst : Nat := 0   -- 500.1/514.2 (R30, GAPS 336 (2)): length of evs when the current turn's events began (set at cleanup, 514.2); "this turn" = evs.drop tst
   spent : List (Nat × Nat) := []   -- 601.2h/702.191a (R30, GAPS 340 (1)): (spell id, total amount of mana spent to cast it), written by the loop's castC as the cast goes through
@@ -290,6 +286,141 @@ def GO.showAlt (k : Nat) (o : GO) : GO :=
   | k' + 1, some f => { o with p := wear f o.p }
   | _, _ => { o with p := nrmP o o.p }
 
+
+/-! ## R9 (core item 2, A): the entry rules are rule code, not Game fields
+
+Before R9 `Game.entT / entP1 / entH / entJ` were fields: any function could sit there and every keyword
+theorem assumed which one did. Now:
+* `Game.entT` / `Game.entP1` read the ENTRY RECORD (ext tag 91, rows `[id, tapped 0/1, +1/+1 counters]`):
+  the outcome (EntM) of the one replacement step `repl` on the move that is happening, written for the
+  duration of that move only (ReplStack.hookG / fin; ReplGame.entMove for land play, casting, exile-from-hand).
+  No row: nothing changes.
+* `Game.entH` is the fixed composition of the keyword entry rules (702.190b sneak, 702.150a compleated,
+  702.176a impending, 702.63a vanishing, 702.58a graft, 702.98a unleash, 702.32a fading, 714.3a/715.3a-b Saga,
+  702.138c escapes-with); each reads its own card data (altp, phyl, kwp, ext rows) and is the identity
+  without it. `Game.entJ` = 702.190b/508.4 sneak's defender row (ext 23).
+-/
+def entTag : Nat := 91
+
+/-- 614.1c/614.12: the entry record says o enters tapped -/
+def Game.entT (g : Game) (o : GO) : Bool :=
+  (g.ext 91).any (fun r => r.head? == some ((o.p.id : Nat) : Int) && r.getD 1 0 != 0)
+
+/-- 614.1c/614.12/122.6: the +1/+1 counters the entry record gives o -/
+def Game.entP1 (g : Game) (o : GO) : Nat :=
+  ((g.ext 91).filter (fun r => r.head? == some ((o.p.id : Nat) : Int))).foldl (fun a r => a + (r.getD 2 0).toNat) 0
+
+namespace EntR
+/-- 702.190b: sneak paid for spell i (name nm): altp index j and a card row [nm, j] in ext 22 -/
+def sneakPaidV (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (i nm : Nat) : Bool :=
+  match altp.lookup i with
+  | none => false
+  | some j => (ext 22).any (fun r => r.take 2 == [(nm : Int), (j : Int)])
+/-- the recorded defender for spell i (ext 23) -/
+def sneakTgtV (ext : Nat → List (List Int)) (i : Nat) : Option (Nat × Nat) :=
+  match (ext 23).find? (fun r => r.head? == some (i : Int)) with
+  | none => none
+  | some r => some ((r.getD 1 0).toNat, (r.getD 2 0).toNat)
+def sneakH (altp _phyl : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  if sneakPaidV altp ext o.p.id o.p.name && (sneakTgtV ext o.p.id).isSome then { p with tapped := true } else p
+def compH (_altp phyl : List (Nat × Nat)) (_ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  match phyl.find? (·.1 == o.p.id) with
+  | none => p
+  | some e => { p with loyalty := p.loyalty - 2 * e.2 }
+def impNV (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (i nm : Nat) : Nat :=
+  match altp.lookup i with
+  | none => 0
+  | some j => match (ext 21).find? (fun r => r.take 2 == [(nm : Int), (j : Int)]) with
+    | none => 0
+    | some r => (r.getD 2 0).toNat
+def impH (altp _phyl : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ List.replicate (impNV altp ext o.p.id o.p.name) 4 }
+/-- N of the card row [key, N] in ext tag t (0 if none) -/
+def nOf (ext : Nat → List (List Int)) (t key : Nat) : Nat :=
+  match (ext t).find? (fun r => r.head? == some ((key : Nat) : Int)) with
+  | none => 0
+  | some r => (r.getD 1 0).toNat
+/-- 702.63a vanishing N (ext 71 by name): N time counters (kind 4) -/
+def vanH (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ List.replicate (nOf ext 71 o.p.name) 4 }
+/-- 702.58a graft N (ext 72 by name): N +1/+1 counters (kind 0) -/
+def graftH (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ List.replicate (nOf ext 72 o.p.name) 0 }
+/-- 702.98a unleash (ext 73 by id: chosen count) -/
+def unlH (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ List.replicate (nOf ext 73 o.p.id) 0 }
+/-- 702.32a fading N (keyword 205 in kwp): N fade counters (kind 40) -/
+def fadeH (_a _ph : List (Nat × Nat)) (_ext : Nat → List (List Int)) (_o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ (p.kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40) }
+/-- 715.2d: the final chapter number -/
+def finalCh (kwp : List (Nat × Nat)) : Nat := (kwp.filter (·.1 == 200)).foldl (fun m v => max m v.2) 0
+/-- 715.3b read-ahead choice (ext 65) clamped to 1 .. final chapter -/
+def raPick (ext : Nat → List (List Int)) (i fin : Nat) : Nat :=
+  match ((ext 65).filter (fun r => r.head? == some (i : Int))).getLast? with
+  | some [_, n] => max 1 (min n.toNat fin)
+  | _ => 1
+/-- 714.3a/715.3a-b: a Saga (chapter abilities, keyword 200) enters with one lore counter (read ahead 245: the pick) -/
+def sagaH (_a _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  if p.kwp.any (·.1 == 200) then
+    { p with lore := p.lore + (if p.kwp.any (·.1 == 245) then raPick ext o.p.id (finalCh p.kwp) else 1) }
+  else p
+/-- 702.138c "escapes with" (card rows [name, escape cost index j, kind c, count k] in ext 92): the counters
+it enters with when the alternative cost paid for it was its escape cost j (else none) -/
+def escC (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) : List Nat :=
+  match (ext 92).find? (fun r => r.head? == some ((o.p.name : Nat) : Int)) with
+  | none => []
+  | some r => if altp.lookup o.p.id = some (r.getD 1 0).toNat then List.replicate (r.getD 3 0).toNat (r.getD 2 0).toNat else []
+def escH (altp _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ escC altp ext o }
+/-- the counters all entry rules add, in order -/
+def addC (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (kwp : List (Nat × Nat)) : List Nat :=
+  List.replicate (impNV a e o.p.id o.p.name) 4 ++ List.replicate (nOf e 71 o.p.name) 4 ++ List.replicate (nOf e 72 o.p.name) 0
+    ++ List.replicate (nOf e 73 o.p.id) 0 ++ (kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40)
+    ++ escC a e o
+/-- all entry rules, as one function (each touches its own field / appends its own counters) -/
+def allH (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  sagaH a ph e o (escH a ph e o (fadeH a ph e o (unlH a ph e o (graftH a ph e o (vanH a ph e o
+    (impH a ph e o (compH a ph e o (sneakH a ph e o p))))))))
+end EntR
+
+namespace EntR
+variable (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (p : Perm)
+theorem sneakH_eq : sneakH a ph e o p = if sneakPaidV a e o.p.id o.p.name && (sneakTgtV e o.p.id).isSome then { p with tapped := true } else p := rfl
+@[simp] theorem sneakH_loyalty : (sneakH a ph e o p).loyalty = p.loyalty := by unfold sneakH; split <;> rfl
+@[simp] theorem sneakH_ctrs : (sneakH a ph e o p).ctrs = p.ctrs := by unfold sneakH; split <;> rfl
+@[simp] theorem sneakH_lore : (sneakH a ph e o p).lore = p.lore := by unfold sneakH; split <;> rfl
+@[simp] theorem sneakH_kwp : (sneakH a ph e o p).kwp = p.kwp := by unfold sneakH; split <;> rfl
+@[simp] theorem compH_tapped : (compH a ph e o p).tapped = p.tapped := by unfold compH; split <;> rfl
+@[simp] theorem compH_ctrs : (compH a ph e o p).ctrs = p.ctrs := by unfold compH; split <;> rfl
+@[simp] theorem compH_lore : (compH a ph e o p).lore = p.lore := by unfold compH; split <;> rfl
+@[simp] theorem compH_kwp : (compH a ph e o p).kwp = p.kwp := by unfold compH; split <;> rfl
+@[simp] theorem sagaH_tapped : (sagaH a ph e o p).tapped = p.tapped := by unfold sagaH; split <;> rfl
+@[simp] theorem sagaH_loyalty : (sagaH a ph e o p).loyalty = p.loyalty := by unfold sagaH; split <;> rfl
+@[simp] theorem sagaH_ctrs : (sagaH a ph e o p).ctrs = p.ctrs := by unfold sagaH; split <;> rfl
+/-- the five fields the entry step keeps (Game.entS), through all entry rules -/
+theorem allH_tapped : (allH a ph e o p).tapped = (sneakH a ph e o p).tapped := by
+  simp [allH, escH, fadeH, unlH, graftH, vanH, impH]
+theorem allH_loyalty : (allH a ph e o p).loyalty = (compH a ph e o p).loyalty := by
+  simp [allH, escH, fadeH, unlH, graftH, vanH, impH]
+  unfold compH sneakH; split <;> split <;> rfl
+theorem allH_ctrs : (allH a ph e o p).ctrs = p.ctrs ++ addC a ph e o p.kwp := by
+  simp [allH, escH, fadeH, unlH, graftH, vanH, impH, addC]
+/-- the lore counters the Saga rule adds (714.3a/715.3a-b) -/
+def loreAdd (e : Nat → List (List Int)) (o : GO) (kwp : List (Nat × Nat)) : Nat :=
+  if kwp.any (·.1 == 200) then (if kwp.any (·.1 == 245) then raPick e o.p.id (finalCh kwp) else 1) else 0
+theorem sagaH_lore : (sagaH a ph e o p).lore = p.lore + loreAdd e o p.kwp := by
+  unfold sagaH loreAdd; split <;> simp_all
+theorem allH_lore : (allH a ph e o p).lore = p.lore + loreAdd e o p.kwp := by
+  simp only [allH]; rw [sagaH_lore]; simp [escH, fadeH, unlH, graftH, vanH, impH]
+end EntR
+
+/-- the entry rules of a resolving permanent spell (fixed rule code, R9) -/
+def Game.entH (_g : Game) : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → Perm → Perm :=
+  EntR.allH
+
+/-- 508.4/702.190b: it enters attacking the defender recorded for the sneak cast (ext 23) -/
+def Game.entJ (_g : Game) : (Nat → List (List Int)) → GO → Option (Nat × Nat) :=
+  fun ext o => EntR.sneakTgtV ext o.p.id
 /-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
 with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
 an object printed with alternative sets of characteristics has only its normal set there -/
@@ -304,6 +435,14 @@ def entS (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
              loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs,
              lore := (g.entH g.altp g.phyl g.ext o p).lore }   -- W3b (715.3a/b, 702.155b): lore counters it enters with
   else p
+
+/-- R9: the counters / lore a resolving permanent spell enters with = its own + what the entry rules add -/
+theorem entS_ctrs (g : Game) (o : GO) (p : Perm) :
+    (entS g o .battlefield p).ctrs = p.ctrs ++ EntR.addC g.altp g.phyl g.ext o p.kwp := by
+  simp only [entS, ↓reduceIte, Game.entH, EntR.allH_ctrs]
+theorem entS_lore (g : Game) (o : GO) (p : Perm) :
+    (entS g o .battlefield p).lore = p.lore + EntR.loreAdd g.ext o p.kwp := by
+  simp only [entS, ↓reduceIte, Game.entH, EntR.allH_lore]
 
 /-- R54: the 508.4 rows a resolving spell adds as it enters (Game.entJ), for new id n -/
 def entJA (g : Game) (o : GO) (z : Zone) (n : Nat) : List (Nat × Nat × Nat) :=

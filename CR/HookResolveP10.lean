@@ -142,8 +142,6 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.objs.find?
       (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.entH = KwEntHook.sneakH)
-    (hJ : (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.entJ = KwEntHook.sneakJ)
     (hp : KwSneak.sneakPaid (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g o.p.id o.p.name = true)
     (hT : KwSneak.sneakTgt (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g o.p.id = some (k, n))
     (hsafe : ∀ t, ∀ y ∈ (wb t).objs, y.p.id = (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.fresh →
@@ -174,7 +172,7 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     F ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk := by
   subst hF
   obtain ⟨h1, _, h3⟩ := lstep_sneak R ctr cpy dest tgt legal X a s i _ rfl x rest o k n tbl htb hg hpr hw hi hd hb
-    hn hs hx ht hdx h11 hr hf hH hJ hp hT hsafe hdn hl hA
+    hn hs hx ht hdx h11 hr hf hp hT hsafe hdn hl hA
   exact ⟨h1, lstep_atk_keep R ctr cpy dest tgt legal X a s i _ hg hpr hw hi hd hb (h3 hjd hjo) hb1 hb2 hbd hpu han⟩
 
 end CR.HookResolve

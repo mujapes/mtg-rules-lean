@@ -111,16 +111,16 @@ theorem creature_equipment_cant_equip (g : Game) (a t : Nat) (o h : GO) (ho : fi
 /-- R54: the resolving-spell entry hook keeps defense; loyalty too unless an installed hook changes it -/
 theorem entS_def (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).defense = p.defense := by
   unfold entS; split <;> rfl
-theorem entS_loy (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty) :
+theorem entS_loy (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (hH : g.phyl.find? (·.1 == o.p.id) = none) :
     (entS g o z p).loyalty = p.loyalty := by
-  unfold entS; split <;> simp [hH]
+  unfold entS; split <;> simp [Game.entH, EntR.allH_loyalty, EntR.compH, hH]
 
 
 /-- THEOREM (306.5b/310.4b): a permanent spell resolving (leaving the stack in the loop) enters
 with its printed loyalty and defense, whatever its counters were before -/
 theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
     (hi : y.p.id = g.fresh) (hv : Valid12 g) (hz : z = .battlefield)   -- R96: entering the battlefield (any other zone: a card with alternative sets gets its normal set, CovR96a.off_stack_normal)
-    (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty) :   -- R54: no loyalty entry replacement (702.150a changes it: KwEntHook.comp_loop)
+    (hH : g.phyl.find? (·.1 == t) = none) :   -- R9: no 702.150a Phyrexian life payment recorded (compleated changes it: KwEntHook.comp_loop)
     ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.loyalty = o.p.loyP.getD o.p.loyalty ∧ y.p.defense = o.p.defP.getD o.p.defense := by
   subst hz
   unfold moveStackObj at hy; split at hy
@@ -132,11 +132,11 @@ theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entS_loy _ _ _ _ hH]; simp [entO], by rw [entS_def]; simp [entO]⟩
+    · exact ⟨o, hm, hp.2, by rw [entS_loy _ _ _ _ (by rw [hp.1]; exact hH)]; simp [entO], by rw [entS_def]; simp [entO]⟩
 
 /-- THEOREM (306.5b): with printed loyalty L, it enters with exactly L loyalty counters -/
 theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (moveStackObj g t z).objs)
-    (hi : y.p.id = g.fresh) (hv : Valid12 g) (hz : z = .battlefield) (L D : Nat) (hH : ∀ a b c o p, (g.entH a b c o p).loyalty = p.loyalty)   -- R96: as enters_with_printed
+    (hi : y.p.id = g.fresh) (hv : Valid12 g) (hz : z = .battlefield) (L D : Nat) (hH : g.phyl.find? (·.1 == t) = none)   -- R96: as enters_with_printed
     (hL : ∀ o ∈ g.objs, o.p.id = t → o.p.loyP = some L ∧ o.p.defP = some D) :
     y.p.loyalty = L ∧ y.p.defense = D := by
   subst hz
@@ -150,7 +150,7 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · obtain ⟨h1, h2⟩ := hL o hm hp.1
-      rw [entS_loy _ _ _ _ hH, entS_def]; simp [entO, SB.Perm.printed, h1, h2]
+      rw [entS_loy _ _ _ _ (by rw [hp.1]; exact hH), entS_def]; simp [entO, SB.Perm.printed, h1, h2]
 
 /-- THEOREM (306.5c/120.3c, 310.4c/120.3h): damage to a planeswalker (not a creature) removes
 that many loyalty counters and marks no damage; to a Siege, that many defense counters -/

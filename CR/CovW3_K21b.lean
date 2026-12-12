@@ -124,11 +124,16 @@ theorem annihilator_eff (k : Nat × Nat) (g : Game) (n : Nat) :
 def fadingEnt (p : SB.Perm) : SB.Perm :=
   { p with ctrs := p.ctrs ++ (p.kwp.filter (fun v => v.1 == fFading)).flatMap (fun v => List.replicate v.2 CKfade) }
 
-/-- THEOREM (702.32a, 614.1c): with the fading entry hook, a permanent spell with fading N enters the
-battlefield with N fade counters (one hook result kept by the loop's entering step, entS) -/
-theorem fading_enters (g : Game) (o : GO) (p : SB.Perm) (h : g.entH = fun _ _ _ _ q => fadingEnt q) :
-    (entS g o .battlefield p).ctrs = p.ctrs ++ (p.kwp.filter (fun v => v.1 == fFading)).flatMap (fun v => List.replicate v.2 CKfade) := by
-  simp [entS, h, fadingEnt]
+/-- THEOREM (702.32a, 614.1c, R9: the rule is the game's own entry code): for every game, a resolving
+permanent spell with fading N enters with N fade counters per instance, one block of the entry counters -/
+theorem fading_enters (g : Game) (o : GO) (p : SB.Perm) :
+    (p.kwp.filter (fun v => v.1 == fFading)).flatMap (fun v => List.replicate v.2 CKfade) <:+: (entS g o .battlefield p).ctrs := by
+  rw [entS_ctrs]
+  exact ⟨p.ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4
+    ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0 ++ List.replicate (EntR.nOf g.ext 73 o.p.id) 0, _,
+    by simp only [EntR.addC, List.append_assoc]; rfl⟩
+/-- the module's card-data form is the rule's -/
+theorem fadingEnt_eq (a ph e o) : EntR.fadeH a ph e o = fadingEnt := rfl
 
 /-! ## 720.3a Cases: "To solve — [condition]" -/
 

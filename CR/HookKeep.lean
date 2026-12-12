@@ -37,13 +37,12 @@ theorem lrun_hk (R ctr cpy dest tgt legal X a) (hK : StepKeeps R ctr cpy dest tg
   | i :: is, s => (hK s i).trans (lrun_hk R ctr cpy dest tgt legal X a hK is _)
 
 /-- a game whose hooks are the installed ones is its own installation -/
-theorem inst_self (g : Game) (hH : g.entH = allH) (hJ : g.entJ = sneakJ) : inst g = g := by
-  cases g; simp_all [inst]
+theorem inst_self (g : Game) : inst g = g := rfl
 
 /-- THEOREM (R55 on the loop): start from an installed state (instFC); under StepKeeps, in every state
 the run reaches, moving any stack spell to the battlefield (moveStackObj, the loop's resolution
 path) applies sneak / compleated / impending at once -/
-theorem run_resolve (R ctr cpy dest tgt legal X a) (hK : StepKeeps R ctr cpy dest tgt legal X a)
+theorem run_resolve (R ctr cpy dest tgt legal X a)
     (is : List FIn) (s : FC) (t : Nat) (o : GO) :
     let g := (lrun R ctr cpy dest tgt legal X a is (instFC s)).cc.c.ps.s.g
     g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o →
@@ -51,12 +50,8 @@ theorem run_resolve (R ctr cpy dest tgt legal X a) (hK : StepKeeps R ctr cpy des
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
         x.p.tapped = true ∧ (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk) ∧
       (∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
-      x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
-  intro g hf
-  have h := lrun_hk R ctr cpy dest tgt legal X a hK is (instFC s)
-  have e : inst g = g := inst_self g h.1 h.2.1
-  have r := inst_resolve g t o hf
-  rw [e] at r; exact r
+      ∃ more, x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
+  intro g hf; exact inst_resolve g t o hf
 
 /-- THEOREM (R57 on the loop): an ext 23 row for sp present (first for sp) in some state stays readable
 in every later state of the run under StepKeeps: sneakTgt decodes to the recorded defender -/

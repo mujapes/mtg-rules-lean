@@ -774,7 +774,7 @@ theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FC
     have hv : Valid₆ (setGame { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active } s.cc.c).ps.s :=
       v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h.2.1
     have e := entW_ok R (skipX R s X)
-      (pnext R a (fsOf s)) (setGame { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active } s.cc.c) hq hv
+      (pnext R a (fsOf s)) (setGame (ReplGame.clrSk { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active }) s.cc.c) hq hv
     have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
         Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
       unfold advStepX; dsimp only

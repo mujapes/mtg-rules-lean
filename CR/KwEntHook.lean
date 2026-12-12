@@ -2,71 +2,48 @@ import CR.KwSneak
 import CR.CounterLoop
 import CR.GameMain
 /-!
-# R54 (GAPS 340): resolving-permanent-spell entry hooks ON THE LOOP
+# R54 (GAPS 340): resolving-permanent-spell entry rules ON THE LOOP
 
 The loop resolves through lstep -> gstep -> gpass -> resolveTop -> effT -> effF -> leaveStack ->
-moveStackObj; moveStackObj applies Game.entH (through entS: only tapped/loyalty/ctrs of the new
-permanent) and appends Game.entJ's 508.4 rows (entJA). Card data installs these Game fields at game
-start, like entT/entP1. Here: sneak 702.190b, compleated 702.150a, impending 702.176a as such data,
-and leaf theorems about moveStackObj itself.
+moveStackObj; moveStackObj applies Game.entH (through entS: tapped/loyalty/ctrs/lore of the new
+permanent) and appends Game.entJ's 508.4 rows (entJA).
+R9 (core item 2, A): entH / entJ are no longer Game fields that card data "installs": they are the fixed
+rule code Gm.EntR.allH (sneak 702.190b, compleated 702.150a, impending 702.176a, vanishing, graft, unleash,
+fading, Saga, escapes-with) and the sneak defender row. Every theorem below holds for EVERY game; the only
+hypotheses are on the game's data (what was paid, which rows exist).
 -/
 namespace CR.KwEntHook
 open CR CR.Gm CR.GameValidStack CR.CounterLoop
 
-/-! ## data (the hook reads only Game.altp, Game.phyl, Game.ext and the stack object) -/
+/-! ## data (the rules read only Game.altp, Game.phyl, Game.ext and the stack object) -/
 
-/-- 702.190b: sneak paid for spell i (name nm), in the components Game.altp/Game.ext -/
-def sneakPaidV (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (i nm : Nat) : Bool :=
-  match altp.lookup i with
-  | none => false
-  | some j => (ext KwSneak.sneakCardTag).any (fun r => r.take 2 == [(nm : Int), (j : Int)])
+abbrev sneakPaidV := EntR.sneakPaidV
+abbrev sneakTgtV := EntR.sneakTgtV
+abbrev sneakH := EntR.sneakH
+abbrev compH := EntR.compH
+abbrev impNV := EntR.impNV
+abbrev impH := EntR.impH
+abbrev allH := EntR.allH
+/-- 702.190b/508.4: the defender row of the sneak cast -/
+def sneakJ (ext : Nat → List (List Int)) (o : GO) : Option (Nat × Nat) := EntR.sneakTgtV ext o.p.id
 
-theorem sneakPaidV_eq (g : Game) (i nm : Nat) : sneakPaidV g.altp g.ext i nm = KwSneak.sneakPaid g i nm := rfl
+theorem sneakPaidV_eq (g : Game) (i nm : Nat) : EntR.sneakPaidV g.altp g.ext i nm = KwSneak.sneakPaid g i nm := rfl
+theorem sneakTgtV_eq (g : Game) (i : Nat) : EntR.sneakTgtV g.ext i = KwSneak.sneakTgt g i := rfl
+theorem impNV_eq (g : Game) (i nm : Nat) : EntR.impNV g.altp g.ext i nm = impN g i nm := rfl
 
-/-- the recorded defender for spell i (ext 23) -/
-def sneakTgtV (ext : Nat → List (List Int)) (i : Nat) : Option (Nat × Nat) :=
-  match (ext KwSneak.sneakTgtTag).find? (fun r => r.head? == some (i : Int)) with
-  | none => none
-  | some r => some ((r.getD 1 0).toNat, (r.getD 2 0).toNat)
-
-theorem sneakTgtV_eq (g : Game) (i : Nat) : sneakTgtV g.ext i = KwSneak.sneakTgt g i := rfl
-
-/-- 702.190b: enters tapped (when sneak was paid and the defender recorded) -/
-def sneakH (altp _phyl : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : SB.Perm) : SB.Perm :=
-  if sneakPaidV altp ext o.p.id o.p.name && (sneakTgtV ext o.p.id).isSome then { p with tapped := true } else p
-
-/-- 702.190b/508.4: and attacking the recorded defender (ext 23 rows exist only for sneak casts) -/
-def sneakJ (ext : Nat → List (List Int)) (o : GO) : Option (Nat × Nat) := sneakTgtV ext o.p.id
-
-/-- 702.150a/107.4f: two fewer loyalty per Phyrexian symbol paid with life (Game.phyl row) -/
-def compH (_altp phyl : List (Nat × Nat)) (_ext : Nat → List (List Int)) (o : GO) (p : SB.Perm) : SB.Perm :=
-  match phyl.find? (·.1 == o.p.id) with
-  | none => p
-  | some e => { p with loyalty := p.loyalty - 2 * e.2 }
-
-/-- 702.176a: impending N paid (altp index matches a card row [name, idx, N] in ext 21) -/
-def impNV (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (i nm : Nat) : Nat :=
-  match altp.lookup i with
-  | none => 0
-  | some j => match (ext impCardTag).find? (fun r => r.take 2 == [(nm : Int), (j : Int)]) with
-    | none => 0
-    | some r => (r.getD 2 0).toNat
-
-theorem impNV_eq (g : Game) (i nm : Nat) : impNV g.altp g.ext i nm = impN g i nm := rfl
-
-/-- 702.176a/122.6: enters with N time counters (kind 4) -/
-def impH (altp _phyl : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : SB.Perm) : SB.Perm :=
-  { p with ctrs := p.ctrs ++ List.replicate (impNV altp ext o.p.id o.p.name) 4 }
-
-/-- all three, as one installed hook (each touches its own field; sneak only tapped) -/
-def allH (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (p : SB.Perm) : SB.Perm :=
-  impH a ph e o (compH a ph e o (sneakH a ph e o p))
+/-- the entry rules ARE the game's (no installing) -/
+theorem entH_eq (g : Game) : g.entH = EntR.allH := rfl
+theorem entJ_eq (g : Game) : g.entJ = sneakJ := rfl
 
 /-! ## the loop's own step: moveStackObj (reached from leaveStack/effF/resolveTop) -/
 
 /-- the permanent a resolving spell o becomes (the object moveStackObj appends) -/
 def newP (g : Game) (o : GO) : SB.Perm :=
   entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn)
+
+/-- the base permanent before the entry rules -/
+abbrev baseP (g : Game) (o : GO) : SB.Perm :=
+  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn
 
 theorem resolve_obj (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
@@ -78,157 +55,80 @@ theorem resolve_join (g : Game) (t : Nat) (o : GO)
     (moveStackObj g t .battlefield).joinAtk = g.joinAtk ++ entJA g o .battlefield g.fresh := by
   simp [moveStackObj, hf]
 
+/-- the four fields the entry step takes from the rules, exactly -/
+theorem newP_tapped (g : Game) (o : GO) :
+    (newP g o).tapped = ((baseP g o).tapped || (EntR.sneakH g.altp g.phyl g.ext o (baseP g o)).tapped) := by
+  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_tapped]
+theorem newP_loyalty (g : Game) (o : GO) :
+    (newP g o).loyalty = (EntR.compH g.altp g.phyl g.ext o (baseP g o)).loyalty := by
+  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_loyalty]
+theorem newP_ctrs (g : Game) (o : GO) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ EntR.addC g.altp g.phyl g.ext o (baseP g o).kwp := by
+  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_ctrs]
+theorem newP_lore (g : Game) (o : GO) :
+    (newP g o).lore = (baseP g o).lore + EntR.loreAdd g.ext o (baseP g o).kwp := by
+  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_lore]
+
 /-- (1) THEOREM 702.190b on the loop: sneak paid + defender recorded => the new permanent enters tapped
 and a 508.4 row (new id, defender) is added -/
 theorem sneak_loop (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : g.entH = sneakH) (hJ : g.entJ = sneakJ)
     (hp : KwSneak.sneakPaid g o.p.id o.p.name = true) (k n : Nat) (ht : KwSneak.sneakTgt g o.p.id = some (k, n)) :
     (∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧ x.p.tapped = true) ∧
     (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk := by
   refine ⟨?_, ?_⟩
   · obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
     refine ⟨x, hx, hz, by rw [hxp, newP, entS_id, entO_id]; rfl, ?_⟩
-    rw [hxp]; simp only [newP, entS, ↓reduceIte, hH, sneakH]
-    rw [sneakPaidV_eq, sneakTgtV_eq]
-    simp [SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, hp, ht]
-  · rw [resolve_join g t o hf]; simp [entJA, hJ, sneakJ, sneakTgtV_eq, ht]
+    rw [hxp, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]
+    simp [hp, ht]
+  · rw [resolve_join g t o hf]; simp [entJA, Game.entJ, sneakTgtV_eq, ht]
 
-/-- (1) cast normally (no sneak paid, no defender record): neither tapped by the hook nor attacking -/
+/-- (1) cast normally (no defender record): not tapped by the rule, not attacking -/
 theorem sneak_loop_normal (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : g.entH = sneakH) (hJ : g.entJ = sneakJ) (ht : KwSneak.sneakTgt g o.p.id = none) :
-    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn ∧
-    (moveStackObj g t .battlefield).joinAtk = g.joinAtk := by
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (ht : KwSneak.sneakTgt g o.p.id = none) :
+    (newP g o).tapped = (baseP g o).tapped ∧ (moveStackObj g t .battlefield).joinAtk = g.joinAtk := by
   refine ⟨?_, ?_⟩
-  · simp only [newP, entS, ↓reduceIte, hH, sneakH]
-    rw [sneakTgtV_eq, ht]; simp
-  · rw [resolve_join g t o hf]; simp [entJA, hJ, sneakJ, sneakTgtV_eq, ht]
+  · rw [newP_tapped, EntR.sneakH_eq, sneakTgtV_eq, ht]; simp
+  · rw [resolve_join g t o hf]; simp [entJA, Game.entJ, sneakTgtV_eq, ht]
 
-/-- (2) THEOREM 702.150a on the loop: compleated loyalty = loyalty before the hook - 2 per symbol paid with life -/
-theorem comp_loop (g : Game) (o : GO) (hH : g.entH = compH) (e : Nat × Nat)
+/-- (2) THEOREM 702.150a on the loop: compleated loyalty = loyalty before the rule - 2 per symbol paid with life -/
+theorem comp_loop (g : Game) (o : GO) (e : Nat × Nat)
     (he : g.phyl.find? (·.1 == o.p.id) = some e) :
-    (newP g o).loyalty =
-      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn).loyalty - 2 * e.2 := by
-  simp only [newP, entS, ↓reduceIte, hH, compH, he]
+    (newP g o).loyalty = (baseP g o).loyalty - 2 * e.2 := by
+  rw [newP_loyalty]; simp only [EntR.compH, he]
 
-/-- (3) THEOREM 702.176a on the loop: impending N paid => enters with N more time counters (kind 4) -/
-theorem imp_loop (g : Game) (o : GO) (hH : g.entH = impH) :
-    (newP g o).ctrs =
-      (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn).ctrs
-        ++ List.replicate (impN g o.p.id o.p.name) 4 := by
-  simp only [newP, entS, ↓reduceIte, hH, impH, impNV_eq]
-
-/-- no hook installed: the loop's entry is exactly the pre-R54 one -/
-theorem newP_default (g : Game) (o : GO) (hH : g.entH = fun _ _ _ _ p => p) :
-    newP g o = entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn := by
-  simp [newP, hH]
+/-- (3) THEOREM 702.176a on the loop: impending N paid => the N time counters (kind 4) are the first
+counters the entry rules add -/
+theorem imp_loop (g : Game) (o : GO) :
+    ∃ rest, (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ rest := by
+  rw [newP_ctrs]; exact ⟨_, by simp only [EntR.addC, impNV_eq, List.append_assoc]; rfl⟩
 
 end CR.KwEntHook
 
-/-! ## R55: the game-start installer (card data in Game, like entT/teffs) and the headline on it -/
+/-! ## R55 -> R9: nothing to install any more -/
 namespace CR.KwEntHook
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.CounterLoop CR.GameValidAll CR.GameLeaveAll CR.SeatOK CR.GameMain
 
-/-- install the three entry hooks: entH := allH, entJ := sneakJ (nothing else changes) -/
-def inst (g : Game) : Game := { g with entH := allH, entJ := sneakJ }
-
-/-- the installer on a whole loop state (FC) -/
-def instFC (s : FC) : FC :=
-  { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := inst s.cc.c.ps.s.g } } } } }
-
-private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team) (h3 : g'.tshare = g.tshare) (h4 : g'.emp = g.emp) :
-    plView g' = plView g := Gm.plView_congr4 h1 h2 h3 h4
-theorem sh_ent (g : Game) (h j) : shieldAtt { g with entH := h, entJ := j } = shieldAtt g := rfl
-theorem shP_ent (g : Game) (h j) : shieldPlAtt { g with entH := h, entJ := j } = shieldPlAtt g := rfl
-
-theorem inst_rows (g : Game) : ReplGame.rows (inst g) = ReplGame.rows g := by
-  have h1 : (inst g).ext = g.ext := rfl
-  have h2 : (inst g).objs = g.objs := rfl
-  have h3 : (inst g).cleanups = g.cleanups := rfl
-  have ha : ReplGame.alive (inst g) = ReplGame.alive g := by funext r; unfold ReplGame.alive lsOnBf lsLive; simp only [h2, h3]
-  unfold ReplGame.rows ReplGame.stored ReplGame.derived ReplGame.regRow ReplGame.rowRep ReplGame.alive
-    ReplGame.noPrev ReplGame.redirOK lsOnBf lsLive dmgAt
-  simp only [h1, h2, h3, ha]
-
-theorem inst_pick (g : Game) : ReplGame.pickG (inst g) = ReplGame.pickG g := by
-  have h2 : (inst g).objs = g.objs := rfl
-  have h4 : (inst g).picks = g.picks := rfl
-  have h5 : (inst g).evs = g.evs := rfl
-  funext cs e; unfold ReplGame.pickG ReplGame.who; simp only [h2, h4, h5]
-
-theorem inst_bf (g : Game) : bfView (inst g) = bfView g := by
-  have h0 : bfView0 (inst g) = bfView0 g := by
-    unfold bfView0; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl]
-    rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
-  have hr : ∀ e, ReplGame.replG (inst g) e = ReplGame.replG g e := fun e => by
-    unfold ReplGame.replG; rw [inst_rows, inst_pick]
-  have ht : ∀ e, ReplGame.traceG (inst g) e = ReplGame.traceG g e := fun e => by
-    unfold ReplGame.traceG; rw [inst_rows, inst_pick]
-  have h2 : (inst g).objs = g.objs := rfl
-  have hd : doutOf (inst g) = doutOf g := by
-    funext i; unfold doutOf outCode sbaE; rw [h0]; simp only [hr, ht, h2]
-  unfold bfView; rw [plView_congr (g := g) (g' := inst g) rfl rfl rfl rfl, hd]
-  simp only [hr]
-  rw [show inst g = { g with entH := allH, entJ := sneakJ } from rfl, sh_ent, shP_ent]; rfl
-theorem inst_applies (g : Game) : applies (inst g) = applies g := by
-  have h1 : (inst g).objs = g.objs := rfl
-  simp only [applies, inst_bf, h1]
-
+/-- R9: the entry rules are rule code; the former installer is the identity -/
+def inst (g : Game) : Game := g
+def instFC (s : FC) : FC := s
 theorem instFC_g (s : FC) : (instFC s).cc.c.ps.s.g = inst s.cc.c.ps.s.g := rfl
+theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) := h
 
-/-- installing keeps a fresh game fresh (Fresh never reads entH/entJ) -/
-theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) :=
-  ⟨h.ids, h.fresh, h.stack, h.pend, h.tokens, h.zones, h.outz, h.atk, h.blk, h.prio,
-    (by rw [instFC_g, inst_applies]; exact h.sba), h.seats⟩
-
-/-- THEOREM: the headline validity theorem holds for every game started with the hooks installed -/
-theorem inst_no_invalid (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
-    (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s) (is : List FIn) :
-    GameOK R.table.n (lrun R ctr cpy dest tgt legal X a is (instFC s)) :=
-  no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a (instFC s) (inst_fresh _ s hs) is
-
-/-- the base permanent before the hook -/
-abbrev baseP (g : Game) (o : GO) : SB.Perm :=
-  entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn
-
-/-- with allH installed: sneak paid + defender recorded => tapped (compH/impH keep tapped) -/
-theorem all_tapped (g : Game) (o : GO) (hH : g.entH = allH)
-    (hp : KwSneak.sneakPaid g o.p.id o.p.name = true) (k n : Nat) (ht : KwSneak.sneakTgt g o.p.id = some (k, n)) :
-    (newP g o).tapped = true := by
-  simp only [newP, entS, ↓reduceIte, hH, allH, impH, compH, sneakH]
-  rw [sneakPaidV_eq, sneakTgtV_eq]
-  split <;> simp [hp, ht]
-
-/-- with allH installed: loyalty = base - 2 per Phyrexian symbol paid with life (sneakH/impH keep loyalty) -/
-theorem all_loyalty (g : Game) (o : GO) (hH : g.entH = allH) (e : Nat × Nat)
-    (he : g.phyl.find? (·.1 == o.p.id) = some e) :
-    (newP g o).loyalty = (baseP g o).loyalty - 2 * e.2 := by
-  simp only [newP, entS, ↓reduceIte, hH, allH, impH, compH, he, sneakH]
-  split <;> rfl
-
-/-- with allH installed: N time counters added (sneakH/compH keep ctrs) -/
-theorem all_ctrs (g : Game) (o : GO) (hH : g.entH = allH) :
-    (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
-  simp only [newP, entS, ↓reduceIte, hH, allH, impH, compH, sneakH, impNV_eq]
-  split <;> split <;> rfl
-
-/-- THEOREM (installed game, the loop's resolution step moveStackObj): all three at once -/
+/-- THEOREM (the loop's resolution step moveStackObj, every game): all three at once -/
 theorem inst_resolve (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    ∃ x ∈ (moveStackObj (inst g) t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP (inst g) o ∧
-      (KwSneak.sneakPaid (inst g) o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt (inst g) o.p.id = some (k, n) →
-        x.p.tapped = true ∧ ((inst g).fresh, k, n) ∈ (moveStackObj (inst g) t .battlefield).joinAtk) ∧
-      (∀ e, (inst g).phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP (inst g) o).loyalty - 2 * e.2) ∧
-      x.p.ctrs = (baseP (inst g) o).ctrs ++ List.replicate (impN (inst g) o.p.id o.p.name) 4 := by
-  obtain ⟨x, hx, hz, hxp⟩ := resolve_obj (inst g) t o hf
-  refine ⟨x, hx, hz, hxp, fun hp k n ht => ⟨?_, ?_⟩, fun e he => ?_, ?_⟩
-  · rw [hxp]; exact all_tapped _ o rfl hp k n ht
-  · have ht2 : KwSneak.sneakTgt g o.p.id = some (k, n) := ht
-    rw [resolve_join (inst g) t o hf]; simp [entJA, inst, sneakJ, sneakTgtV_eq, ht2]
-  · rw [hxp]; exact all_loyalty _ o rfl e he
-  · rw [hxp]; exact all_ctrs _ o rfl
-
+    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
+      (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
+        x.p.tapped = true ∧ (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk) ∧
+      (∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
+      ∃ rest, x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ rest := by
+  obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
+  refine ⟨x, hx, hz, hxp, fun hp k n ht => ?_, fun e he => ?_, ?_⟩
+  · obtain ⟨⟨y, hy, _, hyi, hyt⟩, hj⟩ := sneak_loop g t o hf hp k n ht
+    refine ⟨?_, hj⟩; rw [hxp, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]; simp [hp, ht]
+  · rw [hxp]; exact comp_loop g o e he
+  · rw [hxp]; exact imp_loop g o
 
 /-! ## R57 (GAPS 340 (b)): the defender record written on the loop at cast. fcstep's castC branch
 marks the cast with `snkR s R`: Rules.castExt plus, for each attacking creature the cast returns
@@ -271,10 +171,10 @@ theorem snk_read (g : Game) (dfd : Nat → ATgt) (sp a : Nat) (pre : List (List 
 row read, the permanent enters tapped and a 508.4 row attacking a's defender is added -/
 theorem snk_enters_attacking (g : Game) (t : Nat) (o : GO) (dfd : Nat → ATgt) (a k n : Nat)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : g.entH = sneakH) (hJ : g.entJ = sneakJ) (hp : KwSneak.sneakPaid g o.p.id o.p.name = true)
+    (hp : KwSneak.sneakPaid g o.p.id o.p.name = true)
     (ht : KwSneak.sneakTgt g o.p.id = some (k, n)) (hd : joinTgt (k, n) = dfd a) :
     (∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧ x.p.tapped = true) ∧
     ∃ e ∈ (moveStackObj g t .battlefield).joinAtk, e.1 = g.fresh ∧ joinTgt e.2 = dfd a :=
-  have l := sneak_loop g t o hf hH hJ hp k n ht
+  have l := sneak_loop g t o hf hp k n ht
   ⟨l.1, _, l.2, rfl, hd⟩
 end CR.KwEntHook

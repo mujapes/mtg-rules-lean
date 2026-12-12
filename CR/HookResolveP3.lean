@@ -51,7 +51,6 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (postG tbl x p rest).entH = KwEntHook.compH)
     (he : (postG tbl x p rest).phyl.find? (·.1 == o.p.id) = some e)
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
     (hpres : ∀ t, I t → I (wstepL abil t))
@@ -61,7 +60,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
       y.p.loyalty = (baseP (postG tbl x p rest) o).loyalty - 2 * e.2 := by
   obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o hH e he]; rfl⟩
+  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o e he]; rfl⟩
 
 /-- THEOREM 702.176a through the pass: the impending permanent's counters are the hook-free
 entry counters plus N time counters (kind 4), unless an SBA killed it -/
@@ -71,16 +70,15 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
-    (hH : (postG tbl x p rest).entH = KwEntHook.impH)
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, keyOf y = newKey (postG tbl x p rest) o →
       SB.dies (bfView (wb t)) y.p = false) :
     ∃ y ∈ (gpass t abil (effF tbl dest) p).s.g.objs, y.zone = .battlefield ∧
-      y.p.ctrs = (baseP (postG tbl x p rest) o).ctrs
-        ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 := by
+      ∃ more, y.p.ctrs = (baseP (postG tbl x p rest) o).ctrs
+        ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 ++ more := by
   obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2, KwEntHook.imp_loop _ o hH]; rfl⟩
+  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2]; exact KwEntHook.imp_loop _ o⟩
 
 end CR.HookResolve

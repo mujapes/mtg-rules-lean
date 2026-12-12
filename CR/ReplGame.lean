@@ -496,6 +496,12 @@ def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
     ++ (if phaseSkip g pl st then traceG g (.skip pl (phaseCode st)) else [])
   { g with ext := fun s => if s = skTag then marks g pl st else (wbG tr g).ext s }
 
+
+/-- R9 (614.10, item E): the skip marks cleared. Applied when a step is NOT skipped: a step that is taken
+means no turn or phase skip of its player is in progress (a marked turn / phase skips every step of it),
+so every mark still stored is stale (its phase ended at a step that was not visited, e.g. an added step
+500.9 jumped past it) and is removed: a skip mark always ends at the first step taken -/
+def clrSk (g : Game) : Game := { g with ext := fun t => if t = skTag then [] else g.ext t }
 end CR.ReplGame
 
 namespace CR.ReplGame

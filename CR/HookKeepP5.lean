@@ -45,7 +45,7 @@ theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick 
 theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR sp pick rs src g q) := by
   have hw : ∀ s q off tr, HK g (ReplDmg.wbB s q off tr g) := by
     intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g
-    refine ⟨by rw [he], by rw [he], ?_⟩
+    refine ⟨rfl, rfl, ?_⟩
     rw [ReplDmg.wbB_ext s q off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
     exact List.prefix_refl _
   unfold ReplDmg.primGR; split
@@ -132,6 +132,11 @@ theorem settleC_hk (R : Rules) (c : CS) : WK c.ps.s (settleC R c).ps.s := by
 theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).ps.s := by
   unfold landC; split
   · hkg
-  · split <;> hkg
+  · split
+    · refine ⟨rfl, rfl, ?_⟩
+      show _ <+: landExt _ _ _ 23
+      unfold landExt ReplGame.ctlRow
+      simp [ReplStack.hookG, toBf, KwSneak.sneakTgtTag, lsTag]
+    · hkg
 
 end CR.HookKeepP5

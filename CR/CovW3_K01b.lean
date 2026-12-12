@@ -11,9 +11,9 @@ step's turn-based action (entW0), then collects what triggered (begT, on the ste
 action's events), and the active player is the one to get priority (holder = active, no passes) -/
 theorem advance_enters (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
     (advStepX R X a fs).ps.s =
-      begT R.abil (pnext R a fs) (entW0 R X (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s))
-        R.tmore R.tonce (phEvs (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g ++
-          loreEvs (pnext R a fs) (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g) ∧
+      begT R.abil (pnext R a fs) (entW0 R X (pnext R a fs) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g })
+        R.tmore R.tonce (phEvs (pnext R a fs) (ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g) ++
+          loreEvs (pnext R a fs) (ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g)) ∧
     (advStepX R X a fs).ps.holder = (pnext R a fs).active ∧ (advStepX R X a fs).ps.passes = 0 := by
   simp [advStepX, h, entW]
 

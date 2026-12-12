@@ -78,7 +78,7 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
   · rename_i o ho
     have hm := (find_mem _ _ _ ho).1
     split
-    · exact toBf_seats c.ps.s.g _ o hm ⟨rfl, Or.inl rfl⟩ h
+    · exact toBf_seats (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) _ o hm ⟨rfl, Or.inl rfl⟩ h
     · exact h
 
 theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (g : Game), Seats n g → Seats n (discardTo R pl ids g)

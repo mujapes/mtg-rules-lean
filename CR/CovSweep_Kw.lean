@@ -14,16 +14,18 @@ import CR.KwForetellDown
 namespace CR.CovSweep_Kw
 open CR CR.Gm CR.GameValid CR.GameValidAll
 
-/-- "escapes with k counters of kind c" for escape alternative cost j, as entry-hook card data -/
-def escH (j c k : Nat) : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → SB.Perm → SB.Perm :=
-  fun altp _ _ o p => if altp.lookup o.p.id = some j then { p with ctrs := p.ctrs ++ List.replicate k c } else p
-
-/-- THEOREM (702.138c): a permanent that "escapes with" counters enters with them exactly when the spell
-it was escaped (its escape cost j was the alternative cost paid); otherwise its counters are unchanged -/
-theorem escapes_with_counters (g : Game) (o : GO) (p : SB.Perm) (j c k : Nat) (hh : g.entH = escH j c k) :
-    (g.altp.lookup o.p.id = some j → (entS g o .battlefield p).ctrs = p.ctrs ++ List.replicate k c) ∧
-    (g.altp.lookup o.p.id ≠ some j → (entS g o .battlefield p).ctrs = p.ctrs) := by
-  constructor <;> intro h <;> simp [entS, hh, escH, h]
+/-- THEOREM (702.138c, R9: the rule is the game's own entry code, card data = an ext 92 row [name, j, c, k]):
+for every game, a permanent whose card "escapes with k counters of kind c" (escape cost j) enters with them
+exactly when the alternative cost paid for the spell was j; otherwise the rule adds none -/
+theorem escapes_with_counters (g : Game) (o : GO) (p : SB.Perm) (j c k : Nat)
+    (hr : (g.ext 92).find? (fun r => r.head? == some ((o.p.name : Nat) : Int)) = some [(o.p.name : Int), (j : Int), (c : Int), (k : Int)]) :
+    (g.altp.lookup o.p.id = some j → List.replicate k c <:+: (entS g o .battlefield p).ctrs) ∧
+    (g.altp.lookup o.p.id ≠ some j → EntR.escC g.altp g.ext o = []) := by
+  constructor <;> intro h
+  · rw [entS_ctrs]; refine ⟨p.ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0 ++ List.replicate (EntR.nOf g.ext 73 o.p.id) 0 ++ (p.kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40), [], ?_⟩
+    simp only [EntR.addC, EntR.escC, hr, List.append_nil]
+    simp [h]
+  · simp [EntR.escC, hr, h]
 
 /-- THEOREM (702.143c): foretelling a card is the foretell special action (kind 3): the card it exiles is
 then foretold (pile key 143) and the owner may look at it; an exile special action of another kind marks

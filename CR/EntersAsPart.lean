@@ -24,11 +24,11 @@ theorem one_event (g : Game) (t : Nat) (o : GO)
 effect applies, and already with the +1/+1 counters it enters with -/
 theorem enters_as (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : ∀ a b c o p, (g.entH a b c o p).tapped = p.tapped) :   -- R54: no hook taps it (sneak does)
+    (hH : EntR.sneakTgtV g.ext o.p.id = none) :   -- R9: no sneak defender row (sneak taps it)
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.id = g.fresh ∧
       o'.p.tapped = g.entT o ∧ o'.p.plus = g.entP1 o := by
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, ?_, ?_⟩ <;>
-    simp [entS, entO, hH, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+    simp [entS, entO, Game.entH, EntR.allH_tapped, EntR.sneakH_eq, hH, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 end CR.EntersAsPart
