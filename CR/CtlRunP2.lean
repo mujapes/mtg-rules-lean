@@ -42,7 +42,7 @@ theorem dropC_ctl (c : CS) : (dropC c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
 
 syntax "gctl" : tactic
 macro_rules | `(tactic| gctl) => `(tactic| first | rfl | (split <;> gctl) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_ctl, attachPG_ctl, runPrims_ctl, moveFirst_ctl, moveBf_ctl, setTap_ctl,
     putOnto_ctl, step_ctl, tapAll_ctl, sacAll_ctleffs, retAll_ctleffs, exGy_ctleffs, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_ctl] <;> gctl))
 

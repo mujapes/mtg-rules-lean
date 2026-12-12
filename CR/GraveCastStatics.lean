@@ -42,7 +42,14 @@ stack object under that id, leaving the stack moves nothing -/
 theorem only_on_stack (s : WG) (t : Nat) (z : Zone)
     (h : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = none) :
     (leaveStack s t z).g = s.g := by
-  unfold leaveStack moveStackObj; simp only; rw [h]
+  have ha : ReplStack.onSt s.g t = false := by
+    unfold ReplStack.onSt; rw [Bool.eq_false_iff]; intro hx
+    obtain ⟨o, ho, hq⟩ := List.any_eq_true.1 hx
+    exact absurd (List.find?_eq_none.1 h o ho) (by simpa using hq)
+  obtain ⟨h1, h2⟩ := ReplStack.out_absent s.g t (exZ s.g t z) ha
+  unfold leaveStack lsS lsZ; rw [h1, h2]; simp only [ReplStack.hookG_nil]
+  unfold ReplStack.fin; simp only [Nat.lt_irrefl, ite_false]
+  unfold leaveRaw moveStackObj; simp only; rw [h]
 
 /-- THEOREM (118.9b): with no alternative cost chosen (and no additional cost), the spell costs its mana cost -/
 theorem no_alt_mana_cost (R : Rules) (nm : Nat) : costA R nm none [] nm = R.cost nm := by

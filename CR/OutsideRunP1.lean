@@ -55,7 +55,7 @@ theorem dropC_out (c : CS) : (dropC c).ps.s.g.outside = c.ps.s.g.outside := by
 
 syntax "gout" : tactic
 macro_rules | `(tactic| gout) => `(tactic| first | rfl | (split <;> gout) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_out, attachPG_out, runPrims_out, moveFirst_out, moveBf_out, setTap_out,
     putOnto_out, step_out, tapAll_out, sacAll_outside, retAll_outside, exGy_outside, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_out, discG_out] <;> gout))
 

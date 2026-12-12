@@ -75,16 +75,18 @@ theorem sxoOne_gone (s : WG) (e : Nat × Option Cost) :
     ∀ y ∈ (sxoOne s e).stack, ¬ (isSpell y = true ∧ y.1 = e.1) := by
   intro y hy hc
   rw [(sxoOne_objs s e).2] at hy
-  simp only [leaveStack, List.mem_filter] at hy
+  simp only [leaveStack, leaveRaw, lsS, List.mem_filter] at hy
   have := hy.2; simp [hc.1, hc.2] at this
 
 /-- THEOREM (701.65a, 400.7): the card is in exile as a new object (id = the old fresh number) -/
 theorem sxoOne_exiled (s : WG) (e : Nat × Option Cost) (o : GO)
-    (hf : s.g.objs.find? (fun o => o.p.id == e.1 && o.zone == .stack) = some o) :
+    (hf : s.g.objs.find? (fun o => o.p.id == e.1 && o.zone == .stack) = some o)
+    (hn : ∀ r ∈ ReplGame.rows s.g, r.applies (.move e.1 .stack .exile {}) = false) :
     ∃ o' ∈ (sxoOne s e).g.objs, o'.p.id = s.g.fresh ∧ o'.zone = .exile ∧ o'.owner = o.owner := by
   rw [(sxoOne_objs s e).1]
   have hz : exZ s.g e.1 .exile = .exile := by unfold exZ; split <;> rfl
-  simp only [leaveStack, hz, moveStackObj, hf]
+  rw [leaveStack_norow s e.1 .exile (by rw [hz]; exact hn)]
+  simp only [leaveRaw, hz, moveStackObj, hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, rfl, rfl⟩
   simp [entO_id, SB.Perm.reborn]
 

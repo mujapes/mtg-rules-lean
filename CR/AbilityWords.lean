@@ -21,14 +21,14 @@ theorem act_not_spell (src k : Nat) : isSpell (src, 2 * k + 1) = false := by
 /-- 113.9: a spell leaving the stack (resolved, countered) keeps every ability entry, in order -/
 theorem leave_keeps_abilities (s : WG) (t : Nat) (z : Zone) :
     (leaveStack s t z).stack.filter (fun y => !isSpell y) = s.stack.filter (fun y => !isSpell y) := by
-  unfold leaveStack; dsimp only
+  unfold leaveStack leaveRaw lsS; dsimp only
   rw [List.filter_filter]; congr 1; funext y
   cases h : isSpell y <;> simp [h]
 
 /-- 113.9: "counter target spell" never counters an ability -/
 theorem counter_keeps_ability (s : WG) (t : Nat) (y : Nat × Nat) (hy : y ∈ s.stack) (ha : isSpell y = false) :
     y ∈ (counterWG s t).stack := by
-  unfold counterWG leaveStack; split <;> simp [hy, ha]
+  unfold counterWG leaveStack leaveRaw lsS; split <;> simp [hy, ha]
 
 /-- 113.7a: the stack does not depend on the board: whatever happens to the source on the board
 (destroyed, exiled, ...), the ability's entry stays -/

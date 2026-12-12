@@ -176,7 +176,7 @@ theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
 
 syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_tk, attachPG_tk, runPrims_tk, moveFirst_tk, moveBf_tk, setTap_tk,
     putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk] <;> gtk))
 

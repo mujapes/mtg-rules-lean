@@ -32,7 +32,7 @@ theorem skipX_ng (R : Rules) (s : FC) (X : RCtx) (hX : DrawNG P X) : DrawNG P (s
 
 syntax "gfc" : tactic
 macro_rules | `(tactic| gfc) => `(tactic| first | rfl | (split <;> gfc) |
-  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack,
+  (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_fc, attachPG_fc, runPrims_fc, moveFirst_fc, moveBf_fc, setTap_fc,
     putOnto_fc, step_fc, tapAll_fc, sacAll_fcast, retAll_fcast, exGy_fcast, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_fc, discG_fc] <;> gfc))
 
