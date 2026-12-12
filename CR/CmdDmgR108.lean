@@ -97,7 +97,7 @@ theorem cmd21_loses (g : Game) (k c : Nat) (p : SB.Pl) (hs : shared g = false) (
   have ha : applies g = true := by
     have : (plView g).any SB.loses = true := by
       rw [TeamR104.plain_view g hs he]; exact List.any_eq_true.mpr ⟨p, List.mem_of_getElem? hk, hl⟩
-    simp [applies, SB.applies, bfView, this]
+    simp [applies, SB.applies, bfView, bfViewB, this]
   refine ⟨{ p with lost := true }, ?_, rfl⟩
   simp only [step, ha, if_true, TeamR104.plain_mark g hs he, List.getElem?_map, hk, Option.map_some, hl]
 
