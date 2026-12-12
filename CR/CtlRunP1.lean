@@ -37,6 +37,7 @@ theorem bringOut_ctl (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bring
 /-- 613.1b: an effect never removes a control record; only EffI.control adds one -/
 theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.run g).ctleffs
   | .prims src ps, g, x, h => by show x ∈ (runPrims src g ps).ctleffs; rw [runPrims_ctl]; exact h
+  | .primsK src ps, g, x, h => by rw [(primsK_dk src ps g).ctleffs]; exact h
   | .leave t z, g, x, h => by simp only [EffI.run]; split; exact h; rw [moveBf_ctl]; exact h
   | .token p, g, x, h => h
   | .tokenOf pk, g, x, h => by revert h; simp only [EffI.run]; split <;> exact id
@@ -88,6 +89,7 @@ def HasCtl : EffI → Prop
 
 theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleffs = g.ctleffs
   | .prims src ps, g, _ => runPrims_ctl src ps g
+  | .primsK src ps, g, _ => (primsK_dk src ps g).ctleffs
   | .leave t z, g, _ => by simp only [EffI.run]; split; rfl; exact moveBf_ctl _ _ _
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl

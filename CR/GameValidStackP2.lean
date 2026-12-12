@@ -29,6 +29,7 @@ theorem valid5_entZ (z : Zone) (g0 g : Game) (h : Valid₅ g) : Valid₅ (entZ z
 
 theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run g)
   | .prims src ps, g, h => valid5_of_zt _ _ (runPrims_zt src ps g) h
+  | .primsK src ps, g, h => valid5_of_zt _ _ (primsK_dk src ps g).zt h
   | .leave t z, g, h => by
       simp only [EffI.run]; split
       · exact h
@@ -205,7 +206,7 @@ theorem run_stack_from (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈ 
 
 theorem deathZ_out (z : Zone) : deathZ z ≠ .outside := by cases z <;> decide
 
-theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split; decide; exact deathZ_out _
+theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split <;> decide
 
 theorem sbaZ_out (o : GO) (c : Nat) : sbaZ o c ≠ .outside := by
   unfold sbaZ; split

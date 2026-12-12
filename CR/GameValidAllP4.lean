@@ -671,7 +671,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
     | .land i =>                                                                      -- 305.1
-      if mayLandF R s i then
+      if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                          { s.cc with c := landC R s.cc.c ap i } }   -- landC counts it (Game.tlands)
       else s
@@ -693,6 +693,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
+            ReplGame.moveOK s.cc.c.ps.s.g o.p.id o.zone .stack &&   -- R8 601.2a: the move to the stack through the one step
             castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
           let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
@@ -716,7 +717,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
       match saFind R s.cc.c.ps.s.g pl i k with
       | some oa =>
-        if pl == s.cc.c.ps.holder && saTime R s pl oa k &&   -- W2: timing kind (Rules.exSAk)
+        if pl == s.cc.c.ps.holder && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&   -- W2: timing kind (Rules.exSAk); R8: the move through the one step
             (payS s.cc.c pl oa.2.1).isSome then
           { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                            { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }

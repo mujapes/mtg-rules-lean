@@ -107,7 +107,7 @@ def phStep (ap : Nat) (g : Game) : Game :=
   phEnd { phaseEvent (hasPh g) false g ap with evs := g.evs ++ (phOutIds g ap).map Event.phasedOut }
 
 /-- 702.26b: a phased-out permanent does not exist for the untap (502.3) -/
-def untapIn (g : Game) (ap : Nat) (o : GO) : GO := if isOut g o.p.id then o else untapGO ap o
+def untapIn (g : Game) (ap : Nat) (o : GO) : GO := if isOut g o.p.id || (ReplGame.replG g (.tap o.p.id false)).isNone then o else untapGO ap o   -- R8 701.26a: each untap of the untap step is an event of the one step ("doesn't untap" rows: replaced by nothing)
 
 /-- 502.1 then 502.3: phasing, then the active player untaps their (phased-in) permanents -/
 def phUntap (ap : Nat) (g : Game) : Game :=

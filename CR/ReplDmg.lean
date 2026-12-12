@@ -23,9 +23,10 @@ def trC (off : Nat) (tr : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) :
 def trG (off : Nat) (tr : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) :=
   (tr.filter (fun t => decide (off ≤ t.1))).map (fun t => (t.1 - off, t.2))
 
-/-- the write-back of one combat damage event: game rows (ext 70) and card-data records (ext 40) -/
-def wbB (off : Nat) (tr : List (Nat × Nat × Nat)) (h : Game) : Game :=
-  ReplGame.wbG (trG off tr) (Gm.wbG (trC off tr) h)
+/-- the write-back of one combat damage event: game rows (ext 70), card-data records (ext 40), and (R8, 615.13)
+one "damage was prevented" event per prevention row that prevented some of it -/
+def wbB (src : Nat) (q : Prim) (off : Nat) (tr : List (Nat × Nat × Nat)) (h : Game) : Game :=
+  ReplGame.prevLog h (.prim src q) (trG off tr) (ReplGame.wbG (trG off tr) (Gm.wbG (trC off tr) h))   -- R8 615.13: prevention events
 
 /-- 510.2 / 614-616: ONE combat damage event through the card data's rows for its source and the game's
 stored rows (all of them, read from the current game); the rows that applied write back; then the event's
@@ -34,8 +35,8 @@ def primGR (sp : SB.Perm) (pick : List (Rep Prim) → Prim → Nat) (xs : List (
   if (stored h).isEmpty then primRD sp pick xs src h q else
   if nullP q then h else
   match (replace pick (xs ++ gRows (offOf xs) src h) q).1 with
-  | none => wbB (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h
-  | some q' => primD sp src (wbB (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h) q'
+  | none => wbB src q (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h
+  | some q' => primD sp src (wbB src q (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h) q'
 
 /-- BRIDGE: no row stored on the game: the old per-event step -/
 theorem primGR_norows (sp pick xs src) (h : Game) (q : Prim) (hn : stored h = []) :
@@ -47,16 +48,15 @@ rows followed by the game's stored rows, and both kinds write back -/
 theorem primGR_rows (sp pick xs src) (h : Game) (q : Prim) (hs : (stored h).isEmpty = false) (hq : nullP q = false) :
     primGR sp pick xs src h q =
       match (replace pick (xs ++ gRows (offOf xs) src h) q).1 with
-      | none => wbB (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h
-      | some q' => primD sp src (wbB (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h) q' := by
+      | none => wbB src q (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h
+      | some q' => primD sp src (wbB src q (offOf xs) (replTrace pick (xs ++ gRows (offOf xs) src h) q) h) q' := by
   unfold primGR; rw [hs, hq]; rfl
 
-theorem wbB_dkeeps (off tr) (h : Game) : DKeeps h (wbB off tr h) := by
-  unfold wbB
+theorem wbB_dkeeps (src q off tr) (h : Game) : DKeeps h (wbB src q off tr h) := by
+  unfold wbB ReplGame.prevLog
   refine (wbG_dkeeps (trC off tr) h).trans ?_
-  unfold ReplGame.wbG; split
-  · exact DKeeps.refl _
-  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  unfold ReplGame.wbG; split <;> split
+  all_goals first | exact DKeeps.refl _ | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem primGR_dkeeps (sp pick xs src) (h : Game) (q : Prim) : DKeeps h (primGR sp pick xs src h q) := by
   unfold primGR; split
@@ -64,18 +64,18 @@ theorem primGR_dkeeps (sp pick xs src) (h : Game) (q : Prim) : DKeeps h (primGR 
   · split
     · exact DKeeps.refl h
     · split
-      · exact wbB_dkeeps _ _ h
-      · exact (wbB_dkeeps _ _ h).trans (primD_dkeeps _ _ _ _)
+      · exact wbB_dkeeps _ _ _ _ h
+      · exact (wbB_dkeeps _ _ _ _ h).trans (primD_dkeeps _ _ _ _)
 
 /-- the write-back only changes the extension store -/
-theorem wbB_eq (off tr) (h : Game) : ∃ e, wbB off tr h = { h with ext := e } := by
-  unfold wbB ReplGame.wbG Gm.wbG
-  split <;> split <;> exact ⟨_, rfl⟩
+theorem wbB_eq (src q off tr) (h : Game) : ∃ e ev, wbB src q off tr h = { h with ext := e, evs := ev } := by
+  unfold wbB ReplGame.prevLog ReplGame.wbG Gm.wbG
+  split <;> split <;> split <;> exact ⟨_, _, rfl⟩
 
 /-- the write-back changes only the two replacement tags of the extension store (70 rows, 40 card data) -/
-theorem wbB_ext (off tr) (h : Game) (s : Nat) (h1 : s ≠ rTag) (h2 : s ≠ repTag) : (wbB off tr h).ext s = h.ext s := by
-  unfold wbB ReplGame.wbG Gm.wbG
-  split <;> split <;> simp [h1, h2]
+theorem wbB_ext (src q off tr) (h : Game) (s : Nat) (h1 : s ≠ rTag) (h2 : s ≠ repTag) : (wbB src q off tr h).ext s = h.ext s := by
+  unfold wbB ReplGame.prevLog ReplGame.wbG Gm.wbG
+  split <;> split <;> split <;> simp [h1, h2]
 
 theorem foldl_max_ge : ∀ (xs : List (Rep Prim)) (m : Nat),
     m ≤ xs.foldl (fun m r => max m (r.tag + 1)) m ∧ ∀ x ∈ xs, x.tag < xs.foldl (fun m r => max m (r.tag + 1)) m

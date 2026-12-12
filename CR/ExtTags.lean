@@ -1,0 +1,97 @@
+import CR.CovW1_K09
+import CR.ActEv
+import CR.CZDeck
+import CR.CastSacCost
+import CR.CovW2_K22e
+import CR.CovW3_K15b
+import CR.CovW3_K21c
+import CR.CovW3_K21d
+import CR.CovW3_K21h
+import CR.CovW3_K26
+import CR.CovW3_K26c
+import CR.DmgLoop
+import CR.DungeonLoop
+import CR.EffWinLose
+import CR.EnterTF
+import CR.Game
+import CR.GameSpell
+import CR.GameValidAllP1
+import CR.KwActs
+import CR.KwCompleatedLoop
+import CR.KwConvokeLoop
+import CR.KwHarmonizeTap
+import CR.KwInstancesPaid
+import CR.KwSector
+import CR.KwSneak
+import CR.KwSpeed
+import CR.Phasing
+import CR.PregameV
+import CR.ReplGame
+import CR.RevealLoop
+import CR.SpecialLater
+import CR.UNowPT
+/-!
+# R8: extension tags never collide
+
+Every named Game.ext / Event.ext tag of the project and every literal tag used in the code (Game.ext 10,
+11, 12, 52, 55, 104; Event.ext 13, 54, 7095), in one list, with a decide-proof that the list has no
+duplicates. CovW1_K09.shTag is DmgLoop.repTag (the same store, by design); CovW3_K21.evTag is ActEv.evTag
+(one event tag, disjoint verb codes 1-3 vs 10-19). A new tag goes into this list (kernel/notes/ext-tags.md).
+-/
+namespace CR.ExtTags
+
+def tags : List Nat := [
+  CR.RevealLoop.revTag,
+  CR.KwSpeed.spTag,
+  CR.SpecialLater.slTag,
+  CR.KwSector.secTag,
+  CR.KwConvokeLoop.cvTag,
+  CR.EnterTF.etfTag,
+  CR.CastSacCost.xsTag,
+  CR.KwInstancesPaid.payTag,
+  CR.KwActs.actTag,
+  CR.EffWinLose.drawTag,
+  CR.Gm.impPaidTag,
+  CR.Gm.impCardTag,
+  CR.KwSneak.sneakCardTag,
+  CR.KwSneak.sneakTgtTag,
+  CR.DungeonLoop.dngTag,
+  CR.Gm.repTag,
+  CR.UNowPT.ptTag,
+  CR.CovW2_K22e.impTag,
+  CR.GameValidAll.loreTag,
+  CR.Gm.phUntilTag,
+  CR.ActEv.evTag,
+  CR.CovW3_K26.monTag,
+  CR.CovW3_K26.iniTag,
+  CR.CovW3_K15b.raTag,
+  CR.CovW3_K21c.pairTag,
+  CR.CovW3_K21d.champTag,
+  CR.CovW3_K26c.cityTag,
+  CR.Gm.lsTag,
+  CR.ReplGame.rTag,
+  CR.CZDeck.upTag,
+  CR.CZDeck.evTag,
+  CR.CZDeck.chaosTag,
+  CR.CZDeck.pwTag,
+  CR.CZDeck.botTag,
+  CR.CZDeck.archTag,
+  CR.CZDeck.litTag,
+  CR.CZDeck.visitTag,
+  CR.PregameV.consTag,
+  80,   -- Sticker.sTag (module not registered)
+  81,   -- Sticker.accTag
+  CR.CZDeck.deckTag,
+  CR.CovW3_K21h.hauntTag,
+  CR.Gm.phyTag,
+  CR.KwHarmonizeTap.hmTag,
+  CR.ReplGame.prevTag,
+  CR.ReplGame.skTag,
+  10, 11, 12, 52, 55, 104, 13, 54, 7095]
+
+theorem shTag_repTag : CovW1_K09.shTag = Gm.repTag := rfl
+
+/-- THEOREM (R8): no two extension tags are equal -/
+theorem tags_nodup : tags.Nodup := by decide
+
+end CR.ExtTags

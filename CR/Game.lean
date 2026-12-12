@@ -36,7 +36,6 @@ structure GO where
   copy  : Bool := false      -- a copy of a spell (or of a card), 704.5e
   owner : Nat := 0           -- 108.3 owner (800.4a); control is p.ctrl
   p     : Perm
-  dz    : Zone := .graveyard -- 614.6: where it goes if it would die (replacement, e.g. exile instead)
   emblem : Bool := false     -- 114.5 (R17): an emblem: neither a card nor a permanent (CardWords.isCard)
   nrm : Option Perm := none  -- R96 (bundle B1, sections 709 to 723): the card's NORMAL characteristics, present exactly for a card printed with alternative sets of characteristics (card data, never changed by the loop); the set in use is the one written in p (GO.altUp)
   alt : List Perm := []      -- R96: the alternative sets of characteristics printed on the card, in order (split: left half, right half; double-faced: the back face; adventurer/omen/prototype/preparation: the inset frame)
@@ -171,7 +170,6 @@ structure Game where
   entP1 : GO → Nat := fun _ => 0       -- 614.1c/614.12 (R27, GAPS 326): +1/+1 counters o enters with (122.6: they are put on it as it enters)
   entH : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List Int)) → GO → Perm → Perm := fun _ _ _ _ p => p   -- R54 (GAPS 340): card-data hook for a RESOLVING PERMANENT SPELL entering (moveStackObj only), reads (altp, phyl, ext); only tapped/loyalty/ctrs are kept (entS)
   entJ : (Nat → List (List Int)) → GO → Option (Nat × Nat) := fun _ _ => none   -- 508.4/702.190b (R54): it enters attacking (target kind, target), card data reading ext
-  entC : GO → Option Nat := fun _ => none   -- W1c (B5, 616.1b/614.12/110.2): control-changing entry replacement for a resolving permanent spell: the id of the object under whose controller's control it enters ("enters under your control" of that object's effect); none = no such replacement (default). Applied first among the entry replacements (616.1b), before entO/entS
   altp : List (Nat × Nat) := []   -- 601.2b/601.2f (R30, GAPS 336): (spell id, index of the alternative cost paid for it), written by the loop's castC as the cast goes through; the resolving effect reads it ("if its cleave cost was paid", 702.148b)
   tst : Nat := 0   -- 500.1/514.2 (R30, GAPS 336 (2)): length of evs when the current turn's events began (set at cleanup, 514.2); "this turn" = evs.drop tst
   spent : List (Nat × Nat) := []   -- 601.2h/702.191a (R30, GAPS 340 (1)): (spell id, total amount of mana spent to cast it), written by the loop's castC as the cast goes through
@@ -196,7 +194,6 @@ structure Game where
   tshare : Bool := false   -- 810.4/810.8c-d/810.10 (R104, GAPS 373): teams share life total and poison counters (Two-Headed Giant); only read when team = some _
   emp : Option (Nat → Nat) := none   -- 809.5/104.2d/104.3i/104.4h (R106, GAPS 373): Emperor variant: the emperor seat of each team (indexed by team); none = no emperors
   lki : List Perm := []   -- W1 (608.2h/113.7a/702.2e/702.15c/702.80b/702.90d): last known information: the permanent record of each object as it last existed on the battlefield, newest last; written by the battlefield mover (moveBf), read by the damage-source lookup (srcOf) when the source is gone
-  repW : List (Nat × Nat × Nat) → (Nat → List (List Int)) → (Nat → List (List Int)) := fun _ x => x   -- W1 (615.7/615.8/615.10/615.11/702.64b): write-back of the replacement/prevention effects applied to one event: the trace (effect tag, amount before, amount after) of the 616.1 loop goes to card data that updates its records in the extension store (a "prevent the next N" shield decreases N); only Game.ext changes. Default: nothing
 
   kwT : List KT := []   -- W3 (702.1/603.2): the triggered-keyword table (exalted, bushido, chapter symbols, ...), read by the trigger collector (GameTrig.ktFires) from every object's live keyword instances; default none
   cur : Option ((Nat × Nat) × List Tgt) := none   -- W3d (608.2b, 603.7d-e, 702.134a ...): the stack entry now resolving and its targets still legal, written by the loop just before the entry's effect runs (GameValidStackP6.effT0, curSet); an effect reads it to act on its own targets or name its own source
@@ -2578,35 +2575,17 @@ keeps the current controller; a card entering from any other zone comes in under
 def zctl (o : GO) (z : Zone) : Nat :=
   if (z == .battlefield || z == .stack) && (o.zone == .battlefield || o.zone == .stack) then o.p.ctrl else o.owner
 
-/-- W1c (B5, 616.1b, 110.2): the controller a resolving permanent spell enters under: a control-changing
-entry replacement (Game.entC, the object whose controller gets it) is applied first; without one, or if
-that object is gone, the usual controller (zctl) -/
-def entCtl (g : Game) (o : GO) (z : Zone) : Nat :=
-  if z = .battlefield then
-    match g.entC o with
-    | some s => match g.objs.find? (fun x => x.p.id == s) with
-      | some x => x.p.ctrl
-      | none => zctl o z
-    | none => zctl o z
-  else zctl o z
+/-- W1c (616.1b, 110.2): the controller a resolving permanent spell enters under, as written (zctl). R8: the
+card-data control-changing entry hook (Game.entC) is DELETED: "enters under player x's control" is a row of the
+one list (act 9, tier 2 = 616.1b), applied by the spell's move through the one step (ReplStack, ctlRow) -/
+def entCtl (_g : Game) (o : GO) (z : Zone) : Nat := zctl o z
 
-/-- with no control-changing entry replacement, the usual controller -/
-theorem entCtl_none (g : Game) (o : GO) (z : Zone) (h : g.entC o = none) : entCtl g o z = zctl o z := by
-  unfold entCtl; split <;> simp [h]
+theorem entCtl_none (g : Game) (o : GO) (z : Zone) : entCtl g o z = zctl o z := rfl
 
-/-- off the battlefield, the usual controller -/
-theorem entCtl_nbf (g : Game) (o : GO) (z : Zone) (h : z ≠ .battlefield) : entCtl g o z = zctl o z := by
-  unfold entCtl; simp [h]
+theorem entCtl_nbf (g : Game) (o : GO) (z : Zone) (_h : z ≠ .battlefield) : entCtl g o z = zctl o z := rfl
 
-/-- the entry controller is the usual one or the controller of an object in the game -/
-theorem entCtl_cases (g : Game) (o : GO) (z : Zone) : entCtl g o z = zctl o z ∨ ∃ x ∈ g.objs, entCtl g o z = x.p.ctrl := by
-  unfold entCtl; split
-  · split
-    · split
-      · rename_i x hx; exact Or.inr ⟨x, List.mem_of_find?_eq_some hx, rfl⟩
-      · exact Or.inl rfl
-    · exact Or.inl rfl
-  · exact Or.inl rfl
+theorem entCtl_cases (g : Game) (o : GO) (z : Zone) : entCtl g o z = zctl o z ∨ ∃ x ∈ g.objs, entCtl g o z = x.p.ctrl :=
+  Or.inl rfl
 
 /-- 400.3 + 108.3: whose zone an object is in. On the battlefield and the stack: its controller;
 anywhere else (hand, library, graveyard, exile, command): its owner -/
@@ -2623,11 +2602,11 @@ def holderOf (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack the
 @[simp] theorem deathZ_ne_stack (z : Zone) : (deathZ z = .stack) = False := by cases z <;> simp [deathZ]
 @[simp] theorem deathZ_ne_stack' (z : Zone) : (deathZ z == .stack) = false := by cases z <;> rfl
 
-/-- 122.1h + 614.6 (OWN CALL on order, HOLES-FILLED): where an SBA death goes. A replacement
-(o.dz) to exile/hand/library is kept; a death that would reach the graveyard goes to exile
-instead when the permanent has a finality counter -/
+/-- 122.1h: where an SBA death goes as written: the graveyard, or exile with a finality counter. R8: the old
+per-object death destination (GO.dz) is DELETED; "if it would die, put it into Z instead" is a row of the one
+list (act 2 on the SBA move event, Gm.sbaZ) -/
 def dieZ (o : GO) : Zone :=
-  if deathZ o.dz == .graveyard && o.p.ctrs.contains SB.CK.finality then .exile else deathZ o.dz
+  if o.p.ctrs.contains SB.CK.finality then .exile else .graveyard
 
 @[simp] theorem dieZ_ne_bf (o : GO) : (dieZ o == .battlefield) = false := by unfold dieZ; split <;> simp
 @[simp] theorem dieZ_ne_bf' (o : GO) : (dieZ o = .battlefield) = False := by unfold dieZ; split <;> simp

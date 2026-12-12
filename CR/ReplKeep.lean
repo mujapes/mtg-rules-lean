@@ -73,9 +73,10 @@ theorem dkG_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b))
     (hcp : ∀ nid src, P (copyF nid src)) (hbk : ∀ nid, P (.book (backF nid) (backF_book nid)))
     (htp : ∀ i on, P (.tap i on)) (hat : ∀ a t, P (.attach a t)) (hap : ∀ a t, P (.attachP a t))
     (hlo : ∀ p, P (.lose (fun _ => [p])))
+    (hpk : ∀ s q, P (.primsK s q))
     (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z, P (mk i z)) (htk : ∀ n, P (tok n)) :
     ∀ e, P (dkG mk tok e)
-  | .prim _ _ => hp _ _
+  | .prim _ _ => hpk _ _
   | .draw _ => hdr _
   | .move i _ to m => by
       show P (if m.plain then mk i to else .bind (mk i to) (entE m))

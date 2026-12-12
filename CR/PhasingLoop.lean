@@ -61,11 +61,13 @@ theorem out_stays_tapped (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g
     untapIn (phStep ap g) ap o = o := by
   simp [untapIn, ho]
 
-/-- THEOREM (502.3): a phased-in permanent of the active player without a stun counter is untapped -/
+/-- THEOREM (502.3): a phased-in permanent of the active player without a stun counter, whose untap the one
+step does not replace by nothing (R8 701.26a: "doesn't untap" rows), is untapped -/
 theorem in_untaps (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = false)
-    (hb : onBf o = true) (hc : o.p.ctrl = ap) (hs : o.p.ctrs.contains SB.CK.stun = false) :
+    (hb : onBf o = true) (hc : o.p.ctrl = ap) (hs : o.p.ctrs.contains SB.CK.stun = false)
+    (hr : (ReplGame.replG (phStep ap g) (.tap o.p.id false)).isNone = false) :
     (untapIn (phStep ap g) ap o).p.tapped = false := by
-  simp only [untapIn, ho]; exact ap_untapped ap o hb hc hs
+  simp only [untapIn, ho, hr, Bool.false_or, Bool.false_eq_true, if_false]; exact ap_untapped ap o hb hc hs
 
 /-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
 theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl
@@ -103,5 +105,16 @@ theorem begT_plain (abil p) (s : WG) (mo) :
       (collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) ++
        (s.dels.filter (DT.alive s.g)).flatMap (fun d => dfire d (Event.begin (stepCode p.step) p.active :: mo))) := by
   rw [begT_more_rules, multT_none]
+
+end CR.PhasingLoop
+
+namespace CR.PhasingLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- THEOREM (R8, 701.26a / 614.17 on the untap step): a permanent whose untap the one step replaces by nothing
+stays as it is -/
+theorem untap_replaced (ap : Nat) (g : Game) (o : GO) (hr : ReplGame.replG (phStep ap g) (.tap o.p.id false) = none) :
+    untapIn (phStep ap g) ap o = o := by
+  simp [untapIn, hr]
 
 end CR.PhasingLoop

@@ -52,6 +52,7 @@ theorem bringOut_fc (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bringO
 /-- THEOREM (608.2g): an effect only adds permissions its bookkeeping parts add -/
 theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x ∈ (e.run g).fcast, x ∈ g.fcast ∨ P x
   | .prims src ps, g, _, x, hx => by rw [show ((EffI.prims src ps).run g).fcast = g.fcast from runPrims_fc src ps g] at hx; exact .inl hx
+  | .primsK src ps, g, _, x, hx => by rw [(primsK_dk src ps g).fcast] at hx; exact .inl hx
   | .leave t z, g, _, x, hx => by
       refine .inl ?_; revert hx; simp only [EffI.run]; split; exact id; rw [moveBf_fc]; exact id
   | .token p, g, _, x, hx => .inl hx
@@ -106,6 +107,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
 /-- masking illegal targets (608.2b, 603.7c) never adds a grant -/
 theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P e → NG P (e.mask ok okP)
   | .prims _ _, _ => trivial
+  | .primsK _ _, _ => trivial
   | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .token _, _ => trivial
   | .tokenOf _, _ => trivial

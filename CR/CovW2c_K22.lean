@@ -17,14 +17,15 @@ theorem foretell (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 3) :
     (pl ≠ s.pos.active → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (pl = s.cc.c.ps.holder → pl = s.pos.active → (payS s.cc.c pl oa.2.1).isSome = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK 3 oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (saK 3 oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)).dpile.head? = some (s.cc.c.ps.s.g.fresh, s.cc.c.ps.s.g.cleanups, 143) ∧
     (saK 3 oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)).dlook.head? = some (oa.1.owner, s.cc.c.ps.s.g.fresh) := by
   refine ⟨fun ha => CovW2_K22b.sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, ha]),
-    fun hh ha hp => ?_, rfl, rfl⟩
-  have e := CovW2_K22b.sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha]) hp
+    fun hh ha hp hmv => ?_, rfl, rfl⟩
+  have e := CovW2_K22b.sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha]) hp hmv
   rw [hk] at e; exact e
 
 /-- THEOREM (702.62a, 116.2f): the suspend special action exiles the card without leaving any permission to

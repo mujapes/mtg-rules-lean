@@ -290,7 +290,7 @@ instance (m : EntM) : Decidable m.plain := by unfold EntM.plain; exact inferInst
 
 /-- the general outcome decoder (moves and tokens get theirs from the instruction) -/
 def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
-  | .prim s q => .prims s [q]
+  | .prim s q => .primsK s [q]   -- R8 core item 5: the keyword-aware damage path
   | .draw p => .draw p
   | .move i _ to m => if m.plain then mk i to else .bind (mk i to) (entE m)
   | .destroy i => .destroy i
@@ -315,9 +315,27 @@ def evMove (t : Nat) (z : Zone) (g : Game) : Option REv := (zoneOf g t).map fun 
 def evFirst (q : GO → Bool) (z : Zone) (g : Game) : Option REv :=
   (g.objs.find? (fun o => o.zone != .stack && (nbfx z o && q o))).map fun o => .move o.p.id o.zone z {}
 
+/-- R8 (104.3 / 614.17): the write-back of the loss events the rows replaced by nothing (one-shot "can't
+lose" rows are used up), one after the other -/
+def loseWb (S : List Nat) (g : Game) : Game := S.foldl (fun h p => wbG (traceG h (.lose p)) h) g
+
+theorem loseWb_book : ∀ (S : List Nat), BookOnly (loseWb S)
+  | [], _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | p :: S, g => by
+    have h1 := wbG_book (traceG g (.lose p)) g
+    have h2 := loseWb_book S (wbG (traceG g (.lose p)) g)
+    exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1, h2.2.2.2.2.trans h1.2.2.2.2⟩
+
+/-- R8: the players whose loss the one step replaces by nothing -/
+def saved (who : Game → List Nat) (g : Game) : List Nat := (who g).filter fun p => (replG g (.lose p)).isNone
+
+/-- R8 (104.3 as an event): read the saved players, write back their rows, then the others lose -/
+def loseT (who : Game → List Nat) : EffI :=
+  lookL (saved who) fun S => .seq (.book (loseWb S) (loseWb_book S)) (.lose fun g => (who g).filter fun p => p ∉ S)
+
 /-- every instruction of an effect that is an event, wrapped by the one step -/
 def replT : EffI → EffI
-  | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) acc) (.prims src [])
+  | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
   | .leave t z => evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)
   | .move t z => evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)
@@ -335,7 +353,8 @@ def replT : EffI → EffI
   | .tap t on => evT (fun _ => some (.tap t on)) (dkG (fun i z => .move i z) (fun _ => .tap t on)) (.tap t on)   -- R8 701.26
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
-  | .lose who => .lose (fun g => (who g).filter fun p => (replG g (.lose p)).isSome)   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing (can't lose)
+  | .lose who => loseT who   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing ("can't lose"); those rows write back
+  | .primsK src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])
   | .seq a b => .seq (replT a) (replT b)
   | .under e pl => .under (replT e) pl
   | .bind e k => .bind (replT e) (fun n => replT (k n))
@@ -430,14 +449,61 @@ def stepCode : Step → Nat
   | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
   | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
 
-/-- 614.10 / 500.11: a step of player pl is skipped when the one step on the game's rows replaces it by nothing
-(one-shot "skip your next ..." rows included: the step advance writes them back, skipWb) -/
-def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
-  (replG g (.skip pl (stepCode st))).isNone
+/-- 500.1: the phase of a step: 0 beginning, 1 precombat main, 2 combat, 3 postcombat main, 4 ending -/
+def phaseOf : Step → Nat
+  | .untap | .upkeep | .draw => 0 | .main1 => 1 | .beginCombat | .attackers | .blockers | .damage | .endCombat => 2
+  | .main2 => 3 | .endStep | .cleanup => 4
 
-/-- 614.10a: the write-back of a skipped step (a one-shot "skip your next ..." row is used up; the next one
-waits for the next occurrence) -/
+def phaseFirst (st : Step) : Bool := st == .untap || st == .main1 || st == .beginCombat || st == .main2 || st == .endStep
+def phaseLast (st : Step) : Bool := st == .draw || st == .main1 || st == .endCombat || st == .main2 || st == .cleanup
+
+/-- R8 (614.10): skip event codes: a step = its step code (0-11), a phase = 20 + phase, a turn = 30 -/
+def phaseCode (st : Step) : Nat := 20 + phaseOf st
+def turnCode : Nat := 30
+
+/-- R8: the store tag of the skips in progress: rows [player, 0 turn / 1 phase, phase, turn tag (Game.cleanups)] -/
+def skTag : Nat := 90
+
+def mkTurn (g : Game) (pl : Nat) : List Int := [(pl : Int), 0, 0, (g.cleanups : Int)]
+def mkPhase (g : Game) (pl : Nat) (st : Step) : List Int := [(pl : Int), 1, (phaseOf st : Int), (g.cleanups : Int)]
+
+/-- a turn / phase of pl whose skip started (614.10: it is skipped as a whole) -/
+def marked (g : Game) (pl : Nat) (st : Step) : Bool := (g.ext skTag).any fun r => r == mkTurn g pl || r == mkPhase g pl st
+
+/-- 614.10: a turn is skipped when its beginning (its untap step) is replaced by nothing; a phase when its
+first step begins (once started, it can no longer be skipped: the skip waits, 614.10) -/
+def turnSkip (g : Game) (pl : Nat) (st : Step) : Bool := st == .untap && (replG g (.skip pl turnCode)).isNone
+def phaseSkip (g : Game) (pl : Nat) (st : Step) : Bool := phaseFirst st && (replG g (.skip pl (phaseCode st))).isNone
+
+/-- 614.10 / 500.11: a step of player pl is skipped when the one step on the game's rows replaces it, its phase
+or its turn by nothing (one-shot "skip your next ..." rows included: the step advance writes them back, skipWb) -/
+def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
+  (replG g (.skip pl (stepCode st))).isNone || marked g pl st || turnSkip g pl st || phaseSkip g pl st
+
+/-- the store after a skipped step: the skip marks (a turn / phase skip starts: marked; its last step:
+unmarked) -/
+def marks (g : Game) (pl : Nat) (st : Step) : List (List Int) :=
+  let l0 := g.ext skTag
+  let l1 := if turnSkip g pl st then l0 ++ [mkTurn g pl] else l0
+  let l2 := if phaseSkip g pl st then l1 ++ [mkPhase g pl st] else l1
+  let l3 := if phaseLast st then l2.filter (· != mkPhase g pl st) else l2
+  if st == .cleanup then l3.filter (· != mkTurn g pl) else l3
+
+/-- 614.10a: the write-back of a skipped step (one-shot "skip your next ..." step, phase and turn rows are used
+up by the occurrence they skip; the next one waits) and the skip marks -/
 def skipWb (g : Game) (pl : Nat) (st : Step) : Game :=
-  { g with ext := (wbG (traceG g (.skip pl (stepCode st))) g).ext }
+  let tr := traceG g (.skip pl (stepCode st)) ++ (if turnSkip g pl st then traceG g (.skip pl turnCode) else [])
+    ++ (if phaseSkip g pl st then traceG g (.skip pl (phaseCode st)) else [])
+  { g with ext := fun s => if s = skTag then marks g pl st else (wbG tr g).ext s }
+
+end CR.ReplGame
+
+namespace CR.ReplGame
+open CR CR.Gm CR.ReplOne
+
+/-- R8 (614.17 / 305.1 / 601.2a / 116.2): a rules move of object i (playing a land, casting, an exile-from-hand
+special action) is an event of the one step: it happens unless the step replaces it by nothing (a "can't" or
+"instead nothing" row) -/
+def moveOK (g : Game) (i : Nat) (fr to : Zone) : Bool := (replG g (.move i fr to {})).isSome
 
 end CR.ReplGame

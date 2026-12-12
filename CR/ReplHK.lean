@@ -4,6 +4,15 @@ import CR.HookKeepP1
 namespace CR.ReplKeep
 open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.HookKeep CR.HookKeepP1
 
+theorem loseWb_hk : ∀ (S : List Nat) (g : Game), HK g (loseWb S g)
+  | [], g => HK.refl g
+  | p :: S, g => by
+    have h1 : HK g (ReplGame.wbG (traceG g (.lose p)) g) := by
+      unfold ReplGame.wbG; split
+      · exact HK.refl _
+      · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+    exact h1.trans (loseWb_hk S _)
+
 theorem wbF_hk (ev : Game → Option REv) (g : Game) : HK g (wbF ev g) := by
   unfold wbF; split
   · exact HK.refl _
@@ -23,14 +32,16 @@ theorem dkG_HKD (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z,
     (ht : ∀ n, HKD (tok n)) : ∀ e, HKD (dkG mk tok e) :=
   dkG_all HKD (fun _ _ ha hb => ⟨ha, hb⟩) idb_HKD (fun _ => fun g => HK.refl g) (fun _ _ => trivial)
     (fun _ _ => fun g => ⟨rfl, rfl, by simp [ctlRow, lsTag, KwSneak.sneakTgtTag]⟩) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun g => HK.refl g)
-    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 
 /-! ## HKD -/
 
 
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
-      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+  | .primsK src ps, _ =>
+      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
   | .draw pl, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
@@ -53,7 +64,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, _ => trivial
+  | .lose who, _ => by show HKD (loseT who); exact lookL_all HKD (fun _ _ h => h) (saved who) _ (fun S => ⟨loseWb_hk S, trivial⟩)
   | .delay _ _ _ _ _, h => h
   | .attach _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .attachP _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h

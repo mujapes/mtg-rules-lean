@@ -291,8 +291,47 @@ theorem entZ_seats {n : Nat} (z : Zone) (g0 g : Game) (h : Seats n g) : Seats n 
   · exact h y hy
   · simpa using h y hy
 
+theorem hitR_ctrl (w d : Bool) (k : Nat) (p : SB.Perm) : (hitR w d k p).ctrl = p.ctrl := by
+  unfold hitR hurtR; split
+  · rfl
+  · split <;> split <;> rfl
+
+theorem toxG_seats {n : Nat} (sp : SB.Perm) (pl : Nat) (c : Bool) (g : Game) (h : Seats n g) : Seats n (toxG sp pl c g) := by
+  unfold toxG; split <;> exact fun x hx => h x hx
+
+theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
+    Seats n (primD sp src g q) := by
+  cases q with
+  | dmg t k =>
+    simp only [primD]; split
+    · exact h
+    · have h1 : Seats n (onObj g t fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) k o.p }) :=
+        onObj_seats g t _ (keepF _ (fun o => ⟨rfl, hitR_ctrl _ _ _ _⟩)) h
+      split
+      · exact prim_seats _ _ _ (fun x hx => h1 x hx)
+      · exact fun x hx => h1 x hx
+  | dmgPl pl k c =>
+    simp only [primD]; split
+    · exact h
+    · have h1 : Seats n (if sp.has Flag.infect then
+          { g with pls := cdmPls g src pl k c (g.pls.modify pl (fun q => { q with poison := q.poison + k })), evs := g.evs ++ [.dmgPl src pl k c] }
+          else prim src g (.dmgPl pl k c)) := by
+        split
+        · exact fun x hx => h x hx
+        · exact prim_seats _ _ _ h
+      have h2 := toxG_seats sp pl c _ h1
+      split
+      · exact prim_seats _ _ _ h2
+      · exact h2
+  | _ => exact prim_seats _ _ _ h
+
+theorem primsK_seats {n : Nat} (sp : SB.Perm) (src : Nat) : ∀ (ps : List Prim) (g : Game), Seats n g → Seats n (ps.foldl (primD sp src) g)
+  | [], _, h => h
+  | q :: ps, g, h => primsK_seats sp src ps _ (primD_seats sp src g q h)
+
 theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Seats n g → Seats n (e.run g)
   | .prims src ps, g, _, h => runPrims_seats src ps g h
+  | .primsK src ps, g, _, h => primsK_seats (srcOf g src) src ps g h
   | .leave t z, g, _, h => by simp only [EffI.run]; split; exact h; exact moveBf_seats g t z h
   | .token p, g, he, h => create_seats g p he h
   | .tokenOf pk, g, he, h => by simp only [EffI.run]; split; rename_i p hp; exact create_seats g p (he g p hp) h; exact h

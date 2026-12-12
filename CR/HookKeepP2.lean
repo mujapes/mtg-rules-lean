@@ -112,6 +112,7 @@ theorem effF_hk (tbl dest) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effF
 
 theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask ok okP)
   | .prims _ _, _ => trivial
+  | .primsK _ _, _ => trivial
   | .leave t z, _ => by simp only [EffI.mask]; split <;> trivial
   | .token _, _ => trivial
   | .tokenOf _, _ => trivial

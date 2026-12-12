@@ -30,30 +30,6 @@ theorem skipX_hk (R : Rules) (s : FC) (X : RCtx) (hX : DrawHK X) : DrawHK (skipX
   · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
   · exact ReplKeep.drawWith_all HKD _ hX (fun ap => ReplKeep.replT_HKD _ trivial)
 
-theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD sp src g q) := by
-  have hp := fun g q => prim_xe src g q
-  cases q with
-  | dmg t n =>
-    simp only [primD]; split
-    · exact XE.refl _
-    · split
-      · refine XE.trans ?_ (hp _ _); exact ⟨rfl, rfl, rfl⟩
-      · exact ⟨rfl, rfl, rfl⟩
-  | dmgPl pl n cmb =>
-    simp only [primD]; split
-    · exact XE.refl _
-    · have h1 : XE g (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb)) := by
-        split
-        · exact ⟨rfl, rfl, rfl⟩
-        · exact hp _ _
-      have h2 := h1.trans ((show ∀ g', XE g' (toxG sp pl cmb g') from fun g' => by unfold toxG; split <;> exact ⟨rfl, rfl, rfl⟩) _)
-      split
-      · exact h2.trans (hp _ _)
-      · exact h2
-  | _ => simp only [primD]; exact hp _ _
-
 theorem wbG_hk (tr : List (Nat × Nat × Nat)) (g : Game) : HK g (wbG tr g) :=
   ⟨(wbG_hooks tr g).1, (wbG_hooks tr g).2.1, by
     rw [wbG_ext_other tr g _ (by simp [KwSneak.sneakTgtTag, repTag])]; exact List.prefix_refl _⟩
@@ -67,18 +43,18 @@ theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick 
     · exact (wbG_hk _ g).trans (primD_xe _ _ _ _).hk
 
 theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR sp pick rs src g q) := by
-  have hw : ∀ off tr, HK g (ReplDmg.wbB off tr g) := by
-    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g
+  have hw : ∀ s q off tr, HK g (ReplDmg.wbB s q off tr g) := by
+    intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g
     refine ⟨by rw [he], by rw [he], ?_⟩
-    rw [ReplDmg.wbB_ext off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
+    rw [ReplDmg.wbB_ext s q off tr g _ (by simp [KwSneak.sneakTgtTag, ReplGame.rTag]) (by simp [KwSneak.sneakTgtTag, repTag])]
     exact List.prefix_refl _
   unfold ReplDmg.primGR; split
   · exact primRD_hk _ _ _ _ _ _
   · split
     · exact HK.refl g
     · split
-      · exact hw _ _
-      · exact (hw _ _).trans (primD_xe _ _ _ _).hk
+      · exact hw _ _ _ _
+      · exact (hw _ _ _ _).trans (primD_xe _ _ _ _).hk
 
 theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
     ∀ (l : List α) (g : Game), HK g (l.foldl f g)

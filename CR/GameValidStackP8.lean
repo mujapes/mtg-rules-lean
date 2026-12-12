@@ -195,6 +195,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .move _ _ => rfl
   | .seq a b => by simp [EffI.replZ, replZ_id a, replZ_id b]
   | .prims _ _ => rfl
+  | .primsK _ _ => rfl
   | .token _ => rfl
   | .tokenOf _ => rfl
   | .emblem _ => rfl
@@ -239,8 +240,13 @@ theorem death_replaced (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V 
     Gm.act V o = some { o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
   simp [Gm.act, hb, hd, hrg]
 
-theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hx : o.dz = .exile) (hrg : V.dout o.p.id = 0) :
-    ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := ⟨_, death_replaced V o hb hd hrg, by simp [dieZ, hx, deathZ]⟩
+theorem death_exiled (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : V.dout o.p.id = 10 + ReplGame.zc .exile) :
+    ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := by
+  have h1 : (V.dout o.p.id == 1) = false := by rw [hrg]; rfl
+  have h2 : (V.dout o.p.id == 2) = false := by rw [hrg]; rfl
+  have h3 : (V.dout o.p.id == 3) = false := by rw [hrg]; rfl
+  refine ⟨_, by simp only [Gm.act, hb, hd, if_true, h1, h2, h3, Bool.false_and, Bool.false_eq_true, if_false]; rfl, ?_⟩
+  rw [hrg]; rfl
 
 /-! ## THE HEADLINE: a whole game from a fresh start -/
 

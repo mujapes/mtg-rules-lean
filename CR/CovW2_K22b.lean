@@ -26,12 +26,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 (R31 saG), then the loop's usual check; nothing else is required than the timing kind -/
 theorem sa_accepted (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa)
-    (hh : pl = s.cc.c.ps.holder) (ht : saTime R s pl oa k = true) (hp : (payS s.cc.c pl oa.2.1).isSome = true) :
+    (hh : pl = s.cc.c.ps.holder) (ht : saTime R s pl oa k = true) (hp : (payS s.cc.c pl oa.2.1).isSome = true)
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } } := by
   rw [KwExileSA.sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold KwExileSA.saRes; rw [hf]
-  subst hh; simp [ht, hp]
+  subst hh; simp [ht, hp, hmv]
 
 theorem sa_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa)
@@ -46,12 +47,13 @@ stack empty and the cost paid it is taken; on another player's turn or with a no
 theorem plot_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 1) :
     (pl = s.cc.c.ps.holder → pl = s.pos.active → s.cc.c.ps.s.stack = [] → (payS s.cc.c pl oa.2.1).isSome = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (pl ≠ s.pos.active → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (s.cc.c.ps.s.stack ≠ [] → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
-  refine ⟨fun hh ha he hp => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp,
+  refine ⟨fun hh ha he hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp hmv,
     fun ha => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, ha]),
     fun he => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf ?_⟩
   have : s.cc.c.ps.s.stack.isEmpty = false := by cases h : s.cc.c.ps.s.stack <;> simp_all
@@ -72,12 +74,13 @@ theorem suspend_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (o
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 2)
     (hT : R.tyTime = true) :
     (tySorc R oa.1 = false → pl = s.cc.c.ps.holder → (payS s.cc.c pl oa.2.1).isSome = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (tySorc R oa.1 = true → CR.mayCast true (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (pl == s.pos.active) s.cc.c.ps.s.stack.isEmpty = false →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
-  refine ⟨fun hs hh hp => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, hT, hs, CR.mayCast]) hp,
+  refine ⟨fun hs hh hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, hT, hs, CR.mayCast]) hp hmv,
     fun hs hm => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp only [saTime, hk, hT, hs, ite_true]; exact hm)⟩
 
 /-! ## recorded cost choices read by linked abilities -/

@@ -8,40 +8,6 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
 /-! ## 120.3 damage results (primRD, the loop's damage step since R15) keep seats -/
 
-theorem hitR_ctrl (w d : Bool) (k : Nat) (p : SB.Perm) : (hitR w d k p).ctrl = p.ctrl := by
-  unfold hitR hurtR; split
-  · rfl
-  · split <;> split <;> rfl
-
-theorem toxG_seats {n : Nat} (sp : SB.Perm) (pl : Nat) (c : Bool) (g : Game) (h : Seats n g) : Seats n (toxG sp pl c g) := by
-  unfold toxG; split <;> exact fun x hx => h x hx
-
-theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
-    Seats n (primD sp src g q) := by
-  cases q with
-  | dmg t k =>
-    simp only [primD]; split
-    · exact h
-    · have h1 : Seats n (onObj g t fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) k o.p }) :=
-        onObj_seats g t _ (keepF _ (fun o => ⟨rfl, hitR_ctrl _ _ _ _⟩)) h
-      split
-      · exact prim_seats _ _ _ (fun x hx => h1 x hx)
-      · exact fun x hx => h1 x hx
-  | dmgPl pl k c =>
-    simp only [primD]; split
-    · exact h
-    · have h1 : Seats n (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl k c (g.pls.modify pl (fun q => { q with poison := q.poison + k })), evs := g.evs ++ [.dmgPl src pl k c] }
-          else prim src g (.dmgPl pl k c)) := by
-        split
-        · exact fun x hx => h x hx
-        · exact prim_seats _ _ _ h
-      have h2 := toxG_seats sp pl c _ h1
-      split
-      · exact prim_seats _ _ _ h2
-      · exact h2
-  | _ => exact prim_seats _ _ _ h
-
 theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (primRD sp pick rs src g q) := by
   have hw : Seats n (wbG (replTrace pick rs q) g) := by
@@ -54,15 +20,15 @@ theorem primRD_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
 
 theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (ReplDmg.primGR sp pick rs src g q) := by
-  have hw : ∀ off tr, Seats n (ReplDmg.wbB off tr g) := by
-    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; exact h
+  have hw : ∀ s q off tr, Seats n (ReplDmg.wbB s q off tr g) := by
+    intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g; rw [he]; exact h
   unfold ReplDmg.primGR; split
   · exact primRD_seats _ _ _ _ _ _ h
   · split
     · exact h
     · split
-      · exact hw _ _
-      · exact primD_seats _ _ _ _ (hw _ _)
+      · exact hw _ _ _ _
+      · exact primD_seats _ _ _ _ (hw _ _ _ _)
 
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
@@ -75,6 +41,7 @@ theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
 /-- 608.2b masking only drops instructions -/
 theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.seatOK n → (e.mask ok okP).seatOK n
   | .prims _ _, _ => trivial
+  | .primsK _ _, _ => trivial
   | .leave t z, _ => by unfold EffI.mask; split <;> trivial
   | .token _, he => he
   | .tokenOf _, he => he

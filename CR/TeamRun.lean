@@ -70,9 +70,15 @@ theorem putOnto_tk (g : Game) (t h : Nat) : Game.tk (putOnto g t h) = Game.tk g 
   rcases putOnto_cases g t h with e | e | e <;> rw [e]
   all_goals first | rfl | exact mvBf_tk _ _ | exact (attachG_tk _ _ _).trans (mvBf_tk _ _)
 
+theorem toxG_tk (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).tk = g.tk := by unfold toxG; split <;> rfl
+
+theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk := by
+  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk]) <;> rfl
+
 /-- R106 (GAPS 373): no effect changes the variant structure -/
 theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .prims src ps, g => runPrims_tk src ps g
+  | .primsK src ps, g => foldl_tk _ (fun h q => primD_tk _ _ h q) ps g
   | .leave t z, g => by simp only [EffI.run]; split; rfl; exact moveBf_tk _ _ _
   | .token p, g => rfl
   | .tokenOf pk, g => by simp only [EffI.run]; split <;> rfl
@@ -136,11 +142,6 @@ theorem primR_tk (pick rs src) (g : Game) (q : Prim) : (primR pick rs src g q).t
   · rfl
   · exact prim_tk _ _ _
 
-theorem toxG_tk (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).tk = g.tk := by unfold toxG; split <;> rfl
-
-theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk := by
-  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk]) <;> rfl
-
 theorem primRD_tk (sp pick rs src) (g : Game) (q : Prim) : (primRD sp pick rs src g q).tk = g.tk := by
   have hw : (wbG (replTrace pick rs q) g).tk = g.tk := by unfold wbG; split <;> rfl
   unfold primRD; split
@@ -150,15 +151,15 @@ theorem primRD_tk (sp pick rs src) (g : Game) (q : Prim) : (primRD sp pick rs sr
     · rw [primD_tk]; exact hw
 
 theorem primGR_tk (sp pick rs src) (g : Game) (q : Prim) : (ReplDmg.primGR sp pick rs src g q).tk = g.tk := by
-  have hw : ∀ off tr, (ReplDmg.wbB off tr g).tk = g.tk := by
-    intro off tr; obtain ⟨e, he⟩ := ReplDmg.wbB_eq off tr g; rw [he]; rfl
+  have hw : ∀ s q off tr, (ReplDmg.wbB s q off tr g).tk = g.tk := by
+    intro s q off tr; obtain ⟨e, ev, he⟩ := ReplDmg.wbB_eq s q off tr g; rw [he]; rfl
   unfold ReplDmg.primGR; split
   · exact primRD_tk _ _ _ _ _ _
   · split
     · rfl
     · split
-      · exact hw _ _
-      · rw [primD_tk]; exact hw _ _
+      · exact hw _ _ _ _
+      · rw [primD_tk]; exact hw _ _ _ _
 
 theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).tk = g.tk :=
   foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g

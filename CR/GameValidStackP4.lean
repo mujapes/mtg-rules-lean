@@ -390,6 +390,7 @@ theorem retAll_back : ∀ (l : List Nat) (g : Game), Keeps (retAll g l) g
 
 theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .prims src ps, g => keeps_of_map _ _ (runPrims_keeps_ids src ps g).1.symm
+  | .primsK src ps, g => keeps_of_map _ _ (primsK_dk src ps g).ids.symm
   | .leave t z, g => by
       simp only [EffI.run]; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩

@@ -32,14 +32,15 @@ theorem sa_keeps_priority (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false
 
 /-- THEOREM (116.2a, 116.1): playing a land doesn't use the stack: the stack afterwards is the trigger
 window run with the stack as it was -/
-theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm : mayLandF R s i = true) :
+theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm : mayLandF R s i = true)
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
       (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
   refine ⟨(landC R s.cc.c s.pos.active i).ps.s, ?_, ?_⟩
   · unfold landC; split
     · rfl
     · split <;> rfl
-  · simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm, ite_true]; rfl
+  · simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm, hmv, Bool.and_self, ite_true]; rfl
 
 /-- THEOREM (116.3): after playing a land the same player has priority -/
 theorem land_keeps_priority (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) :
