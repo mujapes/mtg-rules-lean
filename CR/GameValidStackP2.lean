@@ -206,7 +206,7 @@ theorem run_stack_from (V : SB.G) : ∀ (f : Nat) (l : List GO) (o : GO), o ∈ 
 
 theorem deathZ_out (z : Zone) : deathZ z ≠ .outside := by cases z <;> decide
 
-theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split; decide; exact deathZ_out _
+theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split <;> decide
 
 theorem sbaZ_out (o : GO) (c : Nat) : sbaZ o c ≠ .outside := by
   unfold sbaZ; split

@@ -78,14 +78,14 @@ theorem sba_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.
     (hn : o.p.ctrs.contains SB.CK.finality = true) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .exile := by
   refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp [Gm.act, hb, hd, hrg], ?_⟩
-  simp [dieZ, hn]
+  simpa [dieZ] using hn
 
 /-- without a finality counter an SBA death no row replaces goes to the graveyard -/
 theorem sba_no_finality (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = true) (hrg : V.dout o.p.id = 0)
     (hn : o.p.ctrs.contains SB.CK.finality = false) :
     ∃ o', Gm.act V o = some o' ∧ o'.zone = .graveyard := by
   refine ⟨{ o with zone := dieZ o, cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }, by simp [Gm.act, hb, hd, hrg], ?_⟩
-  simp [dieZ, hn]
+  simpa [dieZ] using hn
 
 /-- 614.6 on SBA deaths (R8: GO.dz deleted, the replacement is a row): a death the one step sends to exile,
 hand, library or the command zone (outcome code 10 + zone) goes there, finality counter or not -/
