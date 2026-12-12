@@ -152,7 +152,7 @@ theorem null_no_event (r : RRow) (s : Nat) (q : Prim) (h : nullP q = true) : pma
 it happens; otherwise n - x of it -/
 theorem shield_amount (g : Game) (k : Nat) (r : RRow) (s : Nat) (q : Prim) (h : r.act = 1) :
     (rowRep g k r).rewrite (.prim s q) = if q.amt ≤ r.x.toNat then none else some (.prim s (q.setAmt (q.amt - r.x.toNat))) := by
-  show rw r _ = _; unfold rw; rw [h]; rfl
+  show rwT r _ = _; rw [rwT_eq r (by rw [h]; decide)]; unfold rw; rw [h]; rfl
 
 /-- THEOREM (615.7): after the event the shield has x minus what it prevented left, and is gone at 0 -/
 theorem shield_left (tr : List (Nat × Nat × Nat)) (row : List Int) (i bef aft : Nat) (r : RRow)
@@ -174,17 +174,17 @@ theorem dest_change (g : Game) (k : Nat) (r : RRow) (i : Nat) (fr to : Zone) (m 
 /-- THEOREM (614.9): damage redirected to another object or player -/
 theorem redirect (g : Game) (k : Nat) (r : RRow) (s t n : Nat) (h : r.act = 3) :
     (rowRep g k r).rewrite (.prim s (.dmg t n)) = some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n else .dmg r.x.toNat n)) := by
-  show rw r _ = _; unfold rw; rw [h]; rfl
+  show rwT r _ = _; rw [rwT_eq r (by rw [h]; decide)]; unfold rw; rw [h]; rfl
 
 /-- THEOREM (614.1a / 614.16): an amount-modifying replacement (doubling, "that many plus one") on damage,
 counters, life, tokens -/
 theorem amount_mod (g : Game) (k : Nat) (r : RRow) (s : Nat) (q : Prim) (h : r.act = 4) :
     (rowRep g k r).rewrite (.prim s q) = (let m := (q.amt * r.x + r.y).toNat; if m = 0 then none else some (.prim s (q.setAmt m))) := by
-  show rw r _ = _; unfold rw; rw [h]; rfl
+  show rwT r _ = _; rw [rwT_eq r (by rw [h]; decide)]; unfold rw; rw [h]; rfl
 
 theorem tokens_mod (g : Game) (k : Nat) (r : RRow) (pl n : Nat) (h : r.act = 4) :
     (rowRep g k r).rewrite (.create pl n) = (let m := (n * r.x + r.y).toNat; if m = 0 then none else some (.create pl m)) := by
-  show rw r _ = _; unfold rw; rw [h]; rfl
+  show rwT r _ = _; rw [rwT_eq r (by rw [h]; decide)]; unfold rw; rw [h]; rfl
 
 /-- THEOREM (614.1c / 614.12): entering tapped, with +1/+1 counters, under a player's control (616.1b) -/
 theorem enters_mods (r : RRow) (i : Nat) (fr : Zone) (m : EntM) :

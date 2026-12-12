@@ -115,8 +115,8 @@ theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List N
 
 theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : RCtxOK n (skipX R s X) := by
   unfold skipX; split
-  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact ReplKeep.drawWith_all (EffI.seatOK n) _ hX (fun ap => ReplKeep.replT_seat n _ trivial)
+  · refine ⟨?_, hX.2⟩; intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact ⟨ReplKeep.drawWith_all (EffI.seatOK n) _ hX.1 (fun ap => ReplKeep.replT_seat n _ trivial), hX.2⟩
 
 theorem backE_seatOK {n : Nat} (pl : Nat) : ∀ (ms acc : List Nat), (Dig.backE pl ms acc).seatOK n
   | [], _ => trivial

@@ -6,12 +6,12 @@ namespace CR.CovW3_K01c
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- THEOREM (500.12, 500.11): passing from one step to the next logs no event of its own: a skipped
-step logs nothing; an entered step logs only its turn-based action's events (entW0) and then its
+step logs nothing; an entered step logs only a pending skip-then-act action (614.10b, thenW), its turn-based action (entW0) and then its
 begin event -/
 theorem between_steps (R : Rules) (X : RCtx) (a : Bool) (fs : FS) :
     (skipsAt R a fs = true → (advStepX R X a fs).ps.s.g.evs = fs.ps.s.g.evs) ∧
     (skipsAt R a fs = false → (advStepX R X a fs).ps.s.g.evs =
-      (entW0 R X (pnext R a fs) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g }).g.evs ++
+      (entW0 R X (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g })).g.evs ++
         [Event.begin (stepCode (pnext R a fs).step) (pnext R a fs).active]) := by
   refine ⟨fun h => by simp [advStepX, h, withXqT, ReplGame.skipWb], fun h => ?_⟩
   rw [(CovW3_K01b.advance_enters R X a fs h).1]
