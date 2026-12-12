@@ -164,7 +164,7 @@ theorem landC_pt (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.pt = 
 
 theorem fcstep_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.pt = s.cc.c.ps.s.pt :=
-  Lib.fcstep_rel (fun a b => b.pt = a.pt) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i
+  Lib.fcstep_rel (fun a b => b.pt = a.pt) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i (h93 := fun _ _ _ => rfl)
     (cmove_pt · X ctr cpy dest · legal) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (settleC_pt R)
     (fun X' fs => advStepX_pt R X' a fs) (landC_pt R) (fun mv _ _ => by cases mv <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl)
     (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ => rfl)

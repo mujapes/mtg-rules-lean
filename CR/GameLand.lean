@@ -18,8 +18,9 @@ structure LS where
 
 def toBf (g : Game) (o : GO) : Game :=
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .battlefield, p := entO g o .battlefield ({ o.p with id := g.fresh, ts := g.fresh }).reborn }],   -- 614.12 (R27)
+                   [{ o with zone := .battlefield, p := entCopy g o (entO g o .battlefield ({ o.p with id := g.fresh, ts := g.fresh }).reborn) }],   -- 614.12 (R27); R9 616.1c
            fresh := g.fresh + 1,
+           tback := entTb g o g.fresh,   -- R9 616.1d
            evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] }
 
 def mayLand (c : LS) (pl : Nat) (mainPhase : Bool) : Bool :=

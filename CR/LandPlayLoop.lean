@@ -54,7 +54,7 @@ theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : may
     (landC R s.cc.c s.pos.active i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
   refine ⟨by simp [fcstep, hd, h, hmv], ?_⟩
   obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
-  simp only [landC, hf, hl, ite_true]
+  simp only [landC, hf, hl, ite_true]; split <;> rfl
 
 /-- 305.4 helpers: the board operations behind EffI.putOnto leave the count alone -/
 theorem mvBf_tlands' (g : Game) (t : Nat) : (mvBf g t).tlands = g.tlands := by

@@ -374,9 +374,9 @@ theorem moveBf_back (g : Game) (t : Nat) (z : Zone) (hz0 : ¬(z = .stack ∨ z =
 /-- R29: back frame of the sacrifice-self cost -/
 theorem sacSelf_back (g : Game) (src : Nat) (b : Bool) : Keeps (sacSelf g src b) g := by
   intro x hx hz
-  rcases sacSelf_mem g src b x hx with hx | ⟨o, _, hx, _⟩
+  rcases sacSelf_mem g src b x hx with hx | ⟨o, zz, _, hx, _, hzz⟩
   · exact ⟨x, hx, rfl, hz⟩
-  · exact moveBf_back g src (finZ o) (by unfold finZ; split <;> simp) x hx hz
+  · exact moveBf_back g src zz (by rcases hzz with e | e <;> simp [e]) x hx hz
 
 theorem retBf_back (g : Game) (src : Nat) : Keeps (retBf g src) g := by
   intro x hx hz

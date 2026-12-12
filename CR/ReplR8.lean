@@ -368,15 +368,152 @@ open CR CR.Gm CR.GameValid CR.GameValidAll
 object on the battlefield that is tapped when the one step's rows make its move "enter tapped", and has
 the step's +1/+1 counters on top of what the entry record already held -/
 theorem land_enters_as_rows (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
-    (hl : R.isLand o.p.name = true) :
+    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id = .battlefield) :
     ∃ n ∈ (landC R c pl i).ps.s.g.objs, n.p.id = c.ps.s.g.fresh ∧ n.zone = .battlefield ∧
       ((landMods c.ps.s.g o.p.id).tap = true → n.p.tapped = true) ∧
       c.ps.s.g.entP1 { o with p := o.p.setF SB.Flag.sick } + (landMods c.ps.s.g o.p.id).p1 ≤ n.p.plus := by
-  simp only [landC, hf, hl, ite_true, toBf]
-  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, fun ht => ?_, ?_⟩
+  simp only [landC, hf, hl, ite_true, hd, ne_eq, not_true_eq_false, ite_false, toBf]
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by simp only [entCopy_id]; rw [GameValidStack.entO_id]; rfl, rfl, fun ht => ?_, ?_⟩
   ·
-    have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ { o with p := o.p.setF SB.Flag.sick } rfl ht; simp only [entO, ↓reduceIte, e, Bool.or_true]
+    have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ { o with p := o.p.setF SB.Flag.sick } rfl ht; simp only [entCopy_tapped, entO, ↓reduceIte, e, Bool.or_true]
   ·
-    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entO, ↓reduceIte, e]; omega
+    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entCopy_plus, entO, ↓reduceIte, e]; omega
+
+end CR.ReplR8
+
+/-! ## R9 item G: concede (104.3a) is not offered to the replacement step, by rule -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValidAll
+
+/-- THEOREM (104.3a "A player who concedes leaves the game immediately. That player loses the game.";
+rulings: Exquisite Archangel's / Lich's Mirror's replacement "does nothing if you concede"): conceding reads
+no replacement row at all: the whole extension store (ext 70 rows included) is irrelevant to it -/
+theorem concede_no_rows (g : Game) (pl : Nat) (e : Nat → List (List Int)) :
+    concedeG { g with ext := e } pl = { concedeG g pl with ext := e } := rfl
+
+/-- and the conceding player has lost -/
+theorem concede_lost (g : Game) (pl : Nat) (h : pl < g.pls.length) :
+    ((concedeG g pl).pls[pl]?.map (·.lost)) = some true := by
+  simp [concedeG, h]
+
+end CR.ReplR8
+
+/-! ## R9 item B on the stack path: 616.1c / 616.1d for a resolving permanent spell -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- THEOREM (616.1c, 707.2, on the loop's resolution step: leaveStack runs moveStackObj on the game the
+one step's outcome was recorded on, lsS = hookG): when the step's outcome for the spell's move says "enters
+as a copy of object cp - 1" and that object exists, the new permanent has that object's copiable values
+(layer-1 view, as CovW1_K11.cpH) worn over its own status (id, controller, tapped, counters, ...) -/
+theorem stack_enters_copy (G : Game) (t k : Nat) (o s : GO)
+    (hf : G.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
+    (hk : G.entCp o = k + 1) (hs : objById G k = some s) :
+    ∃ x ∈ (moveStackObj G t .battlefield).objs, x.zone = .battlefield ∧
+      x.p = wear (cvKey s (l1k G s)) (entS G o .battlefield (entO G o .battlefield
+        ({ o.p with id := G.fresh, attached := none, ctrl := entCtl G o .battlefield, ts := G.fresh }).reborn)) := by
+  unfold moveStackObj; rw [hf]
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
+  simp only [entCopyZ, ite_true, entCopy, hk, Nat.add_one_ne_zero, ite_false, Nat.add_sub_cancel, hs]
+
+/-- THEOREM (616.1d, 712.8): when the step's outcome says "enters back face up", the new permanent's id is
+recorded with its back face up (Game.tback) -/
+theorem stack_enters_back (g : Game) (t : Nat) (m : ReplOne.EntM) (o : GO)
+    (hf : (ReplStack.hookG g t m).objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
+    (hb : m.back = true) :
+    ((ReplStack.hookG g t m).fresh, 0) ∈ (moveStackObj (ReplStack.hookG g t m) t .battlefield).tback := by
+  have hid : o.p.id = t := by have := List.find?_some hf; simp at this; exact this.1
+  have e := ReplStack.hookG_entBk g t m o hid hb
+  simp [moveStackObj, hf, entTb, e]
+
+end CR.ReplR8
+
+/-! ## R9 item C: destinations of land play, casting and the exile-from-hand special action -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidAll
+
+/-- 614.6: a row sending the land played elsewhere (not the stack or outside the game) decides its zone -/
+theorem landDest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i .hand .battlefield = some z)
+    (hz : z ≠ .stack ∧ z ≠ .outside) : landDest g i = z := by
+  simp [landDest, h, hz.1, hz.2]
+
+/-- THEOREM (305.1 + 614.6, on the loop's land play): when the one step sends the land elsewhere, the card
+moves there from the hand (it is still a land played this turn) -/
+theorem land_elsewhere (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
+    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id ≠ .battlefield) :
+    (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with
+      tlands := c.ps.s.g.tlands + 1 } := by
+  simp only [landC, hf, hl, ite_true, ne_eq, hd, not_false_eq_true]
+
+/-- THEOREM (601.2a, OWN CALL): a cast whose move to the stack the one step sends elsewhere does not happen -/
+theorem cast_redirected (g : Game) (i : Nat) (fr z : Zone) (h : ReplGame.moveDest g i fr .stack = some z)
+    (hz : z ≠ .stack) : ReplGame.castOK g i fr = false := by
+  simp [ReplGame.castOK, h, hz]
+
+/-- THEOREM (614.6): the exile-from-hand special action's card goes where the one step sends it (not the
+battlefield, the stack or outside the game) -/
+theorem sa_dest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i .hand .exile = some z)
+    (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) : saDest g i = z := by
+  simp [saDest, h, hz.1, hz.2.1, hz.2.2]
+
+end CR.ReplR8
+
+/-! ## R9 item F: cost events (tap, sacrifice) offered to the one replacement step -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.ReplGame
+
+/-- THEOREM (614.1, 601.2h, HOLES R9): every accepted move of the loop (fcAct) pays its costs on the game
+with the cost record the one step decides on the game's rows (capply = costOut ∘ apply ∘ costIn) -/
+theorem cost_record_written (cc : GameValidStack.CC) : (costIn cc).c.ps.s.g.ext 93 = costRows cc.c.ps.s.g := by
+  simp [costIn]
+
+/-- a permanent on the battlefield whose tapping the one step replaces by nothing is recorded -/
+theorem cost_tap_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : o.zone = .battlefield)
+    (hn : replG g (.tap o.p.id true) = none) : [0, (o.p.id : Int)] ∈ costRows g := by
+  unfold costRows
+  refine List.mem_flatMap.mpr ⟨o, List.mem_filter.mpr ⟨ho, by simp [hb]⟩, ?_⟩
+  simp [hn]
+
+/-- THEOREM (614.6 on a tap cost): with the record, tapping it to pay the cost changes nothing -/
+theorem cost_tap_replaced (g : Game) (t : Nat) (h : g.costNoTap t = true) : setTap g t true = g := by
+  unfold setTap; split
+  · rfl
+  · simp [h]
+
+/-- a sacrifice cost replaced by nothing leaves the permanent where it is (the cost still counts as paid) -/
+theorem cost_sac_replaced (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o)
+    (h : g.costZ src (finZ o) = none) : sacSelf g src true = g := by
+  simp [sacSelf, hf, h]
+
+end CR.ReplR8
+
+/-! ## R9 item G: the inputs that change no zone / damage / counter / life / draw / tap / attach state -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- the replaceable state of a game: objects' (id, zone, tapped, damage, counters, plus, minus, attached,
+loyalty) and the players -/
+def evState (g : Game) := (g.objs.map (fun o => (o.p.id, o.zone, o.p.tapped, o.p.damage, o.p.ctrs, o.p.plus, o.p.minus, o.p.attached, o.p.loyalty)), g.pls)
+
+/-- THEOREM (509.1 block, 702.22c band, 310.12a protect: declarations, no event of 614): the move changes no
+game record at all -/
+theorem block_no_state (R ctr cpy dest tgt legal X dp B) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).c = s.c := rfl
+theorem band_no_state (R ctr cpy dest tgt legal X ap bs) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.band ap bs) s).c = s.c := rfl
+theorem protect_no_state (R ctr cpy dest tgt legal X who b pl) (s : CC) :
+    (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c = s.c := by
+  simp only [CMove.apply0]; split <;> rfl
+
+/-- THEOREM (603.3b ordering, 608.2d choices): ordering triggers changes no replaceable state -/
+theorem order_no_state (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat)) :
+    evState (setOrd g pl rk ch) = evState g := rfl
+
+/-- THEOREM (116.2b / 708.8 turning face up: no zone change, not an event of 614): only the timestamp of the
+permanent changes (613.7f) -/
+theorem up_no_state (g : Game) (i : Nat) : evState (upG g i) = evState g := by
+  simp only [evState, upG, stampG, List.map_map]
+  congr 1
+  apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
 
 end CR.ReplR8

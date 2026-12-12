@@ -25,7 +25,9 @@ theorem tap_event_iff (g : Game) (t : Nat) (on : Bool) :
   | some o =>
     by_cases h : o.p.tapped = on
     · exact Or.inl (by rw [tap_same g t on o hf h])
-    · exact Or.inr ⟨o, rfl, h, tap_event g t on o hf h⟩
+    · by_cases hc : (on && g.costNoTap t) = true
+      · exact Or.inl (by simp only [setTap, hf]; rw [if_pos (by simp_all)])
+      · exact Or.inr ⟨o, rfl, h, tap_event g t on o hf h (by simpa using hc)⟩
 
 /-- 603.2e: an already-tapped permanent tapped again triggers no "becomes tapped" -/
 theorem no_retrigger (g : Game) (t : Nat) (on : Bool) (o : GO) (hf : findBf g t = some o)

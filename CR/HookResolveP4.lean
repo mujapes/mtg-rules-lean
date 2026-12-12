@@ -26,11 +26,11 @@ after fcAct, given trigC (hT) and the check move (hC) keep it -/
 theorem fcAct_tail_key (R : Rules) (ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k)
     (hT : ∀ pre (c : CC), KeyK k c.c.ps.s (trigC R.abil R.tmore R.tonce pre c).c.ps.s)
     (hC : ∀ c : CC, KeyK k c.c.ps.s ((CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s)
-    (hk : ∃ o ∈ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs, keyOf o = k) :
+    (hk : ∃ o ∈ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.objs, keyOf o = k) :
     ∃ o ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g.objs, keyOf o = k := by
   have hr : ∀ pre c : CC, KeyK k c.c.ps.s (fcRound R ctr cpy dest tgt legal X ap pre c).c.ps.s :=
     fun pre c h => hC _ (hT _ c h)
-  let c0 := m.apply R ctr cpy dest tgt legal X cc
+  let c0 := capply R ctr cpy dest tgt legal X m cc
   let c1 := annW tgt legal (tchPrune R.trinst (withEvs c0 (tgtEvs tgt m cc c0)))
   have h0 : ∃ o ∈ c1.c.ps.s.g.objs, keyOf o = k := by
     rw [show c1.c.ps.s.g.objs = c0.c.ps.s.g.objs from annW_objs _ _ _ _ _]; exact hk

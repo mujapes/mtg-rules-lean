@@ -82,9 +82,7 @@ theorem activateMana_wd (mab paying) (c : CS) (pl src k : Nat) :
   rfl
 
 theorem landC_wd (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.wd = c.ps.s.wd := by
-  unfold landC; split
-  · rfl
-  · split <;> rfl
+  rcases landC_cases R c pl i with h | ⟨g', h⟩ <;> rw [h]
 
 theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).wd = s.wd := by
   unfold copyWG; split <;> rfl
@@ -220,7 +218,7 @@ theorem settleC_wd (R : Rules) (c : CS) : (settleC R c).ps.s.wd = c.ps.s.wd := b
 
 theorem fcstep_wd (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.wd = s.cc.c.ps.s.wd :=
-  Lib.fcstep_rel (fun a b => b.wd = a.wd) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i
+  Lib.fcstep_rel (fun a b => b.wd = a.wd) (fun _ => rfl) (fun h2 h1 => h2.trans h1) R X ctr cpy dest tgt legal a s i (h93 := fun _ _ _ => rfl)
     (cmove_wd · X ctr cpy dest · legal) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ _ => rfl) (settleC_wd R)
     (fun X' fs => advStepX_wd R X' a fs) (landC_wd R) (fun mv _ _ => by cases mv <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl)
     (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> rfl) (fun _ _ _ _ _ _ => rfl) (fun _ _ => rfl)

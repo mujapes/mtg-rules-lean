@@ -68,13 +68,13 @@ theorem purgeFC_keep (R : Rules) (s : FC) (a : Nat) (h : a ∈ s.cc.atk)
 /-- the move inside fcAct, then its trigger round and one announce round (117.5) -/
 -- SUSPECT (R76, ∀-state hb1/hb2, unsat not proved): superseded by HookResolveP13.fcAct_atkR
 theorem fcAct_keep (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (a : Nat)
-    (h : a ∈ (m.apply R ctr cpy dest tgt legal X cc).atk)
+    (h : a ∈ (capply R ctr cpy dest tgt legal X m cc).atk)
     (hb1 : ∀ c : CC, a ∈ c.atk → onBfId (fcRound R ctr cpy dest tgt legal X ap cc c).c.ps.s.g a = true)
     (hb2 : ∀ c : CC, a ∈ c.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap c).c.ps.s.g a = true) :
     a ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).atk := by
   unfold fcAct
-  have h1 : a ∈ (annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc)
-      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))).atk := by
+  have h1 : a ∈ (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
+      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))).atk := by
     simpa [annW, withEvs, tchPrune] using h
   have h2 := fcRound_keep _ _ _ _ _ _ _ _ _ _ a h1 (hb1 _ h1)
   exact fcAgain_keep _ _ _ _ _ _ _ _ _ a h2 (hb2 _ h2)
@@ -105,7 +105,7 @@ theorem lstep_atk_keep (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hM : F ∈ ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hM : F ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).atk)
     (hb1 : ∀ c : CC, F ∈ c.atk → onBfId (fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true)
@@ -154,10 +154,10 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
       let P := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
       ∀ cc : CC, KeyK q cc.c.ps.s (fcAgain (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active cc).c.ps.s)
     (F : Nat) (hF : F = (sxoRun (effCC tbl x { (preAct s (actTg (tgtC s tgt) none) .pass).cc.c.ps.s with stack := rest })).g.fresh)
-    (hjd : (F, k, n) ∈ ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hjd : (F, k, n) ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g.joinAtk.drop (preAct s (actTg (tgtC s tgt) none) .pass).cc.joined)
-    (hjo : joinOK ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
-      (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hjo : joinOK (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
+      (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.active (F, k, n) = true)
     (hb1 : ∀ c : CC, F ∈ c.atk → onBfId (fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true)

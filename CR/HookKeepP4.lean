@@ -49,10 +49,11 @@ theorem loyG_xe (g : Game) (src : Nat) (l : Option Int) : XE g (loyG g src l) :=
 theorem sacSelf_xe (g : Game) (src : Nat) (b : Bool) : XE g (sacSelf g src b) := by
   cases b
   · exact XE.refl _
-  · show XE g (match findBf g src with | none => g | some o => dropCeased (moveBf g src (finZ o)))
-    cases findBf g src
+  · simp only [sacSelf]; split
     · exact XE.refl _
-    · exact (moveBf_xe _ _ _).trans ⟨rfl, rfl, rfl⟩
+    · split
+      · exact XE.refl _
+      · exact (moveBf_xe _ _ _).trans ⟨rfl, rfl, rfl⟩
 
 theorem sacAll_xe (g : Game) (l : List Nat) : XE g (sacAll g l) :=
   foldl_xe _ (fun g i => sacSelf_xe g i true) _ _

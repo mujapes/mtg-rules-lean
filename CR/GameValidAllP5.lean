@@ -87,7 +87,7 @@ theorem fcAct_prio (R ctr cpy dest tgt legal X ap m) (cc : CC) (h : PrioOK R.tab
   have ha : ∀ c : CC, PrioOK R.table.n c.c → PrioOK R.table.n (annW tgt legal (tchPrune R.trinst c)).c := fun _ h => h
   unfold fcAct
   exact fcAgain_prio R ctr cpy dest tgt legal X ap _ (fcRound_prio R ctr cpy dest tgt legal X ap cc _
-    (ha _ (hw _ _ (cmove_prio R ctr cpy dest tgt legal X m cc h))))
+    (ha _ (hw _ _ (show PrioOK R.table.n (capply R ctr cpy dest tgt legal X m cc).c from by unfold capply; split; exact cmove_prio R ctr cpy dest tgt legal X m (costIn cc) h; exact cmove_prio R ctr cpy dest tgt legal X m cc h))))
 
 /-- Any transitive relation on window states that every move, trigger collection, event
 append and target announcement keeps is kept by a whole accepted input. Shared by the
@@ -98,15 +98,21 @@ theorem fcAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c 
     (hm : ∀ (m : CMove) (cc : CC), Rel cc.c.ps.s (m.apply R ctr cpy dest tgt legal X cc).c.ps.s)
     (ht : ∀ (pre : Game) (cc : CC), Rel cc.c.ps.s (trigC R.abil R.tmore R.tonce pre cc).c.ps.s)
     (hw : ∀ (cc : CC) es, Rel cc.c.ps.s (withEvs cc es).c.ps.s)
-    (ha : ∀ cc : CC, Rel cc.c.ps.s (annW tgt legal (tchPrune R.trinst cc)).c.ps.s) :
+    (ha : ∀ cc : CC, Rel cc.c.ps.s (annW tgt legal (tchPrune R.trinst cc)).c.ps.s)
+    (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel cc.c.ps.s (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s := by
   have hr : ∀ pre cc : CC, Rel cc.c.ps.s (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s :=
     fun pre cc => trans (hm _ _) (ht pre.c.ps.s.g cc)
   have hg : ∀ c : CC, Rel c.c.ps.s (fcAgain R ctr cpy dest tgt legal X ap c).c.ps.s :=
     fun c => trans (hr c _) (ha c)
-  have h1 : ∀ c : CC, Rel c.c.ps.s (annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X c)
-      (tgtEvs tgt m c (m.apply R ctr cpy dest tgt legal X c))))).c.ps.s :=
-    fun c => trans (ha _) (trans (hw _ _) (hm m c))
+  have hc : ∀ c : CC, Rel c.c.ps.s (capply R ctr cpy dest tgt legal X m c).c.ps.s := fun c => by
+    unfold capply; split
+    · exact
+        trans (h93 _ _ (fun k hk => by simp [hk])) (trans (hm m (costIn c)) (h93 _ _ (fun k hk => by simp [hk])))
+    · exact hm m c
+  have h1 : ∀ c : CC, Rel c.c.ps.s (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m c)
+      (tgtEvs tgt m c (capply R ctr cpy dest tgt legal X m c))))).c.ps.s :=
+    fun c => trans (ha _) (trans (hw _ _) (hc c))
   unfold fcAct
   exact trans (hg _) (trans (hr _ _) (h1 cc))
 

@@ -84,7 +84,7 @@ theorem effOf_fr (tbl : (Nat × Nat) → EffI) (hT : ∀ y, NG P (tbl y)) (x) (s
 theorem effC_fr (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_fr _ hT x s
-  · refine FR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_fr _ hT x s); fr_rfl
+  · refine FR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_fr _ hT x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_fr _ _ _)
 
 theorem effCC_fr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) :
     FR P s (effCC tbl x s) := by

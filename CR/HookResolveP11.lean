@@ -36,7 +36,7 @@ theorem lstep_pass_onBf (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : F
     (I : WG → Prop) (hI : ∀ t, I t) (hpres : ∀ t, I t → I (wstepL (rulesC s R).abil t))
     (hpresR : ∀ t, I t → I (wstepL R.abil t))
     (hsafe : ∀ t, I t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hk : ∃ o ∈ ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hk : ∃ o ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
                  (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g.objs, keyOf o = k)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)

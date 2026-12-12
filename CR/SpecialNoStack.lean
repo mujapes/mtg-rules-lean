@@ -39,7 +39,7 @@ theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm :
   refine ⟨(landC R s.cc.c s.pos.active i).ps.s, ?_, ?_⟩
   · unfold landC; split
     · rfl
-    · split <;> rfl
+    · split <;> (try split) <;> rfl
   · simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm, hmv, Bool.and_self, ite_true]; rfl
 
 /-- THEOREM (116.3): after playing a land the same player has priority -/
@@ -50,7 +50,7 @@ theorem land_keeps_priority (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false)
   · show (landC R s.cc.c s.pos.active i).ps.holder = _
     unfold landC; split
     · rfl
-    · split <;> rfl
+    · split <;> (try split) <;> rfl
   · rfl
 
 end CR.SpecialNoStack

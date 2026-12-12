@@ -82,13 +82,13 @@ theorem annLoop_atkR (R ctr cpy dest tgt legal X ap) (c0 : CC) (k : Nat × Zone 
 c0 is the state fcAct's first round starts from (the move's result after annW/tchPrune/withEvs). -/
 theorem fcAct_atkR (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield) :
-    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc)
-      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
+      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
       ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
-    AtkK k (m.apply R ctr cpy dest tgt legal X cc) →
+    AtkK k (capply R ctr cpy dest tgt legal X m cc) →
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr h
   unfold fcAct

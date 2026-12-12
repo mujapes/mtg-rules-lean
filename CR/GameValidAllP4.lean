@@ -693,7 +693,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
-            ReplGame.moveOK s.cc.c.ps.s.g o.p.id o.zone .stack &&   -- R8 601.2a: the move to the stack through the one step
+            ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
             castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
           let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
@@ -738,8 +738,12 @@ def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.c
 /-- one accepted combat/board move keeps FCOK (shared by every move branch of fcstep) -/
 theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R' : Rules) tg' (m : CMove) :
     FCOK { s1 with cc := fcAct R' ctr cpy dest tg' legal X ap m s1.cc } :=
-  have r := cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
-  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (m.apply R' ctr cpy dest tg' legal X s1.cc)) r.1 r.2
+
+  have r : Inv (capply R' ctr cpy dest tg' legal X m s1.cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m s1.cc).c.ps.s := by
+    unfold capply; split
+    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn s1.cc) h1.1 h1.2.1
+    · exact cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
+  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (capply R' ctr cpy dest tg' legal X m s1.cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap s1.cc _ ra.1 ra.2
@@ -752,8 +756,12 @@ theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R
 marked face down, fdIn) -/
 theorem fcAct_ok2 (ctr cpy dest legal X) (ap : Nat) (R' : Rules) tg' (m : CMove) (cc : CC) (s2 : FC)
     (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) : FCOK s2 :=
-  have r := cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
-  have rw := withEvs_ok _ (tgtEvs tg' m cc (m.apply R' ctr cpy dest tg' legal X cc)) r.1 r.2
+
+  have r : Inv (capply R' ctr cpy dest tg' legal X m cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m cc).c.ps.s := by
+    unfold capply; split
+    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn cc) hi h6
+    · exact cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
+  have rw := withEvs_ok _ (tgtEvs tg' m cc (capply R' ctr cpy dest tg' legal X m cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap cc _ ra.1 ra.2

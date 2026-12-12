@@ -57,8 +57,8 @@ theorem counter_no_refund (c : CS) (t : Nat) : (counterCS c t).pools = c.pools �
 theorem moveStack_obj (g : Game) (t : Nat) (z : Zone) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     { o with zone := z, token := o.token || (o.copy && z == .battlefield),
-             p := entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs := by   -- W1c: entry controller (616.1b)
-  simp [moveStackObj, hf]
+             p := entCopyZ g o z (entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)) } ∈ (moveStackObj g t z).objs := by   -- W1c: entry controller (616.1b)
+  unfold moveStackObj; rw [hf]; exact List.mem_append_right _ (List.mem_singleton_self _)
 
 /-- 608.3f: a copy of a permanent spell that resolves becomes a token -/
 theorem copy_becomes_token (g : Game) (t : Nat) (o : GO)

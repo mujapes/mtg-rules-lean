@@ -44,14 +44,14 @@ theorem sacOOK_count (a : Ab) (g : Game) (pl src : Nat) (cs : List Nat) (n : Nat
   exact h.1.1.1
 
 /-- THEOREM (701.21a, 400.7): after the cost is paid, the old object of a sacrificed permanent is not on the battlefield -/
-theorem sacSelf_gone (g : Game) (i : Nat) (o : GO) (ho : findBf g i = some o) (hv : Valid12 g) :
+theorem sacSelf_gone (g : Game) (i : Nat) (o : GO) (ho : findBf g i = some o) (hv : Valid12 g) (h93 : g.ext 93 = []) :
     findBf (sacSelf g i true) i = none := by
   have hm := List.mem_of_find?_eq_some ho
   have hp := List.find?_some ho
   simp only [Bool.and_eq_true, beq_iff_eq] at hp
   have hlt := hv.1 o hm
   have hfr : g.fresh ≠ i := by omega
-  simp only [sacSelf, ho]
+  simp only [sacSelf, ho, Game.costZ_nil _ _ _ h93]
   apply List.find?_eq_none.mpr
   intro x hx
   have hx' : x ∈ (moveBf g i (finZ o)).objs := (List.mem_filter.mp hx).1

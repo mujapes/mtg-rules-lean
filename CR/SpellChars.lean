@@ -67,7 +67,7 @@ theorem fold_rekey (t n : Nat) (o o' : GO) (ho : o.p.id = t) (ho' : o'.p.id = n)
 
 /-- the permanent a resolving permanent spell becomes -/
 def entered (g : Game) (o : GO) : GO :=
-  { o with zone := .battlefield, token := o.token || o.copy, p := entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn) }   -- 614.12 (R27), R54 hook; W1c: entry controller (616.1b)
+  { o with zone := .battlefield, token := o.token || o.copy, p := entCopyZ g o .battlefield (entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn)) }   -- 614.12 (R27), R54 hook; W1c: entry controller (616.1b)
 
 /-- the moved spell: the new object is in the game and the type-changing effects now name it -/
 theorem move_bf (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
@@ -87,13 +87,13 @@ theorem effects_follow (base) (g : Game) (t : Nat) (o : GO)
     have := List.find?_some hf; simp at this; exact this.1
   rw [tyG_old_plain base _ _ hR' hl', tyG_old_plain base g o hR hl]; unfold tyOld; rw [hX, hX', hA, hA', List.nil_append, List.nil_append, (move_bf g t o hf).2.1]
   unfold tyD; rw [hs]
-  exact fold_rekey t g.fresh o (entered g o) ho rfl g.teffs _ hfr
+  exact fold_rekey t g.fresh o (entered g o) ho (by simp [entered, entS_id, entO_id]) g.teffs _ hfr
 
 /-- the printed-types side condition holds for any spell that is neither crewed (only permanents are)
 nor reconfigure-attached: reborn keeps the name and token types -/
-theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eotCre = false) (ha : o.p.attached = none) :
+theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eotCre = false) (ha : o.p.attached = none) (hcp : g.entCp o = 0) :
     start base (entered g o) = start base o := by
-  simp [start, entered, entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, ha, hc, Nat.testBit_or]
+  simp [entCopyZ_none _ _ _ _ hcp, start, entered, entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF, ha, hc, Nat.testBit_or]
   intro h; simp [SB.Flag.sick, SB.Flag.eotCre] at h; exact absurd h (by decide)
 
 /-- 400.7 kept: to any other zone (countered, or an instant/sorcery resolving) the effects stay on the

@@ -27,7 +27,7 @@ theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t 
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧
-      x.p = newP g o ∧ impPaid (moveStackObj g t .battlefield) x = true := by
+      x.p = entCopyZ g o .battlefield (newP g o) ∧ impPaid (moveStackObj g t .battlefield) x = true := by
   obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
   have hid : x.p.id = g.fresh := by rw [hxp]; simp [newP, entO_id]
   refine ⟨x, hx, hz, hid, hxp, ?_⟩
@@ -37,7 +37,7 @@ theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)
 /-- THEOREM: ... and so, with a time counter and no other type effect on it, not a creature (printed types kept) -/
 theorem imp_paid_noncreature (base) (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) (hR : rowsT (moveStackObj g t .battlefield) = []) :
-    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
+    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) ∧
       ∀ y : GO, y.p.id = x.p.id → 0 < timeN y →
         (∀ e ∈ apTE (moveStackObj g t .battlefield) ++ (moveStackObj g t .battlefield).teffs, e.1 ≠ y.p.id) →
         l1Hit (moveStackObj g t .battlefield) y.p.id = false →

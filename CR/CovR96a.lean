@@ -150,20 +150,20 @@ theorem off_stack_normal (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.Perm)
     { o with zone := z, token := o.token || (o.copy && z == .battlefield),
              p := wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) } ∈ (moveStackObj g t z).objs := by
   have h := CR.CounterLoop.moveStack_obj g t z o hf
-  have e : entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) =
+  have e : entCopyZ g o z (entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)) =
       wear n (({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) := by
-    simp [entS, entO, hz, nrmP, hn]
+    simp [entCopyZ_off _ _ _ _ hz, entS, entO, hz, nrmP, hn]
   rw [e] at h; exact h
 
 /-- THEOREM (712.6e / 719.3b for the permanent, general form): a permanent spell that resolves
 keeps the set of characteristics it had on the stack: the permanent has the same name. -/
 theorem onto_bf_keeps (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hcp : g.entCp o = 0) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g.fresh ∧ x.p.name = o.p.name ∧
       x.nrm = o.nrm ∧ x.alt = o.alt ∧ x.lay = o.lay := by
   refine ⟨_, CR.CounterLoop.moveStack_obj g t .battlefield o hf, rfl, ?_, ?_, rfl, rfl, rfl⟩
-  · simp [entS, entO]
-  · simp [entS, entO]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO]
 
 /-- THEOREM (716.2b / 719.2a / 721.2b / 723.2b, general form): the existence and values of the
 alternative sets are copied: the copy the loop makes of a spell has the same sets printed, the

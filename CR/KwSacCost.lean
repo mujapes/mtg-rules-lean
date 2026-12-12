@@ -29,7 +29,7 @@ theorem findBf_none_of (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id = t �
   intro hi; simp [h x hx hi]
 
 /-- THEOREM (701.21a): after paying the sacrifice cost the source is not on the battlefield -/
-theorem sac_gone (g : Game) (src : Nat) : findBf (sacSelf g src true) src = none := by
+theorem sac_gone (g : Game) (src : Nat) (h93 : g.ext 93 = []) : findBf (sacSelf g src true) src = none := by
   apply findBf_none_of
   intro x hx hi
   simp only [sacSelf] at hx
@@ -37,6 +37,7 @@ theorem sac_gone (g : Game) (src : Nat) : findBf (sacSelf g src true) src = none
   · rename_i hf; unfold findBf at hf; rw [List.find?_eq_none] at hf
     have := hf x hx; simp only [hi, beq_self_eq_true, Bool.true_and] at this; simpa using this
   · rename_i o hf
+    simp only [Game.costZ_nil _ _ _ h93] at hx
     simp only [dropCeased, List.mem_filter] at hx
     have hx := hx.1
     unfold moveBf at hx; rw [hf] at hx
@@ -46,22 +47,22 @@ theorem sac_gone (g : Game) (src : Nat) : findBf (sacSelf g src true) src = none
     · simp only [onBf]; unfold finZ; split <;> simp
 
 /-- THEOREM (400.7, 603.6c): the move is logged as one zone event from the battlefield -/
-theorem sac_event (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) :
+theorem sac_event (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (h93 : g.ext 93 = []) :
     (sacSelf g src true).evs = g.evs ++ [.zone src g.fresh .battlefield (finZ o)] := by
-  simp [sacSelf, hf, dropCeased, moveBf]
+  simp [sacSelf, hf, Game.costZ_nil _ _ _ h93, dropCeased, moveBf]
 
 /-- THEOREM (400.7): a nontoken source is in the graveyard (or exile) as the new object -/
-theorem sac_nontoken_card (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (ht : o.token = false) :
+theorem sac_nontoken_card (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (ht : o.token = false) (h93 : g.ext 93 = []) :
     ∃ x ∈ (sacSelf g src true).objs, x.p.id = g.fresh ∧ x.zone = finZ o := by
   refine ⟨{ o with zone := finZ o, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o (finZ o), ts := g.fresh }).reborn }, ?_, by simp, rfl⟩
-  simp [sacSelf, hf, dropCeased, moveBf, ceasedTok, ht]
+  simp [sacSelf, hf, Game.costZ_nil _ _ _ h93, dropCeased, moveBf, ceasedTok, ht]
 
 /-- THEOREM (704.5d, OWN CALL R29-1): a token source ceases to exist -/
 theorem sac_token_gone (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o) (ht : o.token = true)
-    (h1 : ∀ x ∈ g.objs, x.p.id < g.fresh) :
+    (h1 : ∀ x ∈ g.objs, x.p.id < g.fresh) (h93 : g.ext 93 = []) :
     ∀ x ∈ (sacSelf g src true).objs, x.p.id ≠ g.fresh := by
   intro x hx he
-  simp only [sacSelf, hf, dropCeased, List.mem_filter] at hx
+  simp only [sacSelf, hf, Game.costZ_nil _ _ _ h93, dropCeased, List.mem_filter] at hx
   obtain ⟨hx, hc⟩ := hx
   unfold moveBf at hx; rw [hf] at hx
   simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx

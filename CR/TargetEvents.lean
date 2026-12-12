@@ -256,21 +256,21 @@ theorem wardCosts_phpost (g : Game) (n0 : Nat) (o : GO) :
 
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
-    (hs : (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
-    (hev : cc.c.ps.s.g.evs.length ≤ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.evs.length)
-    (ht : Tgt.obj o.p.id ∈ (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).2)
-    (ho : o ∈ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
+    (hs : (capply R ctr cpy dest tgt legal X m cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
+    (hev : cc.c.ps.s.g.evs.length ≤ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.evs.length)
+    (ht : Tgt.obj o.p.id ∈ (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).2)
+    (ho : o ∈ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.objs) (hb : onBf o = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts (GameValidAll.phEnd (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g) o)
-    (hwl : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
-    (hwi : ∀ g e, (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
-    (o.p.id, wardKey (ecode (x.1, (putTs tgt (m.apply R ctr cpy dest tgt legal X cc) x).1)) k) ∈
+    (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g) o)
+    (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
+    (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
+    (o.p.id, wardKey (ecode (x.1, (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).1)) k) ∈
       (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.stack := by
   unfold fcAct
   refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound
   rw [check_stack]
-  generalize m.apply R ctr cpy dest tgt legal X cc = c1 at *
+  generalize capply R ctr cpy dest tgt legal X m cc = c1 at *
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ (fun g => hwl g _)
   have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
@@ -310,7 +310,9 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
 theorem sacSelf_evs (g : Game) (i : Nat) : g.evs.length ≤ (sacSelf g i true).evs.length := by
   simp only [sacSelf]; split
   · exact Nat.le_refl _
-  · simp only [dropCeased, moveBf]; split <;> simp
+  · split
+    · exact Nat.le_refl _
+    · simp only [dropCeased, moveBf]; split <;> simp
 
 theorem sacAll_evs : ∀ (l : List Nat) (g : Game), g.evs.length ≤ (sacAll g l).evs.length
   | [], _ => Nat.le_refl _
@@ -329,19 +331,20 @@ theorem cast_evs (cost sorc mn) (c : CS) (pl i : Nat) :
         · exact Nat.le_refl _
         · simp [toStack]
 
+set_option maxHeartbeats 800000 in
 /-- THEOREM (702.21a in the loop): a spell cast targeting a permanent with ward k controlled by an
 opponent of the caster puts that ward trigger on the stack at the cast's trigger window -/
 theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
-    (hs : ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
+    (hs : (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
     (hsp : isSpell x = true) (ht : Tgt.obj o.p.id ∈ tgt x)
-    (ho : o ∈ ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs) (hb : onBf o = true)
+    (ho : o ∈ (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g.objs) (hb : onBf o = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
-    (hk : k ∈ wardCosts (GameValidAll.phEnd ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.g) o)
-    (hwl : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
-    (hwi : ∀ g e, ((CMove.t (.base (.cast pl i))).apply R ctr cpy dest tgt legal X cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
+    (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g) o)
+    (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
+    (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
   by
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R cc.c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl cc.c _ (cast_evs _ _ _ cc.c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ cc.c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))) (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R (costIn cc).c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl (costIn cc).c _ (cast_evs _ _ _ (costIn cc).c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ (costIn cc).c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))) (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents

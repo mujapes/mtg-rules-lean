@@ -118,7 +118,7 @@ creation event, so nothing that looks for a token being created (603.2 on Event.
 Hypothesis on the state only: no object has the next id. -/
 theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) :
+    (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) (hcp : (copyWG s t c).g.entCp (copyObj s c o) = 0) :
     (∃ x ∈ (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).objs,
       x.token = true ∧ x.zone = .battlefield ∧ x.p.id = s.g.fresh + 1 ∧
       x.p.name = o.p.name ∧ x.p.power = o.p.power ∧ x.p.tough = o.p.tough ∧ x.p.ctype = o.p.ctype ∧
@@ -132,13 +132,13 @@ theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     rw [copyWG_eq s t c o hf]; simp [List.find?_append, hn, copyObj, hz.2]
   refine ⟨⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl⟩, ?_⟩
   · simp [copyObj]
-  · rw [copyWG_eq s t c o hf]; simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
-  · simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; rw [copyWG_eq s t c o hf]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · rw [copyWG_eq s t c o hf] at h2 ⊢; simp [moveStackObj, h2]
 
 /-- THEOREM (707.10g): a copy of a spell of a card printed with alternative sets (a double-faced
@@ -148,7 +148,7 @@ sets and the layout, with the name of the set that was in use on the stack. Hypo
 only: no object has the next id. -/
 theorem faced_spell_copy (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) :
+    (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) (hcp : (copyWG s t c).g.entCp (copyObj s c o) = 0) :
     (∃ y ∈ (copyWG s t c).g.objs, y.p.id = s.g.fresh ∧ y.zone = .stack ∧ y.copy = true ∧
       y.nrm = o.nrm ∧ y.alt = o.alt ∧ y.lay = o.lay ∧ y.altUp = o.altUp) ∧
     (∃ x ∈ (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).objs,
@@ -161,6 +161,6 @@ theorem faced_spell_copy (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   refine ⟨⟨copyObj s c o, List.mem_of_find?_eq_some h2, rfl, hz.2, rfl, rfl, rfl, rfl, rfl⟩,
     ⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, rfl, rfl, rfl, ?_⟩⟩
   · simp [copyObj]
-  · simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
 
 end CR.CovR96c

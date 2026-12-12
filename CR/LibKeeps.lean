@@ -69,7 +69,14 @@ theorem activateMana_keeps (mab paying) (c : CS) (pl src k : Nat) :
 theorem landC_keeps (R : Rules) (c : CS) (pl i : Nat) : Keeps c.ps.s (landC R c pl i).ps.s := by
   unfold landC; split
   · keeps_rfl
-  · split <;> keeps_rfl
+  · rename_i o ho
+    by_cases h1 : R.isLand o.p.name = true
+    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+      · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; keeps_rfl
+      · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]
+        keeps_g (moveFirst_gkeeps _ _ _)
+    · simp only [h1, Bool.false_eq_true, ite_false]; keeps_rfl
 
 theorem copyWG_keeps (s : WG) (t : Nat) (c : Option Nat) : Keeps s (copyWG s t c) := by
   unfold copyWG; split <;> keeps_rfl

@@ -2220,6 +2220,84 @@ def Game.view (g : Game) : GV :=
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i
 
+/-- R9 (616.1c): the entry record says o enters as a copy of object (value - 1) (row slot 3; 0 = not) -/
+def Game.entCp (g : Game) (o : GO) : Nat :=
+  match (g.ext 91).find? (fun r => r.head? == some ((o.p.id : Nat) : Int) && r.getD 3 0 != 0) with
+  | some r => (r.getD 3 0).toNat
+  | none => 0
+
+/-- R9 (616.1d): the entry record says o enters with its back face up (row slot 4) -/
+def Game.entBk (g : Game) (o : GO) : Bool :=
+  (g.ext 91).any (fun r => r.head? == some ((o.p.id : Nat) : Int) && r.getD 4 0 != 0)
+
+/-- R9 (616.1c / 707.2): the entering permanent's values as a copy of the recorded object (all its copiable
+values through layer 1, as CovW1_K11.cpH); no record or no such object: unchanged -/
+def entCopy (g : Game) (o : GO) (p : Perm) : Perm :=
+  if g.entCp o = 0 then p else
+  match objById g (g.entCp o - 1) with
+  | some s => wear (cvKey s (l1k g s)) p
+  | none => p
+
+@[simp] theorem entCopy_id (g : Game) (o : GO) (p : Perm) : (entCopy g o p).id = p.id := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_ctrl (g : Game) (o : GO) (p : Perm) : (entCopy g o p).ctrl = p.ctrl := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_attached (g : Game) (o : GO) (p : Perm) : (entCopy g o p).attached = p.attached := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_tapped (g : Game) (o : GO) (p : Perm) : (entCopy g o p).tapped = p.tapped := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_plus (g : Game) (o : GO) (p : Perm) : (entCopy g o p).plus = p.plus := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_ctrs (g : Game) (o : GO) (p : Perm) : (entCopy g o p).ctrs = p.ctrs := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopy_lore (g : Game) (o : GO) (p : Perm) : (entCopy g o p).lore = p.lore := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+/-- no copy record: nothing changes -/
+theorem entCopy_none (g : Game) (o : GO) (p : Perm) (h : g.entCp o = 0) : entCopy g o p = p := by
+  simp [entCopy, h]
+
+/-- R9: the copy record applies only to a move onto the battlefield (616.1c is about entering) -/
+def entCopyZ (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm := if z = .battlefield then entCopy g o p else p
+@[simp] theorem entCopyZ_id (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).id = p.id := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_ctrl (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).ctrl = p.ctrl := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_attached (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).attached = p.attached := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_tapped (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).tapped = p.tapped := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_plus (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).plus = p.plus := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_ctrs (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).ctrs = p.ctrs := by
+  unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_off (g : Game) (o : GO) (z : Zone) (p : Perm) (hz : z ≠ .battlefield) : entCopyZ g o z p = p := by
+  simp [entCopyZ, hz]
+@[simp] theorem entCopy_ts (g : Game) (o : GO) (p : Perm) : (entCopy g o p).ts = p.ts := by
+  unfold entCopy; split
+  · rfl
+  · split <;> simp [wear]
+@[simp] theorem entCopyZ_ts (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).ts = p.ts := by
+  unfold entCopyZ; split <;> simp
+theorem entCopyZ_none (g : Game) (o : GO) (z : Zone) (p : Perm) (h : g.entCp o = 0) : entCopyZ g o z p = p := by
+  unfold entCopyZ; split <;> simp [entCopy_none _ _ _ h]
+
+/-- R9 (616.1d / 712.8): the back-face record for the new object n -/
+def entTb (g : Game) (o : GO) (n : Nat) : List (Nat × Nat) := if g.entBk o then (n, 0) :: g.tback else g.tback
+
 /-- 702.16d: damage from source id src to object id t is prevented by protection -/
 def protDmg (g : Game) (src t : Nat) : Bool :=
   match objById g t, objById g src with
@@ -2489,6 +2567,39 @@ def zc : Zone → Nat
 def zd : Nat → Zone
   | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile
   | 6 => .command | 7 => .outside | _ => .phased
+
+end CR.ReplGame
+namespace CR.Gm
+/-- R9 (item F, 614.1 / 601.2h / 118, HOLES R9): the COST RECORD (ext 93), written by the loop around the
+payment of a cost only (GameValidAllP2.costIn / costOut, from the one replacement step on the game's rows):
+rows [0, id] = tapping permanent id is replaced by nothing; [1, id, zone code] = the cost move of id
+(sacrifice) goes to that zone instead; [2, id] = that move is replaced by nothing. The cost still counts as
+paid (rulings: replaced cost events, HOLES R9). No row: as written. -/
+def costTag : Nat := 93
+def Game.costNoTap (g : Game) (t : Nat) : Bool := (g.ext 93).contains [0, (t : Int)]
+def Game.costZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
+  if (g.ext 93).contains [2, (t : Int)] then none else
+  match (g.ext 93).find? (fun r => r.take 2 == [1, (t : Int)]) with
+  | some r => let z' := ReplGame.zd (r.getD 2 0).toNat
+    if z' = .graveyard ∨ z' = .exile then some z' else some z   -- R9 OWN CALL: only a graveyard / exile rewrite of a sacrifice cost is applied (the cost's card stays a dying permanent)
+  | none => some z
+
+/-- no cost record: every cost move goes as written -/
+theorem Game.costZ_nil (g : Game) (t : Nat) (z : Zone) (h : g.ext 93 = []) : g.costZ t z = some z := by
+  simp [Game.costZ, h]
+
+theorem Game.costZ_ge (g : Game) (t : Nat) (z0 z : Zone) (h : g.costZ t z0 = some z)
+    (h0 : z0 = .graveyard ∨ z0 = .exile) : z = .graveyard ∨ z = .exile := by
+  unfold Game.costZ at h; split at h
+  · simp at h
+  · split at h
+    · dsimp only at h; split at h
+      · cases h; assumption
+      · cases h; exact h0
+    · cases h; exact h0
+end CR.Gm
+namespace CR.ReplGame
+open CR CR.Gm CR.ReplOne
 
 
 /-- the extension-store tag of the replacement rows (ext-tags.md) -/

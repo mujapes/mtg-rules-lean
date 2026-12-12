@@ -19,7 +19,7 @@ theorem fcstep_pass_key (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (tg : 
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield)
     (I : WG → Prop) (hI : ∀ c : CC, I c.c.ps.s) (hpres : ∀ t, I t → I (wstepL (rulesC s R).abil t))
     (hsafe : ∀ t, I t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hk : ∃ o ∈ ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hk : ∃ o ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
                  (preAct s (actTg (tgtC s tgt) tg) .pass).cc).c.ps.s.g.objs, keyOf o = k) :
     ∃ o ∈ (fcstep R ctr cpy dest tgt legal X a s (.m .pass tg)).cc.c.ps.s.g.objs, keyOf o = k := by
   have h := fcAct_key (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.t (.base .pass))
@@ -37,7 +37,7 @@ theorem gstep_pass_key (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield)
     (I : WG → Prop) (hI : ∀ c : CC, I c.c.ps.s) (hpres : ∀ t, I t → I (wstepL (rulesC s R).abil t))
     (hsafe : ∀ t, I t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hk : ∃ o ∈ ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hk : ∃ o ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
                  (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g.objs, keyOf o = k) :
     ∃ o ∈ (gstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.objs, keyOf o = k := by
   have h := fcstep_pass_key R ctr cpy dest tgt legal X a s none hd hb k hz I hI hpres hsafe hk

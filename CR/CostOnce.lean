@@ -51,7 +51,7 @@ theorem sac_once (g : Game) (pl i : Nat) (hu : Uniq g) (hf : g.fresh ≠ i)
 
 /-- 118.3: a permanent tapped to pay a cost can't be tapped to pay another -/
 theorem tap_once (g : Game) (pl i : Nat) (hu : Uniq g)
-    (hc : canPay g pl (.tapP i) = true) : canPay (doPay g pl (.tapP i)) pl (.tapP i) = false := by
+    (hc : canPay g pl (.tapP i) = true) (hn : g.costNoTap i = false) : canPay (doPay g pl (.tapP i)) pl (.tapP i) = false := by
   simp only [canPay, doPay] at hc ⊢
   obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp hc
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hwc
@@ -67,7 +67,7 @@ theorem tap_once (g : Game) (pl i : Nat) (hu : Uniq g)
     have hwo : w = o := hu w hw o ho (by rw [hwc.1.1.1, hoi])
     subst hwo
     dsimp only
-    rw [if_neg (by simp [hwc.2])]
+    rw [if_neg (by simp [hwc.2, hn])]
     have key : ∀ x ∈ (onObj g i (fun x => { x with p := { x.p with tapped := true } })).objs,
         x.p.id = i → onBf x = true → x.p.tapped = true := by
       intro x hx hxi hxb
@@ -93,13 +93,13 @@ theorem sac_twice_fails (g : Game) (pl i : Nat) (hu : Uniq g) (hf : g.fresh ≠ 
   · rfl
 
 /-- 118.3: the same permanent named twice for two tap costs: the whole payment fails -/
-theorem tap_twice_fails (g : Game) (pl i : Nat) (hu : Uniq g) (rest : List CAct) :
+theorem tap_twice_fails (g : Game) (pl i : Nat) (hu : Uniq g) (hn : g.costNoTap i = false) (rest : List CAct) :
     payAll g pl (.tapP i :: .tapP i :: rest) = none := by
   unfold payAll
   split
   · rename_i hc
     unfold payAll
-    rw [tap_once g pl i hu hc]; rfl
+    rw [tap_once g pl i hu hc hn]; rfl
   · rfl
 
 end CR.CostOnce

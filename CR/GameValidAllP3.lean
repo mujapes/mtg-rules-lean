@@ -30,42 +30,52 @@ control" (616.1b) is a layer-2 row for the new object (as for a resolving spell,
 def landExt (g0 : Game) (m : ReplOne.EntM) (g : Game) : Nat → List (List Int) :=
   fun k => if k = 91 then g0.ext 91 else if 0 < m.ctl then (ReplGame.ctlRow g0.fresh (m.ctl - 1) g).ext k else g.ext k
 
+/-- R9 (item C, 614.6 / 305.1): where the land played goes after the one step (a row may send it elsewhere; the
+stack or outside the game are not applied, OWN CALL as for the cleanup discard) -/
+def landDest (g : Game) (i : Nat) : Zone :=
+  match ReplGame.moveDest g i .hand .battlefield with
+  | some z => if z = .stack ∨ z = .outside then .battlefield else z
+  | none => .battlefield
+
+theorem landDest_ns (g : Game) (i : Nat) : landDest g i ≠ .stack ∧ landDest g i ≠ .outside := by
+  unfold landDest; split
+  · split <;> simp_all
+  · simp
+
+/-- the land sent elsewhere: the plain move of the hand card (EffI.first to a zone that is not the battlefield,
+the stack or outside the game) -/
+theorem first_run_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
+    (EffI.first q z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g := by
+  simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
+
 /-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/
 def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
   match findHand c.ps.s.g pl i with
   | none => c
   | some o =>
     -- 302.6: the new permanent has not been under its controller's control since the turn began
-    if R.isLand o.p.name then { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
+    if R.isLand o.p.name then
+    if landDest c.ps.s.g o.p.id ≠ .battlefield then   -- R9 (item C, 614.6): a row sends the played land elsewhere: it goes there (the land was still played)
+      { c with ps := { c.ps with s := { c.ps.s with g := { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1 } }, passes := 0 } }
+    else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
     else c
 
-theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
-    Inv (landC R c pl i) ∧ Valid₆ (landC R c pl i).ps.s := by
+/-- the land play changes only the game record (and passes): every other field of the window state stays -/
+theorem landC_cases (R : Rules) (c : CS) (pl i : Nat) :
+    landC R c pl i = c ∨ ∃ g', landC R c pl i = { c with ps := { c.ps with s := { c.ps.s with g := g' }, passes := 0 } } := by
   unfold landC; split
-  · exact ⟨h, h6⟩
-  · rename_i o ho
-    have hm := find_mem _ _ _ ho
-    simp only [Bool.and_eq_true, beq_iff_eq] at hm
-    have hmem := hm.1; have hz := hm.2.1.2
-    split
-    · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
-        ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ rfl h.1.1 h.1.2,
-          ⟨toBf_valid4 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
-          toBf_tokens _ _ h.2.2⟩
-      have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } { o with p := o.p.setF SB.Flag.sick } h6
-      -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
-      have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
-      have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }
-        { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }
-        (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
-      exact ⟨hI', hV'⟩
-    · exact ⟨h, h6⟩
+  · exact .inl rfl
+  · split
+    · split
+      · exact .inr ⟨_, rfl⟩
+      · exact .inr ⟨_, rfl⟩
+    · exact .inl rfl
 
 theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : PrioOK R.table.n (landC R c pl i) := by
   unfold landC; split
   · exact h
   · split
-    · exact ⟨h.1, h.2.1, R.table.hn⟩
+    · split <;> exact ⟨h.1, h.2.1, R.table.hn⟩
     · exact h
 
 /-! ## 608.2g free casts not taken -/
@@ -287,6 +297,35 @@ theorem discG_ok (R : Rules) (pl : Nat) (ids : List Nat) (c : CS) (h : Inv c) (h
   · exact ⟨i1, d.2.2.2⟩
   · exact ⟨editG_inv _ cleanup_pure _ i1, editG_v6 _ cleanup_pure (setGame (discardTo R pl ids c.ps.s.g) c) d.2.2.2⟩
 
+theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (landC R c pl i) ∧ Valid₆ (landC R c pl i).ps.s := by
+  unfold landC; split
+  · exact ⟨h, h6⟩
+  · rename_i o ho
+    have hm := find_mem _ _ _ ho
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    have hmem := hm.1; have hz := hm.2.1.2
+    split
+    · split
+      · rename_i hd
+        have hz : landDest c.ps.s.g o.p.id ≠ .battlefield ∧ landDest c.ps.s.g o.p.id ≠ .stack ∧ landDest c.ps.s.g o.p.id ≠ .outside := by
+          refine ⟨hd, ?_, ?_⟩ <;> (unfold landDest; split <;> (try split) <;> simp_all)
+        have d := disc1_ok pl o.p.id _ hz c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
+        have i1 : Inv (setGame ((disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
+        exact ⟨setGame_inv { (disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1 } (setGame ((disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g) c) i1 rfl rfl rfl, d.2.2.2⟩
+      · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
+          ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h.1.1 h.1.2,
+            ⟨toBf_valid4 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
+            toBf_tokens _ _ h.2.2⟩
+        have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } { o with p := o.p.setF SB.Flag.sick } h6
+        -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
+        have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
+        have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }
+          { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }
+          (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
+        exact ⟨hI', hV'⟩
+    · exact ⟨h, h6⟩
+
 theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
     (h : Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc) :
     Inv (discStep R ctr cpy dest tgt legal X s i).cc.c ∧ Valid₆ (discStep R ctr cpy dest tgt legal X s i).cc.c.ps.s ∧
@@ -377,22 +416,34 @@ def saFind (R : Rules) (g : Game) (pl i k : Nat) : Option (GO × (Cost × Cost �
     | none => none
   | none => none
 
+/-- R9 (item C, 614.6): where the card the exile-from-hand special action moves goes after the one step (exile
+unless a row sends it elsewhere; the battlefield, the stack or outside the game are not applied, OWN CALL) -/
+def saDest (g : Game) (i : Nat) : Zone :=
+  match ReplGame.moveDest g i .hand .exile with
+  | some z => if z = .battlefield ∨ z = .stack ∨ z = .outside then .exile else z
+  | none => .exile
+
+theorem saDest_ok (g : Game) (i : Nat) : saDest g i ≠ .battlefield ∧ saDest g i ≠ .stack ∧ saDest g i ≠ .outside := by
+  unfold saDest; split
+  · split <;> simp_all
+  · simp
+
 /-- 702.170a/702.143a: the card is exiled (a new object, 400.7, zone event) and its owner gets the
 lasting permission on the new object: castable for the given cost on a later turn (702.170d,
 702.143a), at sorcery timing for plot -/
 def saG (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) : Game :=
-  { moveFirst (saQ i) .exile g with
-    lcast := (owner, g.fresh, a.2.1) :: (moveFirst (saQ i) .exile g).lcast,
-    lcastT := (g.fresh, g.cleanups, true, a.2.2) :: (moveFirst (saQ i) .exile g).lcastT }
+  { moveFirst (saQ i) (saDest g i) g with
+    lcast := (owner, g.fresh, a.2.1) :: (moveFirst (saQ i) (saDest g i) g).lcast,
+    lcastT := (g.fresh, g.cleanups, true, a.2.2) :: (moveFirst (saQ i) (saDest g i) g).lcastT }
 
 /-- the pool after the special action's cost is paid (the caller checks it can be) -/
 def saPaid (c : CS) (pl : Nat) (k : Cost) : CS :=
   { c with pools := c.pools.set pl ((payS c pl k).getD (c.pools.getD pl {})) }
 
 theorem saG_back (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) :
-    ∀ o ∈ (saG g i owner a).objs, o ∈ g.objs ∨ o.zone = .exile := by
+    ∀ o ∈ (saG g i owner a).objs, o ∈ g.objs ∨ o.zone = saDest g i := by
   intro o ho
-  have ho' : o ∈ (moveFirst (saQ i) .exile g).objs := ho
+  have ho' : o ∈ (moveFirst (saQ i) (saDest g i) g).objs := ho
   unfold moveFirst at ho'; split at ho'
   · exact .inl ho'
   · rename_i r hr; exact firstTo_mem _ _ _ _ r hr o ho'
@@ -400,12 +451,12 @@ theorem saG_back (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) :
 theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (saG c.ps.s.g i owner a) c) ∧ Valid₆ (setGame (saG c.ps.s.g i owner a) c).ps.s := by
   have hb := saG_back c.ps.s.g i owner a
-  have hk : Keeps c.ps.s.g (saG c.ps.s.g i owner a) := keeps_first (fun o => o.zone == .hand && o.p.id == i) .exile c.ps.s.g
+  have hk : Keeps c.ps.s.g (saG c.ps.s.g i owner a) := keeps_first (fun o => o.zone == .hand && o.p.id == i) (saDest c.ps.s.g i) c.ps.s.g
   have hback : Keeps (saG c.ps.s.g i owner a) c.ps.s.g := by
     intro o ho hz
     rcases hb o ho with ho | ho
     · exact ⟨o, ho, rfl, hz⟩
-    · rw [ho] at hz; cases hz
+    · rw [ho] at hz; have := saDest_ok c.ps.s.g i; simp_all
   refine ⟨⟨moveFirst_valid _ _ _ h.1, ⟨?_, ?_, h.2.1.2.2⟩, ?_⟩, v6_of_back c.ps.s _ hback (fun x hx _ => hx) h6⟩
   · intro x hx hs
     obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
@@ -415,10 +466,10 @@ theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (
     rcases hb o ho with ho | ho
     · exact h.2.1.2.1 o ho
     · constructor
-      · intro e; rw [ho] at e; cases e
-      · intro e; rw [ho] at e; cases e
+      · intro e; rw [ho] at e; have := saDest_ok c.ps.s.g i; simp_all
+      · intro e; rw [ho] at e; have := saDest_ok c.ps.s.g i; simp_all
   · intro o ho htk
-    have ho' : o ∈ (moveFirst (saQ i) .exile c.ps.s.g).objs := ho
+    have ho' : o ∈ (moveFirst (saQ i) (saDest c.ps.s.g i) c.ps.s.g).objs := ho
     unfold moveFirst at ho'; split at ho'
     · exact h.2.2 o ho' htk
     · rename_i r hr

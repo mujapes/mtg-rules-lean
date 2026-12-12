@@ -15,7 +15,7 @@ theorem landC_er (R : Rules) (c : CS) (pl i : Nat) : ER L c.ps.s (landC R c pl i
 
 theorem fcstep_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) (s : FC) (i : FIn) :
     ER L s.cc.c.ps.s (fcstep R ctr cpy dest tgt L X a s i).cc.c.ps.s :=
-  Lib.fcstep_rel (ER L) (fun _ => ER.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt L a s i
+  Lib.fcstep_rel (ER L) (fun _ => ER.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt L a s i (h93 := fun _ _ _ => ER.same rfl rfl)
     (cmove_er · X ctr cpy dest · L) (trigC_er) (fun _ _ => by er_rfl) (fun gr tg cc => annW_er tg L (tchPrune gr cc)) (settleC_er R)
     (fun X' fs => advStepX_er R X' a fs) (landC_er R) (fun mv _ hb => preAct_er s _ mv (Bool.or_eq_false_iff.mp (Bool.or_eq_false_iff.mp hb).1).2)
     (fun _ => by er_rfl) (fun _ => by er_rfl) (fun _ _ _ _ => by er_rfl) (fun _ => by er_rfl)

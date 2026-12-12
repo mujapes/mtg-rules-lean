@@ -77,9 +77,14 @@ theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.p
   · exact h
   · rename_i o ho
     have hm := (find_mem _ _ _ ho).1
-    split
-    · exact toBf_seats (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) _ o hm ⟨rfl, Or.inl rfl⟩ h
-    · exact h
+    by_cases h1 : R.isLand o.p.name = true
+    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+      · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]
+        exact toBf_seats (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) _ o hm ⟨rfl, Or.inl rfl⟩ h
+      · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]
+        exact moveFirst_seats _ _ _ h
+    · simp only [h1, Bool.false_eq_true, ite_false]; exact h
 
 theorem discardTo_seats {n : Nat} (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (g : Game), Seats n g → Seats n (discardTo R pl ids g)
   | [], _, h => h
@@ -169,7 +174,10 @@ theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     Seats n (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
   -- Seats only reads `objs`: pass through trigC/annW/withEvs by objs equalities, so no
   -- unification compares whole games through fcAct's definition
-  have h1 := cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
+  have h1 : Seats n (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g := by
+    unfold capply; split
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m (costIn cc) h
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
   have ha := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) (seats_objs (withEvs_objs _ _) h1))
   have h2 := cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
     (seats_objs (trigC_objs R.abil R.tmore R.tonce cc.c.ps.s.g _) ha)

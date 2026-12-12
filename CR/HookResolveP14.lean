@@ -65,11 +65,11 @@ theorem annLoop_keyR (c0 : CC) (k : Nat × Zone × Bool × Nat × List Nat) (hz 
 
 /-- THEOREM (117.5 tail, reached-state form of fcAct_key) -/
 theorem fcAct_keyR (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield) :
-    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc)
-      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
+      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
-    HasK k (m.apply R ctr cpy dest tgt legal X cc) →
+    HasK k (capply R ctr cpy dest tgt legal X m cc) →
     HasK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe h
   unfold fcAct
@@ -194,7 +194,7 @@ theorem run_sneakR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 
     exact ⟨by have := congrArg Prod.fst e'; simp only [keyOf] at this; rw [this]; exact hid,
       by have := congrArg (fun q => q.2.1) e'; simpa [keyOf, hz] using this⟩
   obtain ⟨y', hy', e⟩ := lstep_pass_keyR R ctr cpy dest tgt legal X a s i (keyOf y) hkz hg hpr hw hi hd hb
-    ⟨y, by rw [he'.1]; exact hy, rfl⟩
+    ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩
     (fun t ht o' ho' e' => hs1 t ht o' ho' (hid' o' e'))
     (by rw [hk1']; exact hdn) hl
     (fun t ht o' ho' e' => hsP t ht o' ho' (hid' o' e'))
@@ -248,13 +248,13 @@ theorem annLoop_dfdR (c0 : CC) (k : Nat × Zone × Bool × Nat × List Nat) (d :
 
 theorem fcAct_dfdR (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt)
     (hz : k.2.1 = .battlefield) :
-    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc)
-      (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    let c0 := annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
+      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
       ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
-    DfdK k d (m.apply R ctr cpy dest tgt legal X cc) →
+    DfdK k d (capply R ctr cpy dest tgt legal X m cc) →
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr h
   unfold fcAct
