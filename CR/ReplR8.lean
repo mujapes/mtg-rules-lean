@@ -471,7 +471,7 @@ theorem cost_record_written (cc : GameValidStack.CC) : (costIn cc).c.ps.s.g.ext 
 theorem cost_tap_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : o.zone = .battlefield)
     (hn : replG g (.tap o.p.id true) = none) : [0, (o.p.id : Int)] ∈ costRows g := by
   unfold costRows
-  refine List.mem_flatMap.mpr ⟨o, List.mem_filter.mpr ⟨ho, by simp [hb]⟩, ?_⟩
+  refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, List.mem_filter.mpr ⟨ho, by simp [hb]⟩, ?_⟩)
   simp [hn]
 
 /-- THEOREM (614.6 on a tap cost): with the record, tapping it to pay the cost changes nothing -/

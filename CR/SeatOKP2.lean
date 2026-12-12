@@ -264,7 +264,7 @@ theorem activate_seats {n : Nat} (abil m) (c : CS) (pl src k : Nat) (cs : List N
   refine activate_ind abil m c pl src k cs (fun r => Seats n r.ps.s.g) h ?_ ?_
   · rcases handAct_cases abil m c pl src k with e2 | ⟨a, p', e2⟩ <;> rw [e2]
     · exact h
-    · exact moveFirst_seats _ _ _ h
+    · exact selfCost_ind (Seats n) a _ pl src h (fun _ => moveFirst_seats _ _ _ h)
   · intro a g0 p' hq
     obtain ⟨f, rfl⟩ := payCtrs_only pl _ _ _ hq
     have h0 : Seats n { c.ps.s.g with pctr := f } := h

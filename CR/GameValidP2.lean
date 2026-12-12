@@ -100,7 +100,9 @@ theorem handAct_valid (abil m) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g) 
     Valid12 (handAct abil m c pl src k).ps.s.g := by
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
-  · exact moveFirst_valid _ _ _ h
+  · show Valid12 (selfCost _ _ _ _); unfold selfCost; split
+    · exact h
+    · exact moveFirst_valid _ _ _ h
 
 /-- R30: the exhaust ledger entry changes no object -/
 theorem crewRec_valid (g : Game) (src : Nat) (a : Ab) (cs : List Nat) (h : Valid12 g) : Valid12 (crewRec g src a cs) := by

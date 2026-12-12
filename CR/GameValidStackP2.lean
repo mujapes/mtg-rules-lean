@@ -641,14 +641,18 @@ theorem firstTo_tok (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (
 is never a token) -/
 theorem discSelf_parts (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
     Valid₅ (discSelf g pl src) ∧ TokensOnBf (discSelf g pl src) := by
-  unfold discSelf moveFirst; split
+  unfold discSelf; split
+  · exact ⟨hv5, ht⟩
+  rename_i z hz0
+  have hzz := Game.costZ_ge _ _ _ _ hz0 (Or.inl rfl)
+  unfold moveFirst; split
   · exact ⟨hv5, ht⟩
   · rename_i r hr
     constructor
     · intro o ho
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact hv5 o ho
-      · rw [hz]; simp
+      · rw [hz]; rcases hzz with e | e <;> rw [e] <;> simp
     · intro o ho hto
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact ht o ho hto
@@ -696,14 +700,18 @@ theorem exGy_inv3 (pl : Nat) : ∀ (l : List Nat) (s : WG), Valid12 s.g → WinO
 or none) keeps 4/5 and tokens on the battlefield (a card in a hand or graveyard is never a token) -/
 theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : TokensOnBf g) :
     Valid₅ (selfCost a g pl src) ∧ TokensOnBf (selfCost a g pl src) := by
-  unfold selfCost moveFirst; split
+  unfold selfCost; split
+  · exact ⟨hv5, ht⟩
+  rename_i z hz0
+  have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
+  unfold moveFirst; split
   · exact ⟨hv5, ht⟩
   · rename_i r hr
     constructor
     · intro o ho
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact hv5 o ho
-      · rw [hz]; unfold selfZ; split <;> simp
+      · rw [hz]; rcases hzz with e | e <;> rw [e] <;> simp
     · intro o ho hto
       rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz, x, hx, hq, htk⟩
       · exact ht o ho hto
@@ -721,13 +729,23 @@ theorem handAct_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (handAc
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
   · have hp := selfCost_parts a c.ps.s.g pl src h.2.1.2.1 h.2.2
-    refine ⟨moveFirst_valid _ _ _ h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
-    intro x hx hs
-    rcases List.mem_cons.mp hx with rfl | hx
-    · simp [isSpell] at hs
-    · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
-      obtain ⟨o', ho', hid', hz'⟩ := keeps_first (selfP a pl src) (selfZ a) c.ps.s.g o ho hz
-      exact ⟨o', ho', hid'.trans hid, hz'⟩
+    have hsc : selfCost a c.ps.s.g pl src = c.ps.s.g ∨ ∃ z, selfCost a c.ps.s.g pl src = moveFirst (selfQ a pl src) z c.ps.s.g := by
+      unfold selfCost; split
+      · exact .inl rfl
+      · exact .inr ⟨_, rfl⟩
+    rcases hsc with e | ⟨z, e⟩ <;> rw [e] at hp ⊢
+    · refine ⟨h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
+      intro x hx hs
+      rcases List.mem_cons.mp hx with rfl | hx
+      · simp [isSpell] at hs
+      · exact h.2.1.1 x hx hs
+    · refine ⟨moveFirst_valid _ _ _ h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
+      intro x hx hs
+      rcases List.mem_cons.mp hx with rfl | hx
+      · simp [isSpell] at hs
+      · obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hs
+        obtain ⟨o', ho', hid', hz'⟩ := keeps_first (selfP a pl src) z c.ps.s.g o ho hz
+        exact ⟨o', ho', hid'.trans hid, hz'⟩
 
 theorem activate_inv (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Inv c) : Inv (activate abil m c pl src k cs) :=
 by

@@ -30,7 +30,7 @@ by
   | none =>
     rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
     · exact Keeps.refl _
-    · keeps_g (moveFirst_gkeeps _ _ _)
+    · keeps_g (selfCost_ind (GKeeps c.ps.s.g) _ _ _ _ (GKeeps.refl _) (fun _ => moveFirst_gkeeps _ _ _))
   | some o =>
     dsimp only
     by_cases h2 : o.p.ctrl ≠ pl

@@ -607,12 +607,16 @@ theorem xPay_back (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) : Keeps (xP
 /-- W2c: the activation cost's move of the card itself (discard, exile from the graveyard, or none) keeps every stack object -/
 theorem selfCost_back (a : Ab) (g : Game) (pl src : Nat) : Keeps (selfCost a g pl src) g := by
   intro o ho hz
-  unfold selfCost moveFirst at ho; split at ho
+  unfold selfCost at ho; split at ho
+  · exact ⟨o, ho, rfl, hz⟩
+  rename_i z hz0
+  have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
+  unfold moveFirst at ho; split at ho
   · exact ⟨o, ho, rfl, hz⟩
   · rename_i r hr
     rcases firstTo_tok _ _ _ _ r hr o ho with ho | ⟨hz', _⟩
     · exact ⟨o, ho, rfl, hz⟩
-    · rw [hz'] at hz; unfold selfZ at hz; split at hz <;> cases hz
+    · rw [hz'] at hz; rcases hzz with e | e <;> rw [e] at hz <;> cases hz
 
 theorem activate_v6 (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : Valid₆ c.ps.s) :
     Valid₆ (activate abil m c pl src k cs).ps.s :=

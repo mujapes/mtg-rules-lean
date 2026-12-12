@@ -67,9 +67,9 @@ card ends up in), and nothing else -/
 theorem cycle_one_event (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hm : payS c pl mc = some p') :
+    (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
     ∃ e, (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [e] ∧ e = .zone src c.ps.s.g.fresh .hand .graveyard :=
-  ⟨_, (cycle_run abil m c pl src k cs o mc p' hp hb hh ha ht hm).2, rfl⟩
+  ⟨_, (cycle_run abil m c pl src k cs o mc p' hp hb hh ha ht hm hc).2, rfl⟩
 
 /-- 702.29e typecycling "[Type]cycling [cost]": a discard-this-card ability (the cycling shape) whose
 effect searches for a card of the type -/
@@ -81,10 +81,10 @@ event, the ability on the stack), so whatever triggers on cycling triggers on it
 theorem typecycling_is_cycling (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (tcycAb mc)) (ht : mayCast false m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hm : payS c pl mc = some p') :
+    (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
     handOK (tcycAb mc) = true ∧
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] :=
-  ⟨rfl, cycle_run abil m c pl src k cs o mc p' hp hb hh ha ht hm⟩
+  ⟨rfl, cycle_run abil m c pl src k cs o mc p' hp hb hh ha ht hm hc⟩
 
 end CR.CovW2_K23

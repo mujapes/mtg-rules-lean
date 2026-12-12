@@ -69,7 +69,7 @@ theorem activate_hk (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
   refine activate_ind abil m c pl src k cs (fun c' => WK c.ps.s c'.ps.s) (HK.refl _) ?_ ?_
   · rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
     · exact HK.refl _
-    · exact (moveFirst_xe _ _ _).hk
+    · exact (selfCost_ind (XE c.ps.s.g) _ _ _ _ (XE.refl _) (fun _ => moveFirst_xe _ _ _)).hk
   intro a g0 p' hq
   obtain ⟨f, rfl⟩ := payCtrs_only pl _ _ _ hq
   have h0 : XE c.ps.s.g (if a.tapC then setTap { c.ps.s.g with pctr := f } src true

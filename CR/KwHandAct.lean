@@ -93,7 +93,8 @@ theorem firstTo_find (q p : GO → Bool) (z : Zone) (f : Nat) (hq : ∀ x, q x =
       simp only [Bool.not_eq_true] at hx; simp [hx, hr, he]
 
 /-- THEOREM (701.9a, 400.7, 603.6): discarding the source is one zone event hand -> graveyard, new id -/
-theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = some o) :
+theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = some o)
+    (hc : g.costZ src .graveyard = some .graveyard) :   -- R10: the one step leaves the discard as written
     (discSelf g pl src).evs = g.evs ++ [.zone src g.fresh .hand .graveyard] ∧ (discSelf g pl src).fresh = g.fresh + 1 := by
   have hp : ∀ x, (fun o : GO => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) x =
       (fun o : GO => o.p.id == src && o.zone == .hand && holderOf o == pl) x := by
@@ -104,8 +105,9 @@ theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = 
   have ho := List.find?_some hh
   simp only [Bool.and_eq_true, beq_iff_eq] at ho
   obtain ⟨e1, e2⟩ := moveFirst_event _ _ g r hr
+  unfold discSelf; rw [hc]; dsimp only
   refine ⟨?_, e1⟩
-  unfold discSelf; rw [e2, he, ho.1.1, ho.1.2]
+  rw [e2, he, ho.1.1, ho.1.2]
 
 /-- 702.29a cycling "[cost], Discard this card: Draw a card." -/
 def cycAb (m : Cost) : Ab := { mana := m, discC := true }
@@ -134,10 +136,10 @@ theorem tm_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
 theorem cycle_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hm : payS c pl mc = some p') :
+    (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] := by
   rw [hand_run abil m c pl src k cs o (cycAb mc) p' hp hb hh ha rfl rfl ht hm]
-  exact ⟨rfl, (disc_event _ _ _ o hh).1⟩
+  exact ⟨rfl, (disc_event _ _ _ o hh hc).1⟩
 
 end CR.KwHandAct

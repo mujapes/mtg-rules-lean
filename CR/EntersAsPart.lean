@@ -23,12 +23,11 @@ theorem one_event (g : Game) (t : Nat) (o : GO)
 /-- THEOREM (603.6d, 122.6): the permanent is on the battlefield already tapped if an "enters tapped"
 effect applies, and already with the +1/+1 counters it enters with -/
 theorem enters_as (g : Game) (t : Nat) (o : GO)
-    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
-    (hH : EntR.sneakTgtV g.ext o.p.id = none) :   -- R9: no sneak defender row (sneak taps it)
+    (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ o' ∈ (moveStackObj g t .battlefield).objs, o'.zone = .battlefield ∧ o'.p.id = g.fresh ∧
-      o'.p.tapped = g.entT o ∧ o'.p.plus = g.entP1 o := by
+      (g.entT o = true → o'.p.tapped = true) ∧ o'.p.plus = g.entP1 o := by   -- R10: tapped at least (sneak may tap it too)
   unfold moveStackObj; rw [hf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, ?_, ?_⟩ <;>
-    simp [entS, entO, Game.entH, EntR.allH_tapped, EntR.sneakH_eq, hH, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
+    simp (config := { contextual := true }) [entS, entO, SB.Perm.clrF, SB.Perm.setF, SB.Perm.printed]
 
 end CR.EntersAsPart

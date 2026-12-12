@@ -94,9 +94,24 @@ choice rows; other players' rows and other tags stay -/
 def phyClr (pl : Nat) (g : Game) : Game :=
   { g with ext := fun t => if t = phyTag then (g.ext t).filter (fun r => r.head? != some (pl : Int)) else g.ext t }
 
+/-- R10 (item 2, 119.4 + 614.1, HOLES R9: replacement effects can alter the payment of costs): the life a player
+pays is a life-loss event offered to the one replacement step; the cost still counts as paid. Replaced by
+nothing: no loss; a smaller / larger loss: that loss; turned into anything else (a gain, another player): not
+applied, the payment as written (OWN CALL, like the sacrifice destinations) -/
+def phyLoss (g : Game) (pl n : Nat) : Int :=
+  match ReplGame.replG g (.prim pl (.life pl (-(2 * n : Int)))) with
+  | none => 0
+  | some (.prim _ (.life p d)) => if p = pl ∧ d ≤ 0 then d else -(2 * n : Int)
+  | some _ => -(2 * n : Int)
+
+theorem phyLoss_written (g : Game) (pl n : Nat)
+    (h : ReplGame.replG g (.prim pl (.life pl (-(2 * n : Int)))) = some (.prim pl (.life pl (-(2 * n : Int))))) :
+    phyLoss g pl n = -(2 * n : Int) := by
+  simp [phyLoss, h] <;> omega
+
 /-- consume the caster's choice, pay 2 life per symbol chosen and mark the spell about to get id g.fresh -/
 def phyG (pl n : Nat) (g0 : Game) : Game :=
-  if n = 0 then phyClr pl g0 else phyMark g0.fresh n { phyClr pl g0 with pls := g0.pls.modify pl fun p => { p with life := p.life - 2 * n } }
+  if n = 0 then phyClr pl g0 else phyMark g0.fresh n { phyClr pl g0 with pls := g0.pls.modify pl fun p => { p with life := p.life + phyLoss g0 pl n } }
 
 theorem phyG_objs (pl n : Nat) (g : Game) : (phyG pl n g).objs = g.objs ∧ (phyG pl n g).fresh = g.fresh := by
   unfold phyG; split <;> simp [phyMark, phyClr]
@@ -139,7 +154,7 @@ theorem phyG_other (pl q n : Nat) (g : Game) (h : q ≠ pl) : phyCh (phyG pl n g
 
 /-- THEOREM 107.4f: the caster pays 2 life per symbol paid with life -/
 theorem phyG_life (pl n : Nat) (g : Game) (hp : pl < g.pls.length) :
-    lifeP (phyG pl n g) pl = lifeP g pl - 2 * n := by
+    lifeP (phyG pl n g) pl = lifeP g pl + (if n = 0 then 0 else phyLoss g pl n) := by
   by_cases hn : n = 0
   · subst hn; simp [phyG, phyClr, lifeP]
   · simp [phyG, hn, lifeP, phyMark, phyClr, List.getElem?_modify, List.getElem?_eq_getElem hp]

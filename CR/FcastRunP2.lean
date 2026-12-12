@@ -135,7 +135,7 @@ by
   refine activate_ind abil m c pl src k cs (fun c' => FR P c.ps.s c'.ps.s) (FR.same rfl) ?_ ?_
   · rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
     · exact FR.same rfl
-    · exact FR.same (moveFirst_fc _ _ _)
+    · exact FR.same (selfCost_ind (fun g' => g'.fcast = c.ps.s.g.fcast) _ _ _ _ rfl (fun _ => moveFirst_fc _ _ _))
   intro a g0 p' hq
   obtain ⟨f, rfl⟩ := payCtrs_only pl _ _ _ hq
   apply FR.same
