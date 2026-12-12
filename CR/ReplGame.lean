@@ -1,5 +1,6 @@
 import CR.ReplOne
 import CR.GameValidP3
+import CR.CovW1_K11
 /-!
 # Core item 2: the replacement rows live ON THE GAME, every effect event goes through `repl` (614-616)
 
@@ -53,26 +54,34 @@ theorem decP_encP (q : Prim) : decP (encP q) = q := by
 def enc : REv → List Nat
   | .prim s q => 0 :: s :: encP q
   | .draw p => [1, p]
-  | .move i fr to m => [2, i, zc fr, zc to, b2n m.tap, m.p1, m.ctl]
+  | .move i fr to m => [2, i, zc fr, zc to, b2n m.tap, m.p1, m.ctl, m.cp, b2n m.back]
   | .destroy i => [3, i]
   | .create p n => [4, p, n]
   | .skip p st => [5, p, st]
   | .act i k => [6, i, k]
+  | .tap i on => [7, i, b2n on]
+  | .attach a t pl => [8, a, t, b2n pl]
+  | .lose p => [9, p]
 
 def dec : List Nat → Option REv
   | 0 :: s :: r => some (.prim s (decP r))
   | [1, p] => some (.draw p)
-  | [2, i, f, t, tp, p1, c] => some (.move i (zd f) (zd t) ⟨tp == 1, p1, c⟩)
+  | [2, i, f, t, tp, p1, c, cp, bk] => some (.move i (zd f) (zd t) ⟨tp == 1, p1, c, cp, bk == 1⟩)
   | [3, i] => some (.destroy i)
   | [4, p, n] => some (.create p n)
   | [5, p, st] => some (.skip p st)
   | [6, i, k] => some (.act i k)
+  | [7, i, o] => some (.tap i (o == 1))
+  | [8, a, t, pl] => some (.attach a t (pl == 1))
+  | [9, p] => some (.lose p)
   | _ => none
 
 theorem dec_enc (e : REv) : dec (enc e) = some e := by
   cases e with
   | prim s q => simp only [enc, dec, decP_encP]
-  | move i fr to m => cases m with | mk tp p1 c => cases tp <;> simp [enc, dec, zd_zc, b2n]
+  | move i fr to m => cases m with | mk tp p1 c cp bk => cases tp <;> cases bk <;> simp [enc, dec, zd_zc, b2n]
+  | tap i on => cases on <;> rfl
+  | attach a t pl => cases pl <;> rfl
   | _ => rfl
 
 theorem enc_inj {e e' : REv} (h : enc e = enc e') : e = e' := by
@@ -113,16 +122,47 @@ theorem wbG_book (tr : List (Nat × Nat × Nat)) : BookOnly (wbG tr) := by
 
 /-! ## one event of an effect -/
 
-/-- the write-back of event `ev` (read from the game before it changes) -/
+/-- 615.13 (R8): the Event.ext tag of "damage was prevented" -/
+def prevTag : Nat := 89
+
+/-- 615.13: a stored row that is a prevention effect on this event (act 1 prevent up to x, act 0 on damage) -/
+def prevRowAt (g : Game) (e : REv) (tag : Nat) : Bool :=
+  tag % 3 == 0 && (((g.ext rTag)[tag / 3]?).bind parse).any (fun r => prevK r e)
+
+/-- the event's [source, 0 object / 1 player, target] -/
+def prevWhat : REv → List Int
+  | .prim s (.dmg t _) => [(s : Int), 0, (t : Int)]
+  | .prim s (.dmgPl p _ _) => [(s : Int), 1, (p : Int)]
+  | _ => []
+
+/-- 615.13: one "damage was prevented" event per prevention effect (stored row) that was applied to the event
+and prevented some or all of its damage: Event.ext prevTag [source, kind, target, row tag, amount prevented] -/
+def prevEvs (g : Game) (e : REv) (tr : List (Nat × Nat × Nat)) : List Event :=
+  (tr.filter (fun t => prevRowAt g e t.1 && decide (t.2.2 < t.2.1))).map
+    (fun t => .ext prevTag (prevWhat e ++ [(t.1 : Int), ((t.2.1 - t.2.2 : Nat) : Int)]))
+
+/-- 615.13: log the prevention events (prevention triggers match them) -/
+def prevLog (g0 : Game) (e : REv) (tr : List (Nat × Nat × Nat)) (g : Game) : Game :=
+  if prevEvs g0 e tr = [] then g else { g with evs := g.evs ++ prevEvs g0 e tr }
+
+theorem prevLog_book (g0 : Game) (e : REv) (tr : List (Nat × Nat × Nat)) : BookOnly (prevLog g0 e tr) := by
+  intro g; unfold prevLog; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem prevEvs_nil (g : Game) (e : REv) : prevEvs g e [] = [] := rfl
+
+/-- the write-back of event `ev` (read from the game before it changes), and the 615.13 prevention event -/
 def wbF (ev : Game → Option REv) (g : Game) : Game :=
   match ev g with
   | none => g
-  | some e => wbG (traceG g e) g
+  | some e => prevLog g e (traceG g e) (wbG (traceG g e) g)
 
 theorem wbF_book (ev : Game → Option REv) : BookOnly (wbF ev) := by
   intro g; unfold wbF; split
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact wbG_book _ g
+  · rename_i e _
+    have h1 := prevLog_book g e (traceG g e) (wbG (traceG g e) g)
+    have h2 := wbG_book (traceG g e) g
+    exact ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.1.trans h2.2.2.2.1, h1.2.2.2.2.trans h2.2.2.2.2⟩
 
 /-- the outcome code: 0 no event (the instruction does nothing), 1 replaced by nothing, 3 unchanged,
 2 :: enc e' replaced by e' -/
@@ -224,20 +264,42 @@ def ctlRow (nid pl : Nat) (g : Game) : Game :=
 
 theorem ctlRow_book (nid pl : Nat) : BookOnly (ctlRow nid pl) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- 616.1d / 712.8 (R8): the entering object's back face is up (Game.tback, turned over 0 times) -/
+def backF (nid : Nat) (g : Game) : Game := { g with tback := (nid, 0) :: g.tback }
+
+theorem backF_book (nid : Nat) : BookOnly (backF nid) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 616.1c / 707.2 (R8): the entering object becomes a copy of object src (all its copiable values) -/
+def copyF (nid src : Nat) : EffI := .gen (CovW1_K11.cpH nid src (fun s _ => s)) (fun g => g) (CovW1_K11.cpH_kept nid src _) id_book
+
+/-- R8: the entry modifications of 616.1c (copy) and 616.1d (back face up) -/
+def entX (m : EntM) (nid : Nat) : EffI :=
+  .seq (if 0 < m.cp then copyF nid (m.cp - 1) else .book (fun g => g) id_book)
+    (if m.back then .book (backF nid) (backF_book nid) else .book (fun g => g) id_book)
+
 def entE (m : EntM) (nid : Nat) : EffI :=
   .seq (if m.tap then .gen (tapF nid) (fun g => g) (tapF_kept nid) id_book else .book (fun g => g) id_book)
     (.seq (.prims nid [.plus nid m.p1])
-      (if 0 < m.ctl then .book (ctlRow nid (m.ctl - 1)) (ctlRow_book nid (m.ctl - 1)) else .book (fun g => g) id_book))
+      (.seq (if 0 < m.ctl then .book (ctlRow nid (m.ctl - 1)) (ctlRow_book nid (m.ctl - 1)) else .book (fun g => g) id_book)
+        (entX m nid)))
+
+/-- R8: no entry modification at all -/
+def _root_.CR.ReplOne.EntM.plain (m : EntM) : Prop := m.tap = false ∧ m.p1 = 0 ∧ m.ctl = 0 ∧ m.cp = 0 ∧ m.back = false
+
+instance (m : EntM) : Decidable m.plain := by unfold EntM.plain; exact inferInstance
 
 /-- the general outcome decoder (moves and tokens get theirs from the instruction) -/
 def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
   | .prim s q => .prims s [q]
   | .draw p => .draw p
-  | .move i _ to m => if m.tap = false ∧ m.p1 = 0 ∧ m.ctl = 0 then mk i to else .bind (mk i to) (entE m)
+  | .move i _ to m => if m.plain then mk i to else .bind (mk i to) (entE m)
   | .destroy i => .destroy i
   | .create _ n => tok n
   | .skip _ _ => .book (fun g => g) id_book
   | .act i k => .gen (actF i k) (fun g => g) (actF_kept i k) id_book
+  | .tap i on => .tap i on
+  | .attach a t pl => if pl then .attachP a t else .attach a t
+  | .lose p => .lose (fun _ => [p])
 
 /-- n copies of an instruction -/
 def rep (e : EffI) : Nat → EffI
@@ -270,6 +332,10 @@ def replT : EffI → EffI
   | .putOntoC t => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)
   | .fromOut pl q z => evT (fun g => (pickOut pl (fun c => nbf z c && q c) g.outside).map fun r => .move r.1.p.id .outside z {})
       (dkG (fun i z' => .fromOut pl (fun c => q c && c.p.id == i) z') (fun _ => .fromOut pl q z)) (.fromOut pl q z)
+  | .tap t on => evT (fun _ => some (.tap t on)) (dkG (fun i z => .move i z) (fun _ => .tap t on)) (.tap t on)   -- R8 701.26
+  | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
+  | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
+  | .lose who => .lose (fun g => (who g).filter fun p => (replG g (.lose p)).isSome)   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing (can't lose)
   | .seq a b => .seq (replT a) (replT b)
   | .under e pl => .under (replT e) pl
   | .bind e k => .bind (replT e) (fun n => replT (k n))
@@ -277,28 +343,63 @@ def replT : EffI → EffI
   | .look r k => .look r (fun i => replT (k i))
   | e => e
 
-/-- 504.1 / 614.11 (core item 2): the draw step's draw. Card data "instead of drawing" (RCtx.drawR) as before;
-otherwise, when a row of the game applies to the draw, it is the effect draw through the one step (replT);
-otherwise none (the draw step's own draw, GameValidStackP7.drawC) -/
+/-- the lowest tier among the rows applying to event e (none applies: 5, the tier of an ordinary replacement) -/
+def lowTier (g : Game) (e : REv) : Nat := ((cands (rows g) e).head?.map (·.tier)).getD 5
+
+/-- 614.11 / 616.1 (R8): the affected player's ONE choice among the replacements of their draw: the card
+data's "instead of drawing" (RCtx.drawR, e.g. dredge; an ordinary replacement, tier 5) and the game's rows.
+Index 0 picks the card data's; any other index lets the one step choose among the rows -/
+def drawPick (g : Game) (ap : Nat) : Bool := g.picks (ap, rKey + g.evs.length) == 0
+
+/-- 504.1 / 614.11 (core item 2): the draw step's draw. The card data's "instead of drawing" (RCtx.drawR)
+and the game's rows applying to the draw are offered in the SAME 616.1 choice: a row of a lower tier
+(616.1a self-replacement, 614.17c can't) goes first; otherwise the drawing player picks (drawPick). With
+neither, none (the draw step's own draw, GameValidStackP7.drawC) -/
 def drawWith (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) : Option EffI :=
-  match d g ap with
-  | some e => some e
-  | none => if (rows g).any (·.applies (.draw ap)) then some (replT (.draw ap)) else none
+  if (rows g).any (·.applies (.draw ap)) then
+    match d g ap with
+    | some e => if lowTier g (.draw ap) < 5 || !drawPick g ap then some (replT (.draw ap)) else some e
+    | none => some (replT (.draw ap))
+  else d g ap
 
 /-- with no card-data replacement and no applicable row, the draw step draws as before -/
 theorem drawWith_none (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) (hd : d g ap = none)
     (h : ∀ r ∈ rows g, r.applies (.draw ap) = false) : drawWith d g ap = none := by
-  unfold drawWith; rw [hd]; simp only
-  rw [if_neg]; simp only [List.any_eq_true, not_exists, not_and]; intro r hr; simp [h r hr]
+  unfold drawWith; rw [if_neg]; · exact hd
+  simp only [List.any_eq_true, not_exists, not_and]; intro r hr; simp [h r hr]
+
+/-- with no applicable row, the card data's replacement is the draw step's draw (the old behaviour) -/
+theorem drawWith_norow (d : Game → Nat → Option EffI) (g : Game) (ap : Nat)
+    (h : ∀ r ∈ rows g, r.applies (.draw ap) = false) : drawWith d g ap = d g ap := by
+  unfold drawWith; rw [if_neg]
+  simp only [List.any_eq_true, not_exists, not_and]; intro r hr; simp [h r hr]
+
+/-- THEOREM (614.11 / 616.1 one choice): card data and rows both replace the draw, no row of a lower tier:
+the drawing player's choice decides; index 0 = the card data's replacement, else the rows' -/
+theorem drawWith_choice (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) (e : EffI) (hd : d g ap = some e)
+    (ha : ∃ r ∈ rows g, r.applies (.draw ap) = true) (ht : lowTier g (.draw ap) = 5) :
+    drawWith d g ap = if drawPick g ap then some e else some (replT (.draw ap)) := by
+  unfold drawWith; rw [if_pos (List.any_eq_true.mpr (by obtain ⟨r, hr, h⟩ := ha; exact ⟨r, hr, h⟩)), hd]
+  simp only [ht, Nat.lt_irrefl, decide_false, Bool.false_or]
+  cases drawPick g ap <;> rfl
+
+/-- THEOREM (616.1a / 614.17c before the card data's choice): a row of a lower tier applies: the rows go first -/
+theorem drawWith_low (d : Game → Nat → Option EffI) (g : Game) (ap : Nat)
+    (ha : ∃ r ∈ rows g, r.applies (.draw ap) = true) (ht : lowTier g (.draw ap) < 5) :
+    drawWith d g ap = some (replT (.draw ap)) := by
+  unfold drawWith; rw [if_pos (List.any_eq_true.mpr (by obtain ⟨r, hr, h⟩ := ha; exact ⟨r, hr, h⟩))]
+  split <;> simp [ht]
 
 /-- what drawWith hands the loop is the card data's or the one step's draw -/
 theorem drawWith_cases (d : Game → Nat → Option EffI) (g : Game) (ap : Nat) (e : EffI) (h : drawWith d g ap = some e) :
     d g ap = some e ∨ e = replT (.draw ap) := by
   unfold drawWith at h; split at h
-  · rename_i e' he; exact .inl (he.trans h)
   · split at h
+    · rename_i e' he; split at h
+      · exact .inr (Option.some.inj h).symm
+      · exact .inl (he.trans h)
     · exact .inr (Option.some.inj h).symm
-    · cases h
+  · exact .inl h
 
 /-! ## combat damage (510.2) through the game's rows -/
 

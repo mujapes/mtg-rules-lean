@@ -129,12 +129,12 @@ theorem first_lowest (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (h
 
 /-- THEOREM (616.1a / 614.15): a self-replacement row is of the first tier; no other stored row is -/
 theorem tier_self (r : RRow) : tierOf r = 0 ↔ r.self = true := by
-  unfold tierOf; by_cases h1 : r.self = true <;> by_cases h2 : r.act = 11 <;> by_cases h3 : r.act = 9 <;> simp [h1, h2, h3]
+  unfold tierOf; by_cases h1 : r.self = true <;> simp [h1] <;> split <;> (try split) <;> (try split) <;> (try split) <;> omega
 
-/-- THEOREM (616.1b): a control-on-entry row (act 9) comes before every row of 616.1e (not self, not control) -/
+/-- THEOREM (616.1b): a control-on-entry row (act 9) comes before every row of 616.1c-e (not self, not control, not can't) -/
 theorem tier_control (r r' : RRow) (h : r.self = false) (hc : r.act = 9) (h' : r'.self = false) (hc' : r'.act ≠ 9) (hk : r'.act ≠ 11) :
     tierOf r < tierOf r' := by
-  unfold tierOf; simp [h, hc, h', hc', hk]
+  unfold tierOf; simp [h, hc, h', hc', hk]; split <;> (try split) <;> omega
 
 /-- THEOREM (616.1a with 616.1): when a self-replacement applies, the affected player must choose among
 self-replacements first -/
@@ -197,7 +197,7 @@ theorem enters_mods (r : RRow) (i : Nat) (fr : Zone) (m : EntM) :
 and then gets exactly those changes, by its new id (400.7): tapped (no tap event), +1/+1 counters put on
 it (122.6), control (layer 2, 613.1b) -/
 theorem enters_run (mk : Nat → Zone → EffI) (tok : Nat → EffI) (i : Nat) (fr to : Zone) (m : EntM)
-    (h : ¬(m.tap = false ∧ m.p1 = 0 ∧ m.ctl = 0)) :
+    (h : ¬m.plain) :
     dkG mk tok (.move i fr to m) = .bind (mk i to) (entE m) := by
   simp only [dkG, if_neg h]
 
@@ -325,5 +325,34 @@ theorem skip_row (g : Game) (pl : Nat) (st : Step) (ha : ∃ r ∈ rows g, r.app
     obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hl
     rw [hn']; simp only [replaceF, hc]
     rw [hn _ (show _ ∈ cands _ _ by rw [hc]; exact getD_mem c cs _)]; rfl
+
+end CR.ReplRules
+
+namespace CR.ReplRules
+open CR CR.Gm CR.ReplOne CR.ReplGame
+
+/-- THEOREM (616.1b-e, R8): the tiers of 616.1: control on entry (act 9) < enters as a copy (act 12, 616.1c) <
+enters back face up (act 13, 616.1d) < every other replacement (616.1e) -/
+theorem tier_order (r1 r2 r3 r4 : RRow) (h1 : r1.self = false ∧ r1.act = 9) (h2 : r2.self = false ∧ r2.act = 12)
+    (h3 : r3.self = false ∧ r3.act = 13) (h4 : r4.self = false ∧ r4.act ∉ [9, 11, 12, 13]) :
+    tierOf r1 < tierOf r2 ∧ tierOf r2 < tierOf r3 ∧ tierOf r3 < tierOf r4 := by
+  simp at h4
+  simp [tierOf, h1, h2, h3, h4]
+
+/-- THEOREM (616.1c / 707.2, R8): a copy-on-entry row makes the entering object enter as a copy of object x -/
+theorem copy_row (r : RRow) (i : Nat) (fr : Zone) (m : EntM) (h : r.act = 12) :
+    rw r (.move i fr .battlefield m) = some (.move i fr .battlefield { m with cp := r.x.toNat + 1 }) := by
+  unfold rw; rw [h]; rfl
+
+/-- THEOREM (616.1d, R8): a back-face row makes the entering card enter with its back face up -/
+theorem back_row (r : RRow) (i : Nat) (fr : Zone) (m : EntM) (h : r.act = 13) :
+    rw r (.move i fr .battlefield m) = some (.move i fr .battlefield { m with back := true }) := by
+  unfold rw; rw [h]; rfl
+
+/-- THEOREM (616.1c/d on the run, R8): the entry modifications run after the move: the new object (by its new
+id) becomes a copy of object cp - 1 (707.2, all copiable values) and its back face is up (Game.tback) -/
+theorem entX_run (m : EntM) (nid : Nat) (g : Game) (hc : 0 < m.cp) (hb : m.back = true) :
+    (entX m nid).run g = backF nid ((copyF nid (m.cp - 1)).run g) := by
+  unfold entX; simp only [if_pos hc, hb, if_true]; rfl
 
 end CR.ReplRules

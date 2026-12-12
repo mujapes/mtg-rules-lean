@@ -28,7 +28,7 @@ def kScheme : Nat := 1
 def kAttr : Nat := 2
 
 /-- extension tags (ext-tags.md 70-73) -/
-def deckTag : Nat := 70
+def deckTag : Nat := 85   -- R8: was 70 (collided with the replacement rows ReplGame.rTag)
 def upTag : Nat := 71
 def evTag : Nat := 72      -- Event.ext 72 [kind, player, id]: id was turned face up off the top of a deck (planeswalked to / set in motion / opened)
 def chaosTag : Nat := 73   -- Event.ext 73 [player]: chaos ensued for that player (311.7, 901.9b)

@@ -50,7 +50,7 @@ theorem mentor_none (k : Nat × Nat) (g : Game) (h : curObj g = 0) : (mentorE k)
 /-! ## 702.55 haunt -/
 
 def fHaunt : Nat := 210
-def hauntTag : Nat := 69
+def hauntTag : Nat := 86   -- R8: was 69 (collided with the layer store Game.lsTag)
 
 /-- "When this permanent is put into a graveyard from the battlefield" (subject: the card's new id) -/
 def hauntT : KT := { flag := fHaunt, pat := fun _ o _ e => diesP o e }

@@ -22,7 +22,7 @@ OWN CALL HOLES R37-3: "power" is the permanent's power field (SB.Perm.power) on 
 namespace CR.KwHarmonizeTap
 open CR CR.Gm CR.GameValid CR.GameValidAll CR.Ext CR.KwConvokeLoop
 
-def hmTag : Nat := 14
+def hmTag : Nat := 88   -- R8: was 14 (collided with the 104.4c draw record EffWinLose.drawTag)
 
 /-- the creature chosen to tap for the spell about to get id g.fresh -/
 def hmChosen (g : Game) : Option Nat :=

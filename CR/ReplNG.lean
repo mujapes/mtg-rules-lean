@@ -7,7 +7,7 @@ open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.FcastRun
 theorem wbF_fcast (ev : Game → Option REv) (g : Game) : (wbF ev g).fcast = g.fcast := by
   unfold wbF; split
   · rfl
-  · unfold ReplGame.wbG; split <;> rfl
+  · unfold prevLog ReplGame.wbG; split <;> split <;> rfl
 
 theorem evT_NG (P) (ev : Game → Option REv) (dk : REv → EffI) (orig : EffI)
     (hd : ∀ e, NG P (dk e)) (ho : NG P orig) : NG P (evT ev dk orig) :=
@@ -23,7 +23,7 @@ theorem dkG_NG (P) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i
     (ht : ∀ n, NG P (tok n)) : ∀ e, NG P (dkG mk tok e) :=
   dkG_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial)
     (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun _ _ hx => .inl hx)
-    (fun _ _ he hk => ⟨he, hk⟩) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun _ _ hx => .inl hx) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
 /-! ## NG -/
 
 
@@ -43,7 +43,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .bind e k, h => ⟨replT_NG P e h.1, fun n => replT_NG P (k n) (h.2 n)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_NG P (o i) (h i)
   | .look r k, h => fun i => replT_NG P (k i) (h i)
-  | .tap _ _, h => h
+  | .tap _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
@@ -52,10 +52,10 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .desig _ _ _, h => h
   | .book _ _, h => h
   | .gen _ _ _ _, h => h
-  | .lose _, h => h
+  | .lose _, _ => trivial
   | .delay _ _ _ _ _, h => h
-  | .attach _ _, h => h
-  | .attachP _ _, h => h
+  | .attach _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
+  | .attachP _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .putOnto _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h

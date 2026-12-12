@@ -55,7 +55,7 @@ colour player pl pays with life (written by any special action, FIn.sa / Ext.put
 counts, clamped to the cost's symbols. No row: every symbol is paid with mana. -/
 
 /-- ext tag of the Phyrexian life choice -/
-def phyTag : Nat := 2
+def phyTag : Nat := 87   -- R8: was 2 (collided with 702.179 speed rows, KwSpeed.spTag)
 
 def rowMana : List Int → Mana
   | [_, w, u, b, r, g, c] => ⟨w.toNat, u.toNat, b.toNat, r.toNat, g.toNat, c.toNat⟩
