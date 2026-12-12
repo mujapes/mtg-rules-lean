@@ -163,6 +163,6 @@ theorem sba_not_destruction (g : Game) (o : GO) (hb : onBf o = true) (hd : SB.di
     (hn : SB.dies (bfView g) { o.p with damage := 0, dt := false } = true) :
     Gm.act (bfView g) o = some { o with zone := sbaZ o ((bfView g).dout o.p.id), cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn } := by
   have hdo : dmgOnly (bfView g) o = false := by simp [dmgOnly, hn]
-  simp only [Gm.act, hb, hd, hdo, if_true, Bool.and_false, Bool.false_eq_true, if_false]
+  unfold Gm.act; rw [if_pos hb, if_pos hd]; simp [hdo]
 
 end CR.CovW1b_K14

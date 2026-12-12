@@ -151,13 +151,36 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
 
 /-! ## the SBA/trigger window -/
 
+/-- R7: a dying permanent's SBA result stays in its zone (regeneration, shield counter) or goes to the
+zone the one step chose (sbaZ) -/
+theorem act_dies_zone (V : SB.G) (x o : GO) (hb : onBf x = true) (hd : SB.dies V x.p = true) (h : Gm.act V x = some o) :
+    o.zone = x.zone ∨ o.zone = sbaZ x (V.dout x.p.id) := by
+  unfold Gm.act at h; rw [if_pos hb, if_pos hd] at h
+  by_cases h1 : (V.dout x.p.id == 1 && dmgOnly V x) = true
+  · rw [if_pos h1] at h; cases h; exact .inl rfl
+  rw [if_neg h1] at h
+  by_cases h2 : (V.dout x.p.id == 2 && dmgOnly V x) = true
+  · rw [if_pos h2] at h; cases h; exact .inl rfl
+  rw [if_neg h2] at h
+  by_cases h3 : (V.dout x.p.id == 3 && dmgOnly V x && x.p.ctrs.contains SB.CK.shield) = true
+  · rw [if_pos h3] at h; cases h; exact .inl rfl
+  rw [if_neg h3] at h; cases h; exact .inr rfl
+
+theorem sbaZ_stack (o : GO) (c : Nat) : sbaZ o c ≠ .stack := by
+  unfold sbaZ; split
+  · split <;> simp
+  · simp
+
 theorem act_stack (V : SB.G) (x o : GO) (h : Gm.act V x = some o) (hz : o.zone = .stack) : o = x := by
-  unfold Gm.act at h
-  split at h
-  · split at h
-    · split at h <;> cases h <;> simp_all [onBf]
-    · cases h; simp_all [onBf]
-  · split at h
+  by_cases hb : onBf x = true
+  · by_cases hd : SB.dies V x.p = true
+    · rcases act_dies_zone V x o hb hd h with h1 | h1
+      · have : x.zone = .battlefield := by simpa [onBf] using hb
+        rw [h1, this] at hz; cases hz
+      · exact absurd (h1.symm.trans hz) (sbaZ_stack _ _)
+    · unfold Gm.act at h; rw [if_pos hb, if_neg hd] at h; cases h; simp_all [onBf]
+  · unfold Gm.act at h; rw [if_neg hb] at h
+    split at h
     · cases h
     · split at h
       · rename_i z hp; cases h; exact absurd hz (pdest_spec V x z hp).2.1
@@ -184,15 +207,20 @@ theorem deathZ_out (z : Zone) : deathZ z ≠ .outside := by cases z <;> decide
 
 theorem dieZ_out (o : GO) : dieZ o ≠ .outside := by unfold dieZ; split; decide; exact deathZ_out _
 
+theorem sbaZ_out (o : GO) (c : Nat) : sbaZ o c ≠ .outside := by
+  unfold sbaZ; split
+  · split <;> first | decide | exact dieZ_out _
+  · exact dieZ_out _
+
 theorem act_not_out (V : SB.G) (x o : GO) (h : Gm.act V x = some o) (hx : x.zone ≠ .outside) : o.zone ≠ .outside := by
-  unfold Gm.act at h
-  split at h
-  · split at h
-    · split at h <;> cases h
-      · exact hx
-      · exact dieZ_out _
-    · cases h; exact hx
-  · split at h
+  by_cases hb : onBf x = true
+  · by_cases hd : SB.dies V x.p = true
+    · rcases act_dies_zone V x o hb hd h with h1 | h1
+      · rw [h1]; exact hx
+      · rw [h1]; exact sbaZ_out _ _
+    · unfold Gm.act at h; rw [if_pos hb, if_neg hd] at h; cases h; exact hx
+  · unfold Gm.act at h; rw [if_neg hb] at h
+    split at h
     · cases h
     · split at h
       · rename_i z hp; cases h; exact (pdest_spec V x z hp).2.2.1
