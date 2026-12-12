@@ -2607,7 +2607,7 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game; a b c: filters (-1 any): object/player, source /
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11); a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
 counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
@@ -2643,6 +2643,7 @@ def pmatch (r : RRow) : REv → Bool
       | .dmgPl p _ _ => (r.pat == 1 || r.pat == 10) && flt r.a p && flt r.b s
       | .plus t _ | .ctr t _ _ | .loy t _ => r.pat == 2 && flt r.a t
       | .life p d => ((r.pat == 3 && decide (0 < d)) || (r.pat == 4 && decide (d < 0))) && flt r.a p
+      | .unctr t _ _ => r.pat == 15 && flt r.a t   -- R11 (614.1a: any event): counters REMOVED from t
       | _ => false
   | .draw p => r.pat == 5 && flt r.a p
   | .move i fr to _ => r.pat == 6 && flt r.a i && flt r.b (zc fr) && flt r.c (zc to)
@@ -2890,7 +2891,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -2908,6 +2909,21 @@ def sbaZ (o : GO) (c : Nat) : Zone :=
   · simp
 
 @[simp] theorem sbaZ_zero (o : GO) : sbaZ o 0 = dieZ o := by simp [sbaZ]
+
+/-- R11 (713.8 / 731.3 in the SAME event): the zone code a permanent o on the battlefield goes to in this SBA
+round (as `act` decides: not when regenerated or its shield counter is removed instead) -/
+def dyingCode (V : G) (o : GO) : Option Nat :=
+  if dies V o.p then
+    if (V.dout o.p.id == 1 || V.dout o.p.id == 2) && dmgOnly V o then none
+    else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then none
+    else some (zcode (sbaZ o (V.dout o.p.id)))
+  else none
+
+/-- the SBA view: a component's destination is where its permanent went (partDestOf) or, when the permanent
+leaves the battlefield in this very round, where it goes now (dyingCode): one permanent leaves and its cards
+are put into that zone together (713.8, 731.3) -/
+def bfView (g : Game) : G := { bfViewB g with partDest := fun i =>
+  (partDestOf g i).or ((g.objs.find? (fun o => o.p.id == i && onBf o)).bind (dyingCode (bfViewB g))) }
 
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
 (never the battlefield, the stack or outside the game) -/
