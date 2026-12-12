@@ -188,7 +188,7 @@ theorem cmove_wd (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    exact tmoveT_wd R ctr cpy dest tgt legal (.attack ap _) s.c
+    exact tmoveT_wd R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap => exact window_wd R.abil _ _ _
   | fight dp asg => simp only [CMove.apply0]; split <;> rfl
 
@@ -206,10 +206,16 @@ theorem entW_wd (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).w
   · exact window_wd R.abil _ _ _
   · split <;> rfl
 
+
+theorem thenW_wd (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : (thenW R X p src s).wd = s.wd := by
+  unfold thenW; split
+  · rfl
+  · show (entW0 R _ _ s).wd = s.wd; unfold entW0; rw [if_pos rfl]; exact window_wd R.abil _ _ _
+
 theorem advStepX_wd (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : (advStepX R X a fs).ps.s.wd = fs.ps.s.wd := by
   unfold advStepX; dsimp only; split
   · rfl
-  · exact entW_wd R X _ _
+  · exact (entW_wd R X _ _).trans (thenW_wd R X _ _ _)
 
 theorem settleC_wd (R : Rules) (c : CS) : (settleC R c).ps.s.wd = c.ps.s.wd := by
   unfold settleC; split

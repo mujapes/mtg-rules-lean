@@ -138,6 +138,7 @@ structure Game where
   pteffs : List (Nat × Int × Int × Bool) := []   -- 613.4b P/T-setting effects in timestamp order: (object id, power, toughness, until end of turn?)
   teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?, existing subtypes it removes first ("loses all other creature types", 701.72a ruling))
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
+  atkB : List Nat := []   -- R12 (310.11, 704.5x/y): the battles attacked in the current combat (from the attack declaration to the end of combat; OWN CALL: not shortened when attackers leave combat)
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
   picks : Nat × Nat → Nat := fun _ => 0   -- 608.2d: option each player picked for choice key k (loop input FIn.order ch)
@@ -2607,7 +2608,7 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game; a b c: filters (-1 any): object/player, source /
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11); a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
 counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
@@ -2643,6 +2644,7 @@ def pmatch (r : RRow) : REv → Bool
       | .dmgPl p _ _ => (r.pat == 1 || r.pat == 10) && flt r.a p && flt r.b s
       | .plus t _ | .ctr t _ _ | .loy t _ => r.pat == 2 && flt r.a t
       | .life p d => ((r.pat == 3 && decide (0 < d)) || (r.pat == 4 && decide (d < 0))) && flt r.a p
+      | .unctr t _ _ => r.pat == 15 && flt r.a t   -- R11 (614.1a: any event): counters REMOVED from t
       | _ => false
   | .draw p => r.pat == 5 && flt r.a p
   | .move i fr to _ => r.pat == 6 && flt r.a i && flt r.b (zc fr) && flt r.c (zc to)
@@ -2680,6 +2682,13 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 13, .move i fr .battlefield m => some (.move i fr .battlefield { m with back := true })   -- R8 616.1d: enters back face up
     | _, e => some e
 
+/-- R11 (614.10b): a skip-then-act row (act 14) replaces the skip by its source's pending action (.act src 2,
+read by ReplGame.skd / thenOf); every other row as `rw` -/
+def rwT (r : RRow) (e : REv) : Option REv :=
+  if r.act = 14 then (match e with | .skip _ _ => some (.act r.src.toNat 2) | e => some e) else rw r e
+
+theorem rwT_eq (r : RRow) (h : r.act ≠ 14) : rwT r = rw r := by funext e; simp [rwT, h]
+
 /-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
 then every other one (616.1e). R7 (614.17c): a "can't" row (act 11) comes right after the
 self-replacements, so only those can modify an event that can't happen -/
@@ -2707,7 +2716,7 @@ markers, never candidates; 615.12: while one matches a damage event, no preventi
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
   { tag := tag, tier := tierOf r,
     applies := fun e => alive g r && pmatch r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
-    rewrite := rw r }
+    rewrite := rwT r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/
 def stored (g : Game) : List (Rep REv) :=
@@ -2806,7 +2815,7 @@ def partDestOf (g : Game) (i : Nat) : Option Nat :=
     (fun e => match e with | .zone _ _ _ z2 => some (zcode z2) | _ => none)
 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := g.atkB, partDest := partDestOf g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -2889,7 +2898,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := g.atkB, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -2907,6 +2916,24 @@ def sbaZ (o : GO) (c : Nat) : Zone :=
   · simp
 
 @[simp] theorem sbaZ_zero (o : GO) : sbaZ o 0 = dieZ o := by simp [sbaZ]
+
+/-- R11 (713.8 / 731.3 in the SAME event): the zone code a permanent o on the battlefield goes to in this SBA
+round (as `act` decides: not when regenerated or its shield counter is removed instead) -/
+def dyingCode (V : G) (o : GO) : Option Nat :=
+  if dies V o.p then
+    if (V.dout o.p.id == 1 || V.dout o.p.id == 2) && dmgOnly V o then none
+    else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then none
+    else some (zcode (sbaZ o (V.dout o.p.id)))
+  else none
+
+/-- where the permanent with id i went, or goes in this SBA round -/
+def partDestNow (g : Game) (i : Nat) : Option Nat :=
+  (partDestOf g i).or ((g.objs.find? (fun o => o.p.id == i && onBf o)).bind (dyingCode (bfViewB g)))
+
+/-- the SBA view: a component goes where its permanent went or goes in this very round: one permanent leaves
+the battlefield and its cards are put into that zone together (713.8, 731.3) -/
+def bfView (g : Game) : G := { bfViewB g with partDest := partDestNow g }
+
 
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
 (never the battlefield, the stack or outside the game) -/
@@ -3174,10 +3201,10 @@ theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
   rcases h with (((hp | hd) | hc) | hz) | hq
   · have := markPls_live_lt g hp; omega
   · obtain ⟨q, hq, hdq⟩ := List.any_eq_true.mp hd
-    simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hdq]⟩); omega
   · obtain ⟨q, hq, hcq⟩ := List.any_eq_true.mp hc
-    simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hcq]⟩); omega
   · obtain ⟨o, ho, hco⟩ := List.any_eq_true.mp hz
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hco]⟩); omega

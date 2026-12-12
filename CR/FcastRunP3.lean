@@ -53,7 +53,7 @@ theorem cmove_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (X : RCtx) (hX : DrawN
   | band _ _ => fr_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    fr_by tmoveT_fr R hR ctr cpy dest tgt legal (.attack ap _) s.c
+    fr_by tmoveT_fr R hR ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show FR P s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
     exact (window_fr _ _ _ _).after (drawC_fr X hX ap s.c.ps.s.g)
@@ -102,10 +102,20 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
       · rfl
       · show (enter p s.g).fcast = s.g.fcast; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
+
+theorem thenW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (src : Option Nat) (s : WG) : FR P s (thenW R X p src s) := by
+  unfold thenW; split
+  · fr_rfl
+  · rename_i e he
+    obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
+    have hX2 : DrawNG P { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
+    show FR P s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
+    exact (window_fr _ _ _ _).after (drawC_fr _ hX2 p.active s.g)
+
 theorem advStepX_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (a : Bool) (fs : FS) : FR P fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · fr_rfl
-  · fr_by entW_fr R X hX _ _
+  · fr_by (entW_fr R X hX _ _).after (thenW_fr R X hX _ _ _)
 
 theorem settleC_fr (R : Rules) (c : CS) : FR P c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

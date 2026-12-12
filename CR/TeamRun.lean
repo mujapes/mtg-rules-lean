@@ -378,7 +378,7 @@ theorem cmove_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => tr_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    tr_by tmoveT_tr R ctr cpy dest tgt legal (.attack ap _) s.c
+    tr_by tmoveT_tr R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show TR s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
     exact (window_tr _ _ _ _).after (drawC_tk X ap s.c.ps.s.g)
@@ -408,10 +408,17 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
       · rfl
       · show (enter p s.g).tk = s.g.tk; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
+
+theorem thenW_tr (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : TR s (thenW R X p src s) := by
+  unfold thenW; split
+  · tr_rfl
+  · show TR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
+    exact (window_tr _ _ _ _).after (drawC_tk _ p.active s.g)
+
 theorem advStepX_tr (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : TR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · tr_rfl
-  · tr_by entW_tr R X _ _
+  · tr_by (entW_tr R X _ _).after (thenW_tr R X _ _ _)
 
 theorem settleC_tr (R : Rules) (c : CS) : TR c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

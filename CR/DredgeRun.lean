@@ -61,7 +61,8 @@ theorem dredgeE_NG (P : Pm → Prop) (ap c : Nat) : ∀ k, NG P (dredgeE ap c k)
 
 /-- whole-game side conditions: dredge keeps every player a seat (RCtxOK) and creates no free
 cast permission (DrawNG), so the loop theorems that take them apply to games with dredge -/
-theorem dredge_rctx_ok (n : Nat) (X : RCtx) (ch) : RCtxOK n (withDredge X ch) := by
+theorem dredge_rctx_ok (n : Nat) (X : RCtx) (ch) (hS : ∀ g s e, X.skThen g s = some e → e.seatOK n) : RCtxOK n (withDredge X ch) := by
+  refine ⟨?_, hS⟩
   intro g ap e he
   simp only [withDredge, dredgeR] at he
   split at he
@@ -70,7 +71,8 @@ theorem dredge_rctx_ok (n : Nat) (X : RCtx) (ch) : RCtxOK n (withDredge X ch) :=
     · cases he
   · cases he
 
-theorem dredge_drawNG (P : Pm → Prop) (X : RCtx) (ch) : DrawNG P (withDredge X ch) := by
+theorem dredge_drawNG (P : Pm → Prop) (X : RCtx) (ch) (hS : ∀ g s e, X.skThen g s = some e → NG P e) : DrawNG P (withDredge X ch) := by
+  refine ⟨?_, hS⟩
   intro g ap e he
   simp only [withDredge, dredgeR] at he
   split at he

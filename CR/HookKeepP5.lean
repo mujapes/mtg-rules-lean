@@ -16,19 +16,19 @@ syntax "hkg" : tactic
 macro_rules | `(tactic| hkg) => `(tactic| first | exact HK.refl _ | exact XE.hk ⟨rfl, rfl, rfl⟩ | (split <;> hkg))
 
 /-- card-data condition on the draw replacement: every effect it yields keeps the hooks -/
-def DrawHK (X : RCtx) : Prop := ∀ g ap e, X.drawR g ap = some e → HKD e
+def DrawHK (X : RCtx) : Prop := (∀ g ap e, X.drawR g ap = some e → HKD e) ∧ (∀ g s e, X.skThen g s = some e → HKD e)   -- R10: and the skip-then-act actions
 
 theorem drawC_hk (X : RCtx) (hX : DrawHK X) (ap : Nat) (g : Game) : HK g (drawC X ap g) := by
   unfold drawC; split
-  · rename_i e he; exact run_hk e g (hX g ap e he)
+  · rename_i e he; exact run_hk e g (hX.1 g ap e he)
   · unfold drawG; split
     · exact XE.hk ⟨rfl, rfl, rfl⟩
     · unfold drawEvG; hkg
 
 theorem skipX_hk (R : Rules) (s : FC) (X : RCtx) (hX : DrawHK X) : DrawHK (skipX R s X) := by
   unfold skipX; split
-  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact ReplKeep.drawWith_all HKD _ hX (fun ap => ReplKeep.replT_HKD _ trivial)
+  · refine ⟨?_, hX.2⟩; intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact ⟨ReplKeep.drawWith_all HKD _ hX.1 (fun ap => ReplKeep.replT_HKD _ trivial), hX.2⟩
 
 theorem wbG_hk (tr : List (Nat × Nat × Nat)) (g : Game) : HK g (wbG tr g) :=
   ⟨(wbG_hooks tr g).1, (wbG_hooks tr g).2.1, by
@@ -110,7 +110,7 @@ theorem cmove_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
   | band _ _ => hkg
   | attackAt ap as =>
     simp only [CMove.apply0]
-    exact tmoveT_hk R hR ctr cpy dest tgt legal (.attack ap _) s.c
+    exact tmoveT_hk R hR ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show HK s.c.ps.s.g (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g }).g
     exact (drawC_hk X hX ap s.c.ps.s.g).trans (window_hk _ _ _ _)

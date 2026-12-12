@@ -106,7 +106,8 @@ theorem cmove_ok0 (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c
   | attackAt ap as =>
     have r := tplayT_ok R ctr cpy dest tgt legal
       [.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))] s.c h h6
-    simp only [CMove.apply0]; exact r
+    simp only [CMove.apply0, atkSet]
+    exact ⟨setGame_inv _ _ r.1 rfl rfl rfl, v6_of_back _ _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) r.2⟩
   | draw ap =>
     have f := drawC_facts X ap s.c.ps.s.g h.1
     have hw : WinOK (setGame (drawC X ap s.c.ps.s.g) s.c).ps.s := by

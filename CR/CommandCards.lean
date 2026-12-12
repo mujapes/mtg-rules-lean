@@ -22,7 +22,7 @@ theorem cmd_not_bf (o : GO) (h : o.zone = .command) : onBf o = false := by
 /-- every permanent the SBA view sees comes from a battlefield object -/
 theorem bfView_from_bf (g : Game) (p : SB.Perm) (h : p ∈ (bfView g).bf) :
     ∃ o ∈ g.objs, onBf o = true ∧ o.p = p := by
-  simp only [bfView, List.mem_map, List.mem_filter] at h
+  simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hb⟩, rfl⟩ := h; exact ⟨o, ho, hb, rfl⟩
 
 /-- 313.2/314.2/315.3 (no permanents): a command-zone object is not in the battlefield view -/

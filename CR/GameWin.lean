@@ -275,7 +275,7 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
   have happ : applies s.g = true := by
     unfold applies SB.applies; simp only [Bool.or_eq_true]
     refine Or.inl (Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩))))
-    simp only [bfView, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
   unfold wstep; rw [if_pos happ]; simp only
   refine List.mem_append_right _ (List.mem_filter.mpr ⟨TrigMulti.more_keeps _ _ _ (TrigMulti.onceT_keeps _ _ _ _ ?_ (.inl h1)), by simpa using hif⟩)
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc

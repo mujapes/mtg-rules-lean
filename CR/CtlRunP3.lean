@@ -60,7 +60,7 @@ theorem cmove_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => ck_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    ck_by tmoveT_or R ctr cpy dest tgt legal (.attack ap _) s.c
+    ck_by tmoveT_or R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show OR s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
     exact (window_or _ _ _ _).after (OR.sub (drawC_ctl X ap s.c.ps.s.g))
@@ -93,10 +93,17 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
         revert hl; cases e.2.2 <;> simp [DDur.lasting, DDur.on]
       · exact fun e he hl => enter_ctl p s.g e he (DDur.lasting_eot _ hl)
 
+
+theorem thenW_or (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : OR s (thenW R X p src s) := by
+  unfold thenW; split
+  · ck_rfl
+  · show OR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
+    exact (window_or _ _ _ _).after (OR.sub (drawC_ctl _ p.active s.g))
+
 theorem advStepX_or (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : OR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · ck_rfl
-  · ck_by entW_or R X _ _
+  · ck_by (entW_or R X _ _).after (thenW_or R X _ _ _)
 
 theorem settleC_or (R : Rules) (c : CS) : OR c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

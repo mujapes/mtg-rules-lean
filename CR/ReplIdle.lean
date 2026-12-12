@@ -47,7 +47,10 @@ theorem rw_noD (rr : RRow) (t : Nat) (e e' : REv) (he : isD t e = false) (h : rw
 theorem row_noD {g : Game} {r : Rep REv} (hr : r ∈ rows g) (t : Nat) (e e' : REv) (he : isD t e = false)
     (h : r.rewrite e = some e') : isD t e' = false := by
   rcases mem_rows hr with ⟨k, rr, rfl⟩ | ⟨o, rfl⟩ | ⟨o, rfl⟩
-  · exact rw_noD rr t e e' he h
+  · have h' : rwT rr e = some e' := h
+    unfold rwT at h'; split at h'
+    · split at h' <;> (cases h'; first | rfl | exact he)
+    · exact rw_noD rr t e e' he h'
   · cases e with
     | destroy i => simp [regRow] at h; subst h; rfl
     | _ => simp [regRow] at h; subst h; exact he

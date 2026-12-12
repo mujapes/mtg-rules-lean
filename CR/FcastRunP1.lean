@@ -164,11 +164,11 @@ theorem tapAll_fc : ∀ (g : Game) (l : List Nat), (tapAll g l).fcast = g.fcast 
 theorem step_fc (g : Game) : (Gm.step g).fcast = g.fcast := by unfold Gm.step; split <;> rfl
 
 /-- the replacement draw effects (614.11) grant only P-permissions -/
-def DrawNG (P : Pm → Prop) (X : RCtx) : Prop := ∀ g ap e, X.drawR g ap = some e → NG P e
+def DrawNG (P : Pm → Prop) (X : RCtx) : Prop := (∀ g ap e, X.drawR g ap = some e → NG P e) ∧ (∀ g s e, X.skThen g s = some e → NG P e)   -- R10: and the skip-then-act actions
 
 theorem drawC_fr (X : RCtx) (hX : DrawNG P X) (ap : Nat) (g : Game) : ∀ x ∈ (drawC X ap g).fcast, x ∈ g.fcast ∨ P x := by
   unfold drawC; split
-  · rename_i e he; exact run_fc e g (hX g ap e he)
+  · rename_i e he; exact run_fc e g (hX.1 g ap e he)
   · unfold drawG; split <;> exact fun x hx => .inl hx
 
 theorem foldl_fc {α : Type} (f : Game → α → Game) (hf : ∀ g a, (f g a).fcast = g.fcast) :

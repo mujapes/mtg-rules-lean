@@ -39,7 +39,7 @@ theorem applies_of (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk :
     simp only [plView, hs, if_true]
     have e : (tvl g 0 g.pls)[k]? = some (tv g k p) := by rw [tvl_get]; simp [hk]
     exact List.mem_of_getElem? e
-  simp [applies, SB.applies, bfView, this]
+  simp [applies, SB.applies, bfView, bfViewB, this]
 
 /-- the record seat k has after an SBA round of a shared-team game -/
 theorem step_get (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)

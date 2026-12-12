@@ -61,7 +61,7 @@ theorem own_regen_code (g : Game) (t : Nat) (ha : ∃ r ∈ rows g, r.applies (.
 destruction by damage only) -/
 theorem dmgOnly_views (g : Game) (o : GO) : dmgOnly (bfView g) o = dmgOnly (bfView0 g) o := by
   unfold dmgOnly; congr 1
-  unfold SB.dies SB.before SB.hasOpp; simp only [bfView, bfView0]
+  unfold SB.dies SB.before SB.hasOpp; simp only [bfView, bfViewB, bfView0]
   have : ∀ t : Int, (decide (0 < t) && decide (t ≤ 0)) = false := fun t => by by_cases h : 0 < t <;> simp [h] <;> omega
   simp [this]; rfl
 
@@ -210,7 +210,7 @@ open CR CR.Gm CR.ReplOne CR.ReplGame
 is skipped and the turn is marked, so every later step of it is skipped as well, until its cleanup step -/
 theorem turn_skipped (g : Game) (pl : Nat) (h : replG g (.skip pl turnCode) = none) :
     skipNow g pl .untap = true ∧ mkTurn g pl ∈ (skipWb g pl .untap).ext skTag := by
-  have ht : turnSkip g pl .untap = true := by simp [turnSkip, h]
+  have ht : turnSkip g pl .untap = true := by simp [turnSkip, h, skd]
   refine ⟨by simp [skipNow, ht], ?_⟩
   simp only [skipWb, if_true]; unfold ReplGame.marks
   simp [ht, phaseLast]; split <;> simp
@@ -222,12 +222,15 @@ theorem marked_skipped (g : Game) (pl : Nat) (st : Step) (h : marked g pl st = t
 /-- THEOREM (614.10, R8): a phase whose first step the one step replaces by nothing is skipped as a whole -/
 theorem phase_skipped (g : Game) (pl : Nat) (st : Step) (hf : phaseFirst st = true)
     (h : replG g (.skip pl (phaseCode st)) = none) : skipNow g pl st = true := by
-  have : phaseSkip g pl st = true := by simp [phaseSkip, hf, h]
+  have : phaseSkip g pl st = true := by simp [phaseSkip, hf, h, skd]
   simp [skipNow, this]
 
 /-- THEOREM (614.10: the skip ends with its unit): after a skipped cleanup step the turn's mark is gone -/
+theorem mkTurn_not_then (g : Game) (pl : Nat) (r : Option REv) : mkTurn g pl ∉ thenOf r := by
+  unfold thenOf; split <;> simp [mkTurn] <;> omega
+
 theorem turn_mark_ends (g : Game) (pl : Nat) : mkTurn g pl ∉ (skipWb g pl .cleanup).ext skTag := by
-  simp [skipWb, ReplGame.marks]
+  simp [skipWb, ReplGame.marks, mkTurn_not_then]
 
 end CR.ReplR8
 
@@ -290,8 +293,8 @@ with no skip mark at all: every turn / phase skip in progress ends at the latest
 after it, also when its phase's last step was never visited (an added step, 500.9, jumped past it) -/
 theorem taken_step_unmarked (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
     (advStepX R X a fs).ps.s =
-      entW R X (pnext R a fs) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with
-        g := clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g } := by
+      entW R X (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g)
+        { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g }) := by
   simp [advStepX, h]
 
 /-- and a skipped step writes only the marks of its own turn / phase (ReplGame.marks): the marks stored
