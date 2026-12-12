@@ -40,16 +40,10 @@ theorem entW_ar (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : AR s (entW R X p
   · ar_by window_ar R.abil _ _ _
   · split <;> ar_rfl
 
-
-theorem thenW_ar (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : AR s (thenW R X p src s) := by
-  unfold thenW; split
-  · ar_rfl
-  · show AR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]; ar_by window_ar R.abil _ _ _
-
 theorem advStepX_ar (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : AR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · ar_rfl
-  · ar_by (entW_ar R X _ _).after (thenW_ar R X _ _ _)
+  · ar_by entW_ar R X _ _
 
 theorem settleC_ar (R : Rules) (c : CS) : AR c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

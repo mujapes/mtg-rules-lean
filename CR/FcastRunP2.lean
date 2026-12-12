@@ -27,8 +27,8 @@ theorem discG_fc (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R p
 
 theorem skipX_ng (R : Rules) (s : FC) (X : RCtx) (hX : DrawNG P X) : DrawNG P (skipX R s X) := by
   unfold skipX; split
-  · refine ⟨?_, hX.2⟩; intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
-  · exact ⟨ReplKeep.drawWith_all (NG P) _ hX.1 (fun ap => ReplKeep.replT_NG P _ trivial), hX.2⟩
+  · intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
+  · exact ReplKeep.drawWith_all (NG P) _ hX (fun ap => ReplKeep.replT_NG P _ trivial)
 
 syntax "gfc" : tactic
 macro_rules | `(tactic| gfc) => `(tactic| first | rfl | (split <;> gfc) |

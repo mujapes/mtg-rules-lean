@@ -408,17 +408,10 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
       · rfl
       · show (enter p s.g).tk = s.g.tk; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
-
-theorem thenW_tr (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : TR s (thenW R X p src s) := by
-  unfold thenW; split
-  · tr_rfl
-  · show TR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_tr _ _ _ _).after (drawC_tk _ p.active s.g)
-
 theorem advStepX_tr (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : TR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · tr_rfl
-  · tr_by (entW_tr R X _ _).after (thenW_tr R X _ _ _)
+  · tr_by entW_tr R X _ _
 
 theorem settleC_tr (R : Rules) (c : CS) : TR c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

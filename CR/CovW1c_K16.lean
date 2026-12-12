@@ -34,8 +34,12 @@ theorem protNow_ok (g : Game) (prot : Nat → Option Nat) (b p : Nat) (h : protN
   split at h
   · split at h
     · cases h; assumption
+    · split at h
+      · cases h
+      · exact pick_ok g b p h
+  · split at h
+    · cases h
     · exact pick_ok g b p h
-  · exact pick_ok g b p h
 
 /-- SCHEMA (310.9f, 704.5y): a designated protector who can still be the protector stays the protector -/
 theorem protNow_keep (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
@@ -52,7 +56,7 @@ theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf 
 /-- SCHEMA (310.9, 704.5x/704.5y): a battle for which some player in the game can be the protector
 always has a protector (none designated, or one who can't be: the controller chooses one) -/
 theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : p < g.pls.length)
-    (hok : protOK g b p = true) : (protNow g prot b).isSome = true := by
+    (hok : protOK g b p = true) (hna : g.atkB.contains b = false) : (protNow g prot b).isSome = true := by
   unfold protNow
   have hpick : (protPick g b).isSome = true := by
     have hm : p ∈ (List.range g.pls.length).filter (protOK g b) := List.mem_filter.mpr ⟨List.mem_range.mpr hp, hok⟩
@@ -62,8 +66,8 @@ theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : 
   split
   · split
     · rfl
-    · exact hpick
-  · exact hpick
+    · rw [if_neg (by simp [hna])]; exact hpick
+  · rw [if_neg (by simp [hna])]; exact hpick
 
 /-- SCHEMA (310.12a, 704.5y): the protector of a Siege is an opponent of its controller, in the game -/
 theorem siege_opponent (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : SB.Perm)
@@ -98,5 +102,21 @@ theorem attack_battle_iff (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) 
     atkTgtOK g prot n ap (.battle i) = true ↔
       (permOf g i).any (·.siege) = true ∧ ∃ d, protNow g prot i = some d ∧ d ≠ ap ∧ d < n := by
   simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq]
+
+end CR.CovW1c_K16
+
+/-! ## R12 (310.11): the protector waits while the battle is being attacked -/
+namespace CR.CovW1c_K16
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- THEOREM (310.11, 704.5x/y): while a battle is being attacked, a protector who can no longer be its protector
+is not replaced: the battle has no protector until combat ends -/
+theorem protNow_waits (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
+    (hn : protOK g b p = false) (ha : g.atkB.contains b = true) : protNow g prot b = none := by
+  simp [protNow, hd, hn, ha]
+
+/-- THEOREM (310.11): a Siege that is being attacked is not put into the graveyard for lack of a protector -/
+theorem attacked_siege_waits (V : SB.G) (o : SB.Perm) (ha : V.atkB.contains o.id = true) :
+    (o.siege && !SB.hasOpp V o.ctrl && !V.atkB.contains o.id) = false := by simp [ha]
 
 end CR.CovW1c_K16

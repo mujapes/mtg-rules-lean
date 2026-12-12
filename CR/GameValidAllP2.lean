@@ -61,9 +61,11 @@ def xtAfter (n : Nat) (p : TurnPos) (g : Game) : List Nat :=
 
 def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xturns := xtAfter n p s.g } }
 
+-- R12 (310.11): the battles attacked stay recorded during the combat steps only
+def atkKeep (p : TurnPos) (g : Game) : List Nat :=
+  if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
 /-- the added-step queue and the extra-turn list written back in one update (advStepX) -/
-def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active } }   -- R43: apl mirrors the active seat (702.161a)
-
+def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active, atkB := atkKeep p s.g } }   -- R43: apl mirrors the active seat (702.161a)
 
 theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < R.table.n)
     (hadv : (advanceG R.table.n fs.ps.s.g att fs.pos).active < R.table.n) : (pnext R att fs).active < R.table.n := by
@@ -90,24 +92,6 @@ def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
     ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs.ps.s).g
       (pnext R attacked fs).active (pnext R attacked fs).step
 
-/-- R10 (614.10b): the source of a pending skip-then-act action (row [-1, src] the skip left in the marks) -/
-def thenSrc (g : Game) : Option Nat :=
-  ((g.ext ReplGame.skTag).find? (fun r => r.head? == some (-1))).map (fun r => (r.getD 1 0).toNat)
-
-/-- R10 (614.10b): the first thing that happens in the step taken next: the action (card data X.skThen) is
-taken, then SBAs and triggers as after a draw step's draw (the same entry: entW0 at a draw position with the
-action as the draw's replacement). Several pending: the first (OWN CALL) -/
-def thenW (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : WG :=
-  match src.bind (X.skThen s.g) with
-  | none => s
-  | some e => entW0 R { X with drawR := fun _ _ => some e } { p with step := .draw } s
-
-theorem thenW_ok (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
-    Inv { c with ps := { c.ps with s := thenW R X p src c.ps.s } } ∧ Valid₆ (thenW R X p src c.ps.s) := by
-  unfold thenW; split
-  · exact ⟨h, h6⟩
-  · exact entW0_ok R _ _ c h h6
-
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   let p := pnext R attacked fs
   -- 500.9 (R26): the added steps still waiting stay recorded in the game
@@ -118,7 +102,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
     { pos := p, again := false,
       ps := { s := { s0 with g := ReplGame.skipWb s0.g p.active p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
   else
-  let s := entW R X p (thenW R X p (thenSrc s0.g) { s0 with g := ReplGame.clrSk s0.g })   -- R9 (614.10): a step taken ends every skip mark; R10 (614.10b): a pending skip-then-act action first
+  let s := entW R X p { s0 with g := ReplGame.clrSk s0.g }   -- R9 (614.10): a step taken ends every skip mark
   let act := p.step = .cleanup && cleanupActs s
   { pos := p, again := act,
     ps := { s := s, active := p.active, holder := p.active,

@@ -98,17 +98,10 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
       · rfl
       · show (enter p s.g).outside = s.g.outside; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
-
-theorem thenW_or (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : OR s (thenW R X p src s) := by
-  unfold thenW; split
-  · or_rfl
-  · show OR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_or _ _ _ _).after (drawC_sub _ p.active s.g)
-
 theorem advStepX_or (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : OR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · or_rfl
-  · or_by (entW_or R X _ _).after (thenW_or R X _ _ _)
+  · or_by entW_or R X _ _
 
 theorem settleC_or (R : Rules) (c : CS) : OR c.ps.s (settleC R c).ps.s := by
   unfold settleC; split

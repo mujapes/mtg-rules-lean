@@ -33,16 +33,6 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
       · exact ⟨rfl, rfl, rfl⟩
       · unfold enter; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
 
-
-theorem thenW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (src : Option Nat) (s : WG) : WK s (thenW R X p src s) := by
-  unfold thenW; split
-  · exact HK.refl _
-  · rename_i e he
-    obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
-    have hX2 : DrawHK { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
-    show WK s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (drawC_hk _ hX2 p.active s.g).trans (window_hk _ _ _ _)
-
 theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : Bool) (fs : FS) : WK fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split
   · refine ⟨rfl, rfl, ?_⟩
@@ -51,6 +41,6 @@ theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : B
     rw [if_neg (by decide)]
     rw [show ∀ tr (g : Game), (ReplGame.wbG tr g).ext 23 = g.ext 23 from fun tr g => by unfold ReplGame.wbG; split <;> simp [ReplGame.rTag]]
     exact List.prefix_refl _
-  · exact (thenW_hk R X hX _ _ _).trans (entW_hk R X hX hT _ _)
+  · exact entW_hk R X hX hT _ _
 
 end CR.HookKeepP6

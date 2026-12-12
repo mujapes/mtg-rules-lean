@@ -23,7 +23,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.defense == 0 && (o.battleNS || (o.siege && !o.chapterPending))) ||        -- 704.5v Siege (pending trigger source stays); 122.1g non-Siege battle: unconditional
-  (o.siege && !hasOpp g o.ctrl) ||                                         -- 310.11/704.5w: no legal protector exists
+  (o.siege && !hasOpp g o.ctrl && !g.atkB.contains o.id) ||                                         -- 310.11/704.5w: no legal protector exists
   (o.aura && (match o.attached with                                       -- 704.5m, 303.4c/d
     | none => (match o.attachedPl with
         | none => true

@@ -470,25 +470,15 @@ def mkPhase (g : Game) (pl : Nat) (st : Step) : List Int := [(pl : Int), 1, (pha
 /-- a turn / phase of pl whose skip started (614.10: it is skipped as a whole) -/
 def marked (g : Game) (pl : Nat) (st : Step) : Bool := (g.ext skTag).any fun r => r == mkTurn g pl || r == mkPhase g pl st
 
-/-- R10 (614.10b): the outcome of the one step on a skip event means "skipped": replaced by nothing, or by the
-skip-then-act result (.act src 2) -/
-def skd : Option REv → Bool
-  | none => true
-  | some (.act _ 2) => true
-  | _ => false
-/-- the source whose skip-then-act row skipped it -/
-def thenOf : Option REv → List (List Int)
-  | some (.act s 2) => [[-1, (s : Int)]]
-  | _ => []
 /-- 614.10: a turn is skipped when its beginning (its untap step) is replaced by nothing; a phase when its
 first step begins (once started, it can no longer be skipped: the skip waits, 614.10) -/
-def turnSkip (g : Game) (pl : Nat) (st : Step) : Bool := st == .untap && skd (replG g (.skip pl turnCode))
-def phaseSkip (g : Game) (pl : Nat) (st : Step) : Bool := phaseFirst st && skd (replG g (.skip pl (phaseCode st)))
+def turnSkip (g : Game) (pl : Nat) (st : Step) : Bool := st == .untap && (replG g (.skip pl turnCode)).isNone
+def phaseSkip (g : Game) (pl : Nat) (st : Step) : Bool := phaseFirst st && (replG g (.skip pl (phaseCode st))).isNone
 
 /-- 614.10 / 500.11: a step of player pl is skipped when the one step on the game's rows replaces it, its phase
 or its turn by nothing (one-shot "skip your next ..." rows included: the step advance writes them back, skipWb) -/
 def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
-  skd (replG g (.skip pl (stepCode st))) || marked g pl st || turnSkip g pl st || phaseSkip g pl st
+  (replG g (.skip pl (stepCode st))).isNone || marked g pl st || turnSkip g pl st || phaseSkip g pl st
 
 /-- the store after a skipped step: the skip marks (a turn / phase skip starts: marked; its last step:
 unmarked) -/
@@ -497,11 +487,7 @@ def marks (g : Game) (pl : Nat) (st : Step) : List (List Int) :=
   let l1 := if turnSkip g pl st then l0 ++ [mkTurn g pl] else l0
   let l2 := if phaseSkip g pl st then l1 ++ [mkPhase g pl st] else l1
   let l3 := if phaseLast st then l2.filter (· != mkPhase g pl st) else l2
-  let l4 := if st == .cleanup then l3.filter (· != mkTurn g pl) else l3
-  -- R10 (614.10b): a skip-then-act row that skipped this step, its phase or its turn leaves a pending action row
-  -- [-1, src] (cleared with the marks by the first step taken, ReplGame.clrSk, after it runs: thenG)
-  l4 ++ thenOf (replG g (.skip pl (stepCode st))) ++ (if st == .untap then thenOf (replG g (.skip pl turnCode)) else [])
-    ++ (if phaseFirst st then thenOf (replG g (.skip pl (phaseCode st))) else [])
+  if st == .cleanup then l3.filter (· != mkTurn g pl) else l3
 
 /-- 614.10a: the write-back of a skipped step (one-shot "skip your next ..." step, phase and turn rows are used
 up by the occurrence they skip; the next one waits) and the skip marks -/
