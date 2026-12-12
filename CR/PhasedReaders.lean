@@ -74,7 +74,7 @@ private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team =
     plView g' = plView g := Gm.plView_congr4 h1 h2 h3 h4
 /-- THEOREM (702.26b, 704): the battlefield and players state-based actions look at -/
 theorem sba_rm (g : Game) : (bfView (rmPh g)).bf = (bfView g).bf ∧ (bfView (rmPh g)).pls = (bfView g).pls := by
-  refine ⟨?_, plView_congr rfl rfl rfl rfl⟩; simp only [bfView, rmPh]; rw [filter_rm _ (fun o h => onBf_ph o h)]
+  refine ⟨?_, plView_congr rfl rfl rfl rfl⟩; simp only [bfView, bfViewB, rmPh]; rw [filter_rm _ (fun o h => onBf_ph o h)]
 
 /-- "permanents pl controls with property q" -/
 def ctlCount (g : Game) (pl : Nat) (q : GO → Bool) : Nat := (g.objs.filter fun o => onBf o && (o.p.ctrl == pl && q o)).length

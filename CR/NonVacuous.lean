@@ -30,7 +30,7 @@ theorem R0_ok : RulesOK R0.table.n R0 := by
   unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R0] using he⟩ <;>
     simp [R0, EffI.seatOK]
 
-theorem X0_ok : RCtxOK R0.table.n X0 := by intro g ap e h; simp [X0] at h
+theorem X0_ok : RCtxOK R0.table.n X0 := ⟨by intro g ap e h; simp [X0] at h, by intro g s e h; simp [X0] at h⟩
 
 theorem s0_fresh : Fresh R0.table.n s0 := by
   constructor <;> simp [s0, R0, FCPrio, PrioOK, Seats] <;> decide

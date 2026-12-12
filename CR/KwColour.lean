@@ -108,7 +108,7 @@ theorem prot_equip_falls (g : Game) (o : SB.Perm) (t : Nat) (ha : o.aura = false
 /-- the SBA shield is the live protection check -/
 theorem shield_live (g : Game) (t a : Nat) (h o : GO) (hh : objById g t = some h) (ho : objById g a = some o) :
     (bfView g).shield t a = protFrom g h o.p := by
-  simp [bfView, shieldAtt, hh, ho]
+  simp [bfView, bfViewB, shieldAtt, hh, ho]
 
 /-! ## players -/
 

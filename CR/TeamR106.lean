@@ -110,7 +110,7 @@ theorem emp_applies (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (he
     simp only [plView, hs, he, if_true, if_false, Bool.false_eq_true]
     have e : (evl g 0 g.pls)[k]? = some (ev g k p) := by rw [evl_get]; simp [hk]
     exact List.mem_of_getElem? e
-  simp [applies, SB.applies, bfView, this]
+  simp [applies, SB.applies, bfView, bfViewB, this]
 
 /-- the record seat k has after an SBA round of an Emperor game -/
 theorem emp_step_get (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (he : empG g = true)

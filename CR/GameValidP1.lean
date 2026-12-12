@@ -138,7 +138,7 @@ theorem settled_valid₃ (g : Game) : Valid₃ (sbaFix sys g) := by
   have hs := (settled g).2
   intro o ho hb t ht
   have hbf : o.p ∈ (bfView (sbaFix sys g)).bf := by
-    simp only [bfView, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
   simp only [SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at hs
   have hd := hs.1.2 o.p hbf
   have hc := hs.2 o.p hbf
@@ -153,7 +153,7 @@ theorem settled_valid₃ (g : Game) : Valid₃ (sbaFix sys g) := by
       exact List.any_eq_true.mpr ⟨y, hy, by simp only [Bool.and_eq_true] at e; exact e.1⟩
     · simp only [chg, unatt, ht] at hc; simp_all [SB.present]
   obtain ⟨y, hy, e⟩ := List.any_eq_true.mp pres
-  simp only [bfView, List.mem_map, List.mem_filter] at hy
+  simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at hy
   obtain ⟨x, ⟨hx, hxb⟩, rfl⟩ := hy
   exact ⟨x, hx, hxb, by simpa using e⟩
 

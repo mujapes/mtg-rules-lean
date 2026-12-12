@@ -361,6 +361,7 @@ structure RCtx where
   dnNow : Option CR.DayNightPrev.DN := none   -- 726/502.2: day, night or neither as this step begins (set by the loop, GameValidAllP4.skipX)
   dnFlipL : Option CR.DayNightPrev.DN → Game → List Nat := fun _ _ => []   -- 702.145c/f: the permanents transformed as it becomes (or is) that day/night (card data; CR/DayNightLoop)
   dnBecome : Game → Option CR.DayNightPrev.DN → Option CR.DayNightPrev.DN := fun _ d => d   -- 702.145d/g: the day/night after the "any time" check on this board (card data: KwDaybound.becomes; CR/DayNightLoop)
+  skThen : Game → Nat → Option EffI := fun _ _ => none   -- R10 (614.10b card data): the action a skip-then-act effect of source s has its player take ("skip ..., then ..."), run by the loop as the first thing of the next step taken (ReplGame.thenG)
   dnFace : Game → Nat → Option FaceC := fun _ _ => none   -- R37 (GAPS 347): 712.8d/e card data: the face now up of permanent i after a day/night transform (on the board after the flip), none = no face data; applied with a new timestamp (613.7g, GameValidAllP1.dnTf)
 
 end CR.GameValidStack

@@ -339,7 +339,7 @@ theorem tplayT_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (ctr cpy dest tgt 
 /-! ## the combat loop (CMove) with draw replacements -/
 
 /-- 614.11 draw replacements name only seats -/
-def RCtxOK (n : Nat) (X : RCtx) : Prop := ∀ g ap e, X.drawR g ap = some e → e.seatOK n
+def RCtxOK (n : Nat) (X : RCtx) : Prop := (∀ g ap e, X.drawR g ap = some e → e.seatOK n) ∧ (∀ g s e, X.skThen g s = some e → e.seatOK n)   -- R10: and the skip-then-act actions
 
 theorem drawG_seats {n : Nat} (ap : Nat) (g : Game) (h : Seats n g) : Seats n (drawG ap g) := by
   unfold drawG; split
@@ -351,7 +351,7 @@ theorem drawG_seats {n : Nat} (ap : Nat) (g : Game) (h : Seats n g) : Seats n (d
 theorem drawC_seats {n : Nat} (X : RCtx) (hX : RCtxOK n X) (ap : Nat) (g : Game) (h : Seats n g) :
     Seats n (drawC X ap g) := by
   unfold drawC; split
-  · rename_i e he; exact EffI.run_seats e g (hX g ap e he) h
+  · rename_i e he; exact EffI.run_seats e g (hX.1 g ap e he) h
   · exact drawG_seats ap g h
 
 theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal)

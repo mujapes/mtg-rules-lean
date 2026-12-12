@@ -66,7 +66,7 @@ theorem plain_get (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = false) (he :
       · exfalso; apply ha
         have : (plView g).any SB.loses = true := by
           rw [plain_view g hs he]; exact List.any_eq_true.mpr ⟨p, List.mem_of_getElem? hk, e⟩
-        simp [applies, SB.applies, bfView, this]
+        simp [applies, SB.applies, bfView, bfViewB, this]
     simp only [step, ha, hl]; simp [hk]
 
 /-- THEOREM (704.5c/104.3d): outside Two-Headed Giant a player with ten or more poison counters loses

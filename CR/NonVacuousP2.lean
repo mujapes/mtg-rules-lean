@@ -33,7 +33,7 @@ theorem R2_ok : RulesOK R2.table.n R2 := by
   unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R2] using he⟩ <;>
     simp [R2, EffI.seatOK]
 
-theorem X0_ok2 : RCtxOK R2.table.n NonVacuous.X0 := by intro g ap e h; simp [NonVacuous.X0] at h
+theorem X0_ok2 : RCtxOK R2.table.n NonVacuous.X0 := ⟨by intro g ap e h; simp [NonVacuous.X0] at h, by intro g s e h; simp [NonVacuous.X0] at h⟩
 
 theorem s2_fresh : Fresh R2.table.n s2 := by
   constructor <;> simp [s2, g2, card, R2, FCPrio, PrioOK, Seats] <;> decide
