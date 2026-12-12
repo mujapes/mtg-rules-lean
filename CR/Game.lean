@@ -2358,7 +2358,7 @@ object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life l
 7 destruction, 8 token creation, 9 skip, 10 any damage; a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
-counters, 9 enters under player x's control, 10 "damage can't be prevented" marker (615.12, never a candidate); fin: -1 lasting / Game.cleanups value ("this turn");
+counters, 9 enters under player x's control, 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
 once: the row is used up by one event ("the next time") -/
 structure RRow where
   src : Int
@@ -2409,6 +2409,7 @@ def _root_.CR.Gm.Prim.setAmt : Prim → Nat → Prim
 def rw (r : RRow) (e : REv) : Option REv :=
   match r.act, e with
     | 0, _ => none                                                     -- 614.17 / 615.1 / 614.10
+    | 11, _ => none                                                    -- R7 614.17: the event can't happen (tier 1: 614.17c)
     | 1, .prim s q => if q.amt ≤ r.x.toNat then none else some (.prim s (q.setAmt (q.amt - r.x.toNat)))   -- 615.6/615.7
     | 2, .move i fr _ m => some (.move i fr (zd r.x.toNat) m)            -- 614.6
     | 2, .destroy i => some (.move i .battlefield (zd r.x.toNat) {})
@@ -2423,8 +2424,9 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | _, e => some e
 
 /-- 616.1a-e: the tier is the RULE's: a self-replacement (614.15) first, then control on entry (616.1b),
-then every other one (616.1e) -/
-def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 9 then 1 else 4
+then every other one (616.1e). R7 (614.17c): a "can't" row (act 11) comes right after the
+self-replacements, so only those can modify an event that can't happen -/
+def tierOf (r : RRow) : Nat := if r.self then 0 else if r.act = 11 then 1 else if r.act = 9 then 2 else 4
 
 /-- 615.1a: a prevention effect on a damage event (an amount shield act 1, or prevent-all act 0) -/
 def isDmg : REv → Bool

@@ -21,11 +21,22 @@ def Valid₁ (g : Game) : Prop := ∀ o ∈ g.objs, o.p.id < g.fresh
 
 theorem act_id (V : G) (o o' : GO) (h : Gm.act V o = some o') : o'.p.id = o.p.id := by
   unfold Gm.act at h
-  split at h
-  · split at h
-    · split at h <;> (cases h; simp)
-    · cases h; simp [fixP, annihilate]; try split <;> rfl
-  · split at h
+  by_cases hb : onBf o = true
+  · rw [if_pos hb] at h
+    by_cases hd : dies V o.p = true
+    · rw [if_pos hd] at h
+      by_cases h1 : (V.dout o.p.id == 1 && dmgOnly V o) = true
+      · rw [if_pos h1] at h; cases h; rfl
+      rw [if_neg h1] at h
+      by_cases h2 : (V.dout o.p.id == 2 && dmgOnly V o) = true
+      · rw [if_pos h2] at h; cases h; rfl
+      rw [if_neg h2] at h
+      by_cases h3 : (V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield) = true
+      · rw [if_pos h3] at h; cases h; rfl
+      rw [if_neg h3] at h; cases h; simp
+    · rw [if_neg hd] at h; cases h; simp [fixP, annihilate]; try split <;> rfl
+  · rw [if_neg hb] at h
+    split at h
     · cases h
     · split at h <;> cases h <;> simp
 

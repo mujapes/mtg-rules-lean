@@ -134,9 +134,9 @@ theorem tier_self (r : RRow) : tierOf r = 0 ↔ r.self = true := by
   · rename_i h; simp only [Bool.not_eq_true] at h; simp only [h]; split <;> simp
 
 /-- THEOREM (616.1b): a control-on-entry row (act 9) comes before every row of 616.1e (not self, not control) -/
-theorem tier_control (r r' : RRow) (h : r.self = false) (hc : r.act = 9) (h' : r'.self = false) (hc' : r'.act ≠ 9) :
+theorem tier_control (r r' : RRow) (h : r.self = false) (hc : r.act = 9) (h' : r'.self = false) (hc' : r'.act ≠ 9) (hk : r'.act ≠ 11) :
     tierOf r < tierOf r' := by
-  unfold tierOf; simp [h, hc, h', hc']
+  unfold tierOf; simp [h, hc, h', hc', hk]
 
 /-- THEOREM (616.1a with 616.1): when a self-replacement applies, the affected player must choose among
 self-replacements first -/

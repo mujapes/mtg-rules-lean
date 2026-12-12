@@ -42,8 +42,9 @@ theorem hurt_battle_nomark (n : Nat) (p : Perm) (hs : p.siege = true) (hp : p.pw
 /-- 302.4b/704.5g: a creature with toughness above 0 and lethal damage marked is put into the
 graveyard by SBA unless it is indestructible -/
 theorem dies_lethal (g : G) (o : Perm) (hc : o.isCreature = true) (ht : 0 < o.tough)
-    (hd : o.tough ≤ (o.damage : Int)) (hi : o.has Flag.indestr = false) : dies g o = true := by
-  simp only [Perm.has] at hi; unfold dies; simp [hc, ht, hd, hi]
+    (hd : o.tough ≤ (o.damage : Int)) (hi : o.has Flag.indestr = false)
+    (hn : g.nodest o.id = false) : dies g o = true := by
+  simp only [Perm.has] at hi; unfold dies; simp [hc, ht, hd, hi, hn]
 
 /-- 704.5f: toughness 0 or less, indestructible or not -/
 theorem dies_tough0 (g : G) (o : Perm) (hc : o.isCreature = true) (ht : o.tough ≤ 0) : dies g o = true := by
