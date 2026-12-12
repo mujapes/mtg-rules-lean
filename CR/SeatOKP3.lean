@@ -62,7 +62,7 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
   unfold advStepX; dsimp only
-  by_cases hk : R.skips (pnext R a fs) = true
+  by_cases hk : skipsAt R a fs = true
   · simp only [hk, ite_true]; exact h
   · simp only [hk]; exact entW_seats R X hX _ _ h
 

@@ -483,4 +483,15 @@ def offOf (xs : List (Rep Prim)) : Nat := xs.foldl (fun m r => max m (r.tag + 1)
 def withRows (xs : List (Rep Prim)) (g : Game) (sp : SB.Perm) : List (Rep Prim) :=
   xs ++ (stateless g).map (unP (offOf xs) sp.id)
 
+/-! ## 614.10: skipping a step -/
+
+def stepCode : Step → Nat
+  | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
+  | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
+
+/-- 614.10 / 500.11: a step of player pl is skipped when the game's stateless rows replace it by nothing
+(one-shot "skip your next ..." rows would need a write-back on the step advance: not offered here) -/
+def skipNow (g : Game) (pl : Nat) (st : Step) : Bool :=
+  (repl (pickG g) (stateless g) (.skip pl (stepCode st))).1.isNone
+
 end CR.ReplGame

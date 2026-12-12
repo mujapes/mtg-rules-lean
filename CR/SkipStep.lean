@@ -13,18 +13,18 @@ namespace CR.SkipStep
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- THEOREM (614.10a, 614.1b, 500.11): a skipped step is replaced with nothing: it emits no event and changes no object -/
-theorem skipped_nothing (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : R.skips (pnext R a fs) = true) :
+theorem skipped_nothing (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.g.evs = fs.ps.s.g.evs ∧ (advStepX R X a fs).ps.s.g.objs = fs.ps.s.g.objs := by
   unfold advStepX; simp only [h, ite_true]; exact ⟨rfl, rfl⟩
 
 /-- THEOREM (614.10a): nothing is put on the stack or left waiting in a skipped step, and nobody gets priority -/
-theorem skipped_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : R.skips (pnext R a fs) = true) :
+theorem skipped_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.stack = fs.ps.s.stack ∧ (advStepX R X a fs).ps.s.pend = fs.ps.s.pend ∧
     (advStepX R X a fs).ps.stepDone = true := by
   unfold advStepX; simp [h, withXqT]
 
 /-- THEOREM (614.10a, 603.7): the delayed triggers waiting for an event are all still waiting after a skipped step -/
-theorem skipped_dels (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : R.skips (pnext R a fs) = true) :
+theorem skipped_dels (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.dels = fs.ps.s.dels := by
   unfold advStepX; simp only [h, ite_true]; rfl
 

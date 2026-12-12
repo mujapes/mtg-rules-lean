@@ -24,7 +24,7 @@ theorem holder_active (R : Rules) (X : RCtx) (a : Bool) (fs : FS) :
 /-- 503.1/504.2/505.6/507.2/509.2/510.3/513.1: a step that is not skipped, untap or cleanup gives
 the active player priority -/
 theorem gets_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS)
-    (hs : R.skips (pnext R a fs) = false) (hp : noPrio (pnext R a fs).step = false) :
+    (hs : skipsAt R a fs = false) (hp : noPrio (pnext R a fs).step = false) :
     (advStepX R X a fs).ps.stepDone = false := by
   unfold advStepX; dsimp only
   rw [if_neg (by simp [hs])]
@@ -39,7 +39,7 @@ theorem untap_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (hu : (pne
   · simp [hu, noPrio]
 
 /-- 500.11: a skipped step gives no priority (and runs nothing: the window state is kept) -/
-theorem skipped_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (hs : R.skips (pnext R a fs) = true) :
+theorem skipped_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (hs : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.stepDone = true ∧ (advStepX R X a fs).ps.s = withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s := by
   unfold advStepX; dsimp only; rw [if_pos hs]; exact ⟨rfl, rfl⟩
 

@@ -777,7 +777,7 @@ theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FC
     have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
         Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
       unfold advStepX; dsimp only
-      by_cases hk : R.skips (pnext R a (fsOf s)) = true
+      by_cases hk : skipsAt R a (fsOf s) = true
       · simp only [hk, ite_true]; exact ⟨hq, hv⟩
       · simp only [hk]; exact e
     have e2 := settleC_ok R _ e'.1 e'.2
