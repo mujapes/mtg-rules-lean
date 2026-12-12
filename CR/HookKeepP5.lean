@@ -132,11 +132,19 @@ theorem settleC_hk (R : Rules) (c : CS) : WK c.ps.s (settleC R c).ps.s := by
 theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).ps.s := by
   unfold landC; split
   · hkg
-  · split
-    · refine ⟨rfl, rfl, ?_⟩
-      show _ <+: landExt _ _ _ 23
-      unfold landExt ReplGame.ctlRow
-      simp [ReplStack.hookG, toBf, KwSneak.sneakTgtTag, lsTag]
-    · hkg
+  · rename_i o ho
+    by_cases h1 : R.isLand o.p.name = true
+    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+      · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]
+        refine ⟨rfl, rfl, ?_⟩
+        show _ <+: landExt _ _ _ 23
+        unfold landExt ReplGame.ctlRow
+        simp [ReplStack.hookG, toBf, KwSneak.sneakTgtTag, lsTag]
+      · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
+        refine ⟨rfl, rfl, ?_⟩
+        show _ <+: ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g).ext 23
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]
+        unfold moveFirst; split <;> exact List.prefix_refl _
+    · simp only [h1, Bool.false_eq_true, ite_false]; hkg
 
 end CR.HookKeepP5

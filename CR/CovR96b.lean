@@ -174,12 +174,12 @@ alternative set: the spell the loop's cast puts on the stack carries it, the per
 spell becomes keeps the set that was on the stack (same name key, with the printed sets and layout
 still on the object), and the loop's copy of the spell has it too. -/
 theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
-    (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (s : WG) (c : Option Nat) :
+    (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat) :
     (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (∃ x ∈ (moveStackObj g' t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g'.fresh ∧ x.p.name = sp.p.name ∧
       x.nrm = sp.nrm ∧ x.alt = sp.alt ∧ x.lay = sp.lay) ∧
     ((CR.CopySpellLoop.copyObj s c sp).alt = sp.alt ∧ (CR.CopySpellLoop.copyObj s c sp).p.name = sp.p.name) :=
-  ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf, rfl, rfl⟩
+  ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf hcp, rfl, rfl⟩
 
 /-! ## 723 preparation cards -/
 

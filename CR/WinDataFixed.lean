@@ -82,9 +82,7 @@ theorem activateMana_wd (mab paying) (c : CS) (pl src k : Nat) :
   rfl
 
 theorem landC_wd (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.wd = c.ps.s.wd := by
-  unfold landC; split
-  · rfl
-  · split <;> rfl
+  rcases landC_cases R c pl i with h | ⟨g', h⟩ <;> rw [h]
 
 theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).wd = s.wd := by
   unfold copyWG; split <;> rfl

@@ -106,7 +106,7 @@ theorem effOf_or (tbl : (Nat × Nat) → EffI) (x) (s : WG) : OR s (effOf tbl x 
 theorem effC_or (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : OR s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_or _ x s
-  · refine OR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_or _ x s); or_rfl
+  · refine OR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_or _ x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_or _ _ _)
 
 theorem effCC_or (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     OR s (effCC tbl x s) := by

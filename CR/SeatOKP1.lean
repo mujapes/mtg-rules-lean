@@ -108,7 +108,7 @@ theorem toStack_seats {n : Nat} (g : Game) (o : GO) (ho : o ∈ g.objs) (h : Sea
 
 theorem toBf_seats {n : Nat} (g : Game) (o o0 : GO) (ho : o0 ∈ g.objs) (d : D o0 o) (h : Seats n g) :
     Seats n (toBf g o) :=
-  seats_filter_app g.objs _ o0 _ ho ⟨d.1, d.2⟩ h
+  seats_filter_app g.objs _ o0 _ ho ⟨d.1, by simp only [entCopy_ctrl, entO_ctrl]; exact d.2⟩ h
 
 theorem firstTo_desc (q : GO → Bool) (z : Zone) (f : Nat) :
     ∀ (l : List GO) (r : List GO × Event), firstTo q z f l = some r → ∀ o' ∈ r.1, ∃ o ∈ l, D o o'

@@ -16,7 +16,7 @@ exactly one zone event (stack -> battlefield) for it, and no other object gets i
 theorem enters_modified (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (moveStackObj g t .battlefield).objs = g.objs.filter (fun x => x.p.id != t) ++
-      [{ o with zone := .battlefield, token := o.token || (o.copy && (Zone.battlefield == Zone.battlefield)), p := entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn) }] ∧
+      [{ o with zone := .battlefield, token := o.token || (o.copy && (Zone.battlefield == Zone.battlefield)), p := entCopyZ g o .battlefield (entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn)) }] ∧
     (moveStackObj g t .battlefield).evs = g.evs ++ [.zone t g.fresh .stack .battlefield] := by
   unfold moveStackObj; rw [hf]
   exact ⟨rfl, rfl⟩

@@ -47,7 +47,7 @@ abbrev baseP (g : Game) (o : GO) : SB.Perm :=
 
 theorem resolve_obj (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o :=
+    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) :=
   ⟨_, moveStack_obj g t .battlefield o hf, rfl, rfl⟩
 
 theorem resolve_join (g : Game) (t : Nat) (o : GO)
@@ -78,8 +78,8 @@ theorem sneak_loop (g : Game) (t : Nat) (o : GO)
     (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk := by
   refine ⟨?_, ?_⟩
   · obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
-    refine ⟨x, hx, hz, by rw [hxp, newP, entS_id, entO_id]; rfl, ?_⟩
-    rw [hxp, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]
+    refine ⟨x, hx, hz, by rw [hxp, entCopyZ_id, newP, entS_id, entO_id]; rfl, ?_⟩
+    rw [hxp, entCopyZ_tapped, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]
     simp [hp, ht]
   · rw [resolve_join g t o hf]; simp [entJA, Game.entJ, sneakTgtV_eq, ht]
 
@@ -103,6 +103,48 @@ theorem imp_loop (g : Game) (o : GO) :
     ∃ rest, (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ rest := by
   rw [newP_ctrs]; exact ⟨_, by simp only [EntR.addC, impNV_eq, List.append_assoc]; rfl⟩
 
+
+/-! ## R9: exact companions of the block statements: when no other entry rule adds counters, the entry
+counters are exactly that rule's N -/
+/-- the fade counters of the fading rule (702.32a) -/
+def fadeC (kwp : List (Nat × Nat)) : List Nat := (kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40)
+
+section exact
+variable (g : Game) (o : GO)
+set_option quotPrecheck false in
+local notation "I" => EntR.impNV g.altp g.ext o.p.id o.p.name
+set_option quotPrecheck false in
+local notation "V" => EntR.nOf g.ext 71 o.p.name
+set_option quotPrecheck false in
+local notation "Gr" => EntR.nOf g.ext 72 o.p.name
+set_option quotPrecheck false in
+local notation "U" => EntR.nOf g.ext 73 o.p.id
+set_option quotPrecheck false in
+local notation "F" => fadeC (baseP g o).kwp
+set_option quotPrecheck false in
+local notation "E" => EntR.escC g.altp g.ext o
+
+/-- 702.176a exact -/
+theorem imp_exact (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h2, h3, h4, h5, h6, impNV_eq]; simp
+/-- 702.63a exact -/
+theorem van_exact (h1 : I = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate V 4 := by
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h3, h4, h5, h6]; simp
+/-- 702.58a exact -/
+theorem graft_exact (h1 : I = 0) (h2 : V = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate Gr 0 := by
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h4, h5, h6]; simp
+/-- 702.98a exact -/
+theorem unl_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h5 : F = []) (h6 : E = []) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate U 0 := by
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h3, h5, h6]; simp
+/-- 702.32a exact -/
+theorem fade_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h6 : E = []) :
+    (newP g o).ctrs = (baseP g o).ctrs ++ F := by
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h3, h4, h6]; simp [fadeC]
+end exact
 end CR.KwEntHook
 
 /-! ## R55 -> R9: nothing to install any more -/
@@ -118,17 +160,17 @@ theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) := h
 /-- THEOREM (the loop's resolution step moveStackObj, every game): all three at once -/
 theorem inst_resolve (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = newP g o ∧
+    ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) ∧
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
         x.p.tapped = true ∧ (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk) ∧
-      (∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
+      (g.entCp o = 0 → ∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
       ∃ rest, x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ rest := by
   obtain ⟨x, hx, hz, hxp⟩ := resolve_obj g t o hf
-  refine ⟨x, hx, hz, hxp, fun hp k n ht => ?_, fun e he => ?_, ?_⟩
+  refine ⟨x, hx, hz, hxp, fun hp k n ht => ?_, fun hcp e he => ?_, ?_⟩
   · obtain ⟨⟨y, hy, _, hyi, hyt⟩, hj⟩ := sneak_loop g t o hf hp k n ht
-    refine ⟨?_, hj⟩; rw [hxp, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]; simp [hp, ht]
-  · rw [hxp]; exact comp_loop g o e he
-  · rw [hxp]; exact imp_loop g o
+    refine ⟨?_, hj⟩; rw [hxp, entCopyZ_tapped, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]; simp [hp, ht]
+  · rw [hxp, entCopyZ_none _ _ _ _ hcp]; exact comp_loop g o e he
+  · rw [hxp, entCopyZ_ctrs]; exact imp_loop g o
 
 /-! ## R57 (GAPS 340 (b)): the defender record written on the loop at cast. fcstep's castC branch
 marks the cast with `snkR s R`: Rules.castExt plus, for each attacking creature the cast returns

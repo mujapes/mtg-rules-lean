@@ -510,6 +510,16 @@ open CR CR.Gm CR.ReplOne
 /-- R8 (614.17 / 305.1 / 601.2a / 116.2): a rules move of object i (playing a land, casting, an exile-from-hand
 special action) is an event of the one step: it happens unless the step replaces it by nothing (a "can't" or
 "instead nothing" row) -/
-def moveOK (g : Game) (i : Nat) (fr to : Zone) : Bool := (replG g (.move i fr to {})).isSome
+def moveDest (g : Game) (i : Nat) (fr to : Zone) : Option Zone :=
+  match replG g (.move i fr to {}) with
+  | some (.move _ _ z _) => some z
+  | _ => none
+
+/-- R9 (item C): the move happens (to moveDest: a row may send it elsewhere, 614.6) unless the step replaces it by
+nothing or by another kind of event -/
+def moveOK (g : Game) (i : Nat) (fr to : Zone) : Bool := (moveDest g i fr to).isSome
+
+/-- R9 (601.2a, OWN CALL): a cast happens only when the card's move to the stack stays a move to the stack -/
+def castOK (g : Game) (i : Nat) (fr : Zone) : Bool := moveDest g i fr .stack == some .stack
 
 end CR.ReplGame

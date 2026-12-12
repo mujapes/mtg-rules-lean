@@ -45,10 +45,10 @@ theorem moveStack_stamp (g : Game) (t : Nat) (z : Zone) (o : GO)
   refine ⟨_, CR.CounterLoop.moveStack_obj g t z o hf, ?_, rfl, ?_⟩
   · by_cases hz : z = .battlefield
     · simp [entS, entO, hz]
-    · simp only [entS, entO, hz, if_false]; unfold nrmP; split <;> simp [wear]
+    · simp only [entCopyZ_off _ _ _ _ hz, entS, entO, hz, if_false]; unfold nrmP; split <;> simp [wear]
   · by_cases hz : z = .battlefield
     · simp [entS, entO, hz]
-    · simp only [entS, entO, hz, if_false]; unfold nrmP; split <;> simp [wear]
+    · simp only [entCopyZ_off _ _ _ _ hz, entS, entO, hz, if_false]; unfold nrmP; split <;> simp [wear]
 
 
 /-- 613.7d for moveTo (a spell that leaves the stack without resolving into the battlefield path, and

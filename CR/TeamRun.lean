@@ -226,7 +226,7 @@ theorem effOf_tr (tbl : (Nat × Nat) → EffI) (x) (s : WG) : TR s (effOf tbl x 
 theorem effC_tr (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : TR s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_tr _ x s
-  · refine TR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_tr _ x s); tr_rfl
+  · refine TR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_tr _ x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_tr _ _ _)
 
 theorem copyWG_tr (s : WG) (t : Nat) (c : Option Nat) : TR s (copyWG s t c) := by
   unfold TR copyWG; split <;> rfl
@@ -417,9 +417,16 @@ theorem settleC_tr (R : Rules) (c : CS) : TR c.ps.s (settleC R c).ps.s := by
   · tr_by window_tr R.abil _ _ _
 
 theorem landC_tr (R : Rules) (c : CS) (pl i : Nat) : TR c.ps.s (landC R c pl i).ps.s := by
-  unfold TR landC; split
+  unfold landC; split
   · rfl
-  · split <;> rfl
+  · rename_i o ho
+    by_cases h1 : R.isLand o.p.name = true
+    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+      · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; rfl
+      · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
+        show Game.tk ((EffI.first _ _).run c.ps.s.g) = _
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]; exact moveFirst_tk _ _ _
+    · simp only [h1, Bool.false_eq_true, ite_false]; rfl
 
 theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     TR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=

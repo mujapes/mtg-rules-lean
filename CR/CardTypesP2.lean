@@ -55,6 +55,18 @@ theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n
 
 /-! ## 608.3/302.6/110.2: a resolving permanent spell enters summoning-sick under its controller -/
 
+/-- R9: the copy record keeps the summoning-sickness status flag (kwWear keeps status flags) -/
+theorem entCopyZ_sick (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
+    (entCopyZ g o z p).has SB.Flag.sick = p.has SB.Flag.sick := by
+  have hs : statM.testBit SB.Flag.sick = true := by decide
+  unfold entCopyZ entCopy; split
+  · split
+    · rfl
+    · split
+      · simp only [SB.Perm.has, wear]; rw [kwWear_testBit, hs]; rfl
+      · rfl
+  · rfl
+
 /-- THEOREM (302.6, 110.2, GAPS 247 for the resolution path): the permanent a resolving spell
 becomes has the summoning-sickness flag, and its controller is the spell's controller -/
 theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackObj g t .battlefield).objs)
@@ -69,7 +81,7 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-    · exact ⟨o, hm, hp.2, by rw [entS_ctrl, entO_ctrl]; simp [entCtl_none g o _, zctl, hp.2], by simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩
+    · exact ⟨o, hm, hp.2, by rw [entCopyZ_ctrl, entS_ctrl, entO_ctrl]; simp [entCtl_none g o _, zctl, hp.2], by rw [entCopyZ_sick]; simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩
 
 /-! ## 400.7 an object that changes zones becomes a new object
 
@@ -119,6 +131,19 @@ theorem entS_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) :
   · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
   · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
 
+/-- R9: the copy record (616.1c) keeps a new object new (wear keeps every status field, kwWear the status flags) -/
+theorem entCopyZ_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) : NewObjE (entCopyZ g o z p) := by
+  obtain ⟨a, b, _, _, e, f, k, l, m, n, q⟩ := h
+  have hs : statM.testBit SB.Flag.sick = true := by decide
+  unfold entCopyZ entCopy; split
+  · split
+    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+    · split
+      · refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, q⟩
+        simp only [SB.Perm.has] at n ⊢; simp only [wear]; rw [kwWear_testBit, hs]; exact n
+      · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+
 theorem new_of_app (g : Game) (l : List GO) (n : GO) (hn : NewObj n.p) (hl : ∀ x ∈ l, x ∈ g.objs)
     (hv : Valid12 g) (y : GO) (hy : y ∈ l ++ [n]) (hi : y.p.id = g.fresh) : NewObj y.p := by
   rcases List.mem_append.mp hy with hy | hy
@@ -139,7 +164,7 @@ theorem new_moveStackObj (g : Game) (t : Nat) (z : Zone) (hv : Valid12 g) (y : G
     (hy : y ∈ (moveStackObj g t z).objs) (hi : y.p.id = g.fresh) : NewObjE y.p := by
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-  · exact new_of_appP NewObjE g _ _ (entS_newE _ _ _ _ (entO_newE _ _ _ _ (reborn_new _))) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+  · exact new_of_appP NewObjE g _ _ (entCopyZ_newE _ _ _ _ (entS_newE _ _ _ _ (entO_newE _ _ _ _ (reborn_new _)))) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
 
 theorem new_toStack (g : Game) (o : GO) (hv : Valid12 g) (y : GO) (hy : y ∈ (toStack g o).objs)
     (hi : y.p.id = g.fresh) : NewObj y.p :=
@@ -147,7 +172,7 @@ theorem new_toStack (g : Game) (o : GO) (hv : Valid12 g) (y : GO) (hy : y ∈ (t
 
 theorem new_toBf (g : Game) (o : GO) (hv : Valid12 g) (y : GO) (hy : y ∈ (Gm.toBf g o).objs)
     (hi : y.p.id = g.fresh) : NewObjE y.p :=
-  new_of_appP NewObjE g _ _ (entO_newE _ _ _ _ (reborn_new _)) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
+  new_of_appP NewObjE g _ _ (entCopyZ_newE _ _ .battlefield _ (entO_newE _ _ _ _ (reborn_new _))) (fun x hx => (List.mem_filter.mp hx).1) hv y hy hi
 
 theorem new_firstTo (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (r : List GO × Event),
     firstTo q z f l = some r → ∀ y ∈ r.1, y ∈ l ∨ NewObj y.p

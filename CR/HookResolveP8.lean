@@ -177,15 +177,15 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
 
 /-- THEOREM (702.150a on lstep): compleated: loyalty = entry loyalty - 2 per life-paid symbol -/
 theorem lstep_comp_loy (g : Game) (o y : GO) (e : Nat × Nat) 
-    (he : g.phyl.find? (·.1 == o.p.id) = some e) (hk : keyOf y = newKey g o) :
+    (he : g.phyl.find? (·.1 == o.p.id) = some e) (hcp : g.entCp o = 0) (hk : keyOf y = newKey g o) :
     y.zone = .battlefield ∧ y.p.loyalty = (baseP g o).loyalty - 2 * e.2 := by
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.1, KwEntHook.comp_loop _ o e he]; rfl⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.1, entCopyZ_none _ _ _ _ hcp, KwEntHook.comp_loop _ o e he]; rfl⟩
 
 /-- THEOREM (702.176a on lstep): impending: counters = entry counters ++ N time counters -/
 theorem lstep_imp_ctrs (g : Game) (o y : GO) (hk : keyOf y = newKey g o) :
     y.zone = .battlefield ∧ ∃ more, y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.2]; exact KwEntHook.imp_loop _ o⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o⟩
 
 end CR.HookResolve

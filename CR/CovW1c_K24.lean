@@ -23,8 +23,8 @@ theorem enters_under (g : Game) (t : Nat) (o : GO)
   have hz : o.zone = .stack := by
     have := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.2
   unfold moveStackObj; rw [hf]
-  have hc : (entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn)).ctrl = entCtl g o .battlefield := by
-    rw [entS_ctrl, entO_ctrl]; simp
+  have hc : (entCopyZ g o .battlefield (entS g o .battlefield (entO g o .battlefield ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o .battlefield, ts := g.fresh }).reborn))).ctrl = entCtl g o .battlefield := by
+    rw [entCopyZ_ctrl, entS_ctrl, entO_ctrl]; simp
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_, hc, ?_⟩
   · simp [entO, entS]
   · rw [hc, entCtl_none g o _]; simp [zctl, hz]

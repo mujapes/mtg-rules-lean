@@ -35,7 +35,7 @@ def outG (g : Game) (t : Nat) (z : Zone) : Game :=
 machinery (the entry record, ext 91, read by Game.entT / entP1 in entO as the spell enters): for the
 duration of the move only -/
 def hookG (g : Game) (t : Nat) (m : EntM) : Game :=
-  { g with ext := fun k => if k = 91 && (m.tap || m.p1 != 0) then g.ext 91 ++ [[(t : Int), if m.tap then 1 else 0, (m.p1 : Int)]] else g.ext k }
+  { g with ext := fun k => if k = 91 && (m.tap || m.p1 != 0 || m.cp != 0 || m.back) then g.ext 91 ++ [[(t : Int), if m.tap then 1 else 0, (m.p1 : Int), (m.cp : Int), if m.back then 1 else 0]] else g.ext k }
 
 /-- after the move: the entry record is the game's again; 616.1b "enters under player pl's control" is a
 layer-2 row of the layer store for the new object `n` (like the effect step's entE / ctlRow) -/
@@ -61,13 +61,28 @@ theorem hookG_entT (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) (h
     (hookG g t m).entT o = true := by
   simp [hookG, Game.entT, hm, ho]
 
+/-- R9 (616.1c): with no copy row for o in the record before, the record after hookG says: copy of m.cp - 1 -/
+theorem hookG_entCp (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) (hc : 0 < m.cp)
+    (h0 : (g.ext 91).find? (fun r => r.head? == some ((o.p.id : Nat) : Int) && r.getD 3 0 != 0) = none) :
+    (hookG g t m).entCp o = m.cp := by
+  have hcp : (m.cp != 0) = true := by simp; omega
+  have hcp2 : ¬ m.cp = 0 := by omega
+  subst ho; simp only [List.getD_eq_getElem?_getD] at h0; simp [hookG, Game.entCp, hcp2, List.find?_append, h0]
+
+/-- R9 (616.1d): back face up when the step said so -/
+theorem hookG_entBk (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) (hb : m.back = true) :
+    (hookG g t m).entBk o = true := by
+  simp [hookG, Game.entBk, hb, ho]
+
 /-- R9: and with the step's +1/+1 counters on top of the record's -/
 theorem hookG_entP1 (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) :
     (hookG g t m).entP1 o = g.entP1 o + m.p1 := by
-  by_cases h : (m.tap || m.p1 != 0) = true
-  · simp [hookG, Game.entP1, h, ho, List.filter_append, List.foldl_append]
-  · simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, Bool.not_eq_true, Decidable.not_not] at h
-    simp [hookG, Game.entP1, h.1, h.2]
+  by_cases h : (m.tap || m.p1 != 0 || m.cp != 0 || m.back) = true
+  · simp only [hookG, h, Bool.and_true]
+    simp [Game.entP1, ho, List.filter_append, List.foldl_append]
+  · have hp : m.p1 = 0 := by simp at h; omega
+    simp only [hookG, h, Bool.and_false]
+    simp [Game.entP1, hp]
 
 theorem okZ_ne (z : Zone) (h : okZ z = true) : z ≠ .stack ∧ z ≠ .outside := by
   cases z <;> simp_all [okZ]

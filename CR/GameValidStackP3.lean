@@ -237,8 +237,9 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | none => g
   | some o =>
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn) }],   -- W1: 613.7d timestamp on entry   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
+               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entCopyZ g o z (entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)) }],   -- R9 616.1c: as a copy when the step said so   -- W1: 613.7d timestamp on entry   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
              fresh := g.fresh + 1,
+             tback := entTb g o g.fresh,   -- R9 616.1d: back face up when the step said so
              joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
              evs := g.evs ++ [.zone t g.fresh .stack z],
              ext := if z = .battlefield then rkX t g.fresh g.ext else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
@@ -316,7 +317,7 @@ theorem leaveRaw_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z
     have hm := List.mem_of_find?_eq_some hf
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    refine ⟨freshMove _ _ _ _ ((entS_id _ _ _ _).trans (entO_id _ _ _ _)) h12.1 h12.2, ⟨?_, ?_, hw.2.2⟩⟩
+    refine ⟨freshMove _ _ _ _ (((entCopyZ_id _ _ _ _).trans (entS_id _ _ _ _)).trans (entO_id _ _ _ _)) h12.1 h12.2, ⟨?_, ?_, hw.2.2⟩⟩
     · intro x hx hs
       simp only [List.mem_filter, hs, Bool.true_and, Bool.not_eq_true', beq_eq_false_iff_ne] at hx
       obtain ⟨o', ho', hid, hz⟩ := hw.1 x hx.1 hs
