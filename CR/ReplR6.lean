@@ -27,6 +27,11 @@ theorem redirect_gone (g : Game) (k : Nat) (r : RRow) (e : REv) (h3 : r.act = 3)
   have : redirOK g r = false := by simp [redirOK, h3, hy, hg]
   simp [rowRep, this]
 
+theorem wbG_ext_ne (tr : List (Nat × Nat × Nat)) (g : Game) (s : Nat) (hs : s ≠ rTag) : (ReplGame.wbG tr g).ext s = g.ext s := by
+  unfold ReplGame.wbG; split
+  · rfl
+  · simp [hs]
+
 /-- THEOREM (614.10 / 614.10a on the loop): a skipped step is passed with the game's store written back by
 the one step's trace on the skip event (a one-shot "skip your next" row that applied is gone); nothing else
 of the game changes -/
@@ -34,9 +39,7 @@ theorem skip_wb_only_ext (g : Game) (pl : Nat) (st : Step) :
     ∃ e, skipWb g pl st = { g with ext := e } ∧ ∀ s, s ≠ rTag → s ≠ skTag → e s = g.ext s := by
   refine ⟨_, rfl, fun s hs hk => ?_⟩
   show (if s = skTag then _ else _) = _
-  rw [if_neg hk]; unfold ReplGame.wbG; split
-  · rfl
-  · simp [hs]
+  rw [if_neg hk]; exact wbG_ext_ne _ _ _ hs
 
 /-- THEOREM (614.10a): a one-shot skip row that applied leaves the store (wbRow on a used `once` row) -/
 theorem skip_once_gone (tr : List (Nat × Nat × Nat)) (row : List Int) (i bef aft : Nat) (r : RRow)

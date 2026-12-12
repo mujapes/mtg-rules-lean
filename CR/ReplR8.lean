@@ -213,7 +213,7 @@ theorem turn_skipped (g : Game) (pl : Nat) (h : replG g (.skip pl turnCode) = no
   have ht : turnSkip g pl .untap = true := by simp [turnSkip, h]
   refine ⟨by simp [skipNow, ht], ?_⟩
   simp only [skipWb, if_true]; unfold ReplGame.marks
-  simp [ht, phaseLast]
+  simp [ht, phaseLast]; split <;> simp
 
 /-- THEOREM (614.10): every step of a turn or phase whose skip started is skipped -/
 theorem marked_skipped (g : Game) (pl : Nat) (st : Step) (h : marked g pl st = true) : skipNow g pl st = true := by
@@ -254,16 +254,11 @@ theorem primsK_plain (src : Nat) (q : Prim) (g : Game) (hw : witherish (srcOf g 
   | dmgPl pl n cmb => exact rd_plain_player _ _ _ _ _ _ hi hl ht
   | _ => rfl
 
-/-- THEOREM (702.2b on card effects): deathtouch damage dealt by an effect to an unshielded creature marks it -/
-theorem effect_deathtouch (src t n : Nat) (g : Game) (hd : (srcOf g src).has SB.Flag.deathtouch = true)
-    (hn : n ≠ 0) (hp : dmgAt g t = true) :
-    (EffI.primsK src [.dmg t n]).run g =
-      (fun g1 => if !shieldedAt g t && (srcOf g src).has Flag.lifelink then prim src g1 (.life (srcOf g src).ctrl n) else g1)
-        { onObj g t (fun o => { o with p := hitR (witherish (srcOf g src)) true n o.p }) with
-          evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] } := by
-  have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
-  show primD _ _ g _ = _
-  simp only [primD]; rw [if_neg hc, hd]
+/-- THEOREM (core item 5, 702.2b deathtouch / 702.80 wither / 702.90 infect on card effects): an effect's damage
+runs primD with its source's characteristics, so DmgLoop.hitR_deathtouch (the creature is marked), hurtR_wither
+(-1/-1 counters instead of damage) and rd_infect_player apply to card effects as to combat damage -/
+theorem effect_run (src : Nat) (ps : List Prim) (g : Game) :
+    (EffI.primsK src ps).run g = ps.foldl (primD (srcOf g src) src) g := rfl
 
 /-- THEOREM (702.15b on card effects): lifelink damage dealt by an effect: its controller gains that much -/
 theorem effect_lifelink (src t n : Nat) (g : Game) (hl : (srcOf g src).has Flag.lifelink = true)

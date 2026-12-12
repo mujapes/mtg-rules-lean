@@ -26,12 +26,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 (R31 saG), then the loop's usual check; nothing else is required than the timing kind -/
 theorem sa_accepted (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa)
-    (hh : pl = s.cc.c.ps.holder) (ht : saTime R s pl oa k = true) (hp : (payS s.cc.c pl oa.2.1).isSome = true) :
+    (hh : pl = s.cc.c.ps.holder) (ht : saTime R s pl oa k = true) (hp : (payS s.cc.c pl oa.2.1).isSome = true)
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } } := by
   rw [KwExileSA.sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold KwExileSA.saRes; rw [hf]
-  subst hh; simp [ht, hp]
+  subst hh; simp [ht, hp, hmv]
 
 theorem sa_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa)
