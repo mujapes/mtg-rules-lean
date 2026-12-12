@@ -40,9 +40,17 @@ theorem loy_replaced (g : Game) (src : Nat) (n : Int) (hn : 0 < n)
     (h : replG g (.prim src (.loy src n.toNat)) = none) : loyAmt g src n = 0 := by
   simp [loyAmt, hn, h]
 
-/-- removing loyalty counters is paid as written (no row pattern names a removal) -/
-theorem loy_remove (g : Game) (src : Nat) (n : Int) (hn : n ≤ 0) : loyAmt g src n = n := by
-  simp [loyAmt, show ¬ (0 < n) by omega]
+/-- R13 (306.5b, 614.1a): a loyalty cost removing counters ({-N}) is a counters-removed event offered to replG;
+replaced by nothing, it removes none -/
+theorem loy_remove (g : Game) (src : Nat) (n : Int) (hn : n < 0)
+    (h : replG g (.prim src (.unctr src loyCK (-n).toNat)) = none) : loyAmt g src n = 0 := by
+  simp [loyAmt, hn, h, show ¬ (0 < n) by omega]
+
+/-- R13: a {-N} cost no row changes removes exactly N -/
+theorem loy_remove_same (g : Game) (src : Nat) (n : Int) (hn : n < 0)
+    (h : replG g (.prim src (.unctr src loyCK (-n).toNat)) = some (.prim src (.unctr src loyCK (-n).toNat))) :
+    loyAmt g src n = n := by
+  simp [loyAmt, hn, h, show ¬ (0 < n) by omega]; omega
 
 /-- THEOREM (item 2, cost half): every cost event kind is offered to the one replacement step -/
 theorem cost_kinds :
@@ -51,8 +59,9 @@ theorem cost_kinds :
     (∀ (g : Game) pl src, g.costZ src .graveyard = none → discSelf g pl src = g) ∧
     (∀ (a : Ab) (g : Game) pl src, g.costZ src (selfZ a) = none → selfCost a g pl src = g) ∧
     (∀ (g : Game) (pl n : Nat), replG g (.prim pl (.life pl (-(2 * n : Int)))) = none → phyLoss g pl n = 0) ∧
-    (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) :=
-  ⟨cost_tap_replaced, cost_sac_replaced, disc_replaced, self_replaced, life_replaced, loy_replaced⟩
+    (∀ (g : Game) src (n : Int), 0 < n → replG g (.prim src (.loy src n.toNat)) = none → loyAmt g src n = 0) ∧
+    (∀ (g : Game) src (n : Int), n < 0 → replG g (.prim src (.unctr src loyCK (-n).toNat)) = none → loyAmt g src n = 0) :=
+  ⟨cost_tap_replaced, cost_sac_replaced, disc_replaced, self_replaced, life_replaced, loy_replaced, loy_remove⟩
 
 /-- THEOREM (item 2, declaration half): the declarations among the loop's inputs change no replaceable state
 by their own action (509.1, 702.22c, 310.12a, 603.3b, 708.8, 116.2 under SActPure) -/

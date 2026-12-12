@@ -366,7 +366,7 @@ theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
   | band _ _ => exact h
   | attackAt ap as =>
     simp only [CMove.apply0]
-    exact tmoveT_seats R hR ctr cpy dest tgt legal (.attack ap _) s.c h
+    exact tmoveT_seats R hR ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c h
   | draw ap =>
     exact window_seats R.abil _ _ _ (drawC_seats X hX ap _ h)
   | fight dp asg =>

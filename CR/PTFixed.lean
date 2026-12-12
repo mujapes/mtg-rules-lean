@@ -131,7 +131,7 @@ theorem cmove_pt (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) (m : CMove) (s 
   | band _ _ => rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    exact tmoveT_pt R ctr cpy dest tgt legal (.attack ap _) s.c
+    exact tmoveT_pt R ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap => exact window_pt R.abil _ _ _
   | fight dp asg => simp only [CMove.apply0]; split <;> rfl
 

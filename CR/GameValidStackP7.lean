@@ -167,8 +167,8 @@ chooses now. The choice is a function of the game, so performing it as an SBA (b
 gets priority) or reading it here is the same; no SBA round and no termination measure change -/
 def protNow (g : Game) (prot : Nat → Option Nat) (b : Nat) : Option Nat :=
   match prot b with
-  | some p => if protOK g b p then some p else protPick g b
-  | none => protPick g b
+  | some p => if protOK g b p then some p else if g.atkB.contains b then none else protPick g b   -- R12 (310.11): no new protector while it is being attacked
+  | none => if g.atkB.contains b then none else protPick g b
 
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
 the battle's protector (310.9) -/
@@ -325,6 +325,10 @@ def blkDecl (s : CC) (B : List (Nat × Nat)) : List (Nat × Nat) :=
   menaceKeep s.c.ps.s.g (B.filter fun b =>
     ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2 &&
       evPass s.c.ps.s.g b.1 b.2)
+/-- R12 (310.11): the battles the declared attackers attack are recorded in the game (Game.atkB) -/
+def atkSet (as : List (Nat × ATgt)) (c : CS) : CS :=
+  setGame { c.ps.s.g with atkB := as.filterMap (fun x => match x.2 with | .battle i => some i | _ => none) } c
+
 
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : CMove → CC → CC
@@ -337,7 +341,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     -- 506.3/508.1b: each attacker attacks an opponent, an opponent's planeswalker or an opponent-protected battle
     let ok := as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2
     { s with
-      c := (TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c,
+      c := atkSet ok ((TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c),
       atk := attackersOK ap (ok.map (·.1)) s.c.ps.s.g, blk := [], attacksDeclared := true, blocksDeclared := false,
       dfd := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD (.pl ((ap + 1) % R.table.n)),
       stage := 0, snapFS := [], snapDS := [], bands := [],

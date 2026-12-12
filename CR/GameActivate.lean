@@ -53,15 +53,25 @@ def loyOK (o : GO) : Option Int → Bool
   | none => true
   | some n => decide (0 ≤ (o.p.loyalty : Int) + n)
 
+/-- R13 (item 2, 306.5b + 122.1 + 614.1a): the loyalty counter kind as an EVENT code (counters-removed events,
+row pattern 15). The store stays Perm.loyalty; kind code 4 is reserved for it (CK codes 0-3 and 100+ are the
+kind-coded store, SBAP1). -/
+def loyCK : Nat := 4
+
 /-- R10 (item 2, 606.4 + 614.1 / 614.16, HOLES R9): a loyalty cost that PUTS counters is a counter event offered
-to the one replacement step (doubling it, replacing it by nothing); the cost still counts as paid. Removing
-counters ({-N}) is no event any row pattern names (pat 2 = counters put), so it is paid as written. A result
-naming another permanent or kind is not applied (OWN CALL) -/
+to the one replacement step (doubling it, replacing it by nothing); the cost still counts as paid. R13: a cost
+that REMOVES counters ({-N}) is a counters-removed event (Prim.unctr src loyCK N, row pattern 15) offered to the
+same step. A result naming another permanent or kind is not applied (OWN CALL) -/
 def loyAmt (g : Game) (src : Nat) (n : Int) : Int :=
   if 0 < n then
     match ReplGame.replG g (.prim src (.loy src n.toNat)) with
     | none => 0
     | some (.prim _ (.loy t m)) => if t = src then (m : Int) else n
+    | some _ => n
+  else if n < 0 then
+    match ReplGame.replG g (.prim src (.unctr src loyCK (-n).toNat)) with
+    | none => 0
+    | some (.prim _ (.unctr t k m)) => if t = src ∧ k = loyCK then -(m : Int) else n
     | some _ => n
   else n
 

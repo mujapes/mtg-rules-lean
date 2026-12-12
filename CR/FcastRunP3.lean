@@ -53,7 +53,7 @@ theorem cmove_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (X : RCtx) (hX : DrawN
   | band _ _ => fr_rfl
   | attackAt ap as =>
     simp only [CMove.apply0]
-    fr_by tmoveT_fr R hR ctr cpy dest tgt legal (.attack ap _) s.c
+    fr_by tmoveT_fr R hR ctr cpy dest tgt legal (.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))) s.c
   | draw ap =>
     show FR P s.c.ps.s (window (wsys R.abil) R.table.n ap { s.c.ps.s with g := drawC X ap s.c.ps.s.g })
     exact (window_fr _ _ _ _).after (drawC_fr X hX ap s.c.ps.s.g)

@@ -61,9 +61,11 @@ def xtAfter (n : Nat) (p : TurnPos) (g : Game) : List Nat :=
 
 def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xturns := xtAfter n p s.g } }
 
+-- R12 (310.11): the battles attacked stay recorded during the combat steps only
+def atkKeep (p : TurnPos) (g : Game) : List Nat :=
+  if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
 /-- the added-step queue and the extra-turn list written back in one update (advStepX) -/
-def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active } }   -- R43: apl mirrors the active seat (702.161a)
-
+def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active, atkB := atkKeep p s.g } }   -- R43: apl mirrors the active seat (702.161a)
 
 theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < R.table.n)
     (hadv : (advanceG R.table.n fs.ps.s.g att fs.pos).active < R.table.n) : (pnext R att fs).active < R.table.n := by
