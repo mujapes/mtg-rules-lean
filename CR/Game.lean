@@ -2568,6 +2568,39 @@ def zd : Nat → Zone
   | 0 => .library | 1 => .hand | 2 => .battlefield | 3 => .graveyard | 4 => .stack | 5 => .exile
   | 6 => .command | 7 => .outside | _ => .phased
 
+end CR.ReplGame
+namespace CR.Gm
+/-- R9 (item F, 614.1 / 601.2h / 118, HOLES R9): the COST RECORD (ext 93), written by the loop around the
+payment of a cost only (GameValidAllP2.costIn / costOut, from the one replacement step on the game's rows):
+rows [0, id] = tapping permanent id is replaced by nothing; [1, id, zone code] = the cost move of id
+(sacrifice) goes to that zone instead; [2, id] = that move is replaced by nothing. The cost still counts as
+paid (rulings: replaced cost events, HOLES R9). No row: as written. -/
+def costTag : Nat := 93
+def Game.costNoTap (g : Game) (t : Nat) : Bool := (g.ext 93).contains [0, (t : Int)]
+def Game.costZ (g : Game) (t : Nat) (z : Zone) : Option Zone :=
+  if (g.ext 93).contains [2, (t : Int)] then none else
+  match (g.ext 93).find? (fun r => r.take 2 == [1, (t : Int)]) with
+  | some r => let z' := ReplGame.zd (r.getD 2 0).toNat
+    if z' = .graveyard ∨ z' = .exile then some z' else some z   -- R9 OWN CALL: only a graveyard / exile rewrite of a sacrifice cost is applied (the cost's card stays a dying permanent)
+  | none => some z
+
+/-- no cost record: every cost move goes as written -/
+theorem Game.costZ_nil (g : Game) (t : Nat) (z : Zone) (h : g.ext 93 = []) : g.costZ t z = some z := by
+  simp [Game.costZ, h]
+
+theorem Game.costZ_ge (g : Game) (t : Nat) (z0 z : Zone) (h : g.costZ t z0 = some z)
+    (h0 : z0 = .graveyard ∨ z0 = .exile) : z = .graveyard ∨ z = .exile := by
+  unfold Game.costZ at h; split at h
+  · simp at h
+  · split at h
+    · dsimp only at h; split at h
+      · cases h; assumption
+      · cases h; exact h0
+    · cases h; exact h0
+end CR.Gm
+namespace CR.ReplGame
+open CR CR.Gm CR.ReplOne
+
 
 /-- the extension-store tag of the replacement rows (ext-tags.md) -/
 def rTag : Nat := 70

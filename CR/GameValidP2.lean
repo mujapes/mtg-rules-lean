@@ -76,7 +76,9 @@ theorem sacSelf_valid (g : Game) (src : Nat) (b : Bool) (h : Valid12 g) : Valid1
   · exact h
   · simp only [sacSelf]; split
     · exact h
-    · exact dropCeased_valid _ (moveBf_valid _ _ _ h)
+    · split
+      · exact h
+      · exact dropCeased_valid _ (moveBf_valid _ _ _ h)
 
 theorem retBf_valid (g : Game) (src : Nat) (h : Valid12 g) : Valid12 (retBf g src) := by
   simp only [retBf]; split

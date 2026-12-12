@@ -31,12 +31,13 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upG s.cc.c.ps.s.g i) s.cc.c).ps.s)
     (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
     (hsa : ∀ kd i owner a pl k, Rel s.cc.c.ps.s (setGame (saK kd owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i owner a)) (saPaid s.cc.c pl k)).ps.s)   -- W2c: with the kind's bookkeeping (saK)
-    (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s) :
+    (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s)
+    (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
   have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC),
       Rel cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
-    fun R' tg' m cc => fcAct_rel Rel trans R' ctr cpy dest tg' legal X _ m cc (hm R' tg') (ht _ _ _) hw (ha R'.trinst tg')
+    fun R' tg' m cc => fcAct_rel Rel trans R' ctr cpy dest tg' legal X _ m cc (hm R' tg') (ht _ _ _) hw (ha R'.trinst tg') h93
   have hg2 : ∀ (s2 : FC) (R' : Rules) tg' (m : CMove) (cc : CC),
       s2.cc = fcAct R' ctr cpy dest tg' legal X s.pos.active m cc → Rel s.cc.c.ps.s cc.c.ps.s → Rel s.cc.c.ps.s s2.cc.c.ps.s :=
     fun s2 R' tg' m cc he h1 => he ▸ trans (hg R' tg' m cc) h1

@@ -37,10 +37,11 @@ theorem left_puts_same (g : Game) (src tgt : Nat) (z : Zone) (o : GO) (hf : find
 
 /-- THEOREM (122.9): an activated ability whose cost sacrifices the object with the counters (sacSelf,
 the activation's "sacrifice this" cost) puts on the other object the counts the sacrificed one had -/
-theorem sac_cost_puts_same (g : Game) (src tgt : Nat) (o : GO) (hf : findBf g src = some o) :
+theorem sac_cost_puts_same (g : Game) (src tgt : Nat) (o : GO) (z : Zone) (hf : findBf g src = some o)
+    (hz : g.costZ src (finZ o) = some z) :
     (lkiPut src tgt).run (sacSelf g src true) = (EffI.prims src [.plus tgt o.p.plus, .minus tgt o.p.minus]).run (sacSelf g src true) := by
   have hl : lkiOf (sacSelf g src true) src = some o.p := by
-    simp only [sacSelf, hf]; exact moveBf_lki g src (finZ o) o hf
+    simp only [sacSelf, hf, hz]; exact moveBf_lki g src z o hf
   show (EffI.prims src [.plus tgt (((lkiOf (sacSelf g src true) src).map (·.plus)).getD 0),
       .minus tgt (((lkiOf (sacSelf g src true) src).map (·.minus)).getD 0)]).run (sacSelf g src true) = _
   rw [hl]; rfl

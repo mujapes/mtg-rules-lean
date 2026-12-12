@@ -300,11 +300,46 @@ def fcAgain (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → 
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (cc : CC) : CC :=
   fcRound R ctr cpy dest tgt legal X ap cc (annW tgt legal (tchPrune R.trinst cc))
 
+/-- R9 (item F): the cost events of the permanents on the battlefield, as the one replacement step decides them
+now (written for the payment only): a tap replaced by nothing; a cost move (sacrifice, event: to the graveyard)
+sent elsewhere (not the battlefield, the stack or outside the game: not applied, OWN CALL) or replaced by
+nothing -/
+def costRows (g : Game) : List (List Int) :=
+  (g.objs.filter (fun o => o.zone == .battlefield)).flatMap (fun o =>
+    (if (ReplGame.replG g (.tap o.p.id true)).isNone then [[0, (o.p.id : Int)]] else []) ++
+    (match ReplGame.replG g (.move o.p.id .battlefield .graveyard {}) with
+     | none => [[2, (o.p.id : Int)]]
+     | some (.move _ _ z _) => if z = .graveyard ∨ z = .battlefield ∨ z = .stack ∨ z = .outside then [] else [[1, (o.p.id : Int), (ReplGame.zc z : Int)]]
+     | some _ => []))
+
+/-- the state the move's payment sees: the cost record written -/
+def costIn (cc : CC) : CC :=
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g :=
+    { cc.c.ps.s.g with ext := fun k => if k = 93 then costRows cc.c.ps.s.g else cc.c.ps.s.g.ext k } } } } }
+
+/-- after the move: the cost record is the game's again (it exists for the payment only) -/
+def costOut (g0 : Game) (cc : CC) : CC :=
+  { cc with c := { cc.c with ps := { cc.c.ps with s := { cc.c.ps.s with g :=
+    { cc.c.ps.s.g with ext := fun k => if k = 93 then g0.ext 93 else cc.c.ps.s.g.ext k } } } } }
+
+/-- R9 (item F): a move of the loop with its costs' events offered to the one replacement step -/
+def pays : CMove → Bool
+  | .t (.base (.cast ..)) | .t (.base (.act ..)) | .t (.base (.mana ..)) => true
+  | _ => false
+
+def capply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (cc : CC) : CC :=
+  if pays m then costOut cc.c.ps.s.g (m.apply R ctr cpy dest tgt legal X (costIn cc)) else m.apply R ctr cpy dest tgt legal X cc
+
+/-- the moves that pay no cost are applied as they are -/
+@[simp] theorem capply_pass (R ctr cpy dest tgt legal X) (cc : CC) :
+    capply R ctr cpy dest tgt legal X (CMove.t (.base .pass)) cc = (CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X cc := rfl
+
 /-- one accepted input: the move, its triggers, then (117.5) SBAs and triggers before anyone gets priority; 115.10 target events of a cast/activation join the move's events -/
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
   fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
-    (annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))))
+    (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc) (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/

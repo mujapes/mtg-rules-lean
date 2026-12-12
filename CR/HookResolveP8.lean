@@ -139,7 +139,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
     (fun _ => True) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
     (fun t _ o' ho' e' => hsafe t o' ho' (by have := congrArg Prod.fst e'; simp only [keyOf] at this; rw [this]; exact hid)
       (by have := congrArg (fun q => q.2.1) e'; simpa [keyOf, hz] using this))
-    ⟨y, by rw [← hc, he.1]; exact hy, rfl⟩ (hdn _ hk1) hl (hA _ hk1)
+    ⟨y, by rw [capply_pass, ← hc, he.1]; exact hy, rfl⟩ (hdn _ hk1) hl (hA _ hk1)
   simp only [keyOf, Prod.mk.injEq] at e
   exact ⟨y', hy', by rw [e.2.1, hz], by rw [e.1, hid], by rw [e.2.2.1, htp]⟩
 
@@ -173,7 +173,7 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
     hn hs hx hdx h11 hr hf (fun _ => True) trivial (fun _ _ => trivial) (fun t _ => hsafe t)
   exact lstep_pass_key R ctr cpy dest tgt legal X a s i hg hpr hw hi hd hb _ rfl
     (fun _ => True) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun t _ => hsafe t)
-    ⟨y, by rw [← hc, he.1]; exact hy, hk⟩ hdn hl hA
+    ⟨y, by rw [capply_pass, ← hc, he.1]; exact hy, hk⟩ hdn hl hA
 
 /-- THEOREM (702.150a on lstep): compleated: loyalty = entry loyalty - 2 per life-paid symbol -/
 theorem lstep_comp_loy (g : Game) (o y : GO) (e : Nat × Nat) 

@@ -14,7 +14,7 @@ def setTap (g : Game) (t : Nat) (on : Bool) : Game :=
   match findBf g t with
   | none => g
   | some o =>
-    if o.p.tapped == on then g else
+    if o.p.tapped == on || (on && g.costNoTap t) then g else   -- R9 (F): a cost tap the one step replaced by nothing
     { onObj g t (fun x => { x with p := { x.p with tapped := on } }) with evs := g.evs ++ [.tap t on] }
 
 /-! ## Theorems (all states) -/
@@ -24,10 +24,11 @@ theorem tap_same (g : Game) (t : Nat) (on : Bool) (o : GO) (hf : findBf g t = so
     setTap g t on = g := by simp [setTap, hf, h]
 
 /-- a real tap or untap emits exactly one event. -/
-theorem tap_event (g : Game) (t : Nat) (on : Bool) (o : GO) (hf : findBf g t = some o) (h : o.p.tapped ≠ on) :
+theorem tap_event (g : Game) (t : Nat) (on : Bool) (o : GO) (hf : findBf g t = some o) (h : o.p.tapped ≠ on)
+    (hc : (on && g.costNoTap t) = false) :
     (setTap g t on).evs = g.evs ++ [.tap t on] := by
   have : (o.p.tapped == on) = false := by simpa using h
-  simp [setTap, hf, this]
+  simp only [setTap, hf, this, Bool.false_or, hc]; simp
 
 /-- tapping never creates, removes or renumbers objects. -/
 theorem tap_ids (g : Game) (t : Nat) (on : Bool) : (setTap g t on).objs.map (·.p.id) = g.objs.map (·.p.id) := by

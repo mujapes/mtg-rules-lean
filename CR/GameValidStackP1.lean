@@ -218,7 +218,10 @@ theorem keeps_sacSelf (g : Game) (src : Nat) (b : Bool) (h2 : Valid₂ g) : Keep
   · simp only [sacSelf]; split
     · exact ⟨o, ho, rfl, hz⟩
     · rename_i o' _
-      obtain ⟨o2, hm, hid, hz2⟩ := keeps_moveBf g src (finZ o') h2 o ho hz
+      split
+      · exact ⟨o, ho, rfl, hz⟩
+      rename_i zz _
+      obtain ⟨o2, hm, hid, hz2⟩ := keeps_moveBf g src zz h2 o ho hz
       refine ⟨o2, ?_, hid, hz2⟩
       simp [dropCeased, List.mem_filter, hm, ceasedTok, hz2]
 

@@ -738,8 +738,12 @@ def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.c
 /-- one accepted combat/board move keeps FCOK (shared by every move branch of fcstep) -/
 theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R' : Rules) tg' (m : CMove) :
     FCOK { s1 with cc := fcAct R' ctr cpy dest tg' legal X ap m s1.cc } :=
-  have r := cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
-  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (m.apply R' ctr cpy dest tg' legal X s1.cc)) r.1 r.2
+
+  have r : Inv (capply R' ctr cpy dest tg' legal X m s1.cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m s1.cc).c.ps.s := by
+    unfold capply; split
+    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn s1.cc) h1.1 h1.2.1
+    · exact cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
+  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (capply R' ctr cpy dest tg' legal X m s1.cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap s1.cc _ ra.1 ra.2
@@ -752,8 +756,12 @@ theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R
 marked face down, fdIn) -/
 theorem fcAct_ok2 (ctr cpy dest legal X) (ap : Nat) (R' : Rules) tg' (m : CMove) (cc : CC) (s2 : FC)
     (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) : FCOK s2 :=
-  have r := cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
-  have rw := withEvs_ok _ (tgtEvs tg' m cc (m.apply R' ctr cpy dest tg' legal X cc)) r.1 r.2
+
+  have r : Inv (capply R' ctr cpy dest tg' legal X m cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m cc).c.ps.s := by
+    unfold capply; split
+    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn cc) hi h6
+    · exact cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
+  have rw := withEvs_ok _ (tgtEvs tg' m cc (capply R' ctr cpy dest tg' legal X m cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap cc _ ra.1 ra.2

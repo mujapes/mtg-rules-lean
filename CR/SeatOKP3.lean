@@ -174,7 +174,10 @@ theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     Seats n (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
   -- Seats only reads `objs`: pass through trigC/annW/withEvs by objs equalities, so no
   -- unification compares whole games through fcAct's definition
-  have h1 := cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
+  have h1 : Seats n (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g := by
+    unfold capply; split
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m (costIn cc) h
+    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
   have ha := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) (seats_objs (withEvs_objs _ _) h1))
   have h2 := cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
     (seats_objs (trigC_objs R.abil R.tmore R.tonce cc.c.ps.s.g _) ha)

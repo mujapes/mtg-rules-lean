@@ -457,3 +457,32 @@ theorem sa_dest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i .
   simp [saDest, h, hz.1, hz.2.1, hz.2.2]
 
 end CR.ReplR8
+
+/-! ## R9 item F: cost events (tap, sacrifice) offered to the one replacement step -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.ReplGame
+
+/-- THEOREM (614.1, 601.2h, HOLES R9): every accepted move of the loop (fcAct) pays its costs on the game
+with the cost record the one step decides on the game's rows (capply = costOut ∘ apply ∘ costIn) -/
+theorem cost_record_written (cc : GameValidStack.CC) : (costIn cc).c.ps.s.g.ext 93 = costRows cc.c.ps.s.g := by
+  simp [costIn]
+
+/-- a permanent on the battlefield whose tapping the one step replaces by nothing is recorded -/
+theorem cost_tap_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : o.zone = .battlefield)
+    (hn : replG g (.tap o.p.id true) = none) : [0, (o.p.id : Int)] ∈ costRows g := by
+  unfold costRows
+  refine List.mem_flatMap.mpr ⟨o, List.mem_filter.mpr ⟨ho, by simp [hb]⟩, ?_⟩
+  simp [hn]
+
+/-- THEOREM (614.6 on a tap cost): with the record, tapping it to pay the cost changes nothing -/
+theorem cost_tap_replaced (g : Game) (t : Nat) (h : g.costNoTap t = true) : setTap g t true = g := by
+  unfold setTap; split
+  · rfl
+  · simp [h]
+
+/-- a sacrifice cost replaced by nothing leaves the permanent where it is (the cost still counts as paid) -/
+theorem cost_sac_replaced (g : Game) (src : Nat) (o : GO) (hf : findBf g src = some o)
+    (h : g.costZ src (finZ o) = none) : sacSelf g src true = g := by
+  simp [sacSelf, hf, h]
+
+end CR.ReplR8

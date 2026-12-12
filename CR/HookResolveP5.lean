@@ -42,7 +42,7 @@ theorem fcAct_key (R : Rules) (ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield)
     (I : WG → Prop) (hI : ∀ c : CC, I c.c.ps.s) (hpres : ∀ t, I t → I (wstepL R.abil t))
     (hsafe : ∀ t, I t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hk : ∃ o ∈ (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.objs, keyOf o = k) :
+    (hk : ∃ o ∈ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.objs, keyOf o = k) :
     ∃ o ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g.objs, keyOf o = k :=
   fcAct_tail_key R ctr cpy dest tgt legal X ap m cc k (fun pre c => trigC_keyK R k pre c)
     (fun c => check_keyK R ctr cpy dest tgt legal X ap k hz I hpres hsafe c (hI c)) hk

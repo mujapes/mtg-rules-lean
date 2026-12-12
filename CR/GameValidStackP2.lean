@@ -470,17 +470,17 @@ theorem moveBf_mem_cases (g : Game) (t : Nat) (z : Zone) (x : GO) (hx : x ∈ (m
 
 theorem sacSelf_valid5 (g : Game) (src : Nat) (b : Bool) (h : Valid₅ g) : Valid₅ (sacSelf g src b) := by
   intro x hx
-  rcases sacSelf_mem g src b x hx with hx | ⟨o, _, hx, _⟩
+  rcases sacSelf_mem g src b x hx with hx | ⟨o, zz, _, hx, _, hzz⟩
   · exact h x hx
-  · exact moveBf_valid5 g src (finZ o) (by unfold finZ; split <;> simp) h x hx
+  · exact moveBf_valid5 g src zz (by rcases hzz with e | e <;> simp [e]) h x hx
 
 theorem sacSelf_tokens (g : Game) (src : Nat) (b : Bool) (h : TokensOnBf g) : TokensOnBf (sacSelf g src b) := by
   intro x hx ht
-  rcases sacSelf_mem g src b x hx with hx | ⟨o, _, hx, hc⟩
+  rcases sacSelf_mem g src b x hx with hx | ⟨o, zz, _, hx, hc, hzz⟩
   · exact h x hx ht
   · rcases moveBf_mem_cases g src _ x hx with hx | hz
     · exact h x hx ht
-    · exfalso; revert hc; unfold ceasedTok finZ at *; rw [ht, hz]; split <;> simp
+    · exfalso; revert hc; unfold ceasedTok at *; rw [ht, hz]; rcases hzz with e | e <;> simp [e]
 
 theorem winok_sacSelf (s : WG) (src : Nat) (b : Bool) (h : WinOK s) (hv : Valid12 s.g) :
     WinOK { s with g := sacSelf s.g src b } := by

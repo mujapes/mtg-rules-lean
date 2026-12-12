@@ -59,6 +59,7 @@ theorem fcAct_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
   fcAct_rel (fun a b => WK a b) (fun h2 h1 => HK.trans h1 h2) R ctr cpy dest tgt legal X _ m cc
     (cmove_hk R hR X hX ctr cpy dest tgt legal) (fun _ _ => trigC_hk _ _ _ _ _)
     (fun _ _ => HK.refl _) (fun _ => HK.refl _)
+    (fun w e h => ⟨rfl, rfl, by show w.g.ext 23 <+: e 23; rw [h 23 (by decide)]; exact List.prefix_refl _⟩)
 
 theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
     (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :

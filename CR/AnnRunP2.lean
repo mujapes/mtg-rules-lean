@@ -55,7 +55,7 @@ theorem landC_ar (R : Rules) (c : CS) (pl i : Nat) : AR c.ps.s (landC R c pl i).
 
 theorem fcstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     AR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
-  Lib.fcstep_rel (AR) (fun _ => AR.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt legal a s i
+  Lib.fcstep_rel (AR) (fun _ => AR.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt legal a s i (h93 := fun _ _ _ => AR.same rfl rfl)
     (cmove_ar · X ctr cpy dest · legal) (trigC_ar) (fun _ _ => by ar_rfl) (fun gr tg cc => annW_ar tg legal (tchPrune gr cc)) (settleC_ar R)
     (fun X' fs => advStepX_ar R X' a fs) (landC_ar R) (fun mv _ _ => by unfold preAct; split <;> ar_rfl)
     (fun _ => by ar_rfl) (fun _ => by ar_rfl) (fun _ _ _ _ => by ar_rfl) (fun _ => by ar_rfl)

@@ -135,7 +135,9 @@ def sacSelf (g : Game) (src : Nat) : Bool → Game
   | false => g
   | true => match findBf g src with
     | none => g
-    | some o => dropCeased (moveBf g src (finZ o))
+    | some o => match g.costZ src (finZ o) with   -- R9 (F): the cost move as the one step decided
+      | none => g
+      | some z => dropCeased (moveBf g src z)
 
 theorem sacSelf_false (g : Game) (src : Nat) : sacSelf g src false = g := rfl
 
@@ -144,32 +146,41 @@ theorem sacSelf_fcast (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).fcas
   · rfl
   · simp only [sacSelf]; split
     · rfl
-    · simp only [dropCeased, moveBf]; split <;> rfl
+    · split
+      · rfl
+      · simp only [dropCeased, moveBf]; split <;> rfl
 
 theorem sacSelf_outside (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).outside = g.outside := by
   cases b
   · rfl
   · simp only [sacSelf]; split
     · rfl
-    · simp only [dropCeased, moveBf]; split <;> rfl
+    · split
+      · rfl
+      · simp only [dropCeased, moveBf]; split <;> rfl
 
 theorem sacSelf_ctleffs (g : Game) (src : Nat) (b : Bool) : (sacSelf g src b).ctleffs = g.ctleffs := by
   cases b
   · rfl
   · simp only [sacSelf]; split
     · rfl
-    · simp only [dropCeased, moveBf]; split <;> rfl
+    · split
+      · rfl
+      · simp only [dropCeased, moveBf]; split <;> rfl
 
 /-- every object after the sacrifice was an object of the plain battlefield move -/
 theorem sacSelf_mem (g : Game) (src : Nat) (b : Bool) (x : GO) (hx : x ∈ (sacSelf g src b).objs) :
-    x ∈ g.objs ∨ ∃ o, findBf g src = some o ∧ x ∈ (moveBf g src (finZ o)).objs ∧ ceasedTok x = false := by
+    x ∈ g.objs ∨ ∃ o z, findBf g src = some o ∧ x ∈ (moveBf g src z).objs ∧ ceasedTok x = false ∧ (z = .graveyard ∨ z = .exile) := by
   cases b
   · exact .inl hx
   · simp only [sacSelf] at hx; split at hx
     · exact .inl hx
     · rename_i o ho
-      simp only [dropCeased, List.mem_filter, Bool.not_eq_true'] at hx
-      exact .inr ⟨o, ho, hx.1, hx.2⟩
+      split at hx
+      · exact .inl hx
+      · rename_i z hz
+        simp only [dropCeased, List.mem_filter, Bool.not_eq_true'] at hx
+        exact .inr ⟨o, z, ho, hx.1, hx.2, Game.costZ_ge _ _ _ _ hz (by unfold finZ; split <;> simp)⟩
 
 /-- a token put into a hand ceases to exist (111.7, 704.5d), here at once -/
 def dropTok (g : Game) : Game := { g with objs := g.objs.filter (fun x => !(x.token && x.zone == .hand)) }

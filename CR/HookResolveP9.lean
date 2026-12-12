@@ -143,7 +143,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
     (fun _ => True) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial)
     (fun t _ o' ho' e' => hsafe t o' ho' (by have := congrArg Prod.fst e'; simp only [keyOf] at this; rw [this]; exact hid)
       (by have := congrArg (fun q => q.2.1) e'; simpa [keyOf, hz] using this))
-    ⟨y, by rw [he'.1]; exact hy, rfl⟩ (hdn _ hk1') hl (hA _ hk1')
+    ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩ (hdn _ hk1') hl (hA _ hk1')
   simp only [keyOf, Prod.mk.injEq] at e
   exact ⟨y', hy', by rw [e.2.1, hz], by rw [e.1, hid], by rw [e.2.2.1, htp]⟩
 

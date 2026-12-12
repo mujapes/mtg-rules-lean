@@ -97,7 +97,7 @@ theorem fcAct_atkK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
-    (h : AtkK k (m.apply R ctr cpy dest tgt legal X cc)) :
+    (h : AtkK k (capply R ctr cpy dest tgt legal X m cc)) :
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
   refine fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ (fcRound_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ _ ⟨?_, ?_⟩)
@@ -115,7 +115,7 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hM : AtkK k ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hM : AtkK k (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
@@ -202,7 +202,7 @@ theorem fcAct_dfdK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (d : ATgt) (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
-    (h : DfdK k d (m.apply R ctr cpy dest tgt legal X cc)) :
+    (h : DfdK k d (capply R ctr cpy dest tgt legal X m cc)) :
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
   refine fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _
@@ -222,7 +222,7 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hM : DfdK k d ((CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X
+    (hM : DfdK k d (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
@@ -299,7 +299,7 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
     exact ⟨by have := congrArg Prod.fst e'; simp only [keyOf] at this; rw [this]; exact hid,
       by have := congrArg (fun q => q.2.1) e'; simpa [keyOf, hz] using this⟩
   have r := lstep_atk_keyK R ctr cpy dest tgt legal X a s i (keyOf y) hkz hg hpr hw hi hd hb
-    ⟨by rw [hk1']; exact apply_pass_atk _ _ _ _ _ _ _ c _ hjd hjo, ⟨y, by rw [he'.1]; exact hy, rfl⟩⟩
+    ⟨by rw [hk1']; exact apply_pass_atk _ _ _ _ _ _ _ c _ hjd hjo, ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩⟩
     (fun t o' ho' e' => hsafe t o' ho' (hid' o' e').1 (hid' o' e').2)
     (fun g o' ho' e' => hcr g o' ho' (hid' o' e').1 (hid' o' e').2) (hdn _ hk1') hl
   have r1 := r.1; rw [hk1'] at r1; exact r1

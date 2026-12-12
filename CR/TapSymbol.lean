@@ -49,7 +49,7 @@ theorem symOK_noncreature (o : GO) (h : o.p.isCreature = false) : symOK o = true
 
 /-- 107.6: paying {Q} untaps (the permanent was tapped: one untap event) -/
 theorem untapS_event (g : Game) (pl i : Nat) (o : GO) (hf : findBf g i = some o) (ht : o.p.tapped = true) :
-    (doPay g pl (.untapS i)).evs = g.evs ++ [.tap i false] := tap_event g i false o hf (by simp [ht])
+    (doPay g pl (.untapS i)).evs = g.evs ++ [.tap i false] := tap_event g i false o hf (by simp [ht]) rfl
 
 /-- 107.14/107.17a + 118.3: a counter cost is payable iff the player has that many -/
 theorem pctr_can (g : Game) (pl k n : Nat) : canPay g pl (.pctr k n) = decide (n ≤ g.pctr pl k) := rfl

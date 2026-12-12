@@ -85,7 +85,7 @@ theorem exhMark_seats {n : Nat} (g : Game) (pl src k : Nat) (b : Bool) (h : Seat
 
 theorem sacSelf_seats {n : Nat} (g : Game) (src : Nat) (b : Bool) (h : Seats n g) : Seats n (sacSelf g src b) := by
   intro x hx
-  rcases sacSelf_mem g src b x hx with hx | ⟨o, _, hx, _⟩
+  rcases sacSelf_mem g src b x hx with hx | ⟨o, zz, _, hx, _, hzz⟩
   · exact h x hx
   · exact moveBf_seats g src _ h x hx
 

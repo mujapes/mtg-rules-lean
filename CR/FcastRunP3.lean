@@ -131,9 +131,9 @@ theorem landC_fr (R : Rules) (c : CS) (pl i : Nat) : FR P c.ps.s (landC R c pl i
 theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (effLoop s R y)) (X : RCtx) (hX : DrawNG P X) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     FR P s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), (∀ y, NG P (R'.eff y)) → FR P s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
-    fun R' tg' m hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m s.cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl)
+    fun R' tg' m hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m s.cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl) (fun _ _ _ => FR.same rfl)
   have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (∀ y, NG P (R'.eff y)) → FR P cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
-    fun R' tg' m cc hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl)
+    fun R' tg' m cc hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl) (fun _ _ _ => FR.same rfl)
   have hg2 : ∀ (s2 : FC) (R' : Rules) tg' (m : CMove) (cc : CC), s2.cc = fcAct R' ctr cpy dest tg' legal X s.pos.active m cc →
       (∀ y, NG P (R'.eff y)) → FR P s.cc.c.ps.s cc.c.ps.s → FR P s.cc.c.ps.s s2.cc.c.ps.s :=
     fun s2 R' tg' m cc he hN h1 => he ▸ (hg R' tg' m cc hN).after h1

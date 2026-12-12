@@ -10,7 +10,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
 theorem fcstep_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     DR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
-  Lib.fcstep_rel (DR) (fun _ => DR.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt legal a s i
+  Lib.fcstep_rel (DR) (fun _ => DR.same rfl rfl) (fun h2 h1 => h2.after h1) R X ctr cpy dest tgt legal a s i (h93 := fun _ _ _ => DR.same rfl rfl)
     (cmove_dr · X ctr cpy dest · legal) (trigC_dr) (fun _ _ => by dr_rfl) (fun _ _ _ => by dr_rfl) (settleC_dr R)
     (fun X' fs => advStepX_dr R X' a fs) (landC_dr R) (fun mv _ _ => by unfold preAct; split <;> dr_rfl)
     (fun _ => by dr_rfl) (fun _ => by dr_rfl) (fun _ _ _ _ => by dr_rfl) (fun _ => by dr_rfl)
