@@ -30,7 +30,7 @@ theorem cleanupG_keeps (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false →
 
 theorem discG_ctl (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (discG R pl ids g).ctleffs := by
   have h1 : (discardTo R pl ids g).ctleffs = g.ctleffs :=
-    foldl_ctl _ (fun h i => by split; exact run_ctl_eq (disc1 pl i) h (fun x => x); rfl) ids g
+    foldl_ctl _ (fun h i => by split; exact run_ctl_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
   intro e he hl
   unfold discG; dsimp only; split
   · rw [h1]; exact he

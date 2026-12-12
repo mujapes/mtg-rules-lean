@@ -44,7 +44,7 @@ theorem damageStepR_out (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg
 
 theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).outside = g.outside := by
   have h1 : (discardTo R pl ids g).outside = g.outside :=
-    foldl_out _ (fun h i => by split; exact run_outside_eq (disc1 pl i) h (fun x => x); rfl) ids g
+    foldl_out _ (fun h i => by split; exact run_outside_eq (disc1 pl i (discZ h i)) (discWb h pl i) (fun x => x); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1

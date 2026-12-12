@@ -20,7 +20,7 @@ theorem first_fc (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first q z).run
 
 theorem discG_fc (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).fcast = g.fcast := by
   have h1 : (discardTo R pl ids g).fcast = g.fcast :=
-    foldl_fc _ (fun h i => by split; exact first_fc _ _ h; rfl) ids g
+    foldl_fc _ (fun h i => by split; exact first_fc _ _ (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1

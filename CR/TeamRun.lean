@@ -165,7 +165,7 @@ theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg)
 
 theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).tk = g.tk := by
   have h1 : (discardTo R pl ids g).tk = g.tk :=
-    foldl_tk _ (fun h i => by split; exact run_tk (disc1 pl i) h; rfl) ids g
+    foldl_tk _ (fun h i => by split; exact run_tk (disc1 pl i (discZ h i)) (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1
