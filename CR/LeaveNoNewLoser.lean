@@ -102,7 +102,7 @@ theorem noLoser_of_settled (g : Game) (h : Gm.applies g = false) : NoLoser g := 
   simp only [Gm.applies, Bool.or_eq_false_iff] at h
   have := h.1.1
   simp only [SB.applies, Bool.or_eq_false_iff, List.any_eq_false] at this
-  have h1 := this.1.1 p (by simpa [bfView] using hp)
+  have h1 := this.1.1 p (by simpa [bfView, bfViewB] using hp)
   simpa using h1
 
 /-- THEOREM: the 800.4a purge and the SBA/trigger window after it leave every player record

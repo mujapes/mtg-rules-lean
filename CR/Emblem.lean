@@ -86,7 +86,7 @@ private theorem plView_congr {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team =
 same with and without the emblem -/
 theorem emblem_not_permanent (g : Game) (pl : Nat) :
     (bfView (getEmblem g pl)).bf = (bfView g).bf ∧ (bfView (getEmblem g pl)).pls = (bfView g).pls := by
-  exact ⟨by simp [bfView, getEmblem, List.filter_append, emblem_not_on_bf], plView_congr rfl rfl rfl rfl⟩
+  exact ⟨by simp [bfView, bfViewB, getEmblem, List.filter_append, emblem_not_on_bf], plView_congr rfl rfl rfl rfl⟩
 
 /-- 704.5d/e never apply: it is neither a token nor a copy, so it does not cease to exist -/
 theorem emblem_never_ceases (pl id : Nat) : ceases (emblemO pl id) = false := by

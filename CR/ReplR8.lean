@@ -61,7 +61,7 @@ theorem own_regen_code (g : Game) (t : Nat) (ha : ∃ r ∈ rows g, r.applies (.
 destruction by damage only) -/
 theorem dmgOnly_views (g : Game) (o : GO) : dmgOnly (bfView g) o = dmgOnly (bfView0 g) o := by
   unfold dmgOnly; congr 1
-  unfold SB.dies SB.before SB.hasOpp; simp only [bfView, bfView0]
+  unfold SB.dies SB.before SB.hasOpp; simp only [bfView, bfViewB, bfView0]
   have : ∀ t : Int, (decide (0 < t) && decide (t ≤ 0)) = false := fun t => by by_cases h : 0 < t <;> simp [h] <;> omega
   simp [this]; rfl
 

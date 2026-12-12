@@ -51,6 +51,7 @@ theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : B
     rw [if_neg (by decide)]
     rw [show ∀ tr (g : Game), (ReplGame.wbG tr g).ext 23 = g.ext 23 from fun tr g => by unfold ReplGame.wbG; split <;> simp [ReplGame.rTag]]
     exact List.prefix_refl _
-  · exact (thenW_hk R X hX _ _ _).trans (entW_hk R X hX hT _ _)
+  · have h1 := thenW_hk R X hX (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g }
+    exact HK.trans h1 (entW_hk R X hX hT (pnext R a fs) _)
 
 end CR.HookKeepP6

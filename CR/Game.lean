@@ -2897,7 +2897,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -2915,6 +2915,23 @@ def sbaZ (o : GO) (c : Nat) : Zone :=
   · simp
 
 @[simp] theorem sbaZ_zero (o : GO) : sbaZ o 0 = dieZ o := by simp [sbaZ]
+
+/-- R11 (713.8 / 731.3 in the SAME event): the zone code a permanent o on the battlefield goes to in this SBA
+round (as `act` decides: not when regenerated or its shield counter is removed instead) -/
+def dyingCode (V : G) (o : GO) : Option Nat :=
+  if dies V o.p then
+    if (V.dout o.p.id == 1 || V.dout o.p.id == 2) && dmgOnly V o then none
+    else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then none
+    else some (zcode (sbaZ o (V.dout o.p.id)))
+  else none
+
+/-- where the permanent with id i went, or goes in this SBA round -/
+def partDestNow (g : Game) (i : Nat) : Option Nat :=
+  (partDestOf g i).or ((g.objs.find? (fun o => o.p.id == i && onBf o)).bind (dyingCode (bfViewB g)))
+
+/-- the SBA view: a component goes where its permanent went or goes in this very round: one permanent leaves
+the battlefield and its cards are put into that zone together (713.8, 731.3) -/
+def bfView (g : Game) : G := { bfViewB g with partDest := partDestNow g }
 
 
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
@@ -3183,10 +3200,10 @@ theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
   rcases h with (((hp | hd) | hc) | hz) | hq
   · have := markPls_live_lt g hp; omega
   · obtain ⟨q, hq, hdq⟩ := List.any_eq_true.mp hd
-    simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hdq]⟩); omega
   · obtain ⟨q, hq, hcq⟩ := List.any_eq_true.mp hc
-    simp only [bfView, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
+    simp only [bfView, bfViewB, List.mem_map, List.mem_filter] at hq; obtain ⟨o, ⟨ho, hob⟩, rfl⟩ := hq
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hob, hcq]⟩); omega
   · obtain ⟨o, ho, hco⟩ := List.any_eq_true.mp hz
     have := M_lt (bfView g) g.objs (List.any_eq_true.mpr ⟨o, ho, by simp [touch, hco]⟩); omega
