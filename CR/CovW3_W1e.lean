@@ -29,7 +29,8 @@ theorem each_shield (ts : List Nat) (N : Nat) (g : Game) :
 theorem shield_own (g : Game) (k t u N s n : Nat) (rr : RRow) (hp : parse (shRow t N) = some rr) (hu : u ≠ t) :
     (rowRep g k rr).applies (.prim s (.dmg u n)) = false := by
   simp [shRow, parse] at hp; subst hp
-  simp [rowRep, pmatch, flt, hu]
+  have hf : flt (t : Int) u = false := by simp [flt]; omega
+  simp [rowRep, pmatch, hf]
 
 /-- THEOREM (615.11, 615.7): the write-back leaves a shield row the event did not use exactly as it was -/
 theorem deplete_own (tr : List (Nat × Nat × Nat)) (row : List Int) (i : Nat) (h : tr.find? (·.1 == 3 * i) = none) :

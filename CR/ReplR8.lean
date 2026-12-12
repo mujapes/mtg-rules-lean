@@ -212,8 +212,8 @@ theorem turn_skipped (g : Game) (pl : Nat) (h : replG g (.skip pl turnCode) = no
     skipNow g pl .untap = true ∧ mkTurn g pl ∈ (skipWb g pl .untap).ext skTag := by
   have ht : turnSkip g pl .untap = true := by simp [turnSkip, h]
   refine ⟨by simp [skipNow, ht], ?_⟩
-  simp only [skipWb, if_true, marks, ht, phaseLast]
-  split <;> simp
+  simp only [skipWb, if_true]; unfold ReplGame.marks
+  simp [ht, phaseLast]
 
 /-- THEOREM (614.10): every step of a turn or phase whose skip started is skipped -/
 theorem marked_skipped (g : Game) (pl : Nat) (st : Step) (h : marked g pl st = true) : skipNow g pl st = true := by
@@ -227,6 +227,55 @@ theorem phase_skipped (g : Game) (pl : Nat) (st : Step) (hf : phaseFirst st = tr
 
 /-- THEOREM (614.10: the skip ends with its unit): after a skipped cleanup step the turn's mark is gone -/
 theorem turn_mark_ends (g : Game) (pl : Nat) : mkTurn g pl ∉ (skipWb g pl .cleanup).ext skTag := by
-  simp [skipWb, marks]
+  simp [skipWb, ReplGame.marks]
+
+end CR.ReplR8
+
+/-! ## core item 5: card-effect damage on the keyword-aware path -/
+namespace CR.ReplR8
+open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame
+
+/-- THEOREM (core item 5, 120.3 on the loop): every primitive of a card effect, as written (no row applying),
+runs on the keyword-aware damage path with its source's characteristics read once (last known information) -/
+theorem prims_keyword (src : Nat) (q : Prim) (g : Game) (h : ∀ r ∈ rows g, r.applies (.prim src q) = false) :
+    (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])).run g =
+      primD (srcOf g src) src g q := by
+  rw [evT_none _ _ _ g (fun e he => by cases he; exact h)]; rfl
+
+/-- BRIDGE (core item 5): a source without wither, infect, deathtouch, lifelink or toxic deals card-effect
+damage exactly as the old primitive: every earlier statement about `.prims` carries -/
+theorem primsK_plain (src : Nat) (q : Prim) (g : Game) (hw : witherish (srcOf g src) = false)
+    (hi : (srcOf g src).has Flag.infect = false) (hd : (srcOf g src).has SB.Flag.deathtouch = false)
+    (hl : (srcOf g src).has Flag.lifelink = false) (ht : toxOf (srcOf g src) = 0) :
+    (EffI.primsK src [q]).run g = (EffI.prims src [q]).run g := by
+  show primD (srcOf g src) src g q = prim src g q
+  cases q with
+  | dmg t n => exact rd_plain_obj _ _ _ _ _ hw hd hl
+  | dmgPl pl n cmb => exact rd_plain_player _ _ _ _ _ _ hi hl ht
+  | _ => rfl
+
+/-- THEOREM (702.2b on card effects): deathtouch damage dealt by an effect to an unshielded creature marks it -/
+theorem effect_deathtouch (src t n : Nat) (g : Game) (hd : (srcOf g src).has SB.Flag.deathtouch = true)
+    (hn : n ≠ 0) (hp : dmgAt g t = true) :
+    (EffI.primsK src [.dmg t n]).run g =
+      (fun g1 => if !shieldedAt g t && (srcOf g src).has Flag.lifelink then prim src g1 (.life (srcOf g src).ctrl n) else g1)
+        { onObj g t (fun o => { o with p := hitR (witherish (srcOf g src)) true n o.p }) with
+          evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] } := by
+  have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
+  show primD _ _ g _ = _
+  simp only [primD]; rw [if_neg hc, hd]
+
+/-- THEOREM (702.15b on card effects): lifelink damage dealt by an effect: its controller gains that much -/
+theorem effect_lifelink (src t n : Nat) (g : Game) (hl : (srcOf g src).has Flag.lifelink = true)
+    (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false) :
+    ∃ g1 : Game, (EffI.primsK src [.dmg t n]).run g = prim src g1 (.life (srcOf g src).ctrl n) :=
+  rd_lifelink_obj _ _ _ _ _ hl hn hp hs
+
+/-- THEOREM (702.90b on card effects): infect damage dealt by an effect to a player gives poison counters -/
+theorem effect_infect (src pl n : Nat) (g : Game) (hi : (srcOf g src).has Flag.infect = true)
+    (hl : (srcOf g src).has Flag.lifelink = false) (hn : n ≠ 0) (ht : toxOf (srcOf g src) = 0) (hv : liveP g pl = true) :
+    (EffI.primsK src [.dmgPl pl n false]).run g =
+      { g with pls := cdmPls g src pl n false (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n false] } :=
+  rd_infect_player _ _ _ _ _ _ hi hl hn ht hv
 
 end CR.ReplR8

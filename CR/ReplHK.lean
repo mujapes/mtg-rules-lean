@@ -32,14 +32,16 @@ theorem dkG_HKD (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z,
     (ht : ∀ n, HKD (tok n)) : ∀ e, HKD (dkG mk tok e) :=
   dkG_all HKD (fun _ _ ha hb => ⟨ha, hb⟩) idb_HKD (fun _ => fun g => HK.refl g) (fun _ _ => trivial)
     (fun _ _ => fun g => ⟨rfl, rfl, by simp [ctlRow, lsTag, KwSneak.sneakTgtTag]⟩) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun g => HK.refl g)
-    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 
 /-! ## HKD -/
 
 
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
-      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+  | .primsK src ps, _ =>
+      foldr_seq HKD (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
   | .draw pl, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial

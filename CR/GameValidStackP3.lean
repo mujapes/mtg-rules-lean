@@ -135,7 +135,7 @@ def editG (f : GO → GO) (c : CS) : CS :=
 
 /-- 508.1a: only eligible creatures of the active player become attackers; others are ignored -/
 def attackF (ap : Nat) (as : List Nat) (g : Game) : GO → GO :=
-  let ok := as.filter (eligible g ap).contains
+  let ok := (as.filter (eligible g ap).contains).filter (fun i => (ReplGame.replG g (.tap i true)).isSome)   -- R8 701.26a: tapping an attacker is an event of the one step
   fun o => if onBf o && ok.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o
 
 def setGame (g : Game) (c : CS) : CS :=

@@ -13,6 +13,7 @@ import CR.GameToken
 import CR.PrepareOne
 import CR.GameValidP1
 import CR.GameValidP2
+import CR.DmgLoop
 -- part 3 of CR.GameValid (lines 485-715 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValid
@@ -123,6 +124,7 @@ theorem finZ_cases (o : GO) : finZ o = .graveyard ∨ finZ o = .exile := by
 
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
+  | .primsK src ps, g => ps.foldl (primD (srcOf g src) src) g
   | .leave t z, g => if z = .stack ∨ z = .outside then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
   | .token p, g => create g p
   | .tokenOf pk, g => match pk g with | some p => create g p | none => g
@@ -193,6 +195,7 @@ theorem discSelf_run (g : Game) (pl src : Nat) : discSelf g pl src = (EffI.first
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
+  | .primsK src ps, g, h => transfer g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h
   | .leave t z, g, h => by simp only [EffI.run]; split; exact h; exact moveBf_valid g t z h
   | .token p, g, h => create_valid g p h
   | .tokenOf pk, g, h => by simp only [EffI.run]; split; exact create_valid g _ h; exact h

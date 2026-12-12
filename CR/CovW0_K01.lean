@@ -55,7 +55,7 @@ theorem land_window (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
   by_cases hm : mayLandF R s i = true
   · simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff, decide_eq_true_eq] at hm
     exact ⟨hm.1.1.1.1, hm.1.1.1.2, hm.1.1.2, hm.1.2⟩
-  · exact absurd (by simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm]) hc
+  · exact absurd (by simp only [Bool.not_eq_true] at hm; simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm, Bool.false_and]) hc
 
 /-- THEOREM (609.3): an effect that attempts something impossible does only as much as possible:
 an instruction on a permanent that is not there (counters, damage) does nothing, and the rest of

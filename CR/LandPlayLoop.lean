@@ -46,12 +46,13 @@ theorem from_active_hand (s : FC) (i : Nat) (h : mayLandF R s i = true) :
 /-- THEOREM (305.2): an accepted land play counts exactly one more land played this turn: the step
 is the land move landC followed by the SBA/trigger check, and landC adds exactly one to the turn's
 count (`Game.tlands`, the counter mayLandF reads; R94: FC keeps no second counter) -/
-theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : mayLandF R s i = true) :
+theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : mayLandF R s i = true)
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield = true) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := landC R s.cc.c s.pos.active i } } ∧
     (landC R s.cc.c s.pos.active i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
-  refine ⟨by simp [fcstep, hd, h], ?_⟩
+  refine ⟨by simp [fcstep, hd, h, hmv], ?_⟩
   obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
   simp only [landC, hf, hl, ite_true]
 

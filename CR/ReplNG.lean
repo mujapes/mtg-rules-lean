@@ -29,13 +29,15 @@ theorem dkG_NG (P) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i
     (ht : ∀ n, NG P (tok n)) : ∀ e, NG P (dkG mk tok e) :=
   dkG_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial)
     (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun _ _ hx => .inl hx)
-    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun _ _ hx => .inl hx) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) mk tok hm ht
+    (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun _ _ hx => .inl hx) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 /-! ## NG -/
 
 
 theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .prims src ps, _ =>
-      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
+  | .primsK src ps, _ =>
+      foldr_seq (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (fun q => evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) (.prims src []) (fun _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) (by trivial)) (by trivial) ps
   | .draw pl, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .leave t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .move t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial

@@ -290,7 +290,7 @@ instance (m : EntM) : Decidable m.plain := by unfold EntM.plain; exact inferInst
 
 /-- the general outcome decoder (moves and tokens get theirs from the instruction) -/
 def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
-  | .prim s q => .prims s [q]
+  | .prim s q => .primsK s [q]   -- R8 core item 5: the keyword-aware damage path
   | .draw p => .draw p
   | .move i _ to m => if m.plain then mk i to else .bind (mk i to) (entE m)
   | .destroy i => .destroy i
@@ -335,7 +335,7 @@ def loseT (who : Game → List Nat) : EffI :=
 
 /-- every instruction of an effect that is an event, wrapped by the one step -/
 def replT : EffI → EffI
-  | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.prims src [q])) acc) (.prims src [])
+  | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
   | .leave t z => evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)
   | .move t z => evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)
@@ -354,6 +354,7 @@ def replT : EffI → EffI
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
   | .lose who => loseT who   -- R8 104.3 / 614.17: a player loses unless a row replaces it by nothing ("can't lose"); those rows write back
+  | .primsK src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])
   | .seq a b => .seq (replT a) (replT b)
   | .under e pl => .under (replT e) pl
   | .bind e k => .bind (replT e) (fun n => replT (k n))

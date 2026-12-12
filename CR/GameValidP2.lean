@@ -352,6 +352,7 @@ def drewG (g : Game) (pl : Nat) : Game :=
 
 inductive EffI where
   | prims (src : Nat) (ps : List Prim)
+  | primsK (src : Nat) (ps : List Prim)   -- R8 core item 5 (120.3, 702.2 deathtouch, 702.15 lifelink, 702.80 wither, 702.90 infect): card-effect damage with its source's keywords (DmgLoop.primD, source read once: DmgResult.srcOf, last known information when gone)
   | leave (t : Nat) (z : Zone)                  -- destroy/exile/bounce/sacrifice core
   | token (p : SB.Perm)
   | tokenOf (pick : Game → Option SB.Perm)   -- 701.36a populate, 707.2 (R30, GAPS 329): create a token whose profile is read from the game as the effect resolves (none = nothing)

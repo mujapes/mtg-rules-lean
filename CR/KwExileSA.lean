@@ -32,7 +32,7 @@ def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl i k : Nat) : FC :=
   match saFind R s.cc.c.ps.s.g pl i k with
   | some oa =>
-    if pl == s.cc.c.ps.holder && saTime R s pl oa k &&
+    if pl == s.cc.c.ps.holder && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&
         (payS s.cc.c pl oa.2.1).isSome then
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }

@@ -33,8 +33,8 @@ of the game changes -/
 theorem skip_wb_only_ext (g : Game) (pl : Nat) (st : Step) :
     ∃ e, skipWb g pl st = { g with ext := e } ∧ ∀ s, s ≠ rTag → s ≠ skTag → e s = g.ext s := by
   refine ⟨_, rfl, fun s hs hk => ?_⟩
-  simp only [hk, if_false]
-  unfold ReplGame.wbG; split
+  show (if s = skTag then _ else _) = _
+  rw [if_neg hk]; unfold ReplGame.wbG; split
   · rfl
   · simp [hs]
 
