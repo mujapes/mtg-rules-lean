@@ -83,3 +83,35 @@ theorem copy_tier (r : RRow) (h : r.self = false ∧ r.act = 12) : tierOf r = 3 
 theorem back_tier (r : RRow) (h : r.self = false ∧ r.act = 13) : tierOf r = 4 := by simp [tierOf, h]
 theorem ctl_tier (r : RRow) (h : r.self = false ∧ r.act = 9) : tierOf r = 2 := by simp [tierOf, h]
 end CR.ReplClose
+
+/-! ## R11: 614.10b skip, then act -/
+namespace CR.ReplClose
+open CR CR.Gm CR.ReplOne CR.ReplGame CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- a skip-then-act row (act 14) turns the skip of a step into its source's pending action -/
+theorem then_row (r : RRow) (pl st : Nat) (h : r.act = 14) : rwT r (.skip pl st) = some (.act r.src.toNat 2) := by
+  simp [rwT, h]
+
+/-- the step is skipped by that outcome (614.10b: "skip ..., then ...") -/
+theorem then_skips (src : Nat) : skd (some (.act src 2)) = true := rfl
+
+/-- THEOREM (614.10b on the loop): when the one step turns the skip of the next step into a skip-then-act
+outcome, the step is skipped and the pending action of src is recorded in the marks -/
+theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat)
+    (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g
+      (.skip (pnext R a fs).active (stepCode (pnext R a fs).step)) = some (.act src 2)) :
+    skipsAt R a fs = true ∧ [-1, (src : Int)] ∈ (advStepX R X a fs).ps.s.g.ext skTag := by
+  have hk : skipsAt R a fs = true := by
+    unfold skipsAt; simp [skipNow, hs, skd]
+  refine ⟨hk, ?_⟩
+  simp only [advStepX, hk, ite_true, skipWb, ite_true]
+  unfold marks; simp [hs, thenOf]
+
+/-- THEOREM (614.10b on the loop): the first thing of the next step taken is the pending action (card data
+X.skThen of its source), with SBAs and triggers after it as after a draw; then the step's own entry -/
+theorem then_first (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (src : Nat) (e : EffI)
+    (he : X.skThen s.g src = some e) :
+    thenW R X p (some src) s = entW0 R { X with drawR := fun _ _ => some e } { p with step := .draw } s := by
+  simp [thenW, he]
+
+end CR.ReplClose

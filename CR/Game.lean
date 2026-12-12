@@ -2897,7 +2897,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfView (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -2916,20 +2916,6 @@ def sbaZ (o : GO) (c : Nat) : Zone :=
 
 @[simp] theorem sbaZ_zero (o : GO) : sbaZ o 0 = dieZ o := by simp [sbaZ]
 
-/-- R11 (713.8 / 731.3 in the SAME event): the zone code a permanent o on the battlefield goes to in this SBA
-round (as `act` decides: not when regenerated or its shield counter is removed instead) -/
-def dyingCode (V : G) (o : GO) : Option Nat :=
-  if dies V o.p then
-    if (V.dout o.p.id == 1 || V.dout o.p.id == 2) && dmgOnly V o then none
-    else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then none
-    else some (zcode (sbaZ o (V.dout o.p.id)))
-  else none
-
-/-- the SBA view: a component's destination is where its permanent went (partDestOf) or, when the permanent
-leaves the battlefield in this very round, where it goes now (dyingCode): one permanent leaves and its cards
-are put into that zone together (713.8, 731.3) -/
-def bfView (g : Game) : G := { bfViewB g with partDest := fun i =>
-  (partDestOf g i).or ((g.objs.find? (fun o => o.p.id == i && onBf o)).bind (dyingCode (bfViewB g))) }
 
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
 (never the battlefield, the stack or outside the game) -/
