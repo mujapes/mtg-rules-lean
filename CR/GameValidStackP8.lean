@@ -28,7 +28,7 @@ def declEvs : CMove → CC → CC → List Event
 
 /-- Done by Codex (508.4). A creature already put onto the battlefield attacking
 keeps its attack target across the first declaration. -/
-def priorAttackers (m : CMove) (before : CC) : List Nat :=
+@[simp] def priorAttackers (m : CMove) (before : CC) : List Nat :=
   match m with
   | .t (.attack _ _) | .attackAt _ _ => if before.attacksDeclared then [] else before.atk
   | _ => []
