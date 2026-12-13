@@ -31,17 +31,17 @@ theorem other_ctrl_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
     (hp : permOf s.c.ps.s.g i = some p) (hc : p.ctrl ≠ s.c.ps.active) : i ∉ (absorb s).atk := by
   apply not_join s i ha
   intro e _ he
-  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.siege) = false := by
+  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.hasType SB.CT.battle) = false := by
     rw [he, hp]; simp [hc]
   simp [joinOK, this]
 
-/-- 506.3f: a battle (Siege) put onto the battlefield attacking is never attacking -/
+/-- 506.3f: a battle put onto the battlefield attacking is never attacking -/
 theorem battle_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
-    (hp : permOf s.c.ps.s.g i = some p) (hs : p.siege = true) : i ∉ (absorb s).atk := by
+    (hp : permOf s.c.ps.s.g i = some p) (hb : p.hasType SB.CT.battle = true) : i ∉ (absorb s).atk := by
   apply not_join s i ha
   intro e _ he
-  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.siege) = false := by
-    rw [he, hp]; simp [hs]
+  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.hasType SB.CT.battle) = false := by
+    rw [he, hp]; simp [hb]
   simp [joinOK, this]
 
 /-- 506.3c: every entry for i names an attack target that is gone or of the wrong kind: never attacking -/
@@ -59,7 +59,7 @@ theorem left_player_target (g : Game) (n : Nat) (q : SB.Pl) (hq : g.pls[n]? = so
 
 /-- 506.3c: a planeswalker target that is no planeswalker or battle on the battlefield now (R22:
 either kind counts) -/
-theorem gone_pw_target (g : Game) (n : Nat) (h : ∀ p, permOf g n = some p → p.pw = false ∧ p.siege = false) :
+theorem gone_pw_target (g : Game) (n : Nat) (h : ∀ p, permOf g n = some p → p.pw = false ∧ p.hasType SB.CT.battle = false) :
     joinTgtOK g (.pw n) = false := by
   simp only [joinTgtOK]
   cases hp : permOf g n with
@@ -69,7 +69,7 @@ theorem gone_pw_target (g : Game) (n : Nat) (h : ∀ p, permOf g n = some p → 
 
 /-- 506.3c (R22, GAPS 317): the target is read now: an entry recorded against a planeswalker whose
 object is now a battle (or the reverse) still has a legal target -/
-theorem kind_switch (g : Game) (n : Nat) (p : SB.Perm) (hp : permOf g n = some p) (hk : (p.pw || p.siege) = true) :
+theorem kind_switch (g : Game) (n : Nat) (p : SB.Perm) (hp : permOf g n = some p) (hk : (p.pw || p.hasType SB.CT.battle) = true) :
     joinTgtOK g (.pw n) = true ∧ joinTgtOK g (.battle n) = true := by
   simp [joinTgtOK, hp, hk]
 /-- 506.3a/508.4c: an object that is not a creature on the battlefield never joins -/
