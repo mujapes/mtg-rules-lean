@@ -202,7 +202,9 @@ theorem fcstep_settled_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h :
   · split
     · exact h
     · split
-      · exact fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _
+      · split
+        · exact fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _
+        · exact h
       · exact h
   · exact hcm _ _ _
   · split
@@ -232,7 +234,9 @@ theorem fcstep_same_or_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
       split
       · exact Or.inl rfl
       · split
-        · exact Or.inr (fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _)
+        · split
+          · exact Or.inr (fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _)
+          · exact Or.inl rfl
         · exact Or.inl rfl
     · unfold fcstep; dsimp only
       rw [if_neg hd]

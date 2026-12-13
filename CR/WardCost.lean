@@ -72,18 +72,18 @@ theorem part_mana (pl : Nat) (k : Cost) (g : Game) (m m' : Mana) (ids : List Nat
 
 /-- a life part: the payer's life changes by exactly -N (one lifeChg event, 119.3), nothing else -/
 theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : Int) ≤ lifeAt g pl) (hv : liveP g pl = true)
-    (hc : ReplGame.costProhibited g (.prim 0 (.life pl (-(n : Int)))) = false) :
+    (hc : ReplGame.traceG g (.prim 0 (.life pl (-(n : Int)))) = []) :
     wpstep pl g m ids (.life n) = some (.prims 0 [.life pl (-(n : Int))], m, ids) ∧
     (EffI.prims 0 [.life pl (-(n : Int))]).run g =
       (if (-(n : Int)) = 0 then g else { Gm.setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }) := by
-  refine ⟨by simp [wpstep, h, hc], by simp only [EffI.run, runPrims, List.foldl, prim, hv]; simp⟩
+  refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], by simp only [EffI.run, runPrims, List.foldl, prim, hv]; simp⟩
 
 /-- a discard part: exactly the general discard (701.9) of the picked card -/
 theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true)
-    (hc : ReplGame.costProhibited g (.move i .hand .graveyard {}) = false) :
+    (hc : ReplGame.traceG g (.move i .hand .graveyard {}) = []) :
     wpstep pl g m (i :: r) .discard = some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) ∧
     (EffI.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard).run g = Gm.discard g pl i := by
-  refine ⟨by simp [wpstep, h, hc], ?_⟩
+  refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
   simp only [EffI.run, Gm.discard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   congr 1; funext o
@@ -94,11 +94,11 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
 /-- a sacrifice part: exactly the picked permanent (controlled by the payer, with the quality)
 moved from the battlefield to its owner's graveyard, or exile with a finality counter (701.21a, 122.1h) -/
 theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK g pl q i = true)
-    (hc : ReplGame.costProhibited g
-      (.move i .battlefield (((findBf g i).map (fun o => finAfter o .graveyard)).getD .graveyard) {}) = false) :
+    (hc : ReplGame.traceG g
+      (.move i .battlefield (((findBf g i).map (fun o => finAfter o .graveyard)).getD .graveyard) {}) = []) :
     wpstep pl g m (i :: r) (.sac q) = some (.sacrifice i, m, r) ∧
     (EffI.sacrifice i).run g = sacG g i := by
-  refine ⟨by simp [wpstep, h, hc], ?_⟩
+  refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
   simp [EffI.run, sacZ_id]
 
 /-! ## the loop -/
@@ -212,10 +212,10 @@ theorem short_manaX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Na
 unpayable if the payer's life then is below that X -/
 theorem paid_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
     (h : ((e.eval g src pl : Nat) : Int) ≤ lifeAt g pl)
-    (hc : ReplGame.costProhibited g (.prim 0 (.life pl (-(e.eval g src pl : Int)))) = false) :
+    (hc : ReplGame.traceG g (.prim 0 (.life pl (-(e.eval g src pl : Int)))) = []) :
     wpstep pl g m ids ((WPart.lifeX e).at g src pl) =
       some (.prims 0 [.life pl (-((e.eval g src pl : Nat) : Int))], m, ids) := by
-  simp only [WPart.at]; simp [wpstep, h, hc]
+  simp only [WPart.at]; simp [wpstep, h, resolveWardPart_original _ _ _ _ hc]
 
 theorem short_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
     (h : lifeAt g pl < ((e.eval g src pl : Nat) : Int)) :
@@ -253,8 +253,8 @@ theorem ward_pays_lifeX_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (
     (hk : R.wcost (wardCostOf x) = [.lifeX e])
     (hl : ((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int) ≤
       lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0))
-    (hp : ReplGame.costProhibited c.ps.s.g (.prim 0 (.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
-      (-(e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Int)))) = false) :
+    (hp : ReplGame.traceG c.ps.s.g (.prim 0 (.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
+      (-(e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Int)))) = []) :
     (wardPay R c).ps.s.g = tokGone ((EffI.prims 0 [.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
       (-((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int))]).run c.ps.s.g) :=
   (ward_pay R c x rest _ (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) hst hround hw hu hc
@@ -268,5 +268,30 @@ theorem ward_X_short_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat
       ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0), 0, {}⟩ = none) :
     wardPay R c = c :=
   ward_cant_pay R c x rest hst (by rw [hk]; simp only [wpay, short_manaX _ _ e _ _ _ hp])
+
+/-- 118.11 and 614.17b for one-shot rows: an ordinary cancellation pays
+without moving the card, a redirect moves it, and a prohibition refuses it. -/
+private def wardTestCard : GO :=
+  { zone := .hand, owner := 0,
+    p := { id := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 7 } }
+
+private def wardTestGame (act : Nat) (z : Zone) : Game :=
+  { objs := [wardTestCard], pls := [], fresh := 2, ext := fun k =>
+    if k = ReplGame.rTag
+    then [[-1, 0, 6, 1, ReplGame.zc .hand, ReplGame.zc .graveyard, act, ReplGame.zc z, 0, -1, 1]]
+    else [] }
+
+private def wardTestDiscard (act : Nat) (z : Zone) : Option (Game × Mana) :=
+  wpay 0 0 [.discard] (wardTestGame act z) {} [1]
+
+example :
+    (wardTestDiscard 0 .graveyard).map (fun (g, _) => (g.objs.map (·.zone), g.ext ReplGame.rTag)) =
+      some ([.hand], []) := rfl
+
+example :
+    (wardTestDiscard 2 .exile).map (fun (g, _) => (g.objs.map (·.zone), g.ext ReplGame.rTag)) =
+      some ([.exile], []) := rfl
+
+example : wardTestDiscard 11 .graveyard = none := rfl
 
 end CR.WardCost

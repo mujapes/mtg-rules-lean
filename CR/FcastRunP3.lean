@@ -16,11 +16,17 @@ theorem tmove_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (m : TMove) (c : CS) :
   | _ => fr_rfl
 
 theorem payE_fc (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : (e.run g).fcast = g.fcast := by
-  rcases he with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨si, rfl⟩
-  · exact runPrims_fc _ _ _
-  · exact runPrims_fc _ _ _
-  · exact first_fc _ _ _
-  · rcases sacrifice_shape g si with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_fc _ _ _
+  induction he generalizing g with
+  | mana => exact runPrims_fc _ _ _
+  | life _ => exact runPrims_fc _ _ _
+  | discard _ _ => exact first_fc _ _ _
+  | sacrifice i rz =>
+    rcases sacrifice_shape g i rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_fc _ _ _
+  | writeBack tr =>
+    simp only [EffI.run, ReplGame.wbG]
+    split <;> rfl
+  | seq _ _ ha hb =>
+    exact (hb _).trans (ha _)
 
 theorem wardPay_fc (R : Rules) (c : CS) : (wardPay R c).ps.s.g.fcast = c.ps.s.g.fcast := by
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]
@@ -178,7 +184,9 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
     · split
       · fr_rfl
       · split
-        · exact (hg _ _ _ _ (fun y => hL s y)).after (FR.same (fdIn_fcast _ _ _ _ _ _ _ _ _ _ _))
+        · split
+          · exact (hg _ _ _ _ (fun y => hL s y)).after (FR.same (fdIn_fcast _ _ _ _ _ _ _ _ _ _ _))
+          · fr_rfl
         · fr_rfl
     · fr_byL hcm _ _ _ ?_
     · split

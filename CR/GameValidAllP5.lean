@@ -186,7 +186,10 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · exact h
       · split
         · rename_i o _ _
-          exact fcAct_prio2 _ ctr cpy dest _ legal X _ _ _ _ _ rfl rfl (fdIn_prio _ _ _ o.p.name s.cc.c _ _ _ _ _ _ _ h.1) h.2
+          split
+          · exact fcAct_prio2 _ ctr cpy dest _ legal X _ _ _ _ _ rfl rfl
+              (fdIn_prio _ _ _ o.p.name s.cc.c _ _ _ _ _ _ _ h.1) h.2
+          · exact h
         · exact h
     · exact hcm _ _ _ rfl
     · split

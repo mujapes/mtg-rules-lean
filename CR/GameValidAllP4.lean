@@ -291,6 +291,17 @@ def asOK (c : CS) (total : Cost) : Option (Nat × Nat) → Bool
   | none => true
   | some (h, n) => decide (n ≤ total.generic) && (payS c h (asCost n)).isSome
 
+/-- The announced cost before splitting its Phyrexian symbols into mana and life. -/
+def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
+    (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
+  let free := freeFor g pl i
+  costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
+
+/-- 107.4f, 119.4 and 614.17b: the selected Phyrexian life payment
+requires sufficient life and an event that can be chosen as a cost. -/
+def phyPaymentOK (g : Game) (pl n : Nat) : Bool :=
+  phyOK g pl n && !ReplGame.costProhibited g (.prim pl (.life pl (-(2 * n : Int))))
+
 /-- the castC input state: marked face down, with the alternative cost paid, (R35) the graveyard
 permission used and the assist helper's payment made, only when the cast goes through (ok) -/
 def fdIn (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat := none) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) (asp : Option (Nat × Nat) := none) (ph : Nat × Nat := (0, 0)) : CS :=
@@ -737,18 +748,20 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
             ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
             castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
-          let R := { R with cost := costLast R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) adds (costCastF R fd (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name alt adds), sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
+          let R := { R with cost := castAnnouncedCost R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt adds, sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
           let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
           let R := { R with cost := redCC (credCF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) o.p.name R.cost }   -- R83 (GAPS 361): coloured 601.2f reductions (convoke colour, 702.51a) by 118.7; default: unchanged (redCC_default)
           let k := credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name   -- 601.2f reductions (R27), none face down (708.4, R28); 702.132a the assist helper's part (R35)
-          let ok := phyOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
+          let ok := phyPaymentOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
-          { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s R)) fd ok o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
-                   chs := if ok then (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs else s.chs,
-                   kicks := if ok then (s.cc.c.ps.s.g.fresh, adds) :: s.kicks else s.kicks,
-                   dvs := if ok then (s.cc.c.ps.s.g.fresh, dv) :: s.dvs else s.dvs,
-                   casts := if ok && castPl s.cc.c.ps.s.g s.cc.c.ps.holder i == ap then s.casts + 1 else s.casts }
+          if ok then
+            { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s R)) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
+                     chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs,
+                     kicks := (s.cc.c.ps.s.g.fresh, adds) :: s.kicks,
+                     dvs := (s.cc.c.ps.s.g.fresh, dv) :: s.dvs,
+                     casts := if castPl s.cc.c.ps.s.g s.cc.c.ps.holder i == ap then s.casts + 1 else s.casts }
+          else s
         else s
     | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
     | .up pl i =>                                                                     -- 116.2b, 708.8
@@ -795,6 +808,25 @@ theorem castC_cost_prohibited (R ctr cpy dest tgt legal X a) (s : FC) (i md x : 
   split
   · rfl
   · simp [h]
+
+/-- 601.2h and 107.4f: an unavailable Phyrexian payment leaves the whole
+proposal unchanged, including the stack and the mana pools. -/
+theorem castC_phyrexian_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) (alt : Option Nat) (adds dv : List Nat) (fd : Bool) (o : GO)
+    (hd : s.cc.c.ps.stepDone = false)
+    (hf : let g := s.cc.c.ps.s.g
+      let pl := castPl g s.cc.c.ps.holder i
+      findCast (gyP R g pl i) pl i = some o)
+    (hp : let g := s.cc.c.ps.s.g
+      let pl := castPl g s.cc.c.ps.holder i
+      let price := castAnnouncedCost (ckR R o) g pl i o.p.name fd alt adds o.p.name
+      phyPaymentOK g pl (phyN price (phyCh g pl)) = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
+  dsimp only at hf hp
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hf]
+  split
+  · simp [hp]
+  · rfl
 
 def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
 
@@ -929,7 +961,11 @@ theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK
     · exact h
     · split
       · rename_i o _ _
-        exact fcAct_ok2 ctr cpy dest legal X _ _ _ _ _ _ rfl (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).1 (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).2
+        split
+        · exact fcAct_ok2 ctr cpy dest legal X _ _ _ _ _ _ rfl
+            (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).1
+            (fdIn_ok _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h.1 h.2.1).2
+        · exact h
       · exact h
   · exact hcm _ _ _
   · rename_i pl j

@@ -72,13 +72,16 @@ theorem tmove_hk(R : Rules) (hR : ∀ y, HKD (R.eff y)) (m : TMove) (c : CS) : W
   | _ => hkg
 
 theorem payE_hk (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : HK g (e.run g) := by
-  rcases he with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨si, rfl⟩
-  · exact (runPrims_xe _ _ _).hk
-  · exact (runPrims_xe _ _ _).hk
-  · exact (moveFirst_xe _ _ _).hk
-  · rcases sacrifice_shape g si with e | ⟨z, _, _, e⟩ <;> rw [e]
+  apply run_hk
+  induction he with
+  | writeBack tr =>
+    intro state
+    unfold ReplGame.wbG
+    split
     · exact HK.refl _
-    · exact (moveBf_xe _ _ _).hk
+    · exact ⟨rfl, rfl, by simp [ReplGame.rTag, KwSneak.sneakTgtTag]⟩
+  | seq _ _ ha hb => exact ⟨ha, hb⟩
+  | _ => trivial
 
 theorem wardPay_hk (R : Rules) (c : CS) : WK c.ps.s (wardPay R c).ps.s := by
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]

@@ -316,7 +316,9 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
 
 /-- payment effects never give anything to a new player (seatOK holds for each) -/
 theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by
-  rcases h with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> trivial
+  induction h with
+  | seq _ _ ha hb => exact ⟨ha, hb⟩
+  | _ => trivial
 
 theorem tokGone_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tokGone g) := fun o ho => h o (tokGone_sub g o ho)
 

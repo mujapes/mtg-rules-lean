@@ -66,11 +66,9 @@ by
       dsimp only; split
       · exact refl _
       · split
-        · have hf' : ∀ R' fd ok nm alt sp ad gx asp ph, Rel s.cc.c.ps.s (fdIn R' fd ok nm s.cc.c alt sp ad gx asp ph).ps.s := by
-            intro R' fd ok nm alt sp ad gx asp ph; unfold fdIn; split
-            · exact hf _ _ _ _ _ _ _ _ _
-            · exact refl _
-          exact hg2 _ _ _ _ _ rfl (hf' _ _ _ _ _ _ _ _ _ _)
+        · split
+          · exact hg2 _ _ _ _ _ rfl (hf _ _ _ _ _ _ _ _ _)
+          · exact refl _
         · exact refl _
     | protect => exact hg _ _ _ _
     | up pl j => dsimp only; split; exact trans (hm _ _ _ _) (hu _); exact refl _

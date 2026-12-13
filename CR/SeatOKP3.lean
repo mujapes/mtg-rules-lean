@@ -243,7 +243,10 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
       · split
         · rename_i o _ _
-          exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl hRC hX (fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h)
+          split
+          · exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl hRC hX
+              (fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h)
+          · exact h
         · exact h
     · exact hcm _ _ _ hRC
     · split

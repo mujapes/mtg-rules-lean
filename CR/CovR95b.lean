@@ -34,11 +34,13 @@ theorem transform_same_object (can : Game → Nat → Bool) (i : Nat) (g : Game)
 
 /-- THEOREM (118.3b): paying N life subtracts N from the payer's life total (and spends no mana) -/
 theorem pay_life_subtracts (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (n : Nat) (e : EffI) (m' : Mana)
-    (r : List Nat) (hl : liveP g pl = true) (hs : shared g = false) (h : wpstep pl g m ids (.life n) = some (e, m', r)) :
+    (r : List Nat) (hl : liveP g pl = true) (hs : shared g = false)
+    (ht : ReplGame.traceG g (.prim 0 (.life pl (-(n : Int)))) = [])
+    (h : wpstep pl g m ids (.life n) = some (e, m', r)) :
     lifeAt (e.run g) pl = lifeAt g pl - n ∧ m' = m := by
   simp only [wpstep] at h
   split at h
-  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+  · simp only [resolveWardPart_original _ _ _ _ ht, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
     refine ⟨?_, rfl⟩
     have hlt : pl < g.pls.length := by

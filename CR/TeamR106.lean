@@ -69,10 +69,10 @@ theorem pay_zero_team (g : Game) (pl : Nat) : canPay g pl (.life 0) = true := by
 /-- THEOREM (810.9a, ward costs): a "pay N life" ward cost is refused when the team total is below N,
 and accepted (as a loss of N life by the payer) when it is not -/
 theorem ward_life_team (g : Game) (pl n : Nat) (m : Mana) (ids : List Nat) (hs : shared g = true)
-    (hc : ReplGame.costProhibited g (.prim 0 (.life pl (-(n : Int)))) = false) :
+    (hc : ReplGame.traceG g (.prim 0 (.life pl (-(n : Int)))) = []) :
     wpstep pl g m ids (.life n) =
       if (n : Int) ≤ teamLife g pl then some (.prims 0 [.life pl (-(n : Int))], m, ids) else none := by
-  simp [wpstep, lifeAt, lifeV, hs, hc]
+  simp [wpstep, lifeAt, lifeV, hs, resolveWardPart_original _ _ _ _ hc]
 
 /-- THEOREM (810.9a, amounts): "X = [a player's] life total" counts the team's life total -/
 theorem kx_life_team (g : Game) (src pl : Nat) (p : KPl) (hs : shared g = true) :

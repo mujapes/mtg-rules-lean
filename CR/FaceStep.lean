@@ -207,7 +207,9 @@ theorem fcstep_put_or (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (Q : CC 
     split
     · exact Or.inl rfl
     · split
-      · exact Or.inr (hA _ _ _ _)
+      · split
+        · exact Or.inr (hA _ _ _ _)
+        · exact Or.inl rfl
       · exact Or.inl rfl
   | land j =>
     unfold fcstep; dsimp only
