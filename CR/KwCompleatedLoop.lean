@@ -87,7 +87,7 @@ theorem phyN_default (k : Cost) (lf : Mana) (h : k.phy = {}) : phyN k lf = 0 := 
 def lifeP (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
 
 /-- 119.4: life can be paid only if the total is at least that amount (0 always) -/
-def phyOK (g : Game) (pl n : Nat) : Bool := n == 0 || decide ((2 * n : Int) ≤ lifeP g pl)
+def phyOK (g : Game) (pl n : Nat) : Bool := n == 0 || decide ((2 * n : Int) ≤ lifeV g pl)
 
 /-- R45 (601.2b/107.4f: the choice is made per spell as it is cast): the cast uses up the caster's
 choice rows; other players' rows and other tags stay -/
@@ -111,7 +111,16 @@ theorem phyLoss_written (g : Game) (pl n : Nat)
 
 /-- consume the caster's choice, pay 2 life per symbol chosen and mark the spell about to get id g.fresh -/
 def phyG (pl n : Nat) (g0 : Game) : Game :=
-  if n = 0 then phyClr pl g0 else phyMark g0.fresh n { phyClr pl g0 with pls := g0.pls.modify pl fun p => { p with life := p.life + phyLoss g0 pl n } }
+  if n = 0 then phyClr pl g0
+  else
+    let d := phyLoss g0 pl n
+    let cleared := phyClr pl g0
+    let after := ReplGame.wbG (ReplGame.traceG g0 (.prim pl (.life pl (-(2 * n : Int))))) g0
+    phyMark g0.fresh n
+      { cleared with
+        pls := g0.pls.modify pl fun p => { p with life := p.life + d }
+        evs := if d = 0 then g0.evs else g0.evs ++ [.lifeChg pl d]
+        ext := fun k => if k = ReplGame.rTag then after.ext k else cleared.ext k }
 
 theorem phyG_objs (pl n : Nat) (g : Game) : (phyG pl n g).objs = g.objs ∧ (phyG pl n g).fresh = g.fresh := by
   unfold phyG; split <;> simp [phyMark, phyClr]
@@ -159,8 +168,26 @@ theorem phyG_life (pl n : Nat) (g : Game) (hp : pl < g.pls.length) :
   · subst hn; simp [phyG, phyClr, lifeP]
   · simp [phyG, hn, lifeP, phyMark, phyClr, List.getElem?_modify, List.getElem?_eq_getElem hp]
 
+/-- The replacement row selected for a nonzero Phyrexian payment writes back
+even if its rewrite leaves no life-loss event. -/
+theorem phyG_replacement_store (pl n : Nat) (g : Game) (h : n ≠ 0) :
+    (phyG pl n g).ext ReplGame.rTag =
+      (ReplGame.wbG (ReplGame.traceG g (.prim pl (.life pl (-(2 * n : Int))))) g).ext ReplGame.rTag := by
+  simp [phyG, h, phyMark]
+
+/-- 119.3: a Phyrexian payment emits the actual life change after replacement. -/
+theorem phyG_life_event (pl n : Nat) (g : Game) (hn : n ≠ 0) :
+    (phyG pl n g).evs =
+      if phyLoss g pl n = 0 then g.evs else g.evs ++ [.lifeChg pl (phyLoss g pl n)] := by
+  simp [phyG, hn, phyMark]
+
+/-- 810.9a: in a shared-life team, affordability uses the team total. -/
+theorem phyOK_shared_life (pl n : Nat) (g : Game) (h : shared g = true) :
+    phyOK g pl n = (n == 0 || decide ((2 * n : Int) ≤ teamLife g pl)) := by
+  simp [phyOK, lifeV, h]
+
 /-- THEOREM 119.4: short of life, the payment is refused -/
-theorem phyOK_short (g : Game) (pl n : Nat) (hn : 0 < n) (h : lifeP g pl < 2 * n) : phyOK g pl n = false := by
+theorem phyOK_short (g : Game) (pl n : Nat) (hn : 0 < n) (h : lifeV g pl < 2 * n) : phyOK g pl n = false := by
   simp [phyOK]; omega
 
 /-- THEOREM 702.150a on the cast: the spell enters with two fewer loyalty counters per symbol paid with life -/

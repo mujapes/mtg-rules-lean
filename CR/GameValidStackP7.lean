@@ -144,12 +144,22 @@ def toExcessC (dfd : Nat → ATgt) (e : Nat × Tgt × Nat) : Bool :=
   | .pl p => dfd e.1 == .pl p
   | .obj t => atkObj (dfd e.1) == some t
 
+/-- 102.3: an opponent belongs to another team; in games without teams,
+each player is their own team. -/
+def opposingTeam (g : Game) (p q : Nat) : Bool := teamOf g p != teamOf g q
+
+@[simp] theorem opposingTeam_self (g : Game) (p : Nat) : opposingTeam g p p = false := by
+  simp [opposingTeam]
+
+theorem opposingTeam_without_teams (g : Game) (p q : Nat) (h : g.team = none) :
+    opposingTeam g p q = (p != q) := by simp [opposingTeam, teamOf, h]
+
 /-- W1c (310.9, 310.12a, 704.5x/y): p can be battle b's protector now: p is in the game, and for a Siege
 an opponent of its controller (310.12a), for a battle with no battle type its controller (704.5x); for
 a permanent that is not (or no longer) a battle, or is gone, any player still in the game (310.9g:
 the protector does not change when it stops being a battle) -/
 def protOK (g : Game) (b p : Nat) : Bool :=
-  liveP g p && (permOf g b).all fun q => if q.siege then q.ctrl != p else if q.battleNS then q.ctrl == p else true
+  liveP g p && (permOf g b).all fun q => if q.siege then opposingTeam g q.ctrl p else if q.battleNS then q.ctrl == p else true
 
 /-- R10 (704.5x/704.5y: the battle's CONTROLLER CHOOSES an appropriate player): the choice input of the loop
 (Game.picks, key (controller, pKey + battle id)) selects among the appropriate players in seat order (default:
@@ -214,7 +224,7 @@ def atkTgtOK (g : Game) (prot : Nat → Option Nat) (n ap : Nat) (t : ATgt) : Bo
     | .pl _ => true
     | .pw i => (permOf g i).any (·.pw)
     | .battle i => (permOf g i).any (·.hasType SB.CT.battle)) &&
-  (defOf g prot t).any fun d => d != ap && decide (d < n)
+  (defOf g prot t).any fun d => opposingTeam g ap d && liveP g d && decide (d < n)
 
 def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
 
@@ -401,7 +411,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
   -- 310.12a: as a Siege enters, its controller chooses an opponent to protect it (once)
   | .protect who b pl, s =>
-    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none && liveP s.c.ps.s.g pl
+    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && opposingTeam s.c.ps.s.g p.ctrl pl) && decide (pl < R.table.n) && s.prot b == none && liveP s.c.ps.s.g pl
     then { s with prot := fun x => if x = b then some pl else s.prot x } else s
   | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
     let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
@@ -439,6 +449,19 @@ theorem protect_rejects_departed (R ctr cpy dest tgt legal X who b pl) (s : CC)
     (h : liveP s.c.ps.s.g pl = false) :
     (CMove.protect who b pl).apply0 R ctr cpy dest tgt legal X s = s := by
   simp [CMove.apply0, h]
+
+/-- 310.12a: a player on the Siege controller's team cannot be designated. -/
+theorem protect_rejects_teammate (R ctr cpy dest tgt legal X who b pl) (s : CC)
+    (h : teamOf s.c.ps.s.g who = teamOf s.c.ps.s.g pl) :
+    (CMove.protect who b pl).apply0 R ctr cpy dest tgt legal X s = s := by
+  unfold CMove.apply0
+  have hb : (permOf s.c.ps.s.g b).any
+      (fun p => p.siege && p.ctrl == who && opposingTeam s.c.ps.s.g p.ctrl pl) = false := by
+    cases hp : permOf s.c.ps.s.g b with
+    | none => rfl
+    | some p =>
+      by_cases hc : p.ctrl = who <;> simp [hp, hc, opposingTeam, h]
+  simp [hb]
 
 /-- 508.4/506.3 (R21): a joinAtk entry joins combat only if it is a creature on the battlefield
 (506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and

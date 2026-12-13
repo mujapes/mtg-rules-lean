@@ -45,7 +45,9 @@ theorem phyG_hk (pl n : Nat) (g : Game) : HK g (phyG pl n g) := by
     simp [phyClr, phyTag]
   unfold phyG; split
   · exact hc
-  · exact hc.trans (XE.hk ⟨rfl, rfl, rfl⟩)
+  · apply hc.trans
+    refine ⟨rfl, rfl, ?_⟩
+    simp [phyMark, ReplGame.rTag, KwSneak.sneakTgtTag]
 
 theorem fdIn_hk (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt sp ad gx asp ph) :
     HK c.ps.s.g (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g := by

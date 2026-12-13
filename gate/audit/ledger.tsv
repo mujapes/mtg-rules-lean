@@ -148,7 +148,7 @@ rule	class	status	theorem	needs	note	wired
 107.4c	behaviour	proved-island	ReduceSym.colorless_needs_type			helper
 107.4d	behaviour	proved-island	ReduceSym.zero_paid			helper
 107.4e	behaviour	open	ReduceSym.RSym	R101 (c) needs hybrid symbol payment either way in cast payment	R101 (c) needs hybrid symbol payment either way in cast payment | W2 open: hybrid payment either way: Cost has no hybrid symbols (ReduceSym is standalone); needs hybrid in Cost + a payment choice in castC (W6)	
-107.4f	behaviour	proved	GameValidAllP4.phyG_ok			loop
+G.4f	behaviour	partial	Gm.phy_split	Hybrid Phyrexian symbols	The cast choice splits single-color Phyrexian symbols between mana and life. Life payment uses the shared team total when applicable, emits the resulting life event, and commits replacement row updates. See Gm.phyG_life_event and Gm.phyG_replacement_store. Hybrid Phyrexian symbols still need a choice representation.	loop
 107.4g	none	open		S107-NumbersandSymbols	R110: definition / vocabulary / physical procedure, no machine behaviour	
 107.4h	behaviour	proved	SnowCost.payS_short			loop
 107.5	behaviour	proved-island	TapSymbol.tapS_tapped			island
@@ -936,7 +936,7 @@ rule	class	status	theorem	needs	note	wired
 507.2	behaviour	proved-island	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)	helper
 508.1	behaviour	proved-island	DeclGate.repeat_attack_refused			island
 508.1a	behaviour	proved	DeclM.attacker_can_attack		R112: restated on the machine (DeclM.attacker_can_attack)	loop
-508.1b	behaviour	proved	CovW1c_K16.attack_battle_iff	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c B4: a battle can be attacked exactly when its protector (as of now) is another seated player	loop
+(8.1b	behaviour	partial	CovW1c_K16.attack_battle_iff	Full shared-team declaration and defending-player selection	The runtime target check requires a live opponent in a valid seat. It rejects teammates for player, planeswalker, and battle targets. See AttackTargets.teammate_target and AttackTargets.departed_defender. Variant and declaration-wide legality remain separate.	loop
 508.1c	behaviour	proved-island	ConsistGame2.restriction_beats_requirement_atk			island
 508.1d	behaviour	proved-island	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong	island
 508.1e	behaviour	proved	CovR94.band_announce			loop

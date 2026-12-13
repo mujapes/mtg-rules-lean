@@ -72,10 +72,10 @@ theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : 
 /-- SCHEMA (310.12a, 704.5y): the protector of a Siege is an opponent of its controller, in the game -/
 theorem siege_opponent (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : SB.Perm)
     (hq : permOf g b = some q) (hs : q.siege = true) (h : protNow g prot b = some p) :
-    p ≠ q.ctrl ∧ liveP g p = true := by
+    opposingTeam g q.ctrl p = true ∧ liveP g p = true := by
   have := protNow_ok g prot b p h
-  simp only [protOK, hq, Option.all_some, hs, if_true, Bool.and_eq_true, bne_iff_ne] at this
-  exact ⟨fun e => this.2 e.symm, this.1⟩
+  simp only [protOK, hq, Option.all_some, hs, if_true, Bool.and_eq_true] at this
+  exact ⟨this.2, this.1⟩
 
 /-- SCHEMA (704.5x, no battle type): the protector of a battle with no battle type is its controller -/
 theorem untyped_controller (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : SB.Perm)
@@ -97,11 +97,11 @@ theorem not_battle_keeps (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd 
   | some q => obtain ⟨h1, h2⟩ := hnb q hq; simp [h1, h2]
 
 /-- SCHEMA (508.1b, 310.9e/310.9d): a battle can be attacked exactly when its protector
-(as of now) is a seated player other than the attacking player -/
+(as of now) is a live opponent in a seat at the table -/
 theorem attack_battle_iff (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) :
     atkTgtOK g prot n ap (.battle i) = true ↔
-      (permOf g i).any (·.hasType SB.CT.battle) = true ∧ ∃ d, protNow g prot i = some d ∧ d ≠ ap ∧ d < n := by
-  simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq]
+      (permOf g i).any (·.hasType SB.CT.battle) = true ∧ ∃ d, protNow g prot i = some d ∧ opposingTeam g ap d = true ∧ liveP g d = true ∧ d < n := by
+  simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, decide_eq_true_eq, and_assoc]
 
 end CR.CovW1c_K16
 
