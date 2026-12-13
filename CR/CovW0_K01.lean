@@ -32,7 +32,7 @@ theorem illegal_reversed (R ctr cpy dest tgt legal X a) (s : FC) (mv tg)
     (hb : actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv ||
           actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv) :
     fcstep R ctr cpy dest tgt legal X a s (.m mv tg) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hb, ite_true]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, hb, Bool.true_or, ite_true]
 
 /-- THEOREM (734.2): after a reversed action the player who had priority still has it, with the
 same pass count, and may act again -/

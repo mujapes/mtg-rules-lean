@@ -40,7 +40,8 @@ theorem wpay_cons (pl src : Nat) (p : WPart) (ps : List WPart) (g : Game) (m : M
 /-- 119.4: N life can't be paid with less than N life -/
 theorem life_short (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : lifeAt g pl < n) :
     wpstep pl g m ids (.life n) = none := by
-  simp only [wpstep]; rw [if_neg (by simp only [decide_eq_true_eq]; omega)]
+  have hshort : ¬ (n : Int) ≤ lifeAt g pl := by omega
+  simp [wpstep, hshort]
 
 /-- 601.2g/h: mana the pool doesn't cover can't be paid -/
 theorem mana_short (pl : Nat) (k : Cost) (g : Game) (m : Mana) (ids : List Nat) (h : pay m k = none) :
@@ -70,17 +71,19 @@ theorem part_mana (pl : Nat) (k : Cost) (g : Game) (m m' : Mana) (ids : List Nat
   simp [wpstep, h, EffI.run, runPrims]
 
 /-- a life part: the payer's life changes by exactly -N (one lifeChg event, 119.3), nothing else -/
-theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : Int) ≤ lifeAt g pl) (hv : liveP g pl = true) :
+theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : Int) ≤ lifeAt g pl) (hv : liveP g pl = true)
+    (hc : ReplGame.costProhibited g (.prim 0 (.life pl (-(n : Int)))) = false) :
     wpstep pl g m ids (.life n) = some (.prims 0 [.life pl (-(n : Int))], m, ids) ∧
     (EffI.prims 0 [.life pl (-(n : Int))]).run g =
       (if (-(n : Int)) = 0 then g else { Gm.setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }) := by
-  refine ⟨by simp [wpstep, h], by simp only [EffI.run, runPrims, List.foldl, prim, hv]; simp⟩
+  refine ⟨by simp [wpstep, h, hc], by simp only [EffI.run, runPrims, List.foldl, prim, hv]; simp⟩
 
 /-- a discard part: exactly the general discard (701.9) of the picked card -/
-theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true) :
+theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true)
+    (hc : ReplGame.costProhibited g (.move i .hand .graveyard {}) = false) :
     wpstep pl g m (i :: r) .discard = some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) ∧
     (EffI.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard).run g = Gm.discard g pl i := by
-  refine ⟨by simp [wpstep, h], ?_⟩
+  refine ⟨by simp [wpstep, h, hc], ?_⟩
   simp only [EffI.run, Gm.discard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   congr 1; funext o
@@ -90,10 +93,12 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
 
 /-- a sacrifice part: exactly the picked permanent (controlled by the payer, with the quality)
 moved from the battlefield to its owner's graveyard, or exile with a finality counter (701.21a, 122.1h) -/
-theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK g pl q i = true) :
+theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK g pl q i = true)
+    (hc : ReplGame.costProhibited g
+      (.move i .battlefield (((findBf g i).map (fun o => finAfter o .graveyard)).getD .graveyard) {}) = false) :
     wpstep pl g m (i :: r) (.sac q) = some (.sacrifice i, m, r) ∧
     (EffI.sacrifice i).run g = sacG g i := by
-  refine ⟨by simp [wpstep, h], ?_⟩
+  refine ⟨by simp [wpstep, h, hc], ?_⟩
   simp [EffI.run, sacZ_id]
 
 /-! ## the loop -/
@@ -130,6 +135,16 @@ theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat ×
   unfold wardPay; simp only [hst]; split
   · simp only [hp]
   · rfl
+
+/-- 614.17b and 702.21a: a prohibited discard leaves the ward trigger unpaid. -/
+theorem ward_prohibited_discard (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
+    (i : Nat) (ids : List Nat) (ps : List WPart) (hst : c.ps.s.stack = x :: rest)
+    (hk : R.wcost (wardCostOf x) = .discard :: ps) (hp : R.wpick x = i :: ids)
+    (hc : ReplGame.costProhibited c.ps.s.g (.move i .hand .graveyard {}) = true) :
+    wardPay R c = c := by
+  apply ward_cant_pay R c x rest hst
+  rw [hk, hp]
+  exact wpay_prohibited_discard _ _ i ps _ _ ids hc
 
 /-- THEOREM (118.3 + 702.21a): if any part of the cost can never be paid, ward is never paid:
 wardPay changes nothing, whatever the choices -/
@@ -194,12 +209,13 @@ theorem short_manaX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Na
   simp [WPart.at, wpstep, h]
 
 /-- THEOREM (702.1b + 119.4): "pay X life" loses exactly X as evaluated at payment, and is
-unpayable exactly when the payer's life then is below that X -/
+unpayable if the payer's life then is below that X -/
 theorem paid_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
-    (h : ((e.eval g src pl : Nat) : Int) ≤ lifeAt g pl) :
+    (h : ((e.eval g src pl : Nat) : Int) ≤ lifeAt g pl)
+    (hc : ReplGame.costProhibited g (.prim 0 (.life pl (-(e.eval g src pl : Int)))) = false) :
     wpstep pl g m ids ((WPart.lifeX e).at g src pl) =
       some (.prims 0 [.life pl (-((e.eval g src pl : Nat) : Int))], m, ids) := by
-  simp only [WPart.at]; simp [wpstep, h]
+  simp only [WPart.at]; simp [wpstep, h, hc]
 
 theorem short_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
     (h : lifeAt g pl < ((e.eval g src pl : Nat) : Int)) :
@@ -236,11 +252,13 @@ theorem ward_pays_lifeX_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
     (hk : R.wcost (wardCostOf x) = [.lifeX e])
     (hl : ((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int) ≤
-      lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) :
+      lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0))
+    (hp : ReplGame.costProhibited c.ps.s.g (.prim 0 (.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
+      (-(e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Int)))) = false) :
     (wardPay R c).ps.s.g = tokGone ((EffI.prims 0 [.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
       (-((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int))]).run c.ps.s.g) :=
   (ward_pay R c x rest _ (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) hst hround hw hu hc
-    (by rw [hk]; simp only [wpay, paid_lifeX _ _ e _ _ _ hl]) (by rw [hk]; exact Nat.zero_le _)).2.2
+    (by rw [hk]; simp only [wpay, paid_lifeX _ _ e _ _ _ hl hp]) (by rw [hk]; exact Nat.zero_le _)).2.2
 
 /-- THEOREM (702.1b): when X can't be covered at payment time, nothing is paid and the trigger
 counters, even if it could have been covered when ward triggered -/

@@ -52,7 +52,12 @@ by
     | m mv tg =>
       dsimp only; split
       · exact refl _
-      · rename_i hb; exact trans (hg _ _ _ _) (hp mv tg (by simpa using hb))
+      · rename_i hb
+        have ha' : (actBlocked R s mv ||
+            actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv ||
+            actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv ||
+            moveCostProhibited R s.cc.c.ps.s.g mv) = false := by simpa using hb
+        exact trans (hg _ _ _ _) (hp mv tg (Bool.or_eq_false_iff.mp ha').1)
     | land j => dsimp only; split; exact trans (hm _ _ _ _) (hl _ _ _); exact refl _
     | discard _ => exact refl _
     | concede pl => exact trans (hm _ _ _ _) (hc _)

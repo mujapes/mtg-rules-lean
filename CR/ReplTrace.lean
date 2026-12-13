@@ -260,6 +260,78 @@ theorem replay_game_trace (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup
     replayTrace ((traceG g e).map (·.1)) (rows g) e = some (replG g e) :=
   replay_trace_outcome (pickG g) (rows g).length (rows g) e (rows_tags_nodup g h)
 
+/-- A complete replay ends at a cancellation or at an event with no unused
+replacement effect still applicable. -/
+def replayComplete (tags : List Nat) (rs : List (Rep REv)) (e : REv) : Option (Option REv) := do
+  let outcome ← replayTrace tags rs e
+  match outcome with
+  | none => some none
+  | some out =>
+    if (cands (rs.filter (fun row => !tags.contains row.tag)) out).isEmpty
+    then some (some out)
+    else none
+
+/-- 616.1f: replaying the chosen effects certifies both the outcome and that
+processing can stop. -/
+theorem replay_game_complete (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup) :
+    replayComplete ((traceG g e).map (·.1)) (rows g) e = some (replG g e) := by
+  unfold replayComplete
+  rw [replay_game_trace g e h]
+  cases he : replG g e with
+  | none => rfl
+  | some out =>
+    have hu := game_unused_eq_trace_filter g e
+    have hs := replace_settled (pickG g) (rows g) e out he
+    rw [show replace (pickG g) (rows g) e = repl (pickG g) (rows g) e from rfl, hu] at hs
+    have hc : cands ((rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag)) out = [] := by
+      cases hh : cands ((rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag)) out with
+      | nil => rfl
+      | cons row tail =>
+        have hm : row ∈ cands ((rows g).filter (fun row => !((traceG g e).map (·.1)).contains row.tag)) out := by
+          rw [hh]
+          exact List.mem_cons_self
+        unfold cands at hm
+        simp only [List.mem_filter] at hm
+        exact False.elim (Bool.false_ne_true ((hs row (List.mem_filter.mpr hm.1.1)).symm.trans hm.1.2))
+    simp only [Bind.bind, Option.bind, hc, List.isEmpty_nil, ite_true]
+
+theorem costEvent_happens (g : Game) (e out : REv) :
+    costEvent g e = .happens out ↔ replG g e = some out := by
+  unfold costEvent
+  split
+  · simp_all
+  · split
+    · simp_all
+    · split <;> simp_all
+
+theorem costEvent_prohibited (g : Game) (e : REv) :
+    costEvent g e = .prohibited ↔
+      replG g e = none ∧ ∃ tag before after, (traceG g e).getLast? = some (tag, before, after) ∧
+        tag % 3 = 0 ∧ ((g.ext rTag)[tag / 3]?.bind parse).any (·.act == 11) = true := by
+  unfold costEvent
+  cases he : replG g e with
+  | some _ => simp
+  | none =>
+    cases ht : (traceG g e).getLast? with
+    | none => simp
+    | some row =>
+      rcases row with ⟨tag, before, after⟩
+      simp only [Option.some.injEq, Prod.mk.injEq, true_and]
+      constructor
+      · intro h
+        exact ⟨tag, before, after, ⟨rfl, rfl, rfl⟩, by split at h <;> simp_all⟩
+      · rintro ⟨_, _, _, ⟨rfl, rfl, rfl⟩, h⟩
+        simp [h.1, h.2]
+
+/-- The same suppressed tap counts differently when a prohibition is the row that stops it. -/
+theorem tap_cost_disposition :
+    let g : Nat → Game := fun act =>
+      { objs := [], pls := [], ext := fun k =>
+        if k = rTag then [[-1, 0, 11, -1, -1, -1, (act : Int), 0, 0, -1, 0]] else [] }
+    costEvent (g 0) (.tap 1 true) = .replaced ∧
+      costEvent (g 11) (.tap 1 true) = .prohibited := by
+  exact ⟨rfl, rfl⟩
+
 /-- 614.11a: a sequence of draws reads replacement rows afresh from the state
 left by the previous draw, including any replacement action and row write-back. -/
 theorem draw_sequence (pl : Nat) (n : Nat) (g : Game) :
@@ -297,5 +369,36 @@ theorem player_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source t
     flt r.b source = true := by
   simp only [rowRep, pmatch, Bool.and_eq_true] at h
   exact h.1.1.1.2.2.2
+
+private theorem rep_token_run (p : SB.Perm) (n : Nat) (g : Game) :
+    (rep (.token p) n).run g = createN p n g := by
+  induction n generalizing g with
+  | zero => rfl
+  | succ n ih => exact ih (create g p)
+
+/-- 616.1g: the creation replacement fixes the token count before the entry
+reader runs for each token. The entry readers see the creation write-back. -/
+theorem token_creation_before_entry (p : SB.Perm) (g : Game) (n : Nat)
+    (h : replG g (.create p.ctrl 1) = some (.create p.ctrl n)) :
+    (replT (.token p)).run g = createN p n (wbF (fun _ => some (.create p.ctrl 1)) g) := by
+  simp only [replT, evT_run, h]
+  by_cases hn : n = 1
+  · subst n
+    simp [EffI.run, createN]
+  · have hc : enc (.create p.ctrl n) ≠ enc (.create p.ctrl 1) := by
+      intro he
+      cases enc_inj he
+      exact hn rfl
+    rw [if_neg hc]
+    exact rep_token_run p n _
+
+/-- When the creation output is nonempty, the first token's entry reader uses
+the state after the outer replacement has written back. -/
+theorem token_first_entry_after_replacement (p : SB.Perm) (g : Game) (n : Nat)
+    (h : replG g (.create p.ctrl 1) = some (.create p.ctrl (n + 1))) :
+    let after := wbF (fun _ => some (.create p.ctrl 1)) g
+    (replT (.token p)).run g =
+      createN p n (create after p) :=
+  token_creation_before_entry p g (n + 1) h
 
 end CR.ReplGame

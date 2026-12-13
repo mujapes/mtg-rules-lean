@@ -593,6 +593,47 @@ def actTgtBad (legal : Game → Tgt → Bool) (tgt : (Nat × Nat) → List Tgt) 
   | .act _ src k _ => !(tgt (src, 2 * k + 1)).all (legalG legal g src)
   | _ => false
 
+/-- The event proposals for the built-in, object-based costs of an activation. -/
+def activationCostProhibited (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : Bool :=
+  let tap := fun i on => ReplGame.costProhibited g (.tap i on)
+  let sac := fun i => ReplGame.costProhibited g (.move i .battlefield .graveyard {})
+  (a.tapC && tap src true) || (a.untapC && tap src false) ||
+    (crewCs a cs).any (fun i => tap i true) || (a.sacC && sac src) || (sacOs a cs).any sac ||
+    a.loy.any (fun n =>
+      if n > 0 then ReplGame.costProhibited g (.prim src (.loy src n.toNat))
+      else n < 0 && ReplGame.costProhibited g (.prim src (.unctr src loyCK (-n).toNat)))
+
+/-- Check the declared object costs supplied by the casting rules. These are
+the same IDs that `xsCast` reads from the proposed spell's future ID. -/
+def castCostProhibited (R : Rules) (g : Game) (pl card : Nat) : Bool :=
+  let controlled := fun i => (findBf g i).any (·.p.ctrl == pl)
+  (R.xsac g g.fresh).any (fun i => controlled i &&
+      ReplGame.costProhibited g (.move i .battlefield .graveyard {})) ||
+  (R.xret g g.fresh).any (fun i => controlled i &&
+      ReplGame.costProhibited g (.move i .battlefield .hand {})) ||
+  (R.xexi g g.fresh).any (fun i => i != card && g.objs.any (exQ pl i) &&
+      ReplGame.costProhibited g (.move i .graveyard .exile {}))
+
+@[simp] theorem castCostProhibited_ckR (R : Rules) (o : GO) (g : Game) (pl card : Nat) :
+    castCostProhibited (ckR R o) g pl card = castCostProhibited R g pl card := rfl
+
+/-- Check the chosen costs before applying the move or spending mana. -/
+def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
+  | .act pl src k cs =>
+    match findBf g src with
+    | some o => (abNow R.ab g o.p)[k]?.any (fun a => activationCostProhibited g src a cs)
+    | none => (findHG g pl src).any fun o =>
+      (abNow R.ab g o.p)[k]?.any fun a =>
+        a.zk != 2 && a.zk != 3 && ReplGame.costProhibited g (.move src o.zone (selfZ a) {})
+  | .mana _ src k _ =>
+    (findBf g src).any fun o =>
+      (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
+  | .cast pl card => castCostProhibited R g pl card
+  | _ => false
+
+@[simp] theorem pass_cost_not_prohibited (R : Rules) (g : Game) :
+    moveCostProhibited R g .pass = false := rfl
+
 /-- 602.2b -> 115.3 (R20): an activation whose chosen targets name one object or player twice for
 one instance of the word "target" (groups Rules.atinst of the source's card, ability k) -/
 def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
@@ -664,7 +705,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the untap TBA)
   else match i with
     | .m mv tg =>
-      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv then s else                                                -- 602.5b
+      if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv then s else                                                -- 602.5b
       let s1 := preAct s (actTg (tgtC s tgt) tg) mv
       let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
@@ -688,7 +729,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       | none => s
       | some o =>
         let R := ckR R o   -- R100: the object's cost keywords (ckTable)
-        if gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
+        if !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
+            gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
@@ -732,6 +774,27 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
 def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (fcstep R ctr cpy dest tgt legal X a) s
+
+/-- 614.17b: the input is refused before the loop creates an activation
+entry or spends any of the proposed payment. -/
+theorem fcstep_cost_prohibited (R ctr cpy dest tgt legal X a) (s : FC) (mv : Move)
+    (tg : Option (List Tgt)) (hd : s.cc.c.ps.stepDone = false)
+    (h : moveCostProhibited R s.cc.c.ps.s.g mv = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.m mv tg) = s := by
+  simp [fcstep, hd, h]
+
+/-- 614.17b: if the chosen spell has a prohibited object cost, the cast
+leaves the whole loop state untouched. -/
+theorem castC_cost_prohibited (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) (alt : Option Nat) (adds dv : List Nat) (fd : Bool)
+    (hd : s.cc.c.ps.stepDone = false)
+    (h : castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
+  unfold fcstep
+  simp only [hd, Bool.false_eq_true, ite_false]
+  split
+  · rfl
+  · simp [h]
 
 def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
 

@@ -10,6 +10,7 @@ import CR.GameValidStackP3
 import CR.GameValidStackP4
 import CR.GameValidStackP5
 import CR.DayNightPrev
+import CR.ReplGame
 -- part 6 of CR.GameValidStack (lines 1648-1975 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -129,12 +130,20 @@ def sacOK (g : Game) (pl q i : Nat) : Bool := g.objs.any fun o => o.p.id == i &&
 /-- one part: the effect it runs, the pool after, the picks left; none = can't be paid now (118.3) -/
 def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option (EffI × Mana × List Nat)
   | .mana k => (pay m k).map fun m' => (.prims 0 [], m', ids)
-  | .life n => if decide ((n : Int) ≤ lifeAt g pl) then some (.prims 0 [.life pl (-(n : Int))], m, ids) else none   -- 119.4
+  | .life n =>
+    let q := Prim.life pl (-(n : Int))
+    if decide ((n : Int) ≤ lifeAt g pl) && !ReplGame.costProhibited g (.prim 0 q)
+    then some (.prims 0 [q], m, ids) else none
   | .discard => match ids with
-    | i :: r => if inHand g pl i then some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) else none
+    | i :: r =>
+      if inHand g pl i && !ReplGame.costProhibited g (.move i .hand .graveyard {})
+      then some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) else none
     | [] => none
   | .sac q => match ids with
-    | i :: r => if sacOK g pl q i then some (.sacrifice i, m, r) else none
+    | i :: r =>
+      let z := ((findBf g i).map (fun o => finAfter o .graveyard)).getD .graveyard
+      if sacOK g pl q i && !ReplGame.costProhibited g (.move i .battlefield z {})
+      then some (.sacrifice i, m, r) else none
     | [] => none
   | .manaX _ => none   -- never reached: wpay evaluates (WPart.at) first
   | .lifeX _ => none
@@ -165,25 +174,34 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
     unfold wpstep at h; dsimp only at h; cases hp : pay m k <;> rw [hp] at h <;> simp at h
     rw [← h.1]; exact Or.inl rfl
   | life n =>
-    unfold wpstep at h; dsimp only at h; by_cases hl : (n : Int) ≤ lifeAt g pl
-    · rw [if_pos (by simpa using hl)] at h; cases h; exact Or.inr (Or.inl ⟨n, rfl⟩)
-    · rw [if_neg (by simpa using hl)] at h; cases h
+    simp only [wpstep] at h
+    split at h
+    · cases h; exact Or.inr (Or.inl ⟨n, rfl⟩)
+    · cases h
   | discard =>
-    unfold wpstep at h; dsimp only at h; cases ids with
+    cases ids with
     | nil => cases h
     | cons i t =>
-      simp only at h; by_cases hh : inHand g pl i = true
-      · rw [if_pos hh] at h; cases h; exact Or.inr (Or.inr (Or.inl ⟨i, rfl⟩))
-      · rw [if_neg hh] at h; cases h
+      simp only [wpstep] at h
+      split at h
+      · cases h; exact Or.inr (Or.inr (Or.inl ⟨i, rfl⟩))
+      · cases h
   | sac q =>
-    unfold wpstep at h; dsimp only at h; cases ids with
+    cases ids with
     | nil => cases h
     | cons i t =>
-      simp only at h; by_cases hh : sacOK g pl q i = true
-      · rw [if_pos hh] at h; cases h; exact Or.inr (Or.inr (Or.inr ⟨i, rfl⟩))
-      · rw [if_neg hh] at h; cases h
+      simp only [wpstep] at h
+      split at h
+      · cases h; exact Or.inr (Or.inr (Or.inr ⟨i, rfl⟩))
+      · cases h
   | manaX _ => cases h
   | lifeX _ => cases h
+
+/-- 614.17b: a prohibited discard offered as a ward cost makes payment fail. -/
+theorem wpay_prohibited_discard (pl src i : Nat) (ps : List WPart) (g : Game) (m : Mana)
+    (ids : List Nat) (h : ReplGame.costProhibited g (.move i .hand .graveyard {}) = true) :
+    wpay pl src (.discard :: ps) g m (i :: ids) = none := by
+  simp [wpay, WPart.at, wpstep, h]
 
 theorem wpay_chain (pl src : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
     wpay pl src ps g m ids = some (g', m') → PayChain pl g g'
