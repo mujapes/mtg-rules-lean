@@ -401,4 +401,95 @@ theorem token_first_entry_after_replacement (p : SB.Perm) (g : Game) (n : Nat)
       createN p n (create after p) :=
   token_creation_before_entry p g (n + 1) h
 
+
+private theorem row_create_result (g : Game) (r : Rep REv) (hr : r ∈ rows g)
+    (pl n : Nat) (out : REv) (h : r.rewrite (.create pl n) = some out) :
+    ∃ k, out = .create pl k := by
+  simp only [rows, derived, List.mem_append, stored, List.mem_filterMap] at hr
+  rcases hr with hs | hd | hd
+  · obtain ⟨pos, _, hr⟩ := hs
+    cases hp : parse pos.1 with
+    | none => simp [hp] at hr
+    | some row =>
+      simp only [hp, Option.map_some, Option.some.injEq] at hr
+      subst r
+      change rwT row (.create pl n) = some out at h
+      unfold rwT at h
+      split at h
+      · exact ⟨n, (Option.some.inj h).symm⟩
+      · unfold rw at h
+        split at h <;> try contradiction <;> subst_vars
+        · rename_i p n' _ heq
+          cases heq
+          dsimp only at h
+          split at h
+          · contradiction
+          · exact ⟨_, (Option.some.inj h).symm⟩
+        · exact ⟨n, (Option.some.inj h).symm⟩
+  · obtain ⟨o, _, rfl⟩ := List.mem_map.mp hd
+    exact ⟨n, (Option.some.inj h).symm⟩
+  · obtain ⟨o, _, rfl⟩ := List.mem_map.mp hd
+    exact ⟨n, (Option.some.inj h).symm⟩
+
+private theorem replace_create_result (g : Game) (pl : Nat)
+    (pick : List (Rep REv) → REv → Nat) (fuel : Nat)
+    (rs : List (Rep REv)) (hrs : ∀ r ∈ rs, r ∈ rows g) (n : Nat)
+    (out : REv) (h : (replaceF pick fuel rs (.create pl n)).1 = some out) :
+    ∃ k, out = .create pl k := by
+  induction fuel generalizing rs n with
+  | zero => exact ⟨n, (Option.some.inj h).symm⟩
+  | succ fuel ih =>
+    cases hc : cands rs (.create pl n) with
+    | nil =>
+      simp only [replaceF, hc] at h
+      exact ⟨n, (Option.some.inj h).symm⟩
+    | cons c cs =>
+      let r := (c :: cs).getD (pick (c :: cs) (.create pl n)) c
+      have hcand : r ∈ cands rs (.create pl n) := by
+        rw [hc]
+        exact getD_mem _ _ _ (by simp)
+      have hmem := cands_sub _ _ _ hcand
+      cases hw : r.rewrite (.create pl n) with
+      | none =>
+        have hw' : ((c :: cs).getD (pick (c :: cs) (.create pl n)) c).rewrite (.create pl n) = none := hw
+        simp only [replaceF, hc, hw'] at h
+        cases h
+      | some next =>
+        have hw' : ((c :: cs).getD (pick (c :: cs) (.create pl n)) c).rewrite (.create pl n) = some next := hw
+        simp only [replaceF, hc, hw'] at h
+        obtain ⟨k, rfl⟩ := row_create_result g r (hrs r hmem) pl n next hw
+        exact ih (rs.filter (·.tag != r.tag))
+          (fun x hx => hrs x (List.mem_filter.mp hx).1) k h
+
+/-- The built-in replacement rows can change the token count or cancel creation.
+A surviving creation event retains its original recipient. -/
+theorem create_replacement_result (g : Game) (pl n : Nat) (out : REv)
+    (h : replG g (.create pl n) = some out) : ∃ k, out = .create pl k :=
+  replace_create_result g pl (pickG g) (rows g).length (rows g) (fun _ hr => hr) n out h
+
+/-- 616.1g: a fixed template creates the final count using the state after
+creation replacements write back. A canceled creation creates zero tokens. -/
+theorem token_creation_resolved (p : SB.Perm) (g : Game) :
+    let proposed := fun (_ : Game) => some (REv.create p.ctrl 1)
+    let count := match replG g (.create p.ctrl 1) with
+      | some (.create _ n) => n
+      | _ => 0
+    (replT (.token p)).run g = createN p count (wbF proposed g) := by
+  dsimp only
+  cases hr : replG g (.create p.ctrl 1) with
+  | none => simp [replT, evT_run, hr, createN]
+  | some out =>
+    obtain ⟨n, rfl⟩ := create_replacement_result g p.ctrl 1 out hr
+    simpa only [hr] using token_creation_before_entry p g n hr
+
+/-- Replacement bookkeeping itself consumes no object IDs. A fixed-template
+creation consumes exactly one fresh ID per token that survives replacement. -/
+theorem token_creation_resolved_fresh (p : SB.Perm) (g : Game) :
+    ((replT (.token p)).run g).fresh = g.fresh +
+      (match replG g (.create p.ctrl 1) with
+      | some (.create _ n) => n
+      | _ => 0) := by
+  rw [token_creation_resolved, createN_fresh]
+  rw [(wbF_book _ g).2.1]
+
 end CR.ReplGame
