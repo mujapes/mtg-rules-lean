@@ -91,7 +91,9 @@ theorem fcstep_boardL_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : 
   · split
     · exact h
     · split
-      · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
+      · split
+        · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
+        · exact h
       · exact h
   · exact hcm _ _ _
   · split
