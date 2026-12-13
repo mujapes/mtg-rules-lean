@@ -371,7 +371,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   | .band _ bs, s => { s with bands := bs.foldl (addBand s.c.ps.s.g s.atk s.dfd) [] }
   -- 310.12a: as a Siege enters, its controller chooses an opponent to protect it (once)
   | .protect who b pl, s =>
-    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none
+    if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) && decide (pl < R.table.n) && s.prot b == none && liveP s.c.ps.s.g pl
     then { s with prot := fun x => if x = b then some pl else s.prot x } else s
   | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
     let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
@@ -403,6 +403,12 @@ theorem declared_battle_targets (R ctr cpy dest tgt legal X ap as) (s : CC) (lin
     link ∈ result.c.ps.s.g.atkB ↔
       ∃ attacker ∈ result.atk, battleAttack s.c.ps.s.g attacker (result.dfd attacker) = some link := by
   simp only [CMove.apply0, atkSet, setGame, List.mem_filterMap]
+
+/-- 310.12a: a proposed Siege protector who has left the game cannot be designated. -/
+theorem protect_rejects_departed (R ctr cpy dest tgt legal X who b pl) (s : CC)
+    (h : liveP s.c.ps.s.g pl = false) :
+    (CMove.protect who b pl).apply0 R ctr cpy dest tgt legal X s = s := by
+  simp [CMove.apply0, h]
 
 /-- 508.4/506.3 (R21): a joinAtk entry joins combat only if it is a creature on the battlefield
 (506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and

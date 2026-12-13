@@ -98,4 +98,166 @@ theorem game_trace_tags_nodup (g : Game) (e : REv) :
     ((traceG g e).map (·.1)).Nodup :=
   traceTags_nodup (pickG g) (rows g).length (rows g) e
 
+/-- An empty trace means no replacement happened. The converse is intentionally not
+expressed by comparing events: a replacement can yield an unchanged event and still be used. -/
+theorem empty_trace_unchanged (pick : List (Rep REv) → REv → Nat) (fuel : Nat)
+    (rs : List (Rep REv)) (e : REv) (h : traceTags pick fuel rs e = []) :
+    replaceF pick fuel rs e = (some e, rs) := by
+  cases fuel with
+  | zero => rfl
+  | succ n =>
+    cases hc : cands rs e with
+    | nil => simp [replaceF, hc]
+    | cons c cs =>
+      simp only [traceTags, traceF, hc] at h
+      split at h <;> simp at h
+
+/-- A prevented, replaced-away, or prohibited event still leaves its replacement trace. -/
+theorem cancelled_has_trace (g : Game) (e : REv) (h : replG g e = none) :
+    (traceG g e).isEmpty = false := by
+  cases htr : traceG g e with
+  | nil =>
+    have htags : traceTags (pickG g) (rows g).length (rows g) e = [] := by
+      change (traceG g e).map (·.1) = []
+      simp [htr]
+    have hu := empty_trace_unchanged (pickG g) (rows g).length (rows g) e htags
+    have he : replG g e = some e := congrArg Prod.fst hu
+    rw [he] at h
+    contradiction
+  | cons _ _ => rfl
+
+private theorem stored_pairwise (g : Game) : List.Pairwise (fun a b => a.tag ≠ b.tag) (stored g) := by
+  let l := g.ext rTag
+  have hs : (l.zipIdx.map Prod.snd).Nodup := by
+    rw [List.zipIdx_map_snd]
+    exact List.nodup_range' _
+  have hz : List.Pairwise (fun (a b : List Int × Nat) => a.2 ≠ b.2) l.zipIdx :=
+    List.pairwise_map.mp hs
+  unfold stored
+  refine hz.filterMap _ ?_
+  intro a a' h b hb b' hb' he
+  cases hpa : parse a.1 <;> cases hp'a : parse a'.1 <;> simp [hpa, hp'a] at hb hb'
+  subst b; subst b'
+  change 3 * a.2 = 3 * a'.2 at he
+  exact h (by omega)
+
+private theorem tag_residues (g : Game) :
+    (∀ row ∈ stored g, row.tag % 3 = 0) ∧
+    (∀ row ∈ g.objs.map (regRow g), row.tag % 3 = 1) ∧
+    (∀ row ∈ g.objs.map shRow, row.tag % 3 = 2) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro row hr
+    obtain ⟨p, _, hp⟩ := List.mem_filterMap.mp hr
+    cases hpa : parse p.1 <;> simp [hpa] at hp
+    subst row
+    change (3 * p.2) % 3 = 0
+    omega
+  · intro row hr
+    obtain ⟨o, _, rfl⟩ := List.mem_map.mp hr
+    change (3 * o.p.id + 1) % 3 = 1
+    omega
+  · intro row hr
+    obtain ⟨o, _, rfl⟩ := List.mem_map.mp hr
+    change (3 * o.p.id + 2) % 3 = 2
+    omega
+
+/-- Stored rows, regeneration rows and shield rows cannot alias. Within each family,
+    the tag identifies one row, provided battlefield object ids are unique. -/
+theorem rows_tags_nodup (g : Game) (h : (g.objs.map (·.p.id)).Nodup) :
+    ((rows g).map (·.tag)).Nodup := by
+  change List.Pairwise (fun (a b : Nat) => a ≠ b) ((rows g).map (·.tag))
+  rw [List.pairwise_map]
+  have ho : List.Pairwise (fun (a b : GO) => a.p.id ≠ b.p.id) g.objs := List.pairwise_map.mp h
+  have hr : List.Pairwise (fun a b => a.tag ≠ b.tag) (g.objs.map (regRow g)) :=
+    ho.map _ (fun a b hn he => hn (by change 3 * a.p.id + 1 = 3 * b.p.id + 1 at he; omega))
+  have hs : List.Pairwise (fun a b => a.tag ≠ b.tag) (g.objs.map shRow) :=
+    ho.map _ (fun a b hn he => hn (by change 3 * a.p.id + 2 = 3 * b.p.id + 2 at he; omega))
+  obtain ⟨r0, r1, r2⟩ := tag_residues g
+  unfold rows derived
+  rw [List.pairwise_append, List.pairwise_append]
+  refine ⟨stored_pairwise g, ⟨hr, hs, ?_⟩, ?_⟩
+  · intro a ha b hb he
+    have e1 := r1 a ha; have e2 := r2 b hb
+    omega
+  · intro a ha b hb he
+    have e0 := r0 a ha
+    rcases List.mem_append.mp hb with hb | hb
+    · have e1 := r1 b hb; omega
+    · have e2 := r2 b hb; omega
+
+/-- Replay chosen tags against the legal candidates of each replacement step.
+An absent outer value means an invalid trace; a present but absent event means cancellation. -/
+def replayTrace : List Nat → List (Rep REv) → REv → Option (Option REv)
+  | [], _, e => some (some e)
+  | tag :: rest, rs, e => do
+    let row ← (cands rs e).find? (fun r => r.tag == tag)
+    match row.rewrite e with
+    | none => if rest.isEmpty then some none else none
+    | some e' => replayTrace rest (rs.filter (·.tag != row.tag)) e'
+
+private theorem unique_row : ∀ (rs : List (Rep REv)), (rs.map (·.tag)).Nodup →
+    ∀ a ∈ rs, ∀ b ∈ rs, a.tag = b.tag → a = b
+  | [], _, a, ha, b, _, _ => by cases ha
+  | head :: tail, hd, a, ha, b, hb, h => by
+    have ⟨hh, ht⟩ := List.nodup_cons.mp hd
+    rcases List.mem_cons.mp ha with hae | hat
+    · subst a
+      rcases List.mem_cons.mp hb with hbe | hbt
+      · exact hbe.symm
+      · exact False.elim (hh (List.mem_map.mpr ⟨b, hbt, h.symm⟩))
+    · rcases List.mem_cons.mp hb with hbe | hbt
+      · subst b
+        exact False.elim (hh (List.mem_map.mpr ⟨a, hat, h⟩))
+      · exact unique_row tail ht a hat b hbt h
+
+private theorem find_candidate_tag (rs : List (Rep REv)) (e : REv) (row : Rep REv)
+    (hd : (rs.map (·.tag)).Nodup) (hr : row ∈ cands rs e) :
+    (cands rs e).find? (fun r => r.tag == row.tag) = some row := by
+  cases hf : (cands rs e).find? (fun r => r.tag == row.tag) with
+  | none =>
+    have hfalse := (List.find?_eq_none.mp hf) row hr
+    simp at hfalse
+  | some other =>
+    have hx := List.mem_of_find?_eq_some hf
+    have he := List.find?_some hf
+    simp only [beq_iff_eq] at he
+    have eq := unique_row rs hd other (cands_sub _ _ _ hx) row (cands_sub _ _ _ hr) he
+    simp [eq]
+
+/-- A trace produced by the chooser recovers exactly the reducer's event outcome. -/
+theorem replay_trace_outcome (pick : List (Rep REv) → REv → Nat) (fuel : Nat)
+    (rs : List (Rep REv)) (e : REv) (hd : (rs.map (·.tag)).Nodup) :
+    replayTrace ((traceF pick fuel rs e).map (·.1)) rs e = some (replaceF pick fuel rs e).1 := by
+  induction fuel generalizing rs e with
+  | zero => rfl
+  | succ n ih =>
+    cases hc : cands rs e with
+    | nil => simp [traceF, replaceF, hc, replayTrace]
+    | cons c cs =>
+      let row := (c :: cs).getD (pick (c :: cs) e) c
+      have hr : row ∈ cands rs e := by
+        rw [hc]
+        exact getD_mem _ _ _ (by simp)
+      have hf := find_candidate_tag rs e row hd hr
+      cases hh : row.rewrite e with
+      | none =>
+        have hh' : ((c :: cs).getD (pick (c :: cs) e) c).rewrite e = none := hh
+        simp only [traceF, replaceF, hc, hh', List.map_cons, List.map_nil, replayTrace]
+        rw [show ((c :: cs).getD (pick (c :: cs) e) c).tag = row.tag from rfl]
+        rw [show (c :: cs).find? (fun r => r.tag == row.tag) = some row by simpa only [hc] using hf]
+        simp [hh]
+      | some e' =>
+        have hh' : ((c :: cs).getD (pick (c :: cs) e) c).rewrite e = some e' := hh
+        simp only [traceF, replaceF, hc, hh', List.map_cons, replayTrace]
+        rw [show ((c :: cs).getD (pick (c :: cs) e) c).tag = row.tag from rfl]
+        rw [show (c :: cs).find? (fun r => r.tag == row.tag) = some row by simpa only [hc] using hf]
+        simp only [Bind.bind, Option.bind, hh]
+        exact ih _ _ (List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) hd)
+
+/-- On a valid game board, replaying the actual recorded tags certifies the final event
+produced by the one replacement step. -/
+theorem replay_game_trace (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup) :
+    replayTrace ((traceG g e).map (·.1)) (rows g) e = some (replG g e) :=
+  replay_trace_outcome (pickG g) (rows g).length (rows g) e (rows_tags_nodup g h)
+
 end CR.ReplGame

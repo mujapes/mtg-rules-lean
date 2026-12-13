@@ -28,11 +28,13 @@ def declEvs : CMove → CC → CC → List Event
 
 /-- Done by Codex (508.4). A creature already put onto the battlefield attacking
 keeps its attack target across the first declaration. -/
+def priorAttackers (m : CMove) (before : CC) : List Nat :=
+  match m with
+  | .t (.attack _ _) | .attackAt _ _ => if before.attacksDeclared then [] else before.atk
+  | _ => []
+
 def keepPriorAttackers (m : CMove) (before after : CC) : CC :=
-  let keep := match m with
-    | .t (.attack _ _) | .attackAt _ _ => !before.attacksDeclared
-    | _ => false
-  let prior := if keep then before.atk else []
+  let prior := priorAttackers m before
   { after with
     atk := if prior.isEmpty then after.atk else prior ++ after.atk.filter (!prior.contains ·)
     dfd := fun a => if prior.contains a then before.dfd a else after.dfd a
@@ -41,10 +43,65 @@ def keepPriorAttackers (m : CMove) (before after : CC) : CC :=
         (after.ddef target).or (before.ddef target)
       else after.ddef target }
 
+/-- At an accepted join or re-selection (508.4, 508.7), capture the new target.
+A surviving link keeps its original controllers, and a retired link is never recreated
+unless a move actually supplied a new assignment. -/
+def battleChanges (m : CMove) (before prior result : CC) : List BattleAttack :=
+  let g := result.c.ps.s.g
+  let carried := before.c.ps.s.g.atkB.filter fun link => (priorAttackers m before).contains link.attacker
+  let existing := carried ++ g.atkB
+  let links := result.atk.filterMap fun attacker =>
+    let target := result.dfd attacker
+    if prior.atk.contains attacker && prior.dfd attacker == target then
+      existing.find? fun link => link.attacker == attacker && target == .battle link.battle
+    else battleAttack g attacker target
+  retainBattleAttacks g links
+
+/-- A snapshot captures exactly the attacker and battle supplied to it. -/
+theorem battleAttack_target (g : Game) (a : Nat) (t : ATgt) (link : BattleAttack)
+    (h : battleAttack g a t = some link) : link.attacker = a ∧ t = .battle link.battle := by
+  cases t <;> simp only [battleAttack] at h ⊢
+  case pl => contradiction
+  case pw => contradiction
+  case battle b =>
+    cases ha : permOf g a <;> cases hb : permOf g b <;> simp [ha, hb] at h
+    subst link
+    exact ⟨rfl, rfl⟩
+
+/-- Joining or redirecting a live attacker leaves only links to current targets.
+A link never names a different attacker or overrides the destination used by combat. -/
+theorem battleChanges_sound (m : CMove) (before prior result : CC) (link : BattleAttack)
+    (h : link ∈ battleChanges m before prior result) :
+    link.attacker ∈ result.atk ∧ result.dfd link.attacker = .battle link.battle ∧
+      link.live result.c.ps.s.g = true := by
+  simp only [battleChanges, retainBattleAttacks, List.mem_filter, List.mem_filterMap] at h
+  obtain ⟨⟨attacker, ha, hl⟩, hLive⟩ := h
+  split at hl
+  · have hmatch := List.find?_some hl
+    simp only [Bool.and_eq_true, beq_iff_eq] at hmatch
+    exact ⟨hmatch.1 ▸ ha, by simpa [hmatch.1] using hmatch.2, hLive⟩
+  · obtain ⟨hId, hBattle⟩ := battleAttack_target _ _ _ _ hl
+    exact ⟨hId ▸ ha, by rwa [hId], hLive⟩
+
+/-- An accepted new attack assignment creates its live link even if no earlier link existed. -/
+theorem battleChanges_new (m : CMove) (before prior result : CC) (attacker : Nat) (link : BattleAttack)
+    (ha : attacker ∈ result.atk)
+    (hnew : (prior.atk.contains attacker && prior.dfd attacker == result.dfd attacker) = false)
+    (hlink : battleAttack result.c.ps.s.g attacker (result.dfd attacker) = some link)
+    (hLive : link.live result.c.ps.s.g = true) :
+    link ∈ battleChanges m before prior result := by
+  simp only [battleChanges, retainBattleAttacks, List.mem_filter, List.mem_filterMap]
+  refine ⟨⟨attacker, ha, ?_⟩, hLive⟩
+  simp only [hnew, Bool.false_eq_true, ite_false]
+  exact hlink
+
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
-  prune (absorbM m (keepPriorAttackers m s (logC (declEvs m s s1) s1)))
+  let prior := keepPriorAttackers m s (logC (declEvs m s s1) s1)
+  let result := prune (absorbM m prior)
+  let g := result.c.ps.s.g
+  { result with c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c }
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
 def CombatOK (s : CC) : Prop :=
@@ -137,7 +194,10 @@ theorem logC_ok (es : List Event) (s : CC) (h : Inv s.c ∧ Valid₆ s.c.ps.s) :
 
 theorem cmove_ok (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c) (h6 : Valid₆ s.c.ps.s) :
     Inv (m.apply R ctr cpy dest tgt legal X s).c ∧ Valid₆ (m.apply R ctr cpy dest tgt legal X s).c.ps.s :=
-  logC_ok _ _ (cmove_ok0 R ctr cpy dest tgt legal X m s h h6)
+  by
+    have valid := logC_ok (declEvs m s (m.apply0 R ctr cpy dest tgt legal X s)) _ (cmove_ok0 R ctr cpy dest tgt legal X m s h h6)
+    exact ⟨setGame_inv _ _ valid.1 rfl rfl rfl,
+      v6_of_back _ _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) valid.2⟩
 
 
 /-- THEOREM (510.1): damage a fight deals is all-or-nothing: if anything is dealt, every

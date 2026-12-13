@@ -122,7 +122,7 @@ theorem protect_ok (R ctr cpy dest tgt legal X who b pl) (s : CC) (hn : s.prot b
     (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) = true ∧ pl < R.table.n := by
   simp only [CMove.apply0] at hs
   split at hs
-  · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨h.1.1, h.1.2⟩
+  · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨h.1.1.1, h.1.1.2⟩
   · rw [hn] at hs; cases hs
 
 theorem protect_once (R ctr cpy dest tgt legal X who b pl q) (s : CC) (hq : s.prot b = some q) :
