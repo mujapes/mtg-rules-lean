@@ -344,7 +344,23 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
     (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, 0)) k) ∈ (fcAct R ctr cpy dest tgt legal X ap (.t (.base (.cast pl i))) cc).c.ps.s.stack :=
   by
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap _ cc x o k rfl hs (Move.cast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R (costIn cc).c pl i (Nat.le_refl _) (xsCast_cases (fun c' => cc.c.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl (costIn cc).c _ (cast_evs _ _ _ (costIn cc).c pl i) (fun l q e => Nat.le_trans (Nat.le_trans (Nat.le_trans (cast_evs _ _ _ (costIn cc).c pl i) (sacAll_evs l _)) (retAll_evs q _)) (exGy_evs pl e _)))) (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
+    let before := (costIn cc).c
+    let casted := Gm.cast R.cost R.sorc R.main before pl i
+    have hcast : before.ps.s.g.evs.length ≤ casted.ps.s.g.evs.length :=
+      cast_evs R.cost R.sorc R.main before pl i
+    have hcost : before.ps.s.g.evs.length ≤ (xsCast R pl before casted).ps.s.g.evs.length := by
+      apply xsCast_cases (fun c' => before.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R pl before casted hcast
+      intro l q e
+      exact Nat.le_trans hcast (Nat.le_trans (sacAll_evs l _) (Nat.le_trans (retAll_evs q _) (exGy_evs pl e _)))
+    have hmove : before.ps.s.g.evs.length ≤ ((Move.cast pl i).apply R before).ps.s.g.evs.length :=
+      Move.cast_cases (fun c' => before.ps.s.g.evs.length ≤ c'.ps.s.g.evs.length) R before pl i
+        (Nat.le_refl _) hcost
+    have hev : cc.c.ps.s.g.evs.length ≤
+        (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g.evs.length := by
+      simpa only [capply, pays, Bool.true_eq, ite_true, costOut, CMove.apply, prune, absorbM, absorbR,
+        absorb, absorbA, absorbB, keepPriorAttackers, logC, setGame, CMove.apply0, TMove.applyT,
+        TMove.apply, declEvs, List.append_nil, ite_self, before, costIn] using hmove
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents

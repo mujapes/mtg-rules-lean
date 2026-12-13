@@ -50,6 +50,7 @@ CR/BuybackRun
 CR/CDAGame
 CR/CZDeck
 CR/Canon
+CR/CanonPTStore
 CR/CantBeatsReplace
 CR/CardName
 CR/CardOwner
@@ -775,6 +776,7 @@ CR/ReplR8
 CR/ReplRules
 CR/ReplSeat
 CR/ReplStack
+CR/ReplTrace
 CR/Replace
 CR/ReplaceM
 CR/ReplaceNull

@@ -127,6 +127,13 @@ structure TyV where
   cre : Bool
   subs : List Nat
 
+/-- The endpoints and their controllers when the attacker acquired this battle as a target. -/
+structure BattleAttack where
+  attacker : Nat
+  attackerController : Nat
+  battle : Nat
+  battleController : Nat
+
 structure Game where
   objs : List GO
   pls  : List Pl
@@ -138,7 +145,7 @@ structure Game where
   pteffs : List (Nat × Int × Int × Bool) := []   -- 613.4b P/T-setting effects in timestamp order: (object id, power, toughness, until end of turn?)
   teffs : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d type-changing effects in timestamp order: (object id, set all types?, card-type bits, creature?, subtypes, until end of turn?, existing subtypes it removes first ("loses all other creature types", 701.72a ruling))
   tord : Nat × Nat → Nat := fun _ => 0   -- 603.3b: each player's chosen order among their own waiting triggers (lower first; ties keep the order they triggered in)
-  atkB : List Nat := []   -- R12 (310.11, 704.5x/y): the battles attacked in the current combat (from the attack declaration to the end of combat; OWN CALL: not shortened when attackers leave combat)
+  atkB : List BattleAttack := []   -- 310.11 and 704.5x/y: live combat links, resolved against each SBA round
   joinAtk : List (Nat × Nat × Nat) := []   -- 508.4: (id, target kind, target) put onto the battlefield attacking, in order; combat absorbs new entries
   sevs : List Event := []   -- events of SBA rounds (704); kept apart from evs because the 117.5 window already collects their triggers (GameWin.wstep)
   picks : Nat × Nat → Nat := fun _ => 0   -- 608.2d: option each player picked for choice key k (loop input FIn.order ch)
@@ -203,6 +210,53 @@ structure Game where
   trgT : Nat → List (GO → Event → Bool) := fun _ => []   -- 113/613.1f card data: triggered-ability patterns by card name, read for instances GRANTED by rank-13 rows (GameTrig.grantFires); card data resolves their stack key GameTrig.grantKey
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
+
+def battleAttackerPresent (g : Game) (a : BattleAttack) : Bool :=
+  g.objs.any fun o => o.p.id == a.attacker && onBf o && o.p.isCreature && !o.p.hasType SB.CT.battle &&
+    o.p.ctrl == a.attackerController
+
+def battleTargetPresent (g : Game) (a : BattleAttack) : Bool :=
+  g.objs.any fun o => o.p.id == a.battle && onBf o && o.p.hasType SB.CT.battle &&
+    o.p.ctrl == a.battleController
+
+def BattleAttack.live (a : BattleAttack) (g : Game) : Bool :=
+  battleAttackerPresent g a && battleTargetPresent g a
+
+def retainBattleAttacks (g : Game) (as : List BattleAttack) : List BattleAttack := as.filter (·.live g)
+
+def attackedBattleIds (g : Game) (as : List BattleAttack) : List Nat := (retainBattleAttacks g as).map (·.battle)
+
+theorem mem_battleIds (g : Game) (as : List BattleAttack) (b : Nat) :
+    b ∈ attackedBattleIds g as ↔ ∃ a ∈ as, a.live g = true ∧ a.battle = b := by
+  simp only [attackedBattleIds, retainBattleAttacks, List.mem_map, List.mem_filter]
+  exact ⟨fun ⟨a, ⟨hm, hl⟩, hb⟩ => ⟨a, hm, hl, hb⟩,
+    fun ⟨a, hm, hl, hb⟩ => ⟨a, ⟨hm, hl⟩, hb⟩⟩
+
+/-- Retiring broken links leaves the actual attacked battles unchanged at this state. -/
+theorem retain_idem (g : Game) (as : List BattleAttack) : retainBattleAttacks g (retainBattleAttacks g as) = retainBattleAttacks g as := by
+  simp [retainBattleAttacks, List.filter_filter]
+
+theorem battleIds_retain (g : Game) (as : List BattleAttack) :
+    attackedBattleIds g (retainBattleAttacks g as) = attackedBattleIds g as := by
+  simp [attackedBattleIds, retain_idem]
+
+/-- Retired links cannot be restored by a change of controller or types at a later snapshot. -/
+theorem battleIds_later (g next : Game) (as : List BattleAttack) (b : Nat)
+    (hb : b ∈ attackedBattleIds next (retainBattleAttacks g as)) :
+    ∃ a ∈ as, a.live g = true ∧ a.live next = true ∧ a.battle = b := by
+  obtain ⟨a, ha, hn, e⟩ := (mem_battleIds next _ b).mp hb
+  have h := List.mem_filter.mp ha
+  exact ⟨a, h.1, h.2, hn, e⟩
+
+
+/-- Remove dead association records while preserving the live projection. -/
+def retireBattleAttacks (g : Game) : Game := { g with atkB := retainBattleAttacks g g.atkB }
+
+theorem attackedBattleIds_retire (g : Game) :
+    attackedBattleIds (retireBattleAttacks g) (retireBattleAttacks g).atkB = attackedBattleIds g g.atkB := by
+  show ((g.atkB.filter (·.live g)).filter (·.live g)).map (·.battle) = _
+  simp [attackedBattleIds, retainBattleAttacks, List.filter_filter]
+
 
 /-! ## 709-723 (R96, bundle B1): cards with alternative sets of characteristics -/
 
@@ -2815,7 +2869,7 @@ def partDestOf (g : Game) (i : Nat) : Option Nat :=
     (fun e => match e with | .zone _ _ _ z2 => some (zcode z2) | _ => none)
 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := g.atkB, partDest := partDestOf g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -2898,7 +2952,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := g.atkB, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -2935,6 +2989,32 @@ the battlefield and its cards are put into that zone together (713.8, 731.3) -/
 def bfView (g : Game) : G := { bfViewB g with partDest := partDestNow g }
 
 
+theorem bfView0_retire (g : Game) : bfView0 (retireBattleAttacks g) = bfView0 g := by
+  unfold bfView0
+  rw [attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rfl
+
+theorem bfViewB_retire (g : Game) : bfViewB (retireBattleAttacks g) = bfViewB g := by
+  unfold bfViewB
+  rw [attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  congr 1
+  funext i
+  unfold doutOf
+  change (match g.objs.find? _ with
+    | some o => outCode (retireBattleAttacks g) (sbaE (retireBattleAttacks g) o)
+    | none => 0) = _
+  simp only [sbaE, bfView0_retire]
+  rfl
+
+theorem bfView_retire (g : Game) : bfView (retireBattleAttacks g) = bfView g := by
+  have hpart : partDestNow (retireBattleAttacks g) = partDestNow g := by
+    funext i
+    unfold partDestNow
+    rw [bfViewB_retire]
+    rfl
+  unfold bfView
+  rw [bfViewB_retire, hpart]
+
 /-- W1b: the zone a component o (in the component zone .phased) goes to: the zone its permanent went to
 (never the battlefield, the stack or outside the game) -/
 def pdest (V : G) (o : GO) : Option Zone :=
@@ -2965,6 +3045,10 @@ def act (V : G) (o : GO) : Option GO :=
     | none => some o
 
 def applies (g : Game) : Bool := SB.applies (bfView g) || g.objs.any ceases || g.objs.any (partGo (bfView g))
+
+theorem applies_retire (g : Game) : applies (retireBattleAttacks g) = applies g := by
+  simp only [applies, bfView_retire]
+  rfl
 
 /-- apply `act` to every object; a zone change makes a NEW object with a fresh id
 (400.7) and emits a zone event (603.6a). -/
@@ -2998,8 +3082,31 @@ def sbaExt (g : Game) : Nat → List (List Int) := (ReplGame.wbG (sbaTr g) g).ex
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g, lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
+    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
+             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g,
+             atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
   else g
+
+/-- The next round has a subset of the recorded links, all live on the new board. -/
+theorem step_attacks_live (g : Game) (ha : applies g = true) (a : BattleAttack)
+    (h : a ∈ (step g).atkB) : a ∈ g.atkB ∧ a.live (step g) = true := by
+  have hmem := h
+  simp only [step, ha, ite_true, retireBattleAttacks, retainBattleAttacks, List.mem_filter] at hmem
+  refine ⟨hmem.1, ?_⟩
+  simpa only [step, ha, ite_true, BattleAttack.live, battleAttackerPresent, battleTargetPresent] using hmem.2
+
+/-- Removing the last attacker lets the very next SBA view see the battle as unattacked. -/
+theorem step_last_attacker (g : Game) (a : BattleAttack)
+    (hh : g.atkB = [a]) (ha : applies g = true)
+    (hgone : battleAttackerPresent (step g) a = false) :
+    a.battle ∉ (bfView (step g)).atkB := by
+  intro h
+  have h' : a.battle ∈ attackedBattleIds (step g) (step g).atkB := h
+  obtain ⟨l, hl, _, _⟩ := (mem_battleIds _ _ _).mp h'
+  obtain ⟨hm, hv⟩ := step_attacks_live g ha l hl
+  have he : l = a := by simpa [hh] using hm
+  subst l
+  simp [BattleAttack.live, hgone] at hv
 
 /-! ## measure -/
 

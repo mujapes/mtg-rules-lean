@@ -40,6 +40,11 @@ structure PS where
 
 abbrev PV := CV × PS
 
+/-- 208.3 and 107.2: a battlefield noncreature has no P/T to use in an expression.
+The pass retains its rows so that they still apply if a later pass makes it a creature. -/
+def readPT (v : PV) : Int × Int :=
+  if v.1.bf && !v.1.ty.cre then (0, 0) else v.2.pt
+
 /-- value expressions of P/T rows, read on the current map of the pass -/
 inductive PE where
   | k : Int → PE
@@ -56,12 +61,25 @@ inductive PE where
 def PE.ev (ids : List Nat) (m : M PV) (src : Nat) : PE → Int
   | .k n => n
   | .cnt s o => ((ids.filter fun i => (!o || i != src) && s (m src).1 (m i).1).length : Int)
-  | .spw => (m src).2.pt.1
-  | .stg => (m src).2.pt.2
-  | .pwOf j => (m j).2.pt.1
-  | .tgOf j => (m j).2.pt.2
+  | .spw => (readPT (m src)).1
+  | .stg => (readPT (m src)).2
+  | .pwOf j => (readPT (m j)).1
+  | .tgOf j => (readPT (m j)).2
   | .add a b => a.ev ids m src + b.ev ids m src
   | .mul n a => n * a.ev ids m src
+
+/-- All four characteristic expressions see zero for a noncreature permanent, irrespective of
+its printed numbers, its counters, or any earlier P/T rows in this pass. -/
+theorem pe_noncreature (ids : List Nat) (m : M PV) (i src : Nat)
+    (hb : (m i).1.bf = true) (hc : (m i).1.ty.cre = false) :
+    (PE.spw.ev ids m i = 0) ∧ (PE.stg.ev ids m i = 0) ∧
+      ((PE.pwOf i).ev ids m src = 0) ∧ ((PE.tgOf i).ev ids m src = 0) := by
+  simp [PE.ev, readPT, hb, hc]
+
+/-- Numeric reads of a creature preserve the signed P/T accrued so far in the pass. -/
+theorem readPT_creature (v : PV) (hc : v.1.ty.cre = true) :
+    readPT v = v.2.pt := by
+  simp [readPT, hc]
 
 /-- the P/T change: 7a/7b set to values, 7c modify by values, 7d switch -/
 inductive POp where

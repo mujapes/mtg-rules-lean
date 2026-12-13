@@ -56,7 +56,7 @@ theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf 
 /-- SCHEMA (310.9, 704.5x/704.5y): a battle for which some player in the game can be the protector
 always has a protector (none designated, or one who can't be: the controller chooses one) -/
 theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : p < g.pls.length)
-    (hok : protOK g b p = true) (hna : g.atkB.contains b = false) : (protNow g prot b).isSome = true := by
+    (hok : protOK g b p = true) (hna : (attackedBattleIds g g.atkB).contains b = false) : (protNow g prot b).isSome = true := by
   unfold protNow
   have hpick : (protPick g b).isSome = true := by
     have hm : p ∈ (List.range g.pls.length).filter (protOK g b) := List.mem_filter.mpr ⟨List.mem_range.mpr hp, hok⟩
@@ -112,8 +112,8 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 /-- THEOREM (310.11, 704.5x/y): while a battle is being attacked, a protector who can no longer be its protector
 is not replaced: the battle has no protector until combat ends -/
 theorem protNow_waits (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
-    (hn : protOK g b p = false) (ha : g.atkB.contains b = true) : protNow g prot b = none := by
-  have ha2 : b ∈ g.atkB := by simpa using ha
+    (hn : protOK g b p = false) (ha : (attackedBattleIds g g.atkB).contains b = true) : protNow g prot b = none := by
+  have ha2 : b ∈ attackedBattleIds g g.atkB := by simpa using ha
   simp [protNow, hd, hn, ha2]
 
 /-- THEOREM (310.11): a Siege that is being attacked is not put into the graveyard for lack of a protector -/

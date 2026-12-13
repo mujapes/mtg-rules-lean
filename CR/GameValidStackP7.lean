@@ -167,8 +167,8 @@ chooses now. The choice is a function of the game, so performing it as an SBA (b
 gets priority) or reading it here is the same; no SBA round and no termination measure change -/
 def protNow (g : Game) (prot : Nat → Option Nat) (b : Nat) : Option Nat :=
   match prot b with
-  | some p => if protOK g b p then some p else if g.atkB.contains b then none else protPick g b   -- R12 (310.11): no new protector while it is being attacked
-  | none => if g.atkB.contains b then none else protPick g b
+  | some p => if protOK g b p then some p else if (attackedBattleIds g g.atkB).contains b then none else protPick g b   -- R12 (310.11): no new protector while it is being attacked
+  | none => if (attackedBattleIds g g.atkB).contains b then none else protPick g b
 
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
 the battle's protector (310.9) -/
@@ -325,10 +325,16 @@ def blkDecl (s : CC) (B : List (Nat × Nat)) : List (Nat × Nat) :=
   menaceKeep s.c.ps.s.g (B.filter fun b =>
     ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2 &&
       evPass s.c.ps.s.g b.1 b.2)
-/-- R12 (310.11): the battles the declared attackers attack are recorded in the game (Game.atkB) -/
-def atkSet (as : List (Nat × ATgt)) (c : CS) : CS :=
-  setGame { c.ps.s.g with atkB := as.filterMap (fun x => match x.2 with | .battle i => some i | _ => none) } c
+/-- Capture both controllers for the removal tests in 506.4. A missing endpoint has no link. -/
+def battleAttack (g : Game) (attacker : Nat) (dest : ATgt) : Option BattleAttack := do
+  let .battle battle := dest | none
+  let a ← permOf g attacker
+  let b ← permOf g battle
+  pure ⟨attacker, a.ctrl, battle, b.ctrl⟩
 
+/-- 310.11: record the accepted attackers and use their combat destination lookup. -/
+def atkSet (g : Game) (attackers : List Nat) (destination : Nat → ATgt) (c : CS) : CS :=
+  setGame { c.ps.s.g with atkB := attackers.filterMap fun a => battleAttack g a (destination a) } c
 
 def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : CMove → CC → CC
@@ -340,10 +346,12 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   | .attackAt ap as, s =>
     -- 506.3/508.1b: each attacker attacks an opponent, an opponent's planeswalker or an opponent-protected battle
     let ok := as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2
+    let attackers := attackersOK ap (ok.map (·.1)) s.c.ps.s.g
+    let destination := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD (.pl ((ap + 1) % R.table.n))
     { s with
-      c := atkSet ok ((TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c),
-      atk := attackersOK ap (ok.map (·.1)) s.c.ps.s.g, blk := [], attacksDeclared := true, blocksDeclared := false,
-      dfd := fun a => ((ok.find? (·.1 == a)).map (·.2)).getD (.pl ((ap + 1) % R.table.n)),
+      c := atkSet s.c.ps.s.g attackers destination ((TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c),
+      atk := attackers, blk := [], attacksDeclared := true, blocksDeclared := false,
+      dfd := destination,
       stage := 0, snapFS := [], snapDS := [], bands := [],
       ddef := defOf s.c.ps.s.g s.prot }
   | .t .cleanup, s =>
@@ -388,6 +396,13 @@ def joinTgtOK (g : Game) : ATgt → Bool
   | .pl n => (g.pls[n]?).any (fun p => !p.lost)
   | .pw n => (permOf g n).any (fun p => p.pw || p.siege)
   | .battle n => (permOf g n).any (fun p => p.pw || p.siege)
+
+/-- An attack declaration can only produce battle links for its accepted attackers. -/
+theorem declared_battle_targets (R ctr cpy dest tgt legal X ap as) (s : CC) (link : BattleAttack) :
+    let result := (CMove.attackAt ap as).apply0 R ctr cpy dest tgt legal X s
+    link ∈ result.c.ps.s.g.atkB ↔
+      ∃ attacker ∈ result.atk, battleAttack s.c.ps.s.g attacker (result.dfd attacker) = some link := by
+  simp only [CMove.apply0, atkSet, setGame, List.mem_filterMap]
 
 /-- 508.4/506.3 (R21): a joinAtk entry joins combat only if it is a creature on the battlefield
 (506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and
