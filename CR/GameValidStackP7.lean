@@ -170,6 +170,36 @@ def protNow (g : Game) (prot : Nat → Option Nat) (b : Nat) : Option Nat :=
   | some p => if protOK g b p then some p else if (attackedBattleIds g g.atkB).contains b then none else protPick g b   -- R12 (310.11): no new protector while it is being attacked
   | none => if (attackedBattleIds g g.atkB).contains b then none else protPick g b
 
+/-- A previously designated protector can be replaced after the battle stops being attacked.
+An unassigned Siege still waits for its entry choice. A battle without a subtype uses
+its controller. Non-battle objects retain their stored designation under 310.9g. -/
+def repairProtector (g : Game) (prot : Nat → Option Nat) (battle : Nat) : Option Nat :=
+  match permOf g battle with
+  | none => prot battle
+  | some p =>
+    if !p.hasType SB.CT.battle || (attackedBattleIds g g.atkB).contains battle then prot battle
+    else if (prot battle).isNone && p.siege then none
+    else protNow g prot battle
+
+theorem repair_while_attacked (g : Game) (prot : Nat → Option Nat) (battle : Nat)
+    (h : (attackedBattleIds g g.atkB).contains battle = true) :
+    repairProtector g prot battle = prot battle := by
+  have hm : battle ∈ attackedBattleIds g g.atkB := by simpa using h
+  unfold repairProtector; split <;> simp [hm]
+
+theorem repair_new_siege_waits (g : Game) (prot : Nat → Option Nat) (battle : Nat) (p : SB.Perm)
+    (ho : permOf g battle = some p) (hs : p.siege = true) (hp : prot battle = none) :
+    repairProtector g prot battle = none := by
+  simp [repairProtector, ho, hs, hp]
+
+theorem repair_invalid_unattacked (g : Game) (prot : Nat → Option Nat) (battle old : Nat) (p : SB.Perm)
+    (ho : permOf g battle = some p) (hb : p.hasType SB.CT.battle = true)
+    (ha : (attackedBattleIds g g.atkB).contains battle = false)
+    (hp : prot battle = some old) (hbad : protOK g battle old = false) :
+    repairProtector g prot battle = protPick g battle := by
+  have hm : battle ∉ attackedBattleIds g g.atkB := by simpa using ha
+  simp [repairProtector, ho, hb, hp, protNow, hbad, hm]
+
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
 the battle's protector (310.9) -/
 def defOf (g : Game) (prot : Nat → Option Nat) : ATgt → Option Nat
@@ -183,7 +213,7 @@ def atkTgtOK (g : Game) (prot : Nat → Option Nat) (n ap : Nat) (t : ATgt) : Bo
   (match t with
     | .pl _ => true
     | .pw i => (permOf g i).any (·.pw)
-    | .battle i => (permOf g i).any (·.siege)) &&
+    | .battle i => (permOf g i).any (·.hasType SB.CT.battle)) &&
   (defOf g prot t).any fun d => d != ap && decide (d < n)
 
 def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
@@ -394,8 +424,8 @@ def joinTgt : Nat × Nat → ATgt
 planeswalker or a battle on the battlefield -/
 def joinTgtOK (g : Game) : ATgt → Bool
   | .pl n => (g.pls[n]?).any (fun p => !p.lost)
-  | .pw n => (permOf g n).any (fun p => p.pw || p.siege)
-  | .battle n => (permOf g n).any (fun p => p.pw || p.siege)
+  | .pw n => (permOf g n).any (fun p => p.pw || p.hasType SB.CT.battle)
+  | .battle n => (permOf g n).any (fun p => p.pw || p.hasType SB.CT.battle)
 
 /-- An attack declaration can only produce battle links for its accepted attackers. -/
 theorem declared_battle_targets (R ctr cpy dest tgt legal X ap as) (s : CC) (link : BattleAttack) :
@@ -414,14 +444,15 @@ theorem protect_rejects_departed (R ctr cpy dest tgt legal X who b pl) (s : CC)
 (506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and
 its attack target is legal (506.3c); otherwise it entered the battlefield but never attacks -/
 def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) : Bool :=
-  onBfId g e.1 && (permOf g e.1).any (fun p => p.ctrl == ap && !p.siege) && joinTgtOK g (joinTgt e.2)
+  onBfId g e.1 && (permOf g e.1).any (fun p => p.ctrl == ap && !p.hasType SB.CT.battle) && joinTgtOK g (joinTgt e.2)
 
 /-- W3b (509.4a, 506.3e): a creature put onto the battlefield blocking attacker a is blocking only if it
 is a creature on the battlefield, a is still attacking, and its controller is a defending player for a
 (the attacked player, the attacked planeswalker's controller, or the attacked battle's protector) -/
 def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
   onBfId s.c.ps.s.g e.1 && s.atk.contains e.2 &&
-    (permOf s.c.ps.s.g e.1).any (fun p => defOf s.c.ps.s.g s.prot (s.dfd e.2) == some p.ctrl)
+    (permOf s.c.ps.s.g e.1).any (fun p => !p.hasType SB.CT.battle &&
+      defOf s.c.ps.s.g s.prot (s.dfd e.2) == some p.ctrl)
 
 /-- W3b (508.7c): a reselected attack target must be an opponent of the attacking creature's
 controller (the active player), a planeswalker an opponent controls or a battle an opponent protects -/

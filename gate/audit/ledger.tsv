@@ -1295,7 +1295,7 @@ rule	class	status	theorem	needs	note	wired
 614.10a	behaviour	proved-island	ReplR6.skip_once_gone		R6: a one-shot skip row is used up by the occurrence it skips (wbRow on the step advance's write-back); the next one waits; was island SkipStep.skipped_nothing	helper
 614.10b	behaviour	proved	ReplClose.then_first	B8	R11: skip row act 14 (rwT), pending row in the marks, RCtx.skThen run first in the next step taken (thenW); several pending: the first (OWN CALL)	loop
 614.11	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 614.11)	loop
-614.11a	behaviour	open		B8	R10 (12-12 honesty pass): an effect draws card by card through replT (ReplR8.with_rows); missing: a theorem that a replaced draw finishes its actions before the next draw of the sequence	
+614.11a	behaviour	partial	ReplTrace.draw_replacement_before_next	B8	The stored-row effect path completes the replacement and its write-back before the next instruction. Card-data draw replacements are still wired through the draw-step path only.	loop
 614.11b	behaviour	open		B8	R10 (12-12 honesty pass): missing: an EffI instruction draw-then-act-on-that-card; none exists, so the rule has no subject in the model	
 614.12	behaviour	proved	EntersLoop.toBf_enters			loop
 614.12a	behaviour	open		B8	R10 (12-12 honesty pass): entry rows (ext 70 acts 7 8 9 12 13) carry no choice; missing: a choice input for an entry replacement made before the move	
@@ -1314,7 +1314,7 @@ rule	class	status	theorem	needs	note	wired
 614.17d	behaviour	open		B8	R10 (12-12 honesty pass): can-t rows (act 11) on entry moves apply first after self-replacements (ReplR7.cant_wins); missing: the entering permanent own can-t-enter effect read as it would exist	
 615.1	behaviour	proved	CovW1c_K19.prevented	B8	W1 open: prevention effects apply as events happen: combat path only (primRD); effect damage has no RCtx (W6) | W1c: prevention applies as the event happens on effect damage too: fully prevented = only the write-back	loop
 615.1a	behaviour	open		B8	R10 (12-12 honesty pass): prevention = rows act 0 or 1 on damage events (Game prevK); missing: a theorem stating this classification on the loop	
-615.2	behaviour	open		B8	R10 (12-12 honesty pass): prevention rows filter on the damage source (pmatch flt r.b s); missing: a loop theorem naming source-based prevention	
+615.2	behaviour	partial	ReplTrace.object_damage_matches_source	B8	The row applicability guard independently checks the damage source for permanent and player damage. Source choice and full coverage for 609.7 remain open.	loop
 615.3	behaviour	proved	ReplRules.shield_game	B8	R5 item 2: shields last until used up (shield_left, once_gone) or their duration (alive/lsLive) | SWEEP: no machine consequence: castC and activation checks never look at what kind of effect a spell or ability creates (no prevention-specific gate), and prevention rows end by their own write-back (Game.repW) or duration; there is no restriction to show absent beyond the gate's definition	loop
 615.4	behaviour	proved	SplitR101b.prevent_not_back	B8	specialisation of NoBackInTime.primRD_prefix	loop
 615.5	behaviour	open		B8	R10 (12-12 honesty pass): missing: prevention with an additional effect reading the amount prevented (the trace has the amount; no row act runs an effect)	

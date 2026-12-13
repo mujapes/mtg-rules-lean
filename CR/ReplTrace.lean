@@ -1,7 +1,7 @@
-import CR.Game
+import CR.ReplGame
 
 namespace CR.ReplGame
-open CR CR.Gm CR.ReplOne
+open CR CR.Gm CR.ReplOne CR.GameValid
 
 /-- The tags recorded by the write-back trace, in the order used. -/
 def traceTags (pick : List (Rep REv) → REv → Nat) (fuel : Nat) (rs : List (Rep REv)) (e : REv) :
@@ -259,5 +259,43 @@ produced by the one replacement step. -/
 theorem replay_game_trace (g : Game) (e : REv) (h : (g.objs.map (·.p.id)).Nodup) :
     replayTrace ((traceG g e).map (·.1)) (rows g) e = some (replG g e) :=
   replay_trace_outcome (pickG g) (rows g).length (rows g) e (rows_tags_nodup g h)
+
+/-- 614.11a: a sequence of draws reads replacement rows afresh from the state
+left by the previous draw, including any replacement action and row write-back. -/
+theorem draw_sequence (pl : Nat) (n : Nat) (g : Game) :
+    (replT (rep (.draw pl) n)).run g =
+      (List.replicate n ()).foldl (fun state _ => (replT (.draw pl)).run state) g := by
+  induction n generalizing g with
+  | zero => rfl
+  | succ n ih =>
+    simp only [rep, replT, EffI.run, List.replicate_succ, List.foldl_cons]
+    exact ih _
+
+/-- If a row replaces the first draw with a different action, the continuation
+sees that action's post-state, not the state before the replacement. -/
+theorem draw_replacement_before_next (pl : Nat) (g : Game) (next : EffI) (outcome : REv)
+    (hr : replG g (.draw pl) = some outcome) (hd : enc outcome ≠ enc (.draw pl)) :
+    (replT (.seq (.draw pl) next)).run g =
+      (replT next).run ((dkG (fun i z => .move i z) (fun _ => .draw pl) outcome).run
+        (wbF (fun _ => some (.draw pl)) g)) := by
+  change (replT next).run ((evT (fun _ => some (.draw pl))
+    (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)).run g) = _
+  rw [evT_run]
+  simp only [hr, hd, ite_false]
+
+/-- 615.2 and 609.7: a row which applies to an object-damage event has to match
+its damage source, separately from its recipient. -/
+theorem object_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
+    (h : (rowRep g tag r).applies (.prim source (.dmg target amount)) = true) :
+    flt r.b source = true := by
+  simp only [rowRep, pmatch, Bool.and_eq_true] at h
+  exact h.1.1.1.2.2.2
+
+/-- The same source filter applies to damage dealt to a player, including combat damage. -/
+theorem player_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
+    (combat : Bool) (h : (rowRep g tag r).applies (.prim source (.dmgPl target amount combat)) = true) :
+    flt r.b source = true := by
+  simp only [rowRep, pmatch, Bool.and_eq_true] at h
+  exact h.1.1.1.2.2.2
 
 end CR.ReplGame

@@ -3,7 +3,7 @@ import CR.GameValidStackP7
 # 306.6, 310.5: planeswalkers and battles can be attacked, on the loop's declaration (R34)
 
 The loop's attack declaration (GameValidStackP7, 508.1b) keeps an attacker only if its target passes
-`atkTgtOK`: a player, a planeswalker (Perm.pw) or a battle (Perm.siege) on the battlefield, whose
+`atkTgtOK`: a player, a planeswalker (Perm.pw) or a battle (Perm.hasType CT.battle) on the battlefield, whose
 defending player (the planeswalker's controller, the battle's protector, 310.9d) is another player at
 the table.
 * 306.6: a planeswalker an opponent controls is a legal attack target (pw_attackable); a permanent
@@ -29,7 +29,16 @@ theorem not_pw (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (h : (permO
 theorem battle_attackable (g : Game) (prot : Nat → Option Nat) (n ap i d : Nat) (p : SB.Perm)
     (hp : permOf g i = some p) (hs : p.siege = true) (hd : prot i = some d) (hok : protOK g i d = true) (hc : d ≠ ap) (hn : d < n) :   -- W1c: hok, the protector can still be its protector (704.5y)
     atkTgtOK g prot n ap (.battle i) = true := by
-  simp [atkTgtOK, defOf, protNow, hp, hs, hd, hok, hc, hn]
+  simp [atkTgtOK, defOf, protNow, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hs, hd, hok, hc, hn]
+
+/-- 310.5 and 310.9a: the attack-target check also accepts a battle with no
+battle subtype when its controller is the appropriate defending player. -/
+theorem non_siege_attackable (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (p : SB.Perm)
+    (hp : permOf g i = some p) (hb : p.battleNS = true) (hs : p.siege = false)
+    (hd : prot i = some p.ctrl) (hl : liveP g p.ctrl = true) (hc : p.ctrl ≠ ap) (hn : p.ctrl < n) :
+    atkTgtOK g prot n ap (.battle i) = true := by
+  have hprot : protOK g i p.ctrl = true := by simp [protOK, hp, hs, hb, hl]
+  simp [atkTgtOK, defOf, protNow, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hb, hd, hprot, hc, hn]
 
 /-- THEOREM (310.9d, 508.1b): a battle the attacking player protects can't be attacked by them -/
 theorem own_battle (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (hd : protNow g prot i = some ap) :   -- W1c: the protector as of now (704.5x/y)

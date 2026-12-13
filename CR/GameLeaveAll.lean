@@ -217,7 +217,20 @@ theorem ctlW_ok (s : WG) (h : WOK s) : WOK (ctlW s) := by
 
 def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
 
-def purgeFC (R : Rules) (s : FC) : FC := { s with cc := prune { s.cc with c := settleC R (pcs s) } }
+def purgeFC (R : Rules) (s : FC) : FC :=
+  let cc := prune { s.cc with c := settleC R (pcs s) }
+  { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
+
+/-- 704.5y: after leaving and control changes have settled, an invalid designation on
+an unattacked battle is replaced by its controller's choice in the combat state. -/
+theorem purgeFC_repairs_protector (R : Rules) (s : FC) (battle old : Nat) (p : SB.Perm)
+    (hp : s.cc.prot battle = some old)
+    (ho : permOf (purgeFC R s).cc.c.ps.s.g battle = some p)
+    (hb : p.hasType SB.CT.battle = true)
+    (ha : (attackedBattleIds (purgeFC R s).cc.c.ps.s.g (purgeFC R s).cc.c.ps.s.g.atkB).contains battle = false)
+    (hbad : protOK (purgeFC R s).cc.c.ps.s.g battle old = false) :
+    (purgeFC R s).cc.prot battle = protPick (purgeFC R s).cc.c.ps.s.g battle :=
+  repair_invalid_unattacked _ _ _ _ _ ho hb ha hp hbad
 
 /-- 310.11/310.12a: some Siege on the battlefield has no protector yet: its controller must choose
 one (as it enters) before anything else happens -/
@@ -247,6 +260,14 @@ def annFC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
   if s.cc.c.ps.stepDone then s
   else { s with cc := annLoop (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active annFuel s.cc }
+
+/-- Putting waiting abilities on the stack preserves a designation made during settling. -/
+theorem annFC_protector (R ctr cpy dest tgt legal X) (s : FC) :
+    (annFC R ctr cpy dest tgt legal X s).cc.prot = s.cc.prot := by
+  unfold annFC
+  split
+  · rfl
+  · exact annLoop_ind _ _ _ _ _ _ _ _ (fun cc => cc.prot = s.cc.prot) (fun cc h => h) _ _ rfl
 
 /-- an announce round keeps FCOK, priority bookkeeping and leaves a settled game -/
 theorem annFC_all (R ctr cpy dest tgt legal X) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
@@ -286,6 +307,14 @@ def lstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
   else if waitF s && !(i.freeIn s.cc.c.ps.s.g) then annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (dropFC R ctr cpy dest tgt legal X s)))
   -- R35: the day/night check and its transforms come before the purge's window (settleC: layers, SBAs, triggers)
   else annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)))
+
+/-- A normal accepted input leaves the repaired designation in the next game state,
+after the final announcement rounds. -/
+theorem lstep_protector (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (h : (gameOver R.table.n s || (needProt s && !i.isProt)) = false) (hf : waitF s = false) :
+    (lstep R ctr cpy dest tgt legal X a s i).cc.prot =
+      (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.prot := by
+  simp only [lstep, h, Bool.false_eq_true, ite_false, hf, Bool.false_and, annFC_protector]
 
 def lrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=

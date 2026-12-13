@@ -96,11 +96,11 @@ theorem not_battle_keeps (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd 
   | none => rfl
   | some q => obtain ⟨h1, h2⟩ := hnb q hq; simp [h1, h2]
 
-/-- SCHEMA (508.1b, 310.9e/310.9d): a battle can be attacked exactly when it is a Siege whose protector
+/-- SCHEMA (508.1b, 310.9e/310.9d): a battle can be attacked exactly when its protector
 (as of now) is a seated player other than the attacking player -/
 theorem attack_battle_iff (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) :
     atkTgtOK g prot n ap (.battle i) = true ↔
-      (permOf g i).any (·.siege) = true ∧ ∃ d, protNow g prot i = some d ∧ d ≠ ap ∧ d < n := by
+      (permOf g i).any (·.hasType SB.CT.battle) = true ∧ ∃ d, protNow g prot i = some d ∧ d ≠ ap ∧ d < n := by
   simp only [atkTgtOK, defOf, Bool.and_eq_true, Option.any_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq]
 
 end CR.CovW1c_K16
@@ -121,5 +121,28 @@ theorem attacked_siege_waits (V : SB.G) (o : SB.Perm) (ha : V.atkB.contains o.id
     (o.siege && !SB.hasOpp V o.ctrl && !V.atkB.contains o.id) = false := by
   have ha2 : o.id ∈ V.atkB := by simpa using ha
   simp [ha2]
+
+/-- 310.9a/704.5x: the live controller is the unique appropriate protector
+of an unattacked battle with no battle subtype. -/
+theorem repair_untyped_battle (g : Game) (prot : Nat → Option Nat) (b : Nat) (p : SB.Perm)
+    (ho : permOf g b = some p) (hs : p.siege = false) (hb : p.battleNS = true)
+    (hl : liveP g p.ctrl = true) (hn : p.ctrl < g.pls.length)
+    (ha : (attackedBattleIds g g.atkB).contains b = false) :
+    repairProtector g prot b = some p.ctrl := by
+  have htype : p.hasType SB.CT.battle = true := by
+    simp [SB.Perm.hasType, SB.CT.battle, SB.CT.creature, SB.CT.planeswalker, hs, hb]
+  have hc : protOK g b p.ctrl = true := by simp [protOK, ho, hs, hb, hl]
+  have hsome := protNow_exists g prot b p.ctrl hn hc ha
+  have hnot : b ∉ attackedBattleIds g g.atkB := by simpa using ha
+  rw [show repairProtector g prot b = protNow g prot b by simp [repairProtector, ho, htype, hs, hnot]]
+  cases he : protNow g prot b with
+  | none => simp [he] at hsome
+  | some player =>
+    have hok := protNow_ok g prot b player he
+    have hctrl : p.ctrl = player := by
+      simp only [protOK, ho, Option.all_some, hs, Bool.false_eq_true, ite_false, hb, ite_true, Bool.and_eq_true,
+        beq_iff_eq] at hok
+      exact hok.2
+    rw [hctrl]
 
 end CR.CovW1c_K16
