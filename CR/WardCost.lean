@@ -38,10 +38,16 @@ theorem wpay_cons (pl src : Nat) (p : WPart) (ps : List WPart) (g : Game) (m : M
     wpay pl src (p :: ps) g m ids = wpay pl src ps (e.run g) m' r := by simp [wpay, h]
 
 /-- 119.4: N life can't be paid with less than N life -/
-theorem life_short (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : lifeAt g pl < n) :
+theorem life_short (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (hn : n ≠ 0) (h : lifeAt g pl < n) :
     wpstep pl g m ids (.life n) = none := by
   have hshort : ¬ (n : Int) ≤ lifeAt g pl := by omega
-  simp [wpstep, hshort]
+  simp [wpstep, hn, hshort]
+
+/-- 119.4: a zero-life ward part succeeds without a life event. -/
+theorem life_zero (pl : Nat) (g : Game) (m : Mana) (ids : List Nat)
+    (ps : List WPart) (src : Nat) :
+    wpay pl src (.life 0 :: ps) g m ids = wpay pl src ps g m ids := by
+  simp [wpay, WPart.at, wpstep, EffI.run, runPrims, prim]
 
 /-- 601.2g/h: mana the pool doesn't cover can't be paid -/
 theorem mana_short (pl : Nat) (k : Cost) (g : Game) (m : Mana) (ids : List Nat) (h : pay m k = none) :
@@ -218,9 +224,10 @@ theorem paid_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat
   simp only [WPart.at]; simp [wpstep, h, resolveWardPart_original _ _ _ _ hc]
 
 theorem short_lifeX (pl src : Nat) (e : KX) (g : Game) (m : Mana) (ids : List Nat)
+    (hn : e.eval g src pl ≠ 0)
     (h : lifeAt g pl < ((e.eval g src pl : Nat) : Int)) :
     wpstep pl g m ids ((WPart.lifeX e).at g src pl) = none := by
-  simp only [WPart.at]; exact life_short pl _ g m ids h
+  simp only [WPart.at]; exact life_short pl _ g m ids hn h
 
 /-- THEOREM (702.1b): the cost is read in the payment state: two states that agree on the
 value of X give the same result for an X part, whatever happened between trigger and payment

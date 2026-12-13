@@ -10,7 +10,7 @@ def loses (p : Pl) : Bool := !p.lost && (decide (p.life ≤ 0) || p.drewEmpty ||
 
 /-- 310.11/310.12a: player c has an opponent still in the game (a legal protector for c's Siege) -/
 def hasOpp (g : G) (c : Nat) : Bool :=
-  (List.range g.pls.length).any fun i => i != c && (g.pls[i]?).any fun p => !p.lost
+  (List.range g.pls.length).any fun i => g.team c != g.team i && (g.pls[i]?).any fun p => !p.lost
 
 def dies (g : G) (o : Perm) : Bool :=
   (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr && !g.nodest o.id))) ||   -- 704.5f/g/h creatures only
@@ -23,7 +23,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
   (o.pw && o.loyalty == 0) ||                                             -- 704.5i
   (o.defense == 0 && (o.battleNS || (o.siege && !o.chapterPending))) ||        -- 704.5v Siege (pending trigger source stays); 122.1g non-Siege battle: unconditional
-  (o.siege && !hasOpp g o.ctrl && !g.atkB.contains o.id) ||                                         -- 310.11/704.5w: no legal protector exists
+  (o.siege && !hasOpp g o.ctrl && !g.atkB.contains o.id) ||                                         -- 310.11/704.5x: no legal protector exists
   (o.aura && (match o.attached with                                       -- 704.5m, 303.4c/d
     | none => (match o.attachedPl with
         | none => true
@@ -61,7 +61,7 @@ def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any (
 def step (g : G) : G :=
   if applies g then
     { pls := g.pls.map fun p => if loses p then { p with lost := true } else p,
-      bf := (g.bf.filter fun o => !dies g o).map (fixP g) }
+      bf := (g.bf.filter fun o => !dies g o).map (fixP g), team := g.team }
   else g
 
 def w (o : Perm) : Nat := 1 + o.plus + o.minus + o.capped + (if o.attached.isSome then 1 else 0)

@@ -66,13 +66,13 @@ theorem pay_life_team (g : Game) (pl n : Nat) (hs : shared g = true) (hn : 0 < n
 /-- THEOREM (119.4b in Two-Headed Giant, 810.9b): paying 0 life is always possible -/
 theorem pay_zero_team (g : Game) (pl : Nat) : canPay g pl (.life 0) = true := by simp [canPay]
 
-/-- THEOREM (810.9a, ward costs): a "pay N life" ward cost is refused when the team total is below N,
-and accepted (as a loss of N life by the payer) when it is not -/
+/-- THEOREM (810.9a, ward costs): a "pay N life" positive ward life cost is refused when the team total is below N,
+and zero life can always be paid -/
 theorem ward_life_team (g : Game) (pl n : Nat) (m : Mana) (ids : List Nat) (hs : shared g = true)
     (hc : ReplGame.traceG g (.prim 0 (.life pl (-(n : Int)))) = []) :
     wpstep pl g m ids (.life n) =
-      if (n : Int) ≤ teamLife g pl then some (.prims 0 [.life pl (-(n : Int))], m, ids) else none := by
-  simp [wpstep, lifeAt, lifeV, hs, resolveWardPart_original _ _ _ _ hc]
+      if n = 0 ∨ (n : Int) ≤ teamLife g pl then some (.prims 0 [.life pl (-(n : Int))], m, ids) else none := by
+  by_cases hn : n = 0 <;> simp [wpstep, hn, lifeAt, lifeV, hs, resolveWardPart_original _ _ _ _ hc]
 
 /-- THEOREM (810.9a, amounts): "X = [a player's] life total" counts the team's life total -/
 theorem kx_life_team (g : Game) (src pl : Nat) (p : KPl) (hs : shared g = true) :

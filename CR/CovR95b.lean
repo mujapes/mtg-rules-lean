@@ -38,7 +38,12 @@ theorem pay_life_subtracts (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (n 
     (ht : ReplGame.traceG g (.prim 0 (.life pl (-(n : Int)))) = [])
     (h : wpstep pl g m ids (.life n) = some (e, m', r)) :
     lifeAt (e.run g) pl = lifeAt g pl - n ∧ m' = m := by
-  simp only [wpstep] at h
+  by_cases hn : n = 0
+  · subst n
+    simp [wpstep] at h
+    obtain ⟨rfl, rfl, rfl⟩ := h
+    simp [EffI.run, runPrims, prim]
+  simp only [wpstep, if_neg hn] at h
   split at h
   · simp only [resolveWardPart_original _ _ _ _ ht, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h

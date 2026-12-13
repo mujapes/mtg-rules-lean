@@ -146,3 +146,48 @@ theorem repair_untyped_battle (g : Game) (prot : Nat → Option Nat) (b : Nat) (
     rw [hctrl]
 
 end CR.CovW1c_K16
+
+namespace CR.CovW1c_K16
+open CR CR.Gm CR.GameValidStack
+
+private theorem tvl_live (g : Game) (k i : Nat) (ps : List SB.Pl) :
+    ((tvl g k ps)[i]?).any (!·.lost) = (ps[i]?).any (!·.lost) := by
+  induction ps generalizing k i with
+  | nil => simp [tvl]
+  | cons p ps ih =>
+    cases i with
+    | zero => simp [tvl, tv]
+    | succ i => simpa only [tvl, List.getElem?_cons_succ] using ih (k + 1) i
+
+private theorem evl_live (g : Game) (k i : Nat) (ps : List SB.Pl) :
+    ((evl g k ps)[i]?).any (!·.lost) = (ps[i]?).any (!·.lost) := by
+  induction ps generalizing k i with
+  | nil => simp [evl]
+  | cons p ps ih =>
+    cases i with
+    | zero => simp [evl, ev]
+    | succ i => simpa only [evl, List.getElem?_cons_succ] using ih (k + 1) i
+
+/-- 310.11, 310.12a and 704.5x: the SBA check and the protector selector
+agree on whether a live Siege protector exists. -/
+theorem siege_has_protector (g : Game) (b : Nat) (p : SB.Perm)
+    (hp : permOf g b = some p) (hs : p.siege = true) :
+    SB.hasOpp (bfView g) p.ctrl = (List.range g.pls.length).any (protOK g b) := by
+  have empLength (k : Nat) (ps : List SB.Pl) : (evl g k ps).length = ps.length := by
+    induction ps generalizing k with
+    | nil => rfl
+    | cons p ps ih => simp [evl, ih]
+  have len : (plView g).length = g.pls.length := by
+    unfold plView
+    split <;> (try split) <;> simp [tvl_length, empLength]
+  have live (i : Nat) : ((plView g)[i]?).any (!·.lost) = liveP g i := by
+    unfold plView liveP
+    split <;> (try split) <;> simp [tvl_live, evl_live]
+  change ((List.range (plView g).length).any
+    (fun i => opposingTeam g p.ctrl i && ((plView g)[i]?).any (!·.lost))) = _
+  simp only [len, live]
+  congr 1
+  funext i
+  simp [protOK, hp, hs, Bool.and_comm]
+
+end CR.CovW1c_K16

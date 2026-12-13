@@ -32,7 +32,11 @@ theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]
   · show g'.ctleffs = c.ps.s.g.ctleffs
     exact hc.pres (fun g => g.ctleffs = c.ps.s.g.ctleffs) (fun e g he hg => by
-      rw [run_ctl_eq e g (by rcases he with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> exact id)]; exact hg) rfl
+      have hp : ¬ HasCtl e := by
+        induction he with
+        | seq _ _ ha hb => exact fun h => h.elim ha hb
+        | _ => exact id
+      exact (run_ctl_eq e g hp).trans hg) rfl
 
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by

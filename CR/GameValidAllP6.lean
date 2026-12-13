@@ -114,12 +114,12 @@ theorem pl_damage_where (atk : List Nat) (blk : List (Nat × Nat)) (dfd : Nat �
   simp only [combatLegal, Bool.and_eq_true, beq_iff_eq] at h; exact h.2
 
 
-/-- THEOREM (310.12a): a battle's protector, once chosen, is a seated player other than its
+/-- THEOREM (310.12a): a battle's protector, once chosen, is a seated opponent of its
 controller, named by that controller (310.9a: who = the controller),
-controller, the battle is a Siege on the battlefield, and the choice is made only once -/
+the battle is a Siege on the battlefield, and the choice is made only once -/
 theorem protect_ok (R ctr cpy dest tgt legal X who b pl) (s : CC) (hn : s.prot b = none)
     (hs : (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).prot b = some pl) :
-    (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) = true ∧ pl < R.table.n := by
+    (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && opposingTeam s.c.ps.s.g p.ctrl pl) = true ∧ pl < R.table.n := by
   simp only [CMove.apply0] at hs
   split at hs
   · rename_i h; simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact ⟨h.1.1.1, h.1.1.2⟩

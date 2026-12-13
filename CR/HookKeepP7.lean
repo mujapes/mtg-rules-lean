@@ -97,7 +97,9 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
     · split
       · exact HK.refl _
       · split
-        · exact (fdIn_hk _ _ _ _ _ _ _ _ _ _ _).trans (hg _ _ _ _ (fun y => hL s y))
+        · split
+          · exact (fdIn_hk _ _ _ _ _ _ _ _ _ _ _).trans (hg _ _ _ _ (fun y => hL s y))
+          · exact HK.refl _
         · exact HK.refl _
     · exact hcm _ _ _
     · split

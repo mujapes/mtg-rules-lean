@@ -165,7 +165,7 @@ theorem battle_damage_defense (n : Nat) (p : SB.Perm) (hs : p.siege = true) (hp 
 /-! ## 310.9-310.12 battles
 
 * 310.9a/310.12a the protector is chosen by a loop input (FIn.protect), accepted only for a Siege
-  on the battlefield, naming a seated player other than its controller (protect_ok)
+  on the battlefield, naming a seated opponent of its controller (protect_ok)
 * 310.9f one protector at a time: once set it is never replaced by FIn.protect (protect_once)
 * 310.9b the protector never attacks it: an attack on a battle is accepted only when its
   protector is a defending player other than the attacking player (battle_protector_not_attacker)

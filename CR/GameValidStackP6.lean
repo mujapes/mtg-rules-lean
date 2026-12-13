@@ -194,6 +194,7 @@ def sacOK (g : Game) (pl q i : Nat) : Bool := g.objs.any fun o => o.p.id == i &&
 def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option (EffI × Mana × List Nat)
   | .mana k => (pay m k).map fun m' => (.prims 0 [], m', ids)
   | .life n =>
+    if n = 0 then some (.prims 0 [.life pl (-(n : Int))], m, ids) else
     if (n : Int) ≤ lifeAt g pl then
       (resolveWardPart g (.prim 0 (.life pl (-(n : Int)))) (.prims 0 [.life pl (-(n : Int))]) (lifePart pl (-(n : Int)))).map
         (fun e => (e, m, ids))
@@ -252,11 +253,14 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
   | life n =>
     simp only [wpstep] at h
     split at h
-    · apply fromResolved _ _ _ (.life _) _ _ h
-      intro out
-      unfold lifePart
-      split <;> exact .life _
-    · cases h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      exact h.1 ▸ .life _
+    · split at h
+      · apply fromResolved _ _ _ (.life _) _ _ h
+        intro out
+        unfold lifePart
+        split <;> exact .life _
+      · cases h
   | discard =>
     cases ids with
     | nil => cases h

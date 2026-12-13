@@ -156,7 +156,7 @@ theorem protector_first (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   simp [lstep, hn, hi]
 
 
-/-- THEOREM (310.11/704.5w): a Siege whose controller has no opponent left in the game has no
+/-- THEOREM (310.11/704.5x): a Siege whose controller has no opponent left in the game has no
 legal protector and is put into its owner's graveyard by the next SBA check -/
 theorem battle_no_protector_dies (V : SB.G) (o : SB.Perm) (hs : o.siege = true)
     (hn : SB.hasOpp V o.ctrl = false) (ha : V.atkB.contains o.id = false) : SB.dies V o = true := by   -- R12: and it is not being attacked (310.11)
@@ -168,7 +168,7 @@ choice by anyone else changes nothing -/
 theorem protector_chooser (R ctr cpy dest tgt legal X who b pl) (s : CC)
     (hw : (permOf s.c.ps.s.g b).any (fun p => p.ctrl == who) = false) :
     CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s = s := by
-  have : (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && p.ctrl != pl) = false := by
+  have : (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && opposingTeam s.c.ps.s.g p.ctrl pl) = false := by
     cases h : permOf s.c.ps.s.g b with
     | none => rfl
     | some p => rw [h] at hw; simp at hw; simp [hw]
