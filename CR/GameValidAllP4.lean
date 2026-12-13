@@ -696,6 +696,16 @@ def recAct (s r : FC) : Move → List (Nat × Nat)
   | .act _ src k _ => if s.cc.c.ps.s.stack.length < r.cc.c.ps.s.stack.length then (src, k) :: s.acts else s.acts
   | _ => s.acts
 
+/-- 508.1: evaluate the whole declaration before changing combat.
+Creatures already attacking entered combat separately and cannot be declared again. -/
+def attackProposalOK (n : Nat) (s : FC) (as : List (Nat × ATgt)) : Bool :=
+  let g := s.cc.c.ps.s.g
+  let ap := s.pos.active
+  let canAttack := eligible g ap
+  !s.cc.attacksDeclared && decide ((as.map (·.1)).Nodup) &&
+    as.all (fun x => canAttack.contains x.1 && !s.cc.atk.contains x.1 &&
+      atkTgtOK g s.cc.prot n ap x.2)
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -719,7 +729,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv then s else                                                -- 602.5b
       let s1 := preAct s (actTg (tgtC s tgt) tg) mv
       let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
-    | .attack as => if s.pos.step = .attackers then cm (.attackAt ap as) else s      -- 508.1
+    | .attack as => if s.pos.step = .attackers ∧ attackProposalOK R.table.n s as = true then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
     | .land i =>                                                                      -- 305.1

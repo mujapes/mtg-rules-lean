@@ -80,6 +80,18 @@ theorem attack_targets_legal (R ctr cpy dest tgt legal X ap as) (s : CC) (a : Na
     simp only [Option.map_some, Option.getD_some]
     exact (List.mem_filter.mp hy).2
 
+/-- 102.3 and 508.1b: every accepted attack declaration has a live
+defending opponent, including when a permanent is the announced target. -/
+theorem attack_declared_defender (R ctr cpy dest tgt legal X ap as) (s : CC) (a : Nat)
+    (ha : a ∈ (CMove.apply0 R ctr cpy dest tgt legal X (.attackAt ap as) s).atk) :
+    ∃ d, defOf s.c.ps.s.g s.prot
+        ((CMove.apply0 R ctr cpy dest tgt legal X (.attackAt ap as) s).dfd a) = some d ∧
+      opposingTeam s.c.ps.s.g ap d = true ∧ liveP s.c.ps.s.g d = true ∧ d < R.table.n := by
+  have h := attack_targets_legal R ctr cpy dest tgt legal X ap as s a ha
+  simp only [atkTgtOK, Bool.and_eq_true, Option.any_eq_true, decide_eq_true_eq] at h
+  obtain ⟨_, d, hd, ⟨hop, hlive⟩, hseat⟩ := h
+  exact ⟨d, hd, hop, hlive, hseat⟩
+
 /-- THEOREM (509.1a, 802.4): every block was made by an untapped creature of the player
 defending against that attacker: the attacked player, the attacked planeswalker's controller
 or the attacked battle's protector (or, if that planeswalker/battle is gone, 506.4c, the

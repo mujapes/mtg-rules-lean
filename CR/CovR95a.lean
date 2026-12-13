@@ -107,10 +107,33 @@ made by the active player: there the input is the active player's declaration mo
 other step that gives priority it does nothing -/
 theorem attack_tba (R ctr cpy dest tgt legal X a) (s : FC) (as : List (Nat × ATgt))
     (hd : s.cc.c.ps.stepDone = false) :
-    (s.pos.step = .attackers → fcstep R ctr cpy dest tgt legal X a s (.attack as) =
+    (s.pos.step = .attackers → attackProposalOK R.table.n s as = true → fcstep R ctr cpy dest tgt legal X a s (.attack as) =
       { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active (.attackAt s.pos.active as) s.cc }) ∧
     (s.pos.step ≠ .attackers → fcstep R ctr cpy dest tgt legal X a s (.attack as) = s) := by
-  constructor <;> intro h <;> simp [fcstep, hd, h]
+  constructor
+  · intro h hok; simp [fcstep, hd, h, hok]
+  · intro h; simp [fcstep, hd, h]
+
+/-- 508.1: one illegal proposed target invalidates the declaration as a whole. -/
+theorem attack_illegal_target_rollback (R ctr cpy dest tgt legal X a) (s : FC)
+    (as : List (Nat × ATgt)) (x : Nat × ATgt) (hx : x ∈ as)
+    (hd : s.cc.c.ps.stepDone = false)
+    (ht : atkTgtOK s.cc.c.ps.s.g s.cc.prot R.table.n s.pos.active x.2 = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.attack as) = s := by
+  have h : attackProposalOK R.table.n s as = false := by
+    cases hOK : attackProposalOK R.table.n s as
+    · rfl
+    · simp only [attackProposalOK, Bool.and_eq_true, List.all_eq_true] at hOK
+      have hxOK := hOK.2 x hx
+      simp [ht] at hxOK
+  simp [fcstep, hd, h]
+
+/-- 508.1: a second declaration in this combat leaves the state unchanged. -/
+theorem attack_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
+    (as : List (Nat × ATgt)) (hd : s.cc.c.ps.stepDone = false)
+    (h : s.cc.attacksDeclared = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.attack as) = s := by
+  simp [fcstep, hd, attackProposalOK, h]
 
 /-- THEOREM (703.4j): declaring blockers is the turn-based action of the declare blockers step,
 made by the defending player; in any other step the input does nothing -/

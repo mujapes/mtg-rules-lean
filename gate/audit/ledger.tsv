@@ -934,9 +934,9 @@ rule	class	status	theorem	needs	note	wired
 506.8g	behaviour	proved	CovW2b_K03.ability_windows	S506-CombatPhase	W2 (2026-12-11)	loop
 507.1	behaviour	open	TurnTBA.atStart	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	
 507.2	behaviour	proved-island	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)	helper
-508.1	behaviour	proved-island	DeclGate.repeat_attack_refused			island
+508.1	behaviour	partial	CovR95a.attack_illegal_target_rollback	Full declaration restrictions and requirements in the canonical loop	The canonical input rejects the entire declaration for a bad target, ineligible attacker, duplicate, or an already completed declaration. See CovR95a.attack_repeat_rollback.	loop
 508.1a	behaviour	proved	DeclM.attacker_can_attack		R112: restated on the machine (DeclM.attacker_can_attack)	loop
-508.1b	behaviour	partial	CovW1c_K16.attack_battle_iff	Full shared-team declaration and defending-player selection	The runtime target check requires a live opponent in a valid seat. It rejects teammates for player, planeswalker, and battle targets. See AttackTargets.teammate_target and AttackTargets.departed_defender. Variant and declaration-wide legality remain separate.	loop
+508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender	Full shared-team declaration and defending-player selection	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration.	loop
 508.1c	behaviour	proved-island	ConsistGame2.restriction_beats_requirement_atk			island
 508.1d	behaviour	proved-island	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong	island
 508.1e	behaviour	proved	CovR94.band_announce			loop
