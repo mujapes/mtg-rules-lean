@@ -430,8 +430,14 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       · exact he.2
   | .bind e k, g, he, h => EffI.run_seats (k g.fresh) _ (he.2 _) (EffI.run_seats e g he.1 h)
   | .seq a b, g, he, h => EffI.run_seats b _ he.2 (EffI.run_seats a g he.1 h)
-  | .bottom pl q, g, _, h => fun o ho => h o ((botObjs_mem g pl q o).mp ho)
-  | .arrange pl q tp k, g, _, h => fun o ho => h o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho)
+  | .bottom pl q, g, _, h => by
+      intro o mem
+      obtain ⟨old, present, _, _, owner, ctl, _⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
+      simpa only [owner, ctl] using h old present
+  | .arrange pl q tp k, g, _, h => by
+      intro o mem
+      obtain ⟨old, present, _, _, owner, ctl, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      simpa only [owner, ctl] using h old present
   | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
   | .look r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h
   | .lookToken r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h

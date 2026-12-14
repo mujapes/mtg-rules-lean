@@ -1455,7 +1455,7 @@ rule	class	status	theorem	needs	note
 701.20a	behaviour	partial	CovR93.withVisibility_run; CovR93.endVisibility_preserves_other	BA/701.20-Reveal	Scoped reveals and looks remain visible while the relevant resolving instructions run and then expire. Earlier and independently appended records survive. Announcements and reveal-trigger stack lifetimes still need their own visibility records.
 701.20b	behaviour	proved	CovR93.reveal_stays		
 701.20c	behaviour	proved	CovR93.reveal_again		
-701.20d	behaviour	open	Game.Game	Game structure only; need reorder makes revealed cards new objects	Game structure only; need reorder makes revealed cards new objects | W1 open: reordered revealed cards stop being revealed: arrange keeps ids so Game.rvl entries survive reordering (would need rvl cleanup in arrange) (W6)
+701.20d	behaviour	proved-guarded	GameValid.reorderPublicHead; GameValid.commitReorder_valid	S701-Shuffle	Gameplay shuffle and arrangement renew selected publicly revealed library card identities and preserve Game validity without emitting zone events. Private looks preserve identity. Rule 401.6 separately tracks interrupted top-card exposure.
 701.20e	behaviour	proved	CovR93.look_shows		
 701.21	heading	restated	GameValidP3.WPart		cited only on a definition, no behaviour theorem
 701.21a	behaviour	proved	CastSacCost.xsCast_go		

@@ -20,10 +20,17 @@ open CR CR.Gm CR.GameValid CR.ActEv CR.CovW1_K25 CR.CovW1c_K25
 theorem scry_event_last (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) (hn : n ≠ 0) :
     ∃ g2 : Game, lib ((scryE pl n bot key).run g) pl = lib g2 pl ∧
       ((scryE pl n bot key).run g).evs = g2.evs ++ [.ext evTag [10, (pl : Int), (n : Int)]] := by
-  obtain ⟨ids, g1, _, hr, _⟩ := scry_shape pl n bot key g
-  refine ⟨(EffI.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key).run g1, ?_, ?_⟩
-  · rw [hr]; show ((ActEv.actEv 10 pl n).run _).objs.filter _ = _; rw [(actEv_objs 10 pl n _).1]; rfl
-  · rw [hr]; exact actEv_last 10 pl n _ hn
+  let instruction := fun ids : List Nat =>
+    EffI.seq (.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key)
+      (.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key)
+  obtain ⟨ids, moved⟩ := freeze_run pl instruction g n []
+  refine ⟨(instruction ids).run g, ?_, ?_⟩
+  · change lib ((ActEv.actEv 10 pl n).run ((freeze pl n [] instruction).run g)) pl = _
+    rw [moved]
+    exact congrArg (fun objs => objs.filter (isZ .library pl)) (actEv_objs 10 pl n _).1
+  · change ((ActEv.actEv 10 pl n).run ((freeze pl n [] instruction).run g)).evs = _
+    rw [moved]
+    exact actEv_last 10 pl n _ hn
 
 /-- THEOREM (701.25d): a surveil of n > 0 logs the surveil event last, after the moves and the
 arrangement, whatever was possible -/
@@ -37,12 +44,8 @@ theorem surveil_zero (pl : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat)
     (surveilE pl 0 gy key).run g = g := by
   rw [surveil_run, actEv_run, if_pos rfl]
   show (EffI.arrange pl (fun _ o => ([] : List Nat).contains o.p.id && !gy o.p.id) true key).run g = g
-  show { g with objs := arrObjs g pl _ true (key g) } = g
-  have e1 : g.objs.filter (fun o => isZ .library pl o && (([] : List Nat).contains o.p.id && !gy o.p.id)) = [] :=
-    List.filter_eq_nil_iff.mpr (fun o _ => by simp)
-  have e2 : g.objs.filter (fun o => !(isZ .library pl o && (([] : List Nat).contains o.p.id && !gy o.p.id))) = g.objs :=
-    List.filter_eq_self.mpr (fun o _ => by simp)
-  unfold arrObjs arrSel; rw [e1, e2]; simp
+  apply arrange_none
+  simp
 
 /-- THEOREM (701.44b): a permanent "explores" after the whole process: the explore event (explorer e)
 is the last event, whatever the revealed card was or whether anything was possible -/
@@ -55,7 +58,7 @@ theorem explore_event_last (e : Nat) (gy : Bool) (g : Game) :
 card (the event does not depend on the library's contents) -/
 theorem shuffle_event (pl : Nat) (g : Game) :
     ((KwSearchLoop.shuffleE pl).run g).evs = ((EffI.bottom pl (fun _ => true)).run g).evs ++ [.ext evTag [13, (pl : Int), 1]] ∧
-    ((KwSearchLoop.shuffleE pl).run g).objs = botObjs g pl (fun _ => true) :=
+    ((KwSearchLoop.shuffleE pl).run g).objs = ((EffI.bottom pl (fun _ => true)).run g).objs :=
   ⟨actEv_last 13 pl 1 _ (by decide), (actEv_objs 13 pl 1 _).1⟩
 
 /-- THEOREM (701.68d, 701.68a): blighting N > 0 puts the counters, then logs the blight event,

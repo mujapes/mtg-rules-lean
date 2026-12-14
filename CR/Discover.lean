@@ -192,15 +192,19 @@ theorem cast_ok (pl k N : Nat) (smv : Game → Nat → Nat) (h : Nat) (g : Game)
   rw [pick_kept g pl k 1 2 false _ (by omega) (.inr (by simp [hp, hb]))]; exact hp
 
 /-- THEOREM (401.4, 701.57a): putting cards on the bottom only reorders: the same objects -/
-theorem bottom_same (pl : Nat) (q : GO → Bool) (g : Game) :
-    ((EffI.bottom pl q).run g).objs.Perm g.objs := botObjs_perm g pl q
+theorem bottom_same (pl : Nat) (q : GO → Bool) (g : Game) (hidden : NoPublicLibrary g) :
+    ((EffI.bottom pl q).run g).objs.Perm g.objs := by
+  change (commitReorder g _ _).objs.Perm g.objs
+  rw [commitReorder_private _ _ _ (botObjs_perm _ _ _) hidden]
+  exact botObjs_perm g pl _
 
 /-- THEOREM (401.4): the cards put on the bottom end up last (below every other card), in the
 random order Game.rnd -/
-theorem bottom_last (pl : Nat) (q : GO → Bool) (g : Game) :
+theorem bottom_last (pl : Nat) (q : GO → Bool) (g : Game) (hidden : NoPublicLibrary g) :
     ∃ rest, ((EffI.bottom pl q).run g).objs = rest ++
-      (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id)) :=
-  ⟨_, rfl⟩
+      (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id)) := by
+  rw [bottom_private g pl q hidden]
+  exact ⟨_, rfl⟩
 
 /-- whole game: discover is an EffI -/
 theorem discover_valid (pl k kb N : Nat) (isLand : Nat → Bool) (mv : Nat → Nat) (smv : Game → Nat → Nat) (fuel : Nat) (g : Game) (h : Valid12 g) :

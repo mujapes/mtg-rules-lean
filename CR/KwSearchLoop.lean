@@ -138,7 +138,12 @@ theorem search_fail (pl k : Nat) (q : GO → Bool) (z : Zone) (g : Game) (hp : p
 
 /-- THEOREM (701.24a): the shuffle reorders pl's library and nothing else: the objects are a
 permutation of the old ones -/
-theorem shuffle_perm (pl : Nat) (g : Game) : ((shuffleE pl).run g).objs.Perm g.objs := botObjs_perm g pl _
+theorem shuffle_perm (pl : Nat) (g : Game) (hidden : NoPublicLibrary g) :
+    ((shuffleE pl).run g).objs.Perm g.objs := by
+  change ((ActEv.actEv 13 pl 1).run ((EffI.bottom pl (fun _ => true)).run g)).objs.Perm g.objs
+  rw [(ActEv.actEv_objs 13 pl 1 _).1]
+  rw [bottom_private g pl _ hidden]
+  exact botObjs_perm g pl _
 
 /-- 702.53a: transmute = the search to the hand, then the shuffle -/
 theorem tm_run (mv : Nat → Nat) (pl k n : Nat) (g : Game) :
@@ -259,8 +264,11 @@ theorem ripple_grants (pl nm : Nat) (ids : List Nat) (g : Game) (pq : Nat × Nat
 
 /-- 702.60a: the bottom step moves revealed cards without the name only; the objects are a
 permutation of the old ones (no card leaves the library this way) -/
-theorem ripple_bottom_perm (pl nm : Nat) (ids : List Nat) (g : Game) :
-    ((EffI.bottom pl (fun o => ids.contains o.p.id && o.p.name != nm)).run g).objs.Perm g.objs := botObjs_perm g pl _
+theorem ripple_bottom_perm (pl nm : Nat) (ids : List Nat) (g : Game) (hidden : NoPublicLibrary g) :
+    ((EffI.bottom pl (fun o => ids.contains o.p.id && o.p.name != nm)).run g).objs.Perm g.objs := by
+  change (commitReorder g _ _).objs.Perm g.objs
+  rw [commitReorder_private _ _ _ (botObjs_perm _ _ _) hidden]
+  exact botObjs_perm g pl _
 
 /-! ## One library search with several requests, and simultaneous searches -/
 

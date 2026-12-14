@@ -150,8 +150,11 @@ theorem casc_decline (pl k N : Nat) (smv : Game → Nat → Nat) (ms : List Nat)
   simp only [cascTake, EffI.run, this]; rfl
 
 /-- THEOREM (702.85a, 401.4): putting the cards on the bottom only reorders the objects -/
-theorem casc_bottom_same (pl : Nat) (q : GO → Bool) (g : Game) :
-    ((EffI.bottom pl q).run g).objs.Perm g.objs := botObjs_perm g pl q
+theorem casc_bottom_same (pl : Nat) (q : GO → Bool) (g : Game) (hidden : NoPublicLibrary g) :
+    ((EffI.bottom pl q).run g).objs.Perm g.objs := by
+  change (commitReorder g _ _).objs.Perm g.objs
+  rw [commitReorder_private _ _ _ (botObjs_perm _ _ _) hidden]
+  exact botObjs_perm g pl _
 
 /-- THEOREM (608.2g): a granted cascade card not cast goes to its library's bottom (end of the
 object list) when the window closes, if it is still where it was -/

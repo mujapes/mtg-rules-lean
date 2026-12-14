@@ -34,7 +34,8 @@ def surveilCore (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) : 
 first (one move each, in order), then pl's library is: the other looked-at cards on top in the
 chosen order, then every card not looked at in its old order. n is any number, so a surveil that
 looks at additional cards (701.25b) is the same shape with those cards among the looked-at ones. -/
-theorem surveil_shape (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
+theorem surveil_shape (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game)
+    (hidden : ∀ (ids : List Nat), NoPublicLibrary ((toGy (ids.filter gy)).run g)) :
     ∃ ids : List Nat, ∃ g1 : Game,
       g1 = (toGy (ids.filter gy)).run g ∧
       (surveilCore pl n gy key).run g = (EffI.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key).run g1 ∧
@@ -46,7 +47,7 @@ theorem surveil_shape (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → N
   refine ⟨ids, _, rfl, h, ?_⟩
   unfold surveilCore; rw [h]
   show lib ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !gy o.p.id) true key).run ((toGy (ids.filter gy)).run g)) pl = _
-  exact arrange_top _ pl _ key
+  exact arrange_top _ pl _ key (hidden ids)
 
 /-- the moves of surveil change no library card's relative order except removing what moved -/
 theorem toGy_nil (g : Game) : (toGy []).run g = g := rfl
@@ -163,9 +164,10 @@ theorem explore_empty_library (e : Nat) (gy : Bool) (g : Game)
 
 /-! ## shuffles with cards kept out / placed -/
 
-theorem bot_lib (g : Game) (pl : Nat) (q : GO → Bool) :
+theorem bot_lib (g : Game) (pl : Nat) (q : GO → Bool) (hidden : NoPublicLibrary g) :
     lib ((EffI.bottom pl q).run g) pl = (lib g pl).filter (fun o => !q o) ++
       ((g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id))) := by
+  rw [bottom_private g pl q hidden]
   show (botObjs g pl q).filter (isZ .library pl) = _
   unfold botObjs lib
   rw [List.filter_append, filter_sorted_all]
@@ -177,14 +179,18 @@ theorem bot_lib (g : Game) (pl : Nat) (q : GO → Bool) :
 cards put back in a certain position, or an object put into a position at the same time) = the
 other cards in random order, with the kept cards on top in the chosen order: pl's library afterwards
 is (kept cards, chosen order) ++ (every other card of that library in the random order) -/
-theorem shuffle_keep_top (pl : Nat) (keep : GO → Bool) (key : Game → Nat → Nat) (g : Game) :
+theorem shuffle_keep_top (pl : Nat) (keep : GO → Bool) (key : Game → Nat → Nat) (g : Game) (hidden : NoPublicLibrary g) :
     let g1 := (EffI.bottom pl (fun o => !keep o)).run g
     lib ((EffI.seq (.bottom pl (fun o => !keep o)) (.arrange pl (fun _ o => keep o) true key)).run g) pl =
       arrSel g1 pl keep (key g1) ++
         (g.objs.filter (fun o => isZ .library pl o && !keep o)).mergeSort (fun a b => decide (g.rnd a.p.id ≤ g.rnd b.p.id)) := by
   intro g1
   show lib ((EffI.arrange pl (fun _ o => keep o) true key).run g1) pl = _
-  rw [arrange_top g1 pl (fun _ o => keep o) key, bot_lib]
+  have hiddenAfter : NoPublicLibrary g1 := by
+    dsimp only [g1]
+    rw [bottom_private g pl _ hidden]
+    exact noPublicLibrary_permutation _ _ (botObjs_perm _ _ _) hidden
+  rw [arrange_top g1 pl (fun _ o => keep o) key hiddenAfter, bot_lib g pl _ hidden]
   congr 1
   rw [List.filter_append, List.filter_filter]
   have e1 : (lib g pl).filter (fun a => !keep a && !!keep a) = [] := by
@@ -218,12 +224,8 @@ theorem scry_zero (pl : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (
   have h : ∀ (tp : Bool) (b : Nat → Bool) (g' : Game),
       (EffI.arrange pl (fun _ o => ([] : List Nat).contains o.p.id && b o.p.id) tp key).run g' = g' := by
     intro tp b g'
-    show { g' with objs := arrObjs g' pl _ tp (key g') } = g'
-    have e1 : g'.objs.filter (fun o => isZ .library pl o && (([] : List Nat).contains o.p.id && b o.p.id)) = [] :=
-      List.filter_eq_nil_iff.mpr (fun o _ => by simp)
-    have e2 : g'.objs.filter (fun o => !(isZ .library pl o && (([] : List Nat).contains o.p.id && b o.p.id))) = g'.objs :=
-      List.filter_eq_self.mpr (fun o _ => by simp)
-    unfold arrObjs arrSel; rw [e1, e2]; cases tp <;> simp
+    apply arrange_none
+    simp
   rw [h true (fun i => !bot i), h false bot]
 
 /-! ## 701.22c: simultaneous scry -/

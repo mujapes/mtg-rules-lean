@@ -55,7 +55,8 @@ theorem hide_face_down (pl x : Nat) (g : Game) :
 
 /-- THEOREM (702.75a, 401.4): the rest go to the bottom in the game's random order: pl's library
 afterwards = the cards not moved, then the moved ones sorted by the random key -/
-theorem hide_rest_bottom (pl c : Nat) (ids : List Nat) (g : Game) :
-    ((hideRest pl c ids).run g).objs = botObjs g pl (fun o => ids.contains o.p.id && o.p.id != c) := rfl
+theorem hide_rest_bottom (pl c : Nat) (ids : List Nat) (g : Game) (hidden : NoPublicLibrary g) :
+    ((hideRest pl c ids).run g).objs = botObjs g pl (fun o => ids.contains o.p.id && o.p.id != c) := by
+  exact congrArg Game.objs (bottom_private g pl _ hidden)
 
 end CR.CovW3_K21f

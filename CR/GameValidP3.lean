@@ -13,6 +13,7 @@ import CR.GameToken
 import CR.PrepareOne
 import CR.GameValidP1
 import CR.GameValidP2
+import CR.Visibility
 import CR.DmgLoop
 import CR.StickerClock
 -- part 3 of CR.GameValid (lines 485-715 of the pre-split file; kernel/notes/module-splits.md)
@@ -68,6 +69,195 @@ theorem arrObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key :
 theorem arrObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) (o : GO) :
     o ∈ arrObjs g pl q top key ↔ o ∈ g.objs :=
   (arrObjs_perm g pl q top key).mem_iff
+
+/-- 701.20d: any explicitly reordered public card gets a new identity
+without a zone move. Private looks alone do not make a card revealed. -/
+def reorderRevealed (g : Game) (q : GO → Bool) (o : GO) : Bool :=
+  o.zone == .library && q o &&
+    (g.rvl.contains (o.p.id, none) || CR.Visibility.topVisible g (o.owner + 1) o)
+
+def renewLibraryIds (g : Game) (q : GO → Bool) : Nat → List GO → List GO × Nat
+  | fresh, [] => ([], fresh)
+  | fresh, o :: os =>
+    if reorderRevealed g q o then
+      let rest := renewLibraryIds g q (fresh + 1) os
+      ({ o with p := { o.p with id := fresh, ts := fresh } } :: rest.1, rest.2)
+    else
+      let rest := renewLibraryIds g q fresh os
+      (o :: rest.1, rest.2)
+
+def commitReorder (g : Game) (q : GO → Bool) (ordered : List GO) : Game :=
+  let renamed := renewLibraryIds g q g.fresh ordered
+  { g with objs := renamed.1, fresh := renamed.2 }
+
+/-- The first selected public card in the reordered list takes the next
+available identity without changing its library or printed name. -/
+theorem reorderPublicHead (g : Game) (q : GO → Bool) (o : GO) (rest : List GO)
+    (revealed : reorderRevealed g q o = true) :
+    (commitReorder g q (o :: rest)).objs.head? =
+      some { o with p := { o.p with id := g.fresh, ts := g.fresh } } := by
+  simp [commitReorder, renewLibraryIds, revealed]
+
+theorem renewLibraryIds_old (g : Game) (q : GO → Bool) :
+    ∀ (start : Nat) (ordered : List GO) (o : GO),
+      o ∈ (renewLibraryIds g q start ordered).1 → o.p.id < start → o ∈ ordered
+  | _, [], _, h, _ => by simp [renewLibraryIds] at h
+  | start, head :: rest, o, h, old => by
+    simp only [renewLibraryIds] at h
+    split at h
+    · rcases List.mem_cons.mp h with rfl | tail
+      · exact False.elim (Nat.lt_irrefl _ old)
+      · exact List.mem_cons_of_mem _ (renewLibraryIds_old g q (start + 1) rest o tail (by omega))
+    · rcases List.mem_cons.mp h with rfl | tail
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (renewLibraryIds_old g q start rest o tail old)
+
+theorem renewLibraryIds_fresh (g : Game) (q : GO → Bool) :
+    ∀ (start : Nat) (ordered : List GO), start ≤ (renewLibraryIds g q start ordered).2
+  | _, [] => Nat.le_refl _
+  | start, head :: rest => by
+    unfold renewLibraryIds
+    split
+    · exact Nat.le_trans (Nat.le_succ _) (renewLibraryIds_fresh g q (start + 1) rest)
+    · exact renewLibraryIds_fresh g q start rest
+
+theorem renewLibraryIds_valid (g : Game) (q : GO → Bool) :
+    ∀ (start : Nat) (ordered : List GO),
+      (∀ o ∈ ordered, o.p.id < start) → (ordered.map (·.p.id)).Nodup →
+      (∀ o ∈ (renewLibraryIds g q start ordered).1, o.p.id < (renewLibraryIds g q start ordered).2) ∧
+        ((renewLibraryIds g q start ordered).1.map (·.p.id)).Nodup
+  | _, [], _, _ => by simp [renewLibraryIds]
+  | start, head :: rest, bounded, unique => by
+    obtain ⟨headUnique, tailUnique⟩ := List.nodup_cons.mp unique
+    have tailBound (o : GO) (h : o ∈ rest) := bounded o (List.mem_cons_of_mem head h)
+    have headBound := bounded head List.mem_cons_self
+    unfold renewLibraryIds
+    split
+    · obtain ⟨restBound, restUnique⟩ :=
+        renewLibraryIds_valid g q (start + 1) rest (fun o h => by have := tailBound o h; omega) tailUnique
+      refine ⟨?_, List.nodup_cons.mpr ⟨?_, restUnique⟩⟩
+      · intro o h
+        rcases List.mem_cons.mp h with rfl | h
+        · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (renewLibraryIds_fresh g q _ _)
+        · exact restBound o h
+      · intro repeated
+        obtain ⟨o, mem, id⟩ := List.mem_map.mp repeated
+        change o.p.id = start at id
+        have old := renewLibraryIds_old g q (start + 1) rest o mem (by rw [id]; omega)
+        have := tailBound o old
+        omega
+    · obtain ⟨restBound, restUnique⟩ := renewLibraryIds_valid g q start rest tailBound tailUnique
+      refine ⟨?_, List.nodup_cons.mpr ⟨?_, restUnique⟩⟩
+      · intro o h
+        rcases List.mem_cons.mp h with rfl | h
+        · exact Nat.lt_of_lt_of_le headBound (renewLibraryIds_fresh g q _ _)
+        · exact restBound o h
+      · intro repeated
+        obtain ⟨o, mem, id⟩ := List.mem_map.mp repeated
+        change o.p.id = head.p.id at id
+        have old := renewLibraryIds_old g q start rest o mem (by rw [id]; exact headBound)
+        exact headUnique (List.mem_map.mpr ⟨o, old, id⟩)
+
+theorem commitReorder_valid (g : Game) (q : GO → Bool) (ordered : List GO)
+    (permutation : ordered.Perm g.objs) (valid : Valid12 g) :
+    Valid12 (commitReorder g q ordered) :=
+  renewLibraryIds_valid g q g.fresh ordered (fun o h => valid.1 o (permutation.mem_iff.mp h))
+    ((permutation.map (fun o : GO => o.p.id)).nodup_iff.mpr valid.2)
+
+theorem renewLibraryIds_origin (g : Game) (q : GO → Bool) :
+    ∀ (start : Nat) (ordered : List GO) (o : GO), o ∈ (renewLibraryIds g q start ordered).1 →
+      ∃ old ∈ ordered, o.zone = old.zone ∧ o.token = old.token ∧ o.owner = old.owner ∧ o.p.ctrl = old.p.ctrl ∧
+        (o.zone ≠ .library → o = old)
+  | _, [], _, h => by simp [renewLibraryIds] at h
+  | start, head :: rest, o, h => by
+    simp only [renewLibraryIds] at h
+    split at h
+    · rename_i selected
+      rcases List.mem_cons.mp h with rfl | tail
+      · simp only [reorderRevealed, Bool.and_eq_true, beq_iff_eq] at selected
+        exact ⟨head, List.mem_cons_self .., rfl, rfl, rfl, rfl, fun absent => False.elim (absent selected.1.1)⟩
+      · obtain ⟨old, mem, facts⟩ := renewLibraryIds_origin g q (start + 1) rest o tail
+        exact ⟨old, List.mem_cons_of_mem _ mem, facts⟩
+    · rcases List.mem_cons.mp h with rfl | tail
+      · exact ⟨o, List.mem_cons_self .., rfl, rfl, rfl, rfl, fun _ => rfl⟩
+      · obtain ⟨old, mem, facts⟩ := renewLibraryIds_origin g q start rest o tail
+        exact ⟨old, List.mem_cons_of_mem _ mem, facts⟩
+
+theorem renewLibraryIds_other (g : Game) (q : GO → Bool) (o : GO) (outside : o.zone ≠ .library) :
+    ∀ (start : Nat) (ordered : List GO), o ∈ ordered → o ∈ (renewLibraryIds g q start ordered).1
+  | _, [], h => by simp at h
+  | start, head :: rest, h => by
+    unfold renewLibraryIds
+    split
+    · rename_i selected
+      rcases List.mem_cons.mp h with rfl | tail
+      · simp [reorderRevealed, outside] at selected
+      · exact List.mem_cons_of_mem _ (renewLibraryIds_other g q o outside (start + 1) rest tail)
+    · rcases List.mem_cons.mp h with rfl | tail
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (renewLibraryIds_other g q o outside start rest tail)
+
+/-- A reorder changes neither the order nor the multiplicity of any
+property independent of identity and timestamp. -/
+theorem renewLibraryIds_map {α : Type} (g : Game) (q : GO → Bool) (f : GO → α)
+    (unchanged : ∀ o id, f { o with p := { o.p with id, ts := id } } = f o) :
+    ∀ (start : Nat) (ordered : List GO),
+      (renewLibraryIds g q start ordered).1.map f = ordered.map f
+  | _, [] => rfl
+  | start, head :: rest => by
+    unfold renewLibraryIds
+    split
+    · simp only [List.map_cons, unchanged, renewLibraryIds_map g q f unchanged (start + 1) rest]
+    · simp only [List.map_cons, renewLibraryIds_map g q f unchanged start rest]
+
+theorem renewLibraryIds_noReveals (g : Game) (q : GO → Bool) :
+    ∀ (start : Nat) (ordered : List GO), (∀ o ∈ ordered, reorderRevealed g q o = false) →
+      renewLibraryIds g q start ordered = (ordered, start)
+  | _, [], _ => rfl
+  | start, head :: rest, hidden => by
+    simp only [renewLibraryIds, hidden head (List.mem_cons_self ..), Bool.false_eq_true, ite_false]
+    rw [renewLibraryIds_noReveals g q start rest (fun o h => hidden o (List.mem_cons_of_mem _ h))]
+
+theorem commitReorder_member (g : Game) (q : GO → Bool) (ordered : List GO) (o : GO)
+    (permutation : ordered.Perm g.objs) (mem : o ∈ (commitReorder g q ordered).objs) :
+    ∃ old ∈ g.objs, o.zone = old.zone ∧ o.token = old.token ∧ o.owner = old.owner ∧ o.p.ctrl = old.p.ctrl ∧
+      (o.zone ≠ .library → o = old) := by
+  obtain ⟨old, present, facts⟩ := renewLibraryIds_origin g q g.fresh ordered o mem
+  exact ⟨old, permutation.mem_iff.mp present, facts⟩
+
+theorem commitReorder_keep (g : Game) (q : GO → Bool) (ordered : List GO) (o : GO)
+    (permutation : ordered.Perm g.objs) (mem : o ∈ g.objs) (outside : o.zone ≠ .library) :
+    o ∈ (commitReorder g q ordered).objs :=
+  renewLibraryIds_other g q o outside g.fresh ordered (permutation.mem_iff.mpr mem)
+
+theorem commitReorder_hidden (g : Game) (q : GO → Bool) (ordered : List GO)
+    (permutation : ordered.Perm g.objs) (hidden : ∀ o ∈ g.objs, reorderRevealed g q o = false) :
+    commitReorder g q ordered = { g with objs := ordered } := by
+  unfold commitReorder
+  rw [renewLibraryIds_noReveals g q g.fresh ordered (fun o h => hidden o (permutation.mem_iff.mp h))]
+
+/-- Condition for the older permutation lemmas about object identities.
+The arrangement itself is also available while cards are revealed. -/
+def NoPublicLibrary (g : Game) : Prop :=
+  g.ext CR.Visibility.topVisibilityTag = [] ∧
+    ∀ o ∈ g.objs, o.zone = .library → (o.p.id, none) ∉ g.rvl
+
+theorem noPublicLibrary_permutation (g : Game) (ordered : List GO)
+    (permutation : ordered.Perm g.objs) (hidden : NoPublicLibrary g) :
+    NoPublicLibrary { g with objs := ordered } :=
+  ⟨hidden.1, fun o mem zone => hidden.2 o (permutation.mem_iff.mp mem) zone⟩
+
+theorem reorderRevealed_private (g : Game) (q : GO → Bool) (o : GO)
+    (hidden : NoPublicLibrary g) (mem : o ∈ g.objs) : reorderRevealed g q o = false := by
+  by_cases zone : o.zone = .library
+  · simp [reorderRevealed, zone, hidden.2 o mem zone, CR.Visibility.topVisible,
+      CR.Visibility.observedTop, CR.Visibility.topAccess, hidden.1]
+  · simp [reorderRevealed, zone]
+
+theorem commitReorder_private (g : Game) (q : GO → Bool) (ordered : List GO)
+    (permutation : ordered.Perm g.objs) (hidden : NoPublicLibrary g) :
+    commitReorder g q ordered = { g with objs := ordered } :=
+  commitReorder_hidden g q ordered permutation (fun o mem => reorderRevealed_private g q o hidden mem)
 
 /-- 701.21a + 122.1h: sacrifice permanent t: to its owner's graveyard, or exile with a finality
 counter; indestructible and shield counters do not stop it -/
@@ -166,9 +356,31 @@ def EffI.run : EffI → Game → Game
   | .look r k, g => (k (r g)).run g
   | .lookToken r k, g => (k (r g)).run g
   | .emblem pl, g => emblemG g pl
-  | .bottom pl q, g => { g with objs := botObjs g pl q }
-  | .arrange pl q tp k, g => { g with objs := arrObjs g pl (q g) tp (k g) }   -- W1: no zone change, no new object
+  | .bottom pl q, g => commitReorder g (fun o => isZ .library pl o && q o) (botObjs g pl q)
+  | .arrange pl q tp k, g =>
+    commitReorder g (fun o => isZ .library pl o && q g o) (arrObjs g pl (q g) tp (k g))
   | .draw pl, g => if !liveP g pl then g else if g.objs.any (isZ .library pl) then drawEvG pl (moveFirst (fun o => o.zone != .stack && (nbf .hand o && isZ .library pl o)) .hand g) else drewG g pl   -- R36 GAPS 345: 121.1 a draw emits its own event
+
+theorem bottom_private (g : Game) (pl : Nat) (q : GO → Bool) (hidden : NoPublicLibrary g) :
+    (EffI.bottom pl q).run g = { g with objs := botObjs g pl q } :=
+  commitReorder_private _ _ _ (botObjs_perm g pl q) hidden
+
+theorem arrange_private (g : Game) (pl : Nat) (q : Game → GO → Bool) (top : Bool)
+    (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
+    (EffI.arrange pl q top key).run g = { g with objs := arrObjs g pl (q g) top (key g) } :=
+  commitReorder_private _ _ _ (arrObjs_perm g pl (q g) top (key g)) hidden
+
+theorem arrange_none (g : Game) (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)
+    (selected : ∀ o ∈ g.objs, q g o = false) : (EffI.arrange pl q top key).run g = g := by
+  have ordered := arrObjs_perm g pl (q g) top (key g)
+  rw [EffI.run, commitReorder_hidden _ _ _ ordered (fun o mem => by simp [reorderRevealed, selected o mem])]
+  have none : arrSel g pl (q g) (key g) = [] := by
+    have empty : g.objs.filter (fun o => isZ .library pl o && q g o) = [] :=
+      List.filter_eq_nil_iff.mpr (fun o mem => by simp [selected o mem])
+    simp [arrSel, empty]
+  have all : g.objs.filter (fun o => !(isZ .library pl o && q g o)) = g.objs :=
+    List.filter_eq_self.mpr (fun o mem => by simp [selected o mem])
+  cases top <;> simp only [arrObjs, Bool.false_eq_true, ite_false, ite_true, none, all, List.nil_append, List.append_nil]
 
 /-- the loop's destroy (701.8a) is one of: nothing (702.12b indestructible, or gone), the
 shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
@@ -315,10 +527,8 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       · exact h
       · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
           (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
-  | .bottom pl q, g, h => ⟨fun o ho => h.1 o ((botObjs_mem g pl q o).mp ho),
-      ((botObjs_perm g pl q).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
-  | .arrange pl q tp k, g, h => ⟨fun o ho => h.1 o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho),
-      ((arrObjs_perm g pl (q g) tp (k g)).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
+  | .bottom pl q, g, h => commitReorder_valid g _ _ (botObjs_perm g pl q) h
+  | .arrange pl q tp k, g, h => commitReorder_valid g _ _ (arrObjs_perm g pl (q g) tp (k g)) h
 
 /-- any card-effect table written in the effect language -/
 def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }

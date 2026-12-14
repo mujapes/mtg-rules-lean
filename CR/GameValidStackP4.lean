@@ -542,8 +542,16 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .choose pl k imp d n f o, g => EffI.back (o (pickC g pl k imp d n f)) g
   | .look r k, g => EffI.back (k (r g)) g
   | .lookToken r k, g => EffI.back (k (r g)) g
-  | .bottom pl q, g => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mp ho, rfl, hz⟩
-  | .arrange pl q tp k, g => fun o ho hz => ⟨o, (arrObjs_mem g pl (q g) tp (k g) o).mp ho, rfl, hz⟩
+  | .bottom pl q, g => by
+      intro o mem stack
+      obtain ⟨old, present, _, _, _, _, same⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
+      have equal : o = old := same (by rw [stack]; decide)
+      exact ⟨old, present, by rw [equal], by simpa [equal] using stack⟩
+  | .arrange pl q tp k, g => by
+      intro o mem stack
+      obtain ⟨old, present, _, _, _, _, same⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      have equal : o = old := same (by rw [stack]; decide)
+      exact ⟨old, present, by rw [equal], by simpa [equal] using stack⟩
   | .draw pl, g => by
       simp only [EffI.run]; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩

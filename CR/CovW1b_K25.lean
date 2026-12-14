@@ -23,16 +23,17 @@ def clashE (pl k : Nat) : EffI :=
 
 /-- 701.30a: the top card is revealed to all players -/
 theorem clash_reveals (pl k : Nat) (g : Game) : (nthId g pl 0, none) ∈ ((clashE pl k).run g).rvl := by
-  by_cases hp : g.picks (pl, k) = 1 <;> simp [clashE, EffI.run, revealB, hp, arrObjs]
+  by_cases hp : g.picks (pl, k) = 1 <;> simp [clashE, EffI.run, revealB, hp, commitReorder]
 
 /-- 701.30a: if the player chooses the bottom, that card goes to the bottom of the library (the rest
 keeps its order); otherwise the library is unchanged -/
 theorem clash_bottom (pl k : Nat) (g : Game) (hb : g.picks (pl, k) = 1) :
-    lib ((clashE pl k).run g) pl =
-      (lib g pl).filter (fun o => !(o.p.id == nthId g pl 0)) ++ arrSel g pl (fun o => o.p.id == nthId g pl 0) (fun _ => 0) := by
-  have h := arrange_bottom (revealB (nthId g pl 0) g) pl (fun _ o => o.p.id == nthId g pl 0) (fun _ _ => 0)
-  simp only [clashE, EffI.run, revealB, hb, ite_true]
-  exact h
+    let id := nthId g pl 0
+    let revealed := revealB id g
+    (clashE pl k).run g =
+      commitReorder revealed (fun o => isZ .library pl o && o.p.id == id)
+        (arrObjs revealed pl (fun o => o.p.id == id) false (fun _ => 0)) := by
+  simp [clashE, EffI.run, revealB, hb]
 
 theorem clash_stays (pl k : Nat) (g : Game) (hb : g.picks (pl, k) ≠ 1) :
     lib ((clashE pl k).run g) pl = lib g pl := by

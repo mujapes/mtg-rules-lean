@@ -4,8 +4,7 @@ import CR.ActEv
 # W1 K25/K10: library arrangement on the machine (EffI.arrange): scry, fateseal, surveil
 
 `EffI.arrange pl q top key` (W1 hub): pl's library cards with property q go on top (top = true)
-or to the bottom of that library, in the order the deciding player chose (key, lower first), with no
-zone change and no new object (the cards stay the same objects: no 400.7, no zone event).
+or to the bottom of that library, in the order the deciding player chose (key, lower first), without a zone move. The statements about keeping object identities below apply to hidden libraries.
 Schema: the library after an arrangement is (chosen cards in the chosen order) ++ (the other library
 cards in their old order) for "on top", and the mirror for "on the bottom".
 Scry N (701.22a) / fateseal N (701.29a) = freeze the ids of the top N cards (EffI.look reads them one by
@@ -35,22 +34,25 @@ theorem rest_lib (g : Game) (pl : Nat) (q : GO → Bool) :
 
 /-- SCHEMA (arrangement on top): pl's library afterwards = the chosen cards in the chosen order, then
 the rest of that library in its old order -/
-theorem arrange_top (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game → Nat → Nat) :
+theorem arrange_top (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
     lib ((EffI.arrange pl q true key).run g) pl = arrSel g pl (q g) (key g) ++ (lib g pl).filter (fun o => !q g o) := by
+  rw [arrange_private g pl q true key hidden]
   show (arrObjs g pl (q g) true (key g)).filter (isZ .library pl) = _
   simp only [arrObjs, if_true, List.filter_append, sel_lib, rest_lib]
 
 /-- SCHEMA (arrangement on the bottom): the rest in its old order, then the chosen cards in the chosen order -/
-theorem arrange_bottom (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game → Nat → Nat) :
+theorem arrange_bottom (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
     lib ((EffI.arrange pl q false key).run g) pl = (lib g pl).filter (fun o => !q g o) ++ arrSel g pl (q g) (key g) := by
+  rw [arrange_private g pl q false key hidden]
   show (arrObjs g pl (q g) false (key g)).filter (isZ .library pl) = _
   simp only [arrObjs, Bool.false_eq_true, if_false, List.filter_append, sel_lib, rest_lib]
 
 /-- an arrangement moves nothing between zones: same objects (a permutation), no new ids, no events -/
-theorem arrange_same_objects (g : Game) (pl : Nat) (q : Game → GO → Bool) (tp : Bool) (key : Game → Nat → Nat) :
+theorem arrange_same_objects (g : Game) (pl : Nat) (q : Game → GO → Bool) (tp : Bool) (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
     ((EffI.arrange pl q tp key).run g).objs.Perm g.objs ∧ ((EffI.arrange pl q tp key).run g).fresh = g.fresh ∧
-      ((EffI.arrange pl q tp key).run g).evs = g.evs :=
-  ⟨arrObjs_perm g pl (q g) tp (key g), rfl, rfl⟩
+      ((EffI.arrange pl q tp key).run g).evs = g.evs := by
+  rw [arrange_private g pl q tp key hidden]
+  exact ⟨arrObjs_perm g pl (q g) tp (key g), rfl, rfl⟩
 
 /-! ## scry / fateseal: freeze the top N, put the kept ones on top, the others on the bottom -/
 
@@ -81,7 +83,7 @@ theorem freeze_run (pl : Nat) (k : List Nat → EffI) (g : Game) :
 kept on top, in the chosen order; then every card not looked at, in its old order; then the looked-at
 cards put on the bottom, in the chosen order. Same objects throughout (no zone change, 400.7 n/a);
 W3: the scry event comes last (ActEv) -/
-theorem scry_shape (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
+theorem scry_shape (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) (hidden : NoPublicLibrary g) :
     ∃ ids : List Nat, ∃ g1 : Game,
       g1 = (EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g ∧
       (scryE pl n bot key).run g = (ActEv.actEv 10 pl n).run ((EffI.arrange pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key).run g1) ∧
@@ -95,21 +97,26 @@ theorem scry_shape (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat
       ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g)) := by
     show (ActEv.actEv 10 pl n).run ((freeze pl n [] _).run g) = _
     rw [h]; rfl
-  refine ⟨ids, _, rfl, hr, arrange_top g pl _ key, ?_⟩
+  refine ⟨ids, _, rfl, hr, arrange_top g pl _ key hidden, ?_⟩
   rw [hr]
   show (((ActEv.actEv 10 pl n).run _).objs).filter (isZ .library pl) = _
   rw [(ActEv.actEv_objs 10 pl n _).1]
-  exact arrange_bottom ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g) pl (fun _ o => ids.contains o.p.id && bot o.p.id) key
+  apply arrange_bottom
+  rw [arrange_private g pl _ true key hidden]
+  exact noPublicLibrary_permutation _ _ (arrObjs_perm _ _ _ _ _) hidden
 
 /-- 701.22a/701.29a: scrying moves no card between zones and creates no object -/
-theorem scry_same_objects (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
+theorem scry_same_objects (pl n : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (g : Game) (hidden : NoPublicLibrary g) :
     ((scryE pl n bot key).run g).objs.Perm g.objs ∧ ((scryE pl n bot key).run g).fresh = g.fresh := by
-  obtain ⟨ids, g1, hg1, hr, _⟩ := scry_shape pl n bot key g
+  obtain ⟨ids, g1, hg1, hr, _⟩ := scry_shape pl n bot key g hidden
   subst hg1
   rw [hr, (ActEv.actEv_objs 10 pl n _).1, (ActEv.actEv_objs 10 pl n _).2]
-  have a1 := arrange_same_objects g pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key
+  have stillHidden : NoPublicLibrary ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g) := by
+    rw [arrange_private g pl _ true key hidden]
+    exact noPublicLibrary_permutation _ _ (arrObjs_perm _ _ _ _ _) hidden
+  have a1 := arrange_same_objects g pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key hidden
   have a2 := arrange_same_objects ((EffI.arrange pl (fun _ o => ids.contains o.p.id && !bot o.p.id) true key).run g)
-    pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key
+    pl (fun _ o => ids.contains o.p.id && bot o.p.id) false key stillHidden
   exact ⟨a2.1.trans a1.1, a2.2.1.trans a1.2.1⟩
 
 end CR.CovW1_K25

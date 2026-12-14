@@ -130,8 +130,14 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
   | .choose pl k imp d n f o, g, h => EffI.valid5 (o (pickC g pl k imp d n f)) g h
   | .look r k, g, h => EffI.valid5 (k (r g)) g h
   | .lookToken r k, g, h => EffI.valid5 (k (r g)) g h
-  | .bottom pl q, g, h => fun o ho => h o ((botObjs_mem g pl q o).mp ho)
-  | .arrange pl q tp k, g, h => fun o ho => h o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho)
+  | .bottom pl q, g, h => by
+      intro o mem
+      obtain ⟨old, present, zone, token, _⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
+      simpa only [zone, token] using h old present
+  | .arrange pl q tp k, g, h => by
+      intro o mem
+      obtain ⟨old, present, zone, token, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      simpa only [zone, token] using h old present
   | .draw pl, g, h => by
       simp only [EffI.run]; split
       · exact h
