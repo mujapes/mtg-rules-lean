@@ -125,8 +125,11 @@ theorem mod_tr (g : Game) (i : Nat) : ∀ x ∈ on (dsAll g) .ptMod i, ∃ dx, T
   obtain ⟨⟨j, e⟩, ⟨⟨d, hd, hde⟩, _, hl⟩, rfl⟩ := hx
   cases hde
   rcases List.mem_append.mp hd with h | h
-  · unfold dsP at h; simp only [List.mem_map] at h
-    obtain ⟨_, _, rfl⟩ := h; simp at hl
+  · rcases List.mem_append.mp h with h | h
+    · unfold dsP at h; simp only [List.mem_map] at h
+      obtain ⟨_, _, rfl⟩ := h; simp at hl
+    · rw [dsSticker_layer g d h] at hl
+      cases hl
   · obtain ⟨k, a, b, ts, pos, he⟩ := dsOf_eff g d h
     rw [he] at hl ⊢; exact ⟨_, effOf_mod k a b ts pos hl⟩
 
@@ -135,7 +138,7 @@ theorem dsAll_rowE (row : Game → List Int) (g : Game) :
     dsAll ((rowE row).run g) = dsAll g ++ (decodeG g.cleanups (lsOnBf g) (row g, (g.ext tag).length)).toList := by
   obtain ⟨he, ho, hc, hp⟩ := rowE_ext row g
   have hb : lsOnBf ((rowE row).run g) = lsOnBf g := by funext i; simp only [lsOnBf, ho]
-  simp only [dsAll, dsOf, dsP, he, hc, hp, hb, List.zipIdx_append, List.filterMap_append, List.append_assoc]
+  simp only [dsAll, dsOf, dsP, dsSticker_rowE, he, hc, hp, hb, List.zipIdx_append, List.filterMap_append, List.append_assoc]
   congr 2
   cases h : decodeG g.cleanups (lsOnBf g) (row g, (g.ext tag).length) <;> simp [List.zipIdx, h]
 

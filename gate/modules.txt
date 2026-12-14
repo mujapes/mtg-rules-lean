@@ -854,6 +854,7 @@ CR/StaticWhile
 CR/StepKeeps
 CR/StepPriority
 CR/Sticker
+CR/StickerTrace
 CR/Storm
 CR/Strike
 CR/StrikeM

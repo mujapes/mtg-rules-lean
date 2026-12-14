@@ -4,21 +4,21 @@ import CR.PlayerCtrGame
 # W4: stickers (123) as layer effects on the machine's stores
 
 A sticker is not an object (123.1): it is a row of the sticker store (extension tag 80)
-  `[owner, sticker id, kind, object id or -1, timestamp, a, b, event cursor]`
+  `[owner, sticker id, kind, object id or -1, timestamp, a, b, event cursor, layer-reader flag]`
 (kind 0 name, 1 ability (a = keyword bit), 2 power/toughness (a/b), 3 art). The stickers a player has access
 to (the chosen sheets, 123.2c) are rows of tag 81 `[player, sticker id, kind, a, b, ticket cost]`.
 Putting a sticker on an object (`putE`):
 * the object's owner must be the player (123.3b), the sticker one they have access to and not on an
   object they own (123.3), and they must pay its ticket cost in ticket counters (123.3c, 107.17);
 * it gets a new timestamp (the game's next object number, 613.7k);
-* its effect goes into the machine's layer stores: a power/toughness sticker is a 7b "sets base power and
-  toughness" row of the layer-7 store (LayerStore, tag 41) read by the loop's P/T rule (123.8); an ability
+* LayerStore reads the current holder of a power/toughness sticker as a 7b "sets base power and
+  toughness" effect (123.8). An ability
   sticker is a layer-6 effect in Game.kweffs read by kw6 (123.7, 613.1f).
 -/
 namespace CR.Sticker
 open CR CR.Gm CR.GameValid
 
-def sTag : Nat := 80
+abbrev sTag : Nat := StickerTrace.tag
 def accTag : Nat := 81
 
 /-- the access row of sticker s for player pl, if any -/
@@ -37,20 +37,9 @@ theorem access_distinct (g : Game) (pl a b : Nat) (ra rb : List Int)
   rw [beq_iff_eq] at haKey hbKey
   exact hab (Int.ofNat.inj (by simpa using haKey.symm.trans hbKey))
 
-/-- A sticker stays on a card entering a public zone. Phasing keeps its holder. -/
-def keepsStickers : Zone → Bool
-  | .hand | .library | .outside => false
-  | _ => true
+abbrev keepsStickers := StickerTrace.keepsStickers
 
-private def followMove (holder : Int) : Event → Int
-  | .zone old new _ dest =>
-    if holder == (old : Int) then (if keepsStickers dest then (new : Int) else -1) else holder
-  | _ => holder
-
-/-- The current holder of a sticker, after following zone changes since placement.
-Legacy rows rely on the game’s nonreused object IDs and start at the beginning of the log. -/
-def holder (g : Game) (r : List Int) : Int :=
-  (g.evs.drop (r.getD 7 0).toNat).foldl followMove (r.getD 3 (-1))
+def holder (g : Game) (r : List Int) : Int := StickerTrace.holder g.evs r
 
 /-- The object sticker s of player pl is on now, if the placement is recorded. -/
 def onObj (g : Game) (pl s : Nat) : Option Int :=
@@ -65,8 +54,8 @@ def artStickered (g : Game) (i : Nat) : Bool :=
 
 private theorem holder_moveTo (g : Game) (r : List Int) (o : GO) (z : Zone)
     (cursor : (r.getD 7 0).toNat ≤ g.evs.length) :
-    holder (moveTo g o z) r = followMove (holder g r) (.zone o.p.id g.fresh o.zone z) := by
-  simp only [holder, moveTo, List.drop_append_of_le_length cursor, List.foldl_append, List.foldl_cons,
+    holder (moveTo g o z) r = StickerTrace.followMove (holder g r) (.zone o.p.id g.fresh o.zone z) := by
+  simp only [holder, StickerTrace.holder, moveTo, List.drop_append_of_le_length cursor, List.foldl_append, List.foldl_cons,
     List.foldl_nil]
 
 /-- 123.5 and 400.7m: the record follows the object's new ID in a public zone. -/
@@ -75,7 +64,7 @@ theorem holder_moves_public (g : Game) (r : List Int) (o : GO) (z : Zone)
     (publicZone : keepsStickers z = true) :
     holder (moveTo g o z) r = (g.fresh : Int) := by
   rw [holder_moveTo g r o z cursor]
-  simp [followMove, wasOn, publicZone]
+  simp [StickerTrace.followMove, wasOn, publicZone]
 
 /-- 123.5: moving into a hidden zone releases the sticker. -/
 theorem holder_moves_hidden (g : Game) (r : List Int) (o : GO) (z : Zone)
@@ -83,7 +72,7 @@ theorem holder_moves_hidden (g : Game) (r : List Int) (o : GO) (z : Zone)
     (hiddenZone : keepsStickers z = false) :
     holder (moveTo g o z) r = -1 := by
   rw [holder_moveTo g r o z cursor]
-  simp [followMove, wasOn, hiddenZone]
+  simp [StickerTrace.followMove, wasOn, hiddenZone]
 
 def ownerOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.owner)
 
@@ -119,7 +108,7 @@ theorem printedAbility_iff (g : Game) (pl s ability : Nat) :
 /-- the sticker row once placed -/
 def row (g : Game) (pl s i : Nat) : List Int :=
   [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s,
-    (g.evs.length : Int)]
+    (g.evs.length : Int), 1]
 
 /-- the bookkeeping of a placement: pay the tickets, record the sticker (new timestamp), and put its
 effect into the layer stores -/
@@ -127,9 +116,7 @@ def place (pl s i : Nat) (g : Game) : Game :=
   let g1 := { g with fresh := g.fresh + 1,
                      pctr := fun q j => if q = pl ∧ j = PK.ticket then g.pctr q j - cost g pl s else g.pctr q j,
                      ext := fun t => if t = sTag then (g.ext sTag).filter (fun r => r.take 2 != [(pl : Int), (s : Int)]) ++ [row g pl s i] else g.ext t }
-  if kindOf g pl s = 2 then
-    { g1 with ext := fun t => if t = LayerStore.tag then g1.ext t ++ [[(i : Int), 0, aOf g pl s, bOf g pl s, (g.fresh : Int), -1]] else g1.ext t }
-  else if kindOf g pl s = 1 then
+  if kindOf g pl s = 1 then
     { g1 with kweffs := g1.kweffs ++ [⟨i, ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩, .game, g.cleanups, fun l => l⟩] }
   else g1
 
@@ -140,9 +127,7 @@ private theorem place_book (pl s i : Nat) : BookOnly (place pl s i) := by
   intro g
   unfold place
   dsimp only
-  split
-  · simp
-  · split <;> simp
+  split <;> simp
 
 theorem put_book (pl s i : Nat) : BookOnly (put pl s i) := by
   intro g
@@ -158,23 +143,19 @@ theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     (row g pl s i) ∈ (put pl s i g).ext sTag ∧ (row g pl s i)[4]? = some (Int.ofNat g.fresh) := by
   refine ⟨?_, rfl⟩
   simp only [put, h, if_true, place]
-  split
-  · simp [sTag, LayerStore.tag]
-  · split <;> simp
+  split <;> simp
 
 @[simp] theorem put_evs (pl s i : Nat) (g : Game) : (put pl s i g).evs = g.evs := by
   unfold put
   split
   · unfold place
     dsimp only
-    split
-    · rfl
-    · split <;> rfl
+    split <;> rfl
   · rfl
 
 @[simp] theorem holder_put_row (pl s i : Nat) (g : Game) :
     holder (put pl s i g) (row g pl s i) = (i : Int) := by
-  simp [holder, row]
+  simp [holder, StickerTrace.holder, row]
 
 /-- 123.9: an art sticker records a marker without adding a layer effect. -/
 theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true)
@@ -184,7 +165,7 @@ theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true
       ∀ tag, tag ≠ sTag → (put pl s i g).ext tag = g.ext tag := by
   have mem := (put_timestamp pl s i g legal).1
   refine ⟨List.any_eq_true.mpr ⟨row g pl s i, mem, by simp only [holder_put_row]; simp [row, kind]⟩, ?_⟩
-  simp [put, legal, place, kind, sTag]
+  simp [put, legal, place, kind, sTag, StickerTrace.tag]
   intro tag other
   simp [other]
 
@@ -224,16 +205,14 @@ theorem moveArt_marker (pl s i : Nat) (g : Game) (kind : kindOf g pl s = 3)
   · apply List.any_eq_true.mpr
     refine ⟨row g pl s i, ?_, ?_⟩
     · simp [place, kind]
-    · simp [artStickered, holder, row, kind, place]
+    · simp [artStickered, holder, StickerTrace.holder, row, kind, place]
   · simp [place, kind]
 
 /-- A legal placement consumes its timestamp from the shared counter. -/
 theorem put_fresh (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     ((putE pl s i).run g).fresh = g.fresh + 1 := by
   simp only [putE, EffI.run, put, h, if_true, place]
-  split
-  · rfl
-  · split <;> rfl
+  split <;> rfl
 
 /-- Two consecutive legal placements record strictly increasing timestamps. -/
 theorem put_later (g : Game) (pl s i nextPl nextS nextI : Nat)

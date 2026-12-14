@@ -1,5 +1,6 @@
 import CR.PTDepend
 import CR.ExtStore
+import CR.StickerTrace
 /-!
 # W1c B1: the layer-7 store the loop reads (613.4a-d, 613.7, 613.8, 611.2c, 514.2)
 
@@ -68,8 +69,31 @@ def dsP (g : Game) : List DEff :=
   g.pteffs.zipIdx.map fun e => { obj := e.1.1, eff := { layer := .ptSet, ts := 0, pos := e.2, f := fun _ => (e.1.2.1, e.1.2.2.1) },
                                  dur := if e.1.2.2.2 then .eot else .forever }
 
+/-- A power and toughness sticker uses its current holder. Rows written by
+older builds already have a layer effect for the original holder. -/
+def stickerEffect (g : Game) (r : List Int) (pos : Nat) : Option DEff :=
+  let current := StickerTrace.holder g.evs r
+  if r.getD 2 0 == 2 && decide (0 ≤ current) &&
+      (r.getD 8 0 == 1 || current != r.getD 3 (-1)) then
+    some { obj := current.toNat, eff := effOf 0 (r.getD 5 0) (r.getD 6 0) (r.getD 4 0).toNat pos,
+           dur := .forever }
+  else none
+
+def dsSticker (g : Game) : List DEff :=
+  (g.ext StickerTrace.tag).zipIdx.filterMap (fun (r, pos) => stickerEffect g r pos)
+
+theorem dsSticker_layer (g : Game) (d : DEff) (mem : d ∈ dsSticker g) :
+    d.eff.layer = .ptSet := by
+  obtain ⟨⟨r, pos⟩, _, found⟩ := List.mem_filterMap.mp mem
+  unfold stickerEffect at found
+  dsimp only at found
+  split at found
+  · cases found
+    rfl
+  · cases found
+
 /-- every resolved P/T effect alive in the game -/
-def dsAll (g : Game) : List DEff := dsP g ++ dsOf g
+def dsAll (g : Game) : List DEff := (dsP g ++ dsSticker g) ++ dsOf g
 
 theorem erG_setPT (q) (g : Game) : erG (Gm.setPT q g) = erG g := by
   simp only [erG, Gm.setPT, List.map_map]; rfl
@@ -95,7 +119,7 @@ theorem lsOnBf_setPT (q) (g : Game) : lsOnBf (Gm.setPT q g) = lsOnBf g := by
   funext i; simp only [lsOnBf, Gm.setPT, List.any_map]; rfl
 
 theorem dsAll_setPT (q) (g : Game) : dsAll (Gm.setPT q g) = dsAll g := by
-  simp only [dsAll, dsOf, lsOnBf_setPT]; rfl
+  simp only [dsAll, dsOf, dsSticker, lsOnBf_setPT]; rfl
 
 theorem ptStore_dep (base sab) (q) (g : Game) (o : GO) :
     ptStore base sab (Gm.setPT q g) (Gm.upd q g o) = ptStore base sab g o := by
@@ -116,6 +140,10 @@ def wgStore (base : Nat → Int × Int) (sab : Nat → List Sab) (g : Game) : WG
 /-- add a row computed on the game as the effect resolves -/
 def rowE (row : Game → List Int) : EffI :=
   .gen (fun _ o => o) (fun g => Ext.put g tag (row g)) (fun _ => Ext.kept_id) (Ext.put_book tag row)
+
+@[simp] theorem dsSticker_rowE (row : Game → List Int) (g : Game) :
+    dsSticker ((rowE row).run g) = dsSticker g := by
+  simp [dsSticker, stickerEffect, rowE, EffI.run, genRun, Ext.put, tag, StickerTrace.tag]
 
 /-- the row of an effect on object t (chosen as it resolves, 611.2c) of kind k, timestamp = the game's
 next object number (later than every object present, 613.7a/613.7b), ending at cleanup if eot -/

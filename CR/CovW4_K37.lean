@@ -35,9 +35,8 @@ theorem put_needs_tickets (pl s i : Nat) (g : Game) (h : g.pctr pl PK.ticket < c
 
 theorem put_pays (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     (put pl s i g).pctr pl PK.ticket = g.pctr pl PK.ticket - cost g pl s := by
-  simp only [put, h, ite_true, place]; split
-  · simp
-  · split <;> simp
+  simp only [put, h, ite_true, place]
+  split <;> simp
 
 /-- THEOREM (123.3, 123.4, 613.7k, 123.1): once put on, the sticker is on that object (the object is
 stickered), with a new timestamp (the game's next object number); it is a record, not an object: no object
@@ -46,21 +45,23 @@ theorem put_on (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     row g pl s i ∈ (put pl s i g).ext sTag ∧ stickered (put pl s i g) i = true ∧
     (row g pl s i).getD 4 0 = (g.fresh : Int) ∧ (put pl s i g).objs = g.objs := by
   have hm : row g pl s i ∈ (put pl s i g).ext sTag := by
-    simp only [put, h, ite_true, place]; split
-    · simp [sTag, LayerStore.tag]
-    · split <;> simp
+    simp only [put, h, ite_true, place]
+    split <;> simp
   refine ⟨hm, List.any_eq_true.mpr ⟨_, hm, by simp⟩, rfl, (put_book pl s i g).1⟩
 
-/-- THEOREM (123.8, 613.4b, 613.7k): a power and toughness sticker puts a "sets base power and toughness
-to a/b" effect (layer 7b, no end, the sticker's timestamp) for the object into the layer-7 store the
-loop's P/T rule reads -/
-theorem pt_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) (hk : kindOf g pl s = 2) :
-    [(i : Int), 0, aOf g pl s, bOf g pl s, (g.fresh : Int), -1] ∈ (put pl s i g).ext LayerStore.tag ∧
-    LayerStore.decode (put pl s i g).cleanups ([(i : Int), 0, aOf g pl s, bOf g pl s, (g.fresh : Int), -1], 0) =
-      some { obj := i, eff := LayerStore.effOf 0 (aOf g pl s) (bOf g pl s) g.fresh 0, dur := .forever } := by
-  constructor
-  · simp only [put, h, ite_true, place, hk]; simp
-  · simp [LayerStore.decode, LayerStore.liveRow]
+/-- 123.8: a placed power and toughness sticker contributes a 7b effect
+to its current object's layer calculation. -/
+theorem pt_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
+    (hk : kindOf g pl s = 2) :
+    ∃ pos, {
+      obj := i
+      eff := LayerStore.effOf 0 (aOf g pl s) (bOf g pl s) g.fresh pos
+      dur := .forever } ∈ LayerStore.dsSticker (put pl s i g) := by
+  have mem := (put_timestamp pl s i g h).1
+  obtain ⟨pos, indexed⟩ := List.mem_iff_getElem?.mp mem
+  refine ⟨pos, List.mem_filterMap.mpr ⟨(row g pl s i, pos),
+    List.mk_mem_zipIdx_iff_getElem?.mpr indexed, ?_⟩⟩
+  simp [LayerStore.stickerEffect, StickerTrace.holder, row, hk]
 
 /-- THEOREM (123.7, 613.1f): an ability sticker gives the object the ability: a layer-6 effect adding its
 keyword, lasting the whole game, with the sticker's timestamp, among the live layer-6 effects kw6 reads -/
