@@ -553,20 +553,44 @@ theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (
       · exact h.2.2 o h1 htk
       · have hxz : x.zone = .hand := by simp [saQ] at hq; exact hq.2.1
         rcases h.2.2 x hx (htk' ▸ htk) with e | e <;> rw [hxz] at e <;> cases e
+/-- 115.6: modes may provide a target range. Modes without a minimum
+keep the exact target count from their existing card data. -/
+def targetCountOK (R : Rules) (name mode count : Nat) : Bool :=
+  match R.minTg name mode with
+  | none => count == R.ntg name mode
+  | some lower => decide (lower ≤ count ∧ count ≤ R.ntg name mode)
+
+theorem targetCountOK_interval (R : Rules) (name mode count lower : Nat)
+    (h : R.minTg name mode = some lower) :
+    targetCountOK R name mode count = true ↔ lower ≤ count ∧ count ≤ R.ntg name mode := by
+  simp [targetCountOK, h]
+
 /-- 601.2b/c/f: the announced choices are legal: an existing mode, X only if the cost has {X}, the
 number of targets the mode needs, every target legal now, none twice within one "target" (115.3) -/
 def choiceOK (R : Rules) (g : Game) (legal : Game → Tgt → Bool) (src nm md x : Nat) (tg : List Tgt) : Bool :=
   !R.isLand nm &&   -- 305.9 (R20): a land card is never cast as a spell
-    decide (md < R.modes nm) && (R.xs nm != 0 || x == 0) && tg.length == R.ntg nm md && tg.all (legalG legal g src) &&
+    decide (md < R.modes nm) && (R.xs nm != 0 || x == 0) && targetCountOK R nm md tg.length && tg.all (legalG legal g src) &&
     !tg.contains (.obj g.fresh) &&   -- 115.5 (R18): the spell (it will be object g.fresh on the stack) is no target of itself
     tgroupsOK (R.tinst nm md) tg     -- 115.3 (R19): no duplicate within one instance of "target"
 
+
+/-- A mode allowing zero targets can be announced with an empty list
+when its non-target cast choices are valid. -/
+theorem choiceOK_zero_targets (R : Rules) (g : Game) (legal : Game → Tgt → Bool) (source name mode x : Nat)
+    (hland : R.isLand name = false) (hmode : mode < R.modes name)
+    (hx : R.xs name ≠ 0 ∨ x = 0) (hzero : R.minTg name mode = some 0) :
+    choiceOK R g legal source name mode x [] = true := by
+  simp [choiceOK, targetCountOK, hland, hmode, hx, hzero]
+  generalize R.tinst name mode = groups
+  induction groups with
+  | nil => rfl
+  | cons _ more ih => simpa [tgroupsOK] using ih
 
 /-- 708.2a/708.4 (R31, GAPS 315): a face-down spell has no name and no text: one mode, no {X}, no
 targets, not a land card; its announcement is checked against these characteristics, not the
 printed card's -/
 def fdR (R : Rules) : Rules :=
-  { R with modes := fun _ => 1, ntg := fun _ _ => 0, xs := fun _ => 0, tinst := fun _ _ => [], isLand := fun _ => false }
+  { R with modes := fun _ => 1, ntg := fun _ _ => 0, minTg := fun _ _ => none, xs := fun _ => 0, tinst := fun _ _ => [], isLand := fun _ => false }
 
 /-- the card data the castC announcement check reads: the face-down view when cast face down -/
 def chR (R : Rules) (fd : Bool) : Rules := if fd then fdR R else R

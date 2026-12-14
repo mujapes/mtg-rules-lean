@@ -15,6 +15,35 @@ The loop itself always intersects it with `GameValidStack.tgtGen` via `legalG`:
 namespace CR.TargetRule
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
+/-- The default object target must be a visible battlefield permanent.
+Card text that names another zone supplies a different target predicate. -/
+def targetPermanent (g : Game) (id : Nat) : Option GO :=
+  (findBf g id).filter (fun _ => !(g.out.any (·.1 == id)))
+
+def permanentTarget (g : Game) : Tgt → Bool
+  | .obj id => (targetPermanent g id).isSome
+  | .pl _ => false
+
+/-- "Any target" means a player, creature, planeswalker, or battle. -/
+def anyTarget (g : Game) : Tgt → Bool
+  | .pl seat => liveP g seat
+  | .obj id => (targetPermanent g id).any fun o =>
+      o.p.isCreature || o.p.pw || o.p.hasType SB.CT.battle
+
+theorem permanentTarget_on_battlefield (g : Game) (source id : Nat)
+    (h : legalG permanentTarget g source (.obj id) = true) :
+    ∃ o, findBf g id = some o ∧ (g.out.any (·.1 == id)) = false := by
+  have ht : permanentTarget g (.obj id) = true := (Bool.and_eq_true_iff.mp h).1
+  cases ho : findBf g id with
+  | none => simp [permanentTarget, targetPermanent, ho] at ht
+  | some o => exact ⟨o, rfl, by simpa [permanentTarget, targetPermanent, ho] using ht⟩
+
+theorem anyTarget_object (g : Game) (id : Nat) (o : GO)
+    (h : findBf g id = some o) (hp : (g.out.any (·.1 == id)) = false) :
+    anyTarget g (.obj id) = true ↔
+      o.p.isCreature = true ∨ o.p.pw = true ∨ o.p.hasType SB.CT.battle = true := by
+  simp [anyTarget, targetPermanent, h, hp, or_assoc]
+
 /-! ## the general part -/
 
 theorem gen_prot (g : Game) (s : SB.Perm) (t : Nat) (o : GO) (ho : objById g t = some o)

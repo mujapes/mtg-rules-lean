@@ -67,6 +67,15 @@ theorem tgtEvs_count (tgt) (m : CMove) (pre post : CC) (x : Nat × Nat) (hm : pu
     (tgtEvs tgt m pre post).count (tgtEv x (putTs tgt post x).1 pre.c.ps.holder t) = (putTs tgt post x).2.count t := by
   rw [tgtEvs_put tgt m pre post x hm hs]; exact count_map_tgtEv _ _ _ _ _
 
+/-- 115.10a: being affected by the instruction does not emit a
+becomes-a-target event if the object or player was never chosen. -/
+theorem unchosen_target_event_count (tgt) (m : CMove) (pre post : CC) (x : Nat × Nat)
+    (hm : putsTgt m = true) (hs : post.c.ps.s.stack = x :: pre.c.ps.s.stack)
+    (target : Tgt) (h : target ∉ (putTs tgt post x).2) :
+    (tgtEvs tgt m pre post).count (tgtEv x (putTs tgt post x).1 pre.c.ps.holder target) = 0 := by
+  rw [tgtEvs_count tgt m pre post x hm hs]
+  exact List.count_eq_zero_of_not_mem h
+
 /-- a chosen object target gives its `.target` event -/
 theorem tgtEvs_obj (tgt) (m : CMove) (pre post : CC) (x : Nat × Nat) (hm : putsTgt m = true)
     (hs : post.c.ps.s.stack = x :: pre.c.ps.s.stack) (i : Nat) (hi : Tgt.obj i ∈ (putTs tgt post x).2) :

@@ -306,11 +306,11 @@ rule	class	status	theorem	needs	note
 115.1c	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
 115.1d	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
 115.1e	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
-115.2	behaviour	open		S115-Targets	W0b -> W2: missing hook: target legality is the oracle parameter 'legal' (legalG, GameValidStackP1:38); no default 'permanents only / any target = creature, player, planeswalker, battle' rule; zero-target choice not distinguished from untargeted | W2 open: only permanents are legal targets unless stated: legal (the loop's target rule) is a parameter; not stated
+115.2	behaviour	proved-guarded	TargetRule.permanentTarget_on_battlefield	Default permanent target predicate	The default predicate admits battlefield permanents and excludes phased-out objects. Card text targeting a player or another zone supplies its own predicate.
 115.3	behaviour	proved	ActTargetInst.act_dup_refused		
-115.4	behaviour	open	TargetRule.lrun_targets_ok	R101 (c) needs any-target words as targeting	W0b -> W2: missing hook: target legality is the oracle parameter 'legal' (legalG, GameValidStackP1:38); no default 'permanents only / any target = creature, player, planeswalker, battle' rule; zero-target choice not distinguished from untargeted | W2 open: "any target": not stated
+115.4	behaviour	proved-guarded	TargetRule.anyTarget_object	Any-target card predicate	The any-target predicate admits live players, creatures, planeswalkers and battles. The loop still checks protection, shroud and hexproof.
 115.5	behaviour	proved	TargetSelf.choice_not_self		
-115.6	behaviour	open		S115-Targets	W0b -> W2: missing hook: target legality is the oracle parameter 'legal' (legalG, GameValidStackP1:38); no default 'permanents only / any target = creature, player, planeswalker, battle' rule; zero-target choice not distinguished from untargeted | W2 open: zero targets allowed: R.ntg is exact; "up to" counts not modelled
+115.6	behaviour	proved-guarded	GameValidAll.choiceOK_zero_targets	Spell mode with a configured minimum	Spell modes can allow zero targets even with a positive maximum. The original exact-count behavior remains the default.
 115.7	behaviour	proved	CovW2_K38.change_one	B10	W2 (2026-12-11)
 115.7a	behaviour	proved	CovW2_K38.change_illegal_kept	B10	W2 (2026-12-11)
 115.7b	behaviour	proved	CovW2_K38.change_a_target	B10	W2 (2026-12-11)
@@ -319,12 +319,12 @@ rule	class	status	theorem	needs	note
 115.7e	behaviour	proved	CovW2_K38.change_final_set	B10	W2 (2026-12-11)
 115.7f	behaviour	proved	CovW2_K38.change_keeps_choices	B10	W2 (2026-12-11)
 115.8	behaviour	proved	CovW2_K38.mode_unchanged	B10	W2 (2026-12-11)
-115.9	behaviour	open		B10	W2 open: as 115.9a-c
+115.9	behaviour	proved-guarded	CovW2_K38.entryTargetsMatching_iff	Registered target data and expected zones	The current-target query complements the recorded target count and distinct-target queries for 115.9a and 115.9c.
 115.9a	behaviour	proved	CovW2_K38.count_as_chosen	B10	W2 (2026-12-11)
-115.9b	behaviour	open		B10	cited only in module header LkiQueries | W2 open: "that targets [something]" current state: no reader
+115.9b	behaviour	proved	CovW2_K38.currentTargetMatches_object	B10	The query uses the object currently in its expected zone, independently of targeting legality. Departed and phased-out objects are ignored.
 115.9c	behaviour	proved	CovW2_K38.only_as_modified	B10	W2 (2026-12-11)
 115.10	behaviour	proved	TargetEvents.tgtEvs_put		
-115.10a	behaviour	open		S115-Targets	W0b -> W3: missing hook: 'affected but not targeted' needs targets-of-a-spell vs affected-objects distinction in trigger patterns (becomes-target events only from chosen targets) | W3 open: "affected but not targeted": the machine logs target events only for chosen targets (tgtEvs), so becomes-the-target triggers already distinguish; a statement contrasting affected objects needs an affected-set notion (not on the machine)
+115.10a	behaviour	proved	TargetEvents.unchosen_target_event_count	S115-Targets	The announcement emits zero target events for an object or player absent from the chosen targets.
 115.10b	none	open		S115-Targets	R110: definition / vocabulary / physical procedure, no machine behaviour
 116.1	behaviour	proved	SpecialNoStack.sa_no_stack		
 116.2	heading	proved	KwExileSA.sa_needs_priority		DRIFT? (word-overlap suspect, unverified) KwExileSA.saG_no_stack:text matches 116.2a

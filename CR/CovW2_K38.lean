@@ -179,4 +179,33 @@ theorem only_as_modified (s : FC) (tgt) (sp : Nat) (c : Nat × Nat × List Tgt) 
     (tgtC s tgt (sp, 0))[n]? = (c.2.2[n]?).map (retgtAt (s.cc.c.ps.s.g.ext 52) sp n) := by
   rw [tgtC_reads s tgt sp c h, retgtL_get]; simp
 
+/-- 115.9b: inspect the current target in its expected zone. Use the
+current object or player even if the spell could no longer choose it. -/
+def currentTargetMatches (g : Game) (zone : Nat → Zone) (object : GO → Bool) (player : Nat → Bool) :
+    Tgt → Bool
+  | .obj id => !(g.out.any (·.1 == id)) &&
+    (objById g id).any (fun o => o.zone == zone id && object o)
+  | .pl seat => liveP g seat && player seat
+
+def entryTargetsMatching (s : FC) (tgt : (Nat × Nat) → List Tgt) (key : Nat × Nat)
+    (zone : Nat → Zone) (object : GO → Bool) (player : Nat → Bool) : Bool :=
+  let state := s.cc.c.ps.s
+  state.stack.contains key &&
+    (tgtE state (tgtC s tgt) key).any (currentTargetMatches state.g zone object player)
+
+theorem currentTargetMatches_object (g : Game) (zone : Nat → Zone) (object : GO → Bool)
+    (player : Nat → Bool) (id : Nat) :
+    currentTargetMatches g zone object player (.obj id) = true ↔
+      (g.out.any (·.1 == id)) = false ∧
+        ∃ o, objById g id = some o ∧ o.zone = zone id ∧ object o = true := by
+  simp [currentTargetMatches, Option.any_eq_true]
+
+theorem entryTargetsMatching_iff (s : FC) (tgt : (Nat × Nat) → List Tgt) (key : Nat × Nat)
+    (zone : Nat → Zone) (object : GO → Bool) (player : Nat → Bool) :
+    entryTargetsMatching s tgt key zone object player = true ↔
+      key ∈ s.cc.c.ps.s.stack ∧
+        ∃ target ∈ tgtE s.cc.c.ps.s (tgtC s tgt) key,
+          currentTargetMatches s.cc.c.ps.s.g zone object player target = true := by
+  simp [entryTargetsMatching, List.any_eq_true]
+
 end CR.CovW2_K38
