@@ -82,4 +82,87 @@ theorem streamState_stops (s : FC) (inputs : Nat → FIn) (n : Nat)
     streamState R ctr cpy dest tgt legal X a s inputs n = s :=
   lrun_over R ctr cpy dest tgt legal X a (prefixInputs inputs n) s over
 
+/-- A certificate for the mandatory-loop draw rule. The supplied legality
+and mandatory predicates classify the game's actual choices. The certificate
+proves progress and closure on every legal continuation in the loop region. -/
+structure MandatoryLoop (allowed mandatory : FC → FIn → Prop)
+    (unlimited : FC → Prop) (initial : FC) : Type where
+  region : FC → Prop
+  starts : region initial
+  ongoing : ∀ s, region s → gameOver R.table.n s = false
+  fullRange : ∀ s, region s → unlimited s
+  progresses : ∀ s, region s → ∃ i, allowed s i ∧ lstep R ctr cpy dest tgt legal X a s i ≠ s
+  onlyMandatory : ∀ s i, region s → allowed s i → mandatory s i
+  closed : ∀ s i, region s → allowed s i → region (lstep R ctr cpy dest tgt legal X a s i)
+  period : Nat
+  positivePeriod : 0 < period
+  phase : FC → Nat
+  phaseBound : ∀ s, region s → phase s < period
+  eventsAt : Nat → List Event
+  visibleCycle : ∃ i < period, eventsAt i ≠ []
+  advances : ∀ s i, region s → allowed s i →
+    phase (lstep R ctr cpy dest tgt legal X a s i) = (phase s + 1) % period
+  repeatsEvents : ∀ s i, region s → allowed s i →
+    let next := lstep R ctr cpy dest tgt legal X a s i
+    next.cc.c.ps.s.g.evs = s.cc.c.ps.s.g.evs ++ eventsAt (phase s)
+
+/-- Every legal stream prefix stays in the certified region. A progress
+certificate is additional evidence, separate from running any finite prefix. -/
+theorem mandatoryLoop_prefix (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (loop : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s)
+    (inputs : Nat → FIn)
+    (legalInputs : ∀ n, allowed (streamState R ctr cpy dest tgt legal X a s inputs n) (inputs n)) :
+    ∀ n, loop.region (streamState R ctr cpy dest tgt legal X a s inputs n) := by
+  intro n
+  induction n with
+  | zero => exact loop.starts
+  | succ n ih =>
+    have step : streamState R ctr cpy dest tgt legal X a s inputs (n + 1) =
+        lstep R ctr cpy dest tgt legal X a (streamState R ctr cpy dest tgt legal X a s inputs n) (inputs n) := by
+      simp [streamState, prefixInputs, List.range_succ, lrun, List.foldl_append]
+    rw [step]
+    exact loop.closed _ _ ih (legalInputs n)
+
+theorem mandatoryLoop_period (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (loop : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s)
+    (inputs : Nat → FIn)
+    (legalInputs : ∀ n, allowed (streamState R ctr cpy dest tgt legal X a s inputs n) (inputs n))
+    (n : Nat) :
+    let state := streamState R ctr cpy dest tgt legal X a s inputs
+    (state (n + loop.period + 1)).cc.c.ps.s.g.evs.drop
+      (state (n + loop.period)).cc.c.ps.s.g.evs.length =
+    (state (n + 1)).cc.c.ps.s.g.evs.drop (state n).cc.c.ps.s.g.evs.length := by
+  let state := streamState R ctr cpy dest tgt legal X a s inputs
+  have inside := mandatoryLoop_prefix R ctr cpy dest tgt legal X a allowed mandatory unlimited s loop inputs legalInputs
+  have step (k : Nat) : state (k + 1) = lstep R ctr cpy dest tgt legal X a (state k) (inputs k) := by
+    simp [state, streamState, prefixInputs, List.range_succ, lrun, List.foldl_append]
+  have phase (k : Nat) : loop.phase (state k) = (loop.phase s + k) % loop.period := by
+    induction k with
+    | zero =>
+      change loop.phase s = (loop.phase s + 0) % loop.period
+      simp [Nat.mod_eq_of_lt (loop.phaseBound _ loop.starts)]
+    | succ k ih =>
+      rw [step, loop.advances _ _ (inside k) (legalInputs k), ih,
+        Nat.mod_add_mod, Nat.add_assoc]
+  have suffix (k : Nat) :
+      (state (k + 1)).cc.c.ps.s.g.evs.drop (state k).cc.c.ps.s.g.evs.length =
+        loop.eventsAt (loop.phase (state k)) := by
+    rw [step, loop.repeatsEvents _ _ (inside k) (legalInputs k)]
+    exact List.drop_left
+  change (state (n + loop.period + 1)).cc.c.ps.s.g.evs.drop
+      (state (n + loop.period)).cc.c.ps.s.g.evs.length =
+    (state (n + 1)).cc.c.ps.s.g.evs.drop (state n).cc.c.ps.s.g.evs.length
+  rw [suffix, suffix, phase, phase, ← Nat.add_assoc, Nat.add_mod_right]
+
+/-- 104.4b / 733.4: record a global draw from a mandatory-loop certificate.
+The executor does not infer this certificate from its announcement cutoff. -/
+def recordMandatoryDraw (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (_certificate : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s) : FC :=
+  { s with cc.c := setGame (EffWinLose.drawE.run s.cc.c.ps.s.g) s.cc.c }
+
+theorem mandatoryDraw_stops (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (certificate : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s) :
+    gameOver R.table.n (recordMandatoryDraw R ctr cpy dest tgt legal X a allowed mandatory unlimited s certificate) = true := by
+  simp [gameOver, recordMandatoryDraw, setGame, EffWinLose.globalDraw_recorded]
+
 end CR.RunRelation
