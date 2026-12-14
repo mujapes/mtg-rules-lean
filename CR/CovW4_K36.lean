@@ -189,41 +189,28 @@ theorem cmdr_to_command (i : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hi : 
   simp only [Bool.and_eq_true, beq_iff_eq] at hq
   exact ⟨x, hx, h1, y, hy, hq.1, h2, h3⟩
 
-/-- the conspiracy / vanguard step of the zone set-up -/
-def g3Of (c : Cfg) (g : Game) : Game :=
-  { g with objs := g.objs.map (fun o => if startsInCommand c o then
-      { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
-
-/-- THEOREM (103.2e, 315.6, 905.5, 109.4g, 613.7j; 902.6, 313.5, 109.4e, 613.7i): each conspiracy and
-vanguard card is put into the command zone controlled by its owner, with the timestamp of the beginning of
-the game -/
-theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id) :
-    ∃ x ∈ (g3Of c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = x.owner ∧ x.owner = o.owner ∧ x.p.ts = 0 := by
+/-- 103.2e, 315.6, 905.5, 109.4g, 613.7j: the command-zone setup
+puts each eligible selection under its owner's control at timestamp zero. -/
+theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
+    (hc : startsInCommand c o = true) :
+    ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧
+      x.p.ctrl = x.owner ∧ x.owner = o.owner ∧ x.p.ts = 0 := by
   let x : GO := { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
-  refine ⟨x, List.mem_map.mpr ⟨o, ho, ?_⟩, rfl, rfl, rfl, rfl, rfl⟩
-  exact if_pos hc
+  exact ⟨x, List.mem_map.mpr ⟨o, ho, by simp [hc, x]⟩, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem setupZ_eq (c : Cfg) (g : Game) :
-    setupZ c g = let g3 := g3Of c (c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g)
-        (setupCompanions c g.pls.length (setupSideboard c g)))
-      { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
-                dlook := g3.dlook ++ (g3.objs.filter (fun o => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun o => (o.owner, o.p.id)) } := rfl
-
-/-- THEOREM (702.106a, 905.4a, 315.5b, 315.7): a conspiracy with hidden agenda starts face down (it is in
-the face-down record, so it has no abilities, GameTrig.hasAbil) and its owner (its controller) may look at
-it (Game.dlook) -/
-theorem hidden_down (c : Cfg) (g : Game) (i : Nat) (hc : (i, true) ∈ c.consp) :
-    fdRow i ∈ (setupZ c g).down := by
-  rw [setupZ_eq]; simp only [List.mem_append, List.mem_map, List.mem_filter]
-  exact Or.inr ⟨(i, true), ⟨hc, rfl⟩, rfl⟩
-
-theorem hidden_look (c : Cfg) (g : Game) (i : Nat) (hc : (i, true) ∈ c.consp) (o : GO)
-    (ho : o ∈ (g3Of c (c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g)
-        (setupCompanions c g.pls.length (setupSideboard c g)))).objs)
-    (hi : o.p.id = i) : (o.owner, i) ∈ (setupZ c g).dlook := by
-  rw [setupZ_eq]; simp only [List.mem_append, List.mem_map, List.mem_filter]
-  refine Or.inr ⟨o, ⟨ho, ?_⟩, by rw [hi]⟩
-  simp only [List.any_eq_true, List.mem_filter]; exact ⟨(i, true), ⟨hc, rfl⟩, by simp [hi]⟩
+/-- 905.4a: an eligible hidden-agenda selection starts face down and its
+owner can look at it. Both records refer to a card actually in setup. -/
+theorem hidden_conspiracy (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
+    (hc : conspiracyFromSideboard c o = true) (hh : (o.p.id, true) ∈ c.consp) :
+    fdRow o.p.id ∈ (commandSetup c g).down ∧
+      (o.owner, o.p.id) ∈ (commandSetup c g).dlook := by
+  have eligible : c.consp.any (fun pick => pick.1 == o.p.id && pick.2) = true :=
+    List.any_eq_true.mpr ⟨(o.p.id, true), hh, by simp⟩
+  have hmem : o ∈ g.objs.filter (fun x =>
+      conspiracyFromSideboard c x && c.consp.any (fun pick => pick.1 == x.p.id && pick.2)) :=
+    List.mem_filter.mpr ⟨ho, by simp [hc, eligible]⟩
+  exact ⟨List.mem_append_right _ (List.mem_map.mpr ⟨o, hmem, rfl⟩),
+    List.mem_append_right _ (List.mem_map.mpr ⟨o, hmem, rfl⟩)⟩
 
 /-- THEOREM (103.2a, 100.4): a sideboard card set aside is outside the game -/
 theorem side_out (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)

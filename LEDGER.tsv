@@ -41,7 +41,7 @@ rule	class	status	theorem	needs	note
 103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
 103.2c	behaviour	open		B7	
 103.2d	behaviour	partial	PregameV.setupStickerSeat_public	B7	The setup validates supplied sheet selections and records selected sheets publicly. The caller supplies the random draw and opened-product inventory.
-103.2e	behaviour	open		B7	
+103.2e	behaviour	proved	CovW4_K36.consp_cmd	B7	Selected conspiracy cards must be in the sideboard and have the conspiracy card type. Setup moves them to command under their owner.
 103.3	behaviour	proved	Pregame.shuffle_same_cards		
 103.3a	behaviour	proved	PregameV.supplementaryOrder_perm	B7	The owner supplies the shuffled order. In-range opponents may shuffle or cut each deck before setup records it face down. All edits preserve the deck multiset.
 103.4	behaviour	proved	StartLife.normal_start		
@@ -3178,6 +3178,6 @@ rule	class	status	theorem	needs	note
 905.2c	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.4	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-905.4a	behaviour	open		B3	
+905.4a	behaviour	proved	CovW4_K36.hidden_conspiracy	B3	An eligible hidden agenda starts face down. CovW4_K35.consUp_taken and consUp_run cover turning it face up as a special action.
 905.5	behaviour	open		B3	
 905.6	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

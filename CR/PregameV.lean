@@ -166,8 +166,12 @@ def mullsV (c : Cfg) (pl : Nat) (requested : List (List Nat)) (bot : List Nat) (
   if shs = [] then kept
   else bottomNew pl kept.fresh (toLibAll pl (bot.take (bottomN c shs.length)) kept)
 
+def conspiracyFromSideboard (c : Cfg) (o : GO) : Bool :=
+  (o.zone == .outside || (o.zone == .library && c.side.contains o.p.id)) &&
+    o.p.ctype.testBit SB.CT.conspiracy && c.consp.any (·.1 == o.p.id)
+
 def startsInCommand (c : Cfg) (o : GO) : Bool :=
-  c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id
+  conspiracyFromSideboard c o || c.vang.contains o.p.id
 
 private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
 
@@ -221,13 +225,22 @@ theorem setupCompanions_recorded (c : Cfg) (n : Nat) (g : Game) (pl id : Nat)
   simp only [setupCompanions, ite_true, List.mem_map]
   exact ⟨(pl, id), List.mem_filterMap.mpr ⟨pl, List.mem_range.mpr hn, by simp [h]⟩, rfl⟩
 
+/-- Put eligible conspiracies and vanguards into command. Hidden agendas
+receive face-down records only when the chosen card is present. -/
+def commandSetup (c : Cfg) (g : Game) : Game :=
+  let hidden := g.objs.filter (fun o =>
+    conspiracyFromSideboard c o && c.consp.any (fun pick => pick.1 == o.p.id && pick.2))
+  { g with
+    objs := g.objs.map (fun o => if startsInCommand c o then
+      { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o)
+    down := g.down ++ hidden.map (fun o => fdRow o.p.id)
+    dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id)) }
+
 /-- 103.2a/c/e: zone set-up before shuffling -/
 def setupZ (c : Cfg) (g : Game) : Game :=
   let g1 := setupCompanions c g.pls.length (setupSideboard c g)
   let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
-  let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if startsInCommand c o then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
-  { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
-             dlook := g3.dlook ++ (g3.objs.filter (fun (o : GO) => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun (o : GO) => (o.owner, o.p.id)) }
+  commandSetup c g2
 
 /-- 103.2d / 123.2: reject duplicate or unavailable sheet IDs and
 enforce the format's sheet counts. -/
