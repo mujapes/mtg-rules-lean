@@ -479,7 +479,7 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
         (Nat.le_refl _) hcost
     have hev : cc.c.ps.s.g.evs.length ≤
         (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g.evs.length := by
-      simpa only [capply, pays, Bool.true_eq, ite_true, costOut, CMove.apply, prune, absorbM, absorbR,
+      simpa only [capply, pays, Bool.true_eq, ite_true, costOut, CMove.apply, prune, pruneRegenerated, absorbM, absorbR,
         absorb, absorbA, absorbB, keepPriorAttackers, logC, setGame, CMove.apply0, TMove.applyT,
         TMove.apply, declEvs, List.append_nil, ite_self, before, costIn] using hmove
     have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
