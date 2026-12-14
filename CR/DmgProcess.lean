@@ -21,11 +21,13 @@ theorem dmgPl_life (src pl n : Nat) (cmb : Bool) (g : Game) (p : SB.Pl) (hp : g.
     (prim src g (.dmgPl pl n cmb)).pls[pl]?.map (fun q => { q with cdm := p.cdm }) = some { p with life := p.life - n } := by
   by_cases hn : n = 0
   · subst hn; simp [prim, hp]
-  · have e := cdmPls_get g src pl n cmb (g.pls.modify pl fun p => { p with life := p.life + -(n : Int) }) pl
-    simp only [prim, hn, liveP, hp, hl, cdmRec_eq, setLife]; simp
-    cases h : (cdmPls g src pl n cmb (g.pls.modify pl fun p => { p with life := p.life + -(n : Int) }))[pl]? with
-    | none => rw [h] at e; simp [List.getElem?_modify, hp] at e
-    | some q => rw [h] at e; simp [List.getElem?_modify, hp] at e; obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := e; cases q; simp_all; omega
+  · simp [prim, hn, liveP, hp, hl, setLife]
+    obtain ⟨record, onlyTally, recorded⟩ := cdmPls_spec g src pl n cmb
+      (g.pls.modify pl fun q => { q with life := q.life + -(n : Int) })
+    rw [recorded]
+    simp [hp]
+    rw [onlyTally]
+    simp [Int.sub_eq_add_neg, hl]
 
 /-- 120.4: damage to a player changes no object -/
 theorem dmgPl_objs (src pl n : Nat) (cmb : Bool) (g : Game) :
