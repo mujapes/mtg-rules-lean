@@ -1,4 +1,4 @@
-import CR.SBAP1
+import CR.KwColour
 /-!
 # 107.13 / 204.2 / 202.2 colour indicators on the printed colour (SB.printedColor)
 
@@ -34,5 +34,19 @@ theorem colourless (syms : List Nat) (h : ∀ c ∈ syms, c = 0) : printedColor 
 
 /-- 204.1 (usually on cards without a mana cost): with no symbols the colour IS the indicator -/
 theorem no_cost (c : Nat) : printedColor [] (some c) = c := rfl
+
+/-- Record the printed mana symbols and color indicator in the base
+color bits used by the game's characteristic readers. -/
+def setPrintedColor (card : Perm) (symbols : List Nat) (indicator : Option Nat) : Perm :=
+  { card with color := printedColor symbols indicator }
+
+/-- Without later color-changing effects, the normal color reader includes
+every color denoted by the printed indicator. -/
+theorem indicator_color_now (g : CR.Gm.Game) (card : Perm) (symbols : List Nat) (indicator kind : Nat)
+    (hc : indicator.testBit kind = true) (hcopy : CR.Gm.l1Hit g card.id = false)
+    (he : g.ceffs = []) (hl : CR.Gm.lsAll g 5 .color = []) :
+    (CR.Gm.colNow g (setPrintedColor card symbols (some indicator))).testBit kind = true := by
+  rw [CR.KwColour.colNow_base g _ he hl, CR.Gm.l1_plain g (setPrintedColor card symbols (some indicator)) hcopy]
+  exact has_indicator symbols indicator kind hc
 
 end CR.ColorInd

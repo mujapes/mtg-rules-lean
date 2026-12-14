@@ -159,16 +159,16 @@ rule	class	status	theorem	needs	note
 107.8b	behaviour	open		S107-NumbersandSymbols	W3 open: as 107.8 (N3+)
 107.9	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.10	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-107.11	behaviour	open		S107-NumbersandSymbols	
-107.12	behaviour	open		S107-NumbersandSymbols	
-107.13	behaviour	open		S107-NumbersandSymbols	cited only in module header ColorIndicator | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: P/T store built (LayerStore) but colour is layer 5 (Game.ceffs); the colour indicator is printed card data with no field on Perm (needs printedColor from the indicator in card data) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+107.11	behaviour	proved	CovW4_K34.pd_pw	B7	The planeswalker face of the planar die logs the planeswalk symbol and triggers its inherent ability.
+107.12	behaviour	proved	CovW4_K34.pd_chaos	B7	The chaos face produces the chaos event used by abilities that trigger when chaos ensues.
+107.13	behaviour	proved-guarded	ColorInd.indicator_color_now	Printed color data before copy and color changes	Printed indicators are included in the live base-color reader when no copy or color-changing effect applies.
 107.14	behaviour	proved	PlayerCtrGame.payPC_removes		
 107.15	behaviour	proved	CovW3_K15.chapter_iff	S107-NumbersandSymbols	cited only in module header SagaChapter | W3: chapter symbol = keyword ability representing a triggered ability (table row chapterT)
 107.15a	behaviour	proved	SagaGame.chaptersG_zero		R112: restated on the machine (SagaGame.chaptersG_zero)
 107.15b	behaviour	proved	SagaGame.chaptersG_iff		R112: restated on the machine (SagaGame.chaptersG_iff)
 107.16	behaviour	open		S107-NumbersandSymbols	cited only in module header ClassLevel | W3 open: class level bars (activated "gain a level" + static per level): the activated part is card data; the static part needs static keyword grants (as 107.8)
 107.16a	behaviour	proved	ClassGame.canGain_iff		R112: restated on the machine (ClassGame.canGain_iff)
-107.17	behaviour	open		S107-NumbersandSymbols	
+107.17	behaviour	proved	Gm.give_ticket_symbol	S107-NumbersandSymbols	One ticket symbol adds one ticket counter to a player.
 107.17a	behaviour	proved	SplitR101a4.ticket_paid	S107-NumbersandSymbols	R101 (a) ticket kind
 107.18	behaviour	proved	CovW2_K03b.pawprint	S107-NumbersandSymbols	cited only in module header Pawprint | W2: proved
 108.1	none	open			

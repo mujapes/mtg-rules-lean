@@ -19,6 +19,11 @@ def PK.rad : Nat := 3
 def givePC (g : Game) (pl k n : Nat) : Game :=
   { g with pctr := fun q j => if q = pl ∧ j = k then g.pctr q j + n else g.pctr q j }
 
+/-- 107.17: one ticket symbol adds one counter to the player's ticket balance. -/
+theorem give_ticket_symbol (g : Game) (pl : Nat) :
+    (givePC g pl PK.ticket 1).pctr pl PK.ticket = g.pctr pl PK.ticket + 1 := by
+  simp [givePC]
+
 /-- 107.14/107.17a/118.3: pay n counters of kind k from player pl (none: can't pay) -/
 def payPC (g : Game) (pl k n : Nat) : Option Game :=
   (CR.PlayerCtrPay.payC (g.pctr pl) k n).map fun b => { g with pctr := fun q j => if q = pl then b j else g.pctr q j }
