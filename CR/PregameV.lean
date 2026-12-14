@@ -96,6 +96,7 @@ structure Cfg where
   companionLegal : List GO → GO → Bool := fun _ _ => false -- starting deck and candidate companion
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
+  primarySeat : Nat → Option Nat := fun _ => none -- team ID to its rightmost seat (805.2)
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
   mulliganRank : Nat → Nat → Option Nat := fun _ _ => none -- mulligan round and seat; defaults to openingRank
   mulliganActions : Nat → Nat → List MulliganAction := fun _ _ => [] -- seat and mulligan round
@@ -554,7 +555,14 @@ def setupTeams (c : Cfg) (g : Game) : Game :=
              tshare := false
              sharedTurnOption := true
              ext := fun tag => if tag = archTag then [[(a : Int)]] else g.ext tag }
-  | .twoHG => { g with sharedTurnOption := g.sharedTurnOption || g.team.isSome }
+  | .twoHG =>
+    let rows := (List.range g.pls.length).filterMap fun seat => do
+      let primary ← c.primarySeat (teamOf g seat)
+      if primary < g.pls.length ∧ teamOf g primary = teamOf g seat then
+        some [(seat : Int), (primary : Int)]
+      else none
+    { g with sharedTurnOption := g.sharedTurnOption || g.team.isSome
+             ext := fun tag => if tag = planarPrimaryTag && g.team.isSome then rows else g.ext tag }
   | _ => g
 
 theorem setupTeams_pls (c : Cfg) (g : Game) : (setupTeams c g).pls = g.pls := by
@@ -892,7 +900,7 @@ def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
   let init := setLife c (pregameHands c n sh0 ml g)
   let opening := setupOpening c n { init with apl := startOf c % n }
   let game := if (List.range n).any (fun p => c.plan p ≠ []) then
-    initialPlane (startOf c % n) opening.g else opening.g
+    initialPlane (planarPrimary opening.g.view (startOf c % n)) opening.g else opening.g
   ({ game with rvl := init.rvl }, opening.pending)
 
 /-- The whole procedure on the game record. -/
@@ -904,9 +912,9 @@ actions, keeps the skipped phenomena on the bottom, and adds no triggers. -/
 theorem pregame_starting_plane (c : Cfg) (n : Nat) (sh0 : Nat → List Nat)
     (ml : Nat → List (List Nat) × List Nat) (g : Game) (id : Nat) (rest : List Nat)
     (enabled : (List.range n).any (fun p => c.plan p ≠ []) = true) :
-    let player := startOf c % n
     let init := setLife c (pregameHands c n sh0 ml g)
-    let opening := setupOpening c n { init with apl := player }
+    let opening := setupOpening c n { init with apl := startOf c % n }
+    let player := planarPrimary opening.g.view (startOf c % n)
     let cards := planarDeckFor opening.g player
     let phenomenon := fun i => CZDeck.hasType opening.g.view i SB.CT.phenomenon
     cards.dropWhile phenomenon = id :: rest →

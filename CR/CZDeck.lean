@@ -831,7 +831,7 @@ theorem planeswalkingEffect_zt (player : Nat) : keepsPlanarZones (planeswalkingE
 
 /-- 901.6: during a turn the active player is the planar controller while
 they are live. If they leave, use the next live seat in turn order. -/
-def planarController (v : GV) : Nat :=
+private def planarTurnSeat (v : GV) : Nat :=
   let live := fun player => (v.pls[player]?).any (fun state => !state.lost)
   if live v.apl then v.apl
   else
@@ -839,17 +839,28 @@ def planarController (v : GV) : Nat :=
     let next := (List.range v.pls.length).find? (fun offset => live (seat offset))
     (next.map seat).getD v.apl
 
+/-- 805.2 / 901.12b: pregame records each Two-Headed Giant seat's primary player. -/
+def planarPrimaryTag : Nat := 108
+
+def planarPrimary (v : GV) (seat : Nat) : Nat :=
+  match (v.ext planarPrimaryTag).find? (fun row => row.head? == some (seat : Int)) with
+  | some [_, primary] =>
+    if (v.pls[primary.toNat]?).any (fun player => !player.lost) then primary.toNat else seat
+  | _ => seat
+
+def planarController (v : GV) : Nat := planarPrimary v (planarTurnSeat v)
+
 theorem planarController_active (v : GV) (player : SB.Pl)
     (hp : v.pls[v.apl]? = some player) (hlive : player.lost = false) :
-    planarController v = v.apl := by
-  simp [planarController, hp, hlive]
+    planarController v = planarPrimary v v.apl := by
+  simp [planarController, planarTurnSeat, hp, hlive]
 
 theorem planarController_next (v : GV) (offset : Nat)
     (dead : (v.pls[v.apl]?).any (fun player => !player.lost) = false)
     (chosen : (List.range v.pls.length).find? (fun i =>
       (v.pls[(v.apl + i + 1) % v.pls.length]?).any (fun player => !player.lost)) = some offset) :
-    planarController v = (v.apl + offset + 1) % v.pls.length := by
-  simp [planarController, dead, chosen]
+    planarController v = planarPrimary v ((v.apl + offset + 1) % v.pls.length) := by
+  simp [planarController, planarTurnSeat, dead, chosen]
 
 /-- 701.31a: a planeswalk requires a live planar controller in a Planechase game. -/
 def canPlaneswalk (g : Game) (player : Nat) : Bool :=

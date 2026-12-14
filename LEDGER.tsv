@@ -3075,7 +3075,7 @@ rule	class	status	theorem	needs	note
 901.11c	behaviour	proved	CovW4_K34.planeswalk_away_event	B3	The live game records a departure for every originally face-up planar card.
 901.12	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-901.12b	behaviour	open		B3	
+901.12b	behaviour	partial	CZDeck.planarController_active; CZDeck.planarController_next; PregameV.pregame_starting_plane	B3	Configured rightmost seats receive planar control for the active team and when the next live team takes over. States without the seating designation fall back to the turn representative; the exact pre-departure handoff is not proved.
 901.12c	behaviour	open		B3	
 901.12d	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_action_count; CovW4_K34.pd_payment	B3	Shared-turn teammates use their own action count and mana pool.
 901.13	behaviour	open		B3	
