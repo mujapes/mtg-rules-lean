@@ -156,6 +156,12 @@ theorem speedUp_not_turn (g : Game) (ap pl : Nat) (h : pl ≠ ap) : speedUp g ap
 theorem maxActive_iff (g : Game) (pl : Nat) : maxActive g pl = true ↔ speedN g pl = 4 := by
   simp [maxActive, maxSpeed]
 
+/-- 702.179f: the continuation of an effect reading an unset speed receives zero. -/
+theorem read_speed_none (g : Game) (pl : Nat) (k : Nat → EffI)
+    (unset : speed? g pl = none) :
+    (EffI.look (fun state => speedN state pl) k).run g = (k 0).run g := by
+  simp [EffI.run, speedN, unset]
+
 /-- THEOREM: the speed effects are generic effects: no object, player or id changes (every loop invariant holds) -/
 theorem incE_objs (g : Game) (pl n : Nat) : ((incE pl n).run g).objs = g.objs := by
   show g.objs.map (fun o => o) = g.objs; simp

@@ -34,6 +34,12 @@ def face (s : Nat) (g : Game) : Nat := g.dieO g.nRand s
 /-- 706: roll an s-sided die and go on with its natural result -/
 def roll (s : Nat) (k : Nat → EffI) : EffI := .look (face s) (fun r => .seq (.book bump bump_book) (k r))
 
+/-- 706.2: read the applicable signed modifiers before advancing the roll counter. -/
+def rollWithModifiers (sides : Nat) (modifiers : Game → List Int) (k : Int → EffI) : EffI :=
+  .look (fun g => (Die.total (modifiers g)).toNat) fun positive =>
+    .look (fun g => (-(Die.total (modifiers g))).toNat) fun negative =>
+      roll sides fun natural => k ((natural : Int) + (positive : Int) - (negative : Int))
+
 /-- 705.1: the side the next flip shows (true = heads) -/
 def coin (g : Game) : Nat := if g.coinO g.nRand then 1 else 0
 
@@ -77,6 +83,15 @@ theorem two_rolls (s s' : Nat) (k : Nat → Nat → EffI) (g : Game) :
 /-- 706.2 on the loop: modifiers are applied to the natural result the input gave -/
 theorem roll_result (s : Nat) (ms : List Int) (g : Game) :
     Die.result { sides := s, nat := face s g, mods := ms } = (g.dieO g.nRand s : Int) + Die.total ms := rfl
+
+theorem rollWithModifiers_run (sides : Nat) (modifiers : Game → List Int)
+    (k : Int → EffI) (g : Game) :
+    (rollWithModifiers sides modifiers k).run g =
+      (k (Die.result { sides, nat := face sides g, mods := modifiers g })).run (bump g) := by
+  have signed : ((Die.total (modifiers g)).toNat : Int) -
+      ((-(Die.total (modifiers g))).toNat : Int) = Die.total (modifiers g) := by
+    cases h : Die.total (modifiers g) <;> simp <;> omega
+  simp only [rollWithModifiers, EffI.run, roll, Die.result, Int.add_sub_assoc, signed]
 
 /-- whatever the input, a roll keeps every game valid (it is an effect of the language) -/
 theorem roll_valid (s : Nat) (k : Nat → EffI) (g : Game) (h : Valid12 g) : Valid12 ((roll s k).run g) :=

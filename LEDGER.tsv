@@ -2398,8 +2398,8 @@ rule	class	status	theorem	needs	note
 702.179b	behaviour	open	SplitR101c.no_speed_until_set	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: definitional, no separate machine consequence: speed is a KwSpeed ext row; "no speed until set" is the absence of a row (KwSpeed.speed? = none), which is the definition itself
 702.179c	behaviour	proved	KwSpeed.inc_from_none		
 702.179d	behaviour	proved	KwSpeed.speedUp_inc		
-702.179e	behaviour	open	KwSpeed.maxActive_iff	sibling theorem KwSpeed.maxActive_iff is this rule's content	SWEEP: definitional, no separate machine consequence: max speed = speed 4 is KwSpeed.maxActive_iff (credited to the speed rows); stating it again would only repeat that definition
-702.179f	behaviour	open	SpeedNull.raise	standalone; needs speed-0 read for effects on Game	SWEEP: definitional, no separate machine consequence: an effect reading a missing speed gets 0 by KwSpeed.speedN's default, which is the definition itself
+702.179e	behaviour	proved-guarded	KwSpeed.maxActive_iff		The game speed predicate tests for exactly four.
+702.179f	behaviour	proved-guarded	KwSpeed.read_speed_none		An effect reading a player’s unset speed receives zero without setting that player’s speed.
 702.180	heading	open			cited only in module header CastKw
 702.180a	behaviour	proved	KwHarmonizeTap.red_harmonize		
 702.180b	behaviour	proved	KwHarmonizeTap.tapped		
@@ -2516,7 +2516,7 @@ rule	class	status	theorem	needs	note
 706.1	behaviour	proved	CovR91.roll_is_face		
 706.1a	behaviour	proved	RandomLoop.roll_face; RandomLoop.roll_realizes_legal_face		Every face in range is realized by the executable roll with a legal oracle. Supplying that face keeps all other entries of the oracle.
 706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
-706.2	behaviour	open	RandomLoop.roll_result	sibling theorem is this rule's content	SWEEP: needs die modifiers on the machine: RandomLoop.roll passes the natural face (Game.dieO) to card data; there is no modifier record (sources of modifiers, 706.2) the loop applies, so "final result after all modifiers" is card data (CovW0_K39.modified_result, rfl)
+706.2	behaviour	partial	RandomLoop.rollWithModifiers_run; CovW0_K39.modified_result		The roll effect reads the natural result and all supplied modifiers from the same game state. General discovery of modifier sources remains open.
 706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	SWEEP: needs optional/costed die modifiers with a mana-ability window during the resolution: EffI.run is Game -> Game (pools in CS), no payment step inside a roll
 706.2b	behaviour	partial	DieRoll.add_survives_reroll		SWEEP: partial stays: needs the modifier choice order (reroll first, then additions) on the machine; DieRoll is a standalone model of Roll/mods
 706.3	heading	open		S706-RollingaDie	W0 Part B: heading in sentence form, no machine behaviour
