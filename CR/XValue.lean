@@ -52,6 +52,18 @@ theorem chooseNumber_input (controller key number : Nat) (body : Nat → EffI) (
   apply chooseNumber_resolves
   simp [setOrd, List.lookup]
 
+/-- 107.3p: X and Y use the same choice machinery, with a separate key
+for each variable. -/
+def chooseXY (controller xKey yKey : Nat) (body : Nat → Nat → EffI) : EffI :=
+  chooseNumber controller xKey (fun x => chooseNumber controller yKey (body x))
+
+theorem chooseXY_input (controller xKey yKey x y : Nat) (body : Nat → Nat → EffI)
+    (g : Game) (h : xKey ≠ yKey) :
+    let selected := setOrd g controller [] [(xKey, x), (yKey, y)]
+    (chooseXY controller xKey yKey body).run selected = (body x y).run selected := by
+  have distinct : (yKey == xKey) = false := by simpa using Ne.symm h
+  simp [chooseXY, chooseNumber, EffI.run, setOrd, List.lookup, distinct]
+
 /-- A gained ability uses its own definition of X, or zero if it has
 no definition. The receiving object's other X values are irrelevant. -/
 def gainedX (value : Game → Option Nat) (body : Nat → EffI) : EffI :=

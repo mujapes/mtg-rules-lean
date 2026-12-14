@@ -136,12 +136,12 @@ rule	class	status	theorem	needs	note
 107.3f	behaviour	proved-guarded	XVal.chooseNumber_resolves	Controller choice recorded for the resolving effect	An undefined X in the effect can read its controller’s recorded number at resolution.
 107.3g	behaviour	proved	Dig.off_stack_mana_value	S107-NumbersandSymbols	The game-state mana-value reader treats mana-cost X as zero outside the stack, even in the presence of an old casting record.
 107.3h	behaviour	partial	Dig.manaCostX	S107-NumbersandSymbols	The mana-cost reader gives zero off the stack and the chosen X on a spell. A generic pay-that-object’s-mana-cost effect remains open.
-107.3i	behaviour	open	XCast.costX_at	R101 (c) helper only; needs X shared across object instances in game	R101 (c) helper only; needs X shared across object instances in game | W2 open: all X on an object equal: not stated
+107.3i	behaviour	proved-guarded	XCast.cost_and_effect_X	Announced X recorded for the spell	Each X symbol in the casting cost uses the same announced number, and the resolving spell receives that number through its recorded choice.
 107.3j	behaviour	partial	XVal.gainedX_undefined	S107-NumbersandSymbols	A gained ability can use its own X definition and defaults to zero. Automatic selection of this path for all granted abilities remains open.
 107.3k	behaviour	open		S107-NumbersandSymbols	W2 open: activation-cost X independent: Ab has no X
 107.3m	behaviour	proved	CovSweep_Cast.etb_x_of_spell		SWEEP: proved on the machine (CovSweep_Cast.etb_x_of_spell)
 107.3n	behaviour	partial	XVal.inheritedCastX_resolves	S107-NumbersandSymbols	Delayed-trigger card data can supply the creator spell ID to read its stored X. Inheriting from a creator’s activation cost remains open.
-107.3p	behaviour	open		S107-NumbersandSymbols	W2 open: Y follows X: no Y on the machine
+107.3p	behaviour	proved-guarded	XVal.chooseXY_input	Distinct controller choice keys	An effect can read independent X and Y choices using the same unrestricted number-choice behavior.
 107.4	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.4a	behaviour	proved	ReduceSym.colored_needs_type		
 107.4b	behaviour	proved	ReduceSym.generic_any_type		

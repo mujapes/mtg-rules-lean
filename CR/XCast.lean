@@ -41,4 +41,16 @@ theorem costX_succ (R : Rules) (nm x : Nat) :
     (costX R nm (x + 1) nm).generic = (costX R nm x nm).generic + R.xs nm := by
   rw [costX_at, costX_at]; exact XCost.at_succ _ _
 
+/-- The cast cost and the resolving spell use the same announced X.
+The cost counts that value once for each X symbol. -/
+theorem cost_and_effect_X (R : Rules) (s : FC) (name spell mode x : Nat) (targets : List Tgt)
+    (hc : s.chs.lookup spell = some (mode, x, targets)) (hd : s.dvs.lookup spell = none) :
+    (costX R name x name).generic = (R.cost name).generic + R.xs name * x ∧
+      effChosen R s.chs s.kicks (spell, 0) s.dvs =
+        R.effMX (spell, 0) mode x ((s.kicks.lookup spell).getD []) := by
+  constructor
+  · rw [costX_at]
+    rfl
+  · simp [effChosen, hc, hd]
+
 end CR.XCast
