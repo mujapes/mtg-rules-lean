@@ -37,4 +37,14 @@ theorem renew_fresh_le (g : Game) (permanent : Nat) : g.fresh ≤ (renew g perma
   Nat.le_add_right _ _
 
 
+def renewMany : Game → List Nat → Game
+  | g, [] => g
+  | g, permanent :: rest => renewMany (renew g permanent) rest
+
+theorem renewMany_fresh_le (g : Game) (permanents : List Nat) :
+    g.fresh ≤ (renewMany g permanents).fresh := by
+  induction permanents generalizing g with
+  | nil => exact Nat.le_refl _
+  | cons i rest ih => exact Nat.le_trans (renew_fresh_le g i) (ih (renew g i))
+
 end CR.StickerClock

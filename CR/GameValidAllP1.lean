@@ -331,8 +331,9 @@ def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
   { tfApply { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) } with tfq := g.tfq }
 
 theorem dnTf_fresh_le (X : RCtx) (l : List Nat) (g : Game) : g.fresh ≤ (dnTf X l g).fresh := by
-  unfold dnTf tfApply
-  exact Nat.le_add_right _ _
+  let ids := l.filter (fun i => !downNow g i)
+  let turned := { g with tback := flipT ids g.tback }
+  exact tfApply_fresh_le { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
 
 theorem dnTf_idz (X : RCtx) (l : List Nat) (g : Game) :
     (dnTf X l g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by

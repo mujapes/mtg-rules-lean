@@ -54,7 +54,7 @@ theorem dnTf_ts (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs
 /-- Separate day/night transform batches consume distinct timestamps. -/
 theorem dnTf_advances (X : RCtx) (l : List Nat) (g : Game) (o : GO) (mem : o ∈ g.objs)
     (battlefield : onBf o = true) (listed : o.p.id ∈ l) (up : downNow g o.p.id = false) :
-    (dnTf X l g).fresh = g.fresh + 1 := by
+    g.fresh + 1 ≤ (dnTf X l g).fresh := by
   have allowed : o.p.id ∈ l.filter (fun i => !downNow g i) :=
     List.mem_filter.mpr ⟨listed, by simp [up]⟩
   exact tfApply_fresh_of_request (reqG X l g) o _ mem battlefield (req_find _ _ _ allowed)

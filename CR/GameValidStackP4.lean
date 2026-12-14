@@ -8,6 +8,7 @@ import CR.GameValidStackP1
 import CR.GameValidStackP2
 import CR.GameValidStackP3
 import CR.Phasing
+import CR.StickerClock
 -- part 4 of CR.GameValidStack (lines 992-1324 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidStack
@@ -150,22 +151,34 @@ def tfO (g : Game) (o : GO) : GO :=
     | none => o
   else o
 
-/-- A nonempty batch of battlefield transforms consumes the shared timestamp. -/
-def tfApply (g : Game) : Game :=
-  let stamped := g.objs.any (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome)
-  { g with objs := g.objs.map (tfO g), tfq := [],
-           fresh := g.fresh + (if stamped then 1 else 0) }
+private def tfTargets (g : Game) : List GO :=
+  g.objs.filter (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome)
 
-theorem tfApply_fresh_le (g : Game) : g.fresh ≤ (tfApply g).fresh :=
-  Nat.le_add_right _ _
+/-- A nonempty batch renews the host timestamps, then assigns later stamps
+to their stickers in order. -/
+def tfApply (g : Game) : Game :=
+  let targets := tfTargets g
+  let base := { g with fresh := g.fresh + (if targets.isEmpty then 0 else 1) }
+  let stamped := StickerClock.renewMany base (targets.map (·.p.id))
+  { g with objs := g.objs.map (tfO g), tfq := [], fresh := stamped.fresh, ext := stamped.ext }
+
+theorem tfApply_fresh_le (g : Game) : g.fresh ≤ (tfApply g).fresh := by
+  exact Nat.le_trans (Nat.le_add_right _ _)
+    (StickerClock.renewMany_fresh_le
+      { g with fresh := g.fresh + (if (tfTargets g).isEmpty then 0 else 1) }
+      ((tfTargets g).map (·.p.id)))
 
 theorem tfApply_fresh_of_request (g : Game) (o : GO) (e : Nat × Option FaceC)
     (mem : o ∈ g.objs) (battlefield : onBf o = true)
     (pending : g.tfq.find? (·.1 == o.p.id) = some e) :
-    (tfApply g).fresh = g.fresh + 1 := by
-  have hit : g.objs.any (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome) = true :=
-    List.any_eq_true.mpr ⟨o, mem, by simp [battlefield, pending]⟩
-  simp [tfApply, hit]
+    g.fresh + 1 ≤ (tfApply g).fresh := by
+  have target : o ∈ tfTargets g := by simp [tfTargets, mem, battlefield, pending]
+  have nonempty : (tfTargets g).isEmpty = false := by
+    cases eq : tfTargets g with
+    | nil => simp [eq] at target
+    | cons => rfl
+  simpa only [tfApply, nonempty, Bool.false_eq_true, ite_false] using
+    StickerClock.renewMany_fresh_le { g with fresh := g.fresh + 1 } ((tfTargets g).map (·.p.id))
 
 theorem tfO_pure (g : Game) : Pure (tfO g) := by
   intro o; unfold tfO; split
