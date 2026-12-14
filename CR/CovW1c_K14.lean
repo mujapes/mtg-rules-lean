@@ -29,8 +29,8 @@ theorem markH_kept (s t : Nat) (g : Game) : Kept (markH s t g) := fun o => by
 theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def markE (s t : Nat) : EffI :=
-  .gen (markH s t) (StickerComponent.adopt .stack s t) (markH_kept s t)
-    (StickerComponent.adopt_book .stack s t)
+  .gen (markH s t) (StickerComponent.merge .stack s t) (markH_kept s t)
+    (StickerComponent.merge_book .stack s t)
 
 /-- 731.2: the merged permanent's characteristics when the spell goes on top: the spell's
 characteristics with the permanent's own id, controller, damage, counters, tapped status,
@@ -63,13 +63,13 @@ def mutateE (s t : Nat) (over : Bool) : EffI :=
   if over then .seq (markE s t) (topE s t) else markE s t
 
 theorem markE_run (s t : Nat) (g : Game) :
-    (markE s t).run g = { StickerComponent.adopt .stack s t g with objs := g.objs.map (markH s t g) } := rfl
+    (markE s t).run g = { StickerComponent.merge .stack s t g with objs := g.objs.map (markH s t g) } := rfl
 
 theorem mutateE_stickers (s t : Nat) (over : Bool) (g : Game)
     (legal : StickerComponent.canAdopt g .stack s t = true) :
     ((mutateE s t over).run g).ext StickerTrace.tag =
-      (g.ext StickerTrace.tag).map (StickerComponent.adoptRow g.evs s t) := by
-  cases over <;> exact StickerComponent.adopt_rows _ _ _ _ legal
+      StickerComponent.mergeRows g s t := by
+  cases over <;> exact StickerComponent.merge_rows _ _ _ _ legal
 
 /-- SCHEMA (608.3d, 702.140c, 731.1): after the mutating spell's effect, its card leaves the stack into
 the component zone (never the battlefield) as a component of the target t; t stays the same object on

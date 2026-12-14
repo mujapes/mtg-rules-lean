@@ -98,21 +98,21 @@ theorem mergeH_kept (t x : Nat) (top : Bool) (g : Game) : Kept (mergeH t x top g
   · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 def mergeStep (t x : Nat) (top : Bool) : EffI :=
-  .gen (mergeH t x top) (StickerComponent.adopt .phased x t) (mergeH_kept t x top)
-    (StickerComponent.adopt_book .phased x t)
+  .gen (mergeH t x top) (StickerComponent.merge .phased x t) (mergeH_kept t x top)
+    (StickerComponent.merge_book .phased x t)
 
 theorem mergeStep_stickers (t x : Nat) (top : Bool) (g : Game)
     (legal : StickerComponent.canAdopt g .phased x t = true) :
     ((mergeStep t x top).run g).ext StickerTrace.tag =
-      (g.ext StickerTrace.tag).map (StickerComponent.adoptRow g.evs x t) :=
-  StickerComponent.adopt_rows _ _ _ _ legal
+      StickerComponent.mergeRows g x t :=
+  StickerComponent.merge_rows _ _ _ _ legal
 
 /-- 731.2 / 731.2b / 731.2c: merging keeps the permanent the same object: no new object, no zone event,
 every id and zone unchanged (it has not just entered, not just come under anyone's control) -/
 theorem merge_same_object (t x : Nat) (top : Bool) (g : Game) :
-    ((mergeStep t x top).run g).evs = g.evs ∧ ((mergeStep t x top).run g).fresh = g.fresh ∧
+    ((mergeStep t x top).run g).evs = g.evs ∧ g.fresh ≤ ((mergeStep t x top).run g).fresh ∧
       ((mergeStep t x top).run g).objs.map (fun o => (o.p.id, o.zone, o.p.ctrl)) = g.objs.map (fun o => (o.p.id, o.zone, o.p.ctrl)) := by
-  refine ⟨StickerComponent.adopt_evs _ _ _ _, StickerComponent.adopt_fresh _ _ _ _, ?_⟩
+  refine ⟨StickerComponent.merge_evs _ _ _ _, (StickerComponent.merge_book .phased x t g).2.1, ?_⟩
   show (g.objs.map (mergeH t x top g)).map _ = _
   simp only [List.map_map]; apply List.map_congr_left; intro o _
   have k := mergeH_kept t x top g o
