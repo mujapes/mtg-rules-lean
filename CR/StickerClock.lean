@@ -63,6 +63,11 @@ def renewMoved (before moved : Game) : Game :=
   let stamped := if moved.fresh = before.fresh then moved else renew moved before.fresh
   { moved with fresh := stamped.fresh, ext := stamped.ext }
 
+@[simp] theorem renewMoved_same (before moved : Game) (same : moved.fresh = before.fresh) :
+    renewMoved before moved = moved := by
+  unfold renewMoved
+  rw [if_pos same]
+
 theorem renewMoved_fresh_le (before moved : Game) :
     moved.fresh ≤ (renewMoved before moved).fresh := by
   unfold renewMoved

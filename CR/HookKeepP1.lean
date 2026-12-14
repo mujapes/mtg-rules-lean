@@ -178,11 +178,11 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact HK.refl _
       · exact XE.hk ⟨rfl, rfl, rfl⟩
-      · exact (moveBf_xe _ _ _).hk
+      · exact (moveBf_xe g t z).hk.trans (renewMoved_hk g _)
   | .sacrifice t rz, g, _ => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact HK.refl _
-      · exact (moveBf_xe _ _ _).hk
+      · exact (moveBf_xe g t z).hk.trans (renewMoved_hk g _)
   | .book f hf, g, h => h g
   | .gen f b _ _, g, h => h g
   | .lose _, _, _ => XE.hk ⟨rfl, rfl, rfl⟩

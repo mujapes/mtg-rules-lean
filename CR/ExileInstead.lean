@@ -29,13 +29,13 @@ theorem noregen_o {g : Game} {t : Nat} {o : GO} (hf : findBf g t = some o) (hr :
 theorem destroy_exiled (rz : Zone → Zone) (hr0 : rz .graveyard = .exile) (g : Game) (t : Nat) (o : GO)
     (hf : findBf g t = some o) (hi : o.p.has SB.Flag.indestr = false)
     (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = []) :
-    (EffI.destroy t rz).run g = moveBf g t .exile := by
+    (EffI.destroy t rz).run g = StickerClock.renewMoved g (moveBf g t .exile) := by
   simp only [EffI.run, destroyZ, hf, hi, hs, noregen_o hf hr, Bool.false_or, Bool.false_eq_true, ite_false]; simp [finAfter, hr0]
 
 /-- 614.6 + 701.21a: also a sacrifice -/
 theorem sacrifice_exiled (rz : Zone → Zone) (hr : rz .graveyard = .exile) (g : Game) (t : Nat) (o : GO)
     (hf : findBf g t = some o) :
-    (EffI.sacrifice t rz).run g = moveBf g t .exile := by
+    (EffI.sacrifice t rz).run g = StickerClock.renewMoved g (moveBf g t .exile) := by
   simp only [EffI.run, sacZ, hf]; simp [finAfter, hr]
 
 /-- 122.1c before 614.6: a shield counter still stops the destruction: nothing moves -/
@@ -55,7 +55,7 @@ theorem indestr_first (rz : Zone → Zone) (g : Game) (t : Nat) (o : GO)
 theorem finality_after (rz : Zone → Zone) (hr0 : rz .graveyard = .graveyard) (g : Game) (t : Nat) (o : GO)
     (hf : findBf g t = some o) (hi : o.p.has SB.Flag.indestr = false)
     (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = []) (hfin : o.p.ctrs.contains SB.CK.finality = true) :
-    (EffI.destroy t rz).run g = moveBf g t .exile := by
+    (EffI.destroy t rz).run g = StickerClock.renewMoved g (moveBf g t .exile) := by
   simp only [EffI.run, destroyZ, hf, hi, hs, noregen_o hf hr, Bool.false_or, Bool.false_eq_true, ite_false]; have hm : SB.CK.finality ∈ o.p.ctrs := by simpa using hfin
   simp [finAfter, hr0, finZ, hm]
 
@@ -63,10 +63,11 @@ theorem finality_after (rz : Zone → Zone) (hr0 : rz .graveyard = .graveyard) (
 theorem replZ_destroy (f : Nat → Zone → Zone) (t : Nat) (hf : f t .graveyard = .exile) (g : Game) (o : GO)
     (hb : findBf g t = some o) (hi : o.p.has SB.Flag.indestr = false)
     (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = []) :
-    ((EffI.destroy t).replZ f).run g = moveBf g t .exile := by
+    ((EffI.destroy t).replZ f).run g = StickerClock.renewMoved g (moveBf g t .exile) := by
   simp only [EffI.replZ]; exact destroy_exiled _ (by simpa using hf) g t o hb hi hs hr
 
 /-- no replacement: the R12 destroy exactly (GameMove.destroy) -/
-theorem no_repl (g : Game) (t : Nat) : (EffI.destroy t).run g = Gm.destroy g t := destroyZ_id g t
+theorem no_repl (g : Game) (t : Nat) :
+    (EffI.destroy t).run g = StickerClock.renewMoved g (Gm.destroy g t) := destroyZ_id g t
 
 end CR.ExileInstead

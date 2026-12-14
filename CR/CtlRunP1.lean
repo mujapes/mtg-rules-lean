@@ -55,11 +55,11 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
       · exact h
-      · rw [moveBf_ctl]; exact h
+      · rw [show (StickerClock.renewMoved g (moveBf g t z)).ctleffs = _ from moveBf_ctl g t z]; exact h
   | .sacrifice t rz, g, x, h => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
-      · rw [moveBf_ctl]; exact h
+      · rw [show (StickerClock.renewMoved g (moveBf g t z)).ctleffs = _ from moveBf_ctl g t z]; exact h
   | .book f hf, g, x, h => by show x ∈ (f g).ctleffs; rw [hf.ctl g]; exact h
   | .gen f b _ hb, g, x, h => by show x ∈ (genRun f b g).ctleffs; rw [(genRun_frame f b hb g).2.2.2]; exact h
   | .lose _, _, x, h => h

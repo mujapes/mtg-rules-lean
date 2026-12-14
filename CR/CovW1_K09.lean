@@ -56,7 +56,7 @@ destruction; with no shield counter either, the permanent is destroyed (moved, 7
 theorem regen_expired (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive g.cleanups o = false)
     (hs : o.p.ctrs.contains SB.CK.shield = false) :
-    (EffI.destroy t).run g = moveBf g t (finZ o) := by
+    (EffI.destroy t).run g = StickerClock.renewMoved g (moveBf g t (finZ o)) := by
   simp only [EffI.run, destroyZ, hf, hi, hr, hs, Bool.false_eq_true, ite_false, Bool.false_or]
   rw [if_neg (by simp [finAfter, (finZ_ne o).1, (finZ_ne o).2])]
   simp [finAfter]

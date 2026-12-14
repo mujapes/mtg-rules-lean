@@ -94,30 +94,38 @@ def destroyZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
   | some o => if o.p.has SB.Flag.indestr then g
               else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t   -- W1: 701.19a regeneration or 122.1c shield (dRep)
               else if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
-              else moveBf g t (finAfter o (rz .graveyard))
+              else StickerClock.renewMoved g (moveBf g t (finAfter o (rz .graveyard)))
   | none => g
 
 /-- 701.21a sacrifice with a 614.6 zone replacement rz (rz = id: sacG) -/
 def sacZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
   match findBf g t with
   | some o => if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
-              else moveBf g t (finAfter o (rz .graveyard))
+              else StickerClock.renewMoved g (moveBf g t (finAfter o (rz .graveyard)))
   | none => g
 
 theorem finAfter_id (o : GO) : finAfter o (id .graveyard) = finZ o := by simp [finAfter]
 
 theorem finZ_ne (o : GO) : finZ o ≠ .stack ∧ finZ o ≠ .outside := by unfold finZ; split <;> simp
 
-theorem destroyZ_id (g : Game) (t : Nat) : destroyZ g t id = Gm.destroy g t := by
+theorem destroyZ_id (g : Game) (t : Nat) :
+    destroyZ g t id = StickerClock.renewMoved g (Gm.destroy g t) := by
   unfold destroyZ Gm.destroy
   cases findBf g t with
-  | none => rfl
-  | some o => simp [finAfter, (finZ_ne o).1, (finZ_ne o).2]
+  | none => exact (StickerClock.renewMoved_same g g rfl).symm
+  | some o =>
+    simp only [finAfter_id, (finZ_ne o).1, (finZ_ne o).2, or_false, ite_false]
+    split
+    · exact (StickerClock.renewMoved_same g g rfl).symm
+    · split
+      · exact (StickerClock.renewMoved_same g (repOff g t) rfl).symm
+      · rfl
 
-theorem sacZ_id (g : Game) (t : Nat) : sacZ g t id = sacG g t := by
+theorem sacZ_id (g : Game) (t : Nat) :
+    sacZ g t id = StickerClock.renewMoved g (sacG g t) := by
   unfold sacZ sacG
   cases findBf g t with
-  | none => rfl
+  | none => exact (StickerClock.renewMoved_same g g rfl).symm
   | some o => simp [finAfter, (finZ_ne o).1, (finZ_ne o).2]
 
 theorem finZ_cases (o : GO) : finZ o = .graveyard ∨ finZ o = .exile := by
@@ -164,7 +172,7 @@ def EffI.run : EffI → Game → Game
 shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
 theorem destroy_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
     (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = onObj g t (dRep g.cleanups) ∨
-      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.destroy t rz).run g = moveBf g t z := by
+      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.destroy t rz).run g = StickerClock.renewMoved g (moveBf g t z) := by
   simp only [EffI.run, destroyZ]
   split
   · split
@@ -180,7 +188,7 @@ theorem destroy_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
 exile (122.1h) -/
 theorem sacrifice_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
     (EffI.sacrifice t rz).run g = g ∨
-      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.sacrifice t rz).run g = moveBf g t z := by
+      ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.sacrifice t rz).run g = StickerClock.renewMoved g (moveBf g t z) := by
   simp only [EffI.run, sacZ]
   split
   · split
@@ -289,11 +297,13 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
       · exact onObj_valid g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩) h
-      · exact moveBf_valid g t z h
+      · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
+          (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .sacrifice t rz, g, h => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
-      · exact moveBf_valid g t z h
+      · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
+          (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .bottom pl q, g, h => ⟨fun o ho => h.1 o ((botObjs_mem g pl q o).mp ho),
       ((botObjs_perm g pl q).map (fun o : GO => o.p.id)).nodup_iff.mpr (show (g.objs.map (fun o : GO => o.p.id)).Nodup from h.2)⟩
   | .arrange pl q tp k, g, h => ⟨fun o ho => h.1 o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho),

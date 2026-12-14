@@ -77,12 +77,12 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact id
       · exact id
-      · rw [moveBf_fc]; exact id
+      · rw [show (StickerClock.renewMoved g (moveBf g t z)).fcast = _ from moveBf_fc g t z]; exact id
   | .sacrifice t rz, g, _, x, hx => by
       refine .inl ?_; revert hx
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact id
-      · rw [moveBf_fc]; exact id
+      · rw [show (StickerClock.renewMoved g (moveBf g t z)).fcast = _ from moveBf_fc g t z]; exact id
   | .book f hf, g, h, x, hx => h g x hx
   | .gen f b _ _, g, h, x, hx => h g x hx
   | .lose _, _, _, x, hx => .inl hx

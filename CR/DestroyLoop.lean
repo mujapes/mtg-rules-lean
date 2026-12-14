@@ -21,12 +21,12 @@ theorem leave_is_move (g : Game) (t : Nat) :
 
 /-- 701.8a + 101.3: destroying something not on the battlefield does nothing -/
 theorem destroy_gone (g : Game) (t : Nat) (h : findBf g t = none) : (EffI.destroy t).run g = g := by
-  simp [EffI.run, destroyZ_id, Gm.destroy, h]
+  simp [EffI.run, destroyZ, h]
 
 /-- 702.12b: an indestructible permanent is not destroyed; nothing changes -/
 theorem destroy_indestr (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = true) : (EffI.destroy t).run g = g := by
-  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, if_true]
+  simp only [EffI.run, destroyZ, hf, hi, ite_true]
 
 /-- W1: with no regeneration shield in the game, the destruction replacement is the shield counter alone -/
 theorem repOff_plain (g : Game) (t : Nat) (hr : ∀ x ∈ g.objs, x.rgn = []) : repOff g t = shieldOff g t := by
@@ -42,19 +42,20 @@ theorem noregen_o {g : Game} {t : Nat} {o : GO} (hf : findBf g t = some o) (hr :
 theorem destroy_shield (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = true) (hr : ∀ x ∈ g.objs, x.rgn = []) :
     (EffI.destroy t).run g = shieldOff g t := by
-  simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs, noregen_o hf hr, Bool.false_or, if_true, Bool.false_eq_true, ite_false]; exact repOff_plain g t hr
+  simp only [EffI.run, destroyZ, hf, hi, hs, noregen_o hf hr, Bool.false_or, Bool.false_eq_true, ite_false, ite_true]
+  exact repOff_plain g t hr
 
 /-- 701.8a + 122.1h: otherwise it moves to its owner's graveyard, or to exile with finality -/
 theorem destroy_moves (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = []) :
-    (EffI.destroy t).run g = moveBf g t (finZ o) := by
+    (EffI.destroy t).run g = StickerClock.renewMoved g (moveBf g t (finZ o)) := by
   simp only [EffI.run, destroyZ_id, Gm.destroy, hf, hi, hs, noregen_o hf hr, Bool.false_or, Bool.false_eq_true, ite_false]
 
 /-- 122.1h: a destroyed permanent with a finality counter is exiled -/
 theorem destroy_finality (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = false) (hs : o.p.ctrs.contains SB.CK.shield = false) (hr : ∀ x ∈ g.objs, x.rgn = [])
     (hn : o.p.ctrs.contains SB.CK.finality = true) :
-    (EffI.destroy t).run g = moveBf g t .exile := by
+    (EffI.destroy t).run g = StickerClock.renewMoved g (moveBf g t .exile) := by
   have hn' : SB.CK.finality ∈ o.p.ctrs := by simpa using hn
   rw [destroy_moves g t o hf hi hs hr]; simp [finZ, hn']
 
@@ -70,7 +71,7 @@ theorem shield_no_move (g : Game) (t : Nat) :
 /-- 701.21a + 122.1h: sacrifice ignores indestructible and shield counters: the permanent goes
 to the graveyard, or to exile with a finality counter -/
 theorem sacrifice_moves (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o) :
-    (EffI.sacrifice t).run g = moveBf g t (finZ o) := by
+    (EffI.sacrifice t).run g = StickerClock.renewMoved g (moveBf g t (finZ o)) := by
   simp [EffI.run, sacZ_id, sacG, hf]
 
 /-- 122.1h on state-based deaths: a dying permanent with a finality counter whose death no row replaces goes

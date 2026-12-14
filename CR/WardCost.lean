@@ -108,7 +108,7 @@ theorem part_sac (pl q i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : sacOK 
     (hc : ReplGame.traceG g
       (.move i .battlefield (((findBf g i).map (fun o => finAfter o .graveyard)).getD .graveyard) {}) = []) :
     wpstep pl g m (i :: r) (.sac q) = some (.sacrifice i, m, r) ∧
-    (EffI.sacrifice i).run g = sacG g i := by
+    (EffI.sacrifice i).run g = StickerClock.renewMoved g (sacG g i) := by
   refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
   simp [EffI.run, sacZ_id]
 
