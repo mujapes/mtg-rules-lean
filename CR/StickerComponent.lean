@@ -57,7 +57,7 @@ private def movingRows (g : Game) (component permanent : Nat) (both : Bool) : Li
   ((g.ext StickerTrace.tag).filter (fun row =>
     let current := StickerTrace.holder g.evs row
     7 ≤ row.length && (current == (component : Int) ||
-      (both && current == (permanent : Int) && StickerClock.canRestampMain row)))).mergeSort
+      (both && current == (permanent : Int) && StickerClock.canRestampAt row current)))).mergeSort
     (fun a b => a.getD 4 0 ≤ b.getD 4 0)
 
 /-- Assign consecutive timestamps in the old order. Merge stamps incoming

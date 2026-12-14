@@ -11,6 +11,17 @@ def canRestampMain (row : List Int) : Bool :=
   let version := row.getD 8 0
   (kind != 1 || 2 ≤ version) && (kind != 2 || 1 ≤ version)
 
+/-- Once a sticker has a different holder, the cached effect for its old
+object cannot supply the sticker's effect on the new holder. Rebase it as a
+record that the layer pass reads directly. -/
+def canRestampAt (row : List Int) (holder : Int) : Bool :=
+  canRestampMain row || holder != row.getD 3 (-1)
+
+theorem canRestampAt_moved (row : List Int) (holder : Int) (moved : holder ≠ row.getD 3 (-1)) :
+    canRestampAt row holder = true := by
+  change holder ≠ row[3]?.getD (-1) at moved
+  simp [canRestampAt, moved]
+
 def replaceTimestamps (g : Game) (permanent : Nat)
     (selected : List (List Int)) : List (List Int) :=
   let assigned := selected.zipIdx
@@ -23,7 +34,8 @@ def replaceTimestamps (g : Game) (permanent : Nat)
 
 private def renewingRows (g : Game) (permanent : Nat) : List (List Int) :=
   ((g.ext StickerTrace.tag).filter (fun row =>
-    7 ≤ row.length && StickerTrace.holder g.evs row == (permanent : Int) && canRestampMain row)).mergeSort
+    7 ≤ row.length && StickerTrace.holder g.evs row == (permanent : Int) &&
+      canRestampAt row (permanent : Int))).mergeSort
     (fun a b => a.getD 4 0 ≤ b.getD 4 0)
 
 /-- After a permanent receives a timestamp, renew the timestamps of the
