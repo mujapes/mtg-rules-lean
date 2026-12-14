@@ -34,8 +34,8 @@ rule	class	status	theorem	needs	note
 102.4	behaviour	open		S102-Players	
 103.1	behaviour	proved	Pregame.pregame_start		
 103.1a	behaviour	open		B7	
-103.1b	behaviour	open		B7	
-103.1c	behaviour	open		B7	
+103.1b	behaviour	proved	CovW4_K36.arch_first	B7	Archenemy setup gives its first turn to the archenemy unless Power Play overrides it.
+103.1c	behaviour	proved	CovW4_K36.power_first	B7	The configured Power Play controller overrides the ordinary and Archenemy starting choices.
 103.2	behaviour	open		B7	
 103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
 103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
@@ -56,7 +56,7 @@ rule	class	status	theorem	needs	note
 103.5c	behaviour	proved	CovW4_K36.first_team_mull_free	B7	Configured multiplayer variants and Brawl apply the first free mulligan to each player.
 103.5d	behaviour	open		B7	
 103.6	behaviour	open		B7	cited only in module header Pregame
-103.6a	behaviour	open		B7	
+103.6a	behaviour	proved	PregameV.opening_place_enters	B7	The chosen eligible card enters the battlefield as a fresh object through normal entry processing.
 103.6b	behaviour	partial	PregameV.opening_reveal_once	B7	An eligible opening-hand card is revealed at most once, stays in hand, and remains public in the pregame state until the first turn begins. Card data supplies reveal permissions.
 103.6c	behaviour	partial	PregameV.openingSeatOrder_perm	B7	Opening actions follow team order and each team’s chosen seat order.
 103.7	behaviour	proved	PregameV.initialPlane_turns_up	B7	Pregame turns up the first plane and puts preceding phenomena on the bottom in order. Card types come from the game objects.

@@ -2,6 +2,7 @@ import CR.Pregame
 import CR.CZDeck
 import CR.RevealLoop
 import CR.Sticker
+import CR.GameMain
 /-!
 # W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
 
@@ -457,6 +458,31 @@ private theorem doOpeningAction_fields (c : Cfg) (first pl : Nat) (state : Openi
       exact ⟨h.2.2.1, congrArg (fun row => row.2.1) h.2.2.2.2.1,
         congrArg (fun row => row.2.2.1) h.2.2.2.2.1⟩
     · exact ⟨rfl, rfl, rfl⟩
+
+/-- An eligible opening-hand card chosen for placement becomes a new
+battlefield object through the normal battlefield-entry path. -/
+theorem opening_place_enters (c : Cfg) (first pl : Nat) (state : OpeningState)
+    (o : GO) (ho : o ∈ state.g.objs) (hh : isZ .hand pl o = true)
+    (hl : c.openingLegal first state.g o = true) (hp : nbfx .battlefield o = true) :
+    ∃ placed ∈ (doOpeningAction c first pl state (.place o.p.id)).g.objs,
+      placed.p.id = state.g.fresh ∧ placed.zone = .battlefield := by
+  let q := fun x : GO => x.zone != .stack &&
+    (nbfx .battlefield x && (x.p.id == o.p.id && isZ .hand pl x && c.openingLegal first state.g x))
+  have hz : o.zone = .hand := by
+    simp only [isZ, Bool.and_eq_true, beq_iff_eq] at hh
+    exact hh.1
+  obtain ⟨r, hr, placed, hm, hi, hb⟩ := GameMain.firstTo_hit q .battlefield state.g.fresh state.g.objs
+    ⟨o, ho, by simp [q, hz, hp, hh, hl]⟩
+  have hmoved : placed ∈ (moveFirst q .battlefield state.g).objs := by
+    simpa [moveFirst, hr] using hm
+  change ∃ x ∈ (entZ .battlefield state.g (moveFirst q .battlefield state.g)).objs,
+    x.p.id = state.g.fresh ∧ x.zone = .battlefield
+  rcases entZ_cases .battlefield state.g (moveFirst q .battlefield state.g) with he | he
+  · rw [he]
+    exact ⟨placed, hmoved, hi, hb⟩
+  · rw [he]
+    exact ⟨entFix state.g placed, List.mem_map.mpr ⟨placed, hmoved, rfl⟩,
+      by simpa using hi, by simpa using hb⟩
 
 theorem opening_reveal_once (c : Cfg) (first pl : Nat) (state : OpeningState) (id : Nat)
     (h : id ∈ state.revealed) : doOpeningAction c first pl state (.reveal id) = state := by
