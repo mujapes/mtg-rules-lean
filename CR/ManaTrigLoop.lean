@@ -22,6 +22,48 @@ theorem mTrig_out (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).ou
     (replaceManaProduction R g o a).out.add (R.mtrig g o (replaceManaProduction R g o a)) := rfl
 theorem mTrig_tap (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).tapC = a.tapC := rfl
 
+/-- What kind of event the triggered ability watches. -/
+inductive ManaTriggerEvent where
+  | activation | resolution | addedToPool | other
+  deriving DecidableEq
+
+structure ManaTriggerSpec where
+  watches : ManaTriggerEvent
+  targets : Nat
+  firesFor : Game → GO → MAb → Bool
+  produces : Option (Game → GO → MAb → Mana)
+
+/-- Classification depends on the ability's capability to produce mana,
+even in a state where its output would be zero. -/
+def isManaTrigger (trigger : ManaTriggerSpec) : Bool :=
+  trigger.targets == 0 && trigger.watches != .other && trigger.produces.isSome
+
+def manaTriggerOutput (trigger : ManaTriggerSpec) (g : Game) (source : GO) (ability : MAb) : Mana :=
+  if isManaTrigger trigger && trigger.firesFor g source ability &&
+      (trigger.watches != .addedToPool || ability.out.total != 0) then
+    (trigger.produces.map (fun produce => produce g source ability)).getD {}
+  else {}
+
+def withClassifiedManaTriggers (R : Rules) (active : Game → List ManaTriggerSpec) : Rules :=
+  { R with mtrig := fun g source ability =>
+    let add := fun mana trigger => Mana.add mana (manaTriggerOutput trigger g source ability)
+    (active g).foldl add (R.mtrig g source ability) }
+
+theorem manaTrigger_classification (trigger : ManaTriggerSpec) :
+    isManaTrigger trigger = true ↔
+      trigger.targets = 0 ∧ trigger.watches ≠ .other ∧ trigger.produces.isSome = true := by
+  simp [isManaTrigger, and_assoc]
+
+theorem targeted_trigger_waits (trigger : ManaTriggerSpec) (g : Game) (source : GO) (ability : MAb)
+    (targets : trigger.targets ≠ 0) :
+    manaTriggerOutput trigger g source ability = {} := by
+  simp [manaTriggerOutput, isManaTrigger, targets]
+
+theorem no_mana_added_trigger (trigger : ManaTriggerSpec) (g : Game) (source : GO) (ability : MAb)
+    (kind : trigger.watches = .addedToPool) (zero : ability.out.total = 0) :
+    manaTriggerOutput trigger g source ability = {} := by
+  simp [manaTriggerOutput, kind, zero]
+
 /-- THEOREM (605.3b, 605.4a): the pool holds the ability's mana plus the triggered mana right away -/
 theorem mana_trig_pool (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
