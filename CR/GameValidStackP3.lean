@@ -247,6 +247,25 @@ def rkX (t n : Nat) (x : Nat → List (List Int)) : Nat → List (List Int) :=
 
 @[simp] theorem rkX_ne (t n : Nat) (x : Nat → List (List Int)) (s : Nat) (h : s ≠ 20) : rkX t n x s = x s := by simp [rkX, h]
 
+/-- 400.7c: a prevention row naming the resolving spell as its damage
+source names the resulting permanent. Row order and remaining amounts stay
+the same. Ordinary replacements and recipient filters are untouched. -/
+def rekeySpellShield (spell permanent : Nat) (row : List Int) : List Int :=
+  match row with
+  | [origin, tier, pattern, recipient, source, quality, action, amount, extra, expiry, once] =>
+    if source == (spell : Int) && ([0, 1, 10, 17, 18] : List Int).contains pattern &&
+      (action == 0 || action == 1) then
+      [origin, tier, pattern, recipient, (permanent : Int), quality, action, amount, extra, expiry, once]
+    else row
+  | _ => row
+
+def carrySpellPrevention (spell permanent : Nat) (ext : Nat → List (List Int)) (tag : Nat) : List (List Int) :=
+  if tag = ReplGame.rTag then (ext tag).map (rekeySpellShield spell permanent) else ext tag
+
+@[simp] theorem carrySpellPrevention_other (spell permanent tag : Nat) (ext : Nat → List (List Int))
+    (other : tag ≠ ReplGame.rTag) : carrySpellPrevention spell permanent ext tag = ext tag := by
+  simp [carrySpellPrevention, other]
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
@@ -261,7 +280,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
       evs := g.evs ++ [event]
-      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (rkX t g.fresh g.ext)
+      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext))
         else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
         else g.ext
       ctleffs := if z = .battlefield then
@@ -269,6 +288,16 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
       pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
     StickerClock.renewSelected (fun o => o.p.id == t && o.zone == .stack) z g moved
+
+theorem resolving_spell_prevention (g : Game) (t : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    (moveStackObj g t .battlefield).ext ReplGame.rTag =
+      (g.ext ReplGame.rTag).map (rekeySpellShield t g.fresh) := by
+  unfold moveStackObj
+  rw [found]
+  simp only [if_true, ↓reduceIte]
+  rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
+  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, carrySpellPrevention, ReplGame.rTag, counterStampTag, rkX]
 
 /-- Every counter kind on the resolving permanent has an entry timestamp record. -/
 theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
@@ -284,8 +313,9 @@ theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
   · simp [entS_id, entO_id]
   · intro key hasCounter
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    have recorded := entryCounterExt_record _ (rkX t g.fresh g.ext) key hasCounter
-    simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF] using recorded
+    have recorded := entryCounterExt_record _ (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext)) key hasCounter
+    simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF,
+      battlefieldEntryExt, battlefieldEntryTag, carrySpellPrevention, ReplGame.rTag, counterStampTag] using recorded
 
 /-- 110.2b: the permanent enters under the current spell controller
 while keeping the spell's pre-control-change controller as its default. -/
@@ -428,7 +458,7 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
   · rfl
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag]
+    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag, carrySpellPrevention, ReplGame.rTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
