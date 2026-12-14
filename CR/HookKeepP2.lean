@@ -101,7 +101,10 @@ theorem effCC_hk (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT :
   · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (copyWG_hk _ _ _)
 
 theorem sxoRun_hk (s : WG) : WK s (sxoRun s) :=
-  sxoRun_ind WK (fun _ => HK.refl _) (fun _ _ _ a b => a.trans b) (fun _ => XE.hk ⟨rfl, rfl, rfl⟩) (fun t q => by
+  sxoRun_ind WK (fun _ => HK.refl _) (fun _ _ _ a b => a.trans b) (fun t => by
+    refine ⟨rfl, rfl, ?_⟩
+    rw [tfApply_ext_other _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+    exact List.prefix_refl _) (fun t q => by
     unfold sxoOne; split
     · split
       · exact leaveStack_hk _ _ _

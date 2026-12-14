@@ -47,4 +47,14 @@ theorem renewMany_fresh_le (g : Game) (permanents : List Nat) :
   | nil => exact Nat.le_refl _
   | cons i rest ih => exact Nat.le_trans (renew_fresh_le g i) (ih (renew g i))
 
+theorem renew_ext_other (g : Game) (i tag : Nat) (other : tag ≠ StickerTrace.tag) :
+    (renew g i).ext tag = g.ext tag := by simp [renew, other]
+
+theorem renewMany_ext_other (g : Game) (ids : List Nat) (tag : Nat)
+    (other : tag ≠ StickerTrace.tag) :
+    (renewMany g ids).ext tag = g.ext tag := by
+  induction ids generalizing g with
+  | nil => rfl
+  | cons i ids ih => exact (ih (renew g i)).trans (renew_ext_other g i tag other)
+
 end CR.StickerClock

@@ -42,7 +42,11 @@ theorem annFC_hk (R ctr cpy dest tgt legal X) (hL : ∀ s y, HKD (effLoop s R y)
   · exact annLoop_ind (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
       (fun cc => WK s.cc.c.ps.s cc.c.ps.s) (fun cc h => h.trans (hA cc)) annFuel s.cc (HK.refl _)
 
-theorem dnFC_hk (X : RCtx) (t : FC) : WK t.cc.c.ps.s (dnFC X t).cc.c.ps.s := ⟨rfl, rfl, List.prefix_refl _⟩
+theorem dnFC_hk (X : RCtx) (t : FC) : WK t.cc.c.ps.s (dnFC X t).cc.c.ps.s := by
+  refine ⟨rfl, rfl, ?_⟩
+  simp only [dnFC, prune, setGame, dnTf,
+    tfApply_ext_other _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+  exact List.prefix_refl _
 
 theorem post_hk (R ctr cpy dest tgt legal X) (hL : ∀ s y, HKD (effLoop s R y)) (hX : DrawHK X) (w : WG) (t : FC)
     (h : WK w t.cc.c.ps.s) : WK w (annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X t))).cc.c.ps.s :=

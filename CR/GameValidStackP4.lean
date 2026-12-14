@@ -162,6 +162,10 @@ def tfApply (g : Game) : Game :=
   let stamped := StickerClock.renewMany base (targets.map (·.p.id))
   { g with objs := g.objs.map (tfO g), tfq := [], fresh := stamped.fresh, ext := stamped.ext }
 
+theorem tfApply_ext_other (g : Game) (tag : Nat) (other : tag ≠ StickerTrace.tag) :
+    (tfApply g).ext tag = g.ext tag := by
+  simp [tfApply, StickerClock.renewMany_ext_other, other]
+
 theorem tfApply_fresh_le (g : Game) : g.fresh ≤ (tfApply g).fresh := by
   exact Nat.le_trans (Nat.le_add_right _ _)
     (StickerClock.renewMany_fresh_le
