@@ -312,7 +312,7 @@ creature, no damage, keyed k) the SBA + creature conditions hold at the window S
 shows the reached-state hypothesis set is not refuted the way hsafe_univ_false refutes the
 universal one; it is NOT a full-run witness (later window states are not checked). -/
 theorem nonvac_start (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield) (p : SB.Perm) :
-    let q : SB.Perm := { p with id := k.1, tapped := k.2.2.1, loyalty := k.2.2.2.1, ctrs := k.2.2.2.2, siege := false, battleNS := false, creatureOrBattle := true, tough := 2, damage := 0, dt := false, legend := false, worldTs := none, sagaFinal := none, pw := false, aura := false, cap := none, attached := none }
+    let q : SB.Perm := { p with id := k.1, tapped := k.2.2.1, loyalty := k.2.2.2.1, ctrs := k.2.2.2.2, siege := false, battleNS := false, creatureOrBattle := true, tough := 2, damage := 0, dt := false, legend := false, des := [], worldTs := none, sagaFinal := none, pw := false, aura := false, cap := none, attached := none }
     let t : WG := { g := { objs := [{ zone := k.2.1, p := q }], pls := [] } }
     (∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) ∧
     (∀ o ∈ t.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) := by
@@ -320,5 +320,5 @@ theorem nonvac_start (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = 
   refine ⟨?_, ?_⟩ <;> intro o ho _
   · simp [t, wb, lay, setPT, setTY] at ho
     subst ho
-    simp [upd, updT, tyNone, ptCre, clean_anyT, q, SB.dies, SB.Perm.isCreature, hz]
+    simp [upd, updT, tyNone, ptCre, clean_anyT, q, SB.dies, SB.Perm.isCreature, SB.Perm.isLegendary, hz]
   · simp [t] at ho; subst ho; simp [q, SB.Perm.isCreature, SB.Perm.hasType, SB.CT.battle, SB.CT.creature, SB.CT.planeswalker]
