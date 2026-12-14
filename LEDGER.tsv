@@ -416,7 +416,7 @@ rule	class	status	theorem	needs	note
 119.7	behaviour	partial	Gm.gainFromDamage_prohibited	Life exchange and redistribution	A prohibited lifelink gain leaves the damage events intact and writes back the replacement state.
 119.8	behaviour	partial	Gm.payAll_life_prohibited	Life exchange and redistribution	A prohibited positive life payment fails. Gm.damagePlayer_blocked_life proves that a prohibited loss from damage leaves all life totals unchanged.
 119.9	behaviour	proved	LifeGame.life_event		
-119.10	behaviour	open		B8	W1 open: "would gain life" replacements: effect life gain (EffI.prims) has no RCtx replacement step; only combat damage goes through primRD (W6) | W1c (B2): life-gain replacement: EffDmg routes damage through replacement; .life prims (lifelink, effects) still have no replacement step
+119.10	behaviour	proved-guarded	ReplIdle.zero_life_effect; ReplRules.amount_mod	S119-Life	An ordinary life gain retains its source through amount replacements. A zero gain leaves the whole game unchanged and offers no replacement.
 120.1	behaviour	proved	DamageGame.source_named		
 120.1a	behaviour	proved	DmgKinds.prim_not_dealt		
 120.2	heading	open			cited only in module header DmgProcess
@@ -471,8 +471,8 @@ rule	class	status	theorem	needs	note
 122.1i	behaviour	proved	CovW3_K26b.rad_fires	B9	W3: rad counters (Game.pctr pl 3) make the inherent ability trigger at the beginning of that player's precombat main phase
 122.1j	behaviour	proved	CovSweep_Layer.hone_gives		SWEEP: proved on the machine (CovSweep_Layer.hone_gives)
 122.2	behaviour	proved	CovW0_K10.counters_not_retained	R101 (c) rfl on reborn helper; needs statement through a zone move	W0b K10: through moveBf (was rfl on reborn)
-122.3	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement
-122.4	behaviour	open		S122-Counters	W0b -> W6: same SBA as 704.5q / 704.5r (proved: GameValidStackP4.settled_counters, SBALemmas.cap_settled); no distinct statement
+122.3	behaviour	proved-guarded	CounterSBA.cancel_opposite_counters; GameValidStackP4.settled_counters	S122-Counters	The state-based action removes the smaller count from both +1/+1 and -1/-1 counters on a surviving permanent.
+122.4	behaviour	proved-guarded	CounterSBA.remove_counters_over_cap; SBALemmas.cap_settled	S122-Counters	The state-based action reduces a surviving permanent’s capped counter kind to its configured limit.
 122.5	behaviour	proved	CounterGame.board_gmove		
 122.6	behaviour	proved	EntersAsPart.enters_as	S122-Counters	R101: theorem is this rule's own content (with 603.6d), credited to no other rule
 122.6a	behaviour	open		S122-Counters	W0b -> W1: missing hook: ETB replacement / 'enters with' abilities ordered with other replacements (614.12) and 'can't have counters' checked at entry need the W1 ETB replacement tiers; entry counters placed by a chosen player need a placer field | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): who puts entering counters (entP1/entH) is not recorded | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield

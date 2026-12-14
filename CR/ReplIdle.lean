@@ -35,6 +35,26 @@ theorem mem_rows {g : Game} {r : Rep REv} (h : r ∈ rows g) :
   · exact .inr (.inl ⟨o, rfl⟩)
   · exact .inr (.inr ⟨o, rfl⟩)
 
+/-- 119.10: a zero life gain offers no replacement, even if the
+player has an applicable life-gain replacement for positive amounts. -/
+theorem zero_life_no_row (g : Game) (source player : Nat) (r : Rep REv) (present : r ∈ rows g) :
+    r.applies (.prim source (.life player 0)) = false := by
+  rcases mem_rows present with ⟨_, _, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩
+  · simp [rowRep, pmatchG, pmatch, nullP]
+  · rfl
+  · rfl
+
+theorem zero_life_effect (g : Game) (source player : Nat) :
+    (replT (.prims source [.life player 0])).run g = g := by
+  change (evT (fun _ => some (.prim source (.life player 0)))
+    (dkG (fun i z => .move i z) (fun _ => .prims source []))
+    (.primsK source [.life player 0])).run g = g
+  rw [evT_none]
+  · simp [EffI.run, primD, prim]
+  · intro e event r present
+    cases event
+    exact zero_life_no_row g source player r present
+
 /-- no stored row turns a non-destruction into a destruction -/
 theorem rw_noD (rr : RRow) (t : Nat) (e e' : REv) (he : isD t e = false) (h : rw rr e = some e') : isD t e' = false := by
   unfold rw at h
