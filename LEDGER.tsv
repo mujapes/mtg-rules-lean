@@ -29,9 +29,9 @@ rule	class	status	theorem	needs	note
 101.4d	behaviour	open	CovW3_K01.chooseAll_run	S101-TheMagicGoldenRules	SWEEP: needs a choice-dependent APNAP order: CovW3_K01.chooseAll takes the order as a fixed list of players; restarting APNAP when a later choice creates choices for earlier players needs the remaining order computed from the choices already made (Game.picks) inside the EffI.choose sequence
 101.4e	behaviour	proved	CovW3_K01.apOrder_spec	S101-TheMagicGoldenRules	W0b -> W3: missing hook: APNAP order of simultaneous player choices inside effects (101.4a-e) needs ordered per-player choice keys in EffI.choose / FIn.order (only triggers are ordered) | W3: APNAP order from the starting (active) player, every seat once
 102.1	behaviour	proved	ExtraTurnLoop.next_normal		
-102.2	behaviour	open		S102-Players	
-102.3	behaviour	open		S102-Players	
-102.4	behaviour	open		S102-Players	
+102.2	behaviour	proved	TeamR105.opponent_two_players	S102-Players	For a two-player game without teams the opposing seat is the other seat.
+102.3	behaviour	proved	TeamR105.teammate_or_opponent	S102-Players	The live team and opponent selectors agree with team membership, and teammates exclude the player themself.
+102.4	behaviour	proved	TeamR105.yourTeam_includes_player; TeamR105.yourTeam_without_teams	S102-Players	The team selector includes the player and contains only that player in a game without teams.
 103.1	behaviour	proved	CovW4_K36.pregame_match_start	B7	Pregame uses the supplied first-game chooser, the previous loser, or the previous chooser after a draw. The chooser supplies the starting seat.
 103.1a	behaviour	proved-guarded	CovW4_K36.pregame_starting_team	Configured shared turns	The chosen representative starts on behalf of their team, and its live members have active-seat permission.
 103.1b	behaviour	proved	CovW4_K36.arch_first	B7	Archenemy setup gives its first turn to the archenemy unless Power Play overrides it.

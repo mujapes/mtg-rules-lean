@@ -13,6 +13,37 @@ individual).
 namespace CR.TeamR105
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.TeamR104
 
+/-- 102.2: in a two-seat game without teams, the other seat is the opponent. -/
+theorem opponent_two_players (g : Game) (player other : Nat)
+    (hsolo : g.team = none) (hn : g.pls.length = 2)
+    (hp : player < g.pls.length) (ho : other < g.pls.length) :
+    opposingTeam g player other = true ↔ other = 1 - player := by
+  simp only [opposingTeam_without_teams g player other hsolo, bne_iff_ne, ne_eq]
+  omega
+
+/-- 102.3: teammate membership excludes the player, and opponents belong
+to other teams. -/
+theorem teammate_or_opponent (g : Game) (player other : Nat) (ho : other < g.pls.length) :
+    (other ∈ (mates g player).filter (· != player) ↔
+      other ≠ player ∧ teamOf g other = teamOf g player) ∧
+    (opposingTeam g player other = true ↔ teamOf g other ≠ teamOf g player) := by
+  simp only [mates, opposingTeam, List.mem_filter, List.mem_range, beq_iff_eq, bne_iff_ne, ho, true_and]
+  exact ⟨and_comm, ⟨Ne.symm, Ne.symm⟩⟩
+
+theorem yourTeam_includes_player (g : Game) (player : Nat) (hp : player < g.pls.length) :
+    player ∈ mates g player := by
+  simp [mates, hp]
+
+/-- 102.4: a team-scoped effect includes the player, and in a game without
+teams that player is its only possible seat. -/
+theorem yourTeam_without_teams (g : Game) (player other : Nat)
+    (hsolo : g.team = none) (hp : player < g.pls.length) :
+    other ∈ mates g player ↔ other = player := by
+  simp only [mates, List.mem_filter, List.mem_range, teamOf, hsolo, beq_iff_eq]
+  constructor
+  · exact And.right
+  · intro h; exact ⟨h.symm ▸ hp, h⟩
+
 /-! ## teammates read the same team totals -/
 
 theorem mates_same (g : Game) {j k : Nat} (h : teamOf g j = teamOf g k) : mates g j = mates g k := by
