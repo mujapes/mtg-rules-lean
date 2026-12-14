@@ -59,6 +59,37 @@ theorem lifo (n : Nat) (g : Game) (pl : Nat) (h : xtOK n ((extraTurnE pl).run g)
     xtNext n ((extraTurnE pl).run g) = some pl := by
   simp [xtNext, extraTurnE_run, h]
 
+/-- 805.8: an extra turn granted to a live Two-Headed Giant player belongs
+to that player's team. Both teammates remain eligible throughout that turn. -/
+theorem granted_extra_team (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl seat : Nat)
+    (hu : (advance n a p).step = .untap) (hs : shared g = true)
+    (hok : xtOK n ((extraTurnE pl).run g) pl = true)
+    (hl : (g.pls[seat]?).any (fun player => !player.lost) = true) :
+    seatAllowed g (advanceG n ((extraTurnE pl).run g) a p).active seat = true ↔
+      teamOf g pl = teamOf g seat := by
+  rw [next_is_extra n _ a p pl hu (lifo n g pl hok)]
+  exact seatAllowed_shared_iff g pl seat hs hl
+
+/-- 805.8: a live teammate's skip replacement participates in the shared
+turn, phase, or step. The selected replacement can belong to either seat. -/
+theorem shared_skip_selected (g : Game) (p : TurnPos) (seat : Nat)
+    (hs : shared g = true) (ht : seat ∈ mates g p.active)
+    (hl : (g.pls[seat]?).any (fun player => !player.lost) = true)
+    (hskip : ReplGame.skipNow g seat p.step = true) :
+    (skipReplacement g p).isSome = true := by
+  have hm : seat ∈ p.active :: skipTeammates g p.active := by
+    by_cases he : seat = p.active
+    · simp [he]
+    · apply List.mem_cons_of_mem
+      simp [skipTeammates, hs, ht, he, hl]
+  unfold skipReplacement
+  cases hr : (p.active :: skipTeammates g p.active).find?
+      (fun s => ReplGame.skipNow g s p.step) with
+  | none =>
+    have hn := List.find?_eq_none.mp hr seat hm
+    simp [hskip] at hn
+  | some _ => rfl
+
 /-- THEOREM (800.4a): an extra turn owed to a player who has left the game is skipped -/
 theorem extra_left_skipped (n : Nat) (g : Game) (pl : Nat) (rest : List Nat) (hl : g.xturns = pl :: rest)
     (h : xtOK n g pl = false) : xtNext n g = rest.find? (xtOK n g) := by
