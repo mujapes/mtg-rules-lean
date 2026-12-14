@@ -1,4 +1,5 @@
 import CR.KwTokenLoop
+import CR.GameValidAllP2
 import CR.GameValidAllP1
 /-!
 # 702.181a mobilize, the delayed sacrifice, on the loop (R29, GAPS 335)
@@ -30,6 +31,54 @@ theorem endPat_end (ap : Nat) : endPat (Event.begin (stepCode .endStep) ap) = tr
 
 theorem endPat_other (s : Step) (ap : Nat) (h : s ≠ .endStep) : endPat (Event.begin (stepCode s) ap) = false := by
   cases s <;> simp_all [endPat, stepCode]
+
+/-- 513.2: the ordinary trigger batch after the end step has started
+contains no matching event unless a new end step actually began. -/
+theorem endStep_not_replayed (pre post : Game) (added : List Event)
+    (appended : post.evs = pre.evs ++ added)
+    (midStep : ∀ e ∈ added, endPat e = false) (event : Event)
+    (mem : event ∈ post.evs.drop pre.evs.length ++
+      combatHitGroups pre (post.evs.drop pre.evs.length)) : endPat event = false := by
+  rw [appended, List.drop_left] at mem
+  rcases List.mem_append.mp mem with real | summary
+  · exact midStep event real
+  · unfold combatHitGroups at summary
+    obtain ⟨⟨recipient, controller⟩, _, rfl⟩ := List.mem_map.mp summary
+    rfl
+
+/-- 513.2: a delayed end-step trigger checks only the suffix after both
+its creation and the start of the current move. -/
+theorem delayedEndStep_not_replayed (pre post : Game) (added : List Event) (d : DT)
+    (appended : post.evs = pre.evs ++ added) (pattern : d.pat = endPat)
+    (midStep : ∀ e ∈ added, endPat e = false) :
+    dfire d (devs post pre.evs.length d) = [] := by
+  have recent : ∀ e ∈ devs post pre.evs.length d, d.pat e = false := by
+    intro e mem
+    unfold devs at mem
+    let offset := max d.born pre.evs.length - pre.evs.length
+    have start : pre.evs.length + offset = max d.born pre.evs.length :=
+      Nat.add_sub_of_le (Nat.le_max_right _ _)
+    rw [← start, ← List.drop_drop, appended, List.drop_left] at mem
+    rw [pattern]
+    exact midStep e (List.mem_of_mem_drop mem)
+  unfold dfire
+  split
+  · have filtered : ((devs post pre.evs.length d).filter d.pat) = [] := by
+      cases h : (devs post pre.evs.length d).filter d.pat with
+      | nil => rfl
+      | cons e es =>
+        have he : e ∈ (devs post pre.evs.length d).filter d.pat := by simp [h]
+        obtain ⟨hm, hp⟩ := List.mem_filter.mp he
+        simp [recent e hm] at hp
+    simp [filtered]
+  · have quiet : (devs post pre.evs.length d).any d.pat = false :=
+      List.any_eq_false.mpr fun e mem => by simp [recent e mem]
+    simp [quiet]
+
+/-- The same one-shot ability is eligible when it sees the next begin event. -/
+theorem delayedEndStep_next (d : DT) (active : Nat) (pattern : d.pat = endPat) :
+    dfire d [Event.begin (stepCode .endStep) active] = [⟨d.ctrl, (d.src, 2 * d.k + 2)⟩] := by
+  simp [dfire, pattern, endPat_end]
 
 /-- one mobilize token with its own delayed sacrifice trigger (source src's k-th triggered ability,
 controlled by ctl), 603.7c: it refers to the token on the battlefield -/
