@@ -106,7 +106,7 @@ rule	class	status	theorem	needs	note
 106.1a	none	open	ManaAdd.MT.colored	S106-Mana	R101 (d) vocabulary
 106.1b	none	open	ManaAdd.MT	S106-Mana	R101 (d) vocabulary
 106.2	none	open		S106-Mana	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-106.3	behaviour	open		S106-Mana	W2 open: mana produced by spells/non-mana abilities: EffI runs on Game, pools are in CS (no effect adds mana to a pool)
+106.3	behaviour	proved-guarded	GameValidStack.resolve_mana_gain	Mana gain emitted by the resolving effect	Spells and nonmana abilities can use ManaCast.manaGainE to add mana. The resolution path consumes only new mana requests.
 106.4	behaviour	proved	ManaCast.addMana_total		
 106.4a	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour
 106.4b	none	open		S106-Mana	R110: definition / vocabulary / physical procedure, no machine behaviour

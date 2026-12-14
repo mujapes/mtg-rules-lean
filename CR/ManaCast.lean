@@ -1,5 +1,5 @@
 import CR.ManaAdd
-import CR.GameCast
+import CR.GameValidP2
 /-!
 # 106.4 adding mana to the casting pool of the game (GAPS 306, ManaAdd wired)
 
@@ -15,7 +15,7 @@ symbol to seat pl's casting pool (106.4, 106.8-106.11); every ManaAdd theorem ca
 * addMana_game    adding mana changes no object, player, or stack (a mana ability's effect on the pool only)
 -/
 namespace CR.ManaCast
-open CR CR.Gm CR.ManaAdd
+open CR CR.Gm CR.GameValid CR.ManaAdd
 
 def toMana (p : Pool) : Mana := { w := p .W, u := p .U, b := p .B, r := p .R, g := p .G, c := p .C }
 
@@ -96,5 +96,39 @@ theorem drainTo_total (c : CS) (a b : Nat) (hab : a ≠ b) (ha : a < c.pools.len
       toMana (drain (ofMana (c.pools.getD a {})) (ofMana (c.pools.getD b {}))).2 := by
     simp [drainTo, List.getD_eq_getElem?_getD, List.getElem?_set, hb]
   rw [e1, e2, total_size, total_size, drain_total, ← total_size, ← total_size, to_of, to_of]
+
+/-- A resolving spell or ability emits a request to add mana. Its
+priority window applies the request to the casting pool exactly once. -/
+def manaGainTag : Nat := 96
+
+def manaGainEvent (seat : Nat) (mana : Mana) : Event :=
+  .ext manaGainTag [(seat : Int), (mana.w : Int), (mana.u : Int), (mana.b : Int),
+    (mana.r : Int), (mana.g : Int), (mana.c : Int)]
+
+def manaGainE (seat : Nat) (mana : Mana) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [manaGainEvent seat mana] }) (by intro g; simp)
+
+def applyManaGain (pools : List Mana) : Event → List Mana
+  | .ext tag [seat, w, u, b, r, g, c] =>
+    if tag = manaGainTag && 0 ≤ seat then
+      let mana : Mana := ⟨w.toNat, u.toNat, b.toNat, r.toNat, g.toNat, c.toNat⟩
+      pools.set seat.toNat ((pools.getD seat.toNat {}).add mana)
+    else pools
+  | _ => pools
+
+def syncManaGains (before : CS) (after : PS) : CS :=
+  let events := after.s.g.evs.drop before.ps.s.g.evs.length
+  { before with ps := after, pools := events.foldl applyManaGain before.pools }
+
+theorem applyManaGain_event (pools : List Mana) (seat : Nat) (mana : Mana) :
+    applyManaGain pools (manaGainEvent seat mana) = pools.set seat ((pools.getD seat {}).add mana) := by
+  cases mana
+  simp [applyManaGain, manaGainEvent]
+
+theorem syncManaGains_only_new (before : CS) (after : PS) (seat : Nat) (mana : Mana)
+    (h : after.s.g.evs = before.ps.s.g.evs ++ [manaGainEvent seat mana]) :
+    (syncManaGains before after).pools =
+      before.pools.set seat ((before.pools.getD seat {}).add mana) := by
+  simp [syncManaGains, h, applyManaGain_event]
 
 end CR.ManaCast

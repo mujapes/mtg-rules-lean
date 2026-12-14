@@ -1,3 +1,4 @@
+import CR.ManaCast
 import CR.AttackTgt
 import CR.Banding
 import CR.GameStrike
@@ -339,8 +340,20 @@ def wardPay (R : Rules) (c : CS) : CS :=
 
 def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : TMove → CS → CS
-  | .base .pass, c => { wardPay R c with ps := gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c).ps }
+  | .base .pass, c =>
+    let paid := wardPay R c
+    ManaCast.syncManaGains paid
+      (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) paid.ps)
   | m, c => m.apply R c
+
+/-- 106.3: mana requested by a resolving spell or nonmana ability goes
+into the requested pool after resolution. The pre-resolution log is ignored. -/
+theorem resolve_mana_gain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (seat : Nat) (mana : Mana)
+    (h : (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
+      (wardPay R c).ps).s.g.evs = (wardPay R c).ps.s.g.evs ++ [ManaCast.manaGainEvent seat mana]) :
+    ((TMove.base .pass).applyT R ctr cpy dest tgt legal c).pools =
+      (wardPay R c).pools.set seat (((wardPay R c).pools.getD seat {}).add mana) :=
+  ManaCast.syncManaGains_only_new _ _ seat mana h
 
 /-- wardPay leaves the game alone, or swaps a (non-spell) ward entry on top for its paid twin
 after a chain of payment effects (and 704.5d for paid-away tokens) -/
