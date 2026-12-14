@@ -702,8 +702,14 @@ def begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → List (W
 def phEvs (p : TurnPos) (g : Game) : List Event :=
   if p.step = .untap then (phOutIds g p.active).map Event.phasedOut else []
 
+/-- Event batch emitted by the variant action after the lore step. -/
+def stepTbaEvents (R : Rules) (X : RCtx) (p : TurnPos) (g : Game) : List Event :=
+  let ready := loreG p (dnEnter X p (enterP p g))
+  if p.step = .main1 && R.tba.ok p ready p.active then R.tba.ev p.active ready else []
+
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
-  begT R.abil p (entW0 R X p s) R.tmore R.tonce (phEvs p s.g ++ loreEvs p s.g)   -- W3: 715.2b lore events of the 505.4 action
+  begT R.abil p (entW0 R X p s) R.tmore R.tonce
+    (phEvs p s.g ++ loreEvs p s.g ++ stepTbaEvents R X p s.g)
 
 theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by

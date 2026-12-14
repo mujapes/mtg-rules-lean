@@ -899,7 +899,7 @@ rule	class	status	theorem	needs	note
 505.2	behaviour	proved	CovW0_K01.main_no_steps	S505-MainPhase	W0 K01: on fcstep/advanceG
 505.3	behaviour	proved-guarded	CovW4_K34.scheme_main1; CZDeck.variantTba_scheme_timestamp	B3	The archenemy’s precombat main turn action sets their top valid scheme in motion and logs its event without putting the action on the stack.
 505.4	behaviour	proved	CovW3_K15.lore_tba	S505-MainPhase	W3 hub: loreG in entW0 at main1: one lore counter on each Saga with chapter abilities the active player controls, events logged, no stack
-505.5	behaviour	open		S505-MainPhase	cited only in module header TurnTBA
+505.5	behaviour	proved-guarded	CZDeck.visit_main1	S505-MainPhase	The configured main-phase action emits one visit roll when the active player controls an Attraction.
 505.6	behaviour	proved	SplitR101a.main_priority	S505-MainPhase	R101 (a)
 505.6a	behaviour	proved	CovR93.main_phase_loop		
 505.6b	behaviour	proved	CovW0_K01.land_window	S505-MainPhase	W0 K01: on fcstep/advanceG
@@ -2462,7 +2462,7 @@ rule	class	status	theorem	needs	note
 703.4d	behaviour	proved	TurnBasedLoop.draw_step		
 703.4e	behaviour	proved-guarded	CovW4_K34.scheme_main1	S703-TurnBasedActions	Entering the archenemy’s precombat main phase sets the top valid scheme in motion.
 703.4f	behaviour	proved	CovW3_K15.lore_tba	S703-TurnBasedActions	W3 hub: as 505.4 (immediately after the precombat main phase begins, before priority)
-703.4g	behaviour	open		B6	W3 open: rolling to visit Attractions after the lore action: Attractions are not on the machine (W4 K37)
+703.4g	behaviour	proved-guarded	CZDeck.visit_after_lore; CZDeck.attractions_configured	B6	The installed turn action rolls to visit after the lore-counter action during the precombat main phase.
 703.4h	behaviour	open		S703-TurnBasedActions	
 703.4i	behaviour	proved	CovR95a.attack_tba		
 703.4j	behaviour	proved	CovR95a.block_tba		
@@ -2719,13 +2719,13 @@ rule	class	status	theorem	needs	note
 717.2d	behaviour	proved	SplitR101c.no_level_is_one	S717-ClassCards	a
 717.3	behaviour	open		S717-ClassCards	W3 open: as 107.16
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
-718.1	behaviour	open		B6	
+718.1	behaviour	partial	CZDeck.lit_withAttractionLights	B6	Lit numbers can be recorded per physical card and recovered across zone changes, so matching names may have different lights. The Astrotorium card-back designation still needs coverage.
 718.2	behaviour	open		B6	
 718.2a	none	open			
 718.2b	none	open			
 718.3	behaviour	proved-guarded	CZDeck.openAttraction_moves_top	B6	Opening an Attraction moves the player’s top card from the command zone through the battlefield-entry path.
-718.4	behaviour	open		B6	
-718.5	behaviour	open		B6	
+718.4	behaviour	proved-guarded	CZDeck.visit_main1; CZDeck.attractions_configured	B6	Configured precombat main-phase advancement rolls to visit without a stack entry for the roll itself.
+718.5	behaviour	proved-guarded	CovW4_K34.visit_turn_trigger; CZDeck.visitRow_spec	B6	A matching lit number on an Attraction controlled by the roller produces its configured visit trigger.
 718.6	behaviour	open		B6	
 718.6a	behaviour	open		B6	
 719.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour

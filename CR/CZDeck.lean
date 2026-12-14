@@ -1043,17 +1043,76 @@ theorem finishOpenAttraction_prevented (player old start : Nat) (g : Game)
     finishOpenAttraction player old start g = g := by
   simp [finishOpenAttraction, stayed]
 
-/-- 718.4/718.5: the visit abilities of an Attraction trigger on its controller's roll to visit (kind 1)
-when the result is one of its lit numbers (card data under litTag, keyed by card name) -/
-def lit (v : GV) (o : GO) (r : Nat) : Bool :=
-  (v.ext litTag).any (fun row => row.head? == some (o.p.name : Int) && (row.drop 1).contains (r : Int))
+/-- Per-card lit numbers, keyed by a physical card's existing object ID. -/
+def attractionLightsTag : Nat := 110
 
+def withAttractionLights (g : Game) (card : Nat) (lights : List Nat) : Game :=
+  { g with ext := fun tag =>
+    if tag = attractionLightsTag then
+      (g.ext tag).filter (fun row => row.head? != some (card : Int)) ++
+        [(card : Int) :: lights.map Int.ofNat]
+    else g.ext tag }
+
+/-- Follow zone changes back to the object's printed card. This also reads
+the printed data of the source when a copy effect supplies its key. -/
+def attractionPrintKey (v : GV) (o : GO) : Nat :=
+  v.evs.foldr (fun event id => match event with
+    | .zone old new _ _ => if new == id then old else id
+    | _ => id) (o.p.pk.getD o.p.id)
+
+/-- 718.1: cards sharing an English name may have different lit numbers.
+Name-keyed records remain supported for decks without per-card records. -/
+def lit (v : GV) (o : GO) (r : Nat) : Bool :=
+  let card := attractionPrintKey v o
+  match (v.ext attractionLightsTag).find? (fun row => row.head? == some (card : Int)) with
+  | some row => (row.drop 1).contains (r : Int)
+  | none => (v.ext litTag).any
+      (fun row => row.head? == some (o.p.name : Int) && (row.drop 1).contains (r : Int))
+
+theorem lit_withAttractionLights (g : Game) (o : GO) (card result : Nat) (lights : List Nat)
+    (physical : attractionPrintKey g.view o = card) :
+    lit (withAttractionLights g card lights).view o result = true ↔ result ∈ lights := by
+  have key : attractionPrintKey (withAttractionLights g card lights).view o = card := physical
+  have absent : ((g.ext attractionLightsTag).filter
+      (fun row => row.head? != some (card : Int))).find?
+        (fun row => row.head? == some (card : Int)) = none := by
+    apply List.find?_eq_none.mpr
+    intro row mem
+    simpa using (List.mem_filter.mp mem).2
+  have selected : ((withAttractionLights g card lights).view.ext attractionLightsTag).find?
+      (fun row => row.head? == some (card : Int)) = some ((card : Int) :: lights.map Int.ofNat) := by
+    change ((g.ext attractionLightsTag).filter (fun row => row.head? != some (card : Int)) ++
+      [(card : Int) :: lights.map Int.ofNat]).find? (fun row => row.head? == some (card : Int)) = _
+    rw [List.find?_append, absent]
+    simp
+  simp only [lit, key, selected]
+  simp only [List.drop_succ_cons, List.drop_zero, List.contains_iff_mem, List.mem_map]
+  constructor
+  · rintro ⟨value, member, eq⟩
+    have same : value = result := Int.ofNat.inj eq
+    simpa [same] using member
+  · intro member
+    exact ⟨result, member, rfl⟩
+
+/-- 718.5 / 702.159a: a visit trigger requires a roll to visit and a lit number. -/
 def visitRow : GV → Event → List (Nat × Nat) := fun v e =>
   match e with
-  | .roll pl _ r k => if k = 1 then
-      ((v.objs.filter (fun o => o.zone == .battlefield && o.p.ctrl == pl && o.p.subs.contains Sub.attraction && lit v o r)).map
-        (fun o => (pl, o.p.id))) else []
+  | .roll pl 6 r 1 =>
+    (v.objs.filter (fun o => o.zone == .battlefield && o.p.ctrl == pl &&
+      o.p.subs.contains Sub.attraction && lit v o r)).map (fun o => (pl, o.p.id))
   | _ => []
+
+theorem visitRow_spec (v : GV) (player result id : Nat) :
+    (player, id) ∈ visitRow v (.roll player 6 result 1) ↔
+      ∃ o ∈ v.objs, o.p.id = id ∧ o.zone = .battlefield ∧ o.p.ctrl = player ∧
+        Sub.attraction ∈ o.p.subs ∧ lit v o result = true := by
+  simp only [visitRow, List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq,
+    List.contains_iff_mem, Prod.mk.injEq, true_and]
+  constructor
+  · rintro ⟨o, ⟨present, ⟨⟨⟨zone, controller⟩, subtype⟩, lights⟩⟩, id⟩
+    exact ⟨o, present, id, zone, controller, subtype, lights⟩
+  · rintro ⟨o, present, id, zone, controller, subtype, lights⟩
+    exact ⟨o, ⟨present, ⟨⟨⟨zone, controller⟩, subtype⟩, lights⟩⟩, id⟩
 
 /-- the inherent rows a Planechase / Archenemy / Attraction game adds to Game.gT -/
 def czRows : List (GV → Event → List (Nat × Nat)) := [pwRow, chaosRow, encRow, motionRow, visitRow]
@@ -1064,19 +1123,34 @@ def czRows : List (GV → Event → List (Nat × Nat)) := [pwRow, chaosRow, encR
 def hasAttr (g : Game) (pl : Nat) : Bool :=
   g.objs.any (fun o => o.zone == .battlefield && o.p.ctrl == pl && o.p.subs.contains Sub.attraction)
 
+def rollVisitG (player : Nat) (g : Game) : Game :=
+  { g with evs := g.evs ++ [.roll player 6 (g.dieO g.nRand 6) 1], nRand := g.nRand + 1 }
+
+/-- 701.52a: an instruction to roll to visit uses the same event as the
+precombat main-phase roll. A live player may roll even with no Attraction. -/
+def rollVisit (player : Nat) : EffI :=
+  .book (fun g => if liveP g player then rollVisitG player g else g) (by
+    intro g
+    dsimp only
+    split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem rollVisit_run (player : Nat) (g : Game) (live : liveP g player = true) :
+    (rollVisit player).run g = rollVisitG player g := by
+  simp [rollVisit, EffI.run, live]
+
 /-- the turn-based action at the beginning of pl's precombat main phase: the archenemy sets the top
 scheme in motion (505.3, 703.4e, 904.9); then a player controlling an Attraction rolls to visit (505.5,
 718.4: a six-sided die, roll kind 1) -/
 def tbaF (pl : Nat) (g : Game) : Game :=
   let g1 := if archenemy g pl && (deck g kScheme pl).head?.any (ownedCommandScheme g pl)
     then setMotion pl g else g
-  if hasAttr g1 pl then { g1 with evs := g1.evs ++ [Event.roll pl 6 (g1.dieO g1.nRand 6) 1], nRand := g1.nRand + 1 } else g1
+  if hasAttr g1 pl then rollVisitG pl g1 else g1
 
 theorem tbaF_ineligible_scheme (player : Nat) (g : Game)
     (invalid : (archenemy g player && (deck g kScheme player).head?.any (ownedCommandScheme g player)) = false) :
     (tbaF player g).ext = g.ext ∧ (tbaF player g).down = g.down := by
   simp only [tbaF, invalid, Bool.false_eq_true, ite_false]
-  split <;> simp
+  split <;> simp [rollVisitG]
 
 def variantTba : SAct where
   ok := fun pos _ _ => pos.step == .main1
@@ -1119,6 +1193,52 @@ def configureArchenemy (rules : Rules) (g : Game)
         motion (ktC entry) (ktX entry) else rules.eff entry },
       { g with gT := g.gT ++ [motionRow] })
   else none
+
+/-- Install the visit trigger and the usual variant turn-based action. -/
+def configureAttractions (rules : Rules) (g : Game)
+    (visit : Nat → Nat → EffI) : Option (Rules × Game) :=
+  let row := g.gT.length
+  if row < 64 && rules.table.n ≤ 64 then
+    some ({ rules with
+      tba := variantTba
+      eff := fun entry => if isGT entry && ktJ entry == row then
+        visit (ktC entry) (ktX entry) else rules.eff entry },
+      { g with gT := g.gT ++ [visitRow] })
+  else none
+
+theorem attractions_configured (rules configured : Rules) (g ready : Game) (visit : Nat → Nat → EffI)
+    (config : configureAttractions rules g visit = some (configured, ready)) :
+    configured.tba = variantTba ∧ ready.gT[g.gT.length]? = some visitRow := by
+  unfold configureAttractions at config
+  dsimp only at config
+  split at config
+  · simp only [Option.some.injEq, Prod.mk.injEq] at config
+    obtain ⟨rfl, rfl⟩ := config
+    exact ⟨rfl, by simp [List.getElem?_append]⟩
+  · cases config
+
+/-- The existing main-phase turn action rolls once when the active player
+has an Attraction and no scheme is being set in motion. -/
+theorem visit_main1 (rules : Rules) (pos : TurnPos) (g : Game)
+    (configured : rules.tba = variantTba) (main : pos.step = .main1)
+    (noScheme : (archenemy g pos.active &&
+      (deck g kScheme pos.active).head?.any (ownedCommandScheme g pos.active)) = false)
+    (controls : hasAttr g pos.active = true) :
+    (tbaG rules pos g).evs = g.evs ++ [.roll pos.active 6 (g.dieO g.nRand 6) 1] ∧
+      (tbaG rules pos g).nRand = g.nRand + 1 := by
+  simp only [tbaG, configured, main, variantTba, SAct.run, decide_true, beq_self_eq_true,
+    Bool.and_true, if_true, tbaF, noScheme, Bool.false_eq_true, if_false, controls, rollVisitG]
+  simp
+
+/-- 703.4g: the step-entry pipeline reads the game after its lore action. -/
+theorem visit_after_lore (rules : Rules) (X : RCtx) (pos : TurnPos) (s : WG)
+    (configured : rules.tba = variantTba) (main : pos.step = .main1) :
+    let g := loreG pos (dnEnter X pos (enterP pos s.g))
+    (archenemy g pos.active && (deck g kScheme pos.active).head?.any (ownedCommandScheme g pos.active)) = false →
+      hasAttr g pos.active = true →
+        (entW0 rules X pos s).g.evs = g.evs ++ [.roll pos.active 6 (g.dieO g.nRand 6) 1] := by
+  intro g noScheme controls
+  simpa [entW0, main, g] using (visit_main1 rules pos g configured main noScheme controls).1
 
 /-- The variant priority window performs scheme cleanup after normal trigger
 announcement. If cleanup affects other rules, settle those before priority. -/

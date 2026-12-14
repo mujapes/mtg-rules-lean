@@ -76,11 +76,11 @@ theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g)
 and on the phasedOut events of the phasing event -/
 theorem entW_untap (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
     entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce ((phOutIds s.g p.active).map Event.phasedOut) := by
-  simp [entW, phEvs, loreEvs, h]
+  simp [entW, phEvs, loreEvs, stepTbaEvents, h]
 
 theorem entW_other (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step ≠ .untap) :
-    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce (loreEvs p s.g) := by
-  simp [entW, phEvs, loreEvs, h]
+    entW R X p s = begT R.abil p (entW0 R X p s) R.tmore R.tonce (loreEvs p s.g ++ stepTbaEvents R X p s.g) := by
+  simp [entW, phEvs, h]
 
 /-- THEOREM (603.2d/603.2h at a step begin): the new waiting instances are the begin-event (and
 delayed) triggers run through the Rules' multipliers and once-each-turn ledger -/

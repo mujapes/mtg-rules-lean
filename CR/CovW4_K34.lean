@@ -1,5 +1,6 @@
 import CR.CZDeck
 import CR.KwTrigGen
+import CR.CovW3_K15
 import CR.SpecialLater
 /-!
 # W4 K34 Planechase / Archenemy on the command-zone deck mechanism (CR/CZDeck) and the W4 hub
@@ -604,8 +605,34 @@ theorem scheme_main1 (R : Rules) (pos : TurnPos) (g : Game) (id : Nat) (rest : L
     Bool.and_true, if_true, tbaF, harch, hdeck, List.head?_cons, Option.any_some, hvalid,
     Bool.true_and]
   cases ha : hasAttr (setMotion pos.active g) pos.active <;>
-    simp only [Bool.false_eq_true, if_false, if_true, setMotion, CZDeck.turnUp, hdeck] <;>
+    simp only [Bool.false_eq_true, if_false, if_true, rollVisitG, setMotion, CZDeck.turnUp, hdeck] <;>
     simp [deck, ups, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
+
+/-- A lit Attraction's visit trigger is collected in the main phase's
+initial trigger batch, after the turn-based roll has taken place. -/
+theorem visit_turn_trigger (R : Rules) (X : RCtx) (pos : TurnPos) (s : WG) (row id : Nat)
+    (configured : R.tba = variantTba) (main : pos.step = .main1) :
+    let before := loreG pos (dnEnter X pos (enterP pos s.g))
+    let ready := (entW0 R X pos s).g
+    let roll := Event.roll pos.active 6 (before.dieO before.nRand 6) 1
+    (archenemy before pos.active &&
+      (deck before kScheme pos.active).head?.any (ownedCommandScheme before pos.active)) = false →
+    hasAttr before pos.active = true →
+    ready.gT[row]? = some visitRow →
+    (pos.active, id) ∈ visitRow ready.view roll →
+    R.tonce (id, gtKey row pos.active id) = false →
+    (⟨pos.active, (id, gtKey row pos.active id)⟩ : Waiting (Nat × Nat)) ∈ (entW R X pos s).pend := by
+  intro before ready roll noScheme controls registered visited repeatable
+  have event : roll ∈ stepTbaEvents R X pos s.g := by
+    simp only [stepTbaEvents, configured, main, variantTba, beq_self_eq_true, decide_true,
+      Bool.and_true, if_true, tbaF, before, noScheme, Bool.false_eq_true, if_false, controls, rollVisitG, roll]
+    simp
+  have triggered := (KwTrigGen.gt_fires_iff ready roll
+      (⟨pos.active, (id, gtKey row pos.active id)⟩ : Waiting (Nat × Nat))).mpr
+    ⟨row, visitRow, registered, (pos.active, id), visited, rfl⟩
+  unfold entW
+  exact CovW3_K15.kt_begT_more R.abil pos _ R.tmore R.tonce _ _ roll
+    (by simp [event]) (List.mem_append_right _ triggered) repeatable
 
 theorem motion_configured (rules : Rules) (g : Game) (motion : Nat → Nat → EffI)
     (configured : Rules) (start : Game) (owner source : Nat)
