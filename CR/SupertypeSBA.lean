@@ -15,14 +15,14 @@ open CR CR.SB
 
 /-- the legend-rule clause of the SBA check (704.5j) -/
 def legendOut (g : G) (o : Perm) : Bool :=
-  o.legend && g.bf.any fun o' => o'.legend && sameNm o'.name o.name && o'.ctrl == o.ctrl && before g o' o
+  o.isLegendary && g.bf.any fun o' => o'.isLegendary && sameNm o'.name o.name && o'.ctrl == o.ctrl && before g o' o
 
 /-- THEOREM (205.4d): a legendary permanent the legend rule picks is put away by the SBA check -/
 theorem legend_subject (g : G) (o : Perm) (h : legendOut g o = true) : dies g o = true := by
   unfold legendOut at h; unfold dies; rw [h]; simp
 
 /-- THEOREM (205.4d "with the supertype legendary"): a nonlegendary permanent is not subject to it -/
-theorem nonlegendary_exempt (g : G) (o : Perm) (h : o.legend = false) : legendOut g o = false := by
+theorem nonlegendary_exempt (g : G) (o : Perm) (h : o.isLegendary = false) : legendOut g o = false := by
   simp [legendOut, h]
 
 /-- THEOREM (205.4f): a world permanent (it became one at t) with another world permanent that became one at

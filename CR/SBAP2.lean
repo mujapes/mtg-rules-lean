@@ -39,6 +39,16 @@ def sameNm (a b : Nat) : Bool := a != 0 && a == b
 
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 
+/-- The Ring adds legendary to its bearer as a continuous effect.
+The printed supertype remains in `legend` for copiable values. -/
+def Perm.isLegendary (p : Perm) : Bool := p.legend || p.des.contains .ringBearer
+
+@[simp] theorem Perm.isLegendary_of_printed (p : Perm) (h : p.legend = true) :
+    p.isLegendary = true := by unfold Perm.isLegendary; rw [h]; rfl
+
+@[simp] theorem Perm.isLegendary_of_bearer (p : Perm) (h : p.des.contains .ringBearer = true) :
+    p.isLegendary = true := by unfold Perm.isLegendary; rw [h, Bool.or_true]
+
 /-- 302: a creature. In this model a battle is a Siege (310.11), so a creature-or-battle that is
 not a Siege is a creature -/
 def Perm.isCreature (o : Perm) : Bool := o.creatureOrBattle && !o.siege

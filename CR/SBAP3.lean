@@ -16,7 +16,7 @@ def hasOpp (g : G) (c : Nat) : Bool :=
 
 def dies (g : G) (o : Perm) : Bool :=
   (o.isCreature && (decide (o.tough ≤ 0) || (decide (0 < o.tough) && (decide (o.tough ≤ o.damage) || o.dt) && !o.has Flag.indestr && !g.nodest o.id))) ||   -- 704.5f/g/h creatures only
-  (o.legend && g.bf.any fun o' => o'.legend && sameNm o'.name o.name && o'.ctrl == o.ctrl && before g o' o) ||
+  (o.isLegendary && g.bf.any fun o' => o'.isLegendary && sameNm o'.name o.name && o'.ctrl == o.ctrl && before g o' o) ||
   (match o.worldTs with                                                  -- 704.5k
     | none => false
     | some t => g.bf.any fun x => x.id != o.id && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||

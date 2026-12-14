@@ -2256,12 +2256,12 @@ def modifiedQ (g : Game) (s : SB.Perm) : Bool :=
 /-- the further qualities: 1 historic (700.6), 2 outlaw (700.12), 3 modified (700.9), 4 basic land (305.8),
 5 has a basic land type (305.6), 6 worthy (700.16), 7..16 exactly the colour pair colPairs[k-7] (105.5) -/
 def Qual.x (g : Game) (k : Nat) (s : SB.Perm) : Bool :=
-  if k = 1 then s.legend || s.hasType SB.CT.artifact || s.subs.contains Sub.saga
+  if k = 1 then s.isLegendary || s.hasType SB.CT.artifact || s.subs.contains Sub.saga
   else if k = 2 then s.subs.any (fun t => Sub.outlaws.contains t)
   else if k = 3 then modifiedQ g s
   else if k = 4 then s.sup.testBit SB.Sup.basic && s.hasType SB.CT.land
   else if k = 5 then s.subs.any (fun t => Sub.basics.contains t)
-  else if k = 6 then s.legend && !s.subs.contains Sub.villain && ((colNow g s).testBit SB.Col.red || (colNow g s).testBit SB.Col.white)
+  else if k = 6 then s.isLegendary && !s.subs.contains Sub.villain && ((colNow g s).testBit SB.Col.red || (colNow g s).testBit SB.Col.white)
   else if 7 ≤ k && k < 17 then (colPairs[k - 7]?).any (fun c => colNow g s == c)
   else false
 

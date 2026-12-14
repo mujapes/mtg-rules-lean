@@ -13,7 +13,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- pl controls a legendary creature or planeswalker that is not phased out -/
 def hasLegend (g : Game) (pl : Nat) : Bool :=
-  g.objs.any fun x => onBf x && !(g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.legend && (x.p.isCreature || x.p.pw)
+  g.objs.any fun x => onBf x && !(g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.isLegendary && (x.p.isCreature || x.p.pw)
 
 theorem legCastBad_iff (c : CS) (pl i : Nat) :
     legCastBad c pl i = true ↔

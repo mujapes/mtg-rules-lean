@@ -33,7 +33,7 @@ theorem sac_x (g : Game) (pl i k : Nat) (hk : 1 ≤ k) :
 
 /-- 700.6 historic: legendary, artifact or Saga -/
 theorem historic (g : Game) (s : SB.Perm) :
-    Qual.hits g 8 s = (s.legend || s.hasType SB.CT.artifact || s.subs.contains Sub.saga) := by
+    Qual.hits g 8 s = (s.isLegendary || s.hasType SB.CT.artifact || s.subs.contains Sub.saga) := by
   rw [show (8 : Nat) = 8 * 1 from rfl, hits_x g 1 (by omega)]; simp [Qual.x]
 
 /-- 700.12 outlaw: Assassin, Mercenary, Pirate, Rogue or Warlock -/
@@ -58,7 +58,7 @@ theorem basic_type (g : Game) (s : SB.Perm) :
 
 /-- 700.16 worthy: legendary, not a Villain, red and/or white (current colour, layer 5) -/
 theorem worthy (g : Game) (s : SB.Perm) :
-    Qual.hits g 48 s = (s.legend && !s.subs.contains Sub.villain &&
+    Qual.hits g 48 s = (s.isLegendary && !s.subs.contains Sub.villain &&
       ((colNow g s).testBit SB.Col.red || (colNow g s).testBit SB.Col.white)) := by
   rw [show (48 : Nat) = 8 * 6 from rfl, hits_x g 6 (by omega)]; simp [Qual.x]
 

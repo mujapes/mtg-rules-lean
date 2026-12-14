@@ -25,7 +25,7 @@ theorem nonsiege_zero_defense_removed (g : G) (o : Perm) (ho : o ∈ g.bf) (hb :
 
 /-- with defense > 0 a plain non-Siege battle (no other SBA reason) stays -/
 theorem nonsiege_defense_stays (g : G) (o : Perm) (hs : o.siege = false) (hd : 0 < o.defense)
-    (hcr : o.creatureOrBattle = false) (hl : o.legend = false) (hw : o.worldTs = none)
+    (hcr : o.creatureOrBattle = false) (hl : o.isLegendary = false) (hw : o.worldTs = none)
     (hsa : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false) : dies g o = false := by
   have : o.defense ≠ 0 := by omega
   unfold dies; simp [Perm.isCreature, hs, this, hcr, hl, hw, hsa, hp, ha]
@@ -39,7 +39,7 @@ theorem siege_unchanged (g : G) (o : Perm) (hs : o.siege = true) (hd : o.defense
 a pending trigger stays at 0 defense; the same permanent as a non-Siege battle would go -/
 theorem siege_pending_stays (g : G) (o : Perm) (hs : o.siege = true) (hn : o.battleNS = false)
     (hc : o.chapterPending = true) (ho : hasOpp g o.ctrl = true)
-    (hl : o.legend = false) (hw : o.worldTs = none)
+    (hl : o.isLegendary = false) (hw : o.worldTs = none)
     (hsa : o.sagaFinal = none) (hp : o.pw = false) (ha : o.aura = false) : dies g o = false := by
   unfold dies; simp [Perm.isCreature, hs, hn, hc, ho, hl, hw, hsa, hp, ha]
 

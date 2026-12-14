@@ -101,13 +101,13 @@ theorem sameNm_nameless (b : Nat) : sameNm 0 b = false := rfl
 /-- 704.5j: the legend clause of `dies` for a legendary permanent with no name is false, so the
 legend rule never puts a nameless legendary permanent into the graveyard -/
 theorem legend_nameless (g : G) (o : Perm) (h : o.name = 0) :
-    (o.legend && g.bf.any fun o' => o'.legend && sameNm o'.name o.name && o'.ctrl == o.ctrl && SB.before g o' o) = false := by
+    (o.isLegendary && g.bf.any fun o' => o'.isLegendary && sameNm o'.name o.name && o'.ctrl == o.ctrl && SB.before g o' o) = false := by
   simp [h, sameNm]
 
 /-- 704.5j: with named permanents the clause is the old one (same name code, same controller) -/
 theorem legend_named (g : G) (o : Perm) (h : o.name ≠ 0) :
-    (o.legend && g.bf.any fun o' => o'.legend && sameNm o'.name o.name && o'.ctrl == o.ctrl && SB.before g o' o) =
-    (o.legend && g.bf.any fun o' => o'.legend && o'.name == o.name && o'.ctrl == o.ctrl && SB.before g o' o) := by
+    (o.isLegendary && g.bf.any fun o' => o'.isLegendary && sameNm o'.name o.name && o'.ctrl == o.ctrl && SB.before g o' o) =
+    (o.isLegendary && g.bf.any fun o' => o'.isLegendary && o'.name == o.name && o'.ctrl == o.ctrl && SB.before g o' o) := by
   have e : ∀ x : Perm, sameNm x.name o.name = (x.name == o.name) := by
     intro x; unfold sameNm; by_cases hx : x.name = o.name <;> simp [hx, h]
   simp only [e]

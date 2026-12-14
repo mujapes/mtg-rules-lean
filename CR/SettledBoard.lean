@@ -56,17 +56,17 @@ theorem before_total (G : SB.G) (a b : SB.Perm) (hne : a.id ≠ b.id) :
   simp only [SB.before, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq]
   omega
 
-theorem legend_dies (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.legend = true) (hlb : b.legend = true)
+theorem legend_dies (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.isLegendary = true) (hlb : b.isLegendary = true)
     (hn : b.name = a.name) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) (hz : a.name ≠ 0) : SB.dies G a = true := by
   unfold SB.dies
-  have : (a.legend && G.bf.any fun o' => o'.legend && SB.sameNm o'.name a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
+  have : (a.isLegendary && G.bf.any fun o' => o'.isLegendary && SB.sameNm o'.name a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
     simp only [hla, Bool.true_and, List.any_eq_true, Bool.and_eq_true, beq_iff_eq]
     exact ⟨b, hb, ⟨⟨⟨hlb, by simp [SB.sameNm, hn, hz]⟩, hc⟩, hbf⟩⟩
   simp [this]
 
 /-- 704.5j: on a settled board no player controls two legendary permanents with the same name -/
 theorem settled_legend (g : Game) (h : Gm.applies g = false) (a b : SB.Perm)
-    (ha : a ∈ (bfView g).bf) (hb : b ∈ (bfView g).bf) (hla : a.legend = true) (hlb : b.legend = true)
+    (ha : a ∈ (bfView g).bf) (hb : b ∈ (bfView g).bf) (hla : a.isLegendary = true) (hlb : b.isLegendary = true)
     (hn : a.name = b.name) (hc : a.ctrl = b.ctrl) (hz : a.name ≠ 0) : a.id = b.id := by
   by_cases e : a.id = b.id
   · exact e
@@ -86,7 +86,7 @@ theorem reachable_board (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : 
     (∀ o ∈ (bfView g).bf, o.isCreature = true → o.has SB.Flag.indestr = false → (bfView g).nodest o.id = false → (o.damage : Int) < o.tough ∧ o.dt = false) ∧
     (∀ o ∈ (bfView g).bf, o.pw = true → o.loyalty ≠ 0) ∧
     (∀ o ∈ (bfView g).bf, o.siege = true → o.chapterPending = false → o.defense ≠ 0) ∧
-    (∀ x ∈ (bfView g).bf, ∀ y ∈ (bfView g).bf, x.legend = true → y.legend = true →
+    (∀ x ∈ (bfView g).bf, ∀ y ∈ (bfView g).bf, x.isLegendary = true → y.isLegendary = true →
       x.name = y.name → x.ctrl = y.ctrl → x.name ≠ 0 → x.id = y.id) := by
   have hg := (no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp
   intro g

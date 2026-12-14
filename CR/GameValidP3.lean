@@ -495,7 +495,7 @@ def landCast (R : Rules) (c : CS) (pl i : Nat) : Bool :=
 legendary creature or legendary planeswalker on the battlefield (a phased-out one is treated as though it does not exist, 702.26b) -/
 def legCastBad (c : CS) (pl i : Nat) : Bool :=
   (findCast c.ps.s.g pl i).any (fun o => o.p.legend && o.p.nonperm) &&
-    !(c.ps.s.g.objs.any fun x => onBf x && !(c.ps.s.g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.legend && (x.p.isCreature || x.p.pw))
+    !(c.ps.s.g.objs.any fun x => onBf x && !(c.ps.s.g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.isLegendary && (x.p.isCreature || x.p.pw))
 
 /-- 106.12b: the configured replacement outcome applies to mana
 production when the ability pays a tap cost. -/
