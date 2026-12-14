@@ -27,7 +27,7 @@ theorem sneak_loop_all (g : Game) (t : Nat) (o : GO)
 
 /-- gpass_sneak with allH in place of sneakH -/
 theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (k n : Nat)
-    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { p.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
@@ -104,7 +104,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
     (out s = true ∨ i = .m .pass none) → s.cc.c.ps.stepDone = false →
     (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false →
-    ¬ c.c.ps.passes + 1 < R.table.n → c.c.ps.s.stack = x :: rest → isSpell x = true →
+    ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g → c.c.ps.s.stack = x :: rest → isSpell x = true →
     tgtC s tgt x = [] → dest x.1 = .battlefield →
     (G.ext 11).any (· == [Int.ofNat x.1]) = false →
     (∀ r ∈ ReplGame.rows G, r.applies (.move x.1 .stack .battlefield {}) = false) →

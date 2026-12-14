@@ -102,7 +102,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hn : ¬ c.c.ps.passes + 1 < R.table.n) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)
     (h11 : ((sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (sxoRun (effCC tbl x { c.c.ps.s with stack := rest })).g, r.applies (.move x.1 .stack .battlefield {}) = false)
@@ -154,7 +154,7 @@ theorem lstep_newP (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (
     (hi : out s = true ∨ i = .m .pass none) (hd : s.cc.c.ps.stepDone = false)
     (hb : (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false)
-    (hn : ¬ c.c.ps.passes + 1 < R.table.n) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g) (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true)
     (ht : tgtC s tgt x = []) (hdx : dest x.1 = .battlefield)
     (h11 : ((postG tbl x c.c.ps rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x c.c.ps rest), r.applies (.move x.1 .stack .battlefield {}) = false)

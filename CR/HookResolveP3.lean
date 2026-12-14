@@ -27,7 +27,7 @@ def newKey (g : Game) (o : GO) : Nat × Zone × Bool × Nat × List Nat :=
 /-- THEOREM (608.3 + 614.1c + 117.5): the completing pass puts the new permanent on the
 battlefield with exactly the entry hook's record, unless an SBA killed it (hsafe over I) -/
 theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
-    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
@@ -46,7 +46,7 @@ theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
 /-- THEOREM 702.150a through the pass: the compleated permanent's loyalty is the hook-free entry
 loyalty minus 2 per symbol paid with life, unless an SBA killed it -/
 theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e : Nat × Nat)
-    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
@@ -65,7 +65,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
 /-- THEOREM 702.176a through the pass: the impending permanent's counters are the hook-free
 entry counters plus N time counters (kind 4), unless an SBA killed it -/
 theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
-    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)

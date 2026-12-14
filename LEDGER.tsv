@@ -2954,7 +2954,7 @@ rule	class	status	theorem	needs	note
 805.4d	behaviour	open		B2	
 805.5	behaviour	open		B2	
 805.5a	behaviour	open		B2	
-805.5b	behaviour	open		B2	
+805.5b	behaviour	partial	Gm.gpass_opposing	Shared team turns	Two-Headed Giant counts one pass per live team. The final team pass drives resolution or step completion.
 805.6	behaviour	open		B2	
 805.6a	behaviour	open		B2	
 805.7	behaviour	open		B2	

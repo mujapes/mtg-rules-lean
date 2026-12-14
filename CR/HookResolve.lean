@@ -45,7 +45,7 @@ theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) 
 
 /-- THEOREM (117.4 lift): the pass completing the round on a permanent spell on top -/
 theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
-    (hn : ¬ p.passes + 1 < t.n) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
+    (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
     (gpass t abil (effF tbl dest) p).s =

@@ -689,3 +689,8 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   once per live active teammate in seat order, then runs the SBA and trigger window.
   `TurnBasedLoop.shared_draw_seats` proves exact participation. Team choice of draw
   order (805.6a) remains open.
+- 805.5b (Two-Headed Giant): the passing round counts live teams, rotates to a
+  live opponent's seat, and shares its completion threshold with ward payment.
+  `Gm.gpass_opposing` proves that a continuing round changes teams when a live
+  opposing seat exists. Team-wide cast, activation, and special action eligibility
+  (805.5a) remain open.

@@ -577,12 +577,6 @@ theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : 
     · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp hw
       exact dfire_not_spell d _ w hd
 
-/-- Live seats in cyclic turn order, searched by their offsets from the current seat. -/
-def nextSeatOffset (n : Nat) (g : Game) (cur : Nat) (eligible : Nat → Bool) : Option Nat :=
-  (List.range n).find? fun k =>
-    let seat := (cur + 1 + k) % n
-    (g.pls[seat]?).any (fun x => !x.lost) && eligible seat
-
 /-- 800.4a / 102.1 / 805.4: advance to the next live seat, or the next live
 opposing team in Two-Headed Giant. The seat represents that team's turn. -/
 def nextSeat (n : Nat) (g : Game) (cur : Nat) : Nat :=
@@ -597,21 +591,8 @@ theorem nextSeat_opposing (n : Nat) (g : Game) (cur : Nat) (hs : shared g = true
     (h : ∃ k, k < n ∧ (g.pls[(cur + 1 + k) % n]?).any (fun x => !x.lost) = true ∧
       teamOf g ((cur + 1 + k) % n) ≠ teamOf g cur) :
     teamOf g (nextSeat n g cur) ≠ teamOf g cur := by
-  unfold nextSeat
-  simp only [hs, ite_true]
-  unfold nextSeatOffset
-  cases he : (List.range n).find? (fun k =>
-      (g.pls[(cur + 1 + k) % n]?).any (fun x => !x.lost) &&
-        teamOf g ((cur + 1 + k) % n) != teamOf g cur) with
-  | some k =>
-    have hm := List.find?_some he
-    simp only [Bool.and_eq_true] at hm
-    simpa [he] using hm.2
-  | none =>
-    obtain ⟨k, hk, hlive, hteam⟩ := h
-    have hm := List.find?_eq_none.mp he k (List.mem_range.mpr hk)
-    simp [hlive, hteam] at hm
-
+  obtain ⟨k, hk, hteam⟩ := opposingOffset_some n g cur h
+  simpa [nextSeat, hs, hk] using hteam
 
 /-- 500.7 (R31, GAPS 337 (4)): the player owed the most recently created extra turn who is still in
 the game (800.4a: an extra turn of a player who left is skipped) -/

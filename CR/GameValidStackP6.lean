@@ -325,7 +325,7 @@ unpayable = nothing happens, so the trigger stays unpaid and counters -/
 def wardPay (R : Rules) (c : CS) : CS :=
   match c.ps.s.stack with
   | x :: rest =>
-    if !(c.ps.passes + 1 < R.table.n) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
+    if !(c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
       let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
       match wpay pl x.1 (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
       | some r =>

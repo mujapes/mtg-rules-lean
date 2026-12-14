@@ -208,7 +208,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     (out s = true ∨ i = .m .pass none) → s.cc.c.ps.stepDone = false →
     (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false →
-    ¬ c.c.ps.passes + 1 < R.table.n → c.c.ps.s.stack = x :: rest → isSpell x = true →
+    ¬ c.c.ps.passes + 1 < passLimit R.table.n c.c.ps.s.g → c.c.ps.s.stack = x :: rest → isSpell x = true →
     tgtC s tgt x = [] → dest x.1 = .battlefield →
     (G.ext 11).any (· == [Int.ofNat x.1]) = false →
     (∀ r ∈ ReplGame.rows G, r.applies (.move x.1 .stack .battlefield {}) = false) →

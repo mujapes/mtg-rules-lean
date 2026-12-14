@@ -359,7 +359,7 @@ theorem gpass_prio (t : CR.Table) (abil eff) (c : CS) (h : PrioOK t.n c) :
     PrioOK t.n { c with ps := gpass t abil eff c.ps } := by
   unfold PrioOK gpass; split
   · rename_i hlt
-    exact ⟨Nat.mod_lt _ t.hn, h.2.1, hlt⟩
+    exact ⟨passNext_lt t c.ps.s.g c.ps.holder, h.2.1, Nat.lt_of_lt_of_le hlt (passLimit_le _ _)⟩
   · split
     · exact ⟨h.1, h.2.1, t.hn⟩
     · exact ⟨h.2.1, h.2.1, t.hn⟩
