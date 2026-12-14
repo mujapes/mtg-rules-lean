@@ -54,6 +54,39 @@ def millE (pl : Nat) : Nat → EffI
 theorem millE_succ (pl n : Nat) (g : Game) :
     (millE pl (n + 1)).run g = (millE pl n).run ((EffI.first (isZ .library pl) .graveyard).run g) := rfl
 
+private def queueStackExile (id : Nat) : EffI :=
+  .book (fun g => { g with sxo := g.sxo ++ [(id, none)] })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def exileZone (g : Game) (id : Nat) : Nat :=
+  if g.out.any (·.1 == id) then 9
+  else ((objById g id).map fun o => ReplGame.zc o.zone).getD 9
+
+/-- 701.13a: choose the normal departure path for the object's current zone.
+A stack entry is removed by the same resolution hook as other stack exiles. -/
+def exileObject (id : Nat) : EffI :=
+  .look (fun g => exileZone g id) fun
+    | 2 => .leave id .exile
+    | 4 => queueStackExile id
+    | 7 | 8 | 9 => .prims 0 []
+    | _ => .move id .exile
+
+theorem exileObject_battlefield (g : Game) (id : Nat) (o : GO)
+    (found : objById g id = some o) (zone : o.zone = .battlefield) (active : g.out.any (·.1 == id) = false) :
+    (exileObject id).run g = (EffI.leave id .exile).run g := by
+  have key : exileZone g id = 2 := by
+    simp only [exileZone, active, Bool.false_eq_true, ite_false, found, Option.map_some,
+      Option.getD_some, zone, ReplGame.zc]
+  simp only [exileObject, EffI.run, key]
+
+theorem exileObject_stack (g : Game) (id : Nat) (o : GO)
+    (found : objById g id = some o) (zone : o.zone = .stack) (active : g.out.any (·.1 == id) = false) :
+    ((exileObject id).run g).sxo = g.sxo ++ [(id, none)] := by
+  have key : exileZone g id = 4 := by
+    simp only [exileZone, active, Bool.false_eq_true, ite_false, found, Option.map_some,
+      Option.getD_some, zone, ReplGame.zc]
+  simp only [exileObject, queueStackExile, EffI.run, key]
+
 /-- THEOREM (701.13a): exiling card t moves it to exile from the zone it is in (not the stack) as a
 new object with a zone event from that zone -/
 theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
