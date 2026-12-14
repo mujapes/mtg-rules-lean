@@ -28,7 +28,7 @@ theorem infect_cmd_recorded (sp : SB.Perm) (src : Nat) (g : Game) (pl n k : Nat)
   have hkey : cmdKey g src = some k := by simp [cmdKey, ho, ht, hc, hk]
   simp only [SB.Perm.has] at hi hl
   simp only [primD, hn, hv, false_or, Bool.not_true, Bool.false_eq_true, ite_false, SB.Perm.has, hi, hl, ite_true]
-  unfold toxG; split <;> simp [cdmPls, hkey, hp, total_add]
+  unfold toxG; split <;> simp [infectDamagePlayer, cdmPls, hkey, hp, total_add]
 
 /-- THEOREM (903.10a): ... and the poison is still given (702.90b): both results of the one event -/
 theorem infect_cmd_poison (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)

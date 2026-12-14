@@ -66,6 +66,9 @@ theorem double_ctrs (src : Nat) (g : Game) (t k : Nat) :
     rw [ctrsAt_eq] at hn; subst hn
     cases ho : objAt g t <;> simp [addC, List.count_replicate]; omega
 
+@[simp] theorem objAt_stampSpecialCounter (g : Game) (id t : Nat) (kind : SpecialCounterKind) :
+    objAt (stampSpecialCounter g id kind) t = objAt g t := rfl
+
 theorem objAt_evs (h : Game) (e : List Event) (t : Nat) : objAt { h with evs := e } t = objAt h t := rfl
 
 /-- the +1/+1 counters on the battlefield permanent t (none: 0) -/
@@ -94,7 +97,7 @@ theorem monstrosity_not (t n : Nat) (g : Game) (h : monAt g t = false) (hn : 0 <
   simp only [EffI.run, runPrims, List.foldl, prim]
   by_cases hp : present g t = true
   · have : ¬ (n = 0 ∨ (!present g t) = true) := by simp [hp]; omega
-    rw [if_neg this, objAt_onObj _ _ _ ?_, objAt_evs, objAt_onObj _ _ _ ?_]
+    rw [if_neg this, objAt_onObj _ _ _ ?_, objAt_stampSpecialCounter, objAt_evs, objAt_onObj _ _ _ ?_]
     cases objAt g t <;> rfl
     all_goals (intro o; simp)
   · have : (n = 0 ∨ (!present g t) = true) := by simp at hp; simp [hp]
@@ -118,7 +121,7 @@ theorem adapt_none (t n : Nat) (g : Game) (h : plusAt g t = 0) (hp : present g t
   · rename_i hc; rcases hc with hc | hc
     · subst hc; exact h
     · simp [hp] at hc
-  · rw [present_iff] at hp; unfold plusAt at *; rw [objAt_evs, objAt_onObj _ _ _ ?_]
+  · rw [present_iff] at hp; unfold plusAt at *; rw [objAt_stampSpecialCounter, objAt_evs, objAt_onObj _ _ _ ?_]
     cases ho : objAt g t <;> simp_all
     all_goals (intro o; simp)
 

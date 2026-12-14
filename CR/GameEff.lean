@@ -147,14 +147,38 @@ theorem cdmPls_get (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (i
   · rfl
   · simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h] <;> cases ps[i]? <;> rfl
 
-/-- Counters of one kind on one permanent share the timestamp of the latest placement. -/
-def stampCounterKind (g : Game) (id kind : Nat) : Game :=
-  let key := counterStampKey id kind
+private def stampCounterKey (g : Game) (key : List Int) : Game :=
   { g with
     fresh := g.fresh + 1
     ext := fun tag => if tag = counterStampTag then
       (key ++ [Int.ofNat g.fresh]) :: (g.ext tag).filter (fun row => row.take 2 != key)
       else g.ext tag }
+
+/-- Counters of one kind on one permanent share the timestamp of the latest placement. -/
+def stampCounterKind (g : Game) (id kind : Nat) : Game :=
+  stampCounterKey g (counterStampKey id kind)
+
+/-- Counter families represented by dedicated fields have keys outside the named kind codes. -/
+inductive SpecialCounterKind
+  | plus | minus | loyalty | poison
+
+def SpecialCounterKind.key : SpecialCounterKind → Int
+  | .plus => -1
+  | .minus => -2
+  | .loyalty => -3
+  | .poison => -4
+
+def stampSpecialCounter (g : Game) (id : Nat) (kind : SpecialCounterKind) : Game :=
+  stampCounterKey g [Int.ofNat id, kind.key]
+
+@[simp] theorem stampSpecialCounter_objs (g : Game) (id : Nat) (kind : SpecialCounterKind) :
+    (stampSpecialCounter g id kind).objs = g.objs := rfl
+
+@[simp] theorem stampSpecialCounter_pls (g : Game) (id : Nat) (kind : SpecialCounterKind) :
+    (stampSpecialCounter g id kind).pls = g.pls := rfl
+
+@[simp] theorem stampSpecialCounter_evs (g : Game) (id : Nat) (kind : SpecialCounterKind) :
+    (stampSpecialCounter g id kind).evs = g.evs := rfl
 
 @[simp] theorem stampCounterKind_objs (g : Game) (id kind : Nat) :
     (stampCounterKind g id kind).objs = g.objs := rfl
@@ -165,6 +189,23 @@ def stampCounterKind (g : Game) (id kind : Nat) : Game :=
 @[simp] theorem stampCounterKind_evs (g : Game) (id kind : Nat) :
     (stampCounterKind g id kind).evs = g.evs := rfl
 
+theorem stampCounterKind_ext_other (g : Game) (id kind tag : Nat) (h : tag ≠ counterStampTag) :
+    (stampCounterKind g id kind).ext tag = g.ext tag := by
+  simp [stampCounterKind, stampCounterKey, h]
+
+theorem stampSpecialCounter_ext_other (g : Game) (id tag : Nat) (kind : SpecialCounterKind)
+    (h : tag ≠ counterStampTag) :
+    (stampSpecialCounter g id kind).ext tag = g.ext tag := by
+  simp [stampSpecialCounter, stampCounterKey, h]
+
+/-- A placement stamps all counters in that field with one shared clock value. -/
+theorem stampSpecialCounter_record (g : Game) (id : Nat) (kind : SpecialCounterKind) :
+    (stampSpecialCounter g id kind).fresh = g.fresh + 1 ∧
+      (stampSpecialCounter g id kind).ext counterStampTag =
+        [Int.ofNat id, kind.key, Int.ofNat g.fresh] ::
+          (g.ext counterStampTag).filter (fun row => row.take 2 != [Int.ofNat id, kind.key]) := by
+  simp [stampSpecialCounter, stampCounterKey]
+
 def counterKindStamp (g : Game) (id kind : Nat) : Option Nat :=
   if ctrsAt g id kind = 0 then none else recordedCounterStamp g id kind
 
@@ -174,11 +215,16 @@ def prim (src : Nat) (g : Game) : Prim → Game
         evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else { cdmRec g src pl n cmb (setLife g pl (-(n : Int))) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with evs := g.evs ++ [.ctr t n] }
+      stampSpecialCounter
+        { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with
+          evs := g.evs ++ [.ctr t n] } t .plus
   | .minus t n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with evs := g.evs ++ [.ctr t (-(n : Int))] }
+      stampSpecialCounter
+        { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with
+          evs := g.evs ++ [.ctr t (-(n : Int))] } t .minus
   | .life pl d => if d = 0 ∨ !liveP g pl then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
-  | .poison pl n => if !liveP g pl then g else { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
+  | .poison pl n => if n = 0 ∨ !liveP g pl then g else
+      stampSpecialCounter { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } pl .poison
   | .ctr t k n => if n = 0 ∨ !present g t then g else
       stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
         evs := g.evs ++ [.ctr t n] } t k
@@ -186,7 +232,9 @@ def prim (src : Nat) (g : Game) : Prim → Game
       { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] }
   | .heal t n => if n = 0 ∨ !present g t then g else onObj g t (fun o => { o with p := { o.p with damage := o.p.damage - n } })
   | .loy t n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := { o.p with loyalty := o.p.loyalty + n } }) with evs := g.evs ++ [.ctr t n] }
+      stampSpecialCounter
+        { onObj g t (fun o => { o with p := { o.p with loyalty := o.p.loyalty + n } }) with
+          evs := g.evs ++ [.ctr t n] } t .loyalty
 
 /-- 608.2c: in order. -/
 def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim src) g
@@ -213,11 +261,11 @@ theorem prim_counter_stamp (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0)
         evs := g.evs ++ [.ctr t n] } t k := by simp [prim, hn, hp]
   refine ⟨?_, ?_, ?_⟩
   · rw [executed]; rfl
-  · rw [executed]; simp [stampCounterKind, onObj]
+  · rw [executed]; simp [stampCounterKind, stampCounterKey, onObj]
   · intro live
     unfold counterKindStamp
     rw [if_neg live, executed]
-    simp [recordedCounterStamp, stampCounterKind, onObj, counterStampKey]
+    simp [recordedCounterStamp, stampCounterKind, stampCounterKey, onObj, counterStampKey]
 
 /-- 120.8 / 119.9: zero amounts are not events and change nothing. -/
 theorem zero_noop (src : Nat) (g : Game) (t pl : Nat) :
@@ -233,8 +281,17 @@ theorem life_seated (src : Nat) (g : Game) (pl : Nat) (d : Int) (h : liveP g pl 
     prim src g (.life pl d) = if d = 0 then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] } := by
   simp [prim, h]
 
+@[simp] theorem modify_poison_zero (ps : List SB.Pl) (pl : Nat) :
+    (ps.modify pl fun p => { p with poison := p.poison + 0 }) = ps := by
+  have unchanged : (fun p : SB.Pl => { p with poison := p.poison + 0 }) = id := by
+    funext p
+    cases p
+    simp
+  rw [unchanged, List.modify_id]
+
 theorem poison_seated (src : Nat) (g : Game) (pl n : Nat) (h : liveP g pl = true) :
-    prim src g (.poison pl n) = { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } := by
+    prim src g (.poison pl n) = if n = 0 then g else
+      stampSpecialCounter { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } pl .poison := by
   simp [prim, h]
 
 /-- 800.4a: an unseated or departed player: no change, no event -/
@@ -259,6 +316,7 @@ theorem prim_keeps_ids (src : Nat) (g : Game) (q : Prim) :
     | exact ⟨onObj_ids _ _ _ (fun o => ⟨hit_id _ o.p, rfl⟩), Nat.le_refl _⟩
     | exact ⟨rfl, Nat.le_refl _⟩
     | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), Nat.le_succ _⟩
+    | exact ⟨rfl, Nat.le_succ _⟩
 
 theorem runPrims_keeps_ids (src : Nat) (ps : List Prim) : ∀ g : Game,
     (runPrims src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧

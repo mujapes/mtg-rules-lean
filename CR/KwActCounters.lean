@@ -35,7 +35,9 @@ theorem blight_needs_creature (g : Game) (pl n : Nat) (hn : n ≠ 0)
 
 /-- 701.41a one counter: a present permanent gets one plus-one counter and one counter event -/
 theorem plus_one (src : Nat) (g : Game) (t : Nat) (h : present g t = true) :
-    prim src g (.plus t 1) = { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with evs := g.evs ++ [.ctr t 1] } := by
+    prim src g (.plus t 1) = stampSpecialCounter
+      { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with
+        evs := g.evs ++ [.ctr t 1] } t .plus := by
   simp [prim, h]
 
 /-- 608.2b: a target that is gone gets nothing -/
@@ -44,7 +46,9 @@ theorem plus_gone (src : Nat) (g : Game) (t n : Nat) (h : present g t = false) :
 
 /-- 701.68a: blight N on a present creature: N minus-one counters, one counter event of -N -/
 theorem blight_run (src : Nat) (g : Game) (t n : Nat) (h : present g t = true) (hn : n ≠ 0) :
-    prim src g (.minus t n) = { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with evs := g.evs ++ [.ctr t (-(n : Int))] } := by
+    prim src g (.minus t n) = stampSpecialCounter
+      { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with
+        evs := g.evs ++ [.ctr t (-(n : Int))] } t .minus := by
   simp [prim, h, hn]
 
 /-- blight 0 does nothing -/
@@ -55,7 +59,7 @@ theorem blight_only_target (src : Nat) (g : Game) (t n : Nat) (o : GO) (ho : o �
     o ∈ (prim src g (.minus t n)).objs := by
   simp only [prim]; split
   · exact ho
-  · simp only [onObj, List.mem_map]
+  · simp only [stampSpecialCounter_objs, onObj, List.mem_map]
     exact ⟨o, ho, by simp [hne]⟩
 
 /-- support: the effect is one plus-one primitive per target, in order -/

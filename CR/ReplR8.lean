@@ -273,7 +273,7 @@ theorem effect_lifelink (src t n : Nat) (g : Game) (hl : (srcOf g src).has Flag.
 theorem effect_infect (src pl n : Nat) (g : Game) (hi : (srcOf g src).has Flag.infect = true)
     (hl : (srcOf g src).has Flag.lifelink = false) (hn : n ≠ 0) (ht : toxOf (srcOf g src) = 0) (hv : liveP g pl = true) :
     (EffI.primsK src [.dmgPl pl n false]).run g =
-      { g with pls := cdmPls g src pl n false (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n false] } :=
+      (infectDamagePlayer src g pl n false) :=
   rd_infect_player _ _ _ _ _ _ hi hl hn ht hv
 
 end CR.ReplR8

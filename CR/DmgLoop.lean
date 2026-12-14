@@ -45,7 +45,9 @@ def toxOf (sp : SB.Perm) : Nat := ((sp.kwp.filter (·.1 == toxBit)).map (·.2)).
 
 /-- 120.3g/702.164c: combat damage to a player from a source with toxic: that many poison counters more -/
 def toxG (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : Game :=
-  if cmb && 0 < toxOf sp then { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } else g
+  if cmb && 0 < toxOf sp then
+    stampSpecialCounter { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } pl .poison
+  else g
 
 /-- Apply lifelink only when its controller can gain life. -/
 def gainFromDamage (src : Nat) (g : Game) (pl n : Nat) : Game :=
@@ -97,6 +99,13 @@ theorem damagePlayer_objs (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
   · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split <;> rfl
   · simp only [prim]; split <;> rfl
 
+/-- Infect replaces life loss with a placement of poison counters. -/
+def infectDamagePlayer (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :=
+  stampSpecialCounter
+    { g with
+      pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n }))
+      evs := g.evs ++ [.dmgPl src pl n cmb] } pl .poison
+
 /-- one damage event that is dealt (after replacement) with its 120.3 results; other primitives as `prim` -/
 def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
@@ -105,7 +114,7 @@ def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
       if !shieldedAt g t && sp.has Flag.lifelink then gainFromDamage src g1 sp.ctrl n else g1
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else   -- R84 (GAPS 358, 800.4a)
       let g1 : Game := if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          infectDamagePlayer src g pl n cmb
         else damagePlayer src g pl n cmb
       let g2 := toxG sp pl cmb g1
       if sp.has Flag.lifelink then gainFromDamage src g2 sp.ctrl n else g2
@@ -200,20 +209,34 @@ theorem prim_dkeeps (src : Nat) (g : Game) (q : Prim) : DKeeps g (prim src g q) 
   have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
       DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
     fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, Nat.le_refl _, rfl, rfl, rfl⟩
+  have hStamped (f : SB.Perm → SB.Perm) (hf : ∀ p, (f p).id = p.id)
+      (t : Nat) (e : List Event) (kind : SpecialCounterKind) :
+      DKeeps g (stampSpecialCounter
+        { onObj g t (fun o => { o with p := f o.p }) with evs := e } t kind) :=
+    ⟨onObj_ids' g t f hf, onObj_zt' g t f, Nat.le_succ _, rfl, rfl, rfl⟩
   cases q with
   | dmg t n => simp only [prim]; split; exact DKeeps.refl g; exact hO _ (hit_id n) t _
   | dmgPl pl n cmb => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-  | plus t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with plus := p.plus + n }) (fun _ => rfl) t _
-  | minus t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with minus := p.minus + n }) (fun _ => rfl) t _
+  | plus t n =>
+    simp only [prim]; split
+    · exact DKeeps.refl g
+    · exact hStamped (fun p => { p with plus := p.plus + n }) (fun _ => rfl) t _ _
+  | minus t n =>
+    simp only [prim]; split
+    · exact DKeeps.refl g
+    · exact hStamped (fun p => { p with minus := p.minus + n }) (fun _ => rfl) t _ _
   | life pl d => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-  | poison pl n => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  | poison pl n => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
   | ctr t k n =>
     simp only [prim]; split
     · exact DKeeps.refl g
     · exact ⟨onObj_ids' g t (addC k n) (addC_id k n), onObj_zt' g t (addC k n),
         Nat.le_succ _, rfl, rfl, rfl⟩
   | unctr t k n => simp only [prim]; split; exact DKeeps.refl g; exact hO (remC k n) (remC_id k n) t _
-  | loy t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with loyalty := p.loyalty + n }) (fun _ => rfl) t _
+  | loy t n =>
+    simp only [prim]; split
+    · exact DKeeps.refl g
+    · exact hStamped (fun p => { p with loyalty := p.loyalty + n }) (fun _ => rfl) t _ _
   | heal t n =>
     simp only [prim]; split
     · exact DKeeps.refl g
@@ -222,7 +245,7 @@ theorem prim_dkeeps (src : Nat) (g : Game) (q : Prim) : DKeeps g (prim src g q) 
 
 theorem toxG_dkeeps (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : DKeeps g (toxG sp pl cmb g) := by
   unfold toxG; split
-  · exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
   · exact DKeeps.refl g
 
 theorem gainFromDamage_dkeeps (src : Nat) (g : Game) (pl n : Nat) :
@@ -254,10 +277,10 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
     simp only [primD]; split
     · exact DKeeps.refl g
     · have h1 : DKeeps g (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          infectDamagePlayer src g pl n cmb
           else damagePlayer src g pl n cmb) := by
         split
-        · exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
         · exact damagePlayer_dkeeps _ _ _ _ _
       have h2 := h1.trans (toxG_dkeeps sp pl cmb _)
       split
@@ -335,7 +358,7 @@ theorem rd_lifelink_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
 theorem rd_infect_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (ht : toxOf sp = 0) (hv : liveP g pl = true) :
     primD sp src g (.dmgPl pl n cmb) =
-      { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] } := by
+      infectDamagePlayer src g pl n cmb := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, toxG, ht, hv]
 
 /-- 120.3a: plain (no infect, no lifelink) damage to a player is exactly the old life-loss primitive -/

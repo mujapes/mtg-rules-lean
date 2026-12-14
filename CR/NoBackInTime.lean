@@ -60,16 +60,16 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
     simp only [primD]; split
     · exact List.prefix_refl _
     · have h1 : g.evs <+: (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          (infectDamagePlayer src g pl n cmb)
           else damagePlayer src g pl n cmb).evs := by
         split
         · exact List.prefix_append _ _
         · exact damagePlayer_prefix _ _ _ _ _
       have h2 := h1.trans (by rw [toxG_evs]; exact List.prefix_refl _ :
         (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          (infectDamagePlayer src g pl n cmb)
           else damagePlayer src g pl n cmb).evs <+: (toxG sp pl cmb (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          (infectDamagePlayer src g pl n cmb)
           else damagePlayer src g pl n cmb)).evs)
       split
       · exact h2.trans (gainFromDamage_prefix' _ _ _ _ _ rfl)

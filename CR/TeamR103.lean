@@ -81,7 +81,9 @@ theorem dmg_pls (n : Nat) (cmb : Bool) : (prim src g (.dmgPl pl n cmb)).pls =
       (apply List.ext_getElem?; intro i; simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h, Function.comp_def])
 theorem poison_pls (n : Nat) : (prim src g (.poison pl n)).pls =
     if !liveP g pl then g.pls else g.pls.modify pl fun p => { p with poison := p.poison + n } := by
-  simp only [prim]; split <;> rfl
+  cases n with
+  | zero => rw [modify_poison_zero]; simp [prim]
+  | succ n => cases hp : liveP g pl <;> simp [prim, hp]
 
 /-- 810.9: life gained or lost by one player is applied to that player's team total -/
 theorem life_team {d : Int} (h : liveP g pl = true) (hd : d ≠ 0) :

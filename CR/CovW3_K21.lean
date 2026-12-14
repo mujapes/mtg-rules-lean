@@ -343,7 +343,9 @@ theorem poisonous_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
 
 theorem poisonous_eff (k : Nat × Nat) (g : Game) (hl : liveP g (ktX k) = true) :
     ((poisonousE k).run g).pls = g.pls.modify (ktX k) (fun q => { q with poison := q.poison + ktP k }) := by
-  simp [poisonousE, EffI.run, runPrims, prim, hl]
+  by_cases hz : ktP k = 0
+  · rw [hz, modify_poison_zero]; simp [poisonousE, EffI.run, runPrims, prim, hl, hz]
+  · simp [poisonousE, EffI.run, runPrims, prim, hl, hz]
 
 /-! ## 702.93 undying and 702.79 persist -/
 
@@ -469,7 +471,9 @@ theorem dethrone_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
     · rintro ⟨q, rfl, _⟩; rename_i hh; exact absurd rfl (hh o.p.id q x)
 
 theorem dethrone_eff (k : Nat × Nat) (g : Game) (hp : present g k.1 = true) :
-    (dethroneE k).run g = { onObj g k.1 (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with evs := g.evs ++ [.ctr k.1 1] } := by
+    (dethroneE k).run g = stampSpecialCounter
+      { onObj g k.1 (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with
+        evs := g.evs ++ [.ctr k.1 1] } k.1 .plus := by
   simp [dethroneE, EffI.run, runPrims, prim, hp]
 
 /-! ## 702.112 renown N -/

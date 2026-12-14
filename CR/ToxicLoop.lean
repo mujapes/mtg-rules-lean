@@ -37,19 +37,20 @@ theorem toxic_combat (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
       toxG sp pl true (damagePlayer src g pl n true) := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, hv]
 
-/-- the toxic step itself: exactly toxOf sp poison counters for pl, nothing else changes -/
+/-- the toxic step itself: exactly toxOf sp poison counters for pl and a fresh timestamp -/
 theorem toxG_poison (sp : SB.Perm) (pl : Nat) (g : Game) (h : 0 < toxOf sp) :
-    toxG sp pl true g = { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } := by
+    toxG sp pl true g = stampSpecialCounter
+      { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } pl .poison := by
   simp [toxG, h]
 
 /-- 702.164c + 702.90b: toxic and infect together: both give poison (n from infect, then the toxic value) -/
 theorem toxic_infect (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g pl = true) :
     primD sp src g (.dmgPl pl n true) =
-      toxG sp pl true { g with pls := cdmPls g src pl n true (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n true] } := by
+      toxG sp pl true (infectDamagePlayer src g pl n true) := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, hv]
 
-/-- the toxic step never changes objects, ids, fresh or the outside lists (DKeeps) -/
+/-- the toxic step preserves object identities and advances the clock monotonically -/
 theorem toxG_frame (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : DKeeps g (toxG sp pl cmb g) := toxG_dkeeps sp pl cmb g
 
 end CR.ToxicLoop

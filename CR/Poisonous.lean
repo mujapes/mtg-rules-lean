@@ -38,7 +38,9 @@ theorem poison_other_quiet (o : GO) (s pl k : Nat) (b : Bool) (h : s ≠ o.p.id)
 theorem poison_gives (src n s pl k : Nat) (b : Bool) (g : Game) (hl : liveP g pl = true) :
     (prim src g (poisonEff src n (.dmgPl s pl k b))).pls =
       g.pls.modify pl (fun p => { p with poison := p.poison + n }) := by
-  simp [poisonEff, prim, hl]
+  cases n with
+  | zero => rw [modify_poison_zero]; simp [poisonEff, prim]
+  | succ n => simp [poisonEff, prim, hl]
 
 /-- 702.70b: k instances of poisonous are k separate triggers -/
 theorem poisonous_instances (k : Nat) : (kwPats (List.replicate k (.trig poisonPat))).length = k :=

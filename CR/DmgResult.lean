@@ -179,7 +179,8 @@ theorem dealDmg_plain_creature (sp : SB.Perm) (ctl tox combat kind) (g : Game) (
 /-- 120.3b + 704.5c: infect damage to a player raises poison by exactly n and leaves life alone -/
 theorem infect_poison (sp : SB.Perm) (ctl kind) (g : Game) (p n) (hi : sp.has Flag.infect = true)
     (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g p = true) :
-    dealDmg sp ctl 0 false kind g (.pl p) n = { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } } := by
+    dealDmg sp ctl 0 false kind g (.pl p) n =
+      stampSpecialCounter { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } } p .poison := by
   simp only [SB.Perm.has] at hi hl; simp [dealDmg, results, hn, hi, hl, applyRes, prim, hv]
 
 /-! ## Combat damage step with full damage results (510.2 + 120.3) -/

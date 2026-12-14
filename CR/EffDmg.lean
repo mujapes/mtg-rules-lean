@@ -181,10 +181,12 @@ theorem tox_false (sp : SB.Perm) (pl : Nat) (g : Game) : toxG sp pl false g = g 
 theorem seq_run (a b : EffI) (g : Game) : (EffI.seq a b).run g = b.run (a.run g) := rfl
 theorem gen_run' (h : Game → GO → GO) (b : Game → Game) (hh hb) (g : Game) : (EffI.gen h b hh hb).run g = genRun h b g := rfl
 
-theorem poison_run (src pl n : Nat) (g : Game) (h : liveP g pl = true) :
-    (EffI.prims src [.poison pl n]).run g = { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } := by
+theorem poison_run (src pl n : Nat) (g : Game) (h : liveP g pl = true) (hn : n ≠ 0) :
+    (EffI.prims src [.poison pl n]).run g =
+      stampSpecialCounter { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
+        pl .poison := by
   show prim src g (.poison pl n) = _
-  simp only [prim, h, Bool.not_true, Bool.false_eq_true, if_false]
+  simp [prim, h, hn]
 
 /-- THEOREM (120.3a/b, 702.90b, 702.15b on effect damage to a player): the composite is exactly primD -/
 theorem dmgPlKE_eq (src pl n : Nat) (g : Game) :
@@ -201,7 +203,10 @@ theorem dmgPlKE_eq (src pl n : Nat) (g : Game) :
     simp only [h1, Bool.false_eq_true, if_false, if_true]; rfl
   · simp only [hn, if_false]
     have hd : (n != 0 && liveP g pl) = true := by simp only [not_or] at hn; simp at hn; simp [hn.1, hn.2]
-    have hlv : liveP g pl = true := by simp only [Bool.and_eq_true] at hd; exact hd.2
+    have hp := hd
+    simp only [Bool.and_eq_true] at hp
+    obtain ⟨hp, hlv⟩ := hp
+    have hn0 : n ≠ 0 := by simpa using hp
     show (if (if (n != 0 && liveP g pl) = true then 1 else 0) = 0 then EffI.prims src [] else
           EffI.seq (if (if (srcK g src).has SB.Flag.infect then 1 else 0) = 1 then
               EffI.seq (EffI.prims src [.poison pl n]) (.gen (fun _ o => o) (bP src pl n) (fun _ => kept_id') (bP_book src pl n))
@@ -212,13 +217,17 @@ theorem dmgPlKE_eq (src pl n : Nat) (g : Game) :
               EffI.seq (EffI.prims src [.poison pl n]) (.gen (fun _ o => o) (bP src pl n) (fun _ => kept_id') (bP_book src pl n))
             else damagePlayerE src pl n).run g =
           (if (srcK g src).has SB.Flag.infect then
-            { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] }
+            stampSpecialCounter
+              { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] } pl .poison
           else damagePlayer src g pl n false) := by
       cases (srcK g src).has SB.Flag.infect
       · simp [damagePlayerE_run]
       · simp only [↓reduceIte]
-        rw [seq_run, gen_run', poison_run src pl n g hlv]; simp only [genRun, bP, map_id']
+        rw [seq_run, gen_run', poison_run src pl n g hlv hn0]
+        simp only [genRun, bP, map_id', stampSpecialCounter_objs]
+        rfl
     rw [seq_run, hA]
+    simp only [infectDamagePlayer, cdm_false]
     by_cases hl : (srcK g src).has SB.Flag.lifelink = true
     · rw [if_pos (by rw [if_pos hl]), if_pos hl, gainKE_run]
     · rw [if_neg (by rw [if_neg hl]; decide), if_neg hl]; rfl

@@ -27,7 +27,11 @@ theorem foldl_xe {α : Type} (f : Game → α → Game) (hf : ∀ g a, XE g (f g
   | a :: l, g => (hf g a).trans (foldl_xe f hf l (f g a))
 
 theorem prim_xe (src : Nat) (g : Game) (p : Prim) : XE g (prim src g p) := by
-  cases p <;> simp only [prim] <;> (try split) <;> refine ⟨?_, ?_, ?_⟩ <;> first | rfl | simp [stampCounterKind, counterStampTag, KwSneak.sneakTgtTag]
+  cases p <;> simp only [prim] <;> (try split) <;> refine ⟨?_, ?_, ?_⟩ <;> first
+  | rfl
+  | exact stampCounterKind_ext_other _ _ _ _ (by decide)
+  | exact stampSpecialCounter_ext_other _ _ _ _ (by decide)
+  | simp
 
 theorem runPrims_xe (src : Nat) (ps : List Prim) (g : Game) : XE g (runPrims src g ps) :=
   foldl_xe _ (prim_xe src) ps g
@@ -125,12 +129,16 @@ theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD 
     simp only [primD]; split
     · exact HK.refl _
     · have h1 : HK g (if sp.has Flag.infect then
-          { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
+          (infectDamagePlayer src g pl n cmb)
           else damagePlayer src g pl n cmb) := by
         split
-        · exact XE.hk ⟨rfl, rfl, rfl⟩
+        · exact XE.hk ⟨rfl, rfl, stampSpecialCounter_ext_other _ _ _ _ (by decide)⟩
         · exact damagePlayer_hk _ _ _ _ _
-      have h2 := h1.trans ((show ∀ g', HK g' (toxG sp pl cmb g') from fun g' => by unfold toxG; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩) _)
+      have toxic (g' : Game) : HK g' (toxG sp pl cmb g') := by
+        unfold toxG; split
+        · exact XE.hk ⟨rfl, rfl, stampSpecialCounter_ext_other _ _ _ _ (by decide)⟩
+        · exact HK.refl _
+      have h2 := h1.trans (toxic _)
       split
       · exact h2.trans (gainFromDamage_hk _ _ _ _)
       · exact h2

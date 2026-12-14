@@ -57,9 +57,10 @@ theorem applyRes_poison_dead (src : Nat) (g : Game) (p n : Nat) (h : liveP g p =
     applyRes src g (.poison p n) = g := by
   simp [applyRes, prim, h]
 
-/-- for a live player the poison result is the old direct write (default lemma for repairs) -/
+/-- for a live player a positive poison result adds those counters and stamps the kind -/
 theorem applyRes_poison_seated (src : Nat) (g : Game) (p n : Nat) (h : liveP g p = true) :
-    applyRes src g (.poison p n) = { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } } := by
+    applyRes src g (.poison p n) = if n = 0 then g else
+      stampSpecialCounter { g with pls := g.pls.modify p fun q => { q with poison := q.poison + n } } p .poison := by
   simp [applyRes, prim, h]
 
 /-- 800.4a: damage (infect, toxic or plain, without lifelink) to a player who is not live: nothing at all -/

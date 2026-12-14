@@ -74,6 +74,7 @@ theorem infect_no_life_loss (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (
     ((primD sp src g (.dmgPl pl n cmb)).pls[q]?).map (·.life) = (g.pls[q]?).map (·.life) ∧
     ((primD sp src g (.dmgPl pl n cmb)).pls[pl]?).map (·.poison) = (g.pls[pl]?).map (·.poison + n) := by
   rw [rd_infect_player sp src g pl n cmb hi hl hn ht hv]
+  simp only [infectDamagePlayer, stampSpecialCounter_pls]
   constructor
   · simp only [cdmPls_life, List.getElem?_modify]; split <;> cases g.pls[q]? <;> simp
   · simp only [cdmPls_poison, List.getElem?_modify]; cases g.pls[pl]? <;> simp

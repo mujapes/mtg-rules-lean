@@ -185,8 +185,7 @@ theorem lifelink_lki (g : Game) (src : Nat) (hg : g.objs.find? (·.p.id == src) 
 /-- infect to a player: poison counters instead of life loss (no lifelink) -/
 theorem infect_of (src pl n : Nat) (g : Game) (sp : SB.Perm) (hk : srcK g src = sp) (hn : n ≠ 0) (hl : liveP g pl = true)
     (hi : sp.has SB.Flag.infect = true) (hll : sp.has SB.Flag.lifelink = false) :
-    (dmgPlKE src pl n).run g =
-      { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] } := by
+    (dmgPlKE src pl n).run g = infectDamagePlayer src g pl n false := by
   rw [dmgPlKE_eq]; unfold primD
   have hn' : ¬ (n = 0 ∨ !liveP g pl) := by simp [hn, hl]
   simp only [hn', if_false, hk, hi, hll, if_true, Bool.false_eq_true, tox_false, cdm_false]
@@ -194,16 +193,14 @@ theorem infect_of (src pl n : Nat) (g : Game) (sp : SB.Perm) (hk : srcK g src = 
 /-- SCHEMA (702.90e): infect works from any zone -/
 theorem infect_any_zone (g : Game) (src : Nat) (o : GO) (h : g.objs.find? (·.p.id == src) = some o)
     (hi : o.p.has SB.Flag.infect = true) (hll : o.p.has SB.Flag.lifelink = false) (pl n : Nat) (hn : n ≠ 0) (hl : liveP g pl = true) :
-    (dmgPlKE src pl n).run g =
-      { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] } :=
+    (dmgPlKE src pl n).run g = infectDamagePlayer src g pl n false :=
   infect_of src pl n g o.p (srcK_found g src o h) hn hl hi hll
 
 /-- SCHEMA (702.90d): a gone source: its last known information decides infect -/
 theorem infect_lki (g : Game) (src : Nat) (hg : g.objs.find? (·.p.id == src) = none) (p : SB.Perm)
     (hlk : g.lki.reverse.find? (·.id == src) = some p) (hi : p.has SB.Flag.infect = true) (hll : p.has SB.Flag.lifelink = false)
     (pl n : Nat) (hn : n ≠ 0) (hl : liveP g pl = true) :
-    (dmgPlKE src pl n).run g =
-      { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] } :=
+    (dmgPlKE src pl n).run g = infectDamagePlayer src g pl n false :=
   infect_of src pl n g p (by rw [srcK_gone g src hg, hlk]; rfl) hn hl hi hll
 
 end CR.CovW1c_K19
