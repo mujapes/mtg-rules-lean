@@ -61,4 +61,28 @@ theorem gated_present {α} (d : SB.Desig) (base extra : GO → List α) (o : GO)
 def solvedAb {α} (base extra : GO → List α) : GO → List α := gated .solved base extra
 def infAb {α} (base extra : GO → List α) : GO → List α := gated .harnessed base extra
 
+private def solvedPermanent (o : GO) : Bool :=
+  onBf o && o.p.des.contains .solved
+
+/-- Install the solved condition for card data in the normal trigger and
+activation paths. Keep printed trigger slots stable for targeting and
+resolution, irrespective of the current designation. -/
+def withSolvedAbilities (R : Rules) (triggered activated : Nat → Nat → Bool) : Rules :=
+  { R with
+    abil := fun o => (R.abil o).zipIdx.map fun (pat, index) =>
+      if triggered o.p.name index && !solvedPermanent o then fun _ _ => false else pat
+    actWhen := fun o index pos g =>
+      R.actWhen o index pos g && (!activated (l1 g o.p).name index || solvedPermanent o) }
+
+theorem solvedActivation_blocked (R : Rules) (triggered activated : Nat → Nat → Bool)
+    (o : GO) (index : Nat) (pos : TurnPos) (g : Game)
+    (marked : activated (l1 g o.p).name index = true)
+    (unsolved : o.p.des.contains .solved = false) :
+    (withSolvedAbilities R triggered activated).actWhen o index pos g = false := by
+  simp only [withSolvedAbilities, solvedPermanent, marked, unsolved, Bool.and_false, Bool.not_true, Bool.false_or]
+
+theorem solvedTrigger_keeps_slots (R : Rules) (triggered activated : Nat → Nat → Bool) (o : GO) :
+    ((withSolvedAbilities R triggered activated).abil o).length = (R.abil o).length := by
+  simp [withSolvedAbilities]
+
 end CR.KwSolved
