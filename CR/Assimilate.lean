@@ -178,11 +178,14 @@ theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl
 
 /-! ## 701.72c: permanents assimilated by a linked ability -/
 
+private def availablePermanent (g : Game) (target : Nat) : Bool :=
+  (findBf g target).isSome && !isOut g target
+
 /-- The first ability records a battlefield object under its own pair.
 The counter may be replaced, but the object was still assimilated. -/
 def assimLinked (typeOf : Nat → Option Nat) (borg source target player : Nat)
     (pair : Linked.Pair) : EffI :=
-  .look (fun g => if (findBf g target).isSome && liveP g player then 1 else 0) fun valid =>
+  .look (fun g => if availablePermanent g target && liveP g player then 1 else 0) fun valid =>
     if valid = 1 then
       .seq (assim typeOf borg source target player) (LinkedLoop.record source pair target)
     else .prims 0 []
@@ -190,18 +193,19 @@ def assimLinked (typeOf : Nat → Option Nat) (borg source target player : Nat)
 /-- The second ability sees only current permanents with the recorded
 identities, in first-recorded order and with repeated assimilations folded together. -/
 def assimilatedWith (g : Game) (source : Nat) (pair : Linked.Pair) : List Nat :=
-  ((LinkedLoop.refsG source pair g).filter fun target => (findBf g target).isSome).eraseDups
+  ((LinkedLoop.refsG source pair g).filter (availablePermanent g)).eraseDups
 
 theorem assimLinked_record (typeOf borg source target player pair) (g : Game)
-    (onField : (findBf g target).isSome = true) (live : liveP g player = true) :
+    (onField : (findBf g target).isSome = true) (phasedIn : isOut g target = false)
+    (live : liveP g player = true) :
     LinkedLoop.refsG source pair ((assimLinked typeOf borg source target player pair).run g) =
       LinkedLoop.refsG source pair ((assim typeOf borg source target player).run g) ++ [target] := by
-  simp [assimLinked, EffI.run, onField, live, LinkedLoop.refers_after_record]
+  simp [assimLinked, availablePermanent, EffI.run, onField, phasedIn, live, LinkedLoop.refers_after_record]
 
 theorem assimilatedWith_battlefield (g : Game) (source : Nat) (pair : Linked.Pair) (target : Nat)
     (mem : target ∈ assimilatedWith g source pair) :
-    target ∈ LinkedLoop.refsG source pair g ∧ (findBf g target).isSome = true := by
-  simpa [assimilatedWith, List.mem_filter] using mem
+    target ∈ LinkedLoop.refsG source pair g ∧ (findBf g target).isSome = true ∧ isOut g target = false := by
+  simpa [assimilatedWith, availablePermanent, List.mem_filter] using mem
 
 /-! ## Assimilating a card from another zone -/
 
@@ -227,7 +231,7 @@ private def moveUnder (target player : Nat) : EffI :=
 
 private def eligibleCard (g : Game) (target player : Nat) : Bool :=
   liveP g player && (objById g target).any fun o =>
-    !o.token && o.zone != .battlefield && o.zone != .phased && o.zone != .stack &&
+    !o.token && o.zone != .battlefield && o.zone != .phased && o.zone != .stack && !isOut g target &&
       canMoveCard .battlefield o
 
 /-- 701.72b/c: set the entry counter before proposing the move. A prevented
