@@ -111,6 +111,9 @@ theorem mask_sub (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok 
   | .look _ k, t, h => by
     simp only [EffI.mask, EffI.Acts] at h ⊢
     obtain ⟨i, h⟩ := h; exact ⟨i, mask_sub ok okP (k i) t h⟩
+  | .lookToken _ k, t, h => by
+    simp only [EffI.mask, EffI.Acts] at h ⊢
+    obtain ⟨i, h⟩ := h; exact ⟨i, mask_sub ok okP (k i) t h⟩
 
 /-- THEOREM (603.7c): the effect a resolving ability with stack key y actually runs (effT: targets
 masked over the reference mask) never acts on an object that a fired delayed trigger with key y

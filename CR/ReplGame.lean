@@ -333,7 +333,11 @@ def saved (who : Game → List Nat) (g : Game) : List Nat := (who g).filter fun 
 def loseT (who : Game → List Nat) : EffI :=
   lookL (saved who) fun S => .seq (.book (loseWb S) (loseWb_book S)) (.lose fun g => (who g).filter fun p => p ∉ S)
 
-/-- every instruction of an effect that is an event, wrapped by the one step -/
+/-- Propose creation with a fixed template for every token in the replacement count. -/
+def replToken (p : SB.Perm) : EffI :=
+  evT (fun _ => some (.create p.ctrl 1)) (dkG (fun i z => .move i z) (rep (.token p))) (.token p)
+
+/-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (evT (fun _ => some (.prim src q)) (dkG (fun i z => .move i z) (fun _ => .prims src [])) (.primsK src [q])) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
@@ -344,8 +348,10 @@ def replT : EffI → EffI
       (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)
   | .sacrifice t rz => evT (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {})
       (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz)
-  | .token p => evT (fun _ => some (.create p.ctrl 1)) (dkG (fun i z => .move i z) (rep (.token p))) (.token p)
-  | .tokenOf pk => evT (fun g => (pk g).map fun p => .create p.ctrl 1) (dkG (fun i z => .move i z) (rep (.tokenOf pk))) (.tokenOf pk)
+  | .token p => replToken p
+  | .tokenOf pk => .lookToken pk fun
+      | none => .book id id_book
+      | some p => replToken p
   | .putOnto t h => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h)
   | .putOntoC t => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)
   | .fromOut pl q z => evT (fun g => (pickOut pl (fun c => nbf z c && q c) g.outside).map fun r => .move r.1.p.id .outside z {})
@@ -360,6 +366,7 @@ def replT : EffI → EffI
   | .bind e k => .bind (replT e) (fun n => replT (k n))
   | .choose pl k imp d n fe o => .choose pl k imp d n fe (fun i => replT (o i))
   | .look r k => .look r (fun i => replT (k i))
+  | .lookToken r k => .lookToken r (fun i => replT (k i))
   | e => e
 
 /-- the lowest tier among the rows applying to event e (none applies: 5, the tier of an ordinary replacement) -/

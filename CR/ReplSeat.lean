@@ -30,12 +30,19 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .destroy t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .token p, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n _ h)) h
-  | .tokenOf pk, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n _ h)) h
+  | .tokenOf pk, h => by
+    intro g
+    cases hp : pk g with
+    | none => trivial
+    | some p =>
+      have hs := h g p hp
+      exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n (.token p) hs)) hs
   | .seq a b, h => ⟨replT_seat n a h.1, replT_seat n b h.2⟩
   | .under e pl, h => ⟨replT_seat n e h.1, h.2⟩
   | .bind e k, h => ⟨replT_seat n e h.1, fun m => replT_seat n (k m) (h.2 m)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_seat n (o i) (h i)
   | .look r k, h => fun i => replT_seat n (k i) (h i)
+  | .lookToken r k, h => fun g => replT_seat n (k (r g)) (h g)
   | .tap _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h

@@ -120,6 +120,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
   | .draw _, g => by simp only [EffI.run]; split; rfl; split; exact moveFirst_tk _ _ _; rfl
   | .choose pl k imp d n f o, g => run_tk (o (pickC g pl k imp d n f)) g
   | .look r k, g => run_tk (k (r g)) g
+  | .lookToken r k, g => run_tk (k (r g)) g
 
 
 def TR (s s' : WG) : Prop := s'.g.tk = s.g.tk

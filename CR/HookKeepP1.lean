@@ -75,6 +75,7 @@ def HKD : EffI → Prop
   | .seq a b => HKD a ∧ HKD b
   | .choose _ _ _ _ _ _ o => ∀ i, HKD (o i)
   | .look r k => ∀ i, HKD (k i)
+  | .lookToken r k => ∀ i, HKD (k i)
   | _ => True
 
 theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD sp src g q) := by
@@ -154,5 +155,6 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .arrange _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .choose pl k imp d n f o, g, h => run_hk (o (pickC g pl k imp d n f)) g (h _)
   | .look r k, g, h => run_hk (k (r g)) g (h _)
+  | .lookToken r k, g, h => run_hk (k (r g)) g (h _)
 
 end CR.HookKeepP1

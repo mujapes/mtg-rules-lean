@@ -381,7 +381,7 @@ reader runs for each token. The entry readers see the creation write-back. -/
 theorem token_creation_before_entry (p : SB.Perm) (g : Game) (n : Nat)
     (h : replG g (.create p.ctrl 1) = some (.create p.ctrl n)) :
     (replT (.token p)).run g = createN p n (wbF (fun _ => some (.create p.ctrl 1)) g) := by
-  simp only [replT, evT_run, h]
+  simp only [replT, replToken, evT_run, h]
   by_cases hn : n = 1
   · subst n
     simp [EffI.run, createN]
@@ -477,7 +477,7 @@ theorem token_creation_resolved (p : SB.Perm) (g : Game) :
     (replT (.token p)).run g = createN p count (wbF proposed g) := by
   dsimp only
   cases hr : replG g (.create p.ctrl 1) with
-  | none => simp [replT, evT_run, hr, createN]
+  | none => simp [replT, replToken, evT_run, hr, createN]
   | some out =>
     obtain ⟨n, rfl⟩ := create_replacement_result g p.ctrl 1 out hr
     simpa only [hr] using token_creation_before_entry p g n hr
@@ -491,5 +491,14 @@ theorem token_creation_resolved_fresh (p : SB.Perm) (g : Game) :
       | _ => 0) := by
   rw [token_creation_resolved, createN_fresh]
   rw [(wbF_book _ g).2.1]
+
+/-- 616.1g and 701.36a: select the token template before the replacement
+writes back. Every surviving token uses that template. -/
+theorem token_template_read_once (pick : Game → Option SB.Perm) (g : Game) :
+    (replT (.tokenOf pick)).run g =
+      match pick g with
+      | none => g
+      | some p => (replT (.token p)).run g := by
+  cases hp : pick g <;> simp [replT, EffI.run, hp]
 
 end CR.ReplGame

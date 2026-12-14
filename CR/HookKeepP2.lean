@@ -144,6 +144,7 @@ theorem mask_HKD (ok okP : Nat → Bool) : ∀ (e : EffI), HKD e → HKD (e.mask
   | .draw _, _ => trivial
   | .choose _ _ _ _ _ _ o, h => fun i => mask_HKD ok okP (o i) (h i)
   | .look r k, h => fun i => mask_HKD ok okP (k i) (h i)
+  | .lookToken r k, h => fun i => mask_HKD ok okP (k i) (h i)
 
 theorem effT0_hk (tbl dest tgt legal) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effT0 tbl dest tgt legal x s) := by
   unfold effT0; split

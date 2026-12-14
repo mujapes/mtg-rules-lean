@@ -57,6 +57,7 @@ def EffI.mask (ok okP : Nat → Bool) : EffI → EffI
   | .seq a b => .seq (a.mask ok okP) (b.mask ok okP)
   | .choose pl k imp d n f o => .choose pl k imp d n f (fun i => (o i).mask ok okP)
   | .look r k => .look r (fun i => (k i).mask ok okP)
+  | .lookToken r k => .lookToken r (fun i => (k i).mask ok okP)
 
 
 /-- every object or player an effect acts on directly -/
@@ -74,6 +75,7 @@ def EffI.Acts : EffI → Tgt → Prop
   | .bind e k, t => e.Acts t ∨ ∃ n, (k n).Acts t
   | .choose _ _ _ _ _ _ o, t => ∃ i, (o i).Acts t
   | .look r k, t => ∃ i, (k i).Acts t
+  | .lookToken r k, t => ∃ i, (k i).Acts t
 
 /-- the legality mask at resolution: a non-target is always fine, a target must still be legal -/
 def tmask (tgt : List Tgt) (legal : Tgt → Bool) (t : Tgt) : Bool := !tgt.contains t || legal t
@@ -172,6 +174,9 @@ theorem mask_acts (ok okP : Nat → Bool) : ∀ (e : EffI) (t : Tgt), (e.mask ok
   | .look _ k, t, h => by
     simp only [EffI.mask, EffI.Acts] at h
     obtain ⟨i, h⟩ := h; exact mask_acts ok okP (k i) t h
+  | .lookToken _ k, t, h => by
+    simp only [EffI.mask, EffI.Acts] at h
+    obtain ⟨i, h⟩ := h; exact mask_acts ok okP (k i) t h
 
 /-- THEOREM (608.2b): no instruction acts on a target, object or player, that has become illegal -/
 theorem no_illegal_target (tgt : List Tgt) (legal : Tgt → Bool) (e : EffI) (t : Tgt)
@@ -228,6 +233,7 @@ theorem mask_all_legal (tgt : List Tgt) (legal : Tgt → Bool) (hl : ∀ t ∈ t
   | bind e k ihe ihk => simp only [EffI.mask, ihe]; congr 1; funext n; exact ihk n
   | choose pl k imp d n f o ih => simp only [EffI.mask]; congr 1; funext i; exact ih i
   | look r k ih => simp only [EffI.mask]; congr 1; funext i; exact ih i
+  | lookToken r k ih => simp only [EffI.mask]; congr 1; funext i; exact ih i
 
 /-- THEOREM: objects and players that were never targets are untouched by masking -/
 theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
@@ -310,6 +316,11 @@ theorem mask_nontargets (tgt : List Tgt) (legal : Tgt → Bool) :
     congr 1; funext i
     exact ih i (fun t ht => h t (by simp only [EffI.Acts]; exact ⟨i, ht⟩))
   | look r k ih =>
+    intro h
+    simp only [EffI.mask]
+    congr 1; funext i
+    exact ih i (fun t ht => h t (by simp only [EffI.Acts]; exact ⟨i, ht⟩))
+  | lookToken r k ih =>
     intro h
     simp only [EffI.mask]
     congr 1; funext i

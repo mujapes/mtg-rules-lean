@@ -503,6 +503,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .seq a b, g => keeps_trans _ _ _ (EffI.back b _) (EffI.back a g)
   | .choose pl k imp d n f o, g => EffI.back (o (pickC g pl k imp d n f)) g
   | .look r k, g => EffI.back (k (r g)) g
+  | .lookToken r k, g => EffI.back (k (r g)) g
   | .bottom pl q, g => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mp ho, rfl, hz⟩
   | .arrange pl q tp k, g => fun o ho hz => ⟨o, (arrObjs_mem g pl (q g) tp (k g) o).mp ho, rfl, hz⟩
   | .draw pl, g => by

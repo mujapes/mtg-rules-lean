@@ -49,12 +49,17 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .destroy t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .token p, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD _ trivial)) trivial
-  | .tokenOf pk, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD _ trivial)) trivial
+  | .tokenOf pk, _ => by
+    intro p
+    cases p with
+    | none => exact HK.refl
+    | some p => exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD (.token p) trivial)) trivial
   | .seq a b, h => ⟨replT_HKD a h.1, replT_HKD b h.2⟩
   | .under e pl, h => replT_HKD e h
   | .bind e k, h => ⟨replT_HKD e h.1, fun n => replT_HKD (k n) (h.2 n)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_HKD (o i) (h i)
   | .look r k, h => fun i => replT_HKD (k i) (h i)
+  | .lookToken r k, h => fun i => replT_HKD (k i) (h i)
   | .tap _ _, h => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h

@@ -240,6 +240,7 @@ def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
   | .bind e k => .bind (e.replZ f) (fun n => (k n).replZ f)
   | .choose pl k imp d n fe o => .choose pl k imp d n fe (fun i => (o i).replZ f)
   | .look r k => .look r (fun i => (k i).replZ f)
+  | .lookToken r k => .lookToken r (fun i => (k i).replZ f)
   | .destroy t rz => .destroy t (fun z => f t (rz z))   -- R13: 614.6 "exile it instead" also replaces where a destroyed permanent goes
   | .sacrifice t rz => .sacrifice t (fun z => f t (rz z))
   | e => e
@@ -286,6 +287,8 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .choose pl k imp d n fe o => by
       simp only [EffI.replZ]; congr 1; funext i; exact replZ_id (o i)
   | .look r k => by
+      simp only [EffI.replZ]; congr 1; funext i; exact replZ_id (k i)
+  | .lookToken r k => by
       simp only [EffI.replZ]; congr 1; funext i; exact replZ_id (k i)
 
 /-- a card table with replacements applied is still a card table: the main theorem covers it -/

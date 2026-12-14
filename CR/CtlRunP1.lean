@@ -76,6 +76,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .draw _, g, x, h => by simp only [EffI.run, drawEvG]; split; exact h; split; rw [moveFirst_ctl]; exact h; exact h
   | .choose pl k imp d n f o, g, x, h => run_ctl_sub (o (pickC g pl k imp d n f)) g x h
   | .look r k, g, x, h => run_ctl_sub (k (r g)) g x h
+  | .lookToken r k, g, x, h => run_ctl_sub (k (r g)) g x h
 
 /-- the effect contains a control-changing instruction -/
 def HasCtl : EffI → Prop
@@ -85,6 +86,7 @@ def HasCtl : EffI → Prop
   | .seq a b => HasCtl a ∨ HasCtl b
   | .choose _ _ _ _ _ _ o => ∃ i, HasCtl (o i)
   | .look r k => ∃ i, HasCtl (k i)
+  | .lookToken r k => ∃ i, HasCtl (k i)
   | _ => False
 
 theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleffs = g.ctleffs
@@ -127,6 +129,7 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
   | .draw _, g, _ => by simp only [EffI.run]; split; rfl; split; exact moveFirst_ctl _ _ _; rfl
   | .choose pl k imp d n f o, g, h => run_ctl_eq (o (pickC g pl k imp d n f)) g (fun h' => h ⟨_, h'⟩)
   | .look r k, g, h => run_ctl_eq (k (r g)) g (fun h' => h ⟨_, h'⟩)
+  | .lookToken r k, g, h => run_ctl_eq (k (r g)) g (fun h' => h ⟨_, h'⟩)
 
 /-- R33: a duration that never ends by itself: not "until end of turn" (514.2) and not "for as long as" (611.2b, which
 ends when its condition fails, e.g. when the permanent phases out, 702.26f) -/

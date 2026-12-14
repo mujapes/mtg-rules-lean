@@ -152,6 +152,7 @@ def EffI.run : EffI → Game → Game
   | .destroy t rz, g => destroyZ g t rz
   | .sacrifice t rz, g => sacZ g t rz
   | .look r k, g => (k (r g)).run g
+  | .lookToken r k, g => (k (r g)).run g
   | .emblem pl, g => emblemG g pl
   | .bottom pl q, g => { g with objs := botObjs g pl q }
   | .arrange pl q tp k, g => { g with objs := arrObjs g pl (q g) tp (k g) }   -- W1: no zone change, no new object
@@ -259,6 +260,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)
   | .choose pl k imp d n f o, g, h => EffI.valid (o (pickC g pl k imp d n f)) g h
   | .look r k, g, h => EffI.valid (k (r g)) g h
+  | .lookToken r k, g, h => EffI.valid (k (r g)) g h
   | .emblem pl, g, h => by
       have hf : g.objs.filter (fun x => x.p.id != g.fresh) = g.objs := by
         rw [List.filter_eq_self]; intro o ho; have := h.1 o ho; simp; omega

@@ -45,12 +45,17 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .destroy t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .token p, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P _ trivial)) trivial
-  | .tokenOf pk, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P _ trivial)) trivial
+  | .tokenOf pk, _ => by
+    intro p
+    cases p with
+    | none => exact fun _ _ hx => Or.inl hx
+    | some p => exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P (.token p) trivial)) trivial
   | .seq a b, h => ⟨replT_NG P a h.1, replT_NG P b h.2⟩
   | .under e pl, h => replT_NG P e h
   | .bind e k, h => ⟨replT_NG P e h.1, fun n => replT_NG P (k n) (h.2 n)⟩
   | .choose _ _ _ _ _ _ o, h => fun i => replT_NG P (o i) (h i)
   | .look r k, h => fun i => replT_NG P (k i) (h i)
+  | .lookToken r k, h => fun i => replT_NG P (k i) (h i)
   | .tap _ _, h => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => h)) h
   | .control _ _, h => h
   | .animate _, h => h

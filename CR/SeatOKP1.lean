@@ -274,6 +274,7 @@ def _root_.CR.GameValid.EffI.seatOK (n : Nat) : EffI → Prop
   | .seq a b => a.seatOK n ∧ b.seatOK n
   | .choose _ _ _ _ _ _ o => ∀ i, (o i).seatOK n
   | .look r k => ∀ i, (k i).seatOK n
+  | .lookToken r k => ∀ g, (k (r g)).seatOK n
   | _ => True
 
 theorem mvBf_seats {n : Nat} (g : Game) (t : Nat) (h : Seats n g) : Seats n (mvBf g t) := by
@@ -418,5 +419,6 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
   | .arrange pl q tp k, g, _, h => fun o ho => h o ((arrObjs_mem g pl (q g) tp (k g) o).mp ho)
   | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
   | .look r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h
+  | .lookToken r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h
 
 end CR.SeatOK

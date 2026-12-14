@@ -20,6 +20,7 @@ def NG (P : Pm → Prop) : EffI → Prop
   | .seq a b => NG P a ∧ NG P b
   | .choose _ _ _ _ _ _ o => ∀ i, NG P (o i)
   | .look r k => ∀ i, NG P (k i)
+  | .lookToken r k => ∀ i, NG P (k i)
   | _ => True
 
 theorem prim_fc (src : Nat) (g : Game) (p : Prim) : (prim src g p).fcast = g.fcast :=
@@ -103,6 +104,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .arrange _ _ _ _, g, _, x, hx => .inl hx
   | .choose pl k imp d n f o, g, h, x, hx => run_fc (o (pickC g pl k imp d n f)) g (h _) x hx
   | .look r k, g, h, x, hx => run_fc (k (r g)) g (h _) x hx
+  | .lookToken r k, g, h, x, hx => run_fc (k (r g)) g (h _) x hx
 
 /-- masking illegal targets (608.2b, 603.7c) never adds a grant -/
 theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P e → NG P (e.mask ok okP)
@@ -139,6 +141,7 @@ theorem mask_NG {P : Pm → Prop} (ok okP : Nat → Bool) : ∀ (e : EffI), NG P
   | .draw _, _ => trivial
   | .choose _ _ _ _ _ _ o, h => fun i => mask_NG ok okP (o i) (h i)
   | .look r k, h => fun i => mask_NG ok okP (k i) (h i)
+  | .lookToken r k, h => fun i => mask_NG ok okP (k i) (h i)
 
 variable {P : Pm → Prop}
 

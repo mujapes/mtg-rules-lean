@@ -312,6 +312,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .seq a b, g, h => keeps_trans _ _ _ (EffI.keeps a g h) (EffI.keeps b _ (EffI.valid a g h))
   | .choose pl k imp d n f o, g, h => EffI.keeps (o (pickC g pl k imp d n f)) g h
   | .look r k, g, h => EffI.keeps (k (r g)) g h
+  | .lookToken r k, g, h => EffI.keeps (k (r g)) g h
   | .emblem pl, g, _ => fun o ho hz => ⟨o, by simp [EffI.run, emblemG, ho], rfl, hz⟩
   | .bottom pl q, g, _ => fun o ho hz => ⟨o, (botObjs_mem g pl q o).mpr ho, rfl, hz⟩
   | .arrange pl q tp k, g, _ => fun o ho hz => ⟨o, (arrObjs_mem g pl (q g) tp (k g) o).mpr ho, rfl, hz⟩

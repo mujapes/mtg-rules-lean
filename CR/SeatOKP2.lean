@@ -73,6 +73,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .draw _, he => he
   | .choose _ _ _ _ _ _ o, he => fun i => EffI.mask_seatOK ok okP (o i) (he i)
   | .look r k, he => fun i => EffI.mask_seatOK ok okP (k i) (he i)
+  | .lookToken r k, he => fun g => EffI.mask_seatOK ok okP (k (r g)) (he g)
 
 /-! ## the SBA/trigger window, resolution, priority -/
 

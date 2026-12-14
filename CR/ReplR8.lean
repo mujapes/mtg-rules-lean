@@ -111,7 +111,7 @@ end CR.ReplR8
 namespace CR.ReplR8
 open CR CR.Gm CR.GameValid CR.ReplOne CR.ReplGame CR.ReplRules
 
-/-- the instructions of an effect that are events of the one step (replT wraps each with evT) -/
+/-- Instructions that replT wraps directly with evT. -/
 def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .draw pl => some (fun _ => some (.draw pl), dkG (fun i z => .move i z) (fun _ => .draw pl))
   | .leave t z => some (evMove t z, dkG (fun i z => .leave i z) (fun _ => .leave t z))
@@ -122,7 +122,6 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .sacrifice t rz => some (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {},
       dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz))
   | .token p => some (fun _ => some (.create p.ctrl 1), dkG (fun i z => .move i z) (rep (.token p)))
-  | .tokenOf pk => some (fun g => (pk g).map fun p => .create p.ctrl 1, dkG (fun i z => .move i z) (rep (.tokenOf pk)))
   | .putOnto t h => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h))
   | .putOntoC t => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t))
   | .tap t on => some (fun _ => some (.tap t on), dkG (fun i z => .move i z) (fun _ => .tap t on))
