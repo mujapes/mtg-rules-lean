@@ -34,11 +34,11 @@ theorem transfer (g g' : Game) (hi : g'.objs.map (fun o => (o.p.id, o.zone)) = g
 
 /-- 510: a combat damage step (any assignment) keeps the game valid -/
 theorem damageStep_valid (g : Game) (ds asg) (h : Valid12 g) : Valid12 (damageStep g ds asg) :=
-  transfer g _ (runPrims_keeps_ids 0 _ g).1 (runPrims_keeps_ids 0 _ g).2 h
+  transfer_fresh_le g _ (runPrims_keeps_ids 0 _ g).1 (runPrims_keeps_ids 0 _ g).2 h
 
 /-- any effect primitive sequence (damage, life, counters, ...) keeps the game valid -/
 theorem runPrims_valid (src : Nat) (ps : List Prim) (g : Game) (h : Valid12 g) : Valid12 (runPrims src g ps) :=
-  transfer g _ (runPrims_keeps_ids src ps g).1 (runPrims_keeps_ids src ps g).2 h
+  transfer_fresh_le g _ (runPrims_keeps_ids src ps g).1 (runPrims_keeps_ids src ps g).2 h
 
 theorem onObj_valid (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone)
     (h : Valid12 g) : Valid12 (onObj g i f) := by

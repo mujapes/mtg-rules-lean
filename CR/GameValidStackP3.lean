@@ -178,7 +178,7 @@ theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R 
   | cleanup => exact editG_inv _ cleanup_pure c h
   | attack ap as => exact editG_inv _ (tapIds_pure _) c h
   | damage ds asg =>
-    exact setGame_inv _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
+    exact setGame_inv_of_fresh_le _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
   | check n active =>
     have w := window_valid4 R.abil n active _ h.2.1
     exact ⟨window_valid R.abil n active _ h.1, ⟨w.1, w.2, by

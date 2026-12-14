@@ -147,6 +147,33 @@ theorem cdmPls_get (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (i
   · rfl
   · simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h] <;> cases ps[i]? <;> rfl
 
+def counterStampTag : Nat := 107
+
+private def counterStampKey (id kind : Nat) : List Int := [Int.ofNat id, Int.ofNat kind]
+
+/-- Counters of one kind on one permanent share the timestamp of the latest placement. -/
+def stampCounterKind (g : Game) (id kind : Nat) : Game :=
+  let key := counterStampKey id kind
+  { g with
+    fresh := g.fresh + 1
+    ext := fun tag => if tag = counterStampTag then
+      (key ++ [Int.ofNat g.fresh]) :: (g.ext tag).filter (fun row => row.take 2 != key)
+      else g.ext tag }
+
+@[simp] theorem stampCounterKind_objs (g : Game) (id kind : Nat) :
+    (stampCounterKind g id kind).objs = g.objs := rfl
+
+@[simp] theorem stampCounterKind_pls (g : Game) (id kind : Nat) :
+    (stampCounterKind g id kind).pls = g.pls := rfl
+
+@[simp] theorem stampCounterKind_evs (g : Game) (id kind : Nat) :
+    (stampCounterKind g id kind).evs = g.evs := rfl
+
+def counterKindStamp (g : Game) (id kind : Nat) : Option Nat :=
+  if ctrsAt g id kind = 0 then none else
+    ((g.ext counterStampTag).find? (fun row => row.take 2 == counterStampKey id kind)).bind
+      (fun row => row[2]?.map Int.toNat)
+
 def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
       { onObj g t (fun o => { o with p := hit n o.p }) with   -- 122.1c: a shield counter prevents it (no damage event)
@@ -159,7 +186,8 @@ def prim (src : Nat) (g : Game) : Prim → Game
   | .life pl d => if d = 0 ∨ !liveP g pl then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
   | .poison pl n => if !liveP g pl then g else { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } }
   | .ctr t k n => if n = 0 ∨ !present g t then g else
-      { onObj g t (fun o => { o with p := addC k n o.p }) with evs := g.evs ++ [.ctr t n] }
+      stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
+        evs := g.evs ++ [.ctr t n] } t k
   | .unctr t k n => if n = 0 ∨ ctrsAt g t k = 0 then g else
       { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] }
   | .heal t n => if n = 0 ∨ !present g t then g else onObj g t (fun o => { o with p := { o.p with damage := o.p.damage - n } })
@@ -175,6 +203,27 @@ def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim sr
 theorem gone_noop (src : Nat) (g : Game) (t n : Nat) (h : present g t = false) :
     prim src g (.dmg t n) = g ∧ prim src g (.plus t n) = g ∧ prim src g (.minus t n) = g := by
   simp [prim, h, dmgAt_of_gone h]
+
+/-- A successful placement gives every counter of that kind the same new stamp. -/
+theorem prim_counter_stamp (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0)
+    (hp : present g t = true) :
+    let placed := prim src g (.ctr t k n)
+    placed.fresh = g.fresh + 1 ∧
+      placed.ext counterStampTag =
+        (counterStampKey t k ++ [Int.ofNat g.fresh]) ::
+          (g.ext counterStampTag).filter (fun row => row.take 2 != counterStampKey t k) ∧
+      (ctrsAt placed t k ≠ 0 → counterKindStamp placed t k = some g.fresh) := by
+  dsimp only
+  have executed : prim src g (.ctr t k n) =
+      stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
+        evs := g.evs ++ [.ctr t n] } t k := by simp [prim, hn, hp]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [executed]; rfl
+  · rw [executed]; simp [stampCounterKind, onObj]
+  · intro live
+    unfold counterKindStamp
+    rw [if_neg live, executed]
+    simp [stampCounterKind, onObj, counterStampKey]
 
 /-- 120.8 / 119.9: zero amounts are not events and change nothing. -/
 theorem zero_noop (src : Nat) (g : Game) (t pl : Nat) :
@@ -209,24 +258,24 @@ theorem onObj_ids (g : Game) (i : Nat) (f : GO → GO) (hf : ∀ o, (f o).p.id =
 /-- effects never create, destroy or move objects (only SBAs/moves do): ids and zones kept. -/
 theorem prim_keeps_ids (src : Nat) (g : Game) (q : Prim) :
     (prim src g q).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
-    (prim src g q).fresh = g.fresh := by
-  cases q <;> simp only [prim] <;> (try split) <;> (try exact ⟨rfl, rfl⟩) <;>
+    g.fresh ≤ (prim src g q).fresh := by
+  cases q <;> simp only [prim] <;> (try split) <;> (try exact ⟨rfl, Nat.le_refl _⟩) <;>
     first
-    | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), rfl⟩
-    | exact ⟨onObj_ids _ _ _ (fun o => ⟨hit_id _ o.p, rfl⟩), rfl⟩
-    | exact ⟨rfl, rfl⟩
-    | simp
+    | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), Nat.le_refl _⟩
+    | exact ⟨onObj_ids _ _ _ (fun o => ⟨hit_id _ o.p, rfl⟩), Nat.le_refl _⟩
+    | exact ⟨rfl, Nat.le_refl _⟩
+    | exact ⟨onObj_ids _ _ _ (fun _ => ⟨rfl, rfl⟩), Nat.le_succ _⟩
 
 theorem runPrims_keeps_ids (src : Nat) (ps : List Prim) : ∀ g : Game,
     (runPrims src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
-    (runPrims src g ps).fresh = g.fresh := by
+    g.fresh ≤ (runPrims src g ps).fresh := by
   induction ps with
-  | nil => intro g; exact ⟨rfl, rfl⟩
+  | nil => intro g; exact ⟨rfl, Nat.le_refl _⟩
   | cons q qs ih =>
     intro g; simp only [runPrims, List.foldl_cons]
     have h1 := prim_keeps_ids src g q
     have h2 := ih (prim src g q)
-    exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+    exact ⟨h2.1.trans h1.1, Nat.le_trans h1.2 h2.2⟩
 
 
 /-- 122.1c: damage to a permanent with a shield counter: prevented (no damage marked, no loyalty/defense

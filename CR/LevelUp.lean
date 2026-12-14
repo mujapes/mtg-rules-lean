@@ -74,11 +74,13 @@ theorem nameCode_present (g : Game) (s : Nat) (h : nameCode g s ≠ 0) : present
     exact ⟨o, hm, hp⟩
 
 /-- 702.87a + 711: resolving puts exactly one level counter on it (levelC + 1 on the source's Perm),
-with one counter event -/
+with one counter event and a new timestamp for the kind -/
 theorem resolves_level (R : Rules) (nm : Nat) (c : Cost) (g : Game) (s : Nat) (h : nameCode g s = nm + 1) :
     ((withLevelUp R nm c).eff (s, 2 * (R.ab nm).length + 1)).run g =
-      { onObj g s (fun o => { o with p := addC SB.CK.level 1 o.p }) with evs := g.evs ++ [.ctr s 1] } := by
-  rw [resolves R nm c g s h, prim_ctr s g s _ 1 (by decide) (nameCode_present g s (by omega))]; rfl
+      stampCounterKind
+        { onObj g s (fun o => { o with p := addC SB.CK.level 1 o.p }) with evs := g.evs ++ [.ctr s 1] }
+        s SB.CK.level := by
+  rw [resolves R nm c g s h, prim_ctr s g s _ 1 (by decide) (nameCode_present g s (by omega))]
 
 /-- 702.87a "activate only as a sorcery": the ability's timing check is the sorcery one (Casting.mayCast) -/
 theorem timing (c : Cost) (m own empty : Bool) : mayCast (luAb c).sorc m own empty = (m && own && empty) := by

@@ -49,34 +49,34 @@ theorem primR_zt (pick) (rs : List (Rep Prim)) (src : Nat) (g : Game) (q : Prim)
 
 theorem runPrimsR_facts (pick) (rs : List (Rep Prim)) (src : Nat) : ∀ (ps : List Prim) (g : Game),
     (runPrimsR pick rs src g ps).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
-    (runPrimsR pick rs src g ps).fresh = g.fresh ∧ (runPrimsR pick rs src g ps).objs.map zt = g.objs.map zt
-  | [], g => ⟨rfl, rfl, rfl⟩
+    g.fresh ≤ (runPrimsR pick rs src g ps).fresh ∧ (runPrimsR pick rs src g ps).objs.map zt = g.objs.map zt
+  | [], g => ⟨rfl, Nat.le_refl _, rfl⟩
   | q :: qs, g => by
     have ih := runPrimsR_facts pick rs src qs (primR pick rs src g q)
-    have hf : (primR pick rs src g q).fresh = g.fresh := by
+    have hf : g.fresh ≤ (primR pick rs src g q).fresh := by
       unfold primR; split
-      · rfl
+      · exact Nat.le_refl _
       · exact (prim_keeps_ids src g _).2
     simp only [runPrimsR, List.foldl_cons] at ih ⊢
-    exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), ih.2.1.trans hf, ih.2.2.trans (primR_zt pick rs src g q)⟩
+    exact ⟨ih.1.trans (primR_keeps_ids pick rs src g q), Nat.le_trans hf ih.2.1, ih.2.2.trans (primR_zt pick rs src g q)⟩
 
 theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)) (g : Game),
     (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
-    (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).fresh = g.fresh ∧
+    g.fresh ≤ (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).fresh ∧
     (l.foldl (fun h a => primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g).objs.map zt = g.objs.map zt
-  | [], g => ⟨rfl, rfl, rfl⟩
+  | [], g => ⟨rfl, Nat.le_refl _, rfl⟩
   | a :: l, g => by
     have ih := dmgFold_facts X g0 l (primR (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 g (toPrim a))
     have e := runPrimsR_facts (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 [toPrim a] g
     simp only [runPrimsR, List.foldl_cons, List.foldl_nil] at e
     simp only [List.foldl_cons]
-    exact ⟨ih.1.trans e.1, ih.2.1.trans e.2.1, ih.2.2.trans e.2.2⟩
+    exact ⟨ih.1.trans e.1, Nat.le_trans e.2.1 ih.2.1, ih.2.2.trans e.2.2⟩
 
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
   have f := foldl_dkeeps (fun h a => ReplDmg.primGR (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (X.reps c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
     (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (asg.filter (dealsNow c.ps.s.g ds)) []) c.ps.s.g
-  exact ⟨setGame_inv _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
+  exact ⟨setGame_inv_of_fresh_le _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where
   c   : CS

@@ -4,7 +4,7 @@ set_option linter.deprecated false
 /-!
 # R59 (GAPS 340): HK frame, stage 1 (board operations and EffI.run)
 
-XE g g': entH, entJ and the whole ext store unchanged (stronger than HK). Every board operation keeps
+XE g g': entH, entJ and the sneak extension rows unchanged (stronger than HK). Every board operation keeps
 XE by computation; an effect keeps HK when its card-data parts (EffI.book f, EffI.gen's b) do: HKD.
 General: all games, all arguments.
 -/
@@ -14,7 +14,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 structure XE (g g' : Game) : Prop where
   h : g'.entH = g.entH
   j : g'.entJ = g.entJ
-  x : g'.ext = g.ext
+  x : g'.ext KwSneak.sneakTgtTag = g.ext KwSneak.sneakTgtTag
 
 theorem XE.refl (g : Game) : XE g g := ⟨rfl, rfl, rfl⟩
 theorem XE.trans {a b c : Game} (h1 : XE a b) (h2 : XE b c) : XE a c :=
@@ -27,7 +27,7 @@ theorem foldl_xe {α : Type} (f : Game → α → Game) (hf : ∀ g a, XE g (f g
   | a :: l, g => (hf g a).trans (foldl_xe f hf l (f g a))
 
 theorem prim_xe (src : Nat) (g : Game) (p : Prim) : XE g (prim src g p) := by
-  cases p <;> simp only [prim] <;> (try split) <;> refine ⟨?_, ?_, ?_⟩ <;> first | rfl | simp
+  cases p <;> simp only [prim] <;> (try split) <;> refine ⟨?_, ?_, ?_⟩ <;> first | rfl | simp [stampCounterKind, counterStampTag, KwSneak.sneakTgtTag]
 
 theorem runPrims_xe (src : Nat) (ps : List Prim) (g : Game) : XE g (runPrims src g ps) :=
   foldl_xe _ (prim_xe src) ps g

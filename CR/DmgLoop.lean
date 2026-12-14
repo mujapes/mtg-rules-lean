@@ -181,64 +181,68 @@ theorem hitR_id (w d : Bool) (n : Nat) (p : SB.Perm) : (hitR w d n p).id = p.id 
   · rfl
   · split <;> split <;> rfl
 
-/-- what every damage-loop step keeps: ids/zones, fresh, (zone, token), and the outside lists -/
+/-- what every damage-loop step keeps: ids/zones, a monotone clock, (zone, token), and the outside lists -/
 structure DKeeps (g g' : Game) : Prop where
   ids : g'.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone))
   zt : g'.objs.map (fun o => (o.zone, o.token)) = g.objs.map (fun o => (o.zone, o.token))
-  fresh : g'.fresh = g.fresh
+  fresh : g.fresh ≤ g'.fresh
   outside : g'.outside = g.outside
   ctleffs : g'.ctleffs = g.ctleffs
   fcast : g'.fcast = g.fcast
 
-theorem DKeeps.refl (g : Game) : DKeeps g g := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+theorem DKeeps.refl (g : Game) : DKeeps g g := ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 theorem DKeeps.trans {a b c : Game} (h1 : DKeeps a b) (h2 : DKeeps b c) : DKeeps a c :=
-  ⟨h2.1.trans h1.1, h2.2.trans h1.2, h2.3.trans h1.3, h2.4.trans h1.4, h2.5.trans h1.5, h2.6.trans h1.6⟩
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2, Nat.le_trans h1.3 h2.3, h2.4.trans h1.4, h2.5.trans h1.5, h2.6.trans h1.6⟩
 
 theorem prim_dkeeps (src : Nat) (g : Game) (q : Prim) : DKeeps g (prim src g q) := by
   -- R24: one case per primitive (the old 4-goals-times-all-cases tactic tree hit 8.0M heartbeats
   -- once Prim.heal was added)
   have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
       DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
-    fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, rfl, rfl, rfl, rfl⟩
+    fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, Nat.le_refl _, rfl, rfl, rfl⟩
   cases q with
   | dmg t n => simp only [prim]; split; exact DKeeps.refl g; exact hO _ (hit_id n) t _
-  | dmgPl pl n cmb => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | dmgPl pl n cmb => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   | plus t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with plus := p.plus + n }) (fun _ => rfl) t _
   | minus t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with minus := p.minus + n }) (fun _ => rfl) t _
-  | life pl d => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | poison pl n => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | ctr t k n => simp only [prim]; split; exact DKeeps.refl g; exact hO (addC k n) (addC_id k n) t _
+  | life pl d => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  | poison pl n => simp only [prim]; split; exact DKeeps.refl g; exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  | ctr t k n =>
+    simp only [prim]; split
+    · exact DKeeps.refl g
+    · exact ⟨onObj_ids' g t (addC k n) (addC_id k n), onObj_zt' g t (addC k n),
+        Nat.le_succ _, rfl, rfl, rfl⟩
   | unctr t k n => simp only [prim]; split; exact DKeeps.refl g; exact hO (remC k n) (remC_id k n) t _
   | loy t n => simp only [prim]; split; exact DKeeps.refl g; exact hO (fun p => { p with loyalty := p.loyalty + n }) (fun _ => rfl) t _
   | heal t n =>
     simp only [prim]; split
     · exact DKeeps.refl g
     · exact ⟨onObj_ids' g t (fun p => { p with damage := p.damage - n }) (fun _ => rfl),
-        onObj_zt' g t (fun p => { p with damage := p.damage - n }), rfl, rfl, rfl, rfl⟩
+        onObj_zt' g t (fun p => { p with damage := p.damage - n }), Nat.le_refl _, rfl, rfl, rfl⟩
 
 theorem toxG_dkeeps (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : DKeeps g (toxG sp pl cmb g) := by
   unfold toxG; split
-  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   · exact DKeeps.refl g
 
 theorem gainFromDamage_dkeeps (src : Nat) (g : Game) (pl n : Nat) :
     DKeeps g (gainFromDamage src g pl n) := by
   simp only [gainFromDamage]
   split
-  · unfold ReplGame.wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · unfold ReplGame.wbG; split <;> exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   · exact prim_dkeeps _ _ _
 
 theorem damagePlayer_dkeeps (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
     DKeeps g (damagePlayer src g pl n cmb) := by
   simp only [damagePlayer]; split
   · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]
-    split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+    split <;> exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   · exact prim_dkeeps _ _ _
 
 theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g (primD sp src g q) := by
   have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
       DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
-    fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, rfl, rfl, rfl, rfl⟩
+    fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, Nat.le_refl _, rfl, rfl, rfl⟩
   cases q with
   | dmg t n =>
     simp only [primD]; split
@@ -253,7 +257,7 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else damagePlayer src g pl n cmb) := by
         split
-        · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
         · exact damagePlayer_dkeeps _ _ _ _ _
       have h2 := h1.trans (toxG_dkeeps sp pl cmb _)
       split
@@ -275,7 +279,7 @@ theorem primD_null (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : nullP q
 theorem wbG_dkeeps (tr) (g : Game) : DKeeps g (wbG tr g) := by
   unfold wbG; split
   · exact DKeeps.refl g
-  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 theorem primRD_dkeeps (sp pick rs src) (g : Game) (q : Prim) : DKeeps g (primRD sp pick rs src g q) := by
   unfold primRD; split

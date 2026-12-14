@@ -56,7 +56,7 @@ theorem wbB_dkeeps (src q off tr) (h : Game) : DKeeps h (wbB src q off tr h) := 
   unfold wbB ReplGame.prevLog
   refine (wbG_dkeeps (trC off tr) h).trans ?_
   unfold ReplGame.wbG; split <;> split
-  all_goals first | exact DKeeps.refl _ | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  all_goals first | exact DKeeps.refl _ | exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 theorem primGR_dkeeps (sp pick xs src) (h : Game) (q : Prim) : DKeeps h (primGR sp pick xs src h q) := by
   unfold primGR; split

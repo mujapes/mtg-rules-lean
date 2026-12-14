@@ -216,7 +216,7 @@ private theorem attachStamped_valid (g : Game) (a : Nat) (f : GO → GO)
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
-  | .primsK src ps, g, h => transfer g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h
+  | .primsK src ps, g, h => transfer_fresh_le g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h
   | .leave t z, g, h => by
       simp only [EffI.run]
       split
