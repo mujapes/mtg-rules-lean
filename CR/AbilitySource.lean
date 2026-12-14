@@ -56,4 +56,20 @@ theorem source_gone_stack (abil : GO → List GPat) (s : WG) : (wstepL abil s).s
   · unfold wstep; split <;> rfl
   · rfl
 
+/-- 700.7: an instruction acting on its existing source uses the entry's
+object ID. A quality in the wording does not become a target or a filter. -/
+def withThisObject (entry : Nat × Nat) (effect : Nat → EffI) : EffI :=
+  .look (fun g => if (objById g entry.1).isSome then 1 else 0)
+    (fun present => if present = 1 then effect entry.1 else .prims 0 [])
+
+theorem thisObject_present (g : Game) (entry : Nat × Nat) (o : GO)
+    (found : objById g entry.1 = some o) (effect : Nat → EffI) :
+    (withThisObject entry effect).run g = (effect entry.1).run g := by
+  simp [withThisObject, EffI.run, found]
+
+theorem thisObject_gone (g : Game) (entry : Nat × Nat)
+    (gone : objById g entry.1 = none) (effect : Nat → EffI) :
+    (withThisObject entry effect).run g = g := by
+  simp [withThisObject, EffI.run, gone, runPrims]
+
 end CR.AbilitySource
