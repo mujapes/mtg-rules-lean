@@ -49,7 +49,8 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
   | dmg t n =>
     simp only [primD]; split
     · exact List.prefix_refl _
-    · have h1 : g.evs <+: (if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n]) := by
+    · have h1 : g.evs <+: (damageObject sp src t n g).evs := by
+        rw [damageObject_evs]
         split
         · exact List.prefix_refl _
         · exact List.prefix_append _ _

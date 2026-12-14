@@ -24,8 +24,7 @@ theorem event_last (sp : SB.Perm) (pick) (rs : List (Rep Prim)) (src t n : Nat) 
   constructor
   · intro hr hn hd hs hl
     simp only [primRD, hq, Bool.false_eq_true, ite_false, hr, primD, hn, hd, hs, hl, false_or,
-      Bool.not_true, Bool.not_false, ite_false, Bool.false_and]
-    rfl
+      Bool.not_true, Bool.not_false, ite_false, Bool.false_and, Bool.true_and, damageObject_evs]
   · intro hr
     simp only [primRD, hq, Bool.false_eq_true, ite_false, hr]
 

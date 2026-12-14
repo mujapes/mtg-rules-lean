@@ -43,12 +43,20 @@ theorem hK_kept (src t n : Nat) (g : Game) : Kept (hK src t n g) := fun o => by
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- the damage event (603.2/120.4d) unless a shield counter prevented it -/
+/-- Record the result of unprevented damage, including any minus-counter placement. -/
 def bK (src t n : Nat) (g : Game) : Game :=
-  if (n != 0 && dmgAt g t && !shieldedAt g t) = true then { g with evs := g.evs ++ [.dmgObj src t n] } else g
+  if (n != 0 && dmgAt g t) = true then damageObjectBook (srcK g src) src t n g else g
 
 theorem bK_book (src t n : Nat) : BookOnly (bK src t n) := fun g => by
-  unfold bK; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  unfold bK
+  split
+  · unfold damageObjectBook
+    split
+    · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+    · split
+      · exact ⟨rfl, Nat.le_succ _, rfl, rfl, rfl⟩
+      · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def gainKE (src pl n : Nat) : EffI :=
   .look (fun g => if ReplGame.costProhibited g (.prim src (.life pl n)) then 1 else 0) fun blocked =>
@@ -116,31 +124,21 @@ theorem map_id' (l : List GO) : l.map (fun o => o) = l := by induction l <;> sim
 theorem gen_dmg (src t n : Nat) (g : Game) :
     (EffI.gen (hK src t n) (bK src t n) (hK_kept src t n) (bK_book src t n)).run g =
       (if n = 0 ∨ !dmgAt g t then g else
-        { onObj g t (fun o => { o with p := hitR (witherish (srcK g src)) ((srcK g src).has SB.Flag.deathtouch) n o.p }) with
-          evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }) := by
+        damageObject (srcK g src) src t n g) := by
   show genRun _ _ g = _
   by_cases h : (n != 0 && dmgAt g t) = true
   · have hn : ¬ (n = 0 ∨ !dmgAt g t) := by simp only [Bool.and_eq_true, bne_iff_ne] at h; simp [h.1, h.2]
     rw [if_neg hn]
     have ho : g.objs.map (hK src t n g) = (onObj g t (fun o => { o with p := hitR (witherish (srcK g src)) ((srcK g src).has SB.Flag.deathtouch) n o.p })).objs := by
       simp only [onObj]; apply List.map_congr_left; intro o _; simp only [hK, h, if_true]
-    by_cases hs : shieldedAt g t = true
-    · have hb : bK src t n g = g := by simp [bK, hs]
-      simp only [genRun, hb, ho, hs, if_true]; rfl
-    · have hb : bK src t n g = { g with evs := g.evs ++ [.dmgObj src t n] } := by
-        simp only [Bool.not_eq_true] at hs; simp [bK, hs, h]
-      simp only [Bool.not_eq_true] at hs
-      simp only [genRun, hb, ho, hs]; rfl
+    simp only [genRun, bK, h, if_true, ho, damageObject]
   · have hn : (n = 0 ∨ !dmgAt g t) := by
       simp only [Bool.and_eq_true, bne_iff_ne, not_and] at h
       by_cases h0 : n = 0
       · exact Or.inl h0
       · exact Or.inr (by simp [h h0])
     rw [if_pos hn]
-    have hb : bK src t n g = g := by
-      have : (n != 0 && dmgAt g t && !shieldedAt g t) = false := by
-        cases e : (n != 0 && dmgAt g t) <;> simp_all
-      simp [bK, this]
+    have hb : bK src t n g = g := by simp [bK, h]
     have ho : g.objs.map (hK src t n g) = g.objs := by
       have : g.objs.map (hK src t n g) = g.objs.map (fun o => o) := List.map_congr_left (fun o _ => by simp [hK, h])
       rw [this, map_id']

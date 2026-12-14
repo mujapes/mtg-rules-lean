@@ -52,7 +52,7 @@ theorem target_hit (src t n : Nat) (g : Game) (hn : n ≠ 0) (hd : dmgAt g t = t
   rw [dmgKE_eq]; simp only [primD]
   have hn' : ¬ (n = 0 ∨ !dmgAt g t) := by simp [hn, hd]
   rw [if_neg hn']
-  refine ⟨{ onObj g t (fun o => { o with p := hitR (witherish (srcK g src)) ((srcK g src).has SB.Flag.deathtouch) n o.p }) with evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }, rfl, ?_⟩
+  refine ⟨damageObject (srcK g src) src t n g, rfl, ?_⟩
   split
   · exact Or.inr rfl
   · exact Or.inl rfl

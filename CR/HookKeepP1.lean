@@ -122,9 +122,16 @@ theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD 
   | dmg t n =>
     simp only [primD]; split
     · exact HK.refl _
-    · split
-      · exact (XE.hk ⟨rfl, rfl, rfl⟩).trans (gainFromDamage_hk _ _ _ _)
-      · exact XE.hk ⟨rfl, rfl, rfl⟩
+    · have keeps : HK g (damageObject sp src t n g) := by
+        unfold damageObject damageObjectBook
+        split
+        · exact XE.hk ⟨rfl, rfl, rfl⟩
+        · split
+          · exact XE.hk ⟨rfl, rfl, stampSpecialCounter_ext_other _ t KwSneak.sneakTgtTag .minus (by decide)⟩
+          · exact XE.hk ⟨rfl, rfl, rfl⟩
+      split
+      · exact keeps.trans (gainFromDamage_hk _ _ _ _)
+      · exact keeps
   | dmgPl pl n cmb =>
     simp only [primD]; split
     · exact HK.refl _

@@ -106,11 +106,60 @@ def infectDamagePlayer (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :
       pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n }))
       evs := g.evs ++ [.dmgPl src pl n cmb] } pl .poison
 
+/-- Damage that places minus counters renews their kind's timestamp. A shield
+prevents both the damage event and the placement. -/
+def damageObjectBook (sp : SB.Perm) (src t n : Nat) (g : Game) : Game :=
+  if shieldedAt g t then g else
+    let logged := { g with evs := g.evs ++ [.dmgObj src t n] }
+    if witherish sp && g.objs.any (fun o => o.p.id == t && o.zone == .battlefield && marks o.p) then
+      stampSpecialCounter logged t .minus
+    else logged
+
+def damageObject (sp : SB.Perm) (src t n : Nat) (g : Game) : Game :=
+  { damageObjectBook sp src t n g with
+    objs := (onObj g t (fun o => { o with
+      p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p })).objs }
+
+@[simp] theorem damageObject_evs (sp : SB.Perm) (src t n : Nat) (g : Game) :
+    (damageObject sp src t n g).evs =
+      if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] := by
+  unfold damageObject damageObjectBook
+  split
+  · rfl
+  · split <;> rfl
+
+@[simp] theorem damageObject_objs (sp : SB.Perm) (src t n : Nat) (g : Game) :
+    (damageObject sp src t n g).objs =
+      (onObj g t (fun o => { o with
+        p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p })).objs := rfl
+
+@[simp] theorem damageObject_pls (sp : SB.Perm) (src t n : Nat) (g : Game) :
+    (damageObject sp src t n g).pls = g.pls := by
+  unfold damageObject damageObjectBook
+  split
+  · rfl
+  · split <;> rfl
+
+/-- An unshielded wither result replaces the timestamp of the target's minus counters. -/
+theorem damageObject_wither_stamp (sp : SB.Perm) (src t n : Nat) (g : Game)
+    (wither : witherish sp = true) (unshielded : shieldedAt g t = false)
+    (o : GO) (mem : o ∈ g.objs) (target : o.p.id = t) (zone : o.zone = .battlefield)
+    (takesCounters : marks o.p = true) :
+    (damageObject sp src t n g).fresh = g.fresh + 1 ∧
+      (damageObject sp src t n g).ext counterStampTag =
+        [Int.ofNat t, SpecialCounterKind.minus.key, Int.ofNat g.fresh] ::
+          (g.ext counterStampTag).filter
+            (fun row => row.take 2 != [Int.ofNat t, SpecialCounterKind.minus.key]) := by
+  have selected : g.objs.any (fun o => o.p.id == t && o.zone == .battlefield && marks o.p) = true :=
+    List.any_eq_true.mpr ⟨o, mem, by simp [target, zone, takesCounters]⟩
+  simpa only [damageObject, damageObjectBook, unshielded, wither, selected,
+    Bool.false_eq_true, Bool.true_and, if_false, if_true] using
+    stampSpecialCounter_record { g with evs := g.evs ++ [.dmgObj src t n] } t .minus
+
 /-- one damage event that is dealt (after replacement) with its 120.3 results; other primitives as `prim` -/
 def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
-      let g1 : Game := { onObj g t (fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p }) with
-        evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
+      let g1 := damageObject sp src t n g
       if !shieldedAt g t && sp.has Flag.lifelink then gainFromDamage src g1 sp.ctrl n else g1
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else   -- R84 (GAPS 358, 800.4a)
       let g1 : Game := if sp.has Flag.infect then
@@ -263,16 +312,19 @@ theorem damagePlayer_dkeeps (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
   · exact prim_dkeeps _ _ _
 
 theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g (primD sp src g q) := by
-  have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
-      DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
-    fun f hf t e => ⟨onObj_ids' g t f hf, onObj_zt' g t f, Nat.le_refl _, rfl, rfl, rfl⟩
   cases q with
   | dmg t n =>
     simp only [primD]; split
     · exact DKeeps.refl g
-    · split
-      · exact (hO _ (hitR_id _ _ _) t _).trans (gainFromDamage_dkeeps _ _ _ _)
-      · exact hO _ (hitR_id _ _ _) t _
+    · have keeps : DKeeps g (damageObject sp src t n g) := by
+        have ids := onObj_ids' g t (hitR (witherish sp) (sp.has SB.Flag.deathtouch) n) (hitR_id _ _ _)
+        have zt := onObj_zt' g t (hitR (witherish sp) (sp.has SB.Flag.deathtouch) n)
+        unfold damageObject damageObjectBook
+        refine ⟨ids, zt, ?_, ?_, ?_, ?_⟩
+        all_goals split <;> (try split) <;> first | rfl | exact Nat.le_refl _ | exact Nat.le_succ _
+      split
+      · exact keeps.trans (gainFromDamage_dkeeps _ _ _ _)
+      · exact keeps
   | dmgPl pl n cmb =>
     simp only [primD]; split
     · exact DKeeps.refl g
@@ -350,7 +402,7 @@ theorem rd_lifelink_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (c
 theorem rd_lifelink_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
     (hl : sp.has Flag.lifelink = true) (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false) :
     ∃ g1 : Game, primD sp src g (.dmg t n) = gainFromDamage src g1 sp.ctrl n := by
-  refine ⟨{ onObj g t (fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p }) with evs := g.evs ++ [.dmgObj src t n] }, ?_⟩
+  refine ⟨damageObject sp src t n g, ?_⟩
   have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
   simp only [primD]; rw [if_neg hc]; simp only [SB.Perm.has] at hl; simp [hs, hl]
 
@@ -396,6 +448,9 @@ theorem hitR_plain (n : Nat) (p : SB.Perm) : hitR false false n p = hit n p := b
 theorem rd_plain_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
     (hw : witherish sp = false) (hd : sp.has SB.Flag.deathtouch = false) (hl : sp.has Flag.lifelink = false) :
     primD sp src g (.dmg t n) = prim src g (.dmg t n) := by
-  simp only [primD, prim, hw, hd, hl, hitR_plain]; split <;> simp
+  simp only [primD, prim, hl]; split
+  · rfl
+  · simp only [SB.Perm.has] at hd
+    cases hs : shieldedAt g t <;> simp [damageObject, damageObjectBook, hw, hd, hl, hs, hitR_plain, onObj]
 
 end CR.Gm
