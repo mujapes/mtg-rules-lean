@@ -230,8 +230,11 @@ def ownedCommandScheme (g : Game) (player id : Nat) : Bool :=
 
 /-- A scheme trigger still waiting or on the stack prevents every
 non-ongoing scheme from being turned face down (704.6e). -/
+def isTriggeredEntry (entry : Nat × Nat) : Bool :=
+  entry.2 != 0 && (entry.2 % 2 == 0 || isKT entry || isCasc entry)
+
 def isSchemeTrigger (g : Game) (entry : Nat × Nat) : Bool :=
-  (entry.2 != 0 && (entry.2 % 2 == 0 || isKT entry || isCasc entry)) &&
+  isTriggeredEntry entry &&
     (objById g entry.1).any (fun o => o.zone == .command && o.p.ctype.testBit SB.CT.scheme)
 
 def schemeTriggerOutstanding (s : WG) : Bool :=
@@ -670,5 +673,107 @@ theorem archenemyRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
     have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
     have clean := schemePriority_ok R ctr cpy dest tgt legal X _ next.1 next.2.1 next.2.2
     exact ih _ clean.1 clean.2.1 clean.2.2
+
+/-- 704.6f: once a phenomenon no longer has a trigger waiting or on the
+stack, the planar controller must planeswalk before priority. -/
+def phenomenonTriggerOutstanding (s : WG) (id : Nat) : Bool :=
+  let fromPhenomenon := fun entry : Nat × Nat => entry.1 == id && isTriggeredEntry entry
+  s.stack.any fromPhenomenon || s.pend.any (fun w => fromPhenomenon w.ab)
+
+def readyPhenomenon (s : WG) (id : Nat) : Bool :=
+  (objById s.g id).any (fun o => o.zone == .command && o.p.ctype.testBit SB.CT.phenomenon) &&
+    !s.g.down.any (fun row => row.1 == id) && !phenomenonTriggerOutstanding s id
+
+theorem readyPhenomenon_waits (s : WG) (id : Nat)
+    (outstanding : phenomenonTriggerOutstanding s id = true) : readyPhenomenon s id = false := by
+  simp [readyPhenomenon, outstanding]
+
+def phenomenonWalkReady (R : Rules) (s : FC) : Bool :=
+  let w := s.cc.c.ps.s
+  !s.cc.c.ps.stepDone && !GameLeaveAll.waitF s && !GameLeaveAll.needProt s &&
+    !gameOver R.table.n s && (idsK w.g.ext upTag kPlanar).any (readyPhenomenon w) &&
+    !(planarDeckFor w.g (planarController w.g.view)).isEmpty
+
+private def phenomenonWalkBoard (s : FC) : CC :=
+  let g := s.cc.c.ps.s.g
+  { s.cc with c := setGame (planeswalk (planarController g.view) g) s.cc.c }
+
+def phenomenonWalk (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
+  let round := fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc (phenomenonWalkBoard s)
+  GameLeaveAll.annFC R ctr cpy dest tgt legal X { s with cc := round }
+
+theorem phenomenonWalk_ok (R ctr cpy dest tgt legal X) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) :
+    FCOK (phenomenonWalk R ctr cpy dest tgt legal X s) ∧
+      FCPrio R.table.n (phenomenonWalk R ctr cpy dest tgt legal X s) ∧
+      Settled (phenomenonWalk R ctr cpy dest tgt legal X s) := by
+  let g := s.cc.c.ps.s.g
+  let player := planarController g.view
+  have same := (planeswalk_book player g).1
+  have fresh := (planeswalk_book player g).2.1
+  have ids : (planeswalk player g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
+  have zoneToken : (planeswalk player g).objs.map zt = g.objs.map zt := by rw [same]
+  have before : Inv (phenomenonWalkBoard s).c ∧ Valid₆ (phenomenonWalkBoard s).c.ps.s :=
+    ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
+      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
+  have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+    s.cc (phenomenonWalkBoard s) before.1 before.2
+  exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _
+    ⟨round.1, round.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩
+    ⟨fcRound_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active _ _ hp.1, hp.2⟩
+    (fun _ => game_window_ready (rulesC s R).abil R.table.n s.pos.active _)
+
+theorem phenomenonWalk_board_events (s : FC) :
+    (phenomenonWalkBoard s).c.ps.s.g =
+      planeswalk (planarController s.cc.c.ps.s.g.view) s.cc.c.ps.s.g := rfl
+
+def phenomenonRounds (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : Nat → FC → FC
+  | 0, s => s
+  | n + 1, s =>
+    if phenomenonWalkReady R s then
+      phenomenonRounds R ctr cpy dest tgt legal X n (phenomenonWalk R ctr cpy dest tgt legal X s)
+    else s
+
+/-- Use one full pass through the available planar cards as the bound for
+consecutive encounters with no trigger. -/
+def planechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  let next := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+  let g := next.cc.c.ps.s.g
+  phenomenonRounds R ctr cpy dest tgt legal X (idsK g.ext deckTag kPlanar).length next
+
+def planechaseRun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (planechaseStep R ctr cpy dest tgt legal X a) s
+
+theorem phenomenonRounds_ok (R ctr cpy dest tgt legal X) (n : Nat) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (phenomenonRounds R ctr cpy dest tgt legal X n s) ∧
+      FCPrio R.table.n (phenomenonRounds R ctr cpy dest tgt legal X n s) ∧
+      Settled (phenomenonRounds R ctr cpy dest tgt legal X n s) := by
+  induction n generalizing s with
+  | zero => exact ⟨h, hp, hs⟩
+  | succ n ih =>
+    unfold phenomenonRounds
+    split
+    · have walk := phenomenonWalk_ok R ctr cpy dest tgt legal X s h hp
+      exact ih _ walk.1 walk.2.1 walk.2.2
+    · exact ⟨h, hp, hs⟩
+
+theorem planechaseRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (planechaseRun R ctr cpy dest tgt legal X a is s) ∧
+      FCPrio R.table.n (planechaseRun R ctr cpy dest tgt legal X a is s) ∧
+      Settled (planechaseRun R ctr cpy dest tgt legal X a is s) := by
+  induction is generalizing s with
+  | nil => exact ⟨h, hp, hs⟩
+  | cons i rest ih =>
+    have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
+    let result := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+    have encounters := phenomenonRounds_ok R ctr cpy dest tgt legal X
+      (idsK result.cc.c.ps.s.g.ext deckTag kPlanar).length result next.1 next.2.1 next.2.2
+    exact ih _ encounters.1 encounters.2.1 encounters.2.2
 
 end CR.CZDeck
