@@ -419,8 +419,13 @@ theorem afterlife_eff (k : Nat × Nat) (g : Game) (hl : liveP g (ktC k) = true) 
 
 /-! ## 702.108 prowess -/
 
+def noncreatureSpell (v : GV) (id : Nat) : Bool :=
+  match v.stackCreature id with
+  | some creature => !creature
+  | none => (v.objs.find? (fun o => o.p.id == id && o.zone == .stack)).any (fun o => !o.p.isCreature)
+
 def prowessT : KT := { flag := fProwess, pat := fun v o _ e => match e with
-  | .cast sid _ ctl => if ctl == o.p.ctrl && (v.objs.find? (fun x => x.p.id == sid)).any (fun x => !x.p.isCreature) then some sid else none
+  | .cast sid _ ctl => if ctl == o.p.ctrl && noncreatureSpell v sid then some sid else none
   | _ => none }
 
 def prowessE (k : Nat × Nat) : EffI := modE (fun _ => k.1) (fun _ => 1) (fun _ => 1) true
@@ -428,7 +433,7 @@ def prowessE (k : Nat × Nat) : EffI := modE (fun _ => k.1) (fun _ => 1) (fun _ 
 /-- THEOREM (702.108a, 601.2i): prowess triggers exactly when its controller casts a noncreature spell -/
 theorem prowess_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
     prowessT.pat v o p e = some x ↔ ∃ nm, e = .cast x nm o.p.ctrl ∧
-      (v.objs.find? (fun y => y.p.id == x)).any (fun y => !y.p.isCreature) = true := by
+      noncreatureSpell v x = true := by
   simp only [prowessT]; split
   · rename_i sid nm ctl; constructor
     · intro h; split at h
@@ -438,6 +443,20 @@ theorem prowess_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
   · constructor
     · intro h; cases h
     · rintro ⟨m, rfl, _⟩; rename_i hh; exact absurd rfl (hh x m o.p.ctrl)
+
+theorem prowess_fires_noncreature (g : Game) (o : GO) (j param spell name : Nat)
+    (present : o ∈ g.objs) (faceUp : downNow g o.p.id = false) (battlefield : o.zone = .battlefield)
+    (row : g.kwT[j]? = some prowessT) (keyword : (fProwess, param) ∈ kwP6 g o)
+    (spellType : stackCreatureNow g spell = some false) :
+    (⟨trigCtl o, (o.p.id, kwKey j param (trigCtl o) spell)⟩ : Waiting (Nat × Nat)) ∈
+      ktFires g (.cast spell name o.p.ctrl) := by
+  apply kt_fires_mem g _ o present faceUp j prowessT row battlefield param keyword
+  simp [prowessT, noncreatureSpell, Game.view, spellType]
+
+theorem prowess_quiet_creature (g : Game) (o : GO) (param spell name player : Nat)
+    (spellType : stackCreatureNow g spell = some true) :
+    prowessT.pat g.view o param (.cast spell name player) = none := by
+  simp [prowessT, noncreatureSpell, Game.view, spellType]
 
 theorem prowess_eff (base : Nat → Int × Int) (k : Nat × Nat) (g : Game) (o : GO) (hi : o.p.id = k.1)
     (hsw : CovW1c_K07.on (dsAll g) .ptSwitch o.p.id = []) :

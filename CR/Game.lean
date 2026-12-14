@@ -114,6 +114,7 @@ structure GV where
   pctr : Nat → Nat → Nat := fun _ _ => 0   -- W3b: player counters (Game.pctr: rad, energy, ...)
   cleanups : Nat := 0   -- W3b: Game.cleanups (turn tag)
   onTurn : Nat → Nat → Bool := (· == ·) -- turn representative and seat being tested
+  stackCreature : Nat → Option Bool := fun _ => none -- current creature type of a spell
 
 /-- W3 (702.1, 603.2, 113.6k): one row of the triggered-keyword table. An object with a keyword
 instance (flag, parameter) in its live parameterised keyword list (kwP6, layer 6) in zone `zone`
@@ -2358,10 +2359,22 @@ def ktC (k : Nat × Nat) : Nat := (k.2 - ktBase) / 4 / 64 % 64
 def ktP (k : Nat × Nat) : Nat := (k.2 - ktBase) / 4 / 64 / 64 % 1024
 def ktX (k : Nat × Nat) : Nat := if isGT k then (k.2 - ktBase) / 4 / 64 / 64 else (k.2 - ktBase) / 4 / 64 / 64 / 1024
 
+/-- The spell's current type, including cast marks and continuous type effects.
+Use the object's printed profile when the game has no type-table entry for it. -/
+def stackCreatureNow (g : Game) (id : Nat) : Option Bool :=
+  (g.objs.find? (fun o => o.p.id == id && o.zone == .stack)).map fun o =>
+    let profile := l1 g o.p
+    let printed := fun name =>
+      let types := g.tbase name
+      if name == profile.name && types.ctype == 0 && !types.cre && types.subs.isEmpty then
+        ⟨profile.ctype, profile.isCreature, profile.subs⟩
+      else types
+    (UNow.tyU printed g o).cre
+
 /-- W3: the view a trigger condition reads -/
 def Game.view (g : Game) : GV :=
   ⟨g.objs, g.pls, g.evs, g.tst, g.apl, g.ext, fun i => ((g.objs.find? (·.p.id == i)).map (kwP6 g)).getD [],
-   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups, seatAllowed g⟩
+   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups, seatAllowed g, stackCreatureNow g⟩
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i

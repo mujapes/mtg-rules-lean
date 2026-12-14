@@ -2127,7 +2127,7 @@ rule	class	status	theorem	needs	note
 702.107	heading	open			cited only in module header KwCtrLoop
 702.107a	behaviour	proved	KwCtrLoop.outlast_run		
 702.108	heading	open			cited only in module header GameCastEv
-702.108a	behaviour	proved	CovW3_K21.prowess_iff	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W3: you cast a noncreature spell -> +1/+1 eot (prowess_iff, prowess_eff)
+702.108a	behaviour	proved-guarded	CovW3_K21.prowess_fires_noncreature; CovW3_K21.prowess_quiet_creature; CovW3_K21.prowess_eff		The live cast event checks the spell’s current creature type, including face-down profiles and layer effects, before triggering prowess. The effect adds +1/+1 until end of turn.
 702.108b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.109	heading	open			cited only in module header Temp
 702.109a	behaviour	open		BK/702.109-Dash	cited only in module header CostCompose | W2 open: dash's return/haste: delayed trigger (W3); alternative cost part = ckTable dash
