@@ -41,9 +41,9 @@ theorem endAct_objs (key : Nat) (offered) (pl : Nat) (g : Game) : ((endAct key o
 /-- the loop's result of the generic special action -/
 def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt)
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl k : Nat) : FC :=
-  if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
+  if specialActionReady (R.sa k) s.pos s.cc.c pl then
     { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
-                     { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
+                     { s.cc with c := specialActionApply (R.sa k) s.pos s.cc.c pl } }
   else s
 
 theorem sa_step (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false) :
@@ -55,11 +55,11 @@ theorem sa_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (
     (hp : seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false) : fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold saRes
   have : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl) = false := by simpa using hp
-  simp [this]
+  simp [specialActionReady, this]
 
 /-- THEOREM: an action not offered now is refused -/
 theorem sa_not_offered (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false)
     (ho : (R.sa k).ok s.pos s.cc.c.ps.s.g pl = false) : fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
-  rw [sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold saRes; simp [ho]
+  rw [sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold saRes; simp [specialActionReady, ho]
 
 end CR.SpecialLater

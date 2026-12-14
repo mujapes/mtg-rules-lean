@@ -202,13 +202,21 @@ def pdEvs (pl r : Nat) : List Event :=
   [Event.roll pl 6 r 2] ++ (if r = pdChaos then [Event.ext chaosTag [(pl : Int)]] else [])
     ++ (if r = pdPW then [Event.ext pwTag [(pl : Int)]] else [])
 
+def planarRollTag : Nat := 98
+
+/-- Count the player's own special-action planar rolls during this turn. -/
+def planarRollCount (g : Game) (turn player : Nat) : Nat :=
+  (g.evs.filter (fun event => event == Event.ext planarRollTag [(turn : Int), (player : Int)])).length
+
 /-- 116.2i / 901.9: the planar die as a special action: the active player, holding priority, in a main
 phase of their turn, with the stack empty, in a Planechase game; one die roll (Game.dieO, nRand) -/
 def planarDie : SAct where
-  ok := fun pos g pl => (pos.step == .main1 || pos.step == .main2) && pl == pos.active && planechase g
+  ok := fun pos g pl => (pos.step == .main1 || pos.step == .main2) && seatAllowed g pos.active pl && planechase g
   se := true
   nr := fun _ _ => 1
   ev := fun pl g => pdEvs pl (g.dieO g.nRand 6)
+  fee := fun pos g pl => some { colored := {}, generic := planarRollCount g pos.turn pl }
+  turnEvent := fun pos pl => some (Event.ext planarRollTag [(pos.turn : Int), (pl : Int)])
 
 /-- the ids stored in rows of kind k under tag t, any owner -/
 def idsK (e : Nat → List (List Int)) (t k : Nat) : List Nat :=

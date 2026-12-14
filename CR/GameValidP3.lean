@@ -359,6 +359,8 @@ structure SAct where
   dn : Nat → Game → List (Nat × (Int × Int) × Nat) := fun _ g => g.down   -- W4 (708.2a, 311.6, 901.4): the face-down record after the action (a command-zone card turned face up / down)
   se : Bool := false   -- W4 (901.9, 116.2i): the action may be taken only while the stack is empty (the loop checks WG.stack, which the game record does not show)
   hh : ∀ pl g, Kept (h pl g) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  fee : TurnPos → Game → Nat → Option Cost := fun _ _ _ => none
+  turnEvent : TurnPos → Nat → Option Event := fun _ _ => none
 
 /-- the game after special action a taken by pl -/
 def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game :=

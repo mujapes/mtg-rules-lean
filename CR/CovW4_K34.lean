@@ -169,25 +169,58 @@ theorem pd_run (pl : Nat) (g : Game) :
 priority, in a main phase of their turn, with an empty stack: any other time the loop refuses it -/
 theorem pd_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hk : R.sa k = planarDie)
     (hd : s.cc.c.ps.stepDone = false)
-    (hbad : (s.pos.step ≠ .main1 ∧ s.pos.step ≠ .main2) ∨ pl ≠ s.pos.active ∨ s.cc.c.ps.s.stack ≠ []) :
+    (hbad : (s.pos.step ≠ .main1 ∧ s.pos.step ≠ .main2) ∨ seatAllowed s.cc.c.ps.s.g s.pos.active pl = false ∨ s.cc.c.ps.s.stack ≠ []) :
     fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
   rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold SpecialLater.saRes
-  rw [if_neg]; rw [hk]; simp only [planarDie, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true',
-    List.isEmpty_iff, not_and]
-  intro h0 h1
-  rcases hbad with hb | hb | hb
-  · rcases h0.2.1.1 with e | e <;> simp_all
-  · exact absurd h0.2.1.2 hb
-  · simp_all
+  rw [hk]
+  have refused : specialActionReady planarDie s.pos s.cc.c pl = false := by
+    rcases hbad with ⟨h1, h2⟩ | h | h
+    · simp [specialActionReady, planarDie, h1, h2]
+    · simp [specialActionReady, planarDie, h]
+    · simp [specialActionReady, planarDie, h]
+  simp [refused]
+
+/-- The planar die charges the acting player's current turn count before rolling. -/
+theorem pd_payment (pos : TurnPos) (c : CS) (pl : Nat) :
+    let fee : Cost := { colored := {}, generic := planarRollCount c.ps.s.g pos.turn pl }
+    (specialActionReady planarDie pos c pl = true → (payS c pl fee).isSome = true) ∧
+    (∀ pool, payS c pl fee = some pool →
+      (specialActionApply planarDie pos c pl).pools = c.pools.set pl pool) := by
+  dsimp only
+  constructor
+  · intro h
+    simp only [specialActionReady, planarDie, Option.all_some, Bool.and_eq_true] at h
+    exact h.2
+  · intro pool h
+    simp [specialActionApply, specialActionPaid, planarDie, setGame, h]
+
+/-- 116.2i / 901.9: an effect's die events do not increase the special-action fee. -/
+theorem pd_effect_count (g : Game) (turn pl roller face : Nat) :
+    planarRollCount { g with evs := g.evs ++ pdEvs roller face } turn pl =
+      planarRollCount g turn pl := by
+  by_cases hc : face = pdChaos <;> by_cases hp : face = pdPW <;>
+    simp [planarRollCount, pdEvs, hc, hp, planarRollTag, chaosTag, pwTag, beq_iff_eq]
+
+/-- 901.9 / 901.12d: one action increases only that player's count for the current turn. -/
+theorem pd_action_count (g : Game) (pos : TurnPos) (turn pl roller : Nat) :
+    planarRollCount ((specialActionAt planarDie pos).run roller g) turn pl =
+      planarRollCount g turn pl + (if turn = pos.turn ∧ pl = roller then 1 else 0) := by
+  have h := pd_effect_count g turn pl roller (g.dieO g.nRand 6)
+  simp only [planarRollCount] at h
+  simp only [specialActionAt, planarDie, SAct.run, planarRollCount, ← List.append_assoc,
+    List.filter_append, List.length_append] at h ⊢
+  rw [h]
+  by_cases ht : turn = pos.turn <;> by_cases hp : pl = roller <;>
+    simp_all [beq_iff_eq] <;> omega
 
 /-- THEOREM (116.2i, 116.3, 901.9): taken: the game is the roll's game (the loop then collects what it
 triggered and checks state-based actions, fcRound); no stack entry is made for the roll itself -/
 theorem pd_taken (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hk : R.sa k = planarDie)
     (hd : s.cc.c.ps.stepDone = false)
-    (hok : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty)) = true) :
+    (hok : specialActionReady (R.sa k) s.pos s.cc.c pl = true) :
     fcstep R ctr cpy dest tgt legal X a s (.sa pl k) =
       { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
-                     { s.cc with c := setGame (planarDie.run pl s.cc.c.ps.s.g) s.cc.c } } := by
+                     { s.cc with c := specialActionApply planarDie s.pos s.cc.c pl } } := by
   rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold SpecialLater.saRes
   rw [if_pos hok, hk]
 

@@ -32,7 +32,13 @@ theorem consUp_taken (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hk : 
       { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                      { s.cc with c := setGame ((consUp i).run pl s.cc.c.ps.s.g) s.cc.c } } := by
   rw [SpecialLater.sa_step R ctr cpy dest tgt legal X a s pl i hd]; unfold SpecialLater.saRes
-  rw [hk, if_pos]; subst hh; simpa [consUp, SAct.ok] using ho
+  rw [hk]
+  subst hh
+  have ready : specialActionReady (consUp i) s.pos s.cc.c s.cc.c.ps.holder = true := by
+    simp [specialActionReady, consUp, SAct.ok] at ho ⊢
+    exact ho
+  rw [if_pos ready]
+  rfl
 
 theorem consUp_run (pl i : Nat) (g : Game) :
     ((consUp i).run pl g).down.any (·.1 == i) = false ∧

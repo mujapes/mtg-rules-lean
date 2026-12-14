@@ -612,4 +612,35 @@ theorem sactC_ok (a : SAct) (pl : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.
     Inv (setGame (a.run pl c.ps.s.g) c) ∧ Valid₆ (setGame (a.run pl c.ps.s.g) c).ps.s :=
   ⟨setGame_inv _ c h (sact_idz a pl _) rfl (sact_zt a pl _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (sact_idz a pl _).symm) (fun x hx _ => hx) h6⟩
+/-- A special action may require a mana payment before its effect runs. -/
+def specialActionReady (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : Bool :=
+  seatAllowed c.ps.s.g c.ps.holder player && action.ok pos c.ps.s.g player &&
+    (!action.se || c.ps.s.stack.isEmpty) &&
+    (action.fee pos c.ps.s.g player).all (fun fee => (payS c player fee).isSome)
+
+def specialActionPaid (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+  let paid := (action.fee pos c.ps.s.g player).bind fun fee =>
+    (payS c player fee).map fun pool => (c.pools.set player pool, snowAfter c player fee.snowS)
+  let result := paid.getD (c.pools, c.snow)
+  { c with pools := result.1, snow := result.2 }
+
+@[simp] theorem specialActionPaid_ps (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) :
+    (specialActionPaid action pos c player).ps = c.ps := rfl
+
+def specialActionAt (action : SAct) (pos : TurnPos) : SAct :=
+  { action with ev := fun player g =>
+      match action.turnEvent pos player with
+      | none => action.ev player g
+      | some event => action.ev player g ++ [event] }
+
+def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+  let paid := specialActionPaid action pos c player
+  setGame ((specialActionAt action pos).run player c.ps.s.g) paid
+
+theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
+    (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (specialActionApply action pos c player) ∧ Valid₆ (specialActionApply action pos c player).ps.s := by
+  unfold specialActionApply
+  exact sactC_ok (specialActionAt action pos) player (specialActionPaid action pos c player) h h6
+
 end CR.GameValidAll

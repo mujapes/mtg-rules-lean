@@ -83,7 +83,7 @@ by
         · exact trans (hm _ _ _ _) (hsa _ _ _ _ _ _)
         · exact refl _
       · exact refl _
-    | sa pl k => dsimp only; split; (unfold fcRound; exact trans (hm _ _ _ _) (trans (ht _ _ _ _ _) (hgs _ _))); exact refl _
+    | sa pl k => dsimp only; split; (unfold fcRound; exact trans (hm _ _ _ _) (trans (ht _ _ _ _ _) (hgs (specialActionAt (R.sa k) s.pos) pl))); exact refl _
     | _ => dsimp only; split; exact hg _ _ _ _; exact refl _
 
 end CR.Lib

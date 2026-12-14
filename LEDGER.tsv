@@ -336,8 +336,8 @@ rule	class	status	theorem	needs	note
 116.2f	behaviour	proved	CovW2_K22b.suspend_timing	S116-SpecialActions	W2 (2026-12-11)
 116.2g	behaviour	open		S116-SpecialActions	cited only in module header Companion
 116.2h	behaviour	proved	CovW2c_K22.foretell	S116-SpecialActions	cited only in module header KwExileSA | W2: proved
-116.2i	behaviour	open		B3	
-116.2j	behaviour	open		B3	
+116.2i	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_payment; CovW4_K34.pd_action_count; CovW4_K34.pd_effect_count; CovW4_K34.pd_taken	B3	Planechase timing, payment, and nonstack action use the live loop. Effect rolls do not increase the fee.
+116.2j	behaviour	proved-guarded	CovW4_K35.consUp_taken; CovW4_K35.consUp_needs; CovW4_K35.consUp_run	B3	Configured conspiracy action with controller and face-down checks.
 116.2k	behaviour	proved	CovW2_K22b.plot_timing	S116-SpecialActions	cited only in module header KwExileSA | W2: proved
 116.2m	behaviour	open		S116-SpecialActions	W0b -> W2: missing hook: unlock cost = special action paying a half's mana cost; Rules.sa exists but no cost payment path for a half's cost (needs GO.parts from W1 + payS in FIn.sa) | W2 open: rooms unlock special action: needs the K13 room halves (GO.parts/locked designations) with a special action (W6)
 116.3	behaviour	proved	SpecialNoStack.sa_keeps_priority		
@@ -3061,7 +3061,7 @@ rule	class	status	theorem	needs	note
 901.7	behaviour	open		B3	
 901.7a	behaviour	open		B3	
 901.8	behaviour	open	Events.Event	needs planeswalking ability (Planechase)	needs planeswalking ability (Planechase)
-901.9	behaviour	open		B3	
+901.9	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_payment; CovW4_K34.pd_action_count; CovW4_K34.pd_effect_count; CovW4_K34.pd_taken	B3	Priority, empty stack, main phase, and payment use the live special-action path.
 901.9a	behaviour	open		B3	
 901.9b	behaviour	open		B3	
 901.9c	behaviour	open		B3	
@@ -3077,7 +3077,7 @@ rule	class	status	theorem	needs	note
 901.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12b	behaviour	open		B3	
 901.12c	behaviour	open		B3	
-901.12d	behaviour	open		B3	
+901.12d	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_action_count; CovW4_K34.pd_payment	B3	Shared-turn teammates use their own action count and mana pool.
 901.13	behaviour	open		B3	
 901.14	behaviour	open		B3	
 901.14a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
