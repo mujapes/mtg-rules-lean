@@ -79,6 +79,37 @@ theorem discTeamG_hk (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
 theorem trigC_hk (abil fx once pre) (cc : CC) : WK cc.c.ps.s (trigC abil fx once pre cc).c.ps.s :=
   ⟨rfl, rfl, (foldl_hk _ revealOne_hk _ cc.c.ps.s.g).2.2⟩
 
+private theorem megamorphCounter_hk (g : Game) (i : Nat) : HK g (megamorphCounter g i) := by
+  let trace := ReplGame.traceG g (.prim i (.plus i 1))
+  have written : HK g (ReplGame.wbG trace g) := by
+    refine ⟨rfl, rfl, ?_⟩
+    unfold ReplGame.wbG
+    split <;> simp [ReplGame.rTag, KwSneak.sneakTgtTag]
+  unfold megamorphCounter
+  dsimp only
+  split
+  · exact written.trans (prim_xe _ _ _).hk
+  · exact written
+
+private theorem upReady_hk (R : Rules) (cc : CC) (pl i : Nat) :
+    WK cc.c.ps.s (upReady R cc pl i).c.ps.s := by
+  let g := cc.c.ps.s.g
+  have face : HK g (upG g i (R.upChoice g i)) := by
+    refine ⟨rfl, rfl, ?_⟩
+    simp [upG, StickerClock.renew, StickerTrace.tag, KwSneak.sneakTgtTag, turnUpXTag]
+  have board : HK g (upBoard R g i) := by
+    refine ⟨rfl, rfl, ?_⟩
+    unfold upBoard
+    dsimp only
+    split
+    · exact (face.trans (megamorphCounter_hk _ i)).2.2
+    · exact face.2.2
+  unfold upReady
+  dsimp only
+  split
+  · exact HK.trans board (trigC_hk _ _ _ _ _)
+  · exact board
+
 theorem fcAct_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK X) (ctr cpy dest tgt legal ap m) (cc : CC) :
     WK cc.c.ps.s (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s :=
   fcAct_rel (fun a b => WK a b) (fun h2 h1 => HK.trans h1 h2) R ctr cpy dest tgt legal X _ m cc
@@ -135,7 +166,7 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
         · exact HK.refl _
     · exact hcm _ _ _
     · split
-      · refine HK.trans ?_ (hcR _ _); exact ⟨rfl, rfl, List.prefix_refl _⟩
+      · exact (upReady_hk R s.cc _ _).trans (hcR _ _)
       · exact HK.refl _
     · split
       · split
