@@ -244,16 +244,34 @@ theorem evT_none (ev : Game → Option REv) (dk : REv → EffI) (orig : EffI) (g
 
 /-! ## what an outcome does -/
 
-/-- 701.19a / 122.1c: the replacement's own result on a permanent -/
+/-- 701.19a–b / 122.1c: the replacement's own result on a permanent. -/
 def actF (i k : Nat) (g : Game) (x : GO) : GO :=
-  if x.p.id == i && onBf x then (if k = 0 then dRep g.cleanups x else shF x) else x
+  if x.p.id == i && onBf x then
+    if k = 0 then dRep g.cleanups x else if k = 3 then regenStatic x else shF x
+  else x
 
 theorem actF_kept (i k : Nat) (g : Game) : Kept (actF i k g) := by
   intro o; unfold actF; split
   · split
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 701.19b: the static ability supplies a continuing destruction
+replacement while its source is on the battlefield. -/
+def staticRegenerationRow (source target : Nat) : List Int :=
+  [(source : Int), 0, 7, (target : Int), -1, -1, 5, 0, 0, -1, 0]
+
+theorem staticRegenerationRow_outcome (g : Game) (i source target : Nat) :
+    ((parse (staticRegenerationRow source target)).map (fun r => (rowRep g i r).rewrite (.destroy target))) =
+      some (some (.act target 3)) := rfl
+
+theorem staticRegeneration_preserves_shields (i : Nat) (g : Game) (o : GO)
+    (target : o.p.id = i) (field : onBf o = true) :
+    let saved := actF i 3 g o
+    saved.rgn = o.rgn ∧ saved.p.ctrs = o.p.ctrs ∧
+      saved.p.damage = 0 ∧ saved.p.dt = false ∧ saved.p.tapped = true := by
+  simp [actF, regenStatic, target, field]
 
 theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 

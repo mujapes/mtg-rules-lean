@@ -2859,7 +2859,7 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 3, .prim s (.dmgPl _ n cb) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n cb else .dmg r.x.toNat n))
     | 4, .prim s q => let m := (q.amt * r.x + r.y).toNat; if m = 0 then none else some (.prim s (q.setAmt m))   -- 614.1a / 614.16
     | 4, .create p n => let m := (n * r.x + r.y).toNat; if m = 0 then none else some (.create p m)   -- 614.16
-    | 5, .destroy i => some (.act i 0)                                  -- 701.19a / 614.8
+    | 5, .destroy i => some (.act i 3)                                  -- 701.19b / 614.8
     | 7, .move i fr .battlefield m => some (.move i fr .battlefield { m with tap := true })   -- 614.1c / 614.12
     | 8, .move i fr .battlefield m => some (.move i fr .battlefield { m with p1 := m.p1 + r.x.toNat })   -- 614.1c / 122.6
     | 9, .move i fr .battlefield m => some (.move i fr .battlefield { m with ctl := r.x.toNat + 1 })   -- 616.1b / 110.2
@@ -3108,6 +3108,7 @@ def outCode (g : Game) (e : ReplOne.REv) : Nat :=
   match ReplGame.replG g e with
   | some (.act i 0) => if (ReplGame.traceG g e).any (·.1 == 3 * i + 1) then 1 else 2
   | some (.act _ 1) => 3
+  | some (.act _ 3) => 2
   | some (.move _ _ z _) => 10 + ReplGame.zc z
   | _ => 0
 
@@ -3193,6 +3194,11 @@ def pdest (V : G) (o : GO) : Option Zone :=
 /-- W1b (713.8/731.3): o is a component of a melded/merged permanent that has left the battlefield -/
 def partGo (V : G) (o : GO) : Bool := !onBf o && (pdest V o).isSome
 
+/-- A regeneration from a static ability changes damage and orientation
+while leaving the permanent's one-use regeneration shields in place. -/
+@[simp] def regenStatic (o : GO) : GO :=
+  { o with p := { o.p with damage := 0, dt := false, tapped := true } }
+
 /-- per-object SBA result: `none` = ceases to exist. R7: a dying permanent's SBA event (sbaE) went through
 the one step (SB.G.dout): regenerated (701.19a: damage and deathtouch mark removed, tapped; by its own
 shield: that shield used), a shield counter removed instead (122.1c), or put into the zone the rows chose
@@ -3201,7 +3207,7 @@ def act (V : G) (o : GO) : Option GO :=
   if onBf o then
     if dies V o.p then
       if V.dout o.p.id == 1 && dmgOnly V o then some { o with rgn := o.rgn.erase V.turn, p := { o.p with damage := 0, dt := false, tapped := true } }
-      else if V.dout o.p.id == 2 && dmgOnly V o then some { o with p := { o.p with damage := 0, dt := false, tapped := true } }
+      else if V.dout o.p.id == 2 && dmgOnly V o then some (regenStatic o)
       else if V.dout o.p.id == 3 && dmgOnly V o && o.p.ctrs.contains SB.CK.shield then some { o with p := { o.p with ctrs := o.p.ctrs.erase SB.CK.shield } }
       else some { o with zone := sbaZ o (V.dout o.p.id), cvo := none, rgn := [], partOf := none, p := (leaveP o { o.p with ctrl := o.owner }).reborn }   -- W1: 400.7/707.2/712.6a (leaveP)
     else some { o with p := fixP V o.p }
@@ -3447,7 +3453,7 @@ theorem act_dies_lt (V : G) (o : GO) (hz : o.zone = .battlefield) (hd : dies V o
   · split
     · rename_i _ h; simp only [Bool.and_eq_true] at h
       have h1 := dT_one V o h.2 hd
-      simp only [mo, m, onBf, ceases, hz, w_regen, h0, h1]; simp
+      simp only [regenStatic, mo, m, onBf, ceases, hz, w_regen, h0, h1]; simp
     · split
       · rename_i _ _ h; simp only [Bool.and_eq_true] at h
         have hc : 0 < o.p.ctrs.count SB.CK.shield := List.count_pos_iff.mpr (List.elem_iff.mp h.2)

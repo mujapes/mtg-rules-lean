@@ -1449,7 +1449,7 @@ rule	class	status	theorem	needs	note
 701.18e	none	open			
 701.19	heading	restated	Regen.destroy		cited only on a definition, no behaviour theorem
 701.19a	behaviour	proved	CovW1_K09.regen_replaces	BA/701.19-Regenerate	cited only in module header RegenSBA | W1: hub H5 (GO.rgn, dRep in destroyZ); +regen_expired (this turn), regen_then_destroy; removal from combat not on Game (HOLES-FILLED W1-1)
-701.19b	behaviour	open	Regen.St	Regen.St structure; need static regeneration replacement in Game	Regen.St structure; need static regeneration replacement in Game | W1 open: static regeneration (each time): needs a static destroy replacement table read by destroyZ; W1 dRep reads only one-shot shields (GO.rgn) (W6)
+701.19b	behaviour	partial	ReplGame.staticRegenerationRow_outcome; ReplGame.staticRegeneration_preserves_shields	BA/701.19-Regenerate	A configured static replacement works repeatedly while its source remains on the battlefield, for effect destruction and lethal-damage SBAs. It removes damage, taps the permanent, and leaves its existing shields in place. Removal from combat remains open.
 701.19c	behaviour	partial	CovW1_K09.regenE_record	BA/701.19-Regenerate	SWEEP: partial stays: needs a "can't be regenerated" status: Gm.regenSBA (Game.lean:771) and the effect destroy (destroyZ) consult GO.rgn only; the shield-creation-is-not-regenerating half is CovW1_K09.regenE_record
 701.20	heading	proved	CovR93.reveal_shows		
 701.20a	behaviour	open		BA/701.20-Reveal	W0b -> W6: missing hook: reveal has no visibility state (who saw which card, for how long); hidden-information model absent
