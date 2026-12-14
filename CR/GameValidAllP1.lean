@@ -715,9 +715,15 @@ def stepTbaEvents (R : Rules) (X : RCtx) (p : TurnPos) (g : Game) : List Event :
   let ready := loreG p (dnEnter X p (enterP p g))
   if p.step = .main1 && R.tba.ok p ready p.active then R.tba.ev p.active ready else []
 
+/-- Day/night changes occur after phasing and untapping. Use the resulting
+suffix so the step collects each transform without duplicating phasing events. -/
+def entryFaceTurnEvents (p : TurnPos) (before entered : Game) : List Event :=
+  if p.step = .untap then entered.evs.drop (enterP p before).evs.length else []
+
 def entW (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
-  begT R.abil p (entW0 R X p s) R.tmore R.tonce
-    (phEvs p s.g ++ loreEvs p s.g ++ stepTbaEvents R X p s.g)
+  let entered := entW0 R X p s
+  begT R.abil p entered R.tmore R.tonce
+    (phEvs p s.g ++ entryFaceTurnEvents p s.g entered.g ++ loreEvs p s.g ++ stepTbaEvents R X p s.g)
 
 theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv { c with ps := { c.ps with s := entW R X p c.ps.s } } ∧ Valid₆ (entW R X p c.ps.s) := by
