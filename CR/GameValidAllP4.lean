@@ -706,6 +706,11 @@ def attackProposalOK (n : Nat) (s : FC) (as : List (Nat × ATgt)) : Bool :=
     as.all (fun x => canAttack.contains x.1 && !s.cc.atk.contains x.1 &&
       atkTgtOK g s.cc.prot n ap x.2)
 
+/-- 509.1: a combined blocker declaration cannot be repeated, contain the
+same pair twice, or lose any proposed pair to the modeled restrictions. -/
+def blockProposalOK (s : CC) (B : List (Nat × Nat)) : Bool :=
+  !s.blocksDeclared && decide B.Nodup && decide (blkDecl s B = B)
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -730,7 +735,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       let s1 := preAct s (actTg (tgtC s tgt) tg) mv
       let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers ∧ attackProposalOK R.table.n s as = true then cm (.attackAt ap as) else s      -- 508.1
-    | .block B => if s.pos.step = .blockers ∧ s.cc.blocksDeclared = false then cm (.block dp B) else s              -- 509.1
+    | .block B => if s.pos.step = .blockers ∧ blockProposalOK s.cc B = true then cm (.block dp B) else s              -- 509.1
     | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
     | .land i =>                                                                      -- 305.1
       if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield then   -- R8: the land move through the one step

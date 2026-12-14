@@ -210,7 +210,7 @@ theorem fcRound_dfdR (c0 : CC) (k : Nat × Zone × Bool × Nat × List Nat) (d :
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true)
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (pre c : CC) (hc : Reach R ctr cpy dest tgt legal X ap c0 c) (h : DfdK k d c) :
     DfdK k d (fcRound R ctr cpy dest tgt legal X ap pre c) := by
   refine ⟨fcRound_atkR R ctr cpy dest tgt legal X ap c0 k hz hsafe hcr pre c hc h.1, ?_⟩
@@ -221,7 +221,7 @@ theorem fcAgain_dfdR (c0 : CC) (k : Nat × Zone × Bool × Nat × List Nat) (d :
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true)
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (c : CC) (hc : Reach R ctr cpy dest tgt legal X ap c0 c) (h : DfdK k d c) :
     DfdK k d (fcAgain R ctr cpy dest tgt legal X ap c) ∧
       Reach R ctr cpy dest tgt legal X ap c0 (fcAgain R ctr cpy dest tgt legal X ap c) := by
@@ -236,7 +236,7 @@ theorem annLoop_dfdR (c0 : CC) (k : Nat × Zone × Bool × Nat × List Nat) (d :
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) :
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
     ∀ (n : Nat) (cc : CC), Reach R ctr cpy dest tgt legal X ap c0 cc → DfdK k d cc →
       DfdK k d (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, _, h => h
@@ -253,7 +253,7 @@ theorem fcAct_dfdR (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     DfdK k d (capply R ctr cpy dest tgt legal X m cc) →
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr h
@@ -283,15 +283,15 @@ theorem lstep_dfdR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (∀ t, WReach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g →
-    (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+    (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     (∀ p, lostAt D.cc.c.ps.s.g p = false) →
     (∀ t, PReach D t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     DfdK k d (lstep R ctr cpy dest tgt legal X a s i).cc := by
   intro cc M c0 G D P hg hpr hw hi hd hb hM hs1 hc1 hdn hcD hl hsP hs2 hc2
   have h0 : DfdK k d G.cc := by
@@ -315,10 +315,10 @@ theorem nonvac_start (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = 
     let q : SB.Perm := { p with id := k.1, tapped := k.2.2.1, loyalty := k.2.2.2.1, ctrs := k.2.2.2.2, siege := false, battleNS := false, creatureOrBattle := true, tough := 2, damage := 0, dt := false, legend := false, worldTs := none, sagaFinal := none, pw := false, aura := false, cap := none, attached := none }
     let t : WG := { g := { objs := [{ zone := k.2.1, p := q }], pls := [] } }
     (∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) ∧
-    (∀ o ∈ t.g.objs, keyOf o = k → o.p.isCreature = true) := by
+    (∀ o ∈ t.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) := by
   intro q t
   refine ⟨?_, ?_⟩ <;> intro o ho _
   · simp [t, wb, lay, setPT, setTY] at ho
     subst ho
     simp [upd, updT, tyNone, ptCre, clean_anyT, q, SB.dies, SB.Perm.isCreature, hz]
-  · simp [t] at ho; subst ho; simp [q, SB.Perm.isCreature]
+  · simp [t] at ho; subst ho; simp [q, SB.Perm.isCreature, SB.Perm.hasType, SB.CT.battle, SB.CT.creature, SB.CT.planeswalker]

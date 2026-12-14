@@ -15,14 +15,14 @@ open CR.HookKeep CR.HookKeepP1 CR.HookKeepP2 CR.HookKeepP8 CR.KwEntHook
 
 /-- 506.4 bridge, record form: the key record itself is a creature -/
 theorem onBfId_of_keyC (g : Game) (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield)
-    (hc : ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hc : ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : ∃ o ∈ g.objs, keyOf o = k) : onBfId g k.1 = true := by
   obtain ⟨o, ho, hk⟩ := h
   have hid : o.p.id = k.1 := by rw [← hk]; rfl
   have hzo : o.zone = .battlefield := by rw [← hz, ← hk]; rfl
   unfold onBfId
   rw [List.any_eq_true]
-  exact ⟨o, ho, by simp [hid, onBf, hzo, hc o ho hk]⟩
+  exact ⟨o, ho, by simp [hid, onBf, hzo, (hc o ho hk).1, (hc o ho hk).2]⟩
 
 /-- 603.3d + 117.5: one trigger-and-check round keeps a battlefield record no SBA kills -/
 -- VACUOUS (R74, hsafe_univ_false): superseded by fcRound_keyR
@@ -53,7 +53,7 @@ def AtkK (k : Nat × Zone × Bool × Nat × List Nat) (c : CC) : Prop :=
 theorem fcRound_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (pre c : CC) (h : AtkK k c) : AtkK k (fcRound R ctr cpy dest tgt legal X ap pre c) := by
   have hk := fcRound_keyK R ctr cpy dest tgt legal X ap k hz hsafe pre c h.2
   exact ⟨fcRound_keep _ _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk), hk⟩
@@ -62,7 +62,7 @@ theorem fcRound_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem fcAgain_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (c : CC) (h : AtkK k c) : AtkK k (fcAgain R ctr cpy dest tgt legal X ap c) := by
   have hk := fcAgain_keyK R ctr cpy dest tgt legal X ap k hz hsafe c h.2
   exact ⟨fcAgain_keep _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk), hk⟩
@@ -72,7 +72,7 @@ theorem fcAgain_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem annLoop_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true) :
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
     ∀ (n : Nat) (cc : CC), AtkK k cc → AtkK k (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, h => h
   | n + 1, cc, h => by
@@ -85,7 +85,7 @@ theorem annLoop_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem annFC_atkK (R ctr cpy dest tgt legal X) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : AtkK k s.cc) : AtkK k (annFC R ctr cpy dest tgt legal X s).cc := by
   unfold annFC; split
   · exact h
@@ -96,7 +96,7 @@ theorem annFC_atkK (R ctr cpy dest tgt legal X) (s : FC) (k : Nat × Zone × Boo
 theorem fcAct_atkK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : AtkK k (capply R ctr cpy dest tgt legal X m cc)) :
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
@@ -118,7 +118,7 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (hM : AtkK k (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
     (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
@@ -166,7 +166,7 @@ def DfdK (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt) (c : CC) : Prop
 theorem fcRound_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (pre c : CC) (h : DfdK k d c) : DfdK k d (fcRound R ctr cpy dest tgt legal X ap pre c) := by
   refine ⟨fcRound_atkK R ctr cpy dest tgt legal X ap k hz hsafe hcr pre c h.1, ?_⟩
   unfold fcRound; rw [check_dfd _ _ _ _ _ _ _ _ _ _ k.1 (by simpa [trigC] using h.1.1)]
@@ -176,7 +176,7 @@ theorem fcRound_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem fcAgain_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (c : CC) (h : DfdK k d c) : DfdK k d (fcAgain R ctr cpy dest tgt legal X ap c) := by
   unfold fcAgain
   refine fcRound_dfdK R ctr cpy dest tgt legal X ap k d hz hsafe hcr _ _ ⟨⟨?_, ?_⟩, ?_⟩
@@ -188,7 +188,7 @@ theorem fcAgain_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem annLoop_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true) :
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
     ∀ (n : Nat) (cc : CC), DfdK k d cc → DfdK k d (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, h => h
   | n + 1, cc, h => by
@@ -201,7 +201,7 @@ theorem annLoop_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem fcAct_dfdK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat)
     (d : ATgt) (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : DfdK k d (capply R ctr cpy dest tgt legal X m cc)) :
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
@@ -225,7 +225,7 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hM : DfdK k d (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true)
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
     (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
@@ -278,7 +278,7 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
     (∀ q : Nat × Zone × Bool × Nat × List Nat, q.1 = G.fresh →
       let P := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
       ∀ cc : CC, KeyK q cc.c.ps.s (fcAgain (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active cc).c.ps.s) →
-    (∀ g : Game, ∀ y ∈ g.objs, y.p.id = G.fresh → y.zone = .battlefield → y.p.isCreature = true) →
+    (∀ g : Game, ∀ y ∈ g.objs, y.p.id = G.fresh → y.zone = .battlefield → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
     ∃ k n, joinTgt (k, n) = dfd a' ∧
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →

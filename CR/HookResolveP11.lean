@@ -14,14 +14,14 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
 /-- 506.4 bridge: a battlefield key record whose id is a creature on the battlefield gives onBfId -/
 theorem onBfId_of_key (g : Game) (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield)
-    (hc : ∀ o ∈ g.objs, o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true)
+    (hc : ∀ o ∈ g.objs, o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : ∃ o ∈ g.objs, keyOf o = k) : onBfId g k.1 = true := by
   obtain ⟨o, ho, hk⟩ := h
   have hid : o.p.id = k.1 := by rw [← hk]; rfl
   have hzo : o.zone = .battlefield := by rw [← hz, ← hk]; rfl
   unfold onBfId
   rw [List.any_eq_true]
-  exact ⟨o, ho, by simp [hid, onBf, hzo, hc o ho hid hzo]⟩
+  exact ⟨o, ho, by simp [hid, onBf, hzo, (hc o ho hid hzo).1, (hc o ho hid hzo).2]⟩
 
 /-- THEOREM (506.4 + 702.145 + 704.3): the sneak record that survives the pass move is on the
 battlefield (onBfId) after dnFC and after purgeFC of the same lstep: the hdn / hpu hypotheses of
@@ -42,9 +42,9 @@ theorem lstep_pass_onBf (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : F
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
     (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false)
     (hcD : ∀ o ∈ (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g.objs,
-      o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true)
+      o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (hcP : ∀ o ∈ (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g.objs,
-      o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true) :
+      o.p.id = k.1 → o.zone = .battlefield → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
     onBfId (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g k.1 = true ∧
     onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g k.1 = true := by
   have h0 := gstep_pass_key R ctr cpy dest tgt legal X a s i hg hi hd hb k hz I (fun c => hI _) hpres hsafe hk

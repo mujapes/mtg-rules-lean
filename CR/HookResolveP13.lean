@@ -38,7 +38,7 @@ theorem fcRound_atkR (R ctr cpy dest tgt legal X ap) (c0 : CC) (k : Nat × Zone 
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true)
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (pre c : CC) (hc : Reach R ctr cpy dest tgt legal X ap c0 c) (h : AtkK k c) :
     AtkK k (fcRound R ctr cpy dest tgt legal X ap pre c) := by
   have hk : ∃ o ∈ (fcRound R ctr cpy dest tgt legal X ap pre c).c.ps.s.g.objs, keyOf o = k := by
@@ -53,7 +53,7 @@ theorem fcAgain_atkR (R ctr cpy dest tgt legal X ap) (c0 : CC) (k : Nat × Zone 
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true)
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (c : CC) (hc : Reach R ctr cpy dest tgt legal X ap c0 c) (h : AtkK k c) :
     AtkK k (fcAgain R ctr cpy dest tgt legal X ap c) ∧
       Reach R ctr cpy dest tgt legal X ap c0 (fcAgain R ctr cpy dest tgt legal X ap c) := by
@@ -68,7 +68,7 @@ theorem annLoop_atkR (R ctr cpy dest tgt legal X ap) (c0 : CC) (k : Nat × Zone 
     (hsafe : ∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) :
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
     ∀ (n : Nat) (cc : CC), Reach R ctr cpy dest tgt legal X ap c0 cc → AtkK k cc →
       AtkK k (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, _, h => h
@@ -87,7 +87,7 @@ theorem fcAct_atkR (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     AtkK k (capply R ctr cpy dest tgt legal X m cc) →
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   intro c0 hsafe hcr h
@@ -124,7 +124,7 @@ theorem annFC_atkR (R ctr cpy dest tgt legal X) (s : FC) (k : Nat × Zone × Boo
     (hsafe : ∀ t, WReach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ c, Reach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true)
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
     (h : AtkK k s.cc) : AtkK k (annFC R ctr cpy dest tgt legal X s).cc := by
   unfold annFC; split
   · exact h
@@ -149,15 +149,15 @@ theorem lstep_atk_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (∀ t, WReach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g →
-    (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+    (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     (∀ p, lostAt D.cc.c.ps.s.g p = false) →
     (∀ t, PReach D t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc c →
-      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true) →
+      ∀ o ∈ c.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
     AtkK k (lstep R ctr cpy dest tgt legal X a s i).cc := by
   intro cc M c0 G D P hg hpr hw hi hd hb hM hs1 hc1 hdn hcD hl hsP hs2 hc2
   have h0 : AtkK k G.cc := by
@@ -175,7 +175,7 @@ theorem lstep_atk_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
 → o.p.isCreature` is false for EVERY k (keyOf has no type field): fcRound_atkK .. run_sneak_attacking
 were vacuous. -/
 theorem hcr_univ_false (k : Nat × Zone × Bool × Nat × List Nat) (p : SB.Perm) :
-    ¬ (∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true) := by
+    ¬ (∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) := by
   intro h
   let q : SB.Perm := { p with id := k.1, tapped := k.2.2.1, loyalty := k.2.2.2.1, ctrs := k.2.2.2.2, siege := true }
   have := h { objs := [{ zone := k.2.1, p := q }], pls := [] } _ (List.mem_singleton_self _) rfl
@@ -220,15 +220,15 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     (∀ t, WReach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 t →
       ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ c', Reach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 c' →
-      ∀ y ∈ c'.c.ps.s.g.objs, F y → y.p.isCreature = true) →
+      ∀ y ∈ c'.c.ps.s.g.objs, F y → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
     G.fresh ∉ X.dnFlipL (X.dnBecome Gs.cc.c.ps.s.g Gs.dn) Gs.cc.c.ps.s.g →
-    (∀ y ∈ D.cc.c.ps.s.g.objs, F y → y.p.isCreature = true) →
+    (∀ y ∈ D.cc.c.ps.s.g.objs, F y → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
     (∀ p, lostAt D.cc.c.ps.s.g p = false) →
     (∀ t, PReach D t → ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ c', Reach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc c' →
-      ∀ y ∈ c'.c.ps.s.g.objs, F y → y.p.isCreature = true) →
+      ∀ y ∈ c'.c.ps.s.g.objs, F y → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
     ∃ k n, joinTgt (k, n) = dfd a' ∧
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
       G.fresh ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk) := by

@@ -139,7 +139,7 @@ theorem attack_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
 made by the defending player; in any other step the input does nothing -/
 theorem block_tba (R ctr cpy dest tgt legal X a) (s : FC) (B : List (Nat × Nat))
     (hd : s.cc.c.ps.stepDone = false) :
-    (s.pos.step = .blockers → s.cc.blocksDeclared = false → fcstep R ctr cpy dest tgt legal X a s (.block B) =
+    (s.pos.step = .blockers → blockProposalOK s.cc B = true → fcstep R ctr cpy dest tgt legal X a s (.block B) =
       { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
                        (.block ((s.pos.active + 1) % R.table.n) B) s.cc }) ∧
     (s.pos.step ≠ .blockers → fcstep R ctr cpy dest tgt legal X a s (.block B) = s) := by
@@ -153,7 +153,16 @@ theorem block_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
     (B : List (Nat × Nat)) (hd : s.cc.c.ps.stepDone = false)
     (h : s.cc.blocksDeclared = true) :
     fcstep R ctr cpy dest tgt legal X a s (.block B) = s := by
-  simp [fcstep, hd, h]
+  simp [fcstep, hd, blockProposalOK, h]
+
+/-- 509.1: if a proposed pair violates a modeled restriction, the loop
+rejects the entire declaration. -/
+theorem block_illegal_pair_rollback (R ctr cpy dest tgt legal X a) (s : FC)
+    (B : List (Nat × Nat)) (pair : Nat × Nat) (hin : pair ∈ B)
+    (hout : pair ∉ blkDecl s.cc B) (hd : s.cc.c.ps.stepDone = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.block B) = s := by
+  have hne : blkDecl s.cc B ≠ B := fun he => hout (he.symm ▸ hin)
+  simp [fcstep, hd, blockProposalOK, hne]
 
 /-- THEOREM (703.4k): the combat damage assignment is the turn-based action of the combat damage
 step; in any other step the input does nothing -/

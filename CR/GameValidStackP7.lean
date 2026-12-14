@@ -115,8 +115,9 @@ inductive CMove where
 
 def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (eligible g ap).contains
 
-/-- 506.4: i is still a creature on the battlefield (else it is removed from combat) -/
-def onBfId (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && onBf o && o.p.isCreature
+/-- 506.4: an attacking or blocking creature remains a creature on the battlefield and is not a battle -/
+def onBfId (g : Game) (i : Nat) : Bool :=
+  g.objs.any fun o => o.p.id == i && onBf o && o.p.isCreature && !o.p.hasType SB.CT.battle
 
 /-- 506.4: a permanent that left the battlefield (or became a new object) or stopped being a
 creature is removed from combat -/
@@ -124,6 +125,22 @@ def prune (s : CC) : CC :=
   let a' := s.atk.filter (onBfId s.c.ps.s.g)
   { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2,
            bands := s.bands.map (·.filter a'.contains) }   -- 702.22f: removed from combat, removed from its band
+
+/-- 506.4: a creature that becomes a battle leaves the attack and block lists. -/
+theorem prune_battle_removed (s : CC) (i : Nat)
+    (h : ∀ o ∈ s.c.ps.s.g.objs, o.p.id = i → o.p.hasType SB.CT.battle = true) :
+    i ∉ (prune s).atk ∧ ∀ a, (i, a) ∉ (prune s).blk := by
+  have hgone : onBfId s.c.ps.s.g i = false := by
+    unfold onBfId
+    apply List.any_eq_false.mpr
+    intro o ho
+    by_cases hid : o.p.id = i
+    · simp [h o ho hid]
+    · simp [hid]
+  constructor
+  · simp [prune, hgone]
+  · intro a
+    simp [prune, hgone]
 
 /-- 510.1: an attacker hits the defending player if unblocked, else one of its blockers;
 a blocker hits the attacker it blocks -/
@@ -257,14 +274,46 @@ def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat 
     List (Nat × Tgt × Nat) :=
   if asg.all (fun e => ds.contains e.1 && combatLegal atk blk dp e) && amountsOKC g ds atk blk dp asg then asg else []
 
+/-- 506.4c: a surviving attacker can still damage its blockers after its
+battle is removed from combat. With no blockers, it has no recipient. -/
+def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
+  match s.dfd a with
+  | .battle b =>
+      !s.atk.contains a || (s.blk.any (·.2 == a)) ||
+        ((permOf s.c.ps.s.g b).any fun p => p.pw && !p.hasType SB.CT.battle) ||
+        s.c.ps.s.g.atkB.any (fun link =>
+          link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
+  | _ => true
+
 /-- 510.4/702.7: who deals damage in this combat damage step -/
 def stepDealersC (s : CC) : List Nat :=
   let g := s.c.ps.s.g
   let cs := s.atk ++ s.blk.map (·.1)
-  if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
-  else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
+  let dealers := if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
+    else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
+  dealers.filter (combatDamageAvailable s)
 
-/-- after the first step: one more step only if someone had first or double strike -/
+/-- 506.4c: an attacker with no blockers and no surviving battle target
+stays attacking and is omitted from the damage assignment. -/
+theorem no_battle_damage (s : CC) (a b : Nat) (ha : a ∈ s.atk) (hd : s.dfd a = .battle b)
+    (hb : (s.blk.any (·.2 == a)) = false)
+    (hp : (permOf s.c.ps.s.g b).any (fun p => p.pw && !p.hasType SB.CT.battle) = false)
+    (hl : ∀ link ∈ s.c.ps.s.g.atkB, link.attacker = a → link.battle = b →
+      link.live s.c.ps.s.g = false) : a ∉ stepDealersC s := by
+  have hlinks : (s.c.ps.s.g.atkB.any (fun link =>
+      link.attacker == a && link.battle == b && link.live s.c.ps.s.g)) = false := by
+    apply List.any_eq_false.mpr
+    intro link hm
+    by_cases hatk : link.attacker = a
+    · by_cases hdef : link.battle = b
+      · simp [hatk, hdef, hl link hm hatk hdef]
+      · simp [hatk, hdef]
+    · simp [hatk]
+  have h : combatDamageAvailable s a = false := by
+    simp [combatDamageAvailable, hd, hb, hp, hlinks, ha]
+  simp [stepDealersC, h]
+
+/-- After the first damage step, a second occurs if any creature had first or double strike. -/
 def nextStage (s : CC) : Nat :=
   if s.stage = 0 && (s.atk ++ s.blk.map (·.1)).any (fun c => (kwNow s.c.ps.s.g c).fs || (kwNow s.c.ps.s.g c).ds)
   then 1 else 2
