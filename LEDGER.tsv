@@ -2172,7 +2172,7 @@ rule	class	status	theorem	needs	note
 702.122a	behaviour	proved	CardTypesP3.crew_short		
 702.122b	behaviour	proved	KwHexCrew.crewed_by		
 702.122c	none	open	KwHexCrew.crewedBy	BK/702.122-Crew	term definition
-702.122d	behaviour	open	KwStatus.crewOK	GameActivate.crewOK lacks can't-crew effects	GameActivate.crewOK lacks can't-crew effects | W2 open: "can't crew": crewOK has no can't-crew restriction
+702.122d	behaviour	proved-guarded	CardTypes.crew_prohibited	Crew	A configured crew restriction blocks the Vehicle activation before any mana or tap cost is paid. The Vehicle subtype is read live. The restriction can end on cleanup or when its linked source leaves.
 702.122e	behaviour	open		BK/702.122-Crew	cited only in module header KwActs | W3 open: "becomes crewed": crew is card data (Ab + EffI.animate); no crew event is logged by the machine's crew
 702.123	heading	open			cited only in module header EntersWith
 702.123a	behaviour	proved	CovW3_K21b.fabricate_eff	BK/702.123-Fabricate	cited only in module header KwKinds | W3: ETB row; controller's choice: N counters or exactly N Servos (fabricate_iff/_eff/_tokens)

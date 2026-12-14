@@ -3,6 +3,7 @@ import CR.GameEff
 import CR.GameFlashback
 import CR.Commander
 import CR.GameTap
+import CR.UNowPT
 import CR.PlayerCtrGame
 /-!
 # 602 activated abilities on the game: costs with {T}, 302.6 summoning sickness, stack entry
@@ -168,10 +169,24 @@ def tapAll (g : Game) : List Nat → Game
 /-- power of permanent i on the battlefield (0 if none) -/
 def powOf (g : Game) (i : Nat) : Nat := ((findBf g i).map (·.p.power)).getD 0
 
+def crewBanTag : Nat := 138
+
+/-- A row is [crew member, source or -1, cleanup or -1]. Its source, if
+specified, must still be on the battlefield. The restriction applies only
+to a Vehicle's crew cost, leaving other uses of the tap-cost machinery alone. -/
+def crewBlocked (g : Game) (vehicle member : Nat) : Bool :=
+  (g.ext crewBanTag).any (fun row => match row with
+    | [id, source, expiry] => id == (member : Int) && lsLive g expiry &&
+        (source < 0 || (findBf g source.toNat).isSome)
+    | _ => false) &&
+  (findBf g vehicle).any (fun o =>
+    (UNow.uNow g.tbase g o o.p.id).ty.subs.contains UNowPT.vehicleSubtype)
+
 /-- 702.122a: cs pays "crew n" of src for pl: distinct other untapped creatures pl controls, total
 power n or greater (summoning-sick creatures may crew: no {T} symbol, 302.6) -/
 def crewOK (g : Game) (pl src n : Nat) (cs : List Nat) : Bool :=
-  decide cs.Nodup && cs.all (fun i => i != src && (findBf g i).any fun o => o.p.ctrl == pl && o.p.isCreature && !o.p.tapped) &&
+  decide cs.Nodup && cs.all (fun i => i != src && !crewBlocked g src i &&
+    (findBf g i).any fun o => o.p.ctrl == pl && o.p.isCreature && !o.p.tapped) &&
     decide (n ≤ (cs.map (powOf g)).sum)
 
 /-- the creatures an activation taps for its crew cost (none if the ability has no crew cost) -/

@@ -114,6 +114,33 @@ theorem crew_short (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
     · rfl
     · rw [if_pos (by simp [hn, hk])]
 
+/-- Record a creature's crew restriction, optionally linked to a source
+and ending when the current turn cleans up. -/
+def forbidCrew (member : Nat) (source : Option Nat) (thisTurn : Bool) : EffI :=
+  .book (fun g =>
+    let expiry : Int := if thisTurn then (g.cleanups : Int) else -1
+    let row : List Int := [(member : Int), (source.map Int.ofNat).getD (-1), expiry]
+    { g with ext := fun tag => if tag = crewBanTag then g.ext tag ++ [row] else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+/-- 702.122d: a crew payment naming a creature that cannot crew this
+Vehicle is refused before any of the activation's costs are paid. -/
+theorem crew_prohibited (abil m) (c : CS) (pl src k member : Nat) (cs : List Nat)
+    (o : GO) (a : Ab) (n : Nat) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (ha : (abil o)[k]? = some a) (hn : a.crew = some n) (named : member ∈ cs)
+    (blocked : crewBlocked c.ps.s.g src member = true) :
+    activate abil m c pl src k cs = c := by
+  have hk : crewOK c.ps.s.g pl src n cs = false := by
+    simp only [crewOK, Bool.and_eq_false_iff]; left; right
+    rw [List.all_eq_false]
+    exact ⟨member, named, by simp [blocked]⟩
+  unfold activate actBf; split
+  · rfl
+  · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
+    split
+    · rfl
+    · rw [if_pos (by simp [hn, hk])]
+
 /-- THEOREM (702.122a "other"): a Vehicle can't tap itself to pay its own crew cost -/
 theorem crew_not_self (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (n : Nat)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
