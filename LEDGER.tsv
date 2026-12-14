@@ -2237,7 +2237,7 @@ rule	class	status	theorem	needs	note
 702.138d	behaviour	proved	KwEscapeLoop.escapes_with		
 702.139	heading	restated	GameValidP2.bringOut		cited only on a definition, no behaviour theorem
 702.139a	behaviour	partial	PregameV.setupCompanions_recorded	BK/702.139-Companion	Pregame records the selected companion only after its ownership and card-data condition checks.
-702.139b	behaviour	open		BK/702.139-Companion	
+702.139b	behaviour	proved-guarded	PregameV.companionDeck_mem; PregameV.companionPick; PregameV.setupZFor	BK/702.139-Companion	The supplied companion restriction receives only its owner’s starting library after sideboarding and before commanders move.
 702.139c	behaviour	open		BK/702.139-Companion	cited only in module header KwStatus
 702.139d	behaviour	open		BK/702.139-Companion	
 702.140	heading	open			cited only in module header Merge

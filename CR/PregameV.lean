@@ -91,7 +91,7 @@ structure Cfg where
   supplementaryEdits : Nat → Nat → List SupplementaryEdit := fun _ _ => [] -- deck kind and owner
   stickerSelection : Nat → Option StickerSelection := fun _ => none
   companion : Nat → Option Nat := fun _ => none -- selected card outside the game, per owner
-  companionLegal : Game → Nat → GO → Bool := fun _ _ _ => false -- card and starting-deck requirement
+  companionLegal : List GO → GO → Bool := fun _ _ => false -- starting deck and candidate companion
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
@@ -200,9 +200,18 @@ theorem sideboard_card_outside (c : Cfg) (g : Game) (o : GO)
 /-- 103.2b / 702.139a: stored rows are [owner, revealed card id]. -/
 def companionTag : Nat := 94
 
+/-- 702.139b: starting-deck conditions see that player's library after
+sideboarding, before the commander leaves it. -/
+def companionDeck (g : Game) (player : Nat) : List GO :=
+  g.objs.filter (fun o => o.owner == player && o.zone == .library)
+
+theorem companionDeck_mem (g : Game) (player : Nat) (o : GO) :
+    o ∈ companionDeck g player ↔ o ∈ g.objs ∧ o.owner = player ∧ o.zone = .library := by
+  simp [companionDeck, and_assoc, beq_iff_eq]
+
 def companionPick (c : Cfg) (g : Game) (pl : Nat) : Option Nat :=
   (c.companion pl).filter (fun id => g.outside.any (fun card =>
-    card.p.id == id && card.owner == pl && card.zone == .outside && c.companionLegal g pl card))
+    card.p.id == id && card.owner == pl && card.zone == .outside && c.companionLegal (companionDeck g pl) card))
 
 def companionFor (g : Game) (pl : Nat) : Option Nat :=
   ((g.ext companionTag).filterMap (fun
