@@ -224,6 +224,26 @@ def planechase (g : Game) : Bool :=
 
 def archenemy (g : Game) (pl : Nat) : Bool := (g.ext archTag).contains [(pl : Int)]
 
+/-- 701.33: resolve an instruction to abandon the identified scheme. Its
+deck is selected by its owner, independently of the resolving ability. -/
+def abandonScheme (id : Nat) : EffI :=
+  .book (fun g =>
+    match objById g id with
+    | some o =>
+      if archenemy g o.owner && o.zone == .command && o.p.ctype.testBit SB.CT.scheme then
+        abandon o.owner id g
+      else g
+    | none => g) (by
+      intro g
+      dsimp only
+      cases found : objById g id with
+      | none => simp
+      | some o =>
+        simp only
+        split
+        · exact abandon_book _ _ g
+        · simp)
+
 /-- the planar die's faces (107.11, 107.12, 901.3; HOLE W4-1: which natural result is which face is
 the die's printing; one {CHAOS} face, one {PW} face, four blank) -/
 def pdChaos : Nat := 1

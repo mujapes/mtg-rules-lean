@@ -217,6 +217,33 @@ theorem abandon_spec (pl i : Nat) (g : Game) (ho : ongoing g i = true) (hu : i �
   · show getL upTag kScheme pl (setL deckTag kScheme pl _ (setL upTag kScheme pl _ g.ext)) = _
     rw [getL_setL_tag _ _ _ _ _ _ _ _ (by decide), getL_setL]
 
+theorem abandonScheme_refused (g : Game) (id : Nat)
+    (invalid : ∀ o, objById g id = some o →
+      archenemy g o.owner = false ∨ o.zone ≠ .command ∨ o.p.ctype.testBit SB.CT.scheme = false ∨
+      ongoing g id = false ∨ id ∉ ups g kScheme o.owner) :
+    (abandonScheme id).run g = g := by
+  simp only [abandonScheme, EffI.run]
+  split
+  · rename_i o found
+    rcases invalid o found with h | h | h | h | h
+    · simp [h]
+    · simp [h]
+    · simp [h]
+    · simp [abandon, h]
+    · split
+      · exact abandon_needs_up _ _ _ h
+      · rfl
+  · rfl
+
+theorem abandonScheme_bottom (g : Game) (id : Nat) (o : GO)
+    (found : objById g id = some o) (arch : archenemy g o.owner = true)
+    (zone : o.zone = .command) (scheme : o.p.ctype.testBit SB.CT.scheme = true)
+    (on : ongoing g id = true) (up : id ∈ ups g kScheme o.owner) :
+    let next := (abandonScheme id).run g
+    deck next kScheme o.owner = deck g kScheme o.owner ++ [id] ∧
+    ups next kScheme o.owner = (ups g kScheme o.owner).erase id ∧ fdRow id ∈ next.down := by
+  simpa [abandonScheme, EffI.run, found, arch, zone, scheme] using abandon_spec o.owner id g on up
+
 /-! ## 901.7 / 904.8: face-up cards function, deck cards don't -/
 
 /-- THEOREM (901.7, 904.8, 311.4, 314.4): a plane / phenomenon / scheme card in the command zone has

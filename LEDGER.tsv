@@ -1528,8 +1528,8 @@ rule	class	status	theorem	needs	note
 701.32b	behaviour	open		B3	cited only in module header ClashScheme
 701.32c	behaviour	open		B3	
 701.33	heading	open			cited only in module header AbandonScheme
-701.33a	behaviour	partial	AbandonScheme.abandon_needs_ongoing		SWEEP: needs face-up ongoing schemes in Game (scheme slot with the ongoing flag) and an abandon action; no Game field
-701.33b	behaviour	partial	AbandonScheme.abandon_bottom		SWEEP: needs the scheme deck in Game (bottom placement on abandon); no Game field
+701.33a	behaviour	proved-guarded	CovW4_K34.abandonScheme_refused		The resolving instruction leaves the game unchanged unless the identified card is an ongoing scheme face up in its archenemy owner’s command-zone deck records.
+701.33b	behaviour	proved-guarded	CovW4_K34.abandonScheme_bottom		The resolving instruction removes the face-up record, turns the scheme face down, and appends it to its owner’s scheme deck.
 701.34	heading	open			cited only in module header Prolif
 701.34a	behaviour	proved	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)
 701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.
@@ -3157,7 +3157,7 @@ rule	class	status	theorem	needs	note
 904.8	behaviour	open		B3	
 904.9	behaviour	proved-guarded	CovW4_K34.scheme_main1; CovW4_K34.motion_configured; CovW4_K34.motion_fires	B3	Configured Archenemy turn actions turn up the top scheme at the beginning of the archenemy’s precombat main phase and register the set-in-motion trigger and its effect.
 904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	SWEEP: needs the scheme deck and face-up scheme slot in Game plus an SBA that sees scheme triggers on the stack/waiting (Gm.applies reads Game only)
-904.11	behaviour	partial	CommandDecks.scheme_ongoing_stays	B3	SWEEP: needs face-up ongoing schemes in Game (ongoing flag) and the abandon action; no Game field
+904.11	behaviour	partial	CovW4_K34.abandonScheme_bottom; CovW4_K34.abandonScheme_refused	B3	The resolving abandon instruction is wired. The priority window still needs the automatic scheme cleanup and its ongoing-scheme preservation proof.
 904.12	heading	open			
 904.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.12b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
