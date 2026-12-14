@@ -2,6 +2,8 @@ import CR.ActEv
 import CR.FaceDownLoop
 import CR.GameToken
 import CR.TransformFace
+import CR.CovR93
+import CR.CovW1_K25
 /-!
 # 701.53 incubate, 701.40a manifest, 701.62 manifest dread on the loop's effects (R24)
 
@@ -260,5 +262,64 @@ theorem dread_event (pl m r : Nat) (g : Game) :
     ((dreadE pl m r).run g).evs = ((dreadCore m r).run g).evs ++ [.ext ActEv.evTag [16, (pl : Int), 1]] ∧
     ((dreadE pl m r).run g).objs = ((dreadCore m r).run g).objs :=
   ⟨ActEv.actEv_last 16 pl 1 _ (by decide), (ActEv.actEv_objs 16 pl 1 _).1⟩
+
+/-! ## Manifest dread with an actual top-of-library choice -/
+
+def dreadLookedAt (player : Nat) (g : Game) : List Nat :=
+  ((CovW1_K25.lib g player).take 2).map (·.p.id)
+
+private def dreadSuccessor (g : Game) (start card : Nat) : Option (Nat × Zone) :=
+  ((g.evs.drop start).filterMap fun
+    | .zone old new .library destination => if old == card then some (new, destination) else none
+    | _ => none).head?
+
+private def finishDreadCard (card : Nat) : List Nat → EffI
+  | [id, 0] => markDownE id prof22
+  | [id, 1] => .move id .graveyard
+  | [_, _] => .prims 0 []
+  | _ => .move card .graveyard
+
+/-- Mark the chosen object face down only if it actually reached the
+battlefield. A prevented move leaves the original card among the cards
+to put in the graveyard. A visible redirected card keeps its new identity. -/
+def manifestDreadCard (card : Nat) : EffI :=
+  .look (·.evs.length) fun start =>
+    .seq (.move card .battlefield)
+      (ReplGame.lookL (fun g =>
+        match dreadSuccessor g start card with
+        | none => []
+        | some (id, .battlefield) => [id, 0]
+        | some (id, zone) =>
+          if publicZ zone && zone != .graveyard && !downNow g id then [id, 1] else [id, 2])
+        (finishDreadCard card))
+
+private def dreadMoveChoice (player key : Nat) (cards : List Nat) : EffI :=
+  match cards with
+  | [] => .prims 0 []
+  | first :: _ =>
+    .look (fun g =>
+      let preferred := g.picks (player, key)
+      if cards.contains preferred then preferred else first) fun chosen =>
+        .seq (manifestDreadCard chosen) (manyE (fun id => .move id .graveyard) (cards.erase chosen))
+
+def manifestDreadCore (player key : Nat) : EffI :=
+  ReplGame.lookL (dreadLookedAt player) fun cards =>
+    .seq (CovR93.lookE player cards) (dreadMoveChoice player key cards)
+
+def manifestDread (player key : Nat) : EffI :=
+  .seq (manifestDreadCore player key) (ActEv.actEv 16 player 1)
+
+theorem manifestDread_topTwo (player key : Nat) (g : Game) :
+    (manifestDreadCore player key).run g =
+      (dreadMoveChoice player key (dreadLookedAt player g)).run
+        (CovR93.lookG player (dreadLookedAt player g) g) := by
+  unfold manifestDreadCore
+  rw [ReplGame.lookL_run]
+  rfl
+
+theorem manifestDread_complete (player key : Nat) (g : Game) :
+    ((manifestDread player key).run g).evs =
+      ((manifestDreadCore player key).run g).evs ++ [.ext ActEv.evTag [16, (player : Int), 1]] :=
+  ActEv.actEv_last 16 player 1 _ (by decide)
 
 end CR.KwIncubate

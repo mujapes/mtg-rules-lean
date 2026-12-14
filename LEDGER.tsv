@@ -1644,8 +1644,8 @@ rule	class	status	theorem	needs	note
 701.61	heading	open			cited only in module header Forage
 701.61a	behaviour	proved	ForageLoop.forage_game_impossible		
 701.62	heading	open			cited only in module header KwIncubate
-701.62a	behaviour	proved	KwIncubate.dread_down		
-701.62b	behaviour	proved	KwIncubate.dread_event	BA/701.62-ManifestDread	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect) | W2 open: manifest dread trigger timing (W3 trigger table) | W3 warm-up: the machine's manifest dread (dreadE = process + ActEv) logs its event last, whatever was possible
+701.62a	behaviour	proved-guarded	KwIncubate.manifestDread_topTwo,KwIncubate.dread_down		Uses the live top two and a private indexed choice. The face-down profile is recorded on the battlefield successor after moving, so entry replacement does not yet inspect the entering card face down.
+701.62b	behaviour	proved	KwIncubate.manifestDread_complete	BA/701.62-ManifestDread	The live action emits the trigger event after all attempted moves, including with an empty library.
 701.63	heading	open			cited only in module header Forage
 701.63a	behaviour	proved	Choice.endure_gone_token		
 701.63b	behaviour	proved	Choice.endure_zero		
