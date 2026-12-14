@@ -20,7 +20,7 @@ theorem wSnow_life (n : Nat) (ps : List WPart) : wSnow (.life n :: ps) = wSnow p
 /-- THEOREM (107.4h, 118.3, 702.21a): a ward cost with more {S} than snow mana in the pool is not paid -/
 theorem ward_snow_short (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest)
-    (hs : snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) < wSnow (R.wcost (wardCostOf x))) :
+    (hs : snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) < wSnow (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0))) :
     wardPay R c = c := by
   unfold wardPay; simp only [hst]
   split
@@ -33,10 +33,10 @@ theorem ward_snow_short (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat 
 theorem ward_snow_record (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (g' : Game) (pm : Mana)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
-    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) x.1 (R.wcost (wardCostOf x)) c.ps.s.g
+    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) x.1 (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) c.ps.s.g
       (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = some (g', pm))
-    (hs : wSnow (R.wcost (wardCostOf x)) ≤ snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) :
-    (wardPay R c).snow = snowAfter c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) (wSnow (R.wcost (wardCostOf x))) := by
+    (hs : wSnow (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) ≤ snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) :
+    (wardPay R c).snow = snowAfter c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) (wSnow (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0))) := by
   have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
   unfold wardPay
   simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hp, hs]

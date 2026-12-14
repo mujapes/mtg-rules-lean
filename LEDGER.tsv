@@ -1793,7 +1793,7 @@ rule	class	status	theorem	needs	note
 702.20c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.21	heading	restated	KwColour.lost_ward_no_trigger		secondary rule on a theorem citing 2 rules
 702.21a	behaviour	proved	GameValidAllP2.ward_not_bad		
-702.21b	behaviour	open		BK/702.21-Ward	cited only in module header TrampleWardCum | W3 open: ward's cost is Rules.wcost : Nat -> List WPart (no game argument), read when the ward trigger resolves only through the fixed parameter; "X determined as it resolves" needs wcost to read the game (hub: GameValidP3 Rules + wardPay)
+702.21b	behaviour	proved-guarded	GameValidStack.wardParts; WardCost.ward_pays_X_now; WardCost.ward_pays_lifeX_now	BK/702.21-Ward	Each configured X is evaluated at the start of ward resolution, before any payment part changes the game. KX supplies the supported expressions.
 702.22	heading	restated	SBAP1.Flag.banding		cited only on a definition, no behaviour theorem
 702.22a	none	open		BK/702.22-Banding	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.22b	behaviour	open		BK/702.22-Banding	cited only in module header CombatKw | W3 open: bands with other: banding is one flag (Flag.banding); "bands with other [quality]" is not represented

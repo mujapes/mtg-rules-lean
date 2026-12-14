@@ -319,6 +319,11 @@ could see it in the graveyard (own call, HOLES-FILLED: SBAs are checked before t
 and the paid ward trigger resolves doing nothing) -/
 def tokGone (g : Game) : Game := { g with objs := g.objs.filter fun o => !o.token || onBf o || o.zone == .phased }   -- 702.26d (R32): a phased-out token still exists
 
+/-- 702.21b: determine each X from the state at the start of resolution,
+before any part of the payment changes that state. -/
+def wardParts (R : Rules) (g : Game) (x : Nat × Nat) (payer : Nat) : List WPart :=
+  (R.wcost (wardCostOf x)).map (WPart.at g x.1 payer)
+
 /-- 702.21a payment: when the round of passes completes with an unpaid ward trigger x on top,
 the controller of the spell/ability it names may (R.wpay) pay its cost R.wcost k with the
 objects they pick (R.wpick); paid = the trigger becomes paid (resolves doing nothing); any part
@@ -328,10 +333,11 @@ def wardPay (R : Rules) (c : CS) : CS :=
   | x :: rest =>
     if !(c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
       let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
-      match wpay pl x.1 (R.wcost (wardCostOf x)) c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
+      let parts := wardParts R c.ps.s.g x pl
+      match wpay pl x.1 parts c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
       | some r =>
-        if wSnow (R.wcost (wardCostOf x)) ≤ snowIn c pl then   -- 107.4h (R30): {S} parts need snow mana in the pool
-        { c with pools := c.pools.set pl r.2, snow := snowAfter c pl (wSnow (R.wcost (wardCostOf x))),
+        if wSnow parts ≤ snowIn c pl then   -- 107.4h (R30): {S} parts need snow mana in the pool
+        { c with pools := c.pools.set pl r.2, snow := snowAfter c pl (wSnow parts),
                  ps := { c.ps with s := { c.ps.s with g := tokGone r.1, stack := (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest } } }
         else c
       | none => c
