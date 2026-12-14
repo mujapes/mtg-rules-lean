@@ -121,7 +121,6 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
       dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz))
   | .sacrifice t rz => some (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {},
       dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz))
-  | .token p => some (fun _ => some (.create p.ctrl 1), dkG (fun i z => .move i z) (rep (.token p)))
   | .putOnto t h => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h))
   | .putOntoC t => some (evMove t .battlefield, dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t))
   | .tap t on => some (fun _ => some (.tap t on), dkG (fun i z => .move i z) (fun _ => .tap t on))
