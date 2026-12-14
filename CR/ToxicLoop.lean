@@ -30,11 +30,11 @@ theorem toxG_none (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) (h : toxOf s
   simp [toxG, h]
 
 /-- 120.3g/702.164c: combat damage n > 0 to player pl from a source with toxic and no infect or
-lifelink: the plain 120.3a result, then the total toxic value in poison counters -/
+lifelink: the 120.3a life-loss result if allowed, then the total toxic value in poison counters -/
 theorem toxic_combat (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
     (hi : sp.has Flag.infect = false) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g pl = true) :
     primD sp src g (.dmgPl pl n true) =
-      toxG sp pl true (prim src g (.dmgPl pl n true)) := by
+      toxG sp pl true (damagePlayer src g pl n true) := by
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, hv]
 
 /-- the toxic step itself: exactly toxOf sp poison counters for pl, nothing else changes -/

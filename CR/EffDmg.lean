@@ -75,6 +75,17 @@ theorem bP_book (src pl n : Nat) : BookOnly (bP src pl n) := fun _ => ⟨rfl, rf
 
 theorem kept_id' : Kept (fun o : GO => o) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+def damagePlayerE (src pl n : Nat) : EffI :=
+  .look (fun g => if damageLifeLossBlocked src g pl n then 1 else 0) fun blocked =>
+    if blocked = 1 then .book (fun g => damageWithoutLifeLoss src g pl n false)
+      (fun g => by
+        exact ReplGame.wbG_book (ReplGame.traceG g (.prim src (.life pl (-(n : Int))))) g)
+    else .prims src [.dmgPl pl n false]
+
+theorem damagePlayerE_run (src pl n : Nat) (g : Game) :
+    (damagePlayerE src pl n).run g = damagePlayer src g pl n false := by
+  cases h : damageLifeLossBlocked src g pl n <;> simp [damagePlayerE, damagePlayer, EffI.run, runPrims, h]
+
 /-- effect (noncombat) damage n from src to player pl: infect gives poison counters instead of life
 loss (702.90b/120.3b), lifelink gains its controller that much life (702.15b) -/
 def dmgPlKE (src pl n : Nat) : EffI :=
@@ -84,7 +95,7 @@ def dmgPlKE (src pl n : Nat) : EffI :=
   .look (fun g => (srcK g src).ctrl) fun c =>
   if ok = 0 then .prims src [] else
   .seq (if inf = 1 then .seq (.prims src [.poison pl n]) (.gen (fun _ o => o) (bP src pl n) (fun _ => kept_id') (bP_book src pl n))
-        else .prims src [.dmgPl pl n false])
+        else damagePlayerE src pl n)
        (if ll = 1 then gainKE src c n else .prims src [])
 
 /-- every primitive through the keyword-aware path (combat damage to a player keeps the plain
@@ -189,17 +200,17 @@ theorem dmgPlKE_eq (src pl n : Nat) (g : Game) :
     show (if (if (n != 0 && liveP g pl) = true then 1 else 0) = 0 then EffI.prims src [] else
           EffI.seq (if (if (srcK g src).has SB.Flag.infect then 1 else 0) = 1 then
               EffI.seq (EffI.prims src [.poison pl n]) (.gen (fun _ o => o) (bP src pl n) (fun _ => kept_id') (bP_book src pl n))
-            else EffI.prims src [.dmgPl pl n false])
+            else damagePlayerE src pl n)
           (if (if (srcK g src).has SB.Flag.lifelink then 1 else 0) = 1 then gainKE src (srcK g src).ctrl n else EffI.prims src [])).run g = _
     simp only [hd, if_true, show ¬ ((1 : Nat) = 0) from by decide, if_false]
     have hA : (if (if (srcK g src).has SB.Flag.infect then 1 else 0) = 1 then
               EffI.seq (EffI.prims src [.poison pl n]) (.gen (fun _ o => o) (bP src pl n) (fun _ => kept_id') (bP_book src pl n))
-            else EffI.prims src [.dmgPl pl n false]).run g =
+            else damagePlayerE src pl n).run g =
           (if (srcK g src).has SB.Flag.infect then
             { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + n }), evs := g.evs ++ [.dmgPl src pl n false] }
-          else prim src g (.dmgPl pl n false)) := by
+          else damagePlayer src g pl n false) := by
       cases (srcK g src).has SB.Flag.infect
-      · rfl
+      · simp [damagePlayerE_run]
       · simp only [↓reduceIte]
         rw [seq_run, gen_run', poison_run src pl n g hlv]; simp only [genRun, bP, map_id']
     rw [seq_run, hA]

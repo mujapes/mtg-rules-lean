@@ -79,8 +79,14 @@ theorem gainFromDamage_tk (src : Nat) (g : Game) (pl n : Nat) : (gainFromDamage 
   · unfold ReplGame.wbG; split <;> rfl
   · exact prim_tk _ _ _
 
+theorem damagePlayer_tk (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    (damagePlayer src g pl n cmb).tk = g.tk := by
+  simp only [damagePlayer]; split
+  · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split <;> rfl
+  · exact prim_tk _ _ _
+
 theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk := by
-  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk, gainFromDamage_tk]) <;> rfl
+  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk, gainFromDamage_tk, damagePlayer_tk]) <;> rfl
 
 /-- R106 (GAPS 373): no effect changes the variant structure -/
 theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g

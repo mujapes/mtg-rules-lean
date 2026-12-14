@@ -86,6 +86,15 @@ theorem gainFromDamage_hk (src : Nat) (g : Game) (pl n : Nat) : HK g (gainFromDa
       simp [ReplGame.rTag, KwSneak.sneakTgtTag, List.prefix_refl]
   · exact (prim_xe _ _ _).hk
 
+theorem damagePlayer_hk (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    HK g (damagePlayer src g pl n cmb) := by
+  simp only [damagePlayer]; split
+  · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split
+    · exact XE.hk ⟨rfl, rfl, rfl⟩
+    · refine ⟨rfl, rfl, ?_⟩
+      simp [ReplGame.rTag, KwSneak.sneakTgtTag, List.prefix_refl]
+  · exact (prim_xe _ _ _).hk
+
 theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD sp src g q) := by
   have hp := fun g q => prim_xe src g q
   cases q with
@@ -100,10 +109,10 @@ theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD 
     · exact HK.refl _
     · have h1 : HK g (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb)) := by
+          else damagePlayer src g pl n cmb) := by
         split
         · exact XE.hk ⟨rfl, rfl, rfl⟩
-        · exact (hp _ _).hk
+        · exact damagePlayer_hk _ _ _ _ _
       have h2 := h1.trans ((show ∀ g', HK g' (toxG sp pl cmb g') from fun g' => by unfold toxG; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩) _)
       split
       · exact h2.trans (gainFromDamage_hk _ _ _ _)

@@ -37,6 +37,13 @@ theorem gainFromDamage_prefix (src : Nat) (g : Game) (pl n : Nat) :
 theorem gainFromDamage_prefix' (src : Nat) (g : Game) (pl n : Nat) (l : List Event)
     (h : g.evs = l) : l <+: (gainFromDamage src g pl n).evs := h ▸ gainFromDamage_prefix src g pl n
 
+theorem damagePlayer_prefix (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    g.evs <+: (damagePlayer src g pl n cmb).evs := by
+  by_cases h : damageLifeLossBlocked src g pl n = true
+  · rw [damagePlayer_blocked_events _ _ _ _ _ h]
+    exact List.prefix_append _ _
+  · simpa only [damagePlayer, h, Bool.false_eq_true, ite_false] using prim_prefix src g (.dmgPl pl n cmb)
+
 theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+: (primD sp src g q).evs := by
   cases q with
   | dmg t n =>
@@ -54,16 +61,16 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
     · exact List.prefix_refl _
     · have h1 : g.evs <+: (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb)).evs := by
+          else damagePlayer src g pl n cmb).evs := by
         split
         · exact List.prefix_append _ _
-        · exact prim_prefix _ _ _
+        · exact damagePlayer_prefix _ _ _ _ _
       have h2 := h1.trans (by rw [toxG_evs]; exact List.prefix_refl _ :
         (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb)).evs <+: (toxG sp pl cmb (if sp.has Flag.infect then
+          else damagePlayer src g pl n cmb).evs <+: (toxG sp pl cmb (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb))).evs)
+          else damagePlayer src g pl n cmb)).evs)
       split
       · exact h2.trans (gainFromDamage_prefix' _ _ _ _ _ rfl)
       · exact h2

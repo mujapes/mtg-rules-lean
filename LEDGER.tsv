@@ -414,7 +414,7 @@ rule	class	status	theorem	needs	note
 119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
 119.7	behaviour	partial	Gm.gainFromDamage_prohibited	Life exchange and redistribution	A prohibited lifelink gain leaves the damage events intact and writes back the replacement state.
-119.8	behaviour	partial	Gm.payAll_life_prohibited	Life exchange and redistribution	The additional-cost path rejects a positive life payment when an active replacement prohibition prevents the loss.
+119.8	behaviour	partial	Gm.payAll_life_prohibited	Life exchange and redistribution	A prohibited positive life payment fails. Gm.damagePlayer_blocked_life proves that a prohibited loss from damage leaves all life totals unchanged.
 119.9	behaviour	proved	LifeGame.life_event		
 119.10	behaviour	open		B8	W1 open: "would gain life" replacements: effect life gain (EffI.prims) has no RCtx replacement step; only combat damage goes through primRD (W6) | W1c (B2): life-gain replacement: EffDmg routes damage through replacement; .life prims (lifelink, effects) still have no replacement step
 120.1	behaviour	proved	DamageGame.source_named		
@@ -423,7 +423,7 @@ rule	class	status	theorem	needs	note
 120.2a	behaviour	proved	CovW3_K02c.attacker_power	S120-Damage	W0b -> W3: missing hook: GameDamage.attacker_assigns_power is not on the fcstep .fight path for blockers; needs fightAsg power-total lemma for attackers AND blockers on CMove.fight | W3: in an assignment the damage move accepts, each attacker and blocker dealing damage this step assigns exactly its power (attacker_power, blocker_power); blocked with no blocker left: none
 120.2b	behaviour	proved	DmgProcess.dmgPl_events		
 120.3	behaviour	proved	GameEff.hit_unshielded		
-120.3a	behaviour	proved	DmgLoop.rd_plain_player		
+120.3a	behaviour	proved	Gm.rd_plain_player		An allowed damage result loses life. When life loss is prohibited, Gm.damagePlayer_blocked_events retains the damage event.
 120.3b	behaviour	proved	DmgLoop.rd_infect_player		
 120.3c	behaviour	proved	PermBasics.hurt_pw_nomark		
 120.3d	behaviour	proved	DmgLoop.hurtR_wither		
@@ -3034,7 +3034,7 @@ rule	class	status	theorem	needs	note
 810.9e	behaviour	open		B2	
 810.9f	behaviour	open		B2	
 810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	A stored life-gain prohibition covers matching gains for any teammate, including lifelink.
-810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Damage-result life loss	Stored prohibitions cover matching life-loss events for teammates, including ward, Phyrexian, and additional life payments. Zero payment remains available.
+810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	Stored prohibitions cover a teammate’s life-loss events, including damage results and ward, Phyrexian, and additional life payments. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	open		B2	
 810.10b	behaviour	open		B2	

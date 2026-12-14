@@ -248,12 +248,13 @@ theorem prims_keyword (src : Nat) (q : Prim) (g : Game) (h : ∀ r ∈ rows g, r
 damage exactly as the old primitive: every earlier statement about `.prims` carries -/
 theorem primsK_plain (src : Nat) (q : Prim) (g : Game) (hw : witherish (srcOf g src) = false)
     (hi : (srcOf g src).has Flag.infect = false) (hd : (srcOf g src).has SB.Flag.deathtouch = false)
-    (hl : (srcOf g src).has Flag.lifelink = false) (ht : toxOf (srcOf g src) = 0) :
+    (hl : (srcOf g src).has Flag.lifelink = false) (ht : toxOf (srcOf g src) = 0)
+    (hb : ∀ pl n cmb, q = .dmgPl pl n cmb → damageLifeLossBlocked src g pl n = false) :
     (EffI.primsK src [q]).run g = (EffI.prims src [q]).run g := by
   show primD (srcOf g src) src g q = prim src g q
   cases q with
   | dmg t n => exact rd_plain_obj _ _ _ _ _ hw hd hl
-  | dmgPl pl n cmb => exact rd_plain_player _ _ _ _ _ _ hi hl ht
+  | dmgPl pl n cmb => exact rd_plain_player _ _ _ _ _ _ hi hl ht (hb _ _ _ rfl)
   | _ => rfl
 
 /-- THEOREM (core item 5, 702.2b deathtouch / 702.80 wither / 702.90 infect on card effects): an effect's damage

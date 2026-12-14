@@ -306,6 +306,12 @@ theorem gainFromDamage_seats {n : Nat} (src : Nat) (g : Game) (pl k : Nat)
   rw [gainFromDamage_objs] at ho
   exact h o ho
 
+theorem damagePlayer_seats {n : Nat} (src : Nat) (g : Game) (pl k : Nat) (cmb : Bool)
+    (h : Seats n g) : Seats n (damagePlayer src g pl k cmb) := by
+  intro o ho
+  rw [damagePlayer_objs] at ho
+  exact h o ho
+
 theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (primD sp src g q) := by
   cases q with
@@ -322,10 +328,10 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
     · exact h
     · have h1 : Seats n (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl k c (g.pls.modify pl (fun q => { q with poison := q.poison + k })), evs := g.evs ++ [.dmgPl src pl k c] }
-          else prim src g (.dmgPl pl k c)) := by
+          else damagePlayer src g pl k c) := by
         split
         · exact fun x hx => h x hx
-        · exact prim_seats _ _ _ h
+        · exact damagePlayer_seats _ _ _ _ _ h
       have h2 := toxG_seats sp pl c _ h1
       split
       · exact gainFromDamage_seats _ _ _ _ h2

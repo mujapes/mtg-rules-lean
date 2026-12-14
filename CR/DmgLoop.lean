@@ -66,6 +66,37 @@ theorem gainFromDamage_prohibited (src : Nat) (g : Game) (pl n : Nat)
   simp only [gainFromDamage, h, ite_true, ReplGame.wbG]
   split <;> rfl
 
+/-- Damage still happened when a prohibition canceled its life-loss result. -/
+def damageWithoutLifeLoss (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :=
+  let e := ReplOne.REv.prim src (.life pl (-(n : Int)))
+  let after := ReplGame.wbG (ReplGame.traceG g e) g
+  { cdmRec after src pl n cmb after with evs := after.evs ++ [.dmgPl src pl n cmb] }
+
+def damageLifeLossBlocked (src : Nat) (g : Game) (pl n : Nat) : Bool :=
+  n != 0 && liveP g pl && ReplGame.costProhibited g (.prim src (.life pl (-(n : Int))))
+
+def damagePlayer (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :=
+  if damageLifeLossBlocked src g pl n then damageWithoutLifeLoss src g pl n cmb
+  else prim src g (.dmgPl pl n cmb)
+
+theorem damagePlayer_blocked_events (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
+    (h : damageLifeLossBlocked src g pl n = true) :
+    (damagePlayer src g pl n cmb).evs = g.evs ++ [.dmgPl src pl n cmb] := by
+  simp only [damagePlayer, h, ite_true, damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]
+  split <;> rfl
+
+theorem damagePlayer_blocked_life (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) (q : Nat)
+    (h : damageLifeLossBlocked src g pl n = true) :
+    ((damagePlayer src g pl n cmb).pls[q]?).map (·.life) = (g.pls[q]?).map (·.life) := by
+  simp only [damagePlayer, h, ite_true, damageWithoutLifeLoss, cdmRec_eq, cdmPls_life, ReplGame.wbG]
+  split <;> rfl
+
+theorem damagePlayer_objs (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    (damagePlayer src g pl n cmb).objs = g.objs := by
+  simp only [damagePlayer]; split
+  · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split <;> rfl
+  · simp only [prim]; split <;> rfl
+
 /-- one damage event that is dealt (after replacement) with its 120.3 results; other primitives as `prim` -/
 def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
@@ -75,7 +106,7 @@ def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else   -- R84 (GAPS 358, 800.4a)
       let g1 : Game := if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-        else prim src g (.dmgPl pl n cmb)
+        else damagePlayer src g pl n cmb
       let g2 := toxG sp pl cmb g1
       if sp.has Flag.lifelink then gainFromDamage src g2 sp.ctrl n else g2
   | q => prim src g q
@@ -197,6 +228,13 @@ theorem gainFromDamage_dkeeps (src : Nat) (g : Game) (pl n : Nat) :
   · unfold ReplGame.wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact prim_dkeeps _ _ _
 
+theorem damagePlayer_dkeeps (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    DKeeps g (damagePlayer src g pl n cmb) := by
+  simp only [damagePlayer]; split
+  · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]
+    split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · exact prim_dkeeps _ _ _
+
 theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g (primD sp src g q) := by
   have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
       DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
@@ -213,10 +251,10 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
     · exact DKeeps.refl g
     · have h1 : DKeeps g (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
-          else prim src g (.dmgPl pl n cmb)) := by
+          else damagePlayer src g pl n cmb) := by
         split
         · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-        · exact prim_dkeeps _ _ _
+        · exact damagePlayer_dkeeps _ _ _ _ _
       have h2 := h1.trans (toxG_dkeeps sp pl cmb _)
       split
       · exact h2.trans (gainFromDamage_dkeeps _ _ _ _)
@@ -298,11 +336,12 @@ theorem rd_infect_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb
 
 /-- 120.3a: plain (no infect, no lifelink) damage to a player is exactly the old life-loss primitive -/
 theorem rd_plain_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
-    (hi : sp.has Flag.infect = false) (hl : sp.has Flag.lifelink = false) (ht : toxOf sp = 0) :
+    (hi : sp.has Flag.infect = false) (hl : sp.has Flag.lifelink = false) (ht : toxOf sp = 0)
+    (hb : damageLifeLossBlocked src g pl n = false) :
     primD sp src g (.dmgPl pl n cmb) = prim src g (.dmgPl pl n cmb) := by
   simp only [primD]; split
   · simp_all [prim]
-  · simp only [SB.Perm.has] at hi hl; simp [hi, hl, toxG, ht]
+  · simp only [SB.Perm.has] at hi hl; simp [hi, hl, toxG, ht, damagePlayer, hb]
 
 /-- 120.3d + 702.80/702.90c: wither/infect damage to a creature is never marked: damage unchanged, n minus-one counters -/
 theorem hurtR_wither (n : Nat) (p : SB.Perm) (hm : marks p = true) :
