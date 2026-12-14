@@ -92,7 +92,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
   have hb : deck bottomed kPlanar slot = i :: r := ((fb slot).1 (List.mem_range.mpr hslot)).1.trans ht
   have hu : ups bottomed kPlanar slot = [] := ((fb slot).1 (List.mem_range.mpr hslot)).2
   have event : planeswalk pl g =
-      { CZDeck.turnUp kPlanar slot bottomed with
+      expirePlanarLayers { CZDeck.turnUp kPlanar slot bottomed with
         evs := bottomed.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]] } := by
     unfold planeswalk turnPlanarUp
     dsimp only
@@ -101,6 +101,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
   have objs := (planeswalk_book pl g).1
   dsimp only
   rw [event]
+  simp only [expirePlanarLayers_deck, expirePlanarLayers_ups, expirePlanarLayers_events]
   refine ⟨?_, up.1, ?_, by simp, event ▸ objs⟩
   · exact up.2.1.trans (by rw [hu]; rfl)
   · intro q hq hne

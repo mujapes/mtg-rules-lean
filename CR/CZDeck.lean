@@ -136,18 +136,78 @@ def planarDeckSlot (g : Game) (pl : Nat) : Nat := (sharedPlanarSlot g).getD pl
 
 def planarDeckFor (g : Game) (pl : Nat) : List Nat := deck g kPlanar (planarDeckSlot g pl)
 
+/-- Marks layer-store effects that last until the next planeswalk.
+Like other negative durations, the normal layer readers treat it as live. -/
+def untilPlaneswalk : Int := -2
+
+def addUntilPlaneswalk (rank : Int) (target : Nat) (mode value : Int) : EffI :=
+  .book (fun g => { g with
+    ext := fun tag => if tag = lsTag then
+      g.ext tag ++ [[(target : Int), rank, mode, value, (g.fresh : Int), untilPlaneswalk]]
+      else g.ext tag }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+def expiresOnPlaneswalk (row : List Int) : Bool := row[5]? == some untilPlaneswalk
+
+def expirePlanarLayers (g : Game) : Game :=
+  { g with
+    ext := fun tag => if tag = lsTag then (g.ext tag).filter (fun row => !expiresOnPlaneswalk row)
+      else g.ext tag }
+
+@[simp] theorem expirePlanarLayers_deck (g : Game) (kind owner : Nat) :
+    deck (expirePlanarLayers g) kind owner = deck g kind owner := by
+  simp [deck, getL, expirePlanarLayers, deckTag, lsTag]
+
+@[simp] theorem expirePlanarLayers_ups (g : Game) (kind owner : Nat) :
+    ups (expirePlanarLayers g) kind owner = ups g kind owner := by
+  simp [ups, getL, expirePlanarLayers, upTag, lsTag]
+
+@[simp] theorem expirePlanarLayers_events (g : Game) : (expirePlanarLayers g).evs = g.evs := rfl
+
+theorem expirePlanarLayers_rows (g : Game) (row : List Int) :
+    row ∈ (expirePlanarLayers g).ext lsTag ↔ row ∈ g.ext lsTag ∧ expiresOnPlaneswalk row = false := by
+  simp [expirePlanarLayers]
+
 /-- The storage seat can differ from the player who planeswalked. The
 planeswalk event names the player, even when it draws from a communal deck. -/
 def turnPlanarUp (pl slot : Nat) (g : Game) : Game :=
   let up := turnUp kPlanar slot g
   match deck g kPlanar slot with
   | [] => up
-  | id :: _ => { up with evs := g.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (id : Int)]] }
+  | id :: _ =>
+    expirePlanarLayers { up with evs := g.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (id : Int)]] }
+
+theorem turnPlanarUp_expires (pl slot : Nat) (g : Game) (id : Nat) (rest : List Nat)
+    (top : deck g kPlanar slot = id :: rest) :
+    (turnPlanarUp pl slot g).ext lsTag =
+      (g.ext lsTag).filter (fun row => !expiresOnPlaneswalk row) := by
+  simp [turnPlanarUp, turnUp, top, expirePlanarLayers, setL, lsTag, deckTag, upTag]
 
 /-- 701.31b: put the current face-up planar cards on their decks' bottoms,
 then turn up the next card from the applicable planar deck. -/
 def planeswalk (pl : Nat) (g : Game) : Game :=
   turnPlanarUp pl (planarDeckSlot g pl) (allBottom kPlanar g)
+
+theorem planeswalk_expires_layers (pl : Nat) (g : Game)
+    (top : (deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl)).isEmpty = false) :
+    (planeswalk pl g).ext lsTag = (g.ext lsTag).filter (fun row => !expiresOnPlaneswalk row) := by
+  have preserved (seats : List Nat) (state : Game) :
+      (seats.foldl (fun g owner => bottomAll kPlanar owner g) state).ext lsTag = state.ext lsTag := by
+    induction seats generalizing state with
+    | nil => rfl
+    | cons owner seats ih =>
+      simp only [List.foldl_cons, ih]
+      simp [bottomAll, setL, lsTag, deckTag, upTag]
+  cases cards : deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl) with
+  | nil => simp [cards] at top
+  | cons id rest =>
+    unfold planeswalk
+    rw [turnPlanarUp_expires _ _ _ id rest cards]
+    rw [allBottom, preserved]
+
+theorem addUntilPlaneswalk_rows (rank : Int) (target : Nat) (mode value : Int) (g : Game) :
+    ((addUntilPlaneswalk rank target mode value).run g).ext lsTag =
+      g.ext lsTag ++ [[(target : Int), rank, mode, value, (g.fresh : Int), untilPlaneswalk]] := by
+  simp [addUntilPlaneswalk, EffI.run]
 
 /-- 701.32b: set the top scheme of pl's scheme deck in motion -/
 def setMotion (pl : Nat) (g : Game) : Game := turnUp kScheme pl g
