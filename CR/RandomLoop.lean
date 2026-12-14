@@ -48,6 +48,64 @@ def side (n : Nat) : Coin.Side := if n = 1 then .heads else .tails
 /-- 705: flip a coin and go on with the side it shows -/
 def flip (k : Coin.Side → EffI) : EffI := .look coin (fun c => .seq (.book bump bump_book) (k (side c)))
 
+def coinOutcomeTag : Nat := 139
+
+private def sideCode : Coin.Side → Nat
+  | .heads => 1
+  | .tails => 0
+
+private def standingCode : Option Bool → Nat
+  | none => 0
+  | some false => 1
+  | some true => 2
+
+private def standing : Nat → Option Bool
+  | 1 => some false
+  | 2 => some true
+  | _ => none
+
+/-- The call is read from the flipper's choice. A stated side or standing
+is applied before the effect receives the outcome. -/
+def flipOutcome (kind : Coin.Kind) (player choice : Nat) (fixed : Game → Coin.Fix)
+    (g : Game) : Coin.Side × Option Bool :=
+  let input : Coin.Flip :=
+    { kind, flipper := player, call := side (g.picks (player, choice)), actual := side (coin g) }
+  let correction := fixed g
+  (Coin.side input correction, Coin.won input correction)
+
+def coinOutcomeEvent (player : Nat) (result : Coin.Side) (won : Option Bool) : Event :=
+  .ext coinOutcomeTag [(player : Int), (sideCode result : Int), (standingCode won : Int)]
+
+def recordCoinOutcome (player : Nat) (result : Coin.Side) (won : Option Bool) (g : Game) : Game :=
+  { bump g with evs := g.evs ++ [coinOutcomeEvent player result won] }
+
+def flipFor (kind : Coin.Kind) (player choice : Nat) (fixed : Game → Coin.Fix)
+    (next : Coin.Side → Option Bool → EffI) : EffI :=
+  .look (fun g => sideCode (flipOutcome kind player choice fixed g).1) fun result =>
+    .look (fun g => standingCode (flipOutcome kind player choice fixed g).2) fun won =>
+      .seq (.book (recordCoinOutcome player (side result) (standing won))
+        (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)) (next (side result) (standing won))
+
+theorem flipFor_run (kind : Coin.Kind) (player choice : Nat) (fixed : Game → Coin.Fix)
+    (next : Coin.Side → Option Bool → EffI) (g : Game) :
+    let (result, won) := flipOutcome kind player choice fixed g
+    (flipFor kind player choice fixed next).run g = (next result won).run (recordCoinOutcome player result won g) := by
+  simp only [flipFor, EffI.run]
+  cases (flipOutcome kind player choice fixed g).1 <;> cases (flipOutcome kind player choice fixed g).2 with
+  | none => rfl
+  | some b => cases b <;> rfl
+
+/-- Standing in this flip belongs only to the flipper. -/
+def standingFrom (player : Nat) : Event → Option Bool
+  | .ext tag [who, _, won] =>
+    if tag == coinOutcomeTag && who == (player : Int) then standing won.toNat else none
+  | _ => none
+
+theorem other_player_no_standing (flipper player : Nat) (result : Coin.Side) (won : Option Bool)
+    (other : player ≠ flipper) : standingFrom player (coinOutcomeEvent flipper result won) = none := by
+  have distinct : (flipper : Int) ≠ (player : Int) := fun h => other (Int.ofNat.inj h).symm
+  simp [standingFrom, coinOutcomeEvent, distinct]
+
 /-- 706.1a: the input gives every s-sided roll a face 1..s -/
 def DieOK (g : Game) : Prop := ∀ n s, 0 < s → Die.natOK s (g.dieO n s)
 
