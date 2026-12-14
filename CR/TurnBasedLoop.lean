@@ -41,7 +41,10 @@ theorem untap_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .
 
 /-- THEOREM (703.4b position, 502.2/502.3): the untap step's untapping reads the board after the phasing event -/
 theorem phUntap_order (ap : Nat) (g : Game) :
-    phUntap ap g = { phStep ap g with objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap), blkd := [] } := rfl
+    phUntap ap g = { phStep ap g with
+      objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap)
+      ext := fun tag => if tag = exertTag then expireExert (phStep ap g) ap else (phStep ap g).ext tag
+      blkd := [] } := rfl
 
 /-- THEOREM (703.4n then 703.4p, 514.1/514.2): over the maximum hand size nothing else happens yet -/
 theorem cleanup_waits (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : turnOverMax R s.g p.active = true) :
