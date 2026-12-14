@@ -3055,7 +3055,7 @@ rule	class	status	theorem	needs	note
 901.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.3a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-901.4	behaviour	open		B3	
+901.4	behaviour	partial	CovW4_K36.supplementary_command; PregameV.communal_cards_in_command; CovW4_K34.moves_keep_objs; HubR111.nontrad_stays	B3	Setup places selected planar cards in the command zone. Planar turn-up and bottoming preserve their objects, and effect moves respect command-zone fixation. Departure handling and the complete loop invariant remain open.
 901.5	behaviour	proved-guarded	PregameV.pregame_starting_plane	B3	After opening-hand actions, a configured planar deck with a plane turns up its first plane, puts skipped phenomena on the bottom, and leaves the event log and pending triggers unchanged.
 901.6	behaviour	partial	CZDeck.planarController_active; CovW4_K34.pd_chaos; CovW4_K34.enc_fires	B3	The chaos and encounter rows use the active player while live, then the next live seat. Face-up object control and team-primary handoff remain open.
 901.7	behaviour	open		B3	
@@ -3150,10 +3150,10 @@ rule	class	status	theorem	needs	note
 904.2a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.2b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.3	none	open		B3	cited only in module header AbandonScheme; R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-904.4	behaviour	open		B3	
+904.4	behaviour	partial	CovW4_K36.supplementary_command; CovW4_K34.moves_keep_objs; HubR111.nontrad_stays	B3	Setup places selected schemes in command, set-in-motion and abandon preserve their objects, and effect moves respect command-zone fixation. The complete loop invariant remains open.
 904.5	behaviour	proved	VariantLife.arch_others		
 904.6	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-904.7	behaviour	open		B3	
+904.7	behaviour	partial	CovW4_K36.supplementary_command; CovW4_K34.setMotion_uses_this_scheme	B3	Setup preserves the supplying owner and gives them control. The set-in-motion trigger uses that owner. General face-up scheme ability control still needs full loop coverage.
 904.8	behaviour	open		B3	
 904.9	behaviour	proved-guarded	CovW4_K34.scheme_main1; CovW4_K34.motion_configured; CovW4_K34.motion_fires	B3	Configured Archenemy turn actions turn up the top scheme at the beginning of the archenemy’s precombat main phase and register the set-in-motion trigger and its effect.
 904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	SWEEP: needs the scheme deck and face-up scheme slot in Game plus an SBA that sees scheme triggers on the stack/waiting (Gm.applies reads Game only)

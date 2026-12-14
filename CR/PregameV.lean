@@ -112,11 +112,15 @@ def sharedPlanarDeckLegal (g : Game) (players : Nat) (cards : List Nat) : Bool :
     decide ((objects.filter (fun o => o.p.ctype.testBit SB.CT.phenomenon)).length ≤ 2 * players) &&
     decide (objects.map (·.p.name)).Nodup
 
+private def putInCommand (o : GO) : GO :=
+  { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
+
 /-- Prepare a valid communal planar deck for the ordinary pregame procedure. -/
 def configureSharedPlanarDeck (c : Cfg) (g : Game) (slot : Nat) : Option (Cfg × Game) :=
   if slot < g.pls.length && sharedPlanarDeckLegal g g.pls.length (c.plan slot) then
+    let objs := g.objs.map fun o => if (c.plan slot).contains o.p.id then putInCommand o else o
     some ({ c with plan := fun player => if player = slot then c.plan slot else [] },
-      withSharedPlanarDeck g slot)
+      withSharedPlanarDeck { g with objs := objs } slot)
   else none
 
 theorem sharedPlanar_configured (c c' : Cfg) (g g' : Game) (slot : Nat)
@@ -134,6 +138,17 @@ theorem sharedPlanar_configured (c c' : Cfg) (g g' : Game) (slot : Nat)
     refine ⟨good.2, by simp, ?_, ?_⟩
     · intro player other; simp [other]
     · simp [withSharedPlanarDeck, sharedPlanarSlot, good.1]
+  · cases h
+
+theorem communal_cards_in_command (c c' : Cfg) (g g' : Game) (slot : Nat)
+    (h : configureSharedPlanarDeck c g slot = some (c', g'))
+    (o : GO) (ho : o ∈ g.objs) (selected : o.p.id ∈ c.plan slot) :
+    ∃ x ∈ g'.objs, x.p.id = o.p.id ∧ x.zone = .command := by
+  unfold configureSharedPlanarDeck at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨putInCommand o, List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl⟩
   · cases h
 
 /-- 103.1, 103.1b, 103.1c: the starting player -/
@@ -205,8 +220,15 @@ def conspiracyFromSideboard (c : Cfg) (o : GO) : Bool :=
   (o.zone == .outside || (o.zone == .library && c.side.contains o.p.id)) &&
     o.p.ctype.testBit SB.CT.conspiracy && c.consp.any (·.1 == o.p.id)
 
+/-- Plane, phenomenon, and scheme cards start in command when selected
+for their owner's supplementary deck. -/
+def supplementaryInCommand (c : Cfg) (o : GO) : Bool :=
+  ((o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) &&
+    (c.plan o.owner).contains o.p.id) ||
+  (o.p.ctype.testBit SB.CT.scheme && (c.schemes o.owner).contains o.p.id)
+
 def startsInCommand (c : Cfg) (o : GO) : Bool :=
-  conspiracyFromSideboard c o || c.vang.contains o.p.id
+  conspiracyFromSideboard c o || c.vang.contains o.p.id || supplementaryInCommand c o
 
 private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
 
@@ -352,7 +374,7 @@ theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl k
   unfold SpecialLater.saRes
   rw [hr, if_pos hok]
 
-/-- Put eligible conspiracies and vanguards into command. Hidden agendas
+/-- Put selected variant cards into command. Hidden agendas
 receive face-down records only when the chosen card is present. -/
 def commandSetup (c : Cfg) (g : Game) : Game :=
   let hidden := g.objs.filter (fun o =>
