@@ -1,6 +1,7 @@
 import CR.CtrKinds
 import CR.GameStatic
 import CR.GameValidP3
+import CR.UNowPT
 /-!
 # 702.87 level up as an activated ability of the loop (R18, GAPS 306 R17 leftover)
 
@@ -102,5 +103,17 @@ theorem levelBandPT_open (g : Game) (o : GO) (low : Nat) (pt : Int × Int) :
     levelBandPT low none pt g o =
       if low ≤ levelC o.p then [(o.p.id, .ptSet, fun _ => pt)] else [] := by
   simp [levelBandPT, band]
+
+/-- A level band for the canonical layer pass. Its current range is
+checked against counters on the battlefield source each time it is read. -/
+def levelBandAbility (low : Nat) (high : Option Nat) (power toughness : Int) : UNowPT.PAb :=
+  { sub := .ptSet, self := true, other := false, sel := fun _ _ => true,
+    op := .set (.k power) (.k toughness), levelBand := some (low, high) }
+
+theorem levelBandAbility_live (g : Game) (source low : Nat) (high : Option Nat)
+    (power toughness : Int) (o : GO)
+    (found : g.objs.find? (fun o => o.p.id == source && onBf o) = some o) :
+    UNowPT.levelBandOn g source (levelBandAbility low high power toughness).levelBand = band low high o.p := by
+  simp [UNowPT.levelBandOn, levelBandAbility, found]
 
 end CR.LevelUp

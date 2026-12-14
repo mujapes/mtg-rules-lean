@@ -1,6 +1,7 @@
 import CR.LayerType
 import CR.LayerOrd
 import CR.StickerTrace
+import CR.CtrKinds
 /-!
 # Layer 7 (613.4a-d) as the last stages of the ONE layer pass (core item 1, 12-11/12 night)
 
@@ -132,6 +133,7 @@ structure PAb where
   stamp : Bool := false
   fromLock : Bool := false
   requiresSolved : Bool := false
+  levelBand : Option (Nat × Option Nat) := none
 
 /-- ONE P/T row type -/
 structure PRow where
@@ -225,11 +227,17 @@ def tsOf (g : Game) (j : Nat) : Nat := ((g.objs.find? (·.p.id == j)).map (·.p.
 private def solvedSource (g : Game) (id : Nat) : Bool :=
   (g.objs.any (fun o => o.p.id == id && onBf o && o.p.des.contains .solved)) && !(g.out.any (·.1 == id))
 
+def levelBandOn (g : Game) (source : Nat) : Option (Nat × Option Nat) → Bool
+  | none => true
+  | some (low, high) =>
+    (g.objs.find? (fun o => o.p.id == source && onBf o)).any (fun o =>
+      CtrKinds.band low high o.p)
+
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
-                 (!a.requiresSolved || solvedSource g j),
+                 (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => a.op.ap ids m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
@@ -527,6 +535,13 @@ theorem solvedAbRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j
   funext i
   simp only [PRow.g, abRow, hfl, Bool.false_eq_true, ite_false, restricted, Bool.not_true,
     Bool.false_or, unsolved, Bool.and_false, Bool.false_and]
+
+/-- The source's level counter range gates its layer-7 effect. -/
+theorem levelBandRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat)
+    (a : PAb) (m : M PV) (unlocked : a.fromLock = false)
+    (outside : levelBandOn g j a.levelBand = false) : (abRow ptab ids g j nm k a).g m = m := by
+  funext i
+  simp [PRow.g, abRow, unlocked, outside]
 
 /-- THEOREM (611.3c on the pass): a static P/T ability's affected set is read on the CURRENT values (layers 1-6
 of this pass and the earlier 7x rows): an object is affected exactly when the selector holds of (source value,

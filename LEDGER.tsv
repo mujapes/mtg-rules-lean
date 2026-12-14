@@ -2609,13 +2609,13 @@ rule	class	status	theorem	needs	note
 710.4	behaviour	partial	CovW1_K13.leave_normal	B1	SWEEP: partial stays: needs a flipped status: the machine turns permanents over through Game.tfq/tback (TransformLoop), with no flip-specific record and no guard against turning a flipped permanent back; the "no memory after leaving" half is CovW1_K13.leave_normal
 710.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: flip alternative name may be chosen
 711.1	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-711.2	behaviour	open		S711-LevelerCards	cited only in module header Level | W3 open: as 107.8
-711.2a	behaviour	open	CtrKinds.band	Perm helper; needs level-band P/T on Game	Perm helper; needs level-band P/T on Game | W3 open: as 107.8
-711.2b	behaviour	proved	CtrKinds.band_open_mono		
+711.2	behaviour	partial	LevelUp.levelBandAbility_live; UNowPT.levelBandRow_off	Leveler	The canonical layer pass reads the level counter band for the listed base power and toughness. The same condition is not yet used to grant all abilities listed under a level bar.
+711.2a	behaviour	partial	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_closed	Leveler	A bounded level bar sets canonical base power and toughness from its lower threshold through its upper threshold. The abilities in the bar remain open.
+711.2b	behaviour	partial	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_open	Leveler	An upper level bar sets canonical base power and toughness starting at its threshold. The abilities in the bar remain open.
 711.3	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-711.4	behaviour	open	Game.FaceC	needs leveler level-up always-on theorem	needs leveler level-up always-on theorem | W3 open: level up is card data (an activated ability, sorcery timing); "has it at all times" holds by construction of Rules.ab; no separate statement
+711.4	behaviour	proved-guarded	LevelUp.ab_index; LevelUp.luAb_sorc; LevelUp.resolves_level	Leveler	The level-up ability is part of the card’s ordinary activated ability table at any level counter count.
 711.5	behaviour	proved	CtrKinds.band_below		
-711.6	behaviour	open		B1	W3 open: a leveler's P/T off the battlefield = its uppermost box: base P/T is card data by id (ptI base), not derived from the level bars
+711.6	behaviour	proved-guarded	UNowPT.abRow_off; UNowPT.levelBandRow_off	Leveler	Level-bar P/T effects are inactive off the battlefield. The base P/T table supplies the uppermost printed values.
 711.7	behaviour	proved-guarded	ClassGame.levelBar_resolves; ClassGame.level_ignores_counters	S711-LevelerCards	A Class level bar changes the Class designation through its own ability. Adding level counters leaves that designation unchanged.
 712.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 712.2	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
