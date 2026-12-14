@@ -1968,7 +1968,7 @@ rule	class	status	theorem	needs	note
 702.62	heading	partial	TimeTravel.to_zero		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine | 
 702.62a	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend | W2 open: suspend: SA timing (116.2f) and no permission (W2c saK) built; time counters on the exiled card and the two triggers (W3) not
 702.62b	none	open	KwStatus.suspended	BK/702.62-Suspend	term definition
-702.62c	behaviour	open		BK/702.62-Suspend	cited only in module header Suspend | W2 open: suspend's "could begin to cast" considers prohibitions: saTime kind 2 reads timing only (not landCast/legCastBad/split second)
+702.62c	behaviour	proved-guarded	CovW2_K22b.suspend_refuses_prohibited_cast; CastGate.cannot_cast_cannot_suspend	BK/702.62-Suspend	The real suspend special action checks split second, land and legendary spell restrictions, the card's permitted casting window, and active configured casting prohibitions. Only the suspend cost is paid.
 702.62d	behaviour	proved	CovW2_K22c.suspend_cast	BK/702.62-Suspend	cited only in module header CostCompose | W2: proved
 702.63	heading	open			cited only in module header Fading
 702.63a	behaviour	proved	KwVanishing.loop		

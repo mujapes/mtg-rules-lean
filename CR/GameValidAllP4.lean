@@ -563,12 +563,21 @@ the choices give it (601.3c), else from its types (tyTime), else the card data b
 def sorcW (R : Rules) (o : GO) (alt : Option Nat) (adds : List Nat) (base : Nat → Bool) : Nat → Bool :=
   fun n => !(R.flashIf n alt adds && n == o.p.name) && (if R.tyTime && n == o.p.name then tySorc R o else base n)
 
+/-- 702.62c: test casting prohibitions for Suspend without paying any
+hypothetical spell cost. The special action pays its own cost separately. -/
+def suspendCanBegin (R : Rules) (s : FC) (player : Nat) (o : GO) : Bool :=
+  let c := s.cc.c
+  !ssOn c.ps.s.g && R.castWhen o.p.name s.pos c.ps.s.g &&
+    !R.suspendProhibited c.ps.s.g player o &&
+    !R.isLand o.p.name && !o.p.ctype.testBit SB.CT.land &&
+    !legCastBad c player o.p.id
+
 /-- 116.2f/116.2h/116.2k (W2): when player pl may take the exiling special action k of hand card oa.1 now
 (besides holding priority): by its timing kind Rules.exSAk -/
 def saTime (R : Rules) (s : FC) (pl : Nat) (oa : GO × (Cost × Cost × Bool)) (k : Nat) : Bool :=
   match R.exSAk oa.1.p.name k with
   | 1 => seatAllowed s.cc.c.ps.s.g s.pos.active pl && s.cc.c.ps.s.stack.isEmpty                       -- 116.2k plot: own turn, empty stack
-  | 2 => mayCast (if R.tyTime then tySorc R oa.1 else R.sorc oa.1.p.name)       -- 116.2f suspend: whenever pl could begin to cast it
+  | 2 => suspendCanBegin R s pl oa.1 && mayCast (if R.tyTime then tySorc R oa.1 else R.sorc oa.1.p.name)       -- 116.2f suspend: whenever pl could begin to cast it
           (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (seatAllowed s.cc.c.ps.s.g s.pos.active pl) s.cc.c.ps.s.stack.isEmpty
   | 3 => seatAllowed s.cc.c.ps.s.g s.pos.active pl                                                    -- 116.2h foretell: during pl's turn
   | _ => seatAllowed s.cc.c.ps.s.g s.pos.active pl && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty))

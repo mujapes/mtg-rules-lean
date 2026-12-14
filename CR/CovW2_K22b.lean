@@ -73,15 +73,22 @@ main phase with an empty stack -/
 theorem suspend_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 2)
     (hT : R.tyTime = true) :
-    (tySorc R oa.1 = false → pl = s.cc.c.ps.holder → (payS s.cc.c pl oa.2.1).isSome = true →
+    (tySorc R oa.1 = false → suspendCanBegin R s pl oa.1 = true → pl = s.cc.c.ps.holder → (payS s.cc.c pl oa.2.1).isSome = true →
       ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (tySorc R oa.1 = true → CR.mayCast true (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (seatAllowed s.cc.c.ps.s.g s.pos.active pl) s.cc.c.ps.s.stack.isEmpty = false →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
-  refine ⟨fun hs hh hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, hT, hs, CR.mayCast]) hp hmv,
-    fun hs hm => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp only [saTime, hk, hT, hs, ite_true]; exact hm)⟩
+  refine ⟨fun hs allowed hh hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, hT, hs, allowed, CR.mayCast]) hp hmv,
+    fun hs hm => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp only [saTime, hk, hT, hs, ite_true, hm, Bool.and_false])⟩
+
+theorem suspend_refuses_prohibited_cast (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat)
+    (oa : GO × (Cost × Cost × Bool)) (hd : s.cc.c.ps.stepDone = false)
+    (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 2)
+    (prohibited : suspendCanBegin R s pl oa.1 = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s :=
+  sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, prohibited])
 
 /-! ## recorded cost choices read by linked abilities -/
 

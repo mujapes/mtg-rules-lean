@@ -43,6 +43,7 @@ def isMainStep (s : FC) : Bool := s.pos.step == .main1 || s.pos.step == .main2
 sorcery-speed spells were castable in every step or in none) -/
 def rulesAt (R : Rules) (P : CPerm) (s : FC) : Rules :=
   { R with sorc := fun n => R.sorc n && !P.flash s s.cc.c.ps.holder n, main := isMainStep s,
+           suspendProhibited := fun g pl o => R.suspendProhibited g pl o || P.cantCast s pl o.p.name,
            extraP := fun pl => R.extraP pl + P.extraL s pl,
            abil := fun o => P.trigG s o (R.abil o),
            cost := fun n => totalCost (R.cost n) (P.incr s s.cc.c.ps.holder n) (P.red s s.cc.c.ps.holder n) }
@@ -152,6 +153,11 @@ theorem cant_act_nothing (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s
   have : cgate P s (.m (.act pl src k cs)) = false := by simp [cgate, hc]
   simp [cstep, this]
 
+theorem cannot_cast_cannot_suspend (R : Rules) (P : CPerm) (s : FC) (player : Nat) (o : GO)
+    (forbidden : P.cantCast s player o.p.name = true) :
+    suspendCanBegin (rulesAt R P s) s player o = false := by
+  simp [suspendCanBegin, rulesAt, forbidden]
+
 /-- THEOREM: a permission only adds: a cast the card's own timing allows stays allowed -/
 theorem flash_only_adds (R : Rules) (P : CPerm) (s : FC) (n : Nat) (m own empty : Bool)
     (h : mayCast (R.sorc n) m own empty = true) :
@@ -231,7 +237,7 @@ theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     cstep R {} ctr cpy dest tgt legal X a s i =
       lstep { R with main := isMainStep s } ctr cpy dest tgt legal X a s i := by
   have hR : rulesAt R {} s = { R with main := isMainStep s } := by
-    cases R; simp only [rulesAt, Bool.not_false, Bool.and_true, totalCost, Nat.add_zero, Nat.sub_zero]
+    cases R; simp only [rulesAt, Bool.not_false, Bool.and_true, Bool.or_false, totalCost, Nat.add_zero, Nat.sub_zero]
   have hg : cgate {} s i = true := by
     cases i with
     | m mv _ => cases mv <;> simp [cgate]
