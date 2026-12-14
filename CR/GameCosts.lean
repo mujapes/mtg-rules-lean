@@ -40,7 +40,8 @@ def symOK (o : GO) : Bool := !o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has
 without a reveal invalidates a cost that asks for the card's qualities. -/
 def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bool :=
   (g.objs.find? (fun o => o.p.id == id && isZ .hand player o)).any fun o =>
-    quality o && match ReplGame.costEvent g (.move id .hand .graveyard {}) with
+    -- Sharing life has no bearing on replacement choices for moving a card.
+    quality o && match ReplGame.costEvent { g with tshare := false } (.move id .hand .graveyard {}) with
       | .prohibited => false
       | .replaced => true
       | .happens (.move card .hand destination _) =>
@@ -165,7 +166,7 @@ hidden zone fails before anything can pay the rest of the cost. -/
 theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → Bool)
     (destination : Zone) (entry : ReplOne.EntM)
     (hidden : publicZ destination = false)
-    (redirected : ReplGame.costEvent g (.move id .hand .graveyard {}) =
+    (redirected : ReplGame.costEvent { g with tshare := false } (.move id .hand .graveyard {}) =
       .happens (.move id .hand destination entry)) (rest : List CAct) :
     payAll g player (.discardMatching id quality :: rest) = none := by
   simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, ite_false,
