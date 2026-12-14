@@ -1562,7 +1562,7 @@ rule	class	status	theorem	needs	note
 701.41a	behaviour	proved	KwActCounters.plus_one		
 701.42	heading	open			cited only in module header Meld
 701.42a	behaviour	proved	CovW1b_K14.meld_one_permanent	BA/701.42-Meld	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b hub GO.partOf: the loop's moves put a onto the battlefield and b into the component zone; meldStep writes the combined back face on a (cvo kept) and links b
-701.42b	behaviour	partial	CovW1b_K14.meld_refused	BA/701.42-Meld	SWEEP: partial stays: needs a meld-pair table on Rules: the pair guard is a parameter of the meld effect (CovW1b_K14), not card data read by the machine
+701.42b	behaviour	proved-guarded	CovW1b_K14.meldFromExile_ineligible; CovW1b_K14.meldFromExile_same	BA/701.42-Meld	The resolving instruction checks two distinct face-up exiled meld cards against a table of front-face pairs and combined faces. Tokens, copies, mismatched names, and nonexistent objects fail before either move. The caller supplies the card table.
 701.42c	behaviour	proved	CovW1b_K14.meld_refused	BA/701.42-Meld	cited only in module header Meld | W1b: a meld that can't happen (guard false) changes nothing
 701.43	heading	restated	Exert.untap		cited only on a definition, no behaviour theorem
 701.43a	behaviour	proved-guarded	Exert.exertGame_records; Exert.exert_prevents_untap	BA/701.43-Exert	The effect records the player and battlefield identity. The permanent skips its untap during the exerting player’s next untap step.

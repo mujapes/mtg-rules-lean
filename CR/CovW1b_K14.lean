@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ReplGame
 import CR.GameTrig
 import CR.StickerComponent
 /-!
@@ -72,6 +73,60 @@ def meldE (ok : Game → Bool) (e : EffI) : EffI :=
 
 theorem meld_refused (ok : Game → Bool) (e : EffI) (g : Game) (h : ok g = false) : (meldE ok e).run g = g := by
   simp [meldE, EffI.run, h]
+
+/-- The two front-face names and the characteristics of their combined face. -/
+structure MeldPair where
+  first : Nat
+  second : Nat
+  combined : SB.Perm
+
+private def exileMeldCard (g : Game) (id : Nat) : Option GO :=
+  (objById g id).filter (fun o =>
+    o.zone == .exile && o.lay == Lay.meld && !o.token && !o.copy && !o.emblem && !downNow g id)
+
+def meldPairFace (pairs : List MeldPair) (a b : Nat) (g : Game) : Option SB.Perm := do
+  if a == b then none else do
+    let left ← exileMeldCard g a
+    let right ← exileMeldCard g b
+    let pair ← pairs.find? fun row => row.first != row.second &&
+      ((row.first == left.p.name && row.second == right.p.name) ||
+       (row.second == left.p.name && row.first == right.p.name))
+    some pair.combined
+
+private def meldArrival (a b : Nat) : EffI := .seq (.move a .battlefield) (.move b .phased)
+
+private def meldReceipts (a b : Nat) (g : Game) : List Nat :=
+  let preview := (ReplGame.replT (meldArrival a b)).run g
+  let events := preview.evs.drop g.evs.length
+  let identity := fun old target => events.findSome? fun
+    | .zone source new .exile destination =>
+      if source == old && destination == target then some new else none
+    | _ => none
+  match identity a .battlefield, identity b .phased with
+  | some permanent, some component =>
+    if (findBf preview permanent).isSome &&
+       (objById preview component).any (fun o => o.zone == .phased) then [permanent, component]
+    else []
+  | _, _ => []
+
+/-- Meld two face-up exiled cards using the supplied card data. Resolve the
+normal moves only after both destinations pass the replacement preview. -/
+def meldFromExile (pairs : List MeldPair) (a b : Nat) : EffI :=
+  .lookToken (meldPairFace pairs a b) fun
+    | none => .prims 0 []
+    | some face =>
+      ReplGame.lookL (meldReceipts a b) fun
+        | [permanent, component] => .seq (meldArrival a b) (meldStep permanent component face)
+        | _ => .prims 0 []
+
+theorem meldFromExile_ineligible (pairs : List MeldPair) (a b : Nat) (g : Game)
+    (ineligible : meldPairFace pairs a b g = none) : (meldFromExile pairs a b).run g = g := by
+  simp [meldFromExile, EffI.run, ineligible, runPrims]
+
+theorem meldFromExile_same (pairs : List MeldPair) (id : Nat) (g : Game) :
+    (meldFromExile pairs id id).run g = g := by
+  apply meldFromExile_ineligible
+  simp [meldPairFace]
 
 /-! ## merge (731.2) -/
 
