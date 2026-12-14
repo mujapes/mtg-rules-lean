@@ -75,18 +75,74 @@ spell retains the X chosen for its casting cost. -/
 def manaCostX (g : Game) (o : GO) : Nat :=
   if o.zone = .stack then (recordedCastX g o.p.id).getD 0 else 0
 
+/-- Names whose printed mana costs contribute to this object's mana
+value. The layout and component records distinguish the ordinary special
+faces, while a layer-one copy supplies the copied name. -/
+def manaCostNames (g : Game) (o : GO) : List Nat :=
+  let liveName := (l1 g o.p).name
+  let frontName := (o.nrm.getD (o.cvo.getD o.p)).name
+  if downNow g o.p.id then []
+  else if l1Hit g o.p.id then [liveName]
+  else if o.lay == Lay.meld && onBf o &&
+      (g.objs.any fun part => part.partOf == some o.p.id) then
+    frontName :: ((g.objs.filter fun part => part.partOf == some o.p.id).map fun part =>
+      (part.nrm.getD part.p).name)
+  else if o.lay == Lay.tdfc &&
+      (g.tback.any (·.1 == o.p.id) ||
+        (o.zone == .stack && o.alt.any (fun face => face.name == liveName))) then
+    if o.copy then [] else [frontName]
+  else if (o.lay == Lay.split || o.lay == Lay.fuse) && !o.alt.isEmpty &&
+      (o.zone != .stack || (o.lay == Lay.fuse && liveName == frontName)) then
+    (o.alt.take 2).map (·.name)
+  else [liveName]
+
+def manaValueWithX (R : Rules) (g : Game) (o : GO) (x : Nat) : Nat :=
+  ((manaCostNames g o).map fun name => R.mv name + R.xs name * x).sum
+
 def manaValueNow (R : Rules) (g : Game) (o : GO) : Nat :=
-  R.mv o.p.name + R.xs o.p.name * manaCostX g o
+  manaValueWithX R g o (manaCostX g o)
 
 theorem off_stack_mana_value (R : Rules) (g : Game) (o : GO) (h : o.zone ≠ .stack) :
-    manaValueNow R g o = R.mv o.p.name := by
-  simp [manaValueNow, manaCostX, h]
+    manaValueNow R g o = ((manaCostNames g o).map R.mv).sum := by
+  simp [manaValueNow, manaValueWithX, manaCostX, h]
 
 /-- 202.3e: on the stack each printed X contributes the announced value. -/
 theorem on_stack_mana_value (R : Rules) (g : Game) (o : GO) (x : Nat)
     (stack : o.zone = .stack) (recorded : recordedCastX g o.p.id = some x) :
-    manaValueNow R g o = R.mv o.p.name + R.xs o.p.name * x := by
+    manaValueNow R g o = manaValueWithX R g o x := by
   simp [manaValueNow, manaCostX, stack, recorded]
+
+theorem face_down_mana_value (R : Rules) (g : Game) (o : GO) (down : downNow g o.p.id = true) :
+    manaValueNow R g o = 0 := by
+  simp [manaValueNow, manaValueWithX, manaCostNames, down]
+
+theorem transform_back_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
+    (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.tdfc)
+    (back : g.tback.any (·.1 == o.p.id) = true) :
+    manaCostNames g o = if o.copy then [] else [(o.nrm.getD (o.cvo.getD o.p)).name] := by
+  simp [manaCostNames, faceUp, ordinary, layout, back, Lay.tdfc, Lay.meld]
+
+theorem split_mana_cost_off_stack (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
+    (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.split ∨ o.lay = Lay.fuse)
+    (outside : o.zone ≠ .stack) (halves : o.alt.isEmpty = false) :
+    manaCostNames g o = (o.alt.take 2).map (·.name) := by
+  rcases layout with l | l <;>
+    simp [manaCostNames, faceUp, ordinary, l, outside, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
+
+theorem fused_spell_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
+    (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.fuse) (stack : o.zone = .stack)
+    (combined : o.p.name = (o.nrm.getD (o.cvo.getD o.p)).name) (halves : o.alt.isEmpty = false) :
+    manaCostNames g o = (o.alt.take 2).map (·.name) := by
+  rw [manaCostNames, l1_plain g o.p ordinary]
+  simp [faceUp, ordinary, layout, stack, combined, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
+
+theorem meld_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
+    (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.meld) (field : onBf o = true)
+    (components : (g.objs.any fun part => part.partOf == some o.p.id) = true) :
+    manaCostNames g o =
+      (o.nrm.getD (o.cvo.getD o.p)).name ::
+        ((g.objs.filter fun part => part.partOf == some o.p.id).map fun part => (part.nrm.getD part.p).name) := by
+  simp [manaCostNames, faceUp, ordinary, layout, field, components]
 
 /-- Printed options count the largest mana component of each symbol.
 An X is kept separately from symbols whose value is fixed. -/
@@ -118,16 +174,24 @@ def withManaCostSymbols (R : Rules) (printed : Nat → Option (List PrintedManaS
              | some o => ((printed o.p.name).map fun symbols => (symbols.map printedManaPart).sum).getD (R.smv g id) }
 
 theorem manaValue_fromSymbols (R : Rules) (printed : Nat → Option (List PrintedManaSymbol))
-    (g : Game) (o : GO) (symbols : List PrintedManaSymbol) (available : printed o.p.name = some symbols) :
+    (g : Game) (o : GO) (symbols : List PrintedManaSymbol) (available : printed o.p.name = some symbols)
+    (costNames : manaCostNames g o = [o.p.name]) :
     manaValueNow (withManaCostSymbols R printed) g o =
       (symbols.map printedManaPart).sum + printedXs symbols * manaCostX g o := by
-  simp [manaValueNow, withManaCostSymbols, available]
+  simp [manaValueNow, manaValueWithX, withManaCostSymbols, available, costNames]
+
+theorem manaValue_noPrintedCost (R : Rules) (printed : Nat → Option (List PrintedManaSymbol))
+    (g : Game) (o : GO) (available : printed o.p.name = some [])
+    (costNames : manaCostNames g o = [o.p.name]) :
+    manaValueNow (withManaCostSymbols R printed) g o = 0 := by
+  simp [manaValue_fromSymbols R printed g o _ available costNames, printedXs]
 
 theorem manaValue_hybrid_phyrexian (R : Rules) (printed : Nat → Option (List PrintedManaSymbol))
     (g : Game) (o : GO)
-    (available : printed o.p.name = some [.fixed [.mana 2, .mana 1], .fixed [.mana 1, .life 2]]) :
+    (available : printed o.p.name = some [.fixed [.mana 2, .mana 1], .fixed [.mana 1, .life 2]])
+    (costNames : manaCostNames g o = [o.p.name]) :
     manaValueNow (withManaCostSymbols R printed) g o = 3 := by
-  simp [manaValue_fromSymbols R printed g o _ available, printedManaPart, printedXs, MVSymbols.hybrid_2B, MVSymbols.phyrexian_B]
+  simp [manaValue_fromSymbols R printed g o _ available costNames, printedManaPart, printedXs, MVSymbols.hybrid_2B, MVSymbols.phyrexian_B]
 
 /-- 202.3e: the cascading spell's mana value (card MV + X times the {X} count, X from its cast
 choices), and its controller, read when the trigger resolves -/
@@ -136,6 +200,7 @@ def cascLoop (R : Rules) (g : Game) (chs : List (Nat × (Nat × Nat × List Tgt)
   | none => .prims sid []
   | some o =>
     let x := (recordedCastX g sid).getD (((chs.lookup sid).map (·.2.1)).getD 0)
-    cascE o.p.ctrl (cascKey + 1 + sid) cascKey (R.mv o.p.name + R.xs o.p.name * x) R.isLand R.mv R.smv (g.objs.length + 1)
+    let value := if o.zone == .stack then manaValueWithX R g o x else R.mv o.p.name + R.xs o.p.name * x
+    cascE o.p.ctrl (cascKey + 1 + sid) cascKey value R.isLand R.mv R.smv (g.objs.length + 1)
 
 end CR.Dig

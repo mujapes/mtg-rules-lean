@@ -78,8 +78,9 @@ theorem casc_resolves (s : FC) (R : Rules) (x : Nat × Nat) (h : isCasc x = true
 times its {X} count (X from its cast choices), for you = its controller -/
 theorem casc_spell (R : Rules) (g : Game) (chs) (sid : Nat) (o : GO) (ho : lastObj g (g.evs.length + 1) sid = some o) :
     cascLoop R g chs sid = cascE o.p.ctrl (cascKey + 1 + sid) cascKey
-      (R.mv o.p.name + R.xs o.p.name *
-        (recordedCastX g sid).getD (((chs.lookup sid).map (·.2.1)).getD 0)) R.isLand R.mv R.smv (g.objs.length + 1) := by
+      (let x := (recordedCastX g sid).getD (((chs.lookup sid).map (·.2.1)).getD 0)
+       if o.zone == .stack then manaValueWithX R g o x else R.mv o.p.name + R.xs o.p.name * x)
+      R.isLand R.mv R.smv (g.objs.length + 1) := by
   simp [cascLoop, ho]
 
 /-- the spell itself while on the stack is what lastObj finds -/
