@@ -823,7 +823,7 @@ rule	class	status	theorem	needs	note
 401.3	none	open	Zones405.draw_counts	S401-Library	R101 (d) information rule (counting)
 401.4	behaviour	proved	Discover.bottom_same		
 401.5	behaviour	partial	Visibility.topFace_visible	S401-Library	Completed game states expose the live top card to its authorized viewers while the configured source ability remains active. Intermediate casting and activation visibility and uninterrupted-reveal identity are not yet tracked.
-401.6	behaviour	open		S401-Library	W1 open: top card revealed changes: as 401.5 (W6)
+401.6	behaviour	partial	CovW1_K25.withTopInterruption_restores; CovW1_K25.withTopInterruption_continuous	Visibility	An effect that supplies an explicit interruption and restoration renews a top card that becomes publicly revealed again. Continuous exposure, a separate public reveal, and private looks preserve its identity. Arbitrary changes between actions and during unrelated effects still need integration.
 401.7	behaviour	proved-guarded	CovW1_K25.putLibraryNth_short; CovW1_K25.arrange_depth	L401-Library	The resolved instruction counts only the destination library’s cards, preserves their order, and inserts at the bottom when the requested position is too deep. The exact identity statement assumes a hidden library.
 402.1	behaviour	proved	StartHand.drawK_counts		
 402.2	behaviour	proved	CovSweep_Loop.max_hand_cleanup		SWEEP: proved on the machine (CovSweep_Loop.max_hand_cleanup)

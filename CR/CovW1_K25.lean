@@ -14,6 +14,44 @@ cards moved to the graveyard. Quantified over every game, player, N and choice; 
 namespace CR.CovW1_K25
 open CR CR.Gm CR.GameValid
 
+/-- The top card exposed by a continuous effect. The other viewer prevents
+a permission granted only to the library owner from counting as exposure. -/
+def exposedTopId (g : Game) (owner : Nat) : Option Nat :=
+  ((Visibility.observedTop g (owner + 1) owner).filter (fun o => !downNow g o.p.id)).map (·.p.id)
+
+/-- Apply the identity rule when a known exposed card was hidden at the
+checkpoint and the same card is now exposed on top again. A single-card
+arrangement on top keeps its position while renewing the identity. -/
+def restoreTopIdentity (owner old : Nat) (hidden : Bool) : EffI :=
+  .look (fun g => if hidden && exposedTopId g owner == some old then 1 else 0) fun changed =>
+    if changed = 1 then .arrange owner (fun _ o => o.p.id == old) true (fun _ _ => 0)
+    else .prims 0 []
+
+/-- An effect with distinct before, hidden, and restored states can use the
+ordinary library arrangement path for the final identity change. -/
+def withTopInterruption (owner : Nat) (interrupt restore : EffI) : EffI :=
+  .look (fun g => ((exposedTopId g owner).map Nat.succ).getD 0) fun previous =>
+    .seq interrupt (match previous with
+      | 0 => restore
+      | old + 1 => .look (fun g => if exposedTopId g owner != some old && !g.rvl.contains (old, none) then 1 else 0) fun hidden =>
+        .seq restore (restoreTopIdentity owner old (hidden == 1)))
+
+theorem withTopInterruption_restores (g : Game) (owner old : Nat) (interrupt restore : EffI)
+    (initial : exposedTopId g owner = some old)
+    (hidden : exposedTopId (interrupt.run g) owner ≠ some old)
+    (noOtherReveal : (old, none) ∉ (interrupt.run g).rvl)
+    (again : exposedTopId (restore.run (interrupt.run g)) owner = some old) :
+    (withTopInterruption owner interrupt restore).run g =
+      (EffI.arrange owner (fun _ o => o.p.id == old) true (fun _ _ => 0)).run
+        (restore.run (interrupt.run g)) := by
+  simp [withTopInterruption, restoreTopIdentity, EffI.run, initial, hidden, noOtherReveal, again]
+
+theorem withTopInterruption_continuous (g : Game) (owner old : Nat) (interrupt restore : EffI)
+    (initial : exposedTopId g owner = some old)
+    (still : exposedTopId (interrupt.run g) owner = some old) :
+    (withTopInterruption owner interrupt restore).run g = restore.run (interrupt.run g) := by
+  simp [withTopInterruption, restoreTopIdentity, EffI.run, runPrims, initial, still]
+
 /-- pl's library, top first -/
 def lib (g : Game) (pl : Nat) : List GO := g.objs.filter (isZ .library pl)
 
