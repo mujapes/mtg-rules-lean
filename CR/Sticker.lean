@@ -4,7 +4,7 @@ import CR.PlayerCtrGame
 # W4: stickers (123) as layer effects on the machine's stores
 
 A sticker is not an object (123.1): it is a row of the sticker store (extension tag 80)
-  `[owner, sticker id, kind, object id or -1, timestamp, a, b, event cursor, layer-reader flag]`
+  `[owner, sticker id, kind, object id or -1, timestamp, a, b, event cursor, layer-reader flag, then position and printed characters for positioned names]`
 (kind 0 name, 1 ability (a = keyword bit), 2 power/toughness (a/b), 3 art). The stickers a player has access
 to (the chosen sheets, 123.2c) are rows of tag 81 `[player, sticker id, kind, a, b, ticket cost]`.
 Putting a sticker on an object (`putE`):
@@ -142,6 +142,49 @@ theorem printedUniqueVowels_le_six (g : Game) (pl s n : Nat)
   rw [← count]
   exact List.length_filter_le _ _
 
+/-- 123.6a: punctuation stays within a word. Runs of spaces and printed
+underscore blanks do not occupy a position in the name. -/
+def nameWords (name : String) : List String :=
+  (name.splitOn " ").filter (fun word => !word.isEmpty && !word.toList.all (· == '_'))
+
+theorem nameWords_mem (name word : String) :
+    word ∈ nameWords name ↔
+      word ∈ name.splitOn " " ∧ (!word.isEmpty && !word.toList.all (· == '_')) = true :=
+  List.mem_filter
+
+/-- 123.6b/c: insert after the chosen number of words, or at the end if
+changes to the base name have left fewer preceding words. -/
+def insertNameWords (position : Nat) (add name : List String) : List String :=
+  name.take position ++ add ++ name.drop position
+
+theorem insertNameWords_append (position : Nat) (add name : List String)
+    (atEnd : name.length ≤ position) :
+    insertNameWords position add name = name ++ add := by
+  simp [insertNameWords, List.take_of_length_le atEnd, List.drop_of_length_le atEnd]
+
+theorem insertNameWords_keeps (position : Nat) (add name : List String) :
+    List.Sublist name (insertNameWords position add name) := by
+  unfold insertNameWords
+  conv => lhs; rw [← List.take_append_drop position name]
+  rw [List.append_assoc]
+  exact (List.sublist_append_right add (name.drop position)).append_left (name.take position)
+
+private def nameEdit (g : Game) (i : Nat) (r : List Int) : Option (Nat × Nat × List String) := do
+  let position ← r[9]?
+  if r[2]? == some 0 && holder g r == (i : Int) then
+    let word := String.ofList ((r.drop 10).map (fun code => Char.ofNat code.toNat))
+    some ((r.getD 4 0).toNat, position.toNat, nameWords word)
+  else none
+
+/-- Read the name with its current stickers. The name dictionary supplies the
+spelling of each name ID after the copy and face-down pass. -/
+def nameNow (spelling : Nat → Option String) (g : Game) (i : Nat) : Option (List String) := do
+  let o ← g.objs.find? (·.p.id == i)
+  let base := (l1 g o.p).name
+  let name ← if base = 0 then some "" else spelling base
+  let edits := ((g.ext sTag).filterMap (nameEdit g i)).mergeSort (fun a b => a.1 ≤ b.1)
+  some (edits.foldl (fun result edit => insertNameWords edit.2.1 edit.2.2 result) (nameWords name))
+
 /-- the sticker row once placed -/
 def row (g : Game) (pl s i : Nat) : List Int :=
   [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s,
@@ -171,6 +214,61 @@ theorem put_book (pl s i : Nat) : BookOnly (put pl s i) := by
   · simp
 
 def putE (pl s i : Nat) : EffI := .book (put pl s i) (put_book pl s i)
+
+/-- The chooser is the object's current controller, or its owner where it
+has no controller. Position is relative to the name before placement. -/
+private def canChooseName (spelling : Nat → Option String) (g : Game)
+    (chooser i position : Nat) : Bool :=
+  (g.objs.find? (·.p.id == i)).any
+    (fun o => (if o.zone == .battlefield then ctlLive g o else holderOf o) == chooser) &&
+  (nameNow spelling g i).any (fun name => position ≤ name.length)
+
+def canPutName (spelling : Nat → Option String) (g : Game)
+    (pl chooser s i position : Nat) : Bool :=
+  canPut g pl s i && canChooseName spelling g chooser i position &&
+  (printedName g pl s).any (fun word => !(nameWords (String.ofList word)).isEmpty)
+
+private def placeName (pl s i position : Nat) (codes : List Int) (g : Game) : Game :=
+  let placed := place pl s i g
+  let stamped := row g pl s i ++ [(position : Int)] ++ codes
+  { placed with ext := fun tag =>
+      if tag = sTag then
+        (g.ext sTag).filter (fun r => r.take 2 != [(pl : Int), (s : Int)]) ++ [stamped]
+      else placed.ext tag }
+
+/-- An announcement uses the sticker event tag with the object ID followed by
+the character codes of its new name. -/
+def nameAnnouncement (spelling : Nat → Option String) (g : Game) (i : Nat) : List Int :=
+  (i : Int) :: (String.intercalate " " ((nameNow spelling g i).getD [])).toList.map
+    (fun c => (c.toNat : Int))
+
+def putName (spelling : Nat → Option String) (pl chooser s i position : Nat) (g : Game) : Game :=
+  if canPutName spelling g pl chooser s i position then
+    let codes := ((printedName g pl s).getD []).map (fun c => (c.toNat : Int))
+    let placed := placeName pl s i position codes g
+    Ext.emit placed sTag (nameAnnouncement spelling placed i)
+  else g
+
+def putNameE (spelling : Nat → Option String) (pl chooser s i position : Nat) : EffI :=
+  .book (putName spelling pl chooser s i position) (by
+    intro g
+    unfold putName
+    split
+    · simpa [Ext.emit, placeName] using place_book pl s i g
+    · simp)
+
+theorem putName_requires_choice (spelling : Nat → Option String)
+    (pl chooser s i position : Nat) (g : Game)
+    (illegal : canPutName spelling g pl chooser s i position = false) :
+    (putNameE spelling pl chooser s i position).run g = g := by
+  simp [putNameE, EffI.run, putName, illegal]
+
+theorem putName_announces (spelling : Nat → Option String)
+    (pl chooser s i position : Nat) (g : Game)
+    (legal : canPutName spelling g pl chooser s i position = true) :
+    let next := (putNameE spelling pl chooser s i position).run g
+    next.evs = g.evs ++ [.ext sTag (nameAnnouncement spelling { next with evs := g.evs } i)] := by
+  simp only [putNameE, EffI.run, putName, legal, ite_true, Ext.emit, placeName, place]
 
 /-- A legal placement records the timestamp used for the sticker's layer effects. -/
 theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
@@ -204,7 +302,8 @@ def canMove (g : Game) (pl s i : Nat) : Bool :=
   ownerOf g i == some pl &&
     (onObj g pl s).any (fun old => decide (0 ≤ old) && old != (i : Int)) &&
     (kindOf g pl s == 3 || (placement g pl s).any (fun r =>
-      decide (2 ≤ r.getD 8 0) || (r.getD 2 0 == 2 && decide (1 ≤ r.getD 8 0))))
+      (r[9]?).isNone && (decide (2 ≤ r.getD 8 0) ||
+        (r.getD 2 0 == 2 && decide (1 ≤ r.getD 8 0)))))
 
 /-- 123.3d: moving a sticker already on an object costs no tickets. -/
 def moveSticker (pl s i : Nat) (g : Game) : Game :=
@@ -264,6 +363,44 @@ theorem moveArt_marker (pl s i : Nat) (g : Game) (kind : kindOf g pl s = 3)
   have held : holder (moveSticker pl s i g) (row g pl s i) = (i : Int) := spec.2.1
   simp only [held]
   simp [row, kind]
+
+/-- An instruction moving a name sticker uses a new position chosen on the
+destination object and its recorded printed word. -/
+private def movingNameCodes (g : Game) (pl s i : Nat) : Option (List Int) := do
+  let placed ← placement g pl s
+  let old := holder g placed
+  let codes := placed.drop 10
+  if kindOf g pl s == 0 && placed[2]? == some 0 && !codes.isEmpty &&
+      0 ≤ old && old != (i : Int) && ownerOf g old.toNat == some pl && ownerOf g i == some pl then
+    some codes
+  else none
+
+def moveName (spelling : Nat → Option String) (pl chooser s i position : Nat) (g : Game) : Game :=
+  if canChooseName spelling g chooser i position then
+    match movingNameCodes g pl s i with
+    | none => g
+    | some codes =>
+      let placed := { placeName pl s i position codes g with pctr := g.pctr }
+      Ext.emit placed sTag (nameAnnouncement spelling placed i)
+  else g
+
+def moveNameE (spelling : Nat → Option String) (pl chooser s i position : Nat) : EffI :=
+  .book (moveName spelling pl chooser s i position) (by
+    intro g
+    unfold moveName
+    split
+    · split
+      · simp
+      · simpa [Ext.emit, placeName] using place_book pl s i g
+    · simp)
+
+theorem moveName_no_tickets (spelling : Nat → Option String)
+    (pl chooser s i position : Nat) (g : Game) :
+    ((moveNameE spelling pl chooser s i position).run g).pctr = g.pctr := by
+  unfold moveNameE EffI.run moveName
+  split
+  · split <;> rfl
+  · rfl
 
 /-- A legal placement consumes its timestamp from the shared counter. -/
 theorem put_fresh (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :

@@ -488,16 +488,16 @@ rule	class	status	theorem	needs	note
 123.3a	behaviour	proved-guarded	Sticker.access_distinct	B6	Sticker access uses distinct IDs even when the effect and ticket-cost fields agree.
 123.3b	behaviour	proved-guarded	CovW4_K37.put_not_owner	B6	The placement does nothing when the player does not own the object.
 123.3c	behaviour	proved-guarded	CovW4_K37.put_needs_tickets; CovW4_K37.put_pays	B6	Legal placement subtracts the ticket cost and insufficient tickets prevent placement.
-123.3d	behaviour	proved-guarded	Sticker.moveSticker_records; Sticker.moveSticker_no_tickets	B6	A sticker represented by a live layer-reader record can move between eligible objects without paying tickets again. Older ability stickers with cached layer effects remain guarded.
+123.3d	behaviour	proved-guarded	Sticker.moveSticker_records; Sticker.moveSticker_no_tickets; Sticker.moveName_no_tickets	B6	A sticker represented by a live layer-reader record can move between eligible objects without paying tickets again. Positioned name stickers require a new position. Older ability stickers with cached layer effects remain guarded.
 123.4	behaviour	proved-guarded	CovW4_K37.put_on; CovW4_K37.not_stickered	B6	The current sticker records determine whether the object is stickered.
-123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. The power and toughness and keyword readers follow the new holder. Name effects and merge or meld cases remain open.
+123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. The name, power and toughness, and keyword readers follow the new holder. Merge or meld cases remain open.
 123.5a	behaviour	open		B6	
 123.5b	behaviour	open		B6	
 123.5c	behaviour	open		B6	
-123.6	behaviour	open		B6	
-123.6a	behaviour	open		B6	
-123.6b	behaviour	open		B6	
-123.6c	behaviour	open		B6	
+123.6	behaviour	partial	Sticker.nameNow; Sticker.putName_announces	B6	A positioned name sticker contributes words to the live name reader. Other layer-3 name edits and consumers of numeric name IDs remain open.
+123.6a	behaviour	proved-guarded	Sticker.nameWords_mem	B6	The name sticker reader splits a supplied name on spaces, preserves punctuation and hyphens, and skips printed underscore blanks.
+123.6b	behaviour	partial	Sticker.putName_requires_choice; Sticker.putName_announces; Sticker.insertNameWords_keeps	B6	The positioned effect validates the controller and position, preserves previous words, and records the resulting name. Card effects must use the positioned interface.
+123.6c	behaviour	partial	Sticker.nameNow; Sticker.insertNameWords_append; Sticker.holder_moves_public	B6	The reader uses the layer-1 name, clamps positions and replays sticker timestamps across public-zone moves. Interleaving other layer-3 name edits remains open.
 123.6d	behaviour	proved-guarded	CR.Sticker.printedLetterCount_case	B6	Selected name sticker data supplies the printed word; count occurrences of one or more requested letters ignoring case.
 123.6e	behaviour	proved-guarded	CR.Sticker.printedUniqueVowels_le_six	B6	Selected name sticker data supplies the printed word; count distinct case-folded vowels a e i o u y.
 123.7	behaviour	partial	CovW4_K37.ability_sticker	B6	Keyword ability stickers contribute a layer-6 effect on their current holder after public-zone moves. General printed abilities remain open.
@@ -1233,7 +1233,7 @@ rule	class	status	theorem	needs	note
 612.6	behaviour	open	TextChange.fullText	fullText Txt helper; need Game-level full-text effect	fullText Txt helper; need Game-level full-text effect | W1b obstacle: as 612.1 (full text) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 612.7	behaviour	open		S612-TextChangingEffects	SWEEP: needs a card-name domain for "choose a card name" and readers of Game.txt on the loop: Game.txt is read only by TransformLoop.wordNow (off the loop's characteristics)
 612.8	behaviour	open	TextChange.setName	setName Txt helper; need Game-level name-setting effect	setName Txt helper; need Game-level name-setting effect | W1b obstacle: as 612.1 (name setting) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
-612.9	behaviour	open	TextChange.addName	addName Txt helper; need name sticker effect in Game	addName Txt helper; need name sticker effect in Game
+612.9	behaviour	partial	Sticker.nameNow; Sticker.insertNameWords_keeps	B6	Positioned name sticker effects add words to the live name reader. Numeric name readers and general layer-3 name changes remain open.
 612.10	behaviour	partial	TextChange.change_splice		SWEEP: partial stays: needs spell text on the machine (splice adds text): a spell's effect is Rules.eff by name/mode, there is no text to add or change; TextChange is a standalone model
 613.1	behaviour	proved	Layers.order_sorted		
 613.1a	behaviour	proved	CopyVal.copy_then_layers		
