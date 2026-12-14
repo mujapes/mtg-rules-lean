@@ -121,7 +121,7 @@ rule	class	status	theorem	needs	note
 106.12	behaviour	proved	CovR113.tap_for_mana		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 106.12a	behaviour	proved	CovR113.tapped_trig_same_move		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 106.12b	behaviour	proved-guarded	ManaTrigLoop.mana_tap_replacement	Configured mana replacement outcome	The tap-for-mana path applies the chosen replacement before depositing mana and before evaluating triggered mana abilities.
-106.13	behaviour	open	ManaCast.drainTo	R101 (c) PARTIAL: drainTo helper not run by any effect	R101 (c) PARTIAL: drainTo helper not run by any effect | W2 open: lose unspent mana and add it to another pool: no effect reaches CS pools (EffI runs on Game)
+106.13	behaviour	partial	GameValidStack.resolve_mana_drain	S106-Mana	Drain Power transfers the six mana types and the tracked snow count during resolution. A same-player transfer preserves the pool. Individual producer and spending-restriction metadata are not represented.
 107.1	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
 107.1a	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
 107.1b	behaviour	proved	Numbers.neg_damage_nothing		

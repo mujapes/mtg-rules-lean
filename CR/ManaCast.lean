@@ -83,18 +83,25 @@ theorem addMana_game (c : CS) (pl : Nat) (first : Bool) (s : Sym) :
 
 /-- 106.13: moving all mana of seat a's pool into seat b's keeps the total -/
 def drainTo (c : CS) (a b : Nat) : CS :=
-  let d := drain (ofMana (c.pools.getD a {})) (ofMana (c.pools.getD b {}))
-  { c with pools := (c.pools.set a (toMana d.1)).set b (toMana d.2) }
+  if a = b ∨ c.pools.length ≤ a ∨ c.pools.length ≤ b then c
+  else
+    let amounts := drain (ofMana (c.pools.getD a {})) (ofMana (c.pools.getD b {}))
+    { c with
+      pools := (c.pools.set a (toMana amounts.1)).set b (toMana amounts.2)
+      snow := fun q => if q = a then 0 else if q = b then snowIn c a + snowIn c b else c.snow q }
+
+theorem drainTo_self (c : CS) (a : Nat) : drainTo c a a = c := by
+  simp [drainTo]
 
 theorem drainTo_total (c : CS) (a b : Nat) (hab : a ≠ b) (ha : a < c.pools.length) (hb : b < c.pools.length) :
     ((drainTo c a b).pools.getD a {}).total + ((drainTo c a b).pools.getD b {}).total =
       (c.pools.getD a {}).total + (c.pools.getD b {}).total := by
   have e1 : (drainTo c a b).pools.getD a {} =
       toMana (drain (ofMana (c.pools.getD a {})) (ofMana (c.pools.getD b {}))).1 := by
-    simp [drainTo, List.getD_eq_getElem?_getD, List.getElem?_set, hab, Ne.symm hab, ha]
+    simp [drainTo, List.getD_eq_getElem?_getD, hab, Ne.symm hab, ha, Nat.not_le.mpr ha, Nat.not_le.mpr hb]
   have e2 : (drainTo c a b).pools.getD b {} =
       toMana (drain (ofMana (c.pools.getD a {})) (ofMana (c.pools.getD b {}))).2 := by
-    simp [drainTo, List.getD_eq_getElem?_getD, List.getElem?_set, hb]
+    simp [drainTo, List.getD_eq_getElem?_getD, hab, hb, Nat.not_le.mpr ha, Nat.not_le.mpr hb]
   rw [e1, e2, total_size, total_size, drain_total, ← total_size, ← total_size, to_of, to_of]
 
 /-- A resolving spell or ability emits a request to add mana. Its
@@ -116,19 +123,40 @@ def applyManaGain (pools : List Mana) : Event → List Mana
     else pools
   | _ => pools
 
-def syncManaGains (before : CS) (after : PS) : CS :=
+def manaDrainTag : Nat := 97
+
+def manaDrainEvent (source destination : Nat) : Event :=
+  .ext manaDrainTag [(source : Int), (destination : Int)]
+
+def manaDrainE (source destination : Nat) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [manaDrainEvent source destination] }) (by intro g; simp)
+
+def applyManaEvent (c : CS) : Event → CS
+  | .ext tag [source, destination] =>
+    if tag = manaDrainTag && 0 ≤ source && 0 ≤ destination then
+      drainTo c source.toNat destination.toNat else c
+  | event => { c with pools := applyManaGain c.pools event }
+
+def syncManaEffects (before : CS) (after : PS) : CS :=
   let events := after.s.g.evs.drop before.ps.s.g.evs.length
-  { before with ps := after, pools := events.foldl applyManaGain before.pools }
+  let updated := events.foldl applyManaEvent before
+  { before with ps := after, pools := updated.pools, snow := updated.snow }
 
 theorem applyManaGain_event (pools : List Mana) (seat : Nat) (mana : Mana) :
     applyManaGain pools (manaGainEvent seat mana) = pools.set seat ((pools.getD seat {}).add mana) := by
   cases mana
   simp [applyManaGain, manaGainEvent]
 
-theorem syncManaGains_only_new (before : CS) (after : PS) (seat : Nat) (mana : Mana)
+theorem syncManaEffects_gain (before : CS) (after : PS) (seat : Nat) (mana : Mana)
     (h : after.s.g.evs = before.ps.s.g.evs ++ [manaGainEvent seat mana]) :
-    (syncManaGains before after).pools =
+    (syncManaEffects before after).pools =
       before.pools.set seat ((before.pools.getD seat {}).add mana) := by
-  simp [syncManaGains, h, applyManaGain_event]
+  simp [syncManaEffects, h, applyManaEvent, manaGainEvent, applyManaGain, Mana.add]
+
+theorem syncManaEffects_drain (before : CS) (after : PS) (source destination : Nat)
+    (h : after.s.g.evs = before.ps.s.g.evs ++ [manaDrainEvent source destination]) :
+    (syncManaEffects before after).pools = (drainTo before source destination).pools ∧
+      (syncManaEffects before after).snow = (drainTo before source destination).snow := by
+  simp [syncManaEffects, h, applyManaEvent, manaDrainEvent]
 
 end CR.ManaCast

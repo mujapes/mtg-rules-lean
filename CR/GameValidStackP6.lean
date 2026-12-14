@@ -342,7 +342,7 @@ def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : TMove → CS → CS
   | .base .pass, c =>
     let paid := wardPay R c
-    ManaCast.syncManaGains paid
+    ManaCast.syncManaEffects paid
       (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) paid.ps)
   | m, c => m.apply R c
 
@@ -353,7 +353,17 @@ theorem resolve_mana_gain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (seat : 
       (wardPay R c).ps).s.g.evs = (wardPay R c).ps.s.g.evs ++ [ManaCast.manaGainEvent seat mana]) :
     ((TMove.base .pass).applyT R ctr cpy dest tgt legal c).pools =
       (wardPay R c).pools.set seat (((wardPay R c).pools.getD seat {}).add mana) :=
-  ManaCast.syncManaGains_only_new _ _ seat mana h
+  ManaCast.syncManaEffects_gain _ _ seat mana h
+
+/-- 106.13: a resolving mana transfer moves the existing pool and its
+snow-mana count together. -/
+theorem resolve_mana_drain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (source destination : Nat)
+    (h : (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
+      (wardPay R c).ps).s.g.evs = (wardPay R c).ps.s.g.evs ++ [ManaCast.manaDrainEvent source destination]) :
+    let applied := (TMove.base .pass).applyT R ctr cpy dest tgt legal c
+    let drained := ManaCast.drainTo (wardPay R c) source destination
+    applied.pools = drained.pools ∧ applied.snow = drained.snow :=
+  ManaCast.syncManaEffects_drain _ _ source destination h
 
 /-- wardPay leaves the game alone, or swaps a (non-spell) ward entry on top for its paid twin
 after a chain of payment effects (and 704.5d for paid-away tokens) -/
