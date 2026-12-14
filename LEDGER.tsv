@@ -490,9 +490,9 @@ rule	class	status	theorem	needs	note
 123.3c	behaviour	proved-guarded	CovW4_K37.put_needs_tickets; CovW4_K37.put_pays	B6	Legal placement subtracts the ticket cost and insufficient tickets prevent placement.
 123.3d	behaviour	proved-guarded	Sticker.moveSticker_records; Sticker.moveSticker_no_tickets; Sticker.moveName_no_tickets	B6	A sticker represented by a live layer-reader record can move between eligible objects without paying tickets again. Positioned name stickers require a new position. Older ability stickers with cached layer effects remain guarded.
 123.4	behaviour	proved-guarded	CovW4_K37.put_on; CovW4_K37.not_stickered	B6	The current sticker records determine whether the object is stickered.
-123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. The name, power and toughness, and keyword readers follow the new holder. Merge or meld cases remain open.
-123.5a	behaviour	open		B6	
-123.5b	behaviour	open		B6	
+123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. The name, power and toughness, and keyword readers follow the new holder. Choosing the inheriting card when a combined permanent separates remains open.
+123.5a	behaviour	proved-guarded	CovW1b_K14.meldStep_stickers; StickerComponent.adoptRow_holder	B6	When the meld step joins its live components, both cards’ stickers apply to the combined permanent with their original timestamps.
+123.5b	behaviour	proved-guarded	CovW1b_K14.mergeStep_stickers; CovW1c_K14.mutateE_stickers	B6	The merge and mutate effects transfer stickers from the incoming component to the receiving permanent.
 123.5c	behaviour	open		B6	
 123.6	behaviour	partial	Sticker.nameNow; Sticker.putName_announces	B6	A positioned name sticker contributes words to the live name reader. Other layer-3 name edits and consumers of numeric name IDs remain open.
 123.6a	behaviour	proved-guarded	Sticker.nameWords_mem	B6	The name sticker reader splits a supplied name on spaces, preserves punctuation and hyphens, and skips printed underscore blanks.
