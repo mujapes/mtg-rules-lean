@@ -399,7 +399,7 @@ rule	class	status	theorem	needs	note
 118.13a	behaviour	open		S118-Costs	W2 open: as 107.4e (choice at proposal)
 118.13b	behaviour	open		S118-Costs	W2 open: as 107.4e (costs paid during resolution)
 118.13c	behaviour	open		S118-Costs	W2 open: as 107.4e (special action costs)
-118.14	behaviour	open		S118-Costs	W2 open: "mana of any type can be spent": pay matches types exactly; no any-type spending mode in payS
+118.14	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand; FreeCast.markAnyTypeCast	Casting costs	A marked free-cast or lasting exile permission can use mana of any type to pay its final spell cost. Snow still requires mana from a snow source. Ordinary hand casts and other cost paths do not use this permission.
 119.1	behaviour	proved	StartLife.no_player_loses		
 119.1a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	S119-Life	Full Two-Headed Giant pregame initializes a configured team of two players at 30 shared life.
 119.1b	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	S119-Life	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
@@ -1191,7 +1191,7 @@ rule	class	status	theorem	needs	note
 609.3	behaviour	proved	CovW0_K01.as_much_as_possible	S609-Effects	W0b K01: on runPrims/prim
 609.4	behaviour	open		S609-Effects	W0b -> W2: missing hook: 'as though' effects need a per-effect condition override in the cast/activate gates (mayCast etc. read fixed conditions) | W2 open: "as though" effects: no as-though modifier on the machine (W6)
 609.4a	behaviour	open		S609-Effects	W0b -> W2: missing hook: 'as though' effects need a per-effect condition override in the cast/activate gates (mayCast etc. read fixed conditions) | W2 open: as 609.4
-609.4b	behaviour	open		S609-Effects	W2 open: "spend mana as though any type": as 118.14
+609.4b	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand	Effect payments	The permission is read at spell payment, after cost calculation, and spends actual quantities from the player’s pool. General effect payments and permissions confined to specified colors remain open.
 609.5	behaviour	open		S609-Effects	W0b -> W6: no machine default for ties: tie handling is the card's text (oracle); nothing to state
 609.6	heading	open		S609-Effects	W0 Part B: heading in sentence form, no machine behaviour
 609.7	behaviour	open		B8	W1 open: damage from a chosen source: chosen-source record + effect-damage replacement (W6)

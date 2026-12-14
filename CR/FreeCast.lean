@@ -29,7 +29,7 @@ zone it came from (exile for discover/cascade), the permission is used up, and e
 cost is paid -/
 theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hfr : freeFor c.ps.s.g pl i = true) (hf : findCast c.ps.s.g pl i = some o)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : spellPay c pl i o (cost o.p.name) = some p') :
     let c' := Gm.cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     c'.ps.s.g.fcast = c.ps.s.g.fcast.filter (fun f => f.2.1 != o.p.id) ∧
@@ -38,7 +38,7 @@ theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS
   simp only
   unfold Gm.cast; rw [if_neg (by simp [hfr]), hf]; simp only
   rw [if_neg (by simp [hfr]), hp]; simp only
-  exact ⟨trivial, rfl, pay_conserves _ _ _ (payS_pay hp), by simp [toStack]⟩
+  exact ⟨trivial, rfl, spellPay_conserves _ _ _ _ _ _ hp, by simp [toStack]⟩
 
 /-- THEOREM (601.3): without any permission waiting, casting is exactly casting from the hand -/
 theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.s.g.lcast = []) (he : c.ps.s.g.ext 10 = []) :
@@ -47,6 +47,14 @@ theorem cast_no_free (c : CS) (pl i : Nat) (h : c.ps.s.g.fcast = []) (hl : c.ps.
 /-- a permitted object is never on the stack or the battlefield -/
 theorem free_zone (g : Game) (pl i : Nat) (o : GO) (h : findCast g pl i = some o) :
     o.zone ≠ .stack ∧ o.zone ≠ .battlefield := ⟨(findCast_spec _ _ _ _ h).2.2.1, (findCast_spec _ _ _ _ h).2.2.2⟩
+
+/-- Add the any-type spending clause to a permission for this player and
+card. The spending clause is read only when casting with that permission. -/
+def markAnyTypeCast (player card : Nat) (lasting : Bool) : EffI :=
+  .book (fun g =>
+    let row := anyTypeCastRow g player card lasting
+    { g with ext := fun tag => if tag = anyTypeCastTag then g.ext tag ++ row.toList else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-! ## the cost (118.9) -/
 

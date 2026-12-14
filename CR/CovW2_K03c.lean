@@ -16,7 +16,7 @@ paid exactly the total cost -/
 theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findCast c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : spellPay c pl i o (cost o.p.name) = some p') :
     (Gm.cast cost sorc m c pl i).ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ (Gm.cast cost sorc m c pl i).ps.s.g.evs ∧
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
@@ -27,7 +27,7 @@ theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) 
     unfold Gm.cast; rw [if_neg (by simp [hh]), hf]; simp only
     rw [if_neg (by simp [ht]), hp]
   rw [e]
-  exact ⟨rfl, by simp [toStack], rfl, pay_conserves _ _ _ (payS_pay hp)⟩
+  exact ⟨rfl, by simp [toStack], rfl, spellPay_conserves _ _ _ _ _ _ hp⟩
 
 /-- THEOREM (701.2a): to activate an ability is to put it onto the stack and pay its costs; only the
 object's controller (for a card in a hand or graveyard: its owner holding it) activates it: an

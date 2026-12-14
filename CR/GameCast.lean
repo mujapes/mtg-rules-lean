@@ -129,6 +129,58 @@ theorem stackCard_caster (g : Game) (o : GO) (player : Nat) :
     (stackCard g o (some player)).owner = o.owner ∧
       (stackCard g o (some player)).p.ctrl = player := ⟨rfl, rfl⟩
 
+def anyTypeCastTag : Nat := 140
+
+/-- Lasting permission entries are added at the front of their list. A
+row's position from the end distinguishes a later permission for the same card. -/
+def anyTypeCastRow (g : Game) (player card : Nat) (lasting : Bool) : Option (List Int) :=
+  if lasting then
+    (g.lcast.findIdx? (fun row => row.1 == player && row.2.1 == card)).map fun index =>
+      [(player : Int), (card : Int), 1, Int.ofNat (g.lcast.length - index)]
+  else if freeFor g player card then some [(player : Int), (card : Int), 0] else none
+
+/-- Ordinary hand casts retain their payment rule. A free-cast permission,
+when available, takes precedence over a lasting permission for that card. -/
+def anyTypeCast (g : Game) (player card : Nat) (source : GO) : Bool :=
+  let free := freeFor g player card
+  source.zone != .hand && (free || source.zone == .exile) &&
+    (anyTypeCastRow g player card (!free)).any ((g.ext anyTypeCastTag).contains)
+
+/-- 118.14: convert only the mana payment, after all spell choices and
+reductions. A snow requirement still needs mana from a snow source. -/
+def anyTypeCost (k : Cost) : Cost :=
+  { k with colored := {}, phy := {}, generic := k.generic + k.colored.total + k.phy.total }
+
+def spellPay (c : CS) (player card : Nat) (source : GO) (k : Cost) : Option Mana :=
+  payS c player (if anyTypeCast c.ps.s.g player card source then anyTypeCost k else k)
+
+theorem spellPay_hand (c : CS) (player card : Nat) (o : GO) (k : Cost) (hand : o.zone = .hand) :
+    spellPay c player card o k = payS c player k := by
+  simp [spellPay, anyTypeCast, hand]
+
+theorem spellPay_findHand (c : CS) (player card : Nat) (o : GO) (k : Cost)
+    (found : findHand c.ps.s.g player card = some o) :
+    spellPay c player card o k = payS c player k := by
+  have fields := List.find?_some found
+  simp only [Bool.and_eq_true, beq_iff_eq] at fields
+  exact spellPay_hand c player card o k fields.1.2
+
+theorem spellPay_conserves (c : CS) (player card : Nat) (o : GO) (k : Cost) (pool : Mana)
+    (paid : spellPay c player card o k = some pool) :
+    pool.total + k.allMana.colored.total + (k.allMana.generic + k.allMana.snowS) =
+      (c.pools.getD player {}).total := by
+  unfold spellPay at paid
+  split at paid
+  · have kept := pay_conserves _ _ _ (payS_pay paid)
+    rw [Cost.allMana_plain _ (by rfl : (anyTypeCost k).phy = {})] at kept
+    rw [Cost.allMana_colored_total]
+    have generic : k.allMana.generic = k.generic := by
+      unfold Cost.allMana; split <;> rfl
+    change pool.total + 0 + (k.generic + k.colored.total + k.phy.total + k.snowS) = _ at kept
+    rw [generic, Cost.allMana_snow]
+    omega
+  · exact pay_conserves _ _ _ (payS_pay paid)
+
 /-- 601.2: priority and timing (117.1a, 307.1) apply unless an effect lets pl cast it now
 (608.2g: during a resolution, timing permissions are ignored) -/
 def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS) (pl i : Nat) : CS :=
@@ -137,7 +189,7 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
   | none => c
   | some o =>
     if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false then c else
-    match payS c pl (cost o.p.name) with
+    match spellPay c pl i o (cost o.p.name) with
     | none => c
     | some p' =>
       let g' := toStack c.ps.s.g o (some pl)
@@ -239,7 +291,7 @@ theorem cast_unpaid (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
   · rfl
   · rw [findCast_of_hand _ _ _ _ hf]; simp only; split
     · rfl
-    · rw [hp]
+    · rw [spellPay_findHand _ _ _ _ _ hf, hp]
 
 /-- 107.4f and 601.2h: a plain cast cannot omit Phyrexian symbols from
 payment. Even before other symbols are counted, insufficient mana rolls it back. -/
@@ -278,7 +330,7 @@ theorem cast_ok (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
   have hz : o.zone = .hand := by
     have hp := List.find?_some hf; simp only [Bool.and_eq_true, beq_iff_eq] at hp; exact hp.1.2
   unfold cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
-  rw [if_neg (by simp [ht]), hp]; simp only
+  rw [if_neg (by simp [ht]), spellPay_findHand _ _ _ _ _ hf, hp]; simp only
   refine ⟨trivial, hh, pay_conserves _ _ _ (payS_pay hp), ?_⟩
   simp [toStack, hz]
 

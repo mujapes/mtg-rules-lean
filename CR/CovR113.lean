@@ -93,7 +93,7 @@ theorem mana_zero_still_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Boo
 /-- THEOREM (118.1, 118.3): the cast action needs its cost paid: when the caster's pool can't pay
 the total cost, the cast is not taken and the state is unchanged -/
 theorem cast_unpayable (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findCast c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name) = none) :
+    (hf : findCast c.ps.s.g pl i = some o) (hp : spellPay c pl i o (cost o.p.name) = none) :
     Gm.cast cost sorc m c pl i = c := by
   unfold Gm.cast; split
   · rfl
@@ -115,7 +115,7 @@ theorem cast_zero_cost (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c
   have := cast_ok cost sorc m c pl i o _ hh hf ht hp
   refine ⟨this.1, this.2.1, ?_⟩
   unfold Gm.cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
-  rw [if_neg (by simp [ht]), hp]
+  rw [if_neg (by simp [ht]), spellPay_findHand _ _ _ _ _ hf, hp]
 
 /-- THEOREM (106.1): players spend mana to pay costs: after a cast the caster's pool is what was left
 after paying, and pool + spent = the pool before (no mana made or lost) -/
@@ -127,7 +127,7 @@ theorem cast_spends (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : 
     p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by
   refine ⟨?_, (cast_ok cost sorc m c pl i o p' hh hf ht hp).2.2.1⟩
   unfold Gm.cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
-  rw [if_neg (by simp [ht]), hp]
+  rw [if_neg (by simp [ht]), spellPay_findHand _ _ _ _ _ hf, hp]
 
 /-- THEOREM (118.3c): paying a cast's cost activates no mana ability: the cast move changes the board
 only by moving the card to the stack (no permanent is tapped for mana), paying from the pool alone -/
