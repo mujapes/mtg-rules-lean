@@ -1675,8 +1675,8 @@ rule	class	status	theorem	needs	note
 701.71a	behaviour	proved	ActLimit.prim_loy		
 701.72	heading	open			
 701.72a	behaviour	proved	Assimilate.assim_controls		
-701.72b	behaviour	open		BA/701.72-Assimilate	W0b -> W1: missing hook: assimilate puts a card onto the battlefield under your control as a Borg artifact creature (type change on entry, W1) and links it (607) | W1 open: assimilate: type change on entry (Borg artifact creature): entry type change not in entO (W6)
-701.72c	behaviour	open		BA/701.72-Assimilate	W0b -> W1: missing hook: assimilate puts a card onto the battlefield under your control as a Borg artifact creature (type change on entry, W1) and links it (607) | W1 open: assimilate linked references: Game.links writer missing (K43, W6)
+701.72b	behaviour	partial	Assimilate.assimCard_ineligible	BA/701.72-Assimilate	The effect puts an eligible card under the player’s control with an entry counter and gives the new battlefield identity the Borg artifact creature layer. The prospective entry characteristics do not yet include that type change when entry replacements are selected.
+701.72c	behaviour	proved-guarded	Assimilate.assimLinked_record,Assimilate.assimilatedWith_battlefield	BA/701.72-Assimilate	Configured linked abilities record the assimilated battlefield identity in their own pair and read live battlefield objects from that pair.
 702.1	heading	open		BK/702.1-	W0 Part B: heading in sentence form, no machine behaviour
 702.1a	behaviour	proved	CovW2_K03c.keyword_cost	BK/702.1-	cited only in module header CostCompose | W2 open: "[keyword] cost" refers to the keyword's variable cost: CostKw.cost of the parameter; statement not written | W2: proved
 702.1b	behaviour	proved	WardCost.paid_manaX		

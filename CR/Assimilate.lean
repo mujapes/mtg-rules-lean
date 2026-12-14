@@ -1,5 +1,7 @@
 import CR.TypedGame
 import CR.GameTurn
+import CR.LinkedLoop
+import CR.ReplStack
 /-!
 # GAPS 135: 701.72a assimilate as two indefinite continuous effects
 "To assimilate a permanent, gain control of it and put a +1/+1 counter on it. It becomes a Borg
@@ -27,11 +29,14 @@ abbrev ctlL (g : Game) (o : GO) : Nat := ctlLive g o
 /-- the creature subtypes (by 205.3 typeOf) -/
 def creSub (typeOf : Nat → Option Nat) (st : Nat) : Bool := typeOf st == some CT.creature
 
+private def borgType (typeOf : Nat → Option Nat) (borg target : Nat) : EffI :=
+  .typeC target false (2 ^ CT.artifact) true [borg] false none (creSub typeOf)
+
 /-- 701.72a: player pl assimilates permanent t (source src); `borg` = the Borg subtype id -/
 def assim (typeOf : Nat → Option Nat) (borg src t pl : Nat) : EffI :=
   .seq (.control t pl)
     (.seq (.prims src [.plus t 1])
-      (.typeC t false (2 ^ CT.artifact) true [borg] false none (creSub typeOf)))
+      (borgType typeOf borg t))
 
 /-- the layer-4 record assimilate adds -/
 def assimTE (typeOf : Nat → Option Nat) (borg t : Nat) : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool) :=
@@ -54,7 +59,7 @@ theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true)
     ((assim typeOf borg src t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, .game)] ∧
     ((assim typeOf borg src t pl).run g).teffs = g.teffs ++ [assimTE typeOf borg t] := by
   have h := runPrims_effs src [.plus t 1] ((EffI.control t pl).run g)
-  simp only [assim, EffI.run, hl, Bool.true_eq_false, ↓reduceIte] at h ⊢
+  simp only [assim, borgType, EffI.run, hl, Bool.true_eq_false, ↓reduceIte] at h ⊢
   exact ⟨h.1, by rw [h.2]; rfl⟩
 
 /-! ## layer 2 -/
@@ -170,5 +175,79 @@ theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl
   ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl hs,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).1,
    (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).2.1⟩
+
+/-! ## 701.72c: permanents assimilated by a linked ability -/
+
+/-- The first ability records a battlefield object under its own pair.
+The counter may be replaced, but the object was still assimilated. -/
+def assimLinked (typeOf : Nat → Option Nat) (borg source target player : Nat)
+    (pair : Linked.Pair) : EffI :=
+  .look (fun g => if (findBf g target).isSome && liveP g player then 1 else 0) fun valid =>
+    if valid = 1 then
+      .seq (assim typeOf borg source target player) (LinkedLoop.record source pair target)
+    else .prims 0 []
+
+/-- The second ability sees only current permanents with the recorded
+identities, in first-recorded order and with repeated assimilations folded together. -/
+def assimilatedWith (g : Game) (source : Nat) (pair : Linked.Pair) : List Nat :=
+  ((LinkedLoop.refsG source pair g).filter fun target => (findBf g target).isSome).eraseDups
+
+theorem assimLinked_record (typeOf borg source target player pair) (g : Game)
+    (onField : (findBf g target).isSome = true) (live : liveP g player = true) :
+    LinkedLoop.refsG source pair ((assimLinked typeOf borg source target player pair).run g) =
+      LinkedLoop.refsG source pair ((assim typeOf borg source target player).run g) ++ [target] := by
+  simp [assimLinked, EffI.run, onField, live, LinkedLoop.refers_after_record]
+
+theorem assimilatedWith_battlefield (g : Game) (source : Nat) (pair : Linked.Pair) (target : Nat)
+    (mem : target ∈ assimilatedWith g source pair) :
+    target ∈ LinkedLoop.refsG source pair g ∧ (findBf g target).isSome = true := by
+  simpa [assimilatedWith, List.mem_filter] using mem
+
+/-! ## Assimilating a card from another zone -/
+
+private def entryCounterForNext : EffI :=
+  .book (fun g => ReplStack.hookG g g.fresh { p1 := 1 })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def clearEntryCounter (row id : Nat) : EffI :=
+  let clear (g : Game) (tag : Nat) :=
+    let rows := g.ext tag
+    if tag == entTag && rows[row]? == some [(id : Int), 0, 1, 0, 0] then
+      rows.take row ++ rows.drop (row + 1)
+    else rows
+  .book (fun g => { g with ext := clear g }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def moveUnder (target player : Nat) : EffI :=
+  let move := EffI.move target .battlefield
+  .look (fun g =>
+    let enters := (objById g target).any fun o =>
+      ReplGame.moveDest g target o.zone .battlefield == some .battlefield
+    if enters then 1 else 0) fun enters =>
+      if enters = 1 then .under move player else move
+
+private def eligibleCard (g : Game) (target player : Nat) : Bool :=
+  liveP g player && (objById g target).any fun o =>
+    !o.token && o.zone != .battlefield && o.zone != .phased && o.zone != .stack &&
+      canMoveCard .battlefield o
+
+/-- 701.72b/c: set the entry counter before proposing the move. A prevented
+or redirected move creates no battlefield link. The entering card's type and
+base control are installed on its new battlefield identity. -/
+def assimCard (typeOf : Nat → Option Nat) (borg target player source : Nat)
+    (pair : Linked.Pair) : EffI :=
+  .look (fun g => if eligibleCard g target player then 1 else 0) fun eligible =>
+    if eligible = 1 then
+      .look (fun g => (g.ext entTag).length) fun row =>
+        .bind (.seq entryCounterForNext (moveUnder target player)) fun id =>
+          .seq (clearEntryCounter row id) (.look (fun g => if (findBf g id).isSome then 1 else 0) fun entered =>
+            if entered = 1 then
+              .seq (borgType typeOf borg id) (LinkedLoop.record source pair id)
+            else .prims 0 [])
+    else .prims 0 []
+
+theorem assimCard_ineligible (typeOf borg target player source pair) (g : Game)
+    (invalid : eligibleCard g target player = false) :
+    (assimCard typeOf borg target player source pair).run g = g := by
+  simp [assimCard, EffI.run, invalid, runPrims]
 
 end CR.Assimilate
