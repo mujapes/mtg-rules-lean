@@ -29,6 +29,22 @@ theorem logE_run (e : Event) (g : Game) : (logE e).run g = { g with evs := g.evs
 def rollEv (pl s k : Nat) (then_ : Nat → EffI) : EffI :=
   roll s (fun r => .seq (logE (.roll pl s r k)) (then_ r))
 
+/-- 706.7: all die kinds, including the planar die, satisfy a generic roll trigger. -/
+def rollPat (whose : GO → Nat → Bool) : GPat := fun source event =>
+  match event with
+  | .roll roller _ _ _ => whose source roller
+  | _ => false
+
+/-- 706.7: numeric comparisons can read numbered dice, including visit dice. -/
+def numericRoll (event : Event) : Option Nat :=
+  match event with
+  | .roll _ _ face kind => if kind = 2 then none else some face
+  | _ => none
+
+theorem planar_roll_pattern (whose : GO → Nat → Bool) (source : GO) (player face : Nat) :
+    rollPat whose source (.roll player 6 face 2) = whose source player ∧
+    numericRoll (.roll player 6 face 2) = none := ⟨rfl, rfl⟩
+
 /-- 701.52a: rolling to visit = a six-sided roll of kind 1 -/
 def visitRoll (pl : Nat) (then_ : Nat → EffI) : EffI := rollEv pl 6 1 then_
 

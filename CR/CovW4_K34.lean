@@ -201,6 +201,14 @@ theorem pd_effect_count (g : Game) (turn pl roller face : Nat) :
   by_cases hc : face = pdChaos <;> by_cases hp : face = pdPW <;>
     simp [planarRollCount, pdEvs, hc, hp, planarRollTag, chaosTag, pwTag, beq_iff_eq]
 
+theorem pd_effect_roll (g : Game) (turn player roller : Nat) :
+    let after := (rollPlanar roller).run g
+    after.nRand = g.nRand + 1 ∧
+    Event.roll roller 6 (g.dieO g.nRand 6) 2 ∈ after.evs ∧
+    planarRollCount after turn player = planarRollCount g turn player := by
+  exact ⟨rfl, by simp [rollPlanar, EffI.run, pdEvs],
+    pd_effect_count g turn player roller (g.dieO g.nRand 6)⟩
+
 /-- 901.9 / 901.12d: one action increases only that player's count for the current turn. -/
 theorem pd_action_count (g : Game) (pos : TurnPos) (turn pl roller : Nat) :
     planarRollCount ((specialActionAt planarDie pos).run roller g) turn pl =

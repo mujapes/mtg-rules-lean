@@ -2526,7 +2526,7 @@ rule	class	status	theorem	needs	note
 706.4	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
 706.5	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
 706.6	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
-706.7	behaviour	open	DieRoll.Roll	needs planar die (Planechase) roll triggers	needs planar die (Planechase) roll triggers
+706.7	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	needs planar die (Planechase) roll triggers	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 706.8	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
 706.8a	behaviour	proved	CovR91.store_notes		
 706.8b	behaviour	proved	CovR91.reroll_replaces		
@@ -3065,7 +3065,7 @@ rule	class	status	theorem	needs	note
 901.9a	behaviour	open		B3	
 901.9b	behaviour	open		B3	
 901.9c	behaviour	open		B3	
-901.9d	behaviour	open		B3	
+901.9d	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	B3	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 901.10	behaviour	open		B3	
 901.10a	behaviour	open		B3	
 901.10b	behaviour	open		B3	

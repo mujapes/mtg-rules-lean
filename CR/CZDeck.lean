@@ -202,6 +202,13 @@ def pdEvs (pl r : Nat) : List Event :=
   [Event.roll pl 6 r 2] ++ (if r = pdChaos then [Event.ext chaosTag [(pl : Int)]] else [])
     ++ (if r = pdPW then [Event.ext pwTag [(pl : Int)]] else [])
 
+/-- An effect can roll the planar die without taking the paid special action.
+The face selects a planar event, and the effect receives no numeric result. -/
+def rollPlanar (player : Nat) : EffI :=
+  .book (fun g =>
+    { g with evs := g.evs ++ pdEvs player (g.dieO g.nRand 6), nRand := g.nRand + 1 })
+    (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
 def planarRollTag : Nat := 98
 
 /-- Count the player's own special-action planar rolls during this turn. -/
