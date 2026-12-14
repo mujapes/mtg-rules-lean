@@ -102,6 +102,40 @@ structure Cfg where
   openingActions : Nat → List OpeningAction := fun _ => [] -- actions in each player’s chosen order
   openingRevealLegal : Nat → Game → GO → Bool := fun _ _ _ => false
 
+/-- 901.15a: communal deck construction checks the supplied game objects
+by their printed English-name IDs and printed planar card types. -/
+def sharedPlanarDeckLegal (g : Game) (players : Nat) (cards : List Nat) : Bool :=
+  let objects := cards.filterMap (objById g)
+  decide (min 40 (10 * players) ≤ objects.length) &&
+    objects.length == cards.length &&
+    objects.all (fun o => o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) &&
+    decide ((objects.filter (fun o => o.p.ctype.testBit SB.CT.phenomenon)).length ≤ 2 * players) &&
+    decide (objects.map (·.p.name)).Nodup
+
+/-- Prepare a valid communal planar deck for the ordinary pregame procedure. -/
+def configureSharedPlanarDeck (c : Cfg) (g : Game) (slot : Nat) : Option (Cfg × Game) :=
+  if slot < g.pls.length && sharedPlanarDeckLegal g g.pls.length (c.plan slot) then
+    some ({ c with plan := fun player => if player = slot then c.plan slot else [] },
+      withSharedPlanarDeck g slot)
+  else none
+
+theorem sharedPlanar_configured (c c' : Cfg) (g g' : Game) (slot : Nat)
+    (h : configureSharedPlanarDeck c g slot = some (c', g')) :
+    sharedPlanarDeckLegal g g.pls.length (c.plan slot) = true ∧
+      c'.plan slot = c.plan slot ∧
+      (∀ player, player ≠ slot → c'.plan player = []) ∧
+      sharedPlanarSlot g' = some slot := by
+  unfold configureSharedPlanarDeck at h
+  split at h
+  · rename_i good
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at good
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    refine ⟨good.2, by simp, ?_, ?_⟩
+    · intro player other; simp [other]
+    · simp [withSharedPlanarDeck, sharedPlanarSlot, good.1]
+  · cases h
+
 /-- 103.1, 103.1b, 103.1c: the starting player -/
 def startOf (c : Cfg) : Nat :=
   match c.power with
