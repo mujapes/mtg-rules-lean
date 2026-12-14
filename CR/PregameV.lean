@@ -612,7 +612,7 @@ theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
   exact keeps { g := g }
 
 /-- Phenomena passed over during setup go to the bottom in their original
-order. They do not generate planeswalk events during setup. -/
+order. Choosing the starting plane does not generate a planeswalk event. -/
 def initialPlane (pl : Nat) (g : Game) : Game :=
   let cards := deck g kPlanar pl
   let phenomenon := fun id => CZDeck.hasType g.view id SB.CT.phenomenon
@@ -620,7 +620,13 @@ def initialPlane (pl : Nat) (g : Game) : Game :=
   | [] => g
   | id :: rest =>
     let order := id :: (rest ++ cards.takeWhile phenomenon)
-    turnUp kPlanar pl { g with ext := setL deckTag kPlanar pl order g.ext }
+    let up := turnUp kPlanar pl { g with ext := setL deckTag kPlanar pl order g.ext }
+    { up with evs := g.evs }
+
+theorem initialPlane_events (pl : Nat) (g : Game) : (initialPlane pl g).evs = g.evs := by
+  unfold initialPlane
+  dsimp only
+  split <;> rfl
 
 theorem initialPlane_book (pl : Nat) : BookOnly (initialPlane pl) := by
   intro g
