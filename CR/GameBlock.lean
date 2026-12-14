@@ -19,7 +19,7 @@ structure FB where
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && seatAllowed g dp o.p.ctrl && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock && !o.p.hasType SB.CT.battle).map (·.p.id)
+  (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g dp o.p.ctrl && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 /-- 702.14c + 702.16e: may blocker b block attacker a, as far as the attacker's live (kwP6)
 landwalk and protection go: not if it walks a land quality the specified defender controls, or if it has

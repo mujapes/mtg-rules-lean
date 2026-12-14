@@ -76,6 +76,13 @@ def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xtu
 -- R12 (310.11): the battles attacked stay recorded during the combat steps only
 def atkKeep (p : TurnPos) (g : Game) : List BattleAttack :=
   if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
+/-- A detain effect expires when its controller's next turn begins,
+including when the new turn's untap step is skipped. -/
+def endDetains (g : Game) (active : Nat) : List (List Int) :=
+  (g.ext detainTag).filter fun
+    | [_, player] => player < 0 || !seatAllowed g active player.toNat
+    | _ => true
+
 /-- Write the step queues and active seat back. The new turn resets land
 plays even when its untap step is skipped (305.2, 805.4c). -/
 def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
@@ -85,6 +92,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
     apl := p.active
+    ext := fun tag => if tag == detainTag && newTurn then endDetains s.g p.active else s.g.ext tag
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands

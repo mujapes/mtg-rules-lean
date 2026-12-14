@@ -469,7 +469,7 @@ def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : Lis
   | none => c
   | some a =>
     if !mayCast (a.sorc || a.loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else   -- 606.3: loyalty abilities at sorcery speed
-    if (a.tapC && !tapOK o) || (a.untapC && !untapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) || !loyOK o a.loy || a.discC || (a.once && exhDone c.ps.s.g src k) || (a.one && cs.length != 1) || !(a.xc.all fun x => x.ok c.ps.s.g pl src cs) || !sacOOK a c.ps.s.g pl src cs then c else
+    if (a.tapC && !tapOK o) || detained c.ps.s.g src || (a.untapC && !untapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) || !loyOK o a.loy || a.discC || (a.once && exhDone c.ps.s.g src k) || (a.one && cs.length != 1) || !(a.xc.all fun x => x.ok c.ps.s.g pl src cs) || !sacOOK a c.ps.s.g pl src cs then c else
     match payS c pl (actCost c.ps.s.g src a) with   -- 702.193a (R31)
     | none => c
     | some p' =>
@@ -587,7 +587,7 @@ def activateMana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Na
     match (mab o)[k]? with
     | none => c
     | some a =>
-      if a.tapC && !tapOK o then c else
+      if (a.tapC && !tapOK o) || detained c.ps.s.g src then c else
       let g1 := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
       { ps := { c.ps with s := { c.ps.s with g := g1 } },
         pools := c.pools.set pl ((c.pools.getD pl {}).add a.out),
@@ -619,6 +619,6 @@ theorem mana_sick (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
   · rfl
   · rw [hf]; simp only [hc, if_false, ne_eq, not_true_eq_false]; rw [ha]; simp only
     have : (a.tapC && !tapOK o) = true := by simp only [SB.Perm.has] at hs hh; simp [tapOK, ht, hcr, hs, hh]
-    rw [if_pos this]
+    simp [this]
 
 end CR.Gm

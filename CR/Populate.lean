@@ -1,3 +1,4 @@
+import CR.GameValidAllP2
 /-!
 # 701.36 populate / 701.35 detain
 * populate: choose a creature token you control, create a token that's a copy of it (707);
@@ -62,4 +63,45 @@ theorem freed_next_turn (d : List (Nat × Nat)) (x p : Nat) (h : ∀ e ∈ d, e.
   · rcases List.mem_cons.mp he.1 with r | r
     · subst r; simp at he
     · have := h e r; intro hx; simp at hx; simp [this hx] at he
+/-! ## Detain on the live game -/
+
+open CR.Gm CR.GameValid CR.GameValidAll
+
+def detainGame (target player : Nat) (g : Game) : Game :=
+  if (findBf g target).isSome && !isOut g target then
+    let row := [(target : Int), (player : Int)]
+    { g with ext := fun tag =>
+        if tag == detainTag && !(g.ext tag).contains row then g.ext tag ++ [row] else g.ext tag }
+  else g
+
+private theorem detainGame_book (target player : Nat) : BookOnly (detainGame target player) := by
+  intro g
+  unfold detainGame
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+def detainEffect (target player : Nat) : EffI :=
+  .book (detainGame target player) (detainGame_book target player)
+
+theorem detainGame_active (target player : Nat) (g : Game)
+    (present : (findBf g target).isSome = true) (phasedIn : isOut g target = false) :
+    detained ((detainEffect target player).run g) target = true := by
+  let row : List Int := [(target : Int), (player : Int)]
+  have base : (detainEffect target player).run g = detainGame target player g := rfl
+  rw [base]
+  simp only [detainGame, present, phasedIn, Bool.not_false, Bool.and_self, ite_true, detained,
+    beq_self_eq_true, Bool.true_and]
+  by_cases existing : row ∈ g.ext detainTag
+  · have inRows : (g.ext detainTag).contains row = true := List.contains_iff_mem.mpr existing
+    rw [show ([(target : Int), (player : Int)] : List Int) = row from rfl, inRows]
+    simpa using List.any_eq_true.mpr ⟨row, existing, show
+      (match row with | [id, _] => id == (target : Int) | _ => false) = true from by simp [row]⟩
+  · have notInRows : (g.ext detainTag).contains row = false := by simpa using existing
+    rw [show ([(target : Int), (player : Int)] : List Int) = row from rfl, notInRows]
+    simp [List.any_append, row]
+
+theorem detain_ends_on_next_turn (steps : List TurnPos) (table : Nat) (pos : TurnPos) (fs : FS)
+    (newTurn : pos.turn ≠ fs.pos.turn) :
+    (withXqT steps table pos fs).g.ext detainTag = endDetains fs.ps.s.g pos.active := by
+  simp [withXqT, newTurn]
+
 end CR.Pop

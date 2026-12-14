@@ -1534,7 +1534,7 @@ rule	class	status	theorem	needs	note
 701.34a	behaviour	proved	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)
 701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.
 701.35	heading	open			cited only in module header Populate
-701.35a	behaviour	open	Populate.canAct	canAct list helper; need detain in attack/block/activate gates	canAct list helper; need detain in attack/block/activate gates | W3 open: detain: the attack/block declarations and activation gates do not read a detain record (Populate.lean is standalone)
+701.35a	behaviour	proved-guarded	Pop.detainGame_active; Pop.detain_ends_on_next_turn	BA/701.35-Detain	A detain record prevents attack, block, and both normal and mana ability activation while the permanent has that identity. Records end independently at the respective player’s next turn, even if untap is skipped.
 701.36	heading	open			cited only in module header PopulateLoop
 701.36a	behaviour	proved	PopulateLoop.populate_run		
 701.36b	behaviour	proved	PopulateLoop.populate_none		

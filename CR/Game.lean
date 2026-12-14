@@ -218,6 +218,16 @@ structure Game where
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
+/-- 701.35a: a detain row is keyed by the permanent's battlefield identity
+and the player whose next turn ends the restriction. -/
+def detainTag : Nat := 119
+
+def detained (g : Game) (target : Nat) : Bool :=
+  (g.ext detainTag).any fun
+    | [id, _] => id == (target : Int)
+    | _ => false
+
+
 def battleAttackerPresent (g : Game) (a : BattleAttack) : Bool :=
   g.objs.any fun o => o.p.id == a.attacker && onBf o && o.p.isCreature && !o.p.hasType SB.CT.battle &&
     o.p.ctrl == a.attackerController
