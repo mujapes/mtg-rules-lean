@@ -53,7 +53,7 @@ theorem resolve_obj (g : Game) (t : Nat) (o : GO)
 theorem resolve_join (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (moveStackObj g t .battlefield).joinAtk = g.joinAtk ++ entJA g o .battlefield g.fresh := by
-  simp [moveStackObj, hf]
+  simp [moveStackObj, hf, StickerClock.renewSelected]
 
 /-- the four fields the entry step takes from the rules, exactly -/
 theorem newP_tapped (g : Game) (o : GO) :
