@@ -77,6 +77,15 @@ def freeMull (c : Cfg) : Bool :=
 /-- cards put on the bottom after `m` mulligans (103.5, 103.5c) -/
 def bottomN (c : Cfg) (m : Nat) : Nat := if freeMull c then m - 1 else m
 
+/-- 103.5: stop after the last mulligan that would leave an empty opening
+hand. A hand that starts empty has no mulligans. -/
+def mullLimit (c : Cfg) (pl : Nat) : Nat :=
+  if handN c pl = 0 then 0 else handN c pl + (if freeMull c then 1 else 0)
+
+theorem bottomN_mullLimit (c : Cfg) (pl : Nat) :
+    bottomN c (mullLimit c pl) = handN c pl := by
+  cases hf : freeMull c <;> by_cases hz : handN c pl = 0 <;> simp [bottomN, mullLimit, hf, hz]
+
 /-- draw k cards -/
 def drawN (pl k : Nat) (g : Game) : Game := (List.range k).foldl (fun g _ => drawG pl g) g
 
@@ -86,7 +95,8 @@ def mullRedraw (c : Cfg) (pl : Nat) (order : List Nat) (g : Game) : Game :=
   drawN pl (handN c pl) (shuffle pl order (toLibAll pl (handIds pl g) g))
 
 /-- London mulligan with the variant's count: shuffle-redraw per mulligan, then bottomN cards on the bottom -/
-def mullsV (c : Cfg) (pl : Nat) (shs : List (List Nat)) (bot : List Nat) (g : Game) : Game :=
+def mullsV (c : Cfg) (pl : Nat) (requested : List (List Nat)) (bot : List Nat) (g : Game) : Game :=
+  let shs := requested.take (mullLimit c pl)
   if shs = [] then g else
   let g1 := shs.foldl (fun state order => mullRedraw c pl order state) g
   bottomNew pl g1.fresh (toLibAll pl (bot.take (bottomN c shs.length)) g1)
@@ -166,10 +176,11 @@ def mullRoundV (c : Cfg) (ml : Nat → List (List Nat) × List Nat)
     | some order => mullRedraw c pl order state) kept
 
 def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let rounds := (List.range n).foldl (fun count pl => max count (ml pl).1.length) 0
+  let limited := fun pl => ((ml pl).1.take (mullLimit c pl), (ml pl).2)
+  let rounds := (List.range n).foldl (fun count pl => max count (limited pl).1.length) 0
   (List.range (rounds + 1)).foldl (fun state round =>
     let seats := pregameSeatOrder c n state (fun pl => (c.mulliganRank round pl).getD (c.openingRank pl))
-    mullRoundV c ml seats round state) g
+    mullRoundV c limited seats round state) g
 
 /-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/
 def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=

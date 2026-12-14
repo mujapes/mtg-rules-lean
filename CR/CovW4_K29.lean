@@ -11,12 +11,15 @@ theorem restart_start (c : Cfg) (n ctl : Nat) (ex sh0 ml) (s : FC) :
     (restart c n ctl ex sh0 ml s).pos.active = ctl % n ∧ (restart c n ctl ex sh0 ml s).cc.c.ps.holder = ctl % n := by
   simp [restart, pregameV, startOf]
 
-/-- THEOREM (728.1, 728.4): the restarted game is a new game: turn 1, its first untap step, nothing on the
-stack and no triggered ability of the old game waiting -/
+/-- 728.1 and 728.4: the restarted game begins its first untap with an empty
+stack. Its only waiting triggers come from its own opening-hand actions. -/
 theorem restart_new (c : Cfg) (n ctl : Nat) (ex sh0 ml) (s : FC) :
+    let nextCfg := { c with power := some ctl, cmdrs := c.cmdrs.filter (fun i => !ex.contains i) }
     (restart c n ctl ex sh0 ml s).turnNo = 1 ∧ (restart c n ctl ex sh0 ml s).pos.turn = 1 ∧
     (restart c n ctl ex sh0 ml s).pos.step = .untap ∧
-    (restart c n ctl ex sh0 ml s).cc.c.ps.s.stack = [] ∧ (restart c n ctl ex sh0 ml s).cc.c.ps.s.pend = [] := by
+    (restart c n ctl ex sh0 ml s).cc.c.ps.s.stack = [] ∧
+    (restart c n ctl ex sh0 ml s).cc.c.ps.s.pend =
+      (pregameSetup nextCfg n sh0 ml (restartG ex s.cc.c.ps.s.g)).2 := by
   simp [restart, pregameV, clearFC]
 
 /-- THEOREM (728.2): every card of the restarted game (in any zone, phased out or nontraditional

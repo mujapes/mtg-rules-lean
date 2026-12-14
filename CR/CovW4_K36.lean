@@ -118,11 +118,10 @@ theorem life0_van (c : Cfg) (h : c.v = .vanguard) (i : Nat) : life0 c i = 20 + c
 card on the bottom (the first mulligan does not count): the library gets back nothing but the reorder -/
 theorem free_first (c : Cfg) (hf : freeMull c = true) (pl : Nat) (o : List Nat) (bot : List Nat) (g : Game) :
     mullsV c pl [o] bot g =
-      bottomNew pl (mullRedraw c pl o g).fresh
-        (mullRedraw c pl o g) := by
-  simp [mullsV, bottomN, hf, toLibAll]
+      if handN c pl = 0 then g
+      else bottomNew pl (mullRedraw c pl o g).fresh (mullRedraw c pl o g) := by
+  by_cases hz : handN c pl = 0 <;> simp [mullsV, mullLimit, bottomN, hf, toLibAll, hz]
 
-/-- THEOREM (103.5): in a two-player non-Brawl game each mulligan costs a card -/
 theorem first_team_mull_free (c : Cfg) (h : c.v = .twoHG ∨ ∃ a, c.v = .archenemy a) :
     bottomN c 1 = 0 := by
   rcases h with h | ⟨a, h⟩ <;> simp [bottomN, freeMull, h]

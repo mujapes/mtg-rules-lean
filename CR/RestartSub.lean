@@ -36,7 +36,7 @@ def newPl (p : SB.Pl) : SB.Pl := { life := 20, poison := 0, drewEmpty := false, 
 /-- 728.1/728.2: the game record of the restarted game -/
 def restartG (ex : List Nat) (g : Game) : Game :=
   { objs := restartObjs ex g.objs, pls := g.pls.map newPl, fresh := g.fresh, outside := g.outside,
-    team := g.team, tshare := g.tshare, emp := g.emp }
+    team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption }
 
 /-- the restarted game's FC before its 103 procedure: the old stack, pending triggers and combat are gone -/
 def clearFC (g : Game) (s : FC) : FC :=
