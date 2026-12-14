@@ -41,6 +41,20 @@ theorem discWb_hk (g : Game) (pl i : Nat) : HK g (discWb g pl i) := by
   · unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, KwSneak.sneakTgtTag]
   · exact List.prefix_refl _
 
+theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
+    (h : c.ps.s.g.ext KwSneak.sneakTgtTag <+: a.e pl c.ps.s.g KwSneak.sneakTgtTag) :
+    HK c.ps.s.g (specialActionApply a pos c pl).ps.s.g := by
+  have base : HK c.ps.s.g (specialActionBase a pos c pl).ps.s.g :=
+    saRun_hk (specialActionAt a pos) pl c.ps.s.g h
+  unfold specialActionApply
+  dsimp only
+  split
+  · rename_i id _
+    exact base.trans (run_hk (.fromOut pl (fun card => card.p.id == id) .hand) _ trivial)
+  · split
+    · exact base
+    · exact base.trans ((discWb_hk _ _ _).trans (run_hk _ _ trivial))
+
 private theorem discardTo_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
     HK g (discardTo R pl ids g) :=
   foldl_hk (fun g i => if overMax R g pl then (disc1 pl i (discZ g i)).run (discWb g pl i) else g)
@@ -126,7 +140,8 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
         · exact HK.refl _
       · exact HK.refl _
     · split
-      · unfold fcRound; exact ((saRun_hk _ _ _ (hS _ _ _)).trans (trigC_hk _ _ _ _ _)).trans (hcR _ _)
+      · unfold fcRound
+        exact ((specialAction_hk _ _ _ _ (hS _ _ _)).trans (trigC_hk _ _ _ _ _)).trans (hcR _ _)
       · exact HK.refl _
 
 theorem fcrun_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
