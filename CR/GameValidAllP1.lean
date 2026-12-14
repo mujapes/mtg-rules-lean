@@ -471,9 +471,32 @@ action puts a lore counter on each Saga they control with one or more chapter ab
 logging loreEvs -/
 def loreG (p : TurnPos) (g : Game) : Game :=
   if p.step = .main1 then
-    { g with objs := g.objs.map (fun o => if sagaOn g p.active o then { o with p := { o.p with lore := o.p.lore + 1 } } else o),
-             evs := g.evs ++ loreEvs p g }
+    let targets := g.objs.filter (sagaOn g p.active)
+    let keys := targets.map (fun o => [Int.ofNat o.p.id, SpecialCounterKind.lore.key])
+    { g with
+      objs := g.objs.map (fun o => if sagaOn g p.active o then
+        { o with p := { o.p with lore := o.p.lore + 1 } } else o)
+      evs := g.evs ++ loreEvs p g
+      fresh := g.fresh + (if keys.isEmpty then 0 else 1)
+      ext := fun tag => if tag = counterStampTag then
+        keys.map (fun key => key ++ [Int.ofNat g.fresh]) ++
+          (g.ext tag).filter (fun row => !keys.contains (row.take 2))
+      else g.ext tag }
   else g
+
+theorem loreG_fresh_le (p : TurnPos) (g : Game) : g.fresh ≤ (loreG p g).fresh := by
+  unfold loreG
+  split
+  · exact Nat.le_add_right _ _
+  · exact Nat.le_refl _
+
+theorem loreG_stamp (p : TurnPos) (g : Game) (o : GO) (phase : p.step = .main1)
+    (mem : o ∈ g.objs) (saga : sagaOn g p.active o = true) :
+    [Int.ofNat o.p.id, SpecialCounterKind.lore.key, Int.ofNat g.fresh] ∈
+      (loreG p g).ext counterStampTag := by
+  simp only [loreG, phase, if_true]
+  exact List.mem_append_left _ (List.mem_map_of_mem
+    (List.mem_map_of_mem (List.mem_filter.mpr ⟨mem, saga⟩)))
 
 /-- W4 (505.3, 505.5, 703.4e, 718.4, 904.9): the variant's game-level turn-based action (Rules.tba, a
 special-action record: objects changed in place, extension records, events, die rolls, face-down record)
@@ -560,7 +583,7 @@ theorem loreO_zt (p : TurnPos) (g : Game) : (loreG p g).objs.map zt = g.objs.map
 /-- W3: the lore-counter action keeps every loop invariant (objects change in place, ids/zones kept) -/
 theorem loreG_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (loreG p c.ps.s.g) c) ∧ Valid₆ (setGame (loreG p c.ps.s.g) c).ps.s :=
-  ⟨setGame_inv _ c h (loreO_idz p _) (by unfold loreG; split <;> rfl) (loreO_zt p _),
+  ⟨setGame_inv_of_fresh_le _ c h (loreO_idz p _) (loreG_fresh_le p _) (loreO_zt p _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (loreO_idz p _).symm) (fun x hx _ => hx) h6⟩
 
 theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
