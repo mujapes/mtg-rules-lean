@@ -3084,7 +3084,7 @@ rule	class	status	theorem	needs	note
 901.14b	behaviour	open		B3	
 901.15	heading	open			
 901.15a	none	proved-guarded	PregameV.sharedPlanar_configured	B3	The communal setup validates the deck minimum, phenomenon maximum, planar card types, and distinct English-name IDs.
-901.15b	behaviour	partial	PregameV.communal_initial_owner; CZDeck.communalPlanarObject_owner; CZDeck.purge_keeps_live_owner; CZDeck.communalPlanechaseStep_ok	B3	Shared-deck setup assigns cards to the starting player. The Planechase runner reassigns communal ownership before purging departed players. Ownership during events inside a turn transition still needs full coverage.
+901.15b	behaviour	partial	PregameV.communal_initial_owner; CZDeck.communalPlanarObject_owner; CZDeck.purge_keeps_live_owner; CZDeck.communalPlanechaseStep_ok	B3	Shared-deck setup assigns cards to the starting planar controller, including a configured Two-Headed Giant primary seat. The Planechase runner reassigns communal ownership before purging departed players. Ownership during events inside a turn transition still needs full coverage.
 901.15c	behaviour	proved-guarded	CovW4_K34.planarDeckFor_shared; CovW4_K34.planeswalk_spec; PregameV.initialPlane_turns_up	B3	The configured communal slot supplies the planar deck during setup and subsequent planeswalks. Planeswalk events still name the player who planeswalked.
 902.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

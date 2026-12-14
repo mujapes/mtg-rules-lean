@@ -112,6 +112,17 @@ def startOf (c : Cfg) : Nat :=
     | .archenemy a => a
     | _ => (c.matchStart.map fun result => c.startChoice result.chooser).getD c.start
 
+private def configuredPrimarySeat (c : Cfg) (g : Game) (seat : Nat) : Option Nat := do
+  let primary ← c.primarySeat (teamOf g seat)
+  if primary < g.pls.length ∧ teamOf g primary = teamOf g seat then some primary else none
+
+/-- Resolve the opening communal deck's owner from the starting team and seating. -/
+def communalStartingOwner (c : Cfg) (g : Game) : Nat :=
+  let seat := startOf c % g.pls.length
+  if c.v == .twoHG && g.team.isSome then
+    (configuredPrimarySeat c g seat).getD seat
+  else seat
+
 /-- 901.15a: communal deck construction checks the supplied game objects
 by their printed English-name IDs and printed planar card types. -/
 def sharedPlanarDeckLegal (g : Game) (players : Nat) (cards : List Nat) : Bool :=
@@ -128,7 +139,7 @@ private def putInCommand (o : GO) : GO :=
 /-- Prepare a valid communal planar deck for the ordinary pregame procedure. -/
 def configureSharedPlanarDeck (c : Cfg) (g : Game) (slot : Nat) : Option (Cfg × Game) :=
   if slot < g.pls.length && sharedPlanarDeckLegal g g.pls.length (c.plan slot) then
-    let controller := startOf c % g.pls.length
+    let controller := communalStartingOwner c g
     let objs := g.objs.map fun o =>
       if (c.plan slot).contains o.p.id then putInCommand { o with owner := controller } else o
     some ({ c with plan := fun player => if player = slot then c.plan slot else [] },
@@ -160,7 +171,7 @@ theorem communal_cards_in_command (c c' : Cfg) (g g' : Game) (slot : Nat)
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨putInCommand { o with owner := startOf c % g.pls.length },
+    exact ⟨putInCommand { o with owner := communalStartingOwner c g },
       List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl⟩
   · cases h
 
@@ -168,12 +179,12 @@ theorem communal_initial_owner (c c' : Cfg) (g g' : Game) (slot : Nat)
     (h : configureSharedPlanarDeck c g slot = some (c', g'))
     (o : GO) (ho : o ∈ g.objs) (selected : o.p.id ∈ c.plan slot) :
     ∃ x ∈ g'.objs, x.p.id = o.p.id ∧
-      x.owner = startOf c % g.pls.length ∧ x.p.ctrl = x.owner := by
+      x.owner = communalStartingOwner c g ∧ x.p.ctrl = x.owner := by
   unfold configureSharedPlanarDeck at h
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨putInCommand { o with owner := startOf c % g.pls.length },
+    exact ⟨putInCommand { o with owner := communalStartingOwner c g },
       List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl, rfl⟩
   · cases h
 
@@ -557,10 +568,8 @@ def setupTeams (c : Cfg) (g : Game) : Game :=
              ext := fun tag => if tag = archTag then [[(a : Int)]] else g.ext tag }
   | .twoHG =>
     let rows := (List.range g.pls.length).filterMap fun seat => do
-      let primary ← c.primarySeat (teamOf g seat)
-      if primary < g.pls.length ∧ teamOf g primary = teamOf g seat then
-        some [(seat : Int), (primary : Int)]
-      else none
+      let primary ← configuredPrimarySeat c g seat
+      some [(seat : Int), (primary : Int)]
     { g with sharedTurnOption := g.sharedTurnOption || g.team.isSome
              ext := fun tag => if tag = planarPrimaryTag && g.team.isSome then rows else g.ext tag }
   | _ => g
