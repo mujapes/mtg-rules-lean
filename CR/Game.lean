@@ -121,6 +121,7 @@ structure KT where
   flag : Nat
   zone : Zone := .battlefield
   pat : GV → GO → Nat → Event → Option Nat
+  perPlayerBegin : Bool := false  -- 805.4d: the trigger refers to an individual player taking the step
 
 /-- 613.1d layer 4 value: card-type bits, creature bit, subtypes -/
 structure TyV where

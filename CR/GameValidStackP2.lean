@@ -263,7 +263,9 @@ theorem tab_not_spell (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w 
     · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
       split at hw
       · split at hw
-        · obtain ⟨v, _, hv⟩ := List.mem_filterMap.mp hw
+        · unfold ktChunk at hw
+          obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp hw
+          obtain ⟨_, _, hv⟩ := List.mem_filterMap.mp hv
           obtain ⟨x, _, rfl⟩ := Option.map_eq_some_iff.mp hv
           simp [isSpell, kwKey, ktBase]
         · cases hw

@@ -50,20 +50,54 @@ def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
 permanent or a spell, the owner of a card in any other zone -/
 def trigCtl (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then o.p.ctrl else o.owner
 
+/-- 805.4d: a row whose text refers to the individual taking a shared step
+tests the representative's event and the events for each other live teammate. -/
+def ktEvents (g : Game) (t : KT) (e : Event) : List Event :=
+  match e with
+  | .begin step active =>
+    if t.perPlayerBegin && shared g then
+      e :: ((mates g active).filter fun pl => pl != active && seatAllowed g active pl).map (.begin step)
+    else [e]
+  | _ => [e]
+
+theorem ktEvents_self (g : Game) (t : KT) (e : Event) : e ∈ ktEvents g t e := by
+  cases e <;> simp [ktEvents]
+  split <;> simp
+
+theorem ktEvents_single (g : Game) (t : KT) (e : Event) (h : t.perPlayerBegin = false) :
+    ktEvents g t e = [e] := by
+  cases e <;> simp [ktEvents, h]
+
+theorem ktEvents_live_teammate (g : Game) (t : KT) (step active pl : Nat)
+    (hs : shared g = true) (ht : t.perPlayerBegin = true)
+    (hm : pl ∈ mates g active) (hl : (g.pls[pl]?).any (fun player => !player.lost) = true) :
+    Event.begin step pl ∈ ktEvents g t (.begin step active) := by
+  by_cases he : pl = active
+  · subst pl
+    exact ktEvents_self g t _
+  · have hteam : teamOf g pl = teamOf g active := by
+      exact beq_iff_eq.mp (List.mem_filter.mp hm).2
+    have ha := seatAllowed_teammate g active pl hs hteam.symm hl
+    simp [ktEvents, hs, ht, hm, he, ha]
+
+def ktChunk (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) : List (Waiting (Nat × Nat)) :=
+  let events := ktEvents g t e
+  let view := g.view
+  let ctrl := trigCtl o
+  ((kwP6 g o).filter (fun v => v.1 == t.flag)).flatMap fun v =>
+    events.filterMap fun ev => (t.pat view o v.2 ev).map fun x => ⟨ctrl, (o.p.id, kwKey j v.2 ctrl x)⟩
+
 /-- W3 (702.1, 603.2, "each instance triggers separately"): the triggered keywords on one event. For
 every object face up (708.2a) and every row j of the keyword table g.kwT whose zone the object is
 in, each instance (flag, parameter) of that keyword in the object's live list (kwP6, layer 6:
-printed, copied, granted or lost) whose condition matches the event triggers once, under trigCtl o,
+printed, copied, granted or lost) produces a trigger for each matching event from ktEvents, under trigCtl o,
 with stack key (o's id, kwKey j parameter controller subject) -/
 def ktFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   g.objs.flatMap fun o =>
     if downNow g o.p.id then [] else
     (List.range g.kwT.length).flatMap fun j =>
       match g.kwT[j]? with
-      | some t => if o.zone == t.zone then
-          ((kwP6 g o).filter (fun v => v.1 == t.flag)).filterMap fun v =>
-            (t.pat g.view o v.2 e).map fun x => ⟨trigCtl o, (o.p.id, kwKey j v.2 (trigCtl o) x)⟩
-        else []
+      | some t => if o.zone == t.zone then ktChunk g e o j t else []
       | none => []
 
 /-- W3 (726.2, 727.2, 729.1, 603.2): game-inherent triggered abilities (no source): row j of g.gT

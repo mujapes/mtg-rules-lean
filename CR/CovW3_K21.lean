@@ -688,9 +688,10 @@ def vanishingT : KT := { flag := fVanishing, pat := fun v o _ e => if o.p.ctrs.c
 /-- THEOREM (702.40b, 702.69b, 702.60b, 702.43b, 702.58b, 702.63c, 702.112c, 702.24b-style): for a
 row whose condition matched the event, an object gives exactly as many triggers as it has instances
 of the keyword: each instance triggers (and resolves) separately -/
-theorem each_separately (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) (x : Nat) (hall : ∀ p, t.pat g.view o p e = some x) :
+theorem each_separately (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) (x : Nat)
+    (hs : ktEvents g t e = [e]) (hall : ∀ p, t.pat g.view o p e = some x) :
     (chunk g e o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length :=
-  kt_each g e o j t (fun p => by rw [hall p]; rfl)
+  kt_each g e o j t hs (fun p => by rw [hall p]; rfl)
 
 theorem castSelf_iff (o : GO) (e : Event) (x : Nat) : castSelfP o e = some x ↔ (∃ nm c, e = .cast o.p.id nm c) ∧ x = o.p.id := by
   unfold castSelfP; split
@@ -708,7 +709,7 @@ theorem castSelf_fires (t : KT) (ht0 : t.zone = .stack) (hpat : ∀ v o p e, t.p
     (hd : downNow g o.p.id = false) (nm c : Nat) :
     (chunk g (.cast o.p.id nm c) o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length ∧
     List.Sublist (chunk g (.cast o.p.id nm c) o j t) (ktFires g (.cast o.p.id nm c)) ∧ trigCtl o = o.p.ctrl := by
-  refine ⟨each_separately g _ o j t o.p.id (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
+  refine ⟨each_separately g _ o j t o.p.id rfl (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
     kt_chunk_sub g _ o ho hd j t ht (hz.trans ht0.symm), by simp [trigCtl, hz]⟩
 
 end CR.CovW3_K21
