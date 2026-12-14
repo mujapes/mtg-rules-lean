@@ -508,8 +508,8 @@ private def doOpeningActions (c : Cfg) (first pl : Nat) (state : OpeningState) :
   (openingActionsFor c pl).foldl (doOpeningAction c first pl) state
 
 /-- Run the selected opening-hand actions in pregame order. The revealed
-cards remain public in this opening state. The first turn retains their reveal
-history and any waiting triggers. -/
+cards remain public in this opening state. Reveal events and waiting
+triggers carry over to the first turn. -/
 def setupOpening (c : Cfg) (n : Nat) (g : Game) : OpeningState :=
   (openingSeatOrder c n g).foldl (fun state pl => doOpeningActions c (startOf c % n) pl state) { g := g }
 
@@ -560,6 +560,16 @@ theorem opening_place_enters (c : Cfg) (first pl : Nat) (state : OpeningState)
 theorem opening_reveal_once (c : Cfg) (first pl : Nat) (state : OpeningState) (id : Nat)
     (h : id ∈ state.revealed) : doOpeningAction c first pl state (.reveal id) = state := by
   simp [doOpeningAction, h]
+
+theorem opening_reveal_public (c : Cfg) (first pl : Nat) (state : OpeningState)
+    (o : GO) (ho : o ∈ state.g.objs) (hh : isZ .hand pl o = true)
+    (hl : c.openingRevealLegal first state.g o = true) (hn : o.p.id ∉ state.revealed) :
+    let after := doOpeningAction c first pl state (.reveal o.p.id)
+    after.g.objs = state.g.objs ∧ (o.p.id, none) ∈ after.g.rvl ∧ o.p.id ∈ after.revealed := by
+  have legal : state.g.objs.any (fun x =>
+      x.p.id == o.p.id && isZ .hand pl x && c.openingRevealLegal first state.g x) = true :=
+    List.any_eq_true.mpr ⟨o, ho, by simp [hh, hl]⟩
+  simp [doOpeningAction, hn, legal, (RevealLoop.revealOne_book state.g o.p.id).1]
 
 private theorem doOpeningActions_fields (c : Cfg) (first pl : Nat) (state : OpeningState) :
     (doOpeningActions c first pl state).g.pls = state.g.pls ∧
@@ -636,11 +646,16 @@ def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
   let opening := setupOpening c n { init with apl := startOf c % n }
   let game := if (List.range n).any (fun p => c.plan p ≠ []) then
     initialPlane (startOf c % n) opening.g else opening.g
-  (game, opening.pending)
+  ({ game with rvl := init.rvl }, opening.pending)
 
 /-- The whole procedure on the game record. -/
 def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
   (pregameSetup c n sh0 ml g).1
+
+/-- Opening-hand visibility ends when turn one starts. Earlier visibility
+records, such as the companion announcement, are carried over. -/
+theorem pregame_opening_visibility_ends (c : Cfg) (n sh0 ml) (g : Game) :
+    (pregameVG c n sh0 ml g).rvl = (pregameHands c n sh0 ml g).rvl := rfl
 
 /-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/
 def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
