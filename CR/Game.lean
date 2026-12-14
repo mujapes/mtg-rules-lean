@@ -2715,6 +2715,12 @@ def regenerationForbidden (g : Game) (target : Nat) : Bool :=
     | [id, endAt] => id == (target : Int) && lsLive g endAt
     | _ => false
 
+/-- Identities that actually regenerated, in execution order. -/
+def regeneratedTag : Nat := 124
+
+def regeneratedSince (before after : Game) (target : Nat) : Bool :=
+  ((after.ext regeneratedTag).drop (before.ext regeneratedTag).length).contains [(target : Int)]
+
 /-- W1 (701.19a): x has a regeneration shield made this turn (Game.cleanups = c) -/
 def regAlive (c : Nat) (x : GO) : Bool := x.rgn.contains c
 
@@ -3308,9 +3314,20 @@ def stampSbaStickerRow (g : Game) (moves : List Event) (start : Nat)
   | none => row
   | some rank => row.take 4 ++ [Int.ofNat (start + rank)] ++ row.drop 5
 
+def sbaRegenerated (g : Game) : List (List Int) :=
+  let view := bfView g
+  g.objs.filterMap fun o =>
+    let result := view.dout o.p.id
+    if onBf o && dies view o.p && dmgOnly view o && (result == 1 || result == 2) then
+      some [(o.p.id : Int)]
+    else none
+
 def sbaExt (g : Game) (moves : List Event) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
-  fun tag => if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order) else ext tag
+  fun tag =>
+    if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order)
+    else if tag = regeneratedTag then ext tag ++ sbaRegenerated g
+    else ext tag
 
 /-- The resolver records the order chosen by a player using the arriving object's old ID. -/
 def sbaTimestampKey (old : Nat) : Nat := 2 ^ 50 + old

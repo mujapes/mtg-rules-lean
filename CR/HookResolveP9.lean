@@ -126,7 +126,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
       y.zone = .battlefield ∧ y.p.id = G.fresh ∧ y.p.tapped = true) ∧
     (G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk ∧
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
-      G.fresh ∈ M.atk) := by
+      regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ M.atk) := by
   intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he hsafe hdn hl hA
   obtain ⟨hH, hJ, hk1⟩ := post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest
   obtain ⟨k, n, hT, hjt⟩ := post_snk _ G hk1 dfd o.p.id a' pre hpre he
@@ -136,7 +136,7 @@ theorem run_sneak (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 :
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
     hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
-  refine ⟨?_, by rw [he'.2]; exact hj, fun h1 h2 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2⟩
+  refine ⟨?_, by rw [he'.2]; exact hj, fun h1 h2 h3 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2 h3⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
   have hk1' : (keyOf y).1 = G.fresh := by simp only [keyOf]; exact hid
   obtain ⟨y', hy', e⟩ := lstep_pass_key R ctr cpy dest tgt legal X a s i hg hpr hw hi hd hb (keyOf y) hkz

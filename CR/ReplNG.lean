@@ -28,7 +28,7 @@ theorem rep_NG (P) (e : EffI) (h : NG P e) : ∀ n, NG P (rep e n) :=
 theorem dkG_NG (P) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z, NG P (mk i z))
     (ht : ∀ n, NG P (tok n)) : ∀ e, NG P (dkG mk tok e) :=
   dkG_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial)
-    (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun _ _ hx => .inl hx)
+    (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun i k g x hx => .inl (by simpa [actBook_fcast] using hx))
     (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun _ _ hx => .inl hx) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 /-! ## NG -/
 

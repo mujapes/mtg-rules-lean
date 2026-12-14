@@ -21,37 +21,55 @@ theorem prune_keep (s : CC) (a : Nat) (h : a ∈ s.atk) (hb : onBfId s.c.ps.s.g 
 theorem absorb_keep (s : CC) (a : Nat) (h : a ∈ s.atk) : a ∈ (absorb s).atk := by
   simp only [absorb, absorbB, absorbA, List.mem_append]; exact Or.inl h
 
-/-- 117.5: the check move keeps an attacker still on the battlefield -/
+abbrev RoundNoRegeneration (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (X : RCtx) (ap : Nat) (pre cc : CC) (a : Nat) : Prop :=
+  regeneratedSince (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s.g
+    (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.g a = false
+
+abbrev AgainNoRegeneration (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (X : RCtx) (ap : Nat) (cc : CC) (a : Nat) : Prop :=
+  RoundNoRegeneration R ctr cpy dest tgt legal X ap cc (annW tgt legal (tchPrune R.trinst cc)) a
+
+/-- 117.5: checking keeps an attacker that is still on the battlefield and
+did not regenerate during the check. -/
 theorem check_keep (R ctr cpy dest tgt legal X n ap) (s : CC) (a : Nat) (h : a ∈ s.atk)
-    (hb : onBfId ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X s).c.ps.s.g a = true) :
+    (hb : onBfId ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X s).c.ps.s.g a = true)
+    (hr : regeneratedSince s.c.ps.s.g ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X s).c.ps.s.g a = false) :
     a ∈ ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X s).atk := by
   unfold CMove.apply at hb ⊢
-  exact prune_keep _ a (absorb_keep _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h)) hb
+  refine prune_keep (pruneRegenerated s _) a ?_ hb
+  apply (pruneRegenerated_attacker _ _ _).mpr
+  exact ⟨absorb_keep _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h), hr⟩
 
 theorem fcRound_keep (R ctr cpy dest tgt legal X ap) (pre cc : CC) (a : Nat) (h : a ∈ cc.atk)
-    (hb : onBfId (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.g a = true) :
+    (hb : onBfId (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.g a = true)
+    (hr : RoundNoRegeneration R ctr cpy dest tgt legal X ap pre cc a) :
     a ∈ (fcRound R ctr cpy dest tgt legal X ap pre cc).atk :=
-  check_keep _ _ _ _ _ _ _ _ _ _ a (by simpa [trigC] using h) hb
+  check_keep _ _ _ _ _ _ _ _ _ _ a (by simpa [trigC] using h) hb hr
 
-/-- 603.3d: one announce round keeps it -/
 theorem fcAgain_keep (R ctr cpy dest tgt legal X ap) (cc : CC) (a : Nat) (h : a ∈ cc.atk)
-    (hb : onBfId (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g a = true) :
+    (hb : onBfId (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g a = true)
+    (hr : AgainNoRegeneration R ctr cpy dest tgt legal X ap cc a) :
     a ∈ (fcAgain R ctr cpy dest tgt legal X ap cc).atk :=
-  fcRound_keep _ _ _ _ _ _ _ _ _ _ a (by simpa [annW, withEvs, tchPrune] using h) hb
+  fcRound_keep _ _ _ _ _ _ _ _ _ _ a (by simpa [annW, withEvs, tchPrune] using h) hb hr
 
 -- SUSPECT (R76, ∀-state hr, unsat not proved): superseded by HookResolveP13.annLoop_atkR
 theorem annLoop_keep (R ctr cpy dest tgt legal X ap) (a : Nat)
-    (hr : ∀ cc : CC, a ∈ cc.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g a = true) :
+    (hr : ∀ cc : CC, a ∈ cc.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap cc).c.ps.s.g a = true ∧
+      AgainNoRegeneration R ctr cpy dest tgt legal X ap cc a) :
     ∀ (k : Nat) (cc : CC), a ∈ cc.atk → a ∈ (annLoop R ctr cpy dest tgt legal X ap k cc).atk
   | 0, _, h => h
   | k + 1, cc, h => by
     unfold annLoop; split
     · exact h
-    · exact annLoop_keep R ctr cpy dest tgt legal X ap a hr k _ (fcAgain_keep _ _ _ _ _ _ _ _ cc a h (hr cc h))
+    · exact annLoop_keep R ctr cpy dest tgt legal X ap a hr k _ (fcAgain_keep _ _ _ _ _ _ _ _ cc a h (hr cc h).1 (hr cc h).2)
 
 -- SUSPECT (R76, ∀-state hr, unsat not proved): superseded by HookResolveP13.annFC_atkR
 theorem annFC_keep (R ctr cpy dest tgt legal X) (s : FC) (a : Nat) (h : a ∈ s.cc.atk)
-    (hr : ∀ cc : CC, a ∈ cc.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active cc).c.ps.s.g a = true) :
+    (hr : ∀ cc : CC, a ∈ cc.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active cc).c.ps.s.g a = true ∧
+      AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active cc a) :
     a ∈ (annFC R ctr cpy dest tgt legal X s).cc.atk := by
   unfold annFC; split
   · exact h
@@ -69,15 +87,17 @@ theorem purgeFC_keep (R : Rules) (s : FC) (a : Nat) (h : a ∈ s.cc.atk)
 -- SUSPECT (R76, ∀-state hb1/hb2, unsat not proved): superseded by HookResolveP13.fcAct_atkR
 theorem fcAct_keep (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (a : Nat)
     (h : a ∈ (capply R ctr cpy dest tgt legal X m cc).atk)
-    (hb1 : ∀ c : CC, a ∈ c.atk → onBfId (fcRound R ctr cpy dest tgt legal X ap cc c).c.ps.s.g a = true)
-    (hb2 : ∀ c : CC, a ∈ c.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap c).c.ps.s.g a = true) :
+    (hb1 : ∀ c : CC, a ∈ c.atk → onBfId (fcRound R ctr cpy dest tgt legal X ap cc c).c.ps.s.g a = true ∧
+      RoundNoRegeneration R ctr cpy dest tgt legal X ap cc c a)
+    (hb2 : ∀ c : CC, a ∈ c.atk → onBfId (fcAgain R ctr cpy dest tgt legal X ap c).c.ps.s.g a = true ∧
+      AgainNoRegeneration R ctr cpy dest tgt legal X ap c a) :
     a ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).atk := by
   unfold fcAct
   have h1 : a ∈ (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
       (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))).atk := by
     simpa [annW, withEvs, tchPrune] using h
-  have h2 := fcRound_keep _ _ _ _ _ _ _ _ _ _ a h1 (hb1 _ h1)
-  exact fcAgain_keep _ _ _ _ _ _ _ _ _ a h2 (hb2 _ h2)
+  have h2 := fcRound_keep _ _ _ _ _ _ _ _ _ _ a h1 (hb1 _ h1).1 (hb1 _ h1).2
+  exact fcAgain_keep _ _ _ _ _ _ _ _ _ a h2 (hb2 _ h2).1 (hb2 _ h2).2
 
 /-- the loop's pass (or the forced pass of a player who left, 800.4a): gstep's combat state is fcAct's -/
 theorem gstep_pass_cc (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
@@ -108,13 +128,18 @@ theorem lstep_atk_keep (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (hM : F ∈ (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).atk)
     (hb1 : ∀ c : CC, F ∈ c.atk → onBfId (fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
-      (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true)
-    (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true)
+      (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true ∧
+      RoundNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+        (preAct s (actTg (tgtC s tgt) none) .pass).cc c F)
+    (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true ∧
+      AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c F)
     (hdn : onBfId (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g F = true)
     (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true)
     (han : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) R)
       ctr cpy dest (tgtC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) tgt) legal X
-      (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true) :
+      (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true ∧
+      let final := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
+      AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c F) :
     F ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk := by
   have h0 : F ∈ (gstep R ctr cpy dest tgt legal X a s i).cc.atk := by
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
@@ -160,20 +185,28 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     (hjo : joinOK (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.active (F, k, n) = true)
+    (hjr : let c := (preAct s (actTg (tgtC s tgt) none) .pass).cc
+           let move := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
+           regeneratedSince c.c.ps.s.g move.c.ps.s.g F = false)
     (hb1 : ∀ c : CC, F ∈ c.atk → onBfId (fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
-      (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true)
-    (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true)
+      (preAct s (actTg (tgtC s tgt) none) .pass).cc c).c.ps.s.g F = true ∧
+      RoundNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+        (preAct s (actTg (tgtC s tgt) none) .pass).cc c F)
+    (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true ∧
+      AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c F)
     (hbd : onBfId (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g F = true)
     (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true)
     (han : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) R)
       ctr cpy dest (tgtC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) tgt) legal X
-      (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true) :
+      (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true ∧
+      let final := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
+      AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c F) :
     (∃ y ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.objs,
       y.zone = .battlefield ∧ y.p.id = F ∧ y.p.tapped = true) ∧
     F ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk := by
   subst hF
   obtain ⟨h1, _, h3⟩ := lstep_sneak R ctr cpy dest tgt legal X a s i _ rfl x rest o k n tbl htb hg hpr hw hi hd hb
     hn hs hx ht hdx h11 hr hf hp hT hsafe hdn hl hA
-  exact ⟨h1, lstep_atk_keep R ctr cpy dest tgt legal X a s i _ hg hpr hw hi hd hb (h3 hjd hjo) hb1 hb2 hbd hpu han⟩
+  exact ⟨h1, lstep_atk_keep R ctr cpy dest tgt legal X a s i _ hg hpr hw hi hd hb (h3 hjd hjo hjr) hb1 hb2 hbd hpu han⟩
 
 end CR.HookResolve

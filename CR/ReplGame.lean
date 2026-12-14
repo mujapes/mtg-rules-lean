@@ -309,6 +309,22 @@ def entE (m : EntM) (nid : Nat) : EffI :=
       (.seq (if 0 < m.ctl then .book (ctlRow nid (m.ctl - 1)) (ctlRow_book nid (m.ctl - 1)) else .book (fun g => g) id_book)
         (entX m nid)))
 
+/-- Only regeneration outcomes remove a creature from combat. A shield
+counter can replace the same destruction without regenerating it. -/
+def actBook (i k : Nat) (g : Game) : Game :=
+  if (findBf g i).any (fun o => k == 3 || (k == 0 && regAlive g.cleanups o)) then
+    { g with ext := fun tag =>
+        if tag = regeneratedTag then g.ext tag ++ [[(i : Int)]] else g.ext tag }
+  else g
+
+theorem actBook_only (i k : Nat) : BookOnly (actBook i k) := fun g => by
+  unfold actBook
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+@[simp] theorem actBook_fcast (i k : Nat) (g : Game) : (actBook i k g).fcast = g.fcast := by
+  unfold actBook
+  split <;> rfl
+
 /-- R8: no entry modification at all -/
 def _root_.CR.ReplOne.EntM.plain (m : EntM) : Prop := m.tap = false ∧ m.p1 = 0 ∧ m.ctl = 0 ∧ m.cp = 0 ∧ m.back = false
 
@@ -322,7 +338,7 @@ def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
   | .destroy i => .destroy i
   | .create _ n => tok n
   | .skip _ _ => .book (fun g => g) id_book
-  | .act i k => .gen (actF i k) (fun g => g) (actF_kept i k) id_book
+  | .act i k => .gen (actF i k) (actBook i k) (actF_kept i k) (actBook_only i k)
   | .tap i on => .tap i on
   | .attach a t pl => if pl then .attachP a t else .attach a t
   | .lose p => .lose (fun _ => [p])

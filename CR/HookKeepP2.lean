@@ -54,7 +54,8 @@ theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
 theorem step_hk (g : Game) : HK g (Gm.step g) := by
   unfold Gm.step; split
   · refine ⟨rfl, rfl, ?_⟩
-    simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, show (23 : Nat) ≠ 80 by decide, if_false]
+    simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, regeneratedTag, show (23 : Nat) ≠ 80 by decide,
+      show (23 : Nat) ≠ 124 by decide, if_false]
     unfold ReplGame.wbG; split
     · exact List.prefix_refl _
     · simp [ReplGame.rTag, KwSneak.sneakTgtTag]

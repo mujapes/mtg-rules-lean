@@ -124,11 +124,24 @@ theorem rememberDefenders_removed (before after : CC) (a : Nat)
   apply lookup
   simp [hb, ha]
 
+/-- Compare the logs at the boundaries of this move. A creature that
+regenerated before the move can still join combat now. -/
+def pruneRegenerated (before after : CC) : CC :=
+  let kept := fun id => !(regeneratedSince before.c.ps.s.g after.c.ps.s.g id)
+  let attackers := after.atk.filter kept
+  { after with atk := attackers, blk := after.blk.filter (fun b => kept b.1 && attackers.contains b.2),
+               bands := after.bands.map (·.filter attackers.contains) }
+
+theorem pruneRegenerated_attacker (before after : CC) (id : Nat) :
+    id ∈ (pruneRegenerated before after).atk ↔ id ∈ after.atk ∧
+      regeneratedSince before.c.ps.s.g after.c.ps.s.g id = false := by
+  simp [pruneRegenerated]
+
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
   let prior := keepPriorAttackers m s (logC (declEvs m s s1) s1)
-  let result := prune (absorbM m prior)
+  let result := prune (pruneRegenerated s (absorbM m prior))
   let g := result.c.ps.s.g
   { result with
     c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c

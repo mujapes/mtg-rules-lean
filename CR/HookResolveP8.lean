@@ -53,7 +53,7 @@ theorem apply_pass_g (R ctr cpy dest tgt legal X) (c : CC) :
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.objs ∧
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.joinAtk := by
-  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, logC, setGame]
+  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, logC, setGame]
 
 /-- 508.4 (R21): the absorb that ends every move puts a not-yet-absorbed joinAtk row whose
 creature passes joinOK into CC.atk (and prune keeps it: joinOK says it is on the battlefield) -/
@@ -71,17 +71,20 @@ rows already absorbed) whose creature passes joinOK is attacking (CC.atk) when t
 theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × Nat)
     (he : e ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk.drop c.joined)
     (hj : joinOK ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g
-      ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e = true) :
+      ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e = true)
+    (hr : regeneratedSince c.c.ps.s.g ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g e.1 = false) :
     e.1 ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).atk := by
   let pass := (CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c
   let prior := keepPriorAttackers (.t (.base .pass)) c (logC (declEvs (.t (.base .pass)) c pass) pass)
   have he' : e ∈ prior.c.ps.s.g.joinAtk.drop prior.joined := by
     rw [show prior.joined = c.joined from rfl]
-    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, prior, pass] using he
+    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, prior, pass] using he
   have hj' : joinOK prior.c.ps.s.g prior.c.ps.active e = true := by
-    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, joinOK,
+    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, joinOK,
       onBfId, permOf, joinTgtOK, seatAllowed, teamTurns, shared, teamOf, prior, pass] using hj
-  simpa only [CMove.apply, absorbM, absorbR, prune, prior, pass] using absorb_prune_atk prior e he' hj'
+  have keeps := absorb_prune_atk prior e he' hj'
+  have membership := List.mem_filter.mp keeps
+  refine List.mem_filter.mpr ⟨(pruneRegenerated_attacker _ _ _).mpr ⟨membership.1, hr⟩, membership.2⟩
 
 /-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/
 theorem apply_pass_eq (R ctr cpy dest tgt legal X) (c : CC) (x rest)
@@ -132,14 +135,14 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
       y.zone = .battlefield ∧ y.p.id = F ∧ y.p.tapped = true) ∧
     (F, k, n) ∈ M.c.ps.s.g.joinAtk ∧
     ((F, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (F, k, n) = true →
-      F ∈ M.atk) := by
+      regeneratedSince c.c.ps.s.g M.c.ps.s.g F = false → F ∈ M.atk) := by
   intro F M
   have he := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   rw [← htb] at he
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := gpass_sneak (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
     hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
     (fun t _ y hy e hz => hsafe t y hy e hz)
-  refine ⟨?_, by rw [he.2]; exact hj, fun h1 h2 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2⟩
+  refine ⟨?_, by rw [he.2]; exact hj, fun h1 h2 h3 => apply_pass_atk _ _ _ _ _ _ _ c _ h1 h2 h3⟩
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
   have hk1 : (keyOf y).1 = F := by simp only [keyOf]; exact hid
   obtain ⟨y', hy', e⟩ := lstep_pass_key R ctr cpy dest tgt legal X a s i hg hpr hw hi hd hb (keyOf y) hkz

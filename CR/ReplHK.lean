@@ -31,7 +31,11 @@ theorem rep_HKD (e : EffI) (h : HKD e) : ∀ n, HKD (rep e n) :=
 theorem dkG_HKD (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z, HKD (mk i z))
     (ht : ∀ n, HKD (tok n)) : ∀ e, HKD (dkG mk tok e) :=
   dkG_all HKD (fun _ _ ha hb => ⟨ha, hb⟩) idb_HKD (fun _ => fun g => HK.refl g) (fun _ _ => trivial)
-    (fun _ _ => fun g => ⟨rfl, rfl, by simp [ctlRow, lsTag, KwSneak.sneakTgtTag]⟩) (fun _ => trivial) (fun _ _ => trivial) (fun _ _ => fun g => HK.refl g)
+    (fun _ _ => fun g => ⟨rfl, rfl, by simp [ctlRow, lsTag, KwSneak.sneakTgtTag]⟩) (fun _ => trivial) (fun _ _ => trivial) (fun i k g => by
+      unfold actBook
+      split
+      · exact ⟨rfl, rfl, by simp [regeneratedTag, KwSneak.sneakTgtTag]⟩
+      · exact HK.refl g)
     (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 
 /-! ## HKD -/

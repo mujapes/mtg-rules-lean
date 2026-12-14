@@ -54,42 +54,44 @@ theorem fcRound_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
-    (pre c : CC) (h : AtkK k c) : AtkK k (fcRound R ctr cpy dest tgt legal X ap pre c) := by
+    (pre c : CC) (hr : RoundNoRegeneration R ctr cpy dest tgt legal X ap pre c k.1) (h : AtkK k c) : AtkK k (fcRound R ctr cpy dest tgt legal X ap pre c) := by
   have hk := fcRound_keyK R ctr cpy dest tgt legal X ap k hz hsafe pre c h.2
-  exact ⟨fcRound_keep _ _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk), hk⟩
+  exact ⟨fcRound_keep _ _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk) hr, hk⟩
 
 -- VACUOUS (R74, hsafe_univ_false): superseded by fcAgain_atkR
 theorem fcAgain_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
-    (c : CC) (h : AtkK k c) : AtkK k (fcAgain R ctr cpy dest tgt legal X ap c) := by
+    (c : CC) (hr : AgainNoRegeneration R ctr cpy dest tgt legal X ap c k.1) (h : AtkK k c) : AtkK k (fcAgain R ctr cpy dest tgt legal X ap c) := by
   have hk := fcAgain_keyK R ctr cpy dest tgt legal X ap k hz hsafe c h.2
-  exact ⟨fcAgain_keep _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk), hk⟩
+  exact ⟨fcAgain_keep _ _ _ _ _ _ _ _ _ _ h.1 (onBfId_of_keyC _ k hz (hcr _) hk) hr, hk⟩
 
 /-- the announce loop keeps AtkK -/
 -- VACUOUS (R74, hsafe_univ_false): superseded by annLoop_atkR
 theorem annLoop_atkK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hr : ∀ c, AgainNoRegeneration R ctr cpy dest tgt legal X ap c k.1) :
     ∀ (n : Nat) (cc : CC), AtkK k cc → AtkK k (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, h => h
   | n + 1, cc, h => by
     unfold annLoop; split
     · exact h
-    · exact annLoop_atkK R ctr cpy dest tgt legal X ap k hz hsafe hcr n _
-        (fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr cc h)
+    · exact annLoop_atkK R ctr cpy dest tgt legal X ap k hz hsafe hcr hr n _
+        (fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr cc (hr cc) h)
 
 -- VACUOUS (R74, hsafe_univ_false): superseded by annFC_atkR
 theorem annFC_atkK (R ctr cpy dest tgt legal X) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hr : ∀ c, AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c k.1)
     (h : AtkK k s.cc) : AtkK k (annFC R ctr cpy dest tgt legal X s).cc := by
   unfold annFC; split
   · exact h
-  · exact annLoop_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ _ h
+  · exact annLoop_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr hr _ _ h
 
 /-- one accepted input: AtkK right after the move survives fcAct's rounds -/
 -- VACUOUS (R74, hsafe_univ_false): superseded by fcAct_atkR
@@ -97,10 +99,11 @@ theorem fcAct_atkK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hr : ∀ before after, RoundNoRegeneration R ctr cpy dest tgt legal X ap before after k.1)
     (h : AtkK k (capply R ctr cpy dest tgt legal X m cc)) :
     AtkK k (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
-  refine fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ (fcRound_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ _ ⟨?_, ?_⟩)
+  refine fcAgain_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ (hr _ _) (fcRound_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr _ _ (hr _ _) ⟨?_, ?_⟩)
   · simpa [annW, withEvs, tchPrune] using h.1
   · simpa only [annW, tchPrune, withEvs, setGame] using h.2
 
@@ -119,13 +122,16 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hrMove : ∀ pre c, RoundNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active pre c k.1)
+    (hrAnn : let final := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
+             ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c k.1)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
     (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
     AtkK k (lstep R ctr cpy dest tgt legal X a s i).cc := by
   have h0 : AtkK k (gstep R ctr cpy dest tgt legal X a s i).cc := by
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
-    exact fcAct_atkK _ _ _ _ _ _ _ _ _ _ k hz hsafe hcr hM
+    exact fcAct_atkK _ _ _ _ _ _ _ _ _ _ k hz hsafe hcr hrMove hM
   have k1 := dnFC_key X _ k hdn h0.2
   have h1 : AtkK k (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc :=
     ⟨dnFC_keep _ _ _ h0.1 (onBfId_of_keyC _ k hz (hcr _) k1), k1⟩
@@ -134,7 +140,7 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
   have h2 : AtkK k (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc :=
     ⟨purgeFC_keep _ _ _ h1.1 (onBfId_of_keyC _ k hz (hcr _) k2), k2⟩
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
-  exact annFC_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr h2
+  exact annFC_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr hrAnn h2
 
 /-! ## CC.dfd frame: the defender recorded for an attacker is never rewritten while it stays in atk -/
 
@@ -167,8 +173,8 @@ theorem fcRound_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
-    (pre c : CC) (h : DfdK k d c) : DfdK k d (fcRound R ctr cpy dest tgt legal X ap pre c) := by
-  refine ⟨fcRound_atkK R ctr cpy dest tgt legal X ap k hz hsafe hcr pre c h.1, ?_⟩
+    (pre c : CC) (hr : RoundNoRegeneration R ctr cpy dest tgt legal X ap pre c k.1) (h : DfdK k d c) : DfdK k d (fcRound R ctr cpy dest tgt legal X ap pre c) := by
+  refine ⟨fcRound_atkK R ctr cpy dest tgt legal X ap k hz hsafe hcr pre c hr h.1, ?_⟩
   unfold fcRound; rw [check_dfd _ _ _ _ _ _ _ _ _ _ k.1 (by simpa [trigC] using h.1.1)]
   simpa [trigC] using h.2
 
@@ -177,9 +183,9 @@ theorem fcAgain_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
-    (c : CC) (h : DfdK k d c) : DfdK k d (fcAgain R ctr cpy dest tgt legal X ap c) := by
+    (c : CC) (hr : AgainNoRegeneration R ctr cpy dest tgt legal X ap c k.1) (h : DfdK k d c) : DfdK k d (fcAgain R ctr cpy dest tgt legal X ap c) := by
   unfold fcAgain
-  refine fcRound_dfdK R ctr cpy dest tgt legal X ap k d hz hsafe hcr _ _ ⟨⟨?_, ?_⟩, ?_⟩
+  refine fcRound_dfdK R ctr cpy dest tgt legal X ap k d hz hsafe hcr _ _ hr ⟨⟨?_, ?_⟩, ?_⟩
   · simpa [annW, withEvs, tchPrune] using h.1.1
   · simpa only [annW, tchPrune, withEvs, setGame] using h.1.2
   · simpa [annW, withEvs, tchPrune] using h.2
@@ -188,25 +194,27 @@ theorem fcAgain_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool ×
 theorem annLoop_dfdK (R ctr cpy dest tgt legal X ap) (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt)
     (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) :
+    (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hr : ∀ c, AgainNoRegeneration R ctr cpy dest tgt legal X ap c k.1) :
     ∀ (n : Nat) (cc : CC), DfdK k d cc → DfdK k d (annLoop R ctr cpy dest tgt legal X ap n cc)
   | 0, _, h => h
   | n + 1, cc, h => by
     unfold annLoop; split
     · exact h
-    · exact annLoop_dfdK R ctr cpy dest tgt legal X ap k d hz hsafe hcr n _
-        (fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr cc h)
+    · exact annLoop_dfdK R ctr cpy dest tgt legal X ap k d hz hsafe hcr hr n _
+        (fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr cc (hr cc) h)
 
 -- VACUOUS (R74, hsafe_univ_false): superseded by fcAct_dfdR
 theorem fcAct_dfdK (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat)
     (d : ATgt) (hz : k.2.1 = .battlefield)
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hr : ∀ before after, RoundNoRegeneration R ctr cpy dest tgt legal X ap before after k.1)
     (h : DfdK k d (capply R ctr cpy dest tgt legal X m cc)) :
     DfdK k d (fcAct R ctr cpy dest tgt legal X ap m cc) := by
   unfold fcAct
-  refine fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _
-    (fcRound_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ _ ⟨⟨?_, ?_⟩, ?_⟩)
+  refine fcAgain_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ (hr _ _)
+    (fcRound_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ _ (hr _ _) ⟨⟨?_, ?_⟩, ?_⟩)
   · simpa [annW, withEvs, tchPrune] using h.1.1
   · simpa only [annW, tchPrune, withEvs, setGame] using h.1.2
   · simpa [annW, withEvs, tchPrune] using h.2
@@ -226,13 +234,16 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
       (preAct s (actTg (tgtC s tgt) none) .pass).cc))
     (hsafe : ∀ t, ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
     (hcr : ∀ g : Game, ∀ o ∈ g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false)
+    (hrMove : ∀ pre c, RoundNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active pre c k.1)
+    (hrAnn : let final := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
+             ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c k.1)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
     (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
     DfdK k d (lstep R ctr cpy dest tgt legal X a s i).cc := by
   have h0 : DfdK k d (gstep R ctr cpy dest tgt legal X a s i).cc := by
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
-    exact fcAct_dfdK _ _ _ _ _ _ _ _ _ _ k d hz hsafe hcr hM
+    exact fcAct_dfdK _ _ _ _ _ _ _ _ _ _ k d hz hsafe hcr hrMove hM
   have k1 := dnFC_key X _ k hdn h0.1.2
   have h1 : DfdK k d (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc :=
     ⟨⟨dnFC_keep _ _ _ h0.1.1 (onBfId_of_keyC _ k hz (hcr _) k1), k1⟩, h0.2⟩
@@ -243,7 +254,7 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
   unfold annFC; split
   · exact h2
-  · exact annLoop_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr _ _ h2
+  · exact annLoop_dfdK _ _ _ _ _ _ _ _ k d hz hsafe hcr hrAnn _ _ h2
 
 /-- THEOREM (702.190b + 508.4 + 506.4, lrun form): from a game whose hooks were installed (instFC,
 HKAll card data), after any inputs, the pass resolving an untargeted sneak-paid permanent spell
@@ -279,15 +290,18 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
       let P := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
       ∀ cc : CC, KeyK q cc.c.ps.s (fcAgain (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active cc).c.ps.s) →
     (∀ g : Game, ∀ y ∈ g.objs, y.p.id = G.fresh → y.zone = .battlefield → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
+    (∀ pre c, RoundNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active pre c G.fresh) →
+    (let final := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
+     ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c G.fresh) →
     ∃ k n, joinTgt (k, n) = dfd a' ∧
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
     ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
-      G.fresh ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk) := by
-  intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he hsafe hdn hl _hA hcr
+      regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk) := by
+  intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he hsafe hdn hl _hA hcr hrMove hrAnn
   obtain ⟨hH, hJ, hk1⟩ := post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest
   obtain ⟨k, n, hT, hjt⟩ := post_snk _ _ hk1 dfd o.p.id a' pre hpre he
   refine ⟨k, n, hjt, ?_⟩
-  intro M hjd hjo
+  intro M hjd hjo hrPass
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, _⟩, _⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
     hn hs hx hdx h11 hr hf hp hT (fun _ => True) trivial (fun _ _ => trivial)
@@ -299,9 +313,10 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
     exact ⟨by have := congrArg Prod.fst e'; simp only [keyOf] at this; rw [this]; exact hid,
       by have := congrArg (fun q => q.2.1) e'; simpa [keyOf, hz] using this⟩
   have r := lstep_atk_keyK R ctr cpy dest tgt legal X a s i (keyOf y) hkz hg hpr hw hi hd hb
-    ⟨by rw [hk1']; exact apply_pass_atk _ _ _ _ _ _ _ c _ hjd hjo, ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩⟩
+    ⟨by rw [hk1']; exact apply_pass_atk _ _ _ _ _ _ _ c _ hjd hjo hrPass, ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩⟩
     (fun t o' ho' e' => hsafe t o' ho' (hid' o' e').1 (hid' o' e').2)
-    (fun g o' ho' e' => hcr g o' ho' (hid' o' e').1 (hid' o' e').2) (hdn _ hk1') hl
+    (fun g o' ho' e' => hcr g o' ho' (hid' o' e').1 (hid' o' e').2)
+    (by simpa [hk1'] using hrMove) (by simpa [hk1'] using hrAnn) (hdn _ hk1') hl
   have r1 := r.1; rw [hk1'] at r1; exact r1
 
 end CR.HookResolve
