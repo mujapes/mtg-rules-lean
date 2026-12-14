@@ -667,8 +667,8 @@ def actTargetCountOK (R : Rules) (name ability count : Nat) : Bool :=
 /-- 602.2b: refuse a target count outside the ability's range or a
 repeated target within one instance of the word "target". -/
 def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
-  | .act _ src k _ =>
-    match findBf g src with
+  | .act pl src k _ =>
+    match (findBf g src).orElse (fun _ => findHG g pl src) with
     | some o =>
       let chosen := tgt (src, 2 * k + 1)
       !actTargetCountOK R o.p.name k chosen.length || !tgroupsOK (R.atinst o.p.name k) chosen

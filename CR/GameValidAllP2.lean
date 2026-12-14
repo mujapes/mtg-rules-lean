@@ -280,10 +280,26 @@ def wtg (tgt : (Nat × Nat) → List Tgt) (s : WG) (i : Nat) (w : Waiting (Nat �
 entry id efresh + j) -/
 def newW (s : WG) : List (Waiting (Nat × Nat) × Nat) := (s.plog.drop s.ann).zipIdx
 
-/-- 603.3d: a triggered ability's targets (the controller's choice `tgt`) checked by the loop's
-target rule as it is put on the stack, source = its object -/
+/-- 115.6: per-trigger target ranges, with rows [source, ability, minimum, maximum]. -/
+def triggerTargetRangeTag : Nat := 99
+
+def setTriggerTargetRange (g : Game) (key : Nat × Nat) (minimum maximum : Nat) : Game :=
+  { g with ext := fun tag => if tag = triggerTargetRangeTag then
+      [(key.1 : Int), (key.2 : Int), (minimum : Int), (maximum : Int)] :: g.ext tag
+    else g.ext tag }
+
+def triggerTargetCountOK (g : Game) (key : Nat × Nat) (count : Nat) : Bool :=
+  let bounds := (g.ext triggerTargetRangeTag).findSome? fun
+    | [source, ability, minimum, maximum] =>
+      if source == (key.1 : Int) && ability == (key.2 : Int) then some (minimum, maximum) else none
+    | _ => none
+  bounds.all (fun range => decide (range.1 ≤ (count : Int) ∧ (count : Int) ≤ range.2))
+
+/-- 603.3d / 115.6: check a trigger's chosen count and each target as
+the ability is put on the stack. -/
 def trigOK (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (g : Game) (w : Waiting (Nat × Nat)) : Bool :=
-  (tgt w.ab).all (legalG legal g w.ab.1)
+  let targets := tgt w.ab
+  triggerTargetCountOK g w.ab targets.length && targets.all (legalG legal g w.ab.1)
 
 /-- 603.3d + 115.10: the becomes-target events of triggered abilities put on the stack since the
 last announcement (plog after ann) whose targets are legal, each with its controller -/

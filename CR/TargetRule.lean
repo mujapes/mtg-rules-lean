@@ -339,7 +339,18 @@ theorem trig_bad_listed (tgt legal) (s : WG) (w : Waiting (Nat × Nat)) (j : Nat
 /-- what a kept trigger satisfies: every target it was put with passed legalG -/
 theorem trig_ok_targets (tgt legal) (g : Game) (s : WG) (i : Nat) (w : Waiting (Nat × Nat))
     (h : trigOK (wtg tgt s i w) legal g w = true) : ∀ t ∈ wch tgt s i w, legalG legal g w.ab.1 t = true := by
-  simpa [trigOK, wtg, List.all_eq_true] using h
+  simp only [trigOK, Bool.and_eq_true] at h
+  simpa [wtg, List.all_eq_true] using h.2
+
+theorem trig_count_registered (g : Game) (key : Nat × Nat) (minimum maximum count : Nat) :
+    triggerTargetCountOK (setTriggerTargetRange g key minimum maximum) key count = true ↔
+      minimum ≤ count ∧ count ≤ maximum := by
+  simp [triggerTargetCountOK, setTriggerTargetRange, List.findSome?]
+
+theorem trig_zero_targets (g : Game) (w : Waiting (Nat × Nat)) (legal) (maximum : Nat) :
+    trigOK (fun _ => []) legal (setTriggerTargetRange g w.ab 0 maximum) w = true := by
+  simp only [trigOK, List.length_nil, List.all_nil, Bool.and_true]
+  exact (trig_count_registered g w.ab 0 maximum 0).mpr ⟨Nat.le_refl _, Nat.zero_le _⟩
 
 /-- THEOREM (603.3d): the trigger's controller's choice input decides its targets -/
 theorem wch_chosen (tgt) (s : WG) (i : Nat) (w : Waiting (Nat × Nat)) (ts : List Tgt)

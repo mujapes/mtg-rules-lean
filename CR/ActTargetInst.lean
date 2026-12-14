@@ -46,9 +46,9 @@ theorem act_single_dup (R ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) 
 /-- 115.6: choosing zero targets passes the activation target gate when
 the ability's range permits it, even if the ability has target groups. -/
 theorem act_zero_targets (R : Rules) (g : Game) (pl src k maximum : Nat) (cs : List Nat)
-    (o : GO) (hf : findBf g src = some o) (hr : R.actTargetRange o.p.name k = some (0, maximum)) :
+    (o : GO) (hf : (findBf g src).orElse (fun _ => findHG g pl src) = some o) (hr : R.actTargetRange o.p.name k = some (0, maximum)) :
     actGrpBad R g (fun _ => []) (.act pl src k cs) = false := by
-  rw [grpBad_iff R g _ pl src k cs o hf]
+  simp only [actGrpBad, hf]
   simp [actTargetCountOK, hr]
   generalize R.atinst o.p.name k = groups
   induction groups with
