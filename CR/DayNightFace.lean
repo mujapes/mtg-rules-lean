@@ -63,7 +63,7 @@ theorem dnTf_advances (X : RCtx) (l : List Nat) (g : Game) (o : GO) (mem : o ∈
 theorem dnTf_face (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hl : o.p.id ∈ l) (hu : downNow g o.p.id = false)
     (f : FaceC) (hf : X.dnFace (flipped l g) o.p.id = some f) :
     ∃ o' ∈ (dnTf X l g).objs, o'.p.id = o.p.id ∧ g.fresh ≤ o'.p.ts ∧
-      o'.p.kw = f.kw ||| o.p.kwc ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP := by
+      o'.p.kw = f.kw ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP := by
   have he : (reqG X l g).tfq.find? (·.1 == o.p.id) = some (o.p.id, some f) := by
     have allowed : o.p.id ∈ l.filter (fun i => !downNow g i) :=
       List.mem_filter.mpr ⟨hl, by simp [hu]⟩
@@ -147,7 +147,7 @@ theorem anytime_face (X : RCtx) (t : FC) (o : GO) (ho : o ∈ t.cc.c.ps.s.g.objs
     (hu : downNow t.cc.c.ps.s.g o.p.id = false) (f : FaceC)
     (hf : X.dnFace (flipped (X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g) t.cc.c.ps.s.g) o.p.id = some f) :
     ∃ o' ∈ (dnFC X t).cc.c.ps.s.g.objs, o'.p.id = o.p.id ∧ t.cc.c.ps.s.g.fresh ≤ o'.p.ts ∧
-      o'.p.kw = f.kw ||| o.p.kwc ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP :=
+      o'.p.kw = f.kw ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP :=
   dnTf_face X _ _ o ho hb hl hu f hf
 
 end CR.DayNightFace

@@ -895,13 +895,22 @@ def recordedCounterStamp (g : Game) (id kind : Nat) : Option Nat :=
   ((g.ext counterStampTag).find? (fun row => row.take 2 == counterStampKey id kind)).bind
     (fun row => row[2]?.map Int.toNat)
 
-/-- A keyword counter grants its ability in layer 6, including on a face-down permanent. -/
+/-- Older states may store only the cached keyword mask. Counted kinds use the per-kind grant. -/
+def legacyKeywordCounterMask (p : SB.Perm) : Nat :=
+  let counted := p.ctrs.foldl
+    (fun flags kind => if SB.CK.kwBase ≤ kind then flags ||| 2 ^ (kind - SB.CK.kwBase) else flags) 0
+  p.kwc ^^^ (p.kwc &&& counted)
+
+/-- Keyword counters grant abilities independently of the object's face. A counter without a
+placement record uses the object's timestamp, as for older states and counters on entry. -/
 def counterKeywordEffects (g : Game) (o : GO) : List (CEff Nat) :=
-  o.p.ctrs.eraseDups.filterMap fun kind =>
+  let legacy := legacyKeywordCounterMask o.p
+  let cached := if legacy = 0 then [] else [⟨.ability, o.p.ts, 0, 0, (· ||| legacy)⟩]
+  cached ++ (o.p.ctrs.eraseDups.filterMap fun kind =>
     if SB.CK.kwBase ≤ kind then
-      (recordedCounterStamp g o.p.id kind).map fun stamp =>
-        ⟨.ability, stamp, 0, 0, fun flags => flags ||| 2 ^ (kind - SB.CK.kwBase)⟩
-    else none
+      let stamp := (recordedCounterStamp g o.p.id kind).getD o.p.ts
+      some ⟨.ability, stamp, 0, 0, fun flags => flags ||| 2 ^ (kind - SB.CK.kwBase)⟩
+    else none)
 
 /-- The layer-6 effects of the game that apply to o now (613.1f). -/
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=

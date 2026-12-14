@@ -88,8 +88,10 @@ theorem counter_in_ability_layer (g : Game) (o : GO) (b stamp : Nat)
   apply List.mem_map_of_mem
   apply List.mem_append_left
   apply List.mem_append_left
+  apply List.mem_append_right
   apply List.mem_filterMap.mpr
   refine ⟨SB.CK.kw b, List.mem_eraseDups.mpr present, ?_⟩
-  simpa [SB.CK.kw] using recorded
+  simp only [SB.CK.kw] at recorded ⊢
+  simp [recorded]
 
 end CR.CtrKinds

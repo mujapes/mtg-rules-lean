@@ -147,11 +147,11 @@ theorem tfF_advances (can face i) (g : Game) (o : GO)
   rw [tfRequest_fresh] at earliest
   simpa only [tfF_run, tfG, allowed, ite_true] using earliest
 
-/-- THEOREM (712.8): with face data f, its base keyword bits are f's (with keyword counters and the
-status bits), its parameterised keywords, colour and printed types are f's -/
+/-- 712.8: the face supplies the base keyword bits, parameterised keywords, colour and types.
+The permanent retains its status bits. -/
 theorem tfApply_face (g : Game) (o : GO) (i : Nat) (f : FaceC) (hb : onBf o = true)
     (he : g.tfq.find? (·.1 == o.p.id) = some (i, some f)) :
-    (tfO g o).p.kw = f.kw ||| o.p.kwc ||| (o.p.kw &&& faceKeep) ∧ (tfO g o).p.kwp = f.kwp ∧
+    (tfO g o).p.kw = f.kw ||| (o.p.kw &&& faceKeep) ∧ (tfO g o).p.kwp = f.kwp ∧
     (tfO g o).p.color = f.color ∧ (tfO g o).p.tyP = f.tyP := by
   unfold tfO; rw [if_pos hb, he]; exact ⟨rfl, rfl, rfl, rfl⟩
 

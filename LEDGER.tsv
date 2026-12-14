@@ -461,7 +461,7 @@ rule	class	status	theorem	needs	note
 121.9	behaviour	open		S121-DrawingaCard	W1 open: reveal as drawn: draw emits no reveal option (W6)
 122.1	behaviour	proved	CounterGame.board_gput		
 122.1a	behaviour	proved	CovW0_K07.counter_pt	S122-Counters	W0b K07: on colNow/refresh
-122.1b	behaviour	partial	CtrKinds.addC_kw; CtrKinds.counter_in_ability_layer	B3	A named keyword counter placed on a permanent grants its flag in the live layer pass with the recorded timestamp. Other-zone placement and untracked setup counters remain open.
+122.1b	behaviour	partial	CtrKinds.addC_kw; CtrKinds.counter_in_ability_layer; GameValidStack.faceSet_keeps_keyword_counters	B3	A named keyword counter grants its flag in the live layer pass. Transforming preserves the counter and its recorded stamp. Older counters use the object timestamp. Other-zone placement and exact stamps for setup counters remain open.
 122.1c	behaviour	proved	DestroyLoop.destroy_shield		
 122.1d	behaviour	proved	GameTurn.untap_idem		
 122.1e	behaviour	proved	CounterSBA.zero_loyalty		

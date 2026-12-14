@@ -135,10 +135,13 @@ theorem safeZ_out (z : Zone) : safeZ z ≠ .outside := by unfold safeZ; split <;
 22): they stay when the face changes (OWN CALL, HOLES R31-2; 701.27f effects keep applying) -/
 def faceKeep : Nat := 2 ^ 18 ||| 2 ^ 22
 
-/-- 712.8: the up face's characteristics become the permanent's base values (keyword counters,
-122.1b, stay) -/
+/-- 712.8: the up face supplies the base characteristics. Keyword counters stay on the permanent
+and contribute through layer 6. -/
 def faceSet (f : FaceC) (p : SB.Perm) : SB.Perm :=
-  { p with kw := f.kw ||| p.kwc ||| (p.kw &&& faceKeep), kwp := f.kwp, color := f.color, tyP := f.tyP }
+  { p with kw := f.kw ||| (p.kw &&& faceKeep), kwp := f.kwp, color := f.color, tyP := f.tyP }
+
+theorem faceSet_keeps_keyword_counters (f : FaceC) (p : SB.Perm) :
+    (faceSet f p).ctrs = p.ctrs ∧ (faceSet f p).kwc = p.kwc := ⟨rfl, rfl⟩
 
 /-- 613.7f: a permanent turned over gets a new timestamp (g.fresh, as 613.7e attaching); with face
 data, its face's characteristics (712.8) -/
