@@ -92,6 +92,43 @@ theorem attach_restricted (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = s
     (ha : o.p.aura = true) (hr : SB.hostOK o.p.enchK o.p.ctrl h.p = false) : attachG g a t = g :=
   attach_illegal g a t o h ho hh (by simp [attachLegal, SB.hostA, ha, hr])
 
+/-- The attached object or player is read from the source's current
+link, irrespective of whether the source is still an Aura or Equipment. -/
+def attachedTarget (g : Game) (source : Nat) : Option Tgt := do
+  let o ← findBf g source
+  match o.p.attached, o.p.attachedPl with
+  | some id, _ => if (findBf g id).isSome then some (.obj id) else none
+  | none, some player => if liveP g player then some (.pl player) else none
+  | none, none => none
+
+def withAttachedTarget (source : Nat) (effect : Tgt → EffI) : EffI :=
+  .look (fun g => match attachedTarget g source with
+    | some (.pl p) => 2 * p + 1
+    | some (.obj o) => 2 * o + 2
+    | none => 0) fun code =>
+      if code = 0 then .prims 0 []
+      else if code % 2 == 1 then effect (.pl (code / 2))
+      else effect (.obj (code / 2 - 1))
+
+theorem withAttachedTarget_run (g : Game) (source : Nat) (effect : Tgt → EffI) (target : Tgt)
+    (attached : attachedTarget g source = some target) :
+    (withAttachedTarget source effect).run g = (effect target).run g := by
+  cases target with
+  | pl player =>
+    have odd : (2 * player + 1) % 2 = 1 := by omega
+    have id : (2 * player + 1) / 2 = player := by omega
+    simp [withAttachedTarget, EffI.run, attached, odd, id]
+  | obj object =>
+    have even : (2 * object + 2) % 2 = 0 := by omega
+    have id : (2 * object + 2) / 2 - 1 = object := by omega
+    simp [withAttachedTarget, EffI.run, attached, even, id]
+
+/-- 301.5f: "equipped creature" uses the recipient's current creature type. -/
+def equippedCreature (g : Game) (source : Nat) : Option Nat :=
+  match attachedTarget g source with
+  | some (.obj id) => ((findBf g id).filter fun o => (UNow.uNow g.tbase g o id).ty.cre).map (·.p.id)
+  | _ => none
+
 /-! ## 702.122 crew in the loop
 
 Crew N is an activated ability (`Ab.crew = some N`) whose cost taps the creatures the player

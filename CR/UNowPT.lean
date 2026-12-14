@@ -134,6 +134,7 @@ structure PAb where
   fromLock : Bool := false
   requiresSolved : Bool := false
   levelBand : Option (Nat × Option Nat) := none
+  attachedOnly : Bool := false
 
 /-- ONE P/T row type -/
 structure PRow where
@@ -233,12 +234,19 @@ def levelBandOn (g : Game) (source : Nat) : Option (Nat × Option Nat) → Bool
     (g.objs.find? (fun o => o.p.id == source && onBf o)).any (fun o =>
       CtrKinds.band low high o.p)
 
+/-- The attachment link used by a continuous effect. It names a
+battlefield object; the layer pass checks the recipient's current type. -/
+def attachedRecipient (g : Game) (source target : Nat) : Bool :=
+  (g.objs.find? (fun o => o.p.id == source && onBf o)).any
+    (fun o => o.p.attached == some target)
+
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
                  (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
+     (!a.attachedOnly || (attachedRecipient g j i && (m i).1.bf)) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => a.op.ap ids m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
 
@@ -547,9 +555,22 @@ theorem levelBandRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (
 of this pass and the earlier 7x rows): an object is affected exactly when the selector holds of (source value,
 object value), the source excluded for "other" -/
 theorem abRow_hits (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
-    (hs : a.self = false) (hn : a.ws = none) (i : Nat) :
+    (hs : a.self = false) (hn : a.ws = none) (unrestricted : a.attachedOnly = false) (i : Nat) :
     (abRow ptab ids g j nm k a).hits m i = ((!a.other || i != j) && a.sel (m j).1 (m i).1) := by
-  simp [PRow.hits, abRow, hs, hfl, hn]
+  simp [PRow.hits, abRow, hs, hfl, hn, unrestricted]
+
+/-- A bonus for the currently equipped or enchanted creature. It
+uses the attachment itself even if the source loses its original subtype. -/
+def attachedBonus (power toughness : Int) : PAb :=
+  { sub := .ptMod, self := false, other := true, sel := fun _ host => host.ty.cre,
+    op := .mod (.k power) (.k toughness), attachedOnly := true }
+
+theorem attachedBonus_target (ptab : Nat → List PAb) (ids : List Nat) (g : Game)
+    (source nm k target : Nat) (power toughness : Int) (m : M PV)
+    (distinct : target ≠ source) :
+    (abRow ptab ids g source nm k (attachedBonus power toughness)).hits m target =
+      (attachedRecipient g source target && (m target).1.bf && (m target).1.ty.cre) := by
+  simp [attachedBonus, PRow.hits, abRow, distinct, Bool.and_assoc]
 
 /-- THEOREM (value expressions read the live view): "+1/+1 for each [selector]" counts on the current map -/
 theorem cnt_ev (ids : List Nat) (m : M PV) (src : Nat) (s : CV → CV → Bool) :

@@ -634,12 +634,12 @@ rule	class	status	theorem	needs	note
 301.3	none	open		S301-Artifacts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 301.4	none	open		S301-Artifacts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 301.5	behaviour	proved	CovW0c.equip_needs_creature	S301-Artifacts	W0c hub: attachLegal host types (GameAttach); theorem on attachG
-301.5a	behaviour	open		S301-Artifacts	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+301.5a	behaviour	proved-guarded	Gm.attach_does; UNowPT.attachedBonus_target	Equipment	The attachment action records the equipped creature. The canonical layer pass can apply an Equipment’s configured bonus to that creature.
 301.5b	behaviour	proved	AttachControl.control_host_keeps_attachment		
 301.5c	behaviour	proved	CardTypesP1.equip_rule_in_loop		
 301.5d	behaviour	proved	CardTypesP1.attach_keeps_controllers		
 301.5e	behaviour	proved	GameAttach.putOnto_equip_unattached		
-301.5f	behaviour	open		S301-Artifacts	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+301.5f	behaviour	proved-guarded	CardTypes.equippedCreature; UNowPT.attachedBonus_target	Equipment	The equipped-creature reader uses the source’s current attachment and the recipient’s live creature type. The source’s Equipment subtype is not required.
 301.6	behaviour	proved	CovW0c.fortify_needs_land	S301-Artifacts	W0c hub: attachLegal host types (GameAttach); theorem on attachG
 301.7	behaviour	proved	CovSweep_Eff.crewed_artifact_creature		SWEEP: proved on the machine (CovSweep_Eff.crewed_artifact_creature)
 301.7a	behaviour	proved	CardTypesP1.vehicle_noncreature_no_pt		
@@ -659,7 +659,7 @@ rule	class	status	theorem	needs	note
 303.3	none	open		S303-Enchantments	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 303.4	behaviour	proved	AuraHost.auras_legal_after_window		
 303.4a	behaviour	proved	CardTypesP1.aura_spell_enters_attached		DRIFT? (word-overlap suspect, unverified) CardTypesP3.enchant_land_nonland_dies:text matches 303.4c CardTypesP3.enchant_creature_you_control_dies:text matches 303.4d
-303.4b	behaviour	open		S303-Enchantments	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+303.4b	behaviour	proved-guarded	Gm.attach_does; Gm.attachPG_does; CardTypes.withAttachedTarget_run	Auras	Object and player attachment actions record their respective targets. A resolving effect can read that attachment link.
 303.4c	behaviour	proved	CardTypesP1.aura_rule_in_loop		
 303.4d	behaviour	proved	AuraNotCreature.aura_cb_dies		
 303.4e	behaviour	proved	AttachControl.control_other		
@@ -669,7 +669,7 @@ rule	class	status	theorem	needs	note
 303.4i	behaviour	proved	CovW0_K18.aura_stays	S303-Enchantments	W0b K18: on GameAttach putOnto/attachG/attachPG
 303.4j	behaviour	proved	CardTypesP1.attach_illegal_nothing		
 303.4k	behaviour	open		S303-Enchantments	W2 open: Aura turned face up attaching: upG has no attach step
-303.4m	behaviour	open		S303-Enchantments	W0b -> W1: missing hook: 'equipped/enchanted X' references need layer effects that read the source's p.attached as their affected object (static abilities of attached permanents) | W1b obstacle: "equipped/enchanted X" needs a layer effect whose affected object is read from the source's p.attached each time it is applied; kweffs/teffs/ceffs/pteffs store fixed object ids | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+303.4m	behaviour	proved-guarded	CardTypes.withAttachedTarget_run; UNowPT.attachedBonus_target	Auras	An enchanted-object or enchanted-player reference reads the current link on the source. The source’s Aura subtype is not required.
 303.5	behaviour	open		S303-Enchantments	W3 open: cross-reference to 715 (Sagas have the subtype Saga: card data Sub.saga), no behaviour of its own
 303.6	behaviour	open		S303-Enchantments	W3 open: cross-reference to 717 (Class subtype), no behaviour of its own
 303.7	none	open	CommandTypes.role_tie_same_ctrl	S303-Enchantments	R101 (d) subtype exists
