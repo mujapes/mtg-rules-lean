@@ -33,7 +33,8 @@ theorem incubate_run (g : Game) (inc : SB.Perm) (n : Nat) :
 profile, owned by its creator (111.2), with the next object id -/
 theorem incubate_token (g : Game) (inc : SB.Perm) (n : Nat) :
     ∃ x ∈ ((incubateE inc n).run g).objs, x.token = true ∧ x.zone = .battlefield ∧ x.p.id = g.fresh ∧
-      x.p.plus = inc.plus + n + g.entP1 (tokO g { inc with plus := inc.plus + n }) ∧ x.owner = inc.ctrl := by
+      x.p.plus = inc.plus + n + g.entP1 (tokO g { inc with plus := inc.plus + n }) +
+        (tokenEntryMods g (tokO g { inc with plus := inc.plus + n })).2 ∧ x.owner = inc.ctrl := by
   refine ⟨_, (create_new g _).2.2, rfl, rfl, by simp, ?_, rfl⟩
   rw [tokE_p]; simp [tokO, SB.Perm.setF]
 

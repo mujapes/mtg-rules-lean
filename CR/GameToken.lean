@@ -15,8 +15,36 @@ open CR
 def tokO (g : Game) (p : SB.Perm) : GO :=
   { zone := .battlefield, token := true, owner := p.ctrl, p := ({ p with id := g.fresh, ts := g.fresh }).setF SB.Flag.sick }
 
-/-- 614.12 (R28, GAPS 326): the token as it enters, "enters tapped / with counters" applied -/
-def tokE (g : Game) (p : SB.Perm) : GO := { tokO g p with p := entO g (tokO g p) .battlefield (tokO g p).p }
+def tokenEntryTag : Nat := 132
+
+/-- A token entry row is [source or -1, required controller or -1,
+required types, required colors, enters tapped, +1/+1 counters].
+The source, when specified, must already be on the battlefield. -/
+def tokenEntryMods (g : Game) (o : GO) : Bool × Nat :=
+  match g.ext tokenEntryTag with
+  | [] => (false, 0)
+  | rows =>
+    let prospective := { g with objs := g.objs ++ [o] }
+    let live := UNow.uNow g.tbase prospective o o.p.id
+    rows.foldl (fun mods row =>
+      match row with
+      | [source, controller, types, colors, tapped, counters] =>
+        if (source < 0 || g.objs.any (fun sourceObject =>
+            sourceObject.p.id == source.toNat && onBf sourceObject && !(g.out.any (·.1 == source.toNat)))) &&
+            (controller < 0 || (live.ctrl : Int) == controller) &&
+            (live.ty.ctype &&& types.toNat) == types.toNat &&
+            (live.col &&& colors.toNat) == colors.toNat then
+          (mods.1 || tapped != 0, mods.2 + counters.toNat)
+        else mods
+      | _ => mods) (false, 0)
+
+/-- 614.12 and 701.7b: entry replacements inspect the prospective
+layered token. The selected changes apply to its unlayered record. -/
+def tokE (g : Game) (p : SB.Perm) : GO :=
+  let token := tokO g p
+  let base := entO g token .battlefield token.p
+  let mods := tokenEntryMods g token
+  { token with p := { base with tapped := base.tapped || mods.1, plus := base.plus + mods.2 } }
 
 /-- 111.2: the player who creates a token owns it (here: the player it is created under) -/
 def create (g : Game) (p : SB.Perm) : Game :=
@@ -42,8 +70,8 @@ theorem create_new (g : Game) (p : SB.Perm) :
 @[simp] theorem tokE_owner (g : Game) (p : SB.Perm) : (tokE g p).owner = p.ctrl := rfl
 theorem tokE_p (g : Game) (p : SB.Perm) :
     (tokE g p).p = { (tokO g p).p with
-      tapped := (tokO g p).p.tapped || g.entT (tokO g p)
-      plus := (tokO g p).p.plus + g.entP1 (tokO g p)
+      tapped := (tokO g p).p.tapped || g.entT (tokO g p) || (tokenEntryMods g (tokO g p)).1
+      plus := (tokO g p).p.plus + g.entP1 (tokO g p) + (tokenEntryMods g (tokO g p)).2
       lore := (tokO g p).p.lore + EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp } := by
   simp [tokE, entO, tokO]
 @[simp] theorem tokE_id (g : Game) (p : SB.Perm) : (tokE g p).p.id = g.fresh := by rw [tokE_p]; rfl
@@ -59,12 +87,14 @@ theorem create_counter_stamp (g : Game) (p : SB.Perm) (key : Int)
 
 /-- no replacement in force: the token enters exactly as created -/
 theorem tokE_plain (g : Game) (p : SB.Perm) (h1 : g.entT (tokO g p) = false) (h2 : g.entP1 (tokO g p) = 0)
-    (lore : EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp = 0) :
+    (lore : EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp = 0)
+    (noLayeredMods : tokenEntryMods g (tokO g p) = (false, 0)) :
     tokE g p = tokO g p := by
   unfold tokE
-  rw [entO, if_pos rfl]
+  dsimp only
+  rw [entO, if_pos rfl, h1, h2, noLayeredMods]
   have zone : (tokO g p).zone ≠ .stack := by simp [tokO]
-  simp [h1, h2, lore, zone]
+  simp [lore, zone]
 
 /-- creating never removes or changes an existing object -/
 theorem create_keeps (g : Game) (p : SB.Perm) : ∀ o ∈ g.objs, o ∈ (create g p).objs := by

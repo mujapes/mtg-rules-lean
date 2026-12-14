@@ -78,16 +78,18 @@ counters of its profile plus those the effects in force give it; one `created` e
 counter event -/
 theorem create_enters (g : Game) (p : SB.Perm) :
     ∃ n ∈ (create g p).objs, n.p.id = g.fresh ∧ n.zone = .battlefield ∧ n.token = true ∧
-      n.p.tapped = (p.tapped || g.entT (tokO g p)) ∧ n.p.plus = p.plus + g.entP1 (tokO g p) ∧
+      n.p.tapped = (p.tapped || g.entT (tokO g p) || (tokenEntryMods g (tokO g p)).1) ∧
+      n.p.plus = p.plus + g.entP1 (tokO g p) + (tokenEntryMods g (tokO g p)).2 ∧
       (create g p).evs = g.evs ++ [.created g.fresh] := by
   refine ⟨tokE g p, (create_new g p).2.2, by simp, rfl, rfl, ?_, ?_, (create_new g p).2.1⟩ <;>
     rw [tokE_p] <;> simp [tokO, SB.Perm.setF]
 
 /-- 614.1c: no entry effect in force for the token: it enters exactly as created -/
 theorem create_plain (g : Game) (p : SB.Perm) (h1 : g.entT (tokO g p) = false) (h2 : g.entP1 (tokO g p) = 0)
-    (lore : EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp = 0) :
+    (lore : EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp = 0)
+    (noLayeredMods : tokenEntryMods g (tokO g p) = (false, 0)) :
     (create g p).objs = g.objs ++ [tokO g p] := by
-  simp [create, tokE_plain g p h1 h2 lore]
+  simp [create, tokE_plain g p h1 h2 lore noLayeredMods]
 
 /-- THEOREM (400.7 with 614.12, one form for every way onto the battlefield): the new object
 (numbered by the object counter) made by a land play, a resolving permanent spell, or an effect

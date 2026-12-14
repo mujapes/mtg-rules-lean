@@ -72,7 +72,7 @@ theorem copy_enters_as_copy (pl t : Nat) (mod : SB.Perm → SB.Perm) (g : Game) 
     (tokE g (({ (mod o.p) with ctrl := pl }).reborn)).p.ctype = (mod o.p).ctype ∧
     (tokE g (({ (mod o.p) with ctrl := pl }).reborn)).p.subs = (mod o.p).subs ∧
     (tokE g (({ (mod o.p) with ctrl := pl }).reborn)).p.ctrl = pl ∧
-    (tokE g (({ (mod o.p) with ctrl := pl }).reborn)).p.tapped = g.entT (tokO g (({ (mod o.p) with ctrl := pl }).reborn)) := by
+    (tokE g (({ (mod o.p) with ctrl := pl }).reborn)).p.tapped = (g.entT (tokO g (({ (mod o.p) with ctrl := pl }).reborn)) || (tokenEntryMods g (tokO g (({ (mod o.p) with ctrl := pl }).reborn))).1) := by
   rw [copy_run pl t mod g o hf]
   refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [tokE_p, tokO]
 

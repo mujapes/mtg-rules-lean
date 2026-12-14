@@ -30,6 +30,15 @@ theorem dkG_NG (P) (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i
   dkG_all (NG P) (fun _ _ ha hb => ⟨ha, hb⟩) (idb_NG P) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial)
     (fun _ _ => fun _ _ hx => .inl hx) (fun _ => trivial) (fun _ _ => trivial) (fun i k g x hx => .inl (by simpa [actBook_fcast] using hx))
     (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun _ _ hx => .inl hx) (fun _ => fun _ _ hx => .inl hx) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
+private theorem replToken_NG (P) (p : SB.Perm) : NG P (replToken p) := by
+  intro n
+  refine ⟨?_, rep_NG P (.token p) trivial n⟩
+  intro g x found
+  have same : (tokenCreationWriteBack p g).fcast = g.fcast := by
+    unfold tokenCreationWriteBack ReplGame.wbG
+    split <;> rfl
+  exact .inl (same ▸ found)
+
 /-! ## NG -/
 
 
@@ -44,7 +53,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .first q z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .destroy t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .token p, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P _ trivial)) trivial
+  | .token p, _ => replToken_NG P p
   | .tokenOf pk, _ => by
     intro p
     cases p with
@@ -53,7 +62,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
       change NG P (if p.nonperm then .book id id_book else replToken p)
       split
       · exact fun _ _ hx => Or.inl hx
-      · exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P (.token p) trivial)) trivial
+      · exact replToken_NG P p
   | .seq a b, h => ⟨replT_NG P a h.1, replT_NG P b h.2⟩
   | .under e pl, h => replT_NG P e h
   | .bind e k, h => ⟨replT_NG P e h.1, fun n => replT_NG P (k n) (h.2 n)⟩

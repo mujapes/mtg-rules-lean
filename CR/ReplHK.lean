@@ -38,6 +38,15 @@ theorem dkG_HKD (mk : Nat → Zone → EffI) (tok : Nat → EffI) (hm : ∀ i z,
       · exact HK.refl g)
     (fun _ _ he hk => ⟨he, hk⟩) (fun _ _ => fun g => HK.refl g) (fun _ => fun g => ⟨rfl, rfl, List.prefix_refl _⟩) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ _ => trivial) (fun _ => trivial) (fun _ _ => trivial) mk tok hm ht
 
+private theorem replToken_HKD (p : SB.Perm) : HKD (replToken p) := by
+  intro n
+  refine ⟨?_, rep_HKD (.token p) trivial n⟩
+  intro g
+  unfold tokenCreationWriteBack ReplGame.wbG
+  split
+  · exact HK.refl _
+  · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+
 /-! ## HKD -/
 
 
@@ -52,7 +61,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .first q z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .destroy t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .token p, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD _ trivial)) trivial
+  | .token p, _ => replToken_HKD p
   | .tokenOf pk, _ => by
     intro p
     cases p with
@@ -61,7 +70,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
       change HKD (if p.nonperm then .book id id_book else replToken p)
       split
       · exact HK.refl
-      · exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD (.token p) trivial)) trivial
+      · exact replToken_HKD p
   | .seq a b, h => ⟨replT_HKD a h.1, replT_HKD b h.2⟩
   | .under e pl, h => replT_HKD e h
   | .bind e k, h => ⟨replT_HKD e h.1, fun n => replT_HKD (k n) (h.2 n)⟩

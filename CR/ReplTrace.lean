@@ -376,31 +376,23 @@ private theorem rep_token_run (p : SB.Perm) (n : Nat) (g : Game) :
   | zero => rfl
   | succ n ih => exact ih (create g p)
 
-/-- 616.1g: the creation replacement fixes the token count before the entry
-reader runs for each token. The entry readers see the creation write-back. -/
+/-- 616.1g and 701.7b: the creation result fixes the count before
+any of the surviving tokens is evaluated for entry replacements. -/
+theorem token_creation_resolved (p : SB.Perm) (g : Game) :
+    (replT (.token p)).run g = createN p (tokenReplacementCount p g) (tokenCreationWriteBack p g) := by
+  exact rep_token_run _ _ _
+
 theorem token_creation_before_entry (p : SB.Perm) (g : Game) (n : Nat)
-    (h : replG g (.create p.ctrl 1) = some (.create p.ctrl n)) :
-    (replT (.token p)).run g = createN p n (wbF (fun _ => some (.create p.ctrl 1)) g) := by
-  simp only [replT, replToken, evT_run, h]
-  by_cases hn : n = 1
-  · subst n
-    simp [EffI.run, createN]
-  · have hc : enc (.create p.ctrl n) ≠ enc (.create p.ctrl 1) := by
-      intro he
-      cases enc_inj he
-      exact hn rfl
-    rw [if_neg hc]
-    exact rep_token_run p n _
+    (h : replG (tokenCreationView g p) (.create p.ctrl 1) = some (.create p.ctrl n)) :
+    (replT (.token p)).run g = createN p n (tokenCreationWriteBack p g) := by
+  rw [token_creation_resolved]
+  simp [tokenReplacementCount, h]
 
-/-- When the creation output is nonempty, the first token's entry reader uses
-the state after the outer replacement has written back. -/
+/-- The first token's entry reader uses the creation write-back. -/
 theorem token_first_entry_after_replacement (p : SB.Perm) (g : Game) (n : Nat)
-    (h : replG g (.create p.ctrl 1) = some (.create p.ctrl (n + 1))) :
-    let after := wbF (fun _ => some (.create p.ctrl 1)) g
-    (replT (.token p)).run g =
-      createN p n (create after p) :=
+    (h : replG (tokenCreationView g p) (.create p.ctrl 1) = some (.create p.ctrl (n + 1))) :
+    (replT (.token p)).run g = createN p n (create (tokenCreationWriteBack p g) p) :=
   token_creation_before_entry p g (n + 1) h
-
 
 private theorem row_create_result (g : Game) (r : Rep REv) (hr : r ∈ rows g)
     (pl n : Nat) (out : REv) (h : r.rewrite (.create pl n) = some out) :
@@ -467,30 +459,15 @@ theorem create_replacement_result (g : Game) (pl n : Nat) (out : REv)
     (h : replG g (.create pl n) = some out) : ∃ k, out = .create pl k :=
   replace_create_result g pl (pickG g) (rows g).length (rows g) (fun _ hr => hr) n out h
 
-/-- 616.1g: a fixed template creates the final count using the state after
-creation replacements write back. A canceled creation creates zero tokens. -/
-theorem token_creation_resolved (p : SB.Perm) (g : Game) :
-    let proposed := fun (_ : Game) => some (REv.create p.ctrl 1)
-    let count := match replG g (.create p.ctrl 1) with
-      | some (.create _ n) => n
-      | _ => 0
-    (replT (.token p)).run g = createN p count (wbF proposed g) := by
-  dsimp only
-  cases hr : replG g (.create p.ctrl 1) with
-  | none => simp [replT, replToken, evT_run, hr, createN]
-  | some out =>
-    obtain ⟨n, rfl⟩ := create_replacement_result g p.ctrl 1 out hr
-    simpa only [hr] using token_creation_before_entry p g n hr
-
-/-- Replacement bookkeeping itself consumes no object IDs. A fixed-template
-creation consumes exactly one fresh ID per token that survives replacement. -/
+/-- Replacement write-back does not consume IDs. Only tokens that
+survive the creation replacement allocate identities. -/
 theorem token_creation_resolved_fresh (p : SB.Perm) (g : Game) :
-    ((replT (.token p)).run g).fresh = g.fresh +
-      (match replG g (.create p.ctrl 1) with
-      | some (.create _ n) => n
-      | _ => 0) := by
+    ((replT (.token p)).run g).fresh = g.fresh + tokenReplacementCount p g := by
   rw [token_creation_resolved, createN_fresh]
-  rw [wbF_fresh]
+  have same : (tokenCreationWriteBack p g).fresh = g.fresh := by
+    unfold tokenCreationWriteBack wbG
+    split <;> rfl
+  rw [same]
 
 /-- 616.1g and 701.36a: select the token template before the replacement
 writes back. Every surviving token uses that template. -/

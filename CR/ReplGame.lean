@@ -375,9 +375,37 @@ def saved (who : Game → List Nat) (g : Game) : List Nat := (who g).filter fun 
 def loseT (who : Game → List Nat) : EffI :=
   lookL (saved who) fun S => .seq (.book (loseWb S) (loseWb_book S)) (.lose fun g => (who g).filter fun p => p ∉ S)
 
-/-- Propose creation with a fixed template for every token in the replacement count. -/
+def tokenCreationTag : Nat := 133
+
+/-- A creation filter names a replacement source and the required printed
+type and color masks. Disabled rows keep their original positions so that
+replacement write-back still identifies the same stored rows. -/
+def tokenCreationView (g : Game) (p : SB.Perm) : Game :=
+  if (g.ext tokenCreationTag).isEmpty then g else
+    { g with ext := fun tag =>
+      if tag = rTag then
+        (g.ext tag).map (fun raw => match parse raw with
+          | some row =>
+            if row.pat != 8 || (g.ext tokenCreationTag).all (fun guard => match guard with
+              | [source, types, colors] => source != row.src ||
+                  (p.ctype &&& types.toNat) == types.toNat && (p.color &&& colors.toNat) == colors.toNat
+              | _ => true) then raw else []
+          | none => raw)
+      else g.ext tag }
+
+def tokenReplacementCount (p : SB.Perm) (g : Game) : Nat :=
+  match replG (tokenCreationView g p) (.create p.ctrl 1) with
+  | some (.create _ n) => n
+  | _ => 0
+
+def tokenCreationWriteBack (p : SB.Perm) (g : Game) : Game :=
+  wbG (traceG (tokenCreationView g p) (.create p.ctrl 1)) g
+
+/-- The creation stage reads the fixed template before any continuous
+effects. Each surviving token then goes through its entry stage. -/
 def replToken (p : SB.Perm) : EffI :=
-  evT (fun _ => some (.create p.ctrl 1)) (dkG (fun i z => .move i z) (rep (.token p))) (.token p)
+  .look (tokenReplacementCount p) fun count =>
+    .seq (.book (tokenCreationWriteBack p) (fun g => wbG_book _ g)) (rep (.token p) count)
 
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI

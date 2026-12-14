@@ -29,7 +29,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .first q z, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .destroy t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .sacrifice t rz, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .token p, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n _ h)) h
+  | .token p, h => fun count => ⟨trivial, rep_seat n _ h count⟩
   | .tokenOf pk, h => by
     intro g
     cases hp : pk g with
@@ -41,7 +41,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
       · simp only [replT, hp, EffI.seatOK] at *
         have hf : p.nonperm = false := Bool.eq_false_iff.mpr hn
         simp only [hf, Bool.false_eq_true, ite_false]
-        exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n (.token p) hs)) hs
+        exact fun count => ⟨trivial, rep_seat n (.token p) hs count⟩
   | .seq a b, h => ⟨replT_seat n a h.1, replT_seat n b h.2⟩
   | .under e pl, h => ⟨replT_seat n e h.1, h.2⟩
   | .bind e k, h => ⟨replT_seat n e h.1, fun m => replT_seat n (k m) (h.2 m)⟩

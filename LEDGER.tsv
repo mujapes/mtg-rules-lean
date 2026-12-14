@@ -1391,7 +1391,7 @@ rule	class	status	theorem	needs	note
 701.6b	behaviour	proved	CounterLoop.counter_no_refund	BA/701.6-Counter	R101: theorem is this rule's own content, credited to no other rule
 701.7	heading	open			
 701.7a	behaviour	proved	SplitR101b.token_on_battlefield	BA/701.7-Create	specialisation of EntryAll.create_enters
-701.7b	behaviour	open		BA/701.7-Create	cited only in module header TokenDoubleDiscard | W1 open: token-creation replacements before continuous effects: create has no replacement step (W6)
+701.7b	behaviour	partial	ReplGame.token_creation_before_entry; Gm.tokE_p	BA/701.7-Create	Creation count replacements use the unlayered token template. Tap and +1/+1 entry replacements can read prospective layered type, color, and control. General replacement families and simultaneous entry remain open.
 701.7c	none	open			
 701.8	heading	open			cited only in module header GameMoveR
 701.8a	behaviour	proved	DestroyLoop.destroy_gone		
