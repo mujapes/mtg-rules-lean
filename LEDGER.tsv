@@ -2943,7 +2943,7 @@ rule	class	status	theorem	needs	note
 804.1	behaviour	open		B2	
 804.2	behaviour	open		B2	
 805.1	behaviour	partial	PregameV.archenemy_team_setup	Shared team turns	Archenemy setup enables shared turns without sharing life or poison. Two-Headed Giant still enables the option automatically. Team seating constraints are supplied by setup data.
-805.2	behaviour	open		B2	
+805.2	behaviour	partial	Choice.teamDecision_primary	Shared team turns	The team-choice effect validates agreement and otherwise reads the rightmost live teammate’s choice. Callers supply agreement and the legal options.
 805.3	behaviour	open		B2	
 805.3a	behaviour	partial	PregameV.mullsTeamV	Shared team turns	Pregame takes supplied team mulligans in rounds and bottoms each kept hand independently. Player consultation and the acquisition of decisions are external inputs.
 805.3b	behaviour	partial	PregameV.openingSeatOrder_perm	Shared team turns	Pregame places eligible selected opening-hand cards by team order, allowing each team to order its own players. Entry triggers are collected at each placement for the first priority window when the card patterns are supplied.
@@ -2955,7 +2955,7 @@ rule	class	status	theorem	needs	note
 805.5	behaviour	open		B2	
 805.5a	behaviour	partial	Gm.seatAllowed_teammate	Shared team turns	A live Two-Headed Giant teammate can cast, activate or take a special action while their team has priority.
 805.5b	behaviour	partial	Gm.gpass_opposing	Shared team turns	Two-Headed Giant counts one pass per live team. The final team pass drives resolution or step completion.
-805.6	behaviour	open		B2	
+805.6	behaviour	partial	Choice.gatherSharedChoices_run	Shared team turns	The choice combinator orders sides and collects the entire choice list against the pre-action state. Callers supply the batch action and must implement any rule-specific simultaneous changes.
 805.6a	behaviour	partial	GameValidAll.drawStepOrder_perm	Shared team turns	The draw step accepts the active team’s chosen order. The multi-player draw effect reads all teams’ ranks before drawing and runs each player’s full draw count in that order. Card effects must supply the requested seats and ranks.
 805.7	behaviour	partial	GameWin.triggerOrderKey_same_team	Shared team turns	The priority window groups Two-Headed Giant triggers by team and lets the team order both seats’ triggers. Target-announcement order and the general shared-turn option remain open.
 805.8	behaviour	partial	GameValidAll.extraForTurn_active	Shared team turns	An extra turn granted to either live Two-Headed Giant teammate goes to that team. The step queue accepts additions for either live teammate. The addition keeps the active team, and a skip aimed at a live teammate skips the shared step. A teammate’s turn and phase skips also use the shared schedule. Choice among competing skip effects, effect-level deduplication, and team control remain open.

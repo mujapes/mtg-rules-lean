@@ -52,6 +52,81 @@ theorem villain_any (g : Game) (pl k d n : Nat) (f : Game → Nat → Bool) (hn 
 theorem choose_run (g : Game) (pl k d n : Nat) (imp : Bool) (f : Game → Nat → Bool) (o : Nat → EffI) :
     (EffI.choose pl k imp d n f o).run g = (o (pickC g pl k imp d n f)).run g := rfl
 
+/-! ## 805.2 resolving disagreement within a team -/
+
+private def rightLiveSeat (g : Game) (seat : Nat) : Option Nat :=
+  let n := g.pls.length
+  let toSeat := fun offset => (seat + n - 1 - offset) % n
+  ((List.range n).find? fun offset => liveP g (toSeat offset)).map toSeat
+
+/-- Seats are numbered in turn order. In an adjacent team, its rightmost live
+seat is the member whose nearest live neighbor on the right is from another team. -/
+def primaryPlayer (g : Game) (representative : Nat) : Nat :=
+  if teamTurns g then
+    ((List.range g.pls.length).find? fun seat =>
+      seatAllowed g representative seat &&
+        (rightLiveSeat g seat).any (fun neighbor => teamOf g neighbor != teamOf g seat)).getD representative
+  else representative
+
+/-- Read the team's agreed choice, or let its primary player decide if the team
+could not agree. Validate the choice against the state when the effect runs. -/
+def teamDecision (representative k d n : Nat) (agree : Game → Option Nat)
+    (feasible : Game → Nat → Bool) (effect : Nat → EffI) : EffI :=
+  .look (fun g =>
+    let primary := primaryPlayer g representative
+    match agree g with
+    | some pick => if pick < n ∧ feasible g pick = true then pick else pickC g primary k false d n feasible
+    | none => pickC g primary k false d n feasible) effect
+
+theorem teamDecision_primary (g : Game) (representative k d n : Nat) (agree : Game → Option Nat)
+    (feasible : Game → Nat → Bool) (effect : Nat → EffI) (h : agree g = none)
+    (hn : g.picks (primaryPlayer g representative, k) < n)
+    (hf : feasible g (g.picks (primaryPlayer g representative, k)) = true) :
+    (teamDecision representative k d n agree feasible effect).run g =
+      (effect (g.picks (primaryPlayer g representative, k))).run g := by
+  simp only [teamDecision, EffI.run, h]
+  rw [pick_kept g _ k d n false feasible hn (.inr hf)]
+
+/-! ## 805.6 shared-turn choices before a simultaneous action -/
+
+/-- Order the participating seats by side, preserving the chosen order within
+each side. The representative of the active side comes from the turn state. -/
+def sharedChoiceOrder (g : Game) (n active : Nat) (withinTeam : Nat → Nat) (seats : List Nat) : List Nat :=
+  let key := triggerOrderKey g n active
+  seats.mergeSort fun a b =>
+    if key a = key b && teamTurns g then decide (withinTeam a ≤ withinTeam b) else decide (key a ≤ key b)
+
+theorem sharedChoiceOrder_perm (g : Game) (n active : Nat) (withinTeam : Nat → Nat) (seats : List Nat) :
+    (sharedChoiceOrder g n active withinTeam seats).Perm seats :=
+  List.mergeSort_perm _ _
+
+/-- Collect the ordered choices before invoking the action that uses them.
+Later players can account for choices already made. No action runs between choices. -/
+def gatherSharedChoices (k : Nat) (fallback options : Nat → Nat)
+    (feasible : Game → List (Nat × Nat) → Nat → Nat → Bool) (action : List (Nat × Nat) → EffI) :
+    List Nat → List (Nat × Nat) → EffI
+  | [], decisions => action decisions
+  | pl :: rest, decisions =>
+    .choose pl k false (fallback pl) (options pl) (fun g i => feasible g decisions pl i) fun i =>
+      gatherSharedChoices k fallback options feasible action rest (decisions ++ [(pl, i)])
+
+def sharedChoiceValues (g : Game) (k : Nat) (fallback options : Nat → Nat)
+    (feasible : Game → List (Nat × Nat) → Nat → Nat → Bool)
+    (seats : List Nat) (prev : List (Nat × Nat) := []) : List (Nat × Nat) :=
+  seats.foldl (fun decisions pl =>
+    decisions ++ [(pl, pickC g pl k false (fallback pl) (options pl) (fun state i => feasible state decisions pl i))]) prev
+
+theorem gatherSharedChoices_run (g : Game) (k : Nat) (fallback options : Nat → Nat)
+    (feasible : Game → List (Nat × Nat) → Nat → Nat → Bool) (action : List (Nat × Nat) → EffI)
+    (seats : List Nat) (prev : List (Nat × Nat)) :
+    (gatherSharedChoices k fallback options feasible action seats prev).run g =
+      (action (sharedChoiceValues g k fallback options feasible seats prev)).run g := by
+  induction seats generalizing prev with
+  | nil => rfl
+  | cons pl rest ih =>
+    simp only [gatherSharedChoices, EffI.run, sharedChoiceValues, List.foldl_cons]
+    exact ih _
+
 /-! ## 805.9 choosing a specific active player during an effect -/
 
 /-- Read the controller's choice at resolution. In a shared turn, only seats
