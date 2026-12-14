@@ -13,7 +13,7 @@ import CR.GameMoveR
          commander keeps its identity across zone changes for this rule: 903.3)
 -/
 namespace CR.Cmd
-open CR
+open CR CR.Gm
 
 /-- casts from the command zone so far, per commander card -/
 def tax (casts : Nat) : Nat := 2 * casts
@@ -87,9 +87,45 @@ theorem sbaReturn_only_gy_exile (e : Event) (old n : Nat) (fr to : Zone) (he : e
     (h : sbaReturnOK true e = true) : to = .graveyard ∨ to = .exile := by
   subst he; simp [sbaReturnOK] at h; exact h
 
-/-! ## 903.8 casting from the command zone on the game -/
-open CR.Gm
+/-! ## Commander references (903.3d) -/
 
+private def designatedCard (o : GO) : Bool :=
+  o.cmdr.isSome && !o.token && !o.copy
+
+/-- An independently represented commander card in the specified zone. -/
+def commanderCardIn (z : Zone) (o : GO) : Bool :=
+  o.zone == z && o.partOf.isNone && designatedCard o
+
+/-- A permanent can be a commander through one of the cards merged into it. -/
+def commanderPermanent (g : Game) (o : GO) : Bool :=
+  onBf o && (designatedCard o || g.objs.any (fun part =>
+    part.zone == .phased && part.partOf == some o.p.id && designatedCard part))
+
+def controlsCommander (g : Game) (player : Nat) : Bool :=
+  g.objs.any (fun o => commanderPermanent g o && ctlLive g o == player)
+
+/-- Read the spell identity from the cast event. Copies and cards in other zones do not qualify. -/
+def castCommander (v : GV) (player : Nat) : Event → Bool
+  | .cast spell _ caster =>
+    caster == player && v.objs.any (fun o => o.p.id == spell && commanderCardIn .stack o)
+  | _ => false
+
+theorem controlsCommander_spec (g : Game) (player : Nat) :
+    controlsCommander g player = true ↔ ∃ o ∈ g.objs,
+      commanderPermanent g o = true ∧ ctlLive g o = player := by
+  simp [controlsCommander, List.any_eq_true]
+
+theorem castCommander_spec (v : GV) (player spell name caster : Nat) :
+    castCommander v player (.cast spell name caster) = true ↔
+      caster = player ∧ ∃ o ∈ v.objs, o.p.id = spell ∧ commanderCardIn .stack o = true := by
+  simp [castCommander, List.any_eq_true]
+
+theorem commanderCardIn_spec (z : Zone) (o : GO) :
+    commanderCardIn z o = true ↔
+      o.zone = z ∧ o.partOf = none ∧ o.cmdr.isSome = true ∧ o.token = false ∧ o.copy = false := by
+  simp [commanderCardIn, designatedCard, and_assoc]
+
+/-! ## 903.8 casting from the command zone on the game -/
 def findIn (g : Game) (z : Zone) (pl i : Nat) : Option GO :=
   g.objs.find? fun o => o.p.id == i && o.zone == z && holderOf o == pl
 

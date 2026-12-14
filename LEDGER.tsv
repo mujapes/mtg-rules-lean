@@ -3101,7 +3101,7 @@ rule	class	status	theorem	needs	note
 903.3a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.3b	behaviour	proved	CovW1b_K14.meld_one_permanent	B3	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b: the melded permanent carries either card's commander designation (GO.cmdr)
 903.3c	behaviour	partial	CovW1b_K14.merge_commander_component	B3	Merging retains one commander designation, including when the commander component is placed beneath the permanent. A merge involving multiple designated cards still needs separate commander identities.
-903.3d	behaviour	open		B3	
+903.3d	behaviour	proved-guarded	Cmd.controlsCommander_spec; Cmd.castCommander_spec; Cmd.commanderCardIn_spec	B3	Card effects can query controlled battlefield commanders, a commander spell by its cast event and current stack identity, and designated cards in a specified zone.
 903.3e	behaviour	open		B3	
 903.4	none	open	KwPartner.CD	B3	color identity definition
 903.4a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
