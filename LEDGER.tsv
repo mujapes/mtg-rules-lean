@@ -37,7 +37,7 @@ rule	class	status	theorem	needs	note
 103.1b	behaviour	open		B7	
 103.1c	behaviour	open		B7	
 103.2	behaviour	open		B7	
-103.2a	behaviour	open		B7	
+103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
 103.2b	behaviour	open		B7	
 103.2c	behaviour	open		B7	
 103.2d	behaviour	open		B7	

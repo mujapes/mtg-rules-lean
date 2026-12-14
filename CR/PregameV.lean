@@ -123,11 +123,37 @@ def mullsV (c : Cfg) (pl : Nat) (requested : List (List Nat)) (bot : List Nat) (
   if shs = [] then kept
   else bottomNew pl kept.fresh (toLibAll pl (bot.take (bottomN c shs.length)) kept)
 
+private def startsInCommand (c : Cfg) (o : GO) : Bool :=
+  c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id
+
+private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
+
+/-- 103.2a / 400.11: sideboard cards belong outside the game's objects.
+Bring selected variant cards into the setup's command-zone collection. -/
+def setupSideboard (c : Cfg) (g : Game) : Game :=
+  let aside := fun o : GO =>
+    (o.zone == .outside || (c.side.contains o.p.id && o.zone == .library)) && !startsInCommand c o
+  let cards := g.objs.filter aside
+  let command := g.outside.filter (fun o => startsInCommand c o && !g.objs.any (sameCard o))
+  { g with
+    objs := g.objs.filter (fun o => !aside o) ++ command
+    outside := g.outside.filter (fun o => !(startsInCommand c o || cards.any (sameCard o))) ++
+      cards.map (fun o => { o with zone := .outside }) }
+
+theorem sideboard_card_outside (c : Cfg) (g : Game) (o : GO)
+    (ho : o ∈ g.objs) (hs : c.side.contains o.p.id = true) (hl : o.zone = .library)
+    (hc : startsInCommand c o = false) :
+    { o with zone := .outside } ∈ (setupSideboard c g).outside := by
+  unfold setupSideboard
+  apply List.mem_append_right
+  apply List.mem_map.mpr
+  exact ⟨o, List.mem_filter.mpr ⟨ho, by simp [List.contains_iff_mem.mp hs, hl, hc]⟩, rfl⟩
+
 /-- 103.2a/c/e: zone set-up before shuffling -/
 def setupZ (c : Cfg) (g : Game) : Game :=
-  let g1 := { g with objs := g.objs.map (fun (o : GO) => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) }
+  let g1 := setupSideboard c g
   let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
-  let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
+  let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if startsInCommand c o then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
   { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
              dlook := g3.dlook ++ (g3.objs.filter (fun (o : GO) => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun (o : GO) => (o.owner, o.p.id)) }
 
