@@ -165,4 +165,24 @@ theorem mandatoryDraw_stops (allowed mandatory : FC → FIn → Prop) (unlimited
     gameOver R.table.n (recordMandatoryDraw R ctr cpy dest tgt legal X a allowed mandatory unlimited s certificate) = true := by
   simp [gameOver, recordMandatoryDraw, setGame, EffWinLose.globalDraw_recorded]
 
+theorem mandatoryDraw_freezes_run (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (certificate : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s)
+    (inputs : List FIn) :
+    let drawn := recordMandatoryDraw R ctr cpy dest tgt legal X a allowed mandatory unlimited s certificate
+    lrun R ctr cpy dest tgt legal X a inputs drawn = drawn :=
+  lrun_over R ctr cpy dest tgt legal X a inputs _
+    (mandatoryDraw_stops R ctr cpy dest tgt legal X a allowed mandatory unlimited s certificate)
+
+theorem mandatoryDraw_keeps_invariants (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
+    (s : FC) (certificate : MandatoryLoop R ctr cpy dest tgt legal X a allowed mandatory unlimited s)
+    (valid : FCOK s) (priority : FCPrio R.table.n s) :
+    let drawn := recordMandatoryDraw R ctr cpy dest tgt legal X a allowed mandatory unlimited s certificate
+    FCOK drawn ∧ FCPrio R.table.n drawn := by
+  let g := EffWinLose.drawE.run s.cc.c.ps.s.g
+  have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := rfl
+  have inv := setGame_inv g s.cc.c valid.1 ids rfl rfl
+  have slots := v6_of_back s.cc.c.ps.s (setGame g s.cc.c).ps.s
+    (keeps_of_map _ _ ids.symm) (fun _ mem _ => mem) valid.2.1
+  exact ⟨⟨inv, slots, valid.2.2⟩, priority⟩
+
 end CR.RunRelation

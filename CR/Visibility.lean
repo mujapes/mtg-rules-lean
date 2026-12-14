@@ -1,5 +1,6 @@
 import CR.GameTrig
 import CR.GameCards
+import CR.GameSpell
 
 /-! A card-face observation for a single viewer. The game still stores full state
 and random inputs for the rules interpreter. Observations allow authorized looks
@@ -47,6 +48,27 @@ theorem owner_sees_hand_card (g : Game) (o : GO) (zone : o.zone = .hand)
 theorem private_look_visible (g : Game) (viewer : Nat) (o : GO)
     (look : (o.p.id, some viewer) ∈ g.rvl) : faceName g viewer o = some o.p.name := by
   simp [faceName, faceVisible, look]
+
+/-- A reveal or look recorded for a previous object does not make the
+new object visible after it moves into a library. Permission records must
+refer to IDs already allocated by the game. -/
+theorem moved_to_library_hides_new_object (g : Game) (viewer : Nat) (old : GO)
+    (reveals : ∀ r ∈ g.rvl, r.1 < g.fresh)
+    (looks : ∀ r ∈ g.dlook, r.2 < g.fresh) :
+    ∃ new ∈ (moveTo g old .library).objs, new.p.id = g.fresh ∧
+      faceName (moveTo g old .library) viewer new = none := by
+  let new : GO :=
+    { old with
+      zone := .library
+      p := ({ old.p with id := g.fresh, ctrl := zctl old .library, ts := g.fresh }).reborn }
+  refine ⟨new, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
+  apply library_card_requires_permission _ _ _ rfl
+  · intro stale
+    exact Nat.lt_irrefl _ (reveals (g.fresh, none) stale)
+  · intro stale
+    exact Nat.lt_irrefl _ (reveals (g.fresh, some viewer) stale)
+  · intro stale
+    exact Nat.lt_irrefl _ (looks (viewer, g.fresh) stale)
 
 theorem name_change_hidden (g : Game) (viewer : Nat) (o : GO) (name : Nat)
     (hidden : faceVisible g viewer o = false) :
