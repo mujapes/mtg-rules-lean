@@ -1462,7 +1462,7 @@ rule	class	status	theorem	needs	note
 701.22	heading	open			cited only in module header LibOps
 701.22a	behaviour	proved	CovW1_K25.scry_shape	BA/701.22-Scry	cited only in module header LibOps | W1: hub H6 EffI.arrange; scry = freeze top N ids (EffI.look) + arrange top/bottom; +scry_same_objects
 701.22b	behaviour	proved	CovW1c_K25.scry_zero		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W1 open: scry 0 no event: scryE emits no scry event at all (Event.ext scry not wired) (W6) | W1c: scry 0 leaves the game unchanged (no event)
-701.22c	behaviour	open		BA/701.22-Scry	W1 open: simultaneous scry: no multi-player simultaneous look (W6)
+701.22c	behaviour	proved-guarded	CovW1c_K25.scryViews_records; CovW1c_K25.scryOrder_apnap	BA/701.22-Scry	The game captures every live player’s viewed cards, records private looks, reads all choices in APNAP order, and only then applies the disjoint library arrangements. Completion events follow the batch.
 701.22d	behaviour	proved	CovW3_W1a.scry_event_last	BA/701.22-Scry	R110: pattern only, not wired to the machine's own action (KwR110a.doneE leaf combinator; done_fires on real collect) | W1 open: "whenever you scry" after completion: scry event not emitted (W6) | W3 warm-up: the machine's scry (CovW1_K25.scryE, now ending with ActEv.actEv) logs its event last, whatever was possible
 701.23	heading	restated	LibOps.searchOK		cited only on a definition, no behaviour theorem
 701.23a	behaviour	proved	KwSearchLoop.search_found		

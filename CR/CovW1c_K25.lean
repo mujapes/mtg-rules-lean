@@ -1,5 +1,6 @@
 import CR.CovW1b_K25
 import CR.CovW1c_K19
+import CR.CovR93
 /-!
 # W1c K25/K10: surveil, explore, shuffling with cards kept out or placed (on the machine)
 
@@ -224,5 +225,87 @@ theorem scry_zero (pl : Nat) (bot : Nat → Bool) (key : Game → Nat → Nat) (
       List.filter_eq_self.mpr (fun o _ => by simp)
     unfold arrObjs arrSel; rw [e1, e2]; cases tp <;> simp
   rw [h true (fun i => !bot i), h false bot]
+
+/-! ## 701.22c: simultaneous scry -/
+
+abbrev ScryView := Nat × List Nat
+
+def scryOrder (n active : Nat) (amount : Nat → Nat) (g : Game) : List Nat :=
+  ((List.range n).filter fun player => liveP g player && amount player != 0).mergeSort
+    fun a b => decide (triggerOrderKey g n active a ≤ triggerOrderKey g n active b)
+
+private def captureScry (amount : Nat → Nat) (players : List Nat)
+    (use : List ScryView → EffI) : EffI :=
+  match players with
+  | [] => use []
+  | player :: rest =>
+    ReplGame.lookL (fun g => ((lib g player).take (amount player)).map (·.p.id)) fun cards =>
+      captureScry amount rest (fun views => use ((player, cards) :: views))
+
+/-- One private-look record for every viewed card. No library has been
+reordered when these looks or the following choices are read. -/
+def scryViews (views : List ScryView) : EffI :=
+  views.foldr (fun (player, cards) next => .seq (CovR93.lookE player cards) next) (.prims 0 [])
+
+private abbrev ScryPlacement := Nat × Bool × Nat
+
+private def arrangeScry (player : Nat) (placements : List ScryPlacement) : EffI :=
+  let selected (bottom : Bool) (_ : Game) (o : GO) :=
+    placements.any fun (id, down, _) => id == o.p.id && down == bottom
+  let order (_ : Game) (id : Nat) :=
+    ((placements.find? (·.1 == id)).map (·.2.2)).getD 0
+  .seq (.arrange player (selected false) true order) (.arrange player (selected true) false order)
+
+private def decideScryCards (bottom : Nat → Nat → Game → Bool)
+    (key : Nat → Nat → Game → Nat) (player : Nat) (cards : List Nat)
+    (use : List ScryPlacement → EffI) : EffI :=
+  match cards with
+  | [] => use []
+  | id :: rest =>
+    .look (fun g => if bottom player id g then 1 else 0) fun down =>
+      .look (key player id) fun order =>
+        decideScryCards bottom key player rest (fun chosen => use ((id, down == 1, order) :: chosen))
+
+private def decideScryViews (bottom : Nat → Nat → Game → Bool)
+    (key : Nat → Nat → Game → Nat) (views : List ScryView)
+    (use : List (Nat × List ScryPlacement) → EffI) : EffI :=
+  match views with
+  | [] => use []
+  | (player, cards) :: rest =>
+    decideScryCards bottom key player cards fun chosen =>
+      decideScryViews bottom key rest (fun others => use ((player, chosen) :: others))
+
+/-- Freeze every viewed card, reveal the private looks, and make all
+choices in APNAP order. The arrangements affect disjoint libraries and
+produce no intermediate game event. Completion events follow the batch. -/
+def scryTogether (n active : Nat) (amount : Nat → Nat)
+    (bottom : Nat → Nat → Game → Bool) (key : Nat → Nat → Game → Nat) : EffI :=
+  ReplGame.lookL (scryOrder n active amount) fun players =>
+    captureScry amount players fun views =>
+      .seq (scryViews views) (decideScryViews bottom key views fun choices =>
+        .seq (choices.foldr (fun (player, chosen) next => .seq (arrangeScry player chosen) next) (.prims 0 []))
+          (players.foldr (fun player next => .seq (ActEv.actEv 10 player (amount player)) next) (.prims 0 [])))
+
+theorem scryViews_records (views : List ScryView) (g : Game) :
+    (scryViews views).run g =
+      { g with rvl := g.rvl ++ views.flatMap fun (player, cards) => cards.map (fun card => (card, some player)) } := by
+  induction views generalizing g with
+  | nil => simp [scryViews, EffI.run, runPrims]
+  | cons view rest ih =>
+    obtain ⟨player, cards⟩ := view
+    change (scryViews rest).run (CovR93.lookG player cards g) = _
+    rw [ih]
+    simp [CovR93.lookG, List.append_assoc]
+
+theorem scryOrder_apnap (n active : Nat) (amount : Nat → Nat) (g : Game) :
+    (scryOrder n active amount g).Pairwise
+      (fun a b => triggerOrderKey g n active a ≤ triggerOrderKey g n active b) := by
+  let k := triggerOrderKey g n active
+  unfold scryOrder
+  have ordered := List.pairwise_mergeSort (le := fun a b => decide (k a ≤ k b))
+    (fun _ _ _ hab hbc => decide_eq_true (Nat.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+    (fun a b => by simp; omega)
+    ((List.range n).filter fun player => liveP g player && amount player != 0)
+  exact ordered.imp (fun h => of_decide_eq_true h)
 
 end CR.CovW1c_K25
