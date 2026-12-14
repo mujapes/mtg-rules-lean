@@ -1548,7 +1548,7 @@ rule	class	status	theorem	needs	note
 701.38c	behaviour	open		BA/701.38-Vote	SWEEP: definitional, no separate machine consequence: "voting" is a card-data naming of a chooseAll sequence; the machine has no vote event to distinguish an actual vote from other choices
 701.38d	behaviour	proved	CovW3_K01.vote_run	ballot list def; need vote effect in Game	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3: a player's several votes are consecutive, at the time they would vote
 701.39	heading	open			cited only in module header CtrActs
-701.39a	behaviour	open		BA/701.39-Bolster	W0b -> W1: missing hook: bolster picks least LAYERED toughness among your creatures (needs refresh-before-read + tie choice); prims read stored Perm.tough | W1 open: bolster: least layered toughness needs refresh before read (W6)
+701.39a	behaviour	proved-guarded	CtrA.bolsterPick_legal; CtrA.bolsterE_spec	BA/701.39-Bolster	The resolving effect chooses a creature of least current toughness using the live type and control layers and the canonical power and toughness calculation. It places counters through the ordinary counter effect.
 701.40	heading	open			cited only in module header FaceDown
 701.40a	behaviour	proved	KwIncubate.manifest_down		
 701.40b	behaviour	proved	CovW2_K12.manifest_up	R101 (c) PARTIAL: up move exists (FaceUpLoop), creature-card + mana-cost condition is in oracle R.mayUp	R101 (c) PARTIAL: up move exists (FaceUpLoop), creature-card + mana-cost condition is in oracle R.mayUp | W2: proved
