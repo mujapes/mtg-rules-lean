@@ -41,14 +41,25 @@ theorem discWb_hk (g : Game) (pl i : Nat) : HK g (discWb g pl i) := by
   · unfold ReplGame.wbG; split <;> simp [ReplGame.rTag, KwSneak.sneakTgtTag]
   · exact List.prefix_refl _
 
+private theorem discardTo_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
+    HK g (discardTo R pl ids g) :=
+  foldl_hk (fun g i => if overMax R g pl then (disc1 pl i (discZ g i)).run (discWb g pl i) else g)
+    (fun g i => by
+      split
+      · exact (discWb_hk g pl i).trans (run_hk _ _ trivial)
+      · exact HK.refl _) ids g
+
 theorem discG_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : HK g (discG R pl ids g) := by
-  have h1 : HK g (discardTo R pl ids g) :=
-    foldl_hk _ (fun g i => by split
-                              · exact (discWb_hk g pl i).trans (run_hk _ _ trivial)
-                              · exact HK.refl _) ids g
+  have h1 := discardTo_hk R pl ids g
   unfold discG; dsimp only; split
   · exact h1
   · exact h1.trans ⟨rfl, rfl, List.prefix_refl _⟩
+
+theorem discTeamG_hk (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
+    HK g (discTeamG R ap ids g).1 := by
+  apply discTeamG_preserves R ap ids g (HK g) (HK.refl g)
+  · exact fun state pl h => h.trans (discardTo_hk R pl ids state)
+  · exact fun _ h => h.trans ⟨rfl, rfl, List.prefix_refl _⟩
 
 /-- trigC (708.9 reveals through EnterTF.postMove) only appends ext rows -/
 theorem trigC_hk (abil fx once pre) (cc : CC) : WK cc.c.ps.s (trigC abil fx once pre cc).c.ps.s :=
@@ -74,7 +85,9 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
   · rw [if_pos hd]
     split
     · unfold discStep; split
-      · refine HK.trans ?_ (hcR _ _); exact discG_hk _ _ _ _
+      · dsimp only; split
+        · exact discTeamG_hk _ _ _ _
+        · refine HK.trans ?_ (hcR _ _); exact discTeamG_hk _ _ _ _
       · exact HK.refl _
     · exact HK.trans (advStepX_hk R _ (skipX_hk R s X hX) hT a (fsOf s)) (settleC_hk R _)
   · rw [if_neg hd]

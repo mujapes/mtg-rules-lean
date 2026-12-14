@@ -405,6 +405,10 @@ def drawStepSeats (ap : Nat) (g : Game) : List Nat :=
   if shared g then (mates g ap).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
   else [ap]
 
+/-- 514.1 / 805.4: each live player taking the turn checks their own hand limit. -/
+def turnOverMax (R : Rules) (g : Game) (ap : Nat) : Bool :=
+  (drawStepSeats ap g).any (overMax R g)
+
 /-- The active team supplies its order. The selection of seats does not
 depend on that choice. -/
 def drawStepOrder (X : RCtx) (ap : Nat) (g : Game) : List Nat :=
@@ -430,7 +434,7 @@ def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
   if p.step = .draw then
     window (wsys R.abil) R.table.n p.active { s with g := drawStepC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
-  else if p.step = .cleanup && overMax R s.g p.active then s
+  else if p.step = .cleanup && turnOverMax R s.g p.active then s
   else { s with g := tbaG R p (loreG p (dnEnter X p (enterP p s.g))) }   -- W4: the variant turn-based action (tbaG); R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
 
 /-- the day/night transforms keep every loop invariant (R34; R37: objects change in place, ids/zones kept) -/

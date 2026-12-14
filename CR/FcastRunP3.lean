@@ -163,7 +163,10 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
   · rw [if_pos hd]
     split
     · unfold discStep; split
-      · fr_by cmove_fr R hR X hX ctr cpy dest tgt legal _ _
+      · rename_i ids
+        dsimp only; split
+        · exact FR.same (discTeamG_fc R s.pos.active ids s.cc.c.ps.s.g)
+        · fr_by cmove_fr R hR X hX ctr cpy dest tgt legal _ _
       · fr_rfl
     · apply FR.after _ (advStepX_fr R _ (skipX_ng R s X hX) a (fsOf s))
       all_goals (try fr_by settleC_fr R _)

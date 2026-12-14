@@ -25,7 +25,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hl : ∀ (c : CS) pl i, Rel c.ps.s (landC R c pl i).ps.s)
     (hp : ∀ mv tg, (actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv) = false →
       Rel s.cc.c.ps.s (preAct s (actTg (tgtC s tgt) tg) mv).cc.c.ps.s)
-    (hd : ∀ ids, Rel s.cc.c.ps.s { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g })
+    (hd : ∀ ids, Rel s.cc.c.ps.s { s.cc.c.ps.s with g := (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 })
     (hc : ∀ pl, Rel s.cc.c.ps.s (setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c).ps.s)
     (ho : ∀ pl rk tc ch, Rel s.cc.c.ps.s (setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc).ps.s)
     (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upG s.cc.c.ps.s.g i) s.cc.c).ps.s)
@@ -45,7 +45,12 @@ by
   by_cases hd' : s.cc.c.ps.stepDone = true
   · rw [if_pos hd']
     by_cases hh : holdC R s = true
-    · rw [if_pos hh]; cases i <;> first | exact refl _ | exact trans (hm _ _ _ _) (hd _)
+    · rw [if_pos hh]
+      cases i <;> try exact refl _
+      dsimp only [discStep]
+      split
+      · exact hd _
+      · exact trans (hm _ _ _ _) (hd _)
     · rw [if_neg hh]; exact trans (hs _) (hx (skipX R s X) (fsOf s))
   · rw [if_neg hd']
     cases i with

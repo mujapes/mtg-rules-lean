@@ -53,11 +53,18 @@ theorem dropC_out (c : CS) : (dropC c).ps.s.g.outside = c.ps.s.g.outside := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).outside = _
   exact foldl_out _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
 
+theorem discTeamG_out (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
+    (discTeamG R ap ids g).1.outside = g.outside := by
+  apply discTeamG_preserves R ap ids g (fun state => state.outside = g.outside) rfl
+  · intro state pl h
+    exact (foldl_out _ (fun g i => by split; exact run_outside_eq (disc1 pl i (discZ g i)) (discWb g pl i) (fun x => x); rfl) ids state).trans h
+  · exact fun _ h => h
+
 syntax "gout" : tactic
 macro_rules | `(tactic| gout) => `(tactic| first | rfl | (split <;> gout) |
   (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_out, attachPG_out, runPrims_out, moveFirst_out, moveBf_out, setTap_out,
-    putOnto_out, step_out, tapAll_out, sacAll_outside, retAll_outside, exGy_outside, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_out, discG_out] <;> gout))
+    putOnto_out, step_out, tapAll_out, sacAll_outside, retAll_outside, exGy_outside, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_out, discG_out, discTeamG_out] <;> gout))
 
 macro "or_rfl" : tactic => `(tactic| (apply OR.same; gout))
 macro "or_by " t:term : tactic => `(tactic| (apply OR.mid ($t) <;> gout))

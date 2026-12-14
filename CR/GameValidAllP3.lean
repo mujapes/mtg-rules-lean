@@ -227,19 +227,57 @@ def discG (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
   let g1 := discardTo R pl ids g
   if overMax R g1 pl then g1 else cleanupG g1
 
-/-- 514.1: the cleanup step cannot end while the active player is over maximum hand size -/
-def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && overMax R s.cc.c.ps.s.g s.pos.active
+/-- 514.1 / 805.4: each teammate discards only from their own hand.
+Damage and expiring effects are cleaned up only when every hand is within its limit. -/
+def discardTeam (R : Rules) (ids : List Nat) (seats : List Nat) (g : Game) : Game :=
+  seats.foldl (fun state pl => discardTo R pl ids state) g
 
-/-- 514.1 + 514.3a: the active player's discard, then SBAs/triggers (117.5); if anything went
-on the stack players get priority and another cleanup step follows -/
+/-- The Boolean reports whether a shared discard is incomplete. -/
+def discTeamG (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) : Game × Bool :=
+  if shared g then
+    let g1 := discardTeam R ids (drawStepSeats ap g) g
+    if turnOverMax R g1 ap then (g1, true) else (cleanupG g1, false)
+  else (discG R ap ids g, false)
+
+theorem discTeamG_preserves (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) (P : Game → Prop)
+    (h : P g) (discard : ∀ state pl, P state → P (discardTo R pl ids state))
+    (clean : ∀ state, P state → P (cleanupG state)) :
+    P (discTeamG R ap ids g).1 := by
+  unfold discTeamG
+  split
+  · dsimp only
+    have folded : ∀ seats state, P state → P (discardTeam R ids seats state) := by
+      intro seats state hp
+      induction seats generalizing state with
+      | nil => exact hp
+      | cons pl more ih => exact ih _ (discard _ pl hp)
+    have hd := folded (drawStepSeats ap g) g h
+    split
+    · exact hd
+    · exact clean _ hd
+  · unfold discG
+    dsimp only
+    split
+    · exact discard _ ap h
+    · exact clean _ (discard _ ap h)
+
+/-- 514.1: cleanup waits for every player taking this turn to meet their hand limit. -/
+def holdC (R : Rules) (s : FC) : Bool := s.pos.step == .cleanup && turnOverMax R s.cc.c.ps.s.g s.pos.active
+
+/-- 514.1 + 514.3a: after the required discards, check for SBAs and triggers.
+If the shared discard is incomplete, stay in cleanup without offering priority. -/
 def discStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FIn → FC
   | .discard ids =>
     let ap := s.pos.active
-    let c1 : CS := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R ap ids s.cc.c.ps.s.g } } }
-    let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
-    let quiet := cc2.c.ps.s.stack.isEmpty
-    { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
+    let cleanup := discTeamG R ap ids s.cc.c.ps.s.g
+    let c1 := setGame cleanup.1 s.cc.c
+    if cleanup.2 then
+      { s with cc := prune { s.cc with c := { c1 with ps := { c1.ps with stepDone := true } } } }
+    else
+      let cc2 := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X { s.cc with c := c1 }
+      let quiet := cc2.c.ps.s.stack.isEmpty
+      { s with cc := { cc2 with c := { cc2.c with ps := { cc2.c.ps with stepDone := quiet, passes := 0 } } }, again := !quiet }
   | _ => s
 
 def DQ (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g ∧ Valid₆ s
@@ -312,6 +350,24 @@ theorem discG_ok (R : Rules) (pl : Nat) (ids : List Nat) (c : CS) (h : Inv c) (h
   · exact ⟨i1, d.2.2.2⟩
   · exact ⟨editG_inv _ cleanup_pure _ i1, editG_v6 _ cleanup_pure (setGame (discardTo R pl ids c.ps.s.g) c) d.2.2.2⟩
 
+theorem discardTeam_ok (R : Rules) (ids : List Nat) :
+    ∀ (seats : List Nat) (s : WG), DQ s → DQ { s with g := discardTeam R ids seats s.g }
+  | [], _, h => h
+  | pl :: rest, s, h => discardTeam_ok R ids rest _ (discardTo_ok R pl ids s h)
+
+theorem discTeamG_ok (R : Rules) (ap : Nat) (ids : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (discTeamG R ap ids c.ps.s.g).1 c) ∧ Valid₆ (setGame (discTeamG R ap ids c.ps.s.g).1 c).ps.s := by
+  unfold discTeamG
+  split
+  · dsimp only
+    let d := discardTeam R ids (drawStepSeats ap c.ps.s.g) c.ps.s.g
+    have hd := discardTeam_ok R ids (drawStepSeats ap c.ps.s.g) c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
+    have hi : Inv (setGame d c) := ⟨hd.1, hd.2.1, hd.2.2.1⟩
+    split
+    · exact ⟨hi, hd.2.2.2⟩
+    · exact ⟨editG_inv _ cleanup_pure _ hi, editG_v6 _ cleanup_pure (setGame d c) hd.2.2.2⟩
+  · exact discG_ok R ap ids c h h6
+
 theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (landC R c pl i) ∧ Valid₆ (landC R c pl i).ps.s := by
   unfold landC; split
@@ -347,20 +403,25 @@ theorem discStep_ok (R ctr cpy dest tgt legal X) (s : FC) (i : FIn)
       CombatOK (discStep R ctr cpy dest tgt legal X s i).cc := by
   unfold discStep; split
   · rename_i ids
-    have d := discG_ok R s.pos.active ids s.cc.c h.1 h.2.1
-    have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } }
-      d.1 d.2
-    exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+    have d := discTeamG_ok R s.pos.active ids s.cc.c h.1 h.2.1
+    dsimp only
+    split
+    · exact ⟨d.1, d.2, prune_ok _⟩
+    · have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c } d.1 d.2
+      exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
   · exact h
 
 theorem discStep_prio (R ctr cpy dest tgt legal X) (s : FC) (i : FIn) (h : PrioOK R.table.n s.cc.c) :
     PrioOK R.table.n (discStep R ctr cpy dest tgt legal X s i).cc.c := by
   unfold discStep; split
   · rename_i ids
-    have := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-      { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := discG R s.pos.active ids s.cc.c.ps.s.g } } } } h
-    exact ⟨this.1, this.2.1, R.table.hn⟩
+    dsimp only
+    split
+    · exact h
+    · have hp := cmove_prio R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        { s.cc with c := setGame (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 s.cc.c } h
+      exact ⟨hp.1, hp.2.1, R.table.hn⟩
   · exact h
 
 /-- 500.4: when a step or phase ends, unused mana empties from every pool -/

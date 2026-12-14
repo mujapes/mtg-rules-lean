@@ -112,6 +112,12 @@ theorem discG_seats {n : Nat} (R : Rules) (p : TurnPos) (pl : Nat) (ids : List N
   · exact h1
   · exact enter_seats { p with step := .cleanup } _ h1
 
+theorem discTeamG_seats {n : Nat} (R : Rules) (p : TurnPos) (ap : Nat) (ids : List Nat)
+    (g : Game) (h : Seats n g) : Seats n (discTeamG R ap ids g).1 :=
+  discTeamG_preserves R ap ids g (Seats n) h
+    (fun state pl hs => discardTo_seats R pl ids state hs)
+    (fun state hs => enter_seats { p with step := .cleanup } state hs)
+
 theorem skipX_ok {n : Nat} (R : Rules) (s : FC) (X : RCtx) (hX : RCtxOK n X) : RCtxOK n (skipX R s X) := by
   unfold skipX; split
   · refine ⟨?_, hX.2⟩; intro g ap e he; simp only [Option.some.injEq] at he; subst he; trivial
@@ -218,7 +224,9 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
   · rw [if_pos hd]
     split
     · unfold discStep; split
-      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discG_seats R s.pos s.pos.active _ _ h)
+      · dsimp only; split
+        · exact discTeamG_seats R s.pos s.pos.active _ _ h
+        · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (discTeamG_seats R s.pos s.pos.active _ _ h)
       · exact h
     · exact settleC_seats R _ (advStepX_seats R _ (skipX_ok R s X hX) a (fsOf s) h)
   · rw [if_neg hd]

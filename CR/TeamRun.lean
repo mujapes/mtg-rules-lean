@@ -185,6 +185,13 @@ theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R p
   · exact h1
   · exact h1
 
+theorem discTeamG_tk (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
+    (discTeamG R ap ids g).1.tk = g.tk := by
+  apply discTeamG_preserves R ap ids g (fun state => state.tk = g.tk) rfl
+  · intro state pl h
+    exact (foldl_tk _ (fun g i => by split; exact run_tk (disc1 pl i (discZ g i)) (discWb g pl i); rfl) ids state).trans h
+  · exact fun _ h => h
+
 theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).tk = _
   exact foldl_tk _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
@@ -193,7 +200,7 @@ syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |
   (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_tk, attachPG_tk, runPrims_tk, moveFirst_tk, moveBf_tk, setTap_tk,
-    putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk] <;> gtk))
+    putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk, discTeamG_tk] <;> gtk))
 
 macro "tr_rfl" : tactic => `(tactic| (apply TR.same; gtk))
 macro "tr_by " t:term : tactic => `(tactic| (apply TR.mid ($t) <;> gtk))

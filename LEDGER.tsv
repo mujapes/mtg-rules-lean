@@ -1013,7 +1013,7 @@ rule	class	status	theorem	needs	note
 513.1	behaviour	proved	SplitR101a.end_priority	S513-EndStep	R101 (a)
 513.1a	none	open			
 513.2	behaviour	open	TurnTBA.beginTrig	beginTrig is a Step helper; need loop theorem that an end-step trigger entering mid-step does not fire	SWEEP: needs a collector lemma: trigC (GameValidAllP2:120) reads only the events of the current move (from pre.evs.length); a lemma that a step-begin event logged by an earlier move never fires a trigger of an object that entered later is not proved, so "won't trigger until the next end step" is not stated
-514.1	behaviour	proved	CleanupM.no_discard		R112: restated on the machine (CleanupM.no_discard)
+514.1	behaviour	proved	CleanupM.no_discard		Cleanup checks each live player taking the turn against their own hand limit before moving to 514.2.
 514.2	behaviour	proved	Assimilate.cleanup_ends_eot		
 514.3	behaviour	proved	GameFlow.quiet_cleanup_no_priority		
 514.3a	behaviour	proved	GameFlow.cleanup_repeats		R112: restated on the machine (GameFlow.cleanup_repeats)

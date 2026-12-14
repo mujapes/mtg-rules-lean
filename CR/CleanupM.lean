@@ -23,14 +23,13 @@ theorem handSize_cleanup (g : Game) (pl : Nat) : handSize (cleanupG g) pl = hand
     simp [hb, holderOf]
   · rfl
 
-/-- THEOREM (514.1): in the cleanup step, an active player at or under the maximum hand size discards
-nothing: the loop goes on with 514.2 and the hand size is unchanged -/
-theorem no_discard (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (m : Nat)
-    (hm : R.maxHand s.g p.active = some m) (hs : handSize s.g p.active ≤ m) :
-    entW0 R X p s = { s with g := cleanupG s.g } ∧ handSize (entW0 R X p s).g p.active = handSize s.g p.active := by
-  have ho : overMax R s.g p.active = false := by
-    simp [overMax, hm]; omega
+/-- 514.1: when everyone taking the turn meets their hand limit, no card
+is discarded and the machine goes straight to 514.2. -/
+theorem no_discard (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (pl : Nat)
+    (h : p.step = .cleanup) (ho : turnOverMax R s.g p.active = false) :
+    entW0 R X p s = { s with g := cleanupG s.g } ∧
+      handSize (entW0 R X p s).g pl = handSize s.g pl := by
   rw [cleanup_acts R X p s h ho]
-  exact ⟨rfl, handSize_cleanup s.g p.active⟩
+  exact ⟨rfl, handSize_cleanup s.g pl⟩
 
 end CR.CleanupM

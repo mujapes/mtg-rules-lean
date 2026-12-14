@@ -36,6 +36,16 @@ theorem discG_ctl (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : ∀ e ∈
   · rw [h1]; exact he
   · exact cleanupG_keeps _ e (by rw [h1]; exact he) hl
 
+theorem discTeamG_ctl (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
+    ∀ e ∈ g.ctleffs, e.2.2.isEot = false → e ∈ (discTeamG R ap ids g).1.ctleffs := by
+  intro e he hl
+  apply discTeamG_preserves R ap ids g (fun state => e ∈ state.ctleffs) he
+  · intro state pl h
+    have hd : (discardTo R pl ids state).ctleffs = state.ctleffs :=
+      foldl_ctl _ (fun g i => by split; exact run_ctl_eq (disc1 pl i (discZ g i)) (discWb g pl i) (fun x => x); rfl) ids state
+    simpa [hd] using h
+  · exact fun state h => cleanupG_keeps state e h hl
+
 theorem dropC_ctl (c : CS) : (dropC c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).ctleffs = _
   exact foldl_ctl _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _

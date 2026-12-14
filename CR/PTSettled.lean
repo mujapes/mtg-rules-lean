@@ -31,7 +31,10 @@ theorem fcstep_boardL_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h 
   rw [if_pos hd]
   split
   · unfold discStep; split
-    · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
+    · dsimp only
+      split
+      · intro impossible; contradiction
+      · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
     · exact h
   · show (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.stepDone = false →
       Gm.setPT (settleC R { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c }).ps.s.pt

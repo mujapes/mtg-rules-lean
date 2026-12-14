@@ -44,12 +44,12 @@ theorem phUntap_order (ap : Nat) (g : Game) :
     phUntap ap g = { phStep ap g with objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap), blkd := [] } := rfl
 
 /-- THEOREM (703.4n then 703.4p, 514.1/514.2): over the maximum hand size nothing else happens yet -/
-theorem cleanup_waits (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : overMax R s.g p.active = true) :
+theorem cleanup_waits (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : turnOverMax R s.g p.active = true) :
     entW0 R X p s = s := by
   simp [entW0, h, ho]
 
 /-- THEOREM (703.4p): otherwise damage removal and the end of "this turn" effects happen at once -/
-theorem cleanup_acts (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : overMax R s.g p.active = false) :
+theorem cleanup_acts (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : turnOverMax R s.g p.active = false) :
     entW0 R X p s = { s with g := cleanupG s.g } := by
   have hd : dnEnter X p (cleanupG s.g) = cleanupG s.g := by simp [dnEnter, flipT, h]
   simp [entW0, h, ho, enterP, hd, enter, loreG, tbaG]

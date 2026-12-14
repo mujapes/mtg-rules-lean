@@ -176,7 +176,9 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
   · rw [if_pos hd]
     split
     · refine ⟨discStep_prio R ctr cpy dest tgt legal X s i h.1, ?_⟩
-      unfold discStep; split <;> exact h.2
+      unfold discStep; split
+      · dsimp only; split <;> exact h.2
+      · exact h.2
     · have hp : (pnext R a (fsOf s)).active < R.table.n := by
         exact pnext_active_lt R a (fsOf s) h.2 (advanceG_active_lt _ hn _ _ _ h.2)
       have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } := by
@@ -262,7 +264,9 @@ theorem cleanup_holds (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = true) :
     (fcstep R ctr cpy dest tgt legal X a s i).pos = s.pos := by
   unfold fcstep; simp only [hd, hh, ite_true]
-  unfold discStep; split <;> rfl
+  unfold discStep; split
+  · dsimp only; split <;> rfl
+  · rfl
 
 
 /-- 603.3b, 805.7: ordering input sets the rank of an eligible source's ability. -/
