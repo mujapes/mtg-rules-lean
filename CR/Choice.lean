@@ -215,6 +215,18 @@ theorem withCombatPlayer_run (g : Game) (ctrl k pl : Nat) (candidates : Game →
     (withCombatPlayer ctrl k candidates effect).run g = (effect pl).run g := by
   simp [withCombatPlayer, EffI.run, h]
 
+/-- Resolve one defending-player reference. The controller chooses among
+the defenders of the individually specified attackers. -/
+def withDefendingPlayer (combat : GameValidStack.CC) (attackers : List Nat)
+    (ctrl key : Nat) (effect : Nat → EffI) : EffI :=
+  withCombatPlayer ctrl key (fun g => defendingPlayersFor combat g attackers) effect
+
+theorem withDefendingPlayer_run (g : Game) (combat : GameValidStack.CC) (attackers : List Nat)
+    (ctrl key defender : Nat) (effect : Nat → EffI)
+    (chosen : choosePlayerRef g ctrl key (defendingPlayersFor combat g attackers) = some defender) :
+    (withDefendingPlayer combat attackers ctrl key effect).run g = (effect defender).run g :=
+  withCombatPlayer_run _ _ _ _ _ _ chosen
+
 /-! ## 701.63 endure -/
 
 /-- 701.63a: option 0 = N +1/+1 counters on t (possible only while t is on the battlefield),

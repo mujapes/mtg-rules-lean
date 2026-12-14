@@ -428,10 +428,10 @@ player it attacks now (509.1a); if its planeswalker/battle is gone (506.4c) it i
 defending player declared for it (508.5) -/
 def blkDef (s : CC) (a : Nat) : Option Nat := (defOf s.c.ps.s.g s.prot (s.dfd a)).or (s.ddef (s.dfd a))
 
-/-- 805.10e: an ability of a removed attacker can still refer to the
+/-- 508.5 and 805.10e: an ability of a removed attacker can still refer to the
 specific player that creature was attacking. -/
 def defendingRef (s : CC) (a : Nat) : Option Nat :=
-  if teamTurns s.c.ps.s.g && !s.atk.contains a then ((s.retiredDef.lookup a).join).or (blkDef s a)
+  if !s.atk.contains a then ((s.retiredDef.lookup a).join).or (blkDef s a)
   else blkDef s a
 
 /-! ## R99 hub: evasion keywords as ONE record kind (509.1b restrictions read from the game)

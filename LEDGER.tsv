@@ -963,8 +963,8 @@ rule	class	status	theorem	needs	note
 508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
 508.4d	behaviour	proved	CovR95c.joins_unblocked		
 508.4e	behaviour	open		S508-DeclareAttackersStep	SWEEP: needs an "unspecified" attack target for joinAtk rows: every Game.joinAtk row names a target (GameValidStackP7.joinTgt: player/planeswalker/battle); with several rows for one creature absorbA keeps the first legal one, so a row without a specification cannot defer to one with it
-508.5	behaviour	open	GameValidAllP6.block_by_defender	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities	PARTIAL: block_by_defender covers blocks only; need defending-player reference resolution for attacking creature's abilities | W3 open: the defending player an attacking creature's ability refers to: CC.ddef records it; effects cannot read the combat state (CC is not visible to EffI)
-508.5a	behaviour	open		S508-DeclareAttackersStep	
+508.5	behaviour	partial	GameValidStack.rememberDefenders_removed; GameValidAll.fcstep_remembers_removed_attacker; Choice.withDefendingPlayer_run	Combat	Combat moves remember the player behind a removed attacker’s target. Effects that receive the combat state can use that player or read the current defender of a live attacker. Retention beyond combat and intra-effect removals remain open.
+508.5a	behaviour	proved-guarded	Choice.choosePlayerRef_member; Choice.withDefendingPlayer_run	Combat	A combat effect supplies its relevant attackers; the controller selects one player from their individually determined defenders.
 508.6	none	open	ExtraPhases.not_alone_two	S508-DeclareAttackersStep	vocabulary: "attacking/attacked a player" definitions
 508.7	behaviour	proved	CovW3_K02.reselect_dfd	S508-DeclareAttackersStep	W3b hub: Game.reatk absorbed after every move but the check (absorbR): what the attacker attacks becomes the latest legal reselection
 508.7a	behaviour	proved	CovW3_K02.reselect_keeps_attacking	S508-DeclareAttackersStep	W3b: the creature stays attacking (atk/blk unchanged) and no attack event is logged (absorb_no_events)
@@ -2965,7 +2965,7 @@ rule	class	status	theorem	needs	note
 805.10b	behaviour	proved	MultiR102.moved_atk	B2	
 805.10c	behaviour	partial	Choice.choosePlayerRef_member	Shared team turns	Combat effects can choose one attacking player from the controllers of the creatures a specified blocker blocks, or from the attacking side when no blocker is specified. Effects must supply the appropriate combat reference.
 805.10d	behaviour	partial	DeclM.block_eligible	Shared team turns	Two-Headed Giant accepts blockers on the defending team for a player, planeswalker, or battle in a single proposal.
-805.10e	behaviour	partial	GameValidStack.rememberDefenders_removed	Shared team turns	Afflict reads the last recorded defender when a move or step transition removes its attacker in Two-Headed Giant. The combat chooser accepts the defenders of several attackers. Effects must supply the relevant attackers; intra-effect changes remain open.
+805.10e	behaviour	partial	GameValidStack.rememberDefenders_removed; Choice.withDefendingPlayer_run	Shared team turns	Afflict and the combat chooser read the last recorded defender when a move or step transition removes the attacker. Effects supply the relevant attacker list; intra-effect changes remain open.
 805.10f	behaviour	partial	CovR95a.assign_tba	Shared team turns	The combined assignment input accepts the attacking side’s announcements before the defending side’s. Separate interactive announcement rounds remain external to the loop.
 806.1	behaviour	proved	TeamR105.ffa_individual	B2	
 806.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour

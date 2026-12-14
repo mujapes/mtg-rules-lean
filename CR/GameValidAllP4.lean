@@ -983,18 +983,18 @@ def fcrun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (fcstep R ctr cpy dest tgt legal X a) s
 
-/-- 805.10e: when advancing within combat prunes an attacker, keep the
+/-- 508.5 and 805.10e: when advancing within combat prunes an attacker, keep the
 defender from the previous combat state for abilities that still refer to it. -/
 theorem fcstep_remembers_removed_attacker (R ctr cpy dest tgt legal X a) (s : FC)
     (i : FIn) (attacker : Nat) (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
     (hstep : let p := (advStepX R (skipX R s X) a (fsOf s)).pos
       (p.step = .attackers || p.step = .blockers || p.step = .damage || p.step = .endCombat) = true)
-    (hs : teamTurns s.cc.c.ps.s.g = true) (hb : attacker ∈ s.cc.atk)
+    (hb : attacker ∈ s.cc.atk)
     (ha : attacker ∉ (fcstep R ctr cpy dest tgt legal X a s i).cc.atk) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.retiredDef.lookup attacker =
       some (blkDef s.cc attacker) := by
   simp only [fcstep, hd, hh, hstep, Bool.false_eq_true, ite_false, ite_true] at ha ⊢
-  exact rememberDefenders_removed _ _ attacker hs hb ha
+  exact rememberDefenders_removed _ _ attacker hb ha
 
 /-- 614.17b: the input is refused before the loop creates an activation
 entry or spends any of the proposed payment. -/
