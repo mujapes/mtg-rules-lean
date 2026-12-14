@@ -34,7 +34,7 @@ theorem nextSeat_lt (n : Nat) (hn : 0 < n) (g : Game) (cur : Nat) : nextSeat n g
 
 theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : TurnPos) (h : p.active < n) :
     (advanceG n g a p).active < n := by
-  by_cases ho : shared g = true ∧ p.turn = 1 ∧ p.step = .upkeep
+  by_cases ho : sharedPoison g = true ∧ p.turn = 1 ∧ p.step = .upkeep
   · simpa [advanceG, ho] using h
   simp only [advanceG, ho, ite_false]
   split
@@ -52,7 +52,7 @@ theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : Tur
 theorem advanceG_in (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (hu : (advanceG n g a p).step = .untap)
     (h : ∃ k, k < n ∧ (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost) = true) :
     (g.pls[(advanceG n g a p).active]?).any (fun x => !x.lost) = true := by
-  have ho : ¬ (shared g = true ∧ p.turn = 1 ∧ p.step = .upkeep) := by
+  have ho : ¬ (sharedPoison g = true ∧ p.turn = 1 ∧ p.step = .upkeep) := by
     intro ho
     simp [advanceG, ho] at hu
   have hs : (advance n a p).step = .untap := by

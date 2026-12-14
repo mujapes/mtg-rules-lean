@@ -11,12 +11,12 @@ open CR CR.Gm CR.GameValid CR.GameValidAll
 takes untap to upkeep and (except for the opening turn in a two-player or Two-Headed Giant game) upkeep to draw -/
 theorem beginning_order (n : Nat) (g : Game) (a : Bool) (p : TurnPos) :
     (p.step = .untap → (advanceG n g a p).step = .upkeep) ∧
-    (p.step = .upkeep → ¬ (p.turn = 1 ∧ (n = 2 ∨ shared g = true)) → (advanceG n g a p).step = .draw) := by
+    (p.step = .upkeep → ¬ (p.turn = 1 ∧ (n = 2 ∨ sharedPoison g = true)) → (advanceG n g a p).step = .draw) := by
   constructor
   · intro h; simp [advanceG, advance, h, Step.next]
   · intro h hf
     have : (p.turn == 1 && n == 2) = false := by simp; intro h1; exact fun h2 => hf ⟨h1, Or.inl h2⟩
-    have ho : ¬ (shared g = true ∧ p.turn = 1) := fun h => hf ⟨h.2, Or.inr h.1⟩
+    have ho : ¬ (sharedPoison g = true ∧ p.turn = 1) := fun h => hf ⟨h.2, Or.inr h.1⟩
     simp [advanceG, advance, h, this, ho]
 
 /-- THEOREM (505.2): a main phase has no steps: the advance leaves main1 for beginning of combat

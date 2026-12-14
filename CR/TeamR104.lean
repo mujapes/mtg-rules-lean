@@ -27,9 +27,11 @@ theorem tvl_get (g : Game) : ∀ (i j : Nat) (ps : List SB.Pl), (tvl g i ps)[j]?
 
 /-- the loss test the machine applies to seat k with record p in a shared-team game -/
 theorem tv_loses (g : Game) (k : Nat) (p : SB.Pl) : SB.loses (tv g k p) =
-    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || decide (poisonCap g k ≤ teamPoison g k) || (p.commanderDamageLoses && p.cdm.any (fun e => decide (21 ≤ e.2))))) := by
+    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || (if sharedPoison g then decide (poisonCap g k ≤ teamPoison g k) else decide (10 ≤ p.poison)) || (p.commanderDamageLoses && p.cdm.any (fun e => decide (21 ≤ e.2))))) := by
   simp only [SB.loses, tv]
-  by_cases h1 : teamLife g k ≤ 0 <;> by_cases h2 : poisonCap g k ≤ teamPoison g k <;> simp [h1, h2] <;> cases p.drewEmpty <;> cases mateLost g k <;> simp
+  by_cases pool : sharedPoison g = true <;> by_cases life : teamLife g k ≤ 0 <;>
+    by_cases poison : poisonCap g k ≤ teamPoison g k <;>
+    simp [pool, life, poison] <;> cases p.drewEmpty <;> cases mateLost g k <;> simp
 
 /-- the SBA round runs whenever a seat's team view loses -/
 theorem applies_of (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
@@ -54,12 +56,28 @@ theorem team_life_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) 
   have hl : SB.loses (tv g k p) = true := by rw [tv_loses]; simp [hin, hL]
   rw [step_get g k p hs hk (applies_of g k p hs hk hl), if_pos hl]; exact ⟨_, rfl, rfl⟩
 
+theorem shared_of_sharedPoison (g : Game) (h : sharedPoison g = true) : shared g = true := by
+  simp [sharedPoison] at h
+  exact h.1
+
 /-- THEOREM (810.8d/810.11, replaces 704.5c): a player whose team has the team's poison limit
 (15 for two players, +5 per extra member) loses in the machine's SBA round -/
-theorem team_poison_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
+theorem team_poison_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : sharedPoison g = true) (hk : g.pls[k]? = some p)
     (hin : p.lost = false) (hP : poisonCap g k ≤ teamPoison g k) : ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
-  have hl : SB.loses (tv g k p) = true := by rw [tv_loses]; simp [hin, hP]
-  rw [step_get g k p hs hk (applies_of g k p hs hk hl), if_pos hl]; exact ⟨_, rfl, rfl⟩
+  have life : shared g = true := (shared_of_sharedPoison g hs)
+  have hl : SB.loses (tv g k p) = true := by rw [tv_loses]; simp [hin, hs, hP]
+  rw [step_get g k p life hk (applies_of g k p life hk hl), if_pos hl]; exact ⟨_, rfl, rfl⟩
+
+/-- 904.13c: with shared life and individual poison, the SBA reads the
+player's own ten-counter limit. -/
+theorem individual_poison_loses (g : Game) (k : Nat) (p : SB.Pl)
+    (life : shared g = true) (individual : sharedPoison g = false)
+    (hk : g.pls[k]? = some p) (live : p.lost = false) (poison : 10 ≤ p.poison) :
+    ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
+  have h : SB.loses (tv g k p) = true := by
+    rw [tv_loses]; simp [individual, live, poison]
+  rw [step_get g k p life hk (applies_of g k p life hk h), if_pos h]
+  exact ⟨_, rfl, rfl⟩
 
 /-- THEOREM (810.8a/810.8b): if a player on a team has lost (or conceded and left), every teammate
 still in the game loses in the machine's next SBA round: the team loses as a whole -/
@@ -78,13 +96,13 @@ theorem team_drew_loses (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) 
 life is 0 or less, or who has 10+ poison counters, stays in the game while the team's total life is
 positive, the team is under its poison limit, nobody on the team has lost and the player did not
 draw from an empty library -/
-theorem no_individual_loss (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
+theorem no_individual_loss (g : Game) (k : Nat) (p : SB.Pl) (hs : sharedPoison g = true) (hk : g.pls[k]? = some p)
     (hin : p.lost = false) (hL : 0 < teamLife g k) (hP : teamPoison g k < poisonCap g k)
     (hM : mateLost g k = false) (hD : p.drewEmpty = false) (hC : p.cdm = []) : ∃ q, (step g).pls[k]? = some q ∧ q.lost = false := by
   have hl : SB.loses (tv g k p) = false := by
-    rw [tv_loses]; simp [hin, hM, hD, hC]; omega
+    rw [tv_loses]; simp [hs, hin, hM, hD, hC]; omega
   by_cases ha : applies g = true
-  · rw [step_get g k p hs hk ha, if_neg (by simp [hl])]; exact ⟨p, rfl, hin⟩
+  · rw [step_get g k p (shared_of_sharedPoison g hs) hk ha, if_neg (by simp [hl])]; exact ⟨p, rfl, hin⟩
   · simp only [step, ha]; exact ⟨p, hk, hin⟩
 
 /-- THEOREM (810.8d): a team of two players loses at fifteen poison counters -/
@@ -232,8 +250,8 @@ open CR CR.Gm CR.GameValidAll
 /-- a Two-Headed Giant position, seats 0 and 1 against seats 2 and 3; seat 1 alone is below 1 life -/
 def w2 : Game where
   objs := []
-  pls := [⟨5, 0, false, false, [], [], false, [], true⟩, ⟨-3, 0, false, false, [], [], false, [], true⟩,
-          ⟨10, 0, false, false, [], [], false, [], true⟩, ⟨-10, 0, false, false, [], [], false, [], true⟩]
+  pls := [⟨5, 0, false, false, [], [], false, [], true, true⟩, ⟨-3, 0, false, false, [], [], false, [], true, true⟩,
+          ⟨10, 0, false, false, [], [], false, [], true, true⟩, ⟨-10, 0, false, false, [], [], false, [], true, true⟩]
   team := some (fun k => k / 2)
   tshare := true
 

@@ -96,6 +96,7 @@ structure Cfg where
   companionLegal : List GO → GO → Bool := fun _ _ => false -- starting deck and candidate companion
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
+  commanderArchenemy : Bool := false -- 904.13: use Commander Archenemy life and poison rules
   primarySeat : Nat → Option Nat := fun _ => none -- team ID to its rightmost seat (805.2)
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
   mulliganRank : Nat → Nat → Option Nat := fun _ _ => none -- mulligan round and seat; defaults to openingRank
@@ -197,7 +198,10 @@ def life0 (c : Cfg) (pl : Nat) : Int :=
   | .brawl2 => 25
   | .brawlM => 30
   | .twoHG => 30
-  | .archenemy a => if pl = a then 40 else 20
+  | .archenemy a =>
+    if c.commanderArchenemy then
+      if pl == a || pl == (if a = 0 then 1 else 0) then 60 else 0
+    else if pl = a then 40 else 20
   | .vanguard => 20 + c.lmod pl
   | .normal => 20
 
@@ -555,14 +559,21 @@ A Two-Headed Giant team's two seats contribute 15 life each at setup. -/
 def lifeEntry (c : Cfg) (g : Game) (pl : Nat) : Int :=
   if c.v = .twoHG ∧ g.team.isSome = true then 15 else life0 c pl
 
+/-- 904.13a-c: Commander Archenemy shares life without pooling poison. -/
+def commanderArch (c : Cfg) : Bool :=
+  match c.v with
+  | .archenemy _ => c.commanderArchenemy
+  | _ => false
+
 /-- 103.4: starting life totals -/
 def setLife (c : Cfg) (g : Game) : Game :=
   { g with
     pls := (List.range g.pls.length).zip g.pls |>.map (fun x =>
       { x.2 with
         life := lifeEntry c g x.1
-        commanderDamageLoses := c.v != .brawl2 && c.v != .brawlM }),
-    tshare := g.tshare || (c.v == .twoHG && g.team.isSome) }
+        commanderDamageLoses := c.v != .brawl2 && c.v != .brawlM
+        sharesPoison := !commanderArch c }),
+    tshare := g.tshare || ((c.v == .twoHG || commanderArch c) && g.team.isSome) }
 
 /-- 904.2: the normal Archenemy setup is one seat against a team. It uses
 shared turns with individual life and poison totals. -/

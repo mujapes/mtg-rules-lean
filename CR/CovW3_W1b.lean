@@ -118,16 +118,16 @@ theorem prolifBook_one_object (g : Game) (id : Nat) (o : GO)
 team's chosen players. Every chosen player still receives their other counter kinds. -/
 def poisonRecipient (g : Game) (chosen : List Nat) (q : Nat) : Bool :=
   liveP g q && decide (0 < poisonV g q) &&
-    !(chosen.any fun p => if shared g then teamOf g p == teamOf g q else p == q)
+    !(chosen.any fun p => if sharedPoison g then teamOf g p == teamOf g q else p == q)
 
 /-- 810.10a and 810.10d: the first chosen teammate can receive poison using the shared count. -/
 theorem poisonRecipient_first (g : Game) (q : Nat) (hq : liveP g q = true)
-    (hs : shared g = true) (hp : 0 < teamPoison g q) : poisonRecipient g [] q = true := by
+    (hs : sharedPoison g = true) (hp : 0 < teamPoison g q) : poisonRecipient g [] q = true := by
   simp [poisonRecipient, poisonV, hq, hs, hp]
 
 /-- 701.34b: once a chosen player represents a team, no later teammate receives poison. -/
 theorem poisonRecipient_later (g : Game) (chosen : List Nat) (p q : Nat)
-    (hs : shared g = true) (hp : p ∈ chosen)
+    (hs : sharedPoison g = true) (hp : p ∈ chosen)
     (ht : teamOf g p = teamOf g q) : poisonRecipient g chosen q = false := by
   have h : chosen.any (fun p => teamOf g p == teamOf g q) = true :=
     List.any_eq_true.mpr ⟨p, hp, by simp [ht]⟩
@@ -141,13 +141,13 @@ def poisonE : List Nat → (chosen : List Nat := []) → EffI
 
 /-- A poisoned team represented by one chosen player gets one poison proposal. -/
 theorem poisonE_single_teammate (g : Game) (q : Nat) (hq : liveP g q = true)
-    (hs : shared g = true) (hp : 0 < teamPoison g q) :
+    (hs : sharedPoison g = true) (hp : 0 < teamPoison g q) :
     (poisonE [q]).run g = (EffI.prims 0 [.poison q 1]).run g := by
   simp [poisonE, EffI.run, poisonRecipient_first g q hq hs hp]
 
 /-- A later teammate leaves the pending poison recipients unchanged. -/
 theorem poisonE_skip_teammate (g : Game) (chosen rest : List Nat) (p q : Nat)
-    (hs : shared g = true) (hp : p ∈ chosen)
+    (hs : sharedPoison g = true) (hp : p ∈ chosen)
     (ht : teamOf g p = teamOf g q) :
     (poisonE (q :: rest) chosen).run g = (poisonE rest chosen).run g := by
   simp [poisonE, EffI.run, poisonRecipient_later g chosen p q hs hp ht]

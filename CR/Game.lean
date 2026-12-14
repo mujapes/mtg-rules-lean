@@ -1021,8 +1021,12 @@ def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) 
 /-- 805.1/810.1: the team of seat k (no team variant: each player is their own team) -/
 def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T => T k
 
-/-- 810.4/810.10: shared life and poison are in force -/
+/-- 810.4 / 904.13b: shared life is in force. -/
 def shared (g : Game) : Bool := g.tshare && g.team.isSome
+
+/-- 810.10 / 904.13c: only pool poison when the format shares both life and poison. -/
+def sharedPoison (g : Game) : Bool :=
+  shared g && g.pls.all (·.sharesPoison)
 
 /-- 805.1: Two-Headed Giant shares turns automatically. Other team formats
 can share turns while keeping individual life and poison. -/
@@ -2507,7 +2511,7 @@ def mateLost (g : Game) (k : Nat) : Bool := (mates g k).any (fun j => (g.pls[j]?
 /-- the record SB.loses reads for seat k in a shared-team game: 704.5a/c read the TEAM's life
 (<= 0, 810.8c) and poison (>= cap, 810.8d); a lost teammate counts as a loss (810.8a) -/
 def tv (g : Game) (k : Nat) (p : Pl) : Pl :=
-  { p with life := (if teamLife g k ≤ 0 then 0 else 1), poison := (if poisonCap g k ≤ teamPoison g k then 10 else 0),
+  { p with life := (if teamLife g k ≤ 0 then 0 else 1), poison := (if sharedPoison g then (if poisonCap g k ≤ teamPoison g k then 10 else 0) else p.poison),
            drewEmpty := p.drewEmpty || mateLost g k }
 
 def tvl (g : Game) : Nat → List Pl → List Pl
@@ -2537,7 +2541,7 @@ def plView (g : Game) : List Pl := if shared g then tvl g 0 g.pls else if empG g
 def lifeV (g : Game) (k : Nat) : Int := if shared g then teamLife g k else (g.pls[k]?.map (·.life)).getD 0
 
 /-- 810.10a (R106): the poison counters an effect reads for seat k: the team's in a shared-team game -/
-def poisonV (g : Game) (k : Nat) : Nat := if shared g then teamPoison g k else (g.pls[k]?.map (·.poison)).getD 0
+def poisonV (g : Game) (k : Nat) : Nat := if sharedPoison g then teamPoison g k else (g.pls[k]?.map (·.poison)).getD 0
 
 def emk (g : Game) : Nat → List Pl → List Pl
   | _, [] => []
@@ -2615,7 +2619,9 @@ theorem plView_congr4 {g g' : Game} (h1 : g'.pls = g.pls) (h2 : g'.team = g.team
   have eP : teamPoison g' = teamPoison g := by funext k; unfold teamPoison; rw [em, h1]
   have eC : poisonCap g' = poisonCap g := by funext k; unfold poisonCap; rw [em]
   have eM : mateLost g' = mateLost g := by funext k; unfold mateLost; rw [em, h1]
-  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM]
+  have eShare : sharedPoison g' = sharedPoison g := by
+    simp only [sharedPoison, shared, h1, h2, h3]
+  have ht : tv g' = tv g := by funext k p; unfold tv; rw [eL, eP, eC, eM, eShare]
   have hl : ∀ i ps, tvl g' i ps = tvl g i ps := by
     intro i ps; induction ps generalizing i with
     | nil => rfl

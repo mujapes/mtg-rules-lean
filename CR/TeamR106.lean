@@ -47,12 +47,13 @@ theorem run_team_life_loses (R ctr cpy dest tgt legal X a) (is : List FIn) (s : 
   team_life_loses _ k p (by rw [lrun_shared]; exact hs) hk hin hL
 
 /-- THEOREM (810.8d on every reachable state): the team poison limit decides, whatever the inputs -/
-theorem run_team_poison_loses (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) (hs : shared s.cc.c.ps.s.g = true)
+theorem run_team_poison_loses (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
     (k : Nat) (p : SB.Pl) (hk : (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.pls[k]? = some p)
+    (hs : sharedPoison (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g = true)
     (hin : p.lost = false)
     (hP : poisonCap (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g k ≤ teamPoison (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g k) :
     ∃ q, (step (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g).pls[k]? = some q ∧ q.lost = true :=
-  team_poison_loses _ k p (by rw [lrun_shared]; exact hs) hk hin hP
+  team_poison_loses _ k p hs hk hin hP
 
 /-! ## 810.9a/810.9b: costs read the team's life total -/
 
@@ -184,8 +185,8 @@ theorem emperor_no_share (g : Game) (pl : Nat) (c : CAct) :
 lost: the hypotheses of `emperor_lost_team_loses` hold for seat 0 -/
 def we : Game where
   objs := []
-  pls := [⟨20, 0, false, false, [], [], false, [], true⟩, ⟨0, 0, false, true, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩,
-          ⟨20, 0, false, false, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩]
+  pls := [⟨20, 0, false, false, [], [], false, [], true, true⟩, ⟨0, 0, false, true, [], [], false, [], true, true⟩, ⟨20, 0, false, false, [], [], false, [], true, true⟩,
+          ⟨20, 0, false, false, [], [], false, [], true, true⟩, ⟨20, 0, false, false, [], [], false, [], true, true⟩, ⟨20, 0, false, false, [], [], false, [], true, true⟩]
   team := some (fun k => k / 3)
   emp := some (fun t => 3 * t + 1)
 

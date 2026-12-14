@@ -15,13 +15,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 /-- 103.8b and 810.6: on the starting team's first turn, normal advancement
 goes from upkeep directly to the first main phase. -/
 theorem team_opening_no_draw (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos)
-    (hs : shared g = true) (ht : p.turn = 1) (hu : p.step = .upkeep) :
+    (hs : sharedPoison g = true) (ht : p.turn = 1) (hu : p.step = .upkeep) :
     advanceG n g attacked p = { p with step := .main1 } := by
   simp [advanceG, hs, ht, hu]
 
 /-- With no added step due, the loop itself skips the opening draw step. -/
 theorem team_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
-    (hs : shared fs.ps.s.g = true) (ht : fs.pos.turn = 1) (hu : fs.pos.step = .upkeep)
+    (hs : sharedPoison fs.ps.s.g = true) (ht : fs.pos.turn = 1) (hu : fs.pos.step = .upkeep)
     (hq : xqueue R fs = []) (he : R.extra fs.pos = none) :
     pnext R attacked fs = { fs.pos with step := .main1 } := by
   simp [pnext, pnextQ, hu, hq, he, team_opening_no_draw _ _ _ _ hs ht hu]
@@ -31,7 +31,7 @@ theorem two_player_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
     (hn : R.table.n = 2) (ht : fs.pos.turn = 1) (hu : fs.pos.step = .upkeep)
     (hq : xqueue R fs = []) (he : R.extra fs.pos = none) :
     pnext R attacked fs = { fs.pos with step := .main1 } := by
-  by_cases hs : shared fs.ps.s.g = true
+  by_cases hs : sharedPoison fs.ps.s.g = true
   · exact team_opening_pnext R attacked fs hs ht hu hq he
   · simp [pnext, pnextQ, hu, hq, he, advanceG, advance, hn, ht, hs]
 

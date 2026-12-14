@@ -865,13 +865,13 @@ theorem planarController_next (v : GV) (offset : Nat)
 /-- 901.12c: the players referred to by "you" on a plane or phenomenon.
 The ability retains a single controller for stack and priority purposes. -/
 def planarYou (g : Game) (controller : Nat) : List Nat :=
-  if shared g then mates g controller else [controller]
+  if sharedPoison g then mates g controller else [controller]
 
-theorem planarYou_shared (g : Game) (controller seat : Nat) (h : shared g = true) :
+theorem planarYou_shared (g : Game) (controller seat : Nat) (h : sharedPoison g = true) :
     seat ∈ planarYou g controller ↔ seat < g.pls.length ∧ teamOf g seat = teamOf g controller := by
   simp [planarYou, h, mates]
 
-theorem planarYou_ordinary (g : Game) (controller : Nat) (h : shared g = false) :
+theorem planarYou_ordinary (g : Game) (controller : Nat) (h : sharedPoison g = false) :
     planarYou g controller = [controller] := by
   simp [planarYou, h]
 

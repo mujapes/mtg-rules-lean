@@ -71,6 +71,85 @@ theorem pregame_brawl_loss_check (c : Cfg) (n sh0 ml) (g : Game) (seat : Nat)
   rcases brawl with brawl | brawl <;> simp [PregameV.setLife, brawl] at h <;>
     obtain ⟨_, _, _, rfl⟩ := h <;> simp [SB.loses]
 
+/-- 904.13b: the archenemy and the opposing team each start with 60 life.
+Only one player on each team holds the initial contribution to that total. -/
+theorem commander_archenemy_team_life (c : Cfg) (g : Game) (arch player : Nat)
+    (variant : c.v = .archenemy arch) (mode : c.commanderArchenemy = true)
+    (seats : 2 ≤ g.pls.length) (ha : arch < g.pls.length) (hp : player < g.pls.length) :
+    lifeV (PregameV.setLife c (setupTeams c g)) player = 60 := by
+  let initial := PregameV.setLife c (setupTeams c g)
+  let opponent := if arch = 0 then 1 else 0
+  let contributor := if player = arch then arch else opponent
+  have hn : initial.pls.length = g.pls.length := by
+    simp [initial, PregameV.setLife, setupTeams, variant]
+  have teams (j : Nat) : teamOf initial j = if j = arch then 0 else 1 := by
+    simp [initial, PregameV.setLife, setupTeams, variant, teamOf]
+  have singleOpponent : opponent ≠ arch := by
+    dsimp [opponent]; split <;> omega
+  have opponentSeated : opponent < g.pls.length := by
+    dsimp [opponent]; split <;> omega
+  have contributes : contributor ∈ mates initial player := by
+    simp only [mates, List.mem_filter, List.mem_range, hn, beq_iff_eq, teams]
+    by_cases same : player = arch <;>
+      simp [contributor, same, ha, opponentSeated, singleOpponent]
+  have lives (j : Nat) (hj : j ∈ mates initial player) :
+      ((initial.pls[j]?.map (·.life)).getD 0) = if j = contributor then 60 else 0 := by
+    have member := List.mem_filter.mp hj
+    have within : j < (setupTeams c g).pls.length := by
+      simpa [hn, setupTeams_pls] using List.mem_range.mp member.1
+    have sameTeam : teamOf initial j = teamOf initial player := by simpa using member.2
+    simp only [teams] at sameTeam
+    change (((PregameV.setLife c (setupTeams c g)).pls[j]?.map (·.life)).getD 0) = _
+    rw [setLife_life c _ j within]
+    by_cases active : player = arch <;> by_cases same : j = arch <;>
+      simp_all [lifeEntry, life0, variant, mode, contributor, opponent]
+  have sumUnique (xs : List Nat) (nodup : xs.Nodup) :
+      (xs.map (fun j => if j = contributor then (60 : Int) else 0)).sum =
+        if contributor ∈ xs then 60 else 0 := by
+    induction xs with
+    | nil => simp
+    | cons head tail ih =>
+      obtain ⟨absent, rest⟩ := List.nodup_cons.mp nodup
+      by_cases same : head = contributor
+      · subst head; simp [absent, ih rest]
+      · simp [same, Ne.symm same, ih rest]
+  have sharing : shared initial = true := by
+    simp [initial, PregameV.setLife, setupTeams, variant, mode, shared, commanderArch]
+  change lifeV initial player = 60
+  simp only [lifeV, sharing, if_true, teamLife]
+  have mapped := List.map_congr_left lives
+  have unique : (mates initial player).Nodup := by
+    unfold mates
+    exact List.nodup_range.filter _
+  rw [mapped, sumUnique (mates initial player) unique, if_pos contributes]
+
+/-- 904.13c: a configured Commander Archenemy game with seated players
+uses each player's individual poison count for effects and state-based actions. -/
+theorem commander_archenemy_poison (c : Cfg) (g : Game) (arch player : Nat)
+    (variant : c.v = .archenemy arch) (mode : c.commanderArchenemy = true)
+    (seated : player < g.pls.length) :
+    let initial := PregameV.setLife c (setupTeams c g)
+    shared initial = true ∧ sharedPoison initial = false ∧
+      poisonV initial player = (g.pls[player]?.map (·.poison)).getD 0 := by
+  let initial := PregameV.setLife c (setupTeams c g)
+  have sharing : shared initial = true := by
+    simp [initial, PregameV.setLife, setupTeams, variant, mode, shared, commanderArch]
+  let p := g.pls[player]
+  have hp : g.pls[player]? = some p := List.getElem?_eq_getElem seated
+  have entry : initial.pls[player]? = some
+      { p with life := lifeEntry c (setupTeams c g) player, commanderDamageLoses := true, sharesPoison := false } := by
+    have damageRule : (V.archenemy arch != .brawl2 && V.archenemy arch != .brawlM) = true := rfl
+    simp [initial, PregameV.setLife, setupTeams, seated, variant, mode, commanderArch, p, damageRule]
+  have unpooled : sharedPoison initial = false := by
+    cases h : sharedPoison initial with
+    | false => rfl
+    | true =>
+      have every : initial.pls.all (·.sharesPoison) = true := by simpa [sharedPoison, sharing] using h
+      have impossible := List.all_eq_true.mp every _ (List.mem_of_getElem? entry)
+      simp at impossible
+  change shared initial = true ∧ sharedPoison initial = false ∧ poisonV initial player = _
+  exact ⟨sharing, unpooled, by simp [poisonV, unpooled, hp, entry]⟩
+
 /-- THEOREM (103.4, 103.4d, 103.4e, 119.1b, 313.7, 903.7): in an individual-life game each
 player's life total is the variant's starting life: two-player Brawl 25, multiplayer
 Brawl 30, Commander 40, the archenemy 40, Vanguard 20 plus the vanguard's life modifier, else 20 -/
@@ -118,7 +197,7 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
   dsimp only
   have base := start_giant_life c _ pl hv hs
   have sharing : shared (PregameV.setLife c (pregameHands c n sh0 ml g)) = true := by
-    simp [shared, PregameV.setLife, hv, hs]
+    simp [shared, PregameV.setLife, commanderArch, hv, hs]
   let init := { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
   have fields := setupOpening_fields c n init
   have life : teamLife (setupOpening c n init).g pl = teamLife init pl := by
@@ -156,14 +235,19 @@ theorem pregame_giant_skips_draw (c : Cfg) (n sh0 ml) (s : FC) (attacked : Bool)
   let first := pregameV c n sh0 ml s
   have sharing : shared first.cc.c.ps.s.g = true :=
     (pregame_giant_life c n sh0 ml s.cc.c.ps.s.g (startOf c % n) hv hs).1
+  have pooled : sharedPoison first.cc.c.ps.s.g = true := by
+    change sharedPoison (pregameVG c n sh0 ml s.cc.c.ps.s.g) = true
+    change shared (pregameVG c n sh0 ml s.cc.c.ps.s.g) = true at sharing
+    simp [sharedPoison, sharing, pregameVG_pls, PregameV.setLife, commanderArch, hv]
   have turn : first.pos.turn = 1 := rfl
   have step : first.pos.step = .upkeep := hu
   change advanceG n first.cc.c.ps.s.g attacked first.pos = { first.pos with step := .main1 }
-  simp [advanceG, sharing, turn, step]
+  simp [advanceG, pooled, turn, step]
 
 theorem life0_2hg (c : Cfg) (h : c.v = .twoHG) (i : Nat) : life0 c i = 30 := by simp [life0, h]
 theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 := by simp [life0, h]
-theorem life0_arch (c : Cfg) (a : Nat) (h : c.v = .archenemy a) : life0 c a = 40 := by simp [life0, h]
+theorem life0_arch (c : Cfg) (a : Nat) (h : c.v = .archenemy a)
+    (standard : c.commanderArchenemy = false) : life0 c a = 40 := by simp [life0, h, standard]
 theorem life0_van (c : Cfg) (h : c.v = .vanguard) (i : Nat) : life0 c i = 20 + c.lmod i := by simp [life0, h]
 
 /-- 103.4d: the completed Brawl setup initializes every seat at the
@@ -177,9 +261,10 @@ theorem pregame_brawl_life (c : Cfg) (n sh0 ml) (g : Game) (i : Nat)
 
 /-- 103.4e: the completed setup gives the archenemy 40 starting life. -/
 theorem pregame_arch_life (c : Cfg) (n sh0 ml) (g : Game) (a : Nat)
-    (hv : c.v = .archenemy a) (ha : a < (pregameVG c n sh0 ml g).pls.length) :
+    (hv : c.v = .archenemy a) (standard : c.commanderArchenemy = false)
+    (ha : a < (pregameVG c n sh0 ml g).pls.length) :
     ((pregameVG c n sh0 ml g).pls[a]?).map (·.life) = some 40 := by
-  simpa [life0, hv] using start_life c n sh0 ml g a (by simp [hv]) ha
+  simpa [life0, hv, standard] using start_life c n sh0 ml g a (by simp [hv]) ha
 
 theorem pregame_vanguard_life (c : Cfg) (n sh0 ml) (g : Game) (player : Nat)
     (variant : c.v = .vanguard) (seat : player < (pregameVG c n sh0 ml g).pls.length) :

@@ -77,13 +77,13 @@ theorem team_life_all (g : Game) (k j : Nat) (p : SB.Pl) (hs : shared g = true) 
 
 /-- THEOREM (704.6b): in a Two-Headed Giant game (teams of two), a team with fifteen or more poison
 counters loses the game: after the SBA round every member is out -/
-theorem team_poison_all (g : Game) (k j : Nat) (p : SB.Pl) (hs : shared g = true) (hj : g.pls[j]? = some p)
+theorem team_poison_all (g : Game) (k j : Nat) (p : SB.Pl) (hs : sharedPoison g = true) (hj : g.pls[j]? = some p)
     (ht : teamOf g j = teamOf g k) (h2 : (mates g k).length = 2) (hP : 15 ≤ teamPoison g k) :
     ∃ q, (step g).pls[j]? = some q ∧ q.lost = true := by
   cases hp : p.lost
   · refine team_poison_loses g j p hs hj hp ?_
     rw [cap_same g ht, poison_same g ht, cap_two g k h2]; exact hP
-  · exact lost_stays g j p hs hj hp
+  · exact lost_stays g j p (shared_of_sharedPoison g hs) hj hp
 
 /-! ## no shared life: individual losses -/
 
@@ -186,8 +186,8 @@ theorem rivals_left (n : Nat) (s : FC) (T : Nat → Nat) (hn : 2 ≤ n) (ht : s.
 /-- both Two-Headed Giant teams below 1 life (704.6a for both teams, 104.4d) -/
 def w3 : Game where
   objs := []
-  pls := [⟨-1, 0, false, false, [], [], false, [], true⟩, ⟨0, 0, false, false, [], [], false, [], true⟩,
-          ⟨2, 0, false, false, [], [], false, [], true⟩, ⟨-4, 0, false, false, [], [], false, [], true⟩]
+  pls := [⟨-1, 0, false, false, [], [], false, [], true, true⟩, ⟨0, 0, false, false, [], [], false, [], true, true⟩,
+          ⟨2, 0, false, false, [], [], false, [], true, true⟩, ⟨-4, 0, false, false, [], [], false, [], true, true⟩]
   team := some (fun k => k / 2)
   tshare := true
 

@@ -3164,8 +3164,8 @@ rule	class	status	theorem	needs	note
 904.12c	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.13	heading	open			
 904.13a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-904.13b	behaviour	open		B3	cited only in module header VariantLife
-904.13c	behaviour	open		B3	
+904.13b	behaviour	proved-guarded	CovW4_K36.commander_archenemy_team_life	B3	Configured Commander Archenemy setup gives the archenemy and opposing team 60 life each. The loop reads the sum of each team’s contributions.
+904.13c	behaviour	proved-guarded	CovW4_K36.commander_archenemy_poison; TeamR104.individual_poison_loses	B3	Configured Commander Archenemy keeps poison individual. A seated player loses at ten poison counters even when life is shared.
 904.13d	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.1a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

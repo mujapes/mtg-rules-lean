@@ -14,6 +14,7 @@ structure Pl where
   shroud : Bool := false  -- 702.18 player shroud: nothing can target the player
   cdm : List (Nat × Nat) := []   -- 903.10a/704.6c (R108): combat damage dealt to this player by each commander over the game: (commander key GO.cmdr, total)
   commanderDamageLoses : Bool := true -- 903.12h: disabled for Brawl
+  sharesPoison : Bool := true -- 904.13c: Commander Archenemy uses individual poison
 deriving DecidableEq, Repr
 
 /-- 303.4a/702.5a: an enchant restriction beyond kind/types/subtypes, as a condition on the
