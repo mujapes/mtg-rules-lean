@@ -580,7 +580,7 @@ theorem protect_rejects_teammate (R ctr cpy dest tgt legal X who b pl) (s : CC)
 (506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and
 its attack target is legal (506.3c); otherwise it entered the battlefield but never attacks -/
 def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) : Bool :=
-  onBfId g e.1 && (permOf g e.1).any (fun p => p.ctrl == ap && !p.hasType SB.CT.battle) && joinTgtOK g (joinTgt e.2)
+  onBfId g e.1 && (permOf g e.1).any (fun p => seatAllowed g ap p.ctrl && !p.hasType SB.CT.battle) && joinTgtOK g (joinTgt e.2)
 
 /-- W3b (509.4a, 506.3e): a creature put onto the battlefield blocking attacker a is blocking only if it
 is a creature on the battlefield, a is still attacking, and its controller is a defending player for a

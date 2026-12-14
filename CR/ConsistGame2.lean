@@ -135,7 +135,7 @@ untapped creature of the active player, without defender, not summoning sick unl
 theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s (.attack as) = true)
     (x : Nat × ATgt) (hx : x ∈ as) :
     ∃ o ∈ s.cc.c.ps.s.g.objs, o.p.id = x.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧
-      o.p.ctrl = s.pos.active ∧ o.p.tapped = false ∧
+      seatAllowed s.cc.c.ps.s.g s.pos.active o.p.ctrl = true ∧ o.p.tapped = false ∧
       (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false := by
   have hc := (opts_mem _ _ as (gate_atk h).1 x hx).1
   have hm := (List.mem_filter.mp hc).1
@@ -151,7 +151,7 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
 /-- THEOREM (702.10b): the "can" side holds: a hasty untapped creature of the active player
 without defender may attack even while summoning sick -/
 theorem haste_allows (g : Game) (ap : Nat) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
-    (hc : o.p.isCreature = true) (hp : o.p.ctrl = ap) (ht : o.p.tapped = false)
+    (hc : o.p.isCreature = true) (hp : seatAllowed g ap o.p.ctrl = true) (ht : o.p.tapped = false)
     (hh : o.p.has SB.Flag.haste = true) (hd : o.p.has SB.Flag.defender = false)
     (hn : o.p.hasType SB.CT.battle = false) :
     o.p.id ∈ eligible g ap := by

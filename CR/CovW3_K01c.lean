@@ -21,7 +21,7 @@ theorem between_steps (R : Rules) (X : RCtx) (a : Bool) (fs : FS) :
 declaration takes is an untapped creature on the battlefield its controller controls (eligible), and
 every declared block pairs an eligible blocker of the defending player with an attacker -/
 theorem attackers_are_creatures (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (h : a ∈ attackersOK ap as g) :
-    ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ o.p.ctrl = ap := by
+    ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ seatAllowed g ap o.p.ctrl = true := by
   unfold attackersOK at h
   obtain ⟨_, he⟩ := List.mem_filter.mp h
   have he := List.contains_iff_mem.mp he

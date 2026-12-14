@@ -11,7 +11,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 /-- THEOREM (508.1a): every creature the machine keeps as an attacker is an untapped creature the active
 player controls on the battlefield, not summoning sick unless it has haste, without defender -/
 theorem attacker_can_attack (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (ha : a ∈ attackersOK ap as g) :
-    a ∈ as ∧ ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ o.p.ctrl = ap ∧ o.p.tapped = false ∧
+    a ∈ as ∧ ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ seatAllowed g ap o.p.ctrl = true ∧ o.p.tapped = false ∧
       (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false ∧ o.p.hasType SB.CT.battle = false := by
   unfold attackersOK at ha
   obtain ⟨h1, h2⟩ := List.mem_filter.mp ha
