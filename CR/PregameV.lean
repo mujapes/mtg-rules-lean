@@ -38,6 +38,10 @@ structure Cfg where
   plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
   schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
   attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
+  openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
+  openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
+  openingRank : Nat → Nat := id -- 805.3b: each team supplies the order of its players
+  openingAbil : GO → List GPat := fun _ => [] -- printed abilities checked on pregame entries
 
 /-- 103.1, 103.1b, 103.1c: the starting player -/
 def startOf (c : Cfg) : Nat :=
@@ -129,17 +133,95 @@ theorem archenemy_team_setup (c : Cfg) (g : Game) (a : Nat) (h : c.v = .archenem
       ∀ seat, teamOf (setupTeams c g) seat = if seat = a then 0 else 1 := by
   simp [setupTeams, h, teamTurns, shared, archenemy, teamOf]
 
+/-- 103.6 / 805.3b: the starting side acts first, then the other sides in
+turn order. Within one team the supplied seat order breaks ties. -/
+def openingSeatOrder (c : Cfg) (n : Nat) (g : Game) : List Nat :=
+  let key := triggerOrderKey g n (startOf c % n)
+  (List.range n).mergeSort fun a b =>
+    if key a = key b then decide (c.openingRank a ≤ c.openingRank b) else decide (key a < key b)
+
+theorem openingSeatOrder_perm (c : Cfg) (n : Nat) (g : Game) :
+    (openingSeatOrder c n g).Perm (List.range n) := List.mergeSort_perm _ _
+
+private def placeOpeningCard (c : Cfg) (first pl : Nat)
+    (state : Game × List (Waiting (Nat × Nat))) (id : Nat) : Game × List (Waiting (Nat × Nat)) :=
+  let before := state.1
+  let effect := EffI.first
+    (fun o => o.p.id == id && isZ .hand pl o && c.openingLegal first before o) .battlefield
+  let after := effect.run before
+  (after, state.2 ++ collect c.openingAbil before after (after.evs.drop before.evs.length))
+
+private def placeOpeningCards (c : Cfg) (first pl : Nat)
+    (state : Game × List (Waiting (Nat × Nat))) : Game × List (Waiting (Nat × Nat)) :=
+  (c.openingCards pl).foldl (placeOpeningCard c first pl) state
+
+/-- Only permitted cards in the selecting player's opening hand can move.
+Collect the triggers on each entry before moving the next card. -/
+def setupOpening (c : Cfg) (n : Nat) (g : Game) : Game × List (Waiting (Nat × Nat)) :=
+  (openingSeatOrder c n g).foldl (fun state pl => placeOpeningCards c (startOf c % n) pl state) (g, [])
+
+private theorem placeOpeningCard_fields (c : Cfg) (first pl : Nat) (state : Game × List (Waiting (Nat × Nat))) (id : Nat) :
+    (placeOpeningCard c first pl state id).1.pls = state.1.pls ∧
+    (placeOpeningCard c first pl state id).1.team = state.1.team ∧
+    (placeOpeningCard c first pl state id).1.tshare = state.1.tshare := by
+  unfold placeOpeningCard
+  simp only [EffI.run, reduceCtorEq, or_self, if_false]
+  unfold entZ
+  split <;> unfold moveFirst <;> split <;> exact ⟨rfl, rfl, rfl⟩
+
+private theorem placeOpeningCards_fields (c : Cfg) (first pl : Nat) (state : Game × List (Waiting (Nat × Nat))) :
+    (placeOpeningCards c first pl state).1.pls = state.1.pls ∧
+    (placeOpeningCards c first pl state).1.team = state.1.team ∧
+    (placeOpeningCards c first pl state).1.tshare = state.1.tshare := by
+  unfold placeOpeningCards
+  generalize c.openingCards pl = ids
+  induction ids generalizing state with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons id more ih =>
+    rw [List.foldl_cons]
+    obtain ⟨hp, ht, hs⟩ := ih (placeOpeningCard c first pl state id)
+    rw [hp, ht, hs]
+    exact placeOpeningCard_fields c first pl state id
+
+theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
+    (setupOpening c n g).1.pls = g.pls ∧ (setupOpening c n g).1.team = g.team ∧
+      (setupOpening c n g).1.tshare = g.tshare := by
+  unfold setupOpening
+  generalize openingSeatOrder c n g = seats
+  let start : Game × List (Waiting (Nat × Nat)) := (g, [])
+  change ((seats.foldl (fun state pl => placeOpeningCards c (startOf c % n) pl state) start).1.pls = start.1.pls) ∧ _
+  have keeps (state : Game × List (Waiting (Nat × Nat))) :
+      let after := seats.foldl (fun st pl => placeOpeningCards c (startOf c % n) pl st) state
+      after.1.pls = state.1.pls ∧ after.1.team = state.1.team ∧ after.1.tshare = state.1.tshare := by
+    induction seats generalizing state with
+    | nil => exact ⟨rfl, rfl, rfl⟩
+    | cons pl more ih =>
+      dsimp only [List.foldl_cons]
+      obtain ⟨hp, ht, hs⟩ := ih (placeOpeningCards c (startOf c % n) pl state)
+      rw [hp, ht, hs]
+      exact placeOpeningCards_fields c (startOf c % n) pl state
+  exact keeps start
+
+/-- The pregame game record and the entries waiting for the first priority window. -/
+def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
+    (g : Game) : Game × List (Waiting (Nat × Nat)) :=
+  let init := setupTeams c (setLife c (pregameHands c n sh0 ml g))
+  let opening := setupOpening c n { init with apl := startOf c % n }
+  let game := if (List.range n).any (fun p => c.plan p ≠ []) then
+    turnUp kPlanar (startOf c % n) opening.1 else opening.1
+  (game, opening.2)
+
 /-- The whole procedure on the game record. -/
 def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g4 := setupTeams c (setLife c (pregameHands c n sh0 ml g))
-  if (List.range n).any (fun p => c.plan p ≠ []) then turnUp kPlanar (startOf c % n) g4 else g4
+  (pregameSetup c n sh0 ml g).1
 
 /-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/
 def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
   let ap := startOf c % n
-  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with apl := ap, tlands := 0, landSeats := [] }
+  let setup := pregameSetup c n sh0 ml s.cc.c.ps.s.g
+  let g := { setup.1 with apl := ap, tlands := 0, landSeats := [] }
   { s with pos := { s.pos with active := ap },
-           cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
+           cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g, pend := s.cc.c.ps.s.pend ++ setup.2 }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },
            turnNo := 1, casts := 0 }
 

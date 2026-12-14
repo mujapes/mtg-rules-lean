@@ -2946,7 +2946,7 @@ rule	class	status	theorem	needs	note
 805.2	behaviour	open		B2	
 805.3	behaviour	open		B2	
 805.3a	behaviour	open		B2	
-805.3b	behaviour	open		B2	
+805.3b	behaviour	partial	PregameV.openingSeatOrder_perm	Shared team turns	Pregame places eligible selected opening-hand cards by team order, allowing each team to order its own players. Entry triggers are collected at each placement for the first priority window when the card patterns are supplied.
 805.4	behaviour	partial	ExtraTurnLoop.next_normal_opposing	Shared team turns	Normal Two-Headed Giant turns advance to the next live team. Fading, vanishing upkeep, and Case end-step conditions recognize the controller’s shared turn.
 805.4a	behaviour	partial	Gm.seatAllowed_shared_iff	Shared team turns	In Two-Headed Giant the live players eligible on a turn are precisely the players on the representative’s team.
 805.4b	behaviour	partial	TurnBasedLoop.shared_draw_seats	Shared team turns	Each live Two-Headed Giant teammate draws once through the usual replacement path. The supplied active-team order defaults to seat order.

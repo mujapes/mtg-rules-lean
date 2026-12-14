@@ -31,9 +31,11 @@ theorem setLife_life (c : Cfg) (g : Game) (i : Nat) (hi : i < g.pls.length) :
 
 theorem pregameVG_pls (c : Cfg) (n sh0 ml) (g : Game) :
     (pregameVG c n sh0 ml g).pls = (PregameV.setLife c (pregameHands c n sh0 ml g)).pls := by
-  unfold pregameVG; dsimp only; split
-  · exact (turnUp_book kPlanar _ _).2.2.1.trans (setupTeams_pls _ _)
-  · exact setupTeams_pls _ _
+  unfold pregameVG pregameSetup; dsimp only; split
+  · have hp := setupOpening_fields c n { setupTeams c (PregameV.setLife c (pregameHands c n sh0 ml g)) with apl := startOf c % n }
+    exact (turnUp_book kPlanar _ _).2.2.1.trans (hp.1.trans (setupTeams_pls _ _))
+  · have hp := setupOpening_fields c n { setupTeams c (PregameV.setLife c (pregameHands c n sh0 ml g)) with apl := startOf c % n }
+    exact hp.1.trans (setupTeams_pls _ _)
 
 /-- THEOREM (103.4, 103.4d, 103.4e, 119.1b, 313.7, 903.7): in an individual-life game each
 player's life total is the variant's starting life: two-player Brawl 25, multiplayer
@@ -78,19 +80,26 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
     (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true) :
     shared (pregameVG c n sh0 ml g) = true ∧
       teamLife (pregameVG c n sh0 ml g) pl = 15 * ((mates (pregameHands c n sh0 ml g) pl).length : Int) := by
-  unfold pregameVG
+  unfold pregameVG pregameSetup
   dsimp only
   simp only [setupTeams, hv]
   have base := start_giant_life c _ pl hv hs
   have sharing : shared (PregameV.setLife c (pregameHands c n sh0 ml g)) = true := by
     simp [shared, PregameV.setLife, hv, hs]
+  let init := { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
+  have fields := setupOpening_fields c n init
+  have life : teamLife (setupOpening c n init).1 pl = teamLife init pl := by
+    simp [teamLife, mates, teamOf, fields.1, fields.2.1]
+  have mode : shared (setupOpening c n init).1 = true := by
+    simpa [shared, fields.2.1, fields.2.2] using sharing
   split
-  · have book := turnUp_book kPlanar (startOf c % n) (PregameV.setLife c (pregameHands c n sh0 ml g))
-    refine ⟨?_, ?_⟩
-    · simpa only [shared, (turnUp_book kPlanar (startOf c % n)).team,
-        (turnUp_book kPlanar (startOf c % n)).tshare] using sharing
-    · simpa [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team] using base
-  · exact ⟨sharing, base⟩
+  · have book := turnUp_book kPlanar (startOf c % n) (setupOpening c n init).1
+    have hLife : teamLife (turnUp kPlanar (startOf c % n) (setupOpening c n init).1) pl =
+        teamLife (setupOpening c n init).1 pl := by
+      simp [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team]
+    exact ⟨by simpa only [shared, (turnUp_book kPlanar (startOf c % n)).team,
+      (turnUp_book kPlanar (startOf c % n)).tshare] using mode, hLife.trans (life.trans base)⟩
+  · exact ⟨mode, life.trans base⟩
 
 /-- 103.4a and 810.4: a configured Two-Headed Giant team starts with 30 shared life. -/
 theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
