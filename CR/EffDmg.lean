@@ -75,11 +75,16 @@ theorem bP_book (src pl n : Nat) : BookOnly (bP src pl n) := fun _ => ⟨rfl, rf
 
 theorem kept_id' : Kept (fun o : GO => o) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+theorem damageWithoutLifeLoss_book (src pl n : Nat) :
+    BookOnly (fun g => damageWithoutLifeLoss src g pl n false) := by
+  intro g
+  have h := ReplGame.wbG_book (ReplGame.traceG g (.prim src (.life pl (-(n : Int))))) g
+  simpa only [damageWithoutLifeLoss, cdmRec, cdmPls, Bool.false_eq_true, ite_false] using h
+
 def damagePlayerE (src pl n : Nat) : EffI :=
   .look (fun g => if damageLifeLossBlocked src g pl n then 1 else 0) fun blocked =>
     if blocked = 1 then .book (fun g => damageWithoutLifeLoss src g pl n false)
-      (fun g => by
-        exact ReplGame.wbG_book (ReplGame.traceG g (.prim src (.life pl (-(n : Int))))) g)
+      (damageWithoutLifeLoss_book src pl n)
     else .prims src [.dmgPl pl n false]
 
 theorem damagePlayerE_run (src pl n : Nat) (g : Game) :
