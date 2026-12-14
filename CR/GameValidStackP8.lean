@@ -21,8 +21,8 @@ def unblockedEvs (before after : CC) : List Event :=
     (after.atk.eraseDups.filter fun a => !after.blk.any (fun p => p.2 == a)).map Event.unblocked
 
 def declEvs : CMove → CC → CC → List Event
-  | .t (.attack ap _), s0, s1 => attackDeclarationEvs ap s0 s1
-  | .attackAt ap _, s0, s1 => attackDeclarationEvs ap s0 s1
+  | .t (.attack ap _), s0, s1 => attackExertEvs s0 s1 ++ attackDeclarationEvs ap s0 s1
+  | .attackAt ap _, s0, s1 => attackExertEvs s0 s1 ++ attackDeclarationEvs ap s0 s1
   | .block _ _, s0, s1 => blockEvs s0.blk s1.blk ++ unblockedEvs s0 s1
   | _, _, _ => []
 

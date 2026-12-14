@@ -109,7 +109,7 @@ def phStep (ap : Nat) (g : Game) : Game :=
 
 /-- Pending exert restrictions record the player who exerted the permanent
 and the battlefield identity of that permanent. -/
-def exertTag : Nat := 116
+abbrev exertTag : Nat := exertRestrictionTag
 
 def exertActive (g : Game) (active id : Nat) : Bool :=
   (g.ext exertTag).any fun

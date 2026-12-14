@@ -674,12 +674,33 @@ def blkOf : List Event → List (Nat × Bool)
   | .unblocked a :: es => (a, false) :: blkOf es
   | _ :: es => blkOf es
 
-/-- append events to the game's log (R92: and record the blocked status they fix, 509.1h, in
-Game.blkd; nothing else changes) -/
+/-- Exert restrictions are keyed by exerting player and battlefield identity. -/
+def exertRestrictionTag : Nat := 116
+
+private def exertAttackRows (es : List Event) : List (List Int) :=
+  es.filterMap fun
+    | .ext tag [player, permanent, 1] =>
+      if tag == exertRestrictionTag then some [player, permanent] else none
+    | _ => none
+
+/-- Append declaration events and update the combat status they record.
+An exert paid as an attack cost also records its pending untap restriction. -/
 def logC (es : List Event) (s : CC) : CC :=
   let g := s.c.ps.s.g
+  let exerted := exertAttackRows es
+  let ext := if exerted.isEmpty then g.ext else fun tag =>
+    if tag == exertRestrictionTag then
+      (g.ext tag ++ exerted).eraseDups
+    else g.ext tag
   { s with c := setGame { g with evs := if es.isEmpty then g.evs else g.evs ++ es,
-                                 blkd := if es.isEmpty then g.blkd else g.blkd ++ blkOf es } s.c }
+                                 blkd := if es.isEmpty then g.blkd else g.blkd ++ blkOf es,
+                                 ext } s.c }
+
+theorem logC_other_ext (es : List Event) (s : CC) (tag : Nat)
+    (other : tag ≠ exertRestrictionTag) : (logC es s).c.ps.s.g.ext tag = s.c.ps.s.g.ext tag := by
+  unfold logC
+  simp only [setGame]
+  split <;> simp [other]
 
 /-- 509.3a–d: one event per new pair and one per creature newly blocking or blocked. -/
 def blockEvs (old new : List (Nat × Nat)) : List Event :=
@@ -730,5 +751,50 @@ def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
   attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
     creatureAttackEvs ap declared after.dfd
+
+/-- Card data puts (246, 0) in the layered ability parameters when
+the permanent may be exerted as it attacks. -/
+def exertAttackAbility : Nat := 246
+
+def exertAttackKey (attacker : Nat) : Nat := 2 ^ 51 + attacker
+
+/-- 508.1g/701.43d: only newly declared attackers can pay this optional cost.
+The choice belongs to the actual controller, including on a shared turn. -/
+def attackExertEvs (before after : CC) : List Event :=
+  if before.attacksDeclared then [] else
+    let g := before.c.ps.s.g
+    ((after.atk.filter (!before.atk.contains ·)).eraseDups).filterMap fun id =>
+      match findBf g id with
+      | none => none
+      | some o =>
+        let player := ctlLive g o
+        if (kwP6 g o).any (·.1 == exertAttackAbility) && g.picks (player, exertAttackKey id) == 1 then
+          some (.ext exertRestrictionTag [player, id, 1])
+        else none
+
+theorem attackExertEvs_shape (before after : CC) (event : Event)
+    (mem : event ∈ attackExertEvs before after) :
+    ∃ player attacker : Nat, event = .ext exertRestrictionTag [player, attacker, 1] := by
+  unfold attackExertEvs at mem
+  split at mem
+  · simp at mem
+  · obtain ⟨attacker, _, h⟩ := List.mem_filterMap.mp mem
+    cases found : findBf before.c.ps.s.g attacker with
+    | none => simp [found] at h
+    | some o =>
+      simp only [found] at h
+      split at h
+      · exact ⟨ctlLive before.c.ps.s.g o, attacker, (Option.some.inj h).symm⟩
+      · simp at h
+
+/-- 607.2h: a reflexive trigger “when you do” sees this attack payment on its
+own source. Exerting the permanent through another effect has a different event. -/
+def whenExertedToAttack : GPat := fun o event =>
+  match event with
+  | .ext tag [_, attacker, 1] => tag == exertRestrictionTag && attacker == (o.p.id : Int)
+  | _ => false
+
+theorem attackExertEvs_alreadyDeclared (before after : CC) (h : before.attacksDeclared = true) :
+    attackExertEvs before after = [] := by simp [attackExertEvs, h]
 
 end CR.GameValidStack

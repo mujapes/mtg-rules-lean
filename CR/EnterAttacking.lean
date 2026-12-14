@@ -43,15 +43,18 @@ theorem prior_attackers_quiet (before after : CC) (ap : Nat) (decl : List (Nat �
     intro a ha
     have hm := h a (List.mem_filter.mp ha).1
     simp [hm] at ha
-  rw [declEvs, attackDeclarationEvs, hempty]
-  rfl
+  simp only [declEvs, attackDeclarationEvs, hempty]
+  unfold attackExertEvs
+  rw [hempty]
+  split <;> rfl
 
 /-- One newly declared attacker still attacks alone when another creature joined earlier. -/
 theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : List (Nat × ATgt))
     (hbefore : before.atk = [prior]) (hafter : after.atk = [prior, a]) (hne : a ≠ prior) :
     declEvs (.attackAt ap decl) before after =
-      [.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
-        attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd := by
+      attackExertEvs before after ++
+        ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
+          attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
 
 end CR.EnterAttacking

@@ -103,7 +103,12 @@ theorem tplayT_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (ctr cpy dest tgt lega
 
 theorem cmove_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK X) (ctr cpy dest tgt legal) (m : CMove) (s : CC) :
     WK s.c.ps.s (m.apply R ctr cpy dest tgt legal X s).c.ps.s := by
-  show WK s.c.ps.s (m.apply0 R ctr cpy dest tgt legal X s).c.ps.s
+  suffices h : WK s.c.ps.s (m.apply0 R ctr cpy dest tgt legal X s).c.ps.s by
+    apply h.trans
+    refine ⟨rfl, rfl, ?_⟩
+    change _ <+: (logC _ (m.apply0 R ctr cpy dest tgt legal X s)).c.ps.s.g.ext KwSneak.sneakTgtTag
+    rw [logC_other_ext _ _ _ (by decide)]
+    exact List.prefix_refl _
   cases m with
   | t m =>
     have := tmoveT_hk R hR ctr cpy dest tgt legal m s.c
