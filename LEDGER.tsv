@@ -2945,7 +2945,7 @@ rule	class	status	theorem	needs	note
 805.1	behaviour	partial	PregameV.archenemy_team_setup	Shared team turns	Archenemy setup enables shared turns without sharing life or poison. Two-Headed Giant still enables the option automatically. Team seating constraints are supplied by setup data.
 805.2	behaviour	open		B2	
 805.3	behaviour	open		B2	
-805.3a	behaviour	open		B2	
+805.3a	behaviour	partial	PregameV.mullsTeamV	Shared team turns	Pregame takes supplied team mulligans in rounds and bottoms each kept hand independently. Player consultation and the acquisition of decisions are external inputs.
 805.3b	behaviour	partial	PregameV.openingSeatOrder_perm	Shared team turns	Pregame places eligible selected opening-hand cards by team order, allowing each team to order its own players. Entry triggers are collected at each placement for the first priority window when the card patterns are supplied.
 805.4	behaviour	partial	ExtraTurnLoop.next_normal_opposing	Shared team turns	Normal Two-Headed Giant turns advance to the next live team. Fading, vanishing upkeep, and Case end-step conditions recognize the controller’s shared turn.
 805.4a	behaviour	partial	Gm.seatAllowed_shared_iff	Shared team turns	In Two-Headed Giant the live players eligible on a turn are precisely the players on the representative’s team.

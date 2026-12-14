@@ -40,7 +40,8 @@ structure Cfg where
   attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
-  openingRank : Nat → Nat := id -- 805.3b: each team supplies the order of its players
+  openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
+  mulliganRank : Nat → Nat → Option Nat := fun _ _ => none -- mulligan round and seat; defaults to openingRank
   openingAbil : GO → List GPat := fun _ => [] -- printed abilities checked on pregame entries
 
 /-- 103.1, 103.1b, 103.1c: the starting player -/
@@ -107,12 +108,6 @@ def setLife (c : Cfg) (g : Game) : Game :=
     pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := lifeEntry c g x.1 }),
     tshare := g.tshare || (c.v == .twoHG && g.team.isSome) }
 
-/-- Place the variant cards and finish opening hands and mulligans. -/
-def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g1 := setupD c n (setupZ c g)
-  let g2 := (List.range n).foldl (fun g p => drawN p (handN c p) (shuffle p (sh0 p) g)) g1
-  (List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g) g2
-
 /-- 904.2: the normal Archenemy setup is one seat against a team. It uses
 shared turns with individual life and poison totals. -/
 def setupTeams (c : Cfg) (g : Game) : Game :=
@@ -122,6 +117,7 @@ def setupTeams (c : Cfg) (g : Game) : Game :=
              tshare := false
              sharedTurnOption := true
              ext := fun tag => if tag = archTag then [[(a : Int)]] else g.ext tag }
+  | .twoHG => { g with sharedTurnOption := g.sharedTurnOption || g.team.isSome }
   | _ => g
 
 theorem setupTeams_pls (c : Cfg) (g : Game) : (setupTeams c g).pls = g.pls := by
@@ -133,15 +129,46 @@ theorem archenemy_team_setup (c : Cfg) (g : Game) (a : Nat) (h : c.v = .archenem
       ∀ seat, teamOf (setupTeams c g) seat = if seat = a then 0 else 1 := by
   simp [setupTeams, h, teamTurns, shared, archenemy, teamOf]
 
+private def pregameSeatOrder (c : Cfg) (n : Nat) (g : Game) (withinTeam : Nat → Nat) : List Nat :=
+  let key := triggerOrderKey g n (startOf c % n)
+  (List.range n).mergeSort fun a b =>
+    if key a = key b then decide (withinTeam a ≤ withinTeam b) else decide (key a < key b)
+
 /-- 103.6 / 805.3b: the starting side acts first, then the other sides in
 turn order. Within one team the supplied seat order breaks ties. -/
 def openingSeatOrder (c : Cfg) (n : Nat) (g : Game) : List Nat :=
-  let key := triggerOrderKey g n (startOf c % n)
-  (List.range n).mergeSort fun a b =>
-    if key a = key b then decide (c.openingRank a ≤ c.openingRank b) else decide (key a < key b)
+  pregameSeatOrder c n g c.openingRank
 
 theorem openingSeatOrder_perm (c : Cfg) (n : Nat) (g : Game) :
     (openingSeatOrder c n g).Perm (List.range n) := List.mergeSort_perm _ _
+
+/-- 805.3a: decisions for a round are supplied for all seats. Players who
+keep their hands bottom the required cards, then each mulligan in this round
+redraws before the next round starts. -/
+def mullRoundV (c : Cfg) (ml : Nat → List (List Nat) × List Nat)
+    (seats : List Nat) (round : Nat) (g : Game) : Game :=
+  let kept := seats.foldl (fun state pl =>
+    let (shuffles, bottom) := ml pl
+    if shuffles.length = round ∧ round ≠ 0 then
+      bottomNew pl state.fresh (toLibAll pl (bottom.take (bottomN c round)) state)
+    else state) g
+  seats.foldl (fun state pl =>
+    match (ml pl).1[round]? with
+    | none => state
+    | some order => drawN pl (handN c pl) (toLibAll pl (handIds pl state) (shuffle pl order state))) kept
+
+def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
+  let rounds := (List.range n).foldl (fun count pl => max count (ml pl).1.length) 0
+  (List.range (rounds + 1)).foldl (fun state round =>
+    let seats := pregameSeatOrder c n state (fun pl => (c.mulliganRank round pl).getD (c.openingRank pl))
+    mullRoundV c ml seats round state) g
+
+/-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/
+def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
+  let g1 := setupD c n (setupZ c (setupTeams c g))
+  let g2 := (List.range n).foldl (fun state p => drawN p (handN c p) (shuffle p (sh0 p) state)) g1
+  if teamTurns g2 then mullsTeamV c n ml g2
+  else (List.range n).foldl (fun state p => mullsV c p (ml p).1 (ml p).2 state) g2
 
 private def placeOpeningCard (c : Cfg) (first pl : Nat)
     (state : Game × List (Waiting (Nat × Nat))) (id : Nat) : Game × List (Waiting (Nat × Nat)) :=
@@ -205,7 +232,7 @@ theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
     (g : Game) : Game × List (Waiting (Nat × Nat)) :=
-  let init := setupTeams c (setLife c (pregameHands c n sh0 ml g))
+  let init := setLife c (pregameHands c n sh0 ml g)
   let opening := setupOpening c n { init with apl := startOf c % n }
   let game := if (List.range n).any (fun p => c.plan p ≠ []) then
     turnUp kPlanar (startOf c % n) opening.1 else opening.1
