@@ -82,4 +82,44 @@ theorem roll_result (s : Nat) (ms : List Int) (g : Game) :
 theorem roll_valid (s : Nat) (k : Nat → EffI) (g : Game) (h : Valid12 g) : Valid12 ((roll s k).run g) :=
   EffI.valid _ g h
 
+/-- Change only the next die result for the specified die size. This
+constructs a witness for one branch of the nondeterministic roll relation. -/
+def supplyDieFace (g : Game) (sides result : Nat) : Game :=
+  { g with dieO := fun n s => if n = g.nRand ∧ s = sides then result else g.dieO n s }
+
+theorem supplyDieFace_legal (g : Game) (sides result : Nat)
+    (oracle : DieOK g) (valid : Die.natOK sides result) :
+    DieOK (supplyDieFace g sides result) := by
+  intro n s positive
+  change Die.natOK s (if n = g.nRand ∧ s = sides then result else g.dieO n s)
+  split
+  · rename_i same
+    simpa [same.2] using valid
+  · exact oracle n s positive
+
+theorem supplyDieFace_other (g : Game) (sides result n s : Nat)
+    (other : n ≠ g.nRand ∨ s ≠ sides) :
+    (supplyDieFace g sides result).dieO n s = g.dieO n s := by
+  unfold supplyDieFace
+  dsimp only
+  rw [if_neg]
+  exact fun same => other.elim (fun h => h same.1) (fun h => h same.2)
+
+/-- Every legal natural result is realized by a legal input to the normal
+die effect, with the continuation receiving that result. -/
+theorem roll_realizes_legal_face (g : Game) (oracle : DieOK g) (sides result : Nat)
+    (valid : Die.natOK sides result) (k : Nat → EffI) :
+    ∃ supplied, DieOK supplied ∧ supplied.nRand = g.nRand ∧
+      (roll sides k).run supplied = (k result).run (bump supplied) := by
+  refine ⟨supplyDieFace g sides result, supplyDieFace_legal g sides result oracle valid, rfl, ?_⟩
+  simp [roll_run, supplyDieFace]
+
+def supplyCoinFace (g : Game) (heads : Bool) : Game :=
+  { g with coinO := fun n => if n = g.nRand then heads else g.coinO n }
+
+theorem flip_realizes_either_face (g : Game) (heads : Bool) (k : Coin.Side → EffI) :
+    (flip k).run (supplyCoinFace g heads) =
+      (k (if heads then .heads else .tails)).run (bump (supplyCoinFace g heads)) := by
+  cases heads <;> simp [flip_run, supplyCoinFace, side, coin]
+
 end CR.RandomLoop

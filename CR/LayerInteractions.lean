@@ -121,4 +121,30 @@ their abilities. The newer Opalescence animates the older one. -/
   [(1, true, 4, 4, []), (2, true, 4, 4, []), (3, true, 1, 1, []),
    (4, false, 2, 2, [4]), (5, true, 1, 1, [])]
 
+/-! Rule 613.8: Blood Moon's effect changes whether Urborg's static
+ability exists in layer 4. Urborg's earlier timestamp cannot make it
+apply first. The basic Forest provides a visible test of which effect ran. -/
+
+private def moonBoard (moonPresent : Bool) : Game :=
+  let land := 2 ^ CT.land
+  let urborg := card 1 1 land false false
+  let forest := { card 2 0 land false false with p.tyP := some (land, false, [9024]) }
+  let moon := card 3 2 (2 ^ CT.enchantment) false false
+  let objects := [urborg, forest] ++ (if moonPresent then [moon] else [])
+  let urborgRow : List Int := [1, 4, 1, 0, 1, -1, 0, 0, -1, Int.ofNat land, 9022]
+  let moonRow : List Int := [3, 4, 2, 0, 2, -1, 0, 0, 1, 0, 9023, -1, 9020, 9021, 9022, 9023, 9024]
+  addRows { objs := objects, pls := [], fresh := 4 } [urborgRow, moonRow]
+
+private def moonObserved (moonPresent : Bool) : List (Nat × List Nat × List Nat) :=
+  let g := moonBoard moonPresent
+  g.objs.map fun o => (o.p.id, (tyG g.tbase g o).subs, abNow printedAbilities g o.p)
+
+theorem moon_removes_earlier_urborg_effect :
+    moonObserved true = [(1, [9023], []), (2, [9024], [2]), (3, [], [3])] := by
+  cbv
+
+theorem without_moon_urborg_makes_lands_swamps :
+    moonObserved false = [(1, [9022], [1]), (2, [9024, 9022], [2])] := by
+  cbv
+
 end CR.LayerInteractions
