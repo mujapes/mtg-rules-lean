@@ -54,7 +54,7 @@ theorem cant_crew (cant : Nat → Bool) (cs : List Nat) (i : Nat) (h : crewOK ca
 
 /-- THEOREM (116, 702.143b/170b/139c/106c): a special action moves no object and changes no object's identity -/
 theorem sa_no_move (a : SAct) (pl : Nat) (g : Game) :
-    (a.run pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧ (a.run pl g).fresh = g.fresh := by
+    (a.run pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧ (a.run pl g).fresh = g.fresh + a.stamps := by
   refine ⟨?_, rfl⟩
   simp only [SAct.run, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (a.hh pl g o).1, (a.hh pl g o).2.1]

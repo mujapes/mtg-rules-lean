@@ -31,7 +31,7 @@ theorem choice_read (R : Rules) (g : Game) (pl nm h n : Nat) (ha : R.assist nm =
     (hn : (g.ext 12).find? (fun r => r.take 2 == [Int.ofNat g.fresh, Int.ofNat pl]) = none) :
     asOf R ((chooseSA h n).run pl g) pl nm = some (h, n) := by
   unfold asOf; rw [if_pos ha]
-  simp only [SAct.run, chooseSA, if_true, List.find?_append, hn, Option.none_or]
+  simp only [SAct.run, chooseSA, Nat.add_zero, if_true, List.find?_append, hn, Option.none_or]
   simp [hh]
 
 /-- 702.132a: a card without assist gets no help: the caster pays everything -/
