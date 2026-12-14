@@ -1,5 +1,7 @@
 import CR.GameValid
 import CR.LibGFrame
+import CR.CardWords
+import CR.Undef
 /-!
 # 400.11: outside the game (GAPS 284, 125)
 
@@ -61,6 +63,45 @@ theorem start_owned (f : Fmt) (g : Game) : ∀ c ∈ (f.start g).outside, c.owne
   simp only [Fmt.start, Fmt.outside, List.mem_flatMap, List.mem_range, List.mem_map] at hc
   obtain ⟨pl, hpl, p, _, rfl⟩ := hc
   exact ⟨hpl, rfl⟩
+
+/-! ## 903.11: authorized imports into Commander games -/
+
+/-- 903.11a: check the starting deck, currently owned cards, and color identity.
+Name and identity readers are supplied by the card data. -/
+def commanderImportLegal (startingNames : List Nat) (name identity : GO → Nat)
+    (commanderIdentity : Nat → Nat) (g : Game) (player : Nat) (card : GO) : Bool :=
+  (Undef.commanderColorIdentity commanderIdentity g player).any fun colors =>
+    CardWords.isCard card && !(startingNames.contains (name card)) &&
+      !(g.objs.any (fun o => o.owner == player && CardWords.isCard o && name o == name card)) &&
+      (identity card &&& colors) == identity card
+
+theorem commanderImportLegal_spec (startingNames : List Nat) (name identity : GO → Nat)
+    (commanderIdentity : Nat → Nat) (g : Game) (player : Nat) (card : GO) :
+    commanderImportLegal startingNames name identity commanderIdentity g player card = true ↔
+      ∃ colors, Undef.commanderColorIdentity commanderIdentity g player = some colors ∧
+        CardWords.isCard card = true ∧ name card ∉ startingNames ∧
+        (∀ o ∈ g.objs, o.owner = player → CardWords.isCard o = true → name o ≠ name card) ∧
+        (identity card &&& colors) = identity card := by
+  cases h : Undef.commanderColorIdentity commanderIdentity g player <;>
+    simp [commanderImportLegal, h, List.any_eq_false, and_assoc]
+
+/-- Run an outside-card effect with an explicit Commander permission and
+the Commander eligibility checks. The selected card still moves through fromOut. -/
+def commanderImport (permitted : Bool) (startingNames : List Nat) (name identity : GO → Nat)
+    (commanderIdentity : Nat → Nat) (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
+  .look (fun g =>
+    if permitted then
+      let eligible := fun c => query c && nbf dest c &&
+        commanderImportLegal startingNames name identity commanderIdentity g player c
+      ((pickOut player eligible g.outside).map (fun found => found.1.p.id + 1)).getD 0
+    else 0) fun
+      | 0 => .prims 0 []
+      | id + 1 => .fromOut player (fun c => c.p.id == id) dest
+
+theorem commanderImport_forbidden (startingNames : List Nat) (name identity : GO → Nat)
+    (commanderIdentity : Nat → Nat) (player : Nat) (query : GO → Bool) (dest : Zone) (g : Game) :
+    (commanderImport false startingNames name identity commanderIdentity player query dest).run g = g := by
+  simp [commanderImport, EffI.run, runPrims]
 
 /-! ## 400.11c: effects and the outside-the-game zone -/
 

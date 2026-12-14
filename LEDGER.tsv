@@ -3127,7 +3127,7 @@ rule	class	status	theorem	needs	note
 903.10	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.10a	behaviour	proved	CmdDmgR108.cmd21_loses		R108 real machine: combat_recorded, noncombat_not_recorded, copy_not_recorded, total_other; R111: infect combat damage recorded too (HubR111.infect_cmd_recorded on primD)
 903.11	behaviour	open		B3	
-903.11a	behaviour	open		B3	
+903.11a	behaviour	partial	OutsideGame.commanderImportLegal_spec; OutsideGame.commanderImport_forbidden	B3	The Commander-specific import checks the supplied starting-deck names, ownership in the current game, and color identity before using the existing outside-card move. Callers must supply the format-specific permission and card data.
 903.12	heading	open			
 903.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.12b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
