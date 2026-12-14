@@ -976,9 +976,48 @@ def tyD (base : Nat → TyV) (ds : List TEff) : Game → GO → TyV := fun _ o =
 
 def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩, t.2.2.2.2.2.2⟩
 
-/-- R43 (GAPS 338 (3), 702.161a): the turn-conditioned type effects in force: those of the active player (Game.apl) -/
+/-- 805.1/810.1: the team of seat k (no team variant: each player is their own team) -/
+def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T => T k
+
+/-- 810.4/810.10: shared life and poison are in force -/
+def shared (g : Game) : Bool := g.tshare && g.team.isSome
+
+/-- 805.4 / 805.5a: a seat may exercise a teammate's turn or priority
+permission under shared turns. Each player still pays and acts for themself. -/
+def seatAllowed (g : Game) (representative player : Nat) : Bool :=
+  representative == player ||
+    (shared g && teamOf g representative == teamOf g player &&
+      (g.pls[player]?).any (fun pl => !pl.lost))
+
+@[simp] theorem seatAllowed_self (g : Game) (pl : Nat) : seatAllowed g pl pl = true := by
+  simp [seatAllowed]
+
+theorem seatAllowed_teammate (g : Game) (representative player : Nat)
+    (hs : shared g = true) (ht : teamOf g representative = teamOf g player)
+    (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
+    seatAllowed g representative player = true := by
+  simp [seatAllowed, hs, ht, hl]
+
+theorem seatAllowed_ordinary (g : Game) (representative player : Nat) (h : shared g = false) :
+    seatAllowed g representative player = (representative == player) := by
+  simp [seatAllowed, h]
+
+theorem seatAllowed_shared_iff (g : Game) (representative player : Nat)
+    (hs : shared g = true) (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
+    seatAllowed g representative player = true ↔ teamOf g representative = teamOf g player := by
+  constructor
+  · intro h
+    simp only [seatAllowed, hs, hl, Bool.true_and, Bool.and_true, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with rfl | ht
+    · rfl
+    · exact ht
+  · intro ht
+    exact seatAllowed_teammate g representative player hs ht hl
+
+/-- 702.161a / 805.4: turn-conditioned type effects are in force on the
+controller's turn, including their team's shared turn. -/
 def apTE (g : Game) : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) :=
-  (g.teffAP.filter (fun e => e.1 = g.apl)).map (·.2)
+  (g.teffAP.filter (fun e => seatAllowed g g.apl e.1)).map (·.2)
 
 /-- R48 (702.176a): o's impending cost was paid (Game.ext 20 = GameSpell.impPaidTag holds a row [id], written on entry) -/
 def impPaid (g : Game) (o : GO) : Bool := (g.ext 20).any (fun r => r == [(o.p.id : Int)])
@@ -2395,9 +2434,6 @@ def shieldPlAtt (g : Game) (pl a : Nat) : Bool :=
 
 /-! ## 810.8 (R104, GAPS 373): team-aware loss checks -/
 
-/-- 805.1/810.1: the team of seat k (no team variant: each player is their own team) -/
-def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T => T k
-
 /-- the seats on seat k's team (k included) -/
 def mates (g : Game) (k : Nat) : List Nat := (List.range g.pls.length).filter (fun j => teamOf g j == teamOf g k)
 
@@ -2412,9 +2448,6 @@ def poisonCap (g : Game) (k : Nat) : Nat := 5 * (mates g k).length + 5
 
 /-- 810.8a: some player of seat k's team has lost -/
 def mateLost (g : Game) (k : Nat) : Bool := (mates g k).any (fun j => (g.pls[j]?.map (·.lost)).getD false)
-
-/-- 810.4/810.10: shared life and poison are in force -/
-def shared (g : Game) : Bool := g.tshare && g.team.isSome
 
 /-- the record SB.loses reads for seat k in a shared-team game: 704.5a/c read the TEAM's life
 (<= 0, 810.8c) and poison (>= cap, 810.8d); a lost teammate counts as a loss (810.8a) -/
