@@ -1425,7 +1425,7 @@ rule	class	status	theorem	needs	note
 701.13	heading	open			cited only in module header GameMoveR
 701.13a	behaviour	partial	KwR109c.exile_from_anywhere	BA/701.13-Exile	SWEEP: partial stays: "from wherever it is" spans three movers: EffI.move (any zone but the stack and battlefield-only cases, KwR109c.exile_from_anywhere), EffI.leave/moveBf (battlefield) and Game.sxo (stack, GameValidStackP4.sxoRun); one statement over all three is not proved
 701.14	heading	open			cited only in module header FightG
-701.14a	behaviour	open		BA/701.14-Fight	W0b -> W1: missing hook: fight damage needs the layered power read at resolution and simultaneous damage of both creatures (prim .dmg in sequence re-reads shields/LKI); needs W1 LKI snapshot | W1 open: fight: needs layered power at resolution and effect damage with source results (effect damage has no keyword results) (W6) | W1c (B2): fight = two simultaneous damage events with layered power: dmgKE deals one at a time (second reads the first's results)
+701.14a	behaviour	partial	FightM.fighter_reads_power	BA/701.14-Fight	FightM.fightE snapshots both legal battlefield creatures, layered signed power, controller, and keywords before damage replacements. It selects both replacement outcomes before applying object damage and then lifelink. The shared damage path still checks recipients against its current damage-eligibility flags. Player redirection and effects shared by redirected simultaneous hits still need full batch handling.
 701.14b	behaviour	proved	FightG.fightG_gone		
 701.14c	behaviour	proved	FightM.fight_self_plain		R112: restated on the machine (FightM.fight_self_plain)
 701.14d	behaviour	proved	Cov701a.fight_not_combat		
