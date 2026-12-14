@@ -112,18 +112,22 @@ theorem visit_fires (g : Game) (j : Nat) (ht : g.gT[j]? = some visitRow) (pl r :
     (⟨pl, (o.p.id, gtKey j pl o.p.id)⟩ : Waiting (Nat × Nat)) ∈ gtFires g (Event.roll pl 6 r 1) := by
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
   refine ⟨j, visitRow, ht, (pl, o.p.id), ?_, rfl⟩
-  simp only [visitRow, if_pos rfl, List.mem_map, List.mem_filter]
-  exact ⟨o, ⟨by simpa [Game.view] using ho, by simp [hz, hc, hs, hl]⟩, rfl⟩
+  simp only [visitRow, ite_true, List.mem_map, List.mem_filter]
+  exact ⟨o, ⟨by simpa [Game.view] using ho, by simp [hz, hc, List.contains_iff_mem.mp hs, hl]⟩, rfl⟩
 
 /-- THEOREM (718.5): an unlit result triggers nothing for that Attraction -/
 theorem visit_unlit (g : Game) (pl r : Nat) (o : GO) (hl : lit g.view o r = false) :
     (pl, o.p.id) ∉ visitRow g.view (Event.roll pl 6 r 1) ∨ ∃ o' ∈ g.objs, o'.p.id = o.p.id ∧ o' ≠ o := by
   by_cases hx : ∃ o' ∈ g.objs, o'.p.id = o.p.id ∧ o' ≠ o
   · exact Or.inr hx
-  · left; push_neg at hx
-    simp only [visitRow, if_pos rfl, List.mem_map, List.mem_filter, not_exists, not_and]
-    intro o' ho' hp e
-    have : o' = o := hx o' (by simpa [Game.view] using ho') (by simpa using (Prod.mk.inj e).2)
-    subst this; simp_all
+  · left
+    intro h
+    simp only [visitRow, ite_true, List.mem_map, List.mem_filter] at h
+    obtain ⟨o', ⟨ho', hf⟩, he⟩ := h
+    have hid := (Prod.mk.inj he).2
+    have heq : o' = o := Classical.byContradiction fun hn =>
+      hx ⟨o', by simpa [Game.view] using ho', hid, hn⟩
+    subst o'
+    simp [hl] at hf
 
 end CR.CovW4_K37

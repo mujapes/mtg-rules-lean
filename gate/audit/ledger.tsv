@@ -45,7 +45,7 @@ rule	class	status	theorem	needs	note	wired
 103.3	behaviour	proved-island	Pregame.shuffle_same_cards			island
 103.3a	behaviour	open		B7		
 103.4	behaviour	proved-island	StartLife.normal_start			island
-103.4a	behaviour	open		B7	cited only in module header StartLife	
+103.4a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	Configured shared life and a two-seat team	The pregame sets a Two-Headed Giant team's shared starting total to 30.	loop
 103.4b	behaviour	proved-island	GameEnd104.vanguard_start_life			island
 103.4c	behaviour	proved-island	GameEnd104.commander_start_life			helper
 103.4d	behaviour	open		B7		

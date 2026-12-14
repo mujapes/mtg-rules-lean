@@ -160,7 +160,7 @@ theorem faceH_any (j k : Nat) (P : GO → Bool) (hP : ∀ o, onBf o = false → 
 
 theorem faceIn_onBfId (s : FC) (j k i : Nat) :
     onBfId (faceIn s j k).cc.c.ps.s.g i = onBfId s.cc.c.ps.s.g i :=
-  faceH_any j k (fun o => o.p.id == i && onBf o && o.p.isCreature) (fun o h => by simp [h]) _
+  faceH_any j k (fun o => o.p.id == i && onBf o && o.p.isCreature && !o.p.hasType SB.CT.battle) (fun o h => by simp [h]) _
 
 theorem faceIn_ok (s : FC) (j k : Nat) (h : FCOK s) : FCOK (faceIn s j k) := by
   have l := sactC_ok (faceSA j k) 0 s.cc.c h.1 h.2.1

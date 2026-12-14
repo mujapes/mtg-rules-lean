@@ -92,16 +92,24 @@ def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
     { g with ext := setL deckTag kAttr pl (c.attrs pl) (setL deckTag kScheme pl (c.schemes pl) (setL deckTag kPlanar pl (c.plan pl) g.ext)),
              down := g.down ++ (c.plan pl ++ c.schemes pl ++ c.attrs pl).map fdRow }) g
 
+/-- The life field stores each seat's contribution to a shared total.
+A Two-Headed Giant team's two seats contribute 15 life each at setup. -/
+def lifeEntry (c : Cfg) (g : Game) (pl : Nat) : Int :=
+  if c.v = .twoHG ∧ shared g = true then 15 else life0 c pl
+
 /-- 103.4: starting life totals -/
 def setLife (c : Cfg) (g : Game) : Game :=
-  { g with pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := life0 c x.1 }) }
+  { g with pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := lifeEntry c g x.1 }) }
 
-/-- the whole procedure on the game record -/
-def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
+/-- Place the variant cards and finish opening hands and mulligans. -/
+def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
   let g1 := setupD c n (setupZ c g)
   let g2 := (List.range n).foldl (fun g p => drawN p (handN c p) (shuffle p (sh0 p) g)) g1
-  let g3 := (List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g) g2
-  let g4 := setLife c g3
+  (List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g) g2
+
+/-- The whole procedure on the game record. -/
+def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
+  let g4 := setLife c (pregameHands c n sh0 ml g)
   if (List.range n).any (fun p => c.plan p ≠ []) then turnUp kPlanar (startOf c % n) g4 else g4
 
 /-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/

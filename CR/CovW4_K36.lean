@@ -1,4 +1,5 @@
 import CR.PregameV
+import CR.GameMain
 /-!
 # W4 K36 / K33 / K35: the pregame procedure (CR/PregameV) and the variants' standing pieces
 -/
@@ -25,25 +26,61 @@ theorem power_first (c : Cfg) (p : Nat) (hp : c.power = some p) (n sh0 ml) (s : 
 /-! ## 103.4 / 119.1: starting life -/
 
 theorem setLife_life (c : Cfg) (g : Game) (i : Nat) (hi : i < g.pls.length) :
-    ((setLife c g).pls[i]?).map (·.life) = some (life0 c i) := by
-  simp [setLife, List.getElem?_zip_eq_some, hi]
+    ((PregameV.setLife c g).pls[i]?).map (·.life) = some (lifeEntry c g i) := by
+  simp [PregameV.setLife, hi]
 
 theorem pregameVG_pls (c : Cfg) (n sh0 ml) (g : Game) :
-    (pregameVG c n sh0 ml g).pls =
-      (setLife c ((List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g)
-        ((List.range n).foldl (fun g p => drawN p (handN c p) (shuffle p (sh0 p) g)) (setupD c n (setupZ c g))))).pls := by
+    (pregameVG c n sh0 ml g).pls = (PregameV.setLife c (pregameHands c n sh0 ml g)).pls := by
   unfold pregameVG; dsimp only; split
   · exact (turnUp_book kPlanar _ _).2.2.1
   · rfl
 
-/-- THEOREM (103.4, 103.4a, 103.4d, 103.4e, 119.1a, 119.1b, 313.7, 903.7): when the game begins each
-player's life total is the variant's starting life: Two-Headed Giant 30, two-player Brawl 25, multiplayer
+/-- THEOREM (103.4, 103.4d, 103.4e, 119.1b, 313.7, 903.7): in an individual-life game each
+player's life total is the variant's starting life: two-player Brawl 25, multiplayer
 Brawl 30, Commander 40, the archenemy 40, Vanguard 20 plus the vanguard's life modifier, else 20 -/
 theorem start_life (c : Cfg) (n sh0 ml) (g : Game) (i : Nat)
-    (hi : i < (pregameVG c n sh0 ml g).pls.length) :
+    (hs : c.v ≠ .twoHG) (hi : i < (pregameVG c n sh0 ml g).pls.length) :
     ((pregameVG c n sh0 ml g).pls[i]?).map (·.life) = some (life0 c i) := by
   rw [pregameVG_pls] at hi ⊢
-  exact setLife_life c _ i (by simpa [setLife] using hi)
+  simpa [lifeEntry, hs] using setLife_life c _ i (by simpa [PregameV.setLife] using hi)
+
+/-- 103.4a and 810.4: setup gives a Two-Headed Giant team a shared total
+of 30 life when its configured roster contains two players. -/
+theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : shared g = true) (ht : (mates g pl).length = 2) :
+    teamLife (PregameV.setLife c g) pl = 30 := by
+  have hmates : mates (PregameV.setLife c g) pl = mates g pl := by
+    simp [mates, teamOf, PregameV.setLife]
+  unfold teamLife
+  rw [hmates]
+  have hmap : ((mates g pl).map (fun j =>
+      (((PregameV.setLife c g).pls[j]?).map (·.life)).getD 0)) =
+      (mates g pl).map (fun _ => (15 : Int)) := by
+    apply List.map_congr_left
+    intro j hj
+    have hi : j < g.pls.length := List.mem_range.mp (List.mem_filter.mp hj).1
+    simp [setLife_life c g j hi, lifeEntry, hv, hs]
+  rw [hmap]
+  have total (xs : List Nat) : (xs.map fun _ => (15 : Int)).sum = 15 * (xs.length : Int) := by
+    induction xs with
+    | nil => simp
+    | cons x xs ih => simp [ih] <;> omega
+  rw [total, ht]
+  decide
+
+/-- The full pregame entry point retains the initialized team total after
+the optional supplementary-deck setup. -/
+theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : shared (pregameHands c n sh0 ml g) = true)
+    (ht : (mates (pregameHands c n sh0 ml g) pl).length = 2) :
+    teamLife (pregameVG c n sh0 ml g) pl = 30 := by
+  unfold pregameVG
+  dsimp only
+  have base := start_twoHG_team_life c _ pl hv hs ht
+  split
+  · have book := turnUp_book kPlanar (startOf c % n) (PregameV.setLife c (pregameHands c n sh0 ml g))
+    simpa [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team] using base
+  · exact base
 
 theorem life0_2hg (c : Cfg) (h : c.v = .twoHG) (i : Nat) : life0 c i = 30 := by simp [life0, h]
 theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 := by simp [life0, h]
@@ -101,8 +138,10 @@ def g3Of (c : Cfg) (g : Game) : Game :=
 vanguard card is put into the command zone controlled by its owner, with the timestamp of the beginning of
 the game -/
 theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id) :
-    ∃ x ∈ (g3Of c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = x.owner ∧ x.owner = o.owner ∧ x.p.ts = 0 :=
-  ⟨_, List.mem_map.mpr ⟨o, ho, rfl⟩, by simp [hc], by simp [hc], by simp [hc], by simp [hc], by simp [hc]⟩
+    ∃ x ∈ (g3Of c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = x.owner ∧ x.owner = o.owner ∧ x.p.ts = 0 := by
+  let x : GO := { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
+  refine ⟨x, List.mem_map.mpr ⟨o, ho, ?_⟩, rfl, rfl, rfl, rfl, rfl⟩
+  exact if_pos hc
 
 theorem setupZ_eq (c : Cfg) (g : Game) :
     setupZ c g = let g3 := g3Of c (c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g)
@@ -129,7 +168,7 @@ theorem hidden_look (c : Cfg) (g : Game) (i : Nat) (hc : (i, true) ∈ c.consp) 
 /-- THEOREM (103.2a, 100.4): a sideboard card set aside is outside the game -/
 theorem side_out (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs) (hs : c.side.contains o.p.id = true) (hz : o.zone = .library) :
     { o with zone := .outside } ∈ ({ g with objs := g.objs.map (fun o => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) } : Game).objs :=
-  List.mem_map.mpr ⟨o, ho, by simp [hs, hz]⟩
+  List.mem_map.mpr ⟨o, ho, by simp [List.contains_iff_mem.mp hs, hz]⟩
 
 /-! ## 902.5b: the vanguard maximum hand size on the loop's cleanup -/
 

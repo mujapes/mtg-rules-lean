@@ -244,8 +244,11 @@ CR.CovW3_W1e
 CR.CovW3_W2a
 CR.CovW3_W2b
 CR.CovW3_W2c
+CR.CovW4_K29
 CR.CovW4_K34
 CR.CovW4_K35
+CR.CovW4_K36
+CR.CovW4_K37
 CR.Crew
 CR.CrimeOnce
 CR.CtlRun
@@ -772,6 +775,7 @@ CR.Resolve
 CR.Resolve608
 CR.ResolveInfo
 CR.ResolveM
+CR.RestartSub
 CR.RevealLoop
 CR.RevealSearch
 CR.Ring
@@ -832,6 +836,7 @@ CR.StateTrig
 CR.StaticWhile
 CR.StepKeeps
 CR.StepPriority
+CR.Sticker
 CR.Storm
 CR.Strike
 CR.StrikeM
@@ -889,6 +894,7 @@ CR.UNow
 CR.UNowPT
 CR.UNowTie
 CR.UmbraRegen
+CR.UndauntedAudit
 CR.Undef
 CR.Undying
 CR.Unleash

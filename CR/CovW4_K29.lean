@@ -27,7 +27,7 @@ theorem restart_cards (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (h
     ∃ x ∈ (restartG ex g).objs, x.p.id = (leaveP o o.p).id ∧ x.zone = .library ∧ x.owner = o.owner ∧ x.p.ctrl = o.owner := by
   refine ⟨toDeck o, ?_, rfl, rfl, rfl, rfl⟩
   simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-  exact ⟨o, ⟨ho, hc⟩, by simp [hx]⟩
+  exact ⟨o, ⟨ho, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
 
 /-- THEOREM (728.1, 111.7, 114): tokens, emblems and copies of spells do not exist in the new game -/
 theorem restart_no_tokens (ex : List Nat) (g : Game) (x : GO) (hx : x ∈ (restartG ex g).objs) :
@@ -41,13 +41,13 @@ theorem restart_no_tokens (ex : List Nat) (g : Game) (x : GO) (hx : x ∈ (resta
 theorem restart_exempt (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : isCardO o = true)
     (hx : ex.contains o.p.id = true) : o ∈ (restartG ex g).objs := by
   simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-  exact ⟨o, ⟨ho, hc⟩, by simp [hx]⟩
+  exact ⟨o, ⟨ho, hc⟩, by simp only [hx, ite_true]⟩
 
 /-- THEOREM (728.5a): an exempted commander is not put into the command zone by the new game's set-up,
 but stays its deck's commander (its designation is kept on the object) -/
 theorem restart_cmdr_exempt (c : Cfg) (ex : List Nat) (i : Nat) (hx : ex.contains i = true) :
     i ∉ (c.cmdrs.filter (fun i => !ex.contains i)) := by
-  simp [hx]
+  simp [List.contains_iff_mem.mp hx]
 
 theorem restart_cmdr_kept (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : isCardO o = true) :
     ∃ x ∈ (restartG ex g).objs, x.cmdr = o.cmdr := by
@@ -55,7 +55,7 @@ theorem restart_cmdr_kept (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs
   · exact ⟨o, restart_exempt ex g o ho hc hx, rfl⟩
   · refine ⟨toDeck o, ?_, rfl⟩
     simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-    exact ⟨o, ⟨ho, hc⟩, by simp [hx]⟩
+    exact ⟨o, ⟨ho, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
 
 /-- THEOREM (104.6, 728.7, 801.17): every player still in the game when it restarts (whatever their range
 of influence) is in the new game, and only they: the seats are kept and who had left stays out -/
@@ -92,7 +92,7 @@ theorem sub_command (g : Game) (o : GO) (ho : o ∈ g.objs) (hz : o.zone = .comm
 in the main-game command zone -/
 theorem sub_decks (g : Game) (k pl : Nat) : deck (subG g) k pl = deck g k pl ∧ ups (subG g) k pl = [] := by
   constructor
-  · simp [deck, subG]
+  · simp [deck, getL, subG]
   · simp [ups, getL, subG, upTag, deckTag]
 
 /-- THEOREM (730.4, 730.2): every other main-game object, and every card outside the main game, is

@@ -31,7 +31,7 @@ def restartObjs (ex : List Nat) (l : List GO) : List GO :=
 
 /-- a player record for a new game (life is set by the 103 procedure); a player who already left keeps
 having left (104.6: only players still in the game begin the new one) -/
-def newPl (p : Pl) : Pl := { life := 20, poison := 0, drewEmpty := false, lost := p.lost }
+def newPl (p : SB.Pl) : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := p.lost }
 
 /-- 728.1/728.2: the game record of the restarted game -/
 def restartG (ex : List Nat) (g : Game) : Game :=
