@@ -503,15 +503,33 @@ theorem stampG_zt (g : Game) (i : Nat) : (stampG g i).map zt = g.objs.map zt := 
   · exact Prod.ext (revealUp_kept g o).2.1 (revealUp_kept g o).2.2.1
   · rfl
 
+def turnUpXTag : Nat := 127
+
+/-- 702.37f and 702.168e: the value an ability of this permanent reads,
+keyed by the identity that took the special action. -/
+def turnUpX (g : Game) (i : Nat) : Nat :=
+  ((g.ext turnUpXTag).find? (fun row => row.head? == some (i : Int))).map
+    (fun row => (row.getD 1 0).toNat) |>.getD 0
+
 /-- 708.8: turn a permanent face up in place, using the front face of a
 double-faced card and giving the permanent a new timestamp. -/
-def upG (g : Game) (i : Nat) : Game :=
+def upG (g : Game) (i : Nat) (choice : Option Nat := none) : Game :=
   StickerClock.renew
     { g with down := g.down.filter (·.1 != i), tback := g.tback.filter (·.1 != i),
-             objs := stampG g i, fresh := g.fresh + 1 } i
+             objs := stampG g i, fresh := g.fresh + 1,
+             ext := fun tag => if tag = turnUpXTag then
+               match choice with
+               | some x => [(i : Int), (x : Int)] ::
+                   (g.ext tag).filter (fun row => row.head? != some (i : Int))
+               | none => g.ext tag
+               else g.ext tag } i
 
-theorem upG_fresh_le (g : Game) (i : Nat) : g.fresh + 1 ≤ (upG g i).fresh := by
+theorem upG_fresh_le (g : Game) (i : Nat) (choice : Option Nat := none) :
+    g.fresh + 1 ≤ (upG g i choice).fresh := by
   simp [upG, StickerClock.renew]
+
+theorem turnUpX_chosen (g : Game) (i x : Nat) : turnUpX (upG g i (some x)) i = x := by
+  simp [turnUpX, upG, StickerClock.renew, turnUpXTag, StickerTrace.tag]
 
 /-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/

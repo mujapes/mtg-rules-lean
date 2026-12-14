@@ -56,12 +56,13 @@ theorem cost_and_effect_X (R : Rules) (s : FC) (name spell mode x : Nat) (target
 /-- A morph-like special action reads the acting player's X choice when
 its cost is computed. Unconfigured actions have zero X symbols. -/
 def withTurnUpX (R : Rules) (symbols : Game → Nat → Nat) (choiceKey : Nat → Nat) : Rules :=
-  { R with upCost := fun g id =>
-      match findBf g id with
-      | none => R.upCost g id
-      | some o =>
-        let cost : XCost.XCost := ⟨R.upCost g id, symbols g id⟩
-        cost.at (g.picks (o.p.ctrl, choiceKey id)) }
+  let chosen := fun g id => (findBf g id).map (fun o => g.picks (o.p.ctrl, choiceKey id))
+  { R with
+    upCost := fun g id =>
+      let cost : XCost.XCost := ⟨R.upCost g id, symbols g id⟩
+      cost.at ((chosen g id).getD 0)
+    upChoice := fun g id =>
+      if symbols g id = 0 then R.upChoice g id else chosen g id }
 
 theorem turn_up_X_payment (R : Rules) (symbols : Game → Nat → Nat) (choiceKey : Nat → Nat)
     (c : CS) (pl id : Nat) (o : GO) (x : Nat)
@@ -70,5 +71,13 @@ theorem turn_up_X_payment (R : Rules) (symbols : Game → Nat → Nat) (choiceKe
     upPay (withTurnUpX R symbols choiceKey) c pl id =
       payS c pl (({ base := R.upCost c.ps.s.g id, xs := symbols c.ps.s.g id } : XCost.XCost).at x) := by
   simp [upPay, withTurnUpX, hf, hc, hx]
+
+/-- The same choice used for the cost is available to other abilities of the
+permanent after its successful turn-face-up special action. -/
+theorem turn_up_X_record (R : Rules) (symbols : Game → Nat → Nat) (choiceKey : Nat → Nat)
+    (g : Game) (id : Nat) (o : GO) (hf : findBf g id = some o) (hx : symbols g id ≠ 0) :
+    turnUpX (upG g id ((withTurnUpX R symbols choiceKey).upChoice g id)) id =
+      g.picks (o.p.ctrl, choiceKey id) := by
+  simp [withTurnUpX, hf, hx, turnUpX_chosen]
 
 end CR.XCast

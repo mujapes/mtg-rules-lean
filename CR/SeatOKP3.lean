@@ -173,7 +173,7 @@ theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g
   fun o ho => h o (e ▸ ho)
 
 /-- 613.7f: the new timestamp of a permanent turned face up keeps owners and controllers -/
-theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : Seats n (upG g i) := by
+theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) (choice : Option Nat := none) : Seats n (upG g i choice) := by
   intro o ho
   simp only [upG, StickerClock.renew, stampG, List.mem_map] at ho
   obtain ⟨x, hx, rfl⟩ := ho
@@ -274,7 +274,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
         · exact h
     · exact hcm _ _ _ hRC
     · split
-      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (upG_seats _ _ h)
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (upG_seats _ _ h (R.upChoice s.cc.c.ps.s.g _))
       · exact h
     · split
       · split

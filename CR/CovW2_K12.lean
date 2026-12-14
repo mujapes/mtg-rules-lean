@@ -25,7 +25,7 @@ theorem nonperm_stays_down (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) 
 /-- the turn-face-up procedure of a manifested (or cloaked) creature card: available while i is face
 down, its cost the card's mana cost (card data `mc`) -/
 def manifestUp (isCreCard : Game → Nat → Bool) (mc : Game → Nat → Cost) (R : Rules) : Rules :=
-  { R with mayUp := isCreCard, upCost := mc }
+  { R with mayUp := isCreCard, upCost := mc, upChoice := fun _ _ => none }
 
 /-- THEOREM (701.40b, 701.58b): any time they have priority, a player may turn a manifested (cloaked)
 permanent they control face up if it is a creature card, by paying its mana cost: the loop takes the
@@ -51,7 +51,8 @@ theorem manifest_up (isCreCard : Game → Nat → Bool) (mc : Game → Nat → C
 the card data's procedure is the disjunction, its cost the one of the procedure used (choice `useM`) -/
 def eitherUp (isCreCard hasM useM : Game → Nat → Bool) (mc mcost : Game → Nat → Cost) (R : Rules) : Rules :=
   { R with mayUp := fun g i => (isCreCard g i && !useM g i) || (hasM g i && useM g i),
-           upCost := fun g i => if useM g i then mcost g i else mc g i }
+           upCost := fun g i => if useM g i then mcost g i else mc g i
+           upChoice := fun g i => if useM g i then R.upChoice g i else none }
 
 /-- THEOREM (701.40c, 701.58c, 701.40d, 701.58d): a manifested or cloaked card with morph or disguise may be
 turned face up by its morph/disguise procedure (paying that cost, even if it is not a creature card) or

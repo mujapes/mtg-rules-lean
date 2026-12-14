@@ -1879,7 +1879,7 @@ rule	class	status	theorem	needs	note
 702.37c	behaviour	proved	FaceDownCast.costFD_plain		
 702.37d	behaviour	proved	CovR95a.facedown_needs_morph		
 702.37e	behaviour	proved	FaceUpLoop.up_needs_down		
-702.37f	behaviour	open		BK/702.37-Morph	W2 open: X in morph costs: upCost has no X
+702.37f	behaviour	proved-guarded	XCast.turn_up_X_payment; XCast.turn_up_X_record	BK/702.37-Morph	A configured morph or disguise procedure pays the chosen value once per X symbol and records it on the permanent identity for its other abilities. Unpaid attempts leave the record unchanged.
 702.37g	none	open		BK/702.37-Morph	R109: cross-reference / physical procedure, no machine behaviour
 702.38	heading	open			cited only in module header EntersWith
 702.38a	behaviour	open		BK/702.38-Amplify	SWEEP: needs a reveal choice at entry: amplify reveals hand cards sharing a creature type as it enters; the entry hook Game.entH reads altp/phyl/ext only (no hand reveal input) and creature-type sharing needs subtype lists on hand cards
@@ -2346,7 +2346,7 @@ rule	class	status	theorem	needs	note
 702.168b	behaviour	open		BK/702.168-Disguise	W2 open: covered by CovW2_K12b.disguise_def (profile 2/2 + ward {2} via fdKps) as 702.168a's statement; the announcement/hidden-card handling of this row has no separate statement
 702.168c	behaviour	proved	CovW2_K12b.disguise_needed	needs face-down cast only via disguise theorem on castC	needs face-down cast only via disguise theorem on castC | W2: proved
 702.168d	behaviour	proved	CovW2_K12.disguise_up	R101 (c) PARTIAL: up move exists, disguise cost is in oracle R.mayUp	R101 (c) PARTIAL: up move exists, disguise cost is in oracle R.mayUp | W2: proved
-702.168e	behaviour	open		BK/702.168-Disguise	W2 open: as 702.37f
+702.168e	behaviour	proved-guarded	XCast.turn_up_X_payment; XCast.turn_up_X_record	BK/702.168-Disguise	A configured morph or disguise procedure pays the chosen value once per X symbol and records it on the permanent identity for its other abilities. Unpaid attempts leave the record unchanged.
 702.168f	none	open		BK/702.168-Disguise	R109: cross-reference / physical procedure, no machine behaviour
 702.169	heading	open			cited only in module header KwSolved
 702.169a	behaviour	proved	SplitR101c.solved_off_unsolved	BK/702.169-Solved	a

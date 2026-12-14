@@ -47,7 +47,7 @@ theorem up_accepted (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s
     (hp : upPay R s.cc.c pl i = some p') :
     fcstep R ctr cpy dest tgt legal X a s (.up pl i) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } } := by
+                       { s.cc with c := setGame (upG s.cc.c.ps.s.g i (R.upChoice s.cc.c.ps.s.g i)) (upPaid R s.cc.c pl i) } } := by
   rw [FaceUpLoop.fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
   subst hh; simp [hu, hp]
 

@@ -88,7 +88,7 @@ theorem fcstep_up (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.c
     fcstep R ctr cpy dest tgt legal X a s (.up pl i) =
       if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                         { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } }
+                         { s.cc with c := setGame (upG s.cc.c.ps.s.g i (R.upChoice s.cc.c.ps.s.g i)) (upPaid R s.cc.c pl i) } }
       else s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false]
 
