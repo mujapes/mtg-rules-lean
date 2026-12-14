@@ -45,7 +45,7 @@ rule	class	status	theorem	needs	note	wired
 103.3	behaviour	proved-island	Pregame.shuffle_same_cards			island
 103.3a	behaviour	open		B7		
 103.4	behaviour	proved-island	StartLife.normal_start			island
-103.4a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	Configured shared life and a two-seat team	The pregame sets a Two-Headed Giant team's shared starting total to 30.	loop
+103.4a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	Configured two-seat team	The Two-Headed Giant pregame enables shared life and initializes each configured two-seat team at 30.	loop
 103.4b	behaviour	proved-island	GameEnd104.vanguard_start_life			island
 103.4c	behaviour	proved-island	GameEnd104.commander_start_life			helper
 103.4d	behaviour	open		B7		
@@ -62,7 +62,7 @@ rule	class	status	theorem	needs	note	wired
 103.7	behaviour	open		B7		
 103.8	behaviour	proved-island	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start	island
 103.8a	behaviour	proved	FirstTurnDraw.later_draws			loop
-103.8b	behaviour	open		B7	cited only in module header FirstTurnDraw	
+103.8b	behaviour	partial	FirstTurnDraw.team_opening_pnext	Team turn scheduling	Normal advancement skips the starting team’s first draw step when shared team play is configured.	loop
 103.8c	behaviour	proved	FirstTurnDraw.multi_draws			loop
 104.1	behaviour	proved-island	GameEnd104.win_not_draw			island
 104.2	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour	
@@ -3019,7 +3019,7 @@ rule	class	status	theorem	needs	note	wired
 810.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour	
 810.4	behaviour	proved	TeamR104.life_shared	B2		loop
 810.5	behaviour	proved-island	TeamR106.only_life_shared	B2		island
-810.6	behaviour	open		B2		
+810.6	behaviour	partial	FirstTurnDraw.team_opening_pnext	Shared team turns	The ordinary opening turn skips the draw step in shared team play.	loop
 810.7	behaviour	proved-island	MultiR102.atk_teammate	B2		island
 810.8	behaviour	proved	TeamR104.team_over	B2		loop
 810.8a	behaviour	proved	TeamR104.mate_lost_loses	B2		loop

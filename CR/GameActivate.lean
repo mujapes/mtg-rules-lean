@@ -528,9 +528,6 @@ theorem activate_ind (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (P : CS 
 
 /-! ## 605 mana abilities: no stack, immediate -/
 
-def _root_.CR.Mana.add (a b : Mana) : Mana :=
-  { w := a.w + b.w, u := a.u + b.u, b := a.b + b.b, r := a.r + b.r, g := a.g + b.g, c := a.c + b.c }
-
 structure MAb where
   tapC : Bool := true
   out  : Mana

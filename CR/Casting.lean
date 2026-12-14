@@ -23,6 +23,9 @@ structure Mana where
   c : Nat := 0
 deriving DecidableEq, Repr
 
+def Mana.add (a b : Mana) : Mana :=
+  { w := a.w + b.w, u := a.u + b.u, b := a.b + b.b, r := a.r + b.r, g := a.g + b.g, c := a.c + b.c }
+
 def Mana.total (m : Mana) : Nat := m.w + m.u + m.b + m.r + m.g + m.c
 
 structure Cost where

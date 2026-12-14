@@ -45,7 +45,7 @@ rule	class	status	theorem	needs	note
 103.3	behaviour	proved	Pregame.shuffle_same_cards		
 103.3a	behaviour	open		B7	
 103.4	behaviour	proved	StartLife.normal_start		
-103.4a	behaviour	open		B7	cited only in module header StartLife
+103.4a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	Configured two-seat team	The Two-Headed Giant pregame enables shared life and initializes each configured two-seat team at 30.
 103.4b	behaviour	proved	GameEnd104.vanguard_start_life		
 103.4c	behaviour	proved	GameEnd104.commander_start_life		
 103.4d	behaviour	open		B7	
