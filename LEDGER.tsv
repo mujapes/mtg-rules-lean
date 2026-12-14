@@ -3066,12 +3066,12 @@ rule	class	status	theorem	needs	note
 901.9b	behaviour	proved-guarded	CovW4_K34.pd_chaos; CovW4_K34.chaos_configured; SpecialNoStack.sa_keeps_priority	B3	The configured chaos face produces the appropriate trigger and resolves the supplied effect for the active planar controller.
 901.9c	behaviour	proved-guarded	CovW4_K34.pd_taken; CovW4_K34.pw_configured; SpecialNoStack.sa_keeps_priority	B3	Configured Planechase rolls trigger the inherent planeswalking ability for the roller.
 901.9d	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	B3	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
-901.10	behaviour	open		B3	
+901.10	behaviour	partial	CZDeck.trimPlanarSeat_decks; CZDeck.planarDeparture_turns_up; CZDeck.planarDeparturePriority_ok	B3	After ordinary owner departure, the individual-deck Planechase runner removes departed cards from deck records and turns up the next card for the new planar controller. Communal ownership, Grand Melee, and the phenomenon-ability exception remain open.
 901.10a	behaviour	open		B3	
 901.10b	behaviour	open		B3	
 901.11	behaviour	open		B3	
-901.11a	behaviour	partial	CovW4_K34.pw_configured; CovW4_K34.pwE_run; CZDeck.phenomenonWalk_board_events; CZDeck.planechaseRun_ok	B3	The planeswalking ability and the aftermath of an encounter trigger are wired, alongside the direct planeswalk effect. Planeswalking when a planar card’s owner leaves is still open.
-901.11b	behaviour	partial	CovW4_K34.planeswalk_spec; CovW4_K34.planeswalk_away_event	B3	The live game records destinations and face-down departures. Departure when their owner leaves the game remains open.
+901.11a	behaviour	partial	CovW4_K34.pw_configured; CovW4_K34.pwE_run; CZDeck.phenomenonWalk_board_events; CZDeck.planarDeparture_turns_up	B3	The planeswalking ability, the resolving planeswalk instruction, and the aftermath of a phenomenon trigger are wired. Owner departure turns up a replacement for individual planar decks.
+901.11b	behaviour	partial	CovW4_K34.planeswalk_spec; CovW4_K34.planeswalk_away_event; CZDeck.planarDeparture_away_event	B3	Planeswalk events record both the card turned up and the face-up cards walked away from, including cards removed from the game on owner departure with individual decks.
 901.11c	behaviour	proved	CovW4_K34.planeswalk_away_event	B3	The live game records a departure for every originally face-up planar card.
 901.12	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

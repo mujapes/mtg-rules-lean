@@ -33,7 +33,7 @@ def upTag : Nat := 71
 def evTag : Nat := 72      -- Event.ext 72 [kind, player, id]: id was turned face up off the top of a deck (planeswalked to / set in motion / opened)
 def chaosTag : Nat := 73   -- Event.ext 73 [player]: chaos ensued for that player (311.7, 901.9b)
 def pwTag : Nat := 74      -- Event.ext 74 [player]: the planar die came up {PW} (901.9c)
-def botTag : Nat := 75     -- Event.ext 75 [kind, player, id]: id was turned face down and put on the bottom (planeswalked away from / abandoned)
+def botTag : Nat := 75     -- Event.ext 75 [kind, owner, id]: planeswalked away from, or a scheme was abandoned
 
 /-! ## the record: one row [kind, owner, ids...] per (deck kind, owner) under each tag -/
 
@@ -698,10 +698,32 @@ private def phenomenonWalkBoard (s : FC) : CC :=
   let g := s.cc.c.ps.s.g
   { s.cc with c := setGame (planeswalk (planarController g.view) g) s.cc.c }
 
+private def settlePlanarBoard (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (board : CC) : FC :=
+  let round := fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc board
+  GameLeaveAll.annFC R ctr cpy dest tgt legal X { s with cc := round }
+
+private theorem settlePlanarBoard_ok (R ctr cpy dest tgt legal X) (s : FC) (g : Game)
+    (same : g.objs = s.cc.c.ps.s.g.objs) (fresh : g.fresh = s.cc.c.ps.s.g.fresh)
+    (h : FCOK s) (hp : FCPrio R.table.n s) :
+    let next := settlePlanarBoard R ctr cpy dest tgt legal X s { s.cc with c := setGame g s.cc.c }
+    FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  let board : CC := { s.cc with c := setGame g s.cc.c }
+  have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
+  have zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt := by rw [same]
+  have before : Inv board.c ∧ Valid₆ board.c.ps.s :=
+    ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
+      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
+  have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+    s.cc board before.1 before.2
+  exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _
+    ⟨round.1, round.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩
+    ⟨fcRound_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active _ _ hp.1, hp.2⟩
+    (fun _ => game_window_ready (rulesC s R).abil R.table.n s.pos.active _)
+
 def phenomenonWalk (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
-  let round := fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc (phenomenonWalkBoard s)
-  GameLeaveAll.annFC R ctr cpy dest tgt legal X { s with cc := round }
+  settlePlanarBoard R ctr cpy dest tgt legal X s (phenomenonWalkBoard s)
 
 theorem phenomenonWalk_ok (R ctr cpy dest tgt legal X) (s : FC)
     (h : FCOK s) (hp : FCPrio R.table.n s) :
@@ -710,19 +732,8 @@ theorem phenomenonWalk_ok (R ctr cpy dest tgt legal X) (s : FC)
       Settled (phenomenonWalk R ctr cpy dest tgt legal X s) := by
   let g := s.cc.c.ps.s.g
   let player := planarController g.view
-  have same := (planeswalk_book player g).1
-  have fresh := (planeswalk_book player g).2.1
-  have ids : (planeswalk player g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
-  have zoneToken : (planeswalk player g).objs.map zt = g.objs.map zt := by rw [same]
-  have before : Inv (phenomenonWalkBoard s).c ∧ Valid₆ (phenomenonWalkBoard s).c.ps.s :=
-    ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
-      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
-  have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
-    s.cc (phenomenonWalkBoard s) before.1 before.2
-  exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _
-    ⟨round.1, round.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩
-    ⟨fcRound_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active _ _ hp.1, hp.2⟩
-    (fun _ => game_window_ready (rulesC s R).abil R.table.n s.pos.active _)
+  have frame := planeswalk_book player g
+  exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ frame.1 frame.2.1 h hp
 
 theorem phenomenonWalk_board_events (s : FC) :
     (phenomenonWalkBoard s).c.ps.s.g =
@@ -736,11 +747,117 @@ def phenomenonRounds (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest :
       phenomenonRounds R ctr cpy dest tgt legal X n (phenomenonWalk R ctr cpy dest tgt legal X s)
     else s
 
+/-- Keep only cards still present after the owner-departure purge. -/
+def trimPlanarSeat (owner : Nat) (g : Game) : Game :=
+  let keep := fun id => (objById g id).isSome
+  let downIds := deck g kPlanar owner
+  let upIds := ups g kPlanar owner
+  let gone := (downIds ++ upIds).filter (fun id => !keep id)
+  if gone.isEmpty then g
+  else { g with
+    ext := setL deckTag kPlanar owner (downIds.filter keep)
+      (setL upTag kPlanar owner (upIds.filter keep) g.ext)
+    down := g.down.filter (fun row => !gone.contains row.1) }
+
+theorem trimPlanarSeat_book (owner : Nat) : BookOnly (trimPlanarSeat owner) := by
+  intro g
+  unfold trimPlanarSeat
+  dsimp only
+  split <;> simp
+
+theorem trimPlanarSeat_decks (owner : Nat) (g : Game) :
+    let keep := fun id => (objById g id).isSome
+    deck (trimPlanarSeat owner g) kPlanar owner = (deck g kPlanar owner).filter keep ∧
+      ups (trimPlanarSeat owner g) kPlanar owner = (ups g kPlanar owner).filter keep := by
+  dsimp only
+  unfold trimPlanarSeat
+  dsimp only
+  split
+  · rename_i h
+    have empty : ((deck g kPlanar owner ++ ups g kPlanar owner).filter
+        (fun id => !(objById g id).isSome)) = [] := by simpa using h
+    have kept (id : Nat) (mem : id ∈ deck g kPlanar owner ++ ups g kPlanar owner) :
+        (objById g id).isSome = true := by
+      have retained := List.filter_eq_nil_iff.mp empty id mem
+      cases found : objById g id <;> simp [found] at retained ⊢
+    exact ⟨(List.filter_eq_self.mpr (fun id mem => kept id (List.mem_append_left _ mem))).symm,
+      (List.filter_eq_self.mpr (fun id mem => kept id (List.mem_append_right _ mem))).symm⟩
+  · simp only [deck, ups, getL_setL, getL_setL_tag deckTag upTag _ _ _ _ _ _ (by decide), and_self]
+
+def trimPlanarDecks (g : Game) : Game :=
+  (List.range g.pls.length).foldl (fun state owner => trimPlanarSeat owner state) g
+
+def departedPlanarUps (g : Game) : List (Nat × Nat) :=
+  (List.range g.pls.length).flatMap (fun owner =>
+    ((ups g kPlanar owner).filter (fun id => (objById g id).isNone)).map (fun id => (owner, id)))
+
+def planarDepartureLog (g : Game) : List Event :=
+  (departedPlanarUps g).map (fun (owner, id) =>
+    Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)])
+
+/-- 901.10 for individual decks: when a face-up card leaves in the
+owner-departure purge, the new planar controller turns up their top card. -/
+def planarDeparture (g : Game) : Game :=
+  let trimmed := trimPlanarDecks g
+  if (departedPlanarUps g).isEmpty then trimmed
+  else
+    let controller := planarController trimmed.view
+    turnPlanarUp controller controller { trimmed with evs := trimmed.evs ++ planarDepartureLog g }
+
+theorem planarDeparture_turns_up (g : Game) (gone : (departedPlanarUps g).isEmpty = false) :
+    let trimmed := trimPlanarDecks g
+    let controller := planarController trimmed.view
+    planarDeparture g = turnPlanarUp controller controller { trimmed with evs := trimmed.evs ++ planarDepartureLog g } := by
+  simp only [planarDeparture, gone, Bool.false_eq_true, ite_false]
+
+theorem planarDeparture_away_event (g : Game) (owner id : Nat)
+    (seat : owner < g.pls.length) (up : id ∈ ups g kPlanar owner)
+    (absent : (objById g id).isNone = true) :
+    Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)] ∈ planarDepartureLog g := by
+  apply List.mem_map.mpr
+  refine ⟨(owner, id), List.mem_flatMap.mpr ⟨owner, List.mem_range.mpr seat, ?_⟩, rfl⟩
+  exact List.mem_map.mpr ⟨id, List.mem_filter.mpr ⟨up, absent⟩, rfl⟩
+
+theorem planarDeparture_book : BookOnly planarDeparture := by
+  intro g
+  have frame := foldl_book trimPlanarSeat trimPlanarSeat_book (List.range g.pls.length) g
+  unfold planarDeparture
+  dsimp only
+  split
+  · exact frame
+  · let trimmed := trimPlanarDecks g
+    let controller := planarController trimmed.view
+    have turn := turnPlanarUp_book controller controller { trimmed with evs := trimmed.evs ++ planarDepartureLog g }
+    exact ⟨turn.1.trans frame.1, turn.2.1.trans frame.2.1, turn.2.2.1.trans frame.2.2.1,
+      turn.2.2.2.1.trans frame.2.2.2.1, turn.2.2.2.2.trans frame.2.2.2.2⟩
+
+def planarDeparturePriority (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
+  let g := s.cc.c.ps.s.g
+  let ids := idsK g.ext deckTag kPlanar ++ idsK g.ext upTag kPlanar
+  if (sharedPlanarSlot g).isNone && !gameOver R.table.n s &&
+    ids.any (fun id => (objById g id).isNone) then
+    settlePlanarBoard R ctr cpy dest tgt legal X s { s.cc with c := setGame (planarDeparture g) s.cc.c }
+  else s
+
+theorem planarDeparturePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (planarDeparturePriority R ctr cpy dest tgt legal X s) ∧
+      FCPrio R.table.n (planarDeparturePriority R ctr cpy dest tgt legal X s) ∧
+      Settled (planarDeparturePriority R ctr cpy dest tgt legal X s) := by
+  unfold planarDeparturePriority
+  dsimp only
+  split
+  · have frame := planarDeparture_book s.cc.c.ps.s.g
+    exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ frame.1 frame.2.1 h hp
+  · exact ⟨h, hp, hs⟩
+
 /-- Use one full pass through the available planar cards as the bound for
 consecutive encounters with no trigger. -/
 def planechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  let next := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+  let moved := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+  let next := planarDeparturePriority R ctr cpy dest tgt legal X moved
   let g := next.cc.c.ps.s.g
   phenomenonRounds R ctr cpy dest tgt legal X (idsK g.ext deckTag kPlanar).length next
 
@@ -771,9 +888,10 @@ theorem planechaseRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
   | nil => exact ⟨h, hp, hs⟩
   | cons i rest ih =>
     have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
-    let result := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+    have departure := planarDeparturePriority_ok R ctr cpy dest tgt legal X _ next.1 next.2.1 next.2.2
+    let result := planarDeparturePriority R ctr cpy dest tgt legal X (GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i)
     have encounters := phenomenonRounds_ok R ctr cpy dest tgt legal X
-      (idsK result.cc.c.ps.s.g.ext deckTag kPlanar).length result next.1 next.2.1 next.2.2
+      (idsK result.cc.c.ps.s.g.ext deckTag kPlanar).length result departure.1 departure.2.1 departure.2.2
     exact ih _ encounters.1 encounters.2.1 encounters.2.2
 
 end CR.CZDeck
