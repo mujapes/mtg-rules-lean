@@ -23,4 +23,44 @@ theorem move_finds_new (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (hzo 
 theorem bind_gets_new (e : EffI) (k : Nat → EffI) (g : Game) :
     (EffI.bind e k).run g = (k g.fresh).run (e.run g) := rfl
 
+/-- A snapshot taken after giving a player permission to cast the card.
+Only events from this point on can identify the resulting spell. -/
+structure CastContinuation where
+  player : Nat
+  card : Nat
+  start : Nat
+
+def captureCast (g : Game) (player card : Nat) : Option CastContinuation :=
+  if freeFor g player card || lastFor g player card then some ⟨player, card, g.evs.length⟩
+  else none
+
+/-- A successful cast records both the card's stack move and the completion
+event naming the player who cast it. -/
+def castSuccessor (events : List Event) (player card : Nat) : Event → Option Nat
+  | .zone old spell _ .stack =>
+    if old == card && events.any (fun e => match e with
+      | .cast id _ caster => id == spell && caster == player
+      | _ => false) then some spell
+    else none
+  | _ => none
+
+def permittedSpell (g : Game) (captured : CastContinuation) : Option Nat :=
+  let events := g.evs.drop captured.start
+  events.findSome? (castSuccessor events captured.player captured.card)
+
+def withPermittedSpell (captured : CastContinuation) (next : Nat → EffI) : EffI :=
+  .look (fun g => ((permittedSpell g captured).map Nat.succ).getD 0) fun
+    | 0 => .prims 0 []
+    | spell + 1 => next spell
+
+theorem withPermittedSpell_found (g : Game) (captured : CastContinuation) (next : Nat → EffI)
+    (spell : Nat) (found : permittedSpell g captured = some spell) :
+    (withPermittedSpell captured next).run g = (next spell).run g := by
+  simp [withPermittedSpell, EffI.run, found]
+
+theorem withPermittedSpell_absent (g : Game) (captured : CastContinuation) (next : Nat → EffI)
+    (missing : permittedSpell g captured = none) :
+    (withPermittedSpell captured next).run g = g := by
+  simp [withPermittedSpell, EffI.run, runPrims, missing]
+
 end CR.ZoneFind

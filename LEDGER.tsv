@@ -805,7 +805,7 @@ rule	class	status	theorem	needs	note
 400.7e	behaviour	open		S400-General	W3 open: a leave trigger finds the object's new id in its zone event (Event.zone old new ..); stating "can find it" needs effects reading the triggering event (the key carries one subject: done for kw rows, e.g. undying/persist return the new id) - for printed abilities the effect does not receive the event
 400.7f	behaviour	open		S400-General	W3 open: Aura going to the graveyard at the same time as the enchanted permanent: the Aura leaves later by SBA (704.5m), not in the same event; finding it needs the SBA event chain
 400.7g	behaviour	open		S400-General	W2 open: cast permission granted as an ability continuing on the new stack object: lcast/fcast name the old id (400.7); no carry-over to the new id
-400.7h	behaviour	open		S400-General	SWEEP: needs the old -> new id link for cast permissions: Game.fcast/lcast name the card's old id; the cast's zone event (old id, new id) is in Game.evs but no effect-side reader maps the permission's card to the spell it became (EffI.bind gives new ids only for EffI moves)
+400.7h	behaviour	partial	ZoneFind.withPermittedSpell_found; ZoneFind.withPermittedSpell_absent	ZoneFind	A continuation captured after permission is given reads the new spell ID from the recorded stack move and the chosen player’s completed cast. This path works for free and lasting permission rows. Effects must explicitly capture and invoke the continuation.
 400.7i	behaviour	open		S400-General	W2 open: as 400.7h for a land played by an effect's permission
 400.7j	behaviour	proved	ZoneFind.move_finds_new		
 400.7k	behaviour	open		S400-General	W1 open: madness follow-up: madness permission not modelled (W2 K22)
