@@ -108,7 +108,8 @@ def castWaterbend (cost : Nat → WCost) (sorc : Nat → Bool) (main : Bool)
           | none => c
           | some tapped =>
             let g := finishPayment tapped player
-            setGame { g with evs := g.evs ++ completedSpellEvents c casted player } casted
+            let casts := completedSpellEvents c casted player
+            setGame { g with evs := g.evs ++ casts ++ expenditureEvents casts c casted } casted
 
 /-- Trigger pattern for “whenever you waterbend”. -/
 def youWaterbend : GPat := fun o e =>

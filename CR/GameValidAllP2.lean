@@ -299,7 +299,8 @@ theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event 
 
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
-  tgtEvs tgt move before after ++ castCompletionEvents move before after
+  let casts := castCompletionEvents move before after
+  tgtEvs tgt move before after ++ (casts ++ expenditureEvents casts before.c after.c)
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=

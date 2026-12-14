@@ -63,10 +63,62 @@ theorem completedSpellEvents_onlyCast (before after : CS) (player : Nat) (event 
     · simp at mem
   · simp at mem
 
+def expendTag : Nat := 128
+
+/-- The last receipt for the player in the current turn carries their
+cumulative spend. Spells on the stack or in other zones need no lookup. -/
+def turnCastSpend (g : Game) (player : Nat) : Nat :=
+  (g.evs.drop g.tst).foldl (fun total e =>
+    match e with
+    | .ext tag [payer, _, _, after] =>
+      if tag = expendTag && payer == (player : Int) then after.toNat else total
+    | _ => total) 0
+
+/-- Count the change to the caster's pool after all cast payments.
+A zero-mana cast cannot cross a threshold. -/
+def expenditureEvent (before after : CS) (player spell : Nat) : Option Event :=
+  let paid := (before.pools.getD player {}).total - (after.pools.getD player {}).total
+  let prior := turnCastSpend before.ps.s.g player
+  if paid = 0 then none else some (.ext expendTag
+    [(player : Int), (spell : Int), (prior : Int), (prior + paid : Nat)])
+
+def expenditureEvents (casts : List Event) (before after : CS) : List Event :=
+  casts.filterMap fun
+    | .cast spell _ player => expenditureEvent before after player spell
+    | _ => none
+
+theorem expenditure_keeps_holders (casts : List Event) (before after : CS) (e : Event)
+    (recorded : e ∈ expenditureEvents casts before after) (id : Int) :
+    StickerTrace.followMove id e = id := by
+  obtain ⟨cast, _, found⟩ := List.mem_filterMap.mp recorded
+  cases cast <;> simp only at found <;> try contradiction
+  unfold expenditureEvent at found
+  dsimp only at found
+  split at found
+  · cases found
+  · cases found; rfl
+
+/-- 700.14: a single payment can cross several thresholds, but the
+same player will not cross an already reached threshold again this turn. -/
+def spendsAcross (player threshold : Nat) : Event → Bool
+  | .ext tag [payer, _, before, after] =>
+    tag == expendTag && payer == (player : Int) && before < (threshold : Int) && (threshold : Int) ≤ after
+  | _ => false
+
+def wheneverYouExpend (threshold : Nat) : GPat :=
+  fun o event => spendsAcross o.p.ctrl threshold event
+
+theorem expenditure_crosses (player spell prior amount threshold : Nat) :
+    spendsAcross player threshold (.ext expendTag [(player : Int), (spell : Int),
+      (prior : Int), (prior + amount : Nat)]) = true ↔ prior < threshold ∧ threshold ≤ prior + amount := by
+  simp [spendsAcross]
+  omega
+
 def castE (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) : CS :=
   let c' := cast cost sorc m c pl i
+  let events := completedSpellEvents c c' pl
   { c' with ps := { c'.ps with s := { c'.ps.s with g :=
-      { c'.ps.s.g with evs := c'.ps.s.g.evs ++ completedSpellEvents c c' pl } } } }
+      { c'.ps.s.g with evs := c'.ps.s.g.evs ++ events ++ expenditureEvents events c c' } } } }
 
 /-- "whenever you cast a [quality] spell": the event's caster is this object's controller
 and the card satisfies `q` (e.g. noncreature for prowess 702.108a). -/
@@ -92,6 +144,7 @@ theorem castE_none (cost sorc m) (c : CS) (pl i : Nat)
     (h : (cast cost sorc m c pl i).ps.s.stack.length = c.ps.s.stack.length) :
     castE cost sorc m c pl i = cast cost sorc m c pl i := by
   dsimp only [castE]
-  rw [completedSpellEvents_no_push _ _ _ h, List.append_nil]
+  rw [completedSpellEvents_no_push _ _ _ h]
+  simp [expenditureEvents]
 
 end CR.Gm
