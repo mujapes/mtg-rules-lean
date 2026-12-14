@@ -204,11 +204,11 @@ theorem enters_run (mk : Nat → Zone → EffI) (tok : Nat → EffI) (i : Nat) (
 /-- THEOREM (701.19a / 614.8 regeneration, 122.1c shield counter): the rules' destruction replacements
 are rows of the game's one list: a permanent with a regeneration shield made this turn has a row that
 replaces its destruction by the regeneration (and one for a shield counter) -/
-theorem regen_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hr : regAlive g.cleanups o = true) :
+theorem regen_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hr : regenerationShieldApplies g o = true) :
     regRow g o ∈ rows g ∧ (regRow g o).applies (.destroy o.p.id) = true ∧
       (regRow g o).rewrite (.destroy o.p.id) = some (.act o.p.id 0) := by
   refine ⟨List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨o, ho, rfl⟩)), ?_, rfl⟩
-  show (o.p.id == o.p.id && onBf o && regAlive g.cleanups o) = true; simp [hb, hr]
+  show (o.p.id == o.p.id && onBf o && regenerationShieldApplies g o) = true; simp [hb, hr]
 
 theorem shield_row (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hs : o.p.ctrs.contains SB.CK.shield = true) :
     shRow o ∈ rows g ∧ (shRow o).applies (.destroy o.p.id) = true ∧

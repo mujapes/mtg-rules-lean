@@ -2706,8 +2706,20 @@ def Prim.amt : Prim → Nat
 /-- 120.1a (R34): damage can be dealt only to a creature, planeswalker or battle (on the battlefield) -/
 def dmgAt (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield && (o.p.creatureOrBattle || o.p.pw)
 
+/-- 701.19c: a prohibition applies to regeneration, while creating a
+regeneration shield is still possible. Rows store the identity and end. -/
+def noRegenerationTag : Nat := 123
+
+def regenerationForbidden (g : Game) (target : Nat) : Bool :=
+  (g.ext noRegenerationTag).any fun
+    | [id, endAt] => id == (target : Int) && lsLive g endAt
+    | _ => false
+
 /-- W1 (701.19a): x has a regeneration shield made this turn (Game.cleanups = c) -/
 def regAlive (c : Nat) (x : GO) : Bool := x.rgn.contains c
+
+def regenerationShieldApplies (g : Game) (o : GO) : Bool :=
+  regAlive g.cleanups o && !regenerationForbidden g o.p.id
 
 end CR.Gm
 
@@ -2910,7 +2922,10 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
 markers, never candidates; 615.12: while one matches a damage event, no prevention row applies to it -/
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
   { tag := tag, tier := tierOf r,
-    applies := fun e => alive g r && pmatchG g r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
+    applies := fun e => alive g r && pmatchG g r e && r.act != 10 && !(prevK r e && noPrev g e) &&
+      redirOK g r && (match e with
+        | .destroy id => r.act != 5 || !regenerationForbidden g id
+        | _ => true),
     rewrite := rwT r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/
@@ -2922,7 +2937,7 @@ def stored (g : Game) : List (Rep REv) :=
 a shield counter -/
 def regRow (g : Game) (o : GO) : Rep REv :=
   { tag := 3 * o.p.id + 1, tier := 5,
-    applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && regAlive g.cleanups o | _ => false,
+    applies := fun e => match e with | .destroy i => i == o.p.id && onBf o && regenerationShieldApplies g o | _ => false,
     rewrite := fun e => match e with | .destroy i => some (.act i 0) | e => some e }
 
 def shRow (o : GO) : Rep REv :=

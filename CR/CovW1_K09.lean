@@ -36,11 +36,23 @@ theorem regenE_record (t : Nat) (g : Game) :
   simp only [List.map_map]; apply List.map_congr_left; intro o _
   simp only [Function.comp, regenH]; split <;> rfl
 
+def cantRegenerate (target : Nat) (eot : Bool := true) : EffI :=
+  .book (fun g =>
+    let ending : Int := if eot then (g.cleanups : Int) else -1
+    { g with ext := fun tag =>
+        if tag == noRegenerationTag then g.ext tag ++ [[(target : Int), ending]]
+        else g.ext tag }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem cantRegenerate_blocks_shield (target : Nat) (eot : Bool) (g : Game) (o : GO)
+    (id : o.p.id = target) :
+    regenerationShieldApplies ((cantRegenerate target eot).run g) o = false := by
+  cases eot <;> simp [cantRegenerate, EffI.run, regenerationShieldApplies, regenerationForbidden, lsLive, id, List.any_append]
+
 /-- SCHEMA (701.19a, 614.8, 701.8c): destruction of a permanent (not indestructible) that has a
 regeneration shield made this turn is replaced: it stays on the battlefield as the same object, one
 shield is used, all damage and the deathtouch mark are removed and it becomes tapped -/
 theorem regen_replaces (g : Game) (t : Nat) (rz : Zone → Zone) (o : GO) (hf : findBf g t = some o)
-    (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive g.cleanups o = true) :
+    (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive g.cleanups o = true) (allowed : regenerationForbidden g o.p.id = false) :
     (EffI.destroy t rz).run g = onObj g t (dRep g.cleanups) ∧
       (dRep g.cleanups o).zone = .battlefield ∧ (dRep g.cleanups o).p.id = o.p.id ∧
       (dRep g.cleanups o).p.damage = 0 ∧ (dRep g.cleanups o).p.tapped = true ∧ (dRep g.cleanups o).p.dt = false ∧
@@ -48,8 +60,22 @@ theorem regen_replaces (g : Game) (t : Nat) (rz : Zone → Zone) (o : GO) (hf : 
   have hz : o.zone = .battlefield := by
     have := List.find?_some hf; simp [onBf] at this; exact this.2
   refine ⟨?_, by simp [dRep, hz], rfl, by simp [dRep, hr], by simp [dRep, hr], by simp [dRep, hr], by simp [dRep, hr]⟩
-  simp only [EffI.run, destroyZ, hf, hi, hr, Bool.false_eq_true, ite_false, Bool.true_or, ite_true]
-  rfl
+  simp only [EffI.run, destroyZ, hf, hi, hr, regenerationShieldApplies, allowed, Bool.not_false,
+    Bool.and_true, Bool.false_eq_true, ite_false, Bool.true_or, ite_true]
+  rw [repOff_eq]
+  have objects : (onObj g t (destructionReplacement g)).objs =
+      (onObj g t (dRep g.cleanups)).objs := by
+    simp only [onObj]
+    apply List.map_congr_left
+    intro x _
+    split
+    · rename_i selected
+      have found := List.find?_some hf
+      simp only [Bool.and_eq_true, beq_iff_eq, onBf] at selected found
+      have actual : x.p.id = o.p.id := selected.1.trans found.1.symm
+      simp [destructionReplacement, actual, allowed]
+    · rfl
+  exact congrArg (fun (objects : List GO) => { g with objs := objects }) objects
 
 /-- 701.19a "this turn": a shield made on an earlier turn (another cleanup tag) does not replace the
 destruction; with no shield counter either, the permanent is destroyed (moved, 701.8a) -/
@@ -57,15 +83,16 @@ theorem regen_expired (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive g.cleanups o = false)
     (hs : o.p.ctrs.contains SB.CK.shield = false) :
     (EffI.destroy t).run g = StickerClock.renewMoved g (moveBf g t (finZ o)) := by
-  simp only [EffI.run, destroyZ, hf, hi, hr, hs, Bool.false_eq_true, ite_false, Bool.false_or]
+  simp only [EffI.run, destroyZ, hf, hi, regenerationShieldApplies, hr, Bool.false_and, hs, Bool.false_eq_true, ite_false, Bool.false_or]
   rw [if_neg (by simp [finAfter, (finZ_ne o).1, (finZ_ne o).2])]
   simp [finAfter]
 
 /-- 701.19a end to end: regenerate t, then destroy t in the same turn: t is still on the battlefield -/
 theorem regen_then_destroy (g : Game) (t : Nat) (o : GO) (hf : findBf ((regenE t).run g) t = some o)
-    (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive ((regenE t).run g).cleanups o = true) :
+    (hi : o.p.has SB.Flag.indestr = false) (hr : regAlive ((regenE t).run g).cleanups o = true)
+    (allowed : regenerationForbidden ((regenE t).run g) o.p.id = false) :
     (EffI.destroy t).run ((regenE t).run g) = onObj ((regenE t).run g) t (dRep g.cleanups) :=
-  (regen_replaces ((regenE t).run g) t id o hf hi hr).1
+  (regen_replaces ((regenE t).run g) t id o hf hi hr allowed).1
 
 /-! ## depleting prevention shields (615.7) -/
 

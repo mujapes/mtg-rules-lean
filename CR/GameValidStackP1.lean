@@ -286,7 +286,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .destroy t rz, g, h => by
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
-      · exact keeps_of_map _ _ (onObj_ids g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩))
+      · exact keeps_of_map _ _ (onObj_ids g t (destructionReplacement g) (fun _ => ⟨rfl, rfl⟩))
       · exact keeps_moveBf g t z h.2
   | .sacrifice t rz, g, h => by
       rcases sacrifice_shape g t rz with e | ⟨z, _, _, e⟩ <;> rw [e]

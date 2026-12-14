@@ -81,7 +81,7 @@ def shF (x : GO) : GO := { x with p := { x.p with ctrs := x.p.ctrs.erase SB.CK.s
 
 theorem shieldOff_eq (g : Game) (t : Nat) : shieldOff g t = onObj g t shF := rfl
 
-theorem repOff_eq (g : Game) (t : Nat) : repOff g t = onObj g t (dRep g.cleanups) := rfl
+theorem repOff_eq (g : Game) (t : Nat) : repOff g t = onObj g t (destructionReplacement g) := rfl
 
 /-- 614.6 then 122.1h (616.1 order as Game.dieZ, OWN CALL HOLES-FILLED): the replacement rz rewrites the graveyard
 destination first; a finality counter then sends a permanent still headed for the graveyard to exile -/
@@ -92,7 +92,7 @@ the stack or outside the game (as EffI.leave): such a replaced destination does 
 def destroyZ (g : Game) (t : Nat) (rz : Zone → Zone) : Game :=
   match findBf g t with
   | some o => if o.p.has SB.Flag.indestr then g
-              else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t   -- W1: 701.19a regeneration or 122.1c shield (dRep)
+              else if regenerationShieldApplies g o || o.p.ctrs.contains SB.CK.shield then repOff g t   -- W1: 701.19a regeneration or 122.1c shield (dRep)
               else if finAfter o (rz .graveyard) = .stack ∨ finAfter o (rz .graveyard) = .outside then g
               else StickerClock.renewMoved g (moveBf g t (finAfter o (rz .graveyard)))
   | none => g
@@ -173,7 +173,7 @@ def EffI.run : EffI → Game → Game
 /-- the loop's destroy (701.8a) is one of: nothing (702.12b indestructible, or gone), the
 shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
 theorem destroy_shape (g : Game) (t : Nat) (rz : Zone → Zone := id) :
-    (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = onObj g t (dRep g.cleanups) ∨
+    (EffI.destroy t rz).run g = g ∨ (EffI.destroy t rz).run g = repOff g t ∨
       ∃ z, z ≠ .stack ∧ z ≠ .outside ∧ (EffI.destroy t rz).run g = StickerClock.renewMoved g (moveBf g t z) := by
   simp only [EffI.run, destroyZ]
   split
@@ -307,7 +307,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .destroy t rz, g, h => by
       rcases destroy_shape g t rz with e | e | ⟨z, _, _, e⟩ <;> rw [e]
       · exact h
-      · exact onObj_valid g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩) h
+      · exact onObj_valid g t (destructionReplacement g) (fun _ => ⟨rfl, rfl⟩) h
       · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
           (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .sacrifice t rz, g, h => by

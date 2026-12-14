@@ -510,7 +510,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
   | .destroy t rz, g => by
       rcases destroy_shape g t rz with e | e | ⟨z, h1, h2, e⟩ <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
-      · exact keeps_of_map _ _ (onObj_ids g t (dRep g.cleanups) (fun _ => ⟨rfl, rfl⟩)).symm
+      · exact keeps_of_map _ _ (onObj_ids g t (destructionReplacement g) (fun _ => ⟨rfl, rfl⟩)).symm
       · exact moveBf_back g t z (by simp [h1, h2])
   | .sacrifice t rz, g => by
       rcases sacrifice_shape g t rz with e | ⟨z, h1, h2, e⟩ <;> rw [e]

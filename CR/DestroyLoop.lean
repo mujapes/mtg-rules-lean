@@ -31,12 +31,12 @@ theorem destroy_indestr (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
 /-- W1: with no regeneration shield in the game, the destruction replacement is the shield counter alone -/
 theorem repOff_plain (g : Game) (t : Nat) (hr : ∀ x ∈ g.objs, x.rgn = []) : repOff g t = shieldOff g t := by
   unfold repOff shieldOff; congr 1; apply List.map_congr_left; intro x hx; split
-  · simp [dRep, regAlive, hr x hx]
+  · simp [destructionReplacement, shF, dRep, regAlive, hr x hx]
   · rfl
 
 theorem noregen_o {g : Game} {t : Nat} {o : GO} (hf : findBf g t = some o) (hr : ∀ x ∈ g.objs, x.rgn = []) :
-    regAlive g.cleanups o = false := by
-  simp [regAlive, hr o (List.mem_of_find?_eq_some hf)]
+    regenerationShieldApplies g o = false := by
+  simp [regenerationShieldApplies, regAlive, hr o (List.mem_of_find?_eq_some hf)]
 
 /-- 122.1c: a shield counter replaces the destruction: one shield counter is removed instead -/
 theorem destroy_shield (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)

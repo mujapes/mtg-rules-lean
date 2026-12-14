@@ -129,7 +129,7 @@ theorem notSame (g : Game) (pick : List (Rep REv) → REv → Nat) (t tg : Nat)
 counter: the one step NEVER returns its destruction unchanged (the regeneration or the shield, or another
 replacement the affected player chose, applies) -/
 theorem replG_destroy (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
-    (h : regAlive g.cleanups o = true ∨ o.p.ctrs.contains SB.CK.shield = true) :
+    (h : regenerationShieldApplies g o = true ∨ o.p.ctrs.contains SB.CK.shield = true) :
     replG g (.destroy o.p.id) ≠ some (.destroy o.p.id) := by
   unfold replG repl replace
   rcases h with h | h
@@ -152,10 +152,10 @@ one step returned the destruction unchanged), the permanent has no live regenera
 counter: Gm.destroyZ's own replacement branch is not taken -/
 theorem fallback_idle (g : Game) (t : Nat) (o : GO) (hf : findBf g t = some o)
     (hu : replG g (.destroy t) = some (.destroy t)) :
-    regAlive g.cleanups o = false ∧ o.p.ctrs.contains SB.CK.shield = false := by
+    regenerationShieldApplies g o = false ∧ o.p.ctrs.contains SB.CK.shield = false := by
   obtain ⟨hm, hid, hb⟩ := findBf_mem hf
   subst hid
-  by_cases h1 : regAlive g.cleanups o = true
+  by_cases h1 : regenerationShieldApplies g o = true
   · exact absurd hu (replG_destroy g o hm hb (.inl h1))
   by_cases h2 : o.p.ctrs.contains SB.CK.shield = true
   · exact absurd hu (replG_destroy g o hm hb (.inr h2))

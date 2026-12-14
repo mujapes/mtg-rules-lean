@@ -43,23 +43,27 @@ shield used: all damage removed, deathtouch mark gone, tapped) if a shield made 
 else 122.1c one shield counter removed. Both are replacement effects of the affected permanent's
 controller (616.1); OWN CALL (HOLES): the regeneration shield applies first. Removal from combat
 (701.19a) is the combat state's business (not on Game) -/
-def dRep (c : Nat) (x : GO) : GO :=
-  { x with rgn := if regAlive c x then x.rgn.erase c else x.rgn,
-           p := { x.p with tapped := x.p.tapped || regAlive c x,
-                           damage := if regAlive c x then 0 else x.p.damage,
-                           dt := x.p.dt && !regAlive c x,
-                           ctrs := if regAlive c x then x.p.ctrs else x.p.ctrs.erase SB.CK.shield } }
+def dRep (c : Nat) (x : GO) (allowed : Bool := true) : GO :=
+  let regenerates := regAlive c x && allowed
+  { x with rgn := if regenerates then x.rgn.erase c else x.rgn,
+           p := { x.p with tapped := x.p.tapped || regenerates,
+                           damage := if regenerates then 0 else x.p.damage,
+                           dt := x.p.dt && !regenerates,
+                           ctrs := if regenerates then x.p.ctrs else x.p.ctrs.erase SB.CK.shield } }
+
+def destructionReplacement (g : Game) (o : GO) : GO :=
+  dRep g.cleanups o (!regenerationForbidden g o.p.id)
 
 /-- the destruction replacement on permanent t (regeneration or shield counter), nothing else -/
 def repOff (g : Game) (t : Nat) : Game :=
-  { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then dRep g.cleanups x else x) }
+  { g with objs := g.objs.map (fun x => if x.p.id == t && onBf x then destructionReplacement g x else x) }
 
 /-- 701.8a destroy (by an effect): 702.12b indestructible stops it; 701.19a a regeneration shield
 or 122.1c a shield counter replaces it; 122.1h finality sends it to exile -/
 def destroy (g : Game) (t : Nat) : Game :=
   match findBf g t with
   | some o => if o.p.has SB.Flag.indestr then g
-              else if regAlive g.cleanups o || o.p.ctrs.contains SB.CK.shield then repOff g t
+              else if regenerationShieldApplies g o || o.p.ctrs.contains SB.CK.shield then repOff g t
               else moveBf g t (finZ o)
   | none => g
 

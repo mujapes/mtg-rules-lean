@@ -361,14 +361,14 @@ theorem object_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source t
     (h : (rowRep g tag r).applies (.prim source (.dmg target amount)) = true) :
     flt r.b source = true := by
   simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
-  exact h.1.1.1.2.2.2
+  exact h.1.1.1.1.2.2.2
 
 /-- The same source filter applies to damage dealt to a player, including combat damage. -/
 theorem player_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
     (combat : Bool) (h : (rowRep g tag r).applies (.prim source (.dmgPl target amount combat)) = true) :
     flt r.b source = true := by
   simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
-  exact h.1.1.1.2.2.2
+  exact h.1.1.1.1.2.2.2
 
 private theorem rep_token_run (p : SB.Perm) (n : Nat) (g : Game) :
     (rep (.token p) n).run g = createN p n g := by
