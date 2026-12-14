@@ -105,7 +105,7 @@ Attraction rolls to visit (a six-sided die roll of kind 1, logged; no stack) as 
 action -/
 theorem visit_roll (pl : Nat) (g : Game) (ha : archenemy g pl = false) (hA : hasAttr g pl = true) :
     tbaF pl g = { g with evs := g.evs ++ [Event.roll pl 6 (g.dieO g.nRand 6) 1], nRand := g.nRand + 1 } := by
-  simp [tbaF, ha, hA]
+  simp [tbaF, ha, hA, rollVisitG]
 
 /-- THEOREM (718.5, 702.159a, 718.1): a visit ability triggers when its controller rolls to visit and the
 result is one of the Attraction's lit numbers -/

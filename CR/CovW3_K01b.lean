@@ -10,10 +10,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 step's turn-based action (entW0), then collects what triggered (begT, on the step-begin event and the
 action's events), and the active player is the one to get priority (holder = active, no passes) -/
 theorem advance_enters (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
-    (advStepX R X a fs).ps.s =
-      begT R.abil (pnext R a fs) (entW0 R X (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g }))
-        R.tmore R.tonce (phEvs (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g }).g ++
-          loreEvs (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g) { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs) with g := ReplGame.clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g }).g) ∧
+    let p := pnext R a fs
+    let queued := withXqT (pnextQ R a fs).2 R.table.n p fs
+    let before := thenW R X p (thenSrc queued.g) { queued with g := ReplGame.clrSk queued.g }
+    let entered := entW0 R X p before
+    (advStepX R X a fs).ps.s = begT R.abil p entered R.tmore R.tonce
+      (phEvs p before.g ++ entryFaceTurnEvents p before.g entered.g ++
+        loreEvs p before.g ++ stepTbaEvents R X p before.g) ∧
     (advStepX R X a fs).ps.holder = (pnext R a fs).active ∧ (advStepX R X a fs).ps.passes = 0 := by
   simp [advStepX, h, entW]
 
