@@ -17,6 +17,53 @@ def fReadAhead : Nat := 245
 /-- the final chapter number (715.2d): the greatest chapter number among its chapter instances -/
 def finalCh (kwp : List (Nat × Nat)) : Nat := (kwp.filter (·.1 == kwChapter)).foldl (fun m v => max m v.2) 0
 
+/-- 715.2d: read live chapter instances, including layer-six changes. -/
+def liveFinalChapter (g : Game) (o : GO) : Nat :=
+  finalCh (kwP6 g o)
+
+/-- 715.2e: a chapter ability is a final chapter ability when its
+symbol includes the greatest current chapter number. -/
+def isFinalChapter (g : Game) (o : GO) (chapter : Nat) : Bool :=
+  (kwP6 g o).contains (kwChapter, chapter) && chapter == liveFinalChapter g o
+
+private theorem foldMax_bound (chapters : List (Nat × Nat)) (start : Nat) :
+    start ≤ chapters.foldl (fun highest entry => max highest entry.2) start := by
+  induction chapters generalizing start with
+  | nil => exact Nat.le_refl _
+  | cons head tail ih =>
+    exact Nat.le_trans (Nat.le_max_left _ _) (ih _)
+
+private theorem foldMax_member (chapters : List (Nat × Nat)) (start : Nat) (entry : Nat × Nat)
+    (member : entry ∈ chapters) :
+    entry.2 ≤ chapters.foldl (fun highest item => max highest item.2) start := by
+  induction chapters generalizing start with
+  | nil => contradiction
+  | cons head tail ih =>
+    rcases List.mem_cons.mp member with rfl | later
+    · exact Nat.le_trans (Nat.le_max_right _ _) (foldMax_bound _ _)
+    · exact ih _ later
+
+theorem liveFinalChapter_bounds (g : Game) (o : GO) (chapter : Nat)
+    (member : (kwChapter, chapter) ∈ kwP6 g o) : chapter ≤ liveFinalChapter g o := by
+  exact foldMax_member _ 0 _ (List.mem_filter.mpr ⟨member, by simp⟩)
+
+theorem liveFinalChapter_none (g : Game) (o : GO)
+    (absent : ∀ chapter, (kwChapter, chapter) ∉ kwP6 g o) : liveFinalChapter g o = 0 := by
+  have noChapters : ((kwP6 g o).filter (·.1 == kwChapter)) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro entry mem
+    rcases entry with ⟨flag, chapter⟩
+    by_cases matching : flag = kwChapter
+    · subst flag
+      exact False.elim (absent chapter mem)
+    · simp [matching]
+  simp [liveFinalChapter, finalCh, noChapters]
+
+theorem isFinalChapter_spec (g : Game) (o : GO) (chapter : Nat) :
+    isFinalChapter g o chapter = true ↔
+      (kwChapter, chapter) ∈ kwP6 g o ∧ chapter = liveFinalChapter g o := by
+  simp [isFinalChapter]
+
 /-- the read-ahead choice for card id i: the recorded number clamped to 1 .. final chapter number -/
 def raPick (ext : Nat → List (List Int)) (i fin : Nat) : Nat :=
   match ((ext raTag).filter (fun r => r.head? == some (i : Int))).getLast? with
