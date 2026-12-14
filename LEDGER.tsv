@@ -1476,7 +1476,7 @@ rule	class	status	theorem	needs	note
 701.23i	behaviour	open		BA/701.23-Search	W1 open: simultaneous searches: no simultaneous multi-player search (W6)
 701.23j	behaviour	proved	CovW1b_K10.from_outside	BA/701.23-Search	W1 open: search outside the game: EffI.fromOut exists; leaf not written in W1 | W1b: search outside the game = EffI.fromOut: a card the player owns there
 701.24	heading	restated	Pregame.shuffle		cited only on a definition, no behaviour theorem
-701.24a	behaviour	proved	KwSearchLoop.shuffle_perm		
+701.24a	behaviour	proved-guarded	KwSearchLoop.shuffle_perm; Pregame.shuffle_realizes_permutation; Visibility.zoneFaces_same_under_reorder		The shuffle input ranges over every permutation of the uniquely identified library cards. The card-face view hides library positions. No probability distribution over shuffle inputs is assigned.
 701.24b	behaviour	proved	CovW1c_K25.shuffle_keep_top	BA/701.24-Shuffle	cited only in module header SearchShuffle | W1b obstacle: found cards kept out of the shuffle: bottom (rnd) over the rest + arrange; not written | W1c: found cards kept out of the shuffle: kept cards on top in chosen order, rest in random order
 701.24c	behaviour	proved	CovW1c_K10.shuffle_anyway	BA/701.24-Shuffle	cited only in module header ShuffleDfc | W1b obstacle: shuffle regardless of the objects: bottom pl all runs unconditionally; not written | W1c: the library is shuffled (random order) whatever the preceding moves did
 701.24d	behaviour	open		BA/701.24-Shuffle	W1 open: shuffle even if set empty: no shuffle event emitted by bottom (W6)

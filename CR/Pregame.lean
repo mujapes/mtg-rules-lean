@@ -52,6 +52,89 @@ theorem relib_fresh (pl ord) (g : Game) : (relib pl ord g).fresh = g.fresh := by
 def shuffle (pl : Nat) (ord : List Nat) (g : Game) : Game := relib pl ord g
 
 
+private theorem idxOf_map_range : ∀ (keys : List Nat), keys.Nodup →
+    keys.map (fun key => keys.idxOf key) = List.range keys.length
+  | [], _ => rfl
+  | head :: rest, distinct => by
+    have parts := List.nodup_cons.mp distinct
+    rw [List.map_cons, List.idxOf_cons_self, List.length_cons, List.range_succ_eq_map]
+    congr 1
+    have mapRest : rest.map (fun key => (head :: rest).idxOf key) =
+        (rest.map (fun key => rest.idxOf key)).map Nat.succ := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro key member
+      have different : head ≠ key := fun eq => parts.1 (eq ▸ member)
+      simp [List.idxOf_cons, different, Function.comp_def]
+    rw [mapRest, idxOf_map_range rest parts.2]
+
+private theorem same_object_in_ids {l : List GO} (ids : (l.map (·.p.id)).Nodup) :
+    ∀ a ∈ l, ∀ b ∈ l, a.p.id = b.p.id → a = b := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons, List.nodup_cons] at ids
+    intro a ha b hb eq
+    rcases List.mem_cons.mp ha with same | tailA
+    · subst a
+      rcases List.mem_cons.mp hb with rfl | tailB
+      · rfl
+      · exact (ids.1 (List.mem_map.mpr ⟨b, tailB, eq.symm⟩)).elim
+    · rcases List.mem_cons.mp hb with rfl | tailB
+      · exact (ids.1 (List.mem_map.mpr ⟨a, tailA, eq⟩)).elim
+      · exact ih ids.2 a tailA b tailB eq
+
+/-- Every permutation of the library is realized by a valid shuffle input.
+Unique IDs distinguish physical objects even when the card faces agree. -/
+theorem shuffle_realizes_permutation (pl : Nat) (g : Game) (wanted : List GO)
+    (distinct : ((g.objs.filter (isLib pl)).map (·.p.id)).Nodup)
+    (permutation : wanted.Perm (g.objs.filter (isLib pl))) :
+    ∃ order : List Nat, order.Perm (List.range (g.objs.filter (isLib pl)).length) ∧
+      ((shuffle pl order g).objs.filter (isLib pl)) = wanted := by
+  let lib := g.objs.filter (isLib pl)
+  let keys := lib.map (·.p.id)
+  let index := fun o : GO => keys.idxOf o.p.id
+  let order := wanted.map index
+  have orderOK : order.Perm (List.range lib.length) := by
+    have perm := (permutation.map (fun o => o.p.id)).map (fun key => keys.idxOf key)
+    change (wanted.map (·.p.id) |>.map (fun key => keys.idxOf key)).Perm
+      (keys.map (fun key => keys.idxOf key)) at perm
+    rw [idxOf_map_range keys distinct, List.length_map] at perm
+    simpa [order, index, List.map_map, Function.comp_def] using perm
+  have lookup (o : GO) (member : o ∈ lib) : lib[index o]? = some o := by
+    have keyMem : o.p.id ∈ keys := List.mem_map.mpr ⟨o, member, rfl⟩
+    have keyBound : index o < keys.length := List.idxOf_lt_length_of_mem keyMem
+    have bound : index o < lib.length := by simpa [keys] using keyBound
+    have key : (lib[index o]'bound).p.id = o.p.id := by
+      have hk : keys[index o]'keyBound = o.p.id := List.getElem_idxOf keyBound
+      dsimp only [keys] at hk
+      rw [List.getElem_map] at hk
+      exact hk
+    rw [List.getElem?_eq_getElem bound, same_object_in_ids distinct _ (List.getElem_mem bound) _ member key]
+  have read (l : List GO) (contained : ∀ o ∈ l, o ∈ lib) :
+      (l.map index).filterMap (lib[·]?) = l := by
+    induction l with
+    | nil => rfl
+    | cons o rest ih =>
+      simp only [List.map_cons, List.filterMap_cons, lookup o (contained o (List.mem_cons_self ..)),
+        ih (fun a mem => contained a (List.mem_cons_of_mem _ mem))]
+  have keep : wanted.filter (isLib pl) = wanted := by
+    apply List.filter_eq_self.mpr
+    intro o member
+    exact (List.mem_filter.mp (permutation.mem_iff.mp member)).2
+  refine ⟨order, orderOK, ?_⟩
+  have accepted : order.isPerm (List.range (g.objs.filter (isLib pl)).length) = true :=
+    List.isPerm_iff.mpr orderOK
+  simp only [shuffle, relib, accepted, ite_true]
+  rw [show (order.filterMap (lib[·]?)) = wanted from read wanted (fun o m => permutation.mem_iff.mp m)]
+  rw [List.filter_append, keep]
+  have empty : ((g.objs.filter (fun o => !isLib pl o)).filter (isLib pl)) = [] := by
+    rw [List.filter_filter]
+    apply List.filter_eq_nil_iff.mpr
+    intro o _
+    cases h : isLib pl o <;> simp [h]
+  rw [empty, List.nil_append]
+
 /-- 103.5: the cards put back this mulligan (ids ≥ f0) go to the bottom, in that order -/
 def bottomNew (pl f0 : Nat) (g : Game) : Game :=
   let n := (g.objs.filter (isLib pl)).length
