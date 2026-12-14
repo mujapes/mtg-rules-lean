@@ -92,4 +92,45 @@ theorem exchangeZones_captures_both (g : Game) (owner : Nat) (a b : Zone) :
   unfold exchangeZones
   rw [ReplGame.lookL_run, ReplGame.lookL_run]
 
+private def attachedMoves (outgoing incoming : Nat) (zone : Zone) : EffI :=
+  .seq (.leave outgoing zone) (.move incoming .battlefield)
+
+private def attachedPlan (g : Game) (owner outgoing incoming : Nat) (zone : Zone) : List Nat :=
+  if !exchangeZoneSupported zone || outgoing == incoming then [] else
+    match findBf g outgoing, objById g incoming with
+    | some attached, some replacement =>
+      if attached.owner != owner || replacement.owner != owner || replacement.zone != zone ||
+         !exchangeableCard attached || !exchangeableCard replacement then [] else
+        match attached.p.attached with
+        | none => []
+        | some host =>
+          let moves := (ReplGame.replT (attachedMoves outgoing incoming zone)).run g
+          let events := moves.evs.drop g.evs.length
+          if !movedAsPlanned events (outgoing, .battlefield, zone) then [] else
+            let next := events.findSome? fun
+              | .zone old fresh source .battlefield =>
+                if old == incoming && source == zone then some fresh else none
+              | _ => none
+            match next with
+            | none => []
+            | some fresh =>
+              let preview := (ReplGame.replT (.attach fresh host)).run moves
+              if (findBf preview fresh).any (fun o => o.p.attached == some host) then [fresh, host] else []
+    | _, _ => []
+
+/-- 701.12e: exchange a battlefield attachment for another card of the
+same owner. The arrival takes over the existing object attachment only
+when the two moves and the attachment pass the normal replacement path. -/
+def exchangeAttachedCard (owner outgoing incoming : Nat) (zone : Zone) : EffI :=
+  ReplGame.lookL (fun g => attachedPlan g owner outgoing incoming zone) fun
+    | [fresh, host] => .seq (attachedMoves outgoing incoming zone) (.attach fresh host)
+    | _ => .prims 0 []
+
+theorem exchangeAttachedCard_blocked (g : Game) (owner outgoing incoming : Nat) (zone : Zone)
+    (blocked : attachedPlan g owner outgoing incoming zone = []) :
+    (exchangeAttachedCard owner outgoing incoming zone).run g = g := by
+  unfold exchangeAttachedCard
+  rw [ReplGame.lookL_run, blocked]
+  rfl
+
 end CR.Exch
