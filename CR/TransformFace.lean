@@ -136,6 +136,43 @@ theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
   exact ⟨tfF_event _ _ _ _ _ (by simp [canTurnOver, battlefield, allowed, up]) battlefield,
     tfF_down _ _ _ _ true⟩
 
+/-! ## 701.27i: a choice made as a face turns -/
+
+private def turnQuietly (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (id : Nat) : EffI :=
+  .gen (tfH can face id) (fun g => { tfG can face id g with objs := g.objs, evs := g.evs })
+    (tfH_kept can face id) (tfG_book can face id)
+
+private def recordFaceTurn (id : Nat) (converted : Bool) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [faceTurnEvent id converted] })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def available (can : Game → Nat → Bool) (g : Game) (id : Nat) : Bool :=
+  canTurnOver can g id && (findBf g id).isSome && !(g.out.any (·.1 == id))
+
+/-- Configure the “as this permanent transforms” text by its new face.
+The choice is part of the turn and completes before its event is emitted.
+The same path handles converting. -/
+def faceTurnWith (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
+    (asItTurns : Bool → EffI) (id : Nat) (converted : Bool := false) : EffI :=
+  .look (fun g => if available can g id then 1 else 0) fun allowed =>
+    if allowed = 1 then
+      .seq (turnQuietly can face id) (.look (fun g => if backUp g id then 1 else 0) fun side =>
+        .seq (asItTurns (side == 1)) (recordFaceTurn id converted))
+    else .prims 0 []
+
+theorem faceTurnWith_cant (can face asItTurns id converted) (g : Game)
+    (blocked : can g id = false) : (faceTurnWith can face asItTurns id converted).run g = g := by
+  simp [faceTurnWith, available, canTurnOver, blocked, EffI.run, runPrims]
+
+theorem faceTurnWith_event (can face asItTurns id converted) (g : Game)
+    (allowed : available can g id = true) :
+    let turning := (turnQuietly can face id).run g
+    let chosen := (asItTurns (backUp turning id)).run turning
+    ((faceTurnWith can face asItTurns id converted).run g).evs =
+      chosen.evs ++ [faceTurnEvent id converted] := by
+  simp only [faceTurnWith, allowed, ite_true, EffI.run]
+  cases backUp ((turnQuietly can face id).run g) id <;> rfl
+
 def faceChangedSince (g : Game) (id since : Nat) : Bool :=
   (g.evs.drop since).any (fun event => event == faceTurnEvent id false || event == faceTurnEvent id true)
 
