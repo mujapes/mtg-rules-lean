@@ -1,6 +1,7 @@
 import CR.ActEv
 import CR.FaceDownLoop
 import CR.GameToken
+import CR.TransformFace
 /-!
 # 701.53 incubate, 701.40a manifest, 701.62 manifest dread on the loop's effects (R24)
 
@@ -45,6 +46,100 @@ theorem incubate_keeps (g : Game) (inc : SB.Perm) (n : Nat) : ∀ o ∈ g.objs, 
 /-- incubate 0 still creates the Incubator (with the profile's own counters) -/
 theorem incubate_zero (g : Game) (inc : SB.Perm) : (incubateE inc 0).run g = create g inc := by
   simp [incubate_run]
+
+/-! ## 701.53b: both faces and the Incubator's activated ability -/
+
+def incubatorFront (name subtype player : Nat) : SB.Perm :=
+  { id := 0, ctrl := player, tough := 0, damage := 0, dt := false, legend := false,
+    name := name, ctype := 2 ^ SB.CT.artifact, subs := [subtype] }
+
+def incubatorBack (name subtype player : Nat) : SB.Perm :=
+  { incubatorFront name subtype player with
+    ctype := 2 ^ SB.CT.artifact ||| 2 ^ SB.CT.creature, creatureOrBattle := true }
+
+private def attachIncubatorFaces (front back : SB.Perm) (start : Nat) (g : Game) (o : GO) : GO :=
+  if o.token && onBf o && (g.evs.drop start).contains (.created o.p.id) then
+    { o with nrm := some front, alt := [back], lay := Lay.tdfc }
+  else o
+
+private theorem attachIncubatorFaces_kept (front back : SB.Perm) (start : Nat) (g : Game) :
+    Kept (attachIncubatorFaces front back start g) := by
+  intro o
+  unfold attachIncubatorFaces
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Attach the printed faces to every Incubator actually created, including
+additional tokens from a replacement effect. -/
+def incubateFaces (frontName incubator backName phyrexian player n : Nat) : EffI :=
+  let front := incubatorFront frontName incubator player
+  let back := incubatorBack backName phyrexian player
+  .look (·.evs.length) fun start =>
+    .seq (incubateE front n) (.gen (attachIncubatorFaces front back start) id
+      (attachIncubatorFaces_kept front back start) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
+theorem incubateFaces_token (g : Game) (frontName incubator backName phyrexian player n : Nat) :
+    ∃ o ∈ ((incubateFaces frontName incubator backName phyrexian player n).run g).objs,
+      o.p.id = g.fresh ∧ o.zone = .battlefield ∧ o.token = true ∧ o.lay = Lay.tdfc ∧
+      o.nrm = some (incubatorFront frontName incubator player) ∧
+      o.alt = [incubatorBack backName phyrexian player] := by
+  let front := incubatorFront frontName incubator player
+  let back := incubatorBack backName phyrexian player
+  obtain ⟨o, member, token, zone, identity, _, _⟩ := incubate_token g front n
+  let created := (incubateE front n).run g
+  have logged : ((created.evs.drop g.evs.length).contains (.created o.p.id)) = true := by
+    simp [created, incubate_evs, identity]
+  refine ⟨attachIncubatorFaces front back g.evs.length created o, ?_, ?_⟩
+  · exact List.mem_map_of_mem member
+  · have event := List.contains_iff_mem.mp logged
+    rw [identity] at event
+    simp [attachIncubatorFaces, token, zone, event, identity, onBf, front, back]
+
+private def physicalIncubator (frontName id : Nat) (g : Game) : Bool :=
+  (objById g id).any (fun o =>
+    onBf o && o.token && o.lay == Lay.tdfc && o.nrm.any (·.name == frontName) && !o.alt.isEmpty)
+
+private def wearIncubatorBack (id : Nat) (g : Game) (o : GO) : GO :=
+  if o.p.id == id && onBf o && TransformLoop.backUp g id then
+    match o.alt.head? with
+    | none => o
+    | some back =>
+      let p := wear back o.p
+      { o with p := { p with power := p.plus - p.minus, tough := (p.plus : Int) - p.minus } }
+  else o
+
+private theorem wearIncubatorBack_kept (id : Nat) (g : Game) : Kept (wearIncubatorBack id g) := by
+  intro o
+  unfold wearIncubatorBack
+  split
+  · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+def transformIncubator (frontName id : Nat) : EffI :=
+  let allowed := fun g => physicalIncubator frontName id g && !TransformLoop.backUp g id && !downNow g id
+  .look (fun g => if allowed g then 1 else 0) fun can =>
+    if can = 1 then .seq (TransformFace.transformF (fun g t => t == id && allowed g) (fun _ _ => none) id)
+      (.gen (wearIncubatorBack id) (fun g => g) (wearIncubatorBack_kept id)
+        (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+    else .prims 0 []
+
+/-- Card data for the front face and the resolving activation. The named
+front face has one activated ability, costing two generic mana. -/
+def configureIncubator (rules : Rules) (frontName : Nat) : Rules :=
+  { rules with
+    ab := fun name => if name = frontName then [{ mana := { colored := {}, generic := 2 } }]
+      else rules.ab name
+    eff := fun key => if key.2 = 1 then
+      .look (fun g => if physicalIncubator frontName key.1 g then 1 else 0) fun matchSource =>
+        if matchSource = 1 then transformIncubator frontName key.1 else rules.eff key
+      else rules.eff key }
+
+theorem configureIncubator_front (rules : Rules) (frontName : Nat) :
+    (configureIncubator rules frontName).ab frontName = [{ mana := { colored := {}, generic := 2 } }] := by
+  simp [configureIncubator]
+
+theorem incubator_does_not_flip_twice (frontName id : Nat) (g : Game)
+    (back : TransformLoop.backUp g id = true) : (transformIncubator frontName id).run g = g := by
+  simp [transformIncubator, back, EffI.run, runPrims]
 
 /-- 701.40a/701.58a (R24): put card t onto the battlefield and turn the NEW object face down with
 profile prof; 701.40f/701.58f: if the card did not get onto the battlefield (no new object: the

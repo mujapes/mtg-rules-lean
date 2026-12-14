@@ -1605,7 +1605,7 @@ rule	class	status	theorem	needs	note
 701.52a	behaviour	proved	KwVisitLoop.visited_iff		
 701.53	heading	open			cited only in module header KwIncubate
 701.53a	behaviour	proved	KwIncubate.incubate_token		
-701.53b	behaviour	open		BA/701.53-Incubate	cited only in module header KwIncubate | W1b obstacle: double-faced token: create takes one Perm profile (no GO.alt on tokens) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+701.53b	behaviour	proved-guarded	KwIncubate.incubateFaces_token; KwIncubate.configureIncubator_front; KwIncubate.incubator_does_not_flip_twice	BA/701.53-Incubate	Incubate gives each created token its two printed faces. The front pays two generic mana to transform through the normal face-change effect. The back face keeps the object identity and counters.
 701.54	heading	open			cited only in module header Ring
 701.54a	behaviour	proved	CovW0_K25.ring_bearer	BA/701.54-TheRingTemptsYou	W0 K25: on machine prims/EffI.run (EffI.gen)
 701.54b	behaviour	proved	CovW1_K11.copy_keeps_des	R101 (c) needs ring-bearer not copied theorem	W0b -> W1: missing hook: Ring-bearer non-copiable (needs copy effects, W1 EffI.copyOf), The Ring emblem with abilities (emblems carry no abilities), 'is your Ring-bearer' definition | W1: designations (Ring-bearer) are kept by wear, never copied
