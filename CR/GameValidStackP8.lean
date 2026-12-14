@@ -95,13 +95,44 @@ theorem battleChanges_new (m : CMove) (before prior result : CC) (attacker : Nat
   simp only [hnew, Bool.false_eq_true, ite_false]
   exact hlink
 
+/-- Record the defenders of creatures that just stopped attacking. Store the
+seat snapshots so they do not retain prior game states. -/
+def rememberDefenders (before after : CC) : List (Nat × Option Nat) :=
+  if shared before.c.ps.s.g then
+    let retired := before.atk.filter (fun a => !after.atk.contains a)
+    retired.map (fun a => (a, blkDef before a)) ++
+      after.retiredDef.filter (fun entry => !retired.contains entry.1)
+  else after.retiredDef
+
+theorem rememberDefenders_removed (before after : CC) (a : Nat)
+    (hs : shared before.c.ps.s.g = true) (hb : a ∈ before.atk) (ha : a ∉ after.atk) :
+    (rememberDefenders before after).lookup a = some (blkDef before a) := by
+  have lookup (seats : List Nat) (saved : List (Nat × Option Nat)) (hm : a ∈ seats) :
+      (seats.map (fun b => (b, blkDef before b)) ++ saved).lookup a =
+        some (blkDef before a) := by
+    induction seats with
+    | nil => cases hm
+    | cons b rest ih =>
+      by_cases he : b = a
+      · subst b
+        simp
+      · have hrest : a ∈ rest := (List.mem_cons.mp hm).resolve_left (Ne.symm he)
+        have hab : (a == b) = false := by simp [beq_iff_eq, Ne.symm he]
+        simp [List.lookup, hab, ih hrest]
+  unfold rememberDefenders
+  rw [if_pos hs]
+  apply lookup
+  simp [hb, ha]
+
 def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
   let prior := keepPriorAttackers m s (logC (declEvs m s s1) s1)
   let result := prune (absorbM m prior)
   let g := result.c.ps.s.g
-  { result with c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c }
+  { result with
+    c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c
+    retiredDef := rememberDefenders s result }
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/
 def CombatOK (s : CC) : Prop :=

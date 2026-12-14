@@ -6,7 +6,7 @@ import CR.SeatOK
 
 Done by Codex (GAPS 305). Afflict N matches the single-creature becomes-blocked
 event (509.3c). At resolution it uses the attacking creature's defending player
-(508.5), including the combat state's recorded fallback for a departed attack target.
+(508.5), including the combat state's recorded defender for a removed attacker in shared combat.
 Register each instance as a separate trigger and use its source ID in the effect.
 -/
 namespace CR.Afflict
@@ -17,7 +17,7 @@ def pat : GPat := fun o ev => match ev with
   | _ => false
 
 def eff (seats : Nat) (combat : CC) (src n : Nat) : EffI :=
-  .prims src ((blkDef combat src).toList.filterMap fun pl =>
+  .prims src ((defendingRef combat src).toList.filterMap fun pl =>
     if pl < seats then some (.life pl (-(n : Int))) else none)
 
 theorem triggers_self (o : GO) : pat o (.becomesBlocked o.p.id) = true := by
@@ -61,7 +61,7 @@ theorem collected (abil : GO → List GPat) (pre post : Game) (o : GO) (k b : Na
 
 /-- 702.130a: the instruction is life loss for the relevant seat. -/
 theorem loses_life (seats : Nat) (combat : CC) (g : Game) (src n pl : Nat)
-    (hd : blkDef combat src = some pl) (hp : pl < seats) (hl : liveP g pl = true) :
+    (hd : defendingRef combat src = some pl) (hp : pl < seats) (hl : liveP g pl = true) :
     ((eff seats combat src n).run g).pls = (CR.Gm.setLife g pl (-(n : Int))).pls := by
   by_cases hz : n = 0
   · subst n
@@ -74,7 +74,7 @@ theorem loses_life (seats : Nat) (combat : CC) (g : Game) (src n pl : Nat)
 theorem seat_safe (seats : Nat) (combat : CC) (src n : Nat) :
     (eff seats combat src n).seatOK seats := by
   unfold eff
-  cases hd : blkDef combat src with
+  cases hd : defendingRef combat src with
   | none => simp [EffI.seatOK]
   | some pl =>
     by_cases hp : pl < seats <;> simp [EffI.seatOK]
