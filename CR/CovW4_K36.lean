@@ -112,6 +112,21 @@ theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 :=
 theorem life0_arch (c : Cfg) (a : Nat) (h : c.v = .archenemy a) : life0 c a = 40 := by simp [life0, h]
 theorem life0_van (c : Cfg) (h : c.v = .vanguard) (i : Nat) : life0 c i = 20 + c.lmod i := by simp [life0, h]
 
+/-- 103.4d: the completed Brawl setup initializes every seat at the
+starting life associated with the configured Brawl variant. -/
+theorem pregame_brawl_life (c : Cfg) (n sh0 ml) (g : Game) (i : Nat)
+    (hi : i < (pregameVG c n sh0 ml g).pls.length) :
+    (c.v = .brawl2 → ((pregameVG c n sh0 ml g).pls[i]?).map (·.life) = some 25) ∧
+    (c.v = .brawlM → ((pregameVG c n sh0 ml g).pls[i]?).map (·.life) = some 30) := by
+  constructor <;> intro hv <;>
+    simpa [life0, hv] using start_life c n sh0 ml g i (by simp [hv]) hi
+
+/-- 103.4e: the completed setup gives the archenemy 40 starting life. -/
+theorem pregame_arch_life (c : Cfg) (n sh0 ml) (g : Game) (a : Nat)
+    (hv : c.v = .archenemy a) (ha : a < (pregameVG c n sh0 ml g).pls.length) :
+    ((pregameVG c n sh0 ml g).pls[a]?).map (·.life) = some 40 := by
+  simpa [life0, hv] using start_life c n sh0 ml g a (by simp [hv]) ha
+
 /-! ## 103.5c / 800.6: the free first mulligan -/
 
 /-- THEOREM (103.5c, 800.6): in a multiplayer or Brawl game a player who takes one mulligan puts no
