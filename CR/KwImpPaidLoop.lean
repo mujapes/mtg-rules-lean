@@ -15,13 +15,16 @@ open CR CR.SB CR.GameValid CR.GameValidStack CR.Gm CR.KwEntHook
 theorem rk_mem (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
     [Int.ofNat g.fresh] ∈ (moveStackObj g t .battlefield).ext 20 := by
-  simp only [moveStackObj, hf, ↓reduceIte, rkX, List.mem_map]; exact ⟨_, hp, by simp⟩
+  have other (p : SB.Perm) (ext : Nat → List (List Int)) :
+      entryCounterExt p ext 20 = ext 20 := entryCounterExt_other p ext 20 (by decide)
+  simp only [moveStackObj, hf, ↓reduceIte, other, rkX, List.mem_map]
+  exact ⟨_, hp, by simp⟩
 
 /-- default: no ext 20 rows => the step leaves ext 20 empty -/
 theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t .battlefield).ext 20 = [] := by
   unfold moveStackObj; split
   · exact h
-  · simp [rkX, h]
+  · simp [entryCounterExt, rkX, h, counterStampTag]
 
 /-- THEOREM (702.176a on the loop): impending paid at cast (row [t]) => the permanent the loop creates is impPaid -/
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)

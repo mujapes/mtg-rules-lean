@@ -160,16 +160,46 @@ def stampCounterKind (g : Game) (id kind : Nat) : Game :=
 
 /-- Counter families represented by dedicated fields have keys outside the named kind codes. -/
 inductive SpecialCounterKind
-  | plus | minus | loyalty | poison
+  | plus | minus | loyalty | poison | lore | defense
 
 def SpecialCounterKind.key : SpecialCounterKind → Int
   | .plus => -1
   | .minus => -2
   | .loyalty => -3
   | .poison => -4
+  | .lore => -5
+  | .defense => -6
 
 def stampSpecialCounter (g : Game) (id : Nat) (kind : SpecialCounterKind) : Game :=
   stampCounterKey g [Int.ofNat id, kind.key]
+
+/-- The nonempty counter families a permanent receives as it enters. -/
+def entryCounterKinds (p : SB.Perm) : List Int :=
+  p.ctrs.eraseDups.map Int.ofNat ++
+    ([(p.plus, SpecialCounterKind.plus), (p.minus, .minus), (p.loyalty, .loyalty),
+      (p.lore, .lore), (p.defense, .defense)].filter (fun entry => entry.1 != 0)).map
+      (fun entry => entry.2.key)
+
+/-- Entry counters arrive with the permanent, so they use the timestamp of the entry. -/
+def entryCounterExt (p : SB.Perm) (ext : Nat → List (List Int)) (tag : Nat) : List (List Int) :=
+  if tag = counterStampTag then
+    let keys := entryCounterKinds p
+    if keys.isEmpty then ext tag else
+      keys.map (fun key => [Int.ofNat p.id, key, Int.ofNat p.ts]) ++
+        (ext tag).filter (fun row => row.head? != some (Int.ofNat p.id))
+  else ext tag
+
+@[simp] theorem entryCounterExt_other (p : SB.Perm) (ext : Nat → List (List Int)) (tag : Nat)
+    (different : tag ≠ counterStampTag) : entryCounterExt p ext tag = ext tag := by
+  simp [entryCounterExt, different]
+
+theorem entryCounterExt_record (p : SB.Perm) (ext : Nat → List (List Int)) (key : Int)
+    (present : key ∈ entryCounterKinds p) :
+    [Int.ofNat p.id, key, Int.ofNat p.ts] ∈ entryCounterExt p ext counterStampTag := by
+  have nonempty : (entryCounterKinds p).isEmpty = false := by
+    cases h : entryCounterKinds p <;> simp_all
+  simp only [entryCounterExt, if_true, nonempty, Bool.false_eq_true, if_false]
+  exact List.mem_append_left _ (List.mem_map_of_mem present)
 
 @[simp] theorem stampSpecialCounter_objs (g : Game) (id : Nat) (kind : SpecialCounterKind) :
     (stampSpecialCounter g id kind).objs = g.objs := rfl

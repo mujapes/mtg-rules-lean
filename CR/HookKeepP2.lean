@@ -20,9 +20,9 @@ theorem moveStackObj_hk (g : Game) (t : Nat) (z : Zone) : HK g (moveStackObj g t
   unfold moveStackObj; split
   · exact HK.refl _
   · refine ⟨rfl, rfl, ?_⟩
-    show g.ext 23 <+: (if z = .battlefield then rkX t g.fresh g.ext else g.ext) 23
+    dsimp only
     split
-    · rw [rkX_ne _ _ _ _ (by decide)]; exact List.prefix_refl _
+    · simp [entryCounterExt, counterStampTag, rkX, KwSneak.sneakTgtTag]
     · exact List.prefix_refl _
 
 theorem outG_ext23 (g : Game) (t : Nat) (z : Zone) : (ReplStack.outG g t z).ext 23 = g.ext 23 := by

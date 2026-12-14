@@ -251,17 +251,35 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
   | some o =>
+    let entering := entCopyZ g o z (entS g o z (entO g o z
+      ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn))
     { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entCopyZ g o z (entS g o z (entO g o z ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn)) }],   -- R9 616.1c: as a copy when the step said so   -- W1: 613.7d timestamp on entry   -- 614.12 (R27): enters tapped / with counters   -- 608.3f (R24): a resolving copy of a permanent spell becomes a token
+               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }],
              fresh := g.fresh + 1,
              tback := entTb g o g.fresh,   -- R9 616.1d: back face up when the step said so
              joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
              evs := g.evs ++ [.zone t g.fresh .stack z],
-             ext := if z = .battlefield then rkX t g.fresh g.ext else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
+             ext := if z = .battlefield then entryCounterExt entering (rkX t g.fresh g.ext) else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
              ctleffs := if z = .battlefield then
                g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs,
              teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs,
              pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
+
+/-- Every counter kind on the resolving permanent has an entry timestamp record. -/
+theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    ∃ permanent ∈ (moveStackObj g t .battlefield).objs, permanent.p.id = g.fresh ∧
+      ∀ key ∈ entryCounterKinds permanent.p,
+        [Int.ofNat g.fresh, key, Int.ofNat g.fresh] ∈
+          (moveStackObj g t .battlefield).ext counterStampTag := by
+  unfold moveStackObj
+  rw [found]
+  simp only [if_true, ↓reduceIte]
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, ?_⟩
+  · simp [entS_id, entO_id]
+  · intro key hasCounter
+    have recorded := entryCounterExt_record _ (rkX t g.fresh g.ext) key hasCounter
+    simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF] using recorded
 
 /-- 110.2b: the permanent enters under the current spell controller
 while keeping the spell's pre-control-change controller as its default. -/
@@ -399,7 +417,7 @@ theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z �
 theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z).ext 91 = g.ext 91 := by
   unfold moveStackObj; split
   · rfl
-  · dsimp only; split <;> simp [rkX]
+  · dsimp only; split <;> simp [entryCounterExt, rkX, counterStampTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)
