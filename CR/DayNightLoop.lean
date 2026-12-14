@@ -87,23 +87,27 @@ theorem toFlip_nodup (db nb : GO → Bool) (g : Game) (dn) (hv : (g.objs.map (·
 on the battlefield (after phasing and untapping) is back face up -/
 theorem night_transforms (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o : GO)
     (h : p.step = .untap) (hn : X.dnNow = some .night) (hv : (g.objs.map (·.p.id)).Nodup)
-    (ho : o ∈ g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp g o.p.id = false) :
+    (ho : o ∈ g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp g o.p.id = false)
+    (hu : downNow g o.p.id = false) :
     backUp (dnEnter (dnX X db nb) p g) o.p.id = true := by
   have hm := flip_night db nb g o ho hb hd hf
   unfold backUp at hf ⊢
   simp only [dnEnter, h, if_true, dnX, hn, dnTf, tfApply]
-  rw [flipT_any _ _ _ (toFlip_nodup db nb g _ hv), if_pos hm, hf]; rfl
+  rw [flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb g _ hv)),
+    if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 
 /-- THEOREM (702.145f on the loop): entering the untap step at day, a back-face-up nightbound permanent
 on the battlefield is front face up -/
 theorem day_transforms (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o : GO)
     (h : p.step = .untap) (hn : X.dnNow = some .day) (hv : (g.objs.map (·.p.id)).Nodup)
-    (ho : o ∈ g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp g o.p.id = true) :
+    (ho : o ∈ g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp g o.p.id = true)
+    (hu : downNow g o.p.id = false) :
     backUp (dnEnter (dnX X db nb) p g) o.p.id = false := by
   have hm := flip_day db nb g o ho hb hnb hf
   unfold backUp at hf ⊢
   simp only [dnEnter, h, if_true, dnX, hn, dnTf, tfApply]
-  rw [flipT_any _ _ _ (toFlip_nodup db nb g _ hv), if_pos hm, hf]; rfl
+  rw [flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb g _ hv)),
+    if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 
 /-- THEOREM (702.145b/e): a permanent with neither ability keeps its face -/
 theorem others_keep (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o : GO)
@@ -113,7 +117,8 @@ theorem others_keep (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o
   unfold backUp
   simp only [dnEnter, dnX, dnTf, tfApply]
   split
-  · rw [flipT_any _ _ _ (toFlip_nodup db nb g _ hv), if_neg (flip_other db nb g _ o ho hd hnb hu)]
+  · rw [flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb g _ hv)),
+      if_neg (fun h => flip_other db nb g _ o ho hd hnb hu (List.mem_filter.mp h).1)]
   · simp [flipT]
 
 
@@ -168,23 +173,29 @@ theorem anytime_is_dnFlip (X : RCtx) (db nb : GO → Bool) (t : FC) :
 permanent on the battlefield (e.g. one that entered during the night) is back face up after the input -/
 theorem anytime_night (X : RCtx) (db nb : GO → Bool) (t : FC) (o : GO)
     (hn : becomes db nb t.cc.c.ps.s.g t.dn = some .night) (hv : (t.cc.c.ps.s.g.objs.map (·.p.id)).Nodup)
-    (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = false) :
+    (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = false)
+    (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
     backUp (dnFC (dnX X db nb) t).cc.c.ps.s.g o.p.id = true := by
   have hm := flip_night db nb _ o ho hb hd hf
   unfold backUp at hf ⊢
-  show (flipT (toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)) t.cc.c.ps.s.g.tback).any _ = true
-  rw [hn, flipT_any _ _ _ (toFlip_nodup db nb _ _ hv), if_pos hm, hf]; rfl
+  show (flipT ((toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)).filter
+    (fun i => !downNow t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = true
+  rw [hn, flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb _ _ hv)),
+    if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 
 /-- THEOREM (702.145f "any time it's day", R35): when the check leaves it day, a back-face-up nightbound
 permanent on the battlefield is front face up after the input -/
 theorem anytime_day (X : RCtx) (db nb : GO → Bool) (t : FC) (o : GO)
     (hn : becomes db nb t.cc.c.ps.s.g t.dn = some .day) (hv : (t.cc.c.ps.s.g.objs.map (·.p.id)).Nodup)
-    (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = true) :
+    (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = true)
+    (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
     backUp (dnFC (dnX X db nb) t).cc.c.ps.s.g o.p.id = false := by
   have hm := flip_day db nb _ o ho hb hnb hf
   unfold backUp at hf ⊢
-  show (flipT (toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)) t.cc.c.ps.s.g.tback).any _ = false
-  rw [hn, flipT_any _ _ _ (toFlip_nodup db nb _ _ hv), if_pos hm, hf]; rfl
+  show (flipT ((toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)).filter
+    (fun i => !downNow t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = false
+  rw [hn, flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb _ _ hv)),
+    if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 
 
 /-- THEOREM (502.2, 703.4b): when the loop enters the untap step, the day/night it stores (FC.dn) is the

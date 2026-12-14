@@ -326,7 +326,13 @@ record is flipped, then each listed permanent gets a new timestamp and, with car
 up as its base characteristics (the same request + tfApply step as a card-data transform, TransformFace);
 pending requests of Game.tfq are left as they were -/
 def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
-  { tfApply { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } with tfq := g.tfq }
+  let ids := l.filter (fun i => !downNow g i)
+  let turned := { g with tback := flipT ids g.tback }
+  { tfApply { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) } with tfq := g.tfq }
+
+theorem dnTf_fresh_le (X : RCtx) (l : List Nat) (g : Game) : g.fresh ≤ (dnTf X l g).fresh := by
+  unfold dnTf tfApply
+  exact Nat.le_add_right _ _
 
 theorem dnTf_idz (X : RCtx) (l : List Nat) (g : Game) :
     (dnTf X l g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
@@ -339,7 +345,7 @@ theorem dnTf_zt (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).objs.map zt 
 
 theorem dnTf_ok (X : RCtx) (l : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (dnTf X l c.ps.s.g) c) ∧ Valid₆ (setGame (dnTf X l c.ps.s.g) c).ps.s :=
-  ⟨setGame_inv _ c h (dnTf_idz X l _) rfl (dnTf_zt X l _),
+  ⟨setGame_inv_of_fresh_le _ c h (dnTf_idz X l _) (dnTf_fresh_le X l _) (dnTf_zt X l _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (dnTf_idz X l _).symm) (fun x hx _ => hx) h6⟩
 
 /-- 702.145c/f, 703.4b (R34, GAPS 341): entering the untap step, after the phasing event and untapping,

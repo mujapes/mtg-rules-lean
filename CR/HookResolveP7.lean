@@ -35,7 +35,7 @@ theorem dnFC_key (X : RCtx) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat
   refine ⟨o, ?_, hk⟩
   simp only [dnFC, prune, setGame, dnTf, tfApply]
   rw [List.mem_map]; refine ⟨o, ho, tfO_notin X _ _ o ?_⟩
-  subst hk; exact hn
+  subst hk; exact fun h => hn (List.mem_filter.mp h).1
 
 theorem purgeFold_none : ∀ (l : List Nat) (s : WG), (∀ p, lostAt s.g p = false) →
     l.foldl (fun s p => if lostAt s.g p then purge p s else s) s = s

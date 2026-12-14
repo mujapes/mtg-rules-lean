@@ -28,8 +28,10 @@ theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats 
   · exact enter_seats p g h
 
 /-- R37: the day/night transforms (dnTf) change no owner or controller -/
-theorem dnTf_seats {n : Nat} (X : RCtx) (l : List Nat) (g : Game) (h : Seats n g) : Seats n (dnTf X l g) :=
-  fun o ho => tfApply_seats { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } h o ho
+theorem dnTf_seats {n : Nat} (X : RCtx) (l : List Nat) (g : Game) (h : Seats n g) : Seats n (dnTf X l g) := by
+  intro o ho
+  unfold dnTf at ho
+  exact map_seats _ _ (keepF _ (tfO_keep _)) h o ho
 
 theorem loreG_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (loreG p g) := by
   unfold loreG; split

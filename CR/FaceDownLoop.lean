@@ -57,7 +57,7 @@ theorem up_after_down (g : Game) (i prof) (h : downOf g i = none) :
 def canHideLayout (o : GO) : Bool :=
   o.lay != Lay.tdfc && o.lay != Lay.mdfc && o.lay != Lay.meld
 
-private def canTurnDown (g : Game) (i : Nat) : Bool :=
+def canTurnDown (g : Game) (i : Nat) : Bool :=
   (downOf g i).isNone &&
     g.objs.any (fun o => o.p.id == i && onBf o && canHideLayout o) &&
     !(g.objs.any (fun o => o.partOf == some i && !canHideLayout o))
@@ -73,7 +73,9 @@ private theorem downStamp_kept (i : Nat) (g : Game) : Kept (downStamp i g) := by
   split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 private def downBook (i : Nat) (prof : (Int × Int) × Nat) (g : Game) : Game :=
-  if canTurnDown g i then { turnDown g i prof with fresh := g.fresh + 1 } else g
+  if canTurnDown g i then
+    { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) }
+  else g
 
 /-- 708.2b/613.7f: turning a face-up permanent face down consumes a timestamp. -/
 def faceDownE (i : Nat) (prof : (Int × Int) × Nat) : EffI :=
@@ -121,6 +123,15 @@ theorem faceDown_evs (g : Game) (i : Nat) (prof : (Int × Int) × Nat) :
   split
   · exact run_evs g i prof
   · rfl
+
+/-- A new face-down profile with no keyword parameters does not inherit an old profile's parameters. -/
+theorem faceDown_params (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
+    (allowed : canTurnDown g i = true) : downKwp ((faceDownE i prof).run g) i = [] := by
+  have missing : (g.dkwp.filter (·.1 != i)).find? (·.1 == i) = none := by
+    rw [List.find?_eq_none]
+    intro row mem
+    simpa using (List.mem_filter.mp mem).2
+  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing]
 
 private theorem faceDown_blocked (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (h : canTurnDown g i = false) : (faceDownE i prof).run g = g := by

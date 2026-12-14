@@ -150,7 +150,22 @@ def tfO (g : Game) (o : GO) : GO :=
     | none => o
   else o
 
-def tfApply (g : Game) : Game := { g with objs := g.objs.map (tfO g), tfq := [] }
+/-- A nonempty batch of battlefield transforms consumes the shared timestamp. -/
+def tfApply (g : Game) : Game :=
+  let stamped := g.objs.any (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome)
+  { g with objs := g.objs.map (tfO g), tfq := [],
+           fresh := g.fresh + (if stamped then 1 else 0) }
+
+theorem tfApply_fresh_le (g : Game) : g.fresh ≤ (tfApply g).fresh :=
+  Nat.le_add_right _ _
+
+theorem tfApply_fresh_of_request (g : Game) (o : GO) (e : Nat × Option FaceC)
+    (mem : o ∈ g.objs) (battlefield : onBf o = true)
+    (pending : g.tfq.find? (·.1 == o.p.id) = some e) :
+    (tfApply g).fresh = g.fresh + 1 := by
+  have hit : g.objs.any (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome) = true :=
+    List.any_eq_true.mpr ⟨o, mem, by simp [battlefield, pending]⟩
+  simp [tfApply, hit]
 
 theorem tfO_pure (g : Game) : Pure (tfO g) := by
   intro o; unfold tfO; split
@@ -175,8 +190,10 @@ theorem mapT2 (f : GO → GO) (hf : Pure f) (s : WG) (h : T2 s) : T2 { s with g 
     simp only [List.map_map]; apply List.map_congr_left; intro o _; simp [Function.comp, zt, (hf o).2.1, (hf o).2.2]
   exact ⟨transfer _ _ hi rfl h.1, tap_inv s _ s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) h.2⟩
 
-theorem tfApply_T2 (s : WG) (h : T2 s) : T2 { s with g := tfApply s.g } :=
-  mapT2 (tfO s.g) (tfO_pure s.g) s h
+theorem tfApply_T2 (s : WG) (h : T2 s) : T2 { s with g := tfApply s.g } := by
+  let mapped := { s with g := { s.g with objs := s.g.objs.map (tfO s.g) } }
+  have old : T2 mapped := mapT2 (tfO s.g) (tfO_pure s.g) s h
+  exact ⟨transfer_fresh_le mapped.g (tfApply s.g) rfl (tfApply_fresh_le s.g) old.1, old.2⟩
 
 /-! ## 701.65a (R31, GAPS 324): stack objects the resolving effect exiles (Game.sxo) -/
 
