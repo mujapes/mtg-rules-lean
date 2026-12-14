@@ -26,6 +26,20 @@ theorem completedSpellEvents_success (before after : CS) (player spell : Nat) (o
     completedSpellEvents before after player = [.cast spell (l1 after.ps.s.g o.p).name player] := by
   simp [completedSpellEvents, pushed, found]
 
+/-- A completed face-down cast exposes no printed name, even if the
+card held different copiable values before the face-down profile applied. -/
+theorem completedSpellEvents_faceDown (before after : CS) (player spell : Nat) (o : GO)
+    (pushed : after.ps.s.stack = (spell, 0) :: before.ps.s.stack)
+    (found : after.ps.s.g.objs.find? (fun x => x.p.id == spell && x.zone == .stack) = some o)
+    (profile : Nat × (Int × Int) × Nat)
+    (faceDown : after.ps.s.g.down.find? (·.1 == o.p.id) = some profile) :
+    completedSpellEvents before after player = [.cast spell 0 player] := by
+  rw [completedSpellEvents_success _ _ _ _ o pushed found]
+  have tested := List.find?_some faceDown
+  have marked : after.ps.s.g.down.any (·.1 == o.p.id) = true :=
+    List.any_eq_true.mpr ⟨profile, List.mem_of_find?_eq_some faceDown, tested⟩
+  simp [l1, l1Hit, marked, fdP, faceDown]
+
 theorem completedSpellEvents_no_push (before after : CS) (player : Nat)
     (length : after.ps.s.stack.length = before.ps.s.stack.length) :
     completedSpellEvents before after player = [] := by
