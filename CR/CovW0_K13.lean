@@ -1,9 +1,10 @@
 import CR.CovW0_K25
+import CR.SpecialLater
 /-!
 # W0 K13: Room halves (unlock / lock designations) on the machine's designation effect
 -/
 namespace CR.CovW0_K13
-open CR CR.Gm CR.GameValid CR.CovW0_K25
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.CovW0_K25
 
 /-- 709.5c: the unlocked designations (printed-designation codes) -/
 def leftU : SB.Desig := .other 7091
@@ -55,4 +56,66 @@ theorem unlock_event (t : Nat) (d : SB.Desig) (g : Game) :
     simp only [unlockE, EffI.run, hl, Bool.false_eq_true, ite_false]
     rw [if_neg (by decide : ¬ (0:Nat) = 1)]; rfl
   · intro hl; simp [unlockE, EffI.run, hl, runPrims]
+
+/-- A Room door uses the printed characteristics of the selected split half.
+The card data supplies Room membership and each half's printed mana cost. -/
+def roomDoor (isRoom : Nat → Bool) (target side : Nat) (g : Game) (player : Nat) :
+    Option SB.Perm := do
+  let o ← objAt g target
+  let designation := if side = 0 then leftU else rightU
+  if o.p.ctrl == player && o.lay == Lay.split && isRoom (o.nrm.getD o.p).name &&
+      !downNow g target && side < 2 && !o.p.des.contains designation then
+    o.alt[side]?
+  else none
+
+/-- 116.2m / 709.5e: unlock a controlled Room door in the loop's paid
+special-action window. Each action names the permanent and one half. -/
+def roomUnlock (isRoom : Nat → Bool) (cost : Nat → Cost) (target side : Nat) : SAct where
+  ok := fun pos g player =>
+    (pos.step == .main1 || pos.step == .main2) && seatAllowed g pos.active player &&
+      (roomDoor isRoom target side g player).isSome
+  se := true
+  fee := fun _ g player => (roomDoor isRoom target side g player).map (fun door => cost door.name)
+  h := fun _ _ o => if o.p.id = target then
+      { o with p := desF (if side = 0 then leftU else rightU) true o.p }
+    else o
+  hh := by
+    intro _ _ o
+    by_cases hi : o.p.id = target <;> simp [hi]
+  ev := fun _ _ => [.ext 7095 [target, if side = 0 then 0 else 1]]
+
+theorem roomUnlock_timing_and_fee (isRoom : Nat → Bool) (cost : Nat → Cost)
+    (target side player : Nat) (pos : TurnPos) (c : CS) (door : SB.Perm)
+    (hdoor : roomDoor isRoom target side c.ps.s.g player = some door) :
+    GameValidAll.specialActionReady (roomUnlock isRoom cost target side) pos c player = true ↔
+      seatAllowed c.ps.s.g c.ps.holder player = true ∧
+      (pos.step = .main1 ∨ pos.step = .main2) ∧
+      seatAllowed c.ps.s.g pos.active player = true ∧ c.ps.s.stack = [] ∧
+      (payS c player (cost door.name)).isSome = true := by
+  simp [GameValidAll.specialActionReady, roomUnlock, hdoor, and_assoc, beq_iff_eq]
+
+theorem roomUnlock_run (isRoom : Nat → Bool) (cost : Nat → Cost) (target side player : Nat)
+    (g : Game) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = target) :
+    (∃ updated ∈ ((roomUnlock isRoom cost target side).run player g).objs,
+      updated.p.id = target ∧ updated.p.des.contains (if side = 0 then leftU else rightU) = true) ∧
+    ((roomUnlock isRoom cost target side).run player g).evs =
+      g.evs ++ [.ext 7095 [target, if side = 0 then 0 else 1]] := by
+  refine ⟨?_, rfl⟩
+  simp only [SAct.run, List.mem_map]
+  refine ⟨_, ⟨o, ho, rfl⟩, ?_⟩
+  simp only [roomUnlock, hi, ite_true, desF_id, true_and]
+  exact desF_contains _ _ _
+
+theorem roomUnlock_taken (R ctr cpy dest tgt legal X active) (s : FC)
+    (isRoom : Nat → Bool) (cost : Nat → Cost) (target side player key : Nat)
+    (hr : R.sa key = roomUnlock isRoom cost target side)
+    (hd : s.cc.c.ps.stepDone = false)
+    (hok : specialActionReady (roomUnlock isRoom cost target side) s.pos s.cc.c player = true) :
+    fcstep R ctr cpy dest tgt legal X active s (.sa player key) =
+      { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
+                     { s.cc with c := specialActionApply (roomUnlock isRoom cost target side) s.pos s.cc.c player } } := by
+  rw [SpecialLater.sa_step R ctr cpy dest tgt legal X active s player key hd]
+  unfold SpecialLater.saRes
+  rw [hr, if_pos hok]
+
 end CR.CovW0_K13
