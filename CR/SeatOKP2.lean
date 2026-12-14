@@ -135,13 +135,16 @@ theorem leaveStack_seats {n : Nat} (s : WG) (t : Nat) (z : Zone) (h : Seats n s.
 
 theorem counterWG_seats {n : Nat} (s : WG) (t : Nat) (h : Seats n s.g) : Seats n (counterWG s t).g := by
   unfold counterWG; split
-  · exact leaveStack_seats s t .graveyard h
-  · exact leaveStack_seats s t .graveyard h
+  · exact h
+  · split <;> exact leaveStack_seats s t .graveyard h
 
 /-- 707.10 in the loop: the copy gets the copier as owner and controller (a seated player) -/
 theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, c = some v → v < n)
     (h : Seats n s.g) : Seats n (copyWG s t c).g := by
-  unfold copyWG; split
+  unfold copyWG
+  split
+  · exact h
+  split
   · exact h
   · rename_i o hf
     intro x hx

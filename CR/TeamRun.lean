@@ -244,13 +244,21 @@ theorem leaveStack_tr (s : WG) (t : Nat) (z : Zone) : TR s (leaveStack s t z) :=
 
 theorem effOf_tr (tbl : (Nat × Nat) → EffI) (x) (s : WG) : TR s (effOf tbl x s) := run_tk (tbl x) s.g
 
+theorem counterWG_tr (s : WG) (t : Nat) : TR s (counterWG s t) := by
+  unfold counterWG
+  dsimp only
+  split
+  · tr_rfl
+  · split <;> exact leaveStack_tr _ _ _
+
 theorem effC_tr (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : TR s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_tr _ x s
-  · refine TR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_tr _ x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_tr _ _ _)
+  · refine TR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_tr _ x s)
+    exact counterWG_tr _ _
 
 theorem copyWG_tr (s : WG) (t : Nat) (c : Option Nat) : TR s (copyWG s t c) := by
-  unfold TR copyWG; split <;> rfl
+  unfold TR copyWG; split <;> first | rfl | (split <;> rfl)
 
 theorem effCC_tr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     TR s (effCC tbl x s) := by
@@ -276,7 +284,7 @@ theorem effT0_tr (tbl dest tgt legal) (x) (s : WG) : TR s (effT0 tbl dest tgt le
   · split
     · tr_rfl
     · split
-      · first | exact leaveStack_tr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_tr s (wardTgt x).1 .graveyard | exact leaveStack_tr _ _ _)
+      · exact counterWG_tr s (wardTgt x).1
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; tr_rfl
   split
   · exact (auraRes_tr _ _ _ _).after ((effF_tr _ dest x _).after (show TR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> tr_rfl))

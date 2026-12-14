@@ -115,10 +115,18 @@ theorem copyWG_or (s : WG) (t : Nat) (c : Option Nat) : OR s (copyWG s t c) :=
 
 theorem effOf_or (tbl : (Nat × Nat) → EffI) (x) (s : WG) : OR s (effOf tbl x s) := OR.sub (run_ctl_sub (tbl x) s.g)
 
+theorem counterWG_or (s : WG) (t : Nat) : OR s (counterWG s t) := by
+  unfold counterWG
+  dsimp only
+  split
+  · ck_rfl
+  · split <;> exact leaveStack_or _ _ _
+
 theorem effC_or (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : OR s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_or _ x s
-  · refine OR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_or _ x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_or _ _ _)
+  · refine OR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_or _ x s)
+    exact counterWG_or _ _
 
 theorem effCC_or (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     OR s (effCC tbl x s) := by
@@ -144,7 +152,7 @@ theorem effT0_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT0 tbl dest tgt le
   · split
     · ck_rfl
     · split
-      · first | exact leaveStack_or _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_or s (wardTgt x).1 .graveyard | exact leaveStack_or _ _ _)
+      · exact counterWG_or s (wardTgt x).1
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; ck_rfl
   split
   · exact (auraRes_or _ _ _ _).after ((effF_or _ dest x _).after (show OR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> ck_rfl))

@@ -123,9 +123,16 @@ theorem copyWG_er (s : WG) (t : Nat) (c : Option Nat) : ER L s (copyWG s t c) :=
 
 theorem effOf_er (tbl : (Nat × Nat) → EffI) (x) (s : WG) : ER L s (effOf tbl x s) := by er_rfl
 
+theorem counterWG_er (s : WG) (t : Nat) : ER L s (counterWG s t) := by
+  unfold counterWG
+  dsimp only
+  split
+  · er_rfl
+  · split <;> er_rfl
+
 theorem effC_er (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : ER L s (effC tbl x s) := by
   unfold effC; split
   · er_rfl
-  · first | er_rfl | (unfold counterWG; dsimp only; split <;> er_rfl)
+  · exact (counterWG_er _ _).after (effOf_er _ x s)
 
 end CR.EtgRun

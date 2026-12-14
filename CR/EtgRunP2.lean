@@ -33,7 +33,7 @@ theorem effT0_er (tbl dest tgt L) (x) (s : WG) : ER L s (effT0 tbl dest tgt L x 
   · split
     · er_rfl
     · split
-      · first | exact leaveStack_er _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_er s (wardTgt x).1 .graveyard | exact leaveStack_er _ _ _)
+      · exact counterWG_er s (wardTgt x).1
       · exact eraseU_er s _
   split
   · exact (auraRes_er _ _ _ _).after ((effF_er _ dest x _).after (show ER L s (if isSpell x then s else curSet x (tgt x) L s) by split <;> er_rfl))

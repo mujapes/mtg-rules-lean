@@ -84,14 +84,22 @@ theorem gpass_fr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, FR P
 theorem leaveStack_fr (s : WG) (t : Nat) (z : Zone) : FR P s (leaveStack s t z) := by fr_rfl
 
 theorem copyWG_fr (s : WG) (t : Nat) (c : Option Nat) : FR P s (copyWG s t c) := by
-  unfold copyWG; split <;> fr_rfl
+  unfold copyWG; split <;> first | fr_rfl | (split <;> fr_rfl)
 
 theorem effOf_fr (tbl : (Nat × Nat) → EffI) (hT : ∀ y, NG P (tbl y)) (x) (s : WG) : FR P s (effOf tbl x s) := run_fc (tbl x) s.g (hT x)
+
+theorem counterWG_fr (s : WG) (t : Nat) : FR P s (counterWG s t) := by
+  unfold counterWG
+  dsimp only
+  split
+  · fr_rfl
+  · split <;> exact leaveStack_fr _ _ _
 
 theorem effC_fr (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) : FR P s (effC tbl x s) := by
   unfold effC; split
   · exact effOf_fr _ hT x s
-  · refine FR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_fr _ hT x s); (unfold counterWG; dsimp only; split <;> exact leaveStack_fr _ _ _)
+  · refine FR.after (b := effOf (fun y => (tbl y).1) x s) ?_ (effOf_fr _ hT x s)
+    exact counterWG_fr _ _
 
 theorem effCC_fr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) :
     FR P s (effCC tbl x s) := by
@@ -117,7 +125,7 @@ theorem effT0_fr (tbl dest tgt legal) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) 
   · split
     · fr_rfl
     · split
-      · first | exact leaveStack_fr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_fr s (wardTgt x).1 .graveyard | exact leaveStack_fr _ _ _)
+      · exact counterWG_fr s (wardTgt x).1
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; fr_rfl
   split
   · exact (auraRes_fr _ _ _ _).after ((effF_fr _ dest (fun y => mask_NG _ _ _ (mask_NG _ _ _ (hT y))) x _).after (show FR P s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> fr_rfl))

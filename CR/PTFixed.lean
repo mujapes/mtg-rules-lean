@@ -44,7 +44,7 @@ theorem effOf_pt (tbl : (Nat × Nat) → EffI) (x) (s : WG) : (effOf tbl x s).pt
 theorem effC_pt (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : (effC tbl x s).pt = s.pt := by
   unfold effC; split
   · rfl
-  · show (counterWG _ _).pt = _; unfold counterWG; split <;> rfl
+  · show (counterWG _ _).pt = _; unfold counterWG; split <;> first | rfl | (split <;> rfl)
 
 theorem effCC_pt (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     (effCC tbl x s).pt = s.pt := by
@@ -70,7 +70,7 @@ theorem effT0_pt (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x
   · split
     · rfl
     · split
-      · unfold counterWG; split <;> rfl
+      · unfold counterWG; split <;> first | rfl | (split <;> rfl)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
   · rw [auraRes_pt, effF_pt]; split <;> rfl

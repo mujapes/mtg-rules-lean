@@ -86,10 +86,17 @@ theorem copyWG_dr (s : WG) (t : Nat) (c : Option Nat) : DR s (copyWG s t c) :=
 
 theorem effOf_dr (tbl : (Nat × Nat) → EffI) (x) (s : WG) : DR s (effOf tbl x s) := by dr_rfl
 
+theorem counterWG_dr (s : WG) (t : Nat) : DR s (counterWG s t) := by
+  unfold counterWG
+  dsimp only
+  split
+  · dr_rfl
+  · split <;> dr_rfl
+
 theorem effC_dr (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : DR s (effC tbl x s) := by
   unfold effC; split
   · dr_rfl
-  · first | dr_rfl | (unfold counterWG; dsimp only; split <;> dr_rfl)
+  · exact (counterWG_dr _ _).after (effOf_dr _ x s)
 
 theorem effCC_dr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     DR s (effCC tbl x s) := by
@@ -115,7 +122,7 @@ theorem effT0_dr (tbl dest tgt legal) (x) (s : WG) : DR s (effT0 tbl dest tgt le
   · split
     · dr_rfl
     · split
-      · first | exact leaveStack_dr _ _ _ | (unfold counterWG; dsimp only; split <;> first | exact leaveStack_dr s (wardTgt x).1 .graveyard | dr_rfl)
+      · exact counterWG_dr s (wardTgt x).1
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; dr_rfl
   split
   · exact (auraRes_dr _ _ _ _).after ((effF_dr _ dest x _).after (show DR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> dr_rfl))

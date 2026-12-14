@@ -76,7 +76,10 @@ theorem leave_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h : V6
   rw [hx]; exact leaveRaw_v6x e (lsS s t z) t _ (lsZ_ne_stack s t z hz0) h
 
 theorem copy_v6x (e) (s : WG) (t : Nat) (c : Option Nat) (h : V6x e s) : V6x e (copyWG s t c) := by
-  unfold copyWG; split
+  unfold copyWG
+  split
+  · exact h
+  split
   · exact h
   · intro o ho hoz he
     simp only [List.mem_append, List.mem_singleton] at ho
@@ -111,8 +114,8 @@ theorem v6_iff (s : WG) : Valid₆ s ↔ V6x none s :=
 
 theorem counter_v6x (e) (s : WG) (t : Nat) (h : V6x e s) : V6x e (counterWG s t) := by
   unfold counterWG; split
-  · exact leave_v6x e s t .graveyard (by decide) h
-  · exact leave_v6x e s t .graveyard (by decide) h
+  · exact h
+  · split <;> exact leave_v6x e s t .graveyard (by decide) h
 
 theorem effCC_v6x (e) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) (h : V6x e s) :
     V6x e (effCC tbl x s) := by

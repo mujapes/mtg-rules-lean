@@ -337,9 +337,24 @@ theorem lsZ_ok (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z ≠ .
   ReplStack.outZ_ok s.g t (exZ s.g t z) (exZ_ne_stack _ _ _ hz0) (exZ_ne_outside _ _ _ hzo)
 
 
+/-- 113.6g: printed restrictions are keyed by the spell's current name.
+Rows use [name, operation], where 0 is countering and 1 is copying. -/
+def stackRestrictionTag : Nat := 101
+
+def stackRestricted (g : Game) (id operation : Nat) : Bool :=
+  g.objs.any (fun o => o.p.id == id && o.zone == .stack &&
+    (g.ext stackRestrictionTag).contains [(o.p.name : Int), (operation : Int)])
+
+theorem stackRestricted_iff (g : Game) (id operation : Nat) :
+    stackRestricted g id operation = true ↔
+      ∃ o ∈ g.objs, o.p.id = id ∧ o.zone = .stack ∧
+        [(o.p.name : Int), (operation : Int)] ∈ g.ext stackRestrictionTag := by
+  simp [stackRestricted, List.any_eq_true, beq_iff_eq, and_assoc]
+
 /-- 701.6a + 603.10e (R24): countering a spell on the stack also emits the `countered` event (looked back at, GameTrig.looksBack); nothing on the stack under t: no event -/
 def counterWG (s : WG) (t : Nat) : WG :=
-  if s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) then
+  if stackRestricted s.g t 0 then s
+  else if s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) then
     { leaveStack s t .graveyard with g := { (leaveStack s t .graveyard).g with evs := (leaveStack s t .graveyard).g.evs ++ [.countered t] } }
   else leaveStack s t .graveyard
 
@@ -388,8 +403,8 @@ theorem counter_inv (s : WG) (t : Nat) (h12 : Valid12 s.g) (hw : WinOK s) :
     Valid12 (counterWG s t).g ∧ WinOK (counterWG s t) :=
   by have h := leave_inv s t .graveyard (by decide) (by decide) h12 hw
      unfold counterWG; split
-     · exact h
-     · exact h
+     · exact ⟨h12, hw⟩
+     · split <;> exact h
 
 /-! ## resolution with stack-level effects: any WG effect that keeps the invariants is safe -/
 
@@ -468,15 +483,25 @@ def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == 
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/
 def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
-  match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
+  if stackRestricted s.g t 1 then s
+  else match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => s
   | some o =>
     { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }],
                              fresh := s.g.fresh + 1 },
              stack := (s.g.fresh, 0) :: s.stack }
 
+theorem cannotCounter (s : WG) (id : Nat) (h : stackRestricted s.g id 0 = true) :
+    counterWG s id = s := by simp [counterWG, h]
+
+theorem cannotCopy (s : WG) (id : Nat) (controller : Option Nat) (h : stackRestricted s.g id 1 = true) :
+    copyWG s id controller = s := by simp [copyWG, h]
+
 theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t c) := by
-  unfold copyWG; split
+  unfold copyWG
+  split
+  · exact h
+  split
   · exact h
   · rename_i o hf
     have hm := List.mem_of_find?_eq_some hf

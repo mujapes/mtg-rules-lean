@@ -85,7 +85,7 @@ theorem landC_wd (R : Rules) (c : CS) (pl i : Nat) : (landC R c pl i).ps.s.wd = 
   rcases landC_cases R c pl i with h | ⟨g', h⟩ <;> rw [h]
 
 theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).wd = s.wd := by
-  unfold copyWG; split <;> rfl
+  unfold copyWG; split <;> first | rfl | (split <;> rfl)
 /-! ## the window, resolution, priority -/
 
 
@@ -111,7 +111,7 @@ theorem effOf_wd (tbl : (Nat × Nat) → EffI) (x) (s : WG) : (effOf tbl x s).wd
 theorem effC_wd (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : (effC tbl x s).wd = s.wd := by
   unfold effC; split
   · rfl
-  · show (counterWG _ _).wd = _; unfold counterWG; split <;> rfl
+  · show (counterWG _ _).wd = _; unfold counterWG; split <;> first | rfl | (split <;> rfl)
 
 theorem effCC_wd (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     (effCC tbl x s).wd = s.wd := by
@@ -137,7 +137,7 @@ theorem effT0_wd (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x
   · split
     · rfl
     · split
-      · unfold counterWG; split <;> rfl
+      · unfold counterWG; split <;> first | rfl | (split <;> rfl)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
   · rw [auraRes_wd, effF_wd]; split <;> rfl

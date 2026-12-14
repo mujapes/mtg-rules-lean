@@ -17,30 +17,33 @@ def copyObj (s : WG) (c : Option Nat) (o : GO) : GO :=
   { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
 
 theorem copyWG_eq (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     copyWG s t c = { s with g := { s.g with objs := s.g.objs ++ [copyObj s c o], fresh := s.g.fresh + 1 },
                             stack := (s.g.fresh, 0) :: s.stack } := by
-  simp [copyWG, hf, copyObj]
+  simp [copyWG, hc, hf, copyObj]
 
 /-- 707.10 + 707.2: the copy is a NEW stack object on top of the stack (fresh id), marked a copy, not a
 token, controlled by the copying entry's controller, with the original's copiable values -/
 theorem copy_on_top (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (copyWG s t c).stack = (s.g.fresh, 0) :: s.stack ∧ (copyWG s t c).g.fresh = s.g.fresh + 1 ∧
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧ x.token = false ∧
       x.p.ctrl = c.getD o.p.ctrl ∧ { x.p with id := o.p.id, ctrl := o.p.ctrl, bctl := o.p.bctl, des := o.p.des } = o.p := by
   have hz := (List.find?_some hf); simp only [Bool.and_eq_true, beq_iff_eq] at hz
-  rw [copyWG_eq s t c o hf]
+  rw [copyWG_eq s t c o hc hf]
   refine ⟨rfl, rfl, copyObj s c o, by simp, rfl, hz.2, rfl, rfl, rfl, ?_⟩
   simp [copyObj]
 
 /-- 707.10: the copy is put on the stack, not cast: no event at all (so no cast trigger, 603.2) -/
 theorem copy_not_cast (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).g.evs = s.g.evs := by
-  unfold copyWG; split <;> rfl
+  unfold copyWG; split <;> first | rfl | (split <;> rfl)
 
 /-- 608.3f via CounterLoop.copy_becomes_token: when the copy (of a permanent spell) resolves to the
 battlefield it becomes a token. Hypothesis on this state only: no object already has the fresh id. -/
 theorem copy_resolves_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
     (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) :
     ∃ x ∈ (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).objs,
@@ -49,9 +52,9 @@ theorem copy_resolves_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hf]; simp [List.find?_append, hn, copyObj, hz.2]
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
   have := copy_becomes_token (copyWG s t c).g s.g.fresh _ h2 (by simp [copyObj])
-  rw [copyWG_eq s t c o hf] at this ⊢; exact this
+  rw [copyWG_eq s t c o hc hf] at this ⊢; exact this
 
 /-- the resolving entry with a copy target copies exactly after its effect part -/
 theorem effCC_copy (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x : Nat × Nat) (s : WG) (t : Nat)

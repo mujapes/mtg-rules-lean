@@ -44,8 +44,10 @@ theorem leaveStack_hk (s : WG) (t : Nat) (z : Zone) : WK s (leaveStack s t z) :=
 
 theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
   unfold counterWG; split
-  · exact (leaveStack_hk s t .graveyard).trans (XE.hk ⟨rfl, rfl, rfl⟩)
-  · exact leaveStack_hk _ _ _
+  · wk_rfl
+  · split
+    · exact (leaveStack_hk s t .graveyard).trans (XE.hk ⟨rfl, rfl, rfl⟩)
+    · exact leaveStack_hk _ _ _
 
 /-- R7: the SBA round writes back only the replacement rows (ext 70) -/
 theorem step_hk (g : Game) : HK g (Gm.step g) := by
@@ -81,7 +83,7 @@ theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, W
   · refine HK.trans ?_ (window_hk _ _ _ _); refine HK.trans ?_ (hE _ _); wk_rfl
 
 theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) : WK s (copyWG s t c) := by
-  unfold copyWG; split <;> wk_rfl
+  unfold copyWG; split <;> first | wk_rfl | (split <;> wk_rfl)
 
 theorem effOf_hk (tbl : (Nat × Nat) → EffI) (hT : ∀ y, HKD (tbl y)) (x) (s : WG) : WK s (effOf tbl x s) :=
   run_hk (tbl x) s.g (hT x)

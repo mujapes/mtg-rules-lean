@@ -77,7 +77,10 @@ theorem sba_move_clears (V : SB.G) (o o' : GO) (h : Gm.act V o = some o') (hz : 
 whatever the original had -/
 theorem copyWG_des (s : WG) (t : Nat) (c : Option Nat) (hv : Valid₁ s.g) (y : GO)
     (hy : y ∈ (copyWG s t c).g.objs) (hi : y.p.id = s.g.fresh) : y.p.des = [] := by
-  unfold copyWG at hy; split at hy
+  unfold copyWG at hy
+  split at hy
+  · exact absurd hi (by have := hv y hy; omega)
+  split at hy
   · exact absurd (hi ▸ hv y hy) (Nat.lt_irrefl _)
   · simp only [List.mem_append, List.mem_singleton] at hy
     rcases hy with hy | rfl

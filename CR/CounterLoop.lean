@@ -20,26 +20,32 @@ Facts over all window states:
 namespace CR.CounterLoop
 open CR CR.Gm CR.GameValidStack
 
-theorem counter_evs (s : WG) (t : Nat) (h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true) :
+theorem counter_evs (s : WG) (t : Nat) (hc : stackRestricted s.g t 0 = false) (h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true) :
     (counterWG s t).g.evs = (leaveStack s t .graveyard).g.evs ++ [.countered t] := by
-  simp [counterWG, h]
+  simp [counterWG, h, hc]
 
-theorem counter_emits (s : WG) (t : Nat) (h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true) :
+theorem counter_emits (s : WG) (t : Nat) (hc : stackRestricted s.g t 0 = false) (h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true) :
     Event.countered t ∈ (counterWG s t).g.evs := by
-  rw [counter_evs s t h]; simp
+  rw [counter_evs s t hc h]; simp
 
 theorem counter_none_evs (s : WG) (t : Nat) (h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = false) :
     counterWG s t = leaveStack s t .graveyard := by
-  simp [counterWG, h]
+  have hc : stackRestricted s.g t 0 = false := by
+    apply List.any_eq_false.mpr
+    intro o ho
+    have absent := List.any_eq_false.mp h o ho
+    simp [absent]
+  simp [counterWG, h, hc]
 
 /-- 701.6a: the card goes to the graveyard first, with its own zone event -/
 theorem counter_card_event (s : WG) (t : Nat) (o : GO)
+    (hc : stackRestricted s.g t 0 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hx : (s.g.ext 11).any (· == [Int.ofNat t]) = false)
     (hr : ∀ r ∈ ReplGame.rows s.g, r.applies (.move t .stack .graveyard {}) = false) :
     (counterWG s t).g.evs = s.g.evs ++ [.zone t s.g.fresh .stack .graveyard, .countered t] := by
   have h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true :=
     List.any_eq_true.2 ⟨o, List.mem_of_find?_eq_some hf, (List.find?_some hf :)⟩
-  rw [counter_evs s t h, leaveStack_norow s t .graveyard (by rw [exZ_plain _ _ _ hx]; exact hr)]
+  rw [counter_evs s t hc h, leaveStack_norow s t .graveyard (by rw [exZ_plain _ _ _ hx]; exact hr)]
   simp [leaveRaw, exZ_plain _ _ _ hx, moveStackObj, hf]
 
 /-- 603.10e: a "whenever a spell is countered" trigger looks back -/

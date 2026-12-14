@@ -17,6 +17,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 is a copy, is in the stack zone and on top of the stack, and has t's characteristics (except id,
 controller and designations) and t's printed alternatives and layout -/
 theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧
       x.p = { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } ∧
@@ -24,8 +25,8 @@ theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hz : o.zone = .stack := by have := List.find?_some hf; simp at this; exact this.2
   refine ⟨{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } },
     ?_, rfl, hz, rfl, rfl, rfl, rfl, rfl, ?_⟩
-  · simp [copyWG, hf]
-  · simp [copyWG, hf]
+  · simp [copyWG, hc, hf]
+  · simp [copyWG, hc, hf]
 
 /-- SCHEMA 707.10f / 608.3f: a copy of a permanent spell that resolves onto the battlefield becomes a
 token permanent -/

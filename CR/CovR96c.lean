@@ -117,6 +117,7 @@ and the spell's printed sets), and it is not "created": the loop logs the zone c
 creation event, so nothing that looks for a token being created (603.2 on Event.created) sees it.
 Hypothesis on the state only: no object has the next id. -/
 theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
     (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) (hcp : (copyWG s t c).g.entCp (copyObj s c o) = 0) :
     (∃ x ∈ (moveStackObj (copyWG s t c).g s.g.fresh .battlefield).objs,
@@ -129,17 +130,17 @@ theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hf]; simp [List.find?_append, hn, copyObj, hz.2]
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
   refine ⟨⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl⟩, ?_⟩
   · simp [copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; rw [copyWG_eq s t c o hf]; simp [entS, entO, copyObj]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; rw [copyWG_eq s t c o hc hf]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · rw [copyWG_eq s t c o hf] at h2 ⊢; simp [moveStackObj, h2]
+  · rw [copyWG_eq s t c o hc hf] at h2 ⊢; simp [moveStackObj, h2]
 
 /-- THEOREM (707.10g): a copy of a spell of a card printed with alternative sets (a double-faced
 permanent spell) is itself such a spell: it has the same printed sets and layout, and the same set
@@ -147,6 +148,7 @@ in use (back face up if the original has it up); the token it becomes as it reso
 sets and the layout, with the name of the set that was in use on the stack. Hypothesis on the state
 only: no object has the next id. -/
 theorem faced_spell_copy (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
     (hfr : ∀ y ∈ s.g.objs, y.p.id ≠ s.g.fresh) (hcp : (copyWG s t c).g.entCp (copyObj s c o) = 0) :
     (∃ y ∈ (copyWG s t c).g.objs, y.p.id = s.g.fresh ∧ y.zone = .stack ∧ y.copy = true ∧
@@ -157,7 +159,7 @@ theorem faced_spell_copy (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hf]; simp [List.find?_append, hn, copyObj, hz.2]
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
   refine ⟨⟨copyObj s c o, List.mem_of_find?_eq_some h2, rfl, hz.2, rfl, rfl, rfl, rfl, rfl⟩,
     ⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, rfl, rfl, rfl, ?_⟩⟩
   · simp [copyObj]
