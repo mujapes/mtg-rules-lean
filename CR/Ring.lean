@@ -1,5 +1,6 @@
 import CR.CtrActs
 import CR.ReplGame
+import CR.GameValidStackP7
 /-!
 # 701.54 the Ring tempts you
 * 54c first time: get The Ring emblem; each temptation raises the level (abilities unlock at
@@ -86,7 +87,7 @@ theorem ensureEmblem_reuse (name player : Nat) (g : Game)
 theorem ensureEmblem_creates (name player : Nat) (g : Game)
     (missing : g.objs.any (ringEmblem name player) = false) :
     ∃ o ∈ ((ensureEmblem name player).run g).objs, o.p.id = g.fresh ∧ ringEmblem name player o = true := by
-  simp only [ensureEmblem, EffI.run, missing, Bool.false_eq_true, ite_false, genRun, emblemG]
+  simp only [ensureEmblem, EffI.run, missing, Bool.false_eq_true, ite_false]
   refine ⟨nameEmblem name player g.fresh (emblemNew player g.fresh),
     List.mem_map_of_mem (List.mem_append_right _ (by simp)), ?_, ?_⟩
   · simp [nameEmblem, emblemNew]
@@ -169,5 +170,88 @@ def temptationPat : GPat := fun source event => temptedPlayer event == some sour
 theorem temptationPat_player (source : GO) (player : Nat) (choice : Option Nat) :
     temptationPat source (temptationEvent player choice) = true ↔ source.p.ctrl = player := by
   simp [temptationPat, temptationEvent, temptedPlayer, @eq_comm Nat player source.p.ctrl]
+
+/-! ## The Ring's abilities at levels two through four -/
+
+private def ringTrigger (name tier attacker subject : Nat) (v : GV) : List (Nat × Nat) :=
+  match v.objs.find? (fun o => o.p.id == attacker && onBf o && o.p.des.contains .ringBearer) with
+  | none => []
+  | some bearer =>
+    if v.objs.any (ringEmblem name bearer.p.ctrl) && tier ≤ temptationCount v.evs bearer.p.ctrl then
+      [(bearer.p.ctrl, subject)]
+    else []
+
+def ringAttackRow (name : Nat) : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .attacks id => ringTrigger name 2 id id v
+  | _ => []
+
+def ringBlockRow (name : Nat) : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .blocks blocker attacker => ringTrigger name 3 attacker blocker v
+  | _ => []
+
+def ringDamageRow (name : Nat) : GV → Event → List (Nat × Nat) := fun v e =>
+  match e with
+  | .dmgPl id _ n true => if n > 0 then ringTrigger name 4 id id v else []
+  | _ => []
+
+theorem ringAttackRow_levelTwo (name : Nat) (v : GV) (o : GO)
+    (found : v.objs.find? (fun x => x.p.id == o.p.id && onBf x && x.p.des.contains .ringBearer) = some o)
+    (emblem : v.objs.any (ringEmblem name o.p.ctrl) = true)
+    (level : 2 ≤ temptationCount v.evs o.p.ctrl) :
+    ringAttackRow name v (.attacks o.p.id) = [(o.p.ctrl, o.p.id)] := by
+  simp only [ringAttackRow, ringTrigger, found, emblem, Bool.true_and, decide_eq_true level, ite_true]
+
+theorem ringBlockRow_levelThree (name blocker : Nat) (v : GV) (o : GO)
+    (found : v.objs.find? (fun x => x.p.id == o.p.id && onBf x && x.p.des.contains .ringBearer) = some o)
+    (emblem : v.objs.any (ringEmblem name o.p.ctrl) = true)
+    (level : 3 ≤ temptationCount v.evs o.p.ctrl) :
+    ringBlockRow name v (.blocks blocker o.p.id) = [(o.p.ctrl, blocker)] := by
+  simp only [ringBlockRow, ringTrigger, found, emblem, Bool.true_and, decide_eq_true level, ite_true]
+
+theorem ringDamageRow_levelFour (name victim amount : Nat) (v : GV) (o : GO)
+    (found : v.objs.find? (fun x => x.p.id == o.p.id && onBf x && x.p.des.contains .ringBearer) = some o)
+    (emblem : v.objs.any (ringEmblem name o.p.ctrl) = true)
+    (level : 4 ≤ temptationCount v.evs o.p.ctrl) (damage : 0 < amount) :
+    ringDamageRow name v (.dmgPl o.p.id victim amount true) = [(o.p.ctrl, o.p.id)] := by
+  simp only [ringDamageRow, ringTrigger, found, emblem, Bool.true_and, decide_eq_true level,
+    damage, ite_true]
+
+private def ringLoot (owner discardKey : Nat) : EffI :=
+  let chooseDiscard := fun g : Game =>
+    let hand := g.objs.filter (isZ .hand owner)
+    let pick := g.picks (owner, discardKey)
+    ((hand.find? (·.p.id == pick)).or hand.head?).map (·.p.id) |>.toList
+  .seq (.draw owner) (ReplGame.lookL chooseDiscard fun
+    | id :: _ => .first (fun o => isZ .hand owner o && o.p.id == id) .graveyard
+    | [] => .prims 0 [])
+
+private def endCombatPattern : Event → Bool
+  | .begin 8 _ => true
+  | _ => false
+
+private def ringSacrificeLater (owner blocker delayKey : Nat) : EffI :=
+  .delay blocker owner delayKey ⟨.once, some (blocker, .battlefield)⟩ endCombatPattern
+
+private def ringLifeLoss (owner : Nat) : EffI :=
+  ReplGame.lookL
+    (fun g => (List.range g.pls.length).filter (fun p => liveP g p && GameValidStack.opposingTeam g owner p))
+    (fun opponents => .prims 0 (opponents.map (fun opponent => .life opponent (-3))))
+
+/-- Installs the unlocked abilities. The caller supplies a decision key for
+the loot discard and reserves the delayed ability index for the sacrifice. -/
+def configureRing (rules : Rules) (g : Game) (name discardKey delayedIndex : Nat) : Option (Rules × Game) :=
+  let start := g.gT.length
+  let ringEffect := fun key : Nat × Nat =>
+    if key.2 == 2 * delayedIndex + 2 then .sacrifice key.1 id
+    else if isGT key && ktJ key == start then ringLoot (ktC key) discardKey
+    else if isGT key && ktJ key == start + 1 then ringSacrificeLater (ktC key) (ktX key) delayedIndex
+    else if isGT key && ktJ key == start + 2 then ringLifeLoss (ktC key)
+    else rules.eff key
+  if start + 3 ≤ 64 ∧ rules.table.n ≤ 64 ∧ delayedIndex < wardN then
+    some ({ rules with eff := ringEffect },
+      { g with gT := g.gT ++ [ringAttackRow name, ringBlockRow name, ringDamageRow name] })
+  else none
 
 end CR.Ring
