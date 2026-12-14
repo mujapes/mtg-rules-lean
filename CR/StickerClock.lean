@@ -12,8 +12,8 @@ def canRestampMain (row : List Int) : Bool :=
   (kind != 1 || 2 ≤ version) && (kind != 2 || 1 ≤ version)
 
 /-- Once a sticker has a different holder, the cached effect for its old
-object cannot supply the sticker's effect on the new holder. Rebase it as a
-record that the layer pass reads directly. -/
+object cannot supply the sticker's effect on the new holder. The layer pass
+reads the sticker from the recorded move history. -/
 def canRestampAt (row : List Int) (holder : Int) : Bool :=
   canRestampMain row || holder != row.getD 3 (-1)
 
@@ -29,7 +29,8 @@ def replaceTimestamps (g : Game) (permanent : Nat)
     match assigned.find? (fun item => item.1 == row) with
     | none => row
     | some (_, idx) =>
-      let moved := StickerTrace.rebase g.evs.length (permanent : Int) row
+      let moved := if StickerTrace.holder g.evs row == (permanent : Int) then row
+        else StickerTrace.rebase g.evs.length (permanent : Int) row
       moved.take 4 ++ [Int.ofNat (g.fresh + idx)] ++ moved.drop 5
 
 private def renewingRows (g : Game) (permanent : Nat) : List (List Int) :=

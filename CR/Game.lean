@@ -3227,23 +3227,48 @@ def sbaStickerRow (g : Game) (moves : List Event) (row : List Int) : List Int :=
   let next := ((stickerHeir g moves history main).map Int.ofNat).getD main
   if next == old then row else StickerTrace.rebase g.evs.length next row
 
-def sbaExt (g : Game) (moves : List Event) : Nat → List (List Int) :=
+/-- A surviving sticker whose holder changes is re-stamped after the new
+object identities are allocated. Keep the prior relative order of its effects. -/
+def sbaStickerOrder (g : Game) (moves : List Event) (rows : List (List Int)) : List Nat :=
+  ((rows.zipIdx.filter fun (row, _) =>
+    let old := StickerTrace.holder g.evs row
+    let rebased := sbaStickerRow g moves row
+    let next := rebased.getD 3 (-1)
+    decide (7 ≤ row.length) && decide (0 ≤ next) && rebased != row && next != old).mergeSort
+    (fun a b => a.1.getD 4 0 ≤ b.1.getD 4 0)).map Prod.snd
+
+def stampSbaStickerRow (g : Game) (moves : List Event) (start : Nat)
+    (order : List Nat) (item : List Int × Nat) : List Int :=
+  let row := sbaStickerRow g moves item.1
+  match order.idxOf? item.2 with
+  | none => row
+  | some rank => row.take 4 ++ [Int.ofNat (start + rank)] ++ row.drop 5
+
+def sbaExt (g : Game) (moves : List Event) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
-  fun tag => if tag = StickerTrace.tag then (ext tag).map (sbaStickerRow g moves) else ext tag
+  fun tag => if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order) else ext tag
 
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
-    { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
-             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1,
-             atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
+    let order := sbaStickerOrder g r.2.1 ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag)
+    { g with pls := markPls g, objs := r.1, fresh := r.2.2 + order.length, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
+             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.2.2 order,
+             atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }
   else g
 
 theorem step_sticker_rows (g : Game) (applied : applies g = true) :
+    let r := run (bfView g) g.fresh g.objs
+    let rows := (ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag
     (step g).ext StickerTrace.tag =
-      ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag).map
-        (sbaStickerRow g (run (bfView g) g.fresh g.objs).2.1) := by
+      rows.zipIdx.map (stampSbaStickerRow g r.2.1 r.2.2 (sbaStickerOrder g r.2.1 rows)) := by
   simp [step, applied, sbaExt]
+
+theorem step_sticker_fresh (g : Game) (applied : applies g = true) :
+    let r := run (bfView g) g.fresh g.objs
+    let rows := (ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag
+    (step g).fresh = r.2.2 + (sbaStickerOrder g r.2.1 rows).length := by
+  simp [step, applied]
 
 /-- The next round has a subset of the recorded links, all live on the new board. -/
 theorem step_attacks_live (g : Game) (ha : applies g = true) (a : BattleAttack)

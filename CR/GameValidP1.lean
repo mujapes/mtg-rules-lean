@@ -63,7 +63,8 @@ theorem run_bound (V : G) : ∀ (f : Nat) (l : List GO), (∀ o ∈ l, o.p.id < 
 
 theorem step_valid (g : Game) (h : Valid₁ g) : Valid₁ (Gm.step g) := by
   unfold Gm.step; split
-  · exact run_bound _ _ _ h
+  · intro o ho
+    exact Nat.lt_of_lt_of_le (run_bound _ _ _ h o ho) (Nat.le_add_right _ _)
   · exact h
 
 /-- every output id is an old id from the input, or a new one ≥ f -/
