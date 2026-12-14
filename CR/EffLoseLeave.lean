@@ -25,6 +25,14 @@ theorem lose_leaves (who : Game → List Nat) (g : Game) (s : WG) (hs : s.g = (E
   purgeAll_clean s q (hs ▸ lose_lostAt who g q hq hl)
 
 
+/-- 104.5: either a loss or a global draw uses the same departure
+cleanup, without turning a drawn player's result into a loss. -/
+theorem draw_leaves (s : WG) (q : Nat) (hq : q < s.g.pls.length)
+    (hd : EffWinLose.globalDraw s.g = true) :
+    ∀ o ∈ (purgeAll s).g.objs, o.owner ≠ q := by
+  apply purgeAll_clean
+  simp [lostAt, List.getElem?_eq_getElem hq, hd]
+
 /-- 603.10f (R40): the effect emits `Event.lost q` iff q is in range, in `who g`, and not already lost -/
 theorem lose_event_iff (who : Game → List Nat) (g : Game) (q : Nat) :
     Event.lost q ∈ ((EffI.lose who).run g).sevs ↔

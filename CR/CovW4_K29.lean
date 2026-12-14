@@ -25,12 +25,12 @@ theorem restart_new (c : Cfg) (n ctl : Nat) (ex sh0 ml) (s : FC) :
 /-- THEOREM (728.2): every card of the restarted game (in any zone, phased out or nontraditional
 included) that is not exempted starts the new game in its owner's library, owned and controlled by its
 owner -/
-theorem restart_cards (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : isCardO o = true)
+theorem restart_cards (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hl : inGame g o.owner = true) (hc : isCardO o = true)
     (hx : ex.contains o.p.id = false) :
     ∃ x ∈ (restartG ex g).objs, x.p.id = (leaveP o o.p).id ∧ x.zone = .library ∧ x.owner = o.owner ∧ x.p.ctrl = o.owner := by
   refine ⟨toDeck o, ?_, rfl, rfl, rfl, rfl⟩
   simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-  exact ⟨o, ⟨ho, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
+  exact ⟨o, ⟨⟨ho, hl⟩, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
 
 /-- THEOREM (728.1, 111.7, 114): tokens, emblems and copies of spells do not exist in the new game -/
 theorem restart_no_tokens (ex : List Nat) (g : Game) (x : GO) (hx : x ∈ (restartG ex g).objs) :
@@ -41,10 +41,10 @@ theorem restart_no_tokens (ex : List Nat) (g : Game) (x : GO) (hx : x ∈ (resta
   split <;> simp [toDeck, hc.1.1, hc.1.2]
 
 /-- THEOREM (728.5): an exempted card is not put into its owner's deck: it stays the object it was -/
-theorem restart_exempt (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : isCardO o = true)
+theorem restart_exempt (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hl : inGame g o.owner = true) (hc : isCardO o = true)
     (hx : ex.contains o.p.id = true) : o ∈ (restartG ex g).objs := by
   simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-  exact ⟨o, ⟨ho, hc⟩, by simp only [hx, ite_true]⟩
+  exact ⟨o, ⟨⟨ho, hl⟩, hc⟩, by simp only [hx, ite_true]⟩
 
 /-- THEOREM (728.5a): an exempted commander is not put into the command zone by the new game's set-up,
 but stays its deck's commander (its designation is kept on the object) -/
@@ -52,13 +52,13 @@ theorem restart_cmdr_exempt (c : Cfg) (ex : List Nat) (i : Nat) (hx : ex.contain
     i ∉ (c.cmdrs.filter (fun i => !ex.contains i)) := by
   simp [List.contains_iff_mem.mp hx]
 
-theorem restart_cmdr_kept (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : isCardO o = true) :
+theorem restart_cmdr_kept (ex : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hl : inGame g o.owner = true) (hc : isCardO o = true) :
     ∃ x ∈ (restartG ex g).objs, x.cmdr = o.cmdr := by
   by_cases hx : ex.contains o.p.id = true
-  · exact ⟨o, restart_exempt ex g o ho hc hx, rfl⟩
+  · exact ⟨o, restart_exempt ex g o ho hl hc hx, rfl⟩
   · refine ⟨toDeck o, ?_, rfl⟩
     simp only [restartG, restartObjs, List.mem_map, List.mem_filter]
-    exact ⟨o, ⟨ho, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
+    exact ⟨o, ⟨⟨ho, hl⟩, hc⟩, by simp only [hx, Bool.false_eq_true, ite_false]⟩
 
 /-- THEOREM (104.6, 728.7, 801.17): every player still in the game when it restarts (whatever their range
 of influence) is in the new game, and only they: the seats are kept and who had left stays out -/

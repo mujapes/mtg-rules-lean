@@ -92,8 +92,8 @@ rule	class	status	theorem	needs	note
 104.4g	behaviour	open		B2	
 104.4h	behaviour	open		B2	
 104.4i	none	open			
-104.5	behaviour	open	BaseContradictions.R104_2a_B	R101 (c) needs player leaving the game on loss/draw in the loop	R101 (c) needs player leaving the game on loss/draw in the loop
-104.6	behaviour	open		B5	
+104.5	behaviour	proved	EffLoseLeave.draw_leaves	S104-EndingtheGame	Global draws use the departure cleanup without setting the lost flags. EffLoseLeave.lose_leaves covers losses and scoped draws that mark players for departure.
+104.6	behaviour	partial	RestartSub.restartG_participation	B5	The restart transition keeps the same participating seats, excludes departed players’ cards, and opens with the restarting controller. The resolving-card path remains open.
 105.1	none	open	SBAP1.Col.white	S105-Colors	R101 (d) vocabulary: the five colours
 105.2	behaviour	proved	ColorCount.colNow_printed		
 105.2a	behaviour	proved	ColorCount.two_colours		

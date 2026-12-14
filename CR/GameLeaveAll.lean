@@ -24,7 +24,9 @@ def purge (pl : Nat) (s : WG) : WG :=
   let g' : Game := { s.g with objs := leaveObjs pl s.g.objs }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
 
-def lostAt (g : Game) (p : Nat) : Bool := (g.pls[p]?).any (·.lost)
+/-- The existing departure check also covers players in a global draw. -/
+def lostAt (g : Game) (p : Nat) : Bool :=
+  (g.pls[p]?).any (fun player => player.lost || EffWinLose.globalDraw g)
 
 /-- 800.4a for every player who has left -/
 def purgeAll (s : WG) : WG :=
@@ -121,6 +123,9 @@ theorem purgeAll_ok (s : WG) (h : WOK s) : WOK (purgeAll s) := by
 /-- purging never touches who has lost -/
 theorem purge_pls (pl : Nat) (s : WG) : (purge pl s).g.pls = s.g.pls := rfl
 
+theorem purge_globalDraw (pl : Nat) (s : WG) :
+    EffWinLose.globalDraw (purge pl s).g = EffWinLose.globalDraw s.g := rfl
+
 theorem purge_keeps_clean (pl q : Nat) (s : WG) (h : ∀ o ∈ s.g.objs, o.owner ≠ q) :
     ∀ o ∈ (purge pl s).g.objs, o.owner ≠ q := by
   intro o' ho'
@@ -142,19 +147,21 @@ theorem purgeAll_clean (s : WG) (p : Nat) (hp : lostAt s.g p = true) :
     | some _ => exact (List.getElem?_eq_some_iff.mp e).1
   unfold purgeAll
   have key : ∀ (ps : List Nat) (t : WG), t.g.pls = s.g.pls →
+      EffWinLose.globalDraw t.g = EffWinLose.globalDraw s.g →
       (p ∈ ps ∨ ∀ o ∈ t.g.objs, o.owner ≠ p) →
       ∀ o ∈ (ps.foldl (fun s p => if lostAt s.g p then purge p s else s) t).g.objs, o.owner ≠ p := by
     intro ps
     induction ps with
-    | nil => intro t _ h; simpa using h
+    | nil => intro t _ _ h; simpa using h
     | cons q qs ih =>
-      intro t ht h
+      intro t ht hd h
       simp only [List.foldl_cons]
       apply ih
       · split <;> simp [purge_pls, ht]
+      · split <;> simp [purge_globalDraw, hd]
       · by_cases e : q = p
         · subst e; right
-          rw [if_pos (show lostAt t.g q = true by rw [show lostAt t.g q = lostAt s.g q by simp [lostAt, ht]]; exact hp)]; exact purge_clean q t
+          rw [if_pos (show lostAt t.g q = true by rw [show lostAt t.g q = lostAt s.g q by simp [lostAt, ht, hd]]; exact hp)]; exact purge_clean q t
         · rcases h with h | h
           · rcases List.mem_cons.mp h with h | h
             · exact absurd h.symm e
@@ -162,7 +169,7 @@ theorem purgeAll_clean (s : WG) (p : Nat) (hp : lostAt s.g p = true) :
           · right; split
             · exact purge_keeps_clean q p t h
             · exact h
-  exact key _ s rfl (Or.inl (List.mem_range.mpr hl))
+  exact key _ s rfl rfl (Or.inl (List.mem_range.mpr hl))
 
 /-- THEOREM (800.4a (3)): no triggered ability of a player who left waits to go on the stack -/
 theorem purge_no_pend (pl : Nat) (s : WG) : ∀ w ∈ (purge pl s).pend, w.ctrl ≠ pl := by

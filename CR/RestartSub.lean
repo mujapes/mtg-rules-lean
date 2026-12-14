@@ -35,7 +35,9 @@ def newPl (p : SB.Pl) : SB.Pl := { life := 20, poison := 0, drewEmpty := false, 
 
 /-- 728.1/728.2: the game record of the restarted game -/
 def restartG (ex : List Nat) (g : Game) : Game :=
-  { objs := restartObjs ex g.objs, pls := g.pls.map newPl, fresh := g.fresh, outside := g.outside,
+  let stillPlaying := fun o : GO => inGame g o.owner
+  { objs := restartObjs ex (g.objs.filter stillPlaying), pls := g.pls.map newPl, fresh := g.fresh,
+    outside := g.outside.filter stillPlaying,
     team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption }
 
 /-- the restarted game's FC before its 103 procedure: the old stack, pending triggers and combat are gone -/
@@ -49,6 +51,17 @@ def restart (c : Cfg) (n ctl : Nat) (ex : List Nat) (sh0 : Nat → List Nat) (ml
   let t := pregameV { c with power := some ctl, cmdrs := c.cmdrs.filter (fun i => !ex.contains i) } n sh0 ml
     (clearFC (restartG ex s.cc.c.ps.s.g) s)
   { t with pos := { t.pos with turn := 1, step := .untap } }   -- 728.4: the new game is at its first untap step
+
+/-- 104.6 and 728.1: the new game record retains exactly the old game's
+participation while resetting each player's life, poison and draw flags. -/
+theorem restartG_participation (g : Game) (ex : List Nat) (pl : Nat) :
+    ((restartG ex g).pls[pl]?).map (·.lost) = (g.pls[pl]?).map (·.lost) := by
+  simp [restartG, newPl, Option.map_map, Function.comp_def]
+
+/-- A restart hands the first untap step to the restarting controller. -/
+theorem restart_first_turn (c : Cfg) (n ctl : Nat) (ex : List Nat) (sh0 ml) (s : FC) :
+    (restart c n ctl ex sh0 ml s).pos = ⟨1, ctl % n, .untap⟩ ∧
+      (restart c n ctl ex sh0 ml s).turnNo = 1 := ⟨rfl, rfl⟩
 
 /-! ## subgames (730) -/
 
