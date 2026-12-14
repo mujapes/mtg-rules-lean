@@ -78,19 +78,19 @@ theorem one_cases (t : Nat) : one t = { c := 1 } ∨ one t = { w := 1 } ∨ one 
 /-- one payment lowers the total by at most one -/
 theorem step_le (k : Cost) (p : Option Nat) : tot k ≤ tot (k.redBy (amt p)) + 1 := by
   cases p with
-  | none => simp only [tot, Cost.redBy, amt, sub6, over6, Mana.total]; omega
+  | none => simp [tot, Cost.redBy, Mana.add, amt, sub6, over6, Mana.total]; omega
   | some t =>
     rcases one_cases t with h | h | h | h | h | h <;>
-      simp [amt, h, tot, Cost.redBy, sub6, over6, Mana.total] <;> omega
+      simp [amt, h, tot, Cost.redBy, Mana.add, sub6, over6, Mana.total] <;> omega
 
 /-- with generic left, one payment lowers the total by exactly one and generic by at most one -/
 theorem step_eq (k : Cost) (p : Option Nat) (hg : 1 ≤ k.generic) :
     tot (k.redBy (amt p)) + 1 = tot k ∧ k.generic ≤ (k.redBy (amt p)).generic + 1 := by
   cases p with
-  | none => simp only [tot, Cost.redBy, amt, sub6, over6, Mana.total]; omega
+  | none => simp [tot, Cost.redBy, Mana.add, amt, sub6, over6, Mana.total]; omega
   | some t =>
     rcases one_cases t with h | h | h | h | h | h <;>
-      simp [amt, h, tot, Cost.redBy, sub6, over6, Mana.total] <;> omega
+      simp [amt, h, tot, Cost.redBy, Mana.add, sub6, over6, Mana.total] <;> omega
 
 /-- THEOREM (601.2f/702.51a): the convoking creatures pay at most one mana each and never more
 than the cost -/
@@ -121,7 +121,7 @@ theorem all_generic (k : Cost) (n : Nat) :
   | zero => simp [payAll]
   | succ n ih =>
     simp only [List.replicate_succ, payAll, ih]
-    simp [Cost.redBy, amt, sub6, over6]; omega
+    simp [Cost.redBy, Mana.add, amt, sub6, over6]; omega
 
 /-- THEOREM (702.51a, the ruling case): a red creature pays the {R} of a cost {R} that {1}-only
 convoke cannot reduce -/
@@ -182,7 +182,7 @@ theorem loop_pays_red (cv : Nat → Bool) (pc : Game → Nat → Option Nat) (g 
     (cost : Nat → Cost) (hc : cv nm = true) (hp : pays pc g pl = [some 4]) (hr : 1 ≤ (cost nm).colored.r) :
     (redCC (cvC cv pc g pl nm) nm cost nm).colored = { (cost nm).colored with r := (cost nm).colored.r - 1 } ∧
     (redCC (cvC cv pc g pl nm) nm cost nm).generic = (cost nm).generic := by
-  simp [redCC, cvC, hc, hp, cntP, Cost.redBy, sub6, over6]
+  simp [redCC, cvC, hc, hp, cntP, Cost.redBy, Mana.add, sub6, over6]
   omega
 
 theorem count_six (l : List (Option Nat)) :

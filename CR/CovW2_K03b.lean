@@ -121,7 +121,7 @@ colorless component and reduces the generic component by the difference -/
 theorem colorless_overflow (k : Cost) (n : Nat) (h : k.colored.c ≤ n) :
     (k.redBy { colored := { c := n }, generic := 0 }).colored.c = 0 ∧
     (k.redBy { colored := { c := n }, generic := 0 }).generic = k.generic - (n - k.colored.c) := by
-  simp [Cost.redBy, CostReduce.sub6, CostReduce.over6]; omega
+  simp [Cost.redBy, Mana.add, CostReduce.sub6, CostReduce.over6]; omega
 
 /-! ## ability timing on the activation path -/
 
@@ -139,5 +139,12 @@ theorem instant_ability (abil : GO → List Ab) (m m' : Bool) (c : CS) (pl src k
     (ha : (abil o)[k]? = some ab) (hs : ab.sorc = false) (hl : ab.loy = none) :
     actBf abil m c pl src k cs o = actBf abil m' c pl src k cs o := by
   unfold actBf; simp [ha, hs, hl, CR.mayCast]
+
+/-- 118.7f: the announcement's Phyrexian reduction reduces the
+same mana as its ordinary colored equivalent. -/
+theorem announced_phy_reduction (name : Nat) (cost : Nat → Cost) (symbols : Mana) :
+    redCC { colored := {}, generic := 0, phy := symbols } name cost name =
+      redCC { colored := symbols, generic := 0 } name cost name := by
+  simp only [redCC, ite_true, CostReduce.phy_symbol_reduction]
 
 end CR.CovW2_K03b

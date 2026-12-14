@@ -19,8 +19,8 @@ open CR CR.Gm CR.GameValid CR.GameValidAll CR.Ext
 generic mana reduce the generic part -/
 theorem offering_reduction (r : Cost) (nm : Nat) (cost : Nat → Cost) :
     redCC r nm cost nm = (cost nm).redBy r ∧
-    (redCC r nm cost nm).colored = CostReduce.sub6 (cost nm).colored r.colored ∧
-    (redCC r nm cost nm).generic = (cost nm).generic - (r.generic + CostReduce.over6 (cost nm).colored r.colored) := by
+    (redCC r nm cost nm).colored = CostReduce.sub6 (cost nm).colored (r.colored.add r.phy) ∧
+    (redCC r nm cost nm).generic = (cost nm).generic - (r.generic + r.snowS + CostReduce.over6 (cost nm).colored (r.colored.add r.phy)) := by
   have e : redCC r nm cost nm = (cost nm).redBy r := by simp [redCC]
   rw [e]; exact ⟨rfl, CostReduce.excess_to_generic _ _⟩
 

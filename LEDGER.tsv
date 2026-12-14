@@ -378,8 +378,8 @@ rule	class	status	theorem	needs	note
 118.7c	behaviour	proved	CostReduce.colored_overflow		
 118.7d	behaviour	proved	CovW2_K03b.colorless_overflow	S118-Costs	W2 (2026-12-11)
 118.7e	behaviour	proved	ReduceSym.hybrid_generic_half		
-118.7f	behaviour	open	ReduceSym.phy_as_colored	R101 (c) rfl helper; needs Phyrexian reduction in the cast	R101 (c) rfl helper; needs Phyrexian reduction in the cast | W2 open: reduction by a Phyrexian symbol: Cost.redBy ignores the reduction's phy part
-118.7g	behaviour	proved	ReduceSym.snows		
+118.7f	behaviour	proved-guarded	CovW2_K03b.announced_phy_reduction	S118-Costs	The announced cost reduction counts each Phyrexian symbol as one mana of its color. It does not reduce an independently chosen life payment.
+118.7g	behaviour	proved	CostReduce.snow_symbol_reduction; ReduceSym.snows	S118-Costs	Snow symbols in a reduction amount reduce generic mana while the cost’s own snow requirements remain.
 118.8	behaviour	proved	GameValidAllP5.costA_add_generic		
 118.8a	behaviour	proved	CostChoices.no_choice		
 118.8b	behaviour	proved	CovW2_K03b.optional_declined	S118-Costs	W2 (2026-12-11)

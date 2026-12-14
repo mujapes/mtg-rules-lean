@@ -66,7 +66,7 @@ theorem snows (ch : Nat → Bool) : ∀ (n : Nat) (k : Cost) (i : Nat),
   | n + 1, k, i => by
       simp only [List.replicate_succ, reduce]
       rw [snows ch n]
-      simp [Cost.redBy, RSym.amt, sub6, over6]; omega
+      simp [Cost.redBy, Mana.add, RSym.amt, sub6, over6]; omega
 
 /-- 118.7e: the chosen half decides; choosing the colored half of {2/B} reduces one black -/
 theorem hybrid_first (k : Cost) (a b : Half) : k.redBy ((RSym.hyb a b).amt true) = k.redBy a.amt := rfl
@@ -75,7 +75,7 @@ theorem hybrid_second (k : Cost) (a b : Half) : k.redBy ((RSym.hyb a b).amt fals
 /-- 118.7e: a generic half reduces its number from the generic part only -/
 theorem hybrid_generic_half (k : Cost) (n : Nat) (b : Half) :
     k.redBy ((RSym.hyb (.gen n) b).amt true) = { colored := k.colored, generic := k.generic - n, snowS := k.snowS, phy := k.phy } := by
-  simp [Cost.redBy, RSym.amt, Half.amt, sub6, over6]
+  simp [Cost.redBy, Mana.add, RSym.amt, Half.amt, sub6, over6]
 
 /-! ## 107.4 symbols in costs, on Casting.pay -/
 

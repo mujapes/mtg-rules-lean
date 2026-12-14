@@ -504,7 +504,7 @@ def ckR (R : Rules) (o : GO) : Rules :=
 def redCC (r : Cost) (nm : Nat) (cost : Nat → Cost) : Nat → Cost := fun n => if n = nm then (cost n).redBy r else cost n
 
 theorem redBy_empty (k : Cost) : k.redBy { colored := {}, generic := 0 } = k := by
-  cases k with | mk c gen s p => cases c; simp [Cost.redBy, CostReduce.sub6, CostReduce.over6]
+  cases k with | mk c gen s p => cases c; simp [Cost.redBy, Mana.add, CostReduce.sub6, CostReduce.over6]
 
 /-- R83: with no coloured reduction the cost is the old one -/
 @[simp] theorem redCC_default (nm : Nat) (cost : Nat → Cost) : redCC { colored := {}, generic := 0 } nm cost = cost := by
