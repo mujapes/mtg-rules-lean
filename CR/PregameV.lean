@@ -60,10 +60,24 @@ inductive SupplementaryEdit where
   | shuffle (seat : Nat) (order : List Nat)
   | cut (seat count : Nat)
 
+/-- The prior result determines who is entitled to choose the starting
+seat. For a first game, the mutually agreed method supplies that chooser. -/
+inductive MatchStart where
+  | firstGame (chooser : Nat)
+  | afterLoss (loser : Nat)
+  | afterDraw (previousChooser : Nat)
+
+def MatchStart.chooser : MatchStart → Nat
+  | .firstGame chooser => chooser
+  | .afterLoss loser => loser
+  | .afterDraw previousChooser => previousChooser
+
 structure Cfg where
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
   start : Nat := 0                  -- 103.1 result of the random method (team games: first player of the chosen team, 805.3)
+  matchStart : Option MatchStart := none
+  startChoice : Nat → Nat := id -- chooser to the seat they selected
   power : Option Nat := none        -- 103.1c: the controller of Power Play (applies after 103.1)
   hmod : Nat → Int := fun _ => 0    -- 103.5a/313.6: vanguard hand modifier
   lmod : Nat → Int := fun _ => 0    -- 119.1b/313.7: vanguard life modifier
@@ -93,7 +107,7 @@ def startOf (c : Cfg) : Nat :=
   | some p => p
   | none => match c.v with
     | .archenemy a => a
-    | _ => c.start
+    | _ => (c.matchStart.map fun result => c.startChoice result.chooser).getD c.start
 
 /-- 103.4: the starting life total of the variant (two-player Brawl 25, multiplayer Brawl 30,
 Commander 40, Two-Headed Giant team 30 (103.4a/119.1a), the archenemy 40 (103.4e), vanguard 20 plus the

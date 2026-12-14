@@ -32,7 +32,7 @@ rule	class	status	theorem	needs	note
 102.2	behaviour	open		S102-Players	
 102.3	behaviour	open		S102-Players	
 102.4	behaviour	open		S102-Players	
-103.1	behaviour	proved	Pregame.pregame_start		
+103.1	behaviour	proved	CovW4_K36.pregame_match_start	B7	Pregame uses the supplied first-game chooser, the previous loser, or the previous chooser after a draw. The chooser supplies the starting seat.
 103.1a	behaviour	open		B7	
 103.1b	behaviour	proved	CovW4_K36.arch_first	B7	Archenemy setup gives its first turn to the archenemy unless Power Play overrides it.
 103.1c	behaviour	proved	CovW4_K36.power_first	B7	The configured Power Play controller overrides the ordinary and Archenemy starting choices.

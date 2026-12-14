@@ -12,6 +12,19 @@ theorem pregameV_active (c : Cfg) (n sh0 ml) (s : FC) :
     (pregameV c n sh0 ml s).pos.active = startOf c % n ∧ (pregameV c n sh0 ml s).cc.c.ps.holder = startOf c % n ∧
     (pregameV c n sh0 ml s).turnNo = 1 := ⟨rfl, rfl, rfl⟩
 
+/-- The first-game chooser selects the opening seat. After a loss the
+loser chooses, and after a draw the previous chooser chooses again. -/
+theorem pregame_match_start (c : Cfg) (n sh0 ml) (s : FC)
+    (hp : c.power = none) (hv : ∀ a, c.v ≠ .archenemy a) :
+    (∀ p, c.matchStart = some (.firstGame p) →
+      (pregameV c n sh0 ml s).pos.active = c.startChoice p % n) ∧
+    (∀ p, c.matchStart = some (.afterLoss p) →
+      (pregameV c n sh0 ml s).pos.active = c.startChoice p % n) ∧
+    (∀ p, c.matchStart = some (.afterDraw p) →
+      (pregameV c n sh0 ml s).pos.active = c.startChoice p % n) := by
+  refine ⟨?_, ?_, ?_⟩ <;> intro p hm <;> rw [(pregameV_active c n sh0 ml s).1] <;>
+    cases h : c.v <;> simp_all [startOf, MatchStart.chooser]
+
 /-- THEOREM (103.1b): in an Archenemy game the archenemy takes the first turn (no Power Play effect) -/
 theorem arch_first (c : Cfg) (a : Nat) (hv : c.v = .archenemy a) (hp : c.power = none) (n sh0 ml) (s : FC) :
     (pregameV c n sh0 ml s).pos.active = a % n := by
