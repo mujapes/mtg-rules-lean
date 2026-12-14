@@ -9,6 +9,7 @@ import CR.Linked
 import CR.Turn
 import CR.PassRel
 import CR.SortFilter
+import CR.StickerTrace
 /-!
 # One game state for all zones — state-based actions across zones
 
@@ -875,10 +876,19 @@ def desEff (o : GO) : List (CEff Nat) :=
 below the store rows' keys) -/
 def kwN (e : CEff Nat) : CEff Nat := ⟨.ability, e.ts, e.ap, min e.pos (LayerMap.rowKey - 1), e.f⟩
 
-/-- the layer-6 effects of the game that apply to o now (in layer 6, 613.1f) -/
-def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
-  (g.kweffs.filter (fun k => k.id == o.p.id)).map (fun k => kwN k.e)
+/-- Keyword stickers contribute their printed ability to their current holder.
+Older records already supplied a keyword effect for the original holder. -/
+def stickerKeywordEffects (g : Game) (o : GO) : List (CEff Nat) :=
+  (g.ext StickerTrace.tag).filterMap fun r =>
+    let current := StickerTrace.holder g.evs r
+    if r.getD 2 0 == 1 && current == (o.p.id : Int) &&
+        (decide (2 ≤ r.getD 8 0) || current != r.getD 3 (-1)) then
+      some ⟨.ability, (r.getD 4 0).toNat, 0, 0, fun flags => flags ||| 2 ^ (r.getD 5 0).toNat⟩
+    else none
 
+/-- The layer-6 effects of the game that apply to o now (613.1f). -/
+def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
+  (stickerKeywordEffects g o ++ ((g.kweffs.filter (fun k => k.id == o.p.id)).map (·.e))).map kwN
 
 /-- STORE ROWS THROUGH THE GENERAL PASS (LayerMap): a rank-`rk` row of tag 69 as a map-pass row of layer L.
 `[obj, rk, md, v, ts, end]` (old form): object obj, from no CDA, always existing.

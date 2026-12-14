@@ -35,8 +35,7 @@ theorem put_needs_tickets (pl s i : Nat) (g : Game) (h : g.pctr pl PK.ticket < c
 
 theorem put_pays (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     (put pl s i g).pctr pl PK.ticket = g.pctr pl PK.ticket - cost g pl s := by
-  simp only [put, h, ite_true, place]
-  split <;> simp
+  simp [put, h, place]
 
 /-- THEOREM (123.3, 123.4, 613.7k, 123.1): once put on, the sticker is on that object (the object is
 stickered), with a new timestamp (the game's next object number); it is a record, not an object: no object
@@ -44,9 +43,7 @@ is added or changed -/
 theorem put_on (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     row g pl s i ∈ (put pl s i g).ext sTag ∧ stickered (put pl s i g) i = true ∧
     (row g pl s i).getD 4 0 = (g.fresh : Int) ∧ (put pl s i g).objs = g.objs := by
-  have hm : row g pl s i ∈ (put pl s i g).ext sTag := by
-    simp only [put, h, ite_true, place]
-    split <;> simp
+  have hm := (put_timestamp pl s i g h).1
   refine ⟨hm, List.any_eq_true.mpr ⟨_, hm, by simp⟩, rfl, (put_book pl s i g).1⟩
 
 /-- 123.8: a placed power and toughness sticker contributes a 7b effect
@@ -63,12 +60,16 @@ theorem pt_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
     List.mk_mem_zipIdx_iff_getElem?.mpr indexed, ?_⟩⟩
   simp [LayerStore.stickerEffect, StickerTrace.holder, row, hk]
 
-/-- THEOREM (123.7, 613.1f): an ability sticker gives the object the ability: a layer-6 effect adding its
-keyword, lasting the whole game, with the sticker's timestamp, among the live layer-6 effects kw6 reads -/
-theorem ability_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) (hk : kindOf g pl s = 1) :
-    (⟨i, ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩, .game, g.cleanups, fun l => l⟩ : KE) ∈
-      (put pl s i g).kweffs := by
-  simp only [put, h, ite_true, place, hk]; simp
+/-- 123.7: a keyword ability sticker contributes a layer-6 effect to its holder. -/
+theorem ability_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
+    (hk : kindOf g pl s = 1) (o : GO) (target : o.p.id = i) :
+    kwN ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩ ∈
+      kwEffsOf (put pl s i g) o := by
+  apply List.mem_map.mpr
+  refine ⟨_, List.mem_append_left _ ?_, rfl⟩
+  apply List.mem_filterMap.mpr
+  refine ⟨row g pl s i, (put_timestamp pl s i g h).1, ?_⟩
+  simp [stickerKeywordEffects, StickerTrace.holder, row, hk, target]
 
 /-- THEOREM (123.4): an object without a sticker on it is not stickered -/
 theorem not_stickered (g : Game) (i : Nat) (h : ∀ r ∈ g.ext sTag, holder g r ≠ (i : Int)) : stickered g i = false := by

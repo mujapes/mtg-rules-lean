@@ -74,7 +74,7 @@ older builds already have a layer effect for the original holder. -/
 def stickerEffect (g : Game) (r : List Int) (pos : Nat) : Option DEff :=
   let current := StickerTrace.holder g.evs r
   if r.getD 2 0 == 2 && decide (0 ≤ current) &&
-      (r.getD 8 0 == 1 || current != r.getD 3 (-1)) then
+      (decide (1 ≤ r.getD 8 0) || current != r.getD 3 (-1)) then
     some { obj := current.toNat, eff := effOf 0 (r.getD 5 0) (r.getD 6 0) (r.getD 4 0).toNat pos,
            dur := .forever }
   else none
