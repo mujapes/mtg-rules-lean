@@ -103,7 +103,10 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
   by_cases hd : s.cc.c.ps.stepDone = true
   · rw [if_pos hd]
     split
-    · apply newOK_same; cases i <;> rfl
+    · apply newOK_same
+      cases i <;> try rfl
+      simp only [discStep]
+      split <;> rfl
     · exact newOK_nil legal _ _ rfl
   · rw [if_neg hd]
     cases i with
