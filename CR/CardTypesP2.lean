@@ -78,7 +78,7 @@ theorem resolve_sick_ctrl (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveStackOb
     have hm := List.mem_of_find?_eq_some hf
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · exact ⟨o, hm, hp.2, by rw [entCopyZ_ctrl, entS_ctrl, entO_ctrl]; simp [entCtl_none g o _, zctl, hp.2], by rw [entCopyZ_sick]; simp [entS, entO, SB.Flag.sick, Nat.testBit_or]⟩

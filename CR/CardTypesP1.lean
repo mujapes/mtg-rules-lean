@@ -55,7 +55,7 @@ theorem leave_stack_unattached (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y 
     (hi : y.p.id = g.fresh) (hv : Valid12 g) : y.p.attached = none := by
   unfold moveStackObj at hy; split at hy
   · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
-  · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+  · simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · rw [entCopyZ_attached, entS_attached, entO_attached]; simp
@@ -127,7 +127,7 @@ theorem enters_with_printed (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈
     have hm := List.mem_of_find?_eq_some hf
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · exact ⟨o, hm, hp.2, by rw [entCopyZ_none _ _ _ _ (hcp o), entS_loy _ _ _ _ (by rw [hp.1]; exact hH)]; simp [entO], by rw [entCopyZ_none _ _ _ _ (hcp o), entS_def]; simp [entO]⟩
@@ -144,7 +144,7 @@ theorem pw_enters_with_L (g : Game) (t : Nat) (z : Zone) (y : GO) (hy : y ∈ (m
     have hm := List.mem_of_find?_eq_some hf
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+    simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
     rcases hy with ⟨hy, _⟩ | rfl
     · exact absurd (hi ▸ hv.1 y hy) (Nat.lt_irrefl _)
     · obtain ⟨h1, h2⟩ := hL o hm hp.1

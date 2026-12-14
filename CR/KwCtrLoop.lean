@@ -120,7 +120,7 @@ theorem ingest_empty (pl : Nat) (g : Game) (ht : Dig.topOf g pl = none) : (ingE 
   simp only [ingE, EffI.run]
   rw [if_neg (by simp), ingQ]
   unfold moveFirst; split
-  · rfl
+  · exact StickerClock.renewSelected_same _ _ _ _ rfl
   · rename_i r hr
     obtain ⟨o', ho', _⟩ := firstTo_find _ .exile g.fresh g.objs r hr
     unfold Dig.topOf at ht; rw [ht] at ho'; cases ho'

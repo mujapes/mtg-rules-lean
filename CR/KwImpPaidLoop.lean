@@ -17,14 +17,18 @@ theorem rk_mem (g : Game) (t : Nat) (o : GO)
     [Int.ofNat g.fresh] ∈ (moveStackObj g t .battlefield).ext 20 := by
   have other (p : SB.Perm) (ext : Nat → List (List Int)) :
       entryCounterExt p ext 20 = ext 20 := entryCounterExt_other p ext 20 (by decide)
-  simp only [moveStackObj, hf, ↓reduceIte, other, rkX, List.mem_map]
+  simp only [moveStackObj, hf, ↓reduceIte]
+  rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
+  simp only [other, rkX, if_true, List.mem_map]
   exact ⟨_, hp, by simp⟩
 
 /-- default: no ext 20 rows => the step leaves ext 20 empty -/
 theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t .battlefield).ext 20 = [] := by
   unfold moveStackObj; split
   · exact h
-  · simp [entryCounterExt, rkX, h, counterStampTag]
+  · dsimp only
+    rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
+    simp [entryCounterExt, rkX, h, counterStampTag]
 
 /-- THEOREM (702.176a on the loop): impending paid at cast (row [t]) => the permanent the loop creates is impPaid -/
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)

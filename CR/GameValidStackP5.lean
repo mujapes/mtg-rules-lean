@@ -65,7 +65,7 @@ theorem leaveRaw_v6x (e) (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h :
       simp [ht, hoz] at this
     simp only [List.mem_filter, isSpell, Bool.not_and, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
     exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
-  · simp only [List.mem_append, List.mem_filter, List.mem_singleton, bne_iff_ne, ne_eq] at ho
+  · simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton, bne_iff_ne, ne_eq] at ho
     rcases ho with ⟨ho, hne⟩ | rfl
     · simp only [List.mem_filter, isSpell, Bool.not_and, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
       exact ⟨h o ho hoz he, Or.inr (by simpa using hne)⟩
@@ -99,7 +99,7 @@ theorem leaveRaw_self_v6 (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (h :
   · rename_i hn
     have := List.find?_eq_none.mp hn o ho
     simp [hoz] at this
-  · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
+  · simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at ho
     rcases ho with ⟨_, hne⟩ | ho
     · simp at hne
     · rw [ho] at hoz; exact absurd hoz hz0

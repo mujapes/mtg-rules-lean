@@ -39,7 +39,7 @@ theorem spellOf_resolve (g : Game) (t : Nat) (o : GO)
     spellOfPerm (moveStackObj g t .battlefield) g.fresh = some t := by
   unfold spellOfPerm at hn ⊢
   unfold moveStackObj; rw [hf]
-  simp only [List.findSome?_append, hn, Option.none_or]
+  simp only [StickerClock.renewSelected_evs, List.findSome?_append, hn, Option.none_or]
   simp
 
 /-- "if its additional cost j was paid", for the permanent n -/

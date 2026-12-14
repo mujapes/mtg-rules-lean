@@ -18,7 +18,7 @@ effect, not a trigger): no event besides the zone change -/
 theorem one_event (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (moveStackObj g t .battlefield).evs = g.evs ++ [.zone t g.fresh .stack .battlefield] := by
-  unfold moveStackObj; rw [hf]
+  simp only [moveStackObj, hf, StickerClock.renewSelected_evs]
 
 /-- THEOREM (603.6d, 122.6): the permanent is on the battlefield already tapped if an "enters tapped"
 effect applies, and already with the +1/+1 counters it enters with -/

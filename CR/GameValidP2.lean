@@ -32,6 +32,10 @@ theorem transfer (g g' : Game) (hi : g'.objs.map (fun o => (o.p.id, o.zone)) = g
     (hf : g'.fresh = g.fresh) (h : Valid12 g) : Valid12 g' :=
   transfer_fresh_le g g' hi (Nat.le_of_eq hf.symm) h
 
+theorem renewSelected_valid (q : GO → Bool) (z : Zone) (before moved : Game)
+    (valid : Valid12 moved) : Valid12 (StickerClock.renewSelected q z before moved) :=
+  transfer_fresh_le moved _ rfl (StickerClock.renewSelected_fresh_le q z before moved) valid
+
 /-- 510: a combat damage step (any assignment) keeps the game valid -/
 theorem damageStep_valid (g : Game) (ds asg) (h : Valid12 g) : Valid12 (damageStep g ds asg) :=
   transfer_fresh_le g _ (runPrims_keeps_ids 0 _ g).1 (runPrims_keeps_ids 0 _ g).2 h

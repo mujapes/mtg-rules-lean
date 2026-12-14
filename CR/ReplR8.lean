@@ -429,7 +429,7 @@ theorem stack_enters_back (g : Game) (t : Nat) (m : ReplOne.EntM) (o : GO)
     ((ReplStack.hookG g t m).fresh, 0) ∈ (moveStackObj (ReplStack.hookG g t m) t .battlefield).tback := by
   have hid : o.p.id = t := by have := List.find?_some hf; simp at this; exact this.1
   have e := ReplStack.hookG_entBk g t m o hid hb
-  simp [moveStackObj, hf, entTb, e]
+  simp [moveStackObj, hf, StickerClock.renewSelected, entTb, e]
 
 end CR.ReplR8
 

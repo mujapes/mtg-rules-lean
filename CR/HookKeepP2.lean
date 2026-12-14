@@ -21,6 +21,7 @@ theorem moveStackObj_hk (g : Game) (t : Nat) (z : Zone) : HK g (moveStackObj g t
   · exact HK.refl _
   · refine ⟨rfl, rfl, ?_⟩
     dsimp only
+    rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
     split
     · simp [entryCounterExt, counterStampTag, rkX, KwSneak.sneakTgtTag]
     · exact List.prefix_refl _

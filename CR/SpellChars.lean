@@ -74,7 +74,7 @@ theorem move_bf (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun o => o.p.i
     entered g o ∈ (moveStackObj g t .battlefield).objs ∧
     (moveStackObj g t .battlefield).teffs = rekey t g.fresh g.teffs ∧
     (moveStackObj g t .battlefield).pteffs = rekey t g.fresh g.pteffs := by
-  unfold moveStackObj; rw [hf]; simp [entered]
+  unfold moveStackObj; rw [hf]; simp [entered, StickerClock.renewSelected]
 
 /-- 112.4 THEOREM: the permanent's layer-4 types after resolving are the spell's types just before,
 with every type-changing effect that applied to the spell still applied (the fresh id names no entry,
@@ -100,6 +100,6 @@ theorem start_entered (base) (g : Game) (o : GO) (hc : o.p.kw.testBit SB.Flag.eo
 old id: nothing follows -/
 theorem move_other (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .battlefield) :
     (moveStackObj g t z).teffs = g.teffs ∧ (moveStackObj g t z).pteffs = g.pteffs := by
-  unfold moveStackObj; split <;> simp [hz]
+  unfold moveStackObj; split <;> simp [hz, StickerClock.renewSelected]
 
 end CR.SpellChars

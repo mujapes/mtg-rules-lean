@@ -253,17 +253,19 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | some o =>
     let entering := entCopyZ g o z (entS g o z (entO g o z
       ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn))
-    { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }],
-             fresh := g.fresh + 1,
-             tback := entTb g o g.fresh,   -- R9 616.1d: back face up when the step said so
-             joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
-             evs := g.evs ++ [.zone t g.fresh .stack z],
-             ext := if z = .battlefield then entryCounterExt entering (rkX t g.fresh g.ext) else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
-             ctleffs := if z = .battlefield then
-               g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs,
-             teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs,
-             pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
+    let moved : Game := { g with
+      objs := g.objs.filter (fun x => x.p.id != t) ++
+        [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }]
+      fresh := g.fresh + 1
+      tback := entTb g o g.fresh
+      joinAtk := g.joinAtk ++ entJA g o z g.fresh
+      evs := g.evs ++ [.zone t g.fresh .stack z]
+      ext := if z = .battlefield then entryCounterExt entering (rkX t g.fresh g.ext) else g.ext
+      ctleffs := if z = .battlefield then
+        g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs
+      teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
+      pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
+    StickerClock.renewSelected (fun o => o.p.id == t && o.zone == .stack) z g moved
 
 /-- Every counter kind on the resolving permanent has an entry timestamp record. -/
 theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
@@ -278,6 +280,7 @@ theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, ?_⟩
   · simp [entS_id, entO_id]
   · intro key hasCounter
+    rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
     have recorded := entryCounterExt_record _ (rkX t g.fresh g.ext) key hasCounter
     simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF] using recorded
 
@@ -396,13 +399,16 @@ theorem leaveRaw_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z
     have hm := List.mem_of_find?_eq_some hf
     have hp := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    refine ⟨freshMove _ _ _ _ (((entCopyZ_id _ _ _ _).trans (entS_id _ _ _ _)).trans (entO_id _ _ _ _)) h12.1 h12.2, ⟨?_, ?_, hw.2.2⟩⟩
+    refine ⟨?_, ⟨?_, ?_, hw.2.2⟩⟩
+    · apply renewSelected_valid
+      exact freshMove _ _ _ _ (((entCopyZ_id _ _ _ _).trans (entS_id _ _ _ _)).trans
+        (entO_id _ _ _ _)) h12.1 h12.2
     · intro x hx hs
       simp only [List.mem_filter, hs, Bool.true_and, Bool.not_eq_true', beq_eq_false_iff_ne] at hx
       obtain ⟨o', ho', hid, hz⟩ := hw.1 x hx.1 hs
       exact ⟨o', survive _ _ _ o' ho' (by rw [hid]; exact hx.2), hid, hz⟩
     · intro x hx
-      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+      simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
       rcases hx with ⟨hx, _⟩ | rfl
       · exact hw.2.1 x hx
       · exact ⟨fun hz => absurd hz hz0, hzo⟩
@@ -417,7 +423,9 @@ theorem leave_inv (s : WG) (t : Nat) (z : Zone) (hz0 : z ≠ .stack) (hzo : z �
 theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z).ext 91 = g.ext 91 := by
   unfold moveStackObj; split
   · rfl
-  · dsimp only; split <;> simp [entryCounterExt, rkX, counterStampTag]
+  · dsimp only
+    rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
+    split <;> simp [entryCounterExt, rkX, counterStampTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)

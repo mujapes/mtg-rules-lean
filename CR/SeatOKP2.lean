@@ -123,7 +123,7 @@ theorem moveStackObj_seats {n : Nat} (g : Game) (t : Nat) (z : Zone) (h : Seats 
     rcases entCtl_cases g o (z) with e | ⟨x, hx, e⟩   -- W1c (B5): the entry controller is the usual one or an existing object's controller
     · exact seats_filter_app g.objs t o _ (List.mem_of_find?_eq_some hf) (D_zctl o (z) _ rfl (by rw [entCopyZ_ctrl, entS_ctrl, entO_ctrl]; simp [e])) h
     · intro y hy
-      simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hy
+      simp only [StickerClock.renewSelected_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hy
       rcases hy with ⟨hy, _⟩ | rfl
       · exact h y hy
       · refine ⟨(h o (List.mem_of_find?_eq_some hf)).1, ?_⟩
