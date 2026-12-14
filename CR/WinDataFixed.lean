@@ -46,7 +46,7 @@ theorem cast_wd (cost sorc mp) (c : CS) (pl i : Nat) : (Gm.cast cost sorc mp c p
 theorem activate_wd (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
     (activate abil m c pl src k cs).ps.s.wd = c.ps.s.wd := by
   unfold activate actBf
-  by_cases h1 : c.ps.holder ≠ pl
+  by_cases h1 : seatAllowed c.ps.s.g c.ps.holder pl = false
   · rw [if_pos h1]
   rw [if_neg h1]
   cases findBf c.ps.s.g src with

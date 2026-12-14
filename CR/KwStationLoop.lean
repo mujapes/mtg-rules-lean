@@ -59,8 +59,8 @@ theorem station_not_self (abil md) (c : CS) (pl src k : Nat) (cs : List Nat) (o 
 
 theorem station_sorcery (abil md) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (m : Cost)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some (stationAb m))
-    (ht : (md && (pl == c.ps.active) && c.ps.s.stack.isEmpty) = false) : activate abil md c pl src k cs = c := by
-  have hb : mayCast ((stationAb m).sorc || (stationAb m).loy.isSome) md (pl == c.ps.active) c.ps.s.stack.isEmpty = false := by
+    (ht : (md && (seatAllowed c.ps.s.g c.ps.active pl) && c.ps.s.stack.isEmpty) = false) : activate abil md c pl src k cs = c := by
+  have hb : mayCast ((stationAb m).sorc || (stationAb m).loy.isSome) md (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false := by
     simp only [stationAb, mayCast, Bool.true_or, Bool.not_true, Bool.false_or]; exact ht
   unfold activate actBf
   split

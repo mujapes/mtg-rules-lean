@@ -61,7 +61,7 @@ theorem mana_when_paying (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) ∧
-    (c.ps.holder ≠ pl → paying = false → Move.apply R (.mana pl src k paying) c = c) := by
+    (seatAllowed c.ps.s.g c.ps.holder pl = false → paying = false → Move.apply R (.mana pl src k paying) c = c) := by
   refine ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht, fun h1 h2 => ?_⟩
   subst h2; exact ManaAbilityLoop.mana_needs_window _ c pl src k h1
 
@@ -105,7 +105,7 @@ theorem cast_unpayable (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c
 stack (new id on top, the caster keeps priority) and the pool is untouched -/
 theorem cast_zero_cost (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
-    (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hz : cost o.p.name = { colored := {}, generic := 0 }) :
     (Gm.cast cost sorc m c pl i).ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     (Gm.cast cost sorc m c pl i).ps.holder = pl ∧
@@ -121,7 +121,7 @@ theorem cast_zero_cost (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c
 after paying, and pool + spent = the pool before (no mana made or lost) -/
 theorem cast_spends (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
-    (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hp : payS c pl (cost o.p.name) = some p') :
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
     p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by

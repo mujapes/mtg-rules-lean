@@ -67,7 +67,7 @@ theorem up_no_stack (c : CS) (i : Nat) :
 /-- the loop's step on `FIn.up` while players have priority -/
 theorem fcstep_up (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false) :
     fcstep R ctr cpy dest tgt legal X a s (.up pl i) =
-      if pl == s.cc.c.ps.holder && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
+      if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                          { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } }
       else s := by
@@ -75,9 +75,9 @@ theorem fcstep_up (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.c
 
 /-- 116.2b: a player without priority can't turn anything face up -/
 theorem up_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hp : pl ≠ s.cc.c.ps.holder) : fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
+    (hp : seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false) : fcstep R ctr cpy dest tgt legal X a s (.up pl i) = s := by
   rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
-  have : (pl == s.cc.c.ps.holder) = false := by simpa using hp
+  have : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl) = false := by simpa using hp
   simp [this]
 
 /-- 702.37e: only a permanent recorded face down can be turned face up -/

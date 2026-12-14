@@ -184,7 +184,7 @@ theorem pd_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hk : R.s
 triggered and checks state-based actions, fcRound); no stack entry is made for the roll itself -/
 theorem pd_taken (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hk : R.sa k = planarDie)
     (hd : s.cc.c.ps.stepDone = false)
-    (hok : (pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty)) = true) :
+    (hok : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty)) = true) :
     fcstep R ctr cpy dest tgt legal X a s (.sa pl k) =
       { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                      { s.cc with c := setGame (planarDie.run pl s.cc.c.ps.s.g) s.cc.c } } := by

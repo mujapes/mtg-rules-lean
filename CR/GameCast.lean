@@ -112,11 +112,11 @@ def toStack (g : Game) (o : GO) : Game :=
 /-- 601.2: priority and timing (117.1a, 307.1) apply unless an effect lets pl cast it now
 (608.2g: during a resolution, timing permissions are ignored) -/
 def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS) (pl i : Nat) : CS :=
-  if c.ps.holder ≠ pl ∧ freeFor c.ps.s.g pl i = false then c else
+  if seatAllowed c.ps.s.g c.ps.holder pl = false ∧ freeFor c.ps.s.g pl i = false then c else
   match findCast c.ps.s.g pl i with
   | none => c
   | some o =>
-    if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (pl == c.ps.active) c.ps.s.stack.isEmpty = false then c else
+    if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false then c else
     match payS c pl (cost o.p.name) with
     | none => c
     | some p' =>
@@ -185,7 +185,7 @@ theorem findCast_hand (g : Game) (pl i : Nat) (h : g.fcast = []) (hl : g.lcast =
 /-! ## Theorems (all states, all cards) -/
 
 /-- 117.1a: only the priority holder can change the game by casting. -/
-theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (h : c.ps.holder ≠ pl) (hf : freeFor c.ps.s.g pl i = false) :
+theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) (hf : freeFor c.ps.s.g pl i = false) :
     cast cost sorc m c pl i = c := by unfold cast; rw [if_pos ⟨h, hf⟩]
 
 /-- 727: an unpayable cast changes nothing. -/
@@ -225,7 +225,7 @@ theorem cast_sorcery_stack (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
 pool paid exactly the cost (601.2h), and a hand->stack zone event names the new id. -/
 theorem cast_ok (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
-    (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hp : payS c pl (cost o.p.name) = some p') :
     let c' := cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧ c'.ps.holder = pl ∧

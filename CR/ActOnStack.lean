@@ -18,7 +18,7 @@ theorem act_top (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs
     (activate abil m c pl src k cs).ps.s.stack = c.ps.s.stack ∨
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack := by
   unfold activate actBf
-  by_cases h1 : c.ps.holder ≠ pl
+  by_cases h1 : seatAllowed c.ps.s.g c.ps.holder pl = false
   · rw [if_pos h1]; exact Or.inl rfl
   rw [if_neg h1]
   cases findBf c.ps.s.g src with

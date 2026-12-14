@@ -15,7 +15,7 @@ variable (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
   (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
 
 /-- THEOREM (117.1c): a special action needs priority: from any other player the input changes nothing -/
-theorem needs_priority (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false) (hp : pl ≠ s.cc.c.ps.holder) :
+theorem needs_priority (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false) (hp : seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false]
   split

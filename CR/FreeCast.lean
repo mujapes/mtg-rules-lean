@@ -102,7 +102,7 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
 theorem castPl_free (g : Game) (h i : Nat) (f : Nat × Nat × Option Zone) (hf : g.fcast.find? (fun f => f.2.1 == i) = some f) :
     castPl g h i = f.1 := by simp [castPl, hf]
 
-theorem castPl_none (g : Game) (h i : Nat) (hn : g.fcast = []) : castPl g h i = h := by simp [castPl, hn]
+theorem castPl_none (g : Game) (h i : Nat) (hn : g.fcast = []) (hs : shared g = false) : castPl g h i = h := by simp [castPl, hn, hs]
 
 /-! ## the window -/
 

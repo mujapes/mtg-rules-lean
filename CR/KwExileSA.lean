@@ -32,7 +32,7 @@ def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zo
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl i k : Nat) : FC :=
   match saFind R s.cc.c.ps.s.g pl i k with
   | some oa =>
-    if pl == s.cc.c.ps.holder && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&
+    if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&
         (payS s.cc.c pl oa.2.1).isSome then
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }
@@ -45,19 +45,19 @@ theorem sa_step (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.c
 
 /-- THEOREM (116.2): a player without priority can't take the action -/
 theorem sa_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hp : pl ≠ s.cc.c.ps.holder) : fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
+    (hp : seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false) : fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold saRes
-  have : (pl == s.cc.c.ps.holder) = false := by simpa using hp
+  have : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl) = false := by simpa using hp
   split
   · simp [this]
   · rfl
 
 /-- THEOREM (702.170a, 702.143a): only during the player's own turn -/
 theorem sa_not_own_turn (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hp : pl ≠ s.pos.active) (hk : ∀ oa, saFind R s.cc.c.ps.s.g pl i k = some oa → R.exSAk oa.1.p.name k ≠ 2) :
+    (hp : seatAllowed s.cc.c.ps.s.g s.pos.active pl = false) (hk : ∀ oa, saFind R s.cc.c.ps.s.g pl i k = some oa → R.exSAk oa.1.p.name k ≠ 2) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold saRes
-  have : (pl == s.pos.active) = false := by simpa using hp
+  have : (seatAllowed s.cc.c.ps.s.g s.pos.active pl) = false := by simpa using hp
   split
   · rename_i oa hf
     have hk' := hk oa hf

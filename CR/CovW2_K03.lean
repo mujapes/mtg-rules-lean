@@ -28,7 +28,7 @@ theorem castSorc_self (R : Rules) (g : Game) (pl i : Nat) (o : GO) (alt : Option
 phase with an empty stack does nothing (Gm.cast returns its state), unless an effect lets it be cast now -/
 theorem timed_refused (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO)
     (hf : findCast c.ps.s.g pl i = some o) (hs : sorc o.p.name = true) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost sorc m c pl i = c := by
   unfold Gm.cast
   split
@@ -54,7 +54,7 @@ theorem noninstant_sorcery (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool)
     (hT : R.tyTime = true) (hl : lastFor c.ps.s.g pl i = false) (hfl : R.flashO o = false)
     (hfi : R.flashIf o.p.name alt adds = false) (hi : hasT o SB.CT.instant = false)
     (hf : findCast c.ps.s.g pl i = some o) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost (castSorc R c.ps.s.g pl i o alt adds) m c pl i = c := by
   apply timed_refused cost _ m c pl i o hf _ hfree hm
   rw [castSorc_self R _ pl i o alt adds hT hl]; simp [tySorc, hfl, hfi, show o.p.ctype.testBit SB.CT.instant = false from hi]
@@ -65,7 +65,7 @@ theorem artifact_timing (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool) (p
     (hT : R.tyTime = true) (hl : lastFor c.ps.s.g pl i = false) (hfl : R.flashO o = false)
     (hfi : R.flashIf o.p.name alt adds = false) (_ha : hasT o SB.CT.artifact = true) (hi : hasT o SB.CT.instant = false)
     (hf : findCast c.ps.s.g pl i = some o) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost (castSorc R c.ps.s.g pl i o alt adds) m c pl i = c :=
   noninstant_sorcery R c cost m pl i o alt adds hT hl hfl hfi hi hf hfree hm
 
@@ -74,7 +74,7 @@ theorem creature_timing (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool) (p
     (hT : R.tyTime = true) (hl : lastFor c.ps.s.g pl i = false) (hfl : R.flashO o = false)
     (hfi : R.flashIf o.p.name alt adds = false) (_hc : o.p.isCreature = true) (hi : hasT o SB.CT.instant = false)
     (hf : findCast c.ps.s.g pl i = some o) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost (castSorc R c.ps.s.g pl i o alt adds) m c pl i = c :=
   noninstant_sorcery R c cost m pl i o alt adds hT hl hfl hfi hi hf hfree hm
 
@@ -83,7 +83,7 @@ theorem enchantment_timing (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool)
     (hT : R.tyTime = true) (hl : lastFor c.ps.s.g pl i = false) (hfl : R.flashO o = false)
     (hfi : R.flashIf o.p.name alt adds = false) (_he : hasT o SB.CT.enchantment = true) (hi : hasT o SB.CT.instant = false)
     (hf : findCast c.ps.s.g pl i = some o) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost (castSorc R c.ps.s.g pl i o alt adds) m c pl i = c :=
   noninstant_sorcery R c cost m pl i o alt adds hT hl hfl hfi hi hf hfree hm
 
@@ -92,7 +92,7 @@ theorem planeswalker_timing (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool
     (hT : R.tyTime = true) (hl : lastFor c.ps.s.g pl i = false) (hfl : R.flashO o = false)
     (hfi : R.flashIf o.p.name alt adds = false) (_hp : o.p.pw = true) (hi : hasT o SB.CT.instant = false)
     (hf : findCast c.ps.s.g pl i = some o) (hfree : freeFor c.ps.s.g pl i = false)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     Gm.cast cost (castSorc R c.ps.s.g pl i o alt adds) m c pl i = c :=
   noninstant_sorcery R c cost m pl i o alt adds hT hl hfl hfi hi hf hfree hm
 

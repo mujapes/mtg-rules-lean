@@ -121,8 +121,8 @@ theorem saddle_not_self (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
 /-- THEOREM (702.171a): only as a sorcery (307.1: own main phase, empty stack) -/
 theorem saddle_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (n : Nat)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some (saddleAb n))
-    (ht : (m && (pl == c.ps.active) && c.ps.s.stack.isEmpty) = false) : activate abil m c pl src k cs = c := by
-  have hb : mayCast ((saddleAb n).sorc || (saddleAb n).loy.isSome) m (pl == c.ps.active) c.ps.s.stack.isEmpty = false := by
+    (ht : (m && (seatAllowed c.ps.s.g c.ps.active pl) && c.ps.s.stack.isEmpty) = false) : activate abil m c pl src k cs = c := by
+  have hb : mayCast ((saddleAb n).sorc || (saddleAb n).loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false := by
     simp only [saddleAb, mayCast, Bool.true_or, Bool.not_true, Bool.false_or]; exact ht
   unfold activate actBf
   split

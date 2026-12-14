@@ -38,12 +38,12 @@ theorem independent_of_source (s : WG) (g' : Game) : ({ s with g := g' } : WG).s
 the source on the battlefield, or (R30, 113.6m) holds the card in their hand, or (W2c, 113.6b) owns it in their graveyard (the ability's controller is that player) -/
 theorem act_controller_is_activator (abil m) (c : CS) (pl src k : Nat) (cs : List Nat)
     (h : activate abil m c pl src k cs ≠ c) :
-    c.ps.holder = pl ∧ ((∃ o, findBf c.ps.s.g src = some o ∧ o.p.ctrl = pl) ∨
+    seatAllowed c.ps.s.g c.ps.holder pl = true ∧ ((∃ o, findBf c.ps.s.g src = some o ∧ o.p.ctrl = pl) ∨
       (findBf c.ps.s.g src = none ∧ ∃ o, findHG c.ps.s.g pl src = some o)) := by
   unfold activate actBf at h
-  by_cases hh : c.ps.holder = pl
+  by_cases hh : seatAllowed c.ps.s.g c.ps.holder pl = true
   · refine ⟨hh, ?_⟩
-    rw [if_neg (by simpa using hh)] at h
+    rw [if_neg (by simp [hh])] at h
     cases hf : findBf c.ps.s.g src with
     | none =>
       refine .inr ⟨rfl, ?_⟩
@@ -58,7 +58,7 @@ theorem act_controller_is_activator (abil m) (c : CS) (pl src k : Nat) (cs : Lis
       by_cases hc : o.p.ctrl = pl
       · exact hc
       · rw [if_pos hc] at h; exact absurd rfl h
-  · rw [if_pos hh] at h; exact absurd rfl h
+  · rw [if_pos (by simpa using hh)] at h; exact absurd rfl h
 
 /-- 113.3b: an activation either changes nothing or puts exactly its own key on top -/
 theorem act_puts_key (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :

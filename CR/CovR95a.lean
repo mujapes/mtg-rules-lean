@@ -42,7 +42,7 @@ theorem mana_immediate (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src 
 /-- THEOREM (113.4): a mana ability can be activated by a player who does not have priority while
 that player is paying a cost (`paying`): the mana is produced all the same, off the stack -/
 theorem mana_without_priority (mab : GO → List MAb) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
-    (hh : c.ps.holder ≠ pl) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (hh : seatAllowed c.ps.s.g c.ps.holder pl = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (mab o)[k]? = some a) (ht : a.tapC = false ∨ tapOK o = true) :
     (activateMana mab true c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) ∧
     (activateMana mab true c pl src k).ps.s.stack = c.ps.s.stack := by

@@ -123,12 +123,11 @@ theorem main_phase_only (cost : Nat → Cost) (sorc : Nat → Bool) (c : CS) (pl
 /-- 505.6a: "the active player may cast these spells": a player who is not the active player cannot -/
 theorem active_player_only (cost : Nat → Cost) (sorc : Nat → Bool) (mp : Bool) (c : CS) (pl i : Nat) (o : GO)
     (hf : findCast c.ps.s.g pl i = some o) (hs : sorc o.p.name = true)
-    (hfree : freeFor c.ps.s.g pl i = false) (hp : pl ≠ c.ps.active) : Gm.cast cost sorc mp c pl i = c := by
+    (hfree : freeFor c.ps.s.g pl i = false) (hp : seatAllowed c.ps.s.g c.ps.active pl = false) : Gm.cast cost sorc mp c pl i = c := by
   unfold Gm.cast
   split
   · rfl
-  · have : (pl == c.ps.active) = false := by simpa using hp
-    simp [hf, hfree, hs, CR.mayCast, this]
+  · simp [hf, hfree, hs, CR.mayCast, hp]
 
 /-- 505.6a: a spell without sorcery timing is not held to the main phase by this rule -/
 theorem instant_any_phase (mp own empty : Bool) : CR.mayCast false mp own empty = true := rfl

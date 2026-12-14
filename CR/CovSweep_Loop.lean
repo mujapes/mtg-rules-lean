@@ -69,7 +69,7 @@ theorem ignore_sa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.c
       fcstep R ctr cpy dest tgt legal X a s (.sa pl k) =
         { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                          { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }) ∧
-    (pl ≠ s.cc.c.ps.holder → fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s) := by
+    (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false → fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s) := by
   constructor
   · intro hp ho; subst hp; simp [fcstep, hd, ho, hse]
   · intro hp; simp [fcstep, hd, hp]

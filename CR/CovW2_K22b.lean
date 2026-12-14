@@ -51,7 +51,7 @@ theorem plot_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa :
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
-    (pl ≠ s.pos.active → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
+    (seatAllowed s.cc.c.ps.s.g s.pos.active pl = false → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (s.cc.c.ps.s.stack ≠ [] → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
   refine ⟨fun hh ha he hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp hmv,
     fun ha => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, ha]),
@@ -78,7 +78,7 @@ theorem suspend_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (o
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
-    (tySorc R oa.1 = true → CR.mayCast true (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (pl == s.pos.active) s.cc.c.ps.s.stack.isEmpty = false →
+    (tySorc R oa.1 = true → CR.mayCast true (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (seatAllowed s.cc.c.ps.s.g s.pos.active pl) s.cc.c.ps.s.stack.isEmpty = false →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
   refine ⟨fun hs hh hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, hT, hs, CR.mayCast]) hp hmv,
     fun hs hm => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp only [saTime, hk, hT, hs, ite_true]; exact hm)⟩

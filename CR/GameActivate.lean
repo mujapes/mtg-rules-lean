@@ -325,7 +325,7 @@ def handAct (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
     match (abil o)[k]? with
     | none => c
     | some a =>
-      if !zoneOK a o || !mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
+      if !zoneOK a o || !mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else
       match payS c pl a.mana with
       | none => c
       | some p' =>
@@ -424,7 +424,7 @@ def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : Lis
   match (abil o)[k]? with
   | none => c
   | some a =>
-    if !mayCast (a.sorc || a.loy.isSome) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else   -- 606.3: loyalty abilities at sorcery speed
+    if !mayCast (a.sorc || a.loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else   -- 606.3: loyalty abilities at sorcery speed
     if (a.tapC && !tapOK o) || (a.untapC && !untapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) || !loyOK o a.loy || a.discC || (a.once && exhDone c.ps.s.g src k) || (a.one && cs.length != 1) || !(a.xc.all fun x => x.ok c.ps.s.g pl src cs) || !sacOOK a c.ps.s.g pl src cs then c else
     match payS c pl (actCost c.ps.s.g src a) with   -- 702.193a (R31)
     | none => c
@@ -437,14 +437,14 @@ def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : Lis
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
-  if c.ps.holder ≠ pl then c else
+  if seatAllowed c.ps.s.g c.ps.holder pl = false then c else
   match findBf c.ps.s.g src with
   | none => handAct abil m c pl src k
   | some o => actBf abil m c pl src k cs o
 
 /-! ## Theorems (all states, all abilities) -/
 
-theorem act_priority (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : c.ps.holder ≠ pl) : activate abil m c pl src k cs = c := by
+theorem act_priority (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) : activate abil m c pl src k cs = c := by
   unfold activate actBf; rw [if_pos h]
 
 /-- 302.6: a summoning-sick creature without haste can't use a {T} ability -/
@@ -535,7 +535,7 @@ structure MAb where
 /-- 605.3a/b: activated while the player has priority (or is paying a cost: `paying`);
 it doesn't go on the stack and resolves immediately: the mana goes to the pool. -/
 def activateMana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Nat) : CS :=
-  if c.ps.holder ≠ pl && !paying then c else
+  if seatAllowed c.ps.s.g c.ps.holder pl = false && !paying then c else
   match findBf c.ps.s.g src with
   | none => c
   | some o =>

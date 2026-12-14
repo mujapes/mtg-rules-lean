@@ -23,7 +23,7 @@ theorem activate_keeps (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
     Keeps c.ps.s (activate abil m c pl src k cs).ps.s :=
 by
   unfold activate actBf
-  by_cases h1 : c.ps.holder ≠ pl
+  by_cases h1 : seatAllowed c.ps.s.g c.ps.holder pl = false
   · rw [if_pos h1]; exact Keeps.refl _
   rw [if_neg h1]
   cases findBf c.ps.s.g src with

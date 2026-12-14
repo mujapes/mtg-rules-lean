@@ -17,7 +17,7 @@ theorem gy_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : 
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 1 ∨ a.zk = 3) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     activate abil m c pl src k cs =
       { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
@@ -83,7 +83,7 @@ theorem exile_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 1) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p')
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p')
     (hc : c.ps.s.g.costZ src .exile = some .exile) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile] := by
@@ -97,7 +97,7 @@ theorem unearth_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 3) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g := by
   rw [gy_run abil m c pl src k cs o a p' hp hb hh hg ha (.inr hz) hd hf ht hm]
@@ -109,7 +109,7 @@ unchanged by the cost's card part) and the ability waits on the stack; from the 
 theorem hand_keep (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 2) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g := by
   have hzo : o.zone = .hand := by have := List.find?_some hh; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.2
@@ -134,10 +134,10 @@ theorem gy_exile_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc)) (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) := by
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) := by
   refine ⟨fun ht => exile_from_gy abil m c pl src k cs o (gyExileAb mc) p' hp hb hh hg ha rfl rfl rfl ht hm hc, fun ht => ?_⟩
   unfold activate actBf handAct findHG
   rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [hg]; simp only; rw [ha]; simp only
@@ -149,10 +149,10 @@ theorem scavenge (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc)) (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
   gy_exile_sorcery abil m c pl src k cs o mc p' hp hb hh hg ha hm hc
 
 /-- THEOREM (702.128a): embalm, the same activation ("[Cost], Exile this card from your graveyard: Create a
@@ -161,10 +161,10 @@ theorem embalm (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc)) (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
   gy_exile_sorcery abil m c pl src k cs o mc p' hp hb hh hg ha hm hc
 
 /-- THEOREM (702.129a): eternalize, the same activation -/
@@ -172,10 +172,10 @@ theorem eternalize (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc)) (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
   gy_exile_sorcery abil m c pl src k cs o mc p' hp hb hh hg ha hm hc
 
 /-- THEOREM (702.141a): encore, the same activation ("[Cost], Exile this card from your graveyard: For each
@@ -184,10 +184,10 @@ theorem encore (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc :
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (gyExileAb mc)) (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .exile = some .exile) :
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile]) ∧
-    (mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
+    (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) :=
   gy_exile_sorcery abil m c pl src k cs o mc p' hp hb hh hg ha hm hc
 
 /-- unearth "[Cost]: Return this card from your graveyard to the battlefield ... Activate only as a sorcery" -/
@@ -200,7 +200,7 @@ theorem unearth (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc 
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some (unearthAb mc)) (hm : payS c pl mc = some p')
-    (ht : mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) :
+    (ht : mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g :=
   unearth_from_gy abil m c pl src k cs o (unearthAb mc) p' hp hb hh hg ha rfl rfl rfl ht hm
@@ -214,7 +214,7 @@ in the hand and the ability waits on the stack; on the battlefield or in the gra
 theorem forecast_hand (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some (forecastAb mc)) (hm : payS c pl mc = some p')
-    (ht : mayCast false m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) :
+    (ht : mayCast false m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g :=
   hand_keep abil m c pl src k cs o (forecastAb mc) p' hp hb hh ha rfl rfl rfl ht hm

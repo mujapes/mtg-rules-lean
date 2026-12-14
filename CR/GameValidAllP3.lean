@@ -181,11 +181,7 @@ def landUses (g : Game) (pl : Nat) : Nat :=
   if shared g then g.landSeats.count pl else g.tlands
 
 def activeLandPriority (s : FC) : Bool :=
-  let g := s.cc.c.ps.s.g
-  let holder := s.cc.c.ps.holder
-  let active := s.pos.active
-  holder == active || (shared g && teamOf g holder == teamOf g active &&
-    (g.pls[holder]?).any (fun pl => !pl.lost))
+  seatAllowed s.cc.c.ps.s.g s.pos.active s.cc.c.ps.holder
 
 /-- 305.1/305.2 / 805.4c: each active teammate has their own land plays. -/
 def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=

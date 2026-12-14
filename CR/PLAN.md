@@ -699,3 +699,8 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   `LandPlayLoop.counts_seat` records the actor. The turn transition resets the
   allowances even if untap is skipped, and keeps them on added steps within the
   current turn.
+- 805.5a (Two-Headed Giant): a live teammate can cast spells, activate abilities
+  or take special actions when their team has priority. Sorcery timing checks
+  the acting player's team, while costs and control still belong to the actor.
+  The card-only cast input identifies the teammate from its cast permission or
+  the card's holder. A free cast during resolution still uses its designated caster.

@@ -107,8 +107,8 @@ theorem loy_short (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a
 phase with an empty stack the activation does nothing -/
 theorem loy_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (ha : (abil o)[k]? = some a) (hl : a.loy.isSome = true)
-    (ht : (m && (pl == c.ps.active) && c.ps.s.stack.isEmpty) = false) : activate abil m c pl src k cs = c := by
-  have hb : mayCast (a.sorc || a.loy.isSome) m (pl == c.ps.active) c.ps.s.stack.isEmpty = false := by
+    (ht : (m && (seatAllowed c.ps.s.g c.ps.active pl) && c.ps.s.stack.isEmpty) = false) : activate abil m c pl src k cs = c := by
+  have hb : mayCast (a.sorc || a.loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false := by
     simp only [mayCast, hl, Bool.or_true, Bool.not_true, Bool.false_or]; exact ht
   unfold activate
   split

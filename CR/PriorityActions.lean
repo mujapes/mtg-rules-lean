@@ -15,14 +15,14 @@ open CR CR.Gm CR.GameValid
 
 /-- THEOREM (117.1): a player without priority who has no permission from a resolving effect casts nothing:
 the loop's cast input changes nothing (no cost part is paid either) -/
-theorem cast_input_needs_priority (R : Rules) (c : CS) (pl i : Nat) (h : c.ps.holder ≠ pl)
+theorem cast_input_needs_priority (R : Rules) (c : CS) (pl i : Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false)
     (hf : freeFor c.ps.s.g pl i = false) : (Move.cast pl i).apply R c = c := by
   rw [Move.apply_cast]; split
   · rfl
   · rw [cast_needs_priority _ _ _ c pl i h hf]; simp [xsCast]
 
 /-- THEOREM (117.1): a player without priority activates nothing: the loop's activation input changes nothing -/
-theorem act_input_needs_priority (R : Rules) (c : CS) (pl src k : Nat) (cs : List Nat) (h : c.ps.holder ≠ pl) :
+theorem act_input_needs_priority (R : Rules) (c : CS) (pl src k : Nat) (cs : List Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) :
     (Move.act pl src k cs).apply R c = c :=
   act_priority _ _ c pl src k cs h
 

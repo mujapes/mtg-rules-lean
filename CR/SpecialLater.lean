@@ -41,7 +41,7 @@ theorem endAct_objs (key : Nat) (offered) (pl : Nat) (g : Game) : ((endAct key o
 /-- the loop's result of the generic special action -/
 def saRes (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt)
     (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (pl k : Nat) : FC :=
-  if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
+  if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
     { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
                      { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
   else s
@@ -52,9 +52,9 @@ theorem sa_step (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.
 
 /-- THEOREM (116.2c): a player without priority can't take the action -/
 theorem sa_needs_priority (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hp : pl ≠ s.cc.c.ps.holder) : fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
+    (hp : seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false) : fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold saRes
-  have : (pl == s.cc.c.ps.holder) = false := by simpa using hp
+  have : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl) = false := by simpa using hp
   simp [this]
 
 /-- THEOREM: an action not offered now is refused -/

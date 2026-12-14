@@ -25,7 +25,7 @@ theorem total_add (a b : Mana) : (a.add b).total = a.total + b.total := by
 
 /-- the successful branch of activateMana, spelled out -/
 theorem activateMana_ok (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
-    (hp : (c.ps.holder ≠ pl && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (activateMana mab paying c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) ∧
     (activateMana mab paying c pl src k).snow =
@@ -37,7 +37,7 @@ theorem getD_set_self (l : List Mana) (pl : Nat) (m : Mana) (h : pl < l.length) 
 
 /-- 107.4h: mana from a snow source is snow mana: the pool's snow part grows by exactly what was made -/
 theorem snow_source_adds (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
-    (hp : (c.ps.holder ≠ pl && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (hl : pl < c.pools.length)
     (hs : o.p.sup.testBit SB.Sup.snow = true) :
     snowIn (activateMana mab paying c pl src k) pl = snowIn c pl + a.out.total := by
@@ -50,7 +50,7 @@ theorem snow_source_adds (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MA
 
 /-- 107.4h/205.4g: mana from a nonsnow source adds no snow mana -/
 theorem nonsnow_source_same (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
-    (hp : (c.ps.holder ≠ pl && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (hl : pl < c.pools.length)
     (hs : o.p.sup.testBit SB.Sup.snow = false) :
     snowIn (activateMana mab paying c pl src k) pl = snowIn c pl := by

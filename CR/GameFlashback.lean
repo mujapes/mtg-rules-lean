@@ -25,14 +25,14 @@ structure FS' where
   fb : List Nat := []        -- stack object ids cast with flashback
 
 def castFb (fbCost : Nat → Option Cost) (sorc : Nat → Bool) (m : Bool) (x : FS') (pl i : Nat) : FS' :=
-  if x.c.ps.holder ≠ pl then x else
+  if seatAllowed x.c.ps.s.g x.c.ps.holder pl = false then x else
   match findGy x.c.ps.s.g pl i with
   | none => x
   | some o =>
     match fbCost o.p.name with
     | none => x                                        -- no flashback: can't cast from graveyard
     | some k =>
-      if !mayCast (sorc o.p.name) m (pl == x.c.ps.active) x.c.ps.s.stack.isEmpty then x else
+      if !mayCast (sorc o.p.name) m (seatAllowed x.c.ps.s.g x.c.ps.active pl) x.c.ps.s.stack.isEmpty then x else
       match payS x.c pl k with
       | none => x
       | some p' =>
@@ -53,7 +53,7 @@ theorem fb_needs_keyword (fbCost sorc m) (x : FS') (pl i : Nat) (o : GO) (hf : f
   · rfl
   · rw [hf]; simp only [hn]
 
-theorem fb_needs_priority (fbCost sorc m) (x : FS') (pl i : Nat) (h : x.c.ps.holder ≠ pl) :
+theorem fb_needs_priority (fbCost sorc m) (x : FS') (pl i : Nat) (h : seatAllowed x.c.ps.s.g x.c.ps.holder pl = false) :
     castFb fbCost sorc m x pl i = x := by unfold castFb; rw [if_pos h]
 
 /-- 702.34a: wherever it would go from the stack (graveyard on resolve, countered, ...), it is exiled -/

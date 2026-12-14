@@ -15,7 +15,7 @@ priority: paying its cost (card data: {2}) the hand card is exiled face down, an
 look at it; on another player's turn nothing happens -/
 theorem foretell (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 3) :
-    (pl ≠ s.pos.active → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
+    (seatAllowed s.cc.c.ps.s.g s.pos.active pl = false → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (pl = s.cc.c.ps.holder → pl = s.pos.active → (payS s.cc.c pl oa.2.1).isSome = true →
       ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =

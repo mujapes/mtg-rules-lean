@@ -15,7 +15,7 @@ g.fresh) on top of the stack, logs the move from the card's zone to the stack, a
 paid exactly the total cost -/
 theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findCast c.ps.s.g pl i = some o)
-    (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hp : payS c pl (cost o.p.name) = some p') :
     (Gm.cast cost sorc m c pl i).ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ (Gm.cast cost sorc m c pl i).ps.s.g.evs ∧
@@ -35,7 +35,7 @@ activation that changes anything was made by the priority holder who controls th
 battlefield, or holds the card in their hand or graveyard, and it added exactly one stack entry -/
 theorem activate_is (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (h : activate abil m c pl src k cs ≠ c) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
-    c.ps.holder = pl ∧ ((∃ o, findBf c.ps.s.g src = some o ∧ o.p.ctrl = pl) ∨
+    seatAllowed c.ps.s.g c.ps.holder pl = true ∧ ((∃ o, findBf c.ps.s.g src = some o ∧ o.p.ctrl = pl) ∨
       (findBf c.ps.s.g src = none ∧ ∃ o, findHG c.ps.s.g pl src = some o)) := by
   rcases act_one abil m c pl src k cs with e | e
   · exact absurd e h

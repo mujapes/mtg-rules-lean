@@ -18,6 +18,26 @@ structure PS where
   passes   : Nat
   stepDone : Bool := false
 
+/-- 805.4 / 805.5a: a seat may exercise a teammate's turn or priority
+permission under shared turns. Each player still pays and acts for themself. -/
+def seatAllowed (g : Game) (representative player : Nat) : Bool :=
+  representative == player ||
+    (shared g && teamOf g representative == teamOf g player &&
+      (g.pls[player]?).any (fun pl => !pl.lost))
+
+@[simp] theorem seatAllowed_self (g : Game) (pl : Nat) : seatAllowed g pl pl = true := by
+  simp [seatAllowed]
+
+theorem seatAllowed_teammate (g : Game) (representative player : Nat)
+    (hs : shared g = true) (ht : teamOf g representative = teamOf g player)
+    (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
+    seatAllowed g representative player = true := by
+  simp [seatAllowed, hs, ht, hl]
+
+theorem seatAllowed_ordinary (g : Game) (representative player : Nat) (h : shared g = false) :
+    seatAllowed g representative player = (representative == player) := by
+  simp [seatAllowed, h]
+
 /-- Live seats in cyclic turn order, searched by their offsets from the current seat. -/
 def nextSeatOffset (n : Nat) (g : Game) (cur : Nat) (eligible : Nat → Bool) : Option Nat :=
   (List.range n).find? fun k =>

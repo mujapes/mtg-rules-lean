@@ -14,14 +14,14 @@ open CR.Cmd (findIn toStackFrom)
 
 
 def castFrom (perm : Zone → Nat → Option Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (z : Zone) (pl i : Nat) : CS :=
-  if c.ps.holder ≠ pl then c else
+  if seatAllowed c.ps.s.g c.ps.holder pl = false then c else
   match findIn c.ps.s.g z pl i with
   | none => c
   | some o =>
     match perm z o.p.name with
     | none => c
     | some k =>
-      if !mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
+      if !mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else
       match payS c pl k with
       | none => c
       | some p' =>
@@ -38,7 +38,7 @@ theorem castFrom_forbidden (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (o : G
   · rfl
   · rw [hf]; simp only [hp]
 
-theorem castFrom_priority (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (h : c.ps.holder ≠ pl) :
+theorem castFrom_priority (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) :
     castFrom perm sorc m c z pl i = c := by unfold castFrom; rw [if_pos h]
 
 theorem castFrom_unpaid (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) (o : GO) (k : Cost)
@@ -96,8 +96,8 @@ theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 :
       split
       · rename_i hm; rw [if_pos (by simp [hm])]
       · rename_i hm
-        have hm' : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true := by
-          cases h : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty
+        have hm' : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true := by
+          cases h : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty
           · exact absurd h hm
           · rfl
         rw [if_neg (by simp [hm'])]

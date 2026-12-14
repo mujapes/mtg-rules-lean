@@ -108,11 +108,11 @@ def findCmd (g : Game) (pl i : Nat) : Option GO :=
   g.objs.find? fun o => o.p.id == i && o.zone == .command && holderOf o == pl
 
 def castCmd (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (x : CC) (pl i : Nat) : CC :=
-  if x.c.ps.holder ≠ pl then x else
+  if seatAllowed x.c.ps.s.g x.c.ps.holder pl = false then x else
   match findCmd x.c.ps.s.g pl i with
   | none => x
   | some o =>
-    if !mayCast (sorc o.p.name) mainPhase (pl == x.c.ps.active) x.c.ps.s.stack.isEmpty then x else
+    if !mayCast (sorc o.p.name) mainPhase (seatAllowed x.c.ps.s.g x.c.ps.active pl) x.c.ps.s.stack.isEmpty then x else
     match payS x.c pl (cmdCost (cost o.p.name) (x.casts o.p.name) 0 0) with
     | none => x
     | some p' =>
@@ -123,7 +123,7 @@ def castCmd (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (x : 
         casts := fun n => if n = o.p.name then x.casts n + 1 else x.casts n }
 
 /-- 117.1a: needs priority -/
-theorem castCmd_priority (cost sorc m) (x : CC) (pl i : Nat) (h : x.c.ps.holder ≠ pl) :
+theorem castCmd_priority (cost sorc m) (x : CC) (pl i : Nat) (h : seatAllowed x.c.ps.s.g x.c.ps.holder pl = false) :
     castCmd cost sorc m x pl i = x := by unfold castCmd; rw [if_pos h]
 
 /-- 727: can't pay the taxed cost -> nothing happens, tax count unchanged -/

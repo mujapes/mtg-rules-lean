@@ -25,7 +25,7 @@ spell without a flash permission ever satisfies the 307.5a check.
 
 /-- 307.5: player pl could cast a sorcery in loop state s now -/
 def sorceryTime (s : FC) (pl : Nat) : Bool :=
-  s.cc.c.ps.holder == pl && CastGate.isMainStep s && pl == s.cc.c.ps.active && s.cc.c.ps.s.stack.isEmpty
+  seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && CastGate.isMainStep s && seatAllowed s.cc.c.ps.s.g s.cc.c.ps.active pl && s.cc.c.ps.s.stack.isEmpty
 
 /-- 307.5a: "cast any time a sorcery couldn't have been cast" -/
 def castAtNonSorceryTime (s : FC) (pl : Nat) : Bool := !sorceryTime s pl
@@ -34,10 +34,10 @@ def castAtNonSorceryTime (s : FC) (pl : Nat) : Bool := !sorceryTime s pl
 a main phase, or not the caster's turn, or the stack was non-empty -/
 theorem nonSorcery_iff (s : FC) (pl : Nat) :
     castAtNonSorceryTime s pl = true ↔
-      (s.cc.c.ps.holder ≠ pl ∨ CastGate.isMainStep s = false ∨ pl ≠ s.cc.c.ps.active ∨ s.cc.c.ps.s.stack ≠ []) := by
+      (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl = false ∨ CastGate.isMainStep s = false ∨ seatAllowed s.cc.c.ps.s.g s.cc.c.ps.active pl = false ∨ s.cc.c.ps.s.stack ≠ []) := by
   unfold castAtNonSorceryTime sorceryTime
-  cases h1 : (s.cc.c.ps.holder == pl) <;> cases h2 : CastGate.isMainStep s <;>
-    cases h3 : (pl == s.cc.c.ps.active) <;> cases h4 : s.cc.c.ps.s.stack.isEmpty <;>
+  cases h1 : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl) <;> cases h2 : CastGate.isMainStep s <;>
+    cases h3 : (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.active pl) <;> cases h4 : s.cc.c.ps.s.stack.isEmpty <;>
     simp_all [List.isEmpty_iff]
 
 /-- THEOREM (307.5a + 307.1, in the casting loop): a sorcery-speed spell with no flash
@@ -46,7 +46,7 @@ check is false for it -/
 theorem sorcery_cast_not_nonSorcery (R : Rules) (P : CastGate.CPerm) (s : FC) (n : Nat)
     (hs : R.sorc n = true) (hf : P.flash s s.cc.c.ps.holder n = false)
     (h : mayCast ((CastGate.rulesAt R P s).sorc n) (CastGate.rulesAt R P s).main
-      (s.cc.c.ps.holder == s.cc.c.ps.active) s.cc.c.ps.s.stack.isEmpty = true) :
+      (seatAllowed s.cc.c.ps.s.g s.cc.c.ps.active s.cc.c.ps.holder) s.cc.c.ps.s.stack.isEmpty = true) :
     castAtNonSorceryTime s s.cc.c.ps.holder = false := by
   obtain ⟨hm, ho, he⟩ := CastGate.sorcery_timing R P s n _ _ hs hf h
   have hm' : CastGate.isMainStep s = true := by

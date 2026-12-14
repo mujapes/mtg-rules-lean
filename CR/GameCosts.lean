@@ -116,7 +116,7 @@ then mana AND the chosen actions are paid; any failure reverts the whole cast (7
 (e.g. retrace: one discard of a land card). -/
 def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List CAct → Bool) (sorc : Nat → Bool) (m : Bool)
     (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) : CS :=
-  if c.ps.holder ≠ pl then c else
+  if seatAllowed c.ps.s.g c.ps.holder pl = false then c else
   match findIn c.ps.s.g z pl i with
   | none => c
   | some o =>
@@ -124,7 +124,7 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
     match perm z o.p.name with
     | none => c
     | some k =>
-      if !mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty then c else
+      if !mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else
       match payS c pl k with
       | none => c
       | some p' =>
@@ -138,10 +138,10 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
 /-- 727: if the action costs can't all be paid, nothing at all happens (mana not spent either) -/
 theorem castFromA_unpaid (perm req sorc m) (c : CS) (z : Zone) (pl i : Nat) (acts : List CAct) (o : GO) (k : Cost) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findIn c.ps.s.g z pl i = some o) (hr : req z o.p.name acts = true)
-    (hp : perm z o.p.name = some k) (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (hp : perm z o.p.name = some k) (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hm : payS c pl k = some p') (ha : payAll (toStackFrom c.ps.s.g o) pl acts = none) :
     castFromA perm req sorc m c z pl i acts = c := by
-  simp only [castFromA, hh, ne_eq, not_true_eq_false, if_false, hf, hr, hp, ht, Bool.not_true, Bool.false_eq_true]
+  simp only [castFromA, hh, seatAllowed_self, Bool.true_eq_false, ite_false, hf, hr, hp, ht, Bool.not_true, Bool.false_eq_true]
   rw [hm]; simp only [ha]
 
 /-- no action costs: exactly the general cast (castFrom) -/

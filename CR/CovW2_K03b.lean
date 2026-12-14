@@ -107,7 +107,7 @@ theorem colorless_overflow (k : Cost) (n : Nat) (h : k.colored.c ≤ n) :
 controller has priority in their main phase with an empty stack -/
 theorem sorcery_ability (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (ab : Ab)
     (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some ab) (hs : ab.sorc = true)
-    (hm : CR.mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (hm : CR.mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     actBf abil m c pl src k cs o = c := by
   unfold actBf; simp [hc, ha, hs, hm]
 

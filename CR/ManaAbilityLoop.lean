@@ -19,7 +19,7 @@ namespace CR.ManaAbilityLoop
 open CR CR.Gm
 
 /-- 605.3a: no priority and no payment asked for: nothing -/
-theorem mana_needs_window (mab) (c : CS) (pl src k : Nat) (h : c.ps.holder ≠ pl) :
+theorem mana_needs_window (mab) (c : CS) (pl src k : Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) :
     activateMana mab false c pl src k = c := by
   unfold activateMana; simp [h]
 

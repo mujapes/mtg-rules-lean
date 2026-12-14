@@ -7,7 +7,7 @@ open CR CR.Gm
 
 theorem act_gate (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
-    (hg : mayCast (a.sorc || a.loy.isSome) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true →
+    (hg : mayCast (a.sorc || a.loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true →
       ((a.tapC && !tapOK o) || (a.untapC && !untapOK o)) = true) :
     activate abil m c pl src k cs = c := by
   unfold activate actBf; split
@@ -31,7 +31,7 @@ theorem sick_no_tap (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) 
 controller's main phase with an empty stack -/
 theorem sorcery_only (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
-    (hs : a.sorc = true) (ht : (m && (pl == c.ps.active) && c.ps.s.stack.isEmpty) = false) :
+    (hs : a.sorc = true) (ht : (m && (seatAllowed c.ps.s.g c.ps.active pl) && c.ps.s.stack.isEmpty) = false) :
     activate abil m c pl src k cs = c :=
   act_gate abil m c pl src k cs o a hf hc ha (fun h => by simp [mayCast, hs] at h; simp_all)
 
@@ -39,7 +39,7 @@ theorem sorcery_only (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO)
 controller's main phase with an empty stack -/
 theorem loyalty_timing (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)
     (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl) (ha : (abil o)[k]? = some a)
-    (hl : a.loy.isSome = true) (ht : (m && (pl == c.ps.active) && c.ps.s.stack.isEmpty) = false) :
+    (hl : a.loy.isSome = true) (ht : (m && (seatAllowed c.ps.s.g c.ps.active pl) && c.ps.s.stack.isEmpty) = false) :
     activate abil m c pl src k cs = c :=
   act_gate abil m c pl src k cs o a hf hc ha (fun h => by simp [mayCast, hl] at h; simp_all)
 end CR.CovW0_K03

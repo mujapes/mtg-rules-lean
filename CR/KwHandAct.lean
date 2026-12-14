@@ -32,7 +32,7 @@ abbrev handShape (a : Ab) : Bool := handOK a
 theorem hand_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some a) (hs : handOK a = true) (hz : a.zk = 0)
-    (ht : mayCast a.sorc m (pl == c.ps.active) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     activate abil m c pl src k cs =
       { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
@@ -126,7 +126,7 @@ theorem rein_ok (m : Cost) : handShape (reinAb m) = true := rfl
 /-- THEOREM (702.53a, 307.1): transmute only when a sorcery could be cast -/
 theorem tm_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
-    (ha : (abil o)[k]? = some (tmAb mc)) (ht : mayCast true m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) :
+    (ha : (abil o)[k]? = some (tmAb mc)) (ht : mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) :
     activate abil m c pl src k cs = c := by
   unfold activate actBf handAct findHG
   rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [ha]; simp only
@@ -135,7 +135,7 @@ theorem tm_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (
 /-- THEOREM (702.29a, 701.9a): a cycled card leaves the hand for the graveyard and the ability waits on the stack -/
 theorem cycle_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc : Cost) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
-    (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
+    (ha : (abil o)[k]? = some (cycAb mc)) (ht : mayCast false m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
     (hm : payS c pl mc = some p') (hc : c.ps.s.g.costZ src .graveyard = some .graveyard) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .hand .graveyard] := by

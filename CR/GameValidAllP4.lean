@@ -53,7 +53,12 @@ def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
 def castPl (g : Game) (holder i : Nat) : Nat :=
   match g.fcast.find? (fun f => f.2.1 == i) with
   | some f => f.1
-  | none => holder
+  | none =>
+    if !shared g || (findCast g holder i).isSome then holder
+    else
+      let permitted := (mates g holder).find? (fun pl => seatAllowed g holder pl && (findCast g pl i).isSome)
+      let owner := (objById g i).map holderOf
+      (permitted.orElse (fun _ => owner.filter (seatAllowed g holder))).getD holder
 
 def zeroCost : Cost := { colored := {}, generic := 0 }
 
@@ -553,11 +558,11 @@ def sorcW (R : Rules) (o : GO) (alt : Option Nat) (adds : List Nat) (base : Nat 
 (besides holding priority): by its timing kind Rules.exSAk -/
 def saTime (R : Rules) (s : FC) (pl : Nat) (oa : GO × (Cost × Cost × Bool)) (k : Nat) : Bool :=
   match R.exSAk oa.1.p.name k with
-  | 1 => pl == s.pos.active && s.cc.c.ps.s.stack.isEmpty                       -- 116.2k plot: own turn, empty stack
+  | 1 => seatAllowed s.cc.c.ps.s.g s.pos.active pl && s.cc.c.ps.s.stack.isEmpty                       -- 116.2k plot: own turn, empty stack
   | 2 => mayCast (if R.tyTime then tySorc R oa.1 else R.sorc oa.1.p.name)       -- 116.2f suspend: whenever pl could begin to cast it
-          (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (pl == s.pos.active) s.cc.c.ps.s.stack.isEmpty
-  | 3 => pl == s.pos.active                                                    -- 116.2h foretell: during pl's turn
-  | _ => pl == s.pos.active && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty))
+          (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (seatAllowed s.cc.c.ps.s.g s.pos.active pl) s.cc.c.ps.s.stack.isEmpty
+  | 3 => seatAllowed s.cc.c.ps.s.g s.pos.active pl                                                    -- 116.2h foretell: during pl's turn
+  | _ => seatAllowed s.cc.c.ps.s.g s.pos.active pl && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty))
 
 /-- W2c (702.62a, 702.143a): what the special action leaves besides the exiled card (R31 saG): kind 2
 (suspend) gives no later cast permission (it is cast by its own trigger); kind 3 (foretell) exiles the
@@ -728,7 +733,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       casts := if f.pos.step = .untap then 0 else s.casts,
       acts := if f.pos.step = .untap then [] else s.acts,
       dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
-      turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the untap TBA)
+      turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the turn transition)
   else match i with
     | .m mv tg =>
       if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv then s else                                                -- 602.5b
@@ -780,21 +785,21 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
         else s
     | .protect who b pl => cm (.protect who b pl)                                           -- 310.9a
     | .up pl i =>                                                                     -- 116.2b, 708.8
-      if pl == s.cc.c.ps.holder && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
+      if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                          { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid R s.cc.c pl i) } }
       else s
     | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
       match saFind R s.cc.c.ps.s.g pl i k with
       | some oa =>
-        if pl == s.cc.c.ps.holder && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&   -- W2: timing kind (Rules.exSAk); R8: the move through the one step
+        if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&   -- W2: timing kind (Rules.exSAk); R8: the move through the one step
             (payS s.cc.c pl oa.2.1).isSome then
           { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                            { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }
         else s
       | none => s
     | .sa pl k =>                                                                     -- 116.2 generic special action (item 0)
-      if pl == s.cc.c.ps.holder && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
+      if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && (R.sa k).ok s.pos s.cc.c.ps.s.g pl && (!(R.sa k).se || s.cc.c.ps.s.stack.isEmpty) then
         { s with cc := fcRound R ctr cpy dest tgt legal X ap s.cc   -- W4: what the action's events trigger is collected (603.2), then 117.5
                          { s.cc with c := setGame ((R.sa k).run pl s.cc.c.ps.s.g) s.cc.c } }
       else s

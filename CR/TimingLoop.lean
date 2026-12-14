@@ -47,17 +47,17 @@ theorem act_keeps_priority (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
                 · exact Or.inr ⟨rfl, rfl, rfl⟩
 
 /-- 117.1a: without priority (and with no permission to cast without it) casting does nothing -/
-theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (hh : c.ps.holder ≠ pl)
+theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (hh : seatAllowed c.ps.s.g c.ps.holder pl = false)
     (hf : freeFor c.ps.s.g pl i = false) : Gm.cast cost sorc m c pl i = c := by
   unfold Gm.cast; rw [if_pos ⟨hh, hf⟩]
 
 /-- 117.1a: a sorcery-speed card outside its timing (and not free to cast) is refused -/
 theorem cast_sorcery_timing (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (ho : findCast c.ps.s.g pl i = some o)
     (hf : freeFor c.ps.s.g pl i = false)
-    (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = false) : Gm.cast cost sorc m c pl i = c := by
-  unfold Gm.cast; by_cases hh : c.ps.holder = pl
-  · rw [if_neg (by simp [hh])]; rw [ho]; simp only; rw [if_pos ⟨hf, ht⟩]
-  · rw [if_pos ⟨hh, hf⟩]
+    (ht : mayCast (sorc o.p.name) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false) : Gm.cast cost sorc m c pl i = c := by
+  unfold Gm.cast; split
+  · rfl
+  · rw [ho]; simp only; rw [if_pos ⟨hf, ht⟩]
 
 /-- 117.3c + 117.7 for casting: nothing happened, or the same player keeps priority, passes restart, and
 the spell is on top of the old stack -/
