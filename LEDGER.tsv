@@ -1440,7 +1440,7 @@ rule	class	status	theorem	needs	note
 701.17a	behaviour	proved	KwR109c.mill_top		R109: EffI.first library->graveyard moves pl top card (new object, zone event); millE_succ n cards
 701.17b	behaviour	proved	GameCards.mill_no_loss		
 701.17c	behaviour	proved	KwR109c.milled_found		R109: bind gives the rest the milled card new id, found in the graveyard
-701.17d	behaviour	open		BA/701.17-Mill	W0b -> W1: missing hook: mill reports no 'the milled card' reference when a replacement mills several (needs bind over EffI.first results) | W1 open: "the milled card" after a replaced mill: no reference when several are milled (W6)
+701.17d	behaviour	partial	KwR109c.millWithResult_reads_moves	BA/701.17-Mill	The resolving action collects visible successors, sums their values, grants a cast permission for each, or accepts a choice among them. The adjusted mill count is supplied by card data. A general replacement event for changing that count remains open.
 701.18	heading	open			cited only in module header CovR92
 701.18a	behaviour	proved	CovR92.may_play_iff		
 701.18b	behaviour	proved	CovR92.play_card		

@@ -1,4 +1,6 @@
 import CR.GameValidP3
+import CR.ReplGame
+import CR.Dig
 set_option linter.deprecated false
 set_option linter.unusedSimpArgs false
 /-!
@@ -76,4 +78,56 @@ theorem milled_found (g : Game) (pl : Nat) (o : GO) (pre post : List GO) (hs : g
   refine ⟨rfl, ?_⟩
   rw [mill_top g pl o pre post hs hpre ho]
   exact ⟨_, List.mem_append_right _ (List.mem_cons_self ..), by simp [SB.Perm.reborn], rfl, rfl⟩
+/-! ## References to the cards actually milled -/
+
+def millSelection (g : Game) (player count : Nat) : List Nat :=
+  ((g.objs.filter (isZ .library player)).take count).map (·.p.id)
+
+private def moveMilled (player : Nat) (ids : List Nat) : EffI :=
+  ids.foldr (fun id next =>
+    .seq (.first (fun o => isZ .library player o && o.p.id == id) .graveyard) next) (.prims 0 [])
+
+private def visibleMilled (sources : List Nat) (cursor : Nat) (g : Game) : List Nat :=
+  ((g.evs.drop cursor).filterMap fun
+    | .zone old new .library destination =>
+      if sources.contains old && publicZ destination && !downNow g new &&
+        (objById g new).any (fun o => o.zone == destination) then some new else none
+    | _ => none).eraseDups
+
+/-- The caller supplies the count after any count-changing mill replacement.
+Freeze the affected top cards before attempting any of the individual moves.
+The continuation receives every still-visible successor from those moves. -/
+def millWithResult (player : Nat) (count : Game → Nat) (use : List Nat → EffI) : EffI :=
+  ReplGame.lookL (fun g => millSelection g player (count g)) fun sources =>
+    .look (·.evs.length) fun cursor =>
+      .seq (moveMilled player sources) (ReplGame.lookL (visibleMilled sources cursor) use)
+
+def milledValue (g : Game) (ids : List Nat) (value : GO → Nat) : Nat :=
+  (ids.filterMap fun id => (objById g id).map value).sum
+
+def forMilled (ids : List Nat) (action : Nat → EffI) : EffI :=
+  ids.foldr (fun id next => .seq (action id) next) (.prims 0 [])
+
+def allowMilledCast (player : Nat) (ids : List Nat) : EffI :=
+  forMilled ids (fun id => Dig.grantTo player id none)
+
+def chooseMilled (player key : Nat) (ids : List Nat) (action : Nat → EffI) : EffI :=
+  match ids with
+  | [] => .prims 0 []
+  | first :: _ =>
+    .look (fun g =>
+      let preferred := g.picks (player, key)
+      if ids.contains preferred then preferred else first) action
+
+theorem millWithResult_reads_moves (player : Nat) (count : Game → Nat) (use : List Nat → EffI)
+    (g : Game) :
+    let sources := millSelection g player (count g)
+    let moved := (moveMilled player sources).run g
+    (millWithResult player count use).run g =
+      (use (visibleMilled sources g.evs.length moved)).run moved := by
+  unfold millWithResult
+  rw [ReplGame.lookL_run]
+  simp only [EffI.run]
+  rw [ReplGame.lookL_run]
+
 end CR.KwR109c
