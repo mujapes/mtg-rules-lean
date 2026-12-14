@@ -130,6 +130,7 @@ structure PAb where
   grp : Nat := 0
   stamp : Bool := false
   fromLock : Bool := false
+  requiresSolved : Bool := false
 
 /-- ONE P/T row type -/
 structure PRow where
@@ -220,10 +221,14 @@ def names (g : Game) : List Nat :=
 def tsOf (g : Game) (j : Nat) : Nat := ((g.objs.find? (·.p.id == j)).map (·.p.ts)).getD 0
 
 /-- instance (nm, k) = ability a of object j as a pass row; 613.6 lock key (j, nm, a.grp) -/
+private def solvedSource (g : Game) (id : Nat) : Bool :=
+  (g.objs.any (fun o => o.p.id == id && onBf o && o.p.des.contains .solved)) && !(g.out.any (·.1 == id))
+
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
-            else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf),
+            else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
+                 (!a.requiresSolved || solvedSource g j),
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
    fun m pt => a.op.ap ids m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
@@ -472,6 +477,16 @@ timestamp: P/T abilities exist exactly as the pass's layer-6 result says -/
 theorem abRow_lost (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
     (h : hasI ptab (m j).1 nm k = false) : (abRow ptab ids g j nm k a).g m = m := by
   funext i; simp [PRow.g, abRow, h, hfl]
+
+/-- 702.169b: a static P/T effect configured as Solved stays inactive
+until its source has the designation. -/
+theorem solvedAbRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat)
+    (a : PAb) (m : M PV) (hfl : a.fromLock = false)
+    (restricted : a.requiresSolved = true) (unsolved : solvedSource g j = false) :
+    (abRow ptab ids g j nm k a).g m = m := by
+  funext i
+  simp only [PRow.g, abRow, hfl, Bool.false_eq_true, ite_false, restricted, Bool.not_true,
+    Bool.false_or, unsolved, Bool.and_false, Bool.false_and]
 
 /-- THEOREM (611.3c on the pass): a static P/T ability's affected set is read on the CURRENT values (layers 1-6
 of this pass and the earlier 7x rows): an object is affected exactly when the selector holds of (source value,
