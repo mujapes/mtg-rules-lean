@@ -430,6 +430,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · rename_i hz0
         intro o ho hoz
+        simp only [StickerClock.renewMoved] at ho
         unfold moveBf at ho; split at ho
         · exact ⟨o, ho, rfl, hoz⟩
         · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho

@@ -34,13 +34,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       simp only [EffI.run]; split
       · exact h
       · rename_i hz
-        intro o ho
-        unfold moveBf at ho; split at ho
-        · exact h o ho
-        · simp only [List.mem_append, List.mem_filter, List.mem_singleton] at ho
-          rcases ho with ⟨ho, _⟩ | rfl
-          · exact h o ho
-          · exact ⟨fun e => absurd (.inl e) hz, fun e => hz (.inr e)⟩
+        exact moveBf_valid5 g t z hz h
   | .emblem pl, g, h => by
       intro o ho
       simp only [EffI.run, emblemG, List.mem_append, List.mem_singleton] at ho

@@ -55,7 +55,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .prims src ps, g, _, x, hx => by rw [show ((EffI.prims src ps).run g).fcast = g.fcast from runPrims_fc src ps g] at hx; exact .inl hx
   | .primsK src ps, g, _, x, hx => by rw [(primsK_dk src ps g).fcast] at hx; exact .inl hx
   | .leave t z, g, _, x, hx => by
-      refine .inl ?_; revert hx; simp only [EffI.run]; split; exact id; rw [moveBf_fc]; exact id
+      refine .inl ?_; revert hx; simp only [EffI.run, StickerClock.renewMoved]; split; exact id; rw [moveBf_fc]; exact id
   | .token p, g, _, x, hx => .inl hx
   | .tokenOf pk, g, _, x, hx => by refine .inl ?_; revert hx; simp only [EffI.run]; split <;> exact id
   | .emblem _, g, _, x, hx => .inl hx

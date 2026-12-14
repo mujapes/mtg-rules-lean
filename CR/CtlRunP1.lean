@@ -38,7 +38,7 @@ theorem bringOut_ctl (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bring
 theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.run g).ctleffs
   | .prims src ps, g, x, h => by show x ∈ (runPrims src g ps).ctleffs; rw [runPrims_ctl]; exact h
   | .primsK src ps, g, x, h => by rw [(primsK_dk src ps g).ctleffs]; exact h
-  | .leave t z, g, x, h => by simp only [EffI.run]; split; exact h; rw [moveBf_ctl]; exact h
+  | .leave t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [moveBf_ctl]; exact h
   | .token p, g, x, h => h
   | .tokenOf pk, g, x, h => by revert h; simp only [EffI.run]; split <;> exact id
   | .emblem _, g, x, h => h

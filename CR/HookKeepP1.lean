@@ -51,6 +51,12 @@ private theorem attachStamped_hk (g : Game) (a : Nat) (f : GO → GO) :
   refine ⟨rfl, rfl, ?_⟩
   simp [attachStamped, StickerClock.renew, KwSneak.sneakTgtTag, StickerTrace.tag]
 
+private theorem renewMoved_hk (before moved : Game) :
+    HK moved (StickerClock.renewMoved before moved) := by
+  refine ⟨rfl, rfl, ?_⟩
+  rw [StickerClock.renewMoved_ext_other _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+  exact List.prefix_refl _
+
 theorem attachG_hk (g : Game) (a t : Nat) : HK g (attachG g a t) := by
   rcases attachG_cases g a t with e | e <;> rw [e]
   · exact HK.refl _
@@ -138,7 +144,10 @@ theorem primsK_hk (sp : SB.Perm) (src : Nat) : ∀ (ps : List Prim) (g : Game), 
 theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .prims src ps, g, _ => (runPrims_xe src ps g).hk
   | .primsK src ps, g, _ => primsK_hk (srcOf g src) src ps g
-  | .leave t z, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact (moveBf_xe _ _ _).hk
+  | .leave t z, g, _ => by
+      simp only [EffI.run]; split
+      · exact HK.refl _
+      · exact (moveBf_xe g t z).hk.trans (renewMoved_hk g _)
   | .token p, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩
   | .emblem _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
@@ -157,9 +166,7 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
         let first := moveFirst query z g
         let moved := entZ z g first
         have keep : HK g moved := ((moveFirst_xe query z g).trans (entZ_xe z g first)).hk
-        refine keep.trans ⟨rfl, rfl, ?_⟩
-        rw [StickerClock.renewMoved_ext_other g moved _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
-        exact List.prefix_refl _
+        exact keep.trans (renewMoved_hk g moved)
   | .tap t on, g, _ => (setTap_xe g t on).hk
   | .control t pl, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact XE.hk ⟨rfl, rfl, rfl⟩
   | .animate t, g, _ => XE.hk ⟨rfl, rfl, rfl⟩

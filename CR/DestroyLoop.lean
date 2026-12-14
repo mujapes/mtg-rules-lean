@@ -15,7 +15,8 @@ namespace CR.DestroyLoop
 open CR CR.Gm CR.GameValid
 
 /-- `.leave` is a plain move: no indestructible/shield check (why destroy needs its own effect) -/
-theorem leave_is_move (g : Game) (t : Nat) : (EffI.leave t .graveyard).run g = moveBf g t .graveyard := by
+theorem leave_is_move (g : Game) (t : Nat) :
+    (EffI.leave t .graveyard).run g = StickerClock.renewMoved g (moveBf g t .graveyard) := by
   simp [EffI.run]
 
 /-- 701.8a + 101.3: destroying something not on the battlefield does nothing -/

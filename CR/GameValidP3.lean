@@ -126,7 +126,7 @@ theorem finZ_cases (o : GO) : finZ o = .graveyard ∨ finZ o = .exile := by
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
   | .primsK src ps, g => ps.foldl (primD (srcOf g src) src) g
-  | .leave t z, g => if z = .stack ∨ z = .outside then g else moveBf g t z          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
+  | .leave t z, g => if z = .stack ∨ z = .outside then g else StickerClock.renewMoved g (moveBf g t z)          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
   | .token p, g => create g p
   | .tokenOf pk, g => match pk g with | some p => create g p | none => g
   | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
@@ -209,7 +209,12 @@ private theorem attachStamped_valid (g : Game) (a : Nat) (f : GO → GO)
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
   | .primsK src ps, g, h => transfer g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h
-  | .leave t z, g, h => by simp only [EffI.run]; split; exact h; exact moveBf_valid g t z h
+  | .leave t z, g, h => by
+      simp only [EffI.run]
+      split
+      · exact h
+      · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
+          (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .token p, g, h => create_valid g p h
   | .tokenOf pk, g, h => by simp only [EffI.run]; split; exact create_valid g _ h; exact h
   | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact entZ_valid _ _ _ (moveFirst_valid _ z g h)

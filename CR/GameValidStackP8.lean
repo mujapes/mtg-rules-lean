@@ -278,7 +278,8 @@ def _root_.CR.GameValid.EffI.replZ (f : Nat → Zone → Zone) : EffI → EffI
 
 /-- 614.6: a replaced move goes where the replacement says (unless that would be the stack) -/
 theorem replZ_leave (f : Nat → Zone → Zone) (g : Game) (t : Nat) (z : Zone) (h : f t z ≠ .stack)
-    (h' : f t z ≠ .outside) : ((EffI.leave t z).replZ f).run g = moveBf g t (f t z) := by
+    (h' : f t z ≠ .outside) :
+    ((EffI.leave t z).replZ f).run g = StickerClock.renewMoved g (moveBf g t (f t z)) := by
   simp [EffI.replZ, EffI.run, h, h']
 
 /-- with no replacement, effects are untouched -/
