@@ -706,7 +706,7 @@ rule	class	status	theorem	needs	note
 307.1	behaviour	proved	CastGate.sorcery_timing		
 307.2	behaviour	proved	SplitR101a2.sorcery_resolves	S307-Sorceries	R101 (a)
 307.3	none	open		S307-Sorceries	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-307.4	behaviour	open	NonpermBf.move_stays	R101 (c) theorem is 304.4's; sorcery not linked to nonperm flag	W0b -> W1: missing hook: nonperm is an oracle flag, not derived from the sorcery/instant card type (needs W1 type-derived Qual) | W1 open: sorcery can't enter the battlefield: nonperm is an oracle flag, not derived from the card type (W2 type-derived timing)
+307.4	behaviour	proved-guarded	NonpermBf.move_stays; NonpermBf.first_stays	S307-Sorceries	The ordinary move and search instructions leave a sorcery in its previous zone if it would otherwise enter the battlefield. The gate reads its card-type bits.
 307.5	behaviour	proved	CovW2_K03b.sorcery_ability	R101 (c) helper only	R101 (c) helper only | W2: proved
 307.5a	behaviour	proved	CardTypesP2.nonSorcery_iff		
 308.1	behaviour	proved	CovW2_K03.kindred_other_type	S308-Kindreds	W2 (2026-12-11)
@@ -738,7 +738,7 @@ rule	class	status	theorem	needs	note
 310.5	behaviour	proved	AttackTargets.battle_attackable		
 310.6	behaviour	proved	PermBasics.hurt_battle		
 310.7	behaviour	proved	PermBasics.dies_defense0		
-310.8	behaviour	open	GameValidStackP7.atkTgtOK	R101 (c) needs non-Siege zero-defense SBA	W0b -> W6: same SBA as 704.5w (CovW0_K16.nonsiege_zero_gone); no distinct statement
+310.8	behaviour	proved	CovW0_K16.nonsiege_zero_gone; SplitR101c.battle_zero_dies	S310-Battles	The zero-defense state-based action applies to non-Siege battles without the pending-trigger exception for Sieges.
 310.9	behaviour	open		S310-Battles	cited only in module header CardTypesP1 | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c (B4): protNow gives every battle with an appropriate player a protector (CovW1c_K16.protNow_exists); "each battle has one" for battles with no possible protector is the 704.5y graveyard case (SBAP3 hasOpp, Siege only) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 310.9a	behaviour	proved	CardTypesP1.protect_in_loop		
 310.9b	behaviour	proved	CardTypesP1.battle_protector_not_attacker		
@@ -2395,7 +2395,7 @@ rule	class	status	theorem	needs	note
 702.178b	behaviour	open		BK/702.178-MaxSpeed	W3 open: max speed grants abilities: static grants (as 107.8)
 702.179	heading	open			cited only in module header KwSpeed
 702.179a	behaviour	proved	KwSpeed.engines_one		
-702.179b	behaviour	open	SplitR101c.no_speed_until_set	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: definitional, no separate machine consequence: speed is a KwSpeed ext row; "no speed until set" is the absence of a row (KwSpeed.speed? = none), which is the definition itself
+702.179b	behaviour	proved-guarded	SplitR101c.no_speed_until_set	BK/702.179-StartYourEngines	Before a speed record is set, the player has no speed. A numerical read of the unset value yields zero.
 702.179c	behaviour	proved	KwSpeed.inc_from_none		
 702.179d	behaviour	proved	KwSpeed.speedUp_inc		
 702.179e	behaviour	proved-guarded	KwSpeed.maxActive_iff		The game speed predicate tests for exactly four.
@@ -2412,7 +2412,7 @@ rule	class	status	theorem	needs	note
 702.184	heading	open			cited only in module header KwStationLoop
 702.184a	behaviour	proved	KwStationLoop.station_run		
 702.184b	none	open		BK/702.184-Station	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-702.184c	behaviour	open	KwStationLoop.stationBy	sibling station_by_run is this rule's content	sibling station_by_run is this rule's content | W3 open: station's counted characteristic replaced by a static: card data of the station effect (crewd records the tapped creature; a modifying static is not on the machine)
+702.184c	behaviour	partial	KwStationLoop.station_by_run	BK/702.184-Station	The resolving station effect can read the counter count through a supplied characteristic reader instead of power. Dispatching that reader from a static ability remains open.
 702.185	heading	open			cited only in module header KwVisitLoop
 702.185a	behaviour	proved	KwVisitLoop.warp_dt		
 702.185b	behaviour	open		BK/702.185-Warp	cited only in module header KwVisitLoop | W2 open: warped cards exiled by the warp trigger (W3)
@@ -2484,7 +2484,7 @@ rule	class	status	theorem	needs	note
 704.5e	behaviour	proved	GameCopy.copy_ceases		
 704.5f	behaviour	proved	CardTypesP2.new_act		
 704.5g	behaviour	proved	SettledBoard.settled_lethal		
-704.5h	behaviour	open	SplitR101c.deathtouch_destroyed	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	W0b -> W6: deathtouch half is inside SettledBoard.settled_lethal (credited to 704.5g); distinct statement needs regeneration replacing the destroy (W1 replacement)
+704.5h	behaviour	proved-guarded	SplitR101c.deathtouch_destroyed; ReplR8.sba_regenerates_own	S704-StateBasedActions	Deathtouch damage destroys an eligible creature with positive toughness in the state-based check. A chosen regeneration shield can replace that destruction.
 704.5i	behaviour	proved	SettledBoard.settled_pw		
 704.5j	behaviour	proved	SBALemmas.legend_unique		
 704.5k	behaviour	proved	SBAP3.world_unique		
@@ -2616,7 +2616,7 @@ rule	class	status	theorem	needs	note
 711.4	behaviour	open	Game.FaceC	needs leveler level-up always-on theorem	needs leveler level-up always-on theorem | W3 open: level up is card data (an activated ability, sorcery timing); "has it at all times" holds by construction of Rules.ab; no separate statement
 711.5	behaviour	proved	CtrKinds.band_below		
 711.6	behaviour	open		B1	W3 open: a leveler's P/T off the battlefield = its uppermost box: base P/T is card data by id (ptI base), not derived from the level bars
-711.7	behaviour	open	ClassGame.level_ignores_counters	sibling theorem is this rule's content	sibling theorem is this rule's content | W3 open: Class levels (SB.Desig.classLevel) and level counters (CK.level in Perm.ctrs) are separate records by construction; no class-level-up effect on the machine to state it on
+711.7	behaviour	proved-guarded	ClassGame.levelBar_resolves; ClassGame.level_ignores_counters	S711-LevelerCards	A Class level bar changes the Class designation through its own ability. Adding level counters leaves that designation unchanged.
 712.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 712.2	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 712.2a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
