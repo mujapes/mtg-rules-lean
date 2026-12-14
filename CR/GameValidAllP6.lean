@@ -427,4 +427,29 @@ theorem out_no_say (R ctr cpy dest tgt legal X a) (s : FC) (i j : FIn) (h : out 
     gstep R ctr cpy dest tgt legal X a s i = gstep R ctr cpy dest tgt legal X a s j := by
   simp [gstep, h]
 
+/-- 119.4b: choosing to pay no life for Phyrexian symbols is always allowed.
+A zero life change cannot match a replacement or prohibition row. -/
+theorem phyPaymentOK_zero (g : Game) (pl : Nat) : phyPaymentOK g pl 0 = true := by
+  let e : ReplOne.REv := .prim pl (.life pl 0)
+  have hrows : ∀ row ∈ ReplGame.rows g, row.applies e = false := by
+    intro row hrow
+    simp only [ReplGame.rows, ReplGame.derived, List.mem_append,
+      ReplGame.stored, List.mem_filterMap] at hrow
+    rcases hrow with h | h | h
+    · obtain ⟨pos, _, h⟩ := h
+      cases hp : ReplGame.parse pos.1 with
+      | none => simp [hp] at h
+      | some r =>
+        simp only [hp, Option.map_some, Option.some.injEq] at h
+        subst row
+        simp [e, ReplGame.rowRep, ReplGame.pmatch, Gm.nullP]
+    · obtain ⟨o, _, rfl⟩ := List.mem_map.mp h
+      rfl
+    · obtain ⟨o, _, rfl⟩ := List.mem_map.mp h
+      rfl
+  have h : ReplGame.replG g e = some e :=
+    ReplOne.repl_none _ _ _ hrows
+  simp [phyPaymentOK, phyOK, ReplGame.costProhibited, ReplGame.costEvent, e] at h ⊢
+  rw [h]
+
 end CR.GameValidAll

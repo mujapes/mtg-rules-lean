@@ -93,7 +93,7 @@ theorem mana_zero_still_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Boo
 /-- THEOREM (118.1, 118.3): the cast action needs its cost paid: when the caster's pool can't pay
 the total cost, the cast is not taken and the state is unchanged -/
 theorem cast_unpayable (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findCast c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name) = none) :
+    (hf : findCast c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name).allMana = none) :
     Gm.cast cost sorc m c pl i = c := by
   unfold Gm.cast; split
   · rfl
@@ -110,8 +110,8 @@ theorem cast_zero_cost (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c
     (Gm.cast cost sorc m c pl i).ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     (Gm.cast cost sorc m c pl i).ps.holder = pl ∧
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl (c.pools.getD pl {}) := by
-  have hp : payS c pl (cost o.p.name) = some (c.pools.getD pl {}) := by
-    rw [hz]; unfold payS; simp only [Nat.zero_le, if_true]; exact pay_zero _
+  have hp : payS c pl (cost o.p.name).allMana = some (c.pools.getD pl {}) := by
+    rw [hz, Cost.allMana_plain _ rfl]; unfold payS; simp only [Nat.zero_le, if_true]; exact pay_zero _
   have := cast_ok cost sorc m c pl i o _ hh hf ht hp
   refine ⟨this.1, this.2.1, ?_⟩
   unfold Gm.cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
@@ -122,9 +122,9 @@ after paying, and pool + spent = the pool before (no mana made or lost) -/
 theorem cast_spends (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name).allMana = some p') :
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
-    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total := by
+    p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by
   refine ⟨?_, (cast_ok cost sorc m c pl i o p' hh hf ht hp).2.2.1⟩
   unfold Gm.cast; rw [if_neg (by simp [hh]), findCast_of_hand _ _ _ _ hf]; simp only
   rw [if_neg (by simp [ht]), hp]

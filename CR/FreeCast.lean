@@ -29,11 +29,11 @@ zone it came from (exile for discover/cascade), the permission is used up, and e
 cost is paid -/
 theorem cast_free (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hfr : freeFor c.ps.s.g pl i = true) (hf : findCast c.ps.s.g pl i = some o)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name).allMana = some p') :
     let c' := Gm.cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     c'.ps.s.g.fcast = c.ps.s.g.fcast.filter (fun f => f.2.1 != o.p.id) ∧
-    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total ∧
+    p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total ∧
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ c'.ps.s.g.evs := by
   simp only
   unfold Gm.cast; rw [if_neg (by simp [hfr]), hf]; simp only

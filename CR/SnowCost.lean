@@ -31,7 +31,7 @@ theorem payS_enough (c : CS) (pl : Nat) (k : Cost) (h : k.snowS ≤ snowIn c pl)
 /-- 107.4h on the loop's cast: a hand spell whose {S} can't be paid with snow mana is not cast -/
 theorem cast_snow_short (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
     (h : snowIn c pl < (cost o.p.name).snowS) : cast cost sorc m c pl i = c :=
-  cast_unpaid cost sorc m c pl i o hf (payS_short c pl _ h)
+  cast_unpaid cost sorc m c pl i o hf (payS_short c pl _ (by simpa using h))
 
 /-- an empty pool (500.4) pays no {S} -/
 theorem empty_no_S (c : CS) (pl : Nat) (k : Cost) (hk : 0 < k.snowS) (he : (c.pools.getD pl {}).total = 0) :

@@ -46,9 +46,9 @@ theorem typed_from_own (pool : Mana) (k : Cost) (p : Mana) (h : pay pool k = som
 changes nothing (727: an illegal cast is undone) -/
 theorem cast_type_short (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (o : GO)
     (hf : findHand c.ps.s.g pl i = some o)
-    (h : (c.pools.getD pl {}).w < (cost o.p.name).colored.w ∨ (c.pools.getD pl {}).u < (cost o.p.name).colored.u ∨
-         (c.pools.getD pl {}).b < (cost o.p.name).colored.b ∨ (c.pools.getD pl {}).r < (cost o.p.name).colored.r ∨
-         (c.pools.getD pl {}).g < (cost o.p.name).colored.g ∨ (c.pools.getD pl {}).c < (cost o.p.name).colored.c) :
+    (h : (c.pools.getD pl {}).w < (cost o.p.name).allMana.colored.w ∨ (c.pools.getD pl {}).u < (cost o.p.name).allMana.colored.u ∨
+         (c.pools.getD pl {}).b < (cost o.p.name).allMana.colored.b ∨ (c.pools.getD pl {}).r < (cost o.p.name).allMana.colored.r ∨
+         (c.pools.getD pl {}).g < (cost o.p.name).allMana.colored.g ∨ (c.pools.getD pl {}).c < (cost o.p.name).allMana.colored.c) :
     Gm.cast cost sorc m c pl i = c := by
   apply cast_unpaid cost sorc m c pl i o hf
   unfold payS; split

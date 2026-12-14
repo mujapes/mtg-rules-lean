@@ -55,6 +55,29 @@ theorem spend_len : ∀ (xs : List Nat) (n : Nat), (spend n xs).length = xs.leng
   | [], _ => rfl
   | _ :: xs, n => by simp [spend, spend_len xs]
 
+/-- 107.4f: the mana part after choosing lf symbols paid with life (the rest become coloured symbols) -/
+def Gm.phyMana (k : Cost) (lf : Mana) : Cost :=
+  { k with colored := ⟨k.colored.w + (k.phy.w - lf.w), k.colored.u + (k.phy.u - lf.u), k.colored.b + (k.phy.b - lf.b),
+      k.colored.r + (k.phy.r - lf.r), k.colored.g + (k.phy.g - lf.g), k.colored.c + (k.phy.c - lf.c)⟩, phy := {} }
+/-- 107.4f: without a choice to pay life, each Phyrexian symbol costs
+one mana of its color. Costs whose choices are already resolved are unchanged. -/
+def Cost.allMana (k : Cost) : Cost :=
+  if k.phy = {} then k else Gm.phyMana k {}
+
+@[simp] theorem Cost.allMana_plain (k : Cost) (h : k.phy = {}) : k.allMana = k := by
+  simp [Cost.allMana, h]
+
+@[simp] theorem Cost.allMana_snow (k : Cost) : k.allMana.snowS = k.snowS := by
+  unfold Cost.allMana
+  split <;> rfl
+
+theorem Cost.allMana_colored_total (k : Cost) :
+    k.allMana.colored.total = k.colored.total + k.phy.total := by
+  by_cases h : k.phy = {}
+  · simp [Cost.allMana, Gm.phyMana, h, Mana.total]
+  · simp [Cost.allMana, Gm.phyMana, h, Mana.total]
+    omega
+
 /-- 601.2h: pay colored symbols exactly, then generic from whatever is left
 (here in a fixed order c, w, u, b, r, g; which mana pays generic is the player's
 choice in the rules and does not change whether payment is possible). -/

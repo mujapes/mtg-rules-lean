@@ -117,7 +117,7 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
   | none => c
   | some o =>
     if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (pl == c.ps.active) c.ps.s.stack.isEmpty = false then c else
-    match payS c pl (cost o.p.name) with
+    match payS c pl (cost o.p.name).allMana with
     | none => c
     | some p' =>
       let g' := toStack c.ps.s.g o
@@ -190,13 +190,27 @@ theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (h : c.ps.holder
 
 /-- 727: an unpayable cast changes nothing. -/
 theorem cast_unpaid (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name) = none) :
+    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name).allMana = none) :
     cast cost sorc m c pl i = c := by
   unfold cast; split
   · rfl
   · rw [findCast_of_hand _ _ _ _ hf]; simp only; split
     · rfl
     · rw [hp]
+
+/-- 107.4f and 601.2h: a plain cast cannot omit Phyrexian symbols from
+payment. Even before other symbols are counted, insufficient mana rolls it back. -/
+theorem cast_phy_short (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
+    (hf : findHand c.ps.s.g pl i = some o)
+    (h : (c.pools.getD pl {}).total < (cost o.p.name).phy.total) :
+    cast cost sorc m c pl i = c := by
+  apply cast_unpaid cost sorc m c pl i o hf
+  cases hp : payS c pl (cost o.p.name).allMana with
+  | none => rfl
+  | some pool =>
+    have paid := pay_conserves _ _ _ (payS_pay hp)
+    rw [Cost.allMana_colored_total] at paid
+    omega
 
 /-- 307.1: a sorcery-speed spell can't be cast with a non-empty stack. -/
 theorem cast_sorcery_stack (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
@@ -214,10 +228,10 @@ pool paid exactly the cost (601.2h), and a hand->stack zone event names the new 
 theorem cast_ok (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name).allMana = some p') :
     let c' := cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧ c'.ps.holder = pl ∧
-    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total ∧
+    p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total ∧
     Event.zone o.p.id c.ps.s.g.fresh .hand .stack ∈ c'.ps.s.g.evs := by
   simp only
   have hz : o.zone = .hand := by

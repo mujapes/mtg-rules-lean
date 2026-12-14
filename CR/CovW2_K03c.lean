@@ -16,11 +16,11 @@ paid exactly the total cost -/
 theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findCast c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hp : payS c pl (cost o.p.name) = some p') :
+    (hp : payS c pl (cost o.p.name).allMana = some p') :
     (Gm.cast cost sorc m c pl i).ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ (Gm.cast cost sorc m c pl i).ps.s.g.evs ∧
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
-    p'.total + (cost o.p.name).colored.total + ((cost o.p.name).generic + (cost o.p.name).snowS) = (c.pools.getD pl {}).total := by
+    p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by
   have e : Gm.cast cost sorc m c pl i =
       { ps := { c.ps with s := { c.ps.s with g := toStack c.ps.s.g o, stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS } := by

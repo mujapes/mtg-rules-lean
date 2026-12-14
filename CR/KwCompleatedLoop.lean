@@ -13,11 +13,6 @@ open CR
 /-- lf ≤ phy colourwise -/
 def phyLE (lf phy : Mana) : Prop := lf.w ≤ phy.w ∧ lf.u ≤ phy.u ∧ lf.b ≤ phy.b ∧ lf.r ≤ phy.r ∧ lf.g ≤ phy.g ∧ lf.c ≤ phy.c
 
-/-- 107.4f: the mana part after choosing lf symbols paid with life (the rest become coloured symbols) -/
-def phyMana (k : Cost) (lf : Mana) : Cost :=
-  { k with colored := ⟨k.colored.w + (k.phy.w - lf.w), k.colored.u + (k.phy.u - lf.u), k.colored.b + (k.phy.b - lf.b),
-      k.colored.r + (k.phy.r - lf.r), k.colored.g + (k.phy.g - lf.g), k.colored.c + (k.phy.c - lf.c)⟩, phy := {} }
-
 /-- 107.4f: life paid -/
 def phyLife (lf : Mana) : Nat := 2 * lf.total
 
@@ -77,6 +72,11 @@ theorem phyClamp_le (lf phy : Mana) : phyLE (phyClamp lf phy) phy := by
 def phyC (k : Cost) (lf : Mana) : Cost := if k.phy = {} then k else phyMana k (phyClamp lf k.phy)
 
 theorem phyC_default (k : Cost) (lf : Mana) (h : k.phy = {}) : phyC k lf = k := by simp [phyC, h]
+
+/-- The default cast payment agrees with an explicit choice of zero life. -/
+theorem phyC_allMana (k : Cost) : phyC k {} = k.allMana := by
+  by_cases hk : k.phy = {} <;> simp [phyC, Cost.allMana, hk, phyMana, phyClamp, Mana.total]
+
 
 /-- symbols of cost k paid with life under choice lf -/
 def phyN (k : Cost) (lf : Mana) : Nat := (phyClamp lf k.phy).total
