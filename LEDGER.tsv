@@ -187,23 +187,23 @@ rule	class	status	theorem	needs	note
 109.2a	behaviour	proved	ObjectWords.card_zone		
 109.2b	behaviour	proved	ObjectWords.spell_stack		
 109.2c	behaviour	proved	ObjectWords.source_any		
-109.2d	behaviour	open		S109-Objects	
+109.2d	behaviour	proved-guarded	CovW4_K34.setMotion_uses_this_scheme	Configured scheme deck and inherent trigger	The scheme set in motion is the source carried in the resulting trigger key.
 109.3	none	open	CardName.reborn_name	S109-Objects	R101 (d) list of characteristics
 109.4	behaviour	proved	ControllerRule.off_stack_bf		
-109.4a	behaviour	open		S109-Objects	W0b -> W2: missing hook: mana-ability classification is an oracle (R.mtrig / Ab.mana), not derived from target/loyalty/trigger-source criteria; needs derived classifier in the cast pipeline | W2 open: mana abilities are card data (Rules.mab/MAb, mtrig): no rule derives "is a mana ability" (605.1a/b criteria: no target, could add mana, not loyalty) from an ability's effect; needs abilities with inspectable effects (W6)
+109.4a	behaviour	partial	ManaAbilityLoop.mana_resolves	S109-Objects	The player who activates a mana ability receives its mana without a stack entry. Individually controlled triggered mana abilities remain open.
 109.4b	behaviour	proved	AbilitySource.trig_source	S109-Objects	R101: theorem is this rule's own content, credited to no other rule
 109.4c	behaviour	proved	ControllerRule.emblem_controller		
-109.4d	behaviour	open		B3	
-109.4e	behaviour	open		B3	
-109.4f	behaviour	open		B3	
-109.4g	behaviour	open		B3	
+109.4d	behaviour	partial	CovW4_K34.enc_fires	B3	The normal planar controller is the active seat for encounter and chaos triggers. Other planar controller configurations remain open.
+109.4e	behaviour	partial	CovW4_K36.vanguard_owner_controls	B3	Setup gives a Vanguard card its owner as controller. A command-zone controller invariant through play remains open.
+109.4f	behaviour	proved-guarded	CovW4_K34.setMotion_uses_this_scheme	Configured owner deck and inherent trigger	The scheme set in motion has its owner as the controller of the resulting scheme ability.
+109.4g	behaviour	partial	CovW4_K36.consp_cmd	B3	Setup gives a conspiracy its owner as controller. A command-zone controller invariant through play remains open.
 109.5	behaviour	proved	ObjectWords.you_holder		
 110.1	behaviour	proved	PermWords.leave_not_perm		
 110.2	behaviour	proved	PopulateLoop.populate_seatOK		
 110.2a	behaviour	proved	GameMain.under_ctrl		
 110.2b	behaviour	proved	GameValidStack.resolving_spell_controllers	S110-Permanents	The permanent enters under the spell’s current controller and keeps the original default controller. Active control records follow it to its new battlefield object ID.
 110.3	behaviour	proved	Gm.colNow_eq	S110-Permanents	LAYER HUB 12-11: the loop reads a permanent colour (colNow) and keyword bits (kw6_eq) as printed values with every continuous effect (Game.ceffs/kweffs + layer store tag 69) applied by LayerPass.charPass in layer/timestamp order; types (tyG) still fold teffs outside the pass
-110.4	behaviour	open		S110-Permanents	RECLASS 12-11 (not a layer row): needs an entry check that an instant/sorcery card can't be put onto the battlefield (zone move stops / stays), no layer store
+110.4	behaviour	partial	NonpermBf.move_stays	S110-Permanents	The ordinary move and search effects prevent instants and sorceries from entering the battlefield. The spell-resolution destination still relies on card data.
 110.4a	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
 110.4b	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour
 110.4c	behaviour	proved	TypeLoss.loses_all_types_stays		

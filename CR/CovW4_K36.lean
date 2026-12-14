@@ -243,6 +243,12 @@ theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
   let x : GO := { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
   exact ⟨x, List.mem_map.mpr ⟨o, ho, by simp [hc, x]⟩, rfl, rfl, rfl, rfl, rfl⟩
 
+theorem vanguard_owner_controls (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
+    (hv : o.p.id ∈ c.vang) :
+    ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = o.owner := by
+  obtain ⟨x, hx, hid, hz, hc, hown, _⟩ := consp_cmd c g o ho (by simp [startsInCommand, hv])
+  exact ⟨x, hx, hid, hz, hc.trans hown⟩
+
 /-- 905.4a: an eligible hidden-agenda selection starts face down and its
 owner can look at it. Both records refer to a card actually in setup. -/
 theorem hidden_conspiracy (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)

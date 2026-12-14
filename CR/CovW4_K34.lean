@@ -253,4 +253,18 @@ theorem motion_fires (pl i : Nat) (g : Game) (j : Nat) (ht : g.gT[j]? = some mot
   refine ⟨j, motionRow, ht, (pl, i), ?_, rfl⟩
   simp [motionRow, kScheme]
 
+/-- 109.2d and 109.4f: setting the top scheme of its owner's deck in
+motion keeps that card as the ability's source and its owner as controller. -/
+theorem setMotion_uses_this_scheme (g : Game) (scheme : GO) (rest : List Nat) (j : Nat)
+    (hdeck : deck g kScheme scheme.owner = scheme.p.id :: rest)
+    (hrow : g.gT[j]? = some motionRow) :
+    let started := setMotion scheme.owner g
+    let event := Event.ext evTag [(kScheme : Int), (scheme.owner : Int), (scheme.p.id : Int)]
+    event ∈ started.evs ∧
+      (⟨scheme.owner, (scheme.p.id, gtKey j scheme.owner scheme.p.id)⟩ : Waiting (Nat × Nat)) ∈
+        gtFires started event := by
+  have row : (setMotion scheme.owner g).gT[j]? = some motionRow := by
+    simpa [setMotion, CZDeck.turnUp, hdeck] using hrow
+  exact ⟨by simp [setMotion, CZDeck.turnUp, hdeck], motion_fires _ _ _ j row⟩
+
 end CR.CovW4_K34
