@@ -73,8 +73,15 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
     (hj : joinOK ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g
       ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e = true) :
     e.1 ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).atk := by
-  show e.1 ∈ (prune (absorb (keepPriorAttackers (.t (.base .pass)) c (logC (declEvs (.t (.base .pass)) c ((CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c)) ((CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c))))).atk
-  exact absorb_prune_atk _ e he hj
+  let pass := (CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c
+  let prior := keepPriorAttackers (.t (.base .pass)) c (logC (declEvs (.t (.base .pass)) c pass) pass)
+  have he' : e ∈ prior.c.ps.s.g.joinAtk.drop prior.joined := by
+    rw [show prior.joined = c.joined from rfl]
+    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, prior, pass] using he
+  have hj' : joinOK prior.c.ps.s.g prior.c.ps.active e = true := by
+    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, joinOK,
+      onBfId, permOf, joinTgtOK, prior, pass] using hj
+  simpa only [CMove.apply, absorbM, absorbR, prune, prior, pass] using absorb_prune_atk prior e he' hj'
 
 /-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/
 theorem apply_pass_eq (R ctr cpy dest tgt legal X) (c : CC) (x rest)
