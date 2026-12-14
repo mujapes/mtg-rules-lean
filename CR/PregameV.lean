@@ -49,6 +49,8 @@ structure Cfg where
   plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
   schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
   attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
+  companion : Nat → Option Nat := fun _ => none -- selected card outside the game, per owner
+  companionLegal : Game → Nat → GO → Bool := fun _ _ _ => false -- card and starting-deck requirement
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
@@ -123,7 +125,7 @@ def mullsV (c : Cfg) (pl : Nat) (requested : List (List Nat)) (bot : List Nat) (
   if shs = [] then kept
   else bottomNew pl kept.fresh (toLibAll pl (bot.take (bottomN c shs.length)) kept)
 
-private def startsInCommand (c : Cfg) (o : GO) : Bool :=
+def startsInCommand (c : Cfg) (o : GO) : Bool :=
   c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id
 
 private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
@@ -149,9 +151,38 @@ theorem sideboard_card_outside (c : Cfg) (g : Game) (o : GO)
   apply List.mem_map.mpr
   exact ⟨o, List.mem_filter.mpr ⟨ho, by simp [List.contains_iff_mem.mp hs, hl, hc]⟩, rfl⟩
 
+/-- 103.2b / 702.139a: stored rows are [owner, revealed card id]. -/
+def companionTag : Nat := 94
+
+def companionPick (c : Cfg) (g : Game) (pl : Nat) : Option Nat :=
+  (c.companion pl).filter (fun id => g.outside.any (fun card =>
+    card.p.id == id && card.owner == pl && card.zone == .outside && c.companionLegal g pl card))
+
+def companionFor (g : Game) (pl : Nat) : Option Nat :=
+  ((g.ext companionTag).filterMap (fun
+    | [owner, id] => some (owner.toNat, id.toNat)
+    | _ => none)).lookup pl
+
+/-- Validate each player's single declaration before moving their commander
+out of the starting deck. Revealing a companion leaves it outside the game. -/
+def setupCompanions (c : Cfg) (n : Nat) (g : Game) : Game :=
+  let chosen := (List.range n).filterMap fun pl => (companionPick c g pl).map (pl, ·)
+  { g with ext := fun tag =>
+      if tag = companionTag then chosen.map (fun (pl, id) => [(pl : Int), (id : Int)]) else g.ext tag
+           rvl := g.rvl ++ chosen.map (fun row => (row.2, none)) }
+
+theorem setupCompanions_stays_outside (c : Cfg) (n : Nat) (g : Game) :
+    (setupCompanions c n g).outside = g.outside := rfl
+
+theorem setupCompanions_recorded (c : Cfg) (n : Nat) (g : Game) (pl id : Nat)
+    (hn : pl < n) (h : companionPick c g pl = some id) :
+    [(pl : Int), (id : Int)] ∈ (setupCompanions c n g).ext companionTag := by
+  simp only [setupCompanions, ite_true, List.mem_map]
+  exact ⟨(pl, id), List.mem_filterMap.mpr ⟨pl, List.mem_range.mpr hn, by simp [h]⟩, rfl⟩
+
 /-- 103.2a/c/e: zone set-up before shuffling -/
 def setupZ (c : Cfg) (g : Game) : Game :=
-  let g1 := setupSideboard c g
+  let g1 := setupCompanions c g.pls.length (setupSideboard c g)
   let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
   let g3 := { g2 with objs := g2.objs.map (fun (o : GO) => if startsInCommand c o then { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
   { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),

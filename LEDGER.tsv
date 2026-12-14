@@ -38,7 +38,7 @@ rule	class	status	theorem	needs	note
 103.1c	behaviour	open		B7	
 103.2	behaviour	open		B7	
 103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
-103.2b	behaviour	open		B7	
+103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
 103.2c	behaviour	open		B7	
 103.2d	behaviour	open		B7	
 103.2e	behaviour	open		B7	
@@ -2236,7 +2236,7 @@ rule	class	status	theorem	needs	note
 702.138c	behaviour	proved	CovSweep_Kw.escapes_with_counters		SWEEP: proved on the machine (CovSweep_Kw.escapes_with_counters)
 702.138d	behaviour	proved	KwEscapeLoop.escapes_with		
 702.139	heading	restated	GameValidP2.bringOut		cited only on a definition, no behaviour theorem
-702.139a	behaviour	open		BK/702.139-Companion	
+702.139a	behaviour	partial	PregameV.setupCompanions_recorded	BK/702.139-Companion	Pregame records the selected companion only after its ownership and card-data condition checks.
 702.139b	behaviour	open		BK/702.139-Companion	
 702.139c	behaviour	open		BK/702.139-Companion	cited only in module header KwStatus
 702.139d	behaviour	open		BK/702.139-Companion	

@@ -163,7 +163,7 @@ theorem cmdr_to_command (i : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hi : 
 
 /-- the conspiracy / vanguard step of the zone set-up -/
 def g3Of (c : Cfg) (g : Game) : Game :=
-  { g with objs := g.objs.map (fun o => if c.consp.any (·.1 == o.p.id) || c.vang.contains o.p.id then
+  { g with objs := g.objs.map (fun o => if startsInCommand c o then
       { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } } else o) }
 
 /-- THEOREM (103.2e, 315.6, 905.5, 109.4g, 613.7j; 902.6, 313.5, 109.4e, 613.7i): each conspiracy and
@@ -177,7 +177,7 @@ theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs) (hc : c.cons
 
 theorem setupZ_eq (c : Cfg) (g : Game) :
     setupZ c g = let g3 := g3Of c (c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g)
-        { g with objs := g.objs.map (fun o => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) })
+        (setupCompanions c g.pls.length (setupSideboard c g)))
       { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
                 dlook := g3.dlook ++ (g3.objs.filter (fun o => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun o => (o.owner, o.p.id)) } := rfl
 
@@ -191,16 +191,18 @@ theorem hidden_down (c : Cfg) (g : Game) (i : Nat) (hc : (i, true) ∈ c.consp) 
 
 theorem hidden_look (c : Cfg) (g : Game) (i : Nat) (hc : (i, true) ∈ c.consp) (o : GO)
     (ho : o ∈ (g3Of c (c.cmdrs.foldl (fun g i => moveFirst (fun o => o.p.id == i && o.zone == .library) .command g)
-        { g with objs := g.objs.map (fun o => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) })).objs)
+        (setupCompanions c g.pls.length (setupSideboard c g)))).objs)
     (hi : o.p.id = i) : (o.owner, i) ∈ (setupZ c g).dlook := by
   rw [setupZ_eq]; simp only [List.mem_append, List.mem_map, List.mem_filter]
   refine Or.inr ⟨o, ⟨ho, ?_⟩, by rw [hi]⟩
   simp only [List.any_eq_true, List.mem_filter]; exact ⟨(i, true), ⟨hc, rfl⟩, by simp [hi]⟩
 
 /-- THEOREM (103.2a, 100.4): a sideboard card set aside is outside the game -/
-theorem side_out (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs) (hs : c.side.contains o.p.id = true) (hz : o.zone = .library) :
-    { o with zone := .outside } ∈ ({ g with objs := g.objs.map (fun o => if c.side.contains o.p.id && o.zone == .library then { o with zone := .outside } else o) } : Game).objs :=
-  List.mem_map.mpr ⟨o, ho, by simp [List.contains_iff_mem.mp hs, hz]⟩
+theorem side_out (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
+    (hs : c.side.contains o.p.id = true) (hz : o.zone = .library)
+    (hc : startsInCommand c o = false) :
+    { o with zone := .outside } ∈ (setupCompanions c g.pls.length (setupSideboard c g)).outside :=
+  sideboard_card_outside c g o ho hs hz hc
 
 /-! ## 902.5b: the vanguard maximum hand size on the loop's cleanup -/
 
