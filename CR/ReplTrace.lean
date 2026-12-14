@@ -360,14 +360,14 @@ its damage source, separately from its recipient. -/
 theorem object_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
     (h : (rowRep g tag r).applies (.prim source (.dmg target amount)) = true) :
     flt r.b source = true := by
-  simp only [rowRep, pmatch, Bool.and_eq_true] at h
+  simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
   exact h.1.1.1.2.2.2
 
 /-- The same source filter applies to damage dealt to a player, including combat damage. -/
 theorem player_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
     (combat : Bool) (h : (rowRep g tag r).applies (.prim source (.dmgPl target amount combat)) = true) :
     flt r.b source = true := by
-  simp only [rowRep, pmatch, Bool.and_eq_true] at h
+  simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
   exact h.1.1.1.2.2.2
 
 private theorem rep_token_run (p : SB.Perm) (n : Nat) (g : Game) :
@@ -509,5 +509,22 @@ event and consumes no replacement effects. -/
 theorem token_copy_nonpermanent (pick : Game → Option SB.Perm) (g : Game) (p : SB.Perm)
     (hp : pick g = some p) (hn : p.nonperm = true) : (replT (.tokenOf pick)).run g = g := by
   simp [token_template_read_once, hp, hn]
+
+/-- 810.9g–h: a live life prohibition aimed at a configured teammate
+applies to this player's gain or loss of the same kind. -/
+theorem life_prohibition_teammate (g : Game) (tag : Nat) (r : RRow)
+    (src p teammate : Nat) (d : Int) (hs : shared g = true)
+    (hact : r.act = 11) (ha : r.a = (teammate : Int)) (hv : teammate < g.pls.length)
+    (ht : teamOf g teammate = teamOf g p) (hl : alive g r = true)
+    (hm : pmatch { r with a := -1 } (.prim src (.life p d)) = true) :
+    (rowRep g tag r).applies (.prim src (.life p d)) = true := by
+  simp [rowRep, pmatchG, hs, hact, ha, hv, ht, hl, prevK, isDmg, redirOK]
+  exact Or.inr (by simpa only [hact] using hm)
+
+/-- A life prohibition aimed at a different team uses its ordinary player filter. -/
+theorem life_prohibition_other_team (g : Game) (r : RRow) (src p : Nat) (d : Int)
+    (ht : teamOf g r.a.toNat ≠ teamOf g p) :
+    pmatchG g r (.prim src (.life p d)) = pmatch r (.prim src (.life p d)) := by
+  simp [pmatchG, ht]
 
 end CR.ReplGame

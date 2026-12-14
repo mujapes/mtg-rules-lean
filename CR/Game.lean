@@ -2765,11 +2765,21 @@ def noPrev (g : Game) (e : REv) : Bool :=
 battlefield (else the damage is not redirected: the row does not apply) -/
 def redirOK (g : Game) (r : RRow) : Bool := r.act != 3 || r.y == 1 || dmgAt g r.x.toNat
 
+/-- 810.9g–h: an explicit life-gain or life-loss prohibition for one
+player also covers that player’s teammates when life is shared. -/
+def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
+  match e with
+  | .prim _ (.life p _) =>
+    pmatch r e || (shared g && r.act == 11 && decide (0 ≤ r.a) &&
+      decide (r.a.toNat < g.pls.length) && teamOf g r.a.toNat == teamOf g p &&
+      pmatch { r with a := -1 } e)
+  | _ => pmatch r e
+
 /-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
 markers, never candidates; 615.12: while one matches a damage event, no prevention row applies to it -/
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
   { tag := tag, tier := tierOf r,
-    applies := fun e => alive g r && pmatch r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
+    applies := fun e => alive g r && pmatchG g r e && r.act != 10 && !(prevK r e && noPrev g e) && redirOK g r,
     rewrite := rwT r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/

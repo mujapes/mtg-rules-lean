@@ -442,7 +442,7 @@ theorem phyPaymentOK_zero (g : Game) (pl : Nat) : phyPaymentOK g pl 0 = true := 
       | some r =>
         simp only [hp, Option.map_some, Option.some.injEq] at h
         subst row
-        simp [e, ReplGame.rowRep, ReplGame.pmatch, Gm.nullP]
+        simp [e, ReplGame.rowRep, ReplGame.pmatchG, ReplGame.pmatch, Gm.nullP]
     · obtain ⟨o, _, rfl⟩ := List.mem_map.mp h
       rfl
     · obtain ⟨o, _, rfl⟩ := List.mem_map.mp h

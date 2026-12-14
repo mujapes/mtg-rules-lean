@@ -16,7 +16,7 @@ theorem act_idle (g : Game) (rs : List (Rep REv)) (hs : ∀ r ∈ rs, r ∈ rows
     ∀ r ∈ rs, r.applies (.act i k) = false := by
   intro r hr
   rcases mem_rows (hs r hr) with ⟨n, rr, rfl⟩ | ⟨o, rfl⟩ | ⟨o, rfl⟩
-  · simp [rowRep, pmatch]
+  · simp [rowRep, pmatchG, pmatch]
   · rfl
   · rfl
 

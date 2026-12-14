@@ -3033,8 +3033,8 @@ rule	class	status	theorem	needs	note	wired
 810.9d	behaviour	open		B2		
 810.9e	behaviour	open		B2		
 810.9f	behaviour	open		B2		
-810.9g	behaviour	open		B2		
-810.9h	behaviour	open		B2		
+810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Direct lifelink gains	A stored prohibition on gaining life covers matching life-change events for any teammate.	loop
+810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Damage-result life loss and direct additional costs	Stored life-loss prohibitions cover matching teammate life events, including ward and Phyrexian payments. Zero payment remains available.	loop
 810.10	behaviour	proved	TeamR104.poison_shared	B2		loop
 810.10a	behaviour	open		B2		
 810.10b	behaviour	open		B2		
