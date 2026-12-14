@@ -135,6 +135,16 @@ theorem merge_under (t x : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hot : o
     ∃ y ∈ ((mergeStep t x false).run g).objs, y.p = o.p ∧ y.zone = o.zone :=
   ⟨mergeH t x false g o, List.mem_map_of_mem ho, by simp [mergeH, hot, hob], by simp [mergeH, hot, hob]⟩
 
+/-- 903.3c: a single commander component gives the merged permanent its
+designation whether the component goes above or below the existing permanent. -/
+theorem merge_commander_component (t x : Nat) (top : Bool) (g : Game) (o c : GO)
+    (ho : o ∈ g.objs) (hot : o.p.id = t) (hob : onBf o = true)
+    (hc : g.objs.find? (fun c => c.p.id == x && c.zone == .phased) = some c) :
+    ∃ y ∈ ((mergeStep t x top).run g).objs, y.p.id = t ∧
+      y.zone = o.zone ∧ y.cmdr = (o.cmdr <|> c.cmdr) := by
+  refine ⟨mergeH t x top g o, List.mem_map_of_mem ho, ?_⟩
+  cases top <;> simp [mergeH, hot, hob, hc, wear]
+
 /-! ## components leave with their permanent (713.8, 731.3) -/
 
 /-- SCHEMA 713.8 / 731.3: once the permanent i a component belongs to has left the battlefield to zone z
