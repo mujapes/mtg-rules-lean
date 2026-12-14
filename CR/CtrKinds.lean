@@ -80,4 +80,16 @@ theorem prim_ctr (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0) (hp : prese
 theorem prim_ctr_gone (src : Nat) (g : Game) (t k n : Nat) (hp : present g t = false) :
     prim src g (.ctr t k n) = g := by simp [prim, hp]
 
+/-- A tracked keyword counter is an ordinary timestamped grant in the live ability layer. -/
+theorem counter_in_ability_layer (g : Game) (o : GO) (b stamp : Nat)
+    (present : SB.CK.kw b ∈ o.p.ctrs)
+    (recorded : recordedCounterStamp g o.p.id (SB.CK.kw b) = some stamp) :
+    kwN ⟨.ability, stamp, 0, 0, fun flags => flags ||| 2 ^ b⟩ ∈ kwEffsOf g o := by
+  apply List.mem_map_of_mem
+  apply List.mem_append_left
+  apply List.mem_append_left
+  apply List.mem_filterMap.mpr
+  refine ⟨SB.CK.kw b, List.mem_eraseDups.mpr present, ?_⟩
+  simpa [SB.CK.kw] using recorded
+
 end CR.CtrKinds

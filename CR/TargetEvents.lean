@@ -249,12 +249,23 @@ private theorem revealAll_stickers : ∀ (l : List Nat) (g : Game),
           subst e
           rfl)
 
-/-- The layer pass uses the layer store, impending and sticker records.
+private theorem revealAll_counterStamps : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext counterStampTag = g.ext counterStampTag
+  | [], _ => rfl
+  | i :: l, g => by
+    rw [List.foldl_cons, revealAll_counterStamps l]
+    unfold RevealLoop.revealOne
+    split
+    · rfl
+    · simp [Ext.emit, Ext.put, RevealLoop.revTag, counterStampTag]
+
+/-- The layer pass uses the layer store, impending, sticker and counter timestamp records.
 The event log is needed for the current holders of stickers. -/
 def uG (g : Game) : Game :=
   { g with tback := [], ext := fun t =>
       if t == lsTag then g.ext lsTag else if t == 20 then g.ext 20
-      else if t == StickerTrace.tag then g.ext StickerTrace.tag else [] }
+      else if t == StickerTrace.tag then g.ext StickerTrace.tag
+      else if t == counterStampTag then g.ext counterStampTag else [] }
 
 theorem uNow_view (tb : Nat → TyV) (g : Game) (o : GO) :
     UNow.uNow tb g o = UNow.uNow tb (uG g) o := rfl
@@ -264,7 +275,7 @@ private theorem uNow_events (tb : Nat → TyV) (g : Game) (o : GO) (events : Lis
     UNow.uNow tb { g with evs := events } o = UNow.uNow tb g o := by
   have own (x : GO) : UNow.uOwnOf { g with evs := events } x = UNow.uOwnOf g x := by
     have kw : kwEffsOf { g with evs := events } x = kwEffsOf g x := by
-      simp only [kwEffsOf, stickerKeywordEffects, holders]
+      simp only [kwEffsOf, counterKeywordEffects, recordedCounterStamp, stickerKeywordEffects, holders]
     unfold UNow.uOwnOf
     rw [kw]
     rfl
@@ -278,7 +289,7 @@ theorem uG_post (g : Game) (n0 : Nat) :
   have h2 := revealAll_20 (RevealLoop.leftDown g) g
   have h3 := (revealAll_stickers (RevealLoop.leftDown g) g).1
   unfold uG EnterTF.postMove RevealLoop.revealAll
-  simp only [h1, h2, h3]
+  simp only [h1, h2, h3, revealAll_counterStamps]
 
 private theorem post_holders (g : Game) (n0 : Nat) (r : List Int) :
     StickerTrace.holder (EnterTF.postMove g n0).evs r = StickerTrace.holder g.evs r :=

@@ -886,9 +886,27 @@ def stickerKeywordEffects (g : Game) (o : GO) : List (CEff Nat) :=
       some ⟨.ability, (r.getD 4 0).toNat, 0, 0, fun flags => flags ||| 2 ^ (r.getD 5 0).toNat⟩
     else none
 
+def counterStampTag : Nat := 107
+
+def counterStampKey (id kind : Nat) : List Int := [Int.ofNat id, Int.ofNat kind]
+
+/-- The recorded stamp is only effective while the corresponding counter kind is present. -/
+def recordedCounterStamp (g : Game) (id kind : Nat) : Option Nat :=
+  ((g.ext counterStampTag).find? (fun row => row.take 2 == counterStampKey id kind)).bind
+    (fun row => row[2]?.map Int.toNat)
+
+/-- A keyword counter grants its ability in layer 6, including on a face-down permanent. -/
+def counterKeywordEffects (g : Game) (o : GO) : List (CEff Nat) :=
+  o.p.ctrs.eraseDups.filterMap fun kind =>
+    if SB.CK.kwBase ≤ kind then
+      (recordedCounterStamp g o.p.id kind).map fun stamp =>
+        ⟨.ability, stamp, 0, 0, fun flags => flags ||| 2 ^ (kind - SB.CK.kwBase)⟩
+    else none
+
 /-- The layer-6 effects of the game that apply to o now (613.1f). -/
 def kwEffsOf (g : Game) (o : GO) : List (CEff Nat) :=
-  (stickerKeywordEffects g o ++ ((g.kweffs.filter (fun k => k.id == o.p.id)).map (·.e))).map kwN
+  (counterKeywordEffects g o ++ stickerKeywordEffects g o ++
+    ((g.kweffs.filter (fun k => k.id == o.p.id)).map (·.e))).map kwN
 
 /-- STORE ROWS THROUGH THE GENERAL PASS (LayerMap): a rank-`rk` row of tag 69 as a map-pass row of layer L.
 `[obj, rk, md, v, ts, end]` (old form): object obj, from no CDA, always existing.

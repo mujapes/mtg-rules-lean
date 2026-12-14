@@ -147,10 +147,6 @@ theorem cdmPls_get (g : Game) (src pl n : Nat) (cmb : Bool) (ps : List SB.Pl) (i
   · rfl
   · simp only [List.getElem?_modify]; by_cases h : pl = i <;> simp [h] <;> cases ps[i]? <;> rfl
 
-def counterStampTag : Nat := 107
-
-private def counterStampKey (id kind : Nat) : List Int := [Int.ofNat id, Int.ofNat kind]
-
 /-- Counters of one kind on one permanent share the timestamp of the latest placement. -/
 def stampCounterKind (g : Game) (id kind : Nat) : Game :=
   let key := counterStampKey id kind
@@ -170,9 +166,7 @@ def stampCounterKind (g : Game) (id kind : Nat) : Game :=
     (stampCounterKind g id kind).evs = g.evs := rfl
 
 def counterKindStamp (g : Game) (id kind : Nat) : Option Nat :=
-  if ctrsAt g id kind = 0 then none else
-    ((g.ext counterStampTag).find? (fun row => row.take 2 == counterStampKey id kind)).bind
-      (fun row => row[2]?.map Int.toNat)
+  if ctrsAt g id kind = 0 then none else recordedCounterStamp g id kind
 
 def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
@@ -223,7 +217,7 @@ theorem prim_counter_stamp (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0)
   · intro live
     unfold counterKindStamp
     rw [if_neg live, executed]
-    simp [stampCounterKind, onObj, counterStampKey]
+    simp [recordedCounterStamp, stampCounterKind, onObj, counterStampKey]
 
 /-- 120.8 / 119.9: zero amounts are not events and change nothing. -/
 theorem zero_noop (src : Nat) (g : Game) (t pl : Nat) :
