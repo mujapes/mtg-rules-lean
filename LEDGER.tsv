@@ -176,7 +176,7 @@ rule	class	status	theorem	needs	note
 108.2a	behaviour	proved	CardWords.all_trad_same		
 108.2b	behaviour	proved	CardWords.token_not_card		
 108.3	behaviour	proved	CardOwner.holder_move		
-108.3a	behaviour	open		S108-Cards	
+108.3a	behaviour	proved-guarded	CZDeck.communalPlanarObject_owner	S108-Cards	The single-deck Planechase runner assigns every planar card in the shared deck and face-up area to the current planar controller.
 108.3b	behaviour	proved	CovW1b_K10.from_outside	S108-Cards	W1 open: cards brought in from outside: EffI.fromOut exists; ownership leaf not written in W1 | W1b: the card's owner is the player who owned it outside the game
 108.4	behaviour	proved	CardOwner.holder_ctrl		
 108.4a	behaviour	proved	CardOwner.holder_owner		
@@ -359,7 +359,7 @@ rule	class	status	theorem	needs	note
 117.3d	behaviour	proved	GamePass.gpass_rotates		R112: restated on the machine (GamePass.gpass_rotates)
 117.4	behaviour	proved	GamePass.gpass_resolves		
 117.5	behaviour	proved	GameLeaveAll.lrun_all		
-117.6	behaviour	open		B2	
+117.6	behaviour	proved-guarded	Gm.seatAllowed_shared_iff; Gm.gpass_opposing	Shared team turns	Live teammates may act for their team while it has priority. A pass before the end of the round moves priority to a live opposing team.
 117.7	behaviour	proved	TimingLoop.in_response		
 118.1	behaviour	proved	CovR113.cast_unpayable		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 118.2	behaviour	open		S118-Costs	SWEEP: no machine situation: castC has no payment step; mana abilities are separate inputs (.m (.mana ..)) taken before the cast input, which pays from the pool in one step (Gm.cast/payS); "during payment" is not a loop state
@@ -401,7 +401,7 @@ rule	class	status	theorem	needs	note
 118.13c	behaviour	open		S118-Costs	W2 open: as 107.4e (special action costs)
 118.14	behaviour	open		S118-Costs	W2 open: "mana of any type can be spent": pay matches types exactly; no any-type spending mode in payS
 119.1	behaviour	proved	StartLife.no_player_loses		
-119.1a	behaviour	open		S119-Life	cited only in module header StartLife
+119.1a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	S119-Life	Full Two-Headed Giant pregame initializes a configured team of two players at 30 shared life.
 119.1b	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	S119-Life	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
 119.1c	behaviour	proved	StartLife.commander_start		
 119.1d	behaviour	proved	VariantLife.brawl_two		
@@ -447,7 +447,7 @@ rule	class	status	theorem	needs	note
 121.2a	behaviour	open		B8	W1 open: draw-count replacement: RCtx.drawR replaces one draw; no count-level replacement (W6)
 121.2b	behaviour	proved	DrawLimit.second_nothing		
 121.2c	behaviour	proved	DrawEach.drawEach_lib		
-121.2d	behaviour	open		B2	
+121.2d	behaviour	proved-guarded	CovW3_K25.teamDrawE_run; CovW3_K25.teamDrawOrder_perm	S121-DrawingaCard	The shared-turn draw effect orders requests by team from the active team, accepts each team’s seat order, and finishes each player’s requested draws before moving to the next player.
 121.3	behaviour	proved	Zones405.draw_empty		
 121.3a	behaviour	open		S121-DrawingaCard	W0b -> W6: missing hook: replacement of a draw choice made by another player (who may choose a draw for an empty library) not modelled; draw is EffI.draw pl only
 121.4	behaviour	proved	DrawEvent.eff_draw_empty		
