@@ -31,6 +31,18 @@ theorem mana_trig_pool (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o 
   exact ManaAbilityLoop.mana_resolves _ paying c pl src k o (mTrig R c.ps.s.g o a) hw hf hc
     (by simp [ha]) (by simpa [mTrig_tap] using ht)
 
+/-- The normal mana move accepts card-data symbols compiled by
+`symbolAbility`, with the same trigger and payment handling as other abilities. -/
+theorem mana_symbols_pool (R : Rules) (c : CS) (pl src k : Nat) (paying tapCost : Bool)
+    (symbols : List (Bool × ManaAdd.Sym)) (o : GO)
+    (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some (ManaAbilityLoop.symbolAbility tapCost symbols))
+    (ht : (tapCost && !tapOK o) = false) :
+    let a := ManaAbilityLoop.symbolAbility tapCost symbols
+    (Move.apply R (.mana pl src k paying) c).pools =
+      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) :=
+  mana_trig_pool R c pl src k paying o _ hw hf hc ha ht
+
 /-- with no triggered mana abilities in force (mtrig = nothing), the mana ability alone -/
 theorem mana_trig_none (a : MAb) : a.out.add ({} : Mana) = a.out := by
   cases a with | mk t out => cases out; simp [Mana.add]

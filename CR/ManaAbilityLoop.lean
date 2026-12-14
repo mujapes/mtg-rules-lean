@@ -1,4 +1,5 @@
 import CR.GameActivate
+import CR.ManaAdd
 /-!
 # 605.3 activated mana abilities on the loop (R24)
 
@@ -17,6 +18,32 @@ ability that triggered them.
 -/
 namespace CR.ManaAbilityLoop
 open CR CR.Gm
+
+/-- Compile the production symbols in a mana ability's card data. A
+hybrid entry carries the player's choice of which half to produce. -/
+def symbolAbility (tapCost : Bool) (symbols : List (Bool × ManaAdd.Sym)) : MAb :=
+  let pool := symbols.foldl (fun p (first, symbol) => ManaAdd.add p first symbol) ManaAdd.empty
+  { tapC := tapCost, out := ⟨pool .W, pool .U, pool .B, pool .R, pool .G, pool .C⟩ }
+
+theorem symbolAbility_generic (tapCost first : Bool) (n : Nat) :
+    (symbolAbility tapCost [(first, .generic n)]).out = { c := n } := by
+  simp [symbolAbility, ManaAdd.add, ManaAdd.addT, ManaAdd.empty]
+
+theorem symbolAbility_snow (tapCost first : Bool) :
+    (symbolAbility tapCost [(first, .snow)]).out = { c := 1 } := rfl
+
+theorem symbolAbility_phyrexian (tapCost first : Bool) (m : ManaAdd.MT) :
+    (symbolAbility tapCost [(first, .phyrexian m)]).out =
+      (symbolAbility tapCost [(first, .typed m)]).out := rfl
+
+theorem symbolAbility_hybrid (tapCost first : Bool) (m n : ManaAdd.MT) :
+    (symbolAbility tapCost [(first, .hybrid m n)]).out =
+      (symbolAbility tapCost [(first, .typed (if first then m else n))]).out := rfl
+
+theorem symbolAbility_twobrid (tapCost first : Bool) (n : Nat) (m : ManaAdd.MT) :
+    (symbolAbility tapCost [(first, .twobrid n m)]).out =
+      (symbolAbility tapCost [(first, if first then .generic n else .typed m)]).out := by
+  cases first <;> rfl
 
 /-- 605.3a: no priority and no payment asked for: nothing -/
 theorem mana_needs_window (mab) (c : CS) (pl src k : Nat) (h : seatAllowed c.ps.s.g c.ps.holder pl = false) :
