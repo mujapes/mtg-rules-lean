@@ -251,7 +251,7 @@ theorem BookOnly.comp {f h : Game → Game} (hf : BookOnly f) (hh : BookOnly h) 
   intro g
   obtain ⟨a1, a2, a3, a4, a5⟩ := hf (h g)
   obtain ⟨b1, b2, b3, b4, b5⟩ := hh g
-  exact ⟨a1.trans b1, b2.trans a2, a3.trans b3, a4.trans b4, a5.trans b5⟩
+  exact ⟨a1.trans b1, Nat.le_trans b2 a2, a3.trans b3, a4.trans b4, a5.trans b5⟩
 
 theorem foldl_book (F : Nat → Game → Game) (hF : ∀ x, BookOnly (F x)) :
     ∀ (l : List Nat), BookOnly (fun g => l.foldl (fun g x => F x g) g)
