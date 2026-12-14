@@ -38,6 +38,6 @@ theorem search_finds (pl : Nat) (z : Zone) (g : Game) (hz : ¬ (z = .stack ∨ z
   rw [hm]
   rcases entZ_cases z g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] } with e | e <;> rw [e]
   · exact ⟨y, hy, h1, h2⟩
-  · exact ⟨entFix g y, List.mem_map_of_mem hy, by simp [h1], by simp [h2]⟩
+  · exact ⟨entFix _ y, List.mem_map_of_mem hy, by simp [h1], by simp [h2]⟩
 
 end CR.CovW1_K10

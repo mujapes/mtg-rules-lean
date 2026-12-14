@@ -18,7 +18,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.CardTypes CR.EntryAll
 one with the entry replacements in force applied -/
 theorem entZ_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ (entZ .battlefield g (moveFirst q .battlefield g)).objs) (hi : y.p.id = g.fresh) :
-    ∃ y0 ∈ (moveFirst q .battlefield g).objs, y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
+    ∃ y0 ∈ (moveFirst q .battlefield g).objs, y0.zone = .battlefield ∧ y = { y0 with p := entO (entryChoiceInput g (moveFirst q .battlefield g)) y0 .battlefield y0.p } := by
   have hz : ∀ y0 ∈ (moveFirst q .battlefield g).objs, y0.p.id = g.fresh →
       y0.zone = .battlefield ∧ (moveFirst q .battlefield g).fresh ≠ g.fresh := by
     intro y0 hy0 h0
@@ -40,7 +40,7 @@ theorem entZ_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
 theorem first_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ ((EffI.first q .battlefield).run g).objs) (hi : y.p.id = g.fresh) :
     ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && q o)) .battlefield g).objs,
-      y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
+      y0.zone = .battlefield ∧ y = { y0 with p := entO (entryChoiceInput g (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && q o)) .battlefield g)) y0 .battlefield y0.p } := by
   simp only [EffI.run] at hy
   rw [if_neg (by simp)] at hy
   exact entZ_enters _ g hv y hy hi
@@ -49,7 +49,7 @@ theorem first_enters (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
 theorem move_enters (t : Nat) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ ((EffI.move t .battlefield).run g).objs) (hi : y.p.id = g.fresh) :
     ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) .battlefield g).objs,
-      y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
+      y0.zone = .battlefield ∧ y = { y0 with p := entO (entryChoiceInput g (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) .battlefield g)) y0 .battlefield y0.p } := by
   simp only [EffI.run, canMoveCard_other .battlefield _ (by decide)] at hy
   rw [if_neg (by simp)] at hy
   exact entZ_enters _ g hv y hy hi
@@ -60,7 +60,7 @@ theorem entZ_new (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)
   obtain ⟨y0, hy0, e⟩ := entZ_mem _ _ _ y hy
   rcases e with e | e <;> subst e
   · exact newE_of_new _ (new_moveFirst _ _ g hv _ hy0 hi)
-  · exact entFix_newE g y0 (new_moveFirst _ _ g hv _ hy0 (by simpa using hi))
+  · exact entFix_newE _ y0 (new_moveFirst _ _ g hv _ hy0 (by simpa using hi))
 
 /-- THEOREM (400.7): the card an effect puts onto the battlefield is a new object (NewObjE form) -/
 theorem first_new (q : GO → Bool) (g : Game) (hv : Valid12 g) (y : GO)

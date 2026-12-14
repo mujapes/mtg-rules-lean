@@ -17,7 +17,7 @@ theorem move_finds_new (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (hzo 
   simp only [EffI.run, if_neg (show ¬(z = Zone.stack ∨ z = Zone.outside) from fun e => e.elim hz hzo), moveFirst, hr]
   rcases entZ_cases z g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] } with e | e <;> rw [e]
   · exact ⟨y, hy, hyi, hyz⟩
-  · exact ⟨entFix g y, List.mem_map_of_mem hy, by simpa using hyi, by simpa using hyz⟩
+  · exact ⟨entFix _ y, List.mem_map_of_mem hy, by simpa using hyi, by simpa using hyz⟩
 
 /-- 400.7j: the rest of the effect ("that card") is run with exactly that new id -/
 theorem bind_gets_new (e : EffI) (k : Nat → EffI) (g : Game) :

@@ -112,10 +112,11 @@ theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (
     refine ⟨{ o with zone := .exile, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o .exile, ts := g.fresh }).reborn }, ?_, by simp_all [q, nbfx, fixd, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
     simp [g1, StickerClock.renewMoved, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
-  have hy' : entFix g1 y ∈ ((EffI.first q .battlefield).run g1).objs := by
+  let entrant := entFix (entryChoiceInput g1 { g1 with objs := r.1, fresh := g1.fresh + 1, evs := g1.evs ++ [r.2] }) y
+  have hy' : entrant ∈ ((EffI.first q .battlefield).run g1).objs := by
     simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
-  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 (entFix g1 y) hy' (by simpa using hyi) (by simpa using hyz) (by show liveP (moveBf g t .exile) pl = true; unfold moveBf; split <;> exact hl)
+  obtain ⟨o', ho', _, hz, hc⟩ := under_ctrl _ pl g1 entrant hy' (by simpa [entrant] using hyi) (by simpa [entrant] using hyz) (by show liveP (moveBf g t .exile) pl = true; unfold moveBf; split <;> exact hl)
   exact ⟨o', hrun ▸ ho', hz, hc⟩
 
 /-- "Return target card to the battlefield under pl's control". The card is named by its id, so
@@ -130,10 +131,11 @@ theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi 
   have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) x = true :=
     ⟨o, ho, by simp [nbfx, nbf, hi, hz, hn, hfx]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
-  have hy' : entFix g y ∈ ((EffI.move t .battlefield).run g).objs := by
+  let entrant := entFix (entryChoiceInput g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] }) y
+  have hy' : entrant ∈ ((EffI.move t .battlefield).run g).objs := by
     simp only [EffI.run, canMoveCard_other .battlefield _ (by decide), if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
-  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g (entFix g y) hy' (by simpa using hyi) (by simpa using hyz) hl
+  obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g entrant hy' (by simpa [entrant] using hyi) (by simpa [entrant] using hyz) hl
   exact ⟨o', ho', hz', hc⟩
 
 /-- THEOREM (608.2b): an illegal reanimate target is not moved; the effect acts on nothing -/

@@ -2299,7 +2299,7 @@ rule	class	status	theorem	needs	note
 702.154d	behaviour	open		BK/702.154-Enlist	cited only in module header KwInstances | W3 open: as 702.154a
 702.155	heading	open			
 702.155a	behaviour	proved-guarded	CovW3_K15.chapter_entry_readAhead; CovW3_K15.chapter_readAhead_entryTurn	S715-SagaCards	The chapter trigger path reads the entering object’s current identity and entry turn. Read ahead only allows chapters matching the resulting lore count during that turn. Subsequent turns use the normal crossing rule.
-702.155b	behaviour	open	CovW3_K15b.saga_enters_ra	BK/702.155-ReadAhead	W3b partial: as 715.3b
+702.155b	behaviour	proved-guarded	CovW3_K15b.saga_enters_ra; CovW3_K15b.readAhead_choice_follows_move	BK/702.155-ReadAhead	The entry hook clamps the recorded choice to the printed chapter range and adds that many lore counters. A nonstack move carries the choice from the original card to the new identity.
 702.155c	behaviour	proved	CovW3_K15b.ra_redundant	BK/702.155-ReadAhead	cited only in module header KwInstances | W3: the rule reads only whether a read-ahead instance exists
 702.156	heading	open			cited only in module header KwCtrLoop
 702.156a	behaviour	proved	KwCtrLoop.ravenous_enters		
@@ -2696,7 +2696,7 @@ rule	class	status	theorem	needs	note
 715.2e	behaviour	proved-guarded	CovW3_K15b.isFinalChapter_spec	S715-SagaCards	The game-state query checks both that the chapter ability exists now and that its symbol equals the greatest current chapter number.
 715.3	behaviour	proved	CovW3_K15.lore_tba	S715-SagaCards	W3: lore counters are Perm.lore, put by the TBA and read by the chapter row
 715.3a	behaviour	partial	CovW3_K15b.saga_enters_one	S715-SagaCards	Ordinary Saga spells, effects putting a Saga onto the battlefield, and created Saga tokens receive entry lore and can trigger a chapter from the real entry event. The entry hook identifies Sagas by printed chapter instances.
-715.3b	behaviour	partial	CovW3_K15b.saga_enters_ra; CovW3_K15.chapter_entry_readAhead	S715-SagaCards	The entry hook reads and bounds the chosen count for resolving spells and other entering Sagas. It uses the new identity for the latter. Chapter triggers from the entry event require the exact starting count.
+715.3b	behaviour	partial	CovW3_K15b.saga_enters_ra; CovW3_K15b.readAhead_choice_follows_move; CovW3_K15.chapter_entry_readAhead	S715-SagaCards	The entry hook bounds the choice for resolving and nonstack entrants. Its nonstack path follows the zone event from old identity to new. Chapter triggers require the exact starting count. Chapter range is still computed from the entrant profile.
 715.3c	behaviour	proved	CovW3_K15.lore_tba	S715-SagaCards	W3 hub: as 505.4; no stack, waiting list untouched
 715.4	behaviour	open		S715-SagaCards	W3 open: 704.5s on the machine reads Perm.chapterPending, which the loop never sets: "is not the source of a chapter ability that has triggered but not yet left the stack" needs the SBA check to see the waiting list / stack (WG), which Gm.applies/step (Game only) cannot
 716.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour

@@ -206,9 +206,32 @@ entering object) -/
 def entFix (g0 : Game) (x : GO) : GO :=
   if x.p.id == g0.fresh && x.zone == .battlefield then { x with p := entO g0 x .battlefield x.p } else x
 
+/-- Read ahead may be chosen for an existing card before its battlefield
+identity is allocated. Carry that choice through this move's zone event
+for the entry replacement. An entry already keyed by the new identity
+remains usable when there is no choice for the card before the move. -/
+def entryChoiceInput (before moved : Game) : Game :=
+  match moved.evs.getLast? with
+  | some (.zone old new _ .battlefield) =>
+    if new = before.fresh then
+      match ((before.ext 65).filter (fun row => row.head? == some (old : Int))).getLast? with
+      | some [_, choice] =>
+        let ext := fun tag => if tag = 65 then before.ext tag ++ [[(new : Int), choice]] else before.ext tag
+        { before with ext }
+      | _ => before
+    else before
+  | _ => before
+
+@[simp] theorem entryChoiceInput_fresh (before moved : Game) :
+    (entryChoiceInput before moved).fresh = before.fresh := by
+  unfold entryChoiceInput
+  split <;> try rfl
+  split <;> try rfl
+  split <;> rfl
+
 /-- Apply entry replacements and record the counters of the object just moved onto the battlefield. -/
 def entFixGame (g0 g : Game) : Game :=
-  let objects := g.objs.map (entFix g0)
+  let objects := g.objs.map (entFix (entryChoiceInput g0 g))
   let entrant := objects.find? (fun o => o.p.id == g0.fresh && o.zone == .battlefield)
   { g with
     objs := objects
@@ -219,10 +242,10 @@ def entFixGame (g0 g : Game) : Game :=
       else g.ext tag }
 
 @[simp] theorem entFixGame_objs (g0 g : Game) :
-    (entFixGame g0 g).objs = g.objs.map (entFix g0) := rfl
+    (entFixGame g0 g).objs = g.objs.map (entFix (entryChoiceInput g0 g)) := rfl
 
 theorem entFixGame_stamp (g0 g : Game) (o : GO)
-    (found : (g.objs.map (entFix g0)).find? (fun o => o.p.id == g0.fresh && o.zone == .battlefield) = some o)
+    (found : (g.objs.map (entFix (entryChoiceInput g0 g))).find? (fun o => o.p.id == g0.fresh && o.zone == .battlefield) = some o)
     (kind : Int) (present : kind ∈ entryCounterKinds o.p) :
     [Int.ofNat o.p.id, kind, Int.ofNat o.p.ts] ∈ (entFixGame g0 g).ext counterStampTag := by
   simpa only [entFixGame, found, true_or, if_true, battlefieldEntryExt_counters] using entryCounterExt_record o.p g.ext kind present
@@ -247,7 +270,7 @@ theorem mvBf_cases (g : Game) (t : Nat) :
   · exact Or.inr rfl
 
 theorem mvBf_mem (g : Game) (t : Nat) (o : GO) (h : o ∈ (mvBf g t).objs) :
-    ∃ y ∈ (mvBf0 g t).objs, o = y ∨ o = entFix g y := by
+    ∃ y ∈ (mvBf0 g t).objs, o = y ∨ o = entFix (entryChoiceInput g (mvBf0 g t)) y := by
   rcases mvBf_cases g t with e | e <;> rw [e] at h
   · exact ⟨o, h, Or.inl rfl⟩
   · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp h; exact ⟨y, hy, Or.inr rfl⟩
@@ -273,7 +296,7 @@ theorem entZ_cases (z : Zone) (g0 g : Game) :
   · exact Or.inl rfl
 
 theorem entZ_mem (z : Zone) (g0 g : Game) (o : GO) (h : o ∈ (entZ z g0 g).objs) :
-    ∃ y ∈ g.objs, o = y ∨ o = entFix g0 y := by
+    ∃ y ∈ g.objs, o = y ∨ o = entFix (entryChoiceInput g0 g) y := by
   rcases entZ_cases z g0 g with e | e <;> rw [e] at h
   · exact ⟨o, h, Or.inl rfl⟩
   · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp h; exact ⟨y, hy, Or.inr rfl⟩

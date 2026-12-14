@@ -31,7 +31,7 @@ theorem new_mvBf (g : Game) (t : Nat) (hv : Valid12 g) (y : GO) (hy : y ∈ (mvB
   obtain ⟨y0, hy0, e⟩ := mvBf_mem g t y hy
   rcases e with e | e <;> subst e
   · exact newE_of_new _ (new_moveFirst _ _ g hv _ hy0 hi)
-  · exact entFix_newE g y0 (new_moveFirst _ _ g hv _ hy0 (by simpa using hi))
+  · exact entFix_newE _ y0 (new_moveFirst _ _ g hv _ hy0 (by simpa using hi))
 
 /-- the object firstTo moves is in zone z with id f -/
 theorem firstTo_new (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) (r : List GO × Event),
@@ -56,7 +56,7 @@ battlefield enters tapped / with +1/+1 counters exactly as the replacement effec
 it: it is the moved object y0 with `entO` applied, nothing else changed -/
 theorem mvBf_enters (g : Game) (t : Nat) (hv : Valid12 g) (y : GO) (hy : y ∈ (mvBf g t).objs)
     (hi : y.p.id = g.fresh) :
-    ∃ y0 ∈ (mvBf0 g t).objs, y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
+    ∃ y0 ∈ (mvBf0 g t).objs, y0.zone = .battlefield ∧ y = { y0 with p := entO (entryChoiceInput g (mvBf0 g t)) y0 .battlefield y0.p } := by
   have hz : ∀ y0 ∈ (mvBf0 g t).objs, y0.p.id = g.fresh → y0.zone = .battlefield ∧ (mvBf0 g t).fresh ≠ g.fresh := by
     intro y0 hy0 h0
     unfold mvBf0 moveFirst at hy0 ⊢; split at hy0

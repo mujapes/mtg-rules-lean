@@ -95,6 +95,18 @@ theorem saga_enters_ra (g : Game) (o : GO) (p : SB.Perm)
   · unfold raPick; split <;> omega
   · intro hf; unfold raPick; split <;> omega
 
+/-- 715.3b and 702.155b: an entry choice made for the original card
+is the choice read by the replacement for the newly allocated identity. -/
+theorem readAhead_choice_follows_move (before moved : Game) (old final : Nat) (origin : Zone)
+    (choice : Int)
+    (event : moved.evs.getLast? = some (.zone old before.fresh origin .battlefield))
+    (selected : ((before.ext raTag).filter (fun row => row.head? == some (old : Int))).getLast? =
+      some [(old : Int), choice]) :
+    raPick (entryChoiceInput before moved).ext before.fresh final =
+      max 1 (min choice.toNat final) := by
+  simp only [raTag] at selected
+  simp [entryChoiceInput, event, raPick, raTag, selected, List.filter_append, List.getLast?_append]
+
 /-- THEOREM (702.155c): read ahead twice is read ahead once (the rule reads only whether an instance exists) -/
 theorem ra_redundant (p : SB.Perm) (k : Nat) :
     ({ p with kwp := (fReadAhead, k) :: p.kwp }.kwp.any (·.1 == fReadAhead)) =

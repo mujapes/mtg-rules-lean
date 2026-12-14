@@ -93,7 +93,7 @@ theorem move_bf (g : Game) (t : Nat) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
   rcases e with rfl | rfl
   · exact key
   · rcases key with h | h
-    · exact .inl (by rw [entFix_old g o' (Nat.ne_of_lt (hv o' h))]; exact h)
+    · exact .inl (by rw [entFix_old _ o' (by simpa using Nat.ne_of_lt (hv o' h))]; exact h)
     · exact .inr (by unfold entFix; split <;> (try simp only [entO, ↓reduceIte]) <;> exact h)
 
 theorem first_bf (g : Game) (q : GO → Bool) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
@@ -111,7 +111,7 @@ theorem first_bf (g : Game) (q : GO → Bool) (hv : ∀ x ∈ g.objs, x.p.id < g
   rcases e with rfl | rfl
   · exact key
   · rcases key with h | h
-    · exact .inl (by rw [entFix_old g o' (Nat.ne_of_lt (hv o' h))]; exact h)
+    · exact .inl (by rw [entFix_old _ o' (by simpa using Nat.ne_of_lt (hv o' h))]; exact h)
     · exact .inr (by unfold entFix; split <;> (try simp only [entO, ↓reduceIte]) <;> exact h)
 
 end CR.NonpermBf
