@@ -712,3 +712,7 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   The same proposal can include eligible creatures controlled by either
   teammate, each attacking its declared target. Creatures put onto the
   battlefield attacking can also join combat under either teammate's control.
+- 805.4 / 502.1 / 502.3 (Two-Headed Giant): the phasing event reads both active
+  teammates' permanents before applying any change. Both players then untap
+  their phased-in permanents through the existing untap replacements. Goad from
+  an active teammate expires at the new turn transition, even if untap is skipped.

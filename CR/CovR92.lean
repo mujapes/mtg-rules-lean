@@ -149,13 +149,19 @@ theorem begin_triggers (abil : GO → List GPat) (p : TurnPos) (s : WG) (mo : Li
 
 /-! ## 701.15a goad ends at the goader's next turn (R91 leftover) -/
 
-/-- 701.15a: when ap's turn starts (the untap step, either entry path of the machine) no goad made
-by ap remains -/
+/-- 701.15a: goad made by a player expires as that player's turn begins,
+including the shared turn of their team. -/
 theorem goad_over (ap : Nat) (g : Game) :
-    (∀ e ∈ (untapStepG ap g).goad, e.2.1 ≠ ap) ∧ (∀ e ∈ (phUntap ap g).goad, e.2.1 ≠ ap) := by
-  constructor <;>
+    (∀ e ∈ (untapStepG ap g).goad, e.2.1 ≠ ap) ∧
+    (∀ l n (p : TurnPos) (fs : FS), p.turn ≠ fs.pos.turn →
+      ∀ e ∈ (withXqT l n p fs).g.goad, seatAllowed fs.ps.s.g p.active e.2.1 = false) := by
+  constructor
   · intro e he
-    simp only [untapStepG, phUntap, List.mem_filter, bne_iff_ne] at he
+    simp only [untapStepG, List.mem_filter, bne_iff_ne] at he
+    exact he.2
+  · intro l n p fs h e he
+    have hp : (p.turn != fs.pos.turn) = true := by simp [h]
+    simp only [withXqT, hp, ite_true, List.mem_filter, Bool.not_eq_true'] at he
     exact he.2
 
 /-- 701.15a: a creature goaded only by ap is no longer goaded once ap's turn has started -/

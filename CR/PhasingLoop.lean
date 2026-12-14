@@ -64,10 +64,10 @@ theorem out_stays_tapped (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g
 /-- THEOREM (502.3): a phased-in permanent of the active player without a stun counter, whose untap the one
 step does not replace by nothing (R8 701.26a: "doesn't untap" rows), is untapped -/
 theorem in_untaps (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = false)
-    (hb : onBf o = true) (hc : o.p.ctrl = ap) (hs : o.p.ctrs.contains SB.CK.stun = false)
+    (hb : onBf o = true) (hc : seatAllowed (phStep ap g) ap o.p.ctrl = true) (hs : o.p.ctrs.contains SB.CK.stun = false)
     (hr : (ReplGame.replG (phStep ap g) (.tap o.p.id false)).isNone = false) :
     (untapIn (phStep ap g) ap o).p.tapped = false := by
-  simp only [untapIn, ho, hr, Bool.false_or, Bool.false_eq_true, if_false]; exact ap_untapped ap o hb hc hs
+  simpa [untapIn, ho, hr, hc] using ap_untapped o.p.ctrl o hb rfl hs
 
 /-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
 theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl

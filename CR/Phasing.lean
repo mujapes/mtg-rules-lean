@@ -1,4 +1,5 @@
 import CR.GameTap
+import CR.GamePass
 /-!
 # 702.26 phasing — status, not a zone change
 
@@ -148,9 +149,9 @@ theorem withView_none (f : Game → Game) (g : Game) (h : g.out = []) : (withVie
 
 /-! ## 702.26a the phasing event of the untap step (simultaneous) -/
 
-/-- permanents the active player controls, phased in, with phasing: they phase out -/
+/-- permanents the active player or team controls, phased in, with phasing: they phase out -/
 def goingOut (hasPh : GO → Bool) (g : Game) (pl : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.ctrl == pl && hasPh o && !isOut g o.p.id).map (·.p.id)
+  (g.objs.filter fun o => onBf o && seatAllowed g pl o.p.ctrl && hasPh o && !isOut g o.p.id).map (·.p.id)
 
 /-- W3 (610.4, 610.4a): extension-store tag of permanents phased out "until" an event: rows [id];
 such a permanent does not phase in by the untap step's phasing (it phases in by the second one-shot
@@ -160,10 +161,10 @@ def phUntilTag : Nat := 61
 /-- W3 (610.4a): permanent i was phased out "until" an event -/
 def phUntil (g : Game) (i : Nat) : Bool := (g.ext phUntilTag).any (fun r => r.head? == some (i : Int))
 
-/-- permanents of the active player that phased out DIRECTLY: they phase in (702.26h); W3: not those
+/-- permanents of the active player or team that phased out DIRECTLY: they phase in (702.26h); W3: not those
 phased out "until" an event (610.4a) -/
 def comingIn (g : Game) (pl : Nat) : List Nat :=
-  (g.objs.filter fun o => o.zone == .phased && o.p.ctrl == pl && g.out.contains (o.p.id, true) && !phUntil g o.p.id).map (·.p.id)
+  (g.objs.filter fun o => o.zone == .phased && seatAllowed g pl o.p.ctrl && g.out.contains (o.p.id, true) && !phUntil g o.p.id).map (·.p.id)
 
 /-- both lists come from the state BEFORE the event (simultaneous); 702.26m: skipped untap = no event -/
 def phaseEvent (hasPh : GO → Bool) (skip : Bool) (g : Game) (pl : Nat) : Game :=

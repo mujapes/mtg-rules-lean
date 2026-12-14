@@ -74,6 +74,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     xturns := xtAfter n p s.g
     apl := p.active
     atkB := atkKeep p s.g
+    goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
