@@ -1,4 +1,4 @@
-import CR.GameToken
+import CR.GameValidP3
 /-!
 # 111.3, 111.9 on the real Game (GameToken.tokO, R87 coverage)
 
@@ -22,5 +22,27 @@ theorem legendary_named (g : Game) (p : SB.Perm) (nm : Nat) :
     (tokO g { p with name := nm, legend := true }).p.legend = true ∧
     (tokO g { p with name := nm, legend := true }).token = true := by
   simp [tokO, SB.Perm.setF]
+
+open CR.GameValid
+
+/-- 111.10 / 111.11: a named token first uses its predefined profile,
+then the card's Oracle profile if the name has no predefined token. -/
+def namedTokenProfile (predefined oracle : Nat → Option SB.Perm) (player name : Nat) : Option SB.Perm :=
+  ((predefined name).or (oracle name)).map (fun profile => { profile with ctrl := player, name := name })
+
+def createNamedToken (predefined oracle : Nat → Option SB.Perm) (player name : Nat) : EffI :=
+  .tokenOf (fun _ => namedTokenProfile predefined oracle player name)
+
+theorem create_predefined_token (predefined oracle : Nat → Option SB.Perm) (player name : Nat)
+    (g : Game) (profile : SB.Perm) (h : predefined name = some profile) :
+    (createNamedToken predefined oracle player name).run g =
+      create g { profile with ctrl := player, name := name } := by
+  simp [createNamedToken, namedTokenProfile, h, EffI.run]
+
+theorem create_oracle_token (predefined oracle : Nat → Option SB.Perm) (player name : Nat)
+    (g : Game) (profile : SB.Perm) (hp : predefined name = none) (ho : oracle name = some profile) :
+    (createNamedToken predefined oracle player name).run g =
+      create g { profile with ctrl := player, name := name } := by
+  simp [createNamedToken, namedTokenProfile, hp, ho, EffI.run]
 
 end CR.TokenChars111
