@@ -244,7 +244,9 @@ theorem run_not_out (V : SB.G) : ∀ (f : Nat) (l : List GO), (∀ x ∈ l, x.zo
 theorem step_valid5 (g : Game) (h : Valid₅ g) : Valid₅ (Gm.step g) := by
   intro o ho
   unfold Gm.step at ho; split at ho
-  · exact ⟨fun hz => (h o (run_stack_from _ _ _ o ho hz)).1 hz, run_not_out _ _ _ (fun x hx => (h x hx).2) o ho⟩
+  · obtain ⟨old, hOld, rfl⟩ := List.mem_map.mp ho
+    exact ⟨fun hz => (h old (run_stack_from _ _ _ old hOld hz)).1 hz,
+      run_not_out _ _ _ (fun x hx => (h x hx).2) old hOld⟩
   · exact h o ho
 
 /-- W3: the triggered-keyword and game-inherent tables give no spell entries (their keys are odd and above cascKey) -/

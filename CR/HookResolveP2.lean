@@ -41,7 +41,8 @@ theorem run_key (V : SB.G) (o : GO) (hb : onBf o = true) (hd : SB.dies V o.p = f
 theorem step_key (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
     (hd : SB.dies (bfView g) o.p = false) : ∃ o' ∈ (Gm.step g).objs, keyOf o' = keyOf o := by
   unfold Gm.step; split
-  · exact run_key _ o hb hd _ _ ho
+  · obtain ⟨arrived, mem, same⟩ := run_key _ o hb hd _ _ ho
+    exact ⟨_, List.mem_map_of_mem mem, same⟩
   · exact ⟨o, ho, rfl⟩
 
 /-- 613 (layers 4 and 7) keeps the tracked record -/

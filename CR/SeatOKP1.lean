@@ -257,7 +257,10 @@ theorem run_desc (V : SB.G) : ∀ (f : Nat) (l : List GO), ∀ o' ∈ (run V f l
 
 theorem step_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (Gm.step g) := by
   unfold Gm.step; split
-  · exact seats_of (g := g) (fun o' ho' => run_desc _ _ _ o' ho') h
+  · apply seats_of (g := g) _ h
+    intro o ho
+    obtain ⟨old, hOld, rfl⟩ := List.mem_map.mp ho
+    exact run_desc _ _ _ old hOld
   · exact h
 
 /-! ## the effect language: only token creation and gaining control name a player -/

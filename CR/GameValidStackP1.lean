@@ -111,11 +111,10 @@ def Valid₅ (g : Game) : Prop := ∀ o ∈ g.objs, (o.zone = .stack → o.token
 theorem step_valid4 (s : WG) (h4 : Valid₄ s) (h5 : Valid₅ s.g) : Valid₄ { s with g := Gm.step s.g } := by
   intro x hx hs
   obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
-  refine ⟨y, ?_, hid, hyz⟩
-  show y ∈ (Gm.step s.g).objs
-  unfold Gm.step; split
-  · exact run_keeps_stack _ _ _ y hy hyz ((h5 y hy).1 hyz)
-  · exact hy
+  unfold Gm.step
+  split
+  · exact ⟨_, List.mem_map_of_mem (run_keeps_stack _ _ _ y hy hyz ((h5 y hy).1 hyz)), hid, hyz⟩
+  · exact ⟨y, hy, hid, hyz⟩
 
 /-- after SBAs settle (every time a player gets priority, 117.5), every token is on the
 battlefield: 704.5d removed the rest -/

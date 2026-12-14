@@ -572,7 +572,8 @@ theorem v6_of_back (s s' : WG) (hb : Keeps s'.g s.g)
 theorem step_back (g : Game) : Keeps (Gm.step g) g := by
   intro o ho hz
   unfold Gm.step at ho; split at ho
-  · exact ⟨o, run_stack_from _ _ _ o ho hz, rfl, hz⟩
+  · obtain ⟨old, hOld, rfl⟩ := List.mem_map.mp ho
+    exact ⟨old, run_stack_from _ _ _ old hOld hz, rfl, hz⟩
   · exact ⟨o, ho, rfl, hz⟩
 
 theorem wstep_v6 (abil) (s : WG) (h : Valid₆ s) : Valid₆ (wstep abil s) := by

@@ -64,7 +64,8 @@ theorem run_bound (V : G) : ∀ (f : Nat) (l : List GO), (∀ o ∈ l, o.p.id < 
 theorem step_valid (g : Game) (h : Valid₁ g) : Valid₁ (Gm.step g) := by
   unfold Gm.step; split
   · intro o ho
-    exact Nat.lt_of_lt_of_le (run_bound _ _ _ h o ho) (Nat.le_add_right _ _)
+    obtain ⟨old, hOld, rfl⟩ := List.mem_map.mp ho
+    exact Nat.lt_of_lt_of_le (run_bound _ _ _ h old hOld) (Nat.le_add_right _ _)
   · exact h
 
 /-- every output id is an old id from the input, or a new one ≥ f -/
@@ -126,7 +127,8 @@ theorem run_nodup (V : G) : ∀ (f : Nat) (l : List GO), (∀ o ∈ l, o.p.id < 
 
 theorem step_valid₂ (g : Game) (h1 : Valid₁ g) (h2 : Valid₂ g) : Valid₂ (Gm.step g) := by
   unfold Gm.step; split
-  · exact run_nodup _ _ _ h1 h2
+  · simpa only [Valid₂, List.map_map, Function.comp_def, sbaTimestampObject_id] using
+      run_nodup _ _ _ h1 h2
   · exact h2
 
 /-- invariant 3 (holds whenever SBAs are settled, 704.3): every attachment on the battlefield

@@ -10,6 +10,7 @@ import CR.Turn
 import CR.PassRel
 import CR.SortFilter
 import CR.StickerTrace
+import CR.Window
 /-!
 # One game state for all zones — state-based actions across zones
 
@@ -3248,11 +3249,55 @@ def sbaExt (g : Game) (moves : List Event) (start : Nat) (order : List Nat) : Na
   let ext := (ReplGame.wbG (sbaTr g) g).ext
   fun tag => if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order) else ext tag
 
+/-- The resolver records the order chosen by a player using the arriving object's old ID. -/
+def sbaTimestampKey (old : Nat) : Nat := 2 ^ 50 + old
+
+structure SbaArrival where
+  previous : Nat
+  current : Nat
+  player : Nat
+
+def sbaArrivals (moves : List Event) (objects : List GO) : List SbaArrival :=
+  moves.filterMap fun
+    | .zone old new _ _ => (objects.find? (fun o => o.p.id == new)).map fun o => ⟨old, new, holderOf o⟩
+    | _ => none
+
+def sbaTimestampBefore (g : Game) (a b : SbaArrival) : Bool :=
+  let ra := rank g.pls.length g.apl a.player
+  let rb := rank g.pls.length g.apl b.player
+  ra < rb || (ra == rb &&
+    g.picks (a.player, sbaTimestampKey a.previous) ≤ g.picks (b.player, sbaTimestampKey b.previous))
+
+/-- Order simultaneous arrivals by the player who controls or owns the new object.
+The assigned timestamps use the same clock slots as the moves, leaving object IDs alone. -/
+def sbaTimestampPlan (g : Game) (moves : List Event) (objects : List GO) : List (Nat × Nat) :=
+  let arriving := sbaArrivals moves objects
+  let sorted := arriving.mergeSort (sbaTimestampBefore g)
+  (sorted.map (·.current)).zip ((arriving.map (·.current)).mergeSort (· ≤ ·))
+
+/-- When the second arrival has precedence, it receives the earlier of the allocated timestamps. -/
+theorem sbaTimestampPlan_swap (g : Game) (moves : List Event) (objects : List GO)
+    (a b : SbaArrival) (arrivals : sbaArrivals moves objects = [a, b])
+    (slots : a.current ≤ b.current) (precedence : sbaTimestampBefore g a b = false) :
+    sbaTimestampPlan g moves objects = [(b.current, a.current), (a.current, b.current)] := by
+  simp [sbaTimestampPlan, arrivals, List.mergeSort, List.merge, precedence, slots]
+
+def sbaTimestampObject (plan : List (Nat × Nat)) (o : GO) : GO :=
+  { o with p := { o.p with ts := (plan.lookup o.p.id).getD o.p.ts } }
+
+@[simp] theorem sbaTimestampObject_id (plan : List (Nat × Nat)) (o : GO) :
+    (sbaTimestampObject plan o).p.id = o.p.id := rfl
+@[simp] theorem sbaTimestampObject_zone (plan : List (Nat × Nat)) (o : GO) :
+    (sbaTimestampObject plan o).zone = o.zone := rfl
+@[simp] theorem sbaTimestampObject_token (plan : List (Nat × Nat)) (o : GO) :
+    (sbaTimestampObject plan o).token = o.token := rfl
+
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
     let order := sbaStickerOrder g r.2.1 ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag)
-    { g with pls := markPls g, objs := r.1, fresh := r.2.2 + order.length, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
+    let timestamps := sbaTimestampPlan g r.2.1 r.1
+    { g with pls := markPls g, objs := r.1.map (sbaTimestampObject timestamps), fresh := r.2.2 + order.length, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
              lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.2.2 order,
              atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }
   else g
@@ -3276,7 +3321,8 @@ theorem step_attacks_live (g : Game) (ha : applies g = true) (a : BattleAttack)
   have hmem := h
   simp only [step, ha, ite_true, retireBattleAttacks, retainBattleAttacks, List.mem_filter] at hmem
   refine ⟨hmem.1, ?_⟩
-  simpa only [step, ha, ite_true, BattleAttack.live, battleAttackerPresent, battleTargetPresent] using hmem.2
+  simpa only [step, ha, ite_true, BattleAttack.live, battleAttackerPresent, battleTargetPresent,
+    List.any_map, Function.comp_def, sbaTimestampObject, onBf, SB.Perm.isCreature, SB.Perm.hasType] using hmem.2
 
 /-- Removing the last attacker lets the very next SBA view see the battle as unattacked. -/
 theorem step_last_attacker (g : Game) (a : BattleAttack)
@@ -3455,6 +3501,12 @@ theorem m_idts (o : GO) (i : Nat) : m { o with p := { o.p with id := i, ts := i 
 theorem m_id (o : GO) (i : Nat) : m { o with p := { o.p with id := i } } = m o := by
   simp [m, onBf, ceases, w, dT]
 
+theorem M_sbaTimestamp (plan : List (Nat × Nat)) (objects : List GO) :
+    M (objects.map (sbaTimestampObject plan)) = M objects := by
+  unfold M
+  rw [List.map_map]
+  rfl
+
 theorem M_run (V : G) : ∀ (f : Nat) (l : List GO), M (run V f l).1 = M (l.filterMap (act V))
   | _, [] => by simp [run]
   | f, o :: os => by
@@ -3483,7 +3535,7 @@ theorem markPls_live_lt (g : Game) (h : (plView g).any loses = true) :
     · rename_i he; rw [if_neg he] at h; exact live_lt g.pls h
 
 theorem dec (g : Game) (h : applies g = true) : μ (step g) < μ g := by
-  unfold μ step; rw [if_pos h]; simp only; rw [M_run]
+  unfold μ step; rw [if_pos h]; simp only; rw [M_sbaTimestamp, M_run]
   have l1 := markPls_live_le g
   have m1 := M_le (bfView g) g.objs
   unfold applies SB.applies at h
