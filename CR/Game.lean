@@ -896,7 +896,7 @@ Older records already supplied a keyword effect for the original holder. -/
 def stickerKeywordEffects (g : Game) (o : GO) : List (CEff Nat) :=
   (g.ext StickerTrace.tag).filterMap fun r =>
     let current := StickerTrace.holder g.evs r
-    if r.getD 2 0 == 1 && current == (o.p.id : Int) &&
+    if r.getD 2 0 == 1 && 0 ≤ r.getD 6 0 && current == (o.p.id : Int) &&
         (decide (2 ≤ r.getD 8 0) || current != r.getD 3 (-1)) then
       some ⟨.ability, (r.getD 4 0).toNat, 0, 0, fun flags => flags ||| 2 ^ (r.getD 5 0).toNat⟩
     else none
@@ -1321,12 +1321,25 @@ def uA (g : Game) : List Int → Option URow
     else none
   | _ => none
 
+/-- General printed sticker abilities feed the same layer-six row decoder
+as other granted abilities, using the sticker's current holder and timestamp. -/
+def stickerAbilityLine (g : Game) (record : List Int) : Option (List Int) := do
+  let holder := StickerTrace.holder g.evs record
+  if record.getD 2 0 == 1 && 0 ≤ holder &&
+      (2 ≤ record.getD 8 0 || holder != record.getD 3 (-1)) then
+    let (template, index) ← StickerTrace.printedAbilityRef (record.getD 5 0) (record.getD 6 0)
+    some [holder, abRk, 0, Int.ofNat template, record.getD 4 0, -1, Int.ofNat index]
+  else none
+
+def abilityLines (g : Game) : List (List Int) :=
+  g.ext lsTag ++ (g.ext StickerTrace.tag).filterMap (stickerAbilityLine g)
+
 /-- every live store row, type rows first -/
 def uRows (g : Game) : List URow :=
   (rowsT g).map uTr ++ ((g.ext lsTag).filterMap (uC g) ++ (g.ext lsTag).filterMap (uX g) ++
     (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ++
     (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ++
-    (g.ext lsTag).filterMap (uP g) ++ (g.ext lsTag).filterMap (uA g))
+    (g.ext lsTag).filterMap (uP g) ++ (abilityLines g).filterMap (uA g))
 
 /-! ## Own effects and the start -/
 
@@ -1475,7 +1488,7 @@ theorem uP_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uP g)
 theorem abF_tv (md nm k : Nat) (c : CV) : (abF md nm k c).tv = c.tv := by
   unfold abF; split <;> rfl
 
-theorem uA_keeps (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uA g)) : KeepsTv r := by
+theorem uA_keeps (g : Game) (r : URow) (h : r ∈ (abilityLines g).filterMap (uA g)) : KeepsTv r := by
   obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
   unfold uA at h; split at h
   · split at h
@@ -1488,7 +1501,7 @@ theorem rest_keeps (g : Game) (r : URow)
     (h : r ∈ (g.ext lsTag).filterMap (uC g) ++ (g.ext lsTag).filterMap (uX g) ++
     (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ++
     (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ++
-    (g.ext lsTag).filterMap (uP g) ++ (g.ext lsTag).filterMap (uA g)) : KeepsTv r := by
+    (g.ext lsTag).filterMap (uP g) ++ (abilityLines g).filterMap (uA g)) : KeepsTv r := by
   simp only [List.mem_append] at h
   rcases h with ((((h | h) | h) | h) | h) | h
   · exact uC_keeps g r h
@@ -1784,7 +1797,7 @@ theorem uP_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uP g))
     · cases h
   · cases h
 
-theorem uA_form (g : Game) (r : URow) (h : r ∈ (g.ext lsTag).filterMap (uA g)) :
+theorem uA_form (g : Game) (r : URow) (h : r ∈ (abilityLines g).filterMap (uA g)) :
     ∀ c, ∃ a b x, r.f c = { c with abP := a, abG := b, abX := x } := by
   obtain ⟨l, _, h⟩ := List.mem_filterMap.1 h
   unfold uA at h; split at h
@@ -1801,7 +1814,7 @@ theorem uRows_kinds (g : Game) (r : URow) (h : r ∈ uRows g) :
     (∃ t ∈ rowsT g, r = uTr t) ∨ r ∈ (g.ext lsTag).filterMap (uC g) ∨ r ∈ (g.ext lsTag).filterMap (uX g) ∨
     r ∈ (g.ext lsTag).filterMap (uN g 5 .color (·.col) fun c v => { c with col := v }) ∨
     r ∈ (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) ∨
-    r ∈ (g.ext lsTag).filterMap (uP g) ∨ r ∈ (g.ext lsTag).filterMap (uA g) := by
+    r ∈ (g.ext lsTag).filterMap (uP g) ∨ r ∈ (abilityLines g).filterMap (uA g) := by
   unfold uRows at h; simp only [List.mem_append] at h
   rcases h with h | (((((h | h) | h) | h) | h) | h)
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 h; exact Or.inl ⟨t, ht, rfl⟩
@@ -2095,7 +2108,7 @@ open UNow in
 /-- BRIDGE: with no rank-13 store row and no type row that removes rules-text abilities (305.7), s has the
 abilities of its layer-1 value (none face down) -/
 theorem abNow_base {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm)
-    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abNow tab g s = (abOf tab (cvOf g.tbase g (goOf g s))).map (·.2.2) := by
   have keepO : ∀ e ∈ uOwnOf g (goOf g s), ∀ c, abF3 (e.f c) = abF3 c := by
     intro e he c
@@ -2130,7 +2143,7 @@ open UNow in
 /-- THEOREM (113.3 + 613.1f on the one pass): s not face down, no rank-13 row, no 305.7 loss: s has the abilities
 of its layer-1 name (a copy has the copied card's abilities) -/
 theorem abNow_l1 {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = false)
-    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abNow tab g s = tab (l1 g s).name := by
   rw [abNow_base tab g s ha hl]
   simp only [abOf, cvOf, goOf_p, hd]
@@ -2139,7 +2152,7 @@ theorem abNow_l1 {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (h
 open UNow in
 /-- THEOREM (708.2a on the one pass): a face-down object with no rank-13 row has no abilities -/
 theorem abNow_down {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = true)
-    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abNow tab g s = [] := by
   rw [abNow_base tab g s ha hl]
   simp [abOf, cvOf, goOf_p, hd]
@@ -2363,24 +2376,24 @@ def hexPl (g : Game) (pl : Nat) (s : SB.Perm) : Bool :=
 def shroudPl (g : Game) (pl : Nat) : Bool := ((g.pls[pl]?).map (·.shroud)).getD false
 
 /-- 702.21a ward triggers as stack keys (object id, wardRaw sid k): the ward of an object for
-the targeting spell/ability sid with cost k. Ward keys are even (triggered) and above every card
+the targeting spell/ability sid with cost k. Ward keys are 2 modulo 4 and above every card
 ability index (an object has fewer than wardN printed abilities; costs below wardN - 1); cost wardN - 1 marks "paid" -/
 def wardN : Nat := 1024
-def wardRaw (sid k : Nat) : Nat := 2 * (wardN + sid * wardN + k) + 2
+def wardRaw (sid k : Nat) : Nat := 4 * (wardN + sid * wardN + k) + 2
 def wardKey (sid k : Nat) : Nat := wardRaw sid (min k (wardN - 2))
 /-- 701.6a/702.21a: the entry a ward trigger names, as one number (injective, no cap): a target
 event carries (sid, ix) with ix = 0 for a spell (sid = its unique object id) and ix = u + 1 for an
 ability entry with unique entry id u (113.7a: each ability on the stack is its own object) -/
 def ecode (y : Nat × Nat) : Nat := if y.2 = 0 then 2 * y.1 else 2 * (y.2 - 1) + 1
-def isWard (x : Nat × Nat) : Bool := x.2 % 2 == 0 && 2 * wardN + 2 ≤ x.2
+def isWard (x : Nat × Nat) : Bool := x.2 % 4 == 2 && 4 * wardN + 2 ≤ x.2
 /-- 702.85a cascade triggers as stack keys (spell id, cascKey): odd (no activated ability has an
 index of wardN or more), so neither a spell (0), a printed trigger (even) nor a ward key -/
 def cascKey : Nat := 2 * wardN + 1
 def isCasc (x : Nat × Nat) : Bool := x.2 == cascKey
 /-- 702.85b: the cascade instances an object has now (layer 6, kwP6) -/
 def cascN (g : Game) (o : GO) : Nat := ((kwP6 g o).filter fun v => v.1 == SB.Flag.cascade).length
-def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) / wardN
-def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 2 - wardN) % wardN
+def wardSid (x : Nat × Nat) : Nat := ((x.2 - 2) / 4 - wardN) / wardN
+def wardCostOf (x : Nat × Nat) : Nat := ((x.2 - 2) / 4 - wardN) % wardN
 /-- the entry a ward trigger counters: (spell id, 0) or (ability entry id, 1) -/
 def wardTgt (x : Nat × Nat) : Nat × Nat := if wardSid x % 2 = 0 then (wardSid x / 2, 0) else (wardSid x / 2, 1)
 

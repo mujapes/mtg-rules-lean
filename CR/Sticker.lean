@@ -91,7 +91,7 @@ def bOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 4 0)
 
 /-- 123.7a: read the ability printed on an ability sticker before layer effects. -/
 def printedAbility (g : Game) (pl s : Nat) : Option Nat :=
-  if kindOf g pl s = 1 then some (aOf g pl s).toNat else none
+  if kindOf g pl s = 1 ∧ 0 ≤ bOf g pl s then some (aOf g pl s).toNat else none
 
 /-- 123.8a: only a power and toughness sticker has printed power and toughness. -/
 def printedPT (g : Game) (pl s : Nat) : Option (Int × Int) :=
@@ -103,8 +103,15 @@ theorem printedPT_iff (g : Game) (pl s : Nat) (power toughness : Int) :
   by_cases kind : kindOf g pl s = 2 <;> simp [printedPT, kind]
 
 theorem printedAbility_iff (g : Game) (pl s ability : Nat) :
-    printedAbility g pl s = some ability ↔ kindOf g pl s = 1 ∧ (aOf g pl s).toNat = ability := by
-  by_cases kind : kindOf g pl s = 1 <;> simp [printedAbility, kind]
+    printedAbility g pl s = some ability ↔ kindOf g pl s = 1 ∧ 0 ≤ bOf g pl s ∧ (aOf g pl s).toNat = ability := by
+  by_cases kind : kindOf g pl s = 1 <;> by_cases encoded : 0 ≤ bOf g pl s <;> simp [printedAbility, kind, encoded]
+
+/-- 123.7a: read the printed ability instance from an accessible
+nonkeyword ability sticker before any layer effects. -/
+def printedAbilityRef (g : Game) (pl sticker : Nat) : Option (Nat × Nat) :=
+  if kindOf g pl sticker = 1 then
+    StickerTrace.printedAbilityRef (aOf g pl sticker) (bOf g pl sticker)
+  else none
 
 /-- Read the printed word from a selected name sticker. Older access rows may
 lack a printed word. -/
@@ -373,6 +380,23 @@ theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
 @[simp] theorem holder_put_row (pl s i : Nat) (g : Game) :
     holder (put pl s i g) (row g pl s i) = (i : Int) := by
   simp [holder, StickerTrace.holder, row]
+
+/-- The printed ability is an ordinary granted instance in layer six,
+with the placed sticker supplying the object and timestamp. -/
+theorem printedSticker_grant_row (g : Game) (player sticker id template index : Nat)
+    (legal : canPut g player sticker id = true)
+    (printed : printedAbilityRef g player sticker = some (template, index)) :
+    [(id : Int), abRk, 0, (template : Int), (g.fresh : Int), -1, (index : Int)] ∈
+      UNow.abilityLines (put player sticker id g) := by
+  have present := (put_timestamp player sticker id g legal).1
+  unfold printedAbilityRef at printed
+  split at printed
+  · rename_i kind
+    apply List.mem_append_right
+    apply List.mem_filterMap.mpr
+    refine ⟨row g player sticker id, present, ?_⟩
+    simp [UNow.stickerAbilityLine, StickerTrace.holder, row, kind, printed]
+  · cases printed
 
 /-- 123.9: an art sticker records a marker without adding a layer effect. -/
 theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true)

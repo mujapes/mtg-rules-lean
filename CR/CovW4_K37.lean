@@ -63,14 +63,14 @@ theorem pt_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
 
 /-- 123.7: a keyword ability sticker contributes a layer-6 effect to its holder. -/
 theorem ability_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
-    (hk : kindOf g pl s = 1) (o : GO) (target : o.p.id = i) :
+    (hk : kindOf g pl s = 1) (keyword : 0 ≤ bOf g pl s) (o : GO) (target : o.p.id = i) :
     kwN ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩ ∈
       kwEffsOf (put pl s i g) o := by
   apply List.mem_map.mpr
   refine ⟨_, List.mem_append_left _ (List.mem_append_right _ ?_), rfl⟩
   apply List.mem_filterMap.mpr
   refine ⟨row g pl s i, (put_timestamp pl s i g h).1, ?_⟩
-  simp [stickerKeywordEffects, StickerTrace.holder, row, hk, target]
+  simp [stickerKeywordEffects, StickerTrace.holder, row, hk, keyword, target]
 
 /-- THEOREM (123.4): an object without a sticker on it is not stickered -/
 theorem not_stickered (g : Game) (i : Nat) (h : ∀ r ∈ g.ext sTag, holder g r ≠ (i : Int)) : stickered g i = false := by

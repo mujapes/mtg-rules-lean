@@ -317,7 +317,7 @@ theorem up_functions (k pl i : Nat) (r : List Nat) (g : Game) (h : deck g k pl =
 
 /-- 708.2a on the one pass: a face-down card (no rank-13 row, no 305.7 loss) has none of its triggered abilities -/
 theorem down_silent (g : Game) (o : GO) (k : Nat) (h : fdRow o.p.id ∈ g.down)
-    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     Gm.trigHas g o k = false := by
   have hd : g.down.any (·.1 == o.p.id) = true := List.any_eq_true.mpr ⟨_, h, by simp [fdRow]⟩
   apply Gm.trigHas_none

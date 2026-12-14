@@ -70,7 +70,7 @@ theorem trigNew_length (abil fx once pre g evs) :
 /-- 708.2a (R26, GAPS 315) on the one pass: a face-down object (no rank-13 row, no 305.7 loss) has no printed
 triggered ability instance, so none of them is collected by the loop (the state the event looks in decides) -/
 theorem facedown_no_abil (g : Game) (o : GO) (k : Nat) (h : g.down.any (·.1 == o.p.id) = true)
-    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     trigHas g o k = false := by
   apply trigHas_none
   have hv := abF3_pass g o ha hl

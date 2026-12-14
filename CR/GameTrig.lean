@@ -124,7 +124,7 @@ open UNow in
 /-- with no rank-13 store row and no type row that removes rules-text abilities (305.7), the ability fields of o's
 value in the one pass are those of its layer-1 value -/
 theorem abF3_pass (g : Game) (o : GO)
-    (ha : (g.ext lsTag).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abF3 (uNow g.tbase g o o.p.id) = abF3 (cvOf g.tbase g o) := by
   have keepO : ∀ e ∈ uOwnOf g o, ∀ c, abF3 (e.f c) = abF3 c := by
     intro e he c
@@ -163,7 +163,7 @@ def hasAbil (_g : Game) (o : GO) : Bool := onBf o || cmdAbil o
 
 /-- BRIDGE: not face down, no rank-13 row, no 305.7 loss: o has every printed triggered ability -/
 theorem trigHas_plain (g : Game) (o : GO) (k : Nat) (hd : downNow g o.p.id = false)
-    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     trigHas g o k = true := by
   have hv := abF3_pass g o ha hl
   simp only [abF3, UNow.cvOf, hd, Prod.mk.injEq] at hv
@@ -175,9 +175,14 @@ theorem trigHas_none (g : Game) (o : GO) (k : Nat) (h : (UNow.uNow g.tbase g o o
     trigHas g o k = false := by
   unfold trigHas; rw [h]
 
-/-- the stack key of a GRANTED triggered-ability instance (nm, k): even like every triggered key, above every
-printed index (2^32 offset), injective in (nm, k) (Cantor pairing); card data resolves it (Rules.eff) -/
-def grantKey (nm k : Nat) : Nat := 2 * (2 ^ 32 + ((nm + k) * (nm + k + 1) / 2 + k)) + 2
+/-- The key of a granted triggered ability. It is divisible by four,
+separate from ward keys and printed indices. Card data resolves it through Rules.eff. -/
+def grantKey (nm k : Nat) : Nat := 4 * (2 ^ 32 + ((nm + k) * (nm + k + 1) / 2 + k)) + 4
+
+theorem grantKey_not_ward (id nm k : Nat) : isWard (id, grantKey nm k) = false := by
+  simp only [isWard, grantKey]
+  have residue : (4 * (2 ^ 32 + (nm + k) * (nm + k + 1) / 2 + k) + 4) % 4 = 0 := by omega
+  simp [residue]
 
 /-- 113 / 613.1f: the GRANTED triggered-ability instances (nm, k) o has in the one pass (abG: granted by rank-13
 rows, kept through later "loses" rows) whose pattern (Game.trgT nm)[k] matches the event -/

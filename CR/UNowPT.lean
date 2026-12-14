@@ -215,7 +215,7 @@ def nub : List Nat → List Nat
 /-- the card names whose abilities an object can have in the pass: layer-1 names and rank-13 grants -/
 def names (g : Game) : List Nat :=
   nub ((g.objs.map fun x => (l1 g x.p).name) ++
-    (g.ext lsTag).filterMap fun r => match r with
+    (abilityLines g).filterMap fun r => match r with
       | _ :: rk :: _ :: nm :: _ => if rk == abRk then some nm.toNat else none
       | _ => none)
 

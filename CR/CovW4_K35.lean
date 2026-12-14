@@ -15,7 +15,7 @@ theorem cmd_functions (g : Game) (o : GO) (hz : o.zone = .command) (hn : o.p.non
   simp [Gm.hasAbil, Gm.cmdAbil, hz, hn]
 
 theorem facedown_silent (g : Game) (o : GO) (k : Nat) (hd : g.down.any (·.1 == o.p.id) = true)
-    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     Gm.trigHas g o k = false := by
   apply Gm.trigHas_none
   have hv := Gm.abF3_pass g o ha hl

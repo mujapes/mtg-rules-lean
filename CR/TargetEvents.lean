@@ -279,8 +279,18 @@ private theorem uNow_events (tb : Nat → TyV) (g : Game) (o : GO) (events : Lis
     unfold UNow.uOwnOf
     rw [kw]
     rfl
+  have line (record : List Int) :
+      UNow.stickerAbilityLine { g with evs := events } record = UNow.stickerAbilityLine g record := by
+    have held : StickerTrace.holder ({ g with evs := events } : Game).evs record =
+        StickerTrace.holder g.evs record := holders record
+    simp only [UNow.stickerAbilityLine, held]
+  have lines : UNow.stickerAbilityLine { g with evs := events } = UNow.stickerAbilityLine g :=
+    funext line
+  have rows : UNow.uRows { g with evs := events } = UNow.uRows g := by
+    simp only [UNow.uRows, UNow.abilityLines, lines]
+    rfl
   unfold UNow.uNow UNow.uOwn
-  simp only [own]
+  simp only [own, rows]
   rfl
 
 theorem uG_post (g : Game) (n0 : Nat) :

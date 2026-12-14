@@ -5,6 +5,13 @@ namespace CR.StickerTrace
 /-- Extension store tag for placed stickers. -/
 def tag : Nat := 80
 
+/-- An ability-sticker value with a negative second field references
+a printed ability instance. Nonnegative values retain the keyword format. -/
+def printedAbilityRef (template field : Int) : Option (Nat × Nat) :=
+  if template ≥ 0 ∧ field < 0 then
+    some (template.toNat, (-field - 1).toNat)
+  else none
+
 /-- A sticker stays on a card entering a public zone. Phasing keeps its holder. -/
 def keepsStickers : Zone → Bool
   | .hand | .library | .outside => false

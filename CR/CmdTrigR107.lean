@@ -46,7 +46,7 @@ theorem cmd_other_silent (g : Game) (o : GO) (hz : o.zone = .command) (he : o.em
 /-- THEOREM (708.2a kept, on the one pass): a face-down object (no rank-13 row, no 305.7 loss) has none of its
 triggered abilities, in any zone -/
 theorem down_silent (g : Game) (o : GO) (k : Nat) (h : g.down.any (·.1 == o.p.id) = true)
-    (ha : (g.ext lsTag).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ha : (UNow.abilityLines g).filterMap (UNow.uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     trigHas g o k = false := by
   apply trigHas_none
   have hv := abF3_pass g o ha hl

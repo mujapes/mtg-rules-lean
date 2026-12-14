@@ -81,25 +81,30 @@ theorem fixed_two {α : Type} (ids : List Nat) (base : LayerMap.M α) (i : Nat) 
 def uRowN (L : Layer) (t : Game → Nat) (md v : Int) (g : Game) (get : UNow.CV → Nat) (put : UNow.CV → Nat → UNow.CV) : UNow.URow :=
   ⟨L, ((t g : Nat) : Int), g.fresh, false, true, fun _ => true, fun _ => true, fun c => put c (lsBits md v.toNat (get c))⟩
 
-theorem uRows_colE (t : Game → Nat) (md v : Int) (g : Game) (hg : g.ext lsTag = []) :
+theorem uRows_colE (t : Game → Nat) (md v : Int) (g : Game) (hg : g.ext lsTag = [])
+    (noStickers : g.ext StickerTrace.tag = []) :
     UNow.uRows ((colE t md v false).run g) = [uRowN .color t md v g (fun c : UNow.CV => c.col) fun c v => { c with col := v }] := by
-  simp [UNow.uRows, rowsT, colE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA,
+  simp only [lsTag, StickerTrace.tag] at hg noStickers
+  simp [UNow.uRows, rowsT, colE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, noStickers, lsTag, StickerTrace.tag,
     lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
 
 /-- 611.2c/611.2e + 613.1e on the loop's reader (the one pass): a colour row written for object t applies to it
 at the very next read: with no other store row and no own effects, its colour is the row's (set / add / remove)
 applied to its layer-1 colour -/
 theorem colE_applies (t : Game → Nat) (md v : Int) (g : Game) (s : SB.Perm) (hi : s.id = t g)
-    (hg : g.ext lsTag = []) (ho : UNow.uOwn ((colE t md v false).run g) (goOf ((colE t md v false).run g) s) = []) :
+    (hg : g.ext lsTag = []) (noStickers : g.ext StickerTrace.tag = [])
+    (ho : UNow.uOwn ((colE t md v false).run g) (goOf ((colE t md v false).run g) s) = []) :
     colNow ((colE t md v false).run g) s = lsBits md v.toNat (l1 ((colE t md v false).run g) s).color := by
-  unfold colNow; rw [UNow.uNow_store _ _ _ ho, uRows_colE t md v g hg, UNow.uPass_one]
+  unfold colNow; rw [UNow.uNow_store _ _ _ ho, uRows_colE t md v g hg noStickers, UNow.uPass_one]
   simp [UNow.URow.g, UNow.URow.hits, uRowN, hi, UNow.uBase, UNow.cvOf, goOf_p]
 
-theorem uRows_kwE2 (t : Game → Nat) (v : Int) (g : Game) (hg : g.ext lsTag = []) :
+theorem uRows_kwE2 (t : Game → Nat) (v : Int) (g : Game) (hg : g.ext lsTag = [])
+    (noStickers : g.ext StickerTrace.tag = []) :
     UNow.uRows ((kwE t 2 v false).run ((kwE t 1 v false).run g)) =
       [uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }),
        uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v })] := by
-  simp [UNow.uRows, rowsT, kwE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA,
+  simp only [lsTag, StickerTrace.tag] at hg noStickers
+  simp [UNow.uRows, rowsT, kwE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, noStickers, lsTag, StickerTrace.tag,
     lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
 
 /-- 113.10c on the loop's reader (layer 6 of the one pass): an object with no other store row and no own
@@ -107,10 +112,11 @@ effects, given an ability bit by one row and losing it by a later row, does not 
 gives it -/
 theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p.id = t g)
     (hi2 : o.p.id = t ((kwE t 1 v false).run g)) (hg : g.ext lsTag = [])
+    (noStickers : g.ext StickerTrace.tag = [])
     (ho : UNow.uOwn ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o = []) :
     kw6 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o =
       lsBits 2 v.toNat (lsBits 1 v.toNat (l1 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o.p).kw) := by
-  rw [kw6_eq, UNow.uNow_store _ _ _ ho, uRows_kwE2 t v g hg]
+  rw [kw6_eq, UNow.uNow_store _ _ _ ho, uRows_kwE2 t v g hg noStickers]
   rw [UNow.uPass_fixed_two _ _ (uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
     (uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
     rfl rfl rfl ?_ rfl ?_ ?_ ?_ ?_]

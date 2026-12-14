@@ -224,7 +224,7 @@ theorem kt_not_other (k : Nat × Nat) (h : isKT k = true) :
   have h3 : ktBase ≤ k.2 := of_decide_eq_true h2
   rw [ktBase_eq] at h3
   refine ⟨by omega, fun i => by omega, ?_, ?_⟩
-  · simp [isWard, h1]
+  · simp [isWard, show k.2 % 4 ≠ 2 by omega]
   · simp only [isCasc, cascKey, wardN, beq_eq_false_iff_ne, ne_eq]; omega
 
 end CR.KwTrigGen
