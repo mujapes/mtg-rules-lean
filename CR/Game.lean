@@ -3173,15 +3173,50 @@ write-back (one-shot rows go): the traces of every permanent that would die in t
 def sbaTr (g : Game) : List (Nat × Nat × Nat) :=
   (g.objs.filter fun o => onBf o && dies (bfView0 g) o.p).flatMap fun o => ReplGame.traceG g (sbaE g o)
 
-def sbaExt (g : Game) : Nat → List (List Int) := (ReplGame.wbG (sbaTr g) g).ext
+/-- Choice key for the owner of a separating permanent. The value is the
+chosen component's old ID plus one, or zero for the permanent's main card. -/
+def stickerHeirKey (permanent : Nat) : Nat := 2 ^ 48 + permanent
+
+private def stickerHeir (g : Game) (moves history : List Event) (main : Int) : Option Nat :=
+  moves.findSome? fun e => match e with
+    | .zone old new .phased dest =>
+      if StickerTrace.keepsStickers dest then do
+        let component ← g.objs.find? (·.p.id == old)
+        let parent ← component.partOf
+        let owner ← g.objs.find? (fun o => o.p.id == parent || (o.p.id : Int) == main)
+        if g.picks (owner.owner, stickerHeirKey parent) == old + 1 &&
+            history.any (fun event => match event with
+              | .zone before after .battlefield z => before == parent && (after : Int) == main && z == dest
+              | _ => false) then some new else none
+      else none
+    | _ => none
+
+/-- State-based moves are logged separately. Fold their zone changes into
+each affected sticker record before any later effect appends to the main log. -/
+def sbaStickerRow (g : Game) (moves : List Event) (row : List Int) : List Int :=
+  let old := StickerTrace.holder g.evs row
+  let main := moves.foldl StickerTrace.followMove old
+  let history := (g.evs.drop (row.getD 7 0).toNat) ++ moves
+  let next := ((stickerHeir g moves history main).map Int.ofNat).getD main
+  if next == old then row else StickerTrace.rebase g.evs.length next row
+
+def sbaExt (g : Game) (moves : List Event) : Nat → List (List Int) :=
+  let ext := (ReplGame.wbG (sbaTr g) g).ext
+  fun tag => if tag = StickerTrace.tag then (ext tag).map (sbaStickerRow g moves) else ext tag
 
 def step (g : Game) : Game :=
   if applies g then
     let r := run (bfView g) g.fresh g.objs
     { g with pls := markPls g, objs := r.1, fresh := r.2.2, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
-             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g,
+             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1,
              atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }   -- W1: 608.2h last known information of every permanent as the round begins   -- every other field (effects, phasing, face-down, choices) is kept
   else g
+
+theorem step_sticker_rows (g : Game) (applied : applies g = true) :
+    (step g).ext StickerTrace.tag =
+      ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag).map
+        (sbaStickerRow g (run (bfView g) g.fresh g.objs).2.1) := by
+  simp [step, applied, sbaExt]
 
 /-- The next round has a subset of the recorded links, all live on the new board. -/
 theorem step_attacks_live (g : Game) (ha : applies g = true) (a : BattleAttack)

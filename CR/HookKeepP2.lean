@@ -49,12 +49,13 @@ theorem counterWG_hk (s : WG) (t : Nat) : WK s (counterWG s t) := by
     · exact (leaveStack_hk s t .graveyard).trans (XE.hk ⟨rfl, rfl, rfl⟩)
     · exact leaveStack_hk _ _ _
 
-/-- R7: the SBA round writes back only the replacement rows (ext 70) -/
+/-- The SBA round preserves the sneak target ledger. -/
 theorem step_hk (g : Game) : HK g (Gm.step g) := by
   unfold Gm.step; split
   · refine ⟨rfl, rfl, ?_⟩
-    show g.ext KwSneak.sneakTgtTag <+: sbaExt g KwSneak.sneakTgtTag
-    unfold sbaExt ReplGame.wbG; split
+    show g.ext KwSneak.sneakTgtTag <+: sbaExt g _ KwSneak.sneakTgtTag
+    simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, show (23 : Nat) ≠ 80 by decide, if_false]
+    unfold ReplGame.wbG; split
     · exact List.prefix_refl _
     · simp [ReplGame.rTag, KwSneak.sneakTgtTag]
   · exact HK.refl _

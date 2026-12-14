@@ -20,6 +20,14 @@ Legacy rows rely on the game’s nonreused object IDs and start at the beginning
 def holder (events : List Event) (r : List Int) : Int :=
   (events.drop (r.getD 7 0).toNat).foldl followMove (r.getD 3 (-1))
 
+/-- Restart a holder trace at the boundary between the main log and a
+separately recorded transition, retaining its timestamp and name position. -/
+def rebase (cursor : Nat) (target : Int) (row : List Int) : List Int :=
+  match row with
+  | owner :: id :: kind :: _ :: timestamp :: a :: b :: metadata =>
+    [owner, id, kind, target, timestamp, a, b, (cursor : Int), 2] ++ metadata.drop 2
+  | _ => row
+
 /-- Appending events that do not move objects leaves every sticker holder unchanged. -/
 theorem holder_append (events extra : List Event) (r : List Int)
     (keeps : ∀ event ∈ extra, ∀ i, followMove i event = i) :

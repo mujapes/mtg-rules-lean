@@ -7,12 +7,9 @@ open CR CR.Gm CR.GameValid
 /-- Keep the printed effect, timestamp, and any name insertion data as the
 component's sticker becomes a sticker on the containing permanent. -/
 def adoptRow (events : List Event) (component permanent : Nat) (row : List Int) : List Int :=
-  match row with
-  | owner :: id :: kind :: _ :: timestamp :: a :: b :: metadata =>
-    if StickerTrace.holder events row == (component : Int) then
-      [owner, id, kind, (permanent : Int), timestamp, a, b, (events.length : Int), 2] ++ metadata.drop 2
-    else row
-  | _ => row
+  if StickerTrace.holder events row == (component : Int) then
+    StickerTrace.rebase events.length (permanent : Int) row
+  else row
 
 theorem adoptRow_holder (events : List Event) (component permanent : Nat)
     (owner id kind old timestamp a b : Int) (metadata : List Int)
@@ -21,7 +18,7 @@ theorem adoptRow_holder (events : List Event) (component permanent : Nat)
     let row := adoptRow events component permanent (owner :: id :: kind :: old :: timestamp :: a :: b :: metadata)
     StickerTrace.holder events row = (permanent : Int) ∧ row[4]? = some timestamp := by
   simp [adoptRow, held]
-  simp [StickerTrace.holder]
+  simp [StickerTrace.holder, StickerTrace.rebase]
 
 def canAdopt (g : Game) (zone : Zone) (component permanent : Nat) : Bool :=
   component != permanent &&
