@@ -23,7 +23,7 @@ theorem dealtBy_append (S : Nat → Bool) (a b : List Event) :
 /-- 120.9: an instruction of a source outside S adds nothing to S's damage dealt -/
 theorem prim_other (S : Nat → Bool) (src : Nat) (hS : S src = false) (g : Game) (p : Prim) :
     dealtBy S (prim src g p).evs = dealtBy S g.evs := by
-  cases p <;> simp only [prim] <;> (try split) <;> (try split) <;> simp [dealtBy, dmgOf, hS, setLife, onObj]
+  cases p <;> simp only [prim] <;> (try split) <;> (try split) <;> simp [dealtBy, dmgOf, hS, setLife, onObj, specialCounterPlacement, namedCounterPlacement, counterPlacementEvent]
 
 theorem runPrims_other (S : Nat → Bool) (src : Nat) (hS : S src = false) :
     ∀ (ps : List Prim) (g : Game), dealtBy S (runPrims src g ps).evs = dealtBy S g.evs
