@@ -30,6 +30,11 @@ inductive OpeningAction where
   | place (id : Nat)
   | reveal (id : Nat)
 
+/-- An action a card allows before its player declares a mulligan or keep. -/
+structure MulliganAction where
+  legal : Game → Bool
+  effect : EffI
+
 structure Cfg where
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
@@ -48,6 +53,7 @@ structure Cfg where
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
   mulliganRank : Nat → Nat → Option Nat := fun _ _ => none -- mulligan round and seat; defaults to openingRank
+  mulliganActions : Nat → Nat → List MulliganAction := fun _ _ => [] -- seat and mulligan round
   openingAbil : GO → List GPat := fun _ => [] -- printed abilities checked on pregame actions
   openingActions : Nat → List OpeningAction := fun _ => [] -- actions in each player’s chosen order
   openingRevealLegal : Nat → Game → GO → Bool := fun _ _ _ => false
@@ -102,12 +108,20 @@ library, then draw the new hand. -/
 def mullRedraw (c : Cfg) (pl : Nat) (order : List Nat) (g : Game) : Game :=
   drawN pl (handN c pl) (shuffle pl order (toLibAll pl (handIds pl g) g))
 
-/-- London mulligan with the variant's count: shuffle-redraw per mulligan, then bottomN cards on the bottom -/
+/-- 103.5b: check each requested action against the current hand and game. -/
+def runMulliganActions (c : Cfg) (pl round : Nat) (g : Game) : Game :=
+  (c.mulliganActions pl round).foldl (fun state action =>
+    if action.legal state then action.effect.run state else state) g
+
+/-- London mulligan with the variant's count. Each declaration can follow
+the permitted pre-declaration actions, including a choice to keep. -/
 def mullsV (c : Cfg) (pl : Nat) (requested : List (List Nat)) (bot : List Nat) (g : Game) : Game :=
   let shs := requested.take (mullLimit c pl)
-  if shs = [] then g else
-  let g1 := shs.foldl (fun state order => mullRedraw c pl order state) g
-  bottomNew pl g1.fresh (toLibAll pl (bot.take (bottomN c shs.length)) g1)
+  let g1 := shs.zipIdx.foldl (fun state row =>
+    mullRedraw c pl row.1 (runMulliganActions c pl row.2 state)) g
+  let kept := if shs.length < mullLimit c pl then runMulliganActions c pl shs.length g1 else g1
+  if shs = [] then kept
+  else bottomNew pl kept.fresh (toLibAll pl (bot.take (bottomN c shs.length)) kept)
 
 /-- 103.2a/c/e: zone set-up before shuffling -/
 def setupZ (c : Cfg) (g : Game) : Game :=
@@ -173,11 +187,14 @@ keep their hands bottom the required cards, then each mulligan in this round
 redraws before the next round starts. -/
 def mullRoundV (c : Cfg) (ml : Nat → List (List Nat) × List Nat)
     (seats : List Nat) (round : Nat) (g : Game) : Game :=
+  let deciding := seats.foldl (fun state pl =>
+    if round ≤ (ml pl).1.length ∧ round < mullLimit c pl then runMulliganActions c pl round state
+    else state) g
   let kept := seats.foldl (fun state pl =>
     let (shuffles, bottom) := ml pl
     if shuffles.length = round ∧ round ≠ 0 then
       bottomNew pl state.fresh (toLibAll pl (bottom.take (bottomN c round)) state)
-    else state) g
+    else state) deciding
   seats.foldl (fun state pl =>
     match (ml pl).1[round]? with
     | none => state

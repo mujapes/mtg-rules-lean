@@ -119,8 +119,12 @@ card on the bottom (the first mulligan does not count): the library gets back no
 theorem free_first (c : Cfg) (hf : freeMull c = true) (pl : Nat) (o : List Nat) (bot : List Nat) (g : Game) :
     mullsV c pl [o] bot g =
       if handN c pl = 0 then g
-      else bottomNew pl (mullRedraw c pl o g).fresh (mullRedraw c pl o g) := by
-  by_cases hz : handN c pl = 0 <;> simp [mullsV, mullLimit, bottomN, hf, toLibAll, hz]
+      else let kept := runMulliganActions c pl 1 (mullRedraw c pl o (runMulliganActions c pl 0 g))
+           bottomNew pl kept.fresh kept := by
+  by_cases hz : handN c pl = 0
+  · simp [mullsV, mullLimit, hz]
+  · have hlt : 1 < handN c pl + 1 := by omega
+    simp [mullsV, mullLimit, bottomN, hf, toLibAll, hz, hlt]
 
 theorem first_team_mull_free (c : Cfg) (h : c.v = .twoHG ∨ ∃ a, c.v = .archenemy a) :
     bottomN c 1 = 0 := by

@@ -52,7 +52,7 @@ rule	class	status	theorem	needs	note
 103.4e	behaviour	open		B7	
 103.5	behaviour	proved	PregameV.bottomN_mullLimit		Pregame caps supplied mulligans when the kept hand would reach zero cards. DrawCount.opening_seven_draws proves the standard opening draw count.
 103.5a	behaviour	open		B7	cited only in module header Vanguard
-103.5b	behaviour	open		B7	
+103.5b	behaviour	partial	PregameV.runMulliganActions	B7	Card-data actions can run before a player declares a mulligan or keep. Each action checks legality on the current state and does not consume a mulligan.
 103.5c	behaviour	proved	CovW4_K36.first_team_mull_free	B7	Configured multiplayer variants and Brawl apply the first free mulligan to each player.
 103.5d	behaviour	open		B7	
 103.6	behaviour	open		B7	cited only in module header Pregame
