@@ -18,5 +18,8 @@ by rule with theorems quantified over all game states (not worked examples).
 Checked with Lean 4.36.0: `LEAN_PATH=<lean>/lib/lean:. lean CR/<File>.lean`
 (build imported modules to `.olean` first with `lean -o CR/X.olean CR/X.lean`).
 
+Pushes run a clean stock Lean build and trust audit. To run the additional
+heartbeat profiler, manually run **trusted gate** with `profile_proofs` enabled.
+
 Magic: The Gathering is a trademark of Wizards of the Coast. Unofficial fan work,
 not affiliated with or endorsed by Wizards of the Coast.
