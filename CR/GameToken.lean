@@ -1,4 +1,5 @@
 import CR.GameTrig
+import CR.GameEff
 /-!
 # Tokens: 111.1, 701.7a create, 111.7/111.8 and 704.5d
 
@@ -21,7 +22,8 @@ def tokE (g : Game) (p : SB.Perm) : GO := { tokO g p with p := entO g (tokO g p)
 def create (g : Game) (p : SB.Perm) : Game :=
   { g with objs := g.objs ++ [tokE g p],
            fresh := g.fresh + 1,
-           evs := g.evs ++ [.created g.fresh] }
+           evs := g.evs ++ [.created g.fresh],
+           ext := entryCounterExt (tokE g p).p g.ext }
 
 def createN (p : SB.Perm) : Nat → Game → Game
   | 0, g => g
@@ -46,6 +48,12 @@ theorem tokE_p (g : Game) (p : SB.Perm) :
 @[simp] theorem tokE_ctype (g : Game) (p : SB.Perm) : (tokE g p).p.ctype = p.ctype := by rw [tokE_p]; rfl
 @[simp] theorem tokE_subs (g : Game) (p : SB.Perm) : (tokE g p).p.subs = p.subs := by rw [tokE_p]; rfl
 @[simp] theorem tokE_attached (g : Game) (p : SB.Perm) : (tokE g p).p.attached = p.attached := by rw [tokE_p]; rfl
+theorem create_counter_stamp (g : Game) (p : SB.Perm) (key : Int)
+    (counter : key ∈ entryCounterKinds (tokE g p).p) :
+    [Int.ofNat g.fresh, key, Int.ofNat g.fresh] ∈ (create g p).ext counterStampTag := by
+  have recorded := entryCounterExt_record (tokE g p).p g.ext key counter
+  simpa [create, tokE, tokO, entO, SB.Perm.setF] using recorded
+
 /-- no replacement in force: the token enters exactly as created -/
 theorem tokE_plain (g : Game) (p : SB.Perm) (h1 : g.entT (tokO g p) = false) (h2 : g.entP1 (tokO g p) = 0) :
     tokE g p = tokO g p := by

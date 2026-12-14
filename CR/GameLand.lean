@@ -1,4 +1,5 @@
 import CR.GameCast
+import CR.GameEff
 /-!
 # Playing a land on the combined game (305.1, 305.2, 116.2a, 116.3, 505.6b)
 
@@ -17,11 +18,24 @@ structure LS where
   drops : Nat := 0          -- lands played this turn (305.2)
 
 def toBf (g : Game) (o : GO) : Game :=
+  let entering := entCopy g o (entO g o .battlefield ({ o.p with id := g.fresh, ts := g.fresh }).reborn)
   { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .battlefield, p := entCopy g o (entO g o .battlefield ({ o.p with id := g.fresh, ts := g.fresh }).reborn) }],   -- 614.12 (R27); R9 616.1c
+                   [{ o with zone := .battlefield, p := entering }],
            fresh := g.fresh + 1,
-           tback := entTb g o g.fresh,   -- R9 616.1d
-           evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] }
+           tback := entTb g o g.fresh,
+           evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield],
+           ext := entryCounterExt entering g.ext }
+
+theorem toBf_counter_stamp (g : Game) (o : GO) :
+    ∃ entrant ∈ (toBf g o).objs, entrant.p.id = g.fresh ∧
+      ∀ key ∈ entryCounterKinds entrant.p,
+        [Int.ofNat g.fresh, key, Int.ofNat g.fresh] ∈ (toBf g o).ext counterStampTag := by
+  unfold toBf
+  refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, ?_⟩
+  · simp [entO]
+  · intro key hasCounter
+    have recorded := entryCounterExt_record _ g.ext key hasCounter
+    simpa [entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF] using recorded
 
 def mayLand (c : LS) (pl : Nat) (mainPhase : Bool) : Bool :=
   c.ps.holder == pl && pl == c.ps.active && mainPhase && c.ps.s.stack.isEmpty && c.drops == 0
