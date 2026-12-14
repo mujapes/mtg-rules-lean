@@ -301,7 +301,9 @@ theorem taken_step_unmarked (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs
 after any step advance are either none (step taken) or the skip in progress -/
 theorem skipped_step_marks (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.g.ext skTag =
-      marks (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step := by
+      let p := pnext R a fs
+      let g := (withXqT (pnextQ R a fs).2 R.table.n p fs).g
+      marks g (skipWriteSeat g p) p.step := by
   simp [advStepX, h, skipWb]
 
 end CR.ReplR8

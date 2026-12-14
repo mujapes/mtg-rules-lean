@@ -126,12 +126,27 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
         exact h
       · exact hadv
 
-/-- 614.10 / 500.11: the next step is skipped: by the card data (Rules.skips) or by the one replacement step on the
-game's one replacement list (core item 2, ReplGame.skipNow) -/
+/-- 805.8: a skip addressed to a live teammate affects the shared step. -/
+def skipTeammates (g : Game) (active : Nat) : List Nat :=
+  if shared g then
+    (mates g active).filter (fun seat => seat != active && (g.pls[seat]?).any (fun pl => !pl.lost))
+  else []
+
+/-- The seat whose replacement skips this step. Test the representative first,
+then the remaining eligible team seats in seat order. -/
+def skipReplacement (g : Game) (p : TurnPos) : Option Nat :=
+  (p.active :: skipTeammates g p.active).find? (fun seat => ReplGame.skipNow g seat p.step)
+
+def skipWriteSeat (g : Game) (p : TurnPos) : Nat :=
+  (skipReplacement g p).getD p.active
+
+/-- 614.10 / 500.11 / 805.8: skip when prescribed by the card data or a step
+replacement for a player taking this step. -/
 def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
-  R.skips (pnext R attacked fs) ||
-    ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs).g
-      (pnext R attacked fs).active (pnext R attacked fs).step
+  let p := pnext R attacked fs
+  let g := (withXqT (pnextQ R attacked fs).2 R.table.n p fs).g
+  R.skips p || (skipTeammates g p.active).any (fun seat => R.skips { p with active := seat }) ||
+    (skipReplacement g p).isSome
 
 /-- R10 (614.10b): the source of a pending skip-then-act action (row [-1, src] the skip left in the marks) -/
 def thenSrc (g : Game) : Option Nat :=
@@ -161,7 +176,7 @@ def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   -- no "at the beginning of" triggers, no priority
   if skipsAt R attacked fs then
     { pos := p, again := false,
-      ps := { s := { s0 with g := ReplGame.skipWb s0.g p.active p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
+      ps := { s := { s0 with g := ReplGame.skipWb s0.g (skipWriteSeat s0.g p) p.step }, active := p.active, holder := p.active, passes := 0, stepDone := true } }   -- 614.10a: a one-shot skip row is used up
   else
   let s := entW R X p (thenW R X p (thenSrc s0.g) { s0 with g := ReplGame.clrSk s0.g })   -- R9 (614.10): a step taken ends every skip mark; R10 (614.10b): a pending skip-then-act action first
   let act := p.step = .cleanup && cleanupActs s

@@ -42,7 +42,9 @@ theorem untap_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (hu : (pne
 theorem skipped_no_priority (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (hs : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.stepDone = true ∧ (advStepX R X a fs).ps.s =
       { withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs with
-        g := ReplGame.skipWb (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step } := by
+        g := let p := pnext R a fs
+             let g := (withXqT (pnextQ R a fs).2 R.table.n p fs).g
+             ReplGame.skipWb g (skipWriteSeat g p) p.step } := by
   unfold advStepX; dsimp only; rw [if_pos hs]; exact ⟨rfl, rfl⟩
 
 /-- the priority steps, by name -/

@@ -110,11 +110,18 @@ theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat
     (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g
       (.skip (pnext R a fs).active (ReplGame.stepCode (pnext R a fs).step)) = some (.act src 2)) :
     skipsAt R a fs = true ∧ [-1, (src : Int)] ∈ (advStepX R X a fs).ps.s.g.ext skTag := by
+  let p := pnext R a fs
+  let g := (withXqT (pnextQ R a fs).2 R.table.n p fs).g
+  have hr : skipReplacement g p = some p.active := by
+    simp [skipReplacement, skipNow, p, g, hs, skd]
   have hk : skipsAt R a fs = true := by
-    unfold skipsAt; simp [skipNow, hs, skd]
+    unfold skipsAt
+    change (_ || (skipReplacement g p).isSome) = true
+    simp [hr]
   refine ⟨hk, ?_⟩
   rw [ReplR8.skipped_step_marks R X a fs hk]
-  unfold ReplGame.marks; simp [hs, thenOf]
+  change [-1, (src : Int)] ∈ ReplGame.marks g (skipWriteSeat g p) p.step
+  simp [skipWriteSeat, hr, ReplGame.marks, p, g, hs, thenOf]
 
 /-- THEOREM (614.10b on the loop): the first thing of the next step taken is the pending action (card data
 X.skThen of its source), with SBAs and triggers after it as after a draw; then the step's own entry -/

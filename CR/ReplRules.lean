@@ -304,12 +304,16 @@ theorem shield_game (g : Game) (tr : List (Nat × Nat × Nat)) (htr : tr ≠ [])
   | nil => exact absurd rfl htr
   | cons a l => simp
 
-/-- THEOREM (614.10 / 500.11 on the loop): the next step is skipped when the card data says so OR the game's
-rows replace that step of its active player by nothing (one-shot rows written back: skipWb); a skipped step is passed with no
-turn-based actions and no priority (advStepX's skip branch) -/
-theorem loop_skip (R : Rules) (a : Bool) (fs : FS) :
+/-- 614.10 / 500.11: ordinary turns check the card data and replacement rows
+for the active player. -/
+theorem loop_skip (R : Rules) (a : Bool) (fs : FS)
+    (hs : shared fs.ps.s.g = false) :
     skipsAt R a fs = (R.skips (pnext R a fs) ||
-      skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step) := rfl
+      skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step) := by
+  have h : shared (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g = false := hs
+  simp only [skipsAt, skipTeammates, h, Bool.false_eq_true, ite_false, List.any_nil, Bool.or_false,
+    skipReplacement, List.find?_cons, List.find?_nil]
+  split <;> simp_all
 
 /-- THEOREM (614.10): a "skip" row (pattern 9, act 0, lasting or one-shot) that applies to player pl's step, alone among
 the applicable candidates' choices, skips it -/
