@@ -182,13 +182,28 @@ theorem turnPlanarUp_expires (pl slot : Nat) (g : Game) (id : Nat) (rest : List 
       (g.ext lsTag).filter (fun row => !expiresOnPlaneswalk row) := by
   simp [turnPlanarUp, turnUp, top, expirePlanarLayers, setL, lsTag, deckTag, upTag]
 
+def hasFaceUpPlane (g : Game) : Bool :=
+  (List.range g.pls.length).any fun owner =>
+    (ups g kPlanar owner).any fun id =>
+      (objById g id).any fun o => o.zone == .command && o.p.ctype.testBit SB.CT.plane
+
+/-- 603.10g: emit the look-back event once when leaving one or more planes.
+The per-card departures are recorded separately by bottomAll. -/
+def planarBottomed (pl : Nat) (g : Game) : Game :=
+  let returned := allBottom kPlanar g
+  { returned with evs := returned.evs ++ (if hasFaceUpPlane g then [.planeswalkAway pl] else []) }
+
+theorem planarBottomed_keeps_event (pl : Nat) (g : Game) (e : Event)
+    (mem : e ∈ (allBottom kPlanar g).evs) : e ∈ (planarBottomed pl g).evs :=
+  List.mem_append_left _ mem
+
 /-- 701.31b: put the current face-up planar cards on their decks' bottoms,
 then turn up the next card from the applicable planar deck. -/
 def planeswalk (pl : Nat) (g : Game) : Game :=
-  turnPlanarUp pl (planarDeckSlot g pl) (allBottom kPlanar g)
+  turnPlanarUp pl (planarDeckSlot g pl) (planarBottomed pl g)
 
 theorem planeswalk_expires_layers (pl : Nat) (g : Game)
-    (top : (deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl)).isEmpty = false) :
+    (top : (deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl)).isEmpty = false) :
     (planeswalk pl g).ext lsTag = (g.ext lsTag).filter (fun row => !expiresOnPlaneswalk row) := by
   have preserved (seats : List Nat) (state : Game) :
       (seats.foldl (fun g owner => bottomAll kPlanar owner g) state).ext lsTag = state.ext lsTag := by
@@ -197,11 +212,12 @@ theorem planeswalk_expires_layers (pl : Nat) (g : Game)
     | cons owner seats ih =>
       simp only [List.foldl_cons, ih]
       simp [bottomAll, setL, lsTag, deckTag, upTag]
-  cases cards : deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl) with
+  cases cards : deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl) with
   | nil => simp [cards] at top
   | cons id rest =>
     unfold planeswalk
     rw [turnPlanarUp_expires _ _ _ id rest cards]
+    change ((allBottom kPlanar g).ext lsTag).filter _ = _
     rw [allBottom, preserved]
 
 theorem addUntilPlaneswalk_rows (rank : Int) (target : Nat) (mode value : Int) (g : Game) :
@@ -259,7 +275,10 @@ theorem turnPlanarUp_book (pl slot : Nat) : BookOnly (turnPlanarUp pl slot) := b
 
 theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) := by
   intro g
-  exact BookOnly.comp (turnPlanarUp_book pl (planarDeckSlot g pl)) (allBottom_book kPlanar) g
+  have bottom : BookOnly (planarBottomed pl) := by
+    intro state
+    exact allBottom_book kPlanar state
+  exact BookOnly.comp (turnPlanarUp_book pl (planarDeckSlot g pl)) bottom g
 
 theorem setMotion_book (pl : Nat) : BookOnly (setMotion pl) := turnUp_book kScheme pl
 

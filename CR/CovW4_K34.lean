@@ -87,7 +87,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
     (planeswalk pl g).evs.getLast? = some (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) ∧
     (planeswalk pl g).objs = g.objs := by
   let slot := planarDeckSlot g pl
-  let bottomed := allBottom kPlanar g
+  let bottomed := planarBottomed pl g
   have fb := fun q => fold_bottom kPlanar q (List.range g.pls.length) g (List.nodup_range)
   have hb : deck bottomed kPlanar slot = i :: r := ((fb slot).1 (List.mem_range.mpr hslot)).1.trans ht
   have hu : ups bottomed kPlanar slot = [] := ((fb slot).1 (List.mem_range.mpr hslot)).2
@@ -96,7 +96,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
         evs := bottomed.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]] } := by
     unfold planeswalk turnPlanarUp
     dsimp only
-    rw [show deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl) = i :: r from hb]
+    rw [show deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl) = i :: r from hb]
   have up := deck_turnUp kPlanar slot i r bottomed hb
   have objs := (planeswalk_book pl g).1
   dsimp only
@@ -145,14 +145,61 @@ theorem planeswalk_away_event (player owner id : Nat) (g : Game)
     Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)] ∈ (planeswalk player g).evs := by
   have he := (fold_bottom_events kPlanar (List.range g.pls.length) g).2 owner
     (List.mem_range.mpr howner) id hid
+  have kept := planarBottomed_keeps_event player g _ he
   unfold planeswalk CZDeck.turnPlanarUp
   dsimp only
   split
   · rename_i hdeck
     unfold CZDeck.turnUp
     rw [hdeck]
-    exact he
-  · exact List.mem_append_left _ he
+    exact kept
+  · exact List.mem_append_left _ kept
+
+theorem planeswalk_emits_lookback (player : Nat) (g : Game) (plane : hasFaceUpPlane g = true) :
+    Event.planeswalkAway player ∈ (planeswalk player g).evs ∧
+      lookIn g (planeswalk player g) (.planeswalkAway player) = g := by
+  constructor
+  · have prior : Event.planeswalkAway player ∈ (planarBottomed player g).evs := by
+      simp [planarBottomed, plane]
+    unfold planeswalk CZDeck.turnPlanarUp
+    dsimp only
+    split
+    · rename_i empty
+      unfold CZDeck.turnUp
+      rw [empty]
+      exact prior
+    · exact List.mem_append_left _ prior
+  · rfl
+
+theorem planeswalk_lookback_in_new_events (abil : GO → List GPat) (player : Nat) (g : Game)
+    (plane : hasFaceUpPlane g = true) :
+    let event := Event.planeswalkAway player
+    let after := planeswalk player g
+    event ∈ after.evs.drop g.evs.length ∧ fires abil g after event = fires abil g g event := by
+  have prefixEvents (seats : List Nat) (state : Game) :
+      ∃ extra, (seats.foldl (fun g owner => bottomAll kPlanar owner g) state).evs =
+        state.evs ++ extra := by
+    induction seats generalizing state with
+    | nil => exact ⟨[], by simp⟩
+    | cons seat seats ih =>
+      obtain ⟨extra, events⟩ := ih (bottomAll kPlanar seat state)
+      refine ⟨(ups state kPlanar seat).map (fun id =>
+        Event.ext botTag [(kPlanar : Int), (seat : Int), Int.ofNat id]) ++ extra, ?_⟩
+      rw [List.foldl_cons, events]
+      simp [bottomAll, List.append_assoc]
+  obtain ⟨extra, events⟩ := prefixEvents (List.range g.pls.length) g
+  have earlier : (planarBottomed player g).evs = g.evs ++ extra ++ [Event.planeswalkAway player] := by
+    simp [planarBottomed, plane, allBottom, events]
+  dsimp only
+  refine ⟨?_, rfl⟩
+  unfold planeswalk turnPlanarUp
+  dsimp only
+  split
+  · rename_i empty
+    unfold CZDeck.turnUp
+    rw [empty]
+    simp [earlier, List.append_assoc]
+  · simp [earlier, List.append_assoc]
 
 /-- THEOREM (901.4, 904.4): planeswalking, setting a scheme in motion and abandoning a scheme move no
 object: every plane, phenomenon and scheme card stays where it is (the command zone) -/
