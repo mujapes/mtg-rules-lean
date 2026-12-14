@@ -229,39 +229,126 @@ theorem revealAll_20 : ∀ (l : List Nat) (g : Game),
     · rfl
     · simp [Ext.emit, Ext.put, RevealLoop.revTag]
 
-/-- the part of the game the one layer pass reads: every field but the log and the back-face list, and the
-store only at the layer store (lsTag) and the impending rows (ext 20) -/
+private theorem revealAll_stickers : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext StickerTrace.tag = g.ext StickerTrace.tag ∧
+    ∀ r, StickerTrace.holder (l.foldl RevealLoop.revealOne g).evs r = StickerTrace.holder g.evs r
+  | [], _ => ⟨rfl, fun _ => rfl⟩
+  | i :: l, g => by
+    rw [List.foldl_cons]
+    obtain ⟨rows, holds⟩ := revealAll_stickers l (RevealLoop.revealOne g i)
+    refine ⟨rows.trans ?_, fun r => (holds r).trans ?_⟩
+    · unfold RevealLoop.revealOne
+      split
+      · rfl
+      · simp [Ext.emit, Ext.put, RevealLoop.revTag, StickerTrace.tag]
+    · unfold RevealLoop.revealOne
+      split
+      · rfl
+      · exact StickerTrace.holder_append _ _ _ (fun e mem j => by
+          simp only [List.mem_singleton] at mem
+          subst e
+          rfl)
+
+/-- The layer pass uses the layer store, impending and sticker records.
+The event log is needed for the current holders of stickers. -/
 def uG (g : Game) : Game :=
-  { g with evs := [], tback := [], ext := fun t => if t == lsTag then g.ext lsTag else if t == 20 then g.ext 20 else [] }
+  { g with tback := [], ext := fun t =>
+      if t == lsTag then g.ext lsTag else if t == 20 then g.ext 20
+      else if t == StickerTrace.tag then g.ext StickerTrace.tag else [] }
 
-/-- THEOREM (congruence of the one pass): UNow.uNow reads g only through uG g (definitional) -/
-theorem uNow_view (tb : Nat → TyV) (g : Game) (o : GO) : UNow.uNow tb g o = UNow.uNow tb (uG g) o := rfl
+theorem uNow_view (tb : Nat → TyV) (g : Game) (o : GO) :
+    UNow.uNow tb g o = UNow.uNow tb (uG g) o := rfl
 
-theorem uG_post (g : Game) (n0 : Nat) : uG (EnterTF.postMove g n0) = uG g := by
+private theorem uNow_events (tb : Nat → TyV) (g : Game) (o : GO) (events : List Event)
+    (holders : ∀ r, StickerTrace.holder events r = StickerTrace.holder g.evs r) :
+    UNow.uNow tb { g with evs := events } o = UNow.uNow tb g o := by
+  have own (x : GO) : UNow.uOwnOf { g with evs := events } x = UNow.uOwnOf g x := by
+    have kw : kwEffsOf { g with evs := events } x = kwEffsOf g x := by
+      simp only [kwEffsOf, stickerKeywordEffects, holders]
+    unfold UNow.uOwnOf
+    rw [kw]
+    rfl
+  unfold UNow.uNow UNow.uOwn
+  simp only [own]
+  rfl
+
+theorem uG_post (g : Game) (n0 : Nat) :
+    uG (EnterTF.postMove g n0) = { uG g with evs := (EnterTF.postMove g n0).evs } := by
   have h1 := revealAll_ls (RevealLoop.leftDown g) g
   have h2 := revealAll_20 (RevealLoop.leftDown g) g
+  have h3 := (revealAll_stickers (RevealLoop.leftDown g) g).1
   unfold uG EnterTF.postMove RevealLoop.revealAll
-  simp only [h1, h2]
+  simp only [h1, h2, h3]
 
-/-- the reveal step after a move (EnterTF.postMove) never touches what the one pass reads: kwP6 reads the same -/
+private theorem post_holders (g : Game) (n0 : Nat) (r : List Int) :
+    StickerTrace.holder (EnterTF.postMove g n0).evs r = StickerTrace.holder g.evs r :=
+  (revealAll_stickers (RevealLoop.leftDown g) g).2 r
+
+/-- Revealing a departed face-down card leaves the layer pass unchanged. -/
 theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) o = kwP6 g o := by
-  unfold kwP6; rw [uNow_view, uG_post, ← uNow_view]; rfl
+  have pass : UNow.uNow g.tbase (EnterTF.postMove g n0) o = UNow.uNow g.tbase g o := by
+    rw [uNow_view, uG_post,
+      uNow_events g.tbase (uG g) o (EnterTF.postMove g n0).evs (post_holders g n0),
+      ← uNow_view]
+  exact congrArg (fun view => (view o.p.id).kwp) pass
 
 theorem wardCosts_post (g : Game) (n0 : Nat) (o : GO) : wardCosts (EnterTF.postMove g n0) o = wardCosts g o := by
   unfold wardCosts; rw [kwP6_post]
 
-/-- the loop's 611.2b ending (phEnd) reads only what the pass reads, so it commutes with the view -/
+/-- Ending expired effects commutes with restricting the game to the layer pass inputs. -/
 theorem uG_phEnd (g : Game) : uG (GameValidAll.phEnd g) = GameValidAll.phEnd (uG g) := rfl
 
 theorem uG_phEnd_post (g : Game) (n0 : Nat) :
-    uG (GameValidAll.phEnd (EnterTF.postMove g n0)) = uG (GameValidAll.phEnd g) := by
-  rw [uG_phEnd, uG_post, ← uG_phEnd]
+    uG (GameValidAll.phEnd (EnterTF.postMove g n0)) =
+      { uG (GameValidAll.phEnd g) with evs := (EnterTF.postMove g n0).evs } := by
+  rw [uG_phEnd, uG_post, uG_phEnd]
+  rfl
 
 theorem wardCosts_phpost (g : Game) (n0 : Nat) (o : GO) :
     wardCosts (GameValidAll.phEnd (EnterTF.postMove g n0)) o = wardCosts (GameValidAll.phEnd g) o := by
-  have ht : (GameValidAll.phEnd (EnterTF.postMove g n0)).tbase = (GameValidAll.phEnd g).tbase :=
-    by have := congrArg Game.tbase (uG_phEnd_post g n0); exact this
-  unfold wardCosts kwP6; rw [ht, uNow_view, uG_phEnd_post, ← uNow_view]
+  have pass : UNow.uNow g.tbase (GameValidAll.phEnd (EnterTF.postMove g n0)) o =
+      UNow.uNow g.tbase (GameValidAll.phEnd g) o := by
+    rw [uNow_view, uG_phEnd_post,
+      uNow_events g.tbase (uG (GameValidAll.phEnd g)) o (EnterTF.postMove g n0).evs
+        (post_holders g n0), ← uNow_view]
+  exact congrArg (fun view => (((view o.p.id).kwp).filter (fun v => v.1 == Flag.ward)).map (·.2)) pass
+
+private theorem wardCosts_ph_append (g : Game) (es : List Event) (o : GO)
+    (keeps : ∀ e ∈ es, ∀ i, StickerTrace.followMove i e = i) :
+    wardCosts (GameValidAll.phEnd { g with evs := g.evs ++ es }) o =
+      wardCosts (GameValidAll.phEnd g) o := by
+  have pass := uNow_events g.tbase (GameValidAll.phEnd g) o (g.evs ++ es)
+    (fun r => StickerTrace.holder_append g.evs es r keeps)
+  exact congrArg (fun view => (((view o.p.id).kwp).filter (fun v => v.1 == Flag.ward)).map (·.2)) pass
+
+private theorem targets_keep_holders (x : Nat × Nat) (ix ctl : Nat) (ts : List Tgt) :
+    ∀ e ∈ ts.map (tgtEv x ix ctl), ∀ i, StickerTrace.followMove i e = i := by
+  intro e mem i
+  obtain ⟨t, _, rfl⟩ := List.mem_map.mp mem
+  cases t <;> rfl
+
+private theorem move_targets_keep_holders (tgt m pre post) :
+    ∀ e ∈ tgtEvs tgt m pre post, ∀ i, StickerTrace.followMove i e = i := by
+  unfold tgtEvs
+  split
+  · split
+    · split
+      · split
+        · exact targets_keep_holders _ _ _ _
+        · split
+          · exact targets_keep_holders _ _ _ _
+          · simp
+      · simp
+    · simp
+  · simp
+
+private theorem announced_targets_keep_holders (tgt legal s) :
+    ∀ e ∈ annEvs tgt legal s, ∀ i, StickerTrace.followMove i e = i := by
+  intro e mem
+  obtain ⟨entry, _, has⟩ := List.mem_flatMap.mp mem
+  split at has
+  · exact targets_keep_holders _ _ _ _ e has
+  · simp at has
 
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
@@ -284,7 +371,15 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by rw [wardCosts_phpost _ cc.c.ps.s.g.evs.length]; exact hk)⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by
+    rw [wardCosts_phpost _ cc.c.ps.s.g.evs.length]
+    rw [List.append_assoc]
+    rw [wardCosts_ph_append c1.c.ps.s.g _ o (by
+      intro e mem i
+      rcases List.mem_append.mp mem with targets | announcements
+      · exact move_targets_keep_holders tgt m cc c1 e targets i
+      · exact announced_targets_keep_holders tgt legal _ e announcements i)]
+    exact hk)⟩
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]
@@ -310,7 +405,10 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ (fun g => hwl g _)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
-  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]; exact hk)⟩
+  refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by
+    rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]
+    rw [wardCosts_ph_append c3.c.ps.s.g _ o (announced_targets_keep_holders tgt legal _)]
+    exact hk)⟩
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.drop_left]; exact he

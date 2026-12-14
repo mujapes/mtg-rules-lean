@@ -20,4 +20,21 @@ Legacy rows rely on the game’s nonreused object IDs and start at the beginning
 def holder (events : List Event) (r : List Int) : Int :=
   (events.drop (r.getD 7 0).toNat).foldl followMove (r.getD 3 (-1))
 
+/-- Appending events that do not move objects leaves every sticker holder unchanged. -/
+theorem holder_append (events extra : List Event) (r : List Int)
+    (keeps : ∀ event ∈ extra, ∀ i, followMove i event = i) :
+    holder (events ++ extra) r = holder events r := by
+  have foldKeeps : ∀ (tail : List Event) (i : Int),
+      (∀ event ∈ tail, ∀ j, followMove j event = j) → tail.foldl followMove i = i := by
+    intro tail
+    induction tail with
+    | nil => intro i _; rfl
+    | cons event tail ih =>
+      intro i same
+      rw [List.foldl_cons, same event (by simp)]
+      exact ih i (fun e mem => same e (List.mem_cons_of_mem _ mem))
+  unfold holder
+  rw [List.drop_append, List.foldl_append]
+  exact foldKeeps _ _ (fun e mem => keeps e (List.mem_of_mem_drop mem))
+
 end CR.StickerTrace
