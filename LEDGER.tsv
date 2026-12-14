@@ -1028,7 +1028,7 @@ rule	class	status	theorem	needs	note
 601.2f	behaviour	proved	AffinityLoop.castR_cost		
 601.2g	behaviour	proved	WardCost.mana_short		
 601.2h	behaviour	proved	CastSacCost.xsList_ctrl		DRIFT? (word-overlap suspect, unverified) WardCost.ward_pay:text matches 601.2i
-601.2i	behaviour	partial	GameValidAll.completedCast_in_trigger_batch; GameValidAll.castCompletionEvents_unchanged		The normal input loop records the completed cast after costs and targets. Its first trigger window receives the cast event with the spell’s layer-one name. Direct casting paths outside that loop need separate coverage.
+601.2i	behaviour	partial	GameValidAll.completedCast_in_trigger_batch; GameValidAll.castCompletionEvents_unchanged		The normal input loop records the completed cast after costs and targets. Its first trigger window receives the cast event with the spell’s layer-one name. The direct cast wrapper uses the same event from any permitted origin zone. Other casting paths outside the loop need separate coverage.
 601.3	behaviour	proved	Airbend.findLast_found		
 601.3a	behaviour	proved	CovSweep_Cost.prohibition_by_choices		SWEEP: proved on the machine (CovSweep_Cost.prohibition_by_choices)
 601.3b	behaviour	open		S601-CastingSpells	W2 open: as 601.3a for "as though it had flash" effects (no as-though-flash effect reader besides Rules.flashIf by cost choice)

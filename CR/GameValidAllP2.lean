@@ -1,6 +1,7 @@
 import CR.ReplGame
 import CR.GameValidStack
 import CR.GameLand
+import CR.GameCastEv
 import CR.DayNightPrev
 import CR.Divide
 import CR.Dig
@@ -260,32 +261,23 @@ def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List 
 /-- 601.2i: after costs and cast choices are applied, record the new spell
 on the stack. Its layer-one name includes copy and face-down effects. -/
 def castCompletionEvents (move : CMove) (before after : CC) : List Event :=
-  match move, after.c.ps.s.stack with
-  | .t (.base (.cast player _)), (spell, 0) :: rest =>
-    if rest = before.c.ps.s.stack then
-      let g := after.c.ps.s.g
-      ((g.objs.find? (fun o => o.p.id == spell && o.zone == .stack)).map
-        (fun o => Event.cast spell (l1 g o.p).name player)).toList
-    else []
-  | _, _ => []
+  match move with
+  | .t (.base (.cast player _)) => completedSpellEvents before.c after.c player
+  | _ => []
 
 theorem castCompletionEvents_success (player card spell : Nat) (before after : CC) (o : GO)
     (pushed : after.c.ps.s.stack = (spell, 0) :: before.c.ps.s.stack)
     (found : after.c.ps.s.g.objs.find? (fun x => x.p.id == spell && x.zone == .stack) = some o) :
     castCompletionEvents (.t (.base (.cast player card))) before after =
-      [.cast spell (l1 after.c.ps.s.g o.p).name player] := by
-  simp [castCompletionEvents, pushed, found]
+      [.cast spell (l1 after.c.ps.s.g o.p).name player] :=
+  completedSpellEvents_success _ _ _ _ o pushed found
 
 theorem castCompletionEvents_unchanged (move : CMove) (before after : CC)
     (unchanged : after.c.ps.s.stack = before.c.ps.s.stack) :
     castCompletionEvents move before after = [] := by
   unfold castCompletionEvents
   split
-  · next spell rest _ shape =>
-    split
-    · have h := congrArg List.length (shape.symm.trans unchanged)
-      simp_all
-    · rfl
+  · exact completedSpellEvents_no_push _ _ _ (congrArg List.length unchanged)
   · rfl
 
 theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event : Event)
@@ -293,11 +285,8 @@ theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event 
     ∃ spell name player, event = .cast spell name player := by
   unfold castCompletionEvents at mem
   split at mem
-  · split at mem
-    · simp only [Option.mem_toList, Option.map_eq_some_iff] at mem
-      obtain ⟨_, _, rfl⟩ := mem
-      exact ⟨_, _, _, rfl⟩
-    · simp at mem
+  · obtain ⟨spell, name, eq⟩ := completedSpellEvents_onlyCast _ _ _ event mem
+    exact ⟨spell, name, _, eq⟩
   · simp at mem
 
 /-- The target events precede completion of the cast. -/
