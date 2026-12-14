@@ -131,7 +131,7 @@ rule	class	status	theorem	needs	note
 107.3a	behaviour	proved	XCast.costX_at		
 107.3b	behaviour	proved	FreeCast.free_cost_x		
 107.3c	behaviour	proved	CovSweep_Cast.text_x_no_choice		SWEEP: proved on the machine (CovSweep_Cast.text_x_no_choice)
-107.3d	behaviour	open		S107-NumbersandSymbols	W2 open: X in special-action costs (suspend/morph): upCost/exSA costs have no X
+107.3d	behaviour	partial	XCast.turn_up_X_payment	S107-NumbersandSymbols	The morph-like turn-up path reads the controlling player’s X at payment and uses it for each configured X symbol. Suspend and other hand special actions still need an X-aware cost path.
 107.3e	behaviour	partial	Dig.recordedCastX	S107-NumbersandSymbols	The game can read a referenced spell’s stored casting X, including a chosen zero. Other objects’ special or activated cost choices still need records.
 107.3f	behaviour	proved-guarded	XVal.chooseNumber_resolves	Controller choice recorded for the resolving effect	An undefined X in the effect can read its controller’s recorded number at resolution.
 107.3g	behaviour	proved	Dig.off_stack_mana_value	S107-NumbersandSymbols	The game-state mana-value reader treats mana-cost X as zero outside the stack, even in the presence of an old casting record.

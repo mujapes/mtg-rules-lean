@@ -53,4 +53,22 @@ theorem cost_and_effect_X (R : Rules) (s : FC) (name spell mode x : Nat) (target
     rfl
   · simp [effChosen, hc, hd]
 
+/-- A morph-like special action reads the acting player's X choice when
+its cost is computed. Unconfigured actions have zero X symbols. -/
+def withTurnUpX (R : Rules) (symbols : Game → Nat → Nat) (choiceKey : Nat → Nat) : Rules :=
+  { R with upCost := fun g id =>
+      match findBf g id with
+      | none => R.upCost g id
+      | some o =>
+        let cost : XCost.XCost := ⟨R.upCost g id, symbols g id⟩
+        cost.at (g.picks (o.p.ctrl, choiceKey id)) }
+
+theorem turn_up_X_payment (R : Rules) (symbols : Game → Nat → Nat) (choiceKey : Nat → Nat)
+    (c : CS) (pl id : Nat) (o : GO) (x : Nat)
+    (hf : findBf c.ps.s.g id = some o) (hc : o.p.ctrl = pl)
+    (hx : c.ps.s.g.picks (pl, choiceKey id) = x) :
+    upPay (withTurnUpX R symbols choiceKey) c pl id =
+      payS c pl (({ base := R.upCost c.ps.s.g id, xs := symbols c.ps.s.g id } : XCost.XCost).at x) := by
+  simp [upPay, withTurnUpX, hf, hc, hx]
+
 end CR.XCast
