@@ -484,7 +484,7 @@ rule	class	status	theorem	needs	note
 123.2a	none	open			
 123.2b	none	open			
 123.2c	behaviour	partial	PregameV.setupStickerSeat_lookup	B6	Pregame sticker lookup for the configured seat uses only the selected sheets. The separate public sheet record is initialized in the same step.
-123.3	behaviour	partial	CovW4_K37.put_needs_access; CovW4_K37.put_needs_free; CovW4_K37.put_on	B6	The effect checks access and availability and records the chosen sticker. The enclosing choice procedure and availability after zone changes remain open.
+123.3	behaviour	proved-guarded	Sticker.pickPlacement_eligible; Sticker.choosePlacement_no_options; Sticker.onObj_after_move	B6	The placement effect reads the player’s choice from current eligible stickers, uses the controller’s position choice for a name sticker, and skips placement when no sticker is eligible. Public-zone moves keep the sticker on the new identity. Hidden-zone moves and ceased objects make it available for a new placement.
 123.3a	behaviour	proved-guarded	Sticker.access_distinct	B6	Sticker access uses distinct IDs even when the effect and ticket-cost fields agree.
 123.3b	behaviour	proved-guarded	CovW4_K37.put_not_owner	B6	The placement does nothing when the player does not own the object.
 123.3c	behaviour	proved-guarded	CovW4_K37.put_needs_tickets; CovW4_K37.put_pays	B6	Legal placement subtracts the ticket cost and insufficient tickets prevent placement.

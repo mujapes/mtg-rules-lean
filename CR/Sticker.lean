@@ -77,9 +77,10 @@ theorem holder_moves_hidden (g : Game) (r : List Int) (o : GO) (z : Zone)
 def ownerOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.owner)
 
 /-- 123.3, 123.3b, 123.3c: pl may put sticker s on object i now: they own i, have access to s, s is
-on no object they own (here: on no object), and they have the ticket counters for its cost -/
+on no object they own, and they have the ticket counters for its cost -/
 def canPut (g : Game) (pl s i : Nat) : Bool :=
-  ownerOf g i == some pl && (acc g pl s).isSome && (onObj g pl s).all (· < 0) &&
+  ownerOf g i == some pl && (acc g pl s).isSome &&
+  !(onObj g pl s).any (fun old => 0 ≤ old && ownerOf g old.toNat == some pl) &&
   decide (((acc g pl s).map (fun r => (r.getD 5 0).toNat)).getD 0 ≤ g.pctr pl PK.ticket)
 
 def cost (g : Game) (pl s : Nat) : Nat := ((acc g pl s).map (fun r => (r.getD 5 0).toNat)).getD 0
@@ -249,13 +250,16 @@ def putName (spelling : Nat → Option String) (pl chooser s i position : Nat) (
     Ext.emit placed sTag (nameAnnouncement spelling placed i)
   else g
 
+private theorem putName_book (spelling : Nat → Option String) (pl chooser s i position : Nat) :
+    BookOnly (putName spelling pl chooser s i position) := by
+  intro g
+  unfold putName
+  split
+  · simpa [Ext.emit, placeName] using place_book pl s i g
+  · simp
+
 def putNameE (spelling : Nat → Option String) (pl chooser s i position : Nat) : EffI :=
-  .book (putName spelling pl chooser s i position) (by
-    intro g
-    unfold putName
-    split
-    · simpa [Ext.emit, placeName] using place_book pl s i g
-    · simp)
+  .book (putName spelling pl chooser s i position) (putName_book spelling pl chooser s i position)
 
 theorem putName_requires_choice (spelling : Nat → Option String)
     (pl chooser s i position : Nat) (g : Game)
@@ -269,6 +273,92 @@ theorem putName_announces (spelling : Nat → Option String)
     let next := (putNameE spelling pl chooser s i position).run g
     next.evs = g.evs ++ [.ext sTag (nameAnnouncement spelling { next with evs := g.evs } i)] := by
   simp only [putNameE, EffI.run, putName, legal, ite_true, Ext.emit, placeName, place]
+
+private def nameChooser (g : Game) (id : Nat) : Option Nat :=
+  (g.objs.find? (·.p.id == id)).map (fun o =>
+    if o.zone == .battlefield then ctlLive g o else holderOf o)
+
+private def stickerPosition (spelling : Nat → Option String) (g : Game) (chooser id key : Nat) : Nat :=
+  min (g.picks (chooser, key)) ((nameNow spelling g id).map List.length |>.getD 0)
+
+/-- 123.3: available stickers are read from the owner's accessible sheets
+at resolution. A name sticker also requires a legal position choice. -/
+def placementChoices (spelling : Nat → Option String) (g : Game) (player id positionKey : Nat) :
+    List Nat :=
+  ((g.ext accTag).filterMap fun access => do
+    let owner ← access[0]?
+    let sticker ← access[1]?
+    if owner = (player : Int) ∧ 0 ≤ sticker then
+      let s := sticker.toNat
+      if kindOf g player s = 0 then
+        let chooser := (nameChooser g id).getD player
+        let position := stickerPosition spelling g chooser id positionKey
+        if canPutName spelling g player chooser s id position then some s else none
+      else if canPut g player s id then some s else none
+    else none).eraseDups
+
+/-- A mandatory instruction uses the chosen eligible ID, or the first
+eligible ID if no eligible choice was supplied. Zero is a valid sticker ID. -/
+def pickPlacement (spelling : Nat → Option String) (g : Game) (player id key positionKey : Nat) :
+    Option Nat :=
+  let options := placementChoices spelling g player id positionKey
+  let preferred := g.picks (player, key)
+  if options.contains preferred then some preferred else options.head?
+
+theorem pickPlacement_preferred (spelling : Nat → Option String) (g : Game)
+    (player id key positionKey : Nat)
+    (legal : g.picks (player, key) ∈ placementChoices spelling g player id positionKey) :
+    pickPlacement spelling g player id key positionKey = some (g.picks (player, key)) := by
+  simp [pickPlacement, legal]
+
+theorem pickPlacement_eligible (spelling : Nat → Option String) (g : Game)
+    (player id key positionKey sticker : Nat)
+    (picked : pickPlacement spelling g player id key positionKey = some sticker) :
+    sticker ∈ placementChoices spelling g player id positionKey := by
+  unfold pickPlacement at picked
+  dsimp only at picked
+  split at picked
+  · simp_all
+  · cases options : placementChoices spelling g player id positionKey with
+    | nil => simp [options] at picked
+    | cons first rest => simp_all
+
+def choosePlacement (spelling : Nat → Option String) (player id key positionKey : Nat) (g : Game) : Game :=
+  match pickPlacement spelling g player id key positionKey with
+  | none => g
+  | some s =>
+    if kindOf g player s = 0 then
+      let chooser := (nameChooser g id).getD player
+      let position := stickerPosition spelling g chooser id positionKey
+      putName spelling player chooser s id position g
+    else put player s id g
+
+/-- An effect that instructs the player to put a sticker on an object.
+The position of a name sticker reads the controller's own choice. -/
+def choosePlacementE (spelling : Nat → Option String) (player id key positionKey : Nat) : EffI :=
+  .book (choosePlacement spelling player id key positionKey) (by
+    intro g
+    unfold choosePlacement
+    split
+    · simp
+    · split
+      · exact putName_book _ _ _ _ _ _ g
+      · exact put_book _ _ _ g)
+
+theorem choosePlacement_no_options (spelling : Nat → Option String) (player id key positionKey : Nat)
+    (g : Game) (unavailable : placementChoices spelling g player id positionKey = []) :
+    (choosePlacementE spelling player id key positionKey).run g = g := by
+  simp [choosePlacementE, EffI.run, choosePlacement, pickPlacement, unavailable]
+
+/-- 123.3 and 123.5: a sticker on a card moved to a hidden zone is
+available again. A public-zone move keeps it on the new identity. -/
+theorem onObj_after_move (g : Game) (pl s : Nat) (r : List Int) (o : GO) (z : Zone)
+    (placed : placement g pl s = some r) (wasOn : holder g r = (o.p.id : Int))
+    (cursor : (r.getD 7 0).toNat ≤ g.evs.length) :
+    onObj (moveTo g o z) pl s = some (if keepsStickers z then (g.fresh : Int) else -1) := by
+  have same : placement (moveTo g o z) pl s = some r := placed
+  simp only [onObj, same, Option.map_some, holder_moveTo g r o z cursor, StickerTrace.followMove, wasOn,
+    beq_self_eq_true, ite_true]
 
 /-- A legal placement records the timestamp used for the sticker's layer effects. -/
 theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
@@ -300,7 +390,7 @@ theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true
 effect is represented by the sticker record. Art stickers have no such effect. -/
 def canMove (g : Game) (pl s i : Nat) : Bool :=
   ownerOf g i == some pl &&
-    (onObj g pl s).any (fun old => decide (0 ≤ old) && old != (i : Int)) &&
+    (onObj g pl s).any (fun old => decide (0 ≤ old) && (ownerOf g old.toNat).isSome && old != (i : Int)) &&
     (kindOf g pl s == 3 || (placement g pl s).any (fun r =>
       (r[9]?).isNone && (decide (2 ≤ r.getD 8 0) ||
         (r.getD 2 0 == 2 && decide (1 ≤ r.getD 8 0)))))
@@ -351,11 +441,11 @@ theorem moveArt_no_tickets (pl s i : Nat) (g : Game) :
 
 theorem moveArt_marker (pl s i : Nat) (g : Game) (kind : kindOf g pl s = 3)
     (own : ownerOf g i = some pl) (old : Int) (placed : onObj g pl s = some old)
-    (present : 0 ≤ old) (different : old ≠ (i : Int)) :
+    (present : 0 ≤ old) (existing : (ownerOf g old.toNat).isSome = true) (different : old ≠ (i : Int)) :
     artStickered ((moveArtE pl s i).run g) i = true ∧
       ((moveArtE pl s i).run g).fresh = g.fresh + 1 := by
   have allowed : canMove g pl s i = true := by
-    simp [canMove, kind, own, placed, present, different]
+    simp [canMove, kind, own, placed, present, existing, different]
   have spec := moveSticker_records pl s i g allowed
   change artStickered (moveArt pl s i g) i = true ∧ (moveArt pl s i g).fresh = _
   simp only [moveArt, kind, beq_self_eq_true, if_true]

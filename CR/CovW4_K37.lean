@@ -21,10 +21,11 @@ theorem put_needs_access (pl s i : Nat) (g : Game) (h : acc g pl s = none) : put
   have : canPut g pl s i = false := by simp [canPut, h]
   simp [put, this]
 
-theorem put_needs_free (pl s i : Nat) (g : Game) (j : Int) (hj : onObj g pl s = some j) (h0 : 0 ≤ j) : put pl s i g = g := by
-  have : canPut g pl s i = false := by
-    simp only [canPut, hj, Option.all_some, Bool.and_eq_false_iff]; left; right; simp; omega
-  simp [put, this]
+theorem put_needs_free (pl s i : Nat) (g : Game) (j : Int) (hj : onObj g pl s = some j)
+    (h0 : 0 ≤ j) (owner : ownerOf g j.toNat = some pl) : put pl s i g = g := by
+  have legal : canPut g pl s i = false := by
+    simp [canPut, hj, h0, owner]
+  simp [put, legal]
 
 /-- THEOREM (123.3c, 107.17): a sticker with a ticket cost can't be put on unless the owner has that many
 ticket counters; when it is, exactly that many ticket counters are removed -/
