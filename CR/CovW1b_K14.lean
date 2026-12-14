@@ -35,14 +35,14 @@ theorem meldH_kept (na nb : Nat) (face : SB.Perm) (g : Game) : Kept (meldH na nb
 theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def meldStep (na nb : Nat) (face : SB.Perm) : EffI :=
-  .gen (meldH na nb face) (StickerComponent.adopt .phased nb na) (meldH_kept na nb face)
-    (StickerComponent.adopt_book .phased nb na)
+  .gen (meldH na nb face) (StickerComponent.join true .phased nb na) (meldH_kept na nb face)
+    (StickerComponent.join_book true .phased nb na)
 
 theorem meldStep_stickers (na nb : Nat) (face : SB.Perm) (g : Game)
     (legal : StickerComponent.canAdopt g .phased nb na = true) :
     ((meldStep na nb face).run g).ext StickerTrace.tag =
-      (g.ext StickerTrace.tag).map (StickerComponent.adoptRow g.evs nb na) :=
-  StickerComponent.adopt_rows _ _ _ _ legal
+      StickerComponent.joinedRows g nb na true :=
+  StickerComponent.join_rows true .phased nb na g legal
 
 /-- 701.42a / 713.1a / 713.6 / 713.5c / 903.3b: after the meld step, the two cards are ONE permanent on the
 battlefield (na) with only the combined back face's characteristics (status kept), the other card is its

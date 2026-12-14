@@ -53,46 +53,73 @@ theorem adopt_rows (zone : Zone) (component permanent : Nat) (g : Game)
       (g.ext StickerTrace.tag).map (adoptRow g.evs component permanent) := by
   simp [adopt, legal]
 
-private def movingRows (g : Game) (component : Nat) : List (List Int) :=
-  ((g.ext StickerTrace.tag).filter (fun row => 7 ≤ row.length &&
-      StickerTrace.holder g.evs row == (component : Int))).mergeSort
+private def canRestampMain (row : List Int) : Bool :=
+  let kind := row.getD 2 0
+  let version := row.getD 8 0
+  (kind != 1 || 2 ≤ version) && (kind != 2 || 1 ≤ version)
+
+private def movingRows (g : Game) (component permanent : Nat) (both : Bool) : List (List Int) :=
+  ((g.ext StickerTrace.tag).filter (fun row =>
+    let current := StickerTrace.holder g.evs row
+    7 ≤ row.length && (current == (component : Int) ||
+      (both && current == (permanent : Int) && canRestampMain row)))).mergeSort
     (fun a b => a.getD 4 0 ≤ b.getD 4 0)
 
-/-- Assign the incoming stickers consecutive timestamps in their old order.
-The receiving permanent and the stickers already on it keep their timestamps. -/
-def mergeRows (g : Game) (component permanent : Nat) : List (List Int) :=
-  let assigned := (movingRows g component).zipIdx
+/-- Assign consecutive timestamps in the old order. Merge stamps incoming
+stickers. Meld stamps the stickers of both cards together. -/
+def joinedRows (g : Game) (component permanent : Nat) (both : Bool) : List (List Int) :=
+  let assigned := (movingRows g component permanent both).zipIdx
   (g.ext StickerTrace.tag).map fun row =>
     match assigned.find? (fun item => item.1 == row) with
     | none => row
     | some (_, idx) =>
-      let moved := adoptRow g.evs component permanent row
+      let moved := StickerTrace.rebase g.evs.length (permanent : Int) row
       moved.take 4 ++ [Int.ofNat (g.fresh + idx)] ++ moved.drop 5
 
-def merge (zone : Zone) (component permanent : Nat) (g : Game) : Game :=
+def mergeRows (g : Game) (component permanent : Nat) : List (List Int) :=
+  joinedRows g component permanent false
+
+def join (both : Bool) (zone : Zone) (component permanent : Nat) (g : Game) : Game :=
   if canAdopt g zone component permanent then
-    { g with fresh := g.fresh + (movingRows g component).length
-             ext := fun t => if t = StickerTrace.tag then mergeRows g component permanent else g.ext t }
+    { g with fresh := g.fresh + (movingRows g component permanent both).length
+             ext := fun t => if t = StickerTrace.tag then joinedRows g component permanent both else g.ext t }
   else g
 
-theorem merge_book (zone : Zone) (component permanent : Nat) : BookOnly (merge zone component permanent) := by
+def merge (zone : Zone) (component permanent : Nat) (g : Game) : Game :=
+  join false zone component permanent g
+
+theorem join_book (both : Bool) (zone : Zone) (component permanent : Nat) :
+    BookOnly (join both zone component permanent) := by
   intro g
-  unfold merge
+  unfold join
   split <;> simp
+
+theorem merge_book (zone : Zone) (component permanent : Nat) : BookOnly (merge zone component permanent) :=
+  join_book false zone component permanent
 
 @[simp] theorem merge_evs (zone : Zone) (component permanent : Nat) (g : Game) :
     (merge zone component permanent g).evs = g.evs := by
-  unfold merge
+  unfold merge join
   split <;> rfl
+
+theorem join_rows (both : Bool) (zone : Zone) (component permanent : Nat) (g : Game)
+    (legal : canAdopt g zone component permanent = true) :
+    (join both zone component permanent g).ext StickerTrace.tag = joinedRows g component permanent both := by
+  simp [join, legal]
 
 theorem merge_rows (zone : Zone) (component permanent : Nat) (g : Game)
     (legal : canAdopt g zone component permanent = true) :
-    (merge zone component permanent g).ext StickerTrace.tag = mergeRows g component permanent := by
-  simp [merge, legal]
+    (merge zone component permanent g).ext StickerTrace.tag = mergeRows g component permanent :=
+  join_rows false zone component permanent g legal
+
+theorem join_consumes (both : Bool) (zone : Zone) (component permanent : Nat) (g : Game)
+    (legal : canAdopt g zone component permanent = true) :
+    (join both zone component permanent g).fresh = g.fresh + (movingRows g component permanent both).length := by
+  simp [join, legal]
 
 theorem merge_consumes (zone : Zone) (component permanent : Nat) (g : Game)
     (legal : canAdopt g zone component permanent = true) :
-    (merge zone component permanent g).fresh = g.fresh + (movingRows g component).length := by
-  simp [merge, legal]
+    (merge zone component permanent g).fresh = g.fresh + (movingRows g component permanent false).length :=
+  join_consumes false zone component permanent g legal
 
 end CR.StickerComponent
