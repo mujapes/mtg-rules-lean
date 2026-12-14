@@ -122,7 +122,7 @@ activation's board change on the source's loyalty) -/
 theorem loyG_src (g : Game) (src : Nat) (n : Int) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = src)
     (hz : o.zone = .battlefield) :
     { o with p := { o.p with loyalty := ((o.p.loyalty : Int) + loyAmt g src n).toNat } } ∈ (loyG g src (some n)).objs := by
-  simp only [loyG, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
+  simp only [loyG_objs, onObj, List.mem_map]; exact ⟨o, ho, by simp [hi, hz]⟩
 
 /-- 701.71a / 122.1: the loop's Prim.loy puts n loyalty counters on a present permanent -/
 theorem prim_loy (src : Nat) (g : Game) (t n : Nat) (h : n ≠ 0) (hp : present g t = true) :

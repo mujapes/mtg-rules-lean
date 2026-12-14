@@ -165,7 +165,7 @@ theorem loyG_seats {n : Nat} (g : Game) (src : Nat) (l : Option Int) (h : Seats 
   | none => exact h
   | some k =>
     intro o ho
-    simp only [loyG, List.mem_map] at ho
+    simp only [loyG_objs, onObj, List.mem_map] at ho
     obtain ⟨x, hx, e⟩ := ho
     have := h x hx
     split at e <;> (rw [← e]; exact this)

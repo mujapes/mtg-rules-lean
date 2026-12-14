@@ -44,7 +44,13 @@ theorem tapAll_xe : ∀ (l : List Nat) (g : Game), XE g (tapAll g l)
   | i :: is, g => (setTap_xe g i true).trans (tapAll_xe is _)
 
 theorem loyG_xe (g : Game) (src : Nat) (l : Option Int) : XE g (loyG g src l) := by
-  cases l <;> exact ⟨rfl, rfl, rfl⟩
+  cases l with
+  | none => exact XE.refl _
+  | some n =>
+    simp only [loyG]
+    split
+    · exact ⟨rfl, rfl, stampSpecialCounter_ext_other _ src KwSneak.sneakTgtTag .loyalty (by decide)⟩
+    · exact ⟨rfl, rfl, rfl⟩
 
 theorem sacSelf_xe (g : Game) (src : Nat) (b : Bool) : XE g (sacSelf g src b) := by
   cases b

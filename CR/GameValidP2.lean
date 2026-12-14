@@ -71,7 +71,7 @@ theorem setTap_valid (g : Game) (t : Nat) (on : Bool) (h : Valid12 g) : Valid12 
 
 
 theorem loyG_valid (g : Game) (src : Nat) (l : Option Int) (h : Valid12 g) : Valid12 (loyG g src l) :=
-  transfer _ _ (loyG_idz g src l) (by cases l <;> rfl) h
+  transfer_fresh_le _ _ (loyG_idz g src l) (loyG_fresh_le g src l) h
 theorem dropCeased_valid (g : Game) (h : Valid12 g) : Valid12 (dropCeased g) :=
   ⟨fun o ho => h.1 o (List.mem_filter.mp ho).1, h.2.sublist ((List.filter_sublist).map _)⟩
 

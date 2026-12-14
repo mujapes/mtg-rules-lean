@@ -306,7 +306,10 @@ theorem xPay_tk (a : Ab) (pl src : Nat) (cs : List Nat) (g : Game) : (xPay a pl 
   obtain ⟨f, e, _⟩ := xPay_shape a pl src cs g; rw [e]; rfl
 theorem crewRec_tk (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : (crewRec g src a cs).tk = g.tk := rfl
 theorem exhMark_tk (g : Game) (pl src k : Nat) (b : Bool) : (exhMark g pl src k b).tk = g.tk := by cases b <;> rfl
-theorem loyG_tk (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).tk = g.tk := by cases l <;> rfl
+theorem loyG_tk (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).tk = g.tk := by
+  cases l with
+  | none => rfl
+  | some n => simp only [loyG]; split <;> rfl
 theorem discSelf_tk (g : Game) (pl src : Nat) : (discSelf g pl src).tk = g.tk := by
   unfold discSelf; first | rfl | exact moveFirst_tk _ _ _ | (split <;> first | rfl | exact moveFirst_tk _ _ _)
 theorem selfCost_tk (a : Ab) (g : Game) (pl src : Nat) : (selfCost a g pl src).tk = g.tk := by

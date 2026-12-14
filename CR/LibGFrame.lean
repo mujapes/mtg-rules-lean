@@ -67,7 +67,9 @@ theorem tapAll_gkeeps : ∀ (g : Game) (l : List Nat), GKeeps g (tapAll g l)
   | g, i :: is => (setTap_gkeeps g i true).trans (tapAll_gkeeps _ is)
 
 theorem loyG_gkeeps (g : Game) (src : Nat) (l : Option Int) : GKeeps g (loyG g src l) := by
-  cases l <;> exact ⟨rfl, rfl, rfl⟩
+  cases l with
+  | none => exact GKeeps.refl _
+  | some n => simp only [loyG]; split <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem attachG_gkeeps (g : Game) (a t : Nat) : GKeeps g (attachG g a t) := by
   rcases attachG_cases g a t with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩

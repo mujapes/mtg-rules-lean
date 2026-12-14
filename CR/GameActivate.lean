@@ -1,4 +1,5 @@
 import CR.GameCards
+import CR.GameEff
 import CR.GameFlashback
 import CR.Commander
 import CR.GameTap
@@ -75,27 +76,60 @@ def loyAmt (g : Game) (src : Nat) (n : Int) : Int :=
     | some _ => n
   else n
 
-/-- 606.4: paying the loyalty cost: put or remove that many loyalty counters on the source -/
+/-- 606.4: paying the loyalty cost puts or removes counters. Only a positive
+placement that survives replacement renews the loyalty counter timestamp. -/
 def loyG (g : Game) (src : Nat) : Option Int → Game
   | none => g
-  | some n => { g with objs := g.objs.map fun x =>
-      if x.p.id == src && x.zone == .battlefield then { x with p := { x.p with loyalty := ((x.p.loyalty : Int) + loyAmt g src n).toNat } } else x }
+  | some n =>
+    let amount := loyAmt g src n
+    let paid := onObj g src (fun x => { x with
+      p := { x.p with loyalty := ((x.p.loyalty : Int) + amount).toNat } })
+    if 0 < amount ∧ present g src = true then stampSpecialCounter paid src .loyalty else paid
+
+theorem loyG_objs (g : Game) (src : Nat) (n : Int) :
+    (loyG g src (some n)).objs = (onObj g src (fun x => { x with
+      p := { x.p with loyalty := ((x.p.loyalty : Int) + loyAmt g src n).toNat } })).objs := by
+  simp only [loyG]
+  split <;> rfl
+
+theorem loyG_fresh_le (g : Game) (src : Nat) (l : Option Int) : g.fresh ≤ (loyG g src l).fresh := by
+  cases l with
+  | none => exact Nat.le_refl _
+  | some n =>
+    simp only [loyG]
+    split
+    · exact Nat.le_succ _
+    · exact Nat.le_refl _
+
+theorem loyG_timestamp (g : Game) (src : Nat) (n : Int) (positive : 0 < loyAmt g src n)
+    (hasSource : present g src = true) :
+    (loyG g src (some n)).fresh = g.fresh + 1 ∧
+      (loyG g src (some n)).ext counterStampTag =
+        [Int.ofNat src, SpecialCounterKind.loyalty.key, Int.ofNat g.fresh] ::
+          (g.ext counterStampTag).filter
+            (fun row => row.take 2 != [Int.ofNat src, SpecialCounterKind.loyalty.key]) := by
+  simp only [loyG, if_pos (And.intro positive hasSource)]
+  exact stampSpecialCounter_record (onObj g src (fun x => { x with
+      p := { x.p with loyalty := ((x.p.loyalty : Int) + loyAmt g src n).toNat } })) src .loyalty
 
 theorem loyG_idz (g : Game) (src : Nat) (l : Option Int) :
     (loyG g src l).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
   cases l with
   | none => rfl
-  | some n => simp only [loyG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+  | some n => simp only [loyG_objs, onObj, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
 
 theorem loyG_zt (g : Game) (src : Nat) (l : Option Int) :
     (loyG g src l).objs.map (fun o => (o.zone, o.token)) = g.objs.map (fun o => (o.zone, o.token)) := by
   cases l with
   | none => rfl
-  | some n => simp only [loyG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+  | some n => simp only [loyG_objs, onObj, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
 
 theorem loyG_none (g : Game) (src : Nat) : loyG g src none = g := rfl
 
-theorem loyG_fcast (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).fcast = g.fcast := by cases l <;> rfl
+theorem loyG_fcast (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).fcast = g.fcast := by
+  cases l with
+  | none => rfl
+  | some n => simp only [loyG]; split <;> rfl
 
 /-- 107.6 + 302.6: {Q} can be paid: the source is tapped, and a creature needs continuous control or haste -/
 def untapOK (o : GO) : Bool :=
