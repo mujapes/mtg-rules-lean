@@ -63,4 +63,35 @@ theorem withPermittedSpell_absent (g : Game) (captured : CastContinuation) (next
     (withPermittedSpell captured next).run g = g := by
   simp [withPermittedSpell, EffI.run, runPrims, missing]
 
+/-- 400.7e: a trigger about a zone change can record the new
+object as its subject when the destination is public. -/
+def publicMoveSubject (origin destination : Zone) (matchesOld : Nat → Bool) : Event → Option Nat
+  | .zone old fresh source target =>
+    if matchesOld old && source == origin && target == destination && publicZ target then some fresh else none
+  | _ => none
+
+theorem publicMoveSubject_found (origin destination : Zone) (matchesOld : Nat → Bool) (old fresh : Nat)
+    (matched : matchesOld old = true) (visible : publicZ destination = true) :
+    publicMoveSubject origin destination matchesOld (.zone old fresh origin destination) = some fresh := by
+  simp [publicMoveSubject, matched, visible]
+
+theorem publicMoveSubject_hidden (origin destination : Zone) (matchesOld : Nat → Bool) (old fresh : Nat)
+    (hidden : publicZ destination = false) :
+    publicMoveSubject origin destination matchesOld (.zone old fresh origin destination) = none := by
+  simp [publicMoveSubject, hidden]
+
+def movedSubjectPresent (destination : Zone) (key : Nat × Nat) (g : Game) : Bool :=
+  publicZ destination && g.objs.any (fun o => o.p.id == ktX key && o.zone == destination)
+
+/-- The reader uses the recorded post-move ID. If that object has since
+left its public destination, the dependent instruction is skipped. -/
+def withPublicMoveSubject (destination : Zone) (key : Nat × Nat) (effect : Nat → EffI) : EffI :=
+  .look (fun g => if movedSubjectPresent destination key g then 1 else 0) fun found =>
+    if found = 1 then effect (ktX key) else .prims 0 []
+
+theorem withPublicMoveSubject_run (destination : Zone) (key : Nat × Nat) (effect : Nat → EffI)
+    (g : Game) (present : movedSubjectPresent destination key g = true) :
+    (withPublicMoveSubject destination key effect).run g = (effect (ktX key)).run g := by
+  simp [withPublicMoveSubject, EffI.run, present]
+
 end CR.ZoneFind
