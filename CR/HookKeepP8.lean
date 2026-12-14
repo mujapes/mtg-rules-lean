@@ -44,8 +44,8 @@ theorem annFC_hk (R ctr cpy dest tgt legal X) (hL : ∀ s y, HKD (effLoop s R y)
 
 theorem dnFC_hk (X : RCtx) (t : FC) : WK t.cc.c.ps.s (dnFC X t).cc.c.ps.s := by
   refine ⟨rfl, rfl, ?_⟩
-  simp only [dnFC, prune, setGame, dnTf,
-    tfApply_ext_other _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+  simp only [dnFC, prune, setGame,
+    dnTf_ext_other _ _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
   exact List.prefix_refl _
 
 theorem post_hk (R ctr cpy dest tgt legal X) (hL : ∀ s y, HKD (effLoop s R y)) (hX : DrawHK X) (w : WG) (t : FC)

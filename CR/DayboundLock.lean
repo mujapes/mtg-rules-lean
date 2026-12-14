@@ -46,7 +46,7 @@ card data lists, guard or not: it does not read any effect's permission -/
 theorem dn_not_guarded (X : RCtx) (t : FC) (o : GO) (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true)
     (hl : o.p.id ∈ X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g)
     (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
-    ∃ o' ∈ (GameLeaveAll.dnFC X t).cc.c.ps.s.g.objs, o'.p.id = o.p.id ∧ o'.zone = o.zone ∧ o'.p.ts = t.cc.c.ps.s.g.fresh :=
+    ∃ o' ∈ (GameLeaveAll.dnFC X t).cc.c.ps.s.g.objs, o'.p.id = o.p.id ∧ o'.zone = o.zone ∧ t.cc.c.ps.s.g.fresh ≤ o'.p.ts :=
   DayNightFace.anytime_ts X t o ho hb hl hu
 
 end CR.DayboundLock

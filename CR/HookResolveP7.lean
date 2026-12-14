@@ -19,9 +19,9 @@ theorems (they need gpass_* matched to gstep_pass_key's hk).
 namespace CR.HookResolve
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
-theorem tfO_notin (X : RCtx) (l : List Nat) (g : Game) (o : GO) (h : o.p.id ∉ l) :
-    tfO { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } o = o := by
-  unfold tfO; split
+theorem dnO_notin (X : RCtx) (l : List Nat) (g : Game) (o : GO) (h : o.p.id ∉ l) :
+    dnO { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } o = o := by
+  unfold dnO tfO; split
   · rw [List.find?_eq_none.mpr]
     intro x hx; simp only [List.mem_map] at hx; obtain ⟨i, hi, rfl⟩ := hx
     simp; intro he; subst he; exact h hi
@@ -33,8 +33,8 @@ theorem dnFC_key (X : RCtx) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat
     KeyK k s.cc.c.ps.s (dnFC X s).cc.c.ps.s := by
   rintro ⟨o, ho, hk⟩
   refine ⟨o, ?_, hk⟩
-  simp only [dnFC, prune, setGame, dnTf, tfApply]
-  rw [List.mem_map]; refine ⟨o, ho, tfO_notin X _ _ o ?_⟩
+  simp only [dnFC, prune, setGame, dnTf]
+  rw [List.mem_map]; refine ⟨o, ho, dnO_notin X _ _ o ?_⟩
   subst hk; exact fun h => hn (List.mem_filter.mp h).1
 
 theorem purgeFold_none : ∀ (l : List Nat) (s : WG), (∀ p, lostAt s.g p = false) →

@@ -5,6 +5,7 @@ import CR.Divide
 import CR.Dig
 import CR.Phasing
 import CR.TrigMulti
+import CR.StickerClock
 -- part 1 of CR.GameValidAll (lines 12-281 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -321,27 +322,119 @@ def overMax (R : Rules) (g : Game) (pl : Nat) : Bool :=
 def flipT (l : List Nat) (tb : List (Nat × Nat)) : List (Nat × Nat) :=
   l.foldl (fun tb i => if tb.any (·.1 == i) then tb.filter (·.1 != i) else (i, 1) :: tb) tb
 
-/-- 712.8d/e, 613.7g (R37, GAPS 347/350): the day/night transforms of the listed permanents: the back-face
-record is flipped, then each listed permanent gets a new timestamp and, with card data X.dnFace, the face now
-up as its base characteristics (the same request + tfApply step as a card-data transform, TransformFace);
-pending requests of Game.tfq are left as they were -/
+/-- Lower controller selections receive earlier timestamps within their APNAP group. -/
+def dnOrderKey (id : Nat) : Nat := 2 ^ 49 + id
+
+def dnTargets (g : Game) : List GO :=
+  (g.objs.filter (fun o => onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome)).mergeSort fun a b =>
+    let ca := ctlLive g a
+    let cb := ctlLive g b
+    let ra := rank g.pls.length g.apl ca
+    let rb := rank g.pls.length g.apl cb
+    ra < rb || (ra == rb && g.picks (ca, dnOrderKey a.p.id) ≤ g.picks (cb, dnOrderKey b.p.id))
+
+private def dnAllocate : List GO → Game → Game × (Nat → Nat)
+  | [], g => (g, fun _ => g.fresh)
+  | o :: remaining, g =>
+    let next := StickerClock.renew { g with fresh := g.fresh + 1 } o.p.id
+    let rest := dnAllocate remaining next
+    (rest.1, fun id => if id == o.p.id then g.fresh else rest.2 id)
+
+private theorem dnAllocate_fresh (targets : List GO) (g : Game) :
+    g.fresh ≤ (dnAllocate targets g).1.fresh := by
+  induction targets generalizing g with
+  | nil => exact Nat.le_refl _
+  | cons o rest ih =>
+    let next := StickerClock.renew { g with fresh := g.fresh + 1 } o.p.id
+    have advance : g.fresh + 1 ≤ next.fresh := by simp [next, StickerClock.renew]
+    exact Nat.le_trans (Nat.le_trans (Nat.le_succ _) advance) (ih next)
+
+private theorem dnAllocate_stamp (targets : List GO) (g : Game) (id : Nat) :
+    g.fresh ≤ (dnAllocate targets g).2 id := by
+  induction targets generalizing g with
+  | nil => exact Nat.le_refl _
+  | cons o rest ih =>
+    let next := StickerClock.renew { g with fresh := g.fresh + 1 } o.p.id
+    have advance : g.fresh + 1 ≤ next.fresh := by simp [next, StickerClock.renew]
+    change _ ≤ if id == o.p.id then _ else (dnAllocate rest next).2 id
+    split
+    · exact Nat.le_refl _
+    · exact Nat.le_trans (Nat.le_trans (Nat.le_succ _) advance) (ih next)
+
+private theorem dnAllocate_ext_other (targets : List GO) (g : Game) (tag : Nat)
+    (other : tag ≠ StickerTrace.tag) : (dnAllocate targets g).1.ext tag = g.ext tag := by
+  induction targets generalizing g with
+  | nil => rfl
+  | cons o rest ih =>
+    exact (ih (StickerClock.renew { g with fresh := g.fresh + 1 } o.p.id)).trans
+      (StickerClock.renew_ext_other _ _ tag other)
+
+def dnStamp (g : Game) (id : Nat) : Nat := (dnAllocate (dnTargets g) g).2 id
+
+theorem dnStamp_le (g : Game) (id : Nat) : g.fresh ≤ dnStamp g id :=
+  dnAllocate_stamp _ _ _
+
+theorem dnStamp_order_two (g : Game) (a b : GO) (order : dnTargets g = [a, b])
+    (distinct : a.p.id ≠ b.p.id) : dnStamp g a.p.id < dnStamp g b.p.id := by
+  simp [dnStamp, order, dnAllocate, Ne.symm distinct, StickerClock.renew]
+  omega
+
+def dnO (g : Game) (o : GO) : GO :=
+  tfO { g with fresh := dnStamp g o.p.id } o
+
+theorem dnO_pure (g : Game) : Pure (dnO g) := fun o => tfO_pure _ o
+
+/-- Day/night transforms use APNAP order and each controller's selection.
+Each permanent's stickers take their timestamps immediately after it. -/
 def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
   let ids := l.filter (fun i => !downNow g i)
   let turned := { g with tback := flipT ids g.tback }
-  { tfApply { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) } with tfq := g.tfq }
+  let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
+  let result := dnAllocate (dnTargets request) request
+  { turned with objs := g.objs.map (fun o => tfO { request with fresh := result.2 o.p.id } o),
+                fresh := result.1.fresh, ext := result.1.ext }
+
+theorem dnTf_ext_other (X : RCtx) (l : List Nat) (g : Game) (tag : Nat)
+    (other : tag ≠ StickerTrace.tag) : (dnTf X l g).ext tag = g.ext tag := by
+  let ids := l.filter (fun i => !downNow g i)
+  let turned := { g with tback := flipT ids g.tback }
+  let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
+  exact dnAllocate_ext_other (dnTargets request) request tag other
 
 theorem dnTf_fresh_le (X : RCtx) (l : List Nat) (g : Game) : g.fresh ≤ (dnTf X l g).fresh := by
   let ids := l.filter (fun i => !downNow g i)
   let turned := { g with tback := flipT ids g.tback }
-  exact tfApply_fresh_le { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
+  let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
+  exact dnAllocate_fresh (dnTargets request) request
+
+theorem dnTf_fresh_of_target (X : RCtx) (l : List Nat) (g : Game) (o : GO)
+    (mem : o ∈ g.objs) (battlefield : onBf o = true) (listed : o.p.id ∈ l)
+    (up : downNow g o.p.id = false) : g.fresh + 1 ≤ (dnTf X l g).fresh := by
+  let ids := l.filter (fun i => !downNow g i)
+  let turned := { g with tback := flipT ids g.tback }
+  let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
+  have inQueue : (request.tfq.find? (·.1 == o.p.id)).isSome = true := by
+    rw [List.isSome_find?]
+    exact List.any_eq_true.mpr ⟨_, List.mem_map_of_mem (List.mem_filter.mpr ⟨listed, by simp [up]⟩), by simp⟩
+  have target : o ∈ dnTargets request := by
+    simp only [dnTargets, List.mem_mergeSort, List.mem_filter, Bool.and_eq_true]
+    exact ⟨mem, battlefield, inQueue⟩
+  change _ ≤ (dnAllocate (dnTargets request) request).1.fresh
+  cases order : dnTargets request with
+  | nil => simp [order] at target
+  | cons first rest =>
+    let next := StickerClock.renew { request with fresh := g.fresh + 1 } first.p.id
+    have advance : g.fresh + 1 ≤ next.fresh := by simp [next, StickerClock.renew]
+    exact Nat.le_trans advance (dnAllocate_fresh rest next)
 
 theorem dnTf_idz (X : RCtx) (l : List Nat) (g : Game) :
     (dnTf X l g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
-  simp only [dnTf, tfApply, List.map_map]; apply List.map_congr_left; intro o _
+  simp only [dnTf, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (tfO_pure _ o).1, (tfO_pure _ o).2.1]
 
-theorem dnTf_zt (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).objs.map zt = g.objs.map zt := by
-  simp only [dnTf, tfApply, List.map_map]; apply List.map_congr_left; intro o _
+theorem dnTf_zt (X : RCtx) (l : List Nat) (g : Game) :
+    (dnTf X l g).objs.map zt = g.objs.map zt := by
+  simp only [dnTf, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, zt, (tfO_pure _ o).2.1, (tfO_pure _ o).2.2]
 
 theorem dnTf_ok (X : RCtx) (l : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
