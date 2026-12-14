@@ -61,7 +61,7 @@ rule	class	status	theorem	needs	note	wired
 103.6c	behaviour	open		B7		
 103.7	behaviour	open		B7		
 103.8	behaviour	proved-island	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start	island
-103.8a	behaviour	proved	FirstTurnDraw.later_draws			loop
+103.8a	behaviour	proved	FirstTurnDraw.two_player_opening_pnext		The normal two-player opening turn advances from upkeep to the first main phase.	loop
 103.8b	behaviour	partial	FirstTurnDraw.team_opening_pnext	Team turn scheduling	Normal advancement skips the starting team’s first draw step when shared team play is configured.	loop
 103.8c	behaviour	proved	FirstTurnDraw.multi_draws			loop
 104.1	behaviour	proved-island	GameEnd104.win_not_draw			island
@@ -1532,7 +1532,7 @@ rule	class	status	theorem	needs	note	wired
 701.33b	behaviour	partial	AbandonScheme.abandon_bottom		SWEEP: needs the scheme deck in Game (bottom placement on abandon); no Game field	island
 701.34	heading	open			cited only in module header Prolif	
 701.34a	behaviour	proved-island	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)	island
-701.34b	behaviour	open		BA/701.34-Proliferate	cited only in module header MonstrousVote	
+701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.	island
 701.35	heading	open			cited only in module header Populate	
 701.35a	behaviour	open	Populate.canAct	canAct list helper; need detain in attack/block/activate gates	canAct list helper; need detain in attack/block/activate gates | W3 open: detain: the attack/block declarations and activation gates do not read a detain record (Populate.lean is standalone)	
 701.36	heading	open			cited only in module header PopulateLoop	
@@ -3039,8 +3039,8 @@ rule	class	status	theorem	needs	note	wired
 810.10a	behaviour	open		B2		
 810.10b	behaviour	open		B2		
 810.10c	behaviour	open		B2		
-810.10d	behaviour	open		B2		
-810.11	behaviour	proved	TeamR104.cap_more	B2		loop
+810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.	island
+810.11	behaviour	proved	TeamR104.cap_more	B2	CovW4_K36.pregame_giant_life also proves 15 starting life per configured teammate through pregame.	loop
 811.1	behaviour	open		B2		
 811.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour	
 811.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour	

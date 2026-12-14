@@ -26,6 +26,15 @@ theorem team_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
     pnext R attacked fs = { fs.pos with step := .main1 } := by
   simp [pnext, pnextQ, hu, hq, he, team_opening_no_draw _ _ _ _ hs ht hu]
 
+/-- 103.8a: normal advancement skips the opening draw step at a two-player table. -/
+theorem two_player_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
+    (hn : R.table.n = 2) (ht : fs.pos.turn = 1) (hu : fs.pos.step = .upkeep)
+    (hq : xqueue R fs = []) (he : R.extra fs.pos = none) :
+    pnext R attacked fs = { fs.pos with step := .main1 } := by
+  by_cases hs : shared fs.ps.s.g = true
+  · exact team_opening_pnext R attacked fs hs ht hu hq he
+  · simp [pnext, pnextQ, hu, hq, he, advanceG, advance, hn, ht, hs]
+
 /-- THEOREM (103.8c): a draw step that occurs at a multiplayer table uses the ordinary draw replacement hook -/
 theorem multi_draws (R : Rules) (s : FC) (X : RCtx) (h : R.table.n ≠ 2) : (skipX R s X).drawR = ReplGame.drawWith X.drawR := by
   simp [skipX, h]

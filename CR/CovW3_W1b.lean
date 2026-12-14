@@ -52,10 +52,43 @@ theorem prolifH_kept (ps : List Nat) (g : Game) : Kept (prolifH ps g) := fun o =
 def prolifPl (qs : List Nat) (g : Game) : Game :=
   { g with pctr := fun q k => if qs.contains q then inc1 (g.pctr q k) else g.pctr q k }
 
-def poisonE : List Nat → EffI
-  | [] => .prims 0 []
-  | q :: rest => .seq (.look (fun g => if 0 < ((g.pls[q]?).map (·.poison)).getD 0 then 1 else 0)
-      fun b => if b = 1 then .prims 0 [.poison q 1] else .prims 0 []) (poisonE rest)
+/-- The proliferating player puts the intended poison recipient first among each
+team's chosen players. Every chosen player still receives their other counter kinds. -/
+def poisonRecipient (g : Game) (chosen : List Nat) (q : Nat) : Bool :=
+  liveP g q && decide (0 < poisonV g q) &&
+    !(chosen.any fun p => if shared g then teamOf g p == teamOf g q else p == q)
+
+/-- 810.10a and 810.10d: the first chosen teammate can receive poison using the shared count. -/
+theorem poisonRecipient_first (g : Game) (q : Nat) (hq : liveP g q = true)
+    (hs : shared g = true) (hp : 0 < teamPoison g q) : poisonRecipient g [] q = true := by
+  simp [poisonRecipient, poisonV, hq, hs, hp]
+
+/-- 701.34b: once a chosen player represents a team, no later teammate receives poison. -/
+theorem poisonRecipient_later (g : Game) (chosen : List Nat) (p q : Nat)
+    (hs : shared g = true) (hp : p ∈ chosen)
+    (ht : teamOf g p = teamOf g q) : poisonRecipient g chosen q = false := by
+  have h : chosen.any (fun p => teamOf g p == teamOf g q) = true :=
+    List.any_eq_true.mpr ⟨p, hp, by simp [ht]⟩
+  simp [poisonRecipient, hs, h]
+
+/-- Select all poison recipients before proposing any additional counters. -/
+def poisonE : List Nat → (chosen : List Nat := []) → EffI
+  | [], chosen => .prims 0 (chosen.reverse.map fun q => .poison q 1)
+  | q :: rest, chosen => .look (fun g => if poisonRecipient g chosen q then 1 else 0)
+      (fun b => poisonE rest (if b = 1 then q :: chosen else chosen))
+
+/-- A poisoned team represented by one chosen player gets one poison proposal. -/
+theorem poisonE_single_teammate (g : Game) (q : Nat) (hq : liveP g q = true)
+    (hs : shared g = true) (hp : 0 < teamPoison g q) :
+    (poisonE [q]).run g = (EffI.prims 0 [.poison q 1]).run g := by
+  simp [poisonE, EffI.run, poisonRecipient_first g q hq hs hp]
+
+/-- A later teammate leaves the pending poison recipients unchanged. -/
+theorem poisonE_skip_teammate (g : Game) (chosen rest : List Nat) (p q : Nat)
+    (hs : shared g = true) (hp : p ∈ chosen)
+    (ht : teamOf g p = teamOf g q) :
+    (poisonE (q :: rest) chosen).run g = (poisonE rest chosen).run g := by
+  simp [poisonE, EffI.run, poisonRecipient_later g chosen p q hs hp ht]
 
 /-- 701.34a: proliferate with the chosen permanents ps and players qs -/
 def proliferateE (ps qs : List Nat) : EffI :=

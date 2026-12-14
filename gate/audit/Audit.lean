@@ -57,8 +57,8 @@ def isStore (n : Name) : Bool :=
   ["lsAll", "lsAllC", "lsAllK", "lsAllP", "lsAllPl", "rowsT", "txtRows", "desEff", "kwEffsOf", "kwPEffsOf",
    "colEffs", "reps", "ext", "ctleffs", "uOwn", "uOwnOf", "uRows", "txt"].contains s || s.endsWith "effs" || s.endsWith "EffsOf"
 
-/-- state types of the loop (in its closure): Game, WG, and the loop states CS / PS / FC / S -/
-def isState (L : NameSet) (n : Name) : Bool := ["Game", "WG", "CS", "PS", "FC", "S"].contains (lastC n) && (`CR).isPrefixOf n && L.contains n
+/-- state types of the loop (in its closure): Game, WG, and the loop states CS / PS / FC / FS / S -/
+def isState (L : NameSet) (n : Name) : Bool := ["Game", "WG", "CS", "PS", "FC", "FS", "S"].contains (lastC n) && (`CR).isPrefixOf n && L.contains n
 
 /-- extension-point data the loop is parameterised by (card data builds these) -/
 def isBuilderTy (n : Name) : Bool := ["Rules", "RCtx", "SAct", "EffI"].contains (lastC n) && (`CR).isPrefixOf n

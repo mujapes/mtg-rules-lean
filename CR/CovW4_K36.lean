@@ -44,11 +44,10 @@ theorem start_life (c : Cfg) (n sh0 ml) (g : Game) (i : Nat)
   rw [pregameVG_pls] at hi ⊢
   simpa [lifeEntry, hs] using setLife_life c _ i (by simpa [PregameV.setLife] using hi)
 
-/-- 103.4a and 810.4: setup gives a Two-Headed Giant team a shared total
-of 30 life when its configured roster contains two players. -/
-theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
-    (hv : c.v = .twoHG) (hs : g.team.isSome = true) (ht : (mates g pl).length = 2) :
-    teamLife (PregameV.setLife c g) pl = 30 := by
+/-- 810.11: each configured Giant team member contributes 15 starting life. -/
+theorem start_giant_life (c : Cfg) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : g.team.isSome = true) :
+    teamLife (PregameV.setLife c g) pl = 15 * ((mates g pl).length : Int) := by
   have hmates : mates (PregameV.setLife c g) pl = mates g pl := by
     simp [mates, teamOf, PregameV.setLife]
   unfold teamLife
@@ -65,18 +64,23 @@ theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
     induction xs with
     | nil => simp
     | cons x xs ih => simp [ih] <;> omega
-  rw [total, ht]
-  decide
+  exact total _
+
+/-- 103.4a and 810.4: two configured teammates start with 30 life. -/
+theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : g.team.isSome = true) (ht : (mates g pl).length = 2) :
+    teamLife (PregameV.setLife c g) pl = 30 := by
+  simpa [ht] using start_giant_life c g pl hv hs
 
 /-- The full pregame entry point retains the initialized team total after
 the optional supplementary-deck setup. -/
-theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
-    (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true)
-    (ht : (mates (pregameHands c n sh0 ml g) pl).length = 2) :
-    shared (pregameVG c n sh0 ml g) = true ∧ teamLife (pregameVG c n sh0 ml g) pl = 30 := by
+theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true) :
+    shared (pregameVG c n sh0 ml g) = true ∧
+      teamLife (pregameVG c n sh0 ml g) pl = 15 * ((mates (pregameHands c n sh0 ml g) pl).length : Int) := by
   unfold pregameVG
   dsimp only
-  have base := start_twoHG_team_life c _ pl hv hs ht
+  have base := start_giant_life c _ pl hv hs
   have sharing : shared (PregameV.setLife c (pregameHands c n sh0 ml g)) = true := by
     simp [shared, PregameV.setLife, hv, hs]
   split
@@ -86,6 +90,13 @@ theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
         (turnUp_book kPlanar (startOf c % n)).tshare] using sharing
     · simpa [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team] using base
   · exact ⟨sharing, base⟩
+
+/-- 103.4a and 810.4: a configured Two-Headed Giant team starts with 30 shared life. -/
+theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
+    (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true)
+    (ht : (mates (pregameHands c n sh0 ml g) pl).length = 2) :
+    shared (pregameVG c n sh0 ml g) = true ∧ teamLife (pregameVG c n sh0 ml g) pl = 30 := by
+  simpa [ht] using pregame_giant_life c n sh0 ml g pl hv hs
 
 theorem life0_2hg (c : Cfg) (h : c.v = .twoHG) (i : Nat) : life0 c i = 30 := by simp [life0, h]
 theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 := by simp [life0, h]
