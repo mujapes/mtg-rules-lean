@@ -25,14 +25,14 @@ theorem attacker_can_attack (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (ha 
     · right; exact h, hc.1.2, hc.2⟩
 
 /-- THEOREM (509.1a): every block the machine keeps is by an untapped creature controlled by the player
-the attacker attacks (its defender), blocking a declared attacker -/
+the attacker attacks or their teammate in shared turns, blocking a declared attacker -/
 theorem block_eligible (s : CC) (B : List (Nat × Nat)) (p : Nat × Nat) (hp : p ∈ blkDecl s B) :
     p ∈ B ∧ ∃ d, blkDef s p.2 = some d ∧ p.1 ∈ blockersOf s.c.ps.s.g d ∧ p.2 ∈ s.atk := by
   unfold blkDecl menaceKeep at hp
   have h1 := (List.mem_filter.mp hp).1
   obtain ⟨hB, h2⟩ := List.mem_filter.mp h1
   simp only [Bool.and_eq_true, Option.any_eq_true] at h2
-  obtain ⟨d, hd, he⟩ := h2.1.1
+  obtain ⟨d, hd, he, _⟩ := h2.1
   simp only [eligibleB, List.contains_iff_mem, List.mem_flatMap, List.mem_map] at he
   obtain ⟨b, hb, a, ha, hba⟩ := he
   subst hba

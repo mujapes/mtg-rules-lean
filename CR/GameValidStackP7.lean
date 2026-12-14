@@ -467,10 +467,16 @@ def menaceKeep (g : Game) (P : List (Nat × Nat)) : List (Nat × Nat) :=
   P.filter fun p => !((objById g p.2).any fun ao => kwOn g ao SB.Flag.menace) ||
     decide (2 ≤ ((P.filter (·.2 == p.2)).map (·.1)).eraseDups.length)
 
+/-- 805.10e: in shared combat, landwalk checks the attacked player,
+planeswalker controller, or battle protector instead of the blocker's controller. -/
+def declaredBlockEvasion (g : Game) (d b a : Nat) : Bool :=
+  evOK g b a (if shared g then some d else none)
+
 /-- 509.1a/509.1b: the declared pairs the loop accepts, before the band extension (702.22h) -/
 def blkDecl (s : CC) (B : List (Nat × Nat)) : List (Nat × Nat) :=
   menaceKeep s.c.ps.s.g (B.filter fun b =>
-    ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b) && evOK s.c.ps.s.g b.1 b.2 &&
+    ((blkDef s b.2).any fun d => (eligibleB s.c.ps.s.g d s.atk).contains b &&
+      declaredBlockEvasion s.c.ps.s.g d b.1 b.2) &&
       evPass s.c.ps.s.g b.1 b.2)
 /-- Capture both controllers for the removal tests in 506.4. A missing endpoint has no link. -/
 def battleAttack (g : Game) (attacker : Nat) (dest : ATgt) : Option BattleAttack := do
@@ -582,7 +588,7 @@ is a creature on the battlefield, a is still attacking, and its controller is a 
 def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
   onBfId s.c.ps.s.g e.1 && s.atk.contains e.2 &&
     (permOf s.c.ps.s.g e.1).any (fun p => !p.hasType SB.CT.battle &&
-      defOf s.c.ps.s.g s.prot (s.dfd e.2) == some p.ctrl)
+      (defOf s.c.ps.s.g s.prot (s.dfd e.2)).any (fun d => seatAllowed s.c.ps.s.g d p.ctrl))
 
 /-- W3b (508.7c): a reselected attack target must be an opponent of the attacking creature's
 controller (the active player), a planeswalker an opponent controls or a battle an opponent protects -/

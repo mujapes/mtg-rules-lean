@@ -34,7 +34,7 @@ theorem attackers_are_creatures (ap : Nat) (as : List Nat) (g : Game) (a : Nat) 
 /-- THEOREM (302.5, 509.1a): every pair the block declaration may take has an untapped creature of the
 defending player on the battlefield as its blocker -/
 theorem blockers_are_creatures (g : Game) (dp : Nat) (atk : List Nat) (b : Nat × Nat) (h : b ∈ eligibleB g dp atk) :
-    ∃ o ∈ g.objs, o.p.id = b.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧ o.p.ctrl = dp ∧ b.2 ∈ atk := by
+    ∃ o ∈ g.objs, o.p.id = b.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧ seatAllowed g dp o.p.ctrl = true ∧ b.2 ∈ atk := by
   unfold eligibleB at h
   obtain ⟨x, hx, hb⟩ := List.mem_flatMap.mp h
   obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb

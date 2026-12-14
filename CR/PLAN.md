@@ -704,3 +704,7 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   the acting player's team, while costs and control still belong to the actor.
   The card-only cast input identifies the teammate from its cast permission or
   the card's holder. A free cast during resolution still uses its designated caster.
+- 805.10d (Two-Headed Giant): the loop accepts a single blocking proposal from
+  the defending team. An untapped teammate's creature can block for the attacked
+  player, planeswalker controller, or battle protector. Protection still checks
+  the blocker and landwalk checks the specified defender (805.10e, 702.14c).

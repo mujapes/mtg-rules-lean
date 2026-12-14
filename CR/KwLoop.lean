@@ -108,16 +108,19 @@ theorem ward6_triggers (g : Game) (o : GO) (s c k ix : Nat) (hw : k ∈ wardCost
 
 /-- THEOREM (702.14c/702.16e in the loop): a pair the evasion gate refuses is never offered by
 the declaration gate -/
-theorem evade_not_offered (s : FC) (b a : Nat) (h : evOK s.cc.c.ps.s.g b a = false) :
+theorem evade_not_offered (s : FC) (b a : Nat)
+    (h : ∀ d, blkDef s.cc a = some d → declaredBlockEvasion s.cc.c.ps.s.g d b a = false) :
     (b, a) ∉ blkPairs s := by
   intro hm
-  obtain ⟨_, _, _, _, he⟩ := (CR.ConsistGame.mem_blkPairs s b a).1 hm
-  rw [h] at he; cases he
+  obtain ⟨_, d, hd, _, he⟩ := (CR.ConsistGame.mem_blkPairs s b a).1 hm
+  rw [h d hd] at he; cases he
 
 /-- THEOREM (702.14c/702.16e in the loop): after the .block move, an attacker in no band is not
 blocked by any creature the evasion gate refuses (whatever B was declared) -/
 theorem evade_not_blocked (R ctr cpy dest tgt legal X dp B) (s : CC) (b a : Nat)
-    (hband : ∀ band ∈ s.bands, a ∉ band) (h : evOK s.c.ps.s.g b a = false) :
+    (hband : ∀ band ∈ s.bands, a ∉ band)
+    (h : ∀ d, blkDef s a = some d →
+      declaredBlockEvasion s.c.ps.s.g d b a = false) :
     (b, a) ∉ (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).blk := by
   intro hm
   simp only [CMove.apply0, List.mem_filter] at hm
@@ -134,7 +137,10 @@ theorem evade_not_blocked (R ctr cpy dest tgt legal X dp B) (s : CC) (b a : Nat)
     exact hband band hin hx'
   · have e := List.mem_singleton.mp hx
     cases e
-    simp [h] at hd'
+    simp only [Bool.and_eq_true, Option.any_eq_true] at hd'
+    obtain ⟨d, hd, _, he⟩ := hd'.1
+    rw [h d hd] at he
+    cases he
 
 /-! ## whatever grants or "loses all abilities" apply -/
 

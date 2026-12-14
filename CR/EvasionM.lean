@@ -9,12 +9,15 @@ namespace CR.EvasionM
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
 theorem mem_blkDecl (s : CC) (B : List (Nat × Nat)) (p : Nat × Nat) (hp : p ∈ blkDecl s B) :
-    evOK s.c.ps.s.g p.1 p.2 = true ∧ evPass s.c.ps.s.g p.1 p.2 = true := by
+    (∃ d, blkDef s p.2 = some d ∧
+      declaredBlockEvasion s.c.ps.s.g d p.1 p.2 = true) ∧
+    evPass s.c.ps.s.g p.1 p.2 = true := by
   unfold blkDecl menaceKeep at hp
   have h1 := (List.mem_filter.mp hp).1
   have h2 := (List.mem_filter.mp h1).2
-  simp only [Bool.and_eq_true] at h2
-  exact ⟨h2.1.2, h2.2⟩
+  simp only [Bool.and_eq_true, Option.any_eq_true] at h2
+  obtain ⟨d, hd, _, he⟩ := h2.1
+  exact ⟨⟨d, hd, he⟩, h2.2⟩
 
 theorem pass_entry (g : Game) (b a : Nat) (ao bo : GO) (ha : objById g a = some ao) (hb : objById g b = some bo)
     (h : evPass g b a = true) (r : EvKw) (hr : r ∈ evTable) : r.allows g ao bo = true := by
@@ -40,16 +43,22 @@ theorem shadow_matches (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (a
 
 theorem evOK_parts (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)
     (ha : objById s.c.ps.s.g p.2 = some ao) (hb : objById s.c.ps.s.g p.1 = some bo) :
-    walksVs s.c.ps.s.g ao bo.p.ctrl = false ∧ protFrom s.c.ps.s.g ao bo.p = false := by
-  have h := (mem_blkDecl s B p hp).1
-  simp only [evOK, ha, hb, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact h
+    (∃ d, blkDef s p.2 = some d ∧
+      walksVs s.c.ps.s.g ao (if shared s.c.ps.s.g then d else bo.p.ctrl) = false) ∧
+    protFrom s.c.ps.s.g ao bo.p = false := by
+  obtain ⟨d, hd, h⟩ := (mem_blkDecl s B p hp).1
+  have hw : (if shared s.c.ps.s.g then some d else none).getD bo.p.ctrl =
+      (if shared s.c.ps.s.g then d else bo.p.ctrl) := by split <;> rfl
+  simp only [declaredBlockEvasion, evOK, ha, hb, hw, Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact ⟨⟨d, hd, h.1⟩, h.2⟩
 
-/-- THEOREM (702.14c): an attacker with landwalk is never kept blocked by a creature whose controller
-controls a land of that type -/
+/-- 702.14c / 805.10e: in shared turns, landwalk checks the specific defender of the attacker;
+in ordinary turns it checks the blocking creature's controller. -/
 theorem landwalk (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)
     (ha : objById s.c.ps.s.g p.2 = some ao) (hb : objById s.c.ps.s.g p.1 = some bo) :
-    walksVs s.c.ps.s.g ao bo.p.ctrl = false := (evOK_parts s B p hp ao bo ha hb).1
+    ∃ d, blkDef s p.2 = some d ∧
+      walksVs s.c.ps.s.g ao (if shared s.c.ps.s.g then d else bo.p.ctrl) = false :=
+  (evOK_parts s B p hp ao bo ha hb).1
 
 /-- THEOREM (702.16e): an attacker is never kept blocked by a creature with a quality it has protection from -/
 theorem protection_block (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)

@@ -26,7 +26,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.DeclGate
 
 /-- the perfected 509.1a, as a predicate: blocker creature b may block attacker a -/
 def may (s : FC) (b a : Nat) : Prop :=
-  a ∈ s.cc.atk ∧ ∃ d, blkDef s.cc a = some d ∧ b ∈ blockersOf s.cc.c.ps.s.g d ∧ evOK s.cc.c.ps.s.g b a = true
+  a ∈ s.cc.atk ∧ ∃ d, blkDef s.cc a = some d ∧ b ∈ blockersOf s.cc.c.ps.s.g d ∧ declaredBlockEvasion s.cc.c.ps.s.g d b a = true
 
 theorem mem_blkPairs (s : FC) (b a : Nat) : (b, a) ∈ blkPairs s ↔ may s b a := by
   unfold blkPairs may
@@ -42,7 +42,7 @@ theorem mem_blkPairs (s : FC) (b a : Nat) : (b, a) ∈ blkPairs s ↔ may s b a 
 any untapped creature of the defending player declared for it -/
 theorem removed_may_be_blocked (s : FC) (a d b : Nat) (ha : a ∈ s.cc.atk)
     (hgone : defOf s.cc.c.ps.s.g s.cc.prot (s.cc.dfd a) = none) (hdecl : s.cc.ddef (s.cc.dfd a) = some d)
-    (hb : b ∈ blockersOf s.cc.c.ps.s.g d) (hev : evOK s.cc.c.ps.s.g b a = true) : (b, a) ∈ blkPairs s := by
+    (hb : b ∈ blockersOf s.cc.c.ps.s.g d) (hev : declaredBlockEvasion s.cc.c.ps.s.g d b a = true) : (b, a) ∈ blkPairs s := by
   rw [mem_blkPairs]
   exact ⟨ha, d, by simp [blkDef, hgone, hdecl], hb, hev⟩
 

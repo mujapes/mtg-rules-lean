@@ -2964,7 +2964,7 @@ rule	class	status	theorem	needs	note
 805.10a	behaviour	proved	MultiR102.atk_teammate	B2	
 805.10b	behaviour	proved	MultiR102.moved_atk	B2	
 805.10c	behaviour	open		B2	
-805.10d	behaviour	open		B2	
+805.10d	behaviour	partial	DeclM.block_eligible	Shared team turns	Two-Headed Giant accepts blockers on the defending team for a player, planeswalker, or battle in a single proposal.
 805.10e	behaviour	open		B2	
 805.10f	behaviour	open		B2	
 806.1	behaviour	proved	TeamR105.ffa_individual	B2	

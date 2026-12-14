@@ -5,7 +5,7 @@ import CR.GameAttack
 * 509.1  as the declare blockers step begins (turn-based action, before priority) the
          defending player declares blockers: (blocker, attacker) pairs; legality = Declare.legal
          over pairs (restrictions + maximum requirements, proved generically)
-* 509.1a each blocker is an untapped creature the defending player controls, and it blocks
+* 509.1a each blocker is an untapped creature the defending player or team controls, and it blocks
          a creature that is attacking (summoning sickness does not matter for blocking)
 * blocking does not tap the blocker
 * 701.60c: a permanent that can't block (its layer-6 abilities now, kw6: status bit, designation grants, Game.kweffs) is no candidate
@@ -19,14 +19,14 @@ structure FB where
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock && !o.p.hasType SB.CT.battle).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && seatAllowed g dp o.p.ctrl && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 /-- 702.14c + 702.16e: may blocker b block attacker a, as far as the attacker's live (kwP6)
-landwalk and protection go: not if it walks a land quality b's controller has on the
-battlefield, not if it has protection from a quality b has. Gone objects: no restriction here -/
-def evOK (g : Game) (b a : Nat) : Bool :=
+landwalk and protection go: not if it walks a land quality the specified defender controls, or if it has
+protection from a quality b has. Without a specified defender, use b's controller. Gone objects: no restriction here -/
+def evOK (g : Game) (b a : Nat) (defender : Option Nat := none) : Bool :=
   match objById g a, objById g b with
-  | some ao, some bo => !walksVs g ao bo.p.ctrl && !protFrom g ao bo.p
+  | some ao, some bo => !walksVs g ao (defender.getD bo.p.ctrl) && !protFrom g ao bo.p
   | _, _ => true
 
 /-- 509.1a candidate pairs -/
@@ -42,7 +42,7 @@ def declareB (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (Nat �
 /-- 509.1a: every declared block pairs an untapped defending creature with a real attacker -/
 theorem block_ok (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (Nat × Nat)) :
     ∀ x ∈ (declareB r dp fb B).blocks, x ∉ fb.blocks →
-      x.2 ∈ fb.fa.attackers ∧ ∃ o ∈ fb.fa.fs.ps.s.g.objs, o.p.id = x.1 ∧ o.p.tapped = false ∧ o.p.ctrl = dp := by
+      x.2 ∈ fb.fa.attackers ∧ ∃ o ∈ fb.fa.fs.ps.s.g.objs, o.p.id = x.1 ∧ o.p.tapped = false ∧ seatAllowed fb.fa.fs.ps.s.g dp o.p.ctrl = true := by
   intro x hx hn
   unfold declareB at hx
   split at hx
