@@ -19,7 +19,7 @@ def unlockEv (t : Nat) (d : SB.Desig) : Game → Game := fun g => Ext.emit g 709
 unlock is logged -/
 def unlockE (t : Nat) (d : SB.Desig) : EffI :=
   .look (fun g => if hasD g t d then 1 else 0)
-    (fun b => if b = 1 then .prims t [] else .seq (.desig t d true) (.book (unlockEv t d) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)))
+    (fun b => if b = 1 then .prims t [] else .seq (.desig t d true) (.book (unlockEv t d) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
 
 /-- 709.5g: lock half d of t -/
 def lockE (t : Nat) (d : SB.Desig) : EffI := .desig t d false

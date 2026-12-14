@@ -55,7 +55,7 @@ def stOf (g : Game) (pl : Nat) : Dng.St := match (rowsOf g pl).getLast? with
 def ventureB (ds : Nat → Dungeon) (pl pick nxt : Nat) (g : Game) : Game :=
   put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))
 
-theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def ventureE (ds : Nat → Dungeon) (pl pick nxt : Nat) : EffI :=
   .gen (fun _ o => o) (ventureB ds pl pick nxt) (fun _ => kept_id) (ventureB_book ds pl pick nxt)

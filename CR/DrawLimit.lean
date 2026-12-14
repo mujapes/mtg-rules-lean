@@ -20,7 +20,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.SeatOK
 def drawsTurn (g : Game) (pl : Nat) : Nat := (g.evs.drop g.tst).count (drawEv pl)
 
 /-- the replaced draw: nothing happens -/
-def noDraw : EffI := .book (fun g => g) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def noDraw : EffI := .book (fun g => g) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 121.2b: the draw replacement with the one-card-per-turn restriction in front of X's own -/
 def oneDraw (lim : Game → Nat → Bool) (X : RCtx) : RCtx :=

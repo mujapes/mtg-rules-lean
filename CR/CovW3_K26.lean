@@ -37,7 +37,7 @@ def holderG (v : GV) (tag : Nat) : Option Nat := holderV v.ext v.pls v.apl tag
 /-- "p becomes the monarch" / "p takes the initiative": the record is replaced by [p], and the event logged -/
 def giveB (tag p : Nat) (g : Game) : Game :=
   { g with ext := fun t => if t = tag then [[(p : Int)]] else g.ext t, evs := g.evs ++ [.ext tag [(p : Int)]] }
-def giveE (tag p : Nat) : EffI := .book (giveB tag p) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def giveE (tag p : Nat) : EffI := .book (giveB tag p) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (726.1, 727.1): with no record (no effect has made anyone the monarch / given the
 initiative) there is no holder -/

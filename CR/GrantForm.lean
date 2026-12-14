@@ -37,7 +37,7 @@ def cannotBeBlocked (attacker : Nat) (untilCleanup : Bool) : EffI :=
   .book (fun g =>
     let row := if untilCleanup then [(attacker : Int), (g.cleanups : Int)] else [(attacker : Int)]
     { g with ext := fun tag => if tag = unblockableQualityTag then row :: g.ext tag else g.ext tag })
-    (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem cannotBeBlocked_quality (g : Game) (attacker : Nat) (untilCleanup : Bool) :
     let after := (cannotBeBlocked attacker untilCleanup).run g

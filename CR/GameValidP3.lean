@@ -223,8 +223,8 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
         have := freshMove g.objs g.fresh g.fresh (newOut c pl z g.fresh) rfl h.1 h.2
         rw [hf] at this
         exact this
-  | .book f hf, g, h => transfer g _ (congrArg (List.map _) (hf g).1) (hf g).2.1 h
-  | .gen hm b hh hb, g, h => transfer g _ (genRun_idz hm b hh g) (genRun_frame hm b hb g).1 h
+  | .book f hf, g, h => transfer_fresh_le g _ (congrArg (List.map _) (hf g).1) (hf g).2.1 h
+  | .gen hm b hh hb, g, h => transfer_fresh_le g _ (genRun_idz hm b hh g) (genRun_frame hm b hb g).1 h
   | .lose w, g, h => transfer g _ rfl rfl h
   | .delay _ _ _ _ _, g, h => transfer g _ rfl rfl h
   | .attach a t, g, h => by

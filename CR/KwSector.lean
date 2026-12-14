@@ -48,9 +48,9 @@ def inSector (g : Game) (s : Nat) : List Nat :=
 def same (g : Game) (i j : Nat) : Prop := (sectorOf g i).isSome ∧ sectorOf g i = sectorOf g j
 
 theorem assign_book (sc ch) : BookOnly (assign sc ch) := by
-  intro g; unfold assign; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  intro g; unfold assign; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 theorem clear_book (sc) : BookOnly (clear sc) := by
-  intro g; unfold clear; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  intro g; unfold clear; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def assignE (sc : GO → Bool) (ch : Nat → Nat) : EffI := .gen (fun _ o => o) (assign sc ch) (fun _ => kept_id) (assign_book sc ch)
 def clearE (sc : GO → Bool) : EffI := .gen (fun _ o => o) (clear sc) (fun _ => kept_id) (clear_book sc)

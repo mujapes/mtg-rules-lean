@@ -36,11 +36,18 @@ def turnOverG (can : Bool) (g : Game) (i : Nat) : Game :=
   else if backUp g i then { g with tback := g.tback.filter (·.1 != i) }
   else { g with tback := (i, 1) :: g.tback }
 
+@[simp] theorem turnOverG_fresh (can : Bool) (g : Game) (i : Nat) :
+    (turnOverG can g i).fresh = g.fresh := by
+  unfold turnOverG
+  split
+  · rfl
+  · split <;> rfl
+
 theorem turnOverG_book (can : Game → Nat → Bool) (i : Nat) : BookOnly (fun g => turnOverG (can g i) g i) := by
   intro g; dsimp only
   unfold turnOverG; split
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- the loop's effect "transform / convert permanent i"; `can` = card data (701.27d, 701.28c) -/
 def transformE (can : Game → Nat → Bool) (i : Nat) : EffI :=
@@ -130,7 +137,7 @@ def useCode : TextChange.Use → Nat
 
 /-- 612.2: the loop's effect "change the text of object i: word a used as u becomes b" -/
 def txtE (i : Nat) (u : TextChange.Use) (a b : Nat) : EffI :=
-  .book (fun g => { g with txt := g.txt ++ [(i, useCode u, a, b)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with txt := g.txt ++ [(i, useCode u, a, b)] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- one recorded change applied to a word of object i (TextChange.chW on the loop's record) -/
 def stepW (i : Nat) (w : TextChange.Word) (e : Nat × Nat × Nat × Nat) : TextChange.Word :=

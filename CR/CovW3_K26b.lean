@@ -20,7 +20,7 @@ def radT : GV → Event → List (Nat × Nat) := fun v e => match e with
 
 /-- remove one rad counter from pl -/
 def radDec (pl : Nat) : EffI :=
-  .book (fun g => { g with pctr := fun q k => if q = pl ∧ k = radK then g.pctr q k - 1 else g.pctr q k }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with pctr := fun q k => if q = pl ∧ k = radK then g.pctr q k - 1 else g.pctr q k }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- mill one card (the top card of pl's library, if any); a nonland one costs 1 life and a rad counter -/
 def radStep (pl : Nat) : EffI :=

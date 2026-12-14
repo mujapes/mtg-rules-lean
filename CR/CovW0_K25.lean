@@ -152,7 +152,7 @@ theorem ringH_kept (pl c : Nat) (g : Game) : Kept (ringH pl c g) := by
   intro o; unfold ringH; split <;> simp
 
 def ringE (pl c : Nat) : EffI :=
-  .gen (ringH pl c) (fun g => Ext.emit g 54 [pl, c]) (ringH_kept pl c) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .gen (ringH pl c) (fun g => Ext.emit g 54 [pl, c]) (ringH_kept pl c) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem desF_contains (d : SB.Desig) (on : Bool) (p : SB.Perm) : (desF d on p).des.contains d = on := by
   unfold desF; cases on <;> simp
@@ -251,7 +251,7 @@ def unattachH (t : Nat) (_ : Game) (o : GO) : GO :=
   if o.p.id == t && o.zone == .battlefield then { o with p := { o.p with attached := none, attachedPl := none } } else o
 
 def unattachE (t : Nat) : EffI :=
-  .gen (unattachH t) (fun g => g) (fun _ o => by unfold unattachH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .gen (unattachH t) (fun g => g) (fun _ o => by unfold unattachH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (701.3d): after "unattach t", t is still on the battlefield (same object) and is attached
 to no object and no player; every other object is unchanged -/

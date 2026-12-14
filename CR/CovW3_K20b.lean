@@ -20,12 +20,12 @@ def untilB (t : Nat) (g : Game) : Game :=
 /-- 610.4: phase out t until src leaves the battlefield -/
 def phUntilE (src ctl k t : Nat) : EffI :=
   .look (fun g => CovW1b_K06.onBfId g src) fun b =>
-    if b = 1 then .seq (.book (untilB t) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)) (.delay src ctl k ⟨.once, some (t, .phased)⟩ (leavesPat src))
+    if b = 1 then .seq (.book (untilB t) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)) (.delay src ctl k ⟨.once, some (t, .phased)⟩ (leavesPat src))
     else .prims 0 []
 
 /-- 610.4: the second one-shot effect: phase in the referred permanent (refOf: the delayed trigger's reference) -/
 def phBackE (y : Nat × Nat) : EffI :=
-  .look (fun g => refOf g y) fun i => .book (fun g => { g with phq := g.phq ++ [([i], false)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .look (fun g => refOf g y) fun i => .book (fun g => { g with phq := g.phq ++ [([i], false)] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (610.4b, 610.4c): if src has already left the battlefield when the effect would phase t out,
 nothing happens -/

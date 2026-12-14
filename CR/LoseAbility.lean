@@ -30,7 +30,7 @@ def loseKE (o ts k : Nat) (d : DDur) (tag : Nat) : KE :=
 
 /-- 113.10: "o loses keyword k" as an instruction of the effect language (bookkeeping only) -/
 def loseKwE (o ts k : Nat) (d : DDur) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [loseKE o ts k d g.cleanups] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [loseKE o ts k d g.cleanups] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem loseKwE_adds (o ts k : Nat) (d : DDur) (g : Game) :
     loseKE o ts k d g.cleanups ∈ ((loseKwE o ts k d).run g).kweffs := by

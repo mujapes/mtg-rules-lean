@@ -51,21 +51,21 @@ profile prof; 701.40f/701.58f: if the card did not get onto the battlefield (no 
 object counter did not move), nothing is turned face down -/
 def downOnto (t : Nat) (prof : (Int × Int) × Nat) : EffI :=
   .bind (.move t .battlefield) (fun j => .look (fun g => if j < g.fresh then 1 else 0)
-    (fun b => if b = 1 then faceDownE j prof else .prims 0 []))
+    (fun b => if b = 1 then markDownE j prof else .prims 0 []))
 
 /-- 701.40a: manifest = face down with the 2/2 profile -/
 def manifestE (t : Nat) : EffI := downOnto t prof22
 
 theorem downOnto_moved (g : Game) (t : Nat) (prof) (h : g.fresh < ((EffI.move t .battlefield).run g).fresh) :
     (downOnto t prof).run g = turnDown ((EffI.move t .battlefield).run g) g.fresh prof := by
-  have e : (downOnto t prof).run g = ((fun b => if b = 1 then faceDownE g.fresh prof else EffI.prims 0 [])
+  have e : (downOnto t prof).run g = ((fun b => if b = 1 then markDownE g.fresh prof else EffI.prims 0 [])
       (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
   rw [e, if_pos h]; rfl
 
 /-- 701.40f/701.58f: the card stayed where it was: nothing is turned face down -/
 theorem downOnto_blocked (g : Game) (t : Nat) (prof) (h : ¬ g.fresh < ((EffI.move t .battlefield).run g).fresh) :
     (downOnto t prof).run g = (EffI.move t .battlefield).run g := by
-  have e : (downOnto t prof).run g = ((fun b => if b = 1 then faceDownE g.fresh prof else EffI.prims 0 [])
+  have e : (downOnto t prof).run g = ((fun b => if b = 1 then markDownE g.fresh prof else EffI.prims 0 [])
       (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
   rw [e, if_neg h]; rfl
 

@@ -134,7 +134,7 @@ def idsBelow (g : Game) (pl N : Nat) : Nat → List Nat
 /-- 608.2g: free-cast permissions for every revealed card named nm (unused: to the library bottom) -/
 def grantHits (pl nm : Nat) (ids : List Nat) : EffI :=
   .book (fun g => { g with fcast := g.fcast ++ ((g.objs.filter (fun o => ids.contains o.p.id && o.p.name == nm)).map
-      fun o => (pl, o.p.id, some .library)) }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      fun o => (pl, o.p.id, some .library)) }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 702.60a: the revealed cards: permissions for the hits, the others to the bottom -/
 def rippleBody (pl nm : Nat) (ids : List Nat) : EffI :=

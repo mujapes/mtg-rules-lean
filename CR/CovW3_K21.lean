@@ -282,7 +282,7 @@ def sinceCombat (l : List Event) : List Event :=
   l.foldl (fun acc e => match e with | .begin 4 _ => [] | _ => acc ++ [e]) []
 
 /-- a bookkeeping effect that logs one event (an action keyword's "whenever ... [verb]s", 701/702) -/
-def logE (e : Event) : EffI := .book (fun g => { g with evs := g.evs ++ [e] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def logE (e : Event) : EffI := .book (fun g => { g with evs := g.evs ++ [e] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-! ## 702.23 rampage N -/
 

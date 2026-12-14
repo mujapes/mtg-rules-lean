@@ -66,7 +66,7 @@ def chgB (legal : Game → Tgt → Bool) (ok : Game → List (List Int) → Bool
   else g
 
 theorem chgB_book (legal ok) (src sp : Nat) (news) : BookOnly (chgB legal ok src sp news) := by
-  intro g; unfold chgB; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  intro g; unfold chgB; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 115.7: the target-changing effect (a generic effect: objects untouched, bookkeeping only) -/
 def chgE (legal : Game → Tgt → Bool) (ok : Game → List (List Int) → Bool) (src sp : Nat) (news : List (Nat × Tgt)) : EffI :=

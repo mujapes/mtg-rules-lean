@@ -41,8 +41,8 @@ def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i 
 
 theorem tfG_book (can face i) : BookOnly (tfG can face i) := by
   intro g; unfold tfG; split
-  · unfold turnOverG; simp only [Bool.not_true, Bool.false_eq_true, ite_false]; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · unfold turnOverG; simp only [Bool.not_true, Bool.false_eq_true, ite_false]; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 701.27a/701.28a + 712.8/613.7f: transform (or convert) permanent i on the loop -/
 def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) : EffI :=

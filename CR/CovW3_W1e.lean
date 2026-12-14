@@ -18,7 +18,7 @@ def shRow (t N : Nat) : List Int := [-1, 0, 0, (t : Int), -1, -1, 1, (N : Int), 
 def eachB (ts : List Nat) (N : Nat) (g : Game) : Game :=
   { g with ext := fun x => if x = rTag then g.ext x ++ ts.map (fun t => shRow t N) else g.ext x }
 
-def eachE (ts : List Nat) (N : Nat) : EffI := .book (eachB ts N) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def eachE (ts : List Nat) (N : Nat) : EffI := .book (eachB ts N) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (615.11): resolving the effect adds a shield row for each of the creatures, with the full N each -/
 theorem each_shield (ts : List Nat) (N : Nat) (g : Game) :

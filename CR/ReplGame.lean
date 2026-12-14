@@ -117,7 +117,7 @@ theorem lookL_run (r : Game → List Nat) (k : List Nat → EffI) (g : Game) :
 /-! ## the rows -/
 
 theorem wbG_book (tr : List (Nat × Nat × Nat)) : BookOnly (wbG tr) := by
-  intro g; unfold wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  intro g; unfold wbG; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 
 /-! ## one event of an effect -/
@@ -146,7 +146,7 @@ def prevLog (g0 : Game) (e : REv) (tr : List (Nat × Nat × Nat)) (g : Game) : G
   if prevEvs g0 e tr = [] then g else { g with evs := g.evs ++ prevEvs g0 e tr }
 
 theorem prevLog_book (g0 : Game) (e : REv) (tr : List (Nat × Nat × Nat)) : BookOnly (prevLog g0 e tr) := by
-  intro g; unfold prevLog; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  intro g; unfold prevLog; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 theorem prevEvs_nil (g : Game) (e : REv) : prevEvs g e [] = [] := rfl
 
@@ -156,13 +156,21 @@ def wbF (ev : Game → Option REv) (g : Game) : Game :=
   | none => g
   | some e => prevLog g e (traceG g e) (wbG (traceG g e) g)
 
+@[simp] theorem wbF_fresh (ev : Game → Option REv) (g : Game) :
+    (wbF ev g).fresh = g.fresh := by
+  unfold wbF
+  split
+  · rfl
+  · unfold prevLog wbG
+    split <;> (split <;> rfl)
+
 theorem wbF_book (ev : Game → Option REv) : BookOnly (wbF ev) := by
   intro g; unfold wbF; split
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   · rename_i e _
     have h1 := prevLog_book g e (traceG g e) (wbG (traceG g e) g)
     have h2 := wbG_book (traceG g e) g
-    exact ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.1.trans h2.2.2.2.1, h1.2.2.2.2.trans h2.2.2.2.2⟩
+    exact ⟨h1.1.trans h2.1, Nat.le_trans h2.2.1 h1.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.1.trans h2.2.2.2.1, h1.2.2.2.2.trans h2.2.2.2.2⟩
 
 /-- the outcome code: 0 no event (the instruction does nothing), 1 replaced by nothing, 3 unchanged,
 2 :: enc e' replaced by e' -/
@@ -247,7 +255,7 @@ theorem actF_kept (i k : Nat) (g : Game) : Kept (actF i k g) := by
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 614.1c / 614.12: the entering object (new id `nid`) gets what its entry replacements said: tapped (no tap
 event: it ENTERS tapped), +1/+1 counters put on it as it enters (122.6), control (110.2; a seat only) -/
@@ -262,12 +270,12 @@ gives control only to a player still in the game (lsRowC / uC: ctlIn) -/
 def ctlRow (nid pl : Nat) (g : Game) : Game :=
   { g with ext := fun s => if s = lsTag then g.ext lsTag ++ [[(nid : Int), 2, 0, (pl : Int), (nid : Int), -1, 0, (nid : Int), -1]] else g.ext s }
 
-theorem ctlRow_book (nid pl : Nat) : BookOnly (ctlRow nid pl) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem ctlRow_book (nid pl : Nat) : BookOnly (ctlRow nid pl) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 616.1d / 712.8 (R8): the entering object's back face is up (Game.tback, turned over 0 times) -/
 def backF (nid : Nat) (g : Game) : Game := { g with tback := (nid, 0) :: g.tback }
 
-theorem backF_book (nid : Nat) : BookOnly (backF nid) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem backF_book (nid : Nat) : BookOnly (backF nid) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 616.1c / 707.2 (R8): the entering object becomes a copy of object src (all its copiable values) -/
 def copyF (nid src : Nat) : EffI := .gen (CovW1_K11.cpH nid src (fun s _ => s)) (fun g => g) (CovW1_K11.cpH_kept nid src _) id_book
@@ -320,11 +328,11 @@ lose" rows are used up), one after the other -/
 def loseWb (S : List Nat) (g : Game) : Game := S.foldl (fun h p => wbG (traceG h (.lose p)) h) g
 
 theorem loseWb_book : ∀ (S : List Nat), BookOnly (loseWb S)
-  | [], _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | [], _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   | p :: S, g => by
     have h1 := wbG_book (traceG g (.lose p)) g
     have h2 := loseWb_book S (wbG (traceG g (.lose p)) g)
-    exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1, h2.2.2.2.2.trans h1.2.2.2.2⟩
+    exact ⟨h2.1.trans h1.1, Nat.le_trans h1.2.1 h2.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1, h2.2.2.2.2.trans h1.2.2.2.2⟩
 
 /-- R8: the players whose loss the one step replaces by nothing -/
 def saved (who : Game → List Nat) (g : Game) : List Nat := (who g).filter fun p => (replG g (.lose p)).isNone

@@ -20,7 +20,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
 /-- 500.7: "pl takes an extra turn after this one" -/
 def extraTurnE (pl : Nat) : EffI :=
-  .book (fun g => { g with xturns := pl :: g.xturns }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with xturns := pl :: g.xturns }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem extraTurnE_run (pl : Nat) (g : Game) : ((extraTurnE pl).run g).xturns = pl :: g.xturns := rfl
 
@@ -104,7 +104,7 @@ theorem used_up (n : Nat) (p : TurnPos) (s : WG) (pl : Nat) (rest : List Nat) (h
 /-- 702.174g: the gift "an extra turn": the opponent gets an extra turn after this one, and the
 gift is given (702.174c event) -/
 def giftTurnE (pl opp : Nat) : EffI :=
-  .seq (extraTurnE opp) (.book (fun g => { g with evs := g.evs ++ [.gift pl opp] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩))
+  .seq (extraTurnE opp) (.book (fun g => { g with evs := g.evs ++ [.gift pl opp] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
 
 theorem giftTurn_run (pl opp : Nat) (g : Game) :
     ((giftTurnE pl opp).run g).xturns = opp :: g.xturns ∧ ((giftTurnE pl opp).run g).evs = g.evs ++ [.gift pl opp] :=

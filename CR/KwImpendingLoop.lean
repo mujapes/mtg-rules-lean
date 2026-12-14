@@ -41,10 +41,10 @@ theorem subTime_kept (id : Nat) : Kept (subTime id) := by
   intro o; unfold subTime; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- 702.176a entering: n time counters on object id (generic effect) -/
-def entE (id n : Nat) : EffI := .gen (fun _ => addTime id n) (fun g => g) (fun _ => addTime_kept id n) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def entE (id n : Nat) : EffI := .gen (fun _ => addTime id n) (fun g => g) (fun _ => addTime_kept id n) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 702.176a end step: one time counter removed (generic effect) -/
-def endE (id : Nat) : EffI := .gen (fun _ => subTime id) (fun g => g) (fun _ => subTime_kept id) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def endE (id : Nat) : EffI := .gen (fun _ => subTime id) (fun g => g) (fun _ => subTime_kept id) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem addTime_n (id n : Nat) (o : GO) (h : o.p.id = id) : timeN (addTime id n o) = timeN o + n := by
   simp [addTime, h, timeN, List.count_append, List.count_replicate_self]

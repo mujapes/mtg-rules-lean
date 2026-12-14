@@ -21,7 +21,7 @@ namespace CR.KwEventsLoop
 open CR CR.Gm CR.GameValid CR.RandomLoop CR.KwVisitLoop CR.Airbend
 
 /-- log one event (bookkeeping) -/
-def logE (e : Event) : EffI := .book (fun g => { g with evs := g.evs ++ [e] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def logE (e : Event) : EffI := .book (fun g => { g with evs := g.evs ++ [e] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem logE_run (e : Event) (g : Game) : (logE e).run g = { g with evs := g.evs ++ [e] } := rfl
 
@@ -81,7 +81,7 @@ theorem giftPat_fires (o : GO) (pl opp : Nat) : giftPat o (.gift pl opp) = true 
 
 /-- 701.65a/b: pl airbends spells ts: the stack-side exile requests and ONE airbend event -/
 def airbendSE (pl : Nat) (ts : List Nat) : EffI :=
-  .seq (.book (fun g => { g with sxo := g.sxo ++ ts.map (fun t => (t, some two)) }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩))
+  .seq (.book (fun g => { g with sxo := g.sxo ++ ts.map (fun t => (t, some two)) }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
        (logE (.airbend pl))
 
 theorem airbend_logged (pl : Nat) (ts : List Nat) (g : Game) :

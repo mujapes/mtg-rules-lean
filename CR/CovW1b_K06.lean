@@ -23,7 +23,7 @@ def onBfId (g : Game) (i : Nat) : Nat := if (findBf g i).isSome then 1 else 0
 def untilE (src ctl k t : Nat) : EffI :=
   .look (fun g => onBfId g src) fun b =>
     if b = 1 then .bind (.leave t .exile) (fun n => .delay src ctl k ⟨.once, some (n, .exile)⟩ (leavesPat src))
-    else .book (fun g => g) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    else .book (fun g => g) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- the object the fired delayed trigger with stack key y refers to (603.7c) -/
 def refOf (g : Game) (y : Nat × Nat) : Nat := ((g.drefs.find? (·.1 == y)).map (·.2.1)).getD 0

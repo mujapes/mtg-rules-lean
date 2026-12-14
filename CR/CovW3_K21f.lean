@@ -28,7 +28,7 @@ def hideRest (pl c : Nat) (ids : List Nat) : EffI := .bottom pl (fun o => ids.co
 def hideawayE (k : Nat × Nat) : EffI :=
   freeze (ktC k) (ktP k) [] fun ids =>
     .look (fun g => hidePick g (ktC k) k.2 ids) fun c =>
-      .seq (.bind (.move c .exile) (fun x => .book (hideB (ktC k) x) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)))
+      .seq (.bind (.move c .exile) (fun x => .book (hideB (ktC k) x) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
            (hideRest (ktC k) c ids)
 
 /-- THEOREM (702.75a): hideaway triggers exactly when its permanent enters -/
@@ -44,7 +44,7 @@ theorem hideaway_eff (k : Nat × Nat) (g : Game) :
         (hideB (ktC k) g.fresh ((EffI.move (hidePick g (ktC k) k.2 ids) .exile).run g)) := by
   obtain ⟨ids, h⟩ := freeze_run (ktC k) (fun ids =>
     .look (fun g => hidePick g (ktC k) k.2 ids) fun c =>
-      .seq (.bind (.move c .exile) (fun x => .book (hideB (ktC k) x) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)))
+      .seq (.bind (.move c .exile) (fun x => .book (hideB (ktC k) x) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
            (hideRest (ktC k) c ids)) g (ktP k) []
   exact ⟨ids, h⟩
 

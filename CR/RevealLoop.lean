@@ -64,7 +64,7 @@ theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl revealOne g).objs =
 
 /-- THEOREM: revealing is bookkeeping only (no object, player, id counter or control record changes) -/
 theorem revealAll_book : BookOnly revealAll := fun g =>
-  have b := foldl_book (leftDown g) g; ⟨b.1, b.2.1, b.2.2.1, b.2.2.2.1, b.2.2.2.2.1⟩
+  have b := foldl_book (leftDown g) g; ⟨b.1, Nat.le_of_eq b.2.1.symm, b.2.2.1, b.2.2.2.1, b.2.2.2.2.1⟩
 
 /-- 708.9 as an effect of the loop: a generic effect (no object changes, bookkeeping revealAll) -/
 def revealE : EffI := .gen (fun _ o => o) revealAll (fun _ => kept_id) revealAll_book

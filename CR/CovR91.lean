@@ -11,7 +11,7 @@ open CR CR.Gm CR.GameValid CR.RandomLoop
 
 /-- 701.15a: player p goads creature c now (turn tag = cleanups so far) -/
 def goadG (c p : Nat) (g : Game) : Game := { g with goad := g.goad ++ [(c, p, g.cleanups)] }
-theorem goadG_book (c p : Nat) : BookOnly (goadG c p) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem goadG_book (c p : Nat) : BookOnly (goadG c p) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def goadE (c p : Nat) : EffI := .book (goadG c p) (goadG_book c p)
 
 
@@ -51,7 +51,7 @@ theorem roll_is_face (s : Nat) (hs : 0 < s) (k : Nat → EffI) (g : Game) (h : D
 
 /-- 706.8a: store the result of a die roll on permanent i: kind of die and value -/
 def storeG (i s r : Nat) (g : Game) : Game := { g with dstore := g.dstore ++ [(i, s, r)] }
-theorem storeG_book (i s r : Nat) : BookOnly (storeG i s r) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem storeG_book (i s r : Nat) : BookOnly (storeG i s r) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def storeE (i s : Nat) : EffI := roll s (fun r => .book (storeG i s r) (storeG_book i s r))
 
 def stored (g : Game) (i : Nat) : List (Nat × Nat) :=
@@ -65,7 +65,7 @@ theorem store_notes (i s : Nat) (g : Game) :
 /-- 706.8b: reroll stored result (s, v) of permanent i: roll the same kind of die; the old result
 stops being stored and the new one is stored -/
 def rerollG (i s v r : Nat) (g : Game) : Game := { g with dstore := g.dstore.erase (i, s, v) ++ [(i, s, r)] }
-theorem rerollG_book (i s v r : Nat) : BookOnly (rerollG i s v r) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem rerollG_book (i s v r : Nat) : BookOnly (rerollG i s v r) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def rerollE (i s v : Nat) : EffI := roll s (fun r => .book (rerollG i s v r) (rerollG_book i s v r))
 
 /-- 706.8b: the reroll uses the noted kind of die and replaces exactly one copy of the old result;
@@ -90,7 +90,7 @@ theorem reroll_replaces (i s v j : Nat) (g : Game) (hj : j ≠ i) :
 def blkStatus (fb : FB) : List (Nat × Bool) :=
   fb.fa.attackers.map (fun a => (a, fb.blocks.any (fun b => b.2 == a)))
 def recBlkG (fb : FB) (g : Game) : Game := { g with blkd := blkStatus fb }
-theorem recBlkG_book (fb : FB) : BookOnly (recBlkG fb) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem recBlkG_book (fb : FB) : BookOnly (recBlkG fb) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 509.1h: after a legal block declaration, each attacker's recorded status is "blocked" exactly
 when one or more of the declared blockers block it -/

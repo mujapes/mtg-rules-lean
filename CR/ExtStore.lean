@@ -42,9 +42,9 @@ theorem get_put_other (g : Game) (tag t : Nat) (row : List Int) (h : t ≠ tag) 
 
 /-- adding records / emitting events is bookkeeping: every invariant about the board holds -/
 theorem put_book (tag : Nat) (row : Game → List Int) : BookOnly (fun g => put g tag (row g)) :=
-  fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 theorem emit_book (tag : Nat) (args : Game → List Int) : BookOnly (fun g => emit g tag (args g)) :=
-  fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- the identity object change is Kept -/
 theorem kept_id : Kept (fun o : GO => o) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩

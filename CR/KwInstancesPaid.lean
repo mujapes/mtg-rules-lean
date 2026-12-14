@@ -43,7 +43,7 @@ theorem pay_other_spell (g : Game) (sp sp' k k' n : Nat) (h : sp' ≠ sp) : paid
   simp [paid, rowsFor, pay, get_put, List.filter_append, List.filter_cons, e]
 
 /-- payments as a generic effect: every loop invariant holds for them (EffI.gen) -/
-def payE (sp k n : Nat) : EffI := .gen (fun _ o => o) (fun g => pay g sp k n) (fun _ => kept_id) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def payE (sp k n : Nat) : EffI := .gen (fun _ o => o) (fun g => pay g sp k n) (fun _ => kept_id) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-! ## each applies separately -/
 

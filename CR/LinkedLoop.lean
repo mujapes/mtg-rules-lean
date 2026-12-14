@@ -16,7 +16,7 @@ open CR CR.Gm CR.GameValid
 
 /-- 607.2: the first ability of pair p of object o did v (exiled card v, made object v, chose v) -/
 def record (o : Nat) (p : Linked.Pair) (v : Nat) : EffI :=
-  .book (fun g => { g with links := Linked.record g.links o p v }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with links := Linked.record g.links o p v }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- what the second ability of pair p of object o may refer to now -/
 def refsG (o : Nat) (p : Linked.Pair) (g : Game) : List Nat := Linked.refs g.links o p

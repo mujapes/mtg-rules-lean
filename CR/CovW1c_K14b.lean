@@ -30,7 +30,7 @@ def clearH (t : Nat) (_ : Game) (o : GO) : GO :=
 theorem clearH_kept (t : Nat) (g : Game) : Kept (clearH t g) := fun o => by
   unfold clearH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 713.8/731.3: permanent t leaves for z together with every component (count read as it starts) -/
 def leaveParts (t : Nat) (z : Zone) : EffI :=

@@ -25,7 +25,7 @@ def markH (s t : Nat) (_ : Game) (o : GO) : GO :=
 theorem markH_kept (s t : Nat) (g : Game) : Kept (markH s t g) := fun o => by
   unfold markH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def markE (s t : Nat) : EffI := .gen (markH s t) (fun g => g) (markH_kept s t) id_book
 

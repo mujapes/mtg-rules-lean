@@ -145,7 +145,7 @@ def backupE (kb : Nat) (k : Nat × Nat) : EffI :=
     .seq (.prims k.1 [.plus (c - 1) (ktP k)])
       (if c - 1 = k.1 then .prims 0 [] else
         .book (fun g => { g with kweffs := g.kweffs ++ [⟨c - 1, ⟨.ability, g.fresh, 0, 0, fun x => x ||| kb⟩, .eot, g.cleanups, fun l => l⟩] })
-          (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩))
+          (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
 
 /-- THEOREM (702.165a): backup triggers exactly when its creature enters -/
 theorem backup_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :

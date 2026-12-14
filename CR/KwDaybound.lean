@@ -45,10 +45,12 @@ theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl (fun h i => turnOve
   | i :: l, g => by
     have a := turnOverG_book (fun _ _ => true) i g
     have b := foldl_book l (turnOverG true g i)
-    exact ⟨b.1.trans a.1, b.2.1.trans a.2.1, b.2.2.1.trans a.2.2.1, b.2.2.2.1.trans a.2.2.2.1, b.2.2.2.2.trans a.2.2.2.2⟩
+    exact ⟨b.1.trans a.1, b.2.1.trans (turnOverG_fresh true g i), b.2.2.1.trans a.2.2.1, b.2.2.2.1.trans a.2.2.2.1, b.2.2.2.2.trans a.2.2.2.2⟩
 
 /-- THEOREM: the immediate transforms are bookkeeping only (an EffI.gen / book effect of the loop) -/
-theorem dnFlip_book (db nb dn) : BookOnly (dnFlip db nb dn) := fun g => foldl_book _ g
+theorem dnFlip_book (db nb dn) : BookOnly (dnFlip db nb dn) := fun g =>
+  let h := foldl_book (toFlip db nb g dn) g
+  ⟨h.1, Nat.le_of_eq h.2.1.symm, h.2.2⟩
 
 def dnE (db nb : GO → Bool) (dn : Option DN) : EffI := .book (dnFlip db nb dn) (dnFlip_book db nb dn)
 

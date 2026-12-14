@@ -65,7 +65,7 @@ theorem order_snoc {χ} (G : CEff χ) : ∀ (l : List (CEff χ)), (∀ x ∈ l, 
 def gainKE (t ts b : Nat) (d : DDur) (tag : Nat) : KE := ⟨t, ⟨.ability, ts, 0, 0, fun x => x ||| 2 ^ b⟩, d, tag, fun l => l⟩
 
 def gainKwE (t ts b : Nat) (d : DDur) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [gainKE t ts b d g.cleanups] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [gainKE t ts b d g.cleanups] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THE GENERAL THEOREM (redundant instances, every flag keyword): o already having keyword b now,
 another grant of b that is the latest layer-6 effect on o leaves o's layer-6 keyword value unchanged -/
@@ -98,7 +98,7 @@ theorem gain_redundant_kwOn (g : Game) (o : GO) (ts b : Nat) (d : DDur)
 def gainPKE (t ts : Nat) (v : Nat × Nat) (d : DDur) (tag : Nat) : KE := ⟨t, ⟨.ability, ts, 0, 0, id⟩, d, tag, fun l => l ++ [v]⟩
 
 def gainPE (t ts : Nat) (v : Nat × Nat) (d : DDur) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [gainPKE t ts v d g.cleanups] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [gainPKE t ts v d g.cleanups] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- the new instance is appended to o's parameterised keywords now (latest layer-6 effect) -/
 theorem gainP_kwP6 (g : Game) (o : GO) (ts : Nat) (v : Nat × Nat) (d : DDur)

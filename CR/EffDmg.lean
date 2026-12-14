@@ -48,7 +48,7 @@ def bK (src t n : Nat) (g : Game) : Game :=
   if (n != 0 && dmgAt g t && !shieldedAt g t) = true then { g with evs := g.evs ++ [.dmgObj src t n] } else g
 
 theorem bK_book (src t n : Nat) : BookOnly (bK src t n) := fun g => by
-  unfold bK; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  unfold bK; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def gainKE (src pl n : Nat) : EffI :=
   .look (fun g => if ReplGame.costProhibited g (.prim src (.life pl n)) then 1 else 0) fun blocked =>
@@ -71,7 +71,7 @@ def dmgKE (src t n : Nat) : EffI :=
 /-- the noncombat damage event to a player -/
 def bP (src pl n : Nat) (g : Game) : Game := { g with evs := g.evs ++ [.dmgPl src pl n false] }
 
-theorem bP_book (src pl n : Nat) : BookOnly (bP src pl n) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem bP_book (src pl n : Nat) : BookOnly (bP src pl n) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 theorem kept_id' : Kept (fun o : GO => o) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
 
@@ -277,7 +277,9 @@ theorem wbG_frame (tr : List (Nat × Nat × Nat)) (g : Game) :
   unfold wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem wb_book (pick : List (Rep Prim) → Prim → Nat) (rs : Game → List (Rep Prim)) (q : Prim) :
-    BookOnly (fun g => wbG (replTrace pick (rs g) q) g) := fun g => wbG_frame _ g
+    BookOnly (fun g => wbG (replTrace pick (rs g) q) g) := fun g =>
+  let h := wbG_frame (replTrace pick (rs g) q) g
+  ⟨h.1, Nat.le_of_eq h.2.1.symm, h.2.2⟩
 
 
 /-- the write-back of the effects that applied (Game.repW, W1) as an effect -/

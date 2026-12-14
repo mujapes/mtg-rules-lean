@@ -25,6 +25,18 @@ def accTag : Nat := 81
 def acc (g : Game) (pl s : Nat) : Option (List Int) :=
   (g.ext accTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])
 
+/-- 123.3a: two accessible stickers with distinct IDs are distinct even when their
+effect and ticket-cost fields agree. -/
+theorem access_distinct (g : Game) (pl a b : Nat) (ra rb : List Int)
+    (ha : acc g pl a = some ra) (hb : acc g pl b = some rb) (hab : a ≠ b) : ra ≠ rb := by
+  intro same
+  subst rb
+  unfold acc at ha hb
+  have haKey := List.find?_some ha
+  have hbKey := List.find?_some hb
+  rw [beq_iff_eq] at haKey hbKey
+  exact hab (Int.ofNat.inj (by simpa using haKey.symm.trans hbKey))
+
 /-- the object sticker s (of player pl) is on now, if any -/
 def onObj (g : Game) (pl s : Nat) : Option Int :=
   ((g.ext sTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])).map (fun r => r.getD 3 (-1))
@@ -53,7 +65,8 @@ def row (g : Game) (pl s i : Nat) : List Int :=
 /-- the bookkeeping of a placement: pay the tickets, record the sticker (new timestamp), and put its
 effect into the layer stores -/
 def place (pl s i : Nat) (g : Game) : Game :=
-  let g1 := { g with pctr := fun q j => if q = pl ∧ j = PK.ticket then g.pctr q j - cost g pl s else g.pctr q j,
+  let g1 := { g with fresh := g.fresh + 1,
+                     pctr := fun q j => if q = pl ∧ j = PK.ticket then g.pctr q j - cost g pl s else g.pctr q j,
                      ext := fun t => if t = sTag then (g.ext sTag).filter (fun r => r.take 2 != [(pl : Int), (s : Int)]) ++ [row g pl s i] else g.ext t }
   if kindOf g pl s = 2 then
     { g1 with ext := fun t => if t = LayerStore.tag then g1.ext t ++ [[(i : Int), 0, aOf g pl s, bOf g pl s, (g.fresh : Int), -1]] else g1.ext t }
@@ -81,5 +94,24 @@ theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
   split
   · simp [sTag, LayerStore.tag]
   · split <;> simp
+
+/-- A legal placement consumes its timestamp from the shared counter. -/
+theorem put_fresh (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
+    ((putE pl s i).run g).fresh = g.fresh + 1 := by
+  simp only [putE, EffI.run, put, h, if_true, place]
+  split
+  · rfl
+  · split <;> rfl
+
+/-- Two consecutive legal placements record strictly increasing timestamps. -/
+theorem put_later (g : Game) (pl s i nextPl nextS nextI : Nat)
+    (first : canPut g pl s i = true)
+    (second : canPut (put pl s i g) nextPl nextS nextI = true) :
+    (row (put pl s i g) nextPl nextS nextI)[4]? = some (Int.ofNat (g.fresh + 1)) ∧
+      row (put pl s i g) nextPl nextS nextI ∈
+        (put nextPl nextS nextI (put pl s i g)).ext sTag := by
+  obtain ⟨recorded, stamp⟩ := put_timestamp nextPl nextS nextI (put pl s i g) second
+  have fresh : (put pl s i g).fresh = g.fresh + 1 := put_fresh pl s i g first
+  exact ⟨fresh ▸ stamp, recorded⟩
 
 end CR.Sticker

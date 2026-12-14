@@ -92,7 +92,7 @@ theorem poisonE_skip_teammate (g : Game) (chosen rest : List Nat) (p q : Nat)
 
 /-- 701.34a: proliferate with the chosen permanents ps and players qs -/
 def proliferateE (ps qs : List Nat) : EffI :=
-  .seq (.gen (prolifH ps) (prolifPl qs) (prolifH_kept ps) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)) (poisonE qs)
+  .seq (.gen (prolifH ps) (prolifPl qs) (prolifH_kept ps) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)) (poisonE qs)
 
 /-- THEOREM (701.34a): each chosen permanent on the battlefield gets one more counter of each kind it
 has (prolif_kinds) as the same object (no zone change); every other object is unchanged (prolif_other) -/

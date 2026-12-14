@@ -490,7 +490,7 @@ theorem token_creation_resolved_fresh (p : SB.Perm) (g : Game) :
       | some (.create _ n) => n
       | _ => 0) := by
   rw [token_creation_resolved, createN_fresh]
-  rw [(wbF_book _ g).2.1]
+  rw [wbF_fresh]
 
 /-- 616.1g and 701.36a: select the token template before the replacement
 writes back. Every surviving token uses that template. -/

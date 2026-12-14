@@ -67,14 +67,14 @@ def speedUp (g : Game) (ap pl : Nat) : Game :=
 
 /-! ## as generic effects of the loop: bookkeeping only -/
 
-theorem setSpeed_book (pl n : Nat) : BookOnly (fun g => setSpeed g pl n) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem setSpeed_book (pl n : Nat) : BookOnly (fun g => setSpeed g pl n) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
-def incE (pl n : Nat) : EffI := .gen (fun _ o => o) (fun g => incSpeed g pl n) (fun _ => kept_id) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def incE (pl n : Nat) : EffI := .gen (fun _ o => o) (fun g => incSpeed g pl n) (fun _ => kept_id) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem speedUp_book (ap pl : Nat) : BookOnly (fun g => speedUp g ap pl) := by
   intro g; dsimp only; unfold speedUp; split
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def speedUpE (ap pl : Nat) : EffI := .gen (fun _ o => o) (fun g => speedUp g ap pl) (fun _ => kept_id) (speedUp_book ap pl)
 

@@ -10,14 +10,14 @@ namespace CR.CovW1b_K25
 open CR CR.Gm CR.GameValid CR.CovW1_K25
 
 def revealB (i : Nat) (g : Game) : Game := { g with rvl := g.rvl ++ [(i, none)] }
-theorem revealB_book (i : Nat) : BookOnly (revealB i) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem revealB_book (i : Nat) : BookOnly (revealB i) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 701.30a clash by pl (choice key k) -/
 def clashE (pl k : Nat) : EffI :=
   .look (fun g => nthId g pl 0) fun i =>
     .seq (.book (revealB i) (revealB_book i))
       (.look (fun g => g.picks (pl, k)) fun b =>
-        if b = 1 then .arrange pl (fun _ o => o.p.id == i) false (fun _ _ => 0) else .book (fun g => g) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩))
+        if b = 1 then .arrange pl (fun _ o => o.p.id == i) false (fun _ _ => 0) else .book (fun g => g) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
 
 /-- 701.30a: the top card is revealed to all players -/
 theorem clash_reveals (pl k : Nat) (g : Game) : (nthId g pl 0, none) ∈ ((clashE pl k).run g).rvl := by

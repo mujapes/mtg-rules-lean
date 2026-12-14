@@ -144,7 +144,7 @@ def addUntilPlaneswalk (rank : Int) (target : Nat) (mode value : Int) : EffI :=
   .book (fun g => { g with
     ext := fun tag => if tag = lsTag then
       g.ext tag ++ [[(target : Int), rank, mode, value, (g.fresh : Int), untilPlaneswalk]]
-      else g.ext tag }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      else g.ext tag }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 def expiresOnPlaneswalk (row : List Int) : Bool := row[5]? == some untilPlaneswalk
 
@@ -251,7 +251,7 @@ theorem BookOnly.comp {f h : Game → Game} (hf : BookOnly f) (hh : BookOnly h) 
   intro g
   obtain ⟨a1, a2, a3, a4, a5⟩ := hf (h g)
   obtain ⟨b1, b2, b3, b4, b5⟩ := hh g
-  exact ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5⟩
+  exact ⟨a1.trans b1, b2.trans a2, a3.trans b3, a4.trans b4, a5.trans b5⟩
 
 theorem foldl_book (F : Nat → Game → Game) (hF : ∀ x, BookOnly (F x)) :
     ∀ (l : List Nat), BookOnly (fun g => l.foldl (fun g x => F x g) g)
@@ -361,7 +361,21 @@ theorem clearSchemes_book (s : WG) :
         split
         · exact clearSchemesFor_book owner g
         · simp) (List.range s.g.pls.length) s.g
-    exact ⟨frame.1, frame.2.1, frame.2.2.1, frame.2.2.2.1,
+    have sameFresh : ∀ (owners : List Nat) (g : Game),
+        (owners.foldl (fun g owner => if archenemy g owner then clearSchemesFor owner g else g) g).fresh =
+          g.fresh := by
+      intro owners
+      induction owners with
+      | nil => intro g; rfl
+      | cons owner rest ih =>
+        intro g
+        rw [List.foldl_cons, ih]
+        split
+        · unfold clearSchemesFor
+          dsimp only
+          split <;> rfl
+        · rfl
+    exact ⟨frame.1, sameFresh _ _, frame.2.2.1, frame.2.2.2.1,
       congrArg Prod.fst frame.2.2.2.2, congrArg (fun x => x.2.1) frame.2.2.2.2⟩
 
 theorem clearSchemesFor_order (owner : Nat) (g : Game) :
@@ -518,7 +532,7 @@ The face selects a planar event, and the effect receives no numeric result. -/
 def rollPlanar (player : Nat) : EffI :=
   .book (fun g =>
     { g with evs := g.evs ++ pdEvs player (g.dieO g.nRand 6), nRand := g.nRand + 1 })
-    (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 def planarRollTag : Nat := 98
 
@@ -598,7 +612,7 @@ def chaosInstruction (target : Option Nat) : EffI :=
           some [(g.apl : Int), (id : Int)]
         else none
     { g with evs := g.evs ++ (payload.map (Event.ext chaosTag)).toList })
-    (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 312.5: "when you encounter [this phenomenon]": it triggers when it is turned face up (planeswalked
 to), controlled by the planar controller -/
@@ -799,7 +813,7 @@ private def settlePlanarBoard (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat
   GameLeaveAll.annFC R ctr cpy dest tgt legal X { s with cc := round }
 
 private theorem settlePlanarBoard_ok (R ctr cpy dest tgt legal X) (s : FC) (g : Game)
-    (same : g.objs = s.cc.c.ps.s.g.objs) (fresh : g.fresh = s.cc.c.ps.s.g.fresh)
+    (same : g.objs = s.cc.c.ps.s.g.objs) (fresh : s.cc.c.ps.s.g.fresh ≤ g.fresh)
     (h : FCOK s) (hp : FCPrio R.table.n s) :
     let next := settlePlanarBoard R ctr cpy dest tgt legal X s { s.cc with c := setGame g s.cc.c }
     FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
@@ -807,7 +821,7 @@ private theorem settlePlanarBoard_ok (R ctr cpy dest tgt legal X) (s : FC) (g : 
   have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
   have zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt := by rw [same]
   have before : Inv board.c ∧ Valid₆ board.c.ps.s :=
-    ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
+    ⟨setGame_inv_of_fresh_le _ s.cc.c h.1 ids fresh zoneToken,
       v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
   have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
     s.cc board before.1 before.2
@@ -923,7 +937,7 @@ theorem planarDeparture_book : BookOnly planarDeparture := by
   · let trimmed := trimPlanarDecks g
     let controller := planarController trimmed.view
     have turn := turnPlanarUp_book controller controller { trimmed with evs := trimmed.evs ++ planarDepartureLog g }
-    exact ⟨turn.1.trans frame.1, turn.2.1.trans frame.2.1, turn.2.2.1.trans frame.2.2.1,
+    exact ⟨turn.1.trans frame.1, Nat.le_trans frame.2.1 turn.2.1, turn.2.2.1.trans frame.2.2.1,
       turn.2.2.2.1.trans frame.2.2.2.1, turn.2.2.2.2.trans frame.2.2.2.2⟩
 
 def planarDeparturePriority (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)

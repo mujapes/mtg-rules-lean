@@ -32,8 +32,8 @@ def grantR (t : Nat) (k : Cost) (later sorc : Bool) (g : Game) : Game :=
 
 theorem grantR_book (t k later sorc) : BookOnly (grantR t k later sorc) := by
   intro g; unfold grantR; split
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 702.170c: card t in exile becomes plotted -/
 def plotE (t : Nat) : EffI := .book (grantR t zero true true) (grantR_book t zero true true)

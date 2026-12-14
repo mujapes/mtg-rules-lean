@@ -42,7 +42,7 @@ def putRows (rows : Game → List (List Int)) (g : Game) : Game :=
   { g with ext := fun t => if t = LayerStore.tag then g.ext t ++ rows g else g.ext t }
 
 /-- 702.91a: "each other attacking creature gets +1/+0 until end of turn" -/
-def battleCryE (k : Nat × Nat) : EffI := .book (putRows (fun g => bcRows g k.1)) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def battleCryE (k : Nat × Nat) : EffI := .book (putRows (fun g => bcRows g k.1)) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (702.91a): battle cry triggers exactly when its creature attacks -/
 theorem battleCry_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :

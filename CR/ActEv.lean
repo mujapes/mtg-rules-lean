@@ -17,7 +17,7 @@ def evTag : Nat := 62
 /-- log the completion event of verb `code` by `actor` with amount n; nothing when n = 0 -/
 def actEv (code actor n : Nat) : EffI :=
   if n = 0 then .prims 0 [] else
-  .book (fun g => { g with evs := g.evs ++ [.ext evTag [(code : Int), (actor : Int), (n : Int)]] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with evs := g.evs ++ [.ext evTag [(code : Int), (actor : Int), (n : Int)]] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem actEv_run (code actor n : Nat) (g : Game) :
     (actEv code actor n).run g = if n = 0 then g else { g with evs := g.evs ++ [.ext evTag [(code : Int), (actor : Int), (n : Int)]] } := by

@@ -24,7 +24,10 @@ theorem tf_turns_over (dfc face isIS) (g : Game) (i nm : Nat) (hn : nameOf g i =
 /-- THEOREM (701.27c, 701.28b same object): transforming changes no object and makes no new one -/
 theorem tf_same_object (dfc face isIS i) (g : Game) :
     ((tf dfc face isIS i).run g).objs = g.objs ∧ ((tf dfc face isIS i).run g).fresh = g.fresh :=
-  ⟨(tfG_book _ face i g).1, (tfG_book _ face i g).2.1⟩
+  ⟨(tfG_book _ face i g).1, by
+    change (tfG _ face i g).fresh = g.fresh
+    unfold tfG
+    split <;> simp⟩
 
 /-- THEOREM (701.27b): transforming is not turning face up or face down: the object records (where
 face-down status lives) are untouched and the effect is bookkeeping only -/

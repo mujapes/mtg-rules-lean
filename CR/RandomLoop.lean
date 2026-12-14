@@ -26,7 +26,7 @@ open CR CR.Gm CR.GameValid
 /-- one random event happened: the counter advances (bookkeeping only) -/
 def bump (g : Game) : Game := { g with nRand := g.nRand + 1 }
 
-theorem bump_book : BookOnly bump := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem bump_book : BookOnly bump := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- the natural result the next s-sided roll gives -/
 def face (s : Nat) (g : Game) : Nat := g.dieO g.nRand s

@@ -27,7 +27,7 @@ theorem cpH_kept (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) (g : Game
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- "t becomes a copy of src, except exc" (707.2, 707.9) -/
 def copyE (t src : Nat) (exc : SB.Perm → SB.Perm → SB.Perm) : EffI := .gen (cpH t src exc) (fun g => g) (cpH_kept t src exc) id_book

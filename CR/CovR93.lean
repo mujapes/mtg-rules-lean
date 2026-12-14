@@ -141,12 +141,12 @@ theorem investigate_n (clue : SB.Perm) (pl : Nat) : ∀ (n : Nat) (g : Game),
 
 /-- 701.20: the cards ids are revealed (shown to all players) -/
 def revealG (ids : List Nat) (g : Game) : Game := { g with rvl := g.rvl ++ ids.map (fun i => (i, none)) }
-theorem revealG_book (ids : List Nat) : BookOnly (revealG ids) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem revealG_book (ids : List Nat) : BookOnly (revealG ids) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def revealE (ids : List Nat) : EffI := .book (revealG ids) (revealG_book ids)
 
 /-- 701.20e: player p looks at the cards ids (shown to p only) -/
 def lookG (p : Nat) (ids : List Nat) (g : Game) : Game := { g with rvl := g.rvl ++ ids.map (fun i => (i, some p)) }
-theorem lookG_book (p : Nat) (ids : List Nat) : BookOnly (lookG p ids) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem lookG_book (p : Nat) (ids : List Nat) : BookOnly (lookG p ids) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def lookE (p : Nat) (ids : List Nat) : EffI := .book (lookG p ids) (lookG_book p ids)
 
 /-- object id has been shown to player pl (revealed to all, or looked at by pl) -/

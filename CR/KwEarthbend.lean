@@ -30,7 +30,7 @@ def diesOrExiled (t : Nat) : Event → Bool
 def hasteKE (t ts : Nat) : KE := ⟨t, ⟨.ability, ts, 0, 0, fun x => x ||| 2 ^ SB.Flag.haste⟩, .game, 0, fun l => l⟩
 
 def hasteE (t ts : Nat) : EffI :=
-  .book (fun g => { g with kweffs := g.kweffs ++ [hasteKE t ts] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with kweffs := g.kweffs ++ [hasteKE t ts] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 def earthbendCore (src ctl k t n ts : Nat) : EffI :=
   .seq (.typeC t false landCre true [] false (some (0, 0)))

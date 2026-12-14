@@ -31,7 +31,7 @@ theorem meldH_kept (na nb : Nat) (face : SB.Perm) (g : Game) : Kept (meldH na nb
   · exact ⟨by simp [wear], rfl, rfl, rfl, by simp [wear]⟩
   · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def meldStep (na nb : Nat) (face : SB.Perm) : EffI := .gen (meldH na nb face) (fun g => g) (meldH_kept na nb face) id_book
 
@@ -59,7 +59,7 @@ theorem meld_leaves_front (g : Game) (t : Nat) (z : Zone) (o : GO) (c n : SB.Per
 /-- 701.42b / 701.42c: the meld instruction checks first; cards that can't be melded (tokens, not a meld
 pair by card data) stay where they are: the guarded meld changes nothing -/
 def meldE (ok : Game → Bool) (e : EffI) : EffI :=
-  .look (fun g => if ok g then 1 else 0) fun k => if k = 1 then e else .book (fun g => g) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .look (fun g => if ok g then 1 else 0) fun k => if k = 1 then e else .book (fun g => g) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem meld_refused (ok : Game → Bool) (e : EffI) (g : Game) (h : ok g = false) : (meldE ok e).run g = g := by
   simp [meldE, EffI.run, h]

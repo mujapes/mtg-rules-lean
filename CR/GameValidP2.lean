@@ -17,16 +17,20 @@ import CR.GameValidP1
 namespace CR.GameValid
 open CR.Gm CR.SB
 
-theorem transfer (g g' : Game) (hi : g'.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)))
-    (hf : g'.fresh = g.fresh) (h : Valid12 g) : Valid12 g' := by
+theorem transfer_fresh_le (g g' : Game) (hi : g'.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)))
+    (hf : g.fresh ≤ g'.fresh) (h : Valid12 g) : Valid12 g' := by
   have hid : g'.objs.map (·.p.id) = g.objs.map (·.p.id) := by
     have := congrArg (List.map Prod.fst) hi; simp only [List.map_map] at this; exact this
   constructor
   · intro o ho
     have : o.p.id ∈ g.objs.map (·.p.id) := hid ▸ List.mem_map_of_mem ho
     obtain ⟨x, hx, e⟩ := List.mem_map.mp this
-    rw [hf, ← e]; exact h.1 x hx
+    rw [← e]; exact Nat.lt_of_lt_of_le (h.1 x hx) hf
   · unfold Valid₂; rw [hid]; exact h.2
+
+theorem transfer (g g' : Game) (hi : g'.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)))
+    (hf : g'.fresh = g.fresh) (h : Valid12 g) : Valid12 g' :=
+  transfer_fresh_le g g' hi (Nat.le_of_eq hf.symm) h
 
 /-- 510: a combat damage step (any assignment) keeps the game valid -/
 theorem damageStep_valid (g : Game) (ds asg) (h : Valid12 g) : Valid12 (damageStep g ds asg) :=
@@ -242,8 +246,8 @@ theorem desF_rest (d : SB.Desig) (on : Bool) (p : SB.Perm) : { desF d on p with 
   · rfl
 
 /-- an edit of bookkeeping only (effect lists, delayed triggers, choices, ...): cards, players and
-the id counter are untouched, so every invariant about the board holds by one frame argument -/
-def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ (f g).fresh = g.fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside ∧
+the variant structure are untouched. The shared id and timestamp counter may advance. -/
+def BookOnly (f : Game → Game) : Prop := ∀ g, (f g).objs = g.objs ∧ g.fresh ≤ (f g).fresh ∧ (f g).pls = g.pls ∧ (f g).outside = g.outside ∧
   ((f g).ctleffs, (f g).team, (f g).tshare, (f g).emp) = (g.ctleffs, g.team, g.tshare, g.emp)   -- R106 (GAPS 373): the variant structure (810/809.5) is never bookkeeping
 
 theorem BookOnly.ctl {f : Game → Game} (hf : BookOnly f) (g : Game) : (f g).ctleffs = g.ctleffs := congrArg Prod.fst (hf g).2.2.2.2
@@ -265,7 +269,7 @@ theorem genRun_idz (h : Game → GO → GO) (b : Game → Game) (hh : ∀ g, Kep
   simp [Function.comp, (hh g o).1, (hh g o).2.1]
 
 theorem genRun_frame (h : Game → GO → GO) (b : Game → Game) (hb : BookOnly b) (g : Game) :
-    (genRun h b g).fresh = g.fresh ∧ (genRun h b g).pls = g.pls ∧ (genRun h b g).outside = g.outside ∧
+    g.fresh ≤ (genRun h b g).fresh ∧ (genRun h b g).pls = g.pls ∧ (genRun h b g).outside = g.outside ∧
     (genRun h b g).ctleffs = g.ctleffs := ⟨(hb g).2.1, (hb g).2.2.1, (hb g).2.2.2.1, hb.ctl g⟩
 
 /-- 603.10f (R40, GAPS 353): one `Event.lost` per player the effect newly makes lose (in range, in `who g`, not yet lost) -/

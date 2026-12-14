@@ -53,7 +53,7 @@ theorem trigBy_other (code actor actor' other : Int) (h : actor' ≠ actor) :
 
 /-- THEOREM: logging the action is bookkeeping only (every loop invariant holds, EffI.gen) -/
 theorem did_book (code actor other : Int) : BookOnly (fun g => did g code actor other) :=
-  fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 def didE (code actor other : Int) : EffI :=
   .gen (fun _ o => o) (fun g => did g code actor other) (fun _ => kept_id) (did_book code actor other)

@@ -23,7 +23,7 @@ def regenH (t : Nat) (g : Game) (o : GO) : GO :=
 theorem regenH_kept (t : Nat) (g : Game) : Kept (regenH t g) := fun o => by
   unfold regenH; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem id_book : BookOnly (fun g => g) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 701.19a: "regenerate t" as the effect of a resolving spell or ability: a regeneration shield -/
 def regenE (t : Nat) : EffI := .gen (regenH t) (fun g => g) (regenH_kept t) id_book

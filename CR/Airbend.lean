@@ -29,7 +29,7 @@ def two : Cost := { colored := {}, generic := 2 }
 
 /-- 701.65a: airbend spell t (on the stack): a stack-side exile request with the {2} permission -/
 def airbendS (t : Nat) : EffI :=
-  .book (fun g => { g with sxo := g.sxo ++ [(t, some two)] }) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  .book (fun g => { g with sxo := g.sxo ++ [(t, some two)] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem airbendS_req (t : Nat) (g : Game) :
     ((airbendS t).run g).sxo = g.sxo ++ [(t, some two)] := rfl
@@ -43,9 +43,9 @@ def grantG (n : Nat) (g : Game) : Game :=
 theorem grantG_book (n : Nat) : BookOnly (grantG n) := by
   intro g; unfold grantG; split
   · split
-    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+    · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+    · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
 /-- 701.65a: airbend permanent t: exile it; the exiled card (new id, 400.7) gets the permission -/
 def airbendP (t : Nat) : EffI := .bind (.leave t .exile) (fun n => .book (grantG n) (grantG_book n))

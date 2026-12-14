@@ -15,7 +15,7 @@ namespace CR.IntervIfRes
 open CR CR.Gm CR.GameValid
 
 /-- the effect that does nothing (bookkeeping identity) -/
-def nop : EffI := .book (fun g => g) (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
+def nop : EffI := .book (fun g => g) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 608.2a: "if c, e", the condition read as the ability resolves -/
 def iifE (c : Game → Bool) (e : EffI) : EffI :=
