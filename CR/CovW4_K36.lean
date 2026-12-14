@@ -1,5 +1,6 @@
 import CR.PregameV
 import CR.GameMain
+import CR.StartHand
 /-!
 # W4 K36 / K33 / K35: the pregame procedure (CR/PregameV) and the variants' standing pieces
 -/
@@ -140,6 +141,14 @@ theorem pregame_arch_life (c : Cfg) (n sh0 ml) (g : Game) (a : Nat)
     ((pregameVG c n sh0 ml g).pls[a]?).map (·.life) = some 40 := by
   simpa [life0, hv] using start_life c n sh0 ml g a (by simp [hv]) ha
 
+/-- 103.5a: the Vanguard opening draw moves seven plus the hand modifier
+from the library into the hand when the library has enough cards. -/
+theorem vanguard_opening_draw (c : Cfg) (pl : Nat) (g : Game)
+    (h : (7 + c.hmod pl).toNat ≤ Zones405.libSize g pl) :
+    Zones405.handSz (drawN pl (handN c pl) g) pl =
+      Zones405.handSz g pl + (7 + c.hmod pl).toNat :=
+  (StartHand.drawK_counts pl (handN c pl) g h).2
+
 /-! ## 103.5c / 800.6: the free first mulligan -/
 
 /-- THEOREM (103.5c, 800.6): in a multiplayer or Brawl game a player who takes one mulligan puts no
@@ -188,6 +197,17 @@ theorem cmdr_to_command (i : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hi : 
   obtain ⟨y, hy, hq, x, hx, h1, h2, h3⟩ := firstTo_mem_cmd _ _ _ _ _ hr
   simp only [Bool.and_eq_true, beq_iff_eq] at hq
   exact ⟨x, hx, h1, y, hy, hq.1, h2, h3⟩
+
+/-- The configured commander step produces a face-up command-zone object. -/
+theorem setupCommander_face_up (g : Game) (o : GO) (ho : o ∈ g.objs) (hz : o.zone = .library) :
+    ∃ x ∈ (setupCommander g o.p.id).objs, x.p.id = g.fresh ∧ x.zone = .command ∧
+      downNow (setupCommander g o.p.id) x.p.id = false := by
+  obtain ⟨r, hr, x, hx, hi, hb⟩ :=
+    GameMain.firstTo_hit (fun y => y.p.id == o.p.id && y.zone == .library) .command g.fresh g.objs
+      ⟨o, ho, by simp [hz]⟩
+  refine ⟨x, ?_, hi, hb, ?_⟩
+  · simpa [setupCommander, moveFirst, hr] using hx
+  · simp [downNow, setupCommander, moveFirst, hr, hi, List.any_filter]
 
 /-- 103.2e, 315.6, 905.5, 109.4g, 613.7j: the command-zone setup
 puts each eligible selection under its owner's control at timestamp zero. -/

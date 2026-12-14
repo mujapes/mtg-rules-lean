@@ -183,7 +183,8 @@ def setupSideboard (c : Cfg) (g : Game) : Game :=
   let cards := g.objs.filter aside
   let command := g.outside.filter (fun o => startsInCommand c o && !g.objs.any (sameCard o))
   { g with
-    objs := g.objs.filter (fun o => !aside o) ++ command
+    objs := (g.objs.filter (fun o => !aside o)).map (fun o =>
+      if conspiracyFromSideboard c o then { o with zone := .outside } else o) ++ command
     outside := g.outside.filter (fun o => !(startsInCommand c o || cards.any (sameCard o))) ++
       cards.map (fun o => { o with zone := .outside }) }
 
@@ -236,11 +237,13 @@ def commandSetup (c : Cfg) (g : Game) : Game :=
     down := g.down ++ hidden.map (fun o => fdRow o.p.id)
     dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id)) }
 
-/-- 103.2a/c/e: zone set-up before shuffling -/
-def setupZ (c : Cfg) (g : Game) : Game :=
-  let g1 := setupCompanions c g.pls.length (setupSideboard c g)
-  let g2 := c.cmdrs.foldl (fun g i => moveFirst (fun (o : GO) => o.p.id == i && o.zone == .library) .command g) g1
-  commandSetup c g2
+/-- Move the selected commander from the library to command face up. -/
+def setupCommander (g : Game) (id : Nat) : Game :=
+  let moved := moveFirst (fun o => o.p.id == id && o.zone == .library) .command g
+  if moved.fresh = g.fresh then moved
+  else { moved with
+    down := moved.down.filter (fun row => row.1 != id && row.1 != g.fresh)
+    dlook := moved.dlook.filter (fun row => row.2 != id && row.2 != g.fresh) }
 
 /-- 103.2d / 123.2: reject duplicate or unavailable sheet IDs and
 enforce the format's sheet counts. -/
@@ -310,6 +313,16 @@ def setupStickers (c : Cfg) (n : Nat) (g : Game) : Game :=
     match c.stickerSelection pl with
     | none => state
     | some choice => setupStickerSeat pl choice state) g
+
+/-- 103.2: set aside sideboards, reveal companions, move commanders,
+select sticker sheets, then move conspiracies. -/
+def setupZFor (c : Cfg) (n : Nat) (g : Game) : Game :=
+  let g1 := setupCompanions c g.pls.length (setupSideboard c g)
+  let g2 := c.cmdrs.foldl setupCommander g1
+  commandSetup c (setupStickers c n g2)
+
+def setupZ (c : Cfg) (g : Game) : Game :=
+  setupZFor c g.pls.length g
 
 /-- An opponent may shuffle or cut after the owner supplies a shuffled deck.
 Reject invalid seats or shuffle orders that change the cards in the deck. -/
@@ -427,7 +440,7 @@ def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g
 
 /-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/
 def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g1 := setupD c n (setupStickers c n (setupZ c (setupTeams c g)))
+  let g1 := setupD c n (setupZFor c n (setupTeams c g))
   let g2 := (List.range n).foldl (fun state p => drawN p (handN c p) (shuffle p (sh0 p) state)) g1
   if teamTurns g2 then mullsTeamV c n ml g2
   else (List.range n).foldl (fun state p => mullsV c p (ml p).1 (ml p).2 state) g2

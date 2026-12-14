@@ -39,7 +39,7 @@ rule	class	status	theorem	needs	note
 103.2	behaviour	open		B7	
 103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
 103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
-103.2c	behaviour	open		B7	
+103.2c	behaviour	proved	CovW4_K36.setupCommander_face_up	B7	The configured commander move creates a fresh face-up command-zone object. cmdr_to_command proves designation and owner preservation.
 103.2d	behaviour	partial	PregameV.setupStickerSeat_public	B7	The setup validates supplied sheet selections and records selected sheets publicly. The caller supplies the random draw and opened-product inventory.
 103.2e	behaviour	proved	CovW4_K36.consp_cmd	B7	Selected conspiracy cards must be in the sideboard and have the conspiracy card type. Setup moves them to command under their owner.
 103.3	behaviour	proved	Pregame.shuffle_same_cards		
@@ -51,7 +51,7 @@ rule	class	status	theorem	needs	note
 103.4d	behaviour	proved	CovW4_K36.pregame_brawl_life	B7	The two Brawl variants initialize every seat at 25 or 30 life respectively.
 103.4e	behaviour	proved	CovW4_K36.pregame_arch_life	B7	The full Archenemy setup initializes the archenemy at 40 life.
 103.5	behaviour	proved	PregameV.bottomN_mullLimit		Pregame caps supplied mulligans when the kept hand would reach zero cards. DrawCount.opening_seven_draws proves the standard opening draw count.
-103.5a	behaviour	open		B7	cited only in module header Vanguard
+103.5a	behaviour	proved	CovW4_K36.vanguard_opening_draw	B7	The opening draw adds seven plus the supplied hand modifier when the library contains enough cards.
 103.5b	behaviour	partial	PregameV.runMulliganActions	B7	Card-data actions can run before a player declares a mulligan or keep. Each action checks legality on the current state and does not consume a mulligan.
 103.5c	behaviour	proved	CovW4_K36.first_team_mull_free	B7	Configured multiplayer variants and Brawl apply the first free mulligan to each player.
 103.5d	behaviour	open		B7	
