@@ -55,7 +55,7 @@ tests the representative's event and the events for each other live teammate. -/
 def ktEvents (g : Game) (t : KT) (e : Event) : List Event :=
   match e with
   | .begin step active =>
-    if t.perPlayerBegin && shared g then
+    if t.perPlayerBegin && teamTurns g then
       e :: ((mates g active).filter fun pl => pl != active && seatAllowed g active pl).map (.begin step)
     else [e]
   | _ => [e]
@@ -69,7 +69,7 @@ theorem ktEvents_single (g : Game) (t : KT) (e : Event) (h : t.perPlayerBegin = 
   cases e <;> simp [ktEvents, h]
 
 theorem ktEvents_live_teammate (g : Game) (t : KT) (step active pl : Nat)
-    (hs : shared g = true) (ht : t.perPlayerBegin = true)
+    (hs : teamTurns g = true) (ht : t.perPlayerBegin = true)
     (hm : pl ∈ mates g active) (hl : (g.pls[pl]?).any (fun player => !player.lost) = true) :
     Event.begin step pl ∈ ktEvents g t (.begin step active) := by
   by_cases he : pl = active

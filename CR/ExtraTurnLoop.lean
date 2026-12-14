@@ -46,7 +46,7 @@ theorem next_normal (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
 team, even if a teammate is still in the next seat. -/
 theorem next_normal_opposing (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
     (hu : (advance n a p).step = .untap) (hx : xtNext n g = none)
-    (hs : shared g = true)
+    (hs : teamTurns g = true)
     (h : ∃ k, k < n ∧ (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost) = true ∧
       teamOf g ((p.active + 1 + k) % n) ≠ teamOf g p.active) :
     teamOf g (advanceG n g a p).active ≠ teamOf g p.active := by
@@ -62,7 +62,7 @@ theorem lifo (n : Nat) (g : Game) (pl : Nat) (h : xtOK n ((extraTurnE pl).run g)
 /-- 805.8: an extra turn granted to a live Two-Headed Giant player belongs
 to that player's team. Both teammates remain eligible throughout that turn. -/
 theorem granted_extra_team (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl seat : Nat)
-    (hu : (advance n a p).step = .untap) (hs : shared g = true)
+    (hu : (advance n a p).step = .untap) (hs : teamTurns g = true)
     (hok : xtOK n ((extraTurnE pl).run g) pl = true)
     (hl : (g.pls[seat]?).any (fun player => !player.lost) = true) :
     seatAllowed g (advanceG n ((extraTurnE pl).run g) a p).active seat = true ↔
@@ -73,7 +73,7 @@ theorem granted_extra_team (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl sea
 /-- 805.8: a live teammate's skip replacement participates in the shared
 turn, phase, or step. The selected replacement can belong to either seat. -/
 theorem shared_skip_selected (g : Game) (p : TurnPos) (seat : Nat)
-    (hs : shared g = true) (ht : seat ∈ mates g p.active)
+    (hs : teamTurns g = true) (ht : seat ∈ mates g p.active)
     (hl : (g.pls[seat]?).any (fun player => !player.lost) = true)
     (hskip : ReplGame.skipNow g seat p.step = true) :
     (skipReplacement g p).isSome = true := by

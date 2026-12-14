@@ -128,7 +128,7 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
 
 /-- 805.8: a skip addressed to a live teammate affects the shared step. -/
 def skipTeammates (g : Game) (active : Nat) : List Nat :=
-  if shared g then
+  if teamTurns g then
     (mates g active).filter (fun seat => seat != active && (g.pls[seat]?).any (fun pl => !pl.lost))
   else []
 

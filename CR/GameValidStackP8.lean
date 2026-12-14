@@ -98,14 +98,14 @@ theorem battleChanges_new (m : CMove) (before prior result : CC) (attacker : Nat
 /-- Record the defenders of creatures that just stopped attacking. Store the
 seat snapshots so they do not retain prior game states. -/
 def rememberDefenders (before after : CC) : List (Nat × Option Nat) :=
-  if shared before.c.ps.s.g then
+  if teamTurns before.c.ps.s.g then
     let retired := before.atk.filter (fun a => !after.atk.contains a)
     retired.map (fun a => (a, blkDef before a)) ++
       after.retiredDef.filter (fun entry => !retired.contains entry.1)
   else after.retiredDef
 
 theorem rememberDefenders_removed (before after : CC) (a : Nat)
-    (hs : shared before.c.ps.s.g = true) (hb : a ∈ before.atk) (ha : a ∉ after.atk) :
+    (hs : teamTurns before.c.ps.s.g = true) (hb : a ∈ before.atk) (ha : a ∉ after.atk) :
     (rememberDefenders before after).lookup a = some (blkDef before a) := by
   have lookup (seats : List Nat) (saved : List (Nat × Option Nat)) (hm : a ∈ seats) :
       (seats.map (fun b => (b, blkDef before b)) ++ saved).lookup a =

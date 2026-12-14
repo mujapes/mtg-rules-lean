@@ -173,12 +173,12 @@ def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
 def landActor (s : FC) (i : Nat) : Nat :=
   let g := s.cc.c.ps.s.g
   let ap := s.pos.active
-  if !shared g || (findHand g ap i).isSome then ap
+  if !teamTurns g || (findHand g ap i).isSome then ap
   else ((drawStepSeats ap g).find? (fun seat => (findHand g seat i).isSome)).getD ap
 
 /-- 805.4c: a teammate's land play does not spend this player's land play. -/
 def landUses (g : Game) (pl : Nat) : Nat :=
-  if shared g then g.landSeats.count pl else g.tlands
+  if teamTurns g then g.landSeats.count pl else g.tlands
 
 def activeLandPriority (s : FC) : Bool :=
   seatAllowed s.cc.c.ps.s.g s.pos.active s.cc.c.ps.holder
@@ -234,7 +234,7 @@ def discardTeam (R : Rules) (ids : List Nat) (seats : List Nat) (g : Game) : Gam
 
 /-- The Boolean reports whether a shared discard is incomplete. -/
 def discTeamG (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) : Game × Bool :=
-  if shared g then
+  if teamTurns g then
     let g1 := discardTeam R ids (drawStepSeats ap g) g
     if turnOverMax R g1 ap then (g1, true) else (cleanupG g1, false)
   else (discG R ap ids g, false)

@@ -45,7 +45,7 @@ theorem opposingOffset_some (n : Nat) (g : Game) (cur : Nat)
 
 /-- 117.4 / 805.5b: one pass for each live team in Two-Headed Giant. -/
 def passLimit (n : Nat) (g : Game) : Nat :=
-  if shared g then
+  if teamTurns g then
     let liveSeats := (List.range n).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
     let liveTeams := (liveSeats.map (teamOf g)).eraseDups
     min n liveTeams.length
@@ -59,7 +59,7 @@ theorem passLimit_le (n : Nat) (g : Game) : passLimit n g ≤ n := by
 
 /-- 805.5: the holder seat represents a team in Two-Headed Giant. -/
 def passNext (t : CR.Table) (g : Game) (holder : Nat) : Nat :=
-  let offset := if shared g then nextSeatOffset t.n g holder (fun seat => teamOf g seat != teamOf g holder) else none
+  let offset := if teamTurns g then nextSeatOffset t.n g holder (fun seat => teamOf g seat != teamOf g holder) else none
   (holder + 1 + offset.getD 0) % t.n
 
 theorem passNext_lt (t : CR.Table) (g : Game) (holder : Nat) : passNext t g holder < t.n :=
@@ -82,7 +82,7 @@ theorem gpass_rotates (t) (abil) (eff) (p : PS) (h : p.passes + 1 < passLimit t.
 /-- 805.5b: a shared team's pass gives priority to a live opposing team
 when there are teams left to pass. -/
 theorem gpass_opposing (t : CR.Table) (abil eff) (p : PS)
-    (hs : shared p.s.g = true) (hround : p.passes + 1 < passLimit t.n p.s.g)
+    (hs : teamTurns p.s.g = true) (hround : p.passes + 1 < passLimit t.n p.s.g)
     (h : ∃ k, k < t.n ∧ (p.s.g.pls[(p.holder + 1 + k) % t.n]?).any (fun x => !x.lost) = true ∧
       teamOf p.s.g ((p.holder + 1 + k) % t.n) ≠ teamOf p.s.g p.holder) :
     teamOf p.s.g (gpass t abil eff p).holder ≠ teamOf p.s.g p.holder := by

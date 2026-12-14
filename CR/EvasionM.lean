@@ -44,11 +44,11 @@ theorem shadow_matches (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (a
 theorem evOK_parts (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)
     (ha : objById s.c.ps.s.g p.2 = some ao) (hb : objById s.c.ps.s.g p.1 = some bo) :
     (∃ d, blkDef s p.2 = some d ∧
-      walksVs s.c.ps.s.g ao (if shared s.c.ps.s.g then d else bo.p.ctrl) = false) ∧
+      walksVs s.c.ps.s.g ao (if teamTurns s.c.ps.s.g then d else bo.p.ctrl) = false) ∧
     protFrom s.c.ps.s.g ao bo.p = false := by
   obtain ⟨d, hd, h⟩ := (mem_blkDecl s B p hp).1
-  have hw : (if shared s.c.ps.s.g then some d else none).getD bo.p.ctrl =
-      (if shared s.c.ps.s.g then d else bo.p.ctrl) := by split <;> rfl
+  have hw : (if teamTurns s.c.ps.s.g then some d else none).getD bo.p.ctrl =
+      (if teamTurns s.c.ps.s.g then d else bo.p.ctrl) := by split <;> rfl
   simp only [declaredBlockEvasion, evOK, ha, hb, hw, Bool.and_eq_true, Bool.not_eq_true'] at h
   exact ⟨⟨d, hd, h.1⟩, h.2⟩
 
@@ -57,7 +57,7 @@ in ordinary turns it checks the blocking creature's controller. -/
 theorem landwalk (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)
     (ha : objById s.c.ps.s.g p.2 = some ao) (hb : objById s.c.ps.s.g p.1 = some bo) :
     ∃ d, blkDef s p.2 = some d ∧
-      walksVs s.c.ps.s.g ao (if shared s.c.ps.s.g then d else bo.p.ctrl) = false :=
+      walksVs s.c.ps.s.g ao (if teamTurns s.c.ps.s.g then d else bo.p.ctrl) = false :=
   (evOK_parts s B p hp ao bo ha hb).1
 
 /-- THEOREM (702.16e): an attacker is never kept blocked by a creature with a quality it has protection from -/

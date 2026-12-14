@@ -109,15 +109,35 @@ def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
   let g2 := (List.range n).foldl (fun g p => drawN p (handN c p) (shuffle p (sh0 p) g)) g1
   (List.range n).foldl (fun g p => mullsV c p (ml p).1 (ml p).2 g) g2
 
+/-- 904.2: the normal Archenemy setup is one seat against a team. It uses
+shared turns with individual life and poison totals. -/
+def setupTeams (c : Cfg) (g : Game) : Game :=
+  match c.v with
+  | .archenemy a =>
+    { g with team := some (fun seat => if seat = a then 0 else 1)
+             tshare := false
+             sharedTurnOption := true
+             ext := fun tag => if tag = archTag then [[(a : Int)]] else g.ext tag }
+  | _ => g
+
+theorem setupTeams_pls (c : Cfg) (g : Game) : (setupTeams c g).pls = g.pls := by
+  cases h : c.v <;> simp [setupTeams, h]
+
+theorem archenemy_team_setup (c : Cfg) (g : Game) (a : Nat) (h : c.v = .archenemy a) :
+    teamTurns (setupTeams c g) = true ∧ shared (setupTeams c g) = false ∧
+      archenemy (setupTeams c g) a = true ∧
+      ∀ seat, teamOf (setupTeams c g) seat = if seat = a then 0 else 1 := by
+  simp [setupTeams, h, teamTurns, shared, archenemy, teamOf]
+
 /-- The whole procedure on the game record. -/
 def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g4 := setLife c (pregameHands c n sh0 ml g)
+  let g4 := setupTeams c (setLife c (pregameHands c n sh0 ml g))
   if (List.range n).any (fun p => c.plan p ≠ []) then turnUp kPlanar (startOf c % n) g4 else g4
 
 /-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/
 def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
   let ap := startOf c % n
-  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with tlands := 0, landSeats := [] }
+  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with apl := ap, tlands := 0, landSeats := [] }
   { s with pos := { s.pos with active := ap },
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },

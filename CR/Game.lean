@@ -195,7 +195,7 @@ structure Game where
   tfq : List (Nat × Option FaceC) := []   -- 712.8/613.7f (R31, GAPS 331): permanents the resolving effect turned over (id, the face now up, if card data gives one); applied and cleared by the loop right after the effect: new timestamp (613.7f) and the face's characteristics as the layer bases (GameValidStackP4.tfApply)
   phyl : List (Nat × Nat) := []   -- 702.150a/107.4f (R42, GAPS 338 (4)): (spell id, Phyrexian symbols paid with 2 life each); read on entry (CR/KwCompleatedLoop)
   apl : Nat := 0   -- 102.1/500 (R42, GAPS 338 (3)): mirror of the active player seat for Game-level conditions
-  teffAP : List (Nat × Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d/702.161a (R42, GAPS 338 (3)): (seat, type-changing effect) in force only while seat = apl (CR/KwLivingMetalLoop)
+  teffAP : List (Nat × Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) := []   -- 613.1d/702.161a (R42, GAPS 338 (3)): (seat, type-changing effect) in force during that seat’s individual or shared turn (CR/KwLivingMetalLoop)
   faceCh : Nat → Nat := fun _ => 0   -- 709.3/712.8b/712.9/716.3/719.3/721.3 (R96, bundle B1): the set of characteristics the player chooses for object id as they cast or play it (0 = the normal set, k = the k-th alternative, GO.alt); an input of the game like picks/hostC, read by the loop when the cast or land play is put in (CR/FaceStep.fcstepF)
   team : Option (Nat → Nat) := none   -- 805.1/808/809/810.1 (R104, GAPS 373): team of each seat; none = no teams (every player is their own team, 104.2a/104.3 as before)
   tshare : Bool := false   -- 810.4/810.8c-d/810.10 (R104, GAPS 373): teams share life total and poison counters (Two-Headed Giant); only read when team = some _
@@ -211,6 +211,7 @@ structure Game where
   ext : Nat → List (List Int) := fun _ => []   -- EXTENSION STORE (item 0, 12-09): records of new rule features, keyed by a tag the feature's leaf module owns (CR/ExtStore: tags, encode/decode, frame lemmas); every record list is a list of Int rows (object ids, players, amounts, flags). Adding a record kind changes no core structure; no invariant reads this field
   tbase : Nat → TyV := fun _ => ⟨0, false, []⟩   -- 613.1d: printed card types by card name (the layer-4 start of the one layer pass; Canon.fcC puts the card table here)
   trgT : Nat → List (GO → Event → Bool) := fun _ => []   -- 113/613.1f card data: triggered-ability patterns by card name, read for instances GRANTED by rank-13 rows (GameTrig.grantFires); card data resolves their stack key GameTrig.grantKey
+  sharedTurnOption : Bool := false  -- 805.1: turn sharing independent of life and poison
 
 def onBf (o : GO) : Bool := o.zone == .battlefield
 
@@ -984,28 +985,33 @@ def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T 
 /-- 810.4/810.10: shared life and poison are in force -/
 def shared (g : Game) : Bool := g.tshare && g.team.isSome
 
+/-- 805.1: Two-Headed Giant shares turns automatically. Other team formats
+can share turns while keeping individual life and poison. -/
+def teamTurns (g : Game) : Bool :=
+  shared g || (g.sharedTurnOption && g.team.isSome)
+
 /-- 805.4 / 805.5a: a seat may exercise a teammate's turn or priority
 permission under shared turns. Each player still pays and acts for themself. -/
 def seatAllowed (g : Game) (representative player : Nat) : Bool :=
   representative == player ||
-    (shared g && teamOf g representative == teamOf g player &&
+    (teamTurns g && teamOf g representative == teamOf g player &&
       (g.pls[player]?).any (fun pl => !pl.lost))
 
 @[simp] theorem seatAllowed_self (g : Game) (pl : Nat) : seatAllowed g pl pl = true := by
   simp [seatAllowed]
 
 theorem seatAllowed_teammate (g : Game) (representative player : Nat)
-    (hs : shared g = true) (ht : teamOf g representative = teamOf g player)
+    (hs : teamTurns g = true) (ht : teamOf g representative = teamOf g player)
     (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
     seatAllowed g representative player = true := by
   simp [seatAllowed, hs, ht, hl]
 
-theorem seatAllowed_ordinary (g : Game) (representative player : Nat) (h : shared g = false) :
+theorem seatAllowed_ordinary (g : Game) (representative player : Nat) (h : teamTurns g = false) :
     seatAllowed g representative player = (representative == player) := by
   simp [seatAllowed, h]
 
 theorem seatAllowed_shared_iff (g : Game) (representative player : Nat)
-    (hs : shared g = true) (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
+    (hs : teamTurns g = true) (hl : (g.pls[player]?).any (fun pl => !pl.lost) = true) :
     seatAllowed g representative player = true ↔ teamOf g representative = teamOf g player := by
   constructor
   · intro h

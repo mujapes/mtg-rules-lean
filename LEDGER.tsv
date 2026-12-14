@@ -2942,7 +2942,7 @@ rule	class	status	theorem	needs	note
 803.1b	behaviour	proved	TeamR105.right_only	B2	
 804.1	behaviour	open		B2	
 804.2	behaviour	open		B2	
-805.1	behaviour	open		B2	
+805.1	behaviour	partial	PregameV.archenemy_team_setup	Shared team turns	Archenemy setup enables shared turns without sharing life or poison. Two-Headed Giant still enables the option automatically. Team seating constraints are supplied by setup data.
 805.2	behaviour	open		B2	
 805.3	behaviour	open		B2	
 805.3a	behaviour	open		B2	

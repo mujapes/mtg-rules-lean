@@ -307,10 +307,10 @@ theorem shield_game (g : Game) (tr : List (Nat × Nat × Nat)) (htr : tr ≠ [])
 /-- 614.10 / 500.11: ordinary turns check the card data and replacement rows
 for the active player. -/
 theorem loop_skip (R : Rules) (a : Bool) (fs : FS)
-    (hs : shared fs.ps.s.g = false) :
+    (hs : teamTurns fs.ps.s.g = false) :
     skipsAt R a fs = (R.skips (pnext R a fs) ||
       skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step) := by
-  have h : shared (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g = false := hs
+  have h : teamTurns (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g = false := hs
   simp only [skipsAt, skipTeammates, h, Bool.false_eq_true, ite_false, List.any_nil, Bool.or_false,
     skipReplacement, List.find?_cons, List.find?_nil]
   split <;> simp_all

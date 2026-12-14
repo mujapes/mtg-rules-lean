@@ -19,7 +19,7 @@ def drawN (pl : Nat) : Nat → EffI
 /-! ## 805.6a effects that instruct several players to draw -/
 
 private def drawRankFor (n : Nat) (withinTeam : Game → Nat → Nat) (g : Game) (pl : Nat) : Nat × Nat :=
-  (triggerOrderKey g n g.apl pl, if shared g then withinTeam g pl else 0)
+  (triggerOrderKey g n g.apl pl, if teamTurns g then withinTeam g pl else 0)
 
 private def drawRanksLE (a b : (Nat × Nat) × (Nat × Nat)) : Bool :=
   if a.1.1 = b.1.1 then decide (a.1.2 ≤ b.1.2) else decide (a.1.1 < b.1.1)

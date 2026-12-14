@@ -57,13 +57,13 @@ theorem choose_run (g : Game) (pl k d n : Nat) (imp : Bool) (f : Game → Nat �
 /-- Read the controller's choice at resolution. In a shared turn, only seats
 on the current active team are available. -/
 def activePlayerRef (g : Game) (ctrl k : Nat) : Nat :=
-  if shared g then pickC g ctrl k false g.apl g.pls.length (fun state pl => seatAllowed state state.apl pl)
+  if teamTurns g then pickC g ctrl k false g.apl g.pls.length (fun state pl => seatAllowed state state.apl pl)
   else g.apl
 
 def withActivePlayer (ctrl k : Nat) (effect : Nat → EffI) : EffI :=
   .look (fun g => activePlayerRef g ctrl k) effect
 
-theorem activePlayerRef_picks (g : Game) (ctrl k : Nat) (hs : shared g = true)
+theorem activePlayerRef_picks (g : Game) (ctrl k : Nat) (hs : teamTurns g = true)
     (hn : g.picks (ctrl, k) < g.pls.length)
     (he : seatAllowed g g.apl (g.picks (ctrl, k)) = true) :
     activePlayerRef g ctrl k = g.picks (ctrl, k) := by

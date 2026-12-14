@@ -67,7 +67,7 @@ the priority holder, and a Giant cast can use a teammate entitled to the card. -
 def castPl (g : Game) (holder i : Nat) : Nat :=
   match g.fcast.find? (fun f => f.2.1 == i) with
   | some f => f.1
-  | none => if shared g then castPlFromZone g holder i (castIdentity g i) else holder
+  | none => if teamTurns g then castPlFromZone g holder i (castIdentity g i) else holder
 
 def zeroCost : Cost := { colored := {}, generic := 0 }
 
@@ -829,7 +829,7 @@ theorem fcstep_remembers_removed_attacker (R ctr cpy dest tgt legal X a) (s : FC
     (i : FIn) (attacker : Nat) (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
     (hstep : let p := (advStepX R (skipX R s X) a (fsOf s)).pos
       (p.step = .attackers || p.step = .blockers || p.step = .damage || p.step = .endCombat) = true)
-    (hs : shared s.cc.c.ps.s.g = true) (hb : attacker ∈ s.cc.atk)
+    (hs : teamTurns s.cc.c.ps.s.g = true) (hb : attacker ∈ s.cc.atk)
     (ha : attacker ∉ (fcstep R ctr cpy dest tgt legal X a s i).cc.atk) :
     (fcstep R ctr cpy dest tgt legal X a s i).cc.retiredDef.lookup attacker =
       some (blkDef s.cc attacker) := by

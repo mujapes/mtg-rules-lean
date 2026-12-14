@@ -24,7 +24,7 @@ theorem draw_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .d
   simp [entW0, h]
 
 /-- 805.4b: each live teammate appears in the draw sequence exactly once. -/
-theorem shared_draw_seats (ap : Nat) (g : Game) (hs : shared g = true) :
+theorem shared_draw_seats (ap : Nat) (g : Game) (hs : teamTurns g = true) :
     (drawStepSeats ap g).Nodup ∧
     ∀ seat, seat ∈ drawStepSeats ap g ↔ seat < g.pls.length ∧ teamOf g seat = teamOf g ap ∧
       (g.pls[seat]?).any (fun pl => !pl.lost) = true := by

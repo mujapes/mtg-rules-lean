@@ -430,7 +430,7 @@ def blkDef (s : CC) (a : Nat) : Option Nat := (defOf s.c.ps.s.g s.prot (s.dfd a)
 /-- 805.10e: an ability of a removed attacker can still refer to the
 specific player that creature was attacking. -/
 def defendingRef (s : CC) (a : Nat) : Option Nat :=
-  if shared s.c.ps.s.g && !s.atk.contains a then ((s.retiredDef.lookup a).join).or (blkDef s a)
+  if teamTurns s.c.ps.s.g && !s.atk.contains a then ((s.retiredDef.lookup a).join).or (blkDef s a)
   else blkDef s a
 
 /-! ## R99 hub: evasion keywords as ONE record kind (509.1b restrictions read from the game)
@@ -477,7 +477,7 @@ def menaceKeep (g : Game) (P : List (Nat × Nat)) : List (Nat × Nat) :=
 /-- 805.10e: in shared combat, landwalk checks the attacked player,
 planeswalker controller, or battle protector instead of the blocker's controller. -/
 def declaredBlockEvasion (g : Game) (d b a : Nat) : Bool :=
-  evOK g b a (if shared g then some d else none)
+  evOK g b a (if teamTurns g then some d else none)
 
 /-- 509.1a/509.1b: the declared pairs the loop accepts, before the band extension (702.22h) -/
 def blkDecl (s : CC) (B : List (Nat × Nat)) : List (Nat × Nat) :=

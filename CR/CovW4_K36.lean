@@ -32,8 +32,8 @@ theorem setLife_life (c : Cfg) (g : Game) (i : Nat) (hi : i < g.pls.length) :
 theorem pregameVG_pls (c : Cfg) (n sh0 ml) (g : Game) :
     (pregameVG c n sh0 ml g).pls = (PregameV.setLife c (pregameHands c n sh0 ml g)).pls := by
   unfold pregameVG; dsimp only; split
-  · exact (turnUp_book kPlanar _ _).2.2.1
-  · rfl
+  · exact (turnUp_book kPlanar _ _).2.2.1.trans (setupTeams_pls _ _)
+  · exact setupTeams_pls _ _
 
 /-- THEOREM (103.4, 103.4d, 103.4e, 119.1b, 313.7, 903.7): in an individual-life game each
 player's life total is the variant's starting life: two-player Brawl 25, multiplayer
@@ -80,6 +80,7 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
       teamLife (pregameVG c n sh0 ml g) pl = 15 * ((mates (pregameHands c n sh0 ml g) pl).length : Int) := by
   unfold pregameVG
   dsimp only
+  simp only [setupTeams, hv]
   have base := start_giant_life c _ pl hv hs
   have sharing : shared (PregameV.setLife c (pregameHands c n sh0 ml g)) = true := by
     simp [shared, PregameV.setLife, hv, hs]

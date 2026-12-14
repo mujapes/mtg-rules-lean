@@ -402,7 +402,7 @@ theorem tbaG_ok (R : Rules) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.
 /-- 504.1 / 805.4b: draw once for each live active teammate in shared turns.
 Ordinary turns draw once for the active player. -/
 def drawStepSeats (ap : Nat) (g : Game) : List Nat :=
-  if shared g then (mates g ap).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
+  if teamTurns g then (mates g ap).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
   else [ap]
 
 /-- 514.1 / 805.4: each live player taking the turn checks their own hand limit. -/
@@ -598,13 +598,13 @@ theorem entW_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : 
 opposing team in Two-Headed Giant. The seat represents that team's turn. -/
 def nextSeat (n : Nat) (g : Game) (cur : Nat) : Nat :=
   let live := nextSeatOffset n g cur (fun _ => true)
-  let opposing := if shared g then
+  let opposing := if teamTurns g then
     nextSeatOffset n g cur (fun seat => teamOf g seat != teamOf g cur)
     else none
   (cur + 1 + ((opposing.orElse (fun _ => live)).getD 0)) % n
 
 /-- If an opposing team has a live seat, the next normal turn belongs to an opposing team. -/
-theorem nextSeat_opposing (n : Nat) (g : Game) (cur : Nat) (hs : shared g = true)
+theorem nextSeat_opposing (n : Nat) (g : Game) (cur : Nat) (hs : teamTurns g = true)
     (h : ∃ k, k < n ∧ (g.pls[(cur + 1 + k) % n]?).any (fun x => !x.lost) = true ∧
       teamOf g ((cur + 1 + k) % n) ≠ teamOf g cur) :
     teamOf g (nextSeat n g cur) ≠ teamOf g cur := by

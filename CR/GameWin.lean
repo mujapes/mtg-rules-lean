@@ -230,13 +230,13 @@ theorem chosen_default (g : Game) (ws : List (Waiting (Nat × Nat))) (h : ∀ k,
 
 /-- 805.7: each team uses the rank of its first seat in APNAP order. -/
 def triggerOrderKey (g : Game) (n active seat : Nat) : Nat :=
-  if shared g then
+  if teamTurns g then
     ((List.range n).filter (fun mate => teamOf g mate == teamOf g seat)).foldl
       (fun best mate => min best (rank n active mate)) n
   else rank n active seat
 
 theorem triggerOrderKey_same_team (g : Game) (n active a b : Nat)
-    (hs : shared g = true) (ht : teamOf g a = teamOf g b) :
+    (hs : teamTurns g = true) (ht : teamOf g a = teamOf g b) :
     triggerOrderKey g n active a = triggerOrderKey g n active b := by
   simp [triggerOrderKey, hs, ht]
 
