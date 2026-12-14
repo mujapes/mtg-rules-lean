@@ -1,4 +1,5 @@
 import CR.GameValid
+import CR.MVSymbols
 /-!
 # One general dig: "exile cards from the top of your library until ..." (701.57a, 702.85a)
 
@@ -86,6 +87,47 @@ theorem on_stack_mana_value (R : Rules) (g : Game) (o : GO) (x : Nat)
     (stack : o.zone = .stack) (recorded : recordedCastX g o.p.id = some x) :
     manaValueNow R g o = R.mv o.p.name + R.xs o.p.name * x := by
   simp [manaValueNow, manaCostX, stack, recorded]
+
+/-- Printed options count the largest mana component of each symbol.
+An X is kept separately from symbols whose value is fixed. -/
+inductive PrintedManaSymbol where
+  | fixed (options : List MVSymbols.Opt)
+  | x
+
+def printedManaPart : PrintedManaSymbol → Nat
+  | .fixed options => MVSymbols.symMV options
+  | .x => 0
+
+theorem hybridManaValue (a b : Nat) :
+    printedManaPart (.fixed [.mana a, .mana b]) = max a b := by
+  simp [printedManaPart, MVSymbols.symMV, MVSymbols.manaOf]
+
+theorem phyrexianManaValue (life : Nat) :
+    printedManaPart (.fixed [.mana 1, .life life]) = 1 := rfl
+
+def printedXs (symbols : List PrintedManaSymbol) : Nat :=
+  (symbols.filter fun symbol => match symbol with | .x => true | _ => false).length
+
+/-- Install printed symbol data for the shared mana-value readers.
+Cards with an existing numeric definition keep it when no entry is supplied. -/
+def withManaCostSymbols (R : Rules) (printed : Nat → Option (List PrintedManaSymbol)) : Rules :=
+  { R with mv := fun name => ((printed name).map fun symbols => (symbols.map printedManaPart).sum).getD (R.mv name)
+           xs := fun name => ((printed name).map printedXs).getD (R.xs name)
+           smv := fun g id => match g.objs.find? (·.p.id == id) with
+             | none => R.smv g id
+             | some o => ((printed o.p.name).map fun symbols => (symbols.map printedManaPart).sum).getD (R.smv g id) }
+
+theorem manaValue_fromSymbols (R : Rules) (printed : Nat → Option (List PrintedManaSymbol))
+    (g : Game) (o : GO) (symbols : List PrintedManaSymbol) (available : printed o.p.name = some symbols) :
+    manaValueNow (withManaCostSymbols R printed) g o =
+      (symbols.map printedManaPart).sum + printedXs symbols * manaCostX g o := by
+  simp [manaValueNow, withManaCostSymbols, available]
+
+theorem manaValue_hybrid_phyrexian (R : Rules) (printed : Nat → Option (List PrintedManaSymbol))
+    (g : Game) (o : GO)
+    (available : printed o.p.name = some [.fixed [.mana 2, .mana 1], .fixed [.mana 1, .life 2]]) :
+    manaValueNow (withManaCostSymbols R printed) g o = 3 := by
+  simp [manaValue_fromSymbols R printed g o _ available, printedManaPart, printedXs, MVSymbols.hybrid_2B, MVSymbols.phyrexian_B]
 
 /-- 202.3e: the cascading spell's mana value (card MV + X times the {X} count, X from its cast
 choices), and its controller, read when the trigger resolves -/
