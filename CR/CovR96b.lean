@@ -81,8 +81,8 @@ theorem adventure_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j 
 characteristics: the object the loop's cast puts on the stack carries the Adventure's set (its name
 is the Adventure's, not the card's). -/
 theorem adventure_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
-    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
-    (({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
   ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (716.3c + 716.2b): if an Adventure spell is copied, the copy is also an Adventure: the
@@ -127,8 +127,8 @@ theorem omen_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x 
 /-- THEOREM (721.3b): while on the stack as an Omen, the spell has only its alternative
 characteristics. -/
 theorem omen_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt = [f]) :
-    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
-    (({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = f.name :=
   ⟨spell_has_chosen g o 0 f (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (721.4): in every zone except the stack, and on the stack when not cast as an Omen, an
@@ -175,7 +175,7 @@ spell becomes keeps the set that was on the stack (same name key, with the print
 still on the object), and the loop's copy of the spell has it too. -/
 theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
     (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat) :
-    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
+    (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (∃ x ∈ (moveStackObj g' t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g'.fresh ∧ x.p.name = sp.p.name ∧
       x.nrm = sp.nrm ∧ x.alt = sp.alt ∧ x.lay = sp.lay) ∧
     ((CR.CopySpellLoop.copyObj s c sp).alt = sp.alt ∧ (CR.CopySpellLoop.copyObj s c sp).p.name = sp.p.name) :=

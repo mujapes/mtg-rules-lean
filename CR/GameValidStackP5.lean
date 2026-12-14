@@ -33,7 +33,7 @@ theorem cast_v6 (cost sorc mp) (c : CS) (pl i : Nat) (h : Valid₆ c.ps.s) : Val
   split; · exact h
   split; · exact h
   intro x hx hz
-  simp only [toStack, List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  simp only [toStack, stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨hx, _⟩ | rfl
   · exact List.mem_cons_of_mem _ (h x hx hz)
   · exact List.mem_cons_self

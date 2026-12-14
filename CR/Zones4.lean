@@ -75,16 +75,16 @@ theorem exile_again (q : GO → Bool) (g : Game) (hq : ∀ o ∈ g.objs, q o = t
 /-- 405.1: casting puts the card on the stack as a new object (next id) controlled by the player
 whose zone it was cast from, with one zone event -/
 theorem toStack_new (g : Game) (o : GO) :
-    { o with zone := .stack, p := ({ o.p with id := g.fresh, ctrl := holderOf o }).reborn } ∈ (toStack g o).objs ∧
+    { o with zone := .stack, p := ({ o.p with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn } ∈ (toStack g o).objs ∧
     (toStack g o).evs = g.evs ++ [.zone o.p.id g.fresh o.zone .stack] := by
-  simp [toStack]
+  simp [toStack, stackCard]
 
 /-- 400.7: casting leaves no object with the card's old id but the new spell -/
 theorem toStack_old_gone (g : Game) (o : GO) (x : GO) (hx : x ∈ (toStack g o).objs)
     (hi : x.p.id = o.p.id) : x.p.id = g.fresh := by
-  simp only [toStack, List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  simp only [toStack, stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨_, h⟩ | rfl
   · simp [hi] at h
-  · simp
+  · simp [stackCard]
 
 end CR.Zones4

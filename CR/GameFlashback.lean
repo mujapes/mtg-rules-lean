@@ -14,11 +14,7 @@ def findGy (g : Game) (pl i : Nat) : Option GO :=
   g.objs.find? fun o => o.p.id == i && o.zone == .graveyard && holderOf o == pl
 
 /-- graveyard -> stack as a new object, zone event (400.7) -/
-def gyToStack (g : Game) (o : GO) : Game :=
-  { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := ({ o.p with id := g.fresh, ctrl := holderOf o }).reborn }],
-           fresh := g.fresh + 1,
-           evs := g.evs ++ [.zone o.p.id g.fresh .graveyard .stack] }
+def gyToStack (g : Game) (o : GO) : Game := stackMove g o .graveyard
 
 structure FS' where
   c  : CS

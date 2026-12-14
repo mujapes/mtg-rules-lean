@@ -1,5 +1,6 @@
 import CR.Casting
 import CR.GamePass
+import CR.StickerClock
 /-!
 # Casting a spell on the combined game (601.2, 117.1a, 117.3c, 307.1, 734)
 
@@ -100,14 +101,28 @@ def findCast (g : Game) (pl i : Nat) : Option GO :=
       | some o => some o
       | none => findGyc g pl i
 
-/-- 601.2a: the card moves from its zone to the stack as a new object (400.7), emitting the
-zone event; a used free-cast permission for it is gone -/
+/-- 601.2a: the card enters the stack as a new object with the entry timestamp. -/
+def stackCard (g : Game) (o : GO) : GO :=
+  { o with zone := .stack, p := ({ o.p with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn }
+
+def stackMove (g : Game) (o : GO) (source : Zone) : Game :=
+  let moved : Game := { g with
+    objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o]
+    fresh := g.fresh + 1
+    evs := g.evs ++ [.zone o.p.id g.fresh source .stack] }
+  StickerClock.renewSelected (fun x => x.p.id == o.p.id && x.zone == source) .stack g moved
+
+/-- The cast consumes any free-cast permission for the old card identity. -/
 def toStack (g : Game) (o : GO) : Game :=
-  { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := .stack, p := ({ o.p with id := g.fresh, ctrl := holderOf o }).reborn }],
-           fresh := g.fresh + 1,
-           evs := g.evs ++ [.zone o.p.id g.fresh o.zone .stack],
-           fcast := g.fcast.filter (fun f => f.2.1 != o.p.id) }
+  { stackMove g o o.zone with fcast := g.fcast.filter (fun f => f.2.1 != o.p.id) }
+
+@[simp] theorem stackMove_objs (g : Game) (o : GO) (source : Zone) :
+    (stackMove g o source).objs = g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o] := rfl
+
+@[simp] theorem stackMove_events (g : Game) (o : GO) (source : Zone) :
+    (stackMove g o source).evs = g.evs ++ [.zone o.p.id g.fresh source .stack] := rfl
+
+theorem stackCard_timestamp (g : Game) (o : GO) : (stackCard g o).p.ts = g.fresh := rfl
 
 /-- 601.2: priority and timing (117.1a, 307.1) apply unless an effect lets pl cast it now
 (608.2g: during a resolution, timing permissions are ignored) -/

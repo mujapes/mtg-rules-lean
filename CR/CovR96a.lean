@@ -157,13 +157,13 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
 puts on the stack for a card with its k-th alternative set chosen has that set's characteristics
 and no other (every printed value of the new object is the set's, f), as a new object (400.7). -/
 theorem spell_has_chosen (g : Game) (o : GO) (k : Nat) (f : SB.Perm) (hf : o.alt[k]? = some f) :
-    (({ o.showAlt (k + 1) with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ctrl := holderOf (o.showAlt (k + 1)) }).reborn } : GO)) ∈ (toStack g (o.showAlt (k + 1))).objs := by
+    (({ o.showAlt (k + 1) with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt (k + 1)) }).reborn } : GO)) ∈ (toStack g (o.showAlt (k + 1))).objs := by
   have h := (CR.Zones4.toStack_new g (o.showAlt (k + 1))).1
   rw [showAlt_alt o k f hf] at h; exact h
 
 /-- its name is the chosen set's name; the card's normal name is not on the stack -/
 theorem spell_name (g : Game) (o : GO) (f : SB.Perm) :
-    (({ (wear f o.p) with id := g.fresh, ctrl := holderOf o }).reborn).name = f.name := by
+    (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn).name = f.name := by
   simp [wear]
 
 /-- THEOREM (709.4 / 716.4 / 721.4, and the double-faced other-zones rule for a spell only; general form): a spell of a card printed
@@ -300,8 +300,8 @@ theorem mdfc_choose_face (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
 /-- THEOREM (712.6e, spell): a modal double-faced spell has only the characteristics of the face
 that is up: cast with its back face chosen, the object on the stack is the back face's set. -/
 theorem mdfc_spell_face_up (g : Game) (o : GO) (b : SB.Perm) (hb : o.alt = [b]) :
-    (({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear b o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs ∧
-    (({ (wear b o.p) with id := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = b.name :=
+    (({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear b o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs ∧
+    (({ (wear b o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn).name = b.name :=
   ⟨spell_has_chosen g o 0 b (by simp [hb]), by simp [wear]⟩
 
 /-- THEOREM (712.9): a modal double-faced card played as a land: the player chooses the face; the

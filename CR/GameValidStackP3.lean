@@ -45,7 +45,7 @@ theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone �
     TokensOnBf (toStack g o) := by
   intro x hx hxt
   unfold toStack at hx
-  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  simp only [stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨hx, _⟩ | rfl
   · exact ht x hx hxt
   · exact absurd (ht o hmem hxt) (fun e => e.elim hz hph)

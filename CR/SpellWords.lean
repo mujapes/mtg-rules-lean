@@ -17,10 +17,10 @@ def isSpell (o : GO) : Bool := o.zone == .stack
 
 /-- the object `toStack` puts on the stack -/
 def spellOf (g : Game) (o : GO) : GO :=
-  { o with zone := .stack, p := ({ o.p with id := g.fresh, ctrl := holderOf o }).reborn }
+  { o with zone := .stack, p := ({ o.p with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn }
 
 theorem spell_in (g : Game) (o : GO) : spellOf g o ∈ (toStack g o).objs := by
-  simp [toStack, spellOf]
+  simp [toStack, spellOf, stackCard]
 
 /-- 112.1: it is a spell, the token/copy status of the cast object is kept (a cast card stays a card) -/
 theorem spell_is (g : Game) (o : GO) : isSpell (spellOf g o) = true ∧ isCard (spellOf g o) = isCard o := ⟨rfl, rfl⟩
@@ -28,10 +28,10 @@ theorem spell_is (g : Game) (o : GO) : isSpell (spellOf g o) = true ∧ isCard (
 /-- 112.1 (400.7): the cast object leaves its zone: no object with its id remains -/
 theorem old_gone (g : Game) (o : GO) (x : GO) (hx : x ∈ (toStack g o).objs) (hi : x.p.id = o.p.id)
     (hf : ∀ y ∈ g.objs, y.p.id < g.fresh) (ho : o.p.id < g.fresh) : False := by
-  simp only [toStack, List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  simp only [toStack, stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨_, hne⟩ | e
   · simp [hi] at hne
-  · subst e; simp at hi; have := hi; simp [this] at ho
+  · subst e; simp [stackCard] at hi; have := hi; simp [this] at ho
 
 /-- 112.2: owner kept; controller = whoever held the card (its owner off battlefield/stack, 108.4a) -/
 theorem spell_owner_ctrl (g : Game) (o : GO) :

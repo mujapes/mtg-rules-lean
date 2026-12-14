@@ -75,7 +75,7 @@ theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone ≠ .stack) (hmem : o ∈ 
   intro x hx hs
   simp only [List.mem_cons] at hx
   rcases hx with rfl | hx
-  · exact ⟨{ o with zone := .stack, p := ({ o.p with id := s.g.fresh, ctrl := holderOf o }).reborn }, by simp [toStack], rfl, rfl⟩
+  · exact ⟨stackCard s.g o, by simp [toStack], rfl, rfl⟩
   · obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
     refine ⟨y, ?_, hid, hyz⟩
     show y ∈ (toStack s.g o).objs
@@ -137,12 +137,12 @@ theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone �
     (ht : TokensOnBf g) (h5 : Valid₅ g) : Valid₅ (toStack g o) := by
   intro x hx
   unfold toStack at hx
-  simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  simp only [stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
   rcases hx with ⟨hx, _⟩ | rfl
   · exact h5 x hx
-  · refine ⟨fun _ => ?_, by simp⟩
+  · refine ⟨fun _ => ?_, by simp [stackCard]⟩
     cases hto : o.token
-    · rfl
+    · simp [stackCard, hto]
     · exact absurd (ht o hmem hto) (fun e => e.elim hz hph)
 
 /-! ## effects keep every stack object (by id and zone) -/
