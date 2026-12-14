@@ -1056,8 +1056,159 @@ theorem communalPlanarFC_ok (s : FC) (h : FCOK s) : FCOK (communalPlanarFC s) :=
   exact ⟨fun id mem => (onBoard id).trans (h.2.2.1 id mem),
     fun link mem => ⟨(onBoard link.1).trans (h.2.2.2 link mem).1, (h.2.2.2 link mem).2⟩⟩
 
-/-- Apply the communal control handoff between the ordinary input flow
-and the owner-departure purge. -/
+/-- The departure exception applies to abilities, not to the phenomenon card. -/
+def preservePhenomenonTrigger (g : Game) (entry : Nat × Nat) : Bool :=
+  isTriggeredEntry entry && (objById g entry.1).any (fun o =>
+    o.zone == .command && o.p.ctype.testBit SB.CT.phenomenon && GameLeaveAll.lostAt g o.owner)
+
+def transferPhenomenonEntry (controller : Nat) (entry : Nat × Nat) : Nat × Nat :=
+  if isGT entry then (entry.1, gtKey (ktJ entry) controller (ktX entry))
+  else if isKT entry then (entry.1, kwKey (ktJ entry) (ktP entry) controller (ktX entry))
+  else entry
+
+private theorem transferredPhenomenon_not_spell (g : Game) (controller : Nat) (entry : Nat × Nat)
+    (saved : preservePhenomenonTrigger g entry = true) :
+    isSpell (transferPhenomenonEntry controller entry) = false := by
+  have triggered : isTriggeredEntry entry = true := (Bool.and_eq_true_iff.mp saved).1
+  have nonzero : entry.2 != 0 := (Bool.and_eq_true_iff.mp triggered).1
+  unfold transferPhenomenonEntry
+  split
+  · simp [isSpell, gtKey, ktBase, wardN]
+  · split
+    · simp [isSpell, kwKey, ktBase, wardN]
+    · simpa [isSpell] using nonzero
+
+private theorem spell_not_saved (g : Game) (entry : Nat × Nat) (spell : isSpell entry = true) :
+    preservePhenomenonTrigger g entry = false := by
+  have zero : entry.2 = 0 := by simpa [isSpell] using spell
+  simp [preservePhenomenonTrigger, isTriggeredEntry, zero]
+
+private theorem purgeAll_stack_sub (s : WG) : (GameLeaveAll.purgeAll s).stack.Sublist s.stack := by
+  unfold GameLeaveAll.purgeAll
+  generalize List.range s.g.pls.length = seats
+  induction seats generalizing s with
+  | nil => exact List.Sublist.refl _
+  | cons seat seats ih =>
+    simp only [List.foldl_cons]
+    split
+    · exact (ih _).trans List.filter_sublist
+    · exact ih _
+
+/-- Preserve an owned phenomenon's triggered abilities in their stack
+positions. Re-key encoded controllers and keep the targets already announced. -/
+def purgePlanar (s : WG) : WG :=
+  let purged := GameLeaveAll.purgeAll s
+  let save := preservePhenomenonTrigger s.g
+  let controller := planarController purged.g.view
+  let remap := fun entry => if save entry then transferPhenomenonEntry controller entry else entry
+  let transfer := fun w : Waiting (Nat × Nat) =>
+    if save w.ab then { w with ctrl := controller, ab := remap w.ab } else w
+  let stack := s.stack.filterMap fun entry =>
+    if save entry then some (remap entry)
+    else if purged.stack.contains entry then some entry else none
+  let pend := s.pend.filterMap fun w =>
+    if save w.ab then some (transfer w)
+    else if GameLeaveAll.lostAt s.g w.ctrl then none else some w
+  let plog := s.plog.take s.ann ++ (s.plog.drop s.ann).map transfer
+  let etg := s.etg.map fun record => (record.1, remap record.2.1, record.2.2)
+  syncWG { purged with
+    stack := stack
+    pend := pend
+    plog := plog
+    etg := etg
+    modes := s.modes.map fun (w, mode) => (transfer w, mode) }
+
+theorem purgePlanar_keeps_phenomenon_stack (s : WG) (entry : Nat × Nat)
+    (mem : entry ∈ s.stack) (saved : preservePhenomenonTrigger s.g entry = true) :
+    let controller := planarController (GameLeaveAll.purgeAll s).g.view
+    transferPhenomenonEntry controller entry ∈ (purgePlanar s).stack := by
+  simp only [purgePlanar, syncWG, List.mem_filterMap]
+  exact ⟨entry, mem, by simp [saved]⟩
+
+theorem purgePlanar_transfers_waiting (s : WG) (w : Waiting (Nat × Nat))
+    (mem : w ∈ s.pend) (saved : preservePhenomenonTrigger s.g w.ab = true) :
+    let controller := planarController (GameLeaveAll.purgeAll s).g.view
+    (⟨controller, transferPhenomenonEntry controller w.ab⟩ : Waiting (Nat × Nat)) ∈
+      (purgePlanar s).pend := by
+  simp only [purgePlanar, syncWG, List.mem_filterMap]
+  exact ⟨w, mem, by simp [saved]⟩
+
+private theorem purgePlanar_stack_spell (s : WG) (entry : Nat × Nat) (spell : isSpell entry = true) :
+    entry ∈ (purgePlanar s).stack ↔ entry ∈ (GameLeaveAll.purgeAll s).stack := by
+  simp only [purgePlanar, syncWG, List.mem_filterMap]
+  constructor
+  · rintro ⟨old, _, mapped⟩
+    split at mapped
+    · rename_i save
+      simp only [save, ite_true, Option.some.injEq] at mapped
+      subst entry
+      rw [transferredPhenomenon_not_spell _ _ _ save] at spell
+      contradiction
+    · split at mapped
+      · rename_i retained
+        cases mapped
+        exact List.contains_iff_mem.mp retained
+      · cases mapped
+  · intro mem
+    refine ⟨entry, (purgeAll_stack_sub s).subset mem, ?_⟩
+    simpa [spell_not_saved s.g entry spell] using mem
+
+private theorem purgePlanar_ok (s : WG) (h : GameLeaveAll.WOK s) :
+    GameLeaveAll.WOK (purgePlanar s) := by
+  have normal := GameLeaveAll.purgeAll_ok s h
+  refine ⟨normal.1, ⟨?_, normal.2.1.2.1, ?_⟩, normal.2.2.1, ?_⟩
+  · intro entry mem spell
+    exact normal.2.1.1 entry ((purgePlanar_stack_spell s entry spell).mp mem) spell
+  · intro w mem
+    simp only [purgePlanar, syncWG, List.mem_filterMap] at mem
+    obtain ⟨old, belongs, mapped⟩ := mem
+    split at mapped
+    · rename_i save
+      simp only [save, ite_true, Option.some.injEq] at mapped
+      subst w
+      exact transferredPhenomenon_not_spell _ _ _ save
+    · split at mapped
+      · cases mapped
+      · cases mapped
+        exact h.2.1.2.2 _ belongs
+  · intro o mem zone
+    exact (purgePlanar_stack_spell s (o.p.id, 0) rfl).mpr (normal.2.2.2 o mem zone)
+
+private def planarPurge (s : WG) : WG :=
+  let save := preservePhenomenonTrigger s.g
+  if s.stack.any save || s.pend.any (fun w => save w.ab) then purgePlanar s
+  else GameLeaveAll.purgeAll s
+
+private theorem planarPurge_ok (s : WG) (h : GameLeaveAll.WOK s) :
+    GameLeaveAll.WOK (planarPurge s) := by
+  unfold planarPurge
+  dsimp only
+  split
+  · exact purgePlanar_ok s h
+  · exact GameLeaveAll.purgeAll_ok s h
+
+private def planarPurgedCS (s : FC) : CS :=
+  { s.cc.c with ps.s := GameLeaveAll.ctlW (planarPurge s.cc.c.ps.s) }
+
+def purgePlanarFC (R : Rules) (s : FC) : FC :=
+  let cc := prune { s.cc with c := settleC R (planarPurgedCS s) }
+  { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
+
+private theorem purgePlanarFC_ok (R : Rules) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) :
+    FCOK (purgePlanarFC R s) ∧ FCPrio R.table.n (purgePlanarFC R s) ∧ Settled (purgePlanarFC R s) := by
+  obtain ⟨⟨h12, hw, ht⟩, h6, _⟩ := h
+  have frame := GameLeaveAll.ctlW_ok _ (planarPurge_ok s.cc.c.ps.s ⟨h12, hw, ht, h6⟩)
+  have ok := settleC_ok R (planarPurgedCS s) ⟨frame.1, frame.2.1, frame.2.2.1⟩ frame.2.2.2
+  refine ⟨⟨ok.1, ok.2, prune_ok _⟩, ⟨settleC_prio R _ hp.1, hp.2⟩, ?_⟩
+  intro hd
+  change (settleC R (planarPurgedCS s)).ps.stepDone = false at hd
+  change Gm.applies (settleC R (planarPurgedCS s)).ps.s.g = false ∧ (settleC R (planarPurgedCS s)).ps.s.pend = []
+  generalize planarPurgedCS s = c at hd ⊢
+  by_cases done : c.ps.stepDone = true
+  · simp [settleC, done] at hd
+  · exact settleC_settled R c (by simpa using done)
+
+/-- Apply the Planechase departures and communal control handoff before priority. -/
 def communalPlanechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
   if gameOver R.table.n s || (GameLeaveAll.needProt s && !i.isProt) then s
@@ -1066,7 +1217,7 @@ def communalPlanechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (
       GameLeaveAll.dropFC R ctr cpy dest tgt legal X s
       else gstep R ctr cpy dest tgt legal X a s i
     let beforePurge := communalPlanarFC (GameLeaveAll.dnFC X moved)
-    GameLeaveAll.annFC R ctr cpy dest tgt legal X (GameLeaveAll.purgeFC R beforePurge)
+    GameLeaveAll.annFC R ctr cpy dest tgt legal X (purgePlanarFC R beforePurge)
 
 theorem communalPlanechaseStep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
@@ -1086,29 +1237,14 @@ theorem communalPlanechaseStep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : F
       · have moved := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
         exact ⟨moved.1, moved.2.1⟩
     have day := GameLeaveAll.dnFC_all _ X _ validMove.1 validMove.2
-    have purge := GameLeaveAll.purgeFC_all R _ (communalPlanarFC_ok _ day.1) day.2
+    have purge := purgePlanarFC_ok R _ (communalPlanarFC_ok _ day.1) day.2
     exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _ purge.1 purge.2.1 purge.2.2
-
-private def planechaseInputStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
-    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  if (sharedPlanarSlot s.cc.c.ps.s.g).isSome then communalPlanechaseStep R ctr cpy dest tgt legal X a s i
-  else GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
-
-private theorem planechaseInputStep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
-    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
-    FCOK (planechaseInputStep R ctr cpy dest tgt legal X a s i) ∧
-      FCPrio R.table.n (planechaseInputStep R ctr cpy dest tgt legal X a s i) ∧
-      Settled (planechaseInputStep R ctr cpy dest tgt legal X a s i) := by
-  unfold planechaseInputStep
-  split
-  · exact communalPlanechaseStep_ok R ctr cpy dest tgt legal X a s i h hp hs
-  · exact GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
 
 /-- Use one full pass through the available planar cards as the bound for
 consecutive encounters with no trigger. -/
 def planechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  let moved := planechaseInputStep R ctr cpy dest tgt legal X a s i
+  let moved := communalPlanechaseStep R ctr cpy dest tgt legal X a s i
   let next := planarDeparturePriority R ctr cpy dest tgt legal X (cancelDepartedPlaneswalks s.cc.c.ps.s.g moved)
   let g := next.cc.c.ps.s.g
   phenomenonRounds R ctr cpy dest tgt legal X (idsK g.ext deckTag kPlanar).length next
@@ -1139,8 +1275,8 @@ theorem planechaseRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
   induction is generalizing s with
   | nil => exact ⟨h, hp, hs⟩
   | cons i rest ih =>
-    have next := planechaseInputStep_ok R ctr cpy dest tgt legal X a s i h hp hs
-    let moved := planechaseInputStep R ctr cpy dest tgt legal X a s i
+    have next := communalPlanechaseStep_ok R ctr cpy dest tgt legal X a s i h hp hs
+    let moved := communalPlanechaseStep R ctr cpy dest tgt legal X a s i
     let canceled := cancelDepartedPlaneswalks s.cc.c.ps.s.g moved
     have retained := cancelDepartedPlaneswalks_ok s.cc.c.ps.s.g R.table.n moved next.1 next.2.1 next.2.2
     have departure := planarDeparturePriority_ok R ctr cpy dest tgt legal X canceled retained.1 retained.2.1 retained.2.2
