@@ -141,10 +141,9 @@ theorem landC_fr (R : Rules) (c : CS) (pl i : Nat) : FR P c.ps.s (landC R c pl i
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; fr_rfl
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         intro x hx
-        have e : (moveFirst (fun o_1 => o_1.zone != .stack && (nbfx (landDest c.ps.s.g o.p.id) o_1 && (o_1.p.id == o.p.id && isZ .hand pl o_1))) (landDest c.ps.s.g o.p.id) c.ps.s.g).fcast = c.ps.s.g.fcast := by
-          unfold moveFirst; split <;> rfl
-        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g).fcast := hx
-        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2, e] at hx'
+        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x)
+          (landDest c.ps.s.g o.p.id)).run c.ps.s.g).fcast := hx
+        rw [first_fc] at hx'
         exact .inl hx'
     · simp only [h1, Bool.false_eq_true, ite_false]; fr_rfl
 
