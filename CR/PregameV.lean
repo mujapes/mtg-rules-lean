@@ -1034,6 +1034,70 @@ def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (Li
            turnNo := 1, casts := 0 }
 
 
+/-! ## Constructed and Limited Attraction decks -/
+
+inductive AttractionFormat where
+  | constructed
+  | limited (pool : Nat → List Nat)
+
+private def selectedAttractions (g : Game) (player : Nat) (cards : List Nat) : List GO :=
+  let sources := g.objs ++ g.outside.filter (fun o => !g.objs.any (sameCard o))
+  sources.filter (fun o => o.owner == player && attractionCard o && cards.contains o.p.id)
+
+/-- 718.2a–b: a nonempty selection consists of distinct physical Attraction cards
+owned by the player. Constructed compares printed English names, and Limited
+checks each physical card against the player's pool. -/
+def attractionDeckLegal (format : AttractionFormat) (g : Game) (player : Nat)
+    (cards : List Nat) : Bool :=
+  if cards.isEmpty then true
+  else
+    let selected := selectedAttractions g player cards
+    let ids := selected.map (·.p.id)
+    decide ids.Nodup && ids.length == cards.length && cards.all ids.contains &&
+      match format with
+      | .constructed =>
+        decide (10 ≤ cards.length) && decide (selected.map (fun o => (o.nrm.getD o.p).name)).Nodup
+      | .limited pool => decide (3 ≤ cards.length) && cards.all (pool player).contains
+
+theorem constructed_attractions_legal (g : Game) (player : Nat) (cards : List Nat)
+    (chosen : cards ≠ []) :
+    attractionDeckLegal .constructed g player cards = true ↔
+      let selected := selectedAttractions g player cards
+      let ids := selected.map (·.p.id)
+      ids.Nodup ∧ ids.length = cards.length ∧ (∀ id ∈ cards, id ∈ ids) ∧
+        10 ≤ cards.length ∧ (selected.map (fun o => (o.nrm.getD o.p).name)).Nodup := by
+  simp [attractionDeckLegal, chosen, Bool.and_eq_true, List.all_eq_true, and_assoc]
+
+theorem limited_attractions_legal (pool : Nat → List Nat) (g : Game) (player : Nat)
+    (cards : List Nat) (chosen : cards ≠ []) :
+    attractionDeckLegal (.limited pool) g player cards = true ↔
+      let ids := (selectedAttractions g player cards).map (·.p.id)
+      ids.Nodup ∧ ids.length = cards.length ∧ (∀ id ∈ cards, id ∈ ids) ∧
+        3 ≤ cards.length ∧ (∀ id ∈ cards, id ∈ pool player) := by
+  simp [attractionDeckLegal, chosen, Bool.and_eq_true, List.all_eq_true, and_assoc]
+
+/-- Validate the selected supplementary decks before running the variant pregame.
+An empty selection elects to play without an Attraction deck. -/
+def pregameWithAttractionFormat (format : AttractionFormat) (c : Cfg) (n : Nat)
+    (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : Option FC :=
+  let g := s.cc.c.ps.s.g
+  if (List.range n).all (fun player => attractionDeckLegal format g player (c.attrs player)) then
+    some (pregameV c n sh0 ml s)
+  else none
+
+theorem pregame_attractions_checked (format : AttractionFormat) (c : Cfg) (n : Nat) (sh0 ml)
+    (s t : FC) :
+    pregameWithAttractionFormat format c n sh0 ml s = some t ↔
+      (∀ player < n, attractionDeckLegal format s.cc.c.ps.s.g player (c.attrs player) = true) ∧
+        pregameV c n sh0 ml s = t := by
+  simp only [pregameWithAttractionFormat]
+  split <;> rename_i valid
+  · simp_all [List.all_eq_true]
+  · have invalid : ¬ ∀ player < n,
+        attractionDeckLegal format s.cc.c.ps.s.g player (c.attrs player) = true := by
+      simpa only [List.all_eq_true, List.mem_range] using valid
+    simp [invalid]
+
 /-! ## the variants' standing pieces on the loop's records -/
 
 /-- 902.5b/313.6: in a Vanguard game a player's maximum hand size is seven plus their hand modifier (the
