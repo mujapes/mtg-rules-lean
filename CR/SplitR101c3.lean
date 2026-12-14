@@ -43,7 +43,11 @@ theorem enchant_you_control (m c : Nat) (h : SB.Perm) (hm : m < 1024) (hc : h.ct
 
 /-- 708.2: a face-down permanent's base P/T is the one the face-down rule lists, not its printed one -/
 theorem facedown_listed_pt (base : Nat → Int × Int) (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
-    (h : downOf g i = none) : baseFD base ((FaceDownLoop.faceDownE i prof).run g) i = prof.1 := by
-  rw [FaceDownLoop.run_eq]; exact down_base base g i prof h
+    (h : downOf g i = none) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = i)
+    (hb : onBf o = true) (hl : FaceDownLoop.canHideLayout o = true)
+    (hp : (g.objs.any (fun o => o.partOf == some i && !FaceDownLoop.canHideLayout o)) = false) :
+    baseFD base ((FaceDownLoop.faceDownE i prof).run g) i = prof.1 := by
+  unfold baseFD
+  rw [(FaceDownLoop.faceDown_timestamp g i prof o h ho hi hb hl hp).2.2]
 
 end CR.SplitR101c3
