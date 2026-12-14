@@ -312,6 +312,7 @@ CR.EffDmg
 CR.EffDraw
 CR.EffLoseLeave
 CR.EffWinLose
+CR.EffectPiles
 CR.Embalm
 CR.Emblem
 CR.EmblemLoop
