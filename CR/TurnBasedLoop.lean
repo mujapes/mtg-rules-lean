@@ -18,10 +18,21 @@ stack, 703.1a: "at the beginning of" abilities are triggered abilities collected
 namespace CR.TurnBasedLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
-/-- THEOREM (703.4d, 504.1): entering the draw step, the active player draws, then the window runs -/
+/-- THEOREM (703.4d, 504.1): entering the draw step, the active seats draw, then the window runs -/
 theorem draw_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .draw) :
-    entW0 R X p s = window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g } := by
+    entW0 R X p s = window (wsys R.abil) R.table.n p.active { s with g := drawStepC X p.active s.g } := by
   simp [entW0, h]
+
+/-- 805.4b: each live teammate appears in the draw sequence exactly once. -/
+theorem shared_draw_seats (ap : Nat) (g : Game) (hs : shared g = true) :
+    (drawStepSeats ap g).Nodup ∧
+    ∀ seat, seat ∈ drawStepSeats ap g ↔ seat < g.pls.length ∧ teamOf g seat = teamOf g ap ∧
+      (g.pls[seat]?).any (fun pl => !pl.lost) = true := by
+  unfold drawStepSeats
+  simp only [hs, ite_true, mates]
+  refine ⟨(List.nodup_range.filter _).filter _, ?_⟩
+  intro seat
+  simp [and_comm]
 
 /-- THEOREM (703.4a/b/c, 502.1-502.3): entering the untap step, phasing, untapping, then the day/night transforms (R34, CR/DayNightLoop) -/
 theorem untap_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :

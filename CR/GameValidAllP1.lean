@@ -394,11 +394,28 @@ theorem tbaG_ok (R : Rules) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.
   ⟨setGame_inv _ c h (tbaG_idz R p _) (by unfold tbaG; split <;> rfl) (tbaG_zt R p _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (tbaG_idz R p _).symm) (fun x hx _ => hx) h6⟩
 
+/-- 504.1 / 805.4b: draw once for each live active teammate in shared turns.
+Use seat order for the team's draws. Ordinary turns draw once for the active player. -/
+def drawStepSeats (ap : Nat) (g : Game) : List Nat :=
+  if shared g then (mates g ap).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
+  else [ap]
+
+def drawStepC (X : RCtx) (ap : Nat) (g : Game) : Game :=
+  (drawStepSeats ap g).foldl (fun state seat => drawC X seat state) g
+
+theorem drawStepC_preserves (X : RCtx) (ap : Nat) (g : Game) (P : Game → Prop)
+    (h : P g) (step : ∀ state seat, P state → P (drawC X seat state)) :
+    P (drawStepC X ap g) := by
+  unfold drawStepC
+  induction drawStepSeats ap g generalizing g with
+  | nil => exact h
+  | cons seat seats ih => exact ih _ (step _ _ h)
+
 /-- entering a step in the full flow: the draw step's draw (504.1) goes through draw
 replacement effects (614.11) and is followed by SBAs/triggers like any other draw -/
 def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
   if p.step = .draw then
-    window (wsys R.abil) R.table.n p.active { s with g := drawC X p.active s.g }
+    window (wsys R.abil) R.table.n p.active { s with g := drawStepC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
   else if p.step = .cleanup && overMax R s.g p.active then s
   else { s with g := tbaG R p (loreG p (dnEnter X p (enterP p s.g))) }   -- W4: the variant turn-based action (tbaG); R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
@@ -432,8 +449,38 @@ theorem loreG_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
 theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv { c with ps := { c.ps with s := entW0 R X p c.ps.s } } ∧ Valid₆ (entW0 R X p c.ps.s) := by
   unfold entW0; split
-  · exact cmove_ok R (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) X
-      (.draw p.active) { c := c } h h6
+  · let g := c.ps.s.g
+    let d := drawStepC X p.active g
+    have f : Valid12 d ∧ Keeps g d ∧ Keeps d g ∧ Valid₅ d := by
+      apply drawStepC_preserves X p.active g
+        (fun state => Valid12 state ∧ Keeps g state ∧ Keeps state g ∧ Valid₅ state)
+      · exact ⟨h.1, fun o ho hz => ⟨o, ho, rfl, hz⟩,
+          fun o ho hz => ⟨o, ho, rfl, hz⟩, h.2.1.2.1⟩
+      · intro state seat hs
+        have facts := drawC_facts X seat state hs.1
+        refine ⟨facts.1, ?_, ?_, facts.2.2.2 hs.2.2.2⟩
+        · intro o ho hz
+          obtain ⟨o', ho', hid, hz'⟩ := hs.2.1 o ho hz
+          obtain ⟨o'', ho'', hid', hz''⟩ := facts.2.1 o' ho' hz'
+          exact ⟨o'', ho'', hid'.trans hid, hz''⟩
+        · intro o ho hz
+          obtain ⟨o', ho', hid, hz'⟩ := facts.2.2.1 o ho hz
+          obtain ⟨o'', ho'', hid', hz''⟩ := hs.2.2.1 o' ho' hz'
+          exact ⟨o'', ho'', hid'.trans hid, hz''⟩
+    have hw : WinOK (setGame d c).ps.s := by
+      refine ⟨?_, f.2.2.2, h.2.1.2.2⟩
+      intro x hx hsp
+      obtain ⟨o, ho, hid, hz⟩ := h.2.1.1 x hx hsp
+      obtain ⟨o', ho', hid', hz'⟩ := f.2.1 o ho hz
+      exact ⟨o', ho', hid'.trans hid, hz'⟩
+    have w := window_valid4 R.abil R.table.n p.active _ hw
+    refine ⟨⟨window_valid R.abil _ _ _ f.1, ⟨w.1, w.2, ?_⟩, window_tokens R.abil _ _ _⟩, ?_⟩
+    · intro v hv
+      have ready := (game_window_ready R.abil R.table.n p.active (setGame d c).ps.s).2
+      change v ∈ (window (wsys R.abil) R.table.n p.active (setGame d c).ps.s).pend at hv
+      rw [ready] at hv
+      cases hv
+    · exact window_v6 R.abil _ _ _ (v6_of_back c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6)
   · split
     · exact ⟨h, h6⟩
     · have e := enterP_ok p c h h6

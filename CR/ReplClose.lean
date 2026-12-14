@@ -120,7 +120,7 @@ theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat
 X.skThen of its source), with SBAs and triggers after it as after a draw; then the step's own entry -/
 theorem then_first (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (src : Nat) (e : EffI)
     (he : X.skThen s.g src = some e) :
-    thenW R X p (some src) s = entW0 R { X with drawR := fun _ _ => some e } { p with step := .draw } s := by
+    thenW R X p (some src) s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
   simp [thenW, he]
 
 end CR.ReplClose

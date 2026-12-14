@@ -22,7 +22,10 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
   refine HK.trans (b := (entW0 R X p s).g) ?_ (XE.hk ⟨rfl, rfl, rfl⟩)
   show WK s (entW0 R X p s)
   unfold entW0; split
-  · exact (drawC_hk X hX p.active s.g).trans (window_hk _ _ _ _)
+  · apply HK.trans (b := drawStepC X p.active s.g)
+    · exact drawStepC_preserves X p.active s.g (HK s.g ·) (HK.refl _)
+        (fun state seat h => h.trans (drawC_hk X hX seat state))
+    · exact window_hk _ _ _ _
   · split
     · exact HK.refl _
     · refine HK.trans (XE.hk ?_) (tbaG_hk R hT p _)
@@ -39,9 +42,7 @@ theorem thenW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (src : Opt
   · exact HK.refl _
   · rename_i e he
     obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
-    have hX2 : DrawHK { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
-    show WK s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (drawC_hk _ hX2 p.active s.g).trans (window_hk _ _ _ _)
+    exact (run_hk e s.g (hX.2 _ _ _ hk)).trans (window_hk _ _ _ _)
 
 theorem advStepX_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (a : Bool) (fs : FS) : WK fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

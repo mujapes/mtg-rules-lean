@@ -90,7 +90,9 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
   refine (begT_or _ _ _).after ?_
   show OR s (entW0 R X p s)
   unfold entW0; split
-  · exact (window_or _ _ _ _).after (drawC_sub X p.active s.g)
+  · apply (window_or _ _ _ _).after
+    exact drawStepC_preserves X p.active s.g (fun state => state.outside.Sublist s.g.outside)
+      (List.Sublist.refl _) (fun state seat h => (drawC_sub X seat state).trans h)
   · split
     · or_rfl
     · apply OR.same
@@ -106,8 +108,8 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
 theorem thenW_or (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : OR s (thenW R X p src s) := by
   unfold thenW; split
   · or_rfl
-  · show OR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_or _ _ _ _).after (drawC_sub _ p.active s.g)
+  · rename_i e _
+    exact (window_or _ _ _ _).after (run_outside_sub e s.g)
 
 theorem advStepX_or (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : OR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

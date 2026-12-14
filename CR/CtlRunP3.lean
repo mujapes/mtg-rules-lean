@@ -82,7 +82,11 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
   refine (begT_or _ _ _).after ?_
   show OR s (entW0 R X p s)
   unfold entW0; split
-  · exact (window_or _ _ _ _).after (OR.sub (drawC_ctl X p.active s.g))
+  · apply (window_or _ _ _ _).after
+    apply OR.sub
+    apply drawStepC_preserves X p.active s.g (fun state => ∀ x ∈ s.g.ctleffs, x ∈ state.ctleffs) (fun _ h => h)
+    intro state seat h x hx
+    exact drawC_ctl X seat state x (h x hx)
   · split
     · ck_rfl
     · intro e he hl
@@ -101,8 +105,8 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
 theorem thenW_or (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : OR s (thenW R X p src s) := by
   unfold thenW; split
   · ck_rfl
-  · show OR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_or _ _ _ _).after (OR.sub (drawC_ctl _ p.active s.g))
+  · rename_i e _
+    exact (window_or _ _ _ _).after (OR.sub (run_ctl_sub e s.g))
 
 theorem advStepX_or (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : OR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

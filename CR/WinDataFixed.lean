@@ -210,7 +210,7 @@ theorem entW_wd (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).w
 theorem thenW_wd (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : (thenW R X p src s).wd = s.wd := by
   unfold thenW; split
   · rfl
-  · show (entW0 R _ _ s).wd = s.wd; unfold entW0; rw [if_pos rfl]; exact window_wd R.abil _ _ _
+  · exact window_wd R.abil _ _ _
 
 theorem advStepX_wd (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : (advStepX R X a fs).ps.s.wd = fs.ps.s.wd := by
   unfold advStepX; dsimp only; split

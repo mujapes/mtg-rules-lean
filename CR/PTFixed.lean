@@ -153,7 +153,7 @@ theorem entW_pt (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : (entW R X p s).p
 theorem thenW_pt (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : (thenW R X p src s).pt = s.pt := by
   unfold thenW; split
   · rfl
-  · show (entW0 R _ _ s).pt = s.pt; unfold entW0; rw [if_pos rfl]; exact window_pt R.abil _ _ _
+  · exact window_pt R.abil _ _ _
 
 theorem advStepX_pt (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : (advStepX R X a fs).ps.s.pt = fs.ps.s.pt := by
   unfold advStepX; dsimp only; split

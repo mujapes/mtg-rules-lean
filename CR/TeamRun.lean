@@ -408,7 +408,9 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
   refine (begT_tr _ _ _).after ?_
   show TR s (entW0 R X p s)
   unfold entW0; split
-  · exact (window_tr _ _ _ _).after (drawC_tk X p.active s.g)
+  · apply (window_tr _ _ _ _).after
+    exact drawStepC_preserves X p.active s.g (fun state => state.tk = s.g.tk) rfl
+      (fun state seat h => (drawC_tk X seat state).trans h)
   · split
     · tr_rfl
     · apply TR.same
@@ -424,8 +426,8 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
 theorem thenW_tr (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : TR s (thenW R X p src s) := by
   unfold thenW; split
   · tr_rfl
-  · show TR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_tr _ _ _ _).after (drawC_tk _ p.active s.g)
+  · rename_i e _
+    exact (window_tr _ _ _ _).after (TR.same (run_tk e s.g))
 
 theorem advStepX_tr (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : TR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

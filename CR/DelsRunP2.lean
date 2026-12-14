@@ -77,7 +77,7 @@ theorem entW_dr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : DR s (entW R X p
 theorem thenW_dr (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : DR s (thenW R X p src s) := by
   unfold thenW; split
   · dr_rfl
-  · show DR s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]; dr_by window_dr R.abil _ _ _
+  · dr_by window_dr R.abil _ _ _
 
 theorem advStepX_dr (R : Rules) (X : RCtx) (a : Bool) (fs : FS) : DR fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

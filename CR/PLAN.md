@@ -685,3 +685,7 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   team in seat order. `ExtraTurnLoop.next_normal_opposing` proves the team change.
   The shared-team rules remain open for teammate turn actions, team priority,
   and the team semantics of extra or skipped turns.
+- 805.4b (Two-Headed Giant): the draw step uses the usual replacement-aware draw
+  once per live active teammate in seat order, then runs the SBA and trigger window.
+  `TurnBasedLoop.shared_draw_seats` proves exact participation. Team choice of draw
+  order (805.6a) remains open.

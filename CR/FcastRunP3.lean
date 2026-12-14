@@ -96,7 +96,13 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
   refine (begT_fr _ _ _).after ?_
   show FR P s (entW0 R X p s)
   unfold entW0; split
-  · exact (window_fr _ _ _ _).after (drawC_fr X hX p.active s.g)
+  · apply (window_fr _ _ _ _).after
+    apply drawStepC_preserves X p.active s.g (fun state => ∀ x ∈ state.fcast, x ∈ s.g.fcast ∨ P x)
+    · exact fun x hx => Or.inl hx
+    · intro state seat h x hx
+      rcases drawC_fr X hX seat state x hx with hi | hp
+      · exact h x hi
+      · exact Or.inr hp
   · split
     · fr_rfl
     · apply FR.same
@@ -114,9 +120,7 @@ theorem thenW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (src : O
   · fr_rfl
   · rename_i e he
     obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
-    have hX2 : DrawNG P { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
-    show FR P s (entW0 R _ _ s); unfold entW0; rw [if_pos rfl]
-    exact (window_fr _ _ _ _).after (drawC_fr _ hX2 p.active s.g)
+    exact (window_fr _ _ _ _).after (run_fc e s.g (hX.2 _ _ _ hk))
 
 theorem advStepX_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (a : Bool) (fs : FS) : FR P fs.ps.s (advStepX R X a fs).ps.s := by
   unfold advStepX; dsimp only; split

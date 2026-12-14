@@ -50,7 +50,8 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
     Seats n (entW R X p s).g := by
   show Seats n (entW0 R X p s).g
   unfold entW0; split
-  · exact window_seats R.abil _ _ _ (drawC_seats X hX p.active s.g h)
+  · apply window_seats R.abil
+    exact drawStepC_preserves X p.active s.g (Seats n ·) h (fun state seat => drawC_seats X hX seat state)
   · split
     · exact h
     · refine tbaG_seats R p _ (loreG_seats p _ ?_)
@@ -66,9 +67,7 @@ theorem thenW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : Turn
   · exact h
   · rename_i e he
     obtain ⟨k, -, hk⟩ := Option.bind_eq_some_iff.mp he
-    have hX2 : RCtxOK n { X with drawR := fun _ _ => some e } := ⟨fun _ _ e2 h2 => by cases h2; exact hX.2 _ _ _ hk, hX.2⟩
-    show Seats n (entW0 R _ _ s).g; unfold entW0; rw [if_pos rfl]
-    exact window_seats R.abil _ _ _ (drawC_seats _ hX2 p.active s.g h)
+    exact window_seats R.abil _ _ _ (EffI.run_seats e s.g (hX.2 _ _ _ hk) h)
 
 theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : Bool) (fs : FS) (h : Seats n fs.ps.s.g) :
     Seats n (advStepX R X a fs).ps.s.g := by
