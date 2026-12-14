@@ -55,7 +55,7 @@ theorem lost_clears (s : St) (x : Nat) : (lostControl s x).bearer ≠ some x := 
 end CR.Ring
 
 namespace CR.Ring
-open CR CR.Gm CR.GameValid
+open CR CR.Gm CR.GameValid CR.GameValidStack
 
 def ringEmblem (name player : Nat) (o : GO) : Bool :=
   o.emblem && o.zone == .command && o.owner == player && o.p.name == name
@@ -251,7 +251,9 @@ def configureRing (rules : Rules) (g : Game) (name discardKey delayedIndex : Nat
     else rules.eff key
   if start + 3 ≤ 64 ∧ rules.table.n ≤ 64 ∧ delayedIndex < wardN then
     some ({ rules with eff := ringEffect },
-      { g with gT := g.gT ++ [ringAttackRow name, ringBlockRow name, ringDamageRow name] })
+      { g with
+        gT := g.gT ++ [ringAttackRow name, ringBlockRow name, ringDamageRow name]
+        ext := fun tag => if tag = ringEmblemNameTag then [[(name : Int)]] else g.ext tag })
   else none
 
 end CR.Ring

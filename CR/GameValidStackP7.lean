@@ -474,11 +474,27 @@ def unblockedByQuality (g : Game) (attacker : Nat) : Bool :=
     | [id, expiry] => id == (attacker : Int) && decide ((g.cleanups : Int) ≤ expiry)
     | _ => false
 
+/-- The configured printed name of The Ring emblem. -/
+def ringEmblemNameTag : Nat := 118
+
+/-- 701.54c: The Ring's blocking restriction compares the recomputed
+powers independently of the attacker's own abilities. -/
+def ringPowerBlocked (g : Game) (attacker blocker : GO) : Bool :=
+  attacker.p.des.contains .ringBearer && attacker.p.power < blocker.p.power &&
+    g.objs.any (fun o => o.emblem && o.zone == .command && o.owner == attacker.p.ctrl &&
+      (g.ext ringEmblemNameTag).contains [(o.p.name : Int)])
+
 /-- every evasion entry allows blocker b on attacker a (gone objects: no restriction here) -/
 def evPass (g : Game) (b a : Nat) : Bool :=
   match objById g a, objById g b with
-  | some ao, some bo => !unblockedByQuality g a && evTable.all (fun r => r.allows g ao bo)
+  | some ao, some bo => !unblockedByQuality g a && !ringPowerBlocked g ao bo &&
+      evTable.all (fun r => r.allows g ao bo)
   | _, _ => true
+
+theorem evPass_ring (g : Game) (a b : Nat) (attacker blocker : GO)
+    (attackerFound : objById g a = some attacker) (blockerFound : objById g b = some blocker)
+    (large : ringPowerBlocked g attacker blocker = true) : evPass g b a = false := by
+  simp [evPass, attackerFound, blockerFound, large]
 
 /-- 702.111b: a menace attacker keeps its blocks only if two or more distinct creatures block it -/
 def menaceKeep (g : Game) (P : List (Nat × Nat)) : List (Nat × Nat) :=
