@@ -90,6 +90,6 @@ theorem gift_food_new (pl : Nat) (prof : SB.Perm) (g : Game) (hl : liveP g pl = 
     ∃ x ∈ ((KwAddLoop.giftTok pl prof).run g).objs, x.p.id = g.fresh ∧ x.p.ctrl = pl := by
   refine ⟨KwAddLoop.giftTok_fresh pl prof g hl, ?_⟩
   simp [KwAddLoop.giftTok, EffI.run, onObj, create, hl]
-  right; unfold gainCtl; split <;> simp_all [SB.Perm.setF]
+  right; unfold gainCtl; split <;> simp_all [SB.Perm.setF, removeRingBearer]
 
 end CR.SplitR101c2
