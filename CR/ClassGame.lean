@@ -1,6 +1,6 @@
 import CR.ClassLevel
 import CR.ObjectWords
-import CR.GameValidP2
+import CR.GameValidP3
 /-!
 # 717 Class level ON THE GAME (R17, GAPS 306: ClassLevel connected)
 
@@ -75,5 +75,49 @@ theorem canGain_iff (sorc : Bool) (p : SB.Perm) (N : Nat) :
 
 /-- 717.4/711.7: level counters (702.87, Perm.ctrs kind CK.level) do not change a Class level -/
 theorem level_ignores_counters (k n : Nat) (p : SB.Perm) : levelOf (addC k n p) = levelOf p := rfl
+
+/-- Compile a class level bar into an ordinary sorcery-speed activated
+ability and a gate that checks the current object's preceding level. -/
+def levelBar (cost : Cost) : Ab := { mana := cost, sorc := true }
+
+def levelBarSource (g : Game) (source : Nat) : Option Nat :=
+  (findBf g source).map (fun o => (l1 g o.p).name)
+
+def withLevelBar (R : Rules) (name level : Nat) (cost : Cost) : Rules :=
+  let index := (R.ab name).length
+  { R with
+    ab := fun card => if card = name then R.ab card ++ [levelBar cost] else R.ab card
+    actWhen := fun o k pos g =>
+      if (l1 g o.p).name = name && k = index then canGain true o.p level
+      else R.actWhen o k pos g
+    eff := fun key =>
+      if key.2 = 2 * index + 1 then
+        .look (fun g => if levelBarSource g key.1 = some name then 1
+          else if (g.lki.reverse.find? (·.id == key.1)).any (fun p => p.name == name) then 2 else 0)
+          (fun kind => if kind = 1 then gainE key.1 level
+            else if kind = 2 then .prims 0 [] else R.eff key)
+      else R.eff key }
+
+theorem levelBar_gate (R : Rules) (name level : Nat) (cost : Cost) (o : GO)
+    (pos : TurnPos) (g : Game) (hn : (l1 g o.p).name = name) :
+    (withLevelBar R name level cost).actWhen o (R.ab name).length pos g = true ↔
+      levelOf o.p + 1 = level := by
+  simp [withLevelBar, hn, canGain_iff]
+
+theorem levelBar_resolves (R : Rules) (name level : Nat) (cost : Cost) (source : Nat) (g : Game)
+    (h : levelBarSource g source = some name) :
+    ((withLevelBar R name level cost).eff (source, 2 * (R.ab name).length + 1)).run g =
+      (gainE source level).run g := by
+  simp [withLevelBar, EffI.run, h]
+
+/-- A triggered ability listed on a level bar functions at that level
+and every higher level. -/
+def levelBarTrigger (level : Nat) (ability : GPat) : GPat :=
+  fun source event => ClassLevel.has (levelOf source.p) level && ability source event
+
+theorem levelBarTrigger_enabled (level : Nat) (ability : GPat) (source : GO) (event : Event) :
+    levelBarTrigger level ability source event = true ↔
+      level ≤ levelOf source.p ∧ ability source event = true := by
+  simp [levelBarTrigger, ClassLevel.has]
 
 end CR.ClassGame

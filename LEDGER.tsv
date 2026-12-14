@@ -154,9 +154,9 @@ rule	class	status	theorem	needs	note
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
 107.6	behaviour	proved	ActCosts.act_untap_untapped		
 107.7	behaviour	open		S107-NumbersandSymbols	W0b -> W6: iconography of the loyalty cost; its behaviour is 606.2/606.4 (proved); no distinct machine behaviour
-107.8	behaviour	open		S107-NumbersandSymbols	SWEEP: needs static keyword/ability grants: a level symbol's static gives abilities, but layer-6 entries come only from resolved effects (Game.kweffs) and Rules.abG grants activated abilities only; the base P/T half would be a Sab 7b row of the layer store
-107.8a	behaviour	open		S107-NumbersandSymbols	W3 open: as 107.8 (level band N1-N2 by Perm.ctrs count of CK.level)
-107.8b	behaviour	open		S107-NumbersandSymbols	W3 open: as 107.8 (N3+)
+107.8	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	Level bands supply live layer-7b base power and toughness through the static ability table. General ability grants remain open.
+107.8a	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	The bounded level band sets base power and toughness only inside its inclusive counter range. General ability grants remain open.
+107.8b	behaviour	partial	LevelUp.levelBandPT_open	S107-NumbersandSymbols	The upper band sets base power and toughness from its threshold onward. General ability grants remain open.
 107.9	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.10	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.11	behaviour	proved	CovW4_K34.pd_pw	B7	The planeswalker face of the planar die logs the planeswalk symbol and triggers its inherent ability.
@@ -166,7 +166,7 @@ rule	class	status	theorem	needs	note
 107.15	behaviour	proved	CovW3_K15.chapter_iff	S107-NumbersandSymbols	cited only in module header SagaChapter | W3: chapter symbol = keyword ability representing a triggered ability (table row chapterT)
 107.15a	behaviour	proved	SagaGame.chaptersG_zero		R112: restated on the machine (SagaGame.chaptersG_zero)
 107.15b	behaviour	proved	SagaGame.chaptersG_iff		R112: restated on the machine (SagaGame.chaptersG_iff)
-107.16	behaviour	open		S107-NumbersandSymbols	cited only in module header ClassLevel | W3 open: class level bars (activated "gain a level" + static per level): the activated part is card data; the static part needs static keyword grants (as 107.8)
+107.16	behaviour	partial	ClassGame.levelBar_gate	S107-NumbersandSymbols	The class bar supplies a sorcery-speed activation, checks the current level, and installs a resolving level effect and trigger gates. General static grants and copied-source identity remain open.
 107.16a	behaviour	proved	ClassGame.canGain_iff		R112: restated on the machine (ClassGame.canGain_iff)
 107.17	behaviour	proved	Gm.give_ticket_symbol	S107-NumbersandSymbols	One ticket symbol adds one ticket counter to a player.
 107.17a	behaviour	proved	SplitR101a4.ticket_paid	S107-NumbersandSymbols	R101 (a) ticket kind

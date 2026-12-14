@@ -1,4 +1,5 @@
 import CR.CtrKinds
+import CR.GameStatic
 import CR.GameValidP3
 /-!
 # 702.87 level up as an activated ability of the loop (R18, GAPS 306 R17 leftover)
@@ -82,5 +83,20 @@ theorem resolves_level (R : Rules) (nm : Nat) (c : Cost) (g : Game) (s : Nat) (h
 /-- 702.87a "activate only as a sorcery": the ability's timing check is the sorcery one (Casting.mayCast) -/
 theorem timing (c : Cost) (m own empty : Bool) : mayCast (luAb c).sorc m own empty = (m && own && empty) := by
   simp [luAb, mayCast]
+
+/-- 107.8 / 711.2: a level band sets base P/T in layer 7b while
+the source has the corresponding number of level counters. -/
+def levelBandPT (low : Nat) (high : Option Nat) (pt : Int × Int) : Sab :=
+  fun _ source => if band low high source.p then [(source.p.id, .ptSet, fun _ => pt)] else []
+
+theorem levelBandPT_closed (g : Game) (o : GO) (low high : Nat) (pt : Int × Int) :
+    levelBandPT low (some high) pt g o =
+      if low ≤ levelC o.p ∧ levelC o.p ≤ high then [(o.p.id, .ptSet, fun _ => pt)] else [] := by
+  simp [levelBandPT, band]
+
+theorem levelBandPT_open (g : Game) (o : GO) (low : Nat) (pt : Int × Int) :
+    levelBandPT low none pt g o =
+      if low ≤ levelC o.p then [(o.p.id, .ptSet, fun _ => pt)] else [] := by
+  simp [levelBandPT, band]
 
 end CR.LevelUp
