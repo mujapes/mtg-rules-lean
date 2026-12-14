@@ -1524,7 +1524,7 @@ rule	class	status	theorem	needs	note
 701.31c	behaviour	open		B3	
 701.31d	behaviour	partial	CovW4_K34.planeswalk_spec; CovW4_K34.planeswalk_away_event	B3	Logs destinations and all face-up cards being turned down. Departure when their owner leaves the game remains open.
 701.32	heading	open			
-701.32a	behaviour	partial	CovW4_K34.scheme_main1; CZDeck.setSchemesInMotion_order	B3	Turn-based and resolving instructions require the archenemy and use their scheme deck. The type invariant for all deck records remains open.
+701.32a	behaviour	proved-guarded	CZDeck.tbaF_ineligible_scheme; CZDeck.setSchemesInMotion_refused; CZDeck.setFaceUpSchemeInMotion_refused	B3	The turn-based action and resolving instructions require the archenemy and validate each selected card’s scheme type, command zone, and owner.
 701.32b	behaviour	proved-guarded	CovW4_K34.setMotion_spec; CovW4_K34.scheme_main1; CZDeck.setFaceUpSchemeInMotion_event	B3	The deck move turns up the top scheme. Setting an already face-up scheme in motion adds a fresh trigger event without moving the card.
 701.32c	behaviour	proved-guarded	CZDeck.setSchemesInMotion_order	B3	An instruction resolves successive top-of-deck moves in order and emits a separate event for each available scheme.
 701.33	heading	open			cited only in module header AbandonScheme

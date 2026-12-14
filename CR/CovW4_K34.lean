@@ -512,7 +512,8 @@ theorem setMotion_uses_this_scheme (g : Game) (scheme : GO) (rest : List Nat) (j
 and emits its set-in-motion event through the regular turn-based action. -/
 theorem scheme_main1 (R : Rules) (pos : TurnPos) (g : Game) (id : Nat) (rest : List Nat)
     (htba : R.tba = variantTba) (hstep : pos.step = .main1)
-    (harch : archenemy g pos.active = true) (hdeck : deck g kScheme pos.active = id :: rest) :
+    (harch : archenemy g pos.active = true) (hdeck : deck g kScheme pos.active = id :: rest)
+    (hvalid : ownedCommandScheme g pos.active id = true) :
     let next := tbaG R pos g
     deck next kScheme pos.active = rest ∧
       ups next kScheme pos.active = ups g kScheme pos.active ++ [id] ∧
@@ -520,7 +521,8 @@ theorem scheme_main1 (R : Rules) (pos : TurnPos) (g : Game) (id : Nat) (rest : L
       Event.ext evTag [(kScheme : Int), (pos.active : Int), (id : Int)] ∈ next.evs := by
   dsimp only
   simp only [tbaG, htba, hstep, variantTba, SAct.run, decide_true, beq_self_eq_true,
-    Bool.and_true, if_true, tbaF, harch]
+    Bool.and_true, if_true, tbaF, harch, hdeck, List.head?_cons, Option.any_some, hvalid,
+    Bool.true_and]
   cases ha : hasAttr (setMotion pos.active g) pos.active <;>
     simp only [Bool.false_eq_true, if_false, if_true, setMotion, CZDeck.turnUp, hdeck] <;>
     simp [deck, ups, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]

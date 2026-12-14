@@ -224,6 +224,10 @@ def planechase (g : Game) : Bool :=
 
 def archenemy (g : Game) (pl : Nat) : Bool := (g.ext archTag).contains [(pl : Int)]
 
+def ownedCommandScheme (g : Game) (player id : Nat) : Bool :=
+  (objById g id).any (fun o =>
+    o.zone == .command && o.owner == player && o.p.ctype.testBit SB.CT.scheme)
+
 private def motionSequence (player : Nat) : Nat → Game → Game
   | 0, g => g
   | count + 1, g => motionSequence player count (setMotion player g)
@@ -237,7 +241,9 @@ private theorem motionSequence_book (player : Nat) : ∀ count, BookOnly (motion
 /-- 701.32c: an instruction to set multiple schemes in motion performs
 separate moves, in top-of-deck order. -/
 def setSchemesInMotion (player count : Nat) : EffI :=
-  .book (fun g => if archenemy g player then motionSequence player count g else g) (by
+  .book (fun g =>
+    if archenemy g player && ((deck g kScheme player).take count).all (ownedCommandScheme g player)
+    then motionSequence player count g else g) (by
     intro g
     dsimp only
     split
@@ -272,28 +278,43 @@ private theorem motionSequence_order (player : Nat) (count : Nat) (g : Game) :
         ih (setMotion player g)
 
 theorem setSchemesInMotion_order (player count : Nat) (g : Game)
-    (arch : archenemy g player = true) :
+    (arch : archenemy g player = true)
+    (valid : ((deck g kScheme player).take count).all (ownedCommandScheme g player) = true) :
     let next := (setSchemesInMotion player count).run g
     let cards := deck g kScheme player
     deck next kScheme player = cards.drop count ∧
       ups next kScheme player = ups g kScheme player ++ cards.take count ∧
       next.evs = g.evs ++ (cards.take count).map (fun id =>
         Event.ext evTag [(kScheme : Int), (player : Int), Int.ofNat id]) := by
-  simpa [setSchemesInMotion, EffI.run, arch] using motionSequence_order player count g
+  simp only [setSchemesInMotion, EffI.run, arch, valid, Bool.and_self, ite_true]
+  exact motionSequence_order player count g
+
+theorem setSchemesInMotion_refused (player count : Nat) (g : Game)
+    (invalid : (archenemy g player &&
+      ((deck g kScheme player).take count).all (ownedCommandScheme g player)) = false) :
+    (setSchemesInMotion player count).run g = g := by
+  simp only [setSchemesInMotion, EffI.run, invalid, Bool.false_eq_true, ite_false]
 
 /-- 701.32b: when an instruction names an already face-up scheme,
 setting it in motion emits a new event while leaving it face up. -/
 def setFaceUpSchemeInMotion (player id : Nat) : EffI :=
   .book (fun g =>
-    if archenemy g player && (ups g kScheme player).contains id then
+    if archenemy g player && ownedCommandScheme g player id && (ups g kScheme player).contains id then
       { g with evs := g.evs ++ [Event.ext evTag [(kScheme : Int), (player : Int), (id : Int)]] }
     else g) (by intro g; dsimp only; split <;> simp)
 
 theorem setFaceUpSchemeInMotion_event (player id : Nat) (g : Game)
-    (arch : archenemy g player = true) (up : id ∈ ups g kScheme player) :
+    (arch : archenemy g player = true) (valid : ownedCommandScheme g player id = true)
+    (up : id ∈ ups g kScheme player) :
     (setFaceUpSchemeInMotion player id).run g =
       { g with evs := g.evs ++ [Event.ext evTag [(kScheme : Int), (player : Int), (id : Int)]] } := by
-  simp [setFaceUpSchemeInMotion, EffI.run, arch, up]
+  simp [setFaceUpSchemeInMotion, EffI.run, arch, valid, up]
+
+theorem setFaceUpSchemeInMotion_refused (player id : Nat) (g : Game)
+    (invalid : (archenemy g player && ownedCommandScheme g player id &&
+      (ups g kScheme player).contains id) = false) :
+    (setFaceUpSchemeInMotion player id).run g = g := by
+  simp only [setFaceUpSchemeInMotion, EffI.run, invalid, Bool.false_eq_true, ite_false]
 
 /-- 701.33: resolve an instruction to abandon the identified scheme. Its
 deck is selected by its owner, independently of the resolving ability. -/
@@ -470,8 +491,15 @@ def hasAttr (g : Game) (pl : Nat) : Bool :=
 scheme in motion (505.3, 703.4e, 904.9); then a player controlling an Attraction rolls to visit (505.5,
 718.4: a six-sided die, roll kind 1) -/
 def tbaF (pl : Nat) (g : Game) : Game :=
-  let g1 := if archenemy g pl then setMotion pl g else g
+  let g1 := if archenemy g pl && (deck g kScheme pl).head?.any (ownedCommandScheme g pl)
+    then setMotion pl g else g
   if hasAttr g1 pl then { g1 with evs := g1.evs ++ [Event.roll pl 6 (g1.dieO g1.nRand 6) 1], nRand := g1.nRand + 1 } else g1
+
+theorem tbaF_ineligible_scheme (player : Nat) (g : Game)
+    (invalid : (archenemy g player && (deck g kScheme player).head?.any (ownedCommandScheme g player)) = false) :
+    (tbaF player g).ext = g.ext ∧ (tbaF player g).down = g.down := by
+  simp only [tbaF, invalid, Bool.false_eq_true, ite_false]
+  split <;> simp
 
 def variantTba : SAct where
   ok := fun pos _ _ => pos.step == .main1
