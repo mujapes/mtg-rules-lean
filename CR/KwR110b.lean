@@ -44,7 +44,9 @@ theorem tab_isKT (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ t
     · obtain ⟨j, _, hw⟩ := List.mem_flatMap.mp hw
       split at hw
       · split at hw
-        · obtain ⟨v, _, hv⟩ := List.mem_filterMap.mp hw
+        · unfold ktChunk at hw
+          obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp hw
+          obtain ⟨_, _, hv⟩ := List.mem_filterMap.mp hv
           obtain ⟨x, _, rfl⟩ := Option.map_eq_some_iff.mp hv
           simp only [isKT, Bool.and_eq_true, beq_iff_eq]; exact ⟨by simp only [kwKey, ktBase, wardN]; omega, decide_eq_true (by simp only [kwKey]; omega)⟩
         · cases hw
