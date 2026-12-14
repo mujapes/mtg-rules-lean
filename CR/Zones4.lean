@@ -69,8 +69,8 @@ theorem exile_again (q : GO → Bool) (g : Game) (hq : ∀ o ∈ g.objs, q o = t
   obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp h
   obtain ⟨o, ho, hqo, he⟩ := firstTo_event q .exile g.fresh g.objs r hr
   refine ⟨o.p.id, ?_, ?_⟩
-  · simp only [moveFirst, hr, he, hq o ho hqo]
-  · simp only [moveFirst, hr]
+  · simp only [moveFirst, hr, finishFirstMove_evs, he, hq o ho hqo]
+  · simp only [moveFirst, hr, finishFirstMove_fresh]
 
 /-- 405.1: casting puts the card on the stack as a new object (next id) controlled by the player
 whose zone it was cast from, with one zone event -/
