@@ -74,9 +74,9 @@ def etbP (o : GO) : Event → Option Nat
   | .zone _ n _ .battlefield => if n == o.p.id then some n else none
   | _ => none
 
-/-- "at the beginning of your upkeep" (603.2b: the upkeep begin event of o's controller; step code 1) -/
-def upkP (o : GO) : Event → Option Nat
-  | .begin 1 ap => if ap == o.p.ctrl then some o.p.id else none
+/-- "at the beginning of your upkeep" (603.2b: the upkeep begin event for o's controller's individual or shared turn) -/
+def upkP (v : GV) (o : GO) : Event → Option Nat
+  | .begin 1 ap => if v.onTurn ap o.p.ctrl then some o.p.id else none
   | _ => none
 
 theorem attackP_iff (o : GO) (e : Event) (x : Nat) : attackP o e = some x ↔ e = .attacks o.p.id ∧ x = o.p.id := by
@@ -109,15 +109,24 @@ theorem etbP_iff (o : GO) (e : Event) (x : Nat) : etbP o e = some x ↔ ∃ old 
     · intro h; cases h
     · rintro ⟨a, b, rfl, rfl⟩; rename_i hh; exact absurd rfl (hh a o.p.id b)
 
-theorem upkP_iff (o : GO) (e : Event) (x : Nat) : upkP o e = some x ↔ e = .begin 1 o.p.ctrl ∧ x = o.p.id := by
+theorem upkP_iff (v : GV) (o : GO) (e : Event) (x : Nat) :
+    upkP v o e = some x ↔ ∃ ap, e = .begin 1 ap ∧ v.onTurn ap o.p.ctrl = true ∧ x = o.p.id := by
   unfold upkP; split
   · rename_i ap
     constructor
-    · intro h; split at h <;> simp_all
-    · rintro ⟨h, rfl⟩; simp at h; subst h; simp
-  · constructor
+    · intro h
+      split at h
+      · rename_i hturn
+        exact ⟨ap, rfl, hturn, (Option.some.inj h).symm⟩
+      · cases h
+    · rintro ⟨seat, he, ht, rfl⟩
+      cases he
+      simp [ht]
+  · rename_i hNoMatch
+    constructor
     · intro h; cases h
-    · rintro ⟨rfl, rfl⟩; rename_i hh; exact absurd rfl (hh o.p.ctrl)
+    · rintro ⟨ap, rfl, _, _⟩
+      exact absurd rfl (hNoMatch ap)
 
 /-! ## "gets +a/+b until end of turn" through the layer-7 store -/
 
@@ -588,7 +597,7 @@ theorem training_eff (k : Nat × Nat) (g : Game) :
 def CKfade : Nat := 40
 def CKtime : Nat := 41
 
-def fadingT : KT := { flag := fFading, pat := fun _ o _ e => upkP o e }
+def fadingT : KT := { flag := fFading, pat := fun v o _ e => upkP v o e }
 
 def ctrsOf (g : Game) (i k : Nat) : Nat := ((g.objs.find? (fun y => y.p.id == i && y.zone == .battlefield)).map (fun y => y.p.ctrs.count k)).getD 0
 
@@ -597,7 +606,8 @@ def fadingE (k : Nat × Nat) : EffI := .look (fun g => ctrsOf g k.1 CKfade) (fun
 
 /-- THEOREM (702.32a): fading triggers exactly at the beginning of its controller's upkeep -/
 theorem fading_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
-    fadingT.pat v o p e = some x ↔ e = .begin 1 o.p.ctrl ∧ x = o.p.id := upkP_iff o e x
+    fadingT.pat v o p e = some x ↔ ∃ ap, e = .begin 1 ap ∧ v.onTurn ap o.p.ctrl = true ∧ x = o.p.id :=
+  upkP_iff v o e x
 
 /-- THEOREM (702.32a): with no fade counter left it is sacrificed, else one is removed -/
 theorem fading_eff (k : Nat × Nat) (g : Game) :
@@ -673,7 +683,7 @@ def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }
 def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with
   | .zone _ n _ .battlefield => if n != o.p.id && (v.objs.any fun y => y.p.id == n && y.p.isCreature) then some n else none
   | _ => none }
-def vanishingT : KT := { flag := fVanishing, pat := fun _ o _ e => if o.p.ctrs.contains CKtime then upkP o e else none }
+def vanishingT : KT := { flag := fVanishing, pat := fun v o _ e => if o.p.ctrs.contains CKtime then upkP v o e else none }
 
 /-- THEOREM (702.40b, 702.69b, 702.60b, 702.43b, 702.58b, 702.63c, 702.112c, 702.24b-style): for a
 row whose condition matched the event, an object gives exactly as many triggers as it has instances

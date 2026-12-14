@@ -139,8 +139,8 @@ theorem fadingEnt_eq (a ph e o) : EntR.fadeH a ph e o = fadingEnt := rfl
 
 /-- the triggered half: at the beginning of its controller's end step (step code 10), if the Case is
 not solved (the [condition] is the card's intervening if: Rules.tif on the key, 603.4) -/
-def caseT : KT := { flag := fCaseSolve, pat := fun _ o _ e => match e with
-  | .begin 10 ap => if ap == o.p.ctrl && !o.p.des.contains .solved then some o.p.id else none
+def caseT : KT := { flag := fCaseSolve, pat := fun v o _ e => match e with
+  | .begin 10 ap => if v.onTurn ap o.p.ctrl && !o.p.des.contains .solved then some o.p.id else none
   | _ => none }
 
 def solvedNow (g : Game) (i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.zone == .battlefield && o.p.des.contains .solved
@@ -151,17 +151,26 @@ def caseE (cond : Game → Bool) (k : Nat × Nat) : EffI := ifE (fun g => cond g
 /-- THEOREM (720.3a, 720.3): "to solve" triggers exactly at the beginning of its controller's end step
 while the Case is not solved -/
 theorem case_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
-    caseT.pat v o p e = some x ↔ e = .begin 10 o.p.ctrl ∧ o.p.des.contains .solved = false ∧ x = o.p.id := by
+    caseT.pat v o p e = some x ↔
+      ∃ ap, e = .begin 10 ap ∧ v.onTurn ap o.p.ctrl = true ∧
+        o.p.des.contains .solved = false ∧ x = o.p.id := by
   simp only [caseT]; split
-  · rename_i ap; constructor
-    · intro h; split at h
-      · rename_i hc; simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc; simp at h; subst h
-        exact ⟨by rw [hc.1], hc.2, rfl⟩
+  · rename_i ap
+    constructor
+    · intro h
+      split at h
+      · rename_i hc
+        simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
+        exact ⟨ap, rfl, hc.1, hc.2, (Option.some.inj h).symm⟩
       · cases h
-    · rintro ⟨hh, hs, rfl⟩; simp at hh; subst hh; simp_all
-  · constructor
+    · rintro ⟨seat, he, ht, hs, rfl⟩
+      cases he
+      rw [ht, hs]; rfl
+  · rename_i hNoMatch
+    constructor
     · intro h; cases h
-    · rintro ⟨rfl, _⟩; rename_i hh; exact absurd rfl (hh o.p.ctrl)
+    · rintro ⟨ap, rfl, _, _, _⟩
+      exact absurd rfl (hNoMatch ap)
 
 /-- THEOREM (720.3a, 603.4): on resolution the Case becomes solved when the condition holds and it is
 not solved yet; otherwise nothing happens -/

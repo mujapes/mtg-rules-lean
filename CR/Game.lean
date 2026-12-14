@@ -111,6 +111,7 @@ structure GV where
   kwb : Nat → Nat := fun _ => 0   -- live keyword bits of object id (kw6)
   pctr : Nat → Nat → Nat := fun _ _ => 0   -- W3b: player counters (Game.pctr: rad, energy, ...)
   cleanups : Nat := 0   -- W3b: Game.cleanups (turn tag)
+  onTurn : Nat → Nat → Bool := (· == ·) -- turn representative and seat being tested
 
 /-- W3 (702.1, 603.2, 113.6k): one row of the triggered-keyword table. An object with a keyword
 instance (flag, parameter) in its live parameterised keyword list (kwP6, layer 6) in zone `zone`
@@ -2310,7 +2311,7 @@ def ktX (k : Nat × Nat) : Nat := if isGT k then (k.2 - ktBase) / 4 / 64 / 64 el
 /-- W3: the view a trigger condition reads -/
 def Game.view (g : Game) : GV :=
   ⟨g.objs, g.pls, g.evs, g.tst, g.apl, g.ext, fun i => ((g.objs.find? (·.p.id == i)).map (kwP6 g)).getD [],
-   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups⟩
+   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups, seatAllowed g⟩
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i
