@@ -3057,7 +3057,7 @@ rule	class	status	theorem	needs	note
 901.3a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.4	behaviour	partial	CovW4_K36.supplementary_command; PregameV.communal_cards_in_command; CovW4_K34.moves_keep_objs; HubR111.nontrad_stays	B3	Setup places selected planar cards in the command zone. Planar turn-up and bottoming preserve their objects, and effect moves respect command-zone fixation. Departure handling and the complete loop invariant remain open.
 901.5	behaviour	proved-guarded	PregameV.pregame_starting_plane	B3	After opening-hand actions, a configured planar deck with a plane turns up its first plane, puts skipped phenomena on the bottom, and leaves the event log and pending triggers unchanged.
-901.6	behaviour	partial	CZDeck.planarController_active; CovW4_K34.pd_chaos; CovW4_K34.enc_fires	B3	The chaos and encounter rows use the active player while live, then the next live seat. Face-up object control and team-primary handoff remain open.
+901.6	behaviour	partial	CZDeck.planarController_active; CZDeck.planarController_next; CovW4_K34.pd_chaos; CovW4_K34.enc_fires	B3	Chaos and encounter abilities use the live active seat or the next live seat after departure. General continuous and activated abilities need the same controller, and team-specific handoffs remain open.
 901.7	behaviour	open		B3	
 901.7a	behaviour	open		B3	
 901.8	behaviour	proved-guarded	CovW4_K34.pw_configured	needs planeswalking ability (Planechase)	The Planechase configuration installs the inherent trigger and the roller’s planeswalk effect together.
@@ -3084,7 +3084,7 @@ rule	class	status	theorem	needs	note
 901.14b	behaviour	open		B3	
 901.15	heading	open			
 901.15a	none	proved-guarded	PregameV.sharedPlanar_configured	B3	The communal setup validates the deck minimum, phenomenon maximum, planar card types, and distinct English-name IDs.
-901.15b	behaviour	open		B3	
+901.15b	behaviour	partial	PregameV.communal_initial_owner; CZDeck.communalPlanarObject_owner; CZDeck.purge_keeps_live_owner; CZDeck.communalPlanechaseStep_ok	B3	Shared-deck setup assigns cards to the starting player. The Planechase runner reassigns communal ownership before purging departed players. Ownership during events inside a turn transition still needs full coverage.
 901.15c	behaviour	proved-guarded	CovW4_K34.planarDeckFor_shared; CovW4_K34.planeswalk_spec; PregameV.initialPlane_turns_up	B3	The configured communal slot supplies the planar deck during setup and subsequent planeswalks. Planeswalk events still name the player who planeswalked.
 902.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

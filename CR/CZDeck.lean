@@ -489,6 +489,13 @@ theorem planarController_active (v : GV) (player : SB.Pl)
     planarController v = v.apl := by
   simp [planarController, hp, hlive]
 
+theorem planarController_next (v : GV) (offset : Nat)
+    (dead : (v.pls[v.apl]?).any (fun player => !player.lost) = false)
+    (chosen : (List.range v.pls.length).find? (fun i =>
+      (v.pls[(v.apl + i + 1) % v.pls.length]?).any (fun player => !player.lost)) = some offset) :
+    planarController v = (v.apl + offset + 1) % v.pls.length := by
+  simp [planarController, dead, chosen]
+
 /-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
 planar controller (the active player, 311.5/901.6) -/
 def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
@@ -900,11 +907,148 @@ theorem cancelDepartedPlaneswalks_ok (before : Game) (n : Nat) (s : FC)
     exact ⟨⟨⟨h.1.1, kept.1, h.1.2.2⟩, kept.2, h.2.2⟩, hp, hs⟩
   · exact ⟨h, hp, hs⟩
 
+/-- 901.15b: communal cards belong to the current planar controller.
+Assign that owner before the ordinary departure purge runs. -/
+def communalPlanarObject (ids : List Nat) (controller : Nat) (o : GO) : GO :=
+  if o.zone == .command && ids.contains o.p.id &&
+    (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) then
+    { o with owner := controller, p := { o.p with ctrl := controller } }
+  else o
+
+def assignCommunalPlanarOwner (g : Game) : Game :=
+  match sharedPlanarSlot g with
+  | none => g
+  | some slot =>
+    let ids := deck g kPlanar slot ++ ups g kPlanar slot
+    { g with objs := g.objs.map (communalPlanarObject ids (planarController g.view)) }
+
+theorem communalPlanarObject_owner (g : Game) (slot : Nat) (o : GO)
+    (shared : sharedPlanarSlot g = some slot) (present : o ∈ g.objs)
+    (zone : o.zone = .command) (selected : o.p.id ∈ deck g kPlanar slot ++ ups g kPlanar slot)
+    (planar : (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) = true) :
+    ∃ next ∈ (assignCommunalPlanarOwner g).objs,
+      next.p.id = o.p.id ∧ next.owner = planarController g.view ∧ next.p.ctrl = planarController g.view := by
+  refine ⟨{ o with owner := planarController g.view, p := { o.p with ctrl := planarController g.view } },
+    ?_, rfl, rfl, rfl⟩
+  simp only [assignCommunalPlanarOwner, shared]
+  exact List.mem_map.mpr ⟨o, present, by simp [communalPlanarObject, zone, selected, planar]⟩
+
+theorem purge_keeps_live_owner (s : WG) (o : GO) (present : o ∈ s.g.objs)
+    (controls : o.p.ctrl = o.owner) (live : GameLeaveAll.lostAt s.g o.owner = false) :
+    o ∈ (GameLeaveAll.purgeAll s).g.objs := by
+  unfold GameLeaveAll.purgeAll
+  generalize List.range s.g.pls.length = seats
+  induction seats generalizing s with
+  | nil => exact present
+  | cons seat seats ih =>
+    simp only [List.foldl_cons]
+    by_cases lost : GameLeaveAll.lostAt s.g seat = true
+    · rw [if_pos lost]
+      have different : o.owner ≠ seat := by
+        intro same
+        rw [same, lost] at live
+        contradiction
+      apply ih
+      · exact (GameLeaveAll.mem_leave seat s.g.objs o).mpr
+          ⟨o, present, different, by simp [GameLeaveAll.back, controls, different]⟩
+      · simpa [GameLeaveAll.lostAt, GameLeaveAll.purge_pls, GameLeaveAll.purge_globalDraw] using live
+    · rw [if_neg lost]
+      exact ih s present live
+
+def communalPlanarFC (s : FC) : FC :=
+  { s with cc.c := setGame (assignCommunalPlanarOwner s.cc.c.ps.s.g) s.cc.c }
+
+theorem communalPlanarFC_ok (s : FC) (h : FCOK s) : FCOK (communalPlanarFC s) := by
+  let g := s.cc.c.ps.s.g
+  have ids : (assignCommunalPlanarOwner g).objs.map (fun o => (o.p.id, o.zone)) =
+      g.objs.map (fun o => (o.p.id, o.zone)) := by
+    unfold assignCommunalPlanarOwner
+    split
+    · rfl
+    · rw [List.map_map]
+      apply List.map_congr_left
+      intro o _
+      unfold Function.comp communalPlanarObject
+      split <;> rfl
+  have zoneToken : (assignCommunalPlanarOwner g).objs.map zt = g.objs.map zt := by
+    unfold assignCommunalPlanarOwner
+    split
+    · rfl
+    · rw [List.map_map]
+      apply List.map_congr_left
+      intro o _
+      unfold Function.comp communalPlanarObject
+      split <;> rfl
+  have fresh : (assignCommunalPlanarOwner g).fresh = g.fresh := by
+    unfold assignCommunalPlanarOwner
+    split <;> rfl
+  have onBoard (id : Nat) : onBfId (assignCommunalPlanarOwner g) id = onBfId g id := by
+    unfold assignCommunalPlanarOwner onBfId
+    split
+    · rfl
+    · rw [List.any_map]
+      apply List.any_congr rfl
+      intro o
+      unfold Function.comp communalPlanarObject
+      split <;> rfl
+  refine ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
+    v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1, ?_⟩
+  exact ⟨fun id mem => (onBoard id).trans (h.2.2.1 id mem),
+    fun link mem => ⟨(onBoard link.1).trans (h.2.2.2 link mem).1, (h.2.2.2 link mem).2⟩⟩
+
+/-- Apply the communal control handoff between the ordinary input flow
+and the owner-departure purge. -/
+def communalPlanechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  if gameOver R.table.n s || (GameLeaveAll.needProt s && !i.isProt) then s
+  else
+    let moved := if GameLeaveAll.waitF s && !(i.freeIn s.cc.c.ps.s.g) then
+      GameLeaveAll.dropFC R ctr cpy dest tgt legal X s
+      else gstep R ctr cpy dest tgt legal X a s i
+    let beforePurge := communalPlanarFC (GameLeaveAll.dnFC X moved)
+    GameLeaveAll.annFC R ctr cpy dest tgt legal X (GameLeaveAll.purgeFC R beforePurge)
+
+theorem communalPlanechaseStep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (communalPlanechaseStep R ctr cpy dest tgt legal X a s i) ∧
+      FCPrio R.table.n (communalPlanechaseStep R ctr cpy dest tgt legal X a s i) ∧
+      Settled (communalPlanechaseStep R ctr cpy dest tgt legal X a s i) := by
+  unfold communalPlanechaseStep
+  split
+  · exact ⟨h, hp, hs⟩
+  · have validMove : FCOK (if GameLeaveAll.waitF s && !(i.freeIn s.cc.c.ps.s.g) then
+        GameLeaveAll.dropFC R ctr cpy dest tgt legal X s else gstep R ctr cpy dest tgt legal X a s i) ∧
+      FCPrio R.table.n (if GameLeaveAll.waitF s && !(i.freeIn s.cc.c.ps.s.g) then
+        GameLeaveAll.dropFC R ctr cpy dest tgt legal X s else gstep R ctr cpy dest tgt legal X a s i) := by
+      split
+      · have dropped := GameLeaveAll.dropFC_all R ctr cpy dest tgt legal X s h hp
+        exact ⟨dropped.1, dropped.2.1⟩
+      · have moved := grun_all R ctr cpy dest tgt legal X a [i] s h hp hs
+        exact ⟨moved.1, moved.2.1⟩
+    have day := GameLeaveAll.dnFC_all _ X _ validMove.1 validMove.2
+    have purge := GameLeaveAll.purgeFC_all R _ (communalPlanarFC_ok _ day.1) day.2
+    exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _ purge.1 purge.2.1 purge.2.2
+
+private def planechaseInputStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  if (sharedPlanarSlot s.cc.c.ps.s.g).isSome then communalPlanechaseStep R ctr cpy dest tgt legal X a s i
+  else GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+
+private theorem planechaseInputStep_ok (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (planechaseInputStep R ctr cpy dest tgt legal X a s i) ∧
+      FCPrio R.table.n (planechaseInputStep R ctr cpy dest tgt legal X a s i) ∧
+      Settled (planechaseInputStep R ctr cpy dest tgt legal X a s i) := by
+  unfold planechaseInputStep
+  split
+  · exact communalPlanechaseStep_ok R ctr cpy dest tgt legal X a s i h hp hs
+  · exact GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
+
 /-- Use one full pass through the available planar cards as the bound for
 consecutive encounters with no trigger. -/
 def planechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
-  let moved := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+  let moved := planechaseInputStep R ctr cpy dest tgt legal X a s i
   let next := planarDeparturePriority R ctr cpy dest tgt legal X (cancelDepartedPlaneswalks s.cc.c.ps.s.g moved)
   let g := next.cc.c.ps.s.g
   phenomenonRounds R ctr cpy dest tgt legal X (idsK g.ext deckTag kPlanar).length next
@@ -935,8 +1079,8 @@ theorem planechaseRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
   induction is generalizing s with
   | nil => exact ⟨h, hp, hs⟩
   | cons i rest ih =>
-    have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
-    let moved := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+    have next := planechaseInputStep_ok R ctr cpy dest tgt legal X a s i h hp hs
+    let moved := planechaseInputStep R ctr cpy dest tgt legal X a s i
     let canceled := cancelDepartedPlaneswalks s.cc.c.ps.s.g moved
     have retained := cancelDepartedPlaneswalks_ok s.cc.c.ps.s.g R.table.n moved next.1 next.2.1 next.2.2
     have departure := planarDeparturePriority_ok R ctr cpy dest tgt legal X canceled retained.1 retained.2.1 retained.2.2

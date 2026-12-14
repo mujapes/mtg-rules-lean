@@ -102,6 +102,14 @@ structure Cfg where
   openingActions : Nat → List OpeningAction := fun _ => [] -- actions in each player’s chosen order
   openingRevealLegal : Nat → Game → GO → Bool := fun _ _ _ => false
 
+/-- 103.1, 103.1b, 103.1c: the starting player -/
+def startOf (c : Cfg) : Nat :=
+  match c.power with
+  | some p => p
+  | none => match c.v with
+    | .archenemy a => a
+    | _ => (c.matchStart.map fun result => c.startChoice result.chooser).getD c.start
+
 /-- 901.15a: communal deck construction checks the supplied game objects
 by their printed English-name IDs and printed planar card types. -/
 def sharedPlanarDeckLegal (g : Game) (players : Nat) (cards : List Nat) : Bool :=
@@ -118,7 +126,9 @@ private def putInCommand (o : GO) : GO :=
 /-- Prepare a valid communal planar deck for the ordinary pregame procedure. -/
 def configureSharedPlanarDeck (c : Cfg) (g : Game) (slot : Nat) : Option (Cfg × Game) :=
   if slot < g.pls.length && sharedPlanarDeckLegal g g.pls.length (c.plan slot) then
-    let objs := g.objs.map fun o => if (c.plan slot).contains o.p.id then putInCommand o else o
+    let controller := startOf c % g.pls.length
+    let objs := g.objs.map fun o =>
+      if (c.plan slot).contains o.p.id then putInCommand { o with owner := controller } else o
     some ({ c with plan := fun player => if player = slot then c.plan slot else [] },
       withSharedPlanarDeck { g with objs := objs } slot)
   else none
@@ -148,16 +158,22 @@ theorem communal_cards_in_command (c c' : Cfg) (g g' : Game) (slot : Nat)
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨putInCommand o, List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl⟩
+    exact ⟨putInCommand { o with owner := startOf c % g.pls.length },
+      List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl⟩
   · cases h
 
-/-- 103.1, 103.1b, 103.1c: the starting player -/
-def startOf (c : Cfg) : Nat :=
-  match c.power with
-  | some p => p
-  | none => match c.v with
-    | .archenemy a => a
-    | _ => (c.matchStart.map fun result => c.startChoice result.chooser).getD c.start
+theorem communal_initial_owner (c c' : Cfg) (g g' : Game) (slot : Nat)
+    (h : configureSharedPlanarDeck c g slot = some (c', g'))
+    (o : GO) (ho : o ∈ g.objs) (selected : o.p.id ∈ c.plan slot) :
+    ∃ x ∈ g'.objs, x.p.id = o.p.id ∧
+      x.owner = startOf c % g.pls.length ∧ x.p.ctrl = x.owner := by
+  unfold configureSharedPlanarDeck at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨putInCommand { o with owner := startOf c % g.pls.length },
+      List.mem_map.mpr ⟨o, ho, by simp [selected]⟩, rfl, rfl, rfl⟩
+  · cases h
 
 /-- 103.4: the starting life total of the variant (two-player Brawl 25, multiplayer Brawl 30,
 Commander 40, Two-Headed Giant team 30 (103.4a/119.1a), the archenemy 40 (103.4e), vanguard 20 plus the
