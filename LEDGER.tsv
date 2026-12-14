@@ -2720,7 +2720,7 @@ rule	class	status	theorem	needs	note
 717.3	behaviour	open		S717-ClassCards	W3 open: as 107.16
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 718.1	behaviour	partial	CZDeck.lit_withAttractionLights	B6	Lit numbers can be recorded per physical card and recovered across zone changes, so matching names may have different lights. The Astrotorium card-back designation still needs coverage.
-718.2	behaviour	open		B6	
+718.2	behaviour	proved-guarded	CovW4_K36.attraction_command; PregameV.setupD_attraction_deck; PregameV.setupD_attraction_face_down	B6	Pregame moves selected Attractions out of the ordinary deck into command, records them face down, and stores their configured shuffled order.
 718.2a	none	open			
 718.2b	none	open			
 718.3	behaviour	proved-guarded	CZDeck.openAttraction_moves_top	B6	Opening an Attraction moves the player’s top card from the command zone through the battlefield-entry path.

@@ -977,11 +977,13 @@ def attractionOpened : Event → Option (Nat × Nat)
     if tag = attractionOpenedTag ∧ 0 ≤ player ∧ 0 ≤ id then some (player.toNat, id.toNat) else none
   | _ => none
 
+def attractionCard (o : GO) : Bool :=
+  o.p.ctype.testBit SB.CT.artifact && o.p.subs.contains Sub.attraction && !o.token && !o.copy
+
 def attractionTop (g : Game) (player : Nat) : Option Nat :=
   if liveP g player then
     (deck g kAttr player).head?.filter (fun id => (objById g id).any (fun o =>
-      o.zone == .command && o.owner == player && o.p.ctype.testBit SB.CT.artifact &&
-      o.p.subs.contains Sub.attraction && !o.token))
+      o.zone == .command && o.owner == player && attractionCard o))
   else none
 
 def attractionDeckExit (g : Game) (old start : Nat) : Option Event :=

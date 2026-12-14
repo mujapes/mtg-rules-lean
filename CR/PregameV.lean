@@ -260,8 +260,13 @@ def supplementaryInCommand (c : Cfg) (o : GO) : Bool :=
     (c.plan o.owner).contains o.p.id) ||
   (o.p.ctype.testBit SB.CT.scheme && (c.schemes o.owner).contains o.p.id)
 
+/-- 718.2: selected Attraction cards join the owner's separate command-zone deck. -/
+def attractionInCommand (c : Cfg) (o : GO) : Bool :=
+  attractionCard o && (c.attrs o.owner).contains o.p.id
+
 def startsInCommand (c : Cfg) (o : GO) : Bool :=
-  conspiracyFromSideboard c o || c.vang.contains o.p.id || supplementaryInCommand c o
+  conspiracyFromSideboard c o || c.vang.contains o.p.id || supplementaryInCommand c o ||
+    attractionInCommand c o
 
 private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
 
@@ -545,14 +550,70 @@ theorem supplementaryOrder_perm (c : Cfg) (n kind owner : Nat) (cards : List Nat
   | cons edit remaining ih =>
     exact (ih (editSupplementary n owner cards edit)).trans (editSupplementary_perm n owner cards edit)
 
+private def recordDeckSeat (c : Cfg) (n : Nat) (g : Game) (player : Nat) : Game :=
+  let planar := supplementaryOrder c n kPlanar player (c.plan player)
+  let schemes := supplementaryOrder c n kScheme player (c.schemes player)
+  let attractions := supplementaryOrder c n kAttr player (c.attrs player)
+  { g with
+    ext := setL deckTag kAttr player attractions
+      (setL deckTag kScheme player schemes (setL deckTag kPlanar player planar g.ext))
+    down := g.down ++ (planar ++ schemes ++ attractions).map fdRow }
+
 /-- 103.3a: record the final supplementary deck orders face down. -/
 def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
-  (List.range n).foldl (fun g pl =>
-    let planar := supplementaryOrder c n kPlanar pl (c.plan pl)
-    let schemes := supplementaryOrder c n kScheme pl (c.schemes pl)
-    let attractions := supplementaryOrder c n kAttr pl (c.attrs pl)
-    { g with ext := setL deckTag kAttr pl attractions (setL deckTag kScheme pl schemes (setL deckTag kPlanar pl planar g.ext)),
-             down := g.down ++ (planar ++ schemes ++ attractions).map fdRow }) g
+  (List.range n).foldl (recordDeckSeat c n) g
+
+private theorem recordDeckSeat_attraction (c : Cfg) (n : Nat) (g : Game) (seat player : Nat) :
+    deck (recordDeckSeat c n g seat) kAttr player =
+      if seat = player then supplementaryOrder c n kAttr player (c.attrs player) else deck g kAttr player := by
+  by_cases same : seat = player
+  · subst seat
+    simp [recordDeckSeat, deck, getL_setL]
+  · simp [recordDeckSeat, deck, same, getL_setL_key, kAttr, kScheme, kPlanar]
+
+theorem setupD_attraction_deck (c : Cfg) (n : Nat) (g : Game) (player : Nat)
+    (seated : player < n) :
+    deck (setupD c n g) kAttr player = supplementaryOrder c n kAttr player (c.attrs player) := by
+  have recorded : ∀ (seats : List Nat) (base : Game),
+      deck (seats.foldl (recordDeckSeat c n) base) kAttr player =
+        if player ∈ seats then supplementaryOrder c n kAttr player (c.attrs player) else deck base kAttr player := by
+    intro seats
+    induction seats with
+    | nil => intro base; simp
+    | cons seat rest ih =>
+      intro base
+      rw [List.foldl_cons, ih, recordDeckSeat_attraction]
+      by_cases same : seat = player
+      · subst seat
+        simp
+      · simp [same, Ne.symm same]
+  simpa [setupD, seated] using recorded (List.range n) g
+
+private theorem recordDeckSeats_keep_down (c : Cfg) (n : Nat) (row : Nat × (Int × Int) × Nat)
+    (seats : List Nat) (g : Game) (present : row ∈ g.down) :
+    row ∈ (seats.foldl (recordDeckSeat c n) g).down := by
+  induction seats generalizing g with
+  | nil => exact present
+  | cons head tail ih =>
+    exact ih _ (List.mem_append_left _ present)
+
+theorem setupD_attraction_face_down (c : Cfg) (n : Nat) (g : Game) (player id : Nat)
+    (seated : player < n) (selected : id ∈ c.attrs player) :
+    fdRow id ∈ (setupD c n g).down := by
+  have inOrder := (supplementaryOrder_perm c n kAttr player (c.attrs player)).mem_iff.mpr selected
+  have recorded : ∀ (seats : List Nat) (base : Game), player ∈ seats →
+      fdRow id ∈ (seats.foldl (recordDeckSeat c n) base).down := by
+    intro seats
+    induction seats with
+    | nil => simp
+    | cons head tail ih =>
+      intro base member
+      rw [List.foldl_cons]
+      rcases List.mem_cons.mp member with rfl | later
+      · apply recordDeckSeats_keep_down
+        exact List.mem_append_right _ (List.mem_map_of_mem (by simp [inOrder]))
+      · exact ih _ later
+  exact recorded (List.range n) g (List.mem_range.mpr seated)
 
 /-- The life field stores each seat's contribution to a shared total.
 A Two-Headed Giant team's two seats contribute 15 life each at setup. -/
