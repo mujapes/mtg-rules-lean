@@ -400,19 +400,27 @@ theorem tbaG_ok (R : Rules) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.
    v6_of_back c.ps.s _ (keeps_of_map _ _ (tbaG_idz R p _).symm) (fun x hx _ => hx) h6⟩
 
 /-- 504.1 / 805.4b: draw once for each live active teammate in shared turns.
-Use seat order for the team's draws. Ordinary turns draw once for the active player. -/
+Ordinary turns draw once for the active player. -/
 def drawStepSeats (ap : Nat) (g : Game) : List Nat :=
   if shared g then (mates g ap).filter (fun seat => (g.pls[seat]?).any (fun pl => !pl.lost))
   else [ap]
 
+/-- The active team supplies its order. The selection of seats does not
+depend on that choice. -/
+def drawStepOrder (X : RCtx) (ap : Nat) (g : Game) : List Nat :=
+  (drawStepSeats ap g).mergeSort (fun a b => decide (X.drawRank g ap a ≤ X.drawRank g ap b))
+
+theorem drawStepOrder_perm (X : RCtx) (ap : Nat) (g : Game) :
+    (drawStepOrder X ap g).Perm (drawStepSeats ap g) := List.mergeSort_perm _ _
+
 def drawStepC (X : RCtx) (ap : Nat) (g : Game) : Game :=
-  (drawStepSeats ap g).foldl (fun state seat => drawC X seat state) g
+  (drawStepOrder X ap g).foldl (fun state seat => drawC X seat state) g
 
 theorem drawStepC_preserves (X : RCtx) (ap : Nat) (g : Game) (P : Game → Prop)
     (h : P g) (step : ∀ state seat, P state → P (drawC X seat state)) :
     P (drawStepC X ap g) := by
   unfold drawStepC
-  induction drawStepSeats ap g generalizing g with
+  induction drawStepOrder X ap g generalizing g with
   | nil => exact h
   | cons seat seats ih => exact ih _ (step _ _ h)
 

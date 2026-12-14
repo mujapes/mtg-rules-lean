@@ -2949,14 +2949,14 @@ rule	class	status	theorem	needs	note
 805.3b	behaviour	open		B2	
 805.4	behaviour	partial	ExtraTurnLoop.next_normal_opposing	Shared team turns	Normal Two-Headed Giant turns advance to the next live team.
 805.4a	behaviour	open		B2	
-805.4b	behaviour	partial	TurnBasedLoop.shared_draw_seats	Shared team turns	Each live Two-Headed Giant teammate draws once through the usual replacement path. The turn model uses seat order.
+805.4b	behaviour	partial	TurnBasedLoop.shared_draw_seats	Shared team turns	Each live Two-Headed Giant teammate draws once through the usual replacement path. The supplied active-team order defaults to seat order.
 805.4c	behaviour	partial	LandPlayLoop.counts_seat	Shared team turns	Two-Headed Giant land plays from hand have a separate allowance per active teammate.
 805.4d	behaviour	open		B2	
 805.5	behaviour	open		B2	
 805.5a	behaviour	partial	Gm.seatAllowed_teammate	Shared team turns	A live Two-Headed Giant teammate can cast, activate or take a special action while their team has priority.
 805.5b	behaviour	partial	Gm.gpass_opposing	Shared team turns	Two-Headed Giant counts one pass per live team. The final team pass drives resolution or step completion.
 805.6	behaviour	open		B2	
-805.6a	behaviour	open		B2	
+805.6a	behaviour	partial	GameValidAll.drawStepOrder_perm	Shared team turns	The draw step accepts the active team’s chosen order. General draws by multiple teams remain open.
 805.7	behaviour	open		B2	
 805.8	behaviour	open		B2	
 805.9	behaviour	open		B2	

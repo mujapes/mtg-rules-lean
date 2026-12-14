@@ -469,6 +469,7 @@ structure RCtx where
   pick : Nat → List (Rep Prim) → Prim → Nat := fun _ _ _ => 0   -- 616.1: the choosing player (first argument) picks the replacement
   reps : Game → SB.Perm → List (Rep Prim) := fun _ _ => []   -- R26 (GAPS 327, 609.7b/614.2): the replacement/prevention effects applying to damage from this source, read as the damage is dealt (source = its last known information)
   drawR : Game → Nat → Option EffI := fun _ _ => none   -- 614.11: "instead of drawing, ..."
+  drawRank : Game → Nat → Nat → Nat := fun _ _ seat => seat   -- 805.6a: the active team's seat order for draws
   -- R34 (GAPS 341): reason for new fields: the day/night designation lives in the full loop (FC.dn) and the
   -- daybound/nightbound abilities are card data; the untap step's entry (GameValidAllP1.entW0) reads both here
   dnNow : Option CR.DayNightPrev.DN := none   -- 726/502.2: day, night or neither as this step begins (set by the loop, GameValidAllP4.skipX)

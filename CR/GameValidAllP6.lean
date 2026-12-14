@@ -303,7 +303,7 @@ replacement applies — the replacement's effect happens instead of the draw -/
 theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : EffI)
     (hp : p.step = .draw) (hs : shared s.g = false) (he : X.drawR s.g p.active = some e) :
     entW0 R X p s = window (wsys R.abil) R.table.n p.active { s with g := e.run s.g } := by
-  simp [entW0, hp, drawStepC, drawStepSeats, hs, drawC, he]
+  simp [entW0, hp, drawStepC, drawStepOrder, drawStepSeats, hs, drawC, he]
 
 
 /-- THEOREM (305.2): once the player has used every land drop they have this turn, another
