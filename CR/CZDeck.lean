@@ -723,6 +723,112 @@ theorem planeswalkingEffect_run (player : Nat) (g : Game) :
   simp only [planeswalkingEffect, EffI.run, genRun]
   rw [← planeswalk_objs]
 
+private theorem same_planar_id :
+    ∀ (objects : List GO), List.Pairwise (fun (a b : GO) => a.p.id ≠ b.p.id) objects →
+      ∀ a ∈ objects, ∀ b ∈ objects, a.p.id = b.p.id → a = b
+  | [], _, _, ha, _, _, _ => by simp at ha
+  | x :: rest, unique, a, ha, b, hb, same => by
+    obtain ⟨head, tail⟩ := List.pairwise_cons.mp unique
+    rcases List.mem_cons.mp ha with ha | ha
+    · subst a
+      rcases List.mem_cons.mp hb with hb | hb
+      · exact hb.symm
+      · exact (head b hb same).elim
+    · rcases List.mem_cons.mp hb with hb | hb
+      · subst b
+        exact (head a ha same.symm).elim
+      · exact same_planar_id rest tail a ha b hb same
+
+private theorem firstTo_command_zt (q : GO → Bool) (fresh : Nat) :
+    ∀ (objects : List GO),
+      (∀ o ∈ objects, q o = true → o.zone = .command) →
+      ∀ r, firstTo q .command fresh objects = some r → r.1.map zt = objects.map zt
+  | [], _, _, found => by simp [firstTo] at found
+  | o :: rest, command, r, found => by
+    by_cases selected : q o = true
+    · simp only [firstTo, selected, ite_true, Option.some.injEq] at found
+      subst r
+      simp [zt, command o (by simp) selected]
+    · simp only [firstTo, selected, ite_false] at found
+      obtain ⟨next, picked, rfl⟩ := Option.map_eq_some_iff.mp found
+      have zones := firstTo_command_zt q fresh rest (fun x mem hit => command x (by simp [mem]) hit)
+        next picked
+      simp [zones]
+
+private theorem planar_move_zt (g : Game) (old : Nat) (o : GO) (found : objById g old = some o)
+    (command : o.zone = .command) (unique : Valid₂ g) :
+    ((EffI.move old .command).run g).objs.map zt = g.objs.map zt := by
+  let query := fun x : GO => x.zone != .stack && (canMoveCard .command x && x.p.id == old)
+  have selectsCommand : ∀ x ∈ g.objs, query x = true → x.zone = .command := by
+    intro x mem hit
+    have id : x.p.id = old := by
+      simp only [query, Bool.and_eq_true, beq_iff_eq] at hit
+      exact hit.2.2
+    have foundId : o.p.id = old := by simpa [objById] using List.find?_some found
+    have same := same_planar_id g.objs (List.pairwise_map.mp unique) x mem o
+      (List.mem_of_find?_eq_some found) (id.trans foundId.symm)
+    simpa [same] using command
+  simp only [EffI.run, reduceCtorEq, or_self, ite_false, StickerClock.renewMoved]
+  rw [entZ_other _ _ _ (by decide)]
+  change (moveFirst query .command g).objs.map zt = g.objs.map zt
+  unfold moveFirst
+  split
+  · rfl
+  · exact firstTo_command_zt query g.fresh g.objs selectsCommand _ ‹_›
+
+private def keepsPlanarZones (e : EffI) : Prop :=
+  ∀ g, Valid12 g → (e.run g).objs.map zt = g.objs.map zt
+
+private theorem renewPlanarAt_zt (owner position : Nat) : keepsPlanarZones (renewPlanarAt owner position) := by
+  intro g valid
+  cases entry : (ups g kPlanar owner)[position]? with
+  | none => simp [renewPlanarAt, EffI.run, entry, runPrims]
+  | some old =>
+    have key : (ups g kPlanar owner).getD position 0 = old := by simp [List.getD, entry]
+    by_cases ready : (objById g old).any (fun o => o.zone == .command &&
+        (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon)) = true
+    · cases found : objById g old with
+      | none => simp [found] at ready
+      | some o =>
+        have checks : (o.zone == .command &&
+            (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon)) = true := by
+          simpa only [found, Option.any_some] using ready
+        have command : o.zone = .command := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at checks
+          exact checks.1
+        have zones := planar_move_zt g old o found command valid.2
+        rw [renewPlanarAt_run g owner position old entry ready]
+        unfold replacePlanarUp
+        split <;> exact zones
+    · simp [renewPlanarAt, EffI.run, key, entry, ready, runPrims]
+
+private theorem planarSeq_zt (a b : EffI) (ha : keepsPlanarZones a) (hb : keepsPlanarZones b) :
+    keepsPlanarZones (.seq a b) := fun g valid =>
+  (hb (a.run g) (a.valid g valid)).trans (ha g valid)
+
+private theorem planarFold_zt (f : Nat → EffI) (hf : ∀ i, keepsPlanarZones (f i))
+    (ids : List Nat) : keepsPlanarZones (ids.foldr (fun i rest => .seq (f i) rest) (.prims 0 [])) := by
+  induction ids with
+  | nil => intro g _; rfl
+  | cons i rest ih => exact planarSeq_zt _ _ (hf i) ih
+
+private theorem renewPlanarSeat_zt (owner : Nat) : keepsPlanarZones (renewPlanarSeat owner) :=
+  fun g _ => planarFold_zt (renewPlanarAt owner) (renewPlanarAt_zt owner) _ g ‹_›
+
+private theorem renewPlanarObjects_zt : keepsPlanarZones renewPlanarObjects :=
+  fun g _ => planarFold_zt renewPlanarSeat renewPlanarSeat_zt _ g ‹_›
+
+theorem planeswalkingEffect_zt (player : Nat) : keepsPlanarZones (planeswalkingEffect player) := by
+  intro g valid
+  rw [planeswalkingEffect_run, ← renewPlanarObjects_zt g valid, planeswalk_objs, List.map_map]
+  apply List.map_congr_left
+  intro o _
+  let next := renewPlanarObjects.run g
+  have keeps := turnUpH_kept kPlanar (planarDeckSlot next player) (planarBottomed player next) o
+  change zt (planeswalkH player next o) = zt o
+  unfold zt planeswalkH
+  rw [keeps.2.1, keeps.2.2.1]
+
 /-- 901.6: during a turn the active player is the planar controller while
 they are live. If they leave, use the next live seat in turn order. -/
 def planarController (v : GV) : Nat :=
@@ -983,7 +1089,7 @@ def phenomenonWalkReady (R : Rules) (s : FC) : Bool :=
 
 private def phenomenonWalkBoard (s : FC) : CC :=
   let g := s.cc.c.ps.s.g
-  { s.cc with c := setGame (planeswalk (planarController g.view) g) s.cc.c }
+  { s.cc with c := setGame ((planeswalkingEffect (planarController g.view)).run g) s.cc.c }
 
 private def settlePlanarBoard (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) (board : CC) : FC :=
@@ -998,22 +1104,28 @@ private theorem kept_maps (g next : Game) (f : GO → GO)
   · simp [Function.comp, (kept o).1, (kept o).2.1]
   · simp [Function.comp, zt, (kept o).2.1, (kept o).2.2.1]
 
+private theorem settlePlanarBoard_ok_from (R ctr cpy dest tgt legal X) (s : FC) (board : CC)
+    (before : Inv board.c ∧ Valid₆ board.c.ps.s) (hp : FCPrio R.table.n s)
+    (boardPrio : PrioOK (rulesC s R).table.n board.c) :
+    FCOK (settlePlanarBoard R ctr cpy dest tgt legal X s board) ∧
+      FCPrio R.table.n (settlePlanarBoard R ctr cpy dest tgt legal X s board) ∧
+      Settled (settlePlanarBoard R ctr cpy dest tgt legal X s board) := by
+  have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+    s.cc board before.1 before.2
+  exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _
+    ⟨round.1, round.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩
+    ⟨fcRound_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active _ _ boardPrio, hp.2⟩
+    (fun _ => game_window_ready (rulesC s R).abil R.table.n s.pos.active _)
 private theorem settlePlanarBoard_ok (R ctr cpy dest tgt legal X) (s : FC) (g : Game)
     (ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)))
     (zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt)
     (fresh : s.cc.c.ps.s.g.fresh ≤ g.fresh) (h : FCOK s) (hp : FCPrio R.table.n s) :
     let next := settlePlanarBoard R ctr cpy dest tgt legal X s { s.cc with c := setGame g s.cc.c }
-    FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
-  let board : CC := { s.cc with c := setGame g s.cc.c }
-  have before : Inv board.c ∧ Valid₆ board.c.ps.s :=
+    FCOK next ∧ FCPrio R.table.n next ∧ Settled next :=
+  settlePlanarBoard_ok_from _ _ _ _ _ _ _ s _
     ⟨setGame_inv_of_fresh_le _ s.cc.c h.1 ids fresh zoneToken,
-      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
-  have round := fcRound_ok (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
-    s.cc board before.1 before.2
-  exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _
-    ⟨round.1, round.2, cmove_combat _ ctr cpy dest _ legal X _ _⟩
-    ⟨fcRound_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active _ _ hp.1, hp.2⟩
-    (fun _ => game_window_ready (rulesC s R).abil R.table.n s.pos.active _)
+      v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩ hp hp.1
+
 
 def phenomenonWalk (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
@@ -1025,14 +1137,18 @@ theorem phenomenonWalk_ok (R ctr cpy dest tgt legal X) (s : FC)
       FCPrio R.table.n (phenomenonWalk R ctr cpy dest tgt legal X s) ∧
       Settled (phenomenonWalk R ctr cpy dest tgt legal X s) := by
   let g := s.cc.c.ps.s.g
-  let player := planarController g.view
-  have frame := planeswalk_book player g
-  have keep := kept_maps g _ _ (planeswalk_objs player g) (turnUpH_kept _ _ _)
-  exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ keep.1 keep.2 frame.2.1 h hp
+  let effect := planeswalkingEffect (planarController g.view)
+  have zoneToken := planeswalkingEffect_zt (planarController g.view) g h.1.1
+  have before : Inv (phenomenonWalkBoard s).c ∧ Valid₆ (phenomenonWalkBoard s).c.ps.s :=
+    ⟨⟨effect.valid g h.1.1,
+      tap_inv s.cc.c.ps.s _ _ zoneToken (CR.GameValidStack.EffI.keeps effect g h.1.1) (fun _ mem => Or.inl mem) h.1.2.1,
+      tokens_zt _ _ zoneToken h.1.2.2⟩,
+      v6_of_back s.cc.c.ps.s _ (CR.GameValidStack.EffI.back effect g) (fun _ entry _ => entry) h.2.1⟩
+  exact settlePlanarBoard_ok_from R ctr cpy dest tgt legal X s _ before hp hp.1
 
 theorem phenomenonWalk_board_events (s : FC) :
     (phenomenonWalkBoard s).c.ps.s.g =
-      planeswalk (planarController s.cc.c.ps.s.g.view) s.cc.c.ps.s.g := rfl
+      (planeswalkingEffect (planarController s.cc.c.ps.s.g.view)).run s.cc.c.ps.s.g := rfl
 
 def phenomenonRounds (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) : Nat → FC → FC
