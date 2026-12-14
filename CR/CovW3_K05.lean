@@ -60,8 +60,14 @@ theorem window_stacks (abil : GO → List GPat) (n active : Nat) (s : WG) (w : W
     show w ∈ chosen _ ((sbaFix (wsys abil).toSBASys s).pend.filter _)
     unfold chosen
     exact (List.mergeSort_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨hp, by rw [hwl]; exact hl⟩)
-  obtain ⟨e, ht⟩ := putAll_top n active _ (sbaFix (wsys abil).toSBASys s).stack w hm
-  exact ⟨_, ht, by show putAll n active _ _ = _; exact e, rfl⟩
+  let key := (wsys abil).orderKey (sbaFix (wsys abil).toSBASys s) n active
+  let ordered := orderWaiting key ((wsys abil).pend (sbaFix (wsys abil).toSBASys s))
+  have hw' : w ∈ ordered := (List.mergeSort_perm _ _).mem_iff.mpr hm
+  refine ⟨(ordered.map Waiting.ab).reverse, List.mem_reverse.mpr (List.mem_map.mpr ⟨w, hw', rfl⟩),
+    ?_, rfl⟩
+  let st := (sbaFix (wsys abil).toSBASys s).stack
+  change ordered.foldl (fun st w => w.ab :: st) st = (ordered.map Waiting.ab).reverse ++ st
+  exact foldl_push ordered st
 
 /-- the check move's stack is its window's -/
 theorem check_stack (R : Rules) (ctr cpy dest tgt legal X) (n ap : Nat) (c : CC) :

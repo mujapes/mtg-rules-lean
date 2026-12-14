@@ -60,7 +60,7 @@ theorem sbaFuel_settled (W : SBASys σ) (k : Nat) (s : σ) (hk : W.μ s ≤ k) :
 /-- the real 117.5 window with a fuel cutoff on its SBA rounds -/
 def windowF {τ : Type} (W : WinSys σ τ) (k n active : Nat) (s : σ) : σ :=
   let s1 := sbaFuel W.toSBASys k s
-  W.withStack s1 (putAll n active (W.pend s1) (W.stackOf s1))
+  W.withStack s1 (putWaiting (W.orderKey s1 n active) (W.pend s1) (W.stackOf s1))
 
 /-- THEOREM (real game): for the real window — layered P/T recomputation (613) then SBAs
 (704.3) each round, triggers collected — any fuel ≥ μ g gives exactly `window` -/

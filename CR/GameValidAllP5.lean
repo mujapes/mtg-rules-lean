@@ -265,15 +265,18 @@ theorem cleanup_holds (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   unfold discStep; split <;> rfl
 
 
-/-- THEOREM (603.3b): a player's ordering input sets the rank of each of their own abilities -/
+/-- 603.3b, 805.7: ordering input sets the rank of an eligible source's ability. -/
 theorem order_sets (g : Game) (pl : Nat) (rk) (k : Nat × Nat) (r : Nat) (h : rk.lookup k = some r)
-    (hc : g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) = true) : (setOrd g pl rk).tord k = r := by
+    (hc : g.objs.any (fun o => o.p.id == k.1 && seatAllowed g pl o.p.ctrl) = true) :
+    (setOrd g pl rk).tord k = r := by
   simp only [setOrd, h, hc, ite_true]
 
-/-- 603.3b: a player cannot order another player's abilities -/
+/-- 603.3b, 805.7: ordering input cannot alter the rank of an ineligible source's ability. -/
 theorem order_not_others (g : Game) (pl : Nat) (rk) (k : Nat × Nat)
-    (hc : g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) = false) : (setOrd g pl rk).tord k = g.tord k := by
+    (hc : g.objs.any (fun o => o.p.id == k.1 && seatAllowed g pl o.p.ctrl) = false) :
+    (setOrd g pl rk).tord k = g.tord k := by
   simp only [setOrd]; split <;> simp only [hc, Bool.false_eq_true, ite_false]
+
 /-- 704.5d/e: on a settled board no token is outside the battlefield and no copy of a card
 or spell is outside the stack/battlefield (they have ceased to exist) -/
 theorem settled_no_ceased (g : Game) (h : Gm.applies g = false) : ∀ o ∈ g.objs, ceases o = false := by

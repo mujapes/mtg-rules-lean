@@ -372,10 +372,10 @@ theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
   unfold window
   refine ⟨?_, hf'.2.1⟩
   intro x hx hs
-  simp only [wsys, putAll] at hx
+  simp only [wsys, putWaiting] at hx
   rcases foldl_push_mem _ _ x hx with hx | ⟨w, hw, rfl⟩
   · exact hf'.1 x hx hs
-  · have := hf.2.2 w (List.mem_filter.mp ((chosen_perm _ _).mem_iff.mp ((apnap_perm _ _ _).mem_iff.mp hw))).1; rw [this] at hs; cases hs
+  · have := hf.2.2 w (List.mem_filter.mp ((chosen_perm _ _).mem_iff.mp ((List.mergeSort_perm _ _).mem_iff.mp hw))).1; rw [this] at hs; cases hs
 
 /-! ## resolving the top of the stack -/
 

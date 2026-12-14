@@ -48,7 +48,7 @@ theorem resolve_keeps_rest (abil) (eff : (Nat × Nat) → WG → WG) (n active :
       · rfl
   rw [show ∀ t st, ((wsys abil).withStack t st).stack = st from fun _ _ => rfl]
   rw [show (wsys abil).stackOf = (·.stack) from rfl]
-  obtain ⟨top, h⟩ := putAll_keeps n active ((wsys abil).pend (sbaFix (wsys abil).toSBASys (eff x { s with stack := rest })))
+  obtain ⟨top, h⟩ := putWaiting_keeps ((wsys abil).orderKey _ n active) ((wsys abil).pend (sbaFix (wsys abil).toSBASys (eff x { s with stack := rest })))
     (sbaFix (wsys abil).toSBASys (eff x { s with stack := rest })).stack
   refine ⟨top, ?_⟩
   rw [h, hfix, hstack]

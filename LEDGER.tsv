@@ -2957,7 +2957,7 @@ rule	class	status	theorem	needs	note
 805.5b	behaviour	partial	Gm.gpass_opposing	Shared team turns	Two-Headed Giant counts one pass per live team. The final team pass drives resolution or step completion.
 805.6	behaviour	open		B2	
 805.6a	behaviour	partial	GameValidAll.drawStepOrder_perm	Shared team turns	The draw step accepts the active team’s chosen order. General draws by multiple teams remain open.
-805.7	behaviour	open		B2	
+805.7	behaviour	partial	GameWin.triggerOrderKey_same_team	Shared team turns	The priority window groups Two-Headed Giant triggers by team and lets the team order both seats’ triggers. Target-announcement order and the general shared-turn option remain open.
 805.8	behaviour	open		B2	
 805.9	behaviour	open		B2	
 805.10	behaviour	open		B2	

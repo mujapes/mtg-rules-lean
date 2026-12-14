@@ -149,10 +149,10 @@ theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw :
     unfold wstepL; split
     · exact wstep_keeps abil _ w hs
     · exact hs
-  show w.ab ∈ putAll n a ((wsys abil).pend (sbaFix (wsys abil).toSBASys s)) _
-  unfold putAll
+  show w.ab ∈ putWaiting ((wsys abil).orderKey (sbaFix (wsys abil).toSBASys s) n a) ((wsys abil).pend (sbaFix (wsys abil).toSBASys s)) _
+  unfold putWaiting
   apply foldl_push_mem
-  refine .inr ⟨w, (apnap_perm n a _).mem_iff.mpr ((chosen_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨h1, ?_⟩)), rfl⟩
+  refine .inr ⟨w, (List.mergeSort_perm _ _).mem_iff.mpr ((chosen_perm _ _).mem_iff.mpr (List.mem_filter.mpr ⟨h1, ?_⟩)), rfl⟩
   rw [sbaFix_wlegal]; exact hl _
 
 /-- what the check move does to the stack: the window on the game -/
@@ -170,7 +170,7 @@ theorem window_keeps (abil) (n a : Nat) (s : WG) (y : Nat × Nat) (hy : y ∈ s.
     unfold wstepL; split
     · unfold wstep; split <;> exact hs
     · exact hs
-  show y ∈ putAll n a _ _
+  show y ∈ putWaiting ((wsys abil).orderKey (sbaFix (wsys abil).toSBASys s) n a) _ _
   exact foldl_push_keep _ _ y h1
 
 /-- the window keeps the trigger log and the announcement count through its SBA rounds -/

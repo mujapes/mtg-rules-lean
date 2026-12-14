@@ -228,6 +228,18 @@ theorem chosen_default (g : Game) (ws : List (Waiting (Nat × Nat))) (h : ∀ k,
   | nil => exact List.Pairwise.nil
   | cons w t ih => exact List.Pairwise.cons (fun _ _ => by simp [h]) ih
 
+/-- 805.7: each team uses the rank of its first seat in APNAP order. -/
+def triggerOrderKey (g : Game) (n active seat : Nat) : Nat :=
+  if shared g then
+    ((List.range n).filter (fun mate => teamOf g mate == teamOf g seat)).foldl
+      (fun best mate => min best (rank n active mate)) n
+  else rank n active seat
+
+theorem triggerOrderKey_same_team (g : Game) (n active a b : Nat)
+    (hs : shared g = true) (ht : teamOf g a = teamOf g b) :
+    triggerOrderKey g n active a = triggerOrderKey g n active b := by
+  simp [triggerOrderKey, hs, ht]
+
 def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   sba := wstepL abil
   applies := fun s => applies (lay s.tyOf s.ty s.pt s.g)
@@ -236,6 +248,7 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
     show μ (wstepL abil s).g < μ s.g
     unfold wstepL; rw [if_pos h]; unfold wstep; simp only; rw [if_pos h, ← μ_setTY s.tyOf s.ty s.g, ← μ_setPT s.pt (setTY s.tyOf s.ty s.g)]; exact dec _ h
   idle := fun s h => by unfold wstepL; rw [if_neg (by simp [h])]
+  orderKey := fun s => triggerOrderKey s.g
   pend := fun s => chosen s.g (s.pend.filter fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab)   -- 603.3c (R34): a modal trigger with no legal mode is removed
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)

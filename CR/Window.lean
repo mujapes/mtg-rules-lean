@@ -58,32 +58,38 @@ def rank (n active p : Nat) : Nat := (p + n - active) % n
 
 /-- Group by APNAP rank, active player first. Within one player's group the order
 is that player's choice (603.3b): the input order (stable sort, own_order_kept). -/
+def orderWaiting {τ : Type} (key : Nat → Nat) (ws : List (Waiting τ)) : List (Waiting τ) :=
+  ws.mergeSort fun a b => key a.ctrl ≤ key b.ctrl
+
 def apnap {τ : Type} (n active : Nat) (ws : List (Waiting τ)) : List (Waiting τ) :=
-  ws.mergeSort fun a b => rank n active a.ctrl ≤ rank n active b.ctrl
+  orderWaiting (rank n active) ws
 
 /-- 603.3b: put them on the stack one at a time in APNAP order, so the active
 player's abilities go on first and end up lowest (resolve last). -/
+def putWaiting {τ : Type} (key : Nat → Nat) (ws : List (Waiting τ)) (stack : List τ) : List τ :=
+  (orderWaiting key ws).foldl (fun st w => w.ab :: st) stack
+
 def putAll {τ : Type} (n active : Nat) (ws : List (Waiting τ)) (stack : List τ) : List τ :=
   (apnap n active ws).foldl (fun st w => w.ab :: st) stack
 
 /-- Nothing is lost or invented: APNAP ordering is a permutation of the waiting abilities. -/
 theorem apnap_perm {τ : Type} (n active : Nat) (ws : List (Waiting τ)) :
     (apnap n active ws).Perm ws := by
-  unfold apnap; exact List.mergeSort_perm _ _
+  unfold apnap orderWaiting; exact List.mergeSort_perm _ _
 
 /-- 101.4: the result is in APNAP order (ranks never decrease). -/
 theorem apnap_sorted {τ : Type} (n active : Nat) (ws : List (Waiting τ)) :
     (apnap n active ws).Pairwise fun a b => rank n active a.ctrl ≤ rank n active b.ctrl := by
-  unfold apnap
+  unfold apnap orderWaiting
   have h := List.pairwise_mergeSort (le := fun (a b : Waiting τ) => decide (rank n active a.ctrl ≤ rank n active b.ctrl))
     (fun a b c hab hbc => by simp at *; omega) (fun a b => by simp; omega) ws
   exact h.imp (fun hab => by simpa using hab)
 
 /-- putting abilities only pushes: the old stack is still underneath, untouched. -/
-theorem putAll_keeps {τ : Type} (n active : Nat) (ws : List (Waiting τ)) (stack : List τ) :
-    ∃ top, putAll n active ws stack = top ++ stack := by
-  unfold putAll
-  generalize apnap n active ws = l
+theorem putWaiting_keeps {τ : Type} (key : Nat → Nat) (ws : List (Waiting τ)) (stack : List τ) :
+    ∃ top, putWaiting key ws stack = top ++ stack := by
+  unfold putWaiting
+  generalize orderWaiting key ws = l
   induction l generalizing stack with
   | nil => exact ⟨[], by simp⟩
   | cons w t ih =>
@@ -91,10 +97,15 @@ theorem putAll_keeps {τ : Type} (n active : Nat) (ws : List (Waiting τ)) (stac
     obtain ⟨top, h⟩ := ih (w.ab :: stack)
     exact ⟨top ++ [w.ab], by simp [h]⟩
 
+theorem putAll_keeps {τ : Type} (n active : Nat) (ws : List (Waiting τ)) (stack : List τ) :
+    ∃ top, putAll n active ws stack = top ++ stack :=
+  putWaiting_keeps (rank n active) ws stack
+
 /-- 117.5: the full check before priority. Trigger *waiting* comes from events the
 SBAs produced (`pend`), and putting abilities on the stack does not itself make an
 SBA apply (`putIdle`) — so one round reaches the state 117.5 requires. -/
 structure WinSys (σ τ : Type) extends SBASys σ where
+  orderKey : σ → Nat → Nat → Nat → Nat := fun _ => rank
   pend     : σ → List (Waiting τ)
   stackOf  : σ → List τ
   withStack : σ → List τ → σ        -- set the stack, clear waiting abilities
@@ -103,7 +114,7 @@ structure WinSys (σ τ : Type) extends SBASys σ where
 
 def window {τ : Type} (W : WinSys σ τ) (n active : Nat) (s : σ) : σ :=
   let s1 := sbaFix W.toSBASys s
-  W.withStack s1 (putAll n active (W.pend s1) (W.stackOf s1))
+  W.withStack s1 (putWaiting (W.orderKey s1 n active) (W.pend s1) (W.stackOf s1))
 
 /-- 117.5 satisfied: after the window, no SBA applies and no triggered ability is left
 waiting — the player may now receive priority. -/
@@ -117,7 +128,7 @@ the APNAP sort is stable, so each player's abilities appear in apnap in their ch
 Any choice of order is expressed by supplying `ws` in that order. -/
 theorem own_order_kept {τ : Type} (n active p : Nat) (ws : List (Waiting τ)) :
     (ws.filter fun w => w.ctrl == p).Sublist (apnap n active ws) := by
-  unfold apnap
+  unfold apnap orderWaiting
   apply List.sublist_mergeSort
   · intro a b c hab hbc; simp at *; omega
   · intro a b; simp; omega

@@ -558,7 +558,7 @@ theorem window_v6 (abil) (n active : Nat) (s : WG) (h : Valid₆ s) : Valid₆ (
   refine v6_of_back (sbaFix (wsys abil).toSBASys s) _ (fun o ho hz => by
     obtain ⟨y, hy, rfl⟩ := mem_setPT _ _ o ho; obtain ⟨x, hx, rfl⟩ := mem_setTY _ _ _ _ hy; exact ⟨x, hx, rfl, hz⟩) ?_ hf
   intro x hx _
-  show x ∈ putAll n active _ _
+  show x ∈ putWaiting ((wsys abil).orderKey (sbaFix (wsys abil).toSBASys s) n active) _ _
   exact foldl_push_keep _ _ x hx
 
 theorem editG_v6 (f : GO → GO) (hf : Pure f) (c : CS) (h : Valid₆ c.ps.s) : Valid₆ (editG f c).ps.s := by

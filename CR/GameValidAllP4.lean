@@ -515,10 +515,10 @@ def newCasts (ap : Nat) (mv : Move) (g g' : Game) : Nat :=
   | _ => 0
 
 
-/-- 603.3b: pl's ordering choice; only abilities whose source pl controls are affected -/
+/-- 603.3b, 805.7: rank abilities from sources the player or their shared-turn team controls. -/
 def setOrd (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat) := []) : Game :=
   { g with tord := (fun k => match rk.lookup k with
-      | some r => if g.objs.any (fun o => o.p.id == k.1 && o.p.ctrl == pl) then r else g.tord k
+      | some r => if g.objs.any (fun o => o.p.id == k.1 && seatAllowed g pl o.p.ctrl) then r else g.tord k
       | none => g.tord k),
            picks := fun q => if q.1 = pl then ((ch.lookup q.2).getD (g.picks q)) else g.picks q }   -- 608.2d: pl's picks for choices (own only)
 
