@@ -33,6 +33,14 @@ theorem cda_every_zone (sab : Nat → List Sab) (g : Game) (src : GO) (s : Sab) 
     refine List.mem_flatMap.mpr ⟨(s', i), hm, ?_⟩
     exact List.mem_map.mpr ⟨(src.p.id, Layer.ptCDA, f), he, rfl⟩
 
+/-- 405.6b: the layer calculation supplies static effects to the current
+power/toughness reader while preserving the priority stack and waiting list. -/
+theorem static_layer_no_stack (base sab ds) (s : WG) :
+    let updated := { s with g := lay s.tyOf s.ty (PTStatic.ptS base sab ds) s.g }
+    updated.stack = s.stack ∧ updated.pend = s.pend ∧
+      updated.g.objs = s.g.objs.map (layo s.tyOf s.ty (PTStatic.ptS base sab ds) s.g) := by
+  exact ⟨rfl, rfl, by simp [lay, setPT, setTY, layo, List.map_map]⟩
+
 end CR.CovSweep_Layer
 
 namespace CR.CovSweep_Layer

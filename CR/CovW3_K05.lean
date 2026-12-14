@@ -110,4 +110,46 @@ theorem kt_round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre c
     (KwTrigRes.kt_trigC R.abil R.tmore R.tonce _ cc e w he hk ho hi) hl
   exact ⟨top, h1, h2⟩
 
+/-- 405.6a: registering a delayed trigger during an effect leaves the
+current stack alone. The new record starts at the current event index. -/
+theorem delay_registration (cc : CC) (src controller key : Nat) (options : DOpt)
+    (pat : Event → Bool) :
+    let g := cc.c.ps.s.g
+    let after := setGame ((EffI.delay src controller key options pat).run g) cc.c
+    after.ps.s.stack = cc.c.ps.s.stack ∧
+      ∃ d, after.ps.s.g.dnew = g.dnew ++ [d] ∧ d.born = g.evs.length := by
+  exact ⟨rfl, _, rfl, rfl⟩
+
+/-- 405.6a: an eligible delayed trigger that matches a subsequent event
+is collected before the window, while the existing stack is unchanged. -/
+theorem delayed_event_pending (abil fx once pre) (cc : CC) (d : DT)
+    (w : Waiting (Nat × Nat))
+    (alreadyRegistered : d ∈ cc.c.ps.s.dels) (alive : DT.alive pre d = true)
+    (fires : w ∈ dfire d (devs (phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) pre.evs.length d))
+    (repeatable : once w.ab = false) :
+    w ∈ (trigC abil fx once pre cc).c.ps.s.pend ∧
+      (trigC abil fx once pre cc).c.ps.s.stack = cc.c.ps.s.stack := by
+  refine ⟨?_, rfl⟩
+  refine List.mem_append_right _ (List.mem_append_right _ ?_)
+  refine TrigMulti.more_keeps _ _ w (TrigMulti.onceT_keeps _ _ _ w ?_ (.inl repeatable))
+  exact List.mem_flatMap.mpr ⟨d, List.mem_append_left _ (List.mem_filter.mpr ⟨alreadyRegistered, alive⟩), fires⟩
+
+/-- 405.6a: a delayed trigger eligible for announcement is put on
+the stack by the priority window after its event has occurred. -/
+theorem delayed_round_stacks (R : Rules) (ctr cpy dest tgt legal X)
+    (ap : Nat) (pre cc : CC) (d : DT) (w : Waiting (Nat × Nat))
+    (registered : d ∈ cc.c.ps.s.dels) (alive : DT.alive pre.c.ps.s.g d = true)
+    (fires : w ∈ dfire d
+      (devs (phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) pre.c.ps.s.g.evs.length d))
+    (repeatable : R.tonce w.ab = false)
+    (legalAtAnnouncement : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
+      let after := sbaFix (wsys R.abil).toSBASys s
+      s.wlegal (lay after.tyOf after.ty after.pt after.g) w.ab = true) :
+    w.ab ∈ (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack := by
+  have pending := (delayed_event_pending R.abil R.tmore R.tonce pre.c.ps.s.g cc d w
+    registered alive fires repeatable).1
+  obtain ⟨top, hw, stack, _⟩ := round_stacks R ctr cpy dest tgt legal X ap pre cc w pending legalAtAnnouncement
+  rw [stack]
+  exact List.mem_append_left _ hw
+
 end CR.CovW3_K05

@@ -842,8 +842,8 @@ rule	class	status	theorem	needs	note
 405.4	behaviour	open		S405-Stack	W0b -> W1: missing hook: stack objects keep a GO with printed characteristics; abilities on the stack have no 'text only' object kind (needs GO kind for abilities) | W1 open: abilities on the stack are text only: stack objects keep a GO with printed characteristics (W6)
 405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
 405.6	heading	open		S405-Stack	W0 Part B: heading in sentence form, no machine behaviour
-405.6a	behaviour	open		S405-Stack	SWEEP: no distinct machine consequence: EffI.run is Game -> Game and never creates a stack entry; delayed triggers it creates go to Game.dnew and onto the stack only when they trigger (trigC); this is the type of EffI.run, already used by the 603.7 rows
-405.6b	behaviour	open		S405-Stack	SWEEP: no distinct machine consequence: static abilities are Sab functions read by the layer rule (Gm.staticEffs) and never stack entries; nothing in the loop could put them there
+405.6a	behaviour	proved-guarded	CovW3_K05.delay_registration; CovW3_K05.delayed_round_stacks	S405-Stack	Delay registration leaves the existing stack alone. A repeatable delayed ability that matches a later event and can be announced joins the stack in the priority window.
+405.6b	behaviour	proved-guarded	CovSweep_Layer.static_layer_no_stack; CovSweep_Layer.cda_every_zone	S405-Stack	The static P/T reader changes characteristics through the layer pass and preserves the stack and waiting list. A self-defining P/T ability contributes in every zone.
 405.6c	behaviour	proved	CovR95a.mana_immediate		
 405.6d	behaviour	proved	Zones405.land_no_stack		
 405.6e	behaviour	proved	CovR95b.tba_no_stack_before_priority		
