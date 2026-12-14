@@ -23,9 +23,12 @@ private def tfRequest (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game
   let turned := turnOverG true g i
   { turned with tfq := [(i, upFace face turned i)] }
 
-def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game) : Game :=
+def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game)
+    (converted : Bool := false) : Game :=
   if canTurnOver can g i then
-    { tfApply (tfRequest face i g) with tfq := g.tfq.filter (·.1 != i) }
+    { tfApply (tfRequest face i g) with
+      tfq := g.tfq.filter (·.1 != i)
+      evs := if (findBf g i).isSome then g.evs ++ [faceTurnEvent i converted] else g.evs }
   else g
 
 private def tfH (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
@@ -43,7 +46,8 @@ private theorem tfH_kept (can face i g) : Kept (tfH can face i g) := by
 private theorem tfRequest_fresh (face i g) : (tfRequest face i g).fresh = g.fresh := by
   simp [tfRequest]
 
-theorem tfG_book (can face i) : BookOnly (fun g => { tfG can face i g with objs := g.objs }) := by
+theorem tfG_book (can face i) (converted : Bool := false) :
+    BookOnly (fun g => { tfG can face i g converted with objs := g.objs }) := by
   intro g
   by_cases allowed : canTurnOver can g i = true
   · have clock := tfApply_fresh_le (tfRequest face i g)
@@ -55,11 +59,13 @@ theorem tfG_book (can face i) : BookOnly (fun g => { tfG can face i g with objs 
 
 /-- 701.27a/701.28a + 712.8/613.7g: apply the new face immediately, so
 a second instruction sees the characteristics and timestamp of the first. -/
-def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) : EffI :=
-  .gen (tfH can face i) (fun g => { tfG can face i g with objs := g.objs })
-    (tfH_kept can face i) (tfG_book can face i)
+def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat)
+    (converted : Bool := false) : EffI :=
+  .gen (tfH can face i) (fun g => { tfG can face i g converted with objs := g.objs })
+    (tfH_kept can face i) (tfG_book can face i converted)
 
-theorem tfF_run (can face i g) : (transformF can face i).run g = tfG can face i g := by
+theorem tfF_run (can face i g) (converted : Bool := false) :
+    (transformF can face i converted).run g = tfG can face i g converted := by
   simp only [transformF, EffI.run, genRun]
   by_cases allowed : canTurnOver can g i = true
   · have action : tfH can face i g = tfO (tfRequest face i g) := by
@@ -85,8 +91,8 @@ theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : downNow 
     ((transformF can face i).run g).tfq = g.tfq.filter (·.1 != i) := by
   simp [tfF_run, tfG, canTurnOver, h, hu]
 
-theorem tfF_cant (can face i) (g : Game) (h : can g i = false) :
-    (transformF can face i).run g = g := by
+theorem tfF_cant (can face i) (g : Game) (h : can g i = false) (converted : Bool := false) :
+    (transformF can face i converted).run g = g := by
   simp [tfF_run, tfG, canTurnOver, h]
 
 theorem tfF_face_down (can face i) (g : Game) (hd : downNow g i = true) :
@@ -104,14 +110,58 @@ theorem tfF_ids (can face i) (g : Game) :
       g.objs.map (fun o => (o.p.id, o.zone)) :=
   genRun_idz _ _ (tfH_kept can face i) g
 
-theorem tfF_down (can face i) (g : Game) : ((transformF can face i).run g).down = g.down := by
-  rw [tfF_run]
+theorem tfF_down (can face i) (g : Game) (converted : Bool := false) :
+    ((transformF can face i converted).run g).down = g.down := by
+  rw [tfF_run can face i g converted]
   unfold tfG
   split
   · unfold tfApply tfRequest turnOverG
     simp only [Bool.not_true, Bool.false_eq_true, ite_false]
     split <;> rfl
   · rfl
+
+/-- 701.28b: a conversion emits its own event and does not turn the card face up or down. -/
+theorem tfF_event (can face i) (g : Game) (converted : Bool)
+    (allowed : canTurnOver can g i = true) (battlefield : (findBf g i).isSome = true) :
+    ((transformF can face i converted).run g).evs = g.evs ++ [faceTurnEvent i converted] := by
+  simp [tfF_run, tfG, allowed, battlefield]
+
+def convertF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) : EffI :=
+  transformF (fun g id => (findBf g id).isSome && can g id) face i true
+
+theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
+    (battlefield : (findBf g i).isSome = true) (up : downNow g i = false) :
+    ((convertF can face i).run g).evs = g.evs ++ [faceTurnEvent i true] ∧
+      ((convertF can face i).run g).down = g.down := by
+  exact ⟨tfF_event _ _ _ _ _ (by simp [canTurnOver, battlefield, allowed, up]) battlefield,
+    tfF_down _ _ _ _ true⟩
+
+def faceChangedSince (g : Game) (id since : Nat) : Bool :=
+  (g.evs.drop since).any (fun event => event == faceTurnEvent id false || event == faceTurnEvent id true)
+
+/-- 701.27g / 701.28f: the caller supplies the event boundary from when the
+ability went on the stack or the delayed ability was created. -/
+def guardedFaceTurn (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
+    (id since : Nat) (converted : Bool) : EffI :=
+  transformF (fun g i => (findBf g i).isSome && can g i && !faceChangedSince g i since)
+    face id converted
+
+theorem guardedFaceTurn_ignores (can face id since converted) (g : Game)
+    (already : faceChangedSince g id since = true) :
+    (guardedFaceTurn can face id since converted).run g = g := by
+  apply tfF_cant
+  simp [already]
+
+/-- 701.27f: apply the description to the permanent after either face-change action. -/
+def turnsInto (v : GV) (id : Nat) (qualifies : GO → Bool) (event : Event) : Bool :=
+  (event == faceTurnEvent id false || event == faceTurnEvent id true) &&
+    (v.objs.find? (fun o => o.p.id == id && o.zone == .battlefield)).any qualifies
+
+theorem turnsInto_faceTurn (v : GV) (id : Nat) (qualifies : GO → Bool) (converted : Bool)
+    (o : GO) (found : v.objs.find? (fun x => x.p.id == id && x.zone == .battlefield) = some o)
+    (matched : qualifies o = true) :
+    turnsInto v id qualifies (faceTurnEvent id converted) = true := by
+  cases converted <;> simp [turnsInto, found, matched]
 
 /-- THEOREM (613.7f): a permanent on the battlefield whose first request is e gets timestamp g.fresh -/
 theorem tfApply_ts (g : Game) (o : GO) (e : Nat × Option FaceC) (hb : onBf o = true)

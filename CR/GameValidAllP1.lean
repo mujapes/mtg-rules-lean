@@ -384,15 +384,23 @@ def dnO (g : Game) (o : GO) : GO :=
 
 theorem dnO_pure (g : Game) : Pure (dnO g) := fun o => tfO_pure _ o
 
+/-- Transform and convert share history, but are distinct from turning a card face up or down. -/
+def faceTurnTag : Nat := 111
+
+def faceTurnEvent (object : Nat) (converted : Bool) : Event :=
+  .ext faceTurnTag [(object : Int), if converted then 1 else 0]
+
 /-- Day/night transforms use APNAP order and each controller's selection.
 Each permanent's stickers take their timestamps immediately after it. -/
 def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
   let ids := l.filter (fun i => !downNow g i)
   let turned := { g with tback := flipT ids g.tback }
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
-  let result := dnAllocate (dnTargets request) request
+  let targets := dnTargets request
+  let result := dnAllocate targets request
   { turned with objs := g.objs.map (fun o => tfO { request with fresh := result.2 o.p.id } o),
-                fresh := result.1.fresh, ext := result.1.ext }
+                fresh := result.1.fresh, ext := result.1.ext,
+                evs := g.evs ++ targets.map (fun o => faceTurnEvent o.p.id false) }
 
 theorem dnTf_ext_other (X : RCtx) (l : List Nat) (g : Game) (tag : Nat)
     (other : tag ≠ StickerTrace.tag) : (dnTf X l g).ext tag = g.ext tag := by
