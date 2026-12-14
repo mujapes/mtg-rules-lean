@@ -80,7 +80,9 @@ theorem resolves_level (R : Rules) (nm : Nat) (c : Cost) (g : Game) (s : Nat) (h
       stampCounterKind
         { onObj g s (fun o => { o with p := addC SB.CK.level 1 o.p }) with evs := g.evs ++ [.ctr s 1] }
         s SB.CK.level := by
-  rw [resolves R nm c g s h, prim_ctr s g s _ 1 (by decide) (nameCode_present g s (by omega))]
+  have presentSource := nameCode_present g s (show nameCode g s ≠ 0 by rw [h]; omega)
+  exact (resolves R nm c g s h).trans
+    (prim_ctr s g s SB.CK.level 1 (by decide) presentSource)
 
 /-- 702.87a "activate only as a sorcery": the ability's timing check is the sorcery one (Casting.mayCast) -/
 theorem timing (c : Cost) (m own empty : Bool) : mayCast (luAb c).sorc m own empty = (m && own && empty) := by
