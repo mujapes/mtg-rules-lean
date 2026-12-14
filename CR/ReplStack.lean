@@ -20,11 +20,36 @@ def okZ (z : Zone) : Bool := !(z == .stack || z == .outside)
 /-- the spell object is on the stack (only then is there a move to replace) -/
 def onSt (g : Game) (t : Nat) : Bool := g.objs.any (fun o => o.p.id == t && o.zone == .stack)
 
+/-- 701.27j/701.28h: the represented back face of a front-up
+double-faced spell can be an instant or sorcery. A spell copy carries
+the layout and alternative face data of the object copied. -/
+def hasNonpermanentBack (g : Game) (spell : Nat) : Bool :=
+  (g.objs.find? (fun o => o.p.id == spell && o.zone == .stack)).any fun o =>
+    (o.lay == Lay.tdfc || o.lay == Lay.mdfc) && !downNow g spell &&
+      !(g.tback.any (·.1 == spell)) && o.alt.head?.any (·.nonperm)
+
+def enterBackResult (g : Game) (spell : Nat) (zone : Zone) (entry : EntM) : Zone × EntM :=
+  if zone == .battlefield && entry.back && hasNonpermanentBack g spell then (.graveyard, {})
+  else (zone, entry)
+
+theorem enterBackResult_spell (g : Game) (spell : Nat) (entry : EntM)
+    (back : entry.back = true) (nonpermanent : hasNonpermanentBack g spell = true) :
+    enterBackResult g spell .battlefield entry = (.graveyard, {}) := by
+  simp [enterBackResult, back, nonpermanent]
+
+theorem enterBackResult_ok (g : Game) (spell : Nat) (zone : Zone) (entry : EntM)
+    (ok : okZ zone = true) :
+    okZ (enterBackResult g spell zone entry).1 = true := by
+  unfold enterBackResult
+  split
+  · rfl
+  · exact ok
+
 /-- the outcome of a spell's move off the stack: (destination, entry modifications) -/
 def outZ (g : Game) (t : Nat) (z : Zone) : Zone × EntM :=
   if onSt g t then
     match replG g (.move t .stack z {}) with
-    | some (.move _ _ z' m) => if okZ z' then (z', m) else (z, {})
+    | some (.move _ _ z' m) => if okZ z' then enterBackResult g t z' m else (z, {})
     | _ => (z, {})
   else (z, {})
 
@@ -92,7 +117,7 @@ theorem outZ_ok (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (ho : z ≠ 
   unfold outZ; split
   · split
     · split
-      · rename_i h; exact okZ_ne _ h
+      · rename_i h; exact okZ_ne _ (enterBackResult_ok _ _ _ _ h)
       · exact ⟨hz, ho⟩
     · exact ⟨hz, ho⟩
   · exact ⟨hz, ho⟩
@@ -101,7 +126,7 @@ theorem outZ_ne_stack (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) : (out
   unfold outZ; split
   · split
     · split
-      · rename_i h; exact (okZ_ne _ h).1
+      · rename_i h; exact (okZ_ne _ (enterBackResult_ok _ _ _ _ h)).1
       · exact hz
     · exact hz
   · exact hz
@@ -113,7 +138,7 @@ theorem outZ_none (g : Game) (t : Nat) (z : Zone) (h : ∀ r ∈ rows g, r.appli
   refine ⟨?_, ?_⟩
   · unfold outZ; split
     · rw [hr]; simp only
-      split <;> rfl
+      split <;> simp [enterBackResult]
     · rfl
   · unfold outG; split
     · unfold ReplGame.wbG traceG; rw [traceF_none _ _ _ _ (cands_nil _ _ h)]; rfl

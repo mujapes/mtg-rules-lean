@@ -1,4 +1,5 @@
 import CR.RevealLoop
+import CR.ReplStack
 /-!
 # 712.11a / 701.27j entering the battlefield transformed; the loop's post-move marks (R33 core pass (d))
 
@@ -19,7 +20,14 @@ def etfTag : Nat := 6
 def marked (g : Game) (i : Nat) : Bool := (get g etfTag).any (·.head? == some (i : Int))
 
 /-- the effect part: mark card i (bookkeeping only) -/
-def mark (g : Game) (i : Nat) : Game := put g etfTag [(i : Int)]
+def mark (g : Game) (i : Nat) : Game :=
+  put (put g etfTag [(i : Int)]) ReplGame.rTag
+    [-1, 0, 6, (i : Int), ReplGame.zc .stack, ReplGame.zc .battlefield, 13, 0, 0, -1, 0]
+
+/-- Request back-face entry while resolving a spell or ability. The
+entry replacement checks that the back face can enter. -/
+def enterBackE (id : Nat) : EffI :=
+  .book (fun g => mark g id) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- the new permanents that entered from a marked card in these events -/
 def entered (g : Game) (evs : List Event) : List Nat :=
