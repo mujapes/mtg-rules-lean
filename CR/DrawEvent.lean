@@ -1,5 +1,6 @@
 import CR.EffDraw
 import CR.GameTurnLoop
+import CR.CovR93
 /-!
 # 121.1, 121.4, 121.5: a draw is an event of its own (R36, GAPS 345)
 
@@ -61,5 +62,62 @@ theorem turn_draw_event (ap : Nat) (g : Game) (r) (h : drawL ap g.fresh g.objs =
 theorem turn_draw_empty (ap : Nat) (g : Game) (h : drawL ap g.fresh g.objs = none) :
     (drawG ap g).evs = g.evs := by
   simp [drawG, h]
+
+/-- Read only a card that actually arrived by this draw, after the
+recorded start of the instruction. -/
+def drawnHandCard (g : Game) (player firstEvent id : Nat) : Option GO :=
+  let events := g.evs.drop firstEvent
+  let moved := events.any fun
+    | .zone _ new .library .hand => new == id
+    | _ => false
+  if events.contains (drawEv player) && moved then findHand g player id else none
+
+/-- The available information at the reveal decision is the drawing
+player's own observation of the new card. -/
+def mayRevealDraw (g : Game) (player firstEvent id : Nat) (allowed : Game → GO → Bool) : Bool :=
+  (drawnHandCard g player firstEvent id).any fun card =>
+    (Visibility.faceName g player card).isSome && allowed g card
+
+/-- 121.9: the card is visible to the drawing player before they decide.
+A prevented draw offers no reveal. If chosen, the public reveal lasts
+through the part of the instruction that uses the revealed card. -/
+def drawMayReveal (player key : Nat) (allowed : Game → GO → Bool) (use : Nat → EffI) : EffI :=
+  .look (·.evs.length) fun firstEvent =>
+    .bind (.draw player) fun id =>
+      .choose player key false 0 2 (fun g branch => branch == 0 || mayRevealDraw g player firstEvent id allowed)
+        (fun branch => if branch == 1 then CovR93.revealWhile [id] (use id) else .prims 0 [])
+
+theorem reveal_offer_visible (g : Game) (player firstEvent id : Nat) (allowed : Game → GO → Bool)
+    (offered : mayRevealDraw g player firstEvent id allowed = true) :
+    ∃ card name, drawnHandCard g player firstEvent id = some card ∧
+      Visibility.faceName g player card = some name := by
+  unfold mayRevealDraw at offered
+  cases arrived : drawnHandCard g player firstEvent id with
+  | none => simp [arrived] at offered
+  | some card =>
+    simp only [arrived, Option.any_some, Bool.and_eq_true] at offered
+    obtain ⟨name, shown⟩ := Option.isSome_iff_exists.mp offered.1
+    exact ⟨card, name, rfl, shown⟩
+
+/-- If the card was not drawn, even a submitted reveal choice leaves
+the resulting draw state alone. -/
+theorem draw_no_reveal (g : Game) (player key : Nat) (allowed : Game → GO → Bool) (use : Nat → EffI)
+    (absent : drawnHandCard ((EffI.draw player).run g) player g.evs.length g.fresh = none) :
+    (drawMayReveal player key allowed use).run g = (EffI.draw player).run g := by
+  let after := (EffI.draw player).run g
+  let eligible := fun board branch => branch == 0 || mayRevealDraw board player g.evs.length g.fresh allowed
+  have closed : mayRevealDraw after player g.evs.length g.fresh allowed = false := by
+    simp [after, mayRevealDraw, absent]
+  change (if pickC after player key false 0 2 eligible == 1 then
+    CovR93.revealWhile [g.fresh] (use g.fresh) else .prims 0 []).run after = after
+  have decline : pickC after player key false 0 2 eligible = 0 := by
+    unfold pickC
+    simp only [eligible, closed, Bool.false_or, Bool.or_false]
+    split
+    · rename_i selected
+      simp only [Bool.and_eq_true, beq_iff_eq] at selected
+      exact selected.2
+    · rfl
+  simp [decline, EffI.run, runPrims]
 
 end CR.DrawEvent
