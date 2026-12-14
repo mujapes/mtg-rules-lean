@@ -79,4 +79,14 @@ theorem unpaid_attack (C : CRules) (R ctr cpy dest tgt legal X a) (s : FC) (as :
   · simp [paid, costOf, h]
   · rfl
 
+/-- 509.1f: a block declaration that cannot be paid in full changes
+neither the defending player's pool nor the declared blockers. -/
+theorem unpaid_block (C : CRules) (R ctr cpy dest tgt legal X a) (s : FC) (bs : BDecl)
+    (h : CR.pay (poolOf s (C.bPayer s)) (C.bCost s bs) = none) :
+    cstep C R ctr cpy dest tgt legal X a s (.block bs) = s := by
+  unfold cstep
+  split
+  · simp [paid, costOf, h]
+  · rfl
+
 end CR.CostGate

@@ -979,7 +979,7 @@ rule	class	status	theorem	needs	note
 509.1c	behaviour	proved	BlockGame.blocked_max		
 509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost | W3 open: block costs: as 508.1g for CMove.block
 509.1e	behaviour	open		S509-DeclareBlockersStep	W3 open: as 509.1d
-509.1f	behaviour	open		S509-DeclareBlockersStep	W3 open: as 509.1d
+509.1f	behaviour	proved-guarded	CostGate.unpaid_block	Block costs	A block declaration on the cost-gated path is refused entirely if the defending player cannot pay its supplied mana cost. The declaration and pool stay unchanged. Other kinds of block costs remain open.
 509.1g	behaviour	proved	CovCombat.chosen_block		
 509.1h	behaviour	proved	CovR91.blocked_iff		
 509.1i	behaviour	proved	CovW3_K02b.decl_triggers	S509-DeclareBlockersStep	W0b -> W3: missing hook: declaration events (declEvs/logC) exist, but no loop theorem ties them to trigC collection and stacking before the active player's priority (settleC after CMove.apply); needs the W3 trigC table | W3: the block declaration move logs its events (block_logs); as 508.1m
