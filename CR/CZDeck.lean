@@ -522,6 +522,13 @@ def encRow : GV → Event → List (Nat × Nat) := fun v e =>
       ((a.drop 2).map Int.toNat).filter (fun i => hasType v i SB.CT.phenomenon) |>.map (fun i => (planarController v, i)) else []
   | _ => []
 
+/-- The registered row distinguishes the inherent planeswalking ability
+from other game-trigger rows on the stack. -/
+def planeswalkingRowTag : Nat := 105
+
+def isPlaneswalkingEntry (g : Game) (entry : Nat × Nat) : Bool :=
+  isGT entry && (g.ext planeswalkingRowTag).contains [(ktJ entry : Int)]
+
 /-- Configure the planar special action and the planeswalking trigger
 together. When chaos card data is supplied, register its row immediately after
 the planeswalking row. Encounter card data, when present, uses the next row. -/
@@ -542,7 +549,9 @@ def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
         else if isGT entry && ktJ entry == encounterRow then
           (encounter.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
         else rules.eff entry },
-      { g with gT := g.gT ++ rows })
+      { g with
+        gT := g.gT ++ rows
+        ext := fun tag => if tag = planeswalkingRowTag then [[(row : Int)]] else g.ext tag })
   else none
 
 /-- 701.32b/314.5: "when you set this scheme in motion" triggers when the scheme is turned face up off the
@@ -852,12 +861,51 @@ theorem planarDeparturePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
     exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ frame.1 frame.2.1 h hp
   · exact ⟨h, hp, hs⟩
 
+def faceUpPlaneDeparted (before after : Game) : Bool :=
+  (idsK before.ext upTag kPlanar).any (fun id =>
+    (objById before id).any (fun o => o.zone == .command && o.p.ctype.testBit SB.CT.plane) &&
+      (objById after id).isNone)
+
+def dropPlaneswalkingStack (s : WG) : WG :=
+  syncWG { s with stack := s.stack.filter (fun entry => !isPlaneswalkingEntry s.g entry) }
+
+theorem dropPlaneswalkingStack_mem (s : WG) (entry : Nat × Nat) :
+    entry ∈ (dropPlaneswalkingStack s).stack ↔
+      entry ∈ s.stack ∧ isPlaneswalkingEntry s.g entry = false := by
+  simp [dropPlaneswalkingStack, syncWG]
+
+theorem dropPlaneswalkingStack_ok (s : WG) (h : WinOK s) (h6 : Valid₆ s) :
+    WinOK (dropPlaneswalkingStack s) ∧ Valid₆ (dropPlaneswalkingStack s) := by
+  refine ⟨⟨?_, h.2.1, h.2.2⟩, ?_⟩
+  · intro entry mem spell
+    exact h.1 entry ((dropPlaneswalkingStack_mem s entry).mp mem).1 spell
+  · intro o mem stack
+    apply (dropPlaneswalkingStack_mem s (o.p.id, 0)).mpr
+    exact ⟨h6 o mem stack, by simp [isPlaneswalkingEntry, isGT, isKT]⟩
+
+/-- 901.10a: if a plane was lost in the departure purge, remove the
+registered planeswalking abilities before the replacement plane arrives. -/
+def cancelDepartedPlaneswalks (before : Game) (next : FC) : FC :=
+  if faceUpPlaneDeparted before next.cc.c.ps.s.g then
+    { next with cc.c.ps.s := dropPlaneswalkingStack next.cc.c.ps.s }
+  else next
+
+theorem cancelDepartedPlaneswalks_ok (before : Game) (n : Nat) (s : FC)
+    (h : FCOK s) (hp : FCPrio n s) (hs : Settled s) :
+    FCOK (cancelDepartedPlaneswalks before s) ∧ FCPrio n (cancelDepartedPlaneswalks before s) ∧
+      Settled (cancelDepartedPlaneswalks before s) := by
+  unfold cancelDepartedPlaneswalks
+  split
+  · have kept := dropPlaneswalkingStack_ok s.cc.c.ps.s h.1.2.1 h.2.1
+    exact ⟨⟨⟨h.1.1, kept.1, h.1.2.2⟩, kept.2, h.2.2⟩, hp, hs⟩
+  · exact ⟨h, hp, hs⟩
+
 /-- Use one full pass through the available planar cards as the bound for
 consecutive encounters with no trigger. -/
 def planechaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
   let moved := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
-  let next := planarDeparturePriority R ctr cpy dest tgt legal X moved
+  let next := planarDeparturePriority R ctr cpy dest tgt legal X (cancelDepartedPlaneswalks s.cc.c.ps.s.g moved)
   let g := next.cc.c.ps.s.g
   phenomenonRounds R ctr cpy dest tgt legal X (idsK g.ext deckTag kPlanar).length next
 
@@ -888,8 +936,11 @@ theorem planechaseRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
   | nil => exact ⟨h, hp, hs⟩
   | cons i rest ih =>
     have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
-    have departure := planarDeparturePriority_ok R ctr cpy dest tgt legal X _ next.1 next.2.1 next.2.2
-    let result := planarDeparturePriority R ctr cpy dest tgt legal X (GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i)
+    let moved := GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i
+    let canceled := cancelDepartedPlaneswalks s.cc.c.ps.s.g moved
+    have retained := cancelDepartedPlaneswalks_ok s.cc.c.ps.s.g R.table.n moved next.1 next.2.1 next.2.2
+    have departure := planarDeparturePriority_ok R ctr cpy dest tgt legal X canceled retained.1 retained.2.1 retained.2.2
+    let result := planarDeparturePriority R ctr cpy dest tgt legal X canceled
     have encounters := phenomenonRounds_ok R ctr cpy dest tgt legal X
       (idsK result.cc.c.ps.s.g.ext deckTag kPlanar).length result departure.1 departure.2.1 departure.2.2
     exact ih _ encounters.1 encounters.2.1 encounters.2.2

@@ -443,6 +443,23 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect, EffI.run]
   · cases hsetup
 
+theorem registered_planeswalking_entry (rules : Rules) (actionKey : Nat) (g : Game)
+    (chaos encounter : Option (Nat → Nat → EffI)) (configured : Rules) (start : Game)
+    (hsetup : configurePlanechase rules actionKey g chaos encounter = some (configured, start))
+    (entry : Nat × Nat) :
+    isPlaneswalkingEntry start entry = (isGT entry && ktJ entry == g.gT.length) := by
+  unfold configurePlanechase at hsetup
+  dsimp only at hsetup
+  split at hsetup
+  · simp only [Option.some.injEq, Prod.mk.injEq] at hsetup
+    obtain ⟨rfl, rfl⟩ := hsetup
+    by_cases same : ktJ entry = g.gT.length
+    · simp [isPlaneswalkingEntry, same]
+    · have castNe : (ktJ entry : Int) ≠ (g.gT.length : Int) := by omega
+      have falseKey : (ktJ entry == g.gT.length) = false := beq_eq_false_iff_ne.mpr same
+      simp [isPlaneswalkingEntry, castNe, falseKey]
+  · cases hsetup
+
 theorem chaos_configured (rules : Rules) (actionKey : Nat) (g : Game)
     (chaos : Nat → Nat → EffI) (configured : Rules) (start : Game) (controller source : Nat)
     (hsetup : configurePlanechase rules actionKey g (some chaos) = some (configured, start))

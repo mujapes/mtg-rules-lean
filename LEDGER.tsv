@@ -3067,7 +3067,7 @@ rule	class	status	theorem	needs	note
 901.9c	behaviour	proved-guarded	CovW4_K34.pd_taken; CovW4_K34.pw_configured; SpecialNoStack.sa_keeps_priority	B3	Configured Planechase rolls trigger the inherent planeswalking ability for the roller.
 901.9d	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	B3	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 901.10	behaviour	partial	CZDeck.trimPlanarSeat_decks; CZDeck.planarDeparture_turns_up; CZDeck.planarDeparturePriority_ok	B3	After ordinary owner departure, the individual-deck Planechase runner removes departed cards from deck records and turns up the next card for the new planar controller. Communal ownership, Grand Melee, and the phenomenon-ability exception remain open.
-901.10a	behaviour	open		B3	
+901.10a	behaviour	proved-guarded	CovW4_K34.registered_planeswalking_entry; CZDeck.dropPlaneswalkingStack_mem; CZDeck.cancelDepartedPlaneswalks_ok	B3	The Planechase runner identifies departed face-up planes and removes the registered planeswalking ability entries while preserving other stack entries.
 901.10b	behaviour	open		B3	
 901.11	behaviour	open		B3	
 901.11a	behaviour	partial	CovW4_K34.pw_configured; CovW4_K34.pwE_run; CZDeck.phenomenonWalk_board_events; CZDeck.planarDeparture_turns_up	B3	The planeswalking ability, the resolving planeswalk instruction, and the aftermath of a phenomenon trigger are wired. Owner departure turns up a replacement for individual planar decks.
