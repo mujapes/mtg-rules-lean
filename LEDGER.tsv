@@ -2298,7 +2298,7 @@ rule	class	status	theorem	needs	note
 702.154c	behaviour	open		BK/702.154-Enlist	cited only in module header KwActs | W3 open: as 702.154a
 702.154d	behaviour	open		BK/702.154-Enlist	cited only in module header KwInstances | W3 open: as 702.154a
 702.155	heading	open			
-702.155a	behaviour	partial	CovW3_K15.chapter_entry_readAhead	S715-SagaCards	The Saga’s actual entry event only triggers chapters matching its starting lore count with read ahead. Later lore placements during the entry turn still need the same restriction.
+702.155a	behaviour	proved-guarded	CovW3_K15.chapter_entry_readAhead; CovW3_K15.chapter_readAhead_entryTurn	S715-SagaCards	The chapter trigger path reads the entering object’s current identity and entry turn. Read ahead only allows chapters matching the resulting lore count during that turn. Subsequent turns use the normal crossing rule.
 702.155b	behaviour	open	CovW3_K15b.saga_enters_ra	BK/702.155-ReadAhead	W3b partial: as 715.3b
 702.155c	behaviour	proved	CovW3_K15b.ra_redundant	BK/702.155-ReadAhead	cited only in module header KwInstances | W3: the rule reads only whether a read-ahead instance exists
 702.156	heading	open			cited only in module header KwCtrLoop

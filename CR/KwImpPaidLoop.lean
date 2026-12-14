@@ -15,8 +15,8 @@ open CR CR.SB CR.GameValid CR.GameValidStack CR.Gm CR.KwEntHook
 theorem rk_mem (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) (hp : [Int.ofNat t] ∈ g.ext 20) :
     [Int.ofNat g.fresh] ∈ (moveStackObj g t .battlefield).ext 20 := by
-  have other (p : SB.Perm) (ext : Nat → List (List Int)) :
-      entryCounterExt p ext 20 = ext 20 := entryCounterExt_other p ext 20 (by decide)
+  have other (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int)) :
+      battlefieldEntryExt p turn ext 20 = ext 20 := battlefieldEntryExt_other p turn ext 20 (by decide) (by decide)
   simp only [moveStackObj, hf, ↓reduceIte]
   rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
   simp only [other, rkX, if_true, List.mem_map]
@@ -28,7 +28,7 @@ theorem rk_default (g : Game) (t : Nat) (h : g.ext 20 = []) : (moveStackObj g t 
   · exact h
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    simp [entryCounterExt, rkX, h, counterStampTag]
+    simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, h, counterStampTag]
 
 /-- THEOREM (702.176a on the loop): impending paid at cast (row [t]) => the permanent the loop creates is impPaid -/
 theorem imp_paid_follows (g : Game) (t : Nat) (o : GO)

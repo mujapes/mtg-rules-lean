@@ -23,7 +23,7 @@ def create (g : Game) (p : SB.Perm) : Game :=
   { g with objs := g.objs ++ [tokE g p],
            fresh := g.fresh + 1,
            evs := g.evs ++ [.created g.fresh],
-           ext := entryCounterExt (tokE g p).p g.ext }
+           ext := battlefieldEntryExt (tokE g p).p g.cleanups g.ext }
 
 def createN (p : SB.Perm) : Nat → Game → Game
   | 0, g => g

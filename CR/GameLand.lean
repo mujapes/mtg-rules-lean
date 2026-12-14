@@ -24,7 +24,7 @@ def toBf (g : Game) (o : GO) : Game :=
            fresh := g.fresh + 1,
            tback := entTb g o g.fresh,
            evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield],
-           ext := entryCounterExt entering g.ext }
+           ext := battlefieldEntryExt entering g.cleanups g.ext }
 
 theorem toBf_counter_stamp (g : Game) (o : GO) :
     ∃ entrant ∈ (toBf g o).objs, entrant.p.id = g.fresh ∧

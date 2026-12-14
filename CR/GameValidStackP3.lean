@@ -260,7 +260,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
       evs := g.evs ++ [.zone t g.fresh .stack z]
-      ext := if z = .battlefield then entryCounterExt entering (rkX t g.fresh g.ext) else g.ext
+      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (rkX t g.fresh g.ext) else g.ext
       ctleffs := if z = .battlefield then
         g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs
       teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
@@ -425,7 +425,7 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
   · rfl
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    split <;> simp [entryCounterExt, rkX, counterStampTag]
+    split <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)

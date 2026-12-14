@@ -21,22 +21,38 @@ private def chapterCrossing (o : GO) (n : Nat) : Event → Option Nat
     else none
   | _ => none
 
-private def entryChapter (o : GO) (n id : Nat) : Option Nat :=
+private def readAhead (v : GV) (id : Nat) : Bool := (v.kw id).any (·.1 == 245)
+
+/-- 702.155a: during this permanent's entry turn, a chapter ability can
+trigger only when the recorded resulting count matches its chapter. -/
+def readAheadAllows (v : GV) (id chapter : Nat) (after : Int) : Bool :=
+  !readAhead v id || !(v.ext battlefieldEntryTag).contains [(id : Int), (v.cleanups : Int)] ||
+    (chapter : Int) == after
+
+private def entryChapter (v : GV) (o : GO) (n id : Nat) : Option Nat :=
   if id == o.p.id && n != 0 && decide (n ≤ o.p.lore) &&
-     (!(o.p.kwp.any (·.1 == 245)) || n == o.p.lore) then
+     (!readAhead v id || n == o.p.lore) then
     some id
   else none
 
 /-- Entry events refer to the final entering object and its starting lore.
-Read ahead triggers only the chapter matching that starting count. -/
-def chapterT : KT := { flag := kwChapter, pat := fun _ o n e => match e with
-  | .zone _ id _ .battlefield | .created id => entryChapter o n id
-  | _ => chapterCrossing o n e }
+Later lore events carry their own resulting counts. -/
+def chapterT : KT := { flag := kwChapter, pat := fun v o n e => match e with
+  | .zone _ id _ .battlefield | .created id => entryChapter v o n id
+  | .ext _ [_, _, count] => if readAheadAllows v o.p.id n count then chapterCrossing o n e else none
+  | _ => none }
 
 theorem chapter_entry_readAhead (v : GV) (o : GO) (n : Nat)
-    (readAhead : o.p.kwp.any (·.1 == 245) = true) (different : n ≠ o.p.lore) :
+    (active : (v.kw o.p.id).any (·.1 == 245) = true) (different : n ≠ o.p.lore) :
     chapterT.pat v o n (.created o.p.id) = none := by
-  simp [chapterT, entryChapter, readAhead, different]
+  simp [chapterT, entryChapter, readAhead, active, different]
+
+theorem chapter_readAhead_entryTurn (v : GV) (o : GO) (n : Nat) (before after : Int)
+    (active : (v.kw o.p.id).any (·.1 == 245) = true)
+    (entered : [(o.p.id : Int), (v.cleanups : Int)] ∈ v.ext battlefieldEntryTag)
+    (different : (n : Int) ≠ after) :
+    chapterT.pat v o n (.ext loreTag [(o.p.id : Int), before, after]) = none := by
+  simp [chapterT, readAheadAllows, readAhead, active, entered, different]
 
 /-- THEOREM (715.2, 715.2b, 107.15): a chapter instance N of a Saga triggers exactly on a lore event of
 that Saga whose count went from below N to at least N -/
@@ -104,7 +120,9 @@ theorem chapter_on_main (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (hm : p.st
     simp only [loreEvs, hm, if_true]
     exact List.mem_map.mpr ⟨o, List.mem_filter.mpr ⟨ho, hs⟩, rfl⟩
   have hx : chapterT.pat (entW0 R X p s).g.view o' (o.p.lore + 1) (Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) = some o'.p.id := by
-    simp only [chapterT]
+    have allowed : readAheadAllows (entW0 R X p s).g.view o'.p.id (o.p.lore + 1) ((o.p.lore + 1 : Nat) : Int) = true := by
+      simp [readAheadAllows]
+    simp only [chapterT, allowed, if_true]
     rw [chapter_iff]; exact ⟨_, _, by rw [hid], by omega, by omega, rfl⟩
   have hk := kt_fires_mem _ _ o' ho' hd j chapterT ht hz _ hc _ hx
   rw [trigCtl_bf o' hz] at hk
@@ -116,15 +134,17 @@ crossing; when one lore event crosses both, both trigger (separately) -/
 theorem two_chapters (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : downNow g o.p.id = false)
     (hz : o.zone = .battlefield) (j : Nat) (ht : g.kwT[j]? = some chapterT) (n1 n2 : Nat)
     (h1 : (kwChapter, n1) ∈ kwP6 g o) (h2 : (kwChapter, n2) ∈ kwP6 g o) (b a : Int)
-    (he : e = .ext loreTag [(o.p.id : Int), b, a]) (c1 : b < n1 ∧ (n1 : Int) ≤ a) (c2 : b < n2 ∧ (n2 : Int) ≤ a) :
+    (he : e = .ext loreTag [(o.p.id : Int), b, a]) (c1 : b < n1 ∧ (n1 : Int) ≤ a) (c2 : b < n2 ∧ (n2 : Int) ≤ a)
+    (ra1 : readAheadAllows g.view o.p.id n1 a = true) (ra2 : readAheadAllows g.view o.p.id n2 a = true) :
     (⟨trigCtl o, (o.p.id, kwKey j n1 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e ∧
     (⟨trigCtl o, (o.p.id, kwKey j n2 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
-  have matchesChapter (n : Nat) (before : b < n) (after : (n : Int) ≤ a) :
+  have matchesChapter (n : Nat) (before : b < n) (after : (n : Int) ≤ a)
+      (allowed : readAheadAllows g.view o.p.id n a = true) :
       chapterT.pat g.view o n e = some o.p.id := by
     rw [he]
-    simp only [chapterT]
+    simp only [chapterT, allowed, if_true]
     exact (chapter_iff o n _ _).mpr ⟨b, a, rfl, before, after, rfl⟩
-  exact ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2),
-    kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2)⟩
+  exact ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2 ra1),
+    kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2 ra2)⟩
 
 end CR.CovW3_K15

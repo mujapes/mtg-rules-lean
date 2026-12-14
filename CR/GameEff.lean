@@ -202,6 +202,25 @@ theorem entryCounterExt_record (p : SB.Perm) (ext : Nat → List (List Int)) (ke
   simp only [entryCounterExt, if_true, nonempty, Bool.false_eq_true, if_false]
   exact List.mem_append_left _ (List.mem_map_of_mem present)
 
+/-- 702.155a: record the entry turn for later chapter triggers. Discard
+older turn records when another permanent enters. -/
+def battlefieldEntryTag : Nat := 126
+
+def battlefieldEntryExt (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int))
+    (tag : Nat) : List (List Int) :=
+  if tag = battlefieldEntryTag then
+    [(p.id : Int), (turn : Int)] :: (ext tag).filter (fun row => row[1]? == some (turn : Int))
+  else entryCounterExt p ext tag
+
+@[simp] theorem battlefieldEntryExt_counters (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int)) :
+    battlefieldEntryExt p turn ext counterStampTag = entryCounterExt p ext counterStampTag := by
+  simp [battlefieldEntryExt, battlefieldEntryTag, counterStampTag]
+
+@[simp] theorem battlefieldEntryExt_other (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int))
+    (tag : Nat) (entry : tag ≠ battlefieldEntryTag) (counter : tag ≠ counterStampTag) :
+    battlefieldEntryExt p turn ext tag = ext tag := by
+  simp [battlefieldEntryExt, entry, counter]
+
 @[simp] theorem stampSpecialCounter_objs (g : Game) (id : Nat) (kind : SpecialCounterKind) :
     (stampSpecialCounter g id kind).objs = g.objs := rfl
 
