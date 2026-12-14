@@ -74,11 +74,11 @@ theorem nameCode_present (g : Game) (s : Nat) (h : nameCode g s ≠ 0) : present
     exact ⟨o, hm, hp⟩
 
 /-- 702.87a + 711: resolving puts exactly one level counter on it (levelC + 1 on the source's Perm),
-with one counter event and a new timestamp for the kind -/
+with the updated counter count recorded and a new timestamp for the kind -/
 theorem resolves_level (R : Rules) (nm : Nat) (c : Cost) (g : Game) (s : Nat) (h : nameCode g s = nm + 1) :
     ((withLevelUp R nm c).eff (s, 2 * (R.ab nm).length + 1)).run g =
       stampCounterKind
-        { onObj g s (fun o => { o with p := addC SB.CK.level 1 o.p }) with evs := g.evs ++ [.ctr s 1] }
+        { onObj g s (fun o => { o with p := addC SB.CK.level 1 o.p }) with evs := g.evs ++ [.ctr s 1, namedCounterPlacement g s SB.CK.level 1] }
         s SB.CK.level := by
   have presentSource := nameCode_present g s (show nameCode g s ≠ 0 by rw [h]; omega)
   exact (resolves R nm c g s h).trans

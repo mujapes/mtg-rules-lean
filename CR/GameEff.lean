@@ -174,6 +174,30 @@ def SpecialCounterKind.key : SpecialCounterKind → Int
 def stampSpecialCounter (g : Game) (id : Nat) (kind : SpecialCounterKind) : Game :=
   stampCounterKey g [Int.ofNat id, kind.key]
 
+def counterPlacementEventTag : Nat := 136
+
+/-- The count immediately before and after one counter placement. Dedicated
+counter fields use the same negative kind codes as their timestamp records. -/
+def counterPlacementEvent (object : Nat) (kind : Int) (before amount : Nat) : Event :=
+  .ext counterPlacementEventTag [object, kind, before, before + amount]
+
+def specialCountersAt (g : Game) (id : Nat) (kind : SpecialCounterKind) : Nat :=
+  if kind.key == SpecialCounterKind.poison.key then ((g.pls[id]?).map (·.poison)).getD 0
+  else ((g.objs.find? fun o => o.p.id == id && o.zone == .battlefield).map fun o => match kind with
+    | .plus => o.p.plus
+    | .minus => o.p.minus
+    | .loyalty => o.p.loyalty
+    | .lore => o.p.lore
+    | .defense => o.p.defense
+    | .capped => o.p.capped
+    | .poison => 0).getD 0
+
+def specialCounterPlacement (g : Game) (id : Nat) (kind : SpecialCounterKind) (amount : Nat) : Event :=
+  counterPlacementEvent id kind.key (specialCountersAt g id kind) amount
+
+def namedCounterPlacement (g : Game) (id kind amount : Nat) : Event :=
+  counterPlacementEvent id kind (ctrsAt g id kind) amount
+
 /-- The nonempty counter families a permanent receives as it enters. -/
 def entryCounterKinds (p : SB.Perm) : List Int :=
   p.ctrs.eraseDups.map Int.ofNat ++
@@ -267,24 +291,24 @@ def prim (src : Nat) (g : Game) : Prim → Game
   | .plus t n => if n = 0 ∨ !present g t then g else
       stampSpecialCounter
         { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + n } }) with
-          evs := g.evs ++ [.ctr t n] } t .plus
+          evs := g.evs ++ [.ctr t n, specialCounterPlacement g t .plus n] } t .plus
   | .minus t n => if n = 0 ∨ !present g t then g else
       stampSpecialCounter
         { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with
-          evs := g.evs ++ [.ctr t (-(n : Int))] } t .minus
+          evs := g.evs ++ [.ctr t (-(n : Int)), specialCounterPlacement g t .minus n] } t .minus
   | .life pl d => if d = 0 ∨ !liveP g pl then g else { setLife g pl d with evs := g.evs ++ [.lifeChg pl d] }
   | .poison pl n => if n = 0 ∨ !liveP g pl then g else
       stampSpecialCounter { g with pls := g.pls.modify pl fun p => { p with poison := p.poison + n } } pl .poison
   | .ctr t k n => if n = 0 ∨ !present g t then g else
       stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
-        evs := g.evs ++ [.ctr t n] } t k
+        evs := g.evs ++ [.ctr t n, namedCounterPlacement g t k n] } t k
   | .unctr t k n => if n = 0 ∨ ctrsAt g t k = 0 then g else
       { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] }
   | .heal t n => if n = 0 ∨ !present g t then g else onObj g t (fun o => { o with p := { o.p with damage := o.p.damage - n } })
   | .loy t n => if n = 0 ∨ !present g t then g else
       stampSpecialCounter
         { onObj g t (fun o => { o with p := { o.p with loyalty := o.p.loyalty + n } }) with
-          evs := g.evs ++ [.ctr t n] } t .loyalty
+          evs := g.evs ++ [.ctr t n, specialCounterPlacement g t .loyalty n] } t .loyalty
 
 /-- 608.2c: in order. -/
 def runPrims (src : Nat) (g : Game) (ps : List Prim) : Game := ps.foldl (prim src) g
@@ -308,7 +332,7 @@ theorem prim_counter_stamp (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0)
   dsimp only
   have executed : prim src g (.ctr t k n) =
       stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
-        evs := g.evs ++ [.ctr t n] } t k := by simp [prim, hn, hp]
+        evs := g.evs ++ [.ctr t n, namedCounterPlacement g t k n] } t k := by simp [prim, hn, hp]
   refine ⟨?_, ?_, ?_⟩
   · rw [executed]; rfl
   · rw [executed]; simp [stampCounterKind, stampCounterKey, onObj]

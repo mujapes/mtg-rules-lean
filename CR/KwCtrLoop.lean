@@ -37,7 +37,7 @@ battlefield, with one counter event -/
 theorem outlast_run (src : Nat) (g : Game) (h : present g src = true) :
     (outE src).run g = stampSpecialCounter
       { onObj g src (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with
-        evs := g.evs ++ [.ctr src 1] } src .plus := by
+        evs := g.evs ++ [.ctr src 1, specialCounterPlacement g src .plus 1] } src .plus := by
   simp [outE, EffI.run, runPrims, prim, h]
 
 /-- 608.2b: the source has left the battlefield: nothing happens -/
@@ -51,7 +51,7 @@ there and N > 0) -/
 theorem reinforce_run (src t N : Nat) (g : Game) (h : present g t = true) (hN : N ≠ 0) :
     (reinE src t N).run g = stampSpecialCounter
       { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + N } }) with
-        evs := g.evs ++ [.ctr t N] } t .plus := by
+        evs := g.evs ++ [.ctr t N, specialCounterPlacement g t .plus N] } t .plus := by
   simp [reinE, EffI.run, runPrims, prim, h, hN]
 
 /-! ## 702.115 ingest -/

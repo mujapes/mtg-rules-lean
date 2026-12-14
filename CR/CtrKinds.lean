@@ -74,7 +74,7 @@ theorem reborn_count (p : SB.Perm) (k : Nat) : count p.reborn k = 0 := by
 /-- A nonzero placement on a present permanent adds counters, records their event, and stamps the kind. -/
 theorem prim_ctr (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0) (hp : present g t = true) :
     prim src g (.ctr t k n) = stampCounterKind
-      { onObj g t (fun o => { o with p := addC k n o.p }) with evs := g.evs ++ [.ctr t n] } t k := by
+      { onObj g t (fun o => { o with p := addC k n o.p }) with evs := g.evs ++ [.ctr t n, namedCounterPlacement g t k n] } t k := by
   simp [prim, hn, hp]
 
 theorem prim_ctr_gone (src : Nat) (g : Game) (t k n : Nat) (hp : present g t = false) :

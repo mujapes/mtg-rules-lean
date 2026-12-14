@@ -128,7 +128,7 @@ theorem loyG_src (g : Game) (src : Nat) (n : Int) (o : GO) (ho : o ∈ g.objs) (
 theorem prim_loy (src : Nat) (g : Game) (t n : Nat) (h : n ≠ 0) (hp : present g t = true) :
     prim src g (.loy t n) = stampSpecialCounter
       { onObj g t (fun o => { o with p := { o.p with loyalty := o.p.loyalty + n } }) with
-        evs := g.evs ++ [.ctr t n] } t .loyalty := by
+        evs := g.evs ++ [.ctr t n, specialCounterPlacement g t .loyalty n] } t .loyalty := by
   simp [prim, h, hp]
 
 end CR.ActLimit

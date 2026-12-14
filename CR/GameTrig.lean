@@ -1,4 +1,4 @@
-import CR.Game
+import CR.GameEff
 /-!
 # Triggers on the combined game state (603.2, 603.6a, 603.10a) — SBA deaths trigger
 
@@ -12,6 +12,34 @@ namespace CR.Gm
 open CR.SB
 
 abbrev GPat := GO → Event → Bool
+
+/-- 122.7: a batch of counters crosses the threshold once, even when
+several counters are placed at the same time. -/
+def nthCounterOn (object : Nat) (kind : Int) (threshold : Nat) : Event → Bool
+  | .ext tag [id, k, before, after] =>
+    tag == counterPlacementEventTag && id == (object : Int) && k == kind &&
+      decide (before < (threshold : Int) ∧ (threshold : Int) ≤ after)
+  | _ => false
+
+def nthCounterOnSelf (kind : Int) (threshold : Nat) : GPat :=
+  fun source => nthCounterOn source.p.id kind threshold
+
+theorem nthCounter_crosses (id before amount threshold : Nat) (kind : Int) :
+    nthCounterOn id kind threshold (counterPlacementEvent id kind before amount) = true ↔
+      before < threshold ∧ threshold ≤ before + amount := by
+  simp [nthCounterOn, counterPlacementEvent] <;> omega
+
+/-- A successful primitive addition exposes the kind and its threshold
+crossing to the ordinary trigger collector. -/
+theorem primCounter_crosses (source : Nat) (g : Game) (id kind amount threshold : Nat)
+    (nonzero : amount ≠ 0) (live : present g id = true) :
+    let event := namedCounterPlacement g id kind amount
+    event ∈ (prim source g (.ctr id kind amount)).evs ∧
+      (nthCounterOn id kind threshold event = true ↔
+        ctrsAt g id kind < threshold ∧ threshold ≤ ctrsAt g id kind + amount) := by
+  refine ⟨?_, nthCounter_crosses _ _ _ _ _⟩
+  simp [prim, nonzero, live]
+
 
 /-- 603.10a (R23, GAPS 318): zones visible to all players (400.2); an object leaving one of them for a
 hand or library "that all players can see" looks back (face-down exile is not separated: OWN CALL R23-2) -/

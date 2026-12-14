@@ -37,7 +37,7 @@ theorem blight_needs_creature (g : Game) (pl n : Nat) (hn : n ≠ 0)
 theorem plus_one (src : Nat) (g : Game) (t : Nat) (h : present g t = true) :
     prim src g (.plus t 1) = stampSpecialCounter
       { onObj g t (fun o => { o with p := { o.p with plus := o.p.plus + 1 } }) with
-        evs := g.evs ++ [.ctr t 1] } t .plus := by
+        evs := g.evs ++ [.ctr t 1, specialCounterPlacement g t .plus 1] } t .plus := by
   simp [prim, h]
 
 /-- 608.2b: a target that is gone gets nothing -/
@@ -48,7 +48,7 @@ theorem plus_gone (src : Nat) (g : Game) (t n : Nat) (h : present g t = false) :
 theorem blight_run (src : Nat) (g : Game) (t n : Nat) (h : present g t = true) (hn : n ≠ 0) :
     prim src g (.minus t n) = stampSpecialCounter
       { onObj g t (fun o => { o with p := { o.p with minus := o.p.minus + n } }) with
-        evs := g.evs ++ [.ctr t (-(n : Int))] } t .minus := by
+        evs := g.evs ++ [.ctr t (-(n : Int)), specialCounterPlacement g t .minus n] } t .minus := by
   simp [prim, h, hn]
 
 /-- blight 0 does nothing -/
