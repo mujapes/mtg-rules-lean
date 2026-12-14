@@ -967,6 +967,82 @@ def motionRow : GV → Event → List (Nat × Nat) := fun _ e =>
       ((a.drop 2).map Int.toNat).map (fun i => ((a.getD 1 0).toNat, i)) else []
   | _ => []
 
+/-! ## Opening Attractions (701.51, 718.3) -/
+
+/-- Event payload: the player opening the Attraction and its new battlefield identity. -/
+def attractionOpenedTag : Nat := 109
+
+def attractionOpened : Event → Option (Nat × Nat)
+  | .ext tag [player, id] =>
+    if tag = attractionOpenedTag ∧ 0 ≤ player ∧ 0 ≤ id then some (player.toNat, id.toNat) else none
+  | _ => none
+
+def attractionTop (g : Game) (player : Nat) : Option Nat :=
+  if liveP g player then
+    (deck g kAttr player).head?.filter (fun id => (objById g id).any (fun o =>
+      o.zone == .command && o.owner == player && o.p.ctype.testBit SB.CT.artifact &&
+      o.p.subs.contains Sub.attraction && !o.token))
+  else none
+
+def attractionDeckExit (g : Game) (old start : Nat) : Option Event :=
+  (g.evs.drop start).find? fun
+    | .zone id _ .command _ => id == old
+    | _ => false
+
+/-- Remove the card that actually moved, even if a replacement changed its
+destination. Only arrival on the battlefield completes the open action. -/
+def finishOpenAttraction (player old start : Nat) (g : Game) : Game :=
+  match attractionDeckExit g old start with
+  | some (.zone _ new .command destination) =>
+    { g with
+      ext := setL deckTag kAttr player ((deck g kAttr player).erase old) g.ext
+      down := g.down.filter (·.1 != old)
+      evs := if destination = .battlefield then
+        g.evs ++ [.ext attractionOpenedTag [(player : Int), (new : Int)]]
+      else g.evs }
+  | _ => g
+
+theorem finishOpenAttraction_book (player old start : Nat) : BookOnly (finishOpenAttraction player old start) := by
+  intro g
+  unfold finishOpenAttraction
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- Open the top Attraction via the normal zone change, including entry
+replacements. The completion event is conditional on the actual destination. -/
+def openAttraction (player : Nat) : EffI :=
+  .look (fun g => ((attractionTop g player).map Nat.succ).getD 0) fun
+    | 0 => .prims 0 []
+    | old + 1 =>
+      .look (fun g => g.evs.length) fun start =>
+        .seq (.move old .battlefield)
+          (.book (finishOpenAttraction player old start) (finishOpenAttraction_book player old start))
+
+theorem openAttraction_empty (player : Nat) (g : Game) (empty : deck g kAttr player = []) :
+    (openAttraction player).run g = g := by
+  by_cases live : liveP g player <;> simp [openAttraction, attractionTop, live, empty, EffI.run, runPrims]
+
+theorem openAttraction_moves_top (player old : Nat) (g : Game) (top : attractionTop g player = some old) :
+    (openAttraction player).run g =
+      finishOpenAttraction player old g.evs.length ((EffI.move old .battlefield).run g) := by
+  simp only [openAttraction, top, Option.map_some, Option.getD_some, EffI.run]
+
+theorem finishOpenAttraction_entered (player old start new : Nat) (g : Game)
+    (entered : attractionDeckExit g old start = some (.zone old new .command .battlefield)) :
+    (finishOpenAttraction player old start g).evs =
+      g.evs ++ [.ext attractionOpenedTag [(player : Int), (new : Int)]] := by
+  simp [finishOpenAttraction, entered]
+
+theorem finishOpenAttraction_replaced (player old start new : Nat) (g : Game) (dest : Zone)
+    (moved : attractionDeckExit g old start = some (.zone old new .command dest))
+    (elsewhere : dest ≠ .battlefield) :
+    (finishOpenAttraction player old start g).evs = g.evs := by
+  simp [finishOpenAttraction, moved, elsewhere]
+
+theorem finishOpenAttraction_prevented (player old start : Nat) (g : Game)
+    (stayed : attractionDeckExit g old start = none) :
+    finishOpenAttraction player old start g = g := by
+  simp [finishOpenAttraction, stayed]
+
 /-- 718.4/718.5: the visit abilities of an Attraction trigger on its controller's roll to visit (kind 1)
 when the result is one of its lit numbers (card data under litTag, keyed by card name) -/
 def lit (v : GV) (o : GO) (r : Nat) : Bool :=

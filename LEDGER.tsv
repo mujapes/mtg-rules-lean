@@ -1598,9 +1598,9 @@ rule	class	status	theorem	needs	note
 701.50e	behaviour	proved	KwConnive.connive_zero	BA/701.50-Connive	R101: theorem is this rule's own content, credited to no other rule
 701.50f	behaviour	proved	CovW3_K25.connive_end	BA/701.50-Connive	W0b -> W3: missing hook: connive N draws N, discards N, counts nonland discards (needs discard result binding) and APNAP order for simultaneous connives | W3: the connive event [15, permanent, N] is logged after the whole process, whatever was possible
 701.51	heading	open			
-701.51a	behaviour	open		B6	
-701.51b	behaviour	open		B6	
-701.51c	behaviour	open		B6	
+701.51a	behaviour	proved-guarded	CZDeck.openAttraction_empty	B6	Opening an Attraction with no card in the player’s Attraction deck leaves the game unchanged.
+701.51b	behaviour	proved-guarded	CZDeck.openAttraction_moves_top	B6	The player’s verified top Attraction uses the normal zone-change and entry path. The deck removes the card after a successful move.
+701.51c	behaviour	proved-guarded	CZDeck.finishOpenAttraction_entered; CZDeck.finishOpenAttraction_replaced; CZDeck.finishOpenAttraction_prevented	B6	The open event names the new battlefield identity. A prevented move or a different destination does not emit it.
 701.52	heading	open			cited only in module header KwVisitLoop
 701.52a	behaviour	proved	KwVisitLoop.visited_iff		
 701.53	heading	open			cited only in module header KwIncubate
@@ -2723,7 +2723,7 @@ rule	class	status	theorem	needs	note
 718.2	behaviour	open		B6	
 718.2a	none	open			
 718.2b	none	open			
-718.3	behaviour	open		B6	
+718.3	behaviour	proved-guarded	CZDeck.openAttraction_moves_top	B6	Opening an Attraction moves the player’s top card from the command zone through the battlefield-entry path.
 718.4	behaviour	open		B6	
 718.5	behaviour	open		B6	
 718.6	behaviour	open		B6	
