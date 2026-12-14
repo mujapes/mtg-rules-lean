@@ -105,6 +105,43 @@ theorem printedAbility_iff (g : Game) (pl s ability : Nat) :
     printedAbility g pl s = some ability ↔ kindOf g pl s = 1 ∧ (aOf g pl s).toNat = ability := by
   by_cases kind : kindOf g pl s = 1 <;> simp [printedAbility, kind]
 
+/-- Read the printed word from a selected name sticker. Older access rows may
+lack a printed word. -/
+def printedName (g : Game) (pl s : Nat) : Option (List Char) := do
+  let access ← acc g pl s
+  let codes := access.drop 6
+  if access[2]? == some 0 && !codes.isEmpty then
+    some (codes.map (fun code => Char.ofNat code.toNat))
+  else none
+
+/-- 123.6d: count occurrences of the requested letters, ignoring case.
+Duplicating a requested letter does not count a printed occurrence twice. -/
+def printedLettersCount (g : Game) (pl s : Nat) (requested : List Char) : Option Nat :=
+  (printedName g pl s).map (fun word =>
+    let letters := requested.map Char.toLower
+    (word.filter (fun c => letters.contains c.toLower)).length)
+
+def printedLetterCount (g : Game) (pl s : Nat) (letter : Char) : Option Nat :=
+  printedLettersCount g pl s [letter]
+
+theorem printedLetterCount_case (g : Game) (pl s : Nat) (a b : Char)
+    (sameLetter : a.toLower = b.toLower) :
+    printedLetterCount g pl s a = printedLetterCount g pl s b := by
+  simp only [printedLetterCount, printedLettersCount, List.map_cons, List.map_nil, sameLetter]
+
+/-- 123.6e: each of A, E, I, O, U, and Y counts at most once. -/
+def printedUniqueVowels (g : Game) (pl s : Nat) : Option Nat :=
+  (printedName g pl s).map (fun word =>
+    let letters := word.map Char.toLower
+    (['a', 'e', 'i', 'o', 'u', 'y'].filter letters.contains).length)
+
+theorem printedUniqueVowels_le_six (g : Game) (pl s n : Nat)
+    (result : printedUniqueVowels g pl s = some n) : n ≤ 6 := by
+  simp only [printedUniqueVowels, Option.map_eq_some_iff] at result
+  obtain ⟨word, _, count⟩ := result
+  rw [← count]
+  exact List.length_filter_le _ _
+
 /-- the sticker row once placed -/
 def row (g : Game) (pl s i : Nat) : List Int :=
   [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s,

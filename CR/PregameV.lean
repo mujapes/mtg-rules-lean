@@ -44,6 +44,7 @@ structure StickerEntry where
   a : Int
   b : Int
   cost : Nat
+  printedWord : String := ""
 
 structure StickerSheet where
   id : Nat
@@ -431,7 +432,8 @@ def stickerSheetTag : Nat := 95
 
 def stickerAccessRows (pl : Nat) (sheets : List StickerSheet) : List (List Int) :=
   sheets.flatMap (fun sheet => sheet.stickers.map (fun sticker =>
-    [(pl : Int), (sticker.id : Int), sticker.kind, sticker.a, sticker.b, (sticker.cost : Int)]))
+    [(pl : Int), (sticker.id : Int), sticker.kind, sticker.a, sticker.b, (sticker.cost : Int)] ++
+      (if sticker.kind = 0 then sticker.printedWord.toList.map (fun c => (c.toNat : Int)) else [])))
 
 /-- Selected sheets stay public. Replace the seat's prior access records
 with the stickers on those sheets. -/

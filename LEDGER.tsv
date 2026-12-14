@@ -498,8 +498,8 @@ rule	class	status	theorem	needs	note
 123.6a	behaviour	open		B6	
 123.6b	behaviour	open		B6	
 123.6c	behaviour	open		B6	
-123.6d	behaviour	open		B6	
-123.6e	behaviour	open		B6	
+123.6d	behaviour	proved-guarded	CR.Sticker.printedLetterCount_case	B6	Selected name sticker data supplies the printed word; count occurrences of one or more requested letters ignoring case.
+123.6e	behaviour	proved-guarded	CR.Sticker.printedUniqueVowels_le_six	B6	Selected name sticker data supplies the printed word; count distinct case-folded vowels a e i o u y.
 123.7	behaviour	partial	CovW4_K37.ability_sticker	B6	Keyword ability stickers contribute a layer-6 row. General printed abilities and persistence across public zone changes remain open.
 123.7a	behaviour	partial	Sticker.printedAbility_iff	B6	The printed keyword is read from the sticker’s declaration independently of layer effects. General printed abilities remain open.
 123.8	behaviour	partial	CovW4_K37.pt_sticker; Sticker.put_later	B6	The layer-7b reader applies the printed setting effect to the current holder across ordinary public-zone moves. Full type eligibility and timestamp renewal remain open.
