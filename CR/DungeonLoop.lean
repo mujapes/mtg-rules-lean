@@ -1,6 +1,8 @@
 import CR.ExtStore
 import CR.KwTrigGen
 import CR.Venture
+import CR.DungeonSba
+import CR.GameLeaveAll
 /-!
 # 309 dungeons on the real loop (R107, GAPS 311 (a)) — a LEAF module
 
@@ -179,7 +181,7 @@ theorem ventureInto_continue (ds : Nat → Dungeon) (owns : Nat → List Nat)
     (available : (ds d).exits r = [] → pick ∈ owns player) :
     (ventureInto ds owns quality player pick nxt).run g = (ventureE ds player pick nxt).run g := by
   by_cases bottom : (ds d).exits r = []
-  · simp [ventureInto, EffI.run, ventureIntoLegal, inside, bottom, available bottom]
+  · simp [ventureInto, EffI.run, ventureIntoLegal, inside, available bottom]
   · simp [ventureInto, EffI.run, ventureIntoLegal, inside, bottom]
 
 /-! ## 309.4c: room abilities on the game loop -/
@@ -227,6 +229,8 @@ theorem room_trigger_waiting (ds : Nat → Dungeon) (player pick nxt : Nat) (g :
   refine ⟨j, roomRow d r, row, (player, d), ?_, rfl⟩
   simp [roomRow_event]
 
+def dungeonRoomRowsTag : Nat := 113
+
 /-- Install the printed room effects in the same trigger table used by other
 game events. Each table entry identifies the dungeon, room and printed effect. -/
 def configureRooms (rules : Rules) (g : Game) (rooms : List (Nat × Nat × (Nat → EffI))) :
@@ -241,7 +245,141 @@ def configureRooms (rules : Rules) (g : Game) (rooms : List (Nat × Nat × (Nat 
   if base + rooms.length ≤ 64 && rules.table.n ≤ 64 &&
       decide (rooms.map (fun (d, r, _) => (d, r))).Nodup then
     some ({ rules with eff := roomEffect },
-      { g with gT := g.gT ++ rooms.map (fun (d, r, _) => roomRow d r) })
+      { g with
+        gT := g.gT ++ rooms.map (fun (d, r, _) => roomRow d r)
+        ext := fun tag => if tag = dungeonRoomRowsTag then
+          g.ext tag ++ rooms.zipIdx.map (fun ((d, _, _), i) => [(base + i : Nat), d])
+          else g.ext tag })
   else none
+
+/-- A room ability with this dungeon as its source is waiting or on the stack. -/
+def isDungeonRoomAbility (g : Game) (owner dungeon : Nat) (entry : Nat × Nat) : Bool :=
+  isGT entry && ktC entry == owner && entry.1 == dungeon &&
+    (g.ext dungeonRoomRowsTag).contains [(ktJ entry : Int), dungeon]
+
+def roomAbilityOutstanding (s : WG) (owner dungeon : Nat) : Bool :=
+  s.stack.any (isDungeonRoomAbility s.g owner dungeon) ||
+    s.pend.any (fun w => isDungeonRoomAbility s.g owner dungeon w.ab)
+
+private def playerDungeonSba (ds : Nat → Dungeon) (s : WG) (g : Game) (player : Nat) : Game :=
+  let before := stOf g player
+  match before.cur with
+  | some (d, _) =>
+    let pending := roomAbilityOutstanding s player d
+    if Dng.sbaApplies ds pending before then put g dngTag (enc player (Dng.sba ds pending before))
+    else g
+  | none => g
+
+private theorem playerDungeonSba_frame (ds : Nat → Dungeon) (s : WG) (g : Game) (player : Nat) :
+    (playerDungeonSba ds s g player).objs = g.objs ∧
+      (playerDungeonSba ds s g player).fresh = g.fresh := by
+  unfold playerDungeonSba
+  dsimp only
+  split
+  · split <;> exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+
+theorem playerDungeonSba_waits (ds : Nat → Dungeon) (s : WG) (g : Game) (player d r : Nat)
+    (inside : (stOf g player).cur = some (d, r)) (pending : roomAbilityOutstanding s player d = true) :
+    playerDungeonSba ds s g player = g := by
+  simp [playerDungeonSba, Dng.sbaApplies, inside, pending]
+
+theorem playerDungeonSba_completes (ds : Nat → Dungeon) (s : WG) (g : Game) (player d r : Nat)
+    (inside : (stOf g player).cur = some (d, r)) (bottom : (ds d).exits r = [])
+    (done : roomAbilityOutstanding s player d = false) :
+    (stOf (playerDungeonSba ds s g player) player).cur = none ∧
+      (stOf (playerDungeonSba ds s g player) player).completed = (stOf g player).completed + 1 := by
+  simp only [playerDungeonSba, inside, done, Dng.sbaApplies, bottom, eq_self, decide_true,
+    Bool.not_false, Bool.and_self, ite_true]
+  have tailRow : (enc player (Dng.sba ds false (stOf g player))).head? = some (player : Int) := by
+    unfold enc
+    split <;> rfl
+  have state : stOf (put g dngTag (enc player (Dng.sba ds false (stOf g player)))) player =
+      Dng.sba ds false (stOf g player) := by
+    generalize Dng.sba ds false (stOf g player) = latest at tailRow ⊢
+    unfold stOf
+    rw [rowsOf_put_self _ _ _ tailRow, List.getLast?_concat]
+    exact dec_enc _ _
+  rw [state]
+  exact Dng.sba_completes ds _ d r inside bottom
+
+/-- All dungeon completions use the same snapshot of waiting and stacked abilities. -/
+def completeDungeons (ds : Nat → Dungeon) (s : WG) : Game :=
+  (List.range s.g.pls.length).foldl (playerDungeonSba ds s) s.g
+
+theorem completeDungeons_frame (ds : Nat → Dungeon) (s : WG) :
+    (completeDungeons ds s).objs = s.g.objs ∧ (completeDungeons ds s).fresh = s.g.fresh := by
+  have frame : ∀ (players : List Nat) (g : Game),
+      (players.foldl (playerDungeonSba ds s) g).objs = g.objs ∧
+        (players.foldl (playerDungeonSba ds s) g).fresh = g.fresh := by
+    intro players
+    induction players with
+    | nil => intro g; simp
+    | cons player rest ih =>
+      intro g
+      have previous := ih (playerDungeonSba ds s g player)
+      have step := playerDungeonSba_frame ds s g player
+      exact ⟨previous.1.trans step.1, previous.2.trans step.2⟩
+  exact frame _ s.g
+
+open CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+def applyDungeonSba (ds : Nat → Dungeon) (s : FC) : FC :=
+  { s with cc := { s.cc with c := setGame (completeDungeons ds s.cc.c.ps.s) s.cc.c } }
+
+theorem applyDungeonSba_ok (ds : Nat → Dungeon) (s : FC) (h : FCOK s) :
+    FCOK (applyDungeonSba ds s) := by
+  let completed := completeDungeons ds s.cc.c.ps.s
+  have frame := completeDungeons_frame ds s.cc.c.ps.s
+  have ids : completed.objs.map (fun o => (o.p.id, o.zone)) =
+      s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := congrArg _ frame.1
+  have zones : completed.objs.map zt = s.cc.c.ps.s.g.objs.map zt := congrArg _ frame.1
+  refine ⟨setGame_inv completed s.cc.c h.1 ids frame.2 zones, ?_, ?_⟩
+  · exact v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1
+  · simpa only [CombatOK, applyDungeonSba, setGame, onBfId, frame.1] using h.2.2
+
+/-- 309.6 and 704.5t: at a priority boundary, inspect the waiting and stacked
+room abilities before removing dungeons, then settle the resulting game state. -/
+def dungeonPriority (ds : Nat → Dungeon) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (X : RCtx) (s : FC) : FC :=
+  if !s.cc.c.ps.stepDone && !waitF s && !needProt s && !gameOver R.table.n s &&
+      (List.range s.cc.c.ps.s.g.pls.length).any (fun player =>
+        match (stOf s.cc.c.ps.s.g player).cur with
+        | some (d, _) => Dng.sbaApplies ds (roomAbilityOutstanding s.cc.c.ps.s player d)
+            (stOf s.cc.c.ps.s.g player)
+        | none => false) then
+    annFC R ctr cpy dest tgt legal X (purgeFC R (applyDungeonSba ds s))
+  else s
+
+theorem dungeonPriority_ok (ds : Nat → Dungeon) (R ctr cpy dest tgt legal X) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (dungeonPriority ds R ctr cpy dest tgt legal X s) ∧
+      FCPrio R.table.n (dungeonPriority ds R ctr cpy dest tgt legal X s) ∧
+      Settled (dungeonPriority ds R ctr cpy dest tgt legal X s) := by
+  unfold dungeonPriority
+  split
+  · have settled := purgeFC_all R _ (applyDungeonSba_ok ds s h) hp
+    exact annFC_all R ctr cpy dest tgt legal X _ settled.1 settled.2.1 settled.2.2
+  · exact ⟨h, hp, hs⟩
+
+/-- Run dungeon completions after each input's announced triggers settle. -/
+def dungeonRun (ds : Nat → Dungeon) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (X : RCtx) (a : Bool) (inputs : List FIn) (s : FC) : FC :=
+  inputs.foldl (fun current input => dungeonPriority ds R ctr cpy dest tgt legal X
+    (lstep R ctr cpy dest tgt legal X a current input)) s
+
+theorem dungeonRun_ok (ds : Nat → Dungeon) (R ctr cpy dest tgt legal X a)
+    (inputs : List FIn) (s : FC) (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (dungeonRun ds R ctr cpy dest tgt legal X a inputs s) ∧
+      FCPrio R.table.n (dungeonRun ds R ctr cpy dest tgt legal X a inputs s) ∧
+      Settled (dungeonRun ds R ctr cpy dest tgt legal X a inputs s) := by
+  induction inputs generalizing s with
+  | nil => exact ⟨h, hp, hs⟩
+  | cons input rest ih =>
+    have next := lstep_all R ctr cpy dest tgt legal X a s input h hp hs
+    have completed := dungeonPriority_ok ds R ctr cpy dest tgt legal X _ next.1 next.2.1 next.2.2
+    exact ih _ completed.1 completed.2.1 completed.2.2
 
 end CR.DungeonLoop
