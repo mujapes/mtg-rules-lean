@@ -39,7 +39,7 @@ rule	class	status	theorem	needs	note
 103.2	behaviour	partial	PregameV.setupZFor	B7	Pregame runs sideboards, companions, commanders, sticker sheets and conspiracies in rule order. Sticker selection receives the random choice and inventory as inputs.
 103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
 103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
-103.2c	behaviour	proved	CovW4_K36.setupCommander_face_up	B7	The configured commander move creates a fresh face-up command-zone object. cmdr_to_command proves designation and owner preservation.
+103.2c	behaviour	proved	CovW4_K36.setupCommander_face_up	B7	The configured commander move creates a fresh face-up command-zone object and sets its commander designation, preserving any existing designation.
 103.2d	behaviour	partial	PregameV.setupStickerSeat_public	B7	The setup validates supplied sheet selections and records selected sheets publicly. The caller supplies the random draw and opened-product inventory.
 103.2e	behaviour	proved	CovW4_K36.consp_cmd	B7	Selected conspiracy cards must be in the sideboard and have the conspiracy card type. Setup moves them to command under their owner.
 103.3	behaviour	proved	Pregame.shuffle_same_cards		

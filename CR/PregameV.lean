@@ -414,11 +414,15 @@ def commandSetup (c : Cfg) (g : Game) : Game :=
     down := g.down ++ hidden.map (fun o => fdRow o.p.id)
     dlook := g.dlook ++ hidden.map (fun o => (o.owner, o.p.id)) }
 
-/-- Move the selected commander from the library to command face up. -/
+/-- Move the selected commander from the library to command face up and retain or establish its designation. -/
 def setupCommander (g : Game) (id : Nat) : Game :=
   let moved := moveFirst (fun o => o.p.id == id && o.zone == .library) .command g
   if moved.fresh = g.fresh then moved
   else { moved with
+    objs := moved.objs.map fun o =>
+      if o.p.id == g.fresh && o.zone == .command then
+        { o with cmdr := some (o.cmdr.getD id) }
+      else o
     down := moved.down.filter (fun row => row.1 != id && row.1 != g.fresh)
     dlook := moved.dlook.filter (fun row => row.2 != id && row.2 != g.fresh) }
 

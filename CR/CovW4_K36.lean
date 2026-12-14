@@ -117,10 +117,11 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
     simpa [shared, fields.2.1, fields.2.2] using sharing
   split
   · let before := (setupOpening c n init).g
-    let after := initialPlane (startOf c % n) before
-    have players : after.pls = before.pls := (initialPlane_book (startOf c % n) before).2.2.1
-    have teams : after.team = before.team := (initialPlane_book (startOf c % n)).team before
-    have sharingMode : after.tshare = before.tshare := (initialPlane_book (startOf c % n)).tshare before
+    let seat := planarPrimary before.view (startOf c % n)
+    let after := initialPlane seat before
+    have players : after.pls = before.pls := (initialPlane_book seat before).2.2.1
+    have teams : after.team = before.team := (initialPlane_book seat).team before
+    have sharingMode : after.tshare = before.tshare := (initialPlane_book seat).tshare before
     have hLife : teamLife after pl = teamLife before pl := by
       simp [teamLife, mates, teamOf, players, teams]
     have sameMode : shared after = true := by
@@ -249,15 +250,19 @@ theorem cmdr_to_command (i : Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hi : 
   simp only [Bool.and_eq_true, beq_iff_eq] at hq
   exact ⟨x, hx, h1, y, hy, hq.1, h2, h3⟩
 
-/-- The configured commander step produces a face-up command-zone object. -/
+/-- The configured commander step produces a designated face-up command-zone object. -/
 theorem setupCommander_face_up (g : Game) (o : GO) (ho : o ∈ g.objs) (hz : o.zone = .library) :
     ∃ x ∈ (setupCommander g o.p.id).objs, x.p.id = g.fresh ∧ x.zone = .command ∧
-      downNow (setupCommander g o.p.id) x.p.id = false := by
+      downNow (setupCommander g o.p.id) x.p.id = false ∧ x.cmdr.isSome = true := by
   obtain ⟨r, hr, x, hx, hi, hb⟩ :=
     GameMain.firstTo_hit (fun y => y.p.id == o.p.id && y.zone == .library) .command g.fresh g.objs
       ⟨o, ho, by simp [hz]⟩
-  refine ⟨x, ?_, hi, hb, ?_⟩
-  · simpa [setupCommander, moveFirst, hr] using hx
+  refine ⟨{ x with cmdr := some (x.cmdr.getD o.p.id) }, ?_, hi, hb, ?_, rfl⟩
+  · simpa [setupCommander, moveFirst, hr, hi, hb] using
+      (List.mem_map_of_mem (f := fun y =>
+        if y.p.id == g.fresh && y.zone == .command then
+          { y with cmdr := some (y.cmdr.getD o.p.id) }
+        else y) hx)
   · simp [downNow, setupCommander, moveFirst, hr, hi, List.any_filter]
 
 /-- 103.2e, 315.6, 905.5, 109.4g, 613.7j: the command-zone setup
