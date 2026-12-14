@@ -245,12 +245,31 @@ def atkTgtOK (g : Game) (prot : Nat → Option Nat) (n ap : Nat) (t : ATgt) : Bo
 
 def blockersOfA (blk : List (Nat × Nat)) (a : Nat) : List Nat := (blk.filter (·.2 == a)).map (·.1)
 
+/-- An object that is both the attack destination and a blocker receives
+its assigned damage as a blocker, so that damage is only counted once. -/
+def excessAssignment (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (e : Nat × Tgt × Nat) : Bool :=
+  toExcessC dfd e && (match e.2.1 with
+    | .pl _ => true
+    | .obj t => !blk.contains (t, e.1))
+
+theorem excessAssignment_no_blocker (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (e : Nat × Tgt × Nat)
+    (hb : blockersOfA blk e.1 = []) : excessAssignment blk dfd e = toExcessC dfd e := by
+  cases h : e.2.1 with
+  | pl _ => simp [excessAssignment, h]
+  | obj t =>
+    have hn : (t, e.1) ∉ blk := by
+      intro hm
+      have ht : t ∈ blockersOfA blk e.1 :=
+        List.mem_map.mpr ⟨(t, e.1), List.mem_filter.mpr ⟨hm, by simp⟩, rfl⟩
+      simp [hb] at ht
+    simp [excessAssignment, h, hn]
+
 def blkListC (g : Game) (blk : List (Nat × Nat)) (a : Nat) : List CR.Blocker :=
   (blockersOfA blk a).filterMap fun b => (permOf g b).map fun p => ⟨b, (p.tough - (p.damage : Int)).toNat⟩
 
 def assignOfC (g : Game) (blk : List (Nat × Nat)) (dfd : Nat → ATgt) (asg : List (Nat × Tgt × Nat)) (a : Nat) : CR.Assign :=
   ⟨(blkListC g blk a).map (fun b => ((asg.filter fun e => e.1 == a && e.2.1 == .obj b.id).map (·.2.2)).sum),
-   ((asg.filter fun e => e.1 == a && toExcessC dfd e).map (·.2.2)).sum⟩
+   ((asg.filter fun e => e.1 == a && excessAssignment blk dfd e).map (·.2.2)).sum⟩
 
 def powerOf (g : Game) (i : Nat) : Nat := match permOf g i with | some p => p.power | none => 0
 
@@ -274,6 +293,36 @@ def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat 
     List (Nat × Tgt × Nat) :=
   if asg.all (fun e => ds.contains e.1 && combatLegal atk blk dp e) && amountsOKC g ds atk blk dp asg then asg else []
 
+/-- A planeswalker can receive combat damage as an attack target only while
+it is still a planeswalker on the battlefield. -/
+def planeswalkerDestination (s : CC) (w : Nat) : Bool :=
+  (permOf s.c.ps.s.g w).any (·.pw)
+
+/-- A removed planeswalker cannot receive an attacker’s excess damage. An
+object that is still blocking can receive damage as a blocker. -/
+def planeswalkerAssignmentOK (s : CC) (e : Nat × Tgt × Nat) : Bool :=
+  match s.dfd e.1, e.2.1 with
+  | .pw w, .obj t =>
+      w != t || !s.atk.contains e.1 || s.blk.contains (t, e.1) || planeswalkerDestination s w
+  | _, _ => true
+
+def fightAsgC (s : CC) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
+  if asg.all (planeswalkerAssignmentOK s) then fightAsg s.c.ps.s.g ds s.atk s.blk s.dfd asg else []
+
+theorem fightAsgC_removed_planeswalker (s : CC) (ds : List Nat) (a w n : Nat)
+    (asg : List (Nat × Tgt × Nat)) (he : (a, .obj w, n) ∈ asg)
+    (ha : a ∈ s.atk) (hd : s.dfd a = .pw w) (hb : (w, a) ∉ s.blk)
+    (hp : planeswalkerDestination s w = false) : fightAsgC s ds asg = [] := by
+  have no : planeswalkerAssignmentOK s (a, .obj w, n) = false := by
+    simp [planeswalkerAssignmentOK, ha, hd, hb, hp]
+  unfold fightAsgC
+  split
+  · rename_i h
+    have yes := List.all_eq_true.mp h _ he
+    rw [no] at yes
+    contradiction
+  · rfl
+
 /-- 506.4c: a surviving attacker can still damage its blockers after its
 battle is removed from combat. With no blockers, it has no recipient. -/
 def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
@@ -283,6 +332,7 @@ def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
         ((permOf s.c.ps.s.g b).any fun p => p.pw && !p.hasType SB.CT.battle) ||
         s.c.ps.s.g.atkB.any (fun link =>
           link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
+  | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerDestination s w
   | _ => true
 
 /-- 510.4/702.7: who deals damage in this combat damage step -/
@@ -292,6 +342,14 @@ def stepDealersC (s : CC) : List Nat :=
   let dealers := if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
     else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
   dealers.filter (combatDamageAvailable s)
+
+/-- 506.4c: a removed planeswalker gives an unblocked attacker no combat damage recipient. -/
+theorem no_planeswalker_damage (s : CC) (a w : Nat) (ha : a ∈ s.atk) (hd : s.dfd a = .pw w)
+    (hb : (s.blk.any (·.2 == a)) = false) (hp : planeswalkerDestination s w = false) :
+    a ∉ stepDealersC s := by
+  have h : combatDamageAvailable s a = false := by
+    simp [combatDamageAvailable, hd, hb, hp, ha]
+  simp [stepDealersC, h]
 
 /-- 506.4c: an attacker with no blockers and no surviving battle target
 stays attacking and is omitted from the damage assignment. -/
@@ -470,7 +528,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       let ds := stepDealersC s
       let g := s.c.ps.s.g
       let cs := s.atk ++ s.blk.map (·.1)
-      { s with c := setGame (damageStepR X g ds (fightAsg g ds s.atk s.blk s.dfd asg)) s.c, stage := nextStage s,
+      { s with c := setGame (damageStepR X g ds (fightAsgC s ds asg)) s.c, stage := nextStage s,
                snapFS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).fs) else s.snapFS,
                snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
     else s

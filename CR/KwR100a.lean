@@ -58,7 +58,8 @@ theorem blocked_gone_no_damage (g : Game) (ds atk : List Nat) (blk : List (Nat �
   have hf : blkFlag g blk e.1 = true := by simp [blkFlag, hb, hw, ht]
   rw [blkList_nil g blk e.1 hb, hf] at hl
   have h0 := blocked_none_left _ _ hl
-  have hle := le_sum_filter (fun e : Nat × Tgt × Nat => e.2.2) (fun x => x.1 == e.1 && toExcessC dfd x) asg e he (by simp [hx])
+  have hle := le_sum_filter (fun e : Nat × Tgt × Nat => e.2.2) (fun x => x.1 == e.1 && excessAssignment blk dfd x) asg e he
+    (by simp [excessAssignment_no_blocker blk dfd e hb, hx])
   simp only [Assign.total, assignOfC] at h0
   omega
 
@@ -87,7 +88,15 @@ theorem trample_gone_all (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)
   obtain ⟨_, hl⟩ := fight_split g ds atk blk dfd asg hne a ha hd
   have hf : blkFlag g blk a = false := by simp [blkFlag, hb, ht]
   rw [blkList_nil g blk a hb, hf] at hl
-  exact unblocked_all_to_player _ _ _ hl
+  have same : (fun e : Nat × Tgt × Nat => e.1 == a && excessAssignment blk dfd e) =
+      (fun e => e.1 == a && toExcessC dfd e) := by
+    funext e
+    by_cases he : e.1 = a
+    · have h := excessAssignment_no_blocker blk dfd e (by simpa [he] using hb)
+      simp [h]
+    · have no : (e.1 == a) = false := by simpa using he
+      simp only [no, Bool.false_and]
+  simpa only [assignOfC, same] using unblocked_all_to_player _ _ _ hl
 
 /-! ## cost keywords: one record per kind -/
 

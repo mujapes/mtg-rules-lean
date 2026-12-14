@@ -148,7 +148,7 @@ rule	class	status	theorem	needs	note
 107.4c	behaviour	proved	ReduceSym.colorless_needs_type		
 107.4d	behaviour	proved	ReduceSym.zero_paid		
 107.4e	behaviour	open	ReduceSym.RSym	R101 (c) needs hybrid symbol payment either way in cast payment	R101 (c) needs hybrid symbol payment either way in cast payment | W2 open: hybrid payment either way: Cost has no hybrid symbols (ReduceSym is standalone); needs hybrid in Cost + a payment choice in castC (W6)
-107.4f	behaviour	proved	GameValidAllP4.phyG_ok		
+107.4f	behaviour	partial	Gm.phy_split	Hybrid symbols and explicit life choices outside casting	The explicit cast splits single-color symbols between mana and life. Ordinary mana payments, including activation, face-up and mana-only ward costs, charge colored mana for each unresolved symbol. See Gm.cast_phy_short and WardCost.ward_phy_short.
 107.4g	none	open		S107-NumbersandSymbols	R110: definition / vocabulary / physical procedure, no machine behaviour
 107.4h	behaviour	proved	SnowCost.payS_short		
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
@@ -216,7 +216,7 @@ rule	class	status	theorem	needs	note
 111.2	behaviour	proved	TokenWords.made_owner_ctrl		
 111.3	behaviour	proved	TokenChars111.chars_defined		
 111.4	behaviour	partial	CovW1b_K11.token_name_subs	R101 (c) needs token name/subtype setting on create	SWEEP: partial stays: names are Nat codes (Perm.name); the default token name "subtypes + Token" needs a name derived from the subtype list in the token profile (GameValidP2 EffI.token takes a fixed profile); name/subtype independence after creation is CovW1b_K11
-111.5	behaviour	proved	CovR96c.copy_nonperm_none		
+111.5	behaviour	partial	ReplGame.token_copy_nonpermanent	Entry prohibitions based on the hypothetical token characteristics	A token-copy effect that selects an instant or sorcery creates nothing and consumes no replacement rows.
 111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)
 111.7	behaviour	proved	KwR110f.token_ceases	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R110: on Gm.step: token off battlefield (not phased) makes applies true and act = none (run_drop: dropped, no new object/event)
 111.8	behaviour	partial	HubR111.token_stays	S111-Tokens	SWEEP: needs mover-side token fixing: making a token that left the battlefield stay put needs GameValidP3 discSelf (hand->graveyard discard cost) and every hand/library mover to refuse tokens together (W0c fixd attempt contradicted discSelf); hub item
@@ -410,7 +410,7 @@ rule	class	status	theorem	needs	note
 119.3	behaviour	proved	LifeGame.life_adjusts		
 119.4	behaviour	proved	GameCosts.life_needs_total		
 119.4a	behaviour	partial	TeamR106.pay_life_team	Simultaneous team payments	A single payer reads and spends the shared life total.
-119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
+119.4b	behaviour	partial	WardCost.life_zero	Other payment paths	A zero-life ward part leaves the game and the mana pool unchanged before the next part. GameValidAllP6.phyPaymentOK_zero proves that paying no life for Phyrexian symbols is allowed regardless of life totals or prohibition rows.
 119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
 119.7	behaviour	partial	Gm.gainFromDamage_prohibited	Life exchange and redistribution	A prohibited lifelink gain leaves the damage events intact and writes back the replacement state.
@@ -915,10 +915,10 @@ rule	class	status	theorem	needs	note
 506.3e	behaviour	proved	CovW3_K02.joinBlk_refused	S506-CombatPhase	W3b: the attacker isn't attacking the entering creature's controller / their planeswalker / a battle they protect: never a blocking creature
 506.3f	behaviour	proved	JoinCombat.battle_never		
 506.3g	behaviour	open		S506-CombatPhase	W1 open: the protector map is CS.prot (combat state) while SBAs run on Game; 704.5x/y and protector-change rules need prot on Game (W6) | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: effects making a battle attack/block: joinAtk does not filter battles | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
-506.4	behaviour	proved	DayNightLoop.check_only_dn		
+506.4	behaviour	partial	GameValidStack.prune_battle_removed	Other causes of combat removal	The loop removes attacking and blocking creatures that leave the battlefield, stop being creatures, or become Battles. It removes blocks whose attacker is gone and retires invalid Battle target links.
 506.4a	behaviour	proved	CovSweep_Loop.declared_stay		SWEEP: proved on the machine (CovSweep_Loop.declared_stay)
 506.4b	behaviour	proved	CombatStay.tap_keeps_combat		
-506.4c	behaviour	proved	ConsistGame.removed_may_be_blocked		
+506.4c	behaviour	partial	GameValidStack.fightAsgC_removed_planeswalker	Earlier target removal and mixed-type Battle changes	An absent or former planeswalker cannot receive damage as an attack target. An unblocked attacker with no target stays attacking, and a creature that still blocks can receive damage as a blocker. See GameValidStack.no_planeswalker_damage and GameValidStack.no_battle_damage.
 506.4d	behaviour	open		S506-CombatPhase	W3 open: a permanent both blocking and an attacked planeswalker: prune reads creature status only; the planeswalker side of combat is not tracked
 506.4e	behaviour	open		S506-CombatPhase	W1 open: the protector map is CS.prot (combat state) while SBAs run on Game; 704.5x/y and protector-change rules need prot on Game (W6) | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c: removal from combat when it stops being a planeswalker/battle: combat state not refreshed by type changes | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 506.5	none	open	Events.Event	S506-CombatPhase	vocabulary: "attacks/blocks alone" definitions
@@ -934,9 +934,9 @@ rule	class	status	theorem	needs	note
 506.8g	behaviour	proved	CovW2b_K03.ability_windows	S506-CombatPhase	W2 (2026-12-11)
 507.1	behaviour	open	TurnTBA.atStart	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer
 507.2	behaviour	proved	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)
-508.1	behaviour	proved	DeclGate.repeat_attack_refused		
-508.1a	behaviour	proved	DeclM.attacker_can_attack		R112: restated on the machine (DeclM.attacker_can_attack)
-508.1b	behaviour	proved	CovW1c_K16.attack_battle_iff	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal	PARTIAL: atkTgtOK helper unfolding; need declare-attackers move theorem that announced targets are legal | W1b obstacle (B5): the protector map is CS.prot (combat state, written by CMove.protect, read by blocking); SBAs run on Game. Mirroring it into Game turns CMove.apply0 .protect (stated identity on the game, CardTypesP3:169) into a game write in every invariant's protect case, and a protector reassignment in the SBA (704.5x/y "chooses") has no weight in the per-object measure (Gm.m/SB.w), so Gm.dec needs a new decreasing component | W1c B4: a battle can be attacked exactly when its protector (as of now) is another seated player
+508.1	behaviour	partial	CovR95a.attack_illegal_target_rollback	Full declaration restrictions and requirements in the canonical loop	The canonical input rejects the entire declaration for a bad target, ineligible attacker, duplicate, or an already completed declaration. See CovR95a.attack_repeat_rollback.
+508.1a	behaviour	proved	DeclM.attacker_can_attack		The declaration accepts untapped eligible creatures and excludes creatures that are also battles.
+508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender	Full shared-team declaration and defending-player selection	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration.
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
 508.1d	behaviour	proved	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong
 508.1e	behaviour	proved	CovR94.band_announce		
@@ -973,8 +973,8 @@ rule	class	status	theorem	needs	note
 508.7d	behaviour	open		S508-DeclareAttackersStep	
 508.7e	behaviour	open		S508-DeclareAttackersStep	
 508.8	behaviour	proved	GameAttack.no_attackers_skip		
-509.1	behaviour	proved	DeclGate.repeat_block_refused		
-509.1a	behaviour	proved	DeclM.block_eligible		R112: restated on the machine (DeclM.block_eligible)
+509.1	behaviour	partial	CovR95a.block_illegal_pair_rollback	Complete declaration legality across defending players	The canonical input rejects a repeated declaration, a duplicate pair, or any declaration whose proposed pairs fail the modeled restrictions.
+509.1a	behaviour	partial	DeclM.declared_blocker_not_battle	Complete blocker declaration and variant limits	The loop rejects battles as blockers. DeclM.block_eligible connects accepted pairs to the defending player and the declared attacking creature.
 509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
 509.1c	behaviour	proved	BlockGame.blocked_max		
 509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost | W3 open: block costs: as 508.1g for CMove.block
@@ -1334,7 +1334,7 @@ rule	class	status	theorem	needs	note
 616.1d	behaviour	open		B8	W1 open: ETB replacement ordering (614.12/614.13/616.1b-d): RCtx has no entry-event replacement list with tiers for control/copy/back face; entry hooks (entT/entP1/entH) are fixed functions (W6) | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): enter-transformed is ext tag 6 read after the move (EnterTF), not ordered in 616.1 with entC | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 616.1e	behaviour	proved	ReplaceM.any_same_tier		R112: restated on the machine (ReplaceM.any_same_tier)
 616.1f	behaviour	proved	ReplaceM.repeat_step		R112: restated on the machine (ReplaceM.repeat_step)
-616.1g	behaviour	open		B8	W1 open: nested replacement application: not stated in W1
+616.1g	behaviour	partial	ReplGame.token_template_read_once	B8	Fixed and selected token templates use the creation replacement outcome for the count. A selected template is read before write-back and retained for every token. Creation write-back precedes the per-token entry hooks. General entry replacement rows remain open.
 616.2	behaviour	proved	ReplaceM.becomes_applicable		R112: restated on the machine (ReplaceM.becomes_applicable)
 700.1	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour

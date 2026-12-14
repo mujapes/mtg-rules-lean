@@ -6,7 +6,7 @@ MODLIST: module names to import (one per line, e.g. CR.Game); NAMES: ledger theo
 as in ledger.tsv column 4). OUT: TSV `name  full  class  loopConsts  guards  islandConsts`.
 L = definitions in the transitive closure (over definition values) of the loop entry CR.Gm.lrun /
 CR.GameLeaveAll.lrun (whichever exists). Statement constants = Expr.getUsedConstants of the theorem's type.
-class (v2, 12-11): loop = the statement speaks about a loop state (Game/WG/CS/PS/FC/S) AND mentions a definition in L
+class (v2, 12-11): loop = the statement speaks about a loop state (Game/WG/CS/PS/FC/FS/CC/S) AND mentions a definition in L
 (or a builder of the loop's Rules/RCtx/SAct/EffI: card data) whose type mentions such a state; helper = only stateless L helpers;
 old v1 text: loop (a project definition in L that is not a structure projection/constructor in the statement),
 guarded (loop, and a hypothesis empties a continuous-effect / replacement STORE reader (isStore): lsAll*, rowsT, txtRows,
@@ -57,8 +57,8 @@ def isStore (n : Name) : Bool :=
   ["lsAll", "lsAllC", "lsAllK", "lsAllP", "lsAllPl", "rowsT", "txtRows", "desEff", "kwEffsOf", "kwPEffsOf",
    "colEffs", "reps", "ext", "ctleffs", "uOwn", "uOwnOf", "uRows", "txt"].contains s || s.endsWith "effs" || s.endsWith "EffsOf"
 
-/-- state types of the loop (in its closure): Game, WG, and the loop states CS / PS / FC / FS / S -/
-def isState (L : NameSet) (n : Name) : Bool := ["Game", "WG", "CS", "PS", "FC", "FS", "S"].contains (lastC n) && (`CR).isPrefixOf n && L.contains n
+/-- state types of the loop (in its closure): Game, WG, and the loop states CS / PS / FC / FS / CC / S -/
+def isState (L : NameSet) (n : Name) : Bool := ["Game", "WG", "CS", "PS", "FC", "FS", "CC", "S"].contains (lastC n) && (`CR).isPrefixOf n && L.contains n
 
 /-- extension-point data the loop is parameterised by (card data builds these) -/
 def isBuilderTy (n : Name) : Bool := ["Rules", "RCtx", "SAct", "EffI"].contains (lastC n) && (`CR).isPrefixOf n
