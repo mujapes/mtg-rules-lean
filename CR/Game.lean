@@ -490,7 +490,8 @@ def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
 only tapped (can only become tapped), loyalty and the kind-coded counters change -/
 def entS (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
   if z = .battlefield then
-    { p with tapped := p.tapped || (g.entH g.altp g.phyl g.ext o p).tapped,
+    { p with bctl := if o.zone = .stack then o.p.bctl else p.bctl,
+             tapped := p.tapped || (g.entH g.altp g.phyl g.ext o p).tapped,
              loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs,
              lore := (g.entH g.altp g.phyl g.ext o p).lore }   -- W3b (715.3a/b, 702.155b): lore counters it enters with
   else p
@@ -2379,6 +2380,14 @@ def entCopyZ (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm := if z = .battlef
   unfold entCopyZ; split <;> simp
 @[simp] theorem entCopyZ_ctrl (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).ctrl = p.ctrl := by
   unfold entCopyZ; split <;> simp
+@[simp] theorem entCopyZ_bctl (g : Game) (o : GO) (z : Zone) (p : Perm) :
+    (entCopyZ g o z p).bctl = p.bctl := by
+  unfold entCopyZ entCopy
+  split
+  · split
+    · rfl
+    · split <;> simp [wear]
+  · rfl
 @[simp] theorem entCopyZ_attached (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).attached = p.attached := by
   unfold entCopyZ; split <;> simp
 @[simp] theorem entCopyZ_tapped (g : Game) (o : GO) (z : Zone) (p : Perm) : (entCopyZ g o z p).tapped = p.tapped := by

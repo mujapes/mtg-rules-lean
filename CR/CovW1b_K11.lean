@@ -19,10 +19,10 @@ controller and designations) and t's printed alternatives and layout -/
 theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧
-      x.p = { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } ∧
+      x.p = { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } ∧
       x.alt = o.alt ∧ x.nrm = o.nrm ∧ x.lay = o.lay ∧ (copyWG s t c).stack.head? = some (s.g.fresh, 0) := by
   have hz : o.zone = .stack := by have := List.find?_some hf; simp at this; exact this.2
-  refine ⟨{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } },
+  refine ⟨{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } },
     ?_, rfl, hz, rfl, rfl, rfl, rfl, rfl, ?_⟩
   · simp [copyWG, hf]
   · simp [copyWG, hf]

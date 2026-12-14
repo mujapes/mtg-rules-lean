@@ -14,7 +14,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.CounterLoop
 
 /-- the object copyWG puts on the stack -/
 def copyObj (s : WG) (c : Option Nat) (o : GO) : GO :=
-  { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } }
+  { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
 
 theorem copyWG_eq (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
@@ -28,7 +28,7 @@ theorem copy_on_top (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (copyWG s t c).stack = (s.g.fresh, 0) :: s.stack ∧ (copyWG s t c).g.fresh = s.g.fresh + 1 ∧
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧ x.token = false ∧
-      x.p.ctrl = c.getD o.p.ctrl ∧ { x.p with id := o.p.id, ctrl := o.p.ctrl, des := o.p.des } = o.p := by
+      x.p.ctrl = c.getD o.p.ctrl ∧ { x.p with id := o.p.id, ctrl := o.p.ctrl, bctl := o.p.bctl, des := o.p.des } = o.p := by
   have hz := (List.find?_some hf); simp only [Bool.and_eq_true, beq_iff_eq] at hz
   rw [copyWG_eq s t c o hf]
   refine ⟨rfl, rfl, copyObj s c o, by simp, rfl, hz.2, rfl, rfl, rfl, ?_⟩

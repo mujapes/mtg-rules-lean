@@ -201,7 +201,7 @@ rule	class	status	theorem	needs	note
 110.1	behaviour	proved	PermWords.leave_not_perm		
 110.2	behaviour	proved	PopulateLoop.populate_seatOK		
 110.2a	behaviour	proved	GameMain.under_ctrl		
-110.2b	behaviour	open		S110-Permanents	SWEEP: needs the caster kept apart from the controller on a stack object: GO has owner and p.ctrl only; when Game.ctleffs moves a permanent spell to another player, moveStackObj (entCtl/zctl, Game.lean:716) gives the permanent its current controller and leaves p.bctl unset, so the default controller = the player who put the spell on the stack is not recorded
+110.2b	behaviour	proved	GameValidStack.resolving_spell_controllers	S110-Permanents	The permanent enters under the spell’s current controller and keeps the original default controller. Active control records follow it to its new battlefield object ID.
 110.3	behaviour	proved	Gm.colNow_eq	S110-Permanents	LAYER HUB 12-11: the loop reads a permanent colour (colNow) and keyword bits (kw6_eq) as printed values with every continuous effect (Game.ceffs/kweffs + layer store tag 69) applied by LayerPass.charPass in layer/timestamp order; types (tyG) still fold teffs outside the pass
 110.4	behaviour	open		S110-Permanents	RECLASS 12-11 (not a layer row): needs an entry check that an instant/sorcery card can't be put onto the battlefield (zone move stops / stays), no layer store
 110.4a	none	open		S110-Permanents	R110: definition / vocabulary / physical procedure, no machine behaviour

@@ -203,12 +203,13 @@ theorem entO_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entO g o z p).
   · rfl
   · unfold nrmP; split <;> rfl
 
-/-- R54: the resolving-spell entry hook frame: only tapped/loyalty/ctrs (W3b: and lore); everything else kept -/
+/-- The resolving-spell entry hook changes tapped status, counters, and the
+remembered default controller. -/
 theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
-    ∃ t l c r, entS g o z p = { p with tapped := t, loyalty := l, ctrs := c, lore := r } := by
+    ∃ t l c r b, entS g o z p = { p with tapped := t, loyalty := l, ctrs := c, lore := r, bctl := b } := by
   unfold entS; split
-  · exact ⟨_, _, _, _, rfl⟩
-  · exact ⟨p.tapped, p.loyalty, p.ctrs, p.lore, rfl⟩
+  · exact ⟨_, _, _, _, _, rfl⟩
+  · exact ⟨p.tapped, p.loyalty, p.ctrs, p.lore, p.bctl, rfl⟩
 
 @[simp] theorem entS_id (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).id = p.id := by
   unfold entS; split <;> rfl
@@ -217,10 +218,14 @@ theorem entS_frame (g : Game) (o : GO) (z : Zone) (p : SB.Perm) :
 @[simp] theorem entS_ctrl (g : Game) (o : GO) (z : Zone) (p : SB.Perm) : (entS g o z p).ctrl = p.ctrl := by
   unfold entS; split <;> rfl
 
-/-- R54: with no hook installed (Game defaults) the resolving entry is exactly as before -/
+/-- A default entry hook leaves the permanent unchanged when the
+original controller record is already present. -/
 @[simp] theorem entS_default (g : Game) (o : GO) (z : Zone) (p : SB.Perm)
-    (h : EntR.allH g.altp g.phyl g.ext o p = p) : entS g o z p = p := by
-  unfold entS; split <;> simp [Game.entH, h]
+    (h : EntR.allH g.altp g.phyl g.ext o p = p)
+    (hc : o.zone = .stack → o.p.bctl = p.bctl) : entS g o z p = p := by
+  by_cases hs : o.zone = .stack
+  · simp [entS, Game.entH, h, hs, hc hs]
+  · simp [entS, Game.entH, h, hs]
 
 @[simp] theorem entJA_default (g : Game) (o : GO) (z : Zone) (n : Nat)
     (h : EntR.sneakTgtV g.ext o.p.id = none) : entJA g o z n = [] := by
@@ -243,8 +248,27 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
              joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
              evs := g.evs ++ [.zone t g.fresh .stack z],
              ext := if z = .battlefield then rkX t g.fresh g.ext else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
+             ctleffs := if z = .battlefield then rekey t g.fresh g.ctleffs else g.ctleffs,
              teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs,
              pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
+
+/-- 110.2b: the permanent enters under the current spell controller
+while keeping the spell's pre-control-change controller as its default. -/
+theorem resolving_spell_controllers (g : Game) (t : Nat) (o : GO)
+    (hf : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    (∃ permanent ∈ (moveStackObj g t .battlefield).objs,
+      permanent.p.id = g.fresh ∧ permanent.p.ctrl = o.p.ctrl ∧ baseCtl permanent = baseCtl o) ∧
+    (moveStackObj g t .battlefield).ctleffs = rekey t g.fresh g.ctleffs := by
+  have hz : o.zone = .stack := by
+    have h := List.find?_some hf
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    exact h.2
+  unfold moveStackObj
+  rw [hf]
+  refine ⟨⟨_, List.mem_append_right _ (List.mem_singleton_self _), ?_, ?_, ?_⟩, rfl⟩
+  · simp [entS, entO_id]
+  · simp [entS, entO_ctrl, entCtl, zctl, hz]
+  · simp [baseCtl, entS, entO_ctrl, entCtl, zctl, hz]
 
 /-- 702.34a/702.133a/702.180a (R35, GAPS 344): a spell cast under a graveyard permission that says
 "exile it instead if it would leave the stack" (row [id] in Game.ext 11, written by the loop as it was
@@ -435,7 +459,7 @@ def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
   match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => s
   | some o =>
-    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } }],
+    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }],
                              fresh := s.g.fresh + 1 },
              stack := (s.g.fresh, 0) :: s.stack }
 
@@ -449,7 +473,7 @@ theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t 
     have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
       rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
     have v := freshMove s.g.objs s.g.fresh s.g.fresh
-      { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, des := [] } } rfl h.1.1 h.1.2
+      { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } } rfl h.1.1 h.1.2
     rw [hflt] at v
     refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
     · intro x hx hs
