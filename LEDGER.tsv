@@ -1417,9 +1417,9 @@ rule	class	status	theorem	needs	note
 701.12a	behaviour	proved	CovW0_K25.exch_all_or_nothing	BA/701.12-Exchange	W0b K25: on EffI.control/look
 701.12b	behaviour	proved	CovW0_K25.exch_control		W0b K25: on EffI.control/look
 701.12c	behaviour	proved	CovW0_K25.exchange_life	lifeDelta helper; need Game-level life exchange as gain/loss	W0 K25: on machine prims/EffI.run
-701.12d	behaviour	open		BA/701.12-Exchange	W0b -> W1: missing hook: zone-for-zone card exchange (701.12d-f) needs a simultaneous two-way mover keeping attachments (GameMove has one-way movers only) | W1 open: zone-for-zone exchange: needs a simultaneous two-way mover (W6)
+701.12d	behaviour	proved-guarded	Exch.exchangeCards_blocked	BA/701.12-Exchange	For hand, library, graveyard, exile, and command, selected cards must have the same owner. Replacement outcomes are checked before committing any move. Battlefield attachments remain a separate case.
 701.12e	behaviour	open		BA/701.12-Exchange	W0b -> W1: missing hook: zone-for-zone card exchange (701.12d-f) needs a simultaneous two-way mover keeping attachments (GameMove has one-way movers only) | W1 open: exchange with attachments: as 701.12d (W6)
-701.12f	behaviour	open		BA/701.12-Exchange	W0b -> W1: missing hook: zone-for-zone card exchange (701.12d-f) needs a simultaneous two-way mover keeping attachments (GameMove has one-way movers only) | W1 open: exchange of two zones: as 701.12d (W6)
+701.12f	behaviour	proved-guarded	Exch.exchangeZones_captures_both	BA/701.12-Exchange	The action captures both sets and still exchanges cards when one set is empty, within the supported card zones.
 701.12g	behaviour	proved-guarded	ExchangeFight.exchangeValues_unavailable	BA/701.12-Exchange	The effect captures both signed life, power, or toughness values before applying changes. A prohibited life change cancels the exchange. Ordinary replacements may modify life changes, and the 7b records set only the exchanged characteristics.
 701.12h	behaviour	open		BA/701.12-Exchange	SWEEP: needs a text-box exchange record: Game.txt holds word replacements (id, use, word a, word b) only; exchanging whole rules text needs an ability-table swap read by Rules.ab/abG
 701.13	heading	open			cited only in module header GameMoveR
