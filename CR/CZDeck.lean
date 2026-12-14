@@ -120,9 +120,34 @@ def toBottom (k pl i : Nat) (g : Game) : Game :=
 /-- every player's face-up cards of kind k to the bottom of their owners' decks (seats 0 .. n-1) -/
 def allBottom (k : Nat) (g : Game) : Game := (List.range g.pls.length).foldl (fun g pl => bottomAll k pl g) g
 
-/-- 701.31b: to planeswalk: each face-up plane / phenomenon to the bottom of its owner's planar deck,
-then the top card of the planeswalking player's planar deck face up -/
-def planeswalk (pl : Nat) (g : Game) : Game := turnUp kPlanar pl (allBottom kPlanar g)
+/-- 901.15c: a communal planar deck uses one storage seat for all players. -/
+def sharedPlanarTag : Nat := 103
+
+def sharedPlanarSlot (g : Game) : Option Nat :=
+  match g.ext sharedPlanarTag with
+  | [slot] :: _ =>
+    if 0 ≤ slot ∧ slot.toNat < g.pls.length then some slot.toNat else none
+  | _ => none
+
+def withSharedPlanarDeck (g : Game) (slot : Nat) : Game :=
+  { g with ext := fun tag => if tag = sharedPlanarTag then [[(slot : Int)]] else g.ext tag }
+
+def planarDeckSlot (g : Game) (pl : Nat) : Nat := (sharedPlanarSlot g).getD pl
+
+def planarDeckFor (g : Game) (pl : Nat) : List Nat := deck g kPlanar (planarDeckSlot g pl)
+
+/-- The storage seat can differ from the player who planeswalked. The
+planeswalk event names the player, even when it draws from a communal deck. -/
+def turnPlanarUp (pl slot : Nat) (g : Game) : Game :=
+  let up := turnUp kPlanar slot g
+  match deck g kPlanar slot with
+  | [] => up
+  | id :: _ => { up with evs := g.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (id : Int)]] }
+
+/-- 701.31b: put the current face-up planar cards on their decks' bottoms,
+then turn up the next card from the applicable planar deck. -/
+def planeswalk (pl : Nat) (g : Game) : Game :=
+  turnPlanarUp pl (planarDeckSlot g pl) (allBottom kPlanar g)
 
 /-- 701.32b: set the top scheme of pl's scheme deck in motion -/
 def setMotion (pl : Nat) (g : Game) : Game := turnUp kScheme pl g
@@ -165,8 +190,16 @@ theorem allBottom_pls (k : Nat) (g : Game) (n : Nat) (l : List Nat) :
 theorem allBottom_book (k : Nat) : BookOnly (allBottom k) := by
   intro g; unfold allBottom; exact foldl_book (bottomAll k) (bottomAll_book k) _ g
 
-theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) :=
-  show BookOnly (fun g => turnUp kPlanar pl (allBottom kPlanar g)) from BookOnly.comp (turnUp_book kPlanar pl) (allBottom_book kPlanar)
+theorem turnPlanarUp_book (pl slot : Nat) : BookOnly (turnPlanarUp pl slot) := by
+  intro g
+  unfold turnPlanarUp
+  dsimp only
+  have preserved := turnUp_book kPlanar slot g
+  split <;> exact preserved
+
+theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) := by
+  intro g
+  exact BookOnly.comp (turnPlanarUp_book pl (planarDeckSlot g pl)) (allBottom_book kPlanar) g
 
 theorem setMotion_book (pl : Nat) : BookOnly (setMotion pl) := turnUp_book kScheme pl
 

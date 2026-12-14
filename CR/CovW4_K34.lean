@@ -78,28 +78,40 @@ theorem fold_bottom (k q : Nat) : ∀ (l : List Nat) (g : Game), l.Nodup →
 plane and phenomenon of every seat (however many there are) goes to the bottom of its owner's planar deck,
 in order, then the top card of pl's planar deck is the one face-up planar card: it leaves pl's deck, is no
 longer face down (its abilities function, 901.7), and the move is logged as pl planeswalking to it -/
-theorem planeswalk_spec (pl : Nat) (g : Game) (hpl : pl < g.pls.length) (i : Nat) (r : List Nat)
-    (ht : deck g kPlanar pl ++ ups g kPlanar pl = i :: r) :
-    ups (planeswalk pl g) kPlanar pl = [i] ∧ deck (planeswalk pl g) kPlanar pl = r ∧
-    (∀ q, q < g.pls.length → q ≠ pl → ups (planeswalk pl g) kPlanar q = [] ∧
+theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.pls.length) (i : Nat) (r : List Nat)
+    (ht : planarDeckFor g pl ++ ups g kPlanar (planarDeckSlot g pl) = i :: r) :
+    let slot := planarDeckSlot g pl
+    ups (planeswalk pl g) kPlanar slot = [i] ∧ deck (planeswalk pl g) kPlanar slot = r ∧
+    (∀ q, q < g.pls.length → q ≠ slot → ups (planeswalk pl g) kPlanar q = [] ∧
         deck (planeswalk pl g) kPlanar q = deck g kPlanar q ++ ups g kPlanar q) ∧
     (planeswalk pl g).evs.getLast? = some (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) ∧
     (planeswalk pl g).objs = g.objs := by
+  let slot := planarDeckSlot g pl
+  let bottomed := allBottom kPlanar g
   have fb := fun q => fold_bottom kPlanar q (List.range g.pls.length) g (List.nodup_range)
-  have hb : deck (allBottom kPlanar g) kPlanar pl = i :: r := by
-    unfold allBottom; rw [((fb pl).1 (List.mem_range.mpr hpl)).1]; exact ht
-  have hu : ups (allBottom kPlanar g) kPlanar pl = [] := ((fb pl).1 (List.mem_range.mpr hpl)).2
-  have t := deck_turnUp kPlanar pl i r (allBottom kPlanar g) hb
-  refine ⟨?_, t.1, ?_, ?_, (planeswalk_book pl g).1⟩
-  · show ups (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar pl = [i]
-    rw [t.2.1, hu]; rfl
+  have hb : deck bottomed kPlanar slot = i :: r := ((fb slot).1 (List.mem_range.mpr hslot)).1.trans ht
+  have hu : ups bottomed kPlanar slot = [] := ((fb slot).1 (List.mem_range.mpr hslot)).2
+  have event : planeswalk pl g =
+      { CZDeck.turnUp kPlanar slot bottomed with
+        evs := bottomed.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]] } := by
+    unfold planeswalk turnPlanarUp
+    dsimp only
+    rw [show deck (allBottom kPlanar g) kPlanar (planarDeckSlot g pl) = i :: r from hb]
+  have up := deck_turnUp kPlanar slot i r bottomed hb
+  have objs := (planeswalk_book pl g).1
+  dsimp only
+  rw [event]
+  refine ⟨?_, up.1, ?_, by simp, event ▸ objs⟩
+  · exact up.2.1.trans (by rw [hu]; rfl)
   · intro q hq hne
-    have o := turnUp_other kPlanar pl kPlanar q (allBottom kPlanar g) (fun h => hne h.2.symm)
-    show ups (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = [] ∧ deck (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)) kPlanar q = _
-    rw [o.1, o.2]; unfold allBottom
-    exact ⟨((fb q).1 (List.mem_range.mpr hq)).2, ((fb q).1 (List.mem_range.mpr hq)).1⟩
-  · show (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)).evs.getLast? = _
-    rw [t.2.2.2]; simp
+    have other := turnUp_other kPlanar slot kPlanar q bottomed (fun h => hne h.2.symm)
+    exact ⟨other.2.trans ((fb q).1 (List.mem_range.mpr hq)).2,
+      other.1.trans ((fb q).1 (List.mem_range.mpr hq)).1⟩
+
+/-- 901.15c: every player uses the configured communal deck. -/
+theorem planarDeckFor_shared (g : Game) (player slot : Nat) (hslot : slot < g.pls.length) :
+    planarDeckFor (withSharedPlanarDeck g slot) player = deck (withSharedPlanarDeck g slot) kPlanar slot := by
+  simp [planarDeckFor, planarDeckSlot, withSharedPlanarDeck, sharedPlanarSlot, hslot]
 
 /-- All prior events and the departures from each visited owner's face-up
 planar cards are preserved across the bottoming step. -/
@@ -132,9 +144,13 @@ theorem planeswalk_away_event (player owner id : Nat) (g : Game)
     Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)] ∈ (planeswalk player g).evs := by
   have he := (fold_bottom_events kPlanar (List.range g.pls.length) g).2 owner
     (List.mem_range.mpr howner) id hid
-  unfold planeswalk CZDeck.turnUp
+  unfold planeswalk CZDeck.turnPlanarUp
+  dsimp only
   split
-  · exact he
+  · rename_i hdeck
+    unfold CZDeck.turnUp
+    rw [hdeck]
+    exact he
   · exact List.mem_append_left _ he
 
 /-- THEOREM (901.4, 904.4): planeswalking, setting a scheme in motion and abandoning a scheme move no

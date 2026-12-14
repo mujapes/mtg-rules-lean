@@ -697,13 +697,14 @@ theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
 /-- Phenomena passed over during setup go to the bottom in their original
 order. Choosing the starting plane does not generate a planeswalk event. -/
 def initialPlane (pl : Nat) (g : Game) : Game :=
-  let cards := deck g kPlanar pl
+  let slot := planarDeckSlot g pl
+  let cards := planarDeckFor g pl
   let phenomenon := fun id => CZDeck.hasType g.view id SB.CT.phenomenon
   match cards.dropWhile phenomenon with
   | [] => g
   | id :: rest =>
     let order := id :: (rest ++ cards.takeWhile phenomenon)
-    let up := turnUp kPlanar pl { g with ext := setL deckTag kPlanar pl order g.ext }
+    let up := turnUp kPlanar slot { g with ext := setL deckTag kPlanar slot order g.ext }
     { up with evs := g.evs }
 
 theorem initialPlane_events (pl : Nat) (g : Game) : (initialPlane pl g).evs = g.evs := by
@@ -717,20 +718,20 @@ theorem initialPlane_book (pl : Nat) : BookOnly (initialPlane pl) := by
   dsimp only
   split
   · simp
-  · simpa using turnUp_book kPlanar pl { g with ext := setL deckTag kPlanar pl _ g.ext }
+  · simpa using turnUp_book kPlanar (planarDeckSlot g pl) { g with ext := setL deckTag kPlanar (planarDeckSlot g pl) _ g.ext }
 
 theorem initialPlane_rotates_prefix (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
-    (h : (deck g kPlanar pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
-    deck (initialPlane pl g) kPlanar pl =
-      rest ++ (deck g kPlanar pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) := by
+    (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
+    deck (initialPlane pl g) kPlanar (planarDeckSlot g pl) =
+      rest ++ (planarDeckFor g pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) := by
   unfold initialPlane
   dsimp only
   rw [h]
   simp only [CZDeck.turnUp, deck, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
 
 theorem initialPlane_turns_up (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
-    (h : (deck g kPlanar pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
-    ups (initialPlane pl g) kPlanar pl = ups g kPlanar pl ++ [id] := by
+    (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
+    ups (initialPlane pl g) kPlanar (planarDeckSlot g pl) = ups g kPlanar (planarDeckSlot g pl) ++ [id] := by
   unfold initialPlane
   dsimp only
   rw [h]
