@@ -31,13 +31,13 @@ attachment is legal and not stopped by protection -/
 theorem tokAttach_legal (src : Nat) (prof : SB.Perm) (g : Game) (o h : GO)
     (ho : findBf (create g prof) src = some o) (hh : findBf (create g prof) g.fresh = some h)
     (hl : (attachLegal o h && !protFrom (create g prof) h o.p && o.p.attached != some g.fresh) = true) :
-    (tokAttachE src prof).run g = onObj (create g prof) src (attachF (create g prof) g.fresh) := by
+    (tokAttachE src prof).run g = attachStamped (create g prof) src (attachF (create g prof) g.fresh) := by
   rw [tokAttach_run]; unfold attachG; rw [ho, hh]; simp only [hl, if_true]
 
 /-- 701.3b: otherwise only the token is created -/
 theorem tokAttach_cases (src : Nat) (prof : SB.Perm) (g : Game) :
     (tokAttachE src prof).run g = create g prof ∨
-      (tokAttachE src prof).run g = onObj (create g prof) src (attachF (create g prof) g.fresh) := by
+      (tokAttachE src prof).run g = attachStamped (create g prof) src (attachF (create g prof) g.fresh) := by
   rw [tokAttach_run]; exact attachG_cases _ _ _
 
 /-- the created token is the next object, on the battlefield, a token -/

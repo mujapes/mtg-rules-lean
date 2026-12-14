@@ -1260,7 +1260,7 @@ rule	class	status	theorem	needs	note
 613.7b	behaviour	proved	CovR95c.new_control_effect_latest		
 613.7c	behaviour	proved	GameAbil.counter_after_loss		
 613.7d	behaviour	proved	CovW1_K07.moveBf_stamp	R101 (c) needs timestamp-on-entry theorem	R101 (c) needs timestamp-on-entry theorem | W1: hub H1 stamps ts := new id in moveBf, firstTo (incl. turn draw drawL), moveTo, moveStackObj, land play, SBA run, token create, bringOut; CovW1_K07 moveBf_stamp/firstTo_stamp/moveTo_stamp/moveStack_stamp/create_stamp/newOut_stamp (emblem creation not stamped)
-613.7e	behaviour	proved	KwR110g.attach_new_ts	upG_ts is turning face up; need attach-grants-new-timestamp theorem	R110: EffI.attach (attachG/attachF) on a legal attach gives the attached object ts := g.fresh, attached := t
+613.7e	behaviour	proved-guarded	KwR110g.attach_new_ts; Gm.attachG_fresh_of_legal; KwR110g.attach_player_timestamp	B3	Legal attachments to a different permanent or player write and consume a timestamp. Attaching to the existing target leaves the state unchanged.
 613.7f	behaviour	proved-guarded	FaceUpLoop.upG_ts; FaceUpLoop.upG_fresh; FaceDownLoop.faceDown_timestamp; FaceDownLoop.faceDown_already_down	B3	The loop gives face-up and face-down permanent transitions new timestamps and preserves object identity. A permanent that was already face down does not turn again.
 613.7g	behaviour	partial	DayNightFace.dnTf_ts; DayNightFace.dnTf_advances; TransformFace.tfApply_ts; GameValidStack.tfApply_fresh_of_request		Transform applications consume the shared timestamp. Separate batches are ordered. Ordering simultaneous transforms and multiple sequential requests resolved within one batch remains open.
 613.7h	behaviour	partial	CZDeck.turnUp_timestamp; CZDeck.planeswalk_timestamp; CZDeck.variantTba_scheme_timestamp; PregameV.initialPlane_timestamp	B3	Planar and scheme deck reveals consume timestamps. Setup timestamps the starting plane. Phenomena skipped during setup are rotated without representing each reveal.
@@ -1378,7 +1378,7 @@ rule	class	status	theorem	needs	note
 701.3	heading	restated	Events.Event		cited only on a definition, no behaviour theorem
 701.3a	behaviour	proved	GameAttach.attach_does		
 701.3b	behaviour	proved	KwTokenLoop.tokAttach_cases		
-701.3c	behaviour	proved	GameEquip.attach_new_ts		
+701.3c	behaviour	proved-guarded	KwR110g.attach_new_ts; KwR110g.attach_player_timestamp		The live attach effects prescribe a new timestamp when changing the attachment’s target.
 701.3d	behaviour	proved	CovW0_K25.unattach_spec	BA/701.3-Attach	W0c: leaf via EffI.gen (earlier 'missing hook' verdict was wrong)
 701.4	heading	open			cited only in module header Behold
 701.4a	behaviour	proved	Behold.not_others		

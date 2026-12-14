@@ -199,6 +199,11 @@ control effects and cast permissions -/
 theorem primsK_dk (src : Nat) (ps : List Prim) (g : Game) : DKeeps g ((EffI.primsK src ps).run g) :=
   foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g
 
+private theorem attachStamped_valid (g : Game) (a : Nat) (f : GO → GO)
+    (keep : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) (h : Valid12 g) :
+    Valid12 (attachStamped g a f) :=
+  transfer_fresh_le (onObj g a f) _ rfl (Nat.le_succ g.fresh) (onObj_valid g a f keep h)
+
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h
   | .primsK src ps, g, h => transfer g _ (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).ids (foldl_dkeeps _ (fun h q => primD_dkeeps _ _ h q) ps g).fresh h
@@ -231,12 +236,12 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       show Valid12 (attachG g a t)
       rcases attachG_cases g a t with e | e <;> rw [e]
       · exact h
-      · exact onObj_valid g a _ (attachF_id g t) h
+      · exact attachStamped_valid g a _ (attachF_id g t) h
   | .attachP a q, g, h => by
       show Valid12 (attachPG g a q)
       rcases attachPG_cases g a q with e | e <;> rw [e]
       · exact h
-      · exact onObj_valid g a _ (attachPF_id g q) h
+      · exact attachStamped_valid g a _ (attachPF_id g q) h
   | .putOnto t h, g, hv => by
       show Valid12 (Gm.putOnto g t h)
       rcases putOnto_cases g t h with e | e | e <;> rw [e]
@@ -245,7 +250,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       · have h1 := mvBf_valid g t (moveFirst_valid (fun o => o.zone != .stack && o.p.id == t) .battlefield g hv)
         rcases attachG_cases (mvBf g t) g.fresh h with e2 | e2 <;> rw [e2]
         · exact h1
-        · exact onObj_valid _ _ _ (attachF_id _ h) h1
+        · exact attachStamped_valid _ _ _ (attachF_id _ h) h1
   | .putOntoC t, g, hv => by
       show Valid12 (Gm.putOnto g t (pickHost g t))
       rcases putOnto_cases g t (pickHost g t) with e | e | e <;> rw [e]
@@ -254,7 +259,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       · have h1 := mvBf_valid g t (moveFirst_valid (fun o => o.zone != .stack && o.p.id == t) .battlefield g hv)
         rcases attachG_cases (mvBf g t) g.fresh (pickHost g t) with e2 | e2 <;> rw [e2]
         · exact h1
-        · exact onObj_valid _ _ _ (attachF_id _ (pickHost g t)) h1
+        · exact attachStamped_valid _ _ _ (attachF_id _ (pickHost g t)) h1
   | .under e pl, g, h => by simp only [EffI.run]; split; exact h; exact onObj_valid _ g.fresh _ (fun x => ⟨gainCtl_id x.p pl, rfl⟩) (EffI.valid e g h)
   | .bind e k, g, h => EffI.valid (k g.fresh) _ (EffI.valid e g h)
   | .seq a b, g, h => EffI.valid b _ (EffI.valid a g h)

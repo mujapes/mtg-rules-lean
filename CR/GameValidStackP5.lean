@@ -271,8 +271,8 @@ theorem attachG_zt (g : Game) (a t : Nat) : (attachG g a t).objs.map zt = g.objs
   rcases attachG_cases g a t with e | e <;> rw [e]
   exact onObj_zt _ _ _ (fun _ => rfl)
 
-theorem attachG_fresh (g : Game) (a t : Nat) : (attachG g a t).fresh = g.fresh := by
-  rcases attachG_cases g a t with e | e <;> rw [e]; rfl
+theorem attachG_fresh_le (g : Game) (a t : Nat) : g.fresh ≤ (attachG g a t).fresh := by
+  rcases attachG_cases g a t with e | e <;> rw [e] <;> simp [attachStamped]
 
 theorem attachT_map (g : Game) (a : Nat) (t : Tgt) :
     (attachT g a t).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
@@ -283,11 +283,11 @@ theorem attachT_zt (g : Game) (a : Nat) (t : Tgt) : (attachT g a t).objs.map zt 
   rcases attachT_cases g a t with e | ⟨f, hf, e⟩ <;> rw [e]
   exact onObj_zt _ _ _ (fun x => by simp [zt, (hf x).2.1, (hf x).2.2.1])
 
-theorem attachT_fresh (g : Game) (a : Nat) (t : Tgt) : (attachT g a t).fresh = g.fresh := by
-  rcases attachT_cases g a t with e | ⟨f, _, e⟩ <;> rw [e]; rfl
+theorem attachT_fresh_le (g : Game) (a : Nat) (t : Tgt) : g.fresh ≤ (attachT g a t).fresh := by
+  rcases attachT_cases g a t with e | ⟨f, _, e⟩ <;> rw [e] <;> simp [attachStamped]
 
 theorem attachWG_T2 (s : WG) (a : Nat) (t : Tgt) (h : T2 s) : T2 { s with g := attachT s.g a t } := by
-  refine ⟨transfer _ _ (attachT_map _ a t) (attachT_fresh _ a t) h.1, ?_, valid5_of_zt _ _ (attachT_zt _ a t) h.2.2.1, h.2.2.2⟩
+  refine ⟨transfer_fresh_le _ _ (attachT_map _ a t) (attachT_fresh_le _ a t) h.1, ?_, valid5_of_zt _ _ (attachT_zt _ a t) h.2.2.1, h.2.2.2⟩
   intro y hy hs
   obtain ⟨o, ho, hi, hz⟩ := h.2.1 y hy hs
   obtain ⟨o', ho', hi', hz'⟩ := keeps_of_map _ _ (attachT_map s.g a t) o ho hz

@@ -32,12 +32,16 @@ def attachF (g : Game) (t : Nat) (x : GO) : GO :=
   -- 702.151b: an attached reconfigure permanent is not a creature
   { x with p := { x.p with attached := some t, ts := g.fresh, creatureOrBattle := x.p.creatureOrBattle && !x.p.reconf } }
 
+/-- Applying a new attachment consumes the timestamp written by the attachment edit. -/
+def attachStamped (g : Game) (a : Nat) (f : GO → GO) : Game :=
+  { onObj g a f with fresh := g.fresh + 1 }
+
 def attachG (g : Game) (a t : Nat) : Game :=
   match findBf g a, findBf g t with
-  | some o, some h => if attachLegal o h && !protFrom g h o.p && o.p.attached != some t then onObj g a (attachF g t) else g
+  | some o, some h => if attachLegal o h && !protFrom g h o.p && o.p.attached != some t then attachStamped g a (attachF g t) else g
   | _, _ => g
 
-theorem attachG_cases (g : Game) (a t : Nat) : attachG g a t = g ∨ attachG g a t = onObj g a (attachF g t) := by
+theorem attachG_cases (g : Game) (a t : Nat) : attachG g a t = g ∨ attachG g a t = attachStamped g a (attachF g t) := by
   unfold attachG; split
   · split
     · exact Or.inr rfl
@@ -50,6 +54,19 @@ theorem attachF_id (g : Game) (t : Nat) (x : GO) : (attachF g t x).p.id = x.p.id
 theorem attach_illegal (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
     (hl : attachLegal o h = false) : attachG g a t = g := by
   simp [attachG, ho, hh, hl]
+
+theorem attachG_fresh_of_legal (g : Game) (a t : Nat) (o h : GO)
+    (ho : findBf g a = some o) (hh : findBf g t = some h)
+    (legal : attachLegal o h && !protFrom g h o.p && o.p.attached != some t) :
+    (attachG g a t).fresh = g.fresh + 1 := by
+  simp [attachG, ho, hh, legal, attachStamped]
+
+theorem attachG_same (g : Game) (a t : Nat) (o : GO)
+    (found : findBf g a = some o) (same : o.p.attached = some t) :
+    attachG g a t = g := by
+  unfold attachG
+  rw [found]
+  split <;> simp_all
 
 /-- 303.4d: an Aura (or anything) can't be attached to itself: attaching a to a does nothing -/
 theorem attach_self (g : Game) (a : Nat) : attachG g a a = g := by
@@ -75,7 +92,7 @@ theorem attach_does (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o)
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hn
-  simp only [attachG, ho, hh, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, onObj, List.mem_map]
+  simp only [attachG, ho, hh, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
 
 end CR.Gm
@@ -91,17 +108,28 @@ def attachPF (g : Game) (q : Nat) (x : GO) : GO :=
 /-- attach Aura a to player q: only an Aura with enchant player, only a player of the game -/
 def attachPG (g : Game) (a q : Nat) : Game :=
   match findBf g a with
-  | some o => if o.p.aura && o.p.enchK == 4 && decide (q < g.pls.length) then onObj g a (attachPF g q) else g
+  | some o => if o.p.aura && o.p.enchK == 4 && decide (q < g.pls.length) && o.p.attachedPl != some q then attachStamped g a (attachPF g q) else g
   | none => g
 
 theorem attachPF_id (g : Game) (q : Nat) (x : GO) : (attachPF g q x).p.id = x.p.id ∧ (attachPF g q x).zone = x.zone := ⟨rfl, rfl⟩
 
-theorem attachPG_cases (g : Game) (a q : Nat) : attachPG g a q = g ∨ attachPG g a q = onObj g a (attachPF g q) := by
+theorem attachPG_cases (g : Game) (a q : Nat) : attachPG g a q = g ∨ attachPG g a q = attachStamped g a (attachPF g q) := by
   unfold attachPG; split
   · split
     · exact Or.inr rfl
     · exact Or.inl rfl
   · exact Or.inl rfl
+
+theorem attachPG_same (g : Game) (a q : Nat) (o : GO)
+    (found : findBf g a = some o) (same : o.p.attachedPl = some q) :
+    attachPG g a q = g := by
+  simp [attachPG, found, same]
+
+theorem attachPG_fresh_of_legal (g : Game) (a q : Nat) (o : GO)
+    (found : findBf g a = some o) (aura : o.p.aura = true) (enchant : o.p.enchK = 4)
+    (player : q < g.pls.length) (newTarget : o.p.attachedPl ≠ some q) :
+    (attachPG g a q).fresh = g.fresh + 1 := by
+  simp [attachPG, found, aura, enchant, player, newTarget, attachStamped]
 
 /-- attach to a target: a permanent (attachG) or a player (attachPG) -/
 def attachT (g : Game) (a : Nat) : Tgt → Game
@@ -112,7 +140,7 @@ def attachT (g : Game) (a : Nat) : Tgt → Game
 def AttF (f : GO → GO) : Prop :=
   ∀ x, (f x).p.id = x.p.id ∧ (f x).zone = x.zone ∧ (f x).token = x.token ∧ (f x).owner = x.owner ∧ (f x).p.ctrl = x.p.ctrl
 
-theorem attachT_cases (g : Game) (a : Nat) (t : Tgt) : attachT g a t = g ∨ ∃ f, AttF f ∧ attachT g a t = onObj g a f := by
+theorem attachT_cases (g : Game) (a : Nat) (t : Tgt) : attachT g a t = g ∨ ∃ f, AttF f ∧ attachT g a t = attachStamped g a f := by
   cases t with
   | obj h =>
     rcases attachG_cases g a h with e | e
@@ -131,8 +159,13 @@ theorem attachPG_does (g : Game) (a q : Nat) (o : GO) (ho : findBf g a = some o)
   have e1 := List.find?_some ho
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
-  simp only [attachPG, ho, ha, hk, hq, beq_self_eq_true, decide_true, Bool.and_self, ite_true, onObj, List.mem_map]
-  exact ⟨attachPF g q o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
+  by_cases same : o.p.attachedPl = some q
+  · rw [attachPG_same g a q o ho same]
+    exact ⟨o, hm, e1.1, hz, same⟩
+  · have different : (o.p.attachedPl != some q) = true := by simpa using same
+    simp only [attachPG, ho, ha, hk, hq, beq_self_eq_true, decide_true, different,
+      Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
+    exact ⟨attachPF g q o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
 
 /-! ## 303.4f/g, 301.5e: "put card t onto the battlefield attached to h" (not by resolving) -/
 

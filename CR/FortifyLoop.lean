@@ -43,7 +43,7 @@ theorem resolve_attaches (g : Game) (f t : Nat) (e l : GO) (he : findBf g f = so
     (hne : e.p.id ≠ l.p.id) (ha : e.p.aura = false) (hc : e.p.creatureOrBattle = false)
     (hp : protFrom g l e.p = false) (hn : e.p.attached ≠ some t)
     (hk : ((!e.p.subs.contains subEquipment || l.p.isCreature) && (!e.p.subs.contains subFortification || l.p.ctype.testBit SB.CT.land)) = true) :
-    attachG g f t = onObj g f (attachF g t) := by
+    attachG g f t = attachStamped g f (attachF g t) := by
   have h1 : attachLegal e l = true := by
     simp only [attachLegal, hne, ha, hc]; simp only [Bool.and_eq_true] at hk; simp [hne] at hk ⊢; exact hk
   have h2 : (e.p.attached != some t) = true := by simpa using hn

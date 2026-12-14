@@ -20,7 +20,7 @@ theorem encPerm_not_pl (g : Game) (a q : Nat) (o : GO) (hf : findBf g a = some o
   simp [attachPG, hf, hk]
 
 theorem encPl_attaches (g : Game) (a q : Nat) (o : GO) (hf : findBf g a = some o) (ha : o.p.aura = true)
-    (hk : o.p.enchK = 4) (hq : q < g.pls.length) : attachPG g a q = onObj g a (attachPF g q) := by
-  simp [attachPG, hf, ha, hk, hq]
+    (hk : o.p.enchK = 4) (hq : q < g.pls.length) (newTarget : o.p.attachedPl ≠ some q) : attachPG g a q = attachStamped g a (attachPF g q) := by
+  simp [attachPG, hf, ha, hk, hq, newTarget]
 
 end CR.KwEnchantPl

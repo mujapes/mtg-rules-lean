@@ -21,7 +21,7 @@ theorem reconf_attach (g : Game) (a t : Nat) (o hh : GO) (ho : findBf g a = some
   simp only [Bool.and_eq_true, beq_iff_eq] at e1
   have hz : o.zone = .battlefield := by simpa [onBf] using e1.2
   have hn' : (o.p.attached != some t) = true := by simpa using hat
-  simp only [attachG, ho, hb, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, onObj, List.mem_map]
+  simp only [attachG, ho, hb, hl, hp, hn', Bool.not_false, Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
   exact ⟨attachF g t o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, rfl, by simp [attachF, hr]⟩
 
 
@@ -191,7 +191,7 @@ theorem reconf_unattach_creature (g : SB.G) (o : SB.Perm) (hu : SB.unatt g o = t
 
 /-- 303.4/701.3a: an effect can attach an Aura with enchant player to a player in the game -/
 theorem attachP_does (g : Game) (a q : Nat) :
-    (EffI.attachP a q).run g = g ∨ (EffI.attachP a q).run g = onObj g a (attachPF g q) :=
+    (EffI.attachP a q).run g = g ∨ (EffI.attachP a q).run g = attachStamped g a (attachPF g q) :=
   attachPG_cases g a q
 
 

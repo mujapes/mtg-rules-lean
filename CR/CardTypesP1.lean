@@ -92,7 +92,7 @@ theorem equip_rule_in_loop (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX
 theorem attach_keeps_controllers (g : Game) (a t : Nat) :
     (attachG g a t).objs.map (fun o => (o.owner, o.p.ctrl)) = g.objs.map (fun o => (o.owner, o.p.ctrl)) := by
   rcases attachG_cases g a t with e | e <;> rw [e]
-  unfold onObj; rw [List.map_map]; apply List.map_congr_left; intro o _
+  unfold attachStamped onObj; rw [List.map_map]; apply List.map_congr_left; intro o _
   simp only [Function.comp]; split <;> rfl
 
 /-- THEOREM (301.5c): an Equipment that's also a creature can't become attached by an effect -/
