@@ -1,4 +1,4 @@
-import CR.GameValidAll
+import CR.GameLeaveAll
 /-!
 # W4: ONE command-zone deck mechanism (planar decks 901, scheme decks 904, Attraction decks 717/718)
 
@@ -227,6 +227,90 @@ def archenemy (g : Game) (pl : Nat) : Bool := (g.ext archTag).contains [(pl : In
 def ownedCommandScheme (g : Game) (player id : Nat) : Bool :=
   (objById g id).any (fun o =>
     o.zone == .command && o.owner == player && o.p.ctype.testBit SB.CT.scheme)
+
+/-- A scheme trigger still waiting or on the stack prevents every
+non-ongoing scheme from being turned face down (704.6e). -/
+def isSchemeTrigger (g : Game) (entry : Nat × Nat) : Bool :=
+  (entry.2 != 0 && (entry.2 % 2 == 0 || isKT entry || isCasc entry)) &&
+    (objById g entry.1).any (fun o => o.zone == .command && o.p.ctype.testBit SB.CT.scheme)
+
+def schemeTriggerOutstanding (s : WG) : Bool :=
+  s.stack.any (isSchemeTrigger s.g) || s.pend.any (fun w => isSchemeTrigger s.g w.ab)
+
+def schemeToClear (g : Game) (owner id : Nat) : Bool :=
+  ownedCommandScheme g owner id && !ongoing g id &&
+    !g.down.any (fun row => row.1 == id)
+
+/-- Bottom the owner's eligible schemes in their existing face-up order.
+No abandon or zone-change event is generated. -/
+def clearSchemesFor (owner : Nat) (g : Game) : Game :=
+  let faceUp := ups g kScheme owner
+  let ids := faceUp.filter (schemeToClear g owner)
+  if ids.isEmpty then g else
+    { g with
+      ext := setL deckTag kScheme owner (deck g kScheme owner ++ ids)
+        (setL upTag kScheme owner (faceUp.filter (fun id => !schemeToClear g owner id)) g.ext)
+      down := g.down ++ ids.map fdRow }
+
+def clearSchemes (s : WG) : Game :=
+  if schemeTriggerOutstanding s then s.g
+  else (List.range s.g.pls.length).foldl (fun g owner =>
+    if archenemy g owner then clearSchemesFor owner g else g) s.g
+
+theorem clearSchemes_blocked (s : WG) (h : schemeTriggerOutstanding s = true) :
+    clearSchemes s = s.g := by simp [clearSchemes, h]
+
+theorem clearSchemesFor_book (owner : Nat) : BookOnly (clearSchemesFor owner) := by
+  intro g
+  unfold clearSchemesFor
+  dsimp only
+  split <;> simp
+
+theorem clearSchemes_book (s : WG) :
+    (clearSchemes s).objs = s.g.objs ∧ (clearSchemes s).fresh = s.g.fresh ∧
+      (clearSchemes s).pls = s.g.pls ∧ (clearSchemes s).outside = s.g.outside ∧
+      (clearSchemes s).ctleffs = s.g.ctleffs ∧ (clearSchemes s).team = s.g.team := by
+  unfold clearSchemes
+  split
+  · simp
+  · have frame := foldl_book (fun owner g => if archenemy g owner then clearSchemesFor owner g else g)
+      (fun owner g => by
+        dsimp only
+        split
+        · exact clearSchemesFor_book owner g
+        · simp) (List.range s.g.pls.length) s.g
+    exact ⟨frame.1, frame.2.1, frame.2.2.1, frame.2.2.2.1,
+      congrArg Prod.fst frame.2.2.2.2, congrArg (fun x => x.2.1) frame.2.2.2.2⟩
+
+theorem clearSchemesFor_order (owner : Nat) (g : Game) :
+    let next := clearSchemesFor owner g
+    let faceUp := ups g kScheme owner
+    let ids := faceUp.filter (schemeToClear g owner)
+    deck next kScheme owner = deck g kScheme owner ++ ids ∧
+      ups next kScheme owner = faceUp.filter (fun id => !schemeToClear g owner id) ∧
+      next.down = g.down ++ ids.map fdRow ∧ next.evs = g.evs := by
+  dsimp only
+  unfold clearSchemesFor
+  dsimp only
+  split
+  · rename_i h
+    have empty : (List.filter (schemeToClear g owner) (ups g kScheme owner)) = [] := by
+      simpa using h
+    have keep : (ups g kScheme owner).filter (fun id => !schemeToClear g owner id) =
+        ups g kScheme owner := by
+      apply List.filter_eq_self.mpr
+      intro id mem
+      have := List.filter_eq_nil_iff.mp empty id mem
+      simpa using this
+    simp [empty, keep]
+  · simp only [deck, ups, getL_setL, getL_setL_tag deckTag upTag _ _ _ _ _ _ (by decide), and_self]
+
+theorem clearSchemesFor_keeps_ongoing (owner id : Nat) (g : Game)
+    (up : id ∈ ups g kScheme owner) (h : ongoing g id = true) :
+    id ∈ ups (clearSchemesFor owner g) kScheme owner := by
+  have kept := (clearSchemesFor_order owner g).2.1
+  rw [kept]
+  exact List.mem_filter.mpr ⟨up, by simp [schemeToClear, h]⟩
 
 private def motionSequence (player : Nat) : Nat → Game → Game
   | 0, g => g
@@ -520,5 +604,71 @@ def configureArchenemy (rules : Rules) (g : Game)
         motion (ktC entry) (ktX entry) else rules.eff entry },
       { g with gT := g.gT ++ [motionRow] })
   else none
+
+/-- The variant priority window performs scheme cleanup after normal trigger
+announcement. If cleanup affects other rules, settle those before priority. -/
+def schemePriorityReady (R : Rules) (s : FC) : Bool :=
+  let w := s.cc.c.ps.s
+  !s.cc.c.ps.stepDone && !GameLeaveAll.waitF s && !GameLeaveAll.needProt s &&
+    !gameOver R.table.n s && !schemeTriggerOutstanding w &&
+    (List.range w.g.pls.length).any (fun owner =>
+      archenemy w.g owner && (ups w.g kScheme owner).any (schemeToClear w.g owner))
+
+def applySchemeCleanup (s : FC) : FC :=
+  { s with cc := { s.cc with c := setGame (clearSchemes s.cc.c.ps.s) s.cc.c } }
+
+def schemePriority (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
+  if schemePriorityReady R s then
+    GameLeaveAll.annFC R ctr cpy dest tgt legal X (GameLeaveAll.purgeFC R (applySchemeCleanup s))
+  else s
+
+theorem schemePriority_waits (R ctr cpy dest tgt legal X) (s : FC)
+    (pending : schemeTriggerOutstanding s.cc.c.ps.s = true) :
+    schemePriority R ctr cpy dest tgt legal X s = s := by
+  simp [schemePriority, schemePriorityReady, pending]
+
+/-- Play one input of an Archenemy game, including its priority cleanup. -/
+def archenemyStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn) : FC :=
+  schemePriority R ctr cpy dest tgt legal X (GameLeaveAll.lstep R ctr cpy dest tgt legal X a s i)
+
+def archenemyRun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
+  is.foldl (archenemyStep R ctr cpy dest tgt legal X a) s
+
+theorem applySchemeCleanup_ok (s : FC) (h : FCOK s) : FCOK (applySchemeCleanup s) := by
+  let g := clearSchemes s.cc.c.ps.s
+  have same : g.objs = s.cc.c.ps.s.g.objs := (clearSchemes_book s.cc.c.ps.s).1
+  have fresh : g.fresh = s.cc.c.ps.s.g.fresh := (clearSchemes_book s.cc.c.ps.s).2.1
+  have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := by
+    rw [same]
+  have zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt := by rw [same]
+  refine ⟨setGame_inv g s.cc.c h.1 ids fresh zoneToken, ?_, ?_⟩
+  · exact v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1
+  · simpa only [CombatOK, applySchemeCleanup, setGame, onBfId, (clearSchemes_book s.cc.c.ps.s).1] using h.2.2
+
+theorem schemePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (schemePriority R ctr cpy dest tgt legal X s) ∧
+      FCPrio R.table.n (schemePriority R ctr cpy dest tgt legal X s) ∧
+      Settled (schemePriority R ctr cpy dest tgt legal X s) := by
+  unfold schemePriority
+  split
+  · have settle := GameLeaveAll.purgeFC_all R (applySchemeCleanup s) (applySchemeCleanup_ok s h) hp
+    exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _ settle.1 settle.2.1 settle.2.2
+  · exact ⟨h, hp, hs⟩
+
+theorem archenemyRun_ok (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
+    (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
+    FCOK (archenemyRun R ctr cpy dest tgt legal X a is s) ∧
+      FCPrio R.table.n (archenemyRun R ctr cpy dest tgt legal X a is s) ∧
+      Settled (archenemyRun R ctr cpy dest tgt legal X a is s) := by
+  induction is generalizing s with
+  | nil => exact ⟨h, hp, hs⟩
+  | cons i rest ih =>
+    have next := GameLeaveAll.lstep_all R ctr cpy dest tgt legal X a s i h hp hs
+    have clean := schemePriority_ok R ctr cpy dest tgt legal X _ next.1 next.2.1 next.2.2
+    exact ih _ clean.1 clean.2.1 clean.2.2
 
 end CR.CZDeck
