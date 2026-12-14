@@ -440,6 +440,7 @@ structure Rules where
   actWhen : GO → Nat → TurnPos → Game → Bool := fun _ _ _ _ => true   -- W2b (506.8g, 702.142a boast, 602.5): activated ability k of permanent o may be activated now (same windows for abilities; conditions such as "only if this creature attacked this turn"); read by the loop's activation check (actBlocked)
   noMC : Nat → Bool := fun _ => false   -- W2c (118.6, 118.6a, 202.1b): card nm has no mana cost (an unpayable cost): cast only for an alternative cost, without paying its mana cost, under a permission naming a cost, or face down; read by castGate
   minTg : Nat → Nat → Option Nat := fun _ _ => none -- if specified, ntg is the maximum instead of an exact count
+  actTargetRange : Nat → Nat → Option (Nat × Nat) := fun _ _ => none -- permitted target counts for a battlefield activation
 
 /-- 305.9 (R20): the object pl would cast by `.cast pl i` is a land card (by its card name; a modal
 DFC with a land back face is cast by its front face name), which can never be cast as a spell -/

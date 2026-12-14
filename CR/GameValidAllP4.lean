@@ -659,12 +659,19 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
 @[simp] theorem pass_cost_not_prohibited (R : Rules) (g : Game) :
     moveCostProhibited R g .pass = false := rfl
 
-/-- 602.2b -> 115.3 (R20): an activation whose chosen targets name one object or player twice for
-one instance of the word "target" (groups Rules.atinst of the source's card, ability k) -/
+/-- 115.6 / 602.2b: card data may constrain the number of activated
+ability targets to an inclusive interval. -/
+def actTargetCountOK (R : Rules) (name ability count : Nat) : Bool :=
+  (R.actTargetRange name ability).all (fun bounds => decide (bounds.1 ≤ count ∧ count ≤ bounds.2))
+
+/-- 602.2b: refuse a target count outside the ability's range or a
+repeated target within one instance of the word "target". -/
 def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
   | .act _ src k _ =>
     match findBf g src with
-    | some o => !tgroupsOK (R.atinst o.p.name k) (tgt (src, 2 * k + 1))
+    | some o =>
+      let chosen := tgt (src, 2 * k + 1)
+      !actTargetCountOK R o.p.name k chosen.length || !tgroupsOK (R.atinst o.p.name k) chosen
     | none => false
   | _ => false
 

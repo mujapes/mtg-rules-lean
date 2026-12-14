@@ -310,7 +310,7 @@ rule	class	status	theorem	needs	note
 115.3	behaviour	proved	ActTargetInst.act_dup_refused		
 115.4	behaviour	proved-guarded	TargetRule.anyTarget_object	Any-target card predicate	The any-target predicate admits live players, creatures, planeswalkers and battles. The loop still checks protection, shroud and hexproof.
 115.5	behaviour	proved	TargetSelf.choice_not_self		
-115.6	behaviour	proved-guarded	GameValidAll.choiceOK_zero_targets	Spell mode with a configured minimum	Spell modes can allow zero targets even with a positive maximum. The original exact-count behavior remains the default.
+115.6	behaviour	proved-guarded	GameValidAll.choiceOK_zero_targets; ActTargetInst.act_zero_targets; ActTargetInst.act_count_refused	Configured spell modes and battlefield activations	Spell modes and configured battlefield activations can allow zero targets with a positive maximum. Triggered-ability and other-zone activation counts remain open.
 115.7	behaviour	proved	CovW2_K38.change_one	B10	W2 (2026-12-11)
 115.7a	behaviour	proved	CovW2_K38.change_illegal_kept	B10	W2 (2026-12-11)
 115.7b	behaviour	proved	CovW2_K38.change_a_target	B10	W2 (2026-12-11)
