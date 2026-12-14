@@ -25,7 +25,11 @@ theorem cast_hk (cost sorc mp) (c : CS) (pl i : Nat) : WK c.ps.s (Gm.cast cost s
   split; · hk_rfl
   split; · hk_rfl
   split; · hk_rfl
-  split <;> hk_rfl
+  split
+  · hk_rfl
+  · apply XE.hk
+    refine ⟨rfl, rfl, ?_⟩
+    exact StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)
 
 theorem activateMana_hk (mab paying) (c : CS) (pl src k : Nat) :
     WK c.ps.s (activateMana mab paying c pl src k).ps.s := by
