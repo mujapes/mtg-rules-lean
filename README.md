@@ -15,6 +15,12 @@ by rule with theorems quantified over all game states (not worked examples).
 - `legacy/` — earlier exploratory proofs (hole models, rewordings); `HOLES.md`,
   `PERFECTED.md`, `REWORDS.md` document them.
 
+The executable game consumes one input at a time. `CR/RunRelation.lean`
+relates those transitions to finite traces and proves that every prefix of an
+input stream preserves the game invariants. The SBA and replacement loops have
+their own termination proofs in `CR/Termination.lean`. A finite cutoff in
+announcement processing does not certify a mandatory-loop draw.
+
 Checked with Lean 4.36.0: `LEAN_PATH=<lean>/lib/lean:. lean CR/<File>.lean`
 (build imported modules to `.olean` first with `lean -o CR/X.olean CR/X.lean`).
 

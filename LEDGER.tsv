@@ -84,7 +84,7 @@ rule	class	status	theorem	needs	note
 104.3k	none	open			
 104.4	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour
 104.4a	behaviour	proved	GameResult.all_lost_draw		
-104.4b	behaviour	proved	AnnRunP3.annLoop_cut		
+104.4b	behaviour	partial	AnnRunP3.annLoop_cut		annLoop_cut proves that an unfinished announcement prefix had not settled at any smaller fuel bound. LoopDraw.never_reaches proves a repeat certificate for a deterministic mandatory step. A game-level mandatory-loop draw still needs a certificate that all continuations are forced and nonterminal.
 104.4c	behaviour	proved	GameEnd104.draw_effect_ends_game	S104-EndingtheGame	A global draw stops the loop and returns a draw result. Partial draws retain their affected seats and do not terminate play for other players.
 104.4d	behaviour	proved	TeamR105.all_teams_lose	B2	
 104.4e	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
