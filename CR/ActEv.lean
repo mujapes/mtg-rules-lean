@@ -7,7 +7,7 @@ A keyword action that other abilities trigger on ("whenever you scry / surveil /
 701.68d) logs ONE event after its process, whatever of it was possible; an action of amount 0 that the
 rules say does not happen (701.22b scry 0, 701.25c surveil 0) logs nothing. Verb codes (tag 62, shared
 with CovW3_K21's evolves 1, trains 2, exploits 3): 10 scry, 11 surveil, 12 explore, 13 shuffle,
-14 amass, 15 connive, 16 manifest dread, 17 blight.
+14 amass, 15 connive, 16 manifest dread, 17 blight, 18 waterbend.
 -/
 namespace CR.ActEv
 open CR CR.Gm CR.GameValid

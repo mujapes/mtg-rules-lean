@@ -1,4 +1,7 @@
 import CR.PaySub
+import CR.ActEv
+import CR.GameCastEv
+import CR.GameValidStackP3
 /-!
 # 701.67 waterbend: a labelled payment substitute (GAPS 133)
 
@@ -12,7 +15,7 @@ nothing paid that is not left in the cost), capped by `wgen`.
 701.67c: "whenever a player waterbends" = whenever they pay a waterbend cost, however paid.
 -/
 namespace CR.Waterbend
-open CR
+open CR CR.Gm CR.GameValidStack
 
 /-- the total cost with its waterbend component labelled (601.2f keeps the label) -/
 structure WCost where
@@ -60,5 +63,66 @@ def waterbends (t : WCost) (ok : Nat → Bool) (use : List (Nat × Option Nat)) 
 
 theorem waterbends_any_mix (t : WCost) (ok : Nat → Bool) (use : List (Nat × Option Nat)) (wb : List Nat) (c : Cost) (h : pay t ok use wb = some c) :
     waterbends t ok use wb = true := by simp [waterbends, h]
+
+/-! ## Paying a waterbend cost in the game -/
+
+/-- A waterbend tap uses the object's current characteristics and control.
+It is not a tap-symbol cost and therefore does not read summoning sickness. -/
+def canWaterbend (g : Game) (player id : Nat) : Bool :=
+  (findBf g id).any fun o =>
+    let now := UNow.uNow g.tbase g o id
+    !o.p.tapped && now.ctrl == player &&
+      (now.ty.cre || now.ty.ctype.testBit SB.CT.artifact) &&
+      !ReplGame.costProhibited g (.tap id true)
+
+/-- A successful cost produces a single event, including costs paid entirely
+with mana and costs of zero. The payload counts payments, not taps. -/
+def finishPayment (g : Game) (player : Nat) : Game := (ActEv.actEv 18 player 1).run g
+
+private def payTaps (g : Game) (player : Nat) (taps : List Nat) : Option Game :=
+  taps.foldlM (fun state id =>
+    if canWaterbend state player id then some ((ReplGame.replT (.tap id true)).run state)
+    else none) g
+
+def payCost (c : CS) (player : Nat) (cost : WCost) (taps : List Nat) : Option CS := do
+  let remainder ← pay cost (canWaterbend c.ps.s.g player) [] taps
+  let pool ← payS c player remainder
+  let tapped ← payTaps c.ps.s.g player taps
+  return setGame (finishPayment tapped player)
+    { c with pools := c.pools.set player pool, snow := snowAfter c player remainder.snowS }
+
+/-- Cast using a labelled total cost and an explicit tap choice. Returning
+the starting state on failure keeps the chosen permanents and mana unspent. -/
+def castWaterbend (cost : Nat → WCost) (sorc : Nat → Bool) (main : Bool)
+    (c : CS) (player card : Nat) (taps : List Nat) : CS :=
+  match findCast c.ps.s.g player card with
+  | none => c
+  | some o =>
+    if !ReplGame.castOK c.ps.s.g card o.zone then c else
+      match pay (cost o.p.name) (canWaterbend c.ps.s.g player) [] taps with
+      | none => c
+      | some remainder =>
+        let casted := Gm.cast (fun _ => remainder) sorc main c player card
+        if casted.ps.s.g.fresh = c.ps.s.g.fresh then c else
+          match payTaps casted.ps.s.g player taps with
+          | none => c
+          | some tapped =>
+            let g := finishPayment tapped player
+            setGame { g with evs := g.evs ++ completedSpellEvents c casted player } casted
+
+/-- Trigger pattern for “whenever you waterbend”. -/
+def youWaterbend : GPat := fun o e =>
+  match e with
+  | .ext tag [18, player, 1] => tag == ActEv.evTag && player == (o.p.ctrl : Int)
+  | _ => false
+
+theorem finishPayment_event (g : Game) (player : Nat) :
+    (finishPayment g player).evs = g.evs ++ [.ext ActEv.evTag [18, (player : Int), 1]] :=
+  ActEv.actEv_last 18 player 1 _ (by decide)
+
+theorem payCost_failed (c : CS) (player : Nat) (cost : WCost) (taps : List Nat)
+    (remainder : Cost) (h : pay cost (canWaterbend c.ps.s.g player) [] taps = some remainder)
+    (unpaid : payS c player remainder = none) : payCost c player cost taps = none := by
+  simp [payCost, h, unpaid]
 
 end CR.Waterbend

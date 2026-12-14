@@ -1661,7 +1661,7 @@ rule	class	status	theorem	needs	note
 701.67	heading	open			cited only in module header Waterbend
 701.67a	behaviour	proved	Waterbend.pay_ok		
 701.67b	behaviour	proved	Waterbend.pay_cap		
-701.67c	behaviour	open	Waterbend.waterbends	waterbend cost not on Game loop; needs pay event + trigger	W0b -> W3: missing hook: airbend/earthbend/waterbend/blight events must be emitted by the machine-side action (cost payment, delayed trigger creation); Event.ext available but not emitted | W3 open: waterbend's event on paying a waterbend cost: the cost payment is in the cast/activation pipeline (Waterbend.lean standalone), no event logged by the machine's payment
+701.67c	behaviour	partial	Waterbend.finishPayment_event,Waterbend.payCost_failed		The dedicated game-state payment and cast paths log one event on success, regardless of how much mana or how many taps paid the cost. The general cast and activation inputs still need waterbend card data and choice hooks.
 701.68	heading	open			cited only in module header KwActCounters
 701.68a	behaviour	proved	KwActCounters.blight_run		
 701.68b	behaviour	proved	KwActCounters.blight_needs_creature		
