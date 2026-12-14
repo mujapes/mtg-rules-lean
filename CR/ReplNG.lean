@@ -49,7 +49,11 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
     intro p
     cases p with
     | none => exact fun _ _ hx => Or.inl hx
-    | some p => exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P (.token p) trivial)) trivial
+    | some p =>
+      change NG P (if p.nonperm then .book id id_book else replToken p)
+      split
+      · exact fun _ _ hx => Or.inl hx
+      · exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (rep_NG P (.token p) trivial)) trivial
   | .seq a b, h => ⟨replT_NG P a h.1, replT_NG P b h.2⟩
   | .under e pl, h => replT_NG P e h
   | .bind e k, h => ⟨replT_NG P e h.1, fun n => replT_NG P (k n) (h.2 n)⟩

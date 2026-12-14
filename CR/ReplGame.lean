@@ -351,7 +351,7 @@ def replT : EffI → EffI
   | .token p => replToken p
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book
-      | some p => replToken p
+      | some p => if p.nonperm then .book id id_book else replToken p
   | .putOnto t h => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h)
   | .putOntoC t => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)
   | .fromOut pl q z => evT (fun g => (pickOut pl (fun c => nbf z c && q c) g.outside).map fun r => .move r.1.p.id .outside z {})

@@ -36,7 +36,12 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
     | none => trivial
     | some p =>
       have hs := h g p hp
-      exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n (.token p) hs)) hs
+      by_cases hn : p.nonperm = true
+      · simp [replT, hp, EffI.seatOK, hn]
+      · simp only [replT, hp, EffI.seatOK] at *
+        have hf : p.nonperm = false := Bool.eq_false_iff.mpr hn
+        simp only [hf, Bool.false_eq_true, ite_false]
+        exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (rep_seat n (.token p) hs)) hs
   | .seq a b, h => ⟨replT_seat n a h.1, replT_seat n b h.2⟩
   | .under e pl, h => ⟨replT_seat n e h.1, h.2⟩
   | .bind e k, h => ⟨replT_seat n e h.1, fun m => replT_seat n (k m) (h.2 m)⟩

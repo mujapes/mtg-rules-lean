@@ -139,6 +139,17 @@ theorem pay_iff (pool : Mana) (k : Cost) :
     rw [if_pos (by simp only [Mana.total] at *; omega)]
     rfl
 
+/-- A mana-only payment must cover every Phyrexian symbol before it can
+cover the rest of the cost. -/
+theorem pay_allMana_phy_short (pool : Mana) (k : Cost) (h : pool.total < k.phy.total) :
+    pay pool k.allMana = none := by
+  cases hp : pay pool k.allMana with
+  | none => rfl
+  | some left =>
+    have paid := pay_conserves _ _ _ hp
+    rw [Cost.allMana_colored_total] at paid
+    omega
+
 /-- 601.2f: reductions never push the generic cost below zero (Nat), and reducing never
 raises the cost -/
 theorem reduce_le (base : Cost) (i r : Nat) : (totalCost base i r).generic ≤ base.generic + i := by

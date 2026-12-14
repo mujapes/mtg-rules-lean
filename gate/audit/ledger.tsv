@@ -148,7 +148,7 @@ rule	class	status	theorem	needs	note	wired
 107.4c	behaviour	proved-island	ReduceSym.colorless_needs_type			helper
 107.4d	behaviour	proved-island	ReduceSym.zero_paid			helper
 107.4e	behaviour	open	ReduceSym.RSym	R101 (c) needs hybrid symbol payment either way in cast payment	R101 (c) needs hybrid symbol payment either way in cast payment | W2 open: hybrid payment either way: Cost has no hybrid symbols (ReduceSym is standalone); needs hybrid in Cost + a payment choice in castC (W6)	
-107.4f	behaviour	partial	Gm.phy_split	Hybrid Phyrexian symbols	The explicit cast choice splits single-color symbols between mana and life, using the shared life total and writing back the resulting replacement. A plain cast charges the full colored cost for each unresolved symbol. See Gm.cast_phy_short and Gm.phyC_allMana. Hybrid Phyrexian symbols still need a representation.	loop
+107.4f	behaviour	partial	Gm.phy_split	Hybrid symbols and explicit life choices outside casting	The explicit cast splits single-color symbols between mana and life. Ordinary mana payments, including activation, face-up and mana-only ward costs, charge colored mana for each unresolved symbol. See Gm.cast_phy_short and WardCost.ward_phy_short.	loop
 107.4g	none	open		S107-NumbersandSymbols	R110: definition / vocabulary / physical procedure, no machine behaviour	
 107.4h	behaviour	proved	SnowCost.payS_short			loop
 107.5	behaviour	proved-island	TapSymbol.tapS_tapped			island
@@ -216,7 +216,7 @@ rule	class	status	theorem	needs	note	wired
 111.2	behaviour	proved-island	TokenWords.made_owner_ctrl			island
 111.3	behaviour	proved	TokenChars111.chars_defined			loop
 111.4	behaviour	partial	CovW1b_K11.token_name_subs	R101 (c) needs token name/subtype setting on create	SWEEP: partial stays: names are Nat codes (Perm.name); the default token name "subtypes + Token" needs a name derived from the subtype list in the token profile (GameValidP2 EffI.token takes a fixed profile); name/subtype independence after creation is CovW1b_K11	loop
-111.5	behaviour	proved	CovR96c.copy_nonperm_none			loop
+111.5	behaviour	partial	ReplGame.token_copy_nonpermanent	Entry prohibitions based on the hypothetical token characteristics	A token-copy effect that selects an instant or sorcery creates nothing and consumes no replacement rows.	loop
 111.6	behaviour	proved	SplitR101a7.created_not_card	S111-Tokens	R101 (a)	loop
 111.7	behaviour	proved	KwR110f.token_ceases	R101 (c) same content as 704.5d; needs token-ceases SBA theorem here	R110: on Gm.step: token off battlefield (not phased) makes applies true and act = none (run_drop: dropped, no new object/event)	loop
 111.8	behaviour	partial	HubR111.token_stays	S111-Tokens	SWEEP: needs mover-side token fixing: making a token that left the battlefield stay put needs GameValidP3 discSelf (hand->graveyard discard cost) and every hand/library mover to refuse tokens together (W0c fixd attempt contradicted discSelf); hub item	loop

@@ -49,8 +49,13 @@ theorem life_zero (pl : Nat) (g : Game) (m : Mana) (ids : List Nat)
     wpay pl src (.life 0 :: ps) g m ids = wpay pl src ps g m ids := by
   simp [wpay, WPart.at, wpstep, EffI.run, runPrims, prim]
 
+/-- 107.4f: a mana-only ward payment cannot waive a Phyrexian symbol. -/
+theorem ward_phy_short (pl : Nat) (k : Cost) (g : Game) (m : Mana) (ids : List Nat)
+    (h : m.total < k.phy.total) : wpstep pl g m ids (.mana k) = none := by
+  simp [wpstep, pay_allMana_phy_short m k h]
+
 /-- 601.2g/h: mana the pool doesn't cover can't be paid -/
-theorem mana_short (pl : Nat) (k : Cost) (g : Game) (m : Mana) (ids : List Nat) (h : pay m k = none) :
+theorem mana_short (pl : Nat) (k : Cost) (g : Game) (m : Mana) (ids : List Nat) (h : pay m k.allMana = none) :
     wpstep pl g m ids (.mana k) = none := by simp [wpstep, h]
 
 /-- 118.3: a discard needs the picked card in the payer's hand; no pick = unpayable -/
@@ -72,7 +77,7 @@ theorem empty_hand_never (pl src : Nat) (ps1 ps2 : List WPart) (g : Game) (m : M
 /-! ## the payment's effects are exactly the cost's parts -/
 
 /-- a mana part touches only the pool: exactly `pay` (601.2h) -/
-theorem part_mana (pl : Nat) (k : Cost) (g : Game) (m m' : Mana) (ids : List Nat) (h : pay m k = some m') :
+theorem part_mana (pl : Nat) (k : Cost) (g : Game) (m m' : Mana) (ids : List Nat) (h : pay m k.allMana = some m') :
     wpstep pl g m ids (.mana k) = some (.prims 0 [], m', ids) ∧ (EffI.prims 0 []).run g = g := by
   simp [wpstep, h, EffI.run, runPrims]
 

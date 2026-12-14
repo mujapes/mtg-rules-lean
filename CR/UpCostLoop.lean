@@ -32,7 +32,7 @@ theorem paid_pool (R : Rules) (c : CS) (pl i : Nat) (p' : Mana) (hp : upPay R c 
 /-- the pool loses exactly the turn-face-up cost -/
 theorem paid_total (R : Rules) (c : CS) (pl i : Nat) (p' : Mana) (hp : upPay R c pl i = some p')
     (hl : pl < c.pools.length) :
-    ((upPaid R c pl i).pools.getD pl {}).total + (R.upCost c.ps.s.g i).colored.total + ((R.upCost c.ps.s.g i).generic + (R.upCost c.ps.s.g i).snowS)
+    ((upPaid R c pl i).pools.getD pl {}).total + (R.upCost c.ps.s.g i).allMana.colored.total + ((R.upCost c.ps.s.g i).allMana.generic + (R.upCost c.ps.s.g i).allMana.snowS)
       = (c.pools.getD pl {}).total := by
   rw [paid_pool R c pl i p' hp hl]; exact pay_conserves _ _ _ (CR.Gm.payS_pay hp)
 

@@ -192,7 +192,7 @@ def sacOK (g : Game) (pl q i : Nat) : Bool := g.objs.any fun o => o.p.id == i &&
 
 /-- one part: the effect it runs, the pool after, the picks left; none = can't be paid now (118.3) -/
 def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option (EffI × Mana × List Nat)
-  | .mana k => (pay m k).map fun m' => (.prims 0 [], m', ids)
+  | .mana k => (pay m k.allMana).map fun m' => (.prims 0 [], m', ids)
   | .life n =>
     if n = 0 then some (.prims 0 [.life pl (-(n : Int))], m, ids) else
     if (n : Int) ≤ lifeAt g pl then
@@ -248,7 +248,7 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
   cases p with
   | mana k =>
     unfold wpstep at h
-    cases hp : pay m k <;> simp [hp] at h
+    cases hp : pay m k.allMana <;> simp [hp] at h
     exact h.1 ▸ .mana
   | life n =>
     simp only [wpstep] at h

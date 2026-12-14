@@ -41,7 +41,7 @@ theorem pay_short (pool : Mana) (k : Cost) (h : pool.total < k.colored.total + k
 
 /-- THEOREM (118.3, 601.2h): a cast from hand whose cost the caster can't pay changes nothing on the loop -/
 theorem cast_input_unpaid (R : Rules) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (R.cost o.p.name).allMana = none) :
+    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (R.cost o.p.name) = none) :
     (Move.cast pl i).apply R c = c := by
   rw [Move.apply_cast]; split
   · rfl

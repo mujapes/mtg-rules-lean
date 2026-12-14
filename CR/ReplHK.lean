@@ -53,7 +53,11 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
     intro p
     cases p with
     | none => exact HK.refl
-    | some p => exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD (.token p) trivial)) trivial
+    | some p =>
+      change HKD (if p.nonperm then .book id id_book else replToken p)
+      split
+      · exact HK.refl
+      · exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (rep_HKD (.token p) trivial)) trivial
   | .seq a b, h => ⟨replT_HKD a h.1, replT_HKD b h.2⟩
   | .under e pl, h => replT_HKD e h
   | .bind e k, h => ⟨replT_HKD e h.1, fun n => replT_HKD (k n) (h.2 n)⟩

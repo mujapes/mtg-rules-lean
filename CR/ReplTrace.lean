@@ -498,7 +498,16 @@ theorem token_template_read_once (pick : Game → Option SB.Perm) (g : Game) :
     (replT (.tokenOf pick)).run g =
       match pick g with
       | none => g
-      | some p => (replT (.token p)).run g := by
-  cases hp : pick g <;> simp [replT, EffI.run, hp]
+      | some p => if p.nonperm then g else (replT (.token p)).run g := by
+  cases hp : pick g
+  · simp [replT, EffI.run, hp]
+  · rename_i p
+    cases h : p.nonperm <;> simp [replT, EffI.run, hp, h]
+
+/-- 111.5: copying an instant or sorcery as a token performs no creation
+event and consumes no replacement effects. -/
+theorem token_copy_nonpermanent (pick : Game → Option SB.Perm) (g : Game) (p : SB.Perm)
+    (hp : pick g = some p) (hn : p.nonperm = true) : (replT (.tokenOf pick)).run g = g := by
+  simp [token_template_read_once, hp, hn]
 
 end CR.ReplGame

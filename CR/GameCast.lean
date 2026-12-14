@@ -23,18 +23,18 @@ HOLES R23-1: 601.2h lets the player pick; keeping snow is never worse), so the s
 recorded amount capped by what is left; an emptied pool (500.4) has none. -/
 def snowIn (c : CS) (pl : Nat) : Nat := min (c.snow pl) (c.pools.getD pl {}).total
 
-/-- 107.4h (R24): pay cost k from pl's pool; its {S} part (paid in Casting.pay together with generic)
-needs that much snow mana in the pool (snowIn) -/
+/-- 107.4f/107.4h: a mana payment with no life choice charges each unresolved
+Phyrexian symbol as colored mana. Its {S} portion needs enough snow mana (snowIn). -/
 def payS (c : CS) (pl : Nat) (k : Cost) : Option Mana :=
-  if k.snowS ≤ snowIn c pl then pay (c.pools.getD pl {}) k else none
+  if k.snowS ≤ snowIn c pl then pay (c.pools.getD pl {}) k.allMana else none
 
-theorem payS_pay {c : CS} {pl : Nat} {k : Cost} {p : Mana} (h : payS c pl k = some p) : pay (c.pools.getD pl {}) k = some p := by
+theorem payS_pay {c : CS} {pl : Nat} {k : Cost} {p : Mana} (h : payS c pl k = some p) : pay (c.pools.getD pl {}) k.allMana = some p := by
   unfold payS at h; split at h
   · exact h
   · cases h
 
 /-- no {S} part: exactly the old payment -/
-theorem payS_nosnow (c : CS) (pl : Nat) (k : Cost) (h : k.snowS = 0) : payS c pl k = pay (c.pools.getD pl {}) k := by
+theorem payS_nosnow (c : CS) (pl : Nat) (k : Cost) (h : k.snowS = 0) : payS c pl k = pay (c.pools.getD pl {}) k.allMana := by
   simp [payS, h]
 
 /-- 107.4h (R24): the {S} part was paid with snow mana: the snow record drops by it (the rest of the
@@ -117,7 +117,7 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
   | none => c
   | some o =>
     if freeFor c.ps.s.g pl i = false ∧ mayCast (sorc o.p.name) mainPhase (pl == c.ps.active) c.ps.s.stack.isEmpty = false then c else
-    match payS c pl (cost o.p.name).allMana with
+    match payS c pl (cost o.p.name) with
     | none => c
     | some p' =>
       let g' := toStack c.ps.s.g o
@@ -190,7 +190,7 @@ theorem cast_needs_priority (cost sorc m) (c : CS) (pl i : Nat) (h : c.ps.holder
 
 /-- 727: an unpayable cast changes nothing. -/
 theorem cast_unpaid (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
-    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name).allMana = none) :
+    (hf : findHand c.ps.s.g pl i = some o) (hp : payS c pl (cost o.p.name) = none) :
     cast cost sorc m c pl i = c := by
   unfold cast; split
   · rfl
@@ -205,12 +205,10 @@ theorem cast_phy_short (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
     (h : (c.pools.getD pl {}).total < (cost o.p.name).phy.total) :
     cast cost sorc m c pl i = c := by
   apply cast_unpaid cost sorc m c pl i o hf
-  cases hp : payS c pl (cost o.p.name).allMana with
-  | none => rfl
-  | some pool =>
-    have paid := pay_conserves _ _ _ (payS_pay hp)
-    rw [Cost.allMana_colored_total] at paid
-    omega
+  unfold payS
+  split
+  · exact pay_allMana_phy_short _ _ h
+  · rfl
 
 /-- 307.1: a sorcery-speed spell can't be cast with a non-empty stack. -/
 theorem cast_sorcery_stack (cost sorc m) (c : CS) (pl i : Nat) (o : GO)
@@ -228,7 +226,7 @@ pool paid exactly the cost (601.2h), and a hand->stack zone event names the new 
 theorem cast_ok (cost sorc m) (c : CS) (pl i : Nat) (o : GO) (p' : Mana)
     (hh : c.ps.holder = pl) (hf : findHand c.ps.s.g pl i = some o)
     (ht : mayCast (sorc o.p.name) m (pl == c.ps.active) c.ps.s.stack.isEmpty = true)
-    (hp : payS c pl (cost o.p.name).allMana = some p') :
+    (hp : payS c pl (cost o.p.name) = some p') :
     let c' := cast cost sorc m c pl i
     c'.ps.s.stack = (c.ps.s.g.fresh, 0) :: c.ps.s.stack ∧ c'.ps.holder = pl ∧
     p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total ∧
