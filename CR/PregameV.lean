@@ -768,8 +768,41 @@ theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
       exact doOpeningActions_fields c (startOf c % n) pl state
   exact keeps { g := g }
 
-/-- Phenomena passed over during setup go to the bottom in their original
-order. Choosing the starting plane does not generate a planeswalk event. -/
+/-- The original ID, face-up timestamp, and new face-down ID of each
+phenomenon revealed during setup. No encounter event is emitted. -/
+def openingPhenomenonTag : Nat := 106
+
+def openingPhenomena (pl : Nat) (g : Game) : List Nat :=
+  (planarDeckFor g pl).takeWhile (fun id => CZDeck.hasType g.view id SB.CT.phenomenon)
+
+def openingPhenomenonIds (pl : Nat) (g : Game) : List (Nat × Nat) :=
+  (openingPhenomena pl g).zipIdx.map (fun entry => (entry.1, g.fresh + 2 * entry.2 + 1))
+
+private def openingPhenomenonRecords (pl : Nat) (g : Game) : List (List Int) :=
+  (openingPhenomenonIds pl g).map fun entry =>
+    [(entry.1 : Int), ((entry.2 - 1 : Nat) : Int), (entry.2 : Int)]
+
+def openingPlanarDown (pl : Nat) (g : Game) : List (Nat × (Int × Int) × Nat) :=
+  let ids := openingPhenomenonIds pl g
+  (g.down.filter (fun row => (ids.lookup row.1).isNone)) ++ ids.map (fdRow ∘ Prod.snd)
+
+private def openingPlanarObject (ids : List (Nat × Nat)) (o : GO) : GO :=
+  match ids.lookup o.p.id with
+  | some new => { o with p := ({ o.p with id := new, ts := new }).reborn }
+  | none => o
+
+private def prepareOpeningPlane (pl : Nat) (g : Game) (order : List Nat) : Game :=
+  let ids := openingPhenomenonIds pl g
+  { g with
+    objs := g.objs.map (openingPlanarObject ids)
+    fresh := g.fresh + 2 * ids.length
+    down := openingPlanarDown pl g
+    dlook := g.dlook.filter (fun row => (ids.lookup row.2).isNone)
+    ext := setL deckTag kPlanar (planarDeckSlot g pl) order (fun tag =>
+      if tag = openingPhenomenonTag then g.ext tag ++ openingPhenomenonRecords pl g else g.ext tag) }
+
+/-- A revealed phenomenon receives a timestamp and returns face down as a
+new object. The opening plane is the first plane in the resulting order. -/
 def initialPlane (pl : Nat) (g : Game) : Game :=
   let slot := planarDeckSlot g pl
   let cards := planarDeckFor g pl
@@ -777,8 +810,8 @@ def initialPlane (pl : Nat) (g : Game) : Game :=
   match cards.dropWhile phenomenon with
   | [] => g
   | id :: rest =>
-    let order := id :: (rest ++ cards.takeWhile phenomenon)
-    let up := turnUp kPlanar slot { g with ext := setL deckTag kPlanar slot order g.ext }
+    let order := id :: (rest ++ (openingPhenomenonIds pl g).map Prod.snd)
+    let up := turnUp kPlanar slot (prepareOpeningPlane pl g order)
     { up with evs := g.evs }
 
 theorem initialPlane_events (pl : Nat) (g : Game) : (initialPlane pl g).evs = g.evs := by
@@ -792,16 +825,19 @@ theorem initialPlane_book (pl : Nat) : BookOnly (fun g => { initialPlane pl g wi
   dsimp only
   split
   · simp
-  · simpa using turnUp_book kPlanar (planarDeckSlot g pl) { g with ext := setL deckTag kPlanar (planarDeckSlot g pl) _ g.ext }
+  · rename_i id rest _
+    let prepared := prepareOpeningPlane pl g (id :: rest ++ (openingPhenomenonIds pl g).map Prod.snd)
+    have result := turnUp_book kPlanar (planarDeckSlot g pl) prepared
+    exact ⟨rfl, Nat.le_trans (Nat.le_add_right _ _) result.2.1, result.2.2⟩
 
 theorem initialPlane_rotates_prefix (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
     (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
     deck (initialPlane pl g) kPlanar (planarDeckSlot g pl) =
-      rest ++ (planarDeckFor g pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) := by
+      rest ++ (openingPhenomenonIds pl g).map Prod.snd := by
   unfold initialPlane
   dsimp only
   rw [h]
-  simp only [CZDeck.turnUp, deck, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
+  simp only [prepareOpeningPlane, CZDeck.turnUp, deck, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
 
 theorem initialPlane_turns_up (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
     (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
@@ -809,30 +845,46 @@ theorem initialPlane_turns_up (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
   unfold initialPlane
   dsimp only
   rw [h]
-  simp only [CZDeck.turnUp, deck, ups, getL_setL,
+  simp only [prepareOpeningPlane, CZDeck.turnUp, deck, ups, getL_setL,
     getL_setL_tag deckTag upTag _ _ _ _ _ _ (by decide)]
+  rfl
 
 theorem initialPlane_faceUp (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
     (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
-    (initialPlane pl g).down = g.down.filter (·.1 != id) := by
+    (initialPlane pl g).down = (openingPlanarDown pl g).filter (·.1 != id) := by
   unfold initialPlane
   dsimp only
   rw [h]
-  simp only [CZDeck.turnUp, deck, getL_setL]
+  simp only [prepareOpeningPlane, CZDeck.turnUp, deck, getL_setL]
 
-theorem initialPlane_timestamp (pl id : Nat) (g : Game) (rest : List Nat) (o : GO)
+theorem initialPlane_skipped_stamps (pl id : Nat) (g : Game) (rest : List Nat)
     (top : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) =
-      id :: rest) (mem : o ∈ g.objs) (same : o.p.id = id) (zone : o.zone = .command) :
-    { o with p := { o.p with ts := g.fresh } } ∈ (initialPlane pl g).objs ∧
-      (initialPlane pl g).fresh = g.fresh + 1 := by
-  let slot := planarDeckSlot g pl
-  let tail := rest ++ (planarDeckFor g pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon)
-  let prepared := { g with ext := setL deckTag kPlanar slot (id :: tail) g.ext }
-  have hdeck : deck prepared kPlanar slot = id :: tail := by simp [prepared, deck, getL_setL]
+      id :: rest) :
+    (initialPlane pl g).ext openingPhenomenonTag =
+      g.ext openingPhenomenonTag ++ openingPhenomenonRecords pl g := by
   unfold initialPlane
   dsimp only
   rw [top]
-  exact turnUp_timestamp kPlanar slot id prepared tail o (.inl rfl) hdeck mem same zone
+  simp [prepareOpeningPlane, CZDeck.turnUp, deck, getL_setL, setL, openingPhenomenonTag, upTag, deckTag]
+
+theorem initialPlane_timestamp (pl id : Nat) (g : Game) (rest : List Nat) (o : GO)
+    (top : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) =
+      id :: rest) (mem : o ∈ g.objs) (same : o.p.id = id) (zone : o.zone = .command)
+    (unskipped : (openingPhenomenonIds pl g).lookup id = none) :
+    let stamp := g.fresh + 2 * (openingPhenomenonIds pl g).length
+    { o with p := { o.p with ts := stamp } } ∈ (initialPlane pl g).objs ∧
+      (initialPlane pl g).fresh = stamp + 1 := by
+  let slot := planarDeckSlot g pl
+  let tail := rest ++ (openingPhenomenonIds pl g).map Prod.snd
+  let prepared := prepareOpeningPlane pl g (id :: tail)
+  have hdeck : deck prepared kPlanar slot = id :: tail := by
+    simp only [prepared, prepareOpeningPlane, deck, slot, getL_setL]
+  have existsBeforeTurn : o ∈ prepared.objs := by
+    exact List.mem_map.mpr ⟨o, mem, by simp [openingPlanarObject, same, unskipped]⟩
+  unfold initialPlane
+  dsimp only
+  rw [top]
+  exact turnUp_timestamp kPlanar slot id prepared tail o (.inl rfl) hdeck existsBeforeTurn same zone
 
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
@@ -860,9 +912,9 @@ theorem pregame_starting_plane (c : Cfg) (n : Nat) (sh0 : Nat → List Nat)
     cards.dropWhile phenomenon = id :: rest →
       let result := pregameSetup c n sh0 ml g
       let slot := planarDeckSlot opening.g player
-      deck result.1 kPlanar slot = rest ++ cards.takeWhile phenomenon ∧
+      deck result.1 kPlanar slot = rest ++ (openingPhenomenonIds player opening.g).map Prod.snd ∧
       ups result.1 kPlanar slot = ups opening.g kPlanar slot ++ [id] ∧
-      result.1.down = opening.g.down.filter (·.1 != id) ∧
+      result.1.down = (openingPlanarDown player opening.g).filter (·.1 != id) ∧
       result.1.evs = opening.g.evs ∧ result.2 = opening.pending := by
   dsimp only
   intro h
