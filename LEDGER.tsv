@@ -40,7 +40,7 @@ rule	class	status	theorem	needs	note
 103.2a	behaviour	proved	PregameV.sideboard_card_outside	B7	Setup keeps sideboard cards in the outside-game collection rather than among objects in play.
 103.2b	behaviour	proved	PregameV.setupCompanions_stays_outside	B7	An owner can reveal one permitted companion and it stays outside the game. Card data checks its starting-deck requirement.
 103.2c	behaviour	open		B7	
-103.2d	behaviour	open		B7	
+103.2d	behaviour	partial	PregameV.setupStickerSeat_public	B7	The setup validates supplied sheet selections and records selected sheets publicly. The caller supplies the random draw and opened-product inventory.
 103.2e	behaviour	open		B7	
 103.3	behaviour	proved	Pregame.shuffle_same_cards		
 103.3a	behaviour	open		B7	
@@ -483,7 +483,7 @@ rule	class	status	theorem	needs	note
 123.2	none	open			
 123.2a	none	open			
 123.2b	none	open			
-123.2c	behaviour	open		B6	
+123.2c	behaviour	partial	PregameV.setupStickerSeat_lookup	B6	Pregame sticker lookup for the configured seat uses only the selected sheets. The separate public sheet record is initialized in the same step.
 123.3	behaviour	open		B6	
 123.3a	behaviour	open		B6	
 123.3b	behaviour	open		B6	

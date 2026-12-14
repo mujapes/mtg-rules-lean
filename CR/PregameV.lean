@@ -1,6 +1,7 @@
 import CR.Pregame
 import CR.CZDeck
 import CR.RevealLoop
+import CR.Sticker
 /-!
 # W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
 
@@ -35,6 +36,25 @@ structure MulliganAction where
   legal : Game → Bool
   effect : EffI
 
+structure StickerEntry where
+  id : Nat
+  kind : Int
+  a : Int
+  b : Int
+  cost : Nat
+
+structure StickerSheet where
+  id : Nat
+  stickers : List StickerEntry
+
+/-- The choice or random draw comes from the caller, as with shuffle inputs.
+The pool is the declared collection in constructed play and the opened
+product in limited play. -/
+structure StickerSelection where
+  constructed : Bool
+  pool : List StickerSheet
+  picks : List Nat
+
 structure Cfg where
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
@@ -49,6 +69,7 @@ structure Cfg where
   plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
   schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
   attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
+  stickerSelection : Nat → Option StickerSelection := fun _ => none
   companion : Nat → Option Nat := fun _ => none -- selected card outside the game, per owner
   companionLegal : Game → Nat → GO → Bool := fun _ _ _ => false -- card and starting-deck requirement
   openingCards : Nat → List Nat := fun _ => [] -- 103.6: selected opening-hand card IDs
@@ -188,6 +209,75 @@ def setupZ (c : Cfg) (g : Game) : Game :=
   { g3 with down := g3.down ++ (c.consp.filter (·.2)).map (fun x => fdRow x.1),
              dlook := g3.dlook ++ (g3.objs.filter (fun (o : GO) => (c.consp.filter (·.2)).any (·.1 == o.p.id))).map (fun (o : GO) => (o.owner, o.p.id)) }
 
+/-- 103.2d / 123.2: reject duplicate or unavailable sheet IDs and
+enforce the format's sheet counts. -/
+def selectedStickerSheets (choice : StickerSelection) : List StickerSheet :=
+  let ids := choice.pool.map (·.id)
+  let validCount := if choice.constructed then
+    decide (10 ≤ ids.length) && choice.picks.length == 3
+    else decide (choice.picks.length ≤ 3)
+  if validCount && decide ids.Nodup && decide choice.picks.Nodup &&
+      choice.picks.all (fun id => ids.contains id) then
+    choice.pool.filter (fun sheet => choice.picks.contains sheet.id)
+  else []
+
+/-- The sheets visible during selection. In limited play the selected sheets
+are revealed after the choice. -/
+def stickerSelectionReveal (choice : StickerSelection) : List Nat :=
+  if choice.constructed then choice.pool.map (·.id) else
+    (selectedStickerSheets choice).map (·.id)
+
+def stickerSheetTag : Nat := 95
+
+def stickerAccessRows (pl : Nat) (sheets : List StickerSheet) : List (List Int) :=
+  sheets.flatMap (fun sheet => sheet.stickers.map (fun sticker =>
+    [(pl : Int), (sticker.id : Int), sticker.kind, sticker.a, sticker.b, (sticker.cost : Int)]))
+
+/-- Selected sheets stay public. Replace the seat's prior access records
+with the stickers on those sheets. -/
+def setupStickerSeat (pl : Nat) (choice : StickerSelection) (g : Game) : Game :=
+  let sheets := selectedStickerSheets choice
+  let otherSeat := fun row : List Int => row.head? != some (pl : Int)
+  { g with ext := fun tag =>
+      if tag = Sticker.accTag then (g.ext tag).filter otherSeat ++ stickerAccessRows pl sheets
+      else if tag = stickerSheetTag then (g.ext tag).filter otherSeat ++
+        sheets.map (fun sheet => [(pl : Int), (sheet.id : Int)])
+      else g.ext tag }
+
+theorem setupStickerSeat_access (pl : Nat) (choice : StickerSelection) (g : Game) :
+    (setupStickerSeat pl choice g).ext Sticker.accTag =
+      (g.ext Sticker.accTag).filter (fun row => row.head? != some (pl : Int)) ++
+      stickerAccessRows pl (selectedStickerSheets choice) := rfl
+
+theorem setupStickerSeat_lookup (pl id : Nat) (choice : StickerSelection) (g : Game) :
+    Sticker.acc (setupStickerSeat pl choice g) pl id =
+      (stickerAccessRows pl (selectedStickerSheets choice)).find?
+        (fun row => row.take 2 == [(pl : Int), (id : Int)]) := by
+  simp only [Sticker.acc, setupStickerSeat_access, List.find?_append, List.find?_filter]
+  have absent :
+      (g.ext Sticker.accTag).find? (fun row =>
+        decide ((row.head? != some (pl : Int)) = true ∧
+          (row.take 2 == [(pl : Int), (id : Int)]) = true)) = none := by
+    apply List.find?_eq_none.mpr
+    intro row _
+    cases row with
+    | nil => simp
+    | cons head tail =>
+      by_cases h : head = (pl : Int) <;> simp [h]
+  rw [absent]
+  rfl
+
+theorem setupStickerSeat_public (pl : Nat) (choice : StickerSelection) (g : Game) :
+    (setupStickerSeat pl choice g).ext stickerSheetTag =
+      (g.ext stickerSheetTag).filter (fun row => row.head? != some (pl : Int)) ++
+      (selectedStickerSheets choice).map (fun sheet => [(pl : Int), (sheet.id : Int)]) := rfl
+
+def setupStickers (c : Cfg) (n : Nat) (g : Game) : Game :=
+  (List.range n).foldl (fun state pl =>
+    match c.stickerSelection pl with
+    | none => state
+    | some choice => setupStickerSeat pl choice state) g
+
 /-- 103.3a: the supplementary decks recorded, face down -/
 def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
   (List.range n).foldl (fun g pl =>
@@ -266,7 +356,7 @@ def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g
 
 /-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/
 def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
-  let g1 := setupD c n (setupZ c (setupTeams c g))
+  let g1 := setupD c n (setupStickers c n (setupZ c (setupTeams c g)))
   let g2 := (List.range n).foldl (fun state p => drawN p (handN c p) (shuffle p (sh0 p) state)) g1
   if teamTurns g2 then mullsTeamV c n ml g2
   else (List.range n).foldl (fun state p => mullsV c p (ml p).1 (ml p).2 state) g2
