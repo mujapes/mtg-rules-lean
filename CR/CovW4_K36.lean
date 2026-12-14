@@ -87,14 +87,14 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
     simp [shared, PregameV.setLife, hv, hs]
   let init := { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
   have fields := setupOpening_fields c n init
-  have life : teamLife (setupOpening c n init).1 pl = teamLife init pl := by
+  have life : teamLife (setupOpening c n init).g pl = teamLife init pl := by
     simp [teamLife, mates, teamOf, fields.1, fields.2.1]
-  have mode : shared (setupOpening c n init).1 = true := by
+  have mode : shared (setupOpening c n init).g = true := by
     simpa [shared, fields.2.1, fields.2.2] using sharing
   split
-  · have book := turnUp_book kPlanar (startOf c % n) (setupOpening c n init).1
-    have hLife : teamLife (turnUp kPlanar (startOf c % n) (setupOpening c n init).1) pl =
-        teamLife (setupOpening c n init).1 pl := by
+  · have book := turnUp_book kPlanar (startOf c % n) (setupOpening c n init).g
+    have hLife : teamLife (turnUp kPlanar (startOf c % n) (setupOpening c n init).g) pl =
+        teamLife (setupOpening c n init).g pl := by
       simp [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team]
     exact ⟨by simpa only [shared, (turnUp_book kPlanar (startOf c % n)).team,
       (turnUp_book kPlanar (startOf c % n)).tshare] using mode, hLife.trans (life.trans base)⟩

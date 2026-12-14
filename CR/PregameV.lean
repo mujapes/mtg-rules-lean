@@ -1,5 +1,6 @@
 import CR.Pregame
 import CR.CZDeck
+import CR.RevealLoop
 /-!
 # W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
 
@@ -24,6 +25,11 @@ inductive V where
   | normal | commander | brawl2 | brawlM | twoHG | archenemy (a : Nat) | vanguard
 deriving DecidableEq
 
+/-- 103.6: the chosen action for an eligible card in an opening hand. -/
+inductive OpeningAction where
+  | place (id : Nat)
+  | reveal (id : Nat)
+
 structure Cfg where
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
@@ -42,7 +48,9 @@ structure Cfg where
   openingLegal : Nat → Game → GO → Bool := fun _ _ _ => false -- 103.6: card permission, given the starting seat
   openingRank : Nat → Nat := id -- 805.3b: pregame order within each team
   mulliganRank : Nat → Nat → Option Nat := fun _ _ => none -- mulligan round and seat; defaults to openingRank
-  openingAbil : GO → List GPat := fun _ => [] -- printed abilities checked on pregame entries
+  openingAbil : GO → List GPat := fun _ => [] -- printed abilities checked on pregame actions
+  openingActions : Nat → List OpeningAction := fun _ => [] -- actions in each player’s chosen order
+  openingRevealLegal : Nat → Game → GO → Bool := fun _ _ _ => false
 
 /-- 103.1, 103.1b, 103.1c: the starting player -/
 def startOf (c : Cfg) : Nat :=
@@ -189,64 +197,94 @@ def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
   if teamTurns g2 then mullsTeamV c n ml g2
   else (List.range n).foldl (fun state p => mullsV c p (ml p).1 (ml p).2 state) g2
 
-private def placeOpeningCard (c : Cfg) (first pl : Nat)
-    (state : Game × List (Waiting (Nat × Nat))) (id : Nat) : Game × List (Waiting (Nat × Nat)) :=
-  let before := state.1
-  let effect := EffI.first
-    (fun o => o.p.id == id && isZ .hand pl o && c.openingLegal first before o) .battlefield
-  let after := effect.run before
-  (after, state.2 ++ collect c.openingAbil before after (after.evs.drop before.evs.length))
+structure OpeningState where
+  g : Game
+  pending : List (Waiting (Nat × Nat)) := []
+  revealed : List Nat := []
 
-private def placeOpeningCards (c : Cfg) (first pl : Nat)
-    (state : Game × List (Waiting (Nat × Nat))) : Game × List (Waiting (Nat × Nat)) :=
-  (c.openingCards pl).foldl (placeOpeningCard c first pl) state
+private def doOpeningAction (c : Cfg) (first pl : Nat) (state : OpeningState) : OpeningAction → OpeningState
+  | .place id =>
+    let before := state.g
+    let effect := EffI.first
+      (fun o => o.p.id == id && isZ .hand pl o && c.openingLegal first before o) .battlefield
+    let after := effect.run before
+    { state with g := after
+                 pending := state.pending ++ collect c.openingAbil before after (after.evs.drop before.evs.length) }
+  | .reveal id =>
+    let before := state.g
+    if !state.revealed.contains id && before.objs.any (fun o =>
+      o.p.id == id && isZ .hand pl o && c.openingRevealLegal first before o) then
+      let after := RevealLoop.revealOne before id
+      let after := { after with rvl := after.rvl ++ [(id, none)] }
+      { g := after, revealed := state.revealed ++ [id],
+        pending := state.pending ++ collect c.openingAbil before after (after.evs.drop before.evs.length) }
+    else state
 
-/-- Only permitted cards in the selecting player's opening hand can move.
-Collect the triggers on each entry before moving the next card. -/
-def setupOpening (c : Cfg) (n : Nat) (g : Game) : Game × List (Waiting (Nat × Nat)) :=
-  (openingSeatOrder c n g).foldl (fun state pl => placeOpeningCards c (startOf c % n) pl state) (g, [])
+private def openingActionsFor (c : Cfg) (pl : Nat) : List OpeningAction :=
+  (c.openingCards pl).map OpeningAction.place ++ c.openingActions pl
 
-private theorem placeOpeningCard_fields (c : Cfg) (first pl : Nat) (state : Game × List (Waiting (Nat × Nat))) (id : Nat) :
-    (placeOpeningCard c first pl state id).1.pls = state.1.pls ∧
-    (placeOpeningCard c first pl state id).1.team = state.1.team ∧
-    (placeOpeningCard c first pl state id).1.tshare = state.1.tshare := by
-  unfold placeOpeningCard
-  simp only [EffI.run, reduceCtorEq, or_self, if_false]
-  unfold entZ
-  split <;> unfold moveFirst <;> split <;> exact ⟨rfl, rfl, rfl⟩
+private def doOpeningActions (c : Cfg) (first pl : Nat) (state : OpeningState) : OpeningState :=
+  (openingActionsFor c pl).foldl (doOpeningAction c first pl) state
 
-private theorem placeOpeningCards_fields (c : Cfg) (first pl : Nat) (state : Game × List (Waiting (Nat × Nat))) :
-    (placeOpeningCards c first pl state).1.pls = state.1.pls ∧
-    (placeOpeningCards c first pl state).1.team = state.1.team ∧
-    (placeOpeningCards c first pl state).1.tshare = state.1.tshare := by
-  unfold placeOpeningCards
-  generalize c.openingCards pl = ids
-  induction ids generalizing state with
+/-- Run the selected opening-hand actions in pregame order. The revealed
+cards remain public in this opening state. The first turn retains their reveal
+history and any waiting triggers. -/
+def setupOpening (c : Cfg) (n : Nat) (g : Game) : OpeningState :=
+  (openingSeatOrder c n g).foldl (fun state pl => doOpeningActions c (startOf c % n) pl state) { g := g }
+
+private theorem doOpeningAction_fields (c : Cfg) (first pl : Nat) (state : OpeningState) (action : OpeningAction) :
+    (doOpeningAction c first pl state action).g.pls = state.g.pls ∧
+    (doOpeningAction c first pl state action).g.team = state.g.team ∧
+    (doOpeningAction c first pl state action).g.tshare = state.g.tshare := by
+  cases action with
+  | place id =>
+    unfold doOpeningAction
+    simp only [EffI.run, reduceCtorEq, or_self, if_false]
+    unfold entZ
+    split <;> unfold moveFirst <;> split <;> exact ⟨rfl, rfl, rfl⟩
+  | reveal id =>
+    unfold doOpeningAction
+    dsimp only
+    split
+    · have h := RevealLoop.revealOne_book state.g id
+      exact ⟨h.2.2.1, congrArg (fun row => row.2.1) h.2.2.2.2.1,
+        congrArg (fun row => row.2.2.1) h.2.2.2.2.1⟩
+    · exact ⟨rfl, rfl, rfl⟩
+
+theorem opening_reveal_once (c : Cfg) (first pl : Nat) (state : OpeningState) (id : Nat)
+    (h : id ∈ state.revealed) : doOpeningAction c first pl state (.reveal id) = state := by
+  simp [doOpeningAction, h]
+
+private theorem doOpeningActions_fields (c : Cfg) (first pl : Nat) (state : OpeningState) :
+    (doOpeningActions c first pl state).g.pls = state.g.pls ∧
+    (doOpeningActions c first pl state).g.team = state.g.team ∧
+    (doOpeningActions c first pl state).g.tshare = state.g.tshare := by
+  unfold doOpeningActions
+  generalize openingActionsFor c pl = actions
+  induction actions generalizing state with
   | nil => exact ⟨rfl, rfl, rfl⟩
-  | cons id more ih =>
+  | cons action more ih =>
     rw [List.foldl_cons]
-    obtain ⟨hp, ht, hs⟩ := ih (placeOpeningCard c first pl state id)
+    obtain ⟨hp, ht, hs⟩ := ih (doOpeningAction c first pl state action)
     rw [hp, ht, hs]
-    exact placeOpeningCard_fields c first pl state id
+    exact doOpeningAction_fields c first pl state action
 
 theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
-    (setupOpening c n g).1.pls = g.pls ∧ (setupOpening c n g).1.team = g.team ∧
-      (setupOpening c n g).1.tshare = g.tshare := by
+    (setupOpening c n g).g.pls = g.pls ∧ (setupOpening c n g).g.team = g.team ∧
+      (setupOpening c n g).g.tshare = g.tshare := by
   unfold setupOpening
   generalize openingSeatOrder c n g = seats
-  let start : Game × List (Waiting (Nat × Nat)) := (g, [])
-  change ((seats.foldl (fun state pl => placeOpeningCards c (startOf c % n) pl state) start).1.pls = start.1.pls) ∧ _
-  have keeps (state : Game × List (Waiting (Nat × Nat))) :
-      let after := seats.foldl (fun st pl => placeOpeningCards c (startOf c % n) pl st) state
-      after.1.pls = state.1.pls ∧ after.1.team = state.1.team ∧ after.1.tshare = state.1.tshare := by
+  have keeps (state : OpeningState) :
+      let after := seats.foldl (fun st pl => doOpeningActions c (startOf c % n) pl st) state
+      after.g.pls = state.g.pls ∧ after.g.team = state.g.team ∧ after.g.tshare = state.g.tshare := by
     induction seats generalizing state with
     | nil => exact ⟨rfl, rfl, rfl⟩
     | cons pl more ih =>
       dsimp only [List.foldl_cons]
-      obtain ⟨hp, ht, hs⟩ := ih (placeOpeningCards c (startOf c % n) pl state)
+      obtain ⟨hp, ht, hs⟩ := ih (doOpeningActions c (startOf c % n) pl state)
       rw [hp, ht, hs]
-      exact placeOpeningCards_fields c (startOf c % n) pl state
-  exact keeps start
+      exact doOpeningActions_fields c (startOf c % n) pl state
+  exact keeps { g := g }
 
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
@@ -254,8 +292,8 @@ def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
   let init := setLife c (pregameHands c n sh0 ml g)
   let opening := setupOpening c n { init with apl := startOf c % n }
   let game := if (List.range n).any (fun p => c.plan p ≠ []) then
-    turnUp kPlanar (startOf c % n) opening.1 else opening.1
-  (game, opening.2)
+    turnUp kPlanar (startOf c % n) opening.g else opening.g
+  (game, opening.pending)
 
 /-- The whole procedure on the game record. -/
 def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
