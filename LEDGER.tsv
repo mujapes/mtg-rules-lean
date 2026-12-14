@@ -153,7 +153,7 @@ rule	class	status	theorem	needs	note
 107.4h	behaviour	proved	SnowCost.payS_short		
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
 107.6	behaviour	proved	ActCosts.act_untap_untapped		
-107.7	behaviour	open		S107-NumbersandSymbols	W0b -> W6: iconography of the loyalty cost; its behaviour is 606.2/606.4 (proved); no distinct machine behaviour
+107.7	behaviour	partial	ReplClose.loy_add_same; ReplClose.loy_remove_same; ReplClose.loy_zero_amount; ActLimit.loyG_src	S107-NumbersandSymbols	The loop adds, removes, or leaves loyalty unchanged for numeric symbols, subject to replacement effects. Variable activation costs remain open under 107.3k.
 107.8	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	Level bands supply live layer-7b base power and toughness through the static ability table. General ability grants remain open.
 107.8a	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	The bounded level band sets base power and toughness only inside its inclusive counter range. General ability grants remain open.
 107.8b	behaviour	partial	LevelUp.levelBandPT_open	S107-NumbersandSymbols	The upper band sets base power and toughness from its threshold onward. General ability grants remain open.

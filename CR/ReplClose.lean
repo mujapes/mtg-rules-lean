@@ -46,6 +46,16 @@ theorem loy_remove (g : Game) (src : Nat) (n : Int) (hn : n < 0)
     (h : replG g (.prim src (.unctr src loyCK (-n).toNat)) = none) : loyAmt g src n = 0 := by
   simp [loyAmt, hn, h, show ¬ (0 < n) by omega]
 
+/-- 107.7: an unmodified positive loyalty cost adds the printed number. -/
+theorem loy_add_same (g : Game) (src : Nat) (n : Int) (hn : 0 < n)
+    (h : replG g (.prim src (.loy src n.toNat)) = some (.prim src (.loy src n.toNat))) :
+    loyAmt g src n = n := by
+  simp [loyAmt, hn, h, Int.toNat_of_nonneg (Int.le_of_lt hn)]
+
+/-- 107.7: paying the neutral loyalty symbol adds or removes no counters. -/
+theorem loy_zero_amount (g : Game) (src : Nat) : loyAmt g src 0 = 0 := by
+  simp [loyAmt]
+
 /-- R13: a {-N} cost no row changes removes exactly N -/
 theorem loy_remove_same (g : Game) (src : Nat) (n : Int) (hn : n < 0)
     (h : replG g (.prim src (.unctr src loyCK (-n).toNat)) = some (.prim src (.unctr src loyCK (-n).toNat))) :
