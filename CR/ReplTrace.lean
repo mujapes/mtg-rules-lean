@@ -354,6 +354,15 @@ theorem draw_batch_before_draws (player requested : Nat) (g : Game)
   rw [if_neg (Nat.not_lt.mpr multiple)]
   rfl
 
+/-- 615.9: when the chosen source's current properties fail the recheck,
+the shield cannot enter the replacement trace for the damage event. -/
+theorem chosenShield_mismatch_kept (g : Game) (r : RRow) (tag source : Nat) (p : Prim)
+    (kind : r.pat = 17 ∨ r.pat = 18)
+    (miss : chosenShieldSource g r source = false) :
+    (rowRep g tag r).applies (.prim source p) = false := by
+  rcases kind with h | h <;> cases p <;>
+    simp [rowRep, pmatchG, pmatch, h, miss]
+
 /-- If a row replaces the first draw with a different action, the continuation
 sees that action's post-state, not the state before the replacement. -/
 theorem draw_replacement_before_next (pl : Nat) (g : Game) (next : EffI) (outcome : REv)
@@ -371,15 +380,17 @@ its damage source, separately from its recipient. -/
 theorem object_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
     (h : (rowRep g tag r).applies (.prim source (.dmg target amount)) = true) :
     flt r.b source = true := by
-  simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
-  exact h.1.1.1.1.2.2.2
+  by_cases matching : flt r.b source = true
+  · exact matching
+  · simp [rowRep, pmatchG, pmatch, matching] at h
 
 /-- The same source filter applies to damage dealt to a player, including combat damage. -/
 theorem player_damage_matches_source (g : Game) (tag : Nat) (r : RRow) (source target amount : Nat)
     (combat : Bool) (h : (rowRep g tag r).applies (.prim source (.dmgPl target amount combat)) = true) :
     flt r.b source = true := by
-  simp only [rowRep, pmatchG, pmatch, Bool.and_eq_true] at h
-  exact h.1.1.1.1.2.2.2
+  by_cases matching : flt r.b source = true
+  · exact matching
+  · simp [rowRep, pmatchG, pmatch, matching] at h
 
 private theorem rep_token_run (p : SB.Perm) (n : Nat) (g : Game) :
     (rep (.token p) n).run g = createN p n g := by

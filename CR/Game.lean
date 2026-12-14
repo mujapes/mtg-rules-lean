@@ -2843,8 +2843,8 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11), 16 a batch of draws; a b c: filters (-1 any): object/player, source /
-from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11), 16 a batch of draws, 17–18 chosen-source shields for damage to an object or player;
+a b c: filters (-1 any): object/player, source / from-zone, to-zone or chosen-source qualities; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
 counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
 once: the row is used up by one event ("the next time") -/
@@ -2950,6 +2950,25 @@ def noPrev (g : Game) (e : REv) : Bool :=
 battlefield (else the damage is not redirected: the row does not apply) -/
 def redirOK (g : Game) (r : RRow) : Bool := r.act != 3 || r.y == 1 || dmgAt g r.x.toNat
 
+/-- 615.9: resolve a chosen damage source's type and color at the damage
+event. If the source left, use the last characteristics it had. -/
+def shieldSourceMask (g : Game) (source : Nat) : Option (Nat × Nat) :=
+  match g.objs.find? (·.p.id == source) with
+  | some o =>
+    let live := UNow.uNow g.tbase g o source
+    some (live.ty.ctype, live.col)
+  | none => (g.lki.reverse.find? (·.id == source)).map fun p => (p.ctype, p.color)
+
+/-- A rechecking shield uses pattern 17 (object) or 18 (player).
+The source must be the chosen object. The quality encodes required type
+bits above eight required color bits. -/
+def chosenShieldSource (g : Game) (r : RRow) (source : Nat) : Bool :=
+  decide (0 ≤ r.b) && r.b == (source : Int) && decide (0 ≤ r.c) &&
+    (shieldSourceMask g source).any fun (types, colors) =>
+      let wantTypes := r.c.toNat / 256
+      let wantColors := r.c.toNat % 256
+      (types &&& wantTypes) == wantTypes && (colors &&& wantColors) == wantColors
+
 /-- 810.9g–h: an explicit life-gain or life-loss prohibition for one
 player also covers that player’s teammates when life is shared. -/
 def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
@@ -2958,6 +2977,12 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
     pmatch r e || (shared g && r.act == 11 && decide (0 ≤ r.a) &&
       decide (r.a.toNat < g.pls.length) && teamOf g r.a.toNat == teamOf g p &&
       pmatch { r with a := -1 } e)
+  | .prim source (.dmg _ _) =>
+    pmatch r e || (r.pat == 17 && (r.act == 0 || r.act == 1) &&
+      chosenShieldSource g r source && pmatch { r with pat := 0 } e)
+  | .prim source (.dmgPl _ _ _) =>
+    pmatch r e || (r.pat == 18 && (r.act == 0 || r.act == 1) &&
+      chosenShieldSource g r source && pmatch { r with pat := 1 } e)
   | _ => pmatch r e
 
 /-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
