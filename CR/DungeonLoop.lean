@@ -7,7 +7,7 @@ import CR.GameLeaveAll
 # 309 dungeons on the real loop (R107, GAPS 311 (a)) — a LEAF module
 
 The venture state of each player lives in the game (Game.ext tag 24, rows [player, dungeon, room,
-completed]; dungeon -1 = no dungeon card in the command zone). "Venture into the dungeon" (701.49)
+completed, optional command identity]; dungeon -1 = no dungeon card in the command zone). "Venture into the dungeon" (701.49)
 is a generic effect of the loop (`ventureE`). A legal marker entry also logs the room event.
 Reading the state back (`stOf`) gives exactly CR.Dng.venture (Venture.lean) for the venturing
 player and leaves every other player's state alone.
@@ -29,7 +29,7 @@ def enc (pl : Nat) (s : Dng.St) : List Int :=
   | some (d, r) => [(pl : Int), (d : Int), (r : Int), (s.completed : Int)]
 
 def dec : List Int → Dng.St
-  | [_, d, r, c] => { cur := if d < 0 then none else some (d.toNat, r.toNat), completed := c.toNat }
+  | _ :: d :: r :: c :: _ => { cur := if d < 0 then none else some (d.toNat, r.toNat), completed := c.toNat }
   | _ => { cur := none }
 
 theorem dec_enc (pl : Nat) (s : Dng.St) : dec (enc pl s) = s := by
@@ -38,6 +38,21 @@ theorem dec_enc (pl : Nat) (s : Dng.St) : dec (enc pl s) = s := by
     cases cur with
     | none => simp [enc, dec]
     | some x => obtain ⟨d, r⟩ := x; simp [enc, dec]
+
+private def withSource (pl : Nat) (s : Dng.St) (source : Nat) : List Int :=
+  enc pl s ++ [(source : Int)]
+
+private theorem withSource_head (pl : Nat) (s : Dng.St) (source : Nat) :
+    (withSource pl s source).head? = some (pl : Int) := by
+  unfold withSource enc
+  split <;> rfl
+
+private theorem dec_withSource (pl : Nat) (s : Dng.St) (source : Nat) :
+    dec (withSource pl s source) = s := by
+  obtain ⟨current, completed⟩ := s
+  cases current with
+  | none => simp [withSource, enc, dec]
+  | some card => obtain ⟨d, r⟩ := card; simp [withSource, enc, dec]
 
 def rowsOf (g : Game) (pl : Nat) : List (List Int) := (get g dngTag).filter (·.head? == some (pl : Int))
 
@@ -59,42 +74,95 @@ def dungeonRoomTag : Nat := 112
 def roomEvent (player dungeon room : Nat) : Event :=
   .ext dungeonRoomTag [player, dungeon, room]
 
+/-- The current command-zone identity. Older records use their dungeon key. -/
+def dungeonSource (g : Game) (player dungeon : Nat) : Nat :=
+  (((rowsOf g player).getLast?).bind (fun row => row[4]?)).map Int.toNat |>.getD dungeon
+
+def opensDungeon (ds : Nat → Dungeon) (s : Dng.St) : Bool :=
+  match s.cur with
+  | none => true
+  | some (d, r) => (ds d).exits r == []
+
+def ventureSource (ds : Nat → Dungeon) (g : Game) (player pick : Nat) : Nat :=
+  let current := stOf g player
+  if opensDungeon ds current then g.fresh
+  else dungeonSource g player ((current.cur.map Prod.fst).getD pick)
+
+def roomEntryEvent (player dungeon room source : Nat) : Event :=
+  .ext dungeonRoomTag [player, dungeon, room, source]
+
 /-- 701.49: the player ventures (pick = chosen dungeon if one is needed, nxt = chosen room). -/
 def ventureB (ds : Nat → Dungeon) (pl pick nxt : Nat) (g : Game) : Game :=
   let before := stOf g pl
   let after := venture ds pick nxt before
-  let recorded := put g dngTag (enc pl after)
+  let source := ventureSource ds g pl pick
+  let recorded := put g dngTag (withSource pl after source)
   let events := if ventureOK ds nxt before then
-    (after.cur.map (fun (d, r) => roomEvent pl d r)).toList
+    (after.cur.map (fun (d, r) => roomEntryEvent pl d r source)).toList
     else []
-  { recorded with evs := g.evs ++ events }
+  { recorded with
+    evs := g.evs ++ events
+    fresh := g.fresh + (if opensDungeon ds before then 1 else 0) }
 
-theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) :=
+  fun _ => ⟨rfl, Nat.le_add_right _ _, rfl, rfl, rfl⟩
 
 def ventureE (ds : Nat → Dungeon) (pl pick nxt : Nat) : EffI :=
   .gen (fun _ o => o) (ventureB ds pl pick nxt) (fun _ => kept_id) (ventureB_book ds pl pick nxt)
+
+theorem venture_source (ds : Nat → Dungeon) (player pick nxt dungeon : Nat) (g : Game) :
+    dungeonSource ((ventureE ds player pick nxt).run g) player dungeon =
+      ventureSource ds g player pick := by
+  let source := ventureSource ds g player pick
+  change dungeonSource (put g dngTag
+    (withSource player (venture ds pick nxt (stOf g player)) source)) player dungeon = source
+  generalize venture ds pick nxt (stOf g player) = after
+  unfold dungeonSource
+  rw [rowsOf_put_self _ _ _ (withSource_head _ _ _), List.getLast?_concat]
+  obtain ⟨current, completed⟩ := after
+  cases current with
+  | none => simp [withSource, enc]
+  | some card => obtain ⟨d, r⟩ := card; simp [withSource, enc]
+
+theorem new_dungeon_source (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
+    (opening : opensDungeon ds (stOf g player) = true) :
+    let entered := (ventureE ds player pick nxt).run g
+    dungeonSource entered player pick = g.fresh ∧ entered.fresh = g.fresh + 1 := by
+  refine ⟨?_, ?_⟩
+  · rw [venture_source]
+    simp [ventureSource, opening]
+  · simp [ventureE, EffI.run, genRun, ventureB, opening]
+
+theorem continuing_dungeon_source (ds : Nat → Dungeon) (player pick nxt dungeon room : Nat)
+    (g : Game) (inside : (stOf g player).cur = some (dungeon, room))
+    (exits : (ds dungeon).exits room ≠ []) :
+    dungeonSource ((ventureE ds player pick nxt).run g) player dungeon =
+      dungeonSource g player dungeon := by
+  rw [venture_source]
+  simp [ventureSource, opensDungeon, inside, exits]
 
 /-- THEOREM (701.49 on the loop): after the effect the player's state is exactly one venture step -/
 theorem run_st (ds pl pick nxt) (g : Game) :
     stOf ((ventureE ds pl pick nxt).run g) pl = venture ds pick nxt (stOf g pl) := by
   show stOf { ventureB ds pl pick nxt g with objs := g.objs.map (fun o => o) } pl = _
-  have : (enc pl (venture ds pick nxt (stOf g pl))).head? = some (pl : Int) := by
-    unfold enc; split <;> rfl
-  show stOf (ventureB ds pl pick nxt g) pl = _
-  change stOf (put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))) _ = _
-  generalize venture ds pick nxt (stOf g pl) = t at this ⊢
-  unfold stOf; rw [rowsOf_put_self _ _ _ this, List.getLast?_concat]; exact dec_enc _ _
+  let source := ventureSource ds g pl pick
+  change stOf (put g dngTag (withSource pl (venture ds pick nxt (stOf g pl)) source)) _ = _
+  generalize venture ds pick nxt (stOf g pl) = after
+  unfold stOf
+  rw [rowsOf_put_self _ _ _ (withSource_head _ _ _), List.getLast?_concat]
+  exact dec_withSource _ _ _
 
 /-- THEOREM: venturing changes no other player's dungeon state -/
 theorem run_other (ds pl pick nxt) (g : Game) (q : Nat) (hq : q ≠ pl) :
     stOf ((ventureE ds pl pick nxt).run g) q = stOf g q := by
   show stOf { ventureB ds pl pick nxt g with objs := g.objs.map (fun o => o) } q = _
-  have : ((enc pl (venture ds pick nxt (stOf g pl))).head? == some (q : Int)) = false := by
-    unfold enc; split <;> simp <;> omega
-  show stOf (ventureB ds pl pick nxt g) q = _
-  change stOf (put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))) _ = _
-  generalize venture ds pick nxt (stOf g pl) = t at this ⊢
-  unfold stOf; rw [rowsOf_put_other _ _ _ this]
+  let source := ventureSource ds g pl pick
+  have seat : ((withSource pl (venture ds pick nxt (stOf g pl)) source).head? == some (q : Int)) =
+      false := by rw [withSource_head]; simp; omega
+  change stOf (put g dngTag (withSource pl (venture ds pick nxt (stOf g pl)) source)) _ = _
+  generalize venture ds pick nxt (stOf g pl) = after at seat ⊢
+  unfold stOf
+  rw [rowsOf_put_other _ _ _ seat]
 
 /-- THEOREM: venturing is knowledge of the game only: no object changes -/
 theorem run_objs (ds pl pick nxt) (g : Game) : ((ventureE ds pl pick nxt).run g).objs = g.objs := by
@@ -189,31 +257,34 @@ theorem ventureInto_continue (ds : Nat → Dungeon) (owns : Nat → List Nat)
 theorem venture_room_event (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
     (legal : ventureOK ds nxt (stOf g player) = true) (d r : Nat)
     (room : (venture ds pick nxt (stOf g player)).cur = some (d, r)) :
-    ((ventureE ds player pick nxt).run g).evs = g.evs ++ [roomEvent player d r] := by
+    ((ventureE ds player pick nxt).run g).evs = g.evs ++
+      [roomEntryEvent player d r (ventureSource ds g player pick)] := by
   simp [ventureE, EffI.run, genRun, ventureB, legal, room]
 
-/-- A room's owner controls its triggered ability. Each row matches precisely
-one dungeon and room, with the dungeon identifier as its source key. -/
+/-- Each row matches the printed dungeon and room, with the current command-zone
+identity as the source key. Historical events use the dungeon key. -/
 def roomRow (dungeon room : Nat) : GV → Event → List (Nat × Nat) := fun _ event =>
+  let accepts := fun tag player d r =>
+    tag = dungeonRoomTag ∧ 0 ≤ (player : Int) ∧ d = (dungeon : Int) ∧ r = (room : Int)
   match event with
+  | .ext tag [player, d, r, source] =>
+    if accepts tag player d r ∧ 0 ≤ source then [(player.toNat, source.toNat)] else []
   | .ext tag [player, d, r] =>
-    if tag = dungeonRoomTag ∧ 0 ≤ player ∧ d = dungeon ∧ r = room then
-      [(player.toNat, dungeon)]
-    else []
+    if accepts tag player d r then [(player.toNat, dungeon)] else []
   | _ => []
 
-theorem roomRow_event (v : GV) (player dungeon room d r : Nat) :
-    roomRow d r v (roomEvent player dungeon room) =
-      if d = dungeon ∧ r = room then [(player, dungeon)] else [] := by
+theorem roomRow_event (v : GV) (player dungeon room d r source : Nat) :
+    roomRow d r v (roomEntryEvent player dungeon room source) =
+      if d = dungeon ∧ r = room then [(player, source)] else [] := by
   by_cases hd : dungeon = d
   · subst d
     by_cases hr : room = r
     · subst r
-      simp [roomRow, roomEvent]
+      simp [roomRow, roomEntryEvent]
     · have hr' : r ≠ room := Ne.symm hr
-      simp [roomRow, roomEvent, Int.ofNat_inj, hr, hr']
+      simp [roomRow, roomEntryEvent, Int.ofNat_inj, hr, hr']
   · have hd' : d ≠ dungeon := Ne.symm hd
-    simp [roomRow, roomEvent, Int.ofNat_inj, hd, hd']
+    simp [roomRow, roomEntryEvent, Int.ofNat_inj, hd, hd']
 
 /-- A successful entry is collected under the dungeon owner's control. -/
 theorem room_trigger_waiting (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
@@ -221,12 +292,13 @@ theorem room_trigger_waiting (ds : Nat → Dungeon) (player pick nxt : Nat) (g :
     (room : (venture ds pick nxt (stOf g player)).cur = some (d, r))
     (row : g.gT[j]? = some (roomRow d r)) :
     let entered := (ventureE ds player pick nxt).run g
-    entered.evs = g.evs ++ [roomEvent player d r] ∧
-      (⟨player, (d, gtKey j player d)⟩ : Waiting (Nat × Nat)) ∈
-        gtFires entered (roomEvent player d r) := by
+    let source := ventureSource ds g player pick
+    entered.evs = g.evs ++ [roomEntryEvent player d r source] ∧
+      (⟨player, (source, gtKey j player source)⟩ : Waiting (Nat × Nat)) ∈
+        gtFires entered (roomEntryEvent player d r source) := by
   refine ⟨venture_room_event ds player pick nxt g legal d r room, ?_⟩
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
-  refine ⟨j, roomRow d r, row, (player, d), ?_, rfl⟩
+  refine ⟨j, roomRow d r, row, (player, ventureSource ds g player pick), ?_, rfl⟩
   simp [roomRow_event]
 
 def dungeonRoomRowsTag : Nat := 113
@@ -254,7 +326,7 @@ def configureRooms (rules : Rules) (g : Game) (rooms : List (Nat × Nat × (Nat 
 
 /-- A room ability with this dungeon as its source is waiting or on the stack. -/
 def isDungeonRoomAbility (g : Game) (owner dungeon : Nat) (entry : Nat × Nat) : Bool :=
-  isGT entry && ktC entry == owner && entry.1 == dungeon &&
+  isGT entry && ktC entry == owner && entry.1 == dungeonSource g owner dungeon &&
     (g.ext dungeonRoomRowsTag).contains [(ktJ entry : Int), dungeon]
 
 def roomAbilityOutstanding (s : WG) (owner dungeon : Nat) : Bool :=

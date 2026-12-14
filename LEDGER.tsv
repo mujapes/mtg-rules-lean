@@ -722,11 +722,11 @@ rule	class	status	theorem	needs	note
 309.4	behaviour	proved	DungeonLoop.run_arrow	B3	W3 audit: the venture marker moves along the arrows of the dungeon the player owns (ext 24 state)
 309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop
 309.4b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.4c	behaviour	proved-guarded	DungeonLoop.room_trigger_waiting; DungeonLoop.roomRow_event	B3	A legal venture logs its room entry and queues the configured room ability under the dungeon owner, using the dungeon identifier from the venture state.
+309.4c	behaviour	proved-guarded	DungeonLoop.room_trigger_waiting; DungeonLoop.roomRow_event	B3	A legal venture logs its room entry and queues the configured room ability under the dungeon owner, using the current command-zone identity as its source.
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
-309.6	behaviour	partial	DungeonLoop.playerDungeonSba_completes; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok		The dungeon loop completes bottom rooms at priority after their room abilities leave the stack. Dungeon identities use the catalogue key and a standard window does not run this check.
+309.6	behaviour	partial	DungeonLoop.playerDungeonSba_completes; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok		The dungeon loop completes bottom rooms at priority after their room abilities leave the stack. Each dungeon entry has a distinct identity, so room abilities from a previous entry do not delay removal. The standard window still lacks this check.
 309.7	behaviour	proved	SplitR101a4.dungeon_completed	B3	R101 (b) completed conjunct
 310.1	behaviour	proved	BattleSBA.nonsiege_types		
 310.2	behaviour	proved	SplitR101a2.battle_resolves	S310-Battles	R101 (a)
@@ -2494,7 +2494,7 @@ rule	class	status	theorem	needs	note
 704.5q	behaviour	proved	GameValidStackP4.settled_counters		R112: restated on the machine (GameValidStackP4.settled_counters)
 704.5r	behaviour	proved	SBALemmas.cap_settled		
 704.5s	behaviour	open	SplitR101c.saga_final_dies	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: needs an SBA that sees the stack: Gm.applies/SB.step read the Game only, so "not the source of a chapter ability that has triggered but not yet left the stack" cannot be checked (as 715.4)
-704.5t	behaviour	partial	DungeonLoop.playerDungeonSba_completes; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok	S704-StateBasedActions	The dungeon loop completes bottom rooms at priority after their room abilities leave the stack. Dungeon identities use the catalogue key and a standard window does not run this check.
+704.5t	behaviour	partial	DungeonLoop.playerDungeonSba_completes; DungeonLoop.playerDungeonSba_waits; DungeonLoop.dungeonRun_ok	S704-StateBasedActions	The dungeon loop completes bottom rooms at priority after their room abilities leave the stack. Each dungeon entry has a distinct identity, so room abilities from a previous entry do not delay removal. The standard window still lacks this check.
 704.5u	behaviour	open		S704-StateBasedActions	W3 open: as 702.158a
 704.5v	behaviour	proved	CovW1_K16.siege_zero_gone		W1 re-credit: was BattleSBA.nonsiege_zero_defense (704.5w content); pending-source exception BattleSBA.siege_pending_stays
 704.5w	behaviour	proved	CovW0_K16.nonsiege_zero_gone	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	W0b K16: on settled board (Gm.applies = false)
