@@ -108,6 +108,60 @@ theorem arrange_same_objects (g : Game) (pl : Nat) (q : Game → GO → Bool) (t
   rw [arrange_private g pl q tp key hidden]
   exact ⟨arrObjs_perm g pl (q g) tp (key g), rfl, rfl⟩
 
+private theorem renewal_keeps_graveyard (g : Game) (q : GO → Bool) (owner : Nat)
+    (ordered : List GO) (next : Nat) :
+    (renewLibraryIds g q next ordered).1.filter (isZ .graveyard owner) =
+      ordered.filter (isZ .graveyard owner) := by
+  induction ordered generalizing next with
+  | nil => rfl
+  | cons o rest ih =>
+    simp only [renewLibraryIds]
+    split
+    · rename_i revealed
+      have zone : o.zone = .library := by
+        simp only [reorderRevealed, Bool.and_eq_true, beq_iff_eq] at revealed
+        exact revealed.1.1
+      simp [isZ, zone, ih]
+    · simp only [ih, List.filter_cons]
+
+private theorem arrange_ordered_keeps_graveyard (g : Game) (pl owner : Nat) (q : GO → Bool)
+    (top : Bool) (key : Nat → Nat) (depth : Nat) :
+    (arrObjs g pl q top key depth).filter (isZ .graveyard owner) =
+      g.objs.filter (isZ .graveyard owner) := by
+  let grave := isZ .graveyard owner
+  let rest := g.objs.filter (fun o => !(isZ .library pl o && q o))
+  have noChosen : (arrSel g pl q key).filter grave = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro o present
+    have library := (List.mem_filter.mp (List.mem_mergeSort.mp present)).2
+    have zone : o.zone = .library := by simp [isZ] at library; exact library.1.1
+    simp [grave, isZ, zone]
+  have same : rest.filter grave = g.objs.filter grave := by
+    simp only [rest, List.filter_filter]
+    congr 1
+    funext o
+    cases old : grave o
+    · simp [old]
+    · have zone : o.zone = .graveyard := by
+        simp only [grave, isZ, Bool.and_eq_true, beq_iff_eq] at old
+        exact old.1
+      simp [isZ, zone]
+  change (if top then CR.Pile.putAt rest (libraryPrefix pl rest depth) (arrSel g pl q key)
+    else rest ++ arrSel g pl q key).filter grave = g.objs.filter grave
+  cases top
+  · simp [noChosen, same]
+  · simp only [ite_true, CR.Pile.putAt, List.filter_append, noChosen, List.append_nil]
+    rw [← List.filter_append, List.take_append_drop, same]
+
+/-- 404.2: a library arrangement cannot change the order or identities
+of graveyard cards, including when it renews revealed library cards. -/
+theorem arrange_keeps_graveyard (g : Game) (pl owner : Nat) (q : Game → GO → Bool)
+    (top : Bool) (key : Game → Nat → Nat) (depth : Nat) :
+    Visibility.graveyardCards ((EffI.arrange pl q top key depth).run g) owner =
+      Visibility.graveyardCards g owner := by
+  simp only [Visibility.graveyardCards, EffI.run, commitReorder, renewal_keeps_graveyard,
+    arrange_ordered_keeps_graveyard]
+
 /-! ## scry / fateseal: freeze the top N, put the kept ones on top, the others on the bottom -/
 
 /-- the id of the i-th card from the top of pl's library (0 = top; none: 0) -/

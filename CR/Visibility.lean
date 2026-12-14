@@ -54,6 +54,45 @@ list do not supply positions in this observation. -/
 def zoneFaces (g : Game) (viewer owner : Nat) (zone : Zone) : List Nat :=
   ((g.objs.filter (isZ zone owner)).filterMap (faceName g viewer)).mergeSort (· ≤ ·)
 
+/-- 404.1 and 404.2: graveyard inspection follows the pile order,
+starting with the cards that acquired their zone timestamps most recently. -/
+def graveyardCards (g : Game) (owner : Nat) : List GO :=
+  (g.objs.filter (isZ .graveyard owner)).mergeSort fun a b => decide (b.p.ts ≤ a.p.ts)
+
+def graveyardFaces (g : Game) (viewer owner : Nat) : List Nat :=
+  (graveyardCards g owner).filterMap (faceName g viewer)
+
+theorem graveyard_face_visible (g : Game) (viewer : Nat) (o : GO) (zone : o.zone = .graveyard)
+    (up : downNow g o.p.id = false) : faceName g viewer o = some o.p.name := by
+  simp [faceName, faceVisible, zone, up, publicZ]
+
+theorem graveyard_top_newest (g : Game) (owner : Nat) (o : GO)
+    (present : o ∈ g.objs) (zone : isZ .graveyard owner o = true)
+    (latest : ∀ other ∈ g.objs, isZ .graveyard owner other = true → other ≠ o → other.p.ts < o.p.ts) :
+    (graveyardCards g owner).head? = some o := by
+  let pile := g.objs.filter (isZ .graveyard owner)
+  let compare := fun (a b : GO) => decide (b.p.ts ≤ a.p.ts)
+  have order : (graveyardCards g owner).Pairwise (fun a b => compare a b = true) :=
+    List.pairwise_mergeSort (le := compare)
+      (fun _ _ _ ab bc => by simp [compare] at ab bc ⊢; omega)
+      (fun _ _ => by simp [compare]; omega) pile
+  have perm : (graveyardCards g owner).Perm pile := List.mergeSort_perm _ _
+  have includes : o ∈ graveyardCards g owner :=
+    perm.mem_iff.mpr (List.mem_filter.mpr ⟨present, zone⟩)
+  cases shape : graveyardCards g owner with
+  | nil => simp [shape] at includes
+  | cons first rest =>
+    change some first = some o
+    by_cases same : first = o
+    · exact congrArg some same
+    · have different : o ≠ first := fun equal => same equal.symm
+      have later : o ∈ rest := by simpa [shape, different] using includes
+      have firstIn : first ∈ pile := perm.mem_iff.mp (shape ▸ List.mem_cons_self)
+      have member := List.mem_filter.mp firstIn
+      have before := (List.pairwise_cons.mp (shape ▸ order)).1 o later
+      simp [compare] at before
+      exact False.elim (Nat.not_le_of_gt (latest first member.1 member.2 same) before)
+
 def zoneCount (g : Game) (owner : Nat) (zone : Zone) : Nat :=
   (g.objs.filter (isZ zone owner)).length
 

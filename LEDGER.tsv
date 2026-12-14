@@ -834,7 +834,7 @@ rule	class	status	theorem	needs	note
 403.4	behaviour	proved	SplitR101b.enters_new	S403-Battlefield	specialisation of Zones4.moveTo_new
 403.5	none	open			
 404.1	behaviour	proved	Zones4.to_gy_ctrl		
-404.2	behaviour	open	PileOrder.putAt_keeps_order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order	graveyard order is a List helper lemma (putAt); need Game-level theorem that moves into a graveyard keep existing pile order | W1 open: graveyard pile order kept by moves: movers append; no theorem written in W1
+404.2	behaviour	proved-guarded	CR.Visibility.graveyard_face_visible; CR.Visibility.graveyard_top_newest; CR.CovW1_K25.arrange_keeps_graveyard	Visibility	Public inspection follows reverse entry timestamp. Library arrangements leave the graveyard order intact. Tournament exceptions and simultaneous arrival choices are outside this claim.
 404.3	behaviour	open	PileOrder.legalArr	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine	legalArr is a Prop def; need owner-chosen ordering of simultaneous graveyard arrivals in the machine | W1 open: owner orders simultaneous graveyard arrivals: SBA/moves append in list order; no order choice (W6)
 405.1	behaviour	proved	Zones4.toStack_new		
 405.2	behaviour	proved	StackM.put_on_top		R112: restated on the machine (StackM.put_on_top)
