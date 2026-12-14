@@ -157,7 +157,7 @@ theorem first_dec (t : Nat) (z : Zone) (hs : z ≠ .stack) (ho : z ≠ .outside)
   unfold moveFirst
   cases hr : firstTo (isComp t) z g.fresh g.objs with
   | none => simp [firstTo_none_count t z g.fresh g.objs hr]
-  | some r => have := firstTo_count t z hp g.fresh g.objs r hr; simp only; omega
+  | some r => have := firstTo_count t z hp g.fresh g.objs r hr; simp only [finishFirstMove_objs]; omega
 
 theorem firsts_count (t : Nat) (z : Zone) (hs : z ≠ .stack) (ho : z ≠ .outside) (hb : z ≠ .battlefield) (hp : z ≠ .phased) :
     ∀ (k : Nat) (g : Game), nComp ((firsts t z k).run g) t = nComp g t - k

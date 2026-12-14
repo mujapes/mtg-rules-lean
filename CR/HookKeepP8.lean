@@ -60,7 +60,9 @@ theorem dropG_hk (g : Game) : HK g (dropG g) := by
     · exact HK.refl _
     · split
       · exact HK.refl _
-      · exact ⟨rfl, rfl, List.prefix_refl _⟩
+      · refine ⟨rfl, rfl, ?_⟩
+        unfold moveTo
+        split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem dropFC_hk (R ctr cpy dest tgt legal X) (hR : ∀ y, HKD (R.eff y)) (hX : DrawHK X) (s : FC) :
     WK s.cc.c.ps.s (dropFC R ctr cpy dest tgt legal X s).cc.c.ps.s :=
