@@ -543,29 +543,4 @@ def moveOK (g : Game) (i : Nat) (fr to : Zone) : Bool := (moveDest g i fr to).is
 /-- R9 (601.2a, OWN CALL): a cast happens only when the card's move to the stack stays a move to the stack -/
 def castOK (g : Game) (i : Nat) (fr : Zone) : Bool := moveDest g i fr .stack == some .stack
 
-/-- The disposition of an event proposed as part of a cost. -/
-inductive CostEvent where
-  | happens (event : REv)
-  | replaced
-  | prohibited
-
-/-- 118.11 and 614.17b distinguish an ordinary replacement that cancels an
-event from a prohibition. The final trace entry identifies the cancelling row. -/
-def costEvent (g : Game) (e : REv) : CostEvent :=
-  match replG g e with
-  | some out => .happens out
-  | none =>
-    match (traceG g e).getLast? with
-    | none => .replaced
-    | some (tag, _, _) =>
-      if tag % 3 = 0 && ((g.ext rTag)[tag / 3]?.bind parse).any (·.act == 11)
-      then .prohibited
-      else .replaced
-
-/-- A prohibition makes the proposed payment unavailable. -/
-def costProhibited (g : Game) (e : REv) : Bool :=
-  match costEvent g e with
-  | .prohibited => true
-  | _ => false
-
 end CR.ReplGame

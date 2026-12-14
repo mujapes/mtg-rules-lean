@@ -57,9 +57,10 @@ theorem run_team_poison_loses (R ctr cpy dest tgt legal X a) (is : List FIn) (s 
 /-! ## 810.9a/810.9b: costs read the team's life total -/
 
 /-- THEOREM (810.9a/810.9b with 119.4): in a shared-team game a life payment of n > 0 can be made
-exactly when the TEAM's life total is at least n (a player's own record does not matter) -/
+when the team has enough life and the payment is not prohibited -/
 theorem pay_life_team (g : Game) (pl n : Nat) (hs : shared g = true) (hn : 0 < n) :
-    canPay g pl (.life n) = decide ((n : Int) ≤ teamLife g pl) := by
+    canPay g pl (.life n) = (decide ((n : Int) ≤ teamLife g pl) &&
+      !ReplGame.costProhibited g (.prim pl (.life pl (-(n : Int))))) := by
   have : (n == 0) = false := by simp; omega
   simp [canPay, lifeOf, lifeV, hs, this]
 
@@ -81,7 +82,8 @@ theorem kx_life_team (g : Game) (src pl : Nat) (p : KPl) (hs : shared g = true) 
 
 /-- THEOREM (810.9a converse / 119): outside shared-team games the player's own total is read -/
 theorem pay_life_own (g : Game) (pl n : Nat) (q : SB.Pl) (hs : shared g = false) (hq : g.pls[pl]? = some q) (hn : 0 < n) :
-    canPay g pl (.life n) = decide ((n : Int) ≤ q.life) := by
+    canPay g pl (.life n) = (decide ((n : Int) ≤ q.life) &&
+      !ReplGame.costProhibited g (.prim pl (.life pl (-(n : Int))))) := by
   have : (n == 0) = false := by simp; omega
   simp [canPay, lifeOf, lifeV, hs, hq, this]
 

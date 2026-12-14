@@ -391,7 +391,7 @@ rule	class	status	theorem	needs	note
 118.9c	behaviour	proved	CostChoices.other_card		
 118.9d	behaviour	proved	CovW2_K03b.alt_plus_additional	R101 (c) PARTIAL: free cast only; needs adds/increases/reductions on any alt cost	R101 (c) PARTIAL: free cast only; needs adds/increases/reductions on any alt cost | W2: proved
 118.10	behaviour	proved	CostOnce.sac_once		
-118.11	behaviour	open		S118-Costs	W2 open: modified payment actions still pay the cost: no cost-action replacement on the machine
+118.11	behaviour	partial	GameValidStack.wpay_replaced_discard	S118-Costs	Ward applies built-in replacements in payment order. Gm.doPayLife_replaced proves write-back when an ordinary replacement cancels an additional life cost. A prohibition voids the payment.
 118.12	behaviour	proved	IfYouDo.may_paid		
 118.12a	behaviour	proved	CovW2_K06.unless_means	R101 (c) definition only; needs unless-effect run theorem	W0b -> W2: missing hook: 'unless' = optional action by another player whose feasibility/payment decides; EffI.choose has no payment-backed option, so a theorem would only restate the definition | W2: proved
 118.12b	behaviour	proved	IfYouDo.search_counts		
@@ -409,12 +409,12 @@ rule	class	status	theorem	needs	note
 119.2	behaviour	proved	LifeGame.damage_loses_life		
 119.3	behaviour	proved	LifeGame.life_adjusts		
 119.4	behaviour	proved	GameCosts.life_needs_total		
-119.4a	behaviour	open		B2	
+119.4a	behaviour	partial	TeamR106.pay_life_team	Simultaneous team payments	A single payer reads and spends the shared life total.
 119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
 119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
 119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)
-119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)
+119.8	behaviour	partial	Gm.payAll_life_prohibited	Life exchange and redistribution	The additional-cost path rejects a positive life payment when an active replacement prohibition prevents the loss.
 119.9	behaviour	proved	LifeGame.life_event		
 119.10	behaviour	open		B8	W1 open: "would gain life" replacements: effect life gain (EffI.prims) has no RCtx replacement step; only combat damage goes through primRD (W6) | W1c (B2): life-gain replacement: EffDmg routes damage through replacement; .life prims (lifelink, effects) still have no replacement step
 120.1	behaviour	proved	DamageGame.source_named		
@@ -3028,13 +3028,13 @@ rule	class	status	theorem	needs	note
 810.8d	behaviour	proved	TeamR104.team_poison_loses	B2	
 810.9	behaviour	proved	TeamR104.dmg_shared	B2	
 810.9a	behaviour	proved	TeamR106.pay_life_team	B2	
-810.9b	behaviour	proved	TeamR106.pay_life_team	B2	
+810.9b	behaviour	partial	TeamR106.pay_life_team	Simultaneous team payments	An individual positive payment needs sufficient shared life.
 810.9c	behaviour	proved	LifeG.setToE_team_total		The ordinary life primitive applies the delta to the targeted player’s team.
 810.9d	behaviour	open		B2	
 810.9e	behaviour	open		B2	
 810.9f	behaviour	open		B2	
 810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Direct lifelink gains	A stored prohibition on gaining life covers matching life-change events for any teammate.
-810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Damage-result life loss and direct additional costs	Stored life-loss prohibitions cover matching teammate life events, including ward and Phyrexian payments. Zero payment remains available.
+810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Damage-result life loss	Stored prohibitions cover matching life-loss events for teammates, including ward, Phyrexian, and additional life payments. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	open		B2	
 810.10b	behaviour	open		B2	

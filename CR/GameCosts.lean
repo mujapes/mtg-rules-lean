@@ -40,17 +40,40 @@ def canPay (g : Game) (pl : Nat) : CAct → Bool
   | .sac i => inZ g .battlefield pl i
   | .exileGy i => inZ g .graveyard pl i
   | .tapP i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped
-  | .life n => n == 0 || decide ((n : Int) ≤ lifeOf g pl)   -- 119.4b: 0 life can always be paid
+  | .life n => n == 0 || (decide ((n : Int) ≤ lifeOf g pl) &&
+      !ReplGame.costProhibited g (.prim pl (.life pl (-(n : Int)))))   -- 119.4b: zero can always be paid
   | .tapS i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped && symOK o
   | .untapS i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && o.p.tapped && symOK o
   | .pctr k n => decide (n ≤ g.pctr pl k)
+
+/-- Resolve a permitted life payment and retain the replacement write-back for later costs. -/
+def doPayLife (g : Game) (pl n : Nat) : Game :=
+  if n = 0 then g else
+    let d := -(n : Int)
+    let event := ReplOne.REv.prim pl (.life pl d)
+    let after := ReplGame.wbG (ReplGame.traceG g event) g
+    match ReplGame.costEvent g event with
+    | .prohibited => g
+    | .replaced => after
+    | .happens out =>
+      let change := match out with
+        | .prim _ (.life who amount) => if who = pl then amount else d
+        | _ => d
+      if change = 0 then after
+      else { setLife after pl change with evs := after.evs ++ [.lifeChg pl change] }
+
+/-- An ordinary cancellation pays the life part and writes back the replacement state. -/
+theorem doPayLife_replaced (g : Game) (pl n : Nat) (hn : n ≠ 0)
+    (h : ReplGame.costEvent g (.prim pl (.life pl (-(n : Int)))) = .replaced) :
+    doPayLife g pl n = ReplGame.wbG (ReplGame.traceG g (.prim pl (.life pl (-(n : Int))))) g := by
+  simp [doPayLife, hn, h]
 
 def doPay (g : Game) (pl : Nat) : CAct → Game
   | .discard i => discard g pl i
   | .sac i => sacrifice g pl i
   | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
   | .tapP i => setTap g i true
-  | .life n => if n = 0 then g else { setLife g pl (-(n : Int)) with evs := g.evs ++ [.lifeChg pl (-(n : Int))] }
+  | .life n => doPayLife g pl n
   | .tapS i => setTap g i true
   | .untapS i => setTap g i false
   | .pctr k n => (payPC g pl k n).getD g
@@ -64,7 +87,16 @@ def payAll (g : Game) (pl : Nat) : List CAct → Option Game
 
 /-- 119.4: you can't pay more life than you have -/
 theorem life_needs_total (g : Game) (pl n : Nat) (hn : 0 < n) (h : lifeOf g pl < n) : canPay g pl (.life n) = false := by
-  simp [canPay]; omega
+  have hn0 : n ≠ 0 := by omega
+  have hle : ¬ ((n : Int) ≤ lifeOf g pl) := by omega
+  simp [canPay, hn0, hle]
+
+/-- A positive life cost blocked by a prohibition makes the whole payment fail. -/
+theorem payAll_life_prohibited (g : Game) (pl n : Nat) (rest : List CAct)
+    (hn : 0 < n) (hp : ReplGame.costProhibited g (.prim pl (.life pl (-(n : Int)))) = true) :
+    payAll g pl (.life n :: rest) = none := by
+  have hn0 : n ≠ 0 := by omega
+  simp [payAll, canPay, hn0, hp]
 
 /-- 118.3: a tapped permanent can't pay a tap cost -/
 theorem tapped_cant_pay (g : Game) (pl i : Nat) (h : ∀ o ∈ g.objs, o.p.id = i → o.p.tapped = true) :

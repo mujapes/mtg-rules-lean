@@ -2856,6 +2856,31 @@ def traceG (g : Game) (e : REv) : List (Nat × Nat × Nat) := traceF (pickG g) (
 /-- THE ONE STEP ON THE GAME: `repl` with the game's rows and the affected player's choice -/
 def replG (g : Game) (e : REv) : Option REv := (repl (pickG g) (rows g) e).1
 
+/-- The disposition of an event proposed as part of a cost. -/
+inductive CostEvent where
+  | happens (event : REv)
+  | replaced
+  | prohibited
+
+/-- 118.11 and 614.17b distinguish an ordinary replacement that cancels an
+event from a prohibition. The final trace entry identifies the cancelling row. -/
+def costEvent (g : Game) (e : REv) : CostEvent :=
+  match replG g e with
+  | some out => .happens out
+  | none =>
+    match (traceG g e).getLast? with
+    | none => .replaced
+    | some (tag, _, _) =>
+      if tag % 3 = 0 && ((g.ext rTag)[tag / 3]?.bind parse).any (·.act == 11)
+      then .prohibited
+      else .replaced
+
+/-- A prohibition makes the proposed payment unavailable. -/
+def costProhibited (g : Game) (e : REv) : Bool :=
+  match costEvent g e with
+  | .prohibited => true
+  | _ => false
+
 end CR.ReplGame
 
 namespace CR.Gm
