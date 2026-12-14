@@ -15,6 +15,25 @@ def loyNow (o : GO) : Nat := if o.zone == .battlefield then o.p.loyalty else o.p
 /-- 310.4a: the defense of an object (counters on the battlefield, printed number elsewhere) -/
 def defNow (o : GO) : Nat := if o.zone == .battlefield then o.p.defense else o.p.defP.getD o.p.defense
 
+/-- Loyalty is a characteristic of planeswalkers. The numeric lookup
+remains available for existing readers that already know the card type. -/
+def loyaltyCharacteristic (o : GO) : Option Nat :=
+  if o.p.pw then some (loyNow o) else none
+
+theorem loyaltyCharacteristic_printed (o : GO) (loyalty : Nat)
+    (walker : o.p.pw = true) (outside : o.zone ≠ .battlefield)
+    (printed : o.p.loyP = some loyalty) : loyaltyCharacteristic o = some loyalty := by
+  simp [loyaltyCharacteristic, loyNow, walker, outside, printed]
+
+theorem loyaltyCharacteristic_battlefield (o : GO) (walker : o.p.pw = true)
+    (battlefield : o.zone = .battlefield) :
+    loyaltyCharacteristic o = some o.p.loyalty := by
+  simp [loyaltyCharacteristic, loyNow, walker, battlefield]
+
+theorem loyaltyCharacteristic_absent (o : GO) (other : o.p.pw = false) :
+    loyaltyCharacteristic o = none := by
+  simp [loyaltyCharacteristic, other]
+
 /-- THEOREM (306.5a, 310.4a, 400.7): a planeswalker or battle (any permanent with printed numbers) that
 leaves the battlefield for any other zone becomes a new object whose loyalty and defense are the numbers
 printed on the card, whatever loyalty/defense counters, damage or effects it had as a permanent -/
