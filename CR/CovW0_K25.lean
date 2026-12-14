@@ -1,3 +1,4 @@
+import CR.ReplGame
 import CR.GameValidP3
 import CR.ExtStore
 /-!
@@ -76,11 +77,53 @@ def plusAt (g : Game) (t : Nat) : Nat := ((objAt g t).map (·.p.plus)).getD 0
 
 def monAt (g : Game) (t : Nat) : Bool := (objAt g t).any (·.p.des.contains .monstrous)
 
+/-- 701.37c: the original choice of X belongs to the battlefield identity,
+independent of replacement effects on the counters. -/
+def monstrousTag : Nat := 117
+
+def monstrousEvent (id value : Nat) : Event :=
+  .ext monstrousTag [id, value]
+
+def monstrosityValue (g : Game) (id : Nat) : Option Nat :=
+  (((g.ext monstrousTag).filter (·.head? == some (id : Int))).getLast?).map
+    (fun row => (row.getD 1 0).toNat)
+
+def rememberMonstrosity (id value : Nat) (g : Game) : Game :=
+  if monAt g id then
+    { g with
+      ext := fun tag => if tag = monstrousTag then g.ext tag ++ [[(id : Int), value]] else g.ext tag
+      evs := g.evs ++ [monstrousEvent id value] }
+  else g
+
+private theorem rememberMonstrosity_book (id value : Nat) : BookOnly (rememberMonstrosity id value) := by
+  intro g
+  unfold rememberMonstrosity
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+theorem rememberMonstrosity_objAt (g : Game) (id value other : Nat) :
+    objAt (rememberMonstrosity id value g) other = objAt g other := by
+  unfold rememberMonstrosity
+  split <;> rfl
+
+theorem rememberMonstrosity_value (g : Game) (id value : Nat) (marked : monAt g id = true) :
+    monstrosityValue (rememberMonstrosity id value g) id = some value ∧
+      (rememberMonstrosity id value g).evs = g.evs ++ [monstrousEvent id value] := by
+  simp [rememberMonstrosity, marked, monstrosityValue, List.filter_append]
+
+/-- Linked effects can read the recorded value, including from the old
+identity after that object has left. A new identity has its own entry. -/
+def withMonstrosityValue (id : Nat) (effect : Nat → EffI) : EffI :=
+  ReplGame.lookL (fun g => (monstrosityValue g id).toList) fun
+    | value :: _ => effect value
+    | [] => .prims 0 []
+
 /-- 701.37a monstrosity N, run by the machine: read the designation as it resolves; if t is not
 monstrous, n +1/+1 counters and the monstrous designation -/
 def monstrosityE (t n : Nat) : EffI :=
   .look (fun g => if monAt g t then 1 else 0)
-    (fun b => if b = 1 then .prims t [] else .seq (.prims t [.plus t n]) (.desig t .monstrous true))
+    (fun b => if b = 1 then .prims t [] else
+      .seq (.prims t [.plus t n])
+        (.seq (.desig t .monstrous true) (.book (rememberMonstrosity t n) (rememberMonstrosity_book t n))))
 
 /-- THEOREM (701.37a): a permanent that is already monstrous gets nothing -/
 theorem monstrosity_monstrous (t n : Nat) (g : Game) (h : monAt g t = true) :
@@ -94,7 +137,7 @@ theorem monstrosity_not (t n : Nat) (g : Game) (h : monAt g t = false) (hn : 0 <
       (objAt g t).map (fun o => { o with p := desF .monstrous true { o.p with plus := o.p.plus + n } }) := by
   simp only [monstrosityE, EffI.run, h, Bool.false_eq_true, ite_false]
   rw [if_neg (by decide : ¬ (0:Nat) = 1)]
-  simp only [EffI.run, runPrims, List.foldl, prim]
+  simp only [EffI.run, rememberMonstrosity_objAt, runPrims, List.foldl, prim]
   by_cases hp : present g t = true
   · have : ¬ (n = 0 ∨ (!present g t) = true) := by simp [hp]; omega
     rw [if_neg this, objAt_onObj _ _ _ ?_, objAt_stampSpecialCounter, objAt_evs, objAt_onObj _ _ _ ?_]
@@ -104,6 +147,34 @@ theorem monstrosity_not (t n : Nat) (g : Game) (h : monAt g t = false) (hn : 0 <
     rw [if_pos this, objAt_onObj _ _ _ ?_]
     rw [present_iff] at hp; cases ho : objAt g t <;> simp_all
     all_goals (intro o; simp)
+
+theorem monstrosity_records (t n : Nat) (g : Game) (notMonstrous : monAt g t = false)
+    (before : present g t = true) :
+    monstrosityValue ((monstrosityE t n).run g) t = some n := by
+  let after := (EffI.desig t .monstrous true).run ((EffI.prims t [.plus t n]).run g)
+  have run : (monstrosityE t n).run g = rememberMonstrosity t n after := by
+    simp [monstrosityE, EffI.run, notMonstrous, after]
+  have outcome : objAt after t =
+      (objAt g t).map (fun o => { o with p := desF .monstrous true { o.p with plus := o.p.plus + n } }) := by
+    by_cases zero : n = 0
+    · subst n
+      simp only [after, EffI.run, runPrims, List.foldl, prim, eq_self, true_or, ite_true, Nat.add_zero]
+      rw [objAt_onObj _ _ _ (by intro o; simp)]
+    · have shape := monstrosity_not t n g notMonstrous (Nat.pos_of_ne_zero zero)
+      rwa [run, rememberMonstrosity_objAt] at shape
+  have marked : monAt after t = true := by
+    simp only [monAt, outcome]
+    rw [present_iff] at before
+    cases h : objAt g t with
+    | none => simp [h] at before
+    | some object => simp [h, desF]; split <;> simp_all
+  rw [run]
+  exact (rememberMonstrosity_value after t n marked).1
+
+theorem withMonstrosityValue_run (id : Nat) (effect : Nat → EffI) (g : Game)
+    (recorded : monstrosityValue g id = some n) :
+    (withMonstrosityValue id effect).run g = (effect n).run g := by
+  simp [withMonstrosityValue, ReplGame.lookL_run, recorded]
 
 /-- 701.46a adapt N, run by the machine: n +1/+1 counters only if t has none as it resolves -/
 def adaptE (t n : Nat) : EffI :=

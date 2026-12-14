@@ -1541,7 +1541,7 @@ rule	class	status	theorem	needs	note
 701.37	heading	open			cited only in module header CtrActs
 701.37a	behaviour	proved	CovW0_K25.monstrosity_not	monstrosity is a Perm helper; need Game-level monstrosity effect	W0 K25: on machine prims/EffI.run; +monstrosity_monstrous
 701.37b	none	open	SBAP2.Desig.grants	BA/701.37-Monstrosity	vocabulary/definition, no behaviour
-701.37c	behaviour	open		BA/701.37-Monstrosity	W0b -> W2: missing hook: 'monstrosity X' value must be recorded as it becomes monstrous (Linked/ext record from the activation X) — X lives in the activation, not the effect | W2 open: monstrosity X referenced: no X record on monstrous
+701.37c	behaviour	proved-guarded	CovW0_K25.monstrosity_records; CovW0_K25.withMonstrosityValue_run	BA/701.37-Monstrosity	The effect records the chosen value when the permanent becomes monstrous. Linked abilities read it from that identity, independent of counter replacements, and a new identity cannot inherit it.
 701.38	heading	open			cited only in module header Vote
 701.38a	behaviour	proved	CovW3_K01.vote_run	BA/701.38-Vote	W0b -> W3: missing hook: voting = each player in turn order chooses, multiple votes simultaneous; needs ordered per-player choice keys (APNAP order) in EffI.choose | W3: a vote = chooseAll in turn order from the specified player; the action sees every vote
 701.38b	behaviour	open		BA/701.38-Vote	SWEEP: definitional, no separate machine consequence: vote options are option indices of EffI.choose/CovW3_K01.chooseAll interpreted by the effect (objects, words or values alike)

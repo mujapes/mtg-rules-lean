@@ -1,3 +1,4 @@
+import CR.CovW0_K25
 import CR.CovW1_K09
 import CR.ActEv
 import CR.CZDeck
@@ -113,6 +114,7 @@ def tags : List Nat := [
   CR.TimeTravel.lastExileTimeTag,
   Gm.suspendFlagTag,
   CR.GameValidAll.exertTag,
+  CR.CovW0_K25.monstrousTag,
   10, 11, 12, 52, 55, 104, 13, 54, 7095]
 
 theorem shTag_repTag : CovW1_K09.shTag = Gm.repTag := rfl
@@ -121,6 +123,6 @@ theorem shTag_repTag : CovW1_K09.shTag = Gm.repTag := rfl
 theorem tags_nodup : tags.Nodup := by decide
 
 /-- R9: every tag number the sources use (grep in kernel/notes/ext-tags.md) is a listed tag -/
-theorem tags_cover : ∀ t ∈ ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 40, 41, 52, 54, 55, 56, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 7095] : List Nat), t ∈ tags := by decide
+theorem tags_cover : ∀ t ∈ ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 40, 41, 52, 54, 55, 56, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 7095] : List Nat), t ∈ tags := by decide
 
 end CR.ExtTags
