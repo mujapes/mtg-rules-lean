@@ -65,16 +65,36 @@ private def movingRows (g : Game) (component permanent : Nat) (both : Bool) : Li
       (both && current == (permanent : Int) && canRestampMain row)))).mergeSort
     (fun a b => a.getD 4 0 ≤ b.getD 4 0)
 
-/-- Assign consecutive timestamps in the old order. Merge stamps incoming
-stickers. Meld stamps the stickers of both cards together. -/
-def joinedRows (g : Game) (component permanent : Nat) (both : Bool) : List (List Int) :=
-  let assigned := (movingRows g component permanent both).zipIdx
+private def replaceTimestamps (g : Game) (permanent : Nat)
+    (selected : List (List Int)) : List (List Int) :=
+  let assigned := selected.zipIdx
   (g.ext StickerTrace.tag).map fun row =>
     match assigned.find? (fun item => item.1 == row) with
     | none => row
     | some (_, idx) =>
       let moved := StickerTrace.rebase g.evs.length (permanent : Int) row
       moved.take 4 ++ [Int.ofNat (g.fresh + idx)] ++ moved.drop 5
+
+/-- Assign consecutive timestamps in the old order. Merge stamps incoming
+stickers. Meld stamps the stickers of both cards together. -/
+def joinedRows (g : Game) (component permanent : Nat) (both : Bool) : List (List Int) :=
+  replaceTimestamps g permanent (movingRows g component permanent both)
+
+private def renewingRows (g : Game) (permanent : Nat) : List (List Int) :=
+  ((g.ext StickerTrace.tag).filter (fun row =>
+    7 ≤ row.length && StickerTrace.holder g.evs row == (permanent : Int) && canRestampMain row)).mergeSort
+    (fun a b => a.getD 4 0 ≤ b.getD 4 0)
+
+/-- After a permanent receives a timestamp, renew the timestamps of the
+stickers whose effects are read directly from their records. -/
+def renew (g : Game) (permanent : Nat) : Game :=
+  let rows := renewingRows g permanent
+  { g with fresh := g.fresh + rows.length
+           ext := fun t => if t = StickerTrace.tag then replaceTimestamps g permanent rows else g.ext t }
+
+theorem renew_fresh_le (g : Game) (permanent : Nat) : g.fresh ≤ (renew g permanent).fresh :=
+  Nat.le_add_right _ _
+
 
 def mergeRows (g : Game) (component permanent : Nat) : List (List Int) :=
   joinedRows g component permanent false

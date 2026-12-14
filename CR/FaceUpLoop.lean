@@ -27,12 +27,12 @@ theorem upG_objs (g : Game) (i : Nat) :
 theorem upG_ts (g : Game) (o : GO) (ho : o ∈ g.objs) :
     revealUp g o ∈ (upG g o.p.id).objs ∧ (revealUp g o).p.ts = g.fresh := by
   refine ⟨?_, rfl⟩
-  simp only [upG, stampG, List.mem_map]
+  simp only [upG, StickerComponent.renew, stampG, List.mem_map]
   exact ⟨o, ho, by simp⟩
 
 /-- 712.12a: the permanent that turns face up has no back-face marker. -/
 theorem upG_front (g : Game) (i : Nat) : (upG g i).tback.any (·.1 == i) = false := by
-  simp only [upG, List.any_eq_false, List.mem_filter]
+  simp only [upG, StickerComponent.renew, List.any_eq_false, List.mem_filter]
   intro row mem
   simpa using mem.2
 
@@ -45,10 +45,10 @@ theorem revealUp_front_name (g : Game) (o : GO) (front : SB.Perm)
 
 /-- Any later face-up action starts at a strictly greater timestamp. -/
 theorem upG_fresh (g : Game) (i : Nat) : g.fresh < (upG g i).fresh :=
-  Nat.lt_succ_self _
+  Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (upG_fresh_le g i)
 
 theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (h : o.p.id ≠ i) : o ∈ g.objs := by
-  simp only [upG, stampG, List.mem_map] at ho
+  simp only [upG, StickerComponent.renew, stampG, List.mem_map] at ho
   obtain ⟨x, hx, e⟩ := ho
   by_cases hi : x.p.id = i
   · simp only [hi, beq_self_eq_true, if_true] at e
@@ -57,7 +57,7 @@ theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (
 
 /-- 708.8: after the action i is no longer face down -/
 theorem upG_up (g : Game) (i : Nat) : (upG g i).down.any (·.1 == i) = false := by
-  simp only [upG, List.any_eq_false, List.mem_filter]
+  simp only [upG, StickerComponent.renew, List.any_eq_false, List.mem_filter]
   intro x hx; simpa using hx.2
 
 /-- other face-down permanents stay face down with the same profile -/
@@ -72,7 +72,7 @@ theorem upG_other (g : Game) (i j : Nat) (h : j ≠ i) : downOf (upG g i) j = do
         simp [List.filter_cons, List.find?_cons, hx, this, h]
       · have hij' : (i == j) = false := by simp; omega
         by_cases hi : x.1 = i <;> simp [List.filter_cons, List.find?_cons, hx, hi, ih, hij']
-  simp only [downOf, upG, key]
+  simp only [downOf, upG, StickerComponent.renew, key]
 
 /-- 708.8 with 708.2: turned face up, its base characteristics are the printed ones again -/
 theorem up_printed (base : Nat → Int × Int) (g : Game) (i : Nat) : baseFD base (upG g i) i = base i :=

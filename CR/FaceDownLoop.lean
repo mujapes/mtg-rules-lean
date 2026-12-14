@@ -1,6 +1,7 @@
 import CR.FaceDown
 import CR.GameValidP3
 import CR.FDPiles
+import CR.StickerComponent
 /-!
 # 708.2-708.3 face-down permanents made by the loop's effects (R22, GAPS 315a)
 
@@ -74,7 +75,8 @@ private theorem downStamp_kept (i : Nat) (g : Game) : Kept (downStamp i g) := by
 
 private def downBook (i : Nat) (prof : (Int × Int) × Nat) (g : Game) : Game :=
   if canTurnDown g i then
-    { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) }
+    StickerComponent.renew
+      { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
   else g
 
 /-- 708.2b/613.7f: turning a face-up permanent face down consumes a timestamp. -/
@@ -86,7 +88,10 @@ def faceDownE (i : Nat) (prof : (Int × Int) × Nat) : EffI :=
       unfold downBook
       split
       · have h := turnDown_book i prof g
-        exact ⟨h.1, Nat.le_succ _, h.2.2⟩
+        have clock : g.fresh + 1 ≤ (StickerComponent.renew
+            { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i).fresh := by
+          simp [StickerComponent.renew]
+        exact ⟨h.1, Nat.le_trans (Nat.le_succ _) clock, h.2.2⟩
       · simp)
 
 def faceDown22 (i : Nat) : EffI := faceDownE i prof22
@@ -97,7 +102,7 @@ theorem faceDown_timestamp (g : Game) (i : Nat) (prof : (Int × Int) × Nat) (o 
     (hp : (g.objs.any (fun o => o.partOf == some i && !canHideLayout o)) = false) :
     let result := (faceDownE i prof).run g
     { o with p := { o.p with ts := g.fresh } } ∈ result.objs ∧
-      result.fresh = g.fresh + 1 ∧ downOf result i = some prof := by
+      g.fresh + 1 ≤ result.fresh ∧ downOf result i = some prof := by
   have hc : canTurnDown g i = true := by
     have eligible : g.objs.any (fun o => o.p.id == i && onBf o && canHideLayout o) = true :=
       List.any_eq_true.mpr ⟨o, ho, by simp [hi, hb, hl]⟩
@@ -107,8 +112,10 @@ theorem faceDown_timestamp (g : Game) (i : Nat) (prof : (Int × Int) × Nat) (o 
   refine ⟨?_, ?_, ?_⟩
   · refine List.mem_map.mpr ⟨o, ho, ?_⟩
     simp [downStamp, hc, hi, hb]
-  · simp [genRun, downBook, hc]
-  · simp [genRun, downBook, hc, turnDown_new _ _ _ hd, downOf]
+  · simpa only [genRun, downBook, hc, ite_true] using
+      StickerComponent.renew_fresh_le
+        { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
+  · simp [genRun, downBook, hc, turnDown_new _ _ _ hd, downOf, StickerComponent.renew]
 
 /-- 708.3: turning a permanent face down leaves object identities and zones intact. -/
 theorem faceDown_idz (g : Game) (i : Nat) (prof : (Int × Int) × Nat) :
@@ -131,7 +138,7 @@ theorem faceDown_params (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     rw [List.find?_eq_none]
     intro row mem
     simpa using (List.mem_filter.mp mem).2
-  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing]
+  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing, StickerComponent.renew]
 
 private theorem faceDown_blocked (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (h : canTurnDown g i = false) : (faceDownE i prof).run g = g := by

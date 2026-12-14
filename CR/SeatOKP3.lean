@@ -175,7 +175,7 @@ theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g
 /-- 613.7f: the new timestamp of a permanent turned face up keeps owners and controllers -/
 theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : Seats n (upG g i) := by
   intro o ho
-  simp only [upG, stampG, List.mem_map] at ho
+  simp only [upG, StickerComponent.renew, stampG, List.mem_map] at ho
   obtain ⟨x, hx, rfl⟩ := ho
   split
   · have kept := revealUp_kept g x
