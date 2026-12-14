@@ -66,6 +66,9 @@ theorem venture_triggers (ds : Nat → Dungeon) (p n : Nat) (s : St) (ok : ventu
     · rename_i d r hc
       split at heq
       · rename_i hx; rw [hc] at heq; simp at heq; exact hb d r hc hx (by rw [heq.1, heq.2])
-      · rename_i hx; rw [hc] at heq; simp at heq; exact hne d r hc hx heq
+      · rename_i hx
+        have edge : n ∈ (ds d).exits r := by simpa [ventureOK, hc, hx] using ok
+        simp [edge, hc] at heq
+        exact hne d r hc hx heq
 
 end CR.Dng

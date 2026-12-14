@@ -722,7 +722,7 @@ rule	class	status	theorem	needs	note
 309.4	behaviour	proved	DungeonLoop.run_arrow	B3	W3 audit: the venture marker moves along the arrows of the dungeon the player owns (ext 24 state)
 309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop
 309.4b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.4c	behaviour	proved	MiscM.venture_in_room		R112: restated on the machine (MiscM.venture_in_room)
+309.4c	behaviour	proved-guarded	DungeonLoop.room_trigger_waiting; DungeonLoop.roomRow_event	B3	A legal venture logs its room entry and queues the configured room ability under the dungeon owner, using the dungeon identifier from the venture state.
 309.5	behaviour	proved	DungeonLoop.run_st	B3	R107 real loop
 309.5a	behaviour	proved	DungeonLoop.run_arrow	B3	R107 real loop
 309.5b	behaviour	proved	DungeonLoop.run_bottom	B3	R107 real loop
@@ -1587,7 +1587,7 @@ rule	class	status	theorem	needs	note
 701.48a	behaviour	open	GameValidP2.EffI	EffI type only; need learn effect	SWEEP: needs "if you do" on a discard choice: learn = may discard then draw, or a Lesson from outside (EffI.fromOut); EffI.bind gives the new id of what moved but no branch on whether the optional discard happened
 701.49	heading	open			cited only in module header Venture
 701.49a	behaviour	proved	DungeonLoop.run_start	BA/701.49-VentureintotheDungeon	W3 audit: the machine's venture (DungeonLoop.ventureE, an EffI on Game.ext 24) starts the chosen dungeon at its topmost room
-701.49b	behaviour	proved	DungeonLoop.run_arrow	BA/701.49-VentureintotheDungeon	W3 audit: not on the bottommost room: the marker follows an arrow to the chosen room
+701.49b	behaviour	proved	DungeonLoop.run_arrow; DungeonLoop.illegal_venture_room	BA/701.49-VentureintotheDungeon	A legal choice moves the marker along a dungeon arrow. An invalid choice leaves the marker and room-event history unchanged.
 701.49c	behaviour	proved	DungeonLoop.run_bottom	BA/701.49-VentureintotheDungeon	W3 audit: on the bottommost room: the dungeon is completed (removed) and a new one starts
 701.49d	behaviour	open		BA/701.49-VentureintotheDungeon	W3 open: "venture into [quality]": the dungeon choice is a free argument (pick) of DungeonLoop.ventureE; the quality restriction is card data, not checked
 701.50	heading	open			cited only in module header KwConnive

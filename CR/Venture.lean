@@ -21,7 +21,7 @@ def venture (ds : Nat → Dungeon) (pick nxt : Nat) (s : St) : St :=
   | none => { s with cur := some (pick, 0) }
   | some (d, r) =>
     if (ds d).exits r = [] then { cur := some (pick, 0), completed := s.completed + 1 }
-    else { s with cur := some (d, nxt) }
+    else if nxt ∈ (ds d).exits r then { s with cur := some (d, nxt) } else s
 
 def ventureOK (ds : Nat → Dungeon) (nxt : Nat) (s : St) : Bool :=
   match s.cur with
@@ -35,7 +35,8 @@ theorem start_top (ds : Nat → Dungeon) (p n : Nat) (s : St) (h : s.cur = none)
 theorem follows_arrow (ds : Nat → Dungeon) (p n d r : Nat) (s : St) (h : s.cur = some (d, r))
     (hx : (ds d).exits r ≠ []) (ok : ventureOK ds n s = true) :
     (venture ds p n s).cur = some (d, n) ∧ n ∈ (ds d).exits r := by
-  simp [venture, ventureOK, h, hx] at ok ⊢; exact ok
+  have edge : n ∈ (ds d).exits r := by simpa [ventureOK, h, hx] using ok
+  simp [venture, h, hx, edge]
 
 theorem bottom_completes (ds : Nat → Dungeon) (p n d r : Nat) (s : St) (h : s.cur = some (d, r))
     (hx : (ds d).exits r = []) : (venture ds p n s).completed = s.completed + 1 ∧ (venture ds p n s).cur = some (p, 0) := by
@@ -45,5 +46,7 @@ theorem bottom_completes (ds : Nat → Dungeon) (p n d r : Nat) (s : St) (h : s.
 theorem completed_mono (ds : Nat → Dungeon) (p n : Nat) (s : St) : s.completed ≤ (venture ds p n s).completed := by
   unfold venture; split
   · simp
-  · split <;> simp
+  · split
+    · simp
+    · split <;> simp
 end CR.Dng

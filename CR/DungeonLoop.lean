@@ -1,11 +1,12 @@
 import CR.ExtStore
+import CR.KwTrigGen
 import CR.Venture
 /-!
 # 309 dungeons on the real loop (R107, GAPS 311 (a)) — a LEAF module
 
 The venture state of each player lives in the game (Game.ext tag 24, rows [player, dungeon, room,
 completed]; dungeon -1 = no dungeon card in the command zone). "Venture into the dungeon" (701.49)
-is a generic effect of the loop (`ventureE`), bookkeeping only, so every loop invariant holds.
+is a generic effect of the loop (`ventureE`). A legal marker entry also logs the room event.
 Reading the state back (`stOf`) gives exactly CR.Dng.venture (Venture.lean) for the venturing
 player and leaves every other player's state alone.
 
@@ -51,9 +52,20 @@ def stOf (g : Game) (pl : Nat) : Dng.St := match (rowsOf g pl).getLast? with
   | some row => dec row
   | none => { cur := none }
 
-/-- 701.49: the player ventures (pick = chosen dungeon if one is needed, nxt = chosen room) -/
+def dungeonRoomTag : Nat := 112
+
+def roomEvent (player dungeon room : Nat) : Event :=
+  .ext dungeonRoomTag [player, dungeon, room]
+
+/-- 701.49: the player ventures (pick = chosen dungeon if one is needed, nxt = chosen room). -/
 def ventureB (ds : Nat → Dungeon) (pl pick nxt : Nat) (g : Game) : Game :=
-  put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))
+  let before := stOf g pl
+  let after := venture ds pick nxt before
+  let recorded := put g dngTag (enc pl after)
+  let events := if ventureOK ds nxt before then
+    (after.cur.map (fun (d, r) => roomEvent pl d r)).toList
+    else []
+  { recorded with evs := g.evs ++ events }
 
 theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
@@ -67,7 +79,8 @@ theorem run_st (ds pl pick nxt) (g : Game) :
   have : (enc pl (venture ds pick nxt (stOf g pl))).head? = some (pl : Int) := by
     unfold enc; split <;> rfl
   show stOf (ventureB ds pl pick nxt g) pl = _
-  unfold ventureB; generalize venture ds pick nxt (stOf g pl) = t at this ⊢
+  change stOf (put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))) _ = _
+  generalize venture ds pick nxt (stOf g pl) = t at this ⊢
   unfold stOf; rw [rowsOf_put_self _ _ _ this, List.getLast?_concat]; exact dec_enc _ _
 
 /-- THEOREM: venturing changes no other player's dungeon state -/
@@ -77,7 +90,8 @@ theorem run_other (ds pl pick nxt) (g : Game) (q : Nat) (hq : q ≠ pl) :
   have : ((enc pl (venture ds pick nxt (stOf g pl))).head? == some (q : Int)) = false := by
     unfold enc; split <;> simp <;> omega
   show stOf (ventureB ds pl pick nxt g) q = _
-  unfold ventureB; generalize venture ds pick nxt (stOf g pl) = t at this ⊢
+  change stOf (put g dngTag (enc pl (venture ds pick nxt (stOf g pl)))) _ = _
+  generalize venture ds pick nxt (stOf g pl) = t at this ⊢
   unfold stOf; rw [rowsOf_put_other _ _ _ this]
 
 /-- THEOREM: venturing is knowledge of the game only: no object changes -/
@@ -110,6 +124,88 @@ room, venturing keeps the same dungeon card whatever dungeon the player would ch
 theorem run_one_dungeon (ds pl pick nxt) (g : Game) (d r : Nat) (h : (stOf g pl).cur = some (d, r))
     (hx : (ds d).exits r ≠ []) :
     ∃ r', (stOf ((ventureE ds pl pick nxt).run g) pl).cur = some (d, r') := by
-  rw [run_st]; exact ⟨nxt, by simp [venture, h, hx]⟩
+  rw [run_st]
+  by_cases edge : nxt ∈ (ds d).exits r
+  · exact ⟨nxt, by simp [venture, h, hx, edge]⟩
+  · exact ⟨r, by simp [venture, h, hx, edge]⟩
+
+/-- An invalid room choice leaves the marker and room-event history alone. -/
+theorem illegal_venture_room (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
+    (illegal : ventureOK ds nxt (stOf g player) = false) :
+    let entered := (ventureE ds player pick nxt).run g
+    stOf entered player = stOf g player ∧ entered.evs = g.evs := by
+  refine ⟨?_, by simp [ventureE, EffI.run, genRun, ventureB, illegal]⟩
+  rw [run_st]
+  cases room : (stOf g player).cur with
+  | none => simp [ventureOK, room] at illegal
+  | some pair =>
+    obtain ⟨d, r⟩ := pair
+    by_cases exit : (ds d).exits r = []
+    · simp [ventureOK, room, exit] at illegal
+    · have edge : nxt ∉ (ds d).exits r := by
+        simpa [ventureOK, room, exit] using illegal
+      simp [venture, room, exit, edge]
+
+/-! ## 309.4c: room abilities on the game loop -/
+
+theorem venture_room_event (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
+    (legal : ventureOK ds nxt (stOf g player) = true) (d r : Nat)
+    (room : (venture ds pick nxt (stOf g player)).cur = some (d, r)) :
+    ((ventureE ds player pick nxt).run g).evs = g.evs ++ [roomEvent player d r] := by
+  simp [ventureE, EffI.run, genRun, ventureB, legal, room]
+
+/-- A room's owner controls its triggered ability. Each row matches precisely
+one dungeon and room, with the dungeon identifier as its source key. -/
+def roomRow (dungeon room : Nat) : GV → Event → List (Nat × Nat) := fun _ event =>
+  match event with
+  | .ext tag [player, d, r] =>
+    if tag = dungeonRoomTag ∧ 0 ≤ player ∧ d = dungeon ∧ r = room then
+      [(player.toNat, dungeon)]
+    else []
+  | _ => []
+
+theorem roomRow_event (v : GV) (player dungeon room d r : Nat) :
+    roomRow d r v (roomEvent player dungeon room) =
+      if d = dungeon ∧ r = room then [(player, dungeon)] else [] := by
+  by_cases hd : dungeon = d
+  · subst d
+    by_cases hr : room = r
+    · subst r
+      simp [roomRow, roomEvent]
+    · have hr' : r ≠ room := Ne.symm hr
+      simp [roomRow, roomEvent, Int.ofNat_inj, hr, hr']
+  · have hd' : d ≠ dungeon := Ne.symm hd
+    simp [roomRow, roomEvent, Int.ofNat_inj, hd, hd']
+
+/-- A successful entry is collected under the dungeon owner's control. -/
+theorem room_trigger_waiting (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)
+    (legal : ventureOK ds nxt (stOf g player) = true) (d r j : Nat)
+    (room : (venture ds pick nxt (stOf g player)).cur = some (d, r))
+    (row : g.gT[j]? = some (roomRow d r)) :
+    let entered := (ventureE ds player pick nxt).run g
+    entered.evs = g.evs ++ [roomEvent player d r] ∧
+      (⟨player, (d, gtKey j player d)⟩ : Waiting (Nat × Nat)) ∈
+        gtFires entered (roomEvent player d r) := by
+  refine ⟨venture_room_event ds player pick nxt g legal d r room, ?_⟩
+  apply (KwTrigGen.gt_fires_iff _ _ _).mpr
+  refine ⟨j, roomRow d r, row, (player, d), ?_, rfl⟩
+  simp [roomRow_event]
+
+/-- Install the printed room effects in the same trigger table used by other
+game events. Each table entry identifies the dungeon, room and printed effect. -/
+def configureRooms (rules : Rules) (g : Game) (rooms : List (Nat × Nat × (Nat → EffI))) :
+    Option (Rules × Game) :=
+  let base := g.gT.length
+  let roomEffect := fun key : Nat × Nat =>
+    if isGT key && decide (base ≤ ktJ key) then
+      match rooms[ktJ key - base]? with
+      | some (_, _, effect) => effect (ktC key)
+      | none => rules.eff key
+    else rules.eff key
+  if base + rooms.length ≤ 64 && rules.table.n ≤ 64 &&
+      decide (rooms.map (fun (d, r, _) => (d, r))).Nodup then
+    some ({ rules with eff := roomEffect },
+      { g with gT := g.gT ++ rooms.map (fun (d, r, _) => roomRow d r) })
+  else none
 
 end CR.DungeonLoop
