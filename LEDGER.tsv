@@ -1700,7 +1700,7 @@ rule	class	status	theorem	needs	note
 702.4d	behaviour	proved	StrikeM.double_strike_hits		R112: restated on the machine (StrikeM.double_strike_hits)
 702.4e	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.5	heading	restated	SBAP1.Perm		cited only on a definition, no behaviour theorem
-702.5a	behaviour	partial	CovW2_K03b.enchant_target_refused; SplitR101c3.enchant_you_control	BK/702.5-Enchant	The cast announcement checks a face-up Aura’s permanent or player restriction before paying. Rechecking that same restriction before a spell resolves and enters the battlefield remains open.
+702.5a	behaviour	proved-guarded	CovW2_K03b.enchant_target_refused; AuraResolve.enchant_target_fizzles	Enchant	Casting an Aura requires exactly one permitted permanent or player. A face-up Aura spell rechecks the restriction at resolution against its target’s current characteristics.
 702.5b	none	open		BK/702.5-Enchant	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.5c	behaviour	proved	KwInstancesPaid.ench_cons		
 702.5d	behaviour	proved	CovW0_K18.player_aura	BK/702.5-Enchant	W0b K18: on GameAttach putOnto/attachG/attachPG

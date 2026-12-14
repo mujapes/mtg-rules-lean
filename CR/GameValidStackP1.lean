@@ -33,11 +33,30 @@ def tgtGen (g : Game) (s : SB.Perm) : Tgt → Bool
     | none => true
   | .pl p => !protPl g p s && !shroudPl g p && !(p != s.ctrl && hexPl g p s)
 
+/-- The two target kinds for the enchant restriction of an Aura.
+Only live, phased-in battlefield permanents can be enchanted here. -/
+def enchantTargetOK (g : Game) (hostView : GO → SB.Perm) (aura : SB.Perm) : Tgt → Bool
+  | .pl player => aura.enchK == 4 && (g.pls[player]?).any (! ·.lost)
+  | .obj id =>
+    (findBf g id).any fun host =>
+      !(g.out.any (·.1 == id)) && SB.hostA aura (hostView host)
+
+/-- 608.2b and 702.5a: recheck a face-up Aura spell's own restriction
+against the target's current characteristics before it can resolve. -/
+def stackAuraTargetOK (g : Game) (source : GO) (target : Tgt) : Bool :=
+  let aura := l1 g source.p
+  source.zone != .stack || downNow g source.p.id || !aura.aura ||
+    enchantTargetOK g (fun host =>
+      let now := UNow.uNow g.tbase g host host.p.id
+      { host.p with
+        ctype := now.ty.ctype, creatureOrBattle := now.ty.cre, subs := now.ty.subs
+        ctrl := now.ctrl, kw := now.kw, color := now.col }) { aura with ctrl := source.p.ctrl } target
+
 /-- the target rule the loop applies: card part `legal` AND the general part for source id src
 (the object anywhere in the game: last known information if it left, 113.7a) -/
 def legalG (legal : Game → Tgt → Bool) (g : Game) (src : Nat) (t : Tgt) : Bool :=
   legal g t && match objById g src with
-    | some s => tgtGen g s.p t
+    | some s => tgtGen g s.p t && stackAuraTargetOK g s t
     | none => true
 
 def Valid₄ (s : WG) : Prop :=

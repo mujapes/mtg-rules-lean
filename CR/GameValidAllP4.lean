@@ -763,13 +763,11 @@ def auraTargetsOK (s : WG) (card : GO) (caster : Nat) (faceDown : Bool) (targets
   let aura := { card.p.printed with ctrl := caster }
   if faceDown || !aura.aura then true else
     match targets with
-    | [.pl player] => aura.enchK == 4 && (g.pls[player]?).any (! ·.lost)
-    | [.obj id] =>
-      (findBf g id).any fun host =>
+    | [target] =>
+      enchantTargetOK g (fun host =>
         let resolved := layo s.tyOf s.ty s.pt g host
-        let now := UNow.uNow g.tbase g host id
-        !(g.out.any (·.1 == id)) &&
-          SB.hostA aura { resolved.p with ctrl := now.ctrl, kw := now.kw, color := now.col }
+        let now := UNow.uNow g.tbase g host host.p.id
+        { resolved.p with ctrl := now.ctrl, kw := now.kw, color := now.col }) aura target
     | _ => false
 
 /-- Check the declared object costs supplied by the casting rules. These are

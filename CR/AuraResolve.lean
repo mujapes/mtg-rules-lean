@@ -22,6 +22,18 @@ theorem fizzle_spell (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hw : isWard
     effT0 tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
   unfold effT0; simp [hw, hne, hil, hs]
 
+/-- 702.5a: an Aura with an illegal enchant target leaves the stack
+without entering the battlefield. -/
+theorem enchant_target_fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (o : GO) (target : Tgt)
+    (spell : isSpell x = true) (targets : tgt x = [target])
+    (source : objById s.g x.1 = some o) (unsuitable : stackAuraTargetOK s.g o target = false) :
+    effT tbl dest tgt legal x s = leaveStack s x.1 .graveyard := by
+  apply fizzles tbl dest tgt legal x s (by simp [targets]) _ spell
+  intro t chosen
+  rw [targets, List.mem_singleton] at chosen
+  subst t
+  simp [legalG, source, unsuitable]
+
 /-- 608.2b: an ability whose targets are all illegal does nothing -/
 theorem fizzle_ability (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hw : isWard x = false)
     (hne : (tgt x).isEmpty = false) (hil : (tgt x).any (legalG legal s.g x.1) = false) (hs : isSpell x = false) :

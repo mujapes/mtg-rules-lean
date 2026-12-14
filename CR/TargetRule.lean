@@ -82,7 +82,8 @@ theorem gen_hex_own (g : Game) (s : SB.Perm) (t : Nat) (o : GO) (ho : objById g 
 general part -/
 theorem legalG_spec (legal) (g : Game) (src : Nat) (t : Tgt) (s : GO) (hs : objById g src = some s)
     (h : legalG legal g src t = true) : legal g t = true ∧ tgtGen g s.p t = true := by
-  simpa [legalG, hs] using h
+  simp only [legalG, hs, Bool.and_eq_true] at h
+  exact ⟨h.1, h.2.1⟩
 
 /-- THEOREM (702.16b/702.18a/702.11b): the general part, unfolded -/
 theorem legalG_no_bad (legal) (g : Game) (src : Nat) (s : GO) (hs : objById g src = some s)
