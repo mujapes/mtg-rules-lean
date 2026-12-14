@@ -109,4 +109,43 @@ theorem all_legal (abil : GO → List GPat) (s : WG) (h : ∀ k, s.wlegal (lay s
 theorem nomode_window_clear (abil : GO → List GPat) (n active : Nat) (s : WG) :
     (window (wsys abil) n active s).pend = [] := (game_window_ready abil n active s).2
 
+/-- 700.2b: use the same checked selection for recording a modal trigger's
+mode and deciding whether that trigger can be put on the stack. -/
+def configureTriggerModes (s : WG) (offered : (Nat × Nat) → Option (List Nat))
+    (choose : Game → (Nat × Nat) → Option Nat) (legal : Game → (Nat × Nat) → Nat → Bool) : WG :=
+  let selected := fun g key modes => (choose g key).filter (fun mode => modes.contains mode && legal g key mode)
+  { s with
+    wmode := fun g key => match offered key with
+      | none => s.wmode g key
+      | some modes => selected g key modes
+    wlegal := fun g key => s.wlegal g key && (offered key).all (fun modes => (selected g key modes).isSome) }
+
+theorem modalTrigger_refused (abil : GO → List GPat) (s : WG)
+    (offered : (Nat × Nat) → Option (List Nat)) (choose : Game → (Nat × Nat) → Option Nat)
+    (legal : Game → (Nat × Nat) → Nat → Bool) (w : Waiting (Nat × Nat)) (modes : List Nat)
+    (hoffered : offered w.ab = some modes)
+    (hbad : (choose (lay s.tyOf s.ty s.pt s.g) w.ab).all
+      (fun mode => !(modes.contains mode && legal (lay s.tyOf s.ty s.pt s.g) w.ab mode)) = true) :
+    w ∉ (wsys abil).pend (configureTriggerModes s offered choose legal) := by
+  apply nomode_not_put
+  simp only [configureTriggerModes, hoffered, Option.all_some]
+  cases hchoice : choose (lay s.tyOf s.ty s.pt s.g) w.ab with
+  | none => simp
+  | some mode =>
+    simp only [hchoice, Option.all_some, Bool.not_eq_true'] at hbad
+    simp only [hchoice, Option.filter, hbad, Bool.false_eq_true, ite_false, Option.isSome_none, Bool.and_false]
+
+theorem modalTrigger_recorded (abil : GO → List GPat) (s : WG)
+    (offered : (Nat × Nat) → Option (List Nat)) (choose : Game → (Nat × Nat) → Option Nat)
+    (legal : Game → (Nat × Nat) → Nat → Bool) (st : List (Nat × Nat))
+    (w : Waiting (Nat × Nat)) (modes : List Nat) (mode : Nat)
+    (hw : w ∈ s.pend) (hoffered : offered w.ab = some modes) (hm : mode ∈ modes)
+    (hchoice : choose (lay s.tyOf s.ty s.pt s.g) w.ab = some mode)
+    (hlegal : legal (lay s.tyOf s.ty s.pt s.g) w.ab mode = true)
+    (hbase : s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab = true) :
+    (w, mode) ∈ ((wsys abil).withStack (configureTriggerModes s offered choose legal) st).modes := by
+  apply put_mode_of abil (configureTriggerModes s offered choose legal) st w mode hw
+  · simp [configureTriggerModes, hoffered, hchoice, hm, hlegal, hbase]
+  · simp [configureTriggerModes, hoffered, hchoice, hm, hlegal]
+
 end CR.WinTrigRules

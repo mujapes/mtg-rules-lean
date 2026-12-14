@@ -1339,7 +1339,7 @@ rule	class	status	theorem	needs	note
 700.1	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour
 700.2a	behaviour	proved	CovW2_K03b.illegal_mode	S700-General	W2 (2026-12-11)
-700.2b	behaviour	open		S700-General	W2 open: modal triggered abilities (W3 trigger table)
+700.2b	behaviour	proved-guarded	WinTrigRules.modalTrigger_refused; WinTrigRules.modalTrigger_recorded	S700-General	The window records a supplied mode only if it is offered and legal. Missing or invalid choices keep the trigger off the stack. Choices are keyed by ability.
 700.2c	behaviour	proved	CovW2_K03b.mode_targets	S700-General	W2 (2026-12-11)
 700.2d	behaviour	proved	CovW2_K03b.same_mode_twice	legal is a list check; need cast gate rejecting duplicate modes	legal is a list check; need cast gate rejecting duplicate modes | W2: proved
 700.2e	behaviour	open		S700-General	cited only in module header DevotionSnap | W2 open: as 601.7 (a player other than the controller chooses the mode)
