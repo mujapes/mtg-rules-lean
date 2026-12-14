@@ -399,6 +399,7 @@ theorem drawL_eq (ap f : Nat) : ∀ l : List GO,
 theorem drawG_eff (ap : Nat) (g : Game) (h : (drawL ap g.fresh g.objs).isSome) :
     drawG ap g = drawEvG ap ((EffI.first (isLib ap) .hand).run g) := by   -- R36: plus the draw event (GAPS 345)
   simp only [EffI.run, if_neg (by decide : ¬ (Zone.hand = Zone.stack ∨ Zone.hand = Zone.outside))]
+  rw [StickerClock.renewSelected_hidden_dest _ _ _ _ (by decide)]
   rw [show (fun o : GO => o.zone != Zone.stack && (nbfx Zone.hand o && isLib ap o)) =
       (fun o => o.zone != .stack && isLib ap o) from by
         funext o; unfold isLib nbfx fixd nbf

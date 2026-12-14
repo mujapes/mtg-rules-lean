@@ -37,7 +37,11 @@ theorem mill_top (g : Game) (pl : Nat) (o : GO) (pre post : List GO) (hs : g.obj
   have hz : o.zone = .library := by simp [isZ] at ho; exact ho.1
   simp only [EffI.run]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs (fun x hx => by simp [hpre x hx]) (by simp [ho, hz, nbfx, fixd, nbf])]
-  simp [entZ, hz]
+  rw [StickerClock.renewSelected_hidden_source]
+  · simp [entZ, hz]
+  · intro x selected
+    simp only [Bool.and_eq_true, isZ, beq_iff_eq] at selected
+    rw [selected.2.2.1]; rfl
 
 /-- "mill n" as effect-language instructions: n single mills in sequence -/
 def millE (pl : Nat) : Nat → EffI

@@ -46,7 +46,8 @@ theorem landDest_ns (g : Game) (i : Nat) : landDest g i ≠ .stack ∧ landDest 
 /-- the land sent elsewhere: the plain move of the hand card (EffI.first to a zone that is not the battlefield,
 the stack or outside the game) -/
 theorem first_run_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
-    (EffI.first q z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g := by
+    let query := fun o : GO => o.zone != .stack && (nbfx z o && q o)
+    (EffI.first q z).run g = StickerClock.renewSelected query z g (moveFirst query z g) := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 /-- 305.1: the land card goes hand -> battlefield as a new object; no stack, priority kept -/

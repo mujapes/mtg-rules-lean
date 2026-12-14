@@ -137,7 +137,9 @@ def EffI.run : EffI → Game → Game
   | .leave t z, g => if z = .stack ∨ z = .outside then g else StickerClock.renewMoved g (moveBf g t z)          -- effects never put objects onto the stack (only casting/copying does) nor outside the game (400.11b, GAPS 284)
   | .token p, g => create g p
   | .tokenOf pk, g => match pk g with | some p => create g p | none => g
-  | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
+  | .first q z, g => if z = .stack ∨ z = .outside then g else
+      let query := fun o => o.zone != .stack && (nbfx z o && q o)
+      StickerClock.renewSelected query z g (entZ z g (moveFirst query z g))   -- 400.4a; never pulls a spell off the stack
   | .move t z, g => if z = .stack ∨ z = .outside then g else
       StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g))   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
@@ -202,7 +204,10 @@ def discQ (pl src : Nat) (o : GO) : Bool := o.p.id == src && isZ .hand pl o
 
 theorem discSelf_run (g : Game) (pl src : Nat) (hc : g.costZ src .graveyard = some .graveyard) : discSelf g pl src = (EffI.first (discQ pl src) .graveyard).run g := by
   simp only [EffI.run]; rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
-  unfold discSelf; rw [hc]; dsimp only; congr 1; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
+  rw [StickerClock.renewSelected_hidden_source]
+  · unfold discSelf; rw [hc]; dsimp only; congr 1; funext o; unfold discQ isZ nbfx fixd nbf; generalize (o.p.id == src) = a; generalize (holderOf o == pl) = b; generalize o.p.nontrad = c; generalize o.p.nonperm = d; cases o.zone <;> cases o.token <;> cases a <;> cases b <;> cases c <;> cases d <;> rfl
+  · intro o h; simp only [Bool.and_eq_true, discQ, isZ, beq_iff_eq] at h
+    rw [h.2.2.2.1]; rfl
 
 /-- R8 core item 5: the keyword-aware damage of card effects keeps ids, zones, tokens, the id counter, outside,
 control effects and cast permissions -/
@@ -225,7 +230,13 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
           (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .token p, g, h => create_valid g p h
   | .tokenOf pk, g, h => by simp only [EffI.run]; split; exact create_valid g _ h; exact h
-  | .first q z, g, h => by simp only [EffI.run]; split; exact h; exact entZ_valid _ _ _ (moveFirst_valid _ z g h)
+  | .first q z, g, h => by
+      simp only [EffI.run]; split
+      · exact h
+      · let query := fun o : GO => o.zone != .stack && (nbfx z o && q o)
+        let moved := entZ z g (moveFirst query z g)
+        exact transfer_fresh_le moved _ rfl (StickerClock.renewSelected_fresh_le query z g moved)
+          (entZ_valid _ _ _ (moveFirst_valid _ z g h))
   | .draw pl, g, h => by simp only [EffI.run]; split; exact h; split; exact moveFirst_valid _ _ g h; exact h
   | .move t z, g, h => by
       simp only [EffI.run]

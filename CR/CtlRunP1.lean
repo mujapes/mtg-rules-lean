@@ -42,7 +42,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .token p, g, x, h => h
   | .tokenOf pk, g, x, h => by revert h; simp only [EffI.run]; split <;> exact id
   | .emblem _, g, x, h => h
-  | .first q z, g, x, h => by simp only [EffI.run]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
+  | .first q z, g, x, h => by simp only [EffI.run, StickerClock.renewSelected]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .move t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .tap t on, g, x, h => by show x ∈ (setTap g t on).ctleffs; rw [setTap_ctl]; exact h
   | .control t pl, g, x, h => by simp only [EffI.run]; split; exact h; exact List.mem_append_left _ h
@@ -96,7 +96,7 @@ theorem run_ctl_eq : ∀ (e : EffI) (g : Game), ¬ HasCtl e → (e.run g).ctleff
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
   | .emblem _, g, _ => rfl
-  | .first q z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)
+  | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_ctleffs _ _ _).trans (moveFirst_ctl _ _ _)
   | .tap t on, g, _ => setTap_ctl g t on
   | .control t pl, g, h => absurd trivial h

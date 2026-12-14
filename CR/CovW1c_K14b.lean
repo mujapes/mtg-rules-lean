@@ -85,7 +85,9 @@ theorem first_dec (t : Nat) (z : Zone) (hs : z ≠ .stack) (ho : z ≠ .outside)
   simp only [EffI.run, hs, ho, or_self, if_false]
   rw [q_eq t z hb]
   have hE : ∀ g' : Game, entZ z g g' = g' := fun g' => by unfold entZ; simp [hb]
-  rw [hE]; unfold moveFirst nComp
+  rw [hE]; unfold nComp
+  simp only [StickerClock.renewSelected_objs]
+  unfold moveFirst
   cases hr : firstTo (isComp t) z g.fresh g.objs with
   | none => simp [firstTo_none_count t z g.fresh g.objs hr]
   | some r => have := firstTo_count t z hp g.fresh g.objs r hr; simp only; omega

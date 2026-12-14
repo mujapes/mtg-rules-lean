@@ -75,7 +75,8 @@ theorem move_new (t : Nat) (g : Game) (hv : Valid12 g) (y : GO)
 
 /-- to any other zone (hand, graveyard, library, exile, command) the effect is the plain move -/
 theorem first_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
-    (EffI.first q z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g := by
+    let query := fun o : GO => o.zone != .stack && (nbfx z o && q o)
+    (EffI.first q z).run g = StickerClock.renewSelected query z g (moveFirst query z g) := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 theorem move_other (t : Nat) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :

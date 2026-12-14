@@ -97,6 +97,13 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
   refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
   simp only [EffI.run, Gm.discard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
+  have hidden (o : GO) :
+      (o.zone != .stack && (nbfx .graveyard o && (o.p.id == i && isZ .hand pl o))) = true →
+        StickerTrace.keepsStickers o.zone = false := by
+    intro selected
+    simp only [Bool.and_eq_true, isZ, beq_iff_eq] at selected
+    rw [selected.2.2.2.1]; rfl
+  rw [StickerClock.renewSelected_hidden_source _ _ _ _ hidden]
   congr 1; funext o
   unfold isZ nbfx fixd nbf
   generalize (o.p.id == i) = a; generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e

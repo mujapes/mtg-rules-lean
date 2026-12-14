@@ -146,7 +146,8 @@ theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         refine ⟨rfl, rfl, ?_⟩
         show _ <+: ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g).ext 23
-        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2,
+          StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
         unfold moveFirst; split <;> exact List.prefix_refl _
     · simp only [h1, Bool.false_eq_true, ite_false]; hkg
 

@@ -82,4 +82,63 @@ theorem renewMoved_ext_other (before moved : Game) (tag : Nat) (other : tag ≠ 
   · rfl
   · exact renew_ext_other _ _ _ other
 
+/-- A selected move renews stickers only when its source and destination keep them.
+A hidden source has no stickers available to carry over. -/
+def renewSelected (query : GO → Bool) (z : Zone) (before moved : Game) : Game :=
+  let stamped := if StickerTrace.keepsStickers z &&
+      (before.objs.find? query).any (fun o => StickerTrace.keepsStickers o.zone) then
+    renewMoved before moved
+  else moved
+  { moved with fresh := stamped.fresh, ext := stamped.ext }
+
+@[simp] theorem renewSelected_objs (query : GO → Bool) (z : Zone) (before moved : Game) :
+    (renewSelected query z before moved).objs = moved.objs := rfl
+
+@[simp] theorem renewSelected_evs (query : GO → Bool) (z : Zone) (before moved : Game) :
+    (renewSelected query z before moved).evs = moved.evs := rfl
+
+@[simp] theorem renewSelected_same (query : GO → Bool) (z : Zone) (before moved : Game)
+    (same : moved.fresh = before.fresh) : renewSelected query z before moved = moved := by
+  unfold renewSelected
+  split
+  · rw [renewMoved_same _ _ same]
+  · rfl
+
+theorem renewSelected_fresh_le (query : GO → Bool) (z : Zone) (before moved : Game) :
+    moved.fresh ≤ (renewSelected query z before moved).fresh := by
+  unfold renewSelected
+  split
+  · exact renewMoved_fresh_le _ _
+  · exact Nat.le_refl _
+
+theorem renewSelected_public (query : GO → Bool) (z : Zone) (before moved : Game)
+    (source : (before.objs.find? query).any (fun o => StickerTrace.keepsStickers o.zone) = true)
+    (dest : StickerTrace.keepsStickers z = true) :
+    renewSelected query z before moved = renewMoved before moved := by
+  unfold renewSelected
+  rw [if_pos (by simp [source, dest])]
+  rfl
+
+theorem renewSelected_hidden_dest (query : GO → Bool) (z : Zone) (before moved : Game)
+    (hidden : StickerTrace.keepsStickers z = false) :
+    renewSelected query z before moved = moved := by
+  simp [renewSelected, hidden]
+
+theorem renewSelected_hidden_source (query : GO → Bool) (z : Zone) (before moved : Game)
+    (hidden : ∀ o, query o = true → StickerTrace.keepsStickers o.zone = false) :
+    renewSelected query z before moved = moved := by
+  have source : (before.objs.find? query).any (fun o => StickerTrace.keepsStickers o.zone) = false := by
+    cases found : before.objs.find? query with
+    | none => rfl
+    | some o => exact hidden o (List.find?_some found)
+  simp [renewSelected, source]
+
+theorem renewSelected_ext_other (query : GO → Bool) (z : Zone) (before moved : Game)
+    (tag : Nat) (other : tag ≠ StickerTrace.tag) :
+    (renewSelected query z before moved).ext tag = moved.ext tag := by
+  unfold renewSelected
+  split
+  · exact renewMoved_ext_other _ _ _ other
+  · rfl
+
 end CR.StickerClock

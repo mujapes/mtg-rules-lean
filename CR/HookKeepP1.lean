@@ -173,7 +173,17 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
       · exact ((moveFirst_xe _ _ _).trans ⟨rfl, rfl, rfl⟩).hk
       · exact XE.hk ⟨rfl, rfl, rfl⟩
   | .first q z, g, _ => by
-      simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
+      simp only [EffI.run]; split
+      · exact HK.refl _
+      · let query := fun o : GO => o.zone != .stack && (nbfx z o && q o)
+        let first := moveFirst query z g
+        let moved := entZ z g first
+        have keep := ((moveFirst_xe query z g).trans (entZ_xe z g first)).hk
+        refine ⟨keep.1, keep.2.1, ?_⟩
+        change g.ext KwSneak.sneakTgtTag <+:
+          (StickerClock.renewSelected query z g moved).ext KwSneak.sneakTgtTag
+        rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
+        exact keep.2.2
   | .move t z, g, _ => by
       simp only [EffI.run]; split
       · exact HK.refl _

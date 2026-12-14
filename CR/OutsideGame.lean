@@ -112,7 +112,7 @@ theorem run_outside_eq : ∀ (e : EffI) (g : Game), ¬ BringsIn e → (e.run g).
   | .token p, g, _ => rfl
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> rfl
   | .emblem _, g, _ => rfl
-  | .first q z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
+  | .first q z, g, _ => by simp only [EffI.run, StickerClock.renewSelected]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .move t z, g, _ => by simp only [EffI.run]; split; rfl; exact (entZ_outside _ _ _).trans (moveFirst_out _ _ _)
   | .tap t on, g, _ => setTap_out g t on
   | .control t pl, g, _ => by simp only [EffI.run]; split <;> rfl

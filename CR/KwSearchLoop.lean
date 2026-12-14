@@ -75,7 +75,14 @@ theorem search_found (pl k : Nat) (q : GO → Bool) (z : Zone) (g : Game) (hp : 
       ∃ x ∈ ((searchE pl k q z).run g).objs, x.p.id = g.fresh ∧ x.zone = z ∧ x.p.name = o.p.name := by
   simp only [searchE, EffI.run, hp] at hch ⊢
   simp only [beq_self_eq_true, if_true, EffI.run, if_neg hz] at hch ⊢
-  rw [entZ_fresh_eq] at hch
+  have hidden (o : GO) :
+      (o.zone != .stack && (nbfx z o && (isZ .library pl o && q o))) = true →
+        StickerTrace.keepsStickers o.zone = false := by
+    intro selected
+    simp only [Bool.and_eq_true, isZ, beq_iff_eq] at selected
+    rw [selected.2.2.1.1]; rfl
+  rw [StickerClock.renewSelected_hidden_source _ _ _ _ hidden, entZ_fresh_eq] at hch
+  rw [StickerClock.renewSelected_hidden_source _ _ _ _ hidden]
   unfold moveFirst at hch ⊢; split
   · rename_i hr; rw [hr] at hch; exact absurd rfl hch
   · rename_i r hr

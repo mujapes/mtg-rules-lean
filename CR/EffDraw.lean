@@ -13,7 +13,7 @@ open CR CR.Gm CR.GameValid
 /-- 121.1: with a card in the library, the effect draw is the top-card move to the hand -/
 theorem draw_some (pl : Nat) (g : Game) (h : g.objs.any (isZ .library pl) = true) (hl : liveP g pl = true) :
     (EffI.draw pl).run g = drawEvG pl ((EffI.first (isZ .library pl) .hand).run g) := by   -- R36 GAPS 345: plus the draw event
-  simp [EffI.run, h, hl, entZ]
+  simp [EffI.run, h, hl, entZ, StickerClock.renewSelected_hidden_dest _ _ _ _ (by decide : StickerTrace.keepsStickers .hand = false)]
   congr 1; congr 1; funext o; unfold isZ nbfx fixd nbf
   generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
   cases o.zone <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl
