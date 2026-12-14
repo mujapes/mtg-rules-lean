@@ -1615,8 +1615,8 @@ rule	class	status	theorem	needs	note
 701.55	heading	open			cited only in module header KwVillain
 701.55a	behaviour	proved	KwVillain.villain_a		
 701.55b	behaviour	proved	Choice.villain_any		
-701.55c	behaviour	open	KwVillain.villainTimes	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here | W1 open: villainous-choice replacement: no replacement step on choices (W6)
-701.55d	behaviour	proved	Choice.villain_fold		
+701.55c	behaviour	proved-guarded	KwVillain.villain_replacement_times; KwVillain.villain_additional_once	BA/701.55-VillainousChoice	The instruction applies configured replacements once each and evaluates every resulting choice separately.
+701.55d	behaviour	proved-guarded	KwVillain.villainAcross_apnap; KwVillain.villainPlayerOrder_apnap	BA/701.55-VillainousChoice	The effect orders affected players in APNAP order, completing each player’s replaced instruction before the next.
 701.56	heading	open			cited only in module header TimeTravel
 701.56a	behaviour	proved-guarded	TimeTravel.timeTravelOne_ineligible; TimeTravel.exile_time_replacement	BA/701.56-TimeTravel	The effect adjusts each selected controlled permanent or owned suspended exile card once, checking for existing time counters. Both zones use the counter replacement path.
 701.57	heading	open			cited only in module header Discover
