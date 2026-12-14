@@ -298,8 +298,8 @@ def recordSearch (searcher owner : Nat) : EffI :=
   .book (fun g => { g with evs := g.evs ++ [searchEvent searcher owner] })
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
-private def viewSearches (views : List SearchView) : EffI :=
-  views.foldr (fun (job, ids) next => .seq (CovR93.lookE job.player ids) next) (.prims 0 [])
+private def searchVisibility (views : List SearchView) : List (Nat × Option Nat) :=
+  views.flatMap fun (job, ids) => ids.map (fun id => (id, some job.player))
 
 private def readSearchChoices (job : LibrarySearch) (viewed : List Nat)
     (index : Nat) (requests : List SearchRequest) (use : EffI → EffI) : EffI :=
@@ -336,7 +336,7 @@ Every choice is made before the chosen cards start moving. -/
 def searchLibraries (seats active : Nat) (jobs : List LibrarySearch) : EffI :=
   ReplGame.lookL (fun g => searchOrder g seats active jobs) fun ordered =>
     captureSearches (ordered.filterMap fun i => jobs[i]?) fun views =>
-      .seq (viewSearches views)
+      CovR93.withVisibility (searchVisibility views)
         (.seq (views.foldr (fun (job, _) next => .seq (recordSearch job.player job.owner) next) (.prims 0 []))
           (planSearches views id))
 

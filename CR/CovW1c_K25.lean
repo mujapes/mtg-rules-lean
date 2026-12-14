@@ -282,7 +282,8 @@ def scryTogether (n active : Nat) (amount : Nat → Nat)
     (bottom : Nat → Nat → Game → Bool) (key : Nat → Nat → Game → Nat) : EffI :=
   ReplGame.lookL (scryOrder n active amount) fun players =>
     captureScry amount players fun views =>
-      .seq (scryViews views) (decideScryViews bottom key views fun choices =>
+      CovR93.withVisibility (views.flatMap fun (player, cards) => cards.map (fun card => (card, some player)))
+        (decideScryViews bottom key views fun choices =>
         .seq (choices.foldr (fun (player, chosen) next => .seq (arrangeScry player chosen) next) (.prims 0 []))
           (players.foldr (fun player next => .seq (ActEv.actEv 10 player (amount player)) next) (.prims 0 [])))
 

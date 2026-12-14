@@ -149,6 +149,48 @@ def lookG (p : Nat) (ids : List Nat) (g : Game) : Game := { g with rvl := g.rvl 
 theorem lookG_book (p : Nat) (ids : List Nat) : BookOnly (lookG p ids) := fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 def lookE (p : Nat) (ids : List Nat) : EffI := .book (lookG p ids) (lookG_book p ids)
 
+/-! ### Visibility for the duration of an effect -/
+
+def scopeVisibility (rows : List (Nat × Option Nat)) (g : Game) : Game :=
+  { g with rvl := g.rvl ++ rows }
+
+def endVisibility (start : Nat) (rows : List (Nat × Option Nat)) (g : Game) : Game :=
+  if ((g.rvl.drop start).take rows.length) == rows then
+    { g with rvl := g.rvl.take start ++ g.rvl.drop (start + rows.length) }
+  else g
+
+/-- 701.20a/e: the relevant parts of a resolving effect can read the
+revealed cards. When they finish, expire only the entries they added,
+preserving earlier records and any reveals made by the effect itself. -/
+def withVisibility (rows : List (Nat × Option Nat)) (body : EffI) : EffI :=
+  .look (·.rvl.length) fun start =>
+    .seq (.book (scopeVisibility rows) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+      (.seq body (.book (endVisibility start rows) (fun g => by
+        unfold endVisibility
+        split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
+
+def revealWhile (ids : List Nat) (body : EffI) : EffI :=
+  withVisibility (ids.map (fun id => (id, none))) body
+
+def lookWhile (player : Nat) (ids : List Nat) (body : EffI) : EffI :=
+  withVisibility (ids.map (fun id => (id, some player))) body
+
+theorem withVisibility_run (rows : List (Nat × Option Nat)) (body : EffI) (g : Game) :
+    (withVisibility rows body).run g =
+      endVisibility g.rvl.length rows (body.run (scopeVisibility rows g)) := rfl
+
+theorem endVisibility_preserves_other (g : Game) (previous rows later : List (Nat × Option Nat))
+    (layout : g.rvl = previous ++ rows ++ later) :
+    (endVisibility previous.length rows g).rvl = previous ++ later := by
+  have extracted : ((g.rvl.drop previous.length).take rows.length) = rows := by
+    rw [layout, List.append_assoc, List.drop_left]
+    simp
+  have keptBefore : g.rvl.take previous.length = previous := by simp [layout, List.append_assoc]
+  have keptAfter : g.rvl.drop (previous.length + rows.length) = later := by
+    rw [layout]
+    simpa using List.drop_left (previous ++ rows) later
+  simp [endVisibility, extracted, keptBefore, keptAfter]
+
 /-- object id has been shown to player pl (revealed to all, or looked at by pl) -/
 def shownTo (g : Game) (pl id : Nat) : Bool := g.rvl.any (fun e => e.1 == id && (e.2 == none || e.2 == some pl))
 /-- how many times object id was revealed or looked at -/

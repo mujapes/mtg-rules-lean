@@ -304,15 +304,16 @@ private def dreadMoveChoice (player key : Nat) (cards : List Nat) : EffI :=
 
 def manifestDreadCore (player key : Nat) : EffI :=
   ReplGame.lookL (dreadLookedAt player) fun cards =>
-    .seq (CovR93.lookE player cards) (dreadMoveChoice player key cards)
+    CovR93.lookWhile player cards (dreadMoveChoice player key cards)
 
 def manifestDread (player key : Nat) : EffI :=
   .seq (manifestDreadCore player key) (ActEv.actEv 16 player 1)
 
 theorem manifestDread_topTwo (player key : Nat) (g : Game) :
+    let cards := dreadLookedAt player g
     (manifestDreadCore player key).run g =
-      (dreadMoveChoice player key (dreadLookedAt player g)).run
-        (CovR93.lookG player (dreadLookedAt player g) g) := by
+      CovR93.endVisibility g.rvl.length (cards.map (fun id => (id, some player)))
+        ((dreadMoveChoice player key cards).run (CovR93.lookG player cards g)) := by
   unfold manifestDreadCore
   rw [ReplGame.lookL_run]
   rfl

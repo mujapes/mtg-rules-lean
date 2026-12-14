@@ -76,7 +76,7 @@ def clashPair (n active key player opponent : Nat) (manaValue : GO → Nat)
   let mv (g : Game) (cards : List Nat) := (cards.head?.bind (objById g)).map manaValue
   ReplGame.lookL (clashTop player) fun own =>
     ReplGame.lookL (clashTop opponent) fun other =>
-      .seq (CovR93.revealE (own ++ other))
+      CovR93.revealWhile (own ++ other)
         (ReplGame.lookL (fun g => (clashWinner player opponent (mv g own) (mv g other)).toList)
           fun winner => .seq (placeClashCards n active key player opponent own other) (onWinner winner.head?))
 
