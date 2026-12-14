@@ -205,9 +205,18 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
           show (moveFirst _ _ _).fcast = _; exact moveFirst_fc _ _ _
         · fr_rfl
       · fr_rfl
-    · split
+    · rename_i pl key
+      split
       · unfold fcRound
-        exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after ((trigC_fr _ _ _ _ _).after (FR.same rfl))
+        have kept : (specialActionApply (R.sa key) s.pos s.cc.c pl).ps.s.g.fcast = s.cc.c.ps.s.g.fcast := by
+          unfold specialActionApply
+          dsimp only
+          split
+          · exact bringOut_fc _ _ _ _
+          · split
+            · rfl
+            · exact first_fc _ _ _
+        exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after ((trigC_fr _ _ _ _ _).after (FR.same kept))
       · fr_rfl
 
 /-- whole games in the rules' turn order keep FR P -/
