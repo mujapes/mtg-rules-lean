@@ -31,6 +31,28 @@ def useChosen (o : Nat) (p : Linked.Pair) (k : Nat → EffI) : EffI :=
   .look (fun g => (refsG o p g).length) (fun n => if n = 0 then .prims 0 [] else
     .look (fun g => ((refsG o p g).getLast?).getD 0) k)
 
+/-- 607.5: the two abilities installed by one effect share a captured
+grant identity. Different grant effects reserve different identities. -/
+def withNewLinkedPair (slot : Nat) (install : Linked.Pair → EffI) : EffI :=
+  .look Game.fresh fun grant =>
+    .seq (.book (fun g => { g with fresh := g.fresh + 1 })
+      (fun _ => ⟨rfl, Nat.le_succ _, rfl, rfl, rfl⟩)) (install (.granted grant slot))
+
+theorem withNewLinkedPair_run (slot : Nat) (install : Linked.Pair → EffI) (g : Game) :
+    (withNewLinkedPair slot install).run g =
+      (install (.granted g.fresh slot)).run { g with fresh := g.fresh + 1 } := rfl
+
+/-- Consecutive grants of the same slot keep both records on the same
+object without letting either grant consume the other's value. -/
+theorem successiveGrants_apart (g : Game) (object slot first second : Nat) :
+    let linked := (withNewLinkedPair slot (fun p => record object p first)).run g
+    let result := (withNewLinkedPair slot (fun p => record object p second)).run linked
+    refsG object (.granted g.fresh slot) result = refsG object (.granted g.fresh slot) g ++ [first] ∧
+      refsG object (.granted (g.fresh + 1) slot) result =
+        refsG object (.granted (g.fresh + 1) slot) g ++ [second] ∧
+      refsG object (.printed slot) result = refsG object (.printed slot) g := by
+  simp [withNewLinkedPair_run, refsG, record, EffI.run, Linked.refs, Linked.record, List.filter_append]
+
 /-! ## Theorems -/
 
 theorem record_run (o : Nat) (p : Linked.Pair) (v : Nat) (g : Game) :
