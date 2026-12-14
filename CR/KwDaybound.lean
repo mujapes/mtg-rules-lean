@@ -36,7 +36,7 @@ def toFlip (db nb : GO → Bool) (g : Game) (dn : Option DN) : List Nat :=
 
 /-- 702.145c/f: transform them (each once, simultaneously read from the state before) -/
 def dnFlip (db nb : GO → Bool) (dn : Option DN) (g : Game) : Game :=
-  ((toFlip db nb g dn).filter (fun i => !downNow g i)).foldl (fun h i => turnOverG true h i) g
+  ((toFlip db nb g dn).filter (fun i => faceTurnPermitted g i)).foldl (fun h i => turnOverG true h i) g
 
 theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl (fun h i => turnOverG true h i) g).objs = g.objs ∧
     (l.foldl (fun h i => turnOverG true h i) g).fresh = g.fresh ∧ (l.foldl (fun h i => turnOverG true h i) g).pls = g.pls ∧
@@ -49,7 +49,7 @@ theorem foldl_book : ∀ (l : List Nat) (g : Game), (l.foldl (fun h i => turnOve
 
 /-- THEOREM: the immediate transforms are bookkeeping only (an EffI.gen / book effect of the loop) -/
 theorem dnFlip_book (db nb dn) : BookOnly (dnFlip db nb dn) := fun g =>
-  let h := foldl_book ((toFlip db nb g dn).filter (fun i => !downNow g i)) g
+  let h := foldl_book ((toFlip db nb g dn).filter (fun i => faceTurnPermitted g i)) g
   ⟨h.1, Nat.le_of_eq h.2.1.symm, h.2.2⟩
 
 def dnE (db nb : GO → Bool) (dn : Option DN) : EffI := .book (dnFlip db nb dn) (dnFlip_book db nb dn)

@@ -958,6 +958,17 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 /-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
 def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)
 
+/-- 701.28g: a resolved prohibition covers both transforming and converting. -/
+def faceTurnRestrictionTag : Nat := 125
+
+def faceTurnForbidden (g : Game) (target : Nat) : Bool :=
+  (g.ext faceTurnRestrictionTag).any fun
+    | [id, ending] => id == (target : Int) && lsLive g ending
+    | _ => false
+
+def faceTurnPermitted (g : Game) (id : Nat) : Bool :=
+  !downNow g id && !faceTurnForbidden g id
+
 /-- 708.2a/701.58a: the keyword parameters of i's face-down profile (cloak: ward {2}); none listed: none -/
 def downKwp (g : Game) (i : Nat) : List (Nat × Nat) := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD []
 

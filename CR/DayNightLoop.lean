@@ -88,7 +88,7 @@ on the battlefield (after phasing and untapping) is back face up -/
 theorem night_transforms (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o : GO)
     (h : p.step = .untap) (hn : X.dnNow = some .night) (hv : (g.objs.map (·.p.id)).Nodup)
     (ho : o ∈ g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp g o.p.id = false)
-    (hu : downNow g o.p.id = false) :
+    (hu : faceTurnPermitted g o.p.id = true) :
     backUp (dnEnter (dnX X db nb) p g) o.p.id = true := by
   have hm := flip_night db nb g o ho hb hd hf
   unfold backUp at hf ⊢
@@ -101,7 +101,7 @@ on the battlefield is front face up -/
 theorem day_transforms (X : RCtx) (db nb : GO → Bool) (p : TurnPos) (g : Game) (o : GO)
     (h : p.step = .untap) (hn : X.dnNow = some .day) (hv : (g.objs.map (·.p.id)).Nodup)
     (ho : o ∈ g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp g o.p.id = true)
-    (hu : downNow g o.p.id = false) :
+    (hu : faceTurnPermitted g o.p.id = true) :
     backUp (dnEnter (dnX X db nb) p g) o.p.id = false := by
   have hm := flip_day db nb g o ho hb hnb hf
   unfold backUp at hf ⊢
@@ -174,12 +174,12 @@ permanent on the battlefield (e.g. one that entered during the night) is back fa
 theorem anytime_night (X : RCtx) (db nb : GO → Bool) (t : FC) (o : GO)
     (hn : becomes db nb t.cc.c.ps.s.g t.dn = some .night) (hv : (t.cc.c.ps.s.g.objs.map (·.p.id)).Nodup)
     (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hd : db o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = false)
-    (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
+    (hu : faceTurnPermitted t.cc.c.ps.s.g o.p.id = true) :
     backUp (dnFC (dnX X db nb) t).cc.c.ps.s.g o.p.id = true := by
   have hm := flip_night db nb _ o ho hb hd hf
   unfold backUp at hf ⊢
   show (flipT ((toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)).filter
-    (fun i => !downNow t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = true
+    (fun i => faceTurnPermitted t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = true
   rw [hn, flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb _ _ hv)),
     if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 
@@ -188,12 +188,12 @@ permanent on the battlefield is front face up after the input -/
 theorem anytime_day (X : RCtx) (db nb : GO → Bool) (t : FC) (o : GO)
     (hn : becomes db nb t.cc.c.ps.s.g t.dn = some .day) (hv : (t.cc.c.ps.s.g.objs.map (·.p.id)).Nodup)
     (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true) (hnb : nb o = true) (hf : backUp t.cc.c.ps.s.g o.p.id = true)
-    (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
+    (hu : faceTurnPermitted t.cc.c.ps.s.g o.p.id = true) :
     backUp (dnFC (dnX X db nb) t).cc.c.ps.s.g o.p.id = false := by
   have hm := flip_day db nb _ o ho hb hnb hf
   unfold backUp at hf ⊢
   show (flipT ((toFlip db nb t.cc.c.ps.s.g (becomes db nb t.cc.c.ps.s.g t.dn)).filter
-    (fun i => !downNow t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = false
+    (fun i => faceTurnPermitted t.cc.c.ps.s.g i)) t.cc.c.ps.s.g.tback).any _ = false
   rw [hn, flipT_any _ _ _ (List.Nodup.sublist List.filter_sublist (toFlip_nodup db nb _ _ hv)),
     if_pos (List.mem_filter.mpr ⟨hm, by simp [hu]⟩), hf]; rfl
 

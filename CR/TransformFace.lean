@@ -87,7 +87,7 @@ theorem tfF_tback (can face i) (g : Game) :
   · rename_i h; rw [h]; rfl
   · rename_i h; simp [turnOverG, h]
 
-theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : downNow g i = false) :
+theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : faceTurnPermitted g i = true) :
     ((transformF can face i).run g).tfq = g.tfq.filter (·.1 != i) := by
   simp [tfF_run, tfG, canTurnOver, h, hu]
 
@@ -97,7 +97,7 @@ theorem tfF_cant (can face i) (g : Game) (h : can g i = false) (converted : Bool
 
 theorem tfF_face_down (can face i) (g : Game) (hd : downNow g i = true) :
     (transformF can face i).run g = g := by
-  simp [tfF_run, tfG, canTurnOver, hd]
+  simp [tfF_run, tfG, canTurnOver, faceTurnPermitted, hd]
 
 /-- THEOREM (701.27c): the loop's application keeps every object, id and zone -/
 theorem tfApply_objs_ids (g : Game) :
@@ -129,8 +129,13 @@ theorem tfF_event (can face i) (g : Game) (converted : Bool)
 def convertF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) : EffI :=
   transformF (fun g id => (findBf g id).isSome && can g id) face i true
 
+/-- 701.28g: the same prohibition blocks both face-turn actions. -/
+theorem faceTurn_prohibited (can face id) (g : Game) (blocked : faceTurnForbidden g id = true) :
+    (transformF can face id).run g = g ∧ (convertF can face id).run g = g := by
+  simp [convertF, tfF_run, tfG, canTurnOver, faceTurnPermitted, blocked]
+
 theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
-    (battlefield : (findBf g i).isSome = true) (up : downNow g i = false) :
+    (battlefield : (findBf g i).isSome = true) (up : faceTurnPermitted g i = true) :
     ((convertF can face i).run g).evs = g.evs ++ [faceTurnEvent i true] ∧
       ((convertF can face i).run g).down = g.down := by
   exact ⟨tfF_event _ _ _ _ _ (by simp [canTurnOver, battlefield, allowed, up]) battlefield,

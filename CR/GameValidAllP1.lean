@@ -412,7 +412,7 @@ def faceTurnEvent (object : Nat) (converted : Bool) : Event :=
 /-- Day/night transforms use APNAP order and each controller's selection.
 Each permanent's stickers take their timestamps immediately after it. -/
 def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
-  let ids := l.filter (fun i => !downNow g i)
+  let ids := l.filter (fun i => faceTurnPermitted g i)
   let turned := { g with tback := flipT ids g.tback }
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
   let targets := dnTargets request
@@ -423,21 +423,21 @@ def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
 
 theorem dnTf_ext_other (X : RCtx) (l : List Nat) (g : Game) (tag : Nat)
     (other : tag ≠ StickerTrace.tag) : (dnTf X l g).ext tag = g.ext tag := by
-  let ids := l.filter (fun i => !downNow g i)
+  let ids := l.filter (fun i => faceTurnPermitted g i)
   let turned := { g with tback := flipT ids g.tback }
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
   exact dnAllocate_ext_other (dnTargets request) request tag other
 
 theorem dnTf_fresh_le (X : RCtx) (l : List Nat) (g : Game) : g.fresh ≤ (dnTf X l g).fresh := by
-  let ids := l.filter (fun i => !downNow g i)
+  let ids := l.filter (fun i => faceTurnPermitted g i)
   let turned := { g with tback := flipT ids g.tback }
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
   exact dnAllocate_fresh (dnTargets request) request
 
 theorem dnTf_fresh_of_target (X : RCtx) (l : List Nat) (g : Game) (o : GO)
     (mem : o ∈ g.objs) (battlefield : onBf o = true) (listed : o.p.id ∈ l)
-    (up : downNow g o.p.id = false) : g.fresh + 1 ≤ (dnTf X l g).fresh := by
-  let ids := l.filter (fun i => !downNow g i)
+    (up : faceTurnPermitted g o.p.id = true) : g.fresh + 1 ≤ (dnTf X l g).fresh := by
+  let ids := l.filter (fun i => faceTurnPermitted g i)
   let turned := { g with tback := flipT ids g.tback }
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
   have inQueue : (request.tfq.find? (·.1 == o.p.id)).isSome = true := by

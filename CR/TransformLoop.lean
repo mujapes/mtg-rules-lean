@@ -51,7 +51,20 @@ theorem turnOverG_book (can : Game → Nat → Bool) (i : Nat) : BookOnly (fun g
 
 /-- 712.12a: a face-down permanent cannot transform or convert. -/
 def canTurnOver (can : Game → Nat → Bool) (g : Game) (i : Nat) : Bool :=
-  can g i && !downNow g i
+  can g i && faceTurnPermitted g i
+
+/-- Set a prohibition for this object identity, either through cleanup or
+for as long as this incarnation stays on the battlefield. -/
+def forbidFaceTurn (id : Nat) (eot : Bool := true) : EffI :=
+  .book (fun g =>
+    let ending : Int := if eot then (g.cleanups : Int) else -1
+    { g with ext := fun tag =>
+        if tag = faceTurnRestrictionTag then g.ext tag ++ [[(id : Int), ending]]
+        else g.ext tag }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem forbidFaceTurn_applies (id : Nat) (eot : Bool) (g : Game) :
+    faceTurnPermitted ((forbidFaceTurn id eot).run g) id = false := by
+  cases eot <;> simp [forbidFaceTurn, EffI.run, faceTurnPermitted, faceTurnForbidden, lsLive, List.any_append]
 
 /-- the loop's effect "transform / convert permanent i"; `can` = card data (701.27d, 701.28c) -/
 def transformE (can : Game → Nat → Bool) (i : Nat) : EffI :=
@@ -72,12 +85,12 @@ theorem tr_cant (can i) (g : Game) (h : can g i = false) : (transformE can i).ru
   rw [tr_run]; simp [turnOverG, canTurnOver, h]
 
 /-- THEOREM (701.27a, 712.8): a front-up permanent that can transform has its back face up after -/
-theorem tr_to_back (can i) (g : Game) (hc : can g i = true) (hu : downNow g i = false) (hf : backUp g i = false) :
+theorem tr_to_back (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (hf : backUp g i = false) :
     backUp ((transformE can i).run g) i = true := by
   rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu]), if_neg (by simp [hf])]; simp [backUp]
 
 /-- THEOREM (701.27a): a back-up permanent transforms to its front face -/
-theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : downNow g i = false) (hb : backUp g i = true) :
+theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (hb : backUp g i = true) :
     backUp ((transformE can i).run g) i = false := by
   rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu]), if_pos hb]; simp [backUp]
 
@@ -89,10 +102,18 @@ theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : downNow g i =
   · rfl
   · split <;> rfl
 
+@[simp] theorem tr_faceTurnPermitted (can i) (g : Game) (j : Nat) :
+    faceTurnPermitted ((transformE can i).run g) j = faceTurnPermitted g j := by
+  rw [tr_run]
+  unfold turnOverG
+  split
+  · rfl
+  · split <;> rfl
+
 /-- Transforming a face-up permanent twice restores its original face. -/
-theorem tr_twice (can i) (g : Game) (hc : ∀ g', can g' i = true) (hu : downNow g i = false) :
+theorem tr_twice (can i) (g : Game) (hc : ∀ g', can g' i = true) (hu : faceTurnPermitted g i = true) :
     backUp ((transformE can i).run ((transformE can i).run g)) i = backUp g i := by
-  have staysUp : downNow ((transformE can i).run g) i = false := by simp [hu]
+  have staysUp : faceTurnPermitted ((transformE can i).run g) i = true := by simp [hu]
   cases hb : backUp g i
   · exact tr_to_front can i _ (hc _) staysUp (tr_to_back can i g (hc _) hu hb)
   · have h1 := tr_to_front can i g (hc _) hu hb

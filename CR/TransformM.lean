@@ -14,7 +14,7 @@ abbrev tf (dfc : Nat → Bool) (face : Nat → Bool → Option FaceC) (isIS : Fa
 /-- THEOREM (701.27a, 701.28a): a double-faced permanent whose other face is not an instant/sorcery face
 is turned over: the face up afterwards is the other one -/
 theorem tf_turns_over (dfc face isIS) (g : Game) (i nm : Nat) (hn : nameOf g i = some nm) (hd : dfc nm = true)
-    (hi : ∀ f, nextFace face g i = some f → isIS f = false) (hu : downNow g i = false) :
+    (hi : ∀ f, nextFace face g i = some f → isIS f = false) (hu : faceTurnPermitted g i = true) :
     backUp ((tf dfc face isIS i).run g) i = !backUp g i := by
   have h := (turns dfc face isIS g i nm hn hd hi hu).1
   have e : backUp ((tf dfc face isIS i).run g) i = backUp (turnOverG true g i) i := by

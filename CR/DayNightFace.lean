@@ -37,16 +37,16 @@ theorem req_none (F : Nat → Option FaceC) (l : List Nat) (i : Nat) (h : i ∉ 
   simp only [beq_iff_eq]; intro e; exact h (e ▸ hj)
 
 /-- the board the face data is read on (after the flip) -/
-abbrev flipped (l : List Nat) (g : Game) : Game := { g with tback := flipT (l.filter (fun i => !downNow g i)) g.tback }
+abbrev flipped (l : List Nat) (g : Game) : Game := { g with tback := flipT (l.filter (fun i => faceTurnPermitted g i)) g.tback }
 
 /-- the game tfApply runs on inside dnTf -/
 abbrev reqG (X : RCtx) (l : List Nat) (g : Game) : Game :=
-  { flipped l g with tfq := (l.filter (fun i => !downNow g i)).map (fun i => (i, X.dnFace (flipped l g) i)) }
+  { flipped l g with tfq := (l.filter (fun i => faceTurnPermitted g i)).map (fun i => (i, X.dnFace (flipped l g) i)) }
 
 theorem dnTf_objs (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).objs = g.objs.map (dnO (reqG X l g)) := rfl
 
 /-- THEOREM (613.7g): a permanent the day/night rules transform gets a new timestamp -/
-theorem dnTf_ts (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hl : o.p.id ∈ l) (hu : downNow g o.p.id = false) :
+theorem dnTf_ts (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hl : o.p.id ∈ l) (hu : faceTurnPermitted g o.p.id = true) :
     ∃ o' ∈ (dnTf X l g).objs, o'.p.id = o.p.id ∧ o'.zone = o.zone ∧ g.fresh ≤ o'.p.ts := by
   refine ⟨dnO (reqG X l g) o, by rw [dnTf_objs]; exact List.mem_map_of_mem ho, (dnO_pure _ o).1, (dnO_pure _ o).2.1, ?_⟩
   unfold dnO
@@ -55,19 +55,19 @@ theorem dnTf_ts (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs
 
 /-- Separate day/night transform batches consume distinct timestamps. -/
 theorem dnTf_advances (X : RCtx) (l : List Nat) (g : Game) (o : GO) (mem : o ∈ g.objs)
-    (battlefield : onBf o = true) (listed : o.p.id ∈ l) (up : downNow g o.p.id = false) :
+    (battlefield : onBf o = true) (listed : o.p.id ∈ l) (up : faceTurnPermitted g o.p.id = true) :
     g.fresh + 1 ≤ (dnTf X l g).fresh := by
   exact dnTf_fresh_of_target X l g o mem battlefield listed up
 
 /-- THEOREM (712.8d/e): with face data f for it, its base characteristics become f's -/
-theorem dnTf_face (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hl : o.p.id ∈ l) (hu : downNow g o.p.id = false)
+theorem dnTf_face (X : RCtx) (l : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true) (hl : o.p.id ∈ l) (hu : faceTurnPermitted g o.p.id = true)
     (f : FaceC) (hf : X.dnFace (flipped l g) o.p.id = some f) :
     ∃ o' ∈ (dnTf X l g).objs, o'.p.id = o.p.id ∧ g.fresh ≤ o'.p.ts ∧
       o'.p.kw = f.kw ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP := by
   have he : (reqG X l g).tfq.find? (·.1 == o.p.id) = some (o.p.id, some f) := by
-    have allowed : o.p.id ∈ l.filter (fun i => !downNow g i) :=
+    have allowed : o.p.id ∈ l.filter (fun i => faceTurnPermitted g i) :=
       List.mem_filter.mpr ⟨hl, by simp [hu]⟩
-    change ((l.filter (fun i => !downNow g i)).map (fun i => (i, X.dnFace (flipped l g) i))).find?
+    change ((l.filter (fun i => faceTurnPermitted g i)).map (fun i => (i, X.dnFace (flipped l g) i))).find?
       (·.1 == o.p.id) = _
     rw [req_find _ _ _ allowed, hf]
   refine ⟨dnO (reqG X l g) o, by rw [dnTf_objs]; exact List.mem_map_of_mem ho, (dnO_pure _ o).1,
@@ -86,14 +86,25 @@ theorem dnTf_other (X : RCtx) (l : List Nat) (g : Game) (o : GO) (hl : o.p.id �
 theorem dnTf_face_down (X : RCtx) (l : List Nat) (g : Game) (o : GO)
     (mem : o ∈ g.objs) (hidden : downNow g o.p.id = true) :
     o ∈ (dnTf X l g).objs := by
-  have omitted : o.p.id ∉ l.filter (fun i => !downNow g i) := by simp [hidden]
+  have omitted : o.p.id ∉ l.filter (fun i => faceTurnPermitted g i) := by simp [faceTurnPermitted, hidden]
+  have same : dnO (reqG X l g) o = o :=
+    TransformFace.tfApply_other _ o (Or.inl (req_none _ _ o.p.id omitted))
+  rw [dnTf_objs]
+  exact List.mem_map.mpr ⟨o, mem, same⟩
+
+/-- A separate prohibition also applies to the day/night rules' turn. -/
+theorem dnTf_prohibited (X : RCtx) (l : List Nat) (g : Game) (o : GO)
+    (mem : o ∈ g.objs) (blocked : faceTurnForbidden g o.p.id = true) :
+    o ∈ (dnTf X l g).objs := by
+  have omitted : o.p.id ∉ l.filter (fun i => faceTurnPermitted g i) := by
+    simp [faceTurnPermitted, blocked]
   have same : dnO (reqG X l g) o = o :=
     TransformFace.tfApply_other _ o (Or.inl (req_none _ _ o.p.id omitted))
   rw [dnTf_objs]
   exact List.mem_map.mpr ⟨o, mem, same⟩
 
 /-- THEOREM: the back-face record is exactly the flip (712.8, 701.27a) -/
-theorem dnTf_tback (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).tback = flipT (l.filter (fun i => !downNow g i)) g.tback := rfl
+theorem dnTf_tback (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).tback = flipT (l.filter (fun i => faceTurnPermitted g i)) g.tback := rfl
 
 private theorem flipT_unlisted (l : List Nat) (back : List (Nat × Nat)) (id : Nat)
     (absent : id ∉ l) :
@@ -121,7 +132,7 @@ theorem dnTf_keeps_hidden_face (X : RCtx) (l : List Nat) (g : Game) (id : Nat)
     (hidden : downNow g id = true) :
     ((dnTf X l g).tback.any (·.1 == id)) = g.tback.any (·.1 == id) := by
   rw [dnTf_tback]
-  exact flipT_unlisted _ _ _ (by simp [hidden])
+  exact flipT_unlisted _ _ _ (by simp [faceTurnPermitted, hidden])
 
 /-- THEOREM: requests other effects left pending are untouched -/
 theorem dnTf_tfq (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).tfq = g.tfq := rfl
@@ -129,14 +140,14 @@ theorem dnTf_tfq (X : RCtx) (l : List Nat) (g : Game) : (dnTf X l g).tfq = g.tfq
 /-- THEOREM (703.4b, 702.145c/f, 613.7g): entering the untap step, each permanent the day/night of the
 turn transforms gets a new timestamp -/
 theorem untap_ts (X : RCtx) (p : TurnPos) (g : Game) (h : p.step = .untap) (o : GO) (ho : o ∈ g.objs)
-    (hb : onBf o = true) (hl : o.p.id ∈ X.dnFlipL X.dnNow g) (hu : downNow g o.p.id = false) :
+    (hb : onBf o = true) (hl : o.p.id ∈ X.dnFlipL X.dnNow g) (hu : faceTurnPermitted g o.p.id = true) :
     ∃ o' ∈ (dnEnter X p g).objs, o'.p.id = o.p.id ∧ o'.zone = o.zone ∧ g.fresh ≤ o'.p.ts := by
   simp only [dnEnter, h, if_true]; exact dnTf_ts X _ g o ho hb hl hu
 
 /-- THEOREM (702.145c/f "any time", 613.7g): after an input, each permanent the check transforms gets a new timestamp -/
 theorem anytime_ts (X : RCtx) (t : FC) (o : GO) (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true)
     (hl : o.p.id ∈ X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g)
-    (hu : downNow t.cc.c.ps.s.g o.p.id = false) :
+    (hu : faceTurnPermitted t.cc.c.ps.s.g o.p.id = true) :
     ∃ o' ∈ (dnFC X t).cc.c.ps.s.g.objs, o'.p.id = o.p.id ∧ o'.zone = o.zone ∧ t.cc.c.ps.s.g.fresh ≤ o'.p.ts :=
   dnTf_ts X _ _ o ho hb hl hu
 
@@ -144,7 +155,7 @@ theorem anytime_ts (X : RCtx) (t : FC) (o : GO) (ho : o ∈ t.cc.c.ps.s.g.objs) 
 (the layer-6 base), parameterised keywords, colour and printed types become its new face's -/
 theorem anytime_face (X : RCtx) (t : FC) (o : GO) (ho : o ∈ t.cc.c.ps.s.g.objs) (hb : onBf o = true)
     (hl : o.p.id ∈ X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g)
-    (hu : downNow t.cc.c.ps.s.g o.p.id = false) (f : FaceC)
+    (hu : faceTurnPermitted t.cc.c.ps.s.g o.p.id = true) (f : FaceC)
     (hf : X.dnFace (flipped (X.dnFlipL (X.dnBecome t.cc.c.ps.s.g t.dn) t.cc.c.ps.s.g) t.cc.c.ps.s.g) o.p.id = some f) :
     ∃ o' ∈ (dnFC X t).cc.c.ps.s.g.objs, o'.p.id = o.p.id ∧ t.cc.c.ps.s.g.fresh ≤ o'.p.ts ∧
       o'.p.kw = f.kw ||| (o.p.kw &&& faceKeep) ∧ o'.p.kwp = f.kwp ∧ o'.p.color = f.color ∧ o'.p.tyP = f.tyP :=
