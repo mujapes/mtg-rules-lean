@@ -446,6 +446,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
     rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]
     rw [wardCosts_ph_append c3.c.ps.s.g _ o (announced_events_keep_holders tgt legal _)]
     exact hk)⟩
+  apply triggerEvents_of_recent
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.drop_left]; exact List.mem_append_left _ he
