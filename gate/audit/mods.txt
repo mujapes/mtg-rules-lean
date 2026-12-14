@@ -782,6 +782,7 @@ CR.RevealSearch
 CR.Ring
 CR.RoleSBA
 CR.RoomStack
+CR.RunRelation
 CR.SBA
 CR.SBAAuto
 CR.SBALemmas
@@ -907,6 +908,7 @@ CR.UpCostLoop
 CR.Vanguard
 CR.VariantLife
 CR.Venture
+CR.Visibility
 CR.Vote
 CR.WalkLifelink
 CR.WardCost
