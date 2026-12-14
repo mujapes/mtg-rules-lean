@@ -725,6 +725,27 @@ def activationCostProhibited (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : B
       if n > 0 then ReplGame.costProhibited g (.prim src (.loy src n.toNat))
       else n < 0 && ReplGame.costProhibited g (.prim src (.unctr src loyCK (-n).toNat)))
 
+def exileCastQualityTag : Nat := 134
+
+/-- 406.3b: for a permission limited by qualities, check that the caster
+may see the exiled card and its resulting spell meets a stored restriction.
+An entry names [player, object, required types, required colors, name or -1].
+Zero masks impose no requirement on that characteristic. -/
+def exileCastQualityOK (g : Game) (player : Nat) (card : GO) : Bool :=
+  if card.zone != .exile || !downNow g card.p.id then true else
+    let limits := (g.ext exileCastQualityTag).filterMap fun row =>
+      match row with
+      | [who, id, types, colors, name] =>
+        if who == (player : Int) && id == (card.p.id : Int) then some (types, colors, name) else none
+      | _ => none
+    limits.isEmpty ||
+      (g.dlook.contains (player, card.p.id) &&
+        limits.any (fun (types, colors, name) =>
+          let result := (stackCard g card (some player)).p
+          (result.ctype &&& types.toNat) == types.toNat &&
+            (result.color &&& colors.toNat) == colors.toNat &&
+            (name < 0 || (result.name : Int) == name)))
+
 /-- 702.5a: an Aura cast face up must announce one target that meets its
 enchant restriction. Permanent restrictions see the layered battlefield. -/
 def auraTargetsOK (s : WG) (card : GO) (caster : Nat) (faceDown : Bool) (targets : List Tgt) : Bool :=
@@ -767,7 +788,8 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
   | .mana _ src k _ =>
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
-  | .cast pl card => castCostProhibited R g pl card
+  | .cast pl card => castCostProhibited R g pl card ||
+      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o)
   | _ => false
 
 @[simp] theorem pass_cost_not_prohibited (R : Rules) (g : Game) :
@@ -903,7 +925,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       | none => s
       | some o =>
         let R := ckR R o   -- R100: the object's cost keywords (ckTable)
-        if auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
+        if exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o &&
+            auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&

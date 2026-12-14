@@ -854,7 +854,7 @@ rule	class	status	theorem	needs	note
 406.2	behaviour	proved	SplitR101b.exile_moves	S406-Exile	specialisation of Zones4.gy_owner
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		
 406.3a	behaviour	proved	KwForetellDown.fd_look		
-406.3b	behaviour	open		S406-Exile	SWEEP: needs a cast permission from face-down exile with a quality check: Game.dlook/dpile record who may look at face-down exiled cards, but no cast permission (fcast/lcast) is conditioned on dlook or on the quality of the face-up spell it becomes
+406.3b	behaviour	partial	CovW2_K03b.exile_quality_cast_refused	S406-Exile	Configured permissions from face-down exile require look access and a matching resulting spell type, color, or name, on both cast routes. More general quality expressions and individual permission lifetimes remain open.
 406.4	behaviour	proved	FaceDownLoop.exileFDP_in_pile		R112: restated on the machine (FaceDownLoop.exileFDP_in_pile)
 406.5	none	open		S406-Exile	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 406.6	behaviour	proved	CovW0_K43.exiled_with	S406-Exile	W0b K43: Linked ledger fed by machine EffI
