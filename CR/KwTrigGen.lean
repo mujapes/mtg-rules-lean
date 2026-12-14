@@ -144,6 +144,22 @@ theorem gt_in_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (w :
   unfold fires
   exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw)))
 
+/-- Register a printed trigger that functions from a specified zone in
+the existing zone-aware trigger table. Its subject is its source object. -/
+def printedZoneTrigger (flag : Nat) (zone : Zone) (pattern : GPat) : KT :=
+  { flag := flag, zone := zone, pat := fun _ source _ event =>
+      if pattern source event then some source.p.id else none }
+
+theorem printedZoneTrigger_fires (g : Game) (e : Event) (o : GO) (j flag parameter : Nat)
+    (zone : Zone) (pattern : GPat) (ho : o ∈ g.objs) (hd : downNow g o.p.id = false)
+    (ht : g.kwT[j]? = some (printedZoneTrigger flag zone pattern))
+    (hz : o.zone = zone) (hp : (flag, parameter) ∈ kwP6 g o)
+    (hm : pattern o e = true) :
+    (⟨trigCtl o, (o.p.id, kwKey j parameter (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
+  apply kt_fires_for_event g e e o ho hd j _ ht hz parameter hp o.p.id
+  · cases e <;> simp [ktEvents, printedZoneTrigger]
+  · simp [printedZoneTrigger, hm]
+
 /-- THEOREM (726.2/727.2/729.1 schema): a game-inherent row j that triggers for (c, x) on the event
 gives one trigger controlled by c with stack key (x, gtKey j c x); and nothing else comes from the
 inherent table -/
