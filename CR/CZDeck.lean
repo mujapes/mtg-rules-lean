@@ -242,13 +242,28 @@ def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
 def planeswalkingEffect (player : Nat) : EffI :=
   .book (planeswalk player) (planeswalk_book player)
 
+/-- 901.6: during a turn the active player is the planar controller while
+they are live. If they leave, use the next live seat in turn order. -/
+def planarController (v : GV) : Nat :=
+  let live := fun player => (v.pls[player]?).any (fun state => !state.lost)
+  if live v.apl then v.apl
+  else
+    let seat := fun offset => (v.apl + offset + 1) % v.pls.length
+    let next := (List.range v.pls.length).find? (fun offset => live (seat offset))
+    (next.map seat).getD v.apl
+
+theorem planarController_active (v : GV) (player : SB.Pl)
+    (hp : v.pls[v.apl]? = some player) (hlive : player.lost = false) :
+    planarController v = v.apl := by
+  simp [planarController, hp, hlive]
+
 /-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
 planar controller (the active player, 311.5/901.6) -/
 def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
   match e with
-  | .ext t [_, id] => if t = chaosTag && hasType v id.toNat SB.CT.plane then [(v.apl, id.toNat)] else []
+  | .ext t [_, id] => if t = chaosTag && hasType v id.toNat SB.CT.plane then [(planarController v, id.toNat)] else []
   | .ext t [_] => if t = chaosTag then
-      ((idsK v.ext upTag kPlanar).filter (fun i => hasType v i SB.CT.plane)).map (fun i => (v.apl, i))
+      ((idsK v.ext upTag kPlanar).filter (fun i => hasType v i SB.CT.plane)).map (fun i => (planarController v, i))
     else []
   | _ => []
 
@@ -290,7 +305,7 @@ to), controlled by the planar controller -/
 def encRow : GV → Event → List (Nat × Nat) := fun v e =>
   match e with
   | .ext t a => if t = evTag ∧ a.head? = some (kPlanar : Int) then
-      ((a.drop 2).map Int.toNat).filter (fun i => hasType v i SB.CT.phenomenon) |>.map (fun i => (v.apl, i)) else []
+      ((a.drop 2).map Int.toNat).filter (fun i => hasType v i SB.CT.phenomenon) |>.map (fun i => (planarController v, i)) else []
   | _ => []
 
 /-- 701.32b/314.5: "when you set this scheme in motion" triggers when the scheme is turned face up off the

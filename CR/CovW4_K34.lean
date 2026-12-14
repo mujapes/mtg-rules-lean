@@ -295,15 +295,15 @@ controller (the active player) -/
 theorem pd_chaos (pl : Nat) (g : Game) (h : g.dieO g.nRand 6 = pdChaos) (j : Nat) (ht : g.gT[j]? = some chaosRow)
     (i : Nat) (hi : i ∈ idsK g.ext upTag kPlanar) (hp : hasType g.view i SB.CT.plane = true) :
     Event.ext chaosTag [(pl : Int)] ∈ (planarDie.run pl g).evs ∧
-    (⟨g.apl, (i, gtKey j g.apl i)⟩ : Waiting (Nat × Nat)) ∈ gtFires (planarDie.run pl g) (Event.ext chaosTag [(pl : Int)]) := by
+    (⟨planarController g.view, (i, gtKey j (planarController g.view) i)⟩ : Waiting (Nat × Nat)) ∈ gtFires (planarDie.run pl g) (Event.ext chaosTag [(pl : Int)]) := by
   refine ⟨by rw [(pd_run pl g).1]; simp [pdEvs, h], ?_⟩
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
-  refine ⟨j, chaosRow, by simpa [SAct.run, planarDie] using ht, (g.apl, i), ?_, rfl⟩
+  refine ⟨j, chaosRow, by simpa [SAct.run, planarDie] using ht, (planarController g.view, i), ?_, rfl⟩
   have hv : hasType (planarDie.run pl g).view i SB.CT.plane = true := by simpa [SAct.run, planarDie, Game.view, hasType] using hp
   simp only [chaosRow, if_pos rfl, ite_true, List.mem_map, List.mem_filter]
   refine ⟨i, ⟨?_, hv⟩, ?_⟩
   · simpa [SAct.run, planarDie, Game.view] using hi
-  · simp [SAct.run, planarDie, Game.view]
+  · rfl
 
 theorem chaosInstruction_fires (g : Game) (id row : Nat)
     (hrow : g.gT[row]? = some chaosRow)
@@ -312,11 +312,11 @@ theorem chaosInstruction_fires (g : Game) (id row : Nat)
     let event := Event.ext chaosTag [(g.apl : Int)]
     let after := (chaosInstruction none).run g
     event ∈ after.evs ∧
-      (⟨g.apl, (id, gtKey row g.apl id)⟩ : Waiting (Nat × Nat)) ∈ gtFires after event := by
+      (⟨planarController g.view, (id, gtKey row (planarController g.view) id)⟩ : Waiting (Nat × Nat)) ∈ gtFires after event := by
   refine ⟨by simp [chaosInstruction, EffI.run], ?_⟩
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
-  refine ⟨row, chaosRow, hrow, (g.apl, id), ?_, rfl⟩
-  simp only [chaosRow, chaosInstruction, EffI.run, Game.view, ite_true, List.mem_map, List.mem_filter]
+  refine ⟨row, chaosRow, hrow, (planarController g.view, id), ?_, rfl⟩
+  simp only [chaosRow, chaosInstruction, EffI.run, Game.view, planarController, ite_true, List.mem_map, List.mem_filter]
   exact ⟨id, ⟨hup, hplane⟩, rfl⟩
 
 /-- 311.7: targeted chaos names only the designated plane, even when it is
@@ -326,10 +326,10 @@ theorem chaosInstruction_revealed (g : Game) (id : Nat)
     (hdeck : id ∈ idsK g.ext deckTag kPlanar) (hr : (id, none) ∈ g.rvl) :
     let event := Event.ext chaosTag [(g.apl : Int), (id : Int)]
     let after := (chaosInstruction (some id)).run g
-    after.evs = g.evs ++ [event] ∧ chaosRow after.view event = [(g.apl, id)] := by
+    after.evs = g.evs ++ [event] ∧ chaosRow after.view event = [(planarController g.view, id)] := by
   have ht : hasType ((chaosInstruction (some id)).run g).view id SB.CT.plane = true := hplane
-  simp [chaosInstruction, EffI.run, hplane, hdeck, hr, chaosRow, hasType, Game.view] at ht ⊢
-  exact ht
+  simp [chaosInstruction, EffI.run, hdeck, hr, chaosRow, hasType, Game.view, planarController] at ht ⊢
+  simp [ht] <;> rfl
 
 /-- THEOREM (901.9c, 901.8, 107.11): the {PW} face: the planeswalking ability triggers for the player who
 rolled -/
@@ -410,9 +410,9 @@ theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := rfl
 planar controller -/
 theorem enc_fires (pl i : Nat) (g : Game) (j : Nat) (ht : g.gT[j]? = some encRow)
     (hp : hasType g.view i SB.CT.phenomenon = true) :
-    (⟨g.apl, (i, gtKey j g.apl i)⟩ : Waiting (Nat × Nat)) ∈ gtFires g (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) := by
+    (⟨planarController g.view, (i, gtKey j (planarController g.view) i)⟩ : Waiting (Nat × Nat)) ∈ gtFires g (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) := by
   apply (KwTrigGen.gt_fires_iff _ _ _).mpr
-  refine ⟨j, encRow, ht, (g.apl, i), ?_, rfl⟩
+  refine ⟨j, encRow, ht, (planarController g.view, i), ?_, rfl⟩
   simp only [encRow, kPlanar]; rw [if_pos (by simp)]; simp only [List.drop, List.map, List.filter, List.mem_map]; refine ⟨i, ?_, rfl⟩; simp [show hasType g.view i SB.CT.phenomenon = true from hp]
 
 /-- THEOREM (701.32b, 314.5, 109.4f, 904.7, 109.2d, 314.7): setting scheme i in motion triggers its
