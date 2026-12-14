@@ -40,7 +40,7 @@ theorem attachG_tk (g : Game) (a t : Nat) : Game.tk (attachG g a t) = Game.tk g 
 theorem attachPG_tk (g : Game) (a q : Nat) : Game.tk (attachPG g a q) = Game.tk g := by
   rcases attachPG_cases g a q with e | e <;> rw [e] <;> rfl
 theorem entZ_tk (z : Zone) (g0 g : Game) : Game.tk (entZ z g0 g) = Game.tk g := by
-  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]; rfl
+  rcases entZ_cases z g0 g with e | e <;> rw [e] <;> rfl
 theorem sacSelf_tk (g : Game) (src : Nat) (b : Bool) : Game.tk (sacSelf g src b) = Game.tk g := by
   cases b
   · first | rfl | exact moveFirst_tk _ _ g

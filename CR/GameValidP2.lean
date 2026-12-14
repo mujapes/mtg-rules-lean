@@ -52,14 +52,14 @@ theorem mvBf_valid (g : Game) (t : Nat) (h : Valid12 (mvBf0 g t)) : Valid12 (mvB
   rcases mvBf_cases g t with e | e <;> rw [e]
   · exact h
   · refine transfer (mvBf0 g t) _ ?_ rfl h
-    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp
+    simp only [entFixGame_objs, List.map_map]; apply List.map_congr_left; intro o _; simp
 
 /-- R30: the entry fix of an effect moving a card keeps ids and zones, so the game stays valid -/
 theorem entZ_valid (z : Zone) (g0 g : Game) (h : Valid12 g) : Valid12 (entZ z g0 g) := by
   rcases entZ_cases z g0 g with e | e <;> rw [e]
   · exact h
   · refine transfer g _ ?_ rfl h
-    simp only [List.map_map]; apply List.map_congr_left; intro o _; simp
+    simp only [entFixGame_objs, List.map_map]; apply List.map_congr_left; intro o _; simp
 
 /-- 701.26 tap / untap keeps the game valid -/
 theorem setTap_valid (g : Game) (t : Nat) (on : Bool) (h : Valid12 g) : Valid12 (setTap g t on) := by

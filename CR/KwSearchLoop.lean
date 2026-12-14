@@ -58,7 +58,7 @@ theorem firstTo_pick (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO) 
       exact ⟨o, List.mem_cons_of_mem _ ho, hq, y, List.mem_cons_of_mem _ hy, h1⟩
 
 theorem entZ_fresh_eq (z : Zone) (g M : Game) : (entZ z g M).fresh = M.fresh := by
-  obtain ⟨l, e⟩ := entZ_only z g M; rw [e]
+  rcases entZ_cases z g M with e | e <;> rw [e] <;> rfl
 
 /-- R30: the entry fix keeps id, zone and name of every object -/
 theorem entZ_keep_x (z : Zone) (g M : Game) (x : GO) (hx : x ∈ M.objs) :

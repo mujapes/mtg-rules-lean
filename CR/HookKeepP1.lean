@@ -43,7 +43,7 @@ theorem moveFirst_xe (q : GO → Bool) (z : Zone) (g : Game) : XE g (moveFirst q
   unfold moveFirst; split <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem entZ_xe (z : Zone) (g0 g : Game) : XE g (entZ z g0 g) := by
-  obtain ⟨l, e⟩ := entZ_only z g0 g; rw [e]; exact ⟨rfl, rfl, rfl⟩
+  rcases entZ_cases z g0 g with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem setTap_xe (g : Game) (t : Nat) (on : Bool) : XE g (setTap g t on) := by
   unfold setTap; split
