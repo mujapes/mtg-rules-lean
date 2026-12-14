@@ -1,3 +1,4 @@
+import CR.ReplGame
 /-!
 # GAP 94 (701.7b): token replacements: on CREATE see printed token values (before continuous
 effects); on ENTER see values with continuous effects. Two hooks, two snapshots.
@@ -32,5 +33,49 @@ def sees (h : Hook) (printed withEffects : Nat) : Nat :=
 
 theorem create_printed : sees .onCreate 1 3 = 1 := rfl
 theorem enter_effects : sees .onEnter 1 3 = 3 := rfl
+
+/-! ## 701.9b: choosing cards to discard -/
+
+open CR.Gm CR.GameValid
+
+inductive DiscardChoice where
+  | owner
+  | byPlayer (chooser : Nat)
+  | random
+
+def handChoices (g : Game) (player : Nat) : List Nat :=
+  (g.objs.filter (isZ .hand player)).map (·.p.id)
+
+private def chooseHand : (Nat → Nat) → Nat → Nat → List Nat → List Nat
+  | _, _, 0, _ => []
+  | _, _, _, [] => []
+  | pick, key, count + 1, first :: rest =>
+    let hand := first :: rest
+    let preferred := pick key
+    let id := if hand.contains preferred then preferred else first
+    id :: chooseHand pick (key + 1) count (hand.erase id)
+
+def selectedDiscards (g : Game) (player key count : Nat) (choice : DiscardChoice) : List Nat :=
+  let hand := (handChoices g player).eraseDups
+  match choice with
+  | .owner => chooseHand (fun i => g.picks (player, i)) key count hand
+  | .byPlayer chooser => chooseHand (fun i => g.picks (chooser, i)) key count hand
+  | .random => (hand.mergeSort fun a b => decide (g.rnd a ≤ g.rnd b)).take count
+
+/-- Capture the cards before any moves. Each attempted discard goes through
+the ordinary replacement path and still requires the same hand identity. -/
+def discardChosen (player key count : Nat) (choice : DiscardChoice := .owner) : EffI :=
+  ReplGame.lookL (fun g => selectedDiscards g player key count choice) fun ids =>
+    ids.foldr (fun id next =>
+      .seq (.first (fun o => isZ .hand player o && o.p.id == id) .graveyard) next) (.prims 0 [])
+
+theorem discard_default (g : Game) (player key count : Nat) :
+    selectedDiscards g player key count .owner = selectedDiscards g player key count (.byPlayer player) :=
+  rfl
+
+theorem random_discard_in_hand (g : Game) (player key count id : Nat)
+    (chosen : id ∈ selectedDiscards g player key count .random) : id ∈ handChoices g player := by
+  unfold selectedDiscards at chosen
+  exact List.mem_eraseDups.mp (List.mem_mergeSort.mp (List.mem_of_mem_take chosen))
 
 end CR.TokenDoubleDiscard

@@ -3,6 +3,7 @@ import CR.CastKw
 import CR.Commander
 import CR.GameCards
 import CR.PlayerCtrGame
+import CR.ReplGame
 /-!
 # 118 non-mana costs, paid all-or-nothing
 
@@ -18,6 +19,7 @@ open CR.Cmd (findIn toStackFrom)
 
 inductive CAct where
   | discard (card : Nat)          -- a specific card from hand
+  | discardMatching (card : Nat) (quality : GO → Bool) -- discard a card of a specified quality
   | sac (perm : Nat)              -- 701.21
   | exileGy (card : Nat)          -- a card from your graveyard (escape)
   | tapP (perm : Nat)             -- {T}-like: tap an untapped permanent you control
@@ -34,9 +36,21 @@ def inZ (g : Game) (z : Zone) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id 
 controller's most recent turn began (`sick` clear) or haste (702.10); non-creatures always may -/
 def symOK (o : GO) : Bool := !o.p.isCreature || !o.p.has SB.Flag.sick || o.p.has SB.Flag.haste
 
+/-- 701.9c: a replacement that puts the discard into a hidden zone
+without a reveal invalidates a cost that asks for the card's qualities. -/
+def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bool :=
+  (g.objs.find? (fun o => o.p.id == id && isZ .hand player o)).any fun o =>
+    quality o && match ReplGame.costEvent g (.move id .hand .graveyard {}) with
+      | .prohibited => false
+      | .replaced => true
+      | .happens (.move card .hand destination _) =>
+        card == id && publicZ destination && destination != .stack && GameValid.canMoveCard destination o
+      | .happens _ => false
+
 /-- can this one action be paid right now? (118.3) -/
 def canPay (g : Game) (pl : Nat) : CAct → Bool
   | .discard i => inZ g .hand pl i
+  | .discardMatching i quality => qualifiedDiscardOK g pl i quality
   | .sac i => inZ g .battlefield pl i
   | .exileGy i => inZ g .graveyard pl i
   | .tapP i => g.objs.any fun o => o.p.id == i && onBf o && o.p.ctrl == pl && !o.p.tapped
@@ -70,6 +84,8 @@ theorem doPayLife_replaced (g : Game) (pl n : Nat) (hn : n ≠ 0)
 
 def doPay (g : Game) (pl : Nat) : CAct → Game
   | .discard i => discard g pl i
+  | .discardMatching i _ =>
+    (ReplGame.replT (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard)).run g
   | .sac i => sacrifice g pl i
   | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
   | .tapP i => setTap g i true
@@ -143,6 +159,18 @@ theorem castFromA_unpaid (perm req sorc m) (c : CS) (z : Zone) (pl i : Nat) (act
     castFromA perm req sorc m c z pl i acts = c := by
   simp only [castFromA, hh, seatAllowed_self, Bool.true_eq_false, ite_false, hf, hr, hp, ht, Bool.not_true, Bool.false_eq_true]
   rw [hm]; simp only [ha]
+
+/-- A characteristic-qualified discard redirected without a reveal to a
+hidden zone fails before anything can pay the rest of the cost. -/
+theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → Bool)
+    (destination : Zone) (entry : ReplOne.EntM)
+    (hidden : publicZ destination = false)
+    (redirected : ReplGame.costEvent g (.move id .hand .graveyard {}) =
+      .happens (.move id .hand destination entry)) (rest : List CAct) :
+    payAll g player (.discardMatching id quality :: rest) = none := by
+  simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, ite_false,
+    Bool.false_eq_true, Bool.false_and]
+  cases g.objs.find? (fun o => o.p.id == id && isZ .hand player o) <;> rfl
 
 /-- no action costs: exactly the general cast (castFrom) -/
 theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :
