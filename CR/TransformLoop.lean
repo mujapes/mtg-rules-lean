@@ -202,6 +202,14 @@ changes and the store's layer-3 rows -/
 def wordNow (g : Game) (i : Nat) (w : TextChange.Word) : TextChange.Word :=
   LayerMap.pass (objIds g) (fun _ => w) i (txtEffs g i) (txtRows g) i
 
+/-- Layer 3 reads an object's rules text and type words independently of abilities
+granted by other effects. The base text is supplied by the card or token definition. -/
+def textNow (g : Game) (i : Nat) (base : TextChange.Txt) : TextChange.Txt :=
+  { base with body := base.body.map (wordNow g i) }
+
+theorem textNow_granted (g : Game) (i : Nat) (base : TextChange.Txt) :
+    (textNow g i base).granted = base.granted := rfl
+
 theorem txtEffs_fold (i : Nat) : ∀ (l : List (Nat × Nat × Nat × Nat)) (w : TextChange.Word),
     ((l.filter (·.1 == i)).map (fun e => (⟨.text, 0, 0, 0, fun w => stepW i w e⟩ : CEff TextChange.Word))).foldl
       (fun c e => e.f c) w = l.foldl (stepW i) w
@@ -254,6 +262,19 @@ theorem txt_seq (g : Game) (i : Nat) (u : TextChange.Use) (a b : Nat) (w : TextC
     wordNow ((txtE i u a b).run g) i w = TextChange.chW u a b (wordNow g i w) := by
   rw [wordNow_old ((txtE i u a b).run g) i w hr, wordNow_old g i w hr]; show (g.txt ++ [(i, useCode u, a, b)]).foldl (stepW i) w = _
   rw [List.foldl_append]; exact stepW_chW i _ u a b
+
+/-- The recorded single-object effect changes a word in the supplied base text
+whether the object uses a card definition or a token definition. -/
+theorem textNow_change (g : Game) (o : GO) (base : TextChange.Txt)
+    (u : TextChange.Use) (a b : Nat) (hr : txtRows g = []) :
+    textNow ((txtE o.p.id u a b).run g) o.p.id base =
+      TextChange.change u a b (textNow g o.p.id base) := by
+  unfold textNow TextChange.change
+  rw [List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro w _
+  exact txt_seq g o.p.id u a b w hr
 
 /-- THEOREM (612.2): a change to object i does not touch any other object's words -/
 theorem txt_other_obj (g : Game) (i j : Nat) (u : TextChange.Use) (a b : Nat) (w : TextChange.Word) (h : j ≠ i) (hr : txtRows g = []) :
