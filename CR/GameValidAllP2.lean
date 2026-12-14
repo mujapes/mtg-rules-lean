@@ -17,9 +17,21 @@ def pastMain1 : Step → Bool
   | .untap | .upkeep | .draw | .main1 => false
   | _ => true
 
-/-- 500.8/500.10a (R22): an added step or phase lies in the current turn (same turn number, same
-active player): an extra step "on another player's turn" or in another turn adds nothing -/
-def extraOK (cur q : TurnPos) : Bool := q.turn == cur.turn && q.active == cur.active
+/-- 500.8/500.10a, 805.8: an added step or phase must be in the current turn
+and belong to the active player or their shared-turn team. -/
+def extraOK (g : Game) (cur q : TurnPos) : Bool :=
+  q.turn == cur.turn && seatAllowed g cur.active q.active
+
+/-- An extra step keeps the current turn's representative, even if aimed at a teammate. -/
+def extraForTurn (g : Game) (n : Nat) (cur q : TurnPos) : Option TurnPos :=
+  if q.active < n ∧ extraOK g cur q = true then some { q with active := cur.active } else none
+
+theorem extraForTurn_active (g : Game) (n : Nat) (cur q step : TurnPos)
+    (h : extraForTurn g n cur q = some step) : step.active = cur.active := by
+  unfold extraForTurn at h
+  split at h
+  · cases h; rfl
+  · contradiction
 
 /-- 505.1a (R22): an added main phase after the first one is a postcombat main phase -/
 def extraLabel (cur q : TurnPos) : TurnPos :=
@@ -35,8 +47,7 @@ theorem extraLabel_turn (cur q : TurnPos) : (extraLabel cur q).turn = q.turn := 
 (Game.xq) or, when none is queued, the steps effects added after the current one (Rules.extras, in
 order of creation) taken most recent first, each only if it lies in the current turn (500.10a) -/
 def xqueue (R : Rules) (fs : FS) : List TurnPos :=
-  (if fs.ps.s.g.xq.isEmpty then (R.extras fs.pos).reverse else fs.ps.s.g.xq).filter
-    (fun q => decide (q.active < R.table.n) && extraOK fs.pos q)
+  (if fs.ps.s.g.xq.isEmpty then (R.extras fs.pos).reverse else fs.ps.s.g.xq).filterMap (extraForTurn fs.ps.s.g R.table.n fs.pos)
 
 /-- the next turn position and the added steps still queued after it -/
 def pnextQ (R : Rules) (attacked : Bool) (fs : FS) : TurnPos × List TurnPos :=
@@ -44,9 +55,9 @@ def pnextQ (R : Rules) (attacked : Bool) (fs : FS) : TurnPos × List TurnPos :=
   match xqueue R fs with
   | q :: rest => (extraLabel fs.pos q, rest)
   | [] =>
-  (match R.extra fs.pos with
-  | some q => if q.active < R.table.n ∧ extraOK fs.pos q = true then extraLabel fs.pos q else advanceG R.table.n fs.ps.s.g attacked fs.pos
-  | none => advanceG R.table.n fs.ps.s.g attacked fs.pos, [])
+    (match (R.extra fs.pos).bind (extraForTurn fs.ps.s.g R.table.n fs.pos) with
+    | some q => extraLabel fs.pos q
+    | none => advanceG R.table.n fs.ps.s.g attacked fs.pos, [])
 
 /-- the next turn position (cleanup repeats if something happened, 514.3a) -/
 def pnext (R : Rules) (attacked : Bool) (fs : FS) : TurnPos := (pnextQ R attacked fs).1
@@ -71,13 +82,17 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
   let newTurn := p.turn != fs.pos.turn
   let g := { s.g with
     xq := l
-    xturns := xtAfter n p s.g
+    xturns := if newTurn then xtAfter n p s.g else s.g.xturns
     apl := p.active
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
+
+theorem withXqT_keeps_extra_turns (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (h : p.turn = fs.pos.turn) : (withXqT l n p fs).g.xturns = fs.ps.s.g.xturns := by
+  simp [withXqT, h]
 
 theorem withXqT_resets_land_plays (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (h : p.turn ≠ fs.pos.turn) :
@@ -100,13 +115,15 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
     · rename_i q rest hl
       have hm : q ∈ xqueue R fs := by rw [hl]; simp
       unfold xqueue at hm
-      have := (List.mem_filter.mp hm).2
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-      rw [extraLabel_active]; exact this.1
-    · dsimp only; split
-      · split
-        · rename_i hq; rw [extraLabel_active]; exact hq.1
-        · exact hadv
+      obtain ⟨candidate, _, hc⟩ := List.mem_filterMap.mp hm
+      rw [extraLabel_active, extraForTurn_active _ _ _ candidate q hc]
+      exact h
+    · dsimp only
+      split
+      · rename_i q hq
+        obtain ⟨candidate, _, hc⟩ := Option.bind_eq_some_iff.mp hq
+        rw [extraLabel_active, extraForTurn_active _ _ _ candidate q hc]
+        exact h
       · exact hadv
 
 /-- 614.10 / 500.11: the next step is skipped: by the card data (Rules.skips) or by the one replacement step on the
