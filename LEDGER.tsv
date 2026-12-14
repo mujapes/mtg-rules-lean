@@ -2959,7 +2959,7 @@ rule	class	status	theorem	needs	note
 805.6a	behaviour	partial	GameValidAll.drawStepOrder_perm	Shared team turns	The draw step accepts the active team’s chosen order. General draws by multiple teams remain open.
 805.7	behaviour	partial	GameWin.triggerOrderKey_same_team	Shared team turns	The priority window groups Two-Headed Giant triggers by team and lets the team order both seats’ triggers. Target-announcement order and the general shared-turn option remain open.
 805.8	behaviour	partial	GameValidAll.extraForTurn_active	Shared team turns	An extra turn granted to either live Two-Headed Giant teammate goes to that team. The step queue accepts additions for either live teammate. The addition keeps the active team, and a skip aimed at a live teammate skips the shared step. A teammate’s turn and phase skips also use the shared schedule. Choice among competing skip effects, effect-level deduplication, and team control remain open.
-805.9	behaviour	open		B2	
+805.9	behaviour	partial	Choice.activePlayerRef_eligible	Shared team turns	The effect combinator reads the controller’s single active-player choice at resolution. Card effects using this wording must use the combinator.
 805.10	behaviour	open		B2	
 805.10a	behaviour	proved	MultiR102.atk_teammate	B2	
 805.10b	behaviour	proved	MultiR102.moved_atk	B2	

@@ -52,6 +52,35 @@ theorem villain_any (g : Game) (pl k d n : Nat) (f : Game → Nat → Bool) (hn 
 theorem choose_run (g : Game) (pl k d n : Nat) (imp : Bool) (f : Game → Nat → Bool) (o : Nat → EffI) :
     (EffI.choose pl k imp d n f o).run g = (o (pickC g pl k imp d n f)).run g := rfl
 
+/-! ## 805.9 choosing a specific active player during an effect -/
+
+/-- Read the controller's choice at resolution. In a shared turn, only seats
+on the current active team are available. -/
+def activePlayerRef (g : Game) (ctrl k : Nat) : Nat :=
+  if shared g then pickC g ctrl k false g.apl g.pls.length (fun state pl => seatAllowed state state.apl pl)
+  else g.apl
+
+def withActivePlayer (ctrl k : Nat) (effect : Nat → EffI) : EffI :=
+  .look (fun g => activePlayerRef g ctrl k) effect
+
+theorem activePlayerRef_picks (g : Game) (ctrl k : Nat) (hs : shared g = true)
+    (hn : g.picks (ctrl, k) < g.pls.length)
+    (he : seatAllowed g g.apl (g.picks (ctrl, k)) = true) :
+    activePlayerRef g ctrl k = g.picks (ctrl, k) := by
+  simp only [activePlayerRef, hs, ite_true]
+  exact pick_kept g ctrl k _ _ false _ hn (.inr he)
+
+theorem activePlayerRef_eligible (g : Game) (ctrl k : Nat) (ha : g.apl < g.pls.length) :
+    seatAllowed g g.apl (activePlayerRef g ctrl k) = true := by
+  unfold activePlayerRef
+  split
+  · exact (pick_feasible g ctrl k g.apl g.pls.length
+      (fun state pl => seatAllowed state state.apl pl) ⟨g.apl, ha, seatAllowed_self g g.apl⟩).2
+  · exact seatAllowed_self g g.apl
+
+theorem withActivePlayer_run (g : Game) (ctrl k : Nat) (effect : Nat → EffI) :
+    (withActivePlayer ctrl k effect).run g = (effect (activePlayerRef g ctrl k)).run g := rfl
+
 /-! ## 701.63 endure -/
 
 /-- 701.63a: option 0 = N +1/+1 counters on t (possible only while t is on the battlefield),
