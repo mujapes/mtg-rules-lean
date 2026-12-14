@@ -61,10 +61,13 @@ information, 701.44c) reveals the top card c of their library; a land goes to th
 e gets a +1/+1 counter and the player may (gy, their choice) put c into their graveyard -/
 def exploreCore (e : Nat) (gy : Bool) : EffI :=
   .look (fun g => (srcK g e).ctrl) fun pl =>
-  .look (fun g => nthId g pl 0) fun c =>
-  .look (fun g => if topLand g c then 1 else 0) fun l =>
-  .seq (.gen (fun _ o => o) (CovW1b_K25.revealB c) (fun _ => kept_id') (CovW1b_K25.revealB_book c))
-    (if l = 1 then .move c .hand else .seq (.prims e [.plus e 1]) (if gy then .move c .graveyard else .prims e []))
+  .look (fun g => (lib g pl).length) fun available =>
+    if available = 0 then .prims e [.plus e 1]
+    else .look (fun g => nthId g pl 0) fun c =>
+      .look (fun g => if topLand g c then 1 else 0) fun l =>
+        .seq (.gen (fun _ o => o) (CovW1b_K25.revealB c) (fun _ => kept_id') (CovW1b_K25.revealB_book c))
+          (if l = 1 then .move c .hand
+           else .seq (.prims e [.plus e 1]) (if gy then .move c .graveyard else .prims e []))
 
 
 /-- W3 (701.25a/701.25c/701.25d): surveil = the process, then the surveil event [11, pl, n] (none for surveil 0) -/
@@ -72,6 +75,54 @@ def surveilE (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) : Eff
 
 /-- W3 (701.44a/701.44b): explore = the process, then the explore event [12, explorer, 1] -/
 def exploreE (e : Nat) (gy : Bool) : EffI := .seq (exploreCore e gy) (ActEv.actEv 12 e 1)
+
+abbrev ExploreChoice := Nat × Bool
+
+/-- The list supplies each player's order among their own explorations. Read
+every explorer's current or last-known controller before choosing the next one. -/
+def exploreOrder (n active : Nat) (g : Game) (choices : List ExploreChoice) :
+    List (ExploreChoice × Nat) :=
+  let key := fun row : ExploreChoice × Nat => triggerOrderKey g n active (srcK g row.1.1).ctrl
+  choices.zipIdx.mergeSort fun a b => decide (key a ≤ key b)
+
+def exploreRemaining (n active : Nat) : Nat → List ExploreChoice → EffI
+  | 0, _ => .prims 0 []
+  | fuel + 1, choices =>
+    .look (fun g => ((exploreOrder n active g choices).head?.map Prod.snd).getD 0) fun i =>
+      match choices[i]? with
+      | some (e, gy) => .seq (exploreE e gy) (exploreRemaining n active fuel (choices.eraseIdx i))
+      | none => .prims 0 []
+
+def exploreMany (n active : Nat) (choices : List ExploreChoice) : EffI :=
+  exploreRemaining n active choices.length choices
+
+theorem exploreOrder_apnap (n active : Nat) (g : Game) (choices : List ExploreChoice) :
+    let key := fun row : ExploreChoice × Nat => triggerOrderKey g n active (srcK g row.1.1).ctrl
+    (exploreOrder n active g choices).Pairwise (fun a b => key a ≤ key b) ∧
+      (exploreOrder n active g choices).Perm choices.zipIdx := by
+  let key := fun row : ExploreChoice × Nat => triggerOrderKey g n active (srcK g row.1.1).ctrl
+  refine ⟨?_, List.mergeSort_perm _ _⟩
+  have sorted := List.pairwise_mergeSort
+    (le := fun a b : ExploreChoice × Nat => decide (key a ≤ key b))
+    (fun _ _ _ hab hbc => decide_eq_true (Nat.le_trans (of_decide_eq_true hab) (of_decide_eq_true hbc)))
+    (fun a b => by simp; omega) choices.zipIdx
+  exact sorted.imp (fun hab => of_decide_eq_true hab)
+
+theorem exploreRemaining_first (n active fuel : Nat) (choices : List ExploreChoice) (g : Game)
+    (e : Nat) (gy : Bool) (i : Nat)
+    (first : (exploreOrder n active g choices).head? = some ((e, gy), i)) :
+    (exploreRemaining n active (fuel + 1) choices).run g =
+      (exploreRemaining n active fuel (choices.eraseIdx i)).run ((exploreE e gy).run g) := by
+  have inOrder : ((e, gy), i) ∈ exploreOrder n active g choices := by
+    cases ordered : exploreOrder n active g choices with
+    | nil => simp [ordered] at first
+    | cons head rest =>
+      simp only [ordered, List.head?_cons, Option.some.injEq] at first
+      subst head
+      exact List.mem_cons_self
+  have listed := (exploreOrder_apnap n active g choices).2.subset inOrder
+  have chosen := List.mk_mem_zipIdx_iff_getElem?.mp listed
+  simp [exploreRemaining, EffI.run, first, chosen]
 
 theorem surveil_run (pl n : Nat) (gy : Nat → Bool) (key : Game → Nat → Nat) (g : Game) :
     (surveilE pl n gy key).run g = (ActEv.actEv 11 pl n).run ((surveilCore pl n gy key).run g) := rfl
@@ -87,7 +138,8 @@ theorem revealB_run (c : Nat) (g : Game) :
 controller (the explorer as it is, or its last known information if it left the battlefield); a
 revealed land is put into that player's hand; any other card gives the explorer a +1/+1 counter and
 then goes to the graveyard or stays on top, as the player chose -/
-theorem explore_shape (e : Nat) (gy : Bool) (g : Game) :
+theorem explore_shape (e : Nat) (gy : Bool) (g : Game)
+    (cards : lib g (srcK g e).ctrl ≠ []) :
     let pl := (srcK g e).ctrl
     let c := nthId g pl 0
     let g1 := CovW1b_K25.revealB c g
@@ -97,15 +149,16 @@ theorem explore_shape (e : Nat) (gy : Bool) (g : Game) :
         (if gy then EffI.move c .graveyard else EffI.prims e []).run (prim e g1 (.plus e 1))) := by
   refine ⟨by simp [CovW1b_K25.revealB], ?_, ?_⟩
   · intro hl
-    show (EffI.seq _ (if (if topLand g (nthId g (srcK g e).ctrl 0) = true then 1 else 0) = 1 then _ else _)).run g = _
-    rw [if_pos (by rw [if_pos hl])]
-    show (EffI.move _ _).run ((EffI.gen _ _ _ _).run g) = _
-    rw [revealB_run]
+    simp [exploreCore, EffI.run, cards, hl, genRun, CovW1b_K25.revealB, map_id']
   · intro hl
-    show (EffI.seq _ (if (if topLand g (nthId g (srcK g e).ctrl 0) = true then 1 else 0) = 1 then _ else _)).run g = _
-    rw [if_neg (by rw [if_neg (by simp [hl])]; decide)]
-    show (EffI.seq _ _).run ((EffI.gen _ _ _ _).run g) = _
-    rw [revealB_run]; rfl
+    simp [exploreCore, EffI.run, cards, hl, genRun, CovW1b_K25.revealB, map_id', runPrims]
+
+/-- An empty library cannot supply a card to reveal, but the explorer gets
+the counter and the enclosing explore effect still emits its event. -/
+theorem explore_empty_library (e : Nat) (gy : Bool) (g : Game)
+    (empty : lib g (srcK g e).ctrl = []) :
+    (exploreE e gy).run g = (ActEv.actEv 12 e 1).run (prim e g (.plus e 1)) := by
+  simp [exploreE, exploreCore, EffI.run, empty, runPrims]
 
 /-! ## shuffles with cards kept out / placed -/
 
@@ -146,11 +199,11 @@ and the rest of the action follows as in explore_shape -/
 theorem explore_lki (e : Nat) (gy : Bool) (g : Game) (hg : g.objs.find? (·.p.id == e) = none) (p : SB.Perm)
     (hl : g.lki.reverse.find? (·.id == e) = some p) :
     (srcK g e).ctrl = p.ctrl ∧
-    (topLand g (nthId g p.ctrl 0) = true →
+    (lib g p.ctrl ≠ [] → topLand g (nthId g p.ctrl 0) = true →
       (exploreCore e gy).run g = (EffI.move (nthId g p.ctrl 0) .hand).run (CovW1b_K25.revealB (nthId g p.ctrl 0) g)) := by
   have hk : srcK g e = p := by rw [CovW1c_K19.srcK_gone g e hg, hl]; rfl
-  refine ⟨by rw [hk], fun ht => ?_⟩
-  have := (explore_shape e gy g).2.1
+  refine ⟨by rw [hk], fun cards ht => ?_⟩
+  have := (explore_shape e gy g (by simpa only [hk] using cards)).2.1
   simp only [hk] at this
   exact this ht
 
