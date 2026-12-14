@@ -74,8 +74,8 @@ theorem auraRes_hk (ts ok x) (s : WG) : WK s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e]
   · exact HK.refl _
   · cases t with
-    | obj h => exact (attachG_xe _ _ _).hk
-    | pl q => exact (attachPG_xe _ _ _).hk
+    | obj h => exact attachG_hk _ _ _
+    | pl q => exact attachPG_hk _ _ _
 
 theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, WK s (eff x s))
     (k a : Nat) (s : WG) : WK s (resolveTop abil eff k a s) := by

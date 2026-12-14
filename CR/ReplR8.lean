@@ -516,7 +516,7 @@ theorem order_no_state (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (
 
 /-- The turn-face-up action changes none of the event fields read by replacement effects. -/
 theorem up_no_state (g : Game) (i : Nat) : evState (upG g i) = evState g := by
-  simp only [evState, upG, stampG, List.map_map]
+  simp only [evState, upG, StickerClock.renew, stampG, List.map_map]
   congr 1
   apply List.map_congr_left
   intro o _

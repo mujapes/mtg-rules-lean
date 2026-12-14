@@ -46,19 +46,30 @@ theorem setTap_xe (g : Game) (t : Nat) (on : Bool) : XE g (setTap g t on) := by
   · exact XE.refl _
   · split <;> exact ⟨rfl, rfl, rfl⟩
 
-theorem attachG_xe (g : Game) (a t : Nat) : XE g (attachG g a t) := by
-  rcases attachG_cases g a t with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
+private theorem attachStamped_hk (g : Game) (a : Nat) (f : GO → GO) :
+    HK g (attachStamped g a f) := by
+  refine ⟨rfl, rfl, ?_⟩
+  simp [attachStamped, StickerClock.renew, KwSneak.sneakTgtTag, StickerTrace.tag]
 
-theorem attachPG_xe (g : Game) (a q : Nat) : XE g (attachPG g a q) := by
-  rcases attachPG_cases g a q with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
+theorem attachG_hk (g : Game) (a t : Nat) : HK g (attachG g a t) := by
+  rcases attachG_cases g a t with e | e <;> rw [e]
+  · exact HK.refl _
+  · exact attachStamped_hk _ _ _
+
+theorem attachPG_hk (g : Game) (a q : Nat) : HK g (attachPG g a q) := by
+  rcases attachPG_cases g a q with e | e <;> rw [e]
+  · exact HK.refl _
+  · exact attachStamped_hk _ _ _
 
 theorem mvBf_xe (g : Game) (t : Nat) : XE g (mvBf g t) := by
   rcases mvBf_cases g t with e | e <;> rw [e]
   all_goals first | exact moveFirst_xe _ _ _ | exact (moveFirst_xe _ _ _).trans ⟨rfl, rfl, rfl⟩
 
-theorem putOnto_xe (g : Game) (t h : Nat) : XE g (putOnto g t h) := by
+theorem putOnto_hk (g : Game) (t h : Nat) : HK g (putOnto g t h) := by
   rcases putOnto_cases g t h with e | e | e <;> rw [e]
-  all_goals first | exact XE.refl _ | exact mvBf_xe _ _ | exact (mvBf_xe _ _).trans (attachG_xe _ _ _)
+  · exact HK.refl _
+  · exact (mvBf_xe _ _).hk
+  · exact (mvBf_xe _ _).hk.trans (attachG_hk _ _ _)
 
 theorem bringOut_xe (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : XE g (bringOut g pl q z) := by
   rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
@@ -161,10 +172,10 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .gen f b _ _, g, h => h g
   | .lose _, _, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .delay _ _ _ _ _, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
-  | .attach a t, g, _ => (attachG_xe g a t).hk
-  | .attachP a q, g, _ => (attachPG_xe g a q).hk
-  | .putOnto t h, g, _ => (putOnto_xe g t h).hk
-  | .putOntoC t, g, _ => (putOnto_xe g t _).hk
+  | .attach a t, g, _ => attachG_hk g a t
+  | .attachP a q, g, _ => attachPG_hk g a q
+  | .putOnto t h, g, _ => putOnto_hk g t h
+  | .putOntoC t, g, _ => putOnto_hk g t _
   | .under e pl, g, h => by simp only [EffI.run]; split; exact HK.refl _; exact run_hk e g h
   | .bind e k, g, h => (run_hk e g h.1).trans (run_hk (k g.fresh) (e.run g) (h.2 _))
   | .seq a b, g, h => (run_hk a g h.1).trans (run_hk b (a.run g) h.2)
