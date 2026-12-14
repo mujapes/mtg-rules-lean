@@ -343,6 +343,17 @@ theorem draw_sequence (pl : Nat) (n : Nat) (g : Game) :
     simp only [rep, replT, EffI.run, List.replicate_succ, List.foldl_cons]
     exact ih _
 
+/-- 121.2a and 616.1g: resolve the count and consume its replacement
+rows before any individual draw considers its own replacements. -/
+theorem draw_batch_before_draws (player requested : Nat) (g : Game)
+    (multiple : 2 ≤ requested) :
+    (replT (drawBatchE player requested)).run g =
+      (replT (rep (.draw player) (drawBatchCount player requested g))).run
+        (wbG (traceG g (.drawBatch player requested)) g) := by
+  unfold drawBatchE
+  rw [if_neg (Nat.not_lt.mpr multiple)]
+  rfl
+
 /-- If a row replaces the first draw with a different action, the continuation
 sees that action's post-state, not the state before the replacement. -/
 theorem draw_replacement_before_next (pl : Nat) (g : Game) (next : EffI) (outcome : REv)

@@ -78,6 +78,10 @@ theorem dkG_all (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b))
     ∀ e, P (dkG mk tok e)
   | .prim _ _ => hpk _ _
   | .draw _ => hdr _
+  | .drawBatch p n => by
+      induction n with
+      | zero => exact hi
+      | succ n ih => exact hs _ _ (hdr p) ih
   | .move i _ to m => by
       show P (if m.plain then mk i to else .bind (mk i to) (entE m))
       split

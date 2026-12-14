@@ -11,7 +11,7 @@ import CR.CovW1_K11
   shields (GO.rgn) and 122.1c shield counters (`derived`).
 * 616.1: the tier of a row is the RULE's (616.1a self-replacement 614.15 = data flag `self`; 616.1b
   control-on-entry act 9; everything else 616.1e); the affected player picks among the lowest tier
-  through the loop's player-choice input Game.picks (key `rKey + evs.length`: one choice per moment).
+  through the loop's player-choice input Game.picks, with separate keys for a draw count and a first draw.
 * `evT`: one event of an effect: read the event off the game, run `repl` on the game's rows, write back
   the rows that applied (615.6/615.7 amount shields shrink, one-shot rows go: `wbF`), then do what
   came out (none = the event does not happen: 614.17, 615, 614.10). Built from `EffI.look` (read the
@@ -62,6 +62,7 @@ def enc : REv → List Nat
   | .tap i on => [7, i, b2n on]
   | .attach a t pl => [8, a, t, b2n pl]
   | .lose p => [9, p]
+  | .drawBatch p n => [10, p, n]
 
 def dec : List Nat → Option REv
   | 0 :: s :: r => some (.prim s (decP r))
@@ -74,6 +75,7 @@ def dec : List Nat → Option REv
   | [7, i, o] => some (.tap i (o == 1))
   | [8, a, t, pl] => some (.attach a t (pl == 1))
   | [9, p] => some (.lose p)
+  | [10, p, n] => some (.drawBatch p n)
   | _ => none
 
 theorem dec_enc (e : REv) : dec (enc e) = some e := by
@@ -330,10 +332,16 @@ def _root_.CR.ReplOne.EntM.plain (m : EntM) : Prop := m.tap = false ∧ m.p1 = 0
 
 instance (m : EntM) : Decidable m.plain := by unfold EntM.plain; exact inferInstance
 
+/-- n copies of an instruction -/
+def rep (e : EffI) : Nat → EffI
+  | 0 => .book (fun g => g) id_book
+  | n + 1 => .seq e (rep e n)
+
 /-- the general outcome decoder (moves and tokens get theirs from the instruction) -/
 def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
   | .prim s q => .primsK s [q]   -- R8 core item 5: the keyword-aware damage path
   | .draw p => .draw p
+  | .drawBatch p n => rep (.draw p) n
   | .move i _ to m => if m.plain then mk i to else .bind (mk i to) (entE m)
   | .destroy i => .destroy i
   | .create _ n => tok n
@@ -343,10 +351,18 @@ def dkG (mk : Nat → Zone → EffI) (tok : Nat → EffI) : REv → EffI
   | .attach a t pl => if pl then .attachP a t else .attach a t
   | .lose p => .lose (fun _ => [p])
 
-/-- n copies of an instruction -/
-def rep (e : EffI) : Nat → EffI
-  | 0 => .book (fun g => g) id_book
-  | n + 1 => .seq e (rep e n)
+def drawBatchCount (player requested : Nat) (g : Game) : Nat :=
+  match replG g (.drawBatch player requested) with
+  | some (.drawBatch _ count) => count
+  | _ => 0
+
+/-- 121.2a: replace the instruction's count and write back the effects
+that applied before the individual draw instructions begin. -/
+def drawBatchE (player requested : Nat) : EffI :=
+  if requested < 2 then rep (.draw player) requested
+  else .look (drawBatchCount player requested) fun count =>
+    .seq (.book (fun g => wbG (traceG g (.drawBatch player requested)) g)
+      (fun g => wbG_book _ g)) (rep (.draw player) count)
 
 /-! ## the events of the instructions -/
 

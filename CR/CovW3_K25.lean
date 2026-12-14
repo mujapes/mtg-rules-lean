@@ -1,5 +1,6 @@
 import CR.KwConnive
 import CR.ActEv
+import CR.ReplGame
 /-!
 # W3 K25: connive N in the rule's order (701.50d) with its completion event (701.50f)
 
@@ -62,13 +63,13 @@ private theorem readDrawRanks_run (key : Game → Nat → Nat × Nat) (g : Game)
 draws before the next player draws. Each draw uses the normal effect primitive. -/
 def teamDrawE (n : Nat) (withinTeam : Game → Nat → Nat) (requests : List (Nat × Nat)) : EffI :=
   readDrawRanks (drawRankFor n withinTeam) requests fun rows =>
-    (orderedDraws rows).foldr (fun row rest => EffI.seq (drawN row.1 row.2) rest) (EffI.prims 0 [])
+    (orderedDraws rows).foldr (fun row rest => EffI.seq (ReplGame.drawBatchE row.1 row.2) rest) (EffI.prims 0 [])
 
 theorem teamDrawE_run (g : Game) (n : Nat) (withinTeam : Game → Nat → Nat)
     (requests : List (Nat × Nat)) :
     (teamDrawE n withinTeam requests).run g =
       ((teamDrawOrder g n withinTeam requests).foldr
-        (fun row rest => EffI.seq (drawN row.1 row.2) rest) (EffI.prims 0 [])).run g :=
+        (fun row rest => EffI.seq (ReplGame.drawBatchE row.1 row.2) rest) (EffI.prims 0 [])).run g :=
   readDrawRanks_run _ g requests _
 
 /-- discard the chosen cards in order, counting the nonland ones (read as each is discarded); then k
@@ -82,7 +83,7 @@ def discardC (cs : List Nat) (acc : Nat) (k : Nat → EffI) : EffI :=
 
 /-- 701.50d/f: connive N by the controller pl of permanent t with the discards cs (N = cs.length) -/
 def conniveNE (pl t : Nat) (cs : List Nat) : EffI :=
-  .seq (drawN pl cs.length) (discardC cs 0 fun k => .seq (.prims 0 [.plus t k]) (actEv 15 t cs.length))
+  .seq (ReplGame.drawBatchE pl cs.length) (discardC cs 0 fun k => .seq (.prims 0 [.plus t k]) (actEv 15 t cs.length))
 
 theorem drawN_run (pl : Nat) : ∀ n (g : Game), (drawN pl (n + 1)).run g = (drawN pl n).run ((drawE pl).run g)
   | _, _ => rfl
@@ -90,7 +91,7 @@ theorem drawN_run (pl : Nat) : ∀ n (g : Game), (drawN pl (n + 1)).run g = (dra
 /-- THEOREM (701.50d): all N draws happen first, then the discards: the effect is the discards run on
 the game after the N draws -/
 theorem connive_draws_first (pl t : Nat) (cs : List Nat) (g : Game) :
-    (conniveNE pl t cs).run g = (discardC cs 0 fun k => .seq (.prims 0 [.plus t k]) (actEv 15 t cs.length)).run ((drawN pl cs.length).run g) := rfl
+    (conniveNE pl t cs).run g = (discardC cs 0 fun k => .seq (.prims 0 [.plus t k]) (actEv 15 t cs.length)).run ((ReplGame.drawBatchE pl cs.length).run g) := rfl
 
 /-- THEOREM (701.50d): discarding one card: a card not in the hand is skipped, a land is discarded and
 not counted, a nonland card is discarded and counted -/
@@ -111,7 +112,7 @@ theorem connive_end (pl t k n : Nat) (g : Game) (hn : n ≠ 0) :
 
 /-- THEOREM (701.50e): connive 0 does nothing: no draw, no discard, no counter, no event -/
 theorem connive_zero (pl t : Nat) (g : Game) : (conniveNE pl t []).run g = (EffI.prims 0 [.plus t 0]).run g := by
-  show (actEv 15 t 0).run ((EffI.prims 0 [.plus t 0]).run ((drawN pl 0).run g)) = _
+  show (actEv 15 t 0).run ((EffI.prims 0 [.plus t 0]).run ((ReplGame.drawBatchE pl 0).run g)) = _
   rw [actEv_run, if_pos rfl]; rfl
 
 end CR.CovW3_K25

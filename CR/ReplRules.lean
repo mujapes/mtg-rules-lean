@@ -85,7 +85,7 @@ REMAINING rows are checked again against the MODIFIED event (a row that did not 
 now, 616.2), until none applies -/
 theorem replG_step (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs) :
     ∃ n, replG g e =
-      (let r := (c :: cs).getD (g.picks (who g e, rKey + g.evs.length)) c
+      (let r := (c :: cs).getD (pickG g (c :: cs) e) c
        match r.rewrite e with
        | none => none
        | some e' => (replaceF (pickG g) n ((rows g).filter (·.tag != r.tag)) e').1) := by
@@ -95,8 +95,7 @@ theorem replG_step (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc 
   obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero hl
   refine ⟨n, ?_⟩
   unfold replG repl replace; rw [hn]; simp only [replaceF, hc]
-  unfold pickG; simp only [Nat.zero_mul, Nat.add_zero]
-  cases ((c :: cs).getD (g.picks (who g e, rKey + g.evs.length)) c).rewrite e <;> rfl
+  cases ((c :: cs).getD (pickG g (c :: cs) e) c).rewrite e <;> rfl
 
 /-- THEOREM (614.5 on the game): each row is used at most once on an event: what is left is a sublist of
 the game's rows -/
@@ -119,7 +118,7 @@ theorem replG_cant (g : Game) (e : REv) (ha : ∃ r ∈ rows g, r.applies e = tr
 
 /-- THEOREM (616.1 on the game): the row applied first is applicable and of the lowest applicable tier -/
 theorem first_lowest (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs) :
-    let r := (c :: cs).getD (g.picks (who g e, rKey + g.evs.length)) c
+    let r := (c :: cs).getD (pickG g (c :: cs) e) c
     r ∈ rows g ∧ r.applies e = true ∧ ∀ x ∈ rows g, x.applies e = true → r.tier ≤ x.tier := by
   intro r
   have hm : r ∈ cands (rows g) e := hc ▸ getD_mem c cs _

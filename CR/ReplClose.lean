@@ -94,7 +94,7 @@ replG_step) has a tier no greater than any row of the game that applies to it: w
 row applies, no back-face row or other effect (tier 5, 616.1e) is applied first -/
 theorem ent_order (g : Game) (e : REv) (c : Rep REv) (cs : List (Rep REv)) (hc : cands (rows g) e = c :: cs)
     (x : Rep REv) (hx : x ∈ rows g) (ha : x.applies e = true) :
-    ((c :: cs).getD (g.picks (who g e, rKey + g.evs.length)) c).tier ≤ x.tier :=
+    ((c :: cs).getD (pickG g (c :: cs) e) c).tier ≤ x.tier :=
   (ReplRules.first_lowest g e c cs hc).2.2 x hx ha
 
 /-- a stored copy-on-entry row of the game is a tier-3 row, a back-face row tier 4, a control row tier 2 (616.1b-d) -/

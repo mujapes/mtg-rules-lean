@@ -2777,6 +2777,7 @@ structure EntM where
 inductive REv where
   | prim (src : Nat) (q : Prim)                 -- 120/615 damage, 614.16 counters, 119 life, poison (src: the source)
   | draw (pl : Nat)                             -- 121.1/614.11: one card drawn
+  | drawBatch (pl n : Nat)                      -- 121.2a/616.1g: the count of a multiple-draw instruction
   | move (i : Nat) (fr to : Zone) (m : EntM)    -- 400.7/614.6/614.12: object i from zone fr to zone to
   | destroy (i : Nat)                           -- 701.8: destruction (701.19 regeneration, 122.1c shield)
   | create (pl n : Nat)                         -- 111.1/614.16: n tokens for pl
@@ -2842,7 +2843,7 @@ def rTag : Nat := 70
 
 /-- one replacement / prevention effect in force (first-order data). pat (event kind): 0 damage to an
 object, 1 damage to a player, 2 counters put on an object, 3 life gain, 4 life loss, 5 draw, 6 zone move,
-7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11); a b c: filters (-1 any): object/player, source /
+7 destruction, 8 token creation, 9 skip, 10 any damage, 11 tap, 12 untap, 13 attach, 14 lose the game, 15 counters removed (R11), 16 a batch of draws; a b c: filters (-1 any): object/player, source /
 from-zone, to-zone; act: 0 nothing happens instead, 1 prevent up to x, 2 to zone x instead, 3 redirect to
 object x (y = 0) / player x (y = 1), 4 amount * x + y, 5 regenerate, 7 enters tapped, 8 enters with x +1/+1
 counters, 9 enters under player x's control, 12 enters as a copy of object x (616.1c), 13 enters back face up (616.1d), 10 "damage can't be prevented" marker (615.12, never a candidate), 11 "can't happen" (614.17; tier 1, 614.17c); fin: -1 lasting / Game.cleanups value ("this turn");
@@ -2881,6 +2882,7 @@ def pmatch (r : RRow) : REv → Bool
       | .unctr t _ _ => r.pat == 15 && flt r.a t   -- R11 (614.1a: any event): counters REMOVED from t
       | _ => false
   | .draw p => r.pat == 5 && flt r.a p
+  | .drawBatch p n => r.pat == 16 && flt r.a p && n != 0
   | .move i fr to _ => r.pat == 6 && flt r.a i && flt r.b (zc fr) && flt r.c (zc to)
   | .destroy i => r.pat == 7 && flt r.a i
   | .create p _ => r.pat == 8 && flt r.a p
@@ -2907,6 +2909,9 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 3, .prim s (.dmg _ n) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n else .dmg r.x.toNat n))   -- 614.9
     | 3, .prim s (.dmgPl _ n cb) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n cb else .dmg r.x.toNat n))
     | 4, .prim s q => let m := (q.amt * r.x + r.y).toNat; if m = 0 then none else some (.prim s (q.setAmt m))   -- 614.1a / 614.16
+    | 4, .drawBatch p n =>
+      let count := (n * r.x + r.y).toNat
+      if count = 0 then none else some (.drawBatch p count)    -- 121.2a
     | 4, .create p n => let m := (n * r.x + r.y).toNat; if m = 0 then none else some (.create p m)   -- 614.16
     | 5, .destroy i => some (.act i 3)                                  -- 701.19b / 614.8
     | 7, .move i fr .battlefield m => some (.move i fr .battlefield { m with tap := true })   -- 614.1c / 614.12
@@ -2995,17 +3000,23 @@ def who (g : Game) : REv → Nat
       | .dmgPl p _ _ | .life p _ | .poison p _ => p
       | .dmg t _ | .plus t _ | .minus t _ | .ctr t _ _ | .unctr t _ _ | .loy t _ | .heal t _ =>
           ((g.objs.find? (·.p.id == t)).map (·.p.ctrl)).getD 0
-  | .draw p | .create p _ | .skip p _ | .lose p => p
+  | .draw p | .drawBatch p _ | .create p _ | .skip p _ | .lose p => p
   | .tap i _ | .attach i _ _ => ((g.objs.find? (·.p.id == i)).map (·.p.ctrl)).getD 0
   | .move i _ _ _ | .destroy i | .act i _ => ((g.objs.find? (·.p.id == i)).map (·.p.ctrl)).getD 0
 
 /-- choice key of a replacement choice: one per moment of the game (the event log's length) -/
 def rKey : Nat := 2 ^ 41
 
-def pickG (g : Game) (cs : List (Rep REv)) (e : REv) : Nat := g.picks (who g e, rKey + g.evs.length + 0 * cs.length)
+/-- A multiple-draw replacement uses a separate choice from the first
+individual draw, even when the instruction itself produces no event. -/
+def drawBatchKey : Nat := 2 ^ 43
+
+def pickG (g : Game) (_ : List (Rep REv)) (e : REv) : Nat :=
+  let key := match e with | .drawBatch _ _ => drawBatchKey | _ => rKey
+  g.picks (who g e, key + g.evs.length)
 
 def _root_.CR.ReplOne.REv.amt : REv → Nat
-  | .prim _ q => q.amt | .create _ n => n | _ => 1
+  | .prim _ q => q.amt | .create _ n | .drawBatch _ n => n | _ => 1
 
 /-- the 616.1 loop's trace on event e: (tag, amount before, amount after; 0 = replaced by nothing) -/
 def traceF (pick : List (Rep REv) → REv → Nat) : Nat → List (Rep REv) → REv → List (Nat × Nat × Nat)

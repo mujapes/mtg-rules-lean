@@ -444,7 +444,7 @@ rule	class	status	theorem	needs	note
 120.10	behaviour	open	BaseContradictions.R120_10	R101 (c) needs excess-damage triggers	R101 (c) needs excess-damage triggers | W1 open: excess-damage triggers: no excess amount recorded in the damage event (W6)
 121.1	behaviour	proved	DrawEvent.eff_draw_event		
 121.2	behaviour	proved	DrawCount.draw_adds_one		
-121.2a	behaviour	open		B8	W1 open: draw-count replacement: RCtx.drawR replaces one draw; no count-level replacement (W6)
+121.2a	behaviour	proved-guarded	ReplGame.draw_batch_before_draws	B8	The multiple-draw instruction applies count replacements and writes back used rows before running the resulting number of individual, replaceable draws.
 121.2b	behaviour	proved	DrawLimit.second_nothing		
 121.2c	behaviour	proved	DrawEach.drawEach_lib		
 121.2d	behaviour	proved-guarded	CovW3_K25.teamDrawE_run; CovW3_K25.teamDrawOrder_perm	S121-DrawingaCard	The shared-turn draw effect orders requests by team from the active team, accepts each team’s seat order, and finishes each player’s requested draws before moving to the next player.
@@ -1334,7 +1334,7 @@ rule	class	status	theorem	needs	note
 616.1d	behaviour	open		B8	W1 open: ETB replacement ordering (614.12/614.13/616.1b-d): RCtx has no entry-event replacement list with tiers for control/copy/back face; entry hooks (entT/entP1/entH) are fixed functions (W6) | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): enter-transformed is ext tag 6 read after the move (EnterTF), not ordered in 616.1 with entC | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 616.1e	behaviour	proved	ReplaceM.any_same_tier		R112: restated on the machine (ReplaceM.any_same_tier)
 616.1f	behaviour	proved	ReplaceM.repeat_step		R112: restated on the machine (ReplaceM.repeat_step)
-616.1g	behaviour	partial	ReplGame.token_template_read_once	B8	Fixed and selected token templates use the creation replacement outcome for the count. A selected template is read before write-back and retained for every token. Creation write-back precedes the per-token entry hooks. General entry replacement rows remain open.
+616.1g	behaviour	partial	ReplGame.token_template_read_once; ReplGame.draw_batch_before_draws	B8	Fixed and selected token templates use the creation replacement outcome for the count. A selected template is read before write-back and retained for every token. Creation write-back precedes the per-token entry hooks. General entry replacement rows remain open. Draw-count replacements precede individual draws and use a separate choice from the first draw.
 616.2	behaviour	proved	ReplaceM.becomes_applicable		R112: restated on the machine (ReplaceM.becomes_applicable)
 700.1	none	open		S700-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 700.2	none	open	KwAddLoop.spree_run	S700-General	vocabulary/definition, no behaviour
