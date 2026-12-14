@@ -28,13 +28,22 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
     · exact window_hk _ _ _ _
   · split
     · exact HK.refl _
-    · refine HK.trans (XE.hk ?_) (tbaG_hk R hT p _)
-      show XE s.g (loreG p (dnEnter X p (enterP p s.g)))
-      refine XE.trans (b := dnEnter X p (enterP p s.g)) ?_ (by unfold loreG; split <;> exact ⟨rfl, rfl, rfl⟩)
-      refine XE.trans (b := enterP p s.g) ?_ (by unfold dnEnter; split <;> exact ⟨rfl, rfl, rfl⟩)
-      unfold enterP; split
-      · exact ⟨rfl, rfl, rfl⟩
-      · unfold enter; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
+    · have entered : XE s.g (enterP p s.g) := by
+        unfold enterP; split
+        · exact ⟨rfl, rfl, rfl⟩
+        · unfold enter
+          split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
+      have night : HK (enterP p s.g) (dnEnter X p (enterP p s.g)) := by
+        unfold dnEnter
+        split
+        · refine ⟨rfl, rfl, ?_⟩
+          rw [dnTf_ext_other _ _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+          exact List.prefix_refl _
+        · exact HK.refl _
+      have lore : XE (dnEnter X p (enterP p s.g)) (loreG p (dnEnter X p (enterP p s.g))) := by
+        unfold loreG
+        split <;> exact ⟨rfl, rfl, rfl⟩
+      exact ((entered.hk.trans night).trans lore.hk).trans (tbaG_hk R hT p _)
 
 
 theorem thenW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (src : Option Nat) (s : WG) : WK s (thenW R X p src s) := by
