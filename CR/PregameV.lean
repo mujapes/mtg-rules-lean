@@ -662,7 +662,7 @@ def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (Li
   let ap := startOf c % n
   let setup := pregameSetup c n sh0 ml s.cc.c.ps.s.g
   let g := { setup.1 with apl := ap, tlands := 0, landSeats := [] }
-  { s with pos := { s.pos with active := ap },
+  { s with pos := { s.pos with active := ap, turn := 1 },
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g, pend := s.cc.c.ps.s.pend ++ setup.2 }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },
            turnNo := 1, casts := 0 }

@@ -26,6 +26,16 @@ theorem pregame_match_start (c : Cfg) (n sh0 ml) (s : FC)
   refine ⟨?_, ?_, ?_⟩ <;> intro p hm <;> rw [(pregameV_active c n sh0 ml s).1] <;>
     cases h : c.v <;> simp_all [startOf, MatchStart.chooser]
 
+/-- 103.1a: in shared-turn setup, the starting seat represents its team.
+Every live member of that team is active on the opening turn. -/
+theorem pregame_starting_team (c : Cfg) (n sh0 ml) (s : FC) (pl : Nat)
+    (ht : teamTurns (pregameV c n sh0 ml s).cc.c.ps.s.g = true)
+    (hl : ((pregameV c n sh0 ml s).cc.c.ps.s.g.pls[pl]?).any (fun p => !p.lost) = true) :
+    let first := pregameV c n sh0 ml s
+    seatAllowed first.cc.c.ps.s.g first.pos.active pl = true ↔
+      teamOf first.cc.c.ps.s.g (startOf c % n) = teamOf first.cc.c.ps.s.g pl :=
+  seatAllowed_shared_iff _ _ _ ht hl
+
 /-- THEOREM (103.1b): in an Archenemy game the archenemy takes the first turn (no Power Play effect) -/
 theorem arch_first (c : Cfg) (a : Nat) (hv : c.v = .archenemy a) (hp : c.power = none) (n sh0 ml) (s : FC) :
     (pregameV c n sh0 ml s).pos.active = a % n := by
@@ -120,6 +130,21 @@ theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
     (ht : (mates (pregameHands c n sh0 ml g) pl).length = 2) :
     shared (pregameVG c n sh0 ml g) = true ∧ teamLife (pregameVG c n sh0 ml g) pl = 30 := by
   simpa [ht] using pregame_giant_life c n sh0 ml g pl hv hs
+
+/-- 103.8b: after Two-Headed Giant setup, regular step advancement
+skips the opening team's draw step. -/
+theorem pregame_giant_skips_draw (c : Cfg) (n sh0 ml) (s : FC) (attacked : Bool)
+    (hv : c.v = .twoHG) (hu : s.pos.step = .upkeep)
+    (hs : (pregameHands c n sh0 ml s.cc.c.ps.s.g).team.isSome = true) :
+    let first := pregameV c n sh0 ml s
+    advanceG n first.cc.c.ps.s.g attacked first.pos = { first.pos with step := .main1 } := by
+  let first := pregameV c n sh0 ml s
+  have sharing : shared first.cc.c.ps.s.g = true :=
+    (pregame_giant_life c n sh0 ml s.cc.c.ps.s.g (startOf c % n) hv hs).1
+  have turn : first.pos.turn = 1 := rfl
+  have step : first.pos.step = .upkeep := hu
+  change advanceG n first.cc.c.ps.s.g attacked first.pos = { first.pos with step := .main1 }
+  simp [advanceG, sharing, turn, step]
 
 theorem life0_2hg (c : Cfg) (h : c.v = .twoHG) (i : Nat) : life0 c i = 30 := by simp [life0, h]
 theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 := by simp [life0, h]
