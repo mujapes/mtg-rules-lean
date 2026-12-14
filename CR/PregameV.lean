@@ -860,6 +860,10 @@ def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (Li
 loop's Rules.maxHand, read by the cleanup discard, 514.1) -/
 def vanguardMax (hm : Nat → Int) : Game → Nat → Option Nat := fun _ pl => some (7 + hm pl).toNat
 
+/-- Carry the Vanguard hand modifier from pregame into the cleanup rules. -/
+def configureVanguard (rules : Rules) (c : Cfg) : Rules :=
+  if c.v = .vanguard then { rules with maxHand := vanguardMax c.hmod } else rules
+
 def consTag : Nat := 79   -- Event.ext 79 [id]: a face-down conspiracy was turned face up (702.106c)
 
 /-- 116.2j/702.106c/905.4a: turning face-down conspiracy card i face up is a special action its

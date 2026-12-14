@@ -166,6 +166,11 @@ theorem pregame_arch_life (c : Cfg) (n sh0 ml) (g : Game) (a : Nat)
     ((pregameVG c n sh0 ml g).pls[a]?).map (·.life) = some 40 := by
   simpa [life0, hv] using start_life c n sh0 ml g a (by simp [hv]) ha
 
+theorem pregame_vanguard_life (c : Cfg) (n sh0 ml) (g : Game) (player : Nat)
+    (variant : c.v = .vanguard) (seat : player < (pregameVG c n sh0 ml g).pls.length) :
+    ((pregameVG c n sh0 ml g).pls[player]?).map (·.life) = some (20 + c.lmod player) := by
+  simpa [life0, variant] using start_life c n sh0 ml g player (by simp [variant]) seat
+
 /-- 103.5a: the Vanguard opening draw moves seven plus the hand modifier
 from the library into the hand when the library has enough cards. -/
 theorem vanguard_opening_draw (c : Cfg) (pl : Nat) (g : Game)
@@ -243,6 +248,14 @@ theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
   let x : GO := { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
   exact ⟨x, List.mem_map.mpr ⟨o, ho, by simp [hc, x]⟩, rfl, rfl, rfl, rfl, rfl⟩
 
+theorem conspiracy_owner_controls (c : Cfg) (g : Game) (o : GO)
+    (ho : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true) :
+    ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧
+      x.owner = o.owner ∧ x.p.ctrl = o.owner := by
+  obtain ⟨x, hx, hid, zone, ctrl, owner, _⟩ :=
+    consp_cmd c g o ho (by simp [startsInCommand, eligible])
+  exact ⟨x, hx, hid, zone, owner, ctrl.trans owner⟩
+
 theorem vanguard_owner_controls (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
     (hv : o.p.id ∈ c.vang) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = o.owner := by
@@ -258,6 +271,10 @@ theorem supplementary_command (c : Cfg) (g : Game) (o : GO)
   refine ⟨x, List.mem_map.mpr ⟨o, ho, by simp [commandSetup, eligible, x]⟩, rfl, rfl, rfl, rfl, ?_⟩
   simp only [supplementaryInCommand, Bool.or_eq_true, Bool.and_eq_true] at hs
   rcases hs with ⟨hp | hp, _⟩ | ⟨hp, _⟩ <;> simp [x, SB.Perm.nontrad, hp]
+
+theorem command_control_stable (g : Game) (o : GO) (present : o ∈ g.objs)
+    (zone : o.zone = .command) : o ∈ (setCtl g).objs := by
+  exact List.mem_map.mpr ⟨o, present, by simp [ctlO, zone]⟩
 
 /-- 905.4a: an eligible hidden-agenda selection starts face down and its
 owner can look at it. Both records refer to a card actually in setup. -/
@@ -287,5 +304,10 @@ cleanup discard applies, 514.1) exactly when they hold more than seven plus thei
 theorem van_over (R : Rules) (hm : Nat → Int) (hR : R.maxHand = vanguardMax hm) (g : Game) (pl : Nat) :
     overMax R g pl = decide ((7 + hm pl).toNat < handSize g pl) := by
   simp [overMax, hR, vanguardMax]
+
+theorem vanguard_configured_limit (rules : Rules) (c : Cfg) (g : Game) (player : Nat)
+    (variant : c.v = .vanguard) :
+    overMax (configureVanguard rules c) g player = decide (handN c player < handSize g player) := by
+  exact van_over (configureVanguard rules c) c.hmod (by simp [configureVanguard, variant]) g player
 
 end CR.CovW4_K36

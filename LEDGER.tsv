@@ -402,7 +402,7 @@ rule	class	status	theorem	needs	note
 118.14	behaviour	open		S118-Costs	W2 open: "mana of any type can be spent": pay matches types exactly; no any-type spending mode in payS
 119.1	behaviour	proved	StartLife.no_player_loses		
 119.1a	behaviour	open		S119-Life	cited only in module header StartLife
-119.1b	behaviour	open		S119-Life	cited only in module header StartLife
+119.1b	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	S119-Life	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
 119.1c	behaviour	proved	StartLife.commander_start		
 119.1d	behaviour	proved	VariantLife.brawl_two		
 119.1e	behaviour	proved	VariantLife.arch_life		
@@ -770,9 +770,9 @@ rule	class	status	theorem	needs	note
 313.2	behaviour	proved	CommandCards.cmd_not_in_view		
 313.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 313.4	behaviour	open		B3	
-313.5	behaviour	open		B3	
-313.6	behaviour	open		B3	
-313.7	behaviour	open		B3	
+313.5	behaviour	proved-guarded	CovW4_K36.vanguard_owner_controls; CovW4_K36.command_control_stable	B3	Vanguard command setup assigns control to the supplying owner. Layer-two recalculation preserves objects in the command zone.
+313.6	behaviour	proved-guarded	CovW4_K36.vanguard_opening_draw; CovW4_K36.vanguard_configured_limit	B3	With sufficient cards, the opening draw and the configured cleanup limit both use seven plus the supplied hand modifier.
+313.7	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	B3	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
 314.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 314.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) PARTIAL: generic command-zone theorem (313.2); no scheme kind	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 314.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -787,7 +787,7 @@ rule	class	status	theorem	needs	note
 315.5	behaviour	proved	CmdTrigR107.cmd_fires	B3	R108: conspiracy has static/triggered only; triggers on real collector (R107), statics zone-free card data
 315.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 315.5b	behaviour	open		B3	
-315.6	behaviour	open		B3	
+315.6	behaviour	proved-guarded	CovW4_K36.conspiracy_owner_controls; CovW4_K36.command_control_stable	B3	Eligible conspiracies enter command under their supplying owner’s control. Layer-two recalculation preserves objects in the command zone.
 315.7	behaviour	open		B3	
 400.1	none	open		S400-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 400.2	none	open	GameTrig.publicZ	S400-General	R101 (d) definition of public zone
@@ -3089,11 +3089,11 @@ rule	class	status	theorem	needs	note
 902.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-902.4	none	open		B3	cited only in module header Vanguard; R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
+902.4	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	B3	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
 902.5	none	open		B3	cited only in module header Vanguard; R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-902.5b	behaviour	open		B3	cited only in module header Vanguard
-902.6	behaviour	open		B3	
+902.5b	behaviour	proved-guarded	CovW4_K36.vanguard_configured_limit	B3	The Vanguard pregame modifier configures the cleanup hand limit for the same seat.
+902.6	behaviour	proved-guarded	CovW4_K36.vanguard_owner_controls; CovW4_K36.command_control_stable	B3	Vanguard command setup assigns control to the supplying owner. Layer-two recalculation preserves objects in the command zone.
 902.7	behaviour	open		B3	
 903.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.2	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -3179,5 +3179,5 @@ rule	class	status	theorem	needs	note
 905.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.4	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 905.4a	behaviour	proved	CovW4_K36.hidden_conspiracy	B3	An eligible hidden agenda starts face down. CovW4_K35.consUp_taken and consUp_run cover turning it face up as a special action.
-905.5	behaviour	open		B3	
+905.5	behaviour	proved-guarded	CovW4_K36.conspiracy_owner_controls; CovW4_K36.command_control_stable	B3	Eligible conspiracies enter command under their supplying owner’s control. Layer-two recalculation preserves objects in the command zone.
 905.6	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
