@@ -49,7 +49,7 @@ theorem put_on (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
     simp only [put, h, ite_true, place]; split
     · simp [sTag, LayerStore.tag]
     · split <;> simp
-  refine ⟨hm, List.any_eq_true.mpr ⟨_, hm, by simp [row]⟩, rfl, (put_book pl s i g).1⟩
+  refine ⟨hm, List.any_eq_true.mpr ⟨_, hm, by simp⟩, rfl, (put_book pl s i g).1⟩
 
 /-- THEOREM (123.8, 613.4b, 613.7k): a power and toughness sticker puts a "sets base power and toughness
 to a/b" effect (layer 7b, no end, the sticker's timestamp) for the object into the layer-7 store the
@@ -70,7 +70,7 @@ theorem ability_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) (
   simp only [put, h, ite_true, place, hk]; simp
 
 /-- THEOREM (123.4): an object without a sticker on it is not stickered -/
-theorem not_stickered (g : Game) (i : Nat) (h : ∀ r ∈ g.ext sTag, r.getD 3 (-1) ≠ (i : Int)) : stickered g i = false := by
+theorem not_stickered (g : Game) (i : Nat) (h : ∀ r ∈ g.ext sTag, holder g r ≠ (i : Int)) : stickered g i = false := by
   simp only [stickered, List.any_eq_false, beq_iff_eq]; exact h
 
 /-! ## Attractions -/

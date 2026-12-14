@@ -490,7 +490,7 @@ rule	class	status	theorem	needs	note
 123.3c	behaviour	proved-guarded	CovW4_K37.put_needs_tickets; CovW4_K37.put_pays	B6	Legal placement subtracts the ticket cost and insufficient tickets prevent placement.
 123.3d	behaviour	open		B6	
 123.4	behaviour	proved-guarded	CovW4_K37.put_on; CovW4_K37.not_stickered	B6	The current sticker records determine whether the object is stickered.
-123.5	behaviour	open		B6	cited only in module header MarkerPersist
+123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. Applying the sticker’s layer effects to the new object remains open.
 123.5a	behaviour	open		B6	
 123.5b	behaviour	open		B6	
 123.5c	behaviour	open		B6	

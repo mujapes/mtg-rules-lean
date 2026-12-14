@@ -4,7 +4,7 @@ import CR.PlayerCtrGame
 # W4: stickers (123) as layer effects on the machine's stores
 
 A sticker is not an object (123.1): it is a row of the sticker store (extension tag 80)
-  `[owner, sticker id, kind, object id or -1, timestamp, a, b]`
+  `[owner, sticker id, kind, object id or -1, timestamp, a, b, event cursor]`
 (kind 0 name, 1 ability (a = keyword bit), 2 power/toughness (a/b), 3 art). The stickers a player has access
 to (the chosen sheets, 123.2c) are rows of tag 81 `[player, sticker id, kind, a, b, ticket cost]`.
 Putting a sticker on an object (`putE`):
@@ -37,16 +37,53 @@ theorem access_distinct (g : Game) (pl a b : Nat) (ra rb : List Int)
   rw [beq_iff_eq] at haKey hbKey
   exact hab (Int.ofNat.inj (by simpa using haKey.symm.trans hbKey))
 
-/-- the object sticker s (of player pl) is on now, if any -/
-def onObj (g : Game) (pl s : Nat) : Option Int :=
-  ((g.ext sTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])).map (fun r => r.getD 3 (-1))
+/-- A sticker stays on a card entering a public zone. Phasing keeps its holder. -/
+def keepsStickers : Zone → Bool
+  | .hand | .library | .outside => false
+  | _ => true
 
-/-- 123.4: object i is stickered: some sticker is on it now -/
-def stickered (g : Game) (i : Nat) : Bool := (g.ext sTag).any (fun r => r.getD 3 (-1) == (i : Int))
+private def followMove (holder : Int) : Event → Int
+  | .zone old new _ dest =>
+    if holder == (old : Int) then (if keepsStickers dest then (new : Int) else -1) else holder
+  | _ => holder
+
+/-- The current holder of a sticker, after following zone changes since placement.
+Legacy rows rely on the game’s nonreused object IDs and start at the beginning of the log. -/
+def holder (g : Game) (r : List Int) : Int :=
+  (g.evs.drop (r.getD 7 0).toNat).foldl followMove (r.getD 3 (-1))
+
+/-- The object sticker s of player pl is on now, if the placement is recorded. -/
+def onObj (g : Game) (pl s : Nat) : Option Int :=
+  ((g.ext sTag).find? (fun r => r.take 2 == [(pl : Int), (s : Int)])).map (holder g)
+
+/-- 123.4: object i is stickered when at least one sticker is on it. -/
+def stickered (g : Game) (i : Nat) : Bool := (g.ext sTag).any (fun r => holder g r == (i : Int))
 
 /-- 123.9: identify an object with an art sticker. -/
 def artStickered (g : Game) (i : Nat) : Bool :=
-  (g.ext sTag).any (fun r => r[2]? == some 3 && r[3]? == some (i : Int))
+  (g.ext sTag).any (fun r => r[2]? == some 3 && holder g r == (i : Int))
+
+private theorem holder_moveTo (g : Game) (r : List Int) (o : GO) (z : Zone)
+    (cursor : (r.getD 7 0).toNat ≤ g.evs.length) :
+    holder (moveTo g o z) r = followMove (holder g r) (.zone o.p.id g.fresh o.zone z) := by
+  simp only [holder, moveTo, List.drop_append_of_le_length cursor, List.foldl_append, List.foldl_cons,
+    List.foldl_nil]
+
+/-- 123.5 and 400.7m: the record follows the object's new ID in a public zone. -/
+theorem holder_moves_public (g : Game) (r : List Int) (o : GO) (z : Zone)
+    (cursor : (r.getD 7 0).toNat ≤ g.evs.length) (wasOn : holder g r = (o.p.id : Int))
+    (publicZone : keepsStickers z = true) :
+    holder (moveTo g o z) r = (g.fresh : Int) := by
+  rw [holder_moveTo g r o z cursor]
+  simp [followMove, wasOn, publicZone]
+
+/-- 123.5: moving into a hidden zone releases the sticker. -/
+theorem holder_moves_hidden (g : Game) (r : List Int) (o : GO) (z : Zone)
+    (cursor : (r.getD 7 0).toNat ≤ g.evs.length) (wasOn : holder g r = (o.p.id : Int))
+    (hiddenZone : keepsStickers z = false) :
+    holder (moveTo g o z) r = -1 := by
+  rw [holder_moveTo g r o z cursor]
+  simp [followMove, wasOn, hiddenZone]
 
 def ownerOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.owner)
 
@@ -64,7 +101,8 @@ def bOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 4 0)
 
 /-- the sticker row once placed -/
 def row (g : Game) (pl s i : Nat) : List Int :=
-  [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s]
+  [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s,
+    (g.evs.length : Int)]
 
 /-- the bookkeeping of a placement: pay the tickets, record the sticker (new timestamp), and put its
 effect into the layer stores -/
@@ -99,6 +137,20 @@ theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
   · simp [sTag, LayerStore.tag]
   · split <;> simp
 
+@[simp] theorem put_evs (pl s i : Nat) (g : Game) : (put pl s i g).evs = g.evs := by
+  unfold put
+  split
+  · unfold place
+    dsimp only
+    split
+    · rfl
+    · split <;> rfl
+  · rfl
+
+@[simp] theorem holder_put_row (pl s i : Nat) (g : Game) :
+    holder (put pl s i g) (row g pl s i) = (i : Int) := by
+  simp [holder, row]
+
 /-- 123.9: an art sticker records a marker without adding a layer effect. -/
 theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true)
     (kind : kindOf g pl s = 3) :
@@ -106,7 +158,7 @@ theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true
       (put pl s i g).kweffs = g.kweffs ∧ (put pl s i g).pteffs = g.pteffs ∧
       ∀ tag, tag ≠ sTag → (put pl s i g).ext tag = g.ext tag := by
   have mem := (put_timestamp pl s i g legal).1
-  refine ⟨List.any_eq_true.mpr ⟨row g pl s i, mem, by simp [row, kind]⟩, ?_⟩
+  refine ⟨List.any_eq_true.mpr ⟨row g pl s i, mem, by simp only [holder_put_row]; simp [row, kind]⟩, ?_⟩
   simp [put, legal, place, kind, sTag]
   intro tag other
   simp [other]
