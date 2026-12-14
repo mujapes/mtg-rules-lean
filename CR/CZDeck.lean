@@ -1470,6 +1470,29 @@ theorem planarDeparture_away_event (g : Game) (owner id : Nat)
   refine ⟨(owner, id), List.mem_flatMap.mpr ⟨owner, List.mem_range.mpr seat, ?_⟩, rfl⟩
   exact List.mem_map.mpr ⟨id, List.mem_filter.mpr ⟨up, absent⟩, rfl⟩
 
+/-- 701.31d: the removed face-up card's departure appears in the game
+returned by the transition, even when the new controller has no top card. -/
+theorem planarDeparture_records_away (g : Game) (owner id : Nat)
+    (seat : owner < g.pls.length) (up : id ∈ ups g kPlanar owner)
+    (absent : (objById g id).isNone = true) :
+    Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)] ∈ (planarDeparture g).evs := by
+  have logged := planarDeparture_away_event g owner id seat up absent
+  have departed : (departedPlanarUps g).isEmpty = false := by
+    have member : (owner, id) ∈ departedPlanarUps g := by
+      apply List.mem_flatMap.mpr
+      exact ⟨owner, List.mem_range.mpr seat, List.mem_map.mpr
+        ⟨id, List.mem_filter.mpr ⟨up, absent⟩, rfl⟩⟩
+    cases list : departedPlanarUps g <;> simp_all
+  rw [planarDeparture_turns_up g departed]
+  unfold turnPlanarUp
+  dsimp only
+  split
+  · rename_i empty
+    unfold turnUp
+    rw [empty]
+    exact List.mem_append_right _ logged
+  · exact List.mem_append_left _ (List.mem_append_right _ logged)
+
 theorem planarDeparture_book : BookOnly (fun g => { planarDeparture g with objs := g.objs }) := by
   intro g
   have frame := foldl_book trimPlanarSeat trimPlanarSeat_book (List.range g.pls.length) g
