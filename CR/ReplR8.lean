@@ -514,11 +514,22 @@ theorem protect_no_state (R ctr cpy dest tgt legal X who b pl) (s : CC) :
 theorem order_no_state (g : Game) (pl : Nat) (rk : List ((Nat × Nat) × Nat)) (ch : List (Nat × Nat)) :
     evState (setOrd g pl rk ch) = evState g := rfl
 
-/-- THEOREM (116.2b / 708.8 turning face up: no zone change, not an event of 614): only the timestamp of the
-permanent changes (613.7f) -/
+/-- The turn-face-up action changes none of the event fields read by replacement effects. -/
 theorem up_no_state (g : Game) (i : Nat) : evState (upG g i) = evState g := by
   simp only [evState, upG, stampG, List.map_map]
   congr 1
-  apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+  apply List.map_congr_left
+  intro o _
+  simp only [Function.comp]
+  split
+  · unfold revealUp
+    dsimp only
+    split
+    · split
+      · unfold frontValues nrmP
+        split <;> rfl
+      · rfl
+    · rfl
+  · rfl
 
 end CR.ReplR8

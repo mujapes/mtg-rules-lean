@@ -176,11 +176,12 @@ theorem seats_objs {n : Nat} {g g' : Game} (e : g'.objs = g.objs) (h : Seats n g
 theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : Seats n (upG g i) := by
   intro o ho
   simp only [upG, stampG, List.mem_map] at ho
-  obtain ⟨x, hx, e⟩ := ho
-  have := h x hx
-  by_cases hi : x.p.id = i
-  · simp [hi] at e; rw [← e]; exact this
-  · simp [hi] at e; rw [← e]; exact this
+  obtain ⟨x, hx, rfl⟩ := ho
+  split
+  · have kept := revealUp_kept g x
+    rw [kept.2.2.2.1, kept.2.2.2.2]
+    exact h x hx
+  · exact h x hx
 
 theorem trigC_objs (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 theorem withEvs_objs (cc : CC) (es) : (withEvs cc es).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl

@@ -448,22 +448,64 @@ def concedeG (g : Game) (pl : Nat) : Game :=
   { g with pls := g.pls.mapIdx (fun k p => if k = pl then { p with lost := true } else p),
            evs := g.evs ++ (if (g.pls[pl]?.map (·.lost)).getD true then [] else [.lost pl]) }   -- R27 (GAPS 318): 104.3a/603.10f the loss is an event
 
-/-- 613.7f (R26, GAPS 328): a permanent turned face up (or face down) gets a new timestamp; the
-loop's timestamps are g.fresh at the time (as attaching, 613.7e, GameAttach) -/
+/-- Restore front-face printed values while preserving counters and attachment state. -/
+def frontValues (o : GO) (p : SB.Perm) : SB.Perm :=
+  { nrmP o p with
+    loyalty := p.loyalty
+    defense := p.defense
+    attachOK := p.attachOK
+    worldTs := p.worldTs }
+
+/-- 712.12a: a face-down double-faced card reveals its front face. A copy
+effect can still determine the visible characteristics. -/
+def revealUp (g : Game) (o : GO) : GO :=
+  let front :=
+    if o.lay == Lay.tdfc || o.lay == Lay.mdfc then
+      match o.cvo with
+      | none => { o with p := frontValues o o.p }
+      | some copied => { o with cvo := some (frontValues o copied) }
+    else o
+  { front with p := { front.p with ts := g.fresh } }
+
+theorem revealUp_kept (g : Game) : Kept (revealUp g) := by
+  intro o
+  unfold revealUp
+  dsimp only
+  split
+  · split
+    · unfold frontValues nrmP
+      split <;> simp [wear]
+    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 613.7f: the permanent turned face up takes the next timestamp. -/
 def stampG (g : Game) (i : Nat) : List GO :=
-  g.objs.map (fun o => if o.p.id == i then { o with p := { o.p with ts := g.fresh } } else o)
+  g.objs.map (fun o => if o.p.id == i then revealUp g o else o)
 
 theorem stampG_idz (g : Game) (i : Nat) :
     (stampG g i).map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
-  simp only [stampG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+  simp only [stampG, List.map_map]
+  apply List.map_congr_left
+  intro o _
+  simp only [Function.comp]
+  split
+  · exact Prod.ext (revealUp_kept g o).1 (revealUp_kept g o).2.1
+  · rfl
 
 theorem stampG_zt (g : Game) (i : Nat) : (stampG g i).map zt = g.objs.map zt := by
-  simp only [stampG, List.map_map]; apply List.map_congr_left; intro o _; simp only [Function.comp]; split <;> rfl
+  simp only [stampG, List.map_map]
+  apply List.map_congr_left
+  intro o _
+  simp only [Function.comp]
+  split
+  · exact Prod.ext (revealUp_kept g o).2.1 (revealUp_kept g o).2.2.1
+  · rfl
 
-/-- 708.8 (R21): turning permanent i face up: it leaves the face-down list (same object, no zone
-change, no event: 708.8; the Game's face-down record is `down`) -/
+/-- 708.8: turn a permanent face up in place, using the front face of a
+double-faced card and giving the permanent a new timestamp. -/
 def upG (g : Game) (i : Nat) : Game :=
-  { g with down := g.down.filter (·.1 != i), objs := stampG g i, fresh := g.fresh + 1 }
+  { g with down := g.down.filter (·.1 != i), tback := g.tback.filter (·.1 != i),
+           objs := stampG g i, fresh := g.fresh + 1 }
 
 /-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/

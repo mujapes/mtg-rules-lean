@@ -23,11 +23,25 @@ theorem upG_objs (g : Game) (i : Nat) :
     (upG g i).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧ (upG g i).evs = g.evs :=
   ⟨stampG_idz g i, rfl⟩
 
-/-- 613.7f (R26, GAPS 328): the permanent turned face up gets a new timestamp (the loop's current
-fresh counter, as attaching does, 613.7e); every other object keeps its own -/
-theorem upG_ts (g : Game) (i : Nat) (o : GO) (ho : o ∈ g.objs) :
-    (if o.p.id = i then { o with p := { o.p with ts := g.fresh } } else o) ∈ (upG g i).objs := by
-  simp only [upG, stampG, List.mem_map]; exact ⟨o, ho, by by_cases h : o.p.id = i <;> simp [h]⟩
+/-- 613.7f: turning face up gives the same permanent the current timestamp. -/
+theorem upG_ts (g : Game) (o : GO) (ho : o ∈ g.objs) :
+    revealUp g o ∈ (upG g o.p.id).objs ∧ (revealUp g o).p.ts = g.fresh := by
+  refine ⟨?_, rfl⟩
+  simp only [upG, stampG, List.mem_map]
+  exact ⟨o, ho, by simp⟩
+
+/-- 712.12a: the permanent that turns face up has no back-face marker. -/
+theorem upG_front (g : Game) (i : Nat) : (upG g i).tback.any (·.1 == i) = false := by
+  simp only [upG, List.any_eq_false, List.mem_filter]
+  intro row mem
+  simpa using mem.2
+
+/-- An uncopied double-faced card reveals the front-face name supplied by its card data. -/
+theorem revealUp_front_name (g : Game) (o : GO) (front : SB.Perm)
+    (dfc : o.lay = Lay.tdfc ∨ o.lay = Lay.mdfc)
+    (uncopied : o.cvo = none) (printed : o.nrm = some front) :
+    (revealUp g o).p.name = front.name := by
+  rcases dfc with h | h <;> simp [revealUp, h, uncopied, frontValues, nrmP, printed, wear]
 
 /-- Any later face-up action starts at a strictly greater timestamp. -/
 theorem upG_fresh (g : Game) (i : Nat) : g.fresh < (upG g i).fresh :=
@@ -37,7 +51,8 @@ theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (
   simp only [upG, stampG, List.mem_map] at ho
   obtain ⟨x, hx, e⟩ := ho
   by_cases hi : x.p.id = i
-  · simp [hi] at e; rw [← e] at h; exact absurd rfl h
+  · simp only [hi, beq_self_eq_true, if_true] at e
+    exact (h (e ▸ (revealUp_kept g x).1.trans hi)).elim
   · simp [hi] at e; exact e ▸ hx
 
 /-- 708.8: after the action i is no longer face down -/
