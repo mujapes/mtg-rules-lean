@@ -81,6 +81,65 @@ theorem activePlayerRef_eligible (g : Game) (ctrl k : Nat) (ha : g.apl < g.pls.l
 theorem withActivePlayer_run (g : Game) (ctrl k : Nat) (effect : Nat → EffI) :
     (withActivePlayer ctrl k effect).run g = (effect (activePlayerRef g ctrl k)).run g := rfl
 
+/-! ## 805.10c and 805.10e combat player references -/
+
+/-- Available attacking players for one reference. For a specific blocker, use
+the controllers of the creatures it blocks. Without a blocker, any live seat
+on the attacking side is available. -/
+def attackingPlayersFor (combat : GameValidStack.CC) (g : Game) (blocker : Option Nat) : List Nat :=
+  let active := combat.c.ps.active
+  match blocker with
+  | none => GameValidAll.drawStepSeats active g
+  | some b =>
+    (combat.blk.filterMap fun pair =>
+      if pair.1 == b && combat.atk.contains pair.2 then
+        ((permOf g pair.2).map (·.ctrl)).filter (seatAllowed g active)
+      else none).eraseDups
+
+/-- A separate defending-player reference for each supplied attacker. The
+combat record supplies a retired attacker's last defender. -/
+def defendingPlayersFor (combat : GameValidStack.CC) (g : Game) (attackers : List Nat) : List Nat :=
+  let current := { combat with c := GameValidStack.setGame g combat.c }
+  (attackers.filterMap fun a =>
+    if combat.atk.contains a || (combat.retiredDef.lookup a).isSome then GameValidStack.defendingRef current a
+    else none).eraseDups
+
+def choosePlayerRef (g : Game) (ctrl k : Nat) (candidates : List Nat) : Option Nat :=
+  let pick := g.picks (ctrl, k)
+  if candidates.contains pick then some pick else candidates.head?
+
+theorem choosePlayerRef_kept (g : Game) (ctrl k : Nat) (candidates : List Nat)
+    (h : g.picks (ctrl, k) ∈ candidates) :
+    choosePlayerRef g ctrl k candidates = some (g.picks (ctrl, k)) := by
+  simp [choosePlayerRef, h]
+
+theorem choosePlayerRef_member (g : Game) (ctrl k pl : Nat) (candidates : List Nat)
+    (h : choosePlayerRef g ctrl k candidates = some pl) : pl ∈ candidates := by
+  unfold choosePlayerRef at h
+  dsimp only at h
+  split at h
+  · rename_i hp
+    cases h
+    exact List.contains_iff_mem.mp hp
+  · cases candidates with
+    | nil => contradiction
+    | cons first rest =>
+      cases h
+      exact List.mem_cons_self ..
+
+/-- Resolve one combat player reference against the current game. If the
+reference has no eligible player, it supplies no action. -/
+def withCombatPlayer (ctrl k : Nat) (candidates : Game → List Nat) (effect : Nat → EffI) : EffI :=
+  .look (fun g => ((choosePlayerRef g ctrl k (candidates g)).map Nat.succ).getD 0)
+    (fun encoded => match encoded with
+      | 0 => .prims 0 []
+      | pl + 1 => effect pl)
+
+theorem withCombatPlayer_run (g : Game) (ctrl k pl : Nat) (candidates : Game → List Nat)
+    (effect : Nat → EffI) (h : choosePlayerRef g ctrl k (candidates g) = some pl) :
+    (withCombatPlayer ctrl k candidates effect).run g = (effect pl).run g := by
+  simp [withCombatPlayer, EffI.run, h]
+
 /-! ## 701.63 endure -/
 
 /-- 701.63a: option 0 = N +1/+1 counters on t (possible only while t is on the battlefield),
