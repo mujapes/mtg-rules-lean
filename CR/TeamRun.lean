@@ -74,8 +74,13 @@ theorem putOnto_tk (g : Game) (t h : Nat) : Game.tk (putOnto g t h) = Game.tk g 
 
 theorem toxG_tk (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).tk = g.tk := by unfold toxG; split <;> rfl
 
+theorem gainFromDamage_tk (src : Nat) (g : Game) (pl n : Nat) : (gainFromDamage src g pl n).tk = g.tk := by
+  simp only [gainFromDamage]; split
+  · unfold ReplGame.wbG; split <;> rfl
+  · exact prim_tk _ _ _
+
 theorem primD_tk (sp src) (g : Game) (q : Prim) : (primD sp src g q).tk = g.tk := by
-  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk]) <;> rfl
+  cases q <;> simp only [primD] <;> (repeat' split) <;> (try simp only [prim_tk, toxG_tk, gainFromDamage_tk]) <;> rfl
 
 /-- R106 (GAPS 373): no effect changes the variant structure -/
 theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g

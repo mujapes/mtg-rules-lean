@@ -300,6 +300,12 @@ theorem hitR_ctrl (w d : Bool) (k : Nat) (p : SB.Perm) : (hitR w d k p).ctrl = p
 theorem toxG_seats {n : Nat} (sp : SB.Perm) (pl : Nat) (c : Bool) (g : Game) (h : Seats n g) : Seats n (toxG sp pl c g) := by
   unfold toxG; split <;> exact fun x hx => h x hx
 
+theorem gainFromDamage_seats {n : Nat} (src : Nat) (g : Game) (pl k : Nat)
+    (h : Seats n g) : Seats n (gainFromDamage src g pl k) := by
+  intro o ho
+  rw [gainFromDamage_objs] at ho
+  exact h o ho
+
 theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (h : Seats n g) :
     Seats n (primD sp src g q) := by
   cases q with
@@ -309,7 +315,7 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
     · have h1 : Seats n (onObj g t fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) k o.p }) :=
         onObj_seats g t _ (keepF _ (fun o => ⟨rfl, hitR_ctrl _ _ _ _⟩)) h
       split
-      · exact prim_seats _ _ _ (fun x hx => h1 x hx)
+      · exact gainFromDamage_seats _ _ _ _ (fun x hx => h1 x hx)
       · exact fun x hx => h1 x hx
   | dmgPl pl k c =>
     simp only [primD]; split
@@ -322,7 +328,7 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
         · exact prim_seats _ _ _ h
       have h2 := toxG_seats sp pl c _ h1
       split
-      · exact prim_seats _ _ _ h2
+      · exact gainFromDamage_seats _ _ _ _ h2
       · exact h2
   | _ => exact prim_seats _ _ _ h
 

@@ -262,10 +262,10 @@ runs primD with its source's characteristics, so DmgLoop.hitR_deathtouch (the cr
 theorem effect_run (src : Nat) (ps : List Prim) (g : Game) :
     (EffI.primsK src ps).run g = ps.foldl (primD (srcOf g src) src) g := rfl
 
-/-- THEOREM (702.15b on card effects): lifelink damage dealt by an effect: its controller gains that much -/
+/-- THEOREM (702.15b on card effects): lifelink damage dealt by an effect proposes that much life for its controller -/
 theorem effect_lifelink (src t n : Nat) (g : Game) (hl : (srcOf g src).has Flag.lifelink = true)
     (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false) :
-    ∃ g1 : Game, (EffI.primsK src [.dmg t n]).run g = prim src g1 (.life (srcOf g src).ctrl n) :=
+    ∃ g1 : Game, (EffI.primsK src [.dmg t n]).run g = gainFromDamage src g1 (srcOf g src).ctrl n :=
   rd_lifelink_obj _ _ _ _ _ hl hn hp hs
 
 /-- THEOREM (702.90b on card effects): infect damage dealt by an effect to a player gives poison counters -/

@@ -27,6 +27,16 @@ theorem prim_prefix' (src : Nat) (g : Game) (q : Prim) (l : List Event) (h : g.e
 theorem toxG_evs (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).evs = g.evs := by
   unfold toxG; split <;> rfl
 
+theorem gainFromDamage_prefix (src : Nat) (g : Game) (pl n : Nat) :
+    g.evs <+: (gainFromDamage src g pl n).evs := by
+  by_cases h : ReplGame.costProhibited g (.prim src (.life pl n)) = true
+  · rw [gainFromDamage_prohibited src g pl n h]
+    exact List.prefix_refl _
+  · simpa only [gainFromDamage, h, Bool.false_eq_true, ite_false] using prim_prefix src g (.life pl n)
+
+theorem gainFromDamage_prefix' (src : Nat) (g : Game) (pl n : Nat) (l : List Event)
+    (h : g.evs = l) : l <+: (gainFromDamage src g pl n).evs := h ▸ gainFromDamage_prefix src g pl n
+
 theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+: (primD sp src g q).evs := by
   cases q with
   | dmg t n =>
@@ -37,7 +47,7 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
         · exact List.prefix_refl _
         · exact List.prefix_append _ _
       split
-      · exact h1.trans (prim_prefix' _ _ _ _ rfl)
+      · exact h1.trans (gainFromDamage_prefix' _ _ _ _ _ rfl)
       · exact h1
   | dmgPl pl n cmb =>
     simp only [primD]; split
@@ -55,7 +65,7 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb))).evs)
       split
-      · exact h2.trans (prim_prefix' _ _ _ _ rfl)
+      · exact h2.trans (gainFromDamage_prefix' _ _ _ _ _ rfl)
       · exact h2
   | plus t n => exact prim_prefix src g _
   | minus t n => exact prim_prefix src g _

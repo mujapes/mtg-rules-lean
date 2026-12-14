@@ -40,7 +40,7 @@ theorem primRD_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (primRD sp pick 
   · exact HK.refl g
   · split
     · exact wbG_hk _ g
-    · exact (wbG_hk _ g).trans (primD_xe _ _ _ _).hk
+    · exact (wbG_hk _ g).trans (primD_hk _ _ _ _)
 
 theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR sp pick rs src g q) := by
   have hw : ∀ s q off tr, HK g (ReplDmg.wbB s q off tr g) := by
@@ -54,7 +54,7 @@ theorem primGR_hk (sp pick rs src) (g : Game) (q : Prim) : HK g (ReplDmg.primGR 
     · exact HK.refl g
     · split
       · exact hw _ _ _ _
-      · exact (hw _ _ _ _).trans (primD_xe _ _ _ _).hk
+      · exact (hw _ _ _ _).trans (primD_hk _ _ _ _)
 
 theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
     ∀ (l : List α) (g : Game), HK g (l.foldl f g)

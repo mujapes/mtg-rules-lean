@@ -78,38 +78,46 @@ def HKD : EffI → Prop
   | .lookToken r k => ∀ i, HKD (k i)
   | _ => True
 
-theorem primD_xe (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : XE g (primD sp src g q) := by
+theorem gainFromDamage_hk (src : Nat) (g : Game) (pl n : Nat) : HK g (gainFromDamage src g pl n) := by
+  simp only [gainFromDamage]; split
+  · unfold ReplGame.wbG; split
+    · exact HK.refl _
+    · refine ⟨rfl, rfl, ?_⟩
+      simp [ReplGame.rTag, KwSneak.sneakTgtTag, List.prefix_refl]
+  · exact (prim_xe _ _ _).hk
+
+theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD sp src g q) := by
   have hp := fun g q => prim_xe src g q
   cases q with
   | dmg t n =>
     simp only [primD]; split
-    · exact XE.refl _
+    · exact HK.refl _
     · split
-      · refine XE.trans ?_ (hp _ _); exact ⟨rfl, rfl, rfl⟩
-      · exact ⟨rfl, rfl, rfl⟩
+      · exact (XE.hk ⟨rfl, rfl, rfl⟩).trans (gainFromDamage_hk _ _ _ _)
+      · exact XE.hk ⟨rfl, rfl, rfl⟩
   | dmgPl pl n cmb =>
     simp only [primD]; split
-    · exact XE.refl _
-    · have h1 : XE g (if sp.has Flag.infect then
+    · exact HK.refl _
+    · have h1 : HK g (if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
           else prim src g (.dmgPl pl n cmb)) := by
         split
-        · exact ⟨rfl, rfl, rfl⟩
-        · exact hp _ _
-      have h2 := h1.trans ((show ∀ g', XE g' (toxG sp pl cmb g') from fun g' => by unfold toxG; split <;> exact ⟨rfl, rfl, rfl⟩) _)
+        · exact XE.hk ⟨rfl, rfl, rfl⟩
+        · exact (hp _ _).hk
+      have h2 := h1.trans ((show ∀ g', HK g' (toxG sp pl cmb g') from fun g' => by unfold toxG; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩) _)
       split
-      · exact h2.trans (hp _ _)
+      · exact h2.trans (gainFromDamage_hk _ _ _ _)
       · exact h2
-  | _ => simp only [primD]; exact hp _ _
+  | _ => simp only [primD]; exact (hp _ _).hk
 
-theorem primsK_xe (sp : SB.Perm) (src : Nat) : ∀ (ps : List Prim) (g : Game), XE g (ps.foldl (primD sp src) g)
-  | [], g => XE.refl g
-  | q :: ps, g => (primD_xe sp src g q).trans (primsK_xe sp src ps _)
+theorem primsK_hk (sp : SB.Perm) (src : Nat) : ∀ (ps : List Prim) (g : Game), HK g (ps.foldl (primD sp src) g)
+  | [], g => HK.refl g
+  | q :: ps, g => (primD_hk sp src g q).trans (primsK_hk sp src ps _)
 
 /-- THEOREM: an effect keeps the entry hooks and only extends ext 23 when its card-data parts do -/
 theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .prims src ps, g, _ => (runPrims_xe src ps g).hk
-  | .primsK src ps, g, _ => (primsK_xe (srcOf g src) src ps g).hk
+  | .primsK src ps, g, _ => primsK_hk (srcOf g src) src ps g
   | .leave t z, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact (moveBf_xe _ _ _).hk
   | .token p, g, _ => XE.hk ⟨rfl, rfl, rfl⟩
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split <;> exact XE.hk ⟨rfl, rfl, rfl⟩

@@ -84,13 +84,18 @@ a life change of +n for the controller -/
 theorem lifelink_obj_events (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
     (hl : sp.has SB.Flag.lifelink = true) (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false)
     (hv : liveP g sp.ctrl = true) :
+    let after := { onObj g t (fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p }) with
+      evs := g.evs ++ [.dmgObj src t n] }
+    ReplGame.costProhibited after (.prim src (.life sp.ctrl n)) = false →
     (primD sp src g (.dmg t n)).evs = g.evs ++ [.dmgObj src t n, .lifeChg sp.ctrl n] := by
+  dsimp only
+  intro blocked
   have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
-  simp only [primD]; rw [if_neg hc]; simp only [SB.Perm.has] at hl
-  simp [hl, hs, prim, hn]
-  simp only [liveP, onObj] at hv ⊢
-  rw [hv]
-  simp
+  simp only [primD, if_neg hc, hs, Bool.not_false, Bool.true_and, hl, ite_true]
+  simp only [gainFromDamage, Bool.false_eq_true, ite_false]
+  rw [blocked]
+  simp only [liveP] at hv
+  simp [prim, hn, liveP, onObj, hv]
 
 
 /-! ## Targeting keywords through the loop's target rule (GameValidStack.legalG: card part AND tgtGen) -/

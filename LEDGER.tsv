@@ -413,7 +413,7 @@ rule	class	status	theorem	needs	note
 119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
 119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
-119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)
+119.7	behaviour	partial	Gm.gainFromDamage_prohibited	Life exchange and redistribution	A prohibited lifelink gain leaves the damage events intact and writes back the replacement state.
 119.8	behaviour	partial	Gm.payAll_life_prohibited	Life exchange and redistribution	The additional-cost path rejects a positive life payment when an active replacement prohibition prevents the loss.
 119.9	behaviour	proved	LifeGame.life_event		
 119.10	behaviour	open		B8	W1 open: "would gain life" replacements: effect life gain (EffI.prims) has no RCtx replacement step; only combat damage goes through primRD (W6) | W1c (B2): life-gain replacement: EffDmg routes damage through replacement; .life prims (lifelink, effects) still have no replacement step
@@ -1752,7 +1752,7 @@ rule	class	status	theorem	needs	note
 702.14e	behaviour	proved	SplitR101c3.landwalk_redundant	BK/702.14-Landwalk	a
 702.15	heading	restated	SBAP1.Flag.lifelink		cited only on a definition, no behaviour theorem
 702.15a	none	open		BK/702.15-Lifelink	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.15b	behaviour	proved	KwR98g.lifelink_obj_events	BK/702.15-Lifelink	R98 loop-level theorem
+702.15b	behaviour	proved	KwR98g.lifelink_obj_events	BK/702.15-Lifelink	An allowed lifelink gain follows the damage event. A prohibition is covered by Gm.gainFromDamage_prohibited.
 702.15c	behaviour	proved	CovW1c_K19.lifelink_lki	srcOf has no LKI (off-bf source = blank perm): needs LKI for lifelink	srcOf has no LKI (off-bf source = blank perm): needs LKI for lifelink | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: gone source: last known information decides lifelink and whose life
 702.15d	behaviour	proved	CovW1c_K19.lifelink_any_zone	BK/702.15-Lifelink	cited only in module header KwKinds | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: lifelink from any zone: controller gains the life (EffDmg)
 702.15e	behaviour	open		BK/702.15-Lifelink	cited only in module header WalkLifelink | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c (B2): separate life gain per lifelink source: dmgKE makes one .life per damage event; the simultaneous multi-source case is not one event on the machine | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
@@ -3033,7 +3033,7 @@ rule	class	status	theorem	needs	note
 810.9d	behaviour	open		B2	
 810.9e	behaviour	open		B2	
 810.9f	behaviour	open		B2	
-810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Direct lifelink gains	A stored prohibition on gaining life covers matching life-change events for any teammate.
+810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	A stored life-gain prohibition covers matching gains for any teammate, including lifelink.
 810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Damage-result life loss	Stored prohibitions cover matching life-loss events for teammates, including ward, Phyrexian, and additional life payments. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	open		B2	

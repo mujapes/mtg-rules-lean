@@ -47,18 +47,37 @@ def toxOf (sp : SB.Perm) : Nat := ((sp.kwp.filter (·.1 == toxBit)).map (·.2)).
 def toxG (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : Game :=
   if cmb && 0 < toxOf sp then { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } else g
 
+/-- Apply lifelink only when its controller can gain life. -/
+def gainFromDamage (src : Nat) (g : Game) (pl n : Nat) : Game :=
+  let e := ReplOne.REv.prim src (.life pl n)
+  if ReplGame.costProhibited g e then ReplGame.wbG (ReplGame.traceG g e) g
+  else prim src g (.life pl n)
+
+theorem gainFromDamage_objs (src : Nat) (g : Game) (pl n : Nat) :
+    (gainFromDamage src g pl n).objs = g.objs := by
+  simp only [gainFromDamage]
+  split
+  · unfold ReplGame.wbG; split <;> rfl
+  · simp only [prim]; split <;> rfl
+
+theorem gainFromDamage_prohibited (src : Nat) (g : Game) (pl n : Nat)
+    (h : ReplGame.costProhibited g (.prim src (.life pl n)) = true) :
+    (gainFromDamage src g pl n).evs = g.evs := by
+  simp only [gainFromDamage, h, ite_true, ReplGame.wbG]
+  split <;> rfl
+
 /-- one damage event that is dealt (after replacement) with its 120.3 results; other primitives as `prim` -/
 def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
       let g1 : Game := { onObj g t (fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p }) with
         evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
-      if !shieldedAt g t && sp.has Flag.lifelink then prim src g1 (.life sp.ctrl n) else g1
+      if !shieldedAt g t && sp.has Flag.lifelink then gainFromDamage src g1 sp.ctrl n else g1
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else   -- R84 (GAPS 358, 800.4a)
       let g1 : Game := if sp.has Flag.infect then
           { g with pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n })), evs := g.evs ++ [.dmgPl src pl n cmb] }
         else prim src g (.dmgPl pl n cmb)
       let g2 := toxG sp pl cmb g1
-      if sp.has Flag.lifelink then prim src g2 (.life sp.ctrl n) else g2
+      if sp.has Flag.lifelink then gainFromDamage src g2 sp.ctrl n else g2
   | q => prim src g q
 
 
@@ -171,6 +190,13 @@ theorem toxG_dkeeps (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : DKeeps g
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact DKeeps.refl g
 
+theorem gainFromDamage_dkeeps (src : Nat) (g : Game) (pl n : Nat) :
+    DKeeps g (gainFromDamage src g pl n) := by
+  simp only [gainFromDamage]
+  split
+  · unfold ReplGame.wbG; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · exact prim_dkeeps _ _ _
+
 theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g (primD sp src g q) := by
   have hO : ∀ (f : SB.Perm → SB.Perm) (_ : ∀ p, (f p).id = p.id) (t : Nat) (e : List Event),
       DKeeps g { onObj g t (fun o => { o with p := f o.p }) with evs := e } :=
@@ -180,7 +206,7 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
     simp only [primD]; split
     · exact DKeeps.refl g
     · split
-      · exact (hO _ (hitR_id _ _ _) t _).trans (prim_dkeeps _ _ _)
+      · exact (hO _ (hitR_id _ _ _) t _).trans (gainFromDamage_dkeeps _ _ _ _)
       · exact hO _ (hitR_id _ _ _) t _
   | dmgPl pl n cmb =>
     simp only [primD]; split
@@ -193,7 +219,7 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
         · exact prim_dkeeps _ _ _
       have h2 := h1.trans (toxG_dkeeps sp pl cmb _)
       split
-      · exact h2.trans (prim_dkeeps _ _ _)
+      · exact h2.trans (gainFromDamage_dkeeps _ _ _ _)
       · exact h2
   | plus t n => exact prim_dkeeps src g (.plus t n)
   | minus t n => exact prim_dkeeps src g (.minus t n)
@@ -249,16 +275,16 @@ theorem rd_shield_inert (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat) (hs : 
   · exact ⟨rfl, rfl⟩
   · simp [hs, onObj]
 
-/-- 120.3f + 702.15b: lifelink damage to a player: its controller gains exactly n (a lifeChg +n event follows the damage) -/
+/-- 120.3f + 702.15b: lifelink damage to a player proposes a gain of n for its controller -/
 theorem rd_lifelink_player (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
     (hl : sp.has Flag.lifelink = true) (hn : n ≠ 0) (hv : liveP g pl = true) :
-    ∃ g1 : Game, primD sp src g (.dmgPl pl n cmb) = prim src g1 (.life sp.ctrl n) := by
+    ∃ g1 : Game, primD sp src g (.dmgPl pl n cmb) = gainFromDamage src g1 sp.ctrl n := by
   simp only [primD, hn, hv, hl, false_or, Bool.not_true, Bool.false_eq_true, ite_false, ite_true]; exact ⟨_, rfl⟩
 
 /-- 120.3f on a dealt (unshielded, present) permanent -/
 theorem rd_lifelink_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
     (hl : sp.has Flag.lifelink = true) (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false) :
-    ∃ g1 : Game, primD sp src g (.dmg t n) = prim src g1 (.life sp.ctrl n) := by
+    ∃ g1 : Game, primD sp src g (.dmg t n) = gainFromDamage src g1 sp.ctrl n := by
   refine ⟨{ onObj g t (fun o => { o with p := hitR (witherish sp) (sp.has SB.Flag.deathtouch) n o.p }) with evs := g.evs ++ [.dmgObj src t n] }, ?_⟩
   have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
   simp only [primD]; rw [if_neg hc]; simp only [SB.Perm.has] at hl; simp [hs, hl]

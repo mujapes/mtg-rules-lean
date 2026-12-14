@@ -48,7 +48,7 @@ for every permanent with that id on the battlefield; lifelink (702.15b) adds the
 theorem target_hit (src t n : Nat) (g : Game) (hn : n ≠ 0) (hd : dmgAt g t = true) :
     ∃ g1 : Game, g1.objs = g.objs.map (fun o => if o.p.id == t && o.zone == .battlefield then
         { o with p := hitR (witherish (srcK g src)) ((srcK g src).has SB.Flag.deathtouch) n o.p } else o) ∧
-      ((dmgKE src t n).run g = g1 ∨ (dmgKE src t n).run g = prim src g1 (.life (srcK g src).ctrl n)) := by
+      ((dmgKE src t n).run g = g1 ∨ (dmgKE src t n).run g = gainFromDamage src g1 (srcK g src).ctrl n) := by
   rw [dmgKE_eq]; simp only [primD]
   have hn' : ¬ (n = 0 ∨ !dmgAt g t) := by simp [hn, hd]
   rw [if_neg hn']
@@ -118,7 +118,7 @@ theorem hit_record (src t n : Nat) (g : Game) (sp : SB.Perm) (hk : srcK g src = 
   have hy : { x with p := hitR (witherish (srcK g src)) ((srcK g src).has SB.Flag.deathtouch) n x.p } ∈ g1.objs := by
     rw [ho]; exact List.mem_map.mpr ⟨x, hx, by simp [hxt, hxz]⟩
   have hobj : ((dmgKE src t n).run g).objs = g1.objs := by
-    rcases hr with e | e <;> rw [e]; exact prim_life_objs _ _ _ _
+    rcases hr with e | e <;> rw [e]; exact gainFromDamage_objs _ _ _ _
   rw [hobj]; refine ⟨_, hy, ?_, ?_⟩
   · show (hitR _ _ n x.p).id = t; rw [(EffDmg.hitR_id _ _ _ _).1, hxt]
   · rw [hk]
@@ -160,10 +160,10 @@ theorem wither_lki (g : Game) (src : Nat) (hg : g.objs.find? (·.p.id == src) = 
   have : witherish p = true := by unfold witherish; rw [hw]; rfl
   exact ⟨y, hy, h1, by rw [h2, this]; exact hitR_wither _ _ _ hs hm⟩
 
-/-- lifelink: the life gain of the source's controller follows the damage -/
+/-- lifelink: the source controller’s life-gain proposal follows the damage -/
 theorem lifelink_of (src t n : Nat) (g : Game) (sp : SB.Perm) (hk : srcK g src = sp) (hn : n ≠ 0) (hd : dmgAt g t = true)
     (hsh : shieldedAt g t = false) (hll : sp.has SB.Flag.lifelink = true) :
-    ∃ g1 : Game, (dmgKE src t n).run g = prim src g1 (.life sp.ctrl n) := by
+    ∃ g1 : Game, (dmgKE src t n).run g = gainFromDamage src g1 sp.ctrl n := by
   rw [dmgKE_eq]; unfold primD
   have hn' : ¬ (n = 0 ∨ !dmgAt g t) := by simp [hn, hd]
   simp only [hn', if_false, hk, hsh, hll, Bool.not_false, Bool.true_and, if_true]
@@ -172,14 +172,14 @@ theorem lifelink_of (src t n : Nat) (g : Game) (sp : SB.Perm) (hk : srcK g src =
 /-- SCHEMA (702.15d): lifelink works from any zone: its controller gains that much life -/
 theorem lifelink_any_zone (g : Game) (src : Nat) (o : GO) (h : g.objs.find? (·.p.id == src) = some o)
     (hll : o.p.has SB.Flag.lifelink = true) (t n : Nat) (hn : n ≠ 0) (hd : dmgAt g t = true) (hsh : shieldedAt g t = false) :
-    ∃ g1 : Game, (dmgKE src t n).run g = prim src g1 (.life o.p.ctrl n) :=
+    ∃ g1 : Game, (dmgKE src t n).run g = gainFromDamage src g1 o.p.ctrl n :=
   lifelink_of src t n g o.p (srcK_found g src o h) hn hd hsh hll
 
 /-- SCHEMA (702.15c): a gone source: its last known information decides lifelink (and whose life) -/
 theorem lifelink_lki (g : Game) (src : Nat) (hg : g.objs.find? (·.p.id == src) = none) (p : SB.Perm)
     (hl : g.lki.reverse.find? (·.id == src) = some p) (hll : p.has SB.Flag.lifelink = true) (t n : Nat) (hn : n ≠ 0)
     (hd : dmgAt g t = true) (hsh : shieldedAt g t = false) :
-    ∃ g1 : Game, (dmgKE src t n).run g = prim src g1 (.life p.ctrl n) :=
+    ∃ g1 : Game, (dmgKE src t n).run g = gainFromDamage src g1 p.ctrl n :=
   lifelink_of src t n g p (by rw [srcK_gone g src hg, hl]; rfl) hn hd hsh hll
 
 /-- infect to a player: poison counters instead of life loss (no lifelink) -/
