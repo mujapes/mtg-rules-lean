@@ -416,6 +416,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
             · exact castDilemma_keeps_holders _ _ e dilemma i
       · exact announced_events_keep_holders tgt legal _ e announcements i)]
     exact hk)⟩
+  apply triggerEvents_of_recent
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]

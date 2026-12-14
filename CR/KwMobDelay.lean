@@ -37,8 +37,8 @@ contains no matching event unless a new end step actually began. -/
 theorem endStep_not_replayed (pre post : Game) (added : List Event)
     (appended : post.evs = pre.evs ++ added)
     (midStep : ∀ e ∈ added, endPat e = false) (event : Event)
-    (mem : event ∈ post.evs.drop pre.evs.length ++
-      combatHitGroups pre (post.evs.drop pre.evs.length)) : endPat event = false := by
+    (mem : event ∈ triggerEvents pre post) : endPat event = false := by
+  unfold triggerEvents at mem
   rw [appended, List.drop_left] at mem
   rcases List.mem_append.mp mem with real | summary
   · exact midStep event real

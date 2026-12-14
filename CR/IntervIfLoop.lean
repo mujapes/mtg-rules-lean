@@ -34,7 +34,7 @@ the game after the move: one whose condition is false does not trigger -/
 theorem loop_if_holds (abil fx once pre) (cc : CC) :
     ∃ rest : List (Waiting (Nat × Nat)), ∀ w ∈ (trigC abil fx once pre cc).c.ps.s.pend, w ∈ cc.c.ps.s.pend ∨ w ∈ rest ∨
       (w ∈ trigNew abil fx once pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length))
-        ((GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)).evs.drop pre.evs.length) ∧
+        (triggerEvents pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length))) ∧
        cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) = true) := by
   obtain ⟨rest, h⟩ := TrigLoop.trigC_pend abil fx once pre cc
   refine ⟨rest, fun w hw => ?_⟩

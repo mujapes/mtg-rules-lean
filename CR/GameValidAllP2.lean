@@ -240,6 +240,16 @@ theorem combatHitGroup_mem (before : Game) (events : List Event) (recipient cont
   · rintro ⟨event, mem, hit⟩
     exact ⟨(recipient, controller), ⟨event, mem, hit⟩, rfl⟩
 
+/-- The ordinary trigger batch contains the move's events followed by
+the grouped combat damage events. Delayed triggers use their own cursor. -/
+def triggerEvents (pre post : Game) : List Event :=
+  let recent := post.evs.drop pre.evs.length
+  recent ++ combatHitGroups pre recent
+
+theorem triggerEvents_of_recent (pre post : Game) (event : Event)
+    (recent : event ∈ post.evs.drop pre.evs.length) : event ∈ triggerEvents pre post :=
+  List.mem_append_left _ recent
+
 /-- 603.2/603.3a: the events a move produced (outside SBA rounds, whose triggers the window collects
 itself) trigger abilities, and waiting delayed triggers (603.7); leaves-the-battlefield abilities
 look back to the state before the move -/
@@ -255,8 +265,7 @@ def trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) �
   let s := cc.c.ps.s
   let nd := numb s.dfresh g.dnew
   let fs := s.dels.filter (DT.alive pre) ++ nd.filter (DT.alive g)
-  let events := g.evs.drop n0
-  let nw := (trigNew abil fx once pre g (events ++ combatHitGroups pre events)).filter (fun w => s.wif w.ab g) ++ multT fx once g (fs.flatMap (fun d => dfire d (devs g n0 d)))   -- R31: 603.2d/h for delayed triggers too; R36: 603.4 intervening if (WG.wif, GAPS 348)
+  let nw := (trigNew abil fx once pre g (triggerEvents pre g)).filter (fun w => s.wif w.ab g) ++ multT fx once g (fs.flatMap (fun d => dfire d (devs g n0 d)))   -- R31: 603.2d/h for delayed triggers too; R36: 603.4 intervening if (WG.wif, GAPS 348)
   let g' := { g with dnew := [], drefs := g.drefs ++ drefsOf fs (devs g n0) }
   let ds' := (s.dels ++ nd).filter (fun d => dleft d (devs g n0 d) && DT.alive g d)
   { cc with c := { cc.c with ps := { cc.c.ps with s := { s with g := g', pend := s.pend ++ nw, dels := ds', dfresh := s.dfresh + g.dnew.length } } } }
