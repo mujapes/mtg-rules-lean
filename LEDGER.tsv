@@ -1618,7 +1618,7 @@ rule	class	status	theorem	needs	note
 701.55c	behaviour	open	KwVillain.villainTimes	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here	sibling KwVillain.villainTimes_cons is this rule's content; credit belongs here | W1 open: villainous-choice replacement: no replacement step on choices (W6)
 701.55d	behaviour	proved	Choice.villain_fold		
 701.56	heading	open			cited only in module header TimeTravel
-701.56a	behaviour	open		BA/701.56-TimeTravel	W0b -> W2: missing hook: time travel touches suspended cards in exile with time counters (counters only on battlefield Perm.ctrs via onObj) | W2 open: time travel: counters of suspended cards (time counters on exiled cards) not on the machine (saK records no counters)
+701.56a	behaviour	proved-guarded	TimeTravel.timeTravelOne_ineligible; TimeTravel.exile_time_replacement	BA/701.56-TimeTravel	The effect adjusts each selected controlled permanent or owned suspended exile card once, checking for existing time counters. Both zones use the counter replacement path.
 701.57	heading	open			cited only in module header Discover
 701.57a	behaviour	proved	Discover.gdig_hit		
 701.57b	behaviour	proved	SplitR101b.discovered_recorded	BA/701.57-Discover	specialisation of Discover.take_records
