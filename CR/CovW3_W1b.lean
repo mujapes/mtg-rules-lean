@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.PlayerCtrGame
 /-!
 # W3 warm-up: proliferate on the machine (701.34a)
 
@@ -52,6 +53,67 @@ theorem prolifH_kept (ps : List Nat) (g : Game) : Kept (prolifH ps g) := fun o =
 def prolifPl (qs : List Nat) (g : Game) : Game :=
   { g with pctr := fun q k => if qs.contains q then inc1 (g.pctr q k) else g.pctr q k }
 
+private def stampProlifObject (o : GO) (g : Game) : Game :=
+  if (entryCounterKinds o.p).isEmpty then g else
+    { g with fresh := g.fresh + 1, ext := entryCounterExt { o.p with ts := g.fresh } g.ext }
+
+private def supportedPlayerKinds (g : Game) (pl : Nat) : List Nat :=
+  [PK.energy, PK.ticket, PK.experience, PK.rad].filter (fun k => g.pctr pl k != 0)
+
+def prolifBook (ps qs : List Nat) (g : Game) : Game :=
+  let objects := g.objs.filter (fun o => ps.contains o.p.id && onBf o)
+  let stamped := objects.foldl (fun state o => stampProlifObject o state) (prolifPl qs g)
+  qs.eraseDups.foldl (fun state pl => stampPlayerKinds state pl (supportedPlayerKinds g pl)) stamped
+
+private theorem foldBook {α : Type} (f : Game → α → Game) (h : ∀ x, BookOnly (fun g => f g x)) :
+    ∀ (items : List α), BookOnly (fun g => items.foldl f g)
+  | [], _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  | x :: rest, g => by
+    have first := h x g
+    have later := foldBook f h rest (f g x)
+    exact ⟨later.1.trans first.1, Nat.le_trans first.2.1 later.2.1,
+      later.2.2.1.trans first.2.2.1, later.2.2.2.1.trans first.2.2.2.1,
+      later.2.2.2.2.trans first.2.2.2.2⟩
+
+theorem prolifBook_keeps (ps qs : List Nat) : BookOnly (prolifBook ps qs) := by
+  intro g
+  let selected := g.objs.filter (fun o => ps.contains o.p.id && onBf o)
+  let stamped := selected.foldl (fun state o => stampProlifObject o state) (prolifPl qs g)
+  have objects := foldBook (fun state o => stampProlifObject o state)
+    (fun o state => by
+      unfold stampProlifObject
+      split
+      · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+      · exact ⟨rfl, Nat.le_succ _, rfl, rfl, rfl⟩)
+    selected (prolifPl qs g)
+  have players := foldBook (fun state pl => stampPlayerKinds state pl (supportedPlayerKinds g pl))
+    (fun pl state => by
+      unfold stampPlayerKinds
+      split
+      · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+      · exact ⟨rfl, Nat.le_succ _, rfl, rfl, rfl⟩)
+    qs.eraseDups stamped
+  exact ⟨players.1.trans objects.1, Nat.le_trans objects.2.1 players.2.1,
+    players.2.2.1.trans objects.2.2.1, players.2.2.2.1.trans objects.2.2.2.1,
+    players.2.2.2.2.trans objects.2.2.2.2⟩
+
+/-- Proliferating one selected permanent renews the timestamp of every counter kind on it. -/
+theorem prolifBook_one_object (g : Game) (id : Nat) (o : GO)
+    (selected : g.objs.filter (fun x => [id].contains x.p.id && onBf x) = [o])
+    (key : Int) (present : key ∈ entryCounterKinds o.p) :
+    (prolifBook [id] [] g).fresh = g.fresh + 1 ∧
+      [Int.ofNat o.p.id, key, Int.ofNat g.fresh] ∈ (prolifBook [id] [] g).ext counterStampTag := by
+  have nonempty : (entryCounterKinds o.p).isEmpty = false := by
+    cases h : entryCounterKinds o.p <;> simp_all
+  have changed : prolifBook [id] [] g =
+      { prolifPl [] g with
+        fresh := g.fresh + 1, ext := entryCounterExt { o.p with ts := g.fresh } g.ext } := by
+    simp only [prolifBook, selected, List.eraseDups_nil, List.foldl_nil, List.foldl_cons,
+      stampProlifObject, nonempty, Bool.false_eq_true, if_false]
+    rfl
+  rw [changed]
+  exact ⟨rfl, entryCounterExt_record { o.p with ts := g.fresh } g.ext key present⟩
+
 /-- The proliferating player puts the intended poison recipient first among each
 team's chosen players. Every chosen player still receives their other counter kinds. -/
 def poisonRecipient (g : Game) (chosen : List Nat) (q : Nat) : Bool :=
@@ -92,13 +154,13 @@ theorem poisonE_skip_teammate (g : Game) (chosen rest : List Nat) (p q : Nat)
 
 /-- 701.34a: proliferate with the chosen permanents ps and players qs -/
 def proliferateE (ps qs : List Nat) : EffI :=
-  .seq (.gen (prolifH ps) (prolifPl qs) (prolifH_kept ps) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)) (poisonE qs)
+  .seq (.gen (prolifH ps) (prolifBook ps qs) (prolifH_kept ps) (prolifBook_keeps ps qs)) (poisonE qs)
 
 /-- THEOREM (701.34a): each chosen permanent on the battlefield gets one more counter of each kind it
 has (prolif_kinds) as the same object (no zone change); every other object is unchanged (prolif_other) -/
 theorem prolif_perm (ps qs : List Nat) (g : Game) (o : GO) (ho : o ∈ g.objs)
     (h : (ps.contains o.p.id && o.zone == .battlefield) = true) :
-    prolifH ps g o ∈ (genRun (prolifH ps) (prolifPl qs) g).objs ∧ (prolifH ps g o).p = prolifP o.p ∧
+    prolifH ps g o ∈ (genRun (prolifH ps) (prolifBook ps qs) g).objs ∧ (prolifH ps g o).p = prolifP o.p ∧
       (prolifH ps g o).zone = o.zone := by
   refine ⟨List.mem_map_of_mem ho, ?_, (prolifH_kept ps g o).2.1⟩
   unfold prolifH; rw [if_pos h]

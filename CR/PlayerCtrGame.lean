@@ -1,4 +1,4 @@
-import CR.Game
+import CR.GameEff
 import CR.PlayerCtrPay
 /-!
 # 107.14 / 107.17a / 122.1 on the real game: player counters (Game.pctr) and paying with them
@@ -15,14 +15,45 @@ def PK.ticket : Nat := 1
 def PK.experience : Nat := 2
 def PK.rad : Nat := 3
 
-/-- 122.1: put n counters of kind k on player pl -/
+/-- Negative holder keys distinguish a player's counters from any permanent's counters. -/
+private def playerCounterKey (pl : Nat) : Int := -(Int.ofNat pl + 1)
+
+def stampPlayerKinds (g : Game) (pl : Nat) (kinds : List Nat) : Game :=
+  if kinds.isEmpty then g else
+    { g with
+      fresh := g.fresh + 1
+      ext := fun tag => if tag = counterStampTag then
+        kinds.map (fun k => [playerCounterKey pl, Int.ofNat k, Int.ofNat g.fresh]) ++
+          (g.ext tag).filter (fun row => ! (row.head? == some (playerCounterKey pl) &&
+            kinds.any (fun k => row[1]? == some (Int.ofNat k))))
+      else g.ext tag }
+
+def playerCounterStamp (g : Game) (pl k : Nat) : Option Nat :=
+  if g.pctr pl k = 0 then none else
+    ((g.ext counterStampTag).find? (fun row => row.take 2 == [playerCounterKey pl, Int.ofNat k])).bind
+      (fun row => row[2]?.map Int.toNat)
+
+/-- 122.1: put n counters of kind k on player pl. -/
 def givePC (g : Game) (pl k n : Nat) : Game :=
-  { g with pctr := fun q j => if q = pl ∧ j = k then g.pctr q j + n else g.pctr q j }
+  if n = 0 then g else
+    stampPlayerKinds
+      { g with pctr := fun q j => if q = pl ∧ j = k then g.pctr q j + n else g.pctr q j }
+      pl [k]
+
+theorem givePC_count (g : Game) (pl k n : Nat) :
+    (givePC g pl k n).pctr pl k = g.pctr pl k + n := by
+  by_cases zero : n = 0 <;> simp [givePC, stampPlayerKinds, zero]
+
+theorem givePC_stamp (g : Game) (pl k n : Nat) (h : n ≠ 0) :
+    (givePC g pl k n).fresh = g.fresh + 1 ∧
+      playerCounterStamp (givePC g pl k n) pl k = some g.fresh := by
+  have positive : g.pctr pl k + n ≠ 0 := by omega
+  simp [playerCounterStamp, givePC_count, positive, givePC, stampPlayerKinds, h]
 
 /-- 107.17: one ticket symbol adds one counter to the player's ticket balance. -/
 theorem give_ticket_symbol (g : Game) (pl : Nat) :
     (givePC g pl PK.ticket 1).pctr pl PK.ticket = g.pctr pl PK.ticket + 1 := by
-  simp [givePC]
+  exact givePC_count g pl PK.ticket 1
 
 /-- 107.14/107.17a/118.3: pay n counters of kind k from player pl (none: can't pay) -/
 def payPC (g : Game) (pl k n : Nat) : Option Game :=
@@ -62,9 +93,9 @@ theorem payPC_other (g : Game) (pl k n j : Nat) (hj : j ≠ k) (g' : Game) (e : 
 /-- counters given can be paid back: giving n then paying n restores the count -/
 theorem give_pay (g : Game) (pl k n : Nat) :
     ∃ g', payPC (givePC g pl k n) pl k n = some g' ∧ g'.pctr pl k = g.pctr pl k := by
-  have hle : n ≤ (givePC g pl k n).pctr pl k := by simp [givePC]
+  have hle : n ≤ (givePC g pl k n).pctr pl k := by simp [givePC_count]
   cases e : payPC (givePC g pl k n) pl k n with
   | none => simp [payPC, CR.PlayerCtrPay.payC, hle] at e
-  | some g' => exact ⟨g', rfl, by rw [payPC_removes _ _ _ _ _ e]; simp [givePC]⟩
+  | some g' => exact ⟨g', rfl, by rw [payPC_removes _ _ _ _ _ e]; simp [givePC_count]⟩
 
 end CR.Gm

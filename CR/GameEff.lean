@@ -160,7 +160,7 @@ def stampCounterKind (g : Game) (id kind : Nat) : Game :=
 
 /-- Counter families represented by dedicated fields have keys outside the named kind codes. -/
 inductive SpecialCounterKind
-  | plus | minus | loyalty | poison | lore | defense
+  | plus | minus | loyalty | poison | lore | defense | capped
 
 def SpecialCounterKind.key : SpecialCounterKind → Int
   | .plus => -1
@@ -169,6 +169,7 @@ def SpecialCounterKind.key : SpecialCounterKind → Int
   | .poison => -4
   | .lore => -5
   | .defense => -6
+  | .capped => -7
 
 def stampSpecialCounter (g : Game) (id : Nat) (kind : SpecialCounterKind) : Game :=
   stampCounterKey g [Int.ofNat id, kind.key]
@@ -177,7 +178,7 @@ def stampSpecialCounter (g : Game) (id : Nat) (kind : SpecialCounterKind) : Game
 def entryCounterKinds (p : SB.Perm) : List Int :=
   p.ctrs.eraseDups.map Int.ofNat ++
     ([(p.plus, SpecialCounterKind.plus), (p.minus, .minus), (p.loyalty, .loyalty),
-      (p.lore, .lore), (p.defense, .defense)].filter (fun entry => entry.1 != 0)).map
+      (p.lore, .lore), (p.defense, .defense), (p.capped, .capped)].filter (fun entry => entry.1 != 0)).map
       (fun entry => entry.2.key)
 
 /-- Entry counters arrive with the permanent, so they use the timestamp of the entry. -/
