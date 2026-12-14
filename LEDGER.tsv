@@ -998,7 +998,7 @@ rule	class	status	theorem	needs	note
 509.4b	behaviour	proved	CovW3_K02.joinBlk_blocks	S509-DeclareBlockersStep	W3b: legality is joinBlkOK only (no declaration requirements/restrictions)
 510.1	behaviour	proved	GameValidStackP8.fight_follows		
 510.1a	behaviour	proved	CombatM.assigns_power		R112: restated on the machine (CombatM.assigns_power)
-510.1b	behaviour	proved-guarded	GameValidStack.no_planeswalker_damage; GameValidStack.no_battle_damage; CovW3_K02c.attacker_power	Combat damage	An unblocked attacker assigns all power to its attack target. The combat loop omits an unblocked attacker if its planeswalker or battle target has left combat and no valid destination remains.
+510.1b	behaviour	proved-guarded	GameValidStack.no_planeswalker_damage; GameValidStack.no_battle_damage; GameValidStack.no_departed_player_damage; CovW3_K02c.attacker_power	Combat damage	An unblocked attacker assigns all power to its attack target. The combat loop omits that attacker when the attacked player has left the game or when its planeswalker or battle target has left combat and no valid destination remains.
 510.1c	behaviour	proved	CombatM.blocked_gone_none		R112: restated on the machine (CombatM.blocked_gone_none)
 510.1d	behaviour	proved	CovW3_K02c.blocker_targets	S510-CombatDamageStep	cited only in module header GameDamage | W3: a blocker's damage goes only to creatures it blocks (combatLegal); none if it blocks nothing any more
 510.1e	behaviour	proved	CovW3_K02c.all_or_nothing	S510-CombatDamageStep	W3: the whole assignment is checked: the damage move deals it all or nothing (fightAsg)

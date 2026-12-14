@@ -334,7 +334,7 @@ def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
         s.c.ps.s.g.atkB.any (fun link =>
           link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
   | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerDestination s w
-  | _ => true
+  | .pl player => !s.atk.contains a || s.blk.any (·.2 == a) || liveP s.c.ps.s.g player
 
 /-- 510.4/702.7: who deals damage in this combat damage step -/
 def stepDealersC (s : CC) : List Nat :=
@@ -370,6 +370,16 @@ theorem no_battle_damage (s : CC) (a b : Nat) (ha : a ∈ s.atk) (hd : s.dfd a =
     · simp [hatk]
   have h : combatDamageAvailable s a = false := by
     simp [combatDamageAvailable, hd, hb, hp, hlinks, ha]
+  simp [stepDealersC, h]
+
+/-- 510.1b: once the attacked player has left, an unblocked attacker
+cannot assign damage to that player. -/
+theorem no_departed_player_damage (s : CC) (a player : Nat)
+    (attacking : a ∈ s.atk) (target : s.dfd a = .pl player)
+    (unblocked : (s.blk.any (·.2 == a)) = false)
+    (departed : liveP s.c.ps.s.g player = false) : a ∉ stepDealersC s := by
+  have h : combatDamageAvailable s a = false := by
+    simp [combatDamageAvailable, attacking, target, unblocked, departed]
   simp [stepDealersC, h]
 
 /-- After the first damage step, a second occurs if any creature had first or double strike. -/
