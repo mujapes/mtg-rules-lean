@@ -123,7 +123,7 @@ rule	class	status	theorem	needs	note
 106.12b	behaviour	proved-guarded	ManaTrigLoop.mana_tap_replacement	Configured mana replacement outcome	The tap-for-mana path applies the chosen replacement before depositing mana and before evaluating triggered mana abilities.
 106.13	behaviour	partial	GameValidStack.resolve_mana_drain	S106-Mana	Drain Power transfers the six mana types and the tracked snow count during resolution. A same-player transfer preserves the pool. Individual producer and spending-restriction metadata are not represented.
 107.1	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
-107.1a	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
+107.1a	behaviour	proved-guarded	Numbers.round_down_bounds; Numbers.round_up_bounds; Numbers.roundedEffect_run	S107-NumbersandSymbols	An effect specifies up or down rounding for its calculation, which is converted to an integer before the effect uses it.
 107.1b	behaviour	proved	Numbers.neg_damage_nothing		
 107.1c	behaviour	proved-guarded	XVal.chooseNumber_input	Number requested by the effect	An effect may read a player’s submitted natural number without imposing an upper bound.
 107.2	behaviour	proved	CovW0_K16.undetermined_zero	R101 (c) needs undefined-number reads in game effects	W0b K04: machine readers ctrsAt/lifeV default 0
