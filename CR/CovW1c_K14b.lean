@@ -106,7 +106,7 @@ theorem app_eq (t : Nat) (l l' : List GO) (h : ∀ x ∈ l', x.zone ≠ .phased)
 /-- the permanent's move adds no component -/
 theorem leave_count (t : Nat) (z : Zone) (hp : z ≠ .phased) (g : Game) :
     nComp ((EffI.leave t z).run g) t ≤ nComp g t := by
-  simp only [EffI.run]; split
+  simp only [EffI.run, StickerClock.renewMoved]; split
   · exact Nat.le_refl _
   · unfold moveBf nComp; split
     · exact Nat.le_refl _

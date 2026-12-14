@@ -104,13 +104,13 @@ def blink (t pl : Nat) : EffI :=
 theorem blink_ctrl (g : Game) (t pl : Nat) (o : GO) (hf : findBf g t = some o) (hn : o.p.nonperm = false)
     (ht : o.token = false) (hl : liveP g pl = true) (hc : o.cvo = none) (hnr : o.nrm = none) :   -- W1: not a copy, one set of characteristics (leaveP keeps p)
     ∃ o' ∈ ((blink t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
-  let g1 := moveBf g t .exile
+  let g1 := StickerClock.renewMoved g (moveBf g t .exile)
   let q : GO → Bool := fun o => o.p.id == g.fresh
   have hrun : (blink t pl).run g = (EffI.under (.first q .battlefield) pl).run g1 := rfl
   -- the exiled card is in g1 with id g.fresh
   have hx : ∃ x ∈ g1.objs, (fun o => o.zone != .stack && (nbfx .battlefield o && q o)) x = true := by
     refine ⟨{ o with zone := .exile, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o .exile, ts := g.fresh }).reborn }, ?_, by simp_all [q, nbfx, fixd, nbf, SB.Perm.reborn, SB.Perm.nonperm]⟩
-    simp [g1, moveBf, hf]
+    simp [g1, StickerClock.renewMoved, moveBf, hf]
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g1.fresh g1.objs hx
   have hy' : entFix g1 y ∈ ((EffI.first q .battlefield).run g1).objs := by
     simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]

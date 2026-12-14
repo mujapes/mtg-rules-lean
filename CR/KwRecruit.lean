@@ -70,7 +70,7 @@ theorem recruit_token_iff (pl c : Nat) (sol : SB.Perm) (g : Game) :
     · intro he
       have hl := congrArg List.length he
       have : ((EffI.move c .graveyard).run ((drawE pl).run g)).evs.length ≥ ((drawE pl).run g).evs.length := by
-        simp only [EffI.run]; split
+        simp only [EffI.run, StickerClock.renewMoved]; split
         · exact Nat.le_refl _
         · rw [entZ_other _ _ _ (by decide)]; unfold moveFirst; split
           · exact Nat.le_refl _

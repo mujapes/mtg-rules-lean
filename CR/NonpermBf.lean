@@ -31,7 +31,7 @@ theorem move_stays (g : Game) (t : Nat) (h : ∀ o ∈ g.objs, o.p.id = t → o.
     (EffI.move t .battlefield).run g = g := by
   simp only [EffI.run, reduceCtorEq, or_self, ite_false]
   rw [moveFirst_none]
-  · unfold entZ; simp
+  · unfold entZ; simp [StickerClock.renewMoved]
   intro o ho
   by_cases e : o.p.id = t
   · simp [nbfx, nbf, h o ho e]
@@ -43,7 +43,7 @@ theorem first_stays (g : Game) (q : GO → Bool) (h : ∀ o ∈ g.objs, q o = tr
     (EffI.first q .battlefield).run g = g := by
   simp only [EffI.run, reduceCtorEq, or_self, ite_false]
   rw [moveFirst_none]
-  · unfold entZ; simp
+  · unfold entZ; simp [StickerClock.renewMoved]
   intro o ho
   cases hq : q o
   · simp [hq]

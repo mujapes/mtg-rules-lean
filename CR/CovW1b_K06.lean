@@ -39,12 +39,12 @@ theorem until_event_passed (src ctl k t : Nat) (g : Game) (h : findBf g src = no
 /-- SCHEMA 610.3: otherwise t is exiled as a new object and the game holds a new delayed trigger of src,
 triggering on src leaving the battlefield, that refers to exactly that exiled card -/
 theorem until_exiles (src ctl k t : Nat) (g : Game) (o s : GO) (h : findBf g src = some s) (ht : findBf g t = some o) :
-    let g1 := moveBf g t .exile
+    let g1 := StickerClock.renewMoved g (moveBf g t .exile)
     (untilE src ctl k t).run g = (EffI.delay src ctl k ⟨.once, some (g.fresh, .exile)⟩ (leavesPat src)).run g1 ∧
       (∃ x ∈ g1.objs, x.p.id = g.fresh ∧ x.zone = .exile) ∧
       ((untilE src ctl k t).run g).dnew = g1.dnew ++ [{ ctrl := ctl, src := src, k := k, dur := .once, ref := some (g.fresh, .exile), born := g1.evs.length, pat := leavesPat src, tag := g1.cleanups }] := by
   have hb : onBfId g src = 1 := by simp [onBfId, h]
-  refine ⟨?_, ⟨{ o with zone := .exile, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o .exile, ts := g.fresh }).reborn }, by simp [moveBf, ht], by simp, rfl⟩, ?_⟩
+  refine ⟨?_, ⟨{ o with zone := .exile, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o .exile, ts := g.fresh }).reborn }, by simp [StickerClock.renewMoved, moveBf, ht], by simp, rfl⟩, ?_⟩
   · simp only [untilE, EffI.run, hb, if_true]; rfl
   · simp only [untilE, EffI.run, hb, if_true]; rfl
 
