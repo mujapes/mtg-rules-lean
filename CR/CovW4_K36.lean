@@ -289,6 +289,20 @@ theorem supplementary_command (c : Cfg) (g : Game) (o : GO)
   simp only [supplementaryInCommand, Bool.or_eq_true, Bool.and_eq_true] at hs
   rcases hs with ⟨hp | hp, _⟩ | ⟨hp, _⟩ <;> simp [x, SB.Perm.nontrad, hp]
 
+theorem vanguard_beginning_timestamp (c : Cfg) (g : Game) (o : GO)
+    (present : o ∈ g.objs) (selected : o.p.id ∈ c.vang) :
+    ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ts = 0 := by
+  obtain ⟨x, mem, id, zone, _, _, stamp⟩ :=
+    consp_cmd c g o present (by simp [startsInCommand, selected])
+  exact ⟨x, mem, id, zone, stamp⟩
+
+theorem conspiracy_beginning_timestamp (c : Cfg) (g : Game) (o : GO)
+    (present : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true) :
+    ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ts = 0 := by
+  obtain ⟨x, mem, id, zone, _, _, stamp⟩ :=
+    consp_cmd c g o present (by simp [startsInCommand, eligible])
+  exact ⟨x, mem, id, zone, stamp⟩
+
 theorem command_control_stable (g : Game) (o : GO) (present : o ∈ g.objs)
     (zone : o.zone = .command) : o ∈ (setCtl g).objs := by
   exact List.mem_map.mpr ⟨o, present, by simp [ctlO, zone]⟩

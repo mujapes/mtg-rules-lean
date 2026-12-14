@@ -1264,11 +1264,11 @@ rule	class	status	theorem	needs	note
 613.7f	behaviour	proved	FaceUpLoop.upG_ts		
 613.7g	behaviour	proved	DayNightFace.dnTf_ts		
 613.7h	behaviour	open		B3	
-613.7i	behaviour	open		B3	
-613.7j	behaviour	open		B3	
+613.7i	behaviour	proved-guarded	CovW4_K36.vanguard_beginning_timestamp	B3	Pregame assigns the initial timestamp to a selected face-up vanguard card in the command zone.
+613.7j	behaviour	partial	CovW4_K36.conspiracy_beginning_timestamp; CovW4_K35.consUp_run; CovW4_K35.consUp_taken	B3	Pregame initializes conspiracy timestamps. Taking the hidden-agenda action assigns the current timestamp. Strict ordering of successive face-up actions with no intervening object allocation remains open.
 613.7k	behaviour	open		B6	
 613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
-613.7n	behaviour	open		S613-InteractionofContinuousEffects	LAYER (timestamps): needs simultaneous static/resolving timestamps (613.7n order) on store rows
+613.7n	behaviour	partial	UNowTie.static_before_res	S613-InteractionofContinuousEffects	The live pass orders tagged static and resolving rows with equal timestamps so that the static row precedes the resolving row. Coverage of simultaneous timestamps across all stores and card effects remains open.
 613.8	behaviour	proved	Depend.sched_result		 | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop
 613.8a	behaviour	proved	LayerPass.first_ready	anyDep def; need dependency theorem over layer application	LayerPass (general pass over a store of CEff: layers 1-7 rank order, CDA-first per layer, depA 613.8a clauses, sched re-evaluation, then player stage then rule stage with 601.2f cost order as parameter); loop wiring of non-P/T characteristics to this pass still open (Game readers kwP6/colNow/teffs not switched) | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop
 613.8b	behaviour	proved	Depend.better_ready; LayerInteractions.moon_removes_earlier_urborg_effect; LayerInteractions.without_moon_urborg_makes_lands_swamps		The executable type pass applies the source-removing Blood Moon effect before the earlier Urborg effect. Without Blood Moon, Urborg adds Swamp to the existing basic land type.
