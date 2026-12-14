@@ -57,12 +57,21 @@ private theorem changeTime_kept (id n : Nat) (change : Change) : Kept (changeTim
     simp only [changeTime]
     split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- The removal left an exiled card with no time counters. -/
+def lastExileTimeTag : Nat := 114
+
+def lastExileTimeEvent (id : Nat) : Event :=
+  .ext lastExileTimeTag [(id : Int)]
+
 private def exileTimeBook (id n : Nat) (change : Change) (g : Game) : Game :=
   match change with
   | .add => stampCounterKind { g with evs := g.evs ++ [.ctr id n] } id tkind
   | .remove =>
-    let actual := min n ((objById g id).map timeN |>.getD 0)
-    if actual = 0 then g else { g with evs := g.evs ++ [.ctr id (-(actual : Int))] }
+    let before := (objById g id).map timeN |>.getD 0
+    let actual := min n before
+    if actual = 0 then g else
+      { g with evs := g.evs ++ [.ctr id (-(actual : Int))] ++
+          (if actual = before then [lastExileTimeEvent id] else []) }
 
 private theorem exileTimeBook_book (id n : Nat) (change : Change) :
     BookOnly (exileTimeBook id n change) := by
