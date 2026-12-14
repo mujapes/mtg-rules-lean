@@ -22,7 +22,7 @@ theorem fd_one_mode (R : Rules) (g : Game) (legal) (src nm md x : Nat) (tg : Lis
 
 theorem fd_no_targets (R : Rules) (g : Game) (legal) (src nm md x : Nat) (tg : List Tgt)
     (h : choiceOK (chR R true) g legal src nm md x tg = true) : tg = [] := by
-  simp only [chR, fdR, choiceOK, ite_true, Bool.and_eq_true, beq_iff_eq] at h
+  simp only [chR, fdR, choiceOK, targetCountOK, ite_true, Bool.and_eq_true, beq_iff_eq] at h
   exact List.eq_nil_of_length_eq_zero h.1.1.1.2
 
 theorem fd_no_x (R : Rules) (g : Game) (legal) (src nm md x : Nat) (tg : List Tgt)
@@ -32,7 +32,7 @@ theorem fd_no_x (R : Rules) (g : Game) (legal) (src nm md x : Nat) (tg : List Tg
 
 theorem fd_choice_ok (R : Rules) (g : Game) (legal) (src nm : Nat) :
     choiceOK (chR R true) g legal src nm 0 0 [] = true := by
-  simp [chR, fdR, choiceOK, tgroupsOK]
+  simp [chR, fdR, choiceOK, targetCountOK, tgroupsOK]
 
 theorem up_same (R : Rules) (g : Game) (legal) (src nm md x : Nat) (tg : List Tgt) :
     choiceOK (chR R false) g legal src nm md x tg = choiceOK R g legal src nm md x tg := rfl

@@ -38,14 +38,14 @@ theorem illegal_mode (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     simp [choiceOK, this]
 
 /-- THEOREM (700.2c, 601.2c): targets are chosen for the mode chosen: a cast whose target list does not
-have exactly the number of targets of the chosen mode (none if the mode has no targets) does nothing -/
+satisfy the chosen mode’s target count does nothing -/
 theorem mode_targets (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hn : tg.length ≠ R.ntg o.p.name md) :
+    (hn : targetCountOK R o.p.name md tg.length = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv false) = s := by
   apply choice_refused R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf
-  have : (tg.length == (ckR R o).ntg o.p.name md) = false := by simp [ckR, hn]
-  simp [choiceOK, this]
+  have hcount : targetCountOK (ckR R o) o.p.name md tg.length = false := hn
+  simp [choiceOK, hcount]
 
 /-- multi-mode choices: mode index md stands for the list of printed modes ms md; the card may allow the
 same mode more than once (dupOK) -/
