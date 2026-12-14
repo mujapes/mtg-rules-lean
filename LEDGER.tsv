@@ -3109,7 +3109,7 @@ rule	class	status	theorem	needs	note
 903.4c	none	open			
 903.4d	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.4e	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-903.4f	behaviour	open		B3	cited only in module header Undef
+903.4f	behaviour	partial	Undef.colorIdentityEffect_undefined; Undef.colorIdentityCost_undefined	B3	The supplied printed-identity table uses stable commander keys and distinguishes colorless from undefined. A live effect can skip its undefined part, and a cost action can reject undefined payment. Printed card data must use these entry points.
 903.5	none	open			
 903.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.5b	none	open			
