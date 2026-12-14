@@ -1589,7 +1589,7 @@ rule	class	status	theorem	needs	note
 701.49a	behaviour	proved	DungeonLoop.run_start	BA/701.49-VentureintotheDungeon	W3 audit: the machine's venture (DungeonLoop.ventureE, an EffI on Game.ext 24) starts the chosen dungeon at its topmost room
 701.49b	behaviour	proved	DungeonLoop.run_arrow; DungeonLoop.illegal_venture_room	BA/701.49-VentureintotheDungeon	A legal choice moves the marker along a dungeon arrow. An invalid choice leaves the marker and room-event history unchanged.
 701.49c	behaviour	proved	DungeonLoop.run_bottom	BA/701.49-VentureintotheDungeon	W3 audit: on the bottommost room: the dungeon is completed (removed) and a new one starts
-701.49d	behaviour	open		BA/701.49-VentureintotheDungeon	W3 open: "venture into [quality]": the dungeon choice is a free argument (pick) of DungeonLoop.ventureE; the quality restriction is card data, not checked
+701.49d	behaviour	partial	DungeonLoop.ventureInto_start; DungeonLoop.ventureInto_continue; CovW3_K26.iniVenture_eff	BA/701.49-VentureintotheDungeon	The venture effect checks the selected owned dungeon and its quality when starting. The initiative uses the Undercity quality. An existing dungeon uses the normal arrow and completion procedure. The catalogue and marker represent placement in command without a dungeon game object.
 701.50	heading	open			cited only in module header KwConnive
 701.50a	behaviour	proved	KwConnive.connive_nonland		
 701.50b	behaviour	proved	KwConnive.connive_gone		

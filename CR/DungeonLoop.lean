@@ -146,6 +146,42 @@ theorem illegal_venture_room (ds : Nat → Dungeon) (player pick nxt : Nat) (g :
         simpa [ventureOK, room, exit] using illegal
       simp [venture, room, exit, edge]
 
+/-- 701.49d: ownership and quality are checked when the player starts a dungeon.
+With a dungeon already in command, the marker follows the normal procedure.
+At its bottom room, any owned dungeon may be chosen after completing the current one. -/
+def ventureIntoLegal (ds : Nat → Dungeon) (owns : Nat → List Nat)
+    (quality : Nat → Bool) (player pick : Nat) (g : Game) : Bool :=
+  match (stOf g player).cur with
+  | none => (owns player).contains pick && quality pick
+  | some (d, r) => if (ds d).exits r = [] then (owns player).contains pick else true
+
+/-- The dungeon catalogue lists the physical dungeons each player owns.
+The current marker record determines which of those dungeons is in command. -/
+def ventureInto (ds : Nat → Dungeon) (owns : Nat → List Nat) (quality : Nat → Bool)
+    (player pick nxt : Nat) : EffI :=
+  .look (fun g => if ventureIntoLegal ds owns quality player pick g then 1 else 0) fun legal =>
+    if legal = 1 then ventureE ds player pick nxt else .prims 0 []
+
+theorem ventureInto_start (ds : Nat → Dungeon) (owns : Nat → List Nat)
+    (quality : Nat → Bool) (player pick nxt : Nat) (g : Game)
+    (outside : (stOf g player).cur = none) :
+    let entered := (ventureInto ds owns quality player pick nxt).run g
+    if pick ∈ owns player ∧ quality pick = true then (stOf entered player).cur = some (pick, 0)
+    else entered = g := by
+  by_cases chosen : pick ∈ owns player ∧ quality pick = true
+  · have opened := run_start ds player pick nxt g outside
+    simpa [ventureInto, EffI.run, ventureIntoLegal, outside, chosen] using opened
+  · simp [ventureInto, EffI.run, ventureIntoLegal, outside, chosen, runPrims]
+
+theorem ventureInto_continue (ds : Nat → Dungeon) (owns : Nat → List Nat)
+    (quality : Nat → Bool) (player pick nxt : Nat) (g : Game) (d r : Nat)
+    (inside : (stOf g player).cur = some (d, r))
+    (available : (ds d).exits r = [] → pick ∈ owns player) :
+    (ventureInto ds owns quality player pick nxt).run g = (ventureE ds player pick nxt).run g := by
+  by_cases bottom : (ds d).exits r = []
+  · simp [ventureInto, EffI.run, ventureIntoLegal, inside, bottom, available bottom]
+  · simp [ventureInto, EffI.run, ventureIntoLegal, inside, bottom]
+
 /-! ## 309.4c: room abilities on the game loop -/
 
 theorem venture_room_event (ds : Nat → Dungeon) (player pick nxt : Nat) (g : Game)

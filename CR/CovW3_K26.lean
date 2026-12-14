@@ -160,13 +160,23 @@ theorem iniUpk_iff (v : GV) (e : Event) (cx : Nat × Nat) :
     · intro h; cases h
     · rintro ⟨a, rfl, _⟩; rename_i hh; exact absurd rfl (hh a)
 
-/-- the venture of both abilities: into Undercity (701.49d; dungeon table ds, Undercity = pick u) -/
-def iniVenture (ds : Nat → Dng.Dungeon) (u nxt : Nat) (k : Nat × Nat) : EffI := DungeonLoop.ventureE ds (ktX k) u nxt
+/-- Both initiative abilities use Undercity as the initial quality.
+When a dungeon is already in command, the player supplies the ordinary room
+or replacement dungeon choice. -/
+def iniVenture (ds : Nat → Dng.Dungeon) (undercity nxt : Nat) (k : Nat × Nat)
+    (owns : Nat → List Nat := fun _ => [undercity]) (pick : Nat := undercity) : EffI :=
+  DungeonLoop.ventureInto ds owns (· == undercity) (ktX k) pick nxt
 
-/-- THEOREM (727.2, 701.49a): the venture moves only that player's venture marker (other players'
-dungeon states unchanged) and moves no object -/
-theorem iniVenture_eff (ds : Nat → Dng.Dungeon) (u nxt : Nat) (k : Nat × Nat) (g : Game) (q : Nat) (hq : q ≠ ktX k) :
-    DungeonLoop.stOf ((iniVenture ds u nxt k).run g) q = DungeonLoop.stOf g q ∧ ((iniVenture ds u nxt k).run g).objs = g.objs :=
-  ⟨DungeonLoop.run_other ds (ktX k) u nxt g q hq, DungeonLoop.run_objs ds (ktX k) u nxt g⟩
+/-- 727.2 and 701.49a: an initiative venture only changes that player's dungeon state. -/
+theorem iniVenture_eff (ds : Nat → Dng.Dungeon) (u nxt : Nat) (k : Nat × Nat) (g : Game) (q : Nat)
+    (hq : q ≠ ktX k) (owns : Nat → List Nat := fun _ => [u]) (pick : Nat := u) :
+    DungeonLoop.stOf ((iniVenture ds u nxt k owns pick).run g) q = DungeonLoop.stOf g q ∧
+      ((iniVenture ds u nxt k owns pick).run g).objs = g.objs := by
+  unfold iniVenture
+  by_cases good : DungeonLoop.ventureIntoLegal ds owns (· == u) (ktX k) pick g = true
+  · simpa [DungeonLoop.ventureInto, EffI.run, good] using
+      And.intro (DungeonLoop.run_other ds (ktX k) pick nxt g q hq)
+        (DungeonLoop.run_objs ds (ktX k) pick nxt g)
+  · simp [DungeonLoop.ventureInto, EffI.run, good, runPrims]
 
 end CR.CovW3_K26
