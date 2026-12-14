@@ -16,6 +16,61 @@ def drawN (pl : Nat) : Nat → EffI
   | 0 => .prims 0 []
   | n + 1 => .seq (drawE pl) (drawN pl n)
 
+/-! ## 805.6a effects that instruct several players to draw -/
+
+private def drawRankFor (n : Nat) (withinTeam : Game → Nat → Nat) (g : Game) (pl : Nat) : Nat × Nat :=
+  (triggerOrderKey g n g.apl pl, if shared g then withinTeam g pl else 0)
+
+private def drawRanksLE (a b : (Nat × Nat) × (Nat × Nat)) : Bool :=
+  if a.1.1 = b.1.1 then decide (a.1.2 ≤ b.1.2) else decide (a.1.1 < b.1.1)
+
+private def orderedDraws (rows : List ((Nat × Nat) × (Nat × Nat))) : List (Nat × Nat) :=
+  (rows.mergeSort drawRanksLE).map (·.2)
+
+/-- Each row gives the drawing seat and its draw count. Teams go in turn order.
+Each team supplies the order of its own seats through the rank function. -/
+def teamDrawOrder (g : Game) (n : Nat) (withinTeam : Game → Nat → Nat)
+    (requests : List (Nat × Nat)) : List (Nat × Nat) :=
+  orderedDraws (requests.map fun row => (drawRankFor n withinTeam g row.1, row))
+
+theorem teamDrawOrder_perm (g : Game) (n : Nat) (withinTeam : Game → Nat → Nat)
+    (requests : List (Nat × Nat)) : (teamDrawOrder g n withinTeam requests).Perm requests := by
+  unfold teamDrawOrder orderedDraws
+  let key := fun row : Nat × Nat => (drawRankFor n withinTeam g row.1, row)
+  have h : ((requests.map key).mergeSort drawRanksLE |>.map Prod.snd).Perm
+      (requests.map key |>.map Prod.snd) := (List.mergeSort_perm _ _).map Prod.snd
+  rw [List.map_map, show Prod.snd ∘ key = id from rfl, List.map_id] at h
+  exact h
+
+private def readDrawRanks (key : Game → Nat → Nat × Nat) :
+    List (Nat × Nat) → (List ((Nat × Nat) × (Nat × Nat)) → EffI) → EffI
+  | [], k => k []
+  | row :: rest, k =>
+      .look (fun g => (key g row.1).1) fun team =>
+        .look (fun g => (key g row.1).2) fun seat =>
+          readDrawRanks key rest (fun tail => k (((team, seat), row) :: tail))
+
+private theorem readDrawRanks_run (key : Game → Nat → Nat × Nat) (g : Game) (requests : List (Nat × Nat))
+    (k : List ((Nat × Nat) × (Nat × Nat)) → EffI) :
+    (readDrawRanks key requests k).run g = (k (requests.map fun row => (key g row.1, row))).run g := by
+  induction requests generalizing k with
+  | nil => rfl
+  | cons row rest ih =>
+    simp only [readDrawRanks, EffI.run, ih, List.map_cons]
+
+/-- 805.6a: choose the order before drawing. Each player completes all their
+draws before the next player draws. Each draw uses the normal effect primitive. -/
+def teamDrawE (n : Nat) (withinTeam : Game → Nat → Nat) (requests : List (Nat × Nat)) : EffI :=
+  readDrawRanks (drawRankFor n withinTeam) requests fun rows =>
+    (orderedDraws rows).foldr (fun row rest => EffI.seq (drawN row.1 row.2) rest) (EffI.prims 0 [])
+
+theorem teamDrawE_run (g : Game) (n : Nat) (withinTeam : Game → Nat → Nat)
+    (requests : List (Nat × Nat)) :
+    (teamDrawE n withinTeam requests).run g =
+      ((teamDrawOrder g n withinTeam requests).foldr
+        (fun row rest => EffI.seq (drawN row.1 row.2) rest) (EffI.prims 0 [])).run g :=
+  readDrawRanks_run _ g requests _
+
 /-- discard the chosen cards in order, counting the nonland ones (read as each is discarded); then k
 gets the count -/
 def discardC (cs : List Nat) (acc : Nat) (k : Nat → EffI) : EffI :=
