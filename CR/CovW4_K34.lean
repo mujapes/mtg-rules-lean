@@ -101,6 +101,42 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hpl : pl < g.pls.length) (i : Nat
   · show (CZDeck.turnUp kPlanar pl (allBottom kPlanar g)).evs.getLast? = _
     rw [t.2.2.2]; simp
 
+/-- All prior events and the departures from each visited owner's face-up
+planar cards are preserved across the bottoming step. -/
+theorem fold_bottom_events (kind : Nat) (seats : List Nat) (g : Game) :
+    (∀ e ∈ g.evs, e ∈ (seats.foldl (fun state pl => bottomAll kind pl state) g).evs) ∧
+    (∀ owner ∈ seats, ∀ id ∈ ups g kind owner,
+      Event.ext botTag [(kind : Int), (owner : Int), (id : Int)] ∈
+        (seats.foldl (fun state pl => bottomAll kind pl state) g).evs) := by
+  induction seats generalizing g with
+  | nil => simp
+  | cons seat more ih =>
+    simp only [List.foldl_cons]
+    obtain ⟨keep, away⟩ := ih (bottomAll kind seat g)
+    constructor
+    · intro event he
+      exact keep event (List.mem_append_left _ he)
+    · intro owner howner id hid
+      rcases List.mem_cons.mp howner with rfl | hm
+      · exact keep _ (List.mem_append_right _ (List.mem_map.mpr ⟨id, hid, rfl⟩))
+      · by_cases he : owner = seat
+        · subst owner
+          exact keep _ (List.mem_append_right _ (List.mem_map.mpr ⟨id, hid, rfl⟩))
+        · have unchanged := (bottomAll_other kind seat kind owner g (fun h => he h.2.symm)).2
+          exact away owner hm id (unchanged.symm ▸ hid)
+
+/-- 701.31d / 901.11b-c: a planeswalk records the departure from every
+face-up planar card, including when several owners have planes face up. -/
+theorem planeswalk_away_event (player owner id : Nat) (g : Game)
+    (howner : owner < g.pls.length) (hid : id ∈ ups g kPlanar owner) :
+    Event.ext botTag [(kPlanar : Int), (owner : Int), (id : Int)] ∈ (planeswalk player g).evs := by
+  have he := (fold_bottom_events kPlanar (List.range g.pls.length) g).2 owner
+    (List.mem_range.mpr howner) id hid
+  unfold planeswalk CZDeck.turnUp
+  split
+  · exact he
+  · exact List.mem_append_left _ he
+
 /-- THEOREM (901.4, 904.4): planeswalking, setting a scheme in motion and abandoning a scheme move no
 object: every plane, phenomenon and scheme card stays where it is (the command zone) -/
 theorem moves_keep_objs (pl i : Nat) (g : Game) :

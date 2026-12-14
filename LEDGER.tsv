@@ -1520,9 +1520,9 @@ rule	class	status	theorem	needs	note
 701.30d	behaviour	open		BA/701.30-Clash	cited only in module header ClashScheme | W1 open: clash winner by mana value: needs mana value on GO (W2 K04)
 701.31	heading	open			
 701.31a	behaviour	open		B3	
-701.31b	behaviour	partial	CommandDecks.walk_count		SWEEP: needs the planar deck in Game (top card, bottom placement, face-up planes); no Game field (CommandCards.lean:14)
+701.31b	behaviour	proved-guarded	CovW4_K34.planeswalk_spec		The game record bottoms all face-up planes and phenomena and turns up the next planar card. Turning a card face down still needs fresh object identity under 901.7a.
 701.31c	behaviour	open		B3	
-701.31d	behaviour	open		B3	
+701.31d	behaviour	partial	CovW4_K34.planeswalk_spec; CovW4_K34.planeswalk_away_event	B3	Logs destinations and all face-up cards being turned down. Departure when their owner leaves the game remains open.
 701.32	heading	open			
 701.32a	behaviour	open		B3	
 701.32b	behaviour	open		B3	cited only in module header ClashScheme
@@ -3071,8 +3071,8 @@ rule	class	status	theorem	needs	note
 901.10b	behaviour	open		B3	
 901.11	behaviour	open		B3	
 901.11a	behaviour	open		B3	
-901.11b	behaviour	partial	CmdDeckR107.walk_to_top	B3	SWEEP: needs the planar deck in Game (planeswalk moves the top card face up); no Game field; CmdDeckR107 is a standalone model
-901.11c	behaviour	partial	CmdDeckR107.walk_away_all	B3	SWEEP: needs the planar deck and face-up plane slot in Game (planeswalking away puts face-up cards on the bottom); no Game field
+901.11b	behaviour	partial	CovW4_K34.planeswalk_spec; CovW4_K34.planeswalk_away_event	B3	The live game records destinations and face-down departures. Departure when their owner leaves the game remains open.
+901.11c	behaviour	proved	CovW4_K34.planeswalk_away_event	B3	The live game records a departure for every originally face-up planar card.
 901.12	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.12b	behaviour	open		B3	
