@@ -851,6 +851,24 @@ theorem planarController_next (v : GV) (offset : Nat)
     planarController v = (v.apl + offset + 1) % v.pls.length := by
   simp [planarController, dead, chosen]
 
+/-- 701.31a: a planeswalk requires a live planar controller in a Planechase game. -/
+def canPlaneswalk (g : Game) (player : Nat) : Bool :=
+  planechase g && liveP g player && player == planarController g.view
+
+def planeswalkBy (player : Nat) : EffI :=
+  .look (fun g => if canPlaneswalk g player then 1 else 0)
+    (fun allowed => if allowed = 1 then planeswalkingEffect player else .prims 0 [])
+
+theorem planeswalkBy_run (player : Nat) (g : Game) :
+    (planeswalkBy player).run g =
+      if canPlaneswalk g player then planeswalk player (renewPlanarObjects.run g) else g := by
+  cases allowed : canPlaneswalk g player <;> simp [planeswalkBy, EffI.run, runPrims, allowed, ← planeswalkingEffect_run]
+
+theorem planeswalkBy_forbidden (player : Nat) (g : Game)
+    (blocked : planechase g = false ∨ liveP g player = false ∨ player ≠ planarController g.view) :
+    (planeswalkBy player).run g = g := by
+  rcases blocked with h | h | h <;> simp [planeswalkBy_run, canPlaneswalk, h]
+
 /-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
 planar controller (the active player, 311.5/901.6) -/
 def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
@@ -905,7 +923,7 @@ def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
     some ({ rules with
       sa := fun key => if key = actionKey then planarDie else rules.sa key
       eff := fun entry =>
-        if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
+        if isGT entry && ktJ entry == row then planeswalkBy (ktC entry)
         else if chaos.isSome && isGT entry && ktJ entry == row + 1 then
           (chaos.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
         else if isGT entry && ktJ entry == encounterRow then

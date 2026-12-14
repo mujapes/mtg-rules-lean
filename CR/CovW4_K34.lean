@@ -482,7 +482,8 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     configured.sa actionKey = planarDie ∧
       (⟨player, key⟩ : Waiting (Nat × Nat)) ∈
         gtFires (planarDie.run player start) (Event.ext pwTag [(player : Int)]) ∧
-      ∀ state chs kicks, (effChosen configured chs kicks key).run state = planeswalk player (renewPlanarObjects.run state) := by
+      ∀ state chs kicks, (effChosen configured chs kicks key).run state =
+        if canPlaneswalk state player then planeswalk player (renewPlanarObjects.run state) else state := by
   unfold configurePlanechase at hsetup
   dsimp only at hsetup
   split at hsetup
@@ -500,7 +501,7 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     have hne : gtKey g.gT.length player player ≠ 0 := by simp [gtKey, ktBase]
     refine ⟨by simp, (pd_pw _ _ hface _ hregistered).2, ?_⟩
     intro state chs kicks
-    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect_run]
+    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkBy_run]
   · cases hsetup
 
 theorem registered_planeswalking_entry (rules : Rules) (actionKey : Nat) (g : Game)
@@ -548,10 +549,11 @@ theorem chaos_configured (rules : Rules) (actionKey : Nat) (g : Game)
       simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, hkey.2.2.2.2]
   · cases hsetup
 
-abbrev pwE := planeswalkingEffect
+abbrev pwE := planeswalkBy
 
 theorem pwE_run (pl : Nat) (g : Game) :
-    (pwE pl).run g = planeswalk pl (renewPlanarObjects.run g) := planeswalkingEffect_run pl g
+    (pwE pl).run g =
+      if canPlaneswalk g pl then planeswalk pl (renewPlanarObjects.run g) else g := planeswalkBy_run pl g
 
 /-! ## encounter, set in motion: inherent rows -/
 
