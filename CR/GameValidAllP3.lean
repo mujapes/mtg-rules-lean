@@ -637,11 +637,16 @@ def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : 
   let paid := specialActionPaid action pos c player
   setGame ((specialActionAt action pos).run player c.ps.s.g) paid
 
+def specialDiscardG (g : Game) (player id : Nat) : Game :=
+  (disc1 player id (discZ g id)).run (discWb g player id)
+
 def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let edited := specialActionBase action pos c player
   let game := match action.takeOutside player c.ps.s.g with
-    | none => edited.ps.s.g
     | some id => bringOut edited.ps.s.g player (fun card => card.p.id == id) .hand
+    | none => match action.discardCard player c.ps.s.g with
+      | none => edited.ps.s.g
+      | some id => specialDiscardG edited.ps.s.g player id
   setGame game edited
 
 theorem bringOutHand_ok (c : CS) (player id : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -670,7 +675,14 @@ theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player :
   unfold specialActionApply
   dsimp only
   split
-  · exact base
   · exact bringOutHand_ok _ _ _ base.1 base.2
+  · split
+    · exact base
+    · rename_i id hdiscard
+      have d := disc1_ok player id _ (discZ_ok (specialActionBase action pos c player).ps.s.g id)
+        { (specialActionBase action pos c player).ps.s with
+          g := discWb (specialActionBase action pos c player).ps.s.g player id }
+        ⟨base.1.1, base.1.2.1, base.1.2.2, base.2⟩
+      exact ⟨⟨d.1, d.2.1, d.2.2.1⟩, d.2.2.2⟩
 
 end CR.GameValidAll

@@ -34,6 +34,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s)
     (hbring : ∀ (w : WG) player id, Rel w
       { w with g := bringOut w.g player (fun card => card.p.id == id) .hand })
+    (hdiscard : ∀ (w : WG) player id, Rel w { w with g := specialDiscardG w.g player id })
     (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
@@ -95,8 +96,10 @@ by
         unfold specialActionApply
         dsimp only
         split
-        · exact base
         · exact trans (hbring _ _ _) base
+        · split
+          · exact base
+          · exact trans (hdiscard _ _ _) base
       · exact refl _
     | _ => dsimp only; split; exact hg _ _ _ _; exact refl _
 

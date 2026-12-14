@@ -332,7 +332,7 @@ rule	class	status	theorem	needs	note
 116.2b	behaviour	proved	FaceUpLoop.up_no_stack		
 116.2c	behaviour	proved	SpecialLater.sa_needs_priority		
 116.2d	behaviour	proved	CovSweep_Loop.ignore_sa		SWEEP: proved on the machine (CovSweep_Loop.ignore_sa)
-116.2e	behaviour	open		S116-SpecialActions	W2 open: discarding a card as a special action (Circling Vultures): the generic SAct is Kept-only (no zone change); needs a zone-changing special-action input (W6)
+116.2e	behaviour	proved-guarded	SpecialLater.discardThisCard_ready; SpecialLater.discardThisCard_taken; SpecialNoStack.sa_no_stack	S116-SpecialActions	The registered card permits its owner to discard it from hand while holding priority. The action uses the ordinary discard replacement path and leaves no stack entry.
 116.2f	behaviour	proved	CovW2_K22b.suspend_timing	S116-SpecialActions	W2 (2026-12-11)
 116.2g	behaviour	proved-guarded	PregameV.companionAction_timing; PregameV.companionAction_moves; PregameV.companionAction_once; PregameV.companionAction_taken	S116-SpecialActions	The configured action checks priority, timing, the empty stack, ownership and the revealed companion, charges {3}, and moves the card into hand once.
 116.2h	behaviour	proved	CovW2c_K22.foretell	S116-SpecialActions	cited only in module header KwExileSA | W2: proved

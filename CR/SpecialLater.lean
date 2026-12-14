@@ -62,4 +62,30 @@ theorem sa_not_offered (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (hd 
     (ho : (R.sa k).ok s.pos s.cc.c.ps.s.g pl = false) : fcstep R ctr cpy dest tgt legal X a s (.sa pl k) = s := by
   rw [sa_step R ctr cpy dest tgt legal X a s pl k hd]; unfold saRes; simp [specialActionReady, ho]
 
+/-- 116.2e: a card such as Circling Vultures can allow its owner to
+discard it as a special action whenever that player has priority. -/
+def discardThisCard (permitsDiscard : Nat → Bool) (id : Nat) : SAct where
+  ok := fun _ g pl => (findHand g pl id).any (fun card => permitsDiscard card.p.name)
+  discardCard := fun _ _ => some id
+
+theorem discardThisCard_ready (permitsDiscard : Nat → Bool) (id player : Nat) (pos : TurnPos) (c : CS) :
+    specialActionReady (discardThisCard permitsDiscard id) pos c player = true ↔
+      seatAllowed c.ps.s.g c.ps.holder player = true ∧
+      ((findHand c.ps.s.g player id).any fun card => permitsDiscard card.p.name) = true := by
+  simp [specialActionReady, discardThisCard]
+
+theorem discardThisCard_taken (R ctr cpy dest tgt legal X active) (s : FC) (player key id : Nat)
+    (permitsDiscard : Nat → Bool) (hr : R.sa key = discardThisCard permitsDiscard id)
+    (hd : s.cc.c.ps.stepDone = false)
+    (hok : specialActionReady (discardThisCard permitsDiscard id) s.pos s.cc.c player = true) :
+    fcstep R ctr cpy dest tgt legal X active s (.sa player key) =
+      { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
+                     { s.cc with c := setGame (specialDiscardG s.cc.c.ps.s.g player id) s.cc.c } } := by
+  rw [sa_step R ctr cpy dest tgt legal X active s player key hd]
+  unfold saRes
+  rw [hr, if_pos hok]
+  congr
+  simp [specialActionApply, specialActionBase, specialActionAt, specialActionPaid, setGame,
+    SAct.run, discardThisCard]
+
 end CR.SpecialLater

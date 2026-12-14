@@ -21,6 +21,7 @@ theorem fcstep_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) (s : FC) (i : FI
     (fun _ => by er_rfl) (fun _ => by er_rfl) (fun _ _ _ _ => by er_rfl) (fun _ => by er_rfl)
     (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> er_rfl) (fun _ _ _ _ _ _ => by er_rfl) (fun _ _ => by er_rfl)
     (fun _ _ _ => by er_rfl)
+    (fun _ _ _ => by er_rfl)
 
 /-- whole games in the rules' turn order keep ER L -/
 theorem fcrun_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L a) :

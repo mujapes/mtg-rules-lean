@@ -280,11 +280,11 @@ theorem companionAction_once (seats : Nat) (pos : TurnPos) (c : CS) (player : Na
     unfold specialActionApply
     dsimp only
     split
-    · rfl
     · rename_i id htake
       rcases bringOut_cases (specialActionBase (companionAction seats) pos c player).ps.s.g player
         (fun card => card.p.id == id) .hand with he | ⟨card, rest, _, _, _, _, he⟩ <;>
         change (bringOut _ player _ .hand).ext = _ <;> rw [he]
+    · rfl
   unfold companionAvailable
   rw [marked]
   simp [specialActionBase, specialActionAt, SAct.run, companionAction, setGame]
