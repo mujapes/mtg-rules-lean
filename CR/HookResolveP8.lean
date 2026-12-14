@@ -80,7 +80,7 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
     simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, prior, pass] using he
   have hj' : joinOK prior.c.ps.s.g prior.c.ps.active e = true := by
     simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, joinOK,
-      onBfId, permOf, joinTgtOK, prior, pass] using hj
+      onBfId, permOf, joinTgtOK, seatAllowed, shared, teamOf, prior, pass] using hj
   simpa only [CMove.apply, absorbM, absorbR, prune, prior, pass] using absorb_prune_atk prior e he' hj'
 
 /-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/

@@ -26,12 +26,12 @@ theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
     simp only [List.mem_filter, Bool.and_eq_true] at he
     rw [hn e he.1 rfl] at he; exact Bool.false_ne_true he.2.1
 
-/-- 506.3b: controlled by a player other than the attacking player: never attacking -/
+/-- 506.3b: controlled outside the attacking side: never attacking -/
 theorem other_ctrl_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
-    (hp : permOf s.c.ps.s.g i = some p) (hc : p.ctrl ≠ s.c.ps.active) : i ∉ (absorb s).atk := by
+    (hp : permOf s.c.ps.s.g i = some p) (hc : seatAllowed s.c.ps.s.g s.c.ps.active p.ctrl = false) : i ∉ (absorb s).atk := by
   apply not_join s i ha
   intro e _ he
-  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.hasType SB.CT.battle) = false := by
+  have : (permOf s.c.ps.s.g e.1).any (fun p => seatAllowed s.c.ps.s.g s.c.ps.active p.ctrl && !p.hasType SB.CT.battle) = false := by
     rw [he, hp]; simp [hc]
   simp [joinOK, this]
 
@@ -40,7 +40,7 @@ theorem battle_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
     (hp : permOf s.c.ps.s.g i = some p) (hb : p.hasType SB.CT.battle = true) : i ∉ (absorb s).atk := by
   apply not_join s i ha
   intro e _ he
-  have : (permOf s.c.ps.s.g e.1).any (fun p => p.ctrl == s.c.ps.active && !p.hasType SB.CT.battle) = false := by
+  have : (permOf s.c.ps.s.g e.1).any (fun p => seatAllowed s.c.ps.s.g s.c.ps.active p.ctrl && !p.hasType SB.CT.battle) = false := by
     rw [he, hp]; simp [hb]
   simp [joinOK, this]
 
