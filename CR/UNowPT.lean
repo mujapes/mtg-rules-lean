@@ -660,9 +660,30 @@ theorem uOwn_erase (g : Game) (o : GO) : uOwn (erase g) (eraseO o) = uOwn g o :=
   simp only [erase, List.filter_map, List.flatMap_map]
   congr 1; congr 1; funext x; exact congrArg (List.map _) (uOwnOf_erase g x)
 
+theorem levelAbilityLines_erase (g : Game) : levelAbilityLines (erase g) = levelAbilityLines g := by
+  have line (o : GO) (row : List Int) :
+      levelAbilityLine (erase g) (eraseO o) row = levelAbilityLine g o row := by
+    have name : (l1 (erase g) (eraseO o).p).name = (l1 g o.p).name :=
+      congrArg (·.name) (l1_erase g o.p)
+    unfold levelAbilityLine
+    split
+    · rw [name]
+      rfl
+    · rfl
+  unfold levelAbilityLines
+  rw [show (erase g).ext levelGrantTag = g.ext levelGrantTag by rfl]
+  split
+  · rfl
+  · simp only [erase, List.flatMap_map]
+    congr 1
+    funext o
+    congr 1
+    funext row
+    exact line o row
+
 theorem uRows_erase (g : Game) : uRows (erase g) = uRows g := by
   unfold uRows rowsT uC uN uP uA uX
-  simp only [ctlIn_erase]; rfl
+  simp only [ctlIn_erase, abilityLines, levelAbilityLines_erase]; rfl
 
 /-- THEOREM (item 1 closed, round 4): the one pass on the P/T-erased game IS the pass on the game: the layer pass
 reads no power / toughness record, with no hypothesis -/

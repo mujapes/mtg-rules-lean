@@ -154,9 +154,9 @@ rule	class	status	theorem	needs	note
 107.5	behaviour	proved	TapSymbol.tapS_tapped		
 107.6	behaviour	proved	ActCosts.act_untap_untapped		
 107.7	behaviour	partial	ReplClose.loy_add_same; ReplClose.loy_remove_same; ReplClose.loy_zero_amount; ActLimit.loyG_src	S107-NumbersandSymbols	The loop adds, removes, or leaves loyalty unchanged for numeric symbols, subject to replacement effects. Variable activation costs remain open under 107.3k.
-107.8	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	Level bands supply live layer-7b base power and toughness through the static ability table. General ability grants remain open.
-107.8a	behaviour	partial	LevelUp.levelBandPT_closed	S107-NumbersandSymbols	The bounded level band sets base power and toughness only inside its inclusive counter range. General ability grants remain open.
-107.8b	behaviour	partial	LevelUp.levelBandPT_open	S107-NumbersandSymbols	The upper band sets base power and toughness from its threshold onward. General ability grants remain open.
+107.8	behaviour	proved-guarded	LevelUp.levelBandAbility_live; LevelUp.levelBandGrant_below	Level symbols	Registered level bands use the permanent’s current level counters to supply base power, toughness, and the listed ability-table entries.
+107.8a	behaviour	proved-guarded	LevelUp.levelBandPT_closed; LevelUp.levelBandGrant_below	Level symbols	A registered bounded level band supplies its characteristics and abilities from its lower count through its upper count.
+107.8b	behaviour	proved-guarded	LevelUp.levelBandPT_open; LevelUp.levelBandGrant_below	Level symbols	A registered upper level band supplies its characteristics and abilities once the permanent reaches its threshold.
 107.9	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.10	none	open		S107-NumbersandSymbols	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 107.11	behaviour	proved	CovW4_K34.pd_pw	B7	The planeswalker face of the planar die logs the planeswalk symbol and triggers its inherent ability.
@@ -2609,9 +2609,9 @@ rule	class	status	theorem	needs	note
 710.4	behaviour	partial	CovW1_K13.leave_normal	B1	SWEEP: partial stays: needs a flipped status: the machine turns permanents over through Game.tfq/tback (TransformLoop), with no flip-specific record and no guard against turning a flipped permanent back; the "no memory after leaving" half is CovW1_K13.leave_normal
 710.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: flip alternative name may be chosen
 711.1	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-711.2	behaviour	partial	LevelUp.levelBandAbility_live; UNowPT.levelBandRow_off	Leveler	The canonical layer pass reads the level counter band for the listed base power and toughness. The same condition is not yet used to grant all abilities listed under a level bar.
-711.2a	behaviour	partial	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_closed	Leveler	A bounded level bar sets canonical base power and toughness from its lower threshold through its upper threshold. The abilities in the bar remain open.
-711.2b	behaviour	partial	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_open	Leveler	An upper level bar sets canonical base power and toughness starting at its threshold. The abilities in the bar remain open.
+711.2	behaviour	proved-guarded	LevelUp.levelBandAbility_live; LevelUp.levelBandGrant_below	Leveler	The canonical characteristics pass reads each level band from current counters and supplies the registered characteristics and ability-table entries.
+711.2a	behaviour	proved-guarded	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_closed; LevelUp.levelBandGrant_below	Leveler	A registered bounded level bar supplies base power, toughness, and its configured abilities throughout the inclusive counter range.
+711.2b	behaviour	proved-guarded	LevelUp.levelBandAbility_live; LevelUp.levelBandPT_open; LevelUp.levelBandGrant_below	Leveler	A registered upper level bar supplies base power, toughness, and its configured abilities once the permanent reaches the threshold.
 711.3	none	open		S711-LevelerCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 711.4	behaviour	proved-guarded	LevelUp.ab_index; LevelUp.luAb_sorc; LevelUp.resolves_level	Leveler	The level-up ability is part of the card’s ordinary activated ability table at any level counter count.
 711.5	behaviour	proved	CtrKinds.band_below		

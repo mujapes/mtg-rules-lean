@@ -116,4 +116,16 @@ theorem levelBandAbility_live (g : Game) (source low : Nat) (high : Option Nat)
     UNowPT.levelBandOn g source (levelBandAbility low high power toughness).levelBand = band low high o.p := by
   simp [UNowPT.levelBandOn, levelBandAbility, found]
 
+/-- Configure the ability-table entry printed in this level band. -/
+def levelBandGrant (leveler low : Nat) (high : Option Nat) (template index : Nat) : List Int :=
+  [(leveler : Int), (low : Int), (high.map Int.ofNat).getD (-1), (template : Int), (index : Int)]
+
+theorem levelBandGrant_below (g : Game) (o : GO) (leveler low : Nat)
+    (high : Option Nat) (template index : Nat) (below : levelC o.p < low) :
+    UNow.levelAbilityLine g o (levelBandGrant leveler low high template index) = none := by
+  have insufficient : ¬ ((low : Int) ≤ (o.p.ctrs.count SB.CK.level : Int)) := by
+    change ¬ ((low : Int) ≤ (levelC o.p : Int))
+    omega
+  simp [UNow.levelAbilityLine, levelBandGrant, insufficient]
+
 end CR.LevelUp

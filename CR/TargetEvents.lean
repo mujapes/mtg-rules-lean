@@ -259,13 +259,24 @@ private theorem revealAll_counterStamps : ∀ (l : List Nat) (g : Game),
     · rfl
     · simp [Ext.emit, Ext.put, RevealLoop.revTag, counterStampTag]
 
+private theorem revealAll_levelGrants : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext UNow.levelGrantTag = g.ext UNow.levelGrantTag
+  | [], _ => rfl
+  | i :: l, g => by
+    rw [List.foldl_cons, revealAll_levelGrants l]
+    unfold RevealLoop.revealOne
+    split
+    · rfl
+    · simp [Ext.emit, Ext.put, RevealLoop.revTag, UNow.levelGrantTag]
+
 /-- The layer pass uses the layer store, impending, sticker and counter timestamp records.
 The event log is needed for the current holders of stickers. -/
 def uG (g : Game) : Game :=
   { g with tback := [], ext := fun t =>
       if t == lsTag then g.ext lsTag else if t == 20 then g.ext 20
       else if t == StickerTrace.tag then g.ext StickerTrace.tag
-      else if t == counterStampTag then g.ext counterStampTag else [] }
+      else if t == counterStampTag then g.ext counterStampTag
+      else if t == UNow.levelGrantTag then g.ext UNow.levelGrantTag else [] }
 
 theorem uNow_view (tb : Nat → TyV) (g : Game) (o : GO) :
     UNow.uNow tb g o = UNow.uNow tb (uG g) o := rfl
@@ -299,7 +310,7 @@ theorem uG_post (g : Game) (n0 : Nat) :
   have h2 := revealAll_20 (RevealLoop.leftDown g) g
   have h3 := (revealAll_stickers (RevealLoop.leftDown g) g).1
   unfold uG EnterTF.postMove RevealLoop.revealAll
-  simp only [h1, h2, h3, revealAll_counterStamps]
+  simp only [h1, h2, h3, revealAll_counterStamps, revealAll_levelGrants]
 
 private theorem post_holders (g : Game) (n0 : Nat) (r : List Int) :
     StickerTrace.holder (EnterTF.postMove g n0).evs r = StickerTrace.holder g.evs r :=

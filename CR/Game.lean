@@ -1331,8 +1331,26 @@ def stickerAbilityLine (g : Game) (record : List Int) : Option (List Int) := do
     some [holder, abRk, 0, Int.ofNat template, record.getD 4 0, -1, Int.ofNat index]
   else none
 
+def levelGrantTag : Nat := 141
+
+/-- A level bar registers its leveler name, inclusive lower and optional
+upper bounds, and the ability table entry it supplies. -/
+def levelAbilityLine (g : Game) (o : GO) : List Int → Option (List Int)
+  | [name, low, high, template, index] =>
+    let levels := (o.p.ctrs.count SB.CK.level : Int)
+    if onBf o && !(g.out.any (·.1 == o.p.id)) && (l1 g o.p).name == name.toNat &&
+      0 ≤ low && low ≤ levels && (high < 0 || levels ≤ high) then
+      some [(o.p.id : Int), abRk, 0, template, (o.p.ts : Int), -1, index]
+    else none
+  | _ => none
+
+def levelAbilityLines (g : Game) : List (List Int) :=
+  match g.ext levelGrantTag with
+  | [] => []
+  | rows => g.objs.flatMap fun o => rows.filterMap (levelAbilityLine g o)
+
 def abilityLines (g : Game) : List (List Int) :=
-  g.ext lsTag ++ (g.ext StickerTrace.tag).filterMap (stickerAbilityLine g)
+  (g.ext lsTag ++ levelAbilityLines g) ++ (g.ext StickerTrace.tag).filterMap (stickerAbilityLine g)
 
 /-- every live store row, type rows first -/
 def uRows (g : Game) : List URow :=
