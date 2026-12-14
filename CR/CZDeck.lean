@@ -238,6 +238,22 @@ def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
   | .ext t a => if t = pwTag then (a.head?.map (fun p => (p.toNat, p.toNat))).toList else []
   | _ => []
 
+/-- 901.8: a resolved planeswalking ability uses the roller's planar deck. -/
+def planeswalkingEffect (player : Nat) : EffI :=
+  .book (planeswalk player) (planeswalk_book player)
+
+/-- Configure the planar special action and its inherent trigger together.
+The final row index is shared by the trigger collector and effect lookup. -/
+def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game) : Option (Rules × Game) :=
+  let row := g.gT.length
+  if planechase g && row < 64 && rules.table.n ≤ 64 then
+    some ({ rules with
+      sa := fun key => if key = actionKey then planarDie else rules.sa key
+      eff := fun entry => if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
+        else rules.eff entry },
+      { g with gT := g.gT ++ [pwRow] })
+  else none
+
 /-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
 planar controller (the active player, 311.5/901.6) -/
 def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>

@@ -244,6 +244,15 @@ theorem pd_blank (pl : Nat) (g : Game) (h1 : g.dieO g.nRand 6 ≠ pdChaos) (h2 :
     (planarDie.run pl g).evs = g.evs ++ [Event.roll pl 6 (g.dieO g.nRand 6) 2] := by
   rw [(pd_run pl g).1]; simp [pdEvs, h1, h2]
 
+/-- 901.9a: the paid action's blank face produces no planar effect. -/
+theorem pd_blank_action (pos : TurnPos) (c : CS) (player : Nat)
+    (hc : c.ps.s.g.dieO c.ps.s.g.nRand 6 ≠ pdChaos)
+    (hp : c.ps.s.g.dieO c.ps.s.g.nRand 6 ≠ pdPW) :
+    (specialActionApply planarDie pos c player).ps.s.g.evs =
+      c.ps.s.g.evs ++ [Event.roll player 6 (c.ps.s.g.dieO c.ps.s.g.nRand 6) 2,
+        Event.ext planarRollTag [(pos.turn : Int), (player : Int)]] := by
+  simp [specialActionApply, specialActionAt, setGame, SAct.run, planarDie, pdEvs, hc, hp]
+
 /-- THEOREM (901.9b, 311.7, 107.12, 311.5, 901.6): the {CHAOS} face: chaos ensues, and with the chaos row in
 the game's inherent table every face-up plane's chaos ability triggers, controlled by the planar
 controller (the active player) -/
@@ -270,10 +279,38 @@ theorem pd_pw (pl : Nat) (g : Game) (h : g.dieO g.nRand 6 = pdPW) (j : Nat) (ht 
   refine ⟨j, pwRow, by simpa [SAct.run, planarDie] using ht, (pl, pl), ?_, rfl⟩
   simp [pwRow]
 
-/-- the planeswalking ability's effect (901.8): its controller planeswalks -/
-def pwE (pl : Nat) : EffI := .book (planeswalk pl) (planeswalk_book pl)
+/-- The configured row produces the roller's stack key, and that key
+resolves to the planeswalk effect through the ordinary ability lookup. -/
+theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
+    (configured : Rules) (start : Game) (player : Nat)
+    (hsetup : configurePlanechase rules actionKey g = some (configured, start))
+    (hplayer : player < 64) (hface : start.dieO start.nRand 6 = pdPW) :
+    let key := (player, gtKey g.gT.length player player)
+    configured.sa actionKey = planarDie ∧
+      (⟨player, key⟩ : Waiting (Nat × Nat)) ∈
+        gtFires (planarDie.run player start) (Event.ext pwTag [(player : Int)]) ∧
+      ∀ state chs kicks, (effChosen configured chs kicks key).run state = planeswalk player state := by
+  unfold configurePlanechase at hsetup
+  dsimp only at hsetup
+  split at hsetup
+  · rename_i h
+    simp only [Option.some.injEq, Prod.mk.injEq] at hsetup
+    obtain ⟨rfl, rfl⟩ := hsetup
+    have hrow : g.gT.length < 64 := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      exact h.1.2
+    have hregistered : (g.gT ++ [pwRow])[g.gT.length]? = some pwRow := by
+      simp
+    have hkey := KwTrigGen.gtKey_dec player g.gT.length player player hrow hplayer
+    have hne : gtKey g.gT.length player player ≠ 0 := by simp [gtKey, ktBase]
+    refine ⟨by simp, (pd_pw _ _ hface _ hregistered).2, ?_⟩
+    intro state chs kicks
+    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect, EffI.run]
+  · cases hsetup
 
-theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := by simp [pwE, EffI.run]
+abbrev pwE := planeswalkingEffect
+
+theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := rfl
 
 /-! ## encounter, set in motion: inherent rows -/
 

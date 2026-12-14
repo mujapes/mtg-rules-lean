@@ -3060,11 +3060,11 @@ rule	class	status	theorem	needs	note
 901.6	behaviour	open		B3	
 901.7	behaviour	open		B3	
 901.7a	behaviour	open		B3	
-901.8	behaviour	open	Events.Event	needs planeswalking ability (Planechase)	needs planeswalking ability (Planechase)
+901.8	behaviour	proved-guarded	CovW4_K34.pw_configured	needs planeswalking ability (Planechase)	The Planechase configuration installs the inherent trigger and the roller’s planeswalk effect together.
 901.9	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_payment; CovW4_K34.pd_action_count; CovW4_K34.pd_effect_count; CovW4_K34.pd_taken	B3	Priority, empty stack, main phase, and payment use the live special-action path.
-901.9a	behaviour	open		B3	
+901.9a	behaviour	proved	CovW4_K34.pd_blank_action; SpecialNoStack.sa_keeps_priority	B3	A blank face records the roll and the action count, with no planar effect.
 901.9b	behaviour	open		B3	
-901.9c	behaviour	open		B3	
+901.9c	behaviour	proved-guarded	CovW4_K34.pd_taken; CovW4_K34.pw_configured; SpecialNoStack.sa_keeps_priority	B3	Configured Planechase rolls trigger the inherent planeswalking ability for the roller.
 901.9d	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	B3	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 901.10	behaviour	open		B3	
 901.10a	behaviour	open		B3	
