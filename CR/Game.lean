@@ -2185,13 +2185,26 @@ theorem ctlLive_cases (g : Game) (o : GO) (P : Nat → Prop) (hin : ∀ pl, ctlI
       · exact hm j
 
 
+/-- 701.54a: another player gaining control removes the Ring-bearer
+designation. Regaining control does not restore the old designation. -/
+def removeRingBearer (p : SB.Perm) : SB.Perm :=
+  { p with des := p.des.filter (· != .ringBearer) }
+
+@[simp] theorem removeRingBearer_has (p : SB.Perm) :
+    (removeRingBearer p).des.contains .ringBearer = false := by
+  simp [removeRingBearer, List.contains_iff_mem]
+
 /-- layer 2 written into a permanent (base remembered first) -/
 def ctlO (g : Game) (o : GO) : GO :=
   if o.zone == .battlefield then
     let p' : Perm := { o.p with bctl := some (baseCtl o), ctrl := ctlLive g o }
     -- 302.6: a new controller has not controlled it continuously since its turn began
-    { o with p := if ctlLive g o == o.p.ctrl then p' else p'.setF SB.Flag.sick }
+    { o with p := if ctlLive g o == o.p.ctrl then p' else (removeRingBearer p').setF SB.Flag.sick }
   else o
+
+theorem ctlO_loses_ring_bearer (g : Game) (o : GO) (battlefield : o.zone = .battlefield)
+    (changed : ctlLive g o ≠ o.p.ctrl) : (ctlO g o).p.des.contains .ringBearer = false := by
+  simp [ctlO, battlefield, changed, SB.Perm.setF, removeRingBearer]
 
 /-- recompute layer 2 for every permanent -/
 def setCtl (g : Game) : Game := { g with objs := g.objs.map (ctlO g) }

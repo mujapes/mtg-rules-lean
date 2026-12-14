@@ -358,7 +358,7 @@ theorem setCtl_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (setCtl g) :
   intro o ho; obtain ⟨x, hx, rfl⟩ := GameLeaveAll.mem_setCtl ho
   unfold ctlO; split
   · have := ctlLive_seat g x h (h x hx).2
-    split <;> exact ⟨(h x hx).1, by simpa [SB.Perm.setF] using this⟩
+    split <;> exact ⟨(h x hx).1, by simpa [SB.Perm.setF, removeRingBearer] using this⟩
   · exact h x hx
 
 theorem purgeFC_seats {n : Nat} (R : Rules) (s : FC) (h : Seats n s.cc.c.ps.s.g) : Seats n (purgeFC R s).cc.c.ps.s.g :=

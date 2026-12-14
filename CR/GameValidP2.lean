@@ -223,10 +223,14 @@ theorem animF_keep (x : GO) : (animF x).p.ctrl = x.p.ctrl ∧ (animF x).owner = 
 /-- 302.6: a permanent that changes controller has not been under its new controller's
 control continuously since their most recent turn began -/
 def gainCtl (p : SB.Perm) (pl : Nat) : SB.Perm :=
-  if p.ctrl == pl then p else ({ p with ctrl := pl }).setF SB.Flag.sick
+  if p.ctrl == pl then p else (removeRingBearer { p with ctrl := pl }).setF SB.Flag.sick
 
 @[simp] theorem gainCtl_id (p : SB.Perm) (pl : Nat) : (gainCtl p pl).id = p.id := by
   unfold gainCtl; split <;> rfl
+
+theorem gainCtl_loses_ring_bearer (p : SB.Perm) (pl : Nat) (changed : p.ctrl ≠ pl) :
+    (gainCtl p pl).des.contains .ringBearer = false := by
+  simp [gainCtl, changed, SB.Perm.setF, removeRingBearer]
 
 /-- GAPS 134: p becomes (on) / stops being (off) designation d; designations are a set
 (701.15d etc.: becoming it again does nothing) -/

@@ -199,7 +199,7 @@ def ctlW (s : WG) : WG := { s with g := ctlG s.g }
 theorem ctlO_keep (g : Game) (o : GO) : (ctlO g o).p.id = o.p.id ∧ (ctlO g o).zone = o.zone ∧
     (ctlO g o).token = o.token ∧ (ctlO g o).owner = o.owner := by
   unfold ctlO; split
-  · split <;> simp [SB.Perm.setF]
+  · split <;> simp [SB.Perm.setF, removeRingBearer]
   · exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem mem_setCtl {g : Game} {o : GO} (h : o ∈ (setCtl g).objs) : ∃ x ∈ g.objs, o = ctlO g x := by

@@ -275,7 +275,7 @@ def ctrlAt (g : Game) (t : Nat) : Nat := ((objAt g t).map (·.p.ctrl)).getD 0
 theorem gainCtl_ctrl (p : SB.Perm) (pl : Nat) : (gainCtl p pl).ctrl = pl := by
   unfold gainCtl; split
   · rename_i h; simpa using h
-  · simp [SB.Perm.setF]
+  · simp [SB.Perm.setF, removeRingBearer]
 
 /-- 701.12: exchange control of a and b: read both controllers as it resolves; if both are there with
 different controllers, each controller gains the other's permanent, else nothing happens -/
