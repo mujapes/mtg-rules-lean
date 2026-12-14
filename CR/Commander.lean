@@ -125,6 +125,28 @@ theorem commanderCardIn_spec (z : Zone) (o : GO) :
       o.zone = z ∧ o.partOf = none ∧ o.cmdr.isSome = true ∧ o.token = false ∧ o.copy = false := by
   simp [commanderCardIn, designatedCard, and_assoc]
 
+/-- 903.3e: look up a player's commander objects by ownership in every game
+zone, including hidden zones. A merged permanent represents its components. -/
+def yourCommanders (g : Game) (player : Nat) : List GO :=
+  g.objs.filter (fun o => o.owner == player && o.zone != .outside && o.zone != .phased &&
+    (commanderCardIn o.zone o || commanderPermanent g o))
+
+/-- Read from the current game using the relevant characteristic accessor. -/
+def yourCommanderValues (read : Game → GO → α) (g : Game) (player : Nat) : List α :=
+  (yourCommanders g player).map (read g)
+
+theorem yourCommanderValues_contains (read : Game → GO → α) (g : Game)
+    (player : Nat) (o : GO) (present : o ∈ g.objs) (owner : o.owner = player)
+    (inGame : o.zone ≠ .outside) (inZone : o.zone ≠ .phased)
+    (designated : commanderCardIn o.zone o = true) :
+    read g o ∈ yourCommanderValues read g player := by
+  apply List.mem_map_of_mem
+  exact List.mem_filter.mpr ⟨present, by simp [owner, inGame, inZone, designated]⟩
+
+/-- Current characteristics supported by the unified continuous-effect reader. -/
+def yourCommanderLayers (g : Game) (player : Nat) : List UNow.CV :=
+  yourCommanderValues (fun g o => UNow.uNow g.tbase g o o.p.id) g player
+
 /-! ## 903.8 casting from the command zone on the game -/
 def findIn (g : Game) (z : Zone) (pl i : Nat) : Option GO :=
   g.objs.find? fun o => o.p.id == i && o.zone == z && holderOf o == pl
