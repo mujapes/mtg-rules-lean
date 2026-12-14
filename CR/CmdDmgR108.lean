@@ -91,9 +91,9 @@ theorem move_keeps_cmdr (g : Game) (o : GO) (z : Zone) :
 dealt 21 or more combat damage by the same commander loses the game (games without shared life
 or emperors) -/
 theorem cmd21_loses (g : Game) (k c : Nat) (p : SB.Pl) (hs : shared g = false) (he : empG g = false)
-    (hk : g.pls[k]? = some p) (hin : p.lost = false) (h21 : 21 ≤ total p.cdm c) :
+    (hk : g.pls[k]? = some p) (hin : p.lost = false) (enabled : p.commanderDamageLoses = true) (h21 : 21 ≤ total p.cdm c) :
     ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
-  have hl : SB.loses p = true := by simp [SB.loses, hin, total_mem p.cdm c h21]
+  have hl : SB.loses p = true := by simp [SB.loses, hin, enabled, total_mem p.cdm c h21]
   have ha : applies g = true := by
     have : (plView g).any SB.loses = true := by
       rw [TeamR104.plain_view g hs he]; exact List.any_eq_true.mpr ⟨p, List.mem_of_getElem? hk, hl⟩
@@ -104,9 +104,9 @@ theorem cmd21_loses (g : Game) (k c : Nat) (p : SB.Pl) (hs : shared g = false) (
 /-- THEOREM (704.6c in a Two-Headed Giant Commander game, 810): the same with shared life: the
 player's own commander-damage total is read by the team view -/
 theorem cmd21_loses_shared (g : Game) (k c : Nat) (p : SB.Pl) (hs : shared g = true)
-    (hk : g.pls[k]? = some p) (hin : p.lost = false) (h21 : 21 ≤ total p.cdm c) :
+    (hk : g.pls[k]? = some p) (hin : p.lost = false) (enabled : p.commanderDamageLoses = true) (h21 : 21 ≤ total p.cdm c) :
     ∃ q, (step g).pls[k]? = some q ∧ q.lost = true := by
-  have hl : SB.loses (tv g k p) = true := by rw [TeamR104.tv_loses]; simp [hin, total_mem p.cdm c h21]
+  have hl : SB.loses (tv g k p) = true := by rw [TeamR104.tv_loses]; simp [hin, enabled, total_mem p.cdm c h21]
   rw [TeamR104.step_get g k p hs hk (TeamR104.applies_of g k p hs hk hl), if_pos hl]; exact ⟨_, rfl, rfl⟩
 
 /-- a concrete model of the hypotheses: one player, not lost, 21 from commander 0 -/

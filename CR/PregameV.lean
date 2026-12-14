@@ -558,7 +558,10 @@ def lifeEntry (c : Cfg) (g : Game) (pl : Nat) : Int :=
 /-- 103.4: starting life totals -/
 def setLife (c : Cfg) (g : Game) : Game :=
   { g with
-    pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := lifeEntry c g x.1 }),
+    pls := (List.range g.pls.length).zip g.pls |>.map (fun x =>
+      { x.2 with
+        life := lifeEntry c g x.1
+        commanderDamageLoses := c.v != .brawl2 && c.v != .brawlM }),
     tshare := g.tshare || (c.v == .twoHG && g.team.isSome) }
 
 /-- 904.2: the normal Archenemy setup is one seat against a team. It uses

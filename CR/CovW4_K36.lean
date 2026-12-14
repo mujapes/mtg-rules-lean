@@ -61,6 +61,16 @@ theorem pregameVG_pls (c : Cfg) (n sh0 ml) (g : Game) :
   · have hp := setupOpening_fields c n { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
     exact hp.1
 
+/-- 903.12h: the live player records use the usual non-commander
+loss conditions in both two-player and multiplayer Brawl. -/
+theorem pregame_brawl_loss_check (c : Cfg) (n sh0 ml) (g : Game) (seat : Nat)
+    (brawl : c.v = .brawl2 ∨ c.v = .brawlM) (p : SB.Pl)
+    (h : (pregameVG c n sh0 ml g).pls[seat]? = some p) :
+    SB.loses p = (!p.lost && (decide (p.life ≤ 0) || p.drewEmpty || decide (10 ≤ p.poison))) := by
+  rw [pregameVG_pls] at h
+  rcases brawl with brawl | brawl <;> simp [PregameV.setLife, brawl] at h <;>
+    obtain ⟨_, _, _, rfl⟩ := h <;> simp [SB.loses]
+
 /-- THEOREM (103.4, 103.4d, 103.4e, 119.1b, 313.7, 903.7): in an individual-life game each
 player's life total is the variant's starting life: two-player Brawl 25, multiplayer
 Brawl 30, Commander 40, the archenemy 40, Vanguard 20 plus the vanguard's life modifier, else 20 -/

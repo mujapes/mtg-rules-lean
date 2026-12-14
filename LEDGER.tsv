@@ -3136,7 +3136,7 @@ rule	class	status	theorem	needs	note
 903.12e	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.12f	behaviour	proved	VariantLife.brawl_two	B3	R107 with brawl_multi
 903.12g	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-903.12h	behaviour	open		B3	
+903.12h	behaviour	proved	CovW4_K36.pregame_brawl_loss_check	B3	Pregame disables the commander-damage loss condition in two-player and multiplayer Brawl. Life, empty-library draws, and poison can still cause a loss.
 903.13	heading	open			
 903.13a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.13b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

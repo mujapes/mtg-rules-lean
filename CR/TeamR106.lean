@@ -184,8 +184,8 @@ theorem emperor_no_share (g : Game) (pl : Nat) (c : CAct) :
 lost: the hypotheses of `emperor_lost_team_loses` hold for seat 0 -/
 def we : Game where
   objs := []
-  pls := [⟨20, 0, false, false, [], [], false, []⟩, ⟨0, 0, false, true, [], [], false, []⟩, ⟨20, 0, false, false, [], [], false, []⟩,
-          ⟨20, 0, false, false, [], [], false, []⟩, ⟨20, 0, false, false, [], [], false, []⟩, ⟨20, 0, false, false, [], [], false, []⟩]
+  pls := [⟨20, 0, false, false, [], [], false, [], true⟩, ⟨0, 0, false, true, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩,
+          ⟨20, 0, false, false, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩, ⟨20, 0, false, false, [], [], false, [], true⟩]
   team := some (fun k => k / 3)
   emp := some (fun t => 3 * t + 1)
 

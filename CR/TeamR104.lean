@@ -27,9 +27,9 @@ theorem tvl_get (g : Game) : ∀ (i j : Nat) (ps : List SB.Pl), (tvl g i ps)[j]?
 
 /-- the loss test the machine applies to seat k with record p in a shared-team game -/
 theorem tv_loses (g : Game) (k : Nat) (p : SB.Pl) : SB.loses (tv g k p) =
-    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || decide (poisonCap g k ≤ teamPoison g k) || p.cdm.any (fun e => decide (21 ≤ e.2)))) := by
+    (!p.lost && (decide (teamLife g k ≤ 0) || p.drewEmpty || mateLost g k || decide (poisonCap g k ≤ teamPoison g k) || (p.commanderDamageLoses && p.cdm.any (fun e => decide (21 ≤ e.2))))) := by
   simp only [SB.loses, tv]
-  by_cases h1 : teamLife g k ≤ 0 <;> by_cases h2 : poisonCap g k ≤ teamPoison g k <;> simp [h1, h2] <;> cases p.drewEmpty <;> cases mateLost g k <;> cases p.cdm.any (fun e => decide (21 ≤ e.2)) <;> simp
+  by_cases h1 : teamLife g k ≤ 0 <;> by_cases h2 : poisonCap g k ≤ teamPoison g k <;> simp [h1, h2] <;> cases p.drewEmpty <;> cases mateLost g k <;> simp
 
 /-- the SBA round runs whenever a seat's team view loses -/
 theorem applies_of (g : Game) (k : Nat) (p : SB.Pl) (hs : shared g = true) (hk : g.pls[k]? = some p)
@@ -232,8 +232,8 @@ open CR CR.Gm CR.GameValidAll
 /-- a Two-Headed Giant position, seats 0 and 1 against seats 2 and 3; seat 1 alone is below 1 life -/
 def w2 : Game where
   objs := []
-  pls := [⟨5, 0, false, false, [], [], false, []⟩, ⟨-3, 0, false, false, [], [], false, []⟩,
-          ⟨10, 0, false, false, [], [], false, []⟩, ⟨-10, 0, false, false, [], [], false, []⟩]
+  pls := [⟨5, 0, false, false, [], [], false, [], true⟩, ⟨-3, 0, false, false, [], [], false, [], true⟩,
+          ⟨10, 0, false, false, [], [], false, [], true⟩, ⟨-10, 0, false, false, [], [], false, [], true⟩]
   team := some (fun k => k / 2)
   tshare := true
 
