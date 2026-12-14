@@ -63,7 +63,7 @@ def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any (
 def step (g : G) : G :=
   if applies g then
     { pls := g.pls.map fun p => if loses p then { p with lost := true } else p,
-      bf := (g.bf.filter fun o => !dies g o).map (fixP g), team := g.team }
+      bf := (g.bf.filter fun o => !dies g o).map (fixP g), team := g.team, nameClass := g.nameClass }
   else g
 
 def w (o : Perm) : Nat := 1 + o.plus + o.minus + o.capped + (if o.attached.isSome then 1 else 0)
