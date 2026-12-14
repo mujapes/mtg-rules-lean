@@ -319,7 +319,14 @@ def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
   | c :: cs => if c.owner == pl && q c then some (c, cs) else (pickOut pl q cs).map (fun r => (r.1, c :: r.2))
 
 /-- 400.7/400.11b: a card brought into the game is a new object (fresh id), owned and controlled by pl -/
-def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO := { zone := z, owner := pl, p := ({ c.p with id := n, ctrl := pl, ts := n }).reborn }   -- W1: 613.7d
+def newOut (c : GO) (pl : Nat) (z : Zone) (n : Nat) : GO :=
+  { zone := z, owner := pl, p := ({ c.p with id := n, ctrl := pl, ts := n }).reborn
+    nrm := c.nrm, alt := c.alt, lay := c.lay, cmdr := c.cmdr }
+
+theorem newOut_card_data (c : GO) (pl : Nat) (z : Zone) (n : Nat) :
+    let moved := newOut c pl z n
+    moved.nrm = c.nrm ∧ moved.alt = c.alt ∧ moved.lay = c.lay ∧ moved.cmdr = c.cmdr :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
 into zone z (any zone but the stack and outside itself; onto the battlefield as a new permanent,

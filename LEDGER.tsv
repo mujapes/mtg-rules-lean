@@ -815,7 +815,7 @@ rule	class	status	theorem	needs	note
 400.10	behaviour	open		S400-General	cited only in module header SameZoneMove | W1 open: command -> command new object: as 400.8 (W6)
 400.11	none	open	Zones.Zone	S400-General	R101 (d) definition of outside the game
 400.11a	none	open	GameMain.Fresh	S400-General	R101 (d) sideboard is outside the game
-400.11b	behaviour	proved	CovW1b_K10.from_outside	R101 (c) needs outside cards staying until game end	R101 (c) needs outside cards staying until game end | W1b: the card leaves the outside list and is a new object in the game
+400.11b	behaviour	proved	CovW1b_K10.from_outside; GameValid.newOut_card_data	R101 (c) needs outside cards staying until game end	R101 (c) needs outside cards staying until game end | W1b: the card leaves the outside list and is a new object in the game
 400.11c	behaviour	proved	OutsideGame.run_outside_eq		
 400.12	behaviour	proved	ZoneAll.all_cards		
 401.1	behaviour	open	KwCtrLoop.ingest_top	R101 (c) theorem is 702.115a's; needs deck-becomes-library	R101 (c) theorem is 702.115a's; needs deck-becomes-library
