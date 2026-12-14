@@ -463,10 +463,20 @@ def evTable : List EvKw := [evFlying, evShadowA, evShadowB, evHorse, evFear, evI
 def EvKw.allows (r : EvKw) (g : Game) (ao bo : GO) : Bool :=
   !kwOn g (if r.onBlocker then bo else ao) r.flag || r.ok g ao bo
 
+/-- 113.12: a blocking quality is stored separately from ability effects.
+A row [attacker] persists, and [attacker, cleanup] lasts through that turn. -/
+def unblockableQualityTag : Nat := 102
+
+def unblockedByQuality (g : Game) (attacker : Nat) : Bool :=
+  (g.ext unblockableQualityTag).any fun
+    | [id] => id == (attacker : Int)
+    | [id, expiry] => id == (attacker : Int) && decide ((g.cleanups : Int) ≤ expiry)
+    | _ => false
+
 /-- every evasion entry allows blocker b on attacker a (gone objects: no restriction here) -/
 def evPass (g : Game) (b a : Nat) : Bool :=
   match objById g a, objById g b with
-  | some ao, some bo => evTable.all fun r => r.allows g ao bo
+  | some ao, some bo => !unblockedByQuality g a && evTable.all (fun r => r.allows g ao bo)
   | _, _ => true
 
 /-- 702.111b: a menace attacker keeps its blocks only if two or more distinct creatures block it -/

@@ -21,8 +21,8 @@ theorem mem_blkDecl (s : CC) (B : List (Nat × Nat)) (p : Nat × Nat) (hp : p �
 
 theorem pass_entry (g : Game) (b a : Nat) (ao bo : GO) (ha : objById g a = some ao) (hb : objById g b = some bo)
     (h : evPass g b a = true) (r : EvKw) (hr : r ∈ evTable) : r.allows g ao bo = true := by
-  simp only [evPass, ha, hb, List.all_eq_true] at h
-  exact h r hr
+  simp only [evPass, ha, hb, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2 r hr
 
 /-- THEOREM (702.9b): a kept block on a flying attacker is by a creature with flying or reach -/
 theorem flying_blocked_by (s : CC) (B) (p : Nat × Nat) (hp : p ∈ blkDecl s B) (ao bo : GO)

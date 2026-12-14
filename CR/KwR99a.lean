@@ -47,8 +47,8 @@ theorem block_evasion (R ctr cpy dest tgt legal X) (dp : Nat) (B : List (Nat × 
     (ha : objById s.c.ps.s.g a = some ao) (hb : objById s.c.ps.s.g b = some bo)
     (r : EvKw) (hr : r ∈ evTable) : r.allows s.c.ps.s.g ao bo = true := by
   have h := block_evPass R ctr cpy dest tgt legal X dp B s b a hl hn
-  simp only [evPass, ha, hb, List.all_eq_true] at h
-  exact h r hr
+  simp only [evPass, ha, hb, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2 r hr
 
 /-- THEOREM (702.17b): after the loop's block move, an attacker with flying (live) in no band is
 blocked only by creatures with flying or reach -/
