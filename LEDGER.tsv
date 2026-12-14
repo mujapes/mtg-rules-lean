@@ -502,7 +502,7 @@ rule	class	status	theorem	needs	note
 123.6e	behaviour	proved-guarded	CR.Sticker.printedUniqueVowels_le_six	B6	Selected name sticker data supplies the printed word; count distinct case-folded vowels a e i o u y.
 123.7	behaviour	partial	CovW4_K37.ability_sticker	B6	Keyword ability stickers contribute a layer-6 effect on their current holder after public-zone moves. General printed abilities remain open.
 123.7a	behaviour	partial	Sticker.printedAbility_iff	B6	The printed keyword is read from the sticker’s declaration independently of layer effects. General printed abilities remain open.
-123.8	behaviour	partial	CovW4_K37.pt_sticker; Sticker.put_later	B6	The layer-7b reader applies the printed setting effect to the current holder across ordinary public-zone moves. Full type eligibility and timestamp renewal remain open.
+123.8	behaviour	proved-guarded	UNowPT.sticker_pass_row; UNowPT.stickerPTOk_battlefield; Sticker.put_later	B6	The canonical layer-7b pass reads each live sticker at its recorded timestamp. It applies to creatures on the battlefield and to creature or Vehicle cards elsewhere. Public-zone moves retain the sticker on the new holder.
 123.8a	behaviour	proved-guarded	Sticker.printedPT_iff	B6	The printed-power-and-toughness lookup succeeds only for a power and toughness sticker.
 123.9	behaviour	proved-guarded	Sticker.put_art_marker	B6	A placed art sticker can be identified on its object and adds no layer effect.
 200.1	none	open		S200-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour

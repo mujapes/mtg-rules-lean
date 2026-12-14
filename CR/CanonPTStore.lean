@@ -20,6 +20,7 @@ theorem live_pt_store_row (ptab : Nat → List PAb) (k a b : Int) (id time : Nat
   refine ⟨row, ?_, rfl, rfl, ?_⟩
   · apply List.mem_append_left
     apply List.mem_append_left
+    apply List.mem_append_left
     apply List.mem_append_right
     exact List.mem_filterMap.mpr ⟨_, hmem, hstore⟩
   · intro view

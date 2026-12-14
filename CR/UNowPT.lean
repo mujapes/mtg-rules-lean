@@ -1,5 +1,6 @@
 import CR.LayerType
 import CR.LayerOrd
+import CR.StickerTrace
 /-!
 # Layer 7 (613.4a-d) as the last stages of the ONE layer pass (core item 1, 12-11/12 night)
 
@@ -237,9 +238,48 @@ def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   (objIds g).flatMap fun j => (names g).flatMap fun nm =>
     (ptab nm).zipIdx.map fun p => abRow ptab (objIds g) g j nm p.2 p.1
 
+/-- The subtype ID for Vehicle cards in the engine's subtype table. -/
+def vehicleSubtype : Nat := 9003
+
+/-- 123.8: a battlefield holder must be a creature. Away from the
+battlefield the holder must be a creature or Vehicle card. -/
+def stickerPTOk (o : GO) (v : CV) : Bool :=
+  if onBf o then v.ty.cre else !o.token && (v.ty.cre || v.ty.subs.contains vehicleSubtype)
+
+def stickerPRow (g : Game) (record : List Int) : Option PRow :=
+  let holder := StickerTrace.holder g.evs record
+  if record.getD 2 0 == 2 && 0 ≤ holder &&
+      (1 ≤ record.getD 8 0 || holder != record.getD 3 (-1)) then
+    let id := holder.toNat
+    (g.objs.find? (fun o => o.p.id == id && o.zone != .phased && !(g.out.any (·.1 == id)))).map fun o =>
+      ⟨.ptSet, holder, (record.getD 4 0).toNat, false, true,
+        fun m => stickerPTOk o (m id).1, fun _ _ => false,
+        fun _ _ => (record.getD 5 0, record.getD 6 0), none⟩
+  else none
+
+theorem stickerPRow_layer (g : Game) (record : List Int) (row : PRow)
+    (decoded : stickerPRow g record = some row) :
+    row.layer = .ptSet ∧ row.ts = (record.getD 4 0).toNat := by
+  simp only [stickerPRow] at decoded
+  split at decoded
+  · simp only [Option.map_eq_some_iff] at decoded
+    obtain ⟨_, _, same⟩ := decoded
+    cases same
+    exact ⟨rfl, rfl⟩
+  · cases decoded
+
+theorem stickerPTOk_battlefield (o : GO) (v : CV) (battlefield : onBf o = true) :
+    stickerPTOk o v = v.ty.cre := by simp [stickerPTOk, battlefield]
+
 def pRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   g.pteffs.map pteRow ++ (g.ext ptTag).filterMap (storeRow g.cleanups) ++ g.objs.map ctrRow ++
-    absRows ptab g
+    absRows ptab g ++ (g.ext StickerTrace.tag).filterMap (stickerPRow g)
+
+theorem sticker_pass_row (ptab : Nat → List PAb) (g : Game) (record : List Int) (row : PRow)
+    (placed : record ∈ g.ext StickerTrace.tag) (decoded : stickerPRow g record = some row) :
+    row ∈ pRows ptab g ∧ row.layer = .ptSet ∧ row.ts = (record.getD 4 0).toNat := by
+  exact ⟨List.mem_append_right _ (List.mem_filterMap.mpr ⟨record, placed, decoded⟩),
+    stickerPRow_layer g record row decoded⟩
 
 /-! ## The whole pass and the P/T reader -/
 /-- forget stored power / toughness (the records layer 7 writes) -/
