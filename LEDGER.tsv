@@ -1875,7 +1875,7 @@ rule	class	status	theorem	needs	note
 702.36c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.37	heading	open			cited only in module header FaceDown
 702.37a	behaviour	proved	CovW2_K12b.morph_def	BK/702.37-Morph	W2 (2026-12-11)
-702.37b	behaviour	open		BK/702.37-Morph	W2 open: megamorph's +1/+1 counter as it is turned face up: upG has no hook (as 614.1e)
+702.37b	behaviour	proved-guarded	GameValidAll.megamorphCounter_result; GameValidAll.upReady_ok; UpCostLoop.up_accepted	BK/702.37-Morph	The face-down casting profile uses the normal morph path. When the configured megamorph procedure is paid, the +1/+1 counter goes through replacements during the face-up action. Counter triggers are collected before state-based actions.
 702.37c	behaviour	proved	FaceDownCast.costFD_plain		
 702.37d	behaviour	proved	CovR95a.facedown_needs_morph		
 702.37e	behaviour	proved	FaceUpLoop.up_needs_down		

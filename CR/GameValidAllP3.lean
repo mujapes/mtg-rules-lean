@@ -545,6 +545,60 @@ def upPaid (R : Rules) (c : CS) (pl i : Nat) : CS :=
   { c with pools := c.pools.set pl ((upPay R c pl i).getD (c.pools.getD pl {})) }
 
 
+/-- Apply the ordinary replacement pipeline to the counter placed as
+a permanent turns face up through its megamorph procedure. -/
+def megamorphCounter (g : Game) (i : Nat) : Game :=
+  let event := ReplOne.REv.prim i (.plus i 1)
+  let ready := ReplGame.wbG (ReplGame.traceG g event) g
+  match ReplGame.replG g event with
+  | some (.prim src (.plus target amount)) => prim src ready (.plus target amount)
+  | _ => ready
+
+theorem megamorphCounter_result (g : Game) (i n : Nat)
+    (replacement : ReplGame.replG g (.prim i (.plus i 1)) = some (.prim i (.plus i n))) :
+    megamorphCounter g i =
+      prim i (ReplGame.wbG (ReplGame.traceG g (.prim i (.plus i 1))) g) (.plus i n) := by
+  simp [megamorphCounter, replacement]
+
+def upBoard (R : Rules) (g : Game) (i : Nat) : Game :=
+  let faceUp := upG g i (R.upChoice g i)
+  let result := if R.upMega g i then megamorphCounter faceUp i else faceUp
+  { faceUp with objs := result.objs, fresh := result.fresh, evs := result.evs, ext := result.ext }
+
+/-- The counter placement is collected with the completed special
+action, before checking state-based actions. -/
+def upReady (R : Rules) (cc : CC) (player i : Nat) : CC :=
+  let before := cc.c.ps.s.g
+  let ready := { cc with c := setGame (upBoard R before i) (upPaid R cc.c player i) }
+  if R.upMega before i then trigC R.abil R.tmore R.tonce before ready else ready
+
+theorem megamorphCounter_shape (g : Game) (i : Nat) :
+    (megamorphCounter g i).objs.map (fun o => (o.p.id, o.zone)) =
+      g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    g.fresh ≤ (megamorphCounter g i).fresh ∧
+    (megamorphCounter g i).objs.map zt = g.objs.map zt := by
+  unfold megamorphCounter
+  dsimp only
+  split
+  · rename_i src target amount _
+    have written := ReplGame.wbG_book (ReplGame.traceG g (.prim i (.plus i 1))) g
+    have kept := prim_keeps_ids src (ReplGame.wbG (ReplGame.traceG g (.prim i (.plus i 1))) g) (.plus target amount)
+    exact ⟨kept.1.trans (congrArg _ written.1), Nat.le_trans written.2.1 kept.2,
+      (prim_zt _ _ _).trans (congrArg _ written.1)⟩
+  · have written := ReplGame.wbG_book (ReplGame.traceG g (.prim i (.plus i 1))) g
+    exact ⟨congrArg _ written.1, written.2.1, congrArg _ written.1⟩
+
+theorem upBoard_shape (R : Rules) (g : Game) (i : Nat) :
+    (upBoard R g i).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+    g.fresh ≤ (upBoard R g i).fresh ∧ (upBoard R g i).objs.map zt = g.objs.map zt := by
+  unfold upBoard
+  dsimp only
+  have clock := Nat.le_trans (Nat.le_succ g.fresh) (upG_fresh_le g i (R.upChoice g i))
+  split
+  · have h := megamorphCounter_shape (upG g i (R.upChoice g i)) i
+    exact ⟨h.1.trans (stampG_idz g i), Nat.le_trans clock h.2.1, h.2.2.trans (stampG_zt g i)⟩
+  · exact ⟨stampG_idz g i, clock, stampG_zt g i⟩
+
 /-! ## 116.2 special actions exiling a hand card (R31, GAPS 340 (4)): 702.170a/b plot, 702.143a/b foretell -/
 
 /-- the hand card i (never a stack object) -/

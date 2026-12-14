@@ -638,6 +638,7 @@ structure Rules where
   main : Bool
   isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
   mayUp : Game → Nat → Bool := fun _ _ => false   -- 116.2b/702.37e/702.168d/701.40b (R21): face-down permanent i may be turned face up now by its own procedure (it has a morph/disguise cost it would have face up, or is a manifested/cloaked creature card) and the cost is paid (card data + payment choice)
+  upMega : Game → Nat → Bool := fun _ _ => false  -- 702.37b: the selected procedure pays the megamorph cost
   upChoice : Game → Nat → Option Nat := fun _ _ => none  -- 702.37f/702.168e: X chosen for this turn-face-up procedure
   upCost : Game → Nat → Cost := fun _ _ => ⟨{}, 0, 0, {}⟩   -- 702.37e/702.168d (R23, GAPS 315c): the cost of face-down permanent i's turn-face-up procedure (morph/disguise cost; {0} for manifest/cloak of a creature card, 701.40b); the loop pays it from the pool
   extraLands : Nat → Nat := fun _ => 0     -- 305.2: extra land drops a permanent with this name grants its controller

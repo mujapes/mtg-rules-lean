@@ -535,6 +535,19 @@ theorem upC_ok (c : CS) (i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) (choice : O
     Inv (setGame (upG c.ps.s.g i choice) c) ∧ Valid₆ (setGame (upG c.ps.s.g i choice) c).ps.s :=
   ⟨setGame_inv_of_fresh_le _ c h (stampG_idz _ i) (Nat.le_trans (Nat.le_succ _) (upG_fresh_le _ i choice)) (stampG_zt _ i), v6_of_back c.ps.s _ (keeps_of_map _ _ (stampG_idz _ i).symm) (fun x hx _ => hx) h6⟩
 
+theorem upReady_ok (R : Rules) (cc : CC) (pl i : Nat) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (upReady R cc pl i).c ∧ Valid₆ (upReady R cc pl i).c.ps.s := by
+  obtain ⟨idz, clock, tokens⟩ := upBoard_shape R cc.c.ps.s.g i
+  have base : Inv (setGame (upBoard R cc.c.ps.s.g i) (upPaid R cc.c pl i)) ∧
+      Valid₆ (setGame (upBoard R cc.c.ps.s.g i) (upPaid R cc.c pl i)).ps.s :=
+    ⟨setGame_inv_of_fresh_le _ _ h idz clock tokens,
+     v6_of_back cc.c.ps.s _ (keeps_of_map _ _ idz.symm) (fun x hx _ => hx) h6⟩
+  unfold upReady
+  dsimp only
+  split
+  · exact trigC_ok _ _ _ _ _ base.1 base.2
+  · exact base
+
 /-- 606.3 (R26, GAPS 322): a loyalty ability of permanent src was already activated this turn
 (any of its loyalty abilities: once per turn per permanent) -/
 def loyUsed (R : Rules) (s : FC) (o : GO) (src : Nat) : Bool :=
@@ -899,7 +912,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .up pl i =>                                                                     -- 116.2b, 708.8
       if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && upOK R s.cc.c.ps.s.g pl i && (upPay R s.cc.c pl i).isSome then
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                         { s.cc with c := setGame (upG s.cc.c.ps.s.g i (R.upChoice s.cc.c.ps.s.g i)) (upPaid R s.cc.c pl i) } }
+                         (upReady R s.cc pl i) }
       else s
     | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
       match saFind R s.cc.c.ps.s.g pl i k with
@@ -1127,9 +1140,9 @@ theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK
   · exact hcm _ _ _
   · rename_i pl j
     split
-    · have l := upC_ok (upPaid R s.cc.c pl j) j h.1 h.2.1 (R.upChoice s.cc.c.ps.s.g j)
+    · have l := upReady_ok R s.cc pl j h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := setGame (upG s.cc.c.ps.s.g j (R.upChoice s.cc.c.ps.s.g j)) (upPaid R s.cc.c pl j) } l.1 l.2
+        (upReady R s.cc pl j) l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · exact h
   · exfalso; exact hi2 ⟨_, _, _, rfl⟩

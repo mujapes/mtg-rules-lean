@@ -28,7 +28,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hd : ∀ ids, Rel s.cc.c.ps.s { s.cc.c.ps.s with g := (discTeamG R s.pos.active ids s.cc.c.ps.s.g).1 })
     (hc : ∀ pl, Rel s.cc.c.ps.s (setGame (concedeG s.cc.c.ps.s.g pl) s.cc.c).ps.s)
     (ho : ∀ pl rk tc ch, Rel s.cc.c.ps.s (setTch (setGame (setOrd s.cc.c.ps.s.g pl rk ch) s.cc.c) pl tc).ps.s)
-    (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upG s.cc.c.ps.s.g i (R.upChoice s.cc.c.ps.s.g i)) s.cc.c).ps.s)
+    (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upBoard R s.cc.c.ps.s.g i) s.cc.c).ps.s)
     (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
     (hsa : ∀ kd i owner a pl k, Rel s.cc.c.ps.s (setGame (saK kd owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i owner a)) (saPaid s.cc.c pl k)).ps.s)   -- W2c: with the kind's bookkeeping (saK)
     (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s)
@@ -79,7 +79,15 @@ by
           · exact refl _
         · exact refl _
     | protect => exact hg _ _ _ _
-    | up pl j => dsimp only; split; exact trans (hm _ _ _ _) (hu _); exact refl _
+    | up pl j =>
+      dsimp only; split
+      · apply trans (hm _ _ _ _)
+        unfold upReady
+        dsimp only
+        split
+        · exact trans (ht _ _ _ _ _) (hu j)
+        · exact hu j
+      · exact refl _
     | exileSA pl j k =>
       dsimp only; split
       · split

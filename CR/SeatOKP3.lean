@@ -183,6 +183,32 @@ theorem upG_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) (choice : Optio
     exact h x hx
   · exact h x hx
 
+theorem megamorphCounter_seats {n : Nat} (g : Game) (i : Nat) (h : Seats n g) :
+    Seats n (megamorphCounter g i) := by
+  unfold megamorphCounter
+  dsimp only
+  have written : Seats n (ReplGame.wbG (ReplGame.traceG g (.prim i (.plus i 1))) g) := by
+    unfold Seats
+    rw [show (ReplGame.wbG (ReplGame.traceG g (.prim i (.plus i 1))) g).objs = g.objs from
+      (ReplGame.wbG_book _ g).1] at ⊢
+    exact h
+  split
+  · exact prim_seats _ _ _ written
+  · exact written
+
+theorem upReady_seats {n : Nat} (R : Rules) (cc : CC) (pl i : Nat) (h : Seats n cc.c.ps.s.g) :
+    Seats n (upReady R cc pl i).c.ps.s.g := by
+  have board : Seats n (upBoard R cc.c.ps.s.g i) := by
+    unfold upBoard Seats
+    dsimp only
+    have face := upG_seats _ i h (R.upChoice cc.c.ps.s.g i)
+    split
+    · exact megamorphCounter_seats _ i face
+    · exact face
+  unfold upReady
+  dsimp only
+  split <;> exact board
+
 theorem trigC_objs (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 theorem withEvs_objs (cc : CC) (es) : (withEvs cc es).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 theorem annW_objs (tgt legal) (cc : CC) : (annW tgt legal cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
@@ -274,7 +300,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
         · exact h
     · exact hcm _ _ _ hRC
     · split
-      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (upG_seats _ _ h (R.upChoice s.cc.c.ps.s.g _))
+      · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (upReady_seats R s.cc _ _ h)
       · exact h
     · split
       · split
