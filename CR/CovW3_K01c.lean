@@ -29,7 +29,7 @@ theorem attackers_are_creatures (ap : Nat) (as : List Nat) (g : Game) (a : Nat) 
   obtain ⟨o, ho, rfl⟩ := List.mem_map.mp he
   obtain ⟨hm, hc⟩ := List.mem_filter.mp ho
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc
-  exact ⟨o, hm, rfl, hc.1.1.1.1.1, hc.1.1.1.1.2, hc.1.1.1.2⟩
+  exact ⟨o, hm, rfl, hc.1.1.1.1.1.1, hc.1.1.1.1.1.2, hc.1.1.1.1.2⟩
 
 /-- THEOREM (302.5, 509.1a): every pair the block declaration may take has an untapped creature of the
 defending player on the battlefield as its blocker -/
@@ -42,6 +42,6 @@ theorem blockers_are_creatures (g : Game) (dp : Nat) (atk : List Nat) (b : Nat �
   obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hx
   obtain ⟨hm, hc⟩ := List.mem_filter.mp ho
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hc
-  exact ⟨o, hm, rfl, hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, ha⟩
+  exact ⟨o, hm, rfl, hc.1.1.1.1.1, hc.1.1.1.1.2, hc.1.1.1.2, ha⟩
 
 end CR.CovW3_K01c

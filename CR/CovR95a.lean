@@ -139,11 +139,21 @@ theorem attack_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
 made by the defending player; in any other step the input does nothing -/
 theorem block_tba (R ctr cpy dest tgt legal X a) (s : FC) (B : List (Nat × Nat))
     (hd : s.cc.c.ps.stepDone = false) :
-    (s.pos.step = .blockers → fcstep R ctr cpy dest tgt legal X a s (.block B) =
+    (s.pos.step = .blockers → s.cc.blocksDeclared = false → fcstep R ctr cpy dest tgt legal X a s (.block B) =
       { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
                        (.block ((s.pos.active + 1) % R.table.n) B) s.cc }) ∧
     (s.pos.step ≠ .blockers → fcstep R ctr cpy dest tgt legal X a s (.block B) = s) := by
-  constructor <;> intro h <;> simp [fcstep, hd, h]
+  constructor
+  · intro h hfirst; simp [fcstep, hd, h, hfirst]
+  · intro h; simp [fcstep, hd, h]
+
+/-- 509.1: once the combined blocker declaration has taken effect, another
+declaration cannot overwrite it. -/
+theorem block_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
+    (B : List (Nat × Nat)) (hd : s.cc.c.ps.stepDone = false)
+    (h : s.cc.blocksDeclared = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.block B) = s := by
+  simp [fcstep, hd, h]
 
 /-- THEOREM (703.4k): the combat damage assignment is the turn-based action of the combat damage
 step; in any other step the input does nothing -/

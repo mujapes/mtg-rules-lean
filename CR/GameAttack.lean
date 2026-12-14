@@ -21,7 +21,7 @@ structure FA where
 
 /-- 508.1a candidates: untapped creatures of the active player on the battlefield -/
 def eligible (g : Game) (ap : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == ap && !o.p.tapped && (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == ap && !o.p.tapped && (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 def tapIds (as : List Nat) (g : Game) : Game :=
   { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }
@@ -78,7 +78,7 @@ theorem eligible_not_sick (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at hc
-  exact ⟨o, ho, rfl, hc.1.2, hc.1.1.2, hc.1.1.1.2⟩
+  exact ⟨o, ho, rfl, hc.1.1.2, hc.1.1.1.2, hc.1.1.1.1.2⟩
 
 /-- 508.1: attackers are declared once per declare attackers step (also when none are chosen) -/
 theorem declare_once (r : Decl.Rules Nat) (fa : FA) (A B : List Nat) (h : declare r fa A ≠ fa) :
@@ -95,6 +95,6 @@ theorem eligible_no_defender (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-  exact ⟨o, ho, rfl, hc.2⟩
+  exact ⟨o, ho, rfl, hc.1.2⟩
 
 end CR.Gm

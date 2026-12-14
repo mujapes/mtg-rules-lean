@@ -935,7 +935,7 @@ rule	class	status	theorem	needs	note	wired
 507.1	behaviour	open	TurnTBA.atStart	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	atStart def only; need loop theorem that beginning of combat chooses defending player in multiplayer	
 507.2	behaviour	proved-island	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)	helper
 508.1	behaviour	partial	CovR95a.attack_illegal_target_rollback	Full declaration restrictions and requirements in the canonical loop	The canonical input rejects the entire declaration for a bad target, ineligible attacker, duplicate, or an already completed declaration. See CovR95a.attack_repeat_rollback.	loop
-508.1a	behaviour	proved	DeclM.attacker_can_attack		R112: restated on the machine (DeclM.attacker_can_attack)	loop
+508.1a	behaviour	proved	DeclM.attacker_can_attack		The declaration accepts untapped eligible creatures and excludes creatures that are also battles.	loop
 508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender	Full shared-team declaration and defending-player selection	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration.	loop
 508.1c	behaviour	proved-island	ConsistGame2.restriction_beats_requirement_atk			island
 508.1d	behaviour	proved-island	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong	island
@@ -973,8 +973,8 @@ rule	class	status	theorem	needs	note	wired
 508.7d	behaviour	open		S508-DeclareAttackersStep		
 508.7e	behaviour	open		S508-DeclareAttackersStep		
 508.8	behaviour	proved-island	GameAttack.no_attackers_skip			helper
-509.1	behaviour	proved-island	DeclGate.repeat_block_refused			island
-509.1a	behaviour	proved-island	DeclM.block_eligible		R112: restated on the machine (DeclM.block_eligible)	helper
+509.1	behaviour	partial	CovR95a.block_repeat_rollback	Complete declaration legality across defending players	The canonical input rejects a second combined blocker declaration in the same combat.	loop
+509.1a	behaviour	partial	DeclM.declared_blocker_not_battle	Complete blocker declaration and variant limits	The loop rejects battles as blockers. DeclM.block_eligible connects accepted pairs to the defending player and the declared attacking creature.	loop
 509.1b	behaviour	proved-island	ConsistGame2.restriction_beats_requirement_blk			island
 509.1c	behaviour	proved-island	BlockGame.blocked_max			island
 509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost | W3 open: block costs: as 508.1g for CMove.block	

@@ -12,17 +12,17 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 player controls on the battlefield, not summoning sick unless it has haste, without defender -/
 theorem attacker_can_attack (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (ha : a ∈ attackersOK ap as g) :
     a ∈ as ∧ ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ o.p.ctrl = ap ∧ o.p.tapped = false ∧
-      (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false := by
+      (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false ∧ o.p.hasType SB.CT.battle = false := by
   unfold attackersOK at ha
   obtain ⟨h1, h2⟩ := List.mem_filter.mp ha
   refine ⟨h1, ?_⟩
   simp only [eligible, List.contains_iff_mem, List.mem_map, List.mem_filter] at h2
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h2
   simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, Bool.or_eq_true] at hc
-  exact ⟨o, ho, rfl, hc.1.1.1.1.1, hc.1.1.1.1.2, hc.1.1.1.2, hc.1.1.2, by
-    rcases hc.1.2 with h | h
+  exact ⟨o, ho, rfl, hc.1.1.1.1.1.1, hc.1.1.1.1.1.2, hc.1.1.1.1.2, hc.1.1.1.2, by
+    rcases hc.1.1.2 with h | h
     · left; simpa using h
-    · right; exact h, hc.2⟩
+    · right; exact h, hc.1.2, hc.2⟩
 
 /-- THEOREM (509.1a): every block the machine keeps is by an untapped creature controlled by the player
 the attacker attacks (its defender), blocking a declared attacker -/
@@ -37,5 +37,12 @@ theorem block_eligible (s : CC) (B : List (Nat × Nat)) (p : Nat × Nat) (hp : p
   obtain ⟨b, hb, a, ha, hba⟩ := he
   subst hba
   exact ⟨hB, d, hd, hb, ha⟩
+
+/-- 509.1a: the loop cannot accept a battle as a declared blocker. -/
+theorem declared_blocker_not_battle (s : CC) (B : List (Nat × Nat))
+    (b : Nat × Nat) (h : b ∈ blkDecl s B) :
+    ∃ o ∈ s.c.ps.s.g.objs, o.p.id = b.1 ∧ o.p.hasType SB.CT.battle = false := by
+  obtain ⟨_, d, _, hb, _⟩ := block_eligible s B b h
+  exact blocker_not_battle s.c.ps.s.g d b.1 hb
 
 end CR.DeclM

@@ -23,6 +23,6 @@ theorem battle_blockers (R ctr cpy dest tgt legal X dp B) (s : CC) (b : Nat × N
   subst hdp
   simp only [blockersOf, List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq] at hm
   obtain ⟨o, ⟨ho, hc⟩, hi⟩ := hm
-  exact ⟨o, ho, hi, hc.1.1.2, hc.1.1.1.2⟩
+  exact ⟨o, ho, hi, hc.1.1.1.2, hc.1.1.1.1.2⟩
 
 end CR.CovW2_W1d

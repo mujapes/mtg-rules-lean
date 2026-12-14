@@ -19,7 +19,7 @@ structure FB where
   declaredB : Bool := false         -- 509.1 happens once; no blocks is a declaration
 
 def blockersOf (g : Game) (dp : Nat) : List Nat :=
-  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock).map (·.p.id)
+  (g.objs.filter fun o => onBf o && o.p.isCreature && o.p.ctrl == dp && !o.p.tapped && !(kw6 g o).testBit SB.Flag.cantBlock && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 /-- 702.14c + 702.16e: may blocker b block attacker a, as far as the attacker's live (kwP6)
 landwalk and protection go: not if it walks a land quality b's controller has on the
@@ -54,11 +54,19 @@ theorem block_ok (r : Decl.Rules (Nat × Nat)) (dp : Nat) (fb : FB) (B : List (N
     simp only [blockersOf, List.mem_map, List.mem_filter] at hb
     obtain ⟨o, ⟨ho, hc2⟩, rfl⟩ := hb
     simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hc2
-    exact ⟨ha, o, ho, rfl, hc2.1.2, hc2.1.1.2⟩
+    exact ⟨ha, o, ho, rfl, hc2.1.1.2, hc2.1.1.1.2⟩
   · exact absurd hx hn
 
 /-- blocking changes no object (blockers stay untapped) -/
 theorem block_keeps_game (r dp) (fb : FB) (B) : (declareB r dp fb B).fa = fb.fa := by
   unfold declareB; split <;> rfl
+
+/-- 509.1a: a creature that is also a battle cannot be declared as a blocker. -/
+theorem blocker_not_battle (g : Game) (dp id : Nat) (h : id ∈ blockersOf g dp) :
+    ∃ o ∈ g.objs, o.p.id = id ∧ o.p.hasType SB.CT.battle = false := by
+  simp only [blockersOf, List.mem_map, List.mem_filter, Bool.and_eq_true,
+    Bool.not_eq_true'] at h
+  obtain ⟨o, ⟨ho, _, hb⟩, rfl⟩ := h
+  exact ⟨o, ho, rfl, hb⟩
 
 end CR.Gm

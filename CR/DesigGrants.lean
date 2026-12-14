@@ -81,7 +81,7 @@ theorem blockers_can_block (g : Game) (dp : Nat) :
   simp only [blockersOf, List.mem_map, List.mem_filter] at hi
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := hi
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-  exact ⟨o, ho, rfl, hc.2⟩
+  exact ⟨o, ho, rfl, hc.1.2⟩
 
 theorem desKw_ne (p : SB.Perm) (h : SB.Desig.suspected ∈ p.des) : p.desKw ≠ 0 := by
   intro h0
