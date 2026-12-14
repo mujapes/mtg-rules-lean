@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # gate/audit.sh: trust audit on the runner (kernel/audit/run.sh, repo-root layout). Inputs in gate/audit/:
-# Audit.lean mods.txt dropmods.txt ledger.tsv (synced by the phone's stage.sh). Output: out/audit.tsv out/report.md
+# Audit.lean, mods.txt and dropmods.txt. Rule claims come from the root ledger.
+# Output: out/audit.tsv and out/report.md.
 set -e
 A=gate/audit; mkdir -p out
-awk -F'\t' 'NR>1 && ($3 ~ /^proved/ || $3=="partial") && $4!=""{print $4}' $A/ledger.tsv | sort -u > out/names.txt
+awk -F '\t' '
+  NR > 1 && ($3 ~ /^proved/ || $3 == "partial") {
+    count = split($4, names, /[[:space:]]*;[[:space:]]*/)
+    for (i = 1; i <= count; i++) if (names[i] != "") print names[i]
+  }
+' LEDGER.tsv | sort -u > out/names.txt
 while read m; do f=$(echo "$m" | tr . /).olean; if [ -f "$f" ]; then echo "$m"; else echo "MISSING $m" >&2; fi; done < $A/mods.txt > out/mods.txt
 LEAN_PATH=. lean --run $A/Audit.lean out/mods.txt out/names.txt out/raw.tsv 2> out/aud.err || { cat out/aud.err; exit 1; }
 cat out/aud.err
