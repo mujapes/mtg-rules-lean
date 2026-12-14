@@ -44,6 +44,10 @@ def onObj (g : Game) (pl s : Nat) : Option Int :=
 /-- 123.4: object i is stickered: some sticker is on it now -/
 def stickered (g : Game) (i : Nat) : Bool := (g.ext sTag).any (fun r => r.getD 3 (-1) == (i : Int))
 
+/-- 123.9: identify an object with an art sticker. -/
+def artStickered (g : Game) (i : Nat) : Bool :=
+  (g.ext sTag).any (fun r => r[2]? == some 3 && r[3]? == some (i : Int))
+
 def ownerOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.owner)
 
 /-- 123.3, 123.3b, 123.3c: pl may put sticker s on object i now: they own i, have access to s, s is
@@ -94,6 +98,18 @@ theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
   split
   · simp [sTag, LayerStore.tag]
   · split <;> simp
+
+/-- 123.9: an art sticker records a marker without adding a layer effect. -/
+theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true)
+    (kind : kindOf g pl s = 3) :
+    artStickered (put pl s i g) i = true ∧
+      (put pl s i g).kweffs = g.kweffs ∧ (put pl s i g).pteffs = g.pteffs ∧
+      ∀ tag, tag ≠ sTag → (put pl s i g).ext tag = g.ext tag := by
+  have mem := (put_timestamp pl s i g legal).1
+  refine ⟨List.any_eq_true.mpr ⟨row g pl s i, mem, by simp [row, kind]⟩, ?_⟩
+  simp [put, legal, place, kind, sTag]
+  intro tag other
+  simp [other]
 
 /-- A legal placement consumes its timestamp from the shared counter. -/
 theorem put_fresh (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :

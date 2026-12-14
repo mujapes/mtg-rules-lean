@@ -134,6 +134,45 @@ theorem faceDown_already_down (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
   apply faceDown_blocked
   cases h : downOf g i <;> simp_all [canTurnDown]
 
+private theorem eq_of_id (objs : List GO) (unique : (objs.map (·.p.id)).Nodup)
+    (o p : GO) (ho : o ∈ objs) (hp : p ∈ objs) (same : o.p.id = p.p.id) : o = p := by
+  induction objs with
+  | nil => simp at ho
+  | cons first rest ih =>
+    simp only [List.map_cons, List.nodup_cons] at unique
+    simp only [List.mem_cons] at ho hp
+    rcases ho with rfl | ho <;> rcases hp with rfl | hp
+    · rfl
+    · exact (unique.1 (same ▸ List.mem_map_of_mem hp)).elim
+    · exact (unique.1 (same ▸ List.mem_map_of_mem ho)).elim
+    · exact ih unique.2 ho hp
+
+/-- 712.13 and 713.7: forbidden card layouts prevent a face-down transition. -/
+theorem faceDown_layout_blocked (g : Game) (o : GO) (prof : (Int × Int) × Nat)
+    (unique : (g.objs.map (·.p.id)).Nodup) (mem : o ∈ g.objs) (layout : canHideLayout o = false) :
+    (faceDownE o.p.id prof).run g = g := by
+  have hn : g.objs.any (fun p => p.p.id == o.p.id && onBf p && canHideLayout p) = false := by
+    apply List.any_eq_false.mpr
+    intro p hp
+    by_cases same : p.p.id = o.p.id
+    · have eq := eq_of_id g.objs unique p o hp mem same
+      simp [eq, layout]
+    · simp [same]
+  apply faceDown_blocked
+  simp [canTurnDown, hn]
+
+theorem faceDown_dfc_blocked (g : Game) (o : GO) (prof : (Int × Int) × Nat)
+    (unique : (g.objs.map (·.p.id)).Nodup) (mem : o ∈ g.objs)
+    (layout : o.lay = Lay.tdfc ∨ o.lay = Lay.mdfc) :
+    (faceDownE o.p.id prof).run g = g := by
+  apply faceDown_layout_blocked g o prof unique mem
+  rcases layout with h | h <;> simp [canHideLayout, h]
+
+theorem faceDown_meld_blocked (g : Game) (o : GO) (prof : (Int × Int) × Nat)
+    (unique : (g.objs.map (·.p.id)).Nodup) (mem : o ∈ g.objs) (layout : o.lay = Lay.meld) :
+    (faceDownE o.p.id prof).run g = g :=
+  faceDown_layout_blocked g o prof unique mem (by simp [canHideLayout, layout])
+
 /-- 731.2j: a double-faced component prevents a merged permanent from turning face down. -/
 theorem faceDown_component_blocked (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (o : GO) (ho : o ∈ g.objs) (hp : o.partOf = some i) (hl : canHideLayout o = false) :

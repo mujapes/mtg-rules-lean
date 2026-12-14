@@ -116,12 +116,16 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
   have mode : shared (setupOpening c n init).g = true := by
     simpa [shared, fields.2.1, fields.2.2] using sharing
   split
-  · have book := initialPlane_book (startOf c % n) (setupOpening c n init).g
-    have hLife : teamLife (initialPlane (startOf c % n) (setupOpening c n init).g) pl =
-        teamLife (setupOpening c n init).g pl := by
-      simp [teamLife, mates, teamOf, book.2.2.1, (initialPlane_book (startOf c % n)).team]
-    exact ⟨by simpa only [shared, (initialPlane_book (startOf c % n)).team,
-      (initialPlane_book (startOf c % n)).tshare] using mode, hLife.trans (life.trans base)⟩
+  · let before := (setupOpening c n init).g
+    let after := initialPlane (startOf c % n) before
+    have players : after.pls = before.pls := (initialPlane_book (startOf c % n) before).2.2.1
+    have teams : after.team = before.team := (initialPlane_book (startOf c % n)).team before
+    have sharingMode : after.tshare = before.tshare := (initialPlane_book (startOf c % n)).tshare before
+    have hLife : teamLife after pl = teamLife before pl := by
+      simp [teamLife, mates, teamOf, players, teams]
+    have sameMode : shared after = true := by
+      simpa only [shared, teams, sharingMode] using mode
+    exact ⟨sameMode, hLife.trans (life.trans base)⟩
   · exact ⟨mode, life.trans base⟩
 
 /-- 103.4a and 810.4: a configured Two-Headed Giant team starts with 30 shared life. -/

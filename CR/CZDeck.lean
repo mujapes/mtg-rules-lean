@@ -92,15 +92,58 @@ def fdRow (i : Nat) : Nat × (Int × Int) × Nat := (i, (0, 0), 0)
 
 /-! ## the two moves -/
 
+/-- 613.7h covers planes, phenomena, and schemes in the command zone. -/
+def stampReveal (k id : Nat) (g : Game) (o : GO) : GO :=
+  if (k == kPlanar || k == kScheme) && o.p.id == id && o.zone == .command then
+    { o with p := { o.p with ts := g.fresh } }
+  else o
+
+def turnUpH (k pl : Nat) (g : Game) (o : GO) : GO :=
+  match (deck g k pl).head? with
+  | none => o
+  | some id => stampReveal k id g o
+
+theorem turnUpH_kept (k pl : Nat) (g : Game) : Kept (turnUpH k pl g) := by
+  intro o
+  unfold turnUpH
+  split
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · unfold stampReveal
+    split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 /-- move the top card of pl's k-deck off the deck and turn it face up (701.31b, 701.32b, 701.51b):
 it leaves the deck list, joins pl's face-up list, leaves the face-down record; the move is logged -/
 def turnUp (k pl : Nat) (g : Game) : Game :=
   match deck g k pl with
   | [] => g
   | i :: r =>
-    { g with ext := setL upTag k pl (ups g k pl ++ [i]) (setL deckTag k pl r g.ext),
+    { g with objs := g.objs.map (stampReveal k i g),
+             fresh := g.fresh + (if k == kPlanar || k == kScheme then 1 else 0),
+             ext := setL upTag k pl (ups g k pl ++ [i]) (setL deckTag k pl r g.ext),
              down := g.down.filter (·.1 != i),
              evs := g.evs ++ [Event.ext evTag [(k : Int), (pl : Int), (i : Int)]] }
+
+theorem turnUp_objs (k pl : Nat) (g : Game) :
+    (turnUp k pl g).objs = g.objs.map (turnUpH k pl g) := by
+  cases cards : deck g k pl with
+  | nil =>
+    have h : turnUpH k pl g = id := by
+      funext o
+      simp [turnUpH, cards]
+    simp [turnUp, cards, h]
+  | cons id rest => simp [turnUp, turnUpH, cards]
+
+theorem turnUp_timestamp (k pl id : Nat) (g : Game) (r : List Nat) (o : GO)
+    (kind : k = kPlanar ∨ k = kScheme) (top : deck g k pl = id :: r)
+    (mem : o ∈ g.objs) (same : o.p.id = id) (zone : o.zone = .command) :
+    { o with p := { o.p with ts := g.fresh } } ∈ (turnUp k pl g).objs ∧
+      (turnUp k pl g).fresh = g.fresh + 1 := by
+  have kindTest : (k == kPlanar || k == kScheme) = true := by
+    rcases kind with rfl | rfl <;> simp
+  constructor
+  · rw [turnUp_objs]
+    exact List.mem_map.mpr ⟨o, mem, by simp [turnUpH, top, stampReveal, kindTest, same, zone]⟩
+  · simp [turnUp, top, kindTest]
 
 /-- turn every face-up card of pl's of kind k face down and put them on the bottom of pl's k-deck,
 in order (701.31b, 701.33b, 904.10) -/
@@ -176,6 +219,16 @@ def turnPlanarUp (pl slot : Nat) (g : Game) : Game :=
   | id :: _ =>
     expirePlanarLayers { up with evs := g.evs ++ [Event.ext evTag [(kPlanar : Int), (pl : Int), (id : Int)]] }
 
+theorem turnPlanarUp_timestamp (pl slot id : Nat) (g : Game) (r : List Nat) (o : GO)
+    (top : deck g kPlanar slot = id :: r) (mem : o ∈ g.objs)
+    (same : o.p.id = id) (zone : o.zone = .command) :
+    { o with p := { o.p with ts := g.fresh } } ∈ (turnPlanarUp pl slot g).objs ∧
+      (turnPlanarUp pl slot g).fresh = g.fresh + 1 := by
+  unfold turnPlanarUp
+  dsimp only
+  rw [top]
+  exact turnUp_timestamp kPlanar slot id g r o (.inl rfl) top mem same zone
+
 theorem turnPlanarUp_expires (pl slot : Nat) (g : Game) (id : Nat) (rest : List Nat)
     (top : deck g kPlanar slot = id :: rest) :
     (turnPlanarUp pl slot g).ext lsTag =
@@ -236,10 +289,11 @@ def ongoing (g : Game) (i : Nat) : Bool :=
 def abandon (pl i : Nat) (g : Game) : Game :=
   if ongoing g i then toBottom kScheme pl i g else g
 
-/-! ## frames: every move is bookkeeping (objects, players, fresh id, outside, variant untouched) -/
+/-! ## Invariant frames for deck operations -/
 
-theorem turnUp_book (k pl : Nat) : BookOnly (turnUp k pl) := by
-  intro g; unfold turnUp; split <;> simp
+theorem turnUp_book (k pl : Nat) : BookOnly (fun g => { turnUp k pl g with objs := g.objs }) := by
+  intro g
+  cases cards : deck g k pl <;> simp [turnUp, cards]
 
 theorem bottomAll_book (k pl : Nat) : BookOnly (bottomAll k pl) := by
   intro g; simp [bottomAll]
@@ -266,21 +320,62 @@ theorem allBottom_pls (k : Nat) (g : Game) (n : Nat) (l : List Nat) :
 theorem allBottom_book (k : Nat) : BookOnly (allBottom k) := by
   intro g; unfold allBottom; exact foldl_book (bottomAll k) (bottomAll_book k) _ g
 
-theorem turnPlanarUp_book (pl slot : Nat) : BookOnly (turnPlanarUp pl slot) := by
+theorem turnPlanarUp_book (pl slot : Nat) : BookOnly (fun g => { turnPlanarUp pl slot g with objs := g.objs }) := by
   intro g
   unfold turnPlanarUp
   dsimp only
   have preserved := turnUp_book kPlanar slot g
   split <;> exact preserved
 
-theorem planeswalk_book (pl : Nat) : BookOnly (planeswalk pl) := by
-  intro g
-  have bottom : BookOnly (planarBottomed pl) := by
-    intro state
-    exact allBottom_book kPlanar state
-  exact BookOnly.comp (turnPlanarUp_book pl (planarDeckSlot g pl)) bottom g
+theorem planarBottomed_objs (pl : Nat) (g : Game) : (planarBottomed pl g).objs = g.objs :=
+  (allBottom_book kPlanar g).1
 
-theorem setMotion_book (pl : Nat) : BookOnly (setMotion pl) := turnUp_book kScheme pl
+@[simp] theorem planarBottomed_fresh (pl : Nat) (g : Game) :
+    (planarBottomed pl g).fresh = g.fresh := by
+  have fold_fresh : ∀ (seats : List Nat) (state : Game),
+      (seats.foldl (fun g owner => bottomAll kPlanar owner g) state).fresh = state.fresh := by
+    intro seats
+    induction seats with
+    | nil => intro state; rfl
+    | cons owner rest ih =>
+      intro state
+      rw [List.foldl_cons, ih]
+      rfl
+  exact fold_fresh _ g
+
+theorem planeswalk_timestamp (pl id : Nat) (g : Game) (r : List Nat) (o : GO)
+    (top : deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl) = id :: r)
+    (mem : o ∈ g.objs) (same : o.p.id = id) (zone : o.zone = .command) :
+    { o with p := { o.p with ts := g.fresh } } ∈ (planeswalk pl g).objs ∧
+      (planeswalk pl g).fresh = g.fresh + 1 := by
+  have bottomMem : o ∈ (planarBottomed pl g).objs := by
+    rw [planarBottomed_objs]
+    exact mem
+  simpa only [planeswalk, planarBottomed_fresh] using
+    turnPlanarUp_timestamp pl (planarDeckSlot g pl) id (planarBottomed pl g) r o
+      top bottomMem same zone
+
+theorem turnPlanarUp_objs (pl slot : Nat) (g : Game) :
+    (turnPlanarUp pl slot g).objs = g.objs.map (turnUpH kPlanar slot g) := by
+  unfold turnPlanarUp
+  split <;> exact turnUp_objs _ _ _
+
+def planeswalkH (pl : Nat) (g : Game) : GO → GO :=
+  turnUpH kPlanar (planarDeckSlot g pl) (planarBottomed pl g)
+
+theorem planeswalk_objs (pl : Nat) (g : Game) :
+    (planeswalk pl g).objs = g.objs.map (planeswalkH pl g) := by
+  unfold planeswalk planeswalkH
+  rw [turnPlanarUp_objs, planarBottomed_objs]
+
+theorem planeswalk_book (pl : Nat) :
+    BookOnly (fun g => { planeswalk pl g with objs := g.objs }) := by
+  intro g
+  let bottom := planarBottomed pl g
+  have a := allBottom_book kPlanar g
+  have b := turnPlanarUp_book pl (planarDeckSlot g pl) bottom
+  exact ⟨rfl, Nat.le_trans a.2.1 b.2.1, b.2.2.1.trans a.2.2.1,
+    b.2.2.2.1.trans a.2.2.2.1, b.2.2.2.2.trans a.2.2.2.2⟩
 
 theorem abandon_book (pl i : Nat) : BookOnly (abandon pl i) := by
   intro g; unfold abandon; split
@@ -412,23 +507,32 @@ private def motionSequence (player : Nat) : Nat → Game → Game
   | 0, g => g
   | count + 1, g => motionSequence player count (setMotion player g)
 
-private theorem motionSequence_book (player : Nat) : ∀ count, BookOnly (motionSequence player count)
-  | 0 => by intro g; simp [motionSequence]
-  | count + 1 => by
-    intro g
-    exact BookOnly.comp (motionSequence_book player count) (setMotion_book player) g
+private def setMotionE (pl : Nat) : EffI :=
+  .gen (turnUpH kScheme pl) (fun g => { setMotion pl g with objs := g.objs })
+    (turnUpH_kept kScheme pl) (turnUp_book kScheme pl)
+
+private theorem setMotionE_run (pl : Nat) (g : Game) : (setMotionE pl).run g = setMotion pl g := by
+  simp only [setMotionE, EffI.run, genRun, setMotion]
+  rw [← turnUp_objs]
+
+private def motionSequenceE (player : Nat) : Nat → EffI
+  | 0 => .prims 0 []
+  | count + 1 => .seq (setMotionE player) (motionSequenceE player count)
+
+private theorem motionSequenceE_run (player count : Nat) (g : Game) :
+    (motionSequenceE player count).run g = motionSequence player count g := by
+  induction count generalizing g with
+  | zero => rfl
+  | succ count ih =>
+    simp only [motionSequenceE, EffI.run, setMotionE_run, motionSequence, ih]
 
 /-- 701.32c: an instruction to set multiple schemes in motion performs
 separate moves, in top-of-deck order. -/
 def setSchemesInMotion (player count : Nat) : EffI :=
-  .book (fun g =>
+  .look (fun g =>
     if archenemy g player && ((deck g kScheme player).take count).all (ownedCommandScheme g player)
-    then motionSequence player count g else g) (by
-    intro g
-    dsimp only
-    split
-    · exact motionSequence_book player count g
-    · simp)
+    then 1 else 0)
+    (fun n => if n = 1 then motionSequenceE player count else .prims 0 [])
 
 private theorem motionSequence_order (player : Nat) (count : Nat) (g : Game) :
     let next := motionSequence player count g
@@ -466,14 +570,15 @@ theorem setSchemesInMotion_order (player count : Nat) (g : Game)
       ups next kScheme player = ups g kScheme player ++ cards.take count ∧
       next.evs = g.evs ++ (cards.take count).map (fun id =>
         Event.ext evTag [(kScheme : Int), (player : Int), Int.ofNat id]) := by
-  simp only [setSchemesInMotion, EffI.run, arch, valid, Bool.and_self, ite_true]
+  simp only [setSchemesInMotion, EffI.run, arch, valid, Bool.and_self, ite_true, motionSequenceE_run]
   exact motionSequence_order player count g
 
 theorem setSchemesInMotion_refused (player count : Nat) (g : Game)
     (invalid : (archenemy g player &&
       ((deck g kScheme player).take count).all (ownedCommandScheme g player)) = false) :
     (setSchemesInMotion player count).run g = g := by
-  simp only [setSchemesInMotion, EffI.run, invalid, Bool.false_eq_true, ite_false]
+  simp only [setSchemesInMotion, EffI.run, invalid, Bool.false_eq_true, ite_false, Nat.zero_ne_one]
+  rfl
 
 /-- 701.32b: when an instruction names an already face-up scheme,
 setting it in motion emits a new event while leaving it face up. -/
@@ -565,7 +670,13 @@ def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
 
 /-- 901.8: a resolved planeswalking ability uses the roller's planar deck. -/
 def planeswalkingEffect (player : Nat) : EffI :=
-  .book (planeswalk player) (planeswalk_book player)
+  .gen (planeswalkH player) (fun g => { planeswalk player g with objs := g.objs })
+    (fun g => turnUpH_kept _ _ _) (planeswalk_book player)
+
+theorem planeswalkingEffect_run (player : Nat) (g : Game) :
+    (planeswalkingEffect player).run g = planeswalk player g := by
+  simp only [planeswalkingEffect, EffI.run, genRun]
+  rw [← planeswalk_objs]
 
 /-- 901.6: during a turn the active player is the planar controller while
 they are live. If they leave, use the next live seat in turn order. -/
@@ -699,10 +810,32 @@ theorem tbaF_ineligible_scheme (player : Nat) (g : Game)
 
 def variantTba : SAct where
   ok := fun pos _ _ => pos.step == .main1
+  h := fun pl g o =>
+    if archenemy g pl && (deck g kScheme pl).head?.any (ownedCommandScheme g pl)
+    then turnUpH kScheme pl g o else o
+  hh := by
+    intro pl g o
+    split
+    · exact turnUpH_kept _ _ g o
+    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  stamps := fun pl g =>
+    if archenemy g pl && (deck g kScheme pl).head?.any (ownedCommandScheme g pl) then 1 else 0
   e := fun pl g => (tbaF pl g).ext
   ev := fun pl g => (tbaF pl g).evs.drop g.evs.length
   nr := fun pl g => (tbaF pl g).nRand - g.nRand
   dn := fun pl g => (tbaF pl g).down
+
+theorem variantTba_scheme_timestamp (pl id : Nat) (g : Game) (r : List Nat) (o : GO)
+    (arch : archenemy g pl = true) (top : deck g kScheme pl = id :: r)
+    (valid : ownedCommandScheme g pl id = true) (mem : o ∈ g.objs)
+    (same : o.p.id = id) (zone : o.zone = .command) :
+    { o with p := { o.p with ts := g.fresh } } ∈ (variantTba.run pl g).objs ∧
+      (variantTba.run pl g).fresh = g.fresh + 1 := by
+  have accept : (archenemy g pl && (deck g kScheme pl).head?.any (ownedCommandScheme g pl)) = true := by
+    simp [arch, top, valid]
+  simp only [variantTba, SAct.run, accept, if_true]
+  rw [← turnUp_objs]
+  exact ⟨(turnUp_timestamp kScheme pl id g r o (.inr rfl) top mem same zone).1, True.intro⟩
 
 /-- Install the variant turn action and the scheme's set-in-motion trigger
 lookup in the rules used by the game loop. -/
@@ -812,14 +945,21 @@ private def settlePlanarBoard (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat
   let round := fcRound (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active s.cc board
   GameLeaveAll.annFC R ctr cpy dest tgt legal X { s with cc := round }
 
+private theorem kept_maps (g next : Game) (f : GO → GO)
+    (objs : next.objs = g.objs.map f) (kept : Kept f) :
+    next.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+      next.objs.map zt = g.objs.map zt := by
+  constructor <;> rw [objs, List.map_map] <;> apply List.map_congr_left <;> intro o _
+  · simp [Function.comp, (kept o).1, (kept o).2.1]
+  · simp [Function.comp, zt, (kept o).2.1, (kept o).2.2.1]
+
 private theorem settlePlanarBoard_ok (R ctr cpy dest tgt legal X) (s : FC) (g : Game)
-    (same : g.objs = s.cc.c.ps.s.g.objs) (fresh : s.cc.c.ps.s.g.fresh ≤ g.fresh)
-    (h : FCOK s) (hp : FCPrio R.table.n s) :
+    (ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)))
+    (zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt)
+    (fresh : s.cc.c.ps.s.g.fresh ≤ g.fresh) (h : FCOK s) (hp : FCPrio R.table.n s) :
     let next := settlePlanarBoard R ctr cpy dest tgt legal X s { s.cc with c := setGame g s.cc.c }
     FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
   let board : CC := { s.cc with c := setGame g s.cc.c }
-  have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
-  have zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt := by rw [same]
   have before : Inv board.c ∧ Valid₆ board.c.ps.s :=
     ⟨setGame_inv_of_fresh_le _ s.cc.c h.1 ids fresh zoneToken,
       v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1⟩
@@ -842,7 +982,8 @@ theorem phenomenonWalk_ok (R ctr cpy dest tgt legal X) (s : FC)
   let g := s.cc.c.ps.s.g
   let player := planarController g.view
   have frame := planeswalk_book player g
-  exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ frame.1 frame.2.1 h hp
+  have keep := kept_maps g _ _ (planeswalk_objs player g) (turnUpH_kept _ _ _)
+  exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ keep.1 keep.2 frame.2.1 h hp
 
 theorem phenomenonWalk_board_events (s : FC) :
     (phenomenonWalkBoard s).c.ps.s.g =
@@ -927,18 +1068,35 @@ theorem planarDeparture_away_event (g : Game) (owner id : Nat)
   refine ⟨(owner, id), List.mem_flatMap.mpr ⟨owner, List.mem_range.mpr seat, ?_⟩, rfl⟩
   exact List.mem_map.mpr ⟨id, List.mem_filter.mpr ⟨up, absent⟩, rfl⟩
 
-theorem planarDeparture_book : BookOnly planarDeparture := by
+theorem planarDeparture_book : BookOnly (fun g => { planarDeparture g with objs := g.objs }) := by
   intro g
   have frame := foldl_book trimPlanarSeat trimPlanarSeat_book (List.range g.pls.length) g
   unfold planarDeparture
   dsimp only
   split
-  · exact frame
+  · exact ⟨rfl, frame.2⟩
   · let trimmed := trimPlanarDecks g
     let controller := planarController trimmed.view
     have turn := turnPlanarUp_book controller controller { trimmed with evs := trimmed.evs ++ planarDepartureLog g }
-    exact ⟨turn.1.trans frame.1, Nat.le_trans frame.2.1 turn.2.1, turn.2.2.1.trans frame.2.2.1,
+    exact ⟨rfl, Nat.le_trans frame.2.1 turn.2.1, turn.2.2.1.trans frame.2.2.1,
       turn.2.2.2.1.trans frame.2.2.2.1, turn.2.2.2.2.trans frame.2.2.2.2⟩
+
+private theorem planarDeparture_maps (g : Game) :
+    (planarDeparture g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+      (planarDeparture g).objs.map zt = g.objs.map zt := by
+  have objs : (trimPlanarDecks g).objs = g.objs :=
+    (foldl_book trimPlanarSeat trimPlanarSeat_book (List.range g.pls.length) g).1
+  unfold planarDeparture
+  dsimp only
+  split
+  · rw [objs]
+    exact ⟨rfl, rfl⟩
+  · let trimmed := trimPlanarDecks g
+    let pl := planarController trimmed.view
+    let next := { trimmed with evs := trimmed.evs ++ planarDepartureLog g }
+    have mapped := turnPlanarUp_objs pl pl next
+    rw [show next.objs = g.objs from objs] at mapped
+    exact kept_maps g _ _ mapped (turnUpH_kept _ _ _)
 
 def planarDeparturePriority (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
@@ -958,7 +1116,8 @@ theorem planarDeparturePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
   dsimp only
   split
   · have frame := planarDeparture_book s.cc.c.ps.s.g
-    exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ frame.1 frame.2.1 h hp
+    have keep := planarDeparture_maps s.cc.c.ps.s.g
+    exact settlePlanarBoard_ok R ctr cpy dest tgt legal X s _ keep.1 keep.2 frame.2.1 h hp
   · exact ⟨h, hp, hs⟩
 
 def faceUpPlaneDeparted (before after : Game) : Bool :=

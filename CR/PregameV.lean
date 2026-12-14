@@ -784,7 +784,7 @@ theorem initialPlane_events (pl : Nat) (g : Game) : (initialPlane pl g).evs = g.
   dsimp only
   split <;> rfl
 
-theorem initialPlane_book (pl : Nat) : BookOnly (initialPlane pl) := by
+theorem initialPlane_book (pl : Nat) : BookOnly (fun g => { initialPlane pl g with objs := g.objs }) := by
   intro g
   unfold initialPlane
   dsimp only
@@ -817,6 +817,20 @@ theorem initialPlane_faceUp (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
   dsimp only
   rw [h]
   simp only [CZDeck.turnUp, deck, getL_setL]
+
+theorem initialPlane_timestamp (pl id : Nat) (g : Game) (rest : List Nat) (o : GO)
+    (top : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) =
+      id :: rest) (mem : o ∈ g.objs) (same : o.p.id = id) (zone : o.zone = .command) :
+    { o with p := { o.p with ts := g.fresh } } ∈ (initialPlane pl g).objs ∧
+      (initialPlane pl g).fresh = g.fresh + 1 := by
+  let slot := planarDeckSlot g pl
+  let tail := rest ++ (planarDeckFor g pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon)
+  let prepared := { g with ext := setL deckTag kPlanar slot (id :: tail) g.ext }
+  have hdeck : deck prepared kPlanar slot = id :: tail := by simp [prepared, deck, getL_setL]
+  unfold initialPlane
+  dsimp only
+  rw [top]
+  exact turnUp_timestamp kPlanar slot id prepared tail o (.inl rfl) hdeck mem same zone
 
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
@@ -892,6 +906,6 @@ def consUp (i : Nat) : SAct where
   hh := by intro _ _ o; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   dn := fun _ g => g.down.filter (·.1 != i)
   ev := fun _ _ => [Event.ext consTag [(i : Int)]]
-  stamps := 1
+  stamps := fun _ _ => 1
 
 end CR.PregameV

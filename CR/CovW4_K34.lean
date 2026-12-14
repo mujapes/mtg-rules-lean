@@ -85,7 +85,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
     (∀ q, q < g.pls.length → q ≠ slot → ups (planeswalk pl g) kPlanar q = [] ∧
         deck (planeswalk pl g) kPlanar q = deck g kPlanar q ++ ups g kPlanar q) ∧
     (planeswalk pl g).evs.getLast? = some (Event.ext evTag [(kPlanar : Int), (pl : Int), (i : Int)]) ∧
-    (planeswalk pl g).objs = g.objs := by
+    (planeswalk pl g).objs = g.objs.map (planeswalkH pl g) := by
   let slot := planarDeckSlot g pl
   let bottomed := planarBottomed pl g
   have fb := fun q => fold_bottom kPlanar q (List.range g.pls.length) g (List.nodup_range)
@@ -98,7 +98,7 @@ theorem planeswalk_spec (pl : Nat) (g : Game) (hslot : planarDeckSlot g pl < g.p
     dsimp only
     rw [show deck (planarBottomed pl g) kPlanar (planarDeckSlot g pl) = i :: r from hb]
   have up := deck_turnUp kPlanar slot i r bottomed hb
-  have objs := (planeswalk_book pl g).1
+  have objs := planeswalk_objs pl g
   dsimp only
   rw [event]
   simp only [expirePlanarLayers_deck, expirePlanarLayers_ups, expirePlanarLayers_events]
@@ -204,8 +204,20 @@ theorem planeswalk_lookback_in_new_events (abil : GO → List GPat) (player : Na
 /-- THEOREM (901.4, 904.4): planeswalking, setting a scheme in motion and abandoning a scheme move no
 object: every plane, phenomenon and scheme card stays where it is (the command zone) -/
 theorem moves_keep_objs (pl i : Nat) (g : Game) :
-    (planeswalk pl g).objs = g.objs ∧ (setMotion pl g).objs = g.objs ∧ (abandon pl i g).objs = g.objs :=
-  ⟨(planeswalk_book pl g).1, (setMotion_book pl g).1, (abandon_book pl i g).1⟩
+    (planeswalk pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+      (setMotion pl g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧
+      (abandon pl i g).objs = g.objs := by
+  refine ⟨?_, ?_, (abandon_book pl i g).1⟩
+  · rw [planeswalk_objs, List.map_map]
+    apply List.map_congr_left
+    intro o _
+    have kept := turnUpH_kept kPlanar (planarDeckSlot g pl) (planarBottomed pl g) o
+    exact Prod.ext kept.1 kept.2.1
+  · rw [setMotion, turnUp_objs, List.map_map]
+    apply List.map_congr_left
+    intro o _
+    have kept := turnUpH_kept kScheme pl g o
+    exact Prod.ext kept.1 kept.2.1
 
 /-! ## 701.32 set in motion, 701.33 abandon -/
 
@@ -488,7 +500,7 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     have hne : gtKey g.gT.length player player ≠ 0 := by simp [gtKey, ktBase]
     refine ⟨by simp, (pd_pw _ _ hface _ hregistered).2, ?_⟩
     intro state chs kicks
-    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect, EffI.run]
+    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect_run]
   · cases hsetup
 
 theorem registered_planeswalking_entry (rules : Rules) (actionKey : Nat) (g : Game)
@@ -538,7 +550,7 @@ theorem chaos_configured (rules : Rules) (actionKey : Nat) (g : Game)
 
 abbrev pwE := planeswalkingEffect
 
-theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := rfl
+theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := planeswalkingEffect_run pl g
 
 /-! ## encounter, set in motion: inherent rows -/
 
