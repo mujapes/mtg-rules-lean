@@ -122,4 +122,129 @@ theorem up_needs_procedure (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) 
   rw [fcstep_up R ctr cpy dest tgt legal X a s pl i hd]
   simp [upOK, hm]
 
+private def turnByEffect (source : Nat) : EffI :=
+  .gen (fun g o => if o.p.id == source then revealUp g o else o)
+    (fun g => { upG g source with objs := g.objs })
+    (fun g o => by
+      by_cases same : o.p.id = source
+      · simpa [same] using revealUp_kept g o
+      · simp [same])
+    (fun g => ⟨rfl, Nat.le_trans (Nat.le_succ _) (upG_fresh_le g source), rfl, rfl, rfl⟩)
+
+private theorem turnByEffect_run (g : Game) (source : Nat) :
+    (turnByEffect source).run g = upG g source := rfl
+
+private def liveHost (g : Game) (o : GO) : SB.Perm :=
+  let live := UNow.uNow g.tbase g o o.p.id
+  { o.p with ctype := live.ty.ctype, creatureOrBattle := live.ty.cre, subs := live.ty.subs,
+             ctrl := live.ctrl, kw := live.kw, color := live.col }
+
+/-- An eligible attachment is checked using the prospective face-up Aura.
+This is an attachment choice, so protection matters but target restrictions
+such as shroud do not. -/
+private def auraAllowedFaceUp (faceUp : Game) (source : Nat) (target : Tgt) : Bool :=
+  (findBf faceUp source).any fun o =>
+    let aura := { l1 faceUp o.p with ctrl := ctlLive faceUp o }
+    aura.aura && !(faceUp.out.any (·.1 == source)) &&
+      enchantTargetOK faceUp (liveHost faceUp) aura target &&
+      match target with
+      | .obj id => id != source && (findBf faceUp id).any (fun host => !protFrom faceUp host aura)
+      | .pl player => !protPl faceUp player aura
+
+def turnAuraAllowed (g : Game) (source : Nat) (target : Tgt) : Bool :=
+  auraAllowedFaceUp (upG g source) source target
+
+def auraTurnCandidates (g : Game) (source : Nat) : List Tgt :=
+  let faceUp := upG g source
+  (((g.objs.filter onBf).map fun o => Tgt.obj o.p.id) ++ (List.range g.pls.length).map Tgt.pl).filter
+    (auraAllowedFaceUp faceUp source)
+
+def auraTurnChoice (g : Game) (source key : Nat) : Option Tgt := do
+  let o ← findBf g source
+  let candidates := auraTurnCandidates g source
+  candidates[g.picks (ctlLive g o, key)]?.or candidates.head?
+
+theorem auraTurnChoice_legal (g : Game) (source key : Nat) (target : Tgt)
+    (chosen : auraTurnChoice g source key = some target) : turnAuraAllowed g source target = true := by
+  unfold auraTurnChoice at chosen
+  cases found : findBf g source with
+  | none => simp [found] at chosen
+  | some o =>
+    have mem : target ∈ auraTurnCandidates g source := by
+      simp only [found, Option.bind_some] at chosen
+      cases index : (auraTurnCandidates g source)[g.picks (ctlLive g o, key)]? with
+      | some t =>
+        simp [index] at chosen
+        exact chosen ▸ List.mem_of_getElem? index
+      | none =>
+        simp [index] at chosen
+        cases candidates : auraTurnCandidates g source with
+        | nil => simp [candidates] at chosen
+        | cons first rest => simp [candidates] at chosen; exact chosen ▸ List.mem_cons_self ..
+    exact (List.mem_filter.mp mem).2
+
+private def stampAuraAttachment (g : Game) (target : Tgt) (o : GO) : GO :=
+  match target with
+  | .obj id => { o with p := { o.p with attached := some id, attachedPl := none, ts := g.fresh } }
+  | .pl player => { o with p := { o.p with attached := none, attachedPl := some player, ts := g.fresh } }
+
+private def attachTurned (source : Nat) (target : Tgt) : EffI :=
+  .gen (fun g o => if o.p.id == source && o.zone == .battlefield then stampAuraAttachment g target o else o)
+    (fun g => { attachStamped g source (stampAuraAttachment g target) with objs := g.objs })
+    (fun g o => by
+      cases target <;>
+        by_cases same : (o.p.id == source && o.zone == .battlefield) = true <;>
+        simp [same, stampAuraAttachment])
+    (fun g => ⟨rfl, Nat.le_trans (Nat.le_succ _) (attachStamped_fresh g source (stampAuraAttachment g target)), rfl, rfl, rfl⟩)
+
+private theorem attachTurned_run (g : Game) (source : Nat) (target : Tgt) :
+    (attachTurned source target).run g = attachStamped g source (stampAuraAttachment g target) := rfl
+
+private def alreadyAttached (g : Game) (source : Nat) (target : Tgt) : Bool :=
+  (findBf g source).any fun o => match target with
+    | .obj id => o.p.attached == some id && o.p.attachedPl.isNone
+    | .pl player => o.p.attachedPl == some player && o.p.attached.isNone
+
+private def attachIfNew (source : Nat) (target : Tgt) : EffI :=
+  .look (fun g => if alreadyAttached g source target then 0 else 1) fun changed =>
+    if changed = 0 then .prims 0 [] else attachTurned source target
+
+private theorem attachIfNew_run (g : Game) (source : Nat) (target : Tgt) :
+    (attachIfNew source target).run g =
+      if alreadyAttached g source target then g
+      else attachStamped g source (stampAuraAttachment g target) := by
+  cases done : alreadyAttached g source target <;> simp [attachIfNew, EffI.run, done, runPrims, attachTurned_run]
+
+/-- Use for an effect that turns a permanent face up and permits a legal
+attachment for the resulting Aura. With no legal host, only the turn happens. -/
+def turnUpAura (source key : Nat) : EffI :=
+  .look (fun g => if downNow g source && (findBf g source).any (fun o => !o.p.nonperm) then
+    match auraTurnChoice g source key with
+    | some (.obj target) => 2 * target + 2
+    | some (.pl player) => 2 * player + 3
+    | none => 1
+    else 0) fun encoded =>
+      if encoded = 0 then .prims 0 []
+      else if encoded = 1 then turnByEffect source
+      else .seq (turnByEffect source) (attachIfNew source (if encoded % 2 == 0 then
+        .obj (encoded / 2 - 1) else .pl (encoded / 2 - 1)))
+
+theorem turnUpAura_attaches (g : Game) (source key : Nat) (target : Tgt)
+    (down : downNow g source = true) (permanent : (findBf g source).any (fun o => !o.p.nonperm) = true)
+    (chosen : auraTurnChoice g source key = some target) :
+    let up := upG g source
+    (turnUpAura source key).run g =
+      if alreadyAttached up source target then up else attachStamped up source (stampAuraAttachment up target) := by
+  dsimp only
+  cases target with
+  | obj id =>
+    have parity : (2 * id + 2) % 2 = 0 := by omega
+    have positive : 2 * id + 2 ≠ 1 := by omega
+    simp [turnUpAura, EffI.run, down, permanent, chosen, parity, positive, turnByEffect_run, attachIfNew_run]
+  | pl player =>
+    have parity : (2 * player + 3) % 2 = 1 := by omega
+    have index : (2 * player + 3) / 2 - 1 = player := by omega
+    have positive : 2 * player + 3 ≠ 1 := by omega
+    simp [turnUpAura, EffI.run, down, permanent, chosen, parity, index, positive, turnByEffect_run, attachIfNew_run]
+
 end CR.FaceUpLoop

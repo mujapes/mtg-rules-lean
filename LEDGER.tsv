@@ -668,7 +668,7 @@ rule	class	status	theorem	needs	note
 303.4h	behaviour	proved	CardTypesP1.leave_stack_unattached		
 303.4i	behaviour	proved	CovW0_K18.aura_stays	S303-Enchantments	W0b K18: on GameAttach putOnto/attachG/attachPG
 303.4j	behaviour	proved	CardTypesP1.attach_illegal_nothing		
-303.4k	behaviour	open		S303-Enchantments	W2 open: Aura turned face up attaching: upG has no attach step
+303.4k	behaviour	proved-guarded	FaceUpLoop.auraTurnChoice_legal; FaceUpLoop.turnUpAura_attaches	Auras	A configured turn-face-up effect checks the resulting Aura’s enchant restriction and protection before choosing a permanent or player. The same attachment only keeps the turn-face-up timestamp.
 303.4m	behaviour	proved-guarded	CardTypes.withAttachedTarget_run; UNowPT.attachedBonus_target	Auras	An enchanted-object or enchanted-player reference reads the current link on the source. The source’s Aura subtype is not required.
 303.5	behaviour	open		S303-Enchantments	W3 open: cross-reference to 715 (Sagas have the subtype Saga: card data Sub.saga), no behaviour of its own
 303.6	behaviour	open		S303-Enchantments	W3 open: cross-reference to 717 (Class subtype), no behaviour of its own
