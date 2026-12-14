@@ -35,6 +35,6 @@ theorem gain_never_lowers (src : Nat) (g : Game) (pl : Nat) (v : Int) (h : pl < 
 
 /-- 107.1b exception: setting a life total to a specific value may set it below zero -/
 theorem set_negative (src : Nat) (g : Game) (pl : Nat) (n : Int) (h : pl < g.pls.length) (hv : liveP g pl = true) (_ : n < 0) :
-    lifeG (setTo src g pl n) pl = n := setTo_total src g pl n h hv
+    lifeV (setTo src g pl n) pl = n := setTo_total src g pl n h hv
 
 end CR.Numbers

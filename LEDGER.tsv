@@ -411,7 +411,7 @@ rule	class	status	theorem	needs	note
 119.4	behaviour	proved	GameCosts.life_needs_total		
 119.4a	behaviour	open		B2	
 119.4b	behaviour	proved	SplitR101a5.pay_zero_life	S119-Life	R101 (a); "even if an effect says can't pay life" not modelled
-119.5	behaviour	proved	LifeGame.setTo_total		
+119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA
 119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)
 119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)
@@ -3029,7 +3029,7 @@ rule	class	status	theorem	needs	note
 810.9	behaviour	proved	TeamR104.dmg_shared	B2	
 810.9a	behaviour	proved	TeamR106.pay_life_team	B2	
 810.9b	behaviour	proved	TeamR106.pay_life_team	B2	
-810.9c	behaviour	open		B2	
+810.9c	behaviour	proved	LifeG.setToE_team_total		The ordinary life primitive applies the delta to the targeted player’s team.
 810.9d	behaviour	open		B2	
 810.9e	behaviour	open		B2	
 810.9f	behaviour	open		B2	

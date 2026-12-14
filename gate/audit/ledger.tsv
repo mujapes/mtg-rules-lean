@@ -411,7 +411,7 @@ rule	class	status	theorem	needs	note	wired
 119.4	behaviour	proved-island	GameCosts.life_needs_total			island
 119.4a	behaviour	open		B2		
 119.4b	behaviour	partial	WardCost.life_zero	Other payment paths	A zero-life ward part leaves the game and the mana pool unchanged before the next part. GameValidAllP6.phyPaymentOK_zero proves that paying no life for Phyrexian symbols is allowed regardless of life totals or prohibition rows.	loop
-119.5	behaviour	proved	LifeGame.setTo_total			loop
+119.5	behaviour	proved	LifeG.setTo_total		The life-setting effect proposes the delta from the visible total, including shared life. See LifeG.setToE_run.	loop
 119.6	behaviour	proved	GameValidStackP4.settled_players		R114: same content as 704.5a, on the loop's SBA	loop
 119.7	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)	
 119.8	behaviour	open		S119-Life	cited only in module header CantBeatsReplace | W1 open: "can't gain/lose life" exchange: no can't-event filter in prim/exchange (614.17 piece, W6)	
@@ -1532,7 +1532,7 @@ rule	class	status	theorem	needs	note	wired
 701.33b	behaviour	partial	AbandonScheme.abandon_bottom		SWEEP: needs the scheme deck in Game (bottom placement on abandon); no Game field	island
 701.34	heading	open			cited only in module header Prolif	
 701.34a	behaviour	proved-island	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)	island
-701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.	island
+701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.	loop
 701.35	heading	open			cited only in module header Populate	
 701.35a	behaviour	open	Populate.canAct	canAct list helper; need detain in attack/block/activate gates	canAct list helper; need detain in attack/block/activate gates | W3 open: detain: the attack/block declarations and activation gates do not read a detain record (Populate.lean is standalone)	
 701.36	heading	open			cited only in module header PopulateLoop	
@@ -3029,7 +3029,7 @@ rule	class	status	theorem	needs	note	wired
 810.9	behaviour	proved	TeamR104.dmg_shared	B2		loop
 810.9a	behaviour	proved	TeamR106.pay_life_team	B2		loop
 810.9b	behaviour	proved	TeamR106.pay_life_team	B2		loop
-810.9c	behaviour	open		B2		
+810.9c	behaviour	proved	LifeG.setToE_team_total		The ordinary life primitive applies the delta to the targeted player’s team.	loop
 810.9d	behaviour	open		B2		
 810.9e	behaviour	open		B2		
 810.9f	behaviour	open		B2		
@@ -3039,7 +3039,7 @@ rule	class	status	theorem	needs	note	wired
 810.10a	behaviour	open		B2		
 810.10b	behaviour	open		B2		
 810.10c	behaviour	open		B2		
-810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.	island
+810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.	loop
 810.11	behaviour	proved	TeamR104.cap_more	B2	CovW4_K36.pregame_giant_life also proves 15 starting life per configured teammate through pregame.	loop
 811.1	behaviour	open		B2		
 811.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour	

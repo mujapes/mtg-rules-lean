@@ -1,4 +1,6 @@
 import CR.GameEff
+import CR.ReplGame
+import CR.TeamR104
 /-!
 # 119 Life on the real Game (GameEff primitives)
 
@@ -10,7 +12,7 @@ import CR.GameEff
 * 119.3 / 101.3  only that player's life changes
 -/
 namespace CR.LifeG
-open CR CR.Gm
+open CR CR.Gm CR.GameValid
 
 /-- the life total of seat pl (0 for a seat that does not exist) -/
 def lifeG (g : Game) (pl : Nat) : Int := match g.pls[pl]? with | some p => p.life | none => 0
@@ -65,21 +67,60 @@ theorem damage_loses_life (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) (hn :
   omega
 
 /-- 119.5: "pl's life total becomes n" -/
-def setTo (src : Nat) (g : Game) (pl : Nat) (n : Int) : Game := prim src g (.life pl (n - lifeG g pl))
+def setTo (src : Nat) (g : Game) (pl : Nat) (n : Int) : Game := prim src g (.life pl (n - lifeV g pl))
 
-/-- 119.5: the total ends at exactly n -/
+/-- 119.5: resolve the life change through the ordinary replacement pipeline. -/
+def setToE (src pl : Nat) (n : Int) : EffI :=
+  .look (fun g => ReplGame.i2s (n - lifeV g pl)) fun sign =>
+    .look (fun g => (n - lifeV g pl).natAbs) fun amount =>
+      .prims src [.life pl (ReplGame.si2 sign amount)]
+
+theorem setToE_run (src pl : Nat) (n : Int) (g : Game) :
+    (setToE src pl n).run g = setTo src g pl n := by
+  simp [setToE, EffI.run, runPrims, setTo, ReplGame.si2_i2s]
+
+theorem setTo_shared (src : Nat) (g : Game) (pl : Nat) (n : Int) :
+    shared (setTo src g pl n) = shared g := by
+  simp only [setTo, prim]
+  split <;> rfl
+
+/-- 119.5 and 810.9c: the visible total ends at the requested value when the
+ordinary gain or loss is applied. -/
 theorem setTo_total (src : Nat) (g : Game) (pl : Nat) (n : Int) (h : pl < g.pls.length) (hl : liveP g pl = true) :
-    lifeG (setTo src g pl n) pl = n := by
-  unfold setTo; rw [life_adjusts src g pl _ h hl]; omega
+    lifeV (setTo src g pl n) pl = n := by
+  by_cases hd : n - lifeV g pl = 0
+  · simpa [setTo, hd, prim] using (show lifeV g pl = n by omega)
+  rw [lifeV, setTo_shared]
+  split
+  · rename_i hs
+    have read : lifeV g pl = teamLife g pl := by simp [lifeV, hs]
+    have step := TeamR104.life_shared (src := src) hl hd pl
+    change teamLife (prim src g (.life pl (n - lifeV g pl))) pl = n
+    rw [step, if_pos rfl]
+    omega
+  · rename_i hs
+    have raw (s : Game) : lifeG s pl = (s.pls[pl]?.map (·.life)).getD 0 := by
+      unfold lifeG
+      cases s.pls[pl]? <;> rfl
+    have read : lifeV g pl = lifeG g pl := by simp [lifeV, hs, raw]
+    rw [← raw, setTo, life_adjusts src g pl _ h hl]
+    omega
+
+/-- 810.9c: setting a teammate’s life applies the delta to the shared total. -/
+theorem setToE_team_total (src pl : Nat) (n : Int) (g : Game)
+    (hs : shared g = true) (hl : liveP g pl = true) :
+    teamLife ((setToE src pl n).run g) pl = n := by
+  rw [setToE_run]
+  simpa [lifeV, setTo_shared, hs] using setTo_total src g pl n (TeamR103.liveP_lt hl) hl
 
 /-- 119.5: it is a gain (n above the total) or a loss (n below) of the difference: one ordinary
 life-change event, so gain/loss triggers and replacements see it like any other -/
-theorem setTo_event (src : Nat) (g : Game) (pl : Nat) (n : Int) (hn : n ≠ lifeG g pl) (hl : liveP g pl = true) :
-    (setTo src g pl n).evs = g.evs ++ [.lifeChg pl (n - lifeG g pl)] :=
+theorem setTo_event (src : Nat) (g : Game) (pl : Nat) (n : Int) (hn : n ≠ lifeV g pl) (hl : liveP g pl = true) :
+    (setTo src g pl n).evs = g.evs ++ [.lifeChg pl (n - lifeV g pl)] :=
   life_event src g pl _ (by omega) hl
 
 /-- 119.5: setting the total to what it already is: no gain, no loss, nothing happens -/
-theorem setTo_same (src : Nat) (g : Game) (pl : Nat) : setTo src g pl (lifeG g pl) = g := by
+theorem setTo_same (src : Nat) (g : Game) (pl : Nat) : setTo src g pl (lifeV g pl) = g := by
   simp [setTo, prim]
 
 theorem setTo_other (src : Nat) (g : Game) (pl q : Nat) (n : Int) (hq : q ≠ pl) :
