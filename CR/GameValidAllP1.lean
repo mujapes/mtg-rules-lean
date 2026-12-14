@@ -544,7 +544,8 @@ def xtOK (n : Nat) (g : Game) (pl : Nat) : Bool := decide (pl < n) && (g.pls[pl]
 
 def xtNext (n : Nat) (g : Game) : Option Nat := g.xturns.find? (xtOK n g)
 def advanceG (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos) : TurnPos :=
-  let q := advance n attacked p
+  let q := if shared g = true ∧ p.turn = 1 ∧ p.step = .upkeep then
+    { p with step := .main1 } else advance n attacked p
   if q.step = .untap then { q with active := (xtNext n g).getD (nextSeat n g p.active) } else q   -- 500.7 (R31): an extra turn first
 
 end CR.GameValidAll

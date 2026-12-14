@@ -34,7 +34,10 @@ theorem nextSeat_lt (n : Nat) (hn : 0 < n) (g : Game) (cur : Nat) : nextSeat n g
 
 theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : TurnPos) (h : p.active < n) :
     (advanceG n g a p).active < n := by
-  unfold advanceG; dsimp only; split
+  by_cases ho : shared g = true ∧ p.turn = 1 ∧ p.step = .upkeep
+  · simpa [advanceG, ho] using h
+  simp only [advanceG, ho, ite_false]
+  split
   · show (xtNext n g).getD (nextSeat n g p.active) < n
     cases hx : xtNext n g with
     | none => exact nextSeat_lt n hn g p.active
@@ -49,8 +52,13 @@ theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : Tur
 theorem advanceG_in (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (hu : (advanceG n g a p).step = .untap)
     (h : ∃ k, k < n ∧ (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost) = true) :
     (g.pls[(advanceG n g a p).active]?).any (fun x => !x.lost) = true := by
-  have hs : (advance n a p).step = .untap := by unfold advanceG at hu; dsimp only at hu; split at hu <;> simpa using hu
-  simp only [advanceG, hs, ite_true]
+  have ho : ¬ (shared g = true ∧ p.turn = 1 ∧ p.step = .upkeep) := by
+    intro ho
+    simp [advanceG, ho] at hu
+  have hs : (advance n a p).step = .untap := by
+    simp only [advanceG, ho, ite_false] at hu
+    split at hu <;> simpa using hu
+  simp only [advanceG, ho, ite_false, hs, ite_true]
   cases hx : xtNext n g with
   | some pl =>
     have := List.find?_some hx

@@ -47,7 +47,7 @@ theorem start_life (c : Cfg) (n sh0 ml) (g : Game) (i : Nat)
 /-- 103.4a and 810.4: setup gives a Two-Headed Giant team a shared total
 of 30 life when its configured roster contains two players. -/
 theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
-    (hv : c.v = .twoHG) (hs : shared g = true) (ht : (mates g pl).length = 2) :
+    (hv : c.v = .twoHG) (hs : g.team.isSome = true) (ht : (mates g pl).length = 2) :
     teamLife (PregameV.setLife c g) pl = 30 := by
   have hmates : mates (PregameV.setLife c g) pl = mates g pl := by
     simp [mates, teamOf, PregameV.setLife]
@@ -71,16 +71,21 @@ theorem start_twoHG_team_life (c : Cfg) (g : Game) (pl : Nat)
 /-- The full pregame entry point retains the initialized team total after
 the optional supplementary-deck setup. -/
 theorem pregame_twoHG_team_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
-    (hv : c.v = .twoHG) (hs : shared (pregameHands c n sh0 ml g) = true)
+    (hv : c.v = .twoHG) (hs : (pregameHands c n sh0 ml g).team.isSome = true)
     (ht : (mates (pregameHands c n sh0 ml g) pl).length = 2) :
-    teamLife (pregameVG c n sh0 ml g) pl = 30 := by
+    shared (pregameVG c n sh0 ml g) = true ∧ teamLife (pregameVG c n sh0 ml g) pl = 30 := by
   unfold pregameVG
   dsimp only
   have base := start_twoHG_team_life c _ pl hv hs ht
+  have sharing : shared (PregameV.setLife c (pregameHands c n sh0 ml g)) = true := by
+    simp [shared, PregameV.setLife, hv, hs]
   split
   · have book := turnUp_book kPlanar (startOf c % n) (PregameV.setLife c (pregameHands c n sh0 ml g))
-    simpa [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team] using base
-  · exact base
+    refine ⟨?_, ?_⟩
+    · simpa only [shared, (turnUp_book kPlanar (startOf c % n)).team,
+        (turnUp_book kPlanar (startOf c % n)).tshare] using sharing
+    · simpa [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team] using base
+  · exact ⟨sharing, base⟩
 
 theorem life0_2hg (c : Cfg) (h : c.v = .twoHG) (i : Nat) : life0 c i = 30 := by simp [life0, h]
 theorem life0_brawl2 (c : Cfg) (h : c.v = .brawl2) (i : Nat) : life0 c i = 25 := by simp [life0, h]

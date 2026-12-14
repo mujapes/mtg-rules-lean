@@ -1,18 +1,32 @@
 import CR.GameValidAllP4
 /-!
-# 103.8, 103.8a, 103.8c: the first turn's draw on the loop (R34)
+# 103.8: the first turn’s draw on the loop
 
 The loop enters every step with `skipX R s X`: in a two-player game, on turn 1 (FC.turnNo = 1, 103.8),
 the draw step's draw is replaced by nothing (103.8a, Pregame.first_draw_skipped). Here the other
 side of the rule: in every game that is not a two-player game (103.8c), and in every later turn,
-the draw is untouched. 103.8b (Two-Headed Giant: the team who plays first skips) is not modelled:
-the loop has no teams, so a 2HG table of four seats draws on turn 1 (GAPS 343). (skipX also hands
-the step the day/night of the turn, R34 GAPS 341: CR/DayNightLoop.)
+the draw replacement is untouched. The first team skips its opening draw through step advancement
+(103.8b). The skipX hook also passes
+the turn’s day/night state to the step (CR/DayNightLoop).
 -/
 namespace CR.FirstTurnDraw
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
-/-- THEOREM (103.8c): with any number of players other than two, nobody's first draw is skipped (core item 2: the draw goes through the game's replacement rows, ReplGame.drawWith) -/
+/-- 103.8b and 810.6: on the starting team's first turn, normal advancement
+goes from upkeep directly to the first main phase. -/
+theorem team_opening_no_draw (n : Nat) (g : Game) (attacked : Bool) (p : TurnPos)
+    (hs : shared g = true) (ht : p.turn = 1) (hu : p.step = .upkeep) :
+    advanceG n g attacked p = { p with step := .main1 } := by
+  simp [advanceG, hs, ht, hu]
+
+/-- With no added step due, the loop itself skips the opening draw step. -/
+theorem team_opening_pnext (R : Rules) (attacked : Bool) (fs : FS)
+    (hs : shared fs.ps.s.g = true) (ht : fs.pos.turn = 1) (hu : fs.pos.step = .upkeep)
+    (hq : xqueue R fs = []) (he : R.extra fs.pos = none) :
+    pnext R attacked fs = { fs.pos with step := .main1 } := by
+  simp [pnext, pnextQ, hu, hq, he, team_opening_no_draw _ _ _ _ hs ht hu]
+
+/-- THEOREM (103.8c): a draw step that occurs at a multiplayer table uses the ordinary draw replacement hook -/
 theorem multi_draws (R : Rules) (s : FC) (X : RCtx) (h : R.table.n ≠ 2) : (skipX R s X).drawR = ReplGame.drawWith X.drawR := by
   simp [skipX, h]
 

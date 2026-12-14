@@ -95,11 +95,13 @@ def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
 /-- The life field stores each seat's contribution to a shared total.
 A Two-Headed Giant team's two seats contribute 15 life each at setup. -/
 def lifeEntry (c : Cfg) (g : Game) (pl : Nat) : Int :=
-  if c.v = .twoHG ∧ shared g = true then 15 else life0 c pl
+  if c.v = .twoHG ∧ g.team.isSome = true then 15 else life0 c pl
 
 /-- 103.4: starting life totals -/
 def setLife (c : Cfg) (g : Game) : Game :=
-  { g with pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := lifeEntry c g x.1 }) }
+  { g with
+    pls := (List.range g.pls.length).zip g.pls |>.map (fun x => { x.2 with life := lifeEntry c g x.1 }),
+    tshare := g.tshare || (c.v == .twoHG && g.team.isSome) }
 
 /-- Place the variant cards and finish opening hands and mulligans. -/
 def pregameHands (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=

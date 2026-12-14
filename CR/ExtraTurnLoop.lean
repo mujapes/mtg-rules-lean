@@ -27,12 +27,20 @@ theorem extraTurnE_run (pl : Nat) (g : Game) : ((extraTurnE pl).run g).xturns = 
 /-- THEOREM (500.7): the next turn goes to the player owed the most recent extra turn (still in) -/
 theorem next_is_extra (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (pl : Nat)
     (hu : (advance n a p).step = .untap) (hx : xtNext n g = some pl) : (advanceG n g a p).active = pl := by
-  simp [advanceG, hu, hx]
+  have hn : p.step ≠ .upkeep := by
+    intro h
+    simp [advance, h] at hu
+    split at hu <;> contradiction
+  simp [advanceG, hn, hu, hx]
 
 /-- THEOREM (102.1/800.4a): nobody owed an extra turn: the normal next seat -/
 theorem next_normal (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
     (hu : (advance n a p).step = .untap) (hx : xtNext n g = none) : (advanceG n g a p).active = nextSeat n g p.active := by
-  simp [advanceG, hu, hx]
+  have hn : p.step ≠ .upkeep := by
+    intro h
+    simp [advance, h] at hu
+    split at hu <;> contradiction
+  simp [advanceG, hn, hu, hx]
 
 /-- THEOREM (500.7 "most recently created is taken first"): after a second extra-turn effect the
 newest owed player (in the game) takes the next turn -/

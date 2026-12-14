@@ -8,15 +8,16 @@ namespace CR.CovW0_K01
 open CR CR.Gm CR.GameValid CR.GameValidAll
 
 /-- THEOREM (501.1): the beginning phase runs untap, upkeep, draw in this order: the step advance
-takes untap to upkeep and (outside the 103.8a first turn of a two-player game) upkeep to draw -/
+takes untap to upkeep and (except for the opening turn in a two-player or Two-Headed Giant game) upkeep to draw -/
 theorem beginning_order (n : Nat) (g : Game) (a : Bool) (p : TurnPos) :
     (p.step = .untap → (advanceG n g a p).step = .upkeep) ∧
-    (p.step = .upkeep → ¬ (p.turn = 1 ∧ n = 2) → (advanceG n g a p).step = .draw) := by
+    (p.step = .upkeep → ¬ (p.turn = 1 ∧ (n = 2 ∨ shared g = true)) → (advanceG n g a p).step = .draw) := by
   constructor
   · intro h; simp [advanceG, advance, h, Step.next]
   · intro h hf
-    have : (p.turn == 1 && n == 2) = false := by simp; intro h1; exact fun h2 => hf ⟨h1, h2⟩
-    simp [advanceG, advance, h, this]
+    have : (p.turn == 1 && n == 2) = false := by simp; intro h1; exact fun h2 => hf ⟨h1, Or.inl h2⟩
+    have ho : ¬ (shared g = true ∧ p.turn = 1) := fun h => hf ⟨h.2, Or.inr h.1⟩
+    simp [advanceG, advance, h, this, ho]
 
 /-- THEOREM (505.2): a main phase has no steps: the advance leaves main1 for beginning of combat
 and main2 for the end step, in the same turn with the same active player -/

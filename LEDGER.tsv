@@ -62,7 +62,7 @@ rule	class	status	theorem	needs	note
 103.7	behaviour	open		B7	
 103.8	behaviour	proved	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start
 103.8a	behaviour	proved	FirstTurnDraw.later_draws		
-103.8b	behaviour	open		B7	cited only in module header FirstTurnDraw
+103.8b	behaviour	partial	FirstTurnDraw.team_opening_pnext	Team turn scheduling	Normal advancement skips the starting team’s first draw step when shared team play is configured.
 103.8c	behaviour	proved	FirstTurnDraw.multi_draws		
 104.1	behaviour	proved	GameEnd104.win_not_draw		
 104.2	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour
@@ -3019,7 +3019,7 @@ rule	class	status	theorem	needs	note
 810.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 810.4	behaviour	proved	TeamR104.life_shared	B2	
 810.5	behaviour	proved	TeamR106.only_life_shared	B2	
-810.6	behaviour	open		B2	
+810.6	behaviour	partial	FirstTurnDraw.team_opening_pnext	Shared team turns	The ordinary opening turn skips the draw step in shared team play.
 810.7	behaviour	proved	MultiR102.atk_teammate	B2	
 810.8	behaviour	proved	TeamR104.team_over	B2	
 810.8a	behaviour	proved	TeamR104.mate_lost_loses	B2	
