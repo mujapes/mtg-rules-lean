@@ -217,6 +217,20 @@ theorem fdIn_seats {n : Nat} (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt
   intro o' ho; rw [e] at ho; obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ho
   rw [(hk x).2.2.2.1, (hk x).2.2.2.2]; exact h x hx
 
+theorem saK_seats {n : Nat} (kind owner : Nat) (g0 g1 : Game) (base : Seats n g1) :
+    Seats n (saK kind owner g0 g1) := by
+  intro object member
+  by_cases suspend : kind = 2
+  · simp only [saK, suspend, if_true] at member
+    unfold suspendEntry at member
+    split at member
+    · exact base _ member
+    · split at member
+      · exact base _ member
+      · obtain ⟨original, belongs, rfl⟩ := List.mem_map.mp member
+        simpa only [(addTime_kept _ _ _).2.2.2.1, (addTime_kept _ _ _).2.2.2.2] using base _ belongs
+  · exact base _ (by simpa [saK, suspend] using member)
+
 theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X) (ctr cpy dest tgt legal a)
     (s : FC) (i : FIn) (h : Seats n s.cc.c.ps.s.g) : Seats n (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), RulesOK n R' → Seats n (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s.g := fun R' tg' m hR' =>
@@ -264,7 +278,8 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · exact h
     · split
       · split
-        · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (moveFirst_seats _ _ _ h)
+        · exact cmove_seats R hR X hX ctr cpy dest tgt legal _ _
+            (saK_seats _ _ _ _ (moveFirst_seats _ _ _ h))
         · exact h
       · exact h
     · rename_i pl k

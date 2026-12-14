@@ -113,7 +113,9 @@ def configureSuspend (rules : Rules) (g : Game) (flag : Nat) : Option (Rules × 
     else if isKT key && !isGT key && ktJ key == last then suspendPermission (ktC key) (ktX key)
     else rules.eff key
   if last < 64 ∧ rules.table.n ≤ 64 then
-    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [upkeepRow flag, lastTimeRow flag] })
+    some ({ rules with eff := effect }, { g with
+      kwT := g.kwT ++ [upkeepRow flag, lastTimeRow flag]
+      ext := fun tag => if tag = suspendFlagTag then [[(flag : Int)]] else g.ext tag })
   else none
 
 end CR.Suspend

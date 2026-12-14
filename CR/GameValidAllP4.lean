@@ -8,6 +8,7 @@ import CR.GameValidAllP1
 import CR.GameValidAllP2
 import CR.GameValidAllP3
 import CR.KwCompleatedLoop
+import CR.KwImpendingLoop
 import CR.CostReduce
 -- part 4 of CR.GameValidAll (lines 818-1110 of the pre-split file; kernel/notes/module-splits.md)
 
@@ -582,19 +583,86 @@ def saTime (R : Rules) (s : FC) (pl : Nat) (oa : GO × (Cost × Cost × Bool)) (
   | 3 => seatAllowed s.cc.c.ps.s.g s.pos.active pl                                                    -- 116.2h foretell: during pl's turn
   | _ => seatAllowed s.cc.c.ps.s.g s.pos.active pl && (!oa.2.2.2 || (decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty))
 
+/-- 702.62a: the new exile object receives the configured Suspend
+count, looking up the keyword on that object's printed characteristics. -/
+def suspendEntryCount (g : Game) (o : GO) : Nat :=
+  (((g.ext suspendFlagTag).head?).bind List.head?).map Int.toNat
+    |>.bind (fun flag => (o.p.kwp.find? (·.1 == flag)).map Prod.snd) |>.getD 0
+
+def suspendEntry (g : Game) (id : Nat) : Game :=
+  match objById g id with
+  | none => g
+  | some o =>
+    if o.zone != .exile || suspendEntryCount g o == 0 then g else
+      let applyCounters := addTime id (suspendEntryCount g o)
+      { g with
+        objs := g.objs.map applyCounters
+        ext := entryCounterExt (applyCounters o).p g.ext }
+
+private theorem suspendEntry_map (g : Game) (id : Nat) {α : Type} (f : GO → α)
+    (kept : ∀ o n, f (addTime id n o) = f o) :
+    (suspendEntry g id).objs.map f = g.objs.map f := by
+  unfold suspendEntry
+  split
+  · rfl
+  · split
+    · rfl
+    · simp [List.map_map, Function.comp_def, kept]
+
+theorem suspendEntry_ext_other (g : Game) (id tag : Nat) (other : tag ≠ counterStampTag) :
+    (suspendEntry g id).ext tag = g.ext tag := by
+  unfold suspendEntry
+  split
+  · rfl
+  · split
+    · rfl
+    · simp [other]
+
+theorem suspendEntry_count (g : Game) (id : Nat) (o : GO) (hx : o ∈ g.objs)
+    (found : objById g id = some o) (exiled : o.zone = .exile) (same : o.p.id = id)
+    (positive : suspendEntryCount g o ≠ 0) :
+    ∃ after ∈ (suspendEntry g id).objs, after.p.id = id ∧ after.zone = .exile ∧
+      timeN after = timeN o + suspendEntryCount g o := by
+  let updated := addTime id (suspendEntryCount g o) o
+  refine ⟨updated, ?_, (addTime_kept _ _ _).1.trans same,
+    (addTime_kept _ _ _).2.1.trans exiled, addTime_n _ _ _ same⟩
+  simpa [suspendEntry, found, exiled, positive, updated] using
+    List.mem_map_of_mem (f := addTime id (suspendEntryCount g o)) hx
+
 /-- W2c (702.62a, 702.143a): what the special action leaves besides the exiled card (R31 saG): kind 2
 (suspend) gives no later cast permission (it is cast by its own trigger); kind 3 (foretell) exiles the
 card face down (406.3: a face-down exiled card, pile key (turn tag, 143)) and its owner may look at it
-(406.4); the other kinds as R31. Only bookkeeping fields change (objects, id counter, events: saG's) -/
+(406.4); the other kinds as R31. Suspend counters stay on the new exile identity. -/
 def saK (kind owner : Nat) (g0 g1 : Game) : Game :=
-  { g1 with lcast := if kind = 2 then g0.lcast else g1.lcast,
+  let withCounters := if kind = 2 then suspendEntry g1 g0.fresh else g1
+  { g1 with objs := withCounters.objs, ext := withCounters.ext,
+            lcast := if kind = 2 then g0.lcast else g1.lcast,
             lcastT := if kind = 2 then g0.lcastT else g1.lcastT,
             dpile := if kind = 3 then (g0.fresh, g0.cleanups, 143) :: g1.dpile else g1.dpile,
             dlook := if kind = 3 then (owner, g0.fresh) :: g1.dlook else g1.dlook }
 
+theorem saK_ext_other (kind owner : Nat) (g0 g1 : Game) (tag : Nat) (other : tag ≠ counterStampTag) :
+    (saK kind owner g0 g1).ext tag = g1.ext tag := by
+  by_cases suspend : kind = 2
+  · simp [saK, suspend, suspendEntry_ext_other, other]
+  · simp [saK, suspend]
+
 theorem saK_ok (kind owner : Nat) (g0 g1 : Game) (c : CS) (h : Inv (setGame g1 c)) (h6 : Valid₆ (setGame g1 c).ps.s) :
     Inv (setGame (saK kind owner g0 g1) c) ∧ Valid₆ (setGame (saK kind owner g0 g1) c).ps.s :=
-  ⟨setGame_inv _ (setGame g1 c) h rfl rfl rfl, v6_of_back (setGame g1 c).ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+  by
+    have frame : ∀ {α : Type} (f : GO → α),
+        (∀ o n, f (addTime g0.fresh n o) = f o) →
+        (saK kind owner g0 g1).objs.map f = g1.objs.map f := by
+      intro α f kept
+      by_cases suspend : kind = 2
+      · simpa [saK, suspend] using suspendEntry_map g1 g0.fresh f kept
+      · simp [saK, suspend]
+    have ids := frame (fun o => (o.p.id, o.zone)) fun o n =>
+      Prod.ext (addTime_kept _ _ _).1 (addTime_kept _ _ _).2.1
+    have zones := frame zt fun o n =>
+      Prod.ext (addTime_kept _ _ _).2.1 (addTime_kept _ _ _).2.2.1
+    exact ⟨setGame_inv _ (setGame g1 c) h ids rfl zones,
+      v6_of_back (setGame g1 c).ps.s _ (keeps_of_map _ _ ids.symm) (fun x hx _ => hx) h6⟩
 
 /-- 107.3/700.2 (W2): the cast writes the row [spell id, X, mode] (ext 55) as it goes through, so the
 permanent the spell becomes, its delayed triggers and anything reading the spell find the X and the mode

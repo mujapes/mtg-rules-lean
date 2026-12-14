@@ -86,6 +86,11 @@ theorem fcAct_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK
     (fun _ _ => HK.refl _) (fun _ => HK.refl _)
     (fun w e h => ⟨rfl, rfl, by show w.g.ext 23 <+: e 23; rw [h 23 (by decide)]; exact List.prefix_refl _⟩)
 
+private theorem saK_hk (kind owner : Nat) (g0 g1 : Game) : HK g1 (saK kind owner g0 g1) := by
+  refine ⟨rfl, rfl, ?_⟩
+  rw [saK_ext_other _ _ _ _ _ (by decide)]
+  exact List.prefix_refl _
+
 theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
     (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     WK s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
@@ -136,7 +141,8 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
       · split
         · refine HK.trans ?_ (hcR _ _)
           show HK _ (saK _ _ _ (saG _ _ _ _))
-          exact ((moveFirst_xe _ _ _).hk.trans ⟨rfl, rfl, List.prefix_refl _⟩).trans ⟨rfl, rfl, List.prefix_refl _⟩
+          refine HK.trans ?_ (saK_hk _ _ _ _)
+          exact ((moveFirst_xe _ _ _).hk.trans ⟨rfl, rfl, List.prefix_refl _⟩)
         · exact HK.refl _
       · exact HK.refl _
     · split

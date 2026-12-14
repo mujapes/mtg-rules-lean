@@ -20,6 +20,9 @@ open CR CR.SB CR.GameValid
 /-- 122.1 time counter: a kind code of Perm.ctrs -/
 def tkind : Nat := 4
 
+/-- Configured parameterised Suspend keyword identifier. -/
+def suspendFlagTag : Nat := 115
+
 theorem tkind_new : tkind ≠ CK.stun ∧ tkind ≠ CK.shield ∧ tkind ≠ CK.finality ∧ tkind ≠ CK.level := by
   simp [tkind, CK.stun, CK.shield, CK.finality, CK.level]
 
