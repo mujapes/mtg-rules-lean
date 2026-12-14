@@ -862,6 +862,19 @@ theorem planarController_next (v : GV) (offset : Nat)
     planarController v = planarPrimary v ((v.apl + offset + 1) % v.pls.length) := by
   simp [planarController, planarTurnSeat, dead, chosen]
 
+/-- 901.12c: the players referred to by "you" on a plane or phenomenon.
+The ability retains a single controller for stack and priority purposes. -/
+def planarYou (g : Game) (controller : Nat) : List Nat :=
+  if shared g then mates g controller else [controller]
+
+theorem planarYou_shared (g : Game) (controller seat : Nat) (h : shared g = true) :
+    seat ∈ planarYou g controller ↔ seat < g.pls.length ∧ teamOf g seat = teamOf g controller := by
+  simp [planarYou, h, mates]
+
+theorem planarYou_ordinary (g : Game) (controller : Nat) (h : shared g = false) :
+    planarYou g controller = [controller] := by
+  simp [planarYou, h]
+
 /-- 701.31a: a planeswalk requires a live planar controller in a Planechase game. -/
 def canPlaneswalk (g : Game) (player : Nat) : Bool :=
   planechase g && liveP g player && player == planarController g.view
@@ -922,7 +935,8 @@ def isPlaneswalkingEntry (g : Game) (entry : Nat × Nat) : Bool :=
 
 /-- Configure the planar special action and the planeswalking trigger
 together. When chaos card data is supplied, register its row immediately after
-the planeswalking row. Encounter card data, when present, uses the next row. -/
+the planeswalking row. Encounter card data, when present, uses the next row.
+Card effects can resolve references to “you” with `planarYou`. -/
 def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
     (chaos : Option (Nat → Nat → EffI) := none)
     (encounter : Option (Nat → Nat → EffI) := none) : Option (Rules × Game) :=
