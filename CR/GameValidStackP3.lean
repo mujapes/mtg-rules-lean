@@ -248,7 +248,8 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
              joinAtk := g.joinAtk ++ entJA g o z g.fresh,   -- R54: 508.4 entering attacking (card data, default none)
              evs := g.evs ++ [.zone t g.fresh .stack z],
              ext := if z = .battlefield then rkX t g.fresh g.ext else g.ext,   -- R56: 702.176a impending-paid row (ext 20) follows the spell onto the battlefield
-             ctleffs := if z = .battlefield then rekey t g.fresh g.ctleffs else g.ctleffs,
+             ctleffs := if z = .battlefield then
+               g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs,
              teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs,
              pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
 
@@ -258,7 +259,8 @@ theorem resolving_spell_controllers (g : Game) (t : Nat) (o : GO)
     (hf : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
     (∃ permanent ∈ (moveStackObj g t .battlefield).objs,
       permanent.p.id = g.fresh ∧ permanent.p.ctrl = o.p.ctrl ∧ baseCtl permanent = baseCtl o) ∧
-    (moveStackObj g t .battlefield).ctleffs = rekey t g.fresh g.ctleffs := by
+    (moveStackObj g t .battlefield).ctleffs =
+      g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) := by
   have hz : o.zone = .stack := by
     have h := List.find?_some hf
     simp only [Bool.and_eq_true, beq_iff_eq] at h
@@ -269,6 +271,16 @@ theorem resolving_spell_controllers (g : Game) (t : Nat) (o : GO)
   · simp [entS, entO_id]
   · simp [entS, entO_ctrl, entCtl, zctl, hz]
   · simp [baseCtl, entS, entO_ctrl, entCtl, zctl, hz]
+
+theorem moveStackObj_ctl_keeps (g : Game) (t : Nat) (z : Zone) :
+    ∀ row ∈ g.ctleffs, row ∈ (moveStackObj g t z).ctleffs := by
+  intro row h
+  unfold moveStackObj
+  split
+  · exact h
+  · split
+    · exact List.mem_append_left _ h
+    · exact h
 
 /-- 702.34a/702.133a/702.180a (R35, GAPS 344): a spell cast under a graveyard permission that says
 "exile it instead if it would leave the stack" (row [id] in Game.ext 11, written by the loop as it was

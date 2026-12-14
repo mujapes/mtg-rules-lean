@@ -97,7 +97,18 @@ theorem gpass_or (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, OR s
     · ck_rfl
     · ck_by resolveTop_or abil eff hE _ _ _
 
-theorem leaveStack_or (s : WG) (t : Nat) (z : Zone) : OR s (leaveStack s t z) := by ck_rfl
+theorem leaveStack_or (s : WG) (t : Nat) (z : Zone) : OR s (leaveStack s t z) := by
+  obtain ⟨_, moved⟩ := leaveStack_eq s t z
+  rw [moved]
+  apply OR.sub
+  intro row hr
+  apply moveStackObj_ctl_keeps
+  have unchanged : (lsS s t z).g.ctleffs = s.g.ctleffs := by
+    unfold lsS ReplStack.hookG ReplStack.outG
+    split
+    · unfold ReplGame.wbG; split <;> rfl
+    · rfl
+  simpa only [unchanged] using hr
 
 theorem copyWG_or (s : WG) (t : Nat) (c : Option Nat) : OR s (copyWG s t c) :=
   OR.of_keeps (Lib.copyWG_keeps s t c)
@@ -137,7 +148,9 @@ theorem effT0_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT0 tbl dest tgt le
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; ck_rfl
   split
   · exact (auraRes_or _ _ _ _).after ((effF_or _ dest x _).after (show OR s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> ck_rfl))
-  · split <;> ck_rfl
+  · split
+    · exact leaveStack_or _ _ _
+    · ck_rfl
 
 theorem effT_or (tbl dest tgt legal) (x) (s : WG) : OR s (effT tbl dest tgt legal x s) :=
   effT0_or tbl dest (tgtE s tgt) legal x s
