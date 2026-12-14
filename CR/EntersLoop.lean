@@ -19,10 +19,11 @@ theorem entO_other (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : z ≠ .batt
   simp [entO, h, nrmP, hn]
 
 /-- no "enters tapped / with counters" effect for o: the entering permanent is unchanged -/
-theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = false) (hp : g.entP1 o = 0) (hn : o.nrm = none) :
+theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = false) (hp : g.entP1 o = 0) (hn : o.nrm = none)
+    (lore : o.zone = .stack ∨ EntR.loreAdd g.ext o p.kwp = 0) :
     entO g o z p = p := by
   unfold entO; split
-  · simp [ht, hp]
+  · rcases lore with origin | empty <;> simp [ht, hp, *]
   · simp [nrmP, hn]
 
 /-- THEOREM (614.12, 305.1): a land played enters as a new object (id = the object counter) on the

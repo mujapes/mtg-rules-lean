@@ -14,15 +14,35 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.KwTrigGen CR.KwT
 
 /-- 715.2b: "{rN} — [effect]" means "when one or more lore counters are put onto this Saga, if the
 number of lore counters on it was less than N and became at least N, [effect]" -/
+private def chapterCrossing (o : GO) (n : Nat) : Event → Option Nat
+  | .ext t [i, b, a] =>
+    if t == loreTag && i == (o.p.id : Int) && decide (b < (n : Int)) && decide ((n : Int) ≤ a) then
+      some o.p.id
+    else none
+  | _ => none
+
+private def entryChapter (o : GO) (n id : Nat) : Option Nat :=
+  if id == o.p.id && n != 0 && decide (n ≤ o.p.lore) &&
+     (!(o.p.kwp.any (·.1 == 245)) || n == o.p.lore) then
+    some id
+  else none
+
+/-- Entry events refer to the final entering object and its starting lore.
+Read ahead triggers only the chapter matching that starting count. -/
 def chapterT : KT := { flag := kwChapter, pat := fun _ o n e => match e with
-  | .ext t [i, b, a] => if t == loreTag && i == (o.p.id : Int) && decide (b < (n : Int)) && decide ((n : Int) ≤ a) then some o.p.id else none
-  | _ => none }
+  | .zone _ id _ .battlefield | .created id => entryChapter o n id
+  | _ => chapterCrossing o n e }
+
+theorem chapter_entry_readAhead (v : GV) (o : GO) (n : Nat)
+    (readAhead : o.p.kwp.any (·.1 == 245) = true) (different : n ≠ o.p.lore) :
+    chapterT.pat v o n (.created o.p.id) = none := by
+  simp [chapterT, entryChapter, readAhead, different]
 
 /-- THEOREM (715.2, 715.2b, 107.15): a chapter instance N of a Saga triggers exactly on a lore event of
 that Saga whose count went from below N to at least N -/
-theorem chapter_iff (v : GV) (o : GO) (n : Nat) (e : Event) (x : Nat) :
-    chapterT.pat v o n e = some x ↔ ∃ b a : Int, e = .ext loreTag [(o.p.id : Int), b, a] ∧ b < n ∧ (n : Int) ≤ a ∧ x = o.p.id := by
-  simp only [chapterT]; split
+theorem chapter_iff (o : GO) (n : Nat) (e : Event) (x : Nat) :
+    chapterCrossing o n e = some x ↔ ∃ b a : Int, e = .ext loreTag [(o.p.id : Int), b, a] ∧ b < n ∧ (n : Int) ≤ a ∧ x = o.p.id := by
+  simp only [chapterCrossing]; split
   · rename_i t i b a; constructor
     · intro h; split at h
       · rename_i hc; simp at h hc; subst h; obtain ⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩ := hc; exact ⟨b, a, rfl, h1, h2, rfl⟩
@@ -84,6 +104,7 @@ theorem chapter_on_main (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (hm : p.st
     simp only [loreEvs, hm, if_true]
     exact List.mem_map.mpr ⟨o, List.mem_filter.mpr ⟨ho, hs⟩, rfl⟩
   have hx : chapterT.pat (entW0 R X p s).g.view o' (o.p.lore + 1) (Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) = some o'.p.id := by
+    simp only [chapterT]
     rw [chapter_iff]; exact ⟨_, _, by rw [hid], by omega, by omega, rfl⟩
   have hk := kt_fires_mem _ _ o' ho' hd j chapterT ht hz _ hc _ hx
   rw [trigCtl_bf o' hz] at hk
@@ -97,8 +118,13 @@ theorem two_chapters (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : d
     (h1 : (kwChapter, n1) ∈ kwP6 g o) (h2 : (kwChapter, n2) ∈ kwP6 g o) (b a : Int)
     (he : e = .ext loreTag [(o.p.id : Int), b, a]) (c1 : b < n1 ∧ (n1 : Int) ≤ a) (c2 : b < n2 ∧ (n2 : Int) ≤ a) :
     (⟨trigCtl o, (o.p.id, kwKey j n1 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e ∧
-    (⟨trigCtl o, (o.p.id, kwKey j n2 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e :=
-  ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ ((chapter_iff _ o n1 e _).mpr ⟨b, a, he, c1.1, c1.2, rfl⟩),
-   kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ ((chapter_iff _ o n2 e _).mpr ⟨b, a, he, c2.1, c2.2, rfl⟩)⟩
+    (⟨trigCtl o, (o.p.id, kwKey j n2 (trigCtl o) o.p.id)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
+  have matchesChapter (n : Nat) (before : b < n) (after : (n : Int) ≤ a) :
+      chapterT.pat g.view o n e = some o.p.id := by
+    rw [he]
+    simp only [chapterT]
+    exact (chapter_iff o n _ _).mpr ⟨b, a, rfl, before, after, rfl⟩
+  exact ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2),
+    kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2)⟩
 
 end CR.CovW3_K15

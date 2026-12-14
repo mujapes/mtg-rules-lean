@@ -497,7 +497,10 @@ def Game.entJ (_g : Game) : (Nat → List (List Int)) → GO → Option (Nat × 
 with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
 an object printed with alternative sets of characteristics has only its normal set there -/
 def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
-  if z = .battlefield then { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o } else nrmP o p
+  if z = .battlefield then
+    { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o,
+             lore := p.lore + if o.zone = .stack then 0 else EntR.loreAdd g.ext o p.kwp }
+  else nrmP o p
 
 /-- R54 (GAPS 340): the resolving-spell entry hook (Game.entH) on the loop's own path (moveStackObj):
 only tapped (can only become tapped), loyalty and the kind-coded counters change -/
