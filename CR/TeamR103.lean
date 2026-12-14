@@ -240,21 +240,27 @@ deriving DecidableEq
 
 /-- 810.8a/104.2a: a team wins when every live player is on it; 104.4a: nobody left = draw -/
 def tresult (M : MP) (n : Nat) (g : Game) : TRes :=
+  if EffWinLose.globalDraw g then .draw else
   match GameValidAll.alive n g with
   | [] => .draw
   | p :: ps => if ps.all (fun q => M.team q == M.team p) then .win (M.team p) else .ongoing
 
 /-- 104.4a/810.8a: all players gone at once = a draw -/
-theorem tdraw {M : MP} {n : Nat} {g : Game} (h : GameValidAll.alive n g = []) : tresult M n g = .draw := by simp [tresult, h]
+theorem tdraw {M : MP} {n : Nat} {g : Game} (h : GameValidAll.alive n g = []) : tresult M n g = .draw := by
+  by_cases hd : EffWinLose.globalDraw g <;> simp [tresult, h, hd]
 
 /-- 810.8a/104.2a: if all live players are teammates, their team wins -/
 theorem twin {M : MP} {n g p} {ps : List Nat} (h : GameValidAll.alive n g = p :: ps)
-    (hall : ∀ q ∈ ps, M.team q = M.team p) : tresult M n g = .win (M.team p) := by
-  simp only [tresult, h]; rw [if_pos]; simpa using hall
+    (hall : ∀ q ∈ ps, M.team q = M.team p) (hd : EffWinLose.globalDraw g = false) :
+    tresult M n g = .win (M.team p) := by
+  simpa [tresult, h, hd] using hall
 
 /-- 810.8a: the winning team has a player still in the game -/
 theorem twin_alive {M : MP} {n g t} (h : tresult M n g = .win t) : ∃ p ∈ GameValidAll.alive n g, M.team p = t := by
-  unfold tresult at h; split at h
+  unfold tresult at h
+  split at h
+  · cases h
+  split at h
   · cases h
   · rename_i p ps hp; split at h
     · cases h; exact ⟨p, by simp [hp], rfl⟩
@@ -262,7 +268,10 @@ theorem twin_alive {M : MP} {n g t} (h : tresult M n g = .win t) : ∃ p ∈ Gam
 
 /-- 810.8a: every live player is on the winning team (no player of another team wins too) -/
 theorem twin_all {M : MP} {n g t} (h : tresult M n g = .win t) : ∀ q ∈ GameValidAll.alive n g, M.team q = t := by
-  unfold tresult at h; split at h
+  unfold tresult at h
+  split at h
+  · cases h
+  split at h
   · cases h
   · rename_i p ps hp; split at h
     · rename_i hall; cases h; intro q hq; rw [hp] at hq
@@ -273,17 +282,18 @@ theorem twin_all {M : MP} {n g t} (h : tresult M n g = .win t) : ∀ q ∈ GameV
 
 /-- 810.8a: two live players of different teams: the game goes on -/
 theorem tongoing {M : MP} {n g p q} (hp : p ∈ GameValidAll.alive n g) (hq : q ∈ GameValidAll.alive n g)
-    (ht : M.team p ≠ M.team q) : tresult M n g = .ongoing := by
+    (ht : M.team p ≠ M.team q) (hd : EffWinLose.globalDraw g = false) : tresult M n g = .ongoing := by
   cases h : tresult M n g with
   | win t => have a := twin_all h p hp; have b := twin_all h q hq; exact absurd (a.trans b.symm) ht
   | draw =>
-    exfalso; unfold tresult at h; split at h
+    exfalso; simp only [tresult, hd, Bool.false_eq_true, ite_false] at h; split at h
     · rename_i hn; rw [hn] at hp; simp at hp
     · split at h <;> cases h
   | ongoing => rfl
 
 /-- 104.2a as the free-for-all case: each player its own team, the last one wins -/
-theorem ffa_win {n g p} (h : GameValidAll.alive n g = [p]) : tresult {} n g = .win p := by
-  simp [tresult, h]
+theorem ffa_win {n g p} (h : GameValidAll.alive n g = [p])
+    (hd : EffWinLose.globalDraw g = false) : tresult {} n g = .win p := by
+  simp [tresult, h, hd]
 
 end CR.TeamR103

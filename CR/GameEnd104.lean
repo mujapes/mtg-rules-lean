@@ -20,7 +20,7 @@ theorem ended_iff (n : Nat) (s : FC) : result n s ≠ .ongoing ↔ gameOver n s 
   · simp [result, gameOver, hd]
   · simp only [result, hd, Bool.false_eq_true, ite_false]
     split
-    · rename_i h; simp only [h, iff_true]; split <;> simp
+    · rename_i h; simp only [h, iff_true]; split <;> simp <;> split <;> simp
     · rename_i h; simp [h]
 
 /-- 104.4c: the draw effect ends the game and returns the draw result. -/

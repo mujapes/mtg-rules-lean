@@ -68,7 +68,7 @@ rule	class	status	theorem	needs	note
 104.2	heading	open		S104-EndingtheGame	W0 Part B: heading in sentence form, no machine behaviour
 104.2a	behaviour	proved	GameLeaveAll.lrun_over		
 104.2b	behaviour	proved	SplitR101a3.effect_wins	S104-EndingtheGame	R101 (a)
-104.2c	behaviour	proved	TeamR105.rivals_left	B2	
+104.2c	behaviour	proved	GameResult.winning_team	B2	The terminal result identifies the winning team even when multiple teammates remain. TeamR105.rivals_left proves when the team has won.
 104.2d	behaviour	proved	TeamR106.emperor_team_wins	B2	
 104.3	heading	open	Game.lostEvs	S104-EndingtheGame	R101 (d) heading
 104.3a	behaviour	proved	GameValidAllP5.concede_loses		
@@ -89,8 +89,8 @@ rule	class	status	theorem	needs	note
 104.4d	behaviour	proved	TeamR105.all_teams_lose	B2	
 104.4e	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
 104.4f	behaviour	proved	CovB2_Range.loopR_spec	B2	loop draw for loop controllers and players in range of any; inLoop is an input
-104.4g	behaviour	open		B2	
-104.4h	behaviour	open		B2	
+104.4g	behaviour	proved-guarded	GameResult.all_remaining_draw_team	Pre-draw state and resolved draw record	A team draws if every member still present before the draw received a draw result.
+104.4h	behaviour	partial	GameResult.emperor_draw_team	B2	The outcome records a draw for a team whose emperor drew. Propagating the draw departure to that emperor’s teammates remains open.
 104.4i	none	open			
 104.5	behaviour	proved	EffLoseLeave.draw_leaves	S104-EndingtheGame	Global draws use the departure cleanup without setting the lost flags. EffLoseLeave.lose_leaves covers losses and scoped draws that mark players for departure.
 104.6	behaviour	partial	RestartSub.restartG_participation	B5	The restart transition keeps the same participating seats, excludes departed players’ cards, and opens with the restarting controller. The resolving-card path remains open.
