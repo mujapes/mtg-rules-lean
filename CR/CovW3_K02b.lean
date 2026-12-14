@@ -65,20 +65,20 @@ i.e. before the active player gets priority -/
 theorem decl_triggers (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (m : CMove) (cc : CC)
     (l : List Event) (hl : (m.apply R ctr cpy dest tgt legal X cc).c.ps.s.g.evs = cc.c.ps.s.g.evs ++ l)
     (e : Event) (he : e ∈ l) (w : Waiting (Nat × Nat))
-    (hk : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    (hk : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
       w ∈ tabFires (lookIn cc.c.ps.s.g (GameValidAll.phEnd (EnterTF.postMove cc1.c.ps.s.g cc.c.ps.s.g.evs.length)) e) e)
     (ho : R.tonce w.ab = false)
-    (hi : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    (hi : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
       cc1.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc1.c.ps.s.g cc.c.ps.s.g.evs.length)) = true)
-    (hw : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    (hw : let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
       let s := (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s
       s.wlegal (lay (sbaFix (wsys R.abil).toSBASys s).tyOf (sbaFix (wsys R.abil).toSBASys s).ty
         (sbaFix (wsys R.abil).toSBASys s).pt (sbaFix (wsys R.abil).toSBASys s).g) w.ab = true) :
-    let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
+    let cc1 := annW tgt legal (tchPrune R.trinst (withEvs (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))))
     ∃ top, w.ab ∈ top ∧ (fcRound R ctr cpy dest tgt legal X ap cc cc1).c.ps.s.stack =
       top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce cc.c.ps.s.g cc1).c.ps.s).stack := by
   intro cc1
-  obtain ⟨l1, e1⟩ := prep_pre tgt legal R.trinst (m.apply R ctr cpy dest tgt legal X cc) (tgtEvs tgt m cc (m.apply R ctr cpy dest tgt legal X cc))
+  obtain ⟨l1, e1⟩ := prep_pre tgt legal R.trinst (m.apply R ctr cpy dest tgt legal X cc) (moveEvents tgt m cc (m.apply R ctr cpy dest tgt legal X cc))
   obtain ⟨l2, e2⟩ := postMove_pre cc1.c.ps.s.g cc.c.ps.s.g.evs.length
   have hin : e ∈ (EnterTF.postMove cc1.c.ps.s.g cc.c.ps.s.g.evs.length).evs.drop cc.c.ps.s.g.evs.length := by
     rw [e2]

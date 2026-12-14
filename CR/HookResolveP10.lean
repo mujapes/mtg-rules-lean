@@ -74,7 +74,7 @@ theorem fcAct_keep (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (a : Na
     a ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).atk := by
   unfold fcAct
   have h1 : a ∈ (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
-      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))).atk := by
+      (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))).atk := by
     simpa [annW, withEvs, tchPrune] using h
   have h2 := fcRound_keep _ _ _ _ _ _ _ _ _ _ a h1 (hb1 _ h1)
   exact fcAgain_keep _ _ _ _ _ _ _ _ _ a h2 (hb2 _ h2)

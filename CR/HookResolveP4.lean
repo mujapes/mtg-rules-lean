@@ -31,7 +31,7 @@ theorem fcAct_tail_key (R : Rules) (ctr cpy dest tgt legal X ap) (m : CMove) (cc
   have hr : ∀ pre c : CC, KeyK k c.c.ps.s (fcRound R ctr cpy dest tgt legal X ap pre c).c.ps.s :=
     fun pre c h => hC _ (hT _ c h)
   let c0 := capply R ctr cpy dest tgt legal X m cc
-  let c1 := annW tgt legal (tchPrune R.trinst (withEvs c0 (tgtEvs tgt m cc c0)))
+  let c1 := annW tgt legal (tchPrune R.trinst (withEvs c0 (moveEvents tgt m cc c0)))
   have h0 : ∃ o ∈ c1.c.ps.s.g.objs, keyOf o = k := by
     rw [show c1.c.ps.s.g.objs = c0.c.ps.s.g.objs from annW_objs _ _ _ _ _]; exact hk
   let c2 := fcRound R ctr cpy dest tgt legal X ap cc c1

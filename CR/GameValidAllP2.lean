@@ -257,9 +257,71 @@ def tgtEvs (tgt : (Nat × Nat) → List Tgt) (m : CMove) (pre post : CC) : List 
     | [] => []
   else []
 
+/-- 601.2i: after costs and cast choices are applied, record the new spell
+on the stack. Its layer-one name includes copy and face-down effects. -/
+def castCompletionEvents (move : CMove) (before after : CC) : List Event :=
+  match move, after.c.ps.s.stack with
+  | .t (.base (.cast player _)), (spell, 0) :: rest =>
+    if rest = before.c.ps.s.stack then
+      let g := after.c.ps.s.g
+      ((g.objs.find? (fun o => o.p.id == spell && o.zone == .stack)).map
+        (fun o => Event.cast spell (l1 g o.p).name player)).toList
+    else []
+  | _, _ => []
+
+theorem castCompletionEvents_success (player card spell : Nat) (before after : CC) (o : GO)
+    (pushed : after.c.ps.s.stack = (spell, 0) :: before.c.ps.s.stack)
+    (found : after.c.ps.s.g.objs.find? (fun x => x.p.id == spell && x.zone == .stack) = some o) :
+    castCompletionEvents (.t (.base (.cast player card))) before after =
+      [.cast spell (l1 after.c.ps.s.g o.p).name player] := by
+  simp [castCompletionEvents, pushed, found]
+
+theorem castCompletionEvents_unchanged (move : CMove) (before after : CC)
+    (unchanged : after.c.ps.s.stack = before.c.ps.s.stack) :
+    castCompletionEvents move before after = [] := by
+  unfold castCompletionEvents
+  split
+  · next spell rest _ shape =>
+    split
+    · have h := congrArg List.length (shape.symm.trans unchanged)
+      simp_all
+    · rfl
+  · rfl
+
+theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event : Event)
+    (mem : event ∈ castCompletionEvents move before after) :
+    ∃ spell name player, event = .cast spell name player := by
+  unfold castCompletionEvents at mem
+  split at mem
+  · split at mem
+    · simp only [Option.mem_toList, Option.map_eq_some_iff] at mem
+      obtain ⟨_, _, rfl⟩ := mem
+      exact ⟨_, _, _, rfl⟩
+    · simp at mem
+  · simp at mem
+
+/-- The target events precede completion of the cast. -/
+def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
+  tgtEvs tgt move before after ++ castCompletionEvents move before after
+
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=
   { cc with c := setGame { cc.c.ps.s.g with evs := cc.c.ps.s.g.evs ++ es } cc.c }
+
+/-- The cast event belongs to the event batch read by the first trigger
+window, with the marked spell's characteristics already in the post-cast state. -/
+theorem completedCast_in_trigger_batch (tgt : (Nat × Nat) → List Tgt)
+    (player card spell : Nat) (before after : CC) (o : GO)
+    (pushed : after.c.ps.s.stack = (spell, 0) :: before.c.ps.s.stack)
+    (found : after.c.ps.s.g.objs.find? (fun x => x.p.id == spell && x.zone == .stack) = some o)
+    (prior : before.c.ps.s.g.evs.length ≤ after.c.ps.s.g.evs.length) :
+    let move := CMove.t (.base (.cast player card))
+    let ready := withEvs after (moveEvents tgt move before after)
+    Event.cast spell (l1 after.c.ps.s.g o.p).name player ∈
+      ready.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length := by
+  dsimp only [withEvs, setGame, moveEvents]
+  rw [List.drop_append_of_le_length prior, castCompletionEvents_success _ _ _ _ _ o pushed found]
+  simp
 
 theorem withEvs_ok (cc : CC) (es) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (withEvs cc es).c ∧ Valid₆ (withEvs cc es).c.ps.s :=
@@ -441,7 +503,7 @@ def capply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
 def fcAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (ap : Nat) (m : CMove) (cc : CC) : CC :=
   fcAgain R ctr cpy dest tgt legal X ap (fcRound R ctr cpy dest tgt legal X ap cc
-    (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc) (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))))
+    (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc) (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))))
 
 /-- THEOREM (117.5): after every accepted input no state-based action applies and no
 triggered ability is left waiting, so the player who now gets priority sees a settled game -/

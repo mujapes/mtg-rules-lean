@@ -83,7 +83,7 @@ c0 is the state fcAct's first round starts from (the move's result after annW/tc
 theorem fcAct_atkR (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield) :
     let c0 := annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m cc)
-      (tgtEvs tgt m cc (capply R ctr cpy dest tgt legal X m cc))))
+      (moveEvents tgt m cc (capply R ctr cpy dest tgt legal X m cc))))
     (∀ t, WReach R ctr cpy dest tgt legal X ap c0 t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ c, Reach R ctr cpy dest tgt legal X ap c0 c →

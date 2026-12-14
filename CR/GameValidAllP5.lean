@@ -134,7 +134,7 @@ theorem fcAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c 
         trans (h93 _ _ (fun k hk => by simp [hk])) (trans (hm m (costIn c)) (h93 _ _ (fun k hk => by simp [hk])))
     · exact hm m c
   have h1 : ∀ c : CC, Rel c.c.ps.s (annW tgt legal (tchPrune R.trinst (withEvs (capply R ctr cpy dest tgt legal X m c)
-      (tgtEvs tgt m c (capply R ctr cpy dest tgt legal X m c))))).c.ps.s :=
+      (moveEvents tgt m c (capply R ctr cpy dest tgt legal X m c))))).c.ps.s :=
     fun c => trans (ha _) (trans (hw _ _) (hc c))
   unfold fcAct
   exact trans (hg _) (trans (hr _ _) (h1 cc))

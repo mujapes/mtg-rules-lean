@@ -379,7 +379,8 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   rw [check_stack]
   generalize capply R ctr cpy dest tgt legal X m cc = c1 at *
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ (fun g => hwl g _)
-  have he := tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht
+  have he := List.mem_append_left (castCompletionEvents m cc c1)
+    (tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by
@@ -388,7 +389,10 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     rw [wardCosts_ph_append c1.c.ps.s.g _ o (by
       intro e mem i
       rcases List.mem_append.mp mem with targets | announcements
-      · exact move_targets_keep_holders tgt m cc c1 e targets i
+      · rcases List.mem_append.mp targets with target | cast
+        · exact move_targets_keep_holders tgt m cc c1 e target i
+        · obtain ⟨_, _, _, rfl⟩ := castCompletionEvents_onlyCast m cc c1 e cast
+          rfl
       · exact announced_targets_keep_holders tgt legal _ e announcements i)]
     exact hk)⟩
   simp only [GameValidAll.phEnd]

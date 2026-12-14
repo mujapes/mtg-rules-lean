@@ -905,7 +905,7 @@ theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R
     unfold capply; split
     · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn s1.cc) h1.1 h1.2.1
     · exact cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
-  have rw := withEvs_ok _ (tgtEvs tg' m s1.cc (capply R' ctr cpy dest tg' legal X m s1.cc)) r.1 r.2
+  have rw := withEvs_ok _ (moveEvents tg' m s1.cc (capply R' ctr cpy dest tg' legal X m s1.cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap s1.cc _ ra.1 ra.2
@@ -923,7 +923,7 @@ theorem fcAct_ok2 (ctr cpy dest legal X) (ap : Nat) (R' : Rules) tg' (m : CMove)
     unfold capply; split
     · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn cc) hi h6
     · exact cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
-  have rw := withEvs_ok _ (tgtEvs tg' m cc (capply R' ctr cpy dest tg' legal X m cc)) r.1 r.2
+  have rw := withEvs_ok _ (moveEvents tg' m cc (capply R' ctr cpy dest tg' legal X m cc)) r.1 r.2
   have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
   have ra := annW_ok tg' legal _ rp.1 rp.2
   have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap cc _ ra.1 ra.2
