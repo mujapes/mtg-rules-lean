@@ -24,11 +24,11 @@ def goadEnd (p : Nat) (g : Game) : Game := { g with goad := g.goad.filter (fun e
 
 /-- 500.1 (R92): what a new turn of ap starts over: lands played this turn (701.18a/305.2), the goads
 ap made (701.15a), the blocked status of the last turn's combat (509.1h, 506.4) -/
-def turnStartG (ap : Nat) (g : Game) : Game := { goadEnd ap g with tlands := 0, blkd := [] }
+def turnStartG (ap : Nat) (g : Game) : Game := { goadEnd ap g with tlands := 0, landSeats := [], blkd := [] }
 
 /-- 502.3, at the start of ap's turn (R92: with the turn-start resets of turnStartG) -/
 def untapStepG (ap : Nat) (g : Game) : Game :=
-  { g with objs := g.objs.map (untapGO ap), tlands := 0, goad := g.goad.filter (fun e => e.2.1 != ap), blkd := [] }
+  { g with objs := g.objs.map (untapGO ap), tlands := 0, landSeats := [], goad := g.goad.filter (fun e => e.2.1 != ap), blkd := [] }
 
 def clearGO (o : GO) : GO :=
   if onBf o then { o with p := SB.Perm.clrF { o.p with damage := 0, dt := false, creatureOrBattle := o.p.creatureOrBattle && !o.p.kw.testBit SB.Flag.eotCre, des := o.p.des.filter (· != .saddled) } SB.Flag.eotCre } else o   -- R30: 702.171b saddled ends at end of turn

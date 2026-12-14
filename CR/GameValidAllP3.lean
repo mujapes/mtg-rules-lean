@@ -56,8 +56,8 @@ def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
     -- 302.6: the new permanent has not been under its controller's control since the turn began
     if R.isLand o.p.name then
     if landDest c.ps.s.g o.p.id ≠ .battlefield then   -- R9 (item C, 614.6): a row sends the played land elsewhere: it goes there (the land was still played)
-      { c with ps := { c.ps with s := { c.ps.s with g := { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1 } }, passes := 0 } }
-    else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
+      { c with ps := { c.ps with s := { c.ps.s with g := { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } }, passes := 0 } }
+    else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
     else c
 
 /-- the land play changes only the game record (and passes): every other field of the window state stays -/
@@ -169,12 +169,31 @@ player controls (e.g. "you may play an additional land on each of your turns") -
 def landsAllowed (R : Rules) (g : Game) (pl : Nat) : Nat :=
   1 + R.extraP pl + ((g.objs.filter fun o => onBf o && o.p.ctrl == pl).map fun o => R.extraLands o.p.name).sum
 
-/-- 305.1/305.2 (R94, GAPS 366 A2): the count of lands played this turn is `Game.tlands` (written by
-landC, reset at turn start); FC keeps no second counter -/
+/-- A land input names a card. Find the active teammate whose hand contains it. -/
+def landActor (s : FC) (i : Nat) : Nat :=
+  let g := s.cc.c.ps.s.g
+  let ap := s.pos.active
+  if !shared g || (findHand g ap i).isSome then ap
+  else ((drawStepSeats ap g).find? (fun seat => (findHand g seat i).isSome)).getD ap
+
+/-- 805.4c: a teammate's land play does not spend this player's land play. -/
+def landUses (g : Game) (pl : Nat) : Nat :=
+  if shared g then g.landSeats.count pl else g.tlands
+
+def activeLandPriority (s : FC) : Bool :=
+  let g := s.cc.c.ps.s.g
+  let holder := s.cc.c.ps.holder
+  let active := s.pos.active
+  holder == active || (shared g && teamOf g holder == teamOf g active &&
+    (g.pls[holder]?).any (fun pl => !pl.lost))
+
+/-- 305.1/305.2 / 805.4c: each active teammate has their own land plays. -/
 def mayLandF (R : Rules) (s : FC) (i : Nat) : Bool :=
-  (s.pos.step == .main1 || s.pos.step == .main2) && s.cc.c.ps.holder == s.pos.active &&
-  s.cc.c.ps.s.stack.isEmpty && decide (s.cc.c.ps.s.g.tlands < landsAllowed R s.cc.c.ps.s.g s.pos.active) &&
-  (findHand s.cc.c.ps.s.g s.pos.active i).any (fun o => R.isLand o.p.name)
+  let g := s.cc.c.ps.s.g
+  let pl := landActor s i
+  (s.pos.step == .main1 || s.pos.step == .main2) && activeLandPriority s &&
+  s.cc.c.ps.s.stack.isEmpty && decide (landUses g pl < landsAllowed R g pl) &&
+  (findHand g pl i).any (fun o => R.isLand o.p.name)
 
 /-! ## 514.1 cleanup: discard down to maximum hand size (402.2) -/
 
@@ -312,16 +331,16 @@ theorem landC_ok (R : Rules) (c : CS) (pl i : Nat) (h : Inv c) (h6 : Valid₆ c.
           refine ⟨hd, ?_, ?_⟩ <;> (unfold landDest; split <;> (try split) <;> simp_all)
         have d := disc1_ok pl o.p.id _ hz c.ps.s ⟨h.1, h.2.1, h.2.2, h6⟩
         have i1 : Inv (setGame ((disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g) c) := ⟨d.1, d.2.1, d.2.2.1⟩
-        exact ⟨setGame_inv { (disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1 } (setGame ((disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g) c) i1 rfl rfl rfl, d.2.2.2⟩
+        exact ⟨setGame_inv { (disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } (setGame ((disc1 pl o.p.id (landDest c.ps.s.g o.p.id)).run c.ps.s.g) c) i1 rfl rfl rfl, d.2.2.2⟩
       · have hI : Inv ({ c with ps := { c.ps with s := { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }, passes := 0 } } : CS) :=
           ⟨freshMove c.ps.s.g.objs c.ps.s.g.fresh o.p.id _ ((entCopy_id _ _ _).trans (entO_id _ _ _ _)) h.1.1 h.1.2,
             ⟨toBf_valid4 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } _ o hz hmem rfl h.1.2 h.2.1.1, toBf_valid5 _ _ h.2.1.2.1, h.2.1.2.2⟩,
             toBf_tokens _ _ h.2.2⟩
         have hV := toBf_v6 { c.ps.s with g := (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) } { o with p := o.p.setF SB.Flag.sick } h6
         -- R92: the land-play counter (Game.tlands) is bookkeeping on top of the move
-        have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
+        have hI' := setGame_inv { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } _ hI rfl rfl rfl
         have hV' := v6_of_back { c.ps.s with g := toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } }
-          { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }
+          { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }) } }
           (keeps_of_map _ _ rfl) (fun x hx _ => hx) hV
         exact ⟨hI', hV'⟩
     · exact ⟨h, h6⟩

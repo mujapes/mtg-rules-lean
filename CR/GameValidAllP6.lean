@@ -309,13 +309,13 @@ theorem draw_step_replaced (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (e : Ef
 /-- THEOREM (305.2): once the player has used every land drop they have this turn, another
 land input changes nothing (with no extra drops: a second land is refused) -/
 theorem extra_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
-    (hd : landsAllowed R s.cc.c.ps.s.g s.pos.active ≤ s.cc.c.ps.s.g.tlands) (hs : s.cc.c.ps.stepDone = false) :
+    (hd : landsAllowed R s.cc.c.ps.s.g (landActor s i) ≤ landUses s.cc.c.ps.s.g (landActor s i)) (hs : s.cc.c.ps.stepDone = false) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   have : mayLandF R s i = false := by simp [mayLandF]; intros; omega
   simp [fcstep, hs, this]
 
 theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
-    (hx : ∀ n, R.extraLands n = 0) (hp : R.extraP s.pos.active = 0) (hd : s.cc.c.ps.s.g.tlands ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
+    (hx : ∀ n, R.extraLands n = 0) (hp : R.extraP (landActor s i) = 0) (hd : landUses s.cc.c.ps.s.g (landActor s i) ≠ 0) (hs : s.cc.c.ps.stepDone = false) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   apply extra_land_refused R ctr cpy dest tgt legal X a s i _ hs
   have h0 : ∀ l : List GO, (l.map fun o => R.extraLands o.p.name).sum = 0 := by
@@ -325,7 +325,7 @@ theorem second_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
 /-- THEOREM (305.1, 116.2a): a land is only played in a main phase, with priority held by the
 active player and an empty stack -/
 theorem land_when (R : Rules) (s : FC) (i : Nat) (h : mayLandF R s i = true) :
-    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ s.cc.c.ps.holder = s.pos.active ∧
+    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ activeLandPriority s = true ∧
     s.cc.c.ps.s.stack = [] := by
   simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff] at h
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2⟩

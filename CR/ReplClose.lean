@@ -107,7 +107,7 @@ theorem then_skips (src : Nat) : skd (some (.act src 2)) = true := rfl
 /-- THEOREM (614.10b on the loop): when the one step turns the skip of the next step into a skip-then-act
 outcome, the step is skipped and the pending action of src is recorded in the marks -/
 theorem skip_then_pending (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (src : Nat)
-    (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g
+    (hs : replG (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g
       (.skip (pnext R a fs).active (ReplGame.stepCode (pnext R a fs).step)) = some (.act src 2)) :
     skipsAt R a fs = true ∧ [-1, (src : Int)] ∈ (advStepX R X a fs).ps.s.g.ext skTag := by
   have hk : skipsAt R a fs = true := by

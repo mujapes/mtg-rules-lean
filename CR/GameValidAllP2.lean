@@ -64,8 +64,31 @@ def withXT (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xtu
 -- R12 (310.11): the battles attacked stay recorded during the combat steps only
 def atkKeep (p : TurnPos) (g : Game) : List BattleAttack :=
   if p.step = .attackers ∨ p.step = .blockers ∨ p.step = .damage ∨ p.step = .endCombat then g.atkB else []
-/-- the added-step queue and the extra-turn list written back in one update (advStepX) -/
-def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (s : WG) : WG := { s with g := { s.g with xq := l, xturns := xtAfter n p s.g, apl := p.active, atkB := atkKeep p s.g } }   -- R43: apl mirrors the active seat (702.161a)
+/-- Write the step queues and active seat back. The new turn resets land
+plays even when its untap step is skipped (305.2, 805.4c). -/
+def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
+  let s := fs.ps.s
+  let newTurn := p.turn != fs.pos.turn
+  let g := { s.g with
+    xq := l
+    xturns := xtAfter n p s.g
+    apl := p.active
+    atkB := atkKeep p s.g
+    tlands := if newTurn then 0 else s.g.tlands
+    landSeats := if newTurn then [] else s.g.landSeats }
+  { s with g := g }
+
+theorem withXqT_resets_land_plays (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (h : p.turn ≠ fs.pos.turn) :
+    (withXqT l n p fs).g.tlands = 0 ∧ (withXqT l n p fs).g.landSeats = [] := by
+  simp [withXqT, h]
+
+
+theorem withXqT_keeps_land_plays (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (h : p.turn = fs.pos.turn) :
+    (withXqT l n p fs).g.tlands = fs.ps.s.g.tlands ∧
+    (withXqT l n p fs).g.landSeats = fs.ps.s.g.landSeats := by
+  simp [withXqT, h]
 
 theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < R.table.n)
     (hadv : (advanceG R.table.n fs.ps.s.g att fs.pos).active < R.table.n) : (pnext R att fs).active < R.table.n := by
@@ -89,7 +112,7 @@ theorem pnext_active_lt (R : Rules) (att : Bool) (fs : FS) (h : fs.pos.active < 
 game's one replacement list (core item 2, ReplGame.skipNow) -/
 def skipsAt (R : Rules) (attacked : Bool) (fs : FS) : Bool :=
   R.skips (pnext R attacked fs) ||
-    ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs.ps.s).g
+    ReplGame.skipNow (withXqT (pnextQ R attacked fs).2 R.table.n (pnext R attacked fs) fs).g
       (pnext R attacked fs).active (pnext R attacked fs).step
 
 /-- R10 (614.10b): the source of a pending skip-then-act action (row [-1, src] the skip left in the marks) -/
@@ -115,7 +138,7 @@ theorem thenW_ok (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (c : CS
 def advStepX (R : Rules) (X : RCtx) (attacked : Bool) (fs : FS) : FS :=
   let p := pnext R attacked fs
   -- 500.9 (R26): the added steps still waiting stay recorded in the game
-  let s0 := withXqT (pnextQ R attacked fs).2 R.table.n p fs.ps.s
+  let s0 := withXqT (pnextQ R attacked fs).2 R.table.n p fs
   -- 500.11/614.10: a skipped step is passed as though it didn't exist: no turn-based actions,
   -- no "at the beginning of" triggers, no priority
   if skipsAt R attacked fs then

@@ -293,15 +293,15 @@ with no skip mark at all: every turn / phase skip in progress ends at the latest
 after it, also when its phase's last step was never visited (an added step, 500.9, jumped past it) -/
 theorem taken_step_unmarked (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = false) :
     (advStepX R X a fs).ps.s =
-      entW R X (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g)
-        { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s) with g := clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g }) := by
+      entW R X (pnext R a fs) (thenW R X (pnext R a fs) (thenSrc (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g)
+        { (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs) with g := clrSk (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g }) := by
   simp [advStepX, h]
 
 /-- and a skipped step writes only the marks of its own turn / phase (ReplGame.marks): the marks stored
 after any step advance are either none (step taken) or the skip in progress -/
 theorem skipped_step_marks (R : Rules) (X : GameValidStack.RCtx) (a : Bool) (fs : FS) (h : skipsAt R a fs = true) :
     (advStepX R X a fs).ps.s.g.ext skTag =
-      marks (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g (pnext R a fs).active (pnext R a fs).step := by
+      marks (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step := by
   simp [advStepX, h, skipWb]
 
 end CR.ReplR8
@@ -445,7 +445,7 @@ moves there from the hand (it is still a land played this turn) -/
 theorem land_elsewhere (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
     (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id ≠ .battlefield) :
     (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with
-      tlands := c.ps.s.g.tlands + 1 } := by
+      tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } := by
   simp only [landC, hf, hl, ite_true, ne_eq, hd, not_false_eq_true]
 
 /-- THEOREM (601.2a, OWN CALL): a cast whose move to the stack the one step sends elsewhere does not happen -/

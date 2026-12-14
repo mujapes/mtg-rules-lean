@@ -117,7 +117,7 @@ def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (L
 /-- the turn-1 state (as Pregame.pregame, with the variant's starting player) -/
 def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
   let ap := startOf c % n
-  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with tlands := 0 }
+  let g := { pregameVG c n sh0 ml s.cc.c.ps.s.g with tlands := 0, landSeats := [] }
   { s with pos := { s.pos with active := ap },
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },

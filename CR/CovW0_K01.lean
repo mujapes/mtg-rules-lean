@@ -51,8 +51,8 @@ holding priority, with an empty stack and a land play left; otherwise the input 
 theorem land_window (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
     (hd : s.cc.c.ps.stepDone = false)
     (hc : fcstep R ctr cpy dest tgt legal X a s (.land i) ≠ s) :
-    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ s.cc.c.ps.holder = s.pos.active ∧
-    s.cc.c.ps.s.stack = [] ∧ s.cc.c.ps.s.g.tlands < landsAllowed R s.cc.c.ps.s.g s.pos.active := by
+    (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ activeLandPriority s = true ∧
+    s.cc.c.ps.s.stack = [] ∧ landUses s.cc.c.ps.s.g (landActor s i) < landsAllowed R s.cc.c.ps.s.g (landActor s i) := by
   by_cases hm : mayLandF R s i = true
   · simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff, decide_eq_true_eq] at hm
     exact ⟨hm.1.1.1.1, hm.1.1.1.2, hm.1.1.2, hm.1.2⟩

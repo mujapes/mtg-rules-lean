@@ -36,11 +36,11 @@ priority, the stack is empty, they have played fewer lands this turn than they m
 an effect says otherwise) and the card is a land card in their hand -/
 theorem may_play_iff (s : FC) (i : Nat) :
     mayLandF R s i = true ↔
-      ((s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ s.cc.c.ps.holder = s.pos.active ∧
-        s.cc.c.ps.s.stack.isEmpty = true ∧ s.cc.c.ps.s.g.tlands < landsAllowed R s.cc.c.ps.s.g s.pos.active ∧
-        ∃ o, findHand s.cc.c.ps.s.g s.pos.active i = some o ∧ R.isLand o.p.name = true) := by
+      ((s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ activeLandPriority s = true ∧
+        s.cc.c.ps.s.stack.isEmpty = true ∧ landUses s.cc.c.ps.s.g (landActor s i) < landsAllowed R s.cc.c.ps.s.g (landActor s i) ∧
+        ∃ o, findHand s.cc.c.ps.s.g (landActor s i) i = some o ∧ R.isLand o.p.name = true) := by
   simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
-  cases findHand s.cc.c.ps.s.g s.pos.active i with
+  cases findHand s.cc.c.ps.s.g (landActor s i) i with
   | none => simp
   | some o => simp [and_assoc]
 
@@ -69,11 +69,11 @@ theorem play_only_land (c : CS) (pl i : Nat)
   | none => rfl
   | some o => simp [h o hf]
 
-/-- 701.18a: "haven't played a land this turn": the count starts over when a turn starts (the untap
-step's turn-based action, on both entry paths of the machine) -/
+/-- 701.18a: "haven't played a land this turn": the standalone turn-start action resets the count. In the full
+loop, the turn transition resets it before the phasing and untap actions -/
 theorem turn_resets (ap : Nat) (g : Game) (p : TurnPos) (hp : p.step = .untap) :
-    (untapStepG ap g).tlands = 0 ∧ (phUntap ap g).tlands = 0 ∧ (enter p g).tlands = 0 ∧
-      (enterP p g).tlands = 0 := by
+    (untapStepG ap g).tlands = 0 ∧ (phUntap ap g).tlands = g.tlands ∧ (enter p g).tlands = 0 ∧
+      (enterP p g).tlands = g.tlands := by
   refine ⟨rfl, rfl, ?_, ?_⟩
   · simp only [enter, hp]; rfl
   · simp only [enterP, hp, ite_true]; rfl

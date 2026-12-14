@@ -306,6 +306,9 @@ theorem mdfc_land_must_be_land (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat)
     have hf := hand_faceIn s j 1 s.pos.active o hh
     have hnm : (o.showAlt 1).p.name = b.name := by rw [showAlt_alt o 0 b (by simp [hb])]; rfl
     unfold mayLandF
+    have ha : landActor (faceIn s j 1) j = (faceIn s j 1).pos.active := by
+      simp [landActor, show findHand (faceIn s j 1).cc.c.ps.s.g (faceIn s j 1).pos.active j = some (o.showAlt 1) from hf]
+    simp only [ha]
     have : findHand (faceIn s j 1).cc.c.ps.s.g (faceIn s j 1).pos.active j = some (o.showAlt 1) := hf
     rw [this]; simp [hnm, hnl]
   have : fcstep R ctr cpy dest tgt legal X a (faceIn s j 1) (.land j) = faceIn s j 1 := by

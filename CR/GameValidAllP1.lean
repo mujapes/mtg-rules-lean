@@ -112,7 +112,7 @@ def untapIn (g : Game) (ap : Nat) (o : GO) : GO := if isOut g o.p.id || (ReplGam
 /-- 502.1 then 502.3: phasing, then the active player untaps their (phased-in) permanents -/
 def phUntap (ap : Nat) (g : Game) : Game :=
   { phStep ap g with objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap),   -- R92: the turn-start resets (Gm.turnStartG)
-                     tlands := 0, goad := (phStep ap g).goad.filter (fun e => e.2.1 != ap), blkd := [] }
+                     goad := (phStep ap g).goad.filter (fun e => e.2.1 != ap), blkd := [] }
 
 /-- the loop's turn-based action on entering a step: the untap step phases first -/
 def enterP (p : TurnPos) (g : Game) : Game := if p.step = .untap then phUntap p.active g else enter p g

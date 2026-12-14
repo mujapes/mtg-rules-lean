@@ -3,12 +3,12 @@ import CR.GameValidAllP4
 # 305.2b, 305.3, 305.4 on the loop's land input (R34)
 
 The loop plays a land through `FIn.land i` (fcstep): accepted only when mayLandF holds (main phase,
-the active player holds priority with an empty stack, fewer lands played this turn (`Game.tlands`) than
-landsAllowed, a land card in the active player's hand). Otherwise the input is ignored (305.2b, 305.3:
+the active player or team holds priority with an empty stack, the actor has a land play
+left, and the card is a land in their hand). Otherwise the input is ignored (305.2b, 305.3:
 "ignore any part of an effect that instructs a player to do so" = no change at all).
 
 * 305.2b: at or over the number of lands the player can play, the land input changes nothing
-* 305.3: a land is played only by the active player, from their own hand
+* 305.3: a land is played only by an active player, from their own hand
 * 305.4: lands put onto the battlefield by spells and abilities (the board operation putOnto behind
   EffI.putOnto) are not lands played: the count of lands played (Game.tlands) is unchanged
 * 305.2: an accepted land play counts exactly one land played
@@ -21,40 +21,67 @@ variable (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
 
 /-- THEOREM (305.2b): with as many lands played this turn as allowed, the land input changes nothing -/
 theorem no_more_lands (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hn : landsAllowed R s.cc.c.ps.s.g s.pos.active ≤ s.cc.c.ps.s.g.tlands) :
+    (hn : landsAllowed R s.cc.c.ps.s.g (landActor s i) ≤ landUses s.cc.c.ps.s.g (landActor s i)) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   have hm : mayLandF R s i = false := by
     simp only [mayLandF, Bool.and_eq_false_iff]; left; right
     exact decide_eq_false (by omega)
   simp [fcstep, hd, hm]
 
-/-- THEOREM (305.3): unless the active player holds priority, the land input changes nothing -/
-theorem only_active (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hh : s.cc.c.ps.holder ≠ s.pos.active) :
+/-- THEOREM (305.3): unless the active player or team holds priority, the land input changes nothing -/
+theorem only_active (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hh : activeLandPriority s = false) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   have hm : mayLandF R s i = false := by
     simp only [mayLandF, Bool.and_eq_false_iff]; left; left; left; right; simpa using hh
   simp [fcstep, hd, hm]
 
-/-- THEOREM (305.3): an accepted land play takes a land card from the active player's hand -/
+/-- THEOREM (305.3): an accepted land play takes a land card from the acting player's hand -/
 theorem from_active_hand (s : FC) (i : Nat) (h : mayLandF R s i = true) :
-    ∃ o, findHand s.cc.c.ps.s.g s.pos.active i = some o ∧ R.isLand o.p.name = true := by
+    ∃ o, findHand s.cc.c.ps.s.g (landActor s i) i = some o ∧ R.isLand o.p.name = true := by
   simp only [mayLandF, Bool.and_eq_true] at h
-  revert h; cases findHand s.cc.c.ps.s.g s.pos.active i with
+  revert h; cases findHand s.cc.c.ps.s.g (landActor s i) i with
   | none => simp
   | some o => intro h; exact ⟨o, rfl, by simpa using h.2⟩
 
 /-- THEOREM (305.2): an accepted land play counts exactly one more land played this turn: the step
 is the land move landC followed by the SBA/trigger check, and landC adds exactly one to the turn's
-count (`Game.tlands`, the counter mayLandF reads; R94: FC keeps no second counter) -/
+aggregate count (`Game.tlands`) -/
 theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : mayLandF R s i = true)
     (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield = true) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := landC R s.cc.c s.pos.active i } } ∧
-    (landC R s.cc.c s.pos.active i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
+                       { s.cc with c := landC R s.cc.c (landActor s i) i } } ∧
+    (landC R s.cc.c (landActor s i) i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
   refine ⟨by simp [fcstep, hd, h, hmv], ?_⟩
   obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
   simp only [landC, hf, hl, ite_true]; split <;> rfl
+
+/-- The land input can name a teammate's card but never an opposing player's card. -/
+theorem landActor_on_team (s : FC) (i : Nat) :
+    teamOf s.cc.c.ps.s.g (landActor s i) = teamOf s.cc.c.ps.s.g s.pos.active := by
+  unfold landActor
+  dsimp only
+  split
+  · rfl
+  · cases h : (drawStepSeats s.pos.active s.cc.c.ps.s.g).find? (fun seat =>
+        (findHand s.cc.c.ps.s.g seat i).isSome) with
+    | none => rfl
+    | some pl =>
+      have hm := List.mem_of_find?_eq_some h
+      unfold drawStepSeats at hm
+      split at hm
+      · have ht := (List.mem_filter.mp (List.mem_filter.mp hm).1).2
+        simpa using ht
+      · have ht : pl = s.pos.active := by simpa using hm
+        simp [ht]
+
+/-- 805.4c: an accepted Giant land play consumes one play from its own seat only. -/
+theorem counts_seat (s : FC) (i : Nat) (h : mayLandF R s i = true) :
+    let pl := landActor s i
+    (landC R s.cc.c pl i).ps.s.g.landSeats = pl :: s.cc.c.ps.s.g.landSeats := by
+  obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
+  simp only [landC, hf, hl, ite_true]
+  split <;> rfl
 
 /-- 305.4 helpers: the board operations behind EffI.putOnto leave the count alone -/
 theorem mvBf_tlands' (g : Game) (t : Nat) : (mvBf g t).tlands = g.tlands := by

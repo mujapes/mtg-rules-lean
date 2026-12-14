@@ -197,14 +197,14 @@ theorem pregameG_DQ (n sh0 ml) (s : WG) (h : DQ s) : DQ { s with g := pregameG n
 no combat, turn count 1 -/
 def pregame (n start : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
   let ap := start % n
-  let g := { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0 }   -- 305.2: no land played yet (R94: Game.tlands is the one counter)
+  let g := { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0, landSeats := [] }   -- 305.2: no land played yet (R94: Game.tlands is the one counter)
   { s with pos := { s.pos with active := ap },
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },
            turnNo := 1, casts := 0 }
 
 theorem pregame_ok (n start sh0 ml) (s : FC) (h : FCOK s) : FCOK (pregame n start sh0 ml s) := by
-  have d := perm_DQ _ { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0 } (List.Perm.refl _) rfl
+  have d := perm_DQ _ { pregameG n sh0 ml s.cc.c.ps.s.g with tlands := 0, landSeats := [] } (List.Perm.refl _) rfl
     (pregameG_DQ n sh0 ml s.cc.c.ps.s ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1⟩)
   refine ⟨⟨d.1, d.2.1, d.2.2.1⟩, d.2.2.2, ?_, ?_⟩ <;> intro x hx <;> simp [pregame] at hx
 

@@ -309,7 +309,7 @@ rows replace that step of its active player by nothing (one-shot rows written ba
 turn-based actions and no priority (advStepX's skip branch) -/
 theorem loop_skip (R : Rules) (a : Bool) (fs : FS) :
     skipsAt R a fs = (R.skips (pnext R a fs) ||
-      skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs.ps.s).g (pnext R a fs).active (pnext R a fs).step) := rfl
+      skipNow (withXqT (pnextQ R a fs).2 R.table.n (pnext R a fs) fs).g (pnext R a fs).active (pnext R a fs).step) := rfl
 
 /-- THEOREM (614.10): a "skip" row (pattern 9, act 0, lasting or one-shot) that applies to player pl's step, alone among
 the applicable candidates' choices, skips it -/

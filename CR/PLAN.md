@@ -694,3 +694,8 @@ COVERAGE 12-05 22:1x: 258 rule numbers cited (8.1% of 3182 incl sub-rules), 444 
   `Gm.gpass_opposing` proves that a continuing round changes teams when a live
   opposing seat exists. Team-wide cast, activation, and special action eligibility
   (805.5a) remain open.
+- 805.4c (Two-Headed Giant): either active teammate can play a land from their
+  hand when the team has priority. The player spends their own allowance.
+  `LandPlayLoop.counts_seat` records the actor. The turn transition resets the
+  allowances even if untap is skipped, and keeps them on added steps within the
+  current turn.

@@ -740,7 +740,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .land i =>                                                                      -- 305.1
       if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                         { s.cc with c := landC R s.cc.c ap i } }   -- landC counts it (Game.tlands)
+                         { s.cc with c := landC R s.cc.c (landActor s i) i } }   -- landC counts it (Game.tlands)
       else s
     | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
     | .discard _ => s                                                               -- only in cleanup (514.1)
@@ -888,18 +888,30 @@ theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FC
   rw [if_pos hd]
   split
   · exact discStep_ok R ctr cpy dest tgt legal X s i h
-  · have hq := setGame_inv { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active, atkB := atkKeep (pnext R a (fsOf s)) s.cc.c.ps.s.g } s.cc.c h.1 rfl rfl rfl
-    have hv : Valid₆ (setGame { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active, atkB := atkKeep (pnext R a (fsOf s)) s.cc.c.ps.s.g } s.cc.c).ps.s :=
+  · let pos := pnext R a (fsOf s)
+    let queued := withXqT (pnextQ R a (fsOf s)).2 R.table.n pos (fsOf s)
+    let cleared := { queued with g := ReplGame.clrSk queued.g }
+    let start := setGame cleared.g s.cc.c
+    have hq := setGame_inv queued.g s.cc.c h.1 rfl rfl rfl
+    have hv : Valid₆ (setGame queued.g s.cc.c).ps.s :=
       v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h.2.1
-    have t := thenW_ok R (skipX R s X) (pnext R a (fsOf s)) (thenSrc { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active, atkB := atkKeep (pnext R a (fsOf s)) s.cc.c.ps.s.g })
-      (setGame (ReplGame.clrSk { s.cc.c.ps.s.g with xq := (pnextQ R a (fsOf s)).2, xturns := xtAfter R.table.n (pnext R a (fsOf s)) s.cc.c.ps.s.g, apl := (pnext R a (fsOf s)).active, atkB := atkKeep (pnext R a (fsOf s)) s.cc.c.ps.s.g }) s.cc.c) hq hv
-    have e := entW_ok R (skipX R s X) (pnext R a (fsOf s)) _ t.1 t.2
+    have start_eq : start.ps.s = cleared := rfl
+    have t := thenW_ok R (skipX R s X) pos (thenSrc queued.g) start hq hv
+    have e := entW_ok R (skipX R s X) pos _ t.1 t.2
+    have eWin : let w := entW R (skipX R s X) pos (thenW R (skipX R s X) pos (thenSrc queued.g) cleared)
+        Valid12 w.g ∧ WinOK w ∧ TokensOnBf w.g ∧ Valid₆ w := by
+      have ⟨ei, ev⟩ := e
+      simp only [GameValidStack.Inv] at ei
+      dsimp only at ei ev ⊢
+      rw [start_eq] at ei ev
+      exact ⟨ei.1, ei.2.1, ei.2.2, ev⟩
     have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
         Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
       unfold advStepX; dsimp only
       by_cases hk : skipsAt R a (fsOf s) = true
       · simp only [hk, ite_true]; exact ⟨hq, hv⟩
-      · simp only [hk]; exact e
+      · simp only [hk, Bool.false_eq_true, ite_false, GameValidStack.Inv]
+        exact ⟨⟨eWin.1, eWin.2.1, eWin.2.2.1⟩, eWin.2.2.2⟩
     have e2 := settleC_ok R _ e'.1 e'.2
     exact ⟨e2.1, e2.2, prune_ok _⟩
 
@@ -955,9 +967,9 @@ theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK
   · split; exact hcm _ _ _; exact h
   · rename_i j
     split
-    · have l := landC_ok R s.cc.c s.pos.active j h.1 h.2.1
+    · have l := landC_ok R s.cc.c (landActor s j) j h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := landC R s.cc.c s.pos.active j } l.1 l.2
+        { s.cc with c := landC R s.cc.c (landActor s j) j } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · exact h
   · split; exact hcm _ _ _; exact h
