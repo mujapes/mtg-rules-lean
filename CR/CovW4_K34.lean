@@ -145,6 +145,34 @@ theorem moves_keep_objs (pl i : Nat) (g : Game) :
 
 /-! ## 701.32 set in motion, 701.33 abandon -/
 
+theorem encounter_configured (rules : Rules) (actionKey : Nat) (g : Game)
+    (encounter : Nat → Nat → EffI) (configured : Rules) (start : Game) (controller source : Nat)
+    (hsetup : configurePlanechase rules actionKey g none (some encounter) = some (configured, start))
+    (hcontroller : controller < 64) :
+    let row := g.gT.length + 1
+    start.gT[row]? = some encRow ∧
+      ∀ chs kicks, effChosen configured chs kicks (source, gtKey row controller source) =
+        encounter controller source := by
+  unfold configurePlanechase at hsetup
+  dsimp only at hsetup
+  split at hsetup
+  · rename_i h
+    simp only [Option.some.injEq, Prod.mk.injEq] at hsetup
+    obtain ⟨rfl, rfl⟩ := hsetup
+    have hrow : g.gT.length + 1 < 64 := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      have bound := h.1.2
+      change g.gT.length + 2 ≤ 64 at bound
+      omega
+    have hkey := KwTrigGen.gtKey_dec source (g.gT.length + 1) controller source hrow hcontroller
+    have hne : gtKey (g.gT.length + 1) controller source ≠ 0 := by simp [gtKey, ktBase]
+    refine ⟨?_, ?_⟩
+    · rw [List.getElem?_append_right (by omega)]
+      simp
+    · intro chs kicks
+      simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, hkey.2.2.2.2]
+  · cases hsetup
+
 /-- THEOREM (701.32b, 701.32c): setting a scheme in motion moves exactly the top card of the scheme deck
 off it and turns it face up (one scheme, never more) -/
 theorem setMotion_spec (pl i : Nat) (r : List Nat) (g : Game) (h : deck g kScheme pl = i :: r) :

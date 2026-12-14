@@ -267,24 +267,6 @@ def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
     else []
   | _ => []
 
-/-- Configure the planar special action and the planeswalking trigger
-together. When chaos card data is supplied, register its row immediately after
-the planeswalking row and resolve it with the recorded controller and source. -/
-def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
-    (chaos : Option (Nat → Nat → EffI) := none) : Option (Rules × Game) :=
-  let row := g.gT.length
-  let rows := pwRow :: (chaos.map fun _ => chaosRow).toList
-  if planechase g && row + rows.length ≤ 64 && rules.table.n ≤ 64 then
-    some ({ rules with
-      sa := fun key => if key = actionKey then planarDie else rules.sa key
-      eff := fun entry =>
-        if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
-        else if isGT entry && ktJ entry == row + 1 then
-          (chaos.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
-        else rules.eff entry },
-      { g with gT := g.gT ++ rows })
-  else none
-
 /-- 311.7: a resolving instruction can cause chaos for all face-up planes
 or for one named plane, including a publicly revealed plane in a planar deck. -/
 def chaosInstruction (target : Option Nat) : EffI :=
@@ -307,6 +289,29 @@ def encRow : GV → Event → List (Nat × Nat) := fun v e =>
   | .ext t a => if t = evTag ∧ a.head? = some (kPlanar : Int) then
       ((a.drop 2).map Int.toNat).filter (fun i => hasType v i SB.CT.phenomenon) |>.map (fun i => (planarController v, i)) else []
   | _ => []
+
+/-- Configure the planar special action and the planeswalking trigger
+together. When chaos card data is supplied, register its row immediately after
+the planeswalking row. Encounter card data, when present, uses the next row. -/
+def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
+    (chaos : Option (Nat → Nat → EffI) := none)
+    (encounter : Option (Nat → Nat → EffI) := none) : Option (Rules × Game) :=
+  let row := g.gT.length
+  let chaosRows := (chaos.map fun _ => chaosRow).toList
+  let encounterRow := row + 1 + chaosRows.length
+  let rows := pwRow :: (chaosRows ++ (encounter.map fun _ => encRow).toList)
+  if planechase g && row + rows.length ≤ 64 && rules.table.n ≤ 64 then
+    some ({ rules with
+      sa := fun key => if key = actionKey then planarDie else rules.sa key
+      eff := fun entry =>
+        if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
+        else if chaos.isSome && isGT entry && ktJ entry == row + 1 then
+          (chaos.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
+        else if isGT entry && ktJ entry == encounterRow then
+          (encounter.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
+        else rules.eff entry },
+      { g with gT := g.gT ++ rows })
+  else none
 
 /-- 701.32b/314.5: "when you set this scheme in motion" triggers when the scheme is turned face up off the
 scheme deck, controlled by its owner -/
