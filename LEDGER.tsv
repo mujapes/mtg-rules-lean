@@ -2809,7 +2809,7 @@ rule	class	status	theorem	needs	note
 726.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: holder reading passes the designation to the active player when the holder has left; the "next player in turn order" fallback (active player leaving) not written | W3: the holder reading (CovW3_K26.holderV) passes the monarch to the active player, else the next player in turn order still in the game, else nobody, as the holder leaves
 726.5	behaviour	open		B9	W3 open: static effects reading "the monarch" when there is none: no static effect reads CovW3_K26.holder (no statement beyond holder = none)
 727.1	behaviour	proved	CovW3_K26.none_at_start	B9	W3: initiative = ext tag 64 record; none until an effect gives it
-727.2	behaviour	partial	CovW3_K26.iniUpk_iff; CovW3_K26.iniTake_on_give; CovW3_K26.iniVenture_eff	B9	The upkeep and taking-the-initiative triggers venture into Undercity when eligible. Damage from one or more creatures still needs grouping by controller.
+727.2	behaviour	proved-guarded	CovW3_K26.iniUpk_iff; CovW3_K26.iniTake_on_give; CovW3_K26.iniSteal_fires; CovW3_K26.iniSteal_eff; GameValidAll.combatHitGroup_mem	B9	Rules data registers the three sourceless initiative triggers. The combat damage batch groups actual creature hits by damaged player and source controller, so each controller contributes one trigger regardless of the number of their creatures that hit.
 727.3	behaviour	proved	CovW3_K26.give_one	B9	W3: taking the initiative replaces the record: one holder
 727.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: as 726.4 | W3: as 726.4 for the initiative
 727.5	behaviour	proved	CovW3_K26.give_one	B9	W3: taking it again: same single record, the taking event logged again (iniTake_on_give triggers the venture ability)

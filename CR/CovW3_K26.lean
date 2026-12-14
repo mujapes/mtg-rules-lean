@@ -137,6 +137,34 @@ def iniTake : GV → Event → List (Nat × Nat) := fun _ e => match e with
   | .ext t [p] => if t == iniTag && decide (0 ≤ p) then [(p.toNat, p.toNat)] else []
   | _ => []
 
+/-- The initiative's combat-damage ability is controlled by its holder.
+The grouped event provides the player who will take it as the subject. -/
+def iniSteal : GV → Event → List (Nat × Nat) := fun v e => match e with
+  | .ext tag [recipient, attacker] =>
+    if tag == GameValidAll.combatHitGroupTag && decide (0 ≤ recipient ∧ 0 ≤ attacker) &&
+      holderG v iniTag == some recipient.toNat then [(recipient.toNat, attacker.toNat)]
+    else []
+  | _ => []
+
+def iniStealE (k : Nat × Nat) : EffI := giveE iniTag (ktX k)
+
+theorem iniSteal_match (v : GV) (recipient controller : Nat)
+    (holder : holderG v iniTag = some recipient) :
+    iniSteal v (.ext GameValidAll.combatHitGroupTag [(recipient : Int), (controller : Int)]) =
+      [(recipient, controller)] := by
+  simp [iniSteal, holder]
+
+theorem iniSteal_fires (g : Game) (j recipient controller : Nat) (ht : g.gT[j]? = some iniSteal)
+    (holder : holderG g.view iniTag = some recipient) :
+    (⟨recipient, (controller, gtKey j recipient controller)⟩ : Waiting (Nat × Nat)) ∈
+      gtFires g (.ext GameValidAll.combatHitGroupTag [(recipient : Int), (controller : Int)]) :=
+  (gt_fires_iff g _ _).mpr
+    ⟨j, iniSteal, ht, (recipient, controller), by simp [iniSteal_match _ _ _ holder], rfl⟩
+
+theorem iniSteal_eff (k : Nat × Nat) (g : Game) (living : inGame g.pls (ktX k) = true) :
+    holder ((iniStealE k).run g) iniTag = some (ktX k) :=
+  (give_one iniTag (ktX k) g living).2.1
+
 /-- "At the beginning of your upkeep, venture into Undercity" (the initiative holder's upkeep, step code 1) -/
 def iniUpk : GV → Event → List (Nat × Nat) := fun v e => match e with
   | .begin 1 ap => if holderG v iniTag == some ap then [(ap, ap)] else []

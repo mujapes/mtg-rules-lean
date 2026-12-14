@@ -28,8 +28,11 @@ theorem kt_trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × 
   have hf : w ∈ fires abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) e := by
     unfold fires
     exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
-  have hc := trigNew_keeps abil fx once pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) _ w
-    (List.mem_flatMap.mpr ⟨e, he, hf⟩) ho
+  let post := GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)
+  let recent := post.evs.drop pre.evs.length
+  let groups := combatHitGroups pre recent
+  have hc := trigNew_keeps abil fx once pre post (recent ++ groups) w
+    (List.mem_flatMap.mpr ⟨e, List.mem_append_left groups he, hf⟩) ho
   unfold trigC
   exact List.mem_append_right _ (List.mem_append_left _ (List.mem_filter.mpr ⟨hc, hi⟩))
 
