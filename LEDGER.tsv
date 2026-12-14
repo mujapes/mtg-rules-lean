@@ -794,7 +794,7 @@ rule	class	status	theorem	needs	note
 400.3	behaviour	proved	ZoneOwner.sba_death_owner		
 400.4	behaviour	open		S400-General	W0b -> W1: missing hook: nonperm is an oracle flag, not derived from the sorcery/instant card type (needs W1 type-derived Qual) | W1 open: card types and zones: nonperm flag not derived from type (W2)
 400.4a	behaviour	proved	CardTypesP3.instant_sorcery_stays		
-400.4b	behaviour	proved	HubR111.nontrad_stays	S400-General	R111 hub: EffI.move/first select with nbfx (fixd): a nontrad card in the command zone stays (move_fixed, first_fixed)
+400.4b	behaviour	proved	HubR111.nontrad_stays	S400-General	Nontraditional cards cannot leave command. Turning a plane or phenomenon face down can change its object identity within command.
 400.5	behaviour	proved	LibOrder.mill_one_rest		
 400.6	behaviour	open		S400-General	W0b -> W6: missing hook: owner looks at the object to find replacement abilities before the move (400.6): no look-ahead of the destination's replacement abilities in GameMove
 400.7	behaviour	proved	CardTypesP2.new_object; Visibility.moved_to_library_hides_new_object		Zone moves allocate a fresh identity. The library observation does not extend earlier reveal or look permissions to that identity when the stored permissions refer only to previously allocated IDs.

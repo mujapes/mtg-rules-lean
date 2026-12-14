@@ -38,17 +38,16 @@ theorem infect_cmd_poison (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cm
   (CR.KwR98g.infect_no_life_loss sp src g pl n cmb hi hl hn ht hv pl).2
 
 /-- THEOREM (400.4b, 311.2, 312.2, 313.2, 314.2, 315.3, 111.8): "move card t to zone z" changes
-nothing when every object named t is fixed (`fixd`: a nontraditional card in the command zone, or a
-token already out of the battlefield) -/
-theorem move_fixed (g : Game) (t : Nat) (z : Zone) (h : ∀ o ∈ g.objs, o.p.id = t → fixd o = true) :
+nothing when every object named t fails the move's zone filter -/
+theorem move_fixed (g : Game) (t : Nat) (z : Zone) (h : ∀ o ∈ g.objs, o.p.id = t → canMoveCard z o = false) :
     (EffI.move t z).run g = g := by
   simp only [EffI.run]; split
   · rfl
   · rw [NonpermBf.moveFirst_none]
-    · unfold entZ; simp
+    · unfold entZ; simp [StickerClock.renewMoved]
     intro o ho
     by_cases e : o.p.id = t
-    · simp [nbfx, h o ho e]
+    · simp [h o ho e]
     · simp [e]
 
 /-- THEOREM (same rules): "put the first object with q into zone z" changes nothing when every
@@ -74,18 +73,20 @@ theorem token_fixed (o : GO) (ht : o.token = true) (hz : o.zone = .graveyard ∨
     fixd o = true := by
   rcases hz with hz | hz | hz <;> simp [fixd, hz, ht]
 
-/-- THEOREM (400.4b): the plane named t stays in the command zone whatever zone an effect names -/
-theorem nontrad_stays (g : Game) (t : Nat) (z : Zone)
+/-- 400.4b: an effect cannot move a nontraditional card out of the command zone. -/
+theorem nontrad_stays (g : Game) (t : Nat) (z : Zone) (other : z ≠ .command)
     (h : ∀ o ∈ g.objs, o.p.id = t → o.zone = .command ∧ o.p.nontrad = true) :
     (EffI.move t z).run g = g :=
-  move_fixed g t z (fun o ho e => nontrad_fixed o (h o ho e).1 (h o ho e).2)
+  move_fixed g t z (fun o ho e => by
+    simp [canMoveCard_other z o other, nbfx, nontrad_fixed o (h o ho e).1 (h o ho e).2])
 
 /-- THEOREM (111.8): a token that has left the battlefield (to a graveyard, exile or the command
 zone) is not moved back by an effect before the SBA removes it -/
 theorem token_stays (g : Game) (t : Nat) (z : Zone)
     (h : ∀ o ∈ g.objs, o.p.id = t → o.token = true ∧ (o.zone = .graveyard ∨ o.zone = .exile ∨ o.zone = .command)) :
     (EffI.move t z).run g = g :=
-  move_fixed g t z (fun o ho e => token_fixed o (h o ho e).1 (h o ho e).2)
+  move_fixed g t z (fun o ho e => by
+    simp [canMoveCard, nbfx, token_fixed o (h o ho e).1 (h o ho e).2, (h o ho e).1])
 
 /-- THEOREM (111.8 on "return the first ... from your graveyard"): tokens in the graveyard are never
 the object picked -/
