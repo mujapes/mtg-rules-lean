@@ -99,6 +99,23 @@ def kindOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 2
 def aOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 3 0)).getD 0
 def bOf (g : Game) (pl s : Nat) : Int := ((acc g pl s).map (fun r => r.getD 4 0)).getD 0
 
+/-- 123.7a: read the ability printed on an ability sticker before layer effects. -/
+def printedAbility (g : Game) (pl s : Nat) : Option Nat :=
+  if kindOf g pl s = 1 then some (aOf g pl s).toNat else none
+
+/-- 123.8a: only a power and toughness sticker has printed power and toughness. -/
+def printedPT (g : Game) (pl s : Nat) : Option (Int × Int) :=
+  if kindOf g pl s = 2 then some (aOf g pl s, bOf g pl s) else none
+
+theorem printedPT_iff (g : Game) (pl s : Nat) (power toughness : Int) :
+    printedPT g pl s = some (power, toughness) ↔
+      kindOf g pl s = 2 ∧ aOf g pl s = power ∧ bOf g pl s = toughness := by
+  by_cases kind : kindOf g pl s = 2 <;> simp [printedPT, kind]
+
+theorem printedAbility_iff (g : Game) (pl s ability : Nat) :
+    printedAbility g pl s = some ability ↔ kindOf g pl s = 1 ∧ (aOf g pl s).toNat = ability := by
+  by_cases kind : kindOf g pl s = 1 <;> simp [printedAbility, kind]
+
 /-- the sticker row once placed -/
 def row (g : Game) (pl s i : Nat) : List Int :=
   [(pl : Int), (s : Int), kindOf g pl s, (i : Int), (g.fresh : Int), aOf g pl s, bOf g pl s,
@@ -119,11 +136,19 @@ def place (pl s i : Nat) (g : Game) : Game :=
 /-- "pl puts sticker s on object i": does nothing unless allowed (123.3b) -/
 def put (pl s i : Nat) (g : Game) : Game := if canPut g pl s i then place pl s i g else g
 
+private theorem place_book (pl s i : Nat) : BookOnly (place pl s i) := by
+  intro g
+  unfold place
+  dsimp only
+  split
+  · simp
+  · split <;> simp
+
 theorem put_book (pl s i : Nat) : BookOnly (put pl s i) := by
-  intro g; unfold put place; split
-  · dsimp only; split
-    · simp
-    · split <;> simp
+  intro g
+  unfold put
+  split
+  · exact place_book pl s i g
   · simp
 
 def putE (pl s i : Nat) : EffI := .book (put pl s i) (put_book pl s i)
@@ -162,6 +187,45 @@ theorem put_art_marker (pl s i : Nat) (g : Game) (legal : canPut g pl s i = true
   simp [put, legal, place, kind, sTag]
   intro tag other
   simp [other]
+
+/-- 123.3d: an instruction can move an art sticker already on an object without
+charging its ticket cost again. -/
+def moveArt (pl s i : Nat) (g : Game) : Game :=
+  if kindOf g pl s == 3 && ownerOf g i == some pl &&
+      (onObj g pl s).any (fun old => decide (0 ≤ old) && old != (i : Int)) then
+    { place pl s i g with pctr := g.pctr }
+  else g
+
+def moveArtE (pl s i : Nat) : EffI :=
+  .book (moveArt pl s i) (by
+    intro g
+    unfold moveArt
+    split
+    · exact place_book pl s i g
+    · simp)
+
+theorem moveArt_no_tickets (pl s i : Nat) (g : Game) :
+    ((moveArtE pl s i).run g).pctr = g.pctr := by
+  change (moveArt pl s i g).pctr = g.pctr
+  unfold moveArt
+  split <;> rfl
+
+theorem moveArt_marker (pl s i : Nat) (g : Game) (kind : kindOf g pl s = 3)
+    (own : ownerOf g i = some pl) (old : Int) (placed : onObj g pl s = some old)
+    (present : 0 ≤ old) (different : old ≠ (i : Int)) :
+    artStickered ((moveArtE pl s i).run g) i = true ∧
+      ((moveArtE pl s i).run g).fresh = g.fresh + 1 := by
+  have allowed : (kindOf g pl s == 3 && ownerOf g i == some pl &&
+      (onObj g pl s).any (fun old => decide (0 ≤ old) && old != (i : Int))) = true := by
+    simp [kind, own, placed, present, different]
+  change artStickered (moveArt pl s i g) i = true ∧ (moveArt pl s i g).fresh = g.fresh + 1
+  simp only [moveArt, allowed, if_true]
+  constructor
+  · apply List.any_eq_true.mpr
+    refine ⟨row g pl s i, ?_, ?_⟩
+    · simp [place, kind]
+    · simp [artStickered, holder, row, kind, place]
+  · simp [place, kind]
 
 /-- A legal placement consumes its timestamp from the shared counter. -/
 theorem put_fresh (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :

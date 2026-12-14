@@ -488,7 +488,7 @@ rule	class	status	theorem	needs	note
 123.3a	behaviour	proved-guarded	Sticker.access_distinct	B6	Sticker access uses distinct IDs even when the effect and ticket-cost fields agree.
 123.3b	behaviour	proved-guarded	CovW4_K37.put_not_owner	B6	The placement does nothing when the player does not own the object.
 123.3c	behaviour	proved-guarded	CovW4_K37.put_needs_tickets; CovW4_K37.put_pays	B6	Legal placement subtracts the ticket cost and insufficient tickets prevent placement.
-123.3d	behaviour	open		B6	
+123.3d	behaviour	partial	Sticker.moveArt_marker; Sticker.moveArt_no_tickets	B6	An art sticker can move between eligible objects without paying tickets again. Moving stickers that have layer effects remains open.
 123.4	behaviour	proved-guarded	CovW4_K37.put_on; CovW4_K37.not_stickered	B6	The current sticker records determine whether the object is stickered.
 123.5	behaviour	partial	Sticker.holder_moves_public; Sticker.holder_moves_hidden	B6	Sticker lookup follows public-zone moves and releases stickers on entry to hidden zones. Applying the sticker’s layer effects to the new object remains open.
 123.5a	behaviour	open		B6	
@@ -501,9 +501,9 @@ rule	class	status	theorem	needs	note
 123.6d	behaviour	open		B6	
 123.6e	behaviour	open		B6	
 123.7	behaviour	partial	CovW4_K37.ability_sticker	B6	Keyword ability stickers contribute a layer-6 row. General printed abilities and persistence across public zone changes remain open.
-123.7a	behaviour	open		B6	
+123.7a	behaviour	partial	Sticker.printedAbility_iff	B6	The printed keyword is read from the sticker’s declaration independently of layer effects. General printed abilities remain open.
 123.8	behaviour	partial	CovW4_K37.pt_sticker; Sticker.put_later	B6	Placement records a timed layer-7b setting effect. Eligibility in each supported zone and sticker persistence remain open.
-123.8a	behaviour	open		B6	
+123.8a	behaviour	proved-guarded	Sticker.printedPT_iff	B6	The printed-power-and-toughness lookup succeeds only for a power and toughness sticker.
 123.9	behaviour	proved-guarded	Sticker.put_art_marker	B6	A placed art sticker can be identified on its object and adds no layer effect.
 200.1	none	open		S200-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 200.2	none	open		S200-General	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
