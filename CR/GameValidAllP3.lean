@@ -633,14 +633,44 @@ def specialActionAt (action : SAct) (pos : TurnPos) : SAct :=
       | none => action.ev player g
       | some event => action.ev player g ++ [event] }
 
-def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let paid := specialActionPaid action pos c player
   setGame ((specialActionAt action pos).run player c.ps.s.g) paid
+
+def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+  let edited := specialActionBase action pos c player
+  let game := match action.takeOutside player c.ps.s.g with
+    | none => edited.ps.s.g
+    | some id => bringOut edited.ps.s.g player (fun card => card.p.id == id) .hand
+  setGame game edited
+
+theorem bringOutHand_ok (c : CS) (player id : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    let after := setGame (bringOut c.ps.s.g player (fun card => card.p.id == id) .hand) c
+    Inv after ∧ Valid₆ after.ps.s := by
+  let e := EffI.fromOut player (fun card => card.p.id == id) .hand
+  have hv := effOf_T2 (fun _ => e) (0, 0) c.ps.s ⟨h.1, h.2.1⟩
+  have ht : TokensOnBf (e.run c.ps.s.g) := by
+    show TokensOnBf (bringOut c.ps.s.g player (fun card => card.p.id == id) .hand)
+    rcases bringOut_cases c.ps.s.g player (fun card => card.p.id == id) .hand with he | ⟨card, rest, _, _, _, _, he⟩
+    · rw [he]; exact h.2.2
+    · rw [he]
+      intro o ho token
+      rcases List.mem_append.mp ho with before | fresh
+      · exact h.2.2 o before token
+      · have eq := List.mem_singleton.mp fresh
+        subst o
+        cases token
+  exact ⟨⟨hv.1, hv.2, ht⟩, v6_of_back c.ps.s _ (EffI.back e c.ps.s.g) (fun x hx _ => hx) h6⟩
 
 theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
     (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (specialActionApply action pos c player) ∧ Valid₆ (specialActionApply action pos c player).ps.s := by
+  have base : Inv (specialActionBase action pos c player) ∧ Valid₆ (specialActionBase action pos c player).ps.s :=
+    sactC_ok (specialActionAt action pos) player (specialActionPaid action pos c player) h h6
   unfold specialActionApply
-  exact sactC_ok (specialActionAt action pos) player (specialActionPaid action pos c player) h h6
+  dsimp only
+  split
+  · exact base
+  · exact bringOutHand_ok _ _ _ base.1 base.2
 
 end CR.GameValidAll

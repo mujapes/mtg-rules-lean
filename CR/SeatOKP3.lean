@@ -155,7 +155,7 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
   refine ReplKeep.replT_seat n _ ?_
   unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
-  refine hR.2.2.2 _ _ _ _ ?_
+  refine hR.2.2.2.1 _ _ _ _ ?_
   simp only [effChosen]
   split
   · split
@@ -267,9 +267,18 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
     · rename_i pl k
       split
       · refine cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) ?_)
-        intro o' ho; simp only [setGame, SAct.run] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
-        have keeps := (specialActionAt (R.sa k) s.pos).hh pl s.cc.c.ps.s.g o
-        rw [keeps.2.2.2.1, keeps.2.2.2.2]; exact h o hm
+        have base : Seats n (specialActionBase (R.sa k) s.pos s.cc.c pl).ps.s.g := by
+          intro o' ho
+          obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
+          have keeps := (specialActionAt (R.sa k) s.pos).hh pl s.cc.c.ps.s.g o
+          rw [keeps.2.2.2.1, keeps.2.2.2.2]; exact h o hm
+        unfold specialActionApply
+        dsimp only
+        split
+        · exact base
+        · rename_i id htake
+          exact EffI.run_seats (.fromOut pl (fun card => card.p.id == id) .hand) _
+            (hR.2.2.2.2 k pl s.cc.c.ps.s.g id htake) base
       · exact h
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/

@@ -66,6 +66,7 @@ theorem fcstep_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (fun X' fs => advStepX_ar R X' a fs) (landC_ar R) (fun mv _ _ => by unfold preAct; split <;> ar_rfl)
     (fun _ => by ar_rfl) (fun _ => by ar_rfl) (fun _ _ _ _ => by ar_rfl) (fun _ => by ar_rfl)
     (fun _ _ _ _ _ _ _ _ _ => by unfold phyG; split <;> ar_rfl) (fun _ _ _ _ _ _ => by ar_rfl) (fun _ _ => by ar_rfl)
+    (fun _ _ _ => by ar_rfl)
 
 /-- whole games in the rules' turn order keep AR -/
 theorem fcrun_ar (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

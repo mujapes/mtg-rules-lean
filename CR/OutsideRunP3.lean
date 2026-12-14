@@ -16,6 +16,7 @@ theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (fun X' fs => advStepX_or R X' a fs) (landC_or R) (fun mv _ _ => by unfold preAct; split <;> or_rfl)
     (fun _ => by or_rfl) (fun _ => by or_rfl) (fun _ _ _ _ => by or_rfl) (fun _ => by or_rfl)
     (fun R' fd alt nm sp ad gx pl n => OR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).outside = _; rw [show ∀ g, (phyG pl n g).outside = g.outside from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).outside = _; rw [e])) (fun _ _ _ _ _ _ => OR.same (by show (moveFirst _ _ _).outside = _; exact moveFirst_out _ _ _)) (fun _ _ => OR.same rfl)
+    (fun w player id => run_outside_sub (.fromOut player (fun card => card.p.id == id) .hand) w.g)
 
 /-- whole games in the rules' turn order keep OR -/
 theorem fcrun_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
@@ -85,8 +86,8 @@ theorem lrun_or (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) :
 
 /-- MAIN (GAPS 284, 400.11c over whole games): whatever happens in a game (any inputs, cards,
 choices, players leaving), the cards outside the game at the end are a sublist of those at the
-start: nothing is ever added to or changed outside the game; cards only leave it, and only by
-an effect that explicitly brings them in (EffI.fromOut, OutsideGame.run_outside_eq) -/
+start: nothing is ever added to or changed outside the game; cards only leave it, and only through
+an explicit outside-card move in an effect or special action. -/
 theorem outside_never_grows (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) :
     (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s.g.outside.Sublist s.cc.c.ps.s.g.outside :=
   lrun_or R ctr cpy dest tgt legal X a is s

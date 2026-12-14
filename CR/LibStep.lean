@@ -32,6 +32,8 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
     (hsa : ∀ kd i owner a pl k, Rel s.cc.c.ps.s (setGame (saK kd owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i owner a)) (saPaid s.cc.c pl k)).ps.s)   -- W2c: with the kind's bookkeeping (saK)
     (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s)
+    (hbring : ∀ (w : WG) player id, Rel w
+      { w with g := bringOut w.g player (fun card => card.p.id == id) .hand })
     (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
@@ -83,7 +85,19 @@ by
         · exact trans (hm _ _ _ _) (hsa _ _ _ _ _ _)
         · exact refl _
       · exact refl _
-    | sa pl k => dsimp only; split; (unfold fcRound; exact trans (hm _ _ _ _) (trans (ht _ _ _ _ _) (hgs (specialActionAt (R.sa k) s.pos) pl))); exact refl _
+    | sa pl k =>
+      dsimp only
+      split
+      · unfold fcRound
+        apply trans (hm _ _ _ _)
+        apply trans (ht _ _ _ _ _)
+        have base := hgs (specialActionAt (R.sa k) s.pos) pl
+        unfold specialActionApply
+        dsimp only
+        split
+        · exact base
+        · exact trans (hbring _ _ _) base
+      · exact refl _
     | _ => dsimp only; split; exact hg _ _ _ _; exact refl _
 
 end CR.Lib

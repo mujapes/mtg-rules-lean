@@ -289,7 +289,9 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
 
 /-- the card pool names only seats -/
 def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ (∀ k m x a, (R.effMX k m x a).seatOK n) ∧
-  (∀ k m x a d, (R.effDv k m x a d).seatOK n) ∧ ∀ ap np k e, e.seatOK n → (R.effCtx ap np k e).seatOK n
+  (∀ k m x a d, (R.effDv k m x a d).seatOK n) ∧
+  (∀ ap np k e, e.seatOK n → (R.effCtx ap np k e).seatOK n) ∧
+  ∀ k player g id, (R.sa k).takeOutside player g = some id → player < n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by

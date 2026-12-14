@@ -3,6 +3,7 @@ import CR.CZDeck
 import CR.RevealLoop
 import CR.Sticker
 import CR.GameMain
+import CR.SpecialLater
 /-!
 # W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
 
@@ -234,6 +235,88 @@ theorem setupCompanions_recorded (c : Cfg) (n : Nat) (g : Game) (pl id : Nat)
     [(pl : Int), (id : Int)] ∈ (setupCompanions c n g).ext companionTag := by
   simp only [setupCompanions, ite_true, List.mem_map]
   exact ⟨(pl, id), List.mem_filterMap.mpr ⟨pl, List.mem_range.mpr hn, by simp [h]⟩, rfl⟩
+
+/-- 116.2g: each row identifies a player who has taken their companion action. -/
+def companionUsedTag : Nat := 100
+
+def companionAvailable (g : Game) (player : Nat) : Option Nat := do
+  if (g.ext companionUsedTag).contains [(player : Int)] then none else
+    let id ← companionFor g player
+    let (card, _) ← pickOut player (fun card => card.p.id == id) g.outside
+    if card.zone == .outside then some id else none
+
+/-- Pay {3} during the owner's main phase to put the declared companion
+from outside the game into their hand. Priority and empty stack are checked by the loop. -/
+def companionAction (seats : Nat) : SAct where
+  ok := fun pos g pl => pl < seats && (pos.step == .main1 || pos.step == .main2) &&
+    seatAllowed g pos.active pl && (companionAvailable g pl).isSome
+  se := true
+  fee := fun _ _ _ => some { colored := {}, generic := 3 }
+  takeOutside := fun pl g => if pl < seats then companionAvailable g pl else none
+  e := fun pl g tag => if tag = companionUsedTag then [(pl : Int)] :: g.ext tag else g.ext tag
+
+def withCompanionAction (rules : Rules) (key : Nat) : Rules :=
+  { rules with sa := fun action => if action = key then companionAction rules.table.n else rules.sa action }
+
+theorem companionAction_seat (seats player id : Nat) (g : Game)
+    (h : (companionAction seats).takeOutside player g = some id) : player < seats := by
+  by_cases hn : player < seats
+  · exact hn
+  · simp [companionAction, hn] at h
+
+theorem withCompanionAction_ok (rules : Rules) (key : Nat)
+    (h : SeatOK.RulesOK rules.table.n rules) :
+    SeatOK.RulesOK rules.table.n (withCompanionAction rules key) := by
+  refine ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ?_⟩
+  intro action player g id htake
+  by_cases he : action = key
+  · exact companionAction_seat rules.table.n player id g (by simpa [withCompanionAction, he] using htake)
+  · exact h.2.2.2.2 action player g id (by simpa [withCompanionAction, he] using htake)
+
+theorem companionAction_once (seats : Nat) (pos : TurnPos) (c : CS) (player : Nat) :
+    companionAvailable (specialActionApply (companionAction seats) pos c player).ps.s.g player = none := by
+  have marked : (specialActionApply (companionAction seats) pos c player).ps.s.g.ext =
+      (specialActionBase (companionAction seats) pos c player).ps.s.g.ext := by
+    unfold specialActionApply
+    dsimp only
+    split
+    · rfl
+    · rename_i id htake
+      rcases bringOut_cases (specialActionBase (companionAction seats) pos c player).ps.s.g player
+        (fun card => card.p.id == id) .hand with he | ⟨card, rest, _, _, _, _, he⟩ <;>
+        change (bringOut _ player _ .hand).ext = _ <;> rw [he]
+  unfold companionAvailable
+  rw [marked]
+  simp [specialActionBase, specialActionAt, SAct.run, companionAction, setGame]
+
+theorem companionAction_timing (seats : Nat) (pos : TurnPos) (c : CS) (player : Nat) :
+    specialActionReady (companionAction seats) pos c player = true ↔
+      seatAllowed c.ps.s.g c.ps.holder player = true ∧ player < seats ∧
+      (pos.step = .main1 ∨ pos.step = .main2) ∧ seatAllowed c.ps.s.g pos.active player = true ∧
+      (companionAvailable c.ps.s.g player).isSome = true ∧ c.ps.s.stack = [] ∧
+      (payS c player { colored := {}, generic := 3 }).isSome = true := by
+  simp [specialActionReady, companionAction, and_assoc, beq_iff_eq]
+
+theorem companionAction_moves (seats player id : Nat) (pos : TurnPos) (c : CS)
+    (card : GO) (rest : List GO)
+    (hseat : player < seats) (havailable : companionAvailable c.ps.s.g player = some id)
+    (hpick : pickOut player (fun card => card.p.id == id) c.ps.s.g.outside = some (card, rest)) :
+    let after := (specialActionApply (companionAction seats) pos c player).ps.s.g
+    after.outside = rest ∧ newOut card player .hand c.ps.s.g.fresh ∈ after.objs ∧
+    after.evs = c.ps.s.g.evs ++ [.zone card.p.id c.ps.s.g.fresh .outside .hand] := by
+  have hnbf (o : GO) : nbf .hand o = true := rfl
+  simp [specialActionApply, specialActionBase, specialActionAt, SAct.run, companionAction,
+    setGame, bringOut, hnbf, hseat, havailable, hpick]
+
+theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl key : Nat)
+    (hr : R.sa key = companionAction R.table.n) (hd : s.cc.c.ps.stepDone = false)
+    (hok : specialActionReady (companionAction R.table.n) s.pos s.cc.c pl = true) :
+    fcstep R ctr cpy dest tgt legal X active s (.sa pl key) =
+      { s with cc := fcRound R ctr cpy dest tgt legal X s.pos.active s.cc
+                     { s.cc with c := specialActionApply (companionAction R.table.n) s.pos s.cc.c pl } } := by
+  rw [SpecialLater.sa_step R ctr cpy dest tgt legal X active s pl key hd]
+  unfold SpecialLater.saRes
+  rw [hr, if_pos hok]
 
 /-- Put eligible conspiracies and vanguards into command. Hidden agendas
 receive face-down records only when the chosen card is present. -/

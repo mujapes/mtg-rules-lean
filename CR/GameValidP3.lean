@@ -348,8 +348,8 @@ def WPart.at (g : Game) (src pl : Nat) : WPart → WPart
 /-- item 0 (12-09): a GENERIC special action (116.2) supplied by the rules record: when player pl may take
 it (ok: turn position, game, player; the loop adds "pl holds priority") and what it does: each object
 changed in place by h (Kept: id, zone, token, owner, controller stay) and new extension-store records e
-(Game.ext). Nothing else of the game changes, so every loop frame holds by construction. A new special
-action = a leaf module giving one of these. -/
+(Game.ext). The loop can also charge a fee and move a selected outside card into the acting owner's
+hand. A leaf module supplies the action's card data and condition. -/
 structure SAct where
   ok : TurnPos → Game → Nat → Bool := fun _ _ _ => false
   h : Nat → Game → GO → GO := fun _ _ o => o
@@ -361,6 +361,7 @@ structure SAct where
   hh : ∀ pl g, Kept (h pl g) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   fee : TurnPos → Game → Nat → Option Cost := fun _ _ _ => none
   turnEvent : TurnPos → Nat → Option Event := fun _ _ => none
+  takeOutside : Nat → Game → Option Nat := fun _ _ => none -- card id to bring into the acting owner’s hand
 
 /-- the game after special action a taken by pl -/
 def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game :=

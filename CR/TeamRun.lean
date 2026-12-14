@@ -465,6 +465,7 @@ theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
     (fun X' fs => advStepX_tr R X' a fs) (landC_tr R) (fun mv _ _ => by unfold preAct; split <;> tr_rfl)
     (fun _ => by tr_rfl) (fun _ => by tr_rfl) (fun _ _ _ _ => by tr_rfl) (fun _ => by tr_rfl)
     (fun R' fd alt nm sp ad gx pl n => TR.same (by obtain ⟨d, k, q, t, u, x, e⟩ := castMark_shape R' fd alt nm s.cc.c.ps.s.g sp ad gx; show (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))).tk = _; rw [show ∀ g, (phyG pl n g).tk = g.tk from fun g => by unfold phyG; split <;> rfl]; show (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx).tk = _; rw [e]; rfl)) (fun _ _ _ _ _ _ => TR.same (by show (moveFirst _ _ _).tk = _; exact moveFirst_tk _ _ _)) (fun _ _ => TR.same rfl)
+    (fun w player id => TR.same (bringOut_tk w.g player (fun card => card.p.id == id) .hand))
 
 /-- whole games in the rules' turn order keep TR -/
 theorem fcrun_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :
