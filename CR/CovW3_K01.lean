@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ReplGame
 /-!
 # W3 K01/K25/K06: choices by several players in APNAP order inside an effect (101.4, 101.4b/c/e,
 # 701.38a/d votes, 608.2e)
@@ -70,5 +71,53 @@ theorem vote_run (k n : Nat) (feas : Game → Nat → Nat → Bool) (act : List 
       cs.map (·.1) = (apOrder np start).flatMap (fun pl => List.replicate (votes pl) pl) := by
   obtain ⟨cs, h1, h2⟩ := chooseAll_run k n feas act g (voteOrder np start votes) []
   exact ⟨cs, by simpa using h1, h2⟩
+
+/-! ## Actual votes and their choices -/
+
+inductive VoteOption where
+  | object (id : Nat)
+  | label (id : Nat)
+  | value (number : Int)
+  deriving DecidableEq
+
+def voteEventTag : Nat := 121
+
+/-- One explicit vote instruction records its completed ballot in casting
+order. Other choices made by `chooseAll` never emit this event. -/
+def voteEvent (key : Nat) (ballot : List (Nat × Nat)) : Event :=
+  .ext voteEventTag ((key : Int) :: ballot.flatMap fun (player, option) =>
+    [(player : Int), (option : Int)])
+
+def recordVote (key : Nat) (ballot : List (Nat × Nat)) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [voteEvent key ballot] })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+def decodedBallot (options : List VoteOption) (ballot : List (Nat × Nat)) :=
+  ballot.filterMap fun (player, option) => options[option]?.map (player, ·)
+
+/-- Card data supplies an ordered list of objects, labels, or numeric
+choices. The continuation receives the corresponding values in voting order. -/
+def vote (seats start key : Nat) (votes : Nat → Nat) (options : List VoteOption)
+    (decideResult : List (Nat × VoteOption) → EffI) : EffI :=
+  if options.isEmpty then decideResult [] else
+    ReplGame.lookL (fun g => (voteOrder seats start votes).filter (liveP g)) fun voters =>
+      chooseAll key options.length (fun _ _ _ => true) (fun ballot =>
+        let handle := decideResult (decodedBallot options ballot)
+        if ballot.isEmpty then handle else .seq (recordVote key ballot) handle) voters []
+
+def isVoteEvent : Event → Bool
+  | .ext tag (_ :: _ :: _) => tag == voteEventTag
+  | _ => false
+
+theorem recordVote_event (key : Nat) (ballot : List (Nat × Nat)) (g : Game) :
+    ((recordVote key ballot).run g).evs = g.evs ++ [voteEvent key ballot] := rfl
+
+theorem decode_vote_option (options : List VoteOption) (player index : Nat) (value : VoteOption)
+    (entry : options[index]? = some value) :
+    decodedBallot options [(player, index)] = [(player, value)] := by
+  simp [decodedBallot, entry]
+
+theorem explicit_ballot_is_vote (key player choice : Nat) (others : List (Nat × Nat)) :
+    isVoteEvent (voteEvent key ((player, choice) :: others)) = true := rfl
 
 end CR.CovW3_K01
