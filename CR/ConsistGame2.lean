@@ -143,7 +143,7 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
   obtain ⟨o, ⟨ho, hc⟩, hid⟩ := hm
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true] at hc
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hc.1
-  refine ⟨o, ho, hid, h1, h2, h3, h4, ?_, h6⟩
+  refine ⟨o, ho, hid, h1.2, h2, h3, h4, ?_, h6⟩
   rcases h5 with h5 | h5
   · left; simpa using h5
   · right; exact h5
@@ -153,11 +153,11 @@ without defender may attack even while summoning sick -/
 theorem haste_allows (g : Game) (ap : Nat) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
     (hc : o.p.isCreature = true) (hp : seatAllowed g ap o.p.ctrl = true) (ht : o.p.tapped = false)
     (hh : o.p.has SB.Flag.haste = true) (hd : o.p.has SB.Flag.defender = false)
-    (hn : o.p.hasType SB.CT.battle = false) :
+    (hn : o.p.hasType SB.CT.battle = false) (free : detained g o.p.id = false) :
     o.p.id ∈ eligible g ap := by
   simp only [eligible, List.mem_map, List.mem_filter]
   refine ⟨o, ⟨ho, ?_⟩, rfl⟩
-  simp [hb, hc, hp, ht, hn]
+  simp [hb, hc, hp, ht, hn, free]
   exact ⟨Or.inr hh, hd⟩
 
 /-! ## restrictions vs requirements -/

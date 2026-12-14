@@ -19,7 +19,7 @@ theorem attacker_can_attack (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (ha 
   simp only [eligible, List.contains_iff_mem, List.mem_map, List.mem_filter] at h2
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h2
   simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, Bool.or_eq_true] at hc
-  exact ⟨o, ho, rfl, hc.1.1.1.1.1.1, hc.1.1.1.1.1.2, hc.1.1.1.1.2, hc.1.1.1.2, by
+  exact ⟨o, ho, rfl, hc.1.1.1.1.1.1.2, hc.1.1.1.1.1.2, hc.1.1.1.1.2, hc.1.1.1.2, by
     rcases hc.1.1.2 with h | h
     · left; simpa using h
     · right; exact h, hc.1.2, hc.2⟩

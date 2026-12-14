@@ -26,11 +26,11 @@ theorem total_add (a b : Mana) : (a.add b).total = a.total + b.total := by
 /-- the successful branch of activateMana, spelled out -/
 theorem activateMana_ok (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) :
     (activateMana mab paying c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) ∧
     (activateMana mab paying c pl src k).snow =
       fun q => if q = pl then snowIn c pl + (if o.p.sup.testBit 1 then a.out.total else 0) else c.snow q := by
-  unfold activateMana; simp only [hp, hf, hc, ha, ht, ne_eq, not_true_eq_false, ite_false, Bool.false_eq_true]; constructor <;> first | rfl | trivial
+  unfold activateMana; simp only [hp, hf, hc, ha, ht, free, Bool.or_false, ne_eq, not_true_eq_false, ite_false, Bool.false_eq_true]; constructor <;> first | rfl | trivial
 
 theorem getD_set_self (l : List Mana) (pl : Nat) (m : Mana) (h : pl < l.length) : (l.set pl m).getD pl {} = m := by
   simp [List.getD, h]
@@ -38,10 +38,10 @@ theorem getD_set_self (l : List Mana) (pl : Nat) (m : Mana) (h : pl < l.length) 
 /-- 107.4h: mana from a snow source is snow mana: the pool's snow part grows by exactly what was made -/
 theorem snow_source_adds (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (hl : pl < c.pools.length)
+    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) (hl : pl < c.pools.length)
     (hs : o.p.sup.testBit SB.Sup.snow = true) :
     snowIn (activateMana mab paying c pl src k) pl = snowIn c pl + a.out.total := by
-  obtain ⟨h1, h2⟩ := activateMana_ok mab paying c pl src k o a hp hf hc ha ht
+  obtain ⟨h1, h2⟩ := activateMana_ok mab paying c pl src k o a hp hf hc ha ht free
   have hs' : o.p.sup.testBit 1 = true := hs
   have hle := snowIn_le c pl
   rw [show snowIn (activateMana mab paying c pl src k) pl = min ((activateMana mab paying c pl src k).snow pl) ((activateMana mab paying c pl src k).pools.getD pl {}).total from rfl]
@@ -51,10 +51,10 @@ theorem snow_source_adds (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MA
 /-- 107.4h/205.4g: mana from a nonsnow source adds no snow mana -/
 theorem nonsnow_source_same (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hp : (seatAllowed c.ps.s.g c.ps.holder pl = false && !paying) = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (hl : pl < c.pools.length)
+    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) (hl : pl < c.pools.length)
     (hs : o.p.sup.testBit SB.Sup.snow = false) :
     snowIn (activateMana mab paying c pl src k) pl = snowIn c pl := by
-  obtain ⟨h1, h2⟩ := activateMana_ok mab paying c pl src k o a hp hf hc ha ht
+  obtain ⟨h1, h2⟩ := activateMana_ok mab paying c pl src k o a hp hf hc ha ht free
   have hs' : o.p.sup.testBit 1 = false := hs
   have hle := snowIn_le c pl
   rw [show snowIn (activateMana mab paying c pl src k) pl = min ((activateMana mab paying c pl src k).snow pl) ((activateMana mab paying c pl src k).pools.getD pl {}).total from rfl]

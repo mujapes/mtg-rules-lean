@@ -53,10 +53,10 @@ theorem mana_needs_window (mab) (c : CS) (pl src k : Nat) (h : seatAllowed c.ps.
 /-- 605.3b/605.3c: activated = resolved: the pool holds the mana right away -/
 theorem mana_resolves (mab) (paying : Bool) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (mab o)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) :
     (activateMana mab paying c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) := by
   unfold activateMana; rw [if_neg (by rcases hw with h | h <;> simp [h])]; rw [hf]; simp only [hc, ne_eq, not_true_eq_false, if_false]
-  rw [ha]; simp only [ht, Bool.false_eq_true, if_false]
+  rw [ha]; simp [ht, free]
 
 /-- 605.3b: the board changes only by tapping the source for a {T} cost; nothing else -/
 theorem mana_board (mab) (paying : Bool) (c : CS) (pl src k : Nat) :

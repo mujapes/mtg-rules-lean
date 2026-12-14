@@ -65,7 +65,7 @@ theorem bf_filter_rm (g : Game) (q : GO → Bool) :
 /-- THEOREM (702.26b, 508.1a): the creatures able to attack are computed as if phased-out ones did not exist -/
 theorem attack_rm (g : Game) (ap : Nat) : eligible (rmPh g) ap = eligible g ap := by
   let allowed (o : GO) :=
-    onBf o && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped &&
+    (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped &&
       (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender &&
       !o.p.hasType SB.CT.battle
   change ((rmPh g).objs.filter allowed).map (·.p.id) = (g.objs.filter allowed).map (·.p.id)

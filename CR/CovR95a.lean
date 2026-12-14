@@ -31,24 +31,24 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 controller's pool right away, nothing is put on the stack and the priority holder does not change -/
 theorem mana_immediate (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hh : c.ps.holder = pl) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : a.tapC = false ∨ tapOK o = true) :
+    (ha : (mab o)[k]? = some a) (free : detained c.ps.s.g src = false) (ht : a.tapC = false ∨ tapOK o = true) :
     (activateMana mab paying c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) ∧
     (activateMana mab paying c pl src k).ps.s.stack = c.ps.s.stack ∧
     (activateMana mab paying c pl src k).ps.holder = c.ps.holder := by
   refine ⟨?_, mana_no_stack mab paying c pl src k⟩
   unfold activateMana
-  rcases ht with h | h <;> simp [hh, hf, hc, ha, h]
+  rcases ht with h | h <;> simp [hh, hf, hc, ha, h, free]
 
 /-- THEOREM (113.4): a mana ability can be activated by a player who does not have priority while
 that player is paying a cost (`paying`): the mana is produced all the same, off the stack -/
 theorem mana_without_priority (mab : GO → List MAb) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hh : seatAllowed c.ps.s.g c.ps.holder pl = false) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (mab o)[k]? = some a) (ht : a.tapC = false ∨ tapOK o = true) :
+    (ha : (mab o)[k]? = some a) (free : detained c.ps.s.g src = false) (ht : a.tapC = false ∨ tapOK o = true) :
     (activateMana mab true c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) ∧
     (activateMana mab true c pl src k).ps.s.stack = c.ps.s.stack := by
   refine ⟨?_, (mana_no_stack mab true c pl src k).1⟩
   unfold activateMana
-  rcases ht with h | h <;> simp [hf, hc, ha, h]
+  rcases ht with h | h <;> simp [hf, hc, ha, h, free]
 
 /-- THEOREM (405.6f): a round of state-based actions does not use the stack -/
 theorem sba_no_stack (abil : GO → List GPat) (s : WG) : (wstep abil s).stack = s.stack := by
@@ -203,9 +203,9 @@ controller's control this turn: its tap-cost mana ability is accepted and produc
 theorem haste_taps_for_mana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
     (hh : c.ps.holder = pl) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (mab o)[k]? = some a) (hu : o.p.tapped = false) (hs : o.p.has SB.Flag.sick = true)
-    (hha : o.p.has SB.Flag.haste = true) :
+    (hha : o.p.has SB.Flag.haste = true) (free : detained c.ps.s.g src = false) :
     (activateMana mab paying c pl src k).pools = c.pools.set pl ((c.pools.getD pl {}).add a.out) :=
-  (mana_immediate mab paying c pl src k o a hh hf hc ha (.inr (by unfold tapOK; rw [hu, hha]; simp))).1
+  (mana_immediate mab paying c pl src k o a hh hf hc ha free (.inr (by unfold tapOK; rw [hu, hha]; simp))).1
 
 /-- THEOREM (800.4e): combat damage that would go to a player who has left the game is not dealt:
 on the loop's damage path nothing changes (no life loss, no poison, no lifelink gain, no event) -/

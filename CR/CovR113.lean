@@ -28,28 +28,28 @@ theorem pay_zero (m : Mana) : pay m { colored := {}, generic := 0 } = some m := 
 (plus triggered mana) to the controller's pool, in one move -/
 theorem tap_for_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) (free : detained c.ps.s.g src = false) :
     (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) := by
-  refine ⟨?_, ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha (by simp [ht])⟩
+  refine ⟨?_, ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha (by simp [ht]) free⟩
   show (activateMana _ paying c pl src k).ps.s.g = _
   unfold activateMana; rw [if_neg (by rcases hw with h | h <;> simp [h])]; rw [hf]
   simp only [hc, ne_eq, not_true_eq_false, if_false]
-  simp [ha, ManaTrigLoop.mTrig_tap, hT, ht]
+  simp [ha, ManaTrigLoop.mTrig_tap, hT, ht, free]
 
 /-- THEOREM (106.12a): the mana of the abilities that trigger on the source being tapped for mana
 (R.mtrig) is in the pool after the very move that tapped it; nothing went on the stack or waits -/
 theorem tapped_trig_same_move (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) (free : detained c.ps.s.g src = false)
     (hl : pl < c.pools.length) :
     (Move.apply R (.mana pl src k paying) c).pools.getD pl {} =
       (c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.pend = c.ps.s.pend := by
-  have h := tap_for_mana R c pl src k paying o a hw hf hc ha hT ht
+  have h := tap_for_mana R c pl src k paying o a hw hf hc ha hT ht free
   refine ⟨?_, h.1, ManaTrigLoop.mana_trig_no_stack R c pl src k paying⟩
   rw [h.2]; simp [List.getD_eq_getElem?_getD, hl]
 
@@ -58,23 +58,23 @@ payment is asked of them (paying), even without priority: either way the mana is
 neither: nothing happens -/
 theorem mana_when_paying (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) ∧
     (seatAllowed c.ps.s.g c.ps.holder pl = false → paying = false → Move.apply R (.mana pl src k paying) c = c) := by
-  refine ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht, fun h1 h2 => ?_⟩
+  refine ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht free, fun h1 h2 => ?_⟩
   subst h2; exact ManaAbilityLoop.mana_needs_window _ c pl src k h1
 
 /-- THEOREM (605.3): activating a mana ability follows activation (controller, {T} cost) but it
 resolves at once: the pool grows, the stack and the priority holder stay -/
 theorem mana_act_exceptions (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.holder = c.ps.holder :=
-  ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht,
+  ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht free,
     (ManaTrigLoop.mana_trig_no_stack R c pl src k paying).1,
     (mana_no_stack _ paying c pl src k).2⟩
 
@@ -82,12 +82,12 @@ theorem mana_act_exceptions (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool
 no stack, the pool keeps its contents -/
 theorem mana_zero_still_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
-    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) (free : detained c.ps.s.g src = false)
     (h0 : (mTrig R c.ps.s.g o a).out = {}) :
     (Move.apply R (.mana pl src k paying) c).pools = c.pools.set pl (c.pools.getD pl {}) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack := by
   refine ⟨?_, (ManaTrigLoop.mana_trig_no_stack R c pl src k paying).1⟩
-  rw [ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht, h0]
+  rw [ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht free, h0]
   generalize c.pools.getD pl {} = m; cases m; simp [Mana.add]
 
 /-- THEOREM (118.1, 118.3): the cast action needs its cost paid: when the caster's pool can't pay
