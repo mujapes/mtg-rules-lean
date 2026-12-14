@@ -51,13 +51,15 @@ theorem hand_needs_disc (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
   split; · rfl
   rw [hb]; simp only; rw [hh]; simp only; rw [ha]; simp only; rw [if_pos (by simp [zoneOK, hz, handOK, hd])]
 
-/-- THEOREM (113.6m, 602.2): no activation from a card outside the player's hand (and off the battlefield) -/
+/-- THEOREM (113.6m, 602.2): no activation if the source cannot be found
+in the battlefield, hand, graveyard, or command zone. -/
 theorem hand_not_held (abil m) (c : CS) (pl src k : Nat) (cs : List Nat)
     (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
-    (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = none) : activate abil m c pl src k cs = c := by
+    (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = none)
+    (hc : findCommandAbility c.ps.s.g pl src = none) : activate abil m c pl src k cs = c := by
   unfold activate actBf handAct findHG
   split; · rfl
-  rw [hb]; simp only; rw [hh]; simp only; rw [hg]
+  simp [hb, hh, hg, hc]
 
 /-- THEOREM (113.6m, 601.2h): a discard-self ability is refused on the battlefield -/
 theorem bf_disc_refused (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab)

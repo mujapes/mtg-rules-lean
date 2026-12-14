@@ -58,7 +58,7 @@ theorem other_ability_free (R : Rules) (s : FC) (pl src k k' : Nat) (cs : List N
     have hu : loyUsed R { s with acts := (src, k') :: s.acts } o src = loyUsed R s o src := by
       simp only [loyUsed, List.any_cons, beq_self_eq_true, Bool.true_and, hl o ho, Bool.false_or]
     simp only [e, hu]
-  · rfl
+  · simp only [e]
 
 /-- 602.5c: ... nor an activation of the same ability of another object -/
 theorem other_object_free (R : Rules) (s : FC) (pl src src' k k' : Nat) (cs : List Nat) (hs : src' ≠ src) :

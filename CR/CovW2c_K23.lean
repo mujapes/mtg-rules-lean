@@ -25,7 +25,7 @@ theorem gy_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : 
     have := List.find?_some hg; simp only [isZ, Bool.and_eq_true, beq_iff_eq] at this; exact this.2.1
   have hok : zoneOK a o = true := by unfold zoneOK; rw [if_pos hz]; simp [hzo, hd, hf]
   unfold activate actBf handAct findHG
-  rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [hg]; simp only; rw [ha]; simp only
+  rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [hg]; simp only [Option.orElse_some]; rw [ha]; simp only
   rw [if_neg (by simp [hok, ht]), hm]
 
 /-- exiling the card from the graveyard as the cost: one zone event graveyard -> exile, a new object -/
@@ -46,8 +46,8 @@ theorem exile_event (a : Ab) (g : Game) (pl src : Nat) (o : GO) (h1 : a.zk = 1)
   refine ⟨?_, e1⟩
   rw [e2, he, ho.1, ho.2.1]
 
-/-- a cost that keeps the card (zk 2, 3) moves nothing: the game is as before -/
-theorem keep_same (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 2 ∨ a.zk = 3) : selfCost a g pl src = g := by
+private theorem keep_self (a : Ab) (g : Game) (pl src : Nat) (h : (a.zk = 2 ∨ a.zk = 3) ∨ a.zk = 4) :
+    selfCost a g pl src = g := by
   have hq : ∀ x, selfQ a pl src x = false := by
     intro x; unfold selfQ selfP
     have h1 : a.zk ≠ 1 := by omega
@@ -61,6 +61,30 @@ theorem keep_same (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 2 ∨ a.zk = 3)
     | nil => rfl
     | cons x xs ih => simp only [firstTo, hq, Bool.false_eq_true, ite_false, ih, Option.map_none]
   rw [this]
+
+/-- A hand or graveyard ability that keeps its source moves no card. -/
+theorem keep_same (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 2 ∨ a.zk = 3) :
+    selfCost a g pl src = g :=
+  keep_self a g pl src (Or.inl h)
+
+/-- A face-up command object can supply an activation without moving its
+source card. The normal activation path still pays the mana cost. -/
+theorem command_activation (abil : GO → List Ab) (m : Bool) (c : CS)
+    (pl src k : Nat) (choices : List Nat) (o : GO) (a : Ab) (pool : Mana)
+    (hp : seatAllowed c.ps.s.g c.ps.holder pl = true)
+    (hb : findBf c.ps.s.g src = none)
+    (hh : findHG c.ps.s.g pl src = some o) (ha : (abil o)[k]? = some a)
+    (zone : a.zk = 4) (shape : zoneOK a o = true)
+    (timing : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
+    (paid : payS c pl a.mana = some pool) :
+    let next := activate abil m c pl src k choices
+    next.ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
+      next.ps.s.g = c.ps.s.g ∧ next.pools = c.pools.set pl pool := by
+  simp [activate, handAct, hp, hb, hh, ha, shape, timing, paid, keep_self a c.ps.s.g pl src (Or.inr zone)]
+
+theorem command_activation_hidden (g : Game) (pl id : Nat) (hidden : downNow g id = true) :
+    findCommandAbility g pl id = none := by
+  simp [findCommandAbility, hidden]
 
 /-- THEOREM (113.6b, 113.6j): an ability that functions only in the graveyard (one whose cost exiles the
 card from there) is activated from its owner's graveyard and not from the hand; a hand ability is not
@@ -140,7 +164,7 @@ theorem gy_exile_sorcery (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o :
     (mayCast true m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = false → activate abil m c pl src k cs = c) := by
   refine ⟨fun ht => exile_from_gy abil m c pl src k cs o (gyExileAb mc) p' hp hb hh hg ha rfl rfl rfl ht hm hc, fun ht => ?_⟩
   unfold activate actBf handAct findHG
-  rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [hg]; simp only; rw [ha]; simp only
+  rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [hg]; simp only [Option.orElse_some]; rw [ha]; simp only
   rw [if_pos (by simp [gyExileAb, ht])]
 
 /-- THEOREM (702.97a): scavenge "[Cost], Exile this card from your graveyard: Put +1/+1 counters ...

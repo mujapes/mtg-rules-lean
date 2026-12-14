@@ -44,7 +44,7 @@ structure Ab where
   one : Bool := false   -- 702.184a station (R31, GAPS 338 (1)): the crew-type cost taps exactly ONE other untapped creature
   xc : Option XCost := none   -- item 3 (R32): a generic additional cost part (XCost), paid after the others
   sacO : Option (Game → Nat → Nat → List Nat → Bool) := none   -- item 3 (R32): "sacrifice [chosen permanents]" in the cost: the chosen objects cs must satisfy this (card data: "a creature", "two artifacts", ...); each must be a permanent the payer controls other than the source; they are sacrificed (701.21a) as the cost is paid
-  zk : Nat := 0   -- W2c (113.6b/113.6j): where an ability of a card that is not on the battlefield functions and what its cost does to the card: 0 = its owner's hand, "discard this card" in the cost (R30: cycling, transmute, reinforce); 1 = its owner's graveyard, "exile this card from your graveyard" in the cost (scavenge 702.97a, embalm 702.128a, eternalize 702.129a, encore 702.141a); 2 = its owner's hand, the card stays there (revealed: ninjutsu 702.49a, forecast 702.57a); 3 = its owner's graveyard, the card stays there (unearth 702.84a: its effect moves it)
+  zk : Nat := 0   -- W2c (113.6b/113.6j): where an ability of a card that is not on the battlefield functions and what its cost does to the card: 0 = its owner's hand, "discard this card" in the cost (R30: cycling, transmute, reinforce); 1 = its owner's graveyard, "exile this card from your graveyard" in the cost (scavenge 702.97a, embalm 702.128a, eternalize 702.129a, encore 702.141a); 2 = its owner's hand, the card stays there (revealed: ninjutsu 702.49a, forecast 702.57a); 3 = its owner's graveyard, the card stays there (unearth 702.84a: its effect moves it); 4 = a face-up command-zone ability that leaves its source in command
 
 
 /-- 606.4-606.6 (R26, GAPS 322): a loyalty cost can be paid: removing N loyalty counters needs at
@@ -282,22 +282,32 @@ def handOK (a : Ab) : Bool :=
 def permFree (a : Ab) : Bool := !a.tapC && !a.untapC && a.crew.isNone && a.loy.isNone && !a.sacC && a.ctrC.isEmpty
 
 /-- W2c (113.6b, 113.6j, 113.6m): the ability functions where the card o is: in the hand as a discard-self
-ability (zk 0, R30) or a hand ability keeping the card (zk 2), in the graveyard (zk 1, 3) -/
+ability (zk 0, R30) or a hand ability keeping the card (zk 2), in the graveyard (zk 1, 3),
+or a face-up command-zone source (zk 4, checked by findHG). -/
 def zoneOK (a : Ab) (o : GO) : Bool :=
   if a.zk = 1 ∨ a.zk = 3 then o.zone == .graveyard && !a.discC && permFree a
   else if a.zk = 2 then o.zone == .hand && !a.discC && permFree a
+  else if a.zk = 4 then o.zone == .command && !a.discC && permFree a &&
+    a.xc.isNone && a.sacO.isNone && a.pup.isNone && !a.once && !a.one
   else o.zone == .hand && handOK a
 
-/-- W2c: the card pl activates from: in their hand, else in their graveyard -/
+def findCommandAbility (g : Game) (pl src : Nat) : Option GO :=
+  g.objs.find? fun o => o.p.id == src && o.zone == .command &&
+    (o.emblem || o.p.nontrad) && o.p.ctrl == pl && !downNow g src
+
+/-- The source of an off-battlefield activation. In command, use the
+controller and require a face-up object whose abilities function there. -/
 def findHG (g : Game) (pl src : Nat) : Option GO :=
   match findHand g pl src with
   | some o => some o
-  | none => g.objs.find? fun o => o.p.id == src && isZ .graveyard pl o
+  | none =>
+    (g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o)).orElse fun _ =>
+      findCommandAbility g pl src
 
 /-- W2c: what the cost does to the card: discarded (zk 0, to the graveyard), exiled from the graveyard
-(zk 1), nothing (zk 2, 3: the query names no object, moveFirst changes nothing) -/
+(zk 1), nothing (zk 2, 3, 4: the query names no object, moveFirst changes nothing) -/
 def selfP (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.p.id == src &&
-  (if a.zk = 1 then isZ .graveyard pl o else if a.zk = 2 ∨ a.zk = 3 then false else isZ .hand pl o)
+  (if a.zk = 1 then isZ .graveyard pl o else if (a.zk = 2 ∨ a.zk = 3) ∨ a.zk = 4 then false else isZ .hand pl o)
 def selfQ (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.zone != .stack && selfP a pl src o
 def selfZ (a : Ab) : Zone := if a.zk = 1 then .exile else .graveyard
 def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=

@@ -605,7 +605,12 @@ def actBlocked (R : Rules) (s : FC) : Move → Bool
         | some n => decide (n ≤ (s.acts.filter (· == (src, k))).length)
         | none => false) || (ab.loy.isSome && loyUsed R s o src)
       | none => false
-    | none => false) || ssOn s.cc.c.ps.s.g ||
+    | none =>
+      let g := s.cc.c.ps.s.g
+      (objById g src).any fun o => o.zone == .command &&
+        ((abNow R.ab g o.p)[k]?.any (fun a => a.perTurn.any (fun n =>
+          decide (n ≤ (s.acts.filter (· == (src, k))).length))) || !R.actWhen o k s.pos g)) ||
+    ssOn s.cc.c.ps.s.g ||
     (match findBf s.cc.c.ps.s.g src with   -- W2b: the ability's own timing window / condition (506.8g, 702.142a)
     | some o => !R.actWhen o k s.pos s.cc.c.ps.s.g
     | none => false)
@@ -649,7 +654,7 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
     | some o => (abNow R.ab g o.p)[k]?.any (fun a => activationCostProhibited g src a cs)
     | none => (findHG g pl src).any fun o =>
       (abNow R.ab g o.p)[k]?.any fun a =>
-        a.zk != 2 && a.zk != 3 && ReplGame.costProhibited g (.move src o.zone (selfZ a) {})
+        a.zk != 2 && a.zk != 3 && a.zk != 4 && ReplGame.costProhibited g (.move src o.zone (selfZ a) {})
   | .mana _ src k _ =>
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
