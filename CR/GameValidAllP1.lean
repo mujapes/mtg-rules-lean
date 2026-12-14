@@ -396,7 +396,7 @@ theorem tbaG_zt (R : Rules) (p : TurnPos) (g : Game) : (tbaG R p g).objs.map zt 
 
 theorem tbaG_ok (R : Rules) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (tbaG R p c.ps.s.g) c) ∧ Valid₆ (setGame (tbaG R p c.ps.s.g) c).ps.s :=
-  ⟨setGame_inv _ c h (tbaG_idz R p _) (by unfold tbaG; split <;> rfl) (tbaG_zt R p _),
+  ⟨setGame_inv_of_fresh_le _ c h (tbaG_idz R p _) (by unfold tbaG; split <;> simp [SAct.run]) (tbaG_zt R p _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (tbaG_idz R p _).symm) (fun x hx _ => hx) h6⟩
 
 /-- 504.1 / 805.4b: draw once for each live active teammate in shared turns.

@@ -610,7 +610,7 @@ theorem sact_zt (a : SAct) (pl : Nat) (g : Game) : (a.run pl g).objs.map zt = g.
 
 theorem sactC_ok (a : SAct) (pl : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (a.run pl c.ps.s.g) c) ∧ Valid₆ (setGame (a.run pl c.ps.s.g) c).ps.s :=
-  ⟨setGame_inv _ c h (sact_idz a pl _) rfl (sact_zt a pl _),
+  ⟨setGame_inv_of_fresh_le _ c h (sact_idz a pl _) (Nat.le_add_right _ _) (sact_zt a pl _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (sact_idz a pl _).symm) (fun x hx _ => hx) h6⟩
 /-- A special action may require a mana payment before its effect runs. -/
 def specialActionReady (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : Bool :=

@@ -363,10 +363,12 @@ structure SAct where
   turnEvent : TurnPos → Nat → Option Event := fun _ _ => none
   takeOutside : Nat → Game → Option Nat := fun _ _ => none -- card id to bring into the acting owner’s hand
   discardCard : Nat → Game → Option Nat := fun _ _ => none -- card id to discard from the acting player’s hand
+  stamps : Nat := 0 -- timestamp values consumed by the action
 
 /-- the game after special action a taken by pl -/
 def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game :=
-  { g with objs := g.objs.map (a.h pl g), ext := a.e pl g, evs := g.evs ++ a.ev pl g, nRand := g.nRand + a.nr pl g, down := a.dn pl g }
+  { g with objs := g.objs.map (a.h pl g), ext := a.e pl g, evs := g.evs ++ a.ev pl g, nRand := g.nRand + a.nr pl g, down := a.dn pl g,
+           fresh := g.fresh + a.stamps }
 
 /-- item 3 (R32): a GENERIC cast cost part (601.2g-h) supplied by the rules record: an in-place change
 of objects (Kept) made when a cast goes through, e.g. tapping the creatures chosen for convoke /

@@ -149,6 +149,16 @@ theorem setGame_inv (g : Game) (c : CS) (h : Inv c)
   exact ⟨transfer _ _ hi hf h12, tap_inv c.ps.s g c.ps.s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw,
     tokens_zt _ _ hz ht⟩
 
+/-- An edit can also advance the shared timestamp and identity counter without allocating an object. -/
+theorem setGame_inv_of_fresh_le (g : Game) (c : CS) (h : Inv c)
+    (hi : g.objs.map (fun o => (o.p.id, o.zone)) = c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)))
+    (hf : c.ps.s.g.fresh ≤ g.fresh) (hz : g.objs.map zt = c.ps.s.g.objs.map zt) : Inv (setGame g c) := by
+  obtain ⟨h12, hw, ht⟩ := h
+  have hvalid : Valid12 { g with fresh := c.ps.s.g.fresh } := transfer _ _ hi rfl h12
+  exact ⟨⟨fun o ho => Nat.lt_of_lt_of_le (hvalid.1 o ho) hf, hvalid.2⟩,
+    tap_inv c.ps.s g c.ps.s.stack hz (keeps_of_map _ _ hi) (fun x hx => Or.inl hx) hw,
+    tokens_zt _ _ hz ht⟩
+
 def TMove.apply (R : Rules) : TMove → CS → CS
   | .base m, c => m.apply R c
   | .untap ap, c => editG (untapGO ap) c

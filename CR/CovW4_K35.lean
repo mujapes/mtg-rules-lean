@@ -59,4 +59,15 @@ theorem consUp_needs (pl i : Nat) (g : Game) (pos : TurnPos) (h : (consUp i).ok 
   obtain ⟨⟨o, ho, ⟨⟨⟨h1, h2⟩, h3⟩, _⟩⟩, h4⟩ := h
   exact ⟨⟨o, ho, h1, h2, h3⟩, by simpa using h4⟩
 
+/-- A reveal consumes its timestamp without changing the card's identity. -/
+theorem consUp_fresh (pl i : Nat) (g : Game) :
+    ((consUp i).run pl g).fresh = g.fresh + 1 := rfl
+
+/-- If two conspiracies are revealed in succession, the second gets the later timestamp. -/
+theorem consUp_later (g : Game) (pl i pl' j : Nat)
+    (o : GO) (ho : o ∈ ((consUp j).run pl' ((consUp i).run pl g)).objs)
+    (hj : o.p.id = j) : g.fresh < o.p.ts := by
+  rw [(consUp_run pl' j ((consUp i).run pl g)).2.2.1 o ho hj, consUp_fresh]
+  exact Nat.lt_succ_self _
+
 end CR.CovW4_K35

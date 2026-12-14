@@ -1265,7 +1265,7 @@ rule	class	status	theorem	needs	note
 613.7g	behaviour	proved	DayNightFace.dnTf_ts		
 613.7h	behaviour	open		B3	
 613.7i	behaviour	proved-guarded	CovW4_K36.vanguard_beginning_timestamp	B3	Pregame assigns the initial timestamp to a selected face-up vanguard card in the command zone.
-613.7j	behaviour	partial	CovW4_K36.conspiracy_beginning_timestamp; CovW4_K35.consUp_run; CovW4_K35.consUp_taken	B3	Pregame initializes conspiracy timestamps. Taking the hidden-agenda action assigns the current timestamp. Strict ordering of successive face-up actions with no intervening object allocation remains open.
+613.7j	behaviour	proved-guarded	CovW4_K36.conspiracy_beginning_timestamp; CovW4_K35.consUp_taken; CovW4_K35.consUp_later	B3	Pregame initializes conspiracy timestamps. A legal hidden-agenda reveal stamps the same card and consumes a timestamp so consecutive reveals receive strictly ordered timestamps.
 613.7k	behaviour	open		B6	
 613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
 613.7n	behaviour	partial	UNowTie.static_before_res	S613-InteractionofContinuousEffects	The live pass orders tagged static and resolving rows with equal timestamps so that the static row precedes the resolving row. Coverage of simultaneous timestamps across all stores and card effects remains open.

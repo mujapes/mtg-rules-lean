@@ -892,5 +892,6 @@ def consUp (i : Nat) : SAct where
   hh := by intro _ _ o; dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   dn := fun _ g => g.down.filter (·.1 != i)
   ev := fun _ _ => [Event.ext consTag [(i : Int)]]
+  stamps := 1
 
 end CR.PregameV
