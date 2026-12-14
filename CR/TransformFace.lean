@@ -134,6 +134,11 @@ theorem faceTurn_prohibited (can face id) (g : Game) (blocked : faceTurnForbidde
     (transformF can face id).run g = g ∧ (convertF can face id).run g = g := by
   simp [convertF, tfF_run, tfG, canTurnOver, faceTurnPermitted, blocked]
 
+/-- 713.1c: a card marked as a meld card ignores both turn instructions. -/
+theorem meldFaceTurn_ignored (can face id) (g : Game) (meld : isMeldObject g id = true) :
+    (transformF can face id).run g = g ∧ (convertF can face id).run g = g := by
+  simp [convertF, tfF_run, tfG, canTurnOver, faceTurnPermitted, meld]
+
 theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
     (battlefield : (findBf g i).isSome = true) (up : faceTurnPermitted g i = true) :
     ((convertF can face i).run g).evs = g.evs ++ [faceTurnEvent i true] ∧

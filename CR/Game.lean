@@ -966,8 +966,12 @@ def faceTurnForbidden (g : Game) (target : Nat) : Bool :=
     | [id, ending] => id == (target : Int) && lsLive g ending
     | _ => false
 
+def isMeldObject (g : Game) (id : Nat) : Bool :=
+  g.objs.any (fun o => o.p.id == id && o.lay == Lay.meld)
+
+/-- 712.12a, 701.28g, 713.1c: common restrictions on either face-turn action. -/
 def faceTurnPermitted (g : Game) (id : Nat) : Bool :=
-  !downNow g id && !faceTurnForbidden g id
+  !downNow g id && !faceTurnForbidden g id && !isMeldObject g id
 
 /-- 708.2a/701.58a: the keyword parameters of i's face-down profile (cloak: ward {2}); none listed: none -/
 def downKwp (g : Game) (i : Nat) : List (Nat × Nat) := ((g.dkwp.find? (·.1 == i)).map (·.2)).getD []
