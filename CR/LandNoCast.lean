@@ -19,14 +19,15 @@ theorem landCast_iff (R : Rules) (c : CS) (pl i : Nat) :
 theorem cast_land_refused (R : Rules) (c : CS) (pl i : Nat) (o : GO)
     (hf : findCast c.ps.s.g pl i = some o) (hl : R.isLand o.p.name = true) :
     (Move.cast pl i).apply R c = c := by
-  rw [Move.apply_cast, if_pos (by rw [(landCast_iff R c pl i).2 ⟨o, hf, hl⟩]; rfl)]
+  rw [Move.apply_cast, if_pos (by simp [(landCast_iff R c pl i).2 ⟨o, hf, hl⟩])]
 
 /-- on a nonland card the move is the core cast (601.2), then the sacrifice cost part (R33) -/
 theorem cast_nonland (R : Rules) (c : CS) (pl i : Nat)
-    (h : ∀ o, findCast c.ps.s.g pl i = some o → R.isLand o.p.name = false) (hb : legCastBad c pl i = false) :
+    (seated : pl < R.table.n) (h : ∀ o, findCast c.ps.s.g pl i = some o → R.isLand o.p.name = false)
+    (hb : legCastBad c pl i = false) :
     (Move.cast pl i).apply R c = xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i) := by
   rw [Move.apply_cast, if_neg]
-  intro hl; rw [hb, Bool.or_false] at hl
+  intro hl; simp [hb, Nat.not_le_of_gt seated] at hl
   obtain ⟨o, hf, hl⟩ := (landCast_iff R c pl i).1 hl; rw [h o hf] at hl; cases hl
 
 /-- 305.9: a legal castC announcement never names a land card -/

@@ -41,8 +41,8 @@ theorem gpass_inv (t abil) (tbl : (Nat × Nat) → EffI) (c : CS) (h : Inv c) :
           · rename_i hs; rename_i hne; simp_all
           · exact window_tokens abil _ _ _⟩
 
-theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield) (hph : o.zone ≠ .phased) (ht : TokensOnBf g) :
-    TokensOnBf (toStack g o) := by
+theorem toStack_tokens (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield) (hph : o.zone ≠ .phased) (ht : TokensOnBf g) (caster : Option Nat := none) :
+    TokensOnBf (toStack g o caster) := by
   intro x hx hxt
   unfold toStack at hx
   simp only [stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
@@ -58,9 +58,9 @@ theorem cast_inv (cost sorc mp) (c : CS) (pl i : Nat) (h : Inv c) : Inv (Gm.cast
   obtain ⟨hmem, _, hzs, hzb⟩ := findCast_spec _ _ _ _ ho
   split; · exact h
   split; · exact h
-  exact ⟨toStack_valid _ _ h.1,
-    ⟨toStack_valid4 c.ps.s o hzs hmem h.1.2 h.2.1.1, toStack_valid5 _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2 h.2.1.2.1, h.2.1.2.2⟩,
-    toStack_tokens _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2⟩
+  exact ⟨toStack_valid _ _ h.1 (some pl),
+    ⟨toStack_valid4 c.ps.s o hzs hmem h.1.2 h.2.1.1 (some pl), toStack_valid5 _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2 h.2.1.2.1 (some pl), h.2.1.2.2⟩,
+    toStack_tokens _ o hmem hzb (findCast_nph _ _ _ _ ho) h.2.2 (some pl)⟩
 
 /-! ## THE THEOREM -/
 
@@ -519,8 +519,11 @@ def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == 
 /-- A copy receives the spell's copiable values. Commander designation belongs to the original card. -/
 def spellCopyObject (s : WG) (c : Option Nat) (o : GO) : GO :=
   { o with
-    token := false, copy := true, cmdr := none, owner := c.getD o.owner,
+    token := false, copy := true, cmdr := none, owner := c.getD o.p.ctrl,
     p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
+
+theorem spellCopyObject_owner (s : WG) (c : Option Nat) (o : GO) :
+    (spellCopyObject s c o).owner = (spellCopyObject s c o).p.ctrl := rfl
 
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/

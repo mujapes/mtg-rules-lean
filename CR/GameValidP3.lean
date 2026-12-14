@@ -548,13 +548,13 @@ theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : 
   · exact h1 _ _ _
 
 def Move.apply (R : Rules) : Move → CS → CS
-  | .cast pl i, c => if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
+  | .cast pl i, c => if decide (R.table.n ≤ pl) || landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i)   -- 305.9, 205.4e; R33 (b) sacrifice cost part
   | .act pl src k cs, c => activate (fun o => abNow R.ab c.ps.s.g o.p) R.main c pl src k cs
   | .mana pl src k paying, c => activateMana (fun o => (abNow R.mab c.ps.s.g o.p).map (mTrig R c.ps.s.g o)) paying c pl src k   -- 605.4a (R30): with the triggered mana abilities it sets off
   | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
 
 theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :
-    (Move.cast pl i).apply R c = if landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i) := rfl
+    (Move.cast pl i).apply R c = if decide (R.table.n ≤ pl) || landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i) := rfl
 
 /-- any property the unchanged state and the core cast both have holds after a `.cast` move -/
 theorem Move.cast_cases (P : CS → Prop) (R : Rules) (c : CS) (pl i : Nat) (h0 : P c)

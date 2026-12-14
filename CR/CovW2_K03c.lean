@@ -22,7 +22,7 @@ theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) 
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
     p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by
   have e : Gm.cast cost sorc m c pl i =
-      { ps := { c.ps with s := { c.ps.s with g := toStack c.ps.s.g o, stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := toStack c.ps.s.g o (some pl), stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS } := by
     unfold Gm.cast; rw [if_neg (by simp [hh]), hf]; simp only
     rw [if_neg (by simp [ht]), hp]

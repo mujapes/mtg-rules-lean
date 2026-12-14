@@ -280,7 +280,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
         split
         · rename_i id htake
           exact EffI.run_seats (.fromOut pl (fun card => card.p.id == id) .hand) _
-            (hR.2.2.2.2 k pl s.cc.c.ps.s.g id htake) base
+            (hR.2.2.2.2.1 k pl s.cc.c.ps.s.g id htake) base
         · split
           · exact base
           · exact EffI.run_seats (disc1 pl _ _) _ trivial base

@@ -30,7 +30,7 @@ def g2 : Game :=
 def s2 : FC := { pos := ⟨1, 0, .untap⟩, cc := { c := { ps := { s := { g := g2 }, active := 0, holder := 0, passes := 0 }, pools := [] } } }
 
 theorem R2_ok : RulesOK R2.table.n R2 := by
-  unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R2] using he, fun _ _ _ _ => by simp [R2]⟩ <;>
+  unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R2] using he, fun _ _ _ _ => by simp [R2], Nat.le_refl _⟩ <;>
     simp [R2, EffI.seatOK]
 
 theorem X0_ok2 : RCtxOK R2.table.n NonVacuous.X0 := ⟨by intro g ap e h; simp [NonVacuous.X0] at h, by intro g s e h; simp [NonVacuous.X0] at h⟩

@@ -133,7 +133,7 @@ theorem cast_spends (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : 
 only by moving the card to the stack (no permanent is tapped for mana), paying from the pool alone -/
 theorem cast_no_forced_mana (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) :
     (Gm.cast cost sorc m c pl i).ps.s.g = c.ps.s.g ∨
-    ∃ o, findCast c.ps.s.g pl i = some o ∧ (Gm.cast cost sorc m c pl i).ps.s.g = toStack c.ps.s.g o := by
+    ∃ o, findCast c.ps.s.g pl i = some o ∧ (Gm.cast cost sorc m c pl i).ps.s.g = toStack c.ps.s.g o (some pl) := by
   unfold Gm.cast; split
   · exact Or.inl rfl
   · split

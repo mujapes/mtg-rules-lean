@@ -102,27 +102,32 @@ def findCast (g : Game) (pl i : Nat) : Option GO :=
       | none => findGyc g pl i
 
 /-- 601.2a: the card enters the stack as a new object with the entry timestamp. -/
-def stackCard (g : Game) (o : GO) : GO :=
-  { o with zone := .stack, p := ({ o.p with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn }
+def stackCard (g : Game) (o : GO) (caster : Option Nat := none) : GO :=
+  { o with zone := .stack, p := ({ o.p with id := g.fresh, ts := g.fresh, ctrl := caster.getD (holderOf o) }).reborn }
 
-def stackMove (g : Game) (o : GO) (source : Zone) : Game :=
+def stackMove (g : Game) (o : GO) (source : Zone) (caster : Option Nat := none) : Game :=
   let moved : Game := { g with
-    objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o]
+    objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o caster]
     fresh := g.fresh + 1
     evs := g.evs ++ [.zone o.p.id g.fresh source .stack] }
   StickerClock.renewSelected (fun x => x.p.id == o.p.id && x.zone == source) .stack g moved
 
 /-- The cast consumes any free-cast permission for the old card identity. -/
-def toStack (g : Game) (o : GO) : Game :=
-  { stackMove g o o.zone with fcast := g.fcast.filter (fun f => f.2.1 != o.p.id) }
+def toStack (g : Game) (o : GO) (caster : Option Nat := none) : Game :=
+  { stackMove g o o.zone caster with fcast := g.fcast.filter (fun f => f.2.1 != o.p.id) }
 
-@[simp] theorem stackMove_objs (g : Game) (o : GO) (source : Zone) :
-    (stackMove g o source).objs = g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o] := rfl
+@[simp] theorem stackMove_objs (g : Game) (o : GO) (source : Zone) (caster : Option Nat := none) :
+    (stackMove g o source caster).objs = g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o caster] := rfl
 
-@[simp] theorem stackMove_events (g : Game) (o : GO) (source : Zone) :
-    (stackMove g o source).evs = g.evs ++ [.zone o.p.id g.fresh source .stack] := rfl
+@[simp] theorem stackMove_events (g : Game) (o : GO) (source : Zone) (caster : Option Nat := none) :
+    (stackMove g o source caster).evs = g.evs ++ [.zone o.p.id g.fresh source .stack] := rfl
 
-theorem stackCard_timestamp (g : Game) (o : GO) : (stackCard g o).p.ts = g.fresh := rfl
+theorem stackCard_timestamp (g : Game) (o : GO) (caster : Option Nat := none) :
+    (stackCard g o caster).p.ts = g.fresh := rfl
+
+theorem stackCard_caster (g : Game) (o : GO) (player : Nat) :
+    (stackCard g o (some player)).owner = o.owner ∧
+      (stackCard g o (some player)).p.ctrl = player := ⟨rfl, rfl⟩
 
 /-- 601.2: priority and timing (117.1a, 307.1) apply unless an effect lets pl cast it now
 (608.2g: during a resolution, timing permissions are ignored) -/
@@ -135,10 +140,33 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
     match payS c pl (cost o.p.name) with
     | none => c
     | some p' =>
-      let g' := toStack c.ps.s.g o
+      let g' := toStack c.ps.s.g o (some pl)
       { ps := { c.ps with s := { c.ps.s with g := g', stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack },
                            passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS }
+
+/-- 112.2: the successful cast assigns control to the caster. Ownership
+still follows the card, including casts permitted from another player's zone. -/
+theorem cast_caster (cost sorc mp) (c : CS) (player card : Nat) :
+    let after := (cast cost sorc mp c player card).ps.s.g
+    after.fresh ≠ c.ps.s.g.fresh →
+      ∃ source spell, findCast c.ps.s.g player card = some source ∧ spell ∈ after.objs ∧
+        spell.p.id = c.ps.s.g.fresh ∧ spell.zone = .stack ∧
+        spell.owner = source.owner ∧ spell.p.ctrl = player := by
+  dsimp only
+  unfold cast
+  split
+  · simp
+  split
+  · simp
+  rename_i source found
+  split
+  · simp
+  split
+  · simp
+  intro _
+  exact ⟨source, stackCard c.ps.s.g source (some player), found,
+    by simp [toStack], rfl, rfl, rfl, rfl⟩
 
 theorem findLast_spec (g : Game) (pl i : Nat) (o : GO) (h : findLast g pl i = some o) :
     o ∈ g.objs ∧ o.p.id = i ∧ o.zone = .exile := by

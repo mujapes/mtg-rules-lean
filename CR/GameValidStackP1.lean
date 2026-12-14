@@ -70,15 +70,15 @@ theorem inj_of_nodup : ∀ (l : List GO), (l.map (·.p.id)).Nodup →
 
 /-- 601.2a: casting keeps every spell entry backed by a stack object -/
 theorem toStack_valid4 (s : WG) (o : GO) (hz : o.zone ≠ .stack) (hmem : o ∈ s.g.objs)
-    (h2 : Valid₂ s.g) (h4 : Valid₄ s) :
-    Valid₄ { s with g := toStack s.g o, stack := (s.g.fresh, 0) :: s.stack } := by
+    (h2 : Valid₂ s.g) (h4 : Valid₄ s) (caster : Option Nat := none) :
+    Valid₄ { s with g := toStack s.g o caster, stack := (s.g.fresh, 0) :: s.stack } := by
   intro x hx hs
   simp only [List.mem_cons] at hx
   rcases hx with rfl | hx
-  · exact ⟨stackCard s.g o, by simp [toStack], rfl, rfl⟩
+  · exact ⟨stackCard s.g o caster, by simp [toStack], rfl, rfl⟩
   · obtain ⟨y, hy, hid, hyz⟩ := h4 x hx hs
     refine ⟨y, ?_, hid, hyz⟩
-    show y ∈ (toStack s.g o).objs
+    show y ∈ (toStack s.g o caster).objs
     unfold toStack
     apply survive _ _ _ _ hy
     intro e
@@ -133,7 +133,8 @@ theorem tokensOnBf_valid5 (g : Game) (h : TokensOnBf g) (hn : ∀ o ∈ g.objs, 
 
 /-- casting from a settled state puts no token on the stack -/
 theorem toStack_valid5 (g : Game) (o : GO) (hmem : o ∈ g.objs) (hz : o.zone ≠ .battlefield) (hph : o.zone ≠ .phased)
-    (ht : TokensOnBf g) (h5 : Valid₅ g) : Valid₅ (toStack g o) := by
+    (ht : TokensOnBf g) (h5 : Valid₅ g) (caster : Option Nat := none) :
+    Valid₅ (toStack g o caster) := by
   intro x hx
   unfold toStack at hx
   simp only [stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx

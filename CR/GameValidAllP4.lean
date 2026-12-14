@@ -637,6 +637,7 @@ def activationCostProhibited (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : B
 the same IDs that `xsCast` reads from the proposed spell's future ID. -/
 def castCostProhibited (R : Rules) (g : Game) (pl card : Nat) : Bool :=
   let controlled := fun i => (findBf g i).any (·.p.ctrl == pl)
+  decide (R.table.n ≤ pl) ||
   (R.xsac g g.fresh).any (fun i => controlled i &&
       ReplGame.costProhibited g (.move i .battlefield .graveyard {})) ||
   (R.xret g g.fresh).any (fun i => controlled i &&

@@ -153,7 +153,7 @@ theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, 
     · exact h x hx
     · have ho := h o (List.mem_of_find?_eq_some hf)
       cases hcv : c with
-      | none => simpa [spellCopyObject, hcv] using ho
+      | none => simp [spellCopyObject, hcv, ho.2]
       | some v => have := hc v hcv; simp [spellCopyObject, hcv, this]
 
 theorem ctlOf_seat {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : ∀ v, ctlOf g i = some v → v < n := by
@@ -238,7 +238,7 @@ theorem effT_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK 
     Seats n (effT tbl dest tgt legal x s).g :=
   effT0_seats tbl dest (tgtE s tgt) legal hT x s h
 
-theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (h : Seats n c.ps.s.g) :
+theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (seated : pl < n) (h : Seats n c.ps.s.g) :
     Seats n (Gm.cast cost sorc mp c pl i).ps.s.g := by
   unfold Gm.cast
   split; · exact h
@@ -247,7 +247,12 @@ theorem cast_seats {n : Nat} (cost sorc mp) (c : CS) (pl i : Nat) (h : Seats n c
   have hm := (findCast_spec _ _ _ _ ho).1
   split; · exact h
   split; · exact h
-  exact toStack_seats _ o hm h
+  intro x hx
+  change x ∈ (toStack c.ps.s.g o (some pl)).objs at hx
+  simp only [toStack, stackMove_objs, List.mem_append, List.mem_filter, List.mem_singleton] at hx
+  rcases hx with ⟨hx, _⟩ | rfl
+  · exact h x hx
+  · exact ⟨(h o hm).1, seated⟩
 
 theorem sacAll_seats {n : Nat} : ∀ (l : List Nat) (g : Game), Seats n g → Seats n (sacAll g l)
   | [], _, h => h
@@ -294,12 +299,19 @@ theorem activateMana_seats {n : Nat} (mab paying) (c : CS) (pl src k : Nat) (h :
 def RulesOK (n : Nat) (R : Rules) : Prop := (∀ x, (R.eff x).seatOK n) ∧ (∀ k m x a, (R.effMX k m x a).seatOK n) ∧
   (∀ k m x a d, (R.effDv k m x a d).seatOK n) ∧
   (∀ ap np k e, e.seatOK n → (R.effCtx ap np k e).seatOK n) ∧
-  ∀ k player g id, (R.sa k).takeOutside player g = some id → player < n
+  (∀ k player g id, (R.sa k).takeOutside player g = some id → player < n) ∧ R.table.n ≤ n
 
 theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
   cases m with
-  | cast pl i => exact Move.cast_cases (fun c => Seats n c.ps.s.g) R c pl i h (xsCast_cases (fun c => Seats n c.ps.s.g) R pl c _ (cast_seats _ _ _ c pl i h) (fun l q e => exGy_seats pl e _ (retAll_seats q _ (sacAll_seats l _ (cast_seats _ _ _ c pl i h)))))
+  | cast pl i =>
+    by_cases atTable : pl < R.table.n
+    · have castSeats := cast_seats R.cost R.sorc R.main c pl i
+        (Nat.lt_of_lt_of_le atTable hR.2.2.2.2.2) h
+      exact Move.cast_cases (fun c => Seats n c.ps.s.g) R c pl i h
+        (xsCast_cases (fun c => Seats n c.ps.s.g) R pl c _ castSeats
+          (fun l q e => exGy_seats pl e _ (retAll_seats q _ (sacAll_seats l _ castSeats))))
+    · simp [Move.apply_cast, Nat.le_of_not_gt atTable, h]
   | act pl src k cs => exact activate_seats _ _ c pl src k cs h
   | mana pl src k paying => exact activateMana_seats _ _ c pl src k h
   | pass => exact gpass_seats _ _ _ (fun x s hs => effOf_seats R.eff hR.1 x s hs) c.ps h

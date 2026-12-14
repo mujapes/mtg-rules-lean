@@ -248,12 +248,13 @@ theorem create_valid (g : Game) (p : SB.Perm) (h : Valid12 g) : Valid12 (create 
   exact this
 
 /-- 601.2a casting moves the card hand -> stack as a new object -/
-theorem toStack_valid (g : Game) (o : GO) (h : Valid12 g) : Valid12 (toStack g o) := by
-  have base := freshMove g.objs g.fresh o.p.id (stackCard g o) rfl h.1 h.2
+theorem toStack_valid (g : Game) (o : GO) (h : Valid12 g) (caster : Option Nat := none) :
+    Valid12 (toStack g o caster) := by
+  have base := freshMove g.objs g.fresh o.p.id (stackCard g o caster) rfl h.1 h.2
   have clock := StickerClock.renewSelected_fresh_le
     (fun x => x.p.id == o.p.id && x.zone == o.zone) .stack g
     { g with
-      objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o]
+      objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [stackCard g o caster]
       fresh := g.fresh + 1
       evs := g.evs ++ [.zone o.p.id g.fresh o.zone .stack] }
   exact ⟨fun x hx => Nat.lt_of_lt_of_le (base.1 x hx) clock, base.2⟩
@@ -266,7 +267,7 @@ theorem cast_valid (cost sorc mp) (c : CS) (pl i : Nat) (h : Valid12 c.ps.s.g) :
   split; · exact h
   split; · exact h
   split; · exact h
-  exact toStack_valid _ _ h
+  exact toStack_valid _ _ h (some pl)
 
 /-! ## in-place changes: same ids (and zones), same counter -> still valid -/
 

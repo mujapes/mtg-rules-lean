@@ -27,7 +27,7 @@ def X0 : RCtx := {}
 def s0 : FC := { pos := ⟨1, 0, .untap⟩, cc := { c := { ps := { s := { g := { objs := [], pls := [] } }, active := 0, holder := 0, passes := 0 }, pools := [] } } }
 
 theorem R0_ok : RulesOK R0.table.n R0 := by
-  unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R0] using he, fun _ _ _ _ => by simp [R0]⟩ <;>
+  unfold RulesOK; refine ⟨fun _ => ?_, fun _ _ _ _ => ?_, fun _ _ _ _ _ => ?_, fun _ _ _ e he => by simpa [R0] using he, fun _ _ _ _ => by simp [R0], Nat.le_refl _⟩ <;>
     simp [R0, EffI.seatOK]
 
 theorem X0_ok : RCtxOK R0.table.n X0 := ⟨by intro g ap e h; simp [X0] at h, by intro g s e h; simp [X0] at h⟩

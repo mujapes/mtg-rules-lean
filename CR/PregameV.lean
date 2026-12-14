@@ -356,11 +356,11 @@ theorem companionAction_seat (seats player id : Nat) (g : Game)
 theorem withCompanionAction_ok (rules : Rules) (key : Nat)
     (h : SeatOK.RulesOK rules.table.n rules) :
     SeatOK.RulesOK rules.table.n (withCompanionAction rules key) := by
-  refine ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ?_⟩
+  refine ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ?_, Nat.le_refl _⟩
   intro action player g id htake
   by_cases he : action = key
   · exact companionAction_seat rules.table.n player id g (by simpa [withCompanionAction, he] using htake)
-  · exact h.2.2.2.2 action player g id (by simpa [withCompanionAction, he] using htake)
+  · exact h.2.2.2.2.1 action player g id (by simpa [withCompanionAction, he] using htake)
 
 theorem companionAction_once (seats : Nat) (pos : TurnPos) (c : CS) (player : Nat) :
     companionAvailable (specialActionApply (companionAction seats) pos c player).ps.s.g player = none := by

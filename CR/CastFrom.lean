@@ -101,7 +101,12 @@ theorem cast_general (cost : Nat → Cost) (sorc m) (c : CS) (pl i : Nat) (hf0 :
           · exact absurd h hm
           · rfl
         rw [if_neg (by simp [hm'])]
-        have : toStack c.ps.s.g o = toStackFrom c.ps.s.g o := by simp [toStack, toStackFrom, stackMove, StickerClock.renewSelected, hz, hf0]
+        have holder : holderOf o = pl := by
+          have found := List.find?_some hf
+          simp [findIn] at found
+          exact found.2
+        have : toStack c.ps.s.g o (some pl) = toStackFrom c.ps.s.g o := by
+          simp [toStack, toStackFrom, stackMove, stackCard, StickerClock.renewSelected, hz, hf0, holder]
         cases hp : payS c pl (cost o.p.name) <;> simp [this]
 
 theorem findGy_general (g : Game) (pl i : Nat) : findGy g pl i = findIn g .graveyard pl i := rfl
