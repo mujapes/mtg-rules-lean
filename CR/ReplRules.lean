@@ -244,7 +244,8 @@ theorem draws_each (a b : EffI) : replT (.seq a b) = .seq (replT a) (replT b) :=
 
 /-- THEOREM (614.16): token creation is an event of the one step: modified amounts create that many -/
 theorem token_step (p : SB.Perm) : replT (.token p) =
-    evT (fun _ => some (.create p.ctrl 1)) (dkG (fun i z => .move i z) (rep (.token p))) (.token p) := rfl
+    .look (tokenReplacementCount p) (fun n =>
+      .seq (.book (tokenCreationWriteBack p) (fun g => ReplGame.wbG_book _ g)) (rep (.token p) n)) := rfl
 
 /-- THEOREM (701.8 / 702.12b): an indestructible permanent's destruction is no event (nothing to replace) -/
 theorem indestr_no_event (g : Game) (t : Nat) (o : GO) (h : findBf g t = some o) (hi : o.p.has SB.Flag.indestr = true) :
