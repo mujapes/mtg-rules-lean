@@ -1584,7 +1584,7 @@ rule	class	status	theorem	needs	note
 701.47c	behaviour	open		BA/701.47-Amass	W0b -> W1: missing hook: amass needs adding a creature subtype to an existing creature (layer-4 subtype add on an Army) and 'the amassed Army' reference record | W1b obstacle: as 701.47a | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 701.47d	none	open			
 701.48	heading	open			
-701.48a	behaviour	open	GameValidP2.EffI	EffI type only; need learn effect	SWEEP: needs "if you do" on a discard choice: learn = may discard then draw, or a Lesson from outside (EffI.fromOut); EffI.bind gives the new id of what moved but no branch on whether the optional discard happened
+701.48a	behaviour	proved-guarded	Learn.repl_learn_after_discard; Learn.learn_without_discard; Learn.takeLesson_spec	BA/701.48-Learn	Learn draws only after the chosen hand card is actually discarded. Otherwise it may reveal the chosen owned Lesson from outside the game and put it into hand.
 701.49	heading	open			cited only in module header Venture
 701.49a	behaviour	proved	DungeonLoop.run_start	BA/701.49-VentureintotheDungeon	W3 audit: the machine's venture (DungeonLoop.ventureE, an EffI on Game.ext 24) starts the chosen dungeon at its topmost room
 701.49b	behaviour	proved	DungeonLoop.run_arrow; DungeonLoop.illegal_venture_room	BA/701.49-VentureintotheDungeon	A legal choice moves the marker along a dungeon arrow. An invalid choice leaves the marker and room-event history unchanged.

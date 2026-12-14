@@ -625,6 +625,7 @@ CR/LayerTypeDep
 CR/LayerWindow
 CR/Layers
 CR/LayersAlways
+CR/Learn
 CR/Leave
 CR/LeaveNoNewLoser
 CR/LegendCast
