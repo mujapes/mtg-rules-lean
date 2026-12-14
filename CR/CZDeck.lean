@@ -224,6 +224,63 @@ def planechase (g : Game) : Bool :=
 
 def archenemy (g : Game) (pl : Nat) : Bool := (g.ext archTag).contains [(pl : Int)]
 
+private def motionSequence (player : Nat) : Nat → Game → Game
+  | 0, g => g
+  | count + 1, g => motionSequence player count (setMotion player g)
+
+private theorem motionSequence_book (player : Nat) : ∀ count, BookOnly (motionSequence player count)
+  | 0 => by intro g; simp [motionSequence]
+  | count + 1 => by
+    intro g
+    exact BookOnly.comp (motionSequence_book player count) (setMotion_book player) g
+
+/-- 701.32c: an instruction to set multiple schemes in motion performs
+separate moves, in top-of-deck order. -/
+def setSchemesInMotion (player count : Nat) : EffI :=
+  .book (fun g => if archenemy g player then motionSequence player count g else g) (by
+    intro g
+    dsimp only
+    split
+    · exact motionSequence_book player count g
+    · simp)
+
+private theorem motionSequence_order (player : Nat) (count : Nat) (g : Game) :
+    let next := motionSequence player count g
+    let cards := deck g kScheme player
+    deck next kScheme player = cards.drop count ∧
+      ups next kScheme player = ups g kScheme player ++ cards.take count ∧
+      next.evs = g.evs ++ (cards.take count).map (fun id =>
+        Event.ext evTag [(kScheme : Int), (player : Int), Int.ofNat id]) := by
+  induction count generalizing g with
+  | zero => simp [motionSequence]
+  | succ count ih =>
+    cases cards : deck g kScheme player with
+    | nil =>
+      have unchanged : setMotion player g = g := by simp [setMotion, turnUp, cards]
+      simpa [motionSequence, unchanged, cards] using ih g
+    | cons id tail =>
+      have deckAfter : deck (setMotion player g) kScheme player = tail := by
+        unfold setMotion turnUp
+        rw [cards]
+        simp only [deck, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide), getL_setL]
+      have upAfter : ups (setMotion player g) kScheme player = ups g kScheme player ++ [id] := by
+        simp [setMotion, turnUp, cards, ups, getL_setL]
+      have eventAfter : (setMotion player g).evs =
+          g.evs ++ [Event.ext evTag [(kScheme : Int), (player : Int), (id : Int)]] := by
+        simp [setMotion, turnUp, cards]
+      simpa [motionSequence, cards, deckAfter, upAfter, eventAfter, List.append_assoc] using
+        ih (setMotion player g)
+
+theorem setSchemesInMotion_order (player count : Nat) (g : Game)
+    (arch : archenemy g player = true) :
+    let next := (setSchemesInMotion player count).run g
+    let cards := deck g kScheme player
+    deck next kScheme player = cards.drop count ∧
+      ups next kScheme player = ups g kScheme player ++ cards.take count ∧
+      next.evs = g.evs ++ (cards.take count).map (fun id =>
+        Event.ext evTag [(kScheme : Int), (player : Int), Int.ofNat id]) := by
+  simpa [setSchemesInMotion, EffI.run, arch] using motionSequence_order player count g
+
 /-- 701.33: resolve an instruction to abandon the identified scheme. Its
 deck is selected by its owner, independently of the resolving ability. -/
 def abandonScheme (id : Nat) : EffI :=
