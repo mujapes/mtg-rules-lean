@@ -66,7 +66,7 @@ theorem ability_sticker (pl s i : Nat) (g : Game) (h : canPut g pl s i = true)
     kwN ⟨.ability, g.fresh, 0, 0, fun x => x ||| 2 ^ (aOf g pl s).toNat⟩ ∈
       kwEffsOf (put pl s i g) o := by
   apply List.mem_map.mpr
-  refine ⟨_, List.mem_append_left _ ?_, rfl⟩
+  refine ⟨_, List.mem_append_left _ (List.mem_append_right _ ?_), rfl⟩
   apply List.mem_filterMap.mpr
   refine ⟨row g pl s i, (put_timestamp pl s i g h).1, ?_⟩
   simp [stickerKeywordEffects, StickerTrace.holder, row, hk, target]
