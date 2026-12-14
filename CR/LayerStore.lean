@@ -8,7 +8,7 @@ Resolved spells and abilities create P/T effects at run time: "gets +a/+b" (7c, 
 power and toughness a/b" (7b, 613.4b), "switch its power and toughness" (7d, 613.4d), doubling and
 tripling (701.10, 701.11: a 7c modification by the current power). They are stored as rows of the
 extension store under tag 41 (no core structure changes):
-  `[object id, kind (0 set, 1 modify, 2 switch), a, b, timestamp, end]`
+  `[object id, kind (0 set both, 1 modify, 2 switch, 3 set power, 4 set toughness), a, b, timestamp, end]`
 `end` = -1: no stated end (611.2a); otherwise the Game.cleanups value at creation: the effect lasts
 until the next cleanup (514.2: "until end of turn"; GameTurn.cleanupG increments cleanups).
 
@@ -26,10 +26,13 @@ open CR CR.Gm CR.GameValid CR.PTDepend CR.PTLock CR.PTLayered CR.PTStatic
 /-- the store's tag (kernel/notes/ext-tags.md) -/
 def tag : Nat := 41
 
-/-- the continuous effect of one row: kind 0 sets (7b), kind 1 modifies (7c), any other switches (7d) -/
+/-- The continuous effect of a store row. A 7b row can set either
+characteristic on its own or set both. -/
 def effOf (k a b : Int) (ts pos : Nat) : CEff (Int × Int) :=
   if k = 0 then { layer := .ptSet, ts := ts, pos := pos, f := fun _ => (a, b) }
   else if k = 1 then { layer := .ptMod, ts := ts, pos := pos, f := fun pt => (pt.1 + a, pt.2 + b) }
+  else if k = 3 then { layer := .ptSet, ts := ts, pos := pos, f := fun pt => (a, pt.2) }
+  else if k = 4 then { layer := .ptSet, ts := ts, pos := pos, f := fun pt => (pt.1, b) }
   else { layer := .ptSwitch, ts := ts, pos := pos, f := fun pt => (pt.2, pt.1) }
 
 /-- a row is live while its end has not come: no end, or created since the last cleanup -/

@@ -100,7 +100,8 @@ theorem effOf_mod (k a b : Int) (ts pos : Nat) (h : (LayerStore.effOf k a b ts p
   · simp [h0] at h
   · by_cases h1 : k = 1
     · intro c; simp [h0, h1]
-    · simp [h0, h1] at h
+    · simp only [h0, h1, if_false] at h
+      split at h <;> (try split at h) <;> contradiction
 
 theorem dsOf_eff (g : Game) (d : DEff) (hd : d ∈ dsOf g) : ∃ k a b ts pos, d.eff = LayerStore.effOf k a b ts pos := by
   unfold dsOf at hd

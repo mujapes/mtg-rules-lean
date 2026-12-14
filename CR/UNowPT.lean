@@ -171,10 +171,15 @@ def uPT (ids : List Nat) (rs : List PRow) (m : M PV) : M PV :=
 /-- the P/T store tag (= LayerStore.tag, kernel/notes/ext-tags.md) -/
 def ptTag : Nat := 41
 
-def subOf (k : Int) : Layer := if k = 0 then .ptSet else if k = 1 then .ptMod else .ptSwitch
+def subOf (k : Int) : Layer :=
+  if k = 0 || k = 3 || k = 4 then .ptSet else if k = 1 then .ptMod else .ptSwitch
 
 def kOp (k a b : Int) : Int × Int → Int × Int :=
-  if k = 0 then fun _ => (a, b) else if k = 1 then fun pt => (pt.1 + a, pt.2 + b) else fun pt => (pt.2, pt.1)
+  if k = 0 then fun _ => (a, b)
+  else if k = 1 then fun pt => (pt.1 + a, pt.2 + b)
+  else if k = 3 then fun pt => (a, pt.2)
+  else if k = 4 then fun pt => (pt.1, b)
+  else fun pt => (pt.2, pt.1)
 
 /-- a P/T store row (tag 41) as a pass row; a sourced row exists while its source is on the battlefield in the
 pass (604.2) -/
