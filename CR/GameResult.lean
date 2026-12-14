@@ -16,7 +16,8 @@ deriving DecidableEq, Repr
 
 /-- the result of a game state with n seats -/
 def result (n : Nat) (s : FC) : Result :=
-  if gameOver n s then
+  if EffWinLose.globalDraw s.cc.c.ps.s.g then .draw
+  else if gameOver n s then
     match alive n s.cc.c.ps.s.g with
     | [w] => .win w
     | _ => .draw
@@ -25,17 +26,20 @@ def result (n : Nat) (s : FC) : Result :=
 /-- 104.4a: a finished game with nobody left in it is a draw -/
 theorem all_lost_draw (n : Nat) (s : FC) (h2 : 2 ≤ n) (h : alive n s.cc.c.ps.s.g = []) :
     result n s = .draw := by
-  simp [result, gameOver, h2, h]
+  by_cases hd : EffWinLose.globalDraw s.cc.c.ps.s.g <;> simp [result, gameOver, h2, h, hd]
 
 /-- 104.2a: a finished game with exactly one player left is won by that player -/
-theorem last_wins (n : Nat) (s : FC) (h2 : 2 ≤ n) (w : Nat) (h : alive n s.cc.c.ps.s.g = [w]) :
+theorem last_wins (n : Nat) (s : FC) (h2 : 2 ≤ n)
+    (hd : EffWinLose.globalDraw s.cc.c.ps.s.g = false) (w : Nat) (h : alive n s.cc.c.ps.s.g = [w]) :
     result n s = .win w := by
-  simp [result, gameOver, h2, h]
+  simp [result, gameOver, h2, h, hd]
 
 /-- a game has a winner only if that player is still in it, and at most one player wins -/
 theorem winner_alive (n : Nat) (s : FC) (w : Nat) (h : result n s = .win w) :
     w ∈ alive n s.cc.c.ps.s.g := by
   unfold result at h
+  split at h
+  · cases h
   split at h
   · split at h
     · rename_i x hx; cases h; rw [hx]; simp

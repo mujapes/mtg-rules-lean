@@ -11,15 +11,27 @@ import CR.StartLife
 * 104.3j 21+ combat damage from the same commander loses (Commander.Ledger / cmdLoses)
 -/
 namespace CR.GameEnd104
-open CR CR.Gm CR.GameValid CR.GameValidAll CR.GameResult
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameResult
 
 /-- 104.1: the game has ended (a player won or it is a draw) exactly when `gameOver` holds;
 otherwise the result is `ongoing` -/
 theorem ended_iff (n : Nat) (s : FC) : result n s ≠ .ongoing ↔ gameOver n s = true := by
-  unfold result
-  split
-  · rename_i h; simp only [h, iff_true]; split <;> simp
-  · rename_i h; simp [h]
+  by_cases hd : EffWinLose.globalDraw s.cc.c.ps.s.g
+  · simp [result, gameOver, hd]
+  · simp only [result, hd, Bool.false_eq_true, ite_false]
+    split
+    · rename_i h; simp only [h, iff_true]; split <;> simp
+    · rename_i h; simp [h]
+
+/-- 104.4c: the draw effect ends the game and returns the draw result. -/
+theorem draw_effect_ends_game (n : Nat) (s : FC) :
+    let g := EffWinLose.drawE.run s.cc.c.ps.s.g
+    let drawn := { s with cc := { s.cc with c := setGame g s.cc.c } }
+    gameOver n drawn = true ∧ result n drawn = .draw := by
+  have h := EffWinLose.globalDraw_recorded s.cc.c.ps.s.g
+  change (EffWinLose.globalDraw _ || _) = true ∧
+    (if EffWinLose.globalDraw _ then .draw else _) = Result.draw
+  simp [setGame, h]
 
 /-- 104.1: a won game is not a draw and vice versa (a game ends with exactly one kind of result) -/
 theorem win_not_draw (n : Nat) (s : FC) (w : Nat) (h : result n s = .win w) : result n s ≠ .draw := by

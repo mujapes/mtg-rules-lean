@@ -282,10 +282,11 @@ theorem alt_adj_obj (M : MP) (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) {
 
 /-- THEOREM (800.4: multiplayer games continue after players leave): without teams, while two
 players are still in the game it goes on -/
-theorem goes_on (n : Nat) (s : FC) (hn : s.cc.c.ps.s.g.team = none) (p q : Nat)
+theorem goes_on (n : Nat) (s : FC) (hn : s.cc.c.ps.s.g.team = none)
+    (noneDraw : EffWinLose.globalDraw s.cc.c.ps.s.g = false) (p q : Nat)
     (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) (hpq : p ≠ q) : gameOver n s = false := by
   cases h : gameOver n s
   · rfl
-  · exact absurd (one_winner n s h hn p q hp hq) hpq
+  · exact absurd (one_winner n s h noneDraw hn p q hp hq) hpq
 
 end CR.TeamR105

@@ -53,6 +53,24 @@ def drawTag : Nat := 14
 def isDraw (g : Game) : Bool := !(g.ext drawTag).isEmpty
 def drawE : EffI := .book (fun g => Ext.put g drawTag []) (Ext.put_book drawTag (fun _ => []))
 
+/-- The empty row denotes a draw for the game. Scoped draws record the
+affected seats in a separate row format under the same tag. -/
+def globalDraw (g : Game) : Bool := (g.ext drawTag).contains []
+
+def scopedDrawE (who : Game → List Nat) : EffI :=
+  .book (fun g => Ext.put g drawTag (-1 :: (who g).map (fun (pl : Nat) => (pl : Int))))
+    (Ext.put_book drawTag _)
+
+theorem globalDraw_recorded (g : Game) : globalDraw (drawE.run g) = true := by
+  simp [globalDraw, drawE, EffI.run, Ext.put]
+
+theorem scopedDraw_preserves_global (who : Game → List Nat) (g : Game) :
+    globalDraw ((scopedDrawE who).run g) = globalDraw g := by
+  simp [globalDraw, scopedDrawE, EffI.run, Ext.put]
+
+theorem scopedDraw_pls (who : Game → List Nat) (g : Game) :
+    ((scopedDrawE who).run g).pls = g.pls := rfl
+
 theorem draw_ends (g : Game) : isDraw (drawE.run g) = true := by
   simp [isDraw, drawE, EffI.run, Ext.put]
 theorem draw_pls (g : Game) : (drawE.run g).pls = g.pls := rfl

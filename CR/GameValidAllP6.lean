@@ -1,3 +1,4 @@
+import CR.EffWinLose
 import CR.GameValidStack
 import CR.GameLand
 import CR.DayNightPrev
@@ -344,8 +345,11 @@ def alive (n : Nat) (g : Game) : List Nat := (List.range n).filter (inGame g)
 def teamOver (n : Nat) (g : Game) : Bool :=
   g.team.isSome && (match alive n g with | [] => true | q :: r => r.all (fun p => Gm.teamOf g p == Gm.teamOf g q))
 
-/-- 104.2a: a multiplayer game is over once no more than one player (104.3g/810.8: one team) remains -/
-def gameOver (n : Nat) (s : FC) : Bool := decide (2 ≤ n) && (decide ((alive n s.cc.c.ps.s.g).length ≤ 1) || teamOver n s.cc.c.ps.s.g)
+/-- 104.4c ends the game on a global draw. Otherwise a multiplayer game
+ends when at most one player or one team remains (104.2a, 104.3g). -/
+def gameOver (n : Nat) (s : FC) : Bool :=
+  EffWinLose.globalDraw s.cc.c.ps.s.g ||
+    (decide (2 ≤ n) && (decide ((alive n s.cc.c.ps.s.g).length ≤ 1) || teamOver n s.cc.c.ps.s.g))
 
 /-- 800.4a: the player holding priority or the active player has left the game -/
 def out (s : FC) : Bool := !inGame s.cc.c.ps.s.g s.cc.c.ps.holder || !inGame s.cc.c.ps.s.g s.pos.active
@@ -373,18 +377,20 @@ theorem over_final (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC)
     exact over_final R ctr cpy dest tgt legal X a is s h
 
 /-- 104.2a: in a finished game with a player left, that player is the only one still in it (the winner) -/
-theorem one_winner (n : Nat) (s : FC) (h : gameOver n s = true) (ht : s.cc.c.ps.s.g.team = none) (p q : Nat)
+theorem one_winner (n : Nat) (s : FC) (h : gameOver n s = true) (hd : EffWinLose.globalDraw s.cc.c.ps.s.g = false)
+    (ht : s.cc.c.ps.s.g.team = none) (p q : Nat)
     (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) : p = q := by
-  simp only [gameOver, teamOver, ht, Option.isSome_none, Bool.false_and, Bool.or_false, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp only [gameOver, hd, Bool.false_or, teamOver, ht, Option.isSome_none, Bool.false_and, Bool.or_false, Bool.and_eq_true, decide_eq_true_eq] at h
   match hl : alive n s.cc.c.ps.s.g, hp, hq with
   | [x], hp, hq => simp at hp hq; rw [hp, hq]
   | [], hp, _ => cases hp
   | _ :: _ :: _, _, _ => rw [hl] at h; simp at h
 
 /-- 104.2a/104.3g/810.8a (R104): in a finished game, all players still in it are on one team (the winners) -/
-theorem one_team (n : Nat) (s : FC) (h : gameOver n s = true) (p q : Nat)
+theorem one_team (n : Nat) (s : FC) (h : gameOver n s = true) (hd : EffWinLose.globalDraw s.cc.c.ps.s.g = false)
+    (p q : Nat)
     (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) : Gm.teamOf s.cc.c.ps.s.g p = Gm.teamOf s.cc.c.ps.s.g q := by
-  simp only [gameOver, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+  simp only [gameOver, hd, Bool.false_or, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
   rcases h.2 with h2 | h2
   · match hl : alive n s.cc.c.ps.s.g, hp, hq with
     | [x], hp, hq => simp at hp hq; rw [hp, hq]

@@ -127,21 +127,23 @@ theorem team_over_flag (n : Nat) (s : FC) (T : Nat → Nat) (hn : 2 ≤ n) (ht :
 
 /-- THEOREM (104.2a team clause): while players of two different teams remain, the game goes on -/
 theorem two_teams_go_on (n : Nat) (s : FC) (T : Nat → Nat) (ht : s.cc.c.ps.s.g.team = some T)
-    (p q : Nat) (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) (hd : T p ≠ T q) :
+    (noneDraw : EffWinLose.globalDraw s.cc.c.ps.s.g = false) (p q : Nat) (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) (hd : T p ≠ T q) :
     gameOver n s = false := by
   cases h : gameOver n s
   · rfl
-  · have := one_team n s h p q hp hq; simp [teamOf, ht] at this; exact absurd this hd
+  · have := one_team n s h noneDraw p q hp hq; simp [teamOf, ht] at this; exact absurd this hd
 
 /-- THEOREM (104.2a, 810.8a: the team wins together): when the game is over every player still in it
 is on the same team -/
-theorem winners_one_team (n : Nat) (s : FC) (h : gameOver n s = true) (p q : Nat)
+theorem winners_one_team (n : Nat) (s : FC) (h : gameOver n s = true)
+    (noneDraw : EffWinLose.globalDraw s.cc.c.ps.s.g = false) (p q : Nat)
     (hp : p ∈ alive n s.cc.c.ps.s.g) (hq : q ∈ alive n s.cc.c.ps.s.g) :
-    teamOf s.cc.c.ps.s.g p = teamOf s.cc.c.ps.s.g q := one_team n s h p q hp hq
+    teamOf s.cc.c.ps.s.g p = teamOf s.cc.c.ps.s.g q := one_team n s h noneDraw p q hp hq
 
 /-- no team variant: the old individual stopping rule -/
 theorem gameOver_plain (n : Nat) (s : FC) (h : s.cc.c.ps.s.g.team = none) :
-    gameOver n s = (decide (2 ≤ n) && decide ((alive n s.cc.c.ps.s.g).length ≤ 1)) := by
+    gameOver n s = (EffWinLose.globalDraw s.cc.c.ps.s.g ||
+      (decide (2 ≤ n) && decide ((alive n s.cc.c.ps.s.g).length ≤ 1))) := by
   simp [gameOver, teamOver, h]
 
 

@@ -113,7 +113,7 @@ theorem win_out_stays (M : MP) (n pl q : Nat) (g : Game)
 /-- 801.15: the players for whom the game is a draw: the controller and everyone in its range -/
 def drawWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q == pl || inR M n g pl q
-def drawR (M : MP) (n pl : Nat) : EffI := .seq drawE (.lose (drawWho M n pl))
+def drawR (M : MP) (n pl : Nat) : EffI := .seq (scopedDrawE (drawWho M n pl)) (.lose (drawWho M n pl))
 
 /-- THEOREM (801.15): the controller and every player in its range leave the game (the draw is
 recorded), every player outside it is untouched and keeps playing -/
@@ -122,24 +122,23 @@ theorem drawR_spec (M : MP) (n pl q : Nat) (g : Game) :
     (∀ p, g.pls[q]? = some p → (q = pl ∨ inR M n g pl q = true) →
       ((drawR M n pl).run g).pls[q]? = some { p with lost := true }) ∧
     (q ≠ pl → inR M n g pl q = false → ((drawR M n pl).run g).pls[q]? = g.pls[q]?) := by
-  have hb : (drawE.run g).pls = g.pls := draw_pls g
+  have hb : ((scopedDrawE (drawWho M n pl)).run g).pls = g.pls := scopedDraw_pls _ g
   refine ⟨?_, fun p hp hq => ?_, fun hne hr => ?_⟩
   · simp only [drawR, EffI.run]
-    simp only [isDraw, loseRun, drawE, EffI.run, Ext.put] at *; simp
-  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
-    have hp' : (drawE.run g).pls[q]? = some p := by rw [hb]; exact hp
+    simp only [isDraw, loseRun, scopedDrawE, EffI.run, Ext.put] at *; simp
+  · show (EffI.lose _).run ((scopedDrawE (drawWho M n pl)).run g) |>.pls[q]? = _
+    have hp' : ((scopedDrawE (drawWho M n pl)).run g).pls[q]? = some p := by rw [hb]; exact hp
     apply lose_lost _ _ _ _ _ hp'
     have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
     simp only [drawWho, List.mem_filter, List.mem_range, hb, Bool.or_eq_true, beq_iff_eq]
     exact ⟨hl, hq⟩
-  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+  · show (EffI.lose _).run ((scopedDrawE (drawWho M n pl)).run g) |>.pls[q]? = _
     rw [lose_other, hb]
     simp only [drawWho, List.mem_filter, Bool.or_eq_true, beq_iff_eq, not_and]
     intro _ h; rcases h with h | h
     · exact hne h
-    · rw [show (drawE.run g) = drawE.run g from rfl] at h
-      have : inR M n (drawE.run g) pl q = inR M n g pl q := by
-        have hl : liveP (drawE.run g) = liveP g := by funext k; simp only [liveP, hb]
+    · have : inR M n ((scopedDrawE (drawWho M n pl)).run g) pl q = inR M n g pl q := by
+        have hl : liveP ((scopedDrawE (drawWho M n pl)).run g) = liveP g := by funext k; simp only [liveP, hb]
         simp [inR, ring, hl]
       rw [this, hr] at h; cases h
 
@@ -153,26 +152,26 @@ loop (`inLoop`) and for each player within the range of influence of any of them
 def loopWho (M : MP) (n : Nat) (inLoop : Nat → Bool) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q =>
     inLoop q || (List.range g.pls.length).any fun l => inLoop l && inR M n g l q
-def loopR (M : MP) (n : Nat) (inLoop : Nat → Bool) : EffI := .seq drawE (.lose (loopWho M n inLoop))
+def loopR (M : MP) (n : Nat) (inLoop : Nat → Bool) : EffI := .seq (scopedDrawE (loopWho M n inLoop)) (.lose (loopWho M n inLoop))
 
-theorem drawE_liveP (g : Game) : liveP (drawE.run g) = liveP g := by
-  funext k; simp only [liveP, draw_pls]
+theorem scopedDraw_liveP (who : Game → List Nat) (g : Game) :
+    liveP ((scopedDrawE who).run g) = liveP g := by
+  funext k
+  simp only [liveP, scopedDraw_pls]
 
-/-- THEOREM (801.16/104.4f): every loop controller, and every player in range of one, leaves with a
-draw; a player neither in the loop nor in range of any loop controller is untouched -/
 theorem loopR_spec (M : MP) (n : Nat) (inLoop : Nat → Bool) (q : Nat) (g : Game) :
     isDraw ((loopR M n inLoop).run g) = true ∧
     (∀ p, g.pls[q]? = some p → (inLoop q = true ∨ ∃ l < g.pls.length, inLoop l = true ∧ inR M n g l q = true) →
       ((loopR M n inLoop).run g).pls[q]? = some { p with lost := true }) ∧
     (inLoop q = false → (∀ l, inLoop l = true → inR M n g l q = false) →
       ((loopR M n inLoop).run g).pls[q]? = g.pls[q]?) := by
-  have hb : (drawE.run g).pls = g.pls := draw_pls g
-  have hi : ∀ l, inR M n (drawE.run g) l q = inR M n g l q := fun l => by
-    simp [inR, ring, drawE_liveP]
+  have hb : ((scopedDrawE (loopWho M n inLoop)).run g).pls = g.pls := scopedDraw_pls _ g
+  have hi : ∀ l, inR M n ((scopedDrawE (loopWho M n inLoop)).run g) l q = inR M n g l q := fun l => by
+    simp [inR, ring, scopedDraw_liveP]
   refine ⟨?_, fun p hp hq => ?_, fun h1 h2 => ?_⟩
-  · simp only [loopR, EffI.run]; simp only [isDraw, loseRun, drawE, EffI.run, Ext.put] at *; simp
-  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
-    have hp' : (drawE.run g).pls[q]? = some p := by rw [hb]; exact hp
+  · simp only [loopR, EffI.run]; simp only [isDraw, loseRun, scopedDrawE, EffI.run, Ext.put] at *; simp
+  · show (EffI.lose _).run ((scopedDrawE (loopWho M n inLoop)).run g) |>.pls[q]? = _
+    have hp' : ((scopedDrawE (loopWho M n inLoop)).run g).pls[q]? = some p := by rw [hb]; exact hp
     apply lose_lost _ _ _ _ _ hp'
     have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
     simp only [loopWho, List.mem_filter, List.mem_range, hb, Bool.or_eq_true, List.any_eq_true,
@@ -181,7 +180,7 @@ theorem loopR_spec (M : MP) (n : Nat) (inLoop : Nat → Bool) (q : Nat) (g : Gam
     rcases hq with h | ⟨l, hl', h1, h2⟩
     · exact .inl h
     · exact .inr ⟨l, hl', h1, h2⟩
-  · show (EffI.lose _).run (drawE.run g) |>.pls[q]? = _
+  · show (EffI.lose _).run ((scopedDrawE (loopWho M n inLoop)).run g) |>.pls[q]? = _
     rw [lose_other, hb]
     simp only [loopWho, List.mem_filter, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, hi, not_and]
     intro _ h; rcases h with h | ⟨l, _, h3, h4⟩
