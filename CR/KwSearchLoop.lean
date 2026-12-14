@@ -31,6 +31,45 @@ open CR CR.Gm CR.GameValid
 /-- 701.24 on the loop: all of pl's library cards to the bottom in the game's random order -/
 def shuffleE (pl : Nat) : EffI := .seq (.bottom pl (fun _ => true)) (ActEv.actEv 13 pl 1)   -- W3 (701.24e): then the shuffle event, whatever the library size
 
+/-- The set being moved can be empty, stale, or prevented by replacement.
+Once those moves finish, the specified library is still shuffled. -/
+def shuffleInto (player : Nat) (expected : Zone) (cards : List Nat) : EffI :=
+  let moves := cards.eraseDups.foldr (fun id next =>
+    .seq (.look (fun g => if (objById g id).any (fun o =>
+      o.owner == player && o.zone == expected && o.zone != .library) then 1 else 0)
+      (fun present => if present = 1 then .move id .library else .prims 0 [])) next) (.prims 0 [])
+  .seq moves (shuffleE player)
+
+/-- The result randomizes each affected library. Multiplicity matters to
+triggers even if the same library was shuffled repeatedly in the batch. -/
+def shuffleTogetherCore (players : List Nat) : EffI :=
+  players.eraseDups.foldr (fun player next => .seq (.bottom player (fun _ => true)) next) (.prims 0 [])
+
+private def shuffleCompletions (players : List Nat) : EffI :=
+  players.foldr (fun player next => .seq (ActEv.actEv 13 player 1) next) (.prims 0 [])
+
+def shuffleTogether (players : List Nat) : EffI :=
+  .seq (shuffleTogetherCore players) (shuffleCompletions players)
+
+theorem shuffleCompletions_events (players : List Nat) (g : Game) :
+    ((shuffleCompletions players).run g).evs =
+      g.evs ++ players.map (fun player : Nat => Event.ext ActEv.evTag [13, Int.ofNat player, 1]) := by
+  induction players generalizing g with
+  | nil => simp [shuffleCompletions, EffI.run, runPrims]
+  | cons player rest ih =>
+    change ((shuffleCompletions rest).run ((ActEv.actEv 13 player 1).run g)).evs = _
+    rw [ih, ActEv.actEv_last _ _ _ _ (by decide)]
+    simp [List.append_assoc]
+
+theorem shuffleTogether_events (players : List Nat) (g : Game) :
+    ((shuffleTogether players).run g).evs =
+      ((shuffleTogetherCore players).run g).evs ++
+        players.map (fun player : Nat => Event.ext ActEv.evTag [13, Int.ofNat player, 1]) :=
+  shuffleCompletions_events players _
+
+theorem shuffleInto_empty (player : Nat) (expected : Zone) (g : Game) :
+    (shuffleInto player expected []).run g = (shuffleE player).run g := rfl
+
 /-- 701.23a/b: pl searches the library for a card with q and puts it into z, or fails to find -/
 def searchE (pl k : Nat) (q : GO → Bool) (z : Zone) : EffI :=
   .choose pl k true 1 2 (fun _ _ => true) (fun i => if i == 0 then .first (fun o => isZ .library pl o && q o) z else .prims 0 [])
