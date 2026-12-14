@@ -403,7 +403,21 @@ theorem archenemy_team_setup (c : Cfg) (g : Game) (a : Nat) (h : c.v = .archenem
 private def pregameSeatOrder (c : Cfg) (n : Nat) (g : Game) (withinTeam : Nat → Nat) : List Nat :=
   let key := triggerOrderKey g n (startOf c % n)
   (List.range n).mergeSort fun a b =>
-    if key a = key b then decide (withinTeam a ≤ withinTeam b) else decide (key a < key b)
+    decide (key a < key b ∨ key a = key b ∧ withinTeam a ≤ withinTeam b)
+
+private theorem pregameSeatOrder_sorted (c : Cfg) (n : Nat) (g : Game) (withinTeam : Nat → Nat) :
+    let key := triggerOrderKey g n (startOf c % n)
+    (pregameSeatOrder c n g withinTeam).Pairwise (fun a b =>
+      key a < key b ∨ key a = key b ∧ withinTeam a ≤ withinTeam b) := by
+  let key := triggerOrderKey g n (startOf c % n)
+  apply List.Pairwise.imp (fun h => of_decide_eq_true h)
+  apply List.pairwise_mergeSort
+  · intro a b d hab hbd
+    simp only [decide_eq_true_eq] at *
+    omega
+  · intro a b
+    simp only [Bool.or_eq_true, decide_eq_true_eq]
+    omega
 
 /-- 103.6 / 805.3b: the starting side acts first, then the other sides in
 turn order. Within one team the supplied seat order breaks ties. -/
@@ -412,6 +426,25 @@ def openingSeatOrder (c : Cfg) (n : Nat) (g : Game) : List Nat :=
 
 theorem openingSeatOrder_perm (c : Cfg) (n : Nat) (g : Game) :
     (openingSeatOrder c n g).Perm (List.range n) := List.mergeSort_perm _ _
+
+theorem openingSeatOrder_sorted (c : Cfg) (n : Nat) (g : Game) :
+    let key := triggerOrderKey g n (startOf c % n)
+    (openingSeatOrder c n g).Pairwise (fun a b =>
+      key a < key b ∨ key a = key b ∧ c.openingRank a ≤ c.openingRank b) :=
+  pregameSeatOrder_sorted c n g c.openingRank
+
+def mulliganSeatOrder (c : Cfg) (n : Nat) (g : Game) (round : Nat) : List Nat :=
+  pregameSeatOrder c n g (fun pl => (c.mulliganRank round pl).getD (c.openingRank pl))
+
+/-- Every seat has one declaration position per shared-team round, ordered
+by team first and each team's chosen order second. -/
+theorem mulliganSeatOrder_sorted (c : Cfg) (n : Nat) (g : Game) (round : Nat) :
+    let key := triggerOrderKey g n (startOf c % n)
+    let rank := fun pl => (c.mulliganRank round pl).getD (c.openingRank pl)
+    (mulliganSeatOrder c n g round).Perm (List.range n) ∧
+      (mulliganSeatOrder c n g round).Pairwise (fun a b =>
+        key a < key b ∨ key a = key b ∧ rank a ≤ rank b) :=
+  ⟨List.mergeSort_perm _ _, pregameSeatOrder_sorted c n g _⟩
 
 /-- 805.3a: decisions for a round are supplied for all seats. Players who
 keep their hands bottom the required cards, then each mulligan in this round
@@ -435,7 +468,7 @@ def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g
   let limited := fun pl => ((ml pl).1.take (mullLimit c pl), (ml pl).2)
   let rounds := (List.range n).foldl (fun count pl => max count (limited pl).1.length) 0
   (List.range (rounds + 1)).foldl (fun state round =>
-    let seats := pregameSeatOrder c n state (fun pl => (c.mulliganRank round pl).getD (c.openingRank pl))
+    let seats := mulliganSeatOrder c n state round
     mullRoundV c limited seats round state) g
 
 /-- Place variant cards, draw opening hands and run the supplied mulligan decisions. -/

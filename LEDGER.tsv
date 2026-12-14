@@ -54,11 +54,11 @@ rule	class	status	theorem	needs	note
 103.5a	behaviour	proved	CovW4_K36.vanguard_opening_draw	B7	The opening draw adds seven plus the supplied hand modifier when the library contains enough cards.
 103.5b	behaviour	partial	PregameV.runMulliganActions	B7	Card-data actions can run before a player declares a mulligan or keep. Each action checks legality on the current state and does not consume a mulligan.
 103.5c	behaviour	proved	CovW4_K36.first_team_mull_free	B7	Configured multiplayer variants and Brawl apply the first free mulligan to each player.
-103.5d	behaviour	open		B7	
-103.6	behaviour	open		B7	cited only in module header Pregame
+103.5d	behaviour	partial	PregameV.mulliganSeatOrder_sorted	B7	The round schedules each seat once by team order and chosen within-team order. Supplied declarations are processed before that round’s redraws.
+103.6	behaviour	proved	PregameV.openingSeatOrder_sorted	B7	After mulligans, setup runs each seat’s chosen sequence of opening actions in turn order.
 103.6a	behaviour	proved	PregameV.opening_place_enters	B7	The chosen eligible card enters the battlefield as a fresh object through normal entry processing.
 103.6b	behaviour	partial	PregameV.opening_reveal_once	B7	An eligible opening-hand card is revealed at most once, stays in hand, and remains public in the pregame state until the first turn begins. Card data supplies reveal permissions.
-103.6c	behaviour	partial	PregameV.openingSeatOrder_perm	B7	Opening actions follow team order and each team’s chosen seat order.
+103.6c	behaviour	proved	PregameV.openingSeatOrder_sorted	B7	Opening actions follow team order and each team’s chosen seat order.
 103.7	behaviour	proved	PregameV.initialPlane_turns_up	B7	Pregame turns up the first plane and puts preceding phenomena on the bottom in order. Card types come from the game objects.
 103.8	behaviour	proved	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start
 103.8a	behaviour	proved	FirstTurnDraw.two_player_opening_pnext		The normal two-player opening turn advances from upkeep to the first main phase.
