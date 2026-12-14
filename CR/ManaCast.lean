@@ -131,10 +131,44 @@ def manaDrainEvent (source destination : Nat) : Event :=
 def manaDrainE (source destination : Nat) : EffI :=
   .book (fun g => { g with evs := g.evs ++ [manaDrainEvent source destination] }) (by intro g; simp)
 
+/-! ## 701.10f: double one type in a player's pool -/
+
+def manaDoubleTag : Nat := 120
+
+private def manaTypeCode : ManaAdd.MT → Nat
+  | .W => 0 | .U => 1 | .B => 2 | .R => 3 | .G => 4 | .C => 5
+
+private def manaTypeAt (code : Int) : Option ManaAdd.MT :=
+  if code < 0 then none else [ManaAdd.MT.W, .U, .B, .R, .G, .C][code.toNat]?
+
+def manaDoubleEvent (player : Nat) (kind : ManaAdd.MT) : Event :=
+  .ext manaDoubleTag [(player : Int), Int.ofNat (manaTypeCode kind)]
+
+def manaDoubleE (player : Nat) (kind : ManaAdd.MT) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [manaDoubleEvent player kind] }) (by intro g; simp)
+
+/-- Add the current amount of the specified type. The new mana comes from
+this effect, so it does not copy how the original mana was produced. -/
+def doubleMana (c : CS) (player : Nat) (kind : ManaAdd.MT) : CS :=
+  let p := ofMana (c.pools.getD player {})
+  { c with pools := c.pools.set player (toMana (addT p kind (p kind))) }
+
+theorem doubleMana_pool (c : CS) (player : Nat) (kind test : ManaAdd.MT)
+    (valid : player < c.pools.length) :
+    ofMana ((doubleMana c player kind).pools.getD player {}) test =
+      if test = kind then 2 * ofMana (c.pools.getD player {}) test
+      else ofMana (c.pools.getD player {}) test := by
+  simp only [doubleMana, List.getD_eq_getElem?_getD, List.getElem?_set_self valid,
+    Option.getD_some, of_to, addT]
+  by_cases equal : test = kind <;> simp [equal] <;> omega
+
 def applyManaEvent (c : CS) : Event → CS
   | .ext tag [source, destination] =>
     if tag = manaDrainTag && 0 ≤ source && 0 ≤ destination then
-      drainTo c source.toNat destination.toNat else c
+      drainTo c source.toNat destination.toNat
+    else if tag = manaDoubleTag && 0 ≤ source then
+      ((manaTypeAt destination).map (doubleMana c source.toNat)).getD c
+    else c
   | event => { c with pools := applyManaGain c.pools event }
 
 def syncManaEffects (before : CS) (after : PS) : CS :=
@@ -161,5 +195,11 @@ theorem syncManaEffects_drain (before : CS) (after : PS) (source destination : N
     (syncManaEffects before after).pools = (drainTo before source destination).pools ∧
       (syncManaEffects before after).snow = (drainTo before source destination).snow := by
   simp [syncManaEffects, h, applyManaEvent, manaDrainEvent]
+
+theorem syncManaEffects_double (before : CS) (after : PS) (player : Nat) (kind : ManaAdd.MT)
+    (h : after.s.g.evs = before.ps.s.g.evs ++ [manaDoubleEvent player kind]) :
+    (syncManaEffects before after).pools = (doubleMana before player kind).pools := by
+  cases kind <;> simp [syncManaEffects, h, applyManaEvent, manaDoubleEvent, manaDrainTag,
+    manaDoubleTag, manaTypeCode, manaTypeAt]
 
 end CR.ManaCast
