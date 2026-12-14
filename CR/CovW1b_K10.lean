@@ -35,7 +35,7 @@ theorem search_no_reveal (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first 
 becomes a new object in the zone, owned by pl, and is no longer outside the game (it stays in the game) -/
 theorem from_outside (pl : Nat) (q : GO → Bool) (z : Zone) (g : Game) (hz : ¬ (z = .stack ∨ z = .outside))
     (r : GO × List GO) (hr : pickOut pl (fun c => nbf z c && q c) g.outside = some r) :
-    (EffI.fromOut pl q z).run g = { g with outside := r.2, objs := g.objs ++ [newOut r.1 pl z g.fresh], fresh := g.fresh + 1, evs := g.evs ++ [.zone r.1.p.id g.fresh .outside z] } ∧
+    (EffI.fromOut pl q z).run g = finishOutsideEntry g pl z r.1 r.2 ∧
       r.1.owner = pl ∧ (newOut r.1 pl z g.fresh).owner = pl ∧ (newOut r.1 pl z g.fresh).zone = z ∧
       r.2.Sublist g.outside ∧ r.1 ∈ g.outside := by
   have hsub := pickOut_sub pl _ g.outside r hr

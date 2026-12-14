@@ -32,7 +32,7 @@ theorem putOnto_ctl (g : Game) (t h : Nat) : (putOnto g t h).ctleffs = g.ctleffs
   (Lib.putOnto_gkeeps g t h).ctleffs
 
 theorem bringOut_ctl (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bringOut g pl q z).ctleffs = g.ctleffs := by
-  rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+  rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e] <;> rfl
 
 /-- 613.1b: an effect never removes a control record; only EffI.control adds one -/
 theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.run g).ctleffs

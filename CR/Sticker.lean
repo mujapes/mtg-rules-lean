@@ -363,7 +363,9 @@ theorem onObj_after_move (g : Game) (pl s : Nat) (r : List Int) (o : GO) (z : Zo
     (placed : placement g pl s = some r) (wasOn : holder g r = (o.p.id : Int))
     (cursor : (r.getD 7 0).toNat ≤ g.evs.length) :
     onObj (moveTo g o z) pl s = some (if keepsStickers z then (g.fresh : Int) else -1) := by
-  have same : placement (moveTo g o z) pl s = some r := placed
+  have same : placement (moveTo g o z) pl s = some r := by
+    by_cases graveyard : z = .graveyard <;>
+      simpa [placement, moveTo, graveyard, descentExt, descentTag, sTag, StickerTrace.tag] using placed
   simp only [onObj, same, Option.map_some, holder_moveTo g r o z cursor, StickerTrace.followMove, wasOn,
     beq_self_eq_true, ite_true]
 

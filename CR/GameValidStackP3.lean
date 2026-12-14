@@ -253,14 +253,17 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   | some o =>
     let entering := entCopyZ g o z (entS g o z (entO g o z
       ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn))
+    let card := { o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }
+    let event := Event.zone t g.fresh .stack z
     let moved : Game := { g with
-      objs := g.objs.filter (fun x => x.p.id != t) ++
-        [{ o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }]
+      objs := g.objs.filter (fun x => x.p.id != t) ++ [card]
       fresh := g.fresh + 1
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
-      evs := g.evs ++ [.zone t g.fresh .stack z]
-      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (rkX t g.fresh g.ext) else g.ext
+      evs := g.evs ++ [event]
+      ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (rkX t g.fresh g.ext)
+        else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
+        else g.ext
       ctleffs := if z = .battlefield then
         g.ctleffs ++ rekey t g.fresh (g.ctleffs.filter (·.1 == t)) else g.ctleffs
       teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
@@ -425,7 +428,7 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
   · rfl
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    split <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag]
+    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)

@@ -3353,12 +3353,55 @@ def sbaRegenerated (g : Game) : List (List Int) :=
       some [(o.p.id : Int)]
     else none
 
-def sbaExt (g : Game) (moves : List Event) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
+def descentTag : Nat := 129
+
+/-- Use the physical card's graveyard characteristics. Copy effects on
+a permanent and the alternate face of a resolving spell no longer apply. -/
+def descentCard (base : Nat → TyV) (o : GO) : Bool :=
+  let printed := leaveP o o.p
+  let permanentTypes := [CT.artifact, CT.battle, CT.creature, CT.enchantment, CT.land, CT.planeswalker]
+  !o.token && !o.copy && !o.emblem &&
+    (match printed.tyP with
+     | some (types, creature, _) => creature || permanentTypes.any types.testBit
+     | none =>
+       let types := base printed.name
+       if types.ctype = 0 && !types.cre then permanentTypes.any printed.hasType
+       else types.cre || permanentTypes.any types.ctype.testBit)
+
+def descentRows (base : Nat → TyV) (turn : Nat) (objects : List GO) (moves : List Event) : List (List Int) :=
+  moves.filterMap fun
+    | .zone _ new origin .graveyard =>
+      if origin = .graveyard then none else do
+        let card ← objects.find? (fun o => o.p.id == new && o.zone == .graveyard && descentCard base o)
+        some [(card.owner : Int), (turn : Int), (new : Int)]
+    | _ => none
+
+/-- Store receipts at the move, before the graveyard identity can leave.
+A later turn purges old receipts the next time a new one is recorded. -/
+def descentExt (base : Nat → TyV) (turn : Nat) (ext : Nat → List (List Int)) (objects : List GO)
+    (moves : List Event) (tag : Nat) : List (List Int) :=
+  if tag = descentTag then
+    match descentRows base turn objects moves with
+    | [] => ext tag
+    | receipts => ((ext tag).filter (fun row => row[1]? == some (turn : Int))) ++ receipts
+  else ext tag
+
+@[simp] theorem descentExt_other (base : Nat → TyV) (turn : Nat) (ext : Nat → List (List Int)) (objects : List GO)
+    (moves : List Event) (tag : Nat) (different : tag ≠ descentTag) :
+    descentExt base turn ext objects moves tag = ext tag := by simp [descentExt, different]
+
+def descentCount (ext : Nat → List (List Int)) (turn player : Nat) : Nat :=
+  (ext descentTag).countP (fun row => row.take 2 == [(player : Int), (turn : Int)])
+
+def descendedThisTurn (g : Game) (player : Nat) : Bool :=
+  descentCount g.ext g.cleanups player > 0
+
+def sbaExt (g : Game) (moves : List Event) (objects : List GO) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
   fun tag =>
     if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order)
     else if tag = regeneratedTag then ext tag ++ sbaRegenerated g
-    else ext tag
+    else descentExt g.tbase g.cleanups ext objects moves tag
 
 /-- The resolver records the order chosen by a player using the arriving object's old ID. -/
 def sbaTimestampKey (old : Nat) : Nat := 2 ^ 50 + old
@@ -3409,7 +3452,7 @@ def step (g : Game) : Game :=
     let order := sbaStickerOrder g r.2.1 ((ReplGame.wbG (sbaTr g) g).ext StickerTrace.tag)
     let timestamps := sbaTimestampPlan g r.2.1 r.1
     { g with pls := markPls g, objs := r.1.map (sbaTimestampObject timestamps), fresh := r.2.2 + order.length, sevs := g.sevs ++ r.2.1 ++ lostEvs g ++ unattEvs g,
-             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.2.2 order,
+             lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.1 r.2.2 order,
              atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }
   else g
 

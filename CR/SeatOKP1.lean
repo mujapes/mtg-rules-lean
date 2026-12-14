@@ -396,7 +396,7 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
       · exact h
       · intro x hx
-        simp only [List.mem_append, List.mem_singleton] at hx
+        simp only [finishOutsideEntry, List.mem_append, List.mem_singleton] at hx
         rcases hx with hx | rfl
         · exact h x hx
         · exact ⟨he, he⟩

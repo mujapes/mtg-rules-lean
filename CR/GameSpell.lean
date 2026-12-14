@@ -15,10 +15,11 @@ def findStack (g : Game) (i : Nat) : Option GO :=
 
 /-- move object `o` to zone `z` as a new object (400.7) with an event. -/
 def moveTo (g : Game) (o : GO) (z : Zone) : Game :=
-  { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++
-                   [{ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn }],
-           fresh := g.fresh + 1,
-           evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] }
+  let card := { o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn }
+  let event := Event.zone o.p.id g.fresh o.zone z
+  { g with objs := g.objs.filter (fun x => x.p.id != o.p.id) ++ [card],
+           fresh := g.fresh + 1, evs := g.evs ++ [event],
+           ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event] else g.ext }
 
 /-- 608.3f (R26, GAPS 321): a resolving copy of a permanent spell becomes a token on the battlefield -/
 def outGO (o : GO) (z : Zone) : GO := { o with token := o.token || (o.copy && z == .battlefield) }

@@ -104,7 +104,7 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       rcases bringOut_cases g pl q z with e | ⟨c, rest, hz, hzo, _, _, e⟩ <;> rw [e]
       · exact h
       · intro o ho
-        simp only [List.mem_append, List.mem_singleton] at ho
+        simp only [finishOutsideEntry, List.mem_append, List.mem_singleton] at ho
         rcases ho with ho | rfl
         · exact h o ho
         · exact ⟨fun e => absurd e hz, hzo⟩

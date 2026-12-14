@@ -332,6 +332,13 @@ theorem newOut_card_data (c : GO) (pl : Nat) (z : Zone) (n : Nat) :
     moved.nrm = c.nrm ∧ moved.alt = c.alt ∧ moved.lay = c.lay ∧ moved.cmdr = c.cmdr :=
   ⟨rfl, rfl, rfl, rfl⟩
 
+def finishOutsideEntry (g : Game) (pl : Nat) (z : Zone) (source : GO) (rest : List GO) : Game :=
+  let card := newOut source pl z g.fresh
+  let event := Event.zone source.p.id g.fresh .outside z
+  { g with outside := rest, objs := g.objs ++ [card], fresh := g.fresh + 1,
+           evs := g.evs ++ [event],
+           ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event] else g.ext }
+
 /-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
 into zone z (any zone but the stack and outside itself; onto the battlefield as a new permanent,
 summoning sick like every entering permanent (reborn), never an instant/sorcery, 400.4a). The
@@ -340,8 +347,7 @@ def bringOut (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : Game :=
   if z = .stack ∨ z = .outside then g else
   match pickOut pl (fun c => nbf z c && q c) g.outside with
   | none => g
-  | some r => { g with outside := r.2, objs := g.objs ++ [newOut r.1 pl z g.fresh], fresh := g.fresh + 1,
-                       evs := g.evs ++ [.zone r.1.p.id g.fresh .outside z] }
+  | some r => finishOutsideEntry g pl z r.1 r.2
 
 theorem pickOut_sub (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.1 ∈ l ∧ r.2.Sublist l
   | [], r, h => by simp [pickOut] at h
@@ -357,7 +363,7 @@ theorem pickOut_sub (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × 
 
 theorem bringOut_cases (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) :
     bringOut g pl q z = g ∨ ∃ c rest, z ≠ .stack ∧ z ≠ .outside ∧ c ∈ g.outside ∧ rest.Sublist g.outside ∧
-      bringOut g pl q z = { g with outside := rest, objs := g.objs ++ [newOut c pl z g.fresh], fresh := g.fresh + 1, evs := g.evs ++ [.zone c.p.id g.fresh .outside z] } := by
+      bringOut g pl q z = finishOutsideEntry g pl z c rest := by
   unfold bringOut; split
   · exact .inl rfl
   · rename_i hz

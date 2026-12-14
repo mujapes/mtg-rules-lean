@@ -253,7 +253,7 @@ theorem fromOut_new (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) (h : Vali
       simp only [hz, if_false, hr]
       have hm := (pickOut_sub pl _ _ r hr).1
       have hq := pickOut_q pl _ g.outside r hr
-      exact ⟨r.1, hm, hq.2, hq.1, by simp, rfl, rfl, rfl, fun e => hz (.inl e), fun e => hz (.inr e), rfl⟩
+      exact ⟨r.1, hm, hq.2, hq.1, by simp [finishOutsideEntry], rfl, rfl, rfl, fun e => hz (.inl e), fun e => hz (.inr e), rfl⟩
 where
   pickOut_q (pl : Nat) (q : GO → Bool) : ∀ (l : List GO) (r : GO × List GO), pickOut pl q l = some r → r.1.owner = pl ∧ q r.1 = true
     | [], r, h => by simp [pickOut] at h
@@ -293,7 +293,7 @@ theorem fromOut_owner (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) :
   intro o ho
   rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e] at ho
   · exact .inl ho
-  · simp only [List.mem_append, List.mem_singleton] at ho
+  · simp only [finishOutsideEntry, List.mem_append, List.mem_singleton] at ho
     rcases ho with ho | rfl
     · exact .inl ho
     · exact .inr ⟨rfl, rfl⟩

@@ -22,10 +22,23 @@ def firstTo (q : GO → Bool) (z : Zone) (f : Nat) : List GO → Option (List GO
     if q o then some ({ o with zone := z, p := ({ o.p with id := f, ctrl := zctl o z, ts := f }).reborn } :: os, .zone o.p.id f o.zone z)   -- W1: 613.7d timestamp on entering z
     else (firstTo q z f os).map fun r => (o :: r.1, r.2)
 
+def finishFirstMove (g : Game) (z : Zone) (result : List GO × Event) : Game :=
+  { g with objs := result.1, fresh := g.fresh + 1, evs := g.evs ++ [result.2],
+           ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext result.1 [result.2] else g.ext }
+
+@[simp] theorem finishFirstMove_objs (g : Game) (z : Zone) (result : List GO × Event) :
+    (finishFirstMove g z result).objs = result.1 := rfl
+
+@[simp] theorem finishFirstMove_fresh (g : Game) (z : Zone) (result : List GO × Event) :
+    (finishFirstMove g z result).fresh = g.fresh + 1 := rfl
+
+@[simp] theorem finishFirstMove_evs (g : Game) (z : Zone) (result : List GO × Event) :
+    (finishFirstMove g z result).evs = g.evs ++ [result.2] := rfl
+
 def moveFirst (q : GO → Bool) (z : Zone) (g : Game) : Game :=
   match firstTo q z g.fresh g.objs with
   | none => g
-  | some r => { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] }
+  | some result => finishFirstMove g z result
 
 def mill (pl : Nat) : Nat → Game → Game
   | 0, g => g

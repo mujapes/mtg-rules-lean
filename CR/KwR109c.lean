@@ -27,15 +27,16 @@ theorem firstTo_split (q : GO → Bool) (z : Zone) (f : Nat) (o : GO) (post : Li
 
 theorem moveFirst_split (q : GO → Bool) (z : Zone) (g : Game) (o : GO) (pre post : List GO)
     (hs : g.objs = pre ++ o :: post) (hpre : ∀ x ∈ pre, q x = false) (ho : q o = true) :
-    moveFirst q z g = { g with objs := pre ++ ({ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh o.zone z] } := by
+    moveFirst q z g = finishFirstMove g z (pre ++ ({ o with zone := z, p := ({ o.p with id := g.fresh, ctrl := zctl o z, ts := g.fresh }).reborn } :: post), .zone o.p.id g.fresh o.zone z) := by
   unfold moveFirst; rw [hs, firstTo_split q z g.fresh o post pre hpre ho]
 
 /-- THEOREM (701.17a, one card): milling moves pl's top library card (the first library object of
 pl) into the graveyard as a new object, the rest of the game's objects in place, with its zone event -/
 theorem mill_top (g : Game) (pl : Nat) (o : GO) (pre post : List GO) (hs : g.objs = pre ++ o :: post)
     (hpre : ∀ x ∈ pre, isZ .library pl x = false) (ho : isZ .library pl o = true) :
-    (EffI.first (isZ .library pl) .graveyard).run g = { g with
-      objs := pre ++ ({ o with zone := .graveyard, p := ({ o.p with id := g.fresh, ctrl := zctl o .graveyard, ts := g.fresh }).reborn } :: post), fresh := g.fresh + 1, evs := g.evs ++ [.zone o.p.id g.fresh .library .graveyard] } := by
+    (EffI.first (isZ .library pl) .graveyard).run g = finishFirstMove g .graveyard
+      (pre ++ ({ o with zone := .graveyard, p := ({ o.p with id := g.fresh, ctrl := zctl o .graveyard, ts := g.fresh }).reborn } :: post),
+        .zone o.p.id g.fresh .library .graveyard) := by
   have hz : o.zone = .library := by simp [isZ] at ho; exact ho.1
   simp only [EffI.run]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs (fun x hx => by simp [hpre x hx]) (by simp [ho, hz, nbfx, fixd, nbf])]
@@ -100,7 +101,7 @@ theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (
       by_cases h : x.p.id = t
       · simp [hpre x hx h]
       · simp [h]) (by simp [ho, hz, nbfx, hf, nbf])]
-  simp [entZ, ho]
+  simp [entZ, ho, finishFirstMove]
 
 /-- THEOREM (701.17c, 610.3): an instruction referring to the milled card ("bind": the rest k gets the
 new object's id) finds it: k runs with the id of the milled card, which is in the graveyard -/

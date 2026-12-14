@@ -48,7 +48,7 @@ theorem putOnto_fc (g : Game) (t h : Nat) : (putOnto g t h).fcast = g.fcast :=
   (Lib.putOnto_gkeeps g t h).fcast
 
 theorem bringOut_fc (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : (bringOut g pl q z).fcast = g.fcast := by
-  rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
+  rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e] <;> rfl
 
 /-- THEOREM (608.2g): an effect only adds permissions its bookkeeping parts add -/
 theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x ∈ (e.run g).fcast, x ∈ g.fcast ∨ P x

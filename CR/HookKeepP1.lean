@@ -37,10 +37,17 @@ theorem runPrims_xe (src : Nat) (ps : List Prim) (g : Game) : XE g (runPrims src
   foldl_xe _ (prim_xe src) ps g
 
 theorem moveBf_xe (g : Game) (t : Nat) (z : Zone) : XE g (moveBf g t z) := by
-  unfold moveBf; split <;> exact ⟨rfl, rfl, rfl⟩
+  unfold moveBf; split
+  · exact XE.refl _
+  · refine ⟨rfl, rfl, ?_⟩
+    split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem moveFirst_xe (q : GO → Bool) (z : Zone) (g : Game) : XE g (moveFirst q z g) := by
-  unfold moveFirst; split <;> exact ⟨rfl, rfl, rfl⟩
+  unfold moveFirst; split
+  · exact XE.refl _
+  · refine ⟨rfl, rfl, ?_⟩
+    unfold finishFirstMove
+    split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem entZ_xe (z : Zone) (g0 g : Game) : XE g (entZ z g0 g) := by
   rcases entZ_cases z g0 g with e | e <;> rw [e] <;> exact ⟨rfl, rfl, rfl⟩
@@ -84,7 +91,9 @@ theorem putOnto_hk (g : Game) (t h : Nat) : HK g (putOnto g t h) := by
 theorem bringOut_xe (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : XE g (bringOut g pl q z) := by
   rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, _, e⟩ <;> rw [e]
   · exact XE.refl _
-  · exact ⟨rfl, rfl, rfl⟩
+  · refine ⟨rfl, rfl, ?_⟩
+    unfold finishOutsideEntry
+    split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 /-- card data condition: the bookkeeping parts of an effect keep HK -/
 def HKD : EffI → Prop

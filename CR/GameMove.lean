@@ -22,11 +22,12 @@ def moveBf (g : Game) (t : Nat) (z : Zone) : Game :=
   match findBf g t with
   | none => g
   | some o =>
-    { g with objs := g.objs.filter (fun x => x.p.id != t) ++
-               [{ o with zone := z, cvo := none, rgn := [], p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn }],
-             fresh := g.fresh + 1,
-             evs := g.evs ++ [.zone t g.fresh .battlefield z],
-             lki := g.lki ++ [o.p] }
+    let p := (leaveP o { o.p with id := g.fresh, attached := none, ctrl := zctl o z, ts := g.fresh }).reborn
+    let card := { o with zone := z, cvo := none, rgn := [], p }
+    let event := Event.zone t g.fresh .battlefield z
+    { g with objs := g.objs.filter (fun x => x.p.id != t) ++ [card],
+             fresh := g.fresh + 1, evs := g.evs ++ [event], lki := g.lki ++ [o.p],
+             ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event] else g.ext }
 
 /-- 122.1h: where a permanent goes when it would be put into a graveyard from the battlefield:
 exile if it has a finality counter -/

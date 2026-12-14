@@ -32,11 +32,11 @@ theorem search_finds (pl : Nat) (z : Zone) (g : Game) (hz : ¬ (z = .stack ∨ z
   obtain ⟨r, hr⟩ := firstTo_some _ z g.fresh g.objs h
   obtain ⟨y, hy, h1, h2, -⟩ := CR.CovW1_K07.firstTo_stamp _ z g.fresh g.objs r hr
   have hm : moveFirst (fun o => o.zone != .stack && (nbfx z o && isZ .library pl o)) z g =
-      { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] } := by
+      (finishFirstMove g z r) := by
     unfold moveFirst; rw [hr]
   simp only [EffI.run, if_neg hz]
   rw [hm]
-  rcases entZ_cases z g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] } with e | e <;> rw [e]
+  rcases entZ_cases z g (finishFirstMove g z r) with e | e <;> rw [e]
   · exact ⟨y, hy, h1, h2⟩
   · exact ⟨entFix _ y, List.mem_map_of_mem hy, by simp [h1], by simp [h2]⟩
 

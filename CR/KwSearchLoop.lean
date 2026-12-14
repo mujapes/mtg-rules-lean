@@ -128,7 +128,7 @@ theorem search_found (pl k : Nat) (q : GO → Bool) (z : Zone) (g : Game) (hp : 
   · rename_i r hr
     obtain ⟨o, ho, hq, x, hx, h1⟩ := firstTo_pick _ z g.fresh g.objs r hr
     simp only [Bool.and_eq_true] at hq
-    obtain ⟨x', hx', e1, e2, e3⟩ := entZ_keep_x z g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] } x hx
+    obtain ⟨x', hx', e1, e2, e3⟩ := entZ_keep_x z g (finishFirstMove g z r) x hx
     exact ⟨o, ho, hq.2.2.1, hq.2.2.2, x', hx', e1.trans h1.1, e2.trans h1.2.1, e3.trans h1.2.2⟩
 
 /-- 701.23b: failing to find changes nothing -/

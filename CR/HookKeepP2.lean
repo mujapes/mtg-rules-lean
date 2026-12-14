@@ -24,7 +24,7 @@ theorem moveStackObj_hk (g : Game) (t : Nat) (z : Zone) : HK g (moveStackObj g t
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
     split
     · simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, counterStampTag, rkX, KwSneak.sneakTgtTag]
-    · exact List.prefix_refl _
+    · split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem outG_ext23 (g : Game) (t : Nat) (z : Zone) : (ReplStack.outG g t z).ext 23 = g.ext 23 := by
   unfold ReplStack.outG; split
@@ -55,7 +55,7 @@ theorem step_hk (g : Game) : HK g (Gm.step g) := by
   unfold Gm.step; split
   · refine ⟨rfl, rfl, ?_⟩
     simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, regeneratedTag, show (23 : Nat) ≠ 80 by decide,
-      show (23 : Nat) ≠ 124 by decide, if_false]
+      show (23 : Nat) ≠ 124 by decide, if_false, descentExt_other _ _ _ _ _ _ (by decide : (23 : Nat) ≠ descentTag)]
     unfold ReplGame.wbG; split
     · exact List.prefix_refl _
     · simp [ReplGame.rTag, KwSneak.sneakTgtTag]

@@ -524,7 +524,7 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       rcases bringOut_cases g pl q z with e | ⟨c, rest, hz, _, _, _, e⟩ <;> rw [e]
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩
       · intro o ho hoz
-        simp only [List.mem_append, List.mem_singleton] at ho
+        simp only [finishOutsideEntry, List.mem_append, List.mem_singleton] at ho
         rcases ho with ho | rfl
         · exact ⟨o, ho, rfl, hoz⟩
         · exact absurd hoz hz
