@@ -242,24 +242,48 @@ def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
 def planeswalkingEffect (player : Nat) : EffI :=
   .book (planeswalk player) (planeswalk_book player)
 
-/-- Configure the planar special action and its inherent trigger together.
-The final row index is shared by the trigger collector and effect lookup. -/
-def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game) : Option (Rules × Game) :=
-  let row := g.gT.length
-  if planechase g && row < 64 && rules.table.n ≤ 64 then
-    some ({ rules with
-      sa := fun key => if key = actionKey then planarDie else rules.sa key
-      eff := fun entry => if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
-        else rules.eff entry },
-      { g with gT := g.gT ++ [pwRow] })
-  else none
-
 /-- 311.7/901.9b: "whenever chaos ensues": each face-up plane's chaos ability triggers, controlled by the
 planar controller (the active player, 311.5/901.6) -/
 def chaosRow : GV → Event → List (Nat × Nat) := fun v e =>
   match e with
-  | .ext t _ => if t = chaosTag then ((idsK v.ext upTag kPlanar).filter (fun i => hasType v i SB.CT.plane)).map (fun i => (v.apl, i)) else []
+  | .ext t [_, id] => if t = chaosTag && hasType v id.toNat SB.CT.plane then [(v.apl, id.toNat)] else []
+  | .ext t [_] => if t = chaosTag then
+      ((idsK v.ext upTag kPlanar).filter (fun i => hasType v i SB.CT.plane)).map (fun i => (v.apl, i))
+    else []
   | _ => []
+
+/-- Configure the planar special action and the planeswalking trigger
+together. When chaos card data is supplied, register its row immediately after
+the planeswalking row and resolve it with the recorded controller and source. -/
+def configurePlanechase (rules : Rules) (actionKey : Nat) (g : Game)
+    (chaos : Option (Nat → Nat → EffI) := none) : Option (Rules × Game) :=
+  let row := g.gT.length
+  let rows := pwRow :: (chaos.map fun _ => chaosRow).toList
+  if planechase g && row + rows.length ≤ 64 && rules.table.n ≤ 64 then
+    some ({ rules with
+      sa := fun key => if key = actionKey then planarDie else rules.sa key
+      eff := fun entry =>
+        if isGT entry && ktJ entry == row then planeswalkingEffect (ktC entry)
+        else if isGT entry && ktJ entry == row + 1 then
+          (chaos.map fun effect => effect (ktC entry) (ktX entry)).getD (rules.eff entry)
+        else rules.eff entry },
+      { g with gT := g.gT ++ rows })
+  else none
+
+/-- 311.7: a resolving instruction can cause chaos for all face-up planes
+or for one named plane, including a publicly revealed plane in a planar deck. -/
+def chaosInstruction (target : Option Nat) : EffI :=
+  .book (fun g =>
+    let payload := match target with
+      | none => some [(g.apl : Int)]
+      | some id =>
+        let faceUp := (idsK g.ext upTag kPlanar).contains id
+        let revealed := (idsK g.ext deckTag kPlanar).contains id && g.rvl.contains (id, none)
+        if hasType g.view id SB.CT.plane && (faceUp || revealed) then
+          some [(g.apl : Int), (id : Int)]
+        else none
+    { g with evs := g.evs ++ (payload.map (Event.ext chaosTag)).toList })
+    (fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
 /-- 312.5: "when you encounter [this phenomenon]": it triggers when it is turned face up (planeswalked
 to), controlled by the planar controller -/

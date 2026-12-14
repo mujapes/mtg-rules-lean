@@ -758,7 +758,7 @@ rule	class	status	theorem	needs	note
 311.4	behaviour	open		B3	
 311.5	behaviour	open		B3	
 311.6	behaviour	partial	CommandDecks.walk_new_object		SWEEP: needs a plane slot in Game: no face-up plane/planar deck field (CommandCards.lean:14: planar deck, scheme deck have no Game fields); CommandDecks is a standalone model
-311.7	behaviour	open		B3	
+311.7	behaviour	partial	CovW4_K34.pd_chaos; CovW4_K34.chaosInstruction_fires; CovW4_K34.chaosInstruction_revealed; CovW4_K34.chaos_configured	B3	Chaos rolls and resolving instructions use the configured row, including for a named revealed plane. The planar-controller handoff when a player leaves remains open.
 312.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 312.2	behaviour	proved	HubR111.nontrad_stays	R101 (c) needs phenomenon cards fixed in command zone	R111 hub: would-leave -> stays on EffI.move/first (nontrad_fixed: plane/phenomenon/scheme/vanguard/conspiracy bits); not in view: CommandCards.cmd_not_in_view
 312.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
@@ -3063,7 +3063,7 @@ rule	class	status	theorem	needs	note
 901.8	behaviour	proved-guarded	CovW4_K34.pw_configured	needs planeswalking ability (Planechase)	The Planechase configuration installs the inherent trigger and the roller’s planeswalk effect together.
 901.9	behaviour	proved	CovW4_K34.pd_timing; CovW4_K34.pd_payment; CovW4_K34.pd_action_count; CovW4_K34.pd_effect_count; CovW4_K34.pd_taken	B3	Priority, empty stack, main phase, and payment use the live special-action path.
 901.9a	behaviour	proved	CovW4_K34.pd_blank_action; SpecialNoStack.sa_keeps_priority	B3	A blank face records the roll and the action count, with no planar effect.
-901.9b	behaviour	open		B3	
+901.9b	behaviour	proved-guarded	CovW4_K34.pd_chaos; CovW4_K34.chaos_configured; SpecialNoStack.sa_keeps_priority	B3	The configured chaos face produces the appropriate trigger and resolves the supplied effect for the active planar controller.
 901.9c	behaviour	proved-guarded	CovW4_K34.pd_taken; CovW4_K34.pw_configured; SpecialNoStack.sa_keeps_priority	B3	Configured Planechase rolls trigger the inherent planeswalking ability for the roller.
 901.9d	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	B3	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 901.10	behaviour	open		B3	

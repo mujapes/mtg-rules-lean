@@ -305,6 +305,32 @@ theorem pd_chaos (pl : Nat) (g : Game) (h : g.dieO g.nRand 6 = pdChaos) (j : Nat
   · simpa [SAct.run, planarDie, Game.view] using hi
   · simp [SAct.run, planarDie, Game.view]
 
+theorem chaosInstruction_fires (g : Game) (id row : Nat)
+    (hrow : g.gT[row]? = some chaosRow)
+    (hplane : hasType g.view id SB.CT.plane = true)
+    (hup : id ∈ idsK g.ext upTag kPlanar) :
+    let event := Event.ext chaosTag [(g.apl : Int)]
+    let after := (chaosInstruction none).run g
+    event ∈ after.evs ∧
+      (⟨g.apl, (id, gtKey row g.apl id)⟩ : Waiting (Nat × Nat)) ∈ gtFires after event := by
+  refine ⟨by simp [chaosInstruction, EffI.run], ?_⟩
+  apply (KwTrigGen.gt_fires_iff _ _ _).mpr
+  refine ⟨row, chaosRow, hrow, (g.apl, id), ?_, rfl⟩
+  simp only [chaosRow, chaosInstruction, EffI.run, Game.view, ite_true, List.mem_map, List.mem_filter]
+  exact ⟨id, ⟨hup, hplane⟩, rfl⟩
+
+/-- 311.7: targeted chaos names only the designated plane, even when it is
+revealed in a planar deck instead of face up. -/
+theorem chaosInstruction_revealed (g : Game) (id : Nat)
+    (hplane : hasType g.view id SB.CT.plane = true)
+    (hdeck : id ∈ idsK g.ext deckTag kPlanar) (hr : (id, none) ∈ g.rvl) :
+    let event := Event.ext chaosTag [(g.apl : Int), (id : Int)]
+    let after := (chaosInstruction (some id)).run g
+    after.evs = g.evs ++ [event] ∧ chaosRow after.view event = [(g.apl, id)] := by
+  have ht : hasType ((chaosInstruction (some id)).run g).view id SB.CT.plane = true := hplane
+  simp [chaosInstruction, EffI.run, hplane, hdeck, hr, chaosRow, hasType, Game.view] at ht ⊢
+  exact ht
+
 /-- THEOREM (901.9c, 901.8, 107.11): the {PW} face: the planeswalking ability triggers for the player who
 rolled -/
 theorem pd_pw (pl : Nat) (g : Game) (h : g.dieO g.nRand 6 = pdPW) (j : Nat) (ht : g.gT[j]? = some pwRow) :
@@ -334,7 +360,9 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     obtain ⟨rfl, rfl⟩ := hsetup
     have hrow : g.gT.length < 64 := by
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-      exact h.1.2
+      have bound := h.1.2
+      change g.gT.length + 1 ≤ 64 at bound
+      omega
     have hregistered : (g.gT ++ [pwRow])[g.gT.length]? = some pwRow := by
       simp
     have hkey := KwTrigGen.gtKey_dec player g.gT.length player player hrow hplayer
@@ -342,6 +370,34 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     refine ⟨by simp, (pd_pw _ _ hface _ hregistered).2, ?_⟩
     intro state chs kicks
     simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, planeswalkingEffect, EffI.run]
+  · cases hsetup
+
+theorem chaos_configured (rules : Rules) (actionKey : Nat) (g : Game)
+    (chaos : Nat → Nat → EffI) (configured : Rules) (start : Game) (controller source : Nat)
+    (hsetup : configurePlanechase rules actionKey g (some chaos) = some (configured, start))
+    (hcontroller : controller < 64) :
+    let row := g.gT.length + 1
+    start.gT[row]? = some chaosRow ∧
+      ∀ chs kicks, effChosen configured chs kicks (source, gtKey row controller source) =
+        chaos controller source := by
+  unfold configurePlanechase at hsetup
+  dsimp only at hsetup
+  split at hsetup
+  · rename_i h
+    simp only [Option.some.injEq, Prod.mk.injEq] at hsetup
+    obtain ⟨rfl, rfl⟩ := hsetup
+    have hrow : g.gT.length + 1 < 64 := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      have bound := h.1.2
+      change g.gT.length + 2 ≤ 64 at bound
+      omega
+    have hkey := KwTrigGen.gtKey_dec source (g.gT.length + 1) controller source hrow hcontroller
+    have hne : gtKey (g.gT.length + 1) controller source ≠ 0 := by simp [gtKey, ktBase]
+    refine ⟨?_, ?_⟩
+    · rw [List.getElem?_append_right (by omega)]
+      simp
+    · intro chs kicks
+      simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, hkey.2.2.2.2]
   · cases hsetup
 
 abbrev pwE := planeswalkingEffect
