@@ -725,6 +725,12 @@ same pair twice, or lose any proposed pair to the modeled restrictions. -/
 def blockProposalOK (s : CC) (B : List (Nat × Nat)) : Bool :=
   !s.blocksDeclared && decide B.Nodup && decide (blkDecl s B = B)
 
+/-- 805.10f: in the combined damage announcement, all attackers' assignments
+come before any blockers' assignments. -/
+def damageAnnouncementsOK (s : CC) (assignments : List (Nat × Tgt × Nat)) : Bool :=
+  !teamTurns s.c.ps.s.g ||
+    ((assignments.dropWhile fun row => s.atk.contains row.1).all fun row => !s.atk.contains row.1)
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -756,7 +762,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       let r := { s1 with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X ap (.t (.base mv)) s1.cc }; { r with casts := s.casts + newCasts ap mv s.cc.c.ps.s.g r.cc.c.ps.s.g, acts := recAct s r mv }
     | .attack as => if s.pos.step = .attackers ∧ attackProposalOK R.table.n s as = true then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers ∧ blockProposalOK s.cc B = true then cm (.block dp B) else s              -- 509.1
-    | .fight asg => if s.pos.step = .damage then cm (.fight dp asg) else s            -- 510
+    | .fight asg =>
+      if s.pos.step = .damage && damageAnnouncementsOK s.cc asg then cm (.fight dp asg) else s
     | .land i =>                                                                      -- 305.1
       if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X

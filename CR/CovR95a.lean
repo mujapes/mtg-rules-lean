@@ -164,15 +164,20 @@ theorem block_illegal_pair_rollback (R ctr cpy dest tgt legal X a) (s : FC)
   have hne : blkDecl s.cc B ≠ B := fun he => hout (he.symm ▸ hin)
   simp [fcstep, hd, blockProposalOK, hne]
 
-/-- THEOREM (703.4k): the combat damage assignment is the turn-based action of the combat damage
-step; in any other step the input does nothing -/
+/-- 703.4k and 805.10f: the damage assignment input runs in the damage step
+when its announcement order is legal. Other inputs leave the state unchanged. -/
 theorem assign_tba (R ctr cpy dest tgt legal X a) (s : FC) (asg : List (Nat × Tgt × Nat))
     (hd : s.cc.c.ps.stepDone = false) :
-    (s.pos.step = .damage → fcstep R ctr cpy dest tgt legal X a s (.fight asg) =
-      { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
-                       (.fight ((s.pos.active + 1) % R.table.n) asg) s.cc }) ∧
-    (s.pos.step ≠ .damage → fcstep R ctr cpy dest tgt legal X a s (.fight asg) = s) := by
-  constructor <;> intro h <;> simp [fcstep, hd, h]
+    (s.pos.step = .damage → damageAnnouncementsOK s.cc asg = true →
+      fcstep R ctr cpy dest tgt legal X a s (.fight asg) =
+        { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+                         (.fight ((s.pos.active + 1) % R.table.n) asg) s.cc }) ∧
+    (s.pos.step ≠ .damage ∨ damageAnnouncementsOK s.cc asg = false →
+      fcstep R ctr cpy dest tgt legal X a s (.fight asg) = s) := by
+  constructor
+  · intro hstep horder
+    simp [fcstep, hd, hstep, horder]
+  · rintro (hstep | horder) <;> simp [fcstep, hd, *]
 
 /-- THEOREM (300.2a): an object that is both a land and another card type can only be played as a
 land, never cast as a spell: whatever its other types, announcing a card whose name is a land
