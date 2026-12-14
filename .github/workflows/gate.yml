@@ -99,7 +99,7 @@ jobs:
           name: leaf-objects-${{ matrix.shard }}
           path: sv/ol.tar
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: gate-verdicts-${{ matrix.shard }}
