@@ -1,4 +1,5 @@
 import CR.GameTrig
+import CR.GameMove
 import CR.GameCards
 import CR.GameSpell
 
@@ -9,9 +10,40 @@ and reveals without exposing the positions of visible cards in a library. -/
 namespace CR.Visibility
 open CR CR.Gm
 
+/-- Source identity, ability instance, and access mode. Mode zero reveals
+the top card to all players. Mode one lets the controller look at it. -/
+def topVisibilityTag : Nat := 122
+
+def topVisibilityRow (source name ability : Nat) (everyone : Bool) : List Int :=
+  [Int.ofNat source, Int.ofNat name, Int.ofNat ability, if everyone then 0 else 1]
+
+def topAccess (g : Game) (viewer owner : Nat) : Bool :=
+  (g.ext topVisibilityTag).any fun
+    | [source, name, ability, mode] =>
+      0 ≤ source && 0 ≤ name && 0 ≤ ability && (mode == 0 || (mode == 1 && viewer == owner)) &&
+        (findBf g source.toNat).any (fun o =>
+          let now := UNow.uNow g.tbase g o o.p.id
+          let key := (name.toNat, ability.toNat)
+          !(g.out.any (·.1 == o.p.id)) && now.ctrl == owner &&
+            ((now.abP == some key.1 && !now.abX.contains key) || now.abG.contains key))
+    | _ => false
+
+def observedTop (g : Game) (viewer owner : Nat) : Option GO :=
+  if topAccess g viewer owner then
+    g.objs.find? (isZ .library owner)
+  else none
+
+def topFace (g : Game) (viewer owner : Nat) : Option Nat :=
+  ((observedTop g viewer owner).filter fun o => !downNow g o.p.id).map (·.p.name)
+
+def topVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
+  o.zone == .library && !downNow g o.p.id &&
+    ((observedTop g viewer o.owner).any (fun top => top.p.id == o.p.id))
+
 def faceVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   g.rvl.contains (o.p.id, none) || g.rvl.contains (o.p.id, some viewer) ||
     g.dlook.contains (viewer, o.p.id) ||
+    topVisible g viewer o ||
     (!downNow g o.p.id && (publicZ o.zone || (o.zone == .hand && o.owner == viewer)))
 
 def faceName (g : Game) (viewer : Nat) (o : GO) : Option Nat :=
@@ -29,9 +61,10 @@ theorem library_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .library)
     (reveal : (o.p.id, none) ∉ g.rvl)
     (look : (o.p.id, some viewer) ∉ g.rvl)
-    (permission : (viewer, o.p.id) ∉ g.dlook) :
+    (permission : (viewer, o.p.id) ∉ g.dlook)
+    (topHidden : topVisible g viewer o = false) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, publicZ, zone, reveal, look, permission]
+  simp [faceName, faceVisible, publicZ, zone, reveal, look, permission, topHidden]
 
 theorem opponent_hand_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .hand) (opponent : o.owner ≠ viewer)
@@ -39,7 +72,7 @@ theorem opponent_hand_card_requires_permission (g : Game) (viewer : Nat) (o : GO
     (look : (o.p.id, some viewer) ∉ g.rvl)
     (permission : (viewer, o.p.id) ∉ g.dlook) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, publicZ, zone, opponent, reveal, look, permission]
+  simp [faceName, faceVisible, topVisible, publicZ, zone, opponent, reveal, look, permission]
 
 theorem owner_sees_hand_card (g : Game) (o : GO) (zone : o.zone = .hand)
     (up : downNow g o.p.id = false) : faceName g o.owner o = some o.p.name := by
@@ -54,7 +87,8 @@ new object visible after it moves into a library. Permission records must
 refer to IDs already allocated by the game. -/
 theorem moved_to_library_hides_new_object (g : Game) (viewer : Nat) (old : GO)
     (reveals : ∀ r ∈ g.rvl, r.1 < g.fresh)
-    (looks : ∀ r ∈ g.dlook, r.2 < g.fresh) :
+    (looks : ∀ r ∈ g.dlook, r.2 < g.fresh)
+    (ordinary : g.ext topVisibilityTag = []) :
     ∃ new ∈ (moveTo g old .library).objs, new.p.id = g.fresh ∧
       faceName (moveTo g old .library) viewer new = none := by
   let new : GO :=
@@ -69,6 +103,7 @@ theorem moved_to_library_hides_new_object (g : Game) (viewer : Nat) (old : GO)
     exact Nat.lt_irrefl _ (reveals (g.fresh, some viewer) stale)
   · intro stale
     exact Nat.lt_irrefl _ (looks (viewer, g.fresh) stale)
+  · simp [topVisible, observedTop, topAccess, moveTo, ordinary]
 
 theorem name_change_hidden (g : Game) (viewer : Nat) (o : GO) (name : Nat)
     (hidden : faceVisible g viewer o = false) :
@@ -77,16 +112,33 @@ theorem name_change_hidden (g : Game) (viewer : Nat) (o : GO) (name : Nat)
   simp only [faceName, same, hidden, Bool.false_eq_true, ite_false]
 
 theorem zoneFaces_no_positions (g : Game) (viewer owner : Nat) (zone : Zone) (objects : List GO)
-    (permuted : objects.Perm g.objs) :
+    (permuted : objects.Perm g.objs) (ordinary : g.ext topVisibilityTag = []) :
     (zoneFaces { g with objs := objects } viewer owner zone).Perm (zoneFaces g viewer owner zone) := by
-  have faces : faceName { g with objs := objects } viewer = faceName g viewer := rfl
+  have faces : faceName { g with objs := objects } viewer = faceName g viewer := by
+    funext o
+    have left : topAccess { g with objs := objects } viewer o.owner = false := by
+      have rows : ({ g with objs := objects } : Game).ext topVisibilityTag = [] := ordinary
+      unfold topAccess
+      rw [rows]
+      rfl
+    have right : topAccess g viewer o.owner = false := by simp [topAccess, ordinary]
+    have hiddenLeft : observedTop { g with objs := objects } viewer o.owner = none := by
+      unfold observedTop
+      rw [left]
+      rfl
+    have hiddenRight : observedTop g viewer o.owner = none := by
+      unfold observedTop
+      rw [right]
+      rfl
+    simp only [faceName, faceVisible, topVisible, hiddenLeft, hiddenRight, Option.any_none, Bool.and_false]
+    rfl
   unfold zoneFaces
   rw [faces]
   exact (List.mergeSort_perm _ _).trans
     (((permuted.filter (isZ zone owner)).filterMap (faceName g viewer)).trans (List.mergeSort_perm _ _).symm)
 
 theorem zoneFaces_same_under_reorder (g : Game) (viewer owner : Nat) (zone : Zone)
-    (objects : List GO) (permuted : objects.Perm g.objs) :
+    (objects : List GO) (permuted : objects.Perm g.objs) (ordinary : g.ext topVisibilityTag = []) :
     zoneFaces { g with objs := objects } viewer owner zone = zoneFaces g viewer owner zone := by
   have sorted (state : Game) : (zoneFaces state viewer owner zone).Pairwise (· ≤ ·) := by
     unfold zoneFaces
@@ -99,6 +151,11 @@ theorem zoneFaces_same_under_reorder (g : Game) (viewer owner : Nat) (zone : Zon
       simp only [Bool.or_eq_true, decide_eq_true_eq]
       omega
   exact List.Perm.eq_of_pairwise (fun i j _ _ ij ji => Nat.le_antisymm ij ji)
-    (sorted _) (sorted _) (zoneFaces_no_positions g viewer owner zone objects permuted)
+    (sorted _) (sorted _) (zoneFaces_no_positions g viewer owner zone objects permuted ordinary)
+
+theorem topFace_visible (g : Game) (viewer owner : Nat) (o : GO)
+    (access : topAccess g viewer owner = true) (top : g.objs.find? (isZ .library owner) = some o)
+    (up : downNow g o.p.id = false) : topFace g viewer owner = some o.p.name := by
+  simp [topFace, observedTop, access, top, Option.filter, up]
 
 end CR.Visibility

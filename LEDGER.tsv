@@ -822,7 +822,7 @@ rule	class	status	theorem	needs	note
 401.2	behaviour	proved-guarded	LibOrder.drawG_rest; Visibility.zoneFaces_same_under_reorder		The internal library retains its deck order. Card-face observations are invariant under permutations and do not expose library positions.
 401.3	none	open	Zones405.draw_counts	S401-Library	R101 (d) information rule (counting)
 401.4	behaviour	proved	Discover.bottom_same		
-401.5	behaviour	open		S401-Library	W1 open: play with top card revealed: no persistent top-card reveal (Game.rvl is per object) (W6)
+401.5	behaviour	partial	Visibility.topFace_visible	S401-Library	Completed game states expose the live top card to its authorized viewers while the configured source ability remains active. Intermediate casting and activation visibility and uninterrupted-reveal identity are not yet tracked.
 401.6	behaviour	open		S401-Library	W1 open: top card revealed changes: as 401.5 (W6)
 401.7	behaviour	open		S401-Library	cited only in module header PileOrder | W1 open: Nth from the top: EffI.arrange puts cards on top/bottom only; no positional insert (W6)
 402.1	behaviour	proved	StartHand.drawK_counts		
@@ -1444,7 +1444,7 @@ rule	class	status	theorem	needs	note
 701.18	heading	open			cited only in module header CovR92
 701.18a	behaviour	proved	CovR92.may_play_iff		
 701.18b	behaviour	proved	CovR92.play_card		
-701.18c	behaviour	open		BA/701.18-Play	W1 open: "play with": no play-with modifiers (W6)
+701.18c	behaviour	proved-guarded	Visibility.topFace_visible	BA/701.18-Play	Configured source abilities can change visibility while the game is being played, including public information about the current top card.
 701.18d	none	open			
 701.18e	none	open			
 701.19	heading	restated	Regen.destroy		cited only on a definition, no behaviour theorem
@@ -1476,7 +1476,7 @@ rule	class	status	theorem	needs	note
 701.23i	behaviour	open		BA/701.23-Search	W1 open: simultaneous searches: no simultaneous multi-player search (W6)
 701.23j	behaviour	proved	CovW1b_K10.from_outside	BA/701.23-Search	W1 open: search outside the game: EffI.fromOut exists; leaf not written in W1 | W1b: search outside the game = EffI.fromOut: a card the player owns there
 701.24	heading	restated	Pregame.shuffle		cited only on a definition, no behaviour theorem
-701.24a	behaviour	proved-guarded	KwSearchLoop.shuffle_perm; Pregame.shuffle_realizes_permutation; Visibility.zoneFaces_same_under_reorder		The shuffle input ranges over every permutation of the uniquely identified library cards. The card-face view hides library positions. No probability distribution over shuffle inputs is assigned.
+701.24a	behaviour	proved-guarded	KwSearchLoop.shuffle_perm; Pregame.shuffle_realizes_permutation; Visibility.zoneFaces_same_under_reorder		The shuffle input ranges over every permutation of the uniquely identified library cards. The card-face view hides library positions when no visibility effect exposes the top. No probability distribution over shuffle inputs is assigned.
 701.24b	behaviour	proved	CovW1c_K25.shuffle_keep_top	BA/701.24-Shuffle	cited only in module header SearchShuffle | W1b obstacle: found cards kept out of the shuffle: bottom (rnd) over the rest + arrange; not written | W1c: found cards kept out of the shuffle: kept cards on top in chosen order, rest in random order
 701.24c	behaviour	proved	CovW1c_K10.shuffle_anyway	BA/701.24-Shuffle	cited only in module header ShuffleDfc | W1b obstacle: shuffle regardless of the objects: bottom pl all runs unconditionally; not written | W1c: the library is shuffled (random order) whatever the preceding moves did
 701.24d	behaviour	proved	KwSearchLoop.shuffleInto_empty	BA/701.24-Shuffle	The shuffle-into effect invokes the normal library shuffle even when its set of objects is empty.
