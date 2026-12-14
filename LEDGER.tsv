@@ -449,7 +449,7 @@ rule	class	status	theorem	needs	note
 121.2c	behaviour	proved	DrawEach.drawEach_lib		
 121.2d	behaviour	proved-guarded	CovW3_K25.teamDrawE_run; CovW3_K25.teamDrawOrder_perm	S121-DrawingaCard	The shared-turn draw effect orders requests by team from the active team, accepts each team’s seat order, and finishes each player’s requested draws before moving to the next player.
 121.3	behaviour	proved	Zones405.draw_empty		
-121.3a	behaviour	open		S121-DrawingaCard	W0b -> W6: missing hook: replacement of a draw choice made by another player (who may choose a draw for an empty library) not modelled; draw is EffI.draw pl only
+121.3a	behaviour	proved-guarded	CR.DrawEvent.offer_draw_accepted; CR.DrawEvent.offer_draw_refused	DrawEvent	A distinct chooser may select a live recipient’s draw with an empty library. An explicit draw prohibition makes that option unavailable.
 121.4	behaviour	proved	DrawEvent.eff_draw_empty		
 121.5	behaviour	proved	DrawEvent.move_no_draw	S121-DrawingaCard	R101: theorem is this rule's own content, credited to no other rule
 121.6	heading	proved	DrawReplace.replaced		

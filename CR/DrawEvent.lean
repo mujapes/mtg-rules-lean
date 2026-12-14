@@ -131,4 +131,34 @@ theorem draw_no_reveal (g : Game) (player key : Nat) (allowed : Game → GO → 
     rw [absent]
     rfl
 
+/-- 121.3 and 121.3a: a choice to draw checks the recipient, even
+when another player decides. An empty library is still a valid choice. -/
+def drawChoiceOK (g : Game) (recipient : Nat) : Bool :=
+  liveP g recipient && !ReplGame.costProhibited g (.draw recipient)
+
+def offerDraw (chooser recipient key : Nat) (accept decline : EffI) : EffI :=
+  .choose chooser key false 0 2 (fun g option => option == 0 || drawChoiceOK g recipient)
+    (fun option => if option == 1 then .seq (.draw recipient) accept else decline)
+
+theorem offer_draw_accepted (g : Game) (chooser recipient key : Nat) (accept decline : EffI)
+    (chosen : g.picks (chooser, key) = 1) (eligible : drawChoiceOK g recipient = true) :
+    (offerDraw chooser recipient key accept decline).run g = accept.run ((EffI.draw recipient).run g) := by
+  simp [offerDraw, EffI.run, pickC, chosen, eligible]
+
+theorem offer_draw_refused (g : Game) (chooser recipient key : Nat) (accept decline : EffI)
+    (prohibited : ReplGame.costProhibited g (.draw recipient) = true) :
+    (offerDraw chooser recipient key accept decline).run g = decline.run g := by
+  have closed : drawChoiceOK g recipient = false := by simp [drawChoiceOK, prohibited]
+  change (if pickC g chooser key false 0 2 (fun board option => option == 0 || drawChoiceOK board recipient) == 1
+    then EffI.seq (.draw recipient) accept else decline).run g = _
+  have pick : pickC g chooser key false 0 2 (fun board option => option == 0 || drawChoiceOK board recipient) = 0 := by
+    unfold pickC
+    simp only [closed, Bool.false_or, Bool.or_false]
+    split
+    · rename_i chosen
+      simp only [Bool.and_eq_true, beq_iff_eq] at chosen
+      exact chosen.2
+    · rfl
+  simp [pick]
+
 end CR.DrawEvent
