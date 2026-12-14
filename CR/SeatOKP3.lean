@@ -268,7 +268,8 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       split
       · refine cmove_seats R hR X hX ctr cpy dest tgt legal _ _ (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) ?_)
         intro o' ho; simp only [setGame, SAct.run] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
-        rw [((R.sa k).hh pl _ o).2.2.2.1, ((R.sa k).hh pl _ o).2.2.2.2]; exact h o hm
+        have keeps := (specialActionAt (R.sa k) s.pos).hh pl s.cc.c.ps.s.g o
+        rw [keeps.2.2.2.1, keeps.2.2.2.2]; exact h o hm
       · exact h
 
 /-- THEOREM: whole games in the rules' turn order keep every owner and controller a seat -/
