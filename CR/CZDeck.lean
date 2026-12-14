@@ -389,4 +389,17 @@ def variantTba : SAct where
   nr := fun pl g => (tbaF pl g).nRand - g.nRand
   dn := fun pl g => (tbaF pl g).down
 
+/-- Install the variant turn action and the scheme's set-in-motion trigger
+lookup in the rules used by the game loop. -/
+def configureArchenemy (rules : Rules) (g : Game)
+    (motion : Nat → Nat → EffI) : Option (Rules × Game) :=
+  let row := g.gT.length
+  if row < 64 && rules.table.n ≤ 64 then
+    some ({ rules with
+      tba := variantTba
+      eff := fun entry => if isGT entry && ktJ entry == row then
+        motion (ktC entry) (ktX entry) else rules.eff entry },
+      { g with gT := g.gT ++ [motionRow] })
+  else none
+
 end CR.CZDeck

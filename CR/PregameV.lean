@@ -772,6 +772,14 @@ theorem initialPlane_turns_up (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
   simp only [CZDeck.turnUp, deck, ups, getL_setL,
     getL_setL_tag deckTag upTag _ _ _ _ _ _ (by decide)]
 
+theorem initialPlane_faceUp (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
+    (h : (planarDeckFor g pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
+    (initialPlane pl g).down = g.down.filter (·.1 != id) := by
+  unfold initialPlane
+  dsimp only
+  rw [h]
+  simp only [CZDeck.turnUp, deck, getL_setL]
+
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
     (g : Game) : Game × List (Waiting (Nat × Nat)) :=
@@ -784,6 +792,29 @@ def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List
 /-- The whole procedure on the game record. -/
 def pregameVG (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
   (pregameSetup c n sh0 ml g).1
+
+/-- 901.5: pregame selects the first non-phenomenon after opening-hand
+actions, keeps the skipped phenomena on the bottom, and adds no triggers. -/
+theorem pregame_starting_plane (c : Cfg) (n : Nat) (sh0 : Nat → List Nat)
+    (ml : Nat → List (List Nat) × List Nat) (g : Game) (id : Nat) (rest : List Nat)
+    (enabled : (List.range n).any (fun p => c.plan p ≠ []) = true) :
+    let player := startOf c % n
+    let init := setLife c (pregameHands c n sh0 ml g)
+    let opening := setupOpening c n { init with apl := player }
+    let cards := planarDeckFor opening.g player
+    let phenomenon := fun i => CZDeck.hasType opening.g.view i SB.CT.phenomenon
+    cards.dropWhile phenomenon = id :: rest →
+      let result := pregameSetup c n sh0 ml g
+      let slot := planarDeckSlot opening.g player
+      deck result.1 kPlanar slot = rest ++ cards.takeWhile phenomenon ∧
+      ups result.1 kPlanar slot = ups opening.g kPlanar slot ++ [id] ∧
+      result.1.down = opening.g.down.filter (·.1 != id) ∧
+      result.1.evs = opening.g.evs ∧ result.2 = opening.pending := by
+  dsimp only
+  intro h
+  simp only [pregameSetup, enabled, if_true]
+  exact ⟨initialPlane_rotates_prefix _ _ id rest h, initialPlane_turns_up _ _ id rest h,
+    initialPlane_faceUp _ _ id rest h, initialPlane_events _ _, trivial⟩
 
 /-- Opening-hand visibility ends when turn one starts. Earlier visibility
 records, such as the companion announcement, are carried over. -/

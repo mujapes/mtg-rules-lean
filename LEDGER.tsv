@@ -3056,7 +3056,7 @@ rule	class	status	theorem	needs	note
 901.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.3a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 901.4	behaviour	open		B3	
-901.5	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
+901.5	behaviour	proved-guarded	PregameV.pregame_starting_plane	B3	After opening-hand actions, a configured planar deck with a plane turns up its first plane, puts skipped phenomena on the bottom, and leaves the event log and pending triggers unchanged.
 901.6	behaviour	partial	CZDeck.planarController_active; CovW4_K34.pd_chaos; CovW4_K34.enc_fires	B3	The chaos and encounter rows use the active player while live, then the next live seat. Face-up object control and team-primary handoff remain open.
 901.7	behaviour	open		B3	
 901.7a	behaviour	open		B3	
@@ -3155,7 +3155,7 @@ rule	class	status	theorem	needs	note
 904.6	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 904.7	behaviour	open		B3	
 904.8	behaviour	open		B3	
-904.9	behaviour	partial	CmdDeckR107.motion_top	B3	SWEEP: needs the scheme deck in Game for the set-in-motion TBA (TurnTBA lists .scheme at main1 only as a label; entW0 has no scheme action)
+904.9	behaviour	proved-guarded	CovW4_K34.scheme_main1; CovW4_K34.motion_configured; CovW4_K34.motion_fires	B3	Configured Archenemy turn actions turn up the top scheme at the beginning of the archenemy’s precombat main phase and register the set-in-motion trigger and its effect.
 904.10	behaviour	partial	CommandDecks.scheme_bottom	B3	SWEEP: needs the scheme deck and face-up scheme slot in Game plus an SBA that sees scheme triggers on the stack/waiting (Gm.applies reads Game only)
 904.11	behaviour	partial	CommandDecks.scheme_ongoing_stays	B3	SWEEP: needs face-up ongoing schemes in Game (ongoing flag) and the abandon action; no Game field
 904.12	heading	open			

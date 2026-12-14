@@ -481,4 +481,44 @@ theorem setMotion_uses_this_scheme (g : Game) (scheme : GO) (rest : List Nat) (j
     simpa [setMotion, CZDeck.turnUp, hdeck] using hrow
   exact ⟨by simp [setMotion, CZDeck.turnUp, hdeck], motion_fires _ _ _ j row⟩
 
+/-- The archenemy's precombat main phase turns the top scheme face up
+and emits its set-in-motion event through the regular turn-based action. -/
+theorem scheme_main1 (R : Rules) (pos : TurnPos) (g : Game) (id : Nat) (rest : List Nat)
+    (htba : R.tba = variantTba) (hstep : pos.step = .main1)
+    (harch : archenemy g pos.active = true) (hdeck : deck g kScheme pos.active = id :: rest) :
+    let next := tbaG R pos g
+    deck next kScheme pos.active = rest ∧
+      ups next kScheme pos.active = ups g kScheme pos.active ++ [id] ∧
+      next.down = g.down.filter (·.1 != id) ∧
+      Event.ext evTag [(kScheme : Int), (pos.active : Int), (id : Int)] ∈ next.evs := by
+  dsimp only
+  simp only [tbaG, htba, hstep, variantTba, SAct.run, decide_true, beq_self_eq_true,
+    Bool.and_true, if_true, tbaF, harch]
+  cases ha : hasAttr (setMotion pos.active g) pos.active <;>
+    simp only [Bool.false_eq_true, if_false, if_true, setMotion, CZDeck.turnUp, hdeck] <;>
+    simp [deck, ups, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
+
+theorem motion_configured (rules : Rules) (g : Game) (motion : Nat → Nat → EffI)
+    (configured : Rules) (start : Game) (owner source : Nat)
+    (hsetup : configureArchenemy rules g motion = some (configured, start))
+    (howner : owner < 64) :
+    configured.tba = variantTba ∧ start.gT[g.gT.length]? = some motionRow ∧
+      ∀ chs kicks, effChosen configured chs kicks (source, gtKey g.gT.length owner source) =
+        motion owner source := by
+  unfold configureArchenemy at hsetup
+  dsimp only at hsetup
+  split at hsetup
+  · rename_i h
+    simp only [Option.some.injEq, Prod.mk.injEq] at hsetup
+    obtain ⟨rfl, rfl⟩ := hsetup
+    have hrow : g.gT.length < 64 := by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      exact h.1
+    have hkey := KwTrigGen.gtKey_dec source g.gT.length owner source hrow howner
+    have hne : gtKey g.gT.length owner source ≠ 0 := by simp [gtKey, ktBase]
+    refine ⟨rfl, by simp, ?_⟩
+    intro chs kicks
+    simp [effChosen, hne, hkey.2.1, hkey.2.2.1, hkey.2.2.2.1, hkey.2.2.2.2]
+  · cases hsetup
+
 end CR.CovW4_K34
