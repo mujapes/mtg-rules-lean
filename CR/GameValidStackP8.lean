@@ -324,7 +324,7 @@ theorem replZ_id : ∀ (e : EffI), e.replZ (fun _ z => z) = e
   | .putOnto _ _ => rfl
   | .putOntoC _ => rfl
   | .bottom _ _ => rfl
-  | .arrange _ _ _ _ => rfl
+  | .arrange _ _ _ _ _ => rfl
   | .draw _ => rfl
   | .under e _ => by simp [EffI.replZ, replZ_id e]
   | .bind e k => by

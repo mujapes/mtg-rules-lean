@@ -417,7 +417,8 @@ inductive EffI where
   | destroy (t : Nat) (rz : Zone → Zone := id)   -- rz: 614.6 "instead" zone replacement of the graveyard destination (EffI.replZ; id = none); 701.8a/702.12b/122.1c/122.1h: destroy permanent t (Gm.destroy: indestructible stops it, a shield counter replaces it, a finality counter exiles it)
   | sacrifice (t : Nat) (rz : Zone → Zone := id)   -- rz as for destroy; 701.21a/122.1h: permanent t is sacrificed (graveyard, exile with a finality counter; indestructible and shield do not stop it)
   | bottom (pl : Nat) (q : GO → Bool)   -- 401.4: pl's library cards with q go to the bottom, in the random order Game.rnd
-  | arrange (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)   -- W1 (401.7, 701.22a/701.25a/701.29a/701.30a, 701.23/24): pl's library cards with q are put on top (top) or on the bottom of that library in the order the deciding player chose (key, read as the effect resolves: lower first, e.g. from Game.picks); no zone change (400.7 does not apply), every other object keeps its place
+  | arrange (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)
+      (depth : Nat := 0)   -- order selected library cards at the bottom or after depth unselected library cards
   | choose (pl k : Nat) (imp : Bool) (d n : Nat) (feas : Game → Nat → Bool) (opts : Nat → EffI)   -- 608.2d: pl chooses one of n options (choice key k) while the effect resolves; feas = possible now; imp = may pick an impossible one (701.55b); d = option when none is possible
   | emblem (pl : Nat)   -- 114.1 (R19): pl gets an emblem (emblemG: a new command-zone object, no event)
   | look (r : Game → Nat) (k : Nat → EffI)   -- R13: read a number from the game as the effect resolves and go on with k: 706 a die result (Game.dieO), 705 a flip (Game.coinO), 607.2 the linked-ability ledger (Game.links)

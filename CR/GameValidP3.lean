@@ -16,6 +16,7 @@ import CR.GameValidP2
 import CR.Visibility
 import CR.DmgLoop
 import CR.StickerClock
+import CR.PileOrder
 -- part 3 of CR.GameValid (lines 485-715 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValid
@@ -48,27 +49,36 @@ theorem botObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (o : GO) : o ∈ bot
 def arrSel (g : Game) (pl : Nat) (q : GO → Bool) (key : Nat → Nat) : List GO :=
   (g.objs.filter (fun o => isZ .library pl o && q o)).mergeSort (fun a b => decide (key a.p.id ≤ key b.p.id))
 
-/-- W1: those cards on top of the library (start of the object list: first among pl's library cards)
-or on the bottom (end of the list); every other object keeps its relative place -/
-def arrObjs (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) : List GO :=
-  if top then arrSel g pl q key ++ g.objs.filter (fun o => !(isZ .library pl o && q o))
-  else g.objs.filter (fun o => !(isZ .library pl o && q o)) ++ arrSel g pl q key
+/-- The number of entries to pass to reach a given depth in one
+player's library. Other zones and libraries do not count toward that depth. -/
+def libraryPrefix (pl : Nat) : List GO → Nat → Nat
+  | _, 0 => 0
+  | [], _ => 0
+  | o :: rest, depth + 1 =>
+      libraryPrefix pl rest (if isZ .library pl o then depth else depth + 1) + 1
 
-theorem arrObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) :
-    (arrObjs g pl q top key).Perm g.objs := by
-  have h2 : (g.objs.filter (fun o => !(isZ .library pl o && q o)) ++ arrSel g pl q key).Perm g.objs := by
-    unfold arrSel
-    refine ((List.mergeSort_perm _ _).append_left _).trans ?_
-    refine List.perm_append_comm.trans ?_
-    have := List.filter_append_perm (fun o => isZ .library pl o && q o) g.objs
-    simpa using this
-  unfold arrObjs; split
-  · exact List.perm_append_comm.trans h2
-  · exact h2
+/-- Put the selected cards after the requested number of remaining cards
+in this library, or at the bottom. The other objects keep their order. -/
+def arrObjs (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat)
+    (depth : Nat := 0) : List GO :=
+  let rest := g.objs.filter (fun o => !(isZ .library pl o && q o))
+  let chosen := arrSel g pl q key
+  if top then CR.Pile.putAt rest (libraryPrefix pl rest depth) chosen else rest ++ chosen
 
-theorem arrObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) (o : GO) :
-    o ∈ arrObjs g pl q top key ↔ o ∈ g.objs :=
-  (arrObjs_perm g pl q top key).mem_iff
+theorem arrObjs_perm (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat)
+    (depth : Nat := 0) : (arrObjs g pl q top key depth).Perm g.objs := by
+  have select : (arrSel g pl q key).Perm (g.objs.filter (fun o => isZ .library pl o && q o)) :=
+    List.mergeSort_perm _ _
+  have front : (arrSel g pl q key ++ g.objs.filter (fun o => !(isZ .library pl o && q o))).Perm g.objs :=
+    (select.append_right _).trans (List.filter_append_perm _ _)
+  unfold arrObjs
+  split
+  · exact (CR.Pile.putAt_perm _ _ _ _ List.Perm.rfl).trans front
+  · exact List.perm_append_comm.trans front
+
+theorem arrObjs_mem (g : Game) (pl : Nat) (q : GO → Bool) (top : Bool) (key : Nat → Nat) (o : GO)
+    (depth : Nat := 0) : o ∈ arrObjs g pl q top key depth ↔ o ∈ g.objs :=
+  (arrObjs_perm g pl q top key depth).mem_iff
 
 /-- 701.20d: any explicitly reordered public card gets a new identity
 without a zone move. Private looks alone do not make a card revealed. -/
@@ -357,8 +367,8 @@ def EffI.run : EffI → Game → Game
   | .lookToken r k, g => (k (r g)).run g
   | .emblem pl, g => emblemG g pl
   | .bottom pl q, g => commitReorder g (fun o => isZ .library pl o && q o) (botObjs g pl q)
-  | .arrange pl q tp k, g =>
-    commitReorder g (fun o => isZ .library pl o && q g o) (arrObjs g pl (q g) tp (k g))
+  | .arrange pl q tp k depth, g =>
+    commitReorder g (fun o => isZ .library pl o && q g o) (arrObjs g pl (q g) tp (k g) depth)
   | .draw pl, g => if !liveP g pl then g else if g.objs.any (isZ .library pl) then drawEvG pl (moveFirst (fun o => o.zone != .stack && (nbf .hand o && isZ .library pl o)) .hand g) else drewG g pl   -- R36 GAPS 345: 121.1 a draw emits its own event
 
 theorem bottom_private (g : Game) (pl : Nat) (q : GO → Bool) (hidden : NoPublicLibrary g) :
@@ -366,13 +376,13 @@ theorem bottom_private (g : Game) (pl : Nat) (q : GO → Bool) (hidden : NoPubli
   commitReorder_private _ _ _ (botObjs_perm g pl q) hidden
 
 theorem arrange_private (g : Game) (pl : Nat) (q : Game → GO → Bool) (top : Bool)
-    (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
-    (EffI.arrange pl q top key).run g = { g with objs := arrObjs g pl (q g) top (key g) } :=
-  commitReorder_private _ _ _ (arrObjs_perm g pl (q g) top (key g)) hidden
+    (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) (depth : Nat := 0) :
+    (EffI.arrange pl q top key depth).run g = { g with objs := arrObjs g pl (q g) top (key g) depth } :=
+  commitReorder_private _ _ _ (arrObjs_perm g pl (q g) top (key g) depth) hidden
 
 theorem arrange_none (g : Game) (pl : Nat) (q : Game → GO → Bool) (top : Bool) (key : Game → Nat → Nat)
-    (selected : ∀ o ∈ g.objs, q g o = false) : (EffI.arrange pl q top key).run g = g := by
-  have ordered := arrObjs_perm g pl (q g) top (key g)
+    (selected : ∀ o ∈ g.objs, q g o = false) (depth : Nat := 0) : (EffI.arrange pl q top key depth).run g = g := by
+  have ordered := arrObjs_perm g pl (q g) top (key g) depth
   rw [EffI.run, commitReorder_hidden _ _ _ ordered (fun o mem => by simp [reorderRevealed, selected o mem])]
   have none : arrSel g pl (q g) (key g) = [] := by
     have empty : g.objs.filter (fun o => isZ .library pl o && q g o) = [] :=
@@ -380,7 +390,8 @@ theorem arrange_none (g : Game) (pl : Nat) (q : Game → GO → Bool) (top : Boo
     simp [arrSel, empty]
   have all : g.objs.filter (fun o => !(isZ .library pl o && q g o)) = g.objs :=
     List.filter_eq_self.mpr (fun o mem => by simp [selected o mem])
-  cases top <;> simp only [arrObjs, Bool.false_eq_true, ite_false, ite_true, none, all, List.nil_append, List.append_nil]
+  cases top <;> simp only [arrObjs, CR.Pile.putAt, Bool.false_eq_true, ite_false, ite_true,
+    none, all, List.append_nil, List.nil_append, List.take_append_drop]
 
 /-- the loop's destroy (701.8a) is one of: nothing (702.12b indestructible, or gone), the
 shield replacement (122.1c), or a battlefield move to the graveyard or exile (122.1h) -/
@@ -528,7 +539,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       · exact transfer_fresh_le (moveBf g t z) (StickerClock.renewMoved g (moveBf g t z)) rfl
           (StickerClock.renewMoved_fresh_le _ _) (moveBf_valid g t z h)
   | .bottom pl q, g, h => commitReorder_valid g _ _ (botObjs_perm g pl q) h
-  | .arrange pl q tp k, g, h => commitReorder_valid g _ _ (arrObjs_perm g pl (q g) tp (k g)) h
+  | .arrange pl q tp k depth, g, h => commitReorder_valid g _ _ (arrObjs_perm g pl (q g) tp (k g) depth) h
 
 /-- any card-effect table written in the effect language -/
 def effOf (tbl : (Nat × Nat) → EffI) : (Nat × Nat) → WG → WG := fun x s => { s with g := (tbl x).run s.g }

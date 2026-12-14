@@ -134,7 +134,7 @@ theorem run_tk : ∀ (e : EffI) (g : Game), Game.tk (e.run g) = Game.tk g
       show Game.tk (b.run (a.run g)) = _
       rw [run_tk b _, run_tk a g]
   | .bottom _ _, g => rfl
-  | .arrange _ _ _ _, g => rfl
+  | .arrange _ _ _ _ _, g => rfl
   | .draw _, g => by simp only [EffI.run]; split; rfl; split; exact moveFirst_tk _ _ _; rfl
   | .choose pl k imp d n f o, g => run_tk (o (pickC g pl k imp d n f)) g
   | .look r k, g => run_tk (k (r g)) g

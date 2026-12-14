@@ -38,7 +38,7 @@ theorem arrange_top (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game
     lib ((EffI.arrange pl q true key).run g) pl = arrSel g pl (q g) (key g) ++ (lib g pl).filter (fun o => !q g o) := by
   rw [arrange_private g pl q true key hidden]
   show (arrObjs g pl (q g) true (key g)).filter (isZ .library pl) = _
-  simp only [arrObjs, if_true, List.filter_append, sel_lib, rest_lib]
+  simp only [arrObjs, if_true, libraryPrefix, CR.Pile.putAt_top, List.filter_append, sel_lib, rest_lib]
 
 /-- SCHEMA (arrangement on the bottom): the rest in its old order, then the chosen cards in the chosen order -/
 theorem arrange_bottom (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :
@@ -46,6 +46,60 @@ theorem arrange_bottom (g : Game) (pl : Nat) (q : Game → GO → Bool) (key : G
   rw [arrange_private g pl q false key hidden]
   show (arrObjs g pl (q g) false (key g)).filter (isZ .library pl) = _
   simp only [arrObjs, Bool.false_eq_true, if_false, List.filter_append, sel_lib, rest_lib]
+
+private theorem library_putAt (pl : Nat) (rest chosen : List GO) (depth : Nat) :
+    (CR.Pile.putAt rest (libraryPrefix pl rest depth) chosen).filter (isZ .library pl) =
+      CR.Pile.putAt (rest.filter (isZ .library pl)) depth (chosen.filter (isZ .library pl)) := by
+  induction rest generalizing depth with
+  | nil => cases depth <;> simp [libraryPrefix, CR.Pile.putAt]
+  | cons o rest ih =>
+    cases depth with
+    | zero => simp [libraryPrefix, CR.Pile.putAt]
+    | succ depth =>
+      cases own : isZ .library pl o
+      · simpa [libraryPrefix, own, CR.Pile.putAt, List.filter_append] using ih (depth + 1)
+      · simpa [libraryPrefix, own, CR.Pile.putAt, List.filter_append] using congrArg (o :: ·) (ih depth)
+
+/-- 401.7: arranging at a specified depth counts only this player's
+remaining library cards. If the position is out of range, the block
+goes on the bottom of this library. -/
+theorem arrange_depth (g : Game) (pl : Nat) (q : Game → GO → Bool)
+    (key : Game → Nat → Nat) (depth : Nat) (hidden : NoPublicLibrary g) :
+    lib ((EffI.arrange pl q true key depth).run g) pl =
+      CR.Pile.putAt ((lib g pl).filter (fun o => !q g o)) depth (arrSel g pl (q g) (key g)) := by
+  rw [arrange_private g pl q true key hidden depth]
+  unfold lib arrObjs
+  simp only [ite_true]
+  rw [library_putAt, rest_lib, sel_lib]
+  rfl
+
+/-- 401.7: move the card first, then place the new library identity at the
+requested position. A redirected or prevented move selects no library card. -/
+def putLibraryNth (owner source position : Nat) : EffI :=
+  .bind (.move source .library) fun newId =>
+    .arrange owner (fun _ o => o.p.id == newId) true (fun _ _ => 0) (position - 1)
+
+/-- The out-of-range position takes the same branch as an explicit
+bottom placement, including when the remaining library is empty. -/
+theorem putLibraryNth_short (owner source position : Nat) (g : Game)
+    (hidden : NoPublicLibrary ((EffI.move source .library).run g))
+    (short : let after := (EffI.move source .library).run g
+      ((lib after owner).filter (fun o => !(o.p.id == g.fresh))).length < position) :
+    let after := (EffI.move source .library).run g
+    lib ((putLibraryNth owner source position).run g) owner =
+      (lib after owner).filter (fun o => !(o.p.id == g.fresh)) ++
+        arrSel after owner (fun o => o.p.id == g.fresh) (fun _ => 0) := by
+  let after := (EffI.move source .library).run g
+  change lib ((EffI.arrange owner (fun _ o => o.p.id == g.fresh) true (fun _ _ => 0)
+    (position - 1)).run after) owner =
+      (lib after owner).filter (fun o => !(o.p.id == g.fresh)) ++
+        arrSel after owner (fun o => o.p.id == g.fresh) (fun _ => 0)
+  rw [arrange_depth _ _ _ _ _ hidden]
+  dsimp only at short
+  have depth : ((lib ((EffI.move source .library).run g) owner).filter
+      (fun o => !(o.p.id == g.fresh))).length ≤ position - 1 := by omega
+  simp only [CR.Pile.putAt, List.take_of_length_le depth, List.drop_of_length_le depth, List.append_nil]
+  rfl
 
 /-- an arrangement moves nothing between zones: same objects (a permutation), no new ids, no events -/
 theorem arrange_same_objects (g : Game) (pl : Nat) (q : Game → GO → Bool) (tp : Bool) (key : Game → Nat → Nat) (hidden : NoPublicLibrary g) :

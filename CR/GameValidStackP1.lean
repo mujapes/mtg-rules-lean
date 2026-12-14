@@ -316,8 +316,8 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .emblem pl, g, _ => fun o ho hz => ⟨o, by simp [EffI.run, emblemG, ho], rfl, hz⟩
   | .bottom pl q, g, _ => fun o ho hz =>
       ⟨o, commitReorder_keep _ _ _ _ (botObjs_perm g pl q) ho (by rw [hz]; decide), rfl, hz⟩
-  | .arrange pl q tp k, g, _ => fun o ho hz =>
-      ⟨o, commitReorder_keep _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) ho (by rw [hz]; decide), rfl, hz⟩
+  | .arrange pl q tp k depth, g, _ => fun o ho hz =>
+      ⟨o, commitReorder_keep _ _ _ _ (arrObjs_perm g pl (q g) tp (k g) depth) ho (by rw [hz]; decide), rfl, hz⟩
   | .draw pl, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; split; exact keeps_first (fun o => nbf .hand o && isZ .library pl o) .hand g; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
 
 /-! ## no effect puts a token on the stack -/

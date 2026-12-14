@@ -547,9 +547,9 @@ theorem EffI.back : ∀ (e : EffI) (g : Game), Keeps (e.run g) g
       obtain ⟨old, present, _, _, _, _, same⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
       have equal : o = old := same (by rw [stack]; decide)
       exact ⟨old, present, by rw [equal], by simpa [equal] using stack⟩
-  | .arrange pl q tp k, g => by
+  | .arrange pl q tp k depth, g => by
       intro o mem stack
-      obtain ⟨old, present, _, _, _, _, same⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      obtain ⟨old, present, _, _, _, _, same⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g) depth) mem
       have equal : o = old := same (by rw [stack]; decide)
       exact ⟨old, present, by rw [equal], by simpa [equal] using stack⟩
   | .draw pl, g => by

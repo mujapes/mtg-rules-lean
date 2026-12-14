@@ -434,9 +434,9 @@ theorem EffI.run_seats {n : Nat} : ∀ (e : EffI) (g : Game), e.seatOK n → Sea
       intro o mem
       obtain ⟨old, present, _, _, owner, ctl, _⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
       simpa only [owner, ctl] using h old present
-  | .arrange pl q tp k, g, _, h => by
+  | .arrange pl q tp k depth, g, _, h => by
       intro o mem
-      obtain ⟨old, present, _, _, owner, ctl, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      obtain ⟨old, present, _, _, owner, ctl, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g) depth) mem
       simpa only [owner, ctl] using h old present
   | .choose pl k imp d n f o, g, he, h => EffI.run_seats (o (pickC g pl k imp d n f)) g (he _) h
   | .look r k, g, he, h => EffI.run_seats (k (r g)) g (he _) h

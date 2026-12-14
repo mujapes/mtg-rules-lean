@@ -134,9 +134,9 @@ theorem EffI.valid5 : ∀ (e : EffI) (g : Game), Valid₅ g → Valid₅ (e.run 
       intro o mem
       obtain ⟨old, present, zone, token, _⟩ := commitReorder_member _ _ _ _ (botObjs_perm g pl q) mem
       simpa only [zone, token] using h old present
-  | .arrange pl q tp k, g, h => by
+  | .arrange pl q tp k depth, g, h => by
       intro o mem
-      obtain ⟨old, present, zone, token, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g)) mem
+      obtain ⟨old, present, zone, token, _⟩ := commitReorder_member _ _ _ _ (arrObjs_perm g pl (q g) tp (k g) depth) mem
       simpa only [zone, token] using h old present
   | .draw pl, g, h => by
       simp only [EffI.run]; split

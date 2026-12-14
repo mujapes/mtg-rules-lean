@@ -93,7 +93,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .putOnto _ _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h
-  | .arrange _ _ _ _, h => h
+  | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
 end CR.ReplKeep

@@ -85,7 +85,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .putOnto _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h
-  | .arrange _ _ _ _, h => h
+  | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
 end CR.ReplKeep

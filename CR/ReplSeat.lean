@@ -64,7 +64,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .putOnto _ _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .putOntoC _, _ => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => by split <;> trivial) (fun _ => trivial)) trivial
   | .bottom _ _, h => h
-  | .arrange _ _ _ _, h => h
+  | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
 end CR.ReplKeep

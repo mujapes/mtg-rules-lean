@@ -69,7 +69,7 @@ theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.s
   | .bind e k, he => ⟨EffI.mask_seatOK ok okP e he.1, fun m => EffI.mask_seatOK ok okP (k m) (he.2 m)⟩
   | .seq a b, he => ⟨EffI.mask_seatOK ok okP a he.1, EffI.mask_seatOK ok okP b he.2⟩
   | .bottom _ _, he => he
-  | .arrange _ _ _ _, he => he
+  | .arrange _ _ _ _ _, he => he
   | .draw _, he => he
   | .choose _ _ _ _ _ _ o, he => fun i => EffI.mask_seatOK ok okP (o i) (he i)
   | .look r k, he => fun i => EffI.mask_seatOK ok okP (k i) (he i)
