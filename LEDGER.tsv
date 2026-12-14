@@ -3091,7 +3091,7 @@ rule	class	status	theorem	needs	note
 902.3	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 902.4	behaviour	proved-guarded	CovW4_K36.pregame_vanguard_life	B3	Full pregame initializes a Vanguard seat to 20 plus the supplied signed modifier.
 902.5	none	open		B3	cited only in module header Vanguard; R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-902.5a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
+902.5a	behaviour	proved-guarded	CovW4_K36.vanguard_mulligan_redraw; CovW4_K36.vanguard_first_multiplayer_mulligan	B3	After the hand is returned and shuffled, the redraw uses the same per-seat Vanguard modifier as the opening draw when sufficient cards are available. The first multiplayer mulligan is free.
 902.5b	behaviour	proved-guarded	CovW4_K36.vanguard_configured_limit	B3	The Vanguard pregame modifier configures the cleanup hand limit for the same seat.
 902.6	behaviour	proved-guarded	CovW4_K36.vanguard_owner_controls; CovW4_K36.command_control_stable	B3	Vanguard command setup assigns control to the supplying owner. Layer-two recalculation preserves objects in the command zone.
 902.7	behaviour	open		B3	

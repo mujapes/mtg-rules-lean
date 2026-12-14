@@ -179,6 +179,23 @@ theorem vanguard_opening_draw (c : Cfg) (pl : Nat) (g : Game)
       Zones405.handSz g pl + (7 + c.hmod pl).toNat :=
   (StartHand.drawK_counts pl (handN c pl) g h).2
 
+/-- After returning the previous hand and shuffling, the Vanguard mulligan
+redraw uses the same hand modifier as the opening draw. -/
+theorem vanguard_mulligan_redraw (c : Cfg) (player : Nat) (order : List Nat) (g : Game) :
+    let shuffled := shuffle player order (toLibAll player (handIds player g) g)
+    Zones405.handSz shuffled player = 0 →
+    handN c player ≤ Zones405.libSize shuffled player →
+    Zones405.handSz (mullRedraw c player order g) player = (7 + c.hmod player).toNat := by
+  dsimp only
+  intro empty enough
+  have count := (StartHand.drawK_counts player _ _ enough).2
+  rw [empty, Nat.zero_add] at count
+  exact count
+
+theorem vanguard_first_multiplayer_mulligan (c : Cfg) (variant : c.v = .vanguard)
+    (multiplayer : c.multi = true) : bottomN c 1 = 0 := by
+  simp [bottomN, freeMull, variant, multiplayer]
+
 /-! ## 103.5c / 800.6: the free first mulligan -/
 
 /-- THEOREM (103.5c, 800.6): in a multiplayer or Brawl game a player who takes one mulligan puts no
