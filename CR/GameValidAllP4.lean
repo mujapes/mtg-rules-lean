@@ -532,7 +532,7 @@ theorem concedeC_ok (c : CS) (pl : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
 
 theorem upC_ok (c : CS) (i : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (upG c.ps.s.g i) c) ∧ Valid₆ (setGame (upG c.ps.s.g i) c).ps.s :=
-  ⟨setGame_inv _ c h (stampG_idz _ i) rfl (stampG_zt _ i), v6_of_back c.ps.s _ (keeps_of_map _ _ (stampG_idz _ i).symm) (fun x hx _ => hx) h6⟩
+  ⟨setGame_inv_of_fresh_le _ c h (stampG_idz _ i) (Nat.le_succ _) (stampG_zt _ i), v6_of_back c.ps.s _ (keeps_of_map _ _ (stampG_idz _ i).symm) (fun x hx _ => hx) h6⟩
 
 /-- 606.3 (R26, GAPS 322): a loyalty ability of permanent src was already activated this turn
 (any of its loyalty abilities: once per turn per permanent) -/

@@ -73,4 +73,13 @@ theorem put_book (pl s i : Nat) : BookOnly (put pl s i) := by
 
 def putE (pl s i : Nat) : EffI := .book (put pl s i) (put_book pl s i)
 
+/-- A legal placement records the timestamp used for the sticker's layer effects. -/
+theorem put_timestamp (pl s i : Nat) (g : Game) (h : canPut g pl s i = true) :
+    (row g pl s i) ∈ (put pl s i g).ext sTag ∧ (row g pl s i)[4]? = some (Int.ofNat g.fresh) := by
+  refine ⟨?_, rfl⟩
+  simp only [put, h, if_true, place]
+  split
+  · simp [sTag, LayerStore.tag]
+  · split <;> simp
+
 end CR.Sticker

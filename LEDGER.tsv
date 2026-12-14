@@ -1261,12 +1261,12 @@ rule	class	status	theorem	needs	note
 613.7c	behaviour	proved	GameAbil.counter_after_loss		
 613.7d	behaviour	proved	CovW1_K07.moveBf_stamp	R101 (c) needs timestamp-on-entry theorem	R101 (c) needs timestamp-on-entry theorem | W1: hub H1 stamps ts := new id in moveBf, firstTo (incl. turn draw drawL), moveTo, moveStackObj, land play, SBA run, token create, bringOut; CovW1_K07 moveBf_stamp/firstTo_stamp/moveTo_stamp/moveStack_stamp/create_stamp/newOut_stamp (emblem creation not stamped)
 613.7e	behaviour	proved	KwR110g.attach_new_ts	upG_ts is turning face up; need attach-grants-new-timestamp theorem	R110: EffI.attach (attachG/attachF) on a legal attach gives the attached object ts := g.fresh, attached := t
-613.7f	behaviour	proved	FaceUpLoop.upG_ts		
+613.7f	behaviour	partial	FaceUpLoop.upG_ts; FaceUpLoop.upG_fresh	B3	The loop stamps a permanent turned face up and advances the counter. Coverage of the turn-face-down paths remains open.
 613.7g	behaviour	proved	DayNightFace.dnTf_ts		
 613.7h	behaviour	open		B3	
 613.7i	behaviour	proved-guarded	CovW4_K36.vanguard_beginning_timestamp	B3	Pregame assigns the initial timestamp to a selected face-up vanguard card in the command zone.
 613.7j	behaviour	proved-guarded	CovW4_K36.conspiracy_beginning_timestamp; CovW4_K35.consUp_taken; CovW4_K35.consUp_later	B3	Pregame initializes conspiracy timestamps. A legal hidden-agenda reveal stamps the same card and consumes a timestamp so consecutive reveals receive strictly ordered timestamps.
-613.7k	behaviour	open		B6	
+613.7k	behaviour	partial	Sticker.put_timestamp	B6	Legal placement records the sticker timestamp. Successive placements without intervening allocation can tie, and timestamp preservation across public zone moves remains open.
 613.7m	behaviour	proved	CommandTypes.role_tie_same_ctrl		
 613.7n	behaviour	partial	UNowTie.static_before_res	S613-InteractionofContinuousEffects	The live pass orders tagged static and resolving rows with equal timestamps so that the static row precedes the resolving row. Coverage of simultaneous timestamps across all stores and card effects remains open.
 613.8	behaviour	proved	Depend.sched_result		 | 12-11 IN THE LOOP: layer 4 (tyG) uses the real CDA predicate and dependency: LayerTypeDep.cda_first_loop / dep_order_loop

@@ -29,6 +29,10 @@ theorem upG_ts (g : Game) (i : Nat) (o : GO) (ho : o ∈ g.objs) :
     (if o.p.id = i then { o with p := { o.p with ts := g.fresh } } else o) ∈ (upG g i).objs := by
   simp only [upG, stampG, List.mem_map]; exact ⟨o, ho, by by_cases h : o.p.id = i <;> simp [h]⟩
 
+/-- Any later face-up action starts at a strictly greater timestamp. -/
+theorem upG_fresh (g : Game) (i : Nat) : g.fresh < (upG g i).fresh :=
+  Nat.lt_succ_self _
+
 theorem upG_ts_other (g : Game) (i : Nat) (o : GO) (ho : o ∈ (upG g i).objs) (h : o.p.id ≠ i) : o ∈ g.objs := by
   simp only [upG, stampG, List.mem_map] at ho
   obtain ⟨x, hx, e⟩ := ho

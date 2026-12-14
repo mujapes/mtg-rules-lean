@@ -462,7 +462,8 @@ theorem stampG_zt (g : Game) (i : Nat) : (stampG g i).map zt = g.objs.map zt := 
 
 /-- 708.8 (R21): turning permanent i face up: it leaves the face-down list (same object, no zone
 change, no event: 708.8; the Game's face-down record is `down`) -/
-def upG (g : Game) (i : Nat) : Game := { g with down := g.down.filter (·.1 != i), objs := stampG g i }
+def upG (g : Game) (i : Nat) : Game :=
+  { g with down := g.down.filter (·.1 != i), objs := stampG g i, fresh := g.fresh + 1 }
 
 /-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/
