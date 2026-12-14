@@ -611,6 +611,7 @@ CR/KwVillain
 CR/KwVisitLoop
 CR/LandNoCast
 CR/LandPlayLoop
+CR/LayerInteractions
 CR/LayerLock
 CR/LayerMap
 CR/LayerOld

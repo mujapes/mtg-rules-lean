@@ -1254,7 +1254,7 @@ rule	class	status	theorem	needs	note
 613.4c	behaviour	proved	CovW1c_K07.modE_pt	cda_value is layer 7a; need layer 7c modify-P/T theorem	cda_value is layer 7a; need layer 7c modify-P/T theorem | W1b obstacle (not folded into the W1b rebuild): the loop's P/T is GameLayers.refresh over WG.pt (default ptCre) with 7b pteffs only; 7c modify/doubling, 613.8 dependency order, CDAs in all zones and printed loyalty/defense off the battlefield need a layer store read by WG.pt and Layers.order with a depends-on relation; every PT invariant module (PTSettled, PTFixed, PTLayered, ...) is stated over ptCre/refresh | W1c: layer store (LayerStore.ptStore, WG.pt): a resolved +a/+b changes layered P/T by exactly a/b whatever other 7c effects, counters, timestamps
 613.4d	behaviour	proved	Cov613.switch_after_mod		
 613.5	behaviour	proved	LayersAlways.laid_after_window		
-613.6	behaviour	proved	PTLock.locked_first		
+613.6	behaviour	partial	PTLock.locked_first; LayerInteractions.lockedPT_source_independent; LayerInteractions.opalescence_newer; LayerInteractions.humility_newer		P/T sublayer locking is proved. A configured Humility and Opalescence board carries affected IDs from layers 4 and 6 to layer 7b. Automatic cross-layer locking by the general card compiler remains open.
 613.7	behaviour	proved	Assimilate.later_control_wins		
 613.7a	behaviour	proved	GameStatic.static_ts		
 613.7b	behaviour	proved	CovR95c.new_control_effect_latest		
