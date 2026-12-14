@@ -105,6 +105,30 @@ theorem cast_faceIn (s : FC) (j k pl : Nat) (o : GO) (h : findHand s.cc.c.ps.s.g
     findCast (faceIn s j k).cc.c.ps.s.g pl j = some (o.showAlt k) := by
   unfold findCast; rw [hand_faceIn s j k pl o h]
 
+/-- Selecting a face keeps the caster: only the zone, holder, and cast
+permissions participate in caster selection. -/
+theorem castPl_faceIn (s : FC) (j k : Nat) :
+    castPl (faceIn s j k).cc.c.ps.s.g (faceIn s j k).cc.c.ps.holder j =
+      castPl s.cc.c.ps.s.g s.cc.c.ps.holder j := by
+  have identity :
+      castIdentity (faceIn s j k).cc.c.ps.s.g j = castIdentity s.cc.c.ps.s.g j := by
+    unfold castIdentity objById
+    change ((s.cc.c.ps.s.g.objs.map (faceH j k)).find? (fun o => o.p.id == j)).map
+        (fun o => (o.zone, holderOf o)) = _
+    rw [List.find?_map]
+    have key : ((fun o : GO => o.p.id == j) ∘ faceH j k) = (fun o : GO => o.p.id == j) := by
+      funext o
+      simp [Function.comp, (faceH_kept j k o).1]
+    rw [key]
+    cases s.cc.c.ps.s.g.objs.find? (fun o => o.p.id == j) with
+    | none => rfl
+    | some o =>
+      have kept := faceH_kept j k o
+      simp [kept.2.1, holderOf, kept.2.2.2.1, kept.2.2.2.2]
+  unfold castPl
+  rw [identity]
+  rfl
+
 /-- THEOREM (709.3a / 712.8c / 716.3a / 719.3a / 721.3a, general form): only the chosen set of
 characteristics is evaluated. If the loop's announcement check (601.2b-c: modes, X, targets, not a
 land) fails for the CHOSEN set's name, the cast does not happen, whatever the card's other sets
@@ -123,7 +147,7 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
       simp only [Bool.and_eq_true, beq_iff_eq] at hp; exact hp.1.1
     have hnm : (o.showAlt (k + 1)).p.name = f.name := by rw [showAlt_alt o k f hf]; rfl
     rw [castC_illegal R ctr cpy dest tgt legal X a (faceIn s j (k + 1)) j md x tg (o.showAlt (k + 1)) hd
-      (cast_faceIn s j (k + 1) _ o hh) (by rw [hid, hnm]; exact hc)]
+      (by rw [castPl_faceIn]; exact cast_faceIn s j (k + 1) _ o hh) (by rw [hid, hnm]; exact hc)]
     simp [faceBack, faceIn_fresh]
   · rfl
 

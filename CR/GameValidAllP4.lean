@@ -49,16 +49,25 @@ def costX (R : Rules) (nm x : Nat) : Nat → Cost :=
 
 /-! ## 608.2g casting during a resolution: who casts, what it costs -/
 
-/-- the caster of a castC input: the player an effect lets cast object i now, else the priority holder -/
+/-- The zone and holder identify a card for caster selection. Changing the
+card's face does not change either. -/
+def castIdentity (g : Game) (i : Nat) : Option (Zone × Nat) :=
+  (objById g i).map (fun o => (o.zone, holderOf o))
+
+def castPlFromZone (g : Game) (holder i : Nat) (id : Option (Zone × Nat)) : Nat :=
+  match id with
+  | some (.exile, _) =>
+    if lastFor g holder i && laterOK g i then holder
+    else ((mates g holder).find? (fun pl => seatAllowed g holder pl && lastFor g pl i && laterOK g i)).getD holder
+  | some (_, owner) => if seatAllowed g holder owner then owner else holder
+  | none => holder
+
+/-- A free cast uses its designated caster. Otherwise an ordinary cast uses
+the priority holder, and a Giant cast can use a teammate entitled to the card. -/
 def castPl (g : Game) (holder i : Nat) : Nat :=
   match g.fcast.find? (fun f => f.2.1 == i) with
   | some f => f.1
-  | none =>
-    if !shared g || (findCast g holder i).isSome then holder
-    else
-      let permitted := (mates g holder).find? (fun pl => seatAllowed g holder pl && (findCast g pl i).isSome)
-      let owner := (objById g i).map holderOf
-      (permitted.orElse (fun _ => owner.filter (seatAllowed g holder))).getD holder
+  | none => if shared g then castPlFromZone g holder i (castIdentity g i) else holder
 
 def zeroCost : Cost := { colored := {}, generic := 0 }
 
