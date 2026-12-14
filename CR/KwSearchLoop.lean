@@ -1,5 +1,6 @@
 import CR.Dig
 import CR.ActEv
+import CR.CovR93
 /-!
 # 702.53 transmute, 702.60 ripple, 702.71 transfigure on the loop (R28)
 
@@ -260,5 +261,91 @@ theorem ripple_grants (pl nm : Nat) (ids : List Nat) (g : Game) (pq : Nat × Nat
 permutation of the old ones (no card leaves the library this way) -/
 theorem ripple_bottom_perm (pl nm : Nat) (ids : List Nat) (g : Game) :
     ((EffI.bottom pl (fun o => ids.contains o.p.id && o.p.name != nm)).run g).objs.Perm g.objs := botObjs_perm g pl _
+
+/-! ## One library search with several requests, and simultaneous searches -/
+
+structure SearchRequest where
+  quality : Option (GO → Bool) := none
+  destination : Zone
+
+structure LibrarySearch where
+  player : Nat
+  owner : Nat
+  key : Nat
+  requests : List SearchRequest
+  extent : Game → Option Nat := fun _ => none
+
+abbrev SearchView := LibrarySearch × List Nat
+
+/-- A configured replacement can restrict which part of a library the
+player searches, including a portion of zero cards. -/
+def searchView (job : LibrarySearch) (g : Game) : List Nat :=
+  let library := g.objs.filter (isZ .library job.owner)
+  let visible := (job.extent g).map (fun n => library.take n) |>.getD library
+  visible.map (·.p.id)
+
+private def captureSearches (jobs : List LibrarySearch) (use : List SearchView → EffI) : EffI :=
+  match jobs with
+  | [] => use []
+  | job :: rest =>
+    ReplGame.lookL (searchView job) fun viewed =>
+      captureSearches rest (fun views => use ((job, viewed) :: views))
+
+def searchEvent (searcher owner : Nat) : Event :=
+  .ext ActEv.evTag [20, Int.ofNat searcher, Int.ofNat owner]
+
+def recordSearch (searcher owner : Nat) : EffI :=
+  .book (fun g => { g with evs := g.evs ++ [searchEvent searcher owner] })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def viewSearches (views : List SearchView) : EffI :=
+  views.foldr (fun (job, ids) next => .seq (CovR93.lookE job.player ids) next) (.prims 0 [])
+
+private def readSearchChoices (job : LibrarySearch) (viewed : List Nat)
+    (index : Nat) (requests : List SearchRequest) (use : EffI → EffI) : EffI :=
+  match requests with
+  | [] => use (.prims 0 [])
+  | request :: rest =>
+    ReplGame.lookL (fun g =>
+      let candidates := viewed.filter fun id =>
+        (objById g id).any (fun o => request.quality.all (fun qualifies => qualifies o))
+      let pick := g.picks (job.player, job.key + index)
+      if pick != 0 && candidates.contains (pick - 1) then [pick - 1]
+      else if request.quality.isNone then candidates.head?.toList
+      else []) fun
+      | id :: _ =>
+        readSearchChoices job (viewed.erase id) (index + 1) rest (fun moves =>
+          use (.seq (.first (fun o => o.p.id == id && isZ .library job.owner o) request.destination) moves))
+      | [] => readSearchChoices job viewed (index + 1) rest use
+
+private def planSearches (views : List SearchView) (use : EffI → EffI) : EffI :=
+  match views with
+  | [] => use (.prims 0 [])
+  | (job, viewed) :: rest =>
+    readSearchChoices job viewed 0 job.requests fun moves =>
+      planSearches rest (fun others => use (.seq moves others))
+
+private def searchOrder (g : Game) (seats active : Nat) (jobs : List LibrarySearch) : List Nat :=
+  let actual := jobs.zipIdx.filter (fun (job, _) => liveP g job.player && !job.requests.isEmpty)
+  (actual.mergeSort fun a b =>
+    decide (triggerOrderKey g seats active a.1.player ≤ triggerOrderKey g seats active b.1.player)).map (·.2)
+
+/-- All players have their private views before reading choices in APNAP
+order. Each job searches once, no matter how many requests it contains.
+Every choice is made before the chosen cards start moving. -/
+def searchLibraries (seats active : Nat) (jobs : List LibrarySearch) : EffI :=
+  ReplGame.lookL (fun g => searchOrder g seats active jobs) fun ordered =>
+    captureSearches (ordered.filterMap fun i => jobs[i]?) fun views =>
+      .seq (viewSearches views)
+        (.seq (views.foldr (fun (job, _) next => .seq (recordSearch job.player job.owner) next) (.prims 0 []))
+          (planSearches views id))
+
+def youSearchLibrary : GPat := fun o event =>
+  match event with
+  | .ext tag [20, searcher, _] => tag == ActEv.evTag && searcher == (o.p.ctrl : Int)
+  | _ => false
+
+theorem recordSearch_event (searcher owner : Nat) (g : Game) :
+    ((recordSearch searcher owner).run g).evs = g.evs ++ [searchEvent searcher owner] := rfl
 
 end CR.KwSearchLoop

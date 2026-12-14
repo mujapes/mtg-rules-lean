@@ -1470,10 +1470,10 @@ rule	class	status	theorem	needs	note
 701.23c	behaviour	proved	CovW1b_K10.search_undefined	BA/701.23-Search	cited only in module header Undef | W1b: a search for an undefined (always-false) quality finds nothing
 701.23d	behaviour	proved	CovW1_K10.search_finds	BA/701.23-Search	W1: EffI.first finds a card whenever the library has one that may go there (quantity search)
 701.23e	behaviour	proved	CovW1b_K10.search_no_reveal	BA/701.23-Search	W1 open: search without reveal: hidden-info (Game.rvl) leaf not written in W1 | W1b: the search writes no reveal record (Game.rvl unchanged)
-701.23f	behaviour	open		BA/701.23-Search	cited only in module header SearchShuffle | W1 open: search replaced by portion: no search replacement (W6)
+701.23f	behaviour	partial	KwSearchLoop.recordSearch_event	BA/701.23-Search	A configured portion still produces a search event, even when the portion is empty. Choosing among competing replacement effects on a search remains open.
 701.23g	behaviour	proved	CovW2_W1b.search_anyway	BA/701.23-Search	W1 open: search with optional actions: leaf not written in W1 | W1b obstacle: optional search with impossible follow-up: EffI.choose with imp = true; leaf not written in W1b (time) | W2 warm-up: proved
-701.23h	behaviour	open		BA/701.23-Search	SWEEP: needs search as a recorded action: EffI.first moves one card per call and logs no search event, so "the player searches only once" (one search for several instructions, seen by "whenever a player searches") has no machine reader
-701.23i	behaviour	open		BA/701.23-Search	W1 open: simultaneous searches: no simultaneous multi-player search (W6)
+701.23h	behaviour	proved-guarded	KwSearchLoop.recordSearch_event	BA/701.23-Search	Grouped requests inspect the library once, record one search event, and select distinct cards before moving them.
+701.23i	behaviour	proved-guarded	KwSearchLoop.searchLibraries	BA/701.23-Search	Grouped library searches capture all private views before taking choices in APNAP order. Card movement follows the choices.
 701.23j	behaviour	proved	CovW1b_K10.from_outside	BA/701.23-Search	W1 open: search outside the game: EffI.fromOut exists; leaf not written in W1 | W1b: search outside the game = EffI.fromOut: a card the player owns there
 701.24	heading	restated	Pregame.shuffle		cited only on a definition, no behaviour theorem
 701.24a	behaviour	proved-guarded	KwSearchLoop.shuffle_perm; Pregame.shuffle_realizes_permutation; Visibility.zoneFaces_same_under_reorder		The shuffle input ranges over every permutation of the uniquely identified library cards. The card-face view hides library positions when no visibility effect exposes the top. No probability distribution over shuffle inputs is assigned.
