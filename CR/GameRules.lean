@@ -154,6 +154,7 @@ theorem pass_or_declare (D : DRules) (s : FC) (h : passOK D s (.m .pass) = false
 theorem cgate_none (s : FC) (i : FIn) : cgate {} s i = true := by
   cases i with
   | m mv _ => cases mv <;> simp [cgate]
+  | castC => simp [cgate]
   | _ => rfl
 
 theorem gate_none (s : FC) (i : FIn) (hi : ∀ as, i ≠ .attack as) (hb : ∀ B, i ≠ .block B) :

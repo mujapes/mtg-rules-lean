@@ -18,7 +18,7 @@ rule	class	status	theorem	needs	note
 100.6a	none	open			
 100.6b	none	open			
 100.7	none	open			
-101.1	behaviour	open		S101-TheMagicGoldenRules	W0b -> W6: golden rule: card text overriding rules is the card data parameterisation of the machine (Rules/oracles); no single theorem; needs a reclass review
+101.1	behaviour	partial	CastGate.ruleOfLaw_blocks_cast; CastGate.ruleOfLaw_blocks_legacy_cast; CastGate.ruleOfLaw_inactive	S101-TheMagicGoldenRules	Rule of Law overrides both cast inputs when its ability is live and that caster has already cast a spell this turn. The gate leaves other inputs, including concession, alone. General card-overrides-rule coverage is incomplete.
 101.2	behaviour	proved	BlockGame.lure_menace		
 101.2a	none	open		S101-TheMagicGoldenRules	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 101.3	behaviour	proved	ResolveM.impossible_skipped		R112: restated on the machine (ResolveM.impossible_skipped)

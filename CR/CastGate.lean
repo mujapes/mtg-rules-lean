@@ -51,8 +51,44 @@ def castName (s : FC) (pl i : Nat) : Option Nat := (findHand s.cc.c.ps.s.g pl i)
 
 def cgate (P : CPerm) (s : FC) : FIn → Bool
   | .m (.cast pl i) _ => !((castName s pl i).any (P.cantCast s pl))
+  | .castC i .. =>
+    let g := s.cc.c.ps.s.g
+    let player := castPl g s.cc.c.ps.holder i
+    !((objById g i).any (fun o => P.cantCast s player o.p.name))
   | .m (.act pl src _ _) _ => !P.cantAct s pl src
   | _ => true
+
+/-- Count successful cast events in the current turn, including casts from
+zones other than the hand and casts during resolution. -/
+def hasCastThisTurn (g : Game) (player : Nat) : Bool :=
+  (g.evs.drop g.tst).any (fun e => match e with
+    | .cast _ _ caster => caster == player
+    | _ => false)
+
+theorem hasCastThisTurn_logged (g : Game) (id name player : Nat)
+    (logged : Event.cast id name player ∈ g.evs.drop g.tst) : hasCastThisTurn g player = true :=
+  List.any_eq_true.mpr ⟨_, logged, by simp⟩
+
+/-- The source's ability is looked up after layer 6. A copy can supply the
+restriction, while a source that loses the ability stops supplying it. -/
+def ruleOfLawActive (name : Nat) (g : Game) : Bool :=
+  g.objs.any fun o => onBf o &&
+    !(abNow (fun n => if n == name then [()] else []) g o.p).isEmpty
+
+/-- Rule of Law adds its prohibition to the ones already in force. -/
+def withRuleOfLaw (name : Nat) (P : CPerm) : CPerm :=
+  { P with cantCast := fun s player card => P.cantCast s player card ||
+      (ruleOfLawActive name s.cc.c.ps.s.g && hasCastThisTurn s.cc.c.ps.s.g player) }
+
+theorem ruleOfLaw_inactive (name : Nat) (P : CPerm) (s : FC) (player card : Nat)
+    (inactive : ruleOfLawActive name s.cc.c.ps.s.g = false) :
+    (withRuleOfLaw name P).cantCast s player card = P.cantCast s player card := by
+  simp [withRuleOfLaw, inactive]
+
+theorem ruleOfLaw_first_cast (name : Nat) (P : CPerm) (s : FC) (player card : Nat)
+    (first : hasCastThisTurn s.cc.c.ps.s.g player = false) :
+    (withRuleOfLaw name P).cantCast s player card = P.cantCast s player card := by
+  simp [withRuleOfLaw, first]
 
 section run
 variable (R : Rules) (P : CPerm) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -91,6 +127,24 @@ theorem cant_beats_flash (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s
     cstep R P ctr cpy dest tgt legal X a s (.m (.cast pl i)) = s := by
   have : cgate P s (.m (.cast pl i)) = false := by simp [cgate, castName, ho, hc]
   simp [cstep, this]
+
+theorem ruleOfLaw_blocks_legacy_cast (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a)
+    (s : FC) (name player id : Nat) (o : GO)
+    (source : findHand s.cc.c.ps.s.g player id = some o)
+    (active : ruleOfLawActive name s.cc.c.ps.s.g = true)
+    (already : hasCastThisTurn s.cc.c.ps.s.g player = true) :
+    cstep R (withRuleOfLaw name P) ctr cpy dest tgt legal X a s (.m (.cast player id)) = s := by
+  apply cant_beats_flash _ _ _ _ _ _ _ _ _ _ _ _ _ source
+  simp [withRuleOfLaw, active, already]
+
+theorem ruleOfLaw_blocks_cast (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a)
+    (s : FC) (name id : Nat) (o : GO) (md x : Nat) (targets : List Tgt)
+    (alt : Option Nat) (adds divs : List Nat) (fd : Bool)
+    (source : objById s.cc.c.ps.s.g id = some o)
+    (active : ruleOfLawActive name s.cc.c.ps.s.g = true)
+    (already : hasCastThisTurn s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder id) = true) :
+    cstep R (withRuleOfLaw name P) ctr cpy dest tgt legal X a s (.castC id md x targets alt adds divs fd) = s := by
+  simp [cstep, cgate, source, withRuleOfLaw, active, already]
 
 theorem cant_act_nothing (R : Rules) (P : CPerm) (ctr cpy dest tgt legal X a) (s : FC) (pl src k : Nat) (cs : List Nat)
     (hc : P.cantAct s pl src = true) :
@@ -181,6 +235,7 @@ theorem none_same (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
   have hg : cgate {} s i = true := by
     cases i with
     | m mv _ => cases mv <;> simp [cgate]
+    | castC => simp [cgate]
     | _ => rfl
   simp only [cstep, hg, ite_true, hR]
 
