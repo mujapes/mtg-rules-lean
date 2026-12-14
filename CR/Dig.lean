@@ -63,13 +63,31 @@ def lastObj (g : Game) : Nat → Nat → Option GO
       | some n => lastObj g f n
       | none => none
 
+/-- Read the X chosen for a particular cast. None distinguishes a cast
+without a record from a player who chose zero. -/
+def recordedCastX (g : Game) (spell : Nat) : Option Nat :=
+  (((g.ext 55).find? (fun row => row.head? == some (spell : Int))).bind
+    (fun row => row[1]?)).map Int.toNat
+
+/-- 107.3g/h: an object's printed mana-cost X is zero off the stack. A
+spell retains the X chosen for its casting cost. -/
+def manaCostX (g : Game) (o : GO) : Nat :=
+  if o.zone = .stack then (recordedCastX g o.p.id).getD 0 else 0
+
+def manaValueNow (R : Rules) (g : Game) (o : GO) : Nat :=
+  R.mv o.p.name + R.xs o.p.name * manaCostX g o
+
+theorem off_stack_mana_value (R : Rules) (g : Game) (o : GO) (h : o.zone ≠ .stack) :
+    manaValueNow R g o = R.mv o.p.name := by
+  simp [manaValueNow, manaCostX, h]
+
 /-- 202.3e: the cascading spell's mana value (card MV + X times the {X} count, X from its cast
 choices), and its controller, read when the trigger resolves -/
 def cascLoop (R : Rules) (g : Game) (chs : List (Nat × (Nat × Nat × List Tgt))) (sid : Nat) : EffI :=
   match lastObj g (g.evs.length + 1) sid with
   | none => .prims sid []
   | some o =>
-    let x := ((chs.lookup sid).map (·.2.1)).getD 0
+    let x := (recordedCastX g sid).getD (((chs.lookup sid).map (·.2.1)).getD 0)
     cascE o.p.ctrl (cascKey + 1 + sid) cascKey (R.mv o.p.name + R.xs o.p.name * x) R.isLand R.mv R.smv (g.objs.length + 1)
 
 end CR.Dig
