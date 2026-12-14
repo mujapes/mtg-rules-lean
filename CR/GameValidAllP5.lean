@@ -30,7 +30,7 @@ theorem advance_active_lt (n : Nat) (hn : 0 < n) (a : Bool) (p : TurnPos) (h : p
     · exact Nat.mod_lt _ hn
 
 theorem nextSeat_lt (n : Nat) (hn : 0 < n) (g : Game) (cur : Nat) : nextSeat n g cur < n := by
-  unfold nextSeat; split <;> exact Nat.mod_lt _ hn
+  exact Nat.mod_lt _ hn
 
 theorem advanceG_active_lt (n : Nat) (hn : 0 < n) (g : Game) (a : Bool) (p : TurnPos) (h : p.active < n) :
     (advanceG n g a p).active < n := by
@@ -66,12 +66,27 @@ theorem advanceG_in (n : Nat) (g : Game) (a : Bool) (p : TurnPos) (hu : (advance
     exact this.2
   | none =>
   simp only [Option.getD]
+  have fallback : (g.pls[(p.active + 1 +
+      (nextSeatOffset n g p.active (fun _ => true)).getD 0) % n]?).any
+        (fun x => !x.lost) = true := by
+    unfold nextSeatOffset
+    simp only [Bool.and_true]
+    cases hf : (List.range n).find? (fun k =>
+        (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost)) with
+    | some k => simpa [hf] using List.find?_some hf
+    | none =>
+      obtain ⟨k, hk, hi⟩ := h
+      have := List.find?_eq_none.mp hf k (List.mem_range.mpr hk)
+      simp_all
   unfold nextSeat
-  cases hf : (List.range n).find? (fun k => (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost)) with
-  | some k => have h2 := List.find?_some hf; simp only [hf]; exact h2
-  | none =>
-    obtain ⟨k, hk, hi⟩ := h
-    have := List.find?_eq_none.mp hf k (List.mem_range.mpr hk); simp_all
+  split
+  · cases ho : nextSeatOffset n g p.active (fun seat => teamOf g seat != teamOf g p.active) with
+    | some k =>
+      have hk := List.find?_some ho
+      simp only [Bool.and_eq_true] at hk
+      simpa [ho] using hk.1
+    | none => simpa [ho] using fallback
+  · exact fallback
 
 def FCPrio (n : Nat) (s : FC) : Prop := PrioOK n s.cc.c ∧ s.pos.active < n
 

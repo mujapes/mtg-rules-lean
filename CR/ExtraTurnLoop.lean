@@ -42,6 +42,17 @@ theorem next_normal (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
     split at hu <;> contradiction
   simp [advanceG, hn, hu, hx]
 
+/-- 805.4: ordinary Two-Headed Giant turns advance to the next live opposing
+team, even if a teammate is still in the next seat. -/
+theorem next_normal_opposing (n : Nat) (g : Game) (a : Bool) (p : TurnPos)
+    (hu : (advance n a p).step = .untap) (hx : xtNext n g = none)
+    (hs : shared g = true)
+    (h : ∃ k, k < n ∧ (g.pls[(p.active + 1 + k) % n]?).any (fun x => !x.lost) = true ∧
+      teamOf g ((p.active + 1 + k) % n) ≠ teamOf g p.active) :
+    teamOf g (advanceG n g a p).active ≠ teamOf g p.active := by
+  rw [next_normal n g a p hu hx]
+  exact nextSeat_opposing n g p.active hs h
+
 /-- THEOREM (500.7 "most recently created is taken first"): after a second extra-turn effect the
 newest owed player (in the game) takes the next turn -/
 theorem lifo (n : Nat) (g : Game) (pl : Nat) (h : xtOK n ((extraTurnE pl).run g) pl = true) :
