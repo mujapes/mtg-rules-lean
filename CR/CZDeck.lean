@@ -969,29 +969,44 @@ theorem cancelDepartedPlaneswalks_ok (before : Game) (n : Nat) (s : FC)
 
 /-- 901.15b: communal cards belong to the current planar controller.
 Assign that owner before the ordinary departure purge runs. -/
-def communalPlanarObject (ids : List Nat) (controller : Nat) (o : GO) : GO :=
+def assignPlanarObject (shared : Bool) (ids : List Nat) (controller : Nat) (o : GO) : GO :=
   if o.zone == .command && ids.contains o.p.id &&
     (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) then
-    { o with owner := controller, p := { o.p with ctrl := controller } }
+    { o with owner := if shared then controller else o.owner, p := { o.p with ctrl := controller } }
   else o
 
-def assignCommunalPlanarOwner (g : Game) : Game :=
-  match sharedPlanarSlot g with
-  | none => g
-  | some slot =>
-    let ids := deck g kPlanar slot ++ ups g kPlanar slot
-    { g with objs := g.objs.map (communalPlanarObject ids (planarController g.view)) }
+def assignPlanarControl (g : Game) : Game :=
+  let slot := sharedPlanarSlot g
+  let ids := match slot with
+    | none => idsK g.ext upTag kPlanar
+    | some owner => deck g kPlanar owner ++ ups g kPlanar owner
+  if ids.isEmpty then g
+  else { g with objs := g.objs.map (assignPlanarObject slot.isSome ids (planarController g.view)) }
 
 theorem communalPlanarObject_owner (g : Game) (slot : Nat) (o : GO)
     (shared : sharedPlanarSlot g = some slot) (present : o ∈ g.objs)
     (zone : o.zone = .command) (selected : o.p.id ∈ deck g kPlanar slot ++ ups g kPlanar slot)
     (planar : (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) = true) :
-    ∃ next ∈ (assignCommunalPlanarOwner g).objs,
+    ∃ next ∈ (assignPlanarControl g).objs,
       next.p.id = o.p.id ∧ next.owner = planarController g.view ∧ next.p.ctrl = planarController g.view := by
   refine ⟨{ o with owner := planarController g.view, p := { o.p with ctrl := planarController g.view } },
     ?_, rfl, rfl, rfl⟩
-  simp only [assignCommunalPlanarOwner, shared]
-  exact List.mem_map.mpr ⟨o, present, by simp [communalPlanarObject, zone, selected, planar]⟩
+  have nonempty : (deck g kPlanar slot ++ ups g kPlanar slot).isEmpty = false := by
+    cases cards : deck g kPlanar slot ++ ups g kPlanar slot <;> simp [cards] at selected ⊢
+  simp only [assignPlanarControl, shared, nonempty, Bool.false_eq_true, ite_false, Option.isSome_some]
+  exact List.mem_map.mpr ⟨o, present, by simp [assignPlanarObject, zone, selected, planar]⟩
+
+theorem faceUpPlanarObject_controller (g : Game) (o : GO)
+    (personal : sharedPlanarSlot g = none) (present : o ∈ g.objs)
+    (zone : o.zone = .command) (up : o.p.id ∈ idsK g.ext upTag kPlanar)
+    (planar : (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon) = true) :
+    ∃ next ∈ (assignPlanarControl g).objs,
+      next.p.id = o.p.id ∧ next.owner = o.owner ∧ next.p.ctrl = planarController g.view := by
+  have nonempty : (idsK g.ext upTag kPlanar).isEmpty = false := by
+    cases ids : idsK g.ext upTag kPlanar <;> simp [ids] at up ⊢
+  refine ⟨{ o with p.ctrl := planarController g.view }, ?_, rfl, rfl, rfl⟩
+  simp only [assignPlanarControl, personal, nonempty, Bool.false_eq_true, ite_false, Option.isSome_none]
+  exact List.mem_map.mpr ⟨o, present, by simp [assignPlanarObject, zone, up, planar]⟩
 
 theorem purge_keeps_live_owner (s : WG) (o : GO) (present : o ∈ s.g.objs)
     (controls : o.p.ctrl = o.owner) (live : GameLeaveAll.lostAt s.g o.owner = false) :
@@ -1016,41 +1031,33 @@ theorem purge_keeps_live_owner (s : WG) (o : GO) (present : o ∈ s.g.objs)
       exact ih s present live
 
 def communalPlanarFC (s : FC) : FC :=
-  { s with cc.c := setGame (assignCommunalPlanarOwner s.cc.c.ps.s.g) s.cc.c }
+  { s with cc.c := setGame (assignPlanarControl s.cc.c.ps.s.g) s.cc.c }
 
 theorem communalPlanarFC_ok (s : FC) (h : FCOK s) : FCOK (communalPlanarFC s) := by
   let g := s.cc.c.ps.s.g
-  have ids : (assignCommunalPlanarOwner g).objs.map (fun o => (o.p.id, o.zone)) =
-      g.objs.map (fun o => (o.p.id, o.zone)) := by
-    unfold assignCommunalPlanarOwner
-    split
-    · rfl
-    · rw [List.map_map]
-      apply List.map_congr_left
-      intro o _
-      unfold Function.comp communalPlanarObject
-      split <;> rfl
-  have zoneToken : (assignCommunalPlanarOwner g).objs.map zt = g.objs.map zt := by
-    unfold assignCommunalPlanarOwner
-    split
-    · rfl
-    · rw [List.map_map]
-      apply List.map_congr_left
-      intro o _
-      unfold Function.comp communalPlanarObject
-      split <;> rfl
-  have fresh : (assignCommunalPlanarOwner g).fresh = g.fresh := by
-    unfold assignCommunalPlanarOwner
-    split <;> rfl
-  have onBoard (id : Nat) : onBfId (assignCommunalPlanarOwner g) id = onBfId g id := by
-    unfold assignCommunalPlanarOwner onBfId
-    split
-    · rfl
-    · rw [List.any_map]
+  have frame {α : Type} (read : GO → α)
+      (kept : ∀ shared ids controller o, read (assignPlanarObject shared ids controller o) = read o) :
+      (assignPlanarControl g).objs.map read = g.objs.map read := by
+    unfold assignPlanarControl
+    dsimp only
+    split <;> split
+    all_goals first | rfl | (rw [List.map_map]; exact List.map_congr_left (fun o _ => kept _ _ _ o))
+  have ids := frame (fun o => (o.p.id, o.zone)) (by intro shared ids controller o; unfold assignPlanarObject; split <;> rfl)
+  have zoneToken := frame zt (by intro shared ids controller o; unfold assignPlanarObject; split <;> rfl)
+  have fresh : (assignPlanarControl g).fresh = g.fresh := by
+    unfold assignPlanarControl
+    dsimp only
+    split <;> split <;> rfl
+  have onBoard (id : Nat) : onBfId (assignPlanarControl g) id = onBfId g id := by
+    unfold assignPlanarControl onBfId
+    dsimp only
+    split <;> split
+    all_goals first | rfl | (
+      rw [List.any_map]
       apply List.any_congr rfl
       intro o
-      unfold Function.comp communalPlanarObject
-      split <;> rfl
+      unfold Function.comp assignPlanarObject
+      split <;> rfl)
   refine ⟨setGame_inv _ s.cc.c h.1 ids fresh zoneToken,
     v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1, ?_⟩
   exact ⟨fun id mem => (onBoard id).trans (h.2.2.1 id mem),
