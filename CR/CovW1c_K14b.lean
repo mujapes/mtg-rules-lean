@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ReplGame
 /-!
 # W1c K14 (B3): a melded / merged permanent and its components leave in the SAME effect
 
@@ -36,6 +37,72 @@ theorem id_book : BookOnly (fun g : Game => g) := fun _ => ⟨rfl, Nat.le_refl _
 def leaveParts (t : Nat) (z : Zone) : EffI :=
   .look (fun g => nComp g t) fun k =>
     .seq (.leave t z) (.seq (firsts t z k) (.gen (clearH t) (fun g => g) (clearH_kept t) id_book))
+
+private def departedInto (g : Game) (start id : Nat) : List Nat :=
+  ((g.evs.drop start).findSome? fun
+    | .zone old new .battlefield zone =>
+      if old == id && (zone == .graveyard || zone == .exile || zone == .command) then
+        some [new, ReplGame.zc zone]
+      else none
+    | _ => none).getD []
+
+private def liveCard (g : Game) (zone : Zone) (id : Nat) : Bool :=
+  (objById g id).any (fun o => o.zone == zone && !o.token && !o.copy && !o.emblem) &&
+    !downNow g id
+
+/-- A continuation follows only live identities produced by this instruction.
+Check each original component independently and retain the permanent's own
+successor first. -/
+def partReceipts (g : Game) (start main : Nat) (zone : Zone) (components : List Nat) : List Nat :=
+  let arrived := components.filterMap fun id =>
+    (g.evs.drop start).findSome? fun
+      | .zone old fresh origin destination =>
+        if origin == .phased && old == id && destination == zone && liveCard g zone fresh then some fresh else none
+      | _ => none
+  if liveCard g zone main && arrived.length == components.length then main :: arrived else []
+
+private def clearParts (t : Nat) : EffI := .gen (clearH t) id (clearH_kept t) id_book
+
+/-- 713.8c: after the permanent's real departure, move its captured
+components to that public destination and apply the continuation to each
+current card produced by the moves. -/
+def leavePartsThen (permanent : Nat) (destination : Zone) (next : Nat → EffI) : EffI :=
+  ReplGame.lookL (fun g => (g.objs.filter (isComp permanent)).map (·.p.id)) fun components =>
+  .look (fun g => g.evs.length) fun start =>
+    .seq (.leave permanent destination)
+      (ReplGame.lookL (fun g => departedInto g start permanent) fun
+        | [main, code] =>
+          let zone := ReplGame.zd code
+          let moves := components.foldr (fun component after =>
+            .seq (.first (fun o => o.p.id == component && isComp permanent o) zone) after)
+            (clearParts permanent)
+          .seq moves (ReplGame.lookL (fun g => partReceipts g start main zone components) fun cards =>
+            cards.foldr (fun id after => .seq (next id) after) (.prims 0 []))
+        | _ => .prims 0 [])
+
+theorem partReceipts_live (g : Game) (start main : Nat) (zone : Zone) (parts : List Nat)
+    (card : Nat) (found : card ∈ partReceipts g start main zone parts) :
+    liveCard g zone card = true := by
+  dsimp only [partReceipts] at found
+  split at found
+  · rename_i valid
+    rcases List.mem_cons.mp found with rfl | other
+    · simp only [Bool.and_eq_true] at valid
+      exact valid.1
+    · obtain ⟨part, _, receipt⟩ := List.mem_filterMap.mp other
+      obtain ⟨_, event, _, _, matched, _⟩ := List.findSome?_eq_some_iff.mp receipt
+      cases event with
+      | zone old fresh origin destination =>
+        change (if origin == .phased && old == part && destination == zone && liveCard g zone fresh
+          then some fresh else none) = some card at matched
+        split at matched
+        · rename_i hit
+          simp only [Bool.and_eq_true] at hit
+          cases matched
+          exact hit.2
+        · contradiction
+      | _ => contradiction
+  · contradiction
 
 theorem firstTo_count (t : Nat) (z : Zone) (hz : z ≠ .phased) (f : Nat) :
     ∀ (l : List GO) (r : List GO × Event), firstTo (isComp t) z f l = some r →
