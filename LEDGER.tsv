@@ -2374,7 +2374,7 @@ rule	class	status	theorem	needs	note
 702.174b	behaviour	open		BK/702.174-Gift	SWEEP: needs the gift trigger on permanents: "when this enters, if its gift cost was paid" needs an enters trigger whose intervening if reads KwAddPaid.permPaid through spellOfPerm; the kwT table has no entry-with-paid-cost condition (the spell part is effMX, 702.174k)
 702.174c	behaviour	proved	SplitR101c2.gift_triggers	BK/702.174-Gift	a
 702.174d	behaviour	proved	SplitR101c2.gift_food_new	BK/702.174-Gift	a
-702.174e	behaviour	open	KwAddLoop.giftCard	sibling def is the content (giftCard = draw)	SWEEP: no distinct machine consequence: "gift a card" is KwAddLoop.giftCard = EffI.draw for the chosen player (card data); a theorem would only repeat that definition
+702.174e	behaviour	proved-guarded	KwAddLoop.giftCard_promised; KwAddLoop.giftCard_empty	Gift	A promised card gift draws the recipient’s top card before the rest of the spell, or records an empty-library draw attempt. The card effect supplies the selected recipient.
 702.174f	behaviour	open		BK/702.174-Gift	W2 open: as 702.174e
 702.174g	behaviour	proved	SplitR101c2.gift_turn_to_chosen	BK/702.174-Gift	b
 702.174h	behaviour	open		BK/702.174-Gift	W2 open: as 702.174e
@@ -2809,7 +2809,7 @@ rule	class	status	theorem	needs	note
 726.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: holder reading passes the designation to the active player when the holder has left; the "next player in turn order" fallback (active player leaving) not written | W3: the holder reading (CovW3_K26.holderV) passes the monarch to the active player, else the next player in turn order still in the game, else nobody, as the holder leaves
 726.5	behaviour	open		B9	W3 open: static effects reading "the monarch" when there is none: no static effect reads CovW3_K26.holder (no statement beyond holder = none)
 727.1	behaviour	proved	CovW3_K26.none_at_start	B9	W3: initiative = ext tag 64 record; none until an effect gives it
-727.2	behaviour	open	CovW3_K26.iniUpk_iff	B9	cited only in module header Sourceless | W3 partial: upkeep and take-the-initiative abilities are gT rows with venture effect (iniUpk_iff, iniTake_on_give, iniVenture_eff); the third ("one or more creatures deal combat damage to you") needs a once-per-damage-step batch event (dmgPl is per creature)
+727.2	behaviour	partial	CovW3_K26.iniUpk_iff; CovW3_K26.iniTake_on_give; CovW3_K26.iniVenture_eff	B9	The upkeep and taking-the-initiative triggers venture into Undercity when eligible. Damage from one or more creatures still needs grouping by controller.
 727.3	behaviour	proved	CovW3_K26.give_one	B9	W3: taking the initiative replaces the record: one holder
 727.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: as 726.4 | W3: as 726.4 for the initiative
 727.5	behaviour	proved	CovW3_K26.give_one	B9	W3: taking it again: same single record, the taking event logged again (iniTake_on_give triggers the venture ability)

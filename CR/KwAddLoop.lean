@@ -1,5 +1,6 @@
 import CR.ActLimit
 import CR.CardTypesP3
+import CR.EffDraw
 /-!
 # Additional-cost and crew-shaped keywords on the loop: 702.172 spree, 702.174 gift, 702.171 saddle (R29)
 
@@ -90,6 +91,23 @@ theorem gift_not_promised (gi : Nat) (gift rest : EffI) (adds : List Nat) (h : g
 
 /-- 702.174e "gift a card": the chosen player draws a card -/
 def giftCard (pl : Nat) : EffI := .draw pl
+
+/-- With an available card, a promised card gift gives the recipient their
+top card before the rest of the spell's instructions. -/
+theorem giftCard_promised (gi pl : Nat) (rest : EffI) (adds : List Nat) (g : Game)
+    (promise : gi ∈ adds) (hasCard : g.objs.any (isZ .library pl) = true)
+    (living : liveP g pl = true) :
+    (giftE gi (giftCard pl) rest adds).run g =
+      rest.run (drawEvG pl ((EffI.first (isZ .library pl) .hand).run g)) := by
+  rw [gift_first _ _ _ _ promise]
+  exact congrArg rest.run (EffDraw.draw_some pl g hasCard living)
+
+/-- The gift attempts the draw even if the chosen player's library is empty. -/
+theorem giftCard_empty (pl : Nat) (g : Game)
+    (empty : g.objs.any (isZ .library pl) = false) (p : SB.Pl)
+    (found : g.pls[pl]? = some p) (living : p.lost = false) :
+    ((giftCard pl).run g).pls[pl]? = some { p with drewEmpty := true } :=
+  EffDraw.draw_none_flag pl g empty p found living
 
 /-- 702.174d/f/h/i: the chosen player creates the token (profile = card data: Food, tapped Fish,
 Treasure, 8/8 Octopus) -/
