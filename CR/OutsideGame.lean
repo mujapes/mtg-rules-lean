@@ -91,12 +91,19 @@ def commanderImport (permitted : Bool) (startingNames : List Nat) (name identity
     (commanderIdentity : Nat → Nat) (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
   .look (fun g =>
     if permitted then
-      let eligible := fun c => query c && nbf dest c &&
+      let eligible := fun c => c.owner == player && query c && nbf dest c &&
         commanderImportLegal startingNames name identity commanderIdentity g player c
-      ((pickOut player eligible g.outside).map (fun found => found.1.p.id + 1)).getD 0
+      ((g.outside.findIdx? eligible).map Nat.succ).getD 0
     else 0) fun
       | 0 => .prims 0 []
-      | id + 1 => .fromOut player (fun c => c.p.id == id) dest
+      | index + 1 =>
+        -- Carry the eligibility data into fromOut so another outside card
+        -- with the same supplied ID cannot bypass the check.
+        .look (fun g => (g.outside[index]?.map (·.p.id)).getD 0) fun id =>
+          .look (fun g => (g.outside[index]?.map name).getD 0) fun selectedName =>
+            .look (fun g => (g.outside[index]?.map identity).getD 0) fun selectedIdentity =>
+              .fromOut player (fun c => c.p.id == id && name c == selectedName &&
+                identity c == selectedIdentity && CardWords.isCard c && query c) dest
 
 theorem commanderImport_forbidden (startingNames : List Nat) (name identity : GO → Nat)
     (commanderIdentity : Nat → Nat) (player : Nat) (query : GO → Bool) (dest : Zone) (g : Game) :
