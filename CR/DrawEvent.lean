@@ -72,6 +72,25 @@ def drawnHandCard (g : Game) (player firstEvent id : Nat) : Option GO :=
     | _ => false
   if events.contains (drawEv player) && moved then findHand g player id else none
 
+/-- 121.6c: the follow-up applies only to the card drawn by the original
+instruction. If a replacement applies, perform the draw instruction
+through the normal replacement step without the follow-up. -/
+def withOriginalDraw (player : Nat) (use : Nat → Nat → EffI) : EffI :=
+  .look (fun g => (ReplGame.traceG g (.draw player)).length) fun replacements =>
+    if replacements != 0 then .draw player else
+      .look (·.evs.length) fun firstEvent =>
+        .bind (.draw player) fun id =>
+          .look (fun g => (drawnHandCard g player firstEvent id).isSome.toNat) fun arrived =>
+            if arrived == 1 then use firstEvent id else .prims 0 []
+
+theorem replaced_draw_skips_followup (g : Game) (player : Nat) (use : Nat → Nat → EffI)
+    (replaced : (ReplGame.traceG g (.draw player)).length ≠ 0) :
+    (ReplGame.replT (withOriginalDraw player use)).run g =
+      (ReplGame.replT (.draw player)).run g := by
+  unfold withOriginalDraw
+  change (ReplGame.replT (if (ReplGame.traceG g (.draw player)).length != 0 then .draw player else _)).run g = _
+  rw [if_pos (by simp [replaced])]
+
 /-- The available information at the reveal decision is the drawing
 player's own observation of the new card. -/
 def mayRevealDraw (g : Game) (player firstEvent id : Nat) (allowed : Game → GO → Bool) : Bool :=
@@ -82,10 +101,9 @@ def mayRevealDraw (g : Game) (player firstEvent id : Nat) (allowed : Game → GO
 A prevented draw offers no reveal. If chosen, the public reveal lasts
 through the part of the instruction that uses the revealed card. -/
 def drawMayReveal (player key : Nat) (allowed : Game → GO → Bool) (use : Nat → EffI) : EffI :=
-  .look (·.evs.length) fun firstEvent =>
-    .bind (.draw player) fun id =>
-      .choose player key false 0 2 (fun g branch => branch == 0 || mayRevealDraw g player firstEvent id allowed)
-        (fun branch => if branch == 1 then CovR93.revealWhile [id] (use id) else .prims 0 [])
+  withOriginalDraw player fun firstEvent id =>
+    .choose player key false 0 2 (fun g branch => branch == 0 || mayRevealDraw g player firstEvent id allowed)
+      (fun branch => if branch == 1 then CovR93.revealWhile [id] (use id) else .prims 0 [])
 
 theorem reveal_offer_visible (g : Game) (player firstEvent id : Nat) (allowed : Game → GO → Bool)
     (offered : mayRevealDraw g player firstEvent id allowed = true) :
@@ -104,20 +122,13 @@ the resulting draw state alone. -/
 theorem draw_no_reveal (g : Game) (player key : Nat) (allowed : Game → GO → Bool) (use : Nat → EffI)
     (absent : drawnHandCard ((EffI.draw player).run g) player g.evs.length g.fresh = none) :
     (drawMayReveal player key allowed use).run g = (EffI.draw player).run g := by
-  let after := (EffI.draw player).run g
-  let eligible := fun board branch => branch == 0 || mayRevealDraw board player g.evs.length g.fresh allowed
-  have closed : mayRevealDraw after player g.evs.length g.fresh allowed = false := by
-    simp [after, mayRevealDraw, absent]
-  change (if pickC after player key false 0 2 eligible == 1 then
-    CovR93.revealWhile [g.fresh] (use g.fresh) else .prims 0 []).run after = after
-  have decline : pickC after player key false 0 2 eligible = 0 := by
-    unfold pickC
-    simp only [eligible, closed, Bool.false_or, Bool.or_false]
-    split
-    · rename_i selected
-      simp only [Bool.and_eq_true, beq_iff_eq] at selected
-      exact selected.2
-    · rfl
-  simp [decline, EffI.run, runPrims]
+  unfold drawMayReveal withOriginalDraw
+  change (if (ReplGame.traceG g (.draw player)).length != 0 then EffI.draw player else _).run g = _
+  split
+  · rfl
+  · change (if (drawnHandCard ((EffI.draw player).run g) player g.evs.length g.fresh).isSome.toNat == 1
+        then _ else EffI.prims 0 []).run ((EffI.draw player).run g) = _
+    rw [absent]
+    rfl
 
 end CR.DrawEvent
