@@ -99,6 +99,18 @@ theorem diesP_iff (o : GO) (e : Event) (x : Nat) : diesP o e = some x ↔ e = .z
     · intro h; cases h
     · intro h; subst h; rename_i hh; exact absurd rfl (hh o.p.id x)
 
+/-- 700.4: a dies predicate matches exactly a move from the battlefield
+to a graveyard. The old ID identifies the permanent that died. -/
+theorem dies_event (o : GO) (event : Event) :
+    (diesP o event).isSome = true ↔ ∃ new, event = .zone o.p.id new .battlefield .graveyard := by
+  constructor
+  · intro matched
+    cases found : diesP o event with
+    | none => simp [found] at matched
+    | some new => exact ⟨new, (diesP_iff o event new).mp found⟩
+  · rintro ⟨new, rfl⟩
+    simp [diesP]
+
 theorem etbP_iff (o : GO) (e : Event) (x : Nat) : etbP o e = some x ↔ ∃ old fr, e = .zone old o.p.id fr .battlefield ∧ x = o.p.id := by
   unfold etbP; split
   · rename_i old n fr
