@@ -23,7 +23,7 @@ theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
       x.p = { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } ∧
       x.alt = o.alt ∧ x.nrm = o.nrm ∧ x.lay = o.lay ∧ (copyWG s t c).stack.head? = some (s.g.fresh, 0) := by
   have hz : o.zone = .stack := by have := List.find?_some hf; simp at this; exact this.2
-  refine ⟨{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } },
+  refine ⟨spellCopyObject s c o,
     ?_, rfl, hz, rfl, rfl, rfl, rfl, rfl, ?_⟩
   · simp [copyWG, hc, hf]
   · simp [copyWG, hc, hf]

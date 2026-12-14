@@ -516,6 +516,12 @@ theorem tplayC_inv (R : Rules) (ctr) : ∀ (ms : List TMove) (c : CS), Inv c →
 /-- controller of the object with id i (the resolving spell or the source of the resolving ability) -/
 def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == i).map (·.p.ctrl)
 
+/-- A copy receives the spell's copiable values. Commander designation belongs to the original card. -/
+def spellCopyObject (s : WG) (c : Option Nat) (o : GO) : GO :=
+  { o with
+    token := false, copy := true, cmdr := none, owner := c.getD o.owner,
+    p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
+
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/
 def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
@@ -523,7 +529,7 @@ def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
   else match s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => s
   | some o =>
-    { s with g := { s.g with objs := s.g.objs ++ [{ o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }],
+    { s with g := { s.g with objs := s.g.objs ++ [spellCopyObject s c o],
                              fresh := s.g.fresh + 1 },
              stack := (s.g.fresh, 0) :: s.stack }
 
@@ -546,7 +552,7 @@ theorem copy_T2 (s : WG) (t : Nat) (c : Option Nat) (h : T2 s) : T2 (copyWG s t 
     have hflt : s.g.objs.filter (fun x => x.p.id != s.g.fresh) = s.g.objs := by
       rw [List.filter_eq_self]; intro o ho; have := h.1.1 o ho; simp; omega
     have v := freshMove s.g.objs s.g.fresh s.g.fresh
-      { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } } rfl h.1.1 h.1.2
+      (spellCopyObject s c o) rfl h.1.1 h.1.2
     rw [hflt] at v
     refine ⟨v, ⟨?_, ?_, h.2.2.2⟩⟩
     · intro x hx hs

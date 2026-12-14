@@ -14,7 +14,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.CounterLoop
 
 /-- the object copyWG puts on the stack -/
 def copyObj (s : WG) (c : Option Nat) (o : GO) : GO :=
-  { o with token := false, copy := true, owner := c.getD o.owner, p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
+  spellCopyObject s c o
 
 theorem copyWG_eq (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hc : stackRestricted s.g t 1 = false)
@@ -34,7 +34,15 @@ theorem copy_on_top (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hz := (List.find?_some hf); simp only [Bool.and_eq_true, beq_iff_eq] at hz
   rw [copyWG_eq s t c o hc hf]
   refine ⟨rfl, rfl, copyObj s c o, by simp, rfl, hz.2, rfl, rfl, rfl, ?_⟩
-  simp [copyObj]
+  simp [copyObj, spellCopyObject]
+
+/-- 903.3 / 707.10: copying never makes the new spell a commander. -/
+theorem copy_has_no_commander_designation (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
+    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
+    ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.cmdr = none := by
+  rw [copyWG_eq s t c o hc hf]
+  exact ⟨copyObj s c o, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl⟩
 
 /-- 707.10: the copy is put on the stack, not cast: no event at all (so no cast trigger, 603.2) -/
 theorem copy_not_cast (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).g.evs = s.g.evs := by
@@ -52,8 +60,8 @@ theorem copy_resolves_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
-  have := copy_becomes_token (copyWG s t c).g s.g.fresh _ h2 (by simp [copyObj])
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, spellCopyObject, hz.2]
+  have := copy_becomes_token (copyWG s t c).g s.g.fresh _ h2 (by simp [copyObj, spellCopyObject])
   rw [copyWG_eq s t c o hc hf] at this ⊢; exact this
 
 /-- the resolving entry with a copy target copies exactly after its effect part -/
