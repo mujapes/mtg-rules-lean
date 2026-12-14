@@ -300,6 +300,15 @@ def fixd (o : GO) : Bool := (o.zone == .command && o.p.nontrad) || ((o.zone == .
 /-- R111: the effect movers' filter: 400.4a plus `fixd` -/
 def nbfx (z : Zone) (o : GO) : Bool := nbf z o && !fixd o
 
+/-- A plane or phenomenon turned face down stays in command but receives
+a new object ID (311.6/312.6). Other move instructions use the normal filter. -/
+def canMoveCard (z : Zone) (o : GO) : Bool :=
+  nbfx z o || (z == .command && o.zone == .command && !o.token &&
+    (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon))
+
+@[simp] theorem canMoveCard_other (z : Zone) (o : GO) (notCommand : z ≠ .command) :
+    canMoveCard z o = nbfx z o := by simp [canMoveCard, notCommand]
+
 /-- 400.11b: the first card outside the game owned by pl with property q, and the rest -/
 def pickOut (pl : Nat) (q : GO → Bool) : List GO → Option (GO × List GO)
   | [] => none

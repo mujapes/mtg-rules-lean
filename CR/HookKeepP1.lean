@@ -162,7 +162,7 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .move t z, g, _ => by
       simp only [EffI.run]; split
       · exact HK.refl _
-      · let query := fun o : GO => o.zone != .stack && (nbfx z o && o.p.id == t)
+      · let query := fun o : GO => o.zone != .stack && (canMoveCard z o && o.p.id == t)
         let first := moveFirst query z g
         let moved := entZ z g first
         have keep : HK g moved := ((moveFirst_xe query z g).trans (entZ_xe z g first)).hk

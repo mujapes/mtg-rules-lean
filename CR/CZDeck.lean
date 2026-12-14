@@ -668,13 +668,58 @@ def pwRow : GV → Event → List (Nat × Nat) := fun _ e =>
   | .ext t a => if t = pwTag then (a.head?.map (fun p => (p.toNat, p.toNat))).toList else []
   | _ => []
 
-/-- 901.8: a resolved planeswalking ability uses the roller's planar deck. -/
+/-- Adopt the new command-zone ID before putting the face-up record on its
+deck's bottom. The update is conditional on the same-zone move succeeding. -/
+private def replacePlanarUp (owner old new : Nat) (g : Game) : Game :=
+  if new < g.fresh && (objById g new).any (fun o => o.zone == .command) then
+    let ids := (ups g kPlanar owner).map (fun id => if id == old then new else id)
+    { g with ext := setL upTag kPlanar owner ids g.ext }
+  else g
+
+private theorem replacePlanarUp_book (owner old new : Nat) : BookOnly (replacePlanarUp owner old new) := by
+  intro g
+  unfold replacePlanarUp
+  split <;> simp
+
+/-- 311.6 and 312.6: turning the face-up plane or phenomenon down makes it
+a new object, even though the card remains in the command zone. -/
+def renewPlanarAt (owner position : Nat) : EffI :=
+  .look (fun g => (ups g kPlanar owner).getD position 0) fun old =>
+    .look (fun g => if (ups g kPlanar owner)[position]? == some old &&
+        (objById g old).any (fun o => o.zone == .command &&
+          (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon)) then 1 else 0) fun ready =>
+      if ready = 1 then
+        .bind (.move old .command) (fun new => .book (replacePlanarUp owner old new)
+          (replacePlanarUp_book owner old new))
+      else .prims 0 []
+
+theorem renewPlanarAt_run (g : Game) (owner position old : Nat)
+    (entry : (ups g kPlanar owner)[position]? = some old)
+    (ready : (objById g old).any (fun o => o.zone == .command &&
+      (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon)) = true) :
+    (renewPlanarAt owner position).run g =
+      replacePlanarUp owner old g.fresh ((EffI.move old .command).run g) := by
+  have key : (ups g kPlanar owner).getD position 0 = old := by
+    simp [List.getD, entry]
+  simp [renewPlanarAt, EffI.run, key, entry, ready]
+
+private def renewPlanarSeat (owner : Nat) : EffI :=
+  .look (fun g => (ups g kPlanar owner).length) fun count =>
+    (List.range count).foldr (fun position rest => .seq (renewPlanarAt owner position) rest) (.prims 0 [])
+
+def renewPlanarObjects : EffI :=
+  .look (fun g => g.pls.length) fun seats =>
+    (List.range seats).foldr (fun owner rest => .seq (renewPlanarSeat owner) rest) (.prims 0 [])
+
+/-- 901.8: the resolved planeswalking ability renews the departing object
+identities, returns those cards, and reveals the next card. -/
 def planeswalkingEffect (player : Nat) : EffI :=
-  .gen (planeswalkH player) (fun g => { planeswalk player g with objs := g.objs })
-    (fun g => turnUpH_kept _ _ _) (planeswalk_book player)
+  .seq renewPlanarObjects
+    (.gen (planeswalkH player) (fun g => { planeswalk player g with objs := g.objs })
+      (fun g => turnUpH_kept _ _ _) (planeswalk_book player))
 
 theorem planeswalkingEffect_run (player : Nat) (g : Game) :
-    (planeswalkingEffect player).run g = planeswalk player g := by
+    (planeswalkingEffect player).run g = planeswalk player (renewPlanarObjects.run g) := by
   simp only [planeswalkingEffect, EffI.run, genRun]
   rw [← planeswalk_objs]
 

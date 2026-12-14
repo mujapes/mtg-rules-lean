@@ -131,7 +131,7 @@ theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi 
     ⟨o, ho, by simp [nbfx, nbf, hi, hz, hn, hfx]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
   have hy' : entFix g y ∈ ((EffI.move t .battlefield).run g).objs := by
-    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
+    simp only [EffI.run, canMoveCard_other .battlefield _ (by decide), if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
   obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g (entFix g y) hy' (by simpa using hyi) (by simpa using hyz) hl
   exact ⟨o', ho', hz', hc⟩

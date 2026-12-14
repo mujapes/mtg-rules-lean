@@ -482,7 +482,7 @@ theorem pw_configured (rules : Rules) (actionKey : Nat) (g : Game)
     configured.sa actionKey = planarDie ∧
       (⟨player, key⟩ : Waiting (Nat × Nat)) ∈
         gtFires (planarDie.run player start) (Event.ext pwTag [(player : Int)]) ∧
-      ∀ state chs kicks, (effChosen configured chs kicks key).run state = planeswalk player state := by
+      ∀ state chs kicks, (effChosen configured chs kicks key).run state = planeswalk player (renewPlanarObjects.run state) := by
   unfold configurePlanechase at hsetup
   dsimp only at hsetup
   split at hsetup
@@ -550,7 +550,8 @@ theorem chaos_configured (rules : Rules) (actionKey : Nat) (g : Game)
 
 abbrev pwE := planeswalkingEffect
 
-theorem pwE_run (pl : Nat) (g : Game) : (pwE pl).run g = planeswalk pl g := planeswalkingEffect_run pl g
+theorem pwE_run (pl : Nat) (g : Game) :
+    (pwE pl).run g = planeswalk pl (renewPlanarObjects.run g) := planeswalkingEffect_run pl g
 
 /-! ## encounter, set in motion: inherent rows -/
 

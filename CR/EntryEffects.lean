@@ -50,7 +50,7 @@ theorem move_enters (t : Nat) (g : Game) (hv : Valid12 g) (y : GO)
     (hy : y ∈ ((EffI.move t .battlefield).run g).objs) (hi : y.p.id = g.fresh) :
     ∃ y0 ∈ (moveFirst (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) .battlefield g).objs,
       y0.zone = .battlefield ∧ y = { y0 with p := entO g y0 .battlefield y0.p } := by
-  simp only [EffI.run] at hy
+  simp only [EffI.run, canMoveCard_other .battlefield _ (by decide)] at hy
   rw [if_neg (by simp)] at hy
   exact entZ_enters _ g hv y hy hi
 
@@ -79,7 +79,8 @@ theorem first_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .battlef
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 theorem move_other (t : Nat) (z : Zone) (g : Game) (hz : z ≠ .battlefield) (hs : z ≠ .stack) (ho : z ≠ .outside) :
-    (EffI.move t z).run g = moveFirst (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) z g := by
+    (EffI.move t z).run g = StickerClock.renewMoved g
+      (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g) := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
 end CR.EntryEffects

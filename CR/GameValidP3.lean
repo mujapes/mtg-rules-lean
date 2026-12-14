@@ -139,7 +139,7 @@ def EffI.run : EffI → Game → Game
   | .tokenOf pk, g => match pk g with | some p => create g p | none => g
   | .first q z, g => if z = .stack ∨ z = .outside then g else entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && q o)) z g)   -- 400.4a   -- never pulls a spell off the stack
   | .move t z, g => if z = .stack ∨ z = .outside then g else
-      StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) z g))   -- 400.4a: an instant/sorcery stays put
+      StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g))   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
   | .control t pl, g => if liveP g pl = false then g else { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 800.4b (R111): never to a player who left   -- 613.1b: also a layer-2 record (611.2a: no stated end)
   | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
@@ -231,7 +231,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       simp only [EffI.run]
       split
       · exact h
-      · let moved := entZ z g (moveFirst (fun o => o.zone != .stack && (nbfx z o && o.p.id == t)) z g)
+      · let moved := entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g)
         exact transfer_fresh_le moved (StickerClock.renewMoved g moved) rfl
           (StickerClock.renewMoved_fresh_le g moved) (entZ_valid _ _ _ (moveFirst_valid _ z g h))
   | .tap t on, g, h => setTap_valid g t on h
