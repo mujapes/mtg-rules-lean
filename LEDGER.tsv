@@ -849,7 +849,7 @@ rule	class	status	theorem	needs	note
 405.6e	behaviour	proved	CovR95b.tba_no_stack_before_priority		
 405.6f	behaviour	proved	CovR95a.sba_no_stack		
 405.6g	behaviour	proved	Zones405.concede_no_stack		
-405.6h	behaviour	open		S405-Stack	
+405.6h	behaviour	proved-guarded	GameLeaveAll.leave_no_stack	S405-Stack	The departure phase immediately removes objects owned by a player who left and preserves the order of remaining stack entries.
 406.1	none	open		S406-Exile	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 406.2	behaviour	proved	SplitR101b.exile_moves	S406-Exile	specialisation of Zones4.gy_owner
 406.3	behaviour	proved	FaceDownLoop.exileFD_down		

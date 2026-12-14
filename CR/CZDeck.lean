@@ -1707,17 +1707,6 @@ private theorem spell_not_saved (g : Game) (entry : Nat × Nat) (spell : isSpell
   have zero : entry.2 = 0 := by simpa [isSpell] using spell
   simp [preservePhenomenonTrigger, isTriggeredEntry, zero]
 
-private theorem purgeAll_stack_sub (s : WG) : (GameLeaveAll.purgeAll s).stack.Sublist s.stack := by
-  unfold GameLeaveAll.purgeAll
-  generalize List.range s.g.pls.length = seats
-  induction seats generalizing s with
-  | nil => exact List.Sublist.refl _
-  | cons seat seats ih =>
-    simp only [List.foldl_cons]
-    split
-    · exact (ih _).trans List.filter_sublist
-    · exact ih _
-
 /-- Preserve an owned phenomenon's triggered abilities in their stack
 positions. Re-key encoded controllers and keep the targets already announced. -/
 def purgePlanar (s : WG) : WG :=
@@ -1774,7 +1763,7 @@ private theorem purgePlanar_stack_spell (s : WG) (entry : Nat × Nat) (spell : i
         exact List.contains_iff_mem.mp retained
       · cases mapped
   · intro mem
-    refine ⟨entry, (purgeAll_stack_sub s).subset mem, ?_⟩
+    refine ⟨entry, (GameLeaveAll.purgeAll_stack_sub s).subset mem, ?_⟩
     simpa [spell_not_saved s.g entry spell] using mem
 
 private theorem purgePlanar_ok (s : WG) (h : GameLeaveAll.WOK s) :

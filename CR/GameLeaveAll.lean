@@ -228,6 +228,29 @@ def purgeFC (R : Rules) (s : FC) : FC :=
   let cc := prune { s.cc with c := settleC R (pcs s) }
   { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
 
+theorem purgeAll_stack_sub (s : WG) : (purgeAll s).stack.Sublist s.stack := by
+  unfold purgeAll
+  generalize List.range s.g.pls.length = seats
+  induction seats generalizing s with
+  | nil => exact List.Sublist.refl _
+  | cons seat seats ih =>
+    simp only [List.foldl_cons]
+    split
+    · exact (ih _).trans List.filter_sublist
+    · exact ih _
+
+/-- 405.6h and 800.4a: the departure phase of the input immediately
+removes objects owned by each player who left and preserves the order of
+remaining stack entries. Priority-window triggers are processed separately. -/
+theorem leave_no_stack (s : FC) (seat : Nat) (departed : lostAt s.cc.c.ps.s.g seat = true) :
+    (pcs s).ps.s.stack.Sublist s.cc.c.ps.s.stack ∧
+      ∀ o ∈ (pcs s).ps.s.g.objs, o.owner ≠ seat := by
+  refine ⟨purgeAll_stack_sub _, ?_⟩
+  intro o present
+  obtain ⟨before, earlier, rfl⟩ := mem_setCtl present
+  rw [(ctlO_keep _ _).2.2.2]
+  exact purgeAll_clean _ _ departed before earlier
+
 /-- 704.5y: after leaving and control changes have settled, an invalid designation on
 an unattacked battle is replaced by its controller's choice in the combat state. -/
 theorem purgeFC_repairs_protector (R : Rules) (s : FC) (battle old : Nat) (p : SB.Perm)
