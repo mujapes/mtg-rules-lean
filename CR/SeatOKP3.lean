@@ -24,7 +24,7 @@ theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats 
   · intro x hx
     have h' : Seats n (phStep p.active g) := by
       intro o' ho; obtain ⟨A, B, e⟩ := phStep_shape p.active g; rw [e] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho; simpa [phF] using h o hm
-    exact map_seats _ _ (by exact keepF _ (fun o => by unfold untapIn untapGO; split <;> (try split) <;> (try split) <;> simp)) h' x hx
+    exact map_seats _ _ (by exact keepF _ (fun o => by unfold untapIn untapGO; split <;> (try split) <;> (try split) <;> (try split) <;> simp)) h' x hx
   · exact enter_seats p g h
 
 /-- R37: the day/night transforms (dnTf) change no owner or controller -/

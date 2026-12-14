@@ -65,9 +65,10 @@ theorem out_stays_tapped (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g
 step does not replace by nothing (R8 701.26a: "doesn't untap" rows), is untapped -/
 theorem in_untaps (ap : Nat) (g : Game) (o : GO) (ho : isOut (phStep ap g) o.p.id = false)
     (hb : onBf o = true) (hc : seatAllowed (phStep ap g) ap o.p.ctrl = true) (hs : o.p.ctrs.contains SB.CK.stun = false)
-    (hr : (ReplGame.replG (phStep ap g) (.tap o.p.id false)).isNone = false) :
+    (hr : (ReplGame.replG (phStep ap g) (.tap o.p.id false)).isNone = false)
+    (free : exertActive (phStep ap g) ap o.p.id = false) :
     (untapIn (phStep ap g) ap o).p.tapped = false := by
-  simpa [untapIn, ho, hr, hc] using ap_untapped o.p.ctrl o hb rfl hs
+  simpa [untapIn, ho, hr, hc, free] using ap_untapped o.p.ctrl o hb rfl hs
 
 /-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
 theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl

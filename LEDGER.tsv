@@ -1565,9 +1565,9 @@ rule	class	status	theorem	needs	note
 701.42b	behaviour	partial	CovW1b_K14.meld_refused	BA/701.42-Meld	SWEEP: partial stays: needs a meld-pair table on Rules: the pair guard is a parameter of the meld effect (CovW1b_K14), not card data read by the machine
 701.42c	behaviour	proved	CovW1b_K14.meld_refused	BA/701.42-Meld	cited only in module header Meld | W1b: a meld that can't happen (guard false) changes nothing
 701.43	heading	restated	Exert.untap		cited only on a definition, no behaviour theorem
-701.43a	behaviour	open		BA/701.43-Exert	cited only in module header Exert | W3 open: exert: the untap step reads no exert record (untapIn skips only phased-out; stun counters are a different rule)
-701.43b	behaviour	partial	Exert.twice_same_expiry		SWEEP: partial stays: needs exert on the machine: no "exerted" status in Game/Perm read by the untap TBA (untapStepG untaps every permanent the active player controls); Exert is a standalone model
-701.43c	behaviour	open		BA/701.43-Exert	cited only in module header Exert | W3 open: as 701.43a
+701.43a	behaviour	proved-guarded	Exert.exertGame_records; Exert.exert_prevents_untap	BA/701.43-Exert	The effect records the player and battlefield identity. The permanent skips its untap during the exerting player’s next untap step.
+701.43b	behaviour	proved-guarded	Exert.exertGame_records; Exert.exert_expires	BA/701.43-Exert	Untapped and already exerted permanents may be exerted. Each action logs its event, while restrictions for the same player expire together.
+701.43c	behaviour	proved-guarded	Exert.exertGame_off_battlefield	BA/701.43-Exert	An object absent from the battlefield cannot be exerted.
 701.43d	behaviour	open		BA/701.43-Exert	W3 open: "exert as it attacks" is an optional cost to attack (508.1g): the attack declaration has no cost step
 701.44	heading	open			cited only in module header Explore
 701.44a	behaviour	proved	CovW1c_K25.explore_shape; CovW1c_K25.explore_empty_library	BA/701.44-Explore	W0b -> W1: missing hook: explore reveals the TOP library card (no library order accessor on Game.objs), LKI for a gone explorer, APNAP for simultaneous explores | W1b obstacle: explore is expressible (nthId top card, EffI.move to hand / prims plus 1 / optional move to graveyard); leaf not written in W1b (time) | W1c: explore: reveal top; land to hand, else +1/+1 counter and optional graveyard

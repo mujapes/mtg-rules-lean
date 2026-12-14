@@ -30,7 +30,9 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
     · exact HK.refl _
     · have entered : XE s.g (enterP p s.g) := by
         unfold enterP; split
-        · exact ⟨rfl, rfl, rfl⟩
+        · refine ⟨rfl, rfl, ?_⟩
+          simp only [phUntap, show KwSneak.sneakTgtTag ≠ exertTag by decide, if_false]
+          rfl
         · unfold enter
           split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
       have night : HK (enterP p s.g) (dnEnter X p (enterP p s.g)) := by

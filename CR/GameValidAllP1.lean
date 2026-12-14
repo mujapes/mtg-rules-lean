@@ -107,9 +107,25 @@ logging a phasedOut event for each permanent that phases out -/
 def phStep (ap : Nat) (g : Game) : Game :=
   phEnd { phaseEvent (hasPh g) false g ap with evs := g.evs ++ (phOutIds g ap).map Event.phasedOut }
 
+/-- Pending exert restrictions record the player who exerted the permanent
+and the battlefield identity of that permanent. -/
+def exertTag : Nat := 116
+
+def exertActive (g : Game) (active id : Nat) : Bool :=
+  (g.ext exertTag).any fun
+    | [player, permanent] => 0 ≤ player && permanent == (id : Int) &&
+        seatAllowed g active player.toNat
+    | _ => false
+
+def expireExert (g : Game) (active : Nat) : List (List Int) :=
+  (g.ext exertTag).filter fun
+    | [player, _] => !(0 ≤ player && seatAllowed g active player.toNat)
+    | _ => true
+
 /-- 702.26b: a phased-out permanent does not exist for the untap (502.3) -/
 def untapIn (g : Game) (ap : Nat) (o : GO) : GO :=
   if isOut g o.p.id || (ReplGame.replG g (.tap o.p.id false)).isNone || !seatAllowed g ap o.p.ctrl then o
+  else if onBf o && exertActive g ap o.p.id then { o with p := o.p.clrF SB.Flag.sick }
   else untapGO o.p.ctrl o
 
 /-- 502.1, 502.3, and 805.4: after the phasing event, both active teammates
@@ -118,6 +134,7 @@ def phUntap (ap : Nat) (g : Game) : Game :=
   let phased := phStep ap g
   { phased with
     objs := phased.objs.map (untapIn phased ap)
+    ext := fun tag => if tag = exertTag then expireExert phased ap else phased.ext tag
     blkd := [] }
 
 /-- the loop's turn-based action on entering a step: the untap step phases first -/
@@ -126,7 +143,9 @@ def enterP (p : TurnPos) (g : Game) : Game := if p.step = .untap then phUntap p.
 theorem untapIn_pure (g : Game) (ap : Nat) : Pure (untapIn g ap) := by
   intro o; unfold untapIn; split
   · exact ⟨rfl, rfl, rfl⟩
-  · exact untap_pure o.p.ctrl o
+  · split
+    · exact ⟨rfl, rfl, rfl⟩
+    · exact untap_pure o.p.ctrl o
 
 /-- one phasing move of an object: between the battlefield and the phased-out status only -/
 theorem phz_zone (ids : List Nat) (z : Zone) (hz : z = .battlefield ∨ z = .phased) (o : GO) :
