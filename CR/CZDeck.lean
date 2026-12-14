@@ -281,6 +281,20 @@ theorem setSchemesInMotion_order (player count : Nat) (g : Game)
         Event.ext evTag [(kScheme : Int), (player : Int), Int.ofNat id]) := by
   simpa [setSchemesInMotion, EffI.run, arch] using motionSequence_order player count g
 
+/-- 701.32b: when an instruction names an already face-up scheme,
+setting it in motion emits a new event while leaving it face up. -/
+def setFaceUpSchemeInMotion (player id : Nat) : EffI :=
+  .book (fun g =>
+    if archenemy g player && (ups g kScheme player).contains id then
+      { g with evs := g.evs ++ [Event.ext evTag [(kScheme : Int), (player : Int), (id : Int)]] }
+    else g) (by intro g; dsimp only; split <;> simp)
+
+theorem setFaceUpSchemeInMotion_event (player id : Nat) (g : Game)
+    (arch : archenemy g player = true) (up : id ∈ ups g kScheme player) :
+    (setFaceUpSchemeInMotion player id).run g =
+      { g with evs := g.evs ++ [Event.ext evTag [(kScheme : Int), (player : Int), (id : Int)]] } := by
+  simp [setFaceUpSchemeInMotion, EffI.run, arch, up]
+
 /-- 701.33: resolve an instruction to abandon the identified scheme. Its
 deck is selected by its owner, independently of the resolving ability. -/
 def abandonScheme (id : Nat) : EffI :=
