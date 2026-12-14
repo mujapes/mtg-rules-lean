@@ -26,7 +26,7 @@ theorem attach_player_timestamp (g : Game) (a player : Nat) (aura : GO)
     (o : GO) (mem : o ∈ g.objs) (same : o.p.id = a) (zone : o.zone = .battlefield) :
     { o with p := { o.p with attachedPl := some player, attached := none, ts := g.fresh } } ∈
         ((EffI.attachP a player).run g).objs ∧
-      ((EffI.attachP a player).run g).fresh = g.fresh + 1 := by
+      g.fresh + 1 ≤ ((EffI.attachP a player).run g).fresh := by
   refine ⟨?_, attachPG_fresh_of_legal g a player aura found eligible newTarget⟩
   simp [EffI.run, attachPG, found, eligible, newTarget, attachStamped, onObj, List.mem_map]
   exact ⟨o, mem, by simp [attachPF, same, zone]⟩

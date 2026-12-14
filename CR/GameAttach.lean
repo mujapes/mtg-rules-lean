@@ -1,6 +1,7 @@
 import CR.GameTap
 import CR.GameCards
 import CR.GameCombatStep
+import CR.StickerClock
 /-!
 # 701.3 attach in the loop: 303.4d/j, 301.5c, 701.3b-c
 
@@ -35,7 +36,11 @@ def attachF (g : Game) (t : Nat) (x : GO) : GO :=
 
 /-- Applying a new attachment consumes the timestamp written by the attachment edit. -/
 def attachStamped (g : Game) (a : Nat) (f : GO → GO) : Game :=
-  { onObj g a f with fresh := g.fresh + 1 }
+  { StickerClock.renew { g with fresh := g.fresh + 1 } a with objs := (onObj g a f).objs }
+
+theorem attachStamped_fresh (g : Game) (a : Nat) (f : GO → GO) :
+    g.fresh + 1 ≤ (attachStamped g a f).fresh := by
+  simp [attachStamped, StickerClock.renew]
 
 def attachG (g : Game) (a t : Nat) : Game :=
   match findBf g a, findBf g t with
@@ -68,8 +73,8 @@ theorem attach_wrong_type (g : Game) (a t : Nat) (o h : GO)
 theorem attachG_fresh_of_legal (g : Game) (a t : Nat) (o h : GO)
     (ho : findBf g a = some o) (hh : findBf g t = some h)
     (legal : attachLegal o h && !protFrom g h o.p && o.p.attached != some t) :
-    (attachG g a t).fresh = g.fresh + 1 := by
-  simp [attachG, ho, hh, legal, attachStamped]
+    (g.fresh + 1) ≤ (attachG g a t).fresh := by
+  simpa [attachG, ho, hh, legal] using attachStamped_fresh g a (attachF g t)
 
 theorem attachG_same (g : Game) (a t : Nat) (o : GO)
     (found : findBf g a = some o) (same : o.p.attached = some t) :
@@ -142,8 +147,8 @@ theorem attachPG_same (g : Game) (a q : Nat) (o : GO)
 theorem attachPG_fresh_of_legal (g : Game) (a q : Nat) (o : GO)
     (found : findBf g a = some o) (eligible : attachPlayerLegal g o q = true)
     (newTarget : o.p.attachedPl ≠ some q) :
-    (attachPG g a q).fresh = g.fresh + 1 := by
-  simp [attachPG, found, eligible, newTarget, attachStamped]
+    (g.fresh + 1) ≤ (attachPG g a q).fresh := by
+  simpa [attachPG, found, eligible, newTarget] using attachStamped_fresh g a (attachPF g q)
 
 theorem attachPG_protected (g : Game) (a q : Nat) (o : GO)
     (found : findBf g a = some o) (protection : protPl g q o.p = true) :

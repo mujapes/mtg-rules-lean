@@ -202,7 +202,7 @@ theorem primsK_dk (src : Nat) (ps : List Prim) (g : Game) : DKeeps g ((EffI.prim
 private theorem attachStamped_valid (g : Game) (a : Nat) (f : GO → GO)
     (keep : ∀ o, (f o).p.id = o.p.id ∧ (f o).zone = o.zone) (h : Valid12 g) :
     Valid12 (attachStamped g a f) :=
-  transfer_fresh_le (onObj g a f) _ rfl (Nat.le_succ g.fresh) (onObj_valid g a f keep h)
+  transfer_fresh_le (onObj g a f) _ rfl (Nat.le_trans (Nat.le_succ g.fresh) (attachStamped_fresh g a f)) (onObj_valid g a f keep h)
 
 theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
   | .prims src ps, g, h => runPrims_valid src ps g h

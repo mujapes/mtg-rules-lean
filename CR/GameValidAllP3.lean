@@ -5,7 +5,7 @@ import CR.Divide
 import CR.Dig
 import CR.GameValidAllP1
 import CR.GameValidAllP2
-import CR.StickerComponent
+import CR.StickerClock
 -- part 3 of CR.GameValidAll (lines 551-817 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -505,12 +505,12 @@ theorem stampG_zt (g : Game) (i : Nat) : (stampG g i).map zt = g.objs.map zt := 
 /-- 708.8: turn a permanent face up in place, using the front face of a
 double-faced card and giving the permanent a new timestamp. -/
 def upG (g : Game) (i : Nat) : Game :=
-  StickerComponent.renew
+  StickerClock.renew
     { g with down := g.down.filter (·.1 != i), tback := g.tback.filter (·.1 != i),
              objs := stampG g i, fresh := g.fresh + 1 } i
 
 theorem upG_fresh_le (g : Game) (i : Nat) : g.fresh + 1 ≤ (upG g i).fresh := by
-  simp [upG, StickerComponent.renew]
+  simp [upG, StickerClock.renew]
 
 /-- 116.2b/702.37e (R21): pl may turn i face up now: i is a face-down permanent on the battlefield
 that pl controls, and its own turn-face-up procedure is available and paid (Rules.mayUp) -/

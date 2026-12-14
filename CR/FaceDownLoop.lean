@@ -1,7 +1,7 @@
 import CR.FaceDown
 import CR.GameValidP3
 import CR.FDPiles
-import CR.StickerComponent
+import CR.StickerClock
 /-!
 # 708.2-708.3 face-down permanents made by the loop's effects (R22, GAPS 315a)
 
@@ -75,7 +75,7 @@ private theorem downStamp_kept (i : Nat) (g : Game) : Kept (downStamp i g) := by
 
 private def downBook (i : Nat) (prof : (Int × Int) × Nat) (g : Game) : Game :=
   if canTurnDown g i then
-    StickerComponent.renew
+    StickerClock.renew
       { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
   else g
 
@@ -88,9 +88,9 @@ def faceDownE (i : Nat) (prof : (Int × Int) × Nat) : EffI :=
       unfold downBook
       split
       · have h := turnDown_book i prof g
-        have clock : g.fresh + 1 ≤ (StickerComponent.renew
+        have clock : g.fresh + 1 ≤ (StickerClock.renew
             { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i).fresh := by
-          simp [StickerComponent.renew]
+          simp [StickerClock.renew]
         exact ⟨h.1, Nat.le_trans (Nat.le_succ _) clock, h.2.2⟩
       · simp)
 
@@ -113,9 +113,9 @@ theorem faceDown_timestamp (g : Game) (i : Nat) (prof : (Int × Int) × Nat) (o 
   · refine List.mem_map.mpr ⟨o, ho, ?_⟩
     simp [downStamp, hc, hi, hb]
   · simpa only [genRun, downBook, hc, ite_true] using
-      StickerComponent.renew_fresh_le
+      StickerClock.renew_fresh_le
         { turnDown g i prof with fresh := g.fresh + 1, dkwp := g.dkwp.filter (·.1 != i) } i
-  · simp [genRun, downBook, hc, turnDown_new _ _ _ hd, downOf, StickerComponent.renew]
+  · simp [genRun, downBook, hc, turnDown_new _ _ _ hd, downOf, StickerClock.renew]
 
 /-- 708.3: turning a permanent face down leaves object identities and zones intact. -/
 theorem faceDown_idz (g : Game) (i : Nat) (prof : (Int × Int) × Nat) :
@@ -138,7 +138,7 @@ theorem faceDown_params (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     rw [List.find?_eq_none]
     intro row mem
     simpa using (List.mem_filter.mp mem).2
-  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing, StickerComponent.renew]
+  simp [faceDownE, EffI.run, genRun, downBook, allowed, downKwp, missing, StickerClock.renew]
 
 private theorem faceDown_blocked (g : Game) (i : Nat) (prof : (Int × Int) × Nat)
     (h : canTurnDown g i = false) : (faceDownE i prof).run g = g := by

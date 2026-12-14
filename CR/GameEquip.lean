@@ -1,5 +1,6 @@
 import CR.GameEff
 import CR.GameMove
+import CR.StickerClock
 /-!
 # 701.3 attach, 702.6 equip
 
@@ -20,8 +21,8 @@ def attach (ok : Nat → Nat → Bool) (g : Game) (eq tgt : Nat) : Game :=
   | some e, some _ =>
     if !ok eq tgt then g                                          -- 701.3b illegal
     else if e.p.attached == some tgt then g                       -- 701.3b already there
-    else { onObj g eq (fun x => { x with p := { x.p with attached := some tgt, ts := g.fresh } })
-             with fresh := g.fresh + 1 }                          -- 701.3c new timestamp tick
+    else { StickerClock.renew { g with fresh := g.fresh + 1 } eq with
+             objs := (onObj g eq (fun x => { x with p := { x.p with attached := some tgt, ts := g.fresh } })).objs }                          -- 701.3c new timestamp tick
   | _, _ => g
 
 /-- 702.6a: equip's legality = target is a creature its controller controls -/
