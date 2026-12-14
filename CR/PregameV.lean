@@ -816,7 +816,7 @@ theorem opening_place_enters (c : Cfg) (first pl : Nat) (state : OpeningState)
   · rw [he]
     exact ⟨placed, hmoved, hi, hb⟩
   · rw [he]
-    exact ⟨entFix state.g placed, List.mem_map.mpr ⟨placed, hmoved, rfl⟩,
+    exact ⟨entFix _ placed, List.mem_map.mpr ⟨placed, hmoved, rfl⟩,
       by simpa using hi, by simpa using hb⟩
 
 theorem opening_reveal_once (c : Cfg) (first pl : Nat) (state : OpeningState) (id : Nat)
