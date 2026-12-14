@@ -33,7 +33,7 @@ theorem pregameVG_pls (c : Cfg) (n sh0 ml) (g : Game) :
     (pregameVG c n sh0 ml g).pls = (PregameV.setLife c (pregameHands c n sh0 ml g)).pls := by
   unfold pregameVG pregameSetup; dsimp only; split
   · have hp := setupOpening_fields c n { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
-    exact (turnUp_book kPlanar _ _).2.2.1.trans hp.1
+    exact (initialPlane_book _ _).2.2.1.trans hp.1
   · have hp := setupOpening_fields c n { PregameV.setLife c (pregameHands c n sh0 ml g) with apl := startOf c % n }
     exact hp.1
 
@@ -92,12 +92,12 @@ theorem pregame_giant_life (c : Cfg) (n sh0 ml) (g : Game) (pl : Nat)
   have mode : shared (setupOpening c n init).g = true := by
     simpa [shared, fields.2.1, fields.2.2] using sharing
   split
-  · have book := turnUp_book kPlanar (startOf c % n) (setupOpening c n init).g
-    have hLife : teamLife (turnUp kPlanar (startOf c % n) (setupOpening c n init).g) pl =
+  · have book := initialPlane_book (startOf c % n) (setupOpening c n init).g
+    have hLife : teamLife (initialPlane (startOf c % n) (setupOpening c n init).g) pl =
         teamLife (setupOpening c n init).g pl := by
-      simp [teamLife, mates, teamOf, book.2.2.1, (turnUp_book kPlanar (startOf c % n)).team]
-    exact ⟨by simpa only [shared, (turnUp_book kPlanar (startOf c % n)).team,
-      (turnUp_book kPlanar (startOf c % n)).tshare] using mode, hLife.trans (life.trans base)⟩
+      simp [teamLife, mates, teamOf, book.2.2.1, (initialPlane_book (startOf c % n)).team]
+    exact ⟨by simpa only [shared, (initialPlane_book (startOf c % n)).team,
+      (initialPlane_book (startOf c % n)).tshare] using mode, hLife.trans (life.trans base)⟩
   · exact ⟨mode, life.trans base⟩
 
 /-- 103.4a and 810.4: a configured Two-Headed Giant team starts with 30 shared life. -/

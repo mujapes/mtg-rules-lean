@@ -360,13 +360,50 @@ theorem setupOpening_fields (c : Cfg) (n : Nat) (g : Game) :
       exact doOpeningActions_fields c (startOf c % n) pl state
   exact keeps { g := g }
 
+/-- Phenomena passed over during setup go to the bottom in their original
+order. They do not generate planeswalk events during setup. -/
+def initialPlane (pl : Nat) (g : Game) : Game :=
+  let cards := deck g kPlanar pl
+  let phenomenon := fun id => CZDeck.hasType g.view id SB.CT.phenomenon
+  match cards.dropWhile phenomenon with
+  | [] => g
+  | id :: rest =>
+    let order := id :: (rest ++ cards.takeWhile phenomenon)
+    turnUp kPlanar pl { g with ext := setL deckTag kPlanar pl order g.ext }
+
+theorem initialPlane_book (pl : Nat) : BookOnly (initialPlane pl) := by
+  intro g
+  unfold initialPlane
+  dsimp only
+  split
+  · simp
+  · simpa using turnUp_book kPlanar pl { g with ext := setL deckTag kPlanar pl _ g.ext }
+
+theorem initialPlane_rotates_prefix (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
+    (h : (deck g kPlanar pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
+    deck (initialPlane pl g) kPlanar pl =
+      rest ++ (deck g kPlanar pl).takeWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) := by
+  unfold initialPlane
+  dsimp only
+  rw [h]
+  simp only [CZDeck.turnUp, deck, getL_setL, getL_setL_tag upTag deckTag _ _ _ _ _ _ (by decide)]
+
+theorem initialPlane_turns_up (pl : Nat) (g : Game) (id : Nat) (rest : List Nat)
+    (h : (deck g kPlanar pl).dropWhile (fun i => CZDeck.hasType g.view i SB.CT.phenomenon) = id :: rest) :
+    ups (initialPlane pl g) kPlanar pl = ups g kPlanar pl ++ [id] := by
+  unfold initialPlane
+  dsimp only
+  rw [h]
+  simp only [CZDeck.turnUp, deck, ups, getL_setL,
+    getL_setL_tag deckTag upTag _ _ _ _ _ _ (by decide)]
+
 /-- The pregame game record and the entries waiting for the first priority window. -/
 def pregameSetup (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
     (g : Game) : Game × List (Waiting (Nat × Nat)) :=
   let init := setLife c (pregameHands c n sh0 ml g)
   let opening := setupOpening c n { init with apl := startOf c % n }
   let game := if (List.range n).any (fun p => c.plan p ≠ []) then
-    turnUp kPlanar (startOf c % n) opening.g else opening.g
+    initialPlane (startOf c % n) opening.g else opening.g
   (game, opening.pending)
 
 /-- The whole procedure on the game record. -/

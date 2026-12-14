@@ -59,7 +59,7 @@ rule	class	status	theorem	needs	note
 103.6a	behaviour	open		B7	
 103.6b	behaviour	partial	PregameV.opening_reveal_once	B7	An eligible opening-hand card is revealed at most once, stays in hand, and remains public in the pregame state until the first turn begins. Card data supplies reveal permissions.
 103.6c	behaviour	partial	PregameV.openingSeatOrder_perm	B7	Opening actions follow team order and each team’s chosen seat order.
-103.7	behaviour	open		B7	
+103.7	behaviour	proved	PregameV.initialPlane_turns_up	B7	Pregame turns up the first plane and puts preceding phenomena on the bottom in order. Card types come from the game objects.
 103.8	behaviour	proved	SplitR101a3.first_turn_starting	B7	R101 (b) conjunct of pregame_start
 103.8a	behaviour	proved	FirstTurnDraw.two_player_opening_pnext		The normal two-player opening turn advances from upkeep to the first main phase.
 103.8b	behaviour	partial	FirstTurnDraw.team_opening_pnext	Team turn scheduling	Normal advancement skips the starting team’s first draw step when shared team play is configured.
