@@ -130,16 +130,16 @@ theorem spell_copy_token (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, spellCopyObject, hz.2]
   refine ⟨⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl⟩, ?_⟩
-  · simp [copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; rw [copyWG_eq s t c o hc hf]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp [copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; rw [copyWG_eq s t c o hc hf]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
   · rw [copyWG_eq s t c o hc hf] at h2 ⊢; simp [moveStackObj, h2]
 
 /-- THEOREM (707.10g): a copy of a spell of a card printed with alternative sets (a double-faced
@@ -159,10 +159,10 @@ theorem faced_spell_copy (s : WG) (t : Nat) (c : Option Nat) (o : GO)
   have hn : s.g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = none := by
     rw [List.find?_eq_none]; intro y hy; simp [hfr y hy]
   have h2 : (copyWG s t c).g.objs.find? (fun o => o.p.id == s.g.fresh && o.zone == .stack) = some (copyObj s c o) := by
-    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, hz.2]
+    rw [copyWG_eq s t c o hc hf]; simp [List.find?_append, hn, copyObj, spellCopyObject, hz.2]
   refine ⟨⟨copyObj s c o, List.mem_of_find?_eq_some h2, rfl, hz.2, rfl, rfl, rfl, rfl, rfl⟩,
     ⟨_, moveStack_obj _ _ .battlefield _ h2, ?_, rfl, rfl, rfl, rfl, ?_⟩⟩
-  · simp [copyObj]
-  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj]
+  · simp [copyObj, spellCopyObject]
+  · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO, copyObj, spellCopyObject]
 
 end CR.CovR96c

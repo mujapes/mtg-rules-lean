@@ -153,8 +153,8 @@ theorem copyWG_seats {n : Nat} (s : WG) (t : Nat) (c : Option Nat) (hc : ∀ v, 
     · exact h x hx
     · have ho := h o (List.mem_of_find?_eq_some hf)
       cases hcv : c with
-      | none => simpa [hcv] using ho
-      | some v => have := hc v hcv; simp [hcv, this]
+      | none => simpa [spellCopyObject, hcv] using ho
+      | some v => have := hc v hcv; simp [spellCopyObject, hcv, this]
 
 theorem ctlOf_seat {n : Nat} (g : Game) (i : Nat) (h : Seats n g) : ∀ v, ctlOf g i = some v → v < n := by
   intro v hv
