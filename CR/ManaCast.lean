@@ -142,6 +142,9 @@ def syncManaEffects (before : CS) (after : PS) : CS :=
   let updated := events.foldl applyManaEvent before
   { before with ps := after, pools := updated.pools, snow := updated.snow }
 
+@[simp] theorem syncManaEffects_ps (before : CS) (after : PS) :
+    (syncManaEffects before after).ps = after := rfl
+
 theorem applyManaGain_event (pools : List Mana) (seat : Nat) (mana : Mana) :
     applyManaGain pools (manaGainEvent seat mana) = pools.set seat ((pools.getD seat {}).add mana) := by
   cases mana
