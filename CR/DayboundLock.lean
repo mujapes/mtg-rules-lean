@@ -39,7 +39,7 @@ theorem others_as_before (db nb can face) (g : Game) (i : Nat) (h : bound db nb 
     (transformF (dnGuard db nb can) face i).run g = (transformF can face i).run g := by
   have e : dnGuard db nb can g i = can g i := by simp [dnGuard, h]
   show tfG _ face i g = tfG can face i g
-  unfold tfG; rw [e]
+  unfold tfG canTurnOver; rw [e]
 
 /-- THEOREM (702.145c/f with b/e): the day/night step still transforms (and restamps) the permanents its own
 card data lists, guard or not: it does not read any effect's permission -/

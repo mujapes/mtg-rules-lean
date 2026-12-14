@@ -35,7 +35,7 @@ def upFace (face : Nat → Bool → Option FaceC) (g : Game) (i : Nat) : Option 
   | none => none
 
 def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game) : Game :=
-  if can g i then
+  if canTurnOver can g i then
     { turnOverG true g i with tfq := (turnOverG true g i).tfq ++ [(i, upFace face (turnOverG true g i) i)] }
   else g
 
@@ -49,23 +49,28 @@ def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option Fac
   .book (tfG can face i) (tfG_book can face i)
 
 /-- THEOREM: the up-face record is the one TransformLoop keeps (front <-> back) -/
-theorem tfF_tback (can face i) (g : Game) : ((transformF can face i).run g).tback = (turnOverG (can g i) g i).tback := by
+theorem tfF_tback (can face i) (g : Game) : ((transformF can face i).run g).tback = (turnOverG (canTurnOver can g i) g i).tback := by
   show (tfG can face i g).tback = _
   unfold tfG; split
   · rename_i h; rw [h]
   · rename_i h; simp [turnOverG, h]
 
 /-- THEOREM (613.7f request): a permanent that transforms is requested with the face now up -/
-theorem tfF_req (can face i) (g : Game) (h : can g i = true) :
+theorem tfF_req (can face i) (g : Game) (h : can g i = true) (hu : downNow g i = false) :
     ((transformF can face i).run g).tfq = g.tfq ++ [(i, upFace face (turnOverG true g i) i)] := by
   show (tfG can face i g).tfq = _
-  simp only [tfG, h, ite_true]
+  simp only [tfG, canTurnOver, h, hu, Bool.not_false, Bool.and_self, ite_true]
   unfold turnOverG; simp only [Bool.not_true, Bool.false_eq_true, ite_false]; split <;> rfl
 
 /-- THEOREM (701.27d): one that can't transform: nothing at all -/
 theorem tfF_cant (can face i) (g : Game) (h : can g i = false) : (transformF can face i).run g = g := by
   show tfG can face i g = g
-  simp [tfG, h]
+  simp [tfG, canTurnOver, h]
+
+theorem tfF_face_down (can face i) (g : Game) (hd : downNow g i = true) :
+    (transformF can face i).run g = g := by
+  change tfG can face i g = g
+  simp [tfG, canTurnOver, hd]
 
 /-- THEOREM (701.27c): the loop's application keeps every object, id and zone -/
 theorem tfApply_objs_ids (g : Game) :
