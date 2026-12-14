@@ -33,15 +33,13 @@ theorem aura_rule_in_loop (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX 
 still-legal target is a permanent it may legally enchant enters attached to it. -/
 theorem aura_spell_enters_attached (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG)
     (hx : isSpell x = true) (h : Nat) (hf : ts.find? ok = some (.obj h)) (o hh : GO)
-    (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true)
+    (ho : resolvedPermanent s.g x.1 = some o) (ha : o.p.aura = true)
     (hbh : findBf s.g h = some hh) (hl : attachLegal o hh = true) (hp : protFrom s.g hh o.p = false) (hn : o.p.attached ≠ some h) :
     ∃ y ∈ (auraRes ts ok x s).g.objs, y.p.id = o.p.id ∧ y.zone = .battlefield ∧ y.p.attached = some h := by
-  have hid : o.p.id = s.g.fresh - 1 := by
-    have := List.find?_some ho; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1
   have hr : auraRes ts ok x s = { s with g := attachG s.g o.p.id h } := by
     simp [auraRes, hx, hf, ho, ha, attachT]
   rw [hr]
-  exact attach_does s.g o.p.id h o hh (hid ▸ ho) hbh hl hp hn
+  exact attach_does s.g o.p.id h o hh (resolvedPermanent_onBf _ _ _ ho) hbh hl hp hn
 
 /-- THEOREM (303.4d): attaching anything to itself does nothing, in every state -/
 theorem aura_not_itself (g : Game) (a : Nat) : (EffI.attach a a).run g = g := attach_self g a

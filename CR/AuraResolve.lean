@@ -37,13 +37,13 @@ theorem resolves_if_legal (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hw : i
 
 /-- 608.3c: the new permanent is an Aura and a target is still legal: it is attached to it -/
 theorem aura_attached (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) (t : Tgt) (o : GO)
-    (hs : isSpell x = true) (ht : ts.find? ok = some t) (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true) :
+    (hs : isSpell x = true) (ht : ts.find? ok = some t) (ho : resolvedPermanent s.g x.1 = some o) (ha : o.p.aura = true) :
     auraRes ts ok x s = { s with g := attachT s.g o.p.id t } := by
   simp [auraRes, hs, ht, ho, ha]
 
 /-- 608.3a: a non-Aura permanent spell is not attached by resolution -/
 theorem nonaura_same (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) (o : GO)
-    (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = false) : auraRes ts ok x s = s := by
+    (ho : resolvedPermanent s.g x.1 = some o) (ha : o.p.aura = false) : auraRes ts ok x s = s := by
   unfold auraRes; split
   · split
     · rename_i o' h1 h2; rw [ho] at h2; cases h2; simp [ha]

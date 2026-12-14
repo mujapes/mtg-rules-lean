@@ -240,14 +240,33 @@ theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
 
 /-! ## 608.2b targets: a spell whose target became illegal does nothing and goes to the graveyard -/
 
-/-! ## 303.4a/608.3: a resolving Aura spell enters attached to its (first legal) object target
+/-! ## 303.4a/608.3: a resolving Aura spell enters attached to its first legal target -/
 
-After the spell has left the stack (effF), the new permanent is the object numbered
-`fresh - 1`; if it is an Aura on the battlefield it is attached (GameAttach.attachG, which
-refuses itself / illegal attaches, 303.4d/j) to the spell's first still-legal object target. -/
+/-- Look up the permanent by the spell's zone event. Later timestamps do not
+change which object the spell became. -/
+def resolvedPermanent (g : Game) (spell : Nat) : Option GO :=
+  (g.evs.reverse.findSome? (fun
+    | .zone source permanent .stack .battlefield =>
+      if source = spell then some permanent else none
+    | _ => none)).bind (findBf g)
+
+theorem resolvedPermanent_onBf (g : Game) (spell : Nat) (o : GO)
+    (found : resolvedPermanent g spell = some o) : findBf g o.p.id = some o := by
+  obtain ⟨id, _, atID⟩ := Option.bind_eq_some_iff.mp found
+  have matching := List.find?_some atID
+  simp only [Bool.and_eq_true, beq_iff_eq] at matching
+  rwa [matching.1]
+
+theorem resolvedPermanent_after_entry (g : Game) (t : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    resolvedPermanent (moveStackObj g t .battlefield) t =
+      findBf (moveStackObj g t .battlefield) g.fresh := by
+  simp [resolvedPermanent, moveStackObj, found, List.reverse_append, List.findSome?_append]
+
+/-- Attach the resolved Aura to its first still-legal target. -/
 def auraRes (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) : WG :=
   if isSpell x then
-    match ts.find? ok, findBf s.g (s.g.fresh - 1) with
+    match ts.find? ok, resolvedPermanent s.g x.1 with
     | some x, some o => if o.p.aura then { s with g := attachT s.g o.p.id x } else s
     | _, _ => s
   else s
