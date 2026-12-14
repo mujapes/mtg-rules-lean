@@ -1377,7 +1377,7 @@ rule	class	status	theorem	needs	note
 701.2a	behaviour	proved	CovW2_K03c.activate_is	BA/701.2-Activate	W2 open: definitional (to activate = put on stack + pay); activate's act_one/handAct theorems give it; statement for this row not written | W2: proved
 701.3	heading	restated	Events.Event		cited only on a definition, no behaviour theorem
 701.3a	behaviour	proved	GameAttach.attach_does		
-701.3b	behaviour	proved	KwTokenLoop.tokAttach_cases		
+701.3b	behaviour	proved-guarded	Gm.attach_illegal; Gm.attach_wrong_type; Gm.attachG_same; Gm.attachPG_same; Gm.attachPG_protected		The live attach effects reject ineligible attachment types, invalid targets, and unchanged targets. Player targets must still be in the game and must not have protection from the Aura.
 701.3c	behaviour	proved-guarded	KwR110g.attach_new_ts; KwR110g.attach_player_timestamp		The live attach effects prescribe a new timestamp when changing the attachment’s target.
 701.3d	behaviour	proved	CovW0_K25.unattach_spec	BA/701.3-Attach	W0c: leaf via EffI.gen (earlier 'missing hook' verdict was wrong)
 701.4	heading	open			cited only in module header Behold

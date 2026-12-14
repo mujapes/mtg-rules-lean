@@ -17,10 +17,11 @@ theorem encPl_not_perm (a h : GO) (ha : a.p.aura = true) (hk : a.p.enchK = 4) : 
 
 theorem encPerm_not_pl (g : Game) (a q : Nat) (o : GO) (hf : findBf g a = some o) (hk : o.p.enchK ≠ 4) :
     attachPG g a q = g := by
-  simp [attachPG, hf, hk]
+  simp [attachPG, attachPlayerLegal, hf, hk]
 
-theorem encPl_attaches (g : Game) (a q : Nat) (o : GO) (hf : findBf g a = some o) (ha : o.p.aura = true)
-    (hk : o.p.enchK = 4) (hq : q < g.pls.length) (newTarget : o.p.attachedPl ≠ some q) : attachPG g a q = attachStamped g a (attachPF g q) := by
-  simp [attachPG, hf, ha, hk, hq, newTarget]
+theorem encPl_attaches (g : Game) (a q : Nat) (o : GO) (hf : findBf g a = some o)
+    (eligible : attachPlayerLegal g o q = true) (newTarget : o.p.attachedPl ≠ some q) :
+    attachPG g a q = attachStamped g a (attachPF g q) := by
+  simp [attachPG, hf, eligible, newTarget]
 
 end CR.KwEnchantPl

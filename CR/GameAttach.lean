@@ -24,7 +24,8 @@ def subFortification : Nat := 9002
 def attachLegal (a h : GO) : Bool :=
   a.p.id != h.p.id &&
     (if a.p.aura then a.p.enchK != 4 && SB.hostA a.p h.p     -- 303.4a enchant restriction
-     else (!a.p.creatureOrBattle || a.p.reconf) &&                 -- 301.5c, reconfigure exception
+     else (a.p.subs.contains subEquipment || a.p.subs.contains subFortification) &&
+       (!a.p.creatureOrBattle || a.p.reconf) &&                 -- 301.5c, reconfigure exception
        (!a.p.subs.contains subEquipment || h.p.isCreature) &&        -- 301.5 (W0c): an Equipment only to a creature
        (!a.p.subs.contains subFortification || h.p.ctype.testBit SB.CT.land))   -- 301.6 (W0c): a Fortification only to a land
 
@@ -54,6 +55,15 @@ theorem attachF_id (g : Game) (t : Nat) (x : GO) : (attachF g t x).p.id = x.p.id
 theorem attach_illegal (g : Game) (a t : Nat) (o h : GO) (ho : findBf g a = some o) (hh : findBf g t = some h)
     (hl : attachLegal o h = false) : attachG g a t = g := by
   simp [attachG, ho, hh, hl]
+
+/-- 701.3b: only an Aura, Equipment, or Fortification can be attached. -/
+theorem attach_wrong_type (g : Game) (a t : Nat) (o h : GO)
+    (found : findBf g a = some o) (target : findBf g t = some h)
+    (aura : o.p.aura = false) (equipment : o.p.subs.contains subEquipment = false)
+    (fortification : o.p.subs.contains subFortification = false) : attachG g a t = g :=
+  attach_illegal g a t o h found target (by
+    simp only [attachLegal, aura, equipment, fortification, Bool.false_eq_true, ite_false,
+      Bool.false_or, Bool.false_and, Bool.and_false])
 
 theorem attachG_fresh_of_legal (g : Game) (a t : Nat) (o h : GO)
     (ho : findBf g a = some o) (hh : findBf g t = some h)
@@ -105,10 +115,14 @@ open CR
 def attachPF (g : Game) (q : Nat) (x : GO) : GO :=
   { x with p := { x.p with attachedPl := some q, attached := none, ts := g.fresh } }
 
-/-- attach Aura a to player q: only an Aura with enchant player, only a player of the game -/
+/-- An enchant-player Aura can attach to a player still in the game without protection from it. -/
+def attachPlayerLegal (g : Game) (o : GO) (q : Nat) : Bool :=
+  o.p.aura && o.p.enchK == 4 && (g.pls[q]?).any (fun pl => !pl.lost) && !protPl g q o.p
+
+/-- Attach Aura a to player q if they are an eligible new target. -/
 def attachPG (g : Game) (a q : Nat) : Game :=
   match findBf g a with
-  | some o => if o.p.aura && o.p.enchK == 4 && decide (q < g.pls.length) && o.p.attachedPl != some q then attachStamped g a (attachPF g q) else g
+  | some o => if attachPlayerLegal g o q && o.p.attachedPl != some q then attachStamped g a (attachPF g q) else g
   | none => g
 
 theorem attachPF_id (g : Game) (q : Nat) (x : GO) : (attachPF g q x).p.id = x.p.id ∧ (attachPF g q x).zone = x.zone := ⟨rfl, rfl⟩
@@ -126,10 +140,15 @@ theorem attachPG_same (g : Game) (a q : Nat) (o : GO)
   simp [attachPG, found, same]
 
 theorem attachPG_fresh_of_legal (g : Game) (a q : Nat) (o : GO)
-    (found : findBf g a = some o) (aura : o.p.aura = true) (enchant : o.p.enchK = 4)
-    (player : q < g.pls.length) (newTarget : o.p.attachedPl ≠ some q) :
+    (found : findBf g a = some o) (eligible : attachPlayerLegal g o q = true)
+    (newTarget : o.p.attachedPl ≠ some q) :
     (attachPG g a q).fresh = g.fresh + 1 := by
-  simp [attachPG, found, aura, enchant, player, newTarget, attachStamped]
+  simp [attachPG, found, eligible, newTarget, attachStamped]
+
+theorem attachPG_protected (g : Game) (a q : Nat) (o : GO)
+    (found : findBf g a = some o) (protection : protPl g q o.p = true) :
+    attachPG g a q = g := by
+  simp [attachPG, found, attachPlayerLegal, protection]
 
 /-- attach to a target: a permanent (attachG) or a player (attachPG) -/
 def attachT (g : Game) (a : Nat) : Tgt → Game
@@ -152,8 +171,7 @@ theorem attachT_cases (g : Game) (a : Nat) (t : Tgt) : attachT g a t = g ∨ ∃
     · exact Or.inr ⟨attachPF g q, fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩, e⟩
 
 /-- 303.4a: an Aura with enchant player becomes attached to the player -/
-theorem attachPG_does (g : Game) (a q : Nat) (o : GO) (ho : findBf g a = some o) (ha : o.p.aura = true)
-    (hk : o.p.enchK = 4) (hq : q < g.pls.length) :
+theorem attachPG_does (g : Game) (a q : Nat) (o : GO) (ho : findBf g a = some o) (eligible : attachPlayerLegal g o q = true) :
     ∃ x ∈ (attachPG g a q).objs, x.p.id = a ∧ x.zone = .battlefield ∧ x.p.attachedPl = some q := by
   have hm := List.mem_of_find?_eq_some ho
   have e1 := List.find?_some ho
@@ -163,7 +181,7 @@ theorem attachPG_does (g : Game) (a q : Nat) (o : GO) (ho : findBf g a = some o)
   · rw [attachPG_same g a q o ho same]
     exact ⟨o, hm, e1.1, hz, same⟩
   · have different : (o.p.attachedPl != some q) = true := by simpa using same
-    simp only [attachPG, ho, ha, hk, hq, beq_self_eq_true, decide_true, different,
+    simp only [attachPG, ho, eligible, different,
       Bool.and_self, ite_true, attachStamped, onObj, List.mem_map]
     exact ⟨attachPF g q o, ⟨o, hm, by simp [e1.1, hz]⟩, e1.1, hz, rfl⟩
 

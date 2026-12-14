@@ -274,15 +274,15 @@ theorem aura_hostP_dies (V : SB.G) (o : SB.Perm) (t : Nat) (ha : o.aura = true) 
 /-- THEOREM (303.4, enchant player): an Aura spell targeting a player enters enchanting that player -/
 theorem aura_spell_enchants_player (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG)
     (hx : isSpell x = true) (q : Nat) (hf : ts.find? ok = some (.pl q)) (o : GO)
-    (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true) (hk : o.p.enchK = 4)
-    (hq : q < s.g.pls.length) :
+    (ho : findBf s.g (s.g.fresh - 1) = some o) (ha : o.p.aura = true)
+    (eligible : attachPlayerLegal s.g o q = true) :
     ∃ y ∈ (auraRes ts ok x s).g.objs, y.p.id = o.p.id ∧ y.zone = .battlefield ∧ y.p.attachedPl = some q := by
   have hid : o.p.id = s.g.fresh - 1 := by
     have := List.find?_some ho; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1
   have hr : auraRes ts ok x s = { s with g := attachPG s.g o.p.id q } := by
     simp [auraRes, hx, hf, ho, ha, attachT]
   rw [hr]
-  exact attachPG_does s.g o.p.id q o (hid ▸ ho) ha hk hq
+  exact attachPG_does s.g o.p.id q o (hid ▸ ho) eligible
 
 /-- THEOREM (303.4g, in the effect language): "put Aura card t onto the battlefield attached to h"
 when it can't legally enchant h leaves the game unchanged (the card stays in its zone) -/

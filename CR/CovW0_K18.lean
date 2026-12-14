@@ -28,5 +28,5 @@ theorem player_aura (g : Game) (a t q : Nat) (o : GO) (hf : findBf g a = some o)
       have : attachLegal o h2 = false := by simp [attachLegal, ha, hk]
       simp [this]
     · rfl
-  · intro hk; unfold attachPG; rw [hf]; simp [hk]
+  · intro hk; unfold attachPG; rw [hf]; simp [attachPlayerLegal, hk]
 end CR.CovW0_K18
