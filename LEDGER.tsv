@@ -809,7 +809,7 @@ rule	class	status	theorem	needs	note
 400.7i	behaviour	open		S400-General	W2 open: as 400.7h for a land played by an effect's permission
 400.7j	behaviour	proved	ZoneFind.move_finds_new		
 400.7k	behaviour	open		S400-General	W1 open: madness follow-up: madness permission not modelled (W2 K22)
-400.7m	behaviour	open		B6	
+400.7m	behaviour	proved-guarded	Sticker.holder_moves_public; StickerClock.renewSelected_public; Gm.step_sticker_rows	B6	Public-zone moves carry the sticker to the new object ID. The live sticker readers use that holder, and ordinary moves renew its timestamp. State-based moves keep the corresponding sticker records.
 400.8	behaviour	open		S400-General	cited only in module header SameZoneMove | W1 open: exile -> exile new object: movers skip same-zone moves (W6)
 400.9	behaviour	open		S400-General	W1 open: command face-down new object: no face-down command objects (W6)
 400.10	behaviour	open		S400-General	cited only in module header SameZoneMove | W1 open: command -> command new object: as 400.8 (W6)
