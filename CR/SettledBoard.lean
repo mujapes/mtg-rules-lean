@@ -56,13 +56,18 @@ theorem before_total (G : SB.G) (a b : SB.Perm) (hne : a.id ≠ b.id) :
   simp only [SB.before, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq]
   omega
 
-theorem legend_dies (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.isLegendary = true) (hlb : b.isLegendary = true)
-    (hn : b.name = a.name) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) (hz : a.name ≠ 0) : SB.dies G a = true := by
+theorem legend_dies_matching (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.isLegendary = true) (hlb : b.isLegendary = true)
+    (hn : SB.sameNmVia G.nameClass b.name a.name = true) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) : SB.dies G a = true := by
   unfold SB.dies
-  have : (a.isLegendary && G.bf.any fun o' => o'.isLegendary && SB.sameNm o'.name a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
+  have : (a.isLegendary && G.bf.any fun o' => o'.isLegendary && SB.sameNmVia G.nameClass o'.name a.name && o'.ctrl == a.ctrl && SB.before G o' a) = true := by
     simp only [hla, Bool.true_and, List.any_eq_true, Bool.and_eq_true, beq_iff_eq]
-    exact ⟨b, hb, ⟨⟨⟨hlb, by simp [SB.sameNm, hn, hz]⟩, hc⟩, hbf⟩⟩
+    exact ⟨b, hb, ⟨⟨⟨hlb, hn⟩, hc⟩, hbf⟩⟩
   simp [this]
+
+theorem legend_dies (G : SB.G) (a b : SB.Perm) (hb : b ∈ G.bf) (hla : a.isLegendary = true) (hlb : b.isLegendary = true)
+    (hn : b.name = a.name) (hc : b.ctrl = a.ctrl) (hbf : SB.before G b a = true) (hz : a.name ≠ 0) :
+    SB.dies G a = true :=
+  legend_dies_matching G a b hb hla hlb (by simp [SB.sameNmVia, hn, hz]) hc hbf
 
 /-- 704.5j: on a settled board no player controls two legendary permanents with the same name -/
 theorem settled_legend (g : Game) (h : Gm.applies g = false) (a b : SB.Perm)

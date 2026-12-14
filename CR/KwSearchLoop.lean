@@ -185,12 +185,13 @@ def idsBelow (g : Game) (pl N : Nat) : Nat → List Nat
 
 /-- 608.2g: free-cast permissions for every revealed card named nm (unused: to the library bottom) -/
 def grantHits (pl nm : Nat) (ids : List Nat) : EffI :=
-  .book (fun g => { g with fcast := g.fcast ++ ((g.objs.filter (fun o => ids.contains o.p.id && o.p.name == nm)).map
+  .book (fun g => { g with fcast := g.fcast ++ ((g.objs.filter (fun o => ids.contains o.p.id && namesMatch g o.p.name nm)).map
       fun o => (pl, o.p.id, some .library)) }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- 702.60a: the revealed cards: permissions for the hits, the others to the bottom -/
 def rippleBody (pl nm : Nat) (ids : List Nat) : EffI :=
-  .seq (grantHits pl nm ids) (.bottom pl (fun o => ids.contains o.p.id && o.p.name != nm))
+  .seq (grantHits pl nm ids)
+    (.arrange pl (fun g o => ids.contains o.p.id && !namesMatch g o.p.name nm) false (fun g => g.rnd))
 
 /-- 702.60a ripple N of a spell named nm, controlled by pl: "you may reveal" (choice 0 = reveal) -/
 def rippleE (pl k N nm : Nat) : EffI :=
@@ -252,7 +253,7 @@ theorem ripple_decline (pl k N nm : Nat) (g : Game) (hp : pickC g pl k true 1 2 
 with the spell's name, each for pl, unused ones to the library (bottom) -/
 theorem ripple_grants (pl nm : Nat) (ids : List Nat) (g : Game) (pq : Nat × Nat × Option Zone) :
     pq ∈ ((grantHits pl nm ids).run g).fcast ↔
-      pq ∈ g.fcast ∨ ∃ o ∈ g.objs, ids.contains o.p.id = true ∧ o.p.name = nm ∧ pq = (pl, o.p.id, some .library) := by
+      pq ∈ g.fcast ∨ ∃ o ∈ g.objs, ids.contains o.p.id = true ∧ namesMatch g o.p.name nm = true ∧ pq = (pl, o.p.id, some .library) := by
   simp only [grantHits, EffI.run, List.mem_append, List.mem_map, List.mem_filter, Bool.and_eq_true, beq_iff_eq]
   constructor
   · rintro (h | ⟨o, ⟨ho, hc, hn⟩, rfl⟩)
@@ -265,10 +266,10 @@ theorem ripple_grants (pl nm : Nat) (ids : List Nat) (g : Game) (pq : Nat × Nat
 /-- 702.60a: the bottom step moves revealed cards without the name only; the objects are a
 permutation of the old ones (no card leaves the library this way) -/
 theorem ripple_bottom_perm (pl nm : Nat) (ids : List Nat) (g : Game) (hidden : NoPublicLibrary g) :
-    ((EffI.bottom pl (fun o => ids.contains o.p.id && o.p.name != nm)).run g).objs.Perm g.objs := by
-  change (commitReorder g _ _).objs.Perm g.objs
-  rw [commitReorder_private _ _ _ (botObjs_perm _ _ _) hidden]
-  exact botObjs_perm g pl _
+    ((EffI.arrange pl (fun g o => ids.contains o.p.id && !namesMatch g o.p.name nm) false
+      (fun g => g.rnd)).run g).objs.Perm g.objs := by
+  rw [arrange_private _ _ _ _ _ hidden]
+  exact arrObjs_perm g pl (fun o => ids.contains o.p.id && !namesMatch g o.p.name nm) false g.rnd
 
 /-! ## One library search with several requests, and simultaneous searches -/
 

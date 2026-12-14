@@ -37,6 +37,17 @@ as its loyalty/defense counters; damage and effects from its old life are gone -
 an object with no name (code 0, 201.4) never has the same name as anything (used by 704.5j) -/
 def sameNm (a b : Nat) : Bool := a != 0 && a == b
 
+/-- 201.3: compare a nonempty name through the configured equivalence table. -/
+def sameNmVia (representative : Nat → Nat) (a b : Nat) : Bool :=
+  a != 0 && b != 0 && representative a == representative b
+
+@[simp] theorem sameNmVia_id (a b : Nat) : sameNmVia id a b = sameNm a b := by
+  by_cases h : a = b
+  · subst b
+    simp [sameNmVia, sameNm]
+  · have different : (a == b) = false := by simpa using h
+    simp [sameNmVia, sameNm, different]
+
 @[simp] def Perm.setF (p : Perm) (k : Nat) : Perm := { p with kw := p.kw ||| 2 ^ k }
 
 /-- The Ring adds legendary to its bearer as a continuous effect.
@@ -149,6 +160,7 @@ structure G where
   atkB : List Nat := []   -- R12 (310.11): the battles being attacked (Game.atkB)
   partDest : Nat → Option Nat := fun _ => none   -- W1b (713.8/731.3): where permanent i went when it left the battlefield (zone code, Gm.zcode), read by the components of a melded/merged permanent (GO.partOf)
   team : Nat → Nat := id   -- 102.3: seats on the same team share this identifier
+  nameClass : Nat → Nat := id  -- 201.3: canonical code of an interchangeable name
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=

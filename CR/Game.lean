@@ -3086,8 +3086,25 @@ def partDestOf (g : Game) (i : Nat) : Option Nat :=
   ((g.evs ++ g.sevs).find? (fun e => match e with | .zone a _ z1 _ => a == i && z1 == .battlefield | _ => false)).bind
     (fun e => match e with | .zone _ _ _ z2 => some (zcode z2) | _ => none)
 
+def interchangeableNameTag : Nat := 135
+
+/-- Each [name, representative] row maps one printed name to the
+shared nonzero code for its interchangeable names. -/
+def nameClass (g : Game) (name : Nat) : Nat :=
+  ((g.ext interchangeableNameTag).findSome? fun row =>
+    match row with
+    | [member, representative] =>
+      if member == (name : Int) && representative > 0 then some representative.toNat else none
+    | _ => none).getD name
+
+def namesMatch (g : Game) (left right : Nat) : Bool := SB.sameNmVia (nameClass g) left right
+
+theorem namesMatch_equivalent (g : Game) (a b : Nat) (an : a ≠ 0) (bn : b ≠ 0)
+    (equal : nameClass g a = nameClass g b) : namesMatch g a b = true := by
+  simp [namesMatch, SB.sameNmVia, an, bn, equal]
+
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -3171,7 +3188,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
