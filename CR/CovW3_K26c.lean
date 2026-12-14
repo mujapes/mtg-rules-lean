@@ -16,14 +16,14 @@ if they are still in the game, and otherwise to the next player in turn order wh
 still in the game, nobody holds it -/
 theorem holder_leaves (ext : Nat → List (List Int)) (pls : List SB.Pl) (apl tag : Nat) (i : Int) (rest : List Int)
     (hl : (ext tag).getLast? = some (i :: rest)) (hout : inGame pls i.toNat = false) :
-    holderF ext pls apl tag = (if inGame pls apl then some apl else nextIn pls apl) ∧
-    (inGame pls apl = false → ∀ q, nextIn pls apl = some q → inGame pls q = true) ∧
+    holderF ext pls apl tag = (if inGame pls apl then some apl else CovW3_K26.nextIn pls apl) ∧
+    (inGame pls apl = false → ∀ q, CovW3_K26.nextIn pls apl = some q → inGame pls q = true) ∧
     ((∀ q, inGame pls q = false) → holderF ext pls apl tag = none) := by
   refine ⟨by simp [holderF, holderV, hl, hout], fun _ q hq => ?_, fun hall => ?_⟩
-  · unfold nextIn at hq; exact List.find?_some hq
+  · unfold CovW3_K26.nextIn at hq; exact List.find?_some hq
   · have h1 : inGame pls apl = false := hall apl
-    have h2 : nextIn pls apl = none := by
-      unfold nextIn; rw [List.find?_eq_none]; intro x _; rw [hall x]; decide
+    have h2 : CovW3_K26.nextIn pls apl = none := by
+      unfold CovW3_K26.nextIn; rw [List.find?_eq_none]; intro x _; rw [hall x]; decide
     simp [holderF, holderV, hl, hout, h1, h2]
 
 /-- the city's blessing: extension-store tag 68 rows [player] (a designation for the rest of the game) -/
