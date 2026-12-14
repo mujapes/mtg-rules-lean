@@ -371,6 +371,13 @@ private theorem announced_targets_keep_holders (tgt legal s) :
   · exact targets_keep_holders _ _ _ _ e has
   · simp at has
 
+private theorem announced_events_keep_holders (tgt legal s) :
+    ∀ e ∈ annEvs tgt legal s ++ triggerDilemmaEvents s, ∀ i, StickerTrace.followMove i e = i := by
+  intro e mem i
+  rcases List.mem_append.mp mem with target | dilemma
+  · exact announced_targets_keep_holders tgt legal s e target i
+  · exact triggerDilemma_keeps_holders s e dilemma i
+
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
     (hs : (capply R ctr cpy dest tgt legal X m cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
@@ -404,8 +411,10 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
         · rcases List.mem_append.mp completed with cast | expenditure
           · obtain ⟨_, _, _, rfl⟩ := castCompletionEvents_onlyCast m cc c1 e cast
             rfl
-          · exact expenditure_keeps_holders _ _ _ e expenditure i
-      · exact announced_targets_keep_holders tgt legal _ e announcements i)]
+          · rcases List.mem_append.mp expenditure with paid | dilemma
+            · exact expenditure_keeps_holders _ _ _ e paid i
+            · exact castDilemma_keeps_holders _ _ e dilemma i
+      · exact announced_events_keep_holders tgt legal _ e announcements i)]
     exact hk)⟩
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
@@ -434,11 +443,11 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by
     rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]
-    rw [wardCosts_ph_append c3.c.ps.s.g _ o (announced_targets_keep_holders tgt legal _)]
+    rw [wardCosts_ph_append c3.c.ps.s.g _ o (announced_events_keep_holders tgt legal _)]
     exact hk)⟩
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
-  rw [List.drop_left]; exact he
+  rw [List.drop_left]; exact List.mem_append_left _ he
 
 /-- R33 (b): sacrifices only append events -/
 theorem sacSelf_evs (g : Game) (i : Nat) : g.evs.length ≤ (sacSelf g i true).evs.length := by

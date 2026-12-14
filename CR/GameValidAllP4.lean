@@ -681,7 +681,9 @@ theorem saK_ok (kind owner : Nat) (g0 g1 : Game) (c : CS) (h : Inv (setGame g1 c
 permanent the spell becomes, its delayed triggers and anything reading the spell find the X and the mode
 chosen for it (107.3e/m/n, 202.3e) -/
 def xR (md x : Nat) (R : Rules) : Rules :=
-  { R with castExt := fun nm alt sp => R.castExt nm alt sp ++ [(55, [Int.ofNat sp, Int.ofNat x, Int.ofNat md])] }
+  { R with castExt := fun nm alt sp =>
+      R.castExt nm alt sp ++ [(55, [Int.ofNat sp, Int.ofNat x, Int.ofNat md])] ++
+        (if R.modalSpell nm then [(modalCastTag, [(sp : Int)])] else []) }
 
 /-- 602.5b: activating ability k of object src again would exceed its per-turn limit; 606.3: a
 loyalty ability of a permanent one of whose loyalty abilities was activated this turn; W2 (702.61a/b):

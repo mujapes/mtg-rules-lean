@@ -300,7 +300,8 @@ theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event 
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
   let casts := castCompletionEvents move before after
-  tgtEvs tgt move before after ++ (casts ++ expenditureEvents casts before.c after.c)
+  tgtEvs tgt move before after ++
+    (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g))
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=
@@ -399,7 +400,7 @@ theorem ward_not_bad (tgt legal) (s : WG) (y : Nat × Nat) (hy : isWard y = true
 /-- announce them: illegal ones leave the stack (603.3d), the events of the rest join the game,
 and everything logged is now announced -/
 def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc : CC) : CC :=
-  let c := withEvs cc (annEvs tgt legal cc.c.ps.s)
+  let c := withEvs cc (annEvs tgt legal cc.c.ps.s ++ triggerDilemmaEvents cc.c.ps.s)
   let st := dropAll c.c.ps.s.stack (annBad tgt legal cc.c.ps.s)
   let rs := annRecs tgt legal cc.c.ps.s
   -- older records are synced to the copies below the new triggers (those on top have no record yet)
@@ -408,7 +409,7 @@ def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc :
 
 theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by
-  have r := withEvs_ok cc (annEvs tgt legal cc.c.ps.s) h h6
+  have r := withEvs_ok cc (annEvs tgt legal cc.c.ps.s ++ triggerDilemmaEvents cc.c.ps.s) h h6
   have hnb : ∀ i, (i, 0) ∉ annBad tgt legal cc.c.ps.s := by
     intro i hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
     obtain ⟨w, ⟨_, ⟨_, hs⟩, _⟩, e⟩ := hm; rw [e] at hs; simp [isSpell] at hs

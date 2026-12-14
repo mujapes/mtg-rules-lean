@@ -54,8 +54,8 @@ theorem block_logs (R : Rules) (ctr cpy dest tgt legal X) (dp : Nat) (B : List (
 /-- the input's own announcement steps only add to the log -/
 theorem prep_pre (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (gr : (Nat × Nat) → List Nat) (cc : CC) (es : List Event) :
     ∃ l, (annW tgt legal (tchPrune gr (withEvs cc es))).c.ps.s.g.evs = cc.c.ps.s.g.evs ++ l := by
-  refine ⟨es ++ annEvs tgt legal (tchPrune gr (withEvs cc es)).c.ps.s, ?_⟩
-  show (tchPrune gr (withEvs cc es)).c.ps.s.g.evs ++ annEvs tgt legal _ = _
+  refine ⟨es ++ (annEvs tgt legal (tchPrune gr (withEvs cc es)).c.ps.s ++ triggerDilemmaEvents (tchPrune gr (withEvs cc es)).c.ps.s), ?_⟩
+  show (tchPrune gr (withEvs cc es)).c.ps.s.g.evs ++ (annEvs tgt legal _ ++ triggerDilemmaEvents _) = _
   simp [tchPrune, withEvs, setGame]
 
 /-- THEOREM (508.1m, 509.1i, 603.2, 603.3, 508.2, 508.2b, 509.2a): every event a declaration move logs

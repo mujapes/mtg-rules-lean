@@ -114,6 +114,42 @@ theorem expenditure_crosses (player spell prior amount threshold : Nat) :
   simp [spendsAcross]
   omega
 
+def modalCastTag : Nat := 130
+
+/-- Confirm that a spell on the completed-cast list was cast with a
+printed mode choice. A failed cast does not produce a dilemma. -/
+def castDilemmaEvents (casts : List Event) (after : Game) : List Event :=
+  casts.filterMap fun
+    | .cast spell _ caster =>
+      if (after.ext modalCastTag).contains [(spell : Int)] then
+        some (.ext dilemmaTag [(caster : Int), (spell : Int)])
+      else none
+    | _ => none
+
+theorem castDilemma_keeps_holders (casts : List Event) (after : Game) (e : Event)
+    (recorded : e ∈ castDilemmaEvents casts after) (id : Int) :
+    StickerTrace.followMove id e = id := by
+  obtain ⟨cast, _, found⟩ := List.mem_filterMap.mp recorded
+  cases cast <;> simp only at found <;> try contradiction
+  split at found <;> cases found
+  rfl
+
+def dilemmaBy (player : Nat) : Event → Bool
+  | .ext tag [chooser, _] => tag == dilemmaTag && chooser == (player : Int)
+  | _ => false
+
+def dilemmasThisTurn (g : Game) (player : Nat) : Nat :=
+  (g.evs.drop g.tst).countP (dilemmaBy player)
+
+def wheneverYouFaceDilemma : GPat :=
+  fun object event => dilemmaBy object.p.ctrl event
+
+theorem completed_modal_dilemma (g : Game) (spell name player : Nat)
+    (modal : [(spell : Int)] ∈ g.ext modalCastTag) :
+    castDilemmaEvents [.cast spell name player] g =
+      [.ext dilemmaTag [(player : Int), (spell : Int)]] := by
+  simp [castDilemmaEvents, modal]
+
 def castE (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) : CS :=
   let c' := cast cost sorc m c pl i
   let events := completedSpellEvents c c' pl

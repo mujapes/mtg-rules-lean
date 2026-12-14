@@ -647,6 +647,7 @@ structure Rules where
   wcost : Nat → List WPart := fun k => [.mana ⟨{}, k, 0, {}⟩]   -- 702.21a: the cost a ward instance's parameter names (card data; default "ward {k}")
   wpick : (Nat × Nat) → List Nat := fun _ => []    -- 702.21a: the objects the payer chooses, one per discard/sacrifice part in order (choice)
   maxHand : Game → Nat → Option Nat := fun _ _ => some 7   -- 402.2: maximum hand size per player (none = no maximum); effects may change it
+  modalSpell : Nat → Bool := fun _ => false  -- 700.17: distinguishes printed modal choices from cost variants
   modes : Nat → Nat := fun _ => 1          -- 700.2: number of modes of a card (1 = not modal)
   xs : Nat → Nat := fun _ => 0             -- 107.3: number of {X} in the card's mana cost
   ntg : Nat → Nat → Nat := fun _ _ => 0    -- 601.2c: targets the spell needs, per mode

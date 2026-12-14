@@ -167,6 +167,7 @@ structure WG where
   wmore : Game → List (Waiting (Nat × Nat) → Nat) := fun _ => []   -- 603.2d: Rules.tmore
   wonce : (Nat × Nat) → Bool := fun _ => false                     -- 603.2h: Rules.tonce
   wmode : Game → (Nat × Nat) → Option Nat := fun _ _ => none       -- 603.3c: mode chosen for a modal trigger as it is put on the stack (none: not modal)
+  modalAnn : List (Nat × Nat) := []   -- 700.17: trigger log index and player for mode announcements
   modes : List (Waiting (Nat × Nat) × Nat) := []                   -- 603.3c: each modal trigger put on the stack with its mode, fixed then (append only)
   wlegal : Game → (Nat × Nat) → Bool := fun _ _ => true             -- 603.3c (R34): false = a modal trigger none of whose modes can be chosen on this board; no mode is chosen and it is removed (never put on the stack)
   wif : (Nat × Nat) → Game → Bool := fun _ _ => true                -- 603.4 (R36, GAPS 348): the intervening-if condition of triggered ability key, read on the game right after the trigger event; false = it does not trigger (fed from Rules.tif at the start, CR/WinDataFixed)
@@ -185,6 +186,29 @@ theorem wnew_sub (s : WG) (g' : Game) (l : List (Waiting (Nat × Nat))) (w) (h :
 /-- 603.3c: the modes of the modal triggers about to be put on the stack, chosen on the board they are put from -/
 def modeRec (s : WG) (g : Game) : List (Waiting (Nat × Nat) × Nat) :=
   (s.pend.filter fun w => s.wlegal g w.ab).filterMap fun w => (s.wmode g w.ab).map fun m => (w, m)
+
+def dilemmaTag : Nat := 131
+
+/-- The index is in the public trigger log, after removing entries that
+have no legal mode. Each accepted trigger contributes at most one choice. -/
+def modalAnnouncements (s : WG) (g : Game) : List (Nat × Nat) :=
+  ((s.pend.filter fun w => s.wlegal g w.ab).zipIdx s.plog.length).filterMap fun (w, index) =>
+    if (s.wmode g w.ab).isSome then some (index, w.ctrl) else none
+
+def triggerDilemmaEvents (s : WG) : List Event :=
+  s.modalAnn.filterMap fun (index, player) =>
+    if s.ann ≤ index then some (.ext dilemmaTag [(player : Int), (index : Int)]) else none
+
+theorem triggerDilemma_keeps_holders (s : WG) (e : Event)
+    (recorded : e ∈ triggerDilemmaEvents s) (id : Int) : StickerTrace.followMove id e = id := by
+  obtain ⟨⟨index, player⟩, _, found⟩ := List.mem_filterMap.mp recorded
+  change (if s.ann ≤ index then some (.ext dilemmaTag [(player : Int), (index : Int)]) else none) =
+    some e at found
+  by_cases fresh : s.ann ≤ index
+  · simp [fresh] at found
+    subst e
+    rfl
+  · simp [fresh] at found
 
 /-- one SBA round, collecting what it triggered (603.2/603.3), after 603.2h/603.2d (R33) -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=
@@ -252,7 +276,10 @@ def wsys (abil : GO → List GPat) : WinSys WG (Nat × Nat) where
   pend := fun s => chosen s.g (s.pend.filter fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab)   -- 603.3c (R34): a modal trigger with no legal mode is removed
   stackOf := (·.stack)
   -- the window ends on the recomputed board (so the stored P/T are the layered ones)
-  withStack := fun s st => { s with g := lay s.tyOf s.ty s.pt s.g, stack := st, pend := [], plog := s.plog ++ s.pend.filter (fun w => s.wlegal (lay s.tyOf s.ty s.pt s.g) w.ab), modes := s.modes ++ modeRec s (lay s.tyOf s.ty s.pt s.g) }
+  withStack := fun s st =>
+    let g := lay s.tyOf s.ty s.pt s.g
+    { s with g, stack := st, pend := [], plog := s.plog ++ s.pend.filter (fun w => s.wlegal g w.ab),
+             modes := s.modes ++ modeRec s g, modalAnn := s.modalAnn ++ modalAnnouncements s g }
   pend_clear := fun _ _ => by simp [chosen]
   putIdle := fun s _ h => by show applies (lay s.tyOf s.ty s.pt (lay s.tyOf s.ty s.pt s.g)) = false; rw [lay_idem _ _ _ s.tyS s.ptIdem]; exact h
 
