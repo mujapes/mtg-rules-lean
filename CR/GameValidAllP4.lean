@@ -725,6 +725,22 @@ def activationCostProhibited (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : B
       if n > 0 then ReplGame.costProhibited g (.prim src (.loy src n.toNat))
       else n < 0 && ReplGame.costProhibited g (.prim src (.unctr src loyCK (-n).toNat)))
 
+/-- 702.5a: an Aura cast face up must announce one target that meets its
+enchant restriction. Permanent restrictions see the layered battlefield. -/
+def auraTargetsOK (s : WG) (card : GO) (caster : Nat) (faceDown : Bool) (targets : List Tgt) : Bool :=
+  let g := s.g
+  let aura := { card.p.printed with ctrl := caster }
+  if faceDown || !aura.aura then true else
+    match targets with
+    | [.pl player] => aura.enchK == 4 && (g.pls[player]?).any (! ·.lost)
+    | [.obj id] =>
+      (findBf g id).any fun host =>
+        let resolved := layo s.tyOf s.ty s.pt g host
+        let now := UNow.uNow g.tbase g host id
+        !(g.out.any (·.1 == id)) &&
+          SB.hostA aura { resolved.p with ctrl := now.ctrl, kw := now.kw, color := now.col }
+    | _ => false
+
 /-- Check the declared object costs supplied by the casting rules. These are
 the same IDs that `xsCast` reads from the proposed spell's future ID. -/
 def castCostProhibited (R : Rules) (g : Game) (pl card : Nat) : Bool :=
@@ -887,7 +903,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       | none => s
       | some o =>
         let R := ckR R o   -- R100: the object's cost keywords (ckTable)
-        if !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
+        if auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
+            !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)

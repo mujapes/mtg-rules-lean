@@ -22,6 +22,17 @@ theorem choice_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (t
   have hc' : choiceOK (chR (ckR R o) false) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false := hc
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false, Bool.false_and]
 
+/-- 702.5a: an Aura whose announced target fails its enchant restriction
+is refused before moving the card or paying costs. -/
+theorem enchant_target_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) alt adds dv (o : GO)
+    (hd : s.cc.c.ps.stepDone = false)
+    (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (he : auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) false tg = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv false) = s := by
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, he,
+    Bool.and_false, Bool.false_and]
+
 /-- THEOREM (700.2a): a mode can be chosen only if its targets can be chosen legally: a cast announcing a
 mode with a target that is not legal now (the loop's rule legalG), or a mode the card does not have, does
 nothing -/
