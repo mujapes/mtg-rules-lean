@@ -3,6 +3,24 @@ name: trusted gate
 # fast paths off). Stock Lean 4.36.0 (the release the phone toolchain is built from), ARM64 runners.
 on:
   push:
+    # Staging batches are checked locally with kernel checking enabled. Dispatch this
+    # workflow on staging every few gameplay batches and before promotion.
+    branches-ignore:
+      - staging
+    # These planning and narrative files are not inputs to the build or audit.
+    paths-ignore:
+      - 'README.md'
+      - 'GAPS.md'
+      - 'HOLES.md'
+      - 'LEDGER.tsv'
+      - 'PERFECTED.md'
+      - 'REWORDS.md'
+      - 'holistic-plan.md'
+      - 'CR/FOR-REVIEW.md'
+      - 'CR/HOLES-FILLED.md'
+      - 'CR/KEYWORDS.md'
+      - 'CR/PLAN.md'
+      - 'CR/prof/PROOF-COST.md'
   workflow_dispatch:
     inputs:
       profile_proofs:

@@ -18,8 +18,12 @@ by rule with theorems quantified over all game states (not worked examples).
 Checked with Lean 4.36.0: `LEAN_PATH=<lean>/lib/lean:. lean CR/<File>.lean`
 (build imported modules to `.olean` first with `lean -o CR/X.olean CR/X.lean`).
 
-Pushes run a clean stock Lean build and trust audit. To run the additional
-heartbeat profiler, manually run **trusted gate** with `profile_proofs` enabled.
+Code and verification inputs pushed to branches other than `staging` trigger a
+clean stock Lean build and trust audit. For staging, use the kernel-enabled fast
+path for local checks and dispatch **trusted gate** on `staging` after about three
+gameplay batches, after toolchain or proof-checking changes, and before promoting
+the result. The dispatch runs the full clean build and trust audit. Enable
+`profile_proofs` when you also want the heartbeat profiler.
 
 Magic: The Gathering is a trademark of Wizards of the Coast. Unofficial fan work,
 not affiliated with or endorsed by Wizards of the Coast.
