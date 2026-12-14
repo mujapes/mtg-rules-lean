@@ -113,14 +113,14 @@ rule	class	status	theorem	needs	note
 106.5	behaviour	proved	ManaCast.addMana_undefined		
 106.6	behaviour	partial	ManaAdd.rider_keeps_type		SWEEP: needs per-mana riders/restrictions: Casting.Mana (pool) is counts per type only and GameActivate.MAb.out is a Mana; no restriction/rider/delayed-trigger data travels with produced mana
 106.6a	behaviour	partial	ManaAdd.rider_on_all		SWEEP: needs a replacement step on mana production: GameActivate.activateMana adds MAb.out to the pool directly (no Rep on production) and the pool carries no riders (Casting.Mana counts only)
-106.7	behaviour	open		S106-Mana	cited only in module header CouldProduce | W2 open: "could produce" reads: no machine function computes the mana types a permanent could produce
+106.7	behaviour	partial	Could.permanentCouldProduce_iff	S106-Mana	The battlefield query reads current abilities and checks all supplied production outcomes without checking activation costs. Automatic replacement-path enumeration and recursive copy production remain open.
 106.8	behaviour	proved-guarded	ManaAbilityLoop.symbolAbility_hybrid	Symbol-based mana ability card data	Card data supplies the selected hybrid half. symbolAbility_twobrid also covers a generic half. ManaTrigLoop.mana_symbols_pool proves the normal activation deposits the result.
 106.9	behaviour	proved-guarded	ManaAbilityLoop.symbolAbility_phyrexian	Symbol-based mana ability card data	A Phyrexian production symbol adds mana of its color. Card data uses the symbol compiler and normal activation deposits the output.
 106.10	behaviour	proved-guarded	ManaAbilityLoop.symbolAbility_generic	Symbol-based mana ability card data	A generic production symbol adds its stated quantity of colorless mana through the symbol compiler and normal activation.
 106.11	behaviour	proved-guarded	ManaAbilityLoop.symbolAbility_snow	Symbol-based mana ability card data	A snow production symbol adds one colorless mana. The activation path tracks snow provenance from the source.
 106.12	behaviour	proved	CovR113.tap_for_mana		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 106.12a	behaviour	proved	CovR113.tapped_trig_same_move		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
-106.12b	behaviour	open		S106-Mana	W1 open: "tapped for mana" replacements: mana abilities have no replacement step (W6)
+106.12b	behaviour	proved-guarded	ManaTrigLoop.mana_tap_replacement	Configured mana replacement outcome	The tap-for-mana path applies the chosen replacement before depositing mana and before evaluating triggered mana abilities.
 106.13	behaviour	open	ManaCast.drainTo	R101 (c) PARTIAL: drainTo helper not run by any effect	R101 (c) PARTIAL: drainTo helper not run by any effect | W2 open: lose unspent mana and add it to another pool: no effect reaches CS pools (EffI runs on Game)
 107.1	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
 107.1a	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review

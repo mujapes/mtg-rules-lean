@@ -401,6 +401,7 @@ structure Rules where
   effDv : (Nat × Nat) → Nat → Nat → List Nat → List Nat → EffI := fun k m x a _ => effMX k m x a   -- 601.2d: the effect given the announced division (one part per target, in target order)
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   altOK : Game → Nat → Nat → Nat → Bool := fun _ _ _ _ => true   -- 601.2b (R30, GAPS 336): may player pl choose alternative cost j of card nm in game g now (card-data condition such as spectacle's, 702.137a)
+  manaReplacement : Game → GO → MAb → Mana := fun _ _ a => a.out
   mtrig : Game → GO → MAb → Mana := fun _ _ _ => {}   -- 605.1b/605.4a (R30, GAPS 325): the mana added by triggered mana abilities in force that trigger on activating mana ability a of o (they resolve at once, no stack)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
   divs : Nat → Nat → Nat := fun _ _ => 0   -- 601.2d: amount card nm in mode md divides among its targets (0 = no division)
@@ -448,9 +449,16 @@ def legCastBad (c : CS) (pl i : Nat) : Bool :=
   (findCast c.ps.s.g pl i).any (fun o => o.p.legend && o.p.nonperm) &&
     !(c.ps.s.g.objs.any fun x => onBf x && !(c.ps.s.g.out.any (·.1 == x.p.id)) && x.p.ctrl == pl && x.p.legend && (x.p.isCreature || x.p.pw))
 
-/-- 605.4a (R30, GAPS 325): a mana ability as activated in g: its output plus the mana of the triggered
+/-- 106.12b: the configured replacement outcome applies to mana
+production when the ability pays a tap cost. -/
+def replaceManaProduction (R : Rules) (g : Game) (o : GO) (a : MAb) : MAb :=
+  if a.tapC then { a with out := R.manaReplacement g o a } else a
+
+/-- 605.4a: the replaced mana plus any triggered mana abilities it sets off;
 mana abilities it triggers (605.1b), which resolve immediately after it -/
-def mTrig (R : Rules) (g : Game) (o : GO) (a : MAb) : MAb := { a with out := a.out.add (R.mtrig g o a) }
+def mTrig (R : Rules) (g : Game) (o : GO) (a : MAb) : MAb :=
+  let replaced := replaceManaProduction R g o a
+  { a with out := replaced.out.add (R.mtrig g o replaced) }
 
 /-- R33 (b): exile card i from pl's graveyard (one zone change, 400.7) -/
 def exQ (pl i : Nat) : GO → Bool := fun o => o.zone != .stack && (o.p.id == i && o.zone == .graveyard && o.owner == pl)

@@ -31,7 +31,7 @@ theorem tap_for_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : 
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) :
     (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
     (Move.apply R (.mana pl src k paying) c).pools =
-      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) := by
+      c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) := by
   refine ⟨?_, ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha (by simp [ht])⟩
   show (activateMana _ paying c pl src k).ps.s.g = _
   unfold activateMana; rw [if_neg (by rcases hw with h | h <;> simp [h])]; rw [hf]
@@ -45,7 +45,7 @@ theorem tapped_trig_same_move (R : Rules) (c : CS) (pl src k : Nat) (paying : Bo
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true)
     (hl : pl < c.pools.length) :
     (Move.apply R (.mana pl src k paying) c).pools.getD pl {} =
-      (c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a)) ∧
+      (c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.pend = c.ps.s.pend := by
@@ -60,7 +60,7 @@ theorem mana_when_paying (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
-      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) ∧
+      c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) ∧
     (seatAllowed c.ps.s.g c.ps.holder pl = false → paying = false → Move.apply R (.mana pl src k paying) c = c) := by
   refine ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht, fun h1 h2 => ?_⟩
   subst h2; exact ManaAbilityLoop.mana_needs_window _ c pl src k h1
@@ -71,7 +71,7 @@ theorem mana_act_exceptions (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
-      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) ∧
+      c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.holder = c.ps.holder :=
   ⟨ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha ht,
@@ -83,7 +83,7 @@ no stack, the pool keeps its contents -/
 theorem mana_zero_still_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false)
-    (h0 : a.out.add (R.mtrig c.ps.s.g o a) = {}) :
+    (h0 : (mTrig R c.ps.s.g o a).out = {}) :
     (Move.apply R (.mana pl src k paying) c).pools = c.pools.set pl (c.pools.getD pl {}) ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack := by
   refine ⟨?_, (ManaTrigLoop.mana_trig_no_stack R c pl src k paying).1⟩

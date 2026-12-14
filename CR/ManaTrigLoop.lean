@@ -18,7 +18,8 @@ loop records it with the activated ability's source (GAPS 325 rest).
 namespace CR.ManaTrigLoop
 open CR CR.Gm CR.GameValid
 
-theorem mTrig_out (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).out = a.out.add (R.mtrig g o a) := rfl
+theorem mTrig_out (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).out =
+    (replaceManaProduction R g o a).out.add (R.mtrig g o (replaceManaProduction R g o a)) := rfl
 theorem mTrig_tap (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).tapC = a.tapC := rfl
 
 /-- THEOREM (605.3b, 605.4a): the pool holds the ability's mana plus the triggered mana right away -/
@@ -26,7 +27,7 @@ theorem mana_trig_pool (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o 
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (ht : (a.tapC && !tapOK o) = false) :
     (Move.apply R (.mana pl src k paying) c).pools =
-      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) := by
+      c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) := by
   show (activateMana _ paying c pl src k).pools = _
   exact ManaAbilityLoop.mana_resolves _ paying c pl src k o (mTrig R c.ps.s.g o a) hw hf hc
     (by simp [ha]) (by simpa [mTrig_tap] using ht)
@@ -40,8 +41,20 @@ theorem mana_symbols_pool (R : Rules) (c : CS) (pl src k : Nat) (paying tapCost 
     (ht : (tapCost && !tapOK o) = false) :
     let a := ManaAbilityLoop.symbolAbility tapCost symbols
     (Move.apply R (.mana pl src k paying) c).pools =
-      c.pools.set pl ((c.pools.getD pl {}).add (a.out.add (R.mtrig c.ps.s.g o a))) :=
+      c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) :=
   mana_trig_pool R c pl src k paying o _ hw hf hc ha ht
+
+/-- 106.12b: the pool receives the replacement mana, and any triggered
+mana abilities receive the replacement result as their input. -/
+theorem mana_tap_replacement (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
+    (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
+    (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hTap : a.tapC = true) (ht : tapOK o = true) :
+    let replacement := R.manaReplacement c.ps.s.g o a
+    (Move.apply R (.mana pl src k paying) c).pools =
+      c.pools.set pl ((c.pools.getD pl {}).add
+        (replacement.add (R.mtrig c.ps.s.g o { a with out := replacement }))) := by
+  simpa [mTrig, replaceManaProduction, hTap] using
+    mana_trig_pool R c pl src k paying o a hw hf hc ha (by simp [ht])
 
 /-- with no triggered mana abilities in force (mtrig = nothing), the mana ability alone -/
 theorem mana_trig_none (a : MAb) : a.out.add ({} : Mana) = a.out := by
