@@ -43,7 +43,7 @@ rule	class	status	theorem	needs	note
 103.2d	behaviour	partial	PregameV.setupStickerSeat_public	B7	The setup validates supplied sheet selections and records selected sheets publicly. The caller supplies the random draw and opened-product inventory.
 103.2e	behaviour	open		B7	
 103.3	behaviour	proved	Pregame.shuffle_same_cards		
-103.3a	behaviour	open		B7	
+103.3a	behaviour	proved	PregameV.supplementaryOrder_perm	B7	The owner supplies the shuffled order. In-range opponents may shuffle or cut each deck before setup records it face down. All edits preserve the deck multiset.
 103.4	behaviour	proved	StartLife.normal_start		
 103.4a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	Configured two-seat team	The Two-Headed Giant pregame enables shared life and initializes each configured two-seat team at 30.
 103.4b	behaviour	proved	GameEnd104.vanguard_start_life		

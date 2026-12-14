@@ -55,6 +55,10 @@ structure StickerSelection where
   pool : List StickerSheet
   picks : List Nat
 
+inductive SupplementaryEdit where
+  | shuffle (seat : Nat) (order : List Nat)
+  | cut (seat count : Nat)
+
 structure Cfg where
   v : V := .normal
   multi : Bool := false             -- a multiplayer game (800)
@@ -69,6 +73,7 @@ structure Cfg where
   plan : Nat → List Nat := fun _ => []     -- 103.3a: each seat's planar deck, shuffled order (top first)
   schemes : Nat → List Nat := fun _ => []  -- 103.3a: scheme decks
   attrs : Nat → List Nat := fun _ => []    -- 103.3a: Attraction decks
+  supplementaryEdits : Nat → Nat → List SupplementaryEdit := fun _ _ => [] -- deck kind and owner
   stickerSelection : Nat → Option StickerSelection := fun _ => none
   companion : Nat → Option Nat := fun _ => none -- selected card outside the game, per owner
   companionLegal : Game → Nat → GO → Bool := fun _ _ _ => false -- card and starting-deck requirement
@@ -278,11 +283,49 @@ def setupStickers (c : Cfg) (n : Nat) (g : Game) : Game :=
     | none => state
     | some choice => setupStickerSeat pl choice state) g
 
-/-- 103.3a: the supplementary decks recorded, face down -/
+/-- An opponent may shuffle or cut after the owner supplies a shuffled deck.
+Reject invalid seats or shuffle orders that change the cards in the deck. -/
+def editSupplementary (n owner : Nat) (cards : List Nat) : SupplementaryEdit → List Nat
+  | .shuffle seat order => if seat < n && seat != owner && order.isPerm cards then order else cards
+  | .cut seat count => if seat < n && seat != owner then cards.drop count ++ cards.take count else cards
+
+theorem editSupplementary_perm (n owner : Nat) (cards : List Nat) (edit : SupplementaryEdit) :
+    (editSupplementary n owner cards edit).Perm cards := by
+  cases edit with
+  | shuffle seat order =>
+    simp only [editSupplementary]
+    split
+    · rename_i h
+      simp only [Bool.and_eq_true] at h
+      exact List.isPerm_iff.mp h.2
+    · exact List.Perm.refl _
+  | cut seat count =>
+    simp only [editSupplementary]
+    split
+    · simpa only [List.take_append_drop] using (List.perm_append_comm :
+        (cards.drop count ++ cards.take count).Perm (cards.take count ++ cards.drop count))
+    · exact List.Perm.refl _
+
+def supplementaryOrder (c : Cfg) (n kind owner : Nat) (cards : List Nat) : List Nat :=
+  (c.supplementaryEdits kind owner).foldl (editSupplementary n owner) cards
+
+theorem supplementaryOrder_perm (c : Cfg) (n kind owner : Nat) (cards : List Nat) :
+    (supplementaryOrder c n kind owner cards).Perm cards := by
+  unfold supplementaryOrder
+  generalize c.supplementaryEdits kind owner = edits
+  induction edits generalizing cards with
+  | nil => exact List.Perm.refl _
+  | cons edit remaining ih =>
+    exact (ih (editSupplementary n owner cards edit)).trans (editSupplementary_perm n owner cards edit)
+
+/-- 103.3a: record the final supplementary deck orders face down. -/
 def setupD (c : Cfg) (n : Nat) (g : Game) : Game :=
   (List.range n).foldl (fun g pl =>
-    { g with ext := setL deckTag kAttr pl (c.attrs pl) (setL deckTag kScheme pl (c.schemes pl) (setL deckTag kPlanar pl (c.plan pl) g.ext)),
-             down := g.down ++ (c.plan pl ++ c.schemes pl ++ c.attrs pl).map fdRow }) g
+    let planar := supplementaryOrder c n kPlanar pl (c.plan pl)
+    let schemes := supplementaryOrder c n kScheme pl (c.schemes pl)
+    let attractions := supplementaryOrder c n kAttr pl (c.attrs pl)
+    { g with ext := setL deckTag kAttr pl attractions (setL deckTag kScheme pl schemes (setL deckTag kPlanar pl planar g.ext)),
+             down := g.down ++ (planar ++ schemes ++ attractions).map fdRow }) g
 
 /-- The life field stores each seat's contribution to a shared total.
 A Two-Headed Giant team's two seats contribute 15 life each at setup. -/
