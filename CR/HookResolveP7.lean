@@ -44,7 +44,7 @@ theorem purgeFold_none : ∀ (l : List Nat) (s : WG), (∀ p, lostAt s.g p = fal
 
 theorem ctlO_key (g : Game) (o : GO) : keyOf (ctlO g o) = keyOf o := by
   unfold ctlO; split
-  · split <;> simp [keyOf, SB.Perm.setF]
+  · split <;> simp [keyOf, SB.Perm.setF, removeRingBearer]
   · rfl
 
 /-- THEOREM (800.4a + 613.1b + 117.5): the purge step keeps a battlefield record when nobody has
