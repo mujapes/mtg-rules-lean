@@ -347,12 +347,13 @@ theorem fdIn_ok (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat
   · exact ⟨h, h6⟩
 /-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
 def effChosen (R : Rules) (chs : List (Nat × (Nat × Nat × List Tgt))) (kicks : List (Nat × List Nat)) (k : Nat × Nat)
-    (dvs : List (Nat × List Nat) := []) : EffI :=
-  if k.2 = 0 then match chs.lookup k.1 with
-    | some c => match dvs.lookup k.1 with
-      | some d => if d.isEmpty then R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
-                  else R.effDv k c.1 c.2.1 ((kicks.lookup k.1).getD []) d
-      | none => R.effMX k c.1 c.2.1 ((kicks.lookup k.1).getD [])
+    (dvs : List (Nat × List Nat) := []) (original : Option Nat := none) : EffI :=
+  let choiceId := original.getD k.1
+  if k.2 = 0 then match chs.lookup choiceId with
+    | some c => match dvs.lookup choiceId with
+      | some d => if d.isEmpty then R.effMX k c.1 c.2.1 ((kicks.lookup choiceId).getD [])
+                  else R.effDv k c.1 c.2.1 ((kicks.lookup choiceId).getD []) d
+      | none => R.effMX k c.1 c.2.1 ((kicks.lookup choiceId).getD [])
     | none => R.eff k
   else R.eff k
 
@@ -372,7 +373,13 @@ def retgtL (rows : List (List Int)) (id : Nat) : Nat → List Tgt → List Tgt
 def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt :=
   if k.2 = 0 then match s.chs.lookup k.1 with
     | some c => retgtL (s.cc.c.ps.s.g.ext 52) k.1 0 c.2.2
-    | none => tgt k
+    | none =>
+      match s.cc.c.ps.s.spellCopies.lookup k.1 with
+      | some origin =>
+        match s.chs.lookup origin.original with
+        | some c => retgtL (origin.targetChanges ++ s.cc.c.ps.s.g.ext 52) k.1 0 c.2.2
+        | none => tgt k
+      | none => tgt k
   else tgt k
 
 /-- 502.2 with reword 58: the day/night check as a new turn begins. `pl` was the previous
@@ -392,7 +399,10 @@ def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
 by the card data (with the loop context) -/
 def effLoop0 (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
-  if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1 else R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs)
+  if isCasc k = true then Dig.cascLoop R s.cc.c.ps.s.g s.chs k.1
+  else
+    let original := (s.cc.c.ps.s.spellCopies.lookup k.1).map (·.original)
+    R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs original)
 
 /-- core item 2 (614-616): every event of the resolving effect goes through the one replacement step on the
 game's rows (ReplGame.replT) -/

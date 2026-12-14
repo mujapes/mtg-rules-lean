@@ -528,6 +528,23 @@ def spellCopyObject (s : WG) (c : Option Nat) (o : GO) : GO :=
 theorem spellCopyObject_owner (s : WG) (c : Option Nat) (o : GO) :
     (spellCopyObject s c o).owner = (spellCopyObject s c o).p.ctrl := rfl
 
+/-- 707.10: a copy of a copy keeps the original announced choices.
+Target edits are frozen at this copy's creation and rekeyed to the new id. -/
+def spellCopyOrigin (s : WG) (source : Nat) : SpellCopyOrigin :=
+  let inherited := s.spellCopies.lookup source
+  let current := (s.g.ext 52).filter (fun row => row.head? == some (source : Int))
+  { original := (inherited.map (·.original)).getD source
+    targetChanges := (((inherited.map (·.targetChanges)).getD []) ++ current).map fun row =>
+      (s.g.fresh : Int) :: row.drop 1 }
+
+/-- Re-key the cast's announced X and mode for readers that operate on the
+Game alone, such as the mana value reader. No cast events are emitted. -/
+def copySpellCastExt (g : Game) (source : Nat) : Nat → List (List Int) := fun tag =>
+  if tag == 55 then
+    let original := (g.ext tag).find? (fun row => row.head? == some (source : Int))
+    (g.ext tag) ++ (original.map (fun row => (g.fresh : Int) :: row.drop 1)).toList
+  else g.ext tag
+
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/
 def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
@@ -536,8 +553,9 @@ def copyWG (s : WG) (t : Nat) (c : Option Nat) : WG :=
   | none => s
   | some o =>
     { s with g := { s.g with objs := s.g.objs ++ [spellCopyObject s c o],
-                             fresh := s.g.fresh + 1 },
-             stack := (s.g.fresh, 0) :: s.stack }
+                             fresh := s.g.fresh + 1, ext := copySpellCastExt s.g t },
+             stack := (s.g.fresh, 0) :: s.stack
+             spellCopies := (s.g.fresh, spellCopyOrigin s t) :: s.spellCopies }
 
 theorem cannotCounter (s : WG) (id : Nat) (h : stackRestricted s.g id 0 = true) :
     counterWG s id = s := by simp [counterWG, h]

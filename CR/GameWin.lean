@@ -144,6 +144,12 @@ theorem tyNone_stable (pt : Game → GO → Nat × Int) : TyStable anyT tyNone p
   intro g o
   simp [tyNone, layo, upd, updT, clean_anyT]
 
+/-- A spell copy keeps the source of its announced choices and the target
+changes that were already in effect when the copy was made. -/
+structure SpellCopyOrigin where
+  original : Nat
+  targetChanges : List (List Int)
+
 /-- the window state carries the game's P/T rule (fixed for the game; default: no layers).
 `ptIdem`: recomputing twice = once (613: characteristics come from base + effects) -/
 structure WG where
@@ -167,6 +173,7 @@ structure WG where
   wmore : Game → List (Waiting (Nat × Nat) → Nat) := fun _ => []   -- 603.2d: Rules.tmore
   wonce : (Nat × Nat) → Bool := fun _ => false                     -- 603.2h: Rules.tonce
   wmode : Game → (Nat × Nat) → Option Nat := fun _ _ => none       -- 603.3c: mode chosen for a modal trigger as it is put on the stack (none: not modal)
+  spellCopies : List (Nat × SpellCopyOrigin) := []
   modalAnn : List (Nat × Nat) := []   -- 700.17: trigger log index and player for mode announcements
   modes : List (Waiting (Nat × Nat) × Nat) := []                   -- 603.3c: each modal trigger put on the stack with its mode, fixed then (append only)
   wlegal : Game → (Nat × Nat) → Bool := fun _ _ => true             -- 603.3c (R34): false = a modal trigger none of whose modes can be chosen on this board; no mode is chosen and it is removed (never put on the stack)

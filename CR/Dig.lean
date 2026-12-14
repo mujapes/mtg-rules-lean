@@ -81,6 +81,12 @@ theorem off_stack_mana_value (R : Rules) (g : Game) (o : GO) (h : o.zone ≠ .st
     manaValueNow R g o = R.mv o.p.name := by
   simp [manaValueNow, manaCostX, h]
 
+/-- 202.3e: on the stack each printed X contributes the announced value. -/
+theorem on_stack_mana_value (R : Rules) (g : Game) (o : GO) (x : Nat)
+    (stack : o.zone = .stack) (recorded : recordedCastX g o.p.id = some x) :
+    manaValueNow R g o = R.mv o.p.name + R.xs o.p.name * x := by
+  simp [manaValueNow, manaCostX, stack, recorded]
+
 /-- 202.3e: the cascading spell's mana value (card MV + X times the {X} count, X from its cast
 choices), and its controller, read when the trigger resolves -/
 def cascLoop (R : Rules) (g : Game) (chs : List (Nat × (Nat × Nat × List Tgt))) (sid : Nat) : EffI :=

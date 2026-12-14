@@ -85,7 +85,12 @@ theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, W
   · refine HK.trans ?_ (window_hk _ _ _ _); refine HK.trans ?_ (hE _ _); wk_rfl
 
 theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) : WK s (copyWG s t c) := by
-  unfold copyWG; split <;> first | wk_rfl | (split <;> wk_rfl)
+  unfold copyWG
+  split
+  · wk_rfl
+  · split
+    · wk_rfl
+    · exact ⟨rfl, rfl, by simp [copySpellCastExt, KwSneak.sneakTgtTag]⟩
 
 theorem effOf_hk (tbl : (Nat × Nat) → EffI) (hT : ∀ y, HKD (tbl y)) (x) (s : WG) : WK s (effOf tbl x s) :=
   run_hk (tbl x) s.g (hT x)

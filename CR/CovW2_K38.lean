@@ -208,4 +208,41 @@ theorem entryTargetsMatching_iff (s : FC) (tgt : (Nat × Nat) → List Tgt) (key
           currentTargetMatches s.cc.c.ps.s.g zone object player target = true := by
   simp [entryTargetsMatching, List.any_eq_true]
 
+/-- 700.2g and 707.10: a spell copy resolves with the original
+announced mode, X and cost choices, using its own new spell key. -/
+theorem copied_spell_choices (s : FC) (R : Rules) (source : Nat) (controller : Option Nat) (o : GO)
+    (allowed : stackRestricted s.cc.c.ps.s.g source 1 = false)
+    (found : s.cc.c.ps.s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o) :
+    let w := s.cc.c.ps.s
+    let copied := (w.g.fresh, 0)
+    let after := { s with cc.c.ps.s := copyWG w source controller }
+    effLoop0 after R copied = R.effCtx s.pos.active R.table.n copied
+      (effChosen R s.chs s.kicks copied s.dvs (some (spellCopyOrigin w source).original)) := by
+  simp [effLoop0, isCasc, cascKey, copyWG, allowed, found]
+
+/-- The target reader starts from the recorded choices and the source's
+target edits as they stood when the copy was created. -/
+theorem copied_spell_targets (s : FC) (tgt : (Nat × Nat) → List Tgt) (source : Nat)
+    (controller : Option Nat) (o : GO) (choices : Nat × Nat × List Tgt)
+    (allowed : stackRestricted s.cc.c.ps.s.g source 1 = false)
+    (found : s.cc.c.ps.s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o)
+    (fresh : s.chs.lookup s.cc.c.ps.s.g.fresh = none)
+    (recorded : s.chs.lookup (spellCopyOrigin s.cc.c.ps.s source).original = some choices) :
+    let w := s.cc.c.ps.s
+    let after := { s with cc.c.ps.s := copyWG w source controller }
+    tgtC after tgt (w.g.fresh, 0) =
+      retgtL ((spellCopyOrigin w source).targetChanges ++ w.g.ext 52) w.g.fresh 0 choices.2.2 := by
+  simp [tgtC, copyWG, copySpellCastExt, allowed, found, fresh, recorded]
+
+/-- 202.3e and 707.10: mana value reads a spell copy's inherited
+X from the copy's own identity. -/
+theorem copied_spell_X (s : WG) (source x mode : Nat) (controller : Option Nat) (o : GO)
+    (allowed : stackRestricted s.g source 1 = false)
+    (found : s.g.objs.find? (fun card => card.p.id == source && card.zone == .stack) = some o)
+    (fresh : (s.g.ext 55).find? (fun row => row.head? == some (s.g.fresh : Int)) = none)
+    (record : (s.g.ext 55).find? (fun row => row.head? == some (source : Int)) =
+        some [(source : Int), x, mode]) :
+    Dig.recordedCastX (copyWG s source controller).g s.g.fresh = some x := by
+  simp [Dig.recordedCastX, copyWG, allowed, found, copySpellCastExt, List.find?_append, fresh, record]
+
 end CR.CovW2_K38

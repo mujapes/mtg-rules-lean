@@ -19,8 +19,10 @@ def copyObj (s : WG) (c : Option Nat) (o : GO) : GO :=
 theorem copyWG_eq (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
-    copyWG s t c = { s with g := { s.g with objs := s.g.objs ++ [copyObj s c o], fresh := s.g.fresh + 1 },
-                            stack := (s.g.fresh, 0) :: s.stack } := by
+    copyWG s t c = { s with g := { s.g with objs := s.g.objs ++ [copyObj s c o], fresh := s.g.fresh + 1,
+                                            ext := copySpellCastExt s.g t },
+                            stack := (s.g.fresh, 0) :: s.stack
+                            spellCopies := (s.g.fresh, spellCopyOrigin s t) :: s.spellCopies } := by
   simp [copyWG, hc, hf, copyObj]
 
 /-- 707.10 + 707.2: the copy is a NEW stack object on top of the stack (fresh id), marked a copy, not a
