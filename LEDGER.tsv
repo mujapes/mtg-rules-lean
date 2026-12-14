@@ -53,7 +53,7 @@ rule	class	status	theorem	needs	note
 103.5	behaviour	proved	DrawCount.opening_seven_draws		
 103.5a	behaviour	open		B7	cited only in module header Vanguard
 103.5b	behaviour	open		B7	
-103.5c	behaviour	open		B7	
+103.5c	behaviour	proved	CovW4_K36.first_team_mull_free	B7	Configured multiplayer variants and Brawl apply the first free mulligan to each player.
 103.5d	behaviour	open		B7	
 103.6	behaviour	open		B7	cited only in module header Pregame
 103.6a	behaviour	open		B7	
@@ -2897,7 +2897,7 @@ rule	class	status	theorem	needs	note
 800.4n	behaviour	open		B2	
 800.4p	behaviour	open		B2	
 800.5	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-800.6	behaviour	open		B7	
+800.6	behaviour	proved	CovW4_K36.free_first	B7	The first mulligan carries no bottom-card penalty in multiplayer setup.
 800.7	behaviour	open		B7	
 801.1	behaviour	proved	MultiR102.mgated_ok	B2	
 801.2	behaviour	proved	MultiR102.tgt_obj_out	B2	cited only in module header Range

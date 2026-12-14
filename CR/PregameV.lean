@@ -69,7 +69,10 @@ def life0 (c : Cfg) (pl : Nat) : Int :=
 def handN (c : Cfg) (pl : Nat) : Nat := (7 + c.hmod pl).toNat
 
 /-- 103.5c/800.6: the first mulligan is free in multiplayer and in any Brawl game -/
-def freeMull (c : Cfg) : Bool := c.multi || c.v == .brawl2 || c.v == .brawlM
+def freeMull (c : Cfg) : Bool :=
+  match c.v with
+  | .twoHG | .archenemy _ | .brawl2 | .brawlM => true
+  | _ => c.multi
 
 /-- cards put on the bottom after `m` mulligans (103.5, 103.5c) -/
 def bottomN (c : Cfg) (m : Nat) : Nat := if freeMull c then m - 1 else m
@@ -77,10 +80,15 @@ def bottomN (c : Cfg) (m : Nat) : Nat := if freeMull c then m - 1 else m
 /-- draw k cards -/
 def drawN (pl k : Nat) (g : Game) : Game := (List.range k).foldl (fun g _ => drawG pl g) g
 
+/-- Return the hand before applying the shuffle permutation of the entire
+library, then draw the new hand. -/
+def mullRedraw (c : Cfg) (pl : Nat) (order : List Nat) (g : Game) : Game :=
+  drawN pl (handN c pl) (shuffle pl order (toLibAll pl (handIds pl g) g))
+
 /-- London mulligan with the variant's count: shuffle-redraw per mulligan, then bottomN cards on the bottom -/
 def mullsV (c : Cfg) (pl : Nat) (shs : List (List Nat)) (bot : List Nat) (g : Game) : Game :=
   if shs = [] then g else
-  let g1 := shs.foldl (fun g o => drawN pl (handN c pl) (toLibAll pl (handIds pl g) (shuffle pl o g))) g
+  let g1 := shs.foldl (fun state order => mullRedraw c pl order state) g
   bottomNew pl g1.fresh (toLibAll pl (bot.take (bottomN c shs.length)) g1)
 
 /-- 103.2a/c/e: zone set-up before shuffling -/
@@ -155,7 +163,7 @@ def mullRoundV (c : Cfg) (ml : Nat → List (List Nat) × List Nat)
   seats.foldl (fun state pl =>
     match (ml pl).1[round]? with
     | none => state
-    | some order => drawN pl (handN c pl) (toLibAll pl (handIds pl state) (shuffle pl order state))) kept
+    | some order => mullRedraw c pl order state) kept
 
 def mullsTeamV (c : Cfg) (n : Nat) (ml : Nat → List (List Nat) × List Nat) (g : Game) : Game :=
   let rounds := (List.range n).foldl (fun count pl => max count (ml pl).1.length) 0
