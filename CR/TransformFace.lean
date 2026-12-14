@@ -1,26 +1,11 @@
 import CR.TransformLoop
 import CR.GameValidAllP5
 /-!
-# 712.8 the up face as the layer bases, 613.7f a new timestamp on transform (R31, GAPS 331)
+# Transform and convert on the game loop
 
-R31 hub: `Game.tfq` (id, face data) is a request list a resolving effect writes (bookkeeping, no core
-edit); the loop's resolution (GameValidStackP4.effF -> sxoRun -> tfApply) carries it out right after
-the effect and clears it: a permanent on the battlefield in the list gets the timestamp g.fresh
-(613.7f: turned over = new timestamp, as attaching 613.7e) and, when card data gives the face, that
-face's keyword bits, parameterised keywords, colour and printed types as its base values (712.8):
-kw6 (layer 6), kwP6, colNow (layer 5) and the layer-4 base (Perm.tyP) all read them from then on,
-with every later effect on top in timestamp order.
-
-`transformF can face i` = TransformLoop.transformE (Game.tback) + the request for the face now up.
-
-Theorems:
-* tfF_tback: the up-face record is exactly TransformLoop's (701.27a/701.28a)
-* tfF_req / tfF_cant: the request names i with the face now up; nothing if it can't transform
-* tfApply_ts: 613.7f the permanent gets the new timestamp
-* tfApply_face: 712.8 its keyword bits / colour / printed types become the face's (keyword
-  counters and the status bits stay)
-* tfApply_other: other objects are unchanged; tfApply_objs_ids: same objects, ids, zones (701.27c)
-* colNow_face: layer 5 reads the face's colour as the base
+An individual transform changes its face and timestamp as the instruction
+resolves. The batch application is also used for simultaneous day/night
+changes. Both use the printed characteristics supplied by card data.
 -/
 namespace CR.TransformFace
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.TransformLoop
@@ -34,43 +19,79 @@ def upFace (face : Nat → Bool → Option FaceC) (g : Game) (i : Nat) : Option 
   | some nm => face nm (backUp g i)
   | none => none
 
+private def tfRequest (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game) : Game :=
+  let turned := turnOverG true g i
+  { turned with tfq := [(i, upFace face turned i)] }
+
 def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game) : Game :=
   if canTurnOver can g i then
-    { turnOverG true g i with tfq := (turnOverG true g i).tfq ++ [(i, upFace face (turnOverG true g i) i)] }
+    { tfApply (tfRequest face i g) with tfq := g.tfq.filter (·.1 != i) }
   else g
 
-theorem tfG_book (can face i) : BookOnly (tfG can face i) := by
-  intro g; unfold tfG; split
-  · unfold turnOverG; simp only [Bool.not_true, Bool.false_eq_true, ite_false]; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
-  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+private def tfH (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
+    (i : Nat) (g : Game) (o : GO) : GO :=
+  if canTurnOver can g i then tfO (tfRequest face i g) o else o
 
-/-- 701.27a/701.28a + 712.8/613.7f: transform (or convert) permanent i on the loop -/
+private theorem tfH_kept (can face i g) : Kept (tfH can face i g) := by
+  intro o
+  unfold tfH
+  split
+  · exact ⟨(tfO_pure _ o).1, (tfO_pure _ o).2.1, (tfO_pure _ o).2.2,
+      (tfO_keep _ o).1, (tfO_keep _ o).2⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private theorem tfRequest_fresh (face i g) : (tfRequest face i g).fresh = g.fresh := by
+  simp [tfRequest]
+
+theorem tfG_book (can face i) : BookOnly (fun g => { tfG can face i g with objs := g.objs }) := by
+  intro g
+  by_cases allowed : canTurnOver can g i = true
+  · have clock := tfApply_fresh_le (tfRequest face i g)
+    rw [tfRequest_fresh] at clock
+    have old := turnOverG_book (fun _ _ => true) i g
+    simp only [tfG, allowed, ite_true]
+    exact ⟨True.intro, clock, old.2.2.1, old.2.2.2.1, old.2.2.2.2⟩
+  · simp [tfG, allowed]
+
+/-- 701.27a/701.28a + 712.8/613.7g: apply the new face immediately, so
+a second instruction sees the characteristics and timestamp of the first. -/
 def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) : EffI :=
-  .book (tfG can face i) (tfG_book can face i)
+  .gen (tfH can face i) (fun g => { tfG can face i g with objs := g.objs })
+    (tfH_kept can face i) (tfG_book can face i)
 
-/-- THEOREM: the up-face record is the one TransformLoop keeps (front <-> back) -/
-theorem tfF_tback (can face i) (g : Game) : ((transformF can face i).run g).tback = (turnOverG (canTurnOver can g i) g i).tback := by
-  show (tfG can face i g).tback = _
-  unfold tfG; split
-  · rename_i h; rw [h]
+theorem tfF_run (can face i g) : (transformF can face i).run g = tfG can face i g := by
+  simp only [transformF, EffI.run, genRun]
+  by_cases allowed : canTurnOver can g i = true
+  · have action : tfH can face i g = tfO (tfRequest face i g) := by
+      funext o
+      simp [tfH, allowed]
+    have requestObjs : (tfRequest face i g).objs = g.objs :=
+      (turnOverG_book (fun _ _ => true) i g).1
+    simp only [tfG, allowed, ite_true, action, tfApply, requestObjs]
+  · have action : tfH can face i g = id := by
+      funext o
+      simp [tfH, allowed]
+    simp [tfG, allowed, action]
+
+theorem tfF_tback (can face i) (g : Game) :
+    ((transformF can face i).run g).tback = (turnOverG (canTurnOver can g i) g i).tback := by
+  rw [tfF_run]
+  unfold tfG
+  split
+  · rename_i h; rw [h]; rfl
   · rename_i h; simp [turnOverG, h]
 
-/-- THEOREM (613.7f request): a permanent that transforms is requested with the face now up -/
-theorem tfF_req (can face i) (g : Game) (h : can g i = true) (hu : downNow g i = false) :
-    ((transformF can face i).run g).tfq = g.tfq ++ [(i, upFace face (turnOverG true g i) i)] := by
-  show (tfG can face i g).tfq = _
-  simp only [tfG, canTurnOver, h, hu, Bool.not_false, Bool.and_self, ite_true]
-  unfold turnOverG; simp only [Bool.not_true, Bool.false_eq_true, ite_false]; split <;> rfl
+theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : downNow g i = false) :
+    ((transformF can face i).run g).tfq = g.tfq.filter (·.1 != i) := by
+  simp [tfF_run, tfG, canTurnOver, h, hu]
 
-/-- THEOREM (701.27d): one that can't transform: nothing at all -/
-theorem tfF_cant (can face i) (g : Game) (h : can g i = false) : (transformF can face i).run g = g := by
-  show tfG can face i g = g
-  simp [tfG, canTurnOver, h]
+theorem tfF_cant (can face i) (g : Game) (h : can g i = false) :
+    (transformF can face i).run g = g := by
+  simp [tfF_run, tfG, canTurnOver, h]
 
 theorem tfF_face_down (can face i) (g : Game) (hd : downNow g i = true) :
     (transformF can face i).run g = g := by
-  change tfG can face i g = g
-  simp [tfG, canTurnOver, hd]
+  simp [tfF_run, tfG, canTurnOver, hd]
 
 /-- THEOREM (701.27c): the loop's application keeps every object, id and zone -/
 theorem tfApply_objs_ids (g : Game) :
@@ -78,10 +99,53 @@ theorem tfApply_objs_ids (g : Game) :
   simp only [tfApply, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (tfO_pure g o).1, (tfO_pure g o).2.1]
 
+theorem tfF_ids (can face i) (g : Game) :
+    ((transformF can face i).run g).objs.map (fun o => (o.p.id, o.zone)) =
+      g.objs.map (fun o => (o.p.id, o.zone)) :=
+  genRun_idz _ _ (tfH_kept can face i) g
+
+theorem tfF_down (can face i) (g : Game) : ((transformF can face i).run g).down = g.down := by
+  rw [tfF_run]
+  unfold tfG
+  split
+  · unfold tfApply tfRequest turnOverG
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+    split <;> rfl
+  · rfl
+
 /-- THEOREM (613.7f): a permanent on the battlefield whose first request is e gets timestamp g.fresh -/
 theorem tfApply_ts (g : Game) (o : GO) (e : Nat × Option FaceC) (hb : onBf o = true)
     (he : g.tfq.find? (·.1 == o.p.id) = some e) : (tfO g o).p.ts = g.fresh := by
   unfold tfO; rw [if_pos hb, he]; obtain ⟨i, f⟩ := e; cases f <;> rfl
+
+theorem tfF_timestamp (can face i) (g : Game) (o : GO)
+    (allowed : canTurnOver can g i = true) (mem : o ∈ g.objs)
+    (same : o.p.id = i) (battlefield : onBf o = true) :
+    ∃ turned ∈ ((transformF can face i).run g).objs,
+      turned.p.id = o.p.id ∧ turned.p.ts = g.fresh := by
+  let request := tfRequest face i g
+  have requestObjs : request.objs = g.objs := (turnOverG_book (fun _ _ => true) i g).1
+  have found : request.tfq.find? (·.1 == o.p.id) =
+      some (i, upFace face (turnOverG true g i) i) := by
+    simp [request, tfRequest, same]
+  refine ⟨tfO request o, ?_, (tfO_pure request o).1, ?_⟩
+  · simp only [tfF_run, tfG, allowed, ite_true, tfApply]
+    exact List.mem_map_of_mem (requestObjs ▸ mem)
+  · rw [tfApply_ts request o _ battlefield found, tfRequest_fresh]
+
+theorem tfF_advances (can face i) (g : Game) (o : GO)
+    (allowed : canTurnOver can g i = true) (mem : o ∈ g.objs)
+    (same : o.p.id = i) (battlefield : onBf o = true) :
+    g.fresh + 1 ≤ ((transformF can face i).run g).fresh := by
+  let request := tfRequest face i g
+  have present : o ∈ request.objs := by
+    unfold request tfRequest turnOverG
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+    split <;> exact mem
+  have earliest := tfApply_fresh_of_request request o (i, upFace face (turnOverG true g i) i)
+    present battlefield (by simp [request, tfRequest, same])
+  rw [tfRequest_fresh] at earliest
+  simpa only [tfF_run, tfG, allowed, ite_true] using earliest
 
 /-- THEOREM (712.8): with face data f, its base keyword bits are f's (with keyword counters and the
 status bits), its parameterised keywords, colour and printed types are f's -/

@@ -2,15 +2,14 @@ import CR.TransformFace
 /-!
 # 701.27d/e, 701.28d/e, 701.27h: when "transform"/"convert" does nothing, and "transformed permanent" (R37) — a LEAF
 
-On the loop's transform effect `TransformFace.transformF can face i` (bookkeeping on Game.tback plus the
-613.7f/712.8 request), the `can` argument is where these rules live. `canTF dfc face isIS`:
+On the loop's transform effect `TransformFace.transformF can face i`, the `can` argument is where these rules live. `canTF dfc face isIS`:
 * card data `dfc nm` (the card / token is double-faced, 701.27a/712.1), `face nm back?` (TransformFace's face
   data) and `isIS f` (that face is an instant or sorcery face)
 * the object must be a double-faced one (701.27d / 701.28d) and the face it would turn to must not be an
   instant or sorcery face (701.27e / 701.28e); a face with no data is taken as not instant/sorcery
   (OWN CALL HOLES R37-1: card data decides; no data = a permanent face)
 
-Theorems: not_dfc / to_instant (nothing happens), turns (otherwise it turns over and is requested),
+Theorems: not_dfc / to_instant (nothing happens), turns (otherwise it turns over and applies the new face),
 and 701.27h: `transformed g i` = on the battlefield back face up; a front-face-up DFC permanent that
 transforms is a transformed permanent afterwards (becomes_transformed), and one turned back to its
 front face is not (front_not_transformed).
@@ -43,17 +42,17 @@ theorem to_instant (dfc face isIS) (g : Game) (i : Nat) (f : FaceC) (hf : nextFa
   · simp [hf, hi]
   · rfl
 
-/-- THEOREM (701.27a): otherwise it turns over and the new face is requested (712.8, 613.7f) -/
+/-- THEOREM (701.27a): otherwise it turns over and the new face is applied immediately (712.8, 613.7g) -/
 theorem turns (dfc face isIS) (g : Game) (i nm : Nat) (hn : nameOf g i = some nm) (hd : dfc nm = true)
     (hi : ∀ f, nextFace face g i = some f → isIS f = false) (hu : downNow g i = false) :
     ((transformF (canTF dfc face isIS) face i).run g).tback = (turnOverG true g i).tback ∧
-    ((transformF (canTF dfc face isIS) face i).run g).tfq = g.tfq ++ [(i, upFace face (turnOverG true g i) i)] := by
+    ((transformF (canTF dfc face isIS) face i).run g).tfq = g.tfq.filter (·.1 != i) := by
   have hc : canTF dfc face isIS g i = true := by
     unfold canTF; rw [hn]; simp only [hd, Bool.true_and, Bool.not_eq_true']
     cases h : nextFace face g i with
     | none => rfl
     | some f => simp [hi f h]
-  exact ⟨by simp [tfF_tback, canTurnOver, hc, hu], tfF_req _ face i g hc hu⟩
+  exact ⟨by simp [tfF_tback, canTurnOver, hc, hu], tfF_consumed _ face i g hc hu⟩
 
 /-- 701.27h: a transformed permanent = a double-faced permanent on the battlefield with its back face up -/
 def transformed (g : Game) (o : GO) : Bool := onBf o && backUp g o.p.id

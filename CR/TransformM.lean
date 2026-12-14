@@ -3,7 +3,7 @@ import CR.TransformCan
 # R112: 701.27a-e / 701.28a on the machine's transform effect (a LEAF)
 
 Restates the standalone `CR.Transform` model's rules on the loop's own effect
-`TransformFace.transformF (TransformCan.canTF dfc face isIS) face i` (an `EffI.book`, run by `EffI.run`).
+`TransformFace.transformF (TransformCan.canTF dfc face isIS) face i`.
 -/
 namespace CR.TransformM
 open CR CR.Gm CR.GameValid CR.TransformLoop CR.TransformFace CR.TransformCan
@@ -21,18 +21,14 @@ theorem tf_turns_over (dfc face isIS) (g : Game) (i nm : Nat) (hn : nameOf g i =
     unfold backUp; rw [h]
   rw [e, backUp_turn]
 
-/-- THEOREM (701.27c, 701.28b same object): transforming changes no object and makes no new one -/
+/-- 701.27c, 701.28b: transforming preserves every object's identity and zone. -/
 theorem tf_same_object (dfc face isIS i) (g : Game) :
-    ((tf dfc face isIS i).run g).objs = g.objs ∧ ((tf dfc face isIS i).run g).fresh = g.fresh :=
-  ⟨(tfG_book _ face i g).1, by
-    change (tfG _ face i g).fresh = g.fresh
-    unfold tfG
-    split <;> simp⟩
+    ((tf dfc face isIS i).run g).objs.map (fun o => (o.p.id, o.zone)) =
+      g.objs.map (fun o => (o.p.id, o.zone)) := tfF_ids _ _ _ _
 
-/-- THEOREM (701.27b): transforming is not turning face up or face down: the object records (where
-face-down status lives) are untouched and the effect is bookkeeping only -/
-theorem tf_not_face (dfc face isIS i) (g : Game) (o : GO) (ho : o ∈ ((tf dfc face isIS i).run g).objs) : o ∈ g.objs := by
-  rw [(tf_same_object dfc face isIS i g).1] at ho; exact ho
+/-- 701.27b: transforming leaves face-down status unchanged. -/
+theorem tf_not_face (dfc face isIS i) (g : Game) :
+    ((tf dfc face isIS i).run g).down = g.down := tfF_down _ _ _ _
 
 /-- THEOREM (701.27d): a permanent that is not double-faced: nothing happens -/
 theorem tf_not_dfc (dfc face isIS) (g : Game) (i nm : Nat) (hn : nameOf g i = some nm) (hd : dfc nm = false) :
