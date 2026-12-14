@@ -151,7 +151,15 @@ theorem run_hk : ∀ (e : EffI) (g : Game), HKD e → HK g (e.run g)
   | .first q z, g, _ => by
       simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
   | .move t z, g, _ => by
-      simp only [EffI.run]; split; exact HK.refl _; exact ((moveFirst_xe _ _ _).trans (entZ_xe _ _ _)).hk
+      simp only [EffI.run]; split
+      · exact HK.refl _
+      · let query := fun o : GO => o.zone != .stack && (nbfx z o && o.p.id == t)
+        let first := moveFirst query z g
+        let moved := entZ z g first
+        have keep : HK g moved := ((moveFirst_xe query z g).trans (entZ_xe z g first)).hk
+        refine keep.trans ⟨rfl, rfl, ?_⟩
+        rw [StickerClock.renewMoved_ext_other g moved _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+        exact List.prefix_refl _
   | .tap t on, g, _ => (setTap_xe g t on).hk
   | .control t pl, g, _ => by simp only [EffI.run]; split; exact HK.refl _; exact XE.hk ⟨rfl, rfl, rfl⟩
   | .animate t, g, _ => XE.hk ⟨rfl, rfl, rfl⟩

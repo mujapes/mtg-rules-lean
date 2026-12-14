@@ -64,7 +64,7 @@ theorem run_fc {P : Pm → Prop} : ∀ (e : EffI) (g : Game), NG P e → ∀ x �
   | .first q z, g, _, x, hx => by
       refine .inl ?_; revert hx; simp only [EffI.run]; split; exact id; rw [entZ_fcast, moveFirst_fc]; exact id
   | .move t z, g, _, x, hx => by
-      refine .inl ?_; revert hx; simp only [EffI.run]; split; exact id; rw [entZ_fcast, moveFirst_fc]; exact id
+      refine .inl ?_; revert hx; simp only [EffI.run, StickerClock.renewMoved]; split; exact id; rw [entZ_fcast, moveFirst_fc]; exact id
   | .tap t on, g, _, x, hx => by rw [show ((EffI.tap t on).run g).fcast = g.fcast from setTap_fc g t on] at hx; exact .inl hx
   | .control t pl, g, _, x, hx => by revert hx; simp only [EffI.run]; split; exact .inl; exact .inl
   | .animate t, g, _, x, hx => .inl hx

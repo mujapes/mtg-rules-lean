@@ -57,4 +57,24 @@ theorem renewMany_ext_other (g : Game) (ids : List Nat) (tag : Nat)
   | nil => rfl
   | cons i ids ih => exact (ih (renew g i)).trans (renew_ext_other g i tag other)
 
+/-- A single-object move assigns the pre-move counter to its new object.
+Advance the sticker clock only when the move made a new object. -/
+def renewMoved (before moved : Game) : Game :=
+  let stamped := if moved.fresh = before.fresh then moved else renew moved before.fresh
+  { moved with fresh := stamped.fresh, ext := stamped.ext }
+
+theorem renewMoved_fresh_le (before moved : Game) :
+    moved.fresh ≤ (renewMoved before moved).fresh := by
+  unfold renewMoved
+  split
+  · exact Nat.le_refl _
+  · exact renew_fresh_le _ _
+
+theorem renewMoved_ext_other (before moved : Game) (tag : Nat) (other : tag ≠ StickerTrace.tag) :
+    (renewMoved before moved).ext tag = moved.ext tag := by
+  unfold renewMoved
+  split
+  · rfl
+  · exact renew_ext_other _ _ _ other
+
 end CR.StickerClock

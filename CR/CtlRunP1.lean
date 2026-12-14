@@ -43,7 +43,7 @@ theorem run_ctl_sub : ∀ (e : EffI) (g : Game), ∀ x ∈ g.ctleffs, x ∈ (e.r
   | .tokenOf pk, g, x, h => by revert h; simp only [EffI.run]; split <;> exact id
   | .emblem _, g, x, h => h
   | .first q z, g, x, h => by simp only [EffI.run]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
-  | .move t z, g, x, h => by simp only [EffI.run]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
+  | .move t z, g, x, h => by simp only [EffI.run, StickerClock.renewMoved]; split; exact h; rw [entZ_ctleffs, moveFirst_ctl]; exact h
   | .tap t on, g, x, h => by show x ∈ (setTap g t on).ctleffs; rw [setTap_ctl]; exact h
   | .control t pl, g, x, h => by simp only [EffI.run]; split; exact h; exact List.mem_append_left _ h
   | .animate t, g, x, h => h
