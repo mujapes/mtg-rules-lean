@@ -358,6 +358,23 @@ private def twoDefenderBlockRules : DeclGate.DRules :=
 #guard !DeclGate.gate twoDefenderBlockRules twoDefenderBlockDeclaration (.block [(9, 5)])
 #guard !DeclGate.gate twoDefenderBlockRules twoDefenderBlockDeclaration (.block [(11, 5), (9, 7)])
 
+private def orderedDefenderBlocks : List (Nat × DeclGate.BDecl) := [(1, [(9, 5)]), (2, [(11, 7)])]
+
+#guard DeclGate.blockerDeclarationOrder 3 twoDefenderBlockDeclaration == [1, 2]
+#guard DeclGate.orderedBlocks 3 twoDefenderBlockDeclaration orderedDefenderBlocks == some [(9, 5), (11, 7)]
+#guard DeclGate.orderedBlocks 3 twoDefenderBlockDeclaration orderedDefenderBlocks.reverse == none
+#guard DeclGate.orderedBlocks 3 twoDefenderBlockDeclaration [(1, [(9, 5)])] == none
+#guard DeclGate.orderedBlocks 3 twoDefenderBlockDeclaration [(1, [(9, 5)]), (2, [])] == some [(9, 5)]
+#guard DeclGate.orderedBlocks 3 twoDefenderBlockDeclaration [(1, [(11, 7)]), (2, [(9, 5)])] == none
+
+private def applyDefenderBlocks (groups : List (Nat × DeclGate.BDecl)) : FC :=
+  DeclGate.dstepOrderedBlocks twoDefenderBlockRules (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false twoDefenderBlockDeclaration groups
+
+#guard (applyDefenderBlocks orderedDefenderBlocks).cc.blk == [(9, 5), (11, 7)]
+#guard (applyDefenderBlocks orderedDefenderBlocks.reverse).cc.blk.isEmpty
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

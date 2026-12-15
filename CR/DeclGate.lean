@@ -1,5 +1,6 @@
 import CR.GameMain
 import CR.Require
+import CR.Choice
 /-!
 # 508.1c/d, 509.1b/c and 101.2 in the whole-game loop: the declaration gate
 
@@ -144,6 +145,35 @@ def blkPairs (s : FC) : BDecl :=
 
 def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
 
+/-- Defenders who have an attacker to block, in turn order from the
+active player. A defender with no blocks still submits an empty group. -/
+def blockerDeclarationOrder (n : Nat) (s : FC) : List Nat :=
+  (Choice.apOrder n s.pos.active).filter fun defender =>
+    liveP s.cc.c.ps.s.g defender &&
+      s.cc.atk.any fun attacker => blkDef s.cc attacker == some defender
+
+/-- Validate one group per defender in APNAP order. Return the same
+block pairs in the enumeration order used by the combined gate. -/
+def orderedBlocks (n : Nat) (s : FC) (groups : List (Nat × BDecl)) : Option BDecl :=
+  let blocks := groups.flatMap (·.2)
+  let possible := blkPairs s
+  if groups.map (·.1) == blockerDeclarationOrder n s &&
+      groups.all (fun group => blocksForDefender s group.1 group.2 == group.2) &&
+      decide blocks.Nodup && blocks.all possible.contains then
+    some (possible.eraseDups.filter blocks.contains)
+  else none
+
+theorem orderedBlocks_has_defender_order (n : Nat) (s : FC) (groups : List (Nat × BDecl))
+    (blocks : BDecl) (accepted : orderedBlocks n s groups = some blocks) :
+    groups.map (·.1) = blockerDeclarationOrder n s := by
+  unfold orderedBlocks at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at checks
+    exact checks.1.1.1
+  · contradiction
+
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&
       (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)
@@ -215,6 +245,13 @@ variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest 
 
 def dstep (s : FC) (i : FIn) : FC :=
   if gate D s i then lstep R ctr cpy dest tgt legal X a s i else s
+
+/-- Apply ordered blocker submissions through the ordinary combined
+declaration gate after validating the per-defender groups. -/
+def dstepOrderedBlocks (s : FC) (groups : List (Nat × BDecl)) : FC :=
+  match orderedBlocks R.table.n s groups with
+  | none => s
+  | some blocks => dstep D R ctr cpy dest tgt legal X a s (.block blocks)
 
 def drun (is : List FIn) (s : FC) : FC := is.foldl (dstep D R ctr cpy dest tgt legal X a) s
 
