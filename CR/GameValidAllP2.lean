@@ -434,12 +434,16 @@ private def blockRoleCountEvents (blocking : Bool) (identify : (Nat × Nat) → 
 /-- Observe each creature's count once after the combined declaration
 or a later move that adds or removes blocks. -/
 def blockCountEvents (before after : CC) : List Event :=
-  if after.blocksDeclared then
+  if after.blocksDeclared && before.blk != after.blk then
     let oldPairs := before.blk.eraseDups
     let newPairs := after.blk.eraseDups
     blockRoleCountEvents true Prod.fst oldPairs newPairs ++
       blockRoleCountEvents false Prod.snd oldPairs newPairs
   else []
+
+theorem blockCountEvents_unchanged (before after : CC) (same : before.blk = after.blk) :
+    blockCountEvents before after = [] := by
+  simp [blockCountEvents, same]
 
 theorem blockCountEvents_are_count_changes (before after : CC) (event : Event)
     (member : event ∈ blockCountEvents before after) :
