@@ -1,6 +1,7 @@
 import CR.Canon
 import CR.CovW3_K02
 import CR.MultiR102
+import CR.EnterAttacking
 import CR.NoBackInTime
 import CR.CovW3_K05
 /-!
@@ -247,6 +248,21 @@ private def withReselectionPlaneswalker (controller : Nat) : FC :=
 
 #guard (resolvedFrom (withReselectionPlaneswalker 1) (.pw 6) {}).cc.dfd 5 == .pw 6
 #guard (resolvedFrom (withReselectionPlaneswalker 2) (.pw 6) {}).cc.dfd 5 == .pl 1
+
+private def resolveJoiningRequests (effect : EffI) : FC :=
+  let rules := { reselectionRules (.pl 2) with eff := fun _ => effect }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
+    { pending with cc.atk := [] }
+
+private def specifiedAttack : EffI := .joinAtk 5 0 1
+private def chosenAttack : EffI := EnterAttacking.joinByChoice 5 (.pl 2)
+
+#guard (resolveJoiningRequests (.seq specifiedAttack chosenAttack)).cc.atk == [5]
+#guard !(resolveJoiningRequests (.seq specifiedAttack chosenAttack)).cc.c.ps.s.g.evs.contains (.attacks 5)
+#guard (resolveJoiningRequests (.seq specifiedAttack chosenAttack)).cc.dfd 5 == .pl 1
+#guard (resolveJoiningRequests (.seq chosenAttack specifiedAttack)).cc.dfd 5 == .pl 1
+#guard (resolveJoiningRequests (.seq specifiedAttack (.joinAtk 5 0 2))).cc.atk.isEmpty
 
 private def singleDefenderGame (pick : Nat) : Game :=
   { withSingleDefenderCombat pending.cc.c.ps.s.g true with picks := fun _ => pick }
