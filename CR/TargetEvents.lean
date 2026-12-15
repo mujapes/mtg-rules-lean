@@ -269,6 +269,24 @@ private theorem revealAll_levelGrants : ∀ (l : List Nat) (g : Game),
     · rfl
     · simp [Ext.emit, Ext.put, RevealLoop.revTag, UNow.levelGrantTag]
 
+private theorem revealAll_keywordBans : ∀ (l : List Nat) (g : Game),
+    (l.foldl RevealLoop.revealOne g).ext keywordBanTag = g.ext keywordBanTag
+  | [], _ => rfl
+  | i :: l, g => by
+    rw [List.foldl_cons, revealAll_keywordBans l]
+    unfold RevealLoop.revealOne
+    split
+    · rfl
+    · simp [Ext.emit, Ext.put, RevealLoop.revTag, keywordBanTag]
+
+private theorem keywordBanMask_post (g : Game) (n0 id : Nat) :
+    keywordBanMask (EnterTF.postMove g n0) id = keywordBanMask g id := by
+  have rows : (EnterTF.postMove g n0).ext keywordBanTag = g.ext keywordBanTag :=
+    revealAll_keywordBans (RevealLoop.leftDown g) g
+  have clock : (EnterTF.postMove g n0).cleanups = g.cleanups := rfl
+  unfold keywordBanMask lsLive
+  rw [rows, clock]
+
 /-- The layer pass uses the layer store, impending, sticker and counter timestamp records.
 The event log is needed for the current holders of stickers. -/
 def uG (g : Game) : Game :=
@@ -322,7 +340,9 @@ theorem kwP6_post (g : Game) (n0 : Nat) (o : GO) : kwP6 (EnterTF.postMove g n0) 
     rw [uNow_view, uG_post,
       uNow_events g.tbase (uG g) o (EnterTF.postMove g n0).evs (post_holders g n0),
       ← uNow_view]
-  exact congrArg (fun view => (view o.p.id).kwp) pass
+  unfold kwP6
+  rw [keywordBanMask_post g n0 o.p.id]
+  exact congrArg (fun view => ((view o.p.id).kwp).filter fun v => !(keywordBanMask g o.p.id).testBit v.1) pass
 
 theorem wardCosts_post (g : Game) (n0 : Nat) (o : GO) : wardCosts (EnterTF.postMove g n0) o = wardCosts g o := by
   unfold wardCosts; rw [kwP6_post]
@@ -343,7 +363,13 @@ theorem wardCosts_phpost (g : Game) (n0 : Nat) (o : GO) :
     rw [uNow_view, uG_phEnd_post,
       uNow_events g.tbase (uG (GameValidAll.phEnd g)) o (EnterTF.postMove g n0).evs
         (post_holders g n0), ← uNow_view]
-  exact congrArg (fun view => (((view o.p.id).kwp).filter (fun v => v.1 == Flag.ward)).map (·.2)) pass
+  unfold wardCosts kwP6
+  have mask : keywordBanMask (GameValidAll.phEnd (EnterTF.postMove g n0)) o.p.id =
+      keywordBanMask (GameValidAll.phEnd g) o.p.id := keywordBanMask_post g n0 o.p.id
+  rw [mask]
+  exact congrArg (fun view =>
+    (((view o.p.id).kwp.filter (fun v => !(keywordBanMask g o.p.id).testBit v.1)).filter
+      (fun v => v.1 == Flag.ward)).map (·.2)) pass
 
 private theorem wardCosts_ph_append (g : Game) (es : List Event) (o : GO)
     (keeps : ∀ e ∈ es, ∀ i, StickerTrace.followMove i e = i) :
@@ -351,7 +377,10 @@ private theorem wardCosts_ph_append (g : Game) (es : List Event) (o : GO)
       wardCosts (GameValidAll.phEnd g) o := by
   have pass := uNow_events g.tbase (GameValidAll.phEnd g) o (g.evs ++ es)
     (fun r => StickerTrace.holder_append g.evs es r keeps)
-  exact congrArg (fun view => (((view o.p.id).kwp).filter (fun v => v.1 == Flag.ward)).map (·.2)) pass
+  unfold wardCosts kwP6
+  exact congrArg (fun view =>
+    (((view o.p.id).kwp.filter (fun v => !(keywordBanMask g o.p.id).testBit v.1)).filter
+      (fun v => v.1 == Flag.ward)).map (·.2)) pass
 
 private theorem targets_keep_holders (x : Nat × Nat) (ix ctl : Nat) (ts : List Tgt) :
     ∀ e ∈ ts.map (tgtEv x ix ctl), ∀ i, StickerTrace.followMove i e = i := by
