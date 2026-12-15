@@ -159,6 +159,29 @@ theorem four_seat_reselection_range_gap :
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 := by decide
 
+/-- Checking the protector alone misses an out-of-range battle. On a
+four-seat table, seat zero can reach protector one but not controller two. -/
+theorem battle_reselection_requires_separate_controller_range :
+    let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let battle : GO := {
+      owner := 2, zone := .battlefield
+      p := { id := 9, ctrl := 2, name := 9, power := 0, tough := 0, damage := 0
+             dt := false, legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.battle
+             siege := true } }
+    let attacker : GO := {
+      owner := 0, zone := .battlefield
+      p := { id := 5, ctrl := 0, name := 5, power := 3, tough := 3, damage := 0
+             dt := false, legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+    let g : Game := { objs := [attacker, battle], pls := List.replicate 4 player, fresh := 10 }
+    let combat : CC := {
+      c := { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [] }
+      atk := [5], dfd := fun _ => .pl 1, prot := fun _ => some 1 }
+    let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
+    let options : MP := { rng := fun _ => some 1 }
+    inR options 4 g 0 1 = true ∧ objIn options 4 g 0 9 = false ∧
+      atkIn options 4 s 0 (.battle 9) = true ∧
+      reatkOK combat (5, .battle 9) = true := by decide
+
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
   {tgt : (Nat × Nat) → List Tgt} {legal : Game → Tgt → Bool} {X : RCtx} {a : Bool} {s : FC}
