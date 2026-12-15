@@ -2475,7 +2475,7 @@ rule	class	status	theorem	needs	note
 704.1a	none	open		S704-StateBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 704.2	behaviour	proved	GameValidAllP6.fcstep_settled	generic SBASys; needs loop-level SBA-before-priority theorem	W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 audit: after every input, any state in which a player may get priority is an SBA fixpoint; the check takes no player input
 704.3	behaviour	proved	GameValidAllP6.fcstep_settled		W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 audit: every state in which a player may get priority (stepDone false) after any input is an SBA fixpoint with no waiting trigger (the window repeats the check until nothing applies)
-704.4	behaviour	open		S704-StateBasedActions	SWEEP: no machine situation: SBAs run only in the 117.5 check after an input (fcAct, settleC); a resolution happens inside EffI.run (Game -> Game), which never calls the SBA step, so there is no state during a resolution to state it over
+704.4	behaviour	proved-guarded	AuraResolve.sequence_before_sbas	S704-StateBasedActions	The priority window receives the completed result of an untargeted sequence. No state-based action runs between the two instructions.
 704.5	heading	open	GameValidAllP6.fcrun_settled	S704-StateBasedActions	heading list
 704.5a	behaviour	proved	GameValidStackP4.settled_players		
 704.5b	behaviour	proved	EffDraw.draw_none_flag		

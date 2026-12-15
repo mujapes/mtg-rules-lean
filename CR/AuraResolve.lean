@@ -74,4 +74,28 @@ theorem no_target_same (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s :
   · rw [h]
   · rfl
 
+/-- 704.4: for an untargeted resolution whose masked instructions
+are a sequence, the SBA window receives the result of both instructions.
+The intermediate board can affect the second instruction but does not
+go through the window. -/
+theorem sequence_before_sbas (abil : GO → List GPat) (n active : Nat)
+    (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (x : Nat × Nat) (s : WG) (rest : List (Nat × Nat)) (first second : EffI)
+    (top : s.stack = x :: rest) (ordinary : isWard x = false) (untargeted : tgt x = [])
+    (script : maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1) x =
+      (.seq first second, none, none)) :
+    let popped := { s with stack := rest }
+    let started := if isSpell x then popped else curSet x [] legal popped
+    let complete := { started with g := second.run (first.run started.g) }
+    let postEffect := sxoRun (resolveTriggeredCopies x complete)
+    let resolved := if isSpell x then
+      leaveStack postEffect x.1 (spellResolutionZone s.g x.1 (dest x.1))
+      else postEffect
+    resolveTop abil (effT0 tbl dest tgt legal) n active s =
+      window (wsys abil) n active resolved := by
+  simp [resolveTop, top, effT0, ordinary, untargeted, auraRes, effF,
+    effCC, effC, effOf, script, EffI.run]
+  split <;> rfl
+
 end CR.AuraResolve
