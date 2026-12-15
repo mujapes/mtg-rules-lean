@@ -220,19 +220,27 @@ private def controlledDamageDealers (s : CC) (player : Nat) : List Nat :=
 def playerDamageTotalsOK (s : CC) (player : Nat) (assignments : DamageDecl) : Bool :=
   damageTotalsOK s (controlledDamageDealers s player) assignments
 
-def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
+private def orderedDamageUsing (ready : FC → Bool) (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
   let assignments := groups.flatMap (·.2)
-  if readyForDamageAnnouncements s &&
+  if ready s &&
       groups.map (·.1) == damageDeclarationOrder n s &&
       groups.all (damageGroupOwned s) &&
       (damageProposalOK s.cc assignments && damageAnnouncementsOK s.cc assignments) then
     some assignments
   else none
 
+def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
+  orderedDamageUsing readyForDamageAnnouncements n s groups
+
+private def canonicalDamageReady (s : FC) : Bool :=
+  if EndPhaseResolution.regularDamageWindow s then
+    combatAnnouncementReady s && s.cc.c.ps.stepDone
+  else readyForDamageAnnouncements s
+
 theorem orderedDamage_has_announcement_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
     (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments) :
     groups.map (·.1) = damageDeclarationOrder n s := by
-  unfold orderedDamage at accepted
+  unfold orderedDamage orderedDamageUsing at accepted
   dsimp only at accepted
   split at accepted
   · rename_i checks
@@ -245,7 +253,7 @@ check for the combined damage input. -/
 theorem orderedDamage_passes_combined_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
     (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments) :
     damageAnnouncementsOK s.cc assignments = true := by
-  unfold orderedDamage at accepted
+  unfold orderedDamage orderedDamageUsing at accepted
   dsimp only at accepted
   split at accepted
   · rename_i checks
@@ -261,7 +269,7 @@ theorem orderedDamage_sources_controlled (n : Nat) (s : FC) (groups : List (Nat 
     (group : Nat × DamageDecl) (submitted : group ∈ groups)
     (row : Nat × Tgt × Nat) (present : row ∈ group.2) :
     ∃ creature, permOf s.cc.c.ps.s.g row.1 = some creature ∧ creature.ctrl = group.1 := by
-  unfold orderedDamage at accepted
+  unfold orderedDamage orderedDamageUsing at accepted
   dsimp only at accepted
   split at accepted
   · rename_i checks
@@ -433,11 +441,11 @@ def dstepOrderedDamage (s : FC) (groups : List (Nat × DamageDecl)) : FC :=
 
 /-- Collect one player's announcement without applying damage before
 every player with an assignment has submitted. -/
-private def submitDamageGroupUsing (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
+private def submitDamageGroupUsing (ready : FC → Bool) (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
     (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
   let order := damageDeclarationOrder n s
   let dealers := controlledDamageDealers s.cc player
-  if readyForDamageAnnouncements s &&
+  if ready s &&
       submitted.map (·.1) == order.take submitted.length &&
       order[submitted.length]? == some player &&
       assignments.all (fun row => dealers.contains row.1 && planeswalkerAssignmentOK s.cc row &&
@@ -446,13 +454,13 @@ private def submitDamageGroupUsing (n : Nat) (applyInput : FC → FIn → FC) (s
     let groups := submitted ++ [(player, assignments)]
     if groups.length < order.length then some (.inl groups)
     else do
-      let combined ← orderedDamage n s groups
+      let combined ← orderedDamageUsing ready n s groups
       some (.inr (applyInput s (.fight combined)))
   else none
 
 def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
     (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
-  submitDamageGroupUsing R.table.n (lstep R ctr cpy dest tgt legal X a) s submitted player assignments
+  submitDamageGroupUsing readyForDamageAnnouncements R.table.n (lstep R ctr cpy dest tgt legal X a) s submitted player assignments
 
 theorem submitDamageGroup_refuses_wrong_player (s : FC) (submitted : List (Nat × DamageDecl))
     (player : Nat) (assignments : DamageDecl)
@@ -490,17 +498,17 @@ theorem submitDamageGroup_checks_player_targets (s : FC) (submitted : List (Nat 
 
 /-- A completed damage submission enters the ordinary loop as one
 validated combined assignment. -/
-private theorem submitDamageGroupUsing_commit (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl))
+private theorem submitDamageGroupUsing_commit (ready : FC → Bool) (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl))
     (player : Nat) (assignments : DamageDecl) (result : FC)
-    (completed : submitDamageGroupUsing n applyInput s submitted player assignments = some (.inr result)) :
-    ∃ combined, orderedDamage n s (submitted ++ [(player, assignments)]) = some combined ∧
+    (completed : submitDamageGroupUsing ready n applyInput s submitted player assignments = some (.inr result)) :
+    ∃ combined, orderedDamageUsing ready n s (submitted ++ [(player, assignments)]) = some combined ∧
       result = applyInput s (.fight combined) := by
   unfold submitDamageGroupUsing at completed
   dsimp only at completed
   split at completed
   · split at completed
     · cases completed
-    · cases checked : orderedDamage n s (submitted ++ [(player, assignments)]) with
+    · cases checked : orderedDamageUsing ready n s (submitted ++ [(player, assignments)]) with
       | none => simp [checked] at completed
       | some combined =>
         simp [checked] at completed
@@ -512,7 +520,7 @@ theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
     (completed : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some (.inr result)) :
     ∃ combined, orderedDamage R.table.n s (submitted ++ [(player, assignments)]) = some combined ∧
       result = lstep R ctr cpy dest tgt legal X a s (.fight combined) :=
-  submitDamageGroupUsing_commit R.table.n (lstep R ctr cpy dest tgt legal X a)
+  submitDamageGroupUsing_commit readyForDamageAnnouncements R.table.n (lstep R ctr cpy dest tgt legal X a)
     s submitted player assignments result completed
 
 /-- Accept one defender's blocks. A partial result holds the submitted
@@ -595,14 +603,14 @@ def initialCombatAnnouncementPending (s : FC) : Bool :=
 /-- Keep an in-progress combat announcement in the runner state.
 Priority inputs wait during a declaration. A concession clears any
 pending groups so the remaining players can declare from the new state. -/
-private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
+private def declarationStepUsing (damageReady : FC → Bool) (n : Nat) (applyInput : FC → FIn → FC) (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
   let blockers := fun groups defender blocks =>
     match submitBlockGroupUsing D n applyInput state.game groups defender blocks with
     | some (.inl pending) => { state with pending := .blockers pending }
     | some (.inr game) => { game }
     | none => state
   let damage := fun groups player assignments =>
-    match submitDamageGroupUsing n applyInput state.game groups player assignments with
+    match submitDamageGroupUsing damageReady n applyInput state.game groups player assignments with
     | some (.inl pending) => { state with pending := .damage pending }
     | some (.inr game) => { game }
     | none => state
@@ -622,7 +630,7 @@ private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (sta
       | some combined => { game := applyInput state.game (.block combined) }
     else state
   | .none, .game (.fight []) =>
-    match orderedDamage n state.game [] with
+    match orderedDamageUsing damageReady n state.game [] with
     | none => state
     | some assignments => { game := applyInput state.game (.fight assignments) }
   | .none, .game (.fight _) => state
@@ -632,7 +640,7 @@ private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (sta
   | _, _ => state
 
 def declarationStep (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
-  declarationStepUsing D R.table.n (dstep D R ctr cpy dest tgt legal X a) state input
+  declarationStepUsing D readyForDamageAnnouncements R.table.n (dstep D R ctr cpy dest tgt legal X a) state input
 
 def declarationRun (inputs : List DeclarationInput) (state : DeclarationState) : DeclarationState :=
   inputs.foldl (declarationStep D R ctr cpy dest tgt legal X a) state
@@ -656,14 +664,14 @@ def canonicalDeclarationRun (inputs : List DeclarationInput) (base : Nat → Int
     (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat) (state : DeclarationState) : DeclarationState :=
   let applyInput := fun game input =>
     if gate D game input then EndPhaseResolution.step R ctr cpy dest tgt legal X a game input else game
-  inputs.foldl (declarationStepUsing D R.table.n applyInput) { state with game := Canon.fcC base ptab tf state.game }
+  inputs.foldl (declarationStepUsing D canonicalDamageReady R.table.n applyInput) { state with game := Canon.fcC base ptab tf state.game }
 
 /-- The announcement state preserves any game property preserved by the
 ordinary loop, including on partial, rejected, and completed inputs. -/
-private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
+private theorem declarationStepUsing_preserves (damageReady : FC → Bool) (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
     (ordinary : ∀ game input, P game → P (applyInput game input))
     (state : DeclarationState) (input : DeclarationInput) (valid : P state.game) :
-    P (declarationStepUsing D n applyInput state input).game := by
+    P (declarationStepUsing D damageReady n applyInput state input).game := by
   rcases state with ⟨game, pending⟩
   change P game at valid
   have emptyBlocks : P ((match orderedBlocks n game [] with
@@ -672,7 +680,7 @@ private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FI
     split
     · exact valid
     · exact ordinary game _ valid
-  have emptyDamage : P ((match orderedDamage n game [] with
+  have emptyDamage : P ((match orderedDamageUsing damageReady n game [] with
     | none => { game }
     | some assignments => { game := applyInput game (.fight assignments) } : DeclarationState).game) := by
     split
@@ -694,17 +702,17 @@ private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FI
           game groups defender blocks next result
         exact ordinary game (.block combined) valid
   have damageGroup (previous : PendingAnnouncements) (groups : List (Nat × DamageDecl)) (player : Nat) (assignments : DamageDecl) :
-      P ((match submitDamageGroupUsing n applyInput game groups player assignments with
+      P ((match submitDamageGroupUsing damageReady n applyInput game groups player assignments with
         | some (.inl next) => { game, pending := .damage next }
         | some (.inr next) => { game := next }
         | none => { game, pending := previous } : DeclarationState).game) := by
-    cases result : submitDamageGroupUsing n applyInput game groups player assignments with
+    cases result : submitDamageGroupUsing damageReady n applyInput game groups player assignments with
     | none => exact valid
     | some value =>
       cases value with
       | inl pending => exact valid
       | inr next =>
-        obtain ⟨combined, _, rfl⟩ := submitDamageGroupUsing_commit n applyInput
+        obtain ⟨combined, _, rfl⟩ := submitDamageGroupUsing_commit damageReady n applyInput
           game groups player assignments next result
         exact ordinary game (.fight combined) valid
   cases input with
@@ -736,20 +744,20 @@ private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FI
       all_goals simp only [declarationStepUsing]
       all_goals split <;> dsimp only <;> first | exact valid | exact ordinary game _ valid
 
-private theorem declarationRunUsing_preserves (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
+private theorem declarationRunUsing_preserves (damageReady : FC → Bool) (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
     (ordinary : ∀ game input, P game → P (applyInput game input))
     (inputs : List DeclarationInput) (state : DeclarationState) (valid : P state.game) :
-    P (inputs.foldl (declarationStepUsing D n applyInput) state).game := by
+    P (inputs.foldl (declarationStepUsing D damageReady n applyInput) state).game := by
   induction inputs generalizing state with
   | nil => exact valid
   | cons input rest ih =>
-    exact ih _ (declarationStepUsing_preserves D n applyInput P ordinary state input valid)
+    exact ih _ (declarationStepUsing_preserves D damageReady n applyInput P ordinary state input valid)
 
 theorem declarationStep_preserves (P : FC → Prop)
     (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
     (state : DeclarationState) (input : DeclarationInput) (valid : P state.game) :
     P (declarationStep D R ctr cpy dest tgt legal X a state input).game := by
-  apply declarationStepUsing_preserves D R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ state input valid
+  apply declarationStepUsing_preserves D readyForDamageAnnouncements R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ state input valid
   intro game input h
   unfold dstep
   split
@@ -760,7 +768,7 @@ theorem declarationRun_preserves (P : FC → Prop)
     (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
     (inputs : List DeclarationInput) (state : DeclarationState) (valid : P state.game) :
     P (declarationRun D R ctr cpy dest tgt legal X a inputs state).game := by
-  apply declarationRunUsing_preserves D R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ inputs state valid
+  apply declarationRunUsing_preserves D readyForDamageAnnouncements R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ inputs state valid
   intro game input h
   unfold dstep
   split
