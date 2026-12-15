@@ -39,7 +39,7 @@ theorem manifest_up (isCreCard : Game → Nat → Bool) (mc : Game → Nat → C
       upPay (manifestUp isCreCard mc R) s.cc.c pl i = some p' →
       fcstep (manifestUp isCreCard mc R) ctr cpy dest tgt legal X a s (.up pl i) =
         { s with cc := (CMove.t (.check (manifestUp isCreCard mc R).table.n s.pos.active)).apply (manifestUp isCreCard mc R) ctr cpy dest tgt legal X
-                       { s.cc with c := setGame (upG s.cc.c.ps.s.g i) (upPaid (manifestUp isCreCard mc R) s.cc.c pl i) } } ∧
+                       (upReady (manifestUp isCreCard mc R) s.cc pl i) } ∧
       (upG s.cc.c.ps.s.g i).down.any (·.1 == i) = false ∧
       upPay (manifestUp isCreCard mc R) s.cc.c pl i = payS s.cc.c pl (mc s.cc.c.ps.s.g i)) := by
   refine ⟨fun hc => ?_, fun p' hh hu hp => ⟨UpCostLoop.up_accepted _ ctr cpy dest tgt legal X a s pl i hd hh hu p' hp,
