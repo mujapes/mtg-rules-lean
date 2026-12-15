@@ -52,12 +52,46 @@ def clearFC (g : Game) (s : FC) : FC :=
     s := fresh, active := s.pos.active, holder := s.pos.active, passes := 0, stepDone := true }
   { pos := ⟨1, s.pos.active, .untap⟩, cc := { c := { ps, pools := List.replicate g.pls.length {} } } }
 
+/-- With the usual seven-card opening hand, record a short starting library
+even if later mulligan or pregame actions change the available cards. -/
+def shortOpeningLibrary (c : Cfg) (g : Game) (seat : Nat) : Bool :=
+  handN c seat == 7 && decide ((g.objs.filter (isLib seat)).length < 7)
+
+def markShortOpeningLibraries (c : Cfg) (before after : Game) : Game :=
+  { after with pls := after.pls.zipIdx.map fun (player, seat) =>
+    { player with drewEmpty := player.drewEmpty || shortOpeningLibrary c before seat } }
+
+theorem short_opening_library_mark (c : Cfg) (before after : Game) (seat : Nat) (player : SB.Pl)
+    (present : after.pls[seat]? = some player)
+    (short : shortOpeningLibrary c before seat = true) :
+    ((markShortOpeningLibraries c before after).pls[seat]?).any (·.drewEmpty) = true := by
+  simp [markShortOpeningLibraries, List.getElem?_zipIdx, present, short]
+
 /-- 728.1, 728.1a, 728.5a: restart: the 103 procedure on the restarted record, the restarting player
 first, the exempted commanders not put into the command zone -/
 def restart (c : Cfg) (n ctl : Nat) (ex : List Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : FC :=
-  let t := pregameV { c with power := some ctl, cmdrs := c.cmdrs.filter (fun i => !ex.contains i) } n sh0 ml
-    (clearFC (restartG ex s.cc.c.ps.s.g) s)
-  { t with pos := { t.pos with turn := 1, step := .untap } }   -- 728.4: the new game is at its first untap step
+  let config := { c with power := some ctl, cmdrs := c.cmdrs.filter (fun i => !ex.contains i) }
+  let g := restartG ex s.cc.c.ps.s.g
+  let t := pregameV config n sh0 ml (clearFC g s)
+  let opening := markShortOpeningLibraries config g t.cc.c.ps.s.g
+  { t with cc := { t.cc with c := setGame opening t.cc.c } }
+
+/-- Finish the restarting effect in the new game before priority.
+Its events can create waiting triggers for the first priority window. -/
+def restartThen (R : Rules) (c : Cfg) (ctl : Nat) (ex : List Nat)
+    (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat)
+    (following : EffI) (s : FC) : FC :=
+  let game := restart c R.table.n ctl ex sh0 ml s
+  let original := game.cc.c.ps.s
+  let resolved := sxoRun { original with g := following.run original.g }
+  let cc := { game.cc with c := { game.cc.c with ps := { game.cc.c.ps with s := resolved } } }
+  { game with cc := trigC R.abil R.tmore R.tonce original.g cc }
+
+theorem restart_then_before_priority (R : Rules) (c : Cfg) (ctl : Nat) (ex sh0 ml)
+    (following : EffI) (s : FC) :
+    let fresh := restartThen R c ctl ex sh0 ml following s
+    fresh.pos.step = .untap ∧ fresh.cc.c.ps.stepDone = true ∧
+      fresh.cc.c.ps.holder = ctl % R.table.n := ⟨rfl, rfl, rfl⟩
 
 /-- 104.6 and 728.1: the new game record retains exactly the old game's
 participation while resetting each player's life, poison and draw flags. -/
@@ -103,27 +137,12 @@ def subG (g : Game) : Game :=
 /-- the main game while the subgame runs: the objects taken are gone from it -/
 def mainLeft (g : Game) : Game := { g with objs := g.objs.filter (fun o => !takes g o) }
 
-/-- With the usual seven-card opening hand, record a short starting library
-even if later mulligan or pregame actions change the available cards. -/
-def shortSubgameLibrary (c : Cfg) (g : Game) (seat : Nat) : Bool :=
-  handN c seat == 7 && decide ((g.objs.filter (isLib seat)).length < 7)
-
-def markShortSubgameLibraries (c : Cfg) (before after : Game) : Game :=
-  { after with pls := after.pls.zipIdx.map fun (player, seat) =>
-    { player with drewEmpty := player.drewEmpty || shortSubgameLibrary c before seat } }
-
-theorem short_subgame_library_mark (c : Cfg) (before after : Game) (seat : Nat) (player : SB.Pl)
-    (present : after.pls[seat]? = some player)
-    (short : shortSubgameLibrary c before seat = true) :
-    ((markShortSubgameLibraries c before after).pls[seat]?).any (·.drewEmpty) = true := by
-  simp [markShortSubgameLibraries, List.getElem?_zipIdx, present, short]
-
 /-- 730.2: start a subgame (randomly chosen starting player `c.start`, the 103 procedure) -/
 def subStart (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : Sub :=
   let g := s.cc.c.ps.s.g
   let cmdrs := (g.objs.filter (fun o => o.zone == .command && o.cmdr.isSome)).map (·.p.id)
   let sub := pregameV { c with cmdrs } n sh0 ml (clearFC (subG g) s)
-  let subGame := markShortSubgameLibraries c g sub.cc.c.ps.s.g
+  let subGame := markShortOpeningLibraries c g sub.cc.c.ps.s.g
   { main := { s with cc := { s.cc with c := setGame (mainLeft g) s.cc.c } },
     sub := { sub with cc := { sub.cc with c := setGame subGame sub.cc.c } } }
 

@@ -9,7 +9,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.Pregame CR.CZDec
 ability that restarted it -/
 theorem restart_start (c : Cfg) (n ctl : Nat) (ex sh0 ml) (s : FC) :
     (restart c n ctl ex sh0 ml s).pos.active = ctl % n ∧ (restart c n ctl ex sh0 ml s).cc.c.ps.holder = ctl % n := by
-  simp [restart, pregameV, startOf]
+  simp [restart, pregameV, startOf, setGame]
 
 /-- 728.1 and 728.4: the restarted game begins its first untap with an empty
 stack. Its only waiting triggers come from its own opening-hand actions. -/
@@ -20,7 +20,7 @@ theorem restart_new (c : Cfg) (n ctl : Nat) (ex sh0 ml) (s : FC) :
     (restart c n ctl ex sh0 ml s).cc.c.ps.s.stack = [] ∧
     (restart c n ctl ex sh0 ml s).cc.c.ps.s.pend =
       (pregameSetup nextCfg n sh0 ml (restartG ex s.cc.c.ps.s.g)).2 := by
-  simp [restart, pregameV, clearFC]
+  simp [restart, pregameV, clearFC, setGame]
 
 /-- THEOREM (728.2): every card of the restarted game (in any zone, phased out or nontraditional
 included) that is not exempted starts the new game in its owner's library, owned and controlled by its

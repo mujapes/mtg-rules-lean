@@ -2813,15 +2813,15 @@ rule	class	status	theorem	needs	note
 727.3	behaviour	proved	CovW3_K26.give_one	B9	W3: taking the initiative replaces the record: one holder
 727.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: as 726.4 | W3: as 726.4 for the initiative
 727.5	behaviour	proved	CovW3_K26.give_one	B9	W3: taking it again: same single record, the taking event logged again (iniTake_on_give triggers the venture ability)
-728.1	behaviour	open		B5	
-728.1a	behaviour	open		B5	
-728.2	behaviour	open		B5	
-728.3	behaviour	open		B5	
-728.4	behaviour	open		B5	
-728.5	behaviour	open		B5	
-728.5a	behaviour	open		B5	
-728.6	behaviour	open		B5	
-728.7	behaviour	open		B5	
+728.1	behaviour	partial	RestartSub.restartG_participation; CovW4_K29.restart_new	B5	The whole-game restart operation resets state and restarts with participating players. Invoking the restart from an ordinary resolving effect still needs a hook.
+728.1a	behaviour	proved-guarded	CovW4_K29.restart_start	B5	The restart operation selects the restarting ability’s controller as the first player.
+728.2	behaviour	proved-guarded	CovW4_K29.restart_cards	B5	Represented cards of participating players that are involved in the old game and are not exempt go to their owners’ libraries.
+728.3	behaviour	proved-guarded	RestartSub.short_opening_library_mark	B5	A short starting library is marked independently of mulligans in the seven-card opening-hand case.
+728.4	behaviour	partial	RestartSub.restart_then_before_priority	B5	The restart operation evaluates supplied follow-on instructions before priority, and queues their triggers for the first priority window. An ordinary resolving effect cannot yet request this operation.
+728.5	behaviour	proved-guarded	CovW4_K29.restart_exempt	B5	The restart operation retains each supplied exempt card in its old location.
+728.5a	behaviour	proved-guarded	CovW4_K29.restart_cmdr_exempt; restart_cmdr_kept	B5	The restart operation leaves the exempt commander out of the command-zone setup while preserving its designation.
+728.6	behaviour	partial	CovW4_K29.restart_sub_main	B5	Restarting the subgame keeps the main game suspended and untouched. Result-dependent effects still need a hook.
+728.7	behaviour	proved-guarded	CovW4_K29.restart_players	B5	Every participating seat is retained, regardless of its position relative to the restarting player.
 729.1	behaviour	proved	CovW3_K26b.rad_eff	B9	cited only in module header Sourceless | W3: inherent gT row at the beginning of the precombat main with rad counters (rad_iff/_fires), rechecked on resolution, mills that many one at a time (radStep_eff)
 729.1a	behaviour	proved	CovW3_K26b.radStep_eff	B9	W3: the life lost from radiation is the 1 life per nonland card milled by this ability
 730.1	behaviour	open		B5	
@@ -2831,7 +2831,7 @@ rule	class	status	theorem	needs	note
 730.2a	behaviour	open		B5	
 730.2b	behaviour	open		B5	
 730.2c	behaviour	open		B5	
-730.3	behaviour	proved-guarded	RestartSub.short_subgame_library_mark	B5	With a seven-card opening hand, short libraries are flagged independently of mulligans for the first upkeep state-based actions.
+730.3	behaviour	proved-guarded	RestartSub.short_opening_library_mark	B5	With a seven-card opening hand, short libraries are flagged independently of mulligans for the first upkeep state-based actions.
 730.4	behaviour	open		B5	
 730.4a	behaviour	open		B5	
 730.4b	behaviour	proved-guarded	CovW4_K29.sub_fresh; RestartSub.run_subgame_keeps_main	B5	Player counters are independent in the two game states.
