@@ -63,6 +63,20 @@ theorem turn_draw_empty (ap : Nat) (g : Game) (h : drawL ap g.fresh g.objs = non
     (drawG ap g).evs = g.evs := by
   simp [drawG, h]
 
+/-- 121.6b: after the batch-size replacement is committed, the first
+individual draw and everything replacing it finish before the remaining
+draws read the game. The next draw therefore sees the replacement's
+zone changes and write-back. -/
+theorem replaced_batch_draw_resumes (g : Game) (player requested remaining : Nat)
+    (multiple : 2 ≤ requested)
+    (count : ReplGame.drawBatchCount player requested g = remaining + 1) :
+    let marked := ReplGame.wbG (ReplGame.traceG g (.drawBatch player requested)) g
+    let first := (ReplGame.replT (.draw player)).run marked
+    (ReplGame.replT (ReplGame.drawBatchE player requested)).run g =
+      (ReplGame.replT (ReplGame.rep (.draw player) remaining)).run first := by
+  simp [ReplGame.drawBatchE, Nat.not_lt.mpr multiple, ReplGame.replT,
+    EffI.run, count, ReplGame.rep]
+
 /-- Read only a card that actually arrived by this draw, after the
 recorded start of the instruction. -/
 def drawnHandCard (g : Game) (player firstEvent id : Nat) : Option GO :=

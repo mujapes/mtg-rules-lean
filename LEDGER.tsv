@@ -454,7 +454,7 @@ rule	class	status	theorem	needs	note
 121.5	behaviour	proved	DrawEvent.move_no_draw	S121-DrawingaCard	R101: theorem is this rule's own content, credited to no other rule
 121.6	heading	proved	DrawReplace.replaced		
 121.6a	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 121.6a)
-121.6b	behaviour	open		B8	W1 open: draw sequence resume: drawR has no sequence state (W6)
+121.6b	behaviour	proved-guarded	DrawEvent.replaced_batch_draw_resumes	B8	In the draw-batch loop each replaced instruction finishes and writes back before the next draw reads the state.
 121.6c	behaviour	proved-guarded	DrawEvent.replaced_draw_skips_followup	S121-DrawingaCard	A draw with a follow-up checks for stored replacements before drawing. The follow-up uses the original successfully drawn card only when no replacement applied.
 121.7	behaviour	open		B8	W1 open: replacements producing draws mid-sequence: no draw sequence state (W6)
 121.8	behaviour	open		S121-DrawingaCard	W1 open: draw while casting kept face down: no hidden-draw flag in the cast path (W6)
