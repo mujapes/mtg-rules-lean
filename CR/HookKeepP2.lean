@@ -27,11 +27,7 @@ theorem moveStackObj_hk (g : Game) (t : Nat) (z : Zone) : HK g (moveStackObj g t
     · split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem outG_ext23 (g : Game) (t : Nat) (z : Zone) : (ReplStack.outG g t z).ext 23 = g.ext 23 := by
-  unfold ReplStack.outG; split
-  · unfold ReplGame.wbG; split
-    · rfl
-    · simp [ReplGame.rTag]
-  · rfl
+  exact ReplStack.outG_other_tag g t z 23 (by decide)
 
 theorem leaveStack_hk (s : WG) (t : Nat) (z : Zone) : WK s (leaveStack s t z) := by
   have h1 := moveStackObj_hk (lsS s t z).g t (lsZ s t z)

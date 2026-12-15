@@ -54,7 +54,7 @@ theorem leave_dest (g : Game) (t : Nat) (z z' : Zone) (m : EntM)
     (hs : ReplStack.onSt g t = true) (hr : replG g (.move t .stack z {}) = some (.move t .stack z' m))
     (hok : ReplStack.okZ z' = true) :
     ReplStack.outZ g t z = ReplStack.enterBackResult g t z' m := by
-  unfold ReplStack.outZ; rw [hs]; simp only [ite_true]; rw [hr]; simp only [hok, ite_true]
+  exact ReplStack.outZ_moved _ _ _ _ _ hs hr hok
 
 /-- THEOREM (510.2 / 615.7 on the loop): every combat damage event is the one per-event step on the card
 data's rows and the game's stored rows (stateful included), read from the current game -/

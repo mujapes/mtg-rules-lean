@@ -8,8 +8,9 @@ A resolving spell (608.2n, 608.3) or a countered one (701.6a) moves from the sta
   spell leaving the stack cannot be sent to by a replacement (it would not leave; OWN CALL, HOLES R6);
 * the entry modifications of a permanent spell entering (614.1c/614.12: tapped, +1/+1 counters 122.6;
   616.1b: under a player's control, as a layer-2 row of the layer store, like the effect step's entE);
-* replaced by nothing or by another kind: the spell still leaves as written (608.2n / 701.6a say it is put
-  there; a replacement cannot keep it on the stack; OWN CALL, HOLES R6).
+* a prohibition on the battlefield move sends the spell to its owner's graveyard (608.3e).
+  Replacements for that new move are checked after writing back the first move's rows;
+* for other canceled or non-move results, the spell leaves to the original destination.
 The rows that applied write back (one-shot rows go, ReplGame.wbG).
 -/
 namespace CR.ReplStack
@@ -45,17 +46,58 @@ theorem enterBackResult_ok (g : Game) (spell : Nat) (zone : Zone) (entry : EntM)
   · rfl
   · exact ok
 
-/-- the outcome of a spell's move off the stack: (destination, entry modifications) -/
+private def writeMoveRows (g : Game) (spell : Nat) (zone : Zone) : Game :=
+  ReplGame.wbG (traceG g (.move spell .stack zone {})) g
+
+/-- An applicable prohibition on the battlefield move invokes 608.3e. -/
+def battlefieldEntryProhibited (g : Game) (spell : Nat) (zone : Zone) : Bool :=
+  zone == .battlefield && costProhibited g (.move spell .stack zone {})
+
+private def moveDestination (g : Game) (spell : Nat) (zone : Zone) : Zone × EntM :=
+  match replG g (.move spell .stack zone {}) with
+  | some (.move _ _ result entry) =>
+    if okZ result then enterBackResult g spell result entry else (zone, {})
+  | _ => (zone, {})
+
+/-- The final destination and any modifications for a spell leaving the stack. -/
 def outZ (g : Game) (t : Nat) (z : Zone) : Zone × EntM :=
   if onSt g t then
-    match replG g (.move t .stack z {}) with
-    | some (.move _ _ z' m) => if okZ z' then enterBackResult g t z' m else (z, {})
-    | _ => (z, {})
+    if battlefieldEntryProhibited g t z then moveDestination (writeMoveRows g t z) t .graveyard
+    else moveDestination g t z
   else (z, {})
 
-/-- the game after the write-back of the rows that applied to the move -/
+/-- Consume the rows used by the proposed move and, if applicable, its
+separate fallback move to the graveyard. -/
 def outG (g : Game) (t : Nat) (z : Zone) : Game :=
-  { g with ext := if onSt g t then (ReplGame.wbG (traceG g (.move t .stack z {})) g).ext else g.ext }
+  { g with ext :=
+    if onSt g t then
+      let next := writeMoveRows g t z
+      if battlefieldEntryProhibited g t z then (writeMoveRows next t .graveyard).ext else next.ext
+    else g.ext }
+
+private theorem writeMoveRows_other_tag (g : Game) (spell : Nat) (zone : Zone) (tag : Nat)
+    (other : tag ≠ rTag) : (writeMoveRows g spell zone).ext tag = g.ext tag := by
+  unfold writeMoveRows ReplGame.wbG
+  split
+  · rfl
+  · simp [other]
+
+theorem outG_other_tag (g : Game) (spell : Nat) (zone : Zone) (tag : Nat)
+    (other : tag ≠ rTag) : (outG g spell zone).ext tag = g.ext tag := by
+  simp only [outG]
+  split
+  · split <;> simp [writeMoveRows_other_tag, other]
+  · rfl
+
+theorem prohibited_entry_destination (g : Game) (spell : Nat)
+    (present : onSt g spell = true)
+    (denied : costProhibited g (.move spell .stack .battlefield {}) = true)
+    (noGraveyardReplacement : replG (writeMoveRows g spell .battlefield)
+      (.move spell .stack .graveyard {}) = some (.move spell .stack .graveyard {})) :
+    outZ g spell .battlefield = (.graveyard, {}) := by
+  simp [outZ, present, battlefieldEntryProhibited, denied, moveDestination,
+    noGraveyardReplacement, okZ, enterBackResult]
+
 /-- 614.1c / 614.12: the entry modifications reach the entering permanent through the game's own entry
 machinery (the entry record, ext 91, read by Game.entT / entP1 in entO as the spell enters): for the
 duration of the move only -/
@@ -119,36 +161,65 @@ theorem hookG_entP1 (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) :
 theorem okZ_ne (z : Zone) (h : okZ z = true) : z ≠ .stack ∧ z ≠ .outside := by
   cases z <;> simp_all [okZ]
 
+private theorem moveDestination_ok (g : Game) (spell : Nat) (zone : Zone)
+    (hz : zone ≠ .stack) (ho : zone ≠ .outside) :
+    (moveDestination g spell zone).1 ≠ .stack ∧ (moveDestination g spell zone).1 ≠ .outside := by
+  unfold moveDestination; split
+  · split
+    · rename_i h; exact okZ_ne _ (enterBackResult_ok _ _ _ _ h)
+    · exact ⟨hz, ho⟩
+  · exact ⟨hz, ho⟩
+
+private theorem moveDestination_ne_stack (g : Game) (spell : Nat) (zone : Zone)
+    (hz : zone ≠ .stack) : (moveDestination g spell zone).1 ≠ .stack := by
+  unfold moveDestination; split
+  · split
+    · rename_i h; exact (okZ_ne _ (enterBackResult_ok _ _ _ _ h)).1
+    · exact hz
+  · exact hz
+
 theorem outZ_ok (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (ho : z ≠ .outside) :
     (outZ g t z).1 ≠ .stack ∧ (outZ g t z).1 ≠ .outside := by
   unfold outZ; split
   · split
-    · split
-      · rename_i h; exact okZ_ne _ (enterBackResult_ok _ _ _ _ h)
-      · exact ⟨hz, ho⟩
-    · exact ⟨hz, ho⟩
+    · exact moveDestination_ok _ _ _ (by decide) (by decide)
+    · exact moveDestination_ok _ _ _ hz ho
   · exact ⟨hz, ho⟩
 
 theorem outZ_ne_stack (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) : (outZ g t z).1 ≠ .stack := by
   unfold outZ; split
   · split
-    · split
-      · rename_i h; exact (okZ_ne _ (enterBackResult_ok _ _ _ _ h)).1
-      · exact hz
-    · exact hz
+    · exact moveDestination_ne_stack _ _ _ (by decide)
+    · exact moveDestination_ne_stack _ _ _ hz
   · exact hz
 
-/-- BRIDGE: no row of the game applies to the move: the spell goes where it would go, nothing changes -/
+theorem outZ_moved (g : Game) (spell : Nat) (zone result : Zone) (entry : EntM)
+    (present : onSt g spell = true)
+    (rewritten : replG g (.move spell .stack zone {}) = some (.move spell .stack result entry))
+    (ok : okZ result = true) :
+    outZ g spell zone = enterBackResult g spell result entry := by
+  simp [outZ, present, battlefieldEntryProhibited, costProhibited, costEvent, rewritten,
+    moveDestination, ok]
+
+/-- No row applies to the move, so the spell moves as proposed. -/
 theorem outZ_none (g : Game) (t : Nat) (z : Zone) (h : ∀ r ∈ rows g, r.applies (.move t .stack z {}) = false) :
     outZ g t z = (z, {}) ∧ outG g t z = g := by
   have hr : replG g (.move t .stack z {}) = some (.move t .stack z {}) := repl_none _ _ _ h
+  have allowed : battlefieldEntryProhibited g t z = false := by
+    simp [battlefieldEntryProhibited, costProhibited, costEvent, hr]
   refine ⟨?_, ?_⟩
-  · unfold outZ; split
-    · rw [hr]; simp only
+  · simp only [outZ, allowed, Bool.false_eq_true, ite_false]
+    split
+    · unfold moveDestination
+      rw [hr]
+      simp only
       split <;> simp [enterBackResult]
     · rfl
-  · unfold outG; split
-    · unfold ReplGame.wbG traceG; rw [traceF_none _ _ _ _ (cands_nil _ _ h)]; rfl
+  · simp only [outG, allowed, Bool.false_eq_true, ite_false]
+    split
+    · unfold writeMoveRows ReplGame.wbG traceG
+      rw [traceF_none _ _ _ _ (cands_nil _ _ h)]
+      rfl
     · rfl
 
 /-- no spell object under t on the stack: no event, nothing changes -/
