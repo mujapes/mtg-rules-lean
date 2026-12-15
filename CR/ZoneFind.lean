@@ -94,4 +94,32 @@ theorem withPublicMoveSubject_run (destination : Zone) (key : Nat × Nat) (effec
     (withPublicMoveSubject destination key effect).run g = (effect (ktX key)).run g := by
   simp [withPublicMoveSubject, EffI.run, present]
 
+/-- The battlefield snapshot identifies the Auras that enchanted the
+departing permanent. Match them against that batch and the first SBA round. -/
+def attachedAuraSuccessors (before after : Game) (moves : List Event) (host : Nat) : List Nat :=
+  if !(moves.any fun
+      | .zone old _ .battlefield target => old == host && target != .battlefield
+      | _ => false) then []
+  else
+    match before.objs.find? (fun o => onBf o && o.p.id == host) with
+    | none => []
+    | some departed =>
+      let next := step after
+      let sbaMoves := next.sevs.drop after.sevs.length
+      let view := bfView after
+      before.objs.filterMap fun aura => do
+        if !(onBf aura && aura.p.aura && aura.p.attached == some host) then none
+        else
+          let inGraveyard := publicMoveSubject .battlefield .graveyard (· == aura.p.id)
+          (moves.findSome? inGraveyard).orElse fun _ => do
+            let current ← after.objs.find? (fun o => onBf o && o.p.id == aura.p.id)
+            if current.p.aura && current.p.attached == some host &&
+                !(SB.dies { view with bf := departed.p :: view.bf } current.p) then
+              sbaMoves.findSome? inGraveyard
+            else none
+
+theorem attachedAuraSuccessors_no_move (before after : Game) (host : Nat) :
+    attachedAuraSuccessors before after [] host = [] := by
+  simp [attachedAuraSuccessors]
+
 end CR.ZoneFind
