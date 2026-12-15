@@ -2047,7 +2047,7 @@ rule	class	status	theorem	needs	note
 702.87	heading	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 702.87a	behaviour	proved	CtrKinds.levelUp		
 702.87b	none	open		BK/702.87-LevelUp	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-702.87c	behaviour	open		BK/702.87-LevelUp	W3 open: as 711.7
+702.87c	behaviour	proved-guarded	ClassGame.levelBar_resolves; ClassGame.level_ignores_counters	BK/702.87-LevelUp	Class levels change through the Class level bar and are independent of level counters.
 702.88	heading	open			cited only in module header Rebound
 702.88a	behaviour	open		BK/702.88-Rebound	cited only in module header KwRecords8 | W2 open: rebound: exile instead of graveyard as it resolves (ext 11 exists for permissions) + upkeep trigger (W3)
 702.88b	behaviour	proved	CovW2_K22c.rebound_cast	BK/702.88-Rebound	cited only in module header CostCompose | W2: proved
@@ -2570,7 +2570,7 @@ rule	class	status	theorem	needs	note
 708.2b	behaviour	proved	SplitR101c2.down_again_nothing	S708-FaceDownSpellsandPermanents	a
 708.3	behaviour	open	KwIncubate.manifest_objs	needs no-ETB-trigger for face-down entry	needs no-ETB-trigger for face-down entry | W2 open: face-down entry: ETB abilities of the face-down object don't trigger: not stated on the entry path
 708.4	behaviour	proved	AffinityLoop.affinity_fd; Gm.completedSpellEvents_faceDown		The cast event exposes no printed name for a face-down spell.
-708.5	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: looking at own face-down spells/permanents: Game.dlook covers exiled cards only
+708.5	behaviour	proved-guarded	Visibility.controller_sees_face_down; Visibility.face_down_look_controlled	S708-FaceDownSpellsandPermanents	The visibility reader lets a recorded controller look at their face-down spell or permanent, including a phased-out permanent. This permission does not cover cards in other zones.
 708.6	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: keeping face-down objects distinguishable: bookkeeping obligation, no machine content beyond ids
 708.7	behaviour	proved	CovW2_K12.spell_not_up	S708-FaceDownSpellsandPermanents	W2 (2026-12-11)
 708.8	behaviour	proved	FaceDown.up_base		

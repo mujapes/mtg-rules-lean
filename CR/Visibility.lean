@@ -52,10 +52,17 @@ theorem newly_revealed_forecast (g : Game) (o : GO) (hand : o.zone = .hand) :
     forecastVisible (revealForecast g o.p.id) o = true := by
   simp [forecastVisible, revealForecast, hand]
 
+/-- A player may look at the face-down spells and permanents they control.
+The out record distinguishes phasing from the component storage zone. -/
+def controlledFaceDownVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
+  downNow g o.p.id && o.p.ctrl == viewer &&
+    (o.zone == .stack || o.zone == .battlefield ||
+      (o.zone == .phased && (g.out.any (·.1 == o.p.id))))
+
 def faceVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   g.rvl.contains (o.p.id, none) || g.rvl.contains (o.p.id, some viewer) ||
     g.dlook.contains (viewer, o.p.id) ||
-    topVisible g viewer o || forecastVisible g o ||
+    topVisible g viewer o || forecastVisible g o || controlledFaceDownVisible g viewer o ||
     (!downNow g o.p.id && (publicZ o.zone || (o.zone == .hand && o.owner == viewer)))
 
 def faceName (g : Game) (viewer : Nat) (o : GO) : Option Nat :=
@@ -108,6 +115,16 @@ theorem graveyard_top_newest (g : Game) (owner : Nat) (o : GO)
 def zoneCount (g : Game) (owner : Nat) (zone : Zone) : Nat :=
   (g.objs.filter (isZ zone owner)).length
 
+theorem controller_sees_face_down (g : Game) (o : GO)
+    (visible : controlledFaceDownVisible g o.p.ctrl o = true) :
+    faceName g o.p.ctrl o = some o.p.name := by
+  simp [faceName, faceVisible, visible]
+
+theorem face_down_look_controlled (g : Game) (viewer : Nat) (o : GO)
+    (visible : controlledFaceDownVisible g viewer o = true) : o.p.ctrl = viewer := by
+  simp only [controlledFaceDownVisible, Bool.and_eq_true, beq_iff_eq] at visible
+  exact visible.1.2
+
 theorem library_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .library)
     (reveal : (o.p.id, none) ∉ g.rvl)
@@ -115,7 +132,7 @@ theorem library_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (permission : (viewer, o.p.id) ∉ g.dlook)
     (topHidden : topVisible g viewer o = false) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, forecastVisible, publicZ, zone, reveal, look, permission, topHidden]
+  simp [faceName, faceVisible, forecastVisible, controlledFaceDownVisible, publicZ, zone, reveal, look, permission, topHidden]
 
 theorem opponent_hand_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .hand) (opponent : o.owner ≠ viewer)
@@ -123,7 +140,7 @@ theorem opponent_hand_card_requires_permission (g : Game) (viewer : Nat) (o : GO
     (look : (o.p.id, some viewer) ∉ g.rvl)
     (permission : (viewer, o.p.id) ∉ g.dlook) (forecast : forecastVisible g o = false) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, topVisible, publicZ, zone, opponent, reveal, look, permission, forecast]
+  simp [faceName, faceVisible, topVisible, controlledFaceDownVisible, publicZ, zone, opponent, reveal, look, permission, forecast]
 
 theorem owner_sees_hand_card (g : Game) (o : GO) (zone : o.zone = .hand)
     (up : downNow g o.p.id = false) : faceName g o.owner o = some o.p.name := by
@@ -181,7 +198,7 @@ theorem zoneFaces_no_positions (g : Game) (viewer owner : Nat) (zone : Zone) (ob
       unfold observedTop
       rw [right]
       rfl
-    simp only [faceName, faceVisible, topVisible, hiddenLeft, hiddenRight, Option.any_none, Bool.and_false]
+    simp only [faceName, faceVisible, topVisible, controlledFaceDownVisible, hiddenLeft, hiddenRight, Option.any_none, Bool.and_false]
     rfl
   unfold zoneFaces
   rw [faces]
