@@ -136,7 +136,8 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
     (x : Nat × ATgt) (hx : x ∈ as) :
     ∃ o ∈ s.cc.c.ps.s.g.objs, o.p.id = x.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧
       seatAllowed s.cc.c.ps.s.g s.pos.active o.p.ctrl = true ∧ o.p.tapped = false ∧
-      (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false := by
+      (o.p.has SB.Flag.sick = false ∨ (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.haste = true) ∧
+      (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.defender = false := by
   have hc := (opts_mem _ _ as (gate_atk h).1 x hx).1
   have hm := (List.mem_filter.mp hc).1
   simp only [eligible, List.mem_map, List.mem_filter] at hm
@@ -152,7 +153,7 @@ theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s
 without defender may attack even while summoning sick -/
 theorem haste_allows (g : Game) (ap : Nat) (o : GO) (ho : o ∈ g.objs) (hb : onBf o = true)
     (hc : o.p.isCreature = true) (hp : seatAllowed g ap o.p.ctrl = true) (ht : o.p.tapped = false)
-    (hh : o.p.has SB.Flag.haste = true) (hd : o.p.has SB.Flag.defender = false)
+    (hh : (kw6 g o).testBit SB.Flag.haste = true) (hd : (kw6 g o).testBit SB.Flag.defender = false)
     (hn : o.p.hasType SB.CT.battle = false) (free : detained g o.p.id = false) :
     o.p.id ∈ eligible g ap := by
   simp only [eligible, List.mem_map, List.mem_filter]

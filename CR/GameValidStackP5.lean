@@ -222,7 +222,7 @@ theorem tmoveF_v6 (R : Rules) (ctr cpy dest) (m : TMove) (c : CS) (h : Valid₆ 
     | base m => exact move_v6 R m c (fun e => hne (by rw [e])) h
     | untap ap => exact editG_v6 _ (untap_pure ap) c h
     | cleanup => exact editG_v6 _ cleanup_pure c h
-    | attack ap as => exact editG_v6 _ (tapIds_pure _) c h
+    | attack ap as => exact editG_v6 _ (tapIds_pure _ _) c h
     | damage ds asg => exact damage_v6 ds asg c h
     | check n active => exact window_v6 R.abil n active _ h
 

@@ -1789,7 +1789,7 @@ rule	class	status	theorem	needs	note
 702.19g	behaviour	open		BK/702.19-Trample	W0b -> W1: missing hook: keywords are single bits (Perm.kw), so instance count is not represented; redundancy needs a multiset of keyword instances (layer 6 grant list) to be a behaviour | W1b obstacle: keywords are bits (Perm.kw); instance counts exist only for parameterised keywords (kwp); redundancy of multiple trample/banding instances needs keyword-instance lists for flag keywords | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 702.20	heading	restated	SBAP1.Flag.vigil		cited only on a definition, no behaviour theorem
 702.20a	none	open		BK/702.20-Vigilance	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
-702.20b	behaviour	proved	KwR98g.vigilance_untouched	BK/702.20-Vigilance	R98 loop-level theorem
+702.20b	behaviour	proved	KwR98g.vigilance_untouched; GameValidStack.attackF_keeps_live_vigilance	BK/702.20-Vigilance	R98 loop-level theorem The canonical attack move reads vigilance after layer 6, including temporary grants.
 702.20c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.21	heading	restated	KwColour.lost_ward_no_trigger		secondary rule on a theorem citing 2 rules
 702.21a	behaviour	proved	GameValidAllP2.ward_not_bad		

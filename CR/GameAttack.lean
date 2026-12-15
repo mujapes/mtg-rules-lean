@@ -21,7 +21,7 @@ structure FA where
 
 /-- 508.1a candidates: untapped creatures of the active player on the battlefield -/
 def eligible (g : Game) (ap : Nat) : List Nat :=
-  (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped && (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender && !o.p.hasType SB.CT.battle).map (·.p.id)
+  (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped && (!o.p.has SB.Flag.sick || (kw6 g o).testBit SB.Flag.haste) && !(kw6 g o).testBit SB.Flag.defender && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 def tapIds (as : List Nat) (g : Game) : Game :=
   { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }
@@ -74,7 +74,7 @@ theorem no_attackers_skip (t abil eff) (fa : FA) (d) (hs : fa.fs.pos.step = .att
 
 /-- 302.6 + 702.10: every eligible attacker id belongs to an untapped creature, not sick or hasty, of the active player -/
 theorem eligible_not_sick (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
-    ∃ o ∈ g.objs, o.p.id = i ∧ (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.tapped = false ∧ seatAllowed g ap o.p.ctrl = true := by
+    ∃ o ∈ g.objs, o.p.id = i ∧ (o.p.has SB.Flag.sick = false ∨ (kw6 g o).testBit SB.Flag.haste = true) ∧ o.p.tapped = false ∧ seatAllowed g ap o.p.ctrl = true := by
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at hc
@@ -91,7 +91,7 @@ theorem declare_once (r : Decl.Rules Nat) (fa : FA) (A B : List Nat) (h : declar
 
 /-- 702.3b: a creature with defender is never an eligible attacker. -/
 theorem eligible_no_defender (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
-    ∃ o ∈ g.objs, o.p.id = i ∧ o.p.has SB.Flag.defender = false := by
+    ∃ o ∈ g.objs, o.p.id = i ∧ (kw6 g o).testBit SB.Flag.defender = false := by
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc

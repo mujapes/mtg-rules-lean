@@ -1,3 +1,4 @@
+import CR.KwR109a
 import CR.CostGate
 import CR.Canon
 import CR.CovW3_K02
@@ -434,6 +435,23 @@ private def declareAgainst (defender : Nat) : FC :=
 #guard (declareAgainst 1).cc.atk == [5]
 #guard (declareAgainst 2).cc.atk.isEmpty
 #guard !(declareAgainst 2).cc.attacksDeclared
+
+private def attackWithKeyword (flag : Nat) (start : FC) : FC :=
+  let game := (KwR109a.gainKwE 5 1 flag .game).run start.cc.c.ps.s.g
+  let start := { start with cc.c.ps.s.g := game }
+  Canon.crun (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.attack [(5, .pl 1)]]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+private def sickAttacker : FC :=
+  { singleDefenderDeclaration with cc.c.ps.s.g.objs :=
+      [ { attacker with p.kw := 2 ^ SB.Flag.sick } ] }
+
+#guard (attackWithKeyword SB.Flag.haste sickAttacker).cc.atk == [5]
+#guard !(attackWithKeyword SB.Flag.defender singleDefenderDeclaration).cc.attacksDeclared
+#guard
+  let result := attackWithKeyword SB.Flag.vigil singleDefenderDeclaration
+  result.cc.atk == [5] && (permOf result.cc.c.ps.s.g 5).any (fun creature => !creature.tapped)
 
 private def snowAttack (start : FC) : FC :=
   let costs : CostGate.CRules := { D := { aTgts := fun _ => [.pl 1] }, aCost := fun _ _ => { colored := {}, generic := 0, snowS := 1 } }

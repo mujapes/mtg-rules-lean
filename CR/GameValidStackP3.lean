@@ -116,8 +116,8 @@ theorem untap_pure (ap : Nat) : Pure (untapGO ap) := by
 theorem cleanup_pure : Pure clearGO := by
   intro o; unfold clearGO; split <;> simp
 
-theorem tapIds_pure (as : List Nat) :
-    Pure (fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o) := by
+theorem tapIds_pure (g : Game) (as : List Nat) :
+    Pure (fun o => if onBf o && as.contains o.p.id && !(kw6 g o).testBit SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o) := by
   intro o; dsimp only; split <;> simp
 
 /-! ## full moves: player inputs plus turn-based steps (502.3 untap, 514.2 cleanup, 508.1 attacks) -/
@@ -136,7 +136,12 @@ def editG (f : GO → GO) (c : CS) : CS :=
 /-- 508.1a: only eligible creatures of the active player become attackers; others are ignored -/
 def attackF (ap : Nat) (as : List Nat) (g : Game) : GO → GO :=
   let ok := (as.filter (eligible g ap).contains).filter (fun i => (ReplGame.replG g (.tap i true)).isSome)   -- R8 701.26a: tapping an attacker is an event of the one step
-  fun o => if onBf o && ok.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o
+  fun o => if onBf o && ok.contains o.p.id && !(kw6 g o).testBit SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o
+
+theorem attackF_keeps_live_vigilance (ap : Nat) (attacks : List Nat) (g : Game) (o : GO)
+    (vigilance : (kw6 g o).testBit SB.Flag.vigil = true) :
+    attackF ap attacks g o = o := by
+  simp [attackF, vigilance]
 
 def setGame (g : Game) (c : CS) : CS :=
   { c with ps := { c.ps with s := { c.ps.s with g := g } } }
@@ -176,7 +181,7 @@ theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R 
   | base m => exact move_inv R m c h
   | untap ap => exact editG_inv _ (untap_pure ap) c h
   | cleanup => exact editG_inv _ cleanup_pure c h
-  | attack ap as => exact editG_inv _ (tapIds_pure _) c h
+  | attack ap as => exact editG_inv _ (tapIds_pure _ _) c h
   | damage ds asg =>
     exact setGame_inv_of_fresh_le _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
   | check n active =>
