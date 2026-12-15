@@ -203,16 +203,24 @@ private def damageGroupOwned (s : FC) (group : Nat × DamageDecl) : Bool :=
   group.2.all fun row =>
     (permOf s.cc.c.ps.s.g row.1).any (fun p => p.ctrl == group.1)
 
+private def damageTotalsOK (s : CC) (dealers : List Nat) (assignments : DamageDecl) : Bool :=
+  amountsOKC s.c.ps.s.g dealers s.atk s.blk (combatDamageDestination s) (assignments.map (normalizeWalkerSpill s))
+
+private def controlledDamageDealers (s : CC) (player : Nat) : List Nat :=
+  (stepDealersC s).filter fun id => (permOf s.c.ps.s.g id).any (fun p => p.ctrl == player)
+
+def playerDamageTotalsOK (s : CC) (player : Nat) (assignments : DamageDecl) : Bool :=
+  damageTotalsOK s (controlledDamageDealers s player) assignments
+
 def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
   let g := s.cc.c.ps.s.g
   let dealers := stepDealersC s.cc
   let assignments := groups.flatMap (·.2)
-  let normalized := assignments.map (normalizeWalkerSpill s.cc)
   if readyForDamageAnnouncements s &&
       groups.map (·.1) == damageDeclarationOrder n s &&
       groups.all (damageGroupOwned s) &&
       fightAsgC s.cc dealers assignments == assignments &&
-      amountsOKC g dealers s.cc.atk s.cc.blk (combatDamageDestination s.cc) normalized then
+      damageTotalsOK s.cc dealers assignments then
     some assignments
   else none
 
@@ -351,12 +359,12 @@ every player with an assignment has submitted. -/
 def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
     (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
   let order := damageDeclarationOrder R.table.n s
-  let dealers := stepDealersC s.cc
+  let dealers := controlledDamageDealers s.cc player
   if readyForDamageAnnouncements s &&
       submitted.map (·.1) == order.take submitted.length &&
       order[submitted.length]? == some player &&
-      damageGroupOwned s (player, assignments) &&
-      assignments.all (fun row => dealers.contains row.1) then
+      assignments.all (fun row => dealers.contains row.1) &&
+      playerDamageTotalsOK s.cc player assignments then
     let groups := submitted ++ [(player, assignments)]
     if groups.length < order.length then some (.inl groups)
     else do
@@ -369,6 +377,17 @@ theorem submitDamageGroup_refuses_wrong_player (s : FC) (submitted : List (Nat �
     (wrong : (damageDeclarationOrder R.table.n s)[submitted.length]? ≠ some player) :
     submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = none := by
   simp [submitDamageGroup, wrong]
+
+theorem submitDamageGroup_checks_player_totals (s : FC) (submitted : List (Nat × DamageDecl))
+    (player : Nat) (assignments : DamageDecl) (result : Sum (List (Nat × DamageDecl)) FC)
+    (accepted : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some result) :
+    playerDamageTotalsOK s.cc player assignments = true := by
+  unfold submitDamageGroup at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    exact (Bool.and_eq_true_iff.mp checks).2
+  · contradiction
 
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a

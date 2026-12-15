@@ -452,6 +452,9 @@ private def submitPlayerDamage (s : FC) (groups : List (Nat × DeclGate.DamageDe
 
 #guard (submitPlayerDamage threePlayerDamage [] 1 [(9, .obj 5, 3)]).isNone
 #guard (submitPlayerDamage threePlayerDamage [] 0 [(9, .obj 5, 3)]).isNone
+#guard (submitPlayerDamage threePlayerDamage [] 0 [(5, .obj 9, 3)]).isNone
+#guard (submitPlayerDamage threePlayerDamage [] 0 [(5, .obj 9, 2), (7, .obj 11, 3)]).isNone
+#guard (submitPlayerDamage threePlayerDamage [] 0 [(5, .obj 9, 4), (7, .obj 11, 3)]).isNone
 #guard match submitPlayerDamage threePlayerDamage [] 0 [(5, .obj 9, 3), (7, .obj 11, 3)] with
   | some (.inl groups) => groups == orderedDamageAssignments.take 1
   | _ => false
