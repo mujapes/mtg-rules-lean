@@ -404,12 +404,37 @@ theorem walkerSpill_requires_loyalty (s : CC) (asg : List (Nat × Tgt × Nat))
   simp [walkerSpillOK, spill, positive, found] at allowed
   exact allowed.1
 
+/-- An attacked battle that becomes only a planeswalker stays an
+attack target only if its controller is its recorded protector. -/
+def battleRemainsAsWalker (s : CC) (battle : Nat) : Bool :=
+  (permOf s.c.ps.s.g battle).any fun p =>
+    p.pw && !p.hasType SB.CT.battle && s.ddef (.battle battle) == some p.ctrl
+
+theorem battle_walker_requires_protector (s : CC) (battle : Nat) :
+    battleRemainsAsWalker s battle = true ↔
+      ∃ p, permOf s.c.ps.s.g battle = some p ∧ p.pw = true ∧
+        p.hasType SB.CT.battle = false ∧ s.ddef (.battle battle) = some p.ctrl := by
+  simp [battleRemainsAsWalker, Option.any_eq_true, Bool.and_eq_true, beq_iff_eq, and_assoc]
+
+def battleAttackLive (s : CC) (attacker battle : Nat) : Bool :=
+  battleRemainsAsWalker s battle ||
+    s.c.ps.s.g.atkB.any (fun link =>
+      link.attacker == attacker && link.battle == battle && link.live s.c.ps.s.g)
+
+private def battleAssignmentOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
+  match s.dfd entry.1, entry.2.1 with
+  | .battle battle, .obj object =>
+    battle != object || !s.atk.contains entry.1 || s.blk.contains (object, entry.1) ||
+      battleAttackLive s entry.1 battle
+  | _, _ => true
+
 /-- A permitted recipient for an assignment whose planeswalker spill
 destination has already been normalized. -/
 def combatDamageTargetOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
   let destination := combatDamageDestination s
-  combatLegal s.atk s.blk destination entry ||
-    (s.atk.contains entry.1 && (atkOf s.c.ps.s.g entry.1).trample && toExcessC destination entry)
+  battleAssignmentOK s entry &&
+    (combatLegal s.atk s.blk destination entry ||
+      (s.atk.contains entry.1 && (atkOf s.c.ps.s.g entry.1).trample && toExcessC destination entry))
 
 def fightAsgC (s : CC) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
   if asg.all (planeswalkerAssignmentOK s) then
@@ -440,10 +465,7 @@ battle is removed from combat. With no blockers, it has no recipient. -/
 def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
   match s.dfd a with
   | .battle b =>
-      !s.atk.contains a || (s.blk.any (·.2 == a)) ||
-        ((permOf s.c.ps.s.g b).any fun p => p.pw && !p.hasType SB.CT.battle) ||
-        s.c.ps.s.g.atkB.any (fun link =>
-          link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
+      !s.atk.contains a || (s.blk.any (·.2 == a)) || battleAttackLive s a b
   | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerAttackLive s a w ||
       (trampleWalkerDefender s a w).isSome
   | .pl player => !s.atk.contains a || s.blk.any (·.2 == a) || liveP s.c.ps.s.g player
@@ -470,6 +492,13 @@ theorem trampleWalker_destination (s : CC) (attacker walker player : Nat)
     combatDamageDestination s attacker = .pl player := by
   simp [combatDamageDestination, target, defender]
 
+theorem removed_battle_cannot_receive_excess (s : CC) (attacker battle amount : Nat)
+    (attacking : attacker ∈ s.atk) (target : s.dfd attacker = .battle battle)
+    (notBlocking : (battle, attacker) ∉ s.blk)
+    (removed : battleAttackLive s attacker battle = false) :
+    combatDamageTargetOK s (attacker, .obj battle, amount) = false := by
+  simp [combatDamageTargetOK, battleAssignmentOK, target, attacking, notBlocking, removed]
+
 /-- 506.4c: an attacker with no blockers and no surviving battle target
 stays attacking and is omitted from the damage assignment. -/
 theorem no_battle_damage (s : CC) (a b : Nat) (ha : a ∈ s.atk) (hd : s.dfd a = .battle b)
@@ -486,8 +515,14 @@ theorem no_battle_damage (s : CC) (a b : Nat) (ha : a ∈ s.atk) (hd : s.dfd a =
       · simp [hatk, hdef, hl link hm hatk hdef]
       · simp [hatk, hdef]
     · simp [hatk]
+  have noWalker : battleRemainsAsWalker s b = false := by
+    cases target : permOf s.c.ps.s.g b with
+    | none => simp [battleRemainsAsWalker, target]
+    | some p =>
+      have lost : (p.pw && !p.hasType SB.CT.battle) = false := by simpa [target] using hp
+      simp [battleRemainsAsWalker, target, lost]
   have h : combatDamageAvailable s a = false := by
-    simp [combatDamageAvailable, hd, hb, hp, hlinks, ha]
+    simp [combatDamageAvailable, battleAttackLive, hd, hb, ha, hlinks, noWalker]
   simp [stepDealersC, h]
 
 /-- 510.1b: once the attacked player has left, an unblocked attacker

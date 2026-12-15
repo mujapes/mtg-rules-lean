@@ -280,6 +280,17 @@ private def restoredWalkerAttack : CC :=
   let selected := absorbR true { restoredWalkerAttack with c.ps.s.g.reatk := [(5, .pw 13)] }
   planeswalkerAttackLive selected 5 13 && (stepDealersC selected).contains 5
 
+private def formerBattle (protector : Nat) : CC :=
+  { restoredWalkerAttack with
+    dfd := fun _ => .battle 13
+    ddef := fun _ => some protector }
+
+#guard (stepDealersC (formerBattle 1)).contains 5
+#guard !(stepDealersC (formerBattle 2)).contains 5
+#guard combatDamageTargetOK (formerBattle 1) (5, .obj 13, 3)
+#guard !combatDamageTargetOK (formerBattle 2) (5, .obj 13, 3)
+#guard combatDamageTargetOK { formerBattle 2 with blk := [(13, 5)] } (5, .obj 13, 3)
+
 private def reselectionRules (target : ATgt) : Rules :=
   { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
     cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
