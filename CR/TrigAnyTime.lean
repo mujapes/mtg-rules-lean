@@ -4,19 +4,20 @@ import CR.GameValidP3
 
 * 603.2a: triggered abilities aren't cast or activated, so they trigger even when it isn't legal to
   cast spells or activate abilities. On the loop, what an SBA round triggers does not depend on the
-  stack (sorcery timing, 307.1) or on anything about priority: the same round on the same board with
-  any other stack collects exactly the same abilities.
+  stack (sorcery timing, 307.1) or on anything about priority. State triggers have their own
+  duplicate check against the stack (603.8).
 * 605.5b: a spell can never be a mana ability: a cast input that does anything puts the new spell on
   the stack (the resolving mana abilities `.mana` never use the stack, 605.3b); the stack below is kept.
 -/
 namespace CR.TrigAnyTime
 open CR CR.Gm CR.GameValid
 
-/-- THEOREM (603.2a): an SBA round triggers the same abilities whatever is on the stack -/
-theorem trig_indep_stack (abil : GO → List GPat) (s : WG) (st : List (Nat × Nat)) :
-    (wstep abil { s with stack := st }).pend = (wstep abil s).pend ∧
-    (wstep abil { s with stack := st }).g = (wstep abil s).g := by
-  unfold wstep; split <;> exact ⟨rfl, rfl⟩
+/-- THEOREM (603.2a): SBA event triggers are independent of stack timing. -/
+theorem trig_indep_stack (abil : GO → List GPat) (s : WG) (st : List (Nat × Nat))
+    (events : List Event) :
+    let g := step s.g
+    wnew { s with stack := st } g (collect abil s.g g events) =
+      wnew s g (collect abil s.g g events) := rfl
 
 /-- THEOREM (605.5b, 601.2a): a cast input either changes nothing or puts the new spell (id = the
 game's next id) on top of the stack, keeping the stack below -/

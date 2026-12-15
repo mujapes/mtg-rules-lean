@@ -360,7 +360,9 @@ theorem wstep_ok (abil) (s : WG) (h : WinOK s) : WinOK (wstep abil s) := by
     intro w hw
     rcases List.mem_append.mp hw with hw | hw
     · exact h.2.2 w hw
-    · exact collect_not_spell _ _ _ _ w (wnew_sub _ _ _ w hw)
+    · rcases List.mem_append.mp hw with regular | state
+      · exact collect_not_spell _ _ _ _ w (wnew_sub _ _ _ w regular)
+      · exact tab_not_spell _ _ w (List.mem_append_right _ (CR.GameValidAll.stateTriggerWaits_member _ _ w state).1)
   · exact h
 
 theorem foldl_push_mem {τ} : ∀ (ws : List (Waiting τ)) (st : List τ) (x : τ),

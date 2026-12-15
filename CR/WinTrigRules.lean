@@ -30,11 +30,15 @@ theorem wnew_once_blocks (s : WG) (g : Game) (l : List (Waiting (Nat × Nat))) (
 
 /-- THEOREM: everything an SBA round adds was triggered by it (nothing invented) -/
 theorem wstep_new_sub (abil : GO → List GPat) (s : WG) (w : Waiting (Nat × Nat))
-    (h : w ∈ (wstep abil s).pend) : w ∈ s.pend ∨ ∃ evs, w ∈ collect abil s.g (step s.g) evs := by
+    (h : w ∈ (wstep abil s).pend) :
+    w ∈ s.pend ∨ (∃ evs, w ∈ collect abil s.g (step s.g) evs) ∨
+      w ∈ gtFires (step s.g) (.ext stateTriggerTag []) := by
   unfold wstep at h; split at h
   · rcases List.mem_append.mp h with h | h
     · exact .inl h
-    · exact .inr ⟨_, wnew_sub _ _ _ w h⟩
+    · rcases List.mem_append.mp h with regular | state
+      · exact .inr (.inl ⟨_, wnew_sub _ _ _ w regular⟩)
+      · exact .inr (.inr (stateTriggerWaits_member _ _ w state).1)
   · exact .inl h
 
 /-- THEOREM (603.3c): SBA rounds never change the recorded modes -/

@@ -739,38 +739,6 @@ suffix so the step collects each transform without duplicating phasing events. -
 def entryFaceTurnEvents (p : TurnPos) (before entered : Game) : List Event :=
   if p.step = .untap then entered.evs.drop (enterP p before).evs.length else []
 
-def stateTriggerTag : Nat := 159
-
-/-- A registered table row ignores ordinary events and evaluates its
-condition only at the state-trigger check. -/
-def stateTriggerRow (condition : GV → List (Nat × Nat)) : GV → Event → List (Nat × Nat) :=
-  fun view event => if event == .ext stateTriggerTag [] then condition view else []
-
-def registerStateTriggerRows (g : Game) (rows : List Nat) : Game :=
-  { g with ext := fun tag => if tag = stateTriggerTag then rows.map (fun (row : Nat) => [Int.ofNat row]) else g.ext tag }
-
-/-- The current board is tested only for table rows registered as
-state triggers. An entry already on the stack or waiting blocks itself. -/
-def stateTriggerWaits (s : WG) (g : Game) : List (Waiting (Nat × Nat)) :=
-  let possible := (gtFires g (.ext stateTriggerTag [])).filter fun w =>
-    (g.ext stateTriggerTag).contains [(ktJ w.ab : Int)] &&
-      !s.stack.contains w.ab && !(s.pend.any (fun waiting => waiting.ab == w.ab)) &&
-      s.wif w.ab g
-  ((possible.map (fun w => (w.ctrl, w.ab))).eraseDups).map (fun (ctrl, ab) => ⟨ctrl, ab⟩)
-
-theorem stateTriggerWaits_member (s : WG) (g : Game) (w : Waiting (Nat × Nat))
-    (present : w ∈ stateTriggerWaits s g) :
-    w ∈ gtFires g (.ext stateTriggerTag []) ∧
-      s.stack.contains w.ab = false ∧ (s.pend.any (fun waiting => waiting.ab == w.ab)) = false := by
-  unfold stateTriggerWaits at present
-  obtain ⟨⟨ctrl, ab⟩, row, rfl⟩ := List.mem_map.mp present
-  obtain ⟨w, eligible, eq⟩ := List.mem_map.mp (List.mem_eraseDups.mp row)
-  cases w
-  cases eq
-  have conditions := (List.mem_filter.mp eligible).2
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at conditions
-  exact ⟨(List.mem_filter.mp eligible).1, conditions.1.1.2, conditions.1.2⟩
-
 /-- Check the board after the step's turn-based action and event collection. -/
 def queueStateTriggers (s : WG) : WG :=
   { s with pend := s.pend ++ stateTriggerWaits s s.g }

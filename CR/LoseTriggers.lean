@@ -51,7 +51,8 @@ theorem concede_once (g : Game) (pl : Nat) (h : (g.pls[pl]?.map (·.lost)).getD 
 /-- THEOREM (603.9, 603.10f): an SBA round of the trigger window hands the loss events of that round to
 trigger collection, next to the other events it caused -/
 theorem round_sees_losses (abil : GO → List GPat) (s : WG) (h : applies s.g = true) :
-    ∃ pre post, (wstep abil s).pend = s.pend ++ wnew s (step s.g) (collect abil s.g (step s.g) (pre ++ lostEvs s.g ++ post)) := by
+    ∃ pre post, (wstep abil s).pend = s.pend ++ sbaWaiting s (step s.g)
+      (wnew s (step s.g) (collect abil s.g (step s.g) (pre ++ lostEvs s.g ++ post))) := by
   unfold wstep; rw [if_pos h]; exact ⟨_, _, rfl⟩
 
 end CR.LoseTriggers

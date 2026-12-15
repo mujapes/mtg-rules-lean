@@ -220,13 +220,72 @@ theorem triggerDilemma_keeps_holders (s : WG) (e : Event)
     rfl
   · simp [fresh] at found
 
+end CR.Gm
+
+namespace CR.GameValidAll
+open CR.Gm
+
+def stateTriggerTag : Nat := 159
+
+/-- A registered table row ignores ordinary events and evaluates its
+condition only at the state-trigger check. -/
+def stateTriggerRow (condition : GV → List (Nat × Nat)) : GV → Event → List (Nat × Nat) :=
+  fun view event => if event == .ext stateTriggerTag [] then condition view else []
+
+def registerStateTriggerRows (g : Game) (rows : List Nat) : Game :=
+  { g with ext := fun tag => if tag = stateTriggerTag then rows.map (fun (row : Nat) => [Int.ofNat row]) else g.ext tag }
+
+/-- The current board is tested only for table rows registered as
+state triggers. An entry already on the stack or waiting blocks itself. -/
+def stateTriggerWaits (s : WG) (g : Game) : List (Waiting (Nat × Nat)) :=
+  let possible := (gtFires g (.ext stateTriggerTag [])).filter fun w =>
+    (g.ext stateTriggerTag).contains [(ktJ w.ab : Int)] &&
+      !s.stack.contains w.ab && !(s.pend.any (fun waiting => waiting.ab == w.ab)) &&
+      s.wif w.ab g
+  ((possible.map (fun w => (w.ctrl, w.ab))).eraseDups).map (fun (ctrl, ab) => ⟨ctrl, ab⟩)
+
+theorem stateTriggerWaits_member (s : WG) (g : Game) (w : Waiting (Nat × Nat))
+    (present : w ∈ stateTriggerWaits s g) :
+    w ∈ gtFires g (.ext stateTriggerTag []) ∧
+      s.stack.contains w.ab = false ∧ (s.pend.any (fun waiting => waiting.ab == w.ab)) = false := by
+  unfold stateTriggerWaits at present
+  obtain ⟨⟨ctrl, ab⟩, row, rfl⟩ := List.mem_map.mp present
+  obtain ⟨w, eligible, eq⟩ := List.mem_map.mp (List.mem_eraseDups.mp row)
+  cases w
+  cases eq
+  have conditions := (List.mem_filter.mp eligible).2
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at conditions
+  exact ⟨(List.mem_filter.mp eligible).1, conditions.1.1.2, conditions.1.2⟩
+
+end CR.GameValidAll
+
+namespace CR.Gm
+open CR.GameValidAll CR.SB
+
+/-- Append the state triggers after the event triggers of this round.
+The state test uses the board after the state-based action. -/
+def sbaWaiting (s : WG) (g : Game) (eventTriggerWaits : List (Waiting (Nat × Nat))) :
+    List (Waiting (Nat × Nat)) :=
+  eventTriggerWaits ++ stateTriggerWaits { s with pend := s.pend ++ eventTriggerWaits } g
+
 /-- one SBA round, collecting what it triggered (603.2/603.3), after 603.2h/603.2d (R33) -/
 def wstep (abil : GO → List GPat) (s : WG) : WG :=
   if applies s.g then
     let g' := step s.g
     let new := (run (bfView s.g) s.g.fresh s.g.objs).2.1 ++ lostEvs s.g ++ unattEvs s.g   -- R27: 603.10f "loses the game" triggers; R30: 603.10c unattached
-    { s with g := g', pend := s.pend ++ wnew s g' (collect abil s.g g' new) }
+    { s with g := g', pend := s.pend ++ sbaWaiting s g' (wnew s g' (collect abil s.g g' new)) }
   else s
+
+theorem wstep_state_trigger (abil : GO → List GPat) (s : WG)
+    (w : Waiting (Nat × Nat)) (applied : applies s.g = true)
+    (ready : let g := step s.g
+      let events := (run (bfView s.g) s.g.fresh s.g.objs).2.1 ++ lostEvs s.g ++ unattEvs s.g
+      let pending := s.pend ++ wnew s g (collect abil s.g g events)
+      w ∈ stateTriggerWaits { s with pend := pending } g) :
+    w ∈ (wstep abil s).pend := by
+  unfold wstep
+  rw [if_pos applied]
+  exact List.mem_append_right _ (List.mem_append_right _ ready)
 
 /-- one SBA round on the recomputed board (613 before 704.3), collecting what it triggered;
 idle when nothing applies -/
@@ -327,7 +386,9 @@ theorem death_trigger_waits (abil : GO → List GPat) (s : WG) (o : GO) (k : Nat
     refine Or.inl (Or.inl (Or.inl (Or.inr (List.any_eq_true.mpr ⟨o.p, ?_, hd⟩))))
     simp only [bfView, bfViewB, List.mem_map, List.mem_filter]; exact ⟨o, ⟨ho, hb⟩, rfl⟩
   unfold wstep; rw [if_pos happ]; simp only
-  refine List.mem_append_right _ (List.mem_filter.mpr ⟨TrigMulti.more_keeps _ _ _ (TrigMulti.onceT_keeps _ _ _ _ ?_ (.inl h1)), by simpa using hif⟩)
+  apply List.mem_append_right
+  apply List.mem_append_left
+  refine List.mem_filter.mpr ⟨TrigMulti.more_keeps _ _ _ (TrigMulti.onceT_keeps _ _ _ _ ?_ (.inl h1)), by simpa using hif⟩
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc
   exact List.mem_flatMap.mpr ⟨_, List.mem_append_left _ (List.mem_append_left _ hn), hc⟩
 
