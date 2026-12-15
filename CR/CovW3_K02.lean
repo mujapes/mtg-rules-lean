@@ -239,6 +239,16 @@ theorem reselect_preserves_chosen_defender_of_eligible_requests (s : CC) (id def
   · obtain ⟨queued, eligible, _⟩ := changed_destination_has_legal_reselection s id same
     exact pending _ queued eligible
 
+/-- A recorded change in single-defender combat still attacks the chosen
+player or an object that player currently controls or protects. -/
+theorem changed_destination_uses_chosen_defender (s : CC) (id defender : Nat)
+    (chosen : s.chosenCombatDefender = some defender)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id) :
+    defOf s.c.ps.s.g s.prot ((absorbR true s).dfd id) = some defender := by
+  obtain ⟨_, eligible, _⟩ := changed_destination_has_legal_reselection s id changed
+  simp only [reatkOK, Bool.and_eq_true] at eligible
+  simpa [reselectionMatchesChosenDefender, chosen] using eligible.2.2.2
+
 /-- The selected eligible request determines whether reselection retains
 the current defender. With no matching request the defender is retained. -/
 theorem reselect_keeps_defender_iff (s : CC) (id : Nat) :

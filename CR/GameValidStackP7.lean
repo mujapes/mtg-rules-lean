@@ -95,6 +95,7 @@ structure CC where
   attacksDeclared : Bool := false  -- 508.1: the attack declaration has been processed
   blocksDeclared : Bool := false   -- 509.3g: the explicit blocker declaration has been processed
   retiredDef : List (Nat × Option Nat) := [] -- 805.10e: last defender of a removed attacker
+  chosenCombatDefender : Option Nat := none -- 508.7d: a chosen single defender for this combat
 
 /-- 702.22c/d: a declared band is accepted if it has 2+ distinct attacking members, none already
 in a band, at most one without banding, all attacking the same player/planeswalker/battle -/
@@ -618,7 +619,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       ddef := defOf s.c.ps.s.g s.prot }
   | .t .cleanup, s =>
     { s with
-      c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [],
+      c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [], chosenCombatDefender := none,
       attacksDeclared := false, blocksDeclared := false,
       stage := 0, snapFS := [], snapDS := [], bands := [] }
   | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
@@ -802,11 +803,16 @@ def configuredReselectionInRange (s : CC) (e : Nat × ATgt) : Bool :=
         | .pw walker => objectReachable walker
         | .battle battle => objectReachable battle && (protNow g s.prot battle).any reachable
 
+def reselectionMatchesChosenDefender (s : CC) (target : ATgt) : Bool :=
+  match s.chosenCombatDefender with
+  | none => true
+  | some defender => defOf s.c.ps.s.g s.prot target == some defender
+
 /-- W3b (508.7c): a reselected attack target must be an opponent of the attacking creature's
 controller (the active player), a planeswalker an opponent controls or a battle an opponent protects -/
 def reatkOK (s : CC) (e : Nat × ATgt) : Bool :=
   s.atk.contains e.1 && (atkTgtOK s.c.ps.s.g s.prot s.c.ps.s.g.pls.length s.c.ps.active e.2 &&
-    configuredReselectionInRange s e)
+    (configuredReselectionInRange s e && reselectionMatchesChosenDefender s e.2))
 
 /-- 508.4: creatures put onto the battlefield attacking join combat without being declared (no
 508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins.

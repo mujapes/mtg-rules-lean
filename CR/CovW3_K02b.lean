@@ -189,10 +189,11 @@ private def reselectionRules (target : ATgt) : Rules :=
 
 private def passes : List FIn := [.m .pass, .m .pass, .m .pass]
 
-private def resolved (target : ATgt) (options : MultiR102.MP := {}) : FC :=
+private def resolved (target : ATgt) (options : MultiR102.MP := {})
+    (chosen : Option Nat := none) : FC :=
   Canon.crun (reselectionRules target) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
-    (MultiR102.withMultiplayerCombatRanges options pending)
+    (MultiR102.withMultiplayerCombatRanges options { pending with cc.chosenCombatDefender := chosen })
 
 private def multiplayerResolved (options : MultiR102.MP) : FC :=
   MultiR102.mrunWithRanges options (reselectionRules (.pl 2))
@@ -206,6 +207,7 @@ private def multiplayerResolved (options : MultiR102.MP) : FC :=
 #guard !(resolved (.pl 2)).cc.c.ps.s.g.evs.contains (.attacks 5)
 #guard (resolved (.pl 2)).cc.joinedR == 1
 #guard (resolved (.pl 2) { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
+#guard (resolved (.pl 2) {} (some 1)).cc.dfd 5 == .pl 1
 #guard (multiplayerResolved {}).cc.dfd 5 == .pl 2
 #guard (multiplayerResolved { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
 
