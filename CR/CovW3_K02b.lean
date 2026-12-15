@@ -589,6 +589,24 @@ private def countedDeclaration : FIn := .block [(9, 5), (11, 5)]
 #guard (blockCountRun (countedDeclaration :: passes)).cc.c.ps.s.stack == [(5, 4)]
 #guard (blockCountRun (countedDeclaration :: passes)).cc.blk == [(9, 5)]
 
+private def entersBlockingResolution : FC :=
+  let start := twoDefenderBlockDeclaration
+  let start := { start with
+    cc.blk := [(9, 5)]
+    cc.blocksDeclared := true
+    cc.c.ps.s.stack := [(5, 1)]
+    cc.c.ps.s.g.objs := start.cc.c.ps.s.g.objs.map fun object =>
+      if object.p.id == 11 then { object with owner := 1, zone := .exile, p.ctrl := 1 } else object }
+  let rules := { reselectionRules (.pl 2) with
+    abil := fun object => if object.p.id == 5 then [blockCountOnSelf false 2 true] else []
+    eff := fun _ => CovW3_K02.putBlocking 11 5 }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+#guard entersBlockingResolution.cc.blk == [(9, 5), (12, 5)]
+#guard entersBlockingResolution.cc.c.ps.s.stack == [(5, 2)]
+#guard !(entersBlockingResolution.cc.c.ps.s.g.evs.contains (.blocks 12 5))
+
 private def twoDefenderBlockRules : DeclGate.DRules :=
   let first := DeclGate.withDefenderBlockRules {} 1
     (fun _ blocks => blocks.all fun entry => entry == (9, 5))

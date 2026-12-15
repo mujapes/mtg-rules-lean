@@ -21,6 +21,34 @@ def requestReselection (attacker : Nat) (target : ATgt) : EffI :=
 theorem requestReselection_appends (g : Game) (attacker : Nat) (target : ATgt) :
     ((requestReselection attacker target).run g).reatk = g.reatk ++ [(attacker, target)] := rfl
 
+private def enteredAs (g : Game) (old fresh : Nat) : Bool :=
+  g.evs.any fun
+    | .zone source destination _ .battlefield => source == old && destination == fresh
+    | _ => false
+
+private def queueEnteringBlock (old fresh attacker : Nat) (g : Game) : Game :=
+  if enteredAs g old fresh then { g with joinBlk := g.joinBlk ++ [(fresh, attacker)] } else g
+
+/-- Move the card onto the battlefield blocking the specified attacker.
+Only the identity created by the move can join. The combat loop checks
+that this object can enter blocking when it consumes the request. -/
+def putBlocking (card attacker : Nat) : EffI :=
+  .bind (.move card .battlefield) fun fresh =>
+    .book (queueEnteringBlock card fresh attacker) (by
+      intro game
+      unfold queueEnteringBlock
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem putBlocking_records_new_identity (g : Game) (card attacker : Nat) (origin : Zone)
+    (arrived : .zone card g.fresh origin .battlefield ∈ ((EffI.move card .battlefield).run g).evs) :
+    ((putBlocking card attacker).run g).joinBlk =
+      ((EffI.move card .battlefield).run g).joinBlk ++ [(g.fresh, attacker)] := by
+  let moved := (EffI.move card .battlefield).run g
+  have arrivedAs : enteredAs moved card g.fresh = true :=
+    List.any_eq_true.mpr ⟨.zone card g.fresh origin .battlefield, arrived, by simp⟩
+  change (queueEnteringBlock card g.fresh attacker moved).joinBlk = _
+  simp [queueEnteringBlock, arrivedAs, moved]
+
 /-- THEOREM (509.4, 509.4a, 506.3e): a creature put onto the battlefield blocking attacker a becomes a
 blocking creature of a exactly when it is a creature on the battlefield, a is still attacking and its
 controller is a defending player for a (the attacked player, the attacked planeswalker's controller,
