@@ -22,6 +22,16 @@ theorem phase_advance_retires_reselections (R ctr cpy dest tgt legal X a) (s : F
   simp only [fcstep, done, unheld, reset, Bool.false_eq_true, ite_false, ite_true]
   rfl
 
+/-- Advancing within the same combat preserves the boundary between
+consumed and pending attack-target requests. -/
+theorem phase_advance_within_combat_preserves_reselection_cursor (R ctr cpy dest tgt legal X a)
+    (s : FC) (i : FIn) (done : s.cc.c.ps.stepDone = true) (unheld : holdC R s = false)
+    (continues : let p := (advStepX R (skipX R s X) a (fsOf s)).pos
+      (p.step = .attackers || p.step = .blockers || p.step = .damage || p.step = .endCombat) = true) :
+    (fcstep R ctr cpy dest tgt legal X a s i).cc.joinedR = s.cc.joinedR := by
+  simp only [fcstep, done, unheld, continues, Bool.false_eq_true, ite_false, ite_true]
+  rfl
+
 theorem revealAll_pre (g : Game) : ∃ l, (RevealLoop.revealAll g).evs = g.evs ++ l := by
   unfold RevealLoop.revealAll
   generalize RevealLoop.leftDown g = ids
