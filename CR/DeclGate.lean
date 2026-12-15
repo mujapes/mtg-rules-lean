@@ -220,6 +220,22 @@ theorem orderedDamage_has_apnap_order (n : Nat) (s : FC) (groups : List (Nat × 
     exact checks.1.1.1.2
   · contradiction
 
+/-- Every accepted damage row belongs to a creature controlled by the
+player who submitted that group. -/
+theorem orderedDamage_sources_controlled (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
+    (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments)
+    (group : Nat × DamageDecl) (submitted : group ∈ groups)
+    (row : Nat × Tgt × Nat) (present : row ∈ group.2) :
+    ∃ creature, permOf s.cc.c.ps.s.g row.1 = some creature ∧ creature.ctrl = group.1 := by
+  unfold orderedDamage at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    simp only [Bool.and_eq_true, List.all_eq_true] at checks
+    have controller := checks.1.1.2 group submitted row present
+    simpa only [Option.any_eq_true, beq_iff_eq] using controller
+  · contradiction
+
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&
       (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)

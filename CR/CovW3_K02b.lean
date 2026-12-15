@@ -419,13 +419,30 @@ private def orderedDamageAssignments : List (Nat × DeclGate.DamageDecl) :=
 #guard (DeclGate.orderedDamage 3 threePlayerDamage
   [(0, [(9, .obj 5, 3)]), (1, [(5, .obj 9, 3)]), (2, [(11, .obj 7, 3)])]).isNone
 
-private def applyOrderedDamage (groups : List (Nat × DeclGate.DamageDecl)) : FC :=
+private def applyOrderedDamageFrom (s : FC) (groups : List (Nat × DeclGate.DamageDecl)) : FC :=
   DeclGate.dstepOrderedDamage (reselectionRules (.pl 2))
     (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
-    {} false threePlayerDamage groups
+    {} false s groups
+
+private def applyOrderedDamage := applyOrderedDamageFrom threePlayerDamage
 
 #guard (applyOrderedDamage orderedDamageAssignments).cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 #guard (applyOrderedDamage orderedDamageAssignments.reverse).cc.stage == 0
+
+private def firstStrikeDamage : FC :=
+  let objects := threePlayerDamage.cc.c.ps.s.g.objs.map fun o =>
+    if o.p.id == 5 then { o with p.kw := 2 ^ SB.Flag.firstStrike } else o
+  { threePlayerDamage with cc.c.ps.s.g.objs := objects }
+
+private def afterFirstStrikeDamage : FC :=
+  applyOrderedDamageFrom firstStrikeDamage [(0, [(5, .obj 9, 3)])]
+
+#guard DeclGate.damageDeclarationOrder 3 firstStrikeDamage == [0]
+#guard (DeclGate.orderedDamage 3 firstStrikeDamage orderedDamageAssignments).isNone
+#guard afterFirstStrikeDamage.cc.stage == 1
+#guard DeclGate.damageDeclarationOrder 3 afterFirstStrikeDamage == [0, 2]
+#guard (DeclGate.orderedDamage 3 afterFirstStrikeDamage [(0, [(7, .obj 11, 3)]), (2, [(11, .obj 7, 3)])]).isSome
+#guard (DeclGate.orderedDamage 3 afterFirstStrikeDamage [(0, [(5, .pl 1, 3), (7, .obj 11, 3)]), (2, [(11, .obj 7, 3)])]).isNone
 
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
