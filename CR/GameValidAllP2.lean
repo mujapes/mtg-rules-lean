@@ -8,6 +8,7 @@ import CR.Dig
 import CR.GameValidAllP1
 import CR.TrigMulti
 import CR.EnterTF
+import CR.PlayerControl
 -- part 2 of CR.GameValidAll (lines 282-550 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -104,6 +105,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       if tag == detainTag && newTurn then endDetains s.g p.active
       else if tag == discardReceiptTag && newTurn then []
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
+      else if tag == PlayerControl.tag && newTurn then PlayerControl.advanceControl s.g p.active
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
       else s.g.ext tag
     atkB := atkKeep p s.g
@@ -111,6 +113,11 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
+
+theorem withXqT_player_control (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (newTurn : p.turn ≠ fs.pos.turn) :
+    (withXqT l n p fs).g.ext PlayerControl.tag = PlayerControl.advanceControl fs.ps.s.g p.active := by
+  simp [withXqT, newTurn, PlayerControl.tag, detainTag, discardReceiptTag, turnResolutionStartTag]
 
 /-- 702.187: receipts expire when the next turn begins, even when that
 turn's untap step will be skipped. Additional cleanup steps keep them. -/

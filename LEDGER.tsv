@@ -2775,16 +2775,16 @@ rule	class	status	theorem	needs	note
 723.3d	behaviour	proved	CovW1b_K11.copy_spell	B1e	W1 open: permanent copy effects are on the machine (CovW1_K11.copyE) but this row needs a piece not in W1: token table / token name+subtype on create (111.x), cast-a-copy and spell/ability copies (707.10-707.14, 112.x), CDA exception (707.9d), copied choices/links (707.6/707.7), face-down copies (708.10) | W1b: copy keeps layout and alternatives (a prepare spell copy is one)
 723.4	behaviour	proved	SplitR101c.prepare_only_normal	B1	b
 723.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: prepare spell name
-724.1	behaviour	open		B9	
-724.1a	behaviour	open		B9	
+724.1	behaviour	partial	PlayerControl.later_control_grant_appends; GameValidAll.withXqT_player_control	B9	A grant is queued for the affected seat and activated by the normal turn boundary. It expires at the next turn boundary.
+724.1a	behaviour	partial	PlayerControl.advanceControl	B9	The newest waiting grant is selected when the affected seat takes a turn. Short-duration grants still need coverage.
 724.1b	behaviour	open		B9	
 724.2	behaviour	open		B9	
-724.3	behaviour	open		B9	
-724.4	behaviour	open		B9	
-724.5	behaviour	open		B9	
-724.5a	behaviour	open		B9	
+724.3	behaviour	proved-guarded	PlayerControl.control_grant_keeps_objects; PlayerControlLoop.accepted_act_uses_acting_seat	B9	The next-turn grant changes who submits the decision and leaves object and acting-seat control unchanged.
+724.4	behaviour	partial	PlayerControlLoop.outside_uses_own_visibility	B9	The player-control observation exposes the controlled player’s permitted in-game looks, with no delegated outside-game visibility.
+724.5	behaviour	partial	PlayerControlLoop.accepted_act_uses_acting_seat	B9	The input boundary checks single-player decisions. Combined combat-damage and effect-script choices still need coverage.
+724.5a	behaviour	proved-guarded	PlayerControlLoop.accepted_act_uses_acting_seat	B9	An authenticated activation uses the ordinary activated ability proposal for the acting seat and its resources.
 724.5b	behaviour	open		B9	
-724.6	behaviour	open		B9	
+724.6	behaviour	proved-guarded	PlayerControlLoop.only_player_concedes	B9	Only the affected seat can submit its own concession at the player-control input boundary.
 724.7	behaviour	open		B9	
 724.8	behaviour	open		B9	
 724.9	behaviour	open		B9	

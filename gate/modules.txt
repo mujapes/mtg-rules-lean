@@ -940,6 +940,8 @@ CR/UpCostLoop
 CR/Vanguard
 CR/VariantLife
 CR/Venture
+CR/PlayerControl
+CR/PlayerControlLoop
 CR/Visibility
 CR/VisibilityCore
 CR/Vote
