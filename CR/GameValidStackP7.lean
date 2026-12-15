@@ -421,18 +421,20 @@ def battleAttackLive (s : CC) (attacker battle : Nat) : Bool :=
     s.c.ps.s.g.atkB.any (fun link =>
       link.attacker == attacker && link.battle == battle && link.live s.c.ps.s.g)
 
-private def battleAssignmentOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
+private def attackDestinationAssignmentOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
   match s.dfd entry.1, entry.2.1 with
   | .battle battle, .obj object =>
     battle != object || !s.atk.contains entry.1 || s.blk.contains (object, entry.1) ||
       battleAttackLive s entry.1 battle
+  | .pl defender, .pl recipient =>
+    defender != recipient || !s.atk.contains entry.1 || liveP s.c.ps.s.g defender
   | _, _ => true
 
 /-- A permitted recipient for an assignment whose planeswalker spill
 destination has already been normalized. -/
 def combatDamageTargetOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
   let destination := combatDamageDestination s
-  battleAssignmentOK s entry &&
+  attackDestinationAssignmentOK s entry &&
     (combatLegal s.atk s.blk destination entry ||
       (s.atk.contains entry.1 && (atkOf s.c.ps.s.g entry.1).trample && toExcessC destination entry))
 
@@ -497,7 +499,7 @@ theorem removed_battle_cannot_receive_excess (s : CC) (attacker battle amount : 
     (notBlocking : (battle, attacker) ∉ s.blk)
     (removed : battleAttackLive s attacker battle = false) :
     combatDamageTargetOK s (attacker, .obj battle, amount) = false := by
-  simp [combatDamageTargetOK, battleAssignmentOK, target, attacking, notBlocking, removed]
+  simp [combatDamageTargetOK, attackDestinationAssignmentOK, target, attacking, notBlocking, removed]
 
 /-- 506.4c: an attacker with no blockers and no surviving battle target
 stays attacking and is omitted from the damage assignment. -/
@@ -524,6 +526,12 @@ theorem no_battle_damage (s : CC) (a b : Nat) (ha : a ∈ s.atk) (hd : s.dfd a =
   have h : combatDamageAvailable s a = false := by
     simp [combatDamageAvailable, battleAttackLive, hd, hb, ha, hlinks, noWalker]
   simp [stepDealersC, h]
+
+theorem departed_player_cannot_receive_excess (s : CC) (attacker defender amount : Nat)
+    (attacking : attacker ∈ s.atk) (target : s.dfd attacker = .pl defender)
+    (departed : liveP s.c.ps.s.g defender = false) :
+    combatDamageTargetOK s (attacker, .pl defender, amount) = false := by
+  simp [combatDamageTargetOK, attackDestinationAssignmentOK, target, attacking, departed]
 
 /-- 510.1b: once the attacked player has left, an unblocked attacker
 cannot assign damage to that player. -/

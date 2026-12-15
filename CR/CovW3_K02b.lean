@@ -291,6 +291,18 @@ private def formerBattle (protector : Nat) : CC :=
 #guard !combatDamageTargetOK (formerBattle 2) (5, .obj 13, 3)
 #guard combatDamageTargetOK { formerBattle 2 with blk := [(13, 5)] } (5, .obj 13, 3)
 
+private def attacksDepartedPlayer : CC :=
+  let trampler := { attacker with p.kw := 2 ^ SB.Flag.trample }
+  let blocker := { attacker with owner := 2, p := { attacker.p with id := 9, ctrl := 2 } }
+  { pending.cc with
+    blk := [(9, 5)]
+    c.ps.s.g.objs := [trampler, blocker]
+    c.ps.s.g.pls := [player, { player with lost := true }, player]
+    c.ps.s.g.fresh := 10 }
+
+#guard !combatDamageTargetOK attacksDepartedPlayer (5, .pl 1, 2)
+#guard combatDamageTargetOK attacksDepartedPlayer (5, .obj 9, 1)
+
 private def reselectionRules (target : ATgt) : Rules :=
   { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
     cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
