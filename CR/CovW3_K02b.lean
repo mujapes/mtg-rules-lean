@@ -468,6 +468,35 @@ private def submitPlayerDamage (s : FC) (groups : List (Nat × DeclGate.DamageDe
   | some (.inr result) => result.cc.stage == 1 && DeclGate.damageDeclarationOrder 3 result == [0, 2]
   | _ => false
 
+private def alternatingTeamDamage : FC :=
+  let g := threePlayerDamage.cc.c.ps.s.g
+  let objects := g.objs.map fun o =>
+    if o.p.id == 7 then { o with owner := 2, p.ctrl := 2 }
+    else if o.p.id == 11 then { o with owner := 3, p.ctrl := 3 }
+    else o
+  let board := { g with
+    objs := objects, pls := List.replicate 4 player
+    team := some (· % 2), sharedTurnOption := true }
+  { threePlayerDamage with
+    cc.dfd := fun id => if id == 5 then .pl 1 else .pl 3
+    cc.c.ps.s.g := board }
+
+private def teamDamageAssignments : List (Nat × DeclGate.DamageDecl) :=
+  [(0, [(5, .obj 9, 3)]), (2, [(7, .obj 11, 3)]), (1, [(9, .obj 5, 3)]), (3, [(11, .obj 7, 3)])]
+
+#guard DeclGate.damageDeclarationOrder 4 alternatingTeamDamage == [0, 2, 1, 3]
+#guard (DeclGate.orderedDamage 4 alternatingTeamDamage teamDamageAssignments).isSome
+#guard (DeclGate.orderedDamage 4 alternatingTeamDamage
+  [(0, [(5, .obj 9, 3)]), (1, [(9, .obj 5, 3)]), (2, [(7, .obj 11, 3)]), (3, [(11, .obj 7, 3)])]).isNone
+
+private def resolvedTeamDamage : FC :=
+  let rules := { reselectionRules (.pl 2) with table := ⟨4, by decide⟩ }
+  DeclGate.dstepOrderedDamage rules
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false alternatingTeamDamage teamDamageAssignments
+
+#guard resolvedTeamDamage.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

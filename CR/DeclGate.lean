@@ -188,16 +188,20 @@ theorem orderedBlocks_has_defender_order (n : Nat) (s : FC) (groups : List (Nat 
 
 abbrev DamageDecl := List (Nat × Tgt × Nat)
 
-/-- In individual-turn multiplayer combat, the players with damage
-assignments announce them in APNAP order. -/
+/-- Use APNAP seat order in individual-turn combat. With shared team
+turns, the attacking team's seats announce before the defending team. -/
 def damageDeclarationOrder (n : Nat) (s : FC) : List Nat :=
   let g := s.cc.c.ps.s.g
   let dealers := stepDealersC s.cc
-  (Choice.apOrder n s.pos.active).filter fun player =>
+  let seats := (Choice.apOrder n s.pos.active).filter fun player =>
     liveP g player && dealers.any (fun id => (permOf g id).any (fun p => p.ctrl == player))
+  if teamTurns g then
+    let attackingSide := fun player => teamOf g player == teamOf g s.pos.active
+    seats.filter attackingSide ++ seats.filter (fun player => !attackingSide player)
+  else seats
 
 private def readyForDamageAnnouncements (s : FC) : Bool :=
-  s.pos.step == .damage && !s.cc.c.ps.stepDone && !teamTurns s.cc.c.ps.s.g && decide (s.cc.stage < 2)
+  s.pos.step == .damage && !s.cc.c.ps.stepDone && decide (s.cc.stage < 2)
 
 private def damageGroupOwned (s : FC) (group : Nat × DamageDecl) : Bool :=
   group.2.all fun row =>
@@ -213,18 +217,17 @@ def playerDamageTotalsOK (s : CC) (player : Nat) (assignments : DamageDecl) : Bo
   damageTotalsOK s (controlledDamageDealers s player) assignments
 
 def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
-  let g := s.cc.c.ps.s.g
   let dealers := stepDealersC s.cc
   let assignments := groups.flatMap (·.2)
   if readyForDamageAnnouncements s &&
       groups.map (·.1) == damageDeclarationOrder n s &&
       groups.all (damageGroupOwned s) &&
       fightAsgC s.cc dealers assignments == assignments &&
-      damageTotalsOK s.cc dealers assignments then
+      (damageTotalsOK s.cc dealers assignments && damageAnnouncementsOK s.cc assignments) then
     some assignments
   else none
 
-theorem orderedDamage_has_apnap_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
+theorem orderedDamage_has_announcement_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
     (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments) :
     groups.map (·.1) = damageDeclarationOrder n s := by
   unfold orderedDamage at accepted
@@ -233,6 +236,20 @@ theorem orderedDamage_has_apnap_order (n : Nat) (s : FC) (groups : List (Nat × 
   · rename_i checks
     simp only [Bool.and_eq_true, beq_iff_eq] at checks
     exact checks.1.1.1.2
+  · contradiction
+
+/-- The validated announcement also passes the main loop's ordering
+check for the combined damage input. -/
+theorem orderedDamage_passes_combined_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
+    (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments) :
+    damageAnnouncementsOK s.cc assignments = true := by
+  unfold orderedDamage at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    cases accepted
+    simp only [Bool.and_eq_true] at checks
+    exact checks.2.2
   · contradiction
 
 /-- Every accepted damage row belongs to a creature controlled by the
