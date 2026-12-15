@@ -32,11 +32,34 @@ theorem copy_on_top (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     (copyWG s t c).stack = (s.g.fresh, 0) :: s.stack ∧ (copyWG s t c).g.fresh = s.g.fresh + 1 ∧
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧ x.token = false ∧
-      x.p.ctrl = c.getD o.p.ctrl ∧ { x.p with id := o.p.id, ctrl := o.p.ctrl, bctl := o.p.bctl, des := o.p.des } = o.p := by
+      x.p.ctrl = c.getD o.p.ctrl ∧
+      let values := spellCopyValues s.g o
+      { x.p with id := values.id, ctrl := values.ctrl, bctl := values.bctl, des := values.des } = values := by
   have hz := (List.find?_some hf); simp only [Bool.and_eq_true, beq_iff_eq] at hz
   rw [copyWG_eq s t c o hc hf]
   refine ⟨rfl, rfl, copyObj s c o, by simp, rfl, hz.2, rfl, rfl, rfl, ?_⟩
-  simp [copyObj, spellCopyObject]
+  simp only [copyObj, spellCopyObject]
+
+/-- 707.2: the copy of a face-down spell is a face-up spell with the
+source's face-down creature characteristics. -/
+theorem copy_face_down_profile (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (hc : stackRestricted s.g t 1 = false)
+    (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o)
+    (profile : s.g.down.find? (·.1 == t) = some (t, pt, bits))
+    (freshFace : downNow s.g s.g.fresh = false) :
+    downNow (copyWG s t c).g s.g.fresh = false ∧
+    spellUsesFaceDownProfile (copyWG s t c).g s.g.fresh = true ∧
+    ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.p.name = 0 ∧
+      x.p.color = 0 ∧ x.p.ctype = 2 ^ SB.CT.creature ∧ x.p.cpt = some pt ∧
+      x.nrm = none ∧ x.alt = [] := by
+  have id := (List.find?_some hf)
+  simp only [Bool.and_eq_true, beq_iff_eq] at id
+  have down : downNow s.g t = true := by
+    exact List.any_eq_true.mpr ⟨(t, pt, bits), List.mem_of_find?_eq_some profile, by simp⟩
+  rw [copyWG_eq s t c o hc hf]
+  refine ⟨freshFace, ?_, copyObj s c o, by simp, rfl, ?_⟩
+  · simp [spellUsesFaceDownProfile, copySpellCastExt, faceDownSpellCopyTag, evokePaidTag, down]
+  · simp [copyObj, spellCopyObject, spellCopyValues, id.1, down, fdP, profile]
 
 /-- 903.3 / 707.10: copying never makes the new spell a commander. -/
 theorem copy_has_no_commander_designation (s : WG) (t : Nat) (c : Option Nat) (o : GO)

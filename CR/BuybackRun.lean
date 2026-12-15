@@ -17,7 +17,7 @@ def bbDest (paid : Nat → Bool) (base : Nat → Zone) : Nat → Zone :=
 
 /-- 702.27a: a resolving spell with buyback paid goes to its owner's hand -/
 theorem paid_to_hand (tbl) (paid : Nat → Bool) (base : Nat → Zone) (x : Nat × Nat) (s : WG)
-    (hs : isSpell x = true) (hp : paid x.1 = true) (up : downNow s.g x.1 = false) :
+    (hs : isSpell x = true) (hp : paid x.1 = true) (up : spellUsesFaceDownProfile s.g x.1 = false) :
     effF tbl (bbDest paid base) x s = leaveStack (sxoRun (effCC tbl x s)) x.1 .hand := by
   simp [effF, hs, bbDest, hp, spellResolutionZone, up, safeZ]
 

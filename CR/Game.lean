@@ -1035,6 +1035,14 @@ def kwPEffsOf (g : Game) (o : GO) : List (CEff (List (Nat × Nat))) :=
 /-- 708.2a (R27, GAPS 330a): object id i is face down now (listed in Game.down) -/
 def downNow (g : Game) (i : Nat) : Bool := g.down.any (·.1 == i)
 
+def faceDownSpellCopyTag : Nat := 152
+
+/-- A face-up copy of a face-down spell has the copied profile and no
+printed spell instructions. Later copies retain that property. -/
+def spellUsesFaceDownProfile (g : Game) (spell : Nat) : Bool :=
+  downNow g spell || (g.ext faceDownSpellCopyTag).contains [Int.ofNat spell]
+
+
 /-- 701.28g: a resolved prohibition covers both transforming and converting. -/
 def faceTurnRestrictionTag : Nat := 125
 

@@ -559,11 +559,26 @@ theorem tplayC_inv (R : Rules) (ctr) : ∀ (ms : List TMove) (c : CS), Inv c →
 /-- controller of the object with id i (the resolving spell or the source of the resolving ability) -/
 def ctlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? fun o => o.p.id == i).map (·.p.ctrl)
 
+/-- A face-down spell offers its nameless creature profile, including
+any keywords supplied by that profile, as its copiable values. -/
+def spellCopyValues (g : Game) (o : GO) : SB.Perm :=
+  if downNow g o.p.id then
+    let face := fdP g o.p.id o.p
+    { face with
+      ctype := 2 ^ SB.CT.creature, tyP := some (2 ^ SB.CT.creature, true, []),
+      aura := false, role := false, siege := false, battleNS := false, pw := false,
+      sagaFinal := none, loyP := none, defP := none, loyalty := 0, defense := 0, lore := 0,
+      reconf := false, sup := 0, pk := none }
+  else o.p
+
 /-- A copy receives the spell's copiable values. Commander designation belongs to the original card. -/
 def spellCopyObject (s : WG) (c : Option Nat) (o : GO) : GO :=
   { o with
     token := false, copy := true, cmdr := none, owner := c.getD o.p.ctrl,
-    p := { o.p with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
+    nrm := if downNow s.g o.p.id then none else o.nrm,
+    alt := if downNow s.g o.p.id then [] else o.alt,
+    lay := if downNow s.g o.p.id then 0 else o.lay,
+    p := { spellCopyValues s.g o with id := s.g.fresh, ctrl := c.getD o.p.ctrl, bctl := none, des := [] } }
 
 theorem spellCopyObject_owner (s : WG) (c : Option Nat) (o : GO) :
     (spellCopyObject s c o).owner = (spellCopyObject s c o).p.ctrl := rfl
@@ -585,6 +600,8 @@ def copySpellCastExt (g : Game) (source : Nat) : Nat → List (List Int) := fun 
   if tag == 55 || tag == evokePaidTag then
     let original := (g.ext tag).find? (fun row => row.head? == some (source : Int))
     (g.ext tag) ++ (original.map (fun row => (g.fresh : Int) :: row.drop 1)).toList
+  else if tag = faceDownSpellCopyTag ∧ spellUsesFaceDownProfile g source = true then
+    g.ext tag ++ [[Int.ofNat g.fresh]]
   else g.ext tag
 
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller

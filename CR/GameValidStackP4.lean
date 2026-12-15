@@ -430,7 +430,7 @@ theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
 /-- 708.4 and 608.3: a resolving face-down spell is a permanent
 spell. Replacement effects still apply when it leaves the stack. -/
 def spellResolutionZone (g : Game) (spell : Nat) (destination : Zone) : Zone :=
-  if downNow g spell then .battlefield else safeZ destination
+  if spellUsesFaceDownProfile g spell then .battlefield else safeZ destination
 
 theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zone) :
     spellResolutionZone g spell destination ≠ .stack := by
