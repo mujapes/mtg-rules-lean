@@ -212,6 +212,7 @@ structure CombatSuccessor where
   step : Step
   queue : List TurnPos
   rows : List (List Int)
+  resumeFrom : Option Step
 
 def combatSuccessor (s : FC) : Option CombatSuccessor :=
   let g := s.cc.c.ps.s.g
@@ -220,16 +221,20 @@ def combatSuccessor (s : FC) : Option CombatSuccessor :=
   | first :: rest =>
     let positions := rest.map fun step => { s.pos with step }
     match readResumption g with
-    | some _ => some ⟨first, positions ++ g.xq, pending⟩
+    | some _ => some ⟨first, positions ++ g.xq, pending, none⟩
     | none =>
       let returnTo : Resumption := ⟨.endCombat, some .main2, []⟩
-      some ⟨first, positions, resumptionRows returnTo ++ pending⟩
+      some ⟨first, positions, resumptionRows returnTo ++ pending, none⟩
   | [] =>
     match readResumption g with
     | none => none
     | some returnTo =>
       match g.xq with
-      | first :: rest => some ⟨first.step, rest, g.ext tag⟩
-      | [] => returnTo.step.map fun step => ⟨step, returnTo.queue, (g.ext tag).filter (fun row => !isResumptionRow row)⟩
+      | first :: rest => some ⟨first.step, rest, g.ext tag, none⟩
+      | [] =>
+        let rows := (g.ext tag).filter (fun row => !isResumptionRow row)
+        match returnTo.step with
+        | some step => some ⟨step, returnTo.queue, rows, none⟩
+        | none => some ⟨.untap, returnTo.queue, rows, some returnTo.previous⟩
 
 end CR.AfterPhaseStep
