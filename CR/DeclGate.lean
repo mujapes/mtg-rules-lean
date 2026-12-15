@@ -554,6 +554,93 @@ theorem pass_cannot_skip_initial_combat_announcement (game : FC)
       ⟨game, .none⟩ := by
   simp [declarationStep, required]
 
+/-- The announcement state preserves any game property preserved by the
+ordinary loop, including on partial, rejected, and completed inputs. -/
+theorem declarationStep_preserves (P : FC → Prop)
+    (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
+    (state : DeclarationState) (input : DeclarationInput) (valid : P state.game) :
+    P (declarationStep D R ctr cpy dest tgt legal X a state input).game := by
+  rcases state with ⟨game, pending⟩
+  change P game at valid
+  have gated (i : FIn) : P (dstep D R ctr cpy dest tgt legal X a game i) := by
+    unfold dstep
+    split
+    · exact ordinary game i valid
+    · exact valid
+  have emptyBlocks : P (dstepOrderedBlocks D R ctr cpy dest tgt legal X a game []) := by
+    unfold dstepOrderedBlocks
+    split
+    · exact valid
+    · exact gated _
+  have emptyDamage : P (dstepOrderedDamage R ctr cpy dest tgt legal X a game []) := by
+    unfold dstepOrderedDamage
+    split
+    · exact valid
+    · exact ordinary game _ valid
+  have blockGroup (previous : PendingAnnouncements) (groups : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
+      P ((match submitBlockGroup D R ctr cpy dest tgt legal X a game groups defender blocks with
+        | some (.inl next) => { game, pending := .blockers next }
+        | some (.inr next) => { game := next }
+        | none => { game, pending := previous } : DeclarationState).game) := by
+    cases result : submitBlockGroup D R ctr cpy dest tgt legal X a game groups defender blocks with
+    | none => exact valid
+    | some value =>
+      cases value with
+      | inl pending => exact valid
+      | inr next =>
+        obtain ⟨combined, _, _, rfl⟩ := submitBlockGroup_commit D R ctr cpy dest tgt legal X a
+          game groups defender blocks next result
+        exact ordinary game (.block combined) valid
+  have damageGroup (previous : PendingAnnouncements) (groups : List (Nat × DamageDecl)) (player : Nat) (assignments : DamageDecl) :
+      P ((match submitDamageGroup R ctr cpy dest tgt legal X a game groups player assignments with
+        | some (.inl next) => { game, pending := .damage next }
+        | some (.inr next) => { game := next }
+        | none => { game, pending := previous } : DeclarationState).game) := by
+    cases result : submitDamageGroup R ctr cpy dest tgt legal X a game groups player assignments with
+    | none => exact valid
+    | some value =>
+      cases value with
+      | inl pending => exact valid
+      | inr next =>
+        obtain ⟨combined, _, rfl⟩ := submitDamageGroup_commit R ctr cpy dest tgt legal X a
+          game groups player assignments next result
+        exact ordinary game (.fight combined) valid
+  cases input with
+  | blockers defender blocks =>
+    cases pending with
+    | none => exact blockGroup .none [] defender blocks
+    | blockers groups => exact blockGroup (.blockers groups) groups defender blocks
+    | damage _ => exact valid
+  | damage player assignments =>
+    cases pending with
+    | none => exact damageGroup .none [] player assignments
+    | blockers _ => exact valid
+    | damage groups => exact damageGroup (.damage groups) groups player assignments
+  | game i =>
+    cases i with
+    | block blocks => cases pending <;> cases blocks <;> first | exact valid | exact emptyBlocks
+    | fight assignments => cases pending <;> cases assignments <;> first | exact valid | exact emptyDamage
+    | concede player => cases pending <;> exact gated (.concede player)
+    | _ =>
+      cases pending <;> try exact valid
+      all_goals simp only [declarationStep]
+      all_goals split <;> dsimp only <;> first | exact valid | exact gated _
+
+theorem declarationRun_preserves (P : FC → Prop)
+    (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
+    (inputs : List DeclarationInput) (state : DeclarationState) (valid : P state.game) :
+    P (declarationRun D R ctr cpy dest tgt legal X a inputs state).game := by
+  induction inputs generalizing state with
+  | nil => exact valid
+  | cons input rest ih =>
+    exact ih _ (declarationStep_preserves D R ctr cpy dest tgt legal X a P ordinary state input valid)
+
+theorem declarationRun_ok (hR : RulesOK R.table.n R) (hX : RCtxOK R.table.n X)
+    (inputs : List DeclarationInput) (state : DeclarationState) (valid : GameOK R.table.n state.game) :
+    GameOK R.table.n (declarationRun D R ctr cpy dest tgt legal X a inputs state).game :=
+  declarationRun_preserves D R ctr cpy dest tgt legal X a (GameOK R.table.n)
+    (fun game input h => lrun_ok R hR X hX ctr cpy dest tgt legal a [input] game h) inputs state valid
+
 theorem pass_keeps_pending_blockers (game : FC) (groups : List (Nat × BDecl)) :
     declarationStep D R ctr cpy dest tgt legal X a ⟨game, .blockers groups⟩ (.game (.m .pass)) =
       ⟨game, .blockers groups⟩ := rfl
