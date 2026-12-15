@@ -31,20 +31,26 @@ theorem paid_colors_recorded (g after : Game) (colors : Nat)
   simp only [beq_iff_eq] at fresh
   simp [fresh]
 
-theorem sunburst_resolving_creature (g : Game) (o : GO)
+theorem sunburst_resolving_creature (g : Game) (o : GO) (count : Nat)
     (creature : sunburstCreature o = true) (stack : o.zone = .stack)
-    (ability : (o.p.kwp.any (·.1 == sunburstFlag)) = true)
+    (instances : o.p.kwp.countP (·.1 == sunburstFlag) = count)
     (payment : castColorReceipt g.ext o.p.id = some (castColors g o.p.id, true)) :
     g.entP1 o =
       ((g.ext 91).filter (fun r => r.head? == some ((o.p.id : Nat) : Int))).foldl
-        (fun a r => a + (r.getD 2 0).toNat) 0 + bloodthirstCounters g o + castColors g o.p.id := by
-  simp [Game.entP1, sunburstAmount, creature, stack, ability, payment, Option.filter]
+        (fun a r => a + (r.getD 2 0).toNat) 0 + bloodthirstCounters g o + count * castColors g o.p.id := by
+  simp [Game.entP1, sunburstAmount, creature, stack, instances, payment, Option.filter]
 
-theorem sunburst_resolving_noncreature (g : Game) (o : GO)
+theorem sunburst_resolving_noncreature (g : Game) (o : GO) (count : Nat)
     (creature : sunburstCreature o = false) (stack : o.zone = .stack)
-    (ability : (o.p.kwp.any (·.1 == sunburstFlag)) = true)
+    (instances : o.p.kwp.countP (·.1 == sunburstFlag) = count)
     (payment : castColorReceipt g.ext o.p.id = some (castColors g o.p.id, true)) :
-    EntR.sunCharge g.ext o = List.replicate (castColors g o.p.id) sunburstChargeKind := by
-  simp [EntR.sunCharge, sunburstAmount, creature, stack, ability, payment, Option.filter]
+    EntR.sunCharge g.ext o = List.replicate (count * castColors g o.p.id) sunburstChargeKind := by
+  simp [EntR.sunCharge, sunburstAmount, creature, stack, instances, payment, Option.filter]
+
+theorem sunburst_additional_instance (ext : Nat → List (List Int)) (o : GO)
+    (stack : o.zone = .stack) (colors : Nat) (receipt : castColorReceipt ext o.p.id = some (colors, true)) :
+    sunburstAmount ext {o with p := {o.p with kwp := (sunburstFlag, 0) :: o.p.kwp}} =
+      sunburstAmount ext o + colors := by
+  simp [sunburstAmount, stack, receipt, Option.filter, Nat.add_mul]
 
 end CR.EW

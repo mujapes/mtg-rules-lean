@@ -1900,10 +1900,10 @@ rule	class	status	theorem	needs	note
 702.43a	behaviour	proved	CovW3_K21h.modular_eff	BK/702.43-Modular	cited only in module header LogLkiUses | W3 open: modular's counters go on "target artifact creature": as 702.39a (effect cannot read its chosen target) | W3d: enters with N +1/+1 counters (entry rule Game.entP1, any way of entering: modular_enters); dies row carrying the counters it had (LKI, modular_iff); that many counters on its target artifact creature if chosen (modular_eff)
 702.43b	behaviour	proved	CovW3_K21.each_separately	BK/702.43-Modular	cited only in module header KwInstances | W3: modular row (diesP); one trigger per instance
 702.44	heading	open			cited only in module header EntersWith
-702.44a	behaviour	partial	EW.sunburst_resolving_creature, EW.sunburst_resolving_noncreature	BK/702.44-Sunburst	Resolving face-up spell gets +1/+1 or charge counters using the printed creature profile where supplied and the caster’s and Assist helper’s actual payments. Multiple instances and generalized ability grants remain open.
+702.44a	behaviour	partial	EW.sunburst_resolving_creature, EW.sunburst_resolving_noncreature	BK/702.44-Sunburst	Resolving face-up spell gets +1/+1 or charge counters using the printed creature profile where supplied and the caster’s and Assist helper’s actual payments. Each recorded instance contributes separately. Generalized ability grants remain open.
 702.44b	behaviour	proved-guarded	Gm.castPaymentColors; EW.paid_colors_recorded; Gm.sunburstAmount	BK/702.44-Sunburst	Canonical casts count distinct colored mana spent by the caster and any Assist helper, including added and alternative costs. The entry hook uses the receipt only for a resolving face-up spell.
 702.44c	behaviour	partial	Gm.castColors, EW.paid_colors_recorded	BK/702.44-Sunburst	Guarded for the same spell identity and ordinary cast receipts with no prior entry; new copies and noncasting entries add zero counters.
-702.44d	behaviour	proved	KwInstancesPaid.sep_cons		
+702.44d	behaviour	proved-guarded	EW.sunburst_additional_instance		Each additional Sunburst instance increases the number of entry counters by the number of colors paid for the resolving face-up spell.
 702.45	heading	open			cited only in module header Bushido
 702.45a	behaviour	proved	CovW3_K21.bushido_iff	BK/702.45-Bushido	cited only in module header KwKinds | W3: blocks or becomes blocked -> +N/+N (bushido_iff, bushido_eff)
 702.45b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)

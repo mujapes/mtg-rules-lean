@@ -422,8 +422,10 @@ def castColors (g : Game) (spell : Nat) : Nat :=
   ((castColorReceipt g.ext spell).map Prod.fst).getD 0
 
 def sunburstAmount (ext : Nat → List (List Int)) (object : GO) : Nat :=
-  if object.zone == .stack && (object.p.kwp.any (·.1 == sunburstFlag)) then
-    ((castColorReceipt ext object.p.id).filter Prod.snd |>.map Prod.fst).getD 0
+  if object.zone == .stack then
+    let colors := ((castColorReceipt ext object.p.id).filter Prod.snd |>.map Prod.fst).getD 0
+    let instances := object.p.kwp.countP (·.1 == sunburstFlag)
+    instances * colors
   else 0
 
 def sunburstCreature (object : GO) : Bool :=
