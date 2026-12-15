@@ -436,6 +436,25 @@ theorem submitDamageGroup_checks_player_targets (s : FC) (submitted : List (Nat 
     exact ⟨allowed.1.2, allowed.2⟩
   · contradiction
 
+/-- A completed damage submission enters the ordinary loop as one
+validated combined assignment. -/
+theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
+    (player : Nat) (assignments : DamageDecl) (result : FC)
+    (completed : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some (.inr result)) :
+    ∃ combined, orderedDamage R.table.n s (submitted ++ [(player, assignments)]) = some combined ∧
+      result = lstep R ctr cpy dest tgt legal X a s (.fight combined) := by
+  unfold submitDamageGroup at completed
+  dsimp only at completed
+  split at completed
+  · split at completed
+    · cases completed
+    · cases checked : orderedDamage R.table.n s (submitted ++ [(player, assignments)]) with
+      | none => simp [checked] at completed
+      | some combined =>
+        simp [checked] at completed
+        exact ⟨combined, rfl, completed.symm⟩
+  · cases completed
+
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
 complete declaration accepted by both gates. -/
@@ -462,6 +481,34 @@ theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat 
     (wrong : (blockerDeclarationOrder R.table.n s)[submitted.length]? ≠ some defender) :
     submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = none := by
   simp [submitBlockGroup, wrong]
+
+/-- A completed blocker submission enters the ordinary declaration
+gate as one legal combined block declaration. -/
+theorem submitBlockGroup_commit (s : FC) (submitted : List (Nat × BDecl))
+    (defender : Nat) (blocks : BDecl) (result : FC)
+    (completed : submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = some (.inr result)) :
+    ∃ combined, orderedBlocks R.table.n s (submitted ++ [(defender, blocks)]) = some combined ∧
+      gate D s (.block combined) = true ∧
+      result = lstep R ctr cpy dest tgt legal X a s (.block combined) := by
+  unfold submitBlockGroup at completed
+  dsimp only at completed
+  split at completed
+  · split at completed
+    · split at completed <;> cases completed
+    · cases checked : orderedBlocks R.table.n s (submitted ++ [(defender, blocks)]) with
+      | none => simp [checked] at completed
+      | some combined =>
+        simp only [checked] at completed
+        change (if blockProposalOK s.cc combined && gate D s (.block combined) then
+          some (Sum.inr (α := List (Nat × BDecl)) (dstep D R ctr cpy dest tgt legal X a s (.block combined)))
+          else none) = some (Sum.inr (α := List (Nat × BDecl)) result) at completed
+        split at completed
+        · rename_i legalBlocks
+          have accepted := (Bool.and_eq_true_iff.mp legalBlocks).2
+          cases completed
+          exact ⟨combined, rfl, accepted, by simp [dstep, accepted]⟩
+        · cases completed
+  · cases completed
 
 /-- Initial combat announcements are turn-based actions. The next
 strike step can still follow the priority window after first strike. -/
