@@ -29,11 +29,11 @@ theorem pay_zero (m : Mana) : pay m { colored := {}, generic := 0 } = some m := 
 theorem tap_for_mana (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) (o : GO) (a : MAb)
     (hw : c.ps.holder = pl ∨ paying = true) (hf : findBf c.ps.s.g src = some o) (hc : o.p.ctrl = pl)
     (ha : (abNow R.mab c.ps.s.g o.p)[k]? = some a) (hT : a.tapC = true) (ht : tapOK o = true) (free : detained c.ps.s.g src = false) :
-    (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
+    (Move.apply R (.mana pl src k paying) c).ps.s.g.objs = (setTap c.ps.s.g src true).objs ∧
     (Move.apply R (.mana pl src k paying) c).pools =
       c.pools.set pl ((c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out) := by
   refine ⟨?_, ManaTrigLoop.mana_trig_pool R c pl src k paying o a hw hf hc ha (by simp [ht]) free⟩
-  show (activateMana _ paying c pl src k).ps.s.g = _
+  show (activateMana _ paying c pl src k).ps.s.g.objs = _
   unfold activateMana; rw [if_neg (by rcases hw with h | h <;> simp [h])]; rw [hf]
   simp only [hc, ne_eq, not_true_eq_false, if_false]
   simp [ha, ManaTrigLoop.mTrig_tap, hT, ht, free]
@@ -46,7 +46,7 @@ theorem tapped_trig_same_move (R : Rules) (c : CS) (pl src k : Nat) (paying : Bo
     (hl : pl < c.pools.length) :
     (Move.apply R (.mana pl src k paying) c).pools.getD pl {} =
       (c.pools.getD pl {}).add (mTrig R c.ps.s.g o a).out ∧
-    (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true ∧
+    (Move.apply R (.mana pl src k paying) c).ps.s.g.objs = (setTap c.ps.s.g src true).objs ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.stack = c.ps.s.stack ∧
     (Move.apply R (.mana pl src k paying) c).ps.s.pend = c.ps.s.pend := by
   have h := tap_for_mana R c pl src k paying o a hw hf hc ha hT ht free

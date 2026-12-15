@@ -100,12 +100,12 @@ theorem mana_tap_replacement (R : Rules) (c : CS) (pl src k : Nat) (paying : Boo
 
 /-- with no triggered mana abilities in force (mtrig = nothing), the mana ability alone -/
 theorem mana_trig_none (a : MAb) : a.out.add ({} : Mana) = a.out := by
-  cases a with | mk t out => cases out; simp [Mana.add]
+  cases a with | mk t out delayed => cases out; simp [Mana.add]
 
 /-- THEOREM (605.4a): the board changes only by the source's {T} -/
 theorem mana_trig_board (R : Rules) (c : CS) (pl src k : Nat) (paying : Bool) :
-    (Move.apply R (.mana pl src k paying) c).ps.s.g = c.ps.s.g ∨
-    (Move.apply R (.mana pl src k paying) c).ps.s.g = setTap c.ps.s.g src true :=
+    (Move.apply R (.mana pl src k paying) c).ps.s.g.objs = c.ps.s.g.objs ∨
+    (Move.apply R (.mana pl src k paying) c).ps.s.g.objs = (setTap c.ps.s.g src true).objs :=
   ManaAbilityLoop.mana_board _ paying c pl src k
 
 /-- THEOREM (605.4a): no stack entry and no pending trigger: the triggered mana ability resolved at once -/

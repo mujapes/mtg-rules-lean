@@ -60,8 +60,8 @@ theorem mana_resolves (mab) (paying : Bool) (c : CS) (pl src k : Nat) (o : GO) (
 
 /-- 605.3b: the board changes only by tapping the source for a {T} cost; nothing else -/
 theorem mana_board (mab) (paying : Bool) (c : CS) (pl src k : Nat) :
-    (activateMana mab paying c pl src k).ps.s.g = c.ps.s.g ∨
-    (activateMana mab paying c pl src k).ps.s.g = setTap c.ps.s.g src true := by
+    (activateMana mab paying c pl src k).ps.s.g.objs = c.ps.s.g.objs ∨
+    (activateMana mab paying c pl src k).ps.s.g.objs = (setTap c.ps.s.g src true).objs := by
   unfold activateMana; split
   · exact Or.inl rfl
   · split

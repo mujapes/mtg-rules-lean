@@ -661,6 +661,15 @@ theorem activate_ind (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (P : CS 
 structure MAb where
   tapC : Bool := true
   out  : Mana
+  delayed : Option (Nat × DOpt × (Event → Bool)) := none
+
+/-- A mana ability has no stack entry. Its delayed instruction records
+the controller and source from the successful activation itself. -/
+def manaDelays (a : MAb) (src pl : Nat) (g : Game) : List DT :=
+  match a.delayed with
+  | none => g.dnew
+  | some (ability, opts, pattern) =>
+    g.dnew ++ [{ ctrl := pl, src, k := ability, dur := opts.dur, ref := opts.ref, born := g.evs.length, pat := pattern, tag := g.cleanups }]
 
 /-- 605.3a/b: activated while the player has priority (or is paying a cost: `paying`);
 it doesn't go on the stack and resolves immediately: the mana goes to the pool. -/
@@ -675,10 +684,21 @@ def activateMana (mab : GO → List MAb) (paying : Bool) (c : CS) (pl src k : Na
     | some a =>
       if (a.tapC && !tapOK o) || detained c.ps.s.g src then c else
       let g1 := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
-      { ps := { c.ps with s := { c.ps.s with g := g1 } },
+      { ps := { c.ps with s := { c.ps.s with g := { g1 with dnew := manaDelays a src pl g1 } } },
         pools := c.pools.set pl ((c.pools.getD pl {}).add a.out),
         -- 107.4h (R23): mana from a snow source is recorded as snow; the old record is first capped by the pool
         snow := fun q => if q = pl then snowIn c pl + (if o.p.sup.testBit 1 then a.out.total else 0) else c.snow q }
+
+theorem mana_delayed_controller (mab paying) (c : CS) (pl src k : Nat) (o : GO) (a : MAb)
+    (priority : ¬(seatAllowed c.ps.s.g c.ps.holder pl = false ∧ paying = false))
+    (source : findBf c.ps.s.g src = some o) (controller : o.p.ctrl = pl)
+    (chosen : (mab o)[k]? = some a) (canPay : ((a.tapC && !tapOK o) || detained c.ps.s.g src) = false)
+    (ability : Nat) (opts : DOpt) (pattern : Event → Bool)
+    (instruction : a.delayed = some (ability, opts, pattern)) :
+    let after := if a.tapC then setTap c.ps.s.g src true else c.ps.s.g
+    (activateMana mab paying c pl src k).ps.s.g.dnew =
+      after.dnew ++ [{ ctrl := pl, src, k := ability, dur := opts.dur, ref := opts.ref, born := after.evs.length, pat := pattern, tag := after.cleanups }] := by
+  simp [activateMana, priority, source, controller, chosen, canPay, manaDelays, instruction]
 
 /-- 605.3b: a mana ability never touches the stack, nor who has priority -/
 theorem mana_no_stack (mab paying) (c : CS) (pl src k : Nat) :
