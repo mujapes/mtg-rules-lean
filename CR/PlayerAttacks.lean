@@ -1,4 +1,5 @@
 import CR.GameValidStack
+import CR.ExtraPhases
 
 /-!
 # 508.3b/d/e Player and attack target triggers
@@ -101,6 +102,34 @@ def creatureAttacks (creature : Nat) (t : CR.ATgt) : GPat := fun _ ev => match e
 def playerAttacksWith (player creature : Nat) : GPat := fun _ ev => match ev with
   | .creatureAttacksTarget a ap _ => ap == player && a == creature
   | _ => false
+
+/-- 506.6: read a combat's declaration events and count only creatures
+declared directly against the specified player. -/
+def attacksPlayerAlone (events : List CR.Event) (creature defender : Nat) : Bool :=
+  let declared := events.filterMap fun
+    | .creatureAttacksTarget attacker _ (.pl player) => some (attacker, player)
+    | _ => none
+  CR.ExtraPhases.alone declared creature defender
+
+theorem attacksPlayerAlone_other_targets (a b ap defender other : Nat)
+    (different : other ≠ defender) :
+    attacksPlayerAlone
+      (creatureAttackEvs ap [a, b] (fun id => if id = a then .pl defender else .pl other))
+      a defender = true := by
+  by_cases same : a = b
+  · subst b
+    simp [attacksPlayerAlone, creatureAttackEvs, CR.ExtraPhases.alone, List.eraseDups_cons]
+  · simp [attacksPlayerAlone, creatureAttackEvs, CR.ExtraPhases.alone, List.eraseDups_cons,
+      same, Ne.symm same, different]
+
+example : attacksPlayerAlone
+    (creatureAttackEvs 0 [11, 12, 13] (fun id =>
+      if id = 11 then .pl 1 else if id = 12 then .pw 1 else .battle 1)) 11 1 = true := by decide
+
+example : attacksPlayerAlone
+    (creatureAttackEvs 0 [11, 12] (fun _ => .pl 1)) 11 1 = false := by decide
+
+example : attacksPlayerAlone [.attacks 11, .targetAttacked (.pl 1)] 11 1 = false := by decide
 
 theorem creature_event_iff (a ap : Nat) (t : CR.ATgt) (declared : List Nat) (target : Nat → CR.ATgt) :
     CR.Event.creatureAttacksTarget a ap t ∈ creatureAttackEvs ap declared target ↔

@@ -922,7 +922,7 @@ rule	class	status	theorem	needs	note
 506.4d	behaviour	partial	CovW3_K02b.walker_block_loses_creature; CovW3_K02b.walker_block_keeps_creature; CovW3_K02b.walker_block_loses_both	Type changes inside one resolving effect	Pruning and damage assignment distinguish losing either type or both. If the permanent loses planeswalker type at a combat-pruning boundary, regaining that type does not restore the attack target automatically.
 506.4e	behaviour	partial	GameValidStack.battle_walker_requires_protector; GameValidStack.removed_battle_cannot_receive_excess	Mixed-type target history and protector snapshots after reselection	An attacked battle that survives only as a planeswalker is eligible to receive combat damage only if its controller matches the recorded protector. Removed battle targets cannot receive excess damage through trample.
 506.5	none	open	Events.Event	S506-CombatPhase	vocabulary: "attacks/blocks alone" definitions
-506.6	none	open	ExtraPhases.afterUpkeepOK	S506-CombatPhase	vocabulary: "attacks a player alone" definition
+506.6	behaviour	partial	PlayerAttacks.attacksPlayerAlone_other_targets	Trigger integration	The query reads the combat declaration events and counts only creatures declared directly against the specified player.
 506.7	behaviour	open		S506-CombatPhase	W3 open: "had to attack": attack requirements are card data checked at declaration (Attack.legal); no record of which creatures had to attack
 506.8	behaviour	proved	CombatTiming.too_late		
 506.8a	behaviour	proved	CovW2b_K03.before_after_attackers	S506-CombatPhase	cited only in module header CombatTiming | W2: proved
