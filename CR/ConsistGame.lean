@@ -56,6 +56,7 @@ theorem present_is_509 (s : FC) (a d : Nat)
 theorem gate_pair_509 (D : DRules) (s : FC) (B : List (Nat × Nat)) (h : gate D s (.block B) = true)
     (p : Nat × Nat) (hp : p ∈ B) : may s p.1 p.2 := by
   have hc := (gate_blk h).1
+  rw [blkCands_eq_filtered_subsets] at hc
   have subset := (List.mem_filter.mp hc).1
   have := (CR.BlockGame.sublist_of_subsets _ _ subset).subset hp
   exact (mem_blkPairs s p.1 p.2).1 this

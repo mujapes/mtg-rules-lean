@@ -53,7 +53,7 @@ theorem apply_pass_g (R ctr cpy dest tgt legal X) (c : CC) :
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.objs ∧
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk
       = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.joinAtk := by
-  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, logC, setGame]
+  simp [CMove.apply, CMove.apply0, TMove.applyT, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, retireWalkerControlTargets, logC, setGame]
 
 /-- 508.4 (R21): the absorb that ends every move puts a not-yet-absorbed joinAtk row whose
 creature passes joinOK into CC.atk (and prune keeps it: joinOK says it is on the battlefield) -/
@@ -76,16 +76,16 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
       ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).prot = true)
     (hr : regeneratedSince c.c.ps.s.g ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g e.1 = false) :
     e.1 ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).atk := by
-  let pass := (CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c
-  let prior := keepPriorAttackers (.t (.base .pass)) c (logC (declEvs (.t (.base .pass)) c pass) pass)
-  have he' : e ∈ prior.c.ps.s.g.joinAtk.drop prior.joined := by
-    rw [show prior.joined = c.joined from rfl]
-    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, prior, pass] using he
-  let accepted := prune (pruneRegenerated c (absorbM (.t (.base .pass)) prior))
-  change joinOK { prior.c.ps.s.g with atkB := battleChanges (.t (.base .pass)) c prior accepted }
+  let move := CMove.t (.base .pass)
+  let pass := move.apply0 R ctr cpy dest tgt legal X c
+  let initial := keepPriorAttackers move c (logC (declEvs move c pass) pass)
+  let prior := retireWalkerControlTargets c initial
+  change e ∈ prior.c.ps.s.g.joinAtk.drop prior.joined at he
+  let accepted := prune (pruneRegenerated c (absorbM move prior))
+  change joinOK { prior.c.ps.s.g with atkB := battleChanges move c initial accepted }
     prior.c.ps.active e 0 prior.prot = true at hj
   rw [joinOK_battle_links] at hj
-  have keeps := absorb_prune_atk prior e he' hj
+  have keeps := absorb_prune_atk prior e he hj
   have membership := List.mem_filter.mp keeps
   refine List.mem_filter.mpr ⟨(pruneRegenerated_attacker _ _ _).mpr ⟨membership.1, hr⟩, membership.2⟩
 
