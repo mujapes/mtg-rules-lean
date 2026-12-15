@@ -444,6 +444,27 @@ private def afterFirstStrikeDamage : FC :=
 #guard (DeclGate.orderedDamage 3 afterFirstStrikeDamage [(0, [(7, .obj 11, 3)]), (2, [(11, .obj 7, 3)])]).isSome
 #guard (DeclGate.orderedDamage 3 afterFirstStrikeDamage [(0, [(5, .pl 1, 3), (7, .obj 11, 3)]), (2, [(11, .obj 7, 3)])]).isNone
 
+private def submitPlayerDamage (s : FC) (groups : List (Nat × DeclGate.DamageDecl)) (seat : Nat)
+    (assignments : DeclGate.DamageDecl) :=
+  DeclGate.submitDamageGroup (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false s groups seat assignments
+
+#guard (submitPlayerDamage threePlayerDamage [] 1 [(9, .obj 5, 3)]).isNone
+#guard (submitPlayerDamage threePlayerDamage [] 0 [(9, .obj 5, 3)]).isNone
+#guard match submitPlayerDamage threePlayerDamage [] 0 [(5, .obj 9, 3), (7, .obj 11, 3)] with
+  | some (.inl groups) => groups == orderedDamageAssignments.take 1
+  | _ => false
+#guard match submitPlayerDamage threePlayerDamage (orderedDamageAssignments.take 1) 1 [(9, .obj 5, 3)] with
+  | some (.inl groups) => groups == orderedDamageAssignments.take 2
+  | _ => false
+#guard match submitPlayerDamage threePlayerDamage (orderedDamageAssignments.take 2) 2 [(11, .obj 7, 3)] with
+  | some (.inr result) => result.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
+  | _ => false
+#guard match submitPlayerDamage firstStrikeDamage [] 0 [(5, .obj 9, 3)] with
+  | some (.inr result) => result.cc.stage == 1 && DeclGate.damageDeclarationOrder 3 result == [0, 2]
+  | _ => false
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

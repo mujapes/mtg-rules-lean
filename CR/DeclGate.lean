@@ -196,14 +196,21 @@ def damageDeclarationOrder (n : Nat) (s : FC) : List Nat :=
   (Choice.apOrder n s.pos.active).filter fun player =>
     liveP g player && dealers.any (fun id => (permOf g id).any (fun p => p.ctrl == player))
 
+private def readyForDamageAnnouncements (s : FC) : Bool :=
+  s.pos.step == .damage && !s.cc.c.ps.stepDone && !teamTurns s.cc.c.ps.s.g && decide (s.cc.stage < 2)
+
+private def damageGroupOwned (s : FC) (group : Nat × DamageDecl) : Bool :=
+  group.2.all fun row =>
+    (permOf s.cc.c.ps.s.g row.1).any (fun p => p.ctrl == group.1)
+
 def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
   let g := s.cc.c.ps.s.g
   let dealers := stepDealersC s.cc
   let assignments := groups.flatMap (·.2)
   let normalized := assignments.map (normalizeWalkerSpill s.cc)
-  if s.pos.step == .damage && !s.cc.c.ps.stepDone && !teamTurns g && decide (s.cc.stage < 2) &&
+  if readyForDamageAnnouncements s &&
       groups.map (·.1) == damageDeclarationOrder n s &&
-      groups.all (fun group => group.2.all fun row => (permOf g row.1).any (fun p => p.ctrl == group.1)) &&
+      groups.all (damageGroupOwned s) &&
       fightAsgC s.cc dealers assignments == assignments &&
       amountsOKC g dealers s.cc.atk s.cc.blk (combatDamageDestination s.cc) normalized then
     some assignments
@@ -216,7 +223,7 @@ theorem orderedDamage_has_apnap_order (n : Nat) (s : FC) (groups : List (Nat × 
   dsimp only at accepted
   split at accepted
   · rename_i checks
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at checks
+    simp only [Bool.and_eq_true, beq_iff_eq] at checks
     exact checks.1.1.1.2
   · contradiction
 
@@ -232,8 +239,9 @@ theorem orderedDamage_sources_controlled (n : Nat) (s : FC) (groups : List (Nat 
   split at accepted
   · rename_i checks
     simp only [Bool.and_eq_true, List.all_eq_true] at checks
-    have controller := checks.1.1.2 group submitted row present
-    simpa only [Option.any_eq_true, beq_iff_eq] using controller
+    have owned := checks.1.1.2 group submitted
+    simp only [damageGroupOwned, List.all_eq_true] at owned
+    simpa only [Option.any_eq_true, beq_iff_eq] using owned row present
   · contradiction
 
 def gate (D : DRules) (s : FC) : FIn → Bool
@@ -337,6 +345,30 @@ def dstepOrderedDamage (s : FC) (groups : List (Nat × DamageDecl)) : FC :=
   match orderedDamage R.table.n s groups with
   | none => s
   | some assignments => lstep R ctr cpy dest tgt legal X a s (.fight assignments)
+
+/-- Collect one player's announcement without applying damage before
+every player with an assignment has submitted. -/
+def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
+    (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
+  let order := damageDeclarationOrder R.table.n s
+  let dealers := stepDealersC s.cc
+  if readyForDamageAnnouncements s &&
+      submitted.map (·.1) == order.take submitted.length &&
+      order[submitted.length]? == some player &&
+      damageGroupOwned s (player, assignments) &&
+      assignments.all (fun row => dealers.contains row.1) then
+    let groups := submitted ++ [(player, assignments)]
+    if groups.length < order.length then some (.inl groups)
+    else do
+      let combined ← orderedDamage R.table.n s groups
+      some (.inr (lstep R ctr cpy dest tgt legal X a s (.fight combined)))
+  else none
+
+theorem submitDamageGroup_refuses_wrong_player (s : FC) (submitted : List (Nat × DamageDecl))
+    (player : Nat) (assignments : DamageDecl)
+    (wrong : (damageDeclarationOrder R.table.n s)[submitted.length]? ≠ some player) :
+    submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = none := by
+  simp [submitDamageGroup, wrong]
 
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
