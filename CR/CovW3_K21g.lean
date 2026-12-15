@@ -18,7 +18,7 @@ open CR CR.Gm CR.GameValid CR.KwTrigGen CR.KwTrigRes CR.CovW3_K21 CR.CovW3_K21b
 def fMyriad : Nat := 233
 
 def myriadT : KT := { flag := fMyriad, pat := fun v o _ e => match e with
-  | .creatureAttacksTarget a _ t => if a == o.p.id then defP v t else none
+  | .creatureAttacksTarget a _ t => if a == o.p.id then defP v a t else none
   | _ => none }
 
 /-- the copy's characteristics: the source's (as it is now), under controller c -/
@@ -48,7 +48,7 @@ def myriadE (k : Nat × Nat) : EffI :=
 /-- THEOREM (702.116a): myriad triggers exactly when its creature is declared attacking a player or a
 planeswalker, referring to the defending player -/
 theorem myriad_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
-    myriadT.pat v o p e = some x ↔ ∃ ap t, e = .creatureAttacksTarget o.p.id ap t ∧ defP v t = some x := by
+    myriadT.pat v o p e = some x ↔ ∃ ap t, e = .creatureAttacksTarget o.p.id ap t ∧ defP v o.p.id t = some x := by
   simp only [myriadT]; split
   · rename_i a ap t; constructor
     · intro h; split at h

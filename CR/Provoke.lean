@@ -1,4 +1,5 @@
 import CR.CovW3_K21h
+import CR.CovW3_K21b
 import CR.DeclGate
 /-!
 # 702.39 provoke: "whenever this attacks, you may have target creature defending player controls
@@ -26,18 +27,12 @@ open CR CR.Gm CR.GameValid CR.GameValidAll CR.DeclGate CR.CovW3_K21h
 def fProvoke : Nat := 251
 def provokeTag : Nat := 144
 
-private def provokedDefender (view : GV) : ATgt → Option Nat
-  | .pl player => some player
-  | .pw walker =>
-    (view.objs.find? (fun o => onBf o && o.p.id == walker)).map (·.p.ctrl)
-  | .battle _ => none
-
 /-- The attack receipt identifies the subject's defending player. -/
 def provokeT : KT where
   flag := fProvoke
   pat := fun view object _ event => match event with
     | .creatureAttacksTarget attacker _ target =>
-      if attacker == object.p.id then provokedDefender view target else none
+      if attacker == object.p.id then CR.CovW3_K21b.defP view attacker target else none
     | _ => none
 
 def provokeTarget (defender : Nat) (g : Game) : Tgt → Bool

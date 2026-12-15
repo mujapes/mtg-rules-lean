@@ -1885,7 +1885,7 @@ rule	class	status	theorem	needs	note
 702.38a	behaviour	open		BK/702.38-Amplify	SWEEP: needs a reveal choice at entry: amplify reveals hand cards sharing a creature type as it enters; the entry hook Game.entH reads altp/phyl/ext only (no hand reveal input) and creature-type sharing needs subtype lists on hand cards
 702.38b	behaviour	open		BK/702.38-Amplify	W0b -> W2: missing hook: amplify reveals hand cards sharing a creature type as it enters: needs the reveal choice recorded by castC/finishSpell (and W1 type-derived Qual to share creature types) | W2 open: as 702.38a
 702.39	heading	open			cited only in module header Provoke
-702.39a	behaviour	partial	Prov.provoke_recorded; Prov.must_block	BK/702.39-Provoke	A configured trigger reads the defender of a player or planeswalker attack, checks the chosen defending creature, and writes a combat-scoped blocking requirement before untapping it. Battle protectors and declaration costs still need integration.
+702.39a	behaviour	partial	Prov.provoke_recorded; Prov.must_block	BK/702.39-Provoke	A configured trigger reads the defender of a player, planeswalker or battle attack, checks the chosen defending creature, and writes a combat-scoped blocking requirement before untapping it. Declaration costs still need integration.
 702.39b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.40	heading	open			cited only in module header Storm
 702.40a	behaviour	partial	GameValidStack.resolveTriggeredCopies_preserves	BK/702.40-Storm	The cast trigger captures earlier casts this turn and normal resolution makes that many independent copies using ordinary spell-copy choices. Resolution currently requires the original spell to remain on the stack and its trigger controller to have an object.
@@ -2042,7 +2042,7 @@ rule	class	status	theorem	needs	note
 702.85b	behaviour	proved	Cascade.casc_each		
 702.85c	behaviour	proved	Cascade.casc_too_big		
 702.86	heading	open			cited only in module header AtkTrig
-702.86a	behaviour	open	CovW3_K21b.annihilator_iff	BK/702.86-Annihilator	cited only in module header KwRecords8 | W3 partial: attacks a player or planeswalker -> defending player sacrifices N (annihilator_iff/_eff); an attacked battle's defending player is its protector, held in the combat state (CC.prot), which the table's game view (GV) does not see
+702.86a	behaviour	partial	CovW3_K21b.annihilator_iff; CovW3_K21b.annihilator_none_controlled	BK/702.86-Annihilator	Actual attack receipts identify the defending player, including a battle’s protector. The effect selects distinct permanents that player controls. The moves are processed sequentially within the resolution.
 702.86b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.87	heading	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 702.87a	behaviour	proved	CtrKinds.levelUp		

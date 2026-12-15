@@ -757,10 +757,19 @@ def attackedTargetEvs (attackers : List Nat) (target : Nat → ATgt) : List Even
 def creatureAttackEvs (ap : Nat) (attackers : List Nat) (target : Nat → ATgt) : List Event :=
   attackers.eraseDups.map fun a => Event.creatureAttacksTarget a ap (target a)
 
+def battleDefenderEventTag : Nat := 145
+
+def battleDefenderEvents (after : CC) (attackers : List Nat) : List Event :=
+  attackers.eraseDups.filterMap fun attacker => match after.dfd attacker with
+    | .battle battle =>
+      (blkDef after attacker).map fun defender =>
+        .ext battleDefenderEventTag [(attacker : Int), (battle : Int), (defender : Int)]
+    | _ => none
+
 def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
   attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
-    creatureAttackEvs ap declared after.dfd
+    creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared
 
 /-- Card data puts (246, 0) in the layered ability parameters when
 the permanent may be exerted as it attacks. -/

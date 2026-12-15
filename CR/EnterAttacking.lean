@@ -54,7 +54,7 @@ theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : L
     declEvs (.attackAt ap decl) before after =
       attackExertEvs before after ++
         ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
-          attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd) := by
+          attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a]) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
 
 end CR.EnterAttacking

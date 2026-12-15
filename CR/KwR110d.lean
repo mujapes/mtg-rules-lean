@@ -50,7 +50,14 @@ theorem attack_no_unblocked (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a
     intro h
     obtain ⟨_, _, impossible⟩ := attackExertEvs_shape _ _ _ h
     cases impossible
-  simp [declEvs, attackDeclarationEvs, attackEvs, attackPlayerEvs, attackedTargetEvs, creatureAttackEvs, absent]
+  have noBattle (declared : List Nat) : Event.unblocked a ∉ battleDefenderEvents s1 declared := by
+    intro found
+    obtain ⟨id, _, event⟩ := List.mem_filterMap.mp found
+    cases target : s1.dfd id with
+    | pl player => simp [target] at event
+    | pw walker => simp [target] at event
+    | battle battle => cases defender : blkDef s1 id <;> simp [target, defender] at event
+  simp [declEvs, attackDeclarationEvs, attackEvs, attackPlayerEvs, attackedTargetEvs, creatureAttackEvs, absent, noBattle]
 
 theorem player_attacks_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat)
     (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.playerAttacks ap ∈ declEvs (.attackAt ap as) s0 s1 := by
@@ -66,6 +73,7 @@ theorem target_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
     (ha : a ∈ s1.atk) (hn : a ∉ s0.atk) : Event.targetAttacked (s1.dfd a) ∈ declEvs (.attackAt ap as) s0 s1 := by
   simp only [declEvs, attackDeclarationEvs, attackedTargetEvs]
   apply List.mem_append_right
+  apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨s1.dfd a, List.mem_eraseDups.mpr (List.mem_map.mpr ⟨a, by simp [ha, hn], rfl⟩), rfl⟩
 
@@ -74,6 +82,7 @@ theorem creature_target_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
     Event.creatureAttacksTarget a ap (s1.dfd a) ∈ declEvs (.attackAt ap as) s0 s1 := by
   simp only [declEvs, attackDeclarationEvs, creatureAttackEvs]
   apply List.mem_append_right
+  apply List.mem_append_left
   apply List.mem_append_right
   exact List.mem_map.mpr ⟨a, List.mem_eraseDups.mpr (by simp [ha, hn]), rfl⟩
 
@@ -82,6 +91,7 @@ theorem player_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
     Event.playerAttacksPlayer ap p ∈ declEvs (.attackAt ap as) s0 s1 := by
   simp only [declEvs, attackDeclarationEvs, attackPlayerEvs]
   apply List.mem_append_right
+  apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨p, List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨a, by simp [ha, hn], by simp [hp, directPlayer]⟩), rfl⟩
 end CR.KwR110d

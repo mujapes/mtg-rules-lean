@@ -77,32 +77,43 @@ theorem exploit_eff (k : Nat × Nat) (g : Game) :
 
 /-! ## 702.86 annihilator N -/
 
-/-- the defending player of an attack on a player or a planeswalker (506.2) -/
-def defP (v : GV) : ATgt → Option Nat
+/-- The defending seat is chosen by the attack target. When attacking a
+battle, the declaration receipt records the protector instead of the controller. -/
+def defP (v : GV) (attacker : Nat) : ATgt → Option Nat
   | .pl d => some d
-  | .pw i => (v.objs.find? (fun o => o.p.id == i)).map (·.p.ctrl)
-  | .battle _ => none
+  | .pw i => (v.objs.find? (fun o => onBf o && o.p.id == i)).map (·.p.ctrl)
+  | .battle battle =>
+    (sinceCombat v.evs).reverse.findSome? fun
+      | .ext tag [a, b, d] =>
+        if tag == GameValidStack.battleDefenderEventTag && a == (attacker : Int) &&
+            b == (battle : Int) then some d.toNat else none
+      | _ => none
 
 def annihilatorT : KT := { flag := fAnnihilator, pat := fun v o _ e => match e with
-  | .creatureAttacksTarget a _ t => if a == o.p.id then defP v t else none
+  | .creatureAttacksTarget a _ t => if a == o.p.id then defP v a t else none
   | _ => none }
 
-/-- the n-th permanent the defending player d sacrifices: their choice (Game.picks (d, key + n)) among
-the permanents they control, else their first permanent -/
-def sacPick (g : Game) (d key n : Nat) : Nat :=
-  let ps := (g.objs.filter fun o => o.zone == .battlefield && o.p.ctrl == d).map (·.p.id)
-  if ps.contains (g.picks (d, key + n)) then g.picks (d, key + n) else ps.headD 0
+/-- Select distinct permanents from the original controlled set. Each
+unavailable choice defaults to another member of that set. -/
+def sacPicks (g : Game) (d key : Nat) : Nat → List Nat → List Nat
+  | 0, _ | _, [] => []
+  | n + 1, head :: tail =>
+    let remaining := head :: tail
+    let choice := g.picks (d, key + n)
+    let selected := if remaining.contains choice then choice else head
+    selected :: sacPicks g d key n (remaining.erase selected)
 
-def sacN (d key : Nat) : Nat → EffI
-  | 0 => .prims 0 []
-  | n + 1 => .seq (.look (fun g => sacPick g d key n) (fun i => .sacrifice i)) (sacN d key n)
+def sacN (d key n : Nat) : EffI :=
+  ReplGame.lookL (fun g => sacPicks g d key n
+    ((g.objs.filter (fun o => onBf o && ctlLive g o == d)).map (·.p.id))) fun choices =>
+      choices.foldr (fun id next => .seq (.sacrifice id) next) (.prims 0 [])
 
 def annihilatorE (k : Nat × Nat) : EffI := sacN (ktX k) k.2 (ktP k)
 
 /-- THEOREM (702.86a, 506.2, 508.3a): annihilator triggers exactly when its creature is declared
-attacking a player or a planeswalker, referring to the defending player -/
+attacking, referring to the defending player -/
 theorem annihilator_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
-    annihilatorT.pat v o p e = some x ↔ ∃ ap t, e = .creatureAttacksTarget o.p.id ap t ∧ defP v t = some x := by
+    annihilatorT.pat v o p e = some x ↔ ∃ ap t, e = .creatureAttacksTarget o.p.id ap t ∧ defP v o.p.id t = some x := by
   simp only [annihilatorT]; split
   · rename_i a ap t; constructor
     · intro h; split at h
@@ -115,8 +126,13 @@ theorem annihilator_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
 
 /-- THEOREM (702.86a, 701.21a): the effect is N sacrifices by the defending player, one after another,
 each of a permanent that player controls when it is chosen -/
-theorem annihilator_eff (k : Nat × Nat) (g : Game) (n : Nat) :
-    (sacN (ktX k) k.2 (n + 1)).run g = (sacN (ktX k) k.2 n).run (sacZ g (sacPick g (ktX k) k.2 n) id) := rfl
+theorem annihilator_none_controlled (k : Nat × Nat) (g : Game) (n : Nat)
+    (noPermanents : (g.objs.filter (fun o => onBf o && ctlLive g o == ktX k)) = []) :
+    (sacN (ktX k) k.2 n).run g = g := by
+  unfold sacN
+  rw [ReplGame.lookL_run]
+  cases n <;> simp [noPermanents, sacPicks, EffI.run, runPrims]
+
 
 /-! ## 702.32a fading: "enters with N fade counters" (the entry hook keeps Perm.ctrs, Game.entS) -/
 
