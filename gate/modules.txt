@@ -328,6 +328,7 @@ CR/Embalm
 CR/Emblem
 CR/EmblemLoop
 CR/Encore
+CR/EndPhase
 CR/EndureLoop
 CR/Enlist
 CR/EnterAttackConvoke
