@@ -566,15 +566,19 @@ private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (sta
   | .none, .damage player assignments => damage [] player assignments
   | .damage groups, .damage player assignments => damage groups player assignments
   | .none, .game (.attack attacks) => { game := applyInput state.game (.attack attacks) }
-  | .none, .game (.block []) =>
-    match orderedBlocks n state.game [] with
-    | none => state
-    | some blocks => { game := applyInput state.game (.block blocks) }
+  | .none, .game (.block blocks) =>
+    if teamTurns state.game.cc.c.ps.s.g then
+      { game := applyInput state.game (.block blocks) }
+    else if blocks.isEmpty then
+      match orderedBlocks n state.game [] with
+      | none => state
+      | some combined => { game := applyInput state.game (.block combined) }
+    else state
   | .none, .game (.fight []) =>
     match orderedDamage n state.game [] with
     | none => state
     | some assignments => { game := applyInput state.game (.fight assignments) }
-  | .none, .game (.block _) | .none, .game (.fight _) => state
+  | .none, .game (.fight _) => state
   | .none, .game input =>
     if initialCombatAnnouncementPending state.game then state
     else { game := applyInput state.game input }
@@ -585,6 +589,13 @@ def declarationStep (state : DeclarationState) (input : DeclarationInput) : Decl
 
 def declarationRun (inputs : List DeclarationInput) (state : DeclarationState) : DeclarationState :=
   inputs.foldl (declarationStep D R ctr cpy dest tgt legal X a) state
+
+/-- A defending team submits one combined block through the declaration gate. -/
+theorem team_block_uses_combined_gate (game : FC) (blocks : BDecl)
+    (shared : teamTurns game.cc.c.ps.s.g = true) :
+    declarationStep D R ctr cpy dest tgt legal X a ⟨game, .none⟩ (.game (.block blocks)) =
+      ⟨dstep D R ctr cpy dest tgt legal X a game (.block blocks), .none⟩ := by
+  simp [declarationStep, declarationStepUsing, shared]
 
 theorem pass_cannot_skip_initial_combat_announcement (game : FC)
     (required : initialCombatAnnouncementPending game = true) :
@@ -663,7 +674,14 @@ private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FI
   | game i =>
     cases i with
     | attack attacks => cases pending <;> first | exact valid | exact ordinary game (.attack attacks) valid
-    | block blocks => cases pending <;> cases blocks <;> first | exact valid | exact emptyBlocks
+    | block blocks =>
+      cases pending <;> try exact valid
+      simp only [declarationStepUsing]
+      split
+      · exact ordinary game (.block blocks) valid
+      · split
+        · exact emptyBlocks
+        · exact valid
     | fight assignments => cases pending <;> cases assignments <;> first | exact valid | exact emptyDamage
     | concede player => cases pending <;> exact ordinary game (.concede player) valid
     | _ =>

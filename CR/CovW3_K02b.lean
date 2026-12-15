@@ -504,6 +504,19 @@ private def alternatingTeamDamage : FC :=
     cc.dfd := fun id => if id == 5 then .pl 1 else .pl 3
     cc.c.ps.s.g := board }
 
+private def alternatingTeamBlocks : FC :=
+  { alternatingTeamDamage with pos.step := .blockers, cc.blk := [], cc.blocksDeclared := false }
+
+private def teamBlock (blocks : DeclGate.BDecl) : FC :=
+  let rules := { reselectionRules (.pl 2) with table := ⟨4, by decide⟩ }
+  (DeclGate.declarationRun {} rules
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false [.game (.block blocks)] ⟨alternatingTeamBlocks, .none⟩).game
+
+#guard (teamBlock [(11, 5), (9, 7)]).cc.blk == [(11, 5), (9, 7)]
+#guard !(teamBlock [(7, 5)]).cc.blocksDeclared
+#guard (teamBlock []).cc.blocksDeclared
+
 private def teamDamageAssignments : List (Nat × DeclGate.DamageDecl) :=
   [(0, [(5, .obj 9, 3)]), (2, [(7, .obj 11, 3)]), (1, [(9, .obj 5, 3)]), (3, [(11, .obj 7, 3)])]
 

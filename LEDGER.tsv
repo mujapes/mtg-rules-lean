@@ -2964,7 +2964,7 @@ rule	class	status	theorem	needs	note
 805.10a	behaviour	proved	MultiR102.atk_teammate; TeamR105.shared_combat_player_roles	B2	The attacking side consists of live active-team seats. Live opposing seats may defend.
 805.10b	behaviour	proved	MultiR102.moved_atk	B2	
 805.10c	behaviour	partial	Choice.choosePlayerRef_member	Shared team turns	Combat effects can choose one attacking player from the controllers of the creatures a specified blocker blocks, or from the attacking side when no blocker is specified. Effects must supply the appropriate combat reference.
-805.10d	behaviour	partial	DeclM.block_eligible	Shared team turns	Two-Headed Giant accepts blockers on the defending team for a player, planeswalker, or battle in a single proposal.
+805.10d	behaviour	partial	DeclM.block_eligible; DeclGate.team_block_uses_combined_gate	Shared team turns	Two-Headed Giant accepts blockers on the defending team for a player, planeswalker, or battle in a single proposal. The declaration runner accepts the team’s combined input and sends it through the whole-declaration gate.
 805.10e	behaviour	partial	GameValidStack.rememberDefenders_removed; Choice.withDefendingPlayer_run	Shared team turns	Afflict and the combat chooser read the last recorded defender when a move or step transition removes the attacker. Effects supply the relevant attacker list; intra-effect changes remain open.
 805.10f	behaviour	partial	CovR95a.assign_tba; DeclGate.orderedDamage_passes_combined_order	Shared team turns	The ordered and incremental entry points collect the attacking side’s announcements before the defending side’s. Callers carry any pending announcements until the combined input is ready.
 806.1	behaviour	proved	TeamR105.ffa_individual	B2	
