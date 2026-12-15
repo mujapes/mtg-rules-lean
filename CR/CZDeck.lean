@@ -1265,8 +1265,29 @@ def schemePriorityReady (R : Rules) (s : FC) : Bool :=
     (List.range w.g.pls.length).any (fun owner =>
       archenemy w.g owner && (ups w.g kScheme owner).any (schemeToClear w.g owner))
 
+/-- 704.6e turns a non-ongoing scheme face down and puts the new object
+on the bottom without an abandon event. -/
+private def clearRebornScheme (owner old : Nat) (c : CS) : CS :=
+  let g := c.ps.s.g
+  match objById g old with
+  | some object =>
+    if object.zone == .command && schemeToClear g owner old && !object.token then
+      let moved := (EffI.move old .command).run g
+      setGame { bottomNewScheme owner old g.fresh moved with evs := g.evs } c
+    else c
+  | none => c
+
+private def clearRebornFor (owner : Nat) (c : CS) : CS :=
+  if archenemy c.ps.s.g owner then
+    (ups c.ps.s.g kScheme owner).foldl (fun state old => clearRebornScheme owner old state) c
+  else c
+
+private def clearRebornSchemes (c : CS) : CS :=
+  if schemeTriggerOutstanding c.ps.s then c
+  else (List.range c.ps.s.g.pls.length).foldl (fun state owner => clearRebornFor owner state) c
+
 def applySchemeCleanup (s : FC) : FC :=
-  { s with cc := { s.cc with c := setGame (clearSchemes s.cc.c.ps.s) s.cc.c } }
+  { s with cc := prune { s.cc with c := clearRebornSchemes s.cc.c } }
 
 def schemePriority (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (s : FC) : FC :=
@@ -1288,16 +1309,85 @@ def archenemyRun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn) (s : FC) : FC :=
   is.foldl (archenemyStep R ctr cpy dest tgt legal X a) s
 
+private theorem clearRebornScheme_ok (owner old : Nat) (c : CS) (ok : Inv c)
+    (stacked : Valid₆ c.ps.s) : Inv (clearRebornScheme owner old c) ∧
+      Valid₆ (clearRebornScheme owner old c).ps.s := by
+  unfold clearRebornScheme
+  dsimp only
+  split
+  · rename_i object found
+    split
+    · rename_i selected
+      have command : object.zone = .command := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at selected
+        exact selected.1.1
+      let effect : EffI := .move old .command
+      let moved := effOf (fun _ => effect) (0, 0) c.ps.s
+      let moving : CS := { c with ps.s := moved }
+      have typed := effOf_T2 (fun _ => effect) (0, 0) c.ps.s ⟨ok.1, ok.2.1⟩
+      have shape := planar_move_zt c.ps.s.g old object found command ok.1.2
+      have movedOK : Inv moving := ⟨typed.1, typed.2, tokens_zt _ _ shape ok.2.2⟩
+      have movedStack : Valid₆ moved :=
+        (v6_iff moved).mpr (effOf_v6x none (fun _ => effect) (0, 0) c.ps.s ((v6_iff c.ps.s).mp stacked))
+      let finished := { bottomNewScheme owner old c.ps.s.g.fresh moved.g with evs := c.ps.s.g.evs }
+      have frame := bottomNewScheme_book owner old c.ps.s.g.fresh moved.g
+      have same : finished.objs = moved.g.objs := frame.1
+      have ids : finished.objs.map (fun o => (o.p.id, o.zone)) =
+          moved.g.objs.map (fun o => (o.p.id, o.zone)) := by rw [same]
+      exact ⟨setGame_inv_of_fresh_le finished moving movedOK ids frame.2.1 (congrArg (List.map zt) same),
+        v6_of_back moved _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) movedStack⟩
+    · exact ⟨ok, stacked⟩
+  · exact ⟨ok, stacked⟩
+
+private theorem clearRebornSchemes_preserves (P : CS → Prop)
+    (single : ∀ owner old state, P state → P (clearRebornScheme owner old state))
+    (c : CS) (initial : P c) : P (clearRebornSchemes c) := by
+  have forOwner (owner : Nat) (state : CS) (ok : P state) : P (clearRebornFor owner state) := by
+    have run (ids : List Nat) (state : CS) (valid : P state) :
+        P (ids.foldl (fun state old => clearRebornScheme owner old state) state) := by
+      induction ids generalizing state with
+      | nil => exact valid
+      | cons id rest ih => exact ih _ (single owner id state valid)
+    unfold clearRebornFor
+    split
+    · exact run _ state ok
+    · exact ok
+  have run (owners : List Nat) (state : CS) (valid : P state) :
+      P (owners.foldl (fun state owner => clearRebornFor owner state) state) := by
+    induction owners generalizing state with
+    | nil => exact valid
+    | cons owner rest ih => exact ih _ (forOwner owner state valid)
+  unfold clearRebornSchemes
+  split
+  · exact initial
+  · exact run _ c initial
+
 theorem applySchemeCleanup_ok (s : FC) (h : FCOK s) : FCOK (applySchemeCleanup s) := by
-  let g := clearSchemes s.cc.c.ps.s
-  have same : g.objs = s.cc.c.ps.s.g.objs := (clearSchemes_book s.cc.c.ps.s).1
-  have fresh : g.fresh = s.cc.c.ps.s.g.fresh := (clearSchemes_book s.cc.c.ps.s).2.1
-  have ids : g.objs.map (fun o => (o.p.id, o.zone)) = s.cc.c.ps.s.g.objs.map (fun o => (o.p.id, o.zone)) := by
-    rw [same]
-  have zoneToken : g.objs.map zt = s.cc.c.ps.s.g.objs.map zt := by rw [same]
-  refine ⟨setGame_inv g s.cc.c h.1 ids fresh zoneToken, ?_, ?_⟩
-  · exact v6_of_back s.cc.c.ps.s _ (keeps_of_map _ _ ids.symm) (fun _ entry _ => entry) h.2.1
-  · simpa only [CombatOK, applySchemeCleanup, setGame, onBfId, (clearSchemes_book s.cc.c.ps.s).1] using h.2.2
+  have cleaned := clearRebornSchemes_preserves (fun c => Inv c ∧ Valid₆ c.ps.s)
+    (fun owner old c ok => clearRebornScheme_ok owner old c ok.1 ok.2)
+    s.cc.c ⟨h.1, h.2.1⟩
+  exact ⟨cleaned.1, cleaned.2, prune_ok _⟩
+
+theorem applySchemeCleanup_events (s : FC) :
+    (applySchemeCleanup s).cc.c.ps.s.g.evs = s.cc.c.ps.s.g.evs := by
+  apply clearRebornSchemes_preserves (fun state => state.ps.s.g.evs = s.cc.c.ps.s.g.evs)
+  · intro owner old state unchanged
+    unfold clearRebornScheme
+    dsimp only
+    split
+    · split <;> exact unchanged
+    · exact unchanged
+  · rfl
+
+theorem applySchemeCleanup_prio (n : Nat) (s : FC) (h : FCPrio n s) :
+    FCPrio n (applySchemeCleanup s) := by
+  refine ⟨clearRebornSchemes_preserves (PrioOK n) ?_ s.cc.c h.1, h.2⟩
+  intro owner old state priority
+  unfold clearRebornScheme
+  dsimp only
+  split
+  · split <;> exact priority
+  · exact priority
 
 theorem schemePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
     (h : FCOK s) (hp : FCPrio R.table.n s) (hs : Settled s) :
@@ -1306,7 +1396,7 @@ theorem schemePriority_ok (R ctr cpy dest tgt legal X) (s : FC)
       Settled (schemePriority R ctr cpy dest tgt legal X s) := by
   unfold schemePriority
   split
-  · have settle := GameLeaveAll.purgeFC_all R (applySchemeCleanup s) (applySchemeCleanup_ok s h) hp
+  · have settle := GameLeaveAll.purgeFC_all R (applySchemeCleanup s) (applySchemeCleanup_ok s h) (applySchemeCleanup_prio _ s hp)
     exact GameLeaveAll.annFC_all R ctr cpy dest tgt legal X _ settle.1 settle.2.1 settle.2.2
   · exact ⟨h, hp, hs⟩
 
