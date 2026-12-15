@@ -239,7 +239,8 @@ private def jump (R : Rules) (X : RCtx) (s : FC) (step : Step) (allowSkip : Bool
   let c := settleC R { ready.c with ps, pools := emptyPoolsK (fun _ => 0) ready.c.pools, fireK := fun _ => 0 }
   let newTurn := p.turn != s.pos.turn
   { s with
-    pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length }
+    pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length,
+                             joinedR := c.ps.s.g.reatk.length }
     casts := if newTurn then 0 else s.casts
     acts := if newTurn then [] else s.acts
     turnNo := if newTurn then s.turnNo + 1 else s.turnNo
@@ -264,6 +265,13 @@ def endCombat (R : Rules) (X : RCtx) (s : FC) : FC :=
     let (ready, step, resumeFrom) := preparedCombatExit s
     jump R X ready step true resumeFrom
   else s
+
+/-- Ending combat retires every reselection from the combat it closes. -/
+theorem end_combat_retires_reselections (R : Rules) (X : RCtx) (s : FC)
+    (combat : PhaseOrder.isCombat s.pos.step = true) :
+    let next := endCombat R X s
+    next.cc.c.ps.s.g.reatk.drop next.cc.joinedR = [] := by
+  simp [endCombat, combat, jump]
 
 private theorem combatExit_typed (s : FC) (valid : T2 s.cc.c.ps.s) :
     T2 (preparedCombatExit s).1.cc.c.ps.s := by

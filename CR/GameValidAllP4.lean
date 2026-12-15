@@ -1172,7 +1172,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     -- 506.1: a new combat starts with no attackers, blocks or damage steps; 506.4/508.4: outside the
     -- combat steps nothing is attacking (joins made there are used up, never carried into combat)
     let cc0 := if f.pos.step = .attackers || f.pos.step = .blockers || f.pos.step = .damage || f.pos.step = .endCombat then s.cc
-      else { c := s.cc.c, prot := s.cc.prot, joined := s.cc.c.ps.s.g.joinAtk.length }
+      else { c := s.cc.c, prot := s.cc.prot, joined := s.cc.c.ps.s.g.joinAtk.length,
+             joinedR := s.cc.c.ps.s.g.reatk.length }
     let nextC := settleC R { s.cc.c with
       ps := f.ps
       pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools
