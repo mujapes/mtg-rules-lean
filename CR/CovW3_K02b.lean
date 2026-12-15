@@ -1,3 +1,4 @@
+import CR.CostGate
 import CR.Canon
 import CR.CovW3_K02
 import CR.MultiR102
@@ -352,6 +353,54 @@ private def declareAgainst (defender : Nat) : FC :=
 #guard (declareAgainst 2).cc.atk.isEmpty
 #guard !(declareAgainst 2).cc.attacksDeclared
 
+private def snowAttack (start : FC) : FC :=
+  let costs : CostGate.CRules := { D := { aTgts := fun _ => [.pl 1] }, aCost := fun _ _ => { colored := {}, generic := 0, snowS := 1 } }
+  CostGate.cstep costs (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false start (.attack [(5, .pl 1)])
+
+private def attackWithMana : FC :=
+  { singleDefenderDeclaration with cc.c.pools := [{ c := 1 }, {}, {}] }
+
+private def attackWithSnowMana : FC :=
+  { attackWithMana with cc.c.snow := fun player => if player == 0 then 1 else 0 }
+
+#guard !(snowAttack attackWithMana).cc.attacksDeclared
+#guard (CostGate.poolOf (snowAttack attackWithMana) 0).c == 1
+#guard (snowAttack attackWithSnowMana).cc.attacksDeclared
+#guard (snowAttack attackWithSnowMana).cc.c.snow 0 == 0
+#guard (CostGate.poolOf (snowAttack attackWithSnowMana) 0).c == 0
+#guard (CostGate.poolOf (snowAttack { attackWithSnowMana with pos.step := .beginCombat }) 0).c == 1
+
+private def manaSource : GO :=
+  { attacker with p := { attacker.p with id := 13, name := 13 } }
+
+private def attackPaymentRules : Rules :=
+  { reselectionRules (.pl 2) with
+    mab := fun name => if name == 13 then [{ out := { c := 1 } }] else [] }
+
+private def attackPaymentCosts : CostGate.CRules :=
+  { D := { aTgts := fun _ => [.pl 1] }
+    aCost := fun game _ =>
+      { colored := {}, generic := if (findBf game.cc.c.ps.s.g 13).any (·.p.tapped) then 2 else 1 } }
+
+private def unfundedAttack : Option CostGate.DeclarationPayment :=
+  let start := singleDefenderDeclaration
+  let start := { start with
+    cc.c.ps.s.g.objs := start.cc.c.ps.s.g.objs ++ [manaSource]
+    cc.c.ps.s.g.fresh := 14 }
+  CostGate.quote attackPaymentCosts attackPaymentRules start (.attack [(5, .pl 1)])
+
+private def commitAttack (payment : CostGate.DeclarationPayment) : Option FC :=
+  CostGate.finish attackPaymentCosts attackPaymentRules
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false payment
+
+#guard (unfundedAttack.bind commitAttack).isNone
+#guard ((unfundedAttack.map fun payment => CostGate.fund attackPaymentRules payment 13 0).bind
+    commitAttack).any fun game =>
+  game.cc.attacksDeclared && game.cc.atk == [5] && game.cc.c.ps.s.stack.isEmpty &&
+    (CostGate.poolOf game 0).c == 0 && (findBf game.cc.c.ps.s.g 13).any (·.p.tapped)
+
 private def competingAttackRequirements : DeclGate.DRules :=
   { aTgts := fun _ => [.pl 1, .pl 2]
     aReqs := fun _ => [fun attacks => attacks.contains (5, .pl 2)] }
@@ -390,6 +439,23 @@ private def twoDefenderBlockDeclaration : FC :=
     cc.atk := [5, 7]
     cc.dfd := fun id => if id == 5 then .pl 1 else .pl 2
     cc.c.ps.s.g := { g with objs := g.objs ++ [firstBlocker, secondBlocker], fresh := 12 } }
+
+private def blockPaymentCosts : CostGate.CRules :=
+  { bPayer := fun _ => 1, bCost := fun _ _ => { colored := {}, generic := 1 } }
+
+private def unfundedBlock : Option CostGate.DeclarationPayment :=
+  let start := twoDefenderBlockDeclaration
+  let source := { manaSource with owner := 1, p.ctrl := 1 }
+  let start := { start with
+    cc.c.ps.s.g.objs := start.cc.c.ps.s.g.objs ++ [source]
+    cc.c.ps.s.g.fresh := 14 }
+  CostGate.quote blockPaymentCosts attackPaymentRules start (.block [(9, 5)])
+
+#guard (unfundedBlock.map fun payment => CostGate.fund attackPaymentRules payment 13 0).any fun funded =>
+  funded.game.cc.c.ps.holder == 0 && (CostGate.poolOf funded.game 1).c == 1 &&
+    (CostGate.finish blockPaymentCosts attackPaymentRules
+      (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+      {} false funded).any fun game => game.cc.blk == [(9, 5)] && (CostGate.poolOf game 1).c == 0
 
 private def blockCountRun (inputs : List FIn) : FC :=
   let start := twoDefenderBlockDeclaration
