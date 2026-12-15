@@ -1971,8 +1971,8 @@ rule	class	status	theorem	needs	note
 702.62c	behaviour	proved-guarded	CovW2_K22b.suspend_refuses_prohibited_cast; CastGate.cannot_cast_cannot_suspend	BK/702.62-Suspend	The real suspend special action checks split second, land and legendary spell restrictions, the card's permitted casting window, and active configured casting prohibitions. Only the suspend cost is paid.
 702.62d	behaviour	proved	CovW2_K22c.suspend_cast	BK/702.62-Suspend	cited only in module header CostCompose | W2: proved
 702.63	heading	open			cited only in module header Fading
-702.63a	behaviour	proved	KwVanishing.loop		
-702.63b	behaviour	open		BK/702.63-Vanishing	W3 open: "when the last time counter is removed" needs counter events with their kind: Event.ctr carries no kind (Prim.ctr/unctr log .ctr t n for any kind)
+702.63a	behaviour	proved-guarded	KwVanishing.loop; CovW3_K21.vanishingLast_matches		The configured entry counters, controller-upkeep removal and separate last-counter sacrifice use the same time-counter kind.
+702.63b	behaviour	proved-guarded	CovW3_K21.vanishingLast_matches	BK/702.63-Vanishing	The two trigger rows need no printed number. A positive-to-zero removal of the time-counter kind schedules sacrifice, including removal by another effect.
 702.63c	behaviour	proved	CovW3_K21.each_separately	BK/702.63-Vanishing	cited only in module header KwInstances | W3: vanishing row; one trigger per instance
 702.64	heading	open			
 702.64a	behaviour	proved	CovSweep_Dmg.absorb_prevents		SWEEP: proved on the machine (CovSweep_Dmg.absorb_prevents)

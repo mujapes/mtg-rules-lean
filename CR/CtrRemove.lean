@@ -79,10 +79,10 @@ battlefield) changes nothing and is no event -/
 theorem prim_unctr_none (src : Nat) (g : Game) (t k n : Nat) (h : n = 0 ∨ ctrsAt g t k = 0) :
     prim src g (.unctr t k n) = g := by simp [prim, h]
 
-/-- otherwise it is remC on permanent t and one counter event for the number actually removed -/
+/-- otherwise it is remC on permanent t and records the quantity and kind removed -/
 theorem prim_unctr (src : Nat) (g : Game) (t k n : Nat) (hn : n ≠ 0) (hc : ctrsAt g t k ≠ 0) :
     prim src g (.unctr t k n) = { onObj g t (fun o => { o with p := remC k n o.p }) with
-      evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] } := by
+      evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int)), namedCounterRemoval g t k n] } := by
   simp [prim, hn, hc]
 
 /-- the event's amount is never zero (122.1: the removal happened) -/

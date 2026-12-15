@@ -198,6 +198,12 @@ def specialCounterPlacement (g : Game) (id : Nat) (kind : SpecialCounterKind) (a
 def namedCounterPlacement (g : Game) (id kind amount : Nat) : Event :=
   counterPlacementEvent id kind (ctrsAt g id kind) amount
 
+/-- A named counter removal records the kind and the counts on
+both sides of the event. Its decreasing count cannot match a placement. -/
+def namedCounterRemoval (g : Game) (id kind amount : Nat) : Event :=
+  let before := ctrsAt g id kind
+  .ext counterPlacementEventTag [id, kind, before, Int.ofNat (before - amount)]
+
 /-- The nonempty counter families a permanent receives as it enters. -/
 def entryCounterKinds (p : SB.Perm) : List Int :=
   p.ctrs.eraseDups.map Int.ofNat ++
@@ -303,7 +309,7 @@ def prim (src : Nat) (g : Game) : Prim → Game
       stampCounterKind { onObj g t (fun o => { o with p := addC k n o.p }) with
         evs := g.evs ++ [.ctr t n, namedCounterPlacement g t k n] } t k
   | .unctr t k n => if n = 0 ∨ ctrsAt g t k = 0 then g else
-      { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int))] }
+      { onObj g t (fun o => { o with p := remC k n o.p }) with evs := g.evs ++ [.ctr t (-((min n (ctrsAt g t k) : Nat) : Int)), namedCounterRemoval g t k n] }
   | .heal t n => if n = 0 ∨ !present g t then g else onObj g t (fun o => { o with p := { o.p with damage := o.p.damage - n } })
   | .loy t n => if n = 0 ∨ !present g t then g else
       stampSpecialCounter

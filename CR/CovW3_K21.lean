@@ -630,7 +630,7 @@ theorem training_eff (k : Nat × Nat) (g : Game) :
 /-! ## 702.32 fading N (counters kept in Perm.ctrs) -/
 
 def CKfade : Nat := 40
-def CKtime : Nat := 41
+def CKtime : Nat := 4
 
 def fadingT : KT := { flag := fFading, pat := fun v o _ e => upkP v o e }
 
@@ -719,6 +719,25 @@ def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with
   | .zone _ n _ .battlefield => if n != o.p.id && (v.objs.any fun y => y.p.id == n && y.p.isCreature) then some n else none
   | _ => none }
 def vanishingT : KT := { flag := fVanishing, pat := fun v o _ e => if o.p.ctrs.contains CKtime then upkP v o e else none }
+
+def vanishingUpkeepE (key : Nat × Nat) : EffI :=
+  .prims key.1 [.unctr key.1 CKtime 1]
+
+/-- The separate sacrifice trigger tests the counter event itself.
+Later changes to the number of counters do not undo the trigger. -/
+def vanishingLastT : KT := { flag := fVanishing, pat := fun _ o _ e => match e with
+  | .ext tag [id, kind, old, 0] =>
+    if tag == counterPlacementEventTag && id == (o.p.id : Int) &&
+        kind == (CKtime : Int) && decide (0 < old) then some o.p.id else none
+  | _ => none }
+
+def vanishingLastE (key : Nat × Nat) : EffI := .sacrifice key.1
+
+theorem vanishingLast_matches (g : Game) (o : GO) (parameter amount : Nat)
+    (nonempty : ctrsAt g o.p.id CKtime ≠ 0) (all : ctrsAt g o.p.id CKtime ≤ amount) :
+    vanishingLastT.pat g.view o parameter (namedCounterRemoval g o.p.id CKtime amount) = some o.p.id := by
+  have positive : 0 < ctrsAt g o.p.id CKtime := by omega
+  simp [vanishingLastT, namedCounterRemoval, Nat.sub_eq_zero_of_le all, positive]
 
 /-- THEOREM (702.40b, 702.69b, 702.60b, 702.43b, 702.58b, 702.63c, 702.112c, 702.24b-style): for a
 row whose condition matched the event, an object gives exactly as many triggers as it has instances
