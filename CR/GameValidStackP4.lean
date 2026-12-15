@@ -14,18 +14,59 @@ import CR.StickerClock
 namespace CR.GameValidStack
 open CR.Gm CR.GameValid
 
+def stormFlag : Nat := 207
+
+def stormEntry (g : Game) (entry : Nat × Nat) : Bool :=
+  isKT entry && !isGT entry && (g.kwT[ktJ entry]?).any (·.flag == stormFlag)
+
+/-- Reuse spell copying for each copy, preserving its choices and
+allocating a separate stack identity each time. -/
+def copyBatch (source : Nat) (controller : Option Nat) : Nat → WG → WG
+  | 0, s => s
+  | count + 1, s => copyBatch source controller count (copyWG s source controller)
+
+theorem copyBatch_preserves (source : Nat) (controller : Option Nat) (count : Nat)
+    (P : WG → Prop) (single : ∀ s, P s → P (copyWG s source controller))
+    (s : WG) (initial : P s) : P (copyBatch source controller count s) := by
+  induction count generalizing s with
+  | zero => exact initial
+  | succ count ih => exact ih _ (single _ initial)
+
+/-- Trigger controllers are encoded in the keyword entry. The live
+object witnesses that controller as an existing seat for the copy path. -/
+def stormController (g : Game) (entry : Nat × Nat) : Option Nat :=
+  (g.objs.find? (fun o => o.p.ctrl == ktC entry)).map (·.p.ctrl)
+
+def resolveStorm (entry : Nat × Nat) (s : WG) : WG :=
+  if stormEntry s.g entry then
+    match stormController s.g entry with
+    | some controller => copyBatch entry.1 (some controller) (ktX entry) s
+    | none => s
+  else s
+
+theorem resolveStorm_preserves (entry : Nat × Nat) (s : WG) (P : WG → Prop)
+    (single : ∀ t c, stormController s.g entry = some c → P t → P (copyWG t entry.1 (some c)))
+    (initial : P s) : P (resolveStorm entry s) := by
+  unfold resolveStorm
+  split
+  · split
+    · rename_i controller found
+      exact copyBatch_preserves _ _ _ P (fun t ht => single t controller found ht) s initial
+    · exact initial
+  · exact initial
+
 /-- resolving entry: effect-language part, then optionally counter a spell, then optionally copy one -/
 def effCC (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Nat) → WG → WG := fun x s =>
   let s' := effC (fun y => ((tbl y).1, (tbl y).2.1)) x s
   match (tbl x).2.2 with
-  | none => s'
+  | none => resolveStorm x s'
   | some t => copyWG s' t (ctlOf s'.g x.1)
 
 theorem effCC_T2 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : ∀ x s, T2 s → T2 (effCC tbl x s) := by
   intro x s h
   have h1 := effC_T2 (fun y => ((tbl y).1, (tbl y).2.1)) x s h
   unfold effCC; split
-  · exact h1
+  · exact resolveStorm_preserves _ _ T2 (fun t c _ ht => copy_T2 t _ (some c) ht) h1
   · exact copy_T2 _ _ _ h1
 
 def TMove.applyCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) : TMove → CS → CS

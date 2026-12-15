@@ -124,7 +124,7 @@ theorem effCC_v6x (e) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) 
     · exact effOf_v6x e _ x s h
     · exact counter_v6x e _ _ (effOf_v6x e _ x s h)
   unfold effCC; split
-  · exact h1
+  · exact resolveStorm_preserves _ _ (V6x e) (fun t c _ ht => copy_v6x e t _ (some c) ht) h1
   · exact copy_v6x e _ _ _ h1
 
 /-- popping the top entry: only a spell's own card loses its entry -/

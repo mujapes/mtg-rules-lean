@@ -104,7 +104,8 @@ theorem effC_fr (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, NG P (t
 theorem effCC_fr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, NG P (tbl y).1) (x) (s : WG) :
     FR P s (effCC tbl x s) := by
   unfold effCC; split
-  · fr_by effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s
+  · exact resolveStorm_preserves _ _ ((FR P) s)
+      (fun t c _ h => (copyWG_fr t _ (some c)).after h) (effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
   · exact (copyWG_fr _ _ _).after (effC_fr (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
 
 theorem sxoRun_fr (s : WG) : FR P s (sxoRun s) :=

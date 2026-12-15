@@ -103,7 +103,9 @@ theorem effC_hk (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, HKD (tb
 theorem effCC_hk (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) :
     WK s (effCC tbl x s) := by
   unfold effCC; split
-  · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (XE.hk ⟨rfl, rfl, rfl⟩)
+  · exact resolveStorm_preserves _ _ (WK s)
+      (fun t c _ h => h.trans (copyWG_hk t _ (some c)))
+      (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
   · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (copyWG_hk _ _ _)
 
 theorem sxoRun_hk (s : WG) : WK s (sxoRun s) :=

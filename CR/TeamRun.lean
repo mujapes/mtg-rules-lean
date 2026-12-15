@@ -270,7 +270,8 @@ theorem copyWG_tr (s : WG) (t : Nat) (c : Option Nat) : TR s (copyWG s t c) := b
 theorem effCC_tr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     TR s (effCC tbl x s) := by
   unfold effCC; split
-  · tr_by effC_tr _ x s
+  · exact resolveStorm_preserves _ _ (TR s)
+      (fun t c _ h => (copyWG_tr t _ (some c)).after h) (effC_tr _ x s)
   · exact (copyWG_tr _ _ _).after (effC_tr _ x s)
 
 theorem sxoRun_tr (s : WG) : TR s (sxoRun s) :=

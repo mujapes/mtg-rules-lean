@@ -23,7 +23,7 @@ open CR CR.Gm CR.GameValid CR.KwTrigGen CR.KwTrigRes CR.LayerStore CR.PTDepend C
 def fRampage : Nat := 201
 def fFlanking : Nat := 203
 def fFading : Nat := 205
-def fStorm : Nat := 207
+def fStorm : Nat := CR.GameValidStack.stormFlag
 def fModular : Nat := 208
 def fBushido : Nat := 209
 def fGraft : Nat := 211
@@ -711,7 +711,17 @@ def castSelfP (o : GO) : Event → Option Nat
   | .cast sid _ _ => if sid == o.p.id then some sid else none
   | _ => none
 
-def stormT : KT := { flag := fStorm, zone := .stack, pat := fun _ o _ e => castSelfP o e }
+/-- Count completed casts before this spell in the current turn.
+Resolution can happen much later, after more spells have been cast. -/
+def earlierCasts (v : GV) (spell : Nat) : Nat :=
+  (((v.evs.drop v.tst).takeWhile fun
+    | .cast id _ _ => id != spell
+    | _ => true).filter fun
+    | .cast _ _ _ => true
+    | _ => false).length
+
+def stormT : KT := { flag := fStorm, zone := .stack, pat := fun v o _ e =>
+  (castSelfP o e).map fun spell => earlierCasts v spell }
 def gravestormT : KT := { flag := fGravestorm, zone := .stack, pat := fun _ o _ e => castSelfP o e }
 def rippleT : KT := { flag := fRipple, zone := .stack, pat := fun _ o _ e => castSelfP o e }
 def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }

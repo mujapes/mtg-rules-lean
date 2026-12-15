@@ -126,7 +126,8 @@ theorem effC_or (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : OR s 
 theorem effCC_or (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     OR s (effCC tbl x s) := by
   unfold effCC; split
-  · or_by effC_or _ x s
+  · exact resolveStorm_preserves _ _ (OR s)
+      (fun t c _ h => (copyWG_or t _ (some c)).after h) (effC_or _ x s)
   · exact (copyWG_or _ _ _).after (effC_or _ x s)
 
 theorem sxoRun_or (s : WG) : OR s (sxoRun s) :=
