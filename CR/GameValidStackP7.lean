@@ -793,11 +793,13 @@ def turnCombatRangeRows (g : Game) : List (List Int) :=
   combatRangeRowsWithRing ((g.ext combatRangeTag).filter fun row => !isCombatRangeRingRow row)
     (liveCombatRangeRing g.pls.length g)
 
+/-- Configure seat ranges, retaining any seating snapshot already taken
+for this turn. -/
 def withCombatRanges (g : Game) (ranges : Nat → Option Nat) : Game :=
   let rows := (List.range g.pls.length).filterMap fun seat =>
     (ranges seat).map fun range => [(seat : Int), (range : Int)]
   { g with ext := fun tag => if tag == combatRangeTag then
-      combatRangeRowsWithRing rows (liveCombatRangeRing g.pls.length g)
+      combatRangeRowsWithRing rows (combatRangeRing g.pls.length g)
     else g.ext tag }
 
 private def combatRange (g : Game) (seat : Nat) : Option Nat :=

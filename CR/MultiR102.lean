@@ -216,7 +216,8 @@ theorem four_seat_reselection_range_gap :
     let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
     let departed := { configured with
       c.ps.s.g.pls := [player, { player with lost := true }, player, player] }
-    let beforeTurn := fsOf { s with cc := departed }
+    let resumed := withMultiplayerCombatRanges options { s with cc := departed }
+    let beforeTurn := fsOf resumed
     let nextTurn := withXqT [] 4 ⟨2, 2, .untap⟩ beforeTurn
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
@@ -225,6 +226,7 @@ theorem four_seat_reselection_range_gap :
       (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 ∧
       configuredReselectionInRange departed (5, .pl 1) = true ∧
       reatkOK departed (5, .pl 1) = false ∧ reatkOK departed (5, .pl 2) = false ∧
+      reatkOK resumed.cc (5, .pl 2) = false ∧
       inR options 4 nextTurn.g 0 2 = true := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
