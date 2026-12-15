@@ -253,6 +253,32 @@ def dstepOrderedBlocks (s : FC) (groups : List (Nat × BDecl)) : FC :=
   | none => s
   | some blocks => dstep D R ctr cpy dest tgt legal X a s (.block blocks)
 
+/-- Accept one defender's blocks. A partial result holds the submitted
+groups without advancing the game. The last submission commits only a
+complete declaration accepted by both gates. -/
+def submitBlockGroup (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
+    Option (Sum (List (Nat × BDecl)) FC) :=
+  let order := blockerDeclarationOrder R.table.n s
+  if s.pos.step == .blockers && !s.cc.c.ps.stepDone && !s.cc.blocksDeclared &&
+      submitted.map (·.1) == order.take submitted.length &&
+      order[submitted.length]? == some defender &&
+      blocksForDefender s defender blocks == blocks &&
+      decide blocks.Nodup && blocks.all (blkPairs s).contains then
+    let groups := submitted ++ [(defender, blocks)]
+    if groups.length < order.length then some (.inl groups)
+    else do
+      let combined ← orderedBlocks R.table.n s groups
+      if blockProposalOK s.cc combined && gate D s (.block combined) then
+        some (.inr (dstep D R ctr cpy dest tgt legal X a s (.block combined)))
+      else none
+  else none
+
+theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat × BDecl))
+    (defender : Nat) (blocks : BDecl)
+    (wrong : (blockerDeclarationOrder R.table.n s)[submitted.length]? ≠ some defender) :
+    submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = none := by
+  simp [submitBlockGroup, wrong]
+
 def drun (is : List FIn) (s : FC) : FC := is.foldl (dstep D R ctr cpy dest tgt legal X a) s
 
 /-- the inputs the gate lets through, in order -/

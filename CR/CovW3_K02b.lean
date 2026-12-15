@@ -375,6 +375,23 @@ private def applyDefenderBlocks (groups : List (Nat × DeclGate.BDecl)) : FC :=
 #guard (applyDefenderBlocks orderedDefenderBlocks).cc.blk == [(9, 5), (11, 7)]
 #guard (applyDefenderBlocks orderedDefenderBlocks.reverse).cc.blk.isEmpty
 
+private def submitDefenderBlocks (start : FC) (groups : List (Nat × DeclGate.BDecl))
+    (defender : Nat) (blocks : DeclGate.BDecl) :=
+  DeclGate.submitBlockGroup twoDefenderBlockRules (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false start groups defender blocks
+
+#guard (submitDefenderBlocks twoDefenderBlockDeclaration [] 2 [(11, 7)]).isNone
+#guard (submitDefenderBlocks twoDefenderBlockDeclaration [] 1 [(11, 7)]).isNone
+#guard match submitDefenderBlocks twoDefenderBlockDeclaration [] 1 [(9, 5)] with
+  | some (.inl groups) => groups == [(1, [(9, 5)])]
+  | _ => false
+#guard match submitDefenderBlocks twoDefenderBlockDeclaration [(1, [(9, 5)])] 2 [(11, 7)] with
+  | some (.inr result) => result.cc.blk == [(9, 5), (11, 7)] &&
+      (submitDefenderBlocks result [] 1 [(9, 5)]).isNone
+  | _ => false
+#guard (submitDefenderBlocks twoDefenderBlockDeclaration [(1, [(9, 5)])] 2 []).isNone
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩
