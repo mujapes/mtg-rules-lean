@@ -126,6 +126,8 @@ theorem chapter_on_main (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (hm : p.st
     rw [chapter_iff]; exact ⟨_, _, by rw [hid], by omega, by omega, rfl⟩
   have hk := kt_fires_mem _ _ o' ho' hd (by simp [triggerFacePublic, hz, publicZ]) j chapterT ht hz _ hc _ hx
   rw [trigCtl_bf o' hz] at hk
+  unfold entW queueStateTriggers
+  apply List.mem_append_left
   exact kt_begT_more R.abil p _ R.tmore R.tonce _ _ _ (by simpa [entryFaceTurnEvents, hm, List.append_assoc] using List.mem_append_left (stepTbaEvents R X p s.g) he)
     (List.mem_append_left _ hk) hon
 
