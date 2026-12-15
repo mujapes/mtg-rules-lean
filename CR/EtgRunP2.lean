@@ -108,6 +108,10 @@ theorem cplay_er (R : Rules) (X : RCtx) (ctr cpy dest tgt L) :
 /-! ## the rules' own turn flow (FC) -/
 
 theorem entW_er (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : ER L s (entW R X p s) := by
+  let entered := entW0 R X p s
+  let more := phEvs p s.g ++ entryFaceTurnEvents p s.g entered.g ++
+    loreEvs p s.g ++ stepTbaEvents R X p s.g
+  change ER L s (begT R.abil p entered R.tmore R.tonce more)
   refine (begT_er _ _ _).after ?_
   show ER L s (entW0 R X p s)
   unfold entW0; split
