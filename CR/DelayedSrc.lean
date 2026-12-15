@@ -1,6 +1,7 @@
 import CR.GameValidAllP1
 import CR.GameValidP3
 import CR.GameSpell
+import CR.GameValidStackP6
 /-!
 # 603.7a/b/d/e: delayed triggered abilities in the loop: source, controller, once (R22)
 
@@ -36,6 +37,23 @@ theorem spell_delay_source_controller (g : Game) (spell ability : Nat) (card : G
     ((delayFromSpell spell ability action opts pattern).run g).dnew =
       after.dnew ++ [{ ctrl := card.p.ctrl, src := spell, k := ability, dur := opts.dur, ref := opts.ref, born := after.evs.length, pat := pattern, tag := after.cleanups }] := by
   simp [delayFromSpell, EffI.run, found]
+
+/-- The creating ability passes its source and recorded stack
+controller to the delayed ability, even if the source has left. -/
+def delayFromAbility (entry : Nat × Nat) (ability : Nat) (action : EffI)
+    (opts : DOpt) (pattern : Event → Bool) : EffI :=
+  .look (fun g => ((GameValidStack.resolvingAbilityController g entry).map (· + 1)).getD 0) fun
+    | 0 => action
+    | controller + 1 => .seq action (.delay entry.1 controller ability opts pattern)
+
+theorem ability_delay_source_controller (g : Game) (entry : Nat × Nat) (ability controller : Nat)
+    (action : EffI) (opts : DOpt) (pattern : Event → Bool)
+    (found : GameValidStack.resolvingAbilityController g entry = some controller) :
+    let after := action.run g
+    ((delayFromAbility entry ability action opts pattern).run g).dnew =
+      after.dnew ++ [{ ctrl := controller, src := entry.1, k := ability, dur := opts.dur, ref := opts.ref,
+                       born := after.evs.length, pat := pattern, tag := after.cleanups }] := by
+  simp [delayFromAbility, EffI.run, found]
 
 theorem delay_born (g : Game) (s c k : Nat) (o : DOpt) (p : Event → Bool) (d : DT)
     (hd : d ∈ ((EffI.delay s c k o p).run g).dnew) (hn : d ∉ g.dnew) : d.born = g.evs.length ∧ d.ctrl = c ∧ d.src = s := by

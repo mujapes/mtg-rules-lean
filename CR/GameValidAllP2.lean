@@ -491,6 +491,14 @@ theorem ward_not_bad (tgt legal) (s : WG) (y : Nat × Nat) (hy : isWard y = true
   intro hm; simp only [annBad, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
   obtain ⟨w, ⟨_, _, hw⟩, e⟩ := hm; rw [e] at hw; rw [hw] at hy; cases hy
 
+/-- The controller is fixed when the trigger goes onto the stack,
+using the same log offset as its targets and entry id. -/
+def annControllers (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : WG) :
+    List (Nat × Nat) :=
+  (newW s).filterMap fun (waiting, offset) =>
+    if trigOK (wtg tgt s (s.ann + offset) waiting) legal s.g waiting && !isSpell waiting.ab then
+      some (s.efresh + offset, waiting.ctrl) else none
+
 /-- announce them: illegal ones leave the stack (603.3d), the events of the rest join the game,
 and everything logged is now announced -/
 def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc : CC) : CC :=
@@ -499,7 +507,11 @@ def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc :
   let rs := annRecs tgt legal cc.c.ps.s
   -- older records are synced to the copies below the new triggers (those on top have no record yet)
   let old := syncE (dropAll st (rs.map (·.2.1))) cc.c.ps.s.etg
-  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with ann := cc.c.ps.s.plog.length, stack := st, etg := rs.reverse ++ old, efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
+  let controllers := annControllers tgt legal cc.c.ps.s ++
+    cc.c.ps.s.eControllers.filter (fun row => old.any (·.1 == row.1))
+  { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with
+      ann := cc.c.ps.s.plog.length, stack := st, etg := rs.reverse ++ old,
+      eControllers := controllers, efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
 
 theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by

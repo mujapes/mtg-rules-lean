@@ -26,9 +26,22 @@ theorem eraseU_pend (s : WG) (u : Nat) : (eraseU s u).pend = s.pend := by
 def wardSrc (s : WG) (x : Nat × Nat) : Nat :=
   if isSpell (wardTgt x) then (wardTgt x).1 else ((s.etg.find? (·.1 == (wardTgt x).1)).map (·.2.1.1)).getD 0
 
+def resolvingAbilityControllerTag : Nat := 162
+
+def recordedAbilityController (s : WG) (entry : Nat × Nat) : Option Nat :=
+  recOf s entry >>= fun record => s.eControllers.lookup record.1
+
+def resolvingAbilityController (g : Game) (entry : Nat × Nat) : Option Nat :=
+  ((g.ext resolvingAbilityControllerTag).find? (fun row => row.take 2 == [(entry.1 : Int), (entry.2 : Int)])) >>=
+    fun row => row[2]?.map Int.toNat
+
 /-- W3d: the entry now resolving and its targets still legal, recorded for its effect (Game.cur) -/
 def curSet (x : Nat × Nat) (ts : List Tgt) (legal : Game → Tgt → Bool) (s : WG) : WG :=
-  { s with g := { s.g with cur := some (x, ts.filter (legalG legal s.g x.1)) } }
+  { s with g := { s.g with
+      cur := some (x, ts.filter (legalG legal s.g x.1))
+      ext := fun tag => if tag = resolvingAbilityControllerTag then
+        ((recordedAbilityController s x).map (fun ctrl => [(x.1 : Int), (x.2 : Int), (ctrl : Int)])).toList
+        else s.g.ext tag } }
 
 def resolutionEventTag : Nat := 160
 

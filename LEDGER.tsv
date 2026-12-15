@@ -1093,7 +1093,7 @@ rule	class	status	theorem	needs	note
 603.7b	behaviour	proved	DelayExpire.trigC_fires_only_alive		
 603.7c	behaviour	proved	DelayExpire.ref_gone_untouched		
 603.7d	behaviour	proved-guarded	DelayedSrc.spell_delay_source_controller	Resolving spell with a delayed-trigger instruction	The instruction snapshots the spell’s identity and controller before running its action and attributes the delayed trigger to that source and controller.
-603.7e	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: as 603.7d
+603.7e	behaviour	partial	DelayedSrc.ability_delay_source_controller	Recorded activation or trigger entry	The effect uses the originating ability’s source and stack controller even after its source leaves. Copied entries and mana abilities still need controller propagation.
 603.7f	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: as 603.7d (replacement-created delayed triggers)
 603.7g	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: as 603.7d
 603.7h	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: "after the ability resolved N times this turn" needs a per-turn resolution count per ability: no resolution event (see 608.2p)

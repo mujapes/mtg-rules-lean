@@ -925,10 +925,13 @@ def actTg (tgt : (Nat × Nat) → List Tgt) (tg : Option (List Tgt)) : (Nat × N
 /-- 113.7a/601.2c: an activation's record (fresh entry id, its stack key, its targets) goes in
 before the move; if nothing was put, the next sync drops it (it is the newest of its key) -/
 def preAct (s : FC) (ts : (Nat × Nat) → List Tgt) : Move → FC
-  | .act _ src k _ =>
+  | .act player src k _ =>
     let w := s.cc.c.ps.s
+    let entries := syncE w.stack w.etg
     { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := { w with
-        etg := (w.efresh, (src, 2 * k + 1), ts (src, 2 * k + 1)) :: syncE w.stack w.etg, efresh := w.efresh + 1 } } } } }
+        etg := (w.efresh, (src, 2 * k + 1), ts (src, 2 * k + 1)) :: entries,
+        eControllers := (w.efresh, player) :: (w.eControllers.filter (fun row => entries.any (·.1 == row.1))),
+        efresh := w.efresh + 1 } } } } }
   | _ => s
 
 /-- 603.3d: record pl's target choices for their own future triggers (log index not yet reached) -/
