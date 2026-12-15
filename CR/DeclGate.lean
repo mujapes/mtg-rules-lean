@@ -443,22 +443,30 @@ theorem submitDamageGroup_checks_player_targets (s : FC) (submitted : List (Nat 
 
 /-- A completed damage submission enters the ordinary loop as one
 validated combined assignment. -/
-theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
+private theorem submitDamageGroupUsing_commit (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl))
     (player : Nat) (assignments : DamageDecl) (result : FC)
-    (completed : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some (.inr result)) :
-    ∃ combined, orderedDamage R.table.n s (submitted ++ [(player, assignments)]) = some combined ∧
-      result = lstep R ctr cpy dest tgt legal X a s (.fight combined) := by
-  unfold submitDamageGroup submitDamageGroupUsing at completed
+    (completed : submitDamageGroupUsing n applyInput s submitted player assignments = some (.inr result)) :
+    ∃ combined, orderedDamage n s (submitted ++ [(player, assignments)]) = some combined ∧
+      result = applyInput s (.fight combined) := by
+  unfold submitDamageGroupUsing at completed
   dsimp only at completed
   split at completed
   · split at completed
     · cases completed
-    · cases checked : orderedDamage R.table.n s (submitted ++ [(player, assignments)]) with
+    · cases checked : orderedDamage n s (submitted ++ [(player, assignments)]) with
       | none => simp [checked] at completed
       | some combined =>
         simp [checked] at completed
         exact ⟨combined, rfl, completed.symm⟩
   · cases completed
+
+theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
+    (player : Nat) (assignments : DamageDecl) (result : FC)
+    (completed : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some (.inr result)) :
+    ∃ combined, orderedDamage R.table.n s (submitted ++ [(player, assignments)]) = some combined ∧
+      result = lstep R ctr cpy dest tgt legal X a s (.fight combined) :=
+  submitDamageGroupUsing_commit R.table.n (lstep R ctr cpy dest tgt legal X a)
+    s submitted player assignments result completed
 
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
@@ -493,31 +501,41 @@ theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat 
 
 /-- A completed blocker submission enters the ordinary declaration
 gate as one legal combined block declaration. -/
+private theorem submitBlockGroupUsing_commit (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × BDecl))
+    (defender : Nat) (blocks : BDecl) (result : FC)
+    (completed : submitBlockGroupUsing D n applyInput s submitted defender blocks = some (.inr result)) :
+    ∃ combined, orderedBlocks n s (submitted ++ [(defender, blocks)]) = some combined ∧
+      gate D s (.block combined) = true ∧
+      result = applyInput s (.block combined) := by
+  unfold submitBlockGroupUsing at completed
+  dsimp only at completed
+  split at completed
+  · split at completed
+    · split at completed <;> cases completed
+    · cases checked : orderedBlocks n s (submitted ++ [(defender, blocks)]) with
+      | none => simp [checked] at completed
+      | some combined =>
+        simp only [checked] at completed
+        change (if blockProposalOK s.cc combined && gate D s (.block combined) then
+          some (Sum.inr (α := List (Nat × BDecl)) (applyInput s (.block combined)))
+          else none) = some (Sum.inr (α := List (Nat × BDecl)) result) at completed
+        split at completed
+        · rename_i legalBlocks
+          have accepted := (Bool.and_eq_true_iff.mp legalBlocks).2
+          cases completed
+          exact ⟨combined, rfl, accepted, rfl⟩
+        · cases completed
+  · cases completed
+
 theorem submitBlockGroup_commit (s : FC) (submitted : List (Nat × BDecl))
     (defender : Nat) (blocks : BDecl) (result : FC)
     (completed : submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = some (.inr result)) :
     ∃ combined, orderedBlocks R.table.n s (submitted ++ [(defender, blocks)]) = some combined ∧
       gate D s (.block combined) = true ∧
       result = lstep R ctr cpy dest tgt legal X a s (.block combined) := by
-  unfold submitBlockGroup submitBlockGroupUsing at completed
-  dsimp only at completed
-  split at completed
-  · split at completed
-    · split at completed <;> cases completed
-    · cases checked : orderedBlocks R.table.n s (submitted ++ [(defender, blocks)]) with
-      | none => simp [checked] at completed
-      | some combined =>
-        simp only [checked] at completed
-        change (if blockProposalOK s.cc combined && gate D s (.block combined) then
-          some (Sum.inr (α := List (Nat × BDecl)) (dstep D R ctr cpy dest tgt legal X a s (.block combined)))
-          else none) = some (Sum.inr (α := List (Nat × BDecl)) result) at completed
-        split at completed
-        · rename_i legalBlocks
-          have accepted := (Bool.and_eq_true_iff.mp legalBlocks).2
-          cases completed
-          exact ⟨combined, rfl, accepted, by simp [dstep, accepted]⟩
-        · cases completed
-  · cases completed
+  obtain ⟨combined, ordered, accepted, applied⟩ := submitBlockGroupUsing_commit D R.table.n (dstep D R ctr cpy dest tgt legal X a)
+    s submitted defender blocks result completed
+  exact ⟨combined, ordered, accepted, by simpa [dstep, accepted] using applied⟩
 
 /-- Initial combat announcements are turn-based actions. The next
 strike step can still follow the priority window after first strike. -/
@@ -582,56 +600,51 @@ def canonicalDeclarationRun (inputs : List DeclarationInput) (base : Nat → Int
 
 /-- The announcement state preserves any game property preserved by the
 ordinary loop, including on partial, rejected, and completed inputs. -/
-theorem declarationStep_preserves (P : FC → Prop)
-    (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
+private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
+    (ordinary : ∀ game input, P game → P (applyInput game input))
     (state : DeclarationState) (input : DeclarationInput) (valid : P state.game) :
-    P (declarationStep D R ctr cpy dest tgt legal X a state input).game := by
+    P (declarationStepUsing D n applyInput state input).game := by
   rcases state with ⟨game, pending⟩
   change P game at valid
-  have gated (i : FIn) : P (dstep D R ctr cpy dest tgt legal X a game i) := by
-    unfold dstep
-    split
-    · exact ordinary game i valid
-    · exact valid
-  have emptyBlocks : P ((match orderedBlocks R.table.n game [] with
+  have emptyBlocks : P ((match orderedBlocks n game [] with
     | none => { game }
-    | some blocks => { game := dstep D R ctr cpy dest tgt legal X a game (.block blocks) } : DeclarationState).game) := by
+    | some blocks => { game := applyInput game (.block blocks) } : DeclarationState).game) := by
     split
     · exact valid
-    · exact gated _
-  have emptyDamage : P ((match orderedDamage R.table.n game [] with
+    · exact ordinary game _ valid
+  have emptyDamage : P ((match orderedDamage n game [] with
     | none => { game }
-    | some assignments => { game := dstep D R ctr cpy dest tgt legal X a game (.fight assignments) } : DeclarationState).game) := by
+    | some assignments => { game := applyInput game (.fight assignments) } : DeclarationState).game) := by
     split
     · exact valid
     · dsimp only
-      exact gated _
+      exact ordinary game _ valid
   have blockGroup (previous : PendingAnnouncements) (groups : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
-      P ((match submitBlockGroup D R ctr cpy dest tgt legal X a game groups defender blocks with
+      P ((match submitBlockGroupUsing D n applyInput game groups defender blocks with
         | some (.inl next) => { game, pending := .blockers next }
         | some (.inr next) => { game := next }
         | none => { game, pending := previous } : DeclarationState).game) := by
-    cases result : submitBlockGroup D R ctr cpy dest tgt legal X a game groups defender blocks with
+    cases result : submitBlockGroupUsing D n applyInput game groups defender blocks with
     | none => exact valid
     | some value =>
       cases value with
       | inl pending => exact valid
       | inr next =>
-        obtain ⟨combined, _, _, rfl⟩ := submitBlockGroup_commit D R ctr cpy dest tgt legal X a
+        obtain ⟨combined, _, _, rfl⟩ := submitBlockGroupUsing_commit D n applyInput
           game groups defender blocks next result
         exact ordinary game (.block combined) valid
   have damageGroup (previous : PendingAnnouncements) (groups : List (Nat × DamageDecl)) (player : Nat) (assignments : DamageDecl) :
-      P ((match submitDamageGroup R ctr cpy dest tgt legal X a game groups player assignments with
+      P ((match submitDamageGroupUsing n applyInput game groups player assignments with
         | some (.inl next) => { game, pending := .damage next }
         | some (.inr next) => { game := next }
         | none => { game, pending := previous } : DeclarationState).game) := by
-    cases result : submitDamageGroup R ctr cpy dest tgt legal X a game groups player assignments with
+    cases result : submitDamageGroupUsing n applyInput game groups player assignments with
     | none => exact valid
     | some value =>
       cases value with
       | inl pending => exact valid
       | inr next =>
-        obtain ⟨combined, _, rfl⟩ := submitDamageGroup_commit R ctr cpy dest tgt legal X a
+        obtain ⟨combined, _, rfl⟩ := submitDamageGroupUsing_commit n applyInput
           game groups player assignments next result
         exact ordinary game (.fight combined) valid
   cases input with
@@ -649,20 +662,69 @@ theorem declarationStep_preserves (P : FC → Prop)
     cases i with
     | block blocks => cases pending <;> cases blocks <;> first | exact valid | exact emptyBlocks
     | fight assignments => cases pending <;> cases assignments <;> first | exact valid | exact emptyDamage
-    | concede player => cases pending <;> exact gated (.concede player)
+    | concede player => cases pending <;> exact ordinary game (.concede player) valid
     | _ =>
       cases pending <;> try exact valid
-      all_goals simp only [declarationStep, declarationStepUsing]
-      all_goals split <;> dsimp only <;> first | exact valid | exact gated _
+      all_goals simp only [declarationStepUsing]
+      all_goals split <;> dsimp only <;> first | exact valid | exact ordinary game _ valid
+
+private theorem declarationRunUsing_preserves (n : Nat) (applyInput : FC → FIn → FC) (P : FC → Prop)
+    (ordinary : ∀ game input, P game → P (applyInput game input))
+    (inputs : List DeclarationInput) (state : DeclarationState) (valid : P state.game) :
+    P (inputs.foldl (declarationStepUsing D n applyInput) state).game := by
+  induction inputs generalizing state with
+  | nil => exact valid
+  | cons input rest ih =>
+    exact ih _ (declarationStepUsing_preserves D n applyInput P ordinary state input valid)
+
+theorem declarationStep_preserves (P : FC → Prop)
+    (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
+    (state : DeclarationState) (input : DeclarationInput) (valid : P state.game) :
+    P (declarationStep D R ctr cpy dest tgt legal X a state input).game := by
+  apply declarationStepUsing_preserves D R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ state input valid
+  intro game input h
+  unfold dstep
+  split
+  · exact ordinary game input h
+  · exact h
 
 theorem declarationRun_preserves (P : FC → Prop)
     (ordinary : ∀ game input, P game → P (lstep R ctr cpy dest tgt legal X a game input))
     (inputs : List DeclarationInput) (state : DeclarationState) (valid : P state.game) :
     P (declarationRun D R ctr cpy dest tgt legal X a inputs state).game := by
-  induction inputs generalizing state with
-  | nil => exact valid
-  | cons input rest ih =>
-    exact ih _ (declarationStep_preserves D R ctr cpy dest tgt legal X a P ordinary state input valid)
+  apply declarationRunUsing_preserves D R.table.n (dstep D R ctr cpy dest tgt legal X a) P _ inputs state valid
+  intro game input h
+  unfold dstep
+  split
+  · exact ordinary game input h
+  · exact h
+
+/-- Canonical phase resolution preserves the whole-game invariant while
+ordered combat announcements are collected and committed. -/
+theorem canonicalDeclarationRun_ok (hR : RulesOK R.table.n R) (hX : RCtxOK R.table.n X)
+    (inputs : List DeclarationInput) (base ptab tf) (state : DeclarationState)
+    (fresh : Fresh R.table.n state.game) :
+    GameOK R.table.n
+      (canonicalDeclarationRun D R ctr cpy dest tgt legal X a inputs base ptab tf state).game := by
+  unfold canonicalDeclarationRun
+  apply declarationRunUsing_preserves
+  · intro game input valid
+    split
+    · exact EndPhaseResolution.run_ok R ctr cpy dest tgt legal X a [input] game hR hX valid
+    · exact valid
+  · exact fresh_ok _ _ (Canon.fresh_C _ base ptab tf _ fresh)
+
+theorem canonicalDeclarationRun_pt (inputs : List DeclarationInput) (base ptab tf)
+    (state : DeclarationState) :
+    (canonicalDeclarationRun D R ctr cpy dest tgt legal X a inputs base ptab tf state).game.cc.c.ps.s.pt =
+      UNowPT.ptA base ptab := by
+  unfold canonicalDeclarationRun
+  apply declarationRunUsing_preserves (P := fun game => game.cc.c.ps.s.pt = UNowPT.ptA base ptab)
+  · intro game input pt
+    split
+    · exact (EndPhaseResolution.step_pt R ctr cpy dest tgt legal X a game input).trans pt
+    · exact pt
+  · rfl
 
 theorem declarationRun_ok (hR : RulesOK R.table.n R) (hX : RCtxOK R.table.n X)
     (inputs : List DeclarationInput) (state : DeclarationState) (valid : GameOK R.table.n state.game) :

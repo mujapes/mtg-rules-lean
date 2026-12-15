@@ -543,6 +543,17 @@ private def collectedDamage := runAnnouncements {} threePlayerDamage
 #guard collectedDamage.game.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 #guard match collectedDamage.pending with | .none => true | _ => false
 
+private def canonicalDamage (groups : List (Nat × DeclGate.DamageDecl)) : DeclGate.DeclarationState :=
+  DeclGate.canonicalDeclarationRun {} (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false (groups.map fun (player, assignments) => .damage player assignments)
+    (fun _ => (3, 3)) (fun _ => []) (fun id => some (if id == 5 || id == 7 then 0 else if id == 9 then 1 else 2))
+    ⟨threePlayerDamage, .none⟩
+
+#guard (canonicalDamage (orderedDamageAssignments.take 2)).game.cc.c.ps.s.g.objs.all (·.zone == .battlefield)
+#guard (canonicalDamage orderedDamageAssignments).game.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
+#guard match (canonicalDamage orderedDamageAssignments).pending with | .none => true | _ => false
+
 private def concessionDuringBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
   [.blockers 1 [(9, 5)], .game (.concede 2)]
 
