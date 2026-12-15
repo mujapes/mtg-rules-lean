@@ -2,6 +2,7 @@ import CR.Canon
 import CR.CovW3_K02
 import CR.MultiR102
 import CR.EnterAttacking
+import CR.DeclGate
 import CR.NoBackInTime
 import CR.CovW3_K05
 /-!
@@ -290,19 +291,28 @@ private def singleDefenderGame (pick : Nat) : Game :=
 #guard beginningCombatDefender (singleDefenderGame 0) 0 .beginCombat false == some 1
 #guard beginningCombatDefender (singleDefenderGame 2) 0 .beginCombat true == none
 
-private def declareAgainst (defender : Nat) : FC :=
-  let start := { pending with
+private def singleDefenderDeclaration : FC :=
+  { pending with
     pos.step := .attackers
     cc.atk := []
     cc.chosenCombatDefender := some 1
     cc.c.ps.s.stack := [] }
+
+private def declareAgainst (defender : Nat) : FC :=
   Canon.crun (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} false [.attack [(5, .pl defender)]]
-    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) singleDefenderDeclaration
 
 #guard (declareAgainst 1).cc.atk == [5]
 #guard (declareAgainst 2).cc.atk.isEmpty
 #guard !(declareAgainst 2).cc.attacksDeclared
+
+private def competingAttackRequirements : DeclGate.DRules :=
+  { aTgts := fun _ => [.pl 1, .pl 2]
+    aReqs := fun _ => [fun attacks => attacks.contains (5, .pl 2)] }
+
+#guard DeclGate.gate competingAttackRequirements singleDefenderDeclaration (.attack [(5, .pl 1)])
+#guard !DeclGate.gate competingAttackRequirements singleDefenderDeclaration (.attack [(5, .pl 2)])
 
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with

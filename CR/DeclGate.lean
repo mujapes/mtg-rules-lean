@@ -81,8 +81,33 @@ theorem nil_subsets {α : Type} : ∀ l : List α, [] ∈ subsets l
   | [] => by simp [subsets]
   | x :: xs => by simp only [subsets, List.mem_append]; exact Or.inl (nil_subsets xs)
 
+private theorem opts_targets (targets : List ATgt) :
+    ∀ (creatures : List Nat) (attacks : ADecl), attacks ∈ opts targets creatures →
+      ∀ entry ∈ attacks, entry.2 ∈ targets
+  | [], attacks, possible, entry, present => by simp [opts] at possible; simp [possible] at present
+  | creature :: creatures, attacks, possible, entry, present => by
+    simp only [opts, List.mem_append, List.mem_flatMap, List.mem_map] at possible
+    rcases possible with old | ⟨target, allowed, rest, candidate, rfl⟩
+    · exact opts_targets targets creatures attacks old entry present
+    · rcases List.mem_cons.mp present with rfl | later
+      · exact allowed
+      · exact opts_targets targets creatures rest candidate entry later
+
+/-- A supplied target is a candidate only if the combat loop could
+accept it for this declaration. -/
 def atkCands (D : DRules) (s : FC) : List ADecl :=
-  opts (D.aTgts s) ((Gm.eligible s.cc.c.ps.s.g s.pos.active).filter (!s.cc.atk.contains ·))
+  let g := s.cc.c.ps.s.g
+  let targets := (D.aTgts s).filter fun target =>
+    atkTgtOK g s.cc.prot g.pls.length s.pos.active target &&
+      reselectionMatchesChosenDefender s.cc target
+  opts targets ((Gm.eligible g s.pos.active).filter (!s.cc.atk.contains ·))
+
+theorem atkCands_target_checks (D : DRules) (s : FC) (attacks : ADecl) (entry : Nat × ATgt)
+    (candidate : attacks ∈ atkCands D s) (present : entry ∈ attacks) :
+    atkTgtOK s.cc.c.ps.s.g s.cc.prot s.cc.c.ps.s.g.pls.length s.pos.active entry.2 = true ∧
+      reselectionMatchesChosenDefender s.cc entry.2 = true := by
+  have target := opts_targets _ _ _ candidate entry present
+  exact Bool.and_eq_true_iff.mp (List.mem_filter.mp target).2
 
 /-- 509.1a: (blocker, attacker) pairs a defending player could declare -/
 def blkPairs (s : FC) : BDecl :=
