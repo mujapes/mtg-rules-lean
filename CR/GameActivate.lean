@@ -317,7 +317,7 @@ the graveyard as a new object (400.7). The query excludes stack objects (like Ef
 def discSelf (g : Game) (pl src : Nat) : Game :=
   match g.costZ src .graveyard with   -- R10 (item 2): the discard cost as the one step decided (cost record ext 93)
   | none => g
-  | some z => moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z g
+  | some z => recordDiscard g (moveFirst (fun o => o.zone != .stack && (o.p.id == src && isZ .hand pl o)) z g) pl src
 
 /-- 602.2 + 113.6m/113.6j (R30, GAPS 334): an ability with "discard this card" in its cost
 (cycling 702.29a, transmute 702.53a, reinforce 702.77a, ...) is activated from its owner's hand:
@@ -374,11 +374,11 @@ def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=
   if a.forecast && a.zk == 2 then revealForecast g src else
   match g.costZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
   | none => g
-  | some z => moveFirst (selfQ a pl src) z g
+  | some z => recordDiscard g (moveFirst (selfQ a pl src) z g) pl src
 
 /-- R10: a property of the game and of every first-match move holds after the cost's move of the card -/
 theorem selfCost_ind (P : Game → Prop) (a : Ab) (g : Game) (pl src : Nat) (h0 : P g)
-    (h1 : ∀ z, P (moveFirst (selfQ a pl src) z g)) (revealed : P (revealForecast g src)) :
+    (h1 : ∀ z, P (recordDiscard g (moveFirst (selfQ a pl src) z g) pl src)) (revealed : P (revealForecast g src)) :
     P (selfCost a g pl src) := by
   unfold selfCost; split
   · exact revealed
@@ -390,7 +390,7 @@ theorem selfCost_disc (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 0) : selfCo
   simp [selfCost, selfZ, discSelf, h]
   cases g.costZ src .graveyard with
   | none => rfl
-  | some z => dsimp only; congr 1; funext o; simp [selfQ, selfP, h]
+  | some z => dsimp only; congr 2; funext o; simp [selfQ, selfP, h]
 
 def handAct (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
   match findHG c.ps.s.g pl src with

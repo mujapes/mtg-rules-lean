@@ -2421,7 +2421,7 @@ rule	class	status	theorem	needs	note
 702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
 702.186b	behaviour	proved	SplitR101c.inf_off_unharnessed	BK/702.186-Infinity	a
 702.187	heading	open			cited only in module header KwCondAlt
-702.187a	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GraveCastLoop.mayhem_without_receipt	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	The graveyard gate requires the current-turn discard receipt for the owned object. Additional discard entry points remain.
+702.187a	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GraveCastLoop.mayhem_without_receipt	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	The graveyard gate requires the current-turn discard receipt for the owned object. Discard-self activation costs, including cycling, also register the new identity (KwHandAct.disc_mayhem_receipt). Additional discard entry points remain.
 702.187b	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GameValidAll.withXqT_discard_receipts	BK/702.187-Mayhem	The cast gate accepts the recorded alternative cost and keeps the regular destination. Distinct announced costs select the corresponding named permission (GraveCastLoop.mayhem_cost_selects_permission). Identical costs and other cast permissions still need a separate choice.
 702.187c	behaviour	partial	GraveCastLoop.mayhem_cast_permission; LandPlayLoop.mayhem_land_allowed	BK/702.187-Mayhem	Costless Mayhem enables ordinary spell casts and land plays from the graveyard after a recorded discard. Interactions with alternate card faces and competing cast permissions remain.
 702.188	heading	open			

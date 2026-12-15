@@ -62,6 +62,10 @@ def recordDiscardAt (start : Nat) (after : Game) (player id : Nat) : Game :=
 def recordDiscard (before after : Game) (player id : Nat) : Game :=
   recordDiscardAt before.evs.length after player id
 
+@[simp] theorem recordDiscard_same (g : Game) (player id : Nat) :
+    recordDiscard g g player id = g := by
+  simp [recordDiscard, recordDiscardAt]
+
 def wasDiscardedThisTurn (g : Game) (player id : Nat) : Bool :=
   g.ext discardReceiptTag |>.contains [Int.ofNat player, Int.ofNat id]
 

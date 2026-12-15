@@ -29,7 +29,7 @@ theorem self_replaced (a : Ab) (g : Game) (pl src : Nat) (h : g.costZ src (selfZ
 /-- the discard / exile cost goes where the one step sends it (graveyard or exile) -/
 theorem self_dest (a : Ab) (g : Game) (pl src : Nat) (z : Zone) (h : g.costZ src (selfZ a) = some z)
     (noReveal : (a.forecast && a.zk == 2) = false) :
-    selfCost a g pl src = moveFirst (selfQ a pl src) z g ∧ (z = .graveyard ∨ z = .exile) :=
+    selfCost a g pl src = recordDiscard g (moveFirst (selfQ a pl src) z g) pl src ∧ (z = .graveyard ∨ z = .exile) :=
   ⟨by simp [selfCost, h, noReveal], Game.costZ_ge _ _ _ _ h (by unfold selfZ; split <;> simp)⟩
 
 /-- a life payment the one step replaced by nothing loses no life -/

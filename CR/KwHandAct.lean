@@ -107,9 +107,21 @@ theorem disc_event (g : Game) (pl src : Nat) (o : GO) (hh : findHand g pl src = 
   have ho := List.find?_some hh
   simp only [Bool.and_eq_true, beq_iff_eq] at ho
   obtain ⟨e1, e2⟩ := moveFirst_event _ _ g r hr
-  unfold discSelf; rw [hc]; dsimp only
+  unfold discSelf; rw [hc]; simp only [recordDiscard, recordDiscardAt]
   refine ⟨?_, e1⟩
   rw [e2, he, ho.1.1, ho.1.2]
+
+/-- A discard-self cost opens Mayhem for the resulting graveyard identity. -/
+theorem disc_mayhem_receipt (g : Game) (pl src : Nat) (o : GO)
+    (hh : findHand g pl src = some o) (hc : g.costZ src .graveyard = some .graveyard) :
+    wasDiscardedThisTurn (discSelf g pl src) pl g.fresh = true := by
+  have he := (disc_event g pl src o hh hc).1
+  unfold discSelf at he ⊢
+  rw [hc] at he ⊢
+  simp only [wasDiscardedThisTurn, recordDiscard, recordDiscardAt, if_pos rfl]
+  change (moveFirst _ .graveyard g).evs = _ at he
+  rw [he, List.getElem?_append_right (by omega)]
+  simp
 
 /-- 702.29a cycling "[cost], Discard this card: Draw a card." -/
 def cycAb (m : Cost) : Ab := { mana := m, discC := true }

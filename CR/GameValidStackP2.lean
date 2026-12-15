@@ -668,6 +668,7 @@ theorem discSelf_parts (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht : Tokens
   · exact ⟨hv5, ht⟩
   rename_i z hz0
   have hzz := Game.costZ_ge _ _ _ _ hz0 (Or.inl rfl)
+  simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
   unfold moveFirst; split
   · exact ⟨hv5, ht⟩
   · rename_i r hr
@@ -729,6 +730,7 @@ theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht
   · exact ⟨hv5, ht⟩
   rename_i z hz0
   have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
+  simp only [Valid₅, TokensOnBf, recordDiscard, recordDiscardAt]
   unfold moveFirst; split
   · exact ⟨hv5, ht⟩
   · rename_i r hr
@@ -756,7 +758,7 @@ theorem handAct_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (handAc
   · have hp := selfCost_parts a c.ps.s.g pl src h.2.1.2.1 h.2.2
     have hsc : selfCost a c.ps.s.g pl src = c.ps.s.g ∨
         selfCost a c.ps.s.g pl src = revealForecast c.ps.s.g src ∨
-        ∃ z, selfCost a c.ps.s.g pl src = moveFirst (selfQ a pl src) z c.ps.s.g := by
+        ∃ z, selfCost a c.ps.s.g pl src = recordDiscard c.ps.s.g (moveFirst (selfQ a pl src) z c.ps.s.g) pl src := by
       unfold selfCost; split
       · exact .inr (.inl rfl)
       split
