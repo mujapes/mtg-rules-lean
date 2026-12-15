@@ -100,6 +100,35 @@ theorem reselect_none (s : CC) (a : Nat)
     | some e => e.2 | none => s.dfd a) = _
   rw [List.find?_eq_none.mpr (fun e he => by simpa using hn e (List.mem_reverse.mp he))]
 
+/-- A change to the recorded destination comes from the latest matching
+request in the eligible pending reselections. -/
+theorem changed_destination_has_legal_reselection (s : CC) (id : Nat)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id) :
+    let request := (id, (absorbR true s).dfd id)
+    request ∈ s.c.ps.s.g.reatk.drop s.joinedR ∧
+      reatkOK s request = true ∧ id ∈ s.atk := by
+  let eligible := (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)
+  cases found : eligible.reverse.find? (·.1 == id) with
+  | none =>
+    apply (changed ?_).elim
+    change (match eligible.reverse.find? (·.1 == id) with
+      | some entry => entry.2 | none => s.dfd id) = s.dfd id
+    rw [found]
+  | some entry =>
+    have selectedId : (entry.1 == id) = true :=
+      List.find?_some (p := fun (e : Nat × ATgt) => e.1 == id) found
+    obtain ⟨source, target⟩ := entry
+    have same : source = id := beq_iff_eq.mp selectedId
+    subst source
+    have recorded := reselect_dfd s id target found
+    have present := List.mem_reverse.mp (List.mem_of_find?_eq_some found)
+    obtain ⟨pending, legal⟩ := List.mem_filter.mp present
+    have attacking := legal
+    simp only [reatkOK, Bool.and_eq_true, List.contains_iff_mem] at attacking
+    dsimp only
+    rw [recorded]
+    exact ⟨pending, legal, attacking.1⟩
+
 /-- THEOREM (509.4, 508.7 on the loop): after any move but a check, the move's absorption is the
 reselection step over the attackers and blocks joined -/
 theorem move_absorbs (m : CMove) (hm : isChk m = false) (s : CC) : absorbM m s = absorbR true (absorb s) := by

@@ -969,7 +969,7 @@ rule	class	status	theorem	needs	note
 508.7	behaviour	proved	CovW3_K02.reselect_dfd	S508-DeclareAttackersStep	W3b hub: Game.reatk absorbed after every move but the check (absorbR): what the attacker attacks becomes the latest legal reselection
 508.7a	behaviour	proved	CovW3_K02.reselect_keeps_attacking	S508-DeclareAttackersStep	W3b: the creature stays attacking (atk/blk unchanged) and no attack event is logged (absorb_no_events)
 508.7b	behaviour	proved	CovW3_K02.reselect_refused	S508-DeclareAttackersStep	W3b: legality is reatkOK (508.7c) only; no declaration requirements/restrictions are read
-508.7c	behaviour	proved	CovW3_K02.reselect_refused	S508-DeclareAttackersStep	W3b: reatkOK = atkTgtOK: an opponent, an opponent's planeswalker or a battle an opponent protects; otherwise ignored
+508.7c	behaviour	proved	CovW3_K02.reselect_refused; CovW3_K02.changed_destination_has_legal_reselection	S508-DeclareAttackersStep	W3b: reatkOK = atkTgtOK: an opponent, an opponent's planeswalker or a battle an opponent protects; otherwise ignored
 508.7d	behaviour	open		S508-DeclareAttackersStep	
 508.7e	behaviour	open		S508-DeclareAttackersStep	
 508.8	behaviour	proved	GameAttack.no_attackers_skip		
