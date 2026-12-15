@@ -753,7 +753,8 @@ block events: they never "blocked"; 509.4a/506.3e: only when legal), and reselec
 attacker attacks (508.7: no new attack, no event; 508.7c: only when legal) -/
 def absorbA (s : CC) : CC :=
   let g := s.c.ps.s.g
-  let nw := (g.joinAtk.drop s.joined).filter fun e => joinOK g s.c.ps.active e s.joined && !s.atk.contains e.1
+  let requests := (g.joinAtk.drop s.joined).eraseDups
+  let nw := requests.filter fun e => joinOK g s.c.ps.active e s.joined && !s.atk.contains e.1
   { s with atk := s.atk ++ (nw.map (·.1)).eraseDups, joined := g.joinAtk.length,
            dfd := fun i => match nw.find? (·.1 == i) with
              | some e => joinDestination e.2 | none => s.dfd i }

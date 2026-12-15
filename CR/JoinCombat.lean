@@ -23,7 +23,7 @@ theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
   rcases List.mem_append.mp h with h | h
   · exact ha h
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp h)
-    simp only [List.mem_filter, Bool.and_eq_true] at he
+    simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at he
     rw [hn e he.1 rfl] at he; exact Bool.false_ne_true he.2.1
 
 /-- 506.3b: controlled outside the attacking side: never attacking -/

@@ -14,7 +14,7 @@ theorem joined_attacks (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.j
     apply List.mem_eraseDups.mpr
     apply List.mem_map.mpr
     have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e hb
-    exact ⟨e, List.mem_filter.mpr ⟨he, by simp_all⟩, rfl⟩
+    exact ⟨e, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr he, by simp_all⟩, rfl⟩
 
 /-- THEOREM (508.4c): something that is not a creature on the battlefield never joins -/
 theorem noncreature_never_joins (s : CC) (i : Nat) (hn : onBfId s.c.ps.s.g i = false)
