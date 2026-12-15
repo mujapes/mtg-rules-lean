@@ -188,6 +188,20 @@ theorem reselect_preserves_chosen_defender_of_eligible_requests (s : CC) (id def
   · obtain ⟨queued, eligible, _⟩ := changed_destination_has_legal_reselection s id same
     exact pending _ queued eligible
 
+/-- The selected eligible request determines whether reselection retains
+the current defender. With no matching request the defender is retained. -/
+theorem reselect_keeps_defender_iff (s : CC) (id : Nat) :
+    let g := s.c.ps.s.g
+    let eligible := (g.reatk.drop s.joinedR).filter (reatkOK s)
+    defOf g s.prot ((absorbR true s).dfd id) = defOf g s.prot (s.dfd id) ↔
+      match eligible.reverse.find? (·.1 == id) with
+      | none => True
+      | some entry => defOf g s.prot entry.2 = defOf g s.prot (s.dfd id) := by
+  dsimp only
+  unfold absorbR
+  dsimp only
+  cases selected : ((s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)).reverse.find? (·.1 == id) <;> simp [selected]
+
 /-- Reselecting a planeswalker uses its current controller as the defender. -/
 theorem reselected_planeswalker_has_opposing_controller (s : CC) (id walker : Nat)
     (changed : (absorbR true s).dfd id ≠ s.dfd id)
@@ -247,5 +261,19 @@ theorem priority_check_keeps_pending_reselections (m : CMove) (s : CC)
 reselection step over the attackers and blocks joined -/
 theorem move_absorbs (m : CMove) (hm : isChk m = false) (s : CC) : absorbM m s = absorbR true (absorb s) := by
   simp [absorbM, hm]
+
+/-- On a move that processes reselections, the defender check uses the
+combat state after new attackers and blocks have entered combat. -/
+theorem move_reselect_keeps_defender_iff (m : CMove) (s : CC) (id : Nat)
+    (processes : isChk m = false) :
+    let joined := absorb s
+    let g := joined.c.ps.s.g
+    let eligible := (g.reatk.drop joined.joinedR).filter (reatkOK joined)
+    defOf g joined.prot ((absorbM m s).dfd id) = defOf g joined.prot (joined.dfd id) ↔
+      match eligible.reverse.find? (·.1 == id) with
+      | none => True
+      | some entry => defOf g joined.prot entry.2 = defOf g joined.prot (joined.dfd id) := by
+  rw [move_absorbs m processes s]
+  exact reselect_keeps_defender_iff (absorb s) id
 
 end CR.CovW3_K02
