@@ -83,7 +83,7 @@ theorem gstep_pass_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : F
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield) :
     let cc := (preAct s (actTg (tgtC s tgt) none) .pass).cc
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X cc
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) cc M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) cc M)))
     gameOver R.table.n s = false → (out s = true ∨ i = .m .pass none) → s.cc.c.ps.stepDone = false →
     (actBlocked R s .pass || actTgtBad legal (actTg (tgtC s tgt) none) s.cc.c.ps.s.g .pass
             || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) none) .pass) = false →
@@ -110,7 +110,7 @@ theorem lstep_pass_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : F
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield) :
     let cc := (preAct s (actTg (tgtC s tgt) none) .pass).cc
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X cc
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) cc M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) cc M)))
     let G := gstep R ctr cpy dest tgt legal X a s i
     let D := dnFC X G
     let P := purgeFC R D
@@ -146,7 +146,7 @@ theorem run_sneakR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 
     let W := sxoRun (effCC tbl x { c.c.ps.s with stack := rest })
     let G := W.g
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) c M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) c M)))
     let Gs := gstep R ctr cpy dest tgt legal X a s i
     let D := dnFC X Gs
     let P := purgeFC R D
@@ -275,7 +275,7 @@ theorem lstep_dfdR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt) (hz : k.2.1 = .battlefield) :
     let cc := (preAct s (actTg (tgtC s tgt) none) .pass).cc
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X cc
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) cc M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) cc M)))
     let G := gstep R ctr cpy dest tgt legal X a s i
     let D := dnFC X G
     let P := purgeFC R D

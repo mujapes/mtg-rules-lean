@@ -149,7 +149,7 @@ theorem lstep_atk_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (k : Nat × Zone × Bool × Nat × List Nat) (hz : k.2.1 = .battlefield) :
     let cc := (preAct s (actTg (tgtC s tgt) none) .pass).cc
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X cc
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) cc M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) cc M)))
     let G := gstep R ctr cpy dest tgt legal X a s i
     let D := dnFC X G
     let P := purgeFC R D
@@ -213,7 +213,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     let W := sxoRun (effCC tbl x { c.c.ps.s with stack := rest })
     let G := W.g
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
-    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (tgtEvs (tgtC s tgt) (.t (.base .pass)) c M)))
+    let c0 := annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst (withEvs M (moveEvents (tgtC s tgt) (.t (.base .pass)) c M)))
     let Gs := gstep R ctr cpy dest tgt legal X a s i
     let D := dnFC X Gs
     let P := purgeFC R D
