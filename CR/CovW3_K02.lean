@@ -176,6 +176,18 @@ theorem reselected_player_is_opposing_defender (s : CC) (id player : Nat)
   subst defender
   exact ⟨opposing, live, seated⟩
 
+/-- If the current target and every eligible pending reselection use
+the chosen defender, absorbing requests preserves that defender. -/
+theorem reselect_preserves_chosen_defender_of_eligible_requests (s : CC) (id defender : Nat)
+    (current : defOf s.c.ps.s.g s.prot (s.dfd id) = some defender)
+    (pending : ∀ target, (id, target) ∈ s.c.ps.s.g.reatk.drop s.joinedR →
+      reatkOK s (id, target) = true → defOf s.c.ps.s.g s.prot target = some defender) :
+    defOf s.c.ps.s.g s.prot ((absorbR true s).dfd id) = some defender := by
+  by_cases same : (absorbR true s).dfd id = s.dfd id
+  · rwa [same]
+  · obtain ⟨queued, eligible, _⟩ := changed_destination_has_legal_reselection s id same
+    exact pending _ queued eligible
+
 /-- Reselecting a planeswalker uses its current controller as the defender. -/
 theorem reselected_planeswalker_has_opposing_controller (s : CC) (id walker : Nat)
     (changed : (absorbR true s).dfd id ≠ s.dfd id)
