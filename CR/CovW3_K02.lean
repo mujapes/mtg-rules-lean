@@ -129,6 +129,22 @@ theorem changed_destination_has_legal_reselection (s : CC) (id : Nat)
     rw [recorded]
     exact ⟨pending, legal, attacking.1⟩
 
+/-- Once reselections have been absorbed, the same queue has no pending
+requests to apply again. -/
+theorem reselect_consumes_pending_requests (s : CC) :
+    let next := absorbR true s
+    next.c.ps.s.g.reatk.drop next.joinedR = [] ∧ absorbR true next = next := by
+  dsimp [absorbR]
+  simp
+
+/-- The priority check leaves pending reselections for the next move. -/
+theorem priority_check_keeps_pending_reselections (m : CMove) (s : CC)
+    (check : isChk m = true) :
+    (absorbM m s).joinedR = s.joinedR ∧
+      (absorbM m s).c.ps.s.g.reatk.drop (absorbM m s).joinedR =
+        s.c.ps.s.g.reatk.drop s.joinedR := by
+  simp [absorbM, check, absorbR, absorb, absorbA, absorbB]
+
 /-- THEOREM (509.4, 508.7 on the loop): after any move but a check, the move's absorption is the
 reselection step over the attackers and blocks joined -/
 theorem move_absorbs (m : CMove) (hm : isChk m = false) (s : CC) : absorbM m s = absorbR true (absorb s) := by
