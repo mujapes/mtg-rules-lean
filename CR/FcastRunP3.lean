@@ -180,9 +180,12 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
     · split; fr_byL hcm _ _ _ ?_; fr_rfl
     · split; fr_byL hcm _ _ _ ?_; fr_rfl
     · split; fr_byL hcm _ _ _ ?_; fr_rfl
-    · split
-      · apply FR.after _ (landC_fr R s.cc.c _ _)
-        all_goals (try fr_by cmove_fr R hR X hX ctr cpy dest tgt legal _ _)
+    · rename_i i
+      split
+      · have moved := landC_fr (P := P) R s.cc.c (landActor R s i) i
+        have collected := trigC_fr (P := P) R.abil R.tmore R.tonce s.cc.c.ps.s.g
+          { s.cc with c := landC R s.cc.c (landActor R s i) i }
+        exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after (collected.after moved)
       · fr_rfl
     · split; fr_byL hcm _ _ _ ?_; fr_rfl
     · fr_rfl

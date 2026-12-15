@@ -66,7 +66,11 @@ by
             actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv ||
             moveCostProhibited R s.cc.c.ps.s.g mv) = false := by simpa using hb
         exact trans (hg _ _ _ _) (hp mv tg (Bool.or_eq_false_iff.mp ha').1)
-    | land j => dsimp only; split; exact trans (hm _ _ _ _) (hl _ _ _); exact refl _
+    | land j =>
+      dsimp only
+      split
+      · exact trans (hm _ _ _ _) (trans (ht _ _ _ _ _) (hl _ _ _))
+      · exact refl _
     | discard _ => exact refl _
     | concede pl => exact trans (hm _ _ _ _) (hc _)
     | order pl rk tc ch => exact trans (hm _ _ _ _) (ho _ _ _ _)

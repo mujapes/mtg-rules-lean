@@ -146,8 +146,12 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
     · split; exact hcm _ _ _; exact HK.refl _
     · split; exact hcm _ _ _; exact HK.refl _
     · split; exact hcm _ _ _; exact HK.refl _
-    · split
-      · exact (landC_hk R s.cc.c _ _).trans (hcR _ _)
+    · rename_i i
+      split
+      · have moved := landC_hk R s.cc.c (landActor R s i) i
+        have collected := trigC_hk R.abil R.tmore R.tonce s.cc.c.ps.s.g
+          { s.cc with c := landC R s.cc.c (landActor R s i) i }
+        exact (moved.trans collected).trans (hcR _ _)
       · exact HK.refl _
     · split; exact hcm _ _ _; exact HK.refl _
     · exact HK.refl _

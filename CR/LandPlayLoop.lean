@@ -50,7 +50,7 @@ theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : may
     (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield = true) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := landC R s.cc.c (landActor R s i) i } } ∧
+                       (landReady R s.cc (landActor R s i) i) } ∧
     (landC R s.cc.c (landActor R s i) i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
   refine ⟨by simp [fcstep, hd, h, hmv], ?_⟩
   obtain ⟨o, hf, hl⟩ := from_allowed_zone R s i h
@@ -101,6 +101,21 @@ theorem mayhem_land_allowed (s : FC) (i : Nat) (card : GO)
   simp only [Bool.and_eq_true, beq_iff_eq] at zone
   obtain step | step := mode <;>
     simp [mayLandF, landOrigin, step, priority, empty, limit, found, land, zone.1.1.1.2]
+
+/-- 603.2 and 701.18a: the land-play event batch puts its matching
+trigger into the waiting list before checking state-based actions. -/
+theorem land_entry_triggers (R : Rules) (cc : CC) (player id : Nat)
+    (w : Waiting (Nat × Nat))
+    (matching : w ∈ collect R.abil cc.c.ps.s.g
+      (phEnd (EnterTF.postMove (landC R cc.c player id).ps.s.g cc.c.ps.s.g.evs.length))
+      (triggerEvents cc.c.ps.s.g
+        (phEnd (EnterTF.postMove (landC R cc.c player id).ps.s.g cc.c.ps.s.g.evs.length))))
+    (repeatable : R.tonce w.ab = false)
+    (condition : (landC R cc.c player id).ps.s.wif w.ab
+      (phEnd (EnterTF.postMove (landC R cc.c player id).ps.s.g cc.c.ps.s.g.evs.length)) = true) :
+    w ∈ (landReady R cc player id).c.ps.s.pend := by
+  have fired := trigNew_keeps R.abil R.tmore R.tonce _ _ _ w matching repeatable
+  exact List.mem_append_right _ (List.mem_append_left _ (List.mem_filter.mpr ⟨fired, condition⟩))
 
 /-- 305.4 helpers: the board operations behind EffI.putOnto leave the count alone -/
 theorem mvBf_tlands' (g : Game) (t : Nat) : (mvBf g t).tlands = g.tlands := by

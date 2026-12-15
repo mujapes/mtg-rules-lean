@@ -1442,7 +1442,7 @@ rule	class	status	theorem	needs	note
 701.17c	behaviour	proved	KwR109c.milled_found		R109: bind gives the rest the milled card new id, found in the graveyard
 701.17d	behaviour	partial	KwR109c.millWithResult_reads_moves	BA/701.17-Mill	The resolving action collects visible successors, sums their values, grants a cast permission for each, or accepts a choice among them. The adjusted mill count is supplied by card data. A general replacement event for changing that count remains open.
 701.18	heading	open			cited only in module header CovR92
-701.18a	behaviour	proved	CovR92.may_play_iff		
+701.18a	behaviour	proved	CovR92.may_play_iff; LandPlayLoop.land_entry_triggers		Land-play events are collected before the priority window.
 701.18b	behaviour	proved	CovR92.play_card		
 701.18c	behaviour	proved-guarded	Visibility.topFace_visible	BA/701.18-Play	Configured source abilities can change visibility while the game is being played, including public information about the current top card.
 701.18d	none	open			

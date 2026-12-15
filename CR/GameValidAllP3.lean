@@ -92,6 +92,11 @@ def landC (R : Rules) (c : CS) (pl i : Nat) : CS :=
     else { c with ps := { c.ps with s := { c.ps.s with g := { toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick } with tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats, ext := landExt c.ps.s.g (landMods c.ps.s.g o.p.id o.zone) (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }) } }, passes := 0 } }   -- R9 (item C): the land enters as the one step's rows say (tapped, counters: entry record; control: layer-2 row)
     else c
 
+/-- Collect land-play events before the priority window, just as for
+the zone events of other special actions. -/
+def landReady (R : Rules) (cc : CC) (player i : Nat) : CC :=
+  trigC R.abil R.tmore R.tonce cc.c.ps.s.g { cc with c := landC R cc.c player i }
+
 /-- the land play changes only the game record (and passes): every other field of the window state stays -/
 theorem landC_cases (R : Rules) (c : CS) (pl i : Nat) :
     landC R c pl i = c ∨ ∃ g', landC R c pl i = { c with ps := { c.ps with s := { c.ps.s with g := g' }, passes := 0 } } := by

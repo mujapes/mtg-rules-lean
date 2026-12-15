@@ -36,8 +36,9 @@ theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm :
     (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
       (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
-  refine ⟨(landC R s.cc.c (landActor R s i) i).ps.s, ?_, ?_⟩
-  · unfold landC; split
+  refine ⟨(landReady R s.cc (landActor R s i) i).c.ps.s, ?_, ?_⟩
+  · show (landC R s.cc.c (landActor R s i) i).ps.s.stack = _
+    unfold landC; split
     · rfl
     · split <;> (try split) <;> rfl
   · simp only [fcstep, hd, Bool.false_eq_true, ite_false, hm, hmv, Bool.and_self, ite_true]; rfl

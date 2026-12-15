@@ -1090,7 +1090,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .land i =>                                                                      -- 305.1
       if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                         { s.cc with c := landC R s.cc.c (landActor R s i) i } }   -- landC counts it (Game.tlands)
+                         (landReady R s.cc (landActor R s i) i) }   -- landC counts it (Game.tlands)
       else s
     | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
     | .discard _ => s                                                               -- only in cleanup (514.1)
@@ -1346,8 +1346,10 @@ theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK
   · rename_i j
     split
     · have l := landC_ok R s.cc.c (landActor R s j) j h.1 h.2.1
-      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+      have resolved := trigC_ok R.abil R.tmore R.tonce s.cc.c.ps.s.g
         { s.cc with c := landC R s.cc.c (landActor R s j) j } l.1 l.2
+      have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
+        (landReady R s.cc (landActor R s j) j) resolved.1 resolved.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · exact h
   · split; exact hcm _ _ _; exact h
