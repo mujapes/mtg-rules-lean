@@ -45,6 +45,17 @@ theorem phase_advance_records_new_combat_defender (R ctr cpy dest tgt legal X a)
       beginningCombatDefender next.ps.s.g next.pos.active .beginCombat next.ps.stepDone := by
   simp [fcstep, done, unheld, enters, prune]
 
+/-- The seating snapshot survives every step advance in the same turn,
+independently of the live-player fallback. -/
+theorem same_turn_keeps_combat_range_ring (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
+    (same : p.turn = fs.pos.turn) (seats : List Int) (settings : List (List Int))
+    (snapshot : fs.ps.s.g.ext combatRangeTag = ((-1) :: seats) :: settings) :
+    combatRangeRing n (withXqT l n p fs).g = seats.map Int.toNat := by
+  have rows := withXqT_combat_range_rows l n p fs
+  simp only [same, ite_true, combatRangeTag] at rows
+  simp only [combatRangeTag] at snapshot
+  simp [combatRangeRing, rows, snapshot]
+
 theorem revealAll_pre (g : Game) : ∃ l, (RevealLoop.revealAll g).evs = g.evs ++ l := by
   unfold RevealLoop.revealAll
   generalize RevealLoop.leftDown g = ids
