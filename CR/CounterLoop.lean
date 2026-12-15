@@ -51,7 +51,7 @@ theorem counter_card_event (s : WG) (t : Nat) (o : GO)
 /-- 603.10e: a "whenever a spell is countered" trigger looks back -/
 theorem counter_fires_pre (abil : GO → List GPat) (pre post : Game) (t : Nat) :
     fires abil pre post (.countered t) = fires abil pre pre (.countered t) :=
-  LookBack.fires_back abil pre post _ rfl
+  LookBack.fires_back abil pre post _ rfl rfl
 
 /-- 701.6b: no refund: whatever a CS-level counter does to the window, the pools stay -/
 def counterCS (c : CS) (t : Nat) : CS := { c with ps := { c.ps with s := counterWG c.ps.s t } }

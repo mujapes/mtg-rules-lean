@@ -19,7 +19,7 @@ theorem fires_all (abil : GO → List GPat) (pre post : Game) (e : Event) (hf : 
     (o : GO) (ho : o ∈ post.objs) (ha : hasAbil post o = true) (k : Nat) (p : GPat)
     (hp : (abil o)[k]? = some p) (hth : trigHas post o k = true) (hm : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
-  unfold fires; apply List.mem_append_left
+  unfold fires sourceFires; apply List.mem_append_left
   have hl : lookIn pre post e = post := by simp [lookIn, hf]
   rw [hl]; apply List.mem_flatMap.mpr; refine ⟨o, ho, ?_⟩
   rw [if_pos ha]; apply List.mem_append_left; apply List.mem_filterMap.mpr
@@ -62,31 +62,16 @@ game the trigger event is read in, and the ability is that object's (W3: for an 
 keyword / inherent tables, whose controller is trigCtl or the inherent row's, KwTrigGen) -/
 theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
     (hw : w ∈ fires abil pre post e) (hk : isKT w.ab = false) :
-    ∃ o ∈ (lookIn pre post e).objs, w.ctrl = o.p.ctrl ∧ w.ab.1 = o.p.id := by
-  unfold fires at hw
+    ∃ o ∈ (lookIn pre post e).objs ++ post.objs, w.ctrl = o.p.ctrl ∧ w.ab.1 = o.p.id := by
+  unfold fires sourceFires at hw
   rcases List.mem_append.mp hw with h | h
   · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
-    split at hx
-    · rcases List.mem_append.mp hx with hx | hx
-      · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hx
-        split at hk
-        · split at hk
-          · cases hk; exact ⟨o, ho, rfl, rfl⟩
-          · cases hk
-        · cases hk
-      · unfold grantFires at hx
-        obtain ⟨x, _, hx2⟩ := List.mem_filterMap.mp hx
-        split at hx2
-        · split at hx2
-          · cases hx2; exact ⟨o, ho, rfl, rfl⟩
-          · cases hx2
-        · cases hx2
-    · cases hx
+    exact ⟨o, List.mem_append_left _ ho, sourceFires_origin abil _ e o w hx⟩
   · rcases List.mem_append.mp h with h | h
     · unfold wardFires at h; split at h
       · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
         split at hx
-        · obtain ⟨_, _, hk⟩ := List.mem_map.mp hx; cases hk; exact ⟨o, ho, rfl, rfl⟩
+        · obtain ⟨_, _, hk⟩ := List.mem_map.mp hx; cases hk; exact ⟨o, List.mem_append_left _ ho, rfl, rfl⟩
         · cases hx
       · cases h
     · rcases List.mem_append.mp h with h | h
@@ -95,13 +80,29 @@ theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : 
           · cases h
           · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
             split at hx
-            · rw [(List.eq_of_mem_replicate hx)]; exact ⟨o, ho, rfl, rfl⟩
+            · rw [(List.eq_of_mem_replicate hx)]; exact ⟨o, List.mem_append_left _ ho, rfl, rfl⟩
             · cases hx
         · cases h
-      · rw [tab_isKT _ e w h] at hk; cases hk
+      · rcases List.mem_append.mp h with regular | entry
+        · rw [tab_isKT _ e w regular] at hk; cases hk
+        · unfold graveyardEntryFires at entry
+          split at entry
+          · cases entry
+          · split at entry
+            · cases entry
+            · split at entry
+              · cases entry
+              · rename_i entrant found
+                split at entry
+                · rcases List.mem_append.mp entry with printed | keyword
+                  · exact ⟨entrant, List.mem_append_right _ (List.mem_of_find?_eq_some found),
+                      sourceFires_origin abil post e entrant w printed⟩
+                  · rw [tab_isKT post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)] at hk
+                    cases hk
+                · cases entry
 
 /-- THEOREM (603.10g): abilities that trigger on planeswalking away read the game before the event -/
 theorem pw_away_reads_pre (abil : GO → List GPat) (pre post : Game) (pl : Nat) :
     fires abil pre post (.planeswalkAway pl) = fires abil pre pre (.planeswalkAway pl) :=
-  LookBack.fires_back abil pre post _ rfl
+  LookBack.fires_back abil pre post _ rfl rfl
 end CR.KwR110b

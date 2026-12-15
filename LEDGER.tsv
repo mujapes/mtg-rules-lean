@@ -1100,7 +1100,7 @@ rule	class	status	theorem	needs	note
 603.8	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header StateTrig | W3 open: state triggers need a state-trigger check at each 117.5 window that fires once until the ability leaves the stack: neither GameWin.wsys nor the W3 tables read game states (events only)
 603.9	behaviour	proved	LoseTriggers.sba_loss_event		
 603.10	behaviour	proved	LookBack.nonzone_forward		
-603.10a	behaviour	proved	GameTrig.sba_death_triggers		
+603.10a	behaviour	proved	GameTrig.sba_death_triggers; LookBack.gy_leave_reads_pre; GameTrig.graveyard_entrant_fires		A move from graveyard to battlefield keeps the earlier observations and gives the fresh permanent its own entry check.
 603.10b	behaviour	proved	LookBackAll.fires_listed		
 603.10c	behaviour	proved	LookBackAll.unattach_reads_pre		
 603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
@@ -2423,7 +2423,7 @@ rule	class	status	theorem	needs	note
 702.187	heading	open			cited only in module header KwCondAlt
 702.187a	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GraveCastLoop.mayhem_without_receipt	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	The graveyard gate requires the current-turn discard receipt for the owned object. Additional discard entry points remain.
 702.187b	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GameValidAll.withXqT_discard_receipts	BK/702.187-Mayhem	The cast gate accepts the recorded alternative cost and keeps the regular destination. Multiple simultaneous cast permissions still need choice handling.
-702.187c	behaviour	partial	GraveCastLoop.mayhem_cast_permission; LandPlayLoop.mayhem_land_allowed	BK/702.187-Mayhem	Costless Mayhem enables ordinary spell casts and land plays from the graveyard after a recorded discard. Interactions with alternate card faces, competing cast permissions, and graveyard-to-battlefield trigger visibility remain.
+702.187c	behaviour	partial	GraveCastLoop.mayhem_cast_permission; LandPlayLoop.mayhem_land_allowed	BK/702.187-Mayhem	Costless Mayhem enables ordinary spell casts and land plays from the graveyard after a recorded discard. Interactions with alternate card faces and competing cast permissions remain.
 702.188	heading	open			
 702.188a	behaviour	proved	CovSweep_Cost.web_tapped		SWEEP: proved on the machine (CovSweep_Cost.web_tapped)
 702.189	heading	open			

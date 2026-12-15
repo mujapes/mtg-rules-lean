@@ -165,7 +165,7 @@ theorem ecode_inj (y z : Nat × Nat) (h : ecode y = ecode z) :
 theorem ward_fires (abil) (pre post : Game) (sid c ix : Nat) (o : GO) (k : Nat)
     (ho : o ∈ post.objs) (hb : onBf o = true) (hc : c ≠ o.p.ctrl) (hk : k ∈ wardCosts post o) :
     ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ ∈ fires abil pre post (.target sid o.p.id c ix) := by
-  unfold fires
+  unfold fires sourceFires
   refine List.mem_append_right _ (List.mem_append_left _ ?_)
   simp only [lookIn, looksBack, Bool.false_eq_true, ite_false, wardFires]
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩

@@ -278,27 +278,32 @@ theorem tab_not_spell (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w 
       simp [isSpell, gtKey, ktBase]
     · cases hw
 
+private theorem sourceFires_not_spell (abil g e o) (w : Waiting (Nat × Nat))
+    (hw : w ∈ sourceFires abil g e o) : isSpell w.ab = false := by
+  unfold sourceFires at hw
+  split at hw
+  · rcases List.mem_append.mp hw with hw | hw
+    · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
+      split at hk
+      · split at hk
+        · cases hk; simp [isSpell]
+        · cases hk
+      · cases hk
+    · unfold grantFires at hw
+      obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp hw
+      split at hx
+      · split at hx
+        · cases hx; simp [isSpell, grantKey]
+        · cases hx
+      · cases hx
+  · cases hw
+
 theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈ fires abil pre post e) :
     isSpell w.ab = false := by
   unfold fires at hw
   rcases List.mem_append.mp hw with hw | hw
   · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
-    split at hw
-    · rcases List.mem_append.mp hw with hw | hw
-      · obtain ⟨k, _, hk⟩ := List.mem_filterMap.mp hw
-        split at hk
-        · split at hk
-          · cases hk; simp [isSpell]
-          · cases hk
-        · cases hk
-      · unfold grantFires at hw
-        obtain ⟨x, _, hx⟩ := List.mem_filterMap.mp hw
-        split at hx
-        · split at hx
-          · cases hx; simp [isSpell, grantKey]
-          · cases hx
-        · cases hx
-    · cases hw
+    exact sourceFires_not_spell abil _ e o w hw
   · rcases List.mem_append.mp hw with hw | hw
     · unfold wardFires at hw
       split at hw
@@ -318,7 +323,20 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
             · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
             · cases hw
         · cases hw
-      · exact tab_not_spell _ e w hw
+      · rcases List.mem_append.mp hw with regular | entry
+        · exact tab_not_spell _ e w regular
+        · unfold graveyardEntryFires at entry
+          split at entry
+          · cases entry
+          · split at entry
+            · cases entry
+            · split at entry
+              · cases entry
+              · split at entry
+                · rcases List.mem_append.mp entry with printed | keyword
+                  · exact sourceFires_not_spell abil post e _ w printed
+                  · exact tab_not_spell post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)
+                · cases entry
 
 theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
     isSpell w.ab = false := by

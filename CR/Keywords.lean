@@ -117,7 +117,7 @@ theorem fires_at (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO
     (ho : o ∈ (lookIn pre post e).objs) (hb : onBf o = true) (k : Nat) (p : GPat)
     (hk : (abil o)[k]? = some p) (hp : p o e = true) (hth : trigHas (lookIn pre post e) o k = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
-  unfold fires
+  unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   simp only [hasAbil, hb, Bool.true_or, if_true]
   have hlt : k < (abil o).length := by

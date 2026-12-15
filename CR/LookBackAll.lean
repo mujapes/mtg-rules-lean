@@ -50,17 +50,18 @@ theorem fires_listed (abil : GO → List GPat) (pre post : Game) (e : Event)
     (h : (∃ o, e = .phasedOut o) ∨ (∃ o h, e = .unattached o h) ∨ (∃ o p, e = .ctlLost o p) ∨
       (∃ s, e = .countered s) ∨ (∃ p, e = .lost p) ∨ (∃ p, e = .planeswalkAway p)) :
     fires abil pre post e = fires abil pre pre e :=
-  fires_back abil pre post e ((lb_iff e).2 (Or.inr h))
+  fires_back abil pre post e ((lb_iff e).2 (Or.inr h)) (by
+    rcases h with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> rfl)
 
 /-- 603.10c: e.g. an Aura's "when this becomes unattached" sees the permanents as they were -/
 theorem unattach_reads_pre (abil : GO → List GPat) (pre post : Game) (o h : Nat) :
     fires abil pre post (.unattached o h) = fires abil pre pre (.unattached o h) :=
-  fires_back abil pre post _ rfl
+  fires_back abil pre post _ rfl rfl
 
 /-- 603.10d: "whenever you lose control of" reads the old controller's board -/
 theorem ctl_reads_pre (abil : GO → List GPat) (pre post : Game) (o p : Nat) :
     fires abil pre post (.ctlLost o p) = fires abil pre pre (.ctlLost o p) :=
-  fires_back abil pre post _ rfl
+  fires_back abil pre post _ rfl rfl
 
 /-- 603.10: everything else looks forward, e.g. damage, counters, taps, casting -/
 theorem dmg_forward (s t n : Nat) : looksBack (.dmgObj s t n) = false := rfl

@@ -43,7 +43,7 @@ theorem fires_ext (abil : GO → List GPat) (pre post : Game) (o : GO) (ho : o �
     (tag : Nat) (a : List Int)
     (hm : p o (.ext tag a) = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post (.ext tag a) := by
-  unfold fires; apply List.mem_append_left
+  unfold fires sourceFires; apply List.mem_append_left
   have hl : lookIn pre post (.ext tag a) = post := by simp [lookIn, looksBack]
   rw [hl]; apply List.mem_flatMap.mpr; refine ⟨o, ho, ?_⟩
   rw [if_pos ha]; apply List.mem_append_left; apply List.mem_filterMap.mpr

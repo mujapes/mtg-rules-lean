@@ -26,8 +26,8 @@ theorem kt_trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × 
     (ho : once w.ab = false) (hi : cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) = true) :
     w ∈ (trigC abil fx once pre cc).c.ps.s.pend := by
   have hf : w ∈ fires abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) e := by
-    unfold fires
-    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
+    unfold fires sourceFires
+    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hw)))
   let post := GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)
   have hc := trigNew_keeps abil fx once pre post (triggerEvents pre post) w
     (List.mem_flatMap.mpr ⟨e, triggerEvents_of_recent pre post e he, hf⟩) ho
@@ -41,10 +41,10 @@ theorem kt_begT (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game → 
     (hw : w ∈ tabFires s.g (Event.begin (stepCode p.step) p.active)) (ho : once w.ab = false) :
     w ∈ (begT abil p s fx once mo).pend := by
   have hf : w ∈ fires abil s.g s.g (Event.begin (stepCode p.step) p.active) := by
-    unfold fires
+    unfold fires sourceFires
     have : lookIn s.g s.g (Event.begin (stepCode p.step) p.active) = s.g := by simp [lookIn]
     rw [this]
-    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
+    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hw)))
   have hc : w ∈ collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) :=
     List.mem_flatMap.mpr ⟨_, List.mem_cons_self .., hf⟩
   unfold begT

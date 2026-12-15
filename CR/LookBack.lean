@@ -54,19 +54,37 @@ theorem nonzone_forward (e : Event) (h : ∀ a b f t, e ≠ .zone a b f t)
   | planeswalkAway p => exact (h7 p rfl).elim
   | _ => rfl
 
-/-- the trigger check for a look-back event reads the old game -/
-theorem fires_back (abil : GO → List GPat) (pre post : Game) (e : Event) (h : looksBack e = true) :
-    fires abil pre post e = fires abil pre pre e := by
-  simp only [fires, lookIn, h, ite_true]
+/-- A forward event cannot also be a graveyard departure. -/
+theorem no_graveyard_entrant_of_forward (e : Event) (h : looksBack e = false) :
+    graveyardEntrant e = none := by
+  cases e with
+  | zone a b frm to => cases frm <;> cases to <;> simp_all [looksBack, graveyardEntrant]
+  | _ => rfl
 
-/-- the trigger check for a forward event reads the new game -/
+/-- A look-back event with only one observation reads the old game. -/
+theorem fires_back (abil : GO → List GPat) (pre post : Game) (e : Event) (h : looksBack e = true)
+    (noEntry : graveyardEntrant e = none) :
+    fires abil pre post e = fires abil pre pre e := by
+  simp [fires, lookIn, h, graveyardEntryFires, noEntry]
+
+/-- The trigger check for a forward event reads the new game. -/
 theorem fires_fwd (abil : GO → List GPat) (pre post : Game) (e : Event) (h : looksBack e = false) :
     fires abil pre post e = fires abil post post e := by
-  simp only [fires, lookIn, h, Bool.false_eq_true, ite_false, ite_self]
+  simp [fires, lookIn, h, graveyardEntryFires, no_graveyard_entrant_of_forward e h]
 
-/-- 603.10a: a card leaving the graveyard triggers abilities of permanents as they were just before -/
+/-- 603.10a: an ability keyed to a graveyard departure uses the
+earlier board. A fresh battlefield entrant can contribute its own
+additional triggers. -/
 theorem gy_leave_reads_pre (abil : GO → List GPat) (pre post : Game) (a b : Nat) (to : Zone) :
-    fires abil pre post (.zone a b .graveyard to) = fires abil pre pre (.zone a b .graveyard to) :=
-  fires_back abil pre post _ (leave_gy a b to)
+    fires abil pre pre (.zone a b .graveyard to) ⊆ fires abil pre post (.zone a b .graveyard to) := by
+  intro w hw
+  simp only [fires, lookIn, leave_gy, if_true, graveyardEntryFires_same, List.append_nil] at hw ⊢
+  rcases List.mem_append.mp hw with h | h
+  · exact List.mem_append_left _ h
+  · rcases List.mem_append.mp h with h | h
+    · exact List.mem_append_right _ (List.mem_append_left _ h)
+    · rcases List.mem_append.mp h with h | h
+      · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h))
+      · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h)))
 
 end CR.LookBack

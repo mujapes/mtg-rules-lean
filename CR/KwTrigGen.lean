@@ -135,14 +135,12 @@ theorem trigCtl_other (o : GO) (h1 : o.zone ≠ .battlefield) (h2 : o.zone ≠ .
 
 /-- the table collectors' output reaches the collector of the loop -/
 theorem kt_in_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
-    (hw : w ∈ ktFires (lookIn pre post e) e) : w ∈ fires abil pre post e := by
-  unfold fires
-  exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hw)))
+    (hw : w ∈ ktFires (lookIn pre post e) e) : w ∈ fires abil pre post e :=
+  table_in_fires abil pre post e w (List.mem_append_left _ hw)
 
 theorem gt_in_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (w : Waiting (Nat × Nat))
-    (hw : w ∈ gtFires (lookIn pre post e) e) : w ∈ fires abil pre post e := by
-  unfold fires
-  exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw)))
+    (hw : w ∈ gtFires (lookIn pre post e) e) : w ∈ fires abil pre post e :=
+  table_in_fires abil pre post e w (List.mem_append_right _ hw)
 
 /-- Register a printed trigger that functions from a specified zone in
 the existing zone-aware trigger table. Its subject is its source object. -/

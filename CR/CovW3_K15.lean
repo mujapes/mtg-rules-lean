@@ -94,10 +94,10 @@ theorem kt_begT_more (abil : GO → List GPat) (p : TurnPos) (s : WG) (fx : Game
     (hw : w ∈ tabFires s.g e) (ho : once w.ab = false) :
     w ∈ (begT abil p s fx once mo).pend := by
   have hf : w ∈ fires abil s.g s.g e := by
-    unfold fires
+    unfold fires sourceFires
     have : lookIn s.g s.g e = s.g := by simp [lookIn]
     rw [this]
-    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hw))
+    exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hw)))
   have hc : w ∈ collect abil s.g s.g (Event.begin (stepCode p.step) p.active :: mo) :=
     List.mem_flatMap.mpr ⟨e, List.mem_cons_of_mem _ he, hf⟩
   unfold begT
@@ -171,7 +171,7 @@ theorem saga_creature_printed_trigger (abil : GO → List GPat) (pre post : Game
     let key := (source.p.id, 2 * index + 2)
     (⟨source.p.ctrl, key⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e ∧ isKT key = false := by
   constructor
-  · unfold fires
+  · unfold fires sourceFires
     refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨source, present, ?_⟩)
     simp only [hasAbil, battlefield, Bool.true_or, ite_true]
     refine List.mem_append_left _ (List.mem_filterMap.mpr

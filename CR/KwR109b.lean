@@ -17,7 +17,7 @@ theorem fires_index (abil : GO → List GPat) (pre post : Game) (e : Event) (o :
     (ho : o ∈ (lookIn pre post e).objs) (ha : hasAbil (lookIn pre post e) o = true)
     (k : Nat) (p : GPat) (hk : (abil o)[k]? = some p) (hp : p o e = true) (hth : trigHas (lookIn pre post e) o k = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
-  unfold fires
+  unfold fires sourceFires
   apply List.mem_append_left
   apply List.mem_flatMap.mpr
   refine ⟨o, ho, ?_⟩

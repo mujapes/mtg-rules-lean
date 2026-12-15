@@ -22,7 +22,7 @@ theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : G
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ fires abil pre post e := by
   have hh : hasAbil (lookIn pre post e) o = true := by
     rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc]
-  unfold fires
+  unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   rw [if_pos hh]
   have hkl : k < (abil o).length := by

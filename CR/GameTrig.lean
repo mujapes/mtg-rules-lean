@@ -220,16 +220,93 @@ def grantFires (g : Game) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
     | some p => if p o e then some ⟨o.p.ctrl, (o.p.id, grantKey x.1 x.2)⟩ else none
     | none => none
 
-/-- triggered abilities (controller, (object id, ability index)) on one event, plus ward. -/
+/-- Scan one object's printed and granted triggered abilities in the
+board that applies to that source. -/
+def sourceFires (abil : GO → List GPat) (g : Game) (e : Event) (o : GO) :
+    List (Waiting (Nat × Nat)) :=
+  if hasAbil g o then
+    ((List.range (abil o).length).filterMap fun k =>
+      match (abil o)[k]? with
+      | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
+      | none => none) ++ grantFires g o e
+  else []
+
+theorem sourceFires_origin (abil : GO → List GPat) (g : Game) (e : Event) (o : GO)
+    (w : Waiting (Nat × Nat)) (fires : w ∈ sourceFires abil g e o) :
+    w.ctrl = o.p.ctrl ∧ w.ab.1 = o.p.id := by
+  unfold sourceFires at fires
+  split at fires
+  · rcases List.mem_append.mp fires with printed | granted
+    · obtain ⟨k, _, matchEntry⟩ := List.mem_filterMap.mp printed
+      split at matchEntry
+      · split at matchEntry
+        · cases matchEntry; exact ⟨rfl, rfl⟩
+        · cases matchEntry
+      · cases matchEntry
+    · unfold grantFires at granted
+      obtain ⟨pair, _, matchEntry⟩ := List.mem_filterMap.mp granted
+      split at matchEntry
+      · split at matchEntry
+        · cases matchEntry; exact ⟨rfl, rfl⟩
+        · cases matchEntry
+      · cases matchEntry
+  · cases fires
+
+def graveyardEntrant : Event → Option Nat
+  | .zone _ new .graveyard .battlefield => some new
+  | _ => none
+
+/-- Graveyard departure observers read the earlier board. The fresh
+battlefield object can also see its own entry on the resulting board. -/
+def graveyardEntryFires (abil : GO → List GPat) (pre post : Game) (e : Event) :
+    List (Waiting (Nat × Nat)) :=
+  match graveyardEntrant e with
+  | none => []
+  | some new =>
+    if (objById pre new).isSome then [] else
+      match objById post new with
+      | none => []
+      | some entrant =>
+        if onBf entrant then
+          sourceFires abil post e entrant ++ (ktFires post e).filter (fun w => w.ab.1 == new)
+        else []
+
+theorem graveyardEntryFires_same (abil : GO → List GPat) (g : Game) (e : Event) :
+    graveyardEntryFires abil g g e = [] := by
+  unfold graveyardEntryFires
+  split
+  · rfl
+  · rename_i new _
+    split
+    · rfl
+    · rename_i absent
+      cases found : objById g new <;> simp_all
+
+/-- Triggered abilities from the ordinary observation and the entering
+object, when the event represents both a departure and an entry. -/
 def fires (abil : GO → List GPat) (pre post : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
-  ((lookIn pre post e).objs.flatMap fun o =>
-    if hasAbil (lookIn pre post e) o then
-      ((List.range (abil o).length).filterMap fun k =>
-        match (abil o)[k]? with
-        | some p => if trigHas (lookIn pre post e) o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
-        | none => none) ++ grantFires (lookIn pre post e) o e
-    else [])
-  ++ (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++ tabFires (lookIn pre post e) e))
+  let observed := lookIn pre post e
+  (observed.objs.flatMap (sourceFires abil observed e))
+    ++ (wardFires observed e ++ (cascFires observed e ++
+      (tabFires observed e ++ graveyardEntryFires abil pre post e)))
+
+theorem table_in_fires (abil : GO → List GPat) (pre post : Game) (e : Event)
+    (w : Waiting (Nat × Nat)) (found : w ∈ tabFires (lookIn pre post e) e) :
+    w ∈ fires abil pre post e :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found)))
+
+/-- An entering permanent can trigger its own ability on the same event
+that earlier observers see as a graveyard departure. -/
+theorem graveyard_entrant_fires (abil : GO → List GPat) (pre post : Game) (old new : Nat) (entrant : GO)
+    (fresh : objById pre new = none) (found : objById post new = some entrant)
+    (battlefield : onBf entrant = true) (w : Waiting (Nat × Nat))
+    (matched : w ∈ sourceFires abil post (.zone old new .graveyard .battlefield) entrant) :
+    w ∈ fires abil pre post (.zone old new .graveyard .battlefield) := by
+  apply List.mem_append_right
+  apply List.mem_append_right
+  apply List.mem_append_right
+  apply List.mem_append_right
+  simp [graveyardEntryFires, graveyardEntrant, fresh, found, battlefield, List.mem_append_left _ matched]
 
 def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)
@@ -242,7 +319,7 @@ theorem granted_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o
     (hg : (nm, k) ∈ (UNow.uNow (lookIn pre post e).tbase (lookIn pre post e) o o.p.id).abG)
     (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
     (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
-  unfold fires
+  unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
   rw [if_pos hb]
   refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(nm, k), hg, ?_⟩)
@@ -284,10 +361,10 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
   refine ⟨n, hn, ?_⟩
   have hlt : k < (abil o).length := by
     rcases List.getElem?_eq_some_iff.mp hk with ⟨h, _⟩; exact h
-  simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, lookIn,
+  simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, sourceFires, lookIn,
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [hasAbil, hb, Bool.true_or, ite_true]
+  simp only [sourceFires, hasAbil, hb, Bool.true_or, ite_true]
   refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩)
   simp [hk, hp n, hth]
 
