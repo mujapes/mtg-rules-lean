@@ -314,6 +314,28 @@ private def competingAttackRequirements : DeclGate.DRules :=
 #guard DeclGate.gate competingAttackRequirements singleDefenderDeclaration (.attack [(5, .pl 1)])
 #guard !DeclGate.gate competingAttackRequirements singleDefenderDeclaration (.attack [(5, .pl 2)])
 
+private def twoDefenderDeclaration : FC :=
+  let secondAttacker := { attacker with p := { attacker.p with id := 7 } }
+  let g := singleDefenderDeclaration.cc.c.ps.s.g
+  { singleDefenderDeclaration with
+    cc.chosenCombatDefender := none
+    cc.c.ps.s.g := { g with objs := g.objs ++ [secondAttacker], fresh := 8 } }
+
+private def twoDefenderRules (bothMayAttack : Bool) : DeclGate.DRules :=
+  let groupRules : DeclGate.DRules := {
+    aTgts := fun _ => [.pl 1, .pl 2]
+    aRestr := fun _ attacks => bothMayAttack || decide (attacks.length ≤ 1)
+    aReqs := fun _ => [fun attacks => attacks.length == 2] }
+  let first := DeclGate.withDefenderAttackRules groupRules 1 (fun _ _ => true)
+    (fun _ => [fun attacks => attacks.any (fun entry => entry.1 == 5)])
+  DeclGate.withDefenderAttackRules first 2 (fun _ _ => true)
+    (fun _ => [fun attacks => attacks.any (fun entry => entry.1 == 7)])
+
+#guard DeclGate.gate (twoDefenderRules true) twoDefenderDeclaration (.attack [(5, .pl 1), (7, .pl 2)])
+#guard !DeclGate.gate (twoDefenderRules true) twoDefenderDeclaration (.attack [(5, .pl 2), (7, .pl 1)])
+#guard !DeclGate.gate (twoDefenderRules false) twoDefenderDeclaration (.attack [(5, .pl 1), (7, .pl 2)])
+#guard DeclGate.gate (twoDefenderRules false) twoDefenderDeclaration (.attack [(5, .pl 1)])
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩
