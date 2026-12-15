@@ -13,6 +13,17 @@ individual).
 namespace CR.TeamR105
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.TeamR104
 
+/-- In shared-team combat, live teammates can act for the attacking
+side and live opposing seats are defending players. -/
+theorem shared_combat_player_roles (g : Game) (prot : Nat → Option Nat) (active player : Nat)
+    (sharedTurns : teamTurns g = true) (live : liveP g player = true)
+    (seated : player < g.pls.length) :
+    (seatAllowed g active player = true ↔ teamOf g active = teamOf g player) ∧
+    (atkTgtOK g prot g.pls.length active (.pl player) = true ↔
+      teamOf g active ≠ teamOf g player) := by
+  refine ⟨seatAllowed_shared_iff g active player sharedTurns live, ?_⟩
+  simp [atkTgtOK, defOf, opposingTeam, live, seated]
+
 /-- 102.2: in a two-seat game without teams, the other seat is the opponent. -/
 theorem opponent_two_players (g : Game) (player other : Nat)
     (hsolo : g.team = none) (hn : g.pls.length = 2)

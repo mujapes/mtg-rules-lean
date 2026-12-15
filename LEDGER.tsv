@@ -906,7 +906,7 @@ rule	class	status	theorem	needs	note
 506.1	behaviour	proved	PhaseOrder.combat_stays		
 506.2	behaviour	proved	AttackTgt.defenders_opp		
 506.2a	behaviour	partial	GameValidAll.beginningCombatDefender_is_live_opponent; CovW3_K02b.phase_advance_records_new_combat_defender	B2	The configured single-defender option chooses a live opponent at combat entry. Variant-specific choices still need coverage.
-506.2b	behaviour	open		B2	
+506.2b	behaviour	proved	TeamR105.shared_combat_player_roles	B2	In shared-team combat, live active-team seats can act for the attacking side, and live opposing seats are legal defending players.
 506.3	behaviour	proved	GameValidAllP6.attack_targets_legal		
 506.3a	behaviour	proved	JoinCombat.noncreature_never		
 506.3b	behaviour	proved	JoinCombat.other_ctrl_never		
@@ -2961,7 +2961,7 @@ rule	class	status	theorem	needs	note
 805.8	behaviour	partial	GameValidAll.extraForTurn_active	Shared team turns	An extra turn granted to either live Two-Headed Giant teammate goes to that team. The step queue accepts additions for either live teammate. The addition keeps the active team, and a skip aimed at a live teammate skips the shared step. A teammate’s turn and phase skips also use the shared schedule. Choice among competing skip effects, effect-level deduplication, and team control remain open.
 805.9	behaviour	partial	Choice.activePlayerRef_eligible	Shared team turns	The effect combinator reads the controller’s single active-player choice at resolution. Card effects using this wording must use the combinator.
 805.10	behaviour	open		B2	
-805.10a	behaviour	proved	MultiR102.atk_teammate	B2	
+805.10a	behaviour	proved	MultiR102.atk_teammate; TeamR105.shared_combat_player_roles	B2	The attacking side consists of live active-team seats. Live opposing seats may defend.
 805.10b	behaviour	proved	MultiR102.moved_atk	B2	
 805.10c	behaviour	partial	Choice.choosePlayerRef_member	Shared team turns	Combat effects can choose one attacking player from the controllers of the creatures a specified blocker blocks, or from the attacking side when no blocker is specified. Effects must supply the appropriate combat reference.
 805.10d	behaviour	partial	DeclM.block_eligible	Shared team turns	Two-Headed Giant accepts blockers on the defending team for a player, planeswalker, or battle in a single proposal.
