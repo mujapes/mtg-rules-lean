@@ -69,6 +69,13 @@ structure PublicFaceDownReveal where
 def publicFaceDownReveal (o : GO) : PublicFaceDownReveal :=
   ⟨o.p.id, o.owner, (o.cvo.getD o.p).name⟩
 
+/-- Read accumulated public receipts emitted by the normal zone-change
+window. An id-only receipt has no public face to render. -/
+def loggedCardReveals (g : Game) : List PublicFaceDownReveal :=
+  (g.ext RevealLoop.revTag).filterMap fun
+    | [id, owner, name] => some ⟨id.toNat, owner.toNat, name.toNat⟩
+    | _ => none
+
 def mustRevealFaceDown (g : Game) (o : GO) : Bool :=
   controlledFaceDownVisible g o.p.ctrl o ||
     (downNow g o.p.id && o.zone == .phased && o.partOf.isSome)

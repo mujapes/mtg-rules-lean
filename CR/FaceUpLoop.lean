@@ -134,6 +134,55 @@ private def turnByEffect (source : Nat) : EffI :=
 private theorem turnByEffect_run (g : Game) (source : Nat) :
     (turnByEffect source).run g = upG g source := rfl
 
+/-- The represented card determines whether attempting to turn
+this permanent face up can succeed. -/
+def turnPrintedFace (o : GO) : SB.Perm :=
+  if o.lay == Lay.tdfc || o.lay == Lay.mdfc then o.nrm.getD (o.cvo.getD o.p)
+  else o.cvo.getD o.p
+
+/-- 701.40g and 701.58g: reveal the instant or sorcery in place. A
+subsequent instruction can reveal the same card again. -/
+def revealFailedTurn (g : Game) (source : Nat) : Game :=
+  if (RevealLoop.revealed g).contains (source : Int) then
+    Ext.emit g RevealLoop.revTag [(source : Int)]
+  else RevealLoop.revealOne g source
+
+theorem revealFailedTurn_book (source : Nat) : BookOnly (fun g => revealFailedTurn g source) := by
+  intro g
+  dsimp only
+  unfold revealFailedTurn
+  split
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · have same := RevealLoop.revealOne_book g source
+    exact ⟨same.1, Nat.le_of_eq same.2.1.symm, same.2.2.1, same.2.2.2.1, same.2.2.2.2.1⟩
+
+theorem revealFailedTurn_only_reveal (g : Game) (source : Nat) :
+    (revealFailedTurn g source).evs = g.evs ++ [.ext RevealLoop.revTag [(source : Int)]] := by
+  unfold revealFailedTurn RevealLoop.revealOne
+  split <;> simp_all [Ext.emit, Ext.put]
+
+def turnPermanentUp (source : Nat) : EffI :=
+  .look (fun g =>
+    if downNow g source then
+      ((findBf g source).map fun o => if (turnPrintedFace o).nonperm then 1 else 2).getD 0
+    else 0) fun action =>
+      if action = 2 then turnByEffect source
+      else if action = 1 then .book (fun g => revealFailedTurn g source) (revealFailedTurn_book source)
+      else .prims 0 []
+
+theorem turn_instant_or_sorcery_reveals (g : Game) (source : Nat) (o : GO)
+    (down : downNow g source = true) (found : findBf g source = some o)
+    (nonpermanent : (turnPrintedFace o).nonperm = true) :
+    (turnPermanentUp source).run g = revealFailedTurn g source := by
+  simp [turnPermanentUp, EffI.run, down, found, nonpermanent]
+
+theorem revealFailedTurn_keeps_face (g : Game) (source : Nat) :
+    (revealFailedTurn g source).down = g.down ∧ (revealFailedTurn g source).fresh = g.fresh := by
+  unfold revealFailedTurn
+  split
+  · exact ⟨rfl, rfl⟩
+  · exact ⟨(RevealLoop.revealOne_book g source).2.2.2.2.2.2, (RevealLoop.revealOne_book g source).2.1⟩
+
 private def liveHost (g : Game) (o : GO) : SB.Perm :=
   let live := UNow.uNow g.tbase g o o.p.id
   { o.p with ctype := live.ty.ctype, creatureOrBattle := live.ty.cre, subs := live.ty.subs,
@@ -218,19 +267,19 @@ private theorem attachIfNew_run (g : Game) (source : Nat) (target : Tgt) :
 /-- Use for an effect that turns a permanent face up and permits a legal
 attachment for the resulting Aura. With no legal host, only the turn happens. -/
 def turnUpAura (source key : Nat) : EffI :=
-  .look (fun g => if downNow g source && (findBf g source).any (fun o => !o.p.nonperm) then
+  .look (fun g => if downNow g source && (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) then
     match auraTurnChoice g source key with
     | some (.obj target) => 2 * target + 2
     | some (.pl player) => 2 * player + 3
     | none => 1
     else 0) fun encoded =>
-      if encoded = 0 then .prims 0 []
+      if encoded = 0 then turnPermanentUp source
       else if encoded = 1 then turnByEffect source
       else .seq (turnByEffect source) (attachIfNew source (if encoded % 2 == 0 then
         .obj (encoded / 2 - 1) else .pl (encoded / 2 - 1)))
 
 theorem turnUpAura_attaches (g : Game) (source key : Nat) (target : Tgt)
-    (down : downNow g source = true) (permanent : (findBf g source).any (fun o => !o.p.nonperm) = true)
+    (down : downNow g source = true) (permanent : (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) = true)
     (chosen : auraTurnChoice g source key = some target) :
     let up := upG g source
     (turnUpAura source key).run g =

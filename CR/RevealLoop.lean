@@ -3,9 +3,8 @@ import CR.FaceDown
 /-!
 # 708.9 revealing face-down objects that leave (item 0 step 3, GAPS 315 rest) — a LEAF module
 
-Built only on the extension points (CR/ExtStore): a new record (Game.ext tag 1, rows [old id, owner])
-and a new effect (`EffI.gen`), with no edit of any existing module. The loop invariants for the
-effect are the ones proved once for all generic effects.
+Game.ext tag 1 stores public reveal receipts with the old identity,
+owner and name. A receipt with no surviving card carries only the identity.
 
 * 708.9: a face-down permanent leaving the battlefield for any other zone, or a face-down spell
   leaving the stack for a zone other than the battlefield, is revealed by its owner to all players.
@@ -16,8 +15,8 @@ effect are the ones proved once for all generic effects.
 Theorems: revealE_records (every face-down object that left is recorded as revealed after the
 effect), revealE_objs (nothing in the game's objects changes: revealing is knowledge only),
 revealE_event (the reveal is an event of the log), revealE_book (bookkeeping only, so every loop
-invariant holds). Residual: the loop does not call revealE by itself at the zone change (the
-zone-change path is core); a rules record can attach it to the leaving event's trigger or effect.
+invariant holds). EnterTF.postMove runs the reveal pass before collecting
+the move’s triggers.
 -/
 namespace CR.RevealLoop
 open CR CR.Gm CR.GameValid CR.Ext
@@ -38,10 +37,40 @@ def leftDown (g : Game) : List Nat := g.evs.filterMap (leaves g)
 /-- revealed ids (first entry of each row) -/
 def revealed (g : Game) : List Int := (get g revTag).filterMap (·.head?)
 
-/-- reveal one object: record [id, owner] and log the event -/
+/-- Follow the zone-change identities to the card that now represents the
+object. This also finds a card when its destination is a hidden zone. -/
+def revealSuccessor (g : Game) (id : Nat) : Nat :=
+  g.evs.foldl (fun current event => match event with
+    | .zone old new _ _ => if old == current then new else current
+    | _ => current) id
+
+def revealCard (g : Game) (id : Nat) : Option GO :=
+  (g.objs.find? (·.p.id == id)).orElse (fun _ => g.objs.find? (·.p.id == revealSuccessor g id))
+
+def revealRow (g : Game) (id : Nat) : List Int :=
+  match revealCard g id with
+  | some card => [Int.ofNat id, Int.ofNat card.owner, Int.ofNat (card.cvo.getD card.p).name]
+  | none => [Int.ofNat id, -1]
+
+/-- Reveal one object. Its event retains the old identity and the
+public receipt includes the owner and face when the card can be found. -/
 def revealOne (g : Game) (i : Nat) : Game :=
   if revealed g |>.contains (i : Int) then g
-  else emit (put g revTag [(i : Int), ((g.objs.find? (·.p.id == i)).map (fun o => (o.owner : Int))).getD (-1)]) revTag [(i : Int)]
+  else emit (put g revTag (revealRow g i)) revTag [(i : Int)]
+
+theorem revealRow_head (g : Game) (id : Nat) :
+    (revealRow g id).head? = some (Int.ofNat id) := by
+  unfold revealRow
+  split <;> rfl
+
+theorem revealOne_receipt (g : Game) (id : Nat) (card : GO)
+    (found : revealCard g id = some card) (new : (revealed g).contains (Int.ofNat id) = false) :
+    [Int.ofNat id, Int.ofNat card.owner, Int.ofNat (card.cvo.getD card.p).name] ∈
+      (revealOne g id).ext revTag := by
+  unfold revealOne
+  change (revealed g).contains (id : Int) = false at new
+  rw [if_neg (by rw [new]; decide)]
+  simp [revealRow, found, Ext.emit, Ext.put]
 
 /-- 708.9: reveal every face-down object that left -/
 def revealAll (g : Game) : Game := (leftDown g).foldl revealOne g
@@ -82,7 +111,7 @@ theorem revealed_mono (g : Game) (i : Nat) : ∀ x ∈ revealed g, x ∈ reveale
 theorem revealOne_has (g : Game) (i : Nat) : (i : Int) ∈ revealed (revealOne g i) := by
   unfold revealOne; split
   · rename_i h; exact List.contains_iff_mem.mp h
-  · simp [revealed, Ext.get, Ext.emit, Ext.put]
+  · simp [revealed, Ext.get, Ext.emit, Ext.put, revealRow_head]
 
 theorem foldl_mono : ∀ (l : List Nat) (g : Game), ∀ x ∈ revealed g, x ∈ revealed (l.foldl revealOne g)
   | [], _, _, hx => hx

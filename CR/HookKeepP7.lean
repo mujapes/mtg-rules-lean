@@ -27,7 +27,7 @@ theorem put_hk (g : Game) (tag : Nat) (row : List Int) : HK g (Ext.put g tag row
 theorem revealOne_hk (g : Game) (i : Nat) : HK g (RevealLoop.revealOne g i) := by
   unfold RevealLoop.revealOne; split
   · exact HK.refl _
-  · exact put_hk g RevealLoop.revTag [(i : Int), ((g.objs.find? (·.p.id == i)).map (fun o => (o.owner : Int))).getD (-1)]
+  · exact put_hk g RevealLoop.revTag (RevealLoop.revealRow g i)
 
 theorem foldl_hk {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f g a)) :
     ∀ (l : List α) (g : Game), HK g (l.foldl f g)

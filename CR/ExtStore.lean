@@ -13,7 +13,7 @@ New rule features no longer add a field/constructor to a core type. They use:
   legality predicate and a Kept change + new ext records; proved once for all (sactC_ok).
 
 Tag registry (one line per tag; a new feature takes the next number):
-* 1: 708.9 revealed face-down objects (CR/RevealLoop): rows [id, owner]
+* 1: 708.9 revealed face-down objects (CR/RevealLoop): rows [id, owner, name] when the card is available
 * 2: 107.4f Phyrexian life choice (CR/KwCompleatedLoop.phyCh): rows [pl, w, u, b, r, g, c]
 * 3-14: see kernel/notes/ext-tags.md
 * 20: 702.176a impending paid (GameSpell.impEnt/impRec, CR/KwImpendingLoop.impPaidTag): rows [object id]

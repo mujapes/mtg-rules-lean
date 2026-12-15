@@ -1556,7 +1556,7 @@ rule	class	status	theorem	needs	note
 701.40d	behaviour	proved	CovW2_K12.either_procedure	BA/701.40-Manifest	W2 (2026-12-11)
 701.40e	behaviour	proved	SplitR101b.manifest_one_at_a_time	BA/701.40-Manifest	specialisation of KwIncubate.manyE_cons
 701.40f	behaviour	proved-guarded	KwIncubate.downOntoK_blocked		The cleanup removes prospective face and keyword records if entry was stopped or redirected.
-701.40g	behaviour	proved	CovW2_K12.nonperm_stays_down	BA/701.40-Manifest	cited only in module header Manifest | W2: proved
+701.40g	behaviour	proved-guarded	FaceUpLoop.turn_instant_or_sorcery_reveals; FaceUpLoop.revealFailedTurn_keeps_face; FaceUpLoop.revealFailedTurn_only_reveal	BA/701.40-Manifest	An effect using the turn-face-up instruction reveals the represented instant or sorcery and retains the face-down state and timestamp. Its only event is the reveal.
 701.40h	none	open		BA/701.40-Manifest	R109: definitional / cross-reference, no machine behaviour
 701.41	heading	open			cited only in module header KwActCounters
 701.41a	behaviour	proved	KwActCounters.plus_one		
@@ -1630,7 +1630,7 @@ rule	class	status	theorem	needs	note
 701.58d	behaviour	proved	CovW2_K12.either_procedure	BA/701.58-Cloak	W2 (2026-12-11)
 701.58e	behaviour	proved	SplitR101b.cloak_one_at_a_time	BA/701.58-Cloak	specialisation of KwIncubate.manyE_cons
 701.58f	behaviour	proved-guarded	KwIncubate.downOntoK_blocked		The cleanup removes prospective face and keyword records if entry was stopped or redirected.
-701.58g	behaviour	proved	CovW2_K12.nonperm_stays_down	BA/701.58-Cloak	W2 (2026-12-11)
+701.58g	behaviour	proved-guarded	FaceUpLoop.turn_instant_or_sorcery_reveals; FaceUpLoop.revealFailedTurn_only_reveal	BA/701.58-Cloak	The turn-face-up instruction reveals a cloaked instant or sorcery in place and emits no turn-face-up event.
 701.58h	none	open		BA/701.58-Cloak	R109: definitional / cross-reference, no machine behaviour
 701.59	heading	open			cited only in module header EvidenceLoop
 701.59a	behaviour	proved	EvidenceLoop.evidence_whole		
@@ -2574,7 +2574,7 @@ rule	class	status	theorem	needs	note
 708.6	behaviour	partial	Visibility.face_down_row_present; Visibility.face_down_rows_distinct; Visibility.face_down_rows_ordered	S708-FaceDownSpellsandPermanents	Public records distinguish the current battlefield and stack objects by identity, preserve cast and entry order, and show the previous turn’s declared attackers. The cause of each face-down status is still open.
 708.7	behaviour	proved	CovW2_K12.spell_not_up	S708-FaceDownSpellsandPermanents	W2 (2026-12-11)
 708.8	behaviour	proved	FaceDown.up_base		
-708.9	behaviour	partial	Visibility.face_down_battlefield_departure; Visibility.face_down_resolution_stays_hidden; Visibility.face_down_owner_departure; Visibility.face_down_end_public	S708-FaceDownSpellsandPermanents	Public readers reveal faces on a qualifying zone change, departure of the owner, and the final game result. Event readers require the snapshot immediately preceding that event.
+708.9	behaviour	partial	RevealLoop.revealOne_receipt; PostMoveLoop.loop_reveals; Visibility.face_down_owner_departure; Visibility.face_down_end_public	S708-FaceDownSpellsandPermanents	The normal post-move reveal pass follows zone-change identities and logs the owner and face when it finds the card. Public readers handle player departure and final results. Some multi-move batches and components without a surviving card still need historical face snapshots.
 708.10	behaviour	proved	CovW1b_K11.facedown_copy	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game | W1b: copy keeps id and the face-down list; the face-down profile is still read
 708.11	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: as 614.1e
 708.12	behaviour	partial	FDR.revealedFace_uses_own_face; FDR.revealedFace_requires_face_down	S708-FaceDownSpellsandPermanents	Game reader returns the underlying face and ignores stored copy effects. Wiring the reader to individual reveal effects remains open.
