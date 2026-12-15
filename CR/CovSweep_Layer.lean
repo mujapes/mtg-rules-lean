@@ -1,4 +1,5 @@
 import CR.PTStatic
+import CR.GameAttach
 /-!
 # Sweep: characteristic-defining P/T abilities on the machine's layer rule (208.2a)
 
@@ -40,6 +41,20 @@ theorem static_layer_no_stack (base sab ds) (s : WG) :
     updated.stack = s.stack ∧ updated.pend = s.pend ∧
       updated.g.objs = s.g.objs.map (layo s.tyOf s.ty (PTStatic.ptS base sab ds) s.g) := by
   exact ⟨rfl, rfl, by simp [lay, setPT, setTY, layo, List.map_map]⟩
+
+/-- A legal reattachment changes the sole recipient of the source's
+attached-object modifier to the new host. -/
+theorem attached_modifier_follows (g : Game) (source former host : Nat) (a b : GO) (x y : Int)
+    (found : findBf g source = some a) (target : findBf g host = some b)
+    (legal : attachLegal a b = true) (unprotected : protFrom g b a.p = false)
+    (attached : a.p.attached = some former) (other : former ≠ host) :
+    (attachedGets x y g a).map (·.1) = [former] ∧
+      ∃ moved ∈ (attachG g source host).objs, moved.p.id = source ∧
+        (attachedGets x y (attachG g source host) moved).map (·.1) = [host] := by
+  refine ⟨by simp [attachedGets, attached], ?_⟩
+  have newHost : a.p.attached ≠ some host := by simp [attached, other]
+  obtain ⟨moved, member, id, _, now⟩ := attach_does g source host a b found target legal unprotected newHost
+  exact ⟨moved, member, id, by simp [attachedGets, now]⟩
 
 end CR.CovSweep_Layer
 

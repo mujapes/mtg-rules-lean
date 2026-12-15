@@ -33,6 +33,33 @@ theorem exile_quality_cast_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, he,
     Bool.false_and]
 
+/-- A casting permission with a recorded quality restriction cannot
+be used on a face-down exiled card its player cannot look at. -/
+theorem unseen_quality_cast_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) alt adds dv fd (o : GO)
+    (hd : s.cc.c.ps.stepDone = false)
+    (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
+    (exiled : o.zone = .exile) (down : downNow s.cc.c.ps.s.g o.p.id = true)
+    (hidden : s.cc.c.ps.s.g.dlook.contains
+      (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i, o.p.id) = false)
+    (types colors name : Int)
+    (quality : [(castPl s.cc.c.ps.s.g s.cc.c.ps.holder i : Int), (o.p.id : Int), types, colors, name] ∈
+      s.cc.c.ps.s.g.ext exileCastQualityTag) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
+  apply exile_quality_cast_refused R ctr cpy dest tgt legal X a s i md x tg alt adds dv fd o hd hf
+  simp only [exileCastQualityOK, exiled, bne_self_eq_false, down, Bool.not_true, Bool.or_self, if_false]
+  rw [hidden, Bool.false_and, Bool.or_false]
+  let limits := (s.cc.c.ps.s.g.ext exileCastQualityTag).filterMap (fun row =>
+    match row with
+    | [who, id, t, c, n] =>
+      if who == (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i : Int) && id == (o.p.id : Int)
+      then some (t, c, n) else none
+    | _ => none)
+  have present : (types, colors, name) ∈ limits :=
+    List.mem_filterMap.mpr ⟨_, quality, by simp⟩
+  change limits.isEmpty = false
+  cases rows : limits <;> simp_all
+
 /-- 702.5a: an Aura whose announced target fails its enchant restriction
 is refused before moving the card or paying costs. -/
 theorem enchant_target_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
