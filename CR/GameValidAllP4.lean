@@ -475,11 +475,16 @@ def dayNightCheck (g : Game) (active casts : Nat) (dn : Option CR.DayNightPrev.D
       | .night => if casters.any (fun player => decide (2 ≤ casters.count player)) then .day else .night
   else dnTurn g active casts dn
 
+/-- An added untap step within the same turn uses the existing designation. -/
+def dayNightForStep (R : Rules) (s : FC) : Option CR.DayNightPrev.DN :=
+  if (pnext R false (fsOf s)).turn = s.pos.turn then s.dn
+  else dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn
+
 /-- 103.8a: in a two-player game the starting player skips the draw of their first turn (the
 draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   -- R34 (GAPS 341): the day/night as the next step begins (the value fcstep stores in FC.dn when it is the untap step)
-  let X1 : RCtx := { X with dnNow := dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn, drawR := ReplGame.drawWith X.drawR }   -- core item 2: the draw step's draw through the game's replacement rows (combat damage reads them itself: ReplDmg.primGR in damageStepR)
+  let X1 : RCtx := { X with dnNow := dayNightForStep R s, drawR := ReplGame.drawWith X.drawR }   -- core item 2: the draw step's draw through the game's replacement rows (combat damage reads them itself: ReplDmg.primGR in damageStepR)
   if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
@@ -1173,13 +1178,13 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools
       fireK := keepK (inCombatS s.pos.step) s.cc.c }
     let nextCombat := prune { cc0 with c := nextC }
+    let newTurn := f.pos.turn != s.pos.turn
     { pos := f.pos, again := f.again,
       cc := { nextCombat with retiredDef := rememberDefenders cc0 nextCombat },
-      casts := if f.pos.step = .untap then 0 else s.casts,
-      acts := if f.pos.step = .untap then [] else s.acts,
-      dn := if f.pos.step == .untap && !skipsAt R a (fsOf s) then
-        dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
-      turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the turn transition)
+      casts := if newTurn then 0 else s.casts,
+      acts := if newTurn then [] else s.acts,
+      dn := if f.pos.step == .untap && !skipsAt R a (fsOf s) then dayNightForStep R s else s.dn,
+      turnNo := if newTurn then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the turn transition)
   else match i with
     | .m mv tg =>
       if actBlocked R s mv || actTgtBad legal (actTg (tgtC s tgt) tg) s.cc.c.ps.s.g mv || actGrpBad R s.cc.c.ps.s.g (actTg (tgtC s tgt) tg) mv || moveCostProhibited R s.cc.c.ps.s.g mv then s else                                                -- 602.5b

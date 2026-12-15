@@ -38,7 +38,7 @@ theorem other_step (X : RCtx) (p : TurnPos) (g : Game) (h : p.step ≠ .untap) :
 
 /-- THEOREM (702.145b/c, 703.4b): the day/night the untap step sees is the one fcstep checks at the turn change -/
 theorem step_sees_check (R : Rules) (s : FC) (X : RCtx) :
-    (skipX R s X).dnNow = dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn := by
+    (skipX R s X).dnNow = dayNightForStep R s := by
   unfold skipX; split <;> rfl
 
 theorem shared_day_becomes_night (g : Game) (active count : Nat)
@@ -240,5 +240,15 @@ theorem stored_is_used (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest
     (fcstep R ctr cpy dest tgt legal X a s i).dn = (skipX R s X).dnNow := by
   rw [step_sees_check]
   simp [fcstep, hs, hh, hu, takesUntap]
+
+/-- A singleton untap phase within the current turn changes no turn
+counter, cast count, activation count, or day/night designation. -/
+theorem added_untap_keeps_turn (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
+    (closed : s.cc.c.ps.stepDone = true) (noDiscard : holdC R s = false)
+    (sameTurn : (advStepX R (skipX R s X) a (fsOf s)).pos.turn = s.pos.turn)
+    (sameNextTurn : (pnext R false (fsOf s)).turn = s.pos.turn) :
+    let next := fcstep R ctr cpy dest tgt legal X a s i
+    next.turnNo = s.turnNo ∧ next.casts = s.casts ∧ next.acts = s.acts ∧ next.dn = s.dn := by
+  simp [fcstep, closed, noDiscard, sameTurn, dayNightForStep, sameNextTurn]
 
 end CR.DayNightLoop

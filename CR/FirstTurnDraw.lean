@@ -45,7 +45,7 @@ theorem later_draws (R : Rules) (s : FC) (X : RCtx) (h : s.turnNo ≠ 1) : (skip
 
 /-- THEOREM (103.8a): the rule only ever touches the draw replacement (besides handing on the day/night) -/
 theorem skip_only_draw (R : Rules) (s : FC) (X : RCtx) :
-    ∃ d, skipX R s X = { X with drawR := d, dnNow := dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn } := by
+    ∃ d, skipX R s X = { X with drawR := d, dnNow := dayNightForStep R s } := by
   unfold skipX; split
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
