@@ -364,21 +364,65 @@ def dstepOrderedBlocks (s : FC) (groups : List (Nat × BDecl)) : FC :=
   | none => s
   | some blocks => dstep D R ctr cpy dest tgt legal X a s (.block blocks)
 
-/-- A partial submission is viable only if an accepted combined
-declaration agrees with every submitted group. -/
+private def maxRequirementCount (reqs : List (BDecl → Bool)) (candidates : List BDecl) : Nat :=
+  candidates.foldr (fun blocks best => max (Req.count reqs blocks) best) 0
+
+private theorem maxRequirementCount_le (reqs : List (BDecl → Bool)) (candidates : List BDecl)
+    (bound : Nat) :
+    maxRequirementCount reqs candidates ≤ bound ↔
+      ∀ blocks ∈ candidates, Req.count reqs blocks ≤ bound := by
+  induction candidates with
+  | nil => simp [maxRequirementCount]
+  | cons blocks rest ih =>
+    simp only [maxRequirementCount, List.foldr_cons, Nat.max_le, List.forall_mem_cons] at ih ⊢
+    rw [ih]
+
+/-- A partial submission must match a legal declaration that meets the
+maximum number of requirements among all legal declarations. -/
 def hasBlockCompletion (s : FC) (groups : List (Nat × BDecl)) : Bool :=
-  (blkCands s).any fun combined =>
-    groups.all (fun group => (blocksForDefender s group.1 combined).isPerm group.2) &&
-      blockProposalOK s.cc combined && gate D s (.block combined)
+  if s.cc.blocksDeclared then false else
+    let candidates := (blkCands s).filter (D.bRestr s)
+    let reqs := D.bReqs s
+    let best := maxRequirementCount reqs candidates
+    candidates.any fun combined =>
+      best ≤ Req.count reqs combined &&
+        groups.all (fun group => (blocksForDefender s group.1 combined).isPerm group.2)
+
+theorem hasBlockCompletion_iff (s : FC) (groups : List (Nat × BDecl)) :
+    hasBlockCompletion D s groups = true ↔
+      ∃ combined ∈ blkCands s,
+        blockProposalOK s.cc combined = true ∧ gate D s (.block combined) = true ∧
+          ∀ group ∈ groups, (blocksForDefender s group.1 combined).Perm group.2 := by
+  by_cases declared : s.cc.blocksDeclared = true
+  · simp [hasBlockCompletion, gate, declared]
+  have fresh : s.cc.blocksDeclared = false := Bool.eq_false_iff.mpr declared
+  simp only [hasBlockCompletion, fresh, Bool.false_eq_true, ite_false, List.any_eq_true,
+    List.mem_filter, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.isPerm_iff]
+  constructor
+  · rintro ⟨blocks, ⟨possible, legal⟩, best, matching⟩
+    refine ⟨blocks, possible, blkCands_proposal s blocks fresh possible, ?_, matching⟩
+    simp only [gate, fresh, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq,
+      Req.maxOK, List.all_eq_true]
+    refine ⟨possible, legal, ?_⟩
+    intro other member
+    by_cases allowed : D.bRestr s other = true
+    · have score := (maxRequirementCount_le _ _ _).mp best other (List.mem_filter.mpr ⟨member, allowed⟩)
+      simp [allowed, score]
+    · simp [Bool.eq_false_iff.mpr allowed]
+  · rintro ⟨blocks, possible, _, accepted, matching⟩
+    have checks := (gate_blk accepted).2
+    simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true] at checks
+    refine ⟨blocks, ⟨possible, checks.1⟩, (maxRequirementCount_le _ _ _).mpr ?_, matching⟩
+    intro other member
+    obtain ⟨candidate, legal⟩ := List.mem_filter.mp member
+    simpa [legal] using checks.2 other candidate
 
 theorem hasBlockCompletion_witness (s : FC) (groups : List (Nat × BDecl))
     (viable : hasBlockCompletion D s groups = true) :
     ∃ combined ∈ blkCands s,
       blockProposalOK s.cc combined = true ∧ gate D s (.block combined) = true ∧
-        ∀ group ∈ groups, (blocksForDefender s group.1 combined).Perm group.2 := by
-  obtain ⟨combined, possible, checks⟩ := List.any_eq_true.mp viable
-  simp only [Bool.and_eq_true, List.all_eq_true, List.isPerm_iff] at checks
-  exact ⟨combined, possible, checks.1.2, checks.2, checks.1.1⟩
+        ∀ group ∈ groups, (blocksForDefender s group.1 combined).Perm group.2 :=
+  (hasBlockCompletion_iff D s groups).mp viable
 
 /-- Validate announcement order, then send one simultaneous damage
 assignment to the existing combat loop. -/
