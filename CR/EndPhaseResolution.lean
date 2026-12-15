@@ -1,3 +1,4 @@
+import CR.AfterPhaseStep
 import CR.GameMain
 import CR.EndPhase
 import CR.GameLeaveAll
@@ -207,13 +208,14 @@ def step (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
   if !gameOver R.table.n s && !needProt s && !waitF s && (out s || isPass input) then
     match endOnPass R ctr cpy tgt legal X s with
     | some ended => annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X ended))
-    | none => lstep R ctr cpy dest tgt legal X attacked s input
-  else lstep R ctr cpy dest tgt legal X attacked s input
+    | none => lstep R ctr cpy dest tgt legal X attacked (AfterPhaseStep.prepare R attacked s) input
+  else lstep R ctr cpy dest tgt legal X attacked (AfterPhaseStep.prepare R attacked s) input
 
 theorem step_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
     let next := step R ctr cpy dest tgt legal X attacked s input
     FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  have ready := AfterPhaseStep.prepare_ok R attacked s valid priority settled
   unfold step
   split
   · split
@@ -223,8 +225,8 @@ theorem step_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
       have transformed := dnFC_all _ X ended endOK.1 endOK.2.1
       have purged := purgeFC_all R _ transformed.1 transformed.2
       exact annFC_all R ctr cpy dest tgt legal X _ purged.1 purged.2.1 purged.2.2
-    · exact lstep_all R ctr cpy dest tgt legal X attacked s input valid priority settled
-  · exact lstep_all R ctr cpy dest tgt legal X attacked s input valid priority settled
+    · exact lstep_all R ctr cpy dest tgt legal X attacked _ input ready.1 ready.2.1 ready.2.2
+  · exact lstep_all R ctr cpy dest tgt legal X attacked _ input ready.1 ready.2.1 ready.2.2
 
 theorem step_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
@@ -235,8 +237,8 @@ theorem step_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (inp
     · rename_i ended done
       exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X ended
         (end_on_pass_seats R ctr cpy tgt legal X s ended hR hX seated done)))
-    · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked s input seated
-  · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked s input seated
+    · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked _ input (AfterPhaseStep.prepare_seats R attacked s seated)
+  · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked _ input (AfterPhaseStep.prepare_seats R attacked s seated)
 
 theorem step_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
     (step R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
@@ -246,8 +248,8 @@ theorem step_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
     · rename_i ended done
       rw [PTFixed.annFC_pt, PTFixed.purgeFC_pt, PTFixed.dnFC_pt]
       exact end_on_pass_pt R ctr cpy tgt legal X s ended done
-    · exact PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked s input
-  · exact PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked s input
+    · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked _ input).trans (AfterPhaseStep.prepare_pt R attacked s)
+  · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked _ input).trans (AfterPhaseStep.prepare_pt R attacked s)
 
 private theorem fold_steps_ok (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)
     (s : FC) (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
