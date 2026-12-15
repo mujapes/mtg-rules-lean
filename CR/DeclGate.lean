@@ -217,13 +217,11 @@ def playerDamageTotalsOK (s : CC) (player : Nat) (assignments : DamageDecl) : Bo
   damageTotalsOK s (controlledDamageDealers s player) assignments
 
 def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
-  let dealers := stepDealersC s.cc
   let assignments := groups.flatMap (·.2)
   if readyForDamageAnnouncements s &&
       groups.map (·.1) == damageDeclarationOrder n s &&
       groups.all (damageGroupOwned s) &&
-      fightAsgC s.cc dealers assignments == assignments &&
-      (damageTotalsOK s.cc dealers assignments && damageAnnouncementsOK s.cc assignments) then
+      (damageProposalOK s.cc assignments && damageAnnouncementsOK s.cc assignments) then
     some assignments
   else none
 
@@ -235,7 +233,7 @@ theorem orderedDamage_has_announcement_order (n : Nat) (s : FC) (groups : List (
   split at accepted
   · rename_i checks
     simp only [Bool.and_eq_true, beq_iff_eq] at checks
-    exact checks.1.1.1.2
+    exact checks.1.1.2
   · contradiction
 
 /-- The validated announcement also passes the main loop's ordering
@@ -264,7 +262,7 @@ theorem orderedDamage_sources_controlled (n : Nat) (s : FC) (groups : List (Nat 
   split at accepted
   · rename_i checks
     simp only [Bool.and_eq_true, List.all_eq_true] at checks
-    have owned := checks.1.1.2 group submitted
+    have owned := checks.1.2 group submitted
     simp only [damageGroupOwned, List.all_eq_true] at owned
     simpa only [Option.any_eq_true, beq_iff_eq] using owned row present
   · contradiction

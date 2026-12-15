@@ -192,20 +192,27 @@ theorem block_illegal_pair_rollback (R ctr cpy dest tgt legal X a) (s : FC)
   have hne : blkDecl s.cc B ≠ B := fun he => hout (he.symm ▸ hin)
   simp [fcstep, hd, blockProposalOK, hne]
 
-/-- 703.4k and 805.10f: the damage assignment input runs in the damage step
-when its announcement order is legal. Other inputs leave the state unchanged. -/
+/-- 703.4k and 805.10f: the damage input runs in the damage step
+when its order and assignment are legal. -/
 theorem assign_tba (R ctr cpy dest tgt legal X a) (s : FC) (asg : List (Nat × Tgt × Nat))
     (hd : s.cc.c.ps.stepDone = false) :
     (s.pos.step = .damage → damageAnnouncementsOK s.cc asg = true →
+      damageProposalOK s.cc asg = true →
       fcstep R ctr cpy dest tgt legal X a s (.fight asg) =
         { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
                          (.fight ((s.pos.active + 1) % R.table.n) asg) s.cc }) ∧
-    (s.pos.step ≠ .damage ∨ damageAnnouncementsOK s.cc asg = false →
+    (s.pos.step ≠ .damage ∨ damageAnnouncementsOK s.cc asg = false ∨ damageProposalOK s.cc asg = false →
       fcstep R ctr cpy dest tgt legal X a s (.fight asg) = s) := by
   constructor
-  · intro hstep horder
-    simp [fcstep, hd, hstep, horder]
-  · rintro (hstep | horder) <;> simp [fcstep, hd, *]
+  · intro hstep horder hlegal
+    simp [fcstep, hd, hstep, horder, hlegal]
+  · rintro (hstep | horder | hlegal) <;> simp [fcstep, hd, *]
+
+theorem illegal_damage_rolls_back (R ctr cpy dest tgt legal X a) (s : FC)
+    (assignments : List (Nat × Tgt × Nat)) (ready : s.cc.c.ps.stepDone = false)
+    (illegal : damageProposalOK s.cc assignments = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.fight assignments) = s :=
+  (assign_tba R ctr cpy dest tgt legal X a s assignments ready).2 (.inr (.inr illegal))
 
 /-- THEOREM (300.2a): an object that is both a land and another card type can only be played as a
 land, never cast as a spell: whatever its other types, announcing a card whose name is a land

@@ -1154,8 +1154,17 @@ same pair twice, or lose any proposed pair to the modeled restrictions. -/
 def blockProposalOK (s : CC) (B : List (Nat × Nat)) : Bool :=
   !s.blocksDeclared && decide B.Nodup && decide (blkDecl s B = B)
 
-/-- 805.10f: in the combined damage announcement, all attackers' assignments
-come before any blockers' assignments. -/
+/-- A damage input must be legal for the current strike step before
+the loop consumes that step. An empty assignment is legal only if the
+eligible creatures have no damage they must assign. -/
+def damageProposalOK (s : CC) (assignments : List (Nat × Tgt × Nat)) : Bool :=
+  let dealers := stepDealersC s
+  decide (s.stage < 2) &&
+    if assignments.isEmpty then
+      amountsOKC s.c.ps.s.g dealers s.atk s.blk (combatDamageDestination s) []
+    else fightAsgC s dealers assignments == assignments
+
+/-- In a shared-team turn, the attacking side announces damage first. -/
 def damageAnnouncementsOK (s : CC) (assignments : List (Nat × Tgt × Nat)) : Bool :=
   !teamTurns s.c.ps.s.g ||
     ((assignments.dropWhile fun row => s.atk.contains row.1).all fun row => !s.atk.contains row.1)
@@ -1230,7 +1239,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .attack as => if s.pos.step = .attackers ∧ attackProposalOK R.table.n s as = true then cm (.attackAt ap as) else s      -- 508.1
     | .block B => if s.pos.step = .blockers ∧ blockProposalOK s.cc B = true then cm (.block dp B) else s              -- 509.1
     | .fight asg =>
-      if s.pos.step = .damage && damageAnnouncementsOK s.cc asg then cm (.fight dp asg) else s
+      if s.pos.step = .damage && damageAnnouncementsOK s.cc asg && damageProposalOK s.cc asg
+      then cm (.fight dp asg) else s
     | .land i =>                                                                      -- 305.1
       if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X

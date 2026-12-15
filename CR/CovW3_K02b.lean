@@ -429,6 +429,16 @@ private def applyOrderedDamage := applyOrderedDamageFrom threePlayerDamage
 #guard (applyOrderedDamage orderedDamageAssignments).cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 #guard (applyOrderedDamage orderedDamageAssignments.reverse).cc.stage == 0
 
+private def directDamage (s : FC) (assignments : DeclGate.DamageDecl) : FC :=
+  Canon.crun (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false [.fight assignments] (fun _ => (3, 3)) (fun _ => []) (fun _ => none) s
+
+#guard (directDamage threePlayerDamage []).cc.stage == 0
+#guard (directDamage threePlayerDamage [(5, .obj 9, 2)]).cc.stage == 0
+#guard (directDamage threePlayerDamage (orderedDamageAssignments.flatMap (·.2))).cc.stage == 2
+#guard (directDamage { threePlayerDamage with cc.atk := [], cc.blk := [] } []).cc.stage == 2
+
 private def firstStrikeDamage : FC :=
   let objects := threePlayerDamage.cc.c.ps.s.g.objs.map fun o =>
     if o.p.id == 5 then { o with p.kw := 2 ^ SB.Flag.firstStrike } else o
