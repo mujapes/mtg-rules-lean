@@ -51,7 +51,8 @@ theorem step_hk (g : Game) : HK g (Gm.step g) := by
   unfold Gm.step; split
   · refine ⟨rfl, rfl, ?_⟩
     simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, regeneratedTag, show (23 : Nat) ≠ 80 by decide,
-      show (23 : Nat) ≠ 124 by decide, show (23 : Nat) ≠ sbaGraveyardTag by decide, if_false, descentExt_other _ _ _ _ _ _ (by decide : (23 : Nat) ≠ descentTag)]
+      show (23 : Nat) ≠ 124 by decide, show (23 : Nat) ≠ sbaGraveyardTag by decide,
+      show (23 : Nat) ≠ graveyardOrderTag by decide, if_false, descentExt_other _ _ _ _ _ _ (by decide : (23 : Nat) ≠ descentTag)]
     unfold ReplGame.wbG; split
     · exact List.prefix_refl _
     · simp [ReplGame.rTag, KwSneak.sneakTgtTag]

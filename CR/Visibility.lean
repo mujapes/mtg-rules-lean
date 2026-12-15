@@ -37,10 +37,34 @@ list do not supply positions in this observation. -/
 def zoneFaces (g : Game) (viewer owner : Nat) (zone : Zone) : List Nat :=
   ((g.objs.filter (isZ zone owner)).filterMap (faceName g viewer)).mergeSort (· ≤ ·)
 
-/-- 404.1 and 404.2: graveyard inspection follows the pile order,
-starting with the cards that acquired their zone timestamps most recently. -/
+def graveyardPlacement (g : Game) (card : GO) : Nat × Nat :=
+  ((g.ext graveyardOrderTag).findSome? fun
+    | [id, batch, rank] =>
+      if id == (card.p.id : Int) then some (batch.toNat, rank.toNat) else none
+    | _ => none).getD (card.p.ts, 0)
+
+def graveyardBefore (g : Game) (a b : GO) : Bool :=
+  let left := graveyardPlacement g a
+  let right := graveyardPlacement g b
+  if left.1 = right.1 then
+    if left.2 = right.2 then decide (b.p.ts ≤ a.p.ts) else decide (left.2 < right.2)
+  else decide (right.1 ≤ left.1)
+
+/-- 404.1–3: the newest batch is on top of each owner's graveyard.
+Within a simultaneous arrival the owner's rank is independent of timestamps. -/
 def graveyardCards (g : Game) (owner : Nat) : List GO :=
-  (g.objs.filter (isZ .graveyard owner)).mergeSort fun a b => decide (b.p.ts ≤ a.p.ts)
+  (g.objs.filter (isZ .graveyard owner)).mergeSort (graveyardBefore g)
+
+theorem graveyard_before_without_choices (g : Game) (a b : GO) (noChoice : g.ext graveyardOrderTag = []) :
+    graveyardBefore g a b = decide (b.p.ts ≤ a.p.ts) := by
+  simp [graveyardBefore, graveyardPlacement, noChoice]
+
+theorem graveyard_before_uses_owner_rank (g : Game) (a b : GO) (batch left right : Nat)
+    (leftRank : graveyardPlacement g a = (batch, left))
+    (rightRank : graveyardPlacement g b = (batch, right)) (orders : left < right) :
+    graveyardBefore g a b = true ∧ graveyardBefore g b a = false := by
+  simp [graveyardBefore, leftRank, rightRank, orders, Nat.ne_of_lt orders,
+    Nat.ne_of_gt orders, Nat.not_lt_of_ge (Nat.le_of_lt orders)]
 
 def graveyardFaces (g : Game) (viewer owner : Nat) : List Nat :=
   (graveyardCards g owner).filterMap (faceName g viewer)
@@ -51,15 +75,23 @@ theorem graveyard_face_visible (g : Game) (viewer : Nat) (o : GO) (zone : o.zone
 
 theorem graveyard_top_newest (g : Game) (owner : Nat) (o : GO)
     (present : o ∈ g.objs) (zone : isZ .graveyard owner o = true)
+    (noChoice : g.ext graveyardOrderTag = [])
     (latest : ∀ other ∈ g.objs, isZ .graveyard owner other = true → other ≠ o → other.p.ts < o.p.ts) :
     (graveyardCards g owner).head? = some o := by
   let pile := g.objs.filter (isZ .graveyard owner)
   let compare := fun (a b : GO) => decide (b.p.ts ≤ a.p.ts)
-  have order : (graveyardCards g owner).Pairwise (fun a b => compare a b = true) :=
-    List.pairwise_mergeSort (le := compare)
+  have pileOrder : graveyardCards g owner = pile.mergeSort compare := by
+    unfold graveyardCards
+    rw [show graveyardBefore g = compare from funext (fun a => funext (fun b =>
+      graveyard_before_without_choices g a b noChoice))]
+  have order : (graveyardCards g owner).Pairwise (fun a b => compare a b = true) := by
+    rw [pileOrder]
+    exact List.pairwise_mergeSort (le := compare)
       (fun _ _ _ ab bc => by simp [compare] at ab bc ⊢; omega)
       (fun _ _ => by simp [compare]; omega) pile
-  have perm : (graveyardCards g owner).Perm pile := List.mergeSort_perm _ _
+  have perm : (graveyardCards g owner).Perm pile := by
+    rw [pileOrder]
+    exact List.mergeSort_perm _ _
   have includes : o ∈ graveyardCards g owner :=
     perm.mem_iff.mpr (List.mem_filter.mpr ⟨present, zone⟩)
   cases shape : graveyardCards g owner with

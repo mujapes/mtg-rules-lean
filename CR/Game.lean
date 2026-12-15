@@ -3645,12 +3645,33 @@ def sbaGraveyardRows (g : Game) (moves : List Event) : List (List Int) :=
   if added = 0 then g.ext sbaGraveyardTag
   else [[(g.cleanups : Int), (sbaGraveyardCount g.ext g.cleanups + added : Nat)]]
 
+/-- Graveyard pile order is a separate choice from relative timestamps. -/
+def graveyardOrderTag : Nat := 173
+
+/-- Owner-submitted rows name the card before the move and its rank in
+the pile, from top to bottom. They are separate from timestamp choices. -/
+def graveyardRanksTag : Nat := 174
+
+def graveyardRank (g : Game) (owner old : Nat) : Nat :=
+  ((g.ext graveyardRanksTag).findSome? fun
+    | [player, id, rank] =>
+      if player == (owner : Int) && id == (old : Int) then some rank.toNat else none
+    | _ => none).getD 0
+
+def sbaGraveyardOrderRows (g : Game) (moves : List Event) (objects : List GO) : List (List Int) :=
+  moves.filterMap fun
+    | .zone old new _ .graveyard =>
+      (objects.find? (fun o => o.p.id == new)).map fun card =>
+        [(new : Int), (g.fresh : Int), (graveyardRank g card.owner old : Int)]
+    | _ => none
+
 def sbaExt (g : Game) (moves : List Event) (objects : List GO) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
   fun tag =>
     if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order)
     else if tag = regeneratedTag then ext tag ++ sbaRegenerated g
     else if tag = sbaGraveyardTag then sbaGraveyardRows g moves
+    else if tag = graveyardOrderTag then sbaGraveyardOrderRows g moves objects ++ ext tag
     else descentExt g.tbase g.cleanups ext objects moves tag
 
 theorem sbaExt_graveyardCount (g : Game) (moves : List Event) (objects : List GO)
@@ -3712,6 +3733,13 @@ def step (g : Game) : Game :=
              lki := g.lki ++ (g.objs.filter onBf).map (·.p), ext := sbaExt g r.2.1 r.1 r.2.2 order,
              atkB := (retireBattleAttacks { g with objs := r.1 }).atkB }
   else g
+
+theorem step_graveyard_order_rows (g : Game) (applied : applies g = true) :
+    let result := run (bfView g) g.fresh g.objs
+    (step g).ext graveyardOrderTag =
+      sbaGraveyardOrderRows g result.2.1 result.1 ++
+        (ReplGame.wbG (sbaTr g) g).ext graveyardOrderTag := by
+  simp [step, applied, sbaExt, StickerTrace.tag, regeneratedTag, sbaGraveyardTag, graveyardOrderTag]
 
 theorem step_sticker_rows (g : Game) (applied : applies g = true) :
     let r := run (bfView g) g.fresh g.objs
