@@ -83,11 +83,17 @@ def endDetains (g : Game) (active : Nat) : List (List Int) :=
     | [_, player] => player < 0 || !seatAllowed g active player.toNat
     | _ => true
 
+/-- A layer-store deadline for effects that last until the combat ends. -/
+def untilEndOfCombat : Int := -3
+
+def expiresAtCombatEnd (row : List Int) : Bool := row[5]? == some untilEndOfCombat
+
 /-- Write the step queues and active seat back. The new turn resets land
 plays even when its untap step is skipped (305.2, 805.4c). -/
 def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
   let s := fs.ps.s
   let newTurn := p.turn != fs.pos.turn
+  let endsCombat := fs.pos.step == .endCombat && p.step != .endCombat
   let g := { s.g with
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
@@ -95,6 +101,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     ext := fun tag =>
       if tag == detainTag && newTurn then endDetains s.g p.active
       else if tag == discardReceiptTag && newTurn then []
+      else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
       else s.g.ext tag
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
@@ -108,7 +115,7 @@ theorem withXqT_discard_receipts (l : List TurnPos) (n : Nat) (p : TurnPos) (fs 
     (withXqT l n p fs).g.ext discardReceiptTag =
       if p.turn = fs.pos.turn then fs.ps.s.g.ext discardReceiptTag else [] := by
   by_cases same : p.turn = fs.pos.turn <;>
-    simp [withXqT, same, detainTag, discardReceiptTag]
+    simp [withXqT, same, detainTag, discardReceiptTag, lsTag]
 
 theorem withXqT_keeps_extra_turns (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (h : p.turn = fs.pos.turn) : (withXqT l n p fs).g.xturns = fs.ps.s.g.xturns := by

@@ -872,7 +872,7 @@ rule	class	status	theorem	needs	note
 500.3	behaviour	proved	Turn.cleanup_passes_turn		
 500.4	behaviour	proved	CovR114.pools_empty_after_step		R114: restated on fcstep's emptyPoolsK (was emptyPools helper)
 500.5	behaviour	proved	KwFirebendLoop.emptyF_all		
-500.5a	behaviour	open		B5	W3 open (not built): an "until end of combat" duration: DDur has once/game/eot/while only; effects ending at the end of the combat phase need a DDur case read by the end-of-combat advance
+500.5a	behaviour	partial	CombatDuration.holds_on_entering_end_step; CombatDuration.expires_on_leaving_end_step	Layer-store effects on the phase boundary	The step-advance action keeps these effects through the end-of-combat step and expires them before the next phase. Other duration representations and unusual inserted steps still need coverage.
 500.5b	behaviour	proved-guarded	TurnBasedLoop.cleanup_ends_turn_effects	Cleanup after hand-size requirement	The cleanup step filters out expiring color and keyword effects and advances the cleanup clock used by delayed effects.
 500.6	behaviour	proved	CovR92.begin_triggers		
 500.7	behaviour	proved	ExtraTurn.extra_lifo		

@@ -88,6 +88,7 @@ CR/ColorCount
 CR/ColorIndicator
 CR/ColorPay
 CR/Combat
+CR/CombatDuration
 CR/CombatKw
 CR/CombatM
 CR/CombatPrev
