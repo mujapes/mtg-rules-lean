@@ -14,9 +14,9 @@ theorem advance_enters (R : Rules) (X : RCtx) (a : Bool) (fs : FS) (h : skipsAt 
     let queued := withXqT (pnextQ R a fs).2 R.table.n p fs
     let before := thenW R X p (thenSrc queued.g) { queued with g := ReplGame.clrSk queued.g }
     let entered := entW0 R X p before
-    (advStepX R X a fs).ps.s = begT R.abil p entered R.tmore R.tonce
+    (advStepX R X a fs).ps.s = queueStateTriggers (begT R.abil p entered R.tmore R.tonce
       (phEvs p before.g ++ entryFaceTurnEvents p before.g entered.g ++
-        loreEvs p before.g ++ stepTbaEvents R X p before.g) ∧
+        loreEvs p before.g ++ stepTbaEvents R X p before.g)) ∧
     (advStepX R X a fs).ps.holder = (pnext R a fs).active ∧ (advStepX R X a fs).ps.passes = 0 := by
   simp [advStepX, h, entW]
 

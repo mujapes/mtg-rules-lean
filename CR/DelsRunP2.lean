@@ -67,12 +67,14 @@ theorem cplay_dr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal) :
 /-! ## the rules' own turn flow (FC) -/
 
 theorem entW_dr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : DR s (entW R X p s) := by
-  refine (begT_dr _ _ _).after ?_
-  show DR s (entW0 R X p s)
-  unfold entW0; split
-  · dr_by window_dr R.abil _ _ _
-  · split <;> dr_rfl
-
+  have entered : DR s (entW0 R X p s) := by
+    unfold entW0; split
+    · dr_by window_dr R.abil _ _ _
+    · split <;> dr_rfl
+  let more := phEvs p s.g ++ entryFaceTurnEvents p s.g (entW0 R X p s).g ++
+    loreEvs p s.g ++ stepTbaEvents R X p s.g
+  have began := (begT_dr R.abil p (entW0 R X p s) (fx := R.tmore) (once := R.tonce) (mo := more)).after entered
+  dr_by began
 
 theorem thenW_dr (R : Rules) (X : RCtx) (p : TurnPos) (src : Option Nat) (s : WG) : DR s (thenW R X p src s) := by
   unfold thenW; split
