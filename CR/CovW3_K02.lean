@@ -92,6 +92,23 @@ theorem reselect_dfd (s : CC) (a : Nat) (t : ATgt)
     | some e => e.2 | none => s.dfd a) = t
   rw [hf]
 
+/-- A legal request determines the recorded target when every later
+request for that attacker is ineligible. -/
+theorem latest_legal_reselection_wins (s : CC) (id : Nat) (target : ATgt)
+    (earlier later : List (Nat × ATgt))
+    (queue : s.c.ps.s.g.reatk.drop s.joinedR = earlier ++ (id, target) :: later)
+    (legal : reatkOK s (id, target) = true)
+    (laterIllegal : ∀ e ∈ later, e.1 = id → reatkOK s e = false) :
+    (absorbR true s).dfd id = target := by
+  apply reselect_dfd
+  have noLater : ((later.filter (reatkOK s)).reverse.find? (·.1 == id)) = none := by
+    apply List.find?_eq_none.mpr
+    intro e present selected
+    obtain ⟨pending, eligible⟩ := List.mem_filter.mp (List.mem_reverse.mp present)
+    rw [laterIllegal e pending (beq_iff_eq.mp selected)] at eligible
+    exact Bool.false_ne_true eligible
+  simp [queue, List.filter_append, legal, List.reverse_cons, List.find?_append, noLater]
+
 /-- THEOREM (508.7): with no legal reselection for a, what it attacks is unchanged -/
 theorem reselect_none (s : CC) (a : Nat)
     (hn : ∀ e ∈ (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s), e.1 ≠ a) :
