@@ -139,6 +139,26 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
   · simp [reatkOK, atkTgtOK, defOf, attacking, gOf] at opponent live seated ⊢
     exact ⟨⟨opponent, live⟩, seated⟩
 
+/-- On a four-seat table with range one, seat two is out of reach
+from seat zero, but a pending reselection still redirects the attack there. -/
+theorem four_seat_reselection_range_gap :
+    let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let creature : GO := {
+      owner := 0, zone := .battlefield
+      p := { id := 5, ctrl := 0, name := 5, power := 3, tough := 3, damage := 0
+             dt := false, legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+    let g : Game := {
+      objs := [creature], pls := List.replicate 4 player, fresh := 6
+      reatk := [(5, .pl 2)] }
+    let combat : CC := {
+      c := { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [{}, {}, {}, {}] }
+      atk := [5], dfd := fun _ => .pl 1 }
+    let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
+    let options : MP := { rng := fun _ => some 1 }
+    inR options 4 g 0 2 = false ∧
+      mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
+      (absorbR true combat).dfd 5 = .pl 2 := by decide
+
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
   {tgt : (Nat × Nat) → List Tgt} {legal : Game → Tgt → Bool} {X : RCtx} {a : Bool} {s : FC}
