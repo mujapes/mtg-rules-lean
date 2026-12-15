@@ -1,3 +1,4 @@
+import CR.AfterPhaseStep
 import CR.GameValidAll
 import CR.PhaseOrder
 import CR.SeatOK
@@ -169,7 +170,7 @@ private def jump (R : Rules) (X : RCtx) (s : FC) (step : Step) : FC :=
   { s with pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length } }
 
 def endTurn (R : Rules) (X : RCtx) (s : FC) : FC :=
-  jump R X s .cleanup
+  jump R X { s with cc.c.ps.s.g := AfterPhaseStep.cancel s.cc.c.ps.s.g } .cleanup
 
 def endCombat (R : Rules) (X : RCtx) (s : FC) : FC :=
   if PhaseOrder.isCombat s.pos.step then jump R X s .main2 else s
@@ -196,7 +197,7 @@ private theorem jump_ok (R : Rules) (X : RCtx) (s : FC) (step : Step) (valid : T
   exact ⟨good.1, good.2, by simp [jump, CombatOK]⟩
 
 theorem end_turn_valid (R : Rules) (X : RCtx) (s : FC) (valid : T2 s.cc.c.ps.s) :
-    FCOK (endTurn R X s) := jump_ok R X s .cleanup valid
+    FCOK (endTurn R X s) := jump_ok R X _ .cleanup valid
 
 theorem end_combat_valid_in_combat (R : Rules) (X : RCtx) (s : FC)
     (valid : T2 s.cc.c.ps.s) (combat : PhaseOrder.isCombat s.pos.step = true) :
@@ -210,7 +211,7 @@ private theorem jump_prio (R : Rules) (X : RCtx) (s : FC) (step : Step)
 
 theorem end_turn_prio (R : Rules) (X : RCtx) (s : FC)
     (active : s.pos.active < R.table.n) : FCPrio R.table.n (endTurn R X s) :=
-  jump_prio R X s .cleanup active
+  jump_prio R X _ .cleanup active
 
 theorem end_combat_prio (R : Rules) (X : RCtx) (s : FC) (active : s.pos.active < R.table.n)
     (combat : PhaseOrder.isCombat s.pos.step = true) : FCPrio R.table.n (endCombat R X s) := by
@@ -235,7 +236,7 @@ private theorem jump_settled (R : Rules) (X : RCtx) (s : FC) (step : Step) :
   exact closed _
 
 theorem end_turn_priority_settled (R : Rules) (X : RCtx) (s : FC) :
-    Settled (endTurn R X s) := jump_settled R X s .cleanup
+    Settled (endTurn R X s) := jump_settled R X _ .cleanup
 
 theorem end_combat_settled_in_combat (R : Rules) (X : RCtx) (s : FC)
     (combat : PhaseOrder.isCombat s.pos.step = true) : Settled (endCombat R X s) := by
@@ -258,7 +259,7 @@ private theorem jump_seats {n : Nat} (R : Rules) (X : RCtx) (s : FC) (step : Ste
 
 theorem end_turn_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (s : FC)
     (seated : Seats n s.cc.c.ps.s.g) : Seats n (endTurn R X s).cc.c.ps.s.g :=
-  jump_seats R X s .cleanup hX seated
+  jump_seats R X _ .cleanup hX seated
 
 theorem end_combat_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (s : FC)
     (seated : Seats n s.cc.c.ps.s.g) : Seats n (endCombat R X s).cc.c.ps.s.g := by
@@ -287,7 +288,7 @@ private theorem jump_pt (R : Rules) (X : RCtx) (s : FC) (step : Step) :
   exact (PTFixed.entW_pt R (skipX R s X) _ _).trans (prepare_pt (rulesC s R) s.cc)
 
 theorem end_turn_pt (R : Rules) (X : RCtx) (s : FC) :
-    (endTurn R X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := jump_pt R X s .cleanup
+    (endTurn R X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := jump_pt R X _ .cleanup
 
 theorem end_combat_pt (R : Rules) (X : RCtx) (s : FC) :
     (endCombat R X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by

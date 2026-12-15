@@ -43,7 +43,7 @@ private def currentStep (g : Game) : Option Step :=
 private def recordRequest (g : Game) (player count : Nat) (step : Step) : Game :=
   if seatAllowed g g.apl player then
     match currentStep g with
-    | some previous => Ext.put g tag [(NthResolutionTrigger.firstTurnEvent g : Int), phase previous, stepCode step, count]
+    | some previous => Ext.put g tag [0, (NthResolutionTrigger.firstTurnEvent g : Int), phase previous, stepCode step, count]
     | none => g
   else g
 
@@ -61,13 +61,32 @@ theorem wrong_side_does_not_schedule (g : Game) (player count : Nat) (step : Ste
     (wrong : seatAllowed g g.apl player = false) : (request player count step).run g = g := by
   simp [request, EffI.run, recordRequest, wrong]
 
+private def recordAfter (g : Game) (player count : Nat) (after step : Step) : Game :=
+  if seatAllowed g g.apl player then
+    Ext.put g tag [0, (NthResolutionTrigger.firstTurnEvent g : Int), phase after, stepCode step, count]
+  else g
+
+/-- A request may name the phase it follows explicitly. The next
+occurrence of that phase in this turn consumes the request. -/
+def requestAfter (player count : Nat) (after step : Step) : EffI :=
+  .book (fun g => recordAfter g player count after step) (fun g => by
+    unfold recordAfter
+    dsimp only
+    split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+def cancel (g : Game) : Game :=
+  { g with ext := fun key => if key == tag then [] else g.ext key }
+
+theorem cancelled_phase_records (g : Game) : (cancel g).ext tag = [] := by
+  simp [cancel]
+
 private def belongsTo (g : Game) (previous : Step) : List Int → Bool
-  | [turnStart, originalPhase, _, _] =>
+  | [0, turnStart, originalPhase, _, _] | [turnStart, originalPhase, _, _] =>
     turnStart == (NthResolutionTrigger.firstTurnEvent g : Int) && originalPhase == (phase previous : Int)
   | _ => false
 
 private def rowSteps : List Int → List Step
-  | [_, _, code, count] =>
+  | [0, _, _, code, count] | [_, _, code, count] =>
     (stepFromCode code.toNat).toList.flatMap (List.replicate count.toNat)
   | _ => []
 
@@ -85,9 +104,7 @@ theorem consumed_requests (g : Game) (previous : Step) : requestedSteps (consume
   have same : belongsTo (consume g previous) previous = belongsTo g previous := by
     funext row
     unfold belongsTo
-    split
-    · rw [cursor]
-    · rfl
+    split <;> (try rw [cursor]) <;> rfl
   unfold requestedSteps
   rw [same]
   simp only [consume, beq_self_eq_true, ite_true, List.filter_filter, Bool.and_not_self]
@@ -95,19 +112,69 @@ theorem consumed_requests (g : Game) (previous : Step) : requestedSteps (consume
   rw [empty]
   rfl
 
-/-- Insert the requested steps before the ordinary successor. Keeping
-that successor behind the inserted steps resumes the interrupted turn
-sequence without entering the other steps of each new phase. -/
-def prepare (R : Rules) (attacked : Bool) (s : FC) : FC :=
+private structure Resumption where
+  previous : Step
+  step : Option Step
+  queue : List TurnPos
+
+private def readResumption (g : Game) : Option Resumption :=
+  (g.ext tag).findSome? fun
+    | [1, previous, next] => (stepFromCode previous.toNat).map fun anchor =>
+      let queued := (g.ext tag).filterMap fun
+        | [2, -1, turn, active, step] =>
+          (stepFromCode step.toNat).map fun code => ⟨turn.toNat, active.toNat, code⟩
+        | _ => none
+      ⟨anchor, if next < 0 then none else stepFromCode next.toNat, queued⟩
+    | _ => none
+
+private def isResumptionRow : List Int → Bool
+  | [1, _, _] | [2, -1, _, _, _] => true
+  | _ => false
+
+private def resumptionRows (returnTo : Resumption) : List (List Int) :=
+  let queued := returnTo.queue.map fun p => [2, -1, (p.turn : Int), (p.active : Int), (stepCode p.step : Int)]
+  let resume : List Int := [1, stepCode returnTo.previous, (returnTo.step.map fun step => (stepCode step : Int)).getD (-1)]
+  resume :: queued
+
+private structure PhaseUpdate where
+  step : Step
+  again : Bool
+  queue : List TurnPos
+  rows : List (List Int)
+
+private def phaseUpdate (R : Rules) (attacked : Bool) (s : FC) : Option PhaseUpdate :=
   let g := s.cc.c.ps.s.g
-  let (next, remaining) := pnextQ R attacked (fsOf s)
-  let inserted := AfterPhaseStep.requestedSteps g s.pos.step
+  let positions := (requestedSteps g s.pos.step).map fun step => { s.pos with step }
+  let pending := (consume g s.pos.step).ext tag
+  match readResumption g with
+  | some returnTo =>
+    if !positions.isEmpty then
+      some ⟨s.pos.step, s.again, positions ++ g.xq, pending⟩
+    else if g.xq.isEmpty then
+      let queue := (returnTo.step.toList.map fun step => { s.pos with step }) ++ returnTo.queue
+      some ⟨returnTo.previous, false, queue, (g.ext tag).filter (fun row => !isResumptionRow row)⟩
+    else none
+  | none =>
+    let (next, remaining) := pnextQ R attacked (fsOf s)
+    if !positions.isEmpty && (next.turn != s.pos.turn || phase next.step != phase s.pos.step) then
+      let resume := if next.turn == s.pos.turn then some next.step else none
+      some ⟨s.pos.step, s.again, positions, resumptionRows ⟨s.pos.step, resume, remaining⟩ ++ pending⟩
+    else none
+
+/-- An inserted phase contains only its requested step. When it ends,
+new requests take precedence over the older queue. Once the queue is
+empty the normal successor is restored, including a move to a new turn. -/
+def prepare (R : Rules) (attacked : Bool) (s : FC) : FC :=
   if s.cc.c.ps.stepDone && !gameOver R.table.n s && !needProt s && !waitF s &&
-      next.turn == s.pos.turn && AfterPhaseStep.phase next.step != AfterPhaseStep.phase s.pos.step &&
-      !inserted.isEmpty then
-    let positions := inserted.map fun step => { s.pos with step }
-    { s with cc.c.ps.s.g := { AfterPhaseStep.consume g s.pos.step with
-      xq := positions ++ next :: remaining } }
+      !holdC R s && !(s.pos.step == .cleanup && s.again) then
+    match phaseUpdate R attacked s with
+    | some update => { s with
+        pos.step := update.step
+        again := update.again
+        cc.c.ps.s.g := { s.cc.c.ps.s.g with
+          xq := update.queue
+          ext := fun key => if key == tag then update.rows else s.cc.c.ps.s.g.ext key } }
+    | none => s
   else s
 
 theorem prepare_ok (R : Rules) (attacked : Bool) (s : FC)
@@ -115,25 +182,28 @@ theorem prepare_ok (R : Rules) (attacked : Bool) (s : FC)
     let ready := prepare R attacked s
     FCOK ready ∧ FCPrio R.table.n ready ∧ Settled ready := by
   unfold prepare
-  dsimp only
   split
   · rename_i conditions
-    have closed : s.cc.c.ps.stepDone = true := by
-      simp only [Bool.and_eq_true] at conditions
-      exact conditions.1.1.1.1.1.1
-    exact ⟨valid, priority, by intro impossible; simp [closed] at impossible⟩
+    split
+    · have closed : s.cc.c.ps.stepDone = true := by
+        simp only [Bool.and_eq_true] at conditions
+        exact conditions.1.1.1.1.1
+      exact ⟨valid, priority, by intro impossible; simp [closed] at impossible⟩
+    · exact ⟨valid, priority, settled⟩
   · exact ⟨valid, priority, settled⟩
 
 theorem prepare_seats {n : Nat} (R : Rules) (attacked : Bool) (s : FC)
     (seated : Seats n s.cc.c.ps.s.g) : Seats n (prepare R attacked s).cc.c.ps.s.g := by
   unfold prepare
-  dsimp only
-  split <;> exact seated
+  split
+  · split <;> exact seated
+  · exact seated
 
 theorem prepare_pt (R : Rules) (attacked : Bool) (s : FC) :
     (prepare R attacked s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold prepare
-  dsimp only
-  split <;> rfl
+  split
+  · split <;> rfl
+  · rfl
 
 end CR.AfterPhaseStep
