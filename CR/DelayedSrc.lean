@@ -1,5 +1,6 @@
 import CR.GameValidAllP1
 import CR.GameValidP3
+import CR.GameSpell
 /-!
 # 603.7a/b/d/e: delayed triggered abilities in the loop: source, controller, once (R22)
 
@@ -8,10 +9,9 @@ Game.dnew; trigC gives it a fresh uid and fires it with `dfire`.
 
 * 603.7a  it is created by the resolution only (one new entry, nothing else in the game changes),
           and sees only events after its creation (delay_born)
-* 603.7d/e  it keeps the source and controller the creating effect gave it, and every trigger it
-          fires has that controller and that source (delay_new, dfire_ctrl, dfire_src); which
-          player that is (the controller of the resolving spell or ability) is the caller's
-          (card data, HOLES-FILLED R22-4)
+* 603.7d  a spell instruction can derive its delayed ability's source and controller
+          from the resolving spell rather than supplying a controller in card data.
+* 603.7e  delayed abilities created by other abilities retain the supplied source and controller.
 * 603.7b  without a stated duration it triggers only once: at most one trigger per check
           (once_le_one) and it is gone after triggering (once_gone); with a duration it stays
           (lasting_stays) and triggers once per matching event (lasting_count)
@@ -22,6 +22,20 @@ open CR CR.Gm CR.GameValid CR.GameValidAll
 theorem delay_new (g : Game) (s c k : Nat) (o : DOpt) (p : Event → Bool) :
     ((EffI.delay s c k o p).run g).dnew =
       g.dnew ++ [{ ctrl := c, src := s, k := k, dur := o.dur, ref := o.ref, born := g.evs.length, pat := p, tag := g.cleanups }] := rfl
+
+/-- Record the resolving spell's identity and controller before its
+instructions run, and create the delayed trigger after those instructions. -/
+def delayFromSpell (spell ability : Nat) (action : EffI) (opts : DOpt) (pattern : Event → Bool) : EffI :=
+  .look (fun g => ((findStack g spell).map (fun card => card.p.ctrl + 1)).getD 0) fun
+    | 0 => action
+    | controller + 1 => .seq action (.delay spell controller ability opts pattern)
+
+theorem spell_delay_source_controller (g : Game) (spell ability : Nat) (card : GO)
+    (action : EffI) (opts : DOpt) (pattern : Event → Bool) (found : findStack g spell = some card) :
+    let after := action.run g
+    ((delayFromSpell spell ability action opts pattern).run g).dnew =
+      after.dnew ++ [{ ctrl := card.p.ctrl, src := spell, k := ability, dur := opts.dur, ref := opts.ref, born := after.evs.length, pat := pattern, tag := after.cleanups }] := by
+  simp [delayFromSpell, EffI.run, found]
 
 theorem delay_born (g : Game) (s c k : Nat) (o : DOpt) (p : Event → Bool) (d : DT)
     (hd : d ∈ ((EffI.delay s c k o p).run g).dnew) (hn : d ∉ g.dnew) : d.born = g.evs.length ∧ d.ctrl = c ∧ d.src = s := by
