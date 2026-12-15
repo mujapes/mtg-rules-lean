@@ -1,4 +1,5 @@
 import CR.PregameV
+import CR.Canon
 /-!
 # W4: restarting the game (728, 104.6, 801.17) and subgames (730) as operations on whole game states
 
@@ -38,12 +39,18 @@ def restartG (ex : List Nat) (g : Game) : Game :=
   let stillPlaying := fun o : GO => inGame g o.owner
   { objs := restartObjs ex (g.objs.filter stillPlaying), pls := g.pls.map newPl, fresh := g.fresh,
     outside := g.outside.filter stillPlaying,
-    team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption }
+    team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption,
+    tbase := g.tbase, trgT := g.trgT, kwT := g.kwT }
 
-/-- the restarted game's FC before its 103 procedure: the old stack, pending triggers and combat are gone -/
+/-- Start with empty per-game state while retaining the rules and layer readers. -/
 def clearFC (g : Game) (s : FC) : FC :=
-  { s with cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g, stack := [], pend := [] } } },
-                   prot := s.cc.prot } }
+  let old := s.cc.c.ps.s
+  let fresh : WG := {
+    g, pt := old.pt, ptIdem := old.ptIdem, tyOf := old.tyOf, ty := old.ty, tyS := old.tyS
+    wmore := old.wmore, wonce := old.wonce, wmode := old.wmode, wlegal := old.wlegal, wif := old.wif }
+  let ps : PS := {
+    s := fresh, active := s.pos.active, holder := s.pos.active, passes := 0, stepDone := true }
+  { pos := ⟨1, s.pos.active, .untap⟩, cc := { c := { ps, pools := List.replicate g.pls.length {} } } }
 
 /-- 728.1, 728.1a, 728.5a: restart: the 103 procedure on the restarted record, the restarting player
 first, the exempted commanders not put into the command zone -/
@@ -88,18 +95,37 @@ command zone), all other main-game objects and the cards outside the main game o
 def subG (g : Game) : Game :=
   { objs := g.objs.filter (takes g), pls := g.pls.map newPl, fresh := g.fresh,
     outside := g.objs.filter (fun o => !takes g o) ++ g.outside,
-    team := g.team, tshare := g.tshare, emp := g.emp,
+    team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption,
+    tbase := g.tbase, trgT := g.trgT, kwT := g.kwT,
     ext := fun t => if t = deckTag then g.ext deckTag else [],
     down := g.down.filter (fun d => (g.objs.filter (takes g)).any (·.p.id == d.1)) }
 
 /-- the main game while the subgame runs: the objects taken are gone from it -/
 def mainLeft (g : Game) : Game := { g with objs := g.objs.filter (fun o => !takes g o) }
 
+/-- With the usual seven-card opening hand, record a short starting library
+even if later mulligan or pregame actions change the available cards. -/
+def shortSubgameLibrary (c : Cfg) (g : Game) (seat : Nat) : Bool :=
+  handN c seat == 7 && decide ((g.objs.filter (isLib seat)).length < 7)
+
+def markShortSubgameLibraries (c : Cfg) (before after : Game) : Game :=
+  { after with pls := after.pls.zipIdx.map fun (player, seat) =>
+    { player with drewEmpty := player.drewEmpty || shortSubgameLibrary c before seat } }
+
+theorem short_subgame_library_mark (c : Cfg) (before after : Game) (seat : Nat) (player : SB.Pl)
+    (present : after.pls[seat]? = some player)
+    (short : shortSubgameLibrary c before seat = true) :
+    ((markShortSubgameLibraries c before after).pls[seat]?).any (·.drewEmpty) = true := by
+  simp [markShortSubgameLibraries, List.getElem?_zipIdx, present, short]
+
 /-- 730.2: start a subgame (randomly chosen starting player `c.start`, the 103 procedure) -/
 def subStart (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (List Nat) × List Nat) (s : FC) : Sub :=
-  { main := { s with cc := { s.cc with c := setGame (mainLeft s.cc.c.ps.s.g) s.cc.c } },
-    sub := pregameV { c with cmdrs := (s.cc.c.ps.s.g.objs.filter (fun o => o.zone == .command && o.cmdr.isSome)).map (·.p.id) } n sh0 ml
-      (clearFC (subG s.cc.c.ps.s.g) s) }
+  let g := s.cc.c.ps.s.g
+  let cmdrs := (g.objs.filter (fun o => o.zone == .command && o.cmdr.isSome)).map (·.p.id)
+  let sub := pregameV { c with cmdrs } n sh0 ml (clearFC (subG g) s)
+  let subGame := markShortSubgameLibraries c g sub.cc.c.ps.s.g
+  { main := { s with cc := { s.cc with c := setGame (mainLeft g) s.cc.c } },
+    sub := { sub with cc := { sub.cc with c := setGame subGame sub.cc.c } } }
 
 /-- 730.5/730.5a-c: what returns to the main game: traditional cards the subgame has outside its command
 zone go to their owners' main-game libraries; command-zone cards (vanguards, commanders, supplementary deck
@@ -113,6 +139,41 @@ def back (o : GO) : Option GO :=
 def subEnd (x : Sub) : FC :=
   let g := x.main.cc.c.ps.s.g
   let sg := x.sub.cc.c.ps.s.g
-  { x.main with cc := { x.main.cc with c := setGame { g with objs := g.objs ++ sg.objs.filterMap back } x.main.cc.c } }
+  let resumed := { g with objs := g.objs ++ sg.objs.filterMap back, fresh := max g.fresh sg.fresh }
+  { x.main with cc := { x.main.cc with c := setGame resumed x.main.cc.c } }
+
+/-- Run the subgame on the canonical loop while the interrupted game waits. -/
+def runSubgame (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (attacked : Bool)
+    (inputs : List FIn) (base : Nat → Int × Int) (ptab : Nat → List CR.UNowPT.PAb)
+    (tf : Nat → Option Nat) (x : Sub) : Sub :=
+  { x with sub := CR.Canon.crun R ctr cpy dest tgt legal X attacked inputs base ptab tf x.sub }
+
+/-- Return cards and shuffle each main-game library only after the subgame
+ends. The supplied orders represent the outcomes of the shuffles. -/
+def resumeSubgame (n : Nat) (shuffleOrder : Nat → List Nat) (x : Sub) : Option FC :=
+  if gameOver n x.sub then
+    let resumed := subEnd x
+    let g := (List.range n).foldl (fun g player => shuffle player (shuffleOrder player) g)
+      resumed.cc.c.ps.s.g
+    some { resumed with cc := { resumed.cc with c := setGame g resumed.cc.c } }
+  else none
+
+theorem subgame_starts_with_independent_window (c : Cfg) (n : Nat) (sh0 ml) (s : FC) :
+    let sub := (subStart c n sh0 ml s).sub
+    sub.pos.step = .untap ∧ sub.cc.c.ps.s.stack = [] ∧ sub.cc.c.ps.s.dels = [] ∧
+      sub.cc.c.ps.s.etg = [] ∧ sub.cc.c.ps.s.efresh = 0 ∧ sub.cc.c.ps.s.plog = [] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem run_subgame_keeps_main (R ctr cpy dest tgt legal X attacked inputs base ptab tf) (x : Sub) :
+    (runSubgame R ctr cpy dest tgt legal X attacked inputs base ptab tf x).main = x.main := rfl
+
+theorem waiting_subgame_cannot_resume (n : Nat) (shuffleOrder : Nat → List Nat) (x : Sub)
+    (live : gameOver n x.sub = false) : resumeSubgame n shuffleOrder x = none := by
+  simp [resumeSubgame, live]
+
+theorem returned_card_ids_remain_fresh (x : Sub) :
+    x.sub.cc.c.ps.s.g.fresh ≤ (subEnd x).cc.c.ps.s.g.fresh :=
+  Nat.le_max_right _ _
 
 end CR.RestartSub

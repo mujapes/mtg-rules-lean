@@ -2825,17 +2825,17 @@ rule	class	status	theorem	needs	note
 729.1	behaviour	proved	CovW3_K26b.rad_eff	B9	cited only in module header Sourceless | W3: inherent gT row at the beginning of the precombat main with rad counters (rad_iff/_fires), rechecked on resolution, mills that many one at a time (radStep_eff)
 729.1a	behaviour	proved	CovW3_K26b.radStep_eff	B9	W3: the life lost from radiation is the 1 life per nonland card milled by this ability
 730.1	behaviour	open		B5	
-730.1a	behaviour	open		B5	
-730.1b	behaviour	open		B5	
-730.2	behaviour	open		B5	
+730.1a	behaviour	partial	RestartSub.run_subgame_keeps_main; waiting_subgame_cannot_resume; CovW4_K29.sub_main_waits	B5	A subgame runs the canonical loop while the main game is suspended. Resumption requires a terminal subgame. The spell or ability that creates a subgame still needs a resolution hook.
+730.1b	behaviour	partial	RestartSub.subgame_starts_with_independent_window; CovW4_K29.sub_fresh	B5	Fresh game state and trigger records are isolated. Printed card tables carry over. The creating effect has no hook to apply the subgame result.
+730.2	behaviour	partial	CovW4_K29.sub_library; RestartSub.subgame_starts_with_independent_window	B5	The subgame starts with the imported libraries and takes normal game inputs. The caller supplies starting seat, setup choices, and shuffle outcomes.
 730.2a	behaviour	open		B5	
 730.2b	behaviour	open		B5	
 730.2c	behaviour	open		B5	
-730.3	behaviour	open		B5	
+730.3	behaviour	proved-guarded	RestartSub.short_subgame_library_mark	B5	With a seven-card opening hand, short libraries are flagged independently of mulligans for the first upkeep state-based actions.
 730.4	behaviour	open		B5	
 730.4a	behaviour	open		B5	
-730.4b	behaviour	open		B5	
-730.5	behaviour	open		B5	
+730.4b	behaviour	proved-guarded	CovW4_K29.sub_fresh; RestartSub.run_subgame_keeps_main	B5	Player counters are independent in the two game states.
+730.5	behaviour	partial	RestartSub.returned_card_ids_remain_fresh; CovW4_K29.sub_end_cards	B5	The terminal subgame returns the represented traditional cards and shuffles the libraries. The creating effect’s continuation and queued main-game departure triggers still need coverage.
 730.5a	behaviour	open		B5	
 730.5b	behaviour	open		B5	
 730.5c	behaviour	open		B5	

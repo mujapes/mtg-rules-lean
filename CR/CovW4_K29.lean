@@ -114,7 +114,7 @@ subgame; the main game keeps its own -/
 theorem sub_fresh (g : Game) :
     (∀ p k, (subG g).pctr p k = 0) ∧ (∀ p ∈ (subG g).pls, p.poison = 0) ∧
     (subG g).ceffs = [] ∧ (subG g).kweffs = [] ∧ (subG g).teffs = [] ∧ (subG g).pteffs = [] ∧
-    (subG g).gT = [] ∧ (subG g).kwT = [] ∧
+    (subG g).gT = [] ∧ (subG g).kwT = g.kwT ∧
     (mainLeft g).pctr = g.pctr ∧ (mainLeft g).pls = g.pls ∧ (mainLeft g).ceffs = g.ceffs := by
   refine ⟨fun _ _ => rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   intro p hp; simp only [subG, List.mem_map] at hp; obtain ⟨q, _, rfl⟩ := hp; rfl
