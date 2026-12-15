@@ -432,7 +432,7 @@ rule	class	status	theorem	needs	note
 120.3g	behaviour	proved	Cov701a.results_noncombat_tox		
 120.3h	behaviour	proved	PermBasics.hurt_battle_nomark		
 120.4	behaviour	proved	DmgProcess.dmgPl_objs		
-120.4a	behaviour	open	BaseContradictions.R120_4a	R101 (c) needs excess-damage redirection	R101 (c) needs excess-damage redirection | W1 open: excess damage redirection: no redirect step in primRD (W6) | W1c (B2): excess damage redirection: no redirect rewrite producing two events (Rep rewrites one Prim to one)
+120.4a	behaviour	partial	ExcessCombat.excess_initial_split	R101 (c) needs excess-damage redirection	A one-source damage instruction can split its initial damage before applying replacement and prevention. Redirecting damage in batches from multiple sources still needs coverage.
 120.4b	behaviour	proved	CovW1c_K19.replaced_then_dealt	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order	R101 (c) theorem credited to 120.2b; needs replacement/prevention step order | W1 open: replacement/prevention step order for EFFECT damage: EffI.prims has no RCtx (combat only) (W6) | W1c: effect damage: replacement/prevention from the game first, then dealt (EffDmg.dmgRE = primRD)
 120.4c	behaviour	proved	DmgProcess.dmgPl_life		
 120.4d	behaviour	proved	CovSweep_Dmg.event_last		SWEEP: proved on the machine (CovSweep_Dmg.event_last)
@@ -441,7 +441,7 @@ rule	class	status	theorem	needs	note
 120.7	behaviour	proved	CovSweep_Dmg.chosen_source		SWEEP: proved on the machine (CovSweep_Dmg.chosen_source)
 120.8	behaviour	proved	CounterGuard.shield_zero_damage		
 120.9	behaviour	proved	DamageBy.prim_other		
-120.10	behaviour	open	BaseContradictions.R120_10	R101 (c) needs excess-damage triggers	R101 (c) needs excess-damage triggers | W1 open: excess-damage triggers: no excess amount recorded in the damage event (W6)
+120.10	behaviour	partial	ExcessCombat.dealt_batch_reports_excess; GameValidAll.moveEvents	R101 (c) needs excess-damage triggers	The combat damage step groups actual damage dealt to each permanent and reports excess against its pre-damage characteristics. Noncombat damage batches still need coverage.
 121.1	behaviour	proved	DrawEvent.eff_draw_event		
 121.2	behaviour	proved	DrawCount.draw_adds_one		
 121.2a	behaviour	proved-guarded	ReplGame.draw_batch_before_draws	B8	The multiple-draw instruction applies count replacements and writes back used rows before running the resulting number of individual, replaceable draws.

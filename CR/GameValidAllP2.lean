@@ -9,6 +9,7 @@ import CR.GameValidAllP1
 import CR.TrigMulti
 import CR.EnterTF
 import CR.PlayerControl
+import CR.ExcessCombat
 -- part 2 of CR.GameValidAll (lines 282-550 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -372,8 +373,12 @@ theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event 
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
   let casts := castCompletionEvents move before after
+  let damage := match move with
+    | .fight .. =>
+      ExcessCombat.excessEvents before.c.ps.s.g (after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length)
+    | _ => []
   tgtEvs tgt move before after ++
-    (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g))
+    (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g)) ++ damage
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=

@@ -355,6 +355,7 @@ CR/Evolve
 CR/Exalted
 CR/ExaltedGame
 CR/ExcessOne
+CR/ExcessCombat
 CR/Exchange
 CR/ExchangeFight
 CR/Exert
