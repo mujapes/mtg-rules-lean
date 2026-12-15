@@ -1281,7 +1281,7 @@ rule	class	status	theorem	needs	note
 614.1b	behaviour	proved	SplitR101b.skip_no_events	S614-ReplacementEffects	specialisation of SkipStep.skipped_nothing
 614.1c	behaviour	proved	EntryAll.create_plain		
 614.1d	behaviour	proved	EntersAsPart.one_event		R114: credited (theorem states 614.1d)
-614.1e	behaviour	open		S614-ReplacementEffects	W2 open: "As this is turned face up" replacement: upG has no replacement hook (W6)
+614.1e	behaviour	partial	FaceUpLoop.turn_as_instruction_first	S614-ReplacementEffects	A resolving turn effect can run an instruction from the prospective face during the turn. The special action still needs automatic dispatch.
 614.2	heading	open	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	heading/cross-reference
 614.3	behaviour	open		S614-ReplacementEffects	W1 open: no casting restriction on replacement-generating spells: no statement on the cast path written in W1
 614.4	behaviour	proved	NoBackInTime.primRD_prefix		
@@ -2573,10 +2573,10 @@ rule	class	status	theorem	needs	note
 708.5	behaviour	proved-guarded	Visibility.controller_sees_face_down; Visibility.face_down_look_controlled	S708-FaceDownSpellsandPermanents	The visibility reader lets a recorded controller look at their face-down spell or permanent, including a phased-out permanent. This permission does not cover cards in other zones.
 708.6	behaviour	partial	Visibility.face_down_row_present; Visibility.face_down_rows_distinct; Visibility.face_down_rows_ordered	S708-FaceDownSpellsandPermanents	Public records distinguish the current battlefield and stack objects by identity, preserve cast and entry order, and show the previous turn’s declared attackers. The cause of each face-down status is still open.
 708.7	behaviour	proved	CovW2_K12.spell_not_up	S708-FaceDownSpellsandPermanents	W2 (2026-12-11)
-708.8	behaviour	proved	FaceDown.up_base		
+708.8	behaviour	proved	FaceDown.up_base; FaceUpLoop.upBoard_plain_event		The completed turn has a dedicated event and keeps the object in its original zone.
 708.9	behaviour	partial	RevealLoop.revealOne_receipt; PostMoveLoop.loop_reveals; Visibility.face_down_owner_departure; Visibility.face_down_end_public	S708-FaceDownSpellsandPermanents	The normal post-move reveal pass follows zone-change identities and logs the owner and face when it finds the card. Public readers handle player departure and final results. Some multi-move batches and components without a surviving card still need historical face snapshots.
 708.10	behaviour	proved	CovW1b_K11.facedown_copy	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game | W1b: copy keeps id and the face-down list; the face-down profile is still read
-708.11	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: as 614.1e
+708.11	behaviour	partial	FaceUpLoop.turn_as_instruction_first; FaceUpLoop.turn_as_failed_reveals	S708-FaceDownSpellsandPermanents	A resolving effect can apply the instruction from the prospective face while the object is down. Automatic dispatch for special actions and printed card data remains open.
 708.12	behaviour	partial	FDR.revealedFace_uses_own_face; FDR.revealedFace_requires_face_down	S708-FaceDownSpellsandPermanents	Game reader returns the underlying face and ignores stored copy effects. Wiring the reader to individual reveal effects remains open.
 709.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 709.2	behaviour	proved	CovR96a.split_one_card		

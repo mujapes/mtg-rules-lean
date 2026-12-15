@@ -82,11 +82,7 @@ by
     | up pl j =>
       dsimp only; split
       · apply trans (hm _ _ _ _)
-        unfold upReady
-        dsimp only
-        split
-        · exact trans (ht _ _ _ _ _) (hu j)
-        · exact hu j
+        exact trans (ht _ _ _ _ _) (hu j)
       · exact refl _
     | exileSA pl j k =>
       dsimp only; split

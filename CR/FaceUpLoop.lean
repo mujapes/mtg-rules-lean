@@ -8,8 +8,8 @@ holds priority (not in a step with no priority) when pl is the priority holder (
 they have priority") and `upOK` holds: i is on the battlefield, controlled by pl, recorded face down
 in `Game.down` (708), and `Rules.mayUp` says its own turn-face-up procedure is available and paid
 (702.37e morph / 702.168d disguise / 701.40b manifest / 701.58b cloak: card data + payment choice).
-The action is `upG` (= `Gm.turnUp` of CR/FaceDown): no zone change, no new object, no event, no
-stack entry (116.2b/708.8), followed by the usual SBA/trigger check (117.5); pl keeps priority
+The action changes the face and timestamp in place, logs a face-up event, and does not use the stack
+(116.2b/708.8). The usual SBA/trigger check follows (117.5); pl keeps priority
 (116.3: the holder is not changed).
 -/
 namespace CR.FaceUpLoop
@@ -22,6 +22,12 @@ theorem upG_eq_turnUp (g : Game) (i : Nat) : (upG g i).down = (Gm.turnUp g i).do
 theorem upG_objs (g : Game) (i : Nat) :
     (upG g i).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) ∧ (upG g i).evs = g.evs :=
   ⟨stampG_idz g i, rfl⟩
+
+/-- The ordinary completed turn logs its own event. The special
+action passes that event to the same collector as any other action. -/
+theorem upBoard_plain_event (R : Rules) (g : Game) (i : Nat) (ordinary : R.upMega g i = false) :
+    (upBoard R g i).evs = g.evs ++ [faceUpEvent i] := by
+  simp [upBoard, ordinary, turnUpLogged]
 
 /-- 613.7f: turning face up gives the same permanent the current timestamp. -/
 theorem upG_ts (g : Game) (o : GO) (ho : o ∈ g.objs) :
@@ -124,7 +130,7 @@ theorem up_needs_procedure (R ctr cpy dest tgt legal X a) (s : FC) (pl i : Nat) 
 
 private def turnByEffect (source : Nat) : EffI :=
   .gen (fun g o => if o.p.id == source then revealUp g o else o)
-    (fun g => { upG g source with objs := g.objs })
+    (fun g => { turnUpLogged g source with objs := g.objs })
     (fun g o => by
       by_cases same : o.p.id = source
       · simpa [same] using revealUp_kept g o
@@ -132,7 +138,7 @@ private def turnByEffect (source : Nat) : EffI :=
     (fun g => ⟨rfl, Nat.le_trans (Nat.le_succ _) (upG_fresh_le g source), rfl, rfl, rfl⟩)
 
 private theorem turnByEffect_run (g : Game) (source : Nat) :
-    (turnByEffect source).run g = upG g source := rfl
+    (turnByEffect source).run g = turnUpLogged g source := rfl
 
 /-- The represented card determines whether attempting to turn
 this permanent face up can succeed. -/
@@ -169,6 +175,36 @@ def turnPermanentUp (source : Nat) : EffI :=
       if action = 2 then turnByEffect source
       else if action = 1 then .book (fun g => revealFailedTurn g source) (revealFailedTurn_book source)
       else .prims 0 []
+
+/-- 708.11: read the characteristics the permanent would have face up,
+and run its supplied instruction while it is still face down. The usual
+turn procedure then checks that the same permanent can still turn. -/
+def turnPermanentUpAs (source : Nat) (instruction : SB.Perm → EffI) : EffI :=
+  .lookToken (fun g => do
+    let card ← findBf g source
+    if downNow g source && !(turnPrintedFace card).nonperm then
+      let faceUp := upG g source
+      (findBf faceUp source).map fun permanent => l1 faceUp permanent.p
+    else none) fun profile =>
+      match profile with
+      | some face => .seq (instruction face) (turnPermanentUp source)
+      | none => turnPermanentUp source
+
+theorem turn_as_instruction_first (g : Game) (source : Nat) (instruction : SB.Perm → EffI)
+    (card permanent : GO) (down : downNow g source = true) (found : findBf g source = some card)
+    (valid : (turnPrintedFace card).nonperm = false)
+    (prospective : findBf (upG g source) source = some permanent) :
+    let faceUp := upG g source
+    let after := (ReplGame.replT (instruction (l1 faceUp permanent.p))).run g
+    (ReplGame.replT (turnPermanentUpAs source instruction)).run g =
+      (ReplGame.replT (turnPermanentUp source)).run after := by
+  simp [turnPermanentUpAs, ReplGame.replT, EffI.run, found, down, valid, prospective]
+
+theorem turn_as_failed_reveals (g : Game) (source : Nat) (instruction : SB.Perm → EffI)
+    (card : GO) (down : downNow g source = true) (found : findBf g source = some card)
+    (nonpermanent : (turnPrintedFace card).nonperm = true) :
+    (turnPermanentUpAs source instruction).run g = revealFailedTurn g source := by
+  simp [turnPermanentUpAs, turnPermanentUp, EffI.run, found, down, nonpermanent]
 
 theorem turn_instant_or_sorcery_reveals (g : Game) (source : Nat) (o : GO)
     (down : downNow g source = true) (found : findBf g source = some o)
@@ -281,7 +317,7 @@ def turnUpAura (source key : Nat) : EffI :=
 theorem turnUpAura_attaches (g : Game) (source key : Nat) (target : Tgt)
     (down : downNow g source = true) (permanent : (findBf g source).any (fun o => !(turnPrintedFace o).nonperm) = true)
     (chosen : auraTurnChoice g source key = some target) :
-    let up := upG g source
+    let up := turnUpLogged g source
     (turnUpAura source key).run g =
       if alreadyAttached up source target then up else attachStamped up source (stampAuraAttachment up target) := by
   dsimp only

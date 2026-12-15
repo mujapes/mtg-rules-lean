@@ -153,9 +153,7 @@ theorem fdIn_prio (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (n : Nat) (alt 
 
 private theorem upReady_prio (R : Rules) (cc : CC) (pl i : Nat) (h : PrioOK R.table.n cc.c) :
     PrioOK R.table.n (upReady R cc pl i).c := by
-  unfold upReady
-  dsimp only
-  split <;> exact h
+  exact h
 
 theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
     FCPrio R.table.n (fcstep R ctr cpy dest tgt legal X a s i) := by

@@ -198,11 +198,7 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
     · fr_byL hcm _ _ _ ?_
     · split
       · refine (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after ?_
-        unfold upReady
-        dsimp only
-        split
-        · exact (trigC_fr _ _ _ _ _).after (FR.same rfl)
-        · exact FR.same rfl
+        exact (trigC_fr _ _ _ _ _).after (FR.same rfl)
       · fr_rfl
     · split
       · split

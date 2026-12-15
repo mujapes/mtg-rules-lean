@@ -565,17 +565,35 @@ theorem megamorphCounter_result (g : Game) (i n : Nat)
       prim i (ReplGame.wbG (ReplGame.traceG g (.prim i (.plus i 1))) g) (.plus i n) := by
   simp [megamorphCounter, replacement]
 
+def faceUpEventTag : Nat := 154
+
+/-- The permanent keeps its identity and emits a face-up event, which
+is distinct from entering the battlefield. -/
+def faceUpEvent (source : Nat) : Event :=
+  .ext faceUpEventTag [Int.ofNat source]
+
+def turnedFaceUpOnSelf : GPat
+  | source, .ext tag [id] => tag == faceUpEventTag && id == (source.p.id : Int)
+  | _, _ => false
+
+@[simp] theorem turnedFaceUpOnSelf_event (source : GO) (id : Nat) :
+    turnedFaceUpOnSelf source (faceUpEvent id) = ((id : Int) == (source.p.id : Int)) := by
+  simp [turnedFaceUpOnSelf, faceUpEvent]
+
+def turnUpLogged (g : Game) (i : Nat) (choice : Option Nat := none) : Game :=
+  { upG g i choice with evs := g.evs ++ [faceUpEvent i] }
+
 def upBoard (R : Rules) (g : Game) (i : Nat) : Game :=
-  let faceUp := upG g i (R.upChoice g i)
+  let faceUp := turnUpLogged g i (R.upChoice g i)
   let result := if R.upMega g i then megamorphCounter faceUp i else faceUp
   { faceUp with objs := result.objs, fresh := result.fresh, evs := result.evs, ext := result.ext }
 
-/-- The counter placement is collected with the completed special
-action, before checking state-based actions. -/
+/-- Collect triggers for the completed turn and any counter placement
+before checking state-based actions. -/
 def upReady (R : Rules) (cc : CC) (player i : Nat) : CC :=
   let before := cc.c.ps.s.g
   let ready := { cc with c := setGame (upBoard R before i) (upPaid R cc.c player i) }
-  if R.upMega before i then trigC R.abil R.tmore R.tonce before ready else ready
+  trigC R.abil R.tmore R.tonce before ready
 
 theorem megamorphCounter_shape (g : Game) (i : Nat) :
     (megamorphCounter g i).objs.map (fun o => (o.p.id, o.zone)) =
@@ -600,7 +618,7 @@ theorem upBoard_shape (R : Rules) (g : Game) (i : Nat) :
   dsimp only
   have clock := Nat.le_trans (Nat.le_succ g.fresh) (upG_fresh_le g i (R.upChoice g i))
   split
-  · have h := megamorphCounter_shape (upG g i (R.upChoice g i)) i
+  · have h := megamorphCounter_shape (turnUpLogged g i (R.upChoice g i)) i
     exact ⟨h.1.trans (stampG_idz g i), Nat.le_trans clock h.2.1, h.2.2.trans (stampG_zt g i)⟩
   · exact ⟨stampG_idz g i, clock, stampG_zt g i⟩
 

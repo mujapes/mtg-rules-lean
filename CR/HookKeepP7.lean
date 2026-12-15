@@ -94,9 +94,9 @@ private theorem megamorphCounter_hk (g : Game) (i : Nat) : HK g (megamorphCounte
 private theorem upReady_hk (R : Rules) (cc : CC) (pl i : Nat) :
     WK cc.c.ps.s (upReady R cc pl i).c.ps.s := by
   let g := cc.c.ps.s.g
-  have face : HK g (upG g i (R.upChoice g i)) := by
+  have face : HK g (turnUpLogged g i (R.upChoice g i)) := by
     refine ⟨rfl, rfl, ?_⟩
-    simp [upG, StickerClock.renew, StickerTrace.tag, KwSneak.sneakTgtTag, turnUpXTag]
+    simp [turnUpLogged, upG, StickerClock.renew, StickerTrace.tag, KwSneak.sneakTgtTag, turnUpXTag]
   have board : HK g (upBoard R g i) := by
     refine ⟨rfl, rfl, ?_⟩
     unfold upBoard
@@ -104,11 +104,7 @@ private theorem upReady_hk (R : Rules) (cc : CC) (pl i : Nat) :
     split
     · exact (face.trans (megamorphCounter_hk _ i)).2.2
     · exact face.2.2
-  unfold upReady
-  dsimp only
-  split
-  · exact HK.trans board (trigC_hk _ _ _ _ _)
-  · exact board
+  exact HK.trans board (trigC_hk _ _ _ _ _)
 
 theorem fcAct_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (X : RCtx) (hX : DrawHK X) (ctr cpy dest tgt legal ap m) (cc : CC) :
     WK cc.c.ps.s (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s :=

@@ -201,13 +201,12 @@ theorem upReady_seats {n : Nat} (R : Rules) (cc : CC) (pl i : Nat) (h : Seats n 
   have board : Seats n (upBoard R cc.c.ps.s.g i) := by
     unfold upBoard Seats
     dsimp only
-    have face := upG_seats _ i h (R.upChoice cc.c.ps.s.g i)
+    have face : Seats n (turnUpLogged cc.c.ps.s.g i (R.upChoice cc.c.ps.s.g i)) :=
+      upG_seats _ i h (R.upChoice cc.c.ps.s.g i)
     split
     · exact megamorphCounter_seats _ i face
     · exact face
-  unfold upReady
-  dsimp only
-  split <;> exact board
+  exact board
 
 theorem trigC_objs (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 theorem withEvs_objs (cc : CC) (es) : (withEvs cc es).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl

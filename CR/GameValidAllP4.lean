@@ -571,11 +571,7 @@ theorem upReady_ok (R : Rules) (cc : CC) (pl i : Nat) (h : Inv cc.c) (h6 : Valid
       Valid₆ (setGame (upBoard R cc.c.ps.s.g i) (upPaid R cc.c pl i)).ps.s :=
     ⟨setGame_inv_of_fresh_le _ _ h idz clock tokens,
      v6_of_back cc.c.ps.s _ (keeps_of_map _ _ idz.symm) (fun x hx _ => hx) h6⟩
-  unfold upReady
-  dsimp only
-  split
-  · exact trigC_ok _ _ _ _ _ base.1 base.2
-  · exact base
+  exact trigC_ok _ _ _ _ _ base.1 base.2
 
 /-- 606.3 (R26, GAPS 322): a loyalty ability of permanent src was already activated this turn
 (any of its loyalty abilities: once per turn per permanent) -/
