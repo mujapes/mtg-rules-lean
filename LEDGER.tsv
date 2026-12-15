@@ -2577,7 +2577,7 @@ rule	class	status	theorem	needs	note
 708.9	behaviour	proved	HookKeepP7.trigC_hk		
 708.10	behaviour	proved	CovW1b_K11.facedown_copy	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game | W1b: copy keeps id and the face-down list; the face-down profile is still read
 708.11	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: as 614.1e
-708.12	behaviour	open	FaceDownReveal.revealed	Perm-C model; needs reveal of face-down on Game	Perm-C model; needs reveal of face-down on Game | W2 open: revealing a face-down permanent uses its characteristics ignoring continuous effects: no reveal reader
+708.12	behaviour	partial	FDR.revealedFace_uses_own_face; FDR.revealedFace_requires_face_down	S708-FaceDownSpellsandPermanents	Game reader returns the underlying face and ignores stored copy effects. Wiring the reader to individual reveal effects remains open.
 709.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 709.2	behaviour	proved	CovR96a.split_one_card		
 709.3	behaviour	proved	CovR96a.split_needs_half		
