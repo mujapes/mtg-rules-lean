@@ -1,4 +1,4 @@
-import CR.GameAttach
+import CR.GameValidStackP1
 /-!
 # 702.67 fortify on the loop (R27)
 
@@ -54,3 +54,43 @@ theorem resolve_attaches (g : Game) (f t : Nat) (e l : GO) (he : findBf g f = so
   simp [attachG, he, hl, h1, hp, h2]
 
 end CR.FortifyLoop
+
+
+namespace CR.EquipLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack
+
+/-- Equip uses the usual sorcery timing. -/
+def equipAb (mana : Cost) : Ab := { mana := mana, sorc := true }
+
+/-- The activating player's identity is retained for the target recheck,
+even if someone else now controls the Equipment. -/
+def equipTarget (player : Nat) (quality : Game → GO → Bool) (g : Game) : Tgt → Bool
+  | .obj target =>
+    (findBf g target).any fun o =>
+      let now := UNow.uNow g.tbase g o o.p.id
+      !(g.out.any (·.1 == target)) && now.ty.ctype.testBit SB.CT.creature &&
+        now.ctrl == player && quality g o
+  | .pl _ => false
+
+def equipTargetOK (player source : Nat) (quality : Game → GO → Bool) (g : Game)
+    (target : Nat) : Bool :=
+  equipTarget player quality g (.obj target) &&
+    (findBf g source).any (fun equipment => !(g.out.any (·.1 == source)) &&
+      (findBf g target).any (fun host => !hasShroud g host && !protFrom g host equipment.p))
+
+def equipEffect (player source : Nat) (quality : Game → GO → Bool) (target : Nat) : EffI :=
+  .look (fun g => if equipTargetOK player source quality g target then 1 else 0) fun
+    | 1 => .attach source target
+    | _ => .prims 0 []
+
+theorem equipEffect_illegal (g : Game) (player source : Nat) (quality : Game → GO → Bool) (target : Nat)
+    (illegal : equipTargetOK player source quality g target = false) :
+    (equipEffect player source quality target).run g = g := by
+  simp [equipEffect, EffI.run, illegal, runPrims]
+
+theorem equipEffect_legal (g : Game) (player source : Nat) (quality : Game → GO → Bool) (target : Nat)
+    (legal : equipTargetOK player source quality g target = true) :
+    (equipEffect player source quality target).run g = attachG g source target := by
+  simp [equipEffect, EffI.run, legal]
+
+end CR.EquipLoop
