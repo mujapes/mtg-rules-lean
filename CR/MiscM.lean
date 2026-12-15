@@ -15,9 +15,9 @@ theorem self_in_range (M : MP) (n : Nat) (g : Game) (a : Nat) : inR M n g a a = 
   · rfl
   · exact CR.self_in_range _ _ a
 
-/-- THEOREM (801.2a): with range of influence 1, the next living player in seating order is in range -/
+/-- THEOREM (801.2a): with range of influence 1, a neighbouring seat in the turn’s range snapshot is in range -/
 theorem neighbour_in_range (M : MP) (n : Nat) (g : Game) (a b : Nat) (hr : M.rng a = some 1)
-    (h : seat (ring n g) b = seat (ring n g) a + 1) : inR M n g a b = true := by
+    (h : seat (CR.GameValidStack.combatRangeRing n g) b = seat (CR.GameValidStack.combatRangeRing n g) a + 1) : inR M n g a b = true := by
   simp only [inR, hr]; exact CR.neighbour_in_range _ a b h
 
 /-- THEOREM (309.4c): a venture always leaves the player's venture marker in a room of a dungeon
