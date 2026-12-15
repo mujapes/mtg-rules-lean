@@ -190,6 +190,51 @@ theorem decl_triggers (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (m : CMo
     exact List.mem_append_left _ he
   exact kt_round_stacks R ctr cpy dest tgt legal X ap cc cc1 e w hin hk ho hi hw
 
+/-- Losing creature type removes the block. The attacked planeswalker
+can still receive the attacker's assignment when it retains that type. -/
+theorem walker_block_loses_creature (s : CC) (attacker walker amount : Nat)
+    (creatureGone : onBfId s.c.ps.s.g walker = false)
+    (walkerRemains : planeswalkerDestination s walker = true)
+    (target : s.dfd attacker = .pw walker) :
+    (walker, attacker) ∉ (prune s).blk ∧
+      planeswalkerAssignmentOK (prune s) (attacker, .obj walker, amount) = true := by
+  constructor
+  · simp [prune, creatureGone]
+  · simp [planeswalkerAssignmentOK, prune, target, planeswalkerDestination] at walkerRemains ⊢
+    simp [walkerRemains]
+
+/-- Losing planeswalker type does not undo a surviving creature's block.
+The assignment is allowed by that block independently of the attack target. -/
+theorem walker_block_keeps_creature (s : CC) (attacker walker amount : Nat)
+    (block : (walker, attacker) ∈ s.blk)
+    (creatureRemains : onBfId s.c.ps.s.g walker = true)
+    (attackerPresent : attacker ∈ s.atk)
+    (attackerRemains : onBfId s.c.ps.s.g attacker = true)
+    (target : s.dfd attacker = .pw walker) :
+    (walker, attacker) ∈ (prune s).blk ∧
+      planeswalkerAssignmentOK (prune s) (attacker, .obj walker, amount) = true := by
+  have kept : (walker, attacker) ∈ (prune s).blk := by
+    simp [prune, block, creatureRemains, attackerPresent, attackerRemains]
+  refine ⟨kept, ?_⟩
+  have sameTarget : (prune s).dfd attacker = .pw walker := target
+  simp [planeswalkerAssignmentOK, sameTarget, kept]
+
+/-- Losing both types removes the block and rules out an assignment
+to the former planeswalker. -/
+theorem walker_block_loses_both (s : CC) (attacker walker amount : Nat)
+    (creatureGone : onBfId s.c.ps.s.g walker = false)
+    (walkerGone : planeswalkerDestination s walker = false)
+    (attackerPresent : attacker ∈ s.atk)
+    (attackerRemains : onBfId s.c.ps.s.g attacker = true)
+    (target : s.dfd attacker = .pw walker) :
+    (walker, attacker) ∉ (prune s).blk ∧
+      planeswalkerAssignmentOK (prune s) (attacker, .obj walker, amount) = false := by
+  have removed : (walker, attacker) ∉ (prune s).blk := by simp [prune, creatureGone]
+  have attackerKept : attacker ∈ (prune s).atk := by simp [prune, attackerPresent, attackerRemains]
+  have sameTarget : (prune s).dfd attacker = .pw walker := target
+  have noWalker : planeswalkerDestination (prune s) walker = false := walkerGone
+  exact ⟨removed, by simp [planeswalkerAssignmentOK, sameTarget, attackerKept, removed, noWalker]⟩
+
 private def player : SB.Pl :=
   { life := 20, poison := 0, drewEmpty := false, lost := false }
 
