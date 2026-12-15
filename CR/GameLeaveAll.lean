@@ -19,9 +19,21 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 def owns (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.owner == pl
 def ctrls (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.p.ctrl == pl
 
+/-- Each still-face-down foretold card of the departing player is revealed
+while its original face and the current exile identity are available. -/
+def revealDepartingForetold (g : Game) (pl : Nat) : Game :=
+  let cards := g.dpile.reverse.filterMap fun (id, _, reason) =>
+    if reason == 143 && (downOf g id).isSome then
+      (objById g id).bind fun o =>
+        if o.zone == .exile && o.owner == pl then some id else none
+    else none
+  cards.foldl RevealLoop.revealOne g
+
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
-  let g' : Game := { s.g with objs := leaveObjs pl s.g.objs }
+  let revealed := revealDepartingForetold s.g pl
+  let records := fun tag => if tag == RevealLoop.revTag then revealed.ext tag else s.g.ext tag
+  let g' : Game := { s.g with objs := leaveObjs pl s.g.objs, evs := revealed.evs, ext := records }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
 
 /-- The existing departure check also covers players in a global draw. -/
@@ -227,6 +239,20 @@ def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAl
 def purgeFC (R : Rules) (s : FC) : FC :=
   let cc := prune { s.cc with c := settleC R (pcs s) }
   { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
+
+/-- 702.143f: the departure step publishes the identity while the
+foretold card is still available to the reveal operation. -/
+theorem purge_reveals_foretold (s : WG) (pl id turn : Nat) (o : GO)
+    (foretold : (id, turn, 143) ∈ s.g.dpile)
+    (down : (downOf s.g id).isSome = true)
+    (found : objById s.g id = some o)
+    (exile : o.zone = .exile) (owner : o.owner = pl) :
+    (id : Int) ∈ RevealLoop.revealed (purge pl s).g := by
+  change (id : Int) ∈ RevealLoop.revealed (revealDepartingForetold s.g pl)
+  unfold revealDepartingForetold
+  apply RevealLoop.foldl_has
+  apply List.mem_filterMap.mpr
+  exact ⟨(id, turn, 143), by simpa using foretold, by simp [down, found, exile, owner]⟩
 
 theorem purgeAll_stack_sub (s : WG) : (purgeAll s).stack.Sublist s.stack := by
   unfold purgeAll
