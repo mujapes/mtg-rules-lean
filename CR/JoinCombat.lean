@@ -15,16 +15,25 @@ In each case the permanent has still entered the battlefield (the entry itself i
 namespace CR.JoinCombat
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
+/-- Every new attacker has a pending request that passed the live join checks. -/
+theorem new_attacker_has_eligible_request (s : CC) (id : Nat)
+    (fresh : id ∉ s.atk) (attacking : id ∈ (absorb s).atk) :
+    ∃ entry ∈ s.c.ps.s.g.joinAtk.drop s.joined,
+      entry.1 = id ∧ joinOK s.c.ps.s.g s.c.ps.active entry s.joined s.prot = true := by
+  rcases List.mem_append.mp attacking with previous | joined
+  · exact (fresh previous).elim
+  · obtain ⟨entry, pending, source⟩ := List.mem_map.mp (List.mem_eraseDups.mp joined)
+    simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at pending
+    exact ⟨entry, pending.1, source, pending.2.1⟩
+
 /-- the general form: an object that no new entry lets join stays out of the attackers -/
 theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
     (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined s.prot = false) :
     i ∉ (absorb s).atk := by
-  intro h
-  rcases List.mem_append.mp h with h | h
-  · exact ha h
-  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp h)
-    simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at he
-    rw [hn e he.1 rfl] at he; exact Bool.false_ne_true he.2.1
+  intro attacking
+  obtain ⟨entry, pending, source, eligible⟩ := new_attacker_has_eligible_request s i ha attacking
+  rw [hn entry pending source] at eligible
+  exact Bool.false_ne_true eligible
 
 /-- 506.3b: controlled outside the attacking side: never attacking -/
 theorem other_ctrl_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
