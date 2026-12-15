@@ -428,4 +428,12 @@ inductive EffI where
   | draw (pl : Nat)   -- 121.1/121.4 (R25, GAPS 323): pl draws a card in an effect; empty library = 704.5b flag (drewG)
 
 
+/-- Discard through the usual move replacement machinery, then check
+whether the selected card reached the graveyard before writing a receipt. -/
+def discardEffect (player id : Nat) (destination : Zone := .graveyard) : EffI :=
+  .look (·.evs.length) fun start =>
+    .seq (.first (fun o => o.p.id == id && isZ .hand player o) destination)
+      (.book (fun g => recordDiscardAt start g player id)
+        (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
 end CR.GameValid

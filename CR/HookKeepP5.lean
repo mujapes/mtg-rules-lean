@@ -81,6 +81,9 @@ theorem payE_hk (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : HK g (e.run 
     · exact HK.refl _
     · exact ⟨rfl, rfl, by simp [ReplGame.rTag, KwSneak.sneakTgtTag]⟩
   | seq _ _ ha hb => exact ⟨ha, hb⟩
+  | discard =>
+    intro start
+    exact ⟨trivial, fun g => ⟨rfl, rfl, by simp [recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag]⟩⟩
   | _ => trivial
 
 theorem wardPay_hk (R : Rules) (c : CS) : WK c.ps.s (wardPay R c).ps.s := by

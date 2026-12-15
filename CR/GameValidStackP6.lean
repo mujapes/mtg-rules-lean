@@ -124,7 +124,7 @@ inductive PayE (pl : Nat) : EffI → Prop
   | mana : PayE pl (.prims 0 [])
   | life (d : Int) : PayE pl (.prims 0 [.life pl d])
   | discard (i : Nat) (z : Zone) :
-      PayE pl (.first (fun o => o.p.id == i && isZ .hand pl o) z)
+      PayE pl (discardEffect pl i z)
   | sacrifice (i : Nat) (rz : Zone → Zone) : PayE pl (.sacrifice i rz)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
@@ -179,7 +179,7 @@ def discardPart (pl i : Nat) (out : REv) : EffI :=
   let z := match out with
     | .move j .hand to _ => if j = i then to else .graveyard
     | _ => .graveyard
-  .first (fun o => o.p.id == i && isZ .hand pl o) z
+  discardEffect pl i z
 
 /-- Use a resolved destination for the chosen permanent. -/
 def sacrificePart (i : Nat) (out : REv) : EffI :=
@@ -204,7 +204,7 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
     | i :: r =>
       if inHand g pl i then
         (resolveWardPart g (.move i .hand .graveyard {})
-          (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard) (discardPart pl i)).map (fun e => (e, m, r))
+          (discardEffect pl i) (discardPart pl i)).map (fun e => (e, m, r))
       else none
     | [] => none
   | .sac q => match ids with

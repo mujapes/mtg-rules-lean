@@ -151,10 +151,26 @@ def altMark : Option Nat → Game → Game
 
 /-! ## 601.3 (R35, GAPS 344): casting a card from its owner's graveyard under its own permission -/
 
+/-- A discard receipt can add a graveyard permission without an exile
+replacement. The finder below checks zone and ownership. -/
+def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
+  (R.gyc nm).orElse fun _ =>
+    if wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
+
+@[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
+    (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
+    gyPermission R g pl i nm = some permission := by
+  simp [gyPermission, h]
+
+def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
+  match R.mayhem nm with
+  | some (some j) => alt != some j
+  | _ => true
+
 /-- the graveyard card pl owns with id i, if its card data gives it a graveyard permission (Rules.gyc) -/
 def gyObj (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
   match g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) with
-  | some o => if (R.gyc o.p.name).isSome then some o else none
+  | some o => if (gyPermission R g pl i o.p.name).isSome then some o else none
   | none => none
 
 /-- the cast uses the card's own graveyard permission: nothing else lets pl cast it (hand, free or
@@ -168,12 +184,12 @@ def gyP (R : Rules) (g : Game) (pl i : Nat) : Game :=
 /-- 601.3/118.9a: under the permission the spell is cast for the permission's alternative cost (none = its
 mana cost), and that cost is offered only there (a flashback cost is not a way to cast it from the hand) -/
 def gyChoiceOK (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Bool :=
-  if gyUse R g pl i then (match R.gyc nm with | some p => alt == p.1 | none => false)
-  else (match R.gyc nm with | some (some j, _) => alt != some j | _ => true)
+  if gyUse R g pl i then (match gyPermission R g pl i nm with | some p => alt == p.1 | none => false)
+  else (match R.gyc nm with | some (some j, _) => alt != some j | _ => true) && mayhemChoiceOK R nm alt
 
 /-- what the cast records when it goes through: (caster, card id, exile it instead?) -/
 def gxOf (R : Rules) (g : Game) (pl i nm : Nat) : Option (Nat × Nat × Bool) :=
-  if gyUse R g pl i then some (pl, i, ((R.gyc nm).map (·.2)).getD false) else none
+  if gyUse R g pl i then some (pl, i, ((gyPermission R g pl i nm).map (·.2)).getD false) else none
 
 /-- the marks: the permission row (Game.ext 10) and, for an "exile it instead" permission, the row
 [spell id] (Game.ext 11, the spell about to get id g.fresh) read by GameValidStack.exZ -/

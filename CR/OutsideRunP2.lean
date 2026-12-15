@@ -43,6 +43,7 @@ theorem wardPay_out (R : Rules) (c : CS) : (wardPay R c).ps.s.g.outside = c.ps.s
       have hp : ¬ BringsIn e := by
         induction he with
         | seq _ _ ha hb => exact fun h => h.elim ha hb
+        | discard => simp [discardEffect, BringsIn]
         | _ => exact id
       exact (run_outside_eq e g hp).trans hg) rfl
 

@@ -13,7 +13,7 @@ def discardedSince (g : Game) (start id : Nat) : Bool :=
     | _ => false
 
 def learnDiscard (player id : Nat) : EffI :=
-  .first (fun o => o.p.id == id && isZ .hand player o) .graveyard
+  discardEffect player id
 
 /-- Reveal the selected Lesson to all players before trying to bring it in.
 The card data supplies the Lesson subtype predicate. -/

@@ -44,8 +44,29 @@ def mill (pl : Nat) : Nat → Game → Game
   | 0, g => g
   | n + 1, g => mill pl n (moveFirst (isZ .library pl) .graveyard g)
 
+def discardReceiptTag : Nat := 153
+
+/-- Only a discard action can register this permission. The receipt names
+the resulting graveyard object, so another zone change ends permission. -/
+def recordDiscardAt (start : Nat) (after : Game) (player id : Nat) : Game :=
+  { after with ext := fun tag =>
+    if tag = discardReceiptTag then
+      match after.evs[start]? with
+      | some (.zone old new .hand .graveyard) =>
+        if old = id then
+          after.ext tag ++ [[Int.ofNat player, Int.ofNat new]]
+        else after.ext tag
+      | _ => after.ext tag
+    else after.ext tag }
+
+def recordDiscard (before after : Game) (player id : Nat) : Game :=
+  recordDiscardAt before.evs.length after player id
+
+def wasDiscardedThisTurn (g : Game) (player id : Nat) : Bool :=
+  g.ext discardReceiptTag |>.contains [Int.ofNat player, Int.ofNat id]
+
 def discard (g : Game) (pl i : Nat) : Game :=
-  moveFirst (fun o => o.p.id == i && isZ .hand pl o) .graveyard g
+  recordDiscard g (moveFirst (fun o => o.p.id == i && isZ .hand pl o) .graveyard g) pl i
 
 /-! ## Theorems (all states) -/
 

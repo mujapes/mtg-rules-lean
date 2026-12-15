@@ -92,10 +92,10 @@ theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : 
 /-- a discard part: exactly the general discard (701.9) of the picked card -/
 theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true)
     (hc : ReplGame.traceG g (.move i .hand .graveyard {}) = []) :
-    wpstep pl g m (i :: r) .discard = some (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard, m, r) ∧
-    (EffI.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard).run g = Gm.discard g pl i := by
+    wpstep pl g m (i :: r) .discard = some (discardEffect pl i, m, r) ∧
+    (discardEffect pl i).run g = Gm.discard g pl i := by
   refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
-  simp only [EffI.run, Gm.discard]
+  simp only [discardEffect, EffI.run, Gm.discard, recordDiscard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   have hidden (o : GO) :
       (o.zone != .stack && (nbfx .graveyard o && (o.p.id == i && isZ .hand pl o))) = true →
@@ -104,7 +104,7 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
     simp only [Bool.and_eq_true, isZ, beq_iff_eq] at selected
     rw [selected.2.2.2.1]; rfl
   rw [StickerClock.renewSelected_hidden_source _ _ _ _ hidden]
-  congr 1; funext o
+  congr 2; funext o
   unfold isZ nbfx fixd nbf
   generalize (o.p.id == i) = a; generalize (holderOf o == pl) = b; generalize o.token = c; generalize o.p.nontrad = d; generalize o.p.nonperm = e
   cases o.zone <;> cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> rfl

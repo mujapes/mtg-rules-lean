@@ -2421,9 +2421,9 @@ rule	class	status	theorem	needs	note
 702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
 702.186b	behaviour	proved	SplitR101c.inf_off_unharnessed	BK/702.186-Infinity	a
 702.187	heading	open			cited only in module header KwCondAlt
-702.187a	behaviour	open	SplitR101c2.mayhem_discarded	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	SWEEP: needs the cast gate to see the specific card: mayhem functions while the card is in a graveyard, but Rules.altOK has no object id and Rules.gyc has no condition (it was discarded this turn)
-702.187b	behaviour	open		BK/702.187-Mayhem	cited only in module header CostCompose | W2 open: as 702.187a
-702.187c	behaviour	open		BK/702.187-Mayhem	cited only in module header KwCondAlt | W2 open: as 702.187a
+702.187a	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GraveCastLoop.mayhem_without_receipt	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	The graveyard gate requires the current-turn discard receipt for the owned object. Additional discard entry points remain.
+702.187b	behaviour	partial	GraveCastLoop.mayhem_cast_permission; GameValidAll.withXqT_discard_receipts	BK/702.187-Mayhem	The cast gate accepts the recorded alternative cost and keeps the regular destination. Multiple simultaneous cast permissions still need choice handling.
+702.187c	behaviour	partial	GraveCastLoop.mayhem_cast_permission	BK/702.187-Mayhem	A costless permission lets a spell be cast for its normal cost. Land plays from the graveyard remain open.
 702.188	heading	open			
 702.188a	behaviour	proved	CovSweep_Cost.web_tapped		SWEEP: proved on the machine (CovSweep_Cost.web_tapped)
 702.189	heading	open			

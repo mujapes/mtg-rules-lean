@@ -223,10 +223,13 @@ theorem discZ_ok (g : Game) (i : Nat) : discZ g i ≠ .battlefield ∧ discZ g i
     · rename_i h; simp only [not_or] at h; exact h
   · exact ⟨by decide, by decide, by decide⟩
 
+def discardWithReplacement (g : Game) (player id : Nat) : Game :=
+  recordDiscard g ((disc1 player id (discZ g id)).run (discWb g player id)) player id
+
 /-- 514.1: pl discards the chosen cards, one by one, only while over the maximum
 (choices past the maximum, or not in pl's hand, are ignored); each discard through the game's rows -/
 def discardTo (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : Game :=
-  ids.foldl (fun g i => if overMax R g pl then (disc1 pl i (discZ g i)).run (discWb g pl i) else g) g
+  ids.foldl (fun g i => if overMax R g pl then discardWithReplacement g pl i else g) g
 
 /-- 514.1 then 514.2: the discard; once the hand is down to the maximum, damage is removed and
 "until end of turn" effects end (cleanupG). While still over the maximum, nothing else happens. -/
@@ -339,13 +342,21 @@ theorem disc1_ok (pl i : Nat) (z : Zone) (hz : z ≠ .battlefield ∧ z ≠ .sta
       · exact h.2.2.2 x h1 hzs
       · rw [h1] at hzs; exact absurd hzs hz.2.1
 
+theorem discardWithReplacement_ok (player id : Nat) (s : WG) (h : DQ s) :
+    DQ { s with g := discardWithReplacement s.g player id } := by
+  let z := discZ s.g id
+  let before := discWb s.g player id
+  have ready : DQ { s with g := before } := h
+  have done := disc1_ok player id z (discZ_ok s.g id) { s with g := before } ready
+  exact ⟨done.1, done.2.1, done.2.2.1, done.2.2.2⟩
+
 theorem discardTo_ok (R : Rules) (pl : Nat) : ∀ (ids : List Nat) (s : WG), DQ s → DQ { s with g := discardTo R pl ids s.g }
   | [], _, h => h
   | i :: is, s, h => by
     unfold discardTo; simp only [List.foldl_cons]
-    have h1 : DQ { s with g := if overMax R s.g pl then (disc1 pl i (discZ s.g i)).run (discWb s.g pl i) else s.g } := by
+    have h1 : DQ { s with g := if overMax R s.g pl then discardWithReplacement s.g pl i else s.g } := by
       split
-      · exact disc1_ok pl i _ (discZ_ok s.g i) { s with g := discWb s.g pl i } h
+      · exact discardWithReplacement_ok pl i s h
       · exact h
     exact discardTo_ok R pl is _ h1
 
@@ -782,7 +793,7 @@ def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : 
   setGame ((specialActionAt action pos).run player c.ps.s.g) paid
 
 def specialDiscardG (g : Game) (player id : Nat) : Game :=
-  (disc1 player id (discZ g id)).run (discWb g player id)
+  discardWithReplacement g player id
 
 def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let edited := specialActionBase action pos c player
@@ -823,9 +834,7 @@ theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player :
   · split
     · exact base
     · rename_i id hdiscard
-      have d := disc1_ok player id _ (discZ_ok (specialActionBase action pos c player).ps.s.g id)
-        { (specialActionBase action pos c player).ps.s with
-          g := discWb (specialActionBase action pos c player).ps.s.g player id }
+      have d := discardWithReplacement_ok player id (specialActionBase action pos c player).ps.s
         ⟨base.1.1, base.1.2.1, base.1.2.2, base.2⟩
       exact ⟨⟨d.1, d.2.1, d.2.2.1⟩, d.2.2.2⟩
 

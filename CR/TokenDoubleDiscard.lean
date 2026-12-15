@@ -67,7 +67,7 @@ the ordinary replacement path and still requires the same hand identity. -/
 def discardChosen (player key count : Nat) (choice : DiscardChoice := .owner) : EffI :=
   ReplGame.lookL (fun g => selectedDiscards g player key count choice) fun ids =>
     ids.foldr (fun id next =>
-      .seq (.first (fun o => isZ .hand player o && o.p.id == id) .graveyard) next) (.prims 0 [])
+      .seq (discardEffect player id) next) (.prims 0 [])
 
 theorem discard_default (g : Game) (player key count : Nat) :
     selectedDiscards g player key count .owner = selectedDiscards g player key count (.byPlayer player) :=

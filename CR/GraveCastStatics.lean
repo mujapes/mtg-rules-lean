@@ -60,6 +60,7 @@ passes the permission check whenever the cast does not use the permission -/
 theorem alt_optional (R : Rules) (g : Game) (pl i nm : Nat) (hu : gyUse R g pl i = false) :
     gyChoiceOK R g pl i nm none = true := by
   unfold gyChoiceOK; rw [if_neg (by simp [hu])]
-  split <;> rfl
+  unfold mayhemChoiceOK
+  split <;> split <;> rfl
 
 end CR.GraveCastStatics

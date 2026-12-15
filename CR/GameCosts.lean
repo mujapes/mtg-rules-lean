@@ -86,7 +86,7 @@ theorem doPayLife_replaced (g : Game) (pl n : Nat) (hn : n ≠ 0)
 def doPay (g : Game) (pl : Nat) : CAct → Game
   | .discard i => discard g pl i
   | .discardMatching i _ =>
-    (ReplGame.replT (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard)).run g
+    recordDiscard g ((ReplGame.replT (.first (fun o => o.p.id == i && isZ .hand pl o) .graveyard)).run g) pl i
   | .sac i => sacrifice g pl i
   | .exileGy i => moveFirst (fun o => o.p.id == i && isZ .graveyard pl o) .exile g
   | .tapP i => setTap g i true

@@ -35,6 +35,7 @@ theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s
       have hp : ¬ HasCtl e := by
         induction he with
         | seq _ _ ha hb => exact fun h => h.elim ha hb
+        | discard => simp [discardEffect, HasCtl]
         | _ => exact id
       exact (run_ctl_eq e g hp).trans hg) rfl
 

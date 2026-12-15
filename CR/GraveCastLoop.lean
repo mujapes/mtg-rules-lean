@@ -55,7 +55,7 @@ theorem findCast_ext (g : Game) (pl i : Nat) (e : Nat → List (List Int)) (h : 
 graveyard card, owned by the caster, whose card data gives the permission -/
 theorem perm_found (R : Rules) (g : Game) (pl i : Nat) (h : gyUse R g pl i = true) :
     ∃ o, findCast (gyP R g pl i) pl i = some o ∧ o.zone = .graveyard ∧ o.owner = pl ∧ o.p.id = i ∧
-      (R.gyc o.p.name).isSome = true := by
+      (gyPermission R g pl i o.p.name).isSome = true := by
   have hu := h
   unfold gyUse at h
   simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
@@ -81,7 +81,7 @@ theorem perm_unused (R : Rules) (g : Game) (pl i : Nat) (h : gyUse R g pl i = fa
 /-- 601.3: a card with no graveyard permission is never found in a graveyard by its own permission -/
 theorem no_perm (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (ho : g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) = some o)
-    (hn : R.gyc o.p.name = none) : gyUse R g pl i = false := by
+    (hn : gyPermission R g pl i o.p.name = none) : gyUse R g pl i = false := by
   unfold gyUse gyObj; rw [ho]; simp [hn]
 
 /-- 601.3: without a permission row the plain cast (Move.cast, which pays the mana cost) never finds a
@@ -94,7 +94,7 @@ theorem no_row (g : Game) (pl i : Nat) (h : gycFor g pl i = false) : findGyc g p
 theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (p : Option Nat × Bool)
     (hu : gyUse R g pl i = true) (hp : R.gyc nm = some p) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = p.1 := by
-  unfold gyChoiceOK; rw [if_pos hu, hp]; simp
+  unfold gyChoiceOK; rw [if_pos hu, gyPermission_of_gyc _ _ _ _ _ _ hp]; simp
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/
@@ -106,7 +106,7 @@ theorem gy_alt_only_there (R : Rules) (g : Game) (pl i nm j : Nat) (b : Bool)
 /-- the cast records (caster, card, exile?) exactly when it uses the permission -/
 theorem gx_some (R : Rules) (g : Game) (pl i nm : Nat) (a : Option Nat) (ex : Bool) (hu : gyUse R g pl i = true)
     (hp : R.gyc nm = some (a, ex)) : gxOf R g pl i nm = some (pl, i, ex) := by
-  unfold gxOf; rw [if_pos hu, hp]; rfl
+  unfold gxOf; rw [if_pos hu, gyPermission_of_gyc _ _ _ _ _ _ hp]; rfl
 
 theorem gx_none (R : Rules) (g : Game) (pl i nm : Nat) (hu : gyUse R g pl i = false) : gxOf R g pl i nm = none := by
   unfold gxOf; rw [if_neg (by simp [hu])]
@@ -182,5 +182,36 @@ theorem exZ_is_fbDest (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) :
   cases h : (g.ext 11).any (· == [Int.ofNat t])
   · simp
   · simp [hz]
+
+/-- 702.187a–b: with no competing permission, the current-turn receipt
+for this graveyard object enables its announced mayhem cost. It does not
+add the flashback exile replacement. -/
+theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
+    (noOtherCast : findCast g pl i = none) (noOtherAbility : R.gyc o.p.name = none)
+    (mayhem : R.mayhem o.p.name = some cost)
+    (discarded : wasDiscardedThisTurn g pl i = true) :
+    findCast (gyP R g pl i) pl i = some o ∧
+    gyChoiceOK R g pl i o.p.name cost = true ∧ gxOf R g pl i o.p.name = some (pl, i, false) := by
+  have permission : gyPermission R g pl i o.p.name = some (cost, false) := by
+    simp [gyPermission, noOtherAbility, mayhem, discarded]
+  have used : gyUse R g pl i = true := by
+    simp [gyUse, gyObj, noOtherCast, found, permission]
+  refine ⟨?_, ?_, ?_⟩
+  · unfold gyP
+    rw [if_pos used, findCast_ext g pl i _ noOtherCast]
+    unfold findGyc gycFor
+    rw [if_pos (by simp)]
+    exact found
+  · simp [gyChoiceOK, used, permission]
+  · simp [gxOf, used, permission]
+
+/-- A matching card name alone never supplies mayhem permission. -/
+theorem mayhem_without_receipt (R : Rules) (g : Game) (pl i : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
+    (noOtherAbility : R.gyc o.p.name = none)
+    (missing : wasDiscardedThisTurn g pl i = false) : gyUse R g pl i = false := by
+  apply no_perm R g pl i o found
+  simp [gyPermission, noOtherAbility, missing]
 
 end CR.GraveCastLoop

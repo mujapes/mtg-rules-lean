@@ -92,12 +92,23 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     xq := l
     xturns := if newTurn then xtAfter n p s.g else s.g.xturns
     apl := p.active
-    ext := fun tag => if tag == detainTag && newTurn then endDetains s.g p.active else s.g.ext tag
+    ext := fun tag =>
+      if tag == detainTag && newTurn then endDetains s.g p.active
+      else if tag == discardReceiptTag && newTurn then []
+      else s.g.ext tag
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
+
+/-- 702.187: receipts expire when the next turn begins, even when that
+turn's untap step will be skipped. Additional cleanup steps keep them. -/
+theorem withXqT_discard_receipts (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) :
+    (withXqT l n p fs).g.ext discardReceiptTag =
+      if p.turn = fs.pos.turn then fs.ps.s.g.ext discardReceiptTag else [] := by
+  by_cases same : p.turn = fs.pos.turn <;>
+    simp [withXqT, same, detainTag, discardReceiptTag]
 
 theorem withXqT_keeps_extra_turns (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (h : p.turn = fs.pos.turn) : (withXqT l n p fs).g.xturns = fs.ps.s.g.xturns := by
