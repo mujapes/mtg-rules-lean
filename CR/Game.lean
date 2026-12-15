@@ -2073,14 +2073,42 @@ theorem goOf_p (g : Game) (s : Perm) : (goOf g s).p = s := by unfold goOf; split
 
 /-- 613.1b layer 2 NOW: the controller projection of the one pass -/
 def ctlLive (g : Game) (o : GO) : Nat := (UNow.uNow g.tbase g o o.p.id).ctrl
-/-- 613.1f layer 6 NOW (keyword bits): the keyword projection of the one pass -/
-def kw6 (g : Game) (o : GO) : Nat := (UNow.uNow g.tbase g o o.p.id).kw
-/-- 613.1f layer 6 NOW (keyword parameters: landwalk types, protection qualities, ward costs) -/
-def kwP6 (g : Game) (o : GO) : List (Nat × Nat) := (UNow.uNow g.tbase g o o.p.id).kwp
+def keywordBanTag : Nat := 155
+
+/-- 113.11: the keyword flags forbidden on this object. A cleanup
+deadline uses the same duration convention as the other layer rows. -/
+def keywordBanMask (g : Game) (id : Nat) : Nat :=
+  (g.ext keywordBanTag).foldl (fun mask row => match row with
+    | [obj, flag, expires] =>
+      if obj == (id : Int) && 0 ≤ flag && lsLive g expires then mask ||| 2 ^ flag.toNat else mask
+    | _ => mask) 0
+
+/-- 613.1f and 113.11: read the computed keywords with all prohibited
+flags removed, including flags granted by an effect with a later timestamp. -/
+def kw6 (g : Game) (o : GO) : Nat :=
+  lsBits 2 (keywordBanMask g o.p.id) (UNow.uNow g.tbase g o o.p.id).kw
+
+/-- A restriction removes every parameterized instance of the selected
+keyword, including abilities from sticker or keyword counters. -/
+def kwP6 (g : Game) (o : GO) : List (Nat × Nat) :=
+  (UNow.uNow g.tbase g o o.p.id).kwp.filter fun k => !(keywordBanMask g o.p.id).testBit k.1
+
 /-- 613.1e layer 5 NOW: the colour projection of the one pass -/
 def colNow (g : Game) (s : SB.Perm) : Nat := (UNow.uNow g.tbase g (goOf g s) s.id).col
 
-theorem kw6_eq (g : Game) (o : GO) : kw6 g o = (UNow.uNow g.tbase g o o.p.id).kw := rfl
+theorem kw6_eq (g : Game) (o : GO) (clear : keywordBanMask g o.p.id = 0) :
+    kw6 g o = (UNow.uNow g.tbase g o o.p.id).kw := by
+  simp [kw6, lsBits, clear]
+
+theorem kw6_banned (g : Game) (o : GO) (flag : Nat)
+    (banned : (keywordBanMask g o.p.id).testBit flag = true) :
+    (kw6 g o).testBit flag = false := by
+  simp [kw6, lsBits, Nat.testBit_xor, Nat.testBit_and, banned]
+
+theorem kwP6_banned (g : Game) (o : GO) (flag param : Nat)
+    (banned : (keywordBanMask g o.p.id).testBit flag = true) :
+    (flag, param) ∉ kwP6 g o := by
+  simp [kwP6, banned]
 
 open UNow in
 /-- BRIDGE: with no rank-5 store rows, colNow is the old fold over the layer-1 colour -/
@@ -2138,7 +2166,7 @@ theorem ctlLive_old (g : Game) (o : GO) (h : lsAllC g = []) : ctlLive g o = ctlO
 open UNow in
 /-- BRIDGE: with no rank-6 keyword rows, the keyword projection is the old fold over the layer-1 value -/
 theorem kw6_old (g : Game) (o : GO) (h : lsAll g 6 .ability = []) :
-    kw6 g o = chars (l1 g o.p).kw (desEff o ++ kwEffsOf g o) := by
+    kw6 g o = lsBits 2 (keywordBanMask g o.p.id) (chars (l1 g o.p).kw (desEff o ++ kwEffsOf g o)) := by
   have h6 : (g.ext lsTag).filterMap (uN g 6 .ability (·.kw) fun c v => { c with kw := v }) = [] := uN_nil g 6 .ability _ _ h
   have v := view_marked g.tbase g o 6 (·.kw) (fun c v => { c with kw := v }) (fun _ _ => rfl)
     (by intro r hr c; rcases (rows_keep g r hr c).2.2.1 with h1 | h1
@@ -2163,7 +2191,8 @@ open UNow in
 is the old fold -/
 theorem kwP6_eq (g : Game) (o : GO) (h : lsAllP g = []) (hx : (g.ext lsTag).filterMap (uX g) = [])
     (htx : g.txt.filter (·.1 == o.p.id) = []) :
-    kwP6 g o = chars (kwpBase g o) (kwPEffsOf g o) := by
+    kwP6 g o = (chars (kwpBase g o) (kwPEffsOf g o)).filter
+      (fun k => !(keywordBanMask g o.p.id).testBit k.1) := by
   have h12 := uP_nil g h
   have v := view_marked g.tbase g o 6 (·.kwp) (fun c v => { c with kwp := v }) (fun _ _ => rfl)
     (by intro r hr c; rcases (rows_keep g r hr c).2.2.2 with h1 | h1 | h1

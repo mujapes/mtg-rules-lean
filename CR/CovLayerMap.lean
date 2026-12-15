@@ -36,9 +36,10 @@ theorem col_dep_first (g : Game) (s : SB.Perm) (b a : URow) (hr : uRows g = [b, 
 
 /-- THEOREM (613.3 in layer 6, on the one pass) -/
 theorem kw_cda_first (g : Game) (o : GO) (n c : URow) (hr : uRows g = [n, c]) (he : uOwn g o = [])
-    (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts) :
+    (hl : n.layer = c.layer) (hn : n.cda = false) (hc : c.cda = true) (hts : n.ts < c.ts)
+    (clear : keywordBanMask g o.p.id = 0) :
     kw6 g o = (n.g (c.g (uBase g.tbase g o)) o.p.id).kw := by
-  rw [kw6_eq, uNow_store _ _ _ he, hr, uPass_cda_first _ _ n c hl hn hc hts]
+  rw [kw6_eq g o clear, uNow_store _ _ _ he, hr, uPass_cda_first _ _ n c hl hn hc hts]
 
 /-- THEOREM (613.8 in layer 6, on the one pass): "creatures with flying have X" (older) waits for an effect
 granting flying (newer) and then applies to its result -/
@@ -46,9 +47,10 @@ theorem kw_dep_first (g : Game) (o : GO) (b a : URow) (hr : uRows g = [b, a]) (h
     (hl : b.layer = a.layer) (hb : b.cda = false) (ha : a.cda = false) (hts : b.ts < a.ts)
     (hd : ∃ j ∈ objIds g, b.hits (uBase g.tbase g o) j ≠ b.hits (a.g (uBase g.tbase g o)) j)
     (hi : ∀ j ∈ objIds g, a.hits (b.g (uBase g.tbase g o)) j = a.hits (uBase g.tbase g o) j)
-    (hia : a.alive (b.g (uBase g.tbase g o)) = a.alive (uBase g.tbase g o)) :
+    (hia : a.alive (b.g (uBase g.tbase g o)) = a.alive (uBase g.tbase g o))
+    (clear : keywordBanMask g o.p.id = 0) :
     kw6 g o = (b.g (a.g (uBase g.tbase g o)) o.p.id).kw := by
-  rw [kw6_eq, uNow_store _ _ _ he, hr, uPass_dep_first _ _ b a hl hb ha hts hd hi hia]
+  rw [kw6_eq g o clear, uNow_store _ _ _ he, hr, uPass_dep_first _ _ b a hl hb ha hts hd hi hia]
 
 /-- THEOREM (604.2 for colour rows, on the one pass): a row that is not alive on the pass's start (a static
 ability whose source is off the battlefield) does nothing: the colour is the layer-1 colour -/

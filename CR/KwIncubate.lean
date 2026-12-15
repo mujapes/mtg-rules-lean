@@ -238,12 +238,13 @@ theorem cloak_ward (g : Game) (t : Nat) (o : GO)
       (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh)
     (hk : kwPEffsOf ((cloakE t).run g) o = []) (hP : lsAllP ((cloakE t).run g) = [])
     (hX : (((cloakE t).run g).ext lsTag).filterMap (UNow.uX ((cloakE t).run g)) = [])
-    (hT : ((cloakE t).run g).txt.filter (·.1 == o.p.id) = []) :
+    (hT : ((cloakE t).run g).txt.filter (·.1 == o.p.id) = [])
+    (clear : keywordBanMask ((cloakE t).run g) o.p.id = 0) :
     wardCosts ((cloakE t).run g) o = [2] := by
   have read := downOntoK_moved g t profCloak cloakKps fresh entered
   have down : downNow ((cloakE t).run g) o.p.id = true := by rw [hid]; exact read.2.1
   unfold wardCosts
-  rw [kwP6_down _ o down hk hP hX hT, hid]
+  rw [kwP6_down _ o down hk hP hX hT, clear, hid]
   unfold cloakE
   rw [read.2.2]
   rfl

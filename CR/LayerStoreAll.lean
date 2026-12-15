@@ -112,11 +112,19 @@ effects, given an ability bit by one row and losing it by a later row, does not 
 gives it -/
 theorem kw_later_wins (t : Game → Nat) (v : Int) (g : Game) (o : GO) (hi : o.p.id = t g)
     (hi2 : o.p.id = t ((kwE t 1 v false).run g)) (hg : g.ext lsTag = [])
+    (clear : g.ext keywordBanTag = [])
     (noStickers : g.ext StickerTrace.tag = []) (noLevelGrants : g.ext UNow.levelGrantTag = [])
     (ho : UNow.uOwn ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o = []) :
     kw6 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o =
       lsBits 2 v.toNat (lsBits 1 v.toNat (l1 ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o.p).kw) := by
-  rw [kw6_eq, UNow.uNow_store _ _ _ ho, uRows_kwE2 t v g hg noStickers noLevelGrants]
+  have clearAfter : keywordBanMask ((kwE t 2 v false).run ((kwE t 1 v false).run g)) o.p.id = 0 := by
+    unfold keywordBanMask
+    have extUnchanged :
+        ((kwE t 2 v false).run ((kwE t 1 v false).run g)).ext keywordBanTag = g.ext keywordBanTag := by
+      simp [kwE, rowE_run, Ext.put, keywordBanTag, lsTag]
+    rw [extUnchanged, clear]
+    rfl
+  rw [kw6_eq _ _ clearAfter, UNow.uNow_store _ _ _ ho, uRows_kwE2 t v g hg noStickers noLevelGrants]
   rw [UNow.uPass_fixed_two _ _ (uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
     (uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }))
     rfl rfl rfl ?_ rfl ?_ ?_ ?_ ?_]

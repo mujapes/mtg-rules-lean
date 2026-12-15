@@ -246,7 +246,8 @@ def st5 (g : Game) (o : GO) : M CV :=
 parameters of o are its parameters AFTER THE TEXT STAGE (layer 3 rewrites printed / copied parameters) with o's
 own layer-6 keyword-parameter effects applied in 613.7 order -/
 theorem kwP6_text (g : Game) (o : GO) (h : lsAllP g = []) :
-    kwP6 g o = chars (st5 g o o.p.id).kwp (kwPEffsOf g o) := by
+    kwP6 g o = (chars (st5 g o o.p.id).kwp (kwPEffsOf g o)).filter
+      (fun k => !(keywordBanMask g o.p.id).testBit k.1) := by
   have h12 := uP_nil g h
   unfold kwP6 uNow uPass LayerPass.charPass
   rw [show List.range' 1 10 = List.range' 1 5 ++ [6, 7, 8, 9, 10] from rfl, List.foldl_append]

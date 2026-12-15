@@ -28,6 +28,35 @@ theorem clr_bit (k x : Nat) : (clr k x).testBit k = false := by
 def loseKE (o ts k : Nat) (d : DDur) (tag : Nat) : KE :=
   ⟨o, ⟨.ability, ts, 0, 0, clr k⟩, d, tag, fun l => l.filter (·.1 != k)⟩
 
+/-- 113.11: prevent the chosen object from having this keyword
+through the given duration, independently of the grant's timestamp. -/
+def cantHaveKeyword (object flag : Nat) (untilCleanup : Bool) : EffI :=
+  .book (fun g =>
+    let expires : Int := if untilCleanup then Int.ofNat g.cleanups else -1
+    { g with ext := fun key =>
+      if key = keywordBanTag then g.ext key ++ [[Int.ofNat object, Int.ofNat flag, expires]]
+      else g.ext key })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem cantHaveKeyword_record (object flag : Nat) (untilCleanup : Bool) (g : Game) :
+    ((cantHaveKeyword object flag untilCleanup).run g).ext keywordBanTag =
+      g.ext keywordBanTag ++ [[Int.ofNat object, Int.ofNat flag,
+        if untilCleanup then Int.ofNat g.cleanups else -1]] := by
+  simp [cantHaveKeyword, EffI.run]
+
+/-- 113.11: once the effect applies, neither a keyword bit nor a
+parameterized instance is visible to the loop's keyword readers. -/
+theorem cantHaveKeyword_absent (o : GO) (flag : Nat) (untilCleanup : Bool) (g : Game) :
+    let after := (cantHaveKeyword o.p.id flag untilCleanup).run g
+    (kw6 after o).testBit flag = false ∧ ∀ param, (flag, param) ∉ kwP6 after o := by
+  dsimp only
+  have banned : (keywordBanMask ((cantHaveKeyword o.p.id flag untilCleanup).run g) o.p.id).testBit flag = true := by
+    unfold keywordBanMask
+    rw [cantHaveKeyword_record]
+    cases untilCleanup <;> simp [List.foldl_append, lsLive,
+      cantHaveKeyword, EffI.run, Nat.testBit_or, Nat.testBit_two_pow_self]
+  exact ⟨kw6_banned _ _ _ banned, fun param => kwP6_banned _ _ _ param banned⟩
+
 /-- 113.10: "o loses keyword k" as an instruction of the effect language (bookkeeping only) -/
 def loseKwE (o ts k : Nat) (d : DDur) : EffI :=
   .book (fun g => { g with kweffs := g.kweffs ++ [loseKE o ts k d g.cleanups] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
@@ -42,7 +71,8 @@ theorem loses_flag (g : Game) (o : GO) (ts k : Nat) (d : DDur) (tag : Nat)
     (hlast : ∀ e ∈ desEff o ++ kwEffsOf g o, e ≠ (loseKE o.p.id ts k d tag).e →
       CR.before (loseKE o.p.id ts k d tag).e e = false) :
     (kw6 g o).testBit k = false := by
-  rw [kw6_old g o hs]; exact last_prop _ _ _ (fun x => x.testBit k = false) hL (fun x => clr_bit k x) hlast
+  have lost := last_prop (l1 g o.p).kw _ _ (fun x => x.testBit k = false) hL (fun x => clr_bit k x) hlast
+  simp [kw6_old g o hs, lsBits, Nat.testBit_xor, Nat.testBit_and, lost]
 
 /-- THEOREM (113.10b, all instances): the latest parameterised layer-6 effect on o being a loss of k, no
 instance of k is left (every ward cost, every protection quality, ...) -/
@@ -56,6 +86,7 @@ theorem loses_all_instances (g : Game) (o : GO) (ts k : Nat) (d : DDur) (tag : N
     (fun l x hx => by
       simp only [KE.pEff, loseKE, List.mem_filter, bne_iff_ne, ne_eq] at hx
       exact hx.2) hlast
-  exact this
+  intro x hx
+  exact this x (List.mem_filter.mp hx).1
 
 end CR.LoseAbility

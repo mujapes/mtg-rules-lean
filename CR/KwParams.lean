@@ -66,9 +66,13 @@ gives o EVERY variant of k in the granted list (each landwalk type / protection 
 theorem grant_all_variants (g : Game) (o : GO) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs)
     (hi : K.id = o.p.id) (ha : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false)
-    (hP : lsAllP g = []) : ∀ v ∈ vs, v ∈ kwP6 g o := by
-  rw [UNowTie.kwP6_text _ _ hP]; exact last_prop _ _ K.pEff (fun l => ∀ v ∈ vs, v ∈ l) (pEff_mem g o K hK hi ha)
+    (hP : lsAllP g = []) (unbanned : ∀ v ∈ vs, (keywordBanMask g o.p.id).testBit v.1 = false) :
+    ∀ v ∈ vs, v ∈ kwP6 g o := by
+  rw [UNowTie.kwP6_text _ _ hP]
+  have granted := last_prop (UNowTie.st5 g o o.p.id).kwp _ K.pEff (fun l => ∀ v ∈ vs, v ∈ l) (pEff_mem g o K hK hi ha)
     (fun x v hv => by show v ∈ K.p x; rw [hp]; exact grantP_has vs x v hv) hlast
+  intro v hv
+  exact List.mem_filter.mpr ⟨granted v hv, by simp [unbanned v hv]⟩
 
 /-- the grant made by grantFrom carries every variant of k that the source had when it started -/
 theorem grantKE_variants (g : Game) (o s ts : Nat) (d : DDur) (k : Nat) (v : KP)
@@ -82,7 +86,7 @@ theorem loses_all_params (g : Game) (o : GO) (K : KE) (hK : K ∈ g.kweffs) (hi 
     (ha : K.alive g = true) (h0 : ∀ x, K.p x = [])
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false)
     (hP : lsAllP g = []) : kwP6 g o = [] := by
-  rw [UNowTie.kwP6_text _ _ hP]; exact last_const _ _ K.pEff [] (pEff_mem g o K hK hi ha) h0 hlast
+  rw [UNowTie.kwP6_text _ _ hP, last_const _ _ K.pEff [] (pEff_mem g o K hK hi ha) h0 hlast]; rfl
 
 /-- loseAll's entry clears both parts: bits (kw6) and instances (kwP6) -/
 theorem loseAll_clears (o ts : Nat) (d : DDur) (g : Game) :
@@ -90,7 +94,7 @@ theorem loseAll_clears (o ts : Nat) (d : DDur) (g : Game) :
   ⟨_, loseAll_adds o ts d g, rfl, fun _ => rfl, fun _ => rfl⟩
 
 /-- with no layer-6 effects on o, its instances are the stored (printed/copied) ones as layer 1 leaves them (l1) -/
-theorem kwP6_base (g : Game) (o : GO) (hu : downNow g o.p.id = false) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) : kwP6 g o = (l1 g o.p).kwp := by
+theorem kwP6_base (g : Game) (o : GO) (hu : downNow g o.p.id = false) (h : kwPEffsOf g o = []) (hP : lsAllP g = []) (hX : (g.ext lsTag).filterMap (UNow.uX g) = []) (hT : g.txt.filter (·.1 == o.p.id) = []) : kwP6 g o = ((l1 g o.p).kwp.filter fun k => !(keywordBanMask g o.p.id).testBit k.1) := by
   rw [kwP6_eq _ _ hP hX hT]; simp [kwpBase, hu, h, chars_nil]
 
 end CR.KwParams
