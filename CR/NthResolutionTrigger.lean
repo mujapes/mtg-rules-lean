@@ -48,7 +48,7 @@ theorem logs_one_more (s : WG) (entry : Nat × Nat)
   simp only [countThisTurn, logResolution, firstTurnEvent] at *
   rw [List.append_assoc, List.drop_append_of_le_length bound]
   simp only [List.count_append]
-  cases members : recordedCrewMembers s entry <;>
+  cases members : recordedCrew s entry <;>
     simp [crewResolutionEvents, members, crewResolutionEvent, resolutionEvent,
       crewResolutionEventTag, resolutionEventTag]
 

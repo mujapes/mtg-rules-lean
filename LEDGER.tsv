@@ -2173,7 +2173,7 @@ rule	class	status	theorem	needs	note
 702.122b	behaviour	proved	KwHexCrew.crewed_by		
 702.122c	none	open	KwHexCrew.crewedBy	BK/702.122-Crew	term definition
 702.122d	behaviour	proved-guarded	CardTypes.crew_prohibited	Crew	A configured crew restriction blocks the Vehicle activation before any mana or tap cost is paid. The Vehicle subtype is read live. The restriction can end on cleanup or when its linked source leaves.
-702.122e	behaviour	partial	CrewResolution.crew_resolution_reports_tappers; crew_event_members; no_crew_record_has_no_event	BK/702.122-Crew	A successful crew resolution emits an event with exactly the creatures tapped for that stack entry. Station uses a shared cost path without emitting a crew event. Intervening-if checks during the later triggered ability’s resolution still need a per-trigger record.
+702.122e	behaviour	partial	CrewResolution.crew_resolution_reports_tappers; crew_row_fires; crew_failed_if_skips_effect	BK/702.122-Crew	A crew resolution records exactly the tappers for that entry. Configured becomes-crewed triggers use the same crew record both when they trigger and on resolution. Copies of crew abilities still need coverage.
 702.123	heading	open			cited only in module header EntersWith
 702.123a	behaviour	proved	CovW3_K21b.fabricate_eff	BK/702.123-Fabricate	cited only in module header KwKinds | W3: ETB row; controller's choice: N counters or exactly N Servos (fabricate_iff/_eff/_tokens)
 702.123b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
