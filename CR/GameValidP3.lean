@@ -692,6 +692,8 @@ structure Rules where
   effMX : (Nat × Nat) → Nat → Nat → List Nat → EffI := fun k _ _ _ => eff k   -- 601.2b: the spell's effect for the chosen mode, X and additional costs paid ("if it was kicked")
   effCtx : Nat → Nat → (Nat × Nat) → EffI → EffI := fun _ _ _ e => e   -- 101.4: the resolving effect built with the loop context (active player, seat count); default unchanged
   effDv : (Nat × Nat) → Nat → Nat → List Nat → List Nat → EffI := fun k m x a _ => effMX k m x a   -- 601.2d: the effect given the announced division (one part per target, in target order)
+  hybridSymbols : Nat → Option Nat → List (Cost × Cost) := fun _ _ => []
+    -- 107.4e/118.13a: each symbol's two halves in the base or selected alternative cost
   alts : Nat → List Cost := fun _ => []     -- 118.9/601.2b: alternative costs the card offers (at most one may be chosen)
   altOK : Game → Nat → Nat → Nat → Bool := fun _ _ _ _ => true   -- 601.2b (R30, GAPS 336): may player pl choose alternative cost j of card nm in game g now (card-data condition such as spectacle's, 702.137a)
   manaReplacement : Game → GO → MAb → Mana := fun _ _ a => a.out

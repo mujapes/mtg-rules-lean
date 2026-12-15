@@ -163,6 +163,32 @@ def withPrintedManaColor (card : SB.Perm) (symbols : List PrintedManaSymbol)
     (indicator : Option Nat) : SB.Perm :=
   { card with color := SB.printedColor (symbols.map printedManaColors) indicator }
 
+private def manaComponent : MVSymbols.Opt → Option Cost
+  | .mana amount => some { colored := {}, generic := amount }
+  | .colored color => some
+      { colored := ofList (0 :: (List.range 5).map (fun index => if index = color.val then 1 else 0)),
+        generic := 0 }
+  | .life _ => none
+
+/-- Derive the two mana halves of a hybrid symbol from the same printed
+description used for color and mana value. -/
+def printedHybridHalves : PrintedManaSymbol → Option (Cost × Cost)
+  | .fixed [first, second] => do
+    if MVSymbols.colorOf first == 0 && MVSymbols.colorOf second == 0 then none else
+      return (← manaComponent first, ← manaComponent second)
+  | _ => none
+
+/-- The fixed base cost supplied by the caller contains the remaining
+symbols. A provided printed entry supplies only its hybrid components. -/
+def withPrintedHybridCosts (R : Rules)
+    (printed : Nat → Option Nat → Option (List PrintedManaSymbol)) : Rules :=
+  { R with hybridSymbols := fun name alt =>
+      ((printed name alt).map (·.filterMap printedHybridHalves)).getD (R.hybridSymbols name alt) }
+
+theorem printed_mono_hybrid_halves :
+    printedHybridHalves (.fixed [.mana 2, .colored 2]) =
+      some ({ colored := {}, generic := 2 }, { colored := { b := 1 }, generic := 0 }) := rfl
+
 theorem hybridManaValue (a b : Nat) :
     printedManaPart (.fixed [.mana a, .mana b]) = max a b := by
   simp [printedManaPart, MVSymbols.symMV, MVSymbols.manaOf]

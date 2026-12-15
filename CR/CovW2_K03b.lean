@@ -174,4 +174,20 @@ theorem announced_phy_reduction (name : Nat) (cost : Nat → Cost) (symbols : Ma
       redCC { colored := symbols, generic := 0 } name cost name := by
   simp only [redCC, ite_true, CostReduce.phy_symbol_reduction]
 
+/-- The two hybrid halves are distinct announced payments. Each adds
+its own mana amounts to the selected cost. -/
+theorem hybrid_chosen_half (base first second : Cost) :
+    applyHybridChoices base [(first, second)] [0] =
+      { costPlus base first with snowS := base.snowS + first.snowS, phy := base.phy.add first.phy } ∧
+    applyHybridChoices base [(first, second)] [1] =
+      { costPlus base second with snowS := base.snowS + second.snowS, phy := base.phy.add second.phy } :=
+  ⟨rfl, rfl⟩
+
+theorem missing_hybrid_choices_refused (R : Rules) (g : Game) (player card name : Nat)
+    (faceDown : Bool) (alt : Option Nat) (first second : Cost) (rest : List (Cost × Cost))
+    (symbols : activeHybridSymbols R g player card name faceDown alt = (first, second) :: rest)
+    (missing : hybridCastSelection g player card = []) :
+    hybridCastChoicesOK R g player card name faceDown alt = false := by
+  simp [hybridCastChoicesOK, symbols, missing]
+
 end CR.CovW2_K03b

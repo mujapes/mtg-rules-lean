@@ -331,11 +331,36 @@ def asOK (c : CS) (total : Cost) : Option (Nat × Nat) → Bool
   | none => true
   | some (h, n) => decide (n ≤ total.generic) && (payS c h (asCost n)).isSome
 
+def hybridCastChoiceTag : Nat := 161
+
+/-- Choices are recorded by caster and pre-cast card identity. The
+values are zero for a symbol's first half and one for its second. -/
+def hybridCastSelection (g : Game) (player card : Nat) : List Int :=
+  let selected := (g.ext hybridCastChoiceTag).find? (fun row => row.take 2 == [(player : Int), (card : Int)])
+  (selected.map (·.drop 2)).getD []
+
+def activeHybridSymbols (R : Rules) (g : Game) (player card name : Nat)
+    (faceDown : Bool) (alt : Option Nat) : List (Cost × Cost) :=
+  if faceDown || frL g player card then [] else R.hybridSymbols name alt
+
+def hybridCastChoicesOK (R : Rules) (g : Game) (player card name : Nat)
+    (faceDown : Bool) (alt : Option Nat) : Bool :=
+  let symbols := activeHybridSymbols R g player card name faceDown alt
+  let selected := hybridCastSelection g player card
+  symbols.isEmpty || (symbols.length == selected.length && selected.all (fun half => half == 0 || half == 1))
+
+def applyHybridChoices (base : Cost) (symbols : List (Cost × Cost)) (choices : List Int) : Cost :=
+  (symbols.zip choices).foldl (fun total (symbol, choice) =>
+    let half := if choice == 0 then symbol.1 else symbol.2
+    { costPlus total half with snowS := total.snowS + half.snowS, phy := total.phy.add half.phy }) base
+
 /-- The announced cost before splitting its Phyrexian symbols into mana and life. -/
 def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
     (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
   let free := freeFor g pl i
-  costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
+  let base := costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
+  let symbols := activeHybridSymbols R g pl i nm fd alt
+  fun name => if name == nm then applyHybridChoices (base name) symbols (hybridCastSelection g pl i) else base name
 
 /-- 107.4f, 119.4 and 614.17b: the selected Phyrexian life payment
 requires sufficient life and an event that can be chosen as a cost. -/
@@ -868,7 +893,8 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
   | .cast pl card => castCostProhibited R g pl card ||
-      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o)
+      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o ||
+        !(activeHybridSymbols R g pl card o.p.name false none).isEmpty)
   | _ => false
 
 @[simp] theorem pass_cost_not_prohibited (R : Rules) (g : Game) :
@@ -1126,7 +1152,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
-            fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
+            (fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
+             hybridCastChoicesOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt) &&
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
             ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
             (castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) &&
