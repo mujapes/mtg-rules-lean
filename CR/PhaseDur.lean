@@ -56,7 +56,23 @@ theorem purge_owned (pl : Nat) (s : WG) (o : GO) (h : o ∈ (purge pl s).g.objs)
   obtain ⟨x, ⟨_, hx⟩, rfl⟩ := h
   simp only [bne_iff_ne, ne_eq] at hx; unfold back; split <;> exact hx
 
-/-- THEOREM (702.26k): leaving creates no zone-change event, so no leaves-the-battlefield ability triggers -/
-theorem purge_evs (pl : Nat) (s : WG) : (purge pl s).g.evs = s.g.evs := rfl
+private def isZoneChange : Event → Bool
+  | .zone .. => true
+  | _ => false
+
+private theorem reveal_keeps_zone_events (cards : List Nat) (g : Game) :
+    (cards.foldl RevealLoop.revealOne g).evs.filter isZoneChange = g.evs.filter isZoneChange := by
+  induction cards generalizing g with
+  | nil => rfl
+  | cons id cards ih =>
+    rw [List.foldl_cons, ih]
+    unfold RevealLoop.revealOne
+    split <;> simp [Ext.put, Ext.emit, isZoneChange]
+
+/-- 702.26k: a phased-out permanent leaves with its owner without a zone-change event. -/
+theorem purge_evs (pl : Nat) (s : WG) :
+    (purge pl s).g.evs.filter isZoneChange = s.g.evs.filter isZoneChange := by
+  unfold purge revealDepartingForetold
+  exact reveal_keeps_zone_events _ _
 
 end CR.PhaseDur
