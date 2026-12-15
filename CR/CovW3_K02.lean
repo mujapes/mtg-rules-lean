@@ -13,6 +13,14 @@ never "blocked"; the attacker does not attack again).
 namespace CR.CovW3_K02
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
+/-- Queue an effect's proposed destination for the combat loop to validate. -/
+def requestReselection (attacker : Nat) (target : ATgt) : EffI :=
+  .book (fun g => { g with reatk := g.reatk ++ [(attacker, target)] })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem requestReselection_appends (g : Game) (attacker : Nat) (target : ATgt) :
+    ((requestReselection attacker target).run g).reatk = g.reatk ++ [(attacker, target)] := rfl
+
 /-- THEOREM (509.4, 509.4a, 506.3e): a creature put onto the battlefield blocking attacker a becomes a
 blocking creature of a exactly when it is a creature on the battlefield, a is still attacking and its
 controller is a defending player for a (the attacked player, the attacked planeswalker's controller,
@@ -117,6 +125,20 @@ theorem latest_legal_reselection_wins (s : CC) (id : Nat) (target : ATgt)
     rw [laterIllegal e pending (beq_iff_eq.mp selected)] at eligible
     exact Bool.false_ne_true eligible
   simp [queue, List.filter_append, legal, List.reverse_cons, List.find?_append, noLater]
+
+/-- An effect's new request supplies the destination when it passes the
+live checks. Previously queued requests retain their ordering. -/
+theorem legal_effect_reselection_recorded (s : CC) (id : Nat) (target : ATgt)
+    (cursor : s.joinedR ≤ s.c.ps.s.g.reatk.length) :
+    let g := (requestReselection id target).run s.c.ps.s.g
+    let queued := { s with c := setGame g s.c }
+    reatkOK queued (id, target) = true → (absorbR true queued).dfd id = target := by
+  intro g queued legal
+  refine latest_legal_reselection_wins queued id target
+    (s.c.ps.s.g.reatk.drop s.joinedR) [] ?_ legal ?_
+  · change (g.reatk.drop s.joinedR) = _
+    exact List.drop_append_of_le_length cursor
+  · simp
 
 /-- THEOREM (508.7): with no legal reselection for a, what it attacks is unchanged -/
 theorem reselect_none (s : CC) (a : Nat)
