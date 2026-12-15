@@ -236,20 +236,44 @@ theorem entryCounterExt_record (p : SB.Perm) (ext : Nat → List (List Int)) (ke
 older turn records when another permanent enters. -/
 def battlefieldEntryTag : Nat := 126
 
+def entryCounterPlacerTag : Nat := 156
+def entryCounterChoiceTag : Nat := 157
+
+/-- An entry counter uses the effector's choice for this kind when one
+was supplied, and the entering permanent's controller otherwise. -/
+def entryCounterPlacer (p : SB.Perm) (ext : Nat → List (List Int)) (kind : Int) : Nat :=
+  ((ext entryCounterChoiceTag).find? (fun row => row.take 2 == [(p.id : Int), kind]) >>= fun row =>
+    (row[2]?).map Int.toNat).getD p.ctrl
+
+def recordedEntryCounterPlacer (g : Game) (id : Nat) (kind : Int) : Option Nat :=
+  (g.ext entryCounterPlacerTag).find? (fun row => row.take 2 == [(id : Int), kind]) >>= fun row =>
+    (row[2]?).map Int.toNat
+
 def battlefieldEntryExt (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int))
     (tag : Nat) : List (List Int) :=
   if tag = battlefieldEntryTag then
     [(p.id : Int), (turn : Int)] :: (ext tag).filter (fun row => row[1]? == some (turn : Int))
+  else if tag = entryCounterPlacerTag then
+    (entryCounterKinds p).map (fun kind => [(p.id : Int), kind, (entryCounterPlacer p ext kind : Int)]) ++
+      (ext tag).filter (fun row => row.head? != some (p.id : Int))
   else entryCounterExt p ext tag
+
+theorem battlefieldEntryExt_placer (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int))
+    (kind : Int) (present : kind ∈ entryCounterKinds p) :
+    [(p.id : Int), kind, (entryCounterPlacer p ext kind : Int)] ∈ battlefieldEntryExt p turn ext entryCounterPlacerTag := by
+  simp only [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, Nat.reduceEqDiff,
+    if_false, if_true]
+  exact List.mem_append_left _ (List.mem_map_of_mem present)
 
 @[simp] theorem battlefieldEntryExt_counters (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int)) :
     battlefieldEntryExt p turn ext counterStampTag = entryCounterExt p ext counterStampTag := by
-  simp [battlefieldEntryExt, battlefieldEntryTag, counterStampTag]
+  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, counterStampTag]
 
 @[simp] theorem battlefieldEntryExt_other (p : SB.Perm) (turn : Nat) (ext : Nat → List (List Int))
-    (tag : Nat) (entry : tag ≠ battlefieldEntryTag) (counter : tag ≠ counterStampTag) :
+    (tag : Nat) (entry : tag ≠ battlefieldEntryTag) (counter : tag ≠ counterStampTag)
+    (placer : tag ≠ entryCounterPlacerTag) :
     battlefieldEntryExt p turn ext tag = ext tag := by
-  simp [battlefieldEntryExt, entry, counter]
+  simp [battlefieldEntryExt, entry, counter, placer]
 
 @[simp] theorem stampSpecialCounter_objs (g : Game) (id : Nat) (kind : SpecialCounterKind) :
     (stampSpecialCounter g id kind).objs = g.objs := rfl

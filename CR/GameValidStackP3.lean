@@ -307,7 +307,7 @@ theorem resolving_spell_prevention (g : Game) (t : Nat) (o : GO)
   rw [found]
   simp only [if_true, ↓reduceIte]
   rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, carrySpellPrevention, ReplGame.rTag, counterStampTag, rkX]
+  simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, carrySpellPrevention, ReplGame.rTag, counterStampTag, rkX]
 
 /-- Every counter kind on the resolving permanent has an entry timestamp record. -/
 theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
@@ -325,7 +325,7 @@ theorem resolving_spell_counter_stamps (g : Game) (t : Nat) (o : GO)
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
     have recorded := entryCounterExt_record _ (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext)) key hasCounter
     simpa [entS, entO, SB.Perm.reborn, SB.Perm.printed, SB.Perm.setF, SB.Perm.clrF,
-      battlefieldEntryExt, battlefieldEntryTag, carrySpellPrevention, ReplGame.rTag, counterStampTag] using recorded
+      battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, carrySpellPrevention, ReplGame.rTag, counterStampTag] using recorded
 
 /-- 110.2b: the permanent enters under the current spell controller
 while keeping the spell's pre-control-change controller as its default. -/
@@ -468,7 +468,7 @@ theorem moveStackObj_hooks (g : Game) (t : Nat) (z : Zone) : (moveStackObj g t z
   · rfl
   · dsimp only
     rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
-    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag, carrySpellPrevention, ReplGame.rTag]
+    split <;> (try split) <;> simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, rkX, counterStampTag, descentExt, descentTag, carrySpellPrevention, ReplGame.rTag]
 
 /-- BRIDGE (614.1): when no row of the game applies to the spell's move, it leaves exactly as written -/
 theorem leaveStack_norow (s : WG) (t : Nat) (z : Zone)

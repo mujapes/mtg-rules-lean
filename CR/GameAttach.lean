@@ -235,7 +235,7 @@ def entFixGame (g0 g : Game) : Game :=
   let entrant := objects.find? (fun o => o.p.id == g0.fresh && o.zone == .battlefield)
   { g with
     objs := objects
-    ext := fun tag => if tag = counterStampTag ∨ tag = battlefieldEntryTag then
+    ext := fun tag => if tag = counterStampTag ∨ tag = battlefieldEntryTag ∨ tag = entryCounterPlacerTag then
       match entrant with
       | some o => battlefieldEntryExt o.p g.cleanups g.ext tag
       | none => g.ext tag
@@ -249,6 +249,14 @@ theorem entFixGame_stamp (g0 g : Game) (o : GO)
     (kind : Int) (present : kind ∈ entryCounterKinds o.p) :
     [Int.ofNat o.p.id, kind, Int.ofNat o.p.ts] ∈ (entFixGame g0 g).ext counterStampTag := by
   simpa only [entFixGame, found, true_or, if_true, battlefieldEntryExt_counters] using entryCounterExt_record o.p g.ext kind present
+
+theorem entFixGame_counter_placer (g0 g : Game) (o : GO)
+    (found : (g.objs.map (entFix (entryChoiceInput g0 g))).find? (fun o => o.p.id == g0.fresh && o.zone == .battlefield) = some o)
+    (kind : Int) (present : kind ∈ entryCounterKinds o.p) :
+    [(o.p.id : Int), kind, (entryCounterPlacer o.p g.ext kind : Int)] ∈
+      (entFixGame g0 g).ext entryCounterPlacerTag := by
+  simpa [entFixGame, found, entryCounterPlacerTag, counterStampTag, battlefieldEntryTag] using
+    battlefieldEntryExt_placer o.p g.cleanups g.ext kind present
 
 /-- an effect putting card t onto the battlefield (400.7 new object, 614.12 entry replacements) -/
 def mvBf (g : Game) (t : Nat) : Game :=

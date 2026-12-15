@@ -436,4 +436,17 @@ def discardEffect (player id : Nat) (destination : Zone := .graveyard) : EffI :=
       (.book (fun g => recordDiscardAt start g player id)
         (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
 
+/-- Attribute the selected entry counter kind to the indicated player
+for one battlefield move. Clearing the choice also covers a move
+covered by a replacement that does not enter the battlefield. -/
+def entryMoveWithCounterPlacer (card player : Nat) (kind : Int) : EffI :=
+  .look (·.fresh) fun new =>
+    let row : List Int := [new, kind, player]
+    let choose (g : Game) : Game := { g with ext := fun tag =>
+      if tag = entryCounterChoiceTag then row :: g.ext tag else g.ext tag }
+    let clear (g : Game) : Game := { g with ext := fun tag =>
+      if tag = entryCounterChoiceTag then (g.ext tag).erase row else g.ext tag }
+    .seq (.book choose (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+      (.seq (.move card .battlefield) (.book clear (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)))
+
 end CR.GameValid

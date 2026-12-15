@@ -150,7 +150,7 @@ theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).
         refine ⟨rfl, rfl, ?_⟩
         show _ <+: landExt _ _ _ 23
         unfold landExt ReplGame.ctlRow
-        simp [ReplStack.hookG, toBf, battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, counterStampTag, KwSneak.sneakTgtTag, lsTag]
+        simp [ReplStack.hookG, toBf, battlefieldEntryExt, battlefieldEntryTag, entryCounterPlacerTag, entryCounterExt, counterStampTag, KwSneak.sneakTgtTag, lsTag]
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         refine ⟨rfl, rfl, ?_⟩
         show _ <+: ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g).ext 23
