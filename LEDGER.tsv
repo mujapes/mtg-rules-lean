@@ -2935,7 +2935,7 @@ rule	class	status	theorem	needs	note
 802.3b	behaviour	proved	CovR95a.band_attacks_one_player		
 802.4	behaviour	open	GameValidAllP6.block_by_defender	needs APNAP multi-defender block declaration PARTIAL	needs APNAP multi-defender block declaration PARTIAL
 802.4a	behaviour	proved	CovR95a.block_only_own_attackers		
-802.4b	behaviour	open		B2	
+802.4b	behaviour	partial	DeclGate.mem_blocksForDefender; DeclGate.gate_checks_defender_block_restriction; DeclGate.defender_block_requirement_count	B2	The declaration gate can scope supplied blocker rules to one defender’s own blockers and the attackers assigned to that defender. The loop still needs defender-by-defender declarations in APNAP order.
 802.5	behaviour	open		B2	
 803.1	behaviour	proved	TeamR105.near_opp	B2	
 803.1a	behaviour	proved	TeamR105.left_only	B2	

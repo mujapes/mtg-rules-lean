@@ -64,6 +64,33 @@ theorem defender_attack_requirement_count (D : DRules) (s : FC) (defender : Nat)
       Req.count (D.aReqs s) attacks + Req.count (requirements s) (attacksFacing s defender attacks) := by
   simp [withDefenderAttackRules, Req.count, List.filter_append, List.filter_map, Function.comp_def]
 
+/-- Project the combined declaration onto blocks made by one defender
+against attackers assigned to that defender. -/
+def blocksForDefender (s : FC) (defender : Nat) (blocks : BDecl) : BDecl :=
+  blocks.filter fun entry =>
+    (permOf s.cc.c.ps.s.g entry.1).any (fun blocker => blocker.ctrl == defender) &&
+      blkDef s.cc entry.2 == some defender
+
+def withDefenderBlockRules (D : DRules) (defender : Nat)
+    (restrict : FC → BDecl → Bool) (requirements : FC → List (BDecl → Bool)) : DRules :=
+  { D with
+    bRestr := fun s blocks => D.bRestr s blocks && restrict s (blocksForDefender s defender blocks)
+    bReqs := fun s => D.bReqs s ++ (requirements s).map (fun requirement blocks =>
+      requirement (blocksForDefender s defender blocks)) }
+
+theorem mem_blocksForDefender (s : FC) (defender : Nat) (blocks : BDecl) (entry : Nat × Nat) :
+    entry ∈ blocksForDefender s defender blocks ↔
+      entry ∈ blocks ∧ blkDef s.cc entry.2 = some defender ∧
+        ∃ blocker, permOf s.cc.c.ps.s.g entry.1 = some blocker ∧ blocker.ctrl = defender := by
+  simp only [blocksForDefender, List.mem_filter, Bool.and_eq_true, beq_iff_eq, Option.any_eq_true]
+  exact ⟨fun h => ⟨h.1, h.2.2, h.2.1⟩, fun h => ⟨h.1, h.2.2, h.2.1⟩⟩
+
+theorem defender_block_requirement_count (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → BDecl → Bool) (requirements : FC → List (BDecl → Bool)) (blocks : BDecl) :
+    Req.count ((withDefenderBlockRules D defender restrict requirements).bReqs s) blocks =
+      Req.count (D.bReqs s) blocks + Req.count (requirements s) (blocksForDefender s defender blocks) := by
+  simp [withDefenderBlockRules, Req.count, List.filter_append, List.filter_map, Function.comp_def]
+
 /-- each creature: no attack, or attack one of `ts` -/
 def opts (ts : List ATgt) : List Nat → List ADecl
   | [] => [[]]
@@ -172,6 +199,15 @@ theorem gate_maximizes_combined_attack_requirements (D : DRules) (s : FC) (defen
 theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :
     B ∈ blkCands s ∧ Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B = true := by
   simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
+
+/-- An accepted combined block passes both the existing restrictions
+and the restriction checked only on the named player's blocks. -/
+theorem gate_checks_defender_block_restriction (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → BDecl → Bool) (requirements : FC → List (BDecl → Bool)) (blocks : BDecl)
+    (accepted : gate (withDefenderBlockRules D defender restrict requirements) s (.block blocks) = true) :
+    D.bRestr s blocks = true ∧ restrict s (blocksForDefender s defender blocks) = true := by
+  have legal := Req.ok_legal _ _ _ _ (gate_blk accepted).2
+  simpa [withDefenderBlockRules, Bool.and_eq_true] using legal
 
 section run
 variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
