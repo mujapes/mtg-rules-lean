@@ -150,10 +150,11 @@ theorem granted_prot_blocks (g : Game) (b a : Nat) (ao bo : GO) (ha : objById g 
     (hb : objById g b = some bo) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs) (hi : K.id = ao.p.id)
     (hal : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g ao, e ≠ K.pEff → before K.pEff e = false)
-    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits g v.2 bo.p = true) (hP : lsAllP g = []) :
+    (v : KP) (hv : v ∈ vs) (hk : v.1 = SB.Flag.protection) (hq : Qual.hits g v.2 bo.p = true) (hP : lsAllP g = [])
+    (unbanned : (keywordBanMask g ao.p.id).testBit v.1 = false) :
     evOK g b a = false :=
   prot_blocks_nothing g b a ao bo ha hb
-    ((protFrom_iff g ao bo.p).2 ⟨v, grant_all_variants g ao K vs hK hi hal hp hlast hP v hv, hk, hq⟩)
+    ((protFrom_iff g ao bo.p).2 ⟨v, grant_all_variants g ao K vs hK hi hal hp hlast hP v hv unbanned, hk, hq⟩)
 
 /-- THEOREM (613.1f + 702.14/702.16): after a latest "loses all abilities", the attacker evades
 nothing, is protected from nothing, and takes all damage -/

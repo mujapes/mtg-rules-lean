@@ -66,13 +66,13 @@ gives o EVERY variant of k in the granted list (each landwalk type / protection 
 theorem grant_all_variants (g : Game) (o : GO) (K : KE) (vs : List KP) (hK : K ∈ g.kweffs)
     (hi : K.id = o.p.id) (ha : K.alive g = true) (hp : K.p = grantP vs)
     (hlast : ∀ e ∈ kwPEffsOf g o, e ≠ K.pEff → before K.pEff e = false)
-    (hP : lsAllP g = []) (unbanned : ∀ v ∈ vs, (keywordBanMask g o.p.id).testBit v.1 = false) :
-    ∀ v ∈ vs, v ∈ kwP6 g o := by
+    (hP : lsAllP g = []) :
+    ∀ v ∈ vs, (keywordBanMask g o.p.id).testBit v.1 = false → v ∈ kwP6 g o := by
   rw [UNowTie.kwP6_text _ _ hP]
   have granted := last_prop (UNowTie.st5 g o o.p.id).kwp _ K.pEff (fun l => ∀ v ∈ vs, v ∈ l) (pEff_mem g o K hK hi ha)
     (fun x v hv => by show v ∈ K.p x; rw [hp]; exact grantP_has vs x v hv) hlast
-  intro v hv
-  exact List.mem_filter.mpr ⟨granted v hv, by simp [unbanned v hv]⟩
+  intro v hv unbanned
+  exact List.mem_filter.mpr ⟨granted v hv, by simp [unbanned]⟩
 
 /-- the grant made by grantFrom carries every variant of k that the source had when it started -/
 theorem grantKE_variants (g : Game) (o s ts : Nat) (d : DDur) (k : Nat) (v : KP)
