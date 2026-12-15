@@ -27,7 +27,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 theorem sa_accepted (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa)
     (hh : pl = s.cc.c.ps.holder) (ht : saTime R s pl oa k = true) (hp : (payS s.cc.c pl oa.2.1).isSome = true)
-    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true) :
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile = true) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } } := by
@@ -41,21 +41,25 @@ theorem sa_refused (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : 
   rw [KwExileSA.sa_step R ctr cpy dest tgt legal X a s pl i k hd]; unfold KwExileSA.saRes; rw [hf]
   simp [ht]
 
-/-- THEOREM (116.2k, 702.170a): plotting is a special action its owner takes any time they have priority
-during their own turn while the stack is empty, in any step (no main phase needed): with priority, the
-stack empty and the cost paid it is taken; on another player's turn or with a non-empty stack nothing happens -/
+/-- 702.170a: plotting requires priority in the player's main phase with
+an empty stack. An otherwise legal plot pays its cost and exiles the card. -/
 theorem plot_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool))
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 1) :
-    (pl = s.cc.c.ps.holder → pl = s.pos.active → s.cc.c.ps.s.stack = [] → (payS s.cc.c pl oa.2.1).isSome = true →
-      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
+    (pl = s.cc.c.ps.holder → pl = s.pos.active → (s.pos.step = .main1 ∨ s.pos.step = .main2) →
+      s.cc.c.ps.s.stack = [] → (payS s.cc.c pl oa.2.1).isSome = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧
     (seatAllowed s.cc.c.ps.s.g s.pos.active pl = false → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
-    (s.cc.c.ps.s.stack ≠ [] → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
-  refine ⟨fun hh ha he hp hmv => sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, he]) hp hmv,
+    (s.cc.c.ps.s.stack ≠ [] → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
+    (¬ (s.pos.step = .main1 ∨ s.pos.step = .main2) →
+      fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) := by
+  refine ⟨fun hh ha main he hp hmv =>
+      sa_accepted R ctr cpy dest tgt legal X a s pl i k oa hd hf hh (by simp [saTime, hk, ha, main, he]) hp hmv,
     fun ha => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, ha]),
-    fun he => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf ?_⟩
+    fun he => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf ?_,
+    fun main => sa_refused R ctr cpy dest tgt legal X a s pl i k oa hd hf (by simp [saTime, hk, main])⟩
   have : s.cc.c.ps.s.stack.isEmpty = false := by cases h : s.cc.c.ps.s.stack <;> simp_all
   simp [saTime, hk, this]
 
@@ -74,7 +78,7 @@ theorem suspend_timing (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (o
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 2)
     (hT : R.tyTime = true) :
     (tySorc R oa.1 = false → suspendCanBegin R s pl oa.1 = true → pl = s.cc.c.ps.holder → (payS s.cc.c pl oa.2.1).isSome = true →
-      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧

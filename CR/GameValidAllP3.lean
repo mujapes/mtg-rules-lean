@@ -679,22 +679,29 @@ theorem upBoard_shape (R : Rules) (g : Game) (i : Nat) :
 
 /-! ## 116.2 special actions exiling a hand card (R31, GAPS 340 (4)): 702.170a/b plot, 702.143a/b foretell -/
 
-/-- the hand card i (never a stack object) -/
-def saQ (i : Nat) : GO → Bool := fun o => o.zone != .stack && (o.zone == .hand && o.p.id == i)
+def saOrigin (g : Game) (id : Nat) : Zone :=
+  ((objById g id).map (·.zone)).getD .hand
 
-/-- pl's hand card i and its k-th exile-from-hand special action (card data Rules.exSA: cost paid
-now, cost to cast it later, sorcery timing for that cast?) -/
-def saFind (R : Rules) (g : Game) (pl i k : Nat) : Option (GO × (Cost × Cost × Bool)) :=
-  match findHand g pl i with
-  | some o => match (R.exSA o.p.name)[k]? with
-    | some a => some (o, a)
-    | none => none
-  | none => none
+/-- The card moved by this special action. The stack has its own mover. -/
+def saQ (id : Nat) (origin : Zone := .hand) : GO → Bool :=
+  fun o => o.zone != .stack && (o.zone == origin && o.p.id == id && !o.token)
+
+/-- A plot permission may give the card's plot ability another zone.
+Other exiling special actions continue to find their source in hand. -/
+def plotAccessible (R : Rules) (g : Game) (player index : Nat) (card : GO) : Bool :=
+  card.owner == player && !card.token && !card.emblem &&
+    ([.library, .battlefield, .graveyard, .exile, .command] : List Zone).contains card.zone &&
+    R.exSAk card.p.name index == 1 && R.plotElsewhere g player card
+
+def saFind (R : Rules) (g : Game) (pl i k : Nat) : Option (GO × (Cost × Cost × Bool)) := do
+  let source ← (findHand g pl i).orElse (fun _ => (objById g i).filter (plotAccessible R g pl k))
+  let costs ← (R.exSA source.p.name)[k]?
+  some (source, costs)
 
 /-- R9 (item C, 614.6): where the card the exile-from-hand special action moves goes after the one step (exile
 unless a row sends it elsewhere; the battlefield, the stack or outside the game are not applied, OWN CALL) -/
 def saDest (g : Game) (i : Nat) : Zone :=
-  match ReplGame.moveDest g i .hand .exile with
+  match ReplGame.moveDest g i (saOrigin g i) .exile with
   | some z => if z = .battlefield ∨ z = .stack ∨ z = .outside then .exile else z
   | none => .exile
 
@@ -707,9 +714,9 @@ theorem saDest_ok (g : Game) (i : Nat) : saDest g i ≠ .battlefield ∧ saDest 
 lasting permission on the new object: castable for the given cost on a later turn (702.170d,
 702.143a), at sorcery timing for plot -/
 def saG (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) : Game :=
-  { moveFirst (saQ i) (saDest g i) g with
-    lcast := (owner, g.fresh, a.2.1) :: (moveFirst (saQ i) (saDest g i) g).lcast,
-    lcastT := (g.fresh, g.cleanups, true, a.2.2) :: (moveFirst (saQ i) (saDest g i) g).lcastT }
+  { moveFirst (saQ i (saOrigin g i)) (saDest g i) g with
+    lcast := (owner, g.fresh, a.2.1) :: (moveFirst (saQ i (saOrigin g i)) (saDest g i) g).lcast,
+    lcastT := (g.fresh, g.cleanups, true, a.2.2) :: (moveFirst (saQ i (saOrigin g i)) (saDest g i) g).lcastT }
 
 /-- the pool after the special action's cost is paid (the caller checks it can be) -/
 def saPaid (c : CS) (pl : Nat) (k : Cost) : CS :=
@@ -718,7 +725,7 @@ def saPaid (c : CS) (pl : Nat) (k : Cost) : CS :=
 theorem saG_back (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) :
     ∀ o ∈ (saG g i owner a).objs, o ∈ g.objs ∨ o.zone = saDest g i := by
   intro o ho
-  have ho' : o ∈ (moveFirst (saQ i) (saDest g i) g).objs := ho
+  have ho' : o ∈ (moveFirst (saQ i (saOrigin g i)) (saDest g i) g).objs := ho
   unfold moveFirst at ho'; split at ho'
   · exact .inl ho'
   · rename_i r hr; exact firstTo_mem _ _ _ _ r hr o ho'
@@ -726,7 +733,8 @@ theorem saG_back (g : Game) (i owner : Nat) (a : Cost × Cost × Bool) :
 theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (saG c.ps.s.g i owner a) c) ∧ Valid₆ (setGame (saG c.ps.s.g i owner a) c).ps.s := by
   have hb := saG_back c.ps.s.g i owner a
-  have hk : Keeps c.ps.s.g (saG c.ps.s.g i owner a) := keeps_first (fun o => o.zone == .hand && o.p.id == i) (saDest c.ps.s.g i) c.ps.s.g
+  have hk : Keeps c.ps.s.g (saG c.ps.s.g i owner a) :=
+    keeps_first (fun o => o.zone == saOrigin c.ps.s.g i && o.p.id == i && !o.token) (saDest c.ps.s.g i) c.ps.s.g
   have hback : Keeps (saG c.ps.s.g i owner a) c.ps.s.g := by
     intro o ho hz
     rcases hb o ho with ho | ho
@@ -744,14 +752,16 @@ theorem saC_ok (c : CS) (i owner : Nat) (a : Cost × Cost × Bool) (h : Inv c) (
       · intro e; rw [ho] at e; have := saDest_ok c.ps.s.g i; simp_all
       · intro e; rw [ho] at e; have := saDest_ok c.ps.s.g i; simp_all
   · intro o ho htk
-    have ho' : o ∈ (moveFirst (saQ i) (saDest c.ps.s.g i) c.ps.s.g).objs := ho
+    have ho' : o ∈ (moveFirst (saQ i (saOrigin c.ps.s.g i)) (saDest c.ps.s.g i) c.ps.s.g).objs := ho
     unfold moveFirst at ho'; split at ho'
     · exact h.2.2 o ho' htk
     · rename_i r hr
       rcases CR.GameValidAll.firstTo_tok _ _ _ _ r hr o ho' with h1 | ⟨x, hx, hq, htk'⟩
       · exact h.2.2 o h1 htk
-      · have hxz : x.zone = .hand := by simp [saQ] at hq; exact hq.2.1
-        rcases h.2.2 x hx (htk' ▸ htk) with e | e <;> rw [hxz] at e <;> cases e
+      · have notToken : x.token = false := by
+          simp [saQ] at hq
+          exact hq.2.2
+        exact Bool.noConfusion (notToken.symm.trans (htk' ▸ htk))
 /-- 115.6: modes may provide a target range. Modes without a minimum
 keep the exact target count from their existing card data. -/
 def targetCountOK (R : Rules) (name mode count : Nat) : Bool :=

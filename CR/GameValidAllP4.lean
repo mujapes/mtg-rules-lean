@@ -696,7 +696,8 @@ def suspendCanBegin (R : Rules) (s : FC) (player : Nat) (o : GO) : Bool :=
 (besides holding priority): by its timing kind Rules.exSAk -/
 def saTime (R : Rules) (s : FC) (pl : Nat) (oa : GO × (Cost × Cost × Bool)) (k : Nat) : Bool :=
   match R.exSAk oa.1.p.name k with
-  | 1 => seatAllowed s.cc.c.ps.s.g s.pos.active pl && s.cc.c.ps.s.stack.isEmpty                       -- 116.2k plot: own turn, empty stack
+  | 1 => seatAllowed s.cc.c.ps.s.g s.pos.active pl &&
+      decide (s.pos.step = .main1 ∨ s.pos.step = .main2) && s.cc.c.ps.s.stack.isEmpty   -- 702.170a plot
   | 2 => suspendCanBegin R s pl oa.1 && mayCast (if R.tyTime then tySorc R oa.1 else R.sorc oa.1.p.name)       -- 116.2f suspend: whenever pl could begin to cast it
           (decide (s.pos.step = .main1 ∨ s.pos.step = .main2)) (seatAllowed s.cc.c.ps.s.g s.pos.active pl) s.cc.c.ps.s.stack.isEmpty
   | 3 => seatAllowed s.cc.c.ps.s.g s.pos.active pl                                                    -- 116.2h foretell: during pl's turn
@@ -1227,7 +1228,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .exileSA pl i k =>                                                              -- 116.2, 702.170a/b, 702.143a/b (R31)
       match saFind R s.cc.c.ps.s.g pl i k with
       | some oa =>
-        if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile &&   -- W2: timing kind (Rules.exSAk); R8: the move through the one step
+        if seatAllowed s.cc.c.ps.s.g s.cc.c.ps.holder pl && saTime R s pl oa k && ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile &&   -- W2: timing kind (Rules.exSAk); R8: the move through the one step
             (payS s.cc.c pl oa.2.1).isSome then
           { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
                            { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }

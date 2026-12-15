@@ -456,7 +456,7 @@ theorem cast_redirected (g : Game) (i : Nat) (fr z : Zone) (h : ReplGame.moveDes
 
 /-- THEOREM (614.6): the exile-from-hand special action's card goes where the one step sends it (not the
 battlefield, the stack or outside the game) -/
-theorem sa_dest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i .hand .exile = some z)
+theorem sa_dest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i (saOrigin g i) .exile = some z)
     (hz : z ≠ .battlefield ∧ z ≠ .stack ∧ z ≠ .outside) : saDest g i = z := by
   simp [saDest, h, hz.1, hz.2.1, hz.2.2]
 

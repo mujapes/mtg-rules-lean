@@ -44,7 +44,7 @@ stack: whenever its holder (the active player) can pay, the action is taken -/
 theorem unrestricted_any_time (s : FC) (pl i k : Nat) (oa : GO × (Cost × Cost × Bool)) (hd : s.cc.c.ps.stepDone = false)
     (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hr : oa.2.2.2 = false) (hk : R.exSAk oa.1.p.name k = 0)
     (hh : pl = s.cc.c.ps.holder) (ha : pl = s.pos.active) (hp : (payS s.cc.c pl oa.2.1).isSome = true)
-    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true) :
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile = true) :
     fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK (R.exSAk oa.1.p.name k) oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } } := by

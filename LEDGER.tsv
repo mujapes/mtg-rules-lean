@@ -2358,8 +2358,8 @@ rule	class	status	theorem	needs	note
 702.170b	behaviour	proved	CovW2_K22b.plot_no_stack	BK/702.170-Plot	cited only in module header KwStatus | W2: proved
 702.170c	behaviour	proved	SplitR101c2.plot_effect	BK/702.170-Plot	a
 702.170d	behaviour	proved	KwExileSA.saG_restr		
-702.170e	behaviour	open		BK/702.170-Plot	SWEEP: definitional, no separate machine consequence: plotting is the exile special action of kind 1 (Rules.exSAk, saTime; 116.2k/702.170b proved); no reader of "plotted" other than that action exists
-702.170f	behaviour	open		BK/702.170-Plot	W2 open: plot from another zone: saFind looks only in the hand
+702.170e	behaviour	proved-guarded	CovW2_K22b.plot_timing; plot_no_stack; KwExileSA.sa_step	BK/702.170-Plot	The native plot action is a special action that pays its cost in a main phase, requires priority and an empty stack, and does not use the stack.
+702.170f	behaviour	partial	PlotOrigin.granted_plot_found; plot_uses_existing_zone; CovW2_K22b.sa_accepted	BK/702.170-Plot	A registered permission can expose the plot action from an owned card in the library, graveyard, battlefield, exile, or command zone. The action proposes the actual zone change and uses ordinary plot timing and costs.
 702.171	heading	open			cited only in module header KwAddLoop
 702.171a	behaviour	proved	KwAddLoop.saddle_short		
 702.171b	behaviour	proved	KwSaddled.saddled_cleanup		

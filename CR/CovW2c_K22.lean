@@ -17,7 +17,7 @@ theorem foretell (R ctr cpy dest tgt legal X a) (s : FC) (pl i k : Nat) (oa : GO
     (hd : s.cc.c.ps.stepDone = false) (hf : saFind R s.cc.c.ps.s.g pl i k = some oa) (hk : R.exSAk oa.1.p.name k = 3) :
     (seatAllowed s.cc.c.ps.s.g s.pos.active pl = false → fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) = s) ∧
     (pl = s.cc.c.ps.holder → pl = s.pos.active → (payS s.cc.c pl oa.2.1).isSome = true →
-      ReplGame.moveOK s.cc.c.ps.s.g i .hand .exile = true →
+      ReplGame.moveOK s.cc.c.ps.s.g i (saOrigin s.cc.c.ps.s.g i) .exile = true →
       fcstep R ctr cpy dest tgt legal X a s (.exileSA pl i k) =
         { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
                        { s.cc with c := setGame (saK 3 oa.1.owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i oa.1.owner oa.2)) (saPaid s.cc.c pl oa.2.1) } }) ∧

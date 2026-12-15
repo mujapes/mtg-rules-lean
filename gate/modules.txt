@@ -740,6 +740,7 @@ CR/PileOrder
 CR/PileWin
 CR/PlayerAttacks
 CR/PlayerCtrGame
+CR/PlotOrigin
 CR/PlayerCtrPay
 CR/Poisonous
 CR/Populate
