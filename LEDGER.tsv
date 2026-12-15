@@ -2571,7 +2571,7 @@ rule	class	status	theorem	needs	note
 708.3	behaviour	partial	KwIncubate.downOntoK_run; EntersLoop.face_down_own_entry_counters	S708-FaceDownSpellsandPermanents	Manifest and cloak establish the face-down profile before moving. Bloodthirst and initial lore from the object’s own abilities are suppressed. Further resolving-spell entry hooks and general replacement effects remain open.
 708.4	behaviour	proved	AffinityLoop.affinity_fd; Gm.completedSpellEvents_faceDown		The cast event exposes no printed name for a face-down spell.
 708.5	behaviour	proved-guarded	Visibility.controller_sees_face_down; Visibility.face_down_look_controlled	S708-FaceDownSpellsandPermanents	The visibility reader lets a recorded controller look at their face-down spell or permanent, including a phased-out permanent. This permission does not cover cards in other zones.
-708.6	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: keeping face-down objects distinguishable: bookkeeping obligation, no machine content beyond ids
+708.6	behaviour	partial	Visibility.face_down_row_present; Visibility.face_down_rows_distinct; Visibility.face_down_rows_ordered	S708-FaceDownSpellsandPermanents	Public records distinguish the current battlefield and stack objects by identity, preserve cast and entry order, and show the previous turn’s declared attackers. The cause of each face-down status is still open.
 708.7	behaviour	proved	CovW2_K12.spell_not_up	S708-FaceDownSpellsandPermanents	W2 (2026-12-11)
 708.8	behaviour	proved	FaceDown.up_base		
 708.9	behaviour	proved	HookKeepP7.trigC_hk		
