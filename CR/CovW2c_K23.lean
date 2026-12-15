@@ -18,9 +18,9 @@ theorem gy_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : 
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 1 ∨ a.zk = 3) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p') :
     activate abil m c pl src k cs =
-      { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
   have hzo : o.zone = .graveyard := by
     have := List.find?_some hg; simp only [isZ, Bool.and_eq_true, beq_iff_eq] at this; exact this.2.1
@@ -81,7 +81,7 @@ theorem command_activation (abil : GO → List Ab) (m : Bool) (c : CS)
     (hh : findHG c.ps.s.g pl src = some o) (ha : (abil o)[k]? = some a)
     (zone : a.zk = 4) (shape : zoneOK a o = true)
     (timing : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true)
-    (paid : payS c pl a.mana = some pool) :
+    (paid : payS c pl (handActivationCost c.ps.s pl src k a) = some pool) :
     let next := activate abil m c pl src k choices
     next.ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       next.ps.s.g = c.ps.s.g ∧ next.pools = c.pools.set pl pool := by
@@ -112,7 +112,7 @@ theorem exile_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 1) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p')
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p')
     (hc : c.ps.s.g.costZ src .exile = some .exile) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g.evs = c.ps.s.g.evs ++ [.zone src c.ps.s.g.fresh .graveyard .exile] := by
@@ -126,7 +126,7 @@ theorem unearth_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = none)
     (hg : c.ps.s.g.objs.find? (fun o => o.p.id == src && isZ .graveyard pl o) = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 3) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g := by
   rw [gy_run abil m c pl src k cs o a p' hp hb hh hg ha (.inr hz) hd hf ht hm]
@@ -138,14 +138,14 @@ unchanged by the cost's card part) and the ability waits on the stack; from the 
 theorem hand_keep (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some a) (hz : a.zk = 2) (hd : a.discC = false) (hf : permFree a = true)
-    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g =
       if a.forecast then revealForecast c.ps.s.g src else c.ps.s.g := by
   have hzo : o.zone = .hand := by have := List.find?_some hh; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.2
   have hok : zoneOK a o = true := by unfold zoneOK; rw [if_neg (by omega), if_pos hz]; simp [hzo, hd, hf]
   have e : activate abil m c pl src k cs =
-      { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
     unfold activate actBf handAct findHG
     rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [ha]; simp only

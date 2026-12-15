@@ -37,7 +37,7 @@ theorem act_top (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs
       dsimp only
       split; · exact Or.inl rfl
       split; · exact Or.inl rfl
-      cases payS c pl (actCost c.ps.s.g src a) with
+      cases payS c pl (battlefieldActivationCost c.ps.s pl src k a) with
       | none => exact Or.inl rfl
       | some p' =>
         dsimp only
@@ -51,6 +51,18 @@ theorem act_keeps_below (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : 
   rcases act_top abil m c pl src k cs with e | e
   · exact ⟨[], by rw [e]; rfl, by simp⟩
   · exact ⟨[(src, 2 * k + 1)], by rw [e]; rfl, by simp⟩
+
+/-- 117.3c: paying and announcing an activated ability keeps the priority holder. -/
+theorem act_keeps_priority (abil : GO → List Ab) (main : Bool) (c : CS)
+    (player source slot : Nat) (costObjects : List Nat) :
+    (activate abil main c player source slot costObjects).ps.holder = c.ps.holder := by
+  apply activate_ind abil main c player source slot costObjects (fun next => next.ps.holder = c.ps.holder)
+  · rfl
+  · rcases handAct_cases abil main c player source slot with unchanged | ⟨_, _, changed⟩
+    · rw [unchanged]
+    · rw [changed]
+  · intro _ _ _ _
+    rfl
 
 /-- THEOREM (602.5e): an ability without the sorcery restriction and without a loyalty cost meets the
 activation timing check at instant speed: any phase, either player's turn, any stack -/

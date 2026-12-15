@@ -44,7 +44,7 @@ by
       dsimp only
       split; · exact Keeps.refl _
       split; · exact Keeps.refl _
-      cases payS c pl (actCost c.ps.s.g src a) with
+      cases payS c pl (battlefieldActivationCost c.ps.s pl src k a) with
       | none => exact Keeps.refl _
       | some p' =>
         dsimp only

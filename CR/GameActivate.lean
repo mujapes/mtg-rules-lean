@@ -50,6 +50,40 @@ structure Ab where
   forecast : Bool := false    -- 702.57b: reveal this hand card as a cost
   zk : Nat := 0   -- W2c (113.6b/113.6j): where an ability of a card that is not on the battlefield functions and what its cost does to the card: 0 = its owner's hand, "discard this card" in the cost (R30: cycling, transmute, reinforce); 1 = its owner's graveyard, "exile this card from your graveyard" in the cost (scavenge 702.97a, embalm 702.128a, eternalize 702.129a, encore 702.141a); 2 = its owner's hand, the card stays there (revealed: ninjutsu 702.49a, forecast 702.57a); 3 = its owner's graveyard, the card stays there (unearth 702.84a: its effect moves it); 4 = a face-up command-zone ability that leaves its source in command
 
+  xMana : Nat := 0    -- number of generic {X} symbols in the activation cost
+
+def activationXChoiceTag : Nat := 164
+
+/-- The announced entry is the pending record before the ability itself
+is added to the stack. An old entry with the same source and slot cannot
+supply its proposal to a new activation. -/
+def activationProposal (s : WG) (src slot : Nat) : Option Nat := do
+  let (uid, key, _) ← s.etg.head?
+  let ability := (src, 2 * slot + 1)
+  if uid + 1 == s.efresh && key == ability &&
+      s.stack.count ability < s.etg.countP (fun row => row.2.1 == ability) then some uid
+  else none
+
+def chosenActivationX (s : WG) (player src slot : Nat) (a : Ab) : Nat :=
+  if a.xMana == 0 then 0 else
+    ((activationProposal s src slot).bind fun uid =>
+      ((s.g.ext activationXChoiceTag).find? fun row =>
+        row.take 4 == [(uid : Int), (player : Int), (src : Int), (slot : Int)]).bind fun row =>
+          row[4]?.map Int.toNat).getD 0
+
+private def activationManaX (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
+  { a.mana with generic := a.mana.generic + a.xMana * chosenActivationX s player src slot a }
+
+def handActivationCost (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
+  activationManaX s player src slot a
+
+/-- Record a paid variable value by fresh stack-entry id. -/
+def recordActivationX (s : WG) (player src slot : Nat) (a : Ab) : List (Nat × Nat) :=
+  if a.xMana == 0 then s.eActivationX else
+    match activationProposal s src slot with
+    | some uid => (uid, chosenActivationX s player src slot a) :: s.eActivationX
+    | none => s.eActivationX
+
 
 /-- 606.4-606.6 (R26, GAPS 322): a loyalty cost can be paid: removing N loyalty counters needs at
 least N on the permanent (adding or {0} always can) -/
@@ -400,17 +434,17 @@ def handAct (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) : CS :=
     | none => c
     | some a =>
       if !zoneOK a o || !mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else
-      match payS c pl a.mana with
+      match payS c pl (handActivationCost c.ps.s pl src k a) with
       | none => c
       | some p' =>
-        { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+        { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
           pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 /-- every result of a hand activation is c or the generic tail -/
 theorem handAct_cases (abil m) (c : CS) (pl src k : Nat) :
     handAct abil m c pl src k = c ∨ ∃ (a : Ab) (p' : Mana),
       handAct abil m c pl src k =
-        { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+        { ps := { c.ps with s := { c.ps.s with g := selfCost a c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
           pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
   unfold handAct
   split; · exact .inl rfl
@@ -446,6 +480,11 @@ def actCost (g : Game) (src : Nat) (a : Ab) : Cost :=
   match a.pup with
   | some r => if enteredTurn g src then redBy a.mana r else a.mana
   | none => a.mana
+
+/-- Add the selected generic mana to the ability's base cost before
+checking any cost reduction. -/
+def battlefieldActivationCost (s : WG) (player src slot : Nat) (a : Ab) : Cost :=
+  actCost s.g src { a with mana := activationManaX s player src slot a }
 
 /-- 702.184a (R31): the activation remembers which creatures its crew-type cost tapped (station reads
 the tapped creature's power as it resolves) -/
@@ -500,14 +539,14 @@ def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : Lis
   | some a =>
     if !mayCast (a.sorc || a.loy.isSome) m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty then c else   -- 606.3: loyalty abilities at sorcery speed
     if (a.tapC && !tapOK o) || detained c.ps.s.g src || (a.untapC && !untapOK o) || !(a.crew.all fun n => crewOK c.ps.s.g pl src n cs) || !loyOK o a.loy || a.discC || (a.once && exhDone c.ps.s.g src k) || (a.one && cs.length != 1) || !(a.xc.all fun x => x.ok c.ps.s.g pl src cs) || !sacOOK a c.ps.s.g pl src cs then c else
-    match payS c pl (actCost c.ps.s.g src a) with   -- 702.193a (R31)
+    match payS c pl (battlefieldActivationCost c.ps.s pl src k a) with   -- 702.193a (R31)
     | none => c
     | some p' =>
     match payCtrs c.ps.s.g pl a.ctrC with
     | none => c
     | some g0 =>
       let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
-      { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
@@ -579,7 +618,7 @@ theorem act_one (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
 /-- the battlefield path's result (R30): taps, crew, loyalty, sacrifice, exhaust ledger, stack entry, pool -/
 def actTail (c : CS) (pl src k : Nat) (cs : List Nat) (a : Ab) (g0 : Game) (p' : Mana) : CS :=
   let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
-  { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+  { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
     pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 /-- induction over the three shapes of an activation: nothing, the hand path, the battlefield path

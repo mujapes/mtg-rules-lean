@@ -35,12 +35,24 @@ def resolvingAbilityController (g : Game) (entry : Nat × Nat) : Option Nat :=
   ((g.ext resolvingAbilityControllerTag).find? (fun row => row.take 2 == [(entry.1 : Int), (entry.2 : Int)])) >>=
     fun row => row[2]?.map Int.toNat
 
+def resolvingActivationXTag : Nat := 165
+
+def recordedActivationX (s : WG) (entry : Nat × Nat) : Option Nat := do
+  let record ← recOf s entry
+  s.eActivationX.lookup record.1
+
+def resolvingActivationX (g : Game) (entry : Nat × Nat) : Option Nat := do
+  let row ← (g.ext resolvingActivationXTag).find? (fun row => row.take 2 == [(entry.1 : Int), (entry.2 : Int)])
+  row[2]?.map Int.toNat
+
 /-- W3d: the entry now resolving and its targets still legal, recorded for its effect (Game.cur) -/
 def curSet (x : Nat × Nat) (ts : List Tgt) (legal : Game → Tgt → Bool) (s : WG) : WG :=
   { s with g := { s.g with
       cur := some (x, ts.filter (legalG legal s.g x.1))
       ext := fun tag => if tag = resolvingAbilityControllerTag then
         ((recordedAbilityController s x).map (fun ctrl => [(x.1 : Int), (x.2 : Int), (ctrl : Int)])).toList
+        else if tag = resolvingActivationXTag then
+          ((recordedActivationX s x).map (fun value => [(x.1 : Int), (x.2 : Int), (value : Int)])).toList
         else s.g.ext tag } }
 
 def resolutionEventTag : Nat := 160

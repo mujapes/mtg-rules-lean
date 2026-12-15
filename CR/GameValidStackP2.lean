@@ -636,7 +636,7 @@ theorem inv_regameMap (x : CS) (g' : Game) (f : GO → GO) (ho : g'.objs = x.ps.
 
 /-- R30: with the exhaust ledger entry (it changes no object) -/
 theorem act_tail_inv (c : CS) (pl src k : Nat) (cs : List Nat) (a : Ab) (f : Nat → Nat → Nat) (p' : Mana) (h : Inv c) :
-    Inv { ps := { c.ps with s := { c.ps.s with g := xPay a pl src cs (crewRec (exhMark (actG c src cs a f) pl src k a.once) src a cs), stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+    Inv { ps := { c.ps with s := { c.ps.s with g := xPay a pl src cs (crewRec (exhMark (actG c src cs a f) pl src k a.once) src a cs), stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
           pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
   have h1 := act_tail_inv1 c pl src k cs a f p' h
   have ho : (crewRec (exhMark (actG c src cs a f) pl src k a.once) src a cs).objs = (actG c src cs a f).objs := by

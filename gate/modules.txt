@@ -8,6 +8,7 @@ CR/ActCosts
 CR/ActEv
 CR/ActLimit
 CR/ActOnStack
+CR/ActivationX
 CR/ActTargetInst
 CR/Adventure
 CR/AffinityLoop

@@ -63,7 +63,7 @@ theorem activate_wd (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
       dsimp only
       split; · rfl
       split; · rfl
-      cases payS c pl (actCost c.ps.s.g src a) with
+      cases payS c pl (battlefieldActivationCost c.ps.s pl src k a) with
       | none => rfl
       | some p' =>
         dsimp only

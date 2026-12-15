@@ -138,7 +138,7 @@ rule	class	status	theorem	needs	note
 107.3h	behaviour	partial	Dig.manaCostX	S107-NumbersandSymbols	The mana-cost reader gives zero off the stack and the chosen X on a spell. A generic pay-that-object’s-mana-cost effect remains open.
 107.3i	behaviour	proved-guarded	XCast.cost_and_effect_X	Announced X recorded for the spell	Each X symbol in the casting cost uses the same announced number, and the resolving spell receives that number through its recorded choice.
 107.3j	behaviour	partial	XVal.gainedX_undefined	S107-NumbersandSymbols	A gained ability can use its own X definition and defaults to zero. Automatic selection of this path for all granted abilities remains open.
-107.3k	behaviour	open		S107-NumbersandSymbols	W2 open: activation-cost X independent: Ab has no X
+107.3k	behaviour	partial	ActivationX.variable_hand_cost; value_by_entry_id; reads_entry_value	S107-NumbersandSymbols	An activation with generic X symbols pays its individual announced value and records that value by stack-entry identity. The resolving effect can read it independently of other activations by the same object. Variable loyalty and other nonmana X costs remain open.
 107.3m	behaviour	proved	CovSweep_Cast.etb_x_of_spell		SWEEP: proved on the machine (CovSweep_Cast.etb_x_of_spell)
 107.3n	behaviour	partial	XVal.inheritedCastX_resolves	S107-NumbersandSymbols	Delayed-trigger card data can supply the creator spell ID to read its stored X. Inheriting from a creator’s activation cost remains open.
 107.3p	behaviour	proved-guarded	XVal.chooseXY_input	Distinct controller choice keys	An effect can read independent X and Y choices using the same unrestricted number-choice behavior.
@@ -352,7 +352,7 @@ rule	class	status	theorem	needs	note
 117.2c	behaviour	proved	CovW3_K01b.advance_enters	R101 (c) theorem is 703's; needs TBA-before-priority stated per step	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3: entering a step the loop performs the turn-based action first (entW0, no stack: TurnBasedLoop.tba_no_stack), then collects triggers (begT), and the active player gets priority
 117.2d	behaviour	proved	CovR95a.sba_before_priority		
 117.2e	behaviour	proved-guarded	Choice.pass_resolves_choice	S117-TimingandPriority	The resolving choice uses the current board during the pass action. Priority returns to the active player after the chosen instruction and the state-based action window.
-117.3	behaviour	open		S117-TimingandPriority	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3 open: heading of 117.3a-d
+117.3	behaviour	proved-guarded	StepPriority.holder_active; StepPriority.gets_priority; SplitR101a4.active_after_resolve; GameCast.cast_ok; ActOnStack.act_keeps_priority; SpecialNoStack.sa_keeps_priority; GamePass.gpass_rotates	S117-TimingandPriority	The step, resolution, cast, activation, special action, and pass transitions specify who receives priority under their respective timing conditions.
 117.3a	behaviour	proved	GameFlow.new_step_ap_priority		
 117.3b	behaviour	proved	SplitR101a4.active_after_resolve	S117-TimingandPriority	R101 (b) holder conjunct
 117.3c	behaviour	proved	GameCast.cast_ok		

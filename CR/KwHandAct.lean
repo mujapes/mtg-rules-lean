@@ -32,9 +32,9 @@ abbrev handShape (a : Ab) : Bool := handOK a
 theorem hand_run (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a : Ab) (p' : Mana)
     (hp : c.ps.holder = pl) (hb : findBf c.ps.s.g src = none) (hh : findHand c.ps.s.g pl src = some o)
     (ha : (abil o)[k]? = some a) (hs : handOK a = true) (hz : a.zk = 0)
-    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
+    (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl (handActivationCost c.ps.s pl src k a) = some p') :
     activate abil m c pl src k cs =
-      { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := discSelf c.ps.s.g pl src, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS } := by
   have hzh : o.zone = .hand := by have := List.find?_some hh; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.2
   have hzo : zoneOK a o = true := by simp [zoneOK, hz, hzh, hs]
