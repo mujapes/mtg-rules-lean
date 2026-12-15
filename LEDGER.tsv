@@ -1096,7 +1096,7 @@ rule	class	status	theorem	needs	note
 603.7e	behaviour	partial	DelayedSrc.ability_delay_source_controller	Recorded activation or trigger entry	The effect uses the originating ability’s source and stack controller even after its source leaves. Copied entries and mana abilities still need controller propagation.
 603.7f	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: as 603.7d (replacement-created delayed triggers)
 603.7g	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: as 603.7d
-603.7h	behaviour	open		S603-HandlingTriggeredAbilities	W3 open: "after the ability resolved N times this turn" needs a per-turn resolution count per ability: no resolution event (see 608.2p)
+603.7h	behaviour	partial	NthResolutionTrigger.delayOnNth; delay_at_threshold; delay_only_at_threshold; starts_empty; logs_one_more	S603-HandlingTriggeredAbilities	Card effects can schedule a one-shot trigger during the qualifying ordinary stack resolution, from event history since the actual turn boundary. The controller is supplied by the effect; specialized resolving paths without a resolution event are outside this coverage.
 603.8	behaviour	partial	GameValidAll.stateTriggerWaits_member	Registered state-trigger table entries	The action trigger window can test the board and suppress an instance already waiting or on the stack. Checks reached only through state-based actions or step transitions still need coverage.
 603.9	behaviour	proved	LoseTriggers.sba_loss_event		
 603.10	behaviour	proved	LookBack.nonzone_forward		

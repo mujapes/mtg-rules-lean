@@ -88,6 +88,8 @@ def untilEndOfCombat : Int := -3
 
 def expiresAtCombatEnd (row : List Int) : Bool := row[5]? == some untilEndOfCombat
 
+def turnResolutionStartTag : Nat := 163
+
 /-- Write the step queues and active seat back. The new turn resets land
 plays even when its untap step is skipped (305.2, 805.4c). -/
 def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
@@ -101,6 +103,7 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
     ext := fun tag =>
       if tag == detainTag && newTurn then endDetains s.g p.active
       else if tag == discardReceiptTag && newTurn then []
+      else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
       else s.g.ext tag
     atkB := atkKeep p s.g

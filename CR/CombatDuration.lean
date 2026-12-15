@@ -14,11 +14,11 @@ def layerUntilEndOfCombat (rank : Int) (target : Nat) (mode value : Int) : EffI 
 theorem holds_on_entering_end_step (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (step : p.step = .endCombat) :
     (withXqT l n p fs).g.ext lsTag = fs.ps.s.g.ext lsTag := by
-  simp [withXqT, step, lsTag, detainTag, discardReceiptTag]
+  simp [withXqT, step, lsTag, detainTag, discardReceiptTag, turnResolutionStartTag]
 
 theorem expires_on_leaving_end_step (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (last : fs.pos.step = .endCombat) (next : p.step ≠ .endCombat) :
     (withXqT l n p fs).g.ext lsTag = (fs.ps.s.g.ext lsTag).filter (fun row => !expiresAtCombatEnd row) := by
-  simp [withXqT, last, next, lsTag, detainTag, discardReceiptTag]
+  simp [withXqT, last, next, lsTag, detainTag, discardReceiptTag, turnResolutionStartTag]
 
 end CR.CombatDuration

@@ -693,6 +693,7 @@ CR/NonVacuous
 CR/NonVacuousP2
 CR/NoncreaturePT
 CR/NonpermBf
+CR/NthResolutionTrigger
 CR/Numbers
 CR/ObjectWords
 CR/OrphanAttacker
