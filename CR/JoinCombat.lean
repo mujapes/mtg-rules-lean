@@ -15,6 +15,35 @@ In each case the permanent has still entered the battlefield (the entry itself i
 namespace CR.JoinCombat
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
+private theorem eraseDupsLoop_nodup (ids seen : List Nat) (unique : seen.Nodup) :
+    (List.eraseDupsBy.loop (· == ·) ids seen).Nodup := by
+  induction ids generalizing seen with
+  | nil =>
+    rw [List.eraseDupsBy.loop]
+    exact List.pairwise_reverse.mpr (unique.imp (fun different => Ne.symm different))
+  | cons id ids ih =>
+    rw [List.eraseDupsBy.loop]
+    split
+    · exact ih seen unique
+    · rename_i missing
+      apply ih
+      refine List.nodup_cons.mpr ⟨?_, unique⟩
+      intro present
+      exact List.any_eq_false.mp missing id present (by simp)
+
+/-- New requests do not duplicate existing attackers or each other. -/
+theorem absorb_preserves_unique_attackers (s : CC) (unique : s.atk.Nodup) :
+    (absorb s).atk.Nodup := by
+  unfold absorb absorbA absorbB
+  dsimp only
+  rw [List.nodup_append]
+  refine ⟨unique, eraseDupsLoop_nodup _ [] List.nodup_nil, ?_⟩
+  intro old already new added equal
+  subst new
+  obtain ⟨entry, pending, source⟩ := List.mem_map.mp (List.mem_eraseDups.mp added)
+  simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at pending
+  simpa [source, already] using pending.2.2
+
 /-- Every new attacker has a pending request that passed the live join checks. -/
 theorem new_attacker_has_eligible_request (s : CC) (id : Nat)
     (fresh : id ∉ s.atk) (attacking : id ∈ (absorb s).atk) :
