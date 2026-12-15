@@ -336,6 +336,28 @@ private def twoDefenderRules (bothMayAttack : Bool) : DeclGate.DRules :=
 #guard !DeclGate.gate (twoDefenderRules false) twoDefenderDeclaration (.attack [(5, .pl 1), (7, .pl 2)])
 #guard DeclGate.gate (twoDefenderRules false) twoDefenderDeclaration (.attack [(5, .pl 1)])
 
+private def twoDefenderBlockDeclaration : FC :=
+  let firstBlocker := { attacker with owner := 1, p := { attacker.p with id := 9, ctrl := 1 } }
+  let secondBlocker := { attacker with owner := 2, p := { attacker.p with id := 11, ctrl := 2 } }
+  let g := twoDefenderDeclaration.cc.c.ps.s.g
+  { twoDefenderDeclaration with
+    pos.step := .blockers
+    cc.atk := [5, 7]
+    cc.dfd := fun id => if id == 5 then .pl 1 else .pl 2
+    cc.c.ps.s.g := { g with objs := g.objs ++ [firstBlocker, secondBlocker], fresh := 12 } }
+
+private def twoDefenderBlockRules : DeclGate.DRules :=
+  let first := DeclGate.withDefenderBlockRules {} 1
+    (fun _ blocks => blocks.all fun entry => entry == (9, 5))
+    (fun _ => [fun blocks => blocks.contains (9, 5)])
+  DeclGate.withDefenderBlockRules first 2
+    (fun _ blocks => blocks.all fun entry => entry == (11, 7))
+    (fun _ => [fun blocks => blocks.contains (11, 7)])
+
+#guard DeclGate.gate twoDefenderBlockRules twoDefenderBlockDeclaration (.block [(9, 5), (11, 7)])
+#guard !DeclGate.gate twoDefenderBlockRules twoDefenderBlockDeclaration (.block [(9, 5)])
+#guard !DeclGate.gate twoDefenderBlockRules twoDefenderBlockDeclaration (.block [(11, 5), (9, 7)])
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩
