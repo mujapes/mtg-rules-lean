@@ -1,3 +1,5 @@
+import CR.Canon
+import CR.CovW3_K02
 import CR.NoBackInTime
 import CR.CovW3_K05
 /-!
@@ -163,5 +165,36 @@ theorem decl_triggers (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (m : CMo
     simp only [List.append_assoc, List.drop_left]
     exact List.mem_append_left _ he
   exact kt_round_stacks R ctr cpy dest tgt legal X ap cc cc1 e w hin hk ho hi hw
+
+private def player : SB.Pl :=
+  { life := 20, poison := 0, drewEmpty := false, lost := false }
+
+private def attacker : GO :=
+  { owner := 0, zone := .battlefield,
+    p := { id := 5, ctrl := 0, name := 5, power := 3, tough := 3, damage := 0
+           dt := false, legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+
+private def pending : FC :=
+  let g : Game := { objs := [attacker], pls := [player, player, player], fresh := 6,
+                    tbase := fun _ => ⟨2 ^ SB.CT.creature, true, []⟩ }
+  { pos := ⟨1, 0, .damage⟩,
+    cc := { atk := [5], dfd := fun _ => .pl 1
+            c := { ps := { s := { g, stack := [(5, 1)] }, active := 0, holder := 0, passes := 0 }
+                   pools := [{}, {}, {}] } } }
+
+private def resolved (target : ATgt) : FC :=
+  let rules : Rules :=
+    { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
+      cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.m .pass, .m .pass, .m .pass]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) pending
+
+/- Resolve through the canonical loop and check both acceptance and rejection. -/
+#guard (resolved (.pl 2)).cc.dfd 5 == .pl 2
+#guard (resolved (.pl 0)).cc.dfd 5 == .pl 1
+#guard (resolved (.pl 2)).cc.atk == [5]
+#guard !(resolved (.pl 2)).cc.c.ps.s.g.evs.contains (.attacks 5)
+#guard (resolved (.pl 2)).cc.joinedR == 1
 
 end CR.CovW3_K02b
