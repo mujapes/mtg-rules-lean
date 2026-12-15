@@ -130,7 +130,7 @@ theorem delayed_event_pending (abil fx once pre) (cc : CC) (d : DT)
     w ∈ (trigC abil fx once pre cc).c.ps.s.pend ∧
       (trigC abil fx once pre cc).c.ps.s.stack = cc.c.ps.s.stack := by
   refine ⟨?_, rfl⟩
-  refine List.mem_append_right _ (List.mem_append_right _ ?_)
+  refine List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ ?_))
   refine TrigMulti.more_keeps _ _ w (TrigMulti.onceT_keeps _ _ _ w ?_ (.inl repeatable))
   exact List.mem_flatMap.mpr ⟨d, List.mem_append_left _ (List.mem_filter.mpr ⟨alreadyRegistered, alive⟩), fires⟩
 
