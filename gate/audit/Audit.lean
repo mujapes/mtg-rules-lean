@@ -89,7 +89,7 @@ def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let mods := (← IO.FS.lines modl).filter (· ≠ "")
   let env ← importModules (mods.map fun m => { module := m.toName }) {} (trustLevel := 1024) (loadExts := false)
-  let roots := [`CR.Canon.crun, `CR.CastGate.crun, `CR.DeclGate.drun, `CR.DeclGate.dstepOrderedBlocks, `CR.DeclGate.dstepOrderedDamage, `CR.DeclGate.submitDamageGroup, `CR.DeclGate.submitBlockGroup, `CR.MultiR102.mrunWithRanges, `CR.GameLeaveAll.lrun, `CR.Gm.lrun, `CR.CZDeck.archenemyRun, `CR.CZDeck.planechaseRun].filter env.contains
+  let roots := [`CR.Canon.crun, `CR.CastGate.crun, `CR.DeclGate.drun, `CR.DeclGate.declarationRun, `CR.DeclGate.dstepOrderedBlocks, `CR.DeclGate.dstepOrderedDamage, `CR.DeclGate.submitDamageGroup, `CR.DeclGate.submitBlockGroup, `CR.MultiR102.mrunWithRanges, `CR.GameLeaveAll.lrun, `CR.Gm.lrun, `CR.CZDeck.archenemyRun, `CR.CZDeck.planechaseRun].filter env.contains
   IO.eprintln s!"roots {roots}"
   let L := closure env roots
   let nL := L.toList.filter (isProjectDef env) |>.length

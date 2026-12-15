@@ -508,6 +508,31 @@ private def resolvedTeamDamage : FC :=
 
 #guard resolvedTeamDamage.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 
+private def runAnnouncements (rules : DeclGate.DRules) (start : FC)
+    (inputs : List DeclGate.DeclarationInput) : DeclGate.DeclarationState :=
+  DeclGate.declarationRun rules (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false inputs ⟨start, .none⟩
+
+private def collectedBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
+  [.blockers 1 [(9, 5)], .game (.m .pass), .blockers 2 [(11, 7)]]
+
+#guard collectedBlocks.game.cc.blk == [(9, 5), (11, 7)]
+#guard match collectedBlocks.pending with | .none => true | _ => false
+
+private def collectedDamage := runAnnouncements {} threePlayerDamage
+  [.damage 0 [(5, .obj 9, 3), (7, .obj 11, 3)], .game (.m .pass),
+   .damage 1 [(9, .obj 5, 3)], .damage 2 [(11, .obj 7, 3)]]
+
+#guard collectedDamage.game.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
+#guard match collectedDamage.pending with | .none => true | _ => false
+
+private def concessionDuringBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
+  [.blockers 1 [(9, 5)], .game (.concede 2)]
+
+#guard !liveP concessionDuringBlocks.game.cc.c.ps.s.g 2
+#guard match concessionDuringBlocks.pending with | .none => true | _ => false
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

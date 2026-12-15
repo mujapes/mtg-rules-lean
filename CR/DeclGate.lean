@@ -267,6 +267,20 @@ theorem orderedDamage_sources_controlled (n : Nat) (s : FC) (groups : List (Nat 
     simpa only [Option.any_eq_true, beq_iff_eq] using owned row present
   · contradiction
 
+inductive PendingAnnouncements where
+  | none
+  | blockers (groups : List (Nat × BDecl))
+  | damage (groups : List (Nat × DamageDecl))
+
+structure DeclarationState where
+  game : FC
+  pending : PendingAnnouncements := .none
+
+inductive DeclarationInput where
+  | game (input : FIn)
+  | blockers (defender : Nat) (blocks : BDecl)
+  | damage (player : Nat) (assignments : DamageDecl)
+
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&
       (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)
@@ -448,6 +462,49 @@ theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat 
     (wrong : (blockerDeclarationOrder R.table.n s)[submitted.length]? ≠ some defender) :
     submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = none := by
   simp [submitBlockGroup, wrong]
+
+/-- Keep an in-progress combat announcement in the runner state.
+Priority inputs wait during a declaration. A concession clears any
+pending groups so the remaining players can declare from the new state. -/
+def declarationStep (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
+  let blockers := fun groups defender blocks =>
+    match submitBlockGroup D R ctr cpy dest tgt legal X a state.game groups defender blocks with
+    | some (.inl pending) => { state with pending := .blockers pending }
+    | some (.inr game) => { game }
+    | none => state
+  let damage := fun groups player assignments =>
+    match submitDamageGroup R ctr cpy dest tgt legal X a state.game groups player assignments with
+    | some (.inl pending) => { state with pending := .damage pending }
+    | some (.inr game) => { game }
+    | none => state
+  match state.pending, input with
+  | _, .game (.concede player) => { game := dstep D R ctr cpy dest tgt legal X a state.game (.concede player) }
+  | .none, .blockers defender blocks => blockers [] defender blocks
+  | .blockers groups, .blockers defender blocks => blockers groups defender blocks
+  | .none, .damage player assignments => damage [] player assignments
+  | .damage groups, .damage player assignments => damage groups player assignments
+  | .none, .game (.block []) => { game := dstepOrderedBlocks D R ctr cpy dest tgt legal X a state.game [] }
+  | .none, .game (.fight []) => { game := dstepOrderedDamage R ctr cpy dest tgt legal X a state.game [] }
+  | .none, .game (.block _) | .none, .game (.fight _) => state
+  | .none, .game input => { game := dstep D R ctr cpy dest tgt legal X a state.game input }
+  | _, _ => state
+
+def declarationRun (inputs : List DeclarationInput) (state : DeclarationState) : DeclarationState :=
+  inputs.foldl (declarationStep D R ctr cpy dest tgt legal X a) state
+
+theorem pass_keeps_pending_blockers (game : FC) (groups : List (Nat × BDecl)) :
+    declarationStep D R ctr cpy dest tgt legal X a ⟨game, .blockers groups⟩ (.game (.m .pass)) =
+      ⟨game, .blockers groups⟩ := rfl
+
+theorem pass_keeps_pending_damage (game : FC) (groups : List (Nat × DamageDecl)) :
+    declarationStep D R ctr cpy dest tgt legal X a ⟨game, .damage groups⟩ (.game (.m .pass)) =
+      ⟨game, .damage groups⟩ := rfl
+
+theorem concession_clears_pending_announcements (state : DeclarationState) (player : Nat) :
+    (declarationStep D R ctr cpy dest tgt legal X a state (.game (.concede player))).pending = .none := by
+  cases state
+  rename_i game pending
+  cases pending <;> rfl
 
 def drun (is : List FIn) (s : FC) : FC := is.foldl (dstep D R ctr cpy dest tgt legal X a) s
 
