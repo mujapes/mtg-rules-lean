@@ -433,6 +433,15 @@ theorem combat_ends_in_extra_phase (R : Rules) (X : RCtx) (s : FC)
     (endCombat R X s).pos.step = next.step := by
   simp [endCombat, combat, preparedCombatExit, scheduled, jump, jumpPosition, sameTurn]
 
+/-- A queued phase entered within the current turn retains its history. -/
+theorem combat_extra_phase_keeps_turn_history (R : Rules) (X : RCtx) (s : FC)
+    (combat : PhaseOrder.isCombat s.pos.step = true) (next : AfterPhaseStep.CombatSuccessor)
+    (scheduled : AfterPhaseStep.combatSuccessor s = some next) (sameTurn : next.resumeFrom = none) :
+    let result := endCombat R X s
+    result.pos.turn = s.pos.turn ∧ result.turnNo = s.turnNo ∧
+      result.casts = s.casts ∧ result.acts = s.acts := by
+  simp [endCombat, combat, preparedCombatExit, scheduled, jump, jumpPosition, sameTurn]
+
 /-- Ending the last added combat after cleanup begins the new turn and
 resets the prior turn's spell and activation counts. -/
 theorem combat_resumes_next_turn (R : Rules) (X : RCtx) (s : FC)
