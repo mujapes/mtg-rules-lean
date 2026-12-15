@@ -295,7 +295,7 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
      ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c G.fresh) →
     ∃ k n, joinTgt (k, n) = dfd a' ∧
     let M := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
-    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
+    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) 0 M.prot = true →
       regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk) := by
   intro s1 s c tbl G hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he hsafe hdn hl _hA hcr hrMove hrAnn
   obtain ⟨hH, hJ, hk1⟩ := post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest

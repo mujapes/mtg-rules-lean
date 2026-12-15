@@ -184,7 +184,9 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g.joinAtk.drop (preAct s (actTg (tgtC s tgt) none) .pass).cc.joined)
     (hjo : joinOK (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
       (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.s.g (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
-      (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.active (F, k, n) = true)
+      (preAct s (actTg (tgtC s tgt) none) .pass).cc).c.ps.active (F, k, n) 0
+      (capply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X (CMove.t (.base .pass))
+        (preAct s (actTg (tgtC s tgt) none) .pass).cc).prot = true)
     (hjr : let c := (preAct s (actTg (tgtC s tgt) none) .pass).cc
            let move := (CMove.t (.base .pass)).apply (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c
            regeneratedSince c.c.ps.s.g move.c.ps.s.g F = false)

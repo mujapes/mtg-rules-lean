@@ -246,7 +246,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
       ∀ y ∈ c'.c.ps.s.g.objs, F y → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
     ReachNoRegeneration (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc G.fresh →
     ∃ k n, joinTgt (k, n) = dfd a' ∧
-    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
+    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) 0 M.prot = true →
       regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.atk) := by
   intro s1 s c tbl W G M c0 Gs D P F hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he
     hsW hs1 hc1 hr1 hdn hcD hl hsP hs2 hc2 hr2

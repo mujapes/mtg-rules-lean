@@ -17,7 +17,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- the general form: an object that no new entry lets join stays out of the attackers -/
 theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
-    (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined = false) :
+    (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined s.prot = false) :
     i ∉ (absorb s).atk := by
   intro h
   rcases List.mem_append.mp h with h | h
@@ -65,6 +65,17 @@ theorem bad_target_never (s : CC) (i : Nat) (ha : i ∉ s.atk)
   apply not_join s i ha
   intro e he hi
   simp [joinOK, ht e he hi]
+
+/-- 508.4a–b: a join request whose destination has no current defending
+player cannot add an attacker to combat. -/
+theorem no_defender_never_joins (s : CC) (id : Nat) (absent : id ∉ s.atk)
+    (invalid : ∀ entry ∈ s.c.ps.s.g.joinAtk.drop s.joined, entry.1 = id →
+      hasJoinDefender s.c.ps.s.g s.c.ps.active s.prot
+        (currentJoinDestination s.c.ps.s.g (joinDestination entry.2)) = false) :
+    id ∉ (absorb s).atk := by
+  apply not_join s id absent
+  intro entry present source
+  simp [joinOK, invalid entry present source]
 
 /-- 506.3c for players: a player who has left the game (lost) can't be attacked by a joining creature -/
 theorem left_player_target (g : Game) (n : Nat) (q : SB.Pl) (hq : g.pls[n]? = some q) (hl : q.lost = true) :

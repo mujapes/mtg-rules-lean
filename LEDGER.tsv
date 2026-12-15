@@ -958,8 +958,8 @@ rule	class	status	theorem	needs	note
 508.3e	behaviour	proved	KwR110d.player_attacked_event	directPlayer def; need trigger theorem for player-attacks-player events	R110: declEvs of the real declaration move (logged by CMove.apply): attacker at player p directly -> playerAttacksPlayer ap p
 508.3f	behaviour	proved	KwR110d.attack_no_unblocked	S508-DeclareAttackersStep	R110: declEvs of the real declaration move (logged by CMove.apply): attack declaration logs no unblocked event; unblocked only at block move (unblocked_event)
 508.4	behaviour	proved	EnterAttacking.joined_attacks		
-508.4a	behaviour	partial	CovR95a.absent_player_never_attacked	S508-DeclareAttackersStep	A departed player cannot be attacked. Need to check the current defending side and protection assignments.
-508.4b	behaviour	partial	CovR95a.absent_player_never_attacked; JoinCombat.bad_target_never	S508-DeclareAttackersStep	A departed player or invalid permanent target blocks the join. Need to check changes to the controller or protector of an existing target.
+508.4a	behaviour	proved-guarded	CovR95a.absent_player_never_attacked; JoinCombat.bad_target_never; JoinCombat.no_defender_never_joins		A missing or invalid destination, or a destination with no live opposing player as controller or protector, prevents the creature joining. A permanent changing between planeswalker and battle uses its current kind.
+508.4b	behaviour	proved-guarded	CovR95a.absent_player_never_attacked; JoinCombat.bad_target_never; JoinCombat.no_defender_never_joins		A missing or invalid destination, or a destination with no live opposing player as controller or protector, prevents the creature joining. A permanent changing between planeswalker and battle uses its current kind.
 508.4c	behaviour	proved	EnterAttacking.noncreature_never_joins		
 508.4d	behaviour	proved	CovR95c.joins_unblocked		
 508.4e	behaviour	proved-guarded	GameValidStack.specified_join_destination; EnterAttacking.joined_attacks		An explicit destination takes precedence over a controller choice regardless of request order. Conflicting requirements reject the entry and repeated matching requests add one attacker.

@@ -7,13 +7,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- THEOREM (508.4): a new joinAtk entry that may join (joinOK: 506.3a-c/f) makes it an attacker -/
 theorem joined_attacks (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.joinAtk.drop s.joined)
-    (hb : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (absorb s).atk := by
+    (hb : joinOK s.c.ps.s.g s.c.ps.active e 0 s.prot = true) : e.1 ∈ (absorb s).atk := by
   by_cases hc : s.atk.contains e.1 = true
   · exact List.mem_append_left _ (List.contains_iff_mem.mp hc)
   · apply List.mem_append_right
     apply List.mem_eraseDups.mpr
     apply List.mem_map.mpr
-    have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e hb
+    have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e s.prot hb
     exact ⟨e, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr he, by simp_all⟩, rfl⟩
 
 /-- THEOREM (508.4c): something that is not a creature on the battlefield never joins -/

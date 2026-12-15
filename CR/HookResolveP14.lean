@@ -175,7 +175,7 @@ theorem run_sneakR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 
     (∃ y ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.objs,
       y.zone = .battlefield ∧ y.p.id = G.fresh ∧ y.p.tapped = true) ∧
     (G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk ∧
-    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) = true →
+    ((G.fresh, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (G.fresh, k, n) 0 M.prot = true →
       regeneratedSince c.c.ps.s.g M.c.ps.s.g G.fresh = false → G.fresh ∈ M.atk) := by
   intro s1 s c tbl W G M c0 Gs D P F hg hpr hw hi hd hb hn hs hx ht hdx h11 hr hf hp hpre he
     hsW hs1 hdn hl hsP hs2

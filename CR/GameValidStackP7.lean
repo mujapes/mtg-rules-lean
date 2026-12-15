@@ -695,19 +695,47 @@ def joinDestination (encoded : Nat × Nat) : ATgt :=
 def joinSpecifications (g : Game) (since id : Nat) : List (Nat × Nat × Nat) :=
   (g.joinAtk.drop since).filter (fun row => row.1 == id && !chosenJoinTarget row.2.1)
 
+/-- If the named permanent changes between planeswalker and battle, the
+attack still refers to the same permanent and uses its current kind. -/
+def currentJoinDestination (g : Game) : ATgt → ATgt
+  | .pl player => .pl player
+  | .pw id =>
+    if (permOf g id).any (fun p => !p.pw && p.hasType SB.CT.battle) then .battle id else .pw id
+  | .battle id =>
+    if (permOf g id).any (fun p => p.pw && !p.hasType SB.CT.battle) then .pw id else .battle id
+
+
 def respectsJoinSpecifications (g : Game) (since : Nat) (entry : Nat × Nat × Nat) : Bool :=
   let specified := joinSpecifications g since entry.1
   (specified.isEmpty || !chosenJoinTarget entry.2.1) &&
-    specified.all (fun row => joinDestination row.2 == joinDestination entry.2)
+    specified.all (fun row =>
+      currentJoinDestination g (joinDestination row.2) == currentJoinDestination g (joinDestination entry.2))
+
+
+def joinDefender (g : Game) (protect : Nat → Option Nat) : ATgt → Option Nat
+  | .pl player => some player
+  | .pw id => (permOf g id).map (·.ctrl)
+  | .battle id =>
+    (protect id).filter (protOK g id) <|>
+      (permOf g id).bind (fun p => if p.battleNS then some p.ctrl else none)
+
+def hasJoinDefender (g : Game) (active : Nat) (protect : Nat → Option Nat) (target : ATgt) : Bool :=
+  (joinDefender g protect target).any (fun p => liveP g p && opposingTeam g active p)
 
 /-- A battlefield creature controlled by the active side joins only
 when its target is legal and satisfies every specification of this entry. -/
-def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) (since : Nat := 0) : Bool :=
+def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) (since : Nat := 0) (protect : Nat → Option Nat := fun _ => none) : Bool :=
   onBfId g e.1 && (permOf g e.1).any (fun p => seatAllowed g ap p.ctrl && !p.hasType SB.CT.battle) &&
-    (joinTgtOK g (joinDestination e.2) && respectsJoinSpecifications g since e)
+    (joinTgtOK g (joinDestination e.2) &&
+      hasJoinDefender g ap protect (currentJoinDestination g (joinDestination e.2)) &&
+      respectsJoinSpecifications g since e)
 
-theorem joinOK_suffix (g : Game) (ap since : Nat) (e : Nat × Nat × Nat)
-    (eligible : joinOK g ap e = true) : joinOK g ap e since = true := by
+theorem joinOK_battle_links (g : Game) (links : List BattleAttack) (ap since : Nat)
+    (entry : Nat × Nat × Nat) (protect : Nat → Option Nat) :
+    joinOK { g with atkB := links } ap entry since protect = joinOK g ap entry since protect := rfl
+
+theorem joinOK_suffix (g : Game) (ap since : Nat) (e : Nat × Nat × Nat) (protect : Nat → Option Nat)
+    (eligible : joinOK g ap e 0 protect = true) : joinOK g ap e since protect = true := by
   have subset : (joinSpecifications g since e.1).Sublist (joinSpecifications g 0 e.1) := by
     unfold joinSpecifications
     rw [List.drop_zero]
@@ -723,10 +751,11 @@ theorem joinOK_suffix (g : Game) (ap since : Nat) (e : Nat × Nat × Nat)
       List.all_eq_true.mp eligible.2.2.2 row (subset.subset present))
 
 theorem specified_join_destination (g : Game) (ap since : Nat) (entry specified : Nat × Nat × Nat)
-    (eligible : joinOK g ap entry since = true)
+    (protect : Nat → Option Nat) (eligible : joinOK g ap entry since protect = true)
     (pending : specified ∈ g.joinAtk.drop since) (source : specified.1 = entry.1)
     (required : chosenJoinTarget specified.2.1 = false) :
-    joinDestination entry.2 = joinDestination specified.2 := by
+    currentJoinDestination g (joinDestination entry.2) =
+      currentJoinDestination g (joinDestination specified.2) := by
   have record : specified ∈ joinSpecifications g since entry.1 :=
     List.mem_filter.mpr ⟨pending, by simp [source, required]⟩
   simp only [joinOK, respectsJoinSpecifications, Bool.and_eq_true] at eligible
@@ -754,10 +783,10 @@ attacker attacks (508.7: no new attack, no event; 508.7c: only when legal) -/
 def absorbA (s : CC) : CC :=
   let g := s.c.ps.s.g
   let requests := (g.joinAtk.drop s.joined).eraseDups
-  let nw := requests.filter fun e => joinOK g s.c.ps.active e s.joined && !s.atk.contains e.1
+  let nw := requests.filter fun e => joinOK g s.c.ps.active e s.joined s.prot && !s.atk.contains e.1
   { s with atk := s.atk ++ (nw.map (·.1)).eraseDups, joined := g.joinAtk.length,
            dfd := fun i => match nw.find? (·.1 == i) with
-             | some e => joinDestination e.2 | none => s.dfd i }
+             | some e => currentJoinDestination g (joinDestination e.2) | none => s.dfd i }
 
 /-- W3b (509.4): the creatures put onto the battlefield blocking join the blocks when legal -/
 def absorbB (s1 : CC) : CC :=

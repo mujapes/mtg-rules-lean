@@ -58,13 +58,13 @@ theorem apply_pass_g (R ctr cpy dest tgt legal X) (c : CC) :
 /-- 508.4 (R21): the absorb that ends every move puts a not-yet-absorbed joinAtk row whose
 creature passes joinOK into CC.atk (and prune keeps it: joinOK says it is on the battlefield) -/
 theorem absorb_prune_atk (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.joinAtk.drop s.joined)
-    (hj : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (prune (absorb s)).atk := by
+    (hj : joinOK s.c.ps.s.g s.c.ps.active e 0 s.prot = true) : e.1 ∈ (prune (absorb s)).atk := by
   have hb : onBfId s.c.ps.s.g e.1 = true := by simp [joinOK] at hj; exact hj.1.1
   simp only [prune, absorb, absorbB, absorbA, List.mem_filter, List.mem_append, List.mem_eraseDups, List.mem_map]
   refine ⟨?_, hb⟩
   by_cases hc : s.atk.contains e.1 = true
   · exact Or.inl (by simpa using hc)
-  · have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e hj
+  · have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e s.prot hj
     exact Or.inr ⟨e, ⟨he, by simpa [eligible] using hc⟩, rfl⟩
 
 /-- 508.4 inside the pass move: a row the move's resolution appended to joinAtk (beyond the
@@ -72,7 +72,8 @@ rows already absorbed) whose creature passes joinOK is attacking (CC.atk) when t
 theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × Nat)
     (he : e ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk.drop c.joined)
     (hj : joinOK ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g
-      ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e = true)
+      ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.active e 0
+      ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).prot = true)
     (hr : regeneratedSince c.c.ps.s.g ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g e.1 = false) :
     e.1 ∈ ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).atk := by
   let pass := (CMove.t (.base .pass)).apply0 R ctr cpy dest tgt legal X c
@@ -80,11 +81,11 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
   have he' : e ∈ prior.c.ps.s.g.joinAtk.drop prior.joined := by
     rw [show prior.joined = c.joined from rfl]
     simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, prior, pass] using he
-  have hj' : joinOK prior.c.ps.s.g prior.c.ps.active e = true := by
-    simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, joinOK,
-      onBfId, permOf, joinTgtOK, seatAllowed, teamTurns, shared, teamOf, respectsJoinSpecifications,
-      joinSpecifications, prior, pass] using hj
-  have keeps := absorb_prune_atk prior e he' hj'
+  let accepted := prune (pruneRegenerated c (absorbM (.t (.base .pass)) prior))
+  change joinOK { prior.c.ps.s.g with atkB := battleChanges (.t (.base .pass)) c prior accepted }
+    prior.c.ps.active e 0 prior.prot = true at hj
+  rw [joinOK_battle_links] at hj
+  have keeps := absorb_prune_atk prior e he' hj
   have membership := List.mem_filter.mp keeps
   refine List.mem_filter.mpr ⟨(pruneRegenerated_attacker _ _ _).mpr ⟨membership.1, hr⟩, membership.2⟩
 
@@ -137,7 +138,7 @@ theorem lstep_sneak (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn) 
     (∃ y ∈ (lstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s.g.objs,
       y.zone = .battlefield ∧ y.p.id = F ∧ y.p.tapped = true) ∧
     (F, k, n) ∈ M.c.ps.s.g.joinAtk ∧
-    ((F, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (F, k, n) = true →
+    ((F, k, n) ∈ M.c.ps.s.g.joinAtk.drop c.joined → joinOK M.c.ps.s.g M.c.ps.active (F, k, n) 0 M.prot = true →
       regeneratedSince c.c.ps.s.g M.c.ps.s.g F = false → F ∈ M.atk) := by
   intro F M
   have he := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
