@@ -401,6 +401,15 @@ private def commitAttack (payment : CostGate.DeclarationPayment) : Option FC :=
   game.cc.attacksDeclared && game.cc.atk == [5] && game.cc.c.ps.s.stack.isEmpty &&
     (CostGate.poolOf game 0).c == 0 && (findBf game.cc.c.ps.s.g 13).any (·.p.tapped)
 
+private def quotedAttackWithOffers (selected : List Nat) : Option CostGate.DeclarationPayment :=
+  CostGate.quoteAttack attackPaymentCosts attackPaymentRules attackWithMana [(5, .pl 1)]
+    [{ colored := {}, generic := 1 }] selected
+
+#guard ((quotedAttackWithOffers []).bind commitAttack).any (·.cc.attacksDeclared)
+#guard ((quotedAttackWithOffers [0]).bind commitAttack).isNone
+#guard (quotedAttackWithOffers [0, 0]).isNone
+#guard (quotedAttackWithOffers [1]).isNone
+
 private def competingAttackRequirements : DeclGate.DRules :=
   { aTgts := fun _ => [.pl 1, .pl 2]
     aReqs := fun _ => [fun attacks => attacks.contains (5, .pl 2)] }

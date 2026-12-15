@@ -122,6 +122,19 @@ private theorem opts_targets (targets : List ATgt) :
       · exact allowed
       · exact opts_targets targets creatures rest candidate entry later
 
+private theorem opts_attacker_sublist (targets : List ATgt) :
+    ∀ (creatures : List Nat) (attacks : ADecl), attacks ∈ opts targets creatures →
+      (attacks.map Prod.fst).Sublist creatures
+  | [], attacks, possible => by
+    simp [opts] at possible
+    subst attacks
+    exact .slnil
+  | creature :: creatures, attacks, possible => by
+    simp only [opts, List.mem_append, List.mem_flatMap, List.mem_map] at possible
+    rcases possible with old | ⟨target, _, rest, candidate, rfl⟩
+    · exact .cons creature (opts_attacker_sublist targets creatures attacks old)
+    · exact .cons_cons creature (opts_attacker_sublist targets creatures rest candidate)
+
 /-- A supplied target is a candidate only if the combat loop could
 accept it for this declaration. -/
 def atkCands (D : DRules) (s : FC) : List ADecl :=
@@ -314,6 +327,31 @@ theorem repeat_block_refused (D : DRules) (s : FC) (B : BDecl) (h : s.cc.blocksD
 theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
     as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as = true := by
   simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
+
+/-- On a board with unique object IDs, candidates admitted by the
+attack gate also pass the ordinary loop's proposal check. -/
+theorem gate_attack_proposal (D : DRules) (s : FC) (attacks : ADecl)
+    (unique : Valid₂ s.cc.c.ps.s.g) (accepted : gate D s (.attack attacks) = true) :
+    attackProposalOK s.cc.c.ps.s.g.pls.length s attacks = true := by
+  let g := s.cc.c.ps.s.g
+  have possible := (gate_atk accepted).1
+  have sub := opts_attacker_sublist _ _ _ possible
+  have eligibleUnique : (Gm.eligible g s.pos.active).Nodup := by
+    unfold Gm.eligible
+    exact (List.filter_sublist.map (fun o : GO => o.p.id)).nodup unique
+  have fresh : s.cc.attacksDeclared = false := by
+    by_cases declared : s.cc.attacksDeclared = true
+    · rw [repeat_attack_refused D s attacks declared] at accepted
+      contradiction
+    · exact Bool.eq_false_iff.mpr declared
+  have noDuplicates := sub.nodup (List.filter_sublist.nodup eligibleUnique)
+  simp only [attackProposalOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+  refine ⟨⟨fresh, noDuplicates⟩, ?_⟩
+  intro entry present
+  have member := sub.subset (List.mem_map_of_mem (f := Prod.fst) present)
+  have ⟨eligible, absent⟩ := List.mem_filter.mp member
+  exact ⟨⟨List.contains_iff_mem.mpr eligible, by simpa using absent⟩,
+    atkCands_target_checks D s attacks entry possible present⟩
 
 /-- An accepted declaration satisfies the whole-group restriction
 and the restriction for the specified defender. -/

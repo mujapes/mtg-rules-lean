@@ -1,5 +1,6 @@
 import CR.DeclGate
 import CR.Casting
+import CR.CostMod
 /-!
 # 508.1h-j / 509.1d-f: costs to attack and to block (GAPS 295)
 Cards like Ghostly Prison put a cost on attacking. The active player totals the cost of the
@@ -78,6 +79,23 @@ def quote (C : CRules) (R : Rules) (s : FC) (input : FIn) : Option DeclarationPa
     (costOf C s input).map (fun (payer, cost) => ⟨s, input, payer, cost⟩)
   else none
 
+/-- Each offered attack cost may be selected by its index. The same
+offer cannot be charged twice and a missing offer invalidates the choice. -/
+def chosenAttackCosts (offers : List Cost) (selected : List Nat) : Option (List Cost) :=
+  if selected.Nodup then selected.mapM (fun index => offers[index]?) else none
+
+def quoteAttack (C : CRules) (R : Rules) (s : FC) (attacks : ADecl)
+    (offers : List Cost) (selected : List Nat) : Option DeclarationPayment := do
+  let optional ← chosenAttackCosts offers selected
+  let quoted := { C with
+    aCost := fun game declaration => optional.foldl Cost.add (C.aCost game declaration) }
+  quote quoted R s (.attack attacks)
+
+theorem quoteAttack_rejects_repeated_offer (C : CRules) (R : Rules) (s : FC) (attacks : ADecl)
+    (offers : List Cost) (selected : List Nat) (repeated : ¬ selected.Nodup) :
+    quoteAttack C R s attacks offers selected = none := by
+  simp [quoteAttack, chosenAttackCosts, repeated]
+
 /-- Use the paying-a-cost permission for this payer only. The mana
 ability resolves directly, without granting priority or using the stack. -/
 def fund (R : Rules) (payment : DeclarationPayment) (source ability : Nat) : DeclarationPayment :=
@@ -111,6 +129,18 @@ theorem quote_locks_initial_cost (C : CRules) (R : Rules) (s : FC) (input : FIn)
       subst payment
       exact ⟨rfl, rfl, rfl⟩
   · contradiction
+
+theorem quoteAttack_locks_selected_costs (C : CRules) (R : Rules) (s : FC) (attacks : ADecl)
+    (offers : List Cost) (selected : List Nat) (optional : List Cost)
+    (payment : DeclarationPayment) (selectedOK : chosenAttackCosts offers selected = some optional)
+    (quoted : quoteAttack C R s attacks offers selected = some payment) :
+    payment.cost = optional.foldl Cost.add (C.aCost s attacks) := by
+  let withOptional := { C with
+    aCost := fun game declaration => optional.foldl Cost.add (C.aCost game declaration) }
+  have locked : quote withOptional R s (.attack attacks) = some payment := by
+    simpa [quoteAttack, selectedOK, withOptional] using quoted
+  have initial := (quote_locks_initial_cost withOptional R s (.attack attacks) payment locked).2.2
+  exact (congrArg Prod.snd (Option.some.inj initial)).symm
 
 theorem fund_locks_cost (R : Rules) (payment : DeclarationPayment) (source ability : Nat) :
     let funded := fund R payment source ability
