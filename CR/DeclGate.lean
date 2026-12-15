@@ -541,7 +541,8 @@ theorem submitBlockGroup_commit (s : FC) (submitted : List (Nat × BDecl))
 strike step can still follow the priority window after first strike. -/
 def initialCombatAnnouncementPending (s : FC) : Bool :=
   !s.cc.c.ps.stepDone &&
-    ((s.pos.step == .blockers && !s.cc.blocksDeclared) ||
+    ((s.pos.step == .attackers && !s.cc.attacksDeclared) ||
+      (s.pos.step == .blockers && !s.cc.blocksDeclared) ||
       (s.pos.step == .damage && s.cc.stage == 0 && s.cc.c.ps.s.stack.isEmpty))
 
 /-- Keep an in-progress combat announcement in the runner state.
@@ -564,6 +565,7 @@ private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (sta
   | .blockers groups, .blockers defender blocks => blockers groups defender blocks
   | .none, .damage player assignments => damage [] player assignments
   | .damage groups, .damage player assignments => damage groups player assignments
+  | .none, .game (.attack attacks) => { game := applyInput state.game (.attack attacks) }
   | .none, .game (.block []) =>
     match orderedBlocks n state.game [] with
     | none => state
@@ -660,6 +662,7 @@ private theorem declarationStepUsing_preserves (n : Nat) (applyInput : FC → FI
     | damage groups => exact damageGroup (.damage groups) groups player assignments
   | game i =>
     cases i with
+    | attack attacks => cases pending <;> first | exact valid | exact ordinary game (.attack attacks) valid
     | block blocks => cases pending <;> cases blocks <;> first | exact valid | exact emptyBlocks
     | fight assignments => cases pending <;> cases assignments <;> first | exact valid | exact emptyDamage
     | concede player => cases pending <;> exact ordinary game (.concede player) valid

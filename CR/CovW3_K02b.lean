@@ -526,6 +526,11 @@ private def runAnnouncements (rules : DeclGate.DRules) (start : FC)
     (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
     {} false inputs ⟨start, .none⟩
 
+#guard (runAnnouncements {} singleDefenderDeclaration [.game (.m .pass)]).game.cc.c.ps.passes == 0
+#guard (runAnnouncements {} singleDefenderDeclaration [.game (.attack []), .game (.m .pass)]).game.cc.c.ps.passes == 1
+#guard (runAnnouncements competingAttackRequirements singleDefenderDeclaration
+  [.game (.attack [(5, .pl 2)]), .game (.m .pass)]).game.cc.c.ps.passes == 0
+
 #guard (runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration [.game (.m .pass)]).game.cc.c.ps.passes == 0
 #guard (runAnnouncements {} threePlayerDamage [.game (.m .pass)]).game.cc.c.ps.passes == 0
 #guard (runAnnouncements {} afterFirstStrikeDamage [.game (.m .pass)]).game.cc.c.ps.passes == 1
