@@ -146,6 +146,9 @@ def blkPairs (s : FC) : BDecl :=
 def blkCands (s : FC) : List BDecl :=
   (subsets (blkPairs s)).filter (blockProposalOK { s.cc with blocksDeclared := false })
 
+theorem nil_blkCands (s : FC) : [] ∈ blkCands s :=
+  List.mem_filter.mpr ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep]⟩
+
 theorem blkCands_proposal (s : FC) (blocks : BDecl) (fresh : s.cc.blocksDeclared = false)
     (candidate : blocks ∈ blkCands s) : blockProposalOK s.cc blocks = true := by
   have legal := (List.mem_filter.mp candidate).2
@@ -408,9 +411,7 @@ theorem exists_ok (D : DRules) (s : FC) :
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩,
    fun hfirst h => by
-     have empty : [] ∈ blkCands s := List.mem_filter.mpr
-       ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep]⟩
-     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], empty, h⟩
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_blkCands s, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩⟩
 
 end CR.DeclGate

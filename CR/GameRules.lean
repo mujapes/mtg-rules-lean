@@ -179,7 +179,7 @@ theorem passOK_none (s : FC) (i : FIn) : passOK {} s i = true := by
     exact ⟨nil_opts _ _, by simp [Req.maxOK, Req.count]⟩
   have hb (h : s.cc.blocksDeclared = false) : gate {} s (.block []) = true := by
     simp only [gate, h, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨nil_subsets _, by simp [Req.maxOK, Req.count]⟩
+    exact ⟨nil_blkCands s, by simp [Req.maxOK, Req.count]⟩
   cases i with
   | m mv _ =>
     cases mv <;> cases hA : s.cc.attacksDeclared <;> cases hB : s.cc.blocksDeclared <;>
