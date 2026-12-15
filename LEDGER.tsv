@@ -2786,8 +2786,8 @@ rule	class	status	theorem	needs	note
 724.5b	behaviour	open		B9	
 724.6	behaviour	proved-guarded	PlayerControlLoop.only_player_concedes	B9	Only the affected seat can submit its own concession at the player-control input boundary.
 724.7	behaviour	open		B9	
-724.8	behaviour	open		B9	
-724.9	behaviour	open		B9	
+724.8	behaviour	proved-guarded	PlayerControl.own_choices_without_grant	B9	A player who is not controlled retains their own decisions while controlling another seat.
+724.9	behaviour	proved-guarded	PlayerControl.self_grant	B9	An active grant to a living seat’s own player leaves that player responsible for its decisions.
 725.1	behaviour	open		B5	W3 not built: ending the turn needs an FC-level step (the only level holding the turn position): designed as endPrep = exile every spell on the stack (leaveStack .exile), drop the waiting list, the 117.5 window, then position to the end step with stepDone so the normal advance enters cleanup (end step skipped: no begin triggers). fcstep is unfolded by 25 proofs in 14 modules and in the simp sets of 34 modules; each needs an endReq = 0 hypothesis or a new case: not attempted in W3
 725.1a	behaviour	open		B5	W3 not built: as 725.1 (dropping the waiting list is part of the FC-level end step)
 725.1b	behaviour	open		B5	W3 not built: as 725.1 (exiling the stack incl. the resolving object: ext 11 exZ for the resolving spell, leaveStack .exile for the rest)
