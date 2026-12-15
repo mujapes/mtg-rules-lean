@@ -336,6 +336,20 @@ subjects excludes objects that are phased out when the effect starts. -/
 def phasedEffectTarget (g : Game) (target : Nat) : Bool :=
   (g.objs.map (fun o => (o.p.id, o.zone))).any fun (id, zone) => id == target && zone == .phased
 
+/-- 400.4a and 708.3: the prospective face-down permanent is eligible
+to enter regardless of the card types printed on its face. -/
+def canMoveCardIn (g : Game) (z : Zone) (o : GO) : Bool :=
+  if z == .battlefield && g.down.any (·.1 == g.fresh) then !fixd o else canMoveCard z o
+
+@[simp] theorem canMoveCardIn_other (g : Game) (z : Zone) (o : GO) (other : z ≠ .battlefield) :
+    canMoveCardIn g z o = canMoveCard z o := by
+  simp [canMoveCardIn, other]
+
+theorem canMoveCardIn_faceUp (g : Game) (o : GO)
+    (up : g.down.any (·.1 == g.fresh) = false) :
+    canMoveCardIn g .battlefield o = nbfx .battlefield o := by
+  simp [canMoveCardIn, canMoveCard, up]
+
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
   | .primsK src ps, g => ps.foldl (primD (srcOf g src) src) g
@@ -346,7 +360,7 @@ def EffI.run : EffI → Game → Game
       let query := fun o => o.zone != .stack && (nbfx z o && q o)
       StickerClock.renewSelected query z g (entZ z g (moveFirst query z g))   -- 400.4a; never pulls a spell off the stack
   | .move t z, g => if z = .stack ∨ z = .outside then g else
-      StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g))   -- 400.4a: an instant/sorcery stays put
+      StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCardIn g z o && o.p.id == t)) z g))
   | .tap t on, g => setTap g t on
   | .control t pl, g => if liveP g pl = false ∨ phasedEffectTarget g t = true then g else { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 800.4b (R111): never to a player who left   -- 613.1b: also a layer-2 record (611.2a: no stated end)
   | .animate t, g => { onObj g t animF with teffs := if phasedEffectTarget g t then g.teffs
@@ -475,7 +489,7 @@ theorem EffI.valid : ∀ (e : EffI) (g : Game), Valid12 g → Valid12 (e.run g)
       simp only [EffI.run]
       split
       · exact h
-      · let moved := entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g)
+      · let moved := entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCardIn g z o && o.p.id == t)) z g)
         exact transfer_fresh_le moved (StickerClock.renewMoved g moved) rfl
           (StickerClock.renewMoved_fresh_le g moved) (entZ_valid _ _ _ (moveFirst_valid _ z g h))
   | .tap t on, g, h => setTap_valid g t on h

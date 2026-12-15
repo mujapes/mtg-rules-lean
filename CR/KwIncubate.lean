@@ -144,43 +144,67 @@ theorem incubator_does_not_flip_twice (frontName id : Nat) (g : Game)
     (back : TransformLoop.backUp g id = true) : (transformIncubator frontName id).run g = g := by
   simp [transformIncubator, back, EffI.run, runPrims]
 
-/-- 701.40a/701.58a (R24): put card t onto the battlefield and turn the NEW object face down with
-profile prof; 701.40f/701.58f: if the card did not get onto the battlefield (no new object: the
-object counter did not move), nothing is turned face down -/
-def downOnto (t : Nat) (prof : (Int × Int) × Nat) : EffI :=
-  .bind (.move t .battlefield) (fun j => .look (fun g => if j < g.fresh then 1 else 0)
-    (fun b => if b = 1 then markDownE j prof else .prims 0 []))
+/-- Cancel the provisional profile if entry was prevented or redirected. -/
+def finishDownEntry (id : Nat) (g : Game) : Game :=
+  if (findBf g id).isSome && id < g.fresh then g else
+    { g with down := g.down.filter (·.1 != id), dkwp := g.dkwp.filter (·.1 != id) }
 
-/-- 701.40a: manifest = face down with the 2/2 profile -/
+theorem finishDownEntry_book (id : Nat) : BookOnly (finishDownEntry id) := by
+  intro g
+  unfold finishDownEntry
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- 708.3, 701.40a, 701.58a: establish the prospective face-down
+profile before the replacement-aware move. -/
+def downOntoK (t : Nat) (prof : (Int × Int) × Nat) (kps : List (Nat × Nat)) : EffI :=
+  .look (·.fresh) fun id =>
+    .seq (faceDownKE id prof kps)
+      (.seq (.move t .battlefield) (.book (finishDownEntry id) (finishDownEntry_book id)))
+
+def downOnto (t : Nat) (prof : (Int × Int) × Nat) : EffI := downOntoK t prof []
+
 def manifestE (t : Nat) : EffI := downOnto t prof22
 
-theorem downOnto_moved (g : Game) (t : Nat) (prof) (h : g.fresh < ((EffI.move t .battlefield).run g).fresh) :
-    (downOnto t prof).run g = turnDown ((EffI.move t .battlefield).run g) g.fresh prof := by
-  have e : (downOnto t prof).run g = ((fun b => if b = 1 then markDownE g.fresh prof else EffI.prims 0 [])
-      (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
-  rw [e, if_pos h]; rfl
+theorem downOntoK_run (g : Game) (t : Nat) (prof kps) :
+    (downOntoK t prof kps).run g =
+      finishDownEntry g.fresh ((EffI.move t .battlefield).run (turnDownK g g.fresh prof kps)) := rfl
 
-/-- 701.40f/701.58f: the card stayed where it was: nothing is turned face down -/
-theorem downOnto_blocked (g : Game) (t : Nat) (prof) (h : ¬ g.fresh < ((EffI.move t .battlefield).run g).fresh) :
-    (downOnto t prof).run g = (EffI.move t .battlefield).run g := by
-  have e : (downOnto t prof).run g = ((fun b => if b = 1 then markDownE g.fresh prof else EffI.prims 0 [])
-      (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
-  rw [e, if_neg h]; rfl
+theorem downOntoK_blocked (id : Nat) (g : Game)
+    (blocked : (findBf g id).isNone ∨ g.fresh ≤ id) :
+    (finishDownEntry id g).down = g.down.filter (·.1 != id) ∧
+    (finishDownEntry id g).dkwp = g.dkwp.filter (·.1 != id) := by
+  rcases blocked with missing | unchanged
+  · cases found : findBf g id <;> simp_all [finishDownEntry]
+  · simp [finishDownEntry, Nat.not_lt.mpr unchanged]
 
-/-- 701.40a/708.2a: the manifested object is face down with the 2/2 profile -/
-theorem manifest_down (g : Game) (t : Nat) (hm : g.fresh < ((EffI.move t .battlefield).run g).fresh)
-    (h : downOf ((EffI.move t .battlefield).run g) g.fresh = none) :
-    downOf ((manifestE t).run g) g.fresh = some prof22 := by
-  unfold manifestE; rw [downOnto_moved g t _ hm, turnDown_new _ _ _ h]; simp [downOf]
+private theorem move_down_records (g : Game) (t : Nat) (z : Zone) :
+    ((EffI.move t z).run g).down = g.down ∧ ((EffI.move t z).run g).dkwp = g.dkwp := by
+  simp only [EffI.run]
+  split
+  · exact ⟨rfl, rfl⟩
+  · unfold StickerClock.renewMoved entZ moveFirst
+    split <;> (split <;> exact ⟨rfl, rfl⟩)
 
-/-- 708.3: turning it face down adds no object and no event beyond the move -/
-theorem manifest_objs (g : Game) (t : Nat) :
-    ((manifestE t).run g).objs = ((EffI.move t .battlefield).run g).objs ∧
-    ((manifestE t).run g).evs = ((EffI.move t .battlefield).run g).evs := by
-  unfold manifestE
-  by_cases hm : g.fresh < ((EffI.move t .battlefield).run g).fresh
-  · rw [downOnto_moved g t _ hm]; exact ⟨run_objs _ _ _, run_evs _ _ _⟩
-  · rw [downOnto_blocked g t _ hm]; exact ⟨rfl, rfl⟩
+theorem downOntoK_moved (g : Game) (t : Nat) (prof kps)
+    (fresh : downOf g g.fresh = none)
+    (entered : let moved := (EffI.move t .battlefield).run (turnDownK g g.fresh prof kps)
+      (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh) :
+    downOf ((downOntoK t prof kps).run g) g.fresh = some prof ∧
+      downNow ((downOntoK t prof kps).run g) g.fresh = true ∧
+      downKwp ((downOntoK t prof kps).run g) g.fresh = kps := by
+  rw [downOntoK_run]
+  change _ ∧ _ at entered
+  rw [finishDownEntry, if_pos (by simp [entered.1, entered.2])]
+  have records := move_down_records (turnDownK g g.fresh prof kps) t .battlefield
+  have reads := turnDownK_reads g g.fresh prof kps fresh
+  simpa only [downOf, downNow, downKwp, records.1, records.2] using reads
+
+theorem manifest_down (g : Game) (t : Nat)
+    (fresh : downOf g g.fresh = none)
+    (entered : let moved := (EffI.move t .battlefield).run (turnDownK g g.fresh prof22 [])
+      (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh) :
+    downOf ((manifestE t).run g) g.fresh = some prof22 :=
+  (downOntoK_moved g t prof22 [] fresh entered).1
 
 /-- 701.62a: manifest the chosen card m, then the other card r goes to the graveyard -/
 def dreadCore (m r : Nat) : EffI := .seq (manifestE m) (.move r .graveyard)
@@ -188,64 +212,41 @@ def dreadCore (m r : Nat) : EffI := .seq (manifestE m) (.move r .graveyard)
 theorem dread_run (g : Game) (m r : Nat) :
     (dreadCore m r).run g = (EffI.move r .graveyard).run ((manifestE m).run g) := rfl
 
-/-- 701.62a: the manifested card is face down after the whole instruction: putting the other card
-into the graveyard does not touch the face-down record -/
-theorem dread_down (g : Game) (m r : Nat) (hm : g.fresh < ((EffI.move m .battlefield).run g).fresh)
-    (h : downOf ((EffI.move m .battlefield).run g) g.fresh = none) :
+theorem dread_down (g : Game) (m r : Nat)
+    (fresh : downOf g g.fresh = none)
+    (entered : let moved := (EffI.move m .battlefield).run (turnDownK g g.fresh prof22 [])
+      (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh) :
     downOf ((dreadCore m r).run g) g.fresh = some prof22 := by
   rw [dread_run]
-  have e : ((EffI.move r .graveyard).run ((manifestE m).run g)).down = ((manifestE m).run g).down := by
-    simp only [EffI.run]; split
-    · rfl
-    · simp [moveFirst]; split <;> rfl
-  have e2 : downOf ((EffI.move r .graveyard).run ((manifestE m).run g)) g.fresh = downOf ((manifestE m).run g) g.fresh := by
-    simp only [downOf, e]
-  rw [e2]; exact manifest_down g m hm h
+  simpa only [downOf, (move_down_records ((manifestE m).run g) r .graveyard).1] using
+    manifest_down g m fresh entered
 
-/-- 701.58a cloak: face down with the 2/2 profile carrying ward (keyword bit Flag.ward) and, R27
-(GAPS 330a), the ward cost {2} as the profile's keyword parameter (Game.dkwp) -/
 def profCloak : (Int × Int) × Nat := ((2, 2), 2 ^ SB.Flag.ward)
-
 def cloakKps : List (Nat × Nat) := [(SB.Flag.ward, 2)]
-
-/-- downOnto with profile keyword parameters -/
-def downOntoK (t : Nat) (prof : (Int × Int) × Nat) (kps : List (Nat × Nat)) : EffI :=
-  .bind (.move t .battlefield) (fun j => .look (fun g => if j < g.fresh then 1 else 0)
-    (fun b => if b = 1 then faceDownKE j prof kps else .prims 0 []))
-
-theorem downOntoK_moved (g : Game) (t : Nat) (prof kps) (h : g.fresh < ((EffI.move t .battlefield).run g).fresh) :
-    (downOntoK t prof kps).run g = turnDownK ((EffI.move t .battlefield).run g) g.fresh prof kps := by
-  have e : (downOntoK t prof kps).run g = ((fun b => if b = 1 then faceDownKE g.fresh prof kps else EffI.prims 0 [])
-      (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
-  rw [e, if_pos h]; rfl
-
-/-- 701.58f: nothing got onto the battlefield: nothing face down, no parameters recorded -/
-theorem downOntoK_blocked (g : Game) (t : Nat) (prof kps) (h : ¬ g.fresh < ((EffI.move t .battlefield).run g).fresh) :
-    (downOntoK t prof kps).run g = (EffI.move t .battlefield).run g := by
-  have e : (downOntoK t prof kps).run g = ((fun b => if b = 1 then faceDownKE g.fresh prof kps else EffI.prims 0 [])
-      (if g.fresh < ((EffI.move t .battlefield).run g).fresh then 1 else 0)).run ((EffI.move t .battlefield).run g) := rfl
-  rw [e, if_neg h]; rfl
-
 def cloakE (t : Nat) : EffI := downOntoK t profCloak cloakKps
 
-theorem cloak_down (g : Game) (t : Nat) (hm : g.fresh < ((EffI.move t .battlefield).run g).fresh)
-    (h : downOf ((EffI.move t .battlefield).run g) g.fresh = none) :
-    downOf ((cloakE t).run g) g.fresh = some profCloak := by
-  unfold cloakE; rw [downOntoK_moved g t _ _ hm]; exact (turnDownK_reads _ _ _ _ h).1
+theorem cloak_down (g : Game) (t : Nat)
+    (fresh : downOf g g.fresh = none)
+    (entered : let moved := (EffI.move t .battlefield).run (turnDownK g g.fresh profCloak cloakKps)
+      (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh) :
+    downOf ((cloakE t).run g) g.fresh = some profCloak :=
+  (downOntoK_moved g t profCloak cloakKps fresh entered).1
 
-/-- THEOREM (701.58a + 702.21a, GAPS 330a): the cloaked object (the new object, id = the old
-object counter), with no layer-6 effects on it, has exactly one ward instance and it costs {2},
-whatever the card's printed ward costs; so GameTrig.wardFires asks {2} for it -/
-theorem cloak_ward (g : Game) (t : Nat) (o : GO) (hm : g.fresh < ((EffI.move t .battlefield).run g).fresh)
-    (h : downOf ((EffI.move t .battlefield).run g) g.fresh = none) (hid : o.p.id = g.fresh)
-    (hk : kwPEffsOf ((cloakE t).run g) o = []) (hP : lsAllP ((cloakE t).run g) = []) (hX : (((cloakE t).run g).ext lsTag).filterMap (UNow.uX ((cloakE t).run g)) = [])
+theorem cloak_ward (g : Game) (t : Nat) (o : GO)
+    (fresh : downOf g g.fresh = none) (hid : o.p.id = g.fresh)
+    (entered : let moved := (EffI.move t .battlefield).run (turnDownK g g.fresh profCloak cloakKps)
+      (findBf moved g.fresh).isSome = true ∧ g.fresh < moved.fresh)
+    (hk : kwPEffsOf ((cloakE t).run g) o = []) (hP : lsAllP ((cloakE t).run g) = [])
+    (hX : (((cloakE t).run g).ext lsTag).filterMap (UNow.uX ((cloakE t).run g)) = [])
     (hT : ((cloakE t).run g).txt.filter (·.1 == o.p.id) = []) :
     wardCosts ((cloakE t).run g) o = [2] := by
-  have e : (cloakE t).run g = turnDownK ((EffI.move t .battlefield).run g) g.fresh profCloak cloakKps := by
-    unfold cloakE; exact downOntoK_moved g t _ _ hm
-  have r := turnDownK_reads _ g.fresh profCloak cloakKps h
-  have hd : downNow ((cloakE t).run g) o.p.id = true := by rw [e, hid]; exact r.2.1
-  unfold wardCosts; rw [kwP6_down _ o hd hk hP hX hT, hid, e, r.2.2]; rfl
+  have read := downOntoK_moved g t profCloak cloakKps fresh entered
+  have down : downNow ((cloakE t).run g) o.p.id = true := by rw [hid]; exact read.2.1
+  unfold wardCosts
+  rw [kwP6_down _ o down hk hP hX hT, hid]
+  unfold cloakE
+  rw [read.2.2]
+  rfl
 
 /-- 701.40e/701.58e: several cards, one at a time, in the listed order -/
 def manyE (f : Nat → EffI) (ts : List Nat) : EffI := ts.foldr (fun t e => .seq (f t) e) (.prims 0 [])

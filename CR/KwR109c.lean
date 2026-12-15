@@ -95,7 +95,7 @@ theorem exile_from_anywhere (g : Game) (t : Nat) (o : GO) (pre post : List GO) (
     (EffI.move t .exile).run g = StickerClock.renewMoved g
       { g with objs := pre ++ ({ o with zone := .exile, p := ({ o.p with id := g.fresh, ctrl := zctl o .exile, ts := g.fresh }).reborn } :: post),
                fresh := g.fresh + 1, evs := g.evs ++ [.zone t g.fresh o.zone .exile] } := by
-  simp only [EffI.run, canMoveCard_other .exile _ (by decide)]
+  simp only [EffI.run, canMoveCardIn_other g .exile _ (by decide), canMoveCard_other .exile _ (by decide)]
   rw [if_neg (by simp), moveFirst_split _ _ g o pre post hs
     (fun x hx => by
       by_cases h : x.p.id = t

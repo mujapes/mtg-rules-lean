@@ -262,7 +262,7 @@ theorem EffI.keeps : ∀ (e : EffI) (g : Game), Valid12 g → Keeps g (e.run g)
   | .token p, g, _ => keeps_create g p
   | .tokenOf pk, g, _ => by simp only [EffI.run]; split; exact keeps_create g _; exact fun o ho hz => ⟨o, ho, rfl, hz⟩
   | .first q z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => nbfx z o && q o) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
-  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => canMoveCard z o && o.p.id == t) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
+  | .move t z, g, _ => by simp only [EffI.run]; split; exact fun o ho hz => ⟨o, ho, rfl, hz⟩; exact keeps_trans _ _ _ (keeps_first (fun o => canMoveCardIn g z o && o.p.id == t) z g) (keeps_of_map _ _ (entZ_idz _ _ _))
   | .tap t on, g, _ => by
       unfold EffI.run setTap; split
       · exact fun o ho hz => ⟨o, ho, rfl, hz⟩

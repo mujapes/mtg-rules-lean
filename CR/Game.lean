@@ -392,8 +392,12 @@ def opponentDamageThisTurn (g : Game) (controller : Nat) : Nat :=
     | .dmgPl _ recipient amount _ => if teamOf g recipient != teamOf g controller then some amount else none
     | _ => none).sum
 
+/-- 708.3: the object has its face-down characteristics as it enters. -/
+def faceDownEntry (g : Game) (o : GO) : Bool :=
+  g.down.any (·.1 == o.p.id)
+
 def bloodthirstCounters (g : Game) (o : GO) : Nat :=
-  let abilities := o.p.kwp
+  let abilities := if faceDownEntry g o then [] else o.p.kwp
   if abilities.any (fun q => q.1 == bloodthirstFlag || q.1 == bloodthirstXFlag) then
     let damage := opponentDamageThisTurn g o.p.ctrl
     if damage = 0 then 0 else
@@ -551,13 +555,16 @@ def Game.entH (_g : Game) : List (Nat × Nat) → List (Nat × Nat) → (Nat →
 /-- 508.4/702.190b: it enters attacking the defender recorded for the sneak cast (ext 23) -/
 def Game.entJ (_g : Game) : (Nat → List (List Int)) → GO → Option (Nat × Nat) :=
   fun ext o => EntR.sneakTgtV ext o.p.id
+def entryLore (g : Game) (o : GO) (p : Perm) : Nat :=
+  if faceDownEntry g o then 0 else EntR.loreAdd g.ext o p.kwp
+
 /-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
 with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
 an object printed with alternative sets of characteristics has only its normal set there -/
 def entO (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
   if z = .battlefield then
     { p with tapped := p.tapped || g.entT o, plus := p.plus + g.entP1 o,
-             lore := p.lore + if o.zone = .stack then 0 else EntR.loreAdd g.ext o p.kwp }
+             lore := p.lore + if o.zone = .stack then 0 else entryLore g o p }
   else nrmP o p
 
 /-- R54 (GAPS 340): the resolving-spell entry hook (Game.entH) on the loop's own path (moveStackObj):

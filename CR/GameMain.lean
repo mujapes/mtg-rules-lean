@@ -128,12 +128,12 @@ onto the battlefield, as a new object, under pl's control -/
 theorem reanimate_ctrl (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hi : o.p.id = t)
     (hz : o.zone ≠ .stack) (hn : o.p.nonperm = false) (hfx : fixd o = false) (hl : liveP g pl = true) :
     ∃ o' ∈ ((reanimate t pl).run g).objs, o'.zone = .battlefield ∧ o'.p.ctrl = pl := by
-  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (nbfx .battlefield o && o.p.id == t)) x = true :=
-    ⟨o, ho, by simp [nbfx, nbf, hi, hz, hn, hfx]⟩
+  have hx : ∃ x ∈ g.objs, (fun o => o.zone != .stack && (canMoveCardIn g .battlefield o && o.p.id == t)) x = true :=
+    ⟨o, ho, by simp [canMoveCardIn, canMoveCard, nbfx, nbf, hi, hz, hn, hfx]⟩
   obtain ⟨r, hr, y, hy, hyi, hyz⟩ := firstTo_hit _ .battlefield g.fresh g.objs hx
   let entrant := entFix (entryChoiceInput g { g with objs := r.1, fresh := g.fresh + 1, evs := g.evs ++ [r.2] }) y
   have hy' : entrant ∈ ((EffI.move t .battlefield).run g).objs := by
-    simp only [EffI.run, canMoveCard_other .battlefield _ (by decide), if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
+    simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide), moveFirst, hr]
     unfold entZ; rw [if_pos ⟨rfl, by simp⟩]; exact List.mem_map_of_mem hy
   obtain ⟨o', ho', _, hz', hc⟩ := under_ctrl _ pl g entrant hy' (by simpa [entrant] using hyi) (by simpa [entrant] using hyz) hl
   exact ⟨o', ho', hz', hc⟩

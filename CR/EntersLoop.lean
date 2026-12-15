@@ -23,7 +23,7 @@ theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = 
     (lore : o.zone = .stack ∨ EntR.loreAdd g.ext o p.kwp = 0) :
     entO g o z p = p := by
   unfold entO; split
-  · rcases lore with origin | empty <;> simp [ht, hp, *]
+  · rcases lore with origin | empty <;> simp [ht, hp, entryLore, *]
   · simp [nrmP, hn]
 
 /-- THEOREM (614.12, 305.1): a land played enters as a new object (id = the object counter) on the
@@ -54,21 +54,27 @@ theorem stack_enters_plus (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun 
 /-- 614.12: entering tapped is not "becoming tapped": the land play emits only its zone event -/
 theorem toBf_event_only (g : Game) (o : GO) : (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] := rfl
 
+theorem face_down_own_entry_counters (g : Game) (o : GO) (p : SB.Perm)
+    (down : faceDownEntry g o = true) :
+    bloodthirstCounters g o = 0 ∧ entryLore g o p = 0 := by
+  simp [bloodthirstCounters, entryLore, down]
+
 theorem bloodthirst_fixed (g : Game) (o : GO) (n : Nat)
-    (instanceOnly : o.p.kwp = [(bloodthirstFlag, n)])
+    (up : faceDownEntry g o = false) (instanceOnly : o.p.kwp = [(bloodthirstFlag, n)])
     (dealt : opponentDamageThisTurn g o.p.ctrl ≠ 0) : bloodthirstCounters g o = n := by
-  simp [bloodthirstCounters, instanceOnly, dealt]
+  simp [bloodthirstCounters, up, instanceOnly, dealt]
 
 theorem bloodthirst_variable (g : Game) (o : GO)
-    (instanceOnly : o.p.kwp = [(bloodthirstXFlag, 0)]) :
+    (up : faceDownEntry g o = false) (instanceOnly : o.p.kwp = [(bloodthirstXFlag, 0)]) :
     bloodthirstCounters g o = opponentDamageThisTurn g o.p.ctrl := by
   by_cases dealt : opponentDamageThisTurn g o.p.ctrl = 0 <;>
-    simp [bloodthirstCounters, instanceOnly, dealt, bloodthirstFlag, bloodthirstXFlag]
+    simp [bloodthirstCounters, up, instanceOnly, dealt, bloodthirstFlag, bloodthirstXFlag]
 
 theorem bloodthirst_combined (g : Game) (o : GO) (left right : Nat)
+    (up : faceDownEntry g o = false)
     (instances : o.p.kwp = [(bloodthirstFlag, left), (bloodthirstFlag, right), (bloodthirstXFlag, 0)])
     (dealt : opponentDamageThisTurn g o.p.ctrl ≠ 0) :
     bloodthirstCounters g o = left + right + opponentDamageThisTurn g o.p.ctrl := by
-  simp [bloodthirstCounters, instances, dealt, bloodthirstFlag, bloodthirstXFlag, Nat.add_assoc]
+  simp [bloodthirstCounters, up, instances, dealt, bloodthirstFlag, bloodthirstXFlag, Nat.add_assoc]
 
 end CR.EntersLoop

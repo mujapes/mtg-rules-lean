@@ -1555,7 +1555,7 @@ rule	class	status	theorem	needs	note
 701.40c	behaviour	proved	CovW2_K12.either_procedure	BA/701.40-Manifest	W2 (2026-12-11)
 701.40d	behaviour	proved	CovW2_K12.either_procedure	BA/701.40-Manifest	W2 (2026-12-11)
 701.40e	behaviour	proved	SplitR101b.manifest_one_at_a_time	BA/701.40-Manifest	specialisation of KwIncubate.manyE_cons
-701.40f	behaviour	proved	KwIncubate.downOnto_blocked		
+701.40f	behaviour	proved-guarded	KwIncubate.downOntoK_blocked		The cleanup removes prospective face and keyword records if entry was stopped or redirected.
 701.40g	behaviour	proved	CovW2_K12.nonperm_stays_down	BA/701.40-Manifest	cited only in module header Manifest | W2: proved
 701.40h	none	open		BA/701.40-Manifest	R109: definitional / cross-reference, no machine behaviour
 701.41	heading	open			cited only in module header KwActCounters
@@ -1629,7 +1629,7 @@ rule	class	status	theorem	needs	note
 701.58c	behaviour	proved	CovW2_K12.either_procedure	BA/701.58-Cloak	W2 (2026-12-11)
 701.58d	behaviour	proved	CovW2_K12.either_procedure	BA/701.58-Cloak	W2 (2026-12-11)
 701.58e	behaviour	proved	SplitR101b.cloak_one_at_a_time	BA/701.58-Cloak	specialisation of KwIncubate.manyE_cons
-701.58f	behaviour	proved	KwIncubate.downOntoK_blocked		
+701.58f	behaviour	proved-guarded	KwIncubate.downOntoK_blocked		The cleanup removes prospective face and keyword records if entry was stopped or redirected.
 701.58g	behaviour	proved	CovW2_K12.nonperm_stays_down	BA/701.58-Cloak	W2 (2026-12-11)
 701.58h	none	open		BA/701.58-Cloak	R109: definitional / cross-reference, no machine behaviour
 701.59	heading	open			cited only in module header EvidenceLoop
@@ -1644,7 +1644,7 @@ rule	class	status	theorem	needs	note
 701.61	heading	open			cited only in module header Forage
 701.61a	behaviour	proved	ForageLoop.forage_game_impossible		
 701.62	heading	open			cited only in module header KwIncubate
-701.62a	behaviour	proved-guarded	KwIncubate.manifestDread_topTwo,KwIncubate.dread_down		Uses the live top two and a private indexed choice. The face-down profile is recorded on the battlefield successor after moving, so entry replacement does not yet inspect the entering card face down.
+701.62a	behaviour	proved-guarded	KwIncubate.manifestDread_topTwo,KwIncubate.dread_down		Uses the live top two and a private indexed choice. The prospective identity has the face-down profile during entry.
 701.62b	behaviour	proved	KwIncubate.manifestDread_complete	BA/701.62-ManifestDread	The live action emits the trigger event after all attempted moves, including with an empty library.
 701.63	heading	open			cited only in module header Forage
 701.63a	behaviour	proved	Choice.endure_gone_token		
@@ -2568,7 +2568,7 @@ rule	class	status	theorem	needs	note
 708.2	behaviour	proved	SplitR101c3.facedown_listed_pt	S708-FaceDownSpellsandPermanents	a
 708.2a	behaviour	proved	FaceDownLayers.fd_profile		
 708.2b	behaviour	proved	SplitR101c2.down_again_nothing	S708-FaceDownSpellsandPermanents	a
-708.3	behaviour	open	KwIncubate.manifest_objs	needs no-ETB-trigger for face-down entry	needs no-ETB-trigger for face-down entry | W2 open: face-down entry: ETB abilities of the face-down object don't trigger: not stated on the entry path
+708.3	behaviour	partial	KwIncubate.downOntoK_run; EntersLoop.face_down_own_entry_counters	S708-FaceDownSpellsandPermanents	Manifest and cloak establish the face-down profile before moving. Bloodthirst and initial lore from the object’s own abilities are suppressed. Further resolving-spell entry hooks and general replacement effects remain open.
 708.4	behaviour	proved	AffinityLoop.affinity_fd; Gm.completedSpellEvents_faceDown		The cast event exposes no printed name for a face-down spell.
 708.5	behaviour	proved-guarded	Visibility.controller_sees_face_down; Visibility.face_down_look_controlled	S708-FaceDownSpellsandPermanents	The visibility reader lets a recorded controller look at their face-down spell or permanent, including a phased-out permanent. This permission does not cover cards in other zones.
 708.6	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: keeping face-down objects distinguishable: bookkeeping obligation, no machine content beyond ids

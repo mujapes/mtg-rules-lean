@@ -27,9 +27,9 @@ theorem moveFirst_none (q : GO → Bool) (z : Zone) (g : Game) (h : ∀ o ∈ g.
   unfold moveFirst; rw [firstTo_none q z g.fresh g.objs h]
 
 /-- 304.4/307.4: an instant or sorcery card told to enter the battlefield stays where it is -/
-theorem move_stays (g : Game) (t : Nat) (h : ∀ o ∈ g.objs, o.p.id = t → o.p.nonperm = true) :
+theorem move_stays (g : Game) (t : Nat) (up : g.down.any (·.1 == g.fresh) = false) (h : ∀ o ∈ g.objs, o.p.id = t → o.p.nonperm = true) :
     (EffI.move t .battlefield).run g = g := by
-  simp only [EffI.run, canMoveCard_other .battlefield _ (by decide), reduceCtorEq, or_self, ite_false]
+  simp only [EffI.run, canMoveCardIn_faceUp g _ up, reduceCtorEq, or_self, ite_false]
   rw [moveFirst_none]
   · unfold entZ; simp [StickerClock.renewMoved]
   intro o ho
@@ -78,10 +78,10 @@ theorem firstTo_bf (q : GO → Bool) (f : Nat) (hq : ∀ o, q o = true → nbf .
 
 /-- 304.4/307.4 on the loop's move effect: every object on the battlefield afterwards was there
 before or is no instant or sorcery -/
-theorem move_bf (g : Game) (t : Nat) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
+theorem move_bf (g : Game) (t : Nat) (up : g.down.any (·.1 == g.fresh) = false) (hv : ∀ x ∈ g.objs, x.p.id < g.fresh) :
     ∀ o ∈ ((EffI.move t .battlefield).run g).objs, o ∈ g.objs ∨ o.p.nonperm = false := by
   intro o ho
-  simp only [EffI.run, canMoveCard_other .battlefield _ (by decide), reduceCtorEq, or_self, ite_false] at ho
+  simp only [EffI.run, canMoveCardIn_faceUp g _ up, reduceCtorEq, or_self, ite_false] at ho
   obtain ⟨o', ho', e⟩ := entZ_mem _ _ _ o ho
   have key : o' ∈ g.objs ∨ o'.p.nonperm = false := by
     unfold moveFirst at ho'

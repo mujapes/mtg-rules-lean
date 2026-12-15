@@ -271,9 +271,10 @@ theorem firstTo_miss (q : GO → Bool) (z : Zone) (f : Nat) : ∀ (l : List GO),
 
 /-- 400.4a: an effect that would put an instant or sorcery card onto the battlefield leaves it
 in its previous zone (if every card with that id is an instant/sorcery, nothing changes) -/
-theorem instant_sorcery_stays (g : Game) (t : Nat) (h : ∀ x ∈ g.objs, x.p.id = t → x.p.nonperm = true) :
+theorem instant_sorcery_stays (g : Game) (t : Nat) (up : g.down.any (·.1 == g.fresh) = false)
+    (h : ∀ x ∈ g.objs, x.p.id = t → x.p.nonperm = true) :
     (EffI.move t .battlefield).run g = g := by
-  simp only [EffI.run, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide)]
+  simp only [EffI.run, canMoveCardIn_faceUp g _ up, if_neg (show ¬(Zone.battlefield = Zone.stack ∨ Zone.battlefield = Zone.outside) by decide)]
   rw [moveFirst_none]
   · unfold entZ; simp
   apply firstTo_miss

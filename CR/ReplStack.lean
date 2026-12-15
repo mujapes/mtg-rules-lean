@@ -102,12 +102,19 @@ theorem hookG_entBk (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) (
 /-- R9: and with the step's +1/+1 counters on top of the record's -/
 theorem hookG_entP1 (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) :
     (hookG g t m).entP1 o = g.entP1 o + m.p1 := by
+  have blood : bloodthirstCounters (hookG g t m) o = bloodthirstCounters g o := rfl
+  have colors : (hookG g t m).ext castColorTag = g.ext castColorTag := by
+    simp [hookG, castColorTag]
+  have sun : sunburstAmount (hookG g t m).ext o = sunburstAmount g.ext o := by
+    simp only [sunburstAmount, castColorReceipt, colors]
+  simp only [Game.entP1, blood, sun]
   by_cases h : (m.tap || m.p1 != 0 || m.cp != 0 || m.back) = true
-  · simp only [hookG, h, Bool.and_true]
-    simp [Game.entP1, ho, List.filter_append, List.foldl_append, bloodthirstCounters, opponentDamageThisTurn, teamOf, sunburstAmount, castColorReceipt, castColorTag] <;> omega
+  · simp [hookG, h, ho, List.filter_append, List.foldl_append] <;> omega
   · have hp : m.p1 = 0 := by simp at h; omega
-    simp only [hookG, h, Bool.and_false]
-    simp [Game.entP1, hp]
+    have same : (hookG g t m).ext 91 = g.ext 91 := by
+      change (if (m.tap || m.p1 != 0 || m.cp != 0 || m.back) = true then _ else _) = _
+      rw [if_neg h]
+    rw [same, hp, Nat.add_zero]
 
 theorem okZ_ne (z : Zone) (h : okZ z = true) : z ≠ .stack ∧ z ≠ .outside := by
   cases z <;> simp_all [okZ]

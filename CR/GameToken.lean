@@ -72,7 +72,7 @@ theorem tokE_p (g : Game) (p : SB.Perm) :
     (tokE g p).p = { (tokO g p).p with
       tapped := (tokO g p).p.tapped || g.entT (tokO g p) || (tokenEntryMods g (tokO g p)).1
       plus := (tokO g p).p.plus + g.entP1 (tokO g p) + (tokenEntryMods g (tokO g p)).2
-      lore := (tokO g p).p.lore + EntR.loreAdd g.ext (tokO g p) (tokO g p).p.kwp } := by
+      lore := (tokO g p).p.lore + entryLore g (tokO g p) (tokO g p).p } := by
   simp [tokE, entO, tokO]
 @[simp] theorem tokE_id (g : Game) (p : SB.Perm) : (tokE g p).p.id = g.fresh := by rw [tokE_p]; rfl
 @[simp] theorem tokE_ctrl (g : Game) (p : SB.Perm) : (tokE g p).p.ctrl = p.ctrl := by rw [tokE_p]; rfl
@@ -94,7 +94,7 @@ theorem tokE_plain (g : Game) (p : SB.Perm) (h1 : g.entT (tokO g p) = false) (h2
   dsimp only
   rw [entO, if_pos rfl, h1, h2, noLayeredMods]
   have zone : (tokO g p).zone ≠ .stack := by simp [tokO]
-  simp [lore, zone]
+  simp [entryLore, lore, zone]
 
 /-- creating never removes or changes an existing object -/
 theorem create_keeps (g : Game) (p : SB.Perm) : ∀ o ∈ g.objs, o ∈ (create g p).objs := by
