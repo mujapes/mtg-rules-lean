@@ -1,4 +1,5 @@
 import CR.CovW2b_K03
+import CR.PlayerAttacks
 /-!
 # W3: combat windows that need the step history (506.8d, 506.8e, 506.8f)
 
@@ -17,9 +18,44 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovW2b_K03
 def begun (g : Game) (c : Nat) : Nat :=
   ((g.evs.drop g.tst).filter (fun e => match e with | .begin c' _ => c' == c | _ => false)).length
 
-/-- the events after the last beginning of combat this turn -/
+private def keepCombatEvent (acc : List Event) (event : Event) : List Event :=
+  match event with
+  | .begin 4 _ => []
+  | _ => event :: acc
+
+/-- The events after the last beginning of combat this turn, in chronological order. -/
 def thisCombat (g : Game) : List Event :=
-  (g.evs.drop g.tst).foldl (fun acc e => match e with | .begin 4 _ => [] | _ => acc ++ [e]) []
+  ((g.evs.drop g.tst).foldl keepCombatEvent []).reverse
+
+private theorem reverse_combat_fold (events acc : List Event) :
+    (events.foldl keepCombatEvent acc).reverse =
+      events.foldl (fun acc e => match e with | .begin 4 _ => [] | _ => acc ++ [e])
+        acc.reverse := by
+  induction events generalizing acc with
+  | nil => rfl
+  | cons event rest ih =>
+    simp only [List.foldl_cons, ih]
+    congr 1
+    cases event <;> try simp [keepCombatEvent]
+    rename_i code player
+    split <;> simp_all
+
+theorem thisCombat_eq (g : Game) :
+    thisCombat g =
+      (g.evs.drop g.tst).foldl (fun acc e => match e with | .begin 4 _ => [] | _ => acc ++ [e]) [] :=
+  reverse_combat_fold _ []
+
+/-- 506.6: query the actual declaration in the most recent combat of this turn. -/
+def attackedPlayerAloneThisCombat (g : Game) (creature player : Nat) : Bool :=
+  CR.PlayerAttacks.attacksPlayerAlone (thisCombat g) creature player
+
+theorem attackedPlayerAlone_restarts_at_combat (g : Game) (ap creature player : Nat) :
+    attackedPlayerAloneThisCombat
+      { g with tst := 0, evs := g.evs ++
+          [.begin 4 ap, .creatureAttacksTarget creature ap (.pl player)] }
+      creature player = true := by
+  simp [attackedPlayerAloneThisCombat, thisCombat, List.foldl_append, keepCombatEvent,
+    CR.PlayerAttacks.attacksPlayerAlone, CR.ExtraPhases.alone]
 
 def firstBefore (st : Step) (pos : TurnPos) (g : Game) : Bool :=
   (begun g (stepCode .beginCombat) == 0 && begun g (stepCode .main2) == 0) ||
