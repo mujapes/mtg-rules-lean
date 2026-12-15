@@ -865,6 +865,7 @@ CR/SplitR101c2
 CR/SplitR101c3
 CR/SplitSecond
 CR/StackM
+CR/StackView
 CR/StartHand
 CR/StartLife
 CR/StateTrig

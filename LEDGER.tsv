@@ -839,7 +839,7 @@ rule	class	status	theorem	needs	note
 405.1	behaviour	proved	Zones4.toStack_new		
 405.2	behaviour	proved	StackM.put_on_top		R112: restated on the machine (StackM.put_on_top)
 405.3	behaviour	proved	PileWin.putAll_eq_pushAll		
-405.4	behaviour	open		S405-Stack	W0b -> W1: missing hook: stack objects keep a GO with printed characteristics; abilities on the stack have no 'text only' object kind (needs GO kind for abilities) | W1 open: abilities on the stack are text only: stack objects keep a GO with printed characteristics (W6)
+405.4	behaviour	partial	StackView.spell_entry_uses_its_card; StackView.top_ability_uses_its_own_controller; AbilityCopy.copy_ability_data	S405-Stack	The stack view reads a spell’s public card profile and controller. An ability has only its supplied rules text as characteristics, and each recorded occurrence keeps its own controller. The card-text loader and layered changes to spell characteristics still need coverage.
 405.5	behaviour	proved	GamePrio.resolve_keeps_rest		
 405.6	heading	open		S405-Stack	W0 Part B: heading in sentence form, no machine behaviour
 405.6a	behaviour	proved-guarded	CovW3_K05.delay_registration; CovW3_K05.delayed_round_stacks	S405-Stack	Delay registration leaves the existing stack alone. A repeatable delayed ability that matches a later event and can be announced joins the stack in the priority window.
