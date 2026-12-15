@@ -154,6 +154,15 @@ def printedManaPart : PrintedManaSymbol → Nat
   | .fixed options => MVSymbols.symMV options
   | .x => 0
 
+def printedManaColors : PrintedManaSymbol → Nat
+  | .fixed options => SB.printedColor (options.map MVSymbols.colorOf) none
+  | .x => 0
+
+/-- Build the base color from printed symbols before any payment choice. -/
+def withPrintedManaColor (card : SB.Perm) (symbols : List PrintedManaSymbol)
+    (indicator : Option Nat) : SB.Perm :=
+  { card with color := SB.printedColor (symbols.map printedManaColors) indicator }
+
 theorem hybridManaValue (a b : Nat) :
     printedManaPart (.fixed [.mana a, .mana b]) = max a b := by
   simp [printedManaPart, MVSymbols.symMV, MVSymbols.manaOf]

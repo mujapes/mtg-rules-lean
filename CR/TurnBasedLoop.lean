@@ -57,6 +57,16 @@ theorem cleanup_acts (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step =
   have hd : dnEnter X p (cleanupG s.g) = cleanupG s.g := by simp [dnEnter, flipT, h]
   simp [entW0, h, ho, enterP, hd, enter, loreG, tbaG]
 
+/-- In a cleanup that can proceed, the phase-entry action ends the
+effects marked to expire at end of turn. -/
+theorem cleanup_ends_turn_effects (R : Rules) (X : RCtx) (p : TurnPos) (s : WG)
+    (step : p.step = .cleanup) (handOK : turnOverMax R s.g p.active = false) :
+    (entW0 R X p s).g.ceffs = s.g.ceffs.filter (fun e => !e.2.2.2) ∧
+    (entW0 R X p s).g.kweffs = s.g.kweffs.filter (fun e => !e.dur.isEot) ∧
+    (entW0 R X p s).g.cleanups = s.g.cleanups + 1 := by
+  rw [cleanup_acts R X p s step handOK]
+  exact ⟨rfl, rfl, rfl⟩
+
 /-- THEOREM (703.2/703.3): a turn-based action outside the draw step puts nothing on the stack and
 gives no priority: the stack and the waiting triggers are untouched -/
 theorem tba_no_stack (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step ≠ .draw) :

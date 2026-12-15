@@ -75,6 +75,14 @@ theorem printed_has_symbol (syms : List Nat) (ind : Option Nat) (c : Nat) (hc : 
 theorem cleanup_colour (g : Game) :
     (cleanupG g).ceffs = g.ceffs.filter (fun c => !c.2.2.2) := rfl
 
+/-- Becoming colorless or gaining a color changes the game's colorless
+quality check for the affected object. -/
+theorem colorless_after_effect (g : Game) (s : SB.Perm) (bits : Nat) (eot : Bool)
+    (hs : lsAll g 5 .color = []) :
+    Qual.hits ((colorC s.id true bits eot).run g) 6 s = (bits == 0) := by
+  change (colNow { g with ceffs := g.ceffs ++ [(s.id, true, bits, eot)] } s == 0) = _
+  rw [becomes_latest g s bits eot hs]
+
 /-- the quality "colour c" matches exactly the sources that have colour c NOW -/
 theorem hits_colour (g : Game) (c : Nat) (s : SB.Perm) :
     Qual.hits g (5 + 8 * c) s = (colNow g s).testBit c := by

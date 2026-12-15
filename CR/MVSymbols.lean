@@ -8,10 +8,18 @@ with printed P/T has it in any zone, creature or not (Vehicle card in graveyard)
 -/
 namespace CR.MVSymbols
 
-inductive Opt | mana (n : Nat) | life (n : Nat)
+inductive Opt
+  | mana (n : Nat)
+  | colored (color : Fin 5)
+  | life (n : Nat)
+
+def colorOf : Opt → Nat
+  | .colored color => 2 ^ color.val
+  | _ => 0
 
 def manaOf : Opt → Nat
   | .mana n => n
+  | .colored _ => 1
   | .life _ => 0
 
 def symMV (opts : List Opt) : Nat := (opts.map manaOf).foldl max 0

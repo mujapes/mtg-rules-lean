@@ -1,4 +1,5 @@
 import CR.CardTypesP1
+import CR.PrintedLD
 import CR.DungeonSba
 import CR.PlayerCtrGame
 import CR.GamePass
@@ -16,6 +17,15 @@ theorem battle_enters_defense (g : Game) (t : Nat) (y : GO) (hy : y ∈ (moveSta
     (hH : g.phyl.find? (·.1 == t) = none) (hcp : ∀ o, g.entCp o = 0) :
     ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.defense = o.p.defP.getD o.p.defense :=
   let ⟨o, h1, h2, _, h4⟩ := CardTypes.enters_with_printed g t .battlefield y hy hi hv rfl hH hcp; ⟨o, h1, h2, h4⟩
+
+/-- Before an ordinary battle entry the card's printed defense is
+read on the stack, and that same number initializes its counters. -/
+theorem battle_printed_defense (g : Game) (t : Nat) (y : GO)
+    (hy : y ∈ (moveStackObj g t .battlefield).objs) (hi : y.p.id = g.fresh)
+    (hv : Valid12 g) (hH : g.phyl.find? (·.1 == t) = none) (hcp : ∀ o, g.entCp o = 0) :
+    ∃ o ∈ g.objs, o.zone = .stack ∧ y.p.defense = PrintedLD.defNow o := by
+  obtain ⟨o, present, stack, defense⟩ := battle_enters_defense g t y hy hi hv hH hcp
+  exact ⟨o, present, stack, by simpa [PrintedLD.defNow, stack] using defense⟩
 
 /-- 309.7: the SBA that removes a finished dungeon counts it as completed -/
 theorem dungeon_completed (ds : Nat → Dng.Dungeon) (s : Dng.St) (d r : Nat) (h : s.cur = some (d, r))

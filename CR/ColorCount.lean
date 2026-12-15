@@ -1,5 +1,6 @@
 import CR.Game
 import CR.ColorIndicator
+import CR.Dig
 /-!
 # 105.2a-c, 202.2c: monocoloured, multicoloured, colourless on the loop's colour count (R36)
 
@@ -71,6 +72,20 @@ theorem two_symbols_multicoloured (syms : List Nat) (ind : Option Nat) (x y i j 
 /-- THEOREM (202.2b + 105.2c): no coloured symbol and no indicator: colour count 0 -/
 theorem no_symbols_colourless (syms : List Nat) (h : ∀ c ∈ syms, c = 0) : nCol (printedColor syms none) = 0 := by
   rw [ColorInd.colourless syms h]; rfl
+
+/-- Each colored option of a hybrid or Phyrexian symbol contributes to
+the base color read by the game, independently of how it was paid for. -/
+theorem printed_option_color_now (g : Game) (card : Perm) (symbols : List Dig.PrintedManaSymbol)
+    (indicator : Option Nat) (options : List MVSymbols.Opt) (color : Fin 5)
+    (symbol : .fixed options ∈ symbols) (option : .colored color ∈ options)
+    (hcopy : l1Hit g card.id = false) (he : g.ceffs = []) (hl : lsAll g 5 .color = []) :
+    (colNow g (Dig.withPrintedManaColor card symbols indicator)).testBit color.val = true := by
+  rw [KwColour.colNow_base g _ he hl, l1_plain g (Dig.withPrintedManaColor card symbols indicator) hcopy]
+  apply sym_bit _ _ (Dig.printedManaColors (.fixed options))
+  · exact List.mem_map.mpr ⟨_, symbol, rfl⟩
+  · apply sym_bit _ _ (MVSymbols.colorOf (.colored color))
+    · exact List.mem_map.mpr ⟨_, option, rfl⟩
+    · simp [MVSymbols.colorOf]
 
 /-- THEOREM (105.2 on the loop): with no colour-changing effect (613.1e layer 5), the current colour the loop
 counts is the printed one as layer 1 leaves it (copy effects, face-down 613.2b: l1; = s.color by l1_plain when neither) -/
