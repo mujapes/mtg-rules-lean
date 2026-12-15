@@ -868,21 +868,39 @@ def auraTargetsOK (s : WG) (card : GO) (caster : Nat) (faceDown : Bool) (targets
 
 /-- Distinct inputs for the caster's choice of opponent and that
 opponent's subsequent choice of mode, indexed by the proposed spell id. -/
-def castModeOpponentKey (spell : Nat) : Nat := 2 ^ 45 + 2 * spell
+def castChoiceOpponentKey (spell : Nat) : Nat := 2 ^ 45 + 2 * spell
 
-def castOpponentModeKey (spell : Nat) : Nat := castModeOpponentKey spell + 1
+def castOpponentModeKey (spell : Nat) : Nat := castChoiceOpponentKey spell + 1
 
-def castModeOpponent (g : Game) (caster : Nat) : Option Nat :=
+def castChoiceOpponent (g : Game) (caster : Nat) : Option Nat :=
   let eligible := fun (state : Game) seat =>
     opposingTeam state caster seat && (state.pls[seat]?).any (fun player => !player.lost)
-  let selected := pickC g caster (castModeOpponentKey g.fresh) false g.pls.length g.pls.length eligible
+  let selected := pickC g caster (castChoiceOpponentKey g.fresh) false g.pls.length g.pls.length eligible
   if eligible g selected then some selected else none
 
 /-- If the card gives this choice to an opponent, the announced mode
 must match that opponent's input. The caster supplies the opponent seat. -/
 def opponentModeOK (R : Rules) (g : Game) (caster name mode : Nat) (faceDown : Bool) : Bool :=
   faceDown || !R.opponentChoosesMode name ||
-    (castModeOpponent g caster).any (fun opponent => g.picks (opponent, castOpponentModeKey g.fresh) == mode)
+    (castChoiceOpponent g caster).any (fun opponent => g.picks (opponent, castOpponentModeKey g.fresh) == mode)
+
+/-- The selected opponent submits the number of targets at index zero,
+then one entry for each target in announcement order. -/
+def castOpponentTargetKey (spell index : Nat) : Nat :=
+  let diagonal := spell + index
+  2 ^ 46 + diagonal * (diagonal + 1) / 2 + index
+
+def castTargetCode : Tgt → Nat
+  | .pl seat => 2 * seat
+  | .obj id => 2 * id + 1
+
+def opponentTargetsOK (R : Rules) (g : Game) (caster name : Nat) (targets : List Tgt)
+    (faceDown : Bool) : Bool :=
+  faceDown || !R.opponentChoosesTargets name ||
+    (castChoiceOpponent g caster).any (fun opponent =>
+      g.picks (opponent, castOpponentTargetKey g.fresh 0) == targets.length &&
+        targets.zipIdx.all (fun (target, index) =>
+          g.picks (opponent, castOpponentTargetKey g.fresh (index + 1)) == castTargetCode target))
 
 /-- Check the declared object costs supplied by the casting rules. These are
 the same IDs that `xsCast` reads from the proposed spell's future ID. -/
@@ -911,7 +929,7 @@ def moveCostProhibited (R : Rules) (g : Game) : Move → Bool
     (findBf g src).any fun o =>
       (abNow R.mab g o.p)[k]?.any (fun a => a.tapC && ReplGame.costProhibited g (.tap src true))
   | .cast pl card => castCostProhibited R g pl card ||
-      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o || R.opponentChoosesMode o.p.name ||
+      (findCast g pl card).any (fun o => !exileCastQualityOK g pl o || R.opponentChoosesMode o.p.name || R.opponentChoosesTargets o.p.name ||
         !(activeHybridSymbols R g pl card o.p.name false none).isEmpty)
   | _ => false
 
@@ -1176,7 +1194,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             (fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
              (hybridCastChoicesOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt &&
-               opponentModeOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name md fd)) &&
+               (opponentModeOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name md fd &&
+                 opponentTargetsOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name tg fd))) &&
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
             ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
             (castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) &&
