@@ -55,6 +55,16 @@ theorem new_attacker_has_recorded_destination (s : CC) (id : Nat)
       | none => s.dfd id) = _
     rw [found]
 
+/-- The destination recorded for a new attacker has a current defender. -/
+theorem new_attacker_recorded_destination_has_defender (s : CC) (id : Nat)
+    (fresh : id ∉ s.atk) (attacking : id ∈ (absorb s).atk) :
+    hasJoinDefender s.c.ps.s.g s.c.ps.active s.prot ((absorb s).dfd id) = true := by
+  obtain ⟨entry, _, _, eligible, recorded⟩ :=
+    new_attacker_has_recorded_destination s id fresh attacking
+  rw [recorded]
+  simp only [joinOK, Bool.and_eq_true] at eligible
+  exact eligible.2.1.2
+
 /-- An explicit pending target determines the recorded destination if
 the creature joins the attack. -/
 theorem new_attacker_respects_explicit_destination (s : CC) (id : Nat)
