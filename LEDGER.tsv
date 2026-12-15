@@ -2813,7 +2813,7 @@ rule	class	status	theorem	needs	note
 727.3	behaviour	proved	CovW3_K26.give_one	B9	W3: taking the initiative replaces the record: one holder
 727.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: as 726.4 | W3: as 726.4 for the initiative
 727.5	behaviour	proved	CovW3_K26.give_one	B9	W3: taking it again: same single record, the taking event logged again (iniTake_on_give triggers the venture ability)
-728.1	behaviour	partial	RestartSub.restartG_participation; CovW4_K29.restart_new	B5	The whole-game restart operation resets state and restarts with participating players. Invoking the restart from an ordinary resolving effect still needs a hook.
+728.1	behaviour	partial	RestartSub.restartG_participation; RestartSub.restartG_keeps_combat_options; CovW4_K29.restart_new	B5	The whole-game restart operation resets per-game state, preserves configured combat options, and restarts with participating players. Invoking the restart from an ordinary resolving effect still needs a hook.
 728.1a	behaviour	proved-guarded	CovW4_K29.restart_start	B5	The restart operation selects the restarting ability’s controller as the first player.
 728.2	behaviour	proved-guarded	CovW4_K29.restart_cards	B5	Represented cards of participating players that are involved in the old game and are not exempt go to their owners’ libraries.
 728.3	behaviour	proved-guarded	RestartSub.short_opening_library_mark	B5	A short starting library is marked independently of mulligans in the seven-card opening-hand case.
