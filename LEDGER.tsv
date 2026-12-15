@@ -1822,8 +1822,8 @@ rule	class	status	theorem	needs	note
 702.26b	behaviour	proved	GameCast.findCast_nph		DRIFT? (word-overlap suspect, unverified) PhasedReaders.sba_rm:text matches 702.26i
 702.26c	behaviour	proved	PhasedReaders.phaseIn_back		
 702.26d	behaviour	proved	PhasedReaders.token_stays		
-702.26e	behaviour	open		BK/702.26-Phasing	DRIFT: CovR95c.phased_out_ends_effects cites 702.26e but proves 702.26f content (for-as-long-as effect ends on phasing out); 702.26e itself (copiable/characteristic effect on phased-out permanent) unproved | W3 open: a resolved continuous effect's affected set excludes phased-out permanents: the effects name ids chosen by card data (LayerStore rows etc.); no check of the phased status at creation
-702.26f	behaviour	proved	PhaseDur.phEnd_ctl_on		DRIFT? (word-overlap suspect, unverified) PhaseDur.phEnd_ctl_on:text matches 702.26d PhaseDur.phEnd_ctl_ended:text matches 702.26d; DRIFT target: CovR95c's 702.26e citation belongs here
+702.26e	behaviour	partial	CovR95c.phased_control_skipped; CovR95c.phased_type_skipped	BK/702.26-Phasing	Ordinary control changes, animation and type or base P/T effects exclude phased-out subjects at creation. General card-data layer filters and effects that explicitly refer to phased-out objects remain open.
+702.26f	behaviour	proved	PhaseDur.phEnd_ctl_on; CovR95c.phased_out_ends_effects		The phasing sweep ends a control effect whose duration requires a permanent to remain present when that permanent phases out.
 702.26g	behaviour	proved	Phasing.attached_hidden		
 702.26h	behaviour	proved	SplitR101c2.phase_indirect_wins	BK/702.26-Phasing	a
 702.26i	behaviour	proved	CovW3_K20.phase_in_keeps_attached	BK/702.26-Phasing	cited only in module header PhaseCycle | W3: phasing in keeps the attachment record (only the zone mark changes); a missing host is handled by 704.5m/n

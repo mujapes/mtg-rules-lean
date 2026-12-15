@@ -331,6 +331,11 @@ theorem sacZ_id (g : Game) (t : Nat) :
 theorem finZ_cases (o : GO) : finZ o = .graveyard ∨ finZ o = .exile := by
   unfold finZ; split <;> simp
 
+/-- 702.26e: a resolution effect's set of ordinary permanent
+subjects excludes objects that are phased out when the effect starts. -/
+def phasedEffectTarget (g : Game) (target : Nat) : Bool :=
+  (g.objs.map (fun o => (o.p.id, o.zone))).any fun (id, zone) => id == target && zone == .phased
+
 def EffI.run : EffI → Game → Game
   | .prims src ps, g => runPrims src g ps
   | .primsK src ps, g => ps.foldl (primD (srcOf g src) src) g
@@ -343,9 +348,14 @@ def EffI.run : EffI → Game → Game
   | .move t z, g => if z = .stack ∨ z = .outside then g else
       StickerClock.renewMoved g (entZ z g (moveFirst (fun o => o.zone != .stack && (canMoveCard z o && o.p.id == t)) z g))   -- 400.4a: an instant/sorcery stays put
   | .tap t on, g => setTap g t on
-  | .control t pl, g => if liveP g pl = false then g else { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 800.4b (R111): never to a player who left   -- 613.1b: also a layer-2 record (611.2a: no stated end)
-  | .animate t, g => { onObj g t animF with teffs := (onObj g t animF).teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
-  | .typeC t st c cr sb e q dr, g => { g with teffs := g.teffs ++ [(t, st, c, cr, sb, e, dr)], pteffs := g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
+  | .control t pl, g => if liveP g pl = false ∨ phasedEffectTarget g t = true then g else { onObj g t (fun x => { x with p := gainCtl { x.p with bctl := some (baseCtl x) } pl }) with ctleffs := g.ctleffs ++ [(t, pl, .game)] }   -- 800.4b (R111): never to a player who left   -- 613.1b: also a layer-2 record (611.2a: no stated end)
+  | .animate t, g => { onObj g t animF with teffs := if phasedEffectTarget g t then g.teffs
+      else g.teffs ++ [(t, false, 0, true, [], true, fun _ => false)] }   -- also a layer-4 entry, so crew keeps its timestamp (613.7)
+  | .typeC t st c cr sb e q dr, g =>
+      let hidden := phasedEffectTarget g t
+      { g with
+        teffs := if hidden then g.teffs else g.teffs ++ [(t, st, c, cr, sb, e, dr)]
+        pteffs := if hidden then g.pteffs else g.pteffs ++ (q.map (fun v => (t, v.1, v.2, e))).toList }
   | .fromOut pl q z, g => bringOut g pl q z
   | .joinAtk t k n, g => { g with joinAtk := g.joinAtk ++ [(t, k, n)] }
   | .desig t d on, g => onObj g t (fun x => { x with p := desF d on x.p })

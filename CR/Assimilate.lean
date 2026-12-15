@@ -55,12 +55,23 @@ theorem runPrims_effs (src) (ps : List Prim) : ∀ g : Game, (runPrims src g ps)
 
 /-- THEOREM (what assimilate records): exactly one layer-2 entry (duration game) and one layer-4
 entry (not until end of turn) -/
-theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true) :
+theorem assim_records (typeOf borg src t pl) (g : Game) (hl : liveP g pl = true)
+    (active : phasedEffectTarget g t = false) :
     ((assim typeOf borg src t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, .game)] ∧
     ((assim typeOf borg src t pl).run g).teffs = g.teffs ++ [assimTE typeOf borg t] := by
-  have h := runPrims_effs src [.plus t 1] ((EffI.control t pl).run g)
-  simp only [assim, borgType, EffI.run, hl, Bool.true_eq_false, ↓reduceIte] at h ⊢
-  exact ⟨h.1, by rw [h.2]; rfl⟩
+  let changed := (EffI.control t pl).run g
+  let after := runPrims src changed [.plus t 1]
+  have ids : changed.objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+    simp [changed, EffI.run, hl, active]
+    exact onObj_ids _ _ _ (fun o => ⟨gainCtl_id _ _, rfl⟩)
+  have unphased : phasedEffectTarget after t = false := by
+    unfold phasedEffectTarget
+    rw [(runPrims_keeps_ids _ _ _).1, ids]
+    exact active
+  have its := runPrims_effs src [.plus t 1] changed
+  change after.ctleffs = _ ∧ (if phasedEffectTarget after t then after.teffs else after.teffs ++ _) = _
+  rw [unphased, show after.ctleffs = changed.ctleffs from its.1, show after.teffs = changed.teffs from its.2]
+  simp [changed, EffI.run, hl, active, onObj, assimTE]
 
 /-! ## layer 2 -/
 
@@ -76,8 +87,9 @@ effects on other objects only (o keeps its id = it stayed on the battlefield, 40
 controlled by the assimilator -/
 theorem assim_controls (typeOf borg src pl) (g g' : Game) (o : GO) (post : List (Nat × Nat × DDur))
     (hc : g'.ctleffs = ((assim typeOf borg src o.p.id pl).run g).ctleffs ++ post)
-    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) (hl : liveP g pl = true) (hs : lsAllC g' = []) : ctlL g' o = pl := by
-  rw [(assim_records typeOf borg src o.p.id pl g hl).1] at hc
+    (hp : ∀ e ∈ post, e.1 ≠ o.p.id) (hi : ctlIn g' pl = true) (hl : liveP g pl = true)
+    (active : phasedEffectTarget g o.p.id = false) (hs : lsAllC g' = []) : ctlL g' o = pl := by
+  rw [(assim_records typeOf borg src o.p.id pl g hl active).1] at hc
   exact ctlL_last g' o g.ctleffs post pl .game hc rfl hp hi hs
 
 /-- THEOREM (613.7 timestamps): a later control effect on o overrides assimilate (or any
@@ -89,10 +101,11 @@ theorem later_control_wins (g : Game) (o : GO) (pl : Nat) (d : DDur) (hd : DDur.
 
 /-- THEOREM (613.7 via the core effect): a later `EffI.control` on o, e.g. after assimilate,
 decides o's controller -/
-theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hl : liveP g pl = true) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true)
+theorem control_overrides (g : Game) (o : GO) (pl : Nat) (hl : liveP g pl = true)
+    (active : phasedEffectTarget g o.p.id = false) (hi : ctlIn ((EffI.control o.p.id pl).run g) pl = true)
     (hs : lsAllC ((EffI.control o.p.id pl).run g) = []) :
     ctlL ((EffI.control o.p.id pl).run g) o = pl :=
-  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run, hl]) rfl (by simp) hi hs
+  ctlL_last _ o g.ctleffs [] pl .game (by simp [EffI.run, hl, active]) rfl (by simp) hi hs
 
 /-- cleanup (514.2) ends only "until end of turn" control effects; duration game stays -/
 theorem cleanup_ctl (g : Game) : (cleanupG g).ctleffs = g.ctleffs.filter (fun c => !c.2.2.isEot) := rfl
@@ -166,15 +179,16 @@ theorem cleanup_keeps_assim (typeOf borg t) (g : Game) (pre post : List _)
 
 /-- THEOREM: right after assimilate, both facts hold -/
 theorem assim_now (typeOf borg base src pl) (g : Game) (o : GO) (hl : liveP g pl = true)
+    (active : phasedEffectTarget g o.p.id = false)
     (hi : ctlIn ((assim typeOf borg src o.p.id pl).run g) pl = true)
     (hA : apTE ((assim typeOf borg src o.p.id pl).run g) = []) (hX : impE base ((assim typeOf borg src o.p.id pl).run g) o = []) (hR : rowsT ((assim typeOf borg src o.p.id pl).run g) = [])
     (hs : lsAllC ((assim typeOf borg src o.p.id pl).run g) = []) :
     ctlL ((assim typeOf borg src o.p.id pl).run g) o = pl ∧
     borg ∈ (tyG base ((assim typeOf borg src o.p.id pl).run g) o).subs ∧
     (tyG base ((assim typeOf borg src o.p.id pl).run g) o).cre = true :=
-  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl hs,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).1,
-   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl).2]) (by simp) hA hX hR).2.1⟩
+  ⟨assim_controls typeOf borg src pl g _ o [] (by simp) (by simp) hi hl active hs,
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR).1,
+   (assim_borg typeOf borg base _ o g.teffs [] (by simp [(assim_records typeOf borg src o.p.id pl g hl active).2]) (by simp) hA hX hR).2.1⟩
 
 /-! ## 701.72c: permanents assimilated by a linked ability -/
 

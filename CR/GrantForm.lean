@@ -48,11 +48,12 @@ theorem cannotBeBlocked_quality (g : Game) (attacker : Nat) (untilCleanup : Bool
 /-- A type-setting effect records the characteristic change without
 adding anything to the printed objects or the keyword effect store. -/
 theorem settingTypes_is_not_grant (g : Game) (id types : Nat) (creature : Bool)
-    (subtypes : List Nat) (untilCleanup : Bool) :
+    (subtypes : List Nat) (untilCleanup : Bool)
+    (active : phasedEffectTarget g id = false) :
     let after := (EffI.typeC id true types creature subtypes untilCleanup).run g
     after.teffs = g.teffs ++ [(id, true, types, creature, subtypes, untilCleanup, fun _ => false)] ∧
-      after.objs = g.objs ∧ after.kweffs = g.kweffs ∧ after.ext lsTag = g.ext lsTag :=
-  ⟨rfl, rfl, rfl, rfl⟩
+      after.objs = g.objs ∧ after.kweffs = g.kweffs ∧ after.ext lsTag = g.ext lsTag := by
+  simp [EffI.run, active]
 
 theorem quality_refuses_block (g : Game) (a b : Nat) (ao bo : GO)
     (ha : objById g a = some ao) (hb : objById g b = some bo)

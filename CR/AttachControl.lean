@@ -23,11 +23,11 @@ theorem gainCtl_attachedPl (p : SB.Perm) (pl : Nat) : (gainCtl p pl).attachedPl 
   unfold gainCtl; split <;> rfl
 
 /-- the objects after a control effect on t -/
-theorem control_objs (g : Game) (t pl : Nat) (hl : liveP g pl = true) :
+theorem control_objs (g : Game) (t pl : Nat) (hl : liveP g pl = true) (active : phasedEffectTarget g t = false) :
     ((EffI.control t pl).run g).objs =
       g.objs.map fun o => if o.p.id == t && o.zone == .battlefield
         then { o with p := gainCtl { o.p with bctl := some (baseCtl o) } pl } else o := by
-  simp only [EffI.run, hl, Bool.true_eq_false, ↓reduceIte]; rfl
+  simp [EffI.run, hl, active, onObj]
 
 /-- 303.4e: an object with another id (the Aura, the Equipment, or the host) is untouched -/
 theorem control_other (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hn : o.p.id ≠ t) :
@@ -37,11 +37,11 @@ theorem control_other (g : Game) (t pl : Nat) (o : GO) (ho : o ∈ g.objs) (hn :
   · exact List.mem_map.mpr ⟨o, ho, by simp [hn]⟩
 
 /-- the object whose controller changes keeps its attachment (an Aura stays on its host) -/
-theorem control_attached (g : Game) (t pl : Nat) (hl : liveP g pl = true) :
+theorem control_attached (g : Game) (t pl : Nat) (hl : liveP g pl = true) (active : phasedEffectTarget g t = false) :
     ∀ o' ∈ ((EffI.control t pl).run g).objs, ∃ o ∈ g.objs,
       o'.p.id = o.p.id ∧ o'.p.attached = o.p.attached ∧ o'.p.attachedPl = o.p.attachedPl ∧ o'.zone = o.zone := by
   intro o' h
-  rw [control_objs g t pl hl] at h
+  rw [control_objs g t pl hl active] at h
   obtain ⟨o, ho, rfl⟩ := List.mem_map.mp h
   refine ⟨o, ho, ?_⟩
   split

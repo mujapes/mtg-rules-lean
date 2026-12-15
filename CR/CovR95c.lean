@@ -18,11 +18,12 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 timestamp at that moment: it is placed after every earlier control effect, and so it is the one
 that decides the object's controller right after -/
 theorem new_control_effect_latest (t pl : Nat) (g : Game) (o : GO) (ho : o.p.id = t) (hl : liveP g pl = true)
+    (active : phasedEffectTarget g t = false)
     (hin : ctlIn ((EffI.control t pl).run g) pl = true) (hs : lsAllC ((EffI.control t pl).run g) = []) :
     ((EffI.control t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, .game)] ∧
     ctlLive ((EffI.control t pl).run g) o = pl := by
   have e : ((EffI.control t pl).run g).ctleffs = g.ctleffs ++ [(t, pl, DDur.game)] := by
-    simp only [EffI.run, hl, Bool.true_eq_false, ↓reduceIte]; try rfl
+    simp [EffI.run, hl, active]
   refine ⟨e, ?_⟩
   rw [ctlLive_old _ _ hs]; unfold ctlOld; rw [e, List.filter_append]
   simp [ho, DDur.on, hin]
@@ -48,6 +49,17 @@ theorem tie_off (g : Game) (o : Nat) (h : ∀ x ∈ g.objs, x.p.id = o → x.zon
   by_cases hid : x.p.id = o
   · simp [h x hx' hid]
   · simp [hid]
+
+theorem phased_control_skipped (g : Game) (target player : Nat)
+    (phased : phasedEffectTarget g target = true) :
+    (EffI.control target player).run g = g := by
+  simp [EffI.run, phased]
+
+theorem phased_type_skipped (g : Game) (target : Nat) (set : Bool) (types : Nat)
+    (creature : Bool) (subtypes : List Nat) (eot : Bool) (pt : Option (Int × Int))
+    (drop : Nat → Bool) (phased : phasedEffectTarget g target = true) :
+    (EffI.typeC target set types creature subtypes eot pt drop).run g = g := by
+  simp [EffI.run, phased]
 
 open CR.GameValidAll in
 /-- THEOREM (702.26f): a continuous effect with a "for as long as" duration that tracks a permanent

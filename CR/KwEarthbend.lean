@@ -55,15 +55,16 @@ theorem runPrims_lists (src : Nat) (ps : List Prim) : ∀ g : Game, (runPrims sr
     exact ⟨h.1.trans h2.1, h.2.1.trans h2.2.1, h.2.2.1.trans h2.2.2.1, h.2.2.2.trans h2.2.2.2⟩
 
 /-- 701.66a layer 4: one "in addition" type effect on t adding land and creature (no end) -/
-theorem earth_types (src ctl k t n ts : Nat) (g : Game) :
+theorem earth_types (src ctl k t n ts : Nat) (g : Game) (active : phasedEffectTarget g t = false) :
     ((earthbendCore src ctl k t n ts).run g).teffs = g.teffs ++ [(t, false, landCre, true, [], false, fun _ => false)] := by
   rw [earth_run]; simp only [EffI.run, hasteE]
   rw [(runPrims_lists src _ _).1]
+  simp [active]
 /-- 701.66a layer 7b: base P/T 0/0 on t (counters then apply in 7c) -/
-theorem earth_pt (src ctl k t n ts : Nat) (g : Game) :
+theorem earth_pt (src ctl k t n ts : Nat) (g : Game) (active : phasedEffectTarget g t = false) :
     ((earthbendCore src ctl k t n ts).run g).pteffs = g.pteffs ++ [(t, 0, 0, false)] := by
   rw [earth_run]; simp only [EffI.run, hasteE]
-  rw [(runPrims_lists src _ _).2.1]; rfl
+  rw [(runPrims_lists src _ _).2.1]; simp [active]
 
 /-- 701.66a layer 6: t has haste from now on -/
 theorem earth_haste (src ctl k t n ts : Nat) (g : Game) :
