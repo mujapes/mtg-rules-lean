@@ -230,7 +230,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     KwSneak.sneakPaid G o.p.id o.p.name = true →
     pre.find? (fun r => r.head? == some (o.p.id : Int)) = none →
     (∃ post, s1.cc.c.ps.s.g.ext KwSneak.sneakTgtTag = pre ++ snkRow dfd o.p.id a' :: post) →
-    (∀ t, LReach (leaveStack W x.1 .battlefield) t → ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
+    (∀ t, LReach (logResolution x (leaveStack W x.1 .battlefield)) t → ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ t, WReach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 t →
       ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ c', Reach (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 c' →
@@ -256,7 +256,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
   intro hjd hjo hrPass
   have he' := apply_pass_eq (rulesC s R) ctr cpy dest (tgtC s tgt) legal X c x rest hs hx ht
   obtain ⟨⟨y, hy, hz, hid, _⟩, _⟩ := gpass_sneak_all (rulesC s R).table (rulesC s R).abil tbl dest c.c.ps x rest o k n
-    hn hs hx hdx h11 hr hf hp hT (LReach (leaveStack W x.1 .battlefield)) .start
+    hn hs hx hdx h11 hr hf hp hT (LReach (logResolution x (leaveStack W x.1 .battlefield))) .start
     (fun t ht => .step _ t ht) (fun t ht y hy e hz => hsW t ht y hy ⟨e, hz⟩)
   have hkz : (keyOf y).2.1 = .battlefield := by simp [keyOf, hz]
   have hk1' : (keyOf y).1 = G.fresh := by simp only [keyOf]; exact hid
