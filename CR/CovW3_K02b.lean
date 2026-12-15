@@ -249,11 +249,14 @@ private def withReselectionPlaneswalker (controller : Nat) : FC :=
 #guard (resolvedFrom (withReselectionPlaneswalker 1) (.pw 6) {}).cc.dfd 5 == .pw 6
 #guard (resolvedFrom (withReselectionPlaneswalker 2) (.pw 6) {}).cc.dfd 5 == .pl 1
 
-private def resolveJoiningRequests (effect : EffI) : FC :=
+private def resolveJoiningRequestsFrom (start : FC) (effect : EffI) : FC :=
   let rules := { reselectionRules (.pl 2) with eff := fun _ => effect }
   Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
-    { pending with cc.atk := [] }
+    { start with cc.atk := [] }
+
+private def resolveJoiningRequests (effect : EffI) : FC :=
+  resolveJoiningRequestsFrom pending effect
 
 private def specifiedAttack : EffI := .joinAtk 5 0 1
 private def chosenAttack : EffI := EnterAttacking.joinByChoice 5 (.pl 2)
@@ -263,6 +266,22 @@ private def chosenAttack : EffI := EnterAttacking.joinByChoice 5 (.pl 2)
 #guard (resolveJoiningRequests (.seq specifiedAttack chosenAttack)).cc.dfd 5 == .pl 1
 #guard (resolveJoiningRequests (.seq chosenAttack specifiedAttack)).cc.dfd 5 == .pl 1
 #guard (resolveJoiningRequests (.seq specifiedAttack (.joinAtk 5 0 2))).cc.atk.isEmpty
+
+private def resolveEntry (conflicting : Bool) : FC :=
+  let incoming := { attacker with zone := .hand, p := { attacker.p with id := 7 } }
+  let g := pending.cc.c.ps.s.g
+  let start := { pending with cc.c.ps.s.g := { g with objs := g.objs ++ [incoming], fresh := 20 } }
+  let effect := EffI.bind (.move 7 .battlefield) fun entrant =>
+    let specified := EffI.joinAtk entrant 0 1
+    let other := if conflicting then EffI.joinAtk entrant 0 2 else EnterAttacking.joinByChoice entrant (.pl 2)
+    EffI.seq other specified
+  resolveJoiningRequestsFrom start effect
+
+#guard (resolveEntry false).cc.atk == [20]
+#guard (resolveEntry false).cc.dfd 20 == .pl 1
+#guard !(resolveEntry false).cc.c.ps.s.g.evs.contains (.attacks 20)
+#guard (resolveEntry true).cc.atk.isEmpty
+#guard (resolveEntry true).cc.c.ps.s.g.objs.any (fun o => o.p.id == 20 && o.zone == .battlefield)
 
 private def singleDefenderGame (pick : Nat) : Game :=
   { withSingleDefenderCombat pending.cc.c.ps.s.g true with picks := fun _ => pick }
