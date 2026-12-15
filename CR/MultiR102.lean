@@ -96,20 +96,6 @@ theorem reselection_battle_range_requires_both (M : MP) (n : Nat) (s : CC)
   | none => simp [protects] at allowed
   | some protector => exact ⟨protector, rfl, by simpa [protects] using allowed.2⟩
 
-/-- Apply pending reselections under the multiplayer range option.
-The filtered queue is used only to select destinations. The cursor
-advances over every original request, including rejected ones. -/
-def absorbRangeReselections (M : MP) (n : Nat) (s : CC) : CC :=
-  let g := s.c.ps.s.g
-  let pending := (g.reatk.drop s.joinedR).filter (reselectionInRange M n s)
-  let filtered := { s with c := setGame { g with reatk := pending } s.c, joinedR := 0 }
-  { s with dfd := (absorbR true filtered).dfd, joinedR := g.reatk.length }
-
-theorem absorbRangeReselections_consumes_original_queue (M : MP) (n : Nat) (s : CC) :
-    let result := absorbRangeReselections M n s
-    result.c = s.c ∧ result.c.ps.s.g.reatk.drop result.joinedR = [] := by
-  simp [absorbRangeReselections]
-
 def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
   | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
   | .castC _ _ _ tg _ _ _ _ => tg.all (tgtIn M n (gOf s) s.cc.c.ps.holder)
@@ -224,8 +210,6 @@ theorem four_seat_reselection_range_gap :
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 ∧
       reselectionInRange options 4 combat (5, .pl 2) = false ∧
-      (absorbRangeReselections options 4 combat).dfd 5 = .pl 3 ∧
-      (absorbRangeReselections options 4 combat).joinedR = 2 ∧
       (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
