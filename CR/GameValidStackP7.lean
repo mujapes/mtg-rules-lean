@@ -947,8 +947,27 @@ def absorbA (s : CC) : CC :=
              | some e => currentJoinDestination g (joinDestination e.2) | none => s.dfd i }
 
 /-- W3b (509.4): the creatures put onto the battlefield blocking join the blocks when legal -/
-def absorbB (s1 : CC) : CC :=
-  { s1 with blk := s1.blk ++ (s1.c.ps.s.g.joinBlk.drop s1.joinedB).filter (joinBlkOK s1), joinedB := s1.c.ps.s.g.joinBlk.length }
+def absorbB (s : CC) : CC :=
+  let pending := (s.c.ps.s.g.joinBlk.drop s.joinedB).eraseDups
+  let added := pending.filter fun pair => joinBlkOK s pair && !s.blk.contains pair
+  { s with blk := s.blk ++ added, joinedB := s.c.ps.s.g.joinBlk.length }
+
+theorem absorbB_mem_block (s : CC) (pair : Nat × Nat) :
+    pair ∈ (absorbB s).blk ↔
+      pair ∈ s.blk ∨ (pair ∈ s.c.ps.s.g.joinBlk.drop s.joinedB ∧ joinBlkOK s pair = true) := by
+  simp only [absorbB, List.mem_append, List.mem_filter, List.mem_eraseDups, Bool.and_eq_true,
+    Bool.not_eq_true']
+  constructor
+  · rintro (old | ⟨pending, legal, _⟩)
+    · exact .inl old
+    · exact .inr ⟨pending, legal⟩
+  · rintro (old | ⟨pending, legal⟩)
+    · exact .inl old
+    · by_cases already : pair ∈ s.blk
+      · exact .inl already
+      · have missing : s.blk.contains pair = false :=
+          Bool.eq_false_iff.mpr (fun present => already (List.contains_iff_mem.mp present))
+        exact .inr ⟨pending, legal, missing⟩
 
 def absorb (s : CC) : CC := absorbB (absorbA s)
 

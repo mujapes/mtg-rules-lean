@@ -640,6 +640,13 @@ private def entersBlockingResolution : FC :=
 #guard entersBlockingResolution.cc.c.ps.s.stack == [(5, 2)]
 #guard !(entersBlockingResolution.cc.c.ps.s.g.evs.contains (.blocks 12 5))
 
+#guard
+  let combat := entersBlockingResolution.cc
+  let requests := combat.c.ps.s.g.joinBlk ++ [(12, 5), (12, 5)]
+  let replay := { combat with c.ps.s.g.joinBlk := requests }
+  (absorb replay).blk == [(9, 5), (12, 5)] &&
+    (absorb { replay with blk := [(9, 5)] }).blk == [(9, 5), (12, 5)]
+
 private def twoDefenderBlockRules : DeclGate.DRules :=
   let first := DeclGate.withDefenderBlockRules {} 1
     (fun _ blocks => blocks.all fun entry => entry == (9, 5))

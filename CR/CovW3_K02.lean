@@ -55,15 +55,9 @@ controller is a defending player for a (the attacked player, the attacked planes
 the attacked battle's protector); blocks already there are kept -/
 theorem joinBlk_blocks (s : CC) (e : Nat × Nat) (he : e ∈ s.c.ps.s.g.joinBlk.drop s.joinedB) :
     e ∈ (absorb s).blk ↔ e ∈ s.blk ∨ joinBlkOK (absorbA s) e = true := by
-  show e ∈ s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s)) ↔ _
-  simp only [List.mem_append, List.mem_filter]
-  constructor
-  · rintro (h | ⟨_, h⟩)
-    · exact .inl h
-    · exact .inr h
-  · rintro (h | h)
-    · exact .inl h
-    · exact .inr ⟨he, h⟩
+  change e ∈ (absorbB (absorbA s)).blk ↔ _
+  rw [absorbB_mem_block]
+  simp [absorbA, he]
 
 /-- A newly recorded block comes from a pending request, with a creature
 controlled by the defending side and an attacker still in combat. -/
@@ -75,9 +69,9 @@ theorem new_block_has_defending_controller (s : CC) (e : Nat × Nat)
       ∃ p defender, permOf g e.1 = some p ∧ p.hasType SB.CT.battle = false ∧
         defOf g joined.prot (joined.dfd e.2) = some defender ∧
         seatAllowed g defender p.ctrl = true := by
-  rcases List.mem_append.mp blocking with old | added
+  rcases (absorbB_mem_block (absorbA s) e).mp blocking with old | ⟨pending, eligible⟩
   · exact (fresh old).elim
-  · obtain ⟨pending, eligible⟩ := List.mem_filter.mp added
+  ·
     let joined := absorbA s
     let g := joined.c.ps.s.g
     change joinBlkOK joined e = true at eligible
@@ -101,9 +95,11 @@ theorem new_block_has_defending_controller (s : CC) (e : Nat × Nat)
 not a defending player for it, the creature (put onto the battlefield) is not a blocking creature -/
 theorem joinBlk_refused (s : CC) (e : Nat × Nat) (hn : e ∉ s.blk) (hk : joinBlkOK (absorbA s) e = false) :
     e ∉ (absorb s).blk := by
-  show e ∉ s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s))
-  simp only [List.mem_append, List.mem_filter, not_or]
-  exact ⟨hn, fun h => by rw [hk] at h; exact Bool.false_ne_true h.2⟩
+  intro present
+  rcases (absorbB_mem_block (absorbA s) e).mp present with old | ⟨_, legal⟩
+  · exact hn old
+  · rw [hk] at legal
+    contradiction
 
 /-- THEOREM (509.4, 509.4b, 508.7a): taking in blocks and reselections logs nothing and changes no
 game object: no "blocks" event (the creature never blocked), no attack event (no second attack); and
