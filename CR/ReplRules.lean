@@ -141,6 +141,16 @@ theorem self_first (g : Game) (e : REv) (r : Rep REv) (hr : r ∈ rows g) (ha : 
     ∀ c ∈ cands (rows g) e, c.tier = 0 := by
   intro c hc; have := cands_lowest hc r hr ha; omega
 
+/-- When a prohibition applies, the only eligible replacements are
+self-replacements and the prohibition itself. -/
+theorem prohibition_precedes_ordinary (g : Game) (event : REv) (r : RRow) (tag : Nat)
+    (prohibits : r.act = 11) (ordinary : r.self = false)
+    (stored : rowRep g tag r ∈ rows g) (eligible : (rowRep g tag r).applies event = true) :
+    ∀ candidate ∈ cands (rows g) event, candidate.tier ≤ 1 := by
+  intro candidate present
+  have precedes := cands_lowest present (rowRep g tag r) stored eligible
+  simpa [rowRep, tierOf, ordinary, prohibits] using precedes
+
 /-! ## what the stored rows do (614.6, 614.8, 614.9, 614.1a, 614.16, 614.12, 615.6/615.7) -/
 
 /-- THEOREM (614.7a): an instruction of amount 0 is no event: no stored row applies to it -/

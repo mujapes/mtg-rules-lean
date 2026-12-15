@@ -266,6 +266,7 @@ CR/CtrRemove
 CR/CumUp
 CR/DamageBy
 CR/DamageGame
+CR/DamageSourceChoice
 CR/DayNight
 CR/DayNightFace
 CR/DayNightLoop

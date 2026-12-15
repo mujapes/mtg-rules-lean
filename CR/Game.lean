@@ -3072,9 +3072,30 @@ def noPrev (g : Game) (e : REv) : Bool :=
     | some r => r.act == 10 && alive g r && pmatch r e
     | none => false
 
-/-- 614.9: a redirection to a permanent happens only while it is a creature, planeswalker or battle on the
-battlefield (else the damage is not redirected: the row does not apply) -/
-def redirOK (g : Game) (r : RRow) : Bool := r.act != 3 || r.y == 1 || dmgAt g r.x.toNat
+private def redirectablePlayer (g : Game) (player : Nat) : Bool :=
+  (g.pls[player]?).any (fun p => !p.lost)
+
+private def redirectableRecipient (g : Game) : REv → Bool
+  | .prim _ (.dmg target _) => dmgAt g target
+  | .prim _ (.dmgPl player _ _) => redirectablePlayer g player
+  | _ => false
+
+/-- Redirection applies only while the original and new recipients
+can receive damage. A player who left cannot be either recipient. -/
+def redirOK (g : Game) (r : RRow) (event : REv) : Bool :=
+  r.act != 3 || (redirectableRecipient g event &&
+    (if r.y == 1 then redirectablePlayer g r.x.toNat else dmgAt g r.x.toNat))
+
+theorem redirect_from_lost (g : Game) (r : RRow) (source player amount : Nat) (combat : Bool)
+    (redirect : r.act = 3) (left : (g.pls[player]?).any (fun p => !p.lost) = false) :
+    redirOK g r (.prim source (.dmgPl player amount combat)) = false := by
+  simp [redirOK, redirect, redirectableRecipient, redirectablePlayer, left]
+
+theorem redirect_to_lost (g : Game) (r : RRow) (event : REv)
+    (redirect : r.act = 3) (player : r.y = 1)
+    (left : (g.pls[r.x.toNat]?).any (fun p => !p.lost) = false) :
+    redirOK g r event = false := by
+  simp [redirOK, redirect, player, redirectablePlayer, left]
 
 /-- 615.9: resolve a chosen damage source's type and color at the damage
 event. If the source left, use the last characteristics it had. -/
@@ -3116,7 +3137,7 @@ markers, never candidates; 615.12: while one matches a damage event, no preventi
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
   { tag := tag, tier := tierOf r,
     applies := fun e => alive g r && pmatchG g r e && r.act != 10 && !(prevK r e && noPrev g e) &&
-      redirOK g r && (match e with
+      redirOK g r e && (match e with
         | .destroy id => r.act != 5 || !regenerationForbidden g id
         | _ => true),
     rewrite := rwT r }

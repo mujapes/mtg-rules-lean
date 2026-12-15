@@ -1194,8 +1194,8 @@ rule	class	status	theorem	needs	note
 609.4b	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand	Effect payments	The permission is read at spell payment, after cost calculation, and spends actual quantities from the player’s pool. General effect payments and permissions confined to specified colors remain open.
 609.5	behaviour	open		S609-Effects	W0b -> W6: no machine default for ties: tie handling is the card's text (oracle); nothing to state
 609.6	heading	open		S609-Effects	W0 Part B: heading in sentence form, no machine behaviour
-609.7	behaviour	open		B8	W1 open: damage from a chosen source: chosen-source record + effect-damage replacement (W6)
-609.7a	behaviour	open		B8	W1 open: choose a source on the stack/bf/LKI: chosen-source record (W6)
+609.7	behaviour	proved-guarded	ReplGame.object_damage_matches_source; ReplGame.player_damage_matches_source	Source-matching damage replacements	Object and player damage use the source restriction independently of the recipient.
+609.7a	behaviour	partial	DamageSourceChoice.permanent_is_eligible; DamageSourceChoice.stack_card_is_eligible; DamageSourceChoice.chosen_shield_installed	Resolving shield with a source choice	A resolving effect can choose a current permanent, a spell, a face-up command object, or a referenced object. References from a spell’s own script can be supplied separately.
 609.7b	behaviour	proved	GameValidStackP7.dmg_src_noreps		
 609.7c	behaviour	proved	CovSweep_Dmg.source_any_zone		SWEEP: proved on the machine (CovSweep_Dmg.source_any_zone)
 610.1	none	open		S610-OneShotEffects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
@@ -1290,10 +1290,10 @@ rule	class	status	theorem	needs	note
 614.7	behaviour	proved	DmgLoop.primD_null		
 614.7a	behaviour	proved	KwR110e.zero_unreplaced	nullP classifier; need theorem 0-damage prim is not replaced/dealt	R110: primRD (the loop's damage path, damageStepR) on dmg/dmgPl 0 = g for every replacement list and choice
 614.8	behaviour	proved	CovW1_K09.regen_replaces	B8	W1: regeneration replaces the effect destroy (destroyZ); SBA destruction not yet (HOLES-FILLED W1-1)
-614.9	behaviour	open		B8	cited only in module header Redirect | W1 open: damage redirection to another object: no redirect step (W6)
+614.9	behaviour	proved-guarded	ReplR6.redirect_gone; ReplGame.redirect_from_lost; ReplGame.redirect_to_lost	Damage redirection rows	A redirection requires a valid original and new recipient. A departing player or a permanent that can no longer receive damage leaves the redirection unused.
 614.10	behaviour	proved	DmgLoop.rd_prevented		
 614.10a	behaviour	proved	SkipStep.skipped_nothing		
-614.10b	behaviour	open		B8	W1 open: skip-then-act: skip replacements are not RCtx events (W6)
+614.10b	behaviour	proved-guarded	ReplClose.skip_then_pending; ReplClose.then_first; ReplR8.taken_step_unmarked	Skip effects with a pending action	The skip records the pending action, which runs before the first step taken. Multiple simultaneous pending actions are still incomplete.
 614.11	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 614.11)
 614.11a	behaviour	proved-guarded	DrawEvent.replaced_batch_draw_resumes	Replacement within a batch of draws	The first individual draw and its replacement writeback finish before the rest of the batch runs.
 614.11b	behaviour	proved-guarded	DrawEvent.replaced_draw_skips_followup	Original draw with card-specific follow-up	A replacement runs without passing its resulting cards to the original draw’s follow-up.
@@ -1309,12 +1309,12 @@ rule	class	status	theorem	needs	note
 614.16	behaviour	open		B8	W1 open: token/counter-creation replacements: create/plus have no replacement step outside combat (W6)
 614.17	behaviour	open		B8	W1 open: can't-happen events: no Game-level can't list read by prim/moves (W6)
 614.17a	behaviour	proved	NoBackInTime.past_fixed	B8	R101: theorem is this rule's own content, credited to no other rule
-614.17b	behaviour	open		B8	W1 open: can't-happen events as costs: no can't list read by cost payment (W6)
-614.17c	behaviour	open		B8	cited only in module header CantBeatsReplace | W1 open: can't-happen vs self-replacement: no can't list (W6)
+614.17b	behaviour	proved-guarded	GameValidAll.fcstep_cost_prohibited; GameValidAll.castC_cost_prohibited; GameValidAll.castC_phyrexian_refused	Modeled cost events	An action with a prohibited chosen cost leaves the proposal and mana pools unchanged.
+614.17c	behaviour	proved-guarded	ReplRules.prohibition_precedes_ordinary	Applicable prohibition in the replacement table	The candidate selector rejects ordinary replacement and prevention effects while an applicable prohibition remains.
 614.17d	behaviour	open		B8	W1 open: ETB replacement ordering (614.12/614.13/616.1b-d): RCtx has no entry-event replacement list with tiers for control/copy/back face; entry hooks (entT/entP1/entH) are fixed functions (W6) | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c (B5): can't-enter effects: no can't list read by moveStackObj | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 615.1	behaviour	proved	CovW1c_K19.prevented	B8	W1 open: prevention effects apply as events happen: combat path only (primRD); effect damage has no RCtx (W6) | W1c: prevention applies as the event happens on effect damage too: fully prevented = only the write-back
 615.1a	behaviour	open		B8	cited only in module header ShieldMatch | W1 open: "prevent" effects: combat path only (W6)
-615.2	behaviour	open		B8	W1 open: prevention from a source: as 609.7 (W6)
+615.2	behaviour	proved-guarded	ReplGame.object_damage_matches_source; ReplGame.player_damage_matches_source	Source-matching prevention rows	The prevention matcher checks the damage event’s source for both object and player damage.
 615.3	behaviour	open		B8	SWEEP: no machine consequence: castC and activation checks never look at what kind of effect a spell or ability creates (no prevention-specific gate), and prevention rows end by their own write-back (Game.repW) or duration; there is no restriction to show absent beyond the gate's definition
 615.4	behaviour	proved	SplitR101b.prevent_not_back	B8	specialisation of NoBackInTime.primRD_prefix
 615.5	behaviour	open		B8	cited only in module header PrevExtra | W1 open: prevention with an additional effect reading the amount prevented: the trace (Game.repW) carries it but no effect reads it yet (W6)
@@ -1326,7 +1326,7 @@ rule	class	status	theorem	needs	note
 615.11	behaviour	proved	CovW3_W1e.each_shield	B8	W1 open: "next N to each of" shields: one record per object with the W1 write-back; leaf not written in W1 | W3 warm-up: one shield record per creature (each_shield); a shield applies only to damage to its creature (shield_own) and is depleted only by what its own tag prevented (deplete_own; CovW1_K09.shield_absorbs/reduces per creature)
 615.12	behaviour	proved	CounterGuard.shield_unpreventable		
 615.12a	behaviour	proved	CovSweep_Dmg.unpreventable_once		SWEEP: proved on the machine (CovSweep_Dmg.unpreventable_once)
-615.13	behaviour	open		B8	W1 open: "when damage is prevented" triggers: no prevention event emitted (W6)
+615.13	behaviour	partial	ReplR8.prevented_logged; ReplR8.prevention_event	Prevention event logging	Damage replaced by a modeled prevention row emits a prevention event. Simultaneous damage still needs a single shared event per prevention effect.
 616.1	behaviour	proved	Refinement.r86_refines		
 616.1a	behaviour	proved	ReplaceM.lowest_first		R112: restated on the machine (ReplaceM.lowest_first)
 616.1b	behaviour	proved	CovW1c_K24.enters_under	B8	W1 open: ETB replacement ordering (614.12/614.13/616.1b-d): RCtx has no entry-event replacement list with tiers for control/copy/back face; entry hooks (entT/entP1/entH) are fixed functions (W6) | W1b obstacle (B4): entry replacements are fixed Game hooks (entT, entP1, entH, entJ) applied in entO/entS; a 616.1-ordered replacement list for the entering object (control 616.1b, copy 616.1c, back face 616.1d) changes ctrl/characteristics at entry, and entO_id/entO_ctrl/entO_attached (15 modules unfold entO) feed the Seats/Ctl/Valid invariants, which would each need a hypothesis on the list | W1c B5: control-changing entry replacement (Game.entC) applied first in moveStackObj: enters under that object's controller

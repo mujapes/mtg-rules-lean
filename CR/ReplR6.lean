@@ -24,7 +24,7 @@ theorem marker_idle (g : Game) (k : Nat) (r : RRow) (e : REv) (h : r.act = 10) :
 battlefield does not apply: the damage is not redirected -/
 theorem redirect_gone (g : Game) (k : Nat) (r : RRow) (e : REv) (h3 : r.act = 3) (hy : r.y ≠ 1)
     (hg : dmgAt g r.x.toNat = false) : (rowRep g k r).applies e = false := by
-  have : redirOK g r = false := by simp [redirOK, h3, hy, hg]
+  have : redirOK g r e = false := by simp [redirOK, h3, hy, hg]
   simp [rowRep, this]
 
 theorem wbG_ext_ne (tr : List (Nat × Nat × Nat)) (g : Game) (s : Nat) (hs : s ≠ rTag) : (ReplGame.wbG tr g).ext s = g.ext s := by
