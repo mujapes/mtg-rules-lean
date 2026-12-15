@@ -161,7 +161,7 @@ def blkCands (s : FC) : List BDecl :=
   (subsets (blkPairs s)).filter (blockProposalOK { s.cc with blocksDeclared := false })
 
 theorem nil_blkCands (s : FC) : [] ∈ blkCands s :=
-  List.mem_filter.mpr ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep]⟩
+  List.mem_filter.mpr ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep, blockCapacityOK]⟩
 
 theorem blkCands_proposal (s : FC) (blocks : BDecl) (fresh : s.cc.blocksDeclared = false)
     (candidate : blocks ∈ blkCands s) : blockProposalOK s.cc blocks = true := by

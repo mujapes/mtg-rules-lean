@@ -1149,10 +1149,37 @@ def attackProposalOK (n : Nat) (s : FC) (as : List (Nat × ATgt)) : Bool :=
     as.all (fun x => canAttack.contains x.1 && !s.cc.atk.contains x.1 &&
       (atkTgtOK g s.cc.prot n ap x.2 && reselectionMatchesChosenDefender s.cc x.2))
 
+def blockCapacityTag : Nat := 178
+
+/-- Rows store a blocker's extra capacity. A negative amount allows
+any number of blocks. With no grants, a creature can block one attacker. -/
+def blockCapacity (g : Game) (blocker : Nat) : Option Nat :=
+  let grants := (g.ext blockCapacityTag).filterMap fun row =>
+    match row with
+    | [id, extra] => if id == (blocker : Int) then some extra else none
+    | _ => none
+  if grants.any (fun extra => extra < 0) then none else some (1 + (grants.map Int.toNat).sum)
+
+def blockCapacityOK (g : Game) (blocks : List (Nat × Nat)) : Bool :=
+  blocks.all fun (blocker, _) =>
+    match blockCapacity g blocker with
+    | none => true
+    | some limit => (blocks.filter (fun pair => pair.1 == blocker)).length ≤ limit
+
 /-- 509.1: a combined blocker declaration cannot be repeated, contain the
 same pair twice, or lose any proposed pair to the modeled restrictions. -/
 def blockProposalOK (s : CC) (B : List (Nat × Nat)) : Bool :=
-  !s.blocksDeclared && decide B.Nodup && decide (blkDecl s B = B)
+  !s.blocksDeclared && decide B.Nodup && decide (blkDecl s B = B) && blockCapacityOK s.c.ps.s.g B
+
+theorem blockProposal_respects_capacity (s : CC) (blocks : List (Nat × Nat)) (blocker attacker limit : Nat)
+    (accepted : blockProposalOK s blocks = true) (chosen : (blocker, attacker) ∈ blocks)
+    (capacity : blockCapacity s.c.ps.s.g blocker = some limit) :
+    (blocks.filter (fun pair => pair.1 == blocker)).length ≤ limit := by
+  have legal : blockCapacityOK s.c.ps.s.g blocks = true := by
+    simp only [blockProposalOK, Bool.and_eq_true] at accepted
+    exact accepted.2
+  have bound := List.all_eq_true.mp legal (blocker, attacker) chosen
+  simpa [capacity] using bound
 
 /-- A damage input must be legal for the current strike step before
 the loop consumes that step. An empty assignment is legal only if the

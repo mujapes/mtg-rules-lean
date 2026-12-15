@@ -449,6 +449,25 @@ private def twoDefenderBlockDeclaration : FC :=
     cc.dfd := fun id => if id == 5 then .pl 1 else .pl 2
     cc.c.ps.s.g := { g with objs := g.objs ++ [firstBlocker, secondBlocker], fresh := 12 } }
 
+private def wideBlockDeclaration (grants : List Int) : FC :=
+  let start := twoDefenderBlockDeclaration
+  let thirdAttacker := { attacker with p.id := 15 }
+  let game := start.cc.c.ps.s.g
+  let game := { game with objs := game.objs ++ [thirdAttacker], fresh := 16 }
+  let game := grants.foldl (fun state amount => Ext.put state blockCapacityTag [9, amount]) game
+  { start with cc.atk := [5, 7, 15], cc.dfd := fun _ => .pl 1, cc.c.ps.s.g := game }
+
+private def declareWideBlock (grants : List Int) (blocks : DeclGate.BDecl) : FC :=
+  Canon.crun (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.block blocks]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) (wideBlockDeclaration grants)
+
+#guard !(declareWideBlock [] [(9, 5), (9, 7)]).cc.blocksDeclared
+#guard (declareWideBlock [1] [(9, 5), (9, 7)]).cc.blk == [(9, 5), (9, 7)]
+#guard !(declareWideBlock [1] [(9, 5), (9, 7), (9, 15)]).cc.blocksDeclared
+#guard (declareWideBlock [1, 1] [(9, 5), (9, 7), (9, 15)]).cc.blk.length == 3
+#guard (declareWideBlock [-1] [(9, 5), (9, 7), (9, 15)]).cc.blk.length == 3
+
 private def blockPaymentCosts : CostGate.CRules :=
   CostGate.withCostComponents
     { bPayer := fun _ => 1, bCost := fun _ _ => { colored := {}, generic := 1 } }
