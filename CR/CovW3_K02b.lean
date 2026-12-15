@@ -211,4 +211,11 @@ private def multiplayerResolved (options : MultiR102.MP) : FC :=
 #guard (multiplayerResolved {}).cc.dfd 5 == .pl 2
 #guard (multiplayerResolved { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
 
+private def singleDefenderGame (pick : Nat) : Game :=
+  { withSingleDefenderCombat pending.cc.c.ps.s.g true with picks := fun _ => pick }
+
+#guard beginningCombatDefender (singleDefenderGame 2) 0 .beginCombat false == some 2
+#guard beginningCombatDefender (singleDefenderGame 0) 0 .beginCombat false == some 1
+#guard beginningCombatDefender (singleDefenderGame 2) 0 .beginCombat true == none
+
 end CR.CovW3_K02b

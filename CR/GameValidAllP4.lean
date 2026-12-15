@@ -1160,6 +1160,41 @@ def damageAnnouncementsOK (s : CC) (assignments : List (Nat × Tgt × Nat)) : Bo
   !teamTurns s.c.ps.s.g ||
     ((assignments.dropWhile fun row => s.atk.contains row.1).all fun row => !s.atk.contains row.1)
 
+def singleDefenderCombatTag : Nat := 176
+
+def withSingleDefenderCombat (g : Game) (enabled : Bool) : Game :=
+  { g with ext := fun tag =>
+      if tag == singleDefenderCombatTag then if enabled then [[1]] else [] else g.ext tag }
+
+def combatDefenderChoiceKey : Nat := 2 ^ 47
+
+def combatDefenderCandidates (g : Game) (ap : Nat) : List Nat :=
+  (List.range g.pls.length).filter fun seat => opposingTeam g ap seat && liveP g seat
+
+/-- Entering a combat with the single-defender option stores a choice
+among the active player's live opponents. A skipped step makes no choice. -/
+def beginningCombatDefender (g : Game) (ap : Nat) (step : Step) (skipped : Bool) : Option Nat :=
+  if step == .beginCombat && !skipped && !(g.ext singleDefenderCombatTag).isEmpty then
+    let candidates := combatDefenderCandidates g ap
+    let nominated := g.picks (ap, combatDefenderChoiceKey)
+    if candidates.contains nominated then some nominated else candidates.head?
+  else none
+
+theorem beginningCombatDefender_is_live_opponent (g : Game) (ap defender : Nat) (step : Step)
+    (skipped : Bool) (chosen : beginningCombatDefender g ap step skipped = some defender) :
+    defender < g.pls.length ∧ opposingTeam g ap defender = true ∧ liveP g defender = true := by
+  have member : defender ∈ combatDefenderCandidates g ap := by
+    unfold beginningCombatDefender at chosen
+    split at chosen
+    · dsimp only at chosen
+      split at chosen
+      · rename_i nominated
+        cases chosen
+        exact List.contains_iff_mem.mp nominated
+      · exact List.mem_of_head? chosen
+    · contradiction
+  simpa [combatDefenderCandidates, Bool.and_eq_true] using member
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -1173,7 +1208,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     -- combat steps nothing is attacking (joins made there are used up, never carried into combat)
     let cc0 := if f.pos.step = .attackers || f.pos.step = .blockers || f.pos.step = .damage || f.pos.step = .endCombat then s.cc
       else { c := s.cc.c, prot := s.cc.prot, joined := s.cc.c.ps.s.g.joinAtk.length,
-             joinedR := s.cc.c.ps.s.g.reatk.length }
+             joinedR := s.cc.c.ps.s.g.reatk.length
+             chosenCombatDefender := beginningCombatDefender f.ps.s.g f.pos.active f.pos.step f.ps.stepDone }
     let nextC := settleC R { s.cc.c with
       ps := f.ps
       pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools

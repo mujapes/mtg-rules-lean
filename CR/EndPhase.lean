@@ -240,7 +240,8 @@ private def jump (R : Rules) (X : RCtx) (s : FC) (step : Step) (allowSkip : Bool
   let newTurn := p.turn != s.pos.turn
   { s with
     pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length,
-                             joinedR := c.ps.s.g.reatk.length }
+                             joinedR := c.ps.s.g.reatk.length
+                             chosenCombatDefender := beginningCombatDefender c.ps.s.g p.active p.step skipped }
     casts := if newTurn then 0 else s.casts
     acts := if newTurn then [] else s.acts
     turnNo := if newTurn then s.turnNo + 1 else s.turnNo
