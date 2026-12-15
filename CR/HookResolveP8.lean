@@ -34,7 +34,7 @@ def tblT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (tgt : (Nat �
 theorem gpass_effT (t : CR.Table) (abil tbl dest tgt legal) (p : PS) (x rest)
     (hs : p.s.stack = x :: rest) (hx : isSpell x = true) (ht : tgt x = []) :
     gpass t abil (effT tbl dest tgt legal) p
-      = gpass t abil (effF (tblT tbl tgt legal x { p.s with stack := rest }) dest) p := by
+      = gpass t abil (fun key s => logResolution key (effF (tblT tbl tgt legal x { p.s with stack := rest }) dest key s)) p := by
   have hw : isWard x = false := by simp [isSpell] at hx; simp [isWard, hx]
   unfold gpass; split
   · rfl
@@ -89,8 +89,9 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
 /-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/
 theorem apply_pass_eq (R ctr cpy dest tgt legal X) (c : CC) (x rest)
     (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true) (ht : tgt x = []) :
-    let G := (gpass R.table R.abil (effF (tblT (fun y => (R.eff y, ctr y, cpy y)) tgt legal x
-      { c.c.ps.s with stack := rest }) dest) c.c.ps).s.g
+    let G := (gpass R.table R.abil (fun key s => logResolution key
+      (effF (tblT (fun y => (R.eff y, ctr y, cpy y)) tgt legal x
+        { c.c.ps.s with stack := rest }) dest key s)) c.c.ps).s.g
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.objs = G.objs ∧
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk = G.joinAtk := by
   intro G

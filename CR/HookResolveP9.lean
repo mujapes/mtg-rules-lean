@@ -35,14 +35,14 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
       (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
     (hp : KwSneak.sneakPaid (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id o.p.name = true)
     (ht : KwSneak.sneakTgt (sxoRun (effCC tbl x { p.s with stack := rest })).g o.p.id = some (k, n))
-    (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
+    (I : WG → Prop) (hI : I (logResolution x (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield)))
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, y.p.id = (sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh →
       y.zone = .battlefield → SB.dies (bfView (wb t)) y.p = false) :
-    (∃ y ∈ (gpass t abil (effF tbl dest) p).s.g.objs, y.zone = .battlefield ∧
+    (∃ y ∈ (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       y.p.id = (sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh ∧ y.p.tapped = true) ∧
     ((sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh, k, n) ∈
-      (gpass t abil (effF tbl dest) p).s.g.joinAtk := by
+      (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := sneak_loop_all _ x.1 o hf hp k n ht
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
@@ -50,10 +50,10 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
   · obtain ⟨y', hy', e⟩ := window_key abil t.n p.active _ (keyOf y) (by simp [keyOf, hz]) I hI hpres
       (fun t' ht' o' ho' e' => hsafe t' ht' o' ho' (by rw [← hid]; exact congrArg Prod.fst e')
         (by have := congrArg (fun q => q.2.1) e'; simp only [keyOf] at this; rw [this, hz]))
-      ⟨y, by rw [hg]; exact hy, rfl⟩
+      ⟨y, by simpa only [logResolution, hg] using hy, rfl⟩
     simp only [keyOf, Prod.mk.injEq] at e
     exact ⟨y', hy', by rw [e.2.1, hz], by rw [e.1, hid], by rw [e.2.2.1, htp]⟩
-  · rw [window_joinAtk, hg]; exact hj
+  · rw [window_joinAtk]; simpa only [logResolution, hg] using hj
 
 /-- the spell's own effect (masked table, then sxoRun) keeps hooks and ext 23 rows under HKAll -/
 theorem postT_hk (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy : (Nat × Nat) → Option Nat)

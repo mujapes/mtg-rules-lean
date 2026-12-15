@@ -49,9 +49,10 @@ theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
-    (gpass t abil (effF tbl dest) p).s =
-      window (wsys abil) t.n p.active (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield) := by
+    (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s =
+      window (wsys abil) t.n p.active
+        (logResolution x (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield)) := by
   unfold gpass; rw [if_neg hn, hs]
-  exact resolveTop_perm abil tbl dest t.n p.active p.s x rest hs hx hd
+  simp [resolveTop, hs, effF, hx, hd, spellResolutionZone_battlefield]
 
 end CR.HookResolve
