@@ -26,6 +26,35 @@ theorem new_attacker_has_eligible_request (s : CC) (id : Nat)
     simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at pending
     exact ⟨entry, pending.1, source, pending.2.1⟩
 
+/-- A new attacker's recorded destination is the current destination of
+the eligible request selected by combat absorption. -/
+theorem new_attacker_has_recorded_destination (s : CC) (id : Nat)
+    (fresh : id ∉ s.atk) (attacking : id ∈ (absorb s).atk) :
+    ∃ entry ∈ s.c.ps.s.g.joinAtk.drop s.joined,
+      entry.1 = id ∧ joinOK s.c.ps.s.g s.c.ps.active entry s.joined s.prot = true ∧
+      (absorb s).dfd id = currentJoinDestination s.c.ps.s.g (joinDestination entry.2) := by
+  let g := s.c.ps.s.g
+  let requests := ((g.joinAtk.drop s.joined).eraseDups).filter fun entry =>
+    joinOK g s.c.ps.active entry s.joined s.prot && !s.atk.contains entry.1
+  obtain ⟨witness, pending, source, eligible⟩ :=
+    new_attacker_has_eligible_request s id fresh attacking
+  have present : witness ∈ requests := by
+    simp [requests, g, pending, source, eligible, fresh]
+  cases found : requests.find? (·.1 == id) with
+  | none =>
+    have rejected := List.find?_eq_none.mp found witness present
+    simp [source] at rejected
+  | some entry =>
+    have selected := List.mem_of_find?_eq_some found
+    have selectedId : (entry.1 == id) = true := List.find?_some (p := fun (e : Nat × Nat × Nat) => e.1 == id) found
+    have source := beq_iff_eq.mp selectedId
+    simp only [requests, List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at selected
+    refine ⟨entry, selected.1, source, selected.2.1, ?_⟩
+    change (match requests.find? (·.1 == id) with
+      | some e => currentJoinDestination g (joinDestination e.2)
+      | none => s.dfd id) = _
+    rw [found]
+
 /-- the general form: an object that no new entry lets join stays out of the attackers -/
 theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
     (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined s.prot = false) :
