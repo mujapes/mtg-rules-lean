@@ -206,11 +206,14 @@ theorem four_seat_reselection_range_gap :
     let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
     let options : MP := { rng := fun _ => some 1 }
     let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
+    let departed := { configured with
+      c.ps.s.g.pls := [player, { player with lost := true }, player, player] }
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 ∧
       reselectionInRange options 4 combat (5, .pl 2) = false ∧
-      (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 := by decide
+      (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 ∧
+      reatkOK departed (5, .pl 2) = true := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
 four-seat table, seat zero can reach protector one but not controller two. -/
