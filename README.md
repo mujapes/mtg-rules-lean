@@ -25,11 +25,19 @@ Checked with Lean 4.36.0: `LEAN_PATH=<lean>/lib/lean:. lean CR/<File>.lean`
 (build imported modules to `.olean` first with `lean -o CR/X.olean CR/X.lean`).
 
 Code and verification inputs pushed to branches other than `staging` trigger a
-clean stock Lean build and trust audit. For staging, use the kernel-enabled fast
-path for local checks and dispatch **trusted gate** on `staging` after about three
-gameplay batches, after toolchain or proof-checking changes, and before promoting
-the result. The dispatch runs the full clean build and trust audit. Enable
-`profile_proofs` when you also want the heartbeat profiler.
+clean stock Lean build and trust audit. For routine staging checks, keep one
+local incremental cache outside the checkout and reuse it across batches.
+
+```sh
+python3 gate/incremental.py ~/tmp/mtg-gate-cache --lean ~/dl/lean4r5/bin/lean
+```
+
+On the ARM64 port, add `--fork ~/mtg-engine2/kernel/bin/lean-fork.sh` to use
+the warm Lean server. Each run writes per-module wall times and cache results
+to `timings.jsonl` in the cache. The check rebuilds changed modules and their
+importers with the kernel enabled. Use **trusted gate** for periodic comparisons
+against clean stock Lean, after toolchain or verification changes, and before
+promotion. The optional `profile_proofs` input also runs the heartbeat profiler.
 
 Magic: The Gathering is a trademark of Wizards of the Coast. Unofficial fan work,
 not affiliated with or endorsed by Wizards of the Coast.
