@@ -1,3 +1,4 @@
+import CR.GameResult
 import CR.Visibility
 import CR.GameValidP1
 
@@ -57,5 +58,67 @@ theorem face_down_rows_ordered (g : Game) :
     (le := fun (a b : PublicFaceDown) => decide (a.id ≤ b.id))
     (fun _ _ _ ab bc => by simp at ab bc ⊢; omega)
     (fun _ _ => by simp; omega) _
+
+/-- A face revealed publicly under 708.9. The old identity identifies
+the face-down card even when its destination is hidden. -/
+structure PublicFaceDownReveal where
+  id : Nat
+  owner : Nat
+  name : Nat
+
+def publicFaceDownReveal (o : GO) : PublicFaceDownReveal :=
+  ⟨o.p.id, o.owner, (o.cvo.getD o.p).name⟩
+
+def mustRevealFaceDown (g : Game) (o : GO) : Bool :=
+  controlledFaceDownVisible g o.p.ctrl o ||
+    (downNow g o.p.id && o.zone == .phased && o.partOf.isSome)
+
+/-- Zone changes and departures use the game before the event removes
+the object. A spell becoming a permanent stays face down. -/
+def faceDownRevealsFor (before : Game) : Event → List PublicFaceDownReveal
+  | .zone old _ origin destination =>
+    if destination != .battlefield &&
+        (origin == .battlefield || origin == .stack || origin == .phased) then
+      (before.objs.filter fun o => o.p.id == old && o.zone == origin &&
+        mustRevealFaceDown before o).map publicFaceDownReveal
+    else []
+  | .lost player =>
+    (before.objs.filter fun o => o.owner == player && mustRevealFaceDown before o).map
+      publicFaceDownReveal
+  | _ => []
+
+def finalFaceDownReveals (seats : Nat) (state : GameValidAll.FC) : List PublicFaceDownReveal :=
+  match GameResult.result seats state with
+  | .ongoing => []
+  | _ =>
+    let g := state.cc.c.ps.s.g
+    (g.objs.filter (mustRevealFaceDown g)).map publicFaceDownReveal
+
+theorem face_down_battlefield_departure (g : Game) (o : GO) (new : Nat) (destination : Zone)
+    (present : o ∈ g.objs) (origin : o.zone = .battlefield) (leaving : destination ≠ .battlefield)
+    (down : downNow g o.p.id = true) :
+    publicFaceDownReveal o ∈ faceDownRevealsFor g (.zone o.p.id new .battlefield destination) := by
+  simp only [faceDownRevealsFor, bne_iff_ne, beq_self_eq_true, Bool.true_or,
+    Bool.and_true, if_pos leaving]
+  apply List.mem_map_of_mem
+  simp [List.mem_filter, present, mustRevealFaceDown, controlledFaceDownVisible, origin, down]
+
+theorem face_down_resolution_stays_hidden (g : Game) (spell permanent : Nat) :
+    faceDownRevealsFor g (.zone spell permanent .stack .battlefield) = [] := rfl
+
+theorem face_down_owner_departure (g : Game) (o : GO)
+    (present : o ∈ g.objs) (reveal : mustRevealFaceDown g o = true) :
+    publicFaceDownReveal o ∈ faceDownRevealsFor g (.lost o.owner) := by
+  apply List.mem_map_of_mem
+  simp [present, reveal]
+
+theorem face_down_end_public (seats : Nat) (state : GameValidAll.FC) (o : GO)
+    (finished : GameResult.result seats state ≠ .ongoing)
+    (present : o ∈ state.cc.c.ps.s.g.objs) (reveal : mustRevealFaceDown state.cc.c.ps.s.g o = true) :
+    publicFaceDownReveal o ∈ finalFaceDownReveals seats state := by
+  unfold finalFaceDownReveals
+  split
+  · contradiction
+  · exact List.mem_map_of_mem (List.mem_filter.mpr ⟨present, reveal⟩)
 
 end CR.Visibility

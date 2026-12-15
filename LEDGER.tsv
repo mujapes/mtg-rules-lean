@@ -2574,7 +2574,7 @@ rule	class	status	theorem	needs	note
 708.6	behaviour	partial	Visibility.face_down_row_present; Visibility.face_down_rows_distinct; Visibility.face_down_rows_ordered	S708-FaceDownSpellsandPermanents	Public records distinguish the current battlefield and stack objects by identity, preserve cast and entry order, and show the previous turn’s declared attackers. The cause of each face-down status is still open.
 708.7	behaviour	proved	CovW2_K12.spell_not_up	S708-FaceDownSpellsandPermanents	W2 (2026-12-11)
 708.8	behaviour	proved	FaceDown.up_base		
-708.9	behaviour	proved	HookKeepP7.trigC_hk		
+708.9	behaviour	partial	Visibility.face_down_battlefield_departure; Visibility.face_down_resolution_stays_hidden; Visibility.face_down_owner_departure; Visibility.face_down_end_public	S708-FaceDownSpellsandPermanents	Public readers reveal faces on a qualifying zone change, departure of the owner, and the final game result. Event readers require the snapshot immediately preceding that event.
 708.10	behaviour	proved	CovW1b_K11.facedown_copy	Perm-C model; needs face-down copy on Game	Perm-C model; needs face-down copy on Game | W1b: copy keeps id and the face-down list; the face-down profile is still read
 708.11	behaviour	open		S708-FaceDownSpellsandPermanents	W2 open: as 614.1e
 708.12	behaviour	partial	FDR.revealedFace_uses_own_face; FDR.revealedFace_requires_face_down	S708-FaceDownSpellsandPermanents	Game reader returns the underlying face and ignores stored copy effects. Wiring the reader to individual reveal effects remains open.
