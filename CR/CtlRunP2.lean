@@ -104,10 +104,7 @@ theorem leaveStack_or (s : WG) (t : Nat) (z : Zone) : OR s (leaveStack s t z) :=
   intro row hr
   apply moveStackObj_ctl_keeps
   have unchanged : (lsS s t z).g.ctleffs = s.g.ctleffs := by
-    unfold lsS ReplStack.hookG ReplStack.outG
-    split
-    · unfold ReplGame.wbG; split <;> rfl
-    · rfl
+    rfl
   simpa only [unchanged] using hr
 
 theorem copyWG_or (s : WG) (t : Nat) (c : Option Nat) : OR s (copyWG s t c) :=
