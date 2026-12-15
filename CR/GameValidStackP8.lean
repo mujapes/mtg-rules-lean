@@ -164,6 +164,24 @@ theorem changed_walker_controller_retires_target (before after : CC) (attacker w
   refine List.mem_filterMap.mpr ⟨attacker, attacking, ?_⟩
   simp [target, combatControllerChanged, old, new, changed]
 
+/-- When a resolving move changes the controller of an attacking or
+blocking creature, remove its old combat role before processing new entries. -/
+def pruneChangedCreatureControllers (checkOnly : Bool) (before after : CC) : CC :=
+  let kept := fun id => !combatControllerChanged before after id
+  let attackers := after.atk.filter (fun id => !before.atk.contains id || kept id)
+  { after with
+    atk := if checkOnly then after.atk else attackers
+    blk := if checkOnly then after.blk else after.blk.filter (fun pair =>
+      (!(before.blk.any (·.1 == pair.1)) || kept pair.1) && attackers.contains pair.2)
+    bands := if checkOnly then after.bands else after.bands.map (·.filter attackers.contains) }
+
+theorem changed_attacker_controller_removed (before after : CC) (id : Nat)
+    (attacking : id ∈ before.atk) (previous current : SB.Perm)
+    (old : permOf before.c.ps.s.g id = some previous)
+    (new : permOf after.c.ps.s.g id = some current) (changed : current.ctrl ≠ previous.ctrl) :
+    id ∉ (pruneChangedCreatureControllers false before after).atk := by
+  simp [pruneChangedCreatureControllers, attacking, combatControllerChanged, old, new, changed]
+
 /-- Compare the logs at the boundaries of this move. A creature that
 regenerated before the move can still join combat now. -/
 def pruneRegenerated (before after : CC) : CC :=
@@ -181,10 +199,12 @@ def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat 
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
   let prior := keepPriorAttackers m s (logC (declEvs m s s1) s1)
-  let result := prune (pruneRegenerated s (absorbM m (retireWalkerControlTargets s prior)))
+  let targets := retireWalkerControlTargets s prior
+  let retained := pruneChangedCreatureControllers (isChk m) s targets
+  let result := prune (pruneRegenerated s (absorbM m retained))
   let g := result.c.ps.s.g
   { result with
-    c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c
+    c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s retained result } result.c
     retiredDef := rememberDefenders s result }
 
 /-- everything in combat is a permanent on the battlefield, and every block names an attacker -/

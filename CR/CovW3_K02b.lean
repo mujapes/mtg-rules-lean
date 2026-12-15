@@ -318,14 +318,17 @@ private def walkerControlChange : FC :=
   let combat := { walkerControlStart with c.ps.s.g.ctleffs := [(13, 2, .game)], c.ps.stepDone := true }
   GameLeaveAll.purgeFC (reselectionRules (.pl 1)) { pending with cc := combat }
 
-private def walkerControlResolution : CC :=
-  let rules := { reselectionRules (.pl 1) with eff := fun _ => .control 13 2 }
-  let before := { walkerControlStart with c.ps.passes := 2 }
+private def combatControlResolution (object : Nat) : CC :=
+  let rules := { reselectionRules (.pl 1) with eff := fun _ => .control object 2 }
+  let before := { walkerControlStart with blk := [(13, 5)], c.ps.passes := 2 }
   CMove.apply rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} (.t (.base .pass)) before
 
-#guard (permOf walkerControlResolution.c.ps.s.g 13).any (fun walker => walker.ctrl == 2)
-#guard walkerControlResolution.atk == [5] && !(planeswalkerAttackLive walkerControlResolution 5 13)
+#guard (permOf (combatControlResolution 13).c.ps.s.g 13).any (fun walker => walker.ctrl == 2)
+#guard (combatControlResolution 13).atk == [5] && (combatControlResolution 13).blk.isEmpty &&
+  !(planeswalkerAttackLive (combatControlResolution 13) 5 13)
+#guard (permOf (combatControlResolution 5).c.ps.s.g 5).any (fun creature => creature.ctrl == 2)
+#guard (combatControlResolution 5).atk.isEmpty
 
 #guard (permOf walkerControlChange.cc.c.ps.s.g 13).any (fun walker => walker.ctrl == 2)
 #guard walkerControlChange.cc.atk == [5] && !(planeswalkerAttackLive walkerControlChange.cc 5 13)
