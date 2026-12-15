@@ -129,6 +129,22 @@ theorem attack_illegal_target_rollback (R ctr cpy dest tgt legal X a) (s : FC)
       simp [ht] at hxOK
   simp [fcstep, hd, h]
 
+/-- A declaration in single-defender combat cannot include a target
+belonging to a different defending player. -/
+theorem attack_different_defender_rollback (R ctr cpy dest tgt legal X a) (s : FC)
+    (as : List (Nat × ATgt)) (x : Nat × ATgt) (included : x ∈ as)
+    (ready : s.cc.c.ps.stepDone = false)
+    (different : reselectionMatchesChosenDefender s.cc x.2 = false) :
+    fcstep R ctr cpy dest tgt legal X a s (.attack as) = s := by
+  have rejected : attackProposalOK R.table.n s as = false := by
+    cases accepted : attackProposalOK R.table.n s as with
+    | false => rfl
+    | true =>
+      simp only [attackProposalOK, Bool.and_eq_true, List.all_eq_true] at accepted
+      have entry := accepted.2 x included
+      simp [different] at entry
+  simp [fcstep, ready, rejected]
+
 /-- 508.1: a second declaration in this combat leaves the state unchanged. -/
 theorem attack_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
     (as : List (Nat × ATgt)) (hd : s.cc.c.ps.stepDone = false)

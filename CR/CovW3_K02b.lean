@@ -255,6 +255,20 @@ private def singleDefenderGame (pick : Nat) : Game :=
 #guard beginningCombatDefender (singleDefenderGame 0) 0 .beginCombat false == some 1
 #guard beginningCombatDefender (singleDefenderGame 2) 0 .beginCombat true == none
 
+private def declareAgainst (defender : Nat) : FC :=
+  let start := { pending with
+    pos.step := .attackers
+    cc.atk := []
+    cc.chosenCombatDefender := some 1
+    cc.c.ps.s.stack := [] }
+  Canon.crun (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.attack [(5, .pl defender)]]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+#guard (declareAgainst 1).cc.atk == [5]
+#guard (declareAgainst 2).cc.atk.isEmpty
+#guard !(declareAgainst 2).cc.attacksDeclared
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

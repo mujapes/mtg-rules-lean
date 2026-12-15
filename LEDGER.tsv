@@ -936,7 +936,7 @@ rule	class	status	theorem	needs	note
 507.2	behaviour	proved	SplitR101a.begincombat_priority	S507-BeginningofCombatStep	R101 (a)
 508.1	behaviour	partial	CovR95a.attack_illegal_target_rollback	Full declaration restrictions and requirements in the canonical loop	The canonical input rejects the entire declaration for a bad target, ineligible attacker, duplicate, or an already completed declaration. See CovR95a.attack_repeat_rollback.
 508.1a	behaviour	proved	DeclM.attacker_can_attack		The declaration accepts untapped eligible creatures and excludes creatures that are also battles.
-508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender	Full shared-team declaration and defending-player selection	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration.
+508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender; CovR95a.attack_different_defender_rollback	Full shared-team declaration	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration, including a target belonging to a different defender in configured single-defender combat.
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
 508.1d	behaviour	proved	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong
 508.1e	behaviour	proved	CovR94.band_announce		
