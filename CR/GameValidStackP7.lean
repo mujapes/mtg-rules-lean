@@ -307,8 +307,66 @@ def planeswalkerAssignmentOK (s : CC) (e : Nat × Tgt × Nat) : Bool :=
       w != t || !s.atk.contains e.1 || s.blk.contains (t, e.1) || planeswalkerDestination s w
   | _, _ => true
 
+/-- 702.19e: a trampler can use the recorded defending seat when
+the planeswalker it was attacking has left combat. -/
+def trampleWalkerDefender (s : CC) (attacker walker : Nat) : Option Nat :=
+  if planeswalkerDestination s walker || !trampleOverPlaneswalkers s.c.ps.s.g attacker then none
+  else (s.ddef (.pw walker)).filter (liveP s.c.ps.s.g)
+
+def combatDamageDestination (s : CC) (attacker : Nat) : ATgt :=
+  match s.dfd attacker with
+  | .pw walker => ((trampleWalkerDefender s attacker walker).map ATgt.pl).getD (.pw walker)
+  | destination => destination
+
+/-- For damage assignment only, excess to a live planeswalker's
+controller counts alongside damage assigned to the planeswalker.
+The original recipients are preserved for dealing the damage. -/
+def walkerSpill (s : CC) (entry : Nat × Tgt × Nat) : Option Nat :=
+  let g := s.c.ps.s.g
+  match s.dfd entry.1, entry.2.1 with
+  | .pw walker, .pl player =>
+    if s.atk.contains entry.1 && trampleOverPlaneswalkers g entry.1 && planeswalkerDestination s walker &&
+        liveP g player && (findBf g walker).any (fun o => ctlLive g o == player) then some walker
+    else none
+  | _, _ => none
+
+def normalizeWalkerSpill (s : CC) (entry : Nat × Tgt × Nat) : Nat × Tgt × Nat :=
+  match walkerSpill s entry with
+  | some walker => (entry.1, .obj walker, entry.2.2)
+  | none => entry
+
+def walkerSpillOK (s : CC) (asg : List (Nat × Tgt × Nat)) (entry : Nat × Tgt × Nat) : Bool :=
+  match walkerSpill s entry with
+  | none => true
+  | some walker =>
+    let g := s.c.ps.s.g
+    let assigned := ((asg.filter (fun e => e.2.1 == .obj walker)).map (·.2.2)).sum
+    let a := entry.1
+    let blockers := blkListC g s.blk a
+    let split := assignOfC g s.blk s.dfd asg a
+    entry.2.2 == 0 ||
+      ((permOf g walker).any (fun p => decide (p.loyalty ≤ assigned)) &&
+        (split.toBlockers.zip blockers).all (fun (amount, blocker) => decide (lethalFor (atkOf g a) blocker ≤ amount)))
+
+theorem walkerSpill_requires_loyalty (s : CC) (asg : List (Nat × Tgt × Nat))
+    (entry : Nat × Tgt × Nat) (walker : Nat) (p : SB.Perm)
+    (spill : walkerSpill s entry = some walker) (positive : entry.2.2 ≠ 0)
+    (found : permOf s.c.ps.s.g walker = some p) (allowed : walkerSpillOK s asg entry = true) :
+    p.loyalty ≤ ((asg.filter (fun e => e.2.1 == .obj walker)).map (·.2.2)).sum := by
+  simp [walkerSpillOK, spill, positive, found] at allowed
+  exact allowed.1
+
 def fightAsgC (s : CC) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
-  if asg.all (planeswalkerAssignmentOK s) then fightAsg s.c.ps.s.g ds s.atk s.blk s.dfd asg else []
+  if asg.all (planeswalkerAssignmentOK s) then
+    let g := s.c.ps.s.g
+    let destination := combatDamageDestination s
+    let assignments := asg.map (normalizeWalkerSpill s)
+    let targetsOK := assignments.all fun e => ds.contains e.1 &&
+      (combatLegal s.atk s.blk destination e ||
+        (s.atk.contains e.1 && (atkOf g e.1).trample && toExcessC destination e))
+    if targetsOK && amountsOKC g ds s.atk s.blk destination assignments && asg.all (walkerSpillOK s asg)
+    then asg else []
+  else []
 
 theorem fightAsgC_removed_planeswalker (s : CC) (ds : List Nat) (a w n : Nat)
     (asg : List (Nat × Tgt × Nat)) (he : (a, .obj w, n) ∈ asg)
@@ -333,7 +391,8 @@ def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
         ((permOf s.c.ps.s.g b).any fun p => p.pw && !p.hasType SB.CT.battle) ||
         s.c.ps.s.g.atkB.any (fun link =>
           link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
-  | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerDestination s w
+  | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerDestination s w ||
+      (trampleWalkerDefender s a w).isSome
   | .pl player => !s.atk.contains a || s.blk.any (·.2 == a) || liveP s.c.ps.s.g player
 
 /-- 510.4/702.7: who deals damage in this combat damage step -/
@@ -346,11 +405,17 @@ def stepDealersC (s : CC) : List Nat :=
 
 /-- 506.4c: a removed planeswalker gives an unblocked attacker no combat damage recipient. -/
 theorem no_planeswalker_damage (s : CC) (a w : Nat) (ha : a ∈ s.atk) (hd : s.dfd a = .pw w)
-    (hb : (s.blk.any (·.2 == a)) = false) (hp : planeswalkerDestination s w = false) :
-    a ∉ stepDealersC s := by
+    (hb : (s.blk.any (·.2 == a)) = false) (hp : planeswalkerDestination s w = false)
+    (noTrample : trampleWalkerDefender s a w = none) : a ∉ stepDealersC s := by
   have h : combatDamageAvailable s a = false := by
-    simp [combatDamageAvailable, hd, hb, hp, ha]
+    simp [combatDamageAvailable, hd, hb, hp, ha, noTrample]
   simp [stepDealersC, h]
+
+theorem trampleWalker_destination (s : CC) (attacker walker player : Nat)
+    (target : s.dfd attacker = .pw walker)
+    (defender : trampleWalkerDefender s attacker walker = some player) :
+    combatDamageDestination s attacker = .pl player := by
+  simp [combatDamageDestination, target, defender]
 
 /-- 506.4c: an attacker with no blockers and no surviving battle target
 stays attacking and is omitted from the damage assignment. -/

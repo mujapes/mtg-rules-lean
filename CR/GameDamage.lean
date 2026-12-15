@@ -30,9 +30,15 @@ def entryOK (fb : FB) (dp : Nat) : Nat × Tgt × Nat → Bool
 
 def permOf (g : Game) (i : Nat) : Option SB.Perm := (g.objs.find? fun o => o.p.id == i && onBf o).map (·.p)
 
+def trampleOverPlaneswalkersFlag : Nat := 252
+
+def trampleOverPlaneswalkers (g : Game) (attacker : Nat) : Bool :=
+  (g.objs.find? fun o => o.p.id == attacker && onBf o).any fun creature =>
+    (kwP6 g creature).any (·.1 == trampleOverPlaneswalkersFlag)
+
 def atkOf (g : Game) (a : Nat) : CR.Attacker :=
   match permOf g a with
-  | some p => ⟨p.power, p.has SB.Flag.trample, p.has SB.Flag.deathtouch⟩
+  | some p => ⟨p.power, p.has SB.Flag.trample || trampleOverPlaneswalkers g a, p.has SB.Flag.deathtouch⟩
   | none => ⟨0, false, false⟩
 
 /-- blockers still on the battlefield, with lethal damage still needed (702.2) -/
