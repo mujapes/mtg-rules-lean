@@ -878,7 +878,7 @@ rule	class	status	theorem	needs	note
 500.7	behaviour	proved	ExtraTurn.extra_lifo		
 500.8	behaviour	proved	ExtraStepRule.extra_turn		
 500.9	behaviour	proved	ExtraStepRule.extras_newest_first		
-500.10	behaviour	partial	AfterPhaseStep.request; AfterPhaseStep.prepare_ok; DayNightLoop.added_untap_keeps_turn	R101 (c) needs added step creating its phase with other steps skipped	A resolving effect can insert singleton phases after a specified phase, including after cleanup or after an already inserted phase. The original turn sequence resumes with the same turn state until the next turn begins. Ending combat while an extra phase is queued still needs coverage.
+500.10	behaviour	partial	AfterPhaseStep.request; AfterPhaseStep.prepare_ok; DayNightLoop.added_untap_keeps_turn	R101 (c) needs added step creating its phase with other steps skipped	A resolving effect can insert singleton phases after a specified phase, including after cleanup or after an already inserted phase. The original turn sequence resumes with the same turn state until the next turn begins. Ending combat also takes a queued extra phase within the turn.
 500.10a	behaviour	proved	ExtraStepRule.extra_active		
 500.11	behaviour	proved	StepPriority.skipped_no_priority		
 500.12	behaviour	proved	CovW3_K01c.between_steps	S500-General	W0b -> W3: missing hook: no events between steps needs a lemma that the step-advance branch of fcstep logs only the new step's TBA events (entW) — W3 turn edit | W3 open: no events between steps: the advance logs only the begin event and the TBA's events (begT/entW); statement not written | W3: a skipped step logs nothing; an entered step logs only its turn-based action's events and its begin event (no event between steps)
@@ -2799,8 +2799,8 @@ rule	class	status	theorem	needs	note
 725.2a	behaviour	partial	EndPhase.previous_stack_and_waits_gone	B5	The combat-ending operation discards waiting triggers before it collects those from stack exile.
 725.2b	behaviour	partial	EndPhase.no_stack_objects_after_exile; stack_objects_include_resolving_spell	B5	The combat-ending operation exiles the stack through the same stack-exile procedure as ending a turn.
 725.2c	behaviour	partial	EndPhase.prepare_sbas_finished; EndPhase.prepare_keeps_stack_empty	B5	State-based actions run to completion before the next phase opens its priority window.
-725.2d	behaviour	partial	EndPhase.combat_ends_in_main	B5	The operation clears combat and expires until-end-of-combat effects before postcombat main. Scheduling an extra phase as the next phase still needs coverage.
-725.2e	behaviour	partial	EndPhase.combat_ends_in_main	B5	The operation enters postcombat main without running end-of-combat entry.
+725.2d	behaviour	partial	EndPhase.combat_ends_in_main; EndPhase.combat_ends_in_extra_phase	B5	Ending combat clears combat and expires until-end-of-combat effects. The operation enters a queued extra phase within the turn or the ordinary postcombat main phase. Skip replacements on that transition and cross-turn continuations still need coverage.
+725.2e	behaviour	partial	EndPhase.combat_ends_in_main; EndPhase.combat_ends_in_extra_phase	B5	Ending combat skips the current combat’s end-of-combat entry even when an extra phase is next.
 725.2f	behaviour	partial	EndPhase.endCombat	B5	The canonical resolution path puts newly waiting triggers onto the stack in the following phase before priority.
 725.2g	behaviour	partial	EndPhase.cannot_end_combat_outside_combat	B5	The combat-ending operation leaves the game state unchanged outside combat.
 726.1	behaviour	proved	CovW3_K26.none_at_start	B9	W3: monarch = ext tag 63 record; no record = no monarch

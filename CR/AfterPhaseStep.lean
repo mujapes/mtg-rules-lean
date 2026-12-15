@@ -206,4 +206,30 @@ theorem prepare_pt (R : Rules) (attacked : Bool) (s : FC) :
   · split <;> rfl
   · rfl
 
+/-- The next inserted phase when combat ends by effect. The ordinary
+successor of combat remains the postcombat main phase. -/
+structure CombatSuccessor where
+  step : Step
+  queue : List TurnPos
+  rows : List (List Int)
+
+def combatSuccessor (s : FC) : Option CombatSuccessor :=
+  let g := s.cc.c.ps.s.g
+  let pending := (consume g s.pos.step).ext tag
+  match requestedSteps g s.pos.step with
+  | first :: rest =>
+    let positions := rest.map fun step => { s.pos with step }
+    match readResumption g with
+    | some _ => some ⟨first, positions ++ g.xq, pending⟩
+    | none =>
+      let returnTo : Resumption := ⟨.endCombat, some .main2, []⟩
+      some ⟨first, positions, resumptionRows returnTo ++ pending⟩
+  | [] =>
+    match readResumption g with
+    | none => none
+    | some returnTo =>
+      match g.xq with
+      | first :: rest => some ⟨first.step, rest, g.ext tag⟩
+      | [] => returnTo.step.map fun step => ⟨step, returnTo.queue, (g.ext tag).filter (fun row => !isResumptionRow row)⟩
+
 end CR.AfterPhaseStep

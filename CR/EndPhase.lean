@@ -159,28 +159,60 @@ private def jump (R : Rules) (X : RCtx) (s : FC) (step : Step) : FC :=
   let ready := prepare (rulesC s R) s.cc
   let old := { s with cc := ready }
   let previous := if PhaseOrder.isCombat s.pos.step then { s.pos with step := .endCombat } else s.pos
-  let state := withXqT (if step = .cleanup then [] else ready.c.ps.s.g.xq)
+  let state := withXqT ready.c.ps.s.g.xq
     R.table.n p { fsOf old with pos := previous }
   let entered := entW R (skipX R s X) p state
   let again := step == .cleanup && cleanupActs entered
   let ps : PS := {
     s := entered, active := p.active, holder := p.active, passes := 0,
-    stepDone := step == .cleanup && (!again || turnOverMax R entered.g p.active) }
+    stepDone := noPrio step && (!again || (step == .cleanup && turnOverMax R entered.g p.active)) }
   let c := settleC R { ready.c with ps, pools := emptyPoolsK (fun _ => 0) ready.c.pools, fireK := fun _ => 0 }
   { s with pos := p, again, cc := { c, prot := ready.prot, joined := c.ps.s.g.joinAtk.length } }
 
 def endTurn (R : Rules) (X : RCtx) (s : FC) : FC :=
-  jump R X { s with cc.c.ps.s.g := AfterPhaseStep.cancel s.cc.c.ps.s.g } .cleanup
+  jump R X { s with cc.c.ps.s.g := { AfterPhaseStep.cancel s.cc.c.ps.s.g with xq := [] } } .cleanup
+
+/-- Choose the first waiting phase before entering it. Its remaining
+queue is kept for the ordinary turn flow after the new phase begins. -/
+private def preparedCombatExit (s : FC) : FC × Step :=
+  match AfterPhaseStep.combatSuccessor s with
+  | none => (s, .main2)
+  | some next =>
+    let g := s.cc.c.ps.s.g
+    ({ s with cc.c.ps.s.g := { g with
+        xq := next.queue
+        ext := fun key => if key == AfterPhaseStep.tag then next.rows else g.ext key } }, next.step)
 
 def endCombat (R : Rules) (X : RCtx) (s : FC) : FC :=
-  if PhaseOrder.isCombat s.pos.step then jump R X s .main2 else s
+  if PhaseOrder.isCombat s.pos.step then
+    let (ready, next) := preparedCombatExit s
+    jump R X ready next
+  else s
+
+private theorem combatExit_typed (s : FC) (valid : T2 s.cc.c.ps.s) :
+    T2 (preparedCombatExit s).1.cc.c.ps.s := by
+  unfold preparedCombatExit
+  split <;> exact valid
+
+private theorem combatExit_active (s : FC) : (preparedCombatExit s).1.pos.active = s.pos.active := by
+  unfold preparedCombatExit
+  split <;> rfl
+
+private theorem combatExit_seats {n : Nat} (s : FC) (seated : Seats n s.cc.c.ps.s.g) :
+    Seats n (preparedCombatExit s).1.cc.c.ps.s.g := by
+  unfold preparedCombatExit
+  split <;> exact seated
+
+private theorem combatExit_pt (s : FC) : (preparedCombatExit s).1.cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold preparedCombatExit
+  split <;> rfl
 
 private theorem jump_ok (R : Rules) (X : RCtx) (s : FC) (step : Step) (valid : T2 s.cc.c.ps.s) :
     FCOK (jump R X s step) := by
   let p := { s.pos with step }
   let ready := prepare (rulesC s R) s.cc
   let previous := if PhaseOrder.isCombat s.pos.step then { s.pos with step := .endCombat } else s.pos
-  let state := withXqT (if step = .cleanup then [] else ready.c.ps.s.g.xq)
+  let state := withXqT ready.c.ps.s.g.xq
     R.table.n p { fsOf { s with cc := ready } with pos := previous }
   let before : CS := { ready.c with ps.s := state }
   have stable := prepare_inv (rulesC s R) s.cc valid
@@ -190,7 +222,7 @@ private theorem jump_ok (R : Rules) (X : RCtx) (s : FC) (step : Step) (valid : T
   let c : CS := { ready.c with
     ps := {
       s := w, active := p.active, holder := p.active, passes := 0,
-      stepDone := step == .cleanup && (!again || turnOverMax R w.g p.active) }
+      stepDone := noPrio step && (!again || (step == .cleanup && turnOverMax R w.g p.active)) }
     pools := emptyPoolsK (fun _ => 0) ready.c.pools
     fireK := fun _ => 0 }
   have good := settleC_ok R c entered.1 entered.2
@@ -203,7 +235,7 @@ theorem end_combat_valid_in_combat (R : Rules) (X : RCtx) (s : FC)
     (valid : T2 s.cc.c.ps.s) (combat : PhaseOrder.isCombat s.pos.step = true) :
     FCOK (endCombat R X s) := by
   simp only [endCombat, combat, ite_true]
-  exact jump_ok R X s .main2 valid
+  exact jump_ok R X _ _ (combatExit_typed s valid)
 
 private theorem jump_prio (R : Rules) (X : RCtx) (s : FC) (step : Step)
     (active : s.pos.active < R.table.n) : FCPrio R.table.n (jump R X s step) :=
@@ -216,13 +248,13 @@ theorem end_turn_prio (R : Rules) (X : RCtx) (s : FC)
 theorem end_combat_prio (R : Rules) (X : RCtx) (s : FC) (active : s.pos.active < R.table.n)
     (combat : PhaseOrder.isCombat s.pos.step = true) : FCPrio R.table.n (endCombat R X s) := by
   simp only [endCombat, combat, ite_true]
-  exact jump_prio R X s .main2 active
+  exact jump_prio R X _ _ (combatExit_active s ▸ active)
 
 theorem end_combat_valid (R : Rules) (X : RCtx) (s : FC) (valid : FCOK s) :
     FCOK (endCombat R X s) := by
   unfold endCombat
   split
-  · exact jump_ok R X s .main2 ⟨valid.1.1, valid.1.2.1⟩
+  · exact jump_ok R X _ _ (combatExit_typed s ⟨valid.1.1, valid.1.2.1⟩)
   · exact valid
 
 private theorem jump_settled (R : Rules) (X : RCtx) (s : FC) (step : Step) :
@@ -241,13 +273,13 @@ theorem end_turn_priority_settled (R : Rules) (X : RCtx) (s : FC) :
 theorem end_combat_settled_in_combat (R : Rules) (X : RCtx) (s : FC)
     (combat : PhaseOrder.isCombat s.pos.step = true) : Settled (endCombat R X s) := by
   simp only [endCombat, combat, ite_true]
-  exact jump_settled R X s .main2
+  exact jump_settled R X _ _
 
 theorem end_combat_priority_settled (R : Rules) (X : RCtx) (s : FC) (valid : Settled s) :
     Settled (endCombat R X s) := by
   unfold endCombat
   split
-  · exact jump_settled R X s .main2
+  · exact jump_settled R X _ _
   · exact valid
 
 private theorem jump_seats {n : Nat} (R : Rules) (X : RCtx) (s : FC) (step : Step)
@@ -265,7 +297,7 @@ theorem end_combat_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (s :
     (seated : Seats n s.cc.c.ps.s.g) : Seats n (endCombat R X s).cc.c.ps.s.g := by
   unfold endCombat
   split
-  · exact jump_seats R X s .main2 hX seated
+  · exact jump_seats R X _ _ hX (combatExit_seats s seated)
   · exact seated
 
 private theorem prepare_pt (R : Rules) (s : CC) : (prepare R s).c.ps.s.pt = s.c.ps.s.pt := by
@@ -294,16 +326,22 @@ theorem end_combat_pt (R : Rules) (X : RCtx) (s : FC) :
     (endCombat R X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold endCombat
   split
-  · exact jump_pt R X s .main2
+  · exact (jump_pt R X (preparedCombatExit s).1 (preparedCombatExit s).2).trans (combatExit_pt s)
   · rfl
 
 theorem end_turn_enters_cleanup (R : Rules) (X : RCtx) (s : FC) :
     (endTurn R X s).pos.step = .cleanup := rfl
 
 theorem combat_ends_in_main (R : Rules) (X : RCtx) (s : FC)
-    (combat : PhaseOrder.isCombat s.pos.step = true) :
+    (combat : PhaseOrder.isCombat s.pos.step = true) (ordinary : AfterPhaseStep.combatSuccessor s = none) :
     (endCombat R X s).pos.step = .main2 := by
-  simp [endCombat, combat, jump]
+  simp [endCombat, combat, preparedCombatExit, ordinary, jump]
+
+theorem combat_ends_in_extra_phase (R : Rules) (X : RCtx) (s : FC)
+    (combat : PhaseOrder.isCombat s.pos.step = true) (next : AfterPhaseStep.CombatSuccessor)
+    (scheduled : AfterPhaseStep.combatSuccessor s = some next) :
+    (endCombat R X s).pos.step = next.step := by
+  simp [endCombat, combat, preparedCombatExit, scheduled, jump]
 
 theorem cannot_end_combat_outside_combat (R : Rules) (X : RCtx) (s : FC)
     (outside : PhaseOrder.isCombat s.pos.step = false) : endCombat R X s = s := by
