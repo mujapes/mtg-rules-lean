@@ -564,6 +564,32 @@ theorem upReady_ok (R : Rules) (cc : CC) (pl i : Nat) (h : Inv cc.c) (h6 : Valid
 def loyUsed (R : Rules) (s : FC) (o : GO) (src : Nat) : Bool :=
   s.acts.any fun e => e.1 == src && ((abNow R.ab s.cc.c.ps.s.g o.p)[e.2]?.any fun a => a.loy.isSome)
 
+def epicCastBanTag : Nat := 147
+
+def epicCastBanned (g : Game) (player : Nat) : Bool :=
+  (g.ext epicCastBanTag).contains [(player : Int)]
+
+def recordEpicCastBan (player : Nat) (g : Game) : Game :=
+  if epicCastBanned g player then g
+  else { g with ext := fun tag =>
+    if tag = epicCastBanTag then [(player : Int)] :: g.ext tag else g.ext tag }
+
+theorem recordEpicCastBan_book (player : Nat) : BookOnly (recordEpicCastBan player) := by
+  intro g
+  unfold recordEpicCastBan
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- Install the ongoing cast prohibition as part of the spell's resolution. -/
+def epicCastBan (player : Nat) : EffI :=
+  .book (recordEpicCastBan player) (recordEpicCastBan_book player)
+
+theorem epicCastBan_recorded (player : Nat) (g : Game) :
+    epicCastBanned ((epicCastBan player).run g) player = true := by
+  unfold epicCastBan EffI.run recordEpicCastBan
+  split
+  · assumption
+  · simp [epicCastBanned]
+
 /-! ## W2 (cast pipeline): split second, the cost/mode coupling gate, type-derived timing -/
 
 /-- 702.61a: keyword flag bit of split second (SB.Perm.kw; one bit, so several instances are one, 702.61c) -/
@@ -592,7 +618,7 @@ def sorcW (R : Rules) (o : GO) (alt : Option Nat) (adds : List Nat) (base : Nat 
 hypothetical spell cost. The special action pays its own cost separately. -/
 def suspendCanBegin (R : Rules) (s : FC) (player : Nat) (o : GO) : Bool :=
   let c := s.cc.c
-  !ssOn c.ps.s.g && R.castWhen o.p.name s.pos c.ps.s.g &&
+  !ssOn c.ps.s.g && !epicCastBanned c.ps.s.g player && R.castWhen o.p.name s.pos c.ps.s.g &&
     !R.suspendProhibited c.ps.s.g player o &&
     !R.isLand o.p.name && !o.p.ctype.testBit SB.CT.land &&
     !legCastBad c player o.p.id
@@ -775,7 +801,7 @@ def auraTargetsOK (s : WG) (card : GO) (caster : Nat) (faceDown : Bool) (targets
 the same IDs that `xsCast` reads from the proposed spell's future ID. -/
 def castCostProhibited (R : Rules) (g : Game) (pl card : Nat) : Bool :=
   let controlled := fun i => (findBf g i).any (·.p.ctrl == pl)
-  decide (R.table.n ≤ pl) ||
+  epicCastBanned g pl || decide (R.table.n ≤ pl) ||
   (R.xsac g g.fresh).any (fun i => controlled i &&
       ReplGame.costProhibited g (.move i .battlefield .graveyard {})) ||
   (R.xret g g.fresh).any (fun i => controlled i &&
@@ -1017,6 +1043,14 @@ theorem castC_cost_prohibited (R ctr cpy dest tgt legal X a) (s : FC) (i md x : 
   split
   · rfl
   · simp [h]
+
+theorem epic_refuses_cast (R ctr cpy dest tgt legal X a) (s : FC) (id mode x : Nat)
+    (targets : List Tgt) (alternate : Option Nat) (additional division : List Nat) (faceDown : Bool)
+    (priority : s.cc.c.ps.stepDone = false)
+    (banned : epicCastBanned s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder id) = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC id mode x targets alternate additional division faceDown) = s :=
+  castC_cost_prohibited R ctr cpy dest tgt legal X a s id mode x targets alternate additional division faceDown
+    priority (by simp [castCostProhibited, banned])
 
 /-- 601.2h and 107.4f: an unavailable Phyrexian payment leaves the whole
 proposal unchanged, including the stack and the mana pools. -/

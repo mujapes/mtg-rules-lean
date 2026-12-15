@@ -1926,8 +1926,8 @@ rule	class	status	theorem	needs	note
 702.49c	behaviour	open		BK/702.49-Ninjutsu	SWEEP: needs the attacked target readable by an effect: what the returned attacker attacked is CC.dfd (combat state); EffI.run is Game -> Game, so the ninjutsu effect cannot name the same player/planeswalker/battle for EffI.joinAtk
 702.49d	behaviour	open		BK/702.49-Ninjutsu	
 702.50	heading	open			
-702.50a	behaviour	open		BK/702.50-Epic	cited only in module header KwRecords3 | W3 open: epic's copy each upkeep needs a spell copy by a delayed trigger outside the stack resolution (the loop copies only by cpy of a resolving entry) and a per-player cast prohibition (castGate reads card data, not player state)
-702.50b	behaviour	open		BK/702.50-Epic	W3 open: as 702.50a (cast prohibition per player)
+702.50a	behaviour	partial	GameValidAll.epicCastBan_recorded	BK/702.50-Epic	The lasting cast prohibition is available to spell effects. The recurring upkeep trigger still needs to copy the resolved spell from retained data.
+702.50b	behaviour	proved-guarded	GameValidAll.epicCastBan_recorded; GameValidAll.epic_refuses_cast	BK/702.50-Epic	The resolved spell records a lasting ban on the player. The canonical cast inputs refuse that player’s casts, and the ordinary spell-copy path stays available.
 702.51	heading	restated	KwConvokeLoop.cvRed_le		secondary rule on a theorem citing 2 rules
 702.51a	behaviour	proved	KwConvokeColor.one_mana		
 702.51b	behaviour	proved	KwConvokeLoop.convoke_kept		
