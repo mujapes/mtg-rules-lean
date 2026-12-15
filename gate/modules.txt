@@ -312,6 +312,7 @@ CR/DrawGame
 CR/DrawLimit
 CR/DrawLose
 CR/DrawReplace
+CR/DrawReplacementDelay
 CR/Dredge
 CR/DredgeRun
 CR/DungeonLoop
