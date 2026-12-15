@@ -739,8 +739,9 @@ private def canonicalDamage (groups : List (Nat × DeclGate.DamageDecl)) : DeclG
 #guard (canonicalDamage orderedDamageAssignments).game.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 #guard match (canonicalDamage orderedDamageAssignments).pending with | .none => true | _ => false
 
-private def canonicalStrikeRun (start : FC) (inputs : List DeclGate.DeclarationInput) : DeclGate.DeclarationState :=
-  DeclGate.canonicalDeclarationRun {} (reselectionRules (.pl 2))
+private def canonicalStrikeRun (start : FC) (inputs : List DeclGate.DeclarationInput)
+    (rules : Rules := reselectionRules (.pl 2)) : DeclGate.DeclarationState :=
+  DeclGate.canonicalDeclarationRun {} rules
     (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
     {} false inputs (fun _ => (3, 3)) (fun _ => [])
     (fun id => some (if id == 5 || id == 7 then 0 else if id == 9 then 1 else 2))
@@ -779,6 +780,26 @@ private def doubleStrikeFirst : DeclGate.DeclarationInput := .damage 0 [(5, .pl 
     (doubleStrikeFirst :: strikePasses ++
       [.damage 0 [(5, .pl 1, 3), (7, .obj 11, 3)], .damage 2 [(11, .obj 7, 3)]])
   result.game.cc.stage == 2 && result.game.cc.c.ps.s.g.pls.map (·.life) == [20, 14, 20]
+
+#guard
+  let start := { firstStrikeDamage with
+    cc.c.pools := [{ r := 2, c := 1 }, {}, {}]
+    cc.c.fireK := fun seat => if seat == 0 then 1 else 0 }
+  let rules := { reselectionRules (.pl 2) with
+    abil := fun object => if object.p.id == 5 then
+      [fun _ event => event == .begin (stepCode .damage) 0] else [] }
+  let result := canonicalStrikeRun start
+    (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions) rules
+  result.game.cc.stage == 2 && result.game.cc.c.ps.s.stack == [(5, 2)] &&
+    (CostGate.poolOf result.game 0).r == 1 && (CostGate.poolOf result.game 0).c == 0
+
+#guard
+  let rules := { reselectionRules (.pl 2) with skips := fun pos => pos.step == .damage }
+  let result := canonicalStrikeRun firstStrikeDamage
+    (firstStrikeSubmission :: strikePasses ++ [.game (.m .pass)]) rules
+  result.game.cc.stage == 2 && result.game.cc.c.ps.stepDone &&
+    !(result.game.cc.c.ps.s.g.evs.contains (.begin (stepCode .damage) 0)) &&
+    (findBf result.game.cc.c.ps.s.g 7).isSome && (findBf result.game.cc.c.ps.s.g 11).isSome
 
 private def concessionDuringBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
   [.blockers 1 [(9, 5)], .game (.concede 2)]

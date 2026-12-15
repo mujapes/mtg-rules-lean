@@ -309,6 +309,21 @@ the regular combat damage assignment. -/
 def regularDamageWindow (s : FC) : Bool :=
   s.pos.step == .damage && s.cc.stage == 1
 
+def skipsRegularDamage (R : Rules) (s : FC) : Bool :=
+  let game := s.cc.c.ps.s.g
+  R.skips s.pos || (skipTeammates game s.pos.active).any (fun seat => R.skips { s.pos with active := seat }) ||
+    (skipReplacement game s.pos).isSome
+
+private def skipRegularDamage (s : FC) : FC :=
+  let c := s.cc.c
+  let retained := keepK true c
+  let game := ReplGame.skipWb c.ps.s.g (skipWriteSeat c.ps.s.g s.pos) s.pos.step
+  { s with
+    cc.stage := 2
+    cc.c.ps.s.g := game
+    cc.c.pools := emptyPoolsK retained c.pools
+    cc.c.fireK := retained }
+
 private def regularDamageStart (R : Rules) (s : FC) : FC :=
   let opened := { s.cc.c with
     ps.stepDone := false, ps.active := s.pos.active, ps.holder := s.pos.active, ps.passes := 0 }
@@ -327,6 +342,70 @@ private theorem regularDamageStart_ok (R : Rules) (s : FC) (h : FCOK s)
   exact ⟨⟨typed.1, typed.2, prune_ok _⟩, ⟨settleC_prio R opened priority, active⟩,
     fun _ => settleC_settled R opened rfl⟩
 
+/-- Begin a new damage step and collect its beginning triggers.
+Those triggers wait until after the turn-based damage action. -/
+private def regularDamageEntry (R : Rules) (X : RCtx) (s : FC) : FC :=
+  let c := s.cc.c
+  let retained := keepK true c
+  let ready := { c with
+    ps := { c.ps with
+      s := entW R X s.pos c.ps.s
+      stepDone := false
+      active := s.pos.active
+      holder := s.pos.active
+      passes := 0 }
+    pools := emptyPoolsK retained c.pools
+    fireK := retained }
+  { s with cc := prune { s.cc with c := ready } }
+
+theorem regular_damage_records_begin (R : Rules) (X : RCtx) (s : FC)
+    (damageStep : s.pos.step = .damage) :
+    Event.begin (stepCode .damage) s.pos.active ∈ (regularDamageEntry R X s).cc.c.ps.s.g.evs := by
+  simp [regularDamageEntry, prune, entW, queueStateTriggers, begT, damageStep]
+
+private theorem regularDamageEntry_ok (R : Rules) (X : RCtx) (s : FC)
+    (valid : FCOK s) (priority : FCPrio R.table.n s) :
+    FCOK (regularDamageEntry R X s) ∧ FCPrio R.table.n (regularDamageEntry R X s) := by
+  have entered := entW_ok R X s.pos s.cc.c valid.1 valid.2.1
+  exact ⟨⟨entered.1, entered.2, prune_ok _⟩,
+    ⟨⟨priority.2, priority.2, Nat.zero_lt_of_lt priority.2⟩, priority.2⟩⟩
+
+private def dealRegularDamage (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
+    (s : FC) (assignments : List (Nat × Tgt × Nat)) : FC :=
+  let move := CMove.fight ((s.pos.active + 1) % R.table.n) assignments
+  let dealt := { s with cc := fcAct (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active move s.cc }
+  annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X dealt))
+
+private theorem dealRegularDamage_ok (R ctr cpy dest tgt legal X) (s : FC) (assignments)
+    (valid : FCOK s) (priority : FCPrio R.table.n s) :
+    let next := dealRegularDamage R ctr cpy dest tgt legal X s assignments
+    FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  unfold dealRegularDamage
+  dsimp only
+  have dealt := fcAct_fcok ctr cpy dest legal X s.pos.active s valid (rulesC s R) (tgtC s tgt)
+    (.fight ((s.pos.active + 1) % R.table.n) assignments)
+  have prio := fcAct_prio (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active
+    (.fight ((s.pos.active + 1) % R.table.n) assignments) s.cc priority.1
+  have synced := dnFC_all _ X _ dealt ⟨prio, priority.2⟩
+  have purged := purgeFC_all R _ synced.1 synced.2
+  exact annFC_all R ctr cpy dest tgt legal X _ purged.1 purged.2.1 purged.2.2
+
+private theorem dealRegularDamage_seats {n : Nat} (R ctr cpy dest tgt legal X) (s : FC)
+    (assignments) (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
+    Seats n (dealRegularDamage R ctr cpy dest tgt legal X s assignments).cc.c.ps.s.g := by
+  exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X _
+    (fcAct_seats (rulesC s R) (rulesC_ok s R hR) X hX ctr cpy dest _ legal _ _ s.cc seated)))
+
+private theorem dealRegularDamage_pt (R ctr cpy dest tgt legal X) (s : FC) (assignments) :
+    (dealRegularDamage R ctr cpy dest tgt legal X s assignments).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold dealRegularDamage
+  dsimp only
+  rw [PTFixed.annFC_pt, PTFixed.purgeFC_pt, PTFixed.dnFC_pt]
+  exact fcAct_rel (fun before after => after.pt = before.pt) (fun h₂ h₁ => h₂.trans h₁)
+    _ _ _ _ _ _ _ _ _ s.cc (PTFixed.cmove_pt _ X ctr cpy dest _ legal)
+    (fun _ _ => rfl) (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl)
+
 private def ordinaryChoice : FIn → Bool
   | .concede _ | .protect _ _ _ => true
   | _ => false
@@ -337,13 +416,15 @@ def step (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
     (attacked : Bool) (s : FC) (input : FIn) : FC :=
   let run := phaseStep R ctr cpy dest tgt legal X attacked
   if regularDamageWindow s && !gameOver R.table.n s && !out s then
-    match input with
+    if s.cc.c.ps.stepDone && !needProt s && !waitF s && skipsRegularDamage R s then
+      skipRegularDamage s
+    else match input with
     | .fight assignments =>
       if s.cc.c.ps.stepDone && !needProt s && !waitF s &&
           damageProposalOK s.cc assignments && damageAnnouncementsOK s.cc assignments then
-        let ready := regularDamageStart R s
+        let ready := regularDamageEntry R X s
         if damageProposalOK ready.cc assignments && damageAnnouncementsOK ready.cc assignments then
-          run ready input
+          dealRegularDamage R ctr cpy dest tgt legal X ready assignments
         else s
       else s
     | other =>
@@ -357,9 +438,10 @@ def step (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
 
 theorem regular_damage_waits_for_assignment (R ctr cpy dest tgt legal X attacked) (s : FC)
     (regular : regularDamageWindow s = true) (closed : s.cc.c.ps.stepDone = true)
-    (ongoing : gameOver R.table.n s = false) (present : out s = false) :
+    (ongoing : gameOver R.table.n s = false) (present : out s = false)
+    (taken : skipsRegularDamage R s = false) :
     step R ctr cpy dest tgt legal X attacked s (.m .pass) = s := by
-  simp [step, regular, closed, ongoing, present, ordinaryChoice]
+  simp [step, regular, closed, ongoing, present, taken, ordinaryChoice]
 
 theorem regular_damage_waits_for_priority (R ctr cpy dest tgt legal X attacked) (s : FC) (assignments)
     (regular : regularDamageWindow s = true) (openPriority : s.cc.c.ps.stepDone = false)
@@ -367,10 +449,21 @@ theorem regular_damage_waits_for_priority (R ctr cpy dest tgt legal X attacked) 
     step R ctr cpy dest tgt legal X attacked s (.fight assignments) = s := by
   simp [step, regular, openPriority, ongoing, present]
 
+theorem skipped_regular_damage_has_no_begin_event (R ctr cpy dest tgt legal X attacked)
+    (s : FC) (input : FIn) (regular : regularDamageWindow s = true)
+    (closed : s.cc.c.ps.stepDone = true) (ongoing : gameOver R.table.n s = false)
+    (present : out s = false) (protectorReady : needProt s = false) (castReady : waitF s = false)
+    (skip : skipsRegularDamage R s = true) :
+    let result := step R ctr cpy dest tgt legal X attacked s input
+    result.cc.stage = 2 ∧ result.cc.c.ps.s.g.evs = s.cc.c.ps.s.g.evs := by
+  simp [step, regular, closed, ongoing, present, protectorReady, castReady, skip, skipRegularDamage,
+    ReplGame.skipWb]
+
 theorem step_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
     let next := step R ctr cpy dest tgt legal X attacked s input
     FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  have entered := regularDamageEntry_ok R X s valid priority
   have ready := regularDamageStart_ok R s valid priority
   have regular (i) := phaseStep_ok R ctr cpy dest tgt legal X attacked _ i ready.1 ready.2.1 ready.2.2
   have previous (i) := phaseStep_ok R ctr cpy dest tgt legal X attacked s i valid priority settled
@@ -378,21 +471,30 @@ theorem step_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
   dsimp only
   split
   · split
+    · rename_i skipped
+      have closed : s.cc.c.ps.stepDone = true := by
+        simp only [Bool.and_eq_true] at skipped
+        exact skipped.1.1.1
+      exact ⟨valid, priority, fun impossible => by
+        change s.cc.c.ps.stepDone = false at impossible
+        simp [closed] at impossible⟩
     · split
       · split
-        · exact regular _
+        · split
+          · exact dealRegularDamage_ok R ctr cpy dest tgt legal X _ _ entered.1 entered.2
+          · exact ⟨valid, priority, settled⟩
         · exact ⟨valid, priority, settled⟩
-      · exact ⟨valid, priority, settled⟩
-    · split
       · split
-        · exact ⟨(regular _).1, (regular _).2.1, fun impossible => by cases impossible⟩
-        · exact ⟨valid, priority, settled⟩
-      · exact previous _
+        · split
+          · exact ⟨(regular _).1, (regular _).2.1, fun impossible => by cases impossible⟩
+          · exact ⟨valid, priority, settled⟩
+        · exact previous _
   · exact previous _
 
 theorem step_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
     Seats n (step R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.g := by
+  have entered : Seats n (regularDamageEntry R X s).cc.c.ps.s.g := entW_seats R X hX _ _ seated
   have ready : Seats n (regularDamageStart R s).cc.c.ps.s.g := settleC_seats R _ seated
   have regular (i) := phaseStep_seats R ctr cpy dest tgt legal X attacked _ i hR hX ready
   have previous (i) := phaseStep_seats R ctr cpy dest tgt legal X attacked s i hR hX seated
@@ -400,20 +502,23 @@ theorem step_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (inp
   dsimp only
   split
   · split
+    · exact seated
     · split
       · split
-        · exact regular _
+        · split
+          · exact dealRegularDamage_seats R ctr cpy dest tgt legal X _ _ hR hX entered
+          · exact seated
         · exact seated
-      · exact seated
-    · split
       · split
-        · exact regular _
-        · exact seated
-      · exact previous _
+        · split
+          · exact regular _
+          · exact seated
+        · exact previous _
   · exact previous _
 
 theorem step_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
     (step R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  have entered : (regularDamageEntry R X s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := PTFixed.entW_pt R X _ _
   have ready : (regularDamageStart R s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := PTFixed.settleC_pt R _
   have regular (i) := (phaseStep_pt R ctr cpy dest tgt legal X attacked _ i).trans ready
   have previous (i) := phaseStep_pt R ctr cpy dest tgt legal X attacked s i
@@ -421,16 +526,18 @@ theorem step_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
   dsimp only
   split
   · split
+    · rfl
     · split
       · split
-        · exact regular _
+        · split
+          · exact (dealRegularDamage_pt R ctr cpy dest tgt legal X _ _).trans entered
+          · rfl
         · rfl
-      · rfl
-    · split
       · split
-        · exact regular _
-        · rfl
-      · exact previous _
+        · split
+          · exact regular _
+          · rfl
+        · exact previous _
   · exact previous _
 
 private theorem fold_steps_ok (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)

@@ -245,9 +245,9 @@ private def orderedDamageUsing (ready : FC → Bool) (n : Nat) (s : FC) (groups 
 def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
   orderedDamageUsing readyForDamageAnnouncements n s groups
 
-private def canonicalDamageReady (s : FC) : Bool :=
+private def canonicalDamageReady (R : Rules) (s : FC) : Bool :=
   if EndPhaseResolution.regularDamageWindow s then
-    combatAnnouncementReady s && s.cc.c.ps.stepDone
+    combatAnnouncementReady s && s.cc.c.ps.stepDone && !EndPhaseResolution.skipsRegularDamage R s
   else readyForDamageAnnouncements s
 
 theorem orderedDamage_has_announcement_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
@@ -724,7 +724,7 @@ def canonicalDeclarationRun (inputs : List DeclarationInput) (base : Nat → Int
     (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat) (state : DeclarationState) : DeclarationState :=
   let applyInput := fun game input =>
     if gate D game input then EndPhaseResolution.step R ctr cpy dest tgt legal X a game input else game
-  inputs.foldl (declarationStepUsing D canonicalDamageReady R.table.n applyInput) { state with game := Canon.fcC base ptab tf state.game }
+  inputs.foldl (declarationStepUsing D (canonicalDamageReady R) R.table.n applyInput) { state with game := Canon.fcC base ptab tf state.game }
 
 /-- The announcement state preserves any game property preserved by the
 ordinary loop, including on partial, rejected, and completed inputs. -/
