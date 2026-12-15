@@ -3,7 +3,7 @@ import CR.GameLeaveAll
 /-!
 # 702.145c/f, 703.4b on the loop: daybound/nightbound permanents transform as the untap step begins (R34, GAPS 341)
 
-The loop checks day/night at each turn change (502.2, fcstep: FC.dn := dnTurn ...) and hands that
+The loop checks day/night at each turn change (502.2, fcstep: FC.dn := dayNightCheck ...) and hands that
 value to the steps it enters (skipX: RCtx.dnNow). Entering the untap step, after the phasing event and
 untapping (703.4a-c), `dnEnter` turns over the permanents the card data `RCtx.dnFlipL` names for that
 day/night. With the daybound/nightbound data of CR/KwDaybound (`dnX`: dnFlipL := toFlip db nb):
@@ -38,8 +38,31 @@ theorem other_step (X : RCtx) (p : TurnPos) (g : Game) (h : p.step ≠ .untap) :
 
 /-- THEOREM (702.145b/c, 703.4b): the day/night the untap step sees is the one fcstep checks at the turn change -/
 theorem step_sees_check (R : Rules) (s : FC) (X : RCtx) :
-    (skipX R s X).dnNow = dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn := by
+    (skipX R s X).dnNow = dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn := by
   unfold skipX; split <;> rfl
+
+theorem shared_day_becomes_night (g : Game) (active count : Nat)
+    (shared : teamTurns g = true) :
+    dayNightCheck g active count (some .day) = some .night ↔ teamTurnCasters g active = [] := by
+  simp [dayNightCheck, shared]
+
+theorem shared_night_becomes_day (g : Game) (active count : Nat)
+    (shared : teamTurns g = true) :
+    dayNightCheck g active count (some .night) = some .day ↔
+      ∃ caster ∈ teamTurnCasters g active, 2 ≤ (teamTurnCasters g active).count caster := by
+  have matchAny := List.any_eq_true (l := teamTurnCasters g active)
+    (p := fun caster => decide (2 ≤ (teamTurnCasters g active).count caster))
+  by_cases matched : (teamTurnCasters g active).any
+      (fun caster => decide (2 ≤ (teamTurnCasters g active).count caster)) = true
+  · simp [dayNightCheck, shared, matched]
+    simpa using matchAny.mp matched
+  · simp [dayNightCheck, shared, matched]
+    intro caster member
+    exact Nat.lt_of_not_ge (fun enough => matched (matchAny.mpr ⟨caster, member, decide_eq_true enough⟩))
+
+theorem shared_no_designation (g : Game) (active count : Nat) (shared : teamTurns g = true) :
+    dayNightCheck g active count none = none := by
+  simp [dayNightCheck, shared]
 
 theorem flipT_eq : ∀ (l : List Nat) (g : Game),
     flipT l g.tback = (l.foldl (fun h i => turnOverG true h i) g).tback
@@ -212,9 +235,10 @@ one it handed to that step's transforms -/
 theorem stored_is_used (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (s : FC) (i : FIn)
     (hs : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
-    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap) :
+    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false) :
     (fcstep R ctr cpy dest tgt legal X a s i).dn = (skipX R s X).dnNow := by
   rw [step_sees_check]
-  simp [fcstep, hs, hh, hu]
+  simp [fcstep, hs, hh, hu, takesUntap]
 
 end CR.DayNightLoop

@@ -71,12 +71,13 @@ theorem pay_life_subtracts (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (n 
 
 open CR.GameValidAll CR.DayNightPrev in
 /-- the day/night designation after a step advance of the loop that starts a new turn is the turn
-check (dnTurn) of the turn that just ended: its active player and the spells that player cast in it -/
+check (dayNightCheck) of the turn that just ended: its active player and the spells that player cast in it -/
 theorem turn_change_dn (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
-    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap) :
-    (fcstep R ctr cpy dest tgt legal X a s i).dn = dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn := by
-  simp [fcstep, hd, hh, hu]
+    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false) :
+    (fcstep R ctr cpy dest tgt legal X a s i).dn = dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn := by
+  simp [fcstep, hd, hh, hu, takesUntap]
 
 open CR.GameValidAll CR.DayNightPrev in
 /-- THEOREM (732.2a): if it is day and the previous turn's active player cast no spells during
@@ -84,11 +85,13 @@ that turn, it becomes night as the new turn starts; with one or more spells it s
 theorem day_becomes_night (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
     (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false)
+    (solo : teamTurns s.cc.c.ps.s.g = false)
     (hl : (s.cc.c.ps.s.g.pls[s.pos.active]?).any (fun x => !x.lost) = true) (hday : s.dn = some .day) :
     (s.casts = 0 → (fcstep R ctr cpy dest tgt legal X a s i).dn = some .night) ∧
     (s.casts ≠ 0 → (fcstep R ctr cpy dest tgt legal X a s i).dn = some .day) := by
-  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu]
-  constructor <;> intro h <;> simp [dnTurn, hl, hday, check, h]
+  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu takesUntap]
+  constructor <;> intro h <;> simp [dayNightCheck, solo, dnTurn, hl, hday, check, h]
 
 open CR.GameValidAll CR.DayNightPrev in
 /-- THEOREM (732.2b): if it is night and the previous turn's active player cast two or more spells
@@ -96,21 +99,24 @@ during that turn, it becomes day as the new turn starts; with fewer it stays nig
 theorem night_becomes_day (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
     (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false)
+    (solo : teamTurns s.cc.c.ps.s.g = false)
     (hl : (s.cc.c.ps.s.g.pls[s.pos.active]?).any (fun x => !x.lost) = true) (hn : s.dn = some .night) :
     (2 ≤ s.casts → (fcstep R ctr cpy dest tgt legal X a s i).dn = some .day) ∧
     (s.casts < 2 → (fcstep R ctr cpy dest tgt legal X a s i).dn = some .night) := by
-  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu]
-  constructor <;> intro h <;> simp [dnTurn, hl, hn, check] <;> omega
+  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu takesUntap]
+  constructor <;> intro h <;> simp [dayNightCheck, solo, dnTurn, hl, hn, check] <;> omega
 
 open CR.GameValidAll CR.DayNightPrev in
 /-- THEOREM (732.2c): if it is neither day nor night, the check does not happen at the turn change
 and it remains neither -/
 theorem neither_stays (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
-    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap) (hn : s.dn = none) :
+    (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false) (hn : s.dn = none) :
     (fcstep R ctr cpy dest tgt legal X a s i).dn = none := by
-  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu]
-  simp [dnTurn, hn]
+  rw [turn_change_dn R ctr cpy dest tgt legal X a s i hd hh hu takesUntap]
+  simp [dayNightCheck, dnTurn, hn]
 
 open CR.GameValidAll in
 /-- THEOREM (405.6e, 117.2c): turn-based actions don't use the stack: they happen automatically as

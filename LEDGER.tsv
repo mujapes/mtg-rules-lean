@@ -885,7 +885,7 @@ rule	class	status	theorem	needs	note
 501.1	behaviour	proved	CovW0_K01.beginning_order	S501-BeginningPhase	W0 K01: on fcstep/advanceG
 502.1	behaviour	proved	CovW3_K20.phasing_tba		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3: phase-in and phase-out sets read before the event (simultaneous, disjoint), TBA uses no stack
 502.2	behaviour	proved	DayNightLoop.stays		
-502.2a	behaviour	open		B2	
+502.2a	behaviour	proved	DayNightLoop.shared_day_becomes_night; shared_night_becomes_day; shared_no_designation; stored_is_used	B2	The untap step uses cast receipts from the previous shared turn. Day becomes night if no member of its active team cast a spell. Night becomes day only if one member cast at least two spells. A skipped untap step does not run the check.
 502.3	behaviour	proved	PhasingLoop.in_untaps		
 502.4	behaviour	proved	GameFlow.untap_no_priority		
 503.1	behaviour	proved	StepPriority.gets_priority		

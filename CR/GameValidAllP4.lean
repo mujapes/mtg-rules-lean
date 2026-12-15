@@ -1,3 +1,4 @@
+import CR.NthResolutionTrigger
 import CR.KwSneak
 import CR.ReplGame
 import CR.GameValidStack
@@ -456,11 +457,29 @@ there is no previous turn and the check never runs (the loop only calls it when 
 def dnTurn (g : Game) (pl n : Nat) (dn : Option CR.DayNightPrev.DN) : Option CR.DayNightPrev.DN :=
   if (g.pls[pl]?).any (fun x => !x.lost) then dn.map (fun d => CR.DayNightPrev.check d [⟨pl, n⟩]) else dn
 
+/-- Cast receipts since the start of the previous team's turn, in order.
+Copies placed directly on the stack have no cast receipt. -/
+def teamTurnCasters (g : Game) (active : Nat) : List Nat :=
+  (g.evs.drop (NthResolutionTrigger.firstTurnEvent g)).filterMap fun
+    | .cast _ _ caster => if teamOf g caster == teamOf g active then some caster else none
+    | _ => none
+
+/-- 502.2a: day needs one caster anywhere on the previous active team.
+Night needs two spells cast by the same member of that team. -/
+def dayNightCheck (g : Game) (active casts : Nat) (dn : Option CR.DayNightPrev.DN) :
+    Option CR.DayNightPrev.DN :=
+  if teamTurns g then
+    let casters := teamTurnCasters g active
+    dn.map fun
+      | .day => if casters.isEmpty then .night else .day
+      | .night => if casters.any (fun player => decide (2 ≤ casters.count player)) then .day else .night
+  else dnTurn g active casts dn
+
 /-- 103.8a: in a two-player game the starting player skips the draw of their first turn (the
 draw step's draw is replaced by nothing on turn 1) -/
 def skipX (R : Rules) (s : FC) (X : RCtx) : RCtx :=
   -- R34 (GAPS 341): the day/night as the next step begins (the value fcstep stores in FC.dn when it is the untap step)
-  let X1 : RCtx := { X with dnNow := dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn, drawR := ReplGame.drawWith X.drawR }   -- core item 2: the draw step's draw through the game's replacement rows (combat damage reads them itself: ReplDmg.primGR in damageStepR)
+  let X1 : RCtx := { X with dnNow := dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn, drawR := ReplGame.drawWith X.drawR }   -- core item 2: the draw step's draw through the game's replacement rows (combat damage reads them itself: ReplDmg.primGR in damageStepR)
   if s.turnNo = 1 ∧ R.table.n = 2 then { X1 with drawR := fun _ _ => some (.prims 0 []) } else X1
 
 /-- 702.85a: a cascade trigger (isCasc key) resolves as the engine's cascade; every other entry
@@ -1158,7 +1177,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       cc := { nextCombat with retiredDef := rememberDefenders cc0 nextCombat },
       casts := if f.pos.step = .untap then 0 else s.casts,
       acts := if f.pos.step = .untap then [] else s.acts,
-      dn := if f.pos.step = .untap then dnTurn s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
+      dn := if f.pos.step == .untap && !skipsAt R a (fsOf s) then
+        dayNightCheck s.cc.c.ps.s.g s.pos.active s.casts s.dn else s.dn,
       turnNo := if f.pos.step = .untap then s.turnNo + 1 else s.turnNo }       -- 502.2/103.8: the counts start over each turn (lands: Game.tlands, reset by the turn transition)
   else match i with
     | .m mv tg =>
