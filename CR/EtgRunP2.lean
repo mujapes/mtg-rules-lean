@@ -12,7 +12,7 @@ variable {L : Game → Tgt → Bool}
 theorem effCC_er (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     ER L s (effCC tbl x s) := by
   unfold effCC; split
-  · exact resolveStorm_preserves _ _ ((ER L) s)
+  · exact resolveTriggeredCopies_preserves _ _ ((ER L) s)
       (fun t c _ h => (copyWG_er t _ (some c)).after h) (effC_er _ x s)
   · exact (copyWG_er _ _ _).after (effC_er _ x s)
 

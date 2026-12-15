@@ -101,7 +101,7 @@ theorem effC_dr (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : DR s 
 theorem effCC_dr (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     DR s (effCC tbl x s) := by
   unfold effCC; split
-  · exact resolveStorm_preserves _ _ (DR s)
+  · exact resolveTriggeredCopies_preserves _ _ (DR s)
       (fun t c _ h => (copyWG_dr t _ (some c)).after h) (effC_dr _ x s)
   · exact (copyWG_dr _ _ _).after (effC_dr _ x s)
 

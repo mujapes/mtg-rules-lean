@@ -55,7 +55,7 @@ theorem step_hk (g : Game) : HK g (Gm.step g) := by
   unfold Gm.step; split
   · refine ⟨rfl, rfl, ?_⟩
     simp only [sbaExt, KwSneak.sneakTgtTag, StickerTrace.tag, regeneratedTag, show (23 : Nat) ≠ 80 by decide,
-      show (23 : Nat) ≠ 124 by decide, if_false, descentExt_other _ _ _ _ _ _ (by decide : (23 : Nat) ≠ descentTag)]
+      show (23 : Nat) ≠ 124 by decide, show (23 : Nat) ≠ sbaGraveyardTag by decide, if_false, descentExt_other _ _ _ _ _ _ (by decide : (23 : Nat) ≠ descentTag)]
     unfold ReplGame.wbG; split
     · exact List.prefix_refl _
     · simp [ReplGame.rTag, KwSneak.sneakTgtTag]
@@ -103,7 +103,7 @@ theorem effC_hk (tbl : (Nat × Nat) → EffI × Option Nat) (hT : ∀ y, HKD (tb
 theorem effCC_hk (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) :
     WK s (effCC tbl x s) := by
   unfold effCC; split
-  · exact resolveStorm_preserves _ _ (WK s)
+  · exact resolveTriggeredCopies_preserves _ _ (WK s)
       (fun t c _ h => h.trans (copyWG_hk t _ (some c)))
       (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s)
   · exact (effC_hk (fun y => ((tbl y).1, (tbl y).2.1)) hT x s).trans (copyWG_hk _ _ _)

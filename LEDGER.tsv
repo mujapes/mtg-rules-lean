@@ -1888,7 +1888,7 @@ rule	class	status	theorem	needs	note
 702.39a	behaviour	open		BK/702.39-Provoke	cited only in module header KwKinds | W3 open: provoke targets a creature; a triggered ability's effect (Rules.eff of its key) cannot read the targets chosen for its stack entry (WG.etg/tgtE are used only for legality and TargetMask masking) - needs the effect indexed by the entry's targets; plus "block if able" requirement (BlockGame lure is card data) | W3d open: the target is now readable (Game.cur), but "block this creature if able" is a requirement on the block declaration (BlockGame lure is card data), not an effect the provoke ability can create
 702.39b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.40	heading	open			cited only in module header Storm
-702.40a	behaviour	partial	CovW3_K21.earlierCasts; GameValidStack.resolveStorm_preserves	BK/702.40-Storm	The cast trigger captures earlier casts this turn and normal resolution makes that many independent copies using ordinary spell-copy choices. Resolution currently requires the original spell to remain on the stack and its trigger controller to have an object.
+702.40a	behaviour	partial	GameValidStack.resolveTriggeredCopies_preserves	BK/702.40-Storm	The cast trigger captures earlier casts this turn and normal resolution makes that many independent copies using ordinary spell-copy choices. Resolution currently requires the original spell to remain on the stack and its trigger controller to have an object.
 702.40b	behaviour	proved	CovW3_K21.castSelf_fires	BK/702.40-Storm	cited only in module header Storm | W3: storm row functions on the stack; one trigger per instance (each_separately, castSelf_fires)
 702.41	heading	open			cited only in module header CostMod
 702.41a	behaviour	proved	AffinityLoop.affinity_red		
@@ -1993,7 +1993,7 @@ rule	class	status	theorem	needs	note
 702.68a	behaviour	proved	CovW3_K21.frenzy_iff	BK/702.68-Frenzy	cited only in module header KwKinds | W3: unblocked event -> +N/+0 (frenzy_iff, frenzy_eff)
 702.68b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.69	heading	open			cited only in module header Storm
-702.69a	behaviour	open	CovW3_K21.castSelf_fires	BK/702.69-Gravestorm	cited only in module header KwRecords6 | W3 obstacle: as 702.40a (N copies)
+702.69a	behaviour	partial	Gm.sbaExt_graveyardCount; GameValidStack.resolveTriggeredCopies_preserves	BK/702.69-Gravestorm	The cast trigger captures battlefield-to-graveyard moves from the current turn, including tokens and SBA deaths. Normal resolution makes that many spell copies. The original spell and a witness for the controller must still be present.
 702.69b	behaviour	proved	CovW3_K21.castSelf_fires	BK/702.69-Gravestorm	cited only in module header KwInstances | W3: gravestorm row; one trigger per instance
 702.70	heading	restated	GameEff.Prim		cited only on a definition, no behaviour theorem
 702.70a	behaviour	proved	CovW3_K21.poisonous_iff	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop	R101 (c) PARTIAL/definitional: leaf theorem only unfolds a helper predicate; needs statement through the loop | W3: combat damage to a player -> that player gets N poison (poisonous_iff, poisonous_eff)

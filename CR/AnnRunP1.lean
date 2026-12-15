@@ -96,7 +96,7 @@ theorem effC_ar (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : AR s 
 theorem effCC_ar (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     AR s (effCC tbl x s) := by
   unfold effCC; split
-  · exact resolveStorm_preserves _ _ (AR s)
+  · exact resolveTriggeredCopies_preserves _ _ (AR s)
       (fun t c _ h => (copyWG_ar t _ (some c)).after h) (effC_ar _ x s)
   · exact (copyWG_ar _ _ _).after (effC_ar _ x s)
 

@@ -3492,12 +3492,37 @@ def descentCount (ext : Nat → List (List Int)) (turn player : Nat) : Nat :=
 def descendedThisTurn (g : Game) (player : Nat) : Bool :=
   descentCount g.ext g.cleanups player > 0
 
+def sbaGraveyardTag : Nat := 142
+
+def battlefieldToGraveyard : Event → Bool
+  | .zone _ _ .battlefield .graveyard => true
+  | _ => false
+
+def sbaGraveyardCount (ext : Nat → List (List Int)) (turn : Nat) : Nat :=
+  ((ext sbaGraveyardTag).find? (fun row => row.head? == some (turn : Int))).map
+    (fun row => (row.getD 1 0).toNat) |>.getD 0
+
+/-- SBA moves are kept apart from the ordinary event log. Keep their
+battlefield-to-graveyard count alongside that log for gravestorm. -/
+def sbaGraveyardRows (g : Game) (moves : List Event) : List (List Int) :=
+  let added := moves.countP battlefieldToGraveyard
+  if added = 0 then g.ext sbaGraveyardTag
+  else [[(g.cleanups : Int), (sbaGraveyardCount g.ext g.cleanups + added : Nat)]]
+
 def sbaExt (g : Game) (moves : List Event) (objects : List GO) (start : Nat) (order : List Nat) : Nat → List (List Int) :=
   let ext := (ReplGame.wbG (sbaTr g) g).ext
   fun tag =>
     if tag = StickerTrace.tag then (ext tag).zipIdx.map (stampSbaStickerRow g moves start order)
     else if tag = regeneratedTag then ext tag ++ sbaRegenerated g
+    else if tag = sbaGraveyardTag then sbaGraveyardRows g moves
     else descentExt g.tbase g.cleanups ext objects moves tag
+
+theorem sbaExt_graveyardCount (g : Game) (moves : List Event) (objects : List GO)
+    (start : Nat) (order : List Nat) (changed : moves.countP battlefieldToGraveyard ≠ 0) :
+    sbaGraveyardCount (sbaExt g moves objects start order) g.cleanups =
+      sbaGraveyardCount g.ext g.cleanups + moves.countP battlefieldToGraveyard := by
+  simp [sbaGraveyardCount, sbaExt, sbaGraveyardTag, StickerTrace.tag, regeneratedTag,
+    sbaGraveyardRows, changed] <;> omega
 
 /-- The resolver records the order chosen by a player using the arriving object's old ID. -/
 def sbaTimestampKey (old : Nat) : Nat := 2 ^ 50 + old

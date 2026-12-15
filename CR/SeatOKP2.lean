@@ -177,12 +177,12 @@ theorem effCC_seats {n : Nat} (tbl : (Nat × Nat) → EffI × Option Nat × Opti
     (x) (s : WG) (h : Seats n s.g) : Seats n (effCC tbl x s).g := by
   have h1 := effC_seats (fun y => ((tbl y).1, (tbl y).2.1)) hT x s h
   unfold effCC; split
-  · refine resolveStorm_preserves _ _ (fun t => Seats n t.g) (fun t c found ht => ?_) h1
+  · refine resolveTriggeredCopies_preserves _ _ (fun t => Seats n t.g) (fun t c found ht => ?_) h1
     apply copyWG_seats _ _ _ _ ht
     intro v same
     have hv : v = c := (Option.some.inj same).symm
     subst v
-    unfold stormController at found
+    unfold copyTriggerController at found
     generalize resultEq : ((effC (fun y => ((tbl y).1, (tbl y).2.1)) x s).g.objs.find?
       (fun o => o.p.ctrl == ktC x)) = result at found
     cases result with

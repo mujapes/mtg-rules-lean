@@ -49,7 +49,7 @@ theorem effC_pt (tbl : (Nat × Nat) → EffI × Option Nat) (x) (s : WG) : (effC
 theorem effCC_pt (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (x) (s : WG) :
     (effCC tbl x s).pt = s.pt := by
   unfold effCC; split
-  · exact resolveStorm_preserves _ _ (fun t => t.pt = s.pt)
+  · exact resolveTriggeredCopies_preserves _ _ (fun t => t.pt = s.pt)
       (fun t c _ h => (copyWG_pt t _ (some c)).trans h) (effC_pt _ x s)
   · rw [copyWG_pt]; exact effC_pt _ x s
 

@@ -30,7 +30,7 @@ def fGraft : Nat := 211
 def fRipple : Nat := 213
 def fVanishing : Nat := 214
 def fFrenzy : Nat := 215
-def fGravestorm : Nat := 216
+def fGravestorm : Nat := CR.GameValidStack.gravestormFlag
 def fPoisonous : Nat := 217
 def fPersist : Nat := 220
 def fExalted : Nat := 221
@@ -711,18 +711,29 @@ def castSelfP (o : GO) : Event → Option Nat
   | .cast sid _ _ => if sid == o.p.id then some sid else none
   | _ => none
 
+private def beforeCast (v : GV) (spell : Nat) : List Event :=
+  (v.evs.drop v.tst).takeWhile fun
+    | .cast id _ _ => id != spell
+    | _ => true
+
 /-- Count completed casts before this spell in the current turn.
 Resolution can happen much later, after more spells have been cast. -/
 def earlierCasts (v : GV) (spell : Nat) : Nat :=
-  (((v.evs.drop v.tst).takeWhile fun
-    | .cast id _ _ => id != spell
-    | _ => true).filter fun
+  ((beforeCast v spell).filter fun
     | .cast _ _ _ => true
     | _ => false).length
 
 def stormT : KT := { flag := fStorm, zone := .stack, pat := fun v o _ e =>
-  (castSelfP o e).map fun spell => earlierCasts v spell }
-def gravestormT : KT := { flag := fGravestorm, zone := .stack, pat := fun _ o _ e => castSelfP o e }
+  (castSelfP o e).map (earlierCasts v) }
+
+def earlierGraves (v : GV) (spell : Nat) : Nat :=
+  (beforeCast v spell).countP battlefieldToGraveyard + sbaGraveyardCount v.ext v.cleanups
+
+def gravestormT : KT where
+  flag := fGravestorm
+  zone := .stack
+  pat := fun v o _ e => (castSelfP o e).map (earlierGraves v)
+
 def rippleT : KT := { flag := fRipple, zone := .stack, pat := fun _ o _ e => castSelfP o e }
 def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }
 def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with
