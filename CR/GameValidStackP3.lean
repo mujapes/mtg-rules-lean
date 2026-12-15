@@ -277,8 +277,8 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
     let moved : Game := { g with
       objs := g.objs.filter (fun x => x.p.id != t) ++ [card]
       fresh := g.fresh + 1
-      down := if z = .battlefield then rekey t g.fresh g.down else g.down.filter (·.1 != t)
-      dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp.filter (·.1 != t)
+      down := if z = .battlefield then rekey t g.fresh g.down else g.down
+      dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
       evs := g.evs ++ [event]
