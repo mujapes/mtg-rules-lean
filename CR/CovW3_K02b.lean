@@ -514,6 +514,10 @@ private def runAnnouncements (rules : DeclGate.DRules) (start : FC)
     (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
     {} false inputs ⟨start, .none⟩
 
+#guard (runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration [.game (.m .pass)]).game.cc.c.ps.passes == 0
+#guard (runAnnouncements {} threePlayerDamage [.game (.m .pass)]).game.cc.c.ps.passes == 0
+#guard (runAnnouncements {} afterFirstStrikeDamage [.game (.m .pass)]).game.cc.c.ps.passes == 1
+
 private def collectedBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
   [.blockers 1 [(9, 5)], .game (.m .pass), .blockers 2 [(11, 7)]]
 

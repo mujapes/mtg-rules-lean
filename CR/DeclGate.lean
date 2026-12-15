@@ -463,6 +463,13 @@ theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat 
     submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = none := by
   simp [submitBlockGroup, wrong]
 
+/-- Initial combat announcements are turn-based actions. The next
+strike step can still follow the priority window after first strike. -/
+def initialCombatAnnouncementPending (s : FC) : Bool :=
+  !s.cc.c.ps.stepDone &&
+    ((s.pos.step == .blockers && !s.cc.blocksDeclared) ||
+      (s.pos.step == .damage && s.cc.stage == 0 && s.cc.c.ps.s.stack.isEmpty))
+
 /-- Keep an in-progress combat announcement in the runner state.
 Priority inputs wait during a declaration. A concession clears any
 pending groups so the remaining players can declare from the new state. -/
@@ -486,11 +493,19 @@ def declarationStep (state : DeclarationState) (input : DeclarationInput) : Decl
   | .none, .game (.block []) => { game := dstepOrderedBlocks D R ctr cpy dest tgt legal X a state.game [] }
   | .none, .game (.fight []) => { game := dstepOrderedDamage R ctr cpy dest tgt legal X a state.game [] }
   | .none, .game (.block _) | .none, .game (.fight _) => state
-  | .none, .game input => { game := dstep D R ctr cpy dest tgt legal X a state.game input }
+  | .none, .game input =>
+    if initialCombatAnnouncementPending state.game then state
+    else { game := dstep D R ctr cpy dest tgt legal X a state.game input }
   | _, _ => state
 
 def declarationRun (inputs : List DeclarationInput) (state : DeclarationState) : DeclarationState :=
   inputs.foldl (declarationStep D R ctr cpy dest tgt legal X a) state
+
+theorem pass_cannot_skip_initial_combat_announcement (game : FC)
+    (required : initialCombatAnnouncementPending game = true) :
+    declarationStep D R ctr cpy dest tgt legal X a ⟨game, .none⟩ (.game (.m .pass)) =
+      ⟨game, .none⟩ := by
+  simp [declarationStep, required]
 
 theorem pass_keeps_pending_blockers (game : FC) (groups : List (Nat × BDecl)) :
     declarationStep D R ctr cpy dest tgt legal X a ⟨game, .blockers groups⟩ (.game (.m .pass)) =
