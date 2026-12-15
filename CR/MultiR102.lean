@@ -125,6 +125,20 @@ theorem all_false {α} {l : List α} {f : α → Bool} {x : α} (hx : x ∈ l) (
 theorem defOK_inR {M n g a q} (h : inR M n g a q = false) : defOK M n g a q = false := by
   simp [defOK, h]
 
+/-- The declaration gate rejects an out-of-range player even when the
+current reselection predicate accepts that same live opponent. -/
+theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker player : Nat)
+    (attacking : attacker ∈ s.cc.atk)
+    (opponent : opposingTeam (gOf s) s.cc.c.ps.active player = true)
+    (live : liveP (gOf s) player = true) (seated : player < (gOf s).pls.length)
+    (outside : inR M n (gOf s) s.pos.active player = false) :
+    mgate M n s (.attack [(attacker, .pl player)]) = false ∧
+      reatkOK s.cc (attacker, .pl player) = true := by
+  constructor
+  · simp [mgate, atkIn, defOK_inR outside]
+  · simp [reatkOK, atkTgtOK, defOf, attacking, gOf] at opponent live seated ⊢
+    exact ⟨⟨opponent, live⟩, seated⟩
+
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
   {tgt : (Nat × Nat) → List Tgt} {legal : Game → Tgt → Bool} {X : RCtx} {a : Bool} {s : FC}
