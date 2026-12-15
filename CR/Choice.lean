@@ -52,6 +52,21 @@ theorem villain_any (g : Game) (pl k d n : Nat) (f : Game → Nat → Bool) (hn 
 theorem choose_run (g : Game) (pl k d n : Nat) (imp : Bool) (f : Game → Nat → Bool) (o : Nat → EffI) :
     (EffI.choose pl k imp d n f o).run g = (o (pickC g pl k imp d n f)).run g := rfl
 
+/-- 117.2e: a resolution choice is evaluated from the game record
+inside the pass action, before the priority window returns to the active
+player. Receiving the choice does not transfer the priority holder. -/
+theorem pass_resolves_choice (table : CR.Table) (abil : GO → List GPat)
+    (p : PS) (entry : Nat × Nat) (rest : List (Nat × Nat))
+    (player key fallback count : Nat) (impossible : Bool) (feasible : Game → Nat → Bool)
+    (option : Nat → EffI)
+    (top : p.s.stack = entry :: rest) (round : ¬ p.passes + 1 < passLimit table.n p.s.g) :
+    let chooser := EffI.choose player key impossible fallback count feasible option
+    let pick := pickC p.s.g player key impossible fallback count feasible
+    let resolved := { p.s with stack := rest, g := (option pick).run p.s.g }
+    gpass table abil (effOf (fun _ => chooser)) p =
+      { p with s := window (wsys abil) table.n p.active resolved, holder := p.active, passes := 0 } := by
+  simp [gpass, resolveTop, top, round, effOf, choose_run]
+
 /-! ## 805.2 resolving disagreement within a team -/
 
 private def rightLiveSeat (g : Game) (seat : Nat) : Option Nat :=
