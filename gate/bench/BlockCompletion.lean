@@ -42,6 +42,17 @@ private def measureCompletion (run : FC → Bool) (state : FC) : IO Nat := do
   let finish ← IO.monoNanosNow
   pure (finish - start)
 
+@[noinline] private def previousCandidates (state : FC) : List DeclGate.BDecl :=
+  (DeclGate.subsets (DeclGate.blkPairs state)).filter
+    (blockProposalOK { state.cc with blocksDeclared := false })
+
+private def measureCandidates (run : FC → List DeclGate.BDecl) (state : FC) (expected : Nat) : IO Nat := do
+  let start ← IO.monoNanosNow
+  if (run state).length != expected then
+    throw (IO.userError "Candidate count disagrees with the number of legal single blocks")
+  let finish ← IO.monoNanosNow
+  pure (finish - start)
+
 /-- Compare the two completion checks as the second defender's board grows.
 Run against the incremental gate cache using Lean with the `--run` option. -/
 def main : IO Unit := do
@@ -50,4 +61,10 @@ def main : IO Unit := do
     let state := board size
     let previous ← measureCompletion previousCompletion state
     let current ← measureCompletion currentCompletion state
+    IO.println s!"{size}\t{previous}\t{current}"
+  IO.println "overlapping_blockers\tprevious_enumeration_ns\tcurrent_enumeration_ns"
+  for size in [2, 3, 4] do
+    let state := { board (size - 1) with cc.dfd := fun _ => .pl 2 }
+    let previous ← measureCandidates previousCandidates state (3 ^ size)
+    let current ← measureCandidates DeclGate.blkCands state (3 ^ size)
     IO.println s!"{size}\t{previous}\t{current}"

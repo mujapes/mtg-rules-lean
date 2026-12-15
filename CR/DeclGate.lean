@@ -157,11 +157,98 @@ def blkPairs (s : FC) : BDecl :=
     ((blkDef s.cc a).toList).flatMap fun d =>
       (eligibleB s.cc.c.ps.s.g d [a]).filter fun p => declaredBlockEvasion s.cc.c.ps.s.g d p.1 p.2
 
-def blkCands (s : FC) : List BDecl :=
-  (subsets (blkPairs s)).filter (blockProposalOK { s.cc with blocksDeclared := false })
+private theorem blockCapacityOK_sublist (g : Game) {small large : BDecl}
+    (sub : small.Sublist large) (legal : blockCapacityOK g large = true) :
+    blockCapacityOK g small = true := by
+  apply List.all_eq_true.mpr
+  intro pair present
+  rcases pair with ⟨blocker, attacker⟩
+  have bound := List.all_eq_true.mp legal (blocker, attacker) (sub.subset present)
+  change (match blockCapacity g blocker with
+    | none => true
+    | some limit => decide ((small.filter (fun p => p.1 == blocker)).length ≤ limit)) = true
+  cases capacity : blockCapacity g blocker with
+  | none => rfl
+  | some limit =>
+    have largeBound : (large.filter (fun p => p.1 == blocker)).length ≤ limit := by
+      simpa [capacity] using bound
+    have smaller := (sub.filter (fun p => p.1 == blocker)).length_le
+    exact decide_eq_true (Nat.le_trans smaller largeBound)
 
-theorem nil_blkCands (s : FC) : [] ∈ blkCands s :=
-  List.mem_filter.mpr ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep, blockCapacityOK]⟩
+private theorem blockCapacityOK_perm (g : Game) {left right : BDecl} (permutation : left.Perm right) :
+    blockCapacityOK g left = blockCapacityOK g right := by
+  suffices preserve :
+      ∀ {a b : BDecl}, a.Perm b → blockCapacityOK g a = true → blockCapacityOK g b = true by
+    exact Bool.eq_iff_iff.mpr ⟨preserve permutation, preserve permutation.symm⟩
+  intro a b perm accepted
+  apply List.all_eq_true.mpr
+  intro pair member
+  rcases pair with ⟨blocker, attacker⟩
+  have h := List.all_eq_true.mp accepted (blocker, attacker) (perm.mem_iff.mpr member)
+  have equal := (perm.filter (fun p => p.1 == blocker)).length_eq
+  change (match blockCapacity g blocker with
+    | none => true
+    | some limit => decide ((b.filter (fun p => p.1 == blocker)).length ≤ limit)) = true
+  cases capacity : blockCapacity g blocker with
+  | none => rfl
+  | some limit =>
+    have bound : (a.filter (fun p => p.1 == blocker)).length ≤ limit := by
+      simpa [capacity] using h
+    exact decide_eq_true (equal ▸ bound)
+
+private def capacitySubsets (g : Game) (chosen : BDecl) : BDecl → List BDecl
+  | [] => [[]]
+  | pair :: remaining =>
+    let without := capacitySubsets g chosen remaining
+    if blockCapacityOK g (pair :: chosen) then
+      without ++ (capacitySubsets g (pair :: chosen) remaining).map (pair :: ·)
+    else without
+
+private theorem capacitySubsets_eq (g : Game) (chosen possible : BDecl)
+    (legal : blockCapacityOK g chosen = true) :
+    capacitySubsets g chosen possible =
+      (subsets possible).filter (fun blocks => blockCapacityOK g (blocks ++ chosen)) := by
+  induction possible generalizing chosen with
+  | nil => simp [capacitySubsets, subsets, legal]
+  | cons pair remaining ih =>
+    simp only [capacitySubsets, subsets, List.filter_append, List.filter_map, ih chosen legal]
+    have rearranged :
+        ((fun blocks : BDecl => blockCapacityOK g (blocks ++ chosen)) ∘ fun blocks => pair :: blocks) =
+          (fun blocks => blockCapacityOK g (blocks ++ pair :: chosen)) := by
+      funext blocks
+      exact blockCapacityOK_perm g List.perm_middle.symm
+    rw [rearranged]
+    split
+    · rename_i extended
+      rw [ih _ extended]
+    · rename_i refused
+      have empty : ((subsets remaining).filter
+          (fun blocks => blockCapacityOK g (blocks ++ pair :: chosen))) = [] := by
+        apply List.eq_nil_iff_forall_not_mem.mpr
+        intro blocks membership
+        have accepted := (List.mem_filter.mp membership).2
+        have chosenSublist : (pair :: chosen).Sublist (blocks ++ pair :: chosen) := List.sublist_append_right _ _
+        exact refused (blockCapacityOK_sublist g chosenSublist accepted)
+      simp [empty]
+
+def blkCands (s : FC) : List BDecl :=
+  (capacitySubsets s.cc.c.ps.s.g [] (blkPairs s)).filter
+    (blockProposalOK { s.cc with blocksDeclared := false })
+
+/-- Pruning an over-capacity choice during enumeration preserves exactly
+the candidate sequence obtained by generating all subsets first. -/
+theorem blkCands_eq_filtered_subsets (s : FC) :
+    blkCands s = (subsets (blkPairs s)).filter (blockProposalOK { s.cc with blocksDeclared := false }) := by
+  unfold blkCands
+  rw [capacitySubsets_eq _ _ _ (by simp [blockCapacityOK]), List.filter_filter]
+  simp only [List.append_nil]
+  congr
+  funext blocks
+  cases capacity : blockCapacityOK s.cc.c.ps.s.g blocks <;> simp [blockProposalOK, capacity]
+
+theorem nil_blkCands (s : FC) : [] ∈ blkCands s := by
+  rw [blkCands_eq_filtered_subsets]
+  exact List.mem_filter.mpr ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep, blockCapacityOK]⟩
 
 theorem blkCands_proposal (s : FC) (blocks : BDecl) (fresh : s.cc.blocksDeclared = false)
     (candidate : blocks ∈ blkCands s) : blockProposalOK s.cc blocks = true := by
