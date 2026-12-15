@@ -57,6 +57,10 @@ theorem attackedPlayerAlone_restarts_at_combat (g : Game) (ap creature player : 
   simp [attackedPlayerAloneThisCombat, thisCombat, List.foldl_append, keepCombatEvent,
     CR.PlayerAttacks.attacksPlayerAlone, CR.ExtraPhases.alone]
 
+/-- 506.7: consult the requirements recorded at the actual declaration. -/
+def hadToAttackThisCombat (g : Game) (creature : Nat) : Bool :=
+  (thisCombat g).contains (.ext hadToAttackTag [Int.ofNat creature])
+
 def firstBefore (st : Step) (pos : TurnPos) (g : Game) : Bool :=
   (begun g (stepCode .beginCombat) == 0 && begun g (stepCode .main2) == 0) ||
   (begun g (stepCode .beginCombat) == 1 && inCombat pos && beforeStep st pos)

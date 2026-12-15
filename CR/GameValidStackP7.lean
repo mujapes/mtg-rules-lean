@@ -1082,10 +1082,47 @@ def battleDefenderEvents (after : CC) (attackers : List Nat) : List Event :=
         .ext battleDefenderEventTag [(attacker : Int), (battle : Int), (defender : Int)]
     | _ => none
 
+def hadToAttackTag : Nat := 179
+
+/-- Record goad requirements that applied when these attackers were declared. -/
+def goadedAttackEvents (before : CC) (declared : List Nat) : List Event :=
+  let goad := before.c.ps.s.g.goad
+  if goad.isEmpty then [] else
+    (declared.eraseDups.filter fun attacker => goad.any (fun entry => entry.1 == attacker)).map
+      fun attacker => .ext hadToAttackTag [Int.ofNat attacker]
+
+theorem goadedAttackEvents_nil (before : CC) : goadedAttackEvents before [] = [] := by
+  dsimp only [goadedAttackEvents]
+  split <;> rfl
+
+@[simp] theorem unblocked_not_mem_goadedAttackEvents (before : CC) (declared : List Nat)
+    (attacker : Nat) : Event.unblocked attacker ∉ goadedAttackEvents before declared := by
+  dsimp only [goadedAttackEvents]
+  split <;> simp
+
+theorem mem_goadedAttackEvents (before : CC) (declared : List Nat) (attacker : Nat) :
+    Event.ext hadToAttackTag [Int.ofNat attacker] ∈ goadedAttackEvents before declared ↔
+      attacker ∈ declared ∧ ∃ entry ∈ before.c.ps.s.g.goad, entry.1 = attacker := by
+  dsimp only [goadedAttackEvents]
+  split
+  · rename_i empty
+    have noGoad := List.isEmpty_iff.mp empty
+    simp [noGoad]
+  · constructor
+    · intro present
+      obtain ⟨id, membership, event⟩ := List.mem_map.mp present
+      have same : id = attacker := Int.ofNat_inj.mp (by simpa using event)
+      subst id
+      simpa using List.mem_filter.mp membership
+    · rintro ⟨present, goaded⟩
+      apply List.mem_map.mpr
+      exact ⟨attacker, by simp [present, goaded], rfl⟩
+
 def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
   attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
-    creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared
+    creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared ++
+    goadedAttackEvents before declared
 
 /-- Card data puts (246, 0) in the layered ability parameters when
 the permanent may be exerted as it attacks. -/

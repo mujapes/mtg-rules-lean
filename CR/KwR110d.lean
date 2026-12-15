@@ -74,6 +74,7 @@ theorem target_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
   simp only [declEvs, attackDeclarationEvs, attackedTargetEvs]
   apply List.mem_append_right
   apply List.mem_append_left
+  apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨s1.dfd a, List.mem_eraseDups.mpr (List.mem_map.mpr ⟨a, by simp [ha, hn], rfl⟩), rfl⟩
 
@@ -83,6 +84,7 @@ theorem creature_target_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
   simp only [declEvs, attackDeclarationEvs, creatureAttackEvs]
   apply List.mem_append_right
   apply List.mem_append_left
+  apply List.mem_append_left
   apply List.mem_append_right
   exact List.mem_map.mpr ⟨a, List.mem_eraseDups.mpr (by simp [ha, hn]), rfl⟩
 
@@ -91,6 +93,7 @@ theorem player_attacked_event (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) 
     Event.playerAttacksPlayer ap p ∈ declEvs (.attackAt ap as) s0 s1 := by
   simp only [declEvs, attackDeclarationEvs, attackPlayerEvs]
   apply List.mem_append_right
+  apply List.mem_append_left
   apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨p, List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨a, by simp [ha, hn], by simp [hp, directPlayer]⟩), rfl⟩

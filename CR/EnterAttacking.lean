@@ -46,7 +46,7 @@ theorem prior_attackers_quiet (before after : CC) (ap : Nat) (decl : List (Nat Ã
     intro a ha
     have hm := h a (List.mem_filter.mp ha).1
     simp [hm] at ha
-  simp only [declEvs, attackDeclarationEvs, hempty]
+  simp only [declEvs, attackDeclarationEvs, hempty, goadedAttackEvents_nil]
   unfold attackExertEvs
   rw [hempty]
   split <;> rfl
@@ -57,7 +57,8 @@ theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : L
     declEvs (.attackAt ap decl) before after =
       attackExertEvs before after ++
         ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
-          attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a]) := by
+          attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a] ++
+          goadedAttackEvents before [a]) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
 
 /-- Record the controller's proposed destination when the entry effect

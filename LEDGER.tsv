@@ -923,7 +923,7 @@ rule	class	status	theorem	needs	note
 506.4e	behaviour	partial	GameValidStack.battle_walker_requires_protector; GameValidStack.removed_battle_cannot_receive_excess	Mixed-type target history and protector snapshots after reselection	An attacked battle that survives only as a planeswalker is eligible to receive combat damage only if its controller matches the recorded protector. Removed battle targets cannot receive excess damage through trample.
 506.5	none	open	Events.Event	S506-CombatPhase	vocabulary: "attacks/blocks alone" definitions
 506.6	behaviour	partial	PlayerAttacks.attacksPlayerAlone_other_targets	Trigger integration	The query reads the combat declaration events and counts only creatures declared directly against the specified player.
-506.7	behaviour	open		S506-CombatPhase	W3 open: "had to attack": attack requirements are card data checked at declaration (Attack.legal); no record of which creatures had to attack
+506.7	behaviour	partial	GameValidStack.mem_goadedAttackEvents; CovW3_W2b.hadToAttackThisCombat	Attack requirements other than goad	The declaration records which newly declared creatures were goaded when they were declared.
 506.8	behaviour	proved	CombatTiming.too_late		
 506.8a	behaviour	proved	CovW2b_K03.before_after_attackers	S506-CombatPhase	cited only in module header CombatTiming | W2: proved
 506.8b	behaviour	proved	CovW2b_K03.before_after_blockers	S506-CombatPhase	W2 (2026-12-11)
