@@ -957,7 +957,8 @@ when not b, nothing (the record's fields are kept as they are) -/
 def absorbR (b : Bool) (s : CC) : CC :=
   let nr := if b then (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s) else []
   { s with joinedR := if b then s.c.ps.s.g.reatk.length else s.joinedR,
-           retiredWalkerTargets := s.retiredWalkerTargets.filter (fun pair => !nr.any (·.1 == pair.1))
+           retiredWalkerTargets := if nr.isEmpty then s.retiredWalkerTargets
+             else s.retiredWalkerTargets.filter (fun pair => !nr.any (·.1 == pair.1))
            dfd := fun i => match nr.reverse.find? (·.1 == i) with
              | some e => e.2 | none => s.dfd i }
 

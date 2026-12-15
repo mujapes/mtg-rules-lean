@@ -25,7 +25,7 @@ theorem check_objs (R : Rules) (ctr cpy dest tgt legal X) (n ap : Nat) (c : CC) 
     ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.objs
       = (window (wsys R.abil) n ap c.c.ps.s).g.objs := by
   simp only [CMove.apply, CMove.apply0, TMove.applyT, TMove.apply, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB,
-    keepPriorAttackers, logC, setGame, absorbA]
+    keepPriorAttackers, retireWalkerControlTargets, logC, setGame, absorbA]
 
 /-- THEOREM (117.5 + 704 + 613): the check move keeps a battlefield record k while no SBA kills it -/
 theorem check_keyK (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (k : Nat × Zone × Bool × Nat × List Nat)

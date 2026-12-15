@@ -105,7 +105,9 @@ theorem lure_menace_one (D menace cantB lure) (s : FC) (B : BDecl) (a : Nat)
     (hm : a ∈ menace s) (hone : ((blkPairs s).filter (·.2 == a)).length ≤ 1)
     (h : gate (withBlocks D menace cantB lure) s (.block B) = true) :
     mustBeBlocked a B = false := by
-  have hsub := sublist_of_subsets _ _ (List.mem_filter.mp (gate_blk h).1).1
+  have candidate := (gate_blk h).1
+  rw [blkCands_eq_filtered_subsets] at candidate
+  have hsub := sublist_of_subsets _ _ (List.mem_filter.mp candidate).1
   have hle : blockersOn B a ≤ 1 :=
     Nat.le_trans ((hsub.filter (·.2 == a)).length_le) hone
   exact lure_menace D menace cantB lure s B a hm hle h
