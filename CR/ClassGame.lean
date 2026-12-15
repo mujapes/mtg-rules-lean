@@ -98,6 +98,27 @@ def withLevelBar (R : Rules) (name level : Nat) (cost : Cost) : Rules :=
             else if kind = 2 then .prims 0 [] else R.eff key)
       else R.eff key }
 
+/-- 717.2c: gaining a Class level starts by activating the registered
+level bar at its own ability index and paying its mana cost. -/
+theorem levelBar_activation (R : Rules) (name level : Nat) (cost : Cost) :
+    ((withLevelBar R name level cost).ab name)[(R.ab name).length]? = some (levelBar cost) ∧
+      (levelBar cost).mana = cost ∧ (levelBar cost).sorc = true := by
+  refine ⟨?_, rfl, rfl⟩
+  simp [withLevelBar]
+
+/-- 717.3: the existing activated abilities retain their definitions,
+timing gates and resolution effects when the new bar is registered.
+The printed trigger table is unchanged at every index. -/
+theorem levelBar_keeps_existing (R : Rules) (name level index : Nat) (cost : Cost)
+    (o : GO) (g : Game) (pos : TurnPos) (old : index < (R.ab name).length) :
+    ((withLevelBar R name level cost).ab name)[index]? = (R.ab name)[index]? ∧
+      (withLevelBar R name level cost).actWhen o index pos g = R.actWhen o index pos g ∧
+      (withLevelBar R name level cost).eff (o.p.id, 2 * index + 1) = R.eff (o.p.id, 2 * index + 1) ∧
+      (withLevelBar R name level cost).abil = R.abil := by
+  have different : index ≠ (R.ab name).length := Nat.ne_of_lt old
+  have keyDifferent : 2 * index ≠ 2 * (R.ab name).length := by omega
+  simp [withLevelBar, List.getElem?_append_left, old, different, keyDifferent]
+
 theorem levelBar_gate (R : Rules) (name level : Nat) (cost : Cost) (o : GO)
     (pos : TurnPos) (g : Game) (hn : (l1 g o.p).name = name) :
     (withLevelBar R name level cost).actWhen o (R.ab name).length pos g = true ↔

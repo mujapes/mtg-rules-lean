@@ -2712,12 +2712,12 @@ rule	class	status	theorem	needs	note
 716.4	behaviour	proved	CovR96a.off_stack_normal	sibling theorem CovR96a.off_stack_normal is this rule's content	sibling theorem CovR96a.off_stack_normal is this rule's content | W1b credit: stack path (off_stack_normal) + battlefield path (CovW1_K13.leave_normal)
 716.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: adventure name
 717.1	none	open			
-717.2	behaviour	open		S717-ClassCards	W3 open: as 107.16
+717.2	behaviour	partial	ClassGame.levelBar_activation; ClassGame.levelBarTrigger_enabled	S717-ClassCards	The bar registers a sorcery-speed activation with its cost, and the associated triggered ability uses the level threshold. General static and activated abilities gated by a level bar remain open.
 717.2a	behaviour	proved	ClassGame.canGain_iff		
 717.2b	behaviour	proved	ClassGame.level_not_copiable		
-717.2c	behaviour	open		S717-ClassCards	SWEEP: definitional, no separate machine consequence: "gain a Class level" is activating a level-bar ability (an Ab entry); nothing on the machine refers to the phrase
+717.2c	behaviour	proved-guarded	ClassGame.levelBar_activation; ClassGame.levelBar_gate	S717-ClassCards	Uses a registered level bar at its assigned ability index with its mana cost and ordinary activation timing.
 717.2d	behaviour	proved	SplitR101c.no_level_is_one	S717-ClassCards	a
-717.3	behaviour	open		S717-ClassCards	W3 open: as 107.16
+717.3	behaviour	proved-guarded	ClassGame.levelBar_keeps_existing	S717-ClassCards	Adding a level bar preserves earlier activated abilities, their gates and effects, and the printed trigger table.
 717.4	none	restated	ClassGame.level_ignores_counters		proof just unfolds a definition
 718.1	behaviour	partial	CZDeck.lit_withAttractionLights	B6	Lit numbers can be recorded per physical card and recovered across zone changes, so matching names may have different lights. The Astrotorium card-back designation still needs coverage.
 718.2	behaviour	proved-guarded	CovW4_K36.attraction_command; PregameV.setupD_attraction_deck; PregameV.setupD_attraction_face_down	B6	Pregame moves selected Attractions out of the ordinary deck into command, records them face down, and stores their configured shuffled order.
