@@ -940,6 +940,65 @@ theorem sneak_needs_unblocked_attacker (R : Rules) (s : FC) (player name : Nat)
 theorem sneak_gate_normal (R : Rules) (s : FC) (player name : Nat) :
     sneakCastOK R s player name none = true := rfl
 
+def conspireChoiceTag : Nat := 150
+
+/-- Record the two creatures chosen for one Conspire cost of the
+spell about to be cast. The cast input checks that they can pay. -/
+def chooseConspire (index first second : Nat) : SAct :=
+  { e := fun _ g tag =>
+      if tag = conspireChoiceTag then
+        [Int.ofNat g.fresh, Int.ofNat index, Int.ofNat first, Int.ofNat second] :: g.ext tag
+      else g.ext tag }
+
+def conspireAdditions (o : GO) (adds : List Nat) : List Nat :=
+  adds.filter fun index => o.p.kwp.contains (conspireFlag, index)
+
+def conspirePayers (g : Game) (o : GO) (adds : List Nat) : List Nat :=
+  (conspireAdditions o adds).flatMap fun index =>
+    ((g.ext conspireChoiceTag).findSome? fun
+      | [spell, cost, first, second] =>
+        if spell == Int.ofNat g.fresh && cost == Int.ofNat index && 0 ≤ first && 0 ≤ second then
+          some [first.toNat, second.toNat]
+        else none
+      | _ => none).getD []
+
+/-- Each paid instance requires its own two untapped creatures, each
+sharing at least one color with the spell. A creature cannot pay twice. -/
+def conspireCastOK (R : Rules) (g : Game) (o : GO) (player : Nat) (adds payers : List Nat) (fd : Bool) : Bool :=
+  let count := (conspireAdditions o adds).length
+  count == 0 || (!fd && payers.length == 2 * count && decide payers.Nodup &&
+    payers.all (fun id => (findBf g id).any fun creature =>
+      let live := UNow.uNow g.tbase g creature creature.p.id
+      live.ty.cre && live.ctrl == player && !(g.out.any (·.1 == id)) &&
+        !creature.p.tapped && !(R.xcast.h g o.p.name creature).p.tapped &&
+        (live.col &&& colNow g o.p) != 0 &&
+        !ReplGame.costProhibited g (.tap id true)))
+
+/-- Apply the chosen taps atomically alongside the cast's other
+in-place costs. The cast gate validates the full selection first. -/
+def conspireRules (R : Rules) (payers : List Nat) : Rules :=
+  { R with xcast := {
+      h := fun g name object =>
+        let paid := R.xcast.h g name object
+        if payers.contains object.p.id then { paid with p := { paid.p with tapped := true } } else paid
+      hh := by
+        intro g name object
+        dsimp only
+        split <;> exact R.xcast.hh g name object } }
+
+theorem conspire_payer_tapped (R : Rules) (g : Game) (payers : List Nat)
+    (o : GO) (name : Nat) (chosen : payers.contains o.p.id = true) :
+    ((conspireRules R payers).xcast.h g name o).p.tapped = true := by
+  simp only [conspireRules, chosen, ite_true]
+
+theorem conspire_costs_distinct (R : Rules) (g : Game) (o : GO) (player : Nat)
+    (adds payers : List Nat) (fd : Bool) (selected : (conspireAdditions o adds).length ≠ 0)
+    (legal : conspireCastOK R g o player adds payers fd = true) :
+    payers.Nodup ∧ payers.length = 2 * (conspireAdditions o adds).length := by
+  simp only [conspireCastOK, Bool.or_eq_true, beq_iff_eq, selected, false_or, Bool.and_eq_true,
+    decide_eq_true_eq] at legal
+  exact ⟨legal.1.2, legal.1.1.2⟩
+
 /-- R57 (702.190b, 508.4): the ext 23 row [spell id, kind, target] for an attacking creature returned
 as the cast's cost part (Rules.xret), its defender read from the combat record before the cast -/
 def snkRow (dfd : Nat → ATgt) (sp a : Nat) : List Int :=
@@ -1034,6 +1093,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       | none => s
       | some o =>
         let R := ckR R o   -- R100: the object's cost keywords (ckTable)
+        let accomplices := conspirePayers s.cc.c.ps.s.g o adds
         if exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o &&
             auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
@@ -1044,7 +1104,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
             ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
             (castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) &&
-             sneakCastOK R s (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
+             sneakCastOK R s (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
+             conspireCastOK R s.cc.c.ps.s.g o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) adds accomplices fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
           let timing := fun n => !(n == o.p.name && sneakChosen s.cc.c.ps.s.g o.p.name alt) &&
             sorcW R o alt adds R.sorc n
           let R := { R with cost := castAnnouncedCost R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt adds, sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name timing }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
@@ -1055,7 +1116,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           let ok := phyPaymentOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           if ok then
-            { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s R)) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
+            { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
                      chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs,
                      kicks := (s.cc.c.ps.s.g.fresh, adds) :: s.kicks,
                      dvs := (s.cc.c.ps.s.g.fresh, dv) :: s.dvs,

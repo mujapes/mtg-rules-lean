@@ -2017,8 +2017,8 @@ rule	class	status	theorem	needs	note
 702.77a	behaviour	proved	KwCtrLoop.reinforce_run		
 702.77b	behaviour	proved	CovW2_K23.reinforce_hand_only	BK/702.77-Reinforce	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.78	heading	open			
-702.78a	behaviour	open	KwRequested.conspireOK	helper unwired; needs conspire cost+copy on Game	helper unwired; needs conspire cost+copy on Game | W2 open: conspire: tap two creatures sharing a colour as additional cost + copy trigger (W3)
-702.78b	behaviour	open		BK/702.78-Conspire	cited only in module header KwInstancesPaid | W2 open: as 702.78a
+702.78a	behaviour	partial	GameValidAll.chooseConspire; GameValidAll.conspire_payer_tapped; CovW3_K21.conspire_per_instance	BK/702.78-Conspire	A configured Conspire addition taps two distinct untapped creatures the caster controls that each share a color with the spell. The cast queues a copy trigger for that paid instance. New targets and tap-trigger event coverage remain open.
+702.78b	behaviour	proved-guarded	GameValidAll.conspire_costs_distinct; CovW3_K21.conspire_per_instance	BK/702.78-Conspire	Distinct configured cost indices select separate pairs and produce separate trigger instances. No creature may pay more than once.
 702.79	heading	open			cited only in module header Undying
 702.79a	behaviour	proved	CovW3_K21.persist_iff	BK/702.79-Persist	cited only in module header KwRecords7 | W3: dies with no -1/-1 counters -> return with -1/-1 counter (persist_iff, persist_eff)
 702.80	heading	restated	DmgLoop.hurtR_wither		secondary rule on a theorem citing 3 rules

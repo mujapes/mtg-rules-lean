@@ -755,6 +755,18 @@ theorem replicate_per_instance (v : GV) (o : GO) (index name player : Nat) :
       else some ((v.paidAdditions o.p.id).count index) := by
   simp [replicateT, castSelfP]
 
+def conspireT : KT where
+  flag := CR.GameValidStack.conspireFlag
+  zone := .stack
+  pat := fun view object index event => do
+    let spell ← castSelfP object event
+    if (view.paidAdditions spell).contains index then some 1 else none
+
+theorem conspire_per_instance (v : GV) (o : GO) (index name player : Nat) :
+    conspireT.pat v o index (.cast o.p.id name player) =
+      (if (v.paidAdditions o.p.id).contains index then some 1 else none) := by
+  simp [conspireT, castSelfP]
+
 def rippleT : KT := { flag := fRipple, zone := .stack, pat := fun _ o _ e => castSelfP o e }
 def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }
 def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with
