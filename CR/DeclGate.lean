@@ -380,7 +380,8 @@ def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : 
   if readyForDamageAnnouncements s &&
       submitted.map (·.1) == order.take submitted.length &&
       order[submitted.length]? == some player &&
-      assignments.all (fun row => dealers.contains row.1) &&
+      assignments.all (fun row => dealers.contains row.1 && planeswalkerAssignmentOK s.cc row &&
+        combatDamageTargetOK s.cc (normalizeWalkerSpill s.cc row)) &&
       playerDamageTotalsOK s.cc player assignments then
     let groups := submitted ++ [(player, assignments)]
     if groups.length < order.length then some (.inl groups)
@@ -404,6 +405,23 @@ theorem submitDamageGroup_checks_player_totals (s : FC) (submitted : List (Nat �
   split at accepted
   · rename_i checks
     exact (Bool.and_eq_true_iff.mp checks).2
+  · contradiction
+
+/-- A successful submission has passed the per-row target checks.
+Checks that depend on the combined assignment run after all submissions. -/
+theorem submitDamageGroup_checks_player_targets (s : FC) (submitted : List (Nat × DamageDecl))
+    (player : Nat) (assignments : DamageDecl) (result : Sum (List (Nat × DamageDecl)) FC)
+    (accepted : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some result)
+    (row : Nat × Tgt × Nat) (present : row ∈ assignments) :
+    planeswalkerAssignmentOK s.cc row = true ∧
+      combatDamageTargetOK s.cc (normalizeWalkerSpill s.cc row) = true := by
+  unfold submitDamageGroup at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    simp only [Bool.and_eq_true, List.all_eq_true] at checks
+    have allowed := checks.1.2 row present
+    exact ⟨allowed.1.2, allowed.2⟩
   · contradiction
 
 /-- Accept one defender's blocks. A partial result holds the submitted

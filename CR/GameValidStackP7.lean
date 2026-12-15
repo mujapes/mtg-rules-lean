@@ -357,14 +357,19 @@ theorem walkerSpill_requires_loyalty (s : CC) (asg : List (Nat × Tgt × Nat))
   simp [walkerSpillOK, spill, positive, found] at allowed
   exact allowed.1
 
+/-- A permitted recipient for an assignment whose planeswalker spill
+destination has already been normalized. -/
+def combatDamageTargetOK (s : CC) (entry : Nat × Tgt × Nat) : Bool :=
+  let destination := combatDamageDestination s
+  combatLegal s.atk s.blk destination entry ||
+    (s.atk.contains entry.1 && (atkOf s.c.ps.s.g entry.1).trample && toExcessC destination entry)
+
 def fightAsgC (s : CC) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
   if asg.all (planeswalkerAssignmentOK s) then
     let g := s.c.ps.s.g
     let destination := combatDamageDestination s
     let assignments := asg.map (normalizeWalkerSpill s)
-    let targetsOK := assignments.all fun e => ds.contains e.1 &&
-      (combatLegal s.atk s.blk destination e ||
-        (s.atk.contains e.1 && (atkOf g e.1).trample && toExcessC destination e))
+    let targetsOK := assignments.all fun e => ds.contains e.1 && combatDamageTargetOK s e
     if targetsOK && amountsOKC g ds s.atk s.blk destination assignments && asg.all (walkerSpillOK s asg)
     then asg else []
   else []
