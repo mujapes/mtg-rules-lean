@@ -994,7 +994,7 @@ rule	class	status	theorem	needs	note
 509.3f	behaviour	proved	CovW3_K01d.decl_only	S509-DeclareBlockersStep	W0b -> W3: missing hook: declaration events (declEvs/logC) exist, but no loop theorem ties them to trigC collection and stacking before the active player's priority (settleC after CMove.apply); needs the W3 trigC table | W3: as 508.2a for block triggers (the block events are logged by the declaration; creatures put onto the battlefield blocking log none, W3b absorb_no_events)
 509.3g	behaviour	proved	KwR110d.unblocked_event	unblockedEvs def; need theorem over block-declaration move emitting unblocked events	R110: declEvs of the real declaration move (logged by CMove.apply): first block declaration logs unblocked for each attacker with no blocker
 509.4	behaviour	proved	CovW3_K02.joinBlk_blocks	S509-DeclareBlockersStep	W3b hub: Game.joinBlk absorbed after every move (absorbB): the creature is blocking the attacker when legal, and no block event is logged (absorb_no_events: it never "blocked")
-509.4a	behaviour	proved	CovW3_K02.joinBlk_refused	S509-DeclareBlockersStep	W3b: attacker no longer attacking or controller not a defending player for it: not a blocking creature
+509.4a	behaviour	proved	CovW3_K02.joinBlk_refused; CovW3_K02.new_block_has_defending_controller	S509-DeclareBlockersStep	W3b: attacker no longer attacking or controller not a defending player for it: not a blocking creature
 509.4b	behaviour	proved	CovW3_K02.joinBlk_blocks	S509-DeclareBlockersStep	W3b: legality is joinBlkOK only (no declaration requirements/restrictions)
 510.1	behaviour	proved	GameValidStackP8.fight_follows		
 510.1a	behaviour	proved	CombatM.assigns_power		R112: restated on the machine (CombatM.assigns_power)

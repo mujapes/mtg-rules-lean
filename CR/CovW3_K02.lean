@@ -29,6 +29,38 @@ theorem joinBlk_blocks (s : CC) (e : Nat × Nat) (he : e ∈ s.c.ps.s.g.joinBlk.
     · exact .inl h
     · exact .inr ⟨he, h⟩
 
+/-- A newly recorded block comes from a pending request, with a creature
+controlled by the defending side and an attacker still in combat. -/
+theorem new_block_has_defending_controller (s : CC) (e : Nat × Nat)
+    (fresh : e ∉ s.blk) (blocking : e ∈ (absorb s).blk) :
+    let joined := absorbA s
+    let g := joined.c.ps.s.g
+    e ∈ g.joinBlk.drop joined.joinedB ∧ onBfId g e.1 = true ∧ e.2 ∈ joined.atk ∧
+      ∃ p defender, permOf g e.1 = some p ∧ p.hasType SB.CT.battle = false ∧
+        defOf g joined.prot (joined.dfd e.2) = some defender ∧
+        seatAllowed g defender p.ctrl = true := by
+  rcases List.mem_append.mp blocking with old | added
+  · exact (fresh old).elim
+  · obtain ⟨pending, eligible⟩ := List.mem_filter.mp added
+    let joined := absorbA s
+    let g := joined.c.ps.s.g
+    change joinBlkOK joined e = true at eligible
+    simp only [joinBlkOK, Bool.and_eq_true, List.contains_iff_mem] at eligible
+    refine ⟨pending, eligible.1.1, eligible.1.2, ?_⟩
+    have controller := eligible.2
+    change (permOf g e.1).any _ = true at controller
+    cases perm : permOf g e.1 with
+    | none => simp [perm] at controller
+    | some p =>
+      simp only [perm, Option.any_some, Bool.and_eq_true] at controller
+      change (!p.hasType SB.CT.battle) = true ∧
+        (defOf g joined.prot (joined.dfd e.2)).any (fun d => seatAllowed g d p.ctrl) = true at controller
+      cases defending : defOf g joined.prot (joined.dfd e.2) with
+      | none => simp [defending] at controller
+      | some defender =>
+        simp only [defending, Option.any_some] at controller
+        exact ⟨p, defender, rfl, by simpa using controller.1, rfl, controller.2⟩
+
 /-- THEOREM (509.4a, 506.3e): if the attacker is no longer attacking, or the creature's controller is
 not a defending player for it, the creature (put onto the battlefield) is not a blocking creature -/
 theorem joinBlk_refused (s : CC) (e : Nat × Nat) (hn : e ∉ s.blk) (hk : joinBlkOK (absorbA s) e = false) :
