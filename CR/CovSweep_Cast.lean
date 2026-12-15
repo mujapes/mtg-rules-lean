@@ -36,7 +36,7 @@ theorem move_records (g : Game) (t : Nat) :
     (moveStackObj g t .battlefield).ext 55 = g.ext 55 := by
   unfold moveStackObj; split
   · exact ⟨rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, by rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]; simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, counterStampTag]⟩
+  · exact ⟨rfl, rfl, by rw [StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]; simp [battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, carrySpellPrevention, ReplGame.rTag, counterStampTag]⟩
 
 /-- THEOREM (400.7d): the permanent a spell became as it resolved can read what was paid to cast that
 spell: the mana spent on it and the alternative cost paid are the spell's records -/
