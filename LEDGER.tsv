@@ -2007,7 +2007,7 @@ rule	class	status	theorem	needs	note
 702.73	heading	open			cited only in module header Devoid
 702.73a	behaviour	proved	LayerTypeDep.cda_adds_subs		LAYER 4 12-11: a characteristic-defining store row (rank 4) adding creature subtypes applies to its own object in every zone (tyG = the loop's WG.ty); objects outside the game are any GO argument
 702.74	heading	open			cited only in module header Temp
-702.74a	behaviour	open		BK/702.74-Evoke	cited only in module header CostCompose | W2 open: evoke's sacrifice trigger (W3); the alternative cost part is ckTable evoke (alt_offered)
+702.74a	behaviour	proved-guarded	CovW3_K21h.evoke_paid_entry; CovW3_K21h.evoke_unpaid_entry	BK/702.74-Evoke	Registered evoke alternatives use normal casting costs. A marked spell or its copy triggers sacrifice when it becomes a permanent with the evoke ability. A normal cast or a non-stack entry does not trigger evoke.
 702.75	heading	open			cited only in module header Hideaway
 702.75a	behaviour	proved	CovW3_K21f.hideaway_eff	BK/702.75-Hideaway	cited only in module header KwRecords6 | W3 open: hideaway (look, exile one face down, rest bottom; the exiled card's look permission) - pieces exist (dpile/dlook, EffI.bottom), not written in W3 | W3: ETB row (hideaway_iff); look at top N (ids read as it resolves), exile the chosen one face down with the controller's look permission (hide_face_down), the rest to the bottom in the game's random order (hide_rest_bottom)
 702.75b	none	open			

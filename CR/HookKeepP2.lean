@@ -90,7 +90,7 @@ theorem copyWG_hk (s : WG) (t : Nat) (c : Option Nat) : WK s (copyWG s t c) := b
   · wk_rfl
   · split
     · wk_rfl
-    · exact ⟨rfl, rfl, by simp [copySpellCastExt, KwSneak.sneakTgtTag]⟩
+    · exact ⟨rfl, rfl, by simp [copySpellCastExt, evokePaidTag, KwSneak.sneakTgtTag]⟩
 
 theorem effOf_hk (tbl : (Nat × Nat) → EffI) (hT : ∀ y, HKD (tbl y)) (x) (s : WG) : WK s (effOf tbl x s) :=
   run_hk (tbl x) s.g (hT x)

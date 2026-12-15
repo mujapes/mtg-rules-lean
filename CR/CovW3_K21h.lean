@@ -10,7 +10,7 @@ as it resolves (EffI.look), so a triggered keyword can act on its own chosen tar
 the record: their effects are given with their targets by card data, Rules.effMX).
 -/
 namespace CR.CovW3_K21h
-open CR CR.Gm CR.GameValid CR.KwTrigGen CR.KwTrigRes CR.CovW3_K21
+open CR CR.Gm CR.GameValid CR.KwTrigGen CR.KwTrigRes CR.CovW3_K21 CR.GameValidStack
 
 /-- the first object target of the resolving entry still legal (+1; 0 = none) -/
 def curObj (g : Game) : Nat :=
@@ -160,5 +160,33 @@ theorem backup_eff (kb : Nat) (k : Nat × Nat) (g : Game) (t : Nat) (rest : List
   refine ⟨fun he => ?_, fun hne => ?_⟩
   · simp [backupE, EffI.run, curObj_of g k t rest h, he, runPrims]
   · simp [backupE, EffI.run, curObj_of g k t rest h, hne]
+
+def fEvoke : Nat := 249
+
+/-- A completed cast records the selected alternative cost on the
+spell's identity. Multiple evoke costs can be registered for a card. -/
+def evokeRules (rules : Rules) (indices : Nat → List Nat) : Rules :=
+  { rules with castExt := fun name alt spell => rules.castExt name alt spell ++
+      if alt.any ((indices name).contains ·) then [(evokePaidTag, [(spell : Int)])] else [] }
+
+def evokeT : KT where
+  flag := fEvoke
+  pat := fun view object _ event => match event with
+    | .zone spell entrant .stack .battlefield =>
+      if entrant == object.p.id && (view.ext evokePaidTag).contains [(spell : Int)]
+      then some entrant else none
+    | _ => none
+
+def evokeE (key : Nat × Nat) : EffI := .sacrifice key.1
+
+theorem evoke_paid_entry (view : GV) (object : GO) (parameter spell : Nat)
+    (paid : [(spell : Int)] ∈ view.ext evokePaidTag) :
+    evokeT.pat view object parameter (.zone spell object.p.id .stack .battlefield) = some object.p.id := by
+  simp [evokeT, paid]
+
+theorem evoke_unpaid_entry (view : GV) (object : GO) (parameter spell : Nat)
+    (unpaid : [(spell : Int)] ∉ view.ext evokePaidTag) :
+    evokeT.pat view object parameter (.zone spell object.p.id .stack .battlefield) = none := by
+  simp [evokeT, unpaid]
 
 end CR.CovW3_K21h

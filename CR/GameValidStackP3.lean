@@ -567,10 +567,12 @@ def spellCopyOrigin (s : WG) (source : Nat) : SpellCopyOrigin :=
     targetChanges := (((inherited.map (·.targetChanges)).getD []) ++ current).map fun row =>
       (s.g.fresh : Int) :: row.drop 1 }
 
-/-- Re-key the cast's announced X and mode for readers that operate on the
-Game alone, such as the mana value reader. No cast events are emitted. -/
+def evokePaidTag : Nat := 143
+
+/-- Re-key the announced X, mode, and evoke payment for readers that operate on the
+Game alone. No cast events are emitted. -/
 def copySpellCastExt (g : Game) (source : Nat) : Nat → List (List Int) := fun tag =>
-  if tag == 55 then
+  if tag == 55 || tag == evokePaidTag then
     let original := (g.ext tag).find? (fun row => row.head? == some (source : Int))
     (g.ext tag) ++ (original.map (fun row => (g.fresh : Int) :: row.drop 1)).toList
   else g.ext tag
