@@ -548,6 +548,28 @@ private def runAnnouncements (rules : DeclGate.DRules) (start : FC)
 #guard (runAnnouncements {} threePlayerDamage [.game (.m .pass)]).game.cc.c.ps.passes == 0
 #guard (runAnnouncements {} afterFirstStrikeDamage [.game (.m .pass)]).game.cc.c.ps.passes == 1
 
+private def pendingSiege : FC :=
+  let siege := { attacker with
+    p := { attacker.p with
+      id := 13
+      name := 13
+      siege := true
+      defense := 3
+      ctype := 2 ^ SB.CT.battle } }
+  let game := twoDefenderBlockDeclaration.cc.c.ps.s.g
+  { twoDefenderBlockDeclaration with cc.c.ps.s.g :=
+    { game with
+      objs := game.objs ++ [siege]
+      fresh := 14
+      tbase := fun name => if name == 13 then ⟨2 ^ SB.CT.battle, true, []⟩ else game.tbase name } }
+
+#guard GameLeaveAll.needProt pendingSiege
+#guard match (runAnnouncements {} pendingSiege [.blockers 1 [(9, 5)]]).pending with
+  | .none => true
+  | _ => false
+#guard (runAnnouncements {} pendingSiege
+  [.game (.protect 0 13 1), .blockers 1 [(9, 5)], .blockers 2 [(11, 7)]]).game.cc.blocksDeclared
+
 private def collectedBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
   [.blockers 1 [(9, 5)], .game (.m .pass), .blockers 2 [(11, 7)]]
 

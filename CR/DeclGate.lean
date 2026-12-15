@@ -165,12 +165,15 @@ def blockerDeclarationOrder (n : Nat) (s : FC) : List Nat :=
     liveP s.cc.c.ps.s.g defender &&
       s.cc.atk.any fun attacker => blkDef s.cc attacker == some defender
 
+private def combatAnnouncementReady (s : FC) : Bool :=
+  !needProt s && !waitF s && !out s
+
 /-- Validate one group per defender in APNAP order. Return the same
 block pairs in the enumeration order used by the combined gate. -/
 def orderedBlocks (n : Nat) (s : FC) (groups : List (Nat × BDecl)) : Option BDecl :=
   let blocks := groups.flatMap (·.2)
   let possible := blkPairs s
-  if groups.map (·.1) == blockerDeclarationOrder n s &&
+  if combatAnnouncementReady s && groups.map (·.1) == blockerDeclarationOrder n s &&
       groups.all (fun group => blocksForDefender s group.1 group.2 == group.2) &&
       decide blocks.Nodup && blocks.all possible.contains then
     some (possible.eraseDups.filter blocks.contains)
@@ -184,7 +187,7 @@ theorem orderedBlocks_has_defender_order (n : Nat) (s : FC) (groups : List (Nat 
   split at accepted
   · rename_i checks
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at checks
-    exact checks.1.1.1
+    exact checks.1.1.1.2
   · contradiction
 
 abbrev DamageDecl := List (Nat × Tgt × Nat)
@@ -202,7 +205,7 @@ def damageDeclarationOrder (n : Nat) (s : FC) : List Nat :=
   else seats
 
 private def readyForDamageAnnouncements (s : FC) : Bool :=
-  s.pos.step == .damage && !s.cc.c.ps.stepDone && decide (s.cc.stage < 2)
+  combatAnnouncementReady s && s.pos.step == .damage && !s.cc.c.ps.stepDone && decide (s.cc.stage < 2)
 
 private def damageGroupOwned (s : FC) (group : Nat × DamageDecl) : Bool :=
   group.2.all fun row =>
@@ -474,7 +477,7 @@ complete declaration accepted by both gates. -/
 private def submitBlockGroupUsing (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
     Option (Sum (List (Nat × BDecl)) FC) :=
   let order := blockerDeclarationOrder n s
-  if s.pos.step == .blockers && !s.cc.c.ps.stepDone && !s.cc.blocksDeclared &&
+  if combatAnnouncementReady s && s.pos.step == .blockers && !s.cc.c.ps.stepDone && !s.cc.blocksDeclared &&
       submitted.map (·.1) == order.take submitted.length &&
       order[submitted.length]? == some defender &&
       blocksForDefender s defender blocks == blocks &&
@@ -540,7 +543,7 @@ theorem submitBlockGroup_commit (s : FC) (submitted : List (Nat × BDecl))
 /-- Initial combat announcements are turn-based actions. The next
 strike step can still follow the priority window after first strike. -/
 def initialCombatAnnouncementPending (s : FC) : Bool :=
-  !s.cc.c.ps.stepDone &&
+  combatAnnouncementReady s && !s.cc.c.ps.stepDone &&
     ((s.pos.step == .attackers && !s.cc.attacksDeclared) ||
       (s.pos.step == .blockers && !s.cc.blocksDeclared) ||
       (s.pos.step == .damage && s.cc.stage == 0 && s.cc.c.ps.s.stack.isEmpty))
