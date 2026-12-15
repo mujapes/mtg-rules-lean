@@ -107,9 +107,11 @@ theorem gone_never_fires (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC)
     (hu : u < s.cc.c.ps.s.dfresh) (hg : u ∉ s.cc.c.ps.s.dels.map (·.uid))
     (abil fx once pre) (cc : CC) (hcc : cc.c.ps.s = (lrun R ctr cpy dest tgt legal X a is s).cc.c.ps.s)
     (w : Waiting (Nat × Nat)) (hw : w ∈ (trigC abil fx once pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
+    (noState : w ∉ stateTriggerWaits cc.c.ps.s
+      (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)))
     (hc : w ∉ collect abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) (triggerEvents pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)))) :
     ∃ d, d.uid ≠ u ∧ w ∈ dfire d (devs (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) pre.evs.length d) := by
-  obtain ⟨d, hd, hf⟩ := CR.DelayExpire.trigC_fires_only_alive abil fx once pre cc w hw hn hc
+  obtain ⟨d, hd, hf⟩ := CR.DelayExpire.trigC_fires_only_alive abil fx once pre cc w hw hn noState hc
   refine ⟨d, ?_, hf⟩
   rcases hd with ⟨hd, _⟩ | ⟨hd, _⟩
   · rw [hcc] at hd; exact gone_never_returns R ctr cpy dest tgt legal X a is s u hu hg d hd

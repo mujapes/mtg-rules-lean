@@ -34,16 +34,19 @@ that adds a waiting ability in trigC is in WG.dels and within its duration befor
 was created by this very move (fresh uid, 603.7a) and is within its duration after it -/
 theorem trigC_fires_only_alive (abil fx once pre) (cc : CC) (w : Waiting (Nat × Nat))
     (hw : w ∈ (trigC abil fx once pre cc).c.ps.s.pend) (hn : w ∉ cc.c.ps.s.pend)
+    (noState : w ∉ stateTriggerWaits cc.c.ps.s
+      (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)))
     (hc : w ∉ collect abil pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) (triggerEvents pre (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)))) :
     ∃ d, ((d ∈ cc.c.ps.s.dels ∧ DT.alive pre d = true) ∨
           (d ∈ numb cc.c.ps.s.dfresh cc.c.ps.s.g.dnew ∧ DT.alive cc.c.ps.s.g d = true)) ∧
       w ∈ dfire d (devs (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.evs.length)) pre.evs.length d) := by
   simp only [trigC, List.mem_append] at hw
-  rcases hw with hw | hw | hw
+  rcases hw with hw | hw | hw | hw
   · exact absurd hw hn
   · exact absurd (trigNew_sub _ _ _ _ _ _ w (List.mem_filter.mp hw).1) hc
   · obtain ⟨d, hd, hf⟩ := List.mem_flatMap.mp (multT_sub _ _ _ _ w hw)
     rw [List.mem_append, List.mem_filter, List.mem_filter] at hd; exact ⟨d, hd, hf⟩
+  · exact absurd hw noState
 
 /-- THEOREM (603.7b/611.2b): the same for the step-begin event (and the events of the step's
 turn-based action, R31 mo; extra-trigger copies and once-each-turn removal, R31, add nothing new) -/
