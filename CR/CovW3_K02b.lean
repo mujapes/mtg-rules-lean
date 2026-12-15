@@ -199,11 +199,14 @@ private def reselectionRules (target : ATgt) : Rules :=
 
 private def passes : List FIn := [.m .pass, .m .pass, .m .pass]
 
-private def resolved (target : ATgt) (options : MultiR102.MP := {})
-    (chosen : Option Nat := none) : FC :=
+private def resolvedFrom (start : FC) (target : ATgt) (options : MultiR102.MP) : FC :=
   Canon.crun (reselectionRules target) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
-    (MultiR102.withMultiplayerCombatRanges options { pending with cc.chosenCombatDefender := chosen })
+    (MultiR102.withMultiplayerCombatRanges options start)
+
+private def resolved (target : ATgt) (options : MultiR102.MP := {})
+    (chosen : Option Nat := none) : FC :=
+  resolvedFrom { pending with cc.chosenCombatDefender := chosen } target options
 
 private def multiplayerResolved (options : MultiR102.MP) : FC :=
   MultiR102.mrunWithRanges options (reselectionRules (.pl 2))
@@ -220,6 +223,19 @@ private def multiplayerResolved (options : MultiR102.MP) : FC :=
 #guard (resolved (.pl 2) {} (some 1)).cc.dfd 5 == .pl 1
 #guard (multiplayerResolved {}).cc.dfd 5 == .pl 2
 #guard (multiplayerResolved { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
+
+private def withReselectionPlaneswalker (controller : Nat) : FC :=
+  let walker := { attacker with owner := controller, p := { attacker.p with
+    id := 6, name := 6, ctrl := controller, pw := true, loyalty := 4,
+    ctype := 2 ^ SB.CT.planeswalker, creatureOrBattle := false } }
+  let g := pending.cc.c.ps.s.g
+  let board := { g with
+    objs := g.objs ++ [walker], fresh := 7
+    tbase := fun name => if name == 6 then ⟨2 ^ SB.CT.planeswalker, false, []⟩ else g.tbase name }
+  { pending with cc.chosenCombatDefender := some 1, cc.c.ps.s.g := board }
+
+#guard (resolvedFrom (withReselectionPlaneswalker 1) (.pw 6) {}).cc.dfd 5 == .pw 6
+#guard (resolvedFrom (withReselectionPlaneswalker 2) (.pw 6) {}).cc.dfd 5 == .pl 1
 
 private def singleDefenderGame (pick : Nat) : Game :=
   { withSingleDefenderCombat pending.cc.c.ps.s.g true with picks := fun _ => pick }
