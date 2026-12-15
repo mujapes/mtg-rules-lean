@@ -773,12 +773,32 @@ def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
 
 /-- Per-seat range settings for the canonical combat loop. An omitted
 seat has unlimited range. -/
-def combatRangeTag : Nat := 175
+@[simp] def combatRangeTag : Nat := 175
+
+private def isCombatRangeRingRow : List Int → Bool
+  | (-1) :: _ => true
+  | _ => false
+
+def liveCombatRangeRing (n : Nat) (g : Game) : List Nat := (List.range n).filter (liveP g)
+
+def combatRangeRing (n : Nat) (g : Game) : List Nat :=
+  ((g.ext combatRangeTag).findSome? fun row => match row with
+    | (-1) :: seats => some (seats.map Int.toNat)
+    | _ => none).getD (liveCombatRangeRing n g)
+
+private def combatRangeRowsWithRing (rows : List (List Int)) (ring : List Nat) : List (List Int) :=
+  if rows.isEmpty then [] else ((-1) :: ring.map Int.ofNat) :: rows
+
+def turnCombatRangeRows (g : Game) : List (List Int) :=
+  combatRangeRowsWithRing ((g.ext combatRangeTag).filter fun row => !isCombatRangeRingRow row)
+    (liveCombatRangeRing g.pls.length g)
 
 def withCombatRanges (g : Game) (ranges : Nat → Option Nat) : Game :=
   let rows := (List.range g.pls.length).filterMap fun seat =>
     (ranges seat).map fun range => [(seat : Int), (range : Int)]
-  { g with ext := fun tag => if tag == combatRangeTag then rows else g.ext tag }
+  { g with ext := fun tag => if tag == combatRangeTag then
+      combatRangeRowsWithRing rows (liveCombatRangeRing g.pls.length g)
+    else g.ext tag }
 
 private def combatRange (g : Game) (seat : Nat) : Option Nat :=
   (g.ext combatRangeTag).findSome? fun row => match row with
@@ -795,7 +815,7 @@ def configuredReselectionInRange (s : CC) (e : Nat × ATgt) : Bool :=
       match combatRange g attacker.ctrl with
       | none => true
       | some range =>
-        let ring := (List.range g.pls.length).filter (liveP g)
+        let ring := combatRangeRing g.pls.length g
         let reachable := inRange ring range attacker.ctrl
         let objectReachable := fun id => (permOf g id).any (fun p => reachable p.ctrl)
         match e.2 with

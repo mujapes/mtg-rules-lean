@@ -18,7 +18,14 @@ attach/lose/book), so every loop invariant already holds for them:
                 (lost flag + the 104.4c draw record, EffWinLose.drawTag); everyone else plays on.
 -/
 namespace CR.CovB2_Range
-open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose
+open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose CR.GameValidStack
+
+private theorem scopedDraw_combatRangeRing (who : Game → List Nat) (n : Nat) (g : Game) :
+    combatRangeRing n ((scopedDrawE who).run g) = combatRangeRing n g := by
+  have live : liveP ((scopedDrawE who).run g) = liveP g := rfl
+  have rows : ((scopedDrawE who).run g).ext combatRangeTag = g.ext combatRangeTag := rfl
+  simp only [combatRangeRing, rows, liveCombatRangeRing, live]
+
 
 /-- guard: run `e` only if `c` holds in the game as the part resolves -/
 def rg (c : Game → Bool) (e : EffI) : EffI :=
@@ -141,9 +148,7 @@ theorem drawR_spec (M : MP) (n pl q : Nat) (g : Game) :
     apply lose_lost _ _ _ _ _ hp'
     have hl : q < g.pls.length := (List.getElem?_eq_some_iff.mp hp).1
     have hi : inR M n ((scopedDrawE (drawWho M n pl)).run g) pl q = inR M n g pl q := by
-      have live : liveP ((scopedDrawE (drawWho M n pl)).run g) = liveP g := by
-        funext k; simp only [liveP, hb]
-      simp [inR, ring, live]
+      simp [inR, scopedDraw_combatRangeRing]
     simp only [drawWho, drawIncludes, List.mem_filter, List.mem_range, hb, Bool.or_eq_true, beq_iff_eq, hi]
     exact ⟨hl, .inl hq⟩
   · show (EffI.lose _).run ((scopedDrawE (drawWho M n pl)).run g) |>.pls[q]? = _
@@ -153,8 +158,7 @@ theorem drawR_spec (M : MP) (n pl q : Nat) (g : Game) :
     intro _ h; rcases h with h | h
     · exact hne h
     · have : inR M n ((scopedDrawE (drawWho M n pl)).run g) pl q = inR M n g pl q := by
-        have hl : liveP ((scopedDrawE (drawWho M n pl)).run g) = liveP g := by funext k; simp only [liveP, hb]
-        simp [inR, ring, hl]
+        simp [inR, scopedDraw_combatRangeRing]
       rw [this, hr] at h; cases h
 
 /-- When a range-limited draw reaches an emperor, each member of that
@@ -168,9 +172,9 @@ theorem drawR_emperor_team (M : MP) (n pl q : Nat) (g : Game) (p : SB.Pl)
   change ((EffI.lose (drawWho M n pl)).run recorded).pls[q]? = _
   have hp : recorded.pls[q]? = some p := hq
   apply lose_lost _ _ _ _ _ hp
-  have live : liveP recorded = liveP g := rfl
   have range : inR M n recorded pl (emperor (teamOf g q)) =
-      inR M n g pl (emperor (teamOf g q)) := by simp [inR, ring, live]
+      inR M n g pl (emperor (teamOf g q)) := by
+    simp [recorded, inR, scopedDraw_combatRangeRing]
   refine List.mem_filter.mpr ⟨List.mem_range.mpr (List.getElem?_eq_some_iff.mp hp).1, ?_⟩
   apply drawIncludes_emperor recorded _ q emperor he hm
   change ((emperor (teamOf g q) == pl) || inR M n recorded pl (emperor (teamOf g q))) = true
@@ -179,7 +183,7 @@ theorem drawR_emperor_team (M : MP) (n pl q : Nat) (g : Game) (p : SB.Pl)
 end CR.CovB2_Range
 
 namespace CR.CovB2_Range
-open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose
+open CR CR.Gm CR.GameValid CR.MultiR102 CR.EffWinLose CR.GameValidStack
 
 /-- 801.16/104.4f: a mandatory loop: the game is a draw for each player controlling an object in the
 loop (`inLoop`) and for each player within the range of influence of any of them -/
@@ -201,7 +205,7 @@ theorem loopR_spec (M : MP) (n : Nat) (inLoop : Nat → Bool) (q : Nat) (g : Gam
       ((loopR M n inLoop).run g).pls[q]? = g.pls[q]?) := by
   have hb : ((scopedDrawE (loopWho M n inLoop)).run g).pls = g.pls := scopedDraw_pls _ g
   have hi : ∀ l, inR M n ((scopedDrawE (loopWho M n inLoop)).run g) l q = inR M n g l q := fun l => by
-    simp [inR, ring, scopedDraw_liveP]
+    simp [inR, scopedDraw_combatRangeRing]
   refine ⟨?_, fun p hp hq => ?_, fun he h1 h2 => ?_⟩
   · simp only [loopR, EffI.run]; simp only [isDraw, loseRun, scopedDrawE, EffI.run, Ext.put] at *; simp
   · show (EffI.lose _).run ((scopedDrawE (loopWho M n inLoop)).run g) |>.pls[q]? = _

@@ -108,12 +108,20 @@ def withXqT (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) : WG :=
       else if tag == turnResolutionStartTag && newTurn then [[(s.g.evs.length : Int)]]
       else if tag == PlayerControl.tag && newTurn then PlayerControl.advanceControl s.g p.active
       else if tag == lsTag && endsCombat then (s.g.ext tag).filter (fun row => !expiresAtCombatEnd row)
+      else if tag == combatRangeTag && newTurn then turnCombatRangeRows s.g
       else s.g.ext tag
     atkB := atkKeep p s.g
     goad := if newTurn then s.g.goad.filter (fun e => !seatAllowed s.g p.active e.2.1) else s.g.goad
     tlands := if newTurn then 0 else s.g.tlands
     landSeats := if newTurn then [] else s.g.landSeats }
   { s with g := g }
+
+/-- Range uses the seating order from the start of the turn. -/
+theorem withXqT_combat_range_rows (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS) :
+    (withXqT l n p fs).g.ext combatRangeTag =
+      if p.turn = fs.pos.turn then fs.ps.s.g.ext combatRangeTag else turnCombatRangeRows fs.ps.s.g := by
+  by_cases same : p.turn = fs.pos.turn <;>
+    simp [withXqT, same, detainTag, discardReceiptTag, turnResolutionStartTag, PlayerControl.tag, lsTag]
 
 theorem withXqT_player_control (l : List TurnPos) (n : Nat) (p : TurnPos) (fs : FS)
     (newTurn : p.turn ≠ fs.pos.turn) :

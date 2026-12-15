@@ -7,8 +7,8 @@ The options in force (decided before play, 807.2/809.3) are data `MP`:
 * `rng p`   : player p's range of influence (801.2; none = unlimited, the option is off);
 * `team p`  : p's team (805, 809, 810; `id` = free-for-all);
 * `adjOnly` : 809.3c: attacks only on a player seated immediately next to the attacker.
-Distances are counted in seats among players still in the game (`ring`: seats < n with
-`Gm.liveP`). Every input of the loop passes `mgate` first; a refused input changes nothing
+Configured ranges count distance in the seating order taken at turn start. Every input of
+the multiplayer loop passes `mgate` first; a refused input changes nothing
 (the player must choose again), an accepted one is an ordinary `lstep`.
 
 THEOREMS (all over the real loop `lstep`/`lrun`):
@@ -39,7 +39,7 @@ def ring (n : Nat) (g : Game) : List Nat := (List.range n).filter (liveP g)
 def inR (M : MP) (n : Nat) (g : Game) (a b : Nat) : Bool :=
   match M.rng a with
   | none => true
-  | some r => inRange (ring n g) r a b
+  | some r => inRange (combatRangeRing n g) r a b
 
 def ctrlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.p.ctrl)
 
@@ -184,6 +184,7 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
   constructor
   · simp [mgate, atkIn, defOK_inR outside]
   · change s.cc.c.ps.s.g.ext combatRangeTag = [] at unconfigured
+    simp only [combatRangeTag] at unconfigured
     simp [reatkOK, atkTgtOK, defOf, attacking, configuredReselectionInRange, unconfigured,
       reselectionMatchesChosenDefender, multipleDefenders]
     dsimp [gOf] at opponent live seated
@@ -208,12 +209,16 @@ theorem four_seat_reselection_range_gap :
     let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
     let departed := { configured with
       c.ps.s.g.pls := [player, { player with lost := true }, player, player] }
+    let beforeTurn := fsOf { s with cc := departed }
+    let nextTurn := withXqT [] 4 ⟨2, 1, .untap⟩ beforeTurn
+    let refreshed := { departed with c.ps.s.g := nextTurn.g }
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 ∧
       reselectionInRange options 4 combat (5, .pl 2) = false ∧
       (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 ∧
-      reatkOK departed (5, .pl 2) = true := by decide
+      reatkOK departed (5, .pl 2) = false ∧
+      reatkOK refreshed (5, .pl 2) = true := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
 four-seat table, seat zero can reach protector one but not controller two. -/
@@ -385,14 +390,14 @@ variable {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zon
 
 /-- 809.3a: an emperor reaches a player two seats away -/
 theorem emp_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps.holder = true)
-    (hd : dist (ring R.table.n (gOf s)) s.cc.c.ps.holder q ≤ 2) :
+    (hd : dist (combatRangeRing R.table.n (gOf s)) s.cc.c.ps.holder q ≤ 2) :
     mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) =
       lstep R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) := by
   apply accepted_eq; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
 
 /-- 809.3a: a general does not -/
 theorem gen_no_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps.holder = false)
-    (hd : dist (ring R.table.n (gOf s)) s.cc.c.ps.holder q = 2) :
+    (hd : dist (combatRangeRing R.table.n (gOf s)) s.cc.c.ps.holder q = 2) :
     mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) = s := by
   apply refused; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
 end emp
