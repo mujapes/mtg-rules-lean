@@ -1,6 +1,7 @@
 import CR.GameMain
 import CR.Require
 import CR.Choice
+import CR.Canon
 /-!
 # 508.1c/d, 509.1b/c and 101.2 in the whole-game loop: the declaration gate
 
@@ -385,9 +386,9 @@ def dstepOrderedDamage (s : FC) (groups : List (Nat × DamageDecl)) : FC :=
 
 /-- Collect one player's announcement without applying damage before
 every player with an assignment has submitted. -/
-def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
+private def submitDamageGroupUsing (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
     (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
-  let order := damageDeclarationOrder R.table.n s
+  let order := damageDeclarationOrder n s
   let dealers := controlledDamageDealers s.cc player
   if readyForDamageAnnouncements s &&
       submitted.map (·.1) == order.take submitted.length &&
@@ -398,21 +399,25 @@ def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : 
     let groups := submitted ++ [(player, assignments)]
     if groups.length < order.length then some (.inl groups)
     else do
-      let combined ← orderedDamage R.table.n s groups
-      some (.inr (lstep R ctr cpy dest tgt legal X a s (.fight combined)))
+      let combined ← orderedDamage n s groups
+      some (.inr (applyInput s (.fight combined)))
   else none
+
+def submitDamageGroup (s : FC) (submitted : List (Nat × DamageDecl)) (player : Nat)
+    (assignments : DamageDecl) : Option (Sum (List (Nat × DamageDecl)) FC) :=
+  submitDamageGroupUsing R.table.n (lstep R ctr cpy dest tgt legal X a) s submitted player assignments
 
 theorem submitDamageGroup_refuses_wrong_player (s : FC) (submitted : List (Nat × DamageDecl))
     (player : Nat) (assignments : DamageDecl)
     (wrong : (damageDeclarationOrder R.table.n s)[submitted.length]? ≠ some player) :
     submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = none := by
-  simp [submitDamageGroup, wrong]
+  simp [submitDamageGroup, submitDamageGroupUsing, wrong]
 
 theorem submitDamageGroup_checks_player_totals (s : FC) (submitted : List (Nat × DamageDecl))
     (player : Nat) (assignments : DamageDecl) (result : Sum (List (Nat × DamageDecl)) FC)
     (accepted : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some result) :
     playerDamageTotalsOK s.cc player assignments = true := by
-  unfold submitDamageGroup at accepted
+  unfold submitDamageGroup submitDamageGroupUsing at accepted
   dsimp only at accepted
   split at accepted
   · rename_i checks
@@ -427,7 +432,7 @@ theorem submitDamageGroup_checks_player_targets (s : FC) (submitted : List (Nat 
     (row : Nat × Tgt × Nat) (present : row ∈ assignments) :
     planeswalkerAssignmentOK s.cc row = true ∧
       combatDamageTargetOK s.cc (normalizeWalkerSpill s.cc row) = true := by
-  unfold submitDamageGroup at accepted
+  unfold submitDamageGroup submitDamageGroupUsing at accepted
   dsimp only at accepted
   split at accepted
   · rename_i checks
@@ -443,7 +448,7 @@ theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
     (completed : submitDamageGroup R ctr cpy dest tgt legal X a s submitted player assignments = some (.inr result)) :
     ∃ combined, orderedDamage R.table.n s (submitted ++ [(player, assignments)]) = some combined ∧
       result = lstep R ctr cpy dest tgt legal X a s (.fight combined) := by
-  unfold submitDamageGroup at completed
+  unfold submitDamageGroup submitDamageGroupUsing at completed
   dsimp only at completed
   split at completed
   · split at completed
@@ -458,9 +463,9 @@ theorem submitDamageGroup_commit (s : FC) (submitted : List (Nat × DamageDecl))
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
 complete declaration accepted by both gates. -/
-def submitBlockGroup (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
+private def submitBlockGroupUsing (n : Nat) (applyInput : FC → FIn → FC) (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
     Option (Sum (List (Nat × BDecl)) FC) :=
-  let order := blockerDeclarationOrder R.table.n s
+  let order := blockerDeclarationOrder n s
   if s.pos.step == .blockers && !s.cc.c.ps.stepDone && !s.cc.blocksDeclared &&
       submitted.map (·.1) == order.take submitted.length &&
       order[submitted.length]? == some defender &&
@@ -470,17 +475,21 @@ def submitBlockGroup (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat)
     if groups.length < order.length then
       if hasBlockCompletion D s groups then some (.inl groups) else none
     else do
-      let combined ← orderedBlocks R.table.n s groups
+      let combined ← orderedBlocks n s groups
       if blockProposalOK s.cc combined && gate D s (.block combined) then
-        some (.inr (dstep D R ctr cpy dest tgt legal X a s (.block combined)))
+        some (.inr (applyInput s (.block combined)))
       else none
   else none
+
+def submitBlockGroup (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
+    Option (Sum (List (Nat × BDecl)) FC) :=
+  submitBlockGroupUsing D R.table.n (dstep D R ctr cpy dest tgt legal X a) s submitted defender blocks
 
 theorem submitBlockGroup_refuses_wrong_defender (s : FC) (submitted : List (Nat × BDecl))
     (defender : Nat) (blocks : BDecl)
     (wrong : (blockerDeclarationOrder R.table.n s)[submitted.length]? ≠ some defender) :
     submitBlockGroup D R ctr cpy dest tgt legal X a s submitted defender blocks = none := by
-  simp [submitBlockGroup, wrong]
+  simp [submitBlockGroup, submitBlockGroupUsing, wrong]
 
 /-- A completed blocker submission enters the ordinary declaration
 gate as one legal combined block declaration. -/
@@ -490,7 +499,7 @@ theorem submitBlockGroup_commit (s : FC) (submitted : List (Nat × BDecl))
     ∃ combined, orderedBlocks R.table.n s (submitted ++ [(defender, blocks)]) = some combined ∧
       gate D s (.block combined) = true ∧
       result = lstep R ctr cpy dest tgt legal X a s (.block combined) := by
-  unfold submitBlockGroup at completed
+  unfold submitBlockGroup submitBlockGroupUsing at completed
   dsimp only at completed
   split at completed
   · split at completed
@@ -520,30 +529,39 @@ def initialCombatAnnouncementPending (s : FC) : Bool :=
 /-- Keep an in-progress combat announcement in the runner state.
 Priority inputs wait during a declaration. A concession clears any
 pending groups so the remaining players can declare from the new state. -/
-def declarationStep (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
+private def declarationStepUsing (n : Nat) (applyInput : FC → FIn → FC) (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
   let blockers := fun groups defender blocks =>
-    match submitBlockGroup D R ctr cpy dest tgt legal X a state.game groups defender blocks with
+    match submitBlockGroupUsing D n applyInput state.game groups defender blocks with
     | some (.inl pending) => { state with pending := .blockers pending }
     | some (.inr game) => { game }
     | none => state
   let damage := fun groups player assignments =>
-    match submitDamageGroup R ctr cpy dest tgt legal X a state.game groups player assignments with
+    match submitDamageGroupUsing n applyInput state.game groups player assignments with
     | some (.inl pending) => { state with pending := .damage pending }
     | some (.inr game) => { game }
     | none => state
   match state.pending, input with
-  | _, .game (.concede player) => { game := dstep D R ctr cpy dest tgt legal X a state.game (.concede player) }
+  | _, .game (.concede player) => { game := applyInput state.game (.concede player) }
   | .none, .blockers defender blocks => blockers [] defender blocks
   | .blockers groups, .blockers defender blocks => blockers groups defender blocks
   | .none, .damage player assignments => damage [] player assignments
   | .damage groups, .damage player assignments => damage groups player assignments
-  | .none, .game (.block []) => { game := dstepOrderedBlocks D R ctr cpy dest tgt legal X a state.game [] }
-  | .none, .game (.fight []) => { game := dstepOrderedDamage R ctr cpy dest tgt legal X a state.game [] }
+  | .none, .game (.block []) =>
+    match orderedBlocks n state.game [] with
+    | none => state
+    | some blocks => { game := applyInput state.game (.block blocks) }
+  | .none, .game (.fight []) =>
+    match orderedDamage n state.game [] with
+    | none => state
+    | some assignments => { game := applyInput state.game (.fight assignments) }
   | .none, .game (.block _) | .none, .game (.fight _) => state
   | .none, .game input =>
     if initialCombatAnnouncementPending state.game then state
-    else { game := dstep D R ctr cpy dest tgt legal X a state.game input }
+    else { game := applyInput state.game input }
   | _, _ => state
+
+def declarationStep (state : DeclarationState) (input : DeclarationInput) : DeclarationState :=
+  declarationStepUsing D R.table.n (dstep D R ctr cpy dest tgt legal X a) state input
 
 def declarationRun (inputs : List DeclarationInput) (state : DeclarationState) : DeclarationState :=
   inputs.foldl (declarationStep D R ctr cpy dest tgt legal X a) state
@@ -552,7 +570,15 @@ theorem pass_cannot_skip_initial_combat_announcement (game : FC)
     (required : initialCombatAnnouncementPending game = true) :
     declarationStep D R ctr cpy dest tgt legal X a ⟨game, .none⟩ (.game (.m .pass)) =
       ⟨game, .none⟩ := by
-  simp [declarationStep, required]
+  simp [declarationStep, declarationStepUsing, required]
+
+/-- Run ordered announcements with the canonical layer readers and
+the phase-ending resolution path. -/
+def canonicalDeclarationRun (inputs : List DeclarationInput) (base : Nat → Int × Int)
+    (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat) (state : DeclarationState) : DeclarationState :=
+  let applyInput := fun game input =>
+    if gate D game input then EndPhaseResolution.step R ctr cpy dest tgt legal X a game input else game
+  inputs.foldl (declarationStepUsing D R.table.n applyInput) { state with game := Canon.fcC base ptab tf state.game }
 
 /-- The announcement state preserves any game property preserved by the
 ordinary loop, including on partial, rejected, and completed inputs. -/
@@ -567,16 +593,19 @@ theorem declarationStep_preserves (P : FC → Prop)
     split
     · exact ordinary game i valid
     · exact valid
-  have emptyBlocks : P (dstepOrderedBlocks D R ctr cpy dest tgt legal X a game []) := by
-    unfold dstepOrderedBlocks
+  have emptyBlocks : P ((match orderedBlocks R.table.n game [] with
+    | none => { game }
+    | some blocks => { game := dstep D R ctr cpy dest tgt legal X a game (.block blocks) } : DeclarationState).game) := by
     split
     · exact valid
     · exact gated _
-  have emptyDamage : P (dstepOrderedDamage R ctr cpy dest tgt legal X a game []) := by
-    unfold dstepOrderedDamage
+  have emptyDamage : P ((match orderedDamage R.table.n game [] with
+    | none => { game }
+    | some assignments => { game := dstep D R ctr cpy dest tgt legal X a game (.fight assignments) } : DeclarationState).game) := by
     split
     · exact valid
-    · exact ordinary game _ valid
+    · dsimp only
+      exact gated _
   have blockGroup (previous : PendingAnnouncements) (groups : List (Nat × BDecl)) (defender : Nat) (blocks : BDecl) :
       P ((match submitBlockGroup D R ctr cpy dest tgt legal X a game groups defender blocks with
         | some (.inl next) => { game, pending := .blockers next }
@@ -623,7 +652,7 @@ theorem declarationStep_preserves (P : FC → Prop)
     | concede player => cases pending <;> exact gated (.concede player)
     | _ =>
       cases pending <;> try exact valid
-      all_goals simp only [declarationStep]
+      all_goals simp only [declarationStep, declarationStepUsing]
       all_goals split <;> dsimp only <;> first | exact valid | exact gated _
 
 theorem declarationRun_preserves (P : FC → Prop)

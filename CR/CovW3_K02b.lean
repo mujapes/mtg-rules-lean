@@ -479,6 +479,18 @@ private def submitPlayerDamage (s : FC) (groups : List (Nat × DeclGate.DamageDe
   | some (.inr result) => result.cc.stage == 1 && DeclGate.damageDeclarationOrder 3 result == [0, 2]
   | _ => false
 
+private def canonicalCombatEnding : DeclGate.DeclarationState :=
+  let rules := { reselectionRules (.pl 2) with
+    eff := fun _ => .seq (.prims 5 [.life 0 2]) (EndPhaseResolution.request .combat) }
+  DeclGate.canonicalDeclarationRun {} rules
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false (passes.map DeclGate.DeclarationInput.game)
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) ⟨pending, .none⟩
+
+#guard canonicalCombatEnding.game.pos.step == .main2
+#guard canonicalCombatEnding.game.cc.atk.isEmpty
+#guard canonicalCombatEnding.game.cc.c.ps.s.g.pls.map (·.life) == [22, 20, 20]
+
 private def alternatingTeamDamage : FC :=
   let g := threePlayerDamage.cc.c.ps.s.g
   let objects := g.objs.map fun o =>
