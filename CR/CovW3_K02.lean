@@ -162,6 +162,27 @@ theorem reselected_destination_has_opposing_defender (s : CC) (id : Nat)
     simp only [defended, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at eligible
     exact ⟨defender, defended, eligible.1.1, eligible.1.2, eligible.2⟩
 
+/-- Reselecting a battle requires a current battle permanent and a live
+opposing protector. The permanent and protector are separate witnesses. -/
+theorem reselected_battle_has_permanent_and_protector (s : CC) (id battle : Nat)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id)
+    (target : (absorbR true s).dfd id = .battle battle) :
+    let g := s.c.ps.s.g
+    (∃ p, permOf g battle = some p ∧ p.hasType SB.CT.battle = true) ∧
+    ∃ protector, protNow g s.prot battle = some protector ∧
+      opposingTeam g s.c.ps.active protector = true ∧ liveP g protector = true ∧
+      protector < g.pls.length := by
+  obtain ⟨_, legal, _⟩ := changed_destination_has_legal_reselection s id changed
+  rw [target] at legal
+  simp only [reatkOK, atkTgtOK, Bool.and_eq_true] at legal
+  refine ⟨?_, ?_⟩
+  · have present := legal.2.1
+    cases permanent : permOf s.c.ps.s.g battle with
+    | none => simp [permanent] at present
+    | some p => exact ⟨p, rfl, by simpa [permanent] using present⟩
+  · have defender := reselected_destination_has_opposing_defender s id changed
+    simpa [target, defOf] using defender
+
 /-- Once reselections have been absorbed, the same queue has no pending
 requests to apply again. -/
 theorem reselect_consumes_pending_requests (s : CC) :
