@@ -1708,7 +1708,7 @@ rule	class	status	theorem	needs	note
 702.6a	behaviour	proved	GameEquip.equip_not_opponent		
 702.6b	none	open		BK/702.6-Equip	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.6c	behaviour	partial	EquipLoop.equipEffect_illegal; EquipLoop.equipEffect_legal	BK/702.6-Equip	The equip effect rechecks the chosen creature quality and control against the ability’s player. A legal resolution uses the ordinary attachment path. Card data still supplies the announcement restriction and target count.
-702.6d	behaviour	open		BK/702.6-Equip	SWEEP: no machine consequence to state separately: abilities are indexed entries of Rules.ab, each activated by its own index (Move.act src k); several equip entries are activated independently by construction
+702.6d	behaviour	proved-guarded	EquipLoop.equipIndex_activates	BK/702.6-Equip	Each configured equip index is separately selectable and produces its own entry when its mana cost and the normal timing and priority requirements are satisfied.
 702.6e	behaviour	open		BK/702.6-Equip	W2 open: equip planeswalker: attach treats a planeswalker as a creature: attachP has no "as though creature"
 702.7	heading	restated	SBAP1.Flag.firstStrike		cited only on a definition, no behaviour theorem
 702.7a	none	open		BK/702.7-FirstStrike	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows

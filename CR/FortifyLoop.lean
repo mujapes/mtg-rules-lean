@@ -93,4 +93,21 @@ theorem equipEffect_legal (g : Game) (player source : Nat) (quality : Game → G
     (equipEffect player source quality target).run g = attachG g source target := by
   simp [equipEffect, EffI.run, legal]
 
+/-- Every configured equip ability can be selected by its own activation
+index. A successful activation uses the cost at that index. -/
+theorem equipIndex_activates (abilities : GO → List Ab) (c : CS) (player source index : Nat)
+    (equipment : GO) (cost : Cost) (pool : Mana)
+    (priority : seatAllowed c.ps.s.g c.ps.holder player = true)
+    (active : seatAllowed c.ps.s.g c.ps.active player = true)
+    (empty : c.ps.s.stack.isEmpty = true)
+    (found : findBf c.ps.s.g source = some equipment)
+    (control : equipment.p.ctrl = player)
+    (selected : (abilities equipment)[index]? = some (equipAb cost))
+    (free : detained c.ps.s.g source = false)
+    (paid : payS c player cost = some pool) :
+    (activate abilities true c player source index []).ps.s.stack =
+      (source, 2 * index + 1) :: c.ps.s.stack := by
+  simp [activate, actBf, priority, found, control, selected, equipAb, active, empty,
+    free, mayCast, actCost, loyOK, sacOOK, payCtrs, paid]
+
 end CR.EquipLoop
