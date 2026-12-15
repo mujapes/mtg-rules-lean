@@ -2154,7 +2154,7 @@ rule	class	status	theorem	needs	note
 702.116a	behaviour	proved	CovW3_K21g.one_copy	BK/702.116-Myriad	cited only in module header KwRecords12 | W3 open: myriad: token copies put onto the battlefield attacking other opponents (EffI.tokenOf + joinAtk exist) and exiled at end of combat - not written | W3: attack row (myriad_iff, defending player as subject); for each other opponent chosen: token copy, tapped, entering combat attacking that player (Game.joinAtk), exile at end of combat via a delayed trigger (myriad_exile)
 702.116b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.117	heading	open			
-702.117a	behaviour	open		BK/702.117-Surge	cited only in module header KwRecords12 | W2 open: surge gate: the cast input logs no caster with the cast (Event.cast is never emitted into Game.evs); needs cast events with the caster (W6)
+702.117a	behaviour	proved-guarded	TurnCastKeywords.withSurgeCosts; teammate_cast_enables_surge; surge_unavailable_without_team_cast	BK/702.117-Surge	A registered surge alternative is available only after the caster or a teammate has already cast a spell in the same turn. The normal alternative-cost path enforces payment.
 702.118	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.118a	none	open		BK/702.118-Skulk	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.118b	behaviour	proved	KwR99a.skulk_blocks	BK/702.118-Skulk	R99 loop-level (evasion table / prune / band / fight)
@@ -2416,7 +2416,7 @@ rule	class	status	theorem	needs	note
 702.185	heading	open			cited only in module header KwVisitLoop
 702.185a	behaviour	proved	KwVisitLoop.warp_dt		
 702.185b	behaviour	open		BK/702.185-Warp	cited only in module header KwVisitLoop | W2 open: warped cards exiled by the warp trigger (W3)
-702.185c	behaviour	open		BK/702.185-Warp	cited only in module header KwActs | W2 open: "warped this turn": altp has spell ids, no turn of cast
+702.185c	behaviour	proved-guarded	TurnCastKeywords.warped_this_turn_iff	BK/702.185-Warp	The current turn contains a warp cast exactly when its cast log records a spell with that card’s designated warp alternative cost paid.
 702.186	heading	open			cited only in module header KwSolved
 702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
 702.186b	behaviour	proved	SplitR101c.inf_off_unharnessed	BK/702.186-Infinity	a
