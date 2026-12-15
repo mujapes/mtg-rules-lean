@@ -1031,9 +1031,9 @@ rule	class	status	theorem	needs	note
 601.2i	behaviour	partial	GameValidAll.completedCast_in_trigger_batch; GameValidAll.castCompletionEvents_unchanged		The normal input loop records the completed cast after costs and targets. Its first trigger window receives the cast event with the spell’s layer-one name. The direct cast wrapper uses the same event from any permitted origin zone. Other casting paths outside the loop need separate coverage.
 601.3	behaviour	proved	Airbend.findLast_found		
 601.3a	behaviour	proved	CovSweep_Cost.prohibition_by_choices		SWEEP: proved on the machine (CovSweep_Cost.prohibition_by_choices)
-601.3b	behaviour	open		S601-CastingSpells	W2 open: as 601.3a for "as though it had flash" effects (no as-though-flash effect reader besides Rules.flashIf by cost choice)
+601.3b	behaviour	partial	CovW2_K03.conditional_flash_timing; CovW2_K03.conditional_flash_inactive	Conditional flash	The announced cast can evaluate a conditional flash permission using the chosen face and costs. Searching for a satisfying proposal before announcement is incomplete.
 601.3c	behaviour	proved	CovW2_K03.flash_if_paid	S601-CastingSpells	W2 (2026-12-11)
-601.3d	behaviour	open		S601-CastingSpells	W2 open: flash "if conditions are met": Rules.flashIf reads only the cost choices, not the game (no condition on the game state)
+601.3d	behaviour	partial	CovW2_K03.conditional_flash_timing; CovW2_K03.conditional_flash_inactive	Conditional flash	A conditional flash permission evaluates the caster, current game and submitted cast choices. The announced-cast path applies this timing check.
 601.3e	behaviour	proved	GraveCastLoop.gy_alt		
 601.3f	behaviour	proved-guarded	CovW2_K03b.unseen_quality_cast_refused	Face-down exile with registered quality restrictions	The ordinary announced-cast action rejects the card before payment if the player cannot look at it.
 601.4	behaviour	proved	CovSweep_Cost.later_choice_enables		SWEEP: proved on the machine (CovSweep_Cost.later_choice_enables)

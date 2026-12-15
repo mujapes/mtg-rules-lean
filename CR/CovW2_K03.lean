@@ -133,4 +133,19 @@ theorem flash_if_paid (R : Rules) (c : CS) (cost : Nat → Cost) (m : Bool) (pl 
   apply untimed_cast cost _ m c pl i o hf
   simp [castSorc, sorcL, sorcW, hl, hfi, ckR]
 
+/-- A conditional flash permission changes the timing check only when
+it applies to this caster and proposal. -/
+theorem conditional_flash_timing (R : Rules) (g : Game) (player : Nat) (card : GO)
+    (faceDown : Bool) (alt : Option Nat) (adds : List Nat)
+    (allowed : R.flashWhen g player card faceDown alt adds = true) :
+    sorcProposal R g player card faceDown alt adds card.p.name = false := by
+  simp [sorcProposal, allowed]
+
+theorem conditional_flash_inactive (R : Rules) (g : Game) (player : Nat) (card : GO)
+    (faceDown : Bool) (alt : Option Nat) (adds : List Nat)
+    (denied : R.flashWhen g player card faceDown alt adds = false) :
+    sorcProposal R g player card faceDown alt adds = sorcW R card alt adds R.sorc := by
+  funext name
+  simp [sorcProposal, denied]
+
 end CR.CovW2_K03

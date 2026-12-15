@@ -651,6 +651,13 @@ the choices give it (601.3c), else from its types (tyTime), else the card data b
 def sorcW (R : Rules) (o : GO) (alt : Option Nat) (adds : List Nat) (base : Nat → Bool) : Nat → Bool :=
   fun n => !(R.flashIf n alt adds && n == o.p.name) && (if R.tyTime && n == o.p.name then tySorc R o else base n)
 
+/-- A conditional permission supplies flash for the submitted proposal.
+Restrictions on the lasting permission still apply through sorcL. -/
+def sorcProposal (R : Rules) (g : Game) (player : Nat) (card : GO)
+    (faceDown : Bool) (alt : Option Nat) (adds : List Nat) : Nat → Bool :=
+  fun name => !(name == card.p.name && R.flashWhen g player card faceDown alt adds) &&
+    sorcW R card alt adds R.sorc name
+
 /-- 702.62c: test casting prohibitions for Suspend without paying any
 hypothetical spell cost. The special action pays its own cost separately. -/
 def suspendCanBegin (R : Rules) (s : FC) (player : Nat) (o : GO) : Bool :=
@@ -1126,7 +1133,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
              sneakCastOK R s (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
              conspireCastOK R s.cc.c.ps.s.g o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) adds accomplices fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
           let timing := fun n => !(n == o.p.name && sneakChosen s.cc.c.ps.s.g o.p.name alt) &&
-            sorcW R o alt adds R.sorc n
+            sorcProposal R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o fd alt adds n
           let R := { R with cost := castAnnouncedCost R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt adds, sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name timing }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
           let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
