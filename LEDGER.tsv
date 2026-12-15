@@ -2258,7 +2258,7 @@ rule	class	status	theorem	needs	note
 702.143c	behaviour	proved	CovSweep_Kw.foretold_by_action		SWEEP: proved on the machine (CovSweep_Kw.foretold_by_action)
 702.143d	behaviour	proved	SplitR101c2.foretell_effect	BK/702.143-Foretell	a
 702.143e	behaviour	proved-guarded	KwForetellDown.foretoldChoices; foretold_choice_order	BK/702.143-Foretell	The owner’s foretold choices use distinct exile identities in foretell order with their recorded casting costs. Face-down cards exiled for a different reason are excluded.
-702.143f	behaviour	partial	CR/GameLeaveAll.lean:purge_reveals_foretold	BK/702.143-Foretell	departure records a public reveal for each still-face-down foretold card before it leaves
+702.143f	behaviour	partial	CR/GameLeaveAll.lean:purge_reveals_foretold; CR/GameLeaveAll.lean:terminal_purge_reveals_foretold	BK/702.143-Foretell	Departure records a public reveal before removing the departing player’s foretold cards. A departure that ends the game also reveals the remaining players’ foretold cards.
 702.144	heading	open			
 702.144a	behaviour	partial	CovW3_K21.demonstrate_triggers_on_cast; GameValidStack.demonstrate_copies_in_order	BK/702.144-Demonstrate	The cast trigger reads its controller’s choice. A legal opposing player gets a copy after the caster’s copy. This path requires the original spell and controller witnesses, and retains inherited targets.
 702.145	heading	proved	HookResolveP7.dnFC_key		

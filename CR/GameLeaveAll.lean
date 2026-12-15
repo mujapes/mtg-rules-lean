@@ -19,19 +19,24 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 def owns (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.owner == pl
 def ctrls (g : Game) (pl i : Nat) : Bool := g.objs.any fun o => o.p.id == i && o.p.ctrl == pl
 
-/-- Each still-face-down foretold card of the departing player is revealed
-while its original face and the current exile identity are available. -/
-def revealDepartingForetold (g : Game) (pl : Nat) : Game :=
+/-- A terminal departure reveals every card still hidden by foretell.
+The reveal on any other departure is limited to its owner. -/
+def revealDepartingForetold (g : Game) (pl : Nat) (ended : Bool) : Game :=
   let cards := g.dpile.reverse.filterMap fun (id, _, reason) =>
     if reason == 143 && (downOf g id).isSome then
       (objById g id).bind fun o =>
-        if o.zone == .exile && o.owner == pl then some id else none
+        if o.zone == .exile && (o.owner == pl || ended) then some id else none
     else none
   cards.foldl RevealLoop.revealOne g
 
+def terminalDeparture (g : Game) : Bool :=
+  let count := g.pls.length
+  EffWinLose.globalDraw g ||
+    (decide (2 ≤ count) && (decide ((alive count g).length ≤ 1) || teamOver count g))
+
 /-- 800.4a for one player on the stack/trigger state -/
 def purge (pl : Nat) (s : WG) : WG :=
-  let revealed := revealDepartingForetold s.g pl
+  let revealed := revealDepartingForetold s.g pl (terminalDeparture s.g)
   let records := fun tag => if tag == RevealLoop.revTag then revealed.ext tag else s.g.ext tag
   let g' : Game := { s.g with objs := leaveObjs pl s.g.objs, evs := revealed.evs, ext := records }
   { s with g := g', stack := s.stack.filter (fun x => !owns s.g pl x.1 && !(!isSpell x && ctrls s.g pl x.1)), pend := s.pend.filter (fun w => w.ctrl != pl) }
@@ -248,11 +253,25 @@ theorem purge_reveals_foretold (s : WG) (pl id turn : Nat) (o : GO)
     (found : objById s.g id = some o)
     (exile : o.zone = .exile) (owner : o.owner = pl) :
     (id : Int) ∈ RevealLoop.revealed (purge pl s).g := by
-  change (id : Int) ∈ RevealLoop.revealed (revealDepartingForetold s.g pl)
+  change (id : Int) ∈ RevealLoop.revealed (revealDepartingForetold s.g pl (terminalDeparture s.g))
   unfold revealDepartingForetold
   apply RevealLoop.foldl_has
   apply List.mem_filterMap.mpr
   exact ⟨(id, turn, 143), by simpa using foretold, by simp [down, found, exile, owner]⟩
+
+/-- On a departure that ends the game, foretell also reveals the
+remaining players' cards. -/
+theorem terminal_purge_reveals_foretold (s : WG) (pl id turn : Nat) (o : GO)
+    (terminal : terminalDeparture s.g = true)
+    (foretold : (id, turn, 143) ∈ s.g.dpile)
+    (down : (downOf s.g id).isSome = true)
+    (found : objById s.g id = some o) (exile : o.zone = .exile) :
+    (id : Int) ∈ RevealLoop.revealed (purge pl s).g := by
+  change (id : Int) ∈ RevealLoop.revealed (revealDepartingForetold s.g pl (terminalDeparture s.g))
+  unfold revealDepartingForetold
+  apply RevealLoop.foldl_has
+  apply List.mem_filterMap.mpr
+  exact ⟨(id, turn, 143), by simpa using foretold, by simp [down, found, exile, terminal]⟩
 
 theorem purgeAll_stack_sub (s : WG) : (purgeAll s).stack.Sublist s.stack := by
   unfold purgeAll
