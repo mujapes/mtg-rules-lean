@@ -378,9 +378,37 @@ def entTag : Nat := 91
 def Game.entT (g : Game) (o : GO) : Bool :=
   (g.ext 91).any (fun r => r.head? == some ((o.p.id : Nat) : Int) && r.getD 1 0 != 0)
 
-/-- 614.1c/614.12/122.6: the +1/+1 counters the entry record gives o -/
+/-- 805.1/810.1: the team of seat k (no team variant: each player is their own team) -/
+def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T => T k
+
+def bloodthirstFlag : Nat := 247
+def bloodthirstXFlag : Nat := 248
+
+/-- Bloodthirst counts damage dealt to opponents in the current turn.
+Life loss without damage is a different event. -/
+def opponentDamageThisTurn (g : Game) (controller : Nat) : Nat :=
+  ((g.evs.drop g.tst).filterMap fun
+    | .dmgPl _ recipient amount _ => if teamOf g recipient != teamOf g controller then some amount else none
+    | _ => none).sum
+
+def bloodthirstCounters (g : Game) (o : GO) : Nat :=
+  let abilities := o.p.kwp
+  if abilities.any (fun q => q.1 == bloodthirstFlag || q.1 == bloodthirstXFlag) then
+    let damage := opponentDamageThisTurn g o.p.ctrl
+    if damage = 0 then 0 else
+      (abilities.map fun (flag, amount) =>
+        if flag == bloodthirstFlag then amount else if flag == bloodthirstXFlag then damage else 0).sum
+  else 0
+
+theorem bloodthirst_no_damage (g : Game) (o : GO)
+    (none : opponentDamageThisTurn g o.p.ctrl = 0) : bloodthirstCounters g o = 0 := by
+  simp [bloodthirstCounters, none]
+
+/-- 614.1c/614.12/122.6: the entry record and the object's bloodthirst
+instances determine its additional +1/+1 counters. -/
 def Game.entP1 (g : Game) (o : GO) : Nat :=
-  ((g.ext 91).filter (fun r => r.head? == some ((o.p.id : Nat) : Int))).foldl (fun a r => a + (r.getD 2 0).toNat) 0
+  ((g.ext 91).filter (fun r => r.head? == some ((o.p.id : Nat) : Int))).foldl
+    (fun a r => a + (r.getD 2 0).toNat) 0 + bloodthirstCounters g o
 
 namespace EntR
 /-- 702.190b: sneak paid for spell i (name nm): altp index j and a card row [nm, j] in ext 22 -/
@@ -1046,9 +1074,6 @@ def tyD (base : Nat → TyV) (ds : List TEff) : Game → GO → TyV := fun _ o =
 
 
 def teOf (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) : TEff := ⟨t.1, t.2.1, ⟨t.2.2.1, t.2.2.2.1, t.2.2.2.2.1⟩, t.2.2.2.2.2.2⟩
-
-/-- 805.1/810.1: the team of seat k (no team variant: each player is their own team) -/
-def teamOf (g : Game) (k : Nat) : Nat := match g.team with | none => k | some T => T k
 
 /-- 810.4 / 904.13b: shared life is in force. -/
 def shared (g : Game) : Bool := g.tshare && g.team.isSome

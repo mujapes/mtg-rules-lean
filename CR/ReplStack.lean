@@ -104,7 +104,7 @@ theorem hookG_entP1 (g : Game) (t : Nat) (m : EntM) (o : GO) (ho : o.p.id = t) :
     (hookG g t m).entP1 o = g.entP1 o + m.p1 := by
   by_cases h : (m.tap || m.p1 != 0 || m.cp != 0 || m.back) = true
   · simp only [hookG, h, Bool.and_true]
-    simp [Game.entP1, ho, List.filter_append, List.foldl_append]
+    simp [Game.entP1, ho, List.filter_append, List.foldl_append, bloodthirstCounters, opponentDamageThisTurn, teamOf] <;> omega
   · have hp : m.p1 = 0 := by simp at h; omega
     simp only [hookG, h, Bool.and_false]
     simp [Game.entP1, hp]

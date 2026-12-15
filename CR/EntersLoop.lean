@@ -54,4 +54,21 @@ theorem stack_enters_plus (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun 
 /-- 614.12: entering tapped is not "becoming tapped": the land play emits only its zone event -/
 theorem toBf_event_only (g : Game) (o : GO) : (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] := rfl
 
+theorem bloodthirst_fixed (g : Game) (o : GO) (n : Nat)
+    (instanceOnly : o.p.kwp = [(bloodthirstFlag, n)])
+    (dealt : opponentDamageThisTurn g o.p.ctrl ≠ 0) : bloodthirstCounters g o = n := by
+  simp [bloodthirstCounters, instanceOnly, dealt]
+
+theorem bloodthirst_variable (g : Game) (o : GO)
+    (instanceOnly : o.p.kwp = [(bloodthirstXFlag, 0)]) :
+    bloodthirstCounters g o = opponentDamageThisTurn g o.p.ctrl := by
+  by_cases dealt : opponentDamageThisTurn g o.p.ctrl = 0 <;>
+    simp [bloodthirstCounters, instanceOnly, dealt, bloodthirstFlag, bloodthirstXFlag]
+
+theorem bloodthirst_combined (g : Game) (o : GO) (left right : Nat)
+    (instances : o.p.kwp = [(bloodthirstFlag, left), (bloodthirstFlag, right), (bloodthirstXFlag, 0)])
+    (dealt : opponentDamageThisTurn g o.p.ctrl ≠ 0) :
+    bloodthirstCounters g o = left + right + opponentDamageThisTurn g o.p.ctrl := by
+  simp [bloodthirstCounters, instances, dealt, bloodthirstFlag, bloodthirstXFlag, Nat.add_assoc]
+
 end CR.EntersLoop

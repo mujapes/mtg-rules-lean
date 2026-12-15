@@ -1940,9 +1940,9 @@ rule	class	status	theorem	needs	note
 702.53a	behaviour	proved	KwHandAct.tm_sorcery		
 702.53b	behaviour	proved	CovW2_K23.transmute_hand_only	BK/702.53-Transmute	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.54	heading	open			cited only in module header EntersWith
-702.54a	behaviour	open		BK/702.54-Bloodthirst	W0b -> W3: missing hook: no per-turn record of damage dealt to opponents (evs is not per-turn); bloodthirst needs a per-turn damage tally | W3 open: bloodthirst: the entry hook (Game.entH) receives altp, phyl, ext only, not the event log, so "an opponent was dealt damage this turn" cannot be read at entry
-702.54b	behaviour	open		BK/702.54-Bloodthirst	W0b -> W3: missing hook: no per-turn record of damage dealt to opponents (evs is not per-turn); bloodthirst needs a per-turn damage tally | W3 open: as 702.54a
-702.54c	behaviour	open		BK/702.54-Bloodthirst	W0b -> W3: missing hook: no per-turn record of damage dealt to opponents (evs is not per-turn); bloodthirst needs a per-turn damage tally | W3 open: as 702.54a
+702.54a	behaviour	proved-guarded	EntersLoop.bloodthirst_fixed; Gm.bloodthirst_no_damage; EntersLoop.stack_enters_plus	BK/702.54-Bloodthirst	Fixed bloodthirst counts logged damage to an opposing seat in the current turn and applies on entry for the registered keyword instance.
+702.54b	behaviour	proved-guarded	EntersLoop.bloodthirst_variable	BK/702.54-Bloodthirst	Bloodthirst X adds the sum of logged damage to opposing seats in the current turn.
+702.54c	behaviour	proved-guarded	EntersLoop.bloodthirst_combined	BK/702.54-Bloodthirst	The entry rule adds the contributions from every registered instance, including mixed fixed amounts and Bloodthirst X.
 702.55	heading	open			cited only in module header ZoneFunction
 702.55a	behaviour	proved	CovW3_K21h.haunt_eff	BK/702.55-Haunt	cited only in module header KwKinds | W3 open: haunt exiles the card "haunting target creature": as 702.39a, plus a haunt link record | W3d: dies row (haunt_iff); the card is exiled haunting the ability's target creature (link ext 69)
 702.55b	behaviour	proved	CovW3_K21h.haunt_eff	BK/702.55-Haunt	cited only in module header KwRecords4 | W3 open: as 702.55a | W3d: "the creature it haunts" = the link written by its haunt ability (haunts), whatever the creature is now
