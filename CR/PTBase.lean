@@ -1,4 +1,5 @@
 import CR.CovW1c_K07
+import CR.UNowPT
 /-!
 # 208.4 / 208.4a / 208.4b: the base power/toughness accessor (core item 4)
 
@@ -51,5 +52,46 @@ theorem set_is_base (base : Nat → Int × Int) (t : Game → Nat) (a b : Game �
     simp [effOf, hi, chars, order]
   refine ⟨by rw [ptBase_nil, hb], ?_⟩
   rw [ptBase_nil, (modE_base base t c d eot' _ o).1, hb]
+
+/-- The canonical P/T pass stopped after its setting sublayer. Keep
+the same indexed rows, CDA ordering, and dependency relation. -/
+def canonicalBasePass (ids : List Nat) (rows : List UNowPT.PRow) (start : Nat → UNowPT.PV) :
+    Nat → UNowPT.PV :=
+  (List.range' 1 8).foldl
+    (LayerPass.stepL (UNowPT.depP ids rows) (UNowPT.cdaP rows) (order (UNowPT.pCes rows))) start
+
+theorem canonical_pass_after_base (ids : List Nat) (rows : List UNowPT.PRow)
+    (start : Nat → UNowPT.PV) :
+    UNowPT.uPT ids rows start = [9, 10].foldl
+      (LayerPass.stepL (UNowPT.depP ids rows) (UNowPT.cdaP rows) (order (UNowPT.pCes rows)))
+      (canonicalBasePass ids rows start) := rfl
+
+/-- 208.4b: base P/T as read by the canonical game. Its signed numbers
+include CDA and setting effects, with counters, modifiers, and switches
+applied only by the later stages of the pass. -/
+def canonicalPtBase (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (g : Game) (o : GO) : Int × Int :=
+  let board := UNowPT.erase g
+  UNowPT.readPT <| canonicalBasePass (objIds board) (UNowPT.pRows ptab board)
+    (UNowPT.pBase base board (UNow.uNow g.tbase board (UNowPT.eraseO o))) o.p.id
+
+open CR.GameValid in
+/-- 208.4a: set the target's base P/T from a function of the source's
+current base P/T. The resulting row belongs to layer 7b. -/
+def setFromCanonicalBase (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb)
+    (source target : Nat) (value : Int × Int → Int × Int) (eot : Bool) : EffI :=
+  .look (fun g => if (findBf g source).isSome then 1 else 0) fun present =>
+    if present = 1 then rowE fun g =>
+      let pt := value (((findBf g source).map (canonicalPtBase base ptab g)).getD (0, 0))
+      mkRow 0 (fun _ => target) (fun _ => pt.1) (fun _ => pt.2) eot g
+    else .prims 0 []
+
+open CR.GameValid in
+theorem set_from_canonical_base_row (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb)
+    (source target : Nat) (value : Int × Int → Int × Int) (eot : Bool) (g : Game) (o : GO)
+    (found : findBf g source = some o) :
+    let pt := value (canonicalPtBase base ptab g o)
+    ((setFromCanonicalBase base ptab source target value eot).run g).ext tag =
+      g.ext tag ++ [mkRow 0 (fun _ => target) (fun _ => pt.1) (fun _ => pt.2) eot g] := by
+  simp [setFromCanonicalBase, EffI.run, rowE, found, genRun, Ext.put]
 
 end CR.PTBase
