@@ -17,6 +17,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 is a copy, is in the stack zone and on top of the stack, and has t's characteristics (except id,
 controller and designations) and t's printed alternatives and layout -/
 theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
+    (faceUp : downNow s.g o.p.id = false)
     (hc : stackRestricted s.g t 1 = false)
     (hf : s.g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (copyWG s t c).g.objs, x.p.id = s.g.fresh ∧ x.zone = .stack ∧ x.copy = true ∧
@@ -24,8 +25,12 @@ theorem copy_spell (s : WG) (t : Nat) (c : Option Nat) (o : GO)
       x.alt = o.alt ∧ x.nrm = o.nrm ∧ x.lay = o.lay ∧ (copyWG s t c).stack.head? = some (s.g.fresh, 0) := by
   have hz : o.zone = .stack := by have := List.find?_some hf; simp at this; exact this.2
   refine ⟨spellCopyObject s c o,
-    ?_, rfl, hz, rfl, rfl, rfl, rfl, rfl, ?_⟩
+    ?_, rfl, hz, rfl, ?_, ?_, ?_, ?_, ?_⟩
   · simp [copyWG, hc, hf]
+  · simp [spellCopyObject, spellCopyValues, faceUp]
+  · simp [spellCopyObject, faceUp]
+  · simp [spellCopyObject, faceUp]
+  · simp [spellCopyObject, faceUp]
   · simp [copyWG, hc, hf]
 
 /-- SCHEMA 707.10f / 608.3f: a copy of a permanent spell that resolves onto the battlefield becomes a

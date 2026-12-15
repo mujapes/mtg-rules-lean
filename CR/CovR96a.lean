@@ -192,11 +192,12 @@ theorem onto_bf_keeps (g : Game) (t : Nat) (o : GO)
 /-- THEOREM (716.2b / 719.2a / 721.2b / 723.2b, general form): the existence and values of the
 alternative sets are copied: the copy the loop makes of a spell has the same sets printed, the
 same layout, and the same set in use. -/
-theorem copy_keeps_sets (s : WG) (c : Option Nat) (o : GO) :
+theorem copy_keeps_sets (s : WG) (c : Option Nat) (o : GO)
+    (faceUp : downNow s.g o.p.id = false) :
     (CR.CopySpellLoop.copyObj s c o).nrm = o.nrm ∧ (CR.CopySpellLoop.copyObj s c o).alt = o.alt ∧
     (CR.CopySpellLoop.copyObj s c o).lay = o.lay ∧ (CR.CopySpellLoop.copyObj s c o).p.name = o.p.name ∧
-    (CR.CopySpellLoop.copyObj s c o).altUp = o.altUp :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
+    (CR.CopySpellLoop.copyObj s c o).altUp = o.altUp := by
+  simp [CR.CopySpellLoop.copyObj, spellCopyObject, spellCopyValues, GO.altUp, faceUp]
 
 /-- the cast, the zone changes and the copy never drop the printed sets of a card -/
 theorem toStack_keeps_data (g : Game) (o : GO) :

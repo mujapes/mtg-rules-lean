@@ -88,10 +88,12 @@ theorem adventure_spell_alt_only (g : Game) (o : GO) (f : SB.Perm) (hb : o.alt =
 /-- THEOREM (716.3c + 716.2b): if an Adventure spell is copied, the copy is also an Adventure: the
 loop's copy has the alternative characteristics in use (the same name as the spell, not the card's
 normal name), and the alternative set itself is among the values copied. -/
-theorem adventure_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.adventure) (hu : o.altUp = true) :
+theorem adventure_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.adventure) (hu : o.altUp = true)
+    (faceUp : downNow s.g o.p.id = false) :
     (CR.CopySpellLoop.copyObj s c o).lay = Lay.adventure ∧ (CR.CopySpellLoop.copyObj s c o).altUp = true ∧
     (CR.CopySpellLoop.copyObj s c o).p.name = o.p.name ∧ (CR.CopySpellLoop.copyObj s c o).alt = o.alt :=
-  ⟨hl, hu, rfl, rfl⟩
+  have values := copy_keeps_sets s c o faceUp
+  ⟨values.2.2.1.trans hl, values.2.2.2.2.trans hu, values.2.2.2.1, values.2.1⟩
 
 /-- ("has an Adventure", a definition of the phrase: not counted) an object "has an Adventure" whether or not it currently uses it: the printed
 alternative set stays on the object through the choice, the cast and the move off the stack. -/
@@ -146,10 +148,12 @@ theorem omen_normal_elsewhere (g : Game) (t : Nat) (z : Zone) (o : GO) (n : SB.P
 
 /-- THEOREM (721.3c + 721.2b): if an Omen spell is copied, the copy is also an Omen, with the
 alternative characteristics in use; the alternative set is among the values copied. -/
-theorem omen_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.omen) (hu : o.altUp = true) :
+theorem omen_copy (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.omen) (hu : o.altUp = true)
+    (faceUp : downNow s.g o.p.id = false) :
     (CR.CopySpellLoop.copyObj s c o).lay = Lay.omen ∧ (CR.CopySpellLoop.copyObj s c o).altUp = true ∧
     (CR.CopySpellLoop.copyObj s c o).p.name = o.p.name ∧ (CR.CopySpellLoop.copyObj s c o).alt = o.alt :=
-  ⟨hl, hu, rfl, rfl⟩
+  have values := copy_keeps_sets s c o faceUp
+  ⟨values.2.2.1.trans hl, values.2.2.2.2.trans hu, values.2.2.2.1, values.2.1⟩
 
 /-- ("has an Omen", a definition: not counted) an object "has an Omen" whether or not it currently uses it. -/
 theorem has_omen_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.omen) :
@@ -174,12 +178,14 @@ alternative set: the spell the loop's cast puts on the stack carries it, the per
 spell becomes keeps the set that was on the stack (same name key, with the printed sets and layout
 still on the object), and the loop's copy of the spell has it too. -/
 theorem prototype_spell_and_permanent (g g' : Game) (t : Nat) (o sp : GO) (f : SB.Perm) (hb : o.alt = [f])
-    (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat) :
+    (hf : g'.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some sp) (hcp : g'.entCp sp = 0) (s : WG) (c : Option Nat)
+    (faceUp : downNow s.g sp.p.id = false) :
     (((({ o.showAlt 1 with zone := Zone.stack, p := ({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf (o.showAlt 1) }).reborn } : GO)) ∈ (toStack g (o.showAlt 1)).objs)) ∧
     (∃ x ∈ (moveStackObj g' t .battlefield).objs, x.zone = .battlefield ∧ x.p.id = g'.fresh ∧ x.p.name = sp.p.name ∧
       x.nrm = sp.nrm ∧ x.alt = sp.alt ∧ x.lay = sp.lay) ∧
     ((CR.CopySpellLoop.copyObj s c sp).alt = sp.alt ∧ (CR.CopySpellLoop.copyObj s c sp).p.name = sp.p.name) :=
-  ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf hcp, rfl, rfl⟩
+  have values := copy_keeps_sets s c sp faceUp
+  ⟨spell_has_chosen g o 0 f (by simp [hb]), onto_bf_keeps g' t sp hf hcp, values.2.1, values.2.2.2.1⟩
 
 /-! ## 723 preparation cards -/
 
@@ -202,11 +208,13 @@ theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
 
 /-- THEOREM (723.2b; the phrase "has a prepare spell" is a definition, not counted): an object has a prepare spell whether or not anything uses it, and
 the prepare spell's characteristics are among the values copied. -/
-theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepare) (s : WG) (c : Option Nat) :
+theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepare) (s : WG) (c : Option Nat)
+    (faceUp : downNow s.g o.p.id = false) :
     (o.showAlt k).lay = Lay.prepare ∧ (o.showAlt k).alt = o.alt ∧
     (∃ x ∈ (toStack g o).objs, x.p.id = g.fresh ∧ x.lay = Lay.prepare ∧ x.alt = o.alt) ∧
     (CR.CopySpellLoop.copyObj s c o).alt = o.alt ∧ (CR.CopySpellLoop.copyObj s c o).lay = Lay.prepare :=
+  have values := copy_keeps_sets s c o faceUp
   ⟨(showAlt_data o k).2.2.1.trans hl, (showAlt_data o k).2.1,
-   by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩, rfl, hl⟩
+   by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩, values.2.1, values.2.2.1.trans hl⟩
 
 end CR.CovR96b

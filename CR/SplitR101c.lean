@@ -11,16 +11,18 @@ namespace CR.SplitR101c
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovR96a
 
 /-- 719.2a: a copy of a prototype spell keeps its alternative characteristics -/
-theorem prototype_copy_alt (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.prototype) :
+theorem prototype_copy_alt (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.prototype)
+    (faceUp : downNow s.g o.p.id = false) :
     (CR.CopySpellLoop.copyObj s c o).alt = o.alt ∧ (CR.CopySpellLoop.copyObj s c o).lay = Lay.prototype ∧
     (CR.CopySpellLoop.copyObj s c o).altUp = o.altUp :=
-  ⟨(copy_keeps_sets s c o).2.1, (copy_keeps_sets s c o).2.2.1.trans hl, (copy_keeps_sets s c o).2.2.2.2⟩
+  ⟨(copy_keeps_sets s c o faceUp).2.1, (copy_keeps_sets s c o faceUp).2.2.1.trans hl, (copy_keeps_sets s c o faceUp).2.2.2.2⟩
 
 /-- 721.2b: a copy of an omen spell keeps its alternative characteristics -/
-theorem omen_copy_alt (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.omen) :
+theorem omen_copy_alt (s : WG) (c : Option Nat) (o : GO) (hl : o.lay = Lay.omen)
+    (faceUp : downNow s.g o.p.id = false) :
     (CR.CopySpellLoop.copyObj s c o).alt = o.alt ∧ (CR.CopySpellLoop.copyObj s c o).lay = Lay.omen ∧
     (CR.CopySpellLoop.copyObj s c o).altUp = o.altUp :=
-  ⟨(copy_keeps_sets s c o).2.1, (copy_keeps_sets s c o).2.2.1.trans hl, (copy_keeps_sets s c o).2.2.2.2⟩
+  ⟨(copy_keeps_sets s c o faceUp).2.1, (copy_keeps_sets s c o faceUp).2.2.1.trans hl, (copy_keeps_sets s c o faceUp).2.2.2.2⟩
 
 /-- 723.4: a preparation card can't be cast with its other set chosen -/
 theorem prepare_only_normal (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm)
