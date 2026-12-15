@@ -34,6 +34,12 @@ theorem locked (db nb can face) (g : Game) (i : Nat) (h : bound db nb g i = true
     (transformF (dnGuard db nb can) face i).run g = g :=
   tfF_cant _ face i g (by simp [dnGuard, h])
 
+/-- A live daybound or nightbound keyword prevents the ordinary transform
+instruction independently of the instruction's card-data permission. -/
+theorem live_locked (can face) (g : Game) (id : Nat) (bound : dayNightTransformLocked g id = true) :
+    (transformF can face id).run g = g := by
+  simp [tfF_run, tfG, canTurnOver, bound]
+
 /-- THEOREM: any other permanent: the effect's own permission decides, as before -/
 theorem others_as_before (db nb can face) (g : Game) (i : Nat) (h : bound db nb g i = false) :
     (transformF (dnGuard db nb can) face i).run g = (transformF can face i).run g := by

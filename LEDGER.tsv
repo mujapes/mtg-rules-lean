@@ -2263,10 +2263,10 @@ rule	class	status	theorem	needs	note
 702.144a	behaviour	partial	CovW3_K21.demonstrate_triggers_on_cast; GameValidStack.demonstrate_copies_in_order	BK/702.144-Demonstrate	The cast trigger reads its controller’s choice. A legal opposing player gets a copy after the caster’s copy. This path requires the original spell and controller witnesses, and retains inherited targets.
 702.145	heading	proved	HookResolveP7.dnFC_key		
 702.145a	none	open		BK/702.145-DayboundandNightbound	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
-702.145b	behaviour	proved	DayNightLoop.step_sees_check		
+702.145b	behaviour	partial	DayboundLock.live_locked; DayNightLoop.withBoundFaces		Ordinary transform effects read the live daybound and nightbound keywords. The day/night context can use those same keywords for its own transforms.
 702.145c	behaviour	proved	DayNightFace.anytime_ts		
 702.145d	behaviour	proved	DayNightLoop.lstep_checks		
-702.145e	behaviour	open		BK/702.145-DayboundandNightbound	cited only in module header DayboundLock | W1b obstacle: nightbound day/night: CR/DayNightLoop rows proved separately; this static's "can't transform except by day/night" restriction is not on the machine | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+702.145e	behaviour	partial	DayboundLock.live_locked; DayNightLoop.withBoundFaces	BK/702.145-DayboundandNightbound	Ordinary transform effects read the live daybound and nightbound keywords. The day/night context can use those same keywords for its own transforms.
 702.145f	behaviour	proved	DayNightLoop.day_transforms		
 702.145g	behaviour	proved	DayNightLoop.becomes_night		
 702.146	heading	open			cited only in module header Disturb

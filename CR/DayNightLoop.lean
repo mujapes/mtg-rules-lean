@@ -23,6 +23,15 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.TransformLoop CR
 def dnX (X : RCtx) (db nb : GO → Bool) : RCtx :=
   { X with dnFlipL := fun dn g => toFlip db nb g dn, dnBecome := fun g dn => becomes db nb g dn }
 
+/-- Ordinary daybound and nightbound faces share the live keyword reader
+used by the prohibition on other transform effects. -/
+def withBoundFaces (X : RCtx) : RCtx :=
+  let daybound := fun (g : Game) (o : GO) => (kwP6 g o).any (·.1 == dayboundFlag)
+  let nightbound := fun (g : Game) (o : GO) => (kwP6 g o).any (·.1 == nightboundFlag)
+  { X with
+    dnFlipL := fun dn g => toFlip (daybound g) (nightbound g) g dn
+    dnBecome := fun g dn => becomes (daybound g) (nightbound g) g dn }
+
 /-- THEOREM: outside the untap step the day/night rules transform nothing -/
 theorem other_step (X : RCtx) (p : TurnPos) (g : Game) (h : p.step ≠ .untap) : dnEnter X p g = g := by
   simp [dnEnter, flipT, h]

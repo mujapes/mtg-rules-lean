@@ -49,9 +49,18 @@ theorem turnOverG_book (can : Game → Nat → Bool) (i : Nat) : BookOnly (fun g
   · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
   · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
 
-/-- 712.12a: a face-down permanent cannot transform or convert. -/
-def canTurnOver (can : Game → Nat → Bool) (g : Game) (i : Nat) : Bool :=
-  can g i && faceTurnPermitted g i
+def dayboundFlag : Nat := 256
+def nightboundFlag : Nat := 257
+
+/-- Read the bound ability from the permanent's current layer-6 keywords. -/
+def dayNightTransformLocked (g : Game) (id : Nat) : Bool :=
+  (findBf g id).any fun o =>
+    (kwP6 g o).any fun keyword => keyword.1 == dayboundFlag || keyword.1 == nightboundFlag
+
+/-- A face-down permanent cannot turn over. Daybound and nightbound
+also prohibit ordinary transform instructions. -/
+def canTurnOver (can : Game → Nat → Bool) (g : Game) (i : Nat) (converted : Bool := false) : Bool :=
+  can g i && (faceTurnPermitted g i && (converted || !dayNightTransformLocked g i))
 
 /-- Set a prohibition for this object identity, either through cleanup or
 for as long as this incarnation stays on the battlefield. -/
@@ -85,14 +94,14 @@ theorem tr_cant (can i) (g : Game) (h : can g i = false) : (transformE can i).ru
   rw [tr_run]; simp [turnOverG, canTurnOver, h]
 
 /-- THEOREM (701.27a, 712.8): a front-up permanent that can transform has its back face up after -/
-theorem tr_to_back (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (hf : backUp g i = false) :
+theorem tr_to_back (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (bound : dayNightTransformLocked g i = false) (hf : backUp g i = false) :
     backUp ((transformE can i).run g) i = true := by
-  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu]), if_neg (by simp [hf])]; simp [backUp]
+  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu, bound]), if_neg (by simp [hf])]; simp [backUp]
 
 /-- THEOREM (701.27a): a back-up permanent transforms to its front face -/
-theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (hb : backUp g i = true) :
+theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermitted g i = true) (bound : dayNightTransformLocked g i = false) (hb : backUp g i = true) :
     backUp ((transformE can i).run g) i = false := by
-  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu]), if_pos hb]; simp [backUp]
+  rw [tr_run]; unfold turnOverG; rw [if_neg (by simp [canTurnOver, hc, hu, bound]), if_pos hb]; simp [backUp]
 
 @[simp] theorem tr_downNow (can i) (g : Game) (j : Nat) :
     downNow ((transformE can i).run g) j = downNow g j := by
@@ -111,13 +120,14 @@ theorem tr_to_front (can i) (g : Game) (hc : can g i = true) (hu : faceTurnPermi
   · split <;> rfl
 
 /-- Transforming a face-up permanent twice restores its original face. -/
-theorem tr_twice (can i) (g : Game) (hc : ∀ g', can g' i = true) (hu : faceTurnPermitted g i = true) :
+theorem tr_twice (can i) (g : Game) (hc : ∀ g', can g' i = true) (hu : faceTurnPermitted g i = true)
+    (bound : ∀ g', dayNightTransformLocked g' i = false) :
     backUp ((transformE can i).run ((transformE can i).run g)) i = backUp g i := by
   have staysUp : faceTurnPermitted ((transformE can i).run g) i = true := by simp [hu]
   cases hb : backUp g i
-  · exact tr_to_front can i _ (hc _) staysUp (tr_to_back can i g (hc _) hu hb)
-  · have h1 := tr_to_front can i g (hc _) hu hb
-    exact tr_to_back can i _ (hc _) staysUp h1
+  · exact tr_to_front can i _ (hc _) staysUp (bound _) (tr_to_back can i g (hc _) hu (bound _) hb)
+  · have h1 := tr_to_front can i g (hc _) hu (bound _) hb
+    exact tr_to_back can i _ (hc _) staysUp (bound _) h1
 
 /-- other permanents keep their faces -/
 theorem tr_other (can i j) (g : Game) (h : j ≠ i) : backUp ((transformE can i).run g) j = backUp g j := by

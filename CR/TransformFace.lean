@@ -25,17 +25,17 @@ private def tfRequest (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game
 
 def tfG (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat) (g : Game)
     (converted : Bool := false) : Game :=
-  if canTurnOver can g i then
+  if canTurnOver can g i converted then
     { tfApply (tfRequest face i g) with
       tfq := g.tfq.filter (·.1 != i)
       evs := if (findBf g i).isSome then g.evs ++ [faceTurnEvent i converted] else g.evs }
   else g
 
 private def tfH (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
-    (i : Nat) (g : Game) (o : GO) : GO :=
-  if canTurnOver can g i then tfO (tfRequest face i g) o else o
+    (i : Nat) (converted : Bool) (g : Game) (o : GO) : GO :=
+  if canTurnOver can g i converted then tfO (tfRequest face i g) o else o
 
-private theorem tfH_kept (can face i g) : Kept (tfH can face i g) := by
+private theorem tfH_kept (can face i converted g) : Kept (tfH can face i converted g) := by
   intro o
   unfold tfH
   split
@@ -49,7 +49,7 @@ private theorem tfRequest_fresh (face i g) : (tfRequest face i g).fresh = g.fres
 theorem tfG_book (can face i) (converted : Bool := false) :
     BookOnly (fun g => { tfG can face i g converted with objs := g.objs }) := by
   intro g
-  by_cases allowed : canTurnOver can g i = true
+  by_cases allowed : canTurnOver can g i converted = true
   · have clock := tfApply_fresh_le (tfRequest face i g)
     rw [tfRequest_fresh] at clock
     have old := turnOverG_book (fun _ _ => true) i g
@@ -61,20 +61,20 @@ theorem tfG_book (can face i) (converted : Bool := false) :
 a second instruction sees the characteristics and timestamp of the first. -/
 def transformF (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (i : Nat)
     (converted : Bool := false) : EffI :=
-  .gen (tfH can face i) (fun g => { tfG can face i g converted with objs := g.objs })
-    (tfH_kept can face i) (tfG_book can face i converted)
+  .gen (tfH can face i converted) (fun g => { tfG can face i g converted with objs := g.objs })
+    (tfH_kept can face i converted) (tfG_book can face i converted)
 
 theorem tfF_run (can face i g) (converted : Bool := false) :
     (transformF can face i converted).run g = tfG can face i g converted := by
   simp only [transformF, EffI.run, genRun]
-  by_cases allowed : canTurnOver can g i = true
-  · have action : tfH can face i g = tfO (tfRequest face i g) := by
+  by_cases allowed : canTurnOver can g i converted = true
+  · have action : tfH can face i converted g = tfO (tfRequest face i g) := by
       funext o
       simp [tfH, allowed]
     have requestObjs : (tfRequest face i g).objs = g.objs :=
       (turnOverG_book (fun _ _ => true) i g).1
     simp only [tfG, allowed, ite_true, action, tfApply, requestObjs]
-  · have action : tfH can face i g = id := by
+  · have action : tfH can face i converted g = id := by
       funext o
       simp [tfH, allowed]
     simp [tfG, allowed, action]
@@ -87,9 +87,10 @@ theorem tfF_tback (can face i) (g : Game) :
   · rename_i h; rw [h]; rfl
   · rename_i h; simp [turnOverG, h]
 
-theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : faceTurnPermitted g i = true) :
+theorem tfF_consumed (can face i) (g : Game) (h : can g i = true) (hu : faceTurnPermitted g i = true)
+    (bound : dayNightTransformLocked g i = false) :
     ((transformF can face i).run g).tfq = g.tfq.filter (·.1 != i) := by
-  simp [tfF_run, tfG, canTurnOver, h, hu]
+  simp [tfF_run, tfG, canTurnOver, h, hu, bound]
 
 theorem tfF_cant (can face i) (g : Game) (h : can g i = false) (converted : Bool := false) :
     (transformF can face i converted).run g = g := by
@@ -108,7 +109,7 @@ theorem tfApply_objs_ids (g : Game) :
 theorem tfF_ids (can face i) (g : Game) :
     ((transformF can face i).run g).objs.map (fun o => (o.p.id, o.zone)) =
       g.objs.map (fun o => (o.p.id, o.zone)) :=
-  genRun_idz _ _ (tfH_kept can face i) g
+  genRun_idz _ _ (tfH_kept can face i false) g
 
 theorem tfF_down (can face i) (g : Game) (converted : Bool := false) :
     ((transformF can face i converted).run g).down = g.down := by
@@ -122,7 +123,7 @@ theorem tfF_down (can face i) (g : Game) (converted : Bool := false) :
 
 /-- 701.28b: a conversion emits its own event and does not turn the card face up or down. -/
 theorem tfF_event (can face i) (g : Game) (converted : Bool)
-    (allowed : canTurnOver can g i = true) (battlefield : (findBf g i).isSome = true) :
+    (allowed : canTurnOver can g i converted = true) (battlefield : (findBf g i).isSome = true) :
     ((transformF can face i converted).run g).evs = g.evs ++ [faceTurnEvent i converted] := by
   simp [tfF_run, tfG, allowed, battlefield]
 
@@ -148,25 +149,26 @@ theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
 
 /-! ## 701.27i: a choice made as a face turns -/
 
-private def turnQuietly (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (id : Nat) : EffI :=
-  .gen (tfH can face id) (fun g => { tfG can face id g with objs := g.objs, evs := g.evs })
-    (tfH_kept can face id) (tfG_book can face id)
+private def turnQuietly (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC) (id : Nat)
+    (converted : Bool) : EffI :=
+  .gen (tfH can face id converted) (fun g => { tfG can face id g converted with objs := g.objs, evs := g.evs })
+    (tfH_kept can face id converted) (tfG_book can face id converted)
 
 private def recordFaceTurn (id : Nat) (converted : Bool) : EffI :=
   .book (fun g => { g with evs := g.evs ++ [faceTurnEvent id converted] })
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
-private def available (can : Game → Nat → Bool) (g : Game) (id : Nat) : Bool :=
-  canTurnOver can g id && (findBf g id).isSome && !(g.out.any (·.1 == id))
+private def available (can : Game → Nat → Bool) (g : Game) (id : Nat) (converted : Bool) : Bool :=
+  canTurnOver can g id converted && (findBf g id).isSome && !(g.out.any (·.1 == id))
 
 /-- Configure the “as this permanent transforms” text by its new face.
 The choice is part of the turn and completes before its event is emitted.
 The same path handles converting. -/
 def faceTurnWith (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
     (asItTurns : Bool → EffI) (id : Nat) (converted : Bool := false) : EffI :=
-  .look (fun g => if available can g id then 1 else 0) fun allowed =>
+  .look (fun g => if available can g id converted then 1 else 0) fun allowed =>
     if allowed = 1 then
-      .seq (turnQuietly can face id) (.look (fun g => if backUp g id then 1 else 0) fun side =>
+      .seq (turnQuietly can face id converted) (.look (fun g => if backUp g id then 1 else 0) fun side =>
         .seq (asItTurns (side == 1)) (recordFaceTurn id converted))
     else .prims 0 []
 
@@ -175,13 +177,13 @@ theorem faceTurnWith_cant (can face asItTurns id converted) (g : Game)
   simp [faceTurnWith, available, canTurnOver, blocked, EffI.run, runPrims]
 
 theorem faceTurnWith_event (can face asItTurns id converted) (g : Game)
-    (allowed : available can g id = true) :
-    let turning := (turnQuietly can face id).run g
+    (allowed : available can g id converted = true) :
+    let turning := (turnQuietly can face id converted).run g
     let chosen := (asItTurns (backUp turning id)).run turning
     ((faceTurnWith can face asItTurns id converted).run g).evs =
       chosen.evs ++ [faceTurnEvent id converted] := by
   simp only [faceTurnWith, allowed, ite_true, EffI.run]
-  cases backUp ((turnQuietly can face id).run g) id <;> rfl
+  cases backUp ((turnQuietly can face id converted).run g) id <;> rfl
 
 def faceChangedSince (g : Game) (id since : Nat) : Bool :=
   (g.evs.drop since).any (fun event => event == faceTurnEvent id false || event == faceTurnEvent id true)
