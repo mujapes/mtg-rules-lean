@@ -136,7 +136,7 @@ theorem cast_no_forced_mana (cost : Nat → Cost) (sorc : Nat → Bool) (m : Boo
     ∃ o remaining, findCast c.ps.s.g pl i = some o ∧
       spellPay c pl i o (cost o.p.name) = some remaining ∧
       (Gm.cast cost sorc m c pl i).ps.s.g =
-        recordCastColors c.ps.s.g (manaColorsRemoved (c.pools.getD pl {}) remaining)
+        recordCastColors c.ps.s.g (castPaymentColors c.ps.s.g (c.pools.getD pl {}) remaining)
           (toStack c.ps.s.g o (some pl)) := by
   unfold Gm.cast; split
   · exact Or.inl rfl

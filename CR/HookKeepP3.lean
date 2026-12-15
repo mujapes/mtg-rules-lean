@@ -52,7 +52,8 @@ theorem phyG_hk (pl n : Nat) (g : Game) : HK g (phyG pl n g) := by
 theorem fdIn_hk (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt sp ad gx asp ph) :
     HK c.ps.s.g (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g := by
   unfold fdIn; split
-  · exact ((castMark_hk R fd alt nm _ sp ad gx).trans (XE.hk ⟨rfl, rfl, rfl⟩)).trans (phyG_hk _ _ _)
+  · exact ((castMark_hk (assistCastRules R c asp) fd alt nm _ sp ad gx).trans
+      (XE.hk ⟨rfl, rfl, rfl⟩)).trans (phyG_hk _ _ _)
   · exact HK.refl _
 
 end CR.HookKeepP3

@@ -68,14 +68,15 @@ theorem cmove_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (X : RCtx) (hX : DrawN
 /-- the face-down mark of a cast (R27) leaves the cast permissions alone -/
 theorem fdIn_fcast (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat := none) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) (asp : Option (Nat × Nat) := none) (ph : Nat × Nat := (0, 0)) : (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g.fcast = c.ps.s.g.fcast := by
   unfold fdIn; split
-  · show (phyG ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))).fcast = _
+  · let rules := assistCastRules R c asp
+    show (phyG ph.1 ph.2 (xcMark rules nm (castMark rules fd alt nm c.ps.s.g sp ad gx))).fcast = _
     rw [show ∀ g, (phyG ph.1 ph.2 g).fcast = g.fcast from fun g => by unfold phyG; split <;> rfl]
-    show (castMark R fd alt nm c.ps.s.g sp ad gx).fcast = _
-    have e0 : (if fd then fdMark R nm c.ps.s.g else c.ps.s.g).fcast = c.ps.s.g.fcast := by
+    show (castMark rules fd alt nm c.ps.s.g sp ad gx).fcast = _
+    have e0 : (if fd then fdMark rules nm c.ps.s.g else c.ps.s.g).fcast = c.ps.s.g.fcast := by
       split
       · unfold fdMark; split <;> (try split) <;> rfl
       · rfl
-    have e : (gyMark gx (if fd then fdMark R nm c.ps.s.g else c.ps.s.g)).fcast = c.ps.s.g.fcast := by
+    have e : (gyMark gx (if fd then fdMark rules nm c.ps.s.g else c.ps.s.g)).fcast = c.ps.s.g.fcast := by
       cases gx with
       | none => exact e0
       | some p => exact e0

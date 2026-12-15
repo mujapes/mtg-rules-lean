@@ -1900,8 +1900,8 @@ rule	class	status	theorem	needs	note
 702.43a	behaviour	proved	CovW3_K21h.modular_eff	BK/702.43-Modular	cited only in module header LogLkiUses | W3 open: modular's counters go on "target artifact creature": as 702.39a (effect cannot read its chosen target) | W3d: enters with N +1/+1 counters (entry rule Game.entP1, any way of entering: modular_enters); dies row carrying the counters it had (LKI, modular_iff); that many counters on its target artifact creature if chosen (modular_eff)
 702.43b	behaviour	proved	CovW3_K21.each_separately	BK/702.43-Modular	cited only in module header KwInstances | W3: modular row (diesP); one trigger per instance
 702.44	heading	open			cited only in module header EntersWith
-702.44a	behaviour	partial	EW.sunburst_resolving_creature, EW.sunburst_resolving_noncreature	BK/702.44-Sunburst	Resolving face-up spell gets +1/+1 or charge counters using printed creature profile where supplied and caster payment. Helper mana and generalized ability grants remain open.
-702.44b	behaviour	partial	EW.paid_colors_recorded	BK/702.44-Sunburst	Canonical cast records distinct colored mana spent by the caster. Assist helper mana remains open.
+702.44a	behaviour	partial	EW.sunburst_resolving_creature, EW.sunburst_resolving_noncreature	BK/702.44-Sunburst	Resolving face-up spell gets +1/+1 or charge counters using the printed creature profile where supplied and the caster’s and Assist helper’s actual payments. Multiple instances and generalized ability grants remain open.
+702.44b	behaviour	proved-guarded	Gm.castPaymentColors; EW.paid_colors_recorded; Gm.sunburstAmount	BK/702.44-Sunburst	Canonical casts count distinct colored mana spent by the caster and any Assist helper, including added and alternative costs. The entry hook uses the receipt only for a resolving face-up spell.
 702.44c	behaviour	partial	Gm.castColors, EW.paid_colors_recorded	BK/702.44-Sunburst	Guarded for the same spell identity and ordinary cast receipts with no prior entry; new copies and noncasting entries add zero counters.
 702.44d	behaviour	proved	KwInstancesPaid.sep_cons		
 702.45	heading	open			cited only in module header Bushido
@@ -2215,7 +2215,7 @@ rule	class	status	theorem	needs	note
 702.131c	none	open	SBAP1.Desig	BK/702.131-Ascend	R101 (d) marker designation, no rules meaning
 702.131d	behaviour	open		BK/702.131-Ascend	cited only in module header RefreshBeforeTriggers | W3 open: as 702.131a (continuous effects reapplied before triggers: the window recomputes layers first, lay)
 702.132	heading	open			
-702.132a	behaviour	proved	KwAssistLoop.no_assist		
+702.132a	behaviour	proved-guarded	GameValidAll.asOf; GameValidAll.asOK; GameValidAll.assistCastRules		A selected helper pays toward the generic cost of an Assist spell. Successful casting records any colors the helper paid.
 702.133	heading	open			cited only in module header CastKw
 702.133a	behaviour	proved	KwGraveCast.mana_cost_from_gy		
 702.134	heading	open			cited only in module header Mentor

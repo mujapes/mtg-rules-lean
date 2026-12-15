@@ -181,11 +181,22 @@ theorem spellPay_conserves (c : CS) (player card : Nat) (o : GO) (k : Cost) (poo
     omega
   · exact pay_conserves _ _ _ (payS_pay paid)
 
-/-- Count each of the five colors once, using the pool before and after
-the accepted payment. Colorless mana never contributes. -/
-def manaColorsRemoved (before after : Mana) : Nat :=
-  [(before.w, after.w), (before.u, after.u), (before.b, after.b),
-    (before.r, after.r), (before.g, after.g)].countP fun (old, remaining) => decide (remaining < old)
+/-- The colors removed from the pool by a successful mana payment.
+Colorless mana never contributes. -/
+def manaColorsPaid (before after : Mana) : List Int :=
+  [(0, before.w, after.w), (1, before.u, after.u), (2, before.b, after.b),
+    (3, before.r, after.r), (4, before.g, after.g)].filterMap fun (color, old, remaining) =>
+      if remaining < old then some color else none
+
+def assistColorsTag : Nat := 149
+
+def assistColors (g : Game) (spell : Nat) : List Int :=
+  (((g.ext assistColorsTag).find? (fun row => row.head? == some (Int.ofNat spell))).map
+    (·.drop 1)).getD []
+
+/-- 702.44b and 702.132a: each color paid by either participant is counted once. -/
+def castPaymentColors (g : Game) (before after : Mana) : Nat :=
+  ((manaColorsPaid before after ++ assistColors g g.fresh).eraseDups).length
 
 def recordCastColors (before : Game) (colors : Nat) (after : Game) : Game :=
   let faceUp : Int := if before.down.any (·.1 == before.fresh) then 0 else 1
@@ -211,7 +222,7 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
     match spellPay c pl i o (cost o.p.name) with
     | none => c
     | some p' =>
-      let g' := recordCastColors c.ps.s.g (manaColorsRemoved (c.pools.getD pl {}) p') (toStack c.ps.s.g o (some pl))
+      let g' := recordCastColors c.ps.s.g (castPaymentColors c.ps.s.g (c.pools.getD pl {}) p') (toStack c.ps.s.g o (some pl))
       { ps := { c.ps with s := { c.ps.s with g := g', stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack },
                            passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS }

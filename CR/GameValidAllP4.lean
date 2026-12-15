@@ -318,10 +318,22 @@ requires sufficient life and an event that can be chosen as a cost. -/
 def phyPaymentOK (g : Game) (pl n : Nat) : Bool :=
   phyOK g pl n && !ReplGame.costProhibited g (.prim pl (.life pl (-(2 * n : Int))))
 
+/-- Add a cast receipt for the helper's share of an Assist payment. -/
+def assistCastRules (R : Rules) (before : CS) : Option (Nat × Nat) → Rules
+  | none => R
+  | some (helper, amount) =>
+    let after := asGo before (some (helper, amount))
+    let colors := manaColorsPaid (before.pools.getD helper {}) (after.pools.getD helper {})
+    { R with castExt := fun name alternative spell =>
+        R.castExt name alternative spell ++ [(assistColorsTag, Int.ofNat spell :: colors)] }
+
 /-- the castC input state: marked face down, with the alternative cost paid, (R35) the graveyard
 permission used and the assist helper's payment made, only when the cast goes through (ok) -/
 def fdIn (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat := none) (sp : Nat := 0) (ad : List Nat := []) (gx : Option (Nat × Nat × Bool) := none) (asp : Option (Nat × Nat) := none) (ph : Nat × Nat := (0, 0)) : CS :=
-  if ok then setGame (phyG ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))) (asGo c asp) else c   -- 107.4f (R44): Phyrexian life paid + phyl mark
+  if ok then
+    let rules := assistCastRules R c asp
+    setGame (phyG ph.1 ph.2 (xcMark rules nm (castMark rules fd alt nm c.ps.s.g sp ad gx))) (asGo c asp)
+  else c
 /-- 107.4f (R44): paying Phyrexian life keeps every invariant (objects and the id counter untouched) -/
 theorem phyG_ok (pl n : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (phyG pl n c.ps.s.g) c) ∧ Valid₆ (setGame (phyG pl n c.ps.s.g) c).ps.s := by
@@ -332,18 +344,23 @@ theorem fdIn_objs (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option N
     ∃ f : GO → GO, (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g.objs = c.ps.s.g.objs.map f ∧ Kept f ∧
       (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s.g.fresh = c.ps.s.g.fresh := by
   unfold fdIn; split
-  · have e := castMark_objs R fd alt nm c.ps.s.g sp ad gx
-    have p := phyG_objs ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))
-    refine ⟨R.xcast.h (castMark R fd alt nm c.ps.s.g sp ad gx) nm, ?_, R.xcast.hh _ nm, p.2.trans e.2⟩
-    show (phyG ph.1 ph.2 (xcMark R nm (castMark R fd alt nm c.ps.s.g sp ad gx))).objs = _
-    rw [p.1]; show (castMark R fd alt nm c.ps.s.g sp ad gx).objs.map _ = _; rw [e.1]
+  · let rules := assistCastRules R c asp
+    have e := castMark_objs rules fd alt nm c.ps.s.g sp ad gx
+    have p := phyG_objs ph.1 ph.2 (xcMark rules nm (castMark rules fd alt nm c.ps.s.g sp ad gx))
+    refine ⟨rules.xcast.h (castMark rules fd alt nm c.ps.s.g sp ad gx) nm, ?_,
+      rules.xcast.hh _ nm, p.2.trans e.2⟩
+    show (phyG ph.1 ph.2 (xcMark rules nm (castMark rules fd alt nm c.ps.s.g sp ad gx))).objs = _
+    rw [p.1]
+    show (castMark rules fd alt nm c.ps.s.g sp ad gx).objs.map _ = _
+    rw [e.1]
   · exact ⟨fun o => o, by simp, fun _ => ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
 
 theorem fdIn_ok (R : Rules) (fd ok : Bool) (nm : Nat) (c : CS) (alt : Option Nat) (sp : Nat) (ad : List Nat) (gx : Option (Nat × Nat × Bool)) (asp : Option (Nat × Nat)) (ph : Nat × Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (fdIn R fd ok nm c alt sp ad gx asp ph) ∧ Valid₆ (fdIn R fd ok nm c alt sp ad gx asp ph).ps.s := by
   unfold fdIn; split
-  · have l := castMark_ok R fd alt nm (asGo c asp) sp ad gx h h6
-    have l2 := xcMark_ok R nm (setGame (castMark R fd alt nm c.ps.s.g sp ad gx) (asGo c asp)) l.1 l.2
+  · let rules := assistCastRules R c asp
+    have l := castMark_ok rules fd alt nm (asGo c asp) sp ad gx h h6
+    have l2 := xcMark_ok rules nm (setGame (castMark rules fd alt nm c.ps.s.g sp ad gx) (asGo c asp)) l.1 l.2
     exact phyG_ok ph.1 ph.2 _ l2.1 l2.2
   · exact ⟨h, h6⟩
 /-- 601.2b: a spell cast with recorded choices resolves with the effect of its mode and X -/
