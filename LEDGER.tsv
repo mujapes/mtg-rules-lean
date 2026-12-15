@@ -2687,9 +2687,9 @@ rule	class	status	theorem	needs	note
 714.4	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 714.5	none	open		S714-SubstituteCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 715.1	none	open			
-715.1a	behaviour	open		S715-SagaCards	W3 open: Saga creature abilities independent of chapter symbols: printed abilities are card data (Rules.abil), chapters are kw rows: independent by construction; no statement
+715.1a	behaviour	proved-guarded	CovW3_K15.saga_creature_printed_trigger	S715-SagaCards	An ordinary printed trigger on a Saga creature uses its own ability index and fires without a chapter-table condition.
 715.2	behaviour	proved	CovW3_K15.chapter_iff	S715-SagaCards	W3: a chapter symbol is a triggered keyword instance (kwChapter, N) in the machine's keyword table
-715.2a	behaviour	open		S715-SagaCards	SWEEP: definitional, no separate machine consequence: the Roman numeral is the instance parameter N of the chapter keyword (CovW3_K15.chapterT); the chapter rows read it
+715.2a	behaviour	proved-guarded	CovW3_K15.chapter_number_retained	S715-SagaCards	The chapter’s numeric parameter is preserved in the waiting ability key for configured chapter instances that fit the encoded ranges.
 715.2b	behaviour	proved	CovW3_K15.chapter_on_main	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game	Saga.fired not on Game loop: needs lore-counter chapter triggers in Game | W3: chapter row chapterT on the lore events of the 505.4 TBA (chapter_iff exact crossing; chapter_on_main: trigger reaches the waiting list at the precombat main)
 715.2c	behaviour	proved	CovW3_K15.two_chapters	S715-SagaCards	W3: {rN1},{rN2} = two instances, each triggers on its own crossing
 715.2d	behaviour	proved-guarded	CovW3_K15b.liveFinalChapter_bounds; CovW3_K15b.liveFinalChapter_none	S715-SagaCards	The game-state query takes the greatest number among the current layer-six chapter instances, or zero when there are none. Saga sacrifice still has its own state-based-action ledger entry.

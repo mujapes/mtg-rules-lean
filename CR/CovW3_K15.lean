@@ -147,4 +147,36 @@ theorem two_chapters (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : d
   exact ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2 ra1),
     kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2 ra2)⟩
 
+/-- 715.2a: the natural number encoded by a chapter symbol remains the
+parameter of the corresponding waiting ability. -/
+theorem chapter_number_retained (g : Game) (o : GO) (e : Event) (row number : Nat)
+    (present : o ∈ g.objs) (faceUp : downNow g o.p.id = false)
+    (battlefield : o.zone = .battlefield) (registered : g.kwT[row]? = some chapterT)
+    (chapter : (kwChapter, number) ∈ kwP6 g o)
+    (fired : chapterT.pat g.view o number e = some o.p.id)
+    (rowFits : row < 64) (numberFits : number < 1024) (seatFits : trigCtl o < 64) :
+    ∃ w ∈ ktFires g e, w.ab.1 = o.p.id ∧ ktP w.ab = number := by
+  refine ⟨_, kt_fires_mem g e o present faceUp row chapterT registered battlefield number chapter _ fired,
+    rfl, ?_⟩
+  exact (kwKey_dec o.p.id row number (trigCtl o) o.p.id rowFits numberFits seatFits).2.2.2.2.1
+
+/-- 715.1a: an ordinary printed trigger on a Saga creature uses its
+own ability index. Its matching condition does not use chapter
+crossing or the chapter table. -/
+theorem saga_creature_printed_trigger (abil : GO → List GPat) (pre post : Game)
+    (e : Event) (source : GO) (index : Nat) (pat : GPat)
+    (present : source ∈ (lookIn pre post e).objs) (battlefield : onBf source = true)
+    (printed : (abil source)[index]? = some pat)
+    (active : trigHas (lookIn pre post e) source index = true) (matched : pat source e = true) :
+    let key := (source.p.id, 2 * index + 2)
+    (⟨source.p.ctrl, key⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e ∧ isKT key = false := by
+  constructor
+  · unfold fires
+    refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨source, present, ?_⟩)
+    simp only [hasAbil, battlefield, Bool.true_or, ite_true]
+    refine List.mem_append_left _ (List.mem_filterMap.mpr
+      ⟨index, List.mem_range.mpr (List.getElem?_eq_some_iff.mp printed).1, ?_⟩)
+    simp [printed, active, matched]
+  · simp [isKT]
+
 end CR.CovW3_K15
