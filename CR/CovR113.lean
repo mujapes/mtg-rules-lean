@@ -133,7 +133,11 @@ theorem cast_spends (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : 
 only by moving the card to the stack (no permanent is tapped for mana), paying from the pool alone -/
 theorem cast_no_forced_mana (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) (pl i : Nat) :
     (Gm.cast cost sorc m c pl i).ps.s.g = c.ps.s.g ∨
-    ∃ o, findCast c.ps.s.g pl i = some o ∧ (Gm.cast cost sorc m c pl i).ps.s.g = toStack c.ps.s.g o (some pl) := by
+    ∃ o remaining, findCast c.ps.s.g pl i = some o ∧
+      spellPay c pl i o (cost o.p.name) = some remaining ∧
+      (Gm.cast cost sorc m c pl i).ps.s.g =
+        recordCastColors c.ps.s.g (manaColorsRemoved (c.pools.getD pl {}) remaining)
+          (toStack c.ps.s.g o (some pl)) := by
   unfold Gm.cast; split
   · exact Or.inl rfl
   · split
@@ -142,7 +146,8 @@ theorem cast_no_forced_mana (cost : Nat → Cost) (sorc : Nat → Bool) (m : Boo
       · exact Or.inl rfl
       · split
         · exact Or.inl rfl
-        · exact Or.inr ⟨o, ho, rfl⟩
+        · rename_i remaining paid
+          exact Or.inr ⟨o, remaining, ho, paid, rfl⟩
 
 /-- THEOREM (605.5): an activated ability that is not a mana ability does not resolve at once: the
 activation move either does nothing or puts the ability on the stack; a mana move never touches it -/

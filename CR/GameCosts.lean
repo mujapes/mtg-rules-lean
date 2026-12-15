@@ -149,7 +149,8 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
         | none => c                                           -- 727: whole cast reverts
         | some g2 =>
           let s0 := c.ps.s
-          let s1 : WG := { s0 with g := g2, stack := (s0.g.fresh, 0) :: s0.stack }
+          let recorded := recordCastColors s0.g (manaColorsRemoved (c.pools.getD pl {}) p') g2
+          let s1 : WG := { s0 with g := recorded, stack := (s0.g.fresh, 0) :: s0.stack }
           { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
 /-- 727: if the action costs can't all be paid, nothing at all happens (mana not spent either) -/

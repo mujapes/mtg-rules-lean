@@ -21,13 +21,14 @@ theorem cast_is (cost : Nat → Cost) (sorc : Nat → Bool) (m : Bool) (c : CS) 
     Event.zone o.p.id c.ps.s.g.fresh o.zone .stack ∈ (Gm.cast cost sorc m c pl i).ps.s.g.evs ∧
     (Gm.cast cost sorc m c pl i).pools = c.pools.set pl p' ∧
     p'.total + (cost o.p.name).allMana.colored.total + ((cost o.p.name).allMana.generic + (cost o.p.name).allMana.snowS) = (c.pools.getD pl {}).total := by
+  let recorded := recordCastColors c.ps.s.g (manaColorsRemoved (c.pools.getD pl {}) p') (toStack c.ps.s.g o (some pl))
   have e : Gm.cast cost sorc m c pl i =
-      { ps := { c.ps with s := { c.ps.s with g := toStack c.ps.s.g o (some pl), stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with g := recorded, stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS } := by
     unfold Gm.cast; rw [if_neg (by simp [hh]), hf]; simp only
     rw [if_neg (by simp [ht]), hp]
   rw [e]
-  exact ⟨rfl, by simp [toStack], rfl, spellPay_conserves _ _ _ _ _ _ hp⟩
+  exact ⟨rfl, by simp [recorded, toStack], rfl, spellPay_conserves _ _ _ _ _ _ hp⟩
 
 /-- THEOREM (701.2a): to activate an ability is to put it onto the stack and pay its costs; only the
 object's controller (for a card in a hand or graveyard: its owner holding it) activates it: an
