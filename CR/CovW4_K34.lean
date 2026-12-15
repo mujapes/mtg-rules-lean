@@ -630,7 +630,8 @@ theorem visit_turn_trigger (R : Rules) (X : RCtx) (pos : TurnPos) (s : WG) (row 
   have triggered := (KwTrigGen.gt_fires_iff ready roll
       (⟨pos.active, (id, gtKey row pos.active id)⟩ : Waiting (Nat × Nat))).mpr
     ⟨row, visitRow, registered, (pos.active, id), visited, rfl⟩
-  unfold entW
+  unfold entW queueStateTriggers
+  apply List.mem_append_left
   exact CovW3_K15.kt_begT_more R.abil pos _ R.tmore R.tonce _ _ roll
     (by simp [event]) (List.mem_append_right _ triggered) repeatable
 
