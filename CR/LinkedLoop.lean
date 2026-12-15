@@ -31,6 +31,19 @@ def useChosen (o : Nat) (p : Linked.Pair) (k : Nat → EffI) : EffI :=
   .look (fun g => (refsG o p g).length) (fun n => if n = 0 then .prims 0 [] else
     .look (fun g => ((refsG o p g).getLast?).getD 0) k)
 
+/-- 607.2e: read a piece of information once, during the first linked
+ability's resolution, and record it for its partner. -/
+def note (o : Nat) (p : Linked.Pair) (read : Game → Nat) : EffI :=
+  .look read (record o p)
+
+/-- 607.2f: choose from at least two identified words and store the chosen
+word's identifier under this printed pair. The choice index is private
+to this instruction and is not what the linked ability reads. -/
+def chooseWord (o slot player key first second : Nat) (rest : List Nat := []) : EffI :=
+  let words := first :: second :: rest
+  .choose player key false 0 words.length (fun _ _ => true) fun index =>
+    record o (.printed slot) (words.getD index first)
+
 /-- 607.5: the two abilities installed by one effect share a captured
 grant identity. Different grant effects reserve different identities. -/
 def withNewLinkedPair (slot : Nat) (install : Linked.Pair → EffI) : EffI :=
@@ -79,6 +92,20 @@ theorem undefined_nothing (o : Nat) (p : Linked.Pair) (k : Nat → EffI) (g : Ga
 theorem uses_latest (o : Nat) (p : Linked.Pair) (v : Nat) (k : Nat → EffI) (g : Game) :
     (useChosen o p k).run ((record o p v).run g) = (k v).run ((record o p v).run g) := by
   simp [useChosen, EffI.run, refers_after_record]
+
+theorem uses_note (o : Nat) (p : Linked.Pair) (read : Game → Nat) (use : Nat → EffI) (g : Game) :
+    (useChosen o p use).run ((note o p read).run g) =
+      (use (read g)).run ((note o p read).run g) :=
+  uses_latest o p (read g) use g
+
+theorem uses_word (o slot player key first second : Nat) (rest : List Nat) (use : Nat → EffI)
+    (g : Game) (chosen : g.picks (player, key) < (first :: second :: rest).length) :
+    let after := (chooseWord o slot player key first second rest).run g
+    (useChosen o (.printed slot) use).run after =
+      (use ((first :: second :: rest).getD (g.picks (player, key)) first)).run after := by
+  simpa only [chooseWord, EffI.run, pickC, chosen, decide_true, Bool.true_and,
+    Bool.false_or, ite_true] using
+    uses_latest o (.printed slot) ((first :: second :: rest).getD (g.picks (player, key)) first) use g
 
 /-- 607.3 with nothing recorded: "each exiled card" is no card: nothing happens -/
 theorem each_none (o : Nat) (p : Linked.Pair) (k : Nat → EffI) (g : Game) (h : refsG o p g = []) :
