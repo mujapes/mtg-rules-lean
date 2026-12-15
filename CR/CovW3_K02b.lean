@@ -196,13 +196,20 @@ can still receive the attacker's assignment when it retains that type. -/
 theorem walker_block_loses_creature (s : CC) (attacker walker amount : Nat)
     (creatureGone : onBfId s.c.ps.s.g walker = false)
     (walkerRemains : planeswalkerDestination s walker = true)
+    (stillAttacked : (attacker, walker) ∉ s.retiredWalkerTargets)
     (target : s.dfd attacker = .pw walker) :
     (walker, attacker) ∉ (prune s).blk ∧
       planeswalkerAssignmentOK (prune s) (attacker, .obj walker, amount) = true := by
   constructor
   · simp [prune, creatureGone]
-  · simp [planeswalkerAssignmentOK, prune, target, planeswalkerDestination] at walkerRemains ⊢
-    simp [walkerRemains]
+  · have sameTarget : (prune s).dfd attacker = .pw walker := target
+    have survives : planeswalkerDestination (prune s) walker = true := walkerRemains
+    have attached : (attacker, walker) ∉ (prune s).retiredWalkerTargets := by
+      intro retired
+      rcases (prune_remembers_walker_attack s attacker walker).mp retired |>.2.2 with old | gone
+      · exact stillAttacked old
+      · simp [walkerRemains] at gone
+    simp [planeswalkerAssignmentOK, sameTarget, planeswalkerAttackLive, attached, survives]
 
 /-- Losing planeswalker type does not undo a surviving creature's block.
 The assignment is allowed by that block independently of the attack target. -/
@@ -234,7 +241,7 @@ theorem walker_block_loses_both (s : CC) (attacker walker amount : Nat)
   have attackerKept : attacker ∈ (prune s).atk := by simp [prune, attackerPresent, attackerRemains]
   have sameTarget : (prune s).dfd attacker = .pw walker := target
   have noWalker : planeswalkerDestination (prune s) walker = false := walkerGone
-  exact ⟨removed, by simp [planeswalkerAssignmentOK, sameTarget, attackerKept, removed, noWalker]⟩
+  exact ⟨removed, by simp [planeswalkerAssignmentOK, sameTarget, planeswalkerAttackLive, attackerKept, removed, noWalker]⟩
 
 private def player : SB.Pl :=
   { life := 20, poison := 0, drewEmpty := false, lost := false }
@@ -251,6 +258,27 @@ private def pending : FC :=
     cc := { atk := [5], dfd := fun _ => .pl 1
             c := { ps := { s := { g, stack := [(5, 1)] }, active := 0, holder := 0, passes := 0 }
                    pools := [{}, {}, {}] } } }
+
+private def retiredWalkerAttack : CC :=
+  let walker := { attacker with owner := 1, p := { attacker.p with id := 13, ctrl := 1 } }
+  let combat := { pending.cc with
+    dfd := fun _ => .pw 13
+    c.ps.s.g.objs := [attacker, walker]
+    c.ps.s.g.fresh := 14 }
+  prune combat
+
+private def restoredWalkerAttack : CC :=
+  let combat := retiredWalkerAttack
+  { combat with c.ps.s.g.objs := combat.c.ps.s.g.objs.map fun o =>
+    if o.p.id == 13 then { o with p.pw := true } else o }
+
+#guard restoredWalkerAttack.retiredWalkerTargets == [(5, 13)]
+#guard planeswalkerDestination restoredWalkerAttack 13
+#guard !(planeswalkerAttackLive restoredWalkerAttack 5 13)
+#guard !(stepDealersC restoredWalkerAttack).contains 5
+#guard
+  let selected := absorbR true { restoredWalkerAttack with c.ps.s.g.reatk := [(5, .pw 13)] }
+  planeswalkerAttackLive selected 5 13 && (stepDealersC selected).contains 5
 
 private def reselectionRules (target : ATgt) : Rules :=
   { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target

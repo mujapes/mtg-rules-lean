@@ -38,6 +38,8 @@ def keepPriorAttackers (m : CMove) (before after : CC) : CC :=
   { after with
     atk := if prior.isEmpty then after.atk else prior ++ after.atk.filter (!prior.contains ·)
     dfd := fun a => if prior.contains a then before.dfd a else after.dfd a
+    retiredWalkerTargets := after.retiredWalkerTargets ++
+      before.retiredWalkerTargets.filter (fun pair => prior.contains pair.1)
     ddef := fun target =>
       if prior.any (fun a => before.dfd a == target) then
         (after.ddef target).or (before.ddef target)

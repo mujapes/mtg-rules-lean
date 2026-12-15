@@ -95,6 +95,7 @@ structure CC where
   attacksDeclared : Bool := false  -- 508.1: the attack declaration has been processed
   blocksDeclared : Bool := false   -- 509.3g: the explicit blocker declaration has been processed
   retiredDef : List (Nat × Option Nat) := [] -- 805.10e: last defender of a removed attacker
+  retiredWalkerTargets : List (Nat × Nat) := [] -- 506.4c: removed planeswalker targets, by attacker
   chosenCombatDefender : Option Nat := none -- 508.7d: a chosen single defender for this combat
 
 /-- 702.22c/d: a declared band is accepted if it has 2+ distinct attacking members, none already
@@ -121,12 +122,24 @@ def attackersOK (ap : Nat) (as : List Nat) (g : Game) : List Nat := as.filter (e
 def onBfId (g : Game) (i : Nat) : Bool :=
   g.objs.any fun o => o.p.id == i && onBf o && o.p.isCreature && !o.p.hasType SB.CT.battle
 
+private def livePlaneswalker (g : Game) (walker : Nat) : Bool :=
+  (permOf g walker).any (·.pw)
+
+private def rememberRemovedWalkers (s : CC) (attackers : List Nat) : List (Nat × Nat) :=
+  attackers.filterMap fun attacker =>
+    match s.dfd attacker with
+    | .pw walker =>
+      if s.retiredWalkerTargets.contains (attacker, walker) ||
+          !livePlaneswalker s.c.ps.s.g walker then some (attacker, walker) else none
+    | _ => none
+
 /-- 506.4: a permanent that left the battlefield (or became a new object) or stopped being a
 creature is removed from combat -/
 def prune (s : CC) : CC :=
   let a' := s.atk.filter (onBfId s.c.ps.s.g)
   { s with atk := a', blk := s.blk.filter fun b => onBfId s.c.ps.s.g b.1 && a'.contains b.2,
-           bands := s.bands.map (·.filter a'.contains) }   -- 702.22f: removed from combat, removed from its band
+           bands := s.bands.map (·.filter a'.contains)
+           retiredWalkerTargets := rememberRemovedWalkers s a' }   -- 702.22f: removed from combat, removed from its band
 
 /-- 506.4: a creature that becomes a battle leaves the attack and block lists. -/
 theorem prune_battle_removed (s : CC) (i : Nat)
@@ -298,20 +311,54 @@ def fightAsg (g : Game) (ds atk : List Nat) (blk : List (Nat × Nat)) (dp : Nat 
 /-- A planeswalker can receive combat damage as an attack target only while
 it is still a planeswalker on the battlefield. -/
 def planeswalkerDestination (s : CC) (w : Nat) : Bool :=
-  (permOf s.c.ps.s.g w).any (·.pw)
+  livePlaneswalker s.c.ps.s.g w
+
+def planeswalkerAttackLive (s : CC) (attacker walker : Nat) : Bool :=
+  !s.retiredWalkerTargets.contains (attacker, walker) && planeswalkerDestination s walker
+
+theorem prune_remembers_walker_attack (s : CC) (attacker walker : Nat) :
+    (attacker, walker) ∈ (prune s).retiredWalkerTargets ↔
+      attacker ∈ (prune s).atk ∧ s.dfd attacker = .pw walker ∧
+        ((attacker, walker) ∈ s.retiredWalkerTargets ∨ planeswalkerDestination s walker = false) := by
+  change (attacker, walker) ∈ rememberRemovedWalkers s (prune s).atk ↔ _
+  unfold rememberRemovedWalkers
+  rw [List.mem_filterMap]
+  constructor
+  · rintro ⟨id, kept, found⟩
+    cases target : s.dfd id with
+    | pl _ => simp [target] at found
+    | battle _ => simp [target] at found
+    | pw destination =>
+      simp only [target] at found
+      split at found
+      · rename_i removed
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj found)
+        exact ⟨kept, target, by
+          simpa [planeswalkerDestination, Bool.or_eq_true, List.contains_iff_mem] using removed⟩
+      · contradiction
+  · rintro ⟨kept, target, removed⟩
+    refine ⟨attacker, kept, ?_⟩
+    rcases removed with retired | gone
+    · simp [target, retired]
+    · simp [target, show livePlaneswalker s.c.ps.s.g walker = false from gone]
+
+theorem retired_walker_attack_stays_removed (s : CC) (attacker walker : Nat)
+    (removed : (attacker, walker) ∈ s.retiredWalkerTargets) :
+    planeswalkerAttackLive s attacker walker = false := by
+  simp [planeswalkerAttackLive, removed]
 
 /-- A removed planeswalker cannot receive an attacker’s excess damage. An
 object that is still blocking can receive damage as a blocker. -/
 def planeswalkerAssignmentOK (s : CC) (e : Nat × Tgt × Nat) : Bool :=
   match s.dfd e.1, e.2.1 with
   | .pw w, .obj t =>
-      w != t || !s.atk.contains e.1 || s.blk.contains (t, e.1) || planeswalkerDestination s w
+      w != t || !s.atk.contains e.1 || s.blk.contains (t, e.1) || planeswalkerAttackLive s e.1 w
   | _, _ => true
 
 /-- 702.19e: a trampler can use the recorded defending seat when
 the planeswalker it was attacking has left combat. -/
 def trampleWalkerDefender (s : CC) (attacker walker : Nat) : Option Nat :=
-  if planeswalkerDestination s walker || !trampleOverPlaneswalkers s.c.ps.s.g attacker then none
+  if planeswalkerAttackLive s attacker walker || !trampleOverPlaneswalkers s.c.ps.s.g attacker then none
   else (s.ddef (.pw walker)).filter (liveP s.c.ps.s.g)
 
 def combatDamageDestination (s : CC) (attacker : Nat) : ATgt :=
@@ -326,7 +373,7 @@ def walkerSpill (s : CC) (entry : Nat × Tgt × Nat) : Option Nat :=
   let g := s.c.ps.s.g
   match s.dfd entry.1, entry.2.1 with
   | .pw walker, .pl player =>
-    if s.atk.contains entry.1 && trampleOverPlaneswalkers g entry.1 && planeswalkerDestination s walker &&
+    if s.atk.contains entry.1 && trampleOverPlaneswalkers g entry.1 && planeswalkerAttackLive s entry.1 walker &&
         liveP g player && (findBf g walker).any (fun o => ctlLive g o == player) then some walker
     else none
   | _, _ => none
@@ -379,7 +426,7 @@ theorem fightAsgC_removed_planeswalker (s : CC) (ds : List Nat) (a w n : Nat)
     (ha : a ∈ s.atk) (hd : s.dfd a = .pw w) (hb : (w, a) ∉ s.blk)
     (hp : planeswalkerDestination s w = false) : fightAsgC s ds asg = [] := by
   have no : planeswalkerAssignmentOK s (a, .obj w, n) = false := by
-    simp [planeswalkerAssignmentOK, ha, hd, hb, hp]
+    simp [planeswalkerAssignmentOK, planeswalkerAttackLive, ha, hd, hb, hp]
   unfold fightAsgC
   split
   · rename_i h
@@ -397,7 +444,7 @@ def combatDamageAvailable (s : CC) (a : Nat) : Bool :=
         ((permOf s.c.ps.s.g b).any fun p => p.pw && !p.hasType SB.CT.battle) ||
         s.c.ps.s.g.atkB.any (fun link =>
           link.attacker == a && link.battle == b && link.live s.c.ps.s.g)
-  | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerDestination s w ||
+  | .pw w => !s.atk.contains a || s.blk.any (·.2 == a) || planeswalkerAttackLive s a w ||
       (trampleWalkerDefender s a w).isSome
   | .pl player => !s.atk.contains a || s.blk.any (·.2 == a) || liveP s.c.ps.s.g player
 
@@ -414,7 +461,7 @@ theorem no_planeswalker_damage (s : CC) (a w : Nat) (ha : a ∈ s.atk) (hd : s.d
     (hb : (s.blk.any (·.2 == a)) = false) (hp : planeswalkerDestination s w = false)
     (noTrample : trampleWalkerDefender s a w = none) : a ∉ stepDealersC s := by
   have h : combatDamageAvailable s a = false := by
-    simp [combatDamageAvailable, hd, hb, hp, ha, noTrample]
+    simp [combatDamageAvailable, planeswalkerAttackLive, hd, hb, hp, ha, noTrample]
   simp [stepDealersC, h]
 
 theorem trampleWalker_destination (s : CC) (attacker walker player : Nat)
@@ -610,6 +657,7 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
     { s with
       c := (TMove.attack ap as).applyT R ctr cpy dest tgt legal s.c,
       atk := attackersOK ap as s.c.ps.s.g, blk := [], attacksDeclared := true, blocksDeclared := false,
+      retiredWalkerTargets := []
       dfd := fun _ => .pl ((ap + 1) % R.table.n), stage := 0, snapFS := [], snapDS := [], bands := [], ddef := fun _ => some ((ap + 1) % R.table.n) }
   | .attackAt ap as, s =>
     -- 506.3/508.1b: each attacker attacks an opponent, an opponent's planeswalker or an opponent-protected battle
@@ -620,13 +668,14 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
       c := atkSet s.c.ps.s.g attackers destination ((TMove.attack ap (ok.map (·.1))).applyT R ctr cpy dest tgt legal s.c),
       atk := attackers, blk := [], attacksDeclared := true, blocksDeclared := false,
       dfd := destination,
+      retiredWalkerTargets := []
       stage := 0, snapFS := [], snapDS := [], bands := [],
       ddef := defOf s.c.ps.s.g s.prot }
   | .t .cleanup, s =>
     { s with
       c := TMove.cleanup.applyT R ctr cpy dest tgt legal s.c, atk := [], blk := [], chosenCombatDefender := none,
       attacksDeclared := false, blocksDeclared := false,
-      stage := 0, snapFS := [], snapDS := [], bands := [] }
+      stage := 0, snapFS := [], snapDS := [], bands := [], retiredWalkerTargets := [] }
   | .t m, s => { s with c := m.applyT R ctr cpy dest tgt legal s.c }
   -- 509.1a/802.4: untapped creatures of the player defending against that attacker (the attacked
   -- player, planeswalker controller or battle protector), each blocking a declared attacker
@@ -865,6 +914,7 @@ when not b, nothing (the record's fields are kept as they are) -/
 def absorbR (b : Bool) (s : CC) : CC :=
   let nr := if b then (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s) else []
   { s with joinedR := if b then s.c.ps.s.g.reatk.length else s.joinedR,
+           retiredWalkerTargets := s.retiredWalkerTargets.filter (fun pair => !nr.any (·.1 == pair.1))
            dfd := fun i => match nr.reverse.find? (·.1 == i) with
              | some e => e.2 | none => s.dfd i }
 
