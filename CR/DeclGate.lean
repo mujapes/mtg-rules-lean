@@ -123,6 +123,26 @@ theorem gate_checks_defender_restriction (D : DRules) (s : FC) (defender : Nat)
   have legal := Req.ok_legal _ _ _ _ (gate_atk accepted).2
   simpa [withDefenderAttackRules, Bool.and_eq_true] using legal
 
+/-- The gate compares whole legal declarations by the sum of their
+whole-group and defender-specific requirements. -/
+theorem gate_maximizes_combined_attack_requirements (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → ADecl → Bool) (requirements : FC → List (ADecl → Bool))
+    (attacks alternative : ADecl)
+    (accepted : gate (withDefenderAttackRules D defender restrict requirements) s (.attack attacks) = true)
+    (possible : alternative ∈ atkCands D s) (wholeLegal : D.aRestr s alternative = true)
+    (defenderLegal : restrict s (attacksFacing s defender alternative) = true) :
+    Req.count (D.aReqs s) alternative + Req.count (requirements s) (attacksFacing s defender alternative) ≤
+      Req.count (D.aReqs s) attacks + Req.count (requirements s) (attacksFacing s defender attacks) := by
+  let combined := withDefenderAttackRules D defender restrict requirements
+  have maximal := (gate_atk accepted).2
+  change Req.maxOK (combined.aRestr s) (combined.aReqs s) (atkCands D s) attacks = true at maximal
+  simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true] at maximal
+  have comparison := maximal.2 alternative possible
+  have legal : combined.aRestr s alternative = true := by
+    simp [combined, withDefenderAttackRules, wholeLegal, defenderLegal]
+  simp only [legal, Bool.not_true, Bool.false_or, decide_eq_true_eq] at comparison
+  simpa only [combined, defender_attack_requirement_count] using comparison
+
 /-- an accepted block is one of the possible ones (509.1a pairs) and obeys 509.1b/c -/
 theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :
     B ∈ blkCands s ∧ Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B = true := by
