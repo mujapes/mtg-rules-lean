@@ -393,6 +393,17 @@ private def submitDefenderBlocks (start : FC) (groups : List (Nat × DeclGate.BD
   | _ => false
 #guard (submitDefenderBlocks twoDefenderBlockDeclaration [(1, [(9, 5)])] 2 []).isNone
 
+private def menaceBlockDeclaration : FC :=
+  let s := twoDefenderBlockDeclaration
+  let objects := s.cc.c.ps.s.g.objs.map fun o =>
+    if o.p.id == 5 then { o with p.kw := 2 ^ SB.Flag.menace } else o
+  { s with cc.c.ps.s.g.objs := objects }
+
+#guard !DeclGate.gate twoDefenderBlockRules menaceBlockDeclaration (.block [(9, 5), (11, 7)])
+#guard DeclGate.gate twoDefenderBlockRules menaceBlockDeclaration (.block [(11, 7)])
+#guard (submitDefenderBlocks menaceBlockDeclaration [] 1 []).isSome
+#guard (submitDefenderBlocks menaceBlockDeclaration [] 1 [(9, 5)]).isNone
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

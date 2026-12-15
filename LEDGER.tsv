@@ -976,7 +976,7 @@ rule	class	status	theorem	needs	note
 509.1	behaviour	partial	CovR95a.block_illegal_pair_rollback	Complete declaration legality across defending players	The canonical input rejects a repeated declaration, a duplicate pair, or any declaration whose proposed pairs fail the modeled restrictions.
 509.1a	behaviour	partial	DeclM.declared_blocker_not_battle	Complete blocker declaration and variant limits	The loop rejects battles as blockers. DeclM.block_eligible connects accepted pairs to the defending player and the declared attacking creature.
 509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
-509.1c	behaviour	proved	BlockGame.blocked_max		
+509.1c	behaviour	proved	BlockGame.blocked_max; DeclGate.blkCands_proposal		 The candidate search excludes declarations the canonical block checks would reject.
 509.1d	behaviour	open	CostGate.CRules	block cost lives in CRules oracle field; need machine-computed block cost	block cost lives in CRules oracle field; need machine-computed block cost | W3 open: block costs: as 508.1g for CMove.block
 509.1e	behaviour	open		S509-DeclareBlockersStep	W3 open: as 509.1d
 509.1f	behaviour	proved-guarded	CostGate.unpaid_block	Block costs	A block declaration on the cost-gated path is refused entirely if the defending player cannot pay its supplied mana cost. The declaration and pool stay unchanged. Other kinds of block costs remain open.

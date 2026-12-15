@@ -13,7 +13,7 @@ GAPS 252. `CMove.apply0` accepted ANY attack/block declaration made of eligible 
                the permanents' abilities and resolved effects, like `Rules.abil`);
 * `atkCands` : EVERY attack the active player could declare in that state: each eligible
                creature (508.1a) attacks nothing or one of the possible targets;
-* `blkCands` : every subset of the possible (blocker, attacker) pairs (509.1a);
+* `blkCands` : subsets of possible (blocker, attacker) pairs that pass the combined block checks;
 * `gate`     : the declaration is one of those candidates and `Req.maxOK` over them;
                repeat declarations are refused and other inputs pass;
 * `dstep`    : a refused declaration changes nothing (the player must declare again).
@@ -143,7 +143,16 @@ def blkPairs (s : FC) : BDecl :=
     ((blkDef s.cc a).toList).flatMap fun d =>
       (eligibleB s.cc.c.ps.s.g d [a]).filter fun p => declaredBlockEvasion s.cc.c.ps.s.g d p.1 p.2
 
-def blkCands (s : FC) : List BDecl := subsets (blkPairs s)
+def blkCands (s : FC) : List BDecl :=
+  (subsets (blkPairs s)).filter (blockProposalOK { s.cc with blocksDeclared := false })
+
+theorem blkCands_proposal (s : FC) (blocks : BDecl) (fresh : s.cc.blocksDeclared = false)
+    (candidate : blocks ∈ blkCands s) : blockProposalOK s.cc blocks = true := by
+  have legal := (List.mem_filter.mp candidate).2
+  have same : { s.cc with blocksDeclared := false } = s.cc :=
+    congrArg (fun declared => { s.cc with blocksDeclared := declared }) fresh.symm
+  rw [same] at legal
+  exact legal
 
 /-- Defenders who have an attacker to block, in turn order from the
 active player. A defender with no blocks still submits an empty group. -/
@@ -399,7 +408,9 @@ theorem exists_ok (D : DRules) (s : FC) :
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩,
    fun hfirst h => by
-     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_subsets _, h⟩
+     have empty : [] ∈ blkCands s := List.mem_filter.mpr
+       ⟨nil_subsets _, by simp [blockProposalOK, blkDecl, menaceKeep]⟩
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], empty, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩⟩
 
 end CR.DeclGate
