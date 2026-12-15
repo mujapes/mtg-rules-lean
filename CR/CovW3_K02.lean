@@ -249,6 +249,18 @@ theorem reselect_consumes_pending_requests (s : CC) :
   dsimp [absorbR]
   simp
 
+/-- A combat move with an exhausted reselection queue has the same
+absorption result as a move that only processes entry into combat. -/
+theorem move_absorbs_only_entries_when_reselections_exhausted (m : CMove) (s : CC)
+    (exhausted : s.joinedR = s.c.ps.s.g.reatk.length) :
+    absorbM m s = absorb s := by
+  have joinedExhausted : (absorb s).joinedR = (absorb s).c.ps.s.g.reatk.length := exhausted
+  cases check : isChk m
+  · simp [absorbM, check, absorbR, joinedExhausted]
+    exact
+      congrArg (fun offset => { absorb s with joinedR := offset }) joinedExhausted.symm
+  · simp [absorbM, check, absorbR]
+
 /-- The priority check leaves pending reselections for the next move. -/
 theorem priority_check_keeps_pending_reselections (m : CMove) (s : CC)
     (check : isChk m = true) :
