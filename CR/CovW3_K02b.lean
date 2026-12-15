@@ -269,4 +269,27 @@ private def endedIntoNewCombat : FC :=
 #guard endedIntoNewCombat.pos.step == .beginCombat
 #guard endedIntoNewCombat.cc.chosenCombatDefender == some 2
 
+private def afterSkippedUntap : FC :=
+  let fourPlayers := { pending.cc.c.ps.s.g with pls := List.replicate 4 player }
+  let configured := withCombatRanges fourPlayers (fun _ => some 1)
+  let afterDeparture := { configured with
+    pls := [player, { player with lost := true }, player, player] }
+  let start := { pending with
+    pos := ⟨1, 0, .cleanup⟩
+    cc.atk := []
+    cc.c.ps.s.g := afterDeparture
+    cc.c.ps.s.stack := []
+    cc.c.ps.stepDone := true }
+  let rules := { reselectionRules (.pl 2) with
+    table := ⟨4, by decide⟩, skips := fun pos => pos.step == .untap }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false [.m .pass]
+    (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+#guard afterSkippedUntap.pos.turn == 2
+#guard afterSkippedUntap.pos.step == .untap
+#guard afterSkippedUntap.cc.c.ps.stepDone
+#guard !afterSkippedUntap.cc.c.ps.s.g.evs.contains (.begin (stepCode .untap) afterSkippedUntap.pos.active)
+#guard combatRangeRing 4 afterSkippedUntap.cc.c.ps.s.g == [0, 2, 3]
+
 end CR.CovW3_K02b
