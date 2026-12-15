@@ -291,9 +291,21 @@ theorem exch_all_or_nothing (a b : Nat) (g : Game) (h : (present g a && present 
   simp only [exchCtlE, EffI.run, h, Bool.false_eq_true, ite_false]
   rw [if_neg (fun h => absurd h.1 (by decide))]; rfl
 
+private theorem phased_after_gain (g : Game) (id player target : Nat) :
+    phasedEffectTarget (onObj g id (fun o => { o with p := gainCtl { o.p with bctl := some (baseCtl o) } player })) target =
+      phasedEffectTarget g target := by
+  unfold phasedEffectTarget onObj
+  rw [List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro o _
+  simp only [Function.comp_apply]
+  split <;> simp
+
 /-- THEOREM (701.12b): permanents of different (live) controllers swap controllers; permanents of
 the same controller: the exchange does nothing -/
-theorem exch_control (a b : Nat) (g : Game) (ha : present g a = true) (hb : present g b = true) :
+theorem exch_control (a b : Nat) (g : Game) (ha : present g a = true) (hb : present g b = true)
+    (phaseA : phasedEffectTarget g a = false) (phaseB : phasedEffectTarget g b = false) :
     (ctrlAt g a = ctrlAt g b → (exchCtlE a b).run g = g) ∧
     (ctrlAt g a ≠ ctrlAt g b → liveP g (ctrlAt g a) = true → liveP g (ctrlAt g b) = true →
       ctrlAt ((exchCtlE a b).run g) a = ctrlAt g b ∧ ctrlAt ((exchCtlE a b).run g) b = ctrlAt g a) := by
@@ -304,8 +316,16 @@ theorem exch_control (a b : Nat) (g : Game) (ha : present g a = true) (hb : pres
     simp only [exchCtlE, EffI.run, ha, hb, Bool.and_self, ite_true]
     rw [if_pos (by simp [hne])]
     simp only [EffI.run]
-    simp only [hlb, Bool.true_eq_false, ite_false]
-    rw [if_neg (by simp only [Bool.not_eq_false]; exact hla)]
+    simp only [hlb, phaseA, Bool.true_eq_false, Bool.false_eq_true, or_self, ite_false]
+    have phaseAfter : phasedEffectTarget
+        ({ onObj g a (fun o => { o with p := gainCtl { o.p with bctl := some (baseCtl o) } (ctrlAt g b) }) with
+          ctleffs := g.ctleffs ++ [(a, ctrlAt g b, .game)] }) b = false := by
+      change phasedEffectTarget (onObj g a _) b = false
+      rw [phased_after_gain, phaseB]
+    have liveAfter : liveP
+        ({ onObj g a (fun o => { o with p := gainCtl { o.p with bctl := some (baseCtl o) } (ctrlAt g b) }) with
+          ctleffs := g.ctleffs ++ [(a, ctrlAt g b, .game)] }) (ctrlAt g a) = true := hla
+    simp only [liveAfter, phaseAfter, Bool.true_eq_false, Bool.false_eq_true, or_self, ite_false]
     have hpa := (present_iff g a).symm.trans ha
     have hpb := (present_iff g b).symm.trans hb
     constructor

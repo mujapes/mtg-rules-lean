@@ -75,7 +75,7 @@ theorem amass_counters (pl ty n a : Nat) (g : Game) :
         if h = 1 then .prims 0 [] else .typeC a false 0 false [ty] false)).run g =
       if hasSub (runPrims 0 g [.plus a n]) a ty then runPrims 0 g [.plus a n]
       else (EffI.typeC a false 0 false [ty] false).run (runPrims 0 g [.plus a n]) := by
-  simp only [EffI.run]; split <;> simp_all [EffI.run, runPrims]
+  simp only [EffI.run]; split <;> simp_all [EffI.run, runPrims] <;> rfl
 
 theorem amass_reference (player ty n key : Nat) (next : Option Nat → EffI) (g : Game) :
     let ready := (prepareArmy player ty).run g
