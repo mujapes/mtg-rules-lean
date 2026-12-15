@@ -241,9 +241,34 @@ theorem ctlW_ok (s : WG) (h : WOK s) : WOK (ctlW s) := by
 
 def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
 
+private def beforeDeparturePrune (R : Rules) (s : FC) : CC :=
+  retireWalkerControlTargets s.cc { s.cc with c := settleC R (pcs s) }
+
+def purgeKeepsController (R : Rules) (s : FC) (object : Nat) : Bool :=
+  !combatControllerChanged s.cc (beforeDeparturePrune R s) object
+
 def purgeFC (R : Rules) (s : FC) : FC :=
-  let cc := prune (retireWalkerControlTargets s.cc { s.cc with c := settleC R (pcs s) })
-  { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
+  let cc := prune (pruneChangedCreatureControllers false s.cc (beforeDeparturePrune R s))
+  { s with cc := { cc with
+    prot := repairProtector cc.c.ps.s.g cc.prot
+    retiredDef := rememberDefenders s.cc cc } }
+
+theorem purgeFC_remembers_removed_attacker (R : Rules) (s : FC) (attacker : Nat)
+    (before : attacker ∈ s.cc.atk) (after : attacker ∉ (purgeFC R s).cc.atk) :
+    (purgeFC R s).cc.retiredDef.lookup attacker = some (blkDef s.cc attacker) :=
+  rememberDefenders_removed _ _ _ before after
+
+theorem purgeFC_state (R : Rules) (s : FC) :
+    (purgeFC R s).cc.c = settleC R (pcs s) := rfl
+
+theorem purge_keeps_attacker_before_type_check (R : Rules) (s : FC) (id : Nat)
+    (attacking : id ∈ s.cc.atk) (controller : purgeKeepsController R s id = true)
+    (onBoard : onBfId (purgeFC R s).cc.c.ps.s.g id = true) :
+    id ∈ (purgeFC R s).cc.atk := by
+  have same : combatControllerChanged s.cc (beforeDeparturePrune R s) id = false := by
+    simpa [purgeKeepsController] using controller
+  have retained := unchanged_attacker_retained s.cc (beforeDeparturePrune R s) id attacking same
+  exact List.mem_filter.mpr ⟨retained, onBoard⟩
 
 /-- 702.143f: the departure step publishes the identity while the
 foretold card is still available to the reveal operation. -/

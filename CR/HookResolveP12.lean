@@ -127,7 +127,8 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
              ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c k.1)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
-    (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
+    (hl : (∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) ∧
+      purgeKeepsController R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)) k.1 = true) :
     AtkK k (lstep R ctr cpy dest tgt legal X a s i).cc := by
   have h0 : AtkK k (gstep R ctr cpy dest tgt legal X a s i).cc := by
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
@@ -135,10 +136,10 @@ theorem lstep_atk_keyK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
   have k1 := dnFC_key X _ k hdn h0.2
   have h1 : AtkK k (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc :=
     ⟨dnFC_keep _ _ _ h0.1 (onBfId_of_keyC _ k hz (hcr _) k1), k1⟩
-  have k2 := purgeFC_key R _ k hz hl (fun _ => True) (fun _ => trivial) (fun _ _ => trivial)
+  have k2 := purgeFC_key R _ k hz hl.1 (fun _ => True) (fun _ => trivial) (fun _ _ => trivial)
     (fun t _ => hsafe t) h1.2
   have h2 : AtkK k (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc :=
-    ⟨purgeFC_keep _ _ _ h1.1 (onBfId_of_keyC _ k hz (hcr _) k2), k2⟩
+    ⟨purgeFC_keep _ _ _ h1.1 (onBfId_of_keyC _ k hz (hcr _) k2) hl.2, k2⟩
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
   exact annFC_atkK _ _ _ _ _ _ _ _ k hz hsafe hcr hrAnn h2
 
@@ -162,8 +163,8 @@ theorem check_dfd (R ctr cpy dest tgt legal X n ap) (s : CC) (a : Nat) (h : a �
   unfold CMove.apply
   rw [prune_dfd]
   show (absorbR false (absorb _)).dfd a = _
-  rw [absorbR_false_dfd, absorb_dfd _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h)]
-  simp [keepPriorAttackers, logC, CMove.apply0]
+  rw [absorbR_false_dfd, absorb_dfd _ a (by simpa [keepPriorAttackers, logC, CMove.apply0, isChk, pruneChangedCreatureControllers, retireWalkerControlTargets] using h)]
+  simp [keepPriorAttackers, logC, CMove.apply0, isChk, pruneChangedCreatureControllers, retireWalkerControlTargets]
 
 /-- the combined invariant with the recorded defender d -/
 def DfdK (k : Nat × Zone × Bool × Nat × List Nat) (d : ATgt) (c : CC) : Prop := AtkK k c ∧ c.dfd k.1 = d
@@ -239,7 +240,8 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
              ∀ c, AgainNoRegeneration (rulesC final R) ctr cpy dest (tgtC final tgt) legal X final.pos.active c k.1)
     (hdn : let G := gstep R ctr cpy dest tgt legal X a s i
       k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g)
-    (hl : ∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) :
+    (hl : (∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) ∧
+      purgeKeepsController R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)) k.1 = true) :
     DfdK k d (lstep R ctr cpy dest tgt legal X a s i).cc := by
   have h0 : DfdK k d (gstep R ctr cpy dest tgt legal X a s i).cc := by
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
@@ -247,10 +249,10 @@ theorem lstep_dfdK (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
   have k1 := dnFC_key X _ k hdn h0.1.2
   have h1 : DfdK k d (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc :=
     ⟨⟨dnFC_keep _ _ _ h0.1.1 (onBfId_of_keyC _ k hz (hcr _) k1), k1⟩, h0.2⟩
-  have k2 := purgeFC_key R _ k hz hl (fun _ => True) (fun _ => trivial) (fun _ _ => trivial)
+  have k2 := purgeFC_key R _ k hz hl.1 (fun _ => True) (fun _ => trivial) (fun _ _ => trivial)
     (fun t _ => hsafe t) h1.1.2
   have h2 : DfdK k d (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc :=
-    ⟨⟨purgeFC_keep _ _ _ h1.1.1 (onBfId_of_keyC _ k hz (hcr _) k2), k2⟩, h1.2⟩
+    ⟨⟨purgeFC_keep _ _ _ h1.1.1 (onBfId_of_keyC _ k hz (hcr _) k2) hl.2, k2⟩, h1.2⟩
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
   unfold annFC; split
   · exact h2
@@ -285,7 +287,8 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
     (∀ q : Nat × Zone × Bool × Nat × List Nat, q.1 = G.fresh →
       let G' := gstep R ctr cpy dest tgt legal X a s i
       q.1 ∉ X.dnFlipL (X.dnBecome G'.cc.c.ps.s.g G'.dn) G'.cc.c.ps.s.g) →
-    (∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) →
+    ((∀ p, lostAt (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g p = false) ∧
+      purgeKeepsController R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)) G.fresh = true) →
     (∀ q : Nat × Zone × Bool × Nat × List Nat, q.1 = G.fresh →
       let P := purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))
       ∀ cc : CC, KeyK q cc.c.ps.s (fcAgain (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active cc).c.ps.s) →
@@ -316,7 +319,7 @@ theorem run_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll 
     ⟨by rw [hk1']; exact apply_pass_atk _ _ _ _ _ _ _ c _ hjd hjo hrPass, ⟨y, by (try rw [capply_pass]); rw [he'.1]; exact hy, rfl⟩⟩
     (fun t o' ho' e' => hsafe t o' ho' (hid' o' e').1 (hid' o' e').2)
     (fun g o' ho' e' => hcr g o' ho' (hid' o' e').1 (hid' o' e').2)
-    (by simpa [hk1'] using hrMove) (by simpa [hk1'] using hrAnn) (hdn _ hk1') hl
+    (by simpa [hk1'] using hrMove) (by simpa [hk1'] using hrAnn) (hdn _ hk1') ⟨hl.1, by simpa [hk1'] using hl.2⟩
   have r1 := r.1; rw [hk1'] at r1; exact r1
 
 end CR.HookResolve

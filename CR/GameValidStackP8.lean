@@ -123,7 +123,7 @@ theorem rememberDefenders_removed (before after : CC) (a : Nat)
   apply lookup
   simp [hb, ha]
 
-private def combatControllerChanged (before after : CC) (id : Nat) : Bool :=
+def combatControllerChanged (before after : CC) (id : Nat) : Bool :=
   let changed := (permOf before.c.ps.s.g id).any fun previous =>
     (permOf after.c.ps.s.g id).any (fun current => current.ctrl != previous.ctrl)
   let events := after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length
@@ -174,6 +174,11 @@ def pruneChangedCreatureControllers (checkOnly : Bool) (before after : CC) : CC 
     blk := if checkOnly then after.blk else after.blk.filter (fun pair =>
       (!(before.blk.any (·.1 == pair.1)) || kept pair.1) && attackers.contains pair.2)
     bands := if checkOnly then after.bands else after.bands.map (·.filter attackers.contains) }
+
+theorem unchanged_attacker_retained (before after : CC) (id : Nat)
+    (attacking : id ∈ after.atk) (same : combatControllerChanged before after id = false) :
+    id ∈ (pruneChangedCreatureControllers false before after).atk := by
+  simp [pruneChangedCreatureControllers, attacking, same]
 
 theorem changed_attacker_controller_removed (before after : CC) (id : Nat)
     (attacking : id ∈ before.atk) (previous current : SB.Perm)

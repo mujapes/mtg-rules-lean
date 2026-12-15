@@ -41,7 +41,7 @@ theorem check_keep (R ctr cpy dest tgt legal X n ap) (s : CC) (a : Nat) (h : a �
   unfold CMove.apply at hb ⊢
   refine prune_keep (pruneRegenerated s _) a ?_ hb
   apply (pruneRegenerated_attacker _ _ _).mpr
-  exact ⟨absorb_keep _ a (by simpa [keepPriorAttackers, logC, CMove.apply0] using h), hr⟩
+  exact ⟨absorb_keep _ a (by simpa [keepPriorAttackers, logC, CMove.apply0, isChk, pruneChangedCreatureControllers, retireWalkerControlTargets] using h), hr⟩
 
 theorem fcRound_keep (R ctr cpy dest tgt legal X ap) (pre cc : CC) (a : Nat) (h : a ∈ cc.atk)
     (hb : onBfId (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.g a = true)
@@ -80,8 +80,9 @@ theorem dnFC_keep (X : RCtx) (s : FC) (a : Nat) (h : a ∈ s.cc.atk)
   prune_keep _ a h hb
 
 theorem purgeFC_keep (R : Rules) (s : FC) (a : Nat) (h : a ∈ s.cc.atk)
-    (hb : onBfId (purgeFC R s).cc.c.ps.s.g a = true) : a ∈ (purgeFC R s).cc.atk :=
-  prune_keep _ a h hb
+    (hb : onBfId (purgeFC R s).cc.c.ps.s.g a = true)
+    (control : purgeKeepsController R s a = true) : a ∈ (purgeFC R s).cc.atk :=
+  purge_keeps_attacker_before_type_check R s a h control hb
 
 /-- the move inside fcAct, then its trigger round and one announce round (117.5) -/
 -- SUSPECT (R76, ∀-state hb1/hb2, unsat not proved): superseded by HookResolveP13.fcAct_atkR
@@ -134,7 +135,8 @@ theorem lstep_atk_keep (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true ∧
       AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c F)
     (hdn : onBfId (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g F = true)
-    (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true)
+    (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true ∧
+      purgeKeepsController R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)) F = true)
     (han : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) R)
       ctr cpy dest (tgtC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) tgt) legal X
       (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true ∧
@@ -145,7 +147,7 @@ theorem lstep_atk_keep (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     rw [gstep_pass_cc R ctr cpy dest tgt legal X a s i hg hi hd hb]
     exact fcAct_keep _ _ _ _ _ _ _ _ _ _ F hM hb1 hb2
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
-  exact annFC_keep _ _ _ _ _ _ _ _ F (purgeFC_keep _ _ F (dnFC_keep _ _ F h0 hdn) hpu) han
+  exact annFC_keep _ _ _ _ _ _ _ _ F (purgeFC_keep _ _ F (dnFC_keep _ _ F h0 hdn) hpu.1 hpu.2) han
 
 /-- THEOREM (702.190b + 508.4 + 506.4 frame on lstep): the pass resolving an untargeted sneak-paid
 permanent spell; in the next loop state the new permanent F is on the battlefield tapped AND
@@ -197,7 +199,8 @@ theorem lstep_sneak_attacking (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) 
     (hb2 : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c).c.ps.s.g F = true ∧
       AgainNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c F)
     (hbd : onBfId (dnFC X (gstep R ctr cpy dest tgt legal X a s i)).cc.c.ps.s.g F = true)
-    (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true)
+    (hpu : onBfId (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).cc.c.ps.s.g F = true ∧
+      purgeKeepsController R (dnFC X (gstep R ctr cpy dest tgt legal X a s i)) F = true)
     (han : ∀ c : CC, F ∈ c.atk → onBfId (fcAgain (rulesC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) R)
       ctr cpy dest (tgtC (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))) tgt) legal X
       (purgeFC R (dnFC X (gstep R ctr cpy dest tgt legal X a s i))).pos.active c).c.ps.s.g F = true ∧

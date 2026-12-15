@@ -60,7 +60,7 @@ theorem purgeFC_key (R : Rules) (s : FC) (k : Nat × Zone × Bool × Nat × List
     refine ⟨ctlO (purgeAll s.cc.c.ps.s).g o, ?_, (ctlO_key _ _).trans hk⟩
     simp only [pcs, ctlW, ctlG, setCtl, purgeAll, purgeFold_none _ _ hl]
     exact List.mem_map_of_mem ho
-  simp only [purgeFC, prune, settleC]
+  simp only [purgeFC_state, settleC]
   split
   · exact h1
   · simp only [TMove.apply, setGame]

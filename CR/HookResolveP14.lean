@@ -291,7 +291,7 @@ theorem lstep_dfdR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     ReachNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 k.1 →
     k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g →
     (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
-    (∀ p, lostAt D.cc.c.ps.s.g p = false) →
+    ((∀ p, lostAt D.cc.c.ps.s.g p = false) ∧ purgeKeepsController R D k.1 = true) →
     (∀ t, PReach D t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
@@ -306,8 +306,8 @@ theorem lstep_dfdR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     exact fcAct_dfdR _ _ _ _ _ _ _ _ _ _ k d hz hs1 hc1 hr1 hM
   have k1 := dnFC_key X _ k hdn h0.1.2
   have h1 : DfdK k d D.cc := ⟨⟨dnFC_keep _ _ _ h0.1.1 (onBfId_of_keyC _ k hz hcD k1), k1⟩, h0.2⟩
-  have k2 := purgeFC_keyR R D k hz hl hsP h1.1.2
-  have h2 : DfdK k d P.cc := ⟨⟨purgeFC_keep _ _ _ h1.1.1 (onBfId_of_keyC _ k hz (hc2 _ .base) k2), k2⟩, h1.2⟩
+  have k2 := purgeFC_keyR R D k hz hl.1 hsP h1.1.2
+  have h2 : DfdK k d P.cc := ⟨⟨purgeFC_keep _ _ _ h1.1.1 (onBfId_of_keyC _ k hz (hc2 _ .base) k2) hl.2, k2⟩, h1.2⟩
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
   unfold annFC; split
   · exact h2

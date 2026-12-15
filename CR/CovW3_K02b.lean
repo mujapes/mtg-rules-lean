@@ -339,6 +339,18 @@ private def combatControlResolution (object : Nat) : CC :=
   (permOf returned.cc.c.ps.s.g 13).any (fun walker => walker.ctrl == 1) &&
     !(planeswalkerAttackLive returned.cc 5 13)
 
+private def creatureControlReconciliation (object : Nat) : FC :=
+  let combat := { walkerControlStart with
+    blk := [(13, 5)]
+    c.ps.s.g.ctleffs := [(object, 2, .game)]
+    c.ps.stepDone := true }
+  GameLeaveAll.purgeFC (reselectionRules (.pl 1)) { pending with cc := combat }
+
+#guard (creatureControlReconciliation 5).cc.atk.isEmpty &&
+  (creatureControlReconciliation 5).cc.retiredDef.lookup 5 == some (some 1)
+#guard (creatureControlReconciliation 13).cc.atk == [5] &&
+  (creatureControlReconciliation 13).cc.blk.isEmpty
+
 private def passes : List FIn := [.m .pass, .m .pass, .m .pass]
 
 private def resolvedFrom (start : FC) (target : ATgt) (options : MultiR102.MP) : FC :=

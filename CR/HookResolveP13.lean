@@ -124,7 +124,7 @@ theorem purgeFC_keyR (R : Rules) (s : FC) (k : Nat × Zone × Bool × Nat × Lis
     refine ⟨ctlO (purgeAll s.cc.c.ps.s).g o, ?_, (ctlO_key _ _).trans hk⟩
     simp only [pcs, ctlW, ctlG, setCtl, purgeAll, purgeFold_none _ _ hl]
     exact List.mem_map_of_mem ho
-  simp only [purgeFC, prune, settleC]
+  simp only [purgeFC_state, settleC]
   split
   · exact h1
   · simp only [TMove.apply, setGame]
@@ -165,7 +165,7 @@ theorem lstep_atk_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     ReachNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 k.1 →
     k.1 ∉ X.dnFlipL (X.dnBecome G.cc.c.ps.s.g G.dn) G.cc.c.ps.s.g →
     (∀ o ∈ D.cc.c.ps.s.g.objs, keyOf o = k → o.p.isCreature = true ∧ o.p.hasType SB.CT.battle = false) →
-    (∀ p, lostAt D.cc.c.ps.s.g p = false) →
+    ((∀ p, lostAt D.cc.c.ps.s.g p = false) ∧ purgeKeepsController R D k.1 = true) →
     (∀ t, PReach D t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false) →
@@ -180,8 +180,8 @@ theorem lstep_atk_keyR (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) (i : FI
     exact fcAct_atkR _ _ _ _ _ _ _ _ _ _ k hz hs1 hc1 hr1 hM
   have k1 := dnFC_key X _ k hdn h0.2
   have h1 : AtkK k D.cc := ⟨dnFC_keep _ _ _ h0.1 (onBfId_of_keyC _ k hz hcD k1), k1⟩
-  have k2 := purgeFC_keyR R D k hz hl hsP h1.2
-  have h2 : AtkK k P.cc := ⟨purgeFC_keep _ _ _ h1.1 (onBfId_of_keyC _ k hz (hc2 _ .base) k2), k2⟩
+  have k2 := purgeFC_keyR R D k hz hl.1 hsP h1.2
+  have h2 : AtkK k P.cc := ⟨purgeFC_keep _ _ _ h1.1 (onBfId_of_keyC _ k hz (hc2 _ .base) k2) hl.2, k2⟩
   unfold lstep; rw [if_neg (by simp [hg, hpr]), if_neg (by simp [hw])]
   exact annFC_atkR _ _ _ _ _ _ _ P k hz hs2 hc2 hr2 h2
 
@@ -238,7 +238,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     ReachNoRegeneration (rulesC s R) ctr cpy dest (tgtC s tgt) legal X s.pos.active c0 G.fresh →
     G.fresh ∉ X.dnFlipL (X.dnBecome Gs.cc.c.ps.s.g Gs.dn) Gs.cc.c.ps.s.g →
     (∀ y ∈ D.cc.c.ps.s.g.objs, F y → y.p.isCreature = true ∧ y.p.hasType SB.CT.battle = false) →
-    (∀ p, lostAt D.cc.c.ps.s.g p = false) →
+    ((∀ p, lostAt D.cc.c.ps.s.g p = false) ∧ purgeKeepsController R D G.fresh = true) →
     (∀ t, PReach D t → ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
     (∀ t, WReach (rulesC P R) ctr cpy dest (tgtC P tgt) legal X P.pos.active P.cc t →
       ∀ y ∈ (wb t).objs, F y → SB.dies (bfView (wb t)) y.p = false) →
@@ -270,7 +270,7 @@ theorem run_sneak_attackingR (R : Rules) (ctr cpy dest tgt legal X a) (h : HKAll
     (fun c' hc o' ho' e' => hc1 c' hc o' ho' (hid' o' e'))
     (by simpa [hk1'] using hr1)
     (by rw [hk1']; exact hdn)
-    (fun o' ho' e' => hcD o' ho' (hid' o' e')) hl
+    (fun o' ho' e' => hcD o' ho' (hid' o' e')) ⟨hl.1, by simpa [hk1'] using hl.2⟩
     (fun t ht o' ho' e' => hsP t ht o' ho' (hid' o' e'))
     (fun t ht o' ho' e' => hs2 t ht o' ho' (hid' o' e'))
     (fun c' hc o' ho' e' => hc2 c' hc o' ho' (hid' o' e'))
