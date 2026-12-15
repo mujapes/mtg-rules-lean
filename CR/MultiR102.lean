@@ -67,6 +67,35 @@ def atkIn (M : MP) (n : Nat) (s : FC) (a : Nat) : ATgt → Bool
     | some c => defOK M n (gOf s) a c
     | none => false
 
+/-- Range for a reselection uses the attacking creature's controller.
+The battle permanent and its current protector must both be reachable. -/
+def reselectionInRange (M : MP) (n : Nat) (s : CC) (request : Nat × ATgt) : Bool :=
+  let g := s.c.ps.s.g
+  match permOf g request.1 with
+  | none => false
+  | some attacker =>
+    match M.rng attacker.ctrl with
+    | none => true
+    | some _ =>
+      match request.2 with
+      | .pl player => inR M n g attacker.ctrl player
+      | .pw walker => objIn M n g attacker.ctrl walker
+      | .battle battle => objIn M n g attacker.ctrl battle &&
+          (protNow g s.prot battle).any (inR M n g attacker.ctrl)
+
+theorem reselection_battle_range_requires_both (M : MP) (n : Nat) (s : CC)
+    (id battle : Nat) (attacker : SB.Perm) (range : Nat)
+    (source : permOf s.c.ps.s.g id = some attacker) (limited : M.rng attacker.ctrl = some range)
+    (allowed : reselectionInRange M n s (id, .battle battle) = true) :
+    objIn M n s.c.ps.s.g attacker.ctrl battle = true ∧
+    ∃ protector, protNow s.c.ps.s.g s.prot battle = some protector ∧
+      inR M n s.c.ps.s.g attacker.ctrl protector = true := by
+  simp only [reselectionInRange, source, limited, Bool.and_eq_true] at allowed
+  refine ⟨allowed.1, ?_⟩
+  cases protects : protNow s.c.ps.s.g s.prot battle with
+  | none => simp [protects] at allowed
+  | some protector => exact ⟨protector, rfl, by simpa [protects] using allowed.2⟩
+
 def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
   | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
   | .castC _ _ _ tg _ _ _ _ => tg.all (tgtIn M n (gOf s) s.cc.c.ps.holder)
@@ -157,7 +186,8 @@ theorem four_seat_reselection_range_gap :
     let options : MP := { rng := fun _ => some 1 }
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
-      (absorbR true combat).dfd 5 = .pl 2 := by decide
+      (absorbR true combat).dfd 5 = .pl 2 ∧
+      reselectionInRange options 4 combat (5, .pl 2) = false := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
 four-seat table, seat zero can reach protector one but not controller two. -/
@@ -180,7 +210,8 @@ theorem battle_reselection_requires_separate_controller_range :
     let options : MP := { rng := fun _ => some 1 }
     inR options 4 g 0 1 = true ∧ objIn options 4 g 0 9 = false ∧
       atkIn options 4 s 0 (.battle 9) = true ∧
-      reatkOK combat (5, .battle 9) = true := by decide
+      reatkOK combat (5, .battle 9) = true ∧
+      reselectionInRange options 4 combat (5, .battle 9) = false := by decide
 
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
