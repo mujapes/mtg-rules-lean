@@ -39,6 +39,31 @@ structure DRules where
   bRestr : FC → BDecl → Bool := fun _ _ => true          -- 509.1b
   bReqs  : FC → List (BDecl → Bool) := fun _ => []       -- 509.1c
 
+/-- Keep the proposed attacks aimed at one defending player, including
+attacks on planeswalkers they control or battles they protect. -/
+def attacksFacing (s : FC) (defender : Nat) (attacks : ADecl) : ADecl :=
+  attacks.filter fun entry => defOf s.cc.c.ps.s.g s.cc.prot entry.2 == some defender
+
+/-- Add defender-specific rules without narrowing the declaration seen
+by the existing whole-group rules. -/
+def withDefenderAttackRules (D : DRules) (defender : Nat)
+    (restrict : FC → ADecl → Bool) (requirements : FC → List (ADecl → Bool)) : DRules :=
+  { D with
+    aRestr := fun s attacks => D.aRestr s attacks && restrict s (attacksFacing s defender attacks)
+    aReqs := fun s => D.aReqs s ++ (requirements s).map (fun requirement attacks =>
+      requirement (attacksFacing s defender attacks)) }
+
+theorem mem_attacksFacing (s : FC) (defender : Nat) (attacks : ADecl) (entry : Nat × ATgt) :
+    entry ∈ attacksFacing s defender attacks ↔
+      entry ∈ attacks ∧ defOf s.cc.c.ps.s.g s.cc.prot entry.2 = some defender := by
+  simp [attacksFacing]
+
+theorem defender_attack_requirement_count (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → ADecl → Bool) (requirements : FC → List (ADecl → Bool)) (attacks : ADecl) :
+    Req.count ((withDefenderAttackRules D defender restrict requirements).aReqs s) attacks =
+      Req.count (D.aReqs s) attacks + Req.count (requirements s) (attacksFacing s defender attacks) := by
+  simp [withDefenderAttackRules, Req.count, List.filter_append, List.filter_map, Function.comp_def]
+
 /-- each creature: no attack, or attack one of `ts` -/
 def opts (ts : List ATgt) : List Nat → List ADecl
   | [] => [[]]
@@ -88,6 +113,15 @@ theorem repeat_block_refused (D : DRules) (s : FC) (B : BDecl) (h : s.cc.blocksD
 theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
     as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as = true := by
   simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
+
+/-- An accepted declaration satisfies the whole-group restriction
+and the restriction for the specified defender. -/
+theorem gate_checks_defender_restriction (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → ADecl → Bool) (requirements : FC → List (ADecl → Bool)) (attacks : ADecl)
+    (accepted : gate (withDefenderAttackRules D defender restrict requirements) s (.attack attacks) = true) :
+    D.aRestr s attacks = true ∧ restrict s (attacksFacing s defender attacks) = true := by
+  have legal := Req.ok_legal _ _ _ _ (gate_atk accepted).2
+  simpa [withDefenderAttackRules, Bool.and_eq_true] using legal
 
 /-- an accepted block is one of the possible ones (509.1a pairs) and obeys 509.1b/c -/
 theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :

@@ -2931,7 +2931,7 @@ rule	class	status	theorem	needs	note
 802.2	behaviour	proved	TeamR105.opp_defending	B2	
 802.2a	behaviour	partial	Choice.mem_defendingPlayersFor; Choice.choosePlayerRef_member; Choice.withDefendingPlayer_run	B2	For the supplied attackers, resolution selects one relevant current or recorded defender. Effects must supply the attacker references, and intra-effect removal still needs coverage.
 802.3	behaviour	proved	TeamR105.multi_attack_ok	B2	cited only in module header GameAtkTgt
-802.3a	behaviour	open		B2	
+802.3a	behaviour	partial	DeclGate.mem_attacksFacing; DeclGate.gate_checks_defender_restriction; DeclGate.defender_attack_requirement_count	B2	The declaration gate evaluates supplied whole-group rules over every proposed attack and supplied defender-specific rules over only the attacks directed at that defender. Card effects still need to supply the scoped rule data.
 802.3b	behaviour	proved	CovR95a.band_attacks_one_player		
 802.4	behaviour	open	GameValidAllP6.block_by_defender	needs APNAP multi-defender block declaration PARTIAL	needs APNAP multi-defender block declaration PARTIAL
 802.4a	behaviour	proved	CovR95a.block_only_own_attackers		
