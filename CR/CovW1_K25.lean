@@ -198,7 +198,8 @@ theorem arrange_keeps_graveyard (g : Game) (pl owner : Nat) (q : Game → GO →
     Visibility.graveyardCards ((EffI.arrange pl q top key depth).run g) owner =
       Visibility.graveyardCards g owner := by
   simp only [Visibility.graveyardCards, EffI.run, commitReorder, renewal_keeps_graveyard,
-    arrange_ordered_keeps_graveyard, Visibility.graveyardBefore, Visibility.graveyardPlacement]
+    arrange_ordered_keeps_graveyard]
+  rfl
 
 /-! ## scry / fateseal: freeze the top N, put the kept ones on top, the others on the bottom -/
 
