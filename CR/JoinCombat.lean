@@ -55,6 +55,35 @@ theorem new_attacker_has_eligible_request (s : CC) (id : Nat)
     simp only [List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at pending
     exact ⟨entry, pending.1, source, pending.2.1⟩
 
+/-- A pending request that passes the current checks adds its creature
+if it is not already attacking. -/
+theorem eligible_request_adds_attacker (s : CC) (entry : Nat × Nat × Nat)
+    (fresh : entry.1 ∉ s.atk) (pending : entry ∈ s.c.ps.s.g.joinAtk.drop s.joined)
+    (eligible : joinOK s.c.ps.s.g s.c.ps.active entry s.joined s.prot = true) :
+    entry.1 ∈ (absorb s).atk := by
+  apply List.mem_append_right
+  apply List.mem_eraseDups.mpr
+  apply List.mem_map.mpr
+  refine ⟨entry, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr pending, ?_⟩, rfl⟩
+  simp [eligible, fresh]
+
+/-- A join request leaves an existing attacker's destination unchanged. -/
+theorem absorb_keeps_existing_destination (s : CC) (id : Nat) (attacking : id ∈ s.atk) :
+    (absorb s).dfd id = s.dfd id := by
+  let g := s.c.ps.s.g
+  let requests := ((g.joinAtk.drop s.joined).eraseDups).filter fun entry =>
+    joinOK g s.c.ps.active entry s.joined s.prot && !s.atk.contains entry.1
+  have noneFound : requests.find? (·.1 == id) = none := by
+    apply List.find?_eq_none.mpr
+    intro entry present selected
+    have source := beq_iff_eq.mp selected
+    simp only [requests, List.mem_filter, List.mem_eraseDups, Bool.and_eq_true] at present
+    simpa [source, attacking] using present.2.2
+  change (match requests.find? (·.1 == id) with
+    | some entry => currentJoinDestination g (joinDestination entry.2)
+    | none => s.dfd id) = _
+  rw [noneFound]
+
 /-- A new attacker's recorded destination is the current destination of
 the eligible request selected by combat absorption. -/
 theorem new_attacker_has_recorded_destination (s : CC) (id : Nat)
