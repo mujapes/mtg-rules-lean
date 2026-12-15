@@ -1,3 +1,4 @@
+import CR.KwSneak
 import CR.ReplGame
 import CR.GameValidStack
 import CR.GameLand
@@ -883,6 +884,62 @@ def setTch (c : CS) (pl : Nat) (tc : List (Nat × List Tgt)) : CS :=
   { c with ps := { c.ps with s := { c.ps.s with tch :=
       (tc.filter (fun x => c.ps.s.plog.length ≤ x.1)).map (fun x => (x.1, pl, x.2)) ++ c.ps.s.tch } } }
 
+/-- The chosen alternative is the card's Sneak cost. -/
+def sneakChosen (g : Game) (name : Nat) (alternative : Option Nat) : Bool :=
+  alternative.any fun index => (g.ext KwSneak.sneakCardTag).any
+    (fun row => row.take 2 == [Int.ofNat name, Int.ofNat index])
+
+/-- 509.1h: removing the last blocker does not make its attacker
+unblocked. Use declarations from this combat as well as live blockers. -/
+def sneakBlocked (s : FC) (attacker : Nat) : Bool :=
+  let combat := s.cc.c.ps.s.g.evs.reverse.takeWhile fun
+    | .begin 4 _ => false
+    | _ => true
+  let latest := combat.findSome? fun
+    | .becomesBlocked id => if id == attacker then some true else none
+    | .unblocked id => if id == attacker then some false else none
+    | _ => none
+  s.cc.blk.any (·.2 == attacker) || latest.getD false
+
+/-- 702.190a: the first chosen return cost is the creature used for
+Sneak. It must still be an unblocked creature controlled by the caster. -/
+def sneakCastOK (R : Rules) (s : FC) (player name : Nat) (alternative : Option Nat) : Bool :=
+  let g := s.cc.c.ps.s.g
+  !sneakChosen g name alternative ||
+    (s.pos.step == .blockers && seatAllowed g s.pos.active player && s.cc.blocksDeclared &&
+      ((R.xret g g.fresh).head?).any (fun attacker =>
+        s.cc.atk.contains attacker && !sneakBlocked s attacker &&
+        (findBf g attacker).any (fun object =>
+          let live := UNow.uNow g.tbase g object object.p.id
+          live.ctrl == player && live.ty.cre &&
+            !(g.out.any (·.1 == attacker)) && object.p.ctrl == player)))
+
+theorem sneak_needs_blocker_step (R : Rules) (s : FC) (player name : Nat) (alternative : Option Nat)
+    (chosen : sneakChosen s.cc.c.ps.s.g name alternative = true)
+    (allowed : sneakCastOK R s player name alternative = true) :
+    s.pos.step = .blockers := by
+  simp only [sneakCastOK, chosen, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at allowed
+  exact allowed.1.1.1
+
+theorem sneak_needs_unblocked_attacker (R : Rules) (s : FC) (player name : Nat)
+    (alternative : Option Nat)
+    (chosen : sneakChosen s.cc.c.ps.s.g name alternative = true)
+    (allowed : sneakCastOK R s player name alternative = true) :
+    seatAllowed s.cc.c.ps.s.g s.pos.active player = true ∧ s.cc.blocksDeclared = true ∧
+    ∃ attacker, (R.xret s.cc.c.ps.s.g s.cc.c.ps.s.g.fresh).head? = some attacker ∧
+      s.cc.atk.contains attacker = true ∧ sneakBlocked s attacker = false := by
+  simp only [sneakCastOK, chosen, Bool.not_true, Bool.false_or, Bool.and_eq_true] at allowed
+  obtain ⟨⟨⟨_, turn⟩, declared⟩, paid⟩ := allowed
+  refine ⟨turn, declared, ?_⟩
+  cases cost : (R.xret s.cc.c.ps.s.g s.cc.c.ps.s.g.fresh).head? with
+  | none => simp [cost] at paid
+  | some attacker =>
+    simp only [cost, Option.any_some, Bool.and_eq_true, Bool.not_eq_true'] at paid
+    exact ⟨attacker, rfl, paid.1.1, paid.1.2⟩
+
+theorem sneak_gate_normal (R : Rules) (s : FC) (player name : Nat) :
+    sneakCastOK R s player name none = true := rfl
+
 /-- R57 (702.190b, 508.4): the ext 23 row [spell id, kind, target] for an attacking creature returned
 as the cast's cost part (Rules.xret), its defender read from the combat record before the cast -/
 def snkRow (dfd : Nat → ATgt) (sp a : Nat) : List Int :=
@@ -986,8 +1043,11 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
             altGate R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt &&
             ReplGame.castOK s.cc.c.ps.s.g o.p.id o.zone &&   -- R8 601.2a: the move to the stack through the one step (R9: and it stays a move to the stack)
-            castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
-          let R := { R with cost := castAnnouncedCost R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt adds, sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name (sorcW R o alt adds R.sorc) }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
+            (castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) &&
+             sneakCastOK R s (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) then   -- W2: split second (702.61a), mode/cost coupling (Rules.mOK)   -- 708.4 (R27); 601.2b game-state conditions on the alternative cost (R30)
+          let timing := fun n => !(n == o.p.name && sneakChosen s.cc.c.ps.s.g o.p.name alt) &&
+            sorcW R o alt adds R.sorc n
+          let R := { R with cost := castAnnouncedCost R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt adds, sorc := sorcL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name timing }   -- W2: type-derived timing, flash by cost choice   -- 701.65a, 702.170d (R31)
           let pn := phyN (R.cost o.p.name) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i))   -- 107.4f (R44): Phyrexian symbols the caster pays with 2 life each (choice: ext row, phyCh)
           let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
           let R := { R with cost := redCC (credCF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) o.p.name R.cost }   -- R83 (GAPS 361): coloured 601.2f reductions (convoke colour, 702.51a) by 118.7; default: unchanged (redCC_default)
