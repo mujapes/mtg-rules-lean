@@ -92,6 +92,15 @@ theorem reselect_dfd (s : CC) (a : Nat) (t : ATgt)
     | some e => e.2 | none => s.dfd a) = t
   rw [hf]
 
+/-- Taking a legal pending request changes the destination while
+preserving the attack and block assignments and the entire game state. -/
+theorem legal_reselection_preserves_combat_assignments (s : CC) (id : Nat) (target : ATgt)
+    (selected : ((s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s)).reverse.find?
+      (·.1 == id) = some (id, target)) :
+    let next := absorbR true s
+    next.dfd id = target ∧ next.atk = s.atk ∧ next.blk = s.blk ∧ next.c = s.c := by
+  exact ⟨reselect_dfd s id target selected, rfl, rfl, rfl⟩
+
 /-- A legal request determines the recorded target when every later
 request for that attacker is ineligible. -/
 theorem latest_legal_reselection_wins (s : CC) (id : Nat) (target : ATgt)
