@@ -60,10 +60,24 @@ def resolutionEventTag : Nat := 160
 def resolutionEvent (entry : Nat × Nat) : Event :=
   .ext resolutionEventTag [(entry.1 : Int), (entry.2 : Int)]
 
+def crewResolutionEventTag : Nat := 166
+
+def crewResolutionEvent (entry : Nat × Nat) (members : List Nat) : Event :=
+  .ext crewResolutionEventTag ((entry.1 : Int) :: (entry.2 : Int) :: members.map Int.ofNat)
+
+def recordedCrewMembers (s : WG) (entry : Nat × Nat) : Option (List Nat) := do
+  let record ← recOf s entry
+  s.eCrewMembers.lookup record.1
+
+/-- The event identifies the resolving crew ability and the creatures
+tapped to pay that entry's cost, even with another crew entry on the stack. -/
+def crewResolutionEvents (entry : Nat × Nat) (s : WG) : List Event :=
+  (recordedCrewMembers s entry).toList.map (crewResolutionEvent entry)
+
 /-- Resolution is recorded after the effect and any Aura attachment.
 A later trigger check can therefore observe the completed action. -/
 def logResolution (entry : Nat × Nat) (s : WG) : WG :=
-  { s with g := { s.g with evs := s.g.evs ++ [resolutionEvent entry] } }
+  { s with g := { s.g with evs := (s.g.evs ++ crewResolutionEvents entry s) ++ [resolutionEvent entry] } }
 
 def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>

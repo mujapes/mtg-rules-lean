@@ -46,8 +46,11 @@ theorem logs_one_more (s : WG) (entry : Nat × Nat)
     (bound : firstTurnEvent s.g ≤ s.g.evs.length) :
     countThisTurn (logResolution entry s).g entry = countThisTurn s.g entry + 1 := by
   simp only [countThisTurn, logResolution, firstTurnEvent] at *
-  rw [List.drop_append_of_le_length bound]
-  simp
+  rw [List.append_assoc, List.drop_append_of_le_length bound]
+  simp only [List.count_append]
+  cases members : recordedCrewMembers s entry <;>
+    simp [crewResolutionEvents, members, crewResolutionEvent, resolutionEvent,
+      crewResolutionEventTag, resolutionEventTag]
 
 theorem delay_only_at_threshold (g : Game) (entry : Nat × Nat)
     (controller delayedAbility threshold : Nat) (action : EffI)

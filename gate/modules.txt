@@ -255,6 +255,7 @@ CR/CovW4_K34
 CR/CovW4_K35
 CR/CovW4_K36
 CR/CovW4_K37
+CR/CrewResolution
 CR/Crew
 CR/CrimeOnce
 CR/CtlRun

@@ -491,6 +491,15 @@ the tapped creature's power as it resolves) -/
 def crewRec (g : Game) (src : Nat) (a : Ab) (cs : List Nat) : Game :=
   { g with crewd := if a.crew.isSome then (src, cs) :: g.crewd else g.crewd }
 
+/-- Stations use the same tapping cost but are not crew abilities. Store
+only the creatures paid for this crew instance, under its stack-entry id. -/
+def recordCrewMembers (s : WG) (vehicle slot : Nat) (a : Ab) (members : List Nat) : List (Nat × List Nat) :=
+  if a.crew.isSome && !a.one then
+    match activationProposal s vehicle slot with
+    | some uid => (uid, members) :: s.eCrewMembers
+    | none => s.eCrewMembers
+  else s.eCrewMembers
+
 theorem crewRec_objs (g : Game) (src : Nat) (a : Ab) (cs : List Nat) :
     (crewRec g src a cs).objs = g.objs ∧ (crewRec g src a cs).fresh = g.fresh ∧ (crewRec g src a cs).pls = g.pls := by
   exact ⟨rfl, rfl, rfl⟩
@@ -546,7 +555,11 @@ def actBf (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : Lis
     | none => c
     | some g0 =>
       let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
-      { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
+      { ps := { c.ps with s := { c.ps.s with
+          g := g1
+          stack := (src, 2 * k + 1) :: c.ps.s.stack
+          eActivationX := recordActivationX c.ps.s pl src k a
+          eCrewMembers := recordCrewMembers c.ps.s src k a cs }, passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 def activate (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat := []) : CS :=
@@ -618,7 +631,11 @@ theorem act_one (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) :
 /-- the battlefield path's result (R30): taps, crew, loyalty, sacrifice, exhaust ledger, stack entry, pool -/
 def actTail (c : CS) (pl src k : Nat) (cs : List Nat) (a : Ab) (g0 : Game) (p' : Mana) : CS :=
   let g1 := xPay a pl src cs (crewRec (exhMark (sacAll (sacSelf (loyG (tapAll (if a.tapC then setTap g0 src true else if a.untapC then setTap g0 src false else g0) (crewCs a cs)) src a.loy) src a.sacC) (sacOs a cs)) pl src k a.once) src a cs)
-  { ps := { c.ps with s := { c.ps.s with g := g1, stack := (src, 2 * k + 1) :: c.ps.s.stack, eActivationX := recordActivationX c.ps.s pl src k a }, passes := 0 },
+  { ps := { c.ps with s := { c.ps.s with
+          g := g1
+          stack := (src, 2 * k + 1) :: c.ps.s.stack
+          eActivationX := recordActivationX c.ps.s pl src k a
+          eCrewMembers := recordCrewMembers c.ps.s src k a cs }, passes := 0 },
     pools := c.pools.set pl p', snow := snowAfter c pl a.mana.snowS }
 
 /-- induction over the three shapes of an activation: nothing, the hand path, the battlefield path
