@@ -30,6 +30,16 @@ def wardSrc (s : WG) (x : Nat × Nat) : Nat :=
 def curSet (x : Nat × Nat) (ts : List Tgt) (legal : Game → Tgt → Bool) (s : WG) : WG :=
   { s with g := { s.g with cur := some (x, ts.filter (legalG legal s.g x.1)) } }
 
+def resolutionEventTag : Nat := 160
+
+def resolutionEvent (entry : Nat × Nat) : Event :=
+  .ext resolutionEventTag [(entry.1 : Int), (entry.2 : Int)]
+
+/-- Resolution is recorded after the effect and any Aura attachment.
+A later trigger check can therefore observe the completed action. -/
+def logResolution (entry : Nat × Nat) (s : WG) : WG :=
+  { s with g := { s.g with evs := s.g.evs ++ [resolutionEvent entry] } }
+
 def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) : (Nat × Nat) → WG → WG := fun x s =>
   -- 702.21a: a ward trigger counters the spell/ability it names unless its cost was paid
@@ -38,7 +48,8 @@ def effT0 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat 
     if isSpell (wardTgt x) then counterWG s (wardTgt x).1 else eraseU s (wardTgt x).1) else
   -- 608.2b: instructions on targets that are now illegal are dropped (TargetMask);
   -- 603.7c: and those on objects a delayed trigger refers to that left the expected zone
-  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then auraRes (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s)) else
+  if (tgt x).isEmpty || (tgt x).any (legalG legal s.g x.1) then logResolution x (auraRes (tgt x) (legalG legal s.g x.1) x
+      (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s))) else
     if isSpell x then leaveStack s x.1 .graveyard else s
 
 /-- the loop's resolution: every entry resolves with its own targets (tgtE) -/
@@ -58,7 +69,7 @@ theorem fizzles (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (hne : (tgt x).is
 /-- 608.2b: one legal target left is enough for the spell/ability to resolve (ts = its own targets) -/
 theorem one_legal_resolves (tbl dest tgt legal) (x : Nat × Nat) (s : WG) (t : Tgt) (ht : t ∈ tgtE s tgt x)
     (hl : legalG legal s.g x.1 t = true) (hw : isWard x = false) : effT tbl dest tgt legal x s =
-      auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgtE s tgt x) legal s)) := by
+      logResolution x (auraRes (tgtE s tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) (tgtE s tgt) (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgtE s tgt x) legal s))) := by
   have : (tgtE s tgt x).any (legalG legal s.g x.1) = true := List.any_eq_true.mpr ⟨t, ht, hl⟩
   simp only [effT, effT0]; simp [this, hw]
 

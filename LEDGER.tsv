@@ -1177,7 +1177,7 @@ rule	class	status	theorem	needs	note
 608.2k	behaviour	proved	CovW1b_K06.tracks_through_copy	S608-ResolvingSpellsandAbilities	W1 open: pieces exist (EffI.delay + DOpt.ref + bind for "until"; Game.lki for look-back) but no leaf theorem written in W1; 608.2i-k need effect-time LKI reads (only srcOf reads Game.lki) | W1b: the untargeted object is tracked by id through characteristic changes
 608.2m	behaviour	proved	SpellResolveLoop.left_while_resolving		
 608.2n	behaviour	proved	GameSpell.nonperm_to_gy		
-608.2p	behaviour	open		S608-ResolvingSpellsandAbilities	W0b -> W3: missing hook: no 'spell resolved' event emitted at the end of resolution (finishSpell/resolve log no .resolved) | W3 open: no "resolved" event: the resolution (effT/effF) logs no event of its own, so "when this resolves" triggers cannot be collected
+608.2p	behaviour	partial	AuraResolve.resolution_event_last; AuraResolve.fizzle_spell	Ordinary spell and ability resolution	A successful ordinary resolution logs an event after its effects and any Aura attachment. Ward and source-specific triggers of a spell that has left the stack still need coverage.
 608.3	behaviour	proved	GameSpell.perm_spell_enters		DRIFT? (word-overlap suspect, unverified) ZoneOwner.moveTo_bf_keeps:text matches 608.3a
 608.3a	behaviour	proved	AuraResolve.nonaura_same		
 608.3b	behaviour	proved	AuraResolve.no_target_same		

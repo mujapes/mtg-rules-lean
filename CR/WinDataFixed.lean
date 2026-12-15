@@ -133,6 +133,9 @@ theorem effF_wd (tbl dest) (x) (s : WG) : (effF tbl dest x s).wd = s.wd := by
   · rw [leaveStack_wd, sxoRun_wd]; exact effCC_wd tbl x s
   · exact (sxoRun_wd _).trans (effCC_wd tbl x s)
 
+private theorem logResolution_wd (entry : Nat × Nat) (s : WG) :
+    (logResolution entry s).wd = s.wd := rfl
+
 theorem effT0_wd (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x s).wd = s.wd := by
   unfold effT0; split
   · split
@@ -141,7 +144,7 @@ theorem effT0_wd (tbl dest tgt legal) (x) (s : WG) : (effT0 tbl dest tgt legal x
       · unfold counterWG; split <;> first | rfl | (split <;> rfl)
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]
   split
-  · rw [auraRes_wd, effF_wd]; split <;> rfl
+  · rw [logResolution_wd, auraRes_wd, effF_wd]; split <;> rfl
   · split <;> rfl
 
 theorem effT_wd (tbl dest tgt legal) (x) (s : WG) : (effT tbl dest tgt legal x s).wd = s.wd :=
