@@ -24,7 +24,7 @@ def subFortification : Nat := 9002
 /-- 303.4d / 301.5c: may permanent `a` become attached to permanent `h` -/
 def attachLegal (a h : GO) : Bool :=
   a.p.id != h.p.id &&
-    (if a.p.aura then a.p.enchK != 4 && SB.hostA a.p h.p     -- 303.4a enchant restriction
+    (if a.p.aura then !a.p.creatureOrBattle && a.p.enchK != 4 && SB.hostA a.p h.p     -- 303.4a enchant restriction
      else (a.p.subs.contains subEquipment || a.p.subs.contains subFortification) &&
        (!a.p.creatureOrBattle || a.p.reconf) &&                 -- 301.5c, reconfigure exception
        (!a.p.subs.contains subEquipment || h.p.isCreature) &&        -- 301.5 (W0c): an Equipment only to a creature
@@ -122,13 +122,18 @@ def attachPF (g : Game) (q : Nat) (x : GO) : GO :=
 
 /-- An enchant-player Aura can attach to a player still in the game without protection from it. -/
 def attachPlayerLegal (g : Game) (o : GO) (q : Nat) : Bool :=
-  o.p.aura && o.p.enchK == 4 && (g.pls[q]?).any (fun pl => !pl.lost) && !protPl g q o.p
+  o.p.aura && !o.p.creatureOrBattle && o.p.enchK == 4 && (g.pls[q]?).any (fun pl => !pl.lost) && !protPl g q o.p
 
 /-- Attach Aura a to player q if they are an eligible new target. -/
 def attachPG (g : Game) (a q : Nat) : Game :=
   match findBf g a with
   | some o => if attachPlayerLegal g o q && o.p.attachedPl != some q then attachStamped g a (attachPF g q) else g
   | none => g
+
+theorem creatureAura_cannot_attach_player (g : Game) (a q : Nat) (o : GO)
+    (found : findBf g a = some o) (creatureOrBattle : o.p.creatureOrBattle = true) :
+    attachPG g a q = g := by
+  simp [attachPG, found, attachPlayerLegal, creatureOrBattle]
 
 theorem attachPF_id (g : Game) (q : Nat) (x : GO) : (attachPF g q x).p.id = x.p.id ∧ (attachPF g q x).zone = x.zone := ⟨rfl, rfl⟩
 

@@ -169,7 +169,7 @@ theorem settled_auras (g : Game) (h : Gm.applies g = false) :
   | some t =>
     intro hm
     simp only [Bool.or_eq_false_iff, Bool.not_eq_false', beq_eq_false_iff_ne, ne_eq] at hm
-    obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, _⟩, _⟩, _⟩, h3⟩, h4⟩ := hm   -- R36: + the Role disjunct (704.5z)
+    obtain ⟨⟨⟨⟨⟨h1, h2⟩, _⟩, _⟩, h3⟩, h4⟩ := hm   -- R36: + the Role disjunct (704.5z)
     simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h4
     obtain ⟨x, hx, hxi, hxh⟩ := h4
     exact Or.inl ⟨t, hat, h2, ⟨x, hx, hxi, hxh⟩, h1, h3⟩

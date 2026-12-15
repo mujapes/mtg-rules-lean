@@ -30,7 +30,7 @@ def dies (g : G) (o : Perm) : Bool :=
     | none => (match o.attachedPl with
         | none => true
         | some q => o.enchK != 4 || !((g.pls[q]?).any fun p => !p.lost) || g.shieldPl q o.id)
-    | some t => t == o.id || !o.attachOK || o.creatureOrBattle || (o.role && g.bf.any fun x => x.id != o.id && x.role && x.aura && x.attached == some t && x.ctrl == o.ctrl && (decide (o.ts < x.ts) || (o.ts == x.ts && decide (o.id < x.id)))) || g.shield t o.id || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))   -- R35: 303.4d/310.10 an Aura that is a creature or battle can't enchant anything
+    | some t => t == o.id || !o.attachOK || (o.role && g.bf.any fun x => x.id != o.id && x.role && x.aura && x.attached == some t && x.ctrl == o.ctrl && (decide (o.ts < x.ts) || (o.ts == x.ts && decide (o.id < x.id)))) || g.shield t o.id || o.enchK == 4 || !(g.bf.any fun x => x.id == t && hostA o x)))   -- Creature and battle Auras are detached by 704.5p.
 
 def both (o : Perm) : Bool := decide (0 < o.plus) && decide (0 < o.minus)
 
@@ -40,12 +40,14 @@ def annihilate (o : Perm) : Perm :=
 
 def present (g : G) (t : Nat) : Bool := g.bf.any fun x => x.id == t
 
-/-- 704.5n Equipment/Fortification on an illegal permanent, 704.5p creature or battle
- attached to something: becomes unattached, stays on the battlefield. (Auras: 704.5m.) -/
+/-- 704.5n/p: detach creatures and battles, including Auras. An Aura
+that remains on the battlefield is checked again after detaching. -/
 def unatt (g : G) (o : Perm) : Bool :=
-  !o.aura && (match o.attached with
-    | none => false
-    | some t => t == o.id || !o.attachOK || g.shield t o.id || o.creatureOrBattle || !present g t)   -- 301.5c: not itself
+  match o.attached with
+  | none => o.attachedPl.isSome && (!o.aura || o.creatureOrBattle)
+  | some t =>
+    if o.aura then o.creatureOrBattle
+    else t == o.id || !o.attachOK || g.shield t o.id || o.creatureOrBattle || !present g t
 
 /-- 704.5r: more counters of the limited kind than its limit -/
 def over (o : Perm) : Bool := match o.cap with | some n => decide (n < o.capped) | none => false
@@ -55,7 +57,7 @@ def chg (g : G) (o : Perm) : Bool := both o || unatt g o || over o
 def fixP (g : G) (o : Perm) : Perm :=
   let o1 := { annihilate o with capped := match o.cap with | some n => min n o.capped | none => o.capped }
   -- 702.151b: a reconfigure permanent (always a creature card) is a creature again once unattached
-  if unatt g o then { o1 with attached := none, creatureOrBattle := o1.creatureOrBattle || o1.reconf } else o1
+  if unatt g o then { o1 with attached := none, attachedPl := none, creatureOrBattle := o1.creatureOrBattle || o1.reconf } else o1
 
 def applies (g : G) : Bool := g.pls.any loses || g.bf.any (dies g) || g.bf.any (chg g)
 
@@ -66,7 +68,9 @@ def step (g : G) : G :=
       bf := (g.bf.filter fun o => !dies g o).map (fixP g), team := g.team, nameClass := g.nameClass }
   else g
 
-def w (o : Perm) : Nat := 1 + o.plus + o.minus + o.capped + (if o.attached.isSome then 1 else 0)
+def w (o : Perm) : Nat :=
+  1 + o.plus + o.minus + o.capped + (if o.attached.isSome then 1 else 0) +
+    (if o.attachedPl.isSome then 1 else 0)
 def W (l : List Perm) : Nat := (l.map w).sum
 
 theorem W_filter_le (l : List Perm) (q : Perm → Bool) : W (l.filter q) ≤ W l := by
@@ -86,14 +90,14 @@ theorem W_filter_lt (l : List Perm) (q : Perm → Bool) (h : l.any (fun x => !q 
 
 theorem w_fix (g : G) (o : Perm) : w (fixP g o) ≤ w o := by
   unfold fixP; by_cases hu : unatt g o = true
-  · rw [if_pos hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> (try simp) <;> omega
-  · rw [if_neg hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> (try simp) <;> omega
+  · rw [if_pos hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> cases o.attachedPl <;> (try simp) <;> omega
+  · rw [if_neg hu]; unfold annihilate w; cases o.cap <;> cases o.attached <;> cases o.attachedPl <;> (try simp) <;> omega
 
 theorem w_fix_lt (g : G) (o : Perm) (h : chg g o = true) : w (fixP g o) < w o := by
   unfold chg at h; unfold fixP
   by_cases hu : unatt g o = true
   · rw [if_pos hu]; unfold unatt at hu; unfold annihilate w
-    cases ha : o.attached <;> cases hc : o.cap <;> simp_all <;> omega
+    cases ha : o.attached <;> cases hp : o.attachedPl <;> cases hc : o.cap <;> simp_all <;> omega
   · rw [if_neg hu]
     by_cases hb : both o = true
     · unfold annihilate w; simp only [both, Bool.and_eq_true, decide_eq_true_eq] at hb

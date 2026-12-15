@@ -82,7 +82,7 @@ theorem equip_rule_in_loop (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX
       t ≠ o.id ∧ o.attachOK = true ∧ (bfView g).shield t o.id = false ∧ o.creatureOrBattle = false ∧ SB.present (bfView g) t = true := by
   intro g o ho ha t ht
   have hu := (settled_counters _ ((no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs is).2.2.1 hp).1 o ho).2
-  simp only [SB.unatt, ha, ht, Bool.not_false, Bool.true_and, Bool.or_eq_false_iff, Bool.not_eq_false'] at hu
+  simp only [SB.unatt, ha, ht, Bool.false_eq_true, if_false, Bool.or_eq_false_iff, Bool.not_eq_false'] at hu
   refine ⟨?_, hu.1.1.1.2, hu.1.1.2, hu.1.2, hu.2⟩
   have := hu.1.1.1.1; simpa using this
 
