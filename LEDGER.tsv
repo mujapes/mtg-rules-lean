@@ -1952,7 +1952,7 @@ rule	class	status	theorem	needs	note
 702.56b	behaviour	open		BK/702.56-Replicate	cited only in module header KwRecords4 | W2 open: as 702.56a
 702.57	heading	open			cited only in module header Foretell
 702.57a	behaviour	proved	CovW2c_K23.forecast_hand	BK/702.57-Forecast	cited only in module header KwKinds | W2: proved
-702.57b	behaviour	open		BK/702.57-Forecast	cited only in module header KwRecords4 | W2 open: forecast only during its owner's upkeep, once each turn: actWhen/perTurn are checked only for battlefield sources (actBlocked findBf); needs the window for hand abilities
+702.57b	behaviour	partial	CovW2c_K23.forecast_outside_upkeep; CovW2c_K23.forecast_used	BK/702.57-Forecast	Configured forecast abilities check the owner’s upkeep and one activation per ability each turn. Public reveal duration and persistence across a card leaving and reentering the hand remain open.
 702.58	heading	open			cited only in module header Modular
 702.58a	behaviour	proved	KwGraft.loop		
 702.58b	behaviour	proved	CovW3_K21.each_separately	BK/702.58-Graft	cited only in module header KwInstances | W3: graft row; one trigger per instance

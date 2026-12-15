@@ -1,4 +1,5 @@
 import CR.KwHandAct
+import CR.GameValidAllP4
 /-!
 # W2c K23: abilities that function in the graveyard or in the hand (Ab.zk) on the loop's activation path
 
@@ -231,7 +232,7 @@ theorem unearth (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc 
 
 /-- forecast "Forecast — [Activated ability]": activated only from its owner's hand, the card revealed
 (it stays in the hand) -/
-def forecastAb (mc : Cost) : Ab := { mana := mc, zk := 2 }
+def forecastAb (mc : Cost) : Ab := { mana := mc, zk := 2, perTurn := some 1 }
 
 /-- THEOREM (702.57a): a forecast ability can be activated only from a player's hand: there the card stays
 in the hand and the ability waits on the stack; on the battlefield or in the graveyard it is refused -/
@@ -242,5 +243,27 @@ theorem forecast_hand (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g :=
   hand_keep abil m c pl src k cs o (forecastAb mc) p' hp hb hh ha rfl rfl rfl ht hm
+
+/-- Install the upkeep window for the card data's forecast indices. -/
+def forecastRules (rules : Rules) (isForecast : GO → Nat → Bool) : Rules :=
+  { rules with actWhen := fun o k pos g => rules.actWhen o k pos g &&
+      (!isForecast o k || (pos.step == .upkeep && seatAllowed g pos.active o.owner)) }
+
+theorem forecast_outside_upkeep (rules : Rules) (isForecast : GO → Nat → Bool)
+    (s : GameValidAll.FC) (player source index : Nat) (costs : List Nat) (o : GO)
+    (noBattlefield : findBf s.cc.c.ps.s.g source = none)
+    (found : objById s.cc.c.ps.s.g source = some o) (hand : o.zone = .hand)
+    (forecast : isForecast o index = true) (notUpkeep : s.pos.step ≠ .upkeep) :
+    GameValidAll.actBlocked (forecastRules rules isForecast) s (.act player source index costs) = true := by
+  simp [GameValidAll.actBlocked, forecastRules, noBattlefield, found, hand, forecast, notUpkeep]
+
+theorem forecast_used (rules : Rules) (s : GameValidAll.FC) (player source index : Nat)
+    (costs : List Nat) (o : GO) (mana : Cost)
+    (noBattlefield : findBf s.cc.c.ps.s.g source = none)
+    (found : objById s.cc.c.ps.s.g source = some o) (hand : o.zone = .hand)
+    (selected : (abNow rules.ab s.cc.c.ps.s.g o.p)[index]? = some (forecastAb mana))
+    (prior : 1 ≤ (s.acts.filter (· == (source, index))).length) :
+    GameValidAll.actBlocked rules s (.act player source index costs) = true := by
+  simp [GameValidAll.actBlocked, noBattlefield, found, hand, selected, forecastAb, prior]
 
 end CR.CovW2c_K23

@@ -709,7 +709,7 @@ def actBlocked (R : Rules) (s : FC) : Move → Bool
       | none => false
     | none =>
       let g := s.cc.c.ps.s.g
-      (objById g src).any fun o => o.zone == .command &&
+      (objById g src).any fun o => (o.zone == .hand || o.zone == .graveyard || o.zone == .command) &&
         ((abNow R.ab g o.p)[k]?.any (fun a => a.perTurn.any (fun n =>
           decide (n ≤ (s.acts.filter (· == (src, k))).length))) || !R.actWhen o k s.pos g)) ||
     ssOn s.cc.c.ps.s.g ||
