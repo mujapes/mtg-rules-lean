@@ -22,6 +22,20 @@ def delayOnNth (entry : Nat × Nat) (controller delayedAbility threshold : Nat) 
       .delay entry.1 controller delayedAbility { dur := .once } (· == resolutionEvent entry)
     else .prims 0 [])
 
+/-- Use the actual controller of this stack entry, which is recorded
+independently of the source's controller and survives a source zone change. -/
+def delayOnNthFromAbility (entry : Nat × Nat) (delayedAbility threshold : Nat) (action : EffI) : EffI :=
+  .look (fun g => ((resolvingAbilityController g entry).map (· + 1)).getD 0) fun
+    | 0 => action
+    | controller + 1 => delayOnNth entry controller delayedAbility threshold action
+
+theorem delayOnNthFromAbility_run (g : Game) (entry : Nat × Nat)
+    (controller delayedAbility threshold : Nat) (action : EffI)
+    (controllerFound : resolvingAbilityController g entry = some controller) :
+    (delayOnNthFromAbility entry delayedAbility threshold action).run g =
+      (delayOnNth entry controller delayedAbility threshold action).run g := by
+  simp [delayOnNthFromAbility, EffI.run, controllerFound]
+
 theorem starts_empty (steps : List TurnPos) (seats : Nat) (pos : TurnPos) (s : FS)
     (newTurn : pos.turn ≠ s.pos.turn) (entry : Nat × Nat) :
     countThisTurn (withXqT steps seats pos s).g entry = 0 := by

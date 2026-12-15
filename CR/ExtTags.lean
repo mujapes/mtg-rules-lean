@@ -170,6 +170,7 @@ def tags : List Nat := [
 
 theorem shTag_repTag : CovW1_K09.shTag = Gm.repTag := rfl
 
+set_option maxRecDepth 4096 in
 /-- THEOREM (R8): no two extension tags are equal -/
 theorem tags_nodup : tags.Nodup := by decide
 
