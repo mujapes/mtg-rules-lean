@@ -601,25 +601,39 @@ theorem setFaceUpSchemeInMotion_refused (player id : Nat) (g : Game)
     (setFaceUpSchemeInMotion player id).run g = g := by
   simp only [setFaceUpSchemeInMotion, EffI.run, invalid, Bool.false_eq_true, ite_false]
 
-/-- 701.33: resolve an instruction to abandon the identified scheme. Its
-deck is selected by its owner, independently of the resolving ability. -/
+/-- Put a successfully reissued scheme on its owner's deck under its
+new ID. The old face and look permissions do not carry over. -/
+def bottomNewScheme (owner old new : Nat) (g : Game) : Game :=
+  if g.objs.any (fun o => o.p.id == new && o.zone == .command) then
+    { g with
+      ext := setL deckTag kScheme owner (deck g kScheme owner ++ [new])
+        (setL upTag kScheme owner ((ups g kScheme owner).erase old) g.ext)
+      down := (g.down.filter (·.1 != old)) ++ [fdRow new]
+      dlook := g.dlook.filter (·.2 != old)
+      evs := g.evs ++ [Event.ext botTag [(kScheme : Int), (owner : Int), (new : Int)]] }
+  else g
+
+private theorem bottomNewScheme_book (owner old new : Nat) : BookOnly (bottomNewScheme owner old new) := by
+  intro g
+  unfold bottomNewScheme
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+def abandonOwner (g : Game) (id : Nat) : Option Nat := do
+  let o ← objById g id
+  if archenemy g o.owner && o.zone == .command && o.p.ctype.testBit SB.CT.scheme &&
+      !o.token && ongoing g id && (ups g kScheme o.owner).contains id then some o.owner else none
+
+/-- 701.33 and 400.9: only a face-up ongoing scheme can be abandoned.
+Its owner bottoms the new face-down command-zone object. -/
 def abandonScheme (id : Nat) : EffI :=
-  .book (fun g =>
-    match objById g id with
-    | some o =>
-      if archenemy g o.owner && o.zone == .command && o.p.ctype.testBit SB.CT.scheme then
-        abandon o.owner id g
-      else g
-    | none => g) (by
-      intro g
-      dsimp only
-      cases found : objById g id with
-      | none => simp
-      | some o =>
-        simp only
-        split
-        · exact abandon_book _ _ g
-        · simp)
+  .look (fun g => ((abandonOwner g id).map (· + 1)).getD 0) fun
+    | 0 => .prims 0 []
+    | owner + 1 => .bind (.move id .command)
+        (fun new => .book (bottomNewScheme owner id new) (bottomNewScheme_book owner id new))
+
+theorem abandonScheme_run (g : Game) (id owner : Nat) (ready : abandonOwner g id = some owner) :
+    (abandonScheme id).run g = bottomNewScheme owner id g.fresh ((EffI.move id .command).run g) := by
+  simp [abandonScheme, EffI.run, ready]
 
 /-- the planar die's faces (107.11, 107.12, 901.3; HOLE W4-1: which natural result is which face is
 the die's printing; one {CHAOS} face, one {PW} face, four blank) -/

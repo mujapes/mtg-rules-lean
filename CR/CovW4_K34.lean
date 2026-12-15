@@ -1,3 +1,4 @@
+import CR.ZoneFind
 import CR.CZDeck
 import CR.KwTrigGen
 import CR.CovW3_K15
@@ -283,27 +284,58 @@ theorem abandonScheme_refused (g : Game) (id : Nat)
       archenemy g o.owner = false ∨ o.zone ≠ .command ∨ o.p.ctype.testBit SB.CT.scheme = false ∨
       ongoing g id = false ∨ id ∉ ups g kScheme o.owner) :
     (abandonScheme id).run g = g := by
-  simp only [abandonScheme, EffI.run]
+  unfold abandonScheme abandonOwner
+  simp only [EffI.run]
+  cases lookup : objById g id with
+  | none => simp [lookup, EffI.run, runPrims]
+  | some o =>
+    rcases invalid o lookup with h | h | h | h | h <;>
+      simp [lookup, EffI.run, runPrims, h]
+
+private theorem move_command_keeps_scheme_rows (g : Game) (id key : Nat)
+    (different : key ≠ StickerTrace.tag) :
+    ((EffI.move id .command).run g).ext key = g.ext key := by
+  simp only [EffI.run, reduceCtorEq, or_self, ite_false, entZ_other .command g _ (by decide),
+    StickerClock.renewMoved_ext_other g _ key different]
+  unfold moveFirst
   split
-  · rename_i o found
-    rcases invalid o found with h | h | h | h | h
-    · simp [h]
-    · simp [h]
-    · simp [h]
-    · simp [abandon, h]
-    · split
-      · exact abandon_needs_up _ _ _ h
-      · rfl
+  · rfl
   · rfl
 
 theorem abandonScheme_bottom (g : Game) (id : Nat) (o : GO)
     (found : objById g id = some o) (arch : archenemy g o.owner = true)
     (zone : o.zone = .command) (scheme : o.p.ctype.testBit SB.CT.scheme = true)
-    (on : ongoing g id = true) (up : id ∈ ups g kScheme o.owner) :
+    (card : o.token = false) (on : ongoing g id = true) (up : id ∈ ups g kScheme o.owner) :
     let next := (abandonScheme id).run g
-    deck next kScheme o.owner = deck g kScheme o.owner ++ [id] ∧
-    ups next kScheme o.owner = (ups g kScheme o.owner).erase id ∧ fdRow id ∈ next.down := by
-  simpa [abandonScheme, EffI.run, found, arch, zone, scheme] using abandon_spec o.owner id g on up
+    deck next kScheme o.owner = deck g kScheme o.owner ++ [g.fresh] ∧
+    ups next kScheme o.owner = (ups g kScheme o.owner).erase id ∧ fdRow g.fresh ∈ next.down ∧
+    ∃ new ∈ next.objs, new.p.id = g.fresh ∧ new.zone = .command := by
+  have ready : abandonOwner g id = some o.owner := by
+    simp [abandonOwner, found, arch, zone, scheme, card, on, up]
+  have present := List.mem_of_find?_eq_some found
+  have same : o.p.id = id := by simpa [objById] using List.find?_some found
+  have eligible : canMoveCardIn g .command o = true := by
+    simp [canMoveCardIn, canMoveCard, zone, card, scheme]
+  let moved := (EffI.move id .command).run g
+  obtain ⟨new, movedNew, reborn, stillCommand⟩ := ZoneFind.move_finds_new g id .command (by decide) (by decide)
+    ⟨o, present, by
+      simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq]
+      exact ⟨by simp [zone], eligible, same⟩⟩
+  have foundNew : moved.objs.any (fun o => o.p.id == g.fresh && o.zone == .command) = true :=
+    List.any_eq_true.mpr ⟨new, movedNew, by simp [reborn, stillCommand]⟩
+  have deckEq : deck moved kScheme o.owner = deck g kScheme o.owner := by
+    simp [deck, getL, moved, move_command_keeps_scheme_rows g id deckTag (by decide)]
+  have upEq : ups moved kScheme o.owner = ups g kScheme o.owner := by
+    simp [ups, getL, moved, move_command_keeps_scheme_rows g id upTag (by decide)]
+  dsimp only [moved] at foundNew deckEq upEq
+  dsimp only
+  rw [abandonScheme_run g id o.owner ready]
+  simp only [bottomNewScheme, foundNew, ite_true]
+  refine ⟨?_, ?_, by simp, new, movedNew, reborn, stillCommand⟩
+  · show getL deckTag kScheme o.owner (setL deckTag kScheme o.owner _ _) = _
+    rw [getL_setL, deckEq]
+  · show getL upTag kScheme o.owner (setL deckTag kScheme o.owner _ (setL upTag kScheme o.owner _ _)) = _
+    rw [getL_setL_tag _ _ _ _ _ _ _ _ (by decide), getL_setL, upEq]
 
 /-! ## 901.7 / 904.8: face-up cards function, deck cards don't -/
 

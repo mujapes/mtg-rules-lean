@@ -1,3 +1,4 @@
+import CR.Zones4
 import CR.GameMain
 /-!
 # 400.7 exceptions: finding the new object
@@ -18,6 +19,33 @@ theorem move_finds_new (g : Game) (t : Nat) (z : Zone) (hz : z ≠ .stack) (hzo 
   rcases entZ_cases z g (finishFirstMove g z r) with e | e <;> rw [e]
   · exact ⟨y, hy, hyi, hyz⟩
   · exact ⟨entFix _ y, List.mem_map_of_mem hy, by simpa using hyi, by simpa using hyz⟩
+
+/-- 400.8 and 400.10: resolving the same-zone instruction gives the
+card a fresh identity. The two zones recorded on its move are equal. -/
+theorem move_within_zone (g : Game) (o : GO) (valid : Valid12 g) (present : o ∈ g.objs)
+    (allowedZone : o.zone = .exile ∨ o.zone = .command)
+    (eligible : canMoveCardIn g o.zone o = true) :
+    let moved := (EffI.move o.p.id o.zone).run g
+    moved.evs = g.evs ++ [.zone o.p.id g.fresh o.zone o.zone] ∧
+      ∃ new ∈ moved.objs, new.zone = o.zone ∧ new.p.id = g.fresh ∧ new.p.id ≠ o.p.id := by
+  have notStack : o.zone ≠ .stack := by rcases allowedZone with h | h <;> simp [h]
+  have notOutside : o.zone ≠ .outside := by rcases allowedZone with h | h <;> simp [h]
+  have notBattlefield : o.zone ≠ .battlefield := by rcases allowedZone with h | h <;> simp [h]
+  let query := fun card : GO => card.zone != .stack && (canMoveCardIn g o.zone card && card.p.id == o.p.id)
+  have subject : ∃ card ∈ g.objs, query card = true := ⟨o, present, by simp [query, notStack, eligible]⟩
+  obtain ⟨result, hit, _, _, _, _⟩ := firstTo_hit query o.zone g.fresh g.objs subject
+  obtain ⟨original, originalMem, selected, log⟩ := Zones4.firstTo_event query o.zone g.fresh g.objs result hit
+  have originalId : original.p.id = o.p.id := by
+    simp only [query, Bool.and_eq_true, beq_iff_eq] at selected
+    exact selected.2.2
+  have identical := GameLeaveAll.nodup_same g.objs valid.2 original originalMem o present originalId
+  obtain ⟨new, newMem, id, zone⟩ := move_finds_new g o.p.id o.zone notStack notOutside subject
+  refine ⟨?_, new, newMem, zone, id, ?_⟩
+  · simp only [EffI.run, if_neg (show ¬(o.zone = .stack ∨ o.zone = .outside) from fun h => h.elim notStack notOutside), entZ_other _ _ _ notBattlefield,
+      StickerClock.renewMoved, moveFirst, query, hit, finishFirstMove_evs]
+    simp [log, identical]
+  · rw [id]
+    exact (Nat.ne_of_lt (valid.1 o present)).symm
 
 /-- 400.7j: the rest of the effect ("that card") is run with exactly that new id -/
 theorem bind_gets_new (e : EffI) (k : Nat → EffI) (g : Game) :

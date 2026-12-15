@@ -810,9 +810,9 @@ rule	class	status	theorem	needs	note
 400.7j	behaviour	proved	ZoneFind.move_finds_new		
 400.7k	behaviour	open		S400-General	W1 open: madness follow-up: madness permission not modelled (W2 K22)
 400.7m	behaviour	proved-guarded	Sticker.holder_moves_public; StickerClock.renewSelected_public; Gm.step_sticker_rows	B6	Public-zone moves carry the sticker to the new object ID. The live sticker readers use that holder, and ordinary moves renew its timestamp. State-based moves keep the corresponding sticker records.
-400.8	behaviour	open		S400-General	cited only in module header SameZoneMove | W1 open: exile -> exile new object: movers skip same-zone moves (W6)
-400.9	behaviour	open		S400-General	W1 open: command face-down new object: no face-down command objects (W6)
-400.10	behaviour	open		S400-General	cited only in module header SameZoneMove | W1 open: command -> command new object: as 400.8 (W6)
+400.8	behaviour	proved	ZoneFind.move_within_zone	S400-General	Exiling an object already in exile creates a fresh object in exile, and the move receipt retains equal source and destination zones.
+400.9	behaviour	partial	CZDeck.renewPlanarAt_run; CovW4_K34.abandonScheme_bottom	S400-General	Departing planes and phenomena and explicitly abandoned schemes receive new object IDs when turned face down. Automatic cleanup of non-ongoing schemes still needs to renew their identities.
+400.10	behaviour	proved	ZoneFind.move_within_zone	S400-General	Putting an eligible command-zone object into command creates a fresh object in command, with equal source and destination zones.
 400.11	none	open	Zones.Zone	S400-General	R101 (d) definition of outside the game
 400.11a	none	open	GameMain.Fresh	S400-General	R101 (d) sideboard is outside the game
 400.11b	behaviour	proved	CovW1b_K10.from_outside; GameValid.newOut_card_data	R101 (c) needs outside cards staying until game end	R101 (c) needs outside cards staying until game end | W1b: the card leaves the outside list and is a new object in the game
@@ -1529,7 +1529,7 @@ rule	class	status	theorem	needs	note
 701.32c	behaviour	proved-guarded	CZDeck.setSchemesInMotion_order	B3	An instruction resolves successive top-of-deck moves in order and emits a separate event for each available scheme.
 701.33	heading	open			cited only in module header AbandonScheme
 701.33a	behaviour	proved-guarded	CovW4_K34.abandonScheme_refused		The resolving instruction leaves the game unchanged unless the identified card is an ongoing scheme face up in its archenemy owner’s command-zone deck records.
-701.33b	behaviour	proved-guarded	CovW4_K34.abandonScheme_bottom		The resolving instruction removes the face-up record, turns the scheme face down, and appends it to its owner’s scheme deck.
+701.33b	behaviour	proved-guarded	CovW4_K34.abandonScheme_bottom		The resolving instruction removes the old face-up record, creates a new face-down command-zone object, and appends its new ID to its owner’s scheme deck.
 701.34	heading	open			cited only in module header Prolif
 701.34a	behaviour	proved	CovW3_W1b.prolif_kinds	BA/701.34-Proliferate	W0b -> W1: missing hook: proliferate adds one counter of EACH kind present (Perm.ctrs list + plus/minus/loyalty/defense fields + player counters); needs a per-kind counter view and player counter kinds | W1b obstacle: proliferate: counters of each kind are spread over fields (plus/minus/loyalty/defense/lore/ctrs); expressible as EffI.gen, leaf not written in W1b (time) | W3 warm-up: proliferate: each chosen permanent gets one more counter of each kind it has (fields + kind list, same object: prolif_perm/prolif_kinds), others unchanged (prolif_other), chosen players likewise (prolif_player; poison via Prim.poison)
 701.34b	behaviour	partial	CovW3_W1b.poisonE_skip_teammate	Card choice input	The ordered choices designate one poison recipient per team. Proliferating other counter kinds still affects all chosen players.

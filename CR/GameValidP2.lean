@@ -310,11 +310,11 @@ def fixd (o : GO) : Bool := (o.zone == .command && o.p.nontrad) || ((o.zone == .
 /-- R111: the effect movers' filter: 400.4a plus `fixd` -/
 def nbfx (z : Zone) (o : GO) : Bool := nbf z o && !fixd o
 
-/-- A plane or phenomenon turned face down stays in command but receives
-a new object ID (311.6/312.6). Other move instructions use the normal filter. -/
+/-- A command-deck card turned face down stays in command but receives
+a new object ID (400.9). Other move instructions use the normal filter. -/
 def canMoveCard (z : Zone) (o : GO) : Bool :=
   nbfx z o || (z == .command && o.zone == .command && !o.token &&
-    (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon))
+    (o.p.ctype.testBit SB.CT.plane || o.p.ctype.testBit SB.CT.phenomenon || o.p.ctype.testBit SB.CT.scheme))
 
 @[simp] theorem canMoveCard_other (z : Zone) (o : GO) (notCommand : z ≠ .command) :
     canMoveCard z o = nbfx z o := by simp [canMoveCard, notCommand]
