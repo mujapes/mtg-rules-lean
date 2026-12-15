@@ -1,4 +1,5 @@
 import CR.GameValidStackP1
+import CR.ReplGame
 /-!
 # 702.67 fortify on the loop (R27)
 
@@ -64,13 +65,19 @@ def equipAb (mana : Cost) : Ab := { mana := mana, sorc := true }
 
 /-- The activating player's identity is retained for the target recheck,
 even if someone else now controls the Equipment. -/
-def equipTarget (player : Nat) (quality : Game → GO → Bool) (g : Game) : Tgt → Bool
+private def equipTargetType (cardType player : Nat) (quality : Game → GO → Bool) (g : Game) : Tgt → Bool
   | .obj target =>
     (findBf g target).any fun o =>
       let now := UNow.uNow g.tbase g o o.p.id
-      !(g.out.any (·.1 == target)) && now.ty.ctype.testBit SB.CT.creature &&
+      !(g.out.any (·.1 == target)) && now.ty.ctype.testBit cardType &&
         now.ctrl == player && quality g o
   | .pl _ => false
+
+def equipTarget (player : Nat) : (Game → GO → Bool) → Game → Tgt → Bool :=
+  equipTargetType SB.CT.creature player
+
+def equipPlaneswalkerTarget (player : Nat) : Game → Tgt → Bool :=
+  equipTargetType SB.CT.planeswalker player (fun _ _ => true)
 
 def equipTargetOK (player source : Nat) (quality : Game → GO → Bool) (g : Game)
     (target : Nat) : Bool :=
@@ -109,5 +116,52 @@ theorem equipIndex_activates (abilities : GO → List Ab) (c : CS) (player sourc
       (source, 2 * index + 1) :: c.ps.s.stack := by
   simp [activate, actBf, priority, found, control, selected, equipAb, active, empty,
     free, mayCast, actCost, loyOK, sacOOK, payCtrs, paid]
+
+private def attachPlaneswalkerEdit (source target : Nat) (g : Game) (o : GO) : GO :=
+  if o.p.id == source && onBf o then attachF g target o else o
+
+private theorem attachPlaneswalkerEdit_keeps (source target : Nat) (g : Game) :
+    Kept (attachPlaneswalkerEdit source target g) := by
+  intro o
+  unfold attachPlaneswalkerEdit
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private def attachPlaneswalkerClock (source : Nat) (g : Game) : Game :=
+  StickerClock.renew { g with fresh := g.fresh + 1 } source
+
+private theorem attachPlaneswalkerClock_book (source : Nat) :
+    BookOnly (attachPlaneswalkerClock source) := by
+  intro g
+  refine ⟨rfl, ?_, rfl, rfl, rfl⟩
+  exact Nat.le_trans (Nat.le_succ _) (StickerClock.renew_fresh_le { g with fresh := g.fresh + 1 } source)
+
+private def attachPlaneswalkerAction (source target : Nat) : EffI :=
+  .gen (attachPlaneswalkerEdit source target) (attachPlaneswalkerClock source)
+    (attachPlaneswalkerEdit_keeps source target) (attachPlaneswalkerClock_book source)
+
+def equipPlaneswalkerOK (player source target : Nat) (g : Game) : Bool :=
+  equipPlaneswalkerTarget player g (.obj target) &&
+    match findBf g source, findBf g target with
+    | some equipment, some host =>
+      !(g.out.any (·.1 == source)) && !equipment.p.aura &&
+        equipment.p.subs.contains subEquipment &&
+        attachLegal equipment { host with p.creatureOrBattle := true, p.siege := false } &&
+        !hasShroud g host && !protFrom g host equipment.p && equipment.p.attached != some target
+    | _, _ => false
+
+/-- The as-though treatment applies to this attachment instruction. The
+host keeps its planeswalker characteristics throughout resolution. -/
+def equipPlaneswalker (player source target : Nat) : EffI :=
+  .look (fun g => if equipPlaneswalkerOK player source target g then 1 else 0) fun
+    | 1 => ReplGame.evT (fun _ => some (.attach source target false))
+        (fun
+          | .attach a h false => attachPlaneswalkerAction a h
+          | _ => .prims 0 []) (attachPlaneswalkerAction source target)
+    | _ => .prims 0 []
+
+theorem equipPlaneswalker_illegal (player source target : Nat) (g : Game)
+    (illegal : equipPlaneswalkerOK player source target g = false) :
+    (equipPlaneswalker player source target).run g = g := by
+  simp [equipPlaneswalker, EffI.run, illegal, runPrims]
 
 end CR.EquipLoop
