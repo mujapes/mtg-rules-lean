@@ -34,6 +34,42 @@ def copySpellForEachTarget (s : FC) (source controller : Nat) (tgt : (Nat × Nat
     (ordered : List Tgt) (legal : TargetCheck) (group : GroupCheck) : FC :=
   ordered.eraseDups.foldl (fun state candidate => copySpellTargeting state source controller tgt candidate legal group) s
 
+/-- Choose one object when a replacement effect has produced several. -/
+def chooseCreatedTarget (objects : List Nat) (choice : Option Nat) : Option Tgt :=
+  match choice with
+  | some id => if objects.contains id then some (.obj id) else none
+  | none =>
+    match objects.eraseDups with
+    | [id] => some (.obj id)
+    | _ => none
+
+theorem chosen_created_target (objects : List Nat) (id : Nat) (created : id ∈ objects) :
+    chooseCreatedTarget objects (some id) = some (.obj id) := by
+  simp [chooseCreatedTarget, created]
+
+theorem unrelated_created_target_refused (objects : List Nat) (id : Nat) (absent : id ∉ objects) :
+    chooseCreatedTarget objects (some id) = none := by
+  simp [chooseCreatedTarget, absent]
+
+/-- The controller picks a resulting object before checking all target positions. -/
+def copyAbilityTargetingCreated (s : WG) (uid controller : Nat) (objects : List Nat) (choice : Option Nat)
+    (legal : TargetCheck) (group : GroupCheck) : WG :=
+  match chooseCreatedTarget objects choice with
+  | some target => copyTargeting s uid controller target legal group
+  | none => s
+
+def copySpellTargetingCreated (s : FC) (source controller : Nat) (tgt : (Nat × Nat) → List Tgt)
+    (objects : List Nat) (choice : Option Nat) (legal : TargetCheck) (group : GroupCheck) : FC :=
+  match chooseCreatedTarget objects choice with
+  | some target => copySpellTargeting s source controller tgt target legal group
+  | none => s
+
+theorem spell_copy_created_target (s : FC) (source controller : Nat) (tgt : (Nat × Nat) → List Tgt)
+    (objects : List Nat) (id : Nat) (legal : TargetCheck) (group : GroupCheck) (created : id ∈ objects) :
+    copySpellTargetingCreated s source controller tgt objects (some id) legal group =
+      copySpellTargeting s source controller tgt (.obj id) legal group := by
+  simp [copySpellTargetingCreated, chosen_created_target objects id created]
+
 theorem chosen_spell_copy_targets (s : FC) (tgt : (Nat × Nat) → List Tgt)
     (source controller : Nat) (card : GO) (chosen : List Tgt) (legal : TargetCheck) (group : GroupCheck)
     (found : s.cc.c.ps.s.g.objs.find? (fun o => o.p.id == source && o.zone == .stack) = some card)
@@ -43,7 +79,7 @@ theorem chosen_spell_copy_targets (s : FC) (tgt : (Nat × Nat) → List Tgt)
     let result := copySpellChoosingTargets s source controller tgt chosen legal group
     result.cc.c.ps.s.stack = (s.cc.c.ps.s.g.fresh, 0) :: s.cc.c.ps.s.stack ∧
       tgtC result tgt (s.cc.c.ps.s.g.fresh, 0) = retgtL (s.cc.c.ps.s.g.ext 52) s.cc.c.ps.s.g.fresh 0 chosen := by
-  simp only [copySpellChoosingTargets, accepted, if_true]
+  simp only [copySpellChoosingTargets, accepted, ite_true]
   simp [copyWithTargets, copyWG, allowed, found, tgtC, copySpellCastExt, evokePaidTag, faceDownSpellCopyTag, fresh]
 
 end CR.SpellCopyTargets
