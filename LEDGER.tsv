@@ -1979,8 +1979,8 @@ rule	class	status	theorem	needs	note
 702.64b	behaviour	open		BK/702.64-Absorb	cited only in module header KwRecords5 | W1 open: absorb per source per time: as 702.64a (W6)
 702.64c	behaviour	open		BK/702.64-Absorb	cited only in module header KwInstancesPaid | W1 open: multiple absorb instances: keyword instances are single bits (W6)
 702.65	heading	open			
-702.65a	behaviour	open		BK/702.65-AuraSwap	cited only in module header KwKinds | W2 open: aura swap (exchange with a hand Aura): no exchange effect
-702.65b	behaviour	open		BK/702.65-AuraSwap	cited only in module header KwRecords5 | W2 open: as 702.65a
+702.65a	behaviour	proved-guarded	Exch.auraSwap_declined	BK/702.65-AuraSwap	A normal mana-cost activation can offer an optional same-owner exchange with a hand Aura. The preview checks both moves and the transfer of a current legal object or player attachment.
+702.65b	behaviour	proved-guarded	Exch.auraSwap_blocked	BK/702.65-AuraSwap	A failed move or failed attachment in the replacement preview cancels the scripted exchange.
 702.66	heading	open			cited only in module header PaySub
 702.66a	behaviour	proved	CastSacCost.delve_le		
 702.66b	behaviour	proved	CovW2_K22d.delve_after_total	BK/702.66-Delve	cited only in module header KwRecords6 | W2: proved

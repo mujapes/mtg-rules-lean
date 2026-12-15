@@ -95,13 +95,21 @@ theorem exchangeZones_captures_both (g : Game) (owner : Nat) (a b : Zone) :
 private def attachedMoves (outgoing incoming : Nat) (zone : Zone) : EffI :=
   .seq (.leave outgoing zone) (.move incoming .battlefield)
 
-private def attachedPlan (g : Game) (owner outgoing incoming : Nat) (zone : Zone) : List Nat :=
+private def attachment (o : GO) : Option Tgt :=
+  (o.p.attached.map Tgt.obj).or (o.p.attachedPl.map Tgt.pl)
+
+private def attachTo (fresh : Nat) : Tgt → EffI
+  | .obj host => .attach fresh host
+  | .pl player => .attachP fresh player
+
+private def attachedPlan (allowed : Game → GO → GO → Bool) (g : Game)
+    (outgoing incoming : Nat) (zone : Zone) : List Nat :=
   if !exchangeZoneSupported zone || outgoing == incoming then [] else
     match findBf g outgoing, objById g incoming with
     | some attached, some replacement =>
-      if attached.owner != owner || replacement.owner != owner || replacement.zone != zone ||
-         !exchangeableCard attached || !exchangeableCard replacement then [] else
-        match attached.p.attached with
+      if replacement.zone != zone || !exchangeableCard attached ||
+          !exchangeableCard replacement || !allowed g attached replacement then [] else
+        match attachment attached with
         | none => []
         | some host =>
           let moves := (ReplGame.replT (attachedMoves outgoing incoming zone)).run g
@@ -114,22 +122,61 @@ private def attachedPlan (g : Game) (owner outgoing incoming : Nat) (zone : Zone
             match next with
             | none => []
             | some fresh =>
-              let preview := (ReplGame.replT (.attach fresh host)).run moves
-              if (findBf preview fresh).any (fun o => o.p.attached == some host) then [fresh, host] else []
+              let preview := (ReplGame.replT (attachTo fresh host)).run moves
+              if (findBf preview fresh).any (fun o => attachment o == some host) then
+                match host with
+                | .obj id => [fresh, id, 0]
+                | .pl player => [fresh, player, 1]
+              else []
     | _, _ => []
 
-/-- 701.12e: exchange a battlefield attachment for another card of the
-same owner. The arrival takes over the existing object attachment only
-when the two moves and the attachment pass the normal replacement path. -/
-def exchangeAttachedCard (owner outgoing incoming : Nat) (zone : Zone) : EffI :=
-  ReplGame.lookL (fun g => attachedPlan g owner outgoing incoming zone) fun
-    | [fresh, host] => .seq (attachedMoves outgoing incoming zone) (.attach fresh host)
+private def exchangeAttached (allowed : Game → GO → GO → Bool) (outgoing incoming : Nat)
+    (zone : Zone) : EffI :=
+  ReplGame.lookL (fun g => attachedPlan allowed g outgoing incoming zone) fun
+    | [fresh, host, 0] => .seq (attachedMoves outgoing incoming zone) (.attach fresh host)
+    | [fresh, player, 1] => .seq (attachedMoves outgoing incoming zone) (.attachP fresh player)
     | _ => .prims 0 []
 
+private def ownedBy (owner : Nat) (_ : Game) (outgoing incoming : GO) : Bool :=
+  outgoing.owner == owner && incoming.owner == owner
+
+/-- 701.12e: exchange two cards of the same owner. The incoming card
+takes over the existing attachment if both moves and the attachment succeed. -/
+def exchangeAttachedCard (owner outgoing incoming : Nat) (zone : Zone) : EffI :=
+  exchangeAttached (ownedBy owner) outgoing incoming zone
+
 theorem exchangeAttachedCard_blocked (g : Game) (owner outgoing incoming : Nat) (zone : Zone)
-    (blocked : attachedPlan g owner outgoing incoming zone = []) :
+    (blocked : attachedPlan (ownedBy owner) g outgoing incoming zone = []) :
     (exchangeAttachedCard owner outgoing incoming zone).run g = g := by
-  unfold exchangeAttachedCard
+  unfold exchangeAttachedCard exchangeAttached
+  rw [ReplGame.lookL_run, blocked]
+  rfl
+
+private def auraSwapAllowed (player : Nat) (g : Game) (outgoing incoming : GO) : Bool :=
+  outgoing.p.aura && incoming.p.aura && ownedBy player g outgoing incoming
+
+/-- The ability's controller may decline or choose an Aura in their hand.
+Both cards must be owned by the ability’s controller. -/
+def auraSwap (player outgoing : Nat) (incoming : Option Nat) : EffI :=
+  match incoming with
+  | none => .prims 0 []
+  | some card => exchangeAttached (auraSwapAllowed player) outgoing card .hand
+
+/-- Aura swap has the normal activated-ability timing and mana payment. -/
+def auraSwapAb (mana : Cost) : Ab := { mana := mana }
+
+def auraSwapChoice (player outgoing choice : Nat) : EffI :=
+  .look (fun g => g.picks (player, choice)) fun
+    | 0 => auraSwap player outgoing none
+    | card + 1 => auraSwap player outgoing (some card)
+
+theorem auraSwap_declined (g : Game) (player outgoing : Nat) :
+    (auraSwap player outgoing none).run g = g := rfl
+
+theorem auraSwap_blocked (g : Game) (player outgoing incoming : Nat)
+    (blocked : attachedPlan (auraSwapAllowed player) g outgoing incoming .hand = []) :
+    (auraSwap player outgoing (some incoming)).run g = g := by
+  unfold auraSwap exchangeAttached
   rw [ReplGame.lookL_run, blocked]
   rfl
 
