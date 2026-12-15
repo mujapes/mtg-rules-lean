@@ -1,3 +1,4 @@
+import CR.ObjectNames
 import CR.GameValidP3
 /-!
 # W1b K08: "choose a card name" on the machine (201.4, 709.4a, 710.5, 712.16, 713.9, 716.5, 721.5, 723.5)
@@ -33,7 +34,7 @@ display the chosen name and match any object with an interchangeable name. -/
 def chooseMatchingName (pl k : Nat) (orc : List GO) (q : SB.Perm → Bool) (d N : Nat)
     (go : Nat → (Game → GO → Bool) → EffI) : EffI :=
   chooseName pl k orc q d N fun chosen =>
-    go chosen (fun g o => namesMatch g chosen (l1 g o.p).name)
+    go chosen (fun g o => CR.ObjectNames.named g o chosen)
 
 /-- SCHEMA 201.4 / 201.4a: whenever some legal name exists among the options, the effect goes on with a
 legal name: the name of a face of a (non-token) Oracle card, and that face has the quality asked for -/
@@ -56,9 +57,9 @@ theorem chosen_name_expands (pl k : Nat) (orc : List GO) (q : SB.Perm → Bool) 
     (legal : ∃ n < N, nameQ orc q n = true) :
     ∃ name, nameQ orc q name = true ∧
       (chooseMatchingName pl k orc q d N go).run g =
-        (go name (fun board o => namesMatch board name (l1 board o.p).name)).run g := by
+        (go name (fun board o => CR.ObjectNames.named board o name)).run g := by
   obtain ⟨name, ran, accepted⟩ :=
-    chosen_legal pl k orc q d N (fun name => go name (fun board o => namesMatch board name (l1 board o.p).name)) g legal
+    chosen_legal pl k orc q d N (fun name => go name (fun board o => CR.ObjectNames.named board o name)) g legal
   exact ⟨name, accepted, ran⟩
 
 /-- SCHEMA 201.4b-f, 709.4a, 710.5, 712.16, 713.9, 716.5, 721.5, 723.5: the player may choose the name of

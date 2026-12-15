@@ -704,6 +704,7 @@ CR/NoncreaturePT
 CR/NonpermBf
 CR/NthResolutionTrigger
 CR/Numbers
+CR/ObjectNames
 CR/ObjectWords
 CR/OrphanAttacker
 CR/OutsideGame
