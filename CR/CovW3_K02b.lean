@@ -383,6 +383,7 @@ private def submitDefenderBlocks (start : FC) (groups : List (Nat × DeclGate.BD
 
 #guard (submitDefenderBlocks twoDefenderBlockDeclaration [] 2 [(11, 7)]).isNone
 #guard (submitDefenderBlocks twoDefenderBlockDeclaration [] 1 [(11, 7)]).isNone
+#guard (submitDefenderBlocks twoDefenderBlockDeclaration [] 1 []).isNone
 #guard match submitDefenderBlocks twoDefenderBlockDeclaration [] 1 [(9, 5)] with
   | some (.inl groups) => groups == [(1, [(9, 5)])]
   | _ => false

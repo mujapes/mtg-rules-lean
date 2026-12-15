@@ -253,6 +253,22 @@ def dstepOrderedBlocks (s : FC) (groups : List (Nat × BDecl)) : FC :=
   | none => s
   | some blocks => dstep D R ctr cpy dest tgt legal X a s (.block blocks)
 
+/-- A partial submission is viable only if an accepted combined
+declaration agrees with every submitted group. -/
+def hasBlockCompletion (s : FC) (groups : List (Nat × BDecl)) : Bool :=
+  (blkCands s).any fun combined =>
+    groups.all (fun group => (blocksForDefender s group.1 combined).isPerm group.2) &&
+      blockProposalOK s.cc combined && gate D s (.block combined)
+
+theorem hasBlockCompletion_witness (s : FC) (groups : List (Nat × BDecl))
+    (viable : hasBlockCompletion D s groups = true) :
+    ∃ combined ∈ blkCands s,
+      blockProposalOK s.cc combined = true ∧ gate D s (.block combined) = true ∧
+        ∀ group ∈ groups, (blocksForDefender s group.1 combined).Perm group.2 := by
+  obtain ⟨combined, possible, checks⟩ := List.any_eq_true.mp viable
+  simp only [Bool.and_eq_true, List.all_eq_true, List.isPerm_iff] at checks
+  exact ⟨combined, possible, checks.1.2, checks.2, checks.1.1⟩
+
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
 complete declaration accepted by both gates. -/
@@ -265,7 +281,8 @@ def submitBlockGroup (s : FC) (submitted : List (Nat × BDecl)) (defender : Nat)
       blocksForDefender s defender blocks == blocks &&
       decide blocks.Nodup && blocks.all (blkPairs s).contains then
     let groups := submitted ++ [(defender, blocks)]
-    if groups.length < order.length then some (.inl groups)
+    if groups.length < order.length then
+      if hasBlockCompletion D s groups then some (.inl groups) else none
     else do
       let combined ← orderedBlocks R.table.n s groups
       if blockProposalOK s.cc combined && gate D s (.block combined) then
