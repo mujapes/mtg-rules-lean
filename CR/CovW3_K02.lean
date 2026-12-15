@@ -325,6 +325,21 @@ reselection step over the attackers and blocks joined -/
 theorem move_absorbs (m : CMove) (hm : isChk m = false) (s : CC) : absorbM m s = absorbR true (absorb s) := by
   simp [absorbM, hm]
 
+/-- A freshly queued effect is considered after attackers and blocks
+have joined, so target legality reads the resulting combat state. -/
+theorem move_records_legal_effect_reselection (m : CMove) (s : CC) (id : Nat) (target : ATgt)
+    (processes : isChk m = false) (cursor : s.joinedR ≤ s.c.ps.s.g.reatk.length) :
+    let g := (requestReselection id target).run s.c.ps.s.g
+    let queued := { s with c := setGame g s.c }
+    reatkOK (absorb queued) (id, target) = true → (absorbM m queued).dfd id = target := by
+  intro g queued legal
+  rw [move_absorbs m processes queued]
+  refine latest_legal_reselection_wins (absorb queued) id target
+    (s.c.ps.s.g.reatk.drop s.joinedR) [] ?_ legal ?_
+  · change g.reatk.drop s.joinedR = _
+    exact List.drop_append_of_le_length cursor
+  · simp
+
 /-- On a move that processes reselections, the defender check uses the
 combat state after new attackers and blocks have entered combat. -/
 theorem move_reselect_keeps_defender_iff (m : CMove) (s : CC) (id : Nat)
