@@ -370,15 +370,22 @@ theorem castCompletionEvents_onlyCast (move : CMove) (before after : CC) (event 
     exact ⟨spell, name, _, eq⟩
   · simp at mem
 
+def moveExcessEvents (move : CMove) (before after : CC) : List Event :=
+  match move with
+  | .fight .. =>
+    ExcessCombat.excessEvents before.c.ps.s.g (after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length)
+  | _ => []
+
+theorem moveExcessEvents_no_cast_or_activation (move : CMove) (before after : CC)
+    (targets : putsTgt move = true) : moveExcessEvents move before after = [] := by
+  cases move <;> first | rfl | simp [putsTgt] at targets
+
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
   let casts := castCompletionEvents move before after
-  let damage := match move with
-    | .fight .. =>
-      ExcessCombat.excessEvents before.c.ps.s.g (after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length)
-    | _ => []
   tgtEvs tgt move before after ++
-    (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g)) ++ damage
+    (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g)) ++
+    moveExcessEvents move before after
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=

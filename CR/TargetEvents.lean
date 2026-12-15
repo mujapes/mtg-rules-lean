@@ -430,14 +430,19 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     (hwi : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wif (o.p.id, wardKey e k) g = true) :
     (o.p.id, wardKey (ecode (x.1, (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).1)) k) ∈
       (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.stack := by
+  have noDamage := fun before after => moveExcessEvents_no_cast_or_activation m before after hm
   unfold fcAct
+  simp only [moveEvents, noDamage, List.append_nil]
   refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound
   rw [check_stack]
   generalize capply R ctr cpy dest tgt legal X m cc = c1 at *
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ (fun g => hwl g _)
-  have he : _ ∈ moveEvents tgt m cc c1 :=
-    List.mem_append_left _ (tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht)
+  have he := List.mem_append_left
+    (castCompletionEvents m cc c1 ++
+      (expenditureEvents (castCompletionEvents m cc c1) cc.c c1.c ++
+        castDilemmaEvents (castCompletionEvents m cc c1) c1.c.ps.s.g))
+    (tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht)
   simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by
