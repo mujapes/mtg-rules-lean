@@ -89,11 +89,18 @@ def maskTbl (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (tgt : (Na
   let ok := fun i => tmask (tgt y) legal (.obj i)
   (maskE (tgt y) legal (tbl y).1, (tbl y).2.1.filter ok, (tbl y).2.2.filter ok)
 
-/-- 603.7c: a fired delayed trigger does nothing to an object it refers to that is no longer in
-the zone it is expected in (an object that left and returned is a new object, 400.7) -/
+/-- 708.4: a face-down spell has no printed instructions to resolve.
+603.7c: a fired delayed trigger cannot act on an object that left its
+expected zone. -/
 def refTbl (g : Game) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : (Nat × Nat) → EffI × Option Nat × Option Nat := fun y =>
-  let ok := refOk g y
-  ((tbl y).1.mask ok (fun _ => true), (tbl y).2.1.filter ok, (tbl y).2.2.filter ok)
+  if y.2 == 0 && downNow g y.1 then (.prims y.1 [], none, none) else
+    let ok := refOk g y
+    ((tbl y).1.mask ok (fun _ => true), (tbl y).2.1.filter ok, (tbl y).2.2.filter ok)
+
+theorem faceDown_refTbl (g : Game) (table : (Nat × Nat) → EffI × Option Nat × Option Nat)
+    (spell : Nat) (down : downNow g spell = true) :
+    refTbl g table (spell, 0) = (.prims spell [], none, none) := by
+  simp [refTbl, down]
 
 /-! ## Theorems (all effects) -/
 

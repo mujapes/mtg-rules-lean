@@ -62,8 +62,12 @@ theorem postT_hk (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy : (Nat × Nat) 
       { s.cc.c.ps.s with stack := rest }) x s.cc.c.ps rest) := by
   have hT : ∀ y, HKD ((tblT (fun y => ((rulesC s R).eff y, ctr y, cpy y)) (tgtC s tgt) legal x
       { s.cc.c.ps.s with stack := rest }) y).1 := fun y => by
-    simp only [tblT, maskTbl, refTbl, maskE]
-    exact mask_HKD _ _ _ (mask_HKD _ _ _ (h.loop s y))
+    simp only [tblT, maskTbl, maskE]
+    apply mask_HKD
+    unfold refTbl
+    split
+    · trivial
+    · exact mask_HKD _ _ _ (h.loop s y)
   exact (effCC_hk _ hT x { s.cc.c.ps.s with stack := rest }).trans (sxoRun_hk _)
 
 /-- THEOREM: in a run from an installed state under HKAll, the post-effect game of the pass has the

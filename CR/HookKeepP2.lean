@@ -168,7 +168,15 @@ theorem effT0_hk (tbl dest tgt legal) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) :
       · first | exact leaveStack_hk _ _ _ | exact counterWG_hk _ _
       · obtain ⟨st, e, ev, he⟩ := eraseU_eq s (wardTgt x).1; rw [he]; wk_rfl
   split
-  · exact ((show WK s (if isSpell x then s else curSet x (tgt x) legal s) by split <;> exact XE.hk ⟨rfl, rfl, rfl⟩).trans (effF_hk _ dest (fun y => mask_HKD _ _ _ (mask_HKD _ _ _ (hT y))) x _)).trans (auraRes_hk _ _ _ _)
+  · have safeRef (y : Nat × Nat) : HKD (refTbl s.g tbl y).1 := by
+      unfold refTbl
+      split
+      · trivial
+      · exact mask_HKD _ _ _ (hT y)
+    have seeded : WK s (if isSpell x then s else curSet x (tgt x) legal s) := by
+      split <;> exact XE.hk ⟨rfl, rfl, rfl⟩
+    exact (seeded.trans (effF_hk _ dest (fun y => mask_HKD _ _ _ (safeRef y)) x _)).trans
+      (auraRes_hk _ _ _ _)
   · split <;> first | wk_rfl | exact leaveStack_hk _ _ _ | exact counterWG_hk _ _
 
 theorem effT_hk (tbl dest tgt legal) (hT : ∀ y, HKD (tbl y).1) (x) (s : WG) : WK s (effT tbl dest tgt legal x s) :=

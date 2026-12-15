@@ -38,7 +38,7 @@ theorem to_owner_graveyard (g : Game) (t : Nat) (o : GO)
 /-- THEOREM (304.2, 307.2, 608.2n): resolving a spell follows its effect first and then moves it -/
 theorem effect_then_moved (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) (x : Nat × Nat) (s : WG)
     (h : isSpell x = true) :
-    effF tbl dest x s = leaveStack (sxoRun (effCC tbl x s)) x.1 (safeZ (dest x.1)) := by
+    effF tbl dest x s = leaveStack (sxoRun (effCC tbl x s)) x.1 (spellResolutionZone s.g x.1 (dest x.1)) := by
   simp [effF, h]
 
 

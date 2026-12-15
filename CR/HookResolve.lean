@@ -20,7 +20,7 @@ theorem resolveTop_spell (abil) (tbl : (Nat × Nat) → EffI × Option Nat × Op
     (n a : Nat) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hs : s.stack = x :: rest) (hx : isSpell x = true) :
     resolveTop abil (effF tbl dest) n a s =
-      window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 (safeZ (dest x.1))) := by
+      window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 (spellResolutionZone s.g x.1 (dest x.1))) := by
   unfold resolveTop; rw [hs]; simp only [effF, hx, if_true]
 
 /-- the game component of leaving the stack, when no row of the game applies to the move (614.1 bridge) -/
@@ -40,7 +40,8 @@ theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) 
     (hd : dest x.1 = .battlefield) :
     resolveTop abil (effF tbl dest) n a s =
       window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield) := by
-  have hz : safeZ (dest x.1) = .battlefield := by rw [hd]; rfl
+  have hz : spellResolutionZone s.g x.1 (dest x.1) = .battlefield := by
+    rw [hd, spellResolutionZone_battlefield]
   rw [resolveTop_spell abil tbl dest n a s x rest hs hx, hz]
 
 /-- THEOREM (117.4 lift): the pass completing the round on a permanent spell on top -/

@@ -376,15 +376,39 @@ theorem sxoOne_T2 (s : WG) (e : Nat × Option Cost) (h : T2 s) : T2 (sxoOne s e)
 theorem sxoRun_T2 (s : WG) (h : T2 s) : T2 (sxoRun s) :=
   sxoRun_pres T2 (fun s h => tfApply_T2 _ (phApply_T2 { s with g := { s.g with sxo := [] } } h)) sxoOne_T2 s h
 
+/-- 708.4 and 608.3: a resolving face-down spell is a permanent
+spell. Replacement effects still apply when it leaves the stack. -/
+def spellResolutionZone (g : Game) (spell : Nat) (destination : Zone) : Zone :=
+  if downNow g spell then .battlefield else safeZ destination
+
+theorem spellResolutionZone_ne_stack (g : Game) (spell : Nat) (destination : Zone) :
+    spellResolutionZone g spell destination ≠ .stack := by
+  unfold spellResolutionZone
+  split
+  · decide
+  · exact safeZ_ne _
+
+theorem spellResolutionZone_ne_outside (g : Game) (spell : Nat) (destination : Zone) :
+    spellResolutionZone g spell destination ≠ .outside := by
+  unfold spellResolutionZone
+  split
+  · decide
+  · exact safeZ_out _
+
+theorem spellResolutionZone_battlefield (g : Game) (spell : Nat) :
+    spellResolutionZone g spell .battlefield = .battlefield := by
+  unfold spellResolutionZone
+  split <;> rfl
+
 def effF (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone) : (Nat × Nat) → WG → WG :=
   fun x s => let s' := sxoRun (effCC tbl x s)
-    if isSpell x then leaveStack s' x.1 (safeZ (dest x.1)) else s'
+    if isSpell x then leaveStack s' x.1 (spellResolutionZone s.g x.1 (dest x.1)) else s'
 
 theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   intro x s h
   have h1 := sxoRun_T2 _ (effCC_T2 tbl x s h)
   unfold effF; split
-  · exact leave_inv _ _ _ (safeZ_ne _) (safeZ_out _) h1.1 h1.2
+  · exact leave_inv _ _ _ (spellResolutionZone_ne_stack _ _ _) (spellResolutionZone_ne_outside _ _ _) h1.1 h1.2
   · exact h1
 
 def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS

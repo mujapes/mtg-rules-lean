@@ -235,7 +235,14 @@ theorem effT0_seats {n : Nat} (tbl dest tgt legal) (hT : ∀ y, (tbl y).1.seatOK
       · exact counterWG_seats _ _ h
       · exact fun o ho => h o (by rw [eraseU_objs] at ho; exact ho)
   split
-  · have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest (fun y => EffI.mask_seatOK _ _ _ (EffI.mask_seatOK _ _ _ (hT y))) x (if isSpell x then s else curSet x (tgt x) legal s) (by split <;> exact h)
+  · have safeRef (y : Nat × Nat) : (refTbl s.g tbl y).1.seatOK n := by
+      unfold refTbl
+      split
+      · trivial
+      · exact EffI.mask_seatOK _ _ _ (hT y)
+    have h1 := effF_seats (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest
+      (fun y => EffI.mask_seatOK _ _ _ (safeRef y)) x
+      (if isSpell x then s else curSet x (tgt x) legal s) (by split <;> exact h)
     rcases auraRes_cases (tgt x) (legalG legal s.g x.1) x (effF (maskTbl (refTbl s.g tbl) tgt (legalG legal s.g x.1)) dest x (if isSpell x then s else curSet x (tgt x) legal s)) with e | ⟨a, t, e⟩ <;> rw [e]
     · exact h1
     · exact onObj_seats_attachT _ a t h1

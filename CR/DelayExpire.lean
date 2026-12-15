@@ -124,10 +124,14 @@ theorem ref_gone_untouched (g : Game) (tbl : (Nat × Nat) → EffI × Option Nat
     ¬ (maskTbl (refTbl g tbl) tgt legal y).1.Acts (.obj i) := by
   intro h
   have h1 := mask_sub _ _ _ _ h
-  have h2 := mask_acts (refOk g y) (fun _ => true) (tbl y).1 (.obj i) h1
-  simp only [refOk, List.all_eq_true] at h2
-  have := h2 _ hr
-  simp [hz] at this
+  change (refTbl g tbl y).1.Acts (.obj i) at h1
+  unfold refTbl at h1
+  split at h1
+  · simp [EffI.Acts] at h1
+  · have h2 := mask_acts (refOk g y) (fun _ => true) (tbl y).1 (.obj i) h1
+    simp only [refOk, List.all_eq_true] at h2
+    have := h2 _ hr
+    simp [hz] at this
 
 /-- 603.7c: references never touch an object that is still where it is expected -/
 theorem refOk_here (g : Game) (y : Nat × Nat) (i : Nat)
