@@ -2,6 +2,7 @@ CR/APNAPEffects
 CR/APNAPRestart
 CR/AbandonScheme
 CR/AbilInst
+CR/AbilityCopy
 CR/AbilitySource
 CR/AbilityWords
 CR/ActCosts
