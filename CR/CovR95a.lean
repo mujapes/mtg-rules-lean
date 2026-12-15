@@ -145,6 +145,17 @@ theorem attack_different_defender_rollback (R ctr cpy dest tgt legal X a) (s : F
       simp [different] at entry
   simp [fcstep, ready, rejected]
 
+/-- Every target in an accepted single-defender declaration belongs to
+the chosen defending player. -/
+theorem accepted_attack_uses_chosen_defender (s : FC) (n defender : Nat)
+    (as : List (Nat × ATgt)) (x : Nat × ATgt) (included : x ∈ as)
+    (chosen : s.cc.chosenCombatDefender = some defender)
+    (accepted : attackProposalOK n s as = true) :
+    defOf s.cc.c.ps.s.g s.cc.prot x.2 = some defender := by
+  simp only [attackProposalOK, Bool.and_eq_true, List.all_eq_true] at accepted
+  have entry := accepted.2 x included
+  simpa [reselectionMatchesChosenDefender, chosen] using entry.2.2
+
 /-- 508.1: a second declaration in this combat leaves the state unchanged. -/
 theorem attack_repeat_rollback (R ctr cpy dest tgt legal X a) (s : FC)
     (as : List (Nat × ATgt)) (hd : s.cc.c.ps.stepDone = false)
