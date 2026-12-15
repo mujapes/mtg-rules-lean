@@ -3116,6 +3116,36 @@ def chosenShieldSource (g : Game) (r : RRow) (source : Nat) : Bool :=
       let wantColors := r.c.toNat % 256
       (types &&& wantTypes) == wantTypes && (colors &&& wantColors) == wantColors
 
+/-- Layer 1 supplies the copied name and any represented type profile.
+When layer 1 leaves the type mask empty, use the copied name's type table. -/
+def copiedEntryTypes (g : Game) (original : GO) : Nat :=
+  let profile := l1k g original
+  if profile.ctype == 0 then (g.tbase profile.name).ctype else profile.ctype
+
+/-- The type mask for a proposed battlefield entry, including the
+copiable profile selected by an entry replacement. An entry record already
+on the game has the same precedence as in entCopy. -/
+def proposedEntryTypes (g : Game) (object : Nat) (entry : EntM) : Option Nat :=
+  (objById g object).map fun o =>
+    let recorded := g.entCp o
+    let copy := if recorded == 0 then entry.cp else recorded
+    let normal := o.p.reborn.ctype
+    if copy == 0 then normal
+    else ((objById g (copy - 1)).map (copiedEntryTypes g)).getD normal
+
+/-- Pattern 19 prohibits a battlefield entry with all of the type bits in
+the quality mask. The selectors optionally name the object and its zone. -/
+def entryTypeProhibited (g : Game) (r : RRow) (object : Nat) (origin : Zone) (entry : EntM) : Bool :=
+  r.pat == 19 && r.act == 11 && flt r.a object && flt r.b (zc origin) &&
+    decide (0 < r.c) && (proposedEntryTypes g object entry).any (fun types =>
+      types &&& r.c.toNat == r.c.toNat)
+
+theorem entry_copy_type_mask (g : Game) (object original : GO) (entry : EntM)
+    (found : objById g object.p.id = some object) (noEarlierCopy : g.entCp object = 0)
+    (copied : entry.cp = original.p.id + 1) (sourceFound : objById g original.p.id = some original) :
+    proposedEntryTypes g object.p.id entry = some (copiedEntryTypes g original) := by
+  simp [proposedEntryTypes, found, noEarlierCopy, copied, sourceFound]
+
 /-- 810.9g–h: an explicit life-gain or life-loss prohibition for one
 player also covers that player’s teammates when life is shared. -/
 def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
@@ -3130,6 +3160,8 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
   | .prim source (.dmgPl _ _ _) =>
     pmatch r e || (r.pat == 18 && (r.act == 0 || r.act == 1) &&
       chosenShieldSource g r source && pmatch { r with pat := 1 } e)
+  | .move object origin .battlefield entry =>
+    pmatch r e || entryTypeProhibited g r object origin entry
   | _ => pmatch r e
 
 /-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
