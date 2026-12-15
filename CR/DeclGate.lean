@@ -396,6 +396,28 @@ theorem gate_checks_defender_block_restriction (D : DRules) (s : FC) (defender :
   have legal := Req.ok_legal _ _ _ _ (gate_blk accepted).2
   simpa [withDefenderBlockRules, Bool.and_eq_true] using legal
 
+/-- A legal replacement that keeps the other requirements satisfied
+cannot improve this defender's requirement count after an accepted block. -/
+theorem gate_maximizes_defender_block_requirements (D : DRules) (s : FC) (defender : Nat)
+    (restrict : FC → BDecl → Bool) (requirements : FC → List (BDecl → Bool))
+    (blocks alternative : BDecl)
+    (accepted : gate (withDefenderBlockRules D defender restrict requirements) s (.block blocks) = true)
+    (possible : alternative ∈ blkCands s) (wholeLegal : D.bRestr s alternative = true)
+    (defenderLegal : restrict s (blocksForDefender s defender alternative) = true)
+    (otherRequirements : Req.count (D.bReqs s) blocks ≤ Req.count (D.bReqs s) alternative) :
+    Req.count (requirements s) (blocksForDefender s defender alternative) ≤
+      Req.count (requirements s) (blocksForDefender s defender blocks) := by
+  let combined := withDefenderBlockRules D defender restrict requirements
+  have maximal := (gate_blk accepted).2
+  change Req.maxOK (combined.bRestr s) (combined.bReqs s) (blkCands s) blocks = true at maximal
+  simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true] at maximal
+  have comparison := maximal.2 alternative possible
+  have legal : combined.bRestr s alternative = true := by
+    simp [combined, withDefenderBlockRules, wholeLegal, defenderLegal]
+  simp only [legal, Bool.not_true, Bool.false_or, decide_eq_true_eq] at comparison
+  simp only [combined, defender_block_requirement_count] at comparison
+  omega
+
 section run
 variable (D : DRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
   (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
