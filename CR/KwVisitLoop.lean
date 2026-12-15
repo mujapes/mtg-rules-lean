@@ -2,6 +2,7 @@ import CR.RandomLoop
 import CR.KwMobDelay
 import CR.KwAltLoop
 import CR.KwAddLoop
+import CR.KwPlotForetell
 /-!
 # 702.159 visit (701.52 roll to visit), 702.185 warp, 702.162 More Than Meets the Eye on the loop (R29)
 
@@ -62,6 +63,59 @@ theorem warp_dt (src ctl k t : Nat) (g : Game) :
 
 /-- the board is untouched when the delayed trigger is made -/
 theorem warp_objs (src ctl k t : Nat) (g : Game) : ((warpDelay src ctl k t).run g).objs = g.objs := rfl
+
+def warpedExileTag : Nat := 167
+
+/-- A card is warped in exile only if the delayed warp effect put
+that particular incarnation there. -/
+def warpedInExile (g : Game) (id : Nat) : Bool :=
+  (g.ext warpedExileTag).contains [(id : Int)] &&
+    (objById g id).any (fun o => o.zone == .exile)
+
+def recordWarpExile (target new start : Nat) (manaCost : Cost) (g : Game) : Game :=
+  if (g.evs.drop start).contains (.zone target new .battlefield .exile) then
+    let granted := KwPlotForetell.grantR new manaCost true false g
+    { granted with ext := fun tag =>
+      if tag = warpedExileTag then [(new : Int)] :: g.ext tag else granted.ext tag }
+  else g
+
+theorem recordWarpExile_book (target new start : Nat) (manaCost : Cost) :
+    BookOnly (recordWarpExile target new start manaCost) := by
+  intro g
+  unfold recordWarpExile
+  split
+  · exact KwPlotForetell.grantR_book new manaCost true false g
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+/-- The effect of the delayed warp ability. A replacement that sends the
+permanent somewhere else does not give that resulting object a permission. -/
+def warpExile (target : Nat) (manaCost : Cost) : EffI :=
+  .look (·.evs.length) fun start =>
+    .bind (.leave target .exile) fun new =>
+      .book (recordWarpExile target new start manaCost) (recordWarpExile_book target new start manaCost)
+
+theorem warped_exile_recorded (g : Game) (target new start : Nat) (manaCost : Cost) (o : GO)
+    (moved : Event.zone target new .battlefield .exile ∈ g.evs.drop start)
+    (found : objById g new = some o) (exiled : o.zone = .exile) :
+    warpedInExile (recordWarpExile target new start manaCost g) new = true := by
+  have happened : (g.evs.drop start).contains (.zone target new .battlefield .exile) = true :=
+    List.contains_iff_mem.mpr moved
+  have stillThere : objById (recordWarpExile target new start manaCost g) new = some o := by
+    simp only [recordWarpExile, happened, ite_true]
+    change objById (KwPlotForetell.grantR new manaCost true false g) new = some o
+    unfold KwPlotForetell.grantR
+    split <;> exact found
+  have marked : ((recordWarpExile target new start manaCost g).ext warpedExileTag).contains [(new : Int)] = true := by
+    unfold recordWarpExile
+    rw [if_pos happened]
+    simp
+  rw [warpedInExile, marked, stillThere]
+  simp [exiled]
+
+theorem no_warp_record_without_exile (g : Game) (target new start : Nat) (manaCost : Cost)
+    (missing : Event.zone target new .battlefield .exile ∉ g.evs.drop start) :
+    recordWarpExile target new start manaCost g = g := by
+  simp [recordWarpExile, missing]
 
 /-- 702.162a / 702.185a cost part: paying the alternative cost is the total cost (no additional costs) -/
 theorem mtm_cost (R : Rules) (nm : Nat) (c : Cost) :

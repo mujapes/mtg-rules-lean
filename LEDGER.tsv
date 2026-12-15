@@ -2415,7 +2415,7 @@ rule	class	status	theorem	needs	note
 702.184c	behaviour	partial	KwStationLoop.station_by_run	BK/702.184-Station	The resolving station effect can read the counter count through a supplied characteristic reader instead of power. Dispatching that reader from a static ability remains open.
 702.185	heading	open			cited only in module header KwVisitLoop
 702.185a	behaviour	proved	KwVisitLoop.warp_dt		
-702.185b	behaviour	open		BK/702.185-Warp	cited only in module header KwVisitLoop | W2 open: warped cards exiled by the warp trigger (W3)
+702.185b	behaviour	proved-guarded	KwVisitLoop.warpExile; warped_exile_recorded; no_warp_record_without_exile	BK/702.185-Warp	The registered delayed warp effect tags the new exile object and grants its owner the later cast permission. A replacement that sends the permanent elsewhere produces no warp record.
 702.185c	behaviour	proved-guarded	TurnCastKeywords.warped_this_turn_iff	BK/702.185-Warp	The current turn contains a warp cast exactly when its cast log records a spell with that card’s designated warp alternative cost paid.
 702.186	heading	open			cited only in module header KwSolved
 702.186a	none	open	KwSolved.solvedAb	BK/702.186-Infinity	keyword vocabulary
