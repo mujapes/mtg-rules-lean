@@ -159,7 +159,10 @@ private def skipCombatExitStep (R : Rules) (allowSkip : Bool) (p : TurnPos) (g :
 private def enterJump (R : Rules) (X : RCtx) (s : FC) (p : TurnPos) (allowSkip : Bool) (w : WG) : WG :=
   if skipCombatExitStep R allowSkip p w.g then
     { w with g := ReplGame.skipWb w.g (skipWriteSeat w.g p) p.step }
-  else entW R (skipX R s X) p w
+  else
+    let context := skipX R s X
+    let state := { w with g := ReplGame.clrSk w.g }
+    entW R context p (thenW R context p (thenSrc w.g) state)
 
 private theorem enterJump_seats {n : Nat} (R : Rules) (X : RCtx) (s : FC) (p : TurnPos)
     (allowSkip : Bool) (w : WG) (hX : RCtxOK n X) (seated : Seats n w.g) :
@@ -167,14 +170,16 @@ private theorem enterJump_seats {n : Nat} (R : Rules) (X : RCtx) (s : FC) (p : T
   unfold enterJump
   split
   · exact seated
-  · exact entW_seats R (skipX R s X) (skipX_ok R s X hX) p w seated
+  · have contextOK := skipX_ok R s X hX
+    apply entW_seats R (skipX R s X) contextOK
+    exact thenW_seats R (skipX R s X) contextOK p (thenSrc w.g) _ seated
 
 private theorem enterJump_pt (R : Rules) (X : RCtx) (s : FC) (p : TurnPos)
     (allowSkip : Bool) (w : WG) : (enterJump R X s p allowSkip w).pt = w.pt := by
   unfold enterJump
   split
   · rfl
-  · exact PTFixed.entW_pt R (skipX R s X) p w
+  · exact (PTFixed.entW_pt R (skipX R s X) p _).trans (PTFixed.thenW_pt R (skipX R s X) p (thenSrc w.g) _)
 
 /-- End the current combat independently of the destination. An immediately
 following combat phase begins with its own empty battle-attack links. -/
@@ -268,7 +273,10 @@ private theorem jump_ok (R : Rules) (X : RCtx) (s : FC) (step : Step) (allowSkip
     unfold w enterJump
     split
     · exact compatible
-    · exact entW_ok R (skipX R s X) p before compatible.1 compatible.2
+    · let cleared := { before with ps.s.g := ReplGame.clrSk state.g }
+      have action := thenW_ok R (skipX R s X) p (thenSrc state.g) cleared compatible.1 compatible.2
+      exact entW_ok R (skipX R s X) p { cleared with ps.s := thenW R (skipX R s X) p (thenSrc state.g) cleared.ps.s }
+        action.1 action.2
   let skipped := skipCombatExitStep R allowSkip p state.g
   let again := !skipped && step == .cleanup && cleanupActs w
   let c : CS := { ready.c with
