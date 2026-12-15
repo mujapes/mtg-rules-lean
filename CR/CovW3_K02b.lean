@@ -12,6 +12,16 @@ the active player gets priority.
 namespace CR.CovW3_K02b
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovW3_K05
 
+/-- Advancing into a step that resets combat retires all earlier
+attack-target requests before the next combat can read them. -/
+theorem phase_advance_retires_reselections (R ctr cpy dest tgt legal X a) (s : FC)
+    (i : FIn) (done : s.cc.c.ps.stepDone = true) (unheld : holdC R s = false)
+    (reset : let p := (advStepX R (skipX R s X) a (fsOf s)).pos
+      (p.step = .attackers || p.step = .blockers || p.step = .damage || p.step = .endCombat) = false) :
+    (fcstep R ctr cpy dest tgt legal X a s i).cc.joinedR = s.cc.c.ps.s.g.reatk.length := by
+  simp only [fcstep, done, unheld, reset, Bool.false_eq_true, ite_false, ite_true]
+  rfl
+
 theorem revealAll_pre (g : Game) : ∃ l, (RevealLoop.revealAll g).evs = g.evs ++ l := by
   unfold RevealLoop.revealAll
   generalize RevealLoop.leftDown g = ids
