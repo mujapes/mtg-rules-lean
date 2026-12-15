@@ -219,12 +219,14 @@ theorem four_seat_reselection_range_gap :
       atk := [5], dfd := fun _ => .pl 1 }
     let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
     let options : MP := { rng := fun _ => some 1 }
+    let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 ∧
       reselectionInRange options 4 combat (5, .pl 2) = false ∧
       (absorbRangeReselections options 4 combat).dfd 5 = .pl 3 ∧
-      (absorbRangeReselections options 4 combat).joinedR = 2 := by decide
+      (absorbRangeReselections options 4 combat).joinedR = 2 ∧
+      (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
 four-seat table, seat zero can reach protector one but not controller two. -/
@@ -245,10 +247,12 @@ theorem battle_reselection_requires_separate_controller_range :
       atk := [5], dfd := fun _ => .pl 1, prot := fun _ => some 1 }
     let s : FC := { pos := ⟨1, 0, .damage⟩, cc := combat }
     let options : MP := { rng := fun _ => some 1 }
+    let configured := { combat with c.ps.s.g := withCombatRanges g options.rng }
     inR options 4 g 0 1 = true ∧ objIn options 4 g 0 9 = false ∧
       atkIn options 4 s 0 (.battle 9) = true ∧
       reatkOK combat (5, .battle 9) = true ∧
-      reselectionInRange options 4 combat (5, .battle 9) = false := by decide
+      reselectionInRange options 4 combat (5, .battle 9) = false ∧
+      reatkOK configured (5, .battle 9) = false := by decide
 
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
