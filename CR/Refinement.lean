@@ -120,12 +120,11 @@ after entering the new turn is literal 502.2 applied to the full turn history -/
 theorem r58_refines (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hist : List CR.DayNightPrev.Turn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false)
     (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step = .untap)
+    (takesUntap : skipsAt R a (fsOf s) = false) (solo : teamTurns s.cc.c.ps.s.g = false)
     (hin : (s.cc.c.ps.s.g.pls[s.pos.active]?).any (fun x => !x.lost) = true)
     (hl : hist.getLast? = some ⟨s.pos.active, s.casts⟩) :
     (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn.map (fun d => CR.DayNightPrev.check d hist) := by
-  simp only [fcstep, hd, hh, ite_true, Bool.false_eq_true, ite_false]
-  rw [if_pos hu]
-  unfold dnTurn; rw [if_pos hin]
+  simp [fcstep, hd, hh, hu, takesUntap, dayNightCheck, solo, dnTurn, hin]
   congr 1; funext d
   cases d <;> simp [CR.DayNightPrev.check, hl]
 
@@ -151,7 +150,6 @@ theorem r58_input_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : s
 theorem r58_step_keeps (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (hd : s.cc.c.ps.stepDone = true)
     (hh : holdC R s = false) (hu : (advStepX R (skipX R s X) a (fsOf s)).pos.step ≠ .untap) :
     (fcstep R ctr cpy dest tgt legal X a s i).dn = s.dn := by
-  simp only [fcstep, hd, hh, ite_true, Bool.false_eq_true, ite_false]
-  rw [if_neg hu]
+  simp [fcstep, hd, hh, hu]
 
 end CR.Refinement
