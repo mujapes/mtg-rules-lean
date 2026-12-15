@@ -1,4 +1,5 @@
 import CR.GameCards
+import CR.VisibilityCore
 import CR.GameEff
 import CR.GameFlashback
 import CR.Commander
@@ -360,7 +361,6 @@ def selfP (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.p.id == src &&
   (if a.zk = 1 then isZ .graveyard pl o else if (a.zk = 2 ∨ a.zk = 3) ∨ a.zk = 4 then false else isZ .hand pl o)
 def selfQ (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.zone != .stack && selfP a pl src o
 def selfZ (a : Ab) : Zone := if a.zk = 1 then .exile else .graveyard
-def forecastRevealTag : Nat := 146
 
 /-- Remember the hand identity and the point at which it was revealed.
 The next non-upkeep step ends the public view. -/

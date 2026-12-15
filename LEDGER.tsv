@@ -1072,7 +1072,7 @@ rule	class	status	theorem	needs	note
 603.2c	behaviour	proved	TrigOnce.collect_replicate		
 603.2d	behaviour	proved	PhasingLoop.begT_plain		
 603.2e	behaviour	proved	BecomesEvent.tap_event_iff		
-603.2f	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header TriggerTwoPass | W1 open: trigger on hidden object: no visibility check in trigC (W6)
+603.2f	behaviour	partial	KwTrigGen.kt_public_source	Registered zone-aware triggers	The table checks visibility on its observed board, including public reveals, forecast and a revealed library top. Visibility at an intermediate point in a multi-event batch remains incomplete.
 603.2g	behaviour	proved	TrigOnce.collect_from		
 603.2h	behaviour	proved	GameValidAllP2.trigNew_keeps		
 603.3	behaviour	proved	CovW3_K05.round_stacks	PARTIAL: ward_in_loop covers ward only; need general theorem triggered ability goes on top of stack at next priority	W0b -> W3: missing hook: needs a loop theorem that trigC puts every collected trigger on the stack before the next priority (settleC), on fcstep | W3: every ability waiting after a round's trigger step is on the stack (on top, APNAP order) when the round's 117.5 check ends; nothing left waiting (kt_round_stacks for the W3 tables)

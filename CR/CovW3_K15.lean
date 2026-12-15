@@ -124,7 +124,7 @@ theorem chapter_on_main (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (hm : p.st
       simp [readAheadAllows]
     simp only [chapterT, allowed, if_true]
     rw [chapter_iff]; exact ⟨_, _, by rw [hid], by omega, by omega, rfl⟩
-  have hk := kt_fires_mem _ _ o' ho' hd j chapterT ht hz _ hc _ hx
+  have hk := kt_fires_mem _ _ o' ho' hd (by simp [triggerFacePublic, hz, publicZ]) j chapterT ht hz _ hc _ hx
   rw [trigCtl_bf o' hz] at hk
   exact kt_begT_more R.abil p _ R.tmore R.tonce _ _ _ (by simpa [entryFaceTurnEvents, hm, List.append_assoc] using List.mem_append_left (stepTbaEvents R X p s.g) he)
     (List.mem_append_left _ hk) hon
@@ -144,8 +144,8 @@ theorem two_chapters (g : Game) (e : Event) (o : GO) (ho : o ∈ g.objs) (hd : d
     rw [he]
     simp only [chapterT, allowed, if_true]
     exact (chapter_iff o n _ _).mpr ⟨b, a, rfl, before, after, rfl⟩
-  exact ⟨kt_fires_mem g e o ho hd j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2 ra1),
-    kt_fires_mem g e o ho hd j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2 ra2)⟩
+  exact ⟨kt_fires_mem g e o ho hd (by simp [triggerFacePublic, hz, publicZ]) j chapterT ht hz n1 h1 _ (matchesChapter n1 c1.1 c1.2 ra1),
+    kt_fires_mem g e o ho hd (by simp [triggerFacePublic, hz, publicZ]) j chapterT ht hz n2 h2 _ (matchesChapter n2 c2.1 c2.2 ra2)⟩
 
 /-- 715.2a: the natural number encoded by a chapter symbol remains the
 parameter of the corresponding waiting ability. -/
@@ -156,7 +156,7 @@ theorem chapter_number_retained (g : Game) (o : GO) (e : Event) (row number : Na
     (fired : chapterT.pat g.view o number e = some o.p.id)
     (rowFits : row < 64) (numberFits : number < 1024) (seatFits : trigCtl o < 64) :
     ∃ w ∈ ktFires g e, w.ab.1 = o.p.id ∧ ktP w.ab = number := by
-  refine ⟨_, kt_fires_mem g e o present faceUp row chapterT registered battlefield number chapter _ fired,
+  refine ⟨_, kt_fires_mem g e o present faceUp (by simp [triggerFacePublic, battlefield, publicZ]) row chapterT registered battlefield number chapter _ fired,
     rfl, ?_⟩
   exact (kwKey_dec o.p.id row number (trigCtl o) o.p.id rowFits numberFits seatFits).2.2.2.2.1
 

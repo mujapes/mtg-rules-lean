@@ -1,4 +1,5 @@
 import CR.GameEff
+import CR.VisibilityCore
 /-!
 # Triggers on the combined game state (603.2, 603.6a, 603.10a) — SBA deaths trigger
 
@@ -115,6 +116,12 @@ def ktChunk (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) : List (Waiting (
   ((kwP6 g o).filter (fun v => v.1 == t.flag)).flatMap fun v =>
     events.filterMap fun ev => (t.pat view o v.2 ev).map fun x => ⟨ctrl, (o.p.id, kwKey j v.2 ctrl x)⟩
 
+/-- The object's face is publicly known on the board this trigger
+observes. Individual permissions to look do not reveal it to everyone. -/
+def triggerFacePublic (g : Game) (o : GO) : Bool :=
+  publicZ o.zone || g.rvl.contains (o.p.id, none) || Visibility.forecastVisible g o ||
+    Visibility.topVisible g (o.owner + 1) o
+
 /-- W3 (702.1, 603.2, "each instance triggers separately"): the triggered keywords on one event. For
 every object face up (708.2a) and every row j of the keyword table g.kwT whose zone the object is
 in, each instance (flag, parameter) of that keyword in the object's live list (kwP6, layer 6:
@@ -122,7 +129,7 @@ printed, copied, granted or lost) produces a trigger for each matching event fro
 with stack key (o's id, kwKey j parameter controller subject) -/
 def ktFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   g.objs.flatMap fun o =>
-    if downNow g o.p.id then [] else
+    if downNow g o.p.id || !triggerFacePublic g o then [] else
     (List.range g.kwT.length).flatMap fun j =>
       match g.kwT[j]? with
       | some t => if o.zone == t.zone then ktChunk g e o j t else []

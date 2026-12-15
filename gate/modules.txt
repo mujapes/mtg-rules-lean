@@ -933,6 +933,7 @@ CR/Vanguard
 CR/VariantLife
 CR/Venture
 CR/Visibility
+CR/VisibilityCore
 CR/Vote
 CR/WalkLifelink
 CR/WardCost

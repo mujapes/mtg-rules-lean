@@ -54,7 +54,7 @@ theorem fires_bf (t : KT) (hzt : t.zone = .battlefield) (g : Game) (j : Nat) (ht
     (p : Nat) (hp : (t.flag, p) ∈ kwP6 g o) (e : Event) (x : Nat) (hx : t.pat g.view o p e = some x) :
     (⟨o.p.ctrl, (o.p.id, kwKey j p o.p.ctrl x)⟩ : Waiting (Nat × Nat)) ∈ ktFires g e := by
   rw [← trigCtl_bf o hz]
-  exact kt_fires_mem g e o ho hd j t ht (hz.trans hzt.symm) p hp x hx
+  exact kt_fires_mem g e o ho hd (by simp [triggerFacePublic, hz, publicZ]) j t ht (hz.trans hzt.symm) p hp x hx
 
 /-! ## event patterns shared by several keywords -/
 
@@ -462,7 +462,7 @@ theorem prowess_fires_noncreature (g : Game) (o : GO) (j param spell name : Nat)
     (spellType : stackCreatureNow g spell = some false) :
     (⟨trigCtl o, (o.p.id, kwKey j param (trigCtl o) spell)⟩ : Waiting (Nat × Nat)) ∈
       ktFires g (.cast spell name o.p.ctrl) := by
-  apply kt_fires_mem g _ o present faceUp j prowessT row battlefield param keyword
+  apply kt_fires_mem g _ o present faceUp (by simp [triggerFacePublic, battlefield, publicZ]) j prowessT row battlefield param keyword
   simp [prowessT, noncreatureSpell, Game.view, spellType]
 
 theorem prowess_quiet_creature (g : Game) (o : GO) (param spell name player : Nat)
@@ -836,6 +836,6 @@ theorem castSelf_fires (t : KT) (ht0 : t.zone = .stack) (hpat : ∀ v o p e, t.p
     (chunk g (.cast o.p.id nm c) o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length ∧
     List.Sublist (chunk g (.cast o.p.id nm c) o j t) (ktFires g (.cast o.p.id nm c)) ∧ trigCtl o = o.p.ctrl := by
   refine ⟨each_separately g _ o j t o.p.id rfl (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
-    kt_chunk_sub g _ o ho hd j t ht (hz.trans ht0.symm), by simp [trigCtl, hz]⟩
+    kt_chunk_sub g _ o ho hd (by simp [triggerFacePublic, hz, publicZ]) j t ht (hz.trans ht0.symm), by simp [trigCtl, hz]⟩
 
 end CR.CovW3_K21

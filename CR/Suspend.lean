@@ -76,7 +76,7 @@ theorem upkeep_suspends (g : Game) (o : GO) (j flag parameter : Nat) (member : o
     (⟨o.owner, (o.p.id, kwKey j parameter o.owner o.p.id)⟩ : Waiting (Nat × Nat)) ∈
       ktFires g (.begin 1 o.owner) := by
   simpa [trigCtl, exiled] using
-    KwTrigGen.kt_fires_mem g (.begin 1 o.owner) o member visible j (upkeepRow flag) row exiled
+    KwTrigGen.kt_fires_mem g (.begin 1 o.owner) o member visible (by simp [triggerFacePublic, exiled, publicZ]) j (upkeepRow flag) row exiled
       parameter ability o.p.id (by simp [upkeepRow_matches, time, parameterOK])
 
 theorem last_exile_time_triggers (g : Game) (o : GO) (j flag parameter : Nat) (member : o ∈ g.objs)
@@ -86,7 +86,7 @@ theorem last_exile_time_triggers (g : Game) (o : GO) (j flag parameter : Nat) (m
     (⟨o.owner, (o.p.id, kwKey j parameter o.owner o.p.id)⟩ : Waiting (Nat × Nat)) ∈
       ktFires g (lastExileTimeEvent o.p.id) := by
   simpa [trigCtl, exiled] using
-    KwTrigGen.kt_fires_mem g (lastExileTimeEvent o.p.id) o member visible j (lastTimeRow flag) row exiled
+    KwTrigGen.kt_fires_mem g (lastExileTimeEvent o.p.id) o member visible (by simp [triggerFacePublic, exiled, publicZ]) j (lastTimeRow flag) row exiled
       parameter ability o.p.id (lastTimeRow_matches _ _ _ _ parameterOK)
 
 private def countdown (flag owner id : Nat) : EffI :=

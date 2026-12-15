@@ -94,7 +94,7 @@ theorem haunted_dies (f : Nat) (g : Game) (j : Nat) (ht : g.kwT[j]? = some (haun
     (c n : Nat) (hh : haunts g.ext o.p.id = some c) :
     (⟨o.owner, (o.p.id, kwKey j p o.owner n)⟩ : Waiting (Nat × Nat)) ∈ ktFires g (.zone c n .battlefield .graveyard) := by
   have hc : trigCtl o = o.owner := trigCtl_other o (by rw [hz]; decide) (by rw [hz]; decide)
-  have := kt_fires_mem g (.zone c n .battlefield .graveyard) o ho hd j (hauntedDiesT f) ht hz p hp n (by simp [hauntedDiesT, Game.view, hh])
+  have := kt_fires_mem g (.zone c n .battlefield .graveyard) o ho hd (by simp [triggerFacePublic, hz, publicZ]) j (hauntedDiesT f) ht hz p hp n (by simp [hauntedDiesT, Game.view, hh])
   rw [hc] at this; exact this
 
 /-! ## 702.43 modular N -/
