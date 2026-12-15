@@ -46,6 +46,7 @@ structure Ab where
   one : Bool := false   -- 702.184a station (R31, GAPS 338 (1)): the crew-type cost taps exactly ONE other untapped creature
   xc : Option XCost := none   -- item 3 (R32): a generic additional cost part (XCost), paid after the others
   sacO : Option (Game → Nat → Nat → List Nat → Bool) := none   -- item 3 (R32): "sacrifice [chosen permanents]" in the cost: the chosen objects cs must satisfy this (card data: "a creature", "two artifacts", ...); each must be a permanent the payer controls other than the source; they are sacrificed (701.21a) as the cost is paid
+  forecast : Bool := false    -- 702.57b: reveal this hand card as a cost
   zk : Nat := 0   -- W2c (113.6b/113.6j): where an ability of a card that is not on the battlefield functions and what its cost does to the card: 0 = its owner's hand, "discard this card" in the cost (R30: cycling, transmute, reinforce); 1 = its owner's graveyard, "exile this card from your graveyard" in the cost (scavenge 702.97a, embalm 702.128a, eternalize 702.129a, encore 702.141a); 2 = its owner's hand, the card stays there (revealed: ninjutsu 702.49a, forecast 702.57a); 3 = its owner's graveyard, the card stays there (unearth 702.84a: its effect moves it); 4 = a face-up command-zone ability that leaves its source in command
 
 
@@ -359,20 +360,34 @@ def selfP (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.p.id == src &&
   (if a.zk = 1 then isZ .graveyard pl o else if (a.zk = 2 ∨ a.zk = 3) ∨ a.zk = 4 then false else isZ .hand pl o)
 def selfQ (a : Ab) (pl src : Nat) : GO → Bool := fun o => o.zone != .stack && selfP a pl src o
 def selfZ (a : Ab) : Zone := if a.zk = 1 then .exile else .graveyard
+def forecastRevealTag : Nat := 146
+
+/-- Remember the hand identity and the point at which it was revealed.
+The next non-upkeep step ends the public view. -/
+def revealForecast (g : Game) (source : Nat) : Game :=
+  { g with ext := fun tag =>
+      if tag = forecastRevealTag then [(source : Int), (g.evs.length : Int)] ::
+        (g.ext tag).filter (fun row => row.head? != some (source : Int))
+      else g.ext tag }
+
 def selfCost (a : Ab) (g : Game) (pl src : Nat) : Game :=
+  if a.forecast && a.zk == 2 then revealForecast g src else
   match g.costZ src (selfZ a) with   -- R10 (item 2): discard / exile cost as the one step decided (ext 93)
   | none => g
   | some z => moveFirst (selfQ a pl src) z g
 
 /-- R10: a property of the game and of every first-match move holds after the cost's move of the card -/
 theorem selfCost_ind (P : Game → Prop) (a : Ab) (g : Game) (pl src : Nat) (h0 : P g)
-    (h1 : ∀ z, P (moveFirst (selfQ a pl src) z g)) : P (selfCost a g pl src) := by
+    (h1 : ∀ z, P (moveFirst (selfQ a pl src) z g)) (revealed : P (revealForecast g src)) :
+    P (selfCost a g pl src) := by
   unfold selfCost; split
+  · exact revealed
+  split
   · exact h0
   · exact h1 _
 
 theorem selfCost_disc (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 0) : selfCost a g pl src = discSelf g pl src := by
-  unfold selfCost selfZ discSelf; rw [if_neg (by omega)]
+  simp [selfCost, selfZ, discSelf, h]
   cases g.costZ src .graveyard with
   | none => rfl
   | some z => dsimp only; congr 1; funext o; simp [selfQ, selfP, h]

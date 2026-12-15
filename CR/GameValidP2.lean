@@ -110,6 +110,8 @@ theorem handAct_valid (abil m) (c : CS) (pl src k : Nat) (h : Valid12 c.ps.s.g) 
   · exact h
   · show Valid12 (selfCost _ _ _ _); unfold selfCost; split
     · exact h
+    split
+    · exact h
     · exact moveFirst_valid _ _ _ h
 
 /-- R30: the exhaust ledger entry changes no object -/

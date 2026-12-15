@@ -707,6 +707,8 @@ theorem selfCost_parts (a : Ab) (g : Game) (pl src : Nat) (hv5 : Valid₅ g) (ht
     Valid₅ (selfCost a g pl src) ∧ TokensOnBf (selfCost a g pl src) := by
   unfold selfCost; split
   · exact ⟨hv5, ht⟩
+  split
+  · exact ⟨hv5, ht⟩
   rename_i z hz0
   have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
   unfold moveFirst; split
@@ -734,11 +736,20 @@ theorem handAct_inv (abil m) (c : CS) (pl src k : Nat) (h : Inv c) : Inv (handAc
   rcases handAct_cases abil m c pl src k with e | ⟨a, p', e⟩ <;> rw [e]
   · exact h
   · have hp := selfCost_parts a c.ps.s.g pl src h.2.1.2.1 h.2.2
-    have hsc : selfCost a c.ps.s.g pl src = c.ps.s.g ∨ ∃ z, selfCost a c.ps.s.g pl src = moveFirst (selfQ a pl src) z c.ps.s.g := by
+    have hsc : selfCost a c.ps.s.g pl src = c.ps.s.g ∨
+        selfCost a c.ps.s.g pl src = revealForecast c.ps.s.g src ∨
+        ∃ z, selfCost a c.ps.s.g pl src = moveFirst (selfQ a pl src) z c.ps.s.g := by
       unfold selfCost; split
+      · exact .inr (.inl rfl)
+      split
       · exact .inl rfl
-      · exact .inr ⟨_, rfl⟩
-    rcases hsc with e | ⟨z, e⟩ <;> rw [e] at hp ⊢
+      · exact .inr (.inr ⟨_, rfl⟩)
+    rcases hsc with e | e | ⟨z, e⟩ <;> rw [e] at hp ⊢
+    · refine ⟨h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
+      intro x hx hs
+      rcases List.mem_cons.mp hx with rfl | hx
+      · simp [isSpell] at hs
+      · exact h.2.1.1 x hx hs
     · refine ⟨h.1, ⟨?_, hp.1, h.2.1.2.2⟩, hp.2⟩
       intro x hx hs
       rcases List.mem_cons.mp hx with rfl | hx

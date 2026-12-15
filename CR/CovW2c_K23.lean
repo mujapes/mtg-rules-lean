@@ -42,18 +42,21 @@ theorem exile_event (a : Ab) (g : Game) (pl src : Nat) (o : GO) (h1 : a.zk = 1)
   have ho := List.find?_some hg
   simp only [isZ, Bool.and_eq_true, beq_iff_eq] at ho
   have hz : selfZ a = .exile := by simp [selfZ, h1]
-  unfold selfCost; rw [hz, hc]
+  simp only [selfCost, h1, Nat.reduceBEq, Bool.and_false, Bool.false_eq_true, ite_false, hz, hc]
   obtain ⟨e1, e2⟩ := moveFirst_event _ _ g r hr
   refine ⟨?_, e1⟩
   rw [e2, he, ho.1, ho.2.1]
 
 private theorem keep_self (a : Ab) (g : Game) (pl src : Nat) (h : (a.zk = 2 ∨ a.zk = 3) ∨ a.zk = 4) :
-    selfCost a g pl src = g := by
+    selfCost a g pl src = if a.forecast && a.zk == 2 then revealForecast g src else g := by
   have hq : ∀ x, selfQ a pl src x = false := by
     intro x; unfold selfQ selfP
     have h1 : a.zk ≠ 1 := by omega
     rw [if_neg h1, if_pos h]; simp
-  unfold selfCost; split
+  by_cases revealed : (a.forecast && a.zk == 2) = true
+  · simp [selfCost, revealed]
+  simp only [selfCost, Bool.eq_false_iff.mpr revealed, Bool.false_eq_true, ite_false]
+  split
   · rfl
   rename_i z _
   unfold moveFirst
@@ -65,7 +68,7 @@ private theorem keep_self (a : Ab) (g : Game) (pl src : Nat) (h : (a.zk = 2 ∨ 
 
 /-- A hand or graveyard ability that keeps its source moves no card. -/
 theorem keep_same (a : Ab) (g : Game) (pl src : Nat) (h : a.zk = 2 ∨ a.zk = 3) :
-    selfCost a g pl src = g :=
+    selfCost a g pl src = if a.forecast && a.zk == 2 then revealForecast g src else g :=
   keep_self a g pl src (Or.inl h)
 
 /-- A face-up command object can supply an activation without moving its
@@ -81,7 +84,7 @@ theorem command_activation (abil : GO → List Ab) (m : Bool) (c : CS)
     let next := activate abil m c pl src k choices
     next.ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
       next.ps.s.g = c.ps.s.g ∧ next.pools = c.pools.set pl pool := by
-  simp [activate, handAct, hp, hb, hh, ha, shape, timing, paid, keep_self a c.ps.s.g pl src (Or.inr zone)]
+  simp [activate, handAct, hp, hb, hh, ha, shape, timing, paid, zone, keep_self a c.ps.s.g pl src (Or.inr zone)]
 
 theorem command_activation_hidden (g : Game) (pl id : Nat) (hidden : downNow g id = true) :
     findCommandAbility g pl id = none := by
@@ -126,7 +129,7 @@ theorem unearth_from_gy (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : 
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
     (activate abil m c pl src k cs).ps.s.g = c.ps.s.g := by
   rw [gy_run abil m c pl src k cs o a p' hp hb hh hg ha (.inr hz) hd hf ht hm]
-  exact ⟨rfl, keep_same a c.ps.s.g pl src (.inr hz)⟩
+  exact ⟨rfl, by simpa [hz] using keep_same a c.ps.s.g pl src (.inr hz)⟩
 
 /-- THEOREM (702.49a, 702.57a): an ability that functions only in the hand and keeps the card there
 (ninjutsu, forecast): activated from its owner's hand, the card stays in the hand (the board is
@@ -136,7 +139,8 @@ theorem hand_keep (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a
     (ha : (abil o)[k]? = some a) (hz : a.zk = 2) (hd : a.discC = false) (hf : permFree a = true)
     (ht : mayCast a.sorc m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) (hm : payS c pl a.mana = some p') :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
-    (activate abil m c pl src k cs).ps.s.g = c.ps.s.g := by
+    (activate abil m c pl src k cs).ps.s.g =
+      if a.forecast then revealForecast c.ps.s.g src else c.ps.s.g := by
   have hzo : o.zone = .hand := by have := List.find?_some hh; simp only [Bool.and_eq_true, beq_iff_eq] at this; exact this.1.2
   have hok : zoneOK a o = true := by unfold zoneOK; rw [if_neg (by omega), if_pos hz]; simp [hzo, hd, hf]
   have e : activate abil m c pl src k cs =
@@ -145,7 +149,7 @@ theorem hand_keep (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (a
     unfold activate actBf handAct findHG
     rw [if_neg (by simp [hp]), hb]; simp only; rw [hh]; simp only; rw [ha]; simp only
     rw [if_neg (by simp [hok, ht]), hm]
-  rw [e]; exact ⟨rfl, keep_same a c.ps.s.g pl src (.inl hz)⟩
+  rw [e]; exact ⟨rfl, by simpa [hz] using keep_same a c.ps.s.g pl src (.inl hz)⟩
 
 /-! ## the keywords' abilities as loop data (graveyard abilities: activate only as a sorcery) -/
 
@@ -232,7 +236,7 @@ theorem unearth (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO) (mc 
 
 /-- forecast "Forecast — [Activated ability]": activated only from its owner's hand, the card revealed
 (it stays in the hand) -/
-def forecastAb (mc : Cost) : Ab := { mana := mc, zk := 2, perTurn := some 1 }
+def forecastAb (mc : Cost) : Ab := { mana := mc, zk := 2, perTurn := some 1, forecast := true }
 
 /-- THEOREM (702.57a): a forecast ability can be activated only from a player's hand: there the card stays
 in the hand and the ability waits on the stack; on the battlefield or in the graveyard it is refused -/
@@ -241,7 +245,7 @@ theorem forecast_hand (abil m) (c : CS) (pl src k : Nat) (cs : List Nat) (o : GO
     (ha : (abil o)[k]? = some (forecastAb mc)) (hm : payS c pl mc = some p')
     (ht : mayCast false m (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true) :
     (activate abil m c pl src k cs).ps.s.stack = (src, 2 * k + 1) :: c.ps.s.stack ∧
-    (activate abil m c pl src k cs).ps.s.g = c.ps.s.g :=
+    (activate abil m c pl src k cs).ps.s.g = revealForecast c.ps.s.g src :=
   hand_keep abil m c pl src k cs o (forecastAb mc) p' hp hb hh ha rfl rfl rfl ht hm
 
 /-- Install the upkeep window for the card data's forecast indices. -/

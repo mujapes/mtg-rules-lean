@@ -1952,7 +1952,7 @@ rule	class	status	theorem	needs	note
 702.56b	behaviour	proved-guarded	CovW3_K21.replicate_per_instance	BK/702.56-Replicate	Each configured replicate instance reads only its own additional-cost index, so unpaid instances do not trigger and other instances do not increase its copy count.
 702.57	heading	open			cited only in module header Foretell
 702.57a	behaviour	proved	CovW2c_K23.forecast_hand	BK/702.57-Forecast	cited only in module header KwKinds | W2: proved
-702.57b	behaviour	partial	CovW2c_K23.forecast_outside_upkeep; CovW2c_K23.forecast_used	BK/702.57-Forecast	Configured forecast abilities check the owner’s upkeep and one activation per ability each turn. Public reveal duration and persistence across a card leaving and reentering the hand remain open.
+702.57b	behaviour	proved-guarded	CovW2c_K23.forecast_outside_upkeep; CovW2c_K23.forecast_used; Visibility.newly_revealed_forecast	BK/702.57-Forecast	A configured forecast ability is limited to one activation in its owner’s upkeep. Successful activation reveals that hand identity publicly until a non-upkeep step begins or the card leaves the hand.
 702.58	heading	open			cited only in module header Modular
 702.58a	behaviour	proved	KwGraft.loop		
 702.58b	behaviour	proved	CovW3_K21.each_separately	BK/702.58-Graft	cited only in module header KwInstances | W3: graft row; one trigger per instance

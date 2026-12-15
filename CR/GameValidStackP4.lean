@@ -700,6 +700,8 @@ theorem selfCost_back (a : Ab) (g : Game) (pl src : Nat) : Keeps (selfCost a g p
   intro o ho hz
   unfold selfCost at ho; split at ho
   · exact ⟨o, ho, rfl, hz⟩
+  split at ho
+  · exact ⟨o, ho, rfl, hz⟩
   rename_i z hz0
   have hzz := Game.costZ_ge _ _ _ _ hz0 (by unfold selfZ; split <;> simp)
   unfold moveFirst at ho; split at ho

@@ -1,3 +1,4 @@
+import CR.GameActivate
 import CR.GameTrig
 import CR.GameMove
 import CR.GameCards
@@ -40,10 +41,21 @@ def topVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   o.zone == .library && !downNow g o.p.id &&
     ((observedTop g viewer o.owner).any (fun top => top.p.id == o.p.id))
 
+def forecastVisible (g : Game) (o : GO) : Bool :=
+  o.zone == .hand && (g.ext forecastRevealTag).any fun
+    | [id, began] => id == (o.p.id : Int) && !((g.evs.drop began.toNat).any fun
+        | .begin step _ => step != 1
+        | _ => false)
+    | _ => false
+
+theorem newly_revealed_forecast (g : Game) (o : GO) (hand : o.zone = .hand) :
+    forecastVisible (revealForecast g o.p.id) o = true := by
+  simp [forecastVisible, revealForecast, hand]
+
 def faceVisible (g : Game) (viewer : Nat) (o : GO) : Bool :=
   g.rvl.contains (o.p.id, none) || g.rvl.contains (o.p.id, some viewer) ||
     g.dlook.contains (viewer, o.p.id) ||
-    topVisible g viewer o ||
+    topVisible g viewer o || forecastVisible g o ||
     (!downNow g o.p.id && (publicZ o.zone || (o.zone == .hand && o.owner == viewer)))
 
 def faceName (g : Game) (viewer : Nat) (o : GO) : Option Nat :=
@@ -103,15 +115,15 @@ theorem library_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (permission : (viewer, o.p.id) ∉ g.dlook)
     (topHidden : topVisible g viewer o = false) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, publicZ, zone, reveal, look, permission, topHidden]
+  simp [faceName, faceVisible, forecastVisible, publicZ, zone, reveal, look, permission, topHidden]
 
 theorem opponent_hand_card_requires_permission (g : Game) (viewer : Nat) (o : GO)
     (zone : o.zone = .hand) (opponent : o.owner ≠ viewer)
     (reveal : (o.p.id, none) ∉ g.rvl)
     (look : (o.p.id, some viewer) ∉ g.rvl)
-    (permission : (viewer, o.p.id) ∉ g.dlook) :
+    (permission : (viewer, o.p.id) ∉ g.dlook) (forecast : forecastVisible g o = false) :
     faceName g viewer o = none := by
-  simp [faceName, faceVisible, topVisible, publicZ, zone, opponent, reveal, look, permission]
+  simp [faceName, faceVisible, topVisible, publicZ, zone, opponent, reveal, look, permission, forecast]
 
 theorem owner_sees_hand_card (g : Game) (o : GO) (zone : o.zone = .hand)
     (up : downNow g o.p.id = false) : faceName g o.owner o = some o.p.name := by

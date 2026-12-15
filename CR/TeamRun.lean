@@ -314,7 +314,9 @@ theorem loyG_tk (g : Game) (src : Nat) (l : Option Int) : (loyG g src l).tk = g.
 theorem discSelf_tk (g : Game) (pl src : Nat) : (discSelf g pl src).tk = g.tk := by
   unfold discSelf; first | rfl | exact moveFirst_tk _ _ _ | (split <;> first | rfl | exact moveFirst_tk _ _ _)
 theorem selfCost_tk (a : Ab) (g : Game) (pl src : Nat) : (selfCost a g pl src).tk = g.tk := by
-  unfold selfCost; first | rfl | exact moveFirst_tk _ _ _ | (split <;> first | rfl | exact moveFirst_tk _ _ _)
+  unfold selfCost; split
+  · rfl
+  split <;> first | rfl | exact moveFirst_tk _ _ _
 
 theorem cast_tr (cost sorc mp) (c : CS) (pl i : Nat) : TR c.ps.s (Gm.cast cost sorc mp c pl i).ps.s := by
   unfold TR Gm.cast
