@@ -1,5 +1,6 @@
 import CR.Canon
 import CR.CovW3_K02
+import CR.MultiR102
 import CR.NoBackInTime
 import CR.CovW3_K05
 /-!
@@ -182,14 +183,21 @@ private def pending : FC :=
             c := { ps := { s := { g, stack := [(5, 1)] }, active := 0, holder := 0, passes := 0 }
                    pools := [{}, {}, {}] } } }
 
-private def resolved (target : ATgt) (ranges : Nat → Option Nat := fun _ => none) : FC :=
-  let rules : Rules :=
-    { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
-      cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
-  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
-    (fun _ => []) (fun _ _ => true) {} false [.m .pass, .m .pass, .m .pass]
-    (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
-    { pending with cc.c.ps.s.g := withCombatRanges pending.cc.c.ps.s.g ranges }
+private def reselectionRules (target : ATgt) : Rules :=
+  { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
+    cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
+
+private def passes : List FIn := [.m .pass, .m .pass, .m .pass]
+
+private def resolved (target : ATgt) (options : MultiR102.MP := {}) : FC :=
+  Canon.crun (reselectionRules target) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false passes (fun _ => (3, 3)) (fun _ => []) (fun _ => none)
+    (MultiR102.withMultiplayerCombatRanges options pending)
+
+private def multiplayerResolved (options : MultiR102.MP) : FC :=
+  MultiR102.mrunWithRanges options (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false passes pending
 
 /- Resolve through the canonical loop and check both acceptance and rejection. -/
 #guard (resolved (.pl 2)).cc.dfd 5 == .pl 2
@@ -197,6 +205,8 @@ private def resolved (target : ATgt) (ranges : Nat → Option Nat := fun _ => no
 #guard (resolved (.pl 2)).cc.atk == [5]
 #guard !(resolved (.pl 2)).cc.c.ps.s.g.evs.contains (.attacks 5)
 #guard (resolved (.pl 2)).cc.joinedR == 1
-#guard (resolved (.pl 2) (fun _ => some 0)).cc.dfd 5 == .pl 1
+#guard (resolved (.pl 2) { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
+#guard (multiplayerResolved {}).cc.dfd 5 == .pl 2
+#guard (multiplayerResolved { rng := fun _ => some 0 }).cc.dfd 5 == .pl 1
 
 end CR.CovW3_K02b

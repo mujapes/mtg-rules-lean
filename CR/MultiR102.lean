@@ -118,6 +118,11 @@ def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
   | .m (.mana pl src _ _) _ => objIn M n (gOf s) pl src
   | _ => true
 
+/-- Publish the multiplayer range settings to the combat state once
+before running a game. Subsequent checks read the live seating order. -/
+def withMultiplayerCombatRanges (M : MP) (s : FC) : FC :=
+  { s with cc.c.ps.s.g := withCombatRanges (gOf s) M.rng }
+
 section run
 variable (M : MP) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
   (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
@@ -126,6 +131,11 @@ def mstep (s : FC) (i : FIn) : FC :=
   if mgate M R.table.n s i then lstep R ctr cpy dest tgt legal X a s i else s
 
 def mrun (is : List FIn) (s : FC) : FC := is.foldl (mstep M R ctr cpy dest tgt legal X a) s
+
+/-- Start an option-aware run with one source of range settings for
+declarations and for reselections during resolution. -/
+def mrunWithRanges (is : List FIn) (s : FC) : FC :=
+  mrun M R ctr cpy dest tgt legal X a is (withMultiplayerCombatRanges M s)
 
 def accepted : List FIn → FC → List FIn
   | [], _ => []
@@ -158,6 +168,12 @@ theorem mgated_ok (M : MP) (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx)
     (hX : RCtxOK R.table.n X) (ctr cpy dest tgt legal a) (s : FC) (hs : Fresh R.table.n s)
     (is : List FIn) : GameOK R.table.n (mrun M R ctr cpy dest tgt legal X a is s) := by
   rw [mrun_lrun]; exact no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a s hs _
+
+theorem mrunWithRanges_ok (M : MP) (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx)
+    (hX : RCtxOK R.table.n X) (ctr cpy dest tgt legal a) (s : FC)
+    (hs : Fresh R.table.n (withMultiplayerCombatRanges M s))
+    (is : List FIn) : GameOK R.table.n (mrunWithRanges M R ctr cpy dest tgt legal X a is s) :=
+  mgated_ok M R hR X hX ctr cpy dest tgt legal a (withMultiplayerCombatRanges M s) hs is
 
 theorem all_false {α} {l : List α} {f : α → Bool} {x : α} (hx : x ∈ l) (h : f x = false) :
     l.all f = false := by
