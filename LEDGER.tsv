@@ -905,7 +905,7 @@ rule	class	status	theorem	needs	note
 505.6b	behaviour	proved	CovW0_K01.land_window	S505-MainPhase	W0 K01: on fcstep/advanceG
 506.1	behaviour	proved	PhaseOrder.combat_stays		
 506.2	behaviour	proved	AttackTgt.defenders_opp		
-506.2a	behaviour	open		B2	
+506.2a	behaviour	partial	GameValidAll.beginningCombatDefender_is_live_opponent; CovW3_K02b.phase_advance_records_new_combat_defender	B2	The configured single-defender option chooses a live opponent at combat entry. Variant-specific choices still need coverage.
 506.2b	behaviour	open		B2	
 506.3	behaviour	proved	GameValidAllP6.attack_targets_legal		
 506.3a	behaviour	proved	JoinCombat.noncreature_never		
@@ -2929,7 +2929,7 @@ rule	class	status	theorem	needs	note
 801.18	behaviour	open		B2	
 802.1	behaviour	proved	TeamR105.multi_attack_ok	B2	
 802.2	behaviour	proved	TeamR105.opp_defending	B2	
-802.2a	behaviour	open		B2	
+802.2a	behaviour	partial	Choice.mem_defendingPlayersFor; Choice.choosePlayerRef_member; Choice.withDefendingPlayer_run	B2	For the supplied attackers, resolution selects one relevant current or recorded defender. Effects must supply the attacker references, and intra-effect removal still needs coverage.
 802.3	behaviour	proved	TeamR105.multi_attack_ok	B2	cited only in module header GameAtkTgt
 802.3a	behaviour	open		B2	
 802.3b	behaviour	proved	CovR95a.band_attacks_one_player		

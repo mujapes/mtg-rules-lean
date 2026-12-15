@@ -194,6 +194,25 @@ def defendingPlayersFor (combat : GameValidStack.CC) (g : Game) (attackers : Lis
     if combat.atk.contains a || (combat.retiredDef.lookup a).isSome then GameValidStack.defendingRef current a
     else none).eraseDups
 
+/-- A candidate defender comes from a specified attacker that is still
+attacking or has a recorded last defender. -/
+theorem mem_defendingPlayersFor (combat : GameValidStack.CC) (g : Game)
+    (attackers : List Nat) (defender : Nat) :
+    defender ∈ defendingPlayersFor combat g attackers ↔
+      ∃ attacker ∈ attackers,
+        (combat.atk.contains attacker || (combat.retiredDef.lookup attacker).isSome) = true ∧
+        GameValidStack.defendingRef { combat with c := GameValidStack.setGame g combat.c } attacker =
+          some defender := by
+  simp only [defendingPlayersFor, List.mem_eraseDups, List.mem_filterMap]
+  constructor
+  · rintro ⟨attacker, present, found⟩
+    split at found
+    · rename_i relevant
+      exact ⟨attacker, present, relevant, found⟩
+    · contradiction
+  · rintro ⟨attacker, present, relevant, found⟩
+    exact ⟨attacker, present, by simp only [relevant, ite_true, found]⟩
+
 def choosePlayerRef (g : Game) (ctrl k : Nat) (candidates : List Nat) : Option Nat :=
   let pick := g.picks (ctrl, k)
   if candidates.contains pick then some pick else candidates.head?
