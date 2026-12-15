@@ -269,27 +269,46 @@ private def endedIntoNewCombat : FC :=
 #guard endedIntoNewCombat.pos.step == .beginCombat
 #guard endedIntoNewCombat.cc.chosenCombatDefender == some 2
 
-private def afterSkippedUntap : FC :=
+private def rangeBeforeTurnBoundary : FC :=
   let fourPlayers := { pending.cc.c.ps.s.g with pls := List.replicate 4 player }
   let configured := withCombatRanges fourPlayers (fun _ => some 1)
   let afterDeparture := { configured with
     pls := [player, { player with lost := true }, player, player] }
-  let start := { pending with
+  { pending with
     pos := ⟨1, 0, .cleanup⟩
     cc.atk := []
     cc.c.ps.s.g := afterDeparture
     cc.c.ps.s.stack := []
     cc.c.ps.stepDone := true }
-  let rules := { reselectionRules (.pl 2) with
+private def skipsUntapRules : Rules :=
+  { reselectionRules (.pl 2) with
     table := ⟨4, by decide⟩, skips := fun pos => pos.step == .untap }
-  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+
+private def advanceRangeBoundary (start : FC) : FC :=
+  Canon.crun skipsUntapRules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
     (fun _ => []) (fun _ _ => true) {} false [.m .pass]
     (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+private def afterSkippedUntap : FC := advanceRangeBoundary rangeBeforeTurnBoundary
 
 #guard afterSkippedUntap.pos.turn == 2
 #guard afterSkippedUntap.pos.step == .untap
 #guard afterSkippedUntap.cc.c.ps.stepDone
 #guard !afterSkippedUntap.cc.c.ps.s.g.evs.contains (.begin (stepCode .untap) afterSkippedUntap.pos.active)
 #guard combatRangeRing 4 afterSkippedUntap.cc.c.ps.s.g == [0, 2, 3]
+
+private def insertedCombatAfterCleanup : FC :=
+  let g := (AfterPhaseStep.requestAfter 0 1 .cleanup .damage).run rangeBeforeTurnBoundary.cc.c.ps.s.g
+  advanceRangeBoundary { rangeBeforeTurnBoundary with cc.c.ps.s.g := g }
+
+private def afterEndingInsertedCombat : FC :=
+  EndPhase.endCombat skipsUntapRules {} insertedCombatAfterCleanup
+
+#guard insertedCombatAfterCleanup.pos.step == .damage
+#guard combatRangeRing 4 insertedCombatAfterCleanup.cc.c.ps.s.g == [0, 1, 2, 3]
+#guard afterEndingInsertedCombat.pos.turn == 2
+#guard afterEndingInsertedCombat.pos.step == .untap
+#guard afterEndingInsertedCombat.cc.c.ps.stepDone
+#guard combatRangeRing 4 afterEndingInsertedCombat.cc.c.ps.s.g == [0, 2, 3]
 
 end CR.CovW3_K02b
