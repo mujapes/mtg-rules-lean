@@ -190,6 +190,13 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
     dsimp [gOf] at opponent live seated
     exact ⟨⟨opponent, live⟩, seated⟩
 
+/-- A seat recorded in the turn's range snapshot still cannot be
+reselected as a player once it has left the game. -/
+theorem departed_player_cannot_be_reselected (s : CC) (attacker player : Nat)
+    (departed : liveP s.c.ps.s.g player = false) :
+    reatkOK s (attacker, .pl player) = false := by
+  simp [reatkOK, atkTgtOK, defOf, departed]
+
 /-- On a four-seat table with range one, seat two is out of reach
 from seat zero, but a pending reselection still redirects the attack there. -/
 theorem four_seat_reselection_range_gap :
@@ -210,15 +217,15 @@ theorem four_seat_reselection_range_gap :
     let departed := { configured with
       c.ps.s.g.pls := [player, { player with lost := true }, player, player] }
     let beforeTurn := fsOf { s with cc := departed }
-    let nextTurn := withXqT [] 4 ⟨2, 1, .untap⟩ beforeTurn
-    let refreshed := { departed with c.ps.s.g := nextTurn.g }
+    let nextTurn := withXqT [] 4 ⟨2, 2, .untap⟩ beforeTurn
     inR options 4 g 0 2 = false ∧
       mgate options 4 s (.attack [(5, .pl 2)]) = false ∧
       (absorbR true combat).dfd 5 = .pl 2 ∧
       reselectionInRange options 4 combat (5, .pl 2) = false ∧
       (absorbR true configured).dfd 5 = .pl 3 ∧ (absorbR true configured).joinedR = 2 ∧
-      reatkOK departed (5, .pl 2) = false ∧
-      reatkOK refreshed (5, .pl 2) = true := by decide
+      configuredReselectionInRange departed (5, .pl 1) = true ∧
+      reatkOK departed (5, .pl 1) = false ∧ reatkOK departed (5, .pl 2) = false ∧
+      inR options 4 nextTurn.g 0 2 = true := by decide
 
 /-- Checking the protector alone misses an out-of-range battle. On a
 four-seat table, seat zero can reach protector one but not controller two. -/
