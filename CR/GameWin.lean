@@ -149,6 +149,7 @@ changes that were already in effect when the copy was made. -/
 structure SpellCopyOrigin where
   original : Nat
   targetChanges : List (List Int)
+  newTargets : Option (List Tgt) := none
 
 /-- the window state carries the game's P/T rule (fixed for the game; default: no layers).
 `ptIdem`: recomputing twice = once (613: characteristics come from base + effects) -/

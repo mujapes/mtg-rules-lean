@@ -443,8 +443,8 @@ def tgtC (s : FC) (tgt : (Nat × Nat) → List Tgt) (k : Nat × Nat) : List Tgt 
     | none =>
       match s.cc.c.ps.s.spellCopies.lookup k.1 with
       | some origin =>
-        match s.chs.lookup origin.original with
-        | some c => retgtL (origin.targetChanges ++ s.cc.c.ps.s.g.ext 52) k.1 0 c.2.2
+        match origin.newTargets.orElse (fun _ => (s.chs.lookup origin.original).map (·.2.2)) with
+        | some targets => retgtL (origin.targetChanges ++ s.cc.c.ps.s.g.ext 52) k.1 0 targets
         | none => tgt k
       | none => tgt k
   else tgt k

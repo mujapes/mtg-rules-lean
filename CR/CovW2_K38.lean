@@ -231,8 +231,10 @@ theorem copied_spell_targets (s : FC) (tgt : (Nat × Nat) → List Tgt) (source 
     let w := s.cc.c.ps.s
     let after := { s with cc.c.ps.s := copyWG w source controller }
     tgtC after tgt (w.g.fresh, 0) =
-      retgtL ((spellCopyOrigin w source).targetChanges ++ w.g.ext 52) w.g.fresh 0 choices.2.2 := by
-  simp [tgtC, copyWG, copySpellCastExt, evokePaidTag, faceDownSpellCopyTag, allowed, found, fresh, recorded]
+      retgtL ((spellCopyOrigin w source).targetChanges ++ w.g.ext 52) w.g.fresh 0
+        ((spellCopyOrigin w source).newTargets.getD choices.2.2) := by
+  cases selected : (spellCopyOrigin s.cc.c.ps.s source).newTargets <;>
+    simp [tgtC, copyWG, copySpellCastExt, evokePaidTag, faceDownSpellCopyTag, allowed, found, fresh, recorded, selected]
 
 /-- 202.3e and 707.10: mana value reads a spell copy's inherited
 X from the copy's own identity. -/

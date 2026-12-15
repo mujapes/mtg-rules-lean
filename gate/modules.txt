@@ -111,6 +111,7 @@ CR/CopyCopiable
 CR/CopyExcOrder
 CR/CopyLoop
 CR/CopySpellLoop
+CR/SpellCopyTargets
 CR/CopyVal
 CR/CostActs
 CR/CostChoices

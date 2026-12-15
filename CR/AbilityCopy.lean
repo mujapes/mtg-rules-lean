@@ -46,25 +46,32 @@ def copyEntry (s : WG) (uid controller : Nat) : WG :=
 abbrev TargetCheck := (Nat × Nat) → Nat → Tgt → Bool
 abbrev GroupCheck := (Nat × Nat) → List Tgt → Bool
 
+def allowsTargetChanges (key : Nat × Nat) (original targets : List Tgt) (legal : TargetCheck)
+    (group : GroupCheck) : Bool :=
+  targets == original ||
+    (targets.length == original.length && group key targets &&
+      ((original.zip targets).zipIdx).all fun ((old, chosen), position) =>
+        old == chosen || legal key position chosen)
+
+def requiredTargets (key : Nat × Nat) (original : List Tgt) (target : Tgt) (legal : TargetCheck)
+    (group : GroupCheck) : Option (List Tgt) :=
+  let targets := List.replicate original.length target
+  if !original.isEmpty && group key targets &&
+    (List.range original.length).all (fun position => legal key position target) then some targets
+  else none
+
 /-- A retained target may now be illegal. Newly chosen targets must
 pass their own position's check, and the number of targets stays fixed. -/
 def copyChoosingTargets (s : WG) (uid controller : Nat) (targets : List Tgt)
     (legal : TargetCheck) (group : GroupCheck) : WG :=
   copyUsing s uid controller fun key original =>
-    if targets == original ||
-      (targets.length == original.length && group key targets &&
-        ((original.zip targets).zipIdx).all fun ((old, chosen), position) =>
-          old == chosen || legal key position chosen) then some targets else none
+    if allowsTargetChanges key original targets legal group then some targets else none
 
 /-- To name one target for a copy, it must be legal for each occurrence
 of “target” in the chosen ability. -/
 def copyTargeting (s : WG) (uid controller : Nat) (target : Tgt)
     (legal : TargetCheck) (group : GroupCheck) : WG :=
-  copyUsing s uid controller fun key original =>
-    let targets := List.replicate original.length target
-    if !original.isEmpty && group key targets &&
-      (List.range original.length).all (fun position => legal key position target) then some targets
-    else none
+  copyUsing s uid controller fun key original => requiredTargets key original target legal group
 
 /-- Each legal candidate gets a separate copy in the supplied order. -/
 def copyForEachTarget (s : WG) (uid controller : Nat) (ordered : List Tgt)
@@ -75,7 +82,7 @@ theorem unchanged_copy_targets (s : WG) (uid controller : Nat) (key : Nat × Nat
     (targets : List Tgt) (legal : TargetCheck) (group : GroupCheck)
     (found : (syncE s.stack s.etg).find? (·.1 == uid) = some (uid, key, targets)) :
     copyChoosingTargets s uid controller targets legal group = copyEntry s uid controller := by
-  simp [copyChoosingTargets, copyEntry, copyUsing, found]
+  simp [copyChoosingTargets, copyEntry, copyUsing, allowsTargetChanges, found]
 
 theorem required_target_refused (s : WG) (uid controller : Nat) (key : Nat × Nat)
     (targets : List Tgt) (newTarget : Tgt) (legal : TargetCheck) (group : GroupCheck)
@@ -84,7 +91,7 @@ theorem required_target_refused (s : WG) (uid controller : Nat) (key : Nat × Na
     copyTargeting s uid controller newTarget legal group = s := by
   have refused : ¬∀ j, j < targets.length → legal key j newTarget = true :=
     fun all => Bool.false_ne_true (illegal ▸ all position required)
-  simp [copyTargeting, copyUsing, found, refused]
+  simp [copyTargeting, copyUsing, requiredTargets, found, refused]
 
 theorem copy_keeps_game (s : WG) (uid controller : Nat) :
     (copyEntry s uid controller).g = s.g := by

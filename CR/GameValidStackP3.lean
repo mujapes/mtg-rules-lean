@@ -589,6 +589,7 @@ def spellCopyOrigin (s : WG) (source : Nat) : SpellCopyOrigin :=
   let inherited := s.spellCopies.lookup source
   let current := (s.g.ext 52).filter (fun row => row.head? == some (source : Int))
   { original := (inherited.map (·.original)).getD source
+    newTargets := inherited.bind (·.newTargets)
     targetChanges := (((inherited.map (·.targetChanges)).getD []) ++ current).map fun row =>
       (s.g.fresh : Int) :: row.drop 1 }
 
