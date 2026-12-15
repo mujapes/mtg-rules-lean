@@ -146,6 +146,22 @@ theorem changed_destination_has_legal_reselection (s : CC) (id : Nat)
     rw [recorded]
     exact ⟨pending, legal, attacking.1⟩
 
+/-- The new destination of a reselected attack has a live opposing defender. -/
+theorem reselected_destination_has_opposing_defender (s : CC) (id : Nat)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id) :
+    let g := s.c.ps.s.g
+    ∃ defender, defOf g s.prot ((absorbR true s).dfd id) = some defender ∧
+      opposingTeam g s.c.ps.active defender = true ∧ liveP g defender = true ∧
+      defender < g.pls.length := by
+  obtain ⟨_, legal, _⟩ := changed_destination_has_legal_reselection s id changed
+  simp only [reatkOK, atkTgtOK, Bool.and_eq_true] at legal
+  have eligible := legal.2.2
+  cases defended : defOf s.c.ps.s.g s.prot ((absorbR true s).dfd id) with
+  | none => simp [defended] at eligible
+  | some defender =>
+    simp only [defended, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at eligible
+    exact ⟨defender, defended, eligible.1.1, eligible.1.2, eligible.2⟩
+
 /-- Once reselections have been absorbed, the same queue has no pending
 requests to apply again. -/
 theorem reselect_consumes_pending_requests (s : CC) :
