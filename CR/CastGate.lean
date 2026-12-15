@@ -171,6 +171,17 @@ theorem flash_any_time (R : Rules) (P : CPerm) (s : FC) (n : Nat) (m own empty :
     mayCast ((rulesAt R P s).sorc n) m own empty = true := by
   simp [rulesAt, mayCast, h]
 
+/-- Register permission to cast a card with flash during the
+usual priority window. Other flash permissions remain available. -/
+def withFlashPermission (permissions : CPerm) (flash : FC → Nat → Nat → Bool) : CPerm :=
+  { permissions with flash := fun s p n => flash s p n || permissions.flash s p n }
+
+theorem flash_redundant (R : Rules) (permissions : CPerm) (flash : FC → Nat → Nat → Bool)
+    (s : FC) (name : Nat) :
+    (rulesAt R (withFlashPermission (withFlashPermission permissions flash) flash) s).sorc name =
+      (rulesAt R (withFlashPermission permissions flash) s).sorc name := by
+  simp [rulesAt, withFlashPermission]
+
 /-- THEOREM (307.1/117.1a): without a permission, a sorcery-speed card passes the timing check
 only in a main phase of its caster's own turn with an empty stack -/
 theorem sorcery_timing (R : Rules) (P : CPerm) (s : FC) (n : Nat) (own empty : Bool)

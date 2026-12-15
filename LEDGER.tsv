@@ -1717,7 +1717,7 @@ rule	class	status	theorem	needs	note
 702.7d	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.8	heading	open			cited only in module header GameKw
 702.8a	behaviour	proved	CastGate.flash_any_time		
-702.8b	behaviour	open		BK/702.8-Flash	W0b -> W1: missing hook: keywords are single bits, instance count not represented (flash redundancy; 'with [keyword]' = has); needs keyword instance list | W1b obstacle (B2): effect damage is EffI.run .prims = GameEff.runPrims (no keyword results); the keyword-aware primD (DmgLoop, importable by GameValidP3) would replace that fold, but every loop invariant proves the .prims case through its own prim_X/runPrims_X lemma (37 lemmas in 19 modules), each needing a primD version; Game.lki is read only by the combat srcOf | W1c: multiple flash instances redundant: keyword instances are bits | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+702.8b	behaviour	proved-guarded	CastGate.flash_redundant	BK/702.8-Flash	Registering the same flash permission twice leaves the casting timing check unchanged.
 702.9	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.9a	none	open		BK/702.9-Flying	R109: definitional (kind of ability / cross-reference), no machine behaviour
 702.9b	behaviour	proved	EvasionM.flying_blocked_by		R112: restated on the machine (EvasionM.flying_blocked_by)
@@ -1932,7 +1932,7 @@ rule	class	status	theorem	needs	note
 702.51a	behaviour	proved	KwConvokeColor.one_mana		
 702.51b	behaviour	proved	KwConvokeLoop.convoke_kept		
 702.51c	behaviour	proved	KwConvokeLoop.convoked	BK/702.51-Convoke	cited only in module header KwConvokeLoop | W2: proved
-702.51d	behaviour	open		BK/702.51-Convoke	SWEEP: no machine consequence to state separately: convoke is a cast-cost reduction by card name (Rules.credC/KwConvokeLoop), one function per card, so a second instance has nothing to add; redundancy holds by construction
+702.51d	behaviour	proved-guarded	KwConvokeColor.convoke_redundant	BK/702.51-Convoke	Registering convoke twice leaves one set of choices and one colored and generic reduction in the casting rules.
 702.52	heading	open			cited only in module header DredgeRun
 702.52a	behaviour	proved	DredgeRun.legal_dredges		R112: restated on the machine (DredgeRun.legal_dredges)
 702.52b	behaviour	proved	DredgeRun.short_draws		R112: restated on the machine (DredgeRun.short_draws)

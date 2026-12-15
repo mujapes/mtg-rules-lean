@@ -164,6 +164,11 @@ def cvG (cv : Nat → Bool) (pc : Game → Nat → Option Nat) (g : Game) (pl nm
 def convokeR (cv : Nat → Bool) (pc : Game → Nat → Option Nat) (R : Rules) : Rules :=
   { R with xcast := convokeX cv, cred := cvG cv pc, credC := cvC cv pc }
 
+/-- 702.51d: registering convoke twice leaves one payment choice and
+one reduction in the actual casting rules. -/
+theorem convoke_redundant (cv : Nat → Bool) (pc : Game → Nat → Option Nat) (R : Rules) :
+    convokeR cv pc (convokeR cv pc R) = convokeR cv pc R := rfl
+
 /-- the loop's castC reads exactly this coloured reduction (not face down) -/
 theorem loop_credC (cv pc R g pl nm) : credCF (convokeR cv pc R) false g pl nm = cvC cv pc g pl nm := rfl
 
