@@ -17,6 +17,14 @@ structure CRules where
   bCost : FC → BDecl → Cost := fun _ _ => ⟨{}, 0, 0, {}⟩   -- 509.1d total cost of this block
   bPayer : FC → Nat := fun _ => 0              -- the defending player who pays
 
+/-- Compute the total mana cost of a proposal from the individual
+costs imposed by applicable effects. -/
+def withCostComponents (C : CRules) (attackCosts : FC → ADecl → List Cost)
+    (blockCosts : FC → BDecl → List Cost) : CRules :=
+  { C with
+    aCost := fun s attacks => (attackCosts s attacks).foldl Cost.add (C.aCost s attacks)
+    bCost := fun s blocks => (blockCosts s blocks).foldl Cost.add (C.bCost s blocks) }
+
 def poolOf (s : FC) (pl : Nat) : Mana := s.cc.c.pools.getD pl {}
 
 def setPool (s : FC) (pl : Nat) (m : Mana) (snowSpent : Nat := 0) : FC :=
@@ -87,9 +95,7 @@ def chosenAttackCosts (offers : List Cost) (selected : List Nat) : Option (List 
 def quoteAttack (C : CRules) (R : Rules) (s : FC) (attacks : ADecl)
     (offers : List Cost) (selected : List Nat) : Option DeclarationPayment := do
   let optional ← chosenAttackCosts offers selected
-  let quoted := { C with
-    aCost := fun game declaration => optional.foldl Cost.add (C.aCost game declaration) }
-  quote quoted R s (.attack attacks)
+  quote (withCostComponents C (fun _ _ => optional) (fun _ _ => [])) R s (.attack attacks)
 
 theorem quoteAttack_rejects_repeated_offer (C : CRules) (R : Rules) (s : FC) (attacks : ADecl)
     (offers : List Cost) (selected : List Nat) (repeated : ¬ selected.Nodup) :
@@ -102,8 +108,7 @@ def fund (R : Rules) (payment : DeclarationPayment) (source ability : Nat) : Dec
   let game := payment.game.cc.c.ps.s.g
   if moveCostProhibited R game (.mana payment.payer source ability true) then payment
   else
-    let abilities := fun (object : GO) => abNow R.mab game object.p
-    let funded := activateMana abilities true payment.game.cc.c payment.payer source ability
+    let funded := Move.apply R (.mana payment.payer source ability true) payment.game.cc.c
     { payment with game.cc.c := funded }
 
 def finish (C : CRules) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -135,8 +140,7 @@ theorem quoteAttack_locks_selected_costs (C : CRules) (R : Rules) (s : FC) (atta
     (payment : DeclarationPayment) (selectedOK : chosenAttackCosts offers selected = some optional)
     (quoted : quoteAttack C R s attacks offers selected = some payment) :
     payment.cost = optional.foldl Cost.add (C.aCost s attacks) := by
-  let withOptional := { C with
-    aCost := fun game declaration => optional.foldl Cost.add (C.aCost game declaration) }
+  let withOptional := withCostComponents C (fun _ _ => optional) (fun _ _ => [])
   have locked : quote withOptional R s (.attack attacks) = some payment := by
     simpa [quoteAttack, selectedOK, withOptional] using quoted
   have initial := (quote_locks_initial_cost withOptional R s (.attack attacks) payment locked).2.2
@@ -147,7 +151,7 @@ theorem fund_locks_cost (R : Rules) (payment : DeclarationPayment) (source abili
     funded.cost = payment.cost ∧ funded.payer = payment.payer ∧
       funded.game.cc.c.ps.holder = payment.game.cc.c.ps.holder ∧
         funded.game.cc.c.ps.s.stack = payment.game.cc.c.ps.s.stack := by
-  unfold fund activateMana
+  unfold fund Move.apply activateMana
   dsimp only
   split
   · exact ⟨rfl, rfl, rfl, rfl⟩

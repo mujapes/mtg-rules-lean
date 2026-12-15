@@ -362,7 +362,7 @@ rule	class	status	theorem	needs	note
 117.6	behaviour	proved-guarded	Gm.seatAllowed_shared_iff; Gm.gpass_opposing	Shared team turns	Live teammates may act for their team while it has priority. A pass before the end of the round moves priority to a live opposing team.
 117.7	behaviour	proved	TimingLoop.in_response		
 118.1	behaviour	proved	CovR113.cast_unpayable		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
-118.2	behaviour	open		S118-Costs	SWEEP: no machine situation: castC has no payment step; mana abilities are separate inputs (.m (.mana ..)) taken before the cast input, which pays from the pool in one step (Gm.cast/payS); "during payment" is not a loop state
+118.2	behaviour	partial	CostGate.fund_locks_cost	Spell and activated ability payment windows	A combat declaration quote lets its payer use the ordinary mana action, including triggered mana, without using priority or putting the mana ability on the stack. Casting and activated ability costs still need the same explicit payment window.
 118.3	behaviour	proved	ActCosts.act_ctr_short		
 118.3a	behaviour	proved	PayCosts.pay_zero		
 118.3b	behaviour	proved	CovR95b.pay_life_subtracts		
@@ -942,7 +942,7 @@ rule	class	status	theorem	needs	note
 508.1e	behaviour	proved	CovR94.band_announce		
 508.1f	behaviour	proved	GameAttack.declared_tapped		
 508.1g	behaviour	partial	CostGate.quoteAttack_locks_selected_costs; CostGate.quoteAttack_rejects_repeated_offer	Card-specific effects of paid attack costs	The payer chooses among supplied optional costs before funding the declaration. The quote includes only the selected offers and rejects repeated or missing choices. Card effects that depend on which optional cost was paid need support.
-508.1h	behaviour	partial	CostGate.quote_locks_initial_cost	Totals from card effects	The payer and the supplied total are fixed when the attack proposal passes validation.
+508.1h	behaviour	partial	CostGate.quote_locks_initial_cost	Totals from card effects	The payer and the supplied total are fixed when the attack proposal passes validation. Separately supplied mana costs are summed for the proposed declaration.
 508.1i	behaviour	partial	CostGate.fund_locks_cost	Integration with automatic combat prompts	A quoted attack lets its payer activate mana abilities without opening priority or using the stack.
 508.1j	behaviour	proved-guarded	CostGate.unpaid_attack	Attack costs	An attack declaration on the cost-gated path is refused entirely if the active player cannot pay its supplied mana cost. Other kinds of attack costs remain open.
 508.1k	behaviour	proved	CovCombat.chosen_attack		
@@ -977,7 +977,7 @@ rule	class	status	theorem	needs	note
 509.1a	behaviour	partial	DeclM.declared_blocker_not_battle	Complete blocker declaration and variant limits	The loop rejects battles as blockers. DeclM.block_eligible connects accepted pairs to the defending player and the declared attacking creature.
 509.1b	behaviour	proved	ConsistGame2.restriction_beats_requirement_blk		
 509.1c	behaviour	proved	BlockGame.blocked_max; DeclGate.blkCands_proposal		 The candidate search excludes declarations the canonical block checks would reject.
-509.1d	behaviour	partial	CostGate.quote_locks_initial_cost	Totals and nonmana costs from card effects	A legal combined block can carry a fixed cost quote across mana activations.
+509.1d	behaviour	partial	CostGate.quote_locks_initial_cost	Totals and nonmana costs from card effects	A legal combined block can carry a fixed cost quote across mana activations. Separately supplied mana costs are summed for the proposed declaration.
 509.1e	behaviour	partial	CostGate.fund_locks_cost	Integration with automatic combat prompts	A quoted block lets its payer activate mana abilities without opening priority or using the stack.
 509.1f	behaviour	proved-guarded	CostGate.unpaid_block	Block costs	A block declaration on the cost-gated path is refused entirely if the defending player cannot pay its supplied mana cost. The declaration and pool stay unchanged. Other kinds of block costs remain open.
 509.1g	behaviour	proved	CovCombat.chosen_block		

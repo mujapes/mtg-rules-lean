@@ -450,7 +450,15 @@ private def twoDefenderBlockDeclaration : FC :=
     cc.c.ps.s.g := { g with objs := g.objs ++ [firstBlocker, secondBlocker], fresh := 12 } }
 
 private def blockPaymentCosts : CostGate.CRules :=
-  { bPayer := fun _ => 1, bCost := fun _ _ => { colored := {}, generic := 1 } }
+  CostGate.withCostComponents
+    { bPayer := fun _ => 1, bCost := fun _ _ => { colored := {}, generic := 1 } }
+    (fun _ _ => [])
+    (fun _ blocks => if blocks.contains (9, 5) then [{ colored := {}, generic := 1 }] else [])
+
+private def blockPaymentRules : Rules :=
+  { attackPaymentRules with
+    mab := fun name => if name == 13 then [{ out := {} }] else []
+    mtrig := fun _ source _ => if source.p.id == 13 then { c := 2 } else {} }
 
 private def unfundedBlock : Option CostGate.DeclarationPayment :=
   let start := twoDefenderBlockDeclaration
@@ -458,11 +466,11 @@ private def unfundedBlock : Option CostGate.DeclarationPayment :=
   let start := { start with
     cc.c.ps.s.g.objs := start.cc.c.ps.s.g.objs ++ [source]
     cc.c.ps.s.g.fresh := 14 }
-  CostGate.quote blockPaymentCosts attackPaymentRules start (.block [(9, 5)])
+  CostGate.quote blockPaymentCosts blockPaymentRules start (.block [(9, 5)])
 
-#guard (unfundedBlock.map fun payment => CostGate.fund attackPaymentRules payment 13 0).any fun funded =>
-  funded.game.cc.c.ps.holder == 0 && (CostGate.poolOf funded.game 1).c == 1 &&
-    (CostGate.finish blockPaymentCosts attackPaymentRules
+#guard (unfundedBlock.map fun payment => CostGate.fund blockPaymentRules payment 13 0).any fun funded =>
+  funded.game.cc.c.ps.holder == 0 && (CostGate.poolOf funded.game 1).c == 2 &&
+    (CostGate.finish blockPaymentCosts blockPaymentRules
       (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
       {} false funded).any fun game => game.cc.blk == [(9, 5)] && (CostGate.poolOf game 1).c == 0
 
@@ -731,12 +739,12 @@ private def canonicalDamage (groups : List (Nat × DeclGate.DamageDecl)) : DeclG
 #guard (canonicalDamage orderedDamageAssignments).game.cc.c.ps.s.g.objs.all (·.zone == .graveyard)
 #guard match (canonicalDamage orderedDamageAssignments).pending with | .none => true | _ => false
 
-private def canonicalStrikeRun (inputs : List DeclGate.DeclarationInput) : DeclGate.DeclarationState :=
+private def canonicalStrikeRun (start : FC) (inputs : List DeclGate.DeclarationInput) : DeclGate.DeclarationState :=
   DeclGate.canonicalDeclarationRun {} (reselectionRules (.pl 2))
     (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
     {} false inputs (fun _ => (3, 3)) (fun _ => [])
     (fun id => some (if id == 5 || id == 7 then 0 else if id == 9 then 1 else 2))
-    ⟨firstStrikeDamage, .none⟩
+    ⟨start, .none⟩
 
 private def firstStrikeSubmission : DeclGate.DeclarationInput := .damage 0 [(5, .obj 9, 3)]
 
@@ -745,12 +753,32 @@ private def secondStrikeSubmissions : List DeclGate.DeclarationInput :=
 
 private def strikePasses := passes.map DeclGate.DeclarationInput.game
 
-#guard (canonicalStrikeRun (firstStrikeSubmission :: secondStrikeSubmissions)).game.cc.stage == 1
-#guard (canonicalStrikeRun (firstStrikeSubmission :: strikePasses ++ [.game (.m .pass)])).game.pos.step == .damage
-#guard (canonicalStrikeRun (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions)).game.cc.stage == 2
+#guard (canonicalStrikeRun firstStrikeDamage (firstStrikeSubmission :: secondStrikeSubmissions)).game.cc.stage == 1
+#guard (canonicalStrikeRun firstStrikeDamage (firstStrikeSubmission :: strikePasses ++ [.game (.m .pass)])).game.pos.step == .damage
+#guard (canonicalStrikeRun firstStrikeDamage (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions)).game.cc.stage == 2
 #guard
-  let result := canonicalStrikeRun (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions)
+  let result := canonicalStrikeRun firstStrikeDamage (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions)
   (result.game.cc.c.ps.s.g.objs.filter (·.zone == .graveyard)).length == 3
+
+#guard
+  let result := canonicalStrikeRun firstStrikeDamage
+    (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions ++ strikePasses ++ [.game (.m .pass)])
+  result.game.pos.step == .endCombat
+
+private def doubleStrikeDamage : FC :=
+  { threePlayerDamage with
+    cc.blk := [(11, 7)]
+    cc.c.ps.s.g.objs := threePlayerDamage.cc.c.ps.s.g.objs.map fun object =>
+      if object.p.id == 5 then { object with p.kw := 2 ^ SB.Flag.doubleStrike } else object }
+
+private def doubleStrikeFirst : DeclGate.DeclarationInput := .damage 0 [(5, .pl 1, 3)]
+
+#guard (canonicalStrikeRun doubleStrikeDamage [doubleStrikeFirst]).game.cc.c.ps.s.g.pls.map (·.life) == [20, 17, 20]
+#guard
+  let result := canonicalStrikeRun doubleStrikeDamage
+    (doubleStrikeFirst :: strikePasses ++
+      [.damage 0 [(5, .pl 1, 3), (7, .obj 11, 3)], .damage 2 [(11, .obj 7, 3)]])
+  result.game.cc.stage == 2 && result.game.cc.c.ps.s.g.pls.map (·.life) == [20, 14, 20]
 
 private def concessionDuringBlocks := runAnnouncements twoDefenderBlockRules twoDefenderBlockDeclaration
   [.blockers 1 [(9, 5)], .game (.concede 2)]
