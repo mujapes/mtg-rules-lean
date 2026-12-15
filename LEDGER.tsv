@@ -1040,8 +1040,8 @@ rule	class	status	theorem	needs	note
 601.5	behaviour	proved	GameValidAllP5.castC_illegal	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
 601.6	behaviour	proved	IllegalCast.reverts	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule
 601.6a	behaviour	open		S601-CastingSpells	SWEEP: no machine situation: castC is one input; the flash condition (Rules.flashIf on the chosen costs, sorcW) is read once from the state before the input, and no loop state exists between beginning and completing the cast in which the condition could stop being met
-601.7	behaviour	open		S601-CastingSpells	W2 open: an opponent makes a casting choice: FIn inputs carry no chooser seat (the castC choices are the caster's); needs a chooser in the castC choice record (W6)
-601.7a	behaviour	open		S601-CastingSpells	W2 open: as 601.7
+601.7	behaviour	partial	CastOpponentMode.chooser_input; chosen_opponent_live	S601-CastingSpells	The cast input must match the announced mode chosen by the selected opponent. Delegated targets and other casting decisions are outside this coverage.
+601.7a	behaviour	partial	CastOpponentMode.follows_caster_choice; chosen_opponent_live	S601-CastingSpells	The caster’s input selects a living opponent for mode delegation. If the proposed seat is ineligible, the choice procedure selects the first eligible opponent. Delegation for choices other than mode remains open.
 601.7b	behaviour	open		S601-CastingSpells	W2 open: as 601.7 (simultaneous instructions during casting)
 601.8	behaviour	proved	CostsFixed.castMark_recs		
 602.1	none	open		S602-ActivatingActivatedAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
@@ -1342,7 +1342,7 @@ rule	class	status	theorem	needs	note
 700.2b	behaviour	proved-guarded	WinTrigRules.modalTrigger_refused; WinTrigRules.modalTrigger_recorded	S700-General	The window records a supplied mode only if it is offered and legal. Missing or invalid choices keep the trigger off the stack. Choices are keyed by ability.
 700.2c	behaviour	proved	CovW2_K03b.mode_targets	S700-General	W2 (2026-12-11)
 700.2d	behaviour	proved	CovW2_K03b.same_mode_twice	legal is a list check; need cast gate rejecting duplicate modes	legal is a list check; need cast gate rejecting duplicate modes | W2: proved
-700.2e	behaviour	open		S700-General	cited only in module header DevotionSnap | W2 open: as 601.7 (a player other than the controller chooses the mode)
+700.2e	behaviour	partial	CastOpponentMode.chooser_input; chosen_opponent_live	S700-General	Spell mode announcements can take the selected opponent’s input instead of the caster’s. Delegated modes on abilities and nonopponent choosers remain open.
 700.2f	behaviour	proved	CovW2_K38.mode_unchanged	B10	W2 (2026-12-11)
 700.2g	behaviour	partial	CovW2_K38.copied_spell_choices	S700-General	A spell copy inherits the announced mode without another choice. Copying modal activated and triggered abilities remains open.
 700.2h	behaviour	proved	CovW2_K22.mode_cost	S700-General	W2 (2026-12-11)

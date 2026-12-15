@@ -671,6 +671,7 @@ structure Rules where
   ab : Nat → List Ab
   mab : Nat → List MAb
   main : Bool
+  opponentChoosesMode : Nat → Bool := fun _ => false
   isLand : Nat → Bool := fun _ => false   -- 305: which card names are lands (card data)
   mayUp : Game → Nat → Bool := fun _ _ => false   -- 116.2b/702.37e/702.168d/701.40b (R21): face-down permanent i may be turned face up now by its own procedure (it has a morph/disguise cost it would have face up, or is a manifested/cloaked creature card) and the cost is paid (card data + payment choice)
   upMega : Game → Nat → Bool := fun _ _ => false  -- 702.37b: the selected procedure pays the megamorph cost

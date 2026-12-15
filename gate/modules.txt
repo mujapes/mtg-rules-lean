@@ -69,6 +69,7 @@ CR/CastKw
 CR/CastRecord
 CR/CastSacCost
 CR/CastTuple
+CR/CastOpponentMode
 CR/CastView
 CR/Casting
 CR/Champion
