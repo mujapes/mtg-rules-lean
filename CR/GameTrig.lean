@@ -253,11 +253,11 @@ theorem sourceFires_origin (abil : GO → List GPat) (g : Game) (e : Event) (o :
   · cases fires
 
 def graveyardEntrant : Event → Option Nat
-  | .zone _ new .graveyard .battlefield => some new
+  | .zone _ new .graveyard .battlefield | .zone _ new .graveyard .stack => some new
   | _ => none
 
-/-- Graveyard departure observers read the earlier board. The fresh
-battlefield object can also see its own entry on the resulting board. -/
+/-- Graveyard departure observers read the earlier board. A fresh
+permanent or spell also sees its entry or cast on the resulting board. -/
 def graveyardEntryFires (abil : GO → List GPat) (pre post : Game) (e : Event) :
     List (Waiting (Nat × Nat)) :=
   match graveyardEntrant e with
@@ -269,6 +269,8 @@ def graveyardEntryFires (abil : GO → List GPat) (pre post : Game) (e : Event) 
       | some entrant =>
         if onBf entrant then
           sourceFires abil post e entrant ++ (ktFires post e).filter (fun w => w.ab.1 == new)
+        else if entrant.zone == .stack then
+          cascFires post e ++ (ktFires post e).filter (fun w => w.ab.1 == new)
         else []
 
 theorem graveyardEntryFires_same (abil : GO → List GPat) (g : Game) (e : Event) :
@@ -307,6 +309,18 @@ theorem graveyard_entrant_fires (abil : GO → List GPat) (pre post : Game) (old
   apply List.mem_append_right
   apply List.mem_append_right
   simp [graveyardEntryFires, graveyardEntrant, fresh, found, battlefield, List.mem_append_left _ matched]
+
+/-- A spell cast from the graveyard can trigger its own cascade. -/
+theorem graveyard_cast_cascade (abil : GO → List GPat) (pre post : Game) (old new : Nat) (spell : GO)
+    (fresh : objById pre new = none) (found : objById post new = some spell)
+    (onStack : spell.zone = .stack) (w : Waiting (Nat × Nat))
+    (matched : w ∈ cascFires post (.zone old new .graveyard .stack)) :
+    w ∈ fires abil pre post (.zone old new .graveyard .stack) := by
+  apply List.mem_append_right
+  apply List.mem_append_right
+  apply List.mem_append_right
+  apply List.mem_append_right
+  simp [graveyardEntryFires, graveyardEntrant, fresh, found, onBf, onStack, List.mem_append_left _ matched]
 
 def collect (abil : GO → List GPat) (pre post : Game) (evs : List Event) : List (Waiting (Nat × Nat)) :=
   evs.flatMap (fires abil pre post)

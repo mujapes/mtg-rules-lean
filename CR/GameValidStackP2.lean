@@ -298,6 +298,18 @@ private theorem sourceFires_not_spell (abil g e o) (w : Waiting (Nat × Nat))
       · cases hx
   · cases hw
 
+private theorem casc_not_spell (g : Game) (e : Event) (w : Waiting (Nat × Nat))
+    (hw : w ∈ cascFires g e) : isSpell w.ab = false := by
+  unfold cascFires at hw
+  split at hw
+  · split at hw
+    · cases hw
+    · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
+      split at hw
+      · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
+      · cases hw
+  · cases hw
+
 theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈ fires abil pre post e) :
     isSpell w.ab = false := by
   unfold fires at hw
@@ -314,15 +326,7 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
         · cases hw
       · cases hw
     · rcases List.mem_append.mp hw with hw | hw
-      · unfold cascFires at hw
-        split at hw
-        · split at hw
-          · cases hw
-          · obtain ⟨o, _, hw⟩ := List.mem_flatMap.mp hw
-            split at hw
-            · rw [List.eq_of_mem_replicate hw]; simp [isSpell, cascKey]
-            · cases hw
-        · cases hw
+      · exact casc_not_spell _ e w hw
       · rcases List.mem_append.mp hw with regular | entry
         · exact tab_not_spell _ e w regular
         · unfold graveyardEntryFires at entry
@@ -336,7 +340,11 @@ theorem fires_not_spell (abil pre post e) (w : Waiting (Nat × Nat)) (hw : w ∈
                 · rcases List.mem_append.mp entry with printed | keyword
                   · exact sourceFires_not_spell abil post e _ w printed
                   · exact tab_not_spell post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)
-                · cases entry
+                · split at entry
+                  · rcases List.mem_append.mp entry with cascade | keyword
+                    · exact casc_not_spell post e w cascade
+                    · exact tab_not_spell post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)
+                  · cases entry
 
 theorem collect_not_spell (abil pre post evs) (w : Waiting (Nat × Nat)) (hw : w ∈ collect abil pre post evs) :
     isSpell w.ab = false := by

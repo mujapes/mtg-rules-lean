@@ -1100,7 +1100,7 @@ rule	class	status	theorem	needs	note
 603.8	behaviour	open		S603-HandlingTriggeredAbilities	cited only in module header StateTrig | W3 open: state triggers need a state-trigger check at each 117.5 window that fires once until the ability leaves the stack: neither GameWin.wsys nor the W3 tables read game states (events only)
 603.9	behaviour	proved	LoseTriggers.sba_loss_event		
 603.10	behaviour	proved	LookBack.nonzone_forward		
-603.10a	behaviour	proved	GameTrig.sba_death_triggers; LookBack.gy_leave_reads_pre; GameTrig.graveyard_entrant_fires		A move from graveyard to battlefield keeps the earlier observations and gives the fresh permanent its own entry check.
+603.10a	behaviour	proved	GameTrig.sba_death_triggers; LookBack.gy_leave_reads_pre; GameTrig.graveyard_entrant_fires		A move from graveyard to battlefield keeps the earlier observations and gives the fresh permanent its own entry check. A cast from the graveyard also sees its fresh spell (GameTrig.graveyard_cast_cascade).
 603.10b	behaviour	proved	LookBackAll.fires_listed		
 603.10c	behaviour	proved	LookBackAll.unattach_reads_pre		
 603.10d	behaviour	proved	LookBackAll.ctl_reads_pre		
