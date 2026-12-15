@@ -755,6 +755,17 @@ theorem replicate_per_instance (v : GV) (o : GO) (index name player : Nat) :
       else some ((v.paidAdditions o.p.id).count index) := by
   simp [replicateT, castSelfP]
 
+def conspireT : KT where
+  flag := CR.GameValidStack.conspireFlag
+  zone := .stack
+  pat := fun view object index event => do
+    let spell ← castSelfP object event
+    if (view.paidAdditions spell).contains index then some 1 else none
+
+theorem conspire_per_instance (v : GV) (o : GO) (index name player : Nat) :
+    conspireT.pat v o index (.cast o.p.id name player) =
+      (if (v.paidAdditions o.p.id).contains index then some 1 else none) := by
+  simp [conspireT, castSelfP]
 
 /-- 702.144a: an optional copy trigger, with its opponent choice
 supplied when the waiting ability resolves. -/
@@ -773,3 +784,58 @@ def chooseDemonstrate (spell ability : Nat) (opponent : Option Nat) : SAct :=
 theorem demonstrate_triggers_on_cast (v : GV) (o : GO) (index name player : Nat) :
     demonstrateT.pat v o index (.cast o.p.id name player) = some 0 := by
   simp [demonstrateT, castSelfP]
+
+def rippleT : KT := { flag := fRipple, zone := .stack, pat := fun _ o _ e => castSelfP o e }
+def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }
+def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with
+  | .zone _ n _ .battlefield => if n != o.p.id && (v.objs.any fun y => y.p.id == n && y.p.isCreature) then some n else none
+  | _ => none }
+def vanishingT : KT := { flag := fVanishing, pat := fun v o _ e => if o.p.ctrs.contains CKtime then upkP v o e else none }
+
+def vanishingUpkeepE (key : Nat × Nat) : EffI :=
+  .prims key.1 [.unctr key.1 CKtime 1]
+
+/-- The separate sacrifice trigger tests the counter event itself.
+Later changes to the number of counters do not undo the trigger. -/
+def vanishingLastT : KT := { flag := fVanishing, pat := fun _ o _ e => match e with
+  | .ext tag [id, kind, old, 0] =>
+    if tag == counterPlacementEventTag && id == (o.p.id : Int) &&
+        kind == (CKtime : Int) && decide (0 < old) then some o.p.id else none
+  | _ => none }
+
+def vanishingLastE (key : Nat × Nat) : EffI := .sacrifice key.1
+
+theorem vanishingLast_matches (g : Game) (o : GO) (parameter amount : Nat)
+    (nonempty : ctrsAt g o.p.id CKtime ≠ 0) (all : ctrsAt g o.p.id CKtime ≤ amount) :
+    vanishingLastT.pat g.view o parameter (namedCounterRemoval g o.p.id CKtime amount) = some o.p.id := by
+  have positive : 0 < ctrsAt g o.p.id CKtime := by omega
+  simp [vanishingLastT, namedCounterRemoval, Nat.sub_eq_zero_of_le all, positive]
+
+/-- THEOREM (702.40b, 702.69b, 702.60b, 702.43b, 702.58b, 702.63c, 702.112c, 702.24b-style): for a
+row whose condition matched the event, an object gives exactly as many triggers as it has instances
+of the keyword: each instance triggers (and resolves) separately -/
+theorem each_separately (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) (x : Nat)
+    (hs : ktEvents g t e = [e]) (hall : ∀ p, t.pat g.view o p e = some x) :
+    (chunk g e o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length :=
+  kt_each g e o j t hs (fun p => by rw [hall p]; rfl)
+
+theorem castSelf_iff (o : GO) (e : Event) (x : Nat) : castSelfP o e = some x ↔ (∃ nm c, e = .cast o.p.id nm c) ∧ x = o.p.id := by
+  unfold castSelfP; split
+  · rename_i sid nm c; constructor
+    · intro h; split at h <;> simp_all
+    · rintro ⟨⟨a, b, h⟩, rfl⟩; simp at h; obtain ⟨rfl, rfl, rfl⟩ := h; simp
+  · constructor
+    · intro h; cases h
+    · rintro ⟨⟨a, b, rfl⟩, rfl⟩; rename_i hh; exact absurd rfl (hh o.p.id a b)
+
+/-- THEOREM (702.40a/b, 702.69a/b, 702.60a/b, 113.6k): storm, gravestorm and ripple function on the
+stack: a spell triggers them exactly when it is cast, once per instance, controlled by its controller -/
+theorem castSelf_fires (t : KT) (ht0 : t.zone = .stack) (hpat : ∀ v o p e, t.pat v o p e = castSelfP o e)
+    (g : Game) (j : Nat) (ht : g.kwT[j]? = some t) (o : GO) (ho : o ∈ g.objs) (hz : o.zone = .stack)
+    (hd : downNow g o.p.id = false) (nm c : Nat) :
+    (chunk g (.cast o.p.id nm c) o j t).length = ((kwP6 g o).filter (fun v => v.1 == t.flag)).length ∧
+    List.Sublist (chunk g (.cast o.p.id nm c) o j t) (ktFires g (.cast o.p.id nm c)) ∧ trigCtl o = o.p.ctrl := by
+  refine ⟨each_separately g _ o j t o.p.id rfl (fun p => by rw [hpat, castSelf_iff]; exact ⟨⟨nm, c, rfl⟩, rfl⟩),
+    kt_chunk_sub g _ o ho hd j t ht (hz.trans ht0.symm), by simp [trigCtl, hz]⟩
+
+end CR.CovW3_K21
