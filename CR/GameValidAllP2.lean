@@ -302,18 +302,23 @@ def trigC (abil : GO → List GPat) (fx : Game → List (Waiting (Nat × Nat) �
 
 theorem trigC_pt (abil fx once pre) (cc : CC) : (trigC abil fx once pre cc).c.ps.s.pt = cc.c.ps.s.pt := rfl
 
-theorem trigC_ok (abil fx once pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
-    Inv (trigC abil fx once pre cc).c ∧ Valid₆ (trigC abil fx once pre cc).c.ps.s := by
-  refine ⟨⟨h.1, ⟨h.2.1.1, h.2.1.2.1, ?_⟩, h.2.2⟩, h6⟩
+theorem trigC_T2 (abil fx once pre) (cc : CC) (h : T2 cc.c.ps.s) :
+    T2 (trigC abil fx once pre cc).c.ps.s := by
+  refine ⟨h.1, ⟨h.2.1, h.2.2.1, ?_⟩⟩
   intro w hw
   rcases List.mem_append.mp hw with hw | hw
-  · exact h.2.1.2.2 w hw
+  · exact h.2.2.2 w hw
   · rcases List.mem_append.mp hw with hw | hw
     · exact collect_not_spell _ _ _ _ w (trigNew_sub _ _ _ _ _ _ w (List.mem_filter.mp hw).1)
     · rcases List.mem_append.mp hw with delays | states
       · obtain ⟨d, _, hd⟩ := List.mem_flatMap.mp (multT_sub _ _ _ _ w delays)
         exact dfire_not_spell d _ w hd
       · exact tab_not_spell _ _ w (List.mem_append_right _ (stateTriggerWaits_member _ _ w states).1)
+
+theorem trigC_ok (abil fx once pre) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    Inv (trigC abil fx once pre cc).c ∧ Valid₆ (trigC abil fx once pre cc).c.ps.s :=
+  let typed := trigC_T2 abil fx once pre cc ⟨h.1, h.2.1⟩
+  ⟨⟨typed.1, typed.2, h.2.2⟩, h6⟩
 
 /-- 115.10: the becomes-target event of stack entry x (controlled by ctl) for one chosen target -/
 def tgtEv (x : Nat × Nat) (ix ctl : Nat) : Tgt → Event

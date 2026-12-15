@@ -1,3 +1,4 @@
+import CR.EndPhaseResolution
 import CR.PTFixed
 import CR.GameMain
 import CR.UNowPT
@@ -14,7 +15,7 @@ the full layer readers into the loop:
 - 613.1d layer 4 (types): `tyGT` (the type projection of the ONE layer pass, UNow.uNow, over the printed-type
   table Game.tbase of the input game (card data, like the objects); every other layer reader of the loop is a projection of the same
   pass), subtype -> type map `tf`.
-`crun` = the loop run on that instance: the audit's loop entry.
+`crun` runs the canonical layer readers, the ordinary turn loop, and phase-ending resolution.
 -/
 namespace CR.Canon
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.GameMain CR.SeatOK
@@ -33,7 +34,7 @@ def fcC (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (tf : Nat �
 def crun (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool) (is : List FIn)
     (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat) (s : FC) : FC :=
-  lrun R ctr cpy dest tgt legal X a is (fcC base ptab tf s)
+  EndPhaseResolution.run R ctr cpy dest tgt legal X a is (fcC base ptab tf s)
 
 /-- well-formed (1): a fresh game stays fresh on the canonical instance (Fresh reads no layer field) -/
 theorem fresh_C (n base ptab tf) (s : FC) (h : Fresh n s) : Fresh n (fcC base ptab tf s) :=
@@ -43,12 +44,12 @@ theorem fresh_C (n base ptab tf) (s : FC) (h : Fresh n s) : Fresh n (fcC base pt
 theorem crun_ok (R : Rules) (hR : RulesOK R.table.n R) (X : RCtx) (hX : RCtxOK R.table.n X)
     (ctr cpy dest tgt legal a) (base ptab tf) (s : FC) (hs : Fresh R.table.n s) (is : List FIn) :
     GameOK R.table.n (crun R ctr cpy dest tgt legal X a is base ptab tf s) :=
-  no_invalid_game_state_ever R hR X hX ctr cpy dest tgt legal a _ (fresh_C _ base ptab tf s hs) is
+  EndPhaseResolution.run_ok R ctr cpy dest tgt legal X a is _ hR hX (fresh_ok _ _ (fresh_C _ base ptab tf s hs))
 
 /-- THEOREM (well-formed (3)): along the whole canonical game the P/T rule stays the full layer rule -/
 theorem crun_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List FIn) (base ptab tf) (s : FC) :
     (crun R ctr cpy dest tgt legal X a is base ptab tf s).cc.c.ps.s.pt = UNowPT.ptA base ptab :=
-  PTFixed.lrun_pt R ctr cpy dest tgt legal X a is _
+  EndPhaseResolution.run_pt R ctr cpy dest tgt legal X a is _
 
 /-- THEOREM (208.3, 301.7a/b on the canonical game): along the whole game the P/T the loop gives an object is
 (0, 0) while it is a permanent the one pass does not make a creature (a Vehicle not crewed), and the layer-7 result of the same

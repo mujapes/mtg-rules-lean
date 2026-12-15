@@ -1,0 +1,297 @@
+import CR.GameMain
+import CR.EndPhase
+import CR.GameLeaveAll
+
+/-! # 725: resolving an effect whose final instruction ends a turn or combat -/
+
+namespace CR.EndPhaseResolution
+open CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.SeatOK
+
+inductive Ending where
+  | turn
+  | combat
+deriving DecidableEq
+
+def requestTag : Nat := 171
+
+/-- Use as the final instruction of a resolving card effect. -/
+def request (kind : Ending) : EffI :=
+  .book (fun g => CR.Ext.emit g requestTag [if kind = .turn then 0 else 1])
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def requestOf (events : List Event) : Option Ending :=
+  events.findSome? fun
+    | .ext tag [0] => if tag == requestTag then some .turn else none
+    | .ext tag [1] => if tag == requestTag then some .combat else none
+    | _ => none
+
+/-- Update the resolving ability's target and controller data just as at
+normal resolution. Leave its spell object on the stack for the exile. -/
+private def beforeExile (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (s : FC)
+    (entry : Nat × Nat) (rest : List (Nat × Nat)) : Option CC :=
+  let popped := { s.cc.c.ps.s with stack := rest }
+  let targets := tgtE popped (tgtC s tgt)
+  if !isWard entry && ((targets entry).isEmpty || (targets entry).any (legalG legal popped.g entry.1)) then
+    let prepared := if isSpell entry then popped else curSet entry (targets entry) legal popped
+    let table := fun x => (effLoop s R x, ctr x, cpy x)
+    let effect := maskTbl (refTbl popped.g table) targets (legalG legal popped.g entry.1)
+    let resolved := sxoRun (effCC effect entry prepared)
+    some { s.cc with c.ps.s := resolved }
+  else none
+
+/-- A phase-ending request can take effect only on the pass that actually
+resolves the top stack entry. An inapplicable combat-ending request leaves
+the caller to resolve the spell or ability normally. -/
+def endOnPass (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
+    (s : FC) : Option FC := do
+  let ps := s.cc.c.ps
+  if ps.stepDone || decide (ps.passes + 1 < passLimit R.table.n ps.s.g) then none else
+    let entry :: rest := ps.s.stack | none
+    let result ← beforeExile R ctr cpy tgt legal s entry rest
+    let kind ← requestOf (result.c.ps.s.g.evs.drop ps.s.g.evs.length)
+    let queued := trigC R.abil R.tmore R.tonce ps.s.g result
+    let ending := { s with cc := queued }
+    match kind with
+    | .turn => some (EndPhase.endTurn R X ending)
+    | .combat => if PhaseOrder.isCombat s.pos.step then some (EndPhase.endCombat R X ending) else none
+
+private theorem beforeExile_typed (R ctr cpy tgt legal) (s : FC) (entry : Nat × Nat)
+    (rest : List (Nat × Nat)) (cc : CC) (stack : s.cc.c.ps.s.stack = entry :: rest)
+    (valid : T2 s.cc.c.ps.s) (done : beforeExile R ctr cpy tgt legal s entry rest = some cc) :
+    T2 cc.c.ps.s := by
+  let popped := { s.cc.c.ps.s with stack := rest }
+  have typed : T2 popped := ⟨valid.1, ⟨fun key present spell =>
+    valid.2.1 key (stack ▸ List.mem_cons_of_mem entry present) spell, valid.2.2⟩⟩
+  unfold beforeExile at done
+  dsimp only at done
+  split at done
+  · cases done
+    apply sxoRun_T2
+    apply effCC_T2
+    split <;> exact typed
+  · contradiction
+
+theorem end_on_pass_ok (R ctr cpy tgt legal X) (s ended : FC)
+    (valid : T2 s.cc.c.ps.s) (active : s.pos.active < R.table.n)
+    (done : endOnPass R ctr cpy tgt legal X s = some ended) :
+    FCOK ended ∧ FCPrio R.table.n ended ∧ Settled ended := by
+  unfold endOnPass at done
+  dsimp only at done
+  split at done
+  · contradiction
+  · split at done
+    · rename_i entry rest stack
+      obtain ⟨result, effect, done⟩ := Option.bind_eq_some_iff.mp done
+      obtain ⟨kind, _, done⟩ := Option.bind_eq_some_iff.mp done
+      let queued := trigC R.abil R.tmore R.tonce s.cc.c.ps.s.g result
+      let ending := { s with cc := queued }
+      have typed : T2 ending.cc.c.ps.s :=
+        trigC_T2 R.abil R.tmore R.tonce s.cc.c.ps.s.g result (beforeExile_typed R ctr cpy tgt legal s entry rest result stack valid effect)
+      cases kind with
+      | turn =>
+        change some (EndPhase.endTurn R X ending) = some ended at done
+        cases done
+        exact ⟨EndPhase.end_turn_valid R X ending typed, EndPhase.end_turn_prio R X ending active,
+          EndPhase.end_turn_priority_settled R X ending⟩
+      | combat =>
+        change (if PhaseOrder.isCombat s.pos.step then some (EndPhase.endCombat R X ending) else none) =
+          some ended at done
+        split at done
+        · rename_i combat
+          cases done
+          refine ⟨EndPhase.end_combat_valid_in_combat R X ending typed combat,
+            EndPhase.end_combat_prio R X ending active combat, ?_⟩
+          exact EndPhase.end_combat_settled_in_combat R X ending combat
+        · contradiction
+    · contradiction
+
+private theorem beforeExile_seats {n : Nat} (R ctr cpy tgt legal) (s : FC) (entry : Nat × Nat)
+    (rest : List (Nat × Nat)) (cc : CC) (hR : RulesOK n R)
+    (seated : Seats n s.cc.c.ps.s.g) (done : beforeExile R ctr cpy tgt legal s entry rest = some cc) :
+    Seats n cc.c.ps.s.g := by
+  unfold beforeExile at done
+  dsimp only at done
+  split at done
+  · cases done
+    apply sxoRun_seats
+    apply effCC_seats
+    · intro key
+      apply EffI.mask_seatOK
+      unfold refTbl
+      split
+      · trivial
+      · exact EffI.mask_seatOK _ _ _ ((rulesC_ok s R hR).1 key)
+    · split <;> exact seated
+  · contradiction
+
+private theorem end_on_pass_seats {n : Nat} (R ctr cpy tgt legal X) (s ended : FC)
+    (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g)
+    (done : endOnPass R ctr cpy tgt legal X s = some ended) :
+    Seats n ended.cc.c.ps.s.g := by
+  unfold endOnPass at done
+  dsimp only at done
+  split at done
+  · contradiction
+  · split at done
+    · rename_i entry rest stack
+      obtain ⟨result, effect, done⟩ := Option.bind_eq_some_iff.mp done
+      obtain ⟨kind, _, done⟩ := Option.bind_eq_some_iff.mp done
+      let ending := { s with cc := trigC R.abil R.tmore R.tonce s.cc.c.ps.s.g result }
+      have ready : Seats n ending.cc.c.ps.s.g := seats_objs
+        (trigC_objs R.abil R.tmore R.tonce s.cc.c.ps.s.g result)
+        (beforeExile_seats R ctr cpy tgt legal s entry rest result hR seated effect)
+      cases kind with
+      | turn =>
+        change some (EndPhase.endTurn R X ending) = some ended at done
+        cases done
+        exact EndPhase.end_turn_seats R X hX ending ready
+      | combat =>
+        change (if PhaseOrder.isCombat s.pos.step then some (EndPhase.endCombat R X ending) else none) =
+          some ended at done
+        split at done
+        · cases done
+          exact EndPhase.end_combat_seats R X hX ending ready
+        · contradiction
+    · contradiction
+
+private theorem beforeExile_pt (R ctr cpy tgt legal) (s : FC) (entry : Nat × Nat)
+    (rest : List (Nat × Nat)) (cc : CC) (done : beforeExile R ctr cpy tgt legal s entry rest = some cc) :
+    cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold beforeExile at done
+  dsimp only at done
+  split at done
+  · cases done
+    rw [PTFixed.sxoRun_pt, PTFixed.effCC_pt]
+    split <;> rfl
+  · contradiction
+
+private theorem end_on_pass_pt (R ctr cpy tgt legal X) (s ended : FC)
+    (done : endOnPass R ctr cpy tgt legal X s = some ended) :
+    ended.cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold endOnPass at done
+  dsimp only at done
+  split at done
+  · contradiction
+  · split at done
+    · rename_i entry rest stack
+      obtain ⟨result, effect, done⟩ := Option.bind_eq_some_iff.mp done
+      obtain ⟨kind, _, done⟩ := Option.bind_eq_some_iff.mp done
+      let ending := { s with cc := trigC R.abil R.tmore R.tonce s.cc.c.ps.s.g result }
+      have ready : ending.cc.c.ps.s.pt = s.cc.c.ps.s.pt :=
+        beforeExile_pt R ctr cpy tgt legal s entry rest result effect
+      cases kind with
+      | turn =>
+        change some (EndPhase.endTurn R X ending) = some ended at done
+        cases done
+        exact (EndPhase.end_turn_pt R X ending).trans ready
+      | combat =>
+        change (if PhaseOrder.isCombat s.pos.step then some (EndPhase.endCombat R X ending) else none) =
+          some ended at done
+        split at done
+        · cases done
+          exact (EndPhase.end_combat_pt R X ending).trans ready
+        · contradiction
+    · contradiction
+
+private def isPass : FIn → Bool
+  | .m .pass _ => true
+  | _ => false
+
+/-- The resolution-aware loop uses the usual input processing for every
+input without a phase-ending outcome. -/
+def step (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
+    (attacked : Bool) (s : FC) (input : FIn) : FC :=
+  if !gameOver R.table.n s && !needProt s && !waitF s && (out s || isPass input) then
+    match endOnPass R ctr cpy tgt legal X s with
+    | some ended => annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X ended))
+    | none => lstep R ctr cpy dest tgt legal X attacked s input
+  else lstep R ctr cpy dest tgt legal X attacked s input
+
+theorem step_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
+    (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
+    let next := step R ctr cpy dest tgt legal X attacked s input
+    FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  unfold step
+  split
+  · split
+    · rename_i ended done
+      have endOK := end_on_pass_ok R ctr cpy tgt legal X s ended
+        ⟨valid.1.1, valid.1.2.1⟩ priority.2 done
+      have transformed := dnFC_all _ X ended endOK.1 endOK.2.1
+      have purged := purgeFC_all R _ transformed.1 transformed.2
+      exact annFC_all R ctr cpy dest tgt legal X _ purged.1 purged.2.1 purged.2.2
+    · exact lstep_all R ctr cpy dest tgt legal X attacked s input valid priority settled
+  · exact lstep_all R ctr cpy dest tgt legal X attacked s input valid priority settled
+
+theorem step_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
+    (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
+    Seats n (step R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.g := by
+  unfold step
+  split
+  · split
+    · rename_i ended done
+      exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X ended
+        (end_on_pass_seats R ctr cpy tgt legal X s ended hR hX seated done)))
+    · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked s input seated
+  · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked s input seated
+
+theorem step_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
+    (step R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  unfold step
+  split
+  · split
+    · rename_i ended done
+      rw [PTFixed.annFC_pt, PTFixed.purgeFC_pt, PTFixed.dnFC_pt]
+      exact end_on_pass_pt R ctr cpy tgt legal X s ended done
+    · exact PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked s input
+  · exact PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked s input
+
+private theorem fold_steps_ok (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)
+    (s : FC) (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
+    let next := inputs.foldl (step R ctr cpy dest tgt legal X attacked) s
+    FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
+  induction inputs generalizing s with
+  | nil => exact ⟨valid, priority, settled⟩
+  | cons input remaining ih =>
+    have next := step_ok R ctr cpy dest tgt legal X attacked s input valid priority settled
+    exact ih _ next.1 next.2.1 next.2.2
+
+def run (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
+    (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
+    (attacked : Bool) (inputs : List FIn) (s : FC) : FC :=
+  inputs.foldl (step R ctr cpy dest tgt legal X attacked) s
+
+theorem run_pt (R ctr cpy dest tgt legal X attacked) (inputs : List FIn) (s : FC) :
+    (run R ctr cpy dest tgt legal X attacked inputs s).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
+  induction inputs generalizing s with
+  | nil => rfl
+  | cons input remaining ih => exact (ih _).trans (step_pt R ctr cpy dest tgt legal X attacked s input)
+
+private theorem fold_steps_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)
+    (s : FC) (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
+    Seats n (inputs.foldl (step R ctr cpy dest tgt legal X attacked) s).cc.c.ps.s.g := by
+  induction inputs generalizing s with
+  | nil => exact seated
+  | cons input remaining ih =>
+    exact ih _ (step_seats R ctr cpy dest tgt legal X attacked s input hR hX seated)
+
+theorem run_ok (R ctr cpy dest tgt legal X attacked) (inputs : List FIn)
+    (s : FC) (hR : RulesOK R.table.n R) (hX : RCtxOK R.table.n X)
+    (started : GameMain.GameOK R.table.n s) :
+    GameMain.GameOK R.table.n (run R ctr cpy dest tgt legal X attacked inputs s) := by
+  have flow := fold_steps_ok R ctr cpy dest tgt legal X attacked inputs _ started.1 started.2.1 started.2.2.1
+  exact ⟨flow.1, flow.2.1, flow.2.2, fold_steps_seats R ctr cpy dest tgt legal X attacked inputs _ hR hX started.2.2.2⟩
+
+theorem earlier_pass_cannot_end_phase (R ctr cpy tgt legal X) (s : FC)
+    (more : s.cc.c.ps.passes + 1 < passLimit R.table.n s.cc.c.ps.s.g) :
+    endOnPass R ctr cpy tgt legal X s = none := by
+  simp [endOnPass, more]
+
+theorem no_priority_cannot_end_phase (R ctr cpy tgt legal X) (s : FC) (closed : s.cc.c.ps.stepDone = true) :
+    endOnPass R ctr cpy tgt legal X s = none := by
+  simp [endOnPass, closed]
+
+end CR.EndPhaseResolution

@@ -2788,20 +2788,20 @@ rule	class	status	theorem	needs	note
 724.7	behaviour	open		B9	
 724.8	behaviour	proved-guarded	PlayerControl.own_choices_without_grant	B9	A player who is not controlled retains their own decisions while controlling another seat.
 724.9	behaviour	proved-guarded	PlayerControl.self_grant	B9	An active grant to a living seat’s own player leaves that player responsible for its decisions.
-725.1	behaviour	partial	EndPhase.end_turn_valid	B5	The phase-ending operation runs on the game state and preserves its invariants. Resolving effects still need a dispatch path.
+725.1	behaviour	partial	EndPhaseResolution.end_on_pass_ok; Canon.crun_ok	B5	The canonical loop dispatches an end-turn instruction during a legal resolution, preserving game invariants. The instruction must be the last instruction of its effect.
 725.1a	behaviour	partial	EndPhase.previous_stack_and_waits_gone	B5	The turn-ending operation discards waiting triggers before it collects those from stack exile.
 725.1b	behaviour	partial	EndPhase.no_stack_objects_after_exile; stack_objects_include_resolving_spell	B5	Stack-zone objects are moved through the stack-exile machinery, including a resolving spell whose entry was already popped. The SBA pass removes noncards where applicable.
-725.1c	behaviour	partial	EndPhase.prepare_sbas_finished	B5	State-based actions run to completion before a window can put the new waiting triggers on the stack.
+725.1c	behaviour	partial	EndPhase.prepare_sbas_finished; EndPhase.prepare_keeps_stack_empty	B5	State-based actions run to completion before a window can put the new waiting triggers on the stack.
 725.1d	behaviour	partial	EndPhase.end_turn_enters_cleanup	B5	The operation moves straight to cleanup, clears combat, and starts a fresh cleanup when already in that step.
 725.1e	behaviour	partial	EndPhase.end_turn_enters_cleanup	B5	The operation enters cleanup without running end-step entry.
 725.1f	behaviour	partial	EndPhase.endTurn	B5	Cleanup opens a priority window when triggers wait or SBAs apply. The normal discard path handles cleanup over the hand limit.
-725.2	behaviour	partial	EndPhase.end_combat_valid	B5	The combat-ending operation preserves game invariants. Resolving effects still need a dispatch path and extra-phase scheduling coverage.
+725.2	behaviour	partial	EndPhaseResolution.end_on_pass_ok; Canon.crun_ok	B5	The canonical loop dispatches an end-combat instruction during a legal resolution. Selecting an extra phase as the next phase still needs coverage.
 725.2a	behaviour	partial	EndPhase.previous_stack_and_waits_gone	B5	The combat-ending operation discards waiting triggers before it collects those from stack exile.
 725.2b	behaviour	partial	EndPhase.no_stack_objects_after_exile; stack_objects_include_resolving_spell	B5	The combat-ending operation exiles the stack through the same stack-exile procedure as ending a turn.
-725.2c	behaviour	partial	EndPhase.prepare_sbas_finished	B5	State-based actions run to completion before the next phase opens its priority window.
+725.2c	behaviour	partial	EndPhase.prepare_sbas_finished; EndPhase.prepare_keeps_stack_empty	B5	State-based actions run to completion before the next phase opens its priority window.
 725.2d	behaviour	partial	EndPhase.combat_ends_in_main	B5	The operation clears combat and expires until-end-of-combat effects before postcombat main. Scheduling an extra phase as the next phase still needs coverage.
 725.2e	behaviour	partial	EndPhase.combat_ends_in_main	B5	The operation enters postcombat main without running end-of-combat entry.
-725.2f	behaviour	partial	EndPhase.endCombat	B5	The priority window following the jump puts newly waiting triggers onto the stack. Resolving effects still need a dispatch path.
+725.2f	behaviour	partial	EndPhase.endCombat	B5	The canonical resolution path puts newly waiting triggers onto the stack in the following phase before priority.
 725.2g	behaviour	partial	EndPhase.cannot_end_combat_outside_combat	B5	The combat-ending operation leaves the game state unchanged outside combat.
 726.1	behaviour	proved	CovW3_K26.none_at_start	B9	W3: monarch = ext tag 63 record; no record = no monarch
 726.2	behaviour	proved	CovW3_K26.monSteal_fires	B9	cited only in module header Sourceless | W3: both inherent abilities as Game.gT rows (no source, controlled by the monarch): monDraw_iff/_fires, monSteal_iff/_fires/_eff
