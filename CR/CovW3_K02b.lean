@@ -235,4 +235,12 @@ private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Optio
 #guard (advancedCombatStep .endCombat 2 (some 1)).pos.step == .main2
 #guard (advancedCombatStep .endCombat 2 (some 1)).cc.chosenCombatDefender == none
 
+private def endedIntoNewCombat : FC :=
+  let g := (AfterPhaseStep.requestAfter 0 1 .damage .beginCombat).run (singleDefenderGame 2)
+  EndPhase.endCombat (reselectionRules (.pl 2)) {}
+    { pending with cc.c.ps.s.g := g, cc.c.ps.s.stack := [], cc.chosenCombatDefender := some 1 }
+
+#guard endedIntoNewCombat.pos.step == .beginCombat
+#guard endedIntoNewCombat.cc.chosenCombatDefender == some 2
+
 end CR.CovW3_K02b

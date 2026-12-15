@@ -274,6 +274,17 @@ theorem end_combat_retires_reselections (R : Rules) (X : RCtx) (s : FC)
     next.cc.c.ps.s.g.reatk.drop next.cc.joinedR = [] := by
   simp [endCombat, combat, jump]
 
+/-- If an effect ends combat and enters another combat, its replacement
+defender is chosen from the live opponents in the destination state. -/
+theorem end_combat_chosen_defender_is_live (R : Rules) (X : RCtx) (s : FC) (defender : Nat)
+    (combat : PhaseOrder.isCombat s.pos.step = true)
+    (chosen : (endCombat R X s).cc.chosenCombatDefender = some defender) :
+    let result := endCombat R X s
+    let g := result.cc.c.ps.s.g
+    defender < g.pls.length ∧ opposingTeam g result.pos.active defender = true ∧ liveP g defender = true := by
+  simp only [endCombat, combat, ite_true] at chosen ⊢
+  exact beginningCombatDefender_is_live_opponent _ _ _ _ _ chosen
+
 private theorem combatExit_typed (s : FC) (valid : T2 s.cc.c.ps.s) :
     T2 (preparedCombatExit s).1.cc.c.ps.s := by
   unfold preparedCombatExit
