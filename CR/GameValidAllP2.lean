@@ -393,16 +393,96 @@ theorem moveExcessEvents_no_cast_or_activation (move : CMove) (before after : CC
     (targets : putsTgt move = true) : moveExcessEvents move before after = [] := by
   cases move <;> first | rfl | simp [putsTgt] at targets
 
+def blockCountEventTag : Nat := 177
+
+def blockCountEvent (blocking : Bool) (creature before after : Nat) : Event :=
+  .ext blockCountEventTag [if blocking then 0 else 1, creature, before, after]
+
+/-- An exact count can be reached by gaining or losing blocks. An
+at-least count triggers only when the new count crosses the threshold. -/
+def blockCountMatches (blocking : Bool) (creature count : Nat) (atLeast : Bool) : Event → Bool
+  | .ext tag [role, id, before, after] =>
+    tag == blockCountEventTag && role == (if blocking then 0 else 1) && id == (creature : Int) &&
+      (if atLeast then decide (before < (count : Int) ∧ (count : Int) ≤ after)
+       else before != after && after == (count : Int))
+  | _ => false
+
+def blockCountOnSelf (blocking : Bool) (count : Nat) (atLeast : Bool) : GPat :=
+  fun source => blockCountMatches blocking source.p.id count atLeast
+
+theorem blockCount_exact (blocking : Bool) (creature before after count : Nat) :
+    blockCountMatches blocking creature count false (blockCountEvent blocking creature before after) = true ↔
+      before ≠ after ∧ after = count := by
+  cases blocking <;> simp [blockCountMatches, blockCountEvent, Bool.and_eq_true] <;> omega
+
+theorem blockCount_atLeast (blocking : Bool) (creature before after count : Nat) :
+    blockCountMatches blocking creature count true (blockCountEvent blocking creature before after) = true ↔
+      before < count ∧ count ≤ after := by
+  cases blocking <;> simp [blockCountMatches, blockCountEvent, Bool.and_eq_true] <;> omega
+
+private def blockCount (identify : (Nat × Nat) → Nat) (pairs : List (Nat × Nat))
+    (creature : Nat) : Nat :=
+  (pairs.filter fun pair => identify pair == creature).length
+
+private def blockRoleCountEvents (blocking : Bool) (identify : (Nat × Nat) → Nat)
+    (before after : List (Nat × Nat)) : List Event :=
+  ((before ++ after).map identify).eraseDups.filterMap fun creature =>
+    let oldCount := blockCount identify before creature
+    let newCount := blockCount identify after creature
+    if oldCount == newCount then none else some (blockCountEvent blocking creature oldCount newCount)
+
+/-- Observe each creature's count once after the combined declaration
+or a later move that adds or removes blocks. -/
+def blockCountEvents (before after : CC) : List Event :=
+  if after.blocksDeclared then
+    let oldPairs := before.blk.eraseDups
+    let newPairs := after.blk.eraseDups
+    blockRoleCountEvents true Prod.fst oldPairs newPairs ++
+      blockRoleCountEvents false Prod.snd oldPairs newPairs
+  else []
+
+theorem blockCountEvents_are_count_changes (before after : CC) (event : Event)
+    (member : event ∈ blockCountEvents before after) :
+    ∃ blocking creature oldCount newCount,
+      event = blockCountEvent blocking creature oldCount newCount ∧ oldCount ≠ newCount := by
+  unfold blockCountEvents at member
+  split at member
+  · dsimp only at member
+    have changed (blocking) (identify : (Nat × Nat) → Nat)
+        (mem : event ∈ blockRoleCountEvents blocking identify before.blk.eraseDups after.blk.eraseDups) :
+        ∃ b c old new, event = blockCountEvent b c old new ∧ old ≠ new := by
+      unfold blockRoleCountEvents at mem
+      obtain ⟨creature, _, entry⟩ := List.mem_filterMap.mp mem
+      dsimp only at entry
+      split at entry
+      · contradiction
+      · rename_i differs
+        exact ⟨blocking, creature, _, _, (Option.some.inj entry).symm,
+          fun same => differs (by simp [same])⟩
+    exact (List.mem_append.mp member).elim (changed true Prod.fst) (changed false Prod.snd)
+  · simp at member
+
 /-- The target events precede completion of the cast. -/
 def moveEvents (tgt : (Nat × Nat) → List Tgt) (move : CMove) (before after : CC) : List Event :=
   let casts := castCompletionEvents move before after
   tgtEvs tgt move before after ++
     (casts ++ (expenditureEvents casts before.c after.c ++ castDilemmaEvents casts after.c.ps.s.g)) ++
-    moveExcessEvents move before after
+    moveExcessEvents move before after ++ blockCountEvents before after
 
 /-- append events to the game (nothing else changes) -/
 def withEvs (cc : CC) (es : List Event) : CC :=
   { cc with c := setGame { cc.c.ps.s.g with evs := cc.c.ps.s.g.evs ++ es } cc.c }
+
+/-- Block-count changes are part of the same recent event batch read
+by the trigger window after the move. -/
+theorem blockCount_in_trigger_batch (tgt : (Nat × Nat) → List Tgt)
+    (move : CMove) (before after : CC) (event : Event)
+    (changed : event ∈ blockCountEvents before after)
+    (prior : before.c.ps.s.g.evs.length ≤ after.c.ps.s.g.evs.length) :
+    event ∈ (withEvs after (moveEvents tgt move before after)).c.ps.s.g.evs.drop before.c.ps.s.g.evs.length := by
+  dsimp only [withEvs, setGame, moveEvents]
+  rw [List.drop_append_of_le_length prior]
+  exact List.mem_append_right _ (List.mem_append_right _ changed)
 
 /-- The cast event belongs to the event batch read by the first trigger
 window, with the marked spell's characteristics already in the post-cast state. -/

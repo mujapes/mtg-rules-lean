@@ -391,6 +391,23 @@ private def twoDefenderBlockDeclaration : FC :=
     cc.dfd := fun id => if id == 5 then .pl 1 else .pl 2
     cc.c.ps.s.g := { g with objs := g.objs ++ [firstBlocker, secondBlocker], fresh := 12 } }
 
+private def blockCountRun (inputs : List FIn) : FC :=
+  let start := twoDefenderBlockDeclaration
+  let start := { start with cc.c.ps.s.g.objs := start.cc.c.ps.s.g.objs.map fun o =>
+    if o.p.id == 11 then { o with owner := 1, p.ctrl := 1 } else o }
+  let rules := { reselectionRules (.pl 2) with
+    abil := fun o => if o.p.id == 5 then
+      [blockCountOnSelf false 2 true, blockCountOnSelf false 1 false] else []
+    eff := fun _ => .move 11 .graveyard }
+  Canon.crun rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false inputs (fun _ => (3, 3)) (fun _ => []) (fun _ => none) start
+
+private def countedDeclaration : FIn := .block [(9, 5), (11, 5)]
+
+#guard (blockCountRun [countedDeclaration]).cc.c.ps.s.stack == [(5, 2)]
+#guard (blockCountRun (countedDeclaration :: passes)).cc.c.ps.s.stack == [(5, 4)]
+#guard (blockCountRun (countedDeclaration :: passes)).cc.blk == [(9, 5)]
+
 private def twoDefenderBlockRules : DeclGate.DRules :=
   let first := DeclGate.withDefenderBlockRules {} 1
     (fun _ blocks => blocks.all fun entry => entry == (9, 5))

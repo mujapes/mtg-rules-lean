@@ -450,22 +450,25 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
     rw [List.append_assoc]
     rw [wardCosts_ph_append c1.c.ps.s.g _ o (by
       intro e mem i
-      rcases List.mem_append.mp mem with targets | announcements
-      · rcases List.mem_append.mp targets with target | completed
-        · exact move_targets_keep_holders tgt m cc c1 e target i
-        · rcases List.mem_append.mp completed with cast | expenditure
-          · obtain ⟨_, _, _, rfl⟩ := castCompletionEvents_onlyCast m cc c1 e cast
-            rfl
-          · rcases List.mem_append.mp expenditure with paid | dilemma
-            · exact expenditure_keeps_holders _ _ _ e paid i
-            · exact castDilemma_keeps_holders _ _ e dilemma i
+      rcases List.mem_append.mp mem with move | announcements
+      · rcases List.mem_append.mp move with targets | counts
+        · rcases List.mem_append.mp targets with target | completed
+          · exact move_targets_keep_holders tgt m cc c1 e target i
+          · rcases List.mem_append.mp completed with cast | expenditure
+            · obtain ⟨_, _, _, rfl⟩ := castCompletionEvents_onlyCast m cc c1 e cast
+              rfl
+            · rcases List.mem_append.mp expenditure with paid | dilemma
+              · exact expenditure_keeps_holders _ _ _ e paid i
+              · exact castDilemma_keeps_holders _ _ e dilemma i
+        · obtain ⟨_, _, _, _, rfl, _⟩ := blockCountEvents_are_count_changes _ _ _ counts
+          rfl
       · exact announced_events_keep_holders tgt legal _ e announcements i)]
     exact hk)⟩
   apply triggerEvents_of_recent
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
   rw [List.append_assoc, List.drop_append_of_le_length hev]
-  exact List.mem_append_right _ (List.mem_append_left _ he)
+  exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ he))
 
 /-- THEOREM (603.3d + 115.10 + 702.21a): a triggered ability w logged since the last announcement
 (offset j) targeting a permanent o with ward k controlled by an opponent of w's controller announces
