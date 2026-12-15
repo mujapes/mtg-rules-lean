@@ -61,6 +61,31 @@ theorem attackedPlayerAlone_restarts_at_combat (g : Game) (ap creature player : 
 def hadToAttackThisCombat (g : Game) (creature : Nat) : Bool :=
   (thisCombat g).contains (.ext hadToAttackTag [Int.ofNat creature])
 
+/-- 506.5: the sole distinct blocker in the declaration, if any. -/
+def declaredBlockerAlone (events : List Event) : Option Nat :=
+  CR.Exal.alone ((events.filterMap fun
+    | .blocks blocker _ => some blocker
+    | _ => none).eraseDups)
+
+def blockedAloneThisCombat (g : Game) (creature : Nat) : Bool :=
+  declaredBlockerAlone (thisCombat g) == some creature
+
+/-- Current combat roles can change after the declaration. -/
+def attackingAlone (combat : CC) (creature : Nat) : Bool :=
+  CR.Exal.alone combat.atk.eraseDups == some creature
+
+def blockingAlone (combat : CC) (creature : Nat) : Bool :=
+  CR.Exal.alone (combat.blk.map Prod.fst).eraseDups == some creature
+
+theorem one_blocker_many_attackers (blocker a b : Nat) :
+    declaredBlockerAlone (blockEvs [] [(blocker, a), (blocker, b)]) = some blocker := by
+  by_cases same : a = b
+  · subst b
+    simp [declaredBlockerAlone, blockEvs, List.eraseDups_cons, CR.Exal.alone]
+  · simp [declaredBlockerAlone, blockEvs, List.eraseDups_cons, CR.Exal.alone, Ne.symm same]
+
+example : declaredBlockerAlone (blockEvs [] [(11, 13), (12, 13)]) = none := by decide
+
 def firstBefore (st : Step) (pos : TurnPos) (g : Game) : Bool :=
   (begun g (stepCode .beginCombat) == 0 && begun g (stepCode .main2) == 0) ||
   (begun g (stepCode .beginCombat) == 1 && inCombat pos && beforeStep st pos)
