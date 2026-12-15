@@ -123,6 +123,47 @@ theorem rememberDefenders_removed (before after : CC) (a : Nat)
   apply lookup
   simp [hb, ha]
 
+private def combatControllerChanged (before after : CC) (id : Nat) : Bool :=
+  let changed := (permOf before.c.ps.s.g id).any fun previous =>
+    (permOf after.c.ps.s.g id).any (fun current => current.ctrl != previous.ctrl)
+  let events := after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length
+  changed || events.any fun
+    | .ctlLost object _ => object == id
+    | _ => false
+
+/-- A change of controller removes the old planeswalker target even
+when the permanent itself remains on the battlefield. -/
+def retireWalkerControlTargets (before after : CC) : CC :=
+  let removed := before.atk.filterMap fun attacker =>
+    match before.dfd attacker with
+    | .pw walker =>
+      if combatControllerChanged before after walker then some (attacker, walker) else none
+    | _ => none
+  { after with retiredWalkerTargets := after.retiredWalkerTargets ++ removed }
+
+theorem walker_control_loss_retires_target (before after : CC) (attacker walker controller : Nat)
+    (attacking : attacker ∈ before.atk) (target : before.dfd attacker = .pw walker)
+    (changed : .ctlLost walker controller ∈ after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length) :
+    (attacker, walker) ∈ (retireWalkerControlTargets before after).retiredWalkerTargets := by
+  unfold retireWalkerControlTargets
+  apply List.mem_append_right
+  refine List.mem_filterMap.mpr ⟨attacker, attacking, ?_⟩
+  have changeLogged : (after.c.ps.s.g.evs.drop before.c.ps.s.g.evs.length).any (fun
+      | .ctlLost id _ => id == walker
+      | _ => false) = true :=
+    List.any_eq_true.mpr ⟨.ctlLost walker controller, changed, by simp⟩
+  simp [target, combatControllerChanged, changeLogged]
+
+theorem changed_walker_controller_retires_target (before after : CC) (attacker walker : Nat)
+    (attacking : attacker ∈ before.atk) (target : before.dfd attacker = .pw walker)
+    (previous current : SB.Perm) (old : permOf before.c.ps.s.g walker = some previous)
+    (new : permOf after.c.ps.s.g walker = some current) (changed : current.ctrl ≠ previous.ctrl) :
+    (attacker, walker) ∈ (retireWalkerControlTargets before after).retiredWalkerTargets := by
+  unfold retireWalkerControlTargets
+  apply List.mem_append_right
+  refine List.mem_filterMap.mpr ⟨attacker, attacking, ?_⟩
+  simp [target, combatControllerChanged, old, new, changed]
+
 /-- Compare the logs at the boundaries of this move. A creature that
 regenerated before the move can still join combat now. -/
 def pruneRegenerated (before after : CC) : CC :=
@@ -140,7 +181,7 @@ def CMove.apply (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat 
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (m : CMove) (s : CC) : CC :=
   let s1 := m.apply0 R ctr cpy dest tgt legal X s
   let prior := keepPriorAttackers m s (logC (declEvs m s s1) s1)
-  let result := prune (pruneRegenerated s (absorbM m prior))
+  let result := prune (pruneRegenerated s (absorbM m (retireWalkerControlTargets s prior)))
   let g := result.c.ps.s.g
   { result with
     c := setGame { g with atkB := if isChk m then g.atkB else battleChanges m s prior result } result.c

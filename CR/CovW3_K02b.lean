@@ -270,7 +270,7 @@ private def retiredWalkerAttack : CC :=
 private def restoredWalkerAttack : CC :=
   let combat := retiredWalkerAttack
   { combat with c.ps.s.g.objs := combat.c.ps.s.g.objs.map fun o =>
-    if o.p.id == 13 then { o with p.pw := true } else o }
+    if o.p.id == 13 then { o with p.pw := true, p.loyalty := 3 } else o }
 
 #guard restoredWalkerAttack.retiredWalkerTargets == [(5, 13)]
 #guard planeswalkerDestination restoredWalkerAttack 13
@@ -283,6 +283,34 @@ private def restoredWalkerAttack : CC :=
 private def reselectionRules (target : ATgt) : Rules :=
   { table := ⟨3, by decide⟩, abil := fun _ => [], eff := fun _ => CovW3_K02.requestReselection 5 target
     cost := fun _ => zeroCost, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [], main := false }
+
+private def walkerControlStart : CC :=
+  let card := { attacker with owner := 2, zone := .hand, p := { attacker.p with id := 14, ctrl := 2 } }
+  { restoredWalkerAttack with
+    retiredWalkerTargets := []
+    c.ps.s.g.objs := restoredWalkerAttack.c.ps.s.g.objs ++ [card]
+    c.ps.s.g.fresh := 15 }
+
+private def walkerControlChange : FC :=
+  let combat := { walkerControlStart with c.ps.s.g.ctleffs := [(13, 2, .game)], c.ps.stepDone := true }
+  GameLeaveAll.purgeFC (reselectionRules (.pl 1)) { pending with cc := combat }
+
+private def walkerControlResolution : CC :=
+  let rules := { reselectionRules (.pl 1) with eff := fun _ => .control 13 2 }
+  let before := { walkerControlStart with c.ps.passes := 2 }
+  CMove.apply rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} (.t (.base .pass)) before
+
+#guard (permOf walkerControlResolution.c.ps.s.g 13).any (fun walker => walker.ctrl == 2)
+#guard walkerControlResolution.atk == [5] && !(planeswalkerAttackLive walkerControlResolution 5 13)
+
+#guard (permOf walkerControlChange.cc.c.ps.s.g 13).any (fun walker => walker.ctrl == 2)
+#guard walkerControlChange.cc.atk == [5] && !(planeswalkerAttackLive walkerControlChange.cc 5 13)
+#guard
+  let returned := GameLeaveAll.purgeFC (reselectionRules (.pl 1))
+    { walkerControlChange with cc.c.ps.s.g.ctleffs := [] }
+  (permOf returned.cc.c.ps.s.g 13).any (fun walker => walker.ctrl == 1) &&
+    !(planeswalkerAttackLive returned.cc 5 13)
 
 private def passes : List FIn := [.m .pass, .m .pass, .m .pass]
 

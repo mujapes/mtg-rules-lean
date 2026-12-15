@@ -242,7 +242,7 @@ theorem ctlW_ok (s : WG) (h : WOK s) : WOK (ctlW s) := by
 def pcs (s : FC) : CS := { s.cc.c with ps := { s.cc.c.ps with s := ctlW (purgeAll s.cc.c.ps.s) } }
 
 def purgeFC (R : Rules) (s : FC) : FC :=
-  let cc := prune { s.cc with c := settleC R (pcs s) }
+  let cc := prune (retireWalkerControlTargets s.cc { s.cc with c := settleC R (pcs s) })
   { s with cc := { cc with prot := repairProtector cc.c.ps.s.g cc.prot } }
 
 /-- 702.143f: the departure step publishes the identity while the
