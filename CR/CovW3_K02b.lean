@@ -404,6 +404,29 @@ private def menaceBlockDeclaration : FC :=
 #guard (submitDefenderBlocks menaceBlockDeclaration [] 1 []).isSome
 #guard (submitDefenderBlocks menaceBlockDeclaration [] 1 [(9, 5)]).isNone
 
+private def threePlayerDamage : FC :=
+  { twoDefenderBlockDeclaration with
+    pos.step := .damage
+    cc.blk := [(9, 5), (11, 7)]
+    cc.blocksDeclared := true }
+
+private def orderedDamageAssignments : List (Nat × DeclGate.DamageDecl) :=
+  [(0, [(5, .obj 9, 3), (7, .obj 11, 3)]), (1, [(9, .obj 5, 3)]), (2, [(11, .obj 7, 3)])]
+
+#guard DeclGate.damageDeclarationOrder 3 threePlayerDamage == [0, 1, 2]
+#guard (DeclGate.orderedDamage 3 threePlayerDamage orderedDamageAssignments).isSome
+#guard (DeclGate.orderedDamage 3 threePlayerDamage orderedDamageAssignments.reverse).isNone
+#guard (DeclGate.orderedDamage 3 threePlayerDamage
+  [(0, [(9, .obj 5, 3)]), (1, [(5, .obj 9, 3)]), (2, [(11, .obj 7, 3)])]).isNone
+
+private def applyOrderedDamage (groups : List (Nat × DeclGate.DamageDecl)) : FC :=
+  DeclGate.dstepOrderedDamage (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    {} false threePlayerDamage groups
+
+#guard (applyOrderedDamage orderedDamageAssignments).cc.c.ps.s.g.objs.all (·.zone == .graveyard)
+#guard (applyOrderedDamage orderedDamageAssignments.reverse).cc.stage == 0
+
 private def advancedCombatStep (step : Step) (nominated : Nat) (previous : Option Nat) : FC :=
   let start := { pending with
     pos := ⟨1, 0, step⟩

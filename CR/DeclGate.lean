@@ -186,6 +186,40 @@ theorem orderedBlocks_has_defender_order (n : Nat) (s : FC) (groups : List (Nat 
     exact checks.1.1.1
   · contradiction
 
+abbrev DamageDecl := List (Nat × Tgt × Nat)
+
+/-- In individual-turn multiplayer combat, the players with damage
+assignments announce them in APNAP order. -/
+def damageDeclarationOrder (n : Nat) (s : FC) : List Nat :=
+  let g := s.cc.c.ps.s.g
+  let dealers := stepDealersC s.cc
+  (Choice.apOrder n s.pos.active).filter fun player =>
+    liveP g player && dealers.any (fun id => (permOf g id).any (fun p => p.ctrl == player))
+
+def orderedDamage (n : Nat) (s : FC) (groups : List (Nat × DamageDecl)) : Option DamageDecl :=
+  let g := s.cc.c.ps.s.g
+  let dealers := stepDealersC s.cc
+  let assignments := groups.flatMap (·.2)
+  let normalized := assignments.map (normalizeWalkerSpill s.cc)
+  if s.pos.step == .damage && !s.cc.c.ps.stepDone && !teamTurns g && decide (s.cc.stage < 2) &&
+      groups.map (·.1) == damageDeclarationOrder n s &&
+      groups.all (fun group => group.2.all fun row => (permOf g row.1).any (fun p => p.ctrl == group.1)) &&
+      fightAsgC s.cc dealers assignments == assignments &&
+      amountsOKC g dealers s.cc.atk s.cc.blk (combatDamageDestination s.cc) normalized then
+    some assignments
+  else none
+
+theorem orderedDamage_has_apnap_order (n : Nat) (s : FC) (groups : List (Nat × DamageDecl))
+    (assignments : DamageDecl) (accepted : orderedDamage n s groups = some assignments) :
+    groups.map (·.1) = damageDeclarationOrder n s := by
+  unfold orderedDamage at accepted
+  dsimp only at accepted
+  split at accepted
+  · rename_i checks
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at checks
+    exact checks.1.1.1.2
+  · contradiction
+
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&
       (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)
@@ -280,6 +314,13 @@ theorem hasBlockCompletion_witness (s : FC) (groups : List (Nat × BDecl))
   obtain ⟨combined, possible, checks⟩ := List.any_eq_true.mp viable
   simp only [Bool.and_eq_true, List.all_eq_true, List.isPerm_iff] at checks
   exact ⟨combined, possible, checks.1.2, checks.2, checks.1.1⟩
+
+/-- Validate announcement order, then send one simultaneous damage
+assignment to the existing combat loop. -/
+def dstepOrderedDamage (s : FC) (groups : List (Nat × DamageDecl)) : FC :=
+  match orderedDamage R.table.n s groups with
+  | none => s
+  | some assignments => lstep R ctr cpy dest tgt legal X a s (.fight assignments)
 
 /-- Accept one defender's blocks. A partial result holds the submitted
 groups without advancing the game. The last submission commits only a
