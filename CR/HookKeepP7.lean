@@ -57,7 +57,7 @@ theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
 
 private theorem discardTo_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
     HK g (discardTo R pl ids g) :=
-  foldl_hk (fun g i => if overMax R g pl then (disc1 pl i (discZ g i)).run (discWb g pl i) else g)
+  foldl_hk (fun g i => if overMax R g pl then discardWithReplacement g pl i else g)
     (fun g i => by
       split
       · exact (discWb_hk g pl i).trans (run_hk _ _ trivial)
