@@ -162,6 +162,38 @@ theorem reselected_destination_has_opposing_defender (s : CC) (id : Nat)
     simp only [defended, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at eligible
     exact ⟨defender, defended, eligible.1.1, eligible.1.2, eligible.2⟩
 
+/-- When the attack is redirected to a player, that player is the
+live opposing defender. -/
+theorem reselected_player_is_opposing_defender (s : CC) (id player : Nat)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id)
+    (target : (absorbR true s).dfd id = .pl player) :
+    let g := s.c.ps.s.g
+    opposingTeam g s.c.ps.active player = true ∧ liveP g player = true ∧
+      player < g.pls.length := by
+  obtain ⟨defender, defending, opposing, live, seated⟩ :=
+    reselected_destination_has_opposing_defender s id changed
+  have same : player = defender := by simpa [target, defOf] using defending
+  subst defender
+  exact ⟨opposing, live, seated⟩
+
+/-- Reselecting a planeswalker uses its current controller as the defender. -/
+theorem reselected_planeswalker_has_opposing_controller (s : CC) (id walker : Nat)
+    (changed : (absorbR true s).dfd id ≠ s.dfd id)
+    (target : (absorbR true s).dfd id = .pw walker) :
+    let g := s.c.ps.s.g
+    ∃ p, permOf g walker = some p ∧ p.pw = true ∧
+      opposingTeam g s.c.ps.active p.ctrl = true ∧ liveP g p.ctrl = true ∧
+      p.ctrl < g.pls.length := by
+  obtain ⟨_, legal, _⟩ := changed_destination_has_legal_reselection s id changed
+  rw [target] at legal
+  simp only [reatkOK, atkTgtOK, defOf, Bool.and_eq_true] at legal
+  cases permanent : permOf s.c.ps.s.g walker with
+  | none => simp [permanent] at legal
+  | some p =>
+    simp only [permanent, Option.map_some, Option.any_some, Bool.and_eq_true,
+      decide_eq_true_eq] at legal
+    exact ⟨p, permanent, legal.2.1, legal.2.2.1.1, legal.2.2.1.2, legal.2.2.2⟩
+
 /-- Reselecting a battle requires a current battle permanent and a live
 opposing protector. The permanent and protector are separate witnesses. -/
 theorem reselected_battle_has_permanent_and_protector (s : CC) (id battle : Nat)
