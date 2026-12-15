@@ -57,6 +57,20 @@ theorem tab_isKT (g : Game) (e : Event) (w : Waiting (Nat × Nat)) (hw : w ∈ t
       simp only [isKT, Bool.and_eq_true, beq_iff_eq]; exact ⟨by simp only [gtKey, ktBase, wardN]; omega, decide_eq_true (by simp only [gtKey]; omega)⟩
     · cases hw
 
+private theorem cascade_origin (g : Game) (e : Event) (w : Waiting (Nat × Nat))
+    (fires : w ∈ cascFires g e) :
+    ∃ o ∈ g.objs, w.ctrl = o.p.ctrl ∧ w.ab.1 = o.p.id := by
+  unfold cascFires at fires
+  split at fires
+  · split at fires
+    · cases fires
+    · obtain ⟨o, member, matched⟩ := List.mem_flatMap.mp fires
+      split at matched
+      · rw [List.eq_of_mem_replicate matched]
+        exact ⟨o, member, rfl, rfl⟩
+      · cases matched
+  · cases fires
+
 /-- THEOREM (603.3a): a collected trigger's controller is its source object's controller in the
 game the trigger event is read in, and the ability is that object's (W3: for an entry that is not from the
 keyword / inherent tables, whose controller is trigCtl or the inherent row's, KwTrigGen) -/
@@ -75,14 +89,8 @@ theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : 
         · cases hx
       · cases h
     · rcases List.mem_append.mp h with h | h
-      · unfold cascFires at h; split at h
-        · split at h
-          · cases h
-          · obtain ⟨o, ho, hx⟩ := List.mem_flatMap.mp h
-            split at hx
-            · rw [(List.eq_of_mem_replicate hx)]; exact ⟨o, List.mem_append_left _ ho, rfl, rfl⟩
-            · cases hx
-        · cases h
+      · obtain ⟨o, member, controller, source⟩ := cascade_origin _ e w h
+        exact ⟨o, List.mem_append_left _ member, controller, source⟩
       · rcases List.mem_append.mp h with regular | entry
         · rw [tab_isKT _ e w regular] at hk; cases hk
         · unfold graveyardEntryFires at entry
@@ -99,7 +107,13 @@ theorem fires_ctrl (abil : GO → List GPat) (pre post : Game) (e : Event) (w : 
                       sourceFires_origin abil post e entrant w printed⟩
                   · rw [tab_isKT post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)] at hk
                     cases hk
-                · cases entry
+                · split at entry
+                  · rcases List.mem_append.mp entry with cascade | keyword
+                    · obtain ⟨o, member, controller, source⟩ := cascade_origin post e w cascade
+                      exact ⟨o, List.mem_append_right _ member, controller, source⟩
+                    · rw [tab_isKT post e w (List.mem_append_left _ (List.mem_filter.mp keyword).1)] at hk
+                      cases hk
+                  · cases entry
 
 /-- THEOREM (603.10g): abilities that trigger on planeswalking away read the game before the event -/
 theorem pw_away_reads_pre (abil : GO → List GPat) (pre post : Game) (pl : Nat) :
