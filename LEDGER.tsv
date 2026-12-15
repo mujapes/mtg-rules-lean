@@ -2260,7 +2260,7 @@ rule	class	status	theorem	needs	note
 702.143e	behaviour	open		BK/702.143-Foretell	W2 open: distinguishable foretold cards: bookkeeping obligation
 702.143f	behaviour	open		BK/702.143-Foretell	
 702.144	heading	open			
-702.144a	behaviour	open	KwRequested.demonstrateCopies	helper unwired; needs demonstrate trigger	helper unwired; needs demonstrate trigger | W3 open: demonstrate makes two copies (one by an opponent): the loop copies at most one spell per resolving entry (effCC cpy)
+702.144a	behaviour	partial	CovW3_K21.demonstrate_triggers_on_cast; GameValidStack.demonstrate_copies_in_order	BK/702.144-Demonstrate	The cast trigger reads its controller’s choice. A legal opposing player gets a copy after the caster’s copy. This path requires the original spell and controller witnesses, and retains inherited targets.
 702.145	heading	proved	HookResolveP7.dnFC_key		
 702.145a	none	open		BK/702.145-DayboundandNightbound	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows
 702.145b	behaviour	proved	DayNightLoop.step_sees_check		

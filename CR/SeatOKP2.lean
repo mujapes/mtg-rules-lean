@@ -182,14 +182,8 @@ theorem effCC_seats {n : Nat} (tbl : (Nat × Nat) → EffI × Option Nat × Opti
     intro v same
     have hv : v = c := (Option.some.inj same).symm
     subst v
-    unfold copyTriggerController at found
-    generalize resultEq : ((effC (fun y => ((tbl y).1, (tbl y).2.1)) x s).g.objs.find?
-      (fun o => o.p.ctrl == ktC x)) = result at found
-    cases result with
-    | none => simp at found
-    | some witness =>
-      simp only [Option.map_some, Option.some.injEq] at found
-      exact found ▸ (h1 witness (List.mem_of_find?_eq_some resultEq)).2
+    obtain ⟨witness, present, ctrl⟩ := found
+    exact ctrl ▸ (h1 witness present).2
   · exact copyWG_seats _ _ _ (ctlOf_seat _ _ h1) h1
 
 theorem tfApply_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tfApply g) := by
