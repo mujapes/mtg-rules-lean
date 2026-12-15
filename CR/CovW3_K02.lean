@@ -148,6 +148,26 @@ theorem reselect_none (s : CC) (a : Nat)
     | some e => e.2 | none => s.dfd a) = _
   rw [List.find?_eq_none.mpr (fun e he => by simpa using hn e (List.mem_reverse.mp he))]
 
+/-- An illegal request queued by an effect leaves the result of
+processing earlier requests unchanged. -/
+theorem illegal_effect_reselection_keeps_earlier_result (s : CC) (id : Nat) (target : ATgt)
+    (cursor : s.joinedR ≤ s.c.ps.s.g.reatk.length) :
+    let g := (requestReselection id target).run s.c.ps.s.g
+    let queued := { s with c := setGame g s.c }
+    reatkOK queued (id, target) = false → (absorbR true queued).dfd = (absorbR true s).dfd := by
+  intro g queued illegal
+  have pending : queued.c.ps.s.g.reatk.drop queued.joinedR =
+      s.c.ps.s.g.reatk.drop s.joinedR ++ [(id, target)] := by
+    exact List.drop_append_of_le_length cursor
+  have unchanged : reatkOK queued = reatkOK s := rfl
+  have eligible : (queued.c.ps.s.g.reatk.drop queued.joinedR).filter (reatkOK queued) =
+      (s.c.ps.s.g.reatk.drop s.joinedR).filter (reatkOK s) := by
+    rw [pending, List.filter_append]
+    rw [unchanged] at illegal
+    simp [unchanged, illegal]
+  simp only [absorbR, ite_true, eligible]
+  rfl
+
 /-- A change to the recorded destination comes from the latest matching
 request in the eligible pending reselections. -/
 theorem changed_destination_has_legal_reselection (s : CC) (id : Nat)
