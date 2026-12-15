@@ -55,6 +55,36 @@ theorem new_attacker_has_recorded_destination (s : CC) (id : Nat)
       | none => s.dfd id) = _
     rw [found]
 
+/-- An explicit pending target determines the recorded destination if
+the creature joins the attack. -/
+theorem new_attacker_respects_explicit_destination (s : CC) (id : Nat)
+    (fresh : id ∉ s.atk) (attacking : id ∈ (absorb s).atk)
+    (specified : Nat × Nat × Nat) (pending : specified ∈ s.c.ps.s.g.joinAtk.drop s.joined)
+    (source : specified.1 = id) (required : chosenJoinTarget specified.2.1 = false) :
+    (absorb s).dfd id = currentJoinDestination s.c.ps.s.g (joinDestination specified.2) := by
+  obtain ⟨entry, _, entrySource, eligible, recorded⟩ :=
+    new_attacker_has_recorded_destination s id fresh attacking
+  exact recorded.trans (specified_join_destination _ _ _ entry specified s.prot eligible
+    pending (source.trans entrySource.symm) required)
+
+/-- Incompatible explicit targets prevent a new attacker from joining. -/
+theorem conflicting_explicit_destinations_prevent_join (s : CC) (id : Nat)
+    (fresh : id ∉ s.atk) (first second : Nat × Nat × Nat)
+    (firstPending : first ∈ s.c.ps.s.g.joinAtk.drop s.joined)
+    (secondPending : second ∈ s.c.ps.s.g.joinAtk.drop s.joined)
+    (firstSource : first.1 = id) (secondSource : second.1 = id)
+    (firstRequired : chosenJoinTarget first.2.1 = false)
+    (secondRequired : chosenJoinTarget second.2.1 = false)
+    (different : currentJoinDestination s.c.ps.s.g (joinDestination first.2) ≠
+      currentJoinDestination s.c.ps.s.g (joinDestination second.2)) :
+    id ∉ (absorb s).atk := by
+  intro attacking
+  have firstRecorded :=
+    new_attacker_respects_explicit_destination s id fresh attacking first firstPending firstSource firstRequired
+  have secondRecorded :=
+    new_attacker_respects_explicit_destination s id fresh attacking second secondPending secondSource secondRequired
+  exact different (firstRecorded.symm.trans secondRecorded)
+
 /-- the general form: an object that no new entry lets join stays out of the attackers -/
 theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
     (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined s.prot = false) :
