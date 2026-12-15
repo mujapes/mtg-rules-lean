@@ -17,13 +17,13 @@ open CR CR.Gm CR.GameValid CR.Airbend CR.KwPlotForetell CR.FaceDownLoop
 
 /-- 702.143a after the exile move (new id j): face down, its owner ow may look, foretold for k -/
 def foretoldG (j ow : Nat) (prof : (Int × Int) × Nat) (k : Cost) (g : Game) : Game :=
-  grantR j k true false (pileG j (0, 0) [ow] (turnDown g j prof))
+  grantR j k true false (pileG j (g.cleanups, 143) [ow] (turnDown g j prof))
 
 theorem grantR_down (t k l s) (g : Game) : (grantR t k l s g).down = g.down ∧ (grantR t k l s g).dlook = g.dlook ∧
     (grantR t k l s g).cleanups = g.cleanups := by
   unfold grantR; split <;> exact ⟨rfl, rfl, rfl⟩
 
-theorem base_objs (j ow prof) (g : Game) : (pileG j (0, 0) [ow] (turnDown g j prof)).objs = g.objs := by
+theorem base_objs (j ow prof) (g : Game) : (pileG j (g.cleanups, 143) [ow] (turnDown g j prof)).objs = g.objs := by
   unfold pileG turnDown; split <;> rfl
 
 /-- THEOREM (702.143a, 406.3): the foretold card is face down in exile with profile prof -/
@@ -47,10 +47,31 @@ turn `KwPlotForetell.later_found` finds the card while it remains in exile -/
 theorem fd_grant (j ow prof k) (g : Game) (o : GO)
     (hf : g.objs.find? (fun o => o.p.id == j && o.zone == .exile) = some o) :
     lastRestr (foretoldG j ow prof k g) j = some (j, g.cleanups, true, false) ∧ (o.owner, j, k) ∈ (foretoldG j ow prof k g).lcast := by
-  have hf' : (pileG j (0, 0) [ow] (turnDown g j prof)).objs.find? (fun o => o.p.id == j && o.zone == .exile) = some o := by
+  have hf' : (pileG j (g.cleanups, 143) [ow] (turnDown g j prof)).objs.find? (fun o => o.p.id == j && o.zone == .exile) = some o := by
     rw [base_objs]; exact hf
-  have hc : (pileG j (0, 0) [ow] (turnDown g j prof)).cleanups = g.cleanups := by unfold pileG turnDown; split <;> rfl
+  have hc : (pileG j (g.cleanups, 143) [ow] (turnDown g j prof)).cleanups = g.cleanups := by unfold pileG turnDown; split <;> rfl
   have := grantR_restr j k true false _ o hf'
   rw [hc] at this; exact this
+
+/-- The owner can identify each still-exiled foretold card in the order
+the cards were foretold, using its id and its recorded casting cost. -/
+def foretoldChoices (g : Game) (owner : Nat) : List (Nat × Cost) :=
+  g.dpile.reverse.filterMap fun (id, _, reason) =>
+    if reason == 143 then
+      (objById g id).bind fun o =>
+        if o.zone == .exile && o.owner == owner then
+          ((g.lcast.find? fun (player, card, _) => player == owner && card == id).map
+            (fun (_, _, cost) => (id, cost)))
+        else none
+    else none
+
+theorem foretold_choice_order (g : Game) (owner id : Nat) (cost : Cost) (o : GO)
+    (found : objById g id = some o) (exile : o.zone = .exile) (owned : o.owner = owner)
+    (grant : (g.lcast.find? fun (player, card, _) => player == owner && card == id) =
+      some (owner, id, cost)) :
+    foretoldChoices { g with dpile := (id, g.cleanups, 143) :: g.dpile } owner =
+      foretoldChoices g owner ++ [(id, cost)] := by
+  have same : objById { g with dpile := (id, g.cleanups, 143) :: g.dpile } = objById g := rfl
+  simp [foretoldChoices, List.filterMap_append, same, found, exile, owned, grant]
 
 end CR.KwForetellDown
