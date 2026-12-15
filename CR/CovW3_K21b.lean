@@ -142,9 +142,9 @@ def fadingEnt (p : SB.Perm) : SB.Perm :=
 
 /-- THEOREM (702.32a, 614.1c, R9: the rule is the game's own entry code): for every game, a resolving
 permanent spell with fading N enters with N fade counters per instance, one block of the entry counters -/
-theorem fading_enters (g : Game) (o : GO) (p : SB.Perm) :
+theorem fading_enters (g : Game) (o : GO) (p : SB.Perm) (up : faceDownEntry g o = false) :
     (p.kwp.filter (fun v => v.1 == fFading)).flatMap (fun v => List.replicate v.2 CKfade) <:+: (entS g o .battlefield p).ctrs := by
-  rw [entS_ctrs]
+  rw [entS_ctrs _ _ _ up]
   exact ⟨p.ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4
     ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0 ++ List.replicate (EntR.nOf g.ext 73 o.p.id) 0, _,
     by simp only [EntR.addC, List.append_assoc]; rfl⟩

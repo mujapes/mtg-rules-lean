@@ -62,12 +62,12 @@ theorem newP_tapped (g : Game) (o : GO) :
 theorem newP_loyalty (g : Game) (o : GO) :
     (newP g o).loyalty = (EntR.compH g.altp g.phyl g.ext o (baseP g o)).loyalty := by
   simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_loyalty]
-theorem newP_ctrs (g : Game) (o : GO) :
+theorem newP_ctrs (g : Game) (o : GO) (up : faceDownEntry g o = false) :
     (newP g o).ctrs = (baseP g o).ctrs ++ EntR.addC g.altp g.phyl g.ext o (baseP g o).kwp := by
-  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_ctrs]
-theorem newP_lore (g : Game) (o : GO) :
+  exact entS_ctrs _ _ _ up
+theorem newP_lore (g : Game) (o : GO) (up : faceDownEntry g o = false) :
     (newP g o).lore = (baseP g o).lore + EntR.loreAdd g.ext o (baseP g o).kwp := by
-  simp only [newP, entS, ↓reduceIte, Game.entH, EntR.allH_lore]
+  exact entS_lore _ _ _ up
 
 /-- (1) THEOREM 702.190b on the loop: sneak paid + defender recorded => the new permanent enters tapped
 and a 508.4 row (new id, defender) is added -/
@@ -99,9 +99,9 @@ theorem comp_loop (g : Game) (o : GO) (e : Nat × Nat)
 
 /-- (3) THEOREM 702.176a on the loop: impending N paid => the N time counters (kind 4) are the first
 counters the entry rules add -/
-theorem imp_loop (g : Game) (o : GO) :
+theorem imp_loop (g : Game) (o : GO) (up : faceDownEntry g o = false) :
     ∃ rest, (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ rest := by
-  rw [newP_ctrs]; exact ⟨_, by simp only [EntR.addC, impNV_eq, List.append_assoc]; rfl⟩
+  rw [newP_ctrs _ _ up]; exact ⟨_, by simp only [EntR.addC, impNV_eq, List.append_assoc]; rfl⟩
 
 
 /-! ## R9: exact companions of the block statements: when no other entry rule adds counters, the entry
@@ -125,25 +125,25 @@ set_option quotPrecheck false in
 local notation "E" => EntR.escC g.altp g.ext o
 
 /-- 702.176a exact -/
-theorem imp_exact (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
+theorem imp_exact (up : faceDownEntry g o = false) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h2, h3, h4, h5, h6, impNV_eq]; simp
+  rw [newP_ctrs _ _ up]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h2, h3, h4, h5, h6, impNV_eq]; simp
 /-- 702.63a exact -/
-theorem van_exact (h1 : I = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
+theorem van_exact (up : faceDownEntry g o = false) (h1 : I = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate V 4 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h3, h4, h5, h6]; simp
+  rw [newP_ctrs _ _ up]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h3, h4, h5, h6]; simp
 /-- 702.58a exact -/
-theorem graft_exact (h1 : I = 0) (h2 : V = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
+theorem graft_exact (up : faceDownEntry g o = false) (h1 : I = 0) (h2 : V = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate Gr 0 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h4, h5, h6]; simp
+  rw [newP_ctrs _ _ up]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h4, h5, h6]; simp
 /-- 702.98a exact -/
-theorem unl_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
+theorem unl_exact (up : faceDownEntry g o = false) (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate U 0 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h5, h6]; simp
+  rw [newP_ctrs _ _ up]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h5, h6]; simp
 /-- 702.32a exact -/
-theorem fade_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
+theorem fade_exact (up : faceDownEntry g o = false) (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ F := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h4, h6]; simp [fadeC]
+  rw [newP_ctrs _ _ up]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h4, h6]; simp [fadeC]
 end exact
 end CR.KwEntHook
 
@@ -159,6 +159,7 @@ theorem inst_fresh (n : Nat) (s : FC) (h : Fresh n s) : Fresh n (instFC s) := h
 
 /-- THEOREM (the loop's resolution step moveStackObj, every game): all three at once -/
 theorem inst_resolve (g : Game) (t : Nat) (o : GO)
+    (up : faceDownEntry g o = false)
     (hf : g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o) :
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) ∧
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
@@ -170,7 +171,7 @@ theorem inst_resolve (g : Game) (t : Nat) (o : GO)
   · obtain ⟨⟨y, hy, _, hyi, hyt⟩, hj⟩ := sneak_loop g t o hf hp k n ht
     refine ⟨?_, hj⟩; rw [hxp, entCopyZ_tapped, newP_tapped, EntR.sneakH_eq, sneakPaidV_eq, sneakTgtV_eq]; simp [hp, ht]
   · rw [hxp, entCopyZ_none _ _ _ _ hcp]; exact comp_loop g o e he
-  · rw [hxp, entCopyZ_ctrs]; exact imp_loop g o
+  · rw [hxp, entCopyZ_ctrs]; exact imp_loop g o up
 
 /-! ## R57 (GAPS 340 (b)): the defender record written on the loop at cast. fcstep's castC branch
 marks the cast with `snkR s R`: Rules.castExt plus, for each attacking creature the cast returns

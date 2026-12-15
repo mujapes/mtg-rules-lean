@@ -80,18 +80,18 @@ def sagaEnt : List (Nat × Nat) → List (Nat × Nat) → (Nat → List (List In
 
 /-- THEOREM (715.3a): (R9: the game's own entry rule, every game) a resolving Saga spell with
 chapter abilities and without read ahead enters the battlefield with exactly one more lore counter -/
-theorem saga_enters_one (g : Game) (o : GO) (p : SB.Perm)
+theorem saga_enters_one (g : Game) (o : GO) (p : SB.Perm) (up : faceDownEntry g o = false)
     (hc : p.kwp.any (·.1 == kwChapter) = true) (hr : p.kwp.any (·.1 == fReadAhead) = false) :
     (entS g o .battlefield p).lore = p.lore + 1 := by
-  unfold kwChapter at hc; unfold fReadAhead at hr; rw [entS_lore]; simp [EntR.loreAdd, hc, hr]
+  unfold kwChapter at hc; unfold fReadAhead at hr; rw [entS_lore _ _ _ up]; simp [EntR.loreAdd, hc, hr]
 
 /-- THEOREM (715.3b, 702.155b): with read ahead it enters with the chosen number of lore counters,
 which is between 1 and its final chapter number (when that is at least 1) -/
-theorem saga_enters_ra (g : Game) (o : GO) (p : SB.Perm)
+theorem saga_enters_ra (g : Game) (o : GO) (p : SB.Perm) (up : faceDownEntry g o = false)
     (hc : p.kwp.any (·.1 == kwChapter) = true) (hr : p.kwp.any (·.1 == fReadAhead) = true) :
     (entS g o .battlefield p).lore = p.lore + raPick g.ext o.p.id (finalCh p.kwp) ∧
     1 ≤ raPick g.ext o.p.id (finalCh p.kwp) ∧ (1 ≤ finalCh p.kwp → raPick g.ext o.p.id (finalCh p.kwp) ≤ finalCh p.kwp) := by
-  refine ⟨by unfold kwChapter at hc; unfold fReadAhead at hr; rw [entS_lore]; simp [EntR.loreAdd, hc, hr]; rfl, ?_, ?_⟩
+  refine ⟨by unfold kwChapter at hc; unfold fReadAhead at hr; rw [entS_lore _ _ _ up]; simp [EntR.loreAdd, hc, hr]; rfl, ?_, ?_⟩
   · unfold raPick; split <;> omega
   · intro hf; unfold raPick; split <;> omega
 

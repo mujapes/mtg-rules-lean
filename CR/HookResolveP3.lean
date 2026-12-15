@@ -69,6 +69,7 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hd : dest x.1 = .battlefield)
     (h11 : ((postG tbl x p rest).ext 11).any (· == [Int.ofNat x.1]) = false)
     (hr : ∀ r ∈ ReplGame.rows (postG tbl x p rest), r.applies (.move x.1 .stack .battlefield {}) = false)
+    (up : faceDownEntry (postG tbl x p rest) o = false)
     (hf : (postG tbl x p rest).objs.find? (fun o => o.p.id == x.1 && o.zone == .stack) = some o)
     (I : WG → Prop) (hI : I (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield))
     (hpres : ∀ t, I t → I (wstepL abil t))
@@ -79,6 +80,6 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
         ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 ++ more := by
   obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o⟩
+  exact ⟨y, hy, hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o up⟩
 
 end CR.HookResolve

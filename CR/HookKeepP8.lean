@@ -87,6 +87,7 @@ theorem stepKeeps_of (R : Rules) (X : RCtx) (h : HKAll R X) (ctr cpy dest tgt le
 theorem run_resolve_of (R ctr cpy dest tgt legal X a)
     (is : List FIn) (s : FC) (t : Nat) (o : GO) :
     let g := (lrun R ctr cpy dest tgt legal X a is (instFC s)).cc.c.ps.s.g
+    faceDownEntry g o = false →
     g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o →
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) ∧
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →

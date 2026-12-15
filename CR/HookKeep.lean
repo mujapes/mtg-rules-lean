@@ -45,13 +45,14 @@ path) applies sneak / compleated / impending at once -/
 theorem run_resolve (R ctr cpy dest tgt legal X a)
     (is : List FIn) (s : FC) (t : Nat) (o : GO) :
     let g := (lrun R ctr cpy dest tgt legal X a is (instFC s)).cc.c.ps.s.g
+    faceDownEntry g o = false →
     g.objs.find? (fun o => o.p.id == t && o.zone == .stack) = some o →
     ∃ x ∈ (moveStackObj g t .battlefield).objs, x.zone = .battlefield ∧ x.p = entCopyZ g o .battlefield (newP g o) ∧
       (KwSneak.sneakPaid g o.p.id o.p.name = true → ∀ k n, KwSneak.sneakTgt g o.p.id = some (k, n) →
         x.p.tapped = true ∧ (g.fresh, k, n) ∈ (moveStackObj g t .battlefield).joinAtk) ∧
       (g.entCp o = 0 → ∀ e, g.phyl.find? (·.1 == o.p.id) = some e → x.p.loyalty = (baseP g o).loyalty - 2 * e.2) ∧
       ∃ more, x.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
-  intro g hf; exact inst_resolve g t o hf
+  intro g up hf; exact inst_resolve g t o up hf
 
 /-- THEOREM (R57 on the loop): an ext 23 row for sp present (first for sp) in some state stays readable
 in every later state of the run under StepKeeps: sneakTgt decodes to the recorded defender -/

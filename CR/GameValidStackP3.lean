@@ -277,6 +277,8 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
     let moved : Game := { g with
       objs := g.objs.filter (fun x => x.p.id != t) ++ [card]
       fresh := g.fresh + 1
+      down := if z = .battlefield then rekey t g.fresh g.down else g.down.filter (·.1 != t)
+      dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp.filter (·.1 != t)
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
       evs := g.evs ++ [event]
@@ -288,6 +290,14 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
       pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
     StickerClock.renewSelected (fun o => o.p.id == t && o.zone == .stack) z g moved
+
+/-- 708.4: the permanent gets the face and keyword profiles of the
+face-down spell even though the zone change allocates a new identity. -/
+theorem resolving_spell_face_profile (g : Game) (t : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    (moveStackObj g t .battlefield).down = rekey t g.fresh g.down ∧
+    (moveStackObj g t .battlefield).dkwp = rekey t g.fresh g.dkwp := by
+  simp [moveStackObj, found, StickerClock.renewSelected, StickerClock.renewMoved]
 
 theorem resolving_spell_prevention (g : Game) (t : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :

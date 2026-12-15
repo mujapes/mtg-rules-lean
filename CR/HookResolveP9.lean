@@ -166,11 +166,11 @@ theorem run_imp_ctrs (R ctr cpy dest tgt legal X a) (h : HKAll R X) (s0 : FC) (i
     let s := lrun R ctr cpy dest tgt legal X a is2 (lrun R ctr cpy dest tgt legal X a is1 (instFC s0))
     let g := postG (tblT (fun y => ((rulesC s R).eff y, ctr y, cpy y)) (tgtC s tgt) legal x
       { s.cc.c.ps.s with stack := rest }) x s.cc.c.ps rest
-    keyOf y = newKey g o →
+    faceDownEntry g o = false → keyOf y = newKey g o →
     y.zone = .battlefield ∧ ∃ more, y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
-  intro s g hk
+  intro s g up hk
   have hH := (post_hooks R ctr cpy dest tgt legal X a h s0 is1 is2 x rest).1
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact imp_loop _ o⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact imp_loop _ o up⟩
 
 end CR.HookResolve

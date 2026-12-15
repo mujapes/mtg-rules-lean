@@ -573,17 +573,24 @@ def entS (g : Game) (o : GO) (z : Zone) (p : Perm) : Perm :=
   if z = .battlefield then
     { p with bctl := if o.zone = .stack then o.p.bctl else p.bctl,
              tapped := p.tapped || (g.entH g.altp g.phyl g.ext o p).tapped,
-             loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty, ctrs := (g.entH g.altp g.phyl g.ext o p).ctrs,
-             lore := (g.entH g.altp g.phyl g.ext o p).lore }   -- W3b (715.3a/b, 702.155b): lore counters it enters with
+             loyalty := (g.entH g.altp g.phyl g.ext o p).loyalty,
+             ctrs := if faceDownEntry g o then p.ctrs else (g.entH g.altp g.phyl g.ext o p).ctrs,
+             lore := if faceDownEntry g o then p.lore else (g.entH g.altp g.phyl g.ext o p).lore }   -- W3b (715.3a/b, 702.155b): lore counters it enters with
   else p
 
 /-- R9: the counters / lore a resolving permanent spell enters with = its own + what the entry rules add -/
-theorem entS_ctrs (g : Game) (o : GO) (p : Perm) :
+theorem entS_ctrs (g : Game) (o : GO) (p : Perm) (up : faceDownEntry g o = false) :
     (entS g o .battlefield p).ctrs = p.ctrs ++ EntR.addC g.altp g.phyl g.ext o p.kwp := by
-  simp only [entS, ↓reduceIte, Game.entH, EntR.allH_ctrs]
-theorem entS_lore (g : Game) (o : GO) (p : Perm) :
+  simp [entS, up, Game.entH, EntR.allH_ctrs]
+theorem entS_lore (g : Game) (o : GO) (p : Perm) (up : faceDownEntry g o = false) :
     (entS g o .battlefield p).lore = p.lore + EntR.loreAdd g.ext o p.kwp := by
-  simp only [entS, ↓reduceIte, Game.entH, EntR.allH_lore]
+  simp [entS, up, Game.entH, EntR.allH_lore]
+
+/-- 708.3: a face-down spell keeps its counters and lore through
+the printed-keyword part of battlefield entry. -/
+theorem entS_down_counters (g : Game) (o : GO) (p : Perm) (down : faceDownEntry g o = true) :
+    (entS g o .battlefield p).ctrs = p.ctrs ∧ (entS g o .battlefield p).lore = p.lore := by
+  simp [entS, down]
 
 /-- R54: the 508.4 rows a resolving spell adds as it enters (Game.entJ), for new id n -/
 def entJA (g : Game) (o : GO) (z : Zone) (n : Nat) : List (Nat × Nat × Nat) :=

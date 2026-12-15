@@ -193,9 +193,9 @@ theorem lstep_comp_loy (g : Game) (o y : GO) (e : Nat × Nat)
   exact ⟨hk.2.1, by rw [hk.2.2.2.1, entCopyZ_none _ _ _ _ hcp, KwEntHook.comp_loop _ o e he]; rfl⟩
 
 /-- THEOREM (702.176a on lstep): impending: counters = entry counters ++ N time counters -/
-theorem lstep_imp_ctrs (g : Game) (o y : GO) (hk : keyOf y = newKey g o) :
+theorem lstep_imp_ctrs (g : Game) (o y : GO) (up : faceDownEntry g o = false) (hk : keyOf y = newKey g o) :
     y.zone = .battlefield ∧ ∃ more, y.p.ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 ++ more := by
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
-  exact ⟨hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o⟩
+  exact ⟨hk.2.1, by rw [hk.2.2.2.2, entCopyZ_ctrs]; exact KwEntHook.imp_loop _ o up⟩
 
 end CR.HookResolve
