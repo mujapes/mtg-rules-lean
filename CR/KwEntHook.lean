@@ -125,25 +125,25 @@ set_option quotPrecheck false in
 local notation "E" => EntR.escC g.altp g.ext o
 
 /-- 702.176a exact -/
-theorem imp_exact (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+theorem imp_exact (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate (impN g o.p.id o.p.name) 4 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h2, h3, h4, h5, h6, impNV_eq]; simp
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h2, h3, h4, h5, h6, impNV_eq]; simp
 /-- 702.63a exact -/
-theorem van_exact (h1 : I = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+theorem van_exact (h1 : I = 0) (h3 : Gr = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate V 4 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h3, h4, h5, h6]; simp
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h3, h4, h5, h6]; simp
 /-- 702.58a exact -/
-theorem graft_exact (h1 : I = 0) (h2 : V = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) :
+theorem graft_exact (h1 : I = 0) (h2 : V = 0) (h4 : U = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate Gr 0 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h4, h5, h6]; simp
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h4, h5, h6]; simp
 /-- 702.98a exact -/
-theorem unl_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h5 : F = []) (h6 : E = []) :
+theorem unl_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h5 : F = []) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ List.replicate U 0 := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h3, h5, h6]; simp
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h5, h6]; simp
 /-- 702.32a exact -/
-theorem fade_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h6 : E = []) :
+theorem fade_exact (h1 : I = 0) (h2 : V = 0) (h3 : Gr = 0) (h4 : U = 0) (h6 : E = []) (sun : EntR.sunCharge g.ext o = []) :
     (newP g o).ctrs = (baseP g o).ctrs ++ F := by
-  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, h1, h2, h3, h4, h6]; simp [fadeC]
+  rw [newP_ctrs]; (try unfold fadeC at h5); simp only [EntR.addC, sun, h1, h2, h3, h4, h6]; simp [fadeC]
 end exact
 end CR.KwEntHook
 

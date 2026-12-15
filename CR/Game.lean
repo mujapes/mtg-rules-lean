@@ -405,11 +405,34 @@ theorem bloodthirst_no_damage (g : Game) (o : GO)
     (none : opponentDamageThisTurn g o.p.ctrl = 0) : bloodthirstCounters g o = 0 := by
   simp [bloodthirstCounters, none]
 
+def castColorTag : Nat := 148
+def sunburstFlag : Nat := 253
+def sunburstChargeKind : Nat := 42
+
+def castColorReceipt (ext : Nat → List (List Int)) (spell : Nat) : Option (Nat × Bool) :=
+  (ext castColorTag).findSome? fun
+    | [id, count, faceUp] => if id == (spell : Int) then some (count.toNat, faceUp != 0) else none
+    | _ => none
+
+def castColors (g : Game) (spell : Nat) : Nat :=
+  ((castColorReceipt g.ext spell).map Prod.fst).getD 0
+
+def sunburstAmount (ext : Nat → List (List Int)) (object : GO) : Nat :=
+  if object.zone == .stack && (object.p.kwp.any (·.1 == sunburstFlag)) then
+    ((castColorReceipt ext object.p.id).filter Prod.snd |>.map Prod.fst).getD 0
+  else 0
+
+def sunburstCreature (object : GO) : Bool :=
+  ((object.p.tyP.map fun printed => printed.1.testBit SB.CT.creature)).getD object.p.isCreature
+
+theorem sunburst_outside_stack (g : Game) (o : GO) (origin : o.zone ≠ .stack) :
+    sunburstAmount g.ext o = 0 := by simp [sunburstAmount, origin]
+
 /-- 614.1c/614.12/122.6: the entry record and the object's bloodthirst
 instances determine its additional +1/+1 counters. -/
 def Game.entP1 (g : Game) (o : GO) : Nat :=
   ((g.ext 91).filter (fun r => r.head? == some ((o.p.id : Nat) : Int))).foldl
-    (fun a r => a + (r.getD 2 0).toNat) 0 + bloodthirstCounters g o
+    (fun a r => a + (r.getD 2 0).toNat) 0 + bloodthirstCounters g o + (if sunburstCreature o then sunburstAmount g.ext o else 0)
 
 namespace EntR
 /-- 702.190b: sneak paid for spell i (name nm): altp index j and a card row [nm, j] in ext 22 -/
@@ -473,15 +496,21 @@ def escC (altp : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) : L
   | some r => if altp.lookup o.p.id = some (r.getD 1 0).toNat then List.replicate (r.getD 3 0).toNat (r.getD 2 0).toNat else []
 def escH (altp _ph : List (Nat × Nat)) (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
   { p with ctrs := p.ctrs ++ escC altp ext o }
+def sunCharge (ext : Nat → List (List Int)) (o : GO) : List Nat :=
+  if sunburstCreature o then [] else List.replicate (sunburstAmount ext o) sunburstChargeKind
+
+def sunH (ext : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
+  { p with ctrs := p.ctrs ++ sunCharge ext o }
+
 /-- the counters all entry rules add, in order -/
 def addC (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (kwp : List (Nat × Nat)) : List Nat :=
   List.replicate (impNV a e o.p.id o.p.name) 4 ++ List.replicate (nOf e 71 o.p.name) 4 ++ List.replicate (nOf e 72 o.p.name) 0
     ++ List.replicate (nOf e 73 o.p.id) 0 ++ (kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40)
-    ++ escC a e o
+    ++ escC a e o ++ sunCharge e o
 /-- all entry rules, as one function (each touches its own field / appends its own counters) -/
 def allH (a ph : List (Nat × Nat)) (e : Nat → List (List Int)) (o : GO) (p : Perm) : Perm :=
-  sagaH a ph e o (escH a ph e o (fadeH a ph e o (unlH a ph e o (graftH a ph e o (vanH a ph e o
-    (impH a ph e o (compH a ph e o (sneakH a ph e o p))))))))
+  sagaH a ph e o (sunH e o (escH a ph e o (fadeH a ph e o (unlH a ph e o (graftH a ph e o (vanH a ph e o
+    (impH a ph e o (compH a ph e o (sneakH a ph e o p)))))))))
 end EntR
 
 namespace EntR
@@ -500,19 +529,19 @@ theorem sneakH_eq : sneakH a ph e o p = if sneakPaidV a e o.p.id o.p.name && (sn
 @[simp] theorem sagaH_ctrs : (sagaH a ph e o p).ctrs = p.ctrs := by unfold sagaH; split <;> rfl
 /-- the five fields the entry step keeps (Game.entS), through all entry rules -/
 theorem allH_tapped : (allH a ph e o p).tapped = (sneakH a ph e o p).tapped := by
-  simp [allH, escH, fadeH, unlH, graftH, vanH, impH]
+  simp [allH, sunH, escH, fadeH, unlH, graftH, vanH, impH]
 theorem allH_loyalty : (allH a ph e o p).loyalty = (compH a ph e o p).loyalty := by
-  simp [allH, escH, fadeH, unlH, graftH, vanH, impH]
+  simp [allH, sunH, escH, fadeH, unlH, graftH, vanH, impH]
   unfold compH sneakH; split <;> split <;> rfl
 theorem allH_ctrs : (allH a ph e o p).ctrs = p.ctrs ++ addC a ph e o p.kwp := by
-  simp [allH, escH, fadeH, unlH, graftH, vanH, impH, addC]
+  simp [allH, sunH, escH, fadeH, unlH, graftH, vanH, impH, addC]
 /-- the lore counters the Saga rule adds (714.3a/715.3a-b) -/
 def loreAdd (e : Nat → List (List Int)) (o : GO) (kwp : List (Nat × Nat)) : Nat :=
   if kwp.any (·.1 == 200) then (if kwp.any (·.1 == 245) then raPick e o.p.id (finalCh kwp) else 1) else 0
 theorem sagaH_lore : (sagaH a ph e o p).lore = p.lore + loreAdd e o p.kwp := by
   unfold sagaH loreAdd; split <;> simp_all
 theorem allH_lore : (allH a ph e o p).lore = p.lore + loreAdd e o p.kwp := by
-  simp only [allH]; rw [sagaH_lore]; simp [escH, fadeH, unlH, graftH, vanH, impH]
+  simp only [allH]; rw [sagaH_lore]; simp [sunH, escH, fadeH, unlH, graftH, vanH, impH]
 end EntR
 
 /-- the entry rules of a resolving permanent spell (fixed rule code, R9) -/

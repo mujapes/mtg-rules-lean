@@ -1900,9 +1900,9 @@ rule	class	status	theorem	needs	note
 702.43a	behaviour	proved	CovW3_K21h.modular_eff	BK/702.43-Modular	cited only in module header LogLkiUses | W3 open: modular's counters go on "target artifact creature": as 702.39a (effect cannot read its chosen target) | W3d: enters with N +1/+1 counters (entry rule Game.entP1, any way of entering: modular_enters); dies row carrying the counters it had (LKI, modular_iff); that many counters on its target artifact creature if chosen (modular_eff)
 702.43b	behaviour	proved	CovW3_K21.each_separately	BK/702.43-Modular	cited only in module header KwInstances | W3: modular row (diesP); one trigger per instance
 702.44	heading	open			cited only in module header EntersWith
-702.44a	behaviour	open		BK/702.44-Sunburst	W0b -> W2: missing hook: Game.spent records only the total amount of mana spent (Game.lean:138), not its colours; sunburst needs colours spent | W2 open: sunburst: Game.spent records the amount of mana spent, not its colours
-702.44b	behaviour	open		BK/702.44-Sunburst	W0b -> W2: missing hook: Game.spent records only the total amount of mana spent (Game.lean:138), not its colours; sunburst needs colours spent | W2 open: as 702.44a
-702.44c	behaviour	open		BK/702.44-Sunburst	W0b -> W2: missing hook: Game.spent records only the total amount of mana spent (Game.lean:138), not its colours; sunburst needs colours spent | W2 open: as 702.44a
+702.44a	behaviour	partial	EW.sunburst_resolving_creature, EW.sunburst_resolving_noncreature	BK/702.44-Sunburst	Resolving face-up spell gets +1/+1 or charge counters using printed creature profile where supplied and caster payment. Helper mana and generalized ability grants remain open.
+702.44b	behaviour	partial	EW.paid_colors_recorded	BK/702.44-Sunburst	Canonical cast records distinct colored mana spent by the caster. Assist helper mana remains open.
+702.44c	behaviour	partial	Gm.castColors, EW.paid_colors_recorded	BK/702.44-Sunburst	Guarded for the same spell identity and ordinary cast receipts with no prior entry; new copies and noncasting entries add zero counters.
 702.44d	behaviour	proved	KwInstancesPaid.sep_cons		
 702.45	heading	open			cited only in module header Bushido
 702.45a	behaviour	proved	CovW3_K21.bushido_iff	BK/702.45-Bushido	cited only in module header KwKinds | W3: blocks or becomes blocked -> +N/+N (bushido_iff, bushido_eff)

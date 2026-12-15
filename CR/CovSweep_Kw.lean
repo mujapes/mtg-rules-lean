@@ -22,7 +22,7 @@ theorem escapes_with_counters (g : Game) (o : GO) (p : SB.Perm) (j c k : Nat)
     (g.altp.lookup o.p.id = some j → List.replicate k c <:+: (entS g o .battlefield p).ctrs) ∧
     (g.altp.lookup o.p.id ≠ some j → EntR.escC g.altp g.ext o = []) := by
   constructor <;> intro h
-  · rw [entS_ctrs]; refine ⟨p.ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0 ++ List.replicate (EntR.nOf g.ext 73 o.p.id) 0 ++ (p.kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40), [], ?_⟩
+  · rw [entS_ctrs]; refine ⟨p.ctrs ++ List.replicate (EntR.impNV g.altp g.ext o.p.id o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 71 o.p.name) 4 ++ List.replicate (EntR.nOf g.ext 72 o.p.name) 0 ++ List.replicate (EntR.nOf g.ext 73 o.p.id) 0 ++ (p.kwp.filter (fun v => v.1 == 205)).flatMap (fun v => List.replicate v.2 40), EntR.sunCharge g.ext o, ?_⟩
     simp only [EntR.addC, EntR.escC, hr, List.append_nil]
     simp [h]
   · simp [EntR.escC, hr, h]

@@ -171,7 +171,7 @@ def castCmd (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (x : 
     | none => x
     | some p' =>
       let s0 := x.c.ps.s
-      let s1 : WG := { s0 with g := toStackFrom s0.g o, stack := (s0.g.fresh, 0) :: s0.stack }
+      let s1 : WG := { s0 with g := recordCastColors s0.g (manaColorsRemoved (x.c.pools.getD pl {}) p') (toStackFrom s0.g o), stack := (s0.g.fresh, 0) :: s0.stack }
       { c := { ps := { x.c.ps with s := s1, passes := 0 },
                pools := x.c.pools.set pl p', snow := snowAfter x.c pl (cmdCost (cost o.p.name) (x.casts o.p.name) 0 0).snowS },
         casts := fun n => if n = o.p.name then x.casts n + 1 else x.casts n }

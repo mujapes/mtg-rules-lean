@@ -26,7 +26,7 @@ def castFrom (perm : Zone → Nat → Option Cost) (sorc : Nat → Bool) (m : Bo
       | none => c
       | some p' =>
         let s0 := c.ps.s
-        let s1 : WG := { s0 with g := toStackFrom s0.g o, stack := (s0.g.fresh, 0) :: s0.stack }
+        let s1 : WG := { s0 with g := recordCastColors s0.g (manaColorsRemoved (c.pools.getD pl {}) p') (toStackFrom s0.g o), stack := (s0.g.fresh, 0) :: s0.stack }
         { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
 /-! ## Theorems (all zones, all permission rules) -/

@@ -181,6 +181,25 @@ theorem spellPay_conserves (c : CS) (player card : Nat) (o : GO) (k : Cost) (poo
     omega
   · exact pay_conserves _ _ _ (payS_pay paid)
 
+/-- Count each of the five colors once, using the pool before and after
+the accepted payment. Colorless mana never contributes. -/
+def manaColorsRemoved (before after : Mana) : Nat :=
+  [(before.w, after.w), (before.u, after.u), (before.b, after.b),
+    (before.r, after.r), (before.g, after.g)].countP fun (old, remaining) => decide (remaining < old)
+
+def recordCastColors (before : Game) (colors : Nat) (after : Game) : Game :=
+  let faceUp : Int := if before.down.any (·.1 == before.fresh) then 0 else 1
+  { after with
+    ext := fun tag =>
+      if tag = castColorTag then after.ext tag ++ [[(before.fresh : Int), (colors : Int), faceUp]]
+      else after.ext tag }
+
+@[simp] theorem recordCastColors_objs (before after : Game) (colors : Nat) :
+    (recordCastColors before colors after).objs = after.objs := rfl
+
+@[simp] theorem recordCastColors_evs (before after : Game) (colors : Nat) :
+    (recordCastColors before colors after).evs = after.evs := rfl
+
 /-- 601.2: priority and timing (117.1a, 307.1) apply unless an effect lets pl cast it now
 (608.2g: during a resolution, timing permissions are ignored) -/
 def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS) (pl i : Nat) : CS :=
@@ -192,7 +211,7 @@ def cast (cost : Nat → Cost) (sorc : Nat → Bool) (mainPhase : Bool) (c : CS)
     match spellPay c pl i o (cost o.p.name) with
     | none => c
     | some p' =>
-      let g' := toStack c.ps.s.g o (some pl)
+      let g' := recordCastColors c.ps.s.g (manaColorsRemoved (c.pools.getD pl {}) p') (toStack c.ps.s.g o (some pl))
       { ps := { c.ps with s := { c.ps.s with g := g', stack := (c.ps.s.g.fresh, 0) :: c.ps.s.stack },
                            passes := 0 },
         pools := c.pools.set pl p', snow := snowAfter c pl (cost o.p.name).snowS }
