@@ -189,12 +189,12 @@ add the flashback exile replacement. -/
 theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
     (noOtherCast : findCast g pl i = none) (noOtherAbility : R.gyc o.p.name = none)
-    (mayhem : R.mayhem o.p.name = some cost)
+    (nonland : R.isLand o.p.name = false) (mayhem : R.mayhem o.p.name = some cost)
     (discarded : wasDiscardedThisTurn g pl i = true) :
     findCast (gyP R g pl i) pl i = some o ∧
     gyChoiceOK R g pl i o.p.name cost = true ∧ gxOf R g pl i o.p.name = some (pl, i, false) := by
   have permission : gyPermission R g pl i o.p.name = some (cost, false) := by
-    simp [gyPermission, noOtherAbility, mayhem, discarded]
+    simp [gyPermission, noOtherAbility, nonland, mayhem, discarded]
   have used : gyUse R g pl i = true := by
     simp [gyUse, gyObj, noOtherCast, found, permission]
   refine ⟨?_, ?_, ?_⟩

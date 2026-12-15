@@ -371,17 +371,17 @@ open CR CR.Gm CR.GameValid CR.GameValidAll
 /-- THEOREM (305.1, 614.1c, 614.12, 122.6; R9 item C, on the loop's land play landC): the land played is a new
 object on the battlefield that is tapped when the one step's rows make its move "enter tapped", and has
 the step's +1/+1 counters on top of what the entry record already held -/
-theorem land_enters_as_rows (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
-    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id = .battlefield) :
+theorem land_enters_as_rows (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findPlayableLand R c.ps.s.g pl i = some o)
+    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone = .battlefield) :
     ∃ n ∈ (landC R c pl i).ps.s.g.objs, n.p.id = c.ps.s.g.fresh ∧ n.zone = .battlefield ∧
-      ((landMods c.ps.s.g o.p.id).tap = true → n.p.tapped = true) ∧
-      c.ps.s.g.entP1 { o with p := o.p.setF SB.Flag.sick } + (landMods c.ps.s.g o.p.id).p1 ≤ n.p.plus := by
+      ((landMods c.ps.s.g o.p.id o.zone).tap = true → n.p.tapped = true) ∧
+      c.ps.s.g.entP1 { o with p := o.p.setF SB.Flag.sick } + (landMods c.ps.s.g o.p.id o.zone).p1 ≤ n.p.plus := by
   simp only [landC, hf, hl, ite_true, hd, ne_eq, not_true_eq_false, ite_false, toBf]
   refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), by simp only [entCopy_id]; rw [GameValidStack.entO_id]; rfl, rfl, fun ht => ?_, ?_⟩
   ·
     have e := ReplStack.hookG_entT c.ps.s.g o.p.id _ { o with p := o.p.setF SB.Flag.sick } rfl ht; simp only [entCopy_tapped, entO, ↓reduceIte, e, Bool.or_true]
   ·
-    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entCopy_plus, entO, ↓reduceIte, e]; omega
+    have e := ReplStack.hookG_entP1 c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone) { o with p := o.p.setF SB.Flag.sick } rfl; simp only [entCopy_plus, entO, ↓reduceIte, e]; omega
 
 end CR.ReplR8
 
@@ -443,9 +443,9 @@ theorem landDest_row (g : Game) (i : Nat) (z : Zone) (h : ReplGame.moveDest g i 
 
 /-- THEOREM (305.1 + 614.6, on the loop's land play): when the one step sends the land elsewhere, the card
 moves there from the hand (it is still a land played this turn) -/
-theorem land_elsewhere (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
-    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id ≠ .battlefield) :
-    (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g with
+theorem land_elsewhere (R : Rules) (c : CS) (pl i : Nat) (o : GO) (hf : findPlayableLand R c.ps.s.g pl i = some o)
+    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone ≠ .battlefield) :
+    (landC R c pl i).ps.s.g = { (EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g with
       tlands := c.ps.s.g.tlands + 1, landSeats := pl :: c.ps.s.g.landSeats } := by
   simp only [landC, hf, hl, ite_true, ne_eq, hd, not_false_eq_true]
 

@@ -52,7 +52,7 @@ theorem land_window (R ctr cpy dest tgt legal X a) (s : FC) (i : Nat)
     (hd : s.cc.c.ps.stepDone = false)
     (hc : fcstep R ctr cpy dest tgt legal X a s (.land i) ≠ s) :
     (s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ activeLandPriority s = true ∧
-    s.cc.c.ps.s.stack = [] ∧ landUses s.cc.c.ps.s.g (landActor s i) < landsAllowed R s.cc.c.ps.s.g (landActor s i) := by
+    s.cc.c.ps.s.stack = [] ∧ landUses s.cc.c.ps.s.g (landActor R s i) < landsAllowed R s.cc.c.ps.s.g (landActor R s i) := by
   by_cases hm : mayLandF R s i = true
   · simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.isEmpty_iff, decide_eq_true_eq] at hm
     exact ⟨hm.1.1.1.1, hm.1.1.1.2, hm.1.1.2, hm.1.2⟩

@@ -616,7 +616,7 @@ theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
 
 /-! ## 305 land drops in the whole flow -/
 
-theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone = .hand) (hmem : o0 ∈ s.g.objs) (hid0 : o0.p.id = o.p.id)
+theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone ≠ .stack) (hmem : o0 ∈ s.g.objs) (hid0 : o0.p.id = o.p.id)
     (h2 : Valid₂ s.g) (h4 : Valid₄ s) : Valid₄ { s with g := toBf s.g o } := by
 
   intro x hx hs
@@ -626,7 +626,7 @@ theorem toBf_valid4 (s : WG) (o o0 : GO) (hz : o0.zone = .hand) (hmem : o0 ∈ s
   unfold toBf
   apply survive _ _ _ _ hy
   intro e
-  have hne : y ≠ o0 := by intro h; rw [h] at hyz; rw [hz] at hyz; cases hyz
+  have hne : y ≠ o0 := by intro h; rw [h] at hyz; exact hz hyz
   unfold Valid₂ at h2
   exact hne (inj_of_nodup _ h2 y o0 hy hmem (e.trans hid0.symm))
 

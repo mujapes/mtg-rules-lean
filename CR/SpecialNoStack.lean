@@ -33,10 +33,10 @@ theorem sa_keeps_priority (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false
 /-- THEOREM (116.2a, 116.1): playing a land doesn't use the stack: the stack afterwards is the trigger
 window run with the stack as it was -/
 theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm : mayLandF R s i = true)
-    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield = true) :
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
       (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
-  refine ⟨(landC R s.cc.c (landActor s i) i).ps.s, ?_, ?_⟩
+  refine ⟨(landC R s.cc.c (landActor R s i) i).ps.s, ?_, ?_⟩
   · unfold landC; split
     · rfl
     · split <;> (try split) <;> rfl
@@ -47,7 +47,7 @@ theorem land_keeps_priority (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false)
     (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.holder = s.cc.c.ps.holder := by
   simp only [fcstep, hd, Bool.false_eq_true, ite_false]
   split
-  · show (landC R s.cc.c (landActor s i) i).ps.holder = _
+  · show (landC R s.cc.c (landActor R s i) i).ps.holder = _
     unfold landC; split
     · rfl
     · split <;> (try split) <;> rfl

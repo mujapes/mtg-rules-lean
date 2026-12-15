@@ -37,10 +37,10 @@ an effect says otherwise) and the card is a land card in their hand -/
 theorem may_play_iff (s : FC) (i : Nat) :
     mayLandF R s i = true ↔
       ((s.pos.step = .main1 ∨ s.pos.step = .main2) ∧ activeLandPriority s = true ∧
-        s.cc.c.ps.s.stack.isEmpty = true ∧ landUses s.cc.c.ps.s.g (landActor s i) < landsAllowed R s.cc.c.ps.s.g (landActor s i) ∧
-        ∃ o, findHand s.cc.c.ps.s.g (landActor s i) i = some o ∧ R.isLand o.p.name = true) := by
+        s.cc.c.ps.s.stack.isEmpty = true ∧ landUses s.cc.c.ps.s.g (landActor R s i) < landsAllowed R s.cc.c.ps.s.g (landActor R s i) ∧
+        ∃ o, findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i = some o ∧ R.isLand o.p.name = true) := by
   simp only [mayLandF, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
-  cases findHand s.cc.c.ps.s.g (landActor s i) i with
+  cases findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i with
   | none => simp
   | some o => simp [and_assoc]
 
@@ -52,10 +52,10 @@ theorem play_refused (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : m
 /-- 701.18a: to play a land is to put it onto the battlefield from the hand: the loop's land play
 (landC) of a land card moves it to the battlefield (toBf: a new object, one zone-change event) and
 counts one more land played this turn; it does not use the stack and the player keeps priority -/
-theorem play_puts (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = some o)
-    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id = .battlefield) :
-    (landC R c pl i).ps.s.g.objs = (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id)) { o with p := o.p.setF SB.Flag.sick }).objs ∧
-    (landC R c pl i).ps.s.g.evs = c.ps.s.g.evs ++ [.zone o.p.id c.ps.s.g.fresh .hand .battlefield] ∧
+theorem play_puts (c : CS) (pl i : Nat) (o : GO) (hf : findPlayableLand R c.ps.s.g pl i = some o)
+    (hl : R.isLand o.p.name = true) (hd : landDest c.ps.s.g o.p.id o.zone = .battlefield) :
+    (landC R c pl i).ps.s.g.objs = (toBf (ReplStack.hookG c.ps.s.g o.p.id (landMods c.ps.s.g o.p.id o.zone)) { o with p := o.p.setF SB.Flag.sick }).objs ∧
+    (landC R c pl i).ps.s.g.evs = c.ps.s.g.evs ++ [.zone o.p.id c.ps.s.g.fresh o.zone .battlefield] ∧
     (landC R c pl i).ps.s.g.tlands = c.ps.s.g.tlands + 1 ∧
     (landC R c pl i).ps.s.stack = c.ps.s.stack ∧ (landC R c pl i).ps.holder = c.ps.holder := by
   simp only [landC, hf, hl, ite_true, hd, ne_eq, not_true_eq_false, ite_false]
@@ -63,9 +63,9 @@ theorem play_puts (c : CS) (pl i : Nat) (o : GO) (hf : findHand c.ps.s.g pl i = 
 
 /-- 701.18a: a land input that is not a land card in that player's hand plays nothing -/
 theorem play_only_land (c : CS) (pl i : Nat)
-    (h : ∀ o, findHand c.ps.s.g pl i = some o → R.isLand o.p.name = false) : landC R c pl i = c := by
+    (h : ∀ o, findPlayableLand R c.ps.s.g pl i = some o → R.isLand o.p.name = false) : landC R c pl i = c := by
   unfold landC
-  cases hf : findHand c.ps.s.g pl i with
+  cases hf : findPlayableLand R c.ps.s.g pl i with
   | none => rfl
   | some o => simp [h o hf]
 
@@ -105,7 +105,7 @@ theorem play_card (c : CS) (pl i : Nat) (o : GO) (hh : findHand c.ps.s.g pl i = 
     (R.isLand o.p.name = true → (Move.cast pl i).apply R c = c) ∧
     (R.isLand o.p.name = false → landC R c pl i = c) := by
   refine ⟨fun hl => LandNoCast.cast_land_refused R c pl i o hc hl, fun hl => ?_⟩
-  exact play_only_land R c pl i (fun o' ho' => by rw [hh] at ho'; cases ho'; exact hl)
+  exact play_only_land R c pl i (fun o' ho' => by rw [findPlayableLand_of_hand R _ _ _ _ hh] at ho'; cases ho'; exact hl)
 
 /-! ## 505.6a main phase: sorcery-timing spells -/
 

@@ -145,7 +145,7 @@ theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).
   · hkg
   · rename_i o ho
     by_cases h1 : R.isLand o.p.name = true
-    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+    · by_cases h2 : landDest c.ps.s.g o.p.id o.zone = .battlefield
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]
         refine ⟨rfl, rfl, ?_⟩
         show _ <+: landExt _ _ _ 23
@@ -153,8 +153,8 @@ theorem landC_hk (R : Rules) (c : CS) (pl i : Nat) : WK c.ps.s (landC R c pl i).
         simp [ReplStack.hookG, toBf, battlefieldEntryExt, battlefieldEntryTag, entryCounterExt, counterStampTag, KwSneak.sneakTgtTag, lsTag]
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         refine ⟨rfl, rfl, ?_⟩
-        show _ <+: ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x) (landDest c.ps.s.g o.p.id)).run c.ps.s.g).ext 23
-        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2,
+        show _ <+: ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x) (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g).ext 23
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _ _).1 (landDest_ns _ _ _).2,
           StickerClock.renewSelected_ext_other _ _ _ _ _ (by decide)]
         change _ <+: (moveFirst _ _ _).ext KwSneak.sneakTgtTag
         rw [(moveFirst_xe _ _ _).3]; exact List.prefix_refl _

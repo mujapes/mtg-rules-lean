@@ -23,7 +23,7 @@ def toBf (g : Game) (o : GO) : Game :=
                    [{ o with zone := .battlefield, p := entering }],
            fresh := g.fresh + 1,
            tback := entTb g o g.fresh,
-           evs := g.evs ++ [.zone o.p.id g.fresh .hand .battlefield],
+           evs := g.evs ++ [.zone o.p.id g.fresh o.zone .battlefield],
            ext := battlefieldEntryExt entering g.cleanups g.ext }
 
 theorem toBf_counter_stamp (g : Game) (o : GO) :
@@ -90,7 +90,7 @@ theorem land_counts (isLand m) (c : LS) (pl i : Nat) :
 /-- 400.7: the land enters as a fresh object, with exactly one zone event. -/
 theorem toBf_event (g : Game) (o : GO) :
     (toBf g o).fresh = g.fresh + 1 ∧
-    (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] := ⟨rfl, rfl⟩
+    (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh o.zone .battlefield] := ⟨rfl, rfl⟩
 
 /-- 305.2: the land-drop count starts over each turn (called by the turn loop at 500/502). -/
 def newTurn (c : LS) (active : Nat) : LS :=

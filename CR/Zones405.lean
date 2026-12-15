@@ -18,7 +18,7 @@ theorem land_no_stack (R : Rules) (c : CS) (pl i : Nat) :
   unfold landC; split
   · exact ⟨rfl, rfl⟩
   · rename_i o ho
-    by_cases h1 : R.isLand o.p.name = true <;> by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield <;> simp only [h1, h2, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false, Bool.false_eq_true] <;> constructor <;> first | rfl | trivial
+    by_cases h1 : R.isLand o.p.name = true <;> by_cases h2 : landDest c.ps.s.g o.p.id o.zone = .battlefield <;> simp only [h1, h2, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false, Bool.false_eq_true] <;> constructor <;> first | rfl | trivial
 
 /-- 405.6g: conceding doesn't use the stack and moves no object -/
 theorem concede_no_stack (c : CS) (pl : Nat) :

@@ -138,12 +138,12 @@ theorem landC_fr (R : Rules) (c : CS) (pl i : Nat) : FR P c.ps.s (landC R c pl i
   · fr_rfl
   · rename_i o ho
     by_cases h1 : R.isLand o.p.name = true
-    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+    · by_cases h2 : landDest c.ps.s.g o.p.id o.zone = .battlefield
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; fr_rfl
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         intro x hx
-        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ .hand pl x)
-          (landDest c.ps.s.g o.p.id)).run c.ps.s.g).fcast := hx
+        have hx' : x ∈ ((EffI.first (fun x => x.p.id == o.p.id && isZ o.zone pl x)
+          (landDest c.ps.s.g o.p.id o.zone)).run c.ps.s.g).fcast := hx
         rw [first_fc] at hx'
         exact .inl hx'
     · simp only [h1, Bool.false_eq_true, ite_false]; fr_rfl

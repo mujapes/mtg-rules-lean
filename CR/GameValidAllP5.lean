@@ -205,7 +205,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
     · split; exact hcm _ _ _ rfl; exact h
     · rename_i j
       split
-      · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c (landActor s j) j h.1), h.2⟩
+      · exact ⟨cmove_prio R ctr cpy dest tgt legal X _ _ (landC_prio R s.cc.c (landActor R s j) j h.1), h.2⟩
       · exact h
     · split; exact hcm _ _ _ rfl; exact h
     · exact h

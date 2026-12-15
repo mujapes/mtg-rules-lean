@@ -155,7 +155,7 @@ def altMark : Option Nat → Game → Game
 replacement. The finder below checks zone and ownership. -/
 def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
   (R.gyc nm).orElse fun _ =>
-    if wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
+    if !R.isLand nm && wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
@@ -1088,9 +1088,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
     | .fight asg =>
       if s.pos.step = .damage && damageAnnouncementsOK s.cc asg then cm (.fight dp asg) else s
     | .land i =>                                                                      -- 305.1
-      if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield then   -- R8: the land move through the one step
+      if mayLandF R s i && ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield then   -- R8: the land move through the one step
         { s with cc := (CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X
-                         { s.cc with c := landC R s.cc.c (landActor s i) i } }   -- landC counts it (Game.tlands)
+                         { s.cc with c := landC R s.cc.c (landActor R s i) i } }   -- landC counts it (Game.tlands)
       else s
     | .band bs => if s.pos.step = .attackers then cm (.band ap bs) else s            -- 702.22c
     | .discard _ => s                                                               -- only in cleanup (514.1)
@@ -1345,9 +1345,9 @@ theorem fcstep_ok_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK
   · split; exact hcm _ _ _; exact h
   · rename_i j
     split
-    · have l := landC_ok R s.cc.c (landActor s j) j h.1 h.2.1
+    · have l := landC_ok R s.cc.c (landActor R s j) j h.1 h.2.1
       have r := cmove_ok R ctr cpy dest tgt legal X (.t (.check R.table.n s.pos.active))
-        { s.cc with c := landC R s.cc.c (landActor s j) j } l.1 l.2
+        { s.cc with c := landC R s.cc.c (landActor R s j) j } l.1 l.2
       exact ⟨r.1, r.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
     · exact h
   · split; exact hcm _ _ _; exact h

@@ -472,11 +472,11 @@ theorem landC_tr (R : Rules) (c : CS) (pl i : Nat) : TR c.ps.s (landC R c pl i).
   · rfl
   · rename_i o ho
     by_cases h1 : R.isLand o.p.name = true
-    · by_cases h2 : landDest c.ps.s.g o.p.id = .battlefield
+    · by_cases h2 : landDest c.ps.s.g o.p.id o.zone = .battlefield
       · simp only [h1, h2, ne_eq, not_true_eq_false, ite_true, ite_false]; rfl
       · simp only [h1, h2, ne_eq, not_false_eq_true, ite_true]
         show Game.tk ((EffI.first _ _).run c.ps.s.g) = _
-        rw [first_run_other _ _ _ h2 (landDest_ns _ _).1 (landDest_ns _ _).2]; exact moveFirst_tk _ _ _
+        rw [first_run_other _ _ _ h2 (landDest_ns _ _ _).1 (landDest_ns _ _ _).2]; exact moveFirst_tk _ _ _
     · simp only [h1, Bool.false_eq_true, ite_false]; rfl
 
 theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :

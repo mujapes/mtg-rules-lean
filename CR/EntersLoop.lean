@@ -52,7 +52,7 @@ theorem stack_enters_plus (g : Game) (t : Nat) (o : GO) (hf : g.objs.find? (fun 
   simp [entS, entO]
 
 /-- 614.12: entering tapped is not "becoming tapped": the land play emits only its zone event -/
-theorem toBf_event_only (g : Game) (o : GO) : (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh .hand .battlefield] := rfl
+theorem toBf_event_only (g : Game) (o : GO) : (toBf g o).evs = g.evs ++ [.zone o.p.id g.fresh o.zone .battlefield] := rfl
 
 theorem face_down_own_entry_counters (g : Game) (o : GO) (p : SB.Perm)
     (down : faceDownEntry g o = true) :

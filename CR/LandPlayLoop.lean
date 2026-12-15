@@ -21,7 +21,7 @@ variable (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zon
 
 /-- THEOREM (305.2b): with as many lands played this turn as allowed, the land input changes nothing -/
 theorem no_more_lands (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false)
-    (hn : landsAllowed R s.cc.c.ps.s.g (landActor s i) ≤ landUses s.cc.c.ps.s.g (landActor s i)) :
+    (hn : landsAllowed R s.cc.c.ps.s.g (landActor R s i) ≤ landUses s.cc.c.ps.s.g (landActor R s i)) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) = s := by
   have hm : mayLandF R s i = false := by
     simp only [mayLandF, Bool.and_eq_false_iff]; left; right
@@ -35,11 +35,11 @@ theorem only_active (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hh : a
     simp only [mayLandF, Bool.and_eq_false_iff]; left; left; left; right; simpa using hh
   simp [fcstep, hd, hm]
 
-/-- THEOREM (305.3): an accepted land play takes a land card from the acting player's hand -/
-theorem from_active_hand (s : FC) (i : Nat) (h : mayLandF R s i = true) :
-    ∃ o, findHand s.cc.c.ps.s.g (landActor s i) i = some o ∧ R.isLand o.p.name = true := by
+/-- THEOREM (305.3): an accepted land play takes a land card from a permitted zone -/
+theorem from_allowed_zone (s : FC) (i : Nat) (h : mayLandF R s i = true) :
+    ∃ o, findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i = some o ∧ R.isLand o.p.name = true := by
   simp only [mayLandF, Bool.and_eq_true] at h
-  revert h; cases findHand s.cc.c.ps.s.g (landActor s i) i with
+  revert h; cases findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i with
   | none => simp
   | some o => intro h; exact ⟨o, rfl, by simpa using h.2⟩
 
@@ -47,24 +47,24 @@ theorem from_active_hand (s : FC) (i : Nat) (h : mayLandF R s i = true) :
 is the land move landC followed by the SBA/trigger check, and landC adds exactly one to the turn's
 aggregate count (`Game.tlands`) -/
 theorem counts_one (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (h : mayLandF R s i = true)
-    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i .hand .battlefield = true) :
+    (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield = true) :
     fcstep R ctr cpy dest tgt legal X a s (.land i) =
       { s with cc := (CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X
-                       { s.cc with c := landC R s.cc.c (landActor s i) i } } ∧
-    (landC R s.cc.c (landActor s i) i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
+                       { s.cc with c := landC R s.cc.c (landActor R s i) i } } ∧
+    (landC R s.cc.c (landActor R s i) i).ps.s.g.tlands = s.cc.c.ps.s.g.tlands + 1 := by
   refine ⟨by simp [fcstep, hd, h, hmv], ?_⟩
-  obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
+  obtain ⟨o, hf, hl⟩ := from_allowed_zone R s i h
   simp only [landC, hf, hl, ite_true]; split <;> rfl
 
 /-- The land input can name a teammate's card but never an opposing player's card. -/
 theorem landActor_on_team (s : FC) (i : Nat) :
-    teamOf s.cc.c.ps.s.g (landActor s i) = teamOf s.cc.c.ps.s.g s.pos.active := by
+    teamOf s.cc.c.ps.s.g (landActor R s i) = teamOf s.cc.c.ps.s.g s.pos.active := by
   unfold landActor
   dsimp only
   split
   · rfl
   · cases h : (drawStepSeats s.pos.active s.cc.c.ps.s.g).find? (fun seat =>
-        (findHand s.cc.c.ps.s.g seat i).isSome) with
+        (findPlayableLand R s.cc.c.ps.s.g seat i).isSome) with
     | none => rfl
     | some pl =>
       have hm := List.mem_of_find?_eq_some h
@@ -77,11 +77,30 @@ theorem landActor_on_team (s : FC) (i : Nat) :
 
 /-- 805.4c: an accepted Giant land play consumes one play from its own seat only. -/
 theorem counts_seat (s : FC) (i : Nat) (h : mayLandF R s i = true) :
-    let pl := landActor s i
+    let pl := landActor R s i
     (landC R s.cc.c pl i).ps.s.g.landSeats = pl :: s.cc.c.ps.s.g.landSeats := by
-  obtain ⟨o, hf, hl⟩ := from_active_hand R s i h
+  obtain ⟨o, hf, hl⟩ := from_allowed_zone R s i h
   simp only [landC, hf, hl, ite_true]
   split <;> rfl
+
+/-- 702.187c: a costless mayhem permission extends the land play
+zone for the card's owner, with the normal timing and land allowance. -/
+theorem mayhem_land_allowed (s : FC) (i : Nat) (card : GO)
+    (mode : s.pos.step = .main1 ∨ s.pos.step = .main2)
+    (priority : activeLandPriority s = true) (empty : s.cc.c.ps.s.stack = [])
+    (limit : landUses s.cc.c.ps.s.g (landActor R s i) < landsAllowed R s.cc.c.ps.s.g (landActor R s i))
+    (hand : findHand s.cc.c.ps.s.g (landActor R s i) i = none)
+    (first : s.cc.c.ps.s.g.objs.find? (fun o =>
+      o.p.id == i && o.zone == .graveyard && o.owner == landActor R s i &&
+        R.mayhem o.p.name == some none && wasDiscardedThisTurn s.cc.c.ps.s.g (landActor R s i) i) = some card)
+    (land : R.isLand card.p.name = true) :
+    mayLandF R s i = true ∧ landOrigin R s i = .graveyard := by
+  have found : findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i = some card := by
+    simp [findPlayableLand, hand, first]
+  have zone := List.find?_some first
+  simp only [Bool.and_eq_true, beq_iff_eq] at zone
+  obtain step | step := mode <;>
+    simp [mayLandF, landOrigin, step, priority, empty, limit, found, land, zone.1.1.1.2]
 
 /-- 305.4 helpers: the board operations behind EffI.putOnto leave the count alone -/
 theorem mvBf_tlands' (g : Game) (t : Nat) : (mvBf g t).tlands = g.tlands := by
