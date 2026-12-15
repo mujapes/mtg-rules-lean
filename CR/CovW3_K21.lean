@@ -734,6 +734,27 @@ def gravestormT : KT where
   zone := .stack
   pat := fun v o _ e => (castSelfP o e).map (earlierGraves v)
 
+def fReplicate : Nat := CR.GameValidStack.replicateFlag
+
+/-- Each replicate instance names its own additional-cost index. The cast
+can pay that index repeatedly while ordinary additions stay single-use. -/
+def replicateRules (rules : Rules) (indices : Nat → List Nat) : Rules :=
+  { rules with repeatAdd := fun name index => rules.repeatAdd name index || (indices name).contains index }
+
+def replicateT : KT where
+  flag := fReplicate
+  zone := .stack
+  pat := fun view object index event => do
+    let spell ← castSelfP object event
+    let times := (view.paidAdditions spell).count index
+    if times = 0 then none else some times
+
+theorem replicate_per_instance (v : GV) (o : GO) (index name player : Nat) :
+    replicateT.pat v o index (.cast o.p.id name player) =
+      if (v.paidAdditions o.p.id).count index = 0 then none
+      else some ((v.paidAdditions o.p.id).count index) := by
+  simp [replicateT, castSelfP]
+
 def rippleT : KT := { flag := fRipple, zone := .stack, pat := fun _ o _ e => castSelfP o e }
 def modularT : KT := { flag := fModular, pat := fun _ o _ e => diesP o e }
 def graftT : KT := { flag := fGraft, pat := fun v o _ e => match e with

@@ -116,7 +116,8 @@ theorem opt_offered (R : Rules) (o : GO) (f p : Nat) (r : CostKw) (hm : (f, p) �
   obtain ⟨k, hk', hkv⟩ := List.getElem_of_mem hmem
   refine ⟨(R.adds o.p.name).length + k, by omega, ?_, ?_⟩
   · simp [ckR, List.getElem?_append_right, hk', hkv]
-  · simp [costChoiceOK, ckR]; omega
+  · by_cases repeatable : R.repeatAdd o.p.name ((R.adds o.p.name).length + k) = true <;>
+      simp [costChoiceOK, ckR, repeatable] <;> omega
 
 /-- THEOREM (118.9/601.2b, alternative cost kind): an alt keyword is offered as an alternative cost
 of the card, after its own alternative costs, and choosing it alone is a legal cost choice -/

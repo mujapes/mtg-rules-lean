@@ -115,6 +115,7 @@ structure GV where
   cleanups : Nat := 0   -- W3b: Game.cleanups (turn tag)
   onTurn : Nat → Nat → Bool := (· == ·) -- turn representative and seat being tested
   stackCreature : Nat → Option Bool := fun _ => none -- current creature type of a spell
+  paidAdditions : Nat → List Nat := fun _ => []
 
 /-- W3 (702.1, 603.2, 113.6k): one row of the triggered-keyword table. An object with a keyword
 instance (flag, parameter) in its live parameterised keyword list (kwP6, layer 6) in zone `zone`
@@ -2471,7 +2472,7 @@ def stackCreatureNow (g : Game) (id : Nat) : Option Bool :=
 /-- W3: the view a trigger condition reads -/
 def Game.view (g : Game) : GV :=
   ⟨g.objs, g.pls, g.evs, g.tst, g.apl, g.ext, fun i => ((g.objs.find? (·.p.id == i)).map (kwP6 g)).getD [],
-   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups, seatAllowed g, stackCreatureNow g⟩
+   fun i => ((g.objs.find? (·.p.id == i)).map (kw6 g)).getD 0, g.pctr, g.cleanups, seatAllowed g, stackCreatureNow g, fun id => (g.addp.lookup id).getD []⟩
 
 /-- the object with id i anywhere in the game -/
 def objById (g : Game) (i : Nat) : Option GO := g.objs.find? fun o => o.p.id == i

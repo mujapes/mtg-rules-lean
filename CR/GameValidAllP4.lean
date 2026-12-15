@@ -16,10 +16,11 @@ namespace CR.GameValidAll
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- 601.2b: an alternative cost the card offers (at most one: it is a single choice), additional
-costs the card offers, each chosen at most once -/
+costs the card offers, each nonrepeatable cost chosen at most once -/
 def costChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Bool :=
   (match alt with | some j => decide (j < (R.alts nm).length) | none => true) &&
-  adds.all (fun j => decide (j < (R.adds nm).length)) && adds.Nodup
+  adds.all (fun j => decide (j < (R.adds nm).length)) &&
+  (adds.filter fun j => !R.repeatAdd nm j).Nodup
 
 /-- 601.2b (R30, GAPS 336 (2)): an alternative cost whose availability depends on the game (spectacle 702.137a
 "if an opponent lost life this turn", ...) is offered only when its condition holds now for the caster -/

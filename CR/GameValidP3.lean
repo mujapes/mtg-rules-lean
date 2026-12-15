@@ -673,6 +673,7 @@ structure Rules where
   manaReplacement : Game → GO → MAb → Mana := fun _ _ a => a.out
   mtrig : Game → GO → MAb → Mana := fun _ _ _ => {}   -- 605.1b/605.4a (R30, GAPS 325): the mana added by triggered mana abilities in force that trigger on activating mana ability a of o (they resolve at once, no stack)
   adds : Nat → List Cost := fun _ => []     -- 118.8/601.2b: optional additional costs (kicker etc.), each at most once
+  repeatAdd : Nat → Nat → Bool := fun _ _ => false -- 702.56a: additional cost indices that may be paid repeatedly
   divs : Nat → Nat → Nat := fun _ _ => 0   -- 601.2d: amount card nm in mode md divides among its targets (0 = no division)
   extra : TurnPos → Option TurnPos := fun _ => none   -- 500.10: an effect adds a step right after this one (the new step's position)
   skips : TurnPos → Bool := fun _ => false   -- 500.11/614.10: steps skipped by effects ("skip your untap step")

@@ -16,9 +16,10 @@ open CR.Gm CR.GameValid
 
 def stormFlag : Nat := 207
 def gravestormFlag : Nat := 216
+def replicateFlag : Nat := 250
 
 def copyTriggerEntry (g : Game) (entry : Nat × Nat) : Bool :=
-  isKT entry && !isGT entry && (g.kwT[ktJ entry]?).any (fun row => row.flag == stormFlag || row.flag == gravestormFlag)
+  isKT entry && !isGT entry && (g.kwT[ktJ entry]?).any (fun row => row.flag == stormFlag || row.flag == gravestormFlag || row.flag == replicateFlag)
 
 /-- Reuse spell copying for each copy, preserving its choices and
 allocating a separate stack identity each time. -/

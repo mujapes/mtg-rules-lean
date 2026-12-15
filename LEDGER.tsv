@@ -1948,8 +1948,8 @@ rule	class	status	theorem	needs	note
 702.55b	behaviour	proved	CovW3_K21h.haunt_eff	BK/702.55-Haunt	cited only in module header KwRecords4 | W3 open: as 702.55a | W3d: "the creature it haunts" = the link written by its haunt ability (haunts), whatever the creature is now
 702.55c	behaviour	proved	CovW3_K21h.haunted_dies	BK/702.55-Haunt	W3 open: haunted-creature triggers from exile: kw rows can function in exile (zone field) but need the haunt link of 702.55a | W3d: a haunt card's ability referring to the haunted creature is a kw row functioning in exile (zone .exile), controlled by the card's owner
 702.56	heading	open			
-702.56a	behaviour	open	CostCompose.replicateCopies	helper unwired; needs replicate copies trigger	helper unwired; needs replicate copies trigger | W2 open: replicate copies per payment: copy trigger (W3); adds Nodup allows one payment per index (no "any number of times")
-702.56b	behaviour	open		BK/702.56-Replicate	cited only in module header KwRecords4 | W2 open: as 702.56a
+702.56a	behaviour	partial	CovW3_K21.replicate_per_instance; GameValidStack.resolveTriggeredCopies_preserves	helper unwired; needs replicate copies trigger	Configured replicate indices can be paid any number of times. Each trigger copies the spell once per payment using the ordinary copy path. Copying after the original leaves the stack is open.
+702.56b	behaviour	proved-guarded	CovW3_K21.replicate_per_instance	BK/702.56-Replicate	Each configured replicate instance reads only its own additional-cost index, so unpaid instances do not trigger and other instances do not increase its copy count.
 702.57	heading	open			cited only in module header Foretell
 702.57a	behaviour	proved	CovW2c_K23.forecast_hand	BK/702.57-Forecast	cited only in module header KwKinds | W2: proved
 702.57b	behaviour	partial	CovW2c_K23.forecast_outside_upkeep; CovW2c_K23.forecast_used	BK/702.57-Forecast	Configured forecast abilities check the owner’s upkeep and one activation per ability each turn. Public reveal duration and persistence across a card leaving and reentering the hand remain open.
