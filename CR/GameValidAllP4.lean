@@ -151,11 +151,18 @@ def altMark : Option Nat → Game → Game
 
 /-! ## 601.3 (R35, GAPS 344): casting a card from its owner's graveyard under its own permission -/
 
-/-- A discard receipt can add a graveyard permission without an exile
-replacement. The finder below checks zone and ownership. -/
+/-- A discard receipt supplies a spell permission without an exile
+replacement. The graveyard finder checks the card's zone and owner. -/
+def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
+  if !R.isLand nm && wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
+
 def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
-  (R.gyc nm).orElse fun _ =>
-    if !R.isLand nm && wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
+  (R.gyc nm).orElse fun _ => mayhemPermission R g pl i nm
+
+/-- The announced cost selects among permissions with different costs. -/
+def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
+  ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
+    (mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
@@ -184,12 +191,12 @@ def gyP (R : Rules) (g : Game) (pl i : Nat) : Game :=
 /-- 601.3/118.9a: under the permission the spell is cast for the permission's alternative cost (none = its
 mana cost), and that cost is offered only there (a flashback cost is not a way to cast it from the hand) -/
 def gyChoiceOK (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Bool :=
-  if gyUse R g pl i then (match gyPermission R g pl i nm with | some p => alt == p.1 | none => false)
+  if gyUse R g pl i then (gyPermissionAtCost R g pl i nm alt).isSome
   else (match R.gyc nm with | some (some j, _) => alt != some j | _ => true) && mayhemChoiceOK R nm alt
 
 /-- what the cast records when it goes through: (caster, card id, exile it instead?) -/
-def gxOf (R : Rules) (g : Game) (pl i nm : Nat) : Option (Nat × Nat × Bool) :=
-  if gyUse R g pl i then some (pl, i, ((gyPermission R g pl i nm).map (·.2)).getD false) else none
+def gxOf (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Nat × Nat × Bool) :=
+  if gyUse R g pl i then (gyPermissionAtCost R g pl i nm alt).map (fun p => (pl, i, p.2)) else none
 
 /-- the marks: the permission row (Game.ext 10) and, for an "exile it instead" permission, the row
 [spell id] (Game.ext 11, the spell about to get id g.fresh) read by GameValidStack.exZ -/
@@ -1128,7 +1135,7 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           let ok := phyPaymentOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           if ok then
-            { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
+            { s with cc := fcAct (castR s R o.p.name x k) ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (.t (.base (.cast (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i))) { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX R o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) },
                      chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs,
                      kicks := (s.cc.c.ps.s.g.fresh, adds) :: s.kicks,
                      dvs := (s.cc.c.ps.s.g.fresh, dv) :: s.dvs,

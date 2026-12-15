@@ -92,9 +92,14 @@ theorem no_row (g : Game) (pl i : Nat) (h : gycFor g pl i = false) : findGyc g p
 /-- 601.3e/118.9a: from the graveyard the spell is cast for exactly the permission's alternative cost
 (none = its mana cost) -/
 theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (p : Option Nat × Bool)
-    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some p) :
+    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some p)
+    (noMayhem : mayhemPermission R g pl i nm = none) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = p.1 := by
-  unfold gyChoiceOK; rw [if_pos hu, gyPermission_of_gyc _ _ _ _ _ _ hp]; simp
+  by_cases sameCost : alt = p.1
+  · subst alt
+    simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
+  · have reversed : p.1 ≠ alt := Ne.symm sameCost
+    simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, sameCost, reversed]
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/
@@ -105,10 +110,10 @@ theorem gy_alt_only_there (R : Rules) (g : Game) (pl i nm j : Nat) (b : Bool)
 
 /-- the cast records (caster, card, exile?) exactly when it uses the permission -/
 theorem gx_some (R : Rules) (g : Game) (pl i nm : Nat) (a : Option Nat) (ex : Bool) (hu : gyUse R g pl i = true)
-    (hp : R.gyc nm = some (a, ex)) : gxOf R g pl i nm = some (pl, i, ex) := by
-  unfold gxOf; rw [if_pos hu, gyPermission_of_gyc _ _ _ _ _ _ hp]; rfl
+    (hp : R.gyc nm = some (a, ex)) : gxOf R g pl i nm a = some (pl, i, ex) := by
+  simp [gxOf, hu, gyPermissionAtCost, hp]
 
-theorem gx_none (R : Rules) (g : Game) (pl i nm : Nat) (hu : gyUse R g pl i = false) : gxOf R g pl i nm = none := by
+theorem gx_none (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (hu : gyUse R g pl i = false) : gxOf R g pl i nm alt = none := by
   unfold gxOf; rw [if_neg (by simp [hu])]
 
 /-- the marks: an exiling permission records the spell about to get id g.fresh in Game.ext 11 -/
@@ -192,9 +197,9 @@ theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (nonland : R.isLand o.p.name = false) (mayhem : R.mayhem o.p.name = some cost)
     (discarded : wasDiscardedThisTurn g pl i = true) :
     findCast (gyP R g pl i) pl i = some o ∧
-    gyChoiceOK R g pl i o.p.name cost = true ∧ gxOf R g pl i o.p.name = some (pl, i, false) := by
+    gyChoiceOK R g pl i o.p.name cost = true ∧ gxOf R g pl i o.p.name cost = some (pl, i, false) := by
   have permission : gyPermission R g pl i o.p.name = some (cost, false) := by
-    simp [gyPermission, noOtherAbility, nonland, mayhem, discarded]
+    simp [gyPermission, mayhemPermission, noOtherAbility, nonland, mayhem, discarded]
   have used : gyUse R g pl i = true := by
     simp [gyUse, gyObj, noOtherCast, found, permission]
   refine ⟨?_, ?_, ?_⟩
@@ -203,8 +208,16 @@ theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     unfold findGyc gycFor
     rw [if_pos (by simp)]
     exact found
-  · simp [gyChoiceOK, used, permission]
-  · simp [gxOf, used, permission]
+  · simp [gyChoiceOK, gyPermissionAtCost, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
+  · simp [gxOf, gyPermissionAtCost, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
+
+/-- A distinct Mayhem cost selects Mayhem even if the card has an
+exiling permission for another cost. -/
+theorem mayhem_cost_selects_permission (R : Rules) (g : Game) (pl i nm : Nat) (a b : Option Nat)
+    (used : gyUse R g pl i = true) (other : R.gyc nm = some (a, true)) (distinct : a ≠ b)
+    (mayhem : mayhemPermission R g pl i nm = some (b, false)) :
+    gyChoiceOK R g pl i nm b = true ∧ gxOf R g pl i nm b = some (pl, i, false) := by
+  simp [gyChoiceOK, gxOf, used, gyPermissionAtCost, other, distinct, mayhem]
 
 /-- A matching card name alone never supplies mayhem permission. -/
 theorem mayhem_without_receipt (R : Rules) (g : Game) (pl i : Nat) (o : GO)
@@ -212,6 +225,6 @@ theorem mayhem_without_receipt (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (noOtherAbility : R.gyc o.p.name = none)
     (missing : wasDiscardedThisTurn g pl i = false) : gyUse R g pl i = false := by
   apply no_perm R g pl i o found
-  simp [gyPermission, noOtherAbility, missing]
+  simp [gyPermission, mayhemPermission, noOtherAbility, missing]
 
 end CR.GraveCastLoop

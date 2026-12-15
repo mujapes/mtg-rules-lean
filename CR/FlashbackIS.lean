@@ -49,6 +49,6 @@ theorem no_gy_use (R : Rules) (isIS kw) (hR : R.gyc = gycIS isIS kw) (g : Game) 
     (noMayhem : R.mayhem o.p.name = none) (hk : kw o.p.name = some (.flashback j)) (hi : isIS o.p.name = false) : gyUse R g pl i = false :=
   no_perm R g pl i o ho (by
     have h := fb_needs_is isIS kw _ j hk hi
-    simp [gyPermission, hR, h, noMayhem])
+    simp [gyPermission, mayhemPermission, hR, h, noMayhem])
 
 end CR.FlashbackIS
