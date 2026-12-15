@@ -28,7 +28,7 @@ theorem gate_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     (hc : castGate R s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
   have hc' : castGate (ckR R o) s.cc.c.ps.s.g s.pos o.p.name md alt adds (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i || fd) = false := hc
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false, Bool.false_and]
 
 /-- the gate with no split second on the stack is the card data's coupling -/
 theorem gate_eq (R : Rules) (g : Game) (pos : TurnPos) (nm md : Nat) (alt : Option Nat) (adds : List Nat) (fr : Bool) (hs : ssOn g = false) :
