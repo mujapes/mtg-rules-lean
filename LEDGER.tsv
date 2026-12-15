@@ -1004,7 +1004,7 @@ rule	class	status	theorem	needs	note
 510.1e	behaviour	proved	CovW3_K02c.all_or_nothing	S510-CombatDamageStep	W3: the whole assignment is checked: the damage move deals it all or nothing (fightAsg)
 510.2	behaviour	proved	DmgResult.damageStepR_plain		
 510.3	behaviour	proved	SplitR101a.damage_priority	S510-CombatDamageStep	R101 (a)
-510.3a	behaviour	open	CovR95a.triggers_before_priority	triggers_before_priority general (FC has no step); need combat-damage step-indexed theorem	W0b -> W3: missing hook: declaration events (declEvs/logC) exist, but no loop theorem ties them to trigC collection and stacking before the active player's priority (settleC after CMove.apply); needs the W3 trigC table | W3 open: the general CovW3_K02b.decl_triggers covers any move whose log extends the previous one; for the combat damage move the prefix lemma for damageStepR (combat damage events appended) is not proved
+510.3a	behaviour	proved-guarded	CovW3_K02b.fight_logs; CovW3_K02b.decl_triggers	triggers_before_priority general (FC has no step); need combat-damage step-indexed theorem	The accepted combat damage move appends damage and replacement events to the history. Its first trigger round reads those events and stacks eligible registered triggers before the priority window ends.
 510.4	behaviour	proved	DesigGrants.kwNow_kw6		
 511.1	behaviour	proved	CovW3_K01d.end_of_combat_no_tba	S511-EndofCombatStep	W0b -> W3: missing hook: end of combat TBA-free + priority to active needs entW identity on endCombat (GameValidAllP1 entW) — W3 | W3: entering the end of combat step changes nothing (no turn-based action); the active player then gets priority (CovW3_K01b.advance_enters)
 511.2	behaviour	proved	PhaseOrder.endCombat_last		

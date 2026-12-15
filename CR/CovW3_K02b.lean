@@ -1,3 +1,4 @@
+import CR.NoBackInTime
 import CR.CovW3_K05
 /-!
 # W3 K02/K05: declaration triggers on the loop (508.1m, 508.2, 508.2b, 509.1i, 509.2a, 603.3)
@@ -50,6 +51,61 @@ theorem block_logs (R : Rules) (ctr cpy dest tgt legal X) (dp : Nat) (B : List (
   split
   · rename_i h; simp only [List.isEmpty_iff] at h; rw [h, List.append_nil]; rfl
   · rfl
+
+private theorem damageReplacement_prefix (sp : SB.Perm) (pick)
+    (rows : List (Rep Prim)) (source : Nat) (g : Game) (primitive : Prim) :
+    g.evs <+: (ReplDmg.primGR sp pick rows source g primitive).evs := by
+  have writeBack (off : Nat) (trace : List (Nat × Nat × Nat)) :
+      g.evs <+: (ReplDmg.wbB source primitive off trace g).evs := by
+    have same : (ReplGame.wbG (ReplDmg.trG off trace) (Gm.wbG (ReplDmg.trC off trace) g)).evs = g.evs := by
+      unfold ReplGame.wbG
+      split <;> exact NoBackInTime.wbG_evs' _ _
+    unfold ReplDmg.wbB ReplGame.prevLog
+    split
+    · rw [same]; exact List.prefix_refl _
+    · refine ⟨ReplGame.prevEvs g (.prim source primitive) (ReplDmg.trG off trace), ?_⟩
+      simp only [same]
+  unfold ReplDmg.primGR
+  split
+  · exact NoBackInTime.primRD_prefix _ _ _ _ _ _
+  · split
+    · exact List.prefix_refl _
+    · split
+      · exact writeBack _ _
+      · exact (writeBack _ _).trans (NoBackInTime.primD_prefix _ _ _ _)
+
+private theorem damageStepR_prefix (X : RCtx) (base : Game) (dealers : List Nat)
+    (assignments : List (Nat × Tgt × Nat)) :
+    base.evs <+: (damageStepR X base dealers assignments).evs := by
+  let apply (g : Game) (a : Nat × Tgt × Nat) :=
+    ReplDmg.primGR (srcOf base a.1) (X.pick (chooser base a))
+      (X.reps base (srcOf base a.1)) a.1 g (toPrim a)
+  have each (g : Game) (a : Nat × Tgt × Nat) : g.evs <+: (apply g a).evs :=
+    damageReplacement_prefix _ _ _ _ _ _
+  have batch : ∀ (assignments : List (Nat × Tgt × Nat)) (g : Game),
+      g.evs <+: (assignments.foldl apply g).evs := by
+    intro assignments
+    induction assignments with
+    | nil => intro g; exact List.prefix_refl _
+    | cons a rest ih => intro g; exact (each g a).trans (ih (apply g a))
+  exact batch _ _
+
+/-- 510.3a: the fight move preserves the old log and appends the damage
+and replacement events that the priority window reads. -/
+theorem fight_logs (R ctr cpy dest tgt legal X) (defender : Nat)
+    (assignments : List (Nat × Tgt × Nat)) (cc : CC) :
+    ∃ events, ((CMove.fight defender assignments).apply R ctr cpy dest tgt legal X cc).c.ps.s.g.evs =
+      cc.c.ps.s.g.evs ++ events := by
+  have log : ((CMove.fight defender assignments).apply R ctr cpy dest tgt legal X cc).c.ps.s.g.evs =
+      ((CMove.fight defender assignments).apply0 R ctr cpy dest tgt legal X cc).c.ps.s.g.evs := by
+    rfl
+  rw [log]
+  simp only [CMove.apply0]
+  split
+  · obtain ⟨events, eq⟩ := damageStepR_prefix X cc.c.ps.s.g (stepDealersC cc)
+      (fightAsgC cc (stepDealersC cc) assignments)
+    exact ⟨events, eq.symm⟩
+  · exact ⟨[], by simp⟩
 
 /-- the input's own announcement steps only add to the log -/
 theorem prep_pre (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (gr : (Nat × Nat) → List Nat) (cc : CC) (es : List Event) :
