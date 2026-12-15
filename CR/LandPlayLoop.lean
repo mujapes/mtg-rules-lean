@@ -148,4 +148,53 @@ theorem one_land_default (g : Game) (pl : Nat) (h1 : R.extraP pl = 0) (h2 : ∀ 
 theorem at_least_one (g : Game) (pl : Nat) : 1 ≤ landsAllowed R g pl := by
   unfold landsAllowed; omega
 
+/-- A resolving instruction can direct a player to play a land from a
+zone they can play it from. This uses the same turn allowance as the
+ordinary special action and needs no priority check during resolution. -/
+def landFromEffectAllowed (R : Rules) (g : Game) (player id : Nat) : Bool :=
+  seatAllowed g g.apl player && decide (landUses g player < landsAllowed R g player) &&
+    (findPlayableLand R g player id).any (fun card => R.isLand card.p.name)
+
+private def countLandFrom (start player id : Nat) (g : Game) : Game :=
+  if (g.evs.drop start).any (fun
+      | .zone old _ _ _ => old == id
+      | _ => false) then
+    { g with tlands := g.tlands + 1, landSeats := player :: g.landSeats }
+  else g
+
+private theorem countLandFrom_book (start player id : Nat) : BookOnly (countLandFrom start player id) := by
+  intro g
+  unfold countLandFrom
+  split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+def playLandFromEffect (R : Rules) (player id : Nat) : EffI :=
+  .look (fun g => if landFromEffectAllowed R g player id then g.evs.length + 1 else 0) fun
+    | 0 => .prims 0 []
+    | start + 1 => .seq (.move id .battlefield)
+        (.book (countLandFrom start player id) (countLandFrom_book start player id))
+
+theorem effect_land_over_limit (R : Rules) (g : Game) (player id : Nat)
+    (limit : landsAllowed R g player ≤ landUses g player) :
+    (playLandFromEffect R player id).run g = g := by
+  have denied : landFromEffectAllowed R g player id = false := by
+    simp [landFromEffectAllowed, Nat.not_lt.mpr limit]
+  simp [playLandFromEffect, EffI.run, denied, runPrims]
+
+theorem effect_land_on_own_turn (R : Rules) (g : Game) (player id : Nat)
+    (offTurn : seatAllowed g g.apl player = false) :
+    (playLandFromEffect R player id).run g = g := by
+  simp [playLandFromEffect, EffI.run, landFromEffectAllowed, offTurn, runPrims]
+
+theorem effect_land_counts (R : Rules) (g : Game) (player id new : Nat) (fromZone toZone : Zone)
+    (allowed : landFromEffectAllowed R g player id = true)
+    (moved : .zone id new fromZone toZone ∈ ((EffI.move id .battlefield).run g).evs.drop g.evs.length) :
+    ((playLandFromEffect R player id).run g).tlands = ((EffI.move id .battlefield).run g).tlands + 1 ∧
+    ((playLandFromEffect R player id).run g).landSeats = player :: ((EffI.move id .battlefield).run g).landSeats := by
+  simp only [playLandFromEffect, EffI.run, allowed, if_true]
+  change (countLandFrom g.evs.length player id ((EffI.move id .battlefield).run g)).tlands = _ ∧
+    (countLandFrom g.evs.length player id ((EffI.move id .battlefield).run g)).landSeats = _
+  unfold countLandFrom
+  rw [if_pos (List.any_eq_true.mpr ⟨_, moved, by simp⟩)]
+  exact ⟨rfl, rfl⟩
+
 end CR.LandPlayLoop

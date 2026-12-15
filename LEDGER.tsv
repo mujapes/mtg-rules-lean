@@ -681,7 +681,7 @@ rule	class	status	theorem	needs	note
 304.5	behaviour	proved	CovW2_K03b.instant_ability	S304-Instants	cited only in module header CastGate | W2: proved
 305.1	behaviour	proved	GameLand.land_needs_active_priority		
 305.2	behaviour	proved	CastGate.extra_lands		
-305.2a	behaviour	open		S305-Lands	cited only in module header DayNightPrev | W2 open: lands played this turn counts only landC (Game.tlands); lands played by effects/special actions are not counted (needs every play path to bump tlands)
+305.2a	behaviour	partial	LandPlayLoop.counts_one; LandPlayLoop.effect_land_over_limit; LandPlayLoop.effect_land_counts	Shared special-action and resolution land allowance	The ordinary play and the resolving play instruction use the same per-turn allowance, without counting a put instruction. The resolving instruction uses the player’s existing permitted zones.
 305.2b	behaviour	proved	LandPlayLoop.no_more_lands		
 305.3	behaviour	proved	LandPlayLoop.only_active		
 305.4	behaviour	proved	LandPlayLoop.mvBf_tlands'		
