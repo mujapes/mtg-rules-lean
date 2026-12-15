@@ -174,12 +174,15 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
     (attacking : attacker ∈ s.cc.atk)
     (opponent : opposingTeam (gOf s) s.cc.c.ps.active player = true)
     (live : liveP (gOf s) player = true) (seated : player < (gOf s).pls.length)
-    (outside : inR M n (gOf s) s.pos.active player = false) :
+    (outside : inR M n (gOf s) s.pos.active player = false)
+    (unconfigured : (gOf s).ext combatRangeTag = []) :
     mgate M n s (.attack [(attacker, .pl player)]) = false ∧
       reatkOK s.cc (attacker, .pl player) = true := by
   constructor
   · simp [mgate, atkIn, defOK_inR outside]
-  · simp [reatkOK, atkTgtOK, defOf, attacking, gOf] at opponent live seated ⊢
+  · change s.cc.c.ps.s.g.ext combatRangeTag = [] at unconfigured
+    simp [reatkOK, atkTgtOK, defOf, attacking, configuredReselectionInRange, unconfigured]
+    dsimp [gOf] at opponent live seated
     exact ⟨⟨opponent, live⟩, seated⟩
 
 /-- On a four-seat table with range one, seat two is out of reach

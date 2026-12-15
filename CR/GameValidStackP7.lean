@@ -770,10 +770,43 @@ def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
     (permOf s.c.ps.s.g e.1).any (fun p => !p.hasType SB.CT.battle &&
       (defOf s.c.ps.s.g s.prot (s.dfd e.2)).any (fun d => seatAllowed s.c.ps.s.g d p.ctrl))
 
+/-- Per-seat range settings for the canonical combat loop. An omitted
+seat has unlimited range. -/
+def combatRangeTag : Nat := 175
+
+def withCombatRanges (g : Game) (ranges : Nat → Option Nat) : Game :=
+  let rows := (List.range g.pls.length).filterMap fun seat =>
+    (ranges seat).map fun range => [(seat : Int), (range : Int)]
+  { g with ext := fun tag => if tag == combatRangeTag then rows else g.ext tag }
+
+private def combatRange (g : Game) (seat : Nat) : Option Nat :=
+  (g.ext combatRangeTag).findSome? fun row => match row with
+    | [player, range] => if player = (seat : Int) then some range.toNat else none
+    | _ => none
+
+def configuredReselectionInRange (s : CC) (e : Nat × ATgt) : Bool :=
+  let g := s.c.ps.s.g
+  if (g.ext combatRangeTag).isEmpty then true
+  else
+    match permOf g e.1 with
+    | none => false
+    | some attacker =>
+      match combatRange g attacker.ctrl with
+      | none => true
+      | some range =>
+        let ring := (List.range g.pls.length).filter (liveP g)
+        let reachable := inRange ring range attacker.ctrl
+        let objectReachable := fun id => (permOf g id).any (fun p => reachable p.ctrl)
+        match e.2 with
+        | .pl player => reachable player
+        | .pw walker => objectReachable walker
+        | .battle battle => objectReachable battle && (protNow g s.prot battle).any reachable
+
 /-- W3b (508.7c): a reselected attack target must be an opponent of the attacking creature's
 controller (the active player), a planeswalker an opponent controls or a battle an opponent protects -/
 def reatkOK (s : CC) (e : Nat × ATgt) : Bool :=
-  s.atk.contains e.1 && atkTgtOK s.c.ps.s.g s.prot s.c.ps.s.g.pls.length s.c.ps.active e.2
+  s.atk.contains e.1 && (atkTgtOK s.c.ps.s.g s.prot s.c.ps.s.g.pls.length s.c.ps.active e.2 &&
+    configuredReselectionInRange s e)
 
 /-- 508.4: creatures put onto the battlefield attacking join combat without being declared (no
 508.1 costs or restrictions, no "whenever attacks" triggers); 508.4c a noncreature never joins.

@@ -206,7 +206,7 @@ theorem reselected_destination_has_opposing_defender (s : CC) (id : Nat)
       defender < g.pls.length := by
   obtain ⟨_, legal, _⟩ := changed_destination_has_legal_reselection s id changed
   simp only [reatkOK, atkTgtOK, Bool.and_eq_true] at legal
-  have eligible := legal.2.2
+  have eligible := legal.2.1.2
   cases defended : defOf s.c.ps.s.g s.prot ((absorbR true s).dfd id) with
   | none => simp [defended] at eligible
   | some defender =>
@@ -269,7 +269,7 @@ theorem reselected_planeswalker_has_opposing_controller (s : CC) (id walker : Na
   | some p =>
     simp only [permanent, Option.map_some, Option.any_some, Bool.and_eq_true,
       decide_eq_true_eq] at legal
-    exact ⟨p, permanent, legal.2.1, legal.2.2.1.1, legal.2.2.1.2, legal.2.2.2⟩
+    exact ⟨p, permanent, legal.2.1.1, legal.2.1.2.1.1, legal.2.1.2.1.2, legal.2.1.2.2⟩
 
 /-- Reselecting a battle requires a current battle permanent and a live
 opposing protector. The permanent and protector are separate witnesses. -/
@@ -285,7 +285,7 @@ theorem reselected_battle_has_permanent_and_protector (s : CC) (id battle : Nat)
   rw [target] at legal
   simp only [reatkOK, atkTgtOK, Bool.and_eq_true] at legal
   refine ⟨?_, ?_⟩
-  · have present := legal.2.1
+  · have present := legal.2.1.1
     cases permanent : permOf s.c.ps.s.g battle with
     | none => simp [permanent] at present
     | some p => exact ⟨p, rfl, by simpa [permanent] using present⟩
