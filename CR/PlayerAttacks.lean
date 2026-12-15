@@ -103,6 +103,19 @@ def playerAttacksWith (player creature : Nat) : GPat := fun _ ev => match ev wit
   | .creatureAttacksTarget a ap _ => ap == player && a == creature
   | _ => false
 
+/-- Trigger pattern for a creature declared as the only attacker of a given player. -/
+def whenAttacksPlayerAlone (creature defender : Nat) : GPat := fun _ event =>
+  event == .ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender]
+
+example (source : GO) :
+    (attacksPlayerAloneEvs [11, 12, 13] (fun id =>
+      if id = 11 then .pl 1 else if id = 12 then .pw 1 else .pl 2)).any
+      (whenAttacksPlayerAlone 11 1 source) = true := rfl
+
+example (source : GO) :
+    (attacksPlayerAloneEvs [11, 12] (fun _ => .pl 1)).any
+      (whenAttacksPlayerAlone 11 1 source) = false := rfl
+
 /-- 506.6: read a combat's declaration events and count only creatures
 declared directly against the specified player. -/
 def attacksPlayerAlone (events : List CR.Event) (creature defender : Nat) : Bool :=

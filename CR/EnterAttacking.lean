@@ -58,7 +58,7 @@ theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : L
       attackExertEvs before after ++
         ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
           attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a] ++
-          goadedAttackEvents before [a]) := by
+          goadedAttackEvents before [a] ++ attacksPlayerAloneEvs [a] after.dfd) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
 
 /-- Record the controller's proposed destination when the entry effect

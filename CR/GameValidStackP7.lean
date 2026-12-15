@@ -1118,11 +1118,28 @@ theorem mem_goadedAttackEvents (before : CC) (declared : List Nat) (attacker : N
       apply List.mem_map.mpr
       exact ⟨attacker, by simp [present, goaded], rfl⟩
 
+def attacksPlayerAloneTag : Nat := 180
+
+def attacksPlayerAloneEvs (attackers : List Nat) (target : Nat → ATgt) : List Event :=
+  let direct := attackers.eraseDups.filterMap fun attacker =>
+    (directPlayer (target attacker)).map fun player => (attacker, player)
+  direct.filterMap fun (attacker, player) =>
+    if (direct.filter (·.2 == player)).length == 1 then
+      some (.ext attacksPlayerAloneTag [Int.ofNat attacker, Int.ofNat player])
+    else none
+
+@[simp] theorem unblocked_not_mem_attacksPlayerAloneEvs (attackers : List Nat)
+    (target : Nat → ATgt) (attacker : Nat) :
+    Event.unblocked attacker ∉ attacksPlayerAloneEvs attackers target := by
+  intro present
+  obtain ⟨⟨_, _⟩, _, emitted⟩ := List.mem_filterMap.mp present
+  split at emitted <;> split at emitted <;> simp at emitted
+
 def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
   attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
     creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared ++
-    goadedAttackEvents before declared
+    goadedAttackEvents before declared ++ attacksPlayerAloneEvs declared after.dfd
 
 /-- Card data puts (246, 0) in the layered ability parameters when
 the permanent may be exerted as it attacks. -/
