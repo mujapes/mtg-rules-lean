@@ -1283,7 +1283,7 @@ rule	class	status	theorem	needs	note
 614.1d	behaviour	proved	EntersAsPart.one_event		R114: credited (theorem states 614.1d)
 614.1e	behaviour	partial	FaceUpLoop.turn_as_instruction_first	S614-ReplacementEffects	A resolving turn effect can run an instruction from the prospective face during the turn. The special action still needs automatic dispatch.
 614.2	heading	open	GameValidStackP7.dmg_src_noreps	S614-ReplacementEffects	heading/cross-reference
-614.3	behaviour	open		S614-ReplacementEffects	W1 open: no casting restriction on replacement-generating spells: no statement on the cast path written in W1
+614.3	behaviour	partial	ReplRules.once_gone; shield_left; expired_row_cannot_replace	S614-ReplacementEffects	The replacement table drops used one-shot effects, subtracts prevention that was used, and excludes effects whose cleanup duration has passed. The absence of separate casting or activation restrictions has no dedicated proof.
 614.4	behaviour	proved	NoBackInTime.primRD_prefix		
 614.5	behaviour	proved	ReplaceM.used_once		R112: restated on the machine (ReplaceM.used_once)
 614.6	behaviour	proved	DestroyLoop.sba_replaced_kept		
