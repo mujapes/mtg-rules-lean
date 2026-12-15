@@ -835,6 +835,7 @@ CR/SortFilter
 CR/Soulbond
 CR/SoulshiftLoop
 CR/Sourceless
+CR/SpecialActionDelay
 CR/SpecialLater
 CR/SpecialNoStack
 CR/SpecialTiming

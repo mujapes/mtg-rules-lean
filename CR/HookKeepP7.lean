@@ -46,7 +46,8 @@ theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
     HK c.ps.s.g (specialActionApply a pos c pl).ps.s.g := by
   have base : HK c.ps.s.g (specialActionBase a pos c pl).ps.s.g :=
     saRun_hk (specialActionAt a pos) pl c.ps.s.g h
-  unfold specialActionApply
+  change HK c.ps.s.g (specialActionMove a pos c pl).ps.s.g
+  unfold specialActionMove
   dsimp only
   split
   · rename_i id _

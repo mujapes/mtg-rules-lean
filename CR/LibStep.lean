@@ -35,6 +35,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hbring : ∀ (w : WG) player id, Rel w
       { w with g := bringOut w.g player (fun card => card.p.id == id) .hand })
     (hdiscard : ∀ (w : WG) player id, Rel w { w with g := specialDiscardG w.g player id })
+    (hDelayed : ∀ (c : CS) ds, Rel c.ps.s (addSpecialActionDelays c ds).ps.s)
     (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
@@ -102,6 +103,8 @@ by
         apply trans (ht _ _ _ _ _)
         have base := hgs (specialActionAt (R.sa k) s.pos) pl
         unfold specialActionApply
+        apply trans (hDelayed _ _)
+        unfold specialActionMove
         dsimp only
         split
         · exact trans (hbring _ _ _) base

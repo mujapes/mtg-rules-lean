@@ -322,7 +322,8 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
           obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
           have keeps := (specialActionAt (R.sa k) s.pos).hh pl s.cc.c.ps.s.g o
           rw [keeps.2.2.2.1, keeps.2.2.2.2]; exact h o hm
-        unfold specialActionApply
+        apply seats_objs (g := (specialActionMove (R.sa k) s.pos s.cc.c pl).ps.s.g) rfl
+        unfold specialActionMove
         dsimp only
         split
         · rename_i id htake

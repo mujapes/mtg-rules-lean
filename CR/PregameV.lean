@@ -371,7 +371,7 @@ theorem companionAction_once (seats : Nat) (pos : TurnPos) (c : CS) (player : Na
     companionAvailable (specialActionApply (companionAction seats) pos c player).ps.s.g player = none := by
   have marked : (specialActionApply (companionAction seats) pos c player).ps.s.g.ext =
       (specialActionBase (companionAction seats) pos c player).ps.s.g.ext := by
-    unfold specialActionApply
+    unfold specialActionApply addSpecialActionDelays specialActionMove
     dsimp only
     split
     · rename_i id htake
@@ -399,7 +399,7 @@ theorem companionAction_moves (seats player id : Nat) (pos : TurnPos) (c : CS)
     after.outside = rest ∧ newOut card player .hand c.ps.s.g.fresh ∈ after.objs ∧
     after.evs = c.ps.s.g.evs ++ [.zone card.p.id c.ps.s.g.fresh .outside .hand] := by
   have hnbf (o : GO) : nbf .hand o = true := rfl
-  simp [specialActionApply, specialActionBase, specialActionAt, SAct.run, companionAction,
+  simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, SAct.run, companionAction,
     setGame, bringOut, finishOutsideEntry, hnbf, hseat, havailable, hpick]
 
 theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl key : Nat)

@@ -213,7 +213,8 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
       split
       · unfold fcRound
         have kept : (specialActionApply (R.sa key) s.pos s.cc.c pl).ps.s.g.fcast = s.cc.c.ps.s.g.fcast := by
-          unfold specialActionApply
+          change (specialActionMove (R.sa key) s.pos s.cc.c pl).ps.s.g.fcast = s.cc.c.ps.s.g.fcast
+          unfold specialActionMove
           dsimp only
           split
           · exact bringOut_fc _ _ _ _

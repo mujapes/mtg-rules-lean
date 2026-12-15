@@ -839,7 +839,7 @@ def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : 
 def specialDiscardG (g : Game) (player id : Nat) : Game :=
   discardWithReplacement g player id
 
-def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+def specialActionMove (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let edited := specialActionBase action pos c player
   let game := match action.takeOutside player c.ps.s.g with
     | some id => bringOut edited.ps.s.g player (fun card => card.p.id == id) .hand
@@ -847,6 +847,16 @@ def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) :
       | none => edited.ps.s.g
       | some id => specialDiscardG edited.ps.s.g player id
   setGame game edited
+
+def addSpecialActionDelays (c : CS) (delays : List DT) : CS :=
+  let g := c.ps.s.g
+  setGame { g with dnew := match delays with
+    | [] => g.dnew
+    | d :: ds => g.dnew ++ d :: ds } c
+
+def specialActionApply (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
+  let moved := specialActionMove action pos c player
+  addSpecialActionDelays moved (action.delayed player c.ps.s.g moved.ps.s.g)
 
 theorem bringOutHand_ok (c : CS) (player id : Nat) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     let after := setGame (bringOut c.ps.s.g player (fun card => card.p.id == id) .hand) c
@@ -866,12 +876,12 @@ theorem bringOutHand_ok (c : CS) (player id : Nat) (h : Inv c) (h6 : Valid₆ c.
         cases token
   exact ⟨⟨hv.1, hv.2, ht⟩, v6_of_back c.ps.s _ (EffI.back e c.ps.s.g) (fun x hx _ => hx) h6⟩
 
-theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
+private theorem specialActionMove_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
     (h : Inv c) (h6 : Valid₆ c.ps.s) :
-    Inv (specialActionApply action pos c player) ∧ Valid₆ (specialActionApply action pos c player).ps.s := by
+    Inv (specialActionMove action pos c player) ∧ Valid₆ (specialActionMove action pos c player).ps.s := by
   have base : Inv (specialActionBase action pos c player) ∧ Valid₆ (specialActionBase action pos c player).ps.s :=
     sactC_ok (specialActionAt action pos) player (specialActionPaid action pos c player) h h6
-  unfold specialActionApply
+  unfold specialActionMove
   dsimp only
   split
   · exact bringOutHand_ok _ _ _ base.1 base.2
@@ -881,5 +891,16 @@ theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player :
       have d := discardWithReplacement_ok player id (specialActionBase action pos c player).ps.s
         ⟨base.1.1, base.1.2.1, base.1.2.2, base.2⟩
       exact ⟨⟨d.1, d.2.1, d.2.2.1⟩, d.2.2.2⟩
+
+private theorem addSpecialActionDelays_ok (c : CS) (delays : List DT)
+    (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (addSpecialActionDelays c delays) ∧ Valid₆ (addSpecialActionDelays c delays).ps.s :=
+  ⟨h, h6⟩
+
+theorem specialActionApply_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
+    (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (specialActionApply action pos c player) ∧ Valid₆ (specialActionApply action pos c player).ps.s := by
+  obtain ⟨hm, hm6⟩ := specialActionMove_ok action pos c player h h6
+  exact addSpecialActionDelays_ok _ _ hm hm6
 
 end CR.GameValidAll

@@ -360,7 +360,7 @@ theorem pd_payment (pos : TurnPos) (c : CS) (pl : Nat) :
     simp only [specialActionReady, planarDie, Option.all_some, Bool.and_eq_true] at h
     exact h.2
   · intro pool h
-    simp [specialActionApply, specialActionBase, specialActionPaid, planarDie, setGame, h]
+    simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionPaid, planarDie, setGame, h]
 
 /-- 116.2i / 901.9: an effect's die events do not increase the special-action fee. -/
 theorem pd_effect_count (g : Game) (turn pl roller face : Nat) :
@@ -419,7 +419,7 @@ theorem pd_blank_action (pos : TurnPos) (c : CS) (player : Nat)
     (specialActionApply planarDie pos c player).ps.s.g.evs =
       c.ps.s.g.evs ++ [Event.roll player 6 (c.ps.s.g.dieO c.ps.s.g.nRand 6) 2,
         Event.ext planarRollTag [(pos.turn : Int), (player : Int)]] := by
-  simp [specialActionApply, specialActionBase, specialActionAt, setGame, SAct.run, planarDie, pdEvs, hc, hp]
+  simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, setGame, SAct.run, planarDie, pdEvs, hc, hp]
 
 /-- THEOREM (901.9b, 311.7, 107.12, 311.5, 901.6): the {CHAOS} face: chaos ensues, and with the chaos row in
 the game's inherent table every face-up plane's chaos ability triggers, controlled by the planar

@@ -648,6 +648,7 @@ structure SAct where
   takeOutside : Nat → Game → Option Nat := fun _ _ => none -- card id to bring into the acting owner’s hand
   discardCard : Nat → Game → Option Nat := fun _ _ => none -- card id to discard from the acting player’s hand
   stamps : Nat → Game → Nat := fun _ _ => 0 -- timestamp values consumed by the action
+  delayed : Nat → Game → Game → List DT := fun _ _ _ => [] -- delayed abilities from taking the action
 
 /-- the game after special action a taken by pl -/
 def SAct.run (a : SAct) (pl : Nat) (g : Game) : Game :=

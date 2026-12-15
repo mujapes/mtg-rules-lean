@@ -85,7 +85,7 @@ theorem discardThisCard_taken (R ctr cpy dest tgt legal X active) (s : FC) (play
   unfold saRes
   rw [hr, if_pos hok]
   congr
-  simp [specialActionApply, specialActionBase, specialActionAt, specialActionPaid, setGame,
+  simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, specialActionPaid, setGame,
     SAct.run, discardThisCard]
 
 end CR.SpecialLater
