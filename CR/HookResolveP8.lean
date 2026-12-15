@@ -60,11 +60,12 @@ creature passes joinOK into CC.atk (and prune keeps it: joinOK says it is on the
 theorem absorb_prune_atk (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.joinAtk.drop s.joined)
     (hj : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (prune (absorb s)).atk := by
   have hb : onBfId s.c.ps.s.g e.1 = true := by simp [joinOK] at hj; exact hj.1.1
-  simp only [prune, absorb, absorbB, absorbA, List.mem_filter, List.mem_append, List.mem_map]
+  simp only [prune, absorb, absorbB, absorbA, List.mem_filter, List.mem_append, List.mem_eraseDups, List.mem_map]
   refine ⟨?_, hb⟩
   by_cases hc : s.atk.contains e.1 = true
   · exact Or.inl (by simpa using hc)
-  · exact Or.inr ⟨e, ⟨he, by simpa [hj] using hc⟩, rfl⟩
+  · have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e hj
+    exact Or.inr ⟨e, ⟨he, by simpa [eligible] using hc⟩, rfl⟩
 
 /-- 508.4 inside the pass move: a row the move's resolution appended to joinAtk (beyond the
 rows already absorbed) whose creature passes joinOK is attacking (CC.atk) when the move ends -/
@@ -81,7 +82,8 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
     simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, prior, pass] using he
   have hj' : joinOK prior.c.ps.s.g prior.c.ps.active e = true := by
     simpa only [CMove.apply, setGame, absorbM, absorbR, absorb, absorbB, absorbA, prune, pruneRegenerated, joinOK,
-      onBfId, permOf, joinTgtOK, seatAllowed, teamTurns, shared, teamOf, prior, pass] using hj
+      onBfId, permOf, joinTgtOK, seatAllowed, teamTurns, shared, teamOf, respectsJoinSpecifications,
+      joinSpecifications, prior, pass] using hj
   have keeps := absorb_prune_atk prior e he' hj'
   have membership := List.mem_filter.mp keeps
   refine List.mem_filter.mpr ⟨(pruneRegenerated_attacker _ _ _).mpr ⟨membership.1, hr⟩, membership.2⟩

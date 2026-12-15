@@ -17,12 +17,12 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 
 /-- the general form: an object that no new entry lets join stays out of the attackers -/
 theorem not_join (s : CC) (i : Nat) (ha : i ∉ s.atk)
-    (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e = false) :
+    (hn : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinOK s.c.ps.s.g s.c.ps.active e s.joined = false) :
     i ∉ (absorb s).atk := by
   intro h
   rcases List.mem_append.mp h with h | h
   · exact ha h
-  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp h)
     simp only [List.mem_filter, Bool.and_eq_true] at he
     rw [hn e he.1 rfl] at he; exact Bool.false_ne_true he.2.1
 
@@ -44,9 +44,23 @@ theorem battle_never (s : CC) (i : Nat) (p : SB.Perm) (ha : i ∉ s.atk)
     rw [he, hp]; simp [hb]
   simp [joinOK, this]
 
+/-- 506.3g: a resolving join effect cannot create a block by a battle,
+even when the battle also has the creature type. -/
+theorem battle_never_joins_block (s : CC) (id attacker : Nat) (p : SB.Perm)
+    (battle : permOf s.c.ps.s.g id = some p) (typeBattle : p.hasType SB.CT.battle = true)
+    (absent : (id, attacker) ∉ s.blk) : (id, attacker) ∉ (absorb s).blk := by
+  intro joined
+  have blocked : (id, attacker) ∈ s.blk ++
+      (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s)) := joined
+  rcases List.mem_append.mp blocked with already | added
+  · exact absent already
+  · have accepted := (List.mem_filter.mp added).2
+    have same : permOf (absorbA s).c.ps.s.g id = some p := battle
+    simp [joinBlkOK, same, typeBattle] at accepted
+
 /-- 506.3c: every entry for i names an attack target that is gone or of the wrong kind: never attacking -/
 theorem bad_target_never (s : CC) (i : Nat) (ha : i ∉ s.atk)
-    (ht : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinTgtOK s.c.ps.s.g (joinTgt e.2) = false) :
+    (ht : ∀ e ∈ s.c.ps.s.g.joinAtk.drop s.joined, e.1 = i → joinTgtOK s.c.ps.s.g (joinDestination e.2) = false) :
     i ∉ (absorb s).atk := by
   apply not_join s i ha
   intro e he hi

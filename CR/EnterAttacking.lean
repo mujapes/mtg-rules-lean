@@ -10,7 +10,10 @@ theorem joined_attacks (s : CC) (e : Nat × Nat × Nat) (he : e ∈ s.c.ps.s.g.j
     (hb : joinOK s.c.ps.s.g s.c.ps.active e = true) : e.1 ∈ (absorb s).atk := by
   by_cases hc : s.atk.contains e.1 = true
   · exact List.mem_append_left _ (List.contains_iff_mem.mp hc)
-  · apply List.mem_append_right; apply List.mem_map.mpr
+  · apply List.mem_append_right
+    apply List.mem_eraseDups.mpr
+    apply List.mem_map.mpr
+    have eligible := joinOK_suffix s.c.ps.s.g s.c.ps.active s.joined e hb
     exact ⟨e, List.mem_filter.mpr ⟨he, by simp_all⟩, rfl⟩
 
 /-- THEOREM (508.4c): something that is not a creature on the battlefield never joins -/
@@ -19,7 +22,7 @@ theorem noncreature_never_joins (s : CC) (i : Nat) (hn : onBfId s.c.ps.s.g i = f
   intro h
   rcases List.mem_append.mp h with h | h
   · exact ha h
-  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp h)
     simp only [List.mem_filter, Bool.and_eq_true] at he
     simp [joinOK, hn] at he
 
@@ -56,5 +59,13 @@ theorem one_declared_with_prior (before after : CC) (ap prior a : Nat) (decl : L
         ([.attacks a, .attacksAlone a ap, .playerAttacks ap] ++ attackPlayerEvs ap [a] after.dfd ++
           attackedTargetEvs [a] after.dfd ++ creatureAttackEvs ap [a] after.dfd ++ battleDefenderEvents after [a]) := by
   simp [declEvs, attackDeclarationEvs, hbefore, hafter, hne, attackEvs, CR.Exal.alone, List.eraseDups_cons]
+
+/-- Record the controller's proposed destination when the entry effect
+says only that the creature enters attacking. An explicit specification
+for that entry takes precedence over this choice. -/
+def joinByChoice (attacker : Nat) : ATgt → EffI
+  | .pl player => .joinAtk attacker 3 player
+  | .pw walker => .joinAtk attacker 4 walker
+  | .battle battle => .joinAtk attacker 5 battle
 
 end CR.EnterAttacking

@@ -685,11 +685,53 @@ theorem protect_rejects_teammate (R ctr cpy dest tgt legal X who b pl) (s : CC)
       by_cases hc : p.ctrl = who <;> simp [hp, hc, opposingTeam, h]
   simp [hb]
 
-/-- 508.4/506.3 (R21): a joinAtk entry joins combat only if it is a creature on the battlefield
-(506.3a/508.4c), controlled by the attacking (active) player (506.3b), not a battle (506.3f), and
-its attack target is legal (506.3c); otherwise it entered the battlefield but never attacks -/
-def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) : Bool :=
-  onBfId g e.1 && (permOf g e.1).any (fun p => seatAllowed g ap p.ctrl && !p.hasType SB.CT.battle) && joinTgtOK g (joinTgt e.2)
+/-- A row with kind 3, 4 or 5 carries a controller's choice of player,
+planeswalker or battle. Kinds 0, 1 and 2 specify those targets. -/
+def chosenJoinTarget (kind : Nat) : Bool := decide (3 ≤ kind ∧ kind ≤ 5)
+
+def joinDestination (encoded : Nat × Nat) : ATgt :=
+  joinTgt (if chosenJoinTarget encoded.1 then encoded.1 - 3 else encoded.1, encoded.2)
+
+def joinSpecifications (g : Game) (since id : Nat) : List (Nat × Nat × Nat) :=
+  (g.joinAtk.drop since).filter (fun row => row.1 == id && !chosenJoinTarget row.2.1)
+
+def respectsJoinSpecifications (g : Game) (since : Nat) (entry : Nat × Nat × Nat) : Bool :=
+  let specified := joinSpecifications g since entry.1
+  (specified.isEmpty || !chosenJoinTarget entry.2.1) &&
+    specified.all (fun row => joinDestination row.2 == joinDestination entry.2)
+
+/-- A battlefield creature controlled by the active side joins only
+when its target is legal and satisfies every specification of this entry. -/
+def joinOK (g : Game) (ap : Nat) (e : Nat × Nat × Nat) (since : Nat := 0) : Bool :=
+  onBfId g e.1 && (permOf g e.1).any (fun p => seatAllowed g ap p.ctrl && !p.hasType SB.CT.battle) &&
+    (joinTgtOK g (joinDestination e.2) && respectsJoinSpecifications g since e)
+
+theorem joinOK_suffix (g : Game) (ap since : Nat) (e : Nat × Nat × Nat)
+    (eligible : joinOK g ap e = true) : joinOK g ap e since = true := by
+  have subset : (joinSpecifications g since e.1).Sublist (joinSpecifications g 0 e.1) := by
+    unfold joinSpecifications
+    rw [List.drop_zero]
+    exact List.Sublist.filter _ (List.drop_sublist _ _)
+  simp only [joinOK, respectsJoinSpecifications, Bool.and_eq_true, Bool.or_eq_true] at eligible ⊢
+  refine ⟨eligible.1, eligible.2.1, ?_, ?_⟩
+  · rcases eligible.2.2.1 with empty | specified
+    · left
+      have none : joinSpecifications g 0 e.1 = [] := List.isEmpty_iff.mp empty
+      exact List.isEmpty_iff.mpr (List.sublist_nil.mp (none ▸ subset))
+    · exact Or.inr specified
+  · exact List.all_eq_true.mpr (fun row present =>
+      List.all_eq_true.mp eligible.2.2.2 row (subset.subset present))
+
+theorem specified_join_destination (g : Game) (ap since : Nat) (entry specified : Nat × Nat × Nat)
+    (eligible : joinOK g ap entry since = true)
+    (pending : specified ∈ g.joinAtk.drop since) (source : specified.1 = entry.1)
+    (required : chosenJoinTarget specified.2.1 = false) :
+    joinDestination entry.2 = joinDestination specified.2 := by
+  have record : specified ∈ joinSpecifications g since entry.1 :=
+    List.mem_filter.mpr ⟨pending, by simp [source, required]⟩
+  simp only [joinOK, respectsJoinSpecifications, Bool.and_eq_true] at eligible
+  have agrees := List.all_eq_true.mp eligible.2.2.2 specified record
+  exact (beq_iff_eq.mp agrees).symm
 
 /-- W3b (509.4a, 506.3e): a creature put onto the battlefield blocking attacker a is blocking only if it
 is a creature on the battlefield, a is still attacking, and its controller is a defending player for a
@@ -711,10 +753,10 @@ block events: they never "blocked"; 509.4a/506.3e: only when legal), and reselec
 attacker attacks (508.7: no new attack, no event; 508.7c: only when legal) -/
 def absorbA (s : CC) : CC :=
   let g := s.c.ps.s.g
-  let nw := (g.joinAtk.drop s.joined).filter fun e => joinOK g s.c.ps.active e && !s.atk.contains e.1
-  { s with atk := s.atk ++ nw.map (·.1), joined := g.joinAtk.length,
+  let nw := (g.joinAtk.drop s.joined).filter fun e => joinOK g s.c.ps.active e s.joined && !s.atk.contains e.1
+  { s with atk := s.atk ++ (nw.map (·.1)).eraseDups, joined := g.joinAtk.length,
            dfd := fun i => match nw.find? (·.1 == i) with
-             | some e => joinTgt e.2 | none => s.dfd i }
+             | some e => joinDestination e.2 | none => s.dfd i }
 
 /-- W3b (509.4): the creatures put onto the battlefield blocking join the blocks when legal -/
 def absorbB (s1 : CC) : CC :=

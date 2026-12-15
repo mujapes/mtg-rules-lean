@@ -88,10 +88,11 @@ theorem absent_player_never_attacked (s : CC) (i : Nat) (ha : i ∉ s.atk)
   intro h
   rcases List.mem_append.mp h with h | h
   · exact ha h
-  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp h)
     simp only [List.mem_filter, Bool.and_eq_true] at he
     obtain ⟨n, hn, hl⟩ := hx e he.1 rfl
-    have : joinTgtOK s.c.ps.s.g (joinTgt e.2) = false := by rw [hn]; exact hl
+    have : joinTgtOK s.c.ps.s.g (joinDestination e.2) = false := by
+      simpa [joinDestination, chosenJoinTarget, hn, joinTgt, joinTgtOK] using hl
     simp [joinOK, this] at he
 
 /-- THEOREM (602.5): a player can't begin to activate an ability that is prohibited from being
