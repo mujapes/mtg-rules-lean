@@ -228,4 +228,28 @@ private def siegeDefeatCast : FC :=
   (objById g 3).any (fun o => o.zone == .battlefield && o.p.name == 11) &&
     g.tback.contains (3, 1)
 
+#guard
+  let damageKey : Nat × Nat := (3, 0)
+  let effect (key : Nat × Nat) : EffI :=
+    if key = damageKey then EffI.prims 3 [Prim.dmg 0 4] else siegeDefeatRules.eff key
+  let damageRules := { siegeDefeatRules with eff := effect }
+  (configureSiegeDefeat damageRules siegeDefeatGame).any fun (rules, board) =>
+    let spell : SB.Perm :=
+      { id := damageKey.1, ctrl := 0, name := 12, tough := 0, damage := 0, dt := false,
+        legend := false, creatureOrBattle := false, ctype := 2 ^ SB.CT.instant }
+    let casting := { board with objs := board.objs ++ [{ zone := .stack, p := spell }], fresh := 4 }
+    let priority : PS :=
+      { s := { g := casting, stack := [damageKey] }, active := 0, holder := 1, passes := 1 }
+    let start : FC :=
+      { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [{}, {}] } } }
+    let pass (state : FC) := fcstepF rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false state (.m .pass)
+    let waiting := pass start
+    let window := waiting.cc.c.ps.s
+    let resolved := (pass (pass waiting)).cc.c.ps.s.g
+    (findBf window.g 0).any (fun o => o.p.defense == 0) &&
+      window.stack.length == 1 && window.stack.all (fun key => key.1 == 0 && isKT key) &&
+      resolved.objs.any (fun o => o.zone == .exile && o.p.name == 10 &&
+        freeTransformedFor resolved 0 o.p.id)
+
 end CR.CovW1_K16

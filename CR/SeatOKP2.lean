@@ -340,6 +340,12 @@ theorem move_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : Move) (c : CS) 
   | mana pl src k paying => exact activateMana_seats _ _ c pl src k h
   | pass => exact gpass_seats _ _ _ (fun x s hs => effOf_seats R.eff hR.1 x s hs) c.ps h
 
+theorem syncSiegePending_seats {n : Nat} (s : WG) (h : Seats n s.g) :
+    Seats n (syncSiegePending s).g :=
+  map_seats _ _ (keepF _ (fun o => by
+    unfold syncSiegePendingObject
+    split <;> exact ⟨rfl, rfl⟩)) h
+
 theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS) (h : Seats n c.ps.s.g) :
     Seats n (m.apply R c).ps.s.g := by
   cases m with
@@ -354,9 +360,7 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
     intro x hx
     exact map_seats _ _ (by exact keepF _ (fun o => by unfold attackF; dsimp only; split <;> simp)) h x hx
   | damage ds asg => exact runPrims_seats 0 _ _ h
-  | check k active =>
-    apply window_seats R.abil k active
-    exact map_seats _ _ (keepF _ (fun o => by unfold syncSiegePendingObject; split <;> exact ⟨rfl, rfl⟩)) h
+  | check k active => exact window_seats R.abil k active _ (syncSiegePending_seats c.ps.s h)
 
 /-- payment effects never give anything to a new player (seatOK holds for each) -/
 theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by

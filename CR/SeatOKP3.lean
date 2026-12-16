@@ -96,7 +96,7 @@ theorem advStepX_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (a : B
 theorem settleC_seats {n : Nat} (R : Rules) (c : CS) (h : Seats n c.ps.s.g) : Seats n (settleC R c).ps.s.g := by
   unfold settleC; split
   · exact h
-  · exact window_seats R.abil _ _ _ h
+  · exact window_seats R.abil _ _ _ (syncSiegePending_seats c.ps.s h)
 
 /-- 305.1: a land comes in under the player whose hand it was in -/
 theorem landC_seats {n : Nat} (R : Rules) (c : CS) (pl i : Nat) (h : Seats n c.ps.s.g) : Seats n (landC R c pl i).ps.s.g := by
@@ -174,7 +174,9 @@ theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n 
   refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
   show (effLoop s R k).seatOK n
   suffices safe : (effLoop0 s R k).seatOK n by
-    unfold effLoop replaceLoopEffect
+    intro start
+    refine ⟨?_, trivial⟩
+    unfold replaceLoopEffect
     split
     · exact ReplKeep.replT_seat n _ safe
     · exact ReplKeep.rangedReplacement_seat n _ _ _ safe

@@ -151,7 +151,9 @@ theorem effLoop_NG (R : Rules) (hctx : ∀ ap np k e, NG P e → NG P (R.effCtx 
     (hP : ∀ x : Pm, x.2.2 = some .library → P x) : ∀ s y, NG P (effLoop s R y) := by
   intro s y
   suffices safe : NG P (effLoop0 s R y) by
-    unfold effLoop replaceLoopEffect
+    intro start
+    refine ⟨?_, fun g x hx => .inl hx⟩
+    unfold replaceLoopEffect
     split
     · exact ReplKeep.replT_NG P _ safe
     · exact ReplKeep.rangedReplacement_NG P _ _ _ safe

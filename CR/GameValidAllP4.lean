@@ -619,8 +619,27 @@ theorem planar_source_range_exempt (s : FC) (entry : Nat × Nat) (source : GO) (
   apply replaceLoopEffect_without_range
   simp [effectRangeController, found, exempt]
 
+private def protectDefeatedSiege (s : WG) (start : Nat) (g : Game) (o : GO) : GO :=
+  if onBf o && o.p.siege && o.p.defense == 0 &&
+      (g.evs.drop start).any (fun event => (wnew s g (ktFires g event)).any fun waiting =>
+        let key := waiting.ab
+        key.1 == o.p.id && isKT key && !isGT key &&
+          (g.kwT[ktJ key]?).any (fun row => row.flag == siegeDefeatFlag) &&
+          waitingAccepted s g waiting) then
+    { o with p := { o.p with chapterPending := true } }
+  else o
+
+/-- Retain a Siege through resolution's state-based actions if the effect
+has just triggered its defeat ability. The ordinary trigger round still
+collects and puts the ability on the stack from the original event log. -/
+def protectSiegeDefeat (s : WG) (effect : EffI) : EffI :=
+  .look (·.evs.length) fun start =>
+    .seq effect (.gen (protectDefeatedSiege s start) id
+      (by intro g o; unfold protectDefeatedSiege; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
 def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
-  replaceLoopEffect s k (effLoop0 s R k)
+  protectSiegeDefeat s.cc.c.ps.s (replaceLoopEffect s k (effLoop0 s R k))
 
 def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
 /-- 601.2f (R27): cost reductions (k generic) apply last, to the total with X, never below zero -/

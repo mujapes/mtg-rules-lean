@@ -20,7 +20,7 @@ board the action made, with the stack exactly as it was before the action -/
 theorem sa_no_stack (s : FC) (pl k : Nat) (hd : s.cc.c.ps.stepDone = false)
     (hok : specialActionReady (R.sa k) s.pos s.cc.c pl = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
-      (fcstep R ctr cpy dest tgt legal X a s (.sa pl k)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
+      (fcstep R ctr cpy dest tgt legal X a s (.sa pl k)).cc.c.ps.s.stack = (siegePriorityWindow R.abil R.table.n s.pos.active t).stack := by
   refine ⟨(trigC R.abil R.tmore R.tonce s.cc.c.ps.s.g { s.cc with c := specialActionApply (R.sa k) s.pos s.cc.c pl }).c.ps.s, rfl, ?_⟩
   simp only [fcstep, hd, Bool.false_eq_true, ite_false, hok, ite_true]; rfl
 
@@ -35,7 +35,7 @@ window run with the stack as it was -/
 theorem land_no_stack (s : FC) (i : Nat) (hd : s.cc.c.ps.stepDone = false) (hm : mayLandF R s i = true)
     (hmv : ReplGame.moveOK s.cc.c.ps.s.g i (landOrigin R s i) .battlefield = true) :
     ∃ t : WG, t.stack = s.cc.c.ps.s.stack ∧
-      (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.s.stack = (window (wsys R.abil) R.table.n s.pos.active t).stack := by
+      (fcstep R ctr cpy dest tgt legal X a s (.land i)).cc.c.ps.s.stack = (siegePriorityWindow R.abil R.table.n s.pos.active t).stack := by
   refine ⟨(landReady R s.cc (landActor R s i) i).c.ps.s, ?_, ?_⟩
   · show (landC R s.cc.c (landActor R s i) i).ps.s.stack = _
     unfold landC; split
