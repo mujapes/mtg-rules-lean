@@ -1,4 +1,5 @@
 import CR.TransformLoop
+import CR.CovW1b_K14
 import CR.GameValidAllP5
 /-!
 # Transform and convert on the game loop
@@ -146,6 +147,99 @@ theorem convert_event (can face i) (g : Game) (allowed : can g i = true)
       ((convertF can face i).run g).down = g.down := by
   exact ⟨tfF_event _ _ _ _ _ (by simp [canTurnOver, battlefield, allowed, up]) battlefield,
     tfF_down _ _ _ _ true⟩
+
+private def mergedTurnMembers (g : Game) (id : Nat) : List GO :=
+  g.objs.filter (fun o => (o.p.id == id && onBf o) || (o.partOf == some id && o.zone == .phased))
+
+private def nextMergedFace (g : Game) (o : GO) : Option SB.Perm := do
+  if o.lay != Lay.tdfc || downNow g o.p.id then none else
+    let face ← if backUp g o.p.id then o.nrm else o.alt[0]?
+    if face.nonperm then none else some face
+
+/-- 731.2i: each eligible transforming component turns, using its
+own other face, while the merged permanent keeps its identity. -/
+def mergedTurnPlan (g : Game) (id : Nat) (converted : Bool) : List (Nat × SB.Perm) :=
+  let members := mergedTurnMembers g id
+  if members.length < 2 || !faceTurnPermitted g id ||
+      (!converted && dayNightTransformLocked g id) then []
+  else members.filterMap fun o => (nextMergedFace g o).map (fun face => (o.p.id, face))
+
+private def mergedTurnObject (id : Nat) (converted : Bool) (g : Game) (o : GO) : GO :=
+  let plan := mergedTurnPlan g id converted
+  if plan.isEmpty then o
+  else if o.p.id == id && onBf o then
+    let top := (CovW1b_K14.mergeTopComponent g id).map (·.p.id) |>.getD id
+    let original := if top == id then o.cvo else (plan.lookup id).or o.cvo
+    let visible := (plan.lookup top).map (fun face => wear face o.p)
+    { o with cvo := original, p := { visible.getD o.p with ts := g.fresh } }
+  else if let some face := plan.lookup o.p.id then { o with p := wear face o.p }
+  else o
+
+private theorem mergedTurnObject_kept (id : Nat) (converted : Bool) (g : Game) :
+    Kept (mergedTurnObject id converted g) := by
+  intro o
+  unfold mergedTurnObject
+  dsimp only
+  split
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · split
+    · cases selected : (mergedTurnPlan g id converted).lookup
+          (((CovW1b_K14.mergeTopComponent g id).map (·.p.id)).getD id) <;> simp [selected, wear]
+    · split
+      · simp [wear]
+      · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+private def mergedTurnBook (id : Nat) (converted : Bool) (g : Game) : Game :=
+  let plan := mergedTurnPlan g id converted
+  if plan.isEmpty then g else
+    let retained := g.tback.filter (fun (old, _) => (plan.lookup old).isNone)
+    let backs := plan.filterMap (fun (component, _) =>
+      if backUp g component then none else some (component, 1))
+    StickerClock.renew { g with
+      tback := retained ++ backs
+      fresh := g.fresh + 1
+      evs := g.evs ++ [faceTurnEvent id converted] } id
+
+private theorem mergedTurnBook_only (id : Nat) (converted : Bool) : BookOnly (mergedTurnBook id converted) := by
+  intro g
+  unfold mergedTurnBook
+  dsimp only
+  split
+  · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+  · refine ⟨rfl, ?_, rfl, rfl, rfl⟩
+    simp [StickerClock.renew]
+    omega
+
+def transformMergedF (id : Nat) (converted : Bool := false) : EffI :=
+  .gen (mergedTurnObject id converted) (mergedTurnBook id converted)
+    (mergedTurnObject_kept id converted) (mergedTurnBook_only id converted)
+
+theorem transform_merged_no_change (g : Game) (id : Nat) (converted : Bool)
+    (nothing : mergedTurnPlan g id converted = []) : (transformMergedF id converted).run g = g := by
+  have keep : mergedTurnObject id converted g = (fun o => o) := by
+    funext o
+    simp [mergedTurnObject, nothing]
+  simp [transformMergedF, EffI.run, genRun, mergedTurnBook, nothing, keep, List.map_id_fun]
+
+def transformWithComponents (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
+    (id : Nat) (converted : Bool := false) : EffI :=
+  .look (fun g => if (mergedTurnMembers g id).length ≥ 2 then 1 else 0) fun merged =>
+    if merged = 1 then transformMergedF id converted else transformF can face id converted
+
+private def mergedTransformExample : Game :=
+  let base : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
+  let front := { base with id := 2, name := 2 }
+  let card : GO :=
+    { zone := .phased, token := false, p := front, lay := Lay.tdfc,
+      nrm := some front, alt := [{ front with name := 3 }], partOf := some 1 }
+  { objs := [{ zone := .battlefield, token := false, p := base }, card]
+    pls := [], fresh := 3 }
+
+example :
+    let result := (transformMergedF 1 true).run mergedTransformExample
+    (backUp result 1, backUp result 2, (objById result 2).map (·.p.name), result.evs) =
+      (false, true, some 3, [faceTurnEvent 1 true]) := by decide
 
 /-! ## 701.27i: a choice made as a face turns -/
 
