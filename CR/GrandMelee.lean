@@ -297,7 +297,8 @@ private def gameInWindow (shared : Game) (window : StackWindow) : Game :=
     tlands := previous.tlands
     landSeats := previous.landSeats
     atkB := previous.atkB
-    ext := fun tag => if tag = concurrentBattleAttacksTag then previous.ext tag else shared.ext tag }
+    ext := fun tag => if tag == concurrentBattleAttacksTag || tag == concurrentSiegeTriggersTag then
+      previous.ext tag else shared.ext tag }
 
 private def liveAbilityRecords (window : StackWindow) : List (Nat × (Nat × Nat) × List Tgt) :=
   let state := window.state.cc.c.ps.s
@@ -383,7 +384,7 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
   let live := current.fcast.map castPermissionKey
   let previous := state.game.fcast.map castPermissionKey
   let origins := (live.filter fun key => !previous.contains key).map fun key => (key, marker)
-  { game := current
+  { game := setConcurrentSiegeTriggers current []
     windows := state.windows.map fun window =>
       if window.marker.number == marker then next else
         { window with state.cc.c.ps.s.g.atkB := retainBattleAttacks current window.state.cc.c.ps.s.g.atkB }
@@ -394,11 +395,17 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
     deferredExtraTurns := state.deferredExtraTurns }
 
 private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWindow :=
-  let otherCombats := state.windows.flatMap fun other =>
-    if other.marker.number != window.marker.number && other.marker.takingTurn
-    then retainBattleAttacks state.game other.state.cc.c.ps.s.g.atkB else []
+  let otherWindows := state.windows.filter fun other =>
+    other.marker.number != window.marker.number && other.marker.takingTurn
+  let otherCombats := otherWindows.flatMap fun other =>
+    retainBattleAttacks state.game other.state.cc.c.ps.s.g.atkB
+  let otherSources := state.game.objs.filterMap fun o =>
+    if onBf o && o.p.siege && otherWindows.any (fun other =>
+      siegeHasLocalPendingTrigger { other.state.cc.c.ps.s with g := gameInWindow state.game other } o.p.id) then
+      some o.p.id else none
   { window with
-    state.cc.c.ps.s.g := setOtherBattleAttacks window.state.cc.c.ps.s.g otherCombats
+    state.cc.c.ps.s.g := setConcurrentSiegeTriggers
+      (setOtherBattleAttacks window.state.cc.c.ps.s.g otherCombats) otherSources
     state.cc.c.pools := state.pools
     state.cc.c.snow := state.snow
     state.cc.c.ps.s.efresh := max state.nextAbilityEntry window.state.cc.c.ps.s.efresh
@@ -423,10 +430,14 @@ def passCanonicalStack (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
     let loaded := loadWindow state window
     let localState := { loaded.state with cc.c.ps.s.g := gameInWindow state.game loaded }
     let configured := rulesC localState rules
-    let resolve := effT (fun entry => (configured.eff entry, ctr entry, cpy entry)) dest (tgtC localState tgt) legal
+    let resolve (entry : Nat × Nat) (before : WG) : WG :=
+      let after := effT (fun key => (configured.eff key, ctr key, cpy key)) dest (tgtC localState tgt) legal entry before
+      let next : CC := { localState.cc with c.ps.s := after }
+      let waiting := trigC configured.abil configured.tmore configured.tonce before.g next
+      syncSiegePending waiting.c.ps.s
     let prepare := fun (c : CS) =>
       wardPay configured { c with ps.passes := passLimit configured.table.n c.ps.s.g - 1 }
-    match passStack rules.table rules.abil resolve state.game player (loadWindow state window) prepare with
+    match passStack rules.table rules.abil resolve state.game player loaded prepare with
     | none => state
     | some next =>
       let announced := GameLeaveAll.annFC rules ctr cpy dest tgt legal context next.state
@@ -483,6 +494,52 @@ example :
     ((objById result.game 11).map (·.zone) == some .graveyard) &&
       (result.windows.map (·.state.cc.c.ps.s.stack) == [[], [(99, 1)]]) &&
       (result.windows.map (·.state.cc.c.ps.holder) == [0, 3])
+
+#guard
+    let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let battlePerm : SB.Perm :=
+      { id := 9, ctrl := 1, name := 9, tough := 0, damage := 0, dt := false, legend := false,
+        creatureOrBattle := true, siege := true, defense := 4, ctype := 2 ^ SB.CT.battle }
+    let battle : GO := { owner := 1, zone := .battlefield, p := battlePerm }
+    let spellPerm : SB.Perm :=
+      { id := 10, ctrl := 2, name := 10, tough := 0, damage := 0, dt := false, legend := false }
+    let spell : GO := { owner := 2, zone := .stack, p := spellPerm }
+    let game := withCombatRanges { objs := [spell, battle], pls := List.replicate 5 live, fresh := 11 }
+      (fun _ => some 1)
+    let priority : PS :=
+      { s := { g := game, stack := [(10, 0)] }, active := 0, holder := 3, passes := 4 }
+    let window : StackWindow :=
+      { marker := ⟨1, 0, true, 0⟩, passed := [0, 1, 2, 4]
+        state := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [] } } } }
+    let other : StackWindow :=
+      { marker := ⟨2, 4, true, 0⟩
+        state := { window.state with cc.c.ps := { priority with s.stack := [] } } }
+    let rules : Rules :=
+      { table := ⟨5, by decide⟩
+        abil := fun o => if o.p.id == 9 then [fun _ event => match event with
+          | .ext tag [9, kind, 4, 0] => tag == counterPlacementEventTag && kind == SpecialCounterKind.defense.key
+          | _ => false] else []
+        eff := fun key => if key = (10, 0) then EffI.prims 10 [Prim.dmg 9 4] else .prims 0 []
+        cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false
+        ab := fun _ => [], mab := fun _ => [], main := true }
+    let result := passCanonicalStack rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) 1 3 { game, windows := [window, other] }
+    let otherTrigger := { other with state.cc.c.ps.s.stack := [(9, 2)] }
+    let passWithOther (otherWindow : StackWindow) :=
+      passCanonicalStack { rules with abil := fun _ => [] } (fun _ => none) (fun _ => none)
+        (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) 1 3 { game, windows := [window, otherWindow] }
+    let protectedResult := passWithOther otherTrigger
+    let copiedTrigger := { otherTrigger with
+      state.cc.c.ps.s.etg := [(0, (9, 2), [])],
+      state.cc.c.ps.s.eAbilityCopies := [0],
+      state.cc.c.ps.s.efresh := 1 }
+    let unprotectedResult := passWithOther copiedTrigger
+    (findBf result.game 9).any (fun o => o.p.defense == 0) &&
+      (result.windows.map (·.state.cc.c.ps.s.stack) == [[(9, 2)], []]) &&
+      (findBf protectedResult.game 9).any (fun o => o.p.defense == 0) &&
+      (protectedResult.windows.map (·.state.cc.c.ps.s.stack) == [[], [(9, 2)]]) &&
+      (protectedResult.game.ext concurrentSiegeTriggersTag).isEmpty &&
+      (findBf unprotectedResult.game 9).isNone
 
 /-- As in ward’s target address, a spell reference uses its object ID
 and an ability reference uses its specific announcement ID. -/

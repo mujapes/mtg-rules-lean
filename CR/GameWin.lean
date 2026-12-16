@@ -393,10 +393,22 @@ def hasUncopiedStackOccurrence (s : WG) (key : Nat × Nat) : Bool :=
     let live := records.drop (records.length - occurrences)
     live.countP (fun record => s.eAbilityCopies.contains record.1) < occurrences
 
-def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
+def siegeHasLocalPendingTrigger (s : WG) (source : Nat) : Bool :=
   let fromSource := fun key : Nat × Nat => key.1 == source && sourcedTrigger key
   s.stack.any (fun key => fromSource key && hasUncopiedStackOccurrence s key) ||
     s.pend.any (fun waiting => fromSource waiting.ab && waitingAccepted s s.g waiting)
+
+/-- Other active Grand Melee stacks share the battlefield. The
+reader receives their qualifying sources as window-local context. -/
+def concurrentSiegeTriggersTag : Nat := 207
+
+def setConcurrentSiegeTriggers (g : Game) (sources : List Nat) : Game :=
+  { g with ext := fun tag => if tag = concurrentSiegeTriggersTag then
+      sources.map (fun id => [Int.ofNat id]) else g.ext tag }
+
+def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
+  siegeHasLocalPendingTrigger s source ||
+    (s.g.ext concurrentSiegeTriggersTag).contains [(source : Int)]
 
 def syncSiegePendingObject (s : WG) (o : GO) : GO :=
   if onBf o && o.p.siege then
@@ -425,7 +437,7 @@ theorem siegeHasPendingTrigger_of_stack (s : WG) (key : Nat × Nat)
   have matched : (s.stack.any fun entry =>
     (entry.1 == key.1 && sourcedTrigger entry) && hasUncopiedStackOccurrence s entry) = true :=
     List.any_eq_true.mpr ⟨key, present, by simp [triggered, original]⟩
-  simp [siegeHasPendingTrigger, matched]
+  simp [siegeHasPendingTrigger, siegeHasLocalPendingTrigger, matched]
 
 theorem siegeHasPendingTrigger_of_waiting (s : WG) (w : Waiting (Nat × Nat))
     (present : w ∈ s.pend) (triggered : sourcedTrigger w.ab = true)
@@ -434,7 +446,7 @@ theorem siegeHasPendingTrigger_of_waiting (s : WG) (w : Waiting (Nat × Nat))
   have matched : (s.pend.any fun waiting =>
     (waiting.ab.1 == w.ab.1 && sourcedTrigger waiting.ab) && waitingAccepted s s.g waiting) = true :=
     List.any_eq_true.mpr ⟨w, present, by simp [triggered, accepted]⟩
-  simp [siegeHasPendingTrigger, matched]
+  simp [siegeHasPendingTrigger, siegeHasLocalPendingTrigger, matched]
 
 /-- Check priority on the board with the current Siege protection.
 This reuses the ordinary layered, terminating SBA window. -/
