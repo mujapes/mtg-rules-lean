@@ -186,12 +186,9 @@ theorem battle_never_joins_block (s : CC) (id attacker : Nat) (p : SB.Perm)
     (battle : permOf s.c.ps.s.g id = some p) (typeBattle : p.hasType SB.CT.battle = true)
     (absent : (id, attacker) ∉ s.blk) : (id, attacker) ∉ (absorb s).blk := by
   intro joined
-  have blocked : (id, attacker) ∈ s.blk ++
-      (s.c.ps.s.g.joinBlk.drop s.joinedB).filter (joinBlkOK (absorbA s)) := joined
-  rcases List.mem_append.mp blocked with already | added
+  rcases (absorbB_mem_block (absorbA s) (id, attacker)).mp joined with already | ⟨_, accepted⟩
   · exact absent already
-  · have accepted := (List.mem_filter.mp added).2
-    have same : permOf (absorbA s).c.ps.s.g id = some p := battle
+  · have same : permOf (absorbA s).c.ps.s.g id = some p := battle
     simp [joinBlkOK, same, typeBattle] at accepted
 
 /-- 506.3c: every entry for i names an attack target that is gone or of the wrong kind: never attacking -/

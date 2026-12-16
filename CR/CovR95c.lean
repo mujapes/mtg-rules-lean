@@ -35,8 +35,7 @@ theorem joins_unblocked (s : CC) (i : Nat) (ha : i ∉ s.atk) (hb : ∀ b ∈ s.
     (hj : s.c.ps.s.g.joinBlk.drop s.joinedB = []) :   -- W3b: no creature put onto the battlefield blocking in the same move (509.4)
     (absorb s).blk = s.blk ∧ ∀ b ∈ (absorb s).blk, b.2 ≠ i :=
   have e0 : (absorb s).blk = s.blk := by
-    show s.blk ++ (s.c.ps.s.g.joinBlk.drop s.joinedB).filter _ = s.blk
-    rw [hj]; simp
+    simp [absorb, absorbB, absorbA, hj]
   ⟨e0, fun b h e => ha (e ▸ hb b (e0 ▸ h))⟩
 
 /-- a "for as long as o remains on the battlefield" duration is over while o is phased out -/

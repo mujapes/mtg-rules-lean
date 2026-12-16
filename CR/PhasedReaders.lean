@@ -62,15 +62,13 @@ theorem bf_filter_rm (g : Game) (q : GO → Bool) :
     (rmPh g).objs.filter (fun o => onBf o && q o) = g.objs.filter (fun o => onBf o && q o) :=
   filter_rm _ (fun o h => by simp [onBf_ph o h]) g.objs
 
-/-- THEOREM (702.26b, 508.1a): the creatures able to attack are computed as if phased-out ones did not exist -/
-theorem attack_rm (g : Game) (ap : Nat) : eligible (rmPh g) ap = eligible g ap := by
-  let allowed (o : GO) :=
-    (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped &&
-      (!o.p.has SB.Flag.sick || o.p.has SB.Flag.haste) && !o.p.has SB.Flag.defender &&
-      !o.p.hasType SB.CT.battle
-  change ((rmPh g).objs.filter allowed).map (·.p.id) = (g.objs.filter allowed).map (·.p.id)
-  simp only [rmPh]
-  rw [filter_rm allowed (fun o h => by simp [allowed, onBf_ph o h])]
+/-- 702.26b/508.1a: filtering phased-out objects leaves attack eligibility
+unchanged when the layer evaluation gives the same keywords. -/
+theorem attack_rm (g : Game) (ap : Nat) (hk : ∀ o, kw6 (rmPh g) o = kw6 g o) :
+    eligible (rmPh g) ap = eligible g ap := by
+  unfold eligible
+  simp only [hk]
+  exact congrArg _ (filter_rm _ (fun o h => by simp [onBf_ph o h]) g.objs)
 
 /-- THEOREM (702.26b): finding a permanent on the battlefield by id (targets, legality on resolution, damage) -/
 theorem findBf_rm (g : Game) (t : Nat) : findBf (rmPh g) t = findBf g t := by

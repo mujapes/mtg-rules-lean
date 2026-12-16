@@ -12,13 +12,13 @@ open CR CR.Gm CR.GameValid CR.GameValidStack
 player controls on the battlefield, not summoning sick unless it has haste, without defender -/
 theorem attacker_can_attack (ap : Nat) (as : List Nat) (g : Game) (a : Nat) (ha : a ∈ attackersOK ap as g) :
     a ∈ as ∧ ∃ o ∈ g.objs, o.p.id = a ∧ onBf o = true ∧ o.p.isCreature = true ∧ seatAllowed g ap o.p.ctrl = true ∧ o.p.tapped = false ∧
-      (o.p.has SB.Flag.sick = false ∨ o.p.has SB.Flag.haste = true) ∧ o.p.has SB.Flag.defender = false ∧ o.p.hasType SB.CT.battle = false := by
+      (o.p.has SB.Flag.sick = false ∨ (kw6 g o).testBit SB.Flag.haste = true) ∧ (kw6 g o).testBit SB.Flag.defender = false ∧ o.p.hasType SB.CT.battle = false := by
   unfold attackersOK at ha
   obtain ⟨h1, h2⟩ := List.mem_filter.mp ha
   refine ⟨h1, ?_⟩
   simp only [eligible, List.contains_iff_mem, List.mem_map, List.mem_filter] at h2
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h2
-  simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq, Bool.or_eq_true] at hc
+  simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true] at hc
   exact ⟨o, ho, rfl, hc.1.1.1.1.1.1.2, hc.1.1.1.1.1.2, hc.1.1.1.1.2, hc.1.1.1.2, by
     rcases hc.1.1.2 with h | h
     · left; simpa using h
