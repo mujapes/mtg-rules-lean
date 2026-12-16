@@ -1,4 +1,5 @@
 import CR.GameLeaveAll
+import CR.IllegalCast
 
 /-!
 # Small-step traces of the executable game
@@ -53,6 +54,21 @@ theorem trace_keeps_invariants (s t : FC) (inputs : List FIn)
     FCOK t ∧ FCPrio R.table.n t ∧ Settled t := by
   have executed := lrun_all R ctr cpy dest tgt legal X a inputs s valid priority settled
   rwa [(trace_iff_run R ctr cpy dest tgt legal X a s t inputs).mp trace] at executed
+
+/-- Replay the legal retained actions in the same engine used for ordinary
+play. The transaction supplies the journal with stable input identities. -/
+def runRollback (s : FC) (reverseMana : Nat → Nat → Bool)
+    (journal : List (IllegalCast.RollbackAction FIn)) : FC :=
+  IllegalCast.replayRollback (lstep R ctr cpy dest tgt legal X a) s reverseMana journal
+
+theorem runRollback_keeps_invariants (s : FC) (reverseMana : Nat → Nat → Bool)
+    (journal : List (IllegalCast.RollbackAction FIn))
+    (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
+    let result := runRollback R ctr cpy dest tgt legal X a s reverseMana journal
+    FCOK result ∧ FCPrio R.table.n result ∧ Settled result := by
+  simpa [runRollback, IllegalCast.replayRollback, lrun, List.foldl_map] using
+    lrun_all R ctr cpy dest tgt legal X a
+      ((IllegalCast.rollbackActions reverseMana journal).map (·.input)) s valid priority settled
 
 /-- The first `count` inputs of a stream, in execution order. -/
 def prefixInputs (inputs : Nat → FIn) (count : Nat) : List FIn :=

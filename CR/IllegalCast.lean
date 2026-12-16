@@ -1,4 +1,5 @@
 import CR.GameValidAllP5
+import CR.ActEv
 /-!
 # 601.2e / 734.1: an illegal cast proposal leaves the game as it was, on the loop's castC (R21)
 
@@ -48,5 +49,74 @@ theorem bad_free (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : Li
     (hv : freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s :=
   reverts R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf (by simp [hv])
+
+/-- 734.1: moving into a library, moving out of it except to the stack,
+shuffling it, and revealing its cards prevent an action from being reversed. -/
+def irreversibleLibraryMove (origin destination : Zone) : Bool :=
+  destination == .library || (origin == .library && destination != .stack)
+
+def irreversibleLibraryEvent : Event → Bool
+  | .zone _ _ origin destination => irreversibleLibraryMove origin destination
+  | .ext tag [13, _, _] => tag == ActEv.evTag
+  | _ => false
+
+/-- A public reveal from a library is supplied by the procedure performing
+it. The zone and shuffle events are available from the game logs. -/
+def preservesLibraryAction (before after : Game) (revealedFromLibrary : Bool) : Bool :=
+  revealedFromLibrary ||
+    (after.evs.drop before.evs.length).any irreversibleLibraryEvent ||
+    (after.sevs.drop before.sevs.length).any irreversibleLibraryEvent
+
+inductive RollbackKind where
+  | attempt
+  | mana (player : Nat)
+  | irreversible
+  deriving DecidableEq
+
+def classifyRollbackAction (before after : Game) (revealedFromLibrary : Bool)
+    (legalManaPlayer : Option Nat) : RollbackKind :=
+  if preservesLibraryAction before after revealedFromLibrary then .irreversible
+  else (legalManaPlayer.map RollbackKind.mana).getD .attempt
+
+structure RollbackAction (Input : Type) where
+  id : Nat
+  kind : RollbackKind
+  /-- Earlier mana activations whose mana this action spent. -/
+  spent : List Nat := []
+  input : Input
+
+/-- Determine which actions must be replayed after the illegal action is
+discarded. Journal entries are chronological and each spend refers to
+an earlier ID. Retaining a mana ability also retains the abilities that
+funded it, even when their controllers would have reversed them. -/
+def rollbackActions {Input : Type} (reverseMana : Nat → Nat → Bool)
+    (journal : List (RollbackAction Input)) : List (RollbackAction Input) :=
+  (journal.foldr (fun entry (required, keep) =>
+    let retain :=
+      match entry.kind with
+      | .attempt => false
+      | .mana player => required.contains entry.id || !reverseMana player entry.id
+      | .irreversible => true
+    if retain then (entry.spent ++ required, entry :: keep) else (required, keep))
+    (([] : List Nat), [])).2
+
+/-- Replay the retained legal actions using the caller's transition.
+The journal is collected before rollback and supplies preserved choices
+for the retained actions. -/
+def replayRollback {State Input : Type} (step : State → Input → State) (before : State)
+    (reverseMana : Nat → Nat → Bool) (journal : List (RollbackAction Input)) : State :=
+  (rollbackActions reverseMana journal).foldl (fun state action => step state action.input) before
+
+example : irreversibleLibraryMove .library .stack = false := by decide
+example : irreversibleLibraryMove .library .graveyard = true := by decide
+example : irreversibleLibraryMove .hand .library = true := by decide
+
+example : irreversibleLibraryEvent (.ext ActEv.evTag [13, 0, 1]) = true := by decide
+
+example :
+    (rollbackActions (fun player _ => player == 0)
+      ([⟨0, .mana 0, [], 0⟩, ⟨1, .mana 0, [0], 1⟩, ⟨2, .mana 1, [1], 2⟩,
+          ⟨3, .mana 0, [], 3⟩, ⟨4, .irreversible, [], 4⟩, ⟨5, .attempt, [3], 5⟩] :
+        List (RollbackAction Nat))).map (·.input) = [0, 1, 2, 4] := by decide
 
 end CR.IllegalCast
