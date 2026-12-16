@@ -107,10 +107,10 @@ theorem tfApply_objs_ids (g : Game) :
   simp only [tfApply, List.map_map]; apply List.map_congr_left; intro o _
   simp [Function.comp, (tfO_pure g o).1, (tfO_pure g o).2.1]
 
-theorem tfF_ids (can face i) (g : Game) :
-    ((transformF can face i).run g).objs.map (fun o => (o.p.id, o.zone)) =
+theorem tfF_ids (can face i) (g : Game) (converted : Bool := false) :
+    ((transformF can face i converted).run g).objs.map (fun o => (o.p.id, o.zone)) =
       g.objs.map (fun o => (o.p.id, o.zone)) :=
-  genRun_idz _ _ (tfH_kept can face i false) g
+  genRun_idz _ _ (tfH_kept can face i converted) g
 
 theorem tfF_down (can face i) (g : Game) (converted : Bool := false) :
     ((transformF can face i converted).run g).down = g.down := by
@@ -160,7 +160,7 @@ private def nextMergedFace (g : Game) (o : GO) : Option SB.Perm := do
 own other face, while the merged permanent keeps its identity. -/
 def mergedTurnPlan (g : Game) (id : Nat) (converted : Bool) : List (Nat × SB.Perm) :=
   let members := mergedTurnMembers g id
-  if members.length < 2 || !faceTurnPermitted g id ||
+  if !(findBf g id).isSome || members.length < 2 || !faceTurnPermitted g id ||
       (!converted && dayNightTransformLocked g id) then []
   else members.filterMap fun o => (nextMergedFace g o).map (fun face => (o.p.id, face))
 
@@ -169,9 +169,15 @@ private def mergedTurnObject (id : Nat) (converted : Bool) (g : Game) (o : GO) :
   if plan.isEmpty then o
   else if o.p.id == id && onBf o then
     let top := (CovW1b_K14.mergeTopComponent g id).map (·.p.id) |>.getD id
-    let original := if top == id then o.cvo else (plan.lookup id).or o.cvo
-    let visible := (plan.lookup top).map (fun face => wear face o.p)
-    { o with cvo := original, p := { visible.getD o.p with ts := g.fresh } }
+    let original := (plan.lookup id).or o.cvo
+    let visible := ((plan.lookup top).map (fun face => wear face o.p)).getD o.p
+    let keywords := (mergedTurnMembers g id).foldl (fun bits component =>
+      let current := if component.p.id == id then o.cvo.getD o.p else component.p
+      let face := (plan.lookup component.p.id).getD current
+      if downNow g component.p.id then bits else bits ||| face.kw) 0
+    { o with
+      cvo := original
+      p := { visible with ts := g.fresh, kw := kwWear keywords o.p.kw } }
   else if let some face := plan.lookup o.p.id then { o with p := wear face o.p }
   else o
 
@@ -221,25 +227,68 @@ theorem transform_merged_no_change (g : Game) (id : Nat) (converted : Bool)
     simp [mergedTurnObject, nothing]
   simp [transformMergedF, EffI.run, genRun, mergedTurnBook, nothing, keep, List.map_id_fun]
 
+def hasTransformComponents (g : Game) (id : Nat) : Bool :=
+  2 ≤ (mergedTurnMembers g id).length
+
 def transformWithComponents (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
     (id : Nat) (converted : Bool := false) : EffI :=
-  .look (fun g => if (mergedTurnMembers g id).length ≥ 2 then 1 else 0) fun merged =>
+  .look (fun g => if hasTransformComponents g id then 1 else 0) fun merged =>
     if merged = 1 then transformMergedF id converted else transformF can face id converted
+
+theorem transformWithComponents_single (can face) (g : Game) (id : Nat) (converted : Bool)
+    (single : hasTransformComponents g id = false) :
+    (transformWithComponents can face id converted).run g =
+      (transformF can face id converted).run g := by
+  simp [transformWithComponents, EffI.run, single]
+
+theorem transformWithComponents_merged (can face) (g : Game) (id : Nat) (converted : Bool)
+    (merged : hasTransformComponents g id = true) :
+    (transformWithComponents can face id converted).run g =
+      (transformMergedF id converted).run g := by
+  simp [transformWithComponents, EffI.run, merged]
+
+theorem transformWithComponents_ids (can face) (g : Game) (id : Nat) (converted : Bool) :
+    ((transformWithComponents can face id converted).run g).objs.map
+        (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
+  cases merged : hasTransformComponents g id
+  · rw [transformWithComponents_single can face g id converted merged]
+    exact tfF_ids can face id g converted
+  · rw [transformWithComponents_merged can face g id converted merged]
+    simp only [transformMergedF, EffI.run, genRun, List.map_map]
+    congr 1
+    funext o
+    obtain ⟨identity, zone, _, _, _⟩ := mergedTurnObject_kept id converted g o
+    simp [identity, zone]
+
+theorem transformWithComponents_down (can face) (g : Game) (id : Nat) (converted : Bool) :
+    ((transformWithComponents can face id converted).run g).down = g.down := by
+  cases merged : hasTransformComponents g id
+  · rw [transformWithComponents_single can face g id converted merged]
+    exact tfF_down can face id g converted
+  · rw [transformWithComponents_merged can face g id converted merged]
+    simp [transformMergedF, EffI.run, genRun, mergedTurnBook, StickerClock.renew]
+    split <;> rfl
 
 private def mergedTransformExample : Game :=
   let base : SB.Perm :=
-    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
-  let front := { base with id := 2, name := 2 }
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1, kw := 2 ^ SB.Flag.trample }
+  let front := { base with id := 2, name := 2, kw := 2 ^ SB.Flag.flying }
   let card : GO :=
     { zone := .phased, token := false, p := front, lay := Lay.tdfc,
-      nrm := some front, alt := [{ front with name := 3 }], partOf := some 1 }
+      nrm := some front, alt := [{ front with name := 3, kw := 2 ^ SB.Flag.reach }], partOf := some 1 }
   { objs := [{ zone := .battlefield, token := false, p := base }, card]
     pls := [], fresh := 3 }
 
 example :
-    let result := (transformMergedF 1 true).run mergedTransformExample
+    let result := (transformWithComponents (fun _ _ => false) (fun _ _ => none) 1 true).run mergedTransformExample
     (backUp result 1, backUp result 2, (objById result 2).map (·.p.name), result.evs) =
       (false, true, some 3, [faceTurnEvent 1 true]) := by decide
+
+example :
+    let result := (transformWithComponents (fun _ _ => false) (fun _ _ => none) 1 true).run mergedTransformExample
+    (objById result 1).map (fun o =>
+      (o.p.has SB.Flag.trample, o.p.has SB.Flag.flying, o.p.has SB.Flag.reach)) =
+      some (true, false, true) := by decide
 
 /-! ## 701.27i: a choice made as a face turns -/
 

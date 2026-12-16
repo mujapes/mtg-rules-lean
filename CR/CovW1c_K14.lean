@@ -28,6 +28,7 @@ def markH (s t : Nat) (g : Game) (o : GO) : GO :=
     | some component =>
       { o with
         cmdr := o.cmdr <|> component.cmdr
+        cvo := some (o.cvo.getD o.p)
         p := { o.p with kw := kwWear (o.p.kw ||| component.p.kw) o.p.kw } }
   else o
 
