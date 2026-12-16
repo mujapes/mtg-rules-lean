@@ -157,6 +157,16 @@ theorem finishDownEntry_book (id : Nat) : BookOnly (finishDownEntry id) := by
   (objById flipped 1).any (fun o => o.p.name == 3 && o.p.tough == 2 && o.p.plus == 2) &&
     TransformLoop.backUp flipped 1
 
+#guard
+  let g : Game := { objs := [], pls := [], fresh := 1 }
+  let created := (incubateFaces 1 2 3 4 0 2).run g
+  let copying := { created with objs := created.objs.map fun o =>
+    { o with cvo := some o.p, p := { o.p with name := 9, tough := 5 } } }
+  let flipped := (transformIncubator 1 1).run copying
+  (objById flipped 1).any (fun o =>
+    o.p.name == 9 && o.p.tough == 5 && o.p.plus == 2 && o.cvo.any (·.name == 3)) &&
+    TransformLoop.backUp flipped 1
+
 /-- 708.3, 701.40a, 701.58a: establish the prospective face-down
 profile before the replacement-aware move. -/
 def downOntoK (t : Nat) (prof : (Int × Int) × Nat) (kps : List (Nat × Nat)) : EffI :=
