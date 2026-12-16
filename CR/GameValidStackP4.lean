@@ -237,6 +237,20 @@ def faceSet (f : FaceC) (p : SB.Perm) : SB.Perm :=
 theorem faceSet_keeps_keyword_counters (f : FaceC) (p : SB.Perm) :
     (faceSet f p).ctrs = p.ctrs ∧ (faceSet f p).kwc = p.kwc := ⟨rfl, rfl⟩
 
+/-- Install a turned permanent's printed face. A copy effect still
+supplies its visible characteristics until the copy effect ends. -/
+def wearPrintedFace (stamp : Nat) (face : SB.Perm) (o : GO) : GO :=
+  match o.cvo with
+  | none => { o with p := { wear face o.p with ts := stamp } }
+  | some own =>
+    { o with cvo := some (wear face own), p := { o.p with ts := stamp } }
+
+theorem wearPrintedFace_kept (stamp : Nat) (face : SB.Perm) :
+    Kept (wearPrintedFace stamp face) := by
+  intro o
+  unfold wearPrintedFace
+  split <;> simp [wear]
+
 /-- 613.7f: a permanent turned over gets a new timestamp (g.fresh, as 613.7e attaching); with face
 data, its face's characteristics (712.8) -/
 def tfO (g : Game) (o : GO) : GO :=

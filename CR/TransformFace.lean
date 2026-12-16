@@ -282,11 +282,9 @@ private def physicalSingleFace (g : Game) (id : Nat) (converted : Bool) : Option
 
 private def physicalSingleObject (id : Nat) (converted : Bool) (g : Game) (o : GO) : GO :=
   if o.p.id == id && onBf o then
-    match physicalSingleFace g id converted, o.cvo with
-    | some face, none => { o with p := { wear face o.p with ts := g.fresh } }
-    | some face, some own =>
-      { o with cvo := some (wear face own), p := { o.p with ts := g.fresh } }
-    | none, _ => o
+    match physicalSingleFace g id converted with
+    | some face => wearPrintedFace g.fresh face o
+    | none => o
   else o
 
 private theorem physicalSingleObject_kept (id : Nat) (converted : Bool) (g : Game) :
@@ -294,7 +292,9 @@ private theorem physicalSingleObject_kept (id : Nat) (converted : Bool) (g : Gam
   intro o
   unfold physicalSingleObject
   split
-  · cases physicalSingleFace g id converted <;> cases o.cvo <;> simp [wear]
+  · split
+    · exact wearPrintedFace_kept _ _ o
+    · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 private def physicalSingleBook (id : Nat) (converted : Bool) (g : Game) : Game :=
@@ -369,7 +369,7 @@ theorem physicalFaceTurn_printed (can face) (g : Game) (id : Nat) (converted : B
   simp only [physicalFaceTurn, permitted, ite_true, EffI.run, single, Bool.false_eq_true,
     ite_false, Nat.reduceEqDiff, transformPhysicalSingle, genRun]
   apply List.mem_map.mpr
-  exact ⟨o, member, by simp [physicalSingleObject, inGame.1, inGame.2, profile, original]⟩
+  exact ⟨o, member, by simp [physicalSingleObject, inGame.1, inGame.2, profile, wearPrintedFace, original]⟩
 
 theorem physicalFaceTurn_single_layout (can face) (g : Game) (id : Nat) (converted : Bool)
     (single : hasTransformComponents g id = false) (o : GO) (found : findBf g id = some o)

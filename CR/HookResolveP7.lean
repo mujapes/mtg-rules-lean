@@ -21,11 +21,14 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
 
 theorem dnO_notin (X : RCtx) (l : List Nat) (g : Game) (o : GO) (h : o.p.id ∉ l) :
     dnO { g with tback := flipT l g.tback, tfq := l.map (fun i => (i, X.dnFace { g with tback := flipT l g.tback } i)) } o = o := by
-  unfold dnO tfO; split
-  · rw [List.find?_eq_none.mpr]
-    intro x hx; simp only [List.mem_map] at hx; obtain ⟨i, hi, rfl⟩ := hx
-    simp; intro he; subst he; exact h hi
-  · rfl
+  apply dnO_unchanged
+  apply List.find?_eq_none.mpr
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+  simp
+  intro equal
+  subst equal
+  exact h hi
 
 /-- THEOREM (702.145, 712.8): the day/night check keeps a record unless it transforms that object -/
 theorem dnFC_key (X : RCtx) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat)

@@ -43,7 +43,7 @@ theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats 
 theorem dnTf_seats {n : Nat} (X : RCtx) (l : List Nat) (g : Game) (h : Seats n g) : Seats n (dnTf X l g) := by
   intro o ho
   unfold dnTf at ho
-  exact map_seats _ _ (keepF _ (fun x => tfO_keep _ x)) h o ho
+  exact map_seats _ _ (keepF _ (fun x => ⟨(dnObject_kept _ _ x).2.2.2.1, (dnObject_kept _ _ x).2.2.2.2⟩)) h o ho
 
 theorem loreG_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (loreG p g) := by
   unfold loreG; split

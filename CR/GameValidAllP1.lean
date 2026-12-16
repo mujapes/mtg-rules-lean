@@ -416,10 +416,38 @@ theorem dnStamp_order_two (g : Game) (a b : GO) (order : dnTargets g = [a, b])
   simp [dnStamp, order, dnAllocate, Ne.symm distinct, StickerClock.renew]
   omega
 
-def dnO (g : Game) (o : GO) : GO :=
-  tfO { g with fresh := dnStamp g o.p.id } o
+/-- Read the face selected by the day/night change. Card data without
+complete printed profiles continues to use its existing face callback. -/
+def dnPrintedFace (g : Game) (o : GO) : Option SB.Perm :=
+  if o.lay == Lay.tdfc && o.nrm.isSome then
+    if g.tback.any (·.1 == o.p.id) then o.alt.head? else o.nrm
+  else none
 
-theorem dnO_pure (g : Game) : Pure (dnO g) := fun o => tfO_pure _ o
+def dnObject (g : Game) (stamp : Nat) (o : GO) : GO :=
+  if onBf o && (g.tfq.find? (·.1 == o.p.id)).isSome then
+    match dnPrintedFace g o with
+    | some face => wearPrintedFace stamp face o
+    | none => tfO { g with fresh := stamp } o
+  else o
+
+theorem dnObject_kept (g : Game) (stamp : Nat) : Kept (dnObject g stamp) := by
+  intro o
+  unfold dnObject
+  split
+  · split
+    · exact wearPrintedFace_kept _ _ o
+    · exact ⟨(tfO_pure _ o).1, (tfO_pure _ o).2.1, (tfO_pure _ o).2.2,
+        (tfO_keep _ o).1, (tfO_keep _ o).2⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+def dnO (g : Game) (o : GO) : GO := dnObject g (dnStamp g o.p.id) o
+
+theorem dnO_pure (g : Game) : Pure (dnO g) := fun o =>
+  ⟨(dnObject_kept g _ o).1, (dnObject_kept g _ o).2.1, (dnObject_kept g _ o).2.2.1⟩
+
+theorem dnO_unchanged (g : Game) (o : GO)
+    (absent : g.tfq.find? (·.1 == o.p.id) = none) : dnO g o = o := by
+  simp [dnO, dnObject, absent]
 
 /-- Transform and convert share history, but are distinct from turning a card face up or down. -/
 def faceTurnTag : Nat := 111
@@ -435,7 +463,7 @@ def dnTf (X : RCtx) (l : List Nat) (g : Game) : Game :=
   let request := { turned with tfq := ids.map (fun i => (i, X.dnFace turned i)) }
   let targets := dnTargets request
   let result := dnAllocate targets request
-  { turned with objs := g.objs.map (fun o => tfO { request with fresh := result.2 o.p.id } o),
+  { turned with objs := g.objs.map (fun o => dnObject request (result.2 o.p.id) o),
                 fresh := result.1.fresh, ext := result.1.ext,
                 evs := g.evs ++ targets.map (fun o => faceTurnEvent o.p.id false) }
 
@@ -475,12 +503,12 @@ theorem dnTf_fresh_of_target (X : RCtx) (l : List Nat) (g : Game) (o : GO)
 theorem dnTf_idz (X : RCtx) (l : List Nat) (g : Game) :
     (dnTf X l g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
   simp only [dnTf, List.map_map]; apply List.map_congr_left; intro o _
-  simp [Function.comp, (tfO_pure _ o).1, (tfO_pure _ o).2.1]
+  simp [Function.comp, (dnObject_kept _ _ o).1, (dnObject_kept _ _ o).2.1]
 
 theorem dnTf_zt (X : RCtx) (l : List Nat) (g : Game) :
     (dnTf X l g).objs.map zt = g.objs.map zt := by
   simp only [dnTf, List.map_map]; apply List.map_congr_left; intro o _
-  simp [Function.comp, zt, (tfO_pure _ o).2.1, (tfO_pure _ o).2.2]
+  simp [Function.comp, zt, (dnObject_kept _ _ o).2.1, (dnObject_kept _ _ o).2.2.1]
 
 theorem dnTf_ok (X : RCtx) (l : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (dnTf X l c.ps.s.g) c) ∧ Valid₆ (setGame (dnTf X l c.ps.s.g) c).ps.s :=
