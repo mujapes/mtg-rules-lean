@@ -13,7 +13,11 @@ theorem aura_stays (g : Game) (t h : Nat) (o : GO) (ho : findCard g t = some o) 
   unfold putOnto; rw [ho]
   cases hb : findBf g h with
   | none => simp [ha]
-  | some hh => simp [hl hh hb, ha]
+  | some hh =>
+    change (if attachLegal (asNew g o) hh &&
+      attachmentHostInRange g { (asNew g o).p with ctrl := entCtl g o .battlefield } hh.p then
+        attachG (mvBf g t) g.fresh h else if o.p.aura then g else mvBf g t) = g
+    simp [hl hh hb, ha]
 
 /-- THEOREM (702.5d): an Aura that enchants a player can't be attached to a permanent, and only such
 an Aura can be attached to a player -/
