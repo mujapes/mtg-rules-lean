@@ -354,7 +354,9 @@ theorem tmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (m : TMove) (c : CS
     intro x hx
     exact map_seats _ _ (by exact keepF _ (fun o => by unfold attackF; dsimp only; split <;> simp)) h x hx
   | damage ds asg => exact runPrims_seats 0 _ _ h
-  | check k active => exact window_seats R.abil k active _ h
+  | check k active =>
+    apply window_seats R.abil k active
+    exact map_seats _ _ (keepF _ (fun o => by unfold syncSiegePendingObject; split <;> exact ⟨rfl, rfl⟩)) h
 
 /-- payment effects never give anything to a new player (seatOK holds for each) -/
 theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by

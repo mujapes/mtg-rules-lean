@@ -706,7 +706,7 @@ triggered ability is left waiting, so the player who now gets priority sees a se
 theorem fcAct_settled (R ctr cpy dest tgt legal X ap m) (cc : CC) :
     Gm.applies (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g = false ∧
     (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.pend = [] :=
-  game_window_ready R.abil R.table.n ap _
+  siegePriorityWindow_ready R.abil R.table.n ap _
 
 /-- 603.3d + 115.10 + 117.5: announce and collect until nothing new is logged. Each round announces
 the triggered abilities logged since the last announcement (annW) and puts what those target events
@@ -757,7 +757,7 @@ theorem settleC_prio (R : Rules) (c : CS) (h : PrioOK R.table.n c) : PrioOK R.ta
 theorem settleC_settled (R : Rules) (c : CS) (hd : c.ps.stepDone = false) :
     Gm.applies (settleC R c).ps.s.g = false ∧ (settleC R c).ps.s.pend = [] := by
   unfold settleC; rw [if_neg (by simp [hd])]
-  exact game_window_ready R.abil R.table.n c.ps.active _
+  exact siegePriorityWindow_ready R.abil R.table.n c.ps.active _
 
 /-! ## 305 land drops in the whole flow -/
 

@@ -170,11 +170,16 @@ def TMove.apply (R : Rules) : TMove → CS → CS
   | .cleanup, c => editG clearGO c
   | .attack ap as, c => editG (attackF ap as c.ps.s.g) c
   | .damage ds asg, c => setGame (damageStep c.ps.s.g ds asg) c
-  | .check n active, c => { c with ps := { c.ps with s := window (wsys R.abil) n active c.ps.s } }
+  | .check n active, c => { c with ps := { c.ps with s := siegePriorityWindow R.abil n active c.ps.s } }
 
 theorem editG_inv (f : GO → GO) (hf : Pure f) (c : CS) (h : Inv c) : Inv (editG f c) := by
   obtain ⟨h12, hw, ht⟩ := h
   exact map_inv f hf c.ps.s h12 hw ht
+
+theorem syncSiegePendingObject_pure (s : WG) : Pure (syncSiegePendingObject s) := by
+  intro o
+  unfold syncSiegePendingObject
+  split <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R c) := by
   cases m with
@@ -185,10 +190,13 @@ theorem tmove_inv (R : Rules) (m : TMove) (c : CS) (h : Inv c) : Inv (m.apply R 
   | damage ds asg =>
     exact setGame_inv_of_fresh_le _ c h (runPrims_keeps_ids 0 _ _).1 (runPrims_keeps_ids 0 _ _).2 (runPrims_zt 0 _ _)
   | check n active =>
-    have w := window_valid4 R.abil n active _ h.2.1
-    exact ⟨window_valid R.abil n active _ h.1, ⟨w.1, w.2, by
-      intro v hv; have e := (game_window_ready R.abil n active c.ps.s).2; simp only [TMove.apply, e] at hv; cases hv⟩,
-      window_tokens R.abil n active _⟩
+    have hs := map_inv _ (syncSiegePendingObject_pure c.ps.s) c.ps.s h.1 h.2.1 h.2.2
+    have w := window_valid4 R.abil n active _ hs.2.1
+    exact ⟨window_valid R.abil n active _ hs.1, ⟨w.1, w.2, by
+      intro v hv
+      have e := (siegePriorityWindow_ready R.abil n active c.ps.s).2
+      simp only [TMove.apply, e] at hv
+      cases hv⟩, window_tokens R.abil n active _⟩
 
 def tplay (R : Rules) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.apply R c) c
 

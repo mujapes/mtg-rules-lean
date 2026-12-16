@@ -224,7 +224,9 @@ theorem tmoveF_v6 (R : Rules) (ctr cpy dest) (m : TMove) (c : CS) (h : Valid₆ 
     | cleanup => exact editG_v6 _ cleanup_pure c h
     | attack ap as => exact editG_v6 _ (tapIds_pure _ _) c h
     | damage ds asg => exact damage_v6 ds asg c h
-    | check n active => exact window_v6 R.abil n active _ h
+    | check n active =>
+      exact window_v6 R.abil n active _
+        (editG_v6 _ (syncSiegePendingObject_pure c.ps.s) c h)
 
 /-- THEOREM: no input sequence ever leaves a card on the stack without its spell entry
 (and all earlier invariants hold too) -/

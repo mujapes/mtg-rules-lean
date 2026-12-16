@@ -64,7 +64,7 @@ theorem purgeFC_key (R : Rules) (s : FC) (k : Nat × Zone × Bool × Nat × List
   split
   · exact h1
   · simp only [TMove.apply, setGame]
-    exact window_key R.abil _ _ _ k hz I (hI _) hpres hsafe h1
+    exact window_key R.abil _ _ _ k hz I (hI _) hpres hsafe (syncSiegePending_keyK k _ h1)
 
 /-- THEOREM (603.3d): the announce loop keeps a record when every announce round does -/
 -- SUSPECT (R76, ∀-state hA, unsat not proved): superseded by HookResolveP14.annFC_keyR

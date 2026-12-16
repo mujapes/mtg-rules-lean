@@ -170,7 +170,7 @@ theorem window_puts (abil) (n a : Nat) (s : WG) (w : Waiting (Nat × Nat)) (hw :
 /-- what the check move does to the stack: the window on the game -/
 theorem check_stack (R ctr cpy dest tgt legal X) (n ap : Nat) (cc : CC) :
     ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X cc).c.ps.s.stack =
-      (window (wsys R.abil) n ap cc.c.ps.s).stack := rfl
+      (siegePriorityWindow R.abil n ap cc.c.ps.s).stack := rfl
 
 /-- the window keeps what was already on the stack -/
 theorem window_keeps (abil) (n a : Nat) (s : WG) (y : Nat × Nat) (hy : y ∈ s.stack) :
@@ -459,7 +459,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
   simp only [moveEvents, noDamage, List.append_nil]
   refine fcAgain_keeps _ _ _ _ _ _ _ _ _ _ ?_ (ward_not_bad _ _ _ _ (by simp [isWard, wardKey, wardRaw]; omega))
   unfold fcRound
-  rw [check_stack]
+  rw [check_stack]; unfold siegePriorityWindow
   simp only [moveEvents, noDamage, List.append_nil] at present
   generalize capply R ctr cpy dest tgt legal X m cc = c1 at *
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (x.1, (putTs tgt c1 x).1)) k)⟩ ?_ present (fun g => hwl g _)
@@ -468,7 +468,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
       (expenditureEvents (castCompletionEvents m cc c1) cc.c c1.c ++
         castDilemmaEvents (castCompletionEvents m cc c1) c1.c.ps.s.g))
     (tgtEvs_obj tgt m cc c1 x hm hs o.p.id ht)
-  simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
+  simp only [syncSiegePending, trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ x.1 _ _ o k ho hb hc (by
     rw [wardCosts_phpost _ cc.c.ps.s.g.evs.length]
@@ -513,9 +513,9 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
     (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k) ∈ (fcAgain R ctr cpy dest tgt legal X ap c3).c.ps.s.stack := by
   have he := annEvs_obj tgt legal (tchPrune R.trinst c3).c.ps.s w j hl o.p.id ht hok
   unfold fcAgain fcRound
-  rw [check_stack]
+  rw [check_stack]; unfold siegePriorityWindow
   refine window_puts R.abil _ _ _ ⟨o.p.ctrl, (o.p.id, wardKey (ecode (w.ab.1, c3.c.ps.s.efresh + j + 1)) k)⟩ ?_ present (fun g => hwl g _)
-  simp only [trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
+  simp only [syncSiegePending, trigC, annW, withEvs, setGame, tchPrune, List.mem_append]
   refine .inr (.inl (List.mem_filter.mpr ⟨trigNew_keeps _ _ _ _ _ _ _ ?_ (hno _), by simpa using hwi _ _⟩))
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by
     rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]

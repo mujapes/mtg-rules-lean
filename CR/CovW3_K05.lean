@@ -65,8 +65,8 @@ theorem window_stacks (abil : GO → List GPat) (n active : Nat) (s : WG) (w : W
 
 /-- the check move's stack is its window's -/
 theorem check_stack (R : Rules) (ctr cpy dest tgt legal X) (n ap : Nat) (c : CC) :
-    ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.stack = (window (wsys R.abil) n ap c.c.ps.s).stack ∧
-    ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.pend = (window (wsys R.abil) n ap c.c.ps.s).pend := by
+    ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.stack = (siegePriorityWindow R.abil n ap c.c.ps.s).stack ∧
+    ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.pend = (siegePriorityWindow R.abil n ap c.c.ps.s).pend := by
   constructor <;> rfl
 
 /-- THEOREM (603.3, 603.2, 117.5 on the loop): in each trigger round of an input (fcRound: the trigger
@@ -75,14 +75,15 @@ trigger step) that can still be put is on the stack, above the stack the check s
 round ends; nothing is left waiting -/
 theorem round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre cc : CC) (w : Waiting (Nat × Nat))
     (hw : w ∈ (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s.pend)
-    (hl : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
+    (hl : let s := syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
       let stable := sbaFix (wsys R.abil).toSBASys s
       waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     ∃ top, w.ab ∈ top ∧
       (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack =
-        top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s).stack ∧
+        top ++ (sbaFix (wsys R.abil).toSBASys (syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s)).stack ∧
       (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.pend = [] := by
-  obtain ⟨top, h1, h2, h3⟩ := window_stacks R.abil R.table.n ap _ w hw hl
+  obtain ⟨top, h1, h2, h3⟩ := window_stacks R.abil R.table.n ap
+      (syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s) w hw hl
   refine ⟨top, h1, ?_, ?_⟩
   · unfold fcRound; rw [(check_stack R ctr cpy dest tgt legal X _ _ _).1]; exact h2
   · unfold fcRound; rw [(check_stack R ctr cpy dest tgt legal X _ _ _).2]; exact h3
@@ -94,12 +95,12 @@ theorem kt_round_stacks (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (pre c
     (he : e ∈ (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)).evs.drop pre.c.ps.s.g.evs.length)
     (hk : w ∈ tabFires (lookIn pre.c.ps.s.g (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) e) e)
     (ho : R.tonce w.ab = false) (hi : cc.c.ps.s.wif w.ab (GameValidAll.phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) = true)
-    (hl : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
+    (hl : let s := syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
       let stable := sbaFix (wsys R.abil).toSBASys s
       waitingAccepted stable (lay stable.tyOf stable.ty stable.pt stable.g) w = true) :
     ∃ top, w.ab ∈ top ∧
       (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack =
-        top ++ (sbaFix (wsys R.abil).toSBASys (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s).stack := by
+        top ++ (sbaFix (wsys R.abil).toSBASys (syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s)).stack := by
   obtain ⟨top, h1, h2, _⟩ := round_stacks R ctr cpy dest tgt legal X ap pre cc w
     (KwTrigRes.kt_trigC R.abil R.tmore R.tonce _ cc e w he hk ho hi) hl
   exact ⟨top, h1, h2⟩
@@ -136,7 +137,7 @@ theorem delayed_round_stacks (R : Rules) (ctr cpy dest tgt legal X)
     (fires : w ∈ dfire d
       (devs (phEnd (EnterTF.postMove cc.c.ps.s.g pre.c.ps.s.g.evs.length)) pre.c.ps.s.g.evs.length d))
     (repeatable : R.tonce w.ab = false)
-    (legalAtAnnouncement : let s := (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
+    (legalAtAnnouncement : let s := syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g cc).c.ps.s
       let after := sbaFix (wsys R.abil).toSBASys s
       waitingAccepted after (lay after.tyOf after.ty after.pt after.g) w = true) :
     w.ab ∈ (fcRound R ctr cpy dest tgt legal X ap pre cc).c.ps.s.stack := by

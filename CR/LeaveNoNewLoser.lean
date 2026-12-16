@@ -115,10 +115,12 @@ theorem purgeFC_pls (R : Rules) (s : FC) (hs : s.cc.c.ps.stepDone = false → No
   · rw [if_pos (by simpa [pcs] using hd)]; exact purgeAll_pls _
   · rw [if_neg (by simpa [pcs] using hd)]
     have hn := hs (by simpa using hd)
-    show (window (wsys R.abil) _ _ (pcs s).ps.s).g.pls = _
+    show (window (wsys R.abil) _ _ (syncSiegePending (pcs s).ps.s)).g.pls = _
     have view : plView (pcs s).ps.s.g = plView s.cc.c.ps.s.g :=
       plView_congr (purgeAll_pls _) (purgeAll_team _).1 (purgeAll_team _).2.1 (purgeAll_team _).2.2
-    rw [window_pls _ _ _ _ (fun p hp => hn p (by rwa [view] at hp))]
+    rw [window_pls _ _ _ _ (fun p hp => hn p (by
+      change p ∈ plView (pcs s).ps.s.g at hp
+      rwa [view] at hp))]
     exact purgeAll_pls _
 
 /-- the announce rounds after a settled state leave every player record unchanged -/
@@ -131,7 +133,8 @@ theorem annFC_pls (R ctr cpy dest tgt legal X) (s : FC) (hs : Settled s) :
       (fun cc => Gm.applies cc.c.ps.s.g = false ∧ cc.c.ps.s.g.pls = s.cc.c.ps.s.g.pls)
       (fun cc hc => ⟨(game_window_ready (rulesC s R).abil R.table.n s.pos.active _).1,
         (window_pls (rulesC s R).abil R.table.n s.pos.active
-          (trigC (rulesC s R).abil (rulesC s R).tmore (rulesC s R).tonce cc.c.ps.s.g (annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst cc))).c.ps.s
+          (syncSiegePending (trigC (rulesC s R).abil (rulesC s R).tmore (rulesC s R).tonce cc.c.ps.s.g
+            (annW (tgtC s tgt) legal (tchPrune (rulesC s R).trinst cc))).c.ps.s)
           (fun p hp => noLoser_of_settled _ hc.1 p (mem_pv hp rfl rfl rfl rfl))).trans hc.2⟩)
       annFuel s.cc ⟨(hs (by simpa using hd)).1, rfl⟩).2
 

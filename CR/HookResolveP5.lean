@@ -23,17 +23,27 @@ theorem trigC_keyK (R : Rules) (k) (pre) (c : CC) :
 /-- 117.5: the check move's objects are the window's -/
 theorem check_objs (R : Rules) (ctr cpy dest tgt legal X) (n ap : Nat) (c : CC) :
     ((CMove.t (.check n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.objs
-      = (window (wsys R.abil) n ap c.c.ps.s).g.objs := by
+      = (siegePriorityWindow R.abil n ap c.c.ps.s).g.objs := by
   simp only [CMove.apply, CMove.apply0, TMove.applyT, TMove.apply, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB,
     keepPriorAttackers, retireWalkerControlTargets, pruneChangedCreatureControllers, logC, setGame, absorbA]
+
+theorem syncSiegePending_keyK (k : Nat × Zone × Bool × Nat × List Nat) (s : WG) :
+    KeyK k s (syncSiegePending s) := by
+  rintro ⟨o, ho, hk⟩
+  refine ⟨syncSiegePendingObject s o, List.mem_map_of_mem ho, ?_⟩
+  unfold syncSiegePendingObject
+  split <;> exact hk
 
 /-- THEOREM (117.5 + 704 + 613): the check move keeps a battlefield record k while no SBA kills it -/
 theorem check_keyK (R : Rules) (ctr cpy dest tgt legal X) (ap : Nat) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield) (I : WG → Prop) (hpres : ∀ t, I t → I (wstepL R.abil t))
     (hsafe : ∀ t, I t → ∀ o ∈ (wb t).objs, keyOf o = k → SB.dies (bfView (wb t)) o.p = false)
-    (c : CC) (hI : I c.c.ps.s) :
+    (c : CC) (hI : I (syncSiegePending c.c.ps.s)) :
     KeyK k c.c.ps.s ((CMove.t (.check R.table.n ap)).apply R ctr cpy dest tgt legal X c).c.ps.s := by
-  intro h; rw [check_objs]; exact window_key R.abil _ _ _ k hz I hI hpres hsafe h
+  intro h
+  rw [check_objs]
+  exact window_key R.abil R.table.n ap (syncSiegePending c.c.ps.s) k hz I hI hpres hsafe
+    (syncSiegePending_keyK k c.c.ps.s h)
 
 /-- THEOREM (one accepted input, 117.5 tail): a battlefield record present right after the move is
 present after fcAct, as long as the "no SBA applies to it" invariant I holds at every state -/
@@ -45,6 +55,6 @@ theorem fcAct_key (R : Rules) (ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC
     (hk : ∃ o ∈ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.objs, keyOf o = k) :
     ∃ o ∈ (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g.objs, keyOf o = k :=
   fcAct_tail_key R ctr cpy dest tgt legal X ap m cc k (fun pre c => trigC_keyK R k pre c)
-    (fun c => check_keyK R ctr cpy dest tgt legal X ap k hz I hpres hsafe c (hI c)) hk
+    (fun c => check_keyK R ctr cpy dest tgt legal X ap k hz I hpres hsafe c (hI { c with c := { c.c with ps := { c.c.ps with s := syncSiegePending c.c.ps.s } } })) hk
 
 end CR.HookResolve

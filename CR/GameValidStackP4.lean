@@ -190,7 +190,7 @@ theorem settled_tough (g : Game) (h : Gm.applies g = false) : ∀ o ∈ (bfView 
 /-- the check move always leaves a settled board -/
 theorem check_settled (R : Rules) (n active : Nat) (c : CS) :
     Gm.applies ((TMove.check n active).apply R c).ps.s.g = false :=
-  (game_window_ready R.abil n active c.ps.s).1
+  (siegePriorityWindow_ready R.abil n active c.ps.s).1
 
 theorem settled_parts (g : Game) (h : Gm.applies g = false) :
     (∀ p ∈ (bfView g).pls, SB.loses p = false) ∧ (∀ o ∈ (bfView g).bf, SB.chg (bfView g) o = false) := by

@@ -27,7 +27,7 @@ inductive Reach (c0 : CC) : CC → Prop
 /-- the window (117.5 SBA loop) states started by a reached round -/
 inductive WReach (c0 : CC) : WG → Prop
   | start (pre c : CC) : Reach R ctr cpy dest tgt legal X ap c0 c →
-      WReach c0 (trigC R.abil R.tmore R.tonce pre.c.ps.s.g c).c.ps.s
+      WReach c0 (syncSiegePending (trigC R.abil R.tmore R.tonce pre.c.ps.s.g c).c.ps.s)
   | step (t : WG) : WReach c0 t → WReach c0 (wstepL R.abil t)
 end
 
@@ -110,7 +110,7 @@ theorem fcAct_atkR (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (k : Na
 
 /-- the purge step's window (settleC's 117.5 check) states -/
 inductive PReach (s : FC) : WG → Prop
-  | start : PReach s (pcs s).ps.s
+  | start : PReach s (syncSiegePending (pcs s).ps.s)
   | step (abil) (t : WG) : PReach s t → PReach s (wstepL abil t)
 
 /-- 704 + 117.5: the purge step keeps a record no SBA kills in ITS window (reached-state form of
@@ -128,7 +128,7 @@ theorem purgeFC_keyR (R : Rules) (s : FC) (k : Nat × Zone × Bool × Nat × Lis
   split
   · exact h1
   · simp only [TMove.apply, setGame]
-    exact window_key R.abil _ _ _ k hz (PReach s) .start (fun t ht => .step _ t ht) hsafe h1
+    exact window_key R.abil _ _ _ k hz (PReach s) .start (fun t ht => .step _ t ht) hsafe (syncSiegePending_keyK k _ h1)
 
 theorem annFC_atkR (R ctr cpy dest tgt legal X) (s : FC) (k : Nat × Zone × Bool × Nat × List Nat)
     (hz : k.2.1 = .battlefield)

@@ -375,6 +375,63 @@ theorem game_window_ready (abil : GO → List GPat) (n active : Nat) (s : WG) :
     applies (window (wsys abil) n active s).g = false ∧ (window (wsys abil) n active s).pend = [] :=
   ⟨sbaFix_done (wsys abil).toSBASys s, chosen_eq_nil _ _ (window_ready (wsys abil) n active s).2⟩
 
+/-- A source-bearing trigger key, using the stack encoding shared by
+printed, granted, delayed, ward, cascade and keyword triggers. Game-inherent
+triggers carry a subject in the source position. -/
+def sourcedTrigger (key : Nat × Nat) : Bool :=
+  !isGT key && key.2 != 0 && (key.2 % 2 == 0 || isCasc key || isKT key)
+
+def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
+  let fromSource := fun key : Nat × Nat => key.1 == source && sourcedTrigger key
+  s.stack.any fromSource || s.pend.any (fun waiting =>
+    fromSource waiting.ab && waitingAccepted s s.g waiting)
+
+def syncSiegePendingObject (s : WG) (o : GO) : GO :=
+  if onBf o && o.p.siege then
+    { o with p := { o.p with chapterPending := siegeHasPendingTrigger s o.p.id } }
+  else o
+
+/-- Refresh the SBA reader's Siege flags from the waiters and stack of
+this window. Refreshing again after an entry leaves clears its protection. -/
+def syncSiegePending (s : WG) : WG :=
+  { s with g := { s.g with objs := s.g.objs.map (syncSiegePendingObject s) } }
+
+theorem syncSiegePending_measure (s : WG) : Gm.μ (syncSiegePending s).g = Gm.μ s.g := by
+  unfold syncSiegePending Gm.μ Gm.M
+  simp only [List.map_map]
+  congr 2
+  apply List.map_congr_left
+  intro o _
+  simp only [Function.comp_apply]
+  unfold syncSiegePendingObject
+  split <;> rfl
+
+theorem siegeHasPendingTrigger_of_stack (s : WG) (key : Nat × Nat)
+    (present : key ∈ s.stack) (triggered : sourcedTrigger key = true) :
+    siegeHasPendingTrigger s key.1 = true := by
+  have matched : (s.stack.any fun entry => entry.1 == key.1 && sourcedTrigger entry) = true :=
+    List.any_eq_true.mpr ⟨key, present, by simp [triggered]⟩
+  simp [siegeHasPendingTrigger, matched]
+
+theorem siegeHasPendingTrigger_of_waiting (s : WG) (w : Waiting (Nat × Nat))
+    (present : w ∈ s.pend) (triggered : sourcedTrigger w.ab = true)
+    (accepted : waitingAccepted s s.g w = true) :
+    siegeHasPendingTrigger s w.ab.1 = true := by
+  have matched : (s.pend.any fun waiting =>
+    (waiting.ab.1 == w.ab.1 && sourcedTrigger waiting.ab) && waitingAccepted s s.g waiting) = true :=
+    List.any_eq_true.mpr ⟨w, present, by simp [triggered, accepted]⟩
+  simp [siegeHasPendingTrigger, matched]
+
+/-- Check priority on the board with the current Siege protection.
+This reuses the ordinary layered, terminating SBA window. -/
+def siegePriorityWindow (abil : GO → List GPat) (n active : Nat) (s : WG) : WG :=
+  window (wsys abil) n active (syncSiegePending s)
+
+theorem siegePriorityWindow_ready (abil : GO → List GPat) (n active : Nat) (s : WG) :
+    Gm.applies (siegePriorityWindow abil n active s).g = false ∧
+      (siegePriorityWindow abil n active s).pend = [] :=
+  game_window_ready abil n active (syncSiegePending s)
+
 /-- triggers collected by an SBA round are kept until the window puts them on the stack. -/
 theorem wstep_keeps (abil : GO → List GPat) (s : WG) (x : Waiting (Nat × Nat)) (h : x ∈ s.pend) :
     x ∈ (wstep abil s).pend := by

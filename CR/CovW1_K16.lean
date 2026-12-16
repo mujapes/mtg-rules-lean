@@ -129,77 +129,6 @@ theorem siegeDefeat_lost_abilities (g : Game) (o : GO)
     ktInstances g o siegeDefeatRow = kwP6 g o := by
   simp [ktInstances, lost]
 
-/-- A source-bearing trigger key, using the stack encoding shared by
-printed, granted, delayed, ward, cascade and keyword triggers. Game-inherent
-triggers carry a subject in the source position. -/
-def sourcedTrigger (key : Nat × Nat) : Bool :=
-  !isGT key && key.2 != 0 && (key.2 % 2 == 0 || isCasc key || isKT key)
-
-def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
-  let fromSource := fun key : Nat × Nat => key.1 == source && sourcedTrigger key
-  s.stack.any fromSource || s.pend.any (fun waiting =>
-    fromSource waiting.ab && waitingAccepted s s.g waiting)
-
-private def syncSiegePendingObject (s : WG) (o : GO) : GO :=
-  if onBf o && o.p.siege then
-    { o with p := { o.p with chapterPending := siegeHasPendingTrigger s o.p.id } }
-  else o
-
-/-- Refresh the SBA reader's Siege flags from the waiters and stack of
-this window. Refreshing again after an entry leaves clears its protection. -/
-def syncSiegePending (s : WG) : WG :=
-  { s with g := { s.g with objs := s.g.objs.map (syncSiegePendingObject s) } }
-
-theorem syncSiegePending_measure (s : WG) : Gm.μ (syncSiegePending s).g = Gm.μ s.g := by
-  unfold syncSiegePending Gm.μ Gm.M
-  simp only [List.map_map]
-  congr 2
-  apply List.map_congr_left
-  intro o _
-  simp only [Function.comp_apply]
-  unfold syncSiegePendingObject
-  split <;> rfl
-
-theorem syncSiegePending_valid (s : WG) (valid : Valid12 s.g) :
-    Valid12 (syncSiegePending s).g := by
-  refine transfer s.g (syncSiegePending s).g ?_ rfl valid
-  simp only [syncSiegePending, List.map_map]
-  apply List.map_congr_left
-  intro o _
-  simp only [Function.comp_apply]
-  unfold syncSiegePendingObject
-  split <;> rfl
-
-theorem siegeHasPendingTrigger_of_stack (s : WG) (key : Nat × Nat)
-    (present : key ∈ s.stack) (triggered : sourcedTrigger key = true) :
-    siegeHasPendingTrigger s key.1 = true := by
-  have matched : (s.stack.any fun entry => entry.1 == key.1 && sourcedTrigger entry) = true :=
-    List.any_eq_true.mpr ⟨key, present, by simp [triggered]⟩
-  simp [siegeHasPendingTrigger, matched]
-
-theorem siegeHasPendingTrigger_of_waiting (s : WG) (w : Waiting (Nat × Nat))
-    (present : w ∈ s.pend) (triggered : sourcedTrigger w.ab = true)
-    (accepted : waitingAccepted s s.g w = true) :
-    siegeHasPendingTrigger s w.ab.1 = true := by
-  have matched : (s.pend.any fun waiting =>
-    (waiting.ab.1 == w.ab.1 && sourcedTrigger waiting.ab) && waitingAccepted s s.g waiting) = true :=
-    List.any_eq_true.mpr ⟨w, present, by simp [triggered, accepted]⟩
-  simp [siegeHasPendingTrigger, matched]
-
-/-- Check priority on the board with the current Siege protection.
-This reuses the ordinary layered, terminating SBA window. -/
-def siegePriorityWindow (abil : GO → List GPat) (n active : Nat) (s : WG) : WG :=
-  window (wsys abil) n active (syncSiegePending s)
-
-theorem siegePriorityWindow_ready (abil : GO → List GPat) (n active : Nat) (s : WG) :
-    Gm.applies (siegePriorityWindow abil n active s).g = false ∧
-      (siegePriorityWindow abil n active s).pend = [] :=
-  game_window_ready abil n active (syncSiegePending s)
-
-theorem siegePriorityWindow_valid (abil : GO → List GPat) (n active : Nat) (s : WG)
-    (valid : Valid12 s.g) : Valid12 (siegePriorityWindow abil n active s).g :=
-  window_valid abil n active (syncSiegePending s) (syncSiegePending_valid s valid)
-
 private def siegeDefeatGame : Game :=
   let front : SB.Perm :=
     { id := 0, ctrl := 0, name := 10, tough := 0, damage := 0, dt := false,
@@ -263,14 +192,18 @@ private def siegeDefeatRules : Rules :=
 #guard
   (configureSiegeDefeat siegeDefeatRules siegeDefeatGame).any fun (rules, ready) =>
     let defeated := (removeDefenseCounters 0 4).run ready
-    let waiting := collect rules.abil ready defeated (defeated.evs.drop ready.evs.length)
-    let onStack := siegePriorityWindow rules.abil 2 0 { g := defeated, pend := waiting }
-    let stillOnStack := siegePriorityWindow rules.abil 2 0 onStack
-    let afterLeaving := siegePriorityWindow rules.abil 2 0 { stillOnStack with stack := [] }
+    let incoming (g : Game) : CC :=
+      { c := { ps := { s := { g := g }, active := 0, passes := 0, holder := 0 }, pools := [{}, {}] } }
+    let onStack := (fcRound rules (fun _ => none) (fun _ => none) (fun _ => .battlefield)
+      (fun _ => []) (fun _ _ => true) {} 0 (incoming ready) (incoming defeated)).c.ps.s
+    let check (s : WG) :=
+      ((TMove.check 2 0).apply rules { (incoming s.g).c with ps := { (incoming s.g).c.ps with s } }).ps.s
+    let stillOnStack := check onStack
+    let afterLeaving := check { stillOnStack with stack := [] }
     let resolved := resolveTop rules.abil
       (fun key state => { state with g := (rules.eff key).run state.g }) 2 0 onStack
-    let activatedOnly := siegePriorityWindow rules.abil 2 0 { g := defeated, stack := [(0, 1)] }
-    let sourceless := siegePriorityWindow rules.abil 2 0 { g := defeated, stack := [(0, gtKey 0 0 0)] }
+    let activatedOnly := check { g := defeated, stack := [(0, 1)] }
+    let sourceless := check { g := defeated, stack := [(0, gtKey 0 0 0)] }
     (findBf onStack.g 0).isSome && onStack.stack.length == 1 &&
       (findBf stillOnStack.g 0).isSome &&
       (findBf afterLeaving.g 0).isNone && freeTransformedFor resolved.g 0 1 &&
