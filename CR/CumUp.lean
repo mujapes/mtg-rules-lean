@@ -47,14 +47,16 @@ private def sacrificeIfControlled (source player : Nat) : EffI :=
   .look (fun g => if (findBf g source).any (fun o => o.p.ctrl == player) then 1 else 0)
     fun controls => if controls = 1 then .sacrifice source else .prims source []
 
+private def offerLifeOrSacrifice (source player key amount : Nat) : EffI :=
+  let payments := [(player, amount)]
+  .choose player key false 0 2
+    (fun g option => option == 0 || CR.LifeG.simultaneousLifeLegal g source payments)
+    fun selected =>
+      if selected == 1 then CR.LifeG.paySimultaneousLife source payments
+      else sacrificeIfControlled source player
+
 private def offerUpkeepLife (source player key perAge : Nat) : EffI :=
-  .look (fun g => ctrsAt g source ageKind * perAge) fun amount =>
-    let payments := [(player, amount)]
-    .choose player key false 0 2
-      (fun g option => option == 0 || CR.LifeG.simultaneousLifeLegal g source payments)
-      fun selected =>
-        if selected == 1 then CR.LifeG.paySimultaneousLife source payments
-        else sacrificeIfControlled source player
+  .look (fun g => ctrsAt g source ageKind * perAge) (offerLifeOrSacrifice source player key)
 
 /-- 702.24a: place an age counter through the ordinary replacement-aware
 effect path, then pay life based on the actual counter total or sacrifice. -/
@@ -76,6 +78,65 @@ theorem cumulativeUpkeepForEntry_controller (g : Game) (entry : Nat × Nat)
     (cumulativeUpkeepForEntry entry key perAge).run g =
       (cumulativeUpkeepLife entry.1 player key perAge).run g := by
   simp [cumulativeUpkeepForEntry, ReplGame.lookL_run, recorded]
+
+/-- The upkeep delimiter is the beginning of the player's own or
+shared-team upkeep, recorded before the current trigger event. -/
+def previousUpkeep (view : GV) (player : Nat) : Event → Bool
+  | .begin step active => step == stepCode .upkeep && view.onTurn active player
+  | _ => false
+
+def echoControlEvent (source : Nat) : Event → Bool
+  | .zone _ new origin .battlefield => new == source && origin != .battlefield
+  | .ctlLost id _ => id == source
+  | _ => false
+
+def echoAcquiredSinceUpkeep (view : GV) (source player : Nat) : Bool :=
+  (view.evs.reverse.takeWhile (fun event => !previousUpkeep view player event)).any
+    (echoControlEvent source)
+
+theorem echoAcquiredSinceUpkeep_entry (view : GV) (source player old : Nat) (origin : Zone)
+    (different : origin ≠ .battlefield)
+    (entered : Event.zone old source origin .battlefield ∈
+      view.evs.reverse.takeWhile (fun event => !previousUpkeep view player event)) :
+    echoAcquiredSinceUpkeep view source player = true := by
+  exact List.any_eq_true.mpr ⟨_, entered, by simp [echoControlEvent, different]⟩
+
+def echoLifeRow (flag : Nat) : KT where
+  flag := flag
+  perPlayerBegin := true
+  pat := fun view o amount event =>
+    if amount < 1024 && triggerAtUpkeep o event && echoAcquiredSinceUpkeep view o.p.id o.p.ctrl
+    then some o.p.id else none
+
+/-- A configured life echo cost uses the ordinary life payment and
+sacrifice operations while the permanent is still controlled by that player. -/
+def echoLife (source player key amount : Nat) : EffI :=
+  .look (fun g => if (findBf g source).any (fun o => o.p.ctrl == player) then 1 else 0)
+    fun controlled =>
+      if controlled = 1 then offerLifeOrSacrifice source player key amount else .prims source []
+
+def configureEchoLife (rules : Rules) (g : Game) (flag : Nat)
+    (choice : Game → Nat × Nat → Nat) : Option (Rules × Game) :=
+  let index := g.kwT.length
+  let effect := fun key =>
+    if isKT key && !isGT key && ktJ key == index then
+      .look (fun board => choice board key) fun selected =>
+        echoLife key.1 (ktC key) selected (ktP key)
+    else rules.eff key
+  if index < 64 ∧ rules.table.n ≤ 64 then
+    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [echoLifeRow flag] })
+  else none
+
+theorem echoLifeRow_needs_recent_control (flag amount : Nat) (view : GV) (o : GO) (event : Event)
+    (old : echoAcquiredSinceUpkeep view o.p.id o.p.ctrl = false) :
+    (echoLifeRow flag).pat view o amount event = none := by
+  simp [echoLifeRow, old]
+
+theorem echoLifeRow_recent_control (flag amount : Nat) (view : GV) (o : GO)
+    (legal : amount < 1024) (present : onBf o = true)
+    (recent : echoAcquiredSinceUpkeep view o.p.id o.p.ctrl = true) :
+    (echoLifeRow flag).pat view o amount (.begin (stepCode .upkeep) o.p.ctrl) = some o.p.id := by
+  simp [echoLifeRow, triggerAtUpkeep, legal, present, recent]
 
 /-- Install a cumulative-upkeep keyword row. Its parameter is the
 amount of life per age counter and its key retains the trigger controller. -/
@@ -154,5 +215,29 @@ private def cumulativeRulesExample : Rules :=
       (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
     let after := (resolve c).ps.s.g
     waiting.length == 2 && ctrsAt after 1 ageKind == 2 && lifeV after 0 == 16
+
+#guard
+  let g := upkeepExample 1 20
+  let upkeep := Event.begin (stepCode .upkeep) 0
+  let entry := Event.zone 0 1 .hand .battlefield
+  let board := { g with
+    pls := g.pls ++ g.pls
+    objs := g.objs.map (fun o => { o with p := { o.p with kwp := [(261, 4)] } })
+    evs := [upkeep, entry] }
+  (configureEchoLife cumulativeRulesExample board 261 (fun _ _ => 3)).any fun (rules, recent) =>
+    let atUpkeep (game : Game) := begT rules.abil ⟨1, 0, .upkeep⟩ { g := game }
+    let old := atUpkeep { recent with evs := [entry, upkeep] }
+    let waiting := atUpkeep recent
+    let resolve := (TMove.base .pass).applyT rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    let run (choice : Nat) :=
+      let g := { waiting.g with picks := fun _ => choice }
+      let priority : PS :=
+        { s := { waiting with g, pend := [], stack := waiting.pend.map (·.ab) },
+          active := 0, holder := 1, passes := 1 }
+      (resolve { ps := priority, pools := [{}, {}] }).ps.s.g
+    old.pend.isEmpty && waiting.pend.length == 1 &&
+      lifeV (run 1) 0 == 16 && (findBf (run 1) 1).isSome &&
+      (findBf (run 0) 1).isNone
 
 end CR.Cum

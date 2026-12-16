@@ -1846,7 +1846,7 @@ rule	class	status	theorem	needs	note
 702.29e	behaviour	proved	CovW2_K23.typecycling_is_cycling	BK/702.29-Cycling	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.29f	behaviour	proved	CovW2_K23.typecycling_is_cycling	BK/702.29-Cycling	W0b -> W2: missing hook: hand-activated abilities (cycling/transmute/reinforce/typecycling) need Ab.zone (activation from hand) in GameActivate; abilities exist only on battlefield objects | W2: proved
 702.30	heading	open			
-702.30a	behaviour	open		BK/702.30-Echo	cited only in module header KwRecords | W3 open: as 702.24a (echo's "sacrifice unless you pay")
+702.30a	behaviour	partial	Cum.echoLifeRow_recent_control; Cum.echoLifeRow_needs_recent_control; Cum.echoAcquiredSinceUpkeep_entry	BK/702.30-Echo	A configured life echo ability reads the native upkeep history and recent battlefield entry or control-loss events. The actual upkeep path fires, accepts the life payment, or sacrifices on refusal. Mana echo costs and unrecorded control changes remain open.
 702.30b	none	open			
 702.31	heading	restated	SBAP1.Flag.flying		cited only on a definition, no behaviour theorem
 702.31a	none	open		BK/702.31-Horsemanship	R109: definitional (kind of ability / cross-reference), no machine behaviour
