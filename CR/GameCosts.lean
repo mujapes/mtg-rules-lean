@@ -163,6 +163,39 @@ def castFromA (perm : Zone → Nat → Option Cost) (req : Zone → Nat → List
           let s1 : WG := { s0 with g := recorded, stack := (s0.g.fresh, 0) :: s0.stack }
           { ps := { c.ps with s := s1, passes := 0 }, pools := c.pools.set pl p', snow := snowAfter c pl k.snowS }
 
+/-- The action-cost casting model adds a stack entry exactly when every
+check and both kinds of payment succeed. -/
+theorem castFromA_pushes_iff (perm req sorc main) (c : CS) (z : Zone)
+    (pl i : Nat) (acts : List CAct) :
+    (castFromA perm req sorc main c z pl i acts).ps.s.stack.length = c.ps.s.stack.length + 1 ↔
+    seatAllowed c.ps.s.g c.ps.holder pl = true ∧
+    ∃ (spell : GO) (cost : Cost) (pool : Mana) (after : Game),
+      findIn c.ps.s.g z pl i = some spell ∧ req z spell.p.name acts = true ∧
+      perm z spell.p.name = some cost ∧
+      mayCast (sorc spell.p.name) main (seatAllowed c.ps.s.g c.ps.active pl) c.ps.s.stack.isEmpty = true ∧
+      payS c pl cost = some pool ∧ payAll (toStackFrom c.ps.s.g spell) pl acts = some after := by
+  cases seat : seatAllowed c.ps.s.g c.ps.holder pl with
+  | false => simp [castFromA, seat]
+  | true =>
+    cases found : findIn c.ps.s.g z pl i with
+    | none => simp [castFromA, seat, found]
+    | some spell =>
+      cases required : req z spell.p.name acts with
+      | false => simp [castFromA, seat, found, required]
+      | true =>
+        cases permitted : perm z spell.p.name with
+        | none => simp [castFromA, seat, found, required, permitted]
+        | some cost =>
+          cases timing : mayCast (sorc spell.p.name) main (seatAllowed c.ps.s.g c.ps.active pl)
+              c.ps.s.stack.isEmpty with
+          | false => simp [castFromA, seat, found, required, permitted, timing]
+          | true =>
+            cases mana : payS c pl cost with
+            | none => simp [castFromA, seat, found, required, permitted, timing, mana]
+            | some pool =>
+              cases payment : payAll (toStackFrom c.ps.s.g spell) pl acts <;>
+                simp [castFromA, seat, found, required, permitted, timing, mana, payment]
+
 /-- A failed action payment rolls back a cast regardless of whether the
 seat, permission, timing, and mana checks succeed. -/
 theorem castFromA_payment_failed (perm req sorc main) (c : CS) (z : Zone)
