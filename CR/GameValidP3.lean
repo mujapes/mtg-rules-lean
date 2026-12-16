@@ -644,6 +644,7 @@ structure SAct where
   se : Bool := false   -- W4 (901.9, 116.2i): the action may be taken only while the stack is empty (the loop checks WG.stack, which the game record does not show)
   hh : ∀ pl g, Kept (h pl g) := by intro _ _ _; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   fee : TurnPos → Game → Nat → Option Cost := fun _ _ _ => none
+  lifeFee : TurnPos → Game → Nat → Nat := fun _ _ _ => 0
   turnEvent : TurnPos → Nat → Option Event := fun _ _ => none
   takeOutside : Nat → Game → Option Nat := fun _ _ => none -- card id to bring into the acting owner’s hand
   discardCard : Nat → Game → Option Nat := fun _ _ => none -- card id to discard from the acting player’s hand

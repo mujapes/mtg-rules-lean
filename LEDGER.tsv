@@ -395,10 +395,10 @@ rule	class	status	theorem	needs	note
 118.12	behaviour	proved	IfYouDo.may_paid		
 118.12a	behaviour	proved	CovW2_K06.unless_means	R101 (c) definition only; needs unless-effect run theorem	W0b -> W2: missing hook: 'unless' = optional action by another player whose feasibility/payment decides; EffI.choose has no payment-backed option, so a theorem would only restate the definition | W2: proved
 118.12b	behaviour	proved	IfYouDo.search_counts		
-118.13	behaviour	partial	CovW2_K03b.hybrid_chosen_half; SpecialLater.withSpecialActionHybrid	S118-Costs	Hybrid cost selections are implemented for casts and can be configured for special actions. Phyrexian and hybrid choices in activation and resolution payments are not yet fully connected.
+118.13	behaviour	partial	CovW2_K03b.hybrid_chosen_half; SpecialLater.withSpecialActionHybrid	S118-Costs	Hybrid and Phyrexian cost selections are implemented for casts and configurable special actions. Activation and resolution payment integration remains partial.
 118.13a	behaviour	partial	CovW2_K03b.hybrid_chosen_half; CovW2_K03b.missing_hybrid_choices_refused	Hybrid spell costs	The announced spell cast validates one choice per hybrid symbol in its selected base cost. Hybrid symbols in activation costs and additional payments still need coverage.
 118.13b	behaviour	open		S118-Costs	W2 open: as 107.4e (costs paid during resolution)
-118.13c	behaviour	partial	SpecialLater.withSpecialActionHybrid; SpecialLater.special_action_hybrid_choice_required	S118-Costs	A configured special action checks one choice per hybrid symbol immediately before payment and pays the selected mana. Paying life for Phyrexian symbols during a special action remains open.
+118.13c	behaviour	partial	SpecialLater.withSpecialActionHybrid; SpecialLater.special_action_phyrexian_mixed_payment	S118-Costs	Configured special actions check hybrid and Phyrexian choices immediately before payment. The normal action pays the selected mana and life, and rejects an unavailable symbol or insufficient life.
 118.14	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand; FreeCast.markAnyTypeCast	Casting costs	A marked free-cast or lasting exile permission can use mana of any type to pay its final spell cost. Snow still requires mana from a snow source. Ordinary hand casts and other cost paths do not use this permission.
 119.1	behaviour	proved	StartLife.no_player_loses		
 119.1a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	S119-Life	Full Two-Headed Giant pregame initializes a configured team of two players at 30 shared life.

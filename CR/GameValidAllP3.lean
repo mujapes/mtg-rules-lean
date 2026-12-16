@@ -6,6 +6,7 @@ import CR.Dig
 import CR.GameValidAllP1
 import CR.GameValidAllP2
 import CR.StickerClock
+import CR.KwCompleatedLoop
 -- part 3 of CR.GameValidAll (lines 551-817 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -830,10 +831,20 @@ theorem sactC_ok (a : SAct) (pl : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.
     Inv (setGame (a.run pl c.ps.s.g) c) ∧ Valid₆ (setGame (a.run pl c.ps.s.g) c).ps.s :=
   ⟨setGame_inv_of_fresh_le _ c h (sact_idz a pl _) (Nat.le_add_right _ _) (sact_zt a pl _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (sact_idz a pl _).symm) (fun x hx _ => hx) h6⟩
-/-- A special action may require a mana payment before its effect runs. -/
+/-- A special action can pay life only if the chosen amount is
+available and the cost event is permitted. -/
+def specialLifePaymentAllowed (g : Game) (player amount : Nat) : Bool :=
+  amount == 0 || (decide ((amount : Int) ≤ lifeV g player) &&
+    !ReplGame.costProhibited g (.prim player (.life player (-(amount : Int)))))
+
+@[simp] theorem specialLifePaymentAllowed_zero (g : Game) (player : Nat) :
+    specialLifePaymentAllowed g player 0 = true := rfl
+
+/-- A special action may require mana and life before its effect runs. -/
 def specialActionReady (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : Bool :=
   seatAllowed c.ps.s.g c.ps.holder player && action.ok pos c.ps.s.g player &&
     (!action.se || c.ps.s.stack.isEmpty) &&
+    specialLifePaymentAllowed c.ps.s.g player (action.lifeFee pos c.ps.s.g player) &&
     (action.fee pos c.ps.s.g player).all (fun fee => (payS c player fee).isSome)
 
 def specialActionPaid (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
@@ -851,9 +862,62 @@ def specialActionAt (action : SAct) (pos : TurnPos) : SAct :=
       | none => action.ev player g
       | some event => action.ev player g ++ [event] }
 
+def specialActionPayLife (player amount : Nat) (c : CS) : CS :=
+  if amount = 0 then c else
+    let g := c.ps.s.g
+    let d := -(amount : Int)
+    let event := ReplOne.REv.prim player (.life player d)
+    let after := ReplGame.wbG (ReplGame.traceG g event) g
+    let loss := match ReplGame.replG g event with
+      | none => 0
+      | some (.prim _ (.life affected delta)) =>
+          if affected = player ∧ delta ≤ 0 then delta else d
+      | some _ => d
+    setGame (prim player after (.life player loss)) c
+
+@[simp] theorem specialActionPayLife_zero (player : Nat) (c : CS) :
+    specialActionPayLife player 0 c = c := rfl
+
+theorem specialActionPayLife_objs (player amount : Nat) (c : CS) :
+    (specialActionPayLife player amount c).ps.s.g.objs = c.ps.s.g.objs := by
+  unfold specialActionPayLife
+  split
+  · rfl
+  · dsimp only [setGame]
+    let event := ReplOne.REv.prim player (.life player (-(amount : Int)))
+    let trace := ReplGame.traceG c.ps.s.g event
+    let after := ReplGame.wbG trace c.ps.s.g
+    have step (loss : Int) : (prim player after (.life player loss)).objs = after.objs := by
+      simp only [prim]
+      split <;> rfl
+    exact (step _).trans (ReplGame.wbG_book trace c.ps.s.g).1
+
+theorem specialActionPayLife_ok (player amount : Nat) (c : CS)
+    (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (specialActionPayLife player amount c) ∧
+      Valid₆ (specialActionPayLife player amount c).ps.s := by
+  unfold specialActionPayLife
+  split
+  · exact ⟨h, h6⟩
+  · dsimp only
+    let event := ReplOne.REv.prim player (.life player (-(amount : Int)))
+    let trace := ReplGame.traceG c.ps.s.g event
+    let after := ReplGame.wbG trace c.ps.s.g
+    have store := ReplGame.wbG_book trace c.ps.s.g
+    have step (loss : Int) :
+        Inv (setGame (prim player after (.life player loss)) c) ∧
+        Valid₆ (setGame (prim player after (.life player loss)) c).ps.s := by
+      have d := prim_dkeeps player after (.life player loss)
+      have ids := d.ids.trans (congrArg (List.map _) store.1)
+      exact ⟨setGame_inv_of_fresh_le _ c h ids (Nat.le_trans store.2.1 d.fresh)
+          (d.zt.trans (congrArg (List.map _) store.1)),
+        v6_of_back c.ps.s _ (keeps_of_map _ _ ids.symm) (fun x hx _ => hx) h6⟩
+    exact step _
+
 def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let paid := specialActionPaid action pos c player
-  setGame ((specialActionAt action pos).run player c.ps.s.g) paid
+  let paid := specialActionPayLife player (action.lifeFee pos c.ps.s.g player) paid
+  setGame ((specialActionAt action pos).run player paid.ps.s.g) paid
 
 def specialDiscardG (g : Game) (player id : Nat) : Game :=
   discardWithReplacement g player id
@@ -898,8 +962,10 @@ theorem bringOutHand_ok (c : CS) (player id : Nat) (h : Inv c) (h6 : Valid₆ c.
 private theorem specialActionMove_ok (action : SAct) (pos : TurnPos) (c : CS) (player : Nat)
     (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (specialActionMove action pos c player) ∧ Valid₆ (specialActionMove action pos c player).ps.s := by
+  have paid := specialActionPayLife_ok player (action.lifeFee pos c.ps.s.g player)
+    (specialActionPaid action pos c player) h h6
   have base : Inv (specialActionBase action pos c player) ∧ Valid₆ (specialActionBase action pos c player).ps.s :=
-    sactC_ok (specialActionAt action pos) player (specialActionPaid action pos c player) h h6
+    sactC_ok (specialActionAt action pos) player _ paid.1 paid.2
   unfold specialActionMove
   dsimp only
   split

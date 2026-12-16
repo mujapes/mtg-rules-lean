@@ -130,4 +130,38 @@ example :
       (fun _ _ _ => hybridActionOptions) (fun _ _ _ => [1])
     specialActionReady a ⟨1, 0, .main1⟩ hybridActionExample 0 = false := by decide
 
+/-- Choose the Phyrexian symbols paid with life when taking a special
+action. Any remaining symbols are charged as colored mana. -/
+def withSpecialActionPhyrexian (action : SAct)
+    (chooseLife : TurnPos → Game → Nat → Mana) : SAct :=
+  { action with
+    ok := fun pos g player =>
+      let fee := (action.fee pos g player).getD ⟨{}, 0, 0, {}⟩
+      let chosen := chooseLife pos g player
+      action.ok pos g player && (phyClamp chosen fee.phy == chosen)
+    fee := fun pos g player =>
+      (action.fee pos g player).map fun fee => phyC fee (chooseLife pos g player)
+    lifeFee := fun pos g player =>
+      let fee := (action.fee pos g player).getD ⟨{}, 0, 0, {}⟩
+      action.lifeFee pos g player + 2 * phyN fee (chooseLife pos g player) }
+
+private def phyrexianActionExample (lifeSymbols : Nat) : SAct :=
+  let base := { endAct 0 (fun _ _ _ => true) with
+    fee := fun _ _ _ => some ⟨{ u := 1 }, 0, 0, { b := 1 }⟩ }
+  withSpecialActionPhyrexian base (fun _ _ _ => { b := lifeSymbols })
+
+theorem special_action_phyrexian_mixed_payment :
+    let action := phyrexianActionExample 1
+    let pos : TurnPos := ⟨1, 0, .main1⟩
+    let after := specialActionApply action pos hybridActionExample 0
+    specialActionReady action pos hybridActionExample 0 = true ∧
+      after.pools = [{}] ∧ lifeV after.ps.s.g 0 = 18 := by decide
+
+example : specialActionReady (phyrexianActionExample 2)
+    ⟨1, 0, .main1⟩ hybridActionExample 0 = false := by decide
+
+example :
+    let c := setGame (setLife hybridActionExample.ps.s.g 0 (-19)) hybridActionExample
+    specialActionReady (phyrexianActionExample 1) ⟨1, 0, .main1⟩ c 0 = false := by decide
+
 end CR.SpecialLater

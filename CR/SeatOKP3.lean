@@ -339,8 +339,13 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
         have base : Seats n (specialActionBase (R.sa k) s.pos s.cc.c pl).ps.s.g := by
           intro o' ho
           obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
-          have keeps := (specialActionAt (R.sa k) s.pos).hh pl s.cc.c.ps.s.g o
-          rw [keeps.2.2.2.1, keeps.2.2.2.2]; exact h o hm
+          let paid := specialActionPayLife pl ((R.sa k).lifeFee s.pos s.cc.c.ps.s.g pl)
+            (specialActionPaid (R.sa k) s.pos s.cc.c pl)
+          change o ∈ paid.ps.s.g.objs at hm
+          have keeps := (specialActionAt (R.sa k) s.pos).hh pl paid.ps.s.g o
+          rw [specialActionPayLife_objs] at hm
+          rw [keeps.2.2.2.1, keeps.2.2.2.2]
+          exact h o hm
         apply seats_objs (g := (specialActionMove (R.sa k) s.pos s.cc.c pl).ps.s.g) rfl
         unfold specialActionMove
         dsimp only
