@@ -209,6 +209,31 @@ theorem world_range_uses_controller (g : Game) (first second : SB.Perm) :
   (collect recognize before after [.zone 11 13 .battlefield .graveyard]).map (·.ab) ==
     [(10, 2)]
 
+/-- The battlefield objects observable by an effect from the given seat. -/
+def rangedBattlefield (g : Game) (controller : Nat) : List GO :=
+  g.objs.filter fun o => onBf o && combatSeatInRange g controller o.p.ctrl
+
+theorem mem_rangedBattlefield (g : Game) (controller : Nat) (o : GO) :
+    o ∈ rangedBattlefield g controller ↔
+      o ∈ g.objs ∧ onBf o = true ∧ combatSeatInRange g controller o.p.ctrl = true := by
+  simp [rangedBattlefield, Bool.and_eq_true]
+
+/-- 801.11: an effect reads a count from its controller's observable
+battlefield at the moment that part resolves. -/
+def lookRangedBattlefieldCount (controller : Nat) (includeObject : GO → Bool)
+    (continuation : Nat → EffI) : EffI :=
+  .look (fun g => ((rangedBattlefield g controller).filter includeObject).length) continuation
+
+theorem look_ranged_battlefield_count (g : Game) (controller : Nat) (includeObject : GO → Bool)
+    (continuation : Nat → EffI) :
+    (lookRangedBattlefieldCount controller includeObject continuation).run g =
+      (continuation ((rangedBattlefield g controller).filter includeObject).length).run g := rfl
+
+#guard
+  let gain (count : Nat) : EffI := .prims 10 [.life 0 (count : Int)]
+  let resolved := (lookRangedBattlefieldCount 0 (fun o => o.p.isCreature) gain).run observerBoard
+  (resolved.pls[0]?).map (·.life) == some 22
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q
