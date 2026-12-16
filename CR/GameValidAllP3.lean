@@ -863,17 +863,18 @@ def specialActionAt (action : SAct) (pos : TurnPos) : SAct :=
       | some event => action.ev player g ++ [event] }
 
 def specialActionPayLife (player amount : Nat) (c : CS) : CS :=
-  if amount = 0 then c else
-    let g := c.ps.s.g
+  let g := c.ps.s.g
+  let after := if amount = 0 then g else
     let d := -(amount : Int)
     let event := ReplOne.REv.prim player (.life player d)
-    let after := ReplGame.wbG (ReplGame.traceG g event) g
+    let written := ReplGame.wbG (ReplGame.traceG g event) g
     let loss := match ReplGame.replG g event with
       | none => 0
       | some (.prim _ (.life affected delta)) =>
           if affected = player ∧ delta ≤ 0 then delta else d
       | some _ => d
-    setGame (prim player after (.life player loss)) c
+    prim player written (.life player loss)
+  setGame after c
 
 @[simp] theorem specialActionPayLife_zero (player : Nat) (c : CS) :
     specialActionPayLife player 0 c = c := rfl
@@ -881,6 +882,7 @@ def specialActionPayLife (player amount : Nat) (c : CS) : CS :=
 theorem specialActionPayLife_objs (player amount : Nat) (c : CS) :
     (specialActionPayLife player amount c).ps.s.g.objs = c.ps.s.g.objs := by
   unfold specialActionPayLife
+  dsimp only
   split
   · rfl
   · dsimp only [setGame]
@@ -897,9 +899,10 @@ theorem specialActionPayLife_ok (player amount : Nat) (c : CS)
     Inv (specialActionPayLife player amount c) ∧
       Valid₆ (specialActionPayLife player amount c).ps.s := by
   unfold specialActionPayLife
+  dsimp only
   split
   · exact ⟨h, h6⟩
-  · dsimp only
+  ·
     let event := ReplOne.REv.prim player (.life player (-(amount : Int)))
     let trace := ReplGame.traceG c.ps.s.g event
     let after := ReplGame.wbG trace c.ps.s.g
