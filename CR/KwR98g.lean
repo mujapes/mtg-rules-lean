@@ -3,7 +3,7 @@ import CR.DmgLoop
 import CR.GameAttack
 import CR.GameValidStackP1
 import CR.KwParams
-import CR.GameStrike
+import CR.StrikeM
 set_option linter.deprecated false
 /-!
 # R98 BK: keyword rules proved through the loop's own transitions
@@ -199,13 +199,8 @@ theorem double_strike_first (x : FX) (h0 : x.stage = 0) (c : Nat) (hc : c ∈ de
 has no double strike when the second begins deals no damage in the second step -/
 theorem lost_double_strike (x : FX) (h1 : x.stage ≠ 0) (c : Nat)
     (hk : (kwSnap x c).fs = true ∨ (kwSnap x c).ds = true) (hd : (kwNow (gOf x) c).ds = false) :
-    c ∉ stepDealers x := by
-  simp only [stepDealers, h1, if_false, strikeSteps]
-  split
-  · simp only [List.getD_cons_succ, List.getD_cons_zero, List.mem_filter, Bool.and_eq_true, Bool.or_eq_true,
-      Bool.not_eq_true']
-    intro ⟨_, _, h⟩; rcases hk with hk | hk <;> simp_all
-  · simp
+    c ∉ stepDealers x :=
+  CR.StrikeM.no_double_hit x h1 c (by simpa only [Bool.or_eq_true] using hk) hd
 
 end T
 end CR.KwR98g
