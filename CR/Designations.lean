@@ -51,13 +51,14 @@ theorem reborn_des (p : SB.Perm) : p.reborn.des = [] := rfl
 
 theorem reborn_has (p : SB.Perm) (d : SB.Desig) : has p.reborn d = false := by simp [has]
 
-/-- THEOREM (400.7, every move of the loop): the object a moved object becomes has no designations -/
+/-- 400.7: the new object loses its previous designations. Room
+entry rules can give the new permanent an unlocked designation. -/
 theorem zone_change_clears (g : Game) (hv : Valid12 g) (y : GO) (hi : y.p.id = g.fresh) :
     (∀ o z, y ∈ (moveTo g o z).objs → y.p.des = []) ∧
     (∀ t z, y ∈ (moveBf g t z).objs → y.p.des = []) ∧
-    (∀ t z, y ∈ (moveStackObj g t z).objs → y.p.des = []) ∧
+    (∀ t z, y ∈ (moveStackObj g t z).objs → stripRoomDesignations y.p.des = []) ∧
     (∀ o, y ∈ (toStack g o).objs → y.p.des = []) ∧
-    (∀ o, y ∈ (Gm.toBf g o).objs → y.p.des = []) ∧
+    (∀ o, y ∈ (Gm.toBf g o).objs → stripRoomDesignations y.p.des = []) ∧
     (∀ q z, y ∈ (moveFirst q z g).objs → y.p.des = []) ∧
     (∀ ap, y ∈ (drawG ap g).objs → y.p.des = []) := by
   obtain ⟨a, b, c, d, e, f, k⟩ := new_object g hv y hi

@@ -40,7 +40,7 @@ theorem spellOf_resolve (g : Game) (t : Nat) (o : GO)
   unfold spellOfPerm at hn ⊢
   unfold moveStackObj; rw [hf]
   simp only [StickerClock.renewSelected_evs, List.findSome?_append, hn, Option.none_or]
-  simp
+  simp [stackMoveEvents, List.findSome?]
 
 /-- "if its additional cost j was paid", for the permanent n -/
 def permPaid (g : Game) (n j : Nat) : Bool :=

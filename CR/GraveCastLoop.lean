@@ -169,7 +169,7 @@ theorem exiled_instead (s : WG) (t : Nat) (z : Zone) (o : GO)
   have hz : exZ s.g t z = .exile := by unfold exZ; rw [if_pos hr]
   rw [leaveStack_norow s t z (by rw [hz]; exact hn)]; unfold leaveRaw; simp only; rw [hz]
   unfold moveStackObj; rw [hf]
-  refine ⟨by simp, _, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
+  refine ⟨by simp [stack_move_has_zone], _, List.mem_append_right _ (List.mem_singleton_self _), rfl, ?_⟩
   exact ((entCopyZ_id _ _ _ _).trans (entS_id _ _ _ _)).trans (entO_id _ _ _ _)
 
 /-- every other spell leaves the stack for the zone it was going to -/
