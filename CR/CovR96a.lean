@@ -335,7 +335,7 @@ theorem split_requires_cast_announcement (R : Rules) (g : Game) (pl card : Nat) 
 symbols, and printed occurrences of X in the cost proposal. -/
 theorem fused_mana_cost (R : Rules) (o : GO) (left right : Nat)
     (fused : fusedCostParts o = some (left, right)) :
-    (ckR R o).cost o.p.name = (R.cost left).add (R.cost right) ∧
+    (ckR R o).cost o.p.name = costPlus (R.cost left) (R.cost right) ∧
       (ckR R o).xs o.p.name = R.xs left + R.xs right ∧
       (ckR R o).hybridSymbols o.p.name none = R.hybridSymbols left none ++ R.hybridSymbols right none := by
   simp [ckR, fused]

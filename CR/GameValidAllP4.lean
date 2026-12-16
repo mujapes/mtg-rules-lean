@@ -12,7 +12,6 @@ import CR.GameValidAllP3
 import CR.KwCompleatedLoop
 import CR.KwImpendingLoop
 import CR.CostReduce
-import CR.CostMod
 -- part 4 of CR.GameValidAll (lines 818-1110 of the pre-split file; kernel/notes/module-splits.md)
 
 namespace CR.GameValidAll
@@ -36,7 +35,8 @@ targets; one that doesn't divides nothing -/
 def divChoiceOK (R : Rules) (nm md : Nat) (tg : List Tgt) (dv : List Nat) : Bool :=
   if R.divs nm md == 0 then dv.isEmpty else Divide.divOK (R.divs nm md) tg.length dv
 
-def costPlus (a b : Cost) : Cost := a.add b
+def costPlus (a b : Cost) : Cost :=
+  ⟨a.colored.add b.colored, a.generic + b.generic, a.snowS + b.snowS, a.phy.add b.phy⟩
 
 /-- 601.2f: the base (mana cost or the chosen alternative cost) plus every chosen additional cost -/
 def costA (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
@@ -858,7 +858,7 @@ def ckR (R : Rules) (o : GO) : Rules :=
   let fused := fusedCostParts o
   { R with
     cost := fun n => if n == name then
-      (fused.map fun (left, right) => (R.cost left).add (R.cost right)).getD (R.cost n)
+      (fused.map fun (left, right) => costPlus (R.cost left) (R.cost right)).getD (R.cost n)
       else R.cost n
     xs := fun n => if n == name then
       (fused.map fun (left, right) => R.xs left + R.xs right).getD (R.xs n)
