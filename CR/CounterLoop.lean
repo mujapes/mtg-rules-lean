@@ -46,7 +46,7 @@ theorem counter_card_event (s : WG) (t : Nat) (o : GO)
   have h : s.g.objs.any (fun o => o.p.id == t && o.zone == .stack) = true :=
     List.any_eq_true.2 ⟨o, List.mem_of_find?_eq_some hf, (List.find?_some hf :)⟩
   rw [counter_evs s t hc h, leaveStack_norow s t .graveyard (by rw [exZ_plain _ _ _ hx]; exact hr)]
-  simp [leaveRaw, exZ_plain _ _ _ hx, moveStackObj, hf]
+  simp [leaveRaw, exZ_plain _ _ _ hx, moveStackObj, hf, stackMoveEvents]
 
 /-- 603.10e: a "whenever a spell is countered" trigger looks back -/
 theorem counter_fires_pre (abil : GO → List GPat) (pre post : Game) (t : Nat) :

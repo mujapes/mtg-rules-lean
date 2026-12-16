@@ -91,6 +91,8 @@ def manaCostNames (g : Game) (o : GO) : List Nat :=
       (g.tback.any (·.1 == o.p.id) ||
         (o.zone == .stack && o.alt.any (fun face => face.name == liveName))) then
     if o.copy then [] else [frontName]
+  else if o.lay == Lay.split && onBf o && o.nrm.isSome then
+    (splitAbilityNames g o).getD []
   else if (o.lay == Lay.split || o.lay == Lay.fuse) && !o.alt.isEmpty &&
       (o.zone != .stack || (o.lay == Lay.fuse && liveName == frontName)) then
     (o.alt.take 2).map (·.name)
@@ -105,6 +107,17 @@ def manaValueNow (R : Rules) (g : Game) (o : GO) : Nat :=
 theorem off_stack_mana_value (R : Rules) (g : Game) (o : GO) (h : o.zone ≠ .stack) :
     manaValueNow R g o = ((manaCostNames g o).map R.mv).sum := by
   simp [manaValueNow, manaValueWithX, manaCostX, h]
+
+/-- 709.5: only unlocked Room doors contribute to battlefield mana value. -/
+theorem room_mana_value (R : Rules) (g : Game) (o : GO)
+    (room : o.lay = Lay.split) (battlefield : o.zone = .battlefield)
+    (normal : o.nrm.isSome = true) (faceup : downNow g o.p.id = false)
+    (original : l1Hit g o.p.id = false) :
+    manaValueNow R g o = (((splitAbilityNames g o).getD []).map R.mv).sum := by
+  have offStack : o.zone ≠ .stack := by simp [battlefield]
+  rw [off_stack_mana_value _ _ _ offStack]
+  simp [manaCostNames, room, battlefield, onBf, normal, faceup, original, Lay.split, Lay.fuse,
+    Lay.meld, Lay.tdfc]
 
 /-- 202.3e: on the stack each printed X contributes the announced value. -/
 theorem on_stack_mana_value (R : Rules) (g : Game) (o : GO) (x : Nat)
@@ -124,10 +137,10 @@ theorem transform_back_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id 
 
 theorem split_mana_cost_off_stack (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.split ∨ o.lay = Lay.fuse)
-    (outside : o.zone ≠ .stack) (halves : o.alt.isEmpty = false) :
+    (outside : o.zone ≠ .stack) (offBattlefield : o.zone ≠ .battlefield) (halves : o.alt.isEmpty = false) :
     manaCostNames g o = (o.alt.take 2).map (·.name) := by
   rcases layout with l | l <;>
-    simp [manaCostNames, faceUp, ordinary, l, outside, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
+    simp [manaCostNames, faceUp, ordinary, l, outside, offBattlefield, onBf, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
 
 theorem fused_spell_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.fuse) (stack : o.zone = .stack)

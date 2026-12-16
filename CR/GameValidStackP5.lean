@@ -242,13 +242,15 @@ theorem tplayF_v6 (R : Rules) (ctr cpy dest) :
 
 /-! ## 303.4a/608.3: a resolving Aura spell enters attached to its first legal target -/
 
+private def permanentOfSpell (spell : Nat) : Event → Option Nat
+  | .zone source permanent .stack .battlefield =>
+    if source = spell then some permanent else none
+  | _ => none
+
 /-- Look up the permanent by the spell's zone event. Later timestamps do not
 change which object the spell became. -/
 def resolvedPermanent (g : Game) (spell : Nat) : Option GO :=
-  (g.evs.reverse.findSome? (fun
-    | .zone source permanent .stack .battlefield =>
-      if source = spell then some permanent else none
-    | _ => none)).bind (findBf g)
+  (g.evs.reverse.findSome? (permanentOfSpell spell)).bind (findBf g)
 
 theorem resolvedPermanent_onBf (g : Game) (spell : Nat) (o : GO)
     (found : resolvedPermanent g spell = some o) : findBf g o.p.id = some o := by
@@ -261,7 +263,14 @@ theorem resolvedPermanent_after_entry (g : Game) (t : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
     resolvedPermanent (moveStackObj g t .battlefield) t =
       findBf (moveStackObj g t .battlefield) g.fresh := by
-  simp [resolvedPermanent, moveStackObj, found, List.reverse_append, List.findSome?_append]
+  have entry (p : SB.Perm) :
+      (stackMoveEvents t g.fresh .battlefield o p).reverse.findSome? (permanentOfSpell t) = some g.fresh := by
+    unfold stackMoveEvents
+    split
+    · cases left : p.des.contains roomLeftUnlocked <;> cases right : p.des.contains roomRightUnlocked <;>
+        simp [left, right, permanentOfSpell]
+    · simp [permanentOfSpell]
+  simp [resolvedPermanent, moveStackObj, found, List.reverse_append, List.findSome?_append, entry]
 
 /-- Attach the resolved Aura to its first still-legal target. -/
 def auraRes (ts : List Tgt) (ok : Tgt → Bool) (x : Nat × Nat) (s : WG) : WG :=
