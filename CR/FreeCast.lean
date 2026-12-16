@@ -174,14 +174,17 @@ theorem normal_cost (R : Rules) (nm : Nat) (alt : Option Nat) (adds : List Nat) 
 
 /-- THEOREM (601.2b-d, 608.2g): a castC input that changes anything passed every check of a
 normal cast (choiceOK: modes, X, number of targets, every target legal by legalG; costChoiceOK;
-divChoiceOK), and if it used a permission, also chose no other alternative cost and X = 0 (R35: the object is looked up on the board with the graveyard permission row when that permission is used, GameValidAllP4.gyP) -/
+divChoiceOK). An immediate-cast permission prevents another alternative cost and requires X = 0
+when the offered cost has no X symbols. The object lookup accounts for graveyard permission rows. -/
 theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv
     (hd : s.cc.c.ps.stepDone = false)
     (hne : fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) ≠ s) :
     ∃ o, findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o ∧
-      choiceOK R s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
+      choiceOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = true ∧
       costChoiceOK (ckR R o) o.p.name alt adds = true ∧ divChoiceOK R o.p.name md tg dv = true ∧
-      (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true → alt = none ∧ x = 0) := by
+      (freeFor s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true →
+        alt = none ∧ (resolutionCastVariableSymbols s.cc.c.ps.s.g
+          (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = 0 → x = 0)) := by
   revert hne
   simp only [fcstep, hd, Bool.false_eq_true, ite_false]
   split
@@ -193,9 +196,9 @@ theorem castC_checks (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
       simp only [Bool.and_eq_true] at hc
       obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, h1⟩, h2⟩, h3⟩, h4⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hc
       refine ⟨o, hf, h1, h2, h3, fun hfr => ?_⟩
-      simp only [freeChoiceOK, frL, hfr, Bool.true_or, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
-        Option.isNone_iff_eq_none] at h4
-      exact h4
+      simp only [resolutionCastChoiceOK, freeChoiceOK, frL, hfr, Bool.true_or, Bool.not_true,
+        Bool.false_or, Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at h4
+      exact ⟨h4.1, fun noSymbols => by simpa [noSymbols] using h4.2⟩
     · intro h; exact absurd rfl h
 
 /-- the caster of a permitted object is the permission's player (not the priority holder) -/

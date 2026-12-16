@@ -17,10 +17,10 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 /-- SCHEMA (601.2b-c): a cast whose announced mode, X or targets fail the announcement check does nothing -/
 theorem choice_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false) :
+    (hc : choiceOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv false) = s := by
-  have hc' : choiceOK (chR (ckR R o) false) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg = false := hc
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hc', Bool.and_false, Bool.false_and]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, chR_up, hc,
+    Bool.and_false, Bool.false_and]
 
 /-- 406.3b: a failed face-down-exile quality check refuses the cast
 under the permission before costs or the card itself are changed. -/
@@ -82,9 +82,9 @@ theorem illegal_mode (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
   apply choice_refused R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf
   rcases h with ⟨t, ht, hl⟩ | hm
   · have : tg.all (legalG legal s.cc.c.ps.s.g o.p.id) = false := List.all_eq_false.mpr ⟨t, ht, by simp [hl]⟩
-    simp [choiceOK, this]
+    simp [choiceOK, resolutionCastRules, this]
   · have : decide (md < (ckR R o).modes o.p.name) = false := by show decide (md < R.modes o.p.name) = false; exact decide_eq_false (Nat.not_lt.mpr hm)
-    simp [choiceOK, this]
+    simp [choiceOK, resolutionCastRules, this]
 
 /-- THEOREM (700.2c, 601.2c): targets are chosen for the mode chosen: a cast whose target list does not
 satisfy the chosen mode’s target count does nothing -/
@@ -93,7 +93,8 @@ theorem mode_targets (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     (hn : targetCountOK R o.p.name md tg.length = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv false) = s := by
   apply choice_refused R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf
-  have hcount : targetCountOK (ckR R o) o.p.name md tg.length = false := hn
+  have hcount : targetCountOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g
+      (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) o.p.name md tg.length = false := hn
   simp [choiceOK, hcount]
 
 /-- multi-mode choices: mode index md stands for the list of printed modes ms md; the card may allow the

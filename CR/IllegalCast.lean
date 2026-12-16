@@ -25,9 +25,9 @@ theorem nothing_to_cast (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (
 /-- 601.2e/601.6/734.1: a proposal failing any of the announcement checks (including those that make the player no longer allowed to cast it once the proposal is complete, e.g. 205.4e) reverts completely -/
 theorem reverts (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hc : (gyChoiceOK (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK (ckR R o) o.p.name alt adds &&
+    (hc : (gyChoiceOK (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK (ckR R o) o.p.name alt adds &&
             divChoiceOK (ckR R o) o.p.name md tg dv &&
-            freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
+            resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
   cases ha : auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) false tg <;>
@@ -43,10 +43,10 @@ theorem bad_division (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s :=
   reverts R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf (by have hv' : divChoiceOK (ckR R o) o.p.name md tg dv = false := hv; simp [hv'])
 
-/-- 601.2e: the free-cast check alone (608.2g, and R31 the lasting permissions of 701.65a: no alternative cost, X = 0) -/
+/-- 601.2e: refuse the X or alternative-cost choice disallowed by the cast permission. -/
 theorem bad_free (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) alt adds dv (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hv : freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt = false) :
+    (hv : resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s :=
   reverts R ctr cpy dest tgt legal X a s i md x tg alt adds dv o hd hf (by simp [hv])
 

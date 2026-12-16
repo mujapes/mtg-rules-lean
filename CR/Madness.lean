@@ -84,17 +84,19 @@ def madnessRow (flag : Nat) : KT where
 
 /-- Resolve the madness trigger by offering the owner a cast at the
 configured alternative cost, with the graveyard as the unaccepted destination. -/
-def offerMadnessCast (player card : Nat) (cost : Cost) : EffI :=
+def offerMadnessCast (player card : Nat) (cost : Cost) (variableSymbols : Nat := 0) : EffI :=
   .look (fun g => if (objById g card).any (fun o => o.owner == player && o.zone == .exile)
     then 1 else 0) fun present =>
-      if present = 1 then offerResolutionCast player card cost (some .graveyard) else .prims 0 []
+      if present = 1 then offerResolutionCast player card cost (some .graveyard) variableSymbols else .prims 0 []
 
 /-- Install the exile trigger and dispatch its selected keyword parameter to
 the card data's alternative-cost table. -/
-def configureMadness (rules : Rules) (g : Game) (flag : Nat) (cost : Nat → Cost) : Option (Rules × Game) :=
+def configureMadness (rules : Rules) (g : Game) (flag : Nat) (cost : Nat → Cost)
+    (variableSymbols : Nat → Nat := fun _ => 0) : Option (Rules × Game) :=
   let index := g.kwT.length
   let effect := fun key =>
-    if isKT key && !isGT key && ktJ key == index then offerMadnessCast (ktC key) key.1 (cost (ktP key))
+    if isKT key && !isGT key && ktJ key == index then
+      offerMadnessCast (ktC key) key.1 (cost (ktP key)) (variableSymbols (ktP key))
     else rules.eff key
   if index < 64 ∧ rules.table.n ≤ 64 then
     some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [madnessRow flag] })
@@ -153,7 +155,7 @@ private def madnessExample : Game :=
       ab := fun _ => [], mab := fun _ => [], main := false }
   let unconfigured := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
   let price (key : Nat) : Cost := ⟨{ r := key + 1 }, 0, 0, {}⟩
-  (configureMadness rules unconfigured 260 price).any fun (rules, before) =>
+  (configureMadness rules unconfigured 260 price (fun key => key)).any fun (rules, before) =>
     let exiled := (CR.ReplGame.replT (discardWithMadness 0 1 260 (some 1))).run before
     let waiting := fires rules.abil before exiled (madnessExiledEvent 2 260 1)
     let priority : PS :=
@@ -162,9 +164,9 @@ private def madnessExample : Game :=
       (fun _ => []) (fun _ _ => true) {} false
     let start (mana : Mana) : FC :=
       { pos := ⟨1, 1, .upkeep⟩, cc := { c := { ps := priority, pools := [mana, {}] } } }
-    let offer := run (start { r := 2 }) (.m .pass)
-    let cast := run offer (.castC 2 0 0 [])
-    let unpaid := run (run (start { r := 1 }) (.m .pass)) (.castC 2 0 0 [])
+    let offer := run (start { r := 2, c := 1 }) (.m .pass)
+    let cast := run offer (.castC 2 0 1 [])
+    let unpaid := run (run (start { r := 2 }) (.m .pass)) (.castC 2 0 1 [])
     let decline := run offer (.m .pass)
     let g := offer.cc.c.ps.s.g
     let replacement := [-1, 0, 6, 2, 5, 3, 2, 6, 0, -1, 1]
@@ -178,7 +180,7 @@ private def madnessExample : Game :=
       (CR.ZoneFind.withMadnessPublicSuccessor 2 events (fun id => .move id .exile))
     waiting.map (fun w => ktP w.ab) == [1] && waitF offer &&
       (objById cast.cc.c.ps.s.g 3).any (fun o => o.zone == .stack) &&
-      (cast.cc.c.pools.getD 0 {}).r == 0 && !waitF cast &&
+      (cast.cc.c.pools.getD 0 {}).total == 0 && !waitF cast &&
       (objById unpaid.cc.c.ps.s.g 2).any (fun o => o.zone == .exile) && waitF unpaid &&
       (objById decline.cc.c.ps.s.g 3).any (fun o => o.zone == .graveyard) &&
       (decline.cc.c.ps.s.g.ext resolutionCastCostTag).isEmpty &&

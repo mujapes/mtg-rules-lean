@@ -41,9 +41,9 @@ theorem castC_land_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat
     (hl : R.isLand o.p.name = true) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s := by
   apply castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf
-  cases hc : choiceOK (ckR R o) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
+  cases hc : choiceOK (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg
   · rfl
-  · have h2 : R.isLand o.p.name = false := choice_not_land (ckR R o) _ legal _ _ _ _ tg hc
+  · have h2 : R.isLand o.p.name = false := choice_not_land (resolutionCastRules (ckR R o) s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) _ legal _ _ _ _ tg hc
     rw [h2] at hl; cases hl
 
 end CR.LandNoCast

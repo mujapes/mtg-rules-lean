@@ -358,57 +358,76 @@ def applyHybridChoices (base : Cost) (symbols : List (Cost × Cost)) (choices : 
 private def resolutionManaFields (mana : Mana) : List Int :=
   [mana.w, mana.u, mana.b, mana.r, mana.g, mana.c].map Int.ofNat
 
-private def resolutionCastCostRow (player card : Nat) (cost : Cost) : List Int :=
+private def resolutionCastCostRow (player card : Nat) (cost : Cost) (variableSymbols : Nat) : List Int :=
   [Int.ofNat player, Int.ofNat card, Int.ofNat cost.generic, Int.ofNat cost.snowS] ++
-    resolutionManaFields cost.colored ++ resolutionManaFields cost.phy
+    resolutionManaFields cost.colored ++ resolutionManaFields cost.phy ++ [Int.ofNat variableSymbols]
 
-private def readResolutionCastCost (player card : Nat) : List Int → Option Cost
-  | [p, i, generic, snow, w, u, b, r, g, c, pw, pu, pb, pr, pg, pc] =>
-    if p == Int.ofNat player && i == Int.ofNat card then
-      some {
+private def readResolutionCastTerms (player card : Nat) : List Int → Option (Cost × Nat)
+  | p :: i :: generic :: snow :: w :: u :: b :: r :: g :: c :: pw :: pu :: pb :: pr :: pg :: pc :: rest =>
+    if rest.length ≤ 1 && p == Int.ofNat player && i == Int.ofNat card then
+      some ({
         generic := generic.toNat
         snowS := snow.toNat
         colored := ⟨w.toNat, u.toNat, b.toNat, r.toNat, g.toNat, c.toNat⟩
-        phy := ⟨pw.toNat, pu.toNat, pb.toNat, pr.toNat, pg.toNat, pc.toNat⟩ }
+        phy := ⟨pw.toNat, pu.toNat, pb.toNat, pr.toNat, pg.toNat, pc.toNat⟩ },
+        (rest.head?.getD 0).toNat)
     else none
   | _ => none
 
-private theorem readResolutionCastCost_roundtrip (player card : Nat) (cost : Cost) :
-    readResolutionCastCost player card (resolutionCastCostRow player card cost) = some cost := by
+private theorem readResolutionCastTerms_roundtrip (player card : Nat) (cost : Cost) (symbols : Nat) :
+    readResolutionCastTerms player card (resolutionCastCostRow player card cost symbols) = some (cost, symbols) := by
   obtain ⟨⟨⟩, _, _, ⟨⟩⟩ := cost
-  simp [readResolutionCastCost, resolutionCastCostRow, resolutionManaFields]
+  simp [readResolutionCastTerms, resolutionCastCostRow, resolutionManaFields]
 
 /-- A resolving effect can offer an exiled card at a specified cost.
 The cost is scoped to the same immediate-cast permission as the timing exception. -/
-def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone) : EffI :=
+def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone)
+    (variableSymbols : Nat := 0) : EffI :=
   .book (fun g =>
     if liveP g player && (objById g card).any (fun o =>
         o.zone == .exile && !o.p.nontrad) && !freeFor g player card then
       { g with
         fcast := g.fcast ++ [(player, card, fallback)]
         ext := fun tag => if tag = resolutionCastCostTag then
-          g.ext tag ++ [resolutionCastCostRow player card cost] else g.ext tag }
+          g.ext tag ++ [resolutionCastCostRow player card cost variableSymbols] else g.ext tag }
     else g) (fun g => by
       dsimp only
       split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
-def resolutionCastCostOf (g : Game) (player card : Nat) : Option Cost :=
+private def resolutionCastTermsOf (g : Game) (player card : Nat) : Option (Cost × Nat) :=
   if freeFor g player card then
-    (g.ext resolutionCastCostTag).reverse.findSome? (readResolutionCastCost player card)
+    (g.ext resolutionCastCostTag).reverse.findSome? (readResolutionCastTerms player card)
   else none
+
+def resolutionCastCostOf (g : Game) (player card : Nat) : Option Cost :=
+  (resolutionCastTermsOf g player card).map Prod.fst
+
+def resolutionCastVariableSymbols (g : Game) (player card : Nat) : Nat :=
+  ((resolutionCastTermsOf g player card).map Prod.snd).getD 0
 
 theorem resolutionCastCostOf_offer (g : Game) (player card : Nat) (cost : Cost)
     (fallback : Option Zone) (live : liveP g player = true)
     (eligible : (objById g card).any (fun o => o.zone == .exile && !o.p.nontrad) = true)
-    (available : freeFor g player card = false) :
-    resolutionCastCostOf ((offerResolutionCast player card cost fallback).run g) player card = some cost := by
+    (available : freeFor g player card = false) (variableSymbols : Nat := 0) :
+    let offered := (offerResolutionCast player card cost fallback variableSymbols).run g
+    resolutionCastCostOf offered player card = some cost ∧
+      resolutionCastVariableSymbols offered player card = variableSymbols := by
   simp only [offerResolutionCast, EffI.run, live, eligible, available, Bool.not_false,
-    Bool.and_self, if_true]
-  simp [resolutionCastCostOf, freeFor, List.any_append, readResolutionCastCost_roundtrip]
+    Bool.and_self, ite_true]
+  simp [resolutionCastCostOf, resolutionCastVariableSymbols, resolutionCastTermsOf,
+    freeFor, List.any_append, readResolutionCastTerms_roundtrip]
 
 @[simp] theorem resolutionCastCostOf_closed (g : Game) (player card : Nat) :
     resolutionCastCostOf (dropG g) player card = none := by
-  simp [resolutionCastCostOf, dropG, freeFor]
+  simp [resolutionCastCostOf, resolutionCastTermsOf, dropG, freeFor]
+
+def resolutionCastChoiceOK (g : Game) (player card x : Nat) (alternative : Option Nat) : Bool :=
+  freeChoiceOK (frL g player card) (if resolutionCastVariableSymbols g player card == 0 then x else 0) alternative
+
+/-- A permission that names a cost supplies the X symbols in that cost. -/
+def resolutionCastRules (R : Rules) (g : Game) (player card name : Nat) : Rules :=
+  let symbols := (resolutionCastTermsOf g player card).map Prod.snd
+  { R with xs := fun queried => if queried == name then symbols.getD (R.xs queried) else R.xs queried }
 
 private def addResolutionCost (total next : Cost) : Cost :=
   { costPlus total next with snowS := total.snowS + next.snowS, phy := total.phy.add next.phy }
@@ -1469,13 +1488,14 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
       match findCast (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i with   -- 601.3 (R35): or from the graveyard by its own permission
       | none => s
       | some o =>
-        let R := ckR R o   -- R100: the object's cost keywords (ckTable)
+        let R := ckR R o
         let accomplices := conspirePayers s.cc.c.ps.s.g o adds
         if exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o &&
             auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) fd tg &&
             !castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&
-            gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (chR R fd) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
-            freeChoiceOK (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) x alt &&
+            gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (chR R fd) s.cc.c.ps.s.g
+              (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
+            resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             (fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
              (hybridCastChoicesOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt &&
@@ -1493,6 +1513,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           let R := { R with cost := fun n => phyC (R.cost n) (phyCh s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i)) }   -- the rest as coloured mana; no Phyrexian symbol: unchanged (phyC_default)
           let R := { R with cost := redCC (credCF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) o.p.name R.cost }   -- R83 (GAPS 361): coloured 601.2f reductions (convoke colour, 702.51a) by 118.7; default: unchanged (redCC_default)
           let k := credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name   -- 601.2f reductions (R27), none face down (708.4, R28); 702.132a the assist helper's part (R35)
+          let R := resolutionCastRules R s.cc.c.ps.s.g
+            (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name
           let ok := phyPaymentOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX R o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX R o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           if ok then
