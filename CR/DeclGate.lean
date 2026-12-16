@@ -135,14 +135,52 @@ private theorem opts_attacker_sublist (targets : List ATgt) :
     · exact .cons creature (opts_attacker_sublist targets creatures attacks old)
     · exact .cons_cons creature (opts_attacker_sublist targets creatures rest candidate)
 
+private theorem sublist_is_attack_candidate (targets : List ATgt) (creatures : List Nat)
+    (attacks : ADecl) (sources : (attacks.map Prod.fst).Sublist creatures)
+    (allTargets : ∀ entry ∈ attacks, entry.2 ∈ targets) : attacks ∈ opts targets creatures := by
+  induction creatures generalizing attacks with
+  | nil =>
+    have empty := List.sublist_nil.mp sources
+    cases attacks <;> simp_all [opts]
+  | cons creature rest ih =>
+    simp only [opts, List.mem_append, List.mem_flatMap, List.mem_map]
+    rcases List.sublist_cons_iff.mp sources with skipped | ⟨_, chosen, tail⟩
+    · exact .inl (ih attacks skipped allTargets)
+    · cases attacks with
+      | nil => simp at chosen
+      | cons entry remaining =>
+        obtain ⟨source, remainingSources⟩ := List.cons.inj chosen
+        refine .inr ⟨entry.2, allTargets entry (by simp), remaining, ih remaining ?_ ?_, ?_⟩
+        · rw [remainingSources]
+          exact tail
+        · exact fun item present => allTargets item (List.mem_cons_of_mem _ present)
+        · exact congrArg (· :: remaining) (Prod.ext source.symm rfl)
+
 /-- A supplied target is a candidate only if the combat loop could
 accept it for this declaration. -/
-def atkCands (D : DRules) (s : FC) : List ADecl :=
+def attackCandidateTargets (D : DRules) (s : FC) : List ATgt :=
   let g := s.cc.c.ps.s.g
-  let targets := (D.aTgts s).filter fun target =>
+  (D.aTgts s).filter fun target =>
     atkTgtOK g s.cc.prot g.pls.length s.pos.active target &&
       reselectionMatchesChosenDefender s.cc target
-  opts targets ((Gm.eligible g s.pos.active).filter (!s.cc.atk.contains ·))
+
+def attackCandidateSources (s : FC) : List Nat :=
+  (Gm.eligible s.cc.c.ps.s.g s.pos.active).filter (!s.cc.atk.contains ·)
+
+def atkCands (D : DRules) (s : FC) : List ADecl :=
+  opts (attackCandidateTargets D s) (attackCandidateSources s)
+
+def attackCandidate (D : DRules) (s : FC) (attacks : ADecl) : Bool :=
+  let targets := attackCandidateTargets D s
+  (attacks.map Prod.fst).isSublist (attackCandidateSources s) &&
+    attacks.all fun entry => targets.contains entry.2
+
+theorem attackCandidate_iff (D : DRules) (s : FC) (attacks : ADecl) :
+    attackCandidate D s attacks = true ↔ attacks ∈ atkCands D s := by
+  simp only [attackCandidate, atkCands, Bool.and_eq_true, List.isSublist_iff_sublist,
+    List.all_eq_true, List.contains_iff_mem]
+  exact ⟨fun h => sublist_is_attack_candidate _ _ _ h.1 h.2,
+    fun h => ⟨opts_attacker_sublist _ _ _ h, fun entry present => opts_targets _ _ _ h entry present⟩⟩
 
 theorem atkCands_target_checks (D : DRules) (s : FC) (attacks : ADecl) (entry : Nat × ATgt)
     (candidate : attacks ∈ atkCands D s) (present : entry ∈ attacks) :
@@ -462,9 +500,39 @@ theorem recorded_attack_requirement (D : DRules) (s : FC) (attacker : Nat)
     mustAttack attacker ∈ attackRequirements D s :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem required))
 
+/-- A declaration meeting every requirement cannot be improved by another candidate. -/
+def attackGate (D : DRules) (s : FC) (attacks : ADecl) : Bool :=
+  attackCandidate D s attacks &&
+    let requirements := attackRequirements D s
+    if requirements.all (· attacks) then D.aRestr s attacks
+    else Req.maxOK (D.aRestr s) requirements (atkCands D s) attacks
+
+@[simp] theorem attackGate_eq (D : DRules) (s : FC) (attacks : ADecl) :
+    attackGate D s attacks =
+      (decide (attacks ∈ atkCands D s) &&
+        Req.maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) attacks) := by
+  have candidate : attackCandidate D s attacks = decide (attacks ∈ atkCands D s) := by
+    by_cases present : attacks ∈ atkCands D s
+    · simp [present, (attackCandidate_iff D s attacks).mpr present]
+    · have absent := Bool.eq_false_iff.mpr (fun accepted => present ((attackCandidate_iff D s attacks).mp accepted))
+      simp [present, absent]
+  dsimp only [attackGate]
+  rw [candidate]
+  split
+  · rename_i all
+    have maximal : Req.count (attackRequirements D s) attacks = (attackRequirements D s).length :=
+      List.length_filter_eq_length_iff.mpr (List.all_eq_true.mp all)
+    have bounded : (atkCands D s).all (fun other =>
+        !D.aRestr s other || Req.count (attackRequirements D s) other ≤ (attackRequirements D s).length) =
+      true := by
+      apply List.all_eq_true.mpr
+      intro other _
+      simp [Req.count_le]
+    simp [Req.maxOK, maximal, bounded]
+  · rfl
+
 def gate (D : DRules) (s : FC) : FIn → Bool
-  | .attack as => !s.cc.attacksDeclared &&
-      (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) as)
+  | .attack as => !s.cc.attacksDeclared && attackGate D s as
   | .block B => !s.cc.blocksDeclared &&
       (decide (B ∈ blkCands s) && Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B)
   | _ => true
@@ -482,7 +550,7 @@ theorem repeat_block_refused (D : DRules) (s : FC) (B : BDecl) (h : s.cc.blocksD
 /-- an accepted attack is one of the possible ones and obeys 508.1c/d -/
 theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
     as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) as = true := by
-  simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
+  simp only [gate, attackGate_eq, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
 
 /-- On a board with unique object IDs, candidates admitted by the
 attack gate also pass the ordinary loop's proposal check. -/

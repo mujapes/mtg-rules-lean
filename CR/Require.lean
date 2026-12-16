@@ -9,7 +9,8 @@ namespace CR.Req
 def count {D : Type} (reqs : List (D → Bool)) (d : D) : Nat := (reqs.filter (· d)).length
 
 def maxOK {D : Type} (legal : D → Bool) (reqs : List (D → Bool)) (cands : List D) (d : D) : Bool :=
-  legal d && cands.all fun c => !legal c || count reqs c ≤ count reqs d
+  let score := count reqs d
+  legal d && cands.all fun c => !legal c || count reqs c ≤ score
 
 theorem count_le {D : Type} (reqs : List (D → Bool)) (d : D) : count reqs d ≤ reqs.length :=
   List.length_filter_le _ _

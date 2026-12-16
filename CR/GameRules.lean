@@ -175,13 +175,13 @@ theorem rstep_decl (R D ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
 /-- no declaration effects, input not a declaration: the casting-gate loop -/
 theorem passOK_none (s : FC) (i : FIn) : passOK {} s i = true := by
   have ha (h : s.cc.attacksDeclared = false) : gate {} s (.attack []) = true := by
-    simp only [gate, h, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
+    simp only [gate, attackGate_eq, h, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
     have noTargets (creatures : List Nat) : opts [] creatures = [[]] := by
       induction creatures with
       | nil => rfl
       | cons creature rest ih => simp [opts, ih]
     have candidates : atkCands {} s = [[]] := by
-      simp only [atkCands, List.filter_nil]
+      simp only [atkCands, attackCandidateTargets, List.filter_nil]
       exact noTargets _
     simp [candidates, Req.maxOK]
   have hb (h : s.cc.blocksDeclared = false) : gate {} s (.block []) = true := by
