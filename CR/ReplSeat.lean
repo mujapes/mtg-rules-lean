@@ -52,7 +52,13 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, h => evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => h) (fun _ => h)) h
+  | .fromOut _ _ _, h => by
+    intro selected
+    cases selected with
+    | zero => trivial
+    | succ _ =>
+      intro _
+      exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => h) (fun _ => h)) h
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h

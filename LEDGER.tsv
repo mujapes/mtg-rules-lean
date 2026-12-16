@@ -122,7 +122,7 @@ rule	class	status	theorem	needs	note
 106.12a	behaviour	proved	CovR113.tapped_trig_same_move		R113: on the machine (CS.pools, Move.apply .mana / Gm.cast)
 106.12b	behaviour	proved-guarded	ManaTrigLoop.mana_tap_replacement	Configured mana replacement outcome	The tap-for-mana path applies the chosen replacement before depositing mana and before evaluating triggered mana abilities.
 106.13	behaviour	partial	GameValidStack.resolve_mana_drain	S106-Mana	Drain Power transfers the six mana types and the tracked snow count during resolution. A same-player transfer preserves the pool. Individual producer and spending-restriction metadata are not represented.
-107.1	behaviour	open		S107-NumbersandSymbols	W0b -> W6: representational: every game quantity is Nat/Int by type, choices are Nat (>= 0); nothing to state as a theorem beyond the type, needs a reclass review
+107.1	behaviour	proved	Gm.Prim; GameValidAll.FIn	S107-NumbersandSymbols	Primitive quantities use Nat and Int, and the normal input constructors use Nat for numerical choices. Fractional values are unrepresentable.
 107.1a	behaviour	proved-guarded	Numbers.round_down_bounds; Numbers.round_up_bounds; Numbers.roundedEffect_run	S107-NumbersandSymbols	An effect specifies up or down rounding for its calculation, which is converted to an integer before the effect uses it.
 107.1b	behaviour	proved	Numbers.neg_damage_nothing		
 107.1c	behaviour	proved-guarded	XVal.chooseNumber_input	Number requested by the effect	An effect may read a player’s submitted natural number without imposing an upper bound.
@@ -395,10 +395,10 @@ rule	class	status	theorem	needs	note
 118.12	behaviour	proved	IfYouDo.may_paid		
 118.12a	behaviour	proved	CovW2_K06.unless_means	R101 (c) definition only; needs unless-effect run theorem	W0b -> W2: missing hook: 'unless' = optional action by another player whose feasibility/payment decides; EffI.choose has no payment-backed option, so a theorem would only restate the definition | W2: proved
 118.12b	behaviour	proved	IfYouDo.search_counts		
-118.13	behaviour	open		S118-Costs	W2 open: as 107.4e
+118.13	behaviour	partial	CovW2_K03b.hybrid_chosen_half; SpecialLater.withSpecialActionHybrid	S118-Costs	Hybrid cost selections are implemented for casts and can be configured for special actions. Phyrexian and hybrid choices in activation and resolution payments are not yet fully connected.
 118.13a	behaviour	partial	CovW2_K03b.hybrid_chosen_half; CovW2_K03b.missing_hybrid_choices_refused	Hybrid spell costs	The announced spell cast validates one choice per hybrid symbol in its selected base cost. Hybrid symbols in activation costs and additional payments still need coverage.
 118.13b	behaviour	open		S118-Costs	W2 open: as 107.4e (costs paid during resolution)
-118.13c	behaviour	open		S118-Costs	W2 open: as 107.4e (special action costs)
+118.13c	behaviour	partial	SpecialLater.withSpecialActionHybrid; SpecialLater.special_action_hybrid_choice_required	S118-Costs	A configured special action checks one choice per hybrid symbol immediately before payment and pays the selected mana. Paying life for Phyrexian symbols during a special action remains open.
 118.14	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand; FreeCast.markAnyTypeCast	Casting costs	A marked free-cast or lasting exile permission can use mana of any type to pay its final spell cost. Snow still requires mana from a snow source. Ordinary hand casts and other cost paths do not use this permission.
 119.1	behaviour	proved	StartLife.no_player_loses		
 119.1a	behaviour	proved-guarded	CovW4_K36.pregame_twoHG_team_life	S119-Life	Full Two-Headed Giant pregame initializes a configured team of two players at 30 shared life.
@@ -456,7 +456,7 @@ rule	class	status	theorem	needs	note
 121.6a	behaviour	proved	DrawReplace.replaced		R114: credited (theorem states 121.6a)
 121.6b	behaviour	proved-guarded	DrawEvent.replaced_batch_draw_resumes	B8	In the draw-batch loop each replaced instruction finishes and writes back before the next draw reads the state.
 121.6c	behaviour	proved-guarded	DrawEvent.replaced_draw_skips_followup	S121-DrawingaCard	A draw with a follow-up checks for stored replacements before drawing. The follow-up uses the original successfully drawn card only when no replacement applied.
-121.7	behaviour	open		B8	W1 open: replacements producing draws mid-sequence: no draw sequence state (W6)
+121.7	behaviour	partial	ReplGame.replacementDrawsAfter; ReplGame.replacementDrawsAfter_run	B8	The effect runner can complete the remaining event and then apply replacement checks individually to each resulting draw. General replacement rows must still supply the resulting draw sequence automatically.
 121.8	behaviour	open		S121-DrawingaCard	W1 open: draw while casting kept face down: no hidden-draw flag in the cast path (W6)
 121.9	behaviour	proved-guarded	DrawEvent.reveal_offer_visible; DrawEvent.draw_no_reveal	S121-DrawingaCard	The resolving instruction lets the drawing player see the drawn card before deciding. Accepting reveals it during the continuation. A prevented draw offers no reveal.
 122.1	behaviour	proved	CounterGame.board_gput		
@@ -3126,8 +3126,8 @@ rule	class	status	theorem	needs	note
 903.9c	behaviour	open		B3	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: commander zone replacement for a melded/merged permanent: components move one SBA round later, outside the 903.9b replacement | W1c (B3): commander melded/merged to command zone: components not moved by the 903.9b replacement | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 903.10	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.10a	behaviour	proved	CmdDmgR108.cmd21_loses		R108 real machine: combat_recorded, noncombat_not_recorded, copy_not_recorded, total_other; R111: infect combat damage recorded too (HubR111.infect_cmd_recorded on primD)
-903.11	behaviour	partial	OutsideGame.commander_empty; PregameV.withCommanderCompanionAction	B3	A configured Commander companion uses its explicit outside-game special action. The base Commander format supplies no ordinary outside cards. The generic game runner still needs to distinguish every Commander-specific import permission from ordinary outside-card effects.
-903.11a	behaviour	partial	OutsideGame.commanderImportLegal_spec; PregameV.commanderCompanionAvailable; PregameV.withCommanderCompanionAction_ok	B3	The configured companion is checked at action time against starting-deck names, current ownership, and printed commander color identity. The same eligibility predicate is available for specific Commander import effects.
+903.11	behaviour	proved-guarded	ReplGame.replFromOut; ReplGame.withCommanderOutsideAuthorization; PregameV.setupCommander	B3	The Commander format marker blocks ordinary traditional-card imports in the replacement runner. The specific permission effect narrowly authorizes the selected card. Restarts and subgames retain the format marker without copying temporary authorization.
+903.11a	behaviour	proved-guarded	OutsideGame.commanderImportLegal_spec; OutsideGame.commanderImport; PregameV.commanderCompanionAvailable	B3	Explicit import effects and configured companion actions check starting-deck names, names currently owned, and printed commander color identity. The supplied card data supplies names and identities.
 903.12	heading	open			
 903.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.12b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

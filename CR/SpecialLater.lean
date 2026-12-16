@@ -88,4 +88,46 @@ theorem discardThisCard_taken (R ctr cpy dest tgt legal X active) (s : FC) (play
   simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, specialActionPaid, setGame,
     SAct.run, discardThisCard]
 
+/-- 118.13c: a special action's controller chooses one half of each
+hybrid symbol in the state immediately before payment. -/
+def withSpecialActionHybrid (action : SAct) (symbols : TurnPos → Game → Nat → List (Cost × Cost))
+    (choose : TurnPos → Game → Nat → List Int) : SAct :=
+  { action with
+    ok := fun pos g player =>
+      let options := symbols pos g player
+      let chosen := choose pos g player
+      action.ok pos g player &&
+        (options.isEmpty || (options.length == chosen.length && chosen.all (fun half => half == 0 || half == 1)))
+    fee := fun pos g player =>
+      let options := symbols pos g player
+      let base := action.fee pos g player
+      if options.isEmpty then base else
+        some (applyHybridChoices (base.getD ⟨{}, 0, 0, {}⟩) options (choose pos g player)) }
+
+theorem special_action_hybrid_choice_required (action : SAct) (symbols choose)
+    (pos : TurnPos) (c : CS) (player : Nat)
+    (nonempty : (symbols pos c.ps.s.g player).isEmpty = false)
+    (missing : (symbols pos c.ps.s.g player).length ≠ (choose pos c.ps.s.g player).length) :
+    specialActionReady (withSpecialActionHybrid action symbols choose) pos c player = false := by
+  simp [specialActionReady, withSpecialActionHybrid, nonempty, missing]
+
+private def hybridActionExample : CS :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [], pls := [player], fresh := 1 }
+  { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }
+    pools := [{ u := 1 }] }
+
+private def hybridActionOptions : List (Cost × Cost) :=
+  [(⟨{ u := 1 }, 0, 0, {}⟩, ⟨{ g := 1 }, 0, 0, {}⟩)]
+
+example :
+    let a := withSpecialActionHybrid (endAct 0 (fun _ _ _ => true))
+      (fun _ _ _ => hybridActionOptions) (fun _ _ _ => [0])
+    specialActionReady a ⟨1, 0, .main1⟩ hybridActionExample 0 = true := by decide
+
+example :
+    let a := withSpecialActionHybrid (endAct 0 (fun _ _ _ => true))
+      (fun _ _ _ => hybridActionOptions) (fun _ _ _ => [1])
+    specialActionReady a ⟨1, 0, .main1⟩ hybridActionExample 0 = false := by decide
+
 end CR.SpecialLater

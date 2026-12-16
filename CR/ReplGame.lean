@@ -434,6 +434,49 @@ def tokenReplacementCount (p : SB.Perm) (g : Game) : Nat :=
 def tokenCreationWriteBack (p : SB.Perm) (g : Game) : Game :=
   wbG (traceG (tokenCreationView g p) (.create p.ctrl 1)) g
 
+/-- A Commander game has a format row. Additional rows authorize one
+particular outside card for an effect that specifically imports it. -/
+@[simp] def commanderOutsideTag : Nat := 192
+
+def commanderFormatRows (g : Game) : List (List Int) :=
+  (g.ext commanderOutsideTag).filter (· == [-1])
+
+def markCommanderFormat (g : Game) : Game :=
+  { g with ext := fun tag =>
+    if tag = commanderOutsideTag then [[-1]] else g.ext tag }
+
+def commanderOutsideAllowed (g : Game) (player : Nat) (card : GO) : Bool :=
+  !(g.ext commanderOutsideTag).contains [-1] || card.p.nontrad ||
+    (g.ext commanderOutsideTag).contains [(player : Int), (card.p.id : Int)]
+
+private def outsideAuthorization (row : List Int) (add : Bool) (g : Game) : Game :=
+  { g with ext := fun tag =>
+    if tag = commanderOutsideTag then
+      if add then row :: g.ext tag else (g.ext tag).erase row
+    else g.ext tag }
+
+def withCommanderOutsideAuthorization (player card : Nat) (effect : EffI) : EffI :=
+  let row : List Int := [(player : Int), (card : Int)]
+  let set (add : Bool) : EffI := .book (outsideAuthorization row add)
+    (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩)
+  .seq (set true) (.seq effect (set false))
+
+private def authorizedOutsideCard (player : Nat) (query : GO → Bool) (dest : Zone)
+    (g : Game) : Option GO :=
+  (pickOut player (fun card => nbf dest card && query card && commanderOutsideAllowed g player card)
+    g.outside).map Prod.fst
+
+def replFromOut (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
+  .look (fun g => ((authorizedOutsideCard player query dest g).map (fun card => card.p.id + 1)).getD 0) fun
+  | 0 => .prims 0 []
+  | id + 1 =>
+    .look (fun g => if (authorizedOutsideCard player query dest g).any (·.p.nontrad) then 1 else 0) fun nontraditional =>
+      let selected := fun (card : GO) => query card && card.p.id == id && card.p.nontrad == (nontraditional == 1)
+      evT (fun g => (pickOut player (fun card => nbf dest card && selected card) g.outside).map fun row =>
+        .move row.1.p.id .outside dest {})
+        (dkG (fun i zone => .fromOut player (fun card => selected card && card.p.id == i) zone)
+          (fun _ => .fromOut player selected dest)) (.fromOut player selected dest)
+
 /-- The creation stage reads the fixed template before any continuous
 effects. Each surviving token then goes through its entry stage. -/
 def replToken (p : SB.Perm) : EffI :=
@@ -457,8 +500,7 @@ def replT : EffI → EffI
       | some p => if p.nonperm then .book id id_book else replToken p
   | .putOnto t h => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOnto i h else .move i z) (fun _ => .putOnto t h)) (.putOnto t h)
   | .putOntoC t => evT (evMove t .battlefield) (dkG (fun i z => if z = .battlefield then .putOntoC i else .move i z) (fun _ => .putOntoC t)) (.putOntoC t)
-  | .fromOut pl q z => evT (fun g => (pickOut pl (fun c => nbf z c && q c) g.outside).map fun r => .move r.1.p.id .outside z {})
-      (dkG (fun i z' => .fromOut pl (fun c => q c && c.p.id == i) z') (fun _ => .fromOut pl q z)) (.fromOut pl q z)
+  | .fromOut pl q z => replFromOut pl q z
   | .tap t on => evT (fun _ => some (.tap t on)) (dkG (fun i z => .move i z) (fun _ => .tap t on)) (.tap t on)   -- R8 701.26
   | .attach a t => evT (fun _ => some (.attach a t false)) (dkG (fun i z => .move i z) (fun _ => .attach a t)) (.attach a t)   -- R8 701.3
   | .attachP a q => evT (fun _ => some (.attach a q true)) (dkG (fun i z => .move i z) (fun _ => .attachP a q)) (.attachP a q)
@@ -471,6 +513,25 @@ def replT : EffI → EffI
   | .look r k => .look r (fun i => replT (k i))
   | .lookToken r k => .lookToken r (fun i => replT (k i))
   | e => e
+
+/-- 121.7: a replacement or prevention effect that produces card draws
+finishes the remaining event first. Each draw then receives its own
+replacement pass on the state left by the preceding draw. -/
+def replacementDrawsAfter (remaining : EffI) (players : List Nat) : EffI :=
+  .seq remaining
+    (players.foldr (fun player next => .seq (replT (.draw player)) next) (.prims 0 []))
+
+theorem replacementDrawsAfter_run (remaining : EffI) (players : List Nat) (g : Game) :
+    (replacementDrawsAfter remaining players).run g =
+      players.foldl (fun state player => (replT (.draw player)).run state) (remaining.run g) := by
+  unfold replacementDrawsAfter
+  change EffI.run (players.foldr _ _) (remaining.run g) = _
+  generalize remaining.run g = state
+  induction players generalizing state with
+  | nil => rfl
+  | cons player rest ih =>
+    change EffI.run (rest.foldr _ _) ((replT (.draw player)).run state) = _
+    exact ih _
 
 private def primitiveObjectInRange (g : Game) (protector : Nat → Option Nat) (controller id : Nat) : Bool :=
   (objById g id).any fun o =>

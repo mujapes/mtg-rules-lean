@@ -510,7 +510,8 @@ def setupCommander (g : Game) (id : Nat) : Game :=
         { o with cmdr := some (o.cmdr.getD id) }
       else o
     down := moved.down.filter (fun row => row.1 != id && row.1 != g.fresh)
-    dlook := moved.dlook.filter (fun row => row.2 != id && row.2 != g.fresh) }
+    dlook := moved.dlook.filter (fun row => row.2 != id && row.2 != g.fresh)
+    ext := (ReplGame.markCommanderFormat moved).ext }
 
 /-- 103.2d / 123.2: reject duplicate or unavailable sheet IDs and
 enforce the format's sheet counts. -/

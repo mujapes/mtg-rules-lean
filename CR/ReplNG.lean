@@ -73,7 +73,13 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .control _ _, h => h
   | .animate _, h => h
   | .typeC _ _ _ _ _ _ _ _, h => h
-  | .fromOut _ _ _, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .fromOut _ _ _, _ => by
+    intro selected
+    cases selected with
+    | zero => trivial
+    | succ _ =>
+      intro _
+      exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   | .joinAtk _ _ _, h => h
   | .desig _ _ _, h => h
   | .book _ _, h => h

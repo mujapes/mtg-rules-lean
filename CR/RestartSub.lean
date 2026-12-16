@@ -43,7 +43,8 @@ def restartG (ex : List Nat) (g : Game) : Game :=
     tbase := g.tbase, trgT := g.trgT, kwT := g.kwT
     ext := fun tag =>
       if tag == combatRangeTag then turnCombatRangeRows g
-      else if tag == singleDefenderCombatTag || tag == grandMeleeTag then g.ext tag else [] }
+      else if tag == singleDefenderCombatTag || tag == grandMeleeTag then g.ext tag
+      else if tag = ReplGame.commanderOutsideTag then ReplGame.commanderFormatRows g else [] }
 
 /-- A restarted game retains the table's combat options while clearing
 combat-specific state. -/
@@ -163,7 +164,8 @@ def subG (g : Game) : Game :=
     outside := g.objs.filter (fun o => !takes g o) ++ g.outside,
     team := g.team, tshare := g.tshare, emp := g.emp, sharedTurnOption := g.sharedTurnOption,
     tbase := g.tbase, trgT := g.trgT, kwT := g.kwT,
-    ext := fun t => if t = deckTag then g.ext deckTag else [],
+    ext := fun t => if t = deckTag then g.ext deckTag
+      else if t = ReplGame.commanderOutsideTag then ReplGame.commanderFormatRows g else [],
     down := g.down.filter (fun d => (g.objs.filter (takes g)).any (·.p.id == d.1)) }
 
 theorem subgame_players (g : Game) (player : Nat) :

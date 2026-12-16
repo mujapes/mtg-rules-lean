@@ -2,6 +2,7 @@ import CR.GameValid
 import CR.LibGFrame
 import CR.CardWords
 import CR.Undef
+import CR.ReplGame
 /-!
 # 400.11: outside the game (GAPS 284, 125)
 
@@ -102,13 +103,33 @@ def commanderImport (permitted : Bool) (startingNames : List Nat) (name identity
         .look (fun g => (g.outside[index]?.map (·.p.id)).getD 0) fun id =>
           .look (fun g => (g.outside[index]?.map name).getD 0) fun selectedName =>
             .look (fun g => (g.outside[index]?.map identity).getD 0) fun selectedIdentity =>
-              .fromOut player (fun c => c.p.id == id && name c == selectedName &&
-                identity c == selectedIdentity && CardWords.isCard c && query c) dest
+              ReplGame.withCommanderOutsideAuthorization player id
+                (.fromOut player (fun c => c.p.id == id && name c == selectedName &&
+                  identity c == selectedIdentity && CardWords.isCard c && query c) dest)
 
 theorem commanderImport_forbidden (startingNames : List Nat) (name identity : GO → Nat)
     (commanderIdentity : Nat → Nat) (player : Nat) (query : GO → Bool) (dest : Zone) (g : Game) :
     (commanderImport false startingNames name identity commanderIdentity player query dest).run g = g := by
   simp [commanderImport, EffI.run, runPrims]
+
+private def commanderOutsideExample : Game :=
+  let face : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1, color := 1 }
+  ReplGame.markCommanderFormat
+    { objs := [{ zone := .command, p := face, cmdr := some 1 }]
+      outside := [{ zone := .outside, p := { face with id := 2, name := 2 } }]
+      pls := [], fresh := 3 }
+
+example :
+    let after := (ReplGame.replT (.fromOut 0 (fun _ => true) .hand)).run commanderOutsideExample
+    (after.outside.map (·.p.id), after.evs) = ([2], []) := by decide
+
+example :
+    let permission := commanderImport true [] (·.p.name) (·.p.color) (fun _ => 1)
+      0 (fun _ => true) .hand
+    let after := (ReplGame.replT permission).run commanderOutsideExample
+    (after.outside.isEmpty, after.evs, after.ext ReplGame.commanderOutsideTag) =
+      (true, [.zone 2 3 .outside .hand], [[-1]]) := by decide
 
 /-! ## 400.11c: effects and the outside-the-game zone -/
 

@@ -17,6 +17,19 @@ def drawN (pl : Nat) : Nat → EffI
   | 0 => .prims 0 []
   | n + 1 => .seq (drawE pl) (drawN pl n)
 
+private def replacementDrawExample : Game :=
+  let face : SB.Perm :=
+    { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .library, p := face }, { zone := .library, p := { face with id := 2 } }]
+    pls := [player], fresh := 3
+    ext := fun tag => if tag = ReplGame.rTag then [[-1, 0, 5, 0, -1, -1, 0, 0, 0, -1, 1]] else [] }
+
+example :
+    let result := (ReplGame.replacementDrawsAfter (.prims 0 [.life 0 (-1)]) [0, 0]).run replacementDrawExample
+    (result.evs.filter (fun e => match e with | .zone .. | .lifeChg .. => true | _ => false)) =
+      [.lifeChg 0 (-1), .zone 1 3 .library .hand] := by decide
+
 /-! ## 805.6a effects that instruct several players to draw -/
 
 private def drawRankFor (n : Nat) (withinTeam : Game → Nat → Nat) (g : Game) (pl : Nat) : Nat × Nat :=

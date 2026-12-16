@@ -183,6 +183,7 @@ def tags : List Nat := [
   CR.GameValidAll.optionalUntapTag,
   Gm.phaseMissedTurnTag,
   Gm.attachmentProtectionTag,
+  CR.ReplGame.commanderOutsideTag,
   CR.GameValidStack.resolvingDelayTag,
   CR.GameValidStack.evokePaidTag,
   CR.Prov.provokeTag,
