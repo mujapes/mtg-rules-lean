@@ -44,6 +44,13 @@ theorem registered_split_type (g : Game) (o : GO) (normal left right : CR.SB.Per
       splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
   simp [registerSplitProfiles, layout, normalFace, alternatives]
 
+theorem registered_fused_type (g : Game) (o : GO) (normal left right : CR.SB.Perm)
+    (layout : o.lay = Lay.fuse) (normalFace : o.nrm = some normal)
+    (halves : o.alt = [left, right]) :
+    (registerSplitProfiles g o).tbase normal.name =
+      splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
+  simp [registerSplitProfiles, layout, normalFace, halves]
+
 def nameSettingTag : Nat := 201
 
 private def nameSettingRow (g : Game) (id : Nat) : List Int → Option (List Nat)
@@ -123,6 +130,19 @@ theorem split_card_has_both_names (g : Game) (o : GO)
     (halves : o.alt ≠ []) (unchanged : nameSetting g o.p.id = none) :
     names g o = ((o.alt.take 2).map (·.name)).filter (· != 0) := by
   simp [names, up, ordinary, split, elsewhere, room, halves, unchanged]
+
+/-- The combined fuse profile on the stack keeps both printed names
+and supplies both halves to the printed-ability readers. -/
+theorem fused_spell_printed_profiles (g : Game) (o : GO) (normal left right : CR.SB.Perm)
+    (up : downNow g o.p.id = false) (original : l1Hit g o.p.id = false)
+    (stack : o.zone = .stack) (fuse : o.lay = Lay.fuse) (profile : o.nrm = some normal)
+    (combined : o.p.name = normal.name) (halves : o.alt = [left, right])
+    (unchanged : nameSetting g o.p.id = none) :
+    names g o = [left.name, right.name].filter (· != 0) ∧
+      splitAbilityNames g o = some [left.name, right.name] := by
+  rw [names, l1_plain g o.p original]
+  simp [up, original, stack, fuse, profile, combined, halves, unchanged,
+    splitAbilityNames, Lay.fuse, Lay.split]
 
 /-- 612.8: a name-setting effect replaces every previous name. -/
 theorem setName_only (g : Game) (o : GO) (name : Nat) (untilCleanup : Bool)

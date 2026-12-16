@@ -2100,7 +2100,7 @@ rule	class	status	theorem	needs	note
 702.101b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.102	heading	open			
 702.102a	behaviour	proved	CovR96a.fuse_from_hand_only		
-702.102b	behaviour	partial	Cov702a.fused_combined		SWEEP: partial stays: needs combined characteristics of a fused split card on the stack: GO.alt holds the halves separately and the stack object takes one face (faceCh); no union of both halves
+702.102b	behaviour	partial	ObjectNames.fused_spell_printed_profiles; ObjectNames.registered_fused_type; Dig.fused_spell_mana_cost	B1	A face-up fused spell with the combined profile uses both names, both printed ability profiles and both mana costs. The registration helper joins the printed type lines. Automatically deriving the entire combined profile remains open.
 702.102c	behaviour	proved-guarded	CovR96a.fused_mana_cost	Fuse	The fused announcement combines the printed costs and X and hybrid symbols from both halves. A single selected half retains its own cost.
 702.102d	behaviour	partial	Cov702a.fused_left_then_right		SWEEP: partial stays: needs one spell with two effects in order: a stack entry resolves one Rules.eff (by name/mode); fuse's left-then-right needs a two-part effect read from both halves
 702.103	heading	open			
