@@ -35,6 +35,7 @@ private def copyUsing (s : WG) (uid controller : Nat)
         eControllers := (fresh, controller) :: s.eControllers
         eActivationX := transferMetadata s.eActivationX fresh (s.eActivationX.lookup uid)
         eCrewMembers := transferMetadata s.eCrewMembers fresh ((s.eCrewMembers.lookup uid).map (fun _ => []))
+        eAbilityCopies := fresh :: s.eAbilityCopies.filter (fun id => records.any (·.1 == id))
         eCopiedCrewReferences := transferMetadata s.eCopiedCrewReferences fresh (crewCostReferences s uid)
         efresh := fresh + 1 }
     else s
@@ -130,6 +131,13 @@ theorem copy_ability_data (s : WG) (uid controller : Nat) (key : Nat × Nat) (ta
   · unfold recordedCrewMembers recordedCrew
     rw [record]
     cases lookup : s.eCrewMembers.lookup uid <;> simp [copyEntry, copyUsing, found, ability, present, live, transferred_metadata, lookup]
+
+theorem copy_marks_its_new_entry (s : WG) (uid controller : Nat) (key : Nat × Nat)
+    (targets : List Tgt)
+    (found : (syncE s.stack s.etg).find? (·.1 == uid) = some (uid, key, targets))
+    (ability : isSpell key = false) (present : key ∈ s.stack) (live : liveP s.g controller = true) :
+    s.efresh ∈ (copyEntry s uid controller).eAbilityCopies := by
+  simp [copyEntry, copyUsing, found, ability, present, live]
 
 theorem copy_preserves_crew_cost_references (s : WG) (uid controller : Nat)
     (key : Nat × Nat) (targets : List Tgt)

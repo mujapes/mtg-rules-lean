@@ -396,7 +396,9 @@ def syncE (st : List (Nat × Nat)) : List (Nat × (Nat × Nat) × List Tgt) → 
   | [] => []
   | r :: l => if ((syncE st l).filter (·.2.1 == r.2.1)).length < st.count r.2.1 then r :: syncE st l else syncE st l
 
-def syncWG (s : WG) : WG := { s with etg := syncE s.stack s.etg }
+def syncWG (s : WG) : WG :=
+  let entries := syncE s.stack s.etg
+  { s with etg := entries, eAbilityCopies := s.eAbilityCopies.filter (fun id => entries.any (·.1 == id)) }
 
 /-- 701.6a: counter the ability entry with id u (its own copy, its record goes too); R26 (GAPS 318,
 603.10e): a `countered` event naming the ability's source is emitted, as counterWG does for a spell -/
@@ -404,7 +406,8 @@ def eraseU (s : WG) (u : Nat) : WG :=
   match s.etg.find? (·.1 == u) with
   | some r => if isSpell r.2.1 then s else
       { s with stack := eraseOcc r.2.1 ((s.etg.takeWhile (·.1 != u)).filter (·.2.1 == r.2.1)).length s.stack,
-               etg := s.etg.filter (·.1 != u), g := { s.g with evs := s.g.evs ++ [.countered r.2.1.1] } }
+               etg := s.etg.filter (·.1 != u),
+               g := { s.g with evs := s.g.evs ++ [.countered r.2.1.1] } }
   | none => s
 
 theorem eraseU_mem (s : WG) (u : Nat) (z : Nat × Nat) (h : z ∈ (eraseU s u).stack) : z ∈ s.stack := by

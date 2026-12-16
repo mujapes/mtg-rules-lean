@@ -602,7 +602,9 @@ def annW (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (cc :
     cc.c.ps.s.eControllers.filter (fun row => old.any (·.1 == row.1))
   { c with c := { c.c with ps := { c.c.ps with s := { c.c.ps.s with
       ann := cc.c.ps.s.plog.length, stack := st, etg := rs.reverse ++ old,
-      eControllers := controllers, efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
+      eControllers := controllers,
+      eAbilityCopies := cc.c.ps.s.eAbilityCopies.filter (fun id => old.any (·.1 == id)),
+      efresh := cc.c.ps.s.efresh + (cc.c.ps.s.plog.length - cc.c.ps.s.ann) } } } }
 
 theorem annW_ok (tgt legal) (cc : CC) (h : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
     Inv (annW tgt legal cc).c ∧ Valid₆ (annW tgt legal cc).c.ps.s := by

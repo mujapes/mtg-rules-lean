@@ -170,6 +170,7 @@ structure WG where
   eControllers : List (Nat × Nat) := []  -- controller of each announced ability, keyed by its entry id
   eActivationX : List (Nat × Nat) := []  -- chosen X of each successfully activated entry
   eCrewMembers : List (Nat × List Nat) := [] -- creatures tapped for each successful crew activation
+  eAbilityCopies : List Nat := [] -- stack entry ids created by copying an ability
   eCopiedCrewReferences : List (Nat × List Nat) := [] -- copied instructions read the original tapped creatures
   efresh : Nat := 0       -- next ability entry id
   tch   : List (Nat × Nat × List Tgt) := []   -- 603.3d: target choices for triggers about to be put (log index, chooser, targets)
@@ -381,10 +382,21 @@ triggers carry a subject in the source position. -/
 def sourcedTrigger (key : Nat × Nat) : Bool :=
   !isGT key && key.2 != 0 && (key.2 % 2 == 0 || isCasc key || isKT key)
 
+/-- There can be unannounced triggered entries on the stack that have
+no record yet. For recorded entries, keep the oldest occurrences as
+the normal stack synchronizer does after an entry resolves. -/
+def hasUncopiedStackOccurrence (s : WG) (key : Nat × Nat) : Bool :=
+  if s.eAbilityCopies.isEmpty then s.stack.contains key
+  else
+    let occurrences := s.stack.count key
+    let records := s.etg.filter (·.2.1 == key)
+    let live := records.drop (records.length - occurrences)
+    live.countP (fun record => s.eAbilityCopies.contains record.1) < occurrences
+
 def siegeHasPendingTrigger (s : WG) (source : Nat) : Bool :=
   let fromSource := fun key : Nat × Nat => key.1 == source && sourcedTrigger key
-  s.stack.any fromSource || s.pend.any (fun waiting =>
-    fromSource waiting.ab && waitingAccepted s s.g waiting)
+  s.stack.any (fun key => fromSource key && hasUncopiedStackOccurrence s key) ||
+    s.pend.any (fun waiting => fromSource waiting.ab && waitingAccepted s s.g waiting)
 
 def syncSiegePendingObject (s : WG) (o : GO) : GO :=
   if onBf o && o.p.siege then
@@ -407,10 +419,12 @@ theorem syncSiegePending_measure (s : WG) : Gm.μ (syncSiegePending s).g = Gm.μ
   split <;> rfl
 
 theorem siegeHasPendingTrigger_of_stack (s : WG) (key : Nat × Nat)
-    (present : key ∈ s.stack) (triggered : sourcedTrigger key = true) :
+    (present : key ∈ s.stack) (triggered : sourcedTrigger key = true)
+    (original : hasUncopiedStackOccurrence s key = true) :
     siegeHasPendingTrigger s key.1 = true := by
-  have matched : (s.stack.any fun entry => entry.1 == key.1 && sourcedTrigger entry) = true :=
-    List.any_eq_true.mpr ⟨key, present, by simp [triggered]⟩
+  have matched : (s.stack.any fun entry =>
+    (entry.1 == key.1 && sourcedTrigger entry) && hasUncopiedStackOccurrence s entry) = true :=
+    List.any_eq_true.mpr ⟨key, present, by simp [triggered, original]⟩
   simp [siegeHasPendingTrigger, matched]
 
 theorem siegeHasPendingTrigger_of_waiting (s : WG) (w : Waiting (Nat × Nat))

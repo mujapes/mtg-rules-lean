@@ -24,7 +24,7 @@ def exileStack (s : WG) : WG :=
   let moved := (stackObjects s).foldl (fun state id => leaveStack state id .exile) s
   { moved with
     stack := [], pend := [], etg := [], eControllers := [],
-    eActivationX := [], eCrewMembers := [], eCopiedCrewReferences := [], spellCopies := [], ann := moved.plog.length }
+    eActivationX := [], eCrewMembers := [], eAbilityCopies := [], eCopiedCrewReferences := [], spellCopies := [], ann := moved.plog.length }
 
 theorem previous_stack_and_waits_gone (s : WG) :
     (exileStack s).stack = [] ∧ (exileStack s).pend = [] := ⟨rfl, rfl⟩

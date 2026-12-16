@@ -1,5 +1,6 @@
 import CR.SettledBoard
 import CR.FaceStep
+import CR.AbilityCopy
 /-!
 # W1 K16: 704.5v (Siege at defense 0) on the settled board
 
@@ -217,6 +218,23 @@ private def siegeDefeatRules : Rules :=
       let defeated := prim 3 board (.dmg 0 4)
       let waiting := collect reconfigured.abil board defeated defeated.evs
       board.kwT.length == ready.kwT.length && waiting.length == 1
+
+#guard
+  (configureSiegeDefeat siegeDefeatRules siegeDefeatGame).any fun (rules, board) =>
+    let defeated := prim 3 board (.dmg 0 4)
+    let waiting := collect rules.abil board defeated defeated.evs
+    waiting.any fun w =>
+      let original : WG := { g := defeated, stack := [w.ab], etg := [(0, w.ab, [])], efresh := 1 }
+      let copied := CR.AbilityCopy.copyEntry original 0 0
+      let check (state : WG) :=
+        ((TMove.check 2 0).apply rules
+          { ps := { s := state, active := 0, passes := 0, holder := 0 }, pools := [{}, {}] }).ps.s
+      let onlyCopy := check (eraseU copied 0)
+      let onlyOriginal := check (eraseU copied 1)
+      let copyResolved := check { copied with stack := copied.stack.drop 1 }
+      copied.stack.length == 2 && onlyCopy.stack == [w.ab] &&
+        (findBf onlyCopy.g 0).isNone && (findBf onlyOriginal.g 0).isSome &&
+        (findBf copyResolved.g 0).isSome
 
 private def siegeDefeatCast : FC :=
   let game := (siegeDefeat 0 0).run siegeDefeatGame
