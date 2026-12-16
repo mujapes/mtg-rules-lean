@@ -69,6 +69,14 @@ def grantGraveyardFlashback (owner : Nat) (costIndex : Nat → Option Nat) : Eff
     if tag == extraGraveCastTag then g.ext tag ++ flashbackGrantRows g owner costIndex else g.ext tag })
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
+private def sameCost (a b : Cost) : Bool :=
+  decide (a.colored = b.colored ∧ a.generic = b.generic ∧ a.snowS = b.snowS ∧ a.phy = b.phy)
+
+private def sameHybridCost : List (Cost × Cost) → List (Cost × Cost) → Bool
+  | [], [] => true
+  | a :: as, b :: bs => sameCost a.1 b.1 && sameCost a.2 b.2 && sameHybridCost as bs
+  | _, _ => false
+
 /-- Past in Flames-style effects use the card's mana cost as its
 flashback price. The configured slot must carry the same mana cost. -/
 def grantFlashbackAtManaCost (R : Rules) (owner : Nat) (costIndex : Nat → Option Nat) : EffI :=
@@ -76,9 +84,9 @@ def grantFlashbackAtManaCost (R : Rules) (owner : Nat) (costIndex : Nat → Opti
     let index ← costIndex name
     let offered ← (R.alts name)[index]?
     let printed := R.cost name
-    if R.noMC name then none
-    else if offered.colored = printed.colored ∧ offered.generic = printed.generic ∧
-        offered.snowS = printed.snowS ∧ offered.phy = printed.phy then some index else none
+    if !R.noMC name && sameCost offered printed &&
+        sameHybridCost (R.hybridSymbols name (some index)) (R.hybridSymbols name none)
+    then some index else none
 
 theorem flashback_grant_records (g : Game) (owner : Nat) (costIndex : Nat → Option Nat) :
     ((grantGraveyardFlashback owner costIndex).run g).ext extraGraveCastTag =
@@ -127,6 +135,14 @@ theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
   let wrongPrice := (grantFlashbackAtManaCost rules 0 (fun _ => some 0)).run before
   let noManaCost := (grantFlashbackAtManaCost { matchingRules with noMC := fun _ => true }
     0 (fun _ => some 0)).run before
+  let hybrid : Cost × Cost := (⟨{ u := 1 }, 0, 0, {}⟩, ⟨{ r := 1 }, 0, 0, {}⟩)
+  let matchingHybrid := { matchingRules with hybridSymbols := fun _ _ => [hybrid] }
+  let missingHybrid := { matchingHybrid with hybridSymbols := fun _ alt =>
+    if alt.isNone then [hybrid] else [] }
+  let wrongHybrid := { matchingHybrid with hybridSymbols := fun _ alt =>
+    if alt.isNone then [hybrid] else [(hybrid.1, ⟨{ g := 1 }, 0, 0, {}⟩)] }
+  let hybridGrants (R : Rules) :=
+    extraGraveCastAt ((grantFlashbackAtManaCost R 0 (fun _ => some 0)).run before) 0 1 (some 0)
   let run (g : Game) (face cardId : Nat) :=
     let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
       { ps := { s := { g := { g with faceCh := fun _ => face } }, active := 0, holder := 0, passes := 0 },
@@ -137,6 +153,8 @@ theorem flashback_grant_rejects_permanent (g : Game) (owner card index : Nat)
   extraGraveCastAt samePrice 0 1 (some 0) == some (some 0, true) &&
     (extraGraveCastAt wrongPrice 0 1 (some 0)).isNone &&
     (extraGraveCastAt noManaCost 0 1 (some 0)).isNone &&
+    hybridGrants matchingHybrid == some (some 0, true) &&
+    (hybridGrants missingHybrid).isNone && (hybridGrants wrongHybrid).isNone &&
     cast.ps.s.stack == [(5, 0)] && (cast.pools.head?).any (·.c == 0) &&
     exZ cast.ps.s.g 5 .graveyard == .exile &&
     (run granted 1 1).ps.s.g.fresh == 5 &&
