@@ -88,34 +88,43 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .arrange _ _ _ _ _, h => h
   | .emblem _, h => h
 
+private theorem guardInstruction_NG (P : Pm → Prop) (allowed : Game → Bool)
+    (effect : EffI) (safe : NG P effect) : NG P (guardInstruction allowed effect) := by
+  intro result
+  change NG P (if result = 1 then effect else .prims 0 [])
+  split
+  · exact safe
+  · trivial
+
 private theorem guardPrimitives_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller source : Nat) (keywordAware : Bool) :
     ∀ parts, NG P (guardPrimitives protector controller source keywordAware parts)
   | [] => trivial
   | part :: rest => by
-    refine ⟨fun allowed => ?_, guardPrimitives_NG P protector _ _ _ rest⟩
-    by_cases accepted : allowed = 1 <;> cases keywordAware <;> simp [accepted, NG]
+    refine ⟨guardInstruction_NG P _ _ ?_, guardPrimitives_NG P protector _ _ _ rest⟩
+    cases keywordAware <;> trivial
 
-theorem guardEffectPrimitives_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) :
-    ∀ effect, NG P effect → NG P (guardEffectPrimitives protector controller effect)
+theorem guardEffectRange_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) :
+    ∀ effect, NG P effect → NG P (guardEffectRange protector controller effect)
   | .prims source parts, _ => guardPrimitives_NG P protector controller source false parts
   | .primsK source parts, _ => guardPrimitives_NG P protector controller source true parts
   | .seq left right, h =>
-    ⟨guardEffectPrimitives_NG P protector controller left h.1, guardEffectPrimitives_NG P protector controller right h.2⟩
-  | .under e _, h => guardEffectPrimitives_NG P protector controller e h
+    ⟨guardEffectRange_NG P protector controller left h.1, guardEffectRange_NG P protector controller right h.2⟩
+  | .under e _, h => guardInstruction_NG P _ _ (guardEffectRange_NG P protector controller e h)
   | .bind e next, h =>
-    ⟨guardEffectPrimitives_NG P protector controller e h.1, fun value => guardEffectPrimitives_NG P protector controller (next value) (h.2 value)⟩
-  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
-  | .look _ next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
-  | .lookToken read next, h => fun i => guardEffectPrimitives_NG P protector controller (next i) (h i)
-  | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h | .emblem _, h
-  | .control _ _, h | .fromOut _ _ _, h | .leave _ _, h | .first _ _, h | .move _ _, h
-  | .tap _ _, h | .animate _, h | .typeC _ _ _ _ _ _ _ _, h | .joinAtk _ _ _, h
-  | .desig _ _ _, h | .delay _ _ _ _ _, h | .attach _ _, h | .attachP _ _, h
-  | .putOnto _ _, h | .putOntoC _, h | .destroy _ _, h | .sacrifice _ _, h
-  | .bottom _ _, h | .arrange _ _ _ _ _, h | .draw _, h => h
+    ⟨guardEffectRange_NG P protector controller e h.1, fun value => guardEffectRange_NG P protector controller (next value) (h.2 value)⟩
+  | .choose _ _ _ _ _ _ next, h => fun i => guardEffectRange_NG P protector controller (next i) (h i)
+  | .look _ next, h => fun i => guardEffectRange_NG P protector controller (next i) (h i)
+  | .lookToken read next, h => fun i => guardEffectRange_NG P protector controller (next i) (h i)
+  | .leave _ _, h | .move _ _, h | .tap _ _, h | .animate _, h | .typeC _ _ _ _ _ _ _ _, h
+  | .joinAtk _ _ _, h | .desig _ _ _, h | .destroy _ _, h | .sacrifice _ _, h | .putOntoC _, h
+  | .draw _, h | .emblem _, h | .bottom _ _, h | .arrange _ _ _ _ _, h | .fromOut _ _ _, h
+  | .control _ _, h | .attachP _ _, h | .attach _ _, h | .putOnto _ _, h =>
+    guardInstruction_NG P _ _ h
+  | .book _ _, h | .gen _ _ _ _, h | .lose _, h | .token _, h | .tokenOf _, h
+  | .first _ _, h | .delay _ _ _ _ _, h => h
 
 theorem rangedReplacement_NG (P : Pm → Prop) (protector : Game → Nat → Option Nat) (controller : Nat) (effect : EffI) (h : NG P effect) :
     NG P (rangedReplacement protector controller effect) :=
-  guardEffectPrimitives_NG P protector controller _ (replT_NG P _ (guardEffectPrimitives_NG P protector controller _ h))
+  guardEffectRange_NG P protector controller _ (replT_NG P _ (guardEffectRange_NG P protector controller _ h))
 
 end CR.ReplKeep

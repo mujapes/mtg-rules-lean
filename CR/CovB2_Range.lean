@@ -375,6 +375,13 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
   (objById near 13).map (·.p.defense) == some 3 &&
     (objById far 13).map (·.p.defense) == some 5
 
+#guard
+  let action := EffI.seq (.draw 2) (.seq (.tap 12 true) (.seq (.draw 1) (.tap 11 true)))
+  let result := (ReplGame.rangedReplacement (fun _ _ => none) 0 action).run observerBoard
+  (result.pls.map (·.drewEmpty) == [false, true, false, false]) &&
+    ((objById result 12).map (·.p.tapped) == some false) &&
+    ((objById result 11).map (·.p.tapped) == some true)
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q
