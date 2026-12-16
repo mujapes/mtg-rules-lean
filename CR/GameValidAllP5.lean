@@ -102,15 +102,22 @@ theorem fcAgain_prio (R ctr cpy dest tgt legal X ap) (cc : CC) (h : PrioOK R.tab
     PrioOK R.table.n (fcAgain R ctr cpy dest tgt legal X ap cc).c :=
   fcRound_prio R ctr cpy dest tgt legal X ap cc (annW tgt legal (tchPrune R.trinst cc)) h
 
-theorem fcAct_prio (R ctr cpy dest tgt legal X ap m) (cc : CC) (h : PrioOK R.table.n cc.c) :
-    PrioOK R.table.n (fcAct R ctr cpy dest tgt legal X ap m cc).c := by
-  -- per-step lemmas over a variable state (cheap defeq), then `unfold fcAct`; comparing the
-  -- concrete intermediate states by defeq unfolded CMove.apply0 (Day 4)
+theorem fcAfterMove_prio (R ctr cpy dest tgt legal X ap m) (before after : CC)
+    (h : PrioOK R.table.n after.c) :
+    PrioOK R.table.n (fcAfterMove R ctr cpy dest tgt legal X ap m before after).c := by
   have hw : ∀ (c : CC) es, PrioOK R.table.n c.c → PrioOK R.table.n (withEvs c es).c := fun _ _ h => h
   have ha : ∀ c : CC, PrioOK R.table.n c.c → PrioOK R.table.n (annW tgt legal (tchPrune R.trinst c)).c := fun _ h => h
-  unfold fcAct fcAfterMove
-  exact fcAgain_prio R ctr cpy dest tgt legal X ap _ (fcRound_prio R ctr cpy dest tgt legal X ap cc _
-    (ha _ (hw _ _ (show PrioOK R.table.n (capply R ctr cpy dest tgt legal X m cc).c from by unfold capply; split; exact cmove_prio R ctr cpy dest tgt legal X m (costIn cc) h; exact cmove_prio R ctr cpy dest tgt legal X m cc h))))
+  unfold fcAfterMove
+  exact fcAgain_prio R ctr cpy dest tgt legal X ap _
+    (fcRound_prio R ctr cpy dest tgt legal X ap before _ (ha _ (hw _ _ h)))
+
+theorem fcAct_prio (R ctr cpy dest tgt legal X ap m) (cc : CC) (h : PrioOK R.table.n cc.c) :
+    PrioOK R.table.n (fcAct R ctr cpy dest tgt legal X ap m cc).c := by
+  have moved : PrioOK R.table.n (capply R ctr cpy dest tgt legal X m cc).c := by
+    unfold capply; split
+    · exact cmove_prio R ctr cpy dest tgt legal X m (costIn cc) h
+    · exact cmove_prio R ctr cpy dest tgt legal X m cc h
+  exact fcAfterMove_prio R ctr cpy dest tgt legal X ap m cc _ moved
 
 /-- A relation preserved by a completed move remains true after its
 events and triggers have been processed. -/
