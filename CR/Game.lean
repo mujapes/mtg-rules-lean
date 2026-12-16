@@ -1340,8 +1340,53 @@ def parseT (g : Game) : List Int → Option TRow
     else none
   | _ => none
 
-/-- the live layer-4 rows of the store -/
-def rowsT (g : Game) : List TRow := (g.ext lsTag).filterMap (parseT g)
+/-- A station band's P/T box and its inclusive charge requirement. -/
+structure StationForm where
+  name : Nat
+  chargeKind : Nat
+  threshold : Nat
+  power : Int
+  toughness : Int
+
+def stationFormRank : Int := 18
+
+def parseStationForm : List Int → Option StationForm
+  | [name, rank, kind, threshold, power, toughness] =>
+    if rank == stationFormRank && 0 ≤ threshold then
+      some ⟨name.toNat, kind.toNat, threshold.toNat, power, toughness⟩ else none
+  | _ => none
+
+def stationForms (g : Game) : List StationForm :=
+  (g.ext lsTag).filterMap parseStationForm
+
+/-- Card definitions install station forms once. Each characteristic
+reader evaluates them on the current object and counter list. -/
+def withStationForms (g : Game) (forms : List StationForm) : Game :=
+  { g with ext := fun tag => if tag = lsTag then
+      g.ext tag ++ forms.map (fun form =>
+        [(form.name : Int), stationFormRank, (form.chargeKind : Int),
+          (form.threshold : Int), form.power, form.toughness])
+      else g.ext tag }
+
+def stationFormFor (forms : List StationForm) (g : Game) (o : GO) : Option StationForm :=
+  if onBf o && !downNow g o.p.id && !(g.out.any (·.1 == o.p.id)) then
+    let name := (l1k g o).name
+    forms.reverse.find? (fun form => name == form.name &&
+      decide (form.threshold ≤ o.p.ctrs.count form.chargeKind))
+  else none
+
+def stationTypeRow (forms : List StationForm) (g : Game) (o : GO) : Option TRow :=
+  (stationFormFor forms g o).map fun _ =>
+    ⟨o.p.id, 1, 2 ^ SB.CT.creature, o.p.ts, false, true, (o.p.id : Int), 0, [], []⟩
+
+def stationTypeRows (g : Game) : List TRow :=
+  match stationForms g with
+  | [] => []
+  | forms@(_ :: _) => g.objs.filterMap (stationTypeRow forms g)
+
+/-- The live layer-4 rows of the store, including station forms. -/
+def rowsT (g : Game) : List TRow :=
+  (g.ext lsTag).filterMap (parseT g) ++ stationTypeRows g
 
 /-- what layer 4 works on, per object id: its types, whether it is on the battlefield, whether the
 abilities of its rules text are gone (305.7) -/

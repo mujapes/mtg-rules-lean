@@ -106,7 +106,7 @@ example :
     let g : Game := { objs := [fullyOpen], pls := [] }
     abNow (fun name => [name]) g fullyOpen.p = [1, 2] := by
   dsimp only
-  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT, stationTypeRows, stationForms, parseStationForm, stationFormRank] at member)]
   decide
 
 example :
@@ -114,7 +114,7 @@ example :
     let g : Game := { objs := [room], pls := [] }
     abNow (fun name => [name]) g room.p = [] := by
   dsimp only
-  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT, stationTypeRows, stationForms, parseStationForm, stationFormRank] at member)]
   decide
 
 example :
@@ -122,7 +122,7 @@ example :
     let g : Game := { objs := [room], pls := [] }
     abNow (fun name => [name]) g room.p = [2] := by
   dsimp only
-  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT, stationTypeRows, stationForms, parseStationForm, stationFormRank] at member)]
   decide
 
 example :

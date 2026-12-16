@@ -21,6 +21,7 @@ theorem live_pt_store_row (ptab : Nat → List PAb) (k a b : Int) (id time : Nat
   · apply List.mem_append_left
     apply List.mem_append_left
     apply List.mem_append_left
+    apply List.mem_append_left
     apply List.mem_append_right
     exact List.mem_filterMap.mpr ⟨_, hmem, hstore⟩
   · intro view
@@ -58,7 +59,7 @@ theorem crun_pt_effect_on_noncreature (R : Rules) (ctr cpy dest tgt legal) (X : 
   intro hc
   constructor
   · rw [Canon.crun_pt]
-    simp only [ptA, hb, hc, Bool.not_false, Bool.and_self, ite_true]
+    simp only [ptA, hb, hc, Bool.not_false, Bool.and_self, Bool.true_or, ite_true]
   · obtain ⟨row, hm, hl, ht, _⟩ :=
       pt_effect_creates_pass_row ptab k (fun _ => o.p.id) a b eot g
     exact ⟨row, hm, hl, ht⟩

@@ -63,6 +63,7 @@ theorem crun_noncreature_no_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (
 
 theorem crun_creature_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is : List FIn) (base ptab tf)
     (s : FC) (g : Game) (o : GO)
+    (hasPT : UNowPT.stationOffBattlefield g o = false)
     (hc : ((UNowPT.uPT (objIds g) (UNowPT.pRows ptab (UNowPT.erase g)) (UNowPT.pBase base (UNowPT.erase g)
       (UNow.uNow g.tbase g o))) o.p.id).1.ty.cre = true) :
     (crun R ctr cpy dest tgt legal X a is base ptab tf s).cc.c.ps.s.pt g o =
@@ -70,6 +71,6 @@ theorem crun_creature_pt (R : Rules) (ctr cpy dest tgt legal) (X : RCtx) (a) (is
         (UNow.uNow g.tbase g o))) o.p.id).2.pt.1.toNat,
        ((UNowPT.uPT (objIds g) (UNowPT.pRows ptab (UNowPT.erase g)) (UNowPT.pBase base (UNowPT.erase g)
         (UNow.uNow g.tbase g o))) o.p.id).2.pt.2) := by
-  rw [crun_pt]; exact UNowPT.ptA_onePass base ptab g o hc
+  rw [crun_pt]; exact UNowPT.ptA_onePass base ptab g o hasPT hc
 
 end CR.Canon

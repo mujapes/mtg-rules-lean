@@ -327,14 +327,22 @@ theorem stickerPRow_layer (g : Game) (record : List Int) (row : PRow)
 theorem stickerPTOk_battlefield (o : GO) (v : CV) (battlefield : onBf o = true) :
     stickerPTOk o v = v.ty.cre := by simp [stickerPTOk, battlefield]
 
+def stationPowerRows (g : Game) : List PRow :=
+  match stationForms g with
+  | [] => []
+  | forms@(_ :: _) => g.objs.filterMap fun o =>
+    (stationFormFor forms g o).map fun form =>
+      ⟨.ptSet, (o.p.id : Int), o.p.ts, false, false,
+        fun m => (m o.p.id).1.bf, fun _ _ => false, fun _ _ => (form.power, form.toughness), none⟩
+
 def pRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   g.pteffs.map pteRow ++ (g.ext ptTag).filterMap (storeRow g.cleanups) ++ g.objs.map ctrRow ++
-    absRows ptab g ++ (g.ext StickerTrace.tag).filterMap (stickerPRow g)
+    absRows ptab g ++ (g.ext StickerTrace.tag).filterMap (stickerPRow g) ++ stationPowerRows g
 
 theorem sticker_pass_row (ptab : Nat → List PAb) (g : Game) (record : List Int) (row : PRow)
     (placed : record ∈ g.ext StickerTrace.tag) (decoded : stickerPRow g record = some row) :
     row ∈ pRows ptab g ∧ row.layer = .ptSet ∧ row.ts = (record.getD 4 0).toNat := by
-  exact ⟨List.mem_append_right _ (List.mem_filterMap.mpr ⟨record, placed, decoded⟩),
+  exact ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_filterMap.mpr ⟨record, placed, decoded⟩)),
     stickerPRow_layer g record row decoded⟩
 
 /-! ## The whole pass and the P/T reader -/
@@ -370,12 +378,16 @@ def pBase (base : Nat → Int × Int) (g : Game) (v : M CV) : M PV := fun j => (
 def uAll (tb : Nat → TyV) (base : Nat → Int × Int) (ptab : Nat → List PAb) (g : Game) (o : GO) : M PV :=
   uPT (objIds g) (pRows ptab g) (pBase base g (uNow tb g o))
 
+def stationOffBattlefield (g : Game) (o : GO) : Bool :=
+  !onBf o && (stationForms g).any (fun form => form.name == (l1k g o).name)
+
 /-- THE P/T READER of the loop: the P/T projection of the one pass, on the game with stored P/T erased (the
 records are layer 7's own output). R13 (208.3, 301.7): a PERMANENT that is not a creature after layer 4 of the same
 pass has no power or toughness (0, 0), even with a printed P/T (a Vehicle); off the battlefield printed P/T stay (208.3) -/
 def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → Nat × Int := fun g o =>
   let w := uAll g.tbase base ptab (erase g) (eraseO o) o.p.id
-  if onBf o && !w.1.ty.cre then (0, 0) else (w.2.pt.1.toNat, w.2.pt.2)
+  if (onBf o && !w.1.ty.cre) || stationOffBattlefield (erase g) (eraseO o) then
+    (0, 0) else (w.2.pt.1.toNat, w.2.pt.2)
 
 #guard
   let permanent (id controller type : Nat) : GO :=
@@ -785,9 +797,32 @@ theorem levelAbilityLines_erase (g : Game) : levelAbilityLines (erase g) = level
     funext row
     exact line o row
 
+theorem stationOffBattlefield_erase (g : Game) (o : GO) :
+    stationOffBattlefield (erase g) (eraseO o) = stationOffBattlefield g o := by
+  unfold stationOffBattlefield l1k
+  rw [erG_erase]
+  rfl
+
+theorem stationTypeRows_erase (g : Game) : stationTypeRows (erase g) = stationTypeRows g := by
+  have forms : stationForms (erase g) = stationForms g := rfl
+  unfold stationTypeRows
+  rw [forms]
+  cases registered : stationForms g with
+  | nil => rfl
+  | cons form rest =>
+    change (g.objs.map eraseO).filterMap (stationTypeRow (form :: rest) (erase g)) =
+      g.objs.filterMap (stationTypeRow (form :: rest) g)
+    rw [List.filterMap_map]
+    congr 1
+    funext o
+    have key : l1k (erase g) (eraseO o) = l1k g o := by
+      unfold l1k; rw [erG_erase]; rfl
+    simp only [Function.comp_def, stationTypeRow, stationFormFor, key]
+    rfl
+
 theorem uRows_erase (g : Game) : uRows (erase g) = uRows g := by
   unfold uRows rowsT uC uN uP uA uX
-  simp only [ctlIn_erase, abilityLines, levelAbilityLines_erase]; rfl
+  simp only [ctlIn_erase, abilityLines, levelAbilityLines_erase, stationTypeRows_erase]; rfl
 
 /-- THEOREM (item 1 closed, round 4): the one pass on the P/T-erased game IS the pass on the game: the layer pass
 reads no power / toughness record, with no hypothesis -/
@@ -798,12 +833,45 @@ theorem uNow_erase (tb : Nat → TyV) (g : Game) (o : GO) : uNow tb (erase g) (e
 whose other projections are the controller, text, types, colour, keywords and ability instances the loop reads
 (a creature after layer 4 of that pass; otherwise none, 208.3) -/
 theorem ptA_onePass (base ptab) (g : Game) (o : GO)
+    (hasPT : stationOffBattlefield g o = false)
     (hc : ((uPT (objIds g) (pRows ptab (erase g)) (pBase base (erase g) (uNow g.tbase g o))) o.p.id).1.ty.cre = true) :
     ptA base ptab g o = (((uPT (objIds g) (pRows ptab (erase g))
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.1.toNat,
       ((uPT (objIds g) (pRows ptab (erase g))
       (pBase base (erase g) (uNow g.tbase g o))) o.p.id).2.pt.2) := by
-  unfold ptA uAll; rw [uNow_erase, objIds_erase]; simp [hc]
+  unfold ptA uAll; rw [uNow_erase, objIds_erase, stationOffBattlefield_erase]; simp [hc, hasPT]
+
+private def stationLayerExample (zone : Zone) (charge : List Nat) : Game × GO :=
+  let card : GO := { zone, p :=
+    { id := 0, ctrl := 0, name := 22, tough := 0, damage := 0, dt := false,
+      legend := false, creatureOrBattle := false, ctrs := charge, ctype := 2 ^ SB.CT.artifact } }
+  let game : Game :=
+    { objs := [card], fresh := 1, pls := []
+      tbase := fun _ => ⟨2 ^ SB.CT.artifact, false, []⟩ }
+  (withStationForms game [⟨22, 8, 2, 4, 5⟩], card)
+
+theorem station_type_and_pt_threshold :
+    let below := stationLayerExample .battlefield [8, 9]
+    let reached := stationLayerExample .battlefield [8, 8]
+    let inHand := stationLayerExample .hand [8, 8]
+    let print : TS := ⟨⟨2 ^ SB.CT.artifact, false, []⟩, true, false⟩
+    (stationTypeRows below.1).isEmpty = true ∧
+      (stationTypeRows reached.1).map (fun row => (row.ap print).ty.ctype) =
+        [2 ^ SB.CT.artifact ||| 2 ^ SB.CT.creature] ∧
+      (stationPowerRows reached.1).map (fun row => row.f (fun _ => (cv0, ⟨(0, 0), []⟩)) (0, 0)) =
+        [(4, 5)] ∧
+      ptA (fun _ => (4, 5)) (fun _ => []) inHand.1 inHand.2 = (0, 0) := by
+  exact ⟨rfl, rfl, rfl, rfl⟩
+
+#guard
+  let reached := stationLayerExample .battlefield [8, 8]
+  let types := (uNow reached.1.tbase reached.1 reached.2 0).ty
+  types.cre && types.ctype.testBit SB.CT.artifact &&
+    ptA (fun _ => (0, 0)) (fun _ => []) reached.1 reached.2 == (4, 5)
+
+theorem station_off_battlefield_no_pt (base ptab) (g : Game) (o : GO)
+    (off : stationOffBattlefield g o = true) : ptA base ptab g o = (0, 0) := by
+  simp [ptA, stationOffBattlefield_erase, off]
 
 /-- THEOREM (208.3, 301.7a on the loop's P/T reader): a permanent that the one pass does not make a creature has no
 power or toughness, whatever is printed on it -/

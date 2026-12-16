@@ -2757,10 +2757,10 @@ rule	class	status	theorem	needs	note
 721.4	behaviour	proved	CovR96b.omen_normal_elsewhere		
 721.5	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: omen name
 722.1	none	open		S722-StationCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-722.2	behaviour	partial	KwStationOne.station_threshold_gates_activation; KwStationOne.station_threshold_keeps_trigger_slots	S722-StationCards	Registered station thresholds gate triggered, activated and mana slots. Static type and base power/toughness changes remain open.
+722.2	behaviour	partial	KwStationOne.station_threshold_gates_activation; UNowPT.station_type_and_pt_threshold	S722-StationCards	Registered station bands gate ability slots and supply the type and base P/T rows once the charge threshold is met. Arbitrary static ability text remains open.
 722.2a	behaviour	partial	KwStationOne.station_threshold_gates_activation; KwStationOne.station_threshold_keeps_trigger_slots; KwStationOne.station_mana_at_charge_threshold	S722-StationCards	Registered triggered, activated and mana slots read the permanent’s current charge counters. Static ability slots remain open.
-722.2b	behaviour	open		S722-StationCards	W3 open: as 722.2
-722.2c	behaviour	open		S722-StationCards	W3 open: as 722.2 (no P/T off the battlefield: base P/T card data)
+722.2b	behaviour	partial	UNowPT.station_type_and_pt_threshold; KwStationOne.station_threshold_gates_activation	S722-StationCards	A configured station band adds the creature type without replacing other types and sets base P/T through the normal pass. Arbitrary abilities and their cross-layer interactions remain open.
+722.2c	behaviour	proved-guarded	UNowPT.station_off_battlefield_no_pt	S722-StationCards	The canonical numeric P/T projection returns the no-P/T value off the battlefield for a registered station form.
 722.3	none	open		S722-StationCards	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 722.4	behaviour	proved-guarded	KwStationOne.station_unmarked_activation	S722-StationCards	The station threshold policy preserves every configured activation slot whose printed text has no threshold, including station itself.
 723.1	none	open		B1	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour

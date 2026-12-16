@@ -85,7 +85,7 @@ theorem uRows_colE (t : Game → Nat) (md v : Int) (g : Game) (hg : g.ext lsTag 
     (noStickers : g.ext StickerTrace.tag = []) (noLevelGrants : g.ext UNow.levelGrantTag = []) :
     UNow.uRows ((colE t md v false).run g) = [uRowN .color t md v g (fun c : UNow.CV => c.col) fun c v => { c with col := v }] := by
   simp only [lsTag, StickerTrace.tag, UNow.levelGrantTag] at hg noStickers noLevelGrants
-  simp [UNow.uRows, rowsT, colE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, UNow.levelAbilityLines, UNow.levelGrantTag, noStickers, noLevelGrants, lsTag, StickerTrace.tag,
+  simp [UNow.uRows, rowsT, stationTypeRows, stationForms, parseStationForm, stationFormRank, colE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, UNow.levelAbilityLines, UNow.levelGrantTag, noStickers, noLevelGrants, lsTag, StickerTrace.tag,
     lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
 
 /-- 611.2c/611.2e + 613.1e on the loop's reader (the one pass): a colour row written for object t applies to it
@@ -104,7 +104,7 @@ theorem uRows_kwE2 (t : Game → Nat) (v : Int) (g : Game) (hg : g.ext lsTag = [
       [uRowN .ability t 1 v g (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v }),
        uRowN .ability t 2 v ((kwE t 1 v false).run g) (fun c : UNow.CV => c.kw) (fun c v => { c with kw := v })] := by
   simp only [lsTag, StickerTrace.tag, UNow.levelGrantTag] at hg noStickers noLevelGrants
-  simp [UNow.uRows, rowsT, kwE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, UNow.levelAbilityLines, UNow.levelGrantTag, noStickers, noLevelGrants, lsTag, StickerTrace.tag,
+  simp [UNow.uRows, rowsT, stationTypeRows, stationForms, parseStationForm, stationFormRank, kwE, rowE_run, Ext.put, mkRow, hg, parseT, UNow.uC, UNow.uX, UNow.uN, UNow.uP, UNow.uA, UNow.abilityLines, UNow.levelAbilityLines, UNow.levelGrantTag, noStickers, noLevelGrants, lsTag, StickerTrace.tag,
     lsLive, uRowN, List.filterMap_cons, List.filterMap_nil]
 
 /-- 113.10c on the loop's reader (layer 6 of the one pass): an object with no other store row and no own

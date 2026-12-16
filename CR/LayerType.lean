@@ -231,11 +231,28 @@ theorem dep4 (g g' : Game) (hT : rowsT g' = rowsT g) (hi : objIds g' = objIds g)
 theorem objIds_lay (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) : objIds (lay typeOf ty pt g) = objIds g := by
   simp [objIds, lay_objs, List.map_map, Function.comp_def, layo_id]
 
+theorem stationTypeRows_lay (typeOf ty) (pt : Game → GO → Nat × Int) (g : Game) :
+    stationTypeRows (lay typeOf ty pt g) = stationTypeRows g := by
+  have forms : stationForms (lay typeOf ty pt g) = stationForms g := rfl
+  unfold stationTypeRows
+  rw [forms]
+  cases registered : stationForms g with
+  | nil => rfl
+  | cons form rest =>
+    change (lay typeOf ty pt g).objs.filterMap (stationTypeRow (form :: rest) (lay typeOf ty pt g)) =
+      g.objs.filterMap (stationTypeRow (form :: rest) g)
+    rw [lay_objs, List.filterMap_map]
+    congr 1
+    funext o
+    simp only [Function.comp_def, stationTypeRow, stationFormFor, layo_zone, layo_id,
+      l1k_lay, onBf] <;> rfl
+
 /-- THEOREM (WG.tyS for the one pass): recomputing layers 4 + 7 into the records (the window step `lay`, with
 ANY type and P/T rule) never changes the type view of the one pass -/
 theorem tsV_lay (typeOf ty) (pt : Game → GO → Nat × Int) (tb : Nat → TyV) (g : Game) (o : GO) :
     tsV (uNow tb (lay typeOf ty pt g) (layo typeOf ty pt g o)) = tsV (uNow tb g o) := by
-  have hT : rowsT (lay typeOf ty pt g) = rowsT g := rfl
+  have hT : rowsT (lay typeOf ty pt g) = rowsT g := by
+    unfold rowsT; rw [stationTypeRows_lay]; rfl
   unfold uNow uPass
   apply PassSim.charPass_sim tsV
   · rw [tsV_uBase, tsV_uBase, baseM_lay]
@@ -247,7 +264,7 @@ theorem tsV_lay (typeOf ty) (pt : Game → GO → Nat × Int) (tb : Nat → TyV)
       · intro e he; obtain ⟨k, t, hk, rfl⟩ := mem_order_ce g e he
         simp only [cdaU, uRowOf_ce _ k _ (uRows_prefix g k t hk),
           uRowOf_ce _ k _ (uRows_prefix (lay typeOf ty pt g) k t (by rw [hT]; exact hk))]
-      · intro x y hxy e o he ho; exact dep4 (lay typeOf ty pt g) g hT.symm (objIds_lay typeOf ty pt g).symm x y hxy e o he ho
+      · intro x y hxy e o he ho; exact dep4 (lay typeOf ty pt g) g hT.symm (objIds_lay typeOf ty pt g).symm x y hxy e o (by rwa [hT]) (by rwa [hT])
       · intro e he x y hxy; obtain ⟨k, t, _, rfl⟩ := mem_order_ce _ e (by rw [hT]; exact he)
         show tsV ((uTr t).g x) = tsV ((uTr t).g y); rw [tsV_uTr, tsV_uTr, hxy]
     · right
@@ -318,6 +335,21 @@ theorem impE_keyT_nil (base) (g : Game) (o : GO) (h : impE base g o = []) : impE
 theorem keyT_teffs (g : Game) (t) (x : GO) : keyT { g with teffs := t } x = keyT g x := by
   unfold keyT l1k; rw [show erG { g with teffs := t } = { erG g with teffs := t } from rfl, l1_teffs]
 
+private theorem rowsT_teffs (g : Game) (t : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) :
+    rowsT { g with teffs := t } = rowsT g := by
+  have same : stationTypeRows { g with teffs := t } = stationTypeRows g := by
+    have forms : stationForms { g with teffs := t } = stationForms g := rfl
+    unfold stationTypeRows
+    rw [forms]
+    cases stationForms g with
+    | nil => rfl
+    | cons form rest =>
+      change g.objs.filterMap (stationTypeRow (form :: rest) { g with teffs := t }) =
+        g.objs.filterMap (stationTypeRow (form :: rest) g)
+      congr 1
+  unfold rowsT
+  rw [same] <;> rfl
+
 def addTE (t : Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool)) (g : Game) : Game := { g with teffs := g.teffs ++ [t] }
 
 theorem μ_addTE (t) (g : Game) : μ (addTE t g) = μ g := rfl
@@ -327,12 +359,14 @@ theorem addTE_set (base) (g : Game) (o : GO) (c : Nat) (cr : Bool) (sb : List Na
     tyG base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = ⟨c ||| ((tyG base g o).ctype &&& isMask), cr, sb⟩ := by
   have ea : apTE (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = apTE g := rfl
   have ei : ∀ x, impE base (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) x = impE base g x := fun _ => rfl
-  rw [tyG_old base (addTE _ g) o hr, tyG_old base g o hr, show keyT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = keyT g o from keyT_teffs g _ o]; simp only [tyOld, ea, ei, keyT_id]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
+  have updated : rowsT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) = [] :=
+    (rowsT_teffs g _).trans hr
+  rw [tyG_old base (addTE _ g) o updated, tyG_old base g o hr, show keyT (addTE (o.p.id, true, c, cr, sb, e, fun _ => false) g) o = keyT g o from keyT_teffs g _ o]; simp only [tyOld, ea, ei, keyT_id]; simp only [addTE, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 /-- THEOREM (613.7 timestamps, GAPS 298): crew after a "becomes [types]" effect still makes the
 Vehicle a creature (EffI.animate appends its own layer-4 entry) -/
 theorem crew_after_set (base) (g : Game) (o : GO) (pre : List (Nat × Bool × Nat × Bool × List Nat × Bool × (Nat → Bool))) (hr : rowsT g = []) :
     (tyG base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o).cre = true := by
-  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o hr, keyT_teffs]; simp only [tyOld, keyT_id, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
+  rw [tyG_old base { g with teffs := pre ++ [(o.p.id, false, 0, true, [], true, fun _ => false)] } o ((rowsT_teffs g _).trans hr), keyT_teffs]; simp only [tyOld, keyT_id, ← List.append_assoc]; simp [tyD, List.foldl_append, teOf, applyT, keyT_id]
 
 end CR.Gm
