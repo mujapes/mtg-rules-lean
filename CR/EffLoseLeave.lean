@@ -67,4 +67,54 @@ theorem lose_no_event_lost (who : Game → List Nat) (g : Game) (q : Nat) (p : S
 theorem lose_sevs_objs (who : Game → List Nat) (g : Game) :
     ((EffI.lose who).run g).sevs = g.sevs ++ loseEvs who g ∧ ((EffI.lose who).run g).objs = g.objs := ⟨rfl, rfl⟩
 
+/-- 800.4g: the resolving object's controller selects a replacement
+decision maker. Prefer a live opponent when the original choice was
+assigned to an opponent. -/
+def effectChooser (g : Game) (controller original key : Nat) (opponentChoice : Bool) : Option Nat :=
+  if liveP g original && !lostAt g original then some original else
+    let live := (List.range g.pls.length).filter (fun seat => !lostAt g seat)
+    let opponents := live.filter (fun seat => teamOf g seat != teamOf g controller)
+    let eligible := if opponentChoice && !opponents.isEmpty then opponents else live
+    let chosen := g.picks (controller, key)
+    if eligible.contains chosen then some chosen else eligible.head?
+
+/-- 800.4h: for a decision required by a rule, use the next live
+seat in the standard turn order. -/
+def ruleChooser (g : Game) (original : Nat) : Option Nat :=
+  if liveP g original && !lostAt g original then some original else
+    (nextSeatOffset g.pls.length g original (fun seat => !lostAt g seat)).map
+      (fun offset => (original + 1 + offset) % g.pls.length)
+
+private def runWithChooser (chooser : Game → Option Nat) (effect : Nat → EffI) : EffI :=
+  .look (fun g => ((chooser g).map (· + 1)).getD 0) fun
+  | 0 => .prims 0 []
+  | seat + 1 => effect seat
+
+def withEffectChooser (controller original key : Nat) (opponentChoice : Bool)
+    (decision : Nat → EffI) : EffI :=
+  runWithChooser (fun g => effectChooser g controller original key opponentChoice) decision
+
+def withRuleChooser (original : Nat) (decision : Nat → EffI) : EffI :=
+  runWithChooser (fun g => ruleChooser g original) decision
+
+private def departedChooserExample : Game :=
+  let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [], fresh := 0, pls := [live, { live with lost := true }, live, live]
+    team := some (fun seat => if seat == 0 || seat == 2 then 0 else 1)
+    picks := fun key => if key.2 == 0 then 2 else 1 }
+
+theorem departed_chooser_prefers_opponent :
+    effectChooser departedChooserExample 0 1 0 true = some 3 ∧
+      effectChooser departedChooserExample 0 1 0 false = some 2 ∧
+      ruleChooser departedChooserExample 1 = some 2 := by
+  decide
+
+theorem reassigned_effect_runs_choice :
+    let effect := withEffectChooser 0 1 0 true fun seat =>
+      .choose seat 1 false 0 2 (fun _ _ => true) fun value =>
+        .book (fun g => { g with evs := g.evs ++ [.ext 0 [seat, value]] })
+          (fun g => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+    (effect.run departedChooserExample).evs = [.ext 0 [3, 1]] := by
+  decide
+
 end CR.EffLoseLeave

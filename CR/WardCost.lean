@@ -127,15 +127,16 @@ and the game become exactly the payment's result and the trigger becomes paid -/
 theorem ward_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (g' : Game) (pm : Mana)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
-    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) x.1 (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) c.ps.s.g
-      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = some (g', pm))
-    (hs : wSnow (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) ≤ snowIn c ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) :
-    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) pm ∧
+    (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
+    (hp : wpay ((wardPayer c.ps.s x).getD 0) x.1 (wardParts R c.ps.s.g x ((wardPayer c.ps.s x).getD 0)) c.ps.s.g
+      (c.pools.getD ((wardPayer c.ps.s x).getD 0) {}) (R.wpick x) = some (g', pm))
+    (hs : wSnow (wardParts R c.ps.s.g x ((wardPayer c.ps.s x).getD 0)) ≤ snowIn c ((wardPayer c.ps.s x).getD 0)) :
+    (wardPay R c).pools = c.pools.set ((wardPayer c.ps.s x).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest ∧
       (wardPay R c).ps.s.g = tokGone g' := by
   have hu' : (wardCostOf x != wardN - 1) = true := by simpa using hu
   unfold wardPay
-  simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, Bool.and_self, ite_true, hp, hs]
+  simp only [hst, hround, decide_false, Bool.not_false, hw, hu', hc, live, Bool.and_self, ite_true, hp, hs]
   simp
 
 /-- THEOREM (702.21a): not paying leaves everything as it was; the trigger then counters -/
@@ -143,12 +144,19 @@ theorem ward_no_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × N
     (hst : c.ps.s.stack = x :: rest) (hc : R.wpay x = false) : wardPay R c = c := by
   unfold wardPay; simp [hst, hc]
 
+/-- 800.4f: a ward cost stays unpaid when the player who would
+pay it has left the game. -/
+theorem ward_departed_payer (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
+    (player : Nat) (hst : c.ps.s.stack = x :: rest) (payer : wardPayer c.ps.s x = some player)
+    (departed : liveP c.ps.s.g player = false) : wardPay R c = c := by
+  simp [wardPay, hst, payer, departed]
+
 /-- THEOREM (118.3 + 702.21a): an unpayable cost counts as not paid: nothing at all changes
 (no partial payment) and the trigger stays unpaid -/
 theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest)
-    (hp : wpay ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) x.1 (wardParts R c.ps.s.g x ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) c.ps.s.g
-      (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) (R.wpick x) = none) :
+    (hp : wpay ((wardPayer c.ps.s x).getD 0) x.1 (wardParts R c.ps.s.g x ((wardPayer c.ps.s x).getD 0)) c.ps.s.g
+      (c.pools.getD ((wardPayer c.ps.s x).getD 0) {}) (R.wpick x) = none) :
     wardPay R c = c := by
   unfold wardPay; simp only [hst]; split
   · simp only [hp]
@@ -169,8 +177,8 @@ wardPay changes nothing, whatever the choices -/
 theorem ward_part_unpayable (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hst : c.ps.s.stack = x :: rest) (p : WPart) (ps1 ps2 : List WPart)
     (hk : R.wcost (wardCostOf x) = ps1 ++ p :: ps2)
-    (hp : ∀ g m ids, wpstep ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) g m ids
-      (p.at c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)) = none) :
+    (hp : ∀ g m ids, wpstep ((wardPayer c.ps.s x).getD 0) g m ids
+      (p.at c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0)) = none) :
     wardPay R c = c :=
   ward_cant_pay R c x rest hst (by
     rw [wardParts, hk, List.map_append, List.map_cons]
@@ -258,12 +266,13 @@ payer's pool exactly X evaluated in the game at the completed round of passes (p
 theorem ward_pays_X_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX) (pm : Mana)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
+    (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hk : R.wcost (wardCostOf x) = [.manaX e])
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {})
-      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0), 0, {}⟩ = some pm) :
-    (wardPay R c).pools = c.pools.set ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) pm ∧
+    (hp : pay (c.pools.getD ((wardPayer c.ps.s x).getD 0) {})
+      ⟨{}, e.eval c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0), 0, {}⟩ = some pm) :
+    (wardPay R c).pools = c.pools.set ((wardPayer c.ps.s x).getD 0) pm ∧
       (wardPay R c).ps.s.stack = (x.1, wardRaw (wardSid x) (wardN - 1)) :: rest :=
-  let r := ward_pay R c x rest (EffI.run (.prims 0 []) c.ps.s.g) pm hst hround hw hu hc
+  let r := ward_pay R c x rest (EffI.run (.prims 0 []) c.ps.s.g) pm hst hround hw hu hc live
     (by rw [wardParts, hk]; simp only [List.map_cons, List.map_nil, wpay, WPart.at, wpstep, Cost.allMana, ite_true, hp, Option.map_some, Option.map_none]) (by rw [wardParts, hk]; exact Nat.zero_le _)
   ⟨r.1, r.2.1⟩
 
@@ -271,22 +280,23 @@ theorem ward_pays_X_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat 
 theorem ward_pays_lifeX_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX)
     (hst : c.ps.s.stack = x :: rest) (hround : ¬ c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) (hw : isWard x = true)
     (hu : wardCostOf x ≠ wardN - 1) (hc : R.wpay x = true)
+    (live : (wardPayer c.ps.s x).any (liveP c.ps.s.g) = true)
     (hk : R.wcost (wardCostOf x) = [.lifeX e])
-    (hl : ((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int) ≤
-      lifeAt c.ps.s.g ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0))
-    (hp : ReplGame.traceG c.ps.s.g (.prim 0 (.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
-      (-(e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Int)))) = []) :
-    (wardPay R c).ps.s.g = tokGone ((EffI.prims 0 [.life ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0)
-      (-((e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) : Nat) : Int))]).run c.ps.s.g) :=
-  (ward_pay R c x rest _ (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {}) hst hround hw hu hc
+    (hl : ((e.eval c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0) : Nat) : Int) ≤
+      lifeAt c.ps.s.g ((wardPayer c.ps.s x).getD 0))
+    (hp : ReplGame.traceG c.ps.s.g (.prim 0 (.life ((wardPayer c.ps.s x).getD 0)
+      (-(e.eval c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0) : Int)))) = []) :
+    (wardPay R c).ps.s.g = tokGone ((EffI.prims 0 [.life ((wardPayer c.ps.s x).getD 0)
+      (-((e.eval c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0) : Nat) : Int))]).run c.ps.s.g) :=
+  (ward_pay R c x rest _ (c.pools.getD ((wardPayer c.ps.s x).getD 0) {}) hst hround hw hu hc live
     (by rw [wardParts, hk]; simp only [List.map_cons, List.map_nil, wpay, WPart.at, wpstep, hl, if_pos, resolveWardPart_original _ _ _ _ hp, Option.map_some, ite_self]) (by rw [wardParts, hk]; exact Nat.zero_le _)).2.2
 
 /-- THEOREM (702.1b): when X can't be covered at payment time, nothing is paid and the trigger
 counters, even if it could have been covered when ward triggered -/
 theorem ward_X_short_now (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat)) (e : KX)
     (hst : c.ps.s.stack = x :: rest) (hk : R.wcost (wardCostOf x) = [.manaX e])
-    (hp : pay (c.pools.getD ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0) {})
-      ⟨{}, e.eval c.ps.s.g x.1 ((ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0), 0, {}⟩ = none) :
+    (hp : pay (c.pools.getD ((wardPayer c.ps.s x).getD 0) {})
+      ⟨{}, e.eval c.ps.s.g x.1 ((wardPayer c.ps.s x).getD 0), 0, {}⟩ = none) :
     wardPay R c = c :=
   ward_cant_pay R c x rest hst (by rw [wardParts, hk]; simp only [List.map_cons, List.map_nil, wpay, WPart.at, wpstep, Cost.allMana, ite_true, hp, Option.map_some, Option.map_none])
 

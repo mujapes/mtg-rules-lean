@@ -2887,9 +2887,9 @@ rule	class	status	theorem	needs	note
 800.4c	behaviour	open	DefaultController.dropOverridesOf	needs control return on player leaving	needs control return on player leaving
 800.4d	behaviour	open		B2	
 800.4e	behaviour	proved	CovR95a.combat_damage_departed		
-800.4f	behaviour	open		B2	
-800.4g	behaviour	open		B2	
-800.4h	behaviour	open		B2	cited only in module header ExtraTurn
+800.4f	behaviour	partial	WardCost.ward_departed_payer	B2	Ward payments use the targeted stack entry’s controller when available and keep the ward cost unpaid if that player left. Other cost choices still need coverage.
+800.4g	behaviour	partial	EffLoseLeave.departed_chooser_prefers_opponent; EffLoseLeave.reassigned_effect_runs_choice	B2	A configured effect can reassign a departure-related choice through the resolving object’s controller. The candidate list prefers live opponents for an opponent’s choice. Other effect choice sites still need wiring.
+800.4h	behaviour	partial	EffLoseLeave.departed_chooser_prefers_opponent	B2	A configured rule choice can use the next live seat in standard turn order. Variant turn-order and general rule choice dispatch remain open.
 800.4i	behaviour	open		B2	
 800.4j	behaviour	open		B2	
 800.4k	behaviour	proved	CovR95a.departed_player_no_turn		

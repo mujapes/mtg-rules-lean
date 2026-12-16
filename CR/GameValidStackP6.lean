@@ -31,6 +31,13 @@ def resolvingAbilityControllerTag : Nat := 162
 def recordedAbilityController (s : WG) (entry : Nat × Nat) : Option Nat :=
   recOf s entry >>= fun record => s.eControllers.lookup record.1
 
+/-- The payer is the controller of the targeted stack entry. For
+an ability, prefer its recorded controller to control of its source. -/
+def wardPayer (s : WG) (x : Nat × Nat) : Option Nat :=
+  let sourceController := fun _ => ctlOf s.g (wardSrc s x)
+  if isSpell (wardTgt x) then sourceController ()
+  else (recordedAbilityController s (wardTgt x)).orElse sourceController
+
 def resolvingAbilityController (g : Game) (entry : Nat × Nat) : Option Nat :=
   ((g.ext resolvingAbilityControllerTag).find? (fun row => row.take 2 == [(entry.1 : Int), (entry.2 : Int)])) >>=
     fun row => row[2]?.map Int.toNat
@@ -386,8 +393,9 @@ unpayable = nothing happens, so the trigger stays unpaid and counters -/
 def wardPay (R : Rules) (c : CS) : CS :=
   match c.ps.s.stack with
   | x :: rest =>
-    if !(c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) && isWard x && wardCostOf x != wardN - 1 && R.wpay x then
-      let pl := (ctlOf c.ps.s.g (wardSrc c.ps.s x)).getD 0
+    if !(c.ps.passes + 1 < passLimit R.table.n c.ps.s.g) && isWard x && wardCostOf x != wardN - 1 &&
+        R.wpay x && (wardPayer c.ps.s x).any (liveP c.ps.s.g) then
+      let pl := (wardPayer c.ps.s x).getD 0
       let parts := wardParts R c.ps.s.g x pl
       match wpay pl x.1 parts c.ps.s.g (c.pools.getD pl {}) (R.wpick x) with
       | some r =>
@@ -441,7 +449,7 @@ theorem wardPay_cases (R : Rules) (c : CS) : wardPay R c = c ∨
       split
       · rename_i r hp
         split
-        · exact Or.inr ⟨x, rest, _, _, _, r.1, hst, hc.1.1.2, wpay_chain _ _ _ _ _ _ r.1 r.2 hp, rfl⟩
+        · exact Or.inr ⟨x, rest, _, _, _, r.1, hst, hc.1.1.1.2, wpay_chain _ _ _ _ _ _ r.1 r.2 hp, rfl⟩
         · exact Or.inl rfl
       · exact Or.inl rfl
     · exact Or.inl rfl
