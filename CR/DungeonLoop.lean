@@ -110,6 +110,67 @@ theorem ventureB_book (ds pl pick nxt) : BookOnly (ventureB ds pl pick nxt) :=
 def ventureE (ds : Nat → Dungeon) (pl pick nxt : Nat) : EffI :=
   .gen (fun _ o => o) (ventureB ds pl pick nxt) (fun _ => kept_id) (ventureB_book ds pl pick nxt)
 
+private def dungeonEntryAuthorization (player card : Nat) (install : Bool) : EffI :=
+  let row : List Int := [(player : Int), (card : Int)]
+  let update (g : Game) (tag : Nat) :=
+    if tag = dungeonOutsideTag then
+      if install then row :: g.ext tag else (g.ext tag).erase row
+    else g.ext tag
+  .book (fun g => { g with ext := update g }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def selectedDungeon (player dungeon : Nat) (zone : Zone) (o : GO) : Bool :=
+  o.owner == player && o.p.name == dungeon && o.zone == zone &&
+    o.p.ctype.testBit SB.CT.dungeon && !o.token && !o.copy && !o.emblem
+
+private def recordDungeonOpening (ds : Nat → Dungeon) (player dungeon source : Nat) : EffI :=
+  .book (fun g =>
+    let before := stOf g player
+    if before.cur.isNone && (objById g source).any (selectedDungeon player dungeon .command) then
+      let after := venture ds dungeon 0 before
+      let entered := put g dngTag (withSource player after source)
+      { entered with evs := g.evs ++
+          (after.cur.map (fun (d, r) => roomEntryEvent player d r source)).toList }
+    else g) (fun g => by
+      dsimp only
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+/-- 309.2a: the selected dungeon moves from outside the game to command.
+The first room trigger refers to that card's new identity. -/
+def openDungeonCard (ds : Nat → Dungeon) (player dungeon card : Nat) : EffI :=
+  .look (fun g => if liveP g player && (stOf g player).cur.isNone then 1 else 0) fun openRoom =>
+    if openRoom = 1 then
+      .seq (dungeonEntryAuthorization player card true)
+        (.seq (.bind (.fromOut player
+          (fun candidate => candidate.p.id == card && selectedDungeon player dungeon .outside candidate)
+          .command) (recordDungeonOpening ds player dungeon))
+          (dungeonEntryAuthorization player card false))
+    else .prims 0 []
+
+theorem openDungeonCard_already_inside (ds : Nat → Dungeon) (g : Game) (player dungeon card d room : Nat)
+    (inside : (stOf g player).cur = some (d, room)) :
+    (openDungeonCard ds player dungeon card).run g = g := by
+  simp [openDungeonCard, inside, EffI.run, runPrims]
+
+private def physicalDungeonExample : Game :=
+  let dungeon : SB.Perm :=
+    { id := 1, ctrl := 0, name := 5, tough := 0, damage := 0, dt := false,
+      legend := false, ctype := 2 ^ SB.CT.dungeon }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [], pls := [player], fresh := 2, outside := [{ zone := .outside, p := dungeon }] }
+
+#guard
+  let after := (EffI.fromOut 0 (fun _ => true) .command).run physicalDungeonExample
+  after.objs.isEmpty && after.outside.length == 1
+
+#guard
+  let ds : Nat → Dungeon := fun _ => ⟨fun _ => []⟩
+  let after := (openDungeonCard ds 0 5 1).run physicalDungeonExample
+  after.outside.isEmpty && (objById after 2).any (selectedDungeon 0 5 .command) &&
+    dungeonSource after 0 5 == 2 && after.evs.contains (roomEntryEvent 0 5 0 2) &&
+    (after.ext dungeonOutsideTag).isEmpty &&
+    (objById ((EffI.move 2 .hand).run after) 2).any (·.zone == .command) &&
+    (findCast { after with fcast := [(0, 2, none)] } 0 2).isNone
+
 theorem venture_source (ds : Nat → Dungeon) (player pick nxt dungeon : Nat) (g : Game) :
     dungeonSource ((ventureE ds player pick nxt).run g) player dungeon =
       ventureSource ds g player pick := by

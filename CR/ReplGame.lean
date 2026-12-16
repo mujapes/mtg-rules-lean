@@ -493,7 +493,8 @@ def withCommanderOutsideAuthorization (player card : Nat) (effect : EffI) : EffI
 private def authorizedOutsideCard (player : Nat) (query : GO → Bool) (dest : Zone)
     (g : Game) : Option GO :=
   if creationOwnerLeft g player then none else
-    (pickOut player (fun card => nbf dest card && query card && commanderOutsideAllowed g player card)
+    (pickOut player (fun card => nbf dest card && query card && commanderOutsideAllowed g player card &&
+      dungeonOutsideAllowed g player dest card)
       g.outside).map Prod.fst
 
 def replFromOut (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
@@ -502,7 +503,7 @@ def replFromOut (player : Nat) (query : GO → Bool) (dest : Zone) : EffI :=
   | id + 1 =>
     .look (fun g => if (authorizedOutsideCard player query dest g).any (·.p.nontrad) then 1 else 0) fun nontraditional =>
       let selected := fun (card : GO) => query card && card.p.id == id && card.p.nontrad == (nontraditional == 1)
-      evT (fun g => (pickOut player (fun card => nbf dest card && selected card) g.outside).map fun row =>
+      evT (fun g => (pickOut player (fun card => nbf dest card && selected card && dungeonOutsideAllowed g player dest card) g.outside).map fun row =>
         .move row.1.p.id .outside dest {})
         (dkG (fun i zone => .fromOut player (fun card => selected card && card.p.id == i) zone)
           (fun _ => .fromOut player selected dest)) (.fromOut player selected dest)

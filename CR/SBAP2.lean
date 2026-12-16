@@ -81,11 +81,12 @@ def CT.phenomenon : Nat := 10
 def CT.scheme : Nat := 11
 def CT.vanguard : Nat := 12
 def CT.conspiracy : Nat := 13
+def CT.dungeon : Nat := 14
 
-/-- 311.2/312.2/313.2/314.2/315.3: h is a plane, phenomenon, scheme, vanguard or conspiracy -/
+/-- Card types whose objects normally remain in the command zone. -/
 def Perm.nontrad (h : Perm) : Bool :=
   h.ctype.testBit CT.plane || h.ctype.testBit CT.phenomenon || h.ctype.testBit CT.scheme ||
-  h.ctype.testBit CT.vanguard || h.ctype.testBit CT.conspiracy
+  h.ctype.testBit CT.vanguard || h.ctype.testBit CT.conspiracy || h.ctype.testBit CT.dungeon
 
 
 /-- 400.4a: instants and sorceries can never be on the battlefield -/

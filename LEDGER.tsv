@@ -713,11 +713,11 @@ rule	class	status	theorem	needs	note
 308.2	none	open		S308-Kindreds	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 308.3	none	open			
 309.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.2	behaviour	open		B3	W3 open: dungeon cards are not objects: the venture state is ext 24 rows (DungeonLoop); the card outside the game / in the command zone (309.2-309.2d) is not represented
-309.2a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop (ext 24)
+309.2	behaviour	partial	DungeonLoop.openDungeonCard_already_inside	B3	A configured venture reads an owned dungeon card from outside the game and uses its command-zone identity. Physical completion and a full deck-registration path remain open.
+309.2a	behaviour	proved-guarded	DungeonLoop.openDungeonCard_already_inside; DungeonLoop.run_start	B3	The configured opening checks that the player has no dungeon in play, brings the selected owned card into command, and gives the first room the new identity.
 309.2b	behaviour	open		B3	W3 open: as 309.2
-309.2c	behaviour	open		B3	cited only in module header CounteredDest | W3 open: as 309.2
-309.2d	behaviour	open		B3	W3 open: as 309.2
+309.2c	behaviour	proved-guarded	CommandTypes.nontrad_never_cast; HubR111.nontrad_stays	B3	The dungeon type is nontraditional, and the game’s command-zone move and cast gates protect dungeon cards there.
+309.2d	behaviour	proved-guarded	GameValid.dungeonOutsideAllowed_needs_permission	B3	Generic outside-game effects exclude dungeon cards without the venture permission for that exact card and owner.
 309.3	behaviour	proved	DungeonLoop.run_one_dungeon	B3	R107 real loop
 309.4	behaviour	proved	DungeonLoop.run_arrow	B3	W3 audit: the venture marker moves along the arrows of the dungeon the player owns (ext 24 state)
 309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop

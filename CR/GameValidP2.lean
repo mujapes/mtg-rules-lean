@@ -341,13 +341,27 @@ def finishOutsideEntry (g : Game) (pl : Nat) (z : Zone) (source : GO) (rest : Li
            evs := g.evs ++ [event],
            ext := if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event] else g.ext }
 
+def dungeonOutsideTag : Nat := 203
+
+/-- 309.2d: an outside dungeon may enter only through the venture action,
+under its owner's control in the command zone. -/
+def dungeonOutsideAllowed (g : Game) (player : Nat) (dest : Zone) (card : GO) : Bool :=
+  !card.p.ctype.testBit SB.CT.dungeon ||
+    (dest == .command && (g.ext dungeonOutsideTag).contains [(player : Int), (card.p.id : Int)])
+
+theorem dungeonOutsideAllowed_needs_permission (g : Game) (player : Nat) (dest : Zone) (card : GO)
+    (dungeon : card.p.ctype.testBit SB.CT.dungeon = true) :
+    dungeonOutsideAllowed g player dest card =
+      (dest == .command && (g.ext dungeonOutsideTag).contains [(player : Int), (card.p.id : Int)]) := by
+  simp [dungeonOutsideAllowed, dungeon]
+
 /-- 400.11b, 701.48a (learn), wishes, 702.139 companion: put a card pl owns from outside the game
 into zone z (any zone but the stack and outside itself; onto the battlefield as a new permanent,
 summoning sick like every entering permanent (reborn), never an instant/sorcery, 400.4a). The
 zone-change event (.zone old new .outside z) is what triggers see (603.6a, ETB triggers). -/
 def bringOut (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : Game :=
   if z = .stack ∨ z = .outside then g else
-  match pickOut pl (fun c => nbf z c && q c) g.outside with
+  match pickOut pl (fun c => nbf z c && q c && dungeonOutsideAllowed g pl z c) g.outside with
   | none => g
   | some r => finishOutsideEntry g pl z r.1 r.2
 
