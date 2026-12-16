@@ -1045,6 +1045,9 @@ def actOpponentChoiceBad (s : FC) (tgt : (Nat × Nat) → List Tgt) : Move → B
       !activationOpponentTargetsOK g waiting.efresh player source (l1 g o.p).name slot (tgt (source, 2 * slot + 1))
   | _ => false
 
+@[simp] theorem actOpponentChoiceBad_pass (s : FC) (tgt : (Nat × Nat) → List Tgt) :
+    actOpponentChoiceBad s tgt .pass = false := rfl
+
 def actGrpBad (R : Rules) (g : Game) (tgt : (Nat × Nat) → List Tgt) : Move → Bool
   | .act pl src k _ =>
     match (findBf g src).orElse (fun _ => findHG g pl src) with
