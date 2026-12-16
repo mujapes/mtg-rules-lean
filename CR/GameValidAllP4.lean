@@ -152,10 +152,25 @@ def altMark : Option Nat → Game → Game
 
 /-! ## 601.3 (R35, GAPS 344): casting a card from its owner's graveyard under its own permission -/
 
+/-- A costless Mayhem permission on a modal card belongs to its
+front face. A priced permission currently uses the front face's
+configured cost table. -/
+def mayhemCastOffer (R : Rules) (g : Game) (i nm : Nat) : Option (Option Nat) :=
+  match objById g i with
+  | some o =>
+    if o.lay == Lay.mdfc then
+      match R.mayhem (graveAbilityName o) with
+      | some none => some none
+      | some (some cost) =>
+        if nm == graveAbilityName o then some (some cost) else none
+      | none => none
+    else R.mayhem nm
+  | none => R.mayhem nm
+
 /-- A discard receipt supplies a spell permission without an exile
 replacement. The graveyard finder checks the card's zone and owner. -/
 def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
-  if !R.isLand nm && wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
+  if !R.isLand nm && wasDiscardedThisTurn g pl i then (mayhemCastOffer R g i nm).map (·, false) else none
 
 def extraGraveCastTag : Nat := 211
 
@@ -211,6 +226,14 @@ def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int
     if alt == some cost then some (some cost, exile) else none
   | _ => none
 
+/-- Costless Mayhem permits otherwise legal costs. Fixed-cost
+permissions retain their own reserved indices. -/
+def mayhemFlexibleCost (R : Rules) (g : Game) (pl i nm : Nat)
+    (alt : Option Nat) : Option (Option Nat × Bool) :=
+  (mayhemPermission R g pl i nm).filter fun p =>
+    p.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt &&
+      !(R.gyc nm).any (fun q => q.1.isSome && q.1 == alt)
+
 /-- A graveyard permission with no prescribed cost can use another
 available cost. A matching permission with a prescribed cost takes
 precedence over that permission's fallback. -/
@@ -218,13 +241,17 @@ def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat)
   match graveCastChoice g pl i with
   | some [_, _, -2] =>
     (R.gyc nm).filter (fun p => p.1 == alt || (p.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt))
-  | some [_, _, -1] => (mayhemPermission R g pl i nm).filter (fun p => p.1 == alt)
+  | some [_, _, -1] =>
+    ((mayhemPermission R g pl i nm).filter (fun p => p.1 == alt)).orElse
+      fun _ => mayhemFlexibleCost R g pl i nm alt
   | some row => selectedExtraGraveCast g pl i alt row
   | none =>
     ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
       ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
         (extraGraveCastAt g pl i alt).orElse fun _ =>
-          (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt)
+          ((R.gyc nm).filter (fun permission =>
+            permission.1.isNone && mayhemChoiceOK R nm alt && !extraGraveCastReserved g pl i alt)).orElse
+            fun _ => mayhemFlexibleCost R g pl i nm alt
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :

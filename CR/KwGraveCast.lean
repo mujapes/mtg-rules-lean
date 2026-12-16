@@ -261,4 +261,14 @@ theorem extra_cost_only_from_graveyard (R : Rules) (g : Game) (pl card nm alt : 
     permanent.ps.s.stack.isEmpty && permanent.ps.s.g.fresh == 3 && (findHand permanent.ps.s.g 0 2).isSome &&
     reserved.ps.s.stack.isEmpty && reserved.ps.s.g.fresh == 3
 
+/-- A modal card can use its front face's costless Mayhem permission
+while proposing the other spell face. -/
+theorem modal_mayhem_permission (R : Rules) (g : Game) (owner card : Nat) (o : GO)
+    (found : objById g card = some o) (modal : o.lay = Lay.mdfc)
+    (front : R.mayhem (graveAbilityName o) = some none)
+    (nonland : R.isLand o.p.name = false)
+    (discarded : wasDiscardedThisTurn g owner card = true) :
+    mayhemPermission R g owner card o.p.name = some (none, false) := by
+  simp [mayhemPermission, mayhemCastOffer, found, modal, front, nonland, discarded]
+
 end CR.KwGraveCast

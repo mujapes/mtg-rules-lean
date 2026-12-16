@@ -123,12 +123,26 @@ theorem chosen_mayhem_permission (R : Rules) (g : Game) (owner card name : Nat)
       graveDiscardRequired R g owner card name alt = none := by
   simp [gyChoiceOK, gxOf, graveDiscardRequired, gyPermissionAtCost, used, choice, receipt]
 
+/-- A costless Mayhem grant can cast the chosen face for its normal
+cost or another permitted cost. A dedicated graveyard cost stays reserved. -/
+theorem chosen_costless_mayhem (R : Rules) (g : Game) (owner card name : Nat)
+    (alt : Option Nat) (used : gyUse R g owner card = true)
+    (choice : graveCastChoice g owner card = some [.ofNat owner, .ofNat card, -1])
+    (receipt : mayhemPermission R g owner card name = some (none, false))
+    (mayhemCost : mayhemChoiceOK R name alt = true)
+    (extraCost : extraGraveCastReserved g owner card alt = false)
+    (printedCost : (R.gyc name).any (fun p => p.1.isSome && p.1 == alt) = false) :
+    gyChoiceOK R g owner card name alt = true ∧
+      gxOf R g owner card name alt = some (owner, card, false) := by
+  cases alt <;> simp [gyChoiceOK, gxOf, gyPermissionAtCost, mayhemFlexibleCost, used, choice,
+    receipt, mayhemCost, extraCost, printedCost] <;> exact ⟨none, Or.inr ⟨rfl, rfl⟩⟩
+
 theorem chosen_mayhem_without_receipt (R : Rules) (g : Game) (owner card name : Nat)
     (alt : Option Nat) (used : gyUse R g owner card = true)
     (choice : graveCastChoice g owner card = some [.ofNat owner, .ofNat card, -1])
     (missing : mayhemPermission R g owner card name = none) :
     gyChoiceOK R g owner card name alt = false := by
-  simp [gyChoiceOK, gyPermissionAtCost, used, choice, missing]
+  simp [gyChoiceOK, gyPermissionAtCost, mayhemFlexibleCost, used, choice, missing]
 
 /-- The printed retrace or jump-start permission can be chosen even
 when a Mayhem receipt offers the same mana-cost cast. -/
@@ -238,7 +252,7 @@ theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (j : Na
   by_cases cost : alt = some j
   · subst alt
     simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp]
-  · simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, noMayhem, noExtra, cost, Ne.symm cost]
+  · simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, noMayhem, noExtra, cost, Ne.symm cost, mayhemFlexibleCost]
 
 /-- Retrace and jump-start do not prescribe a particular mana payment.
 The ordinary cost legality check still applies to the announced cost. -/
@@ -348,7 +362,7 @@ add the flashback exile replacement. -/
 theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
     (noOtherCast : findCast g pl i = none) (noOtherAbility : R.gyc o.p.name = none)
-    (nonland : R.isLand o.p.name = false) (mayhem : R.mayhem o.p.name = some cost)
+    (nonland : R.isLand o.p.name = false) (mayhem : mayhemCastOffer R g i o.p.name = some cost)
     (discarded : wasDiscardedThisTurn g pl i = true)
     (automatic : graveCastChoice g pl i = none) :
     findCast (gyP R g pl i) pl i = some o ∧

@@ -1,4 +1,4 @@
-import CR.GameValidAllP4
+import CR.FaceStep
 /-!
 # 305.2b, 305.3, 305.4 on the loop's land input (R34)
 
@@ -92,7 +92,7 @@ theorem mayhem_land_allowed (s : FC) (i : Nat) (card : GO)
     (hand : findHand s.cc.c.ps.s.g (landActor R s i) i = none)
     (first : s.cc.c.ps.s.g.objs.find? (fun o =>
       o.p.id == i && o.zone == .graveyard && o.owner == landActor R s i &&
-        R.mayhem o.p.name == some none && wasDiscardedThisTurn s.cc.c.ps.s.g (landActor R s i) i) = some card)
+        R.mayhem (graveAbilityName o) == some none && wasDiscardedThisTurn s.cc.c.ps.s.g (landActor R s i) i) = some card)
     (land : R.isLand card.p.name = true) :
     mayLandF R s i = true ∧ landOrigin R s i = .graveyard := by
   have found : findPlayableLand R s.cc.c.ps.s.g (landActor R s i) i = some card := by
@@ -101,6 +101,46 @@ theorem mayhem_land_allowed (s : FC) (i : Nat) (card : GO)
   simp only [Bool.and_eq_true, beq_iff_eq] at zone
   obtain step | step := mode <;>
     simp [mayLandF, landOrigin, step, priority, empty, limit, found, land, zone.1.1.1.2]
+
+#guard
+  let rules (name : Nat) (offer : Option (Option Nat)) : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun n => ⟨{}, if n == 7 then 1 else 0, 0, {}⟩, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true, alts := fun n => if n == 7 then [⟨{}, 0, 0, {}⟩] else [], isLand := (· == 6), mayhem := fun n => if n == name then offer else none }
+  let front : SB.Perm :=
+    { id := 1, ctrl := 0, name := 5, tough := 0, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.sorcery }
+  let back : SB.Perm := { front with name := 6, ctype := 1 <<< SB.CT.land }
+  let card : GO := { zone := .graveyard, p := front, nrm := some front, alt := [back], lay := Lay.mdfc }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let run (name : Nat) (offer : Option (Option Nat)) (discarded : Bool) (face spent : Nat) (spell : Bool) (alt : Option Nat) :=
+    let card := if spell then { card with alt := [{ front with name := 7 }] } else card
+    let g : Game :=
+      { objs := [card], pls := [player, player], fresh := 2, tlands := spent,
+        faceCh := fun _ => face,
+        ext := fun tag => if tag == discardReceiptTag && discarded then [[0, 1]] else [] }
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{ c := 1 }, {}] } } }
+    let input := if spell then FIn.castC 1 0 0 [] alt else .land 1
+    (fcstepF (rules name offer) (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start input).cc.c
+  let played := run 5 (some none) true 1 0 false none
+  let casted := run 5 (some none) true 1 0 true none
+  let alternate := run 5 (some none) true 1 0 true (some 0)
+  alternate.ps.s.stack == [(2, 0)] && (alternate.pools.head?).any (·.c == 1) &&
+    casted.ps.s.stack == [(2, 0)] &&
+    (objById casted.ps.s.g 2).any (fun o => o.zone == .stack && o.p.name == 7) &&
+    (casted.pools.head?).any (·.c == 0) &&
+    (run 7 (some none) true 1 0 true none).ps.s.g.fresh == 2 &&
+    (run 7 (some (some 0)) true 1 0 true (some 0)).ps.s.g.fresh == 2 &&
+    (run 5 (some none) false 1 0 true none).ps.s.g.fresh == 2 &&
+    (objById played.ps.s.g 2).any (fun o => o.zone == .battlefield && o.p.name == 6) &&
+    played.ps.s.g.tlands == 1 && played.ps.s.stack.isEmpty &&
+    (run 6 (some none) true 1 0 false none).ps.s.g.fresh == 2 &&
+    (run 5 (some (some 0)) true 1 0 false none).ps.s.g.fresh == 2 &&
+    (run 5 (some none) false 1 0 false none).ps.s.g.fresh == 2 &&
+    (run 5 (some none) true 0 0 false none).ps.s.g.fresh == 2 &&
+    (run 5 (some none) true 1 1 false none).ps.s.g.fresh == 2
 
 /-- 603.2 and 701.18a: the land-play event batch puts its matching
 trigger into the waiting list before checking state-based actions. -/

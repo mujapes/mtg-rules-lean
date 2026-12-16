@@ -52,13 +52,18 @@ theorem first_run_other (q : GO → Bool) (z : Zone) (g : Game) (hz : z ≠ .bat
     (EffI.first q z).run g = StickerClock.renewSelected query z g (moveFirst query z g) := by
   simp only [EffI.run]; rw [if_neg (fun h => h.elim hs ho), entZ_other _ _ _ hz]
 
+/-- A modal card in a graveyard has its front face's abilities even
+when a different face has been proposed for play. -/
+def graveAbilityName (o : GO) : Nat :=
+  if o.lay == Lay.mdfc then (o.nrm.getD o.p).name else o.p.name
+
 /-- Mayhem without a cost can play the owner's current graveyard
 object. Ordinary lands continue to use the hand path. -/
 def findPlayableLand (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
   (findHand g pl i).orElse fun _ =>
     g.objs.find? fun o =>
       o.p.id == i && o.zone == .graveyard && o.owner == pl &&
-        R.mayhem o.p.name == some none && wasDiscardedThisTurn g pl i
+        R.mayhem (graveAbilityName o) == some none && wasDiscardedThisTurn g pl i
 
 @[simp] theorem findPlayableLand_of_hand (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : findHand g pl i = some o) : findPlayableLand R g pl i = some o := by
