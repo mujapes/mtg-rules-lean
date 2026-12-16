@@ -216,6 +216,30 @@ def namedCounterRemoval (g : Game) (id kind amount : Nat) : Event :=
   let before := ctrsAt g id kind
   .ext counterPlacementEventTag [id, kind, before, Int.ofNat (before - amount)]
 
+/-- Keep the exact before and after counts of the counter losses
+caused by one damage event, even when damage events are batched. -/
+def damageCounterLosses (g : Game) (target amount : Nat) : List Event :=
+  match g.objs.find? (fun o => o.p.id == target && onBf o) with
+  | none => []
+  | some o =>
+    let p := o.p
+    let remove (kind : SpecialCounterKind) (before : Nat) : List Event :=
+      if amount == 0 || before == 0 then []
+      else [.ext counterPlacementEventTag [target, kind.key, before, Int.ofNat (before - amount)]]
+    (if p.pw then remove .loyalty p.loyalty else []) ++
+      (if p.siege || p.battleNS then remove .defense p.defense else [])
+
+def damageObjectEvents (g : Game) (source target amount : Nat) : List Event :=
+  .dmgObj source target amount :: damageCounterLosses g target amount
+
+theorem battle_defense_removed_by_damage (g : Game) (target amount : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == target && onBf x) = some o)
+    (battle : (o.p.siege || o.p.battleNS) = true) (positive : amount ≠ 0) (defended : o.p.defense ≠ 0) :
+    .ext counterPlacementEventTag
+        [target, SpecialCounterKind.defense.key, o.p.defense, Int.ofNat (o.p.defense - amount)] ∈
+      damageCounterLosses g target amount := by
+  simp [found, battle, positive, defended, damageCounterLosses, List.mem_append]
+
 /-- The nonempty counter families a permanent receives as it enters. -/
 def entryCounterKinds (p : SB.Perm) : List Int :=
   p.ctrs.eraseDups.map Int.ofNat ++
@@ -328,7 +352,7 @@ def counterKindStamp (g : Game) (id kind : Nat) : Option Nat :=
 def prim (src : Nat) (g : Game) : Prim → Game
   | .dmg t n => if n = 0 ∨ !dmgAt g t then g else   -- 120.1a (R34)
       { onObj g t (fun o => { o with p := hit n o.p }) with   -- 122.1c: a shield counter prevents it (no damage event)
-        evs := if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] }
+        evs := if shieldedAt g t then g.evs else g.evs ++ damageObjectEvents g src t n }
   | .dmgPl pl n cmb => if n = 0 ∨ !liveP g pl then g else { cdmRec g src pl n cmb (setLife g pl (-(n : Int))) with evs := g.evs ++ [.dmgPl src pl n cmb, .lifeChg pl (-(n : Int))] }
   | .plus t n => if n = 0 ∨ !present g t then g else
       stampSpecialCounter
@@ -466,7 +490,7 @@ theorem dmg_shielded_noevent (src : Nat) (g : Game) (t n : Nat) (h : shieldedAt 
 /-- with no shield counter on t, the damage primitive is exactly the old one (hurt + dmgObj event) -/
 theorem dmg_unshielded (src : Nat) (g : Game) (t n : Nat) (hn : n ≠ 0) (hp : dmgAt g t = true)
     (h : ∀ o ∈ g.objs, o.p.id = t → o.zone = .battlefield → shielded o.p = false) :
-    prim src g (.dmg t n) = { onObj g t (fun o => { o with p := hurt n o.p }) with evs := g.evs ++ [.dmgObj src t n] } := by
+    prim src g (.dmg t n) = { onObj g t (fun o => { o with p := hurt n o.p }) with evs := g.evs ++ damageObjectEvents g src t n } := by
   have hs : shieldedAt g t = false := by
     unfold shieldedAt; rw [List.any_eq_false]; intro o ho; have := h o ho
     by_cases h1 : o.p.id = t <;> by_cases h2 : o.zone = .battlefield <;> simp_all

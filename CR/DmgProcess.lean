@@ -37,7 +37,7 @@ theorem dmgPl_objs (src pl n : Nat) (cmb : Bool) (g : Game) :
 /-- 120.2b: damage an effect deals to an unshielded object is logged with its source -/
 theorem dmgObj_event (src t n : Nat) (g : Game) (hn : n ≠ 0) (hd : dmgAt g t = true)
     (hs : shieldedAt g t = false) :
-    (prim src g (.dmg t n)).evs = g.evs ++ [.dmgObj src t n] := by
+    (prim src g (.dmg t n)).evs = g.evs ++ damageObjectEvents g src t n := by
   simp [prim, hn, hd, hs]
 
 end CR.DmgProcess

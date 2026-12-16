@@ -15,7 +15,7 @@ open CR CR.Gm
 src as its source (unless a shield counter prevents it, 122.1c: then no event, GameEff.dmg_shielded_noevent) -/
 theorem source_named (src : Nat) (g : Game) (t n : Nat) (hn : n ≠ 0) (hp : dmgAt g t = true)
     (hs : shieldedAt g t = false) :
-    (prim src g (.dmg t n)).evs = g.evs ++ [.dmgObj src t n] := by
+    (prim src g (.dmg t n)).evs = g.evs ++ damageObjectEvents g src t n := by
   simp [prim, hn, hp, hs]
 
 /-- 120.5: damage destroys nothing: every object keeps its id and zone -/

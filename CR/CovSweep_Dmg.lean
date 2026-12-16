@@ -12,15 +12,15 @@ the damage event.
 namespace CR.CovSweep_Dmg
 open CR CR.Gm
 
-/-- THEOREM (120.4d): after the replacement and prevention effects are applied (120.4a-c), the damage
-event occurs: the event logged is the one for the MODIFIED damage, and it is the last event (no lifelink:
-nothing follows it); a fully prevented damage logs no damage event -/
-theorem event_last (sp : SB.Perm) (pick) (rs : List (Rep Prim)) (src t n : Nat) (g : Game) (q : Prim)
+/-- 120.4d: the event and its counter losses use the damage dealt
+after replacement and prevention effects. -/
+theorem damage_events (sp : SB.Perm) (pick) (rs : List (Rep Prim)) (src t n : Nat) (g : Game) (q : Prim)
     (hq : nullP q = false) :
     ((replace pick rs q).1 = some (.dmg t n) → n ≠ 0 →
       dmgAt (wbG (replTrace pick rs q) g) t = true → shieldedAt (wbG (replTrace pick rs q) g) t = false →
       sp.has SB.Flag.lifelink = false →
-      (primRD sp pick rs src g q).evs = (wbG (replTrace pick rs q) g).evs ++ [.dmgObj src t n]) ∧
+      (primRD sp pick rs src g q).evs = (wbG (replTrace pick rs q) g).evs ++
+        damageObjectEvents (wbG (replTrace pick rs q) g) src t n) ∧
     ((replace pick rs q).1 = none → (primRD sp pick rs src g q).evs = (wbG (replTrace pick rs q) g).evs) := by
   constructor
   · intro hr hn hd hs hl
@@ -127,18 +127,19 @@ def absorbRep (tag tier t N : Nat) : Rep Prim :=
     rewrite := fun e => match e with | .dmg t' n => some (.dmg t' (n - N)) | e => some e }
 
 /-- THEOREM (702.64a): absorb N: when a source would deal n > N damage to the creature with absorb, N of it
-is prevented: the damage event that occurs (last, 120.4d) is for n - N -/
+is prevented: the damage event and its results use n - N -/
 theorem absorb_prevents (tag tier t N n : Nat) (sp : SB.Perm) (pick) (src : Nat) (g : Game) (hn : N < n)
     (hd : dmgAt (wbG (replTrace pick [absorbRep tag tier t N] (.dmg t n)) g) t = true)
     (hs : shieldedAt (wbG (replTrace pick [absorbRep tag tier t N] (.dmg t n)) g) t = false)
     (hl : sp.has SB.Flag.lifelink = false) :
     (primRD sp pick [absorbRep tag tier t N] src g (.dmg t n)).evs =
-      (wbG (replTrace pick [absorbRep tag tier t N] (.dmg t n)) g).evs ++ [.dmgObj src t (n - N)] := by
+      (wbG (replTrace pick [absorbRep tag tier t N] (.dmg t n)) g).evs ++
+        damageObjectEvents (wbG (replTrace pick [absorbRep tag tier t N] (.dmg t n)) g) src t (n - N) := by
   have hap : (absorbRep tag tier t N).applies (.dmg t n) = true := by simp [absorbRep]; omega
   have hc : cands [absorbRep tag tier t N] (.dmg t n) = [absorbRep tag tier t N] := by simp [cands, hap]
   have h1 : (replace pick [absorbRep tag tier t N] (.dmg t n)).1 = some (.dmg t (n - N)) := by
     simp only [replace, List.length_singleton, replaceF, hc, getD_single]; rfl
-  exact (event_last sp pick _ src t (n - N) g (.dmg t n) (by simp [nullP]; omega)).1 h1 (by omega) hd hs hl
+  exact (damage_events sp pick _ src t (n - N) g (.dmg t n) (by simp [nullP]; omega)).1 h1 (by omega) hd hs hl
 
 open CR.GameValidStack CR.GameValid
 

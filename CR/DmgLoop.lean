@@ -133,7 +133,7 @@ theorem infectDamagePlayer_prohibited (src : Nat) (g : Game) (pl n : Nat) (cmb :
 prevents both the damage event and the placement. -/
 def damageObjectBook (sp : SB.Perm) (src t n : Nat) (g : Game) : Game :=
   if shieldedAt g t then g else
-    let logged := { g with evs := g.evs ++ [.dmgObj src t n] }
+    let logged := { g with evs := g.evs ++ damageObjectEvents g src t n }
     if witherish sp && g.objs.any (fun o => o.p.id == t && o.zone == .battlefield && marks o.p) then
       stampSpecialCounter logged t .minus
     else logged
@@ -145,7 +145,7 @@ def damageObject (sp : SB.Perm) (src t n : Nat) (g : Game) : Game :=
 
 @[simp] theorem damageObject_evs (sp : SB.Perm) (src t n : Nat) (g : Game) :
     (damageObject sp src t n g).evs =
-      if shieldedAt g t then g.evs else g.evs ++ [.dmgObj src t n] := by
+      if shieldedAt g t then g.evs else g.evs ++ damageObjectEvents g src t n := by
   unfold damageObject damageObjectBook
   split
   · rfl
@@ -177,7 +177,7 @@ theorem damageObject_wither_stamp (sp : SB.Perm) (src t n : Nat) (g : Game)
     List.any_eq_true.mpr ⟨o, mem, by simp [target, zone, takesCounters]⟩
   simpa only [damageObject, damageObjectBook, unshielded, wither, selected,
     Bool.false_eq_true, Bool.true_and, if_false, if_true] using
-    stampSpecialCounter_record { g with evs := g.evs ++ [.dmgObj src t n] } t .minus
+    stampSpecialCounter_record { g with evs := g.evs ++ damageObjectEvents g src t n } t .minus
 
 /-- one damage event that is dealt (after replacement) with its 120.3 results; other primitives as `prim` -/
 def primD (sp : SB.Perm) (src : Nat) (g : Game) : Prim → Game

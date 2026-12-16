@@ -19,6 +19,34 @@ theorem siege_zero_gone (g : Game) (h : Gm.applies g = false) (o : SB.Perm) (ho 
   have hx : SB.dies (bfView g) o = true := by simp [SB.dies, hd, hs, hc]
   rw [nodies g h o ho] at hx; cases hx
 
+/-- Reads a transition to zero for this battle's defense counter kind.
+An event for a battle that already had no defense cannot match. -/
+def lastDefenseRemoved (battle : Nat) : Event → Bool
+  | .ext tag [id, kind, before, after] =>
+    tag == counterPlacementEventTag && id == (battle : Int) &&
+      kind == SpecialCounterKind.defense.key && decide (0 < before) && after == 0
+  | _ => false
+
+theorem lastDefenseRemoved_matches (battle before : Nat) (positive : 0 < before) :
+    lastDefenseRemoved battle (.ext counterPlacementEventTag
+      [battle, SpecialCounterKind.defense.key, before, 0]) = true := by
+  simp [lastDefenseRemoved, positive]
+
+theorem lethal_defense_damage_logs_removal (g : Game) (source battle damage : Nat) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == battle && onBf x) = some o)
+    (siege : o.p.siege = true) (defended : 0 < o.p.defense) (lethal : o.p.defense ≤ damage)
+    (available : dmgAt g battle = true) (unshielded : shieldedAt g battle = false) :
+    (((prim source g (.dmg battle damage)).evs.drop g.evs.length).any
+      (lastDefenseRemoved battle)) = true := by
+  have positive : damage ≠ 0 := by omega
+  have event := battle_defense_removed_by_damage g battle damage o found
+    (by simp [siege]) positive (by omega)
+  rw [Nat.sub_eq_zero_of_le lethal] at event
+  simp only [prim, positive, available, Bool.not_true, Bool.false_eq_true, or_false, ite_false,
+    unshielded, List.drop_left]
+  exact List.any_eq_true.mpr ⟨_, List.mem_cons_of_mem _ event,
+    lastDefenseRemoved_matches battle o.p.defense defended⟩
+
 /-- 310.12b: after the Siege's triggered ability resolves, only
 the resulting exiled object can receive the free transformed cast. -/
 def siegeDefeat (battle controller : Nat) : EffI :=
@@ -27,7 +55,7 @@ def siegeDefeat (battle controller : Nat) : EffI :=
 private def siegeDefeatGame : Game :=
   let front : SB.Perm :=
     { id := 0, ctrl := 0, name := 10, tough := 0, damage := 0, dt := false,
-      legend := false, siege := true, ctype := 2 ^ SB.CT.battle }
+      legend := false, creatureOrBattle := true, siege := true, defense := 4, ctype := 2 ^ SB.CT.battle }
   let back : SB.Perm :=
     { front with
       name := 11, siege := false, creatureOrBattle := true, power := 2, tough := 3,
@@ -35,6 +63,13 @@ private def siegeDefeatGame : Game :=
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
   { objs := [{ zone := .battlefield, p := front, nrm := some front, alt := [back], lay := Lay.tdfc }]
     pls := [player, player], fresh := 1 }
+
+#guard
+  let addShield (o : GO) : GO := { o with p := { o.p with ctrs := [SB.CK.shield] } }
+  let shielded := { siegeDefeatGame with objs := siegeDefeatGame.objs.map addShield }
+  let first := prim 3 shielded (.dmg 0 5)
+  let after := runPrims 3 first [.dmg 0 2, .dmg 0 2, .dmg 0 1]
+  first.evs.isEmpty && (after.evs.filter (lastDefenseRemoved 0)).length == 1
 
 theorem siege_defeat_offers_exiled_back_face :
     let game := (siegeDefeat 0 0).run siegeDefeatGame

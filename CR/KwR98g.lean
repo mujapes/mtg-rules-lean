@@ -76,14 +76,13 @@ theorem infect_no_life_loss (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (
   · simp only [cdmPls_poison, List.getElem?_modify]; cases g.pls[pl]? <;> simp
 
 /-- THEOREM (702.15b): damage dealt by a lifelink source to a permanent (unshielded, no infect needed)
-is followed by its controller's life gain of that much: the event log ends with the damage and then
-a life change of +n for the controller -/
+is followed by its controller's life gain. The life event follows the damage and its counter losses. -/
 theorem lifelink_obj_events (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat)
     (hl : sp.has SB.Flag.lifelink = true) (hn : n ≠ 0) (hp : dmgAt g t = true) (hs : shieldedAt g t = false)
     (hv : liveP g sp.ctrl = true) :
     let after := damageObject sp src t n g
     ReplGame.costProhibited after (.prim src (.life sp.ctrl n)) = false →
-    (primD sp src g (.dmg t n)).evs = g.evs ++ [.dmgObj src t n, .lifeChg sp.ctrl n] := by
+    (primD sp src g (.dmg t n)).evs = g.evs ++ damageObjectEvents g src t n ++ [.lifeChg sp.ctrl n] := by
   dsimp only
   intro blocked
   have hc : ¬(n = 0 ∨ (!dmgAt g t) = true) := by simp [hn, hp]
