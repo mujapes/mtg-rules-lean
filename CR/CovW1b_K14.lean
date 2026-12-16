@@ -339,6 +339,98 @@ example :
       sevs := [.zone 2 5 .phased .exile, .zone 3 6 .phased .exile] }
     mergedDepartureIds before after 1 .exile = [4, 5] := by decide
 
+/-- Replace the slots occupied by one group, preserving the position of
+every other object. The caller supplies an exact permutation of the group. -/
+private def fillDepartureSlots (ids : List Nat) : List GO → List GO → List GO
+  | [], _ => []
+  | o :: rest, ordered =>
+    if ids.contains o.p.id then
+      match ordered with
+      | [] => o :: fillDepartureSlots ids rest []
+      | next :: remaining => next :: fillDepartureSlots ids rest remaining
+    else o :: fillDepartureSlots ids rest ordered
+
+/-- 731.3a: apply the owner's choice to the objects produced by this
+departure. Library order is recorded solely in the private pile. -/
+def orderMergedPile (before after : Game) (permanent owner : Nat)
+    (destination : Zone) (order : List Nat) : Option Game := do
+  let root ← objById before permanent
+  let ids := mergedDepartureIds before after permanent destination
+  let cards := order.filterMap (objById after)
+  if !(destination == .graveyard || destination == .library) ||
+      root.owner != owner || !(before.objs.any (fun o => o.partOf == some permanent)) ||
+      order.isEmpty || order.mergeSort (· ≤ ·) != ids.mergeSort (· ≤ ·) ||
+      cards.length != order.length || !(cards.all (isZ destination owner)) then none
+  else if destination == .library then
+    some { after with objs := fillDepartureSlots ids after.objs cards }
+  else
+    let rows := order.zipIdx.map fun (id, position) =>
+      [(id : Int), (before.fresh : Int), (position : Int)]
+    some { after with ext := fun tag =>
+      if tag = graveyardOrderTag then rows ++ after.ext tag else after.ext tag }
+
+/-- 731.3b: the effects runner supplies the exiling player. Assign that
+player's order to the clock slots already allocated to the exiled cards. -/
+def orderMergedExile (before after : Game) (permanent exiler player : Nat)
+    (order : List Nat) : Option Game := do
+  let ids := mergedDepartureIds before after permanent .exile
+  let cards := order.filterMap (objById after)
+  if exiler != player || !(before.objs.any (fun o => o.partOf == some permanent)) ||
+      order.isEmpty || order.mergeSort (· ≤ ·) != ids.mergeSort (· ≤ ·) ||
+      cards.length != order.length || !(cards.all (fun o => o.zone == .exile)) then none
+  else
+    let slots := (cards.map (·.p.ts)).mergeSort (· ≤ ·)
+    some { after with objs := after.objs.map (sbaTimestampObject (order.zip slots)) }
+
+private def departureExample (destination : Zone) : Game × Game :=
+  let before := { mergeTokenExample with
+    objs := mergeTokenExample.objs.map (fun o =>
+      if o.p.id = 2 then { o with partOf := some 1, token := false } else o) }
+  let after := { before with
+    objs := before.objs.map (fun o =>
+      if o.p.id ≤ 2 then
+        { o with
+          zone := destination, partOf := none
+          p := { o.p with id := o.p.id + 3, ts := o.p.id + 3 } }
+      else o)
+    evs := [.zone 1 4 .battlefield destination]
+    sevs := [.zone 2 5 .phased destination] }
+  (before, after)
+
+example :
+    let (before, after) := departureExample .library
+    (orderMergedPile before after 1 0 .library [5, 4]).map
+      (fun g => g.objs.map (·.p.id)) = some [5, 4, 3] := by
+  simp [departureExample, orderMergedPile, orderMergedExile, mergedDepartureIds,
+    List.mergeSort, List.merge, mergeTokenExample, objById, fillDepartureSlots,
+    CR.Visibility.graveyardCards, CR.Visibility.graveyardBefore,
+    CR.Visibility.graveyardPlacement, sbaTimestampObject, isZ, holderOf, List.lookup,
+    show ([4, 5] : List Nat).eraseDups = [4, 5] by decide]
+
+example :
+    let (before, after) := departureExample .graveyard
+    (orderMergedPile before after 1 0 .graveyard [5, 4]).map
+      (fun g => (CR.Visibility.graveyardCards g 0).map (·.p.id)) = some [5, 4] := by
+  simp [departureExample, orderMergedPile, orderMergedExile, mergedDepartureIds,
+    List.mergeSort, List.merge, mergeTokenExample, objById, fillDepartureSlots,
+    CR.Visibility.graveyardCards, CR.Visibility.graveyardBefore,
+    CR.Visibility.graveyardPlacement, sbaTimestampObject, isZ, holderOf, List.lookup,
+    show ([4, 5] : List Nat).eraseDups = [4, 5] by decide]
+
+example :
+    let (before, after) := departureExample .exile
+    (orderMergedExile before after 1 1 1 [5, 4]).map
+      (fun g => g.objs.map (fun o => (o.p.id, o.p.ts))) = some [(4, 5), (5, 4), (3, 0)] := by
+  simp [departureExample, orderMergedPile, orderMergedExile, mergedDepartureIds,
+    List.mergeSort, List.merge, mergeTokenExample, objById, fillDepartureSlots,
+    CR.Visibility.graveyardCards, CR.Visibility.graveyardBefore,
+    CR.Visibility.graveyardPlacement, sbaTimestampObject, isZ, holderOf, List.lookup,
+    show ([4, 5] : List Nat).eraseDups = [4, 5] by decide]
+
+example :
+    let (before, after) := departureExample .exile
+    (orderMergedExile before after 1 1 0 [5, 4]).isNone = true := by decide
+
 /-- SCHEMA 713.8 / 731.3: once the permanent i a component belongs to has left the battlefield to zone z
 (its zone event is in the game's history), the SBA round puts the component card into z as a new card
 (owner's control, no longer a component), with its own zone event -/
