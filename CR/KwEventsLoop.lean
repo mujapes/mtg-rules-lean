@@ -132,6 +132,69 @@ example :
   simp only [rollNumberedAgain, roll_numbered_run, EffI.run]
   decide
 
+structure RerollModifier where
+  applies : Game → Nat → Bool
+  acceptKey : Option Nat := none
+
+private def resolveRerolls (g : Game) (player sides orderKey : Nat) (modifiers : List RerollModifier) :
+    Nat → Nat → Nat → List Nat → Nat × Nat
+  | 0, cursor, face, _ => (cursor, face)
+  | fuel + 1, cursor, face, candidates =>
+    let eligible := candidates.filter (fun index =>
+      modifiers[index]?.any (fun modifier => modifier.applies g face))
+    match Choice.choosePlayerRef g player orderKey eligible with
+    | none => (cursor, face)
+    | some index =>
+      let rest := candidates.erase index
+      if modifiers[index]?.any (fun modifier =>
+          modifier.acceptKey.all (fun key => g.picks (player, key) != 0)) then
+        resolveRerolls g player sides (orderKey + 1) modifiers fuel
+          (cursor + 1) (g.dieO cursor sides) rest
+      else
+        resolveRerolls g player sides (orderKey + 1) modifiers fuel cursor face rest
+
+def rerollSnapshot (g : Game) (player sides orderKey : Nat) (modifiers : List RerollModifier) : Nat × Nat :=
+  resolveRerolls g player sides orderKey modifiers modifiers.length
+    (g.nRand + 1) (face sides g) (List.range modifiers.length)
+
+/-- 706.2b: resolve applicable reroll modifiers in the roller's chosen
+order before applying the additive modifiers to the final face. -/
+def rollWithChosenRerolls (player sides orderKey : Nat) (rerolls : List RerollModifier)
+    (shifts : Game → Nat → List Int) (next : Int → EffI) : EffI :=
+  .look (fun g => (rerollSnapshot g player sides orderKey rerolls).1) fun cursor =>
+  .look (fun g => (rerollSnapshot g player sides orderKey rerolls).2) fun face =>
+  .look (fun g => ReplGame.i2s (Die.total (shifts g face))) fun sign =>
+  .look (fun g => (Die.total (shifts g face)).natAbs) fun amount =>
+    .seq (.book (fun g => { g with nRand := cursor, evs := g.evs ++ [.roll player sides face 0] })
+      (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩))
+      (next ((face : Int) + ReplGame.si2 sign amount))
+
+theorem roll_with_chosen_rerolls_run (g : Game) (player sides orderKey : Nat)
+    (rerolls : List RerollModifier) (shifts : Game → Nat → List Int) (next : Int → EffI) :
+    let (cursor, face) := rerollSnapshot g player sides orderKey rerolls
+    (rollWithChosenRerolls player sides orderKey rerolls shifts next).run g =
+      (next ((face : Int) + Die.total (shifts g face))).run
+        { g with nRand := cursor, evs := g.evs ++ [.roll player sides face 0] } := by
+  simp [rollWithChosenRerolls, EffI.run, ReplGame.si2_i2s]
+
+private def offerReroll : RerollModifier := ⟨fun _ _ => true, some 4⟩
+private def rerollLow : RerollModifier := ⟨fun _ face => face ≤ 2, none⟩
+
+example : rerollSnapshot { tiedRollExample with picks := fun _ => 1 } 0 6 10
+    [offerReroll, rerollLow] = (3, 2) := by decide
+
+example : rerollSnapshot { tiedRollExample with picks := fun _ => 0 } 0 6 10
+    [offerReroll, rerollLow] = (2, 6) := by decide
+
+example :
+    let g := { tiedRollExample with picks := fun _ => 0 }
+    let settled := (rollWithChosenRerolls 0 6 10 [offerReroll, rerollLow]
+      (fun _ face => if face = 6 then [3, -1] else [])
+      (fun result => logE (.ext 0 [result]))).run g
+    settled.evs = [.roll 0 6 6 0, .ext 0 [8]] := by
+  simp only [roll_with_chosen_rerolls_run, logE_run]
+  decide
+
 /-- 706.7: all die kinds, including the planar die, satisfy a generic roll trigger. -/
 def rollPat (whose : GO → Nat → Bool) : GPat := fun source event =>
   match event with

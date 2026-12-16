@@ -2517,8 +2517,8 @@ rule	class	status	theorem	needs	note
 706.1a	behaviour	proved	RandomLoop.roll_face; RandomLoop.roll_realizes_legal_face		Every face in range is realized by the executable roll with a legal oracle. Supplying that face keeps all other entries of the oracle.
 706.1b	none	open		S706-RollingaDie	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 706.2	behaviour	partial	RandomLoop.rollWithModifiers_run; CovW0_K39.modified_result		The roll effect reads the natural result and all supplied modifiers from the same game state. General discovery of modifier sources remains open.
-706.2a	behaviour	open	DieRoll.Roll	needs optional/costed die modifiers with mana-ability window	SWEEP: needs optional/costed die modifiers with a mana-ability window during the resolution: EffI.run is Game -> Game (pools in CS), no payment step inside a roll
-706.2b	behaviour	partial	DieRoll.add_survives_reroll		SWEEP: partial stays: needs the modifier choice order (reroll first, then additions) on the machine; DieRoll is a standalone model of Roll/mods
+706.2a	behaviour	partial	KwEventsLoop.rerollSnapshot	Costed die modifiers	The roller can decline an optional reroll. Mana payment and mana abilities during resolution remain open.
+706.2b	behaviour	proved-guarded	KwEventsLoop.roll_with_chosen_rerolls_run	S706-RollingaDie	The roller orders applicable reroll effects before reading additive modifiers for the final face.
 706.3	heading	open		S706-RollingaDie	W0 Part B: heading in sentence form, no machine behaviour
 706.3a	behaviour	proved	CovW0_K39.table_effect	S706-RollingaDie	W0 K39: on RandomLoop.roll (EffI.look dieO)
 706.3b	behaviour	proved-guarded	KwEventsLoop.roll_numbered_run	S706-RollingaDie	One resolving effect rolls the dice, applies the supplied modifiers and runs the continuation with the retained results.
