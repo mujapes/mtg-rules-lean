@@ -112,12 +112,13 @@ theorem equipIndex_activates (abilities : GO → List Ab) (c : CS) (player sourc
     (control : equipment.p.ctrl = player)
     (selected : (abilities equipment)[index]? = some (equipAb cost))
     (free : detained c.ps.s.g source = false)
-    (paid : payS c player cost = some pool) :
+    (paid : payS c player (battlefieldActivationCost c.ps.s player source index (equipAb cost)) = some pool) :
     (activate abilities true c player source index []).ps.s.stack =
       (source, 2 * index + 1) :: c.ps.s.stack := by
-  have announced : battlefieldActivationCost c.ps.s player source index { mana := cost, sorc := true } = cost := rfl
   simp [activate, actBf, priority, found, control, selected, active, empty,
-    free, mayCast, announced, equipAb, loyOK, sacOOK, payCtrs, paid]
+    free, mayCast, equipAb, loyOK, sacOOK, payCtrs, show
+      payS c player (battlefieldActivationCost c.ps.s player source index
+        { mana := cost, sorc := true }) = some pool from paid]
 
 private def attachPlaneswalkerEdit (source target : Nat) (g : Game) (o : GO) : GO :=
   if o.p.id == source && onBf o then attachF g target o else o

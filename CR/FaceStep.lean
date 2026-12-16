@@ -302,7 +302,8 @@ theorem fcstepF_or (P : FC → Prop) (R : Rules) (ctr cpy dest tgt legal) (X : R
   | _ => exact hr s _ h
 
 /-- every object after the choice is an object before it with the choice applied -/
-theorem faceIn_mem (s : FC) (j k : Nat) (o' : GO) (h : o' ∈ (faceIn s j k).cc.c.ps.s.g.objs) :
+theorem faceIn_mem (s : FC) (j k : Nat) (transformed : Bool) (o' : GO)
+    (h : o' ∈ (faceIn s j k transformed).cc.c.ps.s.g.objs) :
     ∃ o ∈ s.cc.c.ps.s.g.objs, o' = faceH j k o := by
   have h' : o' ∈ s.cc.c.ps.s.g.objs.map (faceH j k) := h
   obtain ⟨o, hm, e⟩ := List.mem_map.mp h'

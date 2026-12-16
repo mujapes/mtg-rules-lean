@@ -18,8 +18,12 @@ theorem value_by_entry_id (s : WG) (entry : Nat × Nat) (uid : Nat) (targets : L
     recordedActivationX s entry = s.eActivationX.lookup uid := by
   simp [recordedActivationX, found]
 
-theorem variable_hand_cost (s : WG) (player source slot : Nat) (a : Ab) :
+theorem variable_hand_cost (s : WG) (player source slot : Nat) (a : Ab)
+    (unmodified : activationManaTerms s.g player source slot = {}) :
     (handActivationCost s player source slot a).generic =
-      a.mana.generic + a.xMana * chosenActivationX s player source slot a := rfl
+      a.mana.generic + a.xMana * chosenActivationX s player source slot a := by
+  unfold handActivationCost
+  rw [unmodified]
+  rfl
 
 end CR.ActivationX
