@@ -1,5 +1,6 @@
 import CR.GameValid
 import CR.MVSymbols
+import CR.FlipCard
 /-!
 # One general dig: "exile cards from the top of your library until ..." (701.57a, 702.85a)
 
@@ -91,6 +92,7 @@ def manaCostNames (g : Game) (o : GO) : List Nat :=
       (g.tback.any (·.1 == o.p.id) ||
         (o.zone == .stack && o.alt.any (fun face => face.name == liveName))) then
     if o.copy then [] else [frontName]
+  else if o.lay == Lay.flip && onBf o && CR.Flip.isFlipped o then [frontName]
   else if o.lay == Lay.split && onBf o && o.nrm.isSome then
     (splitAbilityNames g o).getD []
   else if (o.lay == Lay.split || o.lay == Lay.fuse) && !o.alt.isEmpty &&
@@ -117,6 +119,16 @@ theorem room_mana_value (R : Rules) (g : Game) (o : GO)
   have offStack : o.zone ≠ .stack := by simp [battlefield]
   rw [off_stack_mana_value _ _ _ offStack]
   simp [manaCostNames, room, battlefield, onBf, normal, faceup, original, Lay.split, Lay.fuse,
+    Lay.meld, Lay.tdfc, Lay.flip]
+
+theorem flipped_card_mana_value (R : Rules) (g : Game) (o : GO)
+    (layout : o.lay = Lay.flip) (battlefield : o.zone = .battlefield)
+    (flipped : CR.Flip.isFlipped o = true) (faceup : downNow g o.p.id = false)
+    (original : l1Hit g o.p.id = false) :
+    manaValueNow R g o = R.mv (o.nrm.getD (o.cvo.getD o.p)).name := by
+  have offStack : o.zone ≠ .stack := by simp [battlefield]
+  rw [off_stack_mana_value _ _ _ offStack]
+  simp [manaCostNames, layout, battlefield, onBf, flipped, faceup, original, Lay.flip,
     Lay.meld, Lay.tdfc]
 
 /-- 202.3e: on the stack each printed X contributes the announced value. -/
@@ -133,21 +145,21 @@ theorem transform_back_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id 
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.tdfc)
     (back : g.tback.any (·.1 == o.p.id) = true) :
     manaCostNames g o = if o.copy then [] else [(o.nrm.getD (o.cvo.getD o.p)).name] := by
-  simp [manaCostNames, faceUp, ordinary, layout, back, Lay.tdfc, Lay.meld]
+  simp [manaCostNames, faceUp, ordinary, layout, back, Lay.tdfc, Lay.meld, Lay.flip]
 
 theorem split_mana_cost_off_stack (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.split ∨ o.lay = Lay.fuse)
     (outside : o.zone ≠ .stack) (offBattlefield : o.zone ≠ .battlefield) (halves : o.alt.isEmpty = false) :
     manaCostNames g o = (o.alt.take 2).map (·.name) := by
   rcases layout with l | l <;>
-    simp [manaCostNames, faceUp, ordinary, l, outside, offBattlefield, onBf, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
+    simp [manaCostNames, faceUp, ordinary, l, outside, offBattlefield, onBf, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc, Lay.flip]
 
 theorem fused_spell_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.fuse) (stack : o.zone = .stack)
     (combined : o.p.name = (o.nrm.getD (o.cvo.getD o.p)).name) (halves : o.alt.isEmpty = false) :
     manaCostNames g o = (o.alt.take 2).map (·.name) := by
   rw [manaCostNames, l1_plain g o.p ordinary]
-  simp [faceUp, ordinary, layout, stack, combined, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc]
+  simp [faceUp, ordinary, layout, stack, combined, halves, Lay.split, Lay.fuse, Lay.meld, Lay.tdfc, Lay.flip]
 
 theorem meld_mana_cost (g : Game) (o : GO) (faceUp : downNow g o.p.id = false)
     (ordinary : l1Hit g o.p.id = false) (layout : o.lay = Lay.meld) (field : onBf o = true)
