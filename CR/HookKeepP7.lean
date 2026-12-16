@@ -59,6 +59,12 @@ theorem specialActionPayLife_hk (player amount : Nat) (c : CS) :
       split <;> exact ⟨rfl, rfl, List.prefix_refl _⟩
     exact stored.trans (life _ _)
 
+private theorem discardWithReplacement_hk (g : Game) (pl i : Nat) :
+    HK g (discardWithReplacement g pl i) := by
+  have moved := (discWb_hk g pl i).trans (run_hk (disc1 pl i (discZ g i)) (discWb g pl i) trivial)
+  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
+  exact ⟨moved.1, moved.2.1, moved.2.2⟩
+
 theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
     (h : ∀ g, g.ext KwSneak.sneakTgtTag <+: a.e pl g KwSneak.sneakTgtTag) :
     HK c.ps.s.g (specialActionApply a pos c pl).ps.s.g := by
@@ -73,14 +79,14 @@ theorem specialAction_hk (a : SAct) (pos : TurnPos) (c : CS) (pl : Nat)
     exact base.trans (run_hk (.fromOut pl (fun card => card.p.id == id) .hand) _ trivial)
   · split
     · exact base
-    · exact base.trans ((discWb_hk _ _ _).trans (run_hk _ _ trivial))
+    · exact base.trans (discardWithReplacement_hk _ _ _)
 
 private theorem discardTo_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
     HK g (discardTo R pl ids g) :=
   foldl_hk (fun g i => if overMax R g pl then discardWithReplacement g pl i else g)
     (fun g i => by
       split
-      · exact (discWb_hk g pl i).trans (run_hk _ _ trivial)
+      · exact discardWithReplacement_hk g pl i
       · exact HK.refl _) ids g
 
 theorem discG_hk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : HK g (discG R pl ids g) := by

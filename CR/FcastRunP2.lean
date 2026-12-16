@@ -18,18 +18,25 @@ theorem damageStepR_fc (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg)
 theorem first_fc (q : GO → Bool) (z : Zone) (g : Game) : ((EffI.first q z).run g).fcast = g.fcast := by
   simp only [EffI.run]; split; rfl; exact (entZ_fcast _ _ _).trans (moveFirst_fc _ _ _)
 
+theorem discardWithReplacement_fc (g : Game) (pl i : Nat) :
+    (discardWithReplacement g pl i).fcast = g.fcast := by
+  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
+  exact first_fc _ (discZ g i) (discWb g pl i)
+
+private theorem discardTo_fc (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
+    (discardTo R pl ids g).fcast = g.fcast := by
+  unfold discardTo
+  exact foldl_fc _ (fun h i => by split; exact discardWithReplacement_fc h pl i; rfl) ids g
+
 theorem discG_fc (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).fcast = g.fcast := by
-  have h1 : (discardTo R pl ids g).fcast = g.fcast :=
-    foldl_fc _ (fun h i => by split; exact first_fc _ _ (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
-  · exact h1
-  · exact h1
+  · exact discardTo_fc R pl ids g
+  · exact discardTo_fc R pl ids g
 
 theorem discTeamG_fc (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
     (discTeamG R ap ids g).1.fcast = g.fcast := by
   apply discTeamG_preserves R ap ids g (fun state => state.fcast = g.fcast) rfl
-  · intro state pl h
-    exact (foldl_fc _ (fun g i => by split; exact first_fc _ _ (discWb g pl i); rfl) ids state).trans h
+  · exact fun state pl h => (discardTo_fc R pl ids state).trans h
   · exact fun _ h => h
 
 theorem skipX_ng (R : Rules) (s : FC) (X : RCtx) (hX : DrawNG P X) : DrawNG P (skipX R s X) := by

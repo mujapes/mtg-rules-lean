@@ -202,18 +202,25 @@ theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg)
   (foldl_tk _ (fun h source => gainFromDamage_tk source h _ _) _ _).trans
     (foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g)
 
+private theorem discardWithReplacement_tk (g : Game) (pl i : Nat) :
+    (discardWithReplacement g pl i).tk = g.tk := by
+  unfold discardWithReplacement ReplGame.recordReplacedDiscardMadness recordDiscard recordDiscardAt
+  exact run_tk (disc1 pl i (discZ g i)) (discWb g pl i)
+
+private theorem discardTo_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) :
+    (discardTo R pl ids g).tk = g.tk := by
+  unfold discardTo
+  exact foldl_tk _ (fun h i => by split; exact discardWithReplacement_tk h pl i; rfl) ids g
+
 theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).tk = g.tk := by
-  have h1 : (discardTo R pl ids g).tk = g.tk :=
-    foldl_tk _ (fun h i => by split; exact run_tk (disc1 pl i (discZ h i)) (discWb h pl i); rfl) ids g
   unfold discG; dsimp only; split
-  · exact h1
-  · exact h1
+  · exact discardTo_tk R pl ids g
+  · exact discardTo_tk R pl ids g
 
 theorem discTeamG_tk (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
     (discTeamG R ap ids g).1.tk = g.tk := by
   apply discTeamG_preserves R ap ids g (fun state => state.tk = g.tk) rfl
-  · intro state pl h
-    exact (foldl_tk _ (fun g i => by split; exact run_tk (disc1 pl i (discZ g i)) (discWb g pl i); rfl) ids state).trans h
+  · exact fun state pl h => (discardTo_tk R pl ids state).trans h
   · exact fun _ h => h
 
 theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
@@ -516,7 +523,7 @@ theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i 
         unfold ReplGame.wbG
         split <;> rfl))
     (fun w player id => TR.same (bringOut_tk w.g player (fun card => card.p.id == id) .hand))
-    (fun w player id => TR.same (run_tk (disc1 player id (discZ w.g id)) (discWb w.g player id)))
+    (fun w player id => TR.same (discardWithReplacement_tk w.g player id))
 
 /-- whole games in the rules' turn order keep TR -/
 theorem fcrun_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) :

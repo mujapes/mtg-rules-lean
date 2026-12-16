@@ -169,7 +169,8 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
       · rename_i ids
         dsimp only; split
         · exact FR.same (discTeamG_fc R s.pos.active ids s.cc.c.ps.s.g)
-        · fr_by cmove_fr R hR X hX ctr cpy dest tgt legal _ _
+        · exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after
+            (FR.same (discTeamG_fc R s.pos.active ids s.cc.c.ps.s.g))
       · fr_rfl
     · apply FR.after _ (advStepX_fr R _ (skipX_ng R s X hX) a (fsOf s))
       all_goals (try fr_by settleC_fr R _)
@@ -225,7 +226,8 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
           · exact (bringOut_fc _ _ _ _).trans base
           · split
             · exact base
-            · exact (first_fc _ _ _).trans base
+            · rename_i id _
+              exact (discardWithReplacement_fc _ pl id).trans base
         exact (cmove_fr R hR X hX ctr cpy dest tgt legal _ _).after ((trigC_fr _ _ _ _ _).after (FR.same kept))
       · fr_rfl
 
