@@ -292,7 +292,10 @@ theorem loop_combat_rows (R : Rules) (s : FC) (X : RCtx) : (skipX R s X).reps = 
 
 theorem loop_combat_step (X : RCtx) (g : Game) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) :
     GameValidStack.damageStepR X g ds asg =
-      (shMerge g (mergeDamageAssignments (asg.filter (dealsNow g ds))) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (GameValidStack.chooser g a)) (combatReplacements X g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
+      let events := combatDamageEvents g ds asg
+      let batched := batchedLifelinkSources g events
+      let dealt := events.foldl (applyCombatDamage X g batched) g
+      batched.foldl (applyBatchedLifelink g (dealt.evs.drop g.evs.length)) dealt := rfl
 
 theorem foldl_max_ge : ∀ (xs : List (Rep Prim)) (m : Nat),
     m ≤ xs.foldl (fun m r => max m (r.tag + 1)) m ∧ ∀ x ∈ xs, x.tag < xs.foldl (fun m r => max m (r.tag + 1)) m

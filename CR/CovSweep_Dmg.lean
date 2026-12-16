@@ -169,9 +169,17 @@ example :
       kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf, keywordBanMask,
       l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort, ReplGame.absorbBit,
       SB.Flag.protection] <;> decide
-  unfold GameValidStack.damageStepR
+  unfold GameValidStack.damageStepR combatDamageEvents
   rw [accepted]
-  simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
+  have events : shMerge absorbCombatExample (mergeDamageAssignments [(1, Tgt.obj 3, 2), (1, Tgt.obj 3, 3), (2, Tgt.obj 3, 5)]) [] =
+      [(1, Tgt.obj 3, 5), (2, Tgt.obj 3, 5)] := by decide
+  rw [events]
+  dsimp only
+  have batched : batchedLifelinkSources absorbCombatExample [(1, Tgt.obj 3, 5), (2, Tgt.obj 3, 5)] = [] := by decide
+  rw [batched]
+  simp only [List.foldl_cons, List.foldl_nil]
+  simp (disch := decide) [applyCombatDamage,
+    combatReplacements, absorbCombatRows,
     ReplGame.absorbAmounts, absorbCombatExample, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
     downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
     chars, order, List.mergeSort, onBf, ReplGame.absorbBit] <;> decide

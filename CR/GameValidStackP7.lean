@@ -42,11 +42,54 @@ def combatReplacements (X : RCtx) (g : Game) (source : SB.Perm) : List (Rep Prim
   let previous := X.reps g source
   previous ++ absorbCombatRows ReplGame.absorbAmounts g source.id (ReplGame.offOf previous)
 
-/-- R14: all damage one shielded permanent would be dealt in the step is one prevented event (shMerge, 122.1c + 510.2).
-combat damage through replacement/prevention (614, 615); each event's replacements are
-chosen by its 616.1 chooser -/
+/-- A lifelink source with several recipients gains life once for
+all its damage in the step. Other sources retain their per-event results. -/
+def batchedLifelinkSources (g : Game) (events : List (Nat × Tgt × Nat)) : List Nat :=
+  (events.map (·.1)).eraseDups.filter fun source =>
+    (srcOf g source).has SB.Flag.lifelink &&
+      1 < (events.filter (fun event => event.1 == source && event.2.2 != 0)).length
+
+def applyCombatDamage (X : RCtx) (base : Game) (batched : List Nat)
+    (current : Game) (assignment : Nat × Tgt × Nat) : Game :=
+  let source := srcOf base assignment.1
+  let results := if batched.contains assignment.1 then
+    { source with kw := source.kw ^^^ (source.kw &&& (2 ^ SB.Flag.lifelink)) } else source
+  ReplDmg.primGR results (X.pick (chooser base assignment))
+    (combatReplacements X base source) assignment.1 current (toPrim assignment)
+
+def dealtBy (source : Nat) (events : List Event) : Nat :=
+  (events.map fun event => match event with
+    | .dmgObj dealer _ amount | .dmgPl dealer _ amount _ =>
+      if dealer == source then amount else 0
+    | _ => 0).sum
+
+theorem dealtBy_append (source : Nat) (before after : List Event) :
+    dealtBy source (before ++ after) = dealtBy source before + dealtBy source after := by
+  simp [dealtBy, List.sum_append]
+
+def applyBatchedLifelink (base : Game) (dealt : List Event)
+    (current : Game) (source : Nat) : Game :=
+  gainFromDamage source current (srcOf base source).ctrl (dealtBy source dealt)
+
+def combatDamageEvents (g : Game) (dealers : List Nat)
+    (assignments : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
+  shMerge g (mergeDamageAssignments (assignments.filter (dealsNow g dealers))) []
+
+/-- Resolve the simultaneous damage assignments and then apply one
+lifelink result per source that dealt damage to several recipients. -/
 def damageStepR (X : RCtx) (g : Game) (dealers : List Nat) (asg : List (Nat × Tgt × Nat)) : Game :=
-  (shMerge g (mergeDamageAssignments (asg.filter (dealsNow g dealers))) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (combatReplacements X g (srcOf g a.1)) a.1 h (toPrim a)) g
+  let events := combatDamageEvents g dealers asg
+  let batched := batchedLifelinkSources g events
+  let dealt := events.foldl (applyCombatDamage X g batched) g
+  let newEvents := dealt.evs.drop g.evs.length
+  batched.foldl (applyBatchedLifelink g newEvents) dealt
+
+theorem damageStepR_dkeeps (X : RCtx) (g : Game) (ds asg) :
+    DKeeps g (damageStepR X g ds asg) := by
+  unfold damageStepR
+  dsimp only
+  exact (foldl_dkeeps _ (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) _ g).trans
+    (foldl_dkeeps _ (fun h source => gainFromDamage_dkeeps source h _ _) _ _)
 
 /-- 609.7b/614.2 (R26, GAPS 327): the replacement and prevention effects applied to one combat damage
 event are the ones that apply to damage from THAT source (RCtx.reps reads the source as it deals the
@@ -88,8 +131,7 @@ theorem dmgFold_facts (X : RCtx) (g0 : Game) : ∀ (l : List (Nat × Tgt × Nat)
 
 theorem damageR_ok (X : RCtx) (ds asg) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (damageStepR X c.ps.s.g ds asg) c) ∧ Valid₆ (setGame (damageStepR X c.ps.s.g ds asg) c).ps.s := by
-  have f := foldl_dkeeps (fun h a => ReplDmg.primGR (srcOf c.ps.s.g a.1) (X.pick (chooser c.ps.s.g a)) (combatReplacements X c.ps.s.g (srcOf c.ps.s.g a.1)) a.1 h (toPrim a))
-    (fun h a => ReplDmg.primGR_dkeeps _ _ _ _ h _) (shMerge c.ps.s.g (mergeDamageAssignments (asg.filter (dealsNow c.ps.s.g ds))) []) c.ps.s.g
+  have f := damageStepR_dkeeps X c.ps.s.g ds asg
   exact ⟨setGame_inv_of_fresh_le _ c h f.ids f.fresh f.zt, v6_of_back c.ps.s _ (keeps_of_map _ _ f.ids.symm) (fun x hx _ => hx) h6⟩
 
 structure CC where

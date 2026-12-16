@@ -195,7 +195,8 @@ theorem primGR_tk (sp pick rs src) (g : Game) (q : Prim) : (ReplDmg.primGR sp pi
       · rw [primD_tk]; exact hw _ _ _ _
 
 theorem damageStepR_tk (X : RCtx) (g : Game) (ds asg) : (damageStepR X g ds asg).tk = g.tk :=
-  foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g
+  (foldl_tk _ (fun h source => gainFromDamage_tk source h _ _) _ _).trans
+    (foldl_tk _ (fun h a => primGR_tk _ _ _ _ h _) _ g)
 
 theorem discG_tk (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R pl ids g).tk = g.tk := by
   have h1 : (discardTo R pl ids g).tk = g.tk :=

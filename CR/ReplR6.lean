@@ -60,6 +60,9 @@ theorem leave_dest (g : Game) (t : Nat) (z z' : Zone) (m : EntM)
 data's rows and the game's stored rows (stateful included), read from the current game -/
 theorem combat_event (X : RCtx) (g : Game) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) :
     damageStepR X g ds asg =
-      (shMerge g (mergeDamageAssignments (asg.filter (dealsNow g ds))) []).foldl (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (combatReplacements X g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
+      let events := combatDamageEvents g ds asg
+      let batched := batchedLifelinkSources g events
+      let dealt := events.foldl (applyCombatDamage X g batched) g
+      batched.foldl (applyBatchedLifelink g (dealt.evs.drop g.evs.length)) dealt := rfl
 
 end CR.ReplR6

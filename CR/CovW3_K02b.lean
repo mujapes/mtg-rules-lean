@@ -135,18 +135,15 @@ private theorem damageReplacement_prefix (sp : SB.Perm) (pick)
 private theorem damageStepR_prefix (X : RCtx) (base : Game) (dealers : List Nat)
     (assignments : List (Nat × Tgt × Nat)) :
     base.evs <+: (damageStepR X base dealers assignments).evs := by
-  let apply (g : Game) (a : Nat × Tgt × Nat) :=
-    ReplDmg.primGR (srcOf base a.1) (X.pick (chooser base a))
-      (combatReplacements X base (srcOf base a.1)) a.1 g (toPrim a)
-  have each (g : Game) (a : Nat × Tgt × Nat) : g.evs <+: (apply g a).evs :=
-    damageReplacement_prefix _ _ _ _ _ _
-  have batch : ∀ (assignments : List (Nat × Tgt × Nat)) (g : Game),
-      g.evs <+: (assignments.foldl apply g).evs := by
-    intro assignments
-    induction assignments with
-    | nil => intro g; exact List.prefix_refl _
-    | cons a rest ih => intro g; exact (each g a).trans (ih (apply g a))
-  exact batch _ _
+  have foldPrefix {α : Type} (step : Game → α → Game)
+      (each : ∀ g a, g.evs <+: (step g a).evs)
+      (entries : List α) (g : Game) : g.evs <+: (entries.foldl step g).evs := by
+    induction entries generalizing g with
+    | nil => exact List.prefix_refl _
+    | cons a rest ih => exact (each g a).trans (ih (step g a))
+  unfold damageStepR
+  exact (foldPrefix _ (fun g a => damageReplacement_prefix _ _ _ _ _ _) _ _).trans
+    (foldPrefix _ (fun g source => NoBackInTime.gainFromDamage_prefix source g _ _) _ _)
 
 /-- 510.3a: the fight move preserves the old log and appends the damage
 and replacement events that the priority window reads. -/

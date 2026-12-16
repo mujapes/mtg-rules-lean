@@ -57,11 +57,45 @@ theorem combatLifelinkSeparateSources :
       List (Nat × Tgt × Nat)).filter (dealsNow combatLifelinkFixture [1, 2]) =
       [(1, .pl 1, 2), (2, .pl 1, 3)] := by
     simp [dealsNow, protDmgPl, protPl, protQ, lsAllPl, LayerMap.pass_nil, chars, order, List.mergeSort, combatLifelinkFixture, objById]
-  unfold GameValidStack.damageStepR
+  unfold GameValidStack.damageStepR combatDamageEvents
   rw [accepted]
-  simp (disch := decide) [mergeDamageAssignments, shMerge, combatReplacements, absorbCombatRows,
+  have events : shMerge combatLifelinkFixture (mergeDamageAssignments [(1, Tgt.pl 1, 2), (2, Tgt.pl 1, 3)]) [] =
+      [(1, Tgt.pl 1, 2), (2, Tgt.pl 1, 3)] := by decide
+  rw [events]
+  dsimp only
+  have batched : batchedLifelinkSources combatLifelinkFixture [(1, Tgt.pl 1, 2), (2, Tgt.pl 1, 3)] = [] := by decide
+  rw [batched]
+  simp only [List.foldl_cons, List.foldl_nil]
+  simp (disch := decide) [applyCombatDamage,
+    combatReplacements, absorbCombatRows,
     ReplGame.absorbAmounts, combatLifelinkFixture, kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase,
     downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
-    chars, order, List.mergeSort, onBf] <;> decide
+    chars, order, List.mergeSort, onBf, applyBatchedLifelink, dealtBy] <;> decide
+
+/-- One lifelink creature hitting both a creature and a player gains
+life once for the damage actually dealt to both. -/
+theorem combatLifelinkMultipleRecipients :
+    let after := damageStepR {} combatLifelinkFixture [1] [(1, .obj 2, 2), (1, .pl 1, 3)]
+    after.evs = [.dmgObj 1 2 2, .dmgPl 1 1 3 true, .lifeChg 1 (-3), .lifeChg 0 5] := by
+  have accepted : ([(1, Tgt.obj 2, 2), (1, Tgt.pl 1, 3)] :
+      List (Nat × Tgt × Nat)).filter (dealsNow combatLifelinkFixture [1]) =
+      [(1, .obj 2, 2), (1, .pl 1, 3)] := by
+    simp (disch := decide) [dealsNow, protDmg, protFrom, protDmgPl, protPl, protQ,
+      lsAllPl, LayerMap.pass_nil, combatLifelinkFixture, objById, kwP6_eq, lsAllP,
+      lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf, keywordBanMask,
+      l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort] <;> decide
+  unfold GameValidStack.damageStepR combatDamageEvents
+  rw [accepted]
+  have events : shMerge combatLifelinkFixture (mergeDamageAssignments [(1, Tgt.obj 2, 2), (1, Tgt.pl 1, 3)]) [] =
+      [(1, Tgt.obj 2, 2), (1, Tgt.pl 1, 3)] := by decide
+  rw [events]
+  dsimp only
+  have batched : batchedLifelinkSources combatLifelinkFixture [(1, Tgt.obj 2, 2), (1, Tgt.pl 1, 3)] = [1] := by decide
+  rw [batched]
+  simp only [List.foldl_cons, List.foldl_nil]
+  simp (disch := decide) [applyCombatDamage,
+    combatReplacements, absorbCombatRows, ReplGame.absorbAmounts, combatLifelinkFixture,
+    kwP6_eq, lsAllP, lsTag, keywordBanTag, kwpBase, downNow, kwPEffsOf, keywordBanMask,
+    l1, l1Hit, lsAllK, l1G, rowsK, chars, order, List.mergeSort, onBf, applyBatchedLifelink, dealtBy] <;> decide
 
 end CR.WalkLifelink

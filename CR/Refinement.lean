@@ -109,8 +109,10 @@ theorem r86_fallback (g : Game) (d i n c : Nat) (h : permOf g i = none)
 /-- the loop's combat damage asks exactly that chooser for each event (614/616 through `X.pick`) -/
 theorem r86_loop (X : RCtx) (g : Game) (ds asg) :
     damageStepR X g ds asg =
-      (shMerge g (mergeDamageAssignments (asg.filter (dealsNow g ds))) []).foldl
-        (fun h a => ReplDmg.primGR (srcOf g a.1) (X.pick (chooser g a)) (combatReplacements X g (srcOf g a.1)) a.1 h (toPrim a)) g := rfl
+      let events := combatDamageEvents g ds asg
+      let batched := batchedLifelinkSources g events
+      let dealt := events.foldl (applyCombatDamage X g batched) g
+      batched.foldl (applyBatchedLifelink g (dealt.evs.drop g.evs.length)) dealt := rfl
 
 /-! ## Reword 58 (502.2): day/night as each new turn begins -/
 

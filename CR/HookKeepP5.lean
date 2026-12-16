@@ -62,7 +62,8 @@ theorem foldl_hk' {α : Type} (f : Game → α → Game) (hf : ∀ g a, HK g (f 
   | a :: l, g => (hf g a).trans (foldl_hk' f hf l (f g a))
 
 theorem damageStepR_hk (X : RCtx) (g : Game) (ds asg) : HK g (damageStepR X g ds asg) :=
-  foldl_hk' _ (fun h a => primGR_hk _ _ _ _ h _) _ g
+  (foldl_hk' _ (fun h a => primGR_hk _ _ _ _ h _) _ g).trans
+    (foldl_hk' _ (fun h source => gainFromDamage_hk source h _ _) _ _)
 
 theorem tmove_hk(R : Rules) (hR : ∀ y, HKD (R.eff y)) (m : TMove) (c : CS) : WK c.ps.s (m.apply R c).ps.s := by
   cases m with

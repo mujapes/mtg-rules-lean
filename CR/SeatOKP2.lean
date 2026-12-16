@@ -30,13 +30,24 @@ theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
       · exact hw _ _ _ _
       · exact primD_seats _ _ _ _ (hw _ _ _ _)
 
-theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
+theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) (batched : List Nat) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
-      Seats n (l.foldl (fun h a => ReplDmg.primGR (srcOf g0 a.1) (X.pick (chooser g0 a)) (combatReplacements X g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
+      Seats n (l.foldl (applyCombatDamage X g0 batched) g)
   | [], _, h => h
   | a :: l, g, h => by
     simp only [List.foldl_cons]
-    exact dmgFoldD_seats X g0 l _ (primGR_seats _ _ _ _ g _ h)
+    exact dmgFoldD_seats X g0 batched l _ (primGR_seats _ _ _ _ g _ h)
+
+private theorem batchedLifelink_seats {n : Nat} (base : Game) (events : List Event) :
+    ∀ (sources : List Nat) (g : Game), Seats n g →
+      Seats n (sources.foldl (applyBatchedLifelink base events) g)
+  | [], _, h => h
+  | source :: rest, g, h => by
+    apply batchedLifelink_seats base events rest
+    intro o found
+    change o ∈ (gainFromDamage source g _ _).objs at found
+    rw [gainFromDamage_objs] at found
+    exact h o found
 
 /-- 608.2b masking only drops instructions -/
 theorem EffI.mask_seatOK {n : Nat} (ok okP : Nat → Bool) : ∀ (e : EffI), e.seatOK n → (e.mask ok okP).seatOK n
@@ -405,7 +416,7 @@ theorem cmove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
     exact window_seats R.abil _ _ _ (drawC_seats X hX ap _ h)
   | fight dp asg =>
     simp only [CMove.apply0]; split
-    · exact dmgFoldD_seats X _ _ _ h
+    · exact batchedLifelink_seats _ _ _ _ (dmgFoldD_seats X _ _ _ _ h)
     · exact h
 
 /-- THEOREM: in the whole combat loop (casting, abilities, priority, resolution with targets,
