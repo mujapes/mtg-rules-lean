@@ -367,8 +367,11 @@ private def storeWindow (state : ConcurrentGame) (marker : Nat) (next : StackWin
     nextAbilityEntry := max state.nextAbilityEntry next.state.cc.c.ps.s.efresh }
 
 private def loadWindow (state : ConcurrentGame) (window : StackWindow) : StackWindow :=
-  { window with state.cc.c.pools := state.pools, state.cc.c.snow := state.snow
-                state.cc.c.ps.s.efresh := max state.nextAbilityEntry window.state.cc.c.ps.s.efresh }
+  { window with
+    state.cc.c.pools := state.pools
+    state.cc.c.snow := state.snow
+    state.cc.c.ps.s.efresh := max state.nextAbilityEntry window.state.cc.c.ps.s.efresh
+    state.cc.prot := fun battle => (recordedBattleProtector state.game battle).or (window.state.cc.prot battle) }
 
 def applyStackPass (table : Table) (abil : GO → List GPat)
     (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame) : ConcurrentGame :=
@@ -495,6 +498,83 @@ def announceOnStack (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → O
         storeWindow state marker { window with state := result, passed }
     else state
 
+/-- Enter the marked player's untap step using the ordinary turn-entry
+actions and a new seating snapshot. -/
+def beginMarkedTurn (rules : Rules) (context : RCtx) (state : ConcurrentGame)
+    (window : StackWindow) : StackWindow :=
+  let original := (loadWindow state window).state
+  let position : TurnPos := ⟨original.pos.turn + 1, window.marker.holder, .untap⟩
+  let before := { original with cc.c.ps.s.g := state.game }
+  let waiting := withXqT [] rules.table.n position (fsOf before)
+  let waiting := { waiting with g.xturns := state.game.xturns }
+  let skipped := rules.skips position || (skipReplacement waiting.g position).isSome
+  let entered := if skipped then
+      { waiting with g := ReplGame.skipWb waiting.g (skipWriteSeat waiting.g position) .untap }
+    else entW rules context position
+      (thenW rules context position (thenSrc waiting.g) { waiting with g := ReplGame.clrSk waiting.g })
+  let priority : PS := { s := entered, active := position.active, holder := position.active,
+                          passes := 0, stepDone := true }
+  { window with
+    state := { pos := position, dn := original.dn, turnNo := original.turnNo + 1
+               cc := { c := { original.cc.c with ps := priority, pools := emptyPools original.cc.c.pools }
+                       prot := original.cc.prot, joined := entered.g.joinAtk.length
+                       joinedB := entered.g.joinBlk.length, joinedR := entered.g.reatk.length } }
+    passed := [] }
+
+theorem begun_marker_has_untap (rules : Rules) (context : RCtx) (state : ConcurrentGame)
+    (window : StackWindow) :
+    (beginMarkedTurn rules context state window).state.pos.step = .untap ∧
+      (beginMarkedTurn rules context state window).state.pos.active = window.marker.holder ∧
+      (beginMarkedTurn rules context state window).passed = [] := ⟨rfl, rfl, rfl⟩
+
+def initialGame (options : MP) (rules : Rules) (context : RCtx) (startingPlayer : Nat) (base : FC) :
+    ConcurrentGame :=
+  let game := withCombatRanges base.cc.c.ps.s.g options.rng
+  let windows := (initialMarkers game startingPlayer).map fun marker =>
+    { marker, state := { base with pos.turn := 0, turnNo := 0 } }
+  windows.foldl (fun shared window =>
+    storeWindow shared window.marker.number (beginMarkedTurn rules context shared window))
+      { game, windows, pools := base.cc.c.pools, snow := base.cc.c.snow }
+
+def synchronizeMarkers (state : ConcurrentGame) (markers : List Marker) : ConcurrentGame :=
+  { state with windows := markers.filterMap fun marker =>
+      (state.windows.find? (·.marker.number == marker.number)).map fun window => { window with marker } }
+
+def beginReadyTurns (rules : Rules) (context : RCtx) (state : ConcurrentGame) : ConcurrentGame :=
+  let ready := state.windows.filter (fun window =>
+    mayStart state.game (state.windows.map (·.marker)) window.marker)
+  ready.foldl (fun shared window =>
+    let active := { window with marker.takingTurn := true }
+    storeWindow shared active.marker.number (beginMarkedTurn rules context shared active)) state
+
+/-- Finish one active marker turn and begin the waiting turns that
+are now far enough apart. -/
+def closeMarkedTurn (rules : Rules) (context : RCtx) (state : ConcurrentGame) (marker : Marker) : ConcurrentGame :=
+  beginReadyTurns rules context (synchronizeMarkers state
+    (finishTurn state.game (state.windows.map (·.marker)) marker))
+
+/-- Advance inside the selected marker's turn. At a turn boundary,
+hand off the marker before entering anybody else's next turn. -/
+def advanceMarkedStep (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (context : RCtx) (attacked : Bool) (state : ConcurrentGame) (marker : Nat) (input : FIn) :
+    ConcurrentGame :=
+  match state.windows.find? (·.marker.number == marker) with
+  | none => state
+  | some window =>
+    let base := (loadWindow state window).state
+    let board := { state.game with
+      apl := base.pos.active
+      tst := base.cc.c.ps.s.g.tst
+      xq := base.cc.c.ps.s.g.xq }
+    let localState := { base with cc.c.ps.s.g := board }
+    if !window.marker.takingTurn || !localState.cc.c.ps.stepDone then state
+    else if !holdC rules localState && (pnext rules attacked (fsOf localState)).turn != localState.pos.turn then
+      closeMarkedTurn rules context state window.marker
+    else
+      let next := mstep options rules ctr cpy dest tgt legal context attacked localState input
+      storeWindow state marker { window with state := next, passed := [] }
+
 theorem announcement_outside_selected_stack (options : MP) (rules : Rules)
     (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt)
     (legal : Game → Tgt → Bool) (context : RCtx) (advance : Bool)
@@ -544,5 +624,32 @@ example :
   let right := cast 2
   (wrong.windows.map (·.state.cc.c.ps.s.stack) == [[], [(15, 0)]]) &&
     (right.windows.map (·.state.cc.c.ps.s.stack) == [[], [(20, 0), (15, 0)]])
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let game : Game := { objs := [], pls := List.replicate 12 player, fresh := 0 }
+  let rules : Rules :=
+    { table := ⟨12, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let base : FC := { pos := ⟨1, 0, .untap⟩
+                     cc := { c := { pools := List.replicate 12 {}
+                                    ps := { s := { g := game }, active := 0, holder := 0, passes := 0 } } } }
+  let first := initialGame defaultOptions rules {} 0 base
+  let clean := fun (state : ConcurrentGame) marker =>
+    { state with windows := state.windows.map fun window =>
+      if window.marker.number == marker then
+        { window with state.pos.step := .cleanup, state.cc.c.ps.stepDone := true }
+      else window }
+  let advance := fun marker state =>
+    advanceMarkedStep defaultOptions rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} false (clean state marker) marker (.m .pass)
+  let blocked := advance 1 first
+  let reopened := advance 2 blocked
+  (first.windows.map (·.marker.holder) == [0, 4, 8]) &&
+    (blocked.windows.map (·.marker.takingTurn) == [false, true, true]) &&
+    (reopened.windows.map (·.marker.holder) == [1, 5, 8]) &&
+    (reopened.windows.map (·.marker.takingTurn) == [true, false, true]) &&
+    (reopened.windows.head?.map (·.state.pos.step) == some .untap)
 
 end CR.GrandMelee

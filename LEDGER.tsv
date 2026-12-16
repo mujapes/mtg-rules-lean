@@ -2979,19 +2979,19 @@ rule	class	status	theorem	needs	note
 807.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-807.4	behaviour	partial	GrandMelee.initial_marker_count; GrandMelee.start_ready_marker_state	Turn-marker schedule	The model starts simultaneous marked turns and advances waiting markers. Running multiple canonical turn windows remains open.
+807.4	behaviour	partial	GrandMelee.initial_marker_count; GrandMelee.start_ready_marker_state	Turn-marker schedule	Marked turns share the game state. Entering untap and advancing each marked step use the existing turn machinery. Automatic extra-turn queue integration and broader input routing remain open.
 807.4a	behaviour	partial	GrandMelee.initial_marker_count	Initial turn-marker schedule	The initial schedule has one marker per full group of four live players.
-807.4b	behaviour	partial	GrandMelee.initial_marker_position	Initial turn-marker schedule	Markers are numbered from the starting seat and seated at intervals of four. Each initial marker is active.
+807.4b	behaviour	partial	GrandMelee.initial_marker_position	Initial turn-marker schedule	Markers are numbered from the starting seat, placed every four seats, and begin their canonical untap steps together.
 807.4c	behaviour	partial	GrandMelee.passed_marker_waits; GrandMelee.departed_turn_keeps_marker; GrandMelee.departed_waiting_marker_passes	Turn-marker schedule	A departed holder’s active turn keeps its marker, and a waiting marker passes immediately to the next live seat.
 807.4d	behaviour	partial	GrandMelee.marker_blocks_start	Turn-marker schedule	A waiting marker cannot begin with another marker in the next three live seats.
 807.4e	behaviour	partial	GrandMelee.departure_candidate_lowest	Turn-marker departure schedule	Departures identify markers on their right. Simultaneous candidate markers are ordered by marker number.
 807.4f	behaviour	partial	GrandMelee.designating_keeps_numbers	Turn-marker departure schedule	Already marked removals are excluded from the count used to determine additional removals.
 807.4g	behaviour	partial	GrandMelee.remove_marker_numbers	Turn-marker departure schedule	Waiting removals are processed immediately. Active markers are removed at turn completion and extra removal designations move right.
-807.4h	behaviour	open		B2	
+807.4h	behaviour	proved-guarded	CovB2_Range.frozen_range_seating; GameValidAll.withXqT_combat_range_rows	Configured Grand Melee range snapshot	A departure does not bring the seats on either side into range until the next marked turn starts.
 807.4i	behaviour	partial	GrandMelee.extra_turn_after_removal	Marker scheduling for an extra turn	An extra turn starts, waits with its holder, or is deferred based on marker spacing and pending removal. End-to-end extra-turn queues remain open.
 807.4j	behaviour	partial	GrandMelee.extra_turn_without_marker	Marker scheduling for an extra turn	Without the current marker the request is deferred until before the player’s next turn. Canonical turn queue integration remains open.
 807.5	behaviour	open		B2	
-807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack; GrandMelee.pass_stack_outside	Individual marker stack windows	An eligible window skips seats outside its influence during passes and resolves its own top entry against the shared game. Turn boundaries and other inputs still need routing.
+807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack; GrandMelee.pass_stack_outside	Individual marker stack windows	An eligible window skips seats outside its influence during passes and resolves its own top entry against the shared game. Marker handoffs and explicit announcements use separate transitions. Other inputs still need routing.
 807.5b	behaviour	partial	GrandMelee.legal_stack_choice; GrandMelee.conflicting_stack_requirements; GrandMelee.selected_stack_matches_origin; GrandMelee.selected_stack_matches_target	Stack destination schema	Explicit-target cast and activation inputs route to one legal stack before ordinary announcement and payment. Trigger origins and resolver-created entries still need automatic routing.
 808.1	behaviour	proved	TeamR104.team_over	B2	
 808.2	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
