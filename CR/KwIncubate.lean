@@ -102,7 +102,8 @@ private def physicalIncubator (frontName id : Nat) (g : Game) : Bool :=
     onBf o && o.token && o.lay == Lay.tdfc && o.nrm.any (·.name == frontName) && !o.alt.isEmpty)
 
 private def wearIncubatorBack (id : Nat) (g : Game) (o : GO) : GO :=
-  if o.p.id == id && onBf o && TransformLoop.backUp g id then
+  if o.p.id == id && onBf o && TransformLoop.backUp g id &&
+      !TransformFace.hasTransformComponents g id then
     match o.alt.head? with
     | none => o
     | some back =>
@@ -120,7 +121,7 @@ private theorem wearIncubatorBack_kept (id : Nat) (g : Game) : Kept (wearIncubat
 def transformIncubator (frontName id : Nat) : EffI :=
   let allowed := fun g => physicalIncubator frontName id g && !TransformLoop.backUp g id && !downNow g id
   .look (fun g => if allowed g then 1 else 0) fun can =>
-    if can = 1 then .seq (TransformFace.transformF (fun g t => t == id && allowed g) (fun _ _ => none) id)
+    if can = 1 then .seq (TransformFace.physicalFaceTurn (fun g t => t == id && allowed g) (fun _ _ => none) id)
       (.gen (wearIncubatorBack id) (fun g => g) (wearIncubatorBack_kept id)
         (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
     else .prims 0 []
@@ -153,6 +154,13 @@ theorem finishDownEntry_book (id : Nat) : BookOnly (finishDownEntry id) := by
   intro g
   unfold finishDownEntry
   split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+
+#guard
+  let g : Game := { objs := [], pls := [], fresh := 1 }
+  let created := (incubateFaces 1 2 3 4 0 2).run g
+  let flipped := (transformIncubator 1 1).run created
+  (objById flipped 1).any (fun o => o.p.name == 3 && o.p.tough == 2 && o.p.plus == 2) &&
+    TransformLoop.backUp flipped 1
 
 /-- 708.3, 701.40a, 701.58a: establish the prospective face-down
 profile before the replacement-aware move. -/

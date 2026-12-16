@@ -353,7 +353,7 @@ private def recordFaceTurn (id : Nat) (converted : Bool) : EffI :=
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 private def available (can : Game → Nat → Bool) (g : Game) (id : Nat) (converted : Bool) : Bool :=
-  canTurnOver can g id converted && (findBf g id).isSome && !(g.out.any (·.1 == id))
+  canTurnOver can g id converted && physicalTurnAllowed g id && !hasTransformComponents g id
 
 /-- Configure the “as this permanent transforms” text by its new face.
 The choice is part of the turn and completes before its event is emitted.
@@ -386,14 +386,12 @@ def faceChangedSince (g : Game) (id since : Nat) : Bool :=
 ability went on the stack or the delayed ability was created. -/
 def guardedFaceTurn (can : Game → Nat → Bool) (face : Nat → Bool → Option FaceC)
     (id since : Nat) (converted : Bool) : EffI :=
-  transformF (fun g i => (findBf g i).isSome && can g i && !faceChangedSince g i since)
-    face id converted
+  physicalFaceTurn (fun g i => can g i && !faceChangedSince g i since) face id converted
 
 theorem guardedFaceTurn_ignores (can face id since converted) (g : Game)
     (already : faceChangedSince g id since = true) :
     (guardedFaceTurn can face id since converted).run g = g := by
-  apply tfF_cant
-  simp [already]
+  simp [guardedFaceTurn, physicalFaceTurn, already, EffI.run, runPrims]
 
 /-- 701.27f: apply the description to the permanent after either face-change action. -/
 def turnsInto (v : GV) (id : Nat) (qualifies : GO → Bool) (event : Event) : Bool :=
