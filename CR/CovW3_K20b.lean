@@ -23,9 +23,12 @@ def phUntilE (src ctl k t : Nat) : EffI :=
     if b = 1 then .seq (.book (untilB t) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)) (.delay src ctl k ⟨.once, some (t, .phased)⟩ (leavesPat src))
     else .prims 0 []
 
-/-- 610.4: the second one-shot effect: phase in the referred permanent (refOf: the delayed trigger's reference) -/
+/-- Request a phase-in only for the still-present phased reference. -/
 def phBackE (y : Nat × Nat) : EffI :=
-  .look (fun g => refOf g y) fun i => .book (fun g => { g with phq := g.phq ++ [([i], false)] }) (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+  .look (fun g => ((currentReturnReference g y .phased).map Nat.succ).getD 0) fun
+    | 0 => .prims 0 []
+    | id + 1 => .book (fun g => { g with phq := g.phq ++ [([id], false)] })
+        (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 /-- THEOREM (610.4b, 610.4c): if src has already left the battlefield when the effect would phase t out,
 nothing happens -/
@@ -69,20 +72,12 @@ theorem phaseOutBeforeEvent_requests (g : Game) (cursor target : Nat) (event : E
     Bool.and_self, ite_true]
   simp [untilB, phUntil]
 
-/-- Locate the beginning of a cast by its new stack identity.
-The cursor starts at the next event, so it includes events during payment. -/
-def spellPhaseCursor (g : Game) (spell : Nat) : Option Nat :=
-  g.evs.zipIdx.findSome? fun (event, index) =>
-    match event with
-    | .zone _ id origin .stack => if id == spell && origin != .stack then some (index + 1) else none
-    | _ => none
-
 def phaseOutBeforeSpellEvent (spell target : Nat) (event : Event → Bool) : EffI :=
-  .look (fun g => (spellPhaseCursor g spell).getD 0) fun cursor =>
+  .look (fun g => (spellEntryCursor g spell).getD 0) fun cursor =>
     if cursor = 0 then .prims 0 [] else phaseOutBeforeEvent cursor target event
 
 theorem phaseOutBeforeSpellEvent_at_cursor (g : Game) (spell target cursor : Nat) (event : Event → Bool)
-    (found : spellPhaseCursor g spell = some (cursor + 1)) :
+    (found : spellEntryCursor g spell = some (cursor + 1)) :
     (phaseOutBeforeSpellEvent spell target event).run g =
       (phaseOutBeforeEvent (cursor + 1) target event).run g := by
   simp [phaseOutBeforeSpellEvent, EffI.run, found]
@@ -103,7 +98,9 @@ theorem request_phases_out (g : Game) (t : Nat) (o : GO) (ho : o ∈ g.objs) (hi
 permanent phased out directly comes back (it is not taken in otherwise: 610.4a, a permanent that
 phased in by another effect is no longer phased out directly) -/
 theorem back_requests (y : Nat × Nat) (g : Game) :
-    ((phBackE y).run g).phq = g.phq ++ [([refOf g y], false)] := rfl
+    ((phBackE y).run g).phq =
+      g.phq ++ (currentReturnReference g y .phased).toList.map (fun id => ([id], false)) := by
+  cases ref : currentReturnReference g y .phased <;> simp [phBackE, ref, EffI.run, runPrims]
 
 /-- THEOREM (610.4, 702.26a): the loop carries out a single phasing request right after the effect
 (phApply, first step of sxoRun): the objects are those of that request's phasing, the request is
