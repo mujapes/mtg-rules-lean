@@ -98,12 +98,14 @@ def siegeDefeatRow : KT where
     if o.p.siege && lastDefenseRemoved o.p.id event then some o.p.id else none
 
 def configureSiegeDefeat (rules : Rules) (g : Game) : Option (Rules × Game) :=
-  let index := g.kwT.length
+  let installed := g.kwT.findIdx? (fun row => row.flag == siegeDefeatFlag)
+  let index := installed.getD g.kwT.length
   let effect := fun key =>
     if isKT key && !isGT key && ktJ key == index then siegeDefeat key.1 (ktC key)
     else rules.eff key
   if index < 64 ∧ rules.table.n ≤ 64 then
-    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [siegeDefeatRow] })
+    let rows := if installed.isSome then g.kwT else g.kwT ++ [siegeDefeatRow]
+    some ({ rules with eff := effect }, { g with kwT := rows })
   else none
 
 theorem siegeDefeatRow_matches (parameter before : Nat) (g : Game) (o : GO)
@@ -208,6 +210,13 @@ private def siegeDefeatRules : Rules :=
       (findBf stillOnStack.g 0).isSome &&
       (findBf afterLeaving.g 0).isNone && freeTransformedFor resolved.g 0 1 &&
       (findBf activatedOnly.g 0).isNone && (findBf sourceless.g 0).isNone
+
+#guard
+  (configureSiegeDefeat siegeDefeatRules siegeDefeatGame).any fun (rules, ready) =>
+    (configureSiegeDefeat rules ready).any fun (reconfigured, board) =>
+      let defeated := prim 3 board (.dmg 0 4)
+      let waiting := collect reconfigured.abil board defeated defeated.evs
+      board.kwT.length == ready.kwT.length && waiting.length == 1
 
 private def siegeDefeatCast : FC :=
   let game := (siegeDefeat 0 0).run siegeDefeatGame
