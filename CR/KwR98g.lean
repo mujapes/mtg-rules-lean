@@ -16,21 +16,16 @@ transitions produce, for every game state.
 namespace CR.KwR98g
 open CR CR.Gm
 
-/-- THEOREM (702.20b): declaring attackers leaves every object with vigilance exactly as it was (in
-particular an attacking creature with vigilance does not become tapped) -/
-theorem vigilance_untouched (r : Decl.Rules Nat) (fa : FA) (A : List Nat) :
-    ∀ o ∈ (declare r fa A).fs.ps.s.g.objs, o.p.has SB.Flag.vigil = true → o ∈ fa.fs.ps.s.g.objs := by
-  intro o ho hv
-  unfold declare at ho
-  split at ho
-  · simp only [tapIds, List.mem_map] at ho
-    obtain ⟨o0, h0, rfl⟩ := ho
-    by_cases hi : (onBf o0 && A.contains o0.p.id && !o0.p.has SB.Flag.vigil) = true
-    · rw [if_pos hi] at hv ⊢
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hi
-      simp [SB.Perm.has] at hv; simp [SB.Perm.has] at hi; rw [hi.2] at hv; cases hv
-    · rw [if_neg hi]; exact h0
-  · exact ho
+/-- 702.20b: vigilance at the start of declaration leaves the creature untapped. -/
+theorem vigilance_untouched (r : Decl.Rules Nat) (fa : FA) (A : List Nat)
+    (o : GO) (member : o ∈ fa.fs.ps.s.g.objs)
+    (vigilance : (kw6 fa.fs.ps.s.g o).testBit SB.Flag.vigil = true) :
+    o ∈ (declare r fa A).fs.ps.s.g.objs := by
+  unfold declare
+  split
+  · simp only [tapIds, List.mem_map]
+    exact ⟨o, member, by simp [vigilance]⟩
+  · exact member
 
 /-- the object-level part of a dealt damage event (no lifelink): the damaged permanent gets `hitR` -/
 theorem primD_obj (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat) (hl : sp.has SB.Flag.lifelink = false)

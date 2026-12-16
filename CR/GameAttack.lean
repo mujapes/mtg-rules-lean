@@ -24,7 +24,7 @@ def eligible (g : Game) (ap : Nat) : List Nat :=
   (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped && (!o.p.has SB.Flag.sick || (kw6 g o).testBit SB.Flag.haste) && !(kw6 g o).testBit SB.Flag.defender && !o.p.hasType SB.CT.battle).map (·.p.id)
 
 def tapIds (as : List Nat) (g : Game) : Game :=
-  { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !o.p.has SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }
+  { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !(kw6 g o).testBit SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }
 
 /-- may declare now: declare attackers step, before anyone acted, nothing declared yet -/
 def canDeclare (fa : FA) : Bool :=
@@ -53,18 +53,17 @@ theorem declared_eligible (r : Decl.Rules Nat) (fa : FA) (A : List Nat) (h : dec
     exact Decl.subs_sub _ _ hl.1.1
   · simp_all
 
-/-- 508.1f: declared attackers are tapped -/
-theorem declared_tapped (r : Decl.Rules Nat) (fa : FA) (A : List Nat) (h : declare r fa A ≠ fa) :
-    ∀ o ∈ (declare r fa A).fs.ps.s.g.objs, onBf o = true → o.p.id ∈ (declare r fa A).attackers → o.p.has SB.Flag.vigil = false → o.p.tapped = true := by
-  unfold declare at *
+/-- 508.1f: a declared creature without vigilance at declaration time is tapped. -/
+theorem declared_tapped (r : Decl.Rules Nat) (fa : FA) (A : List Nat) (h : declare r fa A ≠ fa)
+    (o : GO) (member : o ∈ fa.fs.ps.s.g.objs) (onBoard : onBf o = true)
+    (attacks : o.p.id ∈ A) (noVigilance : (kw6 fa.fs.ps.s.g o).testBit SB.Flag.vigil = false) :
+    { o with p.tapped := true } ∈ (declare r fa A).fs.ps.s.g.objs := by
+  unfold declare
   split
-  · intro o ho hb hm hv
-    simp only [tapIds, List.mem_map] at ho
-    obtain ⟨o0, _, rfl⟩ := ho
-    by_cases hi : (onBf o0 && A.contains o0.p.id && !o0.p.has SB.Flag.vigil) = true
-    · rw [if_pos hi]
-    · exfalso; rw [if_neg hi] at hb hm hv; apply hi; simp only [Bool.and_eq_true, List.contains_iff_mem, Bool.not_eq_true']; exact ⟨⟨hb, by simpa using hm⟩, hv⟩
-  · rename_i hc; rw [if_neg hc] at h; exact absurd rfl h
+  · simp only [tapIds, List.mem_map]
+    exact ⟨o, member, by simp [onBoard, attacks, noVigilance]⟩
+  · rename_i illegal
+    exact (h (by simp [declare, illegal])).elim
 
 /-- 508.8: no attackers declared -> the step after declare attackers is end of combat -/
 theorem no_attackers_skip (t abil eff) (fa : FA) (d) (hs : fa.fs.pos.step = .attackers)
