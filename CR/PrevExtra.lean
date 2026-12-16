@@ -1,4 +1,5 @@
 import CR.Shields
+import CR.ReplGame
 /-!
 # 615.5 / 615.12 / 615.12a prevention shields with an additional effect
 A shield may carry an extra effect parameterised by the amount prevented (615.5); it happens
@@ -44,4 +45,57 @@ theorem conserve {E} (u : Bool) (d : Nat) (xs : List (XSh E)) : (run u d xs).1 +
   induction xs generalizing d with
   | nil => simp [run]
   | cons x xs ih => simp only [run]; have := ih (apply u d x.sh).1; have := Prev.conserve u d x.sh; omega
+/-! ## Additional effects in the replacement-aware resolution path -/
+
+open CR CR.Gm CR.GameValid CR.ReplOne
+
+/-- Read the applied prevention rows in the order of the replacement
+trace, before write-back can remove a spent row. -/
+def preventionAmounts (g : Game) (event : REv) : List (Nat × Nat) :=
+  let candidates := ReplGame.effectDamageRows g
+  (ReplGame.traceF (ReplGame.pickG g) candidates.length candidates event).filterMap fun (tag, before, after) =>
+    if ReplGame.prevRowAt g event tag then some (tag, before - after) else none
+
+def preventionAftermath (extra : Nat → Nat → EffI) : List Nat → EffI
+  | row :: amount :: rest => .seq (extra row amount) (preventionAftermath extra rest)
+  | _ => .prims 0 []
+
+private theorem replaceLookN (read : Game → List Nat) (next : List Nat → EffI)
+    (n index : Nat) (acc : List Nat) :
+    ReplGame.replT (ReplGame.lookN read n index acc next) =
+      ReplGame.lookN read n index acc (fun values => ReplGame.replT (next values)) := by
+  induction n generalizing index acc with
+  | zero => rfl
+  | succ n beyond => simp [ReplGame.lookN, ReplGame.replT, beyond]
+
+/-- 615.5: resolve the damage instruction, then run each configured
+prevention effect's continuation with its own amount prevented. -/
+def damageWithPreventionEffects (source : Nat) (damage : Prim) (extra : Nat → Nat → EffI) : EffI :=
+  ReplGame.lookL (fun g => (preventionAmounts g (.prim source damage)).flatMap
+    (fun (row, amount) => [row, amount])) fun payments =>
+      .seq (.prims source [damage]) (preventionAftermath extra payments)
+
+theorem damageWithPreventionEffects_order (source : Nat) (damage : Prim)
+    (extra : Nat → Nat → EffI) (g : Game) :
+    let paid := (preventionAmounts g (.prim source damage)).flatMap (fun (row, amount) => [row, amount])
+    (ReplGame.replT (damageWithPreventionEffects source damage extra)).run g =
+      (ReplGame.replT (preventionAftermath extra paid)).run
+        ((ReplGame.replacePrimitive source damage).run g) := by
+  dsimp only
+  simp only [damageWithPreventionEffects, ReplGame.lookL, ReplGame.replT, replaceLookN, EffI.run]
+  rw [ReplGame.lookN_run _ _ _ _ 0 [] (by omega)]
+  simp [EffI.run, runPrims]
+
+private def preventionExtraExample : Game :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [], pls := [player], fresh := 1, ext := fun tag =>
+      if tag = ReplGame.rTag then [[-1, 0, 1, 0, -1, -1, 1, 2, 0, -1, 0]] else [] }
+
+#guard
+  let e := damageWithPreventionEffects 7 (.dmgPl 0 3 false) fun row prevented =>
+    if row == 0 then .prims 7 [.life 0 (prevented : Int)] else .prims 7 []
+  let result := (ReplGame.replT e).run preventionExtraExample
+  (result.pls[0]?).any (·.life == 21) &&
+    result.evs.reverse.take 2 == [.lifeChg 0 2, .lifeChg 0 (-1)]
+
 end CR.PrevExtra
