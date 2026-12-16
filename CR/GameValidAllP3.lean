@@ -894,28 +894,26 @@ theorem specialActionPayLife_objs (player amount : Nat) (c : CS) :
       split <;> rfl
     exact (step _).trans (ReplGame.wbG_book trace c.ps.s.g).1
 
+theorem specialActionPayLife_dkeeps (player amount : Nat) (c : CS) :
+    DKeeps c.ps.s.g (specialActionPayLife player amount c).ps.s.g := by
+  unfold specialActionPayLife
+  dsimp only [setGame]
+  split
+  · exact DKeeps.refl _
+  · let event := ReplOne.REv.prim player (.life player (-(amount : Int)))
+    let trace := ReplGame.traceG c.ps.s.g event
+    have store : DKeeps c.ps.s.g (ReplGame.wbG trace c.ps.s.g) := by
+      unfold ReplGame.wbG
+      split <;> exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+    exact store.trans (prim_dkeeps player _ _)
+
 theorem specialActionPayLife_ok (player amount : Nat) (c : CS)
     (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (specialActionPayLife player amount c) ∧
       Valid₆ (specialActionPayLife player amount c).ps.s := by
-  unfold specialActionPayLife
-  dsimp only
-  split
-  · exact ⟨h, h6⟩
-  ·
-    let event := ReplOne.REv.prim player (.life player (-(amount : Int)))
-    let trace := ReplGame.traceG c.ps.s.g event
-    let after := ReplGame.wbG trace c.ps.s.g
-    have store := ReplGame.wbG_book trace c.ps.s.g
-    have step (loss : Int) :
-        Inv (setGame (prim player after (.life player loss)) c) ∧
-        Valid₆ (setGame (prim player after (.life player loss)) c).ps.s := by
-      have d := prim_dkeeps player after (.life player loss)
-      have ids := d.ids.trans (congrArg (List.map _) store.1)
-      exact ⟨setGame_inv_of_fresh_le _ c h ids (Nat.le_trans store.2.1 d.fresh)
-          (d.zt.trans (congrArg (List.map _) store.1)),
-        v6_of_back c.ps.s _ (keeps_of_map _ _ ids.symm) (fun x hx _ => hx) h6⟩
-    exact step _
+  have keeps := specialActionPayLife_dkeeps player amount c
+  exact ⟨setGame_inv_of_fresh_le _ c h keeps.ids keeps.fresh keeps.zt,
+    v6_of_back c.ps.s _ (keeps_of_map _ _ keeps.ids.symm) (fun x hx _ => hx) h6⟩
 
 def specialActionBase (action : SAct) (pos : TurnPos) (c : CS) (player : Nat) : CS :=
   let paid := specialActionPaid action pos c player

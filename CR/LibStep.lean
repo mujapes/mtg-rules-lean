@@ -31,7 +31,7 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
     (hu : ∀ i, Rel s.cc.c.ps.s (setGame (upBoard R s.cc.c.ps.s.g i) s.cc.c).ps.s)
     (hf : ∀ R' fd alt nm sp ad gx pl n, Rel s.cc.c.ps.s (setGame (phyG pl n (xcMark R' nm (castMark R' fd alt nm s.cc.c.ps.s.g sp ad gx))) s.cc.c).ps.s)   -- R44: with the Phyrexian life payment
     (hsa : ∀ kd i owner a pl k, Rel s.cc.c.ps.s (setGame (saK kd owner s.cc.c.ps.s.g (saG s.cc.c.ps.s.g i owner a)) (saPaid s.cc.c pl k)).ps.s)   -- W2c: with the kind's bookkeeping (saK)
-    (hgs : ∀ (sa : SAct) pl, Rel s.cc.c.ps.s (setGame (sa.run pl s.cc.c.ps.s.g) s.cc.c).ps.s)
+    (hgs : ∀ k pl, Rel s.cc.c.ps.s (specialActionBase (R.sa k) s.pos s.cc.c pl).ps.s)
     (hbring : ∀ (w : WG) player id, Rel w
       { w with g := bringOut w.g player (fun card => card.p.id == id) .hand })
     (hdiscard : ∀ (w : WG) player id, Rel w { w with g := specialDiscardG w.g player id })
@@ -101,7 +101,7 @@ by
       · unfold fcRound
         apply trans (hm _ _ _ _)
         apply trans (ht _ _ _ _ _)
-        have base := hgs (specialActionAt (R.sa k) s.pos) pl
+        have base := hgs k pl
         unfold specialActionApply
         apply trans (hDelayed _ _)
         unfold specialActionMove
