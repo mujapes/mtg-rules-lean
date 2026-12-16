@@ -47,6 +47,14 @@ theorem protNow_keep (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : pr
     (hok : protOK g b p = true) : protNow g prot b = some p := by
   simp [protNow, currentBattleProtector, hd, hok]
 
+/-- 310.9e: the attack-target reader retrieves the player who
+actually received the battle's protector designation. -/
+theorem recorded_protector_defends (g : Game) (battle player : Nat)
+    (allowed : protOK (setBattleProtector g battle player) battle player = true) :
+    let recorded := setBattleProtector g battle player
+    defOf recorded (recordedBattleProtector recorded) (.battle battle) = some player := by
+  exact protNow_keep _ _ _ _ (recordedBattleProtector_set g battle player) allowed
+
 theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf : f p = true) :
     ((List.range n).find? f).isSome = true := by
   rw [Option.isSome_iff_exists]
