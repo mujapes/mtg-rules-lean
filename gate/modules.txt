@@ -486,6 +486,7 @@ CR/Goad
 CR/GoadGame
 CR/GoadRegen
 CR/GoadReq
+CR/GrandMelee
 CR/GrantForm
 CR/GraveCastLoop
 CR/GraveCastStatics

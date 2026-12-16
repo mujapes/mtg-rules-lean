@@ -19,7 +19,7 @@ def dies (g : G) (o : Perm) : Bool :=
   (o.isLegendary && g.bf.any fun o' => o'.isLegendary && sameNmVia g.nameClass o'.name o.name && o'.ctrl == o.ctrl && before g o' o) ||
   (match o.worldTs with                                                  -- 704.5k
     | none => false
-    | some t => g.bf.any fun x => x.id != o.id && g.worldInRange o x && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||
+    | some t => g.bf.any fun x => x.id != o.id && g.worldInRange o.ctrl x && (match x.worldTs with | some u => decide (t ≤ u) | none => false)) ||
   (match o.sagaFinal with                                                -- 704.5s
     | none => false
     | some f => decide (f ≤ o.lore) && !o.chapterPending) ||
@@ -203,20 +203,20 @@ theorem settled (g : G) :
 /-- 704.5k/801.12: after the loop no two world permanents remain within each other’s range. -/
 theorem world_unique (g : G) (a b : Perm) (ha : a ∈ (sbaFix sys g).bf) (hb : b ∈ (sbaFix sys g).bf)
     (hne : a.id ≠ b.id) (ta tb : Nat) (wa : a.worldTs = some ta) (wb : b.worldTs = some tb)
-    (ab : (sbaFix sys g).worldInRange a b = true)
-    (ba : (sbaFix sys g).worldInRange b a = true) : False := by
+    (ab : (sbaFix sys g).worldInRange a.ctrl b = true)
+    (ba : (sbaFix sys g).worldInRange b.ctrl a = true) : False := by
   have da := (List.all_eq_true.mp (settled g).2) a ha
   have db := (List.all_eq_true.mp (settled g).2) b hb
   rcases Nat.le_total ta tb with h | h
   · have : dies (sbaFix sys g) a = true := by
       unfold dies; rw [wa]; simp only
-      have : (sbaFix sys g).bf.any (fun x => x.id != a.id && (sbaFix sys g).worldInRange a x && (match x.worldTs with | some u => decide (ta ≤ u) | none => false)) = true :=
+      have : (sbaFix sys g).bf.any (fun x => x.id != a.id && (sbaFix sys g).worldInRange a.ctrl x && (match x.worldTs with | some u => decide (ta ≤ u) | none => false)) = true :=
         List.any_eq_true.mpr ⟨b, hb, by simp [wb, h, ab, Ne.symm hne]⟩
       simp [this]
     simp [this] at da
   · have : dies (sbaFix sys g) b = true := by
       unfold dies; rw [wb]; simp only
-      have : (sbaFix sys g).bf.any (fun x => x.id != b.id && (sbaFix sys g).worldInRange b x && (match x.worldTs with | some u => decide (tb ≤ u) | none => false)) = true :=
+      have : (sbaFix sys g).bf.any (fun x => x.id != b.id && (sbaFix sys g).worldInRange b.ctrl x && (match x.worldTs with | some u => decide (tb ≤ u) | none => false)) = true :=
         List.any_eq_true.mpr ⟨a, ha, by simp [wa, h, ba, hne]⟩
       simp [this]
     simp [this] at db

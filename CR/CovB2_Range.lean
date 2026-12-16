@@ -178,7 +178,7 @@ private def observerBoard : Game :=
 /-- 801.12: the canonical SBA view compares world permanents using
 the influence of the permanent whose survival is being checked. -/
 theorem world_range_uses_permanent (g : Game) (first second : SB.Perm) :
-    (bfView g).worldInRange first second =
+    (bfView g).worldInRange first.ctrl second =
       battlefieldPermanentInRange g first.ctrl second := rfl
 
 #guard
