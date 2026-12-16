@@ -174,34 +174,42 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
 /-- R96 (bundle B1): a cast is looked at with the card's chosen set of characteristics in use
 (FaceStep.faceIn): the state the loop's target rule reads is s itself or s with that choice applied
 (same recorded choices) -/
-def Seen (s s0 : FC) : Prop := s0.chs = s.chs ∧ (s0 = s ∨ ∃ j k, s0 = faceIn s j k)
+def Seen (s s0 : FC) : Prop := s0.chs = s.chs ∧ (s0 = s ∨ ∃ j k transformed, s0 = faceIn s j k transformed)
 
 theorem fcstepF_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
     ∃ s0, Seen s s0 ∧ NewOK legal s0 (fcstepF R ctr cpy dest tgt legal X a s i) := by
   have h0 : ∃ s0, Seen s s0 ∧ NewOK legal s0 (fcstep R ctr cpy dest tgt legal X a s i) :=
     ⟨s, ⟨rfl, Or.inl rfl⟩, fcstep_newOK R ctr cpy dest tgt legal X a s i⟩
   have hs : ∃ s0, Seen s s0 ∧ NewOK legal s0 s := ⟨s, ⟨rfl, Or.inl rfl⟩, newOK_same legal _ _ rfl⟩
-  have key : ∀ (land : Bool) (j : Nat), ∃ s0, Seen s s0 ∧
-      NewOK legal s0 (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j) := by
-    intro land j
+  have key : ∀ (land : Bool) (j : Nat) (faceDown : Bool), ∃ s0, Seen s s0 ∧
+      NewOK legal s0 (faceStep (fun s' => fcstep R ctr cpy dest tgt legal X a s' i) land s j faceDown) := by
+    intro land j faceDown
     unfold faceStep; split
     · exact h0
-    · split
+    · rename_i o found
+      split
       · exact h0
-      · split
-        · unfold faceBack; split
-          · exact hs
-          · exact ⟨faceIn s j _, ⟨rfl, Or.inr ⟨_, _, rfl⟩⟩, fcstep_newOK R ctr cpy dest tgt legal X a _ i⟩
+      · dsimp only; split
+        · let transformed := forceTransformed land s o
+          let index := if transformed then 1 else s.cc.c.ps.s.g.faceCh j
+          let selected := faceIn s j index transformed
+          change ∃ s0, Seen s s0 ∧ NewOK legal s0
+            (faceBack s (fcstep R ctr cpy dest tgt legal X a selected i))
+          by_cases returned : (fcstep R ctr cpy dest tgt legal X a selected i).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh
+          · simpa [faceBack, returned] using hs
+          · rw [faceBack, if_neg returned]
+            exact ⟨selected, ⟨rfl, Or.inr ⟨j, index, transformed, rfl⟩⟩,
+              fcstep_newOK R ctr cpy dest tgt legal X a selected i⟩
         · exact hs
   cases i with
   | castC j md x tg alt adds dv fd =>
     unfold fcstepF; dsimp only; split
     · exact h0
-    · exact key false j
+    · exact key false j fd
   | land j =>
     unfold fcstepF; dsimp only; split
     · exact h0
-    · exact key true j
+    · exact key true j false
   | _ => exact h0
 
 theorem gstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :

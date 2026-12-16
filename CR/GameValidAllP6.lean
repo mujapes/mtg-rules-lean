@@ -264,34 +264,12 @@ theorem fcstep_same_or_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
 /-- R96: the loop's step with the choice of characteristics (FaceStep.fcstepF) keeps 117.5 -/
 theorem fcstepF_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Settled s) :
     Settled (fcstepF R ctr cpy dest tgt legal X a s i) := by
-  have key : ∀ (run : FC → FC) (land : Bool) (j : Nat), (∀ s', Settled s' → Settled (run s')) →
-      (∀ s', run s' = s' ∨ Settled (run s')) → Settled (faceStep run land s j) := by
-    intro run land j h1 h2
-    unfold faceStep; split
-    · exact h1 s h
-    · split
-      · exact h1 s h
-      · split
-        · unfold faceBack; split
-          · exact h
-          · rename_i hne
-            rcases h2 (faceIn s j (s.cc.c.ps.s.g.faceCh j)) with e | e
-            · have e' : (run (faceIn s j (s.cc.c.ps.s.g.faceCh j))).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh := by rw [e]; rfl
-              exact absurd e' hne
-            · exact e
-        · exact h
-  cases i with
-  | castC j md x tg alt adds dv fd =>
-    unfold fcstepF; dsimp only; split
-    · exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
-    · exact key _ false j (fun s' hs' => fcstep_settled R ctr cpy dest tgt legal X a s' _ hs')
-        (fun s' => fcstep_same_or_settled R ctr cpy dest tgt legal X a s' _ (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩))
-  | land j =>
-    unfold fcstepF; dsimp only; split
-    · exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
-    · exact key _ true j (fun s' hs' => fcstep_settled R ctr cpy dest tgt legal X a s' _ hs')
-        (fun s' => fcstep_same_or_settled R ctr cpy dest tgt legal X a s' _ (Or.inr ⟨_, rfl⟩))
-  | _ => exact fcstep_settled R ctr cpy dest tgt legal X a s _ h
+  refine fcstepF_or Settled R ctr cpy dest tgt legal X a
+    (fun state input settled => fcstep_settled R ctr cpy dest tgt legal X a state input settled) ?_ s i h
+  intro state input put _
+  cases input <;> simp only [FIn.isPut, Bool.false_eq_true] at put
+  · exact fcstep_same_or_settled R ctr cpy dest tgt legal X a state _ (Or.inr ⟨_, rfl⟩)
+  · exact fcstep_same_or_settled R ctr cpy dest tgt legal X a state _ (Or.inl ⟨_, _, _, _, _, _, _, _, rfl⟩)
 
 /-- THEOREM (117.5, whole games): in every state of a game run in turn order, whenever a
 player can hold priority, no state-based action applies and no triggered ability waits —

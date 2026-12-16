@@ -30,12 +30,17 @@ theorem failed_cast_no_trace (R ctr cpy dest tgt legal X a) (s : FC) (j md x : N
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hfr : (fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd)).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s := by
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn] at hfr ⊢
+  simp only [fcstepF, hd, Bool.false_eq_true, ite_false, faceStep, ho, hn, Option.isNone_some] at hfr ⊢
+  have restored (attempt : FC)
+      (fresh : (faceBack s attempt).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh) :
+      faceBack s attempt = s := by
+    by_cases same : attempt.cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh
+    · simp [faceBack, same]
+    · simp [faceBack, same] at fresh
   split
-  · rename_i hk; rw [if_pos hk] at hfr
-    unfold faceBack at hfr ⊢; split
-    · rfl
-    · rename_i hne; rw [if_neg hne] at hfr; exact absurd hfr hne
+  · rename_i allowed
+    rw [if_pos allowed] at hfr
+    exact restored _ hfr
   · rfl
 
 /-- the two choices of a card whose inset frame (or other face) may be cast: both are accepted -/
@@ -45,7 +50,10 @@ theorem two_choices (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg :
     (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) := by
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn, hk]
+  have ordinary : forceTransformed false s o = false := by
+    rcases hl with layout | layout | layout <;>
+      simp [forceTransformed, transformCastCard, layout, Lay.adventure, Lay.omen, Lay.prototype, Lay.tdfc]
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary, hk]
   have : faceOK false o k = true := by
     have hk' : k = 0 ∨ k = 1 := by omega
     rcases hl with hl | hl | hl <;> rcases hk' with rfl | rfl <;>
@@ -201,8 +209,9 @@ theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
       (o.showAlt 0).p = wear n o.p) := by
   refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn⟩⟩
   · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
+      (by simp [forceTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])
       (by simp [faceOK, hk, hl, Lay.prepare, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
-  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn, hk]
+  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc]), hk]
     have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.prepare, Lay.split, Lay.fuse]
     simp [this]
 
