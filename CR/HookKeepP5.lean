@@ -86,6 +86,17 @@ theorem payE_hk (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : HK g (e.run 
   | discard =>
     intro start
     exact ⟨trivial, fun g => ⟨rfl, rfl, by simp [recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag]⟩⟩
+  | discardEnter id mods =>
+    refine ⟨?_, fun entrant entered => ?_⟩
+    · intro start
+      exact ⟨trivial, fun g => ⟨rfl, rfl, by simp [recordDiscardAt, discardReceiptTag, KwSneak.sneakTgtTag]⟩⟩
+    · change HKD (if entered = 1 then ReplGame.entE mods entrant else .prims 0 [])
+      split
+      · exact ReplKeep.entE_all HKD (fun _ _ ha hb => ⟨ha, hb⟩) ReplKeep.idb_HKD
+          (fun _ g => HK.refl g) (fun _ _ => trivial)
+          (fun _ _ g => ⟨rfl, rfl, by simp [ReplGame.ctlRow, lsTag, KwSneak.sneakTgtTag]⟩)
+          (fun _ _ g => HK.refl g) (fun _ g => ⟨rfl, rfl, List.prefix_refl _⟩) mods entrant
+      · trivial
   | _ => trivial
 
 theorem wardPay_hk (R : Rules) (c : CS) : WK c.ps.s (wardPay R c).ps.s := by

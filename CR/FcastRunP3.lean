@@ -20,6 +20,18 @@ theorem payE_fc (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : (e.run g).fc
   | mana => exact runPrims_fc _ _ _
   | life _ => exact runPrims_fc _ _ _
   | discard _ _ => exact first_fc _ _ _
+  | discardEnter i mods =>
+    let moved := (discardEffect pl i .battlefield).run g
+    have unchanged : moved.fcast = g.fcast := first_fc _ _ _
+    change ((if (if (findBf moved g.fresh).isSome then 1 else 0) = (1 : Nat)
+      then ReplGame.entE mods g.fresh else .prims 0 []).run moved).fcast = g.fcast
+    by_cases present : (findBf moved g.fresh).isSome = true
+    · simp only [present, ite_true]
+      rw [← unchanged]
+      unfold ReplGame.entE ReplGame.entX
+      simp only [EffI.run]
+      repeat' first | exact runPrims_fc _ _ _ | split
+    · simpa [present, EffI.run, runPrims] using unchanged
   | sacrifice i rz =>
     rcases sacrifice_shape g i rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_fc _ _ _
   | writeBack tr =>

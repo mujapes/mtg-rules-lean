@@ -264,8 +264,17 @@ private def madnessExample : Game :=
       (objById after 2).any (fun o => o.zone == .exile) &&
       (fires (fun _ => []) prepared after (madnessExiledEvent 2 260 0)).length == 1 &&
       after.evs.contains (madnessExiledEvent 2 260 0)
+    let entryRows :=
+      [[-1, 0, 6, 1, 1, 5, 2, 2, 0, -1, 1],
+       [-1, 0, 6, 1, 1, 2, 7, 0, 0, -1, 1],
+       [-1, 0, 6, 1, 1, 2, 8, 2, 0, -1, 1]]
+    let entryExt tag := if tag = ReplGame.rTag then entryRows else prepared.ext tag
+    let entered := pay { prepared with ext := entryExt } [.discard]
     successful && (pay prepared [.discard, .life 21]).isNone &&
-      (pay prohibited [.discard]).isNone
+      (pay prohibited [.discard]).isNone &&
+      entered.any (fun (after, _) =>
+        (objById after 2).any (fun o => o.zone == .battlefield && o.p.tapped && o.p.plus == 2) &&
+          (after.ext ReplGame.rTag).isEmpty && !after.evs.contains (madnessExiledEvent 2 260 0))
 
 #guard
   let zero : Cost := ⟨{}, 0, 0, {}⟩

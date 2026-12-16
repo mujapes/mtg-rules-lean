@@ -372,6 +372,13 @@ theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by
   induction h with
   | seq _ _ ha hb => exact ⟨ha, hb⟩
   | discard => exact fun _ => ⟨trivial, trivial⟩
+  | discardEnter id mods =>
+    refine ⟨fun _ => ⟨trivial, trivial⟩, fun entrant entered => ?_⟩
+    change (if entered = 1 then ReplGame.entE mods entrant else .prims 0 []).seatOK n
+    split
+    · unfold ReplGame.entE ReplGame.entX
+      repeat' first | constructor | split | trivial
+    · trivial
   | _ => trivial
 
 theorem tokGone_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tokGone g) := fun o ho => h o (tokGone_sub g o ho)

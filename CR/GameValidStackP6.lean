@@ -189,6 +189,22 @@ def lifeAt (g : Game) (pl : Nat) : Int := lifeV g pl   -- 119.4/810.9a-b (R106):
 list of them), paid all-or-nothing (118.3, 601.2h) by the controller of the spell/ability the
 trigger names. Every action is an ordinary effect (EffI), so every effect theorem covers it -/
 
+/-- Apply entry modifications only if the redirected payment produced the entrant. -/
+def wardDiscardEnter (pl id : Nat) (mods : EntM) : EffI :=
+  .bind (discardEffect pl id .battlefield) fun entrant =>
+    .look (fun g => if (findBf g entrant).isSome then 1 else 0) fun entered =>
+      if entered = 1 then ReplGame.entE mods entrant else .prims 0 []
+
+theorem wardDiscardEnter_run (pl id : Nat) (mods : EntM) (g : Game) :
+    (wardDiscardEnter pl id mods).run g =
+      let moved := (discardEffect pl id .battlefield).run g
+      if (findBf moved g.fresh).isSome then (ReplGame.entE mods g.fresh).run moved else moved := by
+  change ((if (if (findBf ((discardEffect pl id .battlefield).run g) g.fresh).isSome then 1 else 0) =
+      (1 : Nat) then ReplGame.entE mods g.fresh else .prims 0 []).run
+      ((discardEffect pl id .battlefield).run g) = _
+  cases present : (findBf ((discardEffect pl id .battlefield).run g) g.fresh).isSome <;>
+    simp [present, EffI.run, runPrims]
+
 /-- The effects a payment may run. Replacement write-back changes only the
 replacement store. The material effects retain the payer and chosen object. -/
 inductive PayE (pl : Nat) : EffI → Prop
@@ -196,6 +212,7 @@ inductive PayE (pl : Nat) : EffI → Prop
   | life (d : Int) : PayE pl (.prims 0 [.life pl d])
   | discard (i : Nat) (z : Zone) :
       PayE pl (discardEffect pl i z)
+  | discardEnter (i : Nat) (mods : EntM) : PayE pl (wardDiscardEnter pl i mods)
   | sacrifice (i : Nat) (rz : Zone → Zone) : PayE pl (.sacrifice i rz)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
@@ -248,11 +265,21 @@ def lifePart (pl : Nat) (d : Int) : REv → EffI
   | _ => .prims 0 [.life pl d]
 
 /-- Use a resolved destination for the chosen card. -/
-def discardPart (pl i : Nat) (out : REv) : EffI :=
-  let z := match out with
-    | .move j .hand to _ => if j = i then to else .graveyard
-    | _ => .graveyard
-  discardEffect pl i z
+def discardPart (pl i : Nat) : REv → EffI
+  | .move target .hand .battlefield mods =>
+    if target = i then wardDiscardEnter pl i mods else discardEffect pl i
+  | .move target .hand to _ =>
+    if target = i then discardEffect pl i to else discardEffect pl i
+  | _ => discardEffect pl i
+
+theorem discardPart_payE (pl i : Nat) (result : REv) : PayE pl (discardPart pl i result) := by
+  unfold discardPart
+  split
+  · split
+    · exact .discardEnter _ _
+    · exact .discard _ _
+  · split <;> exact .discard _ _
+  · exact .discard _ _
 
 /-- A discard paid during ward resolution uses the ordinary replacement
 loop and records madness only for the card that actually arrives in exile. -/
@@ -272,14 +299,14 @@ theorem resolveWardDiscard_payE (g : Game) (pl i : Nat) (e : EffI)
     (h : resolveWardDiscard g pl i = some e) : PayE pl e := by
   unfold resolveWardDiscard at h
   split at h
-  · exact resolveWardPart_payE _ _ _ _ _ (.discard _ _) (fun _ => .discard _ _) _ h
+  · exact resolveWardPart_payE _ _ _ _ _ (.discard _ _) (discardPart_payE _ _) _ h
   · dsimp only at h
     split at h
     · cases h
     · cases h
       exact .writeBack _
     · cases h
-      exact .seq (.writeBack _) (.seq (.discard _ _) (.recordMadness _ _))
+      exact .seq (.writeBack _) (.seq (discardPart_payE _ _ _) (.recordMadness _ _))
 
 /-- Use a resolved destination for the chosen permanent. -/
 def sacrificePart (i : Nat) (out : REv) : EffI :=
