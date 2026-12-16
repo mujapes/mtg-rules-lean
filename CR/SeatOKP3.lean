@@ -252,10 +252,6 @@ theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RC
   cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
     (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) hb)
 
-theorem castR_rules_ok {n : Nat} (s : FC) (R : Rules) (name x reduction : Nat)
-    (valid : RulesOK n R) : RulesOK n (castR s R name x reduction) :=
-  rulesC_ok s R valid
-
 /-- fcAct_seats for a result given by its cc (R27: the face-down marked castC input) -/
 theorem fcAct_seats2 {n : Nat} (R : Rules) (X : RCtx) (ctr cpy dest tgt legal ap m) (cc : CC) (s2 : FC)
     (he : s2.cc = fcAct R ctr cpy dest tgt legal X ap m cc) (hR : RulesOK n R) (hX : RCtxOK n X)
@@ -323,8 +319,7 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · split
         · rename_i o _ _
           split
-          · exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl
-              (castR_rules_ok _ _ _ _ _ hR) hX
+          · exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl hRC hX
               (fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h)
           · exact h
         · exact h

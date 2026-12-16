@@ -81,7 +81,11 @@ theorem adventure_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j 
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
     (_hl : o.lay = Lay.adventure) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = 1)
-    (hc : choiceOK R (faceIn s j 1).cc.c.ps.s.g legal j f.name md x tg = false) :
+    (hc : let prepared := faceIn s j 1
+      let g := prepared.cc.c.ps.s.g
+      let player := castPl g prepared.cc.c.ps.holder j
+      choiceOK (resolutionCastRules (ckR R (o.showAlt 1)) g player j f.name)
+        g legal j f.name md x tg = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s :=
   chosen_evaluated R ctr cpy dest tgt legal X a s j md x tg o n f 0 hd ho hn hh hk (by simp [hb]) hc
 
@@ -130,7 +134,11 @@ theorem omen_only_alt_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x 
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
     (_hl : o.lay = Lay.omen) (hb : o.alt = [f]) (hk : s.cc.c.ps.s.g.faceCh j = 1)
-    (hc : choiceOK R (faceIn s j 1).cc.c.ps.s.g legal j f.name md x tg = false) :
+    (hc : let prepared := faceIn s j 1
+      let g := prepared.cc.c.ps.s.g
+      let player := castPl g prepared.cc.c.ps.holder j
+      choiceOK (resolutionCastRules (ckR R (o.showAlt 1)) g player j f.name)
+        g legal j f.name md x tg = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s :=
   chosen_evaluated R ctr cpy dest tgt legal X a s j md x tg o n f 0 hd ho hn hh hk (by simp [hb]) hc
 
