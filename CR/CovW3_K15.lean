@@ -80,7 +80,7 @@ theorem lore_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .ma
       (fun o => Event.ext loreTag [(o.p.id : Int), (o.p.lore : Int), ((o.p.lore + 1 : Nat) : Int)]) ∧
     (entW0 R X p s).stack = s.stack ∧ (entW0 R X p s).pend = s.pend := by
   have e0 : entW0 R X p s = { s with g := loreG p s.g } := by
-    simp [entW0, h, enterP, enter, dnEnter, tbaG, htb]
+    simp [entW0, h, enterPDN, enter, dnEnter, tbaG, htb]
   refine ⟨e0, by simp [loreG, h], by simp [loreG, loreEvs, h], by rw [e0], by rw [e0]⟩
 
 /-- THEOREM (505.4, 715.3c): no other step puts lore counters -/

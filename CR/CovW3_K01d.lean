@@ -10,7 +10,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 action); with the advance, the active player then gets priority (CovW3_K01b.advance_enters) -/
 theorem end_of_combat_no_tba (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .endCombat) :
     entW0 R X p s = s := by
-  simp [entW0, h, enterP, enter, dnEnter, loreG, tbaG]
+  simp [entW0, h, enterPDN, enter, loreG, tbaG]
 
 /-- 511.2: the end of combat trigger event is logged when that step begins. -/
 theorem end_combat_logs_begin (R : Rules) (X : RCtx) (p : TurnPos) (s : WG)
