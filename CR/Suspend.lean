@@ -87,7 +87,7 @@ theorem last_exile_time_triggers (g : Game) (o : GO) (j flag parameter : Nat) (m
       ktFires g (lastExileTimeEvent o.p.id) := by
   simpa [trigCtl, exiled] using
     KwTrigGen.kt_fires_mem g (lastExileTimeEvent o.p.id) o member visible (by simp [triggerFacePublic, exiled, publicZ]) j (lastTimeRow flag) row exiled
-      parameter ability o.p.id (lastTimeRow_matches _ _ _ _ parameterOK) (by simp [lastExileTimeEvent, triggerEventInRange])
+      parameter ability o.p.id (lastTimeRow_matches _ _ _ _ parameterOK) (by simp [lastExileTimeEvent, lastExileTimeTag, triggerEventInRange])
 
 private def countdown (flag owner id : Nat) : EffI :=
   .look (fun g => if (objById g id).any (fun o =>
