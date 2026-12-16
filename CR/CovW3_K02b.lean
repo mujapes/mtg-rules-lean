@@ -536,6 +536,30 @@ private def twoDefenderDeclaration : FC :=
     cc.chosenCombatDefender := none
     cc.c.ps.s.g := { g with objs := g.objs ++ [secondAttacker], fresh := 8 } }
 
+private def withRequiredAttack (start : FC) : FC :=
+  { start with cc.c.ps.s.g := (mustAttackThisTurn 5).run start.cc.c.ps.s.g }
+
+private def recordedRequirementRules : DeclGate.DRules :=
+  { aTgts := fun _ => [.pl 1] }
+
+private def declareWithRequiredAttack (proposed : DeclGate.ADecl) : FC :=
+  DeclGate.dstep recordedRequirementRules (reselectionRules (.pl 2))
+    (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} false
+    (withRequiredAttack twoDefenderDeclaration) (.attack proposed)
+
+#guard !(declareWithRequiredAttack [(7, .pl 1)]).cc.attacksDeclared
+#guard (declareWithRequiredAttack [(5, .pl 1), (7, .pl 1)]).cc.atk == [5, 7]
+#guard (declareWithRequiredAttack [(5, .pl 1), (7, .pl 1)]).cc.c.ps.s.g.evs.contains
+  (.ext hadToAttackTag [5])
+#guard !(declareWithRequiredAttack [(5, .pl 1), (7, .pl 1)]).cc.c.ps.s.g.evs.contains
+  (.ext hadToAttackTag [7])
+#guard
+  let start := withRequiredAttack twoDefenderDeclaration
+  let g := start.cc.c.ps.s.g
+  let next := { start with cc.c.ps.s.g := { g with cleanups := g.cleanups + 1 } }
+  DeclGate.gate recordedRequirementRules next (.attack [])
+
 private def twoDefenderRules (bothMayAttack : Bool) : DeclGate.DRules :=
   let groupRules : DeclGate.DRules := {
     aTgts := fun _ => [.pl 1, .pl 2]

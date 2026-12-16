@@ -10,6 +10,7 @@ import CR.GameValidStackP3
 import CR.GameValidStackP4
 import CR.GameValidStackP6
 import CR.ShieldMerge
+import CR.ExtStore
 import CR.DmgLoop
 import CR.ReplDmg
 -- part 7 of CR.GameValidStack (lines 1976-2304 of the pre-split file; kernel/notes/module-splits.md)
@@ -1083,40 +1084,64 @@ def battleDefenderEvents (after : CC) (attackers : List Nat) : List Event :=
     | _ => none
 
 def hadToAttackTag : Nat := 179
+def mustAttackEffectTag : Nat := 181
 
-/-- Record goad requirements that applied when these attackers were declared. -/
-def goadedAttackEvents (before : CC) (declared : List Nat) : List Event :=
-  let goad := before.c.ps.s.g.goad
-  if goad.isEmpty then [] else
-    (declared.eraseDups.filter fun attacker => goad.any (fun entry => entry.1 == attacker)).map
+/-- Each active row represents one independent attack requirement. -/
+def requiredAttackers (g : Game) : List Nat :=
+  (g.ext mustAttackEffectTag).filterMap fun
+    | [attacker, expires] => if lsLive g expires then some attacker.toNat else none
+    | _ => none
+
+/-- Target creature attacks each combat this turn if able. -/
+def mustAttackThisTurn (creature : Nat) : EffI :=
+  .book (fun g => CR.Ext.put g mustAttackEffectTag [Int.ofNat creature, Int.ofNat g.cleanups])
+    (CR.Ext.put_book _ _)
+
+theorem mustAttackThisTurn_records (g : Game) (creature : Nat) :
+    requiredAttackers ((mustAttackThisTurn creature).run g) = requiredAttackers g ++ [creature] := by
+  simp [mustAttackThisTurn, EffI.run, requiredAttackers, CR.Ext.put, lsLive, List.filterMap_append]
+
+/-- Record requirements in force for the creatures that were actually declared. -/
+def requiredAttackEvents (before : CC) (declared : List Nat) : List Event :=
+  let g := before.c.ps.s.g
+  let required := requiredAttackers g ++ g.goad.map (·.1)
+  if required.isEmpty then [] else
+    (declared.eraseDups.filter required.contains).map
       fun attacker => .ext hadToAttackTag [Int.ofNat attacker]
 
-theorem goadedAttackEvents_nil (before : CC) : goadedAttackEvents before [] = [] := by
-  dsimp only [goadedAttackEvents]
+theorem requiredAttackEvents_nil (before : CC) : requiredAttackEvents before [] = [] := by
+  dsimp only [requiredAttackEvents]
   split <;> rfl
 
-@[simp] theorem unblocked_not_mem_goadedAttackEvents (before : CC) (declared : List Nat)
-    (attacker : Nat) : Event.unblocked attacker ∉ goadedAttackEvents before declared := by
-  dsimp only [goadedAttackEvents]
+@[simp] theorem unblocked_not_mem_requiredAttackEvents (before : CC) (declared : List Nat)
+    (attacker : Nat) : Event.unblocked attacker ∉ requiredAttackEvents before declared := by
+  dsimp only [requiredAttackEvents]
   split <;> simp
 
-theorem mem_goadedAttackEvents (before : CC) (declared : List Nat) (attacker : Nat) :
-    Event.ext hadToAttackTag [Int.ofNat attacker] ∈ goadedAttackEvents before declared ↔
-      attacker ∈ declared ∧ ∃ entry ∈ before.c.ps.s.g.goad, entry.1 = attacker := by
-  dsimp only [goadedAttackEvents]
+theorem mem_requiredAttackEvents (before : CC) (declared : List Nat) (attacker : Nat) :
+    Event.ext hadToAttackTag [Int.ofNat attacker] ∈ requiredAttackEvents before declared ↔
+      attacker ∈ declared ∧ (attacker ∈ requiredAttackers before.c.ps.s.g ∨
+        ∃ entry ∈ before.c.ps.s.g.goad, entry.1 = attacker) := by
+  let g := before.c.ps.s.g
+  have member : attacker ∈ requiredAttackers g ++ g.goad.map (·.1) ↔
+      attacker ∈ requiredAttackers g ∨ ∃ entry ∈ g.goad, entry.1 = attacker := by
+    simp [List.mem_map]
+  change _ ↔ attacker ∈ declared ∧ _
+  rw [← member]
+  dsimp only [requiredAttackEvents]
   split
   · rename_i empty
-    have noGoad := List.isEmpty_iff.mp empty
-    simp [noGoad]
+    have none := List.isEmpty_iff.mp empty
+    simp [g, none]
   · constructor
     · intro present
       obtain ⟨id, membership, event⟩ := List.mem_map.mp present
       have same : id = attacker := Int.ofNat_inj.mp (by simpa using event)
       subst id
       simpa using List.mem_filter.mp membership
-    · rintro ⟨present, goaded⟩
+    · rintro ⟨present, required⟩
       apply List.mem_map.mpr
-      exact ⟨attacker, by simp [present, goaded], rfl⟩
+      exact ⟨attacker, by simp [present, g, required], rfl⟩
 
 def attacksPlayerAloneTag : Nat := 180
 
@@ -1139,7 +1164,7 @@ def attackDeclarationEvs (ap : Nat) (before after : CC) : List Event :=
   let declared := after.atk.filter (!before.atk.contains ·)
   attackEvs ap declared ++ attackPlayerEvs ap declared after.dfd ++ attackedTargetEvs declared after.dfd ++
     creatureAttackEvs ap declared after.dfd ++ battleDefenderEvents after declared ++
-    goadedAttackEvents before declared ++ attacksPlayerAloneEvs declared after.dfd
+    requiredAttackEvents before declared ++ attacksPlayerAloneEvs declared after.dfd
 
 /-- Card data puts (246, 0) in the layered ability parameters when
 the permanent may be exerted as it attacks. -/

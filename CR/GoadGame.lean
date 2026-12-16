@@ -39,12 +39,13 @@ whenever that is possible together with every other requirement -/
 theorem goad_attacks (D : DRules) (goads : FC → List (Nat × Nat)) (s : FC) (as c : ADecl)
     (h : gate (withGoad D goads) s (.attack as) = true)
     (hc : c ∈ atkCands (withGoad D goads) s) (hl : D.aRestr s c = true)
-    (hall : Req.count ((withGoad D goads).aReqs s) c = ((withGoad D goads).aReqs s).length) :
+    (hall : Req.count (attackRequirements (withGoad D goads) s) c = (attackRequirements (withGoad D goads) s).length) :
     ∀ cp ∈ goads s, as.any (fun x => x.1 == cp.1 && whoOf s x.2 != some cp.2) = true := by
   have hm := accepted_max (withGoad D goads) s as c h hc hl hall
   have ha := all_obeyed _ _ hm
   intro cp hcp
   apply ha
+  apply List.mem_append_left
   simp only [withGoad, goadReqs, List.mem_append, List.mem_flatMap]
   exact Or.inr ⟨cp, hcp, by simp⟩
 

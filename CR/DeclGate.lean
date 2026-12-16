@@ -393,9 +393,21 @@ inductive DeclarationInput where
   | blockers (defender : Nat) (blocks : BDecl)
   | damage (player : Nat) (assignments : DamageDecl)
 
+/-- "creature c attacks each combat if able" (a requirement) -/
+def mustAttack (c : Nat) (as : ADecl) : Bool := as.any (·.1 == c)
+
+/-- Card-supplied declaration rules and requirements recorded by resolving effects. -/
+def attackRequirements (D : DRules) (s : FC) : List (ADecl → Bool) :=
+  D.aReqs s ++ (requiredAttackers s.cc.c.ps.s.g).map mustAttack
+
+theorem recorded_attack_requirement (D : DRules) (s : FC) (attacker : Nat)
+    (required : attacker ∈ requiredAttackers s.cc.c.ps.s.g) :
+    mustAttack attacker ∈ attackRequirements D s :=
+  List.mem_append_right _ (List.mem_map_of_mem required)
+
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&
-      (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as)
+      (decide (as ∈ atkCands D s) && Req.maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) as)
   | .block B => !s.cc.blocksDeclared &&
       (decide (B ∈ blkCands s) && Req.maxOK (D.bRestr s) (D.bReqs s) (blkCands s) B)
   | _ => true
@@ -412,7 +424,7 @@ theorem repeat_block_refused (D : DRules) (s : FC) (B : BDecl) (h : s.cc.blocksD
 
 /-- an accepted attack is one of the possible ones and obeys 508.1c/d -/
 theorem gate_atk {D : DRules} {s : FC} {as : ADecl} (h : gate D s (.attack as) = true) :
-    as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) as = true := by
+    as ∈ atkCands D s ∧ Req.maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) as = true := by
   simp only [gate, Bool.and_eq_true, decide_eq_true_eq] at h; exact h.2
 
 /-- On a board with unique object IDs, candidates admitted by the
@@ -457,17 +469,22 @@ theorem gate_maximizes_combined_attack_requirements (D : DRules) (s : FC) (defen
     (accepted : gate (withDefenderAttackRules D defender restrict requirements) s (.attack attacks) = true)
     (possible : alternative ∈ atkCands D s) (wholeLegal : D.aRestr s alternative = true)
     (defenderLegal : restrict s (attacksFacing s defender alternative) = true) :
-    Req.count (D.aReqs s) alternative + Req.count (requirements s) (attacksFacing s defender alternative) ≤
-      Req.count (D.aReqs s) attacks + Req.count (requirements s) (attacksFacing s defender attacks) := by
+    Req.count (attackRequirements D s) alternative +
+        Req.count (requirements s) (attacksFacing s defender alternative) ≤
+      Req.count (attackRequirements D s) attacks +
+        Req.count (requirements s) (attacksFacing s defender attacks) := by
   let combined := withDefenderAttackRules D defender restrict requirements
   have maximal := (gate_atk accepted).2
-  change Req.maxOK (combined.aRestr s) (combined.aReqs s) (atkCands D s) attacks = true at maximal
+  change Req.maxOK (combined.aRestr s) (attackRequirements combined s) (atkCands D s) attacks = true at maximal
   simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true] at maximal
   have comparison := maximal.2 alternative possible
   have legal : combined.aRestr s alternative = true := by
     simp [combined, withDefenderAttackRules, wholeLegal, defenderLegal]
   simp only [legal, Bool.not_true, Bool.false_or, decide_eq_true_eq] at comparison
-  simpa only [combined, defender_attack_requirement_count] using comparison
+  simp only [attackRequirements, Req.count, List.filter_append, List.length_append] at comparison ⊢
+  simp only [combined, withDefenderAttackRules, List.filter_append, List.length_append,
+    List.filter_map, List.length_map, Function.comp_def] at comparison ⊢
+  omega
 
 /-- an accepted block is one of the possible ones (509.1a pairs) and obeys 509.1b/c -/
 theorem gate_blk {D : DRules} {s : FC} {B : BDecl} (h : gate D s (.block B) = true) :
@@ -1005,14 +1022,12 @@ theorem accepted_legal (D : DRules) (s : FC) (as : ADecl) (B : BDecl) :
 /-- THEOREM (508.1d): if some legal attack obeys every requirement, the accepted one does -/
 theorem accepted_max (D : DRules) (s : FC) (as c : ADecl) (h : gate D s (.attack as) = true)
     (hc : c ∈ atkCands D s) (hl : D.aRestr s c = true)
-    (hall : Req.count (D.aReqs s) c = (D.aReqs s).length) :
-    Req.count (D.aReqs s) as = (D.aReqs s).length :=
+    (hall : Req.count (attackRequirements D s) c = (attackRequirements D s).length) :
+    Req.count (attackRequirements D s) as = (attackRequirements D s).length :=
   Req.all_if_possible _ _ _ _ _ (gate_atk h).2 hc hl hall
 
 /-- "creature c can't attack" (a restriction) -/
 def cantAttack (c : Nat) (as : ADecl) : Bool := !as.any (·.1 == c)
-/-- "creature c attacks each combat if able" (a requirement) -/
-def mustAttack (c : Nat) (as : ADecl) : Bool := as.any (·.1 == c)
 
 /-- THEOREM (101.2 consistency pair): a creature that can't attack never attacks, even when
 it must attack if able, whatever the other restrictions and requirements are -/
@@ -1069,7 +1084,7 @@ theorem exists_ok (D : DRules) (s : FC) :
     (s.cc.attacksDeclared = false → D.aRestr s [] = true → ∃ as ∈ atkCands D s, gate D s (.attack as) = true) ∧
     (s.cc.blocksDeclared = false → D.bRestr s [] = true → ∃ B ∈ blkCands s, gate D s (.block B) = true) :=
   ⟨fun hfirst h => by
-     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (D.aReqs s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
+     obtain ⟨d, hd, hm⟩ := exists_maxOK (D.aRestr s) (attackRequirements D s) (atkCands D s) ⟨[], nil_opts _ _, h⟩
      exact ⟨d, hd, by simp [gate, hfirst, hd, hm]⟩,
    fun hfirst h => by
      obtain ⟨d, hd, hm⟩ := exists_maxOK (D.bRestr s) (D.bReqs s) (blkCands s) ⟨[], nil_blkCands s, h⟩

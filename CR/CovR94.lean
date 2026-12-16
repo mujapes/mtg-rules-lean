@@ -103,7 +103,7 @@ requirements (goad requirements of the current game included) -/
 theorem attack_max (D : DRules) (s : FC) (as : ADecl) (h : gate (withGoadG D) s (.attack as) = true) :
     as ∈ atkCands (withGoadG D) s ∧ D.aRestr s as = true ∧
     ∀ c ∈ atkCands (withGoadG D) s, D.aRestr s c = true →
-      Req.count ((withGoadG D).aReqs s) c ≤ Req.count ((withGoadG D).aReqs s) as := by
+      Req.count (attackRequirements (withGoadG D) s) c ≤ Req.count (attackRequirements (withGoadG D) s) as := by
   obtain ⟨hm, hx⟩ := gate_atk h
   simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_true_eq] at hx
@@ -126,12 +126,12 @@ the accepted attack has every goaded creature attacking a PLAYER other than each
 theorem goad_attacks (D : DRules) (s : FC) (as c : ADecl)
     (h : gate (withGoadG D) s (.attack as) = true)
     (hc : c ∈ atkCands (withGoadG D) s) (hl : D.aRestr s c = true)
-    (hall : Req.count ((withGoadG D).aReqs s) c = ((withGoadG D).aReqs s).length) :
+    (hall : Req.count (attackRequirements (withGoadG D) s) c = (attackRequirements (withGoadG D) s).length) :
     ∀ e ∈ s.cc.c.ps.s.g.goad, ∃ x ∈ as, x.1 = e.1 ∧ ∃ q, x.2 = .pl q ∧ q ≠ e.2.1 := by
   have hm := accepted_max (withGoadG D) s as c h hc hl hall
   have ha := GoadGame.all_obeyed _ _ hm
   intro e he
-  have h2 := ha _ (goad_in_reqs D s e he).2
+  have h2 := ha _ (List.mem_append_left _ (goad_in_reqs D s e he).2)
   simp only [reqOther, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h2
   obtain ⟨x, hx, h1, h3⟩ := h2
   refine ⟨x, hx, h1, ?_⟩

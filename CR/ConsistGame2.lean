@@ -167,7 +167,7 @@ theorem haste_allows (g : Game) (ap : Nat) (o : GO) (ho : o ∈ g.objs) (hb : on
 candidate obeys more requirements -/
 theorem restriction_beats_requirement_atk (D : DRules) (s : FC) (as : ADecl) (h : gate D s (.attack as) = true) :
     D.aRestr s as = true ∧ ∀ c ∈ atkCands D s, D.aRestr s c = true →
-      Req.count (D.aReqs s) c ≤ Req.count (D.aReqs s) as := by
+      Req.count (attackRequirements D s) c ≤ Req.count (attackRequirements D s) as := by
   have hm := (gate_atk h).2
   simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_true_eq] at hm
