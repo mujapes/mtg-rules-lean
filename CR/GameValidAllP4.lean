@@ -355,11 +355,74 @@ def applyHybridChoices (base : Cost) (symbols : List (Cost × Cost)) (choices : 
     let half := if choice == 0 then symbol.1 else symbol.2
     { costPlus total half with snowS := total.snowS + half.snowS, phy := total.phy.add half.phy }) base
 
+private def resolutionManaFields (mana : Mana) : List Int :=
+  [mana.w, mana.u, mana.b, mana.r, mana.g, mana.c].map Int.ofNat
+
+private def resolutionCastCostRow (player card : Nat) (cost : Cost) : List Int :=
+  [Int.ofNat player, Int.ofNat card, Int.ofNat cost.generic, Int.ofNat cost.snowS] ++
+    resolutionManaFields cost.colored ++ resolutionManaFields cost.phy
+
+private def readResolutionCastCost (player card : Nat) : List Int → Option Cost
+  | [p, i, generic, snow, w, u, b, r, g, c, pw, pu, pb, pr, pg, pc] =>
+    if p == Int.ofNat player && i == Int.ofNat card then
+      some {
+        generic := generic.toNat
+        snowS := snow.toNat
+        colored := ⟨w.toNat, u.toNat, b.toNat, r.toNat, g.toNat, c.toNat⟩
+        phy := ⟨pw.toNat, pu.toNat, pb.toNat, pr.toNat, pg.toNat, pc.toNat⟩ }
+    else none
+  | _ => none
+
+private theorem readResolutionCastCost_roundtrip (player card : Nat) (cost : Cost) :
+    readResolutionCastCost player card (resolutionCastCostRow player card cost) = some cost := by
+  obtain ⟨⟨⟩, _, _, ⟨⟩⟩ := cost
+  simp [readResolutionCastCost, resolutionCastCostRow, resolutionManaFields]
+
+/-- A resolving effect can offer an exiled card at a specified cost.
+The cost is scoped to the same immediate-cast permission as the timing exception. -/
+def offerResolutionCast (player card : Nat) (cost : Cost) (fallback : Option Zone) : EffI :=
+  .book (fun g =>
+    if liveP g player && (objById g card).any (fun o =>
+        o.zone == .exile && !o.p.nontrad) && !freeFor g player card then
+      { g with
+        fcast := g.fcast ++ [(player, card, fallback)]
+        ext := fun tag => if tag = resolutionCastCostTag then
+          g.ext tag ++ [resolutionCastCostRow player card cost] else g.ext tag }
+    else g) (fun g => by
+      dsimp only
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+def resolutionCastCostOf (g : Game) (player card : Nat) : Option Cost :=
+  if freeFor g player card then
+    (g.ext resolutionCastCostTag).reverse.findSome? (readResolutionCastCost player card)
+  else none
+
+theorem resolutionCastCostOf_offer (g : Game) (player card : Nat) (cost : Cost)
+    (fallback : Option Zone) (live : liveP g player = true)
+    (eligible : (objById g card).any (fun o => o.zone == .exile && !o.p.nontrad) = true)
+    (available : freeFor g player card = false) :
+    resolutionCastCostOf ((offerResolutionCast player card cost fallback).run g) player card = some cost := by
+  simp only [offerResolutionCast, EffI.run, live, eligible, available, Bool.not_false,
+    Bool.and_self, if_true]
+  simp [resolutionCastCostOf, freeFor, List.any_append, readResolutionCastCost_roundtrip]
+
+@[simp] theorem resolutionCastCostOf_closed (g : Game) (player card : Nat) :
+    resolutionCastCostOf (dropG g) player card = none := by
+  simp [resolutionCastCostOf, dropG, freeFor]
+
+private def addResolutionCost (total next : Cost) : Cost :=
+  { costPlus total next with snowS := total.snowS + next.snowS, phy := total.phy.add next.phy }
+
 /-- The announced cost before splitting its Phyrexian symbols into mana and life. -/
 def castAnnouncedCost (R : Rules) (g : Game) (pl i nm : Nat) (fd : Bool)
     (alt : Option Nat) (adds : List Nat) : Nat → Cost :=
   let free := freeFor g pl i
   let base := costLast R g pl i nm free adds (costCastF R fd free nm alt adds)
+  let base := match resolutionCastCostOf g pl i with
+    | some price => fun name => if name == nm then
+        adds.foldl (fun cost key => addResolutionCost cost ((R.adds nm).getD key zeroCost)) price
+      else base name
+    | none => base
   let symbols := activeHybridSymbols R g pl i nm fd alt
   fun name => if name == nm then applyHybridChoices (base name) symbols (hybridCastSelection g pl i) else base name
 

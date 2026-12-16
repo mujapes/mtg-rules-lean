@@ -130,11 +130,14 @@ def dropOne (g : Game) (f : Nat × Nat × Option Zone) : Game :=
     | none => g
     | some o => moveTo g o z
 
+def resolutionCastCostTag : Nat := 204
+
 /-- the free-cast window closes: every permission not used ends (fallbacks applied) -/
 def dropG (g : Game) : Game :=
   let after := g.fcast.foldl dropOne g
   { after with fcast := [], ext := fun tag =>
-    if tag = anyTypeCastTag then
+    if tag = resolutionCastCostTag then []
+    else if tag = anyTypeCastTag then
       (after.ext tag).filter fun row => match row with | [_, _, 0] => false | _ => true
     else after.ext tag }
 

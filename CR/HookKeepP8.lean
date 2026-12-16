@@ -54,7 +54,7 @@ theorem post_hk (R ctr cpy dest tgt legal X) (hL : ∀ s y, HKD (effLoop s R y))
 
 theorem dropG_hk (g : Game) : HK g (dropG g) := by
   refine (foldl_hk dropOne (fun g f => ?_) g.fcast g).trans ⟨rfl, rfl, by
-    simpa [dropG, anyTypeCastTag, KwSneak.sneakTgtTag] using List.prefix_refl
+    simpa [dropG, resolutionCastCostTag, anyTypeCastTag, KwSneak.sneakTgtTag] using List.prefix_refl
       ((g.fcast.foldl dropOne g).ext KwSneak.sneakTgtTag)⟩
   unfold dropOne; split
   · exact HK.refl _
