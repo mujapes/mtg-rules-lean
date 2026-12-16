@@ -517,7 +517,7 @@ theorem life_prohibition_teammate (g : Game) (tag : Nat) (r : RRow)
     (ht : teamOf g teammate = teamOf g p) (hl : alive g r = true)
     (hm : pmatch { r with a := -1 } (.prim src (.life p d)) = true) :
     (rowRep g tag r).applies (.prim src (.life p d)) = true := by
-  simp [rowRep, pmatchG, hs, hact, ha, hv, ht, hl, prevK, isDmg, redirOK]
+  simp [rowRep, pmatchG, hs, hact, ha, hv, ht, hl, preventionInRange, prevK, isDmg, redirOK]
   exact Or.inr (by simpa only [hact] using hm)
 
 /-- A life prohibition aimed at a different team uses its ordinary player filter. -/

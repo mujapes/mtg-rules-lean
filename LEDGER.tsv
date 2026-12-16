@@ -2921,7 +2921,7 @@ rule	class	status	theorem	needs	note
 801.12	behaviour	partial	CovB2_Range.world_range_uses_controller; SB.world_unique	Additional reach through a battle’s protector	Canonical world SBAs compare timestamps only among world permanents whose controllers are in range.
 801.13	behaviour	open		B2	cited only in module header Range
 801.13a	behaviour	open		B2	
-801.13b	behaviour	open		B2	
+801.13b	behaviour	partial	ReplGame.preventionInRange_not_damage; CovB2_Range.prevention_outside_range	Prevention rows with a battlefield source	Specified sources or recipients determine the range check. General prevention requires both. Resolved shields need persistent controller metadata.
 801.14	behaviour	proved	CovB2_Range.win_in_loses	B2	winR over EffI.lose; win_out_stays for out-of-range/teammates
 801.15	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
 801.16	behaviour	proved	CovB2_Range.loopR_spec	B2	loop draw for loop controllers and players in range of any; inLoop is an input

@@ -3210,6 +3210,38 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
     pmatch r e || entryTypeProhibited g r object origin entry
   | _ => pmatch r e
 
+private def damageSourceController (g : Game) (source : Nat) : Option Nat :=
+  ((objById g source).map (·.p.ctrl)).or
+    ((g.lki.reverse.find? (·.id == source)).map (·.ctrl))
+
+private def preventionParticipantsInRange (g : Game) (r : RRow) (controller source : Nat)
+    (recipientInRange : Bool) : Bool :=
+  let specifiesSource := decide (0 ≤ r.b)
+  let specifiesRecipient := decide (0 ≤ r.a)
+  let sourceInRange := (damageSourceController g source).any (combatSeatInRange g controller)
+  (if specifiesSource || !specifiesRecipient then sourceInRange else true) &&
+    (if specifiesRecipient || !specifiesSource then recipientInRange else true)
+
+/-- 801.13b: prevention from a known permanent checks the participants
+specified by the prevention effect, or both participants for an open shield. -/
+def preventionInRange (g : Game) (r : RRow) (event : REv) : Bool :=
+  if !prevK r event || decide (r.src < 0) then true
+  else
+    ((objById g r.src.toNat).map (·.p.ctrl)).all fun controller =>
+      if (combatRange g controller).isNone then true
+      else
+        match event with
+        | .prim source (.dmg target _) =>
+          preventionParticipantsInRange g r controller source
+            ((objById g target).any fun o => combatSeatInRange g controller o.p.ctrl)
+        | .prim source (.dmgPl player _ _) =>
+          preventionParticipantsInRange g r controller source (combatSeatInRange g controller player)
+        | _ => true
+
+@[simp] theorem preventionInRange_not_damage (g : Game) (r : RRow) (event : REv)
+    (notDamage : isDmg event = false) : preventionInRange g r event = true := by
+  simp [preventionInRange, prevK, notDamage]
+
 /-- a row of the game's store as a replacement of the one step. act 10 rows ("can't be prevented") are
 markers, never candidates; 615.12: while one matches a damage event, no prevention row applies to it -/
 def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
@@ -3217,7 +3249,7 @@ def rowRep (g : Game) (tag : Nat) (r : RRow) : Rep REv :=
     applies := fun e => alive g r && pmatchG g r e && r.act != 10 && !(prevK r e && noPrev g e) &&
       redirOK g r e && (match e with
         | .destroy id => r.act != 5 || !regenerationForbidden g id
-        | _ => true),
+        | _ => true) && preventionInRange g r e,
     rewrite := rwT r }
 
 /-- the rows stored on the game (tag = 3 * position; rows read off objects take 3 * id + 1 / + 2: all distinct) -/

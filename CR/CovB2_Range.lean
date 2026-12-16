@@ -234,6 +234,26 @@ theorem look_ranged_battlefield_count (g : Game) (controller : Nat) (includeObje
   let resolved := (lookRangedBattlefieldCount 0 (fun o => o.p.isCreature) gain).run observerBoard
   (resolved.pls[0]?).map (·.life) == some 22
 
+/-- A prevention row outside its permitted range is excluded by the
+actual replacement candidate filter. -/
+theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (event : ReplOne.REv)
+    (outside : ReplGame.preventionInRange g row event = false) :
+    (ReplGame.rowRep g tag row).applies event = false := by
+  simp [ReplGame.rowRep, outside]
+
+#guard
+  let setShield (recipient source : Int) : Game :=
+    { observerBoard with ext := fun tag => if tag == ReplGame.rTag then
+        [[10, 0, 1, recipient, source, 0, 0, 0, 0, -1, 0]]
+      else observerBoard.ext tag }
+  let incoming : ReplOne.REv := .prim 12 (.dmgPl 0 3 false)
+  let outgoing : ReplOne.REv := .prim 11 (.dmgPl 2 3 false)
+  (ReplGame.replG (setShield 0 (-1)) incoming).isNone &&
+    (ReplGame.replG (setShield (-1) 12) incoming).isSome &&
+    (ReplGame.replG (setShield (-1) (-1)) incoming).isSome &&
+    (ReplGame.replG (setShield (-1) (-1)) outgoing).isSome &&
+    (ReplGame.replG (setShield (-1) 11) outgoing).isNone
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q
