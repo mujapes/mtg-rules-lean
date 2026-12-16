@@ -67,7 +67,7 @@ theorem prot_pl_aura_dies (g : Game) (o : SB.Perm) (q : Nat) (ha : o.aura = true
   simp [SB.dies, ha, hat, hq, this]
 
 theorem shieldPl_live (g : Game) (pl a : Nat) (x : GO) (hx : objById g a = some x) :
-    (bfView g).shieldPl pl a = protPl g pl x.p := by
+    (bfView g).shieldPl pl a = (protPl g pl x.p || !combatSeatInRange g x.p.ctrl pl) := by
   simp [bfView, bfViewB, shieldPlAtt, hx]
 
 end CR.ProtPlayer

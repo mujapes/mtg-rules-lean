@@ -11,6 +11,7 @@ import CR.PassRel
 import CR.SortFilter
 import CR.StickerTrace
 import CR.Window
+import CR.Range
 /-!
 # One game state for all zones — state-based actions across zones
 
@@ -602,6 +603,46 @@ def entJA (g : Game) (o : GO) (z : Zone) (n : Nat) : List (Nat × Nat × Nat) :=
 
 /-- 702.26b (R33): what a "for as long as" condition sees: phased-out permanents are treated as though they do not exist -/
 def liveObjs (g : Game) : List GO := g.objs.filter (·.zone != .phased)
+
+/-- Per-seat range settings for the game's range-of-influence option. An omitted
+seat has unlimited range. -/
+@[simp] def combatRangeTag : Nat := 175
+
+private def isCombatRangeRingRow : List Int → Bool
+  | (-1) :: _ => true
+  | _ => false
+
+def liveCombatRangeRing (n : Nat) (g : Game) : List Nat :=
+  (List.range n).filter fun seat => (g.pls[seat]?).any (!·.lost)
+
+def combatRangeRing (n : Nat) (g : Game) : List Nat :=
+  ((g.ext combatRangeTag).findSome? fun row => match row with
+    | (-1) :: seats => some (seats.map Int.toNat)
+    | _ => none).getD (liveCombatRangeRing n g)
+
+private def combatRangeRowsWithRing (rows : List (List Int)) (ring : List Nat) : List (List Int) :=
+  if rows.isEmpty then [] else ((-1) :: ring.map Int.ofNat) :: rows
+
+def turnCombatRangeRows (g : Game) : List (List Int) :=
+  combatRangeRowsWithRing ((g.ext combatRangeTag).filter fun row => !isCombatRangeRingRow row)
+    (liveCombatRangeRing g.pls.length g)
+
+/-- Configure seat ranges, retaining any seating snapshot already taken
+for this turn. -/
+def withCombatRanges (g : Game) (ranges : Nat → Option Nat) : Game :=
+  let rows := (List.range g.pls.length).filterMap fun seat =>
+    (ranges seat).map fun range => [(seat : Int), (range : Int)]
+  { g with ext := fun tag => if tag == combatRangeTag then
+      combatRangeRowsWithRing rows (combatRangeRing g.pls.length g)
+    else g.ext tag }
+
+def combatRange (g : Game) (seat : Nat) : Option Nat :=
+  (g.ext combatRangeTag).findSome? fun row => match row with
+    | [player, range] => if player = (seat : Int) then some range.toNat else none
+    | _ => none
+
+def combatSeatInRange (g : Game) (player defender : Nat) : Bool :=
+  (combatRange g player).all fun range => inRange (combatRangeRing g.pls.length g) range player defender
 
 /-- 611.2: a duration still running in g (.eot ones are removed by cleanupG, 514.2) -/
 def DDur.on (g : Game) : DDur → Bool
@@ -2672,16 +2713,16 @@ reference it made to i still finds i in the expected zone (else it does nothing 
 def refOk (g : Game) (y : Nat × Nat) (i : Nat) : Bool :=
   g.drefs.all (fun r => !(r.1 == y && r.2.1 == i) || g.objs.any (fun x => x.p.id == i && x.zone == r.2.2))
 
-/-- 702.16c, read by 704.5m/n: the host (id t) has protection (live) from the attachment (id a) -/
+/-- Attachment restriction for state-based actions (702.16c, 801.8, 801.9). -/
 def shieldAtt (g : Game) (t a : Nat) : Bool :=
   match objById g t, objById g a with
-  | some h, some x => protFrom g h x.p
+  | some h, some x => protFrom g h x.p || !combatSeatInRange g x.p.ctrl h.p.ctrl
   | _, _ => false
 
-/-- 702.16c/e for a player host: player pl has protection (Pl.prot) from the attachment (id a) -/
+/-- Attachment restriction for an Aura enchanting a player (702.16c/e, 801.8). -/
 def shieldPlAtt (g : Game) (pl a : Nat) : Bool :=
   match objById g a with
-  | some x => protPl g pl x.p
+  | some x => protPl g pl x.p || !combatSeatInRange g x.p.ctrl pl
   | none => false
 
 /-! ## 810.8 (R104, GAPS 373): team-aware loss checks -/

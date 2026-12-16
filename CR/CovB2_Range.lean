@@ -12,7 +12,7 @@ attach/lose/book), so every loop invariant already holds for them:
 * `primsR`      801.10: a primitive list, each part guarded; the rest works normally (`primsR_cons`);
                 with the option off it is the old `runPrims` (`primsR_off`).
 * `attachR`     801.8/801.9: attaching an Aura/Equipment/Fortification to an object outside the
-                controller's range does nothing (the SBA half of 801.8/801.9 is not covered here).
+                controller's range does nothing. State-based actions also check existing attachments.
 * `winR`        801.14: "pl wins" = pl's opponents within pl's range lose; others are untouched.
 * `drawR`       801.15: the game is a draw for the controller and everyone in its range; they leave
                 (lost flag + the 104.4c draw record, EffWinLose.drawTag); everyone else plays on.
@@ -24,7 +24,11 @@ private theorem scopedDraw_combatRangeRing (who : Game → List Nat) (n : Nat) (
     combatRangeRing n ((scopedDrawE who).run g) = combatRangeRing n g := by
   have live : liveP ((scopedDrawE who).run g) = liveP g := rfl
   have rows : ((scopedDrawE who).run g).ext combatRangeTag = g.ext combatRangeTag := rfl
-  simp only [combatRangeRing, rows, liveCombatRangeRing, live]
+  have seating : liveCombatRangeRing n ((scopedDrawE who).run g) = liveCombatRangeRing n g := by
+    change (List.range n).filter (liveP ((scopedDrawE who).run g)) =
+      (List.range n).filter (liveP g)
+    rw [live]
+  simp only [combatRangeRing, rows, seating]
 
 
 /-- guard: run `e` only if `c` holds in the game as the part resolves -/
@@ -97,6 +101,54 @@ theorem attachR_out (M : MP) (n a src t : Nat) (g : Game) (h : objIn M n g a t =
     (attachR M n a src t).run g = g := rg_out _ _ _ h
 theorem attachR_in (M : MP) (n a src t : Nat) (g : Game) (h : objIn M n g a t = true) :
     (attachR M n a src t).run g = attachG g src t := rg_in _ _ _ h
+
+theorem out_of_range_aura_dies (g : Game) (aura host : GO)
+    (source : objById g aura.p.id = some aura) (target : objById g host.p.id = some host)
+    (auraType : aura.p.aura = true) (enchanted : aura.p.attached = some host.p.id)
+    (outside : combatSeatInRange g aura.p.ctrl host.p.ctrl = false) :
+    SB.dies (bfView g) aura.p = true := by
+  have denied : (bfView g).shield host.p.id aura.p.id = true := by
+    change shieldAtt g host.p.id aura.p.id = true
+    simp [shieldAtt, source, target, outside]
+  simp [SB.dies, auraType, enchanted, denied]
+
+theorem out_of_range_player_aura_dies (g : Game) (aura : GO) (player : Nat)
+    (source : objById g aura.p.id = some aura) (auraType : aura.p.aura = true)
+    (noPermanent : aura.p.attached = none) (enchanted : aura.p.attachedPl = some player)
+    (outside : combatSeatInRange g aura.p.ctrl player = false) :
+    SB.dies (bfView g) aura.p = true := by
+  have denied : (bfView g).shieldPl player aura.p.id = true := by
+    change shieldPlAtt g player aura.p.id = true
+    simp [shieldPlAtt, source, outside]
+  simp [SB.dies, auraType, noPermanent, enchanted, denied]
+
+theorem out_of_range_equipment_unattaches (g : Game) (equipment host : GO)
+    (source : objById g equipment.p.id = some equipment) (target : objById g host.p.id = some host)
+    (notAura : equipment.p.aura = false) (attached : equipment.p.attached = some host.p.id)
+    (outside : combatSeatInRange g equipment.p.ctrl host.p.ctrl = false) :
+    SB.unatt (bfView g) equipment.p = true := by
+  have denied : (bfView g).shield host.p.id equipment.p.id = true := by
+    change shieldAtt g host.p.id equipment.p.id = true
+    simp [shieldAtt, source, target, outside]
+  simp [SB.unatt, notAura, attached, denied]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let host : GO := {
+    owner := 2
+    zone := .battlefield
+    p := { id := 10, ctrl := 2, name := 10, tough := 3, damage := 0, dt := false,
+           legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+  let aura : GO := {
+    zone := .battlefield
+    p := { id := 11, ctrl := 0, name := 11, tough := 0, damage := 0, dt := false,
+           legend := false, aura := true, attached := some 10 } }
+  let equipment := { aura with p.id := 12, p.aura := false, p.subs := [subEquipment] }
+  let board : Game := { objs := [host, aura, equipment], pls := List.replicate 4 player, fresh := 13 }
+  let result := Gm.step (withCombatRanges board (fun _ => some 1))
+  result.sevs.contains (.zone 11 13 .battlefield .graveyard) &&
+    result.sevs.contains (.unattached 12 10) &&
+    (objById result 12).any (fun o => onBf o && o.p.attached.isNone)
 
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=

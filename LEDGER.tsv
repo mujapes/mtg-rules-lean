@@ -2914,8 +2914,8 @@ rule	class	status	theorem	needs	note
 801.6	behaviour	proved	MultiR102.act_out	B2	
 801.7	behaviour	open		B2	
 801.7a	behaviour	open		B2	
-801.8	behaviour	partial	CovB2_Range.attachR_out	B2	attach to out-of-range object does nothing; SBA half (illegal Aura to graveyard) open
-801.9	behaviour	partial	CovB2_Range.attachR_out	B2	equip/fortify out of range does nothing; SBA unattach half open
+801.8	behaviour	partial	CovB2_Range.attachR_out; CovB2_Range.out_of_range_aura_dies; CovB2_Range.out_of_range_player_aura_dies	Ordinary attachment effect guard	The range-aware attach effect declines illegal recipients. State-based actions send Auras enchanting an out-of-range permanent or player to the graveyard.
+801.9	behaviour	partial	CovB2_Range.attachR_out; CovB2_Range.out_of_range_equipment_unattaches	Ordinary attachment effect guard	The range-aware attach effect declines illegal recipients. State-based actions detach Equipment and Fortifications from out-of-range hosts.
 801.10	behaviour	proved	CovB2_Range.primsR_cons	B2	per-part range guard (EffI.look) on primitives: out-of-range part noop (out_pl_noop), rest normal; effect author must build with primsR (not forced on every card effect)
 801.11	behaviour	open		B2	
 801.12	behaviour	open		B2	

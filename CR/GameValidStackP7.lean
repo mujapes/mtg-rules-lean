@@ -884,45 +884,6 @@ def joinBlkOK (s : CC) (e : Nat × Nat) : Bool :=
     (permOf s.c.ps.s.g e.1).any (fun p => !p.hasType SB.CT.battle &&
       (defOf s.c.ps.s.g s.prot (s.dfd e.2)).any (fun d => seatAllowed s.c.ps.s.g d p.ctrl))
 
-/-- Per-seat range settings for the canonical combat loop. An omitted
-seat has unlimited range. -/
-@[simp] def combatRangeTag : Nat := 175
-
-private def isCombatRangeRingRow : List Int → Bool
-  | (-1) :: _ => true
-  | _ => false
-
-def liveCombatRangeRing (n : Nat) (g : Game) : List Nat := (List.range n).filter (liveP g)
-
-def combatRangeRing (n : Nat) (g : Game) : List Nat :=
-  ((g.ext combatRangeTag).findSome? fun row => match row with
-    | (-1) :: seats => some (seats.map Int.toNat)
-    | _ => none).getD (liveCombatRangeRing n g)
-
-private def combatRangeRowsWithRing (rows : List (List Int)) (ring : List Nat) : List (List Int) :=
-  if rows.isEmpty then [] else ((-1) :: ring.map Int.ofNat) :: rows
-
-def turnCombatRangeRows (g : Game) : List (List Int) :=
-  combatRangeRowsWithRing ((g.ext combatRangeTag).filter fun row => !isCombatRangeRingRow row)
-    (liveCombatRangeRing g.pls.length g)
-
-/-- Configure seat ranges, retaining any seating snapshot already taken
-for this turn. -/
-def withCombatRanges (g : Game) (ranges : Nat → Option Nat) : Game :=
-  let rows := (List.range g.pls.length).filterMap fun seat =>
-    (ranges seat).map fun range => [(seat : Int), (range : Int)]
-  { g with ext := fun tag => if tag == combatRangeTag then
-      combatRangeRowsWithRing rows (combatRangeRing g.pls.length g)
-    else g.ext tag }
-
-private def combatRange (g : Game) (seat : Nat) : Option Nat :=
-  (g.ext combatRangeTag).findSome? fun row => match row with
-    | [player, range] => if player = (seat : Int) then some range.toNat else none
-    | _ => none
-
-def combatSeatInRange (g : Game) (player defender : Nat) : Bool :=
-  (combatRange g player).all fun range => inRange (combatRangeRing g.pls.length g) range player defender
-
 /-- 801.3/508.7e: the defender must be within the attacking creature's
 controller's range. A battle is itself in range when its protector is in range (801.2d). -/
 def combatTargetInRange (s : CC) (entry : Nat × ATgt) : Bool :=

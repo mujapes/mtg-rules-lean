@@ -113,9 +113,9 @@ theorem prot_equip_falls (g : Game) (o : SB.Perm) (t : Nat) (ha : o.aura = false
   have : (bfView g).shield t o.id = true := hs
   simp [SB.unatt, ha, hat, this]
 
-/-- the SBA shield is the live protection check -/
+/-- The SBA view checks live protection and the attachment controller’s range. -/
 theorem shield_live (g : Game) (t a : Nat) (h o : GO) (hh : objById g t = some h) (ho : objById g a = some o) :
-    (bfView g).shield t a = protFrom g h o.p := by
+    (bfView g).shield t a = (protFrom g h o.p || !combatSeatInRange g o.p.ctrl h.p.ctrl) := by
   simp [bfView, bfViewB, shieldAtt, hh, ho]
 
 /-! ## players -/
