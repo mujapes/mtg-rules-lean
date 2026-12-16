@@ -2988,11 +2988,11 @@ rule	class	status	theorem	needs	note
 807.4f	behaviour	partial	GrandMelee.designating_keeps_numbers	Turn-marker departure schedule	Already marked removals are excluded from the count used to determine additional removals.
 807.4g	behaviour	partial	GrandMelee.remove_marker_numbers	Turn-marker departure schedule	Waiting removals are processed immediately. Active markers are removed at turn completion and extra removal designations move right.
 807.4h	behaviour	open		B2	
-807.4i	behaviour	open		B2	
-807.4j	behaviour	open		B2	
+807.4i	behaviour	partial	GrandMelee.extra_turn_after_removal	Marker scheduling for an extra turn	An extra turn starts, waits with its holder, or is deferred based on marker spacing and pending removal. End-to-end extra-turn queues remain open.
+807.4j	behaviour	partial	GrandMelee.extra_turn_without_marker	Marker scheduling for an extra turn	Without the current marker the request is deferred until before the player’s next turn. Canonical turn queue integration remains open.
 807.5	behaviour	open		B2	
-807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack	Stack availability schema	A stack is available when its turn or one entry is controlled within the player’s range. Canonical multi-stack priority remains open.
-807.5b	behaviour	partial	GrandMelee.legal_stack_choice; GrandMelee.conflicting_stack_requirements	Stack destination schema	A legal stack must meet every supplied source and target requirement. Canonical announcement still needs stack routing.
+807.5a	behaviour	partial	GrandMelee.nearby_entry_allows_stack; GrandMelee.pass_stack_outside	Individual marker stack windows	An eligible window skips seats outside its influence during passes and resolves its own top entry against the shared game. Turn boundaries and non-pass inputs still need routing.
+807.5b	behaviour	partial	GrandMelee.legal_stack_choice; GrandMelee.conflicting_stack_requirements; GrandMelee.selected_stack_matches_origin; GrandMelee.selected_stack_matches_target	Stack destination schema	A legal stack must meet every supplied source and target requirement. Canonical announcement still needs stack routing.
 808.1	behaviour	proved	TeamR104.team_over	B2	
 808.2	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 808.3	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour

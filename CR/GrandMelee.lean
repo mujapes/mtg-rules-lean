@@ -1,7 +1,7 @@
 import CR.MultiR102
 
 namespace CR.GrandMelee
-open CR CR.Gm CR.MultiR102
+open CR CR.Gm CR.MultiR102 CR.GameValidStack CR.GameValidAll
 
 /-- A numbered turn marker and the state of the turn it represents. -/
 structure Marker where
@@ -199,6 +199,56 @@ example :
       (finishTurn game markers ⟨2, 4, true, 0⟩).map (·.holder) = [0, 5, 8] := by
   decide
 
+inductive ExtraTurnTiming where
+  | immediate
+  | waitsWithMarker
+  | beforeNextTurn
+  | playerDeparted
+deriving DecidableEq, Repr
+
+/-- 807.4i–j: nearby markers determine whether this player can keep a
+marker for the requested extra turn. -/
+def extraTurnTiming (g : Game) (markers : List Marker) (current : Marker) (player : Nat) : ExtraTurnTiming :=
+  if !liveP g player then .playerDeparted
+  else if current.holder != player || current.removals != 0 then .beforeNextTurn
+  else
+    let right := (liveSeatsToLeft g.pls.length g player).reverse.take 3
+    if markers.any (fun marker => right.contains marker.holder) then .beforeNextTurn
+    else if markers.any (fun marker => (seatsBlockingStart g current).contains marker.holder) then .waitsWithMarker
+    else .immediate
+
+theorem extra_turn_without_marker (g : Game) (markers : List Marker) (current : Marker) (player : Nat)
+    (live : liveP g player = true) (different : current.holder ≠ player) :
+    extraTurnTiming g markers current player = .beforeNextTurn := by
+  simp [extraTurnTiming, live, different]
+
+theorem extra_turn_after_removal (g : Game) (markers : List Marker) (current : Marker) (player : Nat)
+    (live : liveP g player = true) (removed : current.removals ≠ 0) :
+    extraTurnTiming g markers current player = .beforeNextTurn := by
+  simp [extraTurnTiming, live, removed]
+
+/-- Finish the marked turn with one extra turn requested. The second
+component names a player whose extra turn is queued before their next turn. -/
+def finishWithExtraTurn (g : Game) (markers : List Marker) (current : Marker) (player : Nat) :
+    List Marker × Option Nat :=
+  match extraTurnTiming g markers current player with
+  | .immediate => (markers, none)
+  | .waitsWithMarker =>
+    (markers.map (fun marker => if marker.number == current.number then
+      { marker with takingTurn := false } else marker), none)
+  | .beforeNextTurn => (finishTurn g markers current, some player)
+  | .playerDeparted => (finishTurn g markers current, none)
+
+example :
+    let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let game : Game := { objs := [], pls := List.replicate 12 player, fresh := 0 }
+    let turn : Marker := ⟨1, 0, true, 0⟩
+    extraTurnTiming game [turn, ⟨2, 2, true, 0⟩] turn 0 = .waitsWithMarker ∧
+      extraTurnTiming game [turn, ⟨2, 10, true, 0⟩] turn 0 = .beforeNextTurn ∧
+      extraTurnTiming game [turn, ⟨2, 6, true, 0⟩] turn 0 = .immediate ∧
+      (finishWithExtraTurn game [turn] turn 5).2 = some 5 := by
+  decide
+
 /-- 807.5a: a player can use a stack if the turn or an entry on
 that stack is controlled by a player in range. -/
 def mayUseStack (g : Game) (player : Nat) (marker : Marker) (entryControllers : List Nat) : Bool :=
@@ -229,6 +279,155 @@ theorem conflicting_stack_requirements (available required : List Nat) (selected
   intro valid
   have requirements := (legal_stack_choice available required selected).mp valid
   exact different ((requirements.2 first a).trans (requirements.2 second b).symm)
+
+/-- Each numbered stack has its own window and announcement records. -/
+structure StackWindow where
+  marker : Marker
+  state : FC
+  passed : List Nat := []
+
+def stackControllers (g : Game) (window : StackWindow) : List Nat :=
+  let state := window.state.cc.c.ps.s
+  state.stack.filterMap fun entry =>
+    if isSpell entry then
+      ((objById g entry.1).filter (·.zone == .stack)).map (·.p.ctrl)
+    else recordedAbilityController state entry
+
+def availableStacks (g : Game) (player : Nat) (windows : List StackWindow) : List Nat :=
+  (windows.filter fun window =>
+    window.marker.takingTurn && !window.state.cc.c.ps.stepDone &&
+      window.state.cc.c.ps.holder == player &&
+        mayUseStack g player window.marker (stackControllers g window)).map (·.marker.number)
+
+private def updateStackWindow (window : StackWindow) (priority : PS) (passed : List Nat) : StackWindow :=
+  { window with state.cc.c.ps := priority, passed }
+
+private def nextStackPriority (g : Game) (window : StackWindow) (previousSeat : Nat) : Option Nat :=
+  let controllers := stackControllers g window
+  (liveSeatsToLeft g.pls.length g previousSeat).find? fun player =>
+    !window.passed.contains player && mayUseStack g player window.marker controllers
+
+/-- Pass in one stack window. Only eligible seats vote in that window,
+and each seat is counted once even if another stack changes eligibility. -/
+def passStack (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (g : Game) (player : Nat) (window : StackWindow) :
+    Option StackWindow :=
+  let priority := window.state.cc.c.ps
+  let controllers := stackControllers g window
+  if priority.stepDone || !window.marker.takingTurn || priority.holder != player ||
+      !mayUseStack g player window.marker controllers then none
+  else
+    let priority := { priority with s.g := { g with apl := priority.active } }
+    let passed := player :: window.passed
+    let waiting := updateStackWindow window priority passed
+    match nextStackPriority g waiting player with
+    | some next => some (updateStackWindow window { priority with holder := next, passes := passed.length } passed)
+    | none =>
+      match priority.s.stack with
+      | [] => some (updateStackWindow window { priority with passes := 0, stepDone := true } [])
+      | _ :: _ =>
+        let settled := resolveTop abil resolve table.n priority.active priority.s
+        let fresh := updateStackWindow window { priority with s := settled, passes := 0 } []
+        let holder := if mayUseStack settled.g priority.active window.marker (stackControllers settled.g fresh) then
+          priority.active else (nextStackPriority settled.g fresh priority.active).getD priority.active
+        some { fresh with state.cc.c.ps.holder := holder }
+
+theorem pass_stack_outside (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (g : Game) (player : Nat) (window : StackWindow)
+    (outside : mayUseStack g player window.marker (stackControllers g window) = false) :
+    passStack table abil resolve g player window = none := by
+  simp [passStack, outside]
+
+/-- Concurrent stack windows share the battlefield, players, and
+object identities. Each window retains its own stack and pass history. -/
+structure ConcurrentGame where
+  game : Game
+  windows : List StackWindow
+
+def applyStackPass (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame) : ConcurrentGame :=
+  match (state.windows.find? (·.marker.number == marker)).bind (passStack table abil resolve state.game player) with
+  | none => state
+  | some next =>
+    { game := next.state.cc.c.ps.s.g
+      windows := state.windows.map fun window =>
+        if window.marker.number == marker then next else window }
+
+theorem apply_stack_pass_missing (table : Table) (abil : GO → List GPat)
+    (resolve : (Nat × Nat) → WG → WG) (marker player : Nat) (state : ConcurrentGame)
+    (absent : state.windows.find? (·.marker.number == marker) = none) :
+    applyStackPass table abil resolve marker player state = state := by
+  simp [applyStackPass, absent]
+
+example :
+    let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let game := withCombatRanges { objs := [], pls := List.replicate 5 live, fresh := 0 }
+      (fun _ => some 1)
+    let table : Table := ⟨5, by decide⟩
+    let window : StackWindow :=
+      { marker := ⟨1, 0, true, 0⟩
+        state := { pos := ⟨1, 0, .main1⟩
+                   cc := { c := { ps := { s := { g := game }, active := 0, holder := 0, passes := 0 }
+                                  pools := [] } } } }
+    let pass := fun seat => passStack table (fun _ => []) (fun _ s => s) game seat
+    let first := pass 0 window
+    let second := first.bind (pass 1)
+    let last := second.bind (pass 4)
+    first.map (·.state.cc.c.ps.holder) = some 1 ∧
+      second.map (·.state.cc.c.ps.holder) = some 4 ∧
+      (first.bind (pass 2)).isNone = true ∧
+      last.map (·.state.cc.c.ps.stepDone) = some true := by
+  decide
+
+#guard
+    let live : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let spell : GO := {
+      owner := 2, zone := .stack
+      p := { id := 10, ctrl := 2, name := 10, tough := 0, damage := 0, dt := false, legend := false } }
+    let game := withCombatRanges { objs := [spell], pls := List.replicate 5 live, fresh := 11 }
+      (fun _ => some 1)
+    let table : Table := ⟨5, by decide⟩
+    let priority : PS := { s := { g := game, stack := [(10, 0)] }, active := 0, holder := 3, passes := 4 }
+    let window : StackWindow :=
+      { marker := ⟨1, 0, true, 0⟩, passed := [0, 1, 2, 4]
+        state := { pos := ⟨1, 0, .main1⟩, cc := { c := { ps := priority, pools := [] } } } }
+    let other : StackWindow :=
+      { marker := ⟨2, 4, true, 0⟩
+        state := { window.state with cc.c.ps := { priority with s.stack := [(99, 1)] } } }
+    let shared : ConcurrentGame := { game, windows := [window, other] }
+    let result := applyStackPass table (fun _ => []) (fun entry s => leaveStack s entry.1 .graveyard) 1 3 shared
+    ((objById result.game 11).map (·.zone) == some .graveyard) &&
+      (result.windows.map (·.state.cc.c.ps.s.stack) == [[], [(99, 1)]]) &&
+      (result.windows.map (·.state.cc.c.ps.holder) == [0, 3])
+
+/-- A stack target identifies the exact window in which its spell or
+ability was placed. A target outside the stacks imposes no stack constraint. -/
+def targetStackNumbers (windows : List StackWindow) (stackTargets : List (Nat × Nat)) : List Nat :=
+  stackTargets.flatMap fun entry =>
+    (windows.filter fun window => window.state.cc.c.ps.s.stack.contains entry).map (·.marker.number)
+
+def chooseStack (g : Game) (player : Nat) (windows : List StackWindow) (selected : Nat)
+    (origin : Option Nat) (stackTargets : List (Nat × Nat)) : Bool :=
+  legalStackChoice (availableStacks g player windows)
+    (origin.toList ++ targetStackNumbers windows stackTargets) selected
+
+theorem selected_stack_matches_origin (g : Game) (player selected origin : Nat)
+    (windows : List StackWindow) (targets : List (Nat × Nat))
+    (selectedAllowed : chooseStack g player windows selected (some origin) targets = true) :
+    selected = origin :=
+  ((legal_stack_choice _ _ _).mp selectedAllowed).2 origin (by simp) |>.symm
+
+theorem selected_stack_matches_target (g : Game) (player selected : Nat)
+    (windows : List StackWindow) (origin : Option Nat) (targets : List (Nat × Nat))
+    (window : StackWindow) (entry : Nat × Nat)
+    (present : window ∈ windows) (targeted : entry ∈ targets)
+    (onStack : entry ∈ window.state.cc.c.ps.s.stack)
+    (selectedAllowed : chooseStack g player windows selected origin targets = true) :
+    selected = window.marker.number := by
+  have named : window.marker.number ∈ targetStackNumbers windows targets :=
+    List.mem_flatMap.mpr ⟨entry, targeted, List.mem_map.mpr
+      ⟨window, List.mem_filter.mpr ⟨present, List.contains_iff_mem.mpr onStack⟩, rfl⟩⟩
+  exact (((legal_stack_choice _ _ _).mp selectedAllowed).2 _ (List.mem_append_right _ named)).symm
 
 example :
     let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
