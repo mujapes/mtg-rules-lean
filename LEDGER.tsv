@@ -3036,7 +3036,7 @@ rule	class	status	theorem	needs	note
 810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	A stored life-gain prohibition covers matching gains for any teammate, including lifelink.
 810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	Stored prohibitions cover a teammate’s life-loss events, including damage results and ward, Phyrexian, and additional life payments. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
-810.10a	behaviour	open		B2	
+810.10a	behaviour	proved-guarded	TeamR104.poison_read_shared; TeamR104.opponentsPoison	B2	Individual reads use the team total. Opponent-wide reads count one pool per opposing team.
 810.10b	behaviour	open		B2	
 810.10c	behaviour	open		B2	
 810.10d	behaviour	partial	CovW3_W1b.poisonRecipient_first	General poisoned predicates	The proliferate effect reads the team poison count when deciding whether a chosen teammate can receive another poison counter.

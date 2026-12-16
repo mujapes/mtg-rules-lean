@@ -242,6 +242,32 @@ theorem poison_shared {n : Nat} (h : liveP g pl = true) (k : Nat) :
 
 end prim
 
+/-- 810.10a: a player-specific effect reads the shared pool. -/
+theorem poison_read_shared (g : Game) (player : Nat) (h : sharedPoison g = true) :
+    poisonV g player = teamPoison g player := by
+  simp [poisonV, h]
+
+/-- 810.10a: an opponent-wide read counts each opposing pool once.
+The seat list comes from the calling effect, which determines its scope. -/
+def opponentsPoison (g : Game) (opponents : List Nat) : List Nat :=
+  let seats := (opponents.filter (liveP g)).eraseDups
+  if sharedPoison g then
+    (seats.eraseDupsBy (fun a b => teamOf g a == teamOf g b)).map (poisonV g)
+  else seats.map (poisonV g)
+
+private def poisonExample : Game :=
+  let player (poison : Nat) : SB.Pl :=
+    { life := 15, poison := poison, drewEmpty := false, lost := false }
+  { objs := []
+    pls := [player 0, player 0, player 2, player 3, player 5, player 0]
+    team := some (fun seat => seat / 2)
+    tshare := true }
+
+example : opponentsPoison poisonExample [2, 3, 4, 5] = [5, 5] := by decide
+
+example : opponentsPoison { poisonExample with tshare := false } [2, 3, 4, 5] =
+    [2, 3, 5, 0] := by decide
+
 end CR.TeamR104
 
 namespace CR.TeamR104
