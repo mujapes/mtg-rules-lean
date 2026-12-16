@@ -1,4 +1,5 @@
 import CR.CovR96a
+import CR.CovW0_K25
 set_option linter.deprecated false
 /-!
 # R96 (bundle B1, card faces) part 2: adventurer (716), omen (721), prototype (719), preparation (723) cards
@@ -10,8 +11,7 @@ General forms are in CR/CovR96a; here each is tied to the layout whose rule stat
 Quantified over every rules record, state and input; no card names.
 
 Not claimed (GAPS 370): 716.3d and the matching Omen rule (where the resolving spell goes: the loop's `dest` is not
-layout-aware), a prototyped permanent leaving the battlefield (719.4 for permanents), the prepared
-designation and its exiled copy (the rest of 723.3).
+layout-aware), a prototyped permanent leaving the battlefield (719.4 for permanents), the exile-copy lifetime for prepared permanents.
 -/
 namespace CR.CovR96b
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.CovR96a
@@ -225,5 +225,71 @@ theorem has_prepare_always (g : Game) (o : GO) (k : Nat) (hl : o.lay = Lay.prepa
   have values := copy_keeps_sets s c o faceUp
   ⟨(showAlt_data o k).2.2.1.trans hl, (showAlt_data o k).2.1,
    by obtain ⟨x, hx, hi, _, ha, hy⟩ := toStack_keeps_data g o; exact ⟨x, hx, hi, hy.trans hl, ha⟩, values.2.1, values.2.2.1.trans hl⟩
+
+/-- 723.2a: select the inset characteristics independently of the
+characteristics currently displayed by the preparation card. -/
+def prepareProfile (g : Game) (o : GO) : Option SB.Perm :=
+  if o.lay == Lay.prepare && !downNow g o.p.id then o.alt[0]? else none
+
+theorem prepareProfile_faceUp (g : Game) (o : GO) (layout : o.lay = Lay.prepare)
+    (up : downNow g o.p.id = false) : prepareProfile g o = o.alt[0]? := by
+  simp [prepareProfile, layout, up]
+
+def preparedDesignation : SB.Desig := .other 7233
+
+def isPrepared (g : Game) (id : Nat) : Bool :=
+  (findBf g id).any (fun o => o.p.des.contains preparedDesignation)
+
+def canPrepare (g : Game) (id : Nat) : Bool :=
+  (findBf g id).any (fun o =>
+    (prepareProfile g o).isSome && !o.p.des.contains preparedDesignation)
+
+/-- The designation step of 723.3a. Its follow-up must create the
+temporary copy from the inset face. -/
+def gainPreparedDesignation (id : Nat) : EffI :=
+  .look (fun g => if canPrepare g id then 1 else 0) fun allowed =>
+    if allowed = 1 then .desig id preparedDesignation true else .prims 0 []
+
+def losePreparedDesignation (id : Nat) : EffI := .desig id preparedDesignation false
+
+theorem gainPreparedDesignation_refused (g : Game) (id : Nat)
+    (blocked : canPrepare g id = false) : (gainPreparedDesignation id).run g = g := by
+  simp [gainPreparedDesignation, blocked, EffI.run, runPrims]
+
+theorem gainPreparedDesignation_marks (g : Game) (id : Nat)
+    (eligible : canPrepare g id = true) :
+    isPrepared ((gainPreparedDesignation id).run g) id = true := by
+  let changeObject (o : GO) := { o with p := desF preparedDesignation true o.p }
+  have kept (o : GO) : (changeObject o).p.id = o.p.id ∧ (changeObject o).zone = o.zone :=
+    ⟨desF_id _ _ _, rfl⟩
+  simp only [gainPreparedDesignation, eligible, ite_true, EffI.run]
+  change (CR.CovW0_K25.objAt (onObj g id changeObject) id).any
+    (fun o => o.p.des.contains preparedDesignation) = true
+  rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
+  cases found : CR.CovW0_K25.objAt g id with
+  | none =>
+    change (CR.CovW0_K25.objAt g id).any _ = true at eligible
+    simp [found] at eligible
+  | some o =>
+    simp only [Option.map_some, Option.any_some, changeObject, desF, if_true]
+    split <;> simp_all
+
+theorem prepared_cannot_gain_again (g : Game) (id : Nat) (prepared : isPrepared g id = true) :
+    (gainPreparedDesignation id).run g = g := by
+  apply gainPreparedDesignation_refused
+  unfold isPrepared at prepared
+  unfold canPrepare
+  cases found : findBf g id <;> simp_all
+
+theorem losePreparedDesignation_clears (g : Game) (id : Nat) :
+    isPrepared ((losePreparedDesignation id).run g) id = false := by
+  let changeObject (o : GO) := { o with p := desF preparedDesignation false o.p }
+  have kept (o : GO) : (changeObject o).p.id = o.p.id ∧ (changeObject o).zone = o.zone :=
+    ⟨desF_id _ _ _, rfl⟩
+  unfold isPrepared losePreparedDesignation
+  change (CR.CovW0_K25.objAt (onObj g id changeObject) id).any
+    (fun o => o.p.des.contains preparedDesignation) = false
+  rw [CR.CovW0_K25.objAt_onObj _ _ _ kept]
+  cases CR.CovW0_K25.objAt g id <;> simp [changeObject, desF]
 
 end CR.CovR96b
