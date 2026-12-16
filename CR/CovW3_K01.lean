@@ -105,6 +105,48 @@ def vote (seats start key : Nat) (votes : Nat → Nat) (options : List VoteOptio
         let handle := decideResult (decodedBallot options ballot)
         if ballot.isEmpty then handle else .seq (recordVote key ballot) handle) voters []
 
+def optionVoteCount (ballot : List (Nat × VoteOption)) (option : VoteOption) : Nat :=
+  ballot.countP (fun vote => decide (vote.2 = option))
+
+/-- Keep every option tied for the highest count. Casting order does
+not select a winner. -/
+def votingLeaders (options : List VoteOption) (ballot : List (Nat × VoteOption)) : List VoteOption :=
+  let highest := options.foldl (fun count option => max count (optionVoteCount ballot option)) 0
+  options.eraseDups.filter (fun option => optionVoteCount ballot option == highest)
+
+def voteTallyResult (options : List VoteOption) (ballot : List (Nat × VoteOption))
+    (single : VoteOption → EffI) (other : List VoteOption → EffI) : EffI :=
+  match votingLeaders options ballot with
+  | [winner] => single winner
+  | tied => other tied
+
+/-- 609.5: a vote whose effect uses the highest count supplies its
+own continuation for a tie. The full set of leaders reaches it. -/
+def voteHighest (seats start key : Nat) (votes : Nat → Nat) (options : List VoteOption)
+    (single : VoteOption → EffI) (other : List VoteOption → EffI) : EffI :=
+  vote seats start key votes options (fun ballot => voteTallyResult options ballot single other)
+
+theorem tiedVote_uses_supplied_effect (options : List VoteOption) (ballot : List (Nat × VoteOption))
+    (first second : VoteOption) (rest : List VoteOption) (single : VoteOption → EffI)
+    (tie : List VoteOption → EffI) (leaders : votingLeaders options ballot = first :: second :: rest) :
+    voteTallyResult options ballot single tie = tie (first :: second :: rest) := by
+  simp [voteTallyResult, leaders]
+
+theorem uniqueVote_uses_winner (options : List VoteOption) (ballot : List (Nat × VoteOption))
+    (winner : VoteOption) (single : VoteOption → EffI) (tie : List VoteOption → EffI)
+    (leaders : votingLeaders options ballot = [winner]) :
+    voteTallyResult options ballot single tie = single winner := by
+  simp [voteTallyResult, leaders]
+
+#guard
+  let first := VoteOption.label 1
+  let second := VoteOption.label 2
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [], pls := [player, player], fresh := 1, picks := fun key => key.1 }
+  let outcome := voteHighest 2 0 5 (fun _ => 1) [first, second]
+    (fun _ => .prims 0 []) (fun leaders => .prims 0 [.life 0 leaders.length])
+  ((outcome.run g).pls[0]?).any (·.life == 22)
+
 def isVoteEvent : Event → Bool
   | .ext tag (_ :: _ :: _) => tag == voteEventTag
   | _ => false
