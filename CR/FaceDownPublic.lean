@@ -59,6 +59,30 @@ theorem face_down_rows_ordered (g : Game) :
     (fun _ _ _ ab bc => by simp at ab bc ⊢; omega)
     (fun _ _ => by simp; omega) _
 
+/-- 712.12: the face-down profile supplies the copiable name,
+colour, types, subtypes, power and toughness of a spell or permanent. -/
+theorem face_down_profile (g : Game) (o : GO) (entry : Nat × (Int × Int) × Nat)
+    (profile : g.down.find? (·.1 == o.p.id) = some entry) :
+    let p := l1 g o.p
+    p.name = 0 ∧ p.color = 0 ∧ p.tyP = some (0, true, []) ∧ p.subs = [] ∧
+      p.cpt = some entry.2.1 := by
+  have matchId := List.find?_some profile
+  have down : g.down.any (·.1 == o.p.id) = true :=
+    List.any_eq_true.mpr ⟨entry, List.mem_of_find?_eq_some profile, matchId⟩
+  simp [l1, l1Hit, down, fdP, profile]
+
+/-- 712.12: another player sees no printed face of a face-down spell
+or permanent unless a reveal or look permission supplies it. -/
+theorem face_down_hides_printed_face (g : Game) (viewer : Nat) (o : GO)
+    (zone : o.zone = .stack ∨ o.zone = .battlefield)
+    (down : downNow g o.p.id = true) (other : o.p.ctrl ≠ viewer)
+    (reveal : (o.p.id, none) ∉ g.rvl) (look : (o.p.id, some viewer) ∉ g.rvl)
+    (permission : (viewer, o.p.id) ∉ g.dlook) :
+    faceName g viewer o = none := by
+  rcases zone with zone | zone <;>
+    simp [faceName, faceVisible, controlledFaceDownVisible, zone, down, other,
+      reveal, look, permission, topVisible, forecastVisible]
+
 /-- A face revealed publicly under 708.9. The old identity identifies
 the face-down card even when its destination is hidden. -/
 structure PublicFaceDownReveal where
