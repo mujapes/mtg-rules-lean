@@ -72,11 +72,17 @@ theorem combatLifelinkSeparateSources :
     downNow, kwPEffsOf, keywordBanMask, l1, l1Hit, lsAllK, l1G, rowsK,
     chars, order, List.mergeSort, onBf, applyBatchedLifelink, dealtBy] <;> decide
 
+private def preventOneOnBlocker : RCtx :=
+  { reps := fun _ _ =>
+      [{ tag := 0, tier := 5
+         applies := fun | .dmg 2 _ => true | _ => false
+         rewrite := fun | .dmg 2 amount => some (.dmg 2 (amount - 1)) | event => some event }] }
+
 /-- One lifelink creature hitting both a creature and a player gains
 life once for the damage actually dealt to both. -/
 theorem combatLifelinkMultipleRecipients :
-    let after := damageStepR {} combatLifelinkFixture [1] [(1, .obj 2, 2), (1, .pl 1, 3)]
-    after.evs = [.dmgObj 1 2 2, .dmgPl 1 1 3 true, .lifeChg 1 (-3), .lifeChg 0 5] := by
+    let after := damageStepR preventOneOnBlocker combatLifelinkFixture [1] [(1, .obj 2, 2), (1, .pl 1, 3)]
+    after.evs = [.dmgObj 1 2 1, .dmgPl 1 1 3 true, .lifeChg 1 (-3), .lifeChg 0 4] := by
   have accepted : ([(1, Tgt.obj 2, 2), (1, Tgt.pl 1, 3)] :
       List (Nat × Tgt × Nat)).filter (dealsNow combatLifelinkFixture [1]) =
       [(1, .obj 2, 2), (1, .pl 1, 3)] := by
