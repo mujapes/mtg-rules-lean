@@ -1,4 +1,5 @@
 import CR.Discover
+import CR.CardWords
 /-!
 # 608.2g: casting a spell while another spell or ability resolves (GAPS 128, discover/cascade/free casts)
 
@@ -20,6 +21,75 @@ Every whole-game theorem (lrun_all, lrun_seats, lrun_targets_ok, ...) covers it.
 -/
 namespace CR.FreeCast
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll
+
+/-- 707.12 / 709.3c: copy the card in its current zone under a fresh
+identity. The normal profile and each alternative profile remain distinct. -/
+def castableCardCopy (g : Game) (player : Nat) (source : GO) : GO :=
+  let printed := (nrmP source source.p).reborn
+  { source with
+    owner := player
+    copy := true
+    cvo := none
+    cmdr := none
+    rgn := []
+    p := { printed with id := g.fresh, ctrl := player, ts := g.fresh } }
+
+def offerFreeCardCopy (g : Game) (player source : Nat) : Option Game := do
+  let original ← objById g source
+  if CardWords.isCard original && !original.p.nontrad && liveP g player &&
+      original.zone != .stack && original.zone != .battlefield &&
+      original.zone != .phased && original.zone != .outside then
+    some { g with
+      objs := g.objs ++ [castableCardCopy g player original]
+      fresh := g.fresh + 1
+      fcast := g.fcast ++ [(player, g.fresh, none)] }
+  else none
+
+theorem offered_copy_preserves_profiles (g offered : Game) (player source : Nat)
+    (original : GO) (found : objById g source = some original)
+    (copied : offerFreeCardCopy g player source = some offered) :
+    let copy := castableCardCopy g player original
+    copy ∈ offered.objs ∧ original ∈ offered.objs ∧
+      copy.nrm = original.nrm ∧ copy.alt = original.alt ∧ copy.lay = original.lay ∧
+      copy.zone = original.zone ∧ freeFor offered player g.fresh = true := by
+  have originalMem := List.mem_of_find?_eq_some found
+  simp [offerFreeCardCopy, found] at copied
+  rcases copied with ⟨_, rfl⟩
+  simp [castableCardCopy, originalMem, freeFor, List.any_append]
+
+theorem offer_card_copy_valid (g offered : Game) (player source : Nat)
+    (valid : Valid12 g) (copied : offerFreeCardCopy g player source = some offered) : Valid12 offered := by
+  cases found : objById g source with
+  | none => simp [offerFreeCardCopy, found] at copied
+  | some original =>
+    simp [offerFreeCardCopy, found] at copied
+    rcases copied with ⟨_, rfl⟩
+    have untouched : g.objs.filter (fun o => o.p.id != g.fresh) = g.objs := by
+      apply List.filter_eq_self.mpr
+      intro o member
+      have issued := valid.1 o member
+      simp
+      omega
+    have completed := freshMove g.objs g.fresh g.fresh (castableCardCopy g player original)
+      rfl valid.1 valid.2
+    rwa [untouched] at completed
+
+private def splitCopyExample : Game :=
+  let left : SB.Perm :=
+    { id := 0, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false, name := 11 }
+  let normal := { left with name := 10 }
+  let split : GO :=
+    { zone := .exile, token := false, copy := false, owner := 0,
+      lay := Lay.split, p := normal, nrm := some normal,
+      alt := [left, { left with name := 12 }] }
+  { objs := [split], pls := [{ life := 20, poison := 0, drewEmpty := false, lost := false }], fresh := 1 }
+
+example :
+    (offerFreeCardCopy splitCopyExample 0 0).bind (fun g =>
+      (findCast g 0 1).map (fun copy =>
+        ((copy.showAlt 1).p.name, (copy.showAlt 2).p.name, copy.zone, copy.copy))) =
+      some (11, 12, .exile, true) := by
+  rfl
 
 /-! ## core casting -/
 
