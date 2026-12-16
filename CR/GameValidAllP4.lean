@@ -152,9 +152,17 @@ def altMark : Option Nat → Game → Game
 
 /-! ## 601.3 (R35, GAPS 344): casting a card from its owner's graveyard under its own permission -/
 
-/-- A costless Mayhem permission on a modal card belongs to its
-front face. A priced permission currently uses the front face's
-configured cost table. -/
+/-- The front-face Mayhem price for a proposed different spell face. -/
+def modalMayhemPrice (R : Rules) (o : GO) : Option (Nat × Cost) :=
+  let front := graveAbilityName o
+  if o.lay == Lay.mdfc && front != o.p.name then do
+    let index ← (R.mayhem front).join
+    let cost ← (R.alts front)[index]?
+    some (index, cost)
+  else none
+
+/-- Mayhem comes from the modal card's front face. The cast rules
+assign its price an unused cost index on the proposed spell face. -/
 def mayhemCastOffer (R : Rules) (g : Game) (i nm : Nat) : Option (Option Nat) :=
   match objById g i with
   | some o =>
@@ -162,7 +170,8 @@ def mayhemCastOffer (R : Rules) (g : Game) (i nm : Nat) : Option (Option Nat) :=
       match R.mayhem (graveAbilityName o) with
       | some none => some none
       | some (some cost) =>
-        if nm == graveAbilityName o then some (some cost) else none
+        if nm == graveAbilityName o then some (some cost)
+        else (modalMayhemPrice R o).map fun _ => some ((R.mayhem nm).join.getD cost)
       | none => none
     else R.mayhem nm
   | none => R.mayhem nm
@@ -833,9 +842,23 @@ def ckRed (g : Game) (o : GO) (pl : Nat) : Nat :=
 
 /-- the rules a cast of object o is made under: card data, then o's cost keywords -/
 def ckR (R : Rules) (o : GO) : Rules :=
-  { R with adds := fun n => if n = o.p.name then R.adds n ++ ckCosts o .opt else R.adds n,
-           alts := fun n => if n = o.p.name then R.alts n ++ ckCosts o .alt else R.alts n,
-           cred := fun g pl n => if n = o.p.name then R.cred g pl n + ckRed g o pl else R.cred g pl n }
+  let name := o.p.name
+  let alternatives := R.alts name ++ ckCosts o .alt
+  let price := modalMayhemPrice R o
+  let mayhemIndex := alternatives.length
+  { R with
+    adds := fun n => if n = name then R.adds n ++ ckCosts o .opt else R.adds n
+    alts := fun n => if n = name then alternatives ++ (price.map Prod.snd).toList else R.alts n
+    mayhem := fun n => if n == name && price.isSome then some (some mayhemIndex) else R.mayhem n
+    altOK := fun g pl n j =>
+      if n == name && j == mayhemIndex then
+        (price.map fun p => R.altOK g pl (graveAbilityName o) p.1).getD (R.altOK g pl n j)
+      else R.altOK g pl n j
+    hybridSymbols := fun n alt =>
+      if n == name && alt == some mayhemIndex then
+        (price.map fun p => R.hybridSymbols (graveAbilityName o) (some p.1)).getD (R.hybridSymbols n alt)
+      else R.hybridSymbols n alt
+    cred := fun g pl n => if n = name then R.cred g pl n + ckRed g o pl else R.cred g pl n }
 
 /-- R83: reduce card nm's cost by the Cost r (118.7, Cost.redBy); other cards unchanged -/
 def redCC (r : Cost) (nm : Nat) (cost : Nat → Cost) : Nat → Cost := fun n => if n = nm then (cost n).redBy r else cost n

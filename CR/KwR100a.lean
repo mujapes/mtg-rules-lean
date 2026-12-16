@@ -129,7 +129,7 @@ theorem alt_offered (R : Rules) (o : GO) (f p : Nat) (r : CostKw) (hm : (f, p) �
   rw [hk] at hmem
   obtain ⟨k, hk', hkv⟩ := List.getElem_of_mem hmem
   refine ⟨(R.alts o.p.name).length + k, by omega, ?_, ?_⟩
-  · simp [ckR, List.getElem?_append_right, hk', hkv]
+  · simp [ckR, List.getElem?_append_right, List.getElem?_append_left hk', hk', hkv]
   · simp [costChoiceOK, ckR]; omega
 
 /-- THEOREM (601.2f, reduction kind): the reduction the cast input applies to a card (credFD, not

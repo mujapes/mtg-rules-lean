@@ -271,4 +271,17 @@ theorem modal_mayhem_permission (R : Rules) (g : Game) (owner card : Nat) (o : G
     mayhemPermission R g owner card o.p.name = some (none, false) := by
   simp [mayhemPermission, mayhemCastOffer, found, modal, front, nonland, discarded]
 
+/-- A modal spell's Mayhem slot carries the price and hybrid symbols
+from its front face, after the selected face's existing cost choices. -/
+theorem modal_mayhem_price (R : Rules) (g : Game) (pl : Nat) (o : GO) (frontSlot : Nat) (price : Cost)
+    (offer : modalMayhemPrice R o = some (frontSlot, price)) :
+    let slot := (R.alts o.p.name ++ ckCosts o .alt).length
+    (ckR R o).mayhem o.p.name = some (some slot) ∧
+      ((ckR R o).alts o.p.name)[slot]? = some price ∧
+      (ckR R o).hybridSymbols o.p.name (some slot) =
+        R.hybridSymbols (graveAbilityName o) (some frontSlot) ∧
+      (ckR R o).altOK g pl o.p.name slot =
+        R.altOK g pl (graveAbilityName o) frontSlot := by
+  simp [ckR, offer]
+
 end CR.KwGraveCast
