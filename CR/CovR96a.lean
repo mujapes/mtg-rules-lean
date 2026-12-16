@@ -173,6 +173,16 @@ theorem spell_has_chosen (g : Game) (o : GO) (k : Nat) (f : SB.Perm) (hf : o.alt
   have h := (CR.Zones4.toStack_new g (o.showAlt (k + 1))).1
   rw [showAlt_alt o k f hf] at h; exact h
 
+/-- 712.6b and 202.3b: a transformed spell uses the chosen
+back face on the stack and takes its mana value from the front face. -/
+theorem tdfc_stack_back_value (R : Rules) (g : Game) (o : GO) (front : SB.Perm)
+    (layout : o.lay = Lay.tdfc) (stack : o.zone = .stack) (normal : o.nrm = some front)
+    (faceup : downNow g o.p.id = false) (unchanged : l1Hit g o.p.id = false)
+    (original : o.copy = false) (back : o.alt.any (fun f => f.name == o.p.name) = true) :
+    CR.Dig.manaValueNow R g o = R.mv front.name + R.xs front.name * CR.Dig.manaCostX g o := by
+  simp [CR.Dig.manaValueNow, CR.Dig.manaValueWithX, CR.Dig.manaCostNames, l1,
+    layout, stack, normal, faceup, unchanged, original, back, Lay.meld, Lay.tdfc]
+
 /-- its name is the chosen set's name; the card's normal name is not on the stack -/
 theorem spell_name (g : Game) (o : GO) (f : SB.Perm) :
     (({ (wear f o.p) with id := g.fresh, ts := g.fresh, ctrl := holderOf o }).reborn).name = f.name := by
@@ -200,6 +210,27 @@ theorem onto_bf_keeps (g : Game) (t : Nat) (o : GO)
   refine ⟨_, CR.CounterLoop.moveStack_obj g t .battlefield o hf, rfl, ?_, ?_, rfl, rfl, rfl⟩
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO]
   · simp only [entCopyZ_none _ _ _ _ hcp]; simp [entS, entO]
+
+/-- 712.10: the ordinary battlefield entry of a resolved
+double-faced spell preserves which printed face is in use. -/
+theorem resolution_keeps_face (s : WG) (spell : Nat) (o : GO)
+    (found : s.g.objs.find? (fun x => x.p.id == spell && x.zone == .stack) = some o)
+    (destination : lsZ s spell .battlefield = .battlefield)
+    (ordinary : let g := (lsS s spell .battlefield).g
+      g.entCp o = 0 ∧ g.entBk o = false) :
+    ∃ permanent ∈ (leaveStack s spell .battlefield).g.objs,
+      permanent.zone = .battlefield ∧ permanent.p.id = s.g.fresh ∧
+      permanent.nrm = o.nrm ∧ permanent.alt = o.alt ∧
+      permanent.lay = o.lay ∧ permanent.altUp = o.altUp := by
+  have lookedUp : (lsS s spell .battlefield).g.objs.find?
+      (fun x => x.p.id == spell && x.zone == .stack) = some o := found
+  obtain ⟨permanent, moved, zone, id, name, normal, others, layout⟩ :=
+    onto_bf_keeps (lsS s spell .battlefield).g spell o lookedUp ordinary.1
+  obtain ⟨_, leave⟩ := leaveStack_eq s spell .battlefield
+  refine ⟨permanent, ?_, zone, id, normal, others, layout, ?_⟩
+  · rw [leave, destination]
+    exact moved
+  · simp only [GO.altUp, normal, name]
 
 /-- THEOREM (716.2b / 719.2a / 721.2b / 723.2b, general form): the existence and values of the
 alternative sets are copied: the copy the loop makes of a spell has the same sets printed, the
@@ -303,6 +334,22 @@ theorem tdfc_front_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s :=
   cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary
     (by simp [faceOK, hk, hl, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
+
+/-- 712.6b: without a transformed casting permission, the loop
+offers only the front face of a nonmodal double-faced card. -/
+theorem tdfc_default_cast (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
+    (tg : List Tgt) alt adds dv (o : GO) (front : SB.Perm)
+    (ready : s.cc.c.ps.stepDone = false) (found : objById s.cc.c.ps.s.g j = some o)
+    (normal : o.nrm = some front) (layout : o.lay = Lay.tdfc)
+    (ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv false) =
+      if s.cc.c.ps.s.g.faceCh j = 0 then
+        faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j 0)
+          (.castC j md x tg alt adds dv false))
+      else s := by
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv false o front ready found normal ordinary]
+  cases choice : s.cc.c.ps.s.g.faceCh j <;>
+    simp [faceOK, layout, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype]
 
 /-- THEOREM (712.8b): the player casting a modal double-faced card chooses which face they cast
 before it is put onto the stack: either choice is accepted, and the loop's cast then runs with that
