@@ -134,10 +134,15 @@ private def recordDungeonOpening (ds : Nat → Dungeon) (player dungeon source :
       dsimp only
       split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
+private def hasDungeonInCommand (g : Game) (player : Nat) : Bool :=
+  g.objs.any (fun o => o.owner == player && o.zone == .command &&
+    o.p.ctype.testBit SB.CT.dungeon)
+
 /-- 309.2a: the selected dungeon moves from outside the game to command.
 The first room trigger refers to that card's new identity. -/
 def openDungeonCard (ds : Nat → Dungeon) (player dungeon card : Nat) : EffI :=
-  .look (fun g => if liveP g player && (stOf g player).cur.isNone then 1 else 0) fun openRoom =>
+  .look (fun g => if liveP g player && (stOf g player).cur.isNone && !hasDungeonInCommand g player
+    then 1 else 0) fun openRoom =>
     if openRoom = 1 then
       .seq (dungeonEntryAuthorization player card true)
         (.seq (.bind (.fromOut player
@@ -150,6 +155,14 @@ theorem openDungeonCard_already_inside (ds : Nat → Dungeon) (g : Game) (player
     (inside : (stOf g player).cur = some (d, room)) :
     (openDungeonCard ds player dungeon card).run g = g := by
   simp [openDungeonCard, inside, EffI.run, runPrims]
+
+theorem openDungeonCard_existing_card (ds : Nat → Dungeon) (g : Game) (player dungeon card : Nat)
+    (o : GO) (present : o ∈ g.objs) (owner : o.owner = player)
+    (command : o.zone = .command) (typed : o.p.ctype.testBit SB.CT.dungeon = true) :
+    (openDungeonCard ds player dungeon card).run g = g := by
+  have existing : hasDungeonInCommand g player = true := by
+    exact List.any_eq_true.mpr ⟨o, present, by simp [owner, command, typed]⟩
+  simp [openDungeonCard, existing, EffI.run, runPrims]
 
 private def physicalDungeonExample : Game :=
   let dungeon : SB.Perm :=
@@ -170,6 +183,13 @@ private def physicalDungeonExample : Game :=
     (after.ext dungeonOutsideTag).isEmpty &&
     (objById ((EffI.move 2 .hand).run after) 2).any (·.zone == .command) &&
     (findCast { after with fcast := [(0, 2, none)] } 0 2).isNone
+
+#guard
+  let ds : Nat → Dungeon := fun _ => ⟨fun _ => []⟩
+  let effect := ReplGame.replT (openDungeonCard ds 0 5 1)
+  let after := effect.run physicalDungeonExample
+  after.outside.isEmpty && (objById after 2).any (selectedDungeon 0 5 .command) &&
+    after.evs.contains (roomEntryEvent 0 5 0 2) && (after.ext dungeonOutsideTag).isEmpty
 
 /-- Venture through the current physical dungeon's outgoing arrow.
 A new card is selected only when no dungeon is currently in command. -/

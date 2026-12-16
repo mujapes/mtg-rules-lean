@@ -718,7 +718,7 @@ rule	class	status	theorem	needs	note
 309.2b	behaviour	proved-guarded	HubR111.nontrad_fixed; DungeonLoop.playerDungeonSba_returns_card	B3	The configured dungeon is a nontraditional command-zone object. Ordinary moves leave it there and dungeon completion returns it outside the game.
 309.2c	behaviour	proved-guarded	CommandTypes.nontrad_never_cast; HubR111.nontrad_stays	B3	The dungeon type is nontraditional, and the game’s command-zone move and cast gates protect dungeon cards there.
 309.2d	behaviour	proved-guarded	GameValid.dungeonOutsideAllowed_needs_permission	B3	Generic outside-game effects exclude dungeon cards without the venture permission for that exact card and owner.
-309.3	behaviour	proved	DungeonLoop.run_one_dungeon	B3	R107 real loop
+309.3	behaviour	proved-guarded	DungeonLoop.run_one_dungeon; DungeonLoop.openDungeonCard_existing_card	B3	The room state holds one current dungeon. The physical venture effect refuses to open a second dungeon when an owned dungeon card is already in command.
 309.4	behaviour	proved	DungeonLoop.run_arrow	B3	W3 audit: the venture marker moves along the arrows of the dungeon the player owns (ext 24 state)
 309.4a	behaviour	proved	DungeonLoop.run_start	B3	R107 real loop
 309.4b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
