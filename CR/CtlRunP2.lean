@@ -48,7 +48,7 @@ theorem discTeamG_ctl (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
 
 theorem dropC_ctl (c : CS) : (dropC c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).ctleffs = _
-  exact foldl_ctl _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
+  exact foldl_ctl _ (fun g f => (dropOne_fields g f).2.1) _ _
 
 syntax "gctl" : tactic
 macro_rules | `(tactic| gctl) => `(tactic| first | rfl | (split <;> gctl) |

@@ -228,9 +228,10 @@ theorem lstep_no_window (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
 /-- THEOREM (701.57a): a discovered card granted for a free cast and not cast goes into its
 owner's hand when the window closes (if it is still where it was) -/
 theorem discover_fallback_hand (g : Game) (pl h : Nat) (o : GO)
-    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) = some o) :
+    (ho : g.objs.find? (fun o => o.p.id == h && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) = some o)
+    (free : paidResolutionFallback g pl o.p.id = false) :
     dropOne g (pl, h, some .hand) = moveTo g o .hand := by
-  simp [dropOne, ho]
+  simp [dropOne, ho, castFallback, free]
 
 /-- discover's permission carries the hand fallback (701.57a) -/
 theorem discover_grant (pl h : Nat) (g : Game) :

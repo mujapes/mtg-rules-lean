@@ -440,9 +440,16 @@ theorem dropOne_seats {n : Nat} (g : Game) (f : Nat × Nat × Option Zone) (h : 
   · exact h
   · split
     · exact h
-    · split
+    · rename_i legal
+      simp only [not_or] at legal
+      split
       · exact h
-      · rename_i o ho; exact moveTo_seats _ o _ (find_mem _ _ _ ho).1 h
+      · rename_i o ho
+        obtain ⟨_, _, outcome⟩ := castFallback_cases g _ _ _ legal
+        rcases outcome with equal | ⟨dest, _, equal⟩
+        · rwa [equal]
+        · rw [equal]
+          exact moveTo_seats _ o dest (find_mem _ _ _ ho).1 h
 
 theorem dropFold_seats {n : Nat} : ∀ (fs : List (Nat × Nat × Option Zone)) (g : Game), Seats n g → Seats n (fs.foldl dropOne g)
   | [], _, h => h

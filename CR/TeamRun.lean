@@ -218,7 +218,7 @@ theorem discTeamG_tk (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
 
 theorem dropC_tk (c : CS) : (dropC c).ps.s.g.tk = c.ps.s.g.tk := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).tk = _
-  exact foldl_tk _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
+  exact foldl_tk _ (fun g f => (dropOne_fields g f).2.2.1) _ _
 
 syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |

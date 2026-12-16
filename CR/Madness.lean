@@ -1,4 +1,4 @@
-import CR.GameMain
+import CR.ZoneFind
 /-!
 # 702.35 madness / 702.94 miracle: cast at a moment, for an alternative cost, from where it is
 * madness: if discarded, it's exiled instead (replacement); a trigger lets you cast it for the
@@ -166,11 +166,24 @@ private def madnessExample : Game :=
     let cast := run offer (.castC 2 0 0 [])
     let unpaid := run (run (start { r := 1 }) (.m .pass)) (.castC 2 0 0 [])
     let decline := run offer (.m .pass)
+    let g := offer.cc.c.ps.s.g
+    let replacement := [-1, 0, 6, 2, 5, 3, 2, 6, 0, -1, 1]
+    let redirected := { g with ext := fun tag =>
+      if tag = ReplGame.rTag then [replacement] else g.ext tag }
+    let declineRedirected := run { offer with cc := { offer.cc with c := setGame redirected offer.cc.c } }
+      (.m .pass)
+    let after := declineRedirected.cc.c.ps.s.g
+    let events := after.evs.drop g.evs.length
+    let followup := CR.ReplGame.replT
+      (CR.ZoneFind.withMadnessPublicSuccessor 2 events (fun id => .move id .exile))
     waiting.map (fun w => ktP w.ab) == [1] && waitF offer &&
       (objById cast.cc.c.ps.s.g 3).any (fun o => o.zone == .stack) &&
       (cast.cc.c.pools.getD 0 {}).r == 0 && !waitF cast &&
       (objById unpaid.cc.c.ps.s.g 2).any (fun o => o.zone == .exile) && waitF unpaid &&
       (objById decline.cc.c.ps.s.g 3).any (fun o => o.zone == .graveyard) &&
-      (decline.cc.c.ps.s.g.ext resolutionCastCostTag).isEmpty
+      (decline.cc.c.ps.s.g.ext resolutionCastCostTag).isEmpty &&
+      (objById after 3).any (fun o => o.zone == .command) &&
+      (after.ext ReplGame.rTag).isEmpty &&
+      (objById (followup.run after) 4).any (fun o => o.zone == .exile)
 
 end CR.Mad

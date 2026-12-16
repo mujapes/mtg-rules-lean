@@ -51,7 +51,7 @@ theorem discG_out (R : Rules) (pl : Nat) (ids : List Nat) (g : Game) : (discG R 
 
 theorem dropC_out (c : CS) : (dropC c).ps.s.g.outside = c.ps.s.g.outside := by
   show (c.ps.s.g.fcast.foldl dropOne c.ps.s.g).outside = _
-  exact foldl_out _ (fun g f => by unfold dropOne; split; rfl; split; rfl; split; rfl; rfl) _ _
+  exact foldl_out _ (fun g f => (dropOne_fields g f).1) _ _
 
 theorem discTeamG_out (R : Rules) (ap : Nat) (ids : List Nat) (g : Game) :
     (discTeamG R ap ids g).1.outside = g.outside := by

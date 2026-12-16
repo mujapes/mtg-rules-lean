@@ -60,11 +60,23 @@ theorem dropG_hk (g : Game) : HK g (dropG g) := by
   · exact HK.refl _
   · split
     · exact HK.refl _
-    · split
+    · rename_i legal
+      simp only [not_or] at legal
+      split
       · exact HK.refl _
-      · refine ⟨rfl, rfl, ?_⟩
-        unfold moveTo
-        split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
+      · obtain ⟨store, ext, outcome⟩ := castFallback_cases g _ _ _ legal
+        have frame : HK g { g with ext := store } := by
+          refine ⟨rfl, rfl, ?_⟩
+          change g.ext KwSneak.sneakTgtTag <+: store KwSneak.sneakTgtTag
+          rw [ext _ (by decide : KwSneak.sneakTgtTag ≠ ReplGame.rTag)]
+          exact List.prefix_refl _
+        rcases outcome with equal | ⟨dest, _, equal⟩
+        · rwa [equal]
+        · rw [equal]
+          apply frame.trans
+          refine ⟨rfl, rfl, ?_⟩
+          unfold moveTo
+          split <;> simp [descentExt, descentTag, KwSneak.sneakTgtTag]
 
 theorem dropFC_hk (R ctr cpy dest tgt legal X) (hR : ∀ y, HKD (R.eff y)) (hX : DrawHK X) (s : FC) :
     WK s.cc.c.ps.s (dropFC R ctr cpy dest tgt legal X s).cc.c.ps.s :=

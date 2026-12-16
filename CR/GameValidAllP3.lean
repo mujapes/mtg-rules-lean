@@ -118,19 +118,79 @@ theorem landC_prio (R : Rules) (c : CS) (pl i : Nat) (h : PrioOK R.table.n c) : 
 
 /-! ## 608.2g free casts not taken -/
 
-/-- 608.2g: a granted cast not taken: the object goes where the granting instruction says
-(701.57a discover: into the hand; `none` = it stays), if it is still in a zone a spell can be
-cast from; only non-stack, non-battlefield, in-game destinations -/
+def resolutionCastCostTag : Nat := 204
+
+def paidResolutionFallback (g : Game) (player card : Nat) : Bool :=
+  (g.ext resolutionCastCostTag).any fun row =>
+    row.take 2 == [Int.ofNat player, Int.ofNat card]
+
+def castFallbackZone (z : Zone) : Prop := z ≠ .stack ∧ z ≠ .battlefield ∧ z ≠ .outside
+
+instance (z : Zone) : Decidable (castFallbackZone z) := by
+  unfold castFallbackZone
+  infer_instance
+
+/-- A paid casting window proposes its fallback move to the replacement
+engine. Free-cast fallbacks retain their existing move operation. -/
+def castFallback (g : Game) (player : Nat) (o : GO) (z : Zone) : Game :=
+  if paidResolutionFallback g player o.p.id then
+    let event := ReplOne.REv.move o.p.id o.zone z {}
+    let updated := { g with ext := (ReplGame.wbG (ReplGame.traceG g event) g).ext }
+    match ReplGame.replG g event with
+    | some (.move id _ dest _) =>
+      if id = o.p.id ∧ castFallbackZone dest then moveTo updated o dest else updated
+    | _ => updated
+  else moveTo g o z
+
+/-- 608.2g: if the offered spell was not cast, apply the named fallback
+to the same object if it is still in a zone it could be cast from. -/
 def dropOne (g : Game) (f : Nat × Nat × Option Zone) : Game :=
   match f.2.2 with
   | none => g
   | some z =>
     if z = .stack ∨ z = .battlefield ∨ z = .outside then g else
-    match g.objs.find? (fun o => o.p.id == f.2.1 && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) with   -- 702.26b (R32): never a phased-out permanent
+    match g.objs.find? (fun o => o.p.id == f.2.1 && o.zone != .stack && (o.zone != .battlefield && o.zone != .phased)) with
     | none => g
-    | some o => moveTo g o z
+    | some o => castFallback g f.1 o z
 
-def resolutionCastCostTag : Nat := 204
+theorem castFallback_cases (g : Game) (player : Nat) (o : GO) (z : Zone)
+    (legal : castFallbackZone z) :
+    ∃ ext : Nat → List (List Int), (∀ tag, tag ≠ ReplGame.rTag → ext tag = g.ext tag) ∧
+      (castFallback g player o z = { g with ext := ext } ∨
+        ∃ dest, castFallbackZone dest ∧
+          castFallback g player o z = moveTo { g with ext := ext } o dest) := by
+  unfold castFallback
+  split
+  · refine ⟨(ReplGame.wbG (ReplGame.traceG g (.move o.p.id o.zone z {})) g).ext, ?_, ?_⟩
+    · intro tag different
+      unfold ReplGame.wbG
+      split
+      · rfl
+      · simp [different]
+    · dsimp only
+      split
+      · split
+        · rename_i valid
+          exact .inr ⟨_, valid.2, rfl⟩
+        · exact .inl rfl
+      · exact .inl rfl
+  · exact ⟨g.ext, fun _ _ => rfl, .inr ⟨z, legal, rfl⟩⟩
+
+theorem dropOne_fields (g : Game) (f : Nat × Nat × Option Zone) :
+    (dropOne g f).outside = g.outside ∧ (dropOne g f).ctleffs = g.ctleffs ∧
+      ((dropOne g f).team, (dropOne g f).tshare, (dropOne g f).emp) = (g.team, g.tshare, g.emp) ∧ (dropOne g f).pls = g.pls := by
+  unfold dropOne
+  split
+  · exact ⟨rfl, rfl, rfl, rfl⟩
+  · rename_i z _
+    split
+    · exact ⟨rfl, rfl, rfl, rfl⟩
+    · rename_i legal
+      simp only [not_or] at legal
+      split
+      · exact ⟨rfl, rfl, rfl, rfl⟩
+      · obtain ⟨_, _, result⟩ := castFallback_cases g f.1 _ z legal
+        rcases result with equal | ⟨_, _, equal⟩ <;> rw [equal] <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 /-- the free-cast window closes: every permission not used ends (fallbacks applied) -/
 def dropG (g : Game) : Game :=
@@ -164,34 +224,40 @@ theorem dropOne_inv (s : WG) (f : Nat × Nat × Option Zone) (h12 : Valid12 s.g)
           cases e : o.token
           · rfl
           · exact absurd (ht o hmem e) (fun e' => e'.elim hzb hzp)
-        refine ⟨moveTo_valid _ _ _ h12, ⟨?_, ?_, hw.2.2⟩, ?_, ?_⟩
-        · intro x hx hs
-          obtain ⟨y, hy, hid, hyz⟩ := hw.1 x hx hs
-          refine ⟨y, ?_, hid, hyz⟩
-          show y ∈ (moveTo s.g o z).objs
-          unfold moveTo
-          apply survive _ _ _ _ hy
-          intro e
-          have hne : y ≠ o := by intro h; rw [h] at hyz; exact hzs hyz
-          exact hne (inj_of_nodup _ h12.2 y o hy hmem e)
-        · intro x hx
-          unfold moveTo at hx
-          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
-          rcases hx with ⟨hx, _⟩ | rfl
-          · exact hw.2.1 x hx
-          · exact ⟨fun _ => htok, hz.2.2⟩
-        · intro x hx hxt
-          unfold moveTo at hx
-          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
-          rcases hx with ⟨hx, _⟩ | rfl
-          · exact ht x hx hxt
-          · simp [htok] at hxt
-        · intro x hx hxz
-          unfold moveTo at hx
-          simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
-          rcases hx with ⟨hx, _⟩ | rfl
-          · exact h6 x hx hxz
-          · exact absurd hxz hz.1
+        obtain ⟨ext, _, outcome⟩ := castFallback_cases s.g f.1 o z ⟨hz.1, hz.2.1, hz.2.2⟩
+        rcases outcome with equal | ⟨dest, allowed, equal⟩
+        · rw [equal]
+          exact ⟨h12, hw, ht, h6⟩
+        · rw [equal]
+          let updated := { s.g with ext := ext }
+          refine ⟨moveTo_valid updated _ _ h12, ⟨?_, ?_, hw.2.2⟩, ?_, ?_⟩
+          · intro x hx hs
+            obtain ⟨y, hy, hid, hyz⟩ := hw.1 x hx hs
+            refine ⟨y, ?_, hid, hyz⟩
+            show y ∈ (moveTo updated o dest).objs
+            unfold moveTo
+            apply survive _ _ _ _ hy
+            intro e
+            have hne : y ≠ o := by intro h; rw [h] at hyz; exact hzs hyz
+            exact hne (inj_of_nodup _ h12.2 y o hy hmem e)
+          · intro x hx
+            unfold moveTo at hx
+            simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+            rcases hx with ⟨hx, _⟩ | rfl
+            · exact hw.2.1 x hx
+            · exact ⟨fun _ => htok, allowed.2.2⟩
+          · intro x hx hxt
+            unfold moveTo at hx
+            simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+            rcases hx with ⟨hx, _⟩ | rfl
+            · exact ht x hx hxt
+            · simp [htok] at hxt
+          · intro x hx hxz
+            unfold moveTo at hx
+            simp only [List.mem_append, List.mem_filter, List.mem_singleton] at hx
+            rcases hx with ⟨hx, _⟩ | rfl
+            · exact h6 x hx hxz
+            · exact absurd hxz allowed.1
 
 theorem dropFold_inv : ∀ (fs : List (Nat × Nat × Option Zone)) (s : WG), Valid12 s.g → WinOK s → TokensOnBf s.g → Valid₆ s →
     Valid12 (fs.foldl dropOne s.g) ∧ WinOK { s with g := fs.foldl dropOne s.g } ∧ TokensOnBf (fs.foldl dropOne s.g) ∧
