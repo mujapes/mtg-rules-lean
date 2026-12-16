@@ -1189,8 +1189,8 @@ rule	class	status	theorem	needs	note
 609.1	none	open		S609-Effects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 609.2	behaviour	proved	CovW0_K06.prim_off_bf	S609-Effects	W0b K06: on GameEff.prim/onObj
 609.3	behaviour	proved	CovW0_K01.as_much_as_possible	S609-Effects	W0b K01: on runPrims/prim
-609.4	behaviour	open		S609-Effects	W0b -> W2: missing hook: 'as though' effects need a per-effect condition override in the cast/activate gates (mayCast etc. read fixed conditions) | W2 open: "as though" effects: no as-though modifier on the machine (W6)
-609.4a	behaviour	open		S609-Effects	W0b -> W2: missing hook: 'as though' effects need a per-effect condition override in the cast/activate gates (mayCast etc. read fixed conditions) | W2 open: as 609.4
+609.4	behaviour	partial	AttackTargets.grantAttackException_reads; Gm.eligible_no_defender	S609-Effects	Configured attack exceptions change declaration eligibility for one permanent without granting haste or removing defender. Other action-specific exceptions remain open.
+609.4a	behaviour	partial	AttackTargets.grantAttackException_keeps; AttackTargets.attackExceptions_together	S609-Effects	An attack can honor both a timing exception and a defender exception together. Other mutually enabling exceptions remain open.
 609.4b	behaviour	partial	Gm.spellPay_conserves; Gm.spellPay_findHand	Effect payments	The permission is read at spell payment, after cost calculation, and spends actual quantities from the player’s pool. General effect payments and permissions confined to specified colors remain open.
 609.5	behaviour	open		S609-Effects	W0b -> W6: no machine default for ties: tie handling is the card's text (oracle); nothing to state
 609.6	heading	open		S609-Effects	W0 Part B: heading in sentence form, no machine behaviour
@@ -1691,7 +1691,7 @@ rule	class	status	theorem	needs	note
 702.2f	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.3	heading	restated	SBAP1.Flag.defender		cited only on a definition, no behaviour theorem
 702.3a	none	open		BK/702.3-Defender	R109: definitional (kind of ability / cross-reference), no machine behaviour
-702.3b	behaviour	proved	GameAttack.eligible_no_defender		
+702.3b	behaviour	proved	GameAttack.eligible_no_defender		Defender prevents declaration without a scoped exception that permits attacking as though the permanent lacked defender.
 702.3c	behaviour	proved	KwR109a.gain_redundant		R109: a grant of a flag o already has (latest layer-6 effect) leaves kw6/kwOn unchanged on the loop
 702.4	heading	restated	SBAP1.Flag.doubleStrike		cited only on a definition, no behaviour theorem
 702.4a	none	open		BK/702.4-DoubleStrike	R109: definitional (kind of ability / cross-reference); behaviour is in the lettered rows

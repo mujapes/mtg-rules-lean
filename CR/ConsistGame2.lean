@@ -131,23 +131,19 @@ theorem opts_mem (ts : List ATgt) : ∀ (cs : List Nat) (d : ADecl), d ∈ opts 
       · have := opts_mem ts cs d' hd' x hx; exact ⟨List.mem_cons_of_mem _ this.1, this.2⟩
 
 /-- THEOREM (101.2, 702.3b vs 702.10b, 302.6): every creature in an accepted attack is an
-untapped creature of the active player, without defender, not summoning sick unless hasty -/
+untapped creature of the active player that passes both defender and timing restrictions -/
 theorem gate_attackers_eligible (D : DRules) (s : FC) (as : ADecl) (h : gate D s (.attack as) = true)
     (x : Nat × ATgt) (hx : x ∈ as) :
     ∃ o ∈ s.cc.c.ps.s.g.objs, o.p.id = x.1 ∧ onBf o = true ∧ o.p.isCreature = true ∧
       seatAllowed s.cc.c.ps.s.g s.pos.active o.p.ctrl = true ∧ o.p.tapped = false ∧
-      (o.p.has SB.Flag.sick = false ∨ (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.haste = true) ∧
-      (kw6 s.cc.c.ps.s.g o).testBit SB.Flag.defender = false := by
+      attackTimingOK s.cc.c.ps.s.g o = true ∧ attackDefenderOK s.cc.c.ps.s.g o = true := by
   have hc := (opts_mem _ _ as ((mem_atkCands D s as).mp (gate_atk h).1).1 x hx).1
   have hm := (List.mem_filter.mp hc).1
   simp only [eligible, List.mem_map, List.mem_filter] at hm
   obtain ⟨o, ⟨ho, hc⟩, hid⟩ := hm
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true] at hc
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hc.1
-  refine ⟨o, ho, hid, h1.2, h2, h3, h4, ?_, h6⟩
-  rcases h5 with h5 | h5
-  · left; simpa using h5
-  · right; exact h5
+  exact ⟨o, ho, hid, h1.2, h2, h3, h4, h5, h6⟩
 
 /-- THEOREM (702.10b): the "can" side holds: a hasty untapped creature of the active player
 without defender may attack even while summoning sick -/
@@ -158,8 +154,7 @@ theorem haste_allows (g : Game) (ap : Nat) (o : GO) (ho : o ∈ g.objs) (hb : on
     o.p.id ∈ eligible g ap := by
   simp only [eligible, List.mem_map, List.mem_filter]
   refine ⟨o, ⟨ho, ?_⟩, rfl⟩
-  simp [hb, hc, hp, ht, hn, free]
-  exact ⟨Or.inr hh, hd⟩
+  simp [hb, hc, hp, ht, hn, free, attackTimingOK, attackDefenderOK, hh, hd]
 
 /-! ## restrictions vs requirements -/
 

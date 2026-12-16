@@ -62,4 +62,58 @@ theorem departed_defender (g : Game) (prot : Nat → Option Nat) (n ap d : Nat) 
     atkTgtOK g prot n ap t = false := by
   simp [atkTgtOK, hd, hl]
 
+private def grantAttackExceptionGame (g : Game) (id : Nat) (permission : AttackException)
+    (untilCleanup : Bool) : Game :=
+  if (findBf g id).isSome then
+    let through := if untilCleanup then (g.cleanups : Int) else -1
+    Ext.put g attackExceptionTag [(id : Int), permission.code, through]
+  else g
+
+/-- 609.4: permit an exception for one permanent's attack declaration.
+The permission does not grant haste or remove defender from the permanent. -/
+def grantAttackException (id : Nat) (permission : AttackException) (untilCleanup : Bool := true) : EffI :=
+  .book (fun g => grantAttackExceptionGame g id permission untilCleanup) (fun g => by
+    dsimp only
+    unfold grantAttackExceptionGame
+    split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem grantAttackException_reads (g : Game) (id : Nat) (permission : AttackException)
+    (untilCleanup : Bool) (present : (findBf g id).isSome = true) :
+    attackAsThough ((grantAttackException id permission untilCleanup).run g) id permission = true := by
+  cases untilCleanup <;>
+    simp [grantAttackException, EffI.run, grantAttackExceptionGame, present,
+      Ext.put, attackAsThough, lsLive, List.any_append]
+
+theorem grantAttackException_keeps (g : Game) (id other : Nat) (permission previous : AttackException)
+    (untilCleanup : Bool) (existing : attackAsThough g other previous = true) :
+    attackAsThough ((grantAttackException id permission untilCleanup).run g) other previous = true := by
+  by_cases present : (findBf g id).isSome = true
+  · unfold attackAsThough at existing
+    simp only [grantAttackException, EffI.run, grantAttackExceptionGame, present, ite_true, Ext.put,
+      attackAsThough, List.any_append, lsLive] at *
+    rw [existing]
+    rfl
+  · simpa [grantAttackException, EffI.run, grantAttackExceptionGame, present] using existing
+
+/-- 609.4a: the two exceptions are tested together by attack eligibility. -/
+theorem attackExceptions_together (g : Game) (o : GO)
+    (timing : attackAsThough g o.p.id .withHaste = true)
+    (defender : attackAsThough g o.p.id .withoutDefender = true) :
+    attackTimingOK g o = true ∧ attackDefenderOK g o = true := by
+  simp [attackTimingOK, attackDefenderOK, timing, defender]
+
+#guard
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false, legend := false,
+      creatureOrBattle := true, ctype := 2 ^ SB.CT.creature,
+      kw := 2 ^ SB.Flag.sick ||| 2 ^ SB.Flag.defender }
+  let creature : GO := { zone := .battlefield, p }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [creature], pls := [player, player], fresh := 2 }
+  let first := (grantAttackException 1 .withHaste).run g
+  let both := (grantAttackException 1 .withoutDefender).run first
+  (eligible g 0, eligible first 0, eligible both 0,
+    (kw6 both creature).testBit SB.Flag.defender, (kw6 both creature).testBit SB.Flag.haste) ==
+    ([], [], [1], true, false)
+
 end CR.AttackTargets

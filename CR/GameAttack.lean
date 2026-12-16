@@ -19,9 +19,32 @@ structure FA where
   attackers : List Nat := []
   declared : Bool := false   -- 508.1 happens once per step; declaring no attackers is a declaration
 
+inductive AttackException where
+  | withoutDefender
+  | withHaste
+
+def AttackException.code : AttackException → Int
+  | .withoutDefender => 0
+  | .withHaste => 1
+
+def attackExceptionTag : Nat := 202
+
+def attackAsThough (g : Game) (id : Nat) (permission : AttackException) : Bool :=
+  (g.ext attackExceptionTag).any fun
+    | [target, kind, through] => target == (id : Int) && kind == permission.code && lsLive g through
+    | _ => false
+
+def attackTimingOK (g : Game) (o : GO) : Bool :=
+  !o.p.has SB.Flag.sick || (kw6 g o).testBit SB.Flag.haste || attackAsThough g o.p.id .withHaste
+
+def attackDefenderOK (g : Game) (o : GO) : Bool :=
+  !(kw6 g o).testBit SB.Flag.defender || attackAsThough g o.p.id .withoutDefender
+
 /-- 508.1a candidates: untapped creatures of the active player on the battlefield -/
 def eligible (g : Game) (ap : Nat) : List Nat :=
-  (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature && seatAllowed g ap o.p.ctrl && !o.p.tapped && (!o.p.has SB.Flag.sick || (kw6 g o).testBit SB.Flag.haste) && !(kw6 g o).testBit SB.Flag.defender && !o.p.hasType SB.CT.battle).map (·.p.id)
+  (g.objs.filter fun o => (!detained g o.p.id && onBf o) && o.p.isCreature &&
+    seatAllowed g ap o.p.ctrl && !o.p.tapped && attackTimingOK g o && attackDefenderOK g o &&
+    !o.p.hasType SB.CT.battle).map (·.p.id)
 
 def tapIds (as : List Nat) (g : Game) : Game :=
   { g with objs := g.objs.map fun o => if onBf o && as.contains o.p.id && !(kw6 g o).testBit SB.Flag.vigil then { o with p := { o.p with tapped := true } } else o }
@@ -71,9 +94,10 @@ theorem no_attackers_skip (t abil eff) (fa : FA) (d) (hs : fa.fs.pos.step = .att
     (moveA t abil eff fa d).fs.pos.step = .endCombat := by
   simp [moveA, move, hd, advStep, hs, hn, advance]
 
-/-- 302.6 + 702.10: every eligible attacker id belongs to an untapped creature, not sick or hasty, of the active player -/
+/-- 302.6 + 702.10: each eligible attacker passes the timing and
+control checks for an untapped permanent. -/
 theorem eligible_not_sick (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
-    ∃ o ∈ g.objs, o.p.id = i ∧ (o.p.has SB.Flag.sick = false ∨ (kw6 g o).testBit SB.Flag.haste = true) ∧ o.p.tapped = false ∧ seatAllowed g ap o.p.ctrl = true := by
+    ∃ o ∈ g.objs, o.p.id = i ∧ attackTimingOK g o = true ∧ o.p.tapped = false ∧ seatAllowed g ap o.p.ctrl = true := by
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at hc
@@ -88,12 +112,14 @@ theorem declare_once (r : Decl.Rules Nat) (fa : FA) (A B : List Nat) (h : declar
     rw [if_neg]; simp [canDeclare]
   · simp_all
 
-/-- 702.3b: a creature with defender is never an eligible attacker. -/
-theorem eligible_no_defender (g : Game) (ap i : Nat) (h : i ∈ eligible g ap) :
+/-- 702.3b: defender blocks the attack unless the declaration
+specifically treats the permanent as though it lacked defender. -/
+theorem eligible_no_defender (g : Game) (ap i : Nat) (h : i ∈ eligible g ap)
+    (noException : attackAsThough g i .withoutDefender = false) :
     ∃ o ∈ g.objs, o.p.id = i ∧ (kw6 g o).testBit SB.Flag.defender = false := by
   simp only [eligible, List.mem_map, List.mem_filter] at h
   obtain ⟨o, ⟨ho, hc⟩, rfl⟩ := h
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-  exact ⟨o, ho, rfl, hc.1.2⟩
+  exact ⟨o, ho, rfl, by simpa [attackDefenderOK, noException] using hc.1.2⟩
 
 end CR.Gm
