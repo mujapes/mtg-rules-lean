@@ -72,4 +72,40 @@ theorem loop_applies (g : Game) (r : List Nat × Bool) (h : g.phq = [r]) :
   show (g.phq.foldl (phStepF g) (g.objs, g.out, g.evs)).1 = _
   rw [h]; rfl
 
+/-- Gather the directly phased-out targets whose source left in this event batch. -/
+def departingPhaseTargets (g : Game) (events : List Event) (links : List (Nat × Nat)) : List Nat :=
+  (links.filterMap fun (source, target) =>
+    if events.any (leavesPat source) && g.out.contains (target, true)
+    then some target else none).eraseDups
+
+/-- Queue one phasing request for every eligible target from a shared departure batch.
+The caller supplies the links still active at the time of the departure. -/
+def returnPhaseBatch (events : List Event) (links : List (Nat × Nat)) : EffI :=
+  .book (fun g =>
+    let targets := departingPhaseTargets g events links
+    if targets.isEmpty then g else { g with phq := g.phq ++ [(targets, false)] })
+    (fun g => by
+      dsimp only; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem returnPhaseBatch_request (g : Game) (events : List Event) (links : List (Nat × Nat))
+    (nonempty : (departingPhaseTargets g events links).isEmpty = false) :
+    ((returnPhaseBatch events links).run g).phq =
+      g.phq ++ [(departingPhaseTargets g events links, false)] := by
+  simp only [returnPhaseBatch, EffI.run, nonempty, Bool.false_eq_true, if_false]
+
+#guard
+  let card (id : Nat) : GO :=
+    let p : SB.Perm :=
+      { id := id, ctrl := 0, name := 0, tough := 1, damage := 0, dt := false, legend := false }
+    { zone := .phased, p := p }
+  let events := [.zone 1 7 .battlefield .graveyard, .zone 2 8 .battlefield .exile]
+  let g : Game :=
+    { objs := [card 3, card 4, card 5, card 6], pls := [], fresh := 9,
+      out := [(3, true), (4, true), (5, true), (6, false)], evs := events }
+  let queued := (returnPhaseBatch events [(1, 3), (2, 4), (1, 3), (9, 5), (2, 6)]).run g
+  let returned := phApply queued
+  queued.phq == [([3, 4], false)] &&
+    returned.objs.map (·.zone) == [.battlefield, .battlefield, .phased, .phased] &&
+    returned.out == [(5, true), (6, false)] && returned.evs == g.evs
+
 end CR.CovW3_K20b
