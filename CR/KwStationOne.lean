@@ -154,7 +154,7 @@ theorem station_mana_at_charge_threshold :
       abNow stationThresholdRules.mab (stationThresholdGame counters).ps.s.g
         (stationThresholdCard counters) = stationThresholdRules.mab 1 := by
     apply abNow_l1
-    all_goals first | rfl | simp [rowsT, stationThresholdGame]
+    all_goals first | rfl | simp [rowsT, stationTypeRows, stationForms, stationThresholdGame]
   simp only [Move.apply, activateMana, source, abilities]
   decide
 

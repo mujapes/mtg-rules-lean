@@ -116,7 +116,7 @@ theorem solvedManaMoveChecksDesignation :
       abNow solvedManaRules.mab (solvedManaGame solved).ps.s.g (solvedManaPerm solved) =
         solvedManaRules.mab 1 := by
     apply abNow_l1
-    all_goals first | rfl | simp [rowsT, solvedManaGame]
+    all_goals first | rfl | simp [rowsT, stationTypeRows, stationForms, solvedManaGame]
   simp only [Move.apply, activateMana, source, abilities]
   decide
 
