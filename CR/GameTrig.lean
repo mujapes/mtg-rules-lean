@@ -81,7 +81,9 @@ def trigCtl (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then
 
 private def triggerObjectInRange (g : Game) (source : GO) (id : Nat) : Bool :=
   id == source.p.id ||
-    (objById g id).any (fun subject => combatSeatInRange g (trigCtl source) (trigCtl subject))
+    (objById g id).any (fun subject =>
+      if onBf subject then battlefieldPermanentInRange g (trigCtl source) subject.p
+      else combatSeatInRange g (trigCtl source) (trigCtl subject))
 
 private def triggerDamageObjectInRange (g : Game) (source : GO) (dealer : Nat) : Bool :=
   dealer == source.p.id ||
@@ -118,10 +120,10 @@ def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
     | .attacksAlone _ player => combatSeatInRange g (trigCtl source) player
     | .creatureAttacksTarget attacker _ (.pl player) =>
       triggerObjectInRange g source attacker && combatSeatInRange g (trigCtl source) player
-    | .creatureAttacksTarget attacker _ (.pw walker) =>
-      triggerObjectInRange g source attacker && triggerObjectInRange g source walker
+    | .creatureAttacksTarget attacker _ (.pw target) | .creatureAttacksTarget attacker _ (.battle target) =>
+      triggerObjectInRange g source attacker && triggerObjectInRange g source target
     | .targetAttacked (.pl player) => combatSeatInRange g (trigCtl source) player
-    | .targetAttacked (.pw walker) => triggerObjectInRange g source walker
+    | .targetAttacked (.pw target) | .targetAttacked (.battle target) => triggerObjectInRange g source target
     | .dmgObj dealer recipient _ =>
       triggerDamageObjectInRange g source dealer && triggerDamageObjectInRange g source recipient
     | .unattached attachment host =>

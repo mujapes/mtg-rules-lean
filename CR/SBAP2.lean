@@ -161,7 +161,7 @@ structure G where
   partDest : Nat → Option Nat := fun _ => none   -- W1b (713.8/731.3): where permanent i went when it left the battlefield (zone code, Gm.zcode), read by the components of a melded/merged permanent (GO.partOf)
   team : Nat → Nat := id   -- 102.3: seats on the same team share this identifier
   nameClass : Nat → Nat := id  -- 201.3: canonical code of an interchangeable name
-  worldInRange : Nat → Nat → Bool := fun _ _ => true  -- 801.12: other world permanent’s controller is in range
+  worldInRange : Perm → Perm → Bool := fun _ _ => true  -- 801.12: other world permanent is in range
 
 /-- 704.5j order: `a` is kept in preference to `b` -/
 def before (g : G) (a b : Perm) : Bool :=

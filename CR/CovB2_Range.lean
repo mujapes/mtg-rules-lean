@@ -177,9 +177,9 @@ private def observerBoard : Game :=
 
 /-- 801.12: the canonical SBA view compares world permanents using
 the influence of the permanent whose survival is being checked. -/
-theorem world_range_uses_controller (g : Game) (first second : SB.Perm) :
-    (bfView g).worldInRange first.ctrl second.ctrl =
-      combatSeatInRange g first.ctrl second.ctrl := rfl
+theorem world_range_uses_permanent (g : Game) (first second : SB.Perm) :
+    (bfView g).worldInRange first second =
+      battlefieldPermanentInRange g first.ctrl second := rfl
 
 #guard
   let older := { triggerObserver 10 0 with p.worldTs := some 1 }
@@ -415,6 +415,21 @@ example : (
   let repaired := repairBattleRecords (setBattleProtector game 13 3) (fun id =>
     if id == 13 then some 3 else none)
   recordedBattleProtector repaired 13 == some 1
+) = true := by decide
+
+example : (
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let older := { triggerObserver 10 0 with p.worldTs := some 1 }
+  let battle := { triggerObserver 13 2 with
+    p.ctype := 2 ^ SB.CT.battle, p.siege := true,
+    p.defense := 5, p.worldTs := some 2 }
+  let board := withCombatRanges
+    { objs := [older, battle], pls := List.replicate 5 player, fresh := 14 } (fun _ => some 1)
+  let nearby := setBattleProtector board 13 1
+  let distant := setBattleProtector board 13 3
+  let event := Event.targetAttacked (.battle 13)
+  SB.dies (bfView nearby) older.p && !(SB.dies (bfView distant) older.p) &&
+    triggerEventInRange nearby older event && !(triggerEventInRange distant older event)
 ) = true := by decide
 
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/

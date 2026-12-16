@@ -2760,14 +2760,35 @@ def currentBattleProtector (g : Game) (designated : Option Nat) (battle : Nat) :
     else if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
   | none => if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
 
-/-- 801.2d: an Aura or Equipment can also reach a battle through the
-protector selected for it. A pending Siege entry may still await its choice. -/
+/-- 801.2d: a permanent is in range through its controller and a
+battle can also be reached through its protector. -/
+def battlefieldPermanentInRange (g : Game) (controller : Nat) (target : SB.Perm) : Bool :=
+  combatSeatInRange g controller target.ctrl ||
+    (target.hasType SB.CT.battle &&
+      let designated := recordedBattleProtector g target.id
+      (!target.siege || designated.isSome) &&
+        (currentBattleProtector g designated target.id).any (combatSeatInRange g controller))
+
+/-- An attachment on a Siege waiting for its entry choice is checked
+once the protector is selected. -/
 def attachmentHostInRange (g : Game) (attachment host : SB.Perm) : Bool :=
-  combatSeatInRange g attachment.ctrl host.ctrl ||
-    (host.hasType SB.CT.battle &&
-      let designated := recordedBattleProtector g host.id
-      if host.siege && designated.isNone then true
-      else (currentBattleProtector g designated host.id).any (combatSeatInRange g attachment.ctrl))
+  battlefieldPermanentInRange g attachment.ctrl host ||
+    (host.hasType SB.CT.battle && host.siege && (recordedBattleProtector g host.id).isNone)
+
+theorem battlefieldPermanentInRange_retire (g : Game) :
+    battlefieldPermanentInRange (retireBattleAttacks g) = battlefieldPermanentInRange g := by
+  funext controller target
+  unfold battlefieldPermanentInRange
+  dsimp only
+  have current (choice : Option Nat) :
+      currentBattleProtector (retireBattleAttacks g) choice target.id =
+        currentBattleProtector g choice target.id := by
+    unfold currentBattleProtector
+    rw [attackedBattleIds_retire]
+    rfl
+  rw [show recordedBattleProtector (retireBattleAttacks g) target.id =
+      recordedBattleProtector g target.id from rfl, current]
+  rfl
 
 /-- Attachment restriction for state-based actions (702.16c, 801.8, 801.9). -/
 def shieldAtt (g : Game) (t a : Nat) : Bool :=
@@ -3458,7 +3479,7 @@ theorem namesMatch_equivalent (g : Game) (a b : Nat) (an : a ≠ 0) (bn : b ≠ 
   simp [namesMatch, SB.sameNmVia, an, bn, equal]
 
 /-- R7: the SBA view without the rows (sbaE reads it; bfView adds the rows' decisions) -/
-def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := combatSeatInRange g }   -- W1b
+def bfView0 (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := fun source host => battlefieldPermanentInRange g source.ctrl host }   -- W1b
 
 /-- 704.5d / 704.5e -/
 def ceases (o : GO) : Bool :=
@@ -3542,7 +3563,7 @@ def doutOf (g : Game) (i : Nat) : Nat :=
   | some o => outCode g (sbaE g o)
   | none => 0
 
-def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := combatSeatInRange g, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
+def bfViewB (g : Game) : G := { pls := plView g, bf := (g.objs.filter onBf).map (·.p), keep := g.keep, nameClass := nameClass g, shield := shieldAtt g, shieldPl := shieldPlAtt g, turn := g.cleanups, atkB := attackedBattleIds g g.atkB, partDest := partDestOf g, team := teamOf g, worldInRange := fun source host => battlefieldPermanentInRange g source.ctrl host, nodest := fun i => (ReplGame.replG g (.destroy i)).isNone, dout := doutOf g }
 
 /-- R7 (614.6 on 704): the zone an SBA death goes to: a row's destination if it is a zone a card can be
 put into from the battlefield by a death (graveyard, exile, hand, library, command), else the death zone
@@ -3586,26 +3607,18 @@ theorem shieldAtt_retire (g : Game) : shieldAtt (retireBattleAttacks g) = shield
       show objById (retireBattleAttacks g) attachment = objById g attachment from rfl]
   cases objById g host <;> cases objById g attachment <;> try rfl
   rename_i target source
-  have current (choice : Option Nat) (battle : Nat) :
-      currentBattleProtector (retireBattleAttacks g) choice battle =
-        currentBattleProtector g choice battle := by
-    unfold currentBattleProtector
-    rw [attackedBattleIds_retire]
-    rfl
   unfold attachmentHostInRange
-  dsimp only
-  rw [show recordedBattleProtector (retireBattleAttacks g) target.p.id =
-      recordedBattleProtector g target.p.id from rfl, current]
+  rw [battlefieldPermanentInRange_retire]
   rfl
 
 theorem bfView0_retire (g : Game) : bfView0 (retireBattleAttacks g) = bfView0 g := by
   unfold bfView0
-  rw [shieldAtt_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   rfl
 
 theorem bfViewB_retire (g : Game) : bfViewB (retireBattleAttacks g) = bfViewB g := by
   unfold bfViewB
-  rw [shieldAtt_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, battlefieldPermanentInRange_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   congr 1
   funext i
   unfold doutOf

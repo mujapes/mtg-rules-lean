@@ -29,7 +29,7 @@ theorem nonlegendary_exempt (g : G) (o : Perm) (h : o.isLegendary = false) : leg
 t or later is put away by the SBA check -/
 theorem world_subject (g : G) (o : Perm) (t : Nat) (hw : o.worldTs = some t) (x : Perm) (hx : x ∈ g.bf)
     (hid : x.id ≠ o.id) (u : Nat) (hu : x.worldTs = some u) (htu : t ≤ u)
-    (within : g.worldInRange o.ctrl x.ctrl = true) : dies g o = true := by
+    (within : g.worldInRange o x = true) : dies g o = true := by
   unfold dies; simp only [hw, Bool.or_eq_true, List.any_eq_true]
   exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨x, hx, by simp [hid, hu, htu, within]⟩)))))
 
