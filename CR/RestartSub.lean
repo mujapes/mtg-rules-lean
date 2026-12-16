@@ -43,7 +43,7 @@ def restartG (ex : List Nat) (g : Game) : Game :=
     tbase := g.tbase, trgT := g.trgT, kwT := g.kwT
     ext := fun tag =>
       if tag == combatRangeTag then turnCombatRangeRows g
-      else if tag == singleDefenderCombatTag then g.ext tag else [] }
+      else if tag == singleDefenderCombatTag || tag == grandMeleeTag then g.ext tag else [] }
 
 /-- A restarted game retains the table's combat options while clearing
 combat-specific state. -/
@@ -52,6 +52,10 @@ theorem restartG_keeps_combat_options (ex : List Nat) (g : Game) :
     (restartG ex g).ext singleDefenderCombatTag = g.ext singleDefenderCombatTag ∧
     (restartG ex g).reatk = [] := by
   simp [restartG, singleDefenderCombatTag]
+
+theorem restartG_keeps_grand_melee (ex : List Nat) (g : Game) :
+    isGrandMelee (restartG ex g) = isGrandMelee g := by
+  simp [isGrandMelee, restartG, grandMeleeTag, singleDefenderCombatTag]
 
 /-- Start with empty per-game state while retaining the rules and layer readers. -/
 def clearFC (g : Game) (s : FC) : FC :=

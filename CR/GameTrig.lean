@@ -95,7 +95,7 @@ def planeswalkingRowTag : Nat := 105
 /-- 801.18: planes and phenomena in the supported multiplayer
 Planechase variants observe trigger events across the table. -/
 def planarTriggerExempt (g : Game) (source : GO) : Bool :=
-  decide (2 < g.pls.length) && !(g.ext planeswalkingRowTag).isEmpty &&
+  decide (2 < g.pls.length) && !isGrandMelee g && !(g.ext planeswalkingRowTag).isEmpty &&
     source.zone == .command &&
     (source.p.hasType SB.CT.plane || source.p.hasType SB.CT.phenomenon)
 

@@ -336,7 +336,8 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
     { game with ext := fun tag => if tag == planeswalkingRowTag then [[0]] else game.ext tag }
   (observe (configure (withSource plane)) == [(10, 2)]) &&
     (observe (configure (withSource phenomenon)) == [(10, 2)]) &&
-    (observe (configure (withSource scheme))).isEmpty && (observe (withSource plane)).isEmpty
+    (observe (configure (withSource scheme))).isEmpty && (observe (withSource plane)).isEmpty &&
+    (observe (setGrandMelee (configure (withSource plane)))).isEmpty
 
 #guard
   let game : Game :=

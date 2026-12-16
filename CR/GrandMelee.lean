@@ -592,7 +592,7 @@ theorem begun_marker_has_untap (rules : Rules) (context : RCtx) (state : Concurr
 
 def initialGame (options : MP) (rules : Rules) (context : RCtx) (startingPlayer : Nat) (base : FC) :
     ConcurrentGame :=
-  let game := withCombatRanges base.cc.c.ps.s.g options.rng
+  let game := withCombatRanges (setGrandMelee base.cc.c.ps.s.g) options.rng
   let windows := (initialMarkers game startingPlayer).map fun marker =>
     { marker, state := { base with pos.turn := 0, turnNo := 0 } }
   windows.foldl (fun shared window =>

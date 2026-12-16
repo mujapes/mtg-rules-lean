@@ -649,6 +649,16 @@ def combatSeatInRange (g : Game) (player defender : Nat) : Bool :=
   unfold combatSeatInRange
   cases combatRange g player <;> simp [self_in_range]
 
+def grandMeleeTag : Nat := 184
+
+def isGrandMelee (g : Game) : Bool := !(g.ext grandMeleeTag).isEmpty
+
+def setGrandMelee (g : Game) : Game :=
+  { g with ext := fun tag => if tag = grandMeleeTag then [[]] else g.ext tag }
+
+@[simp] theorem isGrandMelee_set (g : Game) : isGrandMelee (setGrandMelee g) = true := by
+  simp [isGrandMelee, setGrandMelee]
+
 /-- 611.2: a duration still running in g (.eot ones are removed by cleanupG, 514.2) -/
 def DDur.on (g : Game) : DDur → Bool
   | .while c => c (liveObjs g) g.pls

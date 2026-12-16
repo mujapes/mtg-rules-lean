@@ -112,6 +112,7 @@ def tags : List Nat := [
   CR.GameValidStack.unblockableQualityTag,
   CR.CZDeck.sharedPlanarTag,
   CR.Gm.battleProtectorTag,
+  CR.Gm.grandMeleeTag,
   CR.CZDeck.planeswalkingRowTag,
   CR.PregameV.openingPhenomenonTag,
   Gm.counterStampTag,
