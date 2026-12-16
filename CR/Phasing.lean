@@ -174,13 +174,41 @@ theorem withView_none (f : Game → Game) (g : Game) (h : g.out = []) : (withVie
 def goingOut (hasPh : GO → Bool) (g : Game) (pl : Nat) : List Nat :=
   (g.objs.filter fun o => onBf o && seatAllowed g pl o.p.ctrl && hasPh o && !isOut g o.p.id).map (·.p.id)
 
-/-- W3 (610.4, 610.4a): extension-store tag of permanents phased out "until" an event: rows [id];
-such a permanent does not phase in by the untap step's phasing (it phases in by the second one-shot
-effect, or by another effect) -/
+/-- Phasing-until records are either legacy [target] entries or
+[target, source, phase-out count] links for a particular phase-out. -/
 def phUntilTag : Nat := 61
 
-/-- W3 (610.4a): permanent i was phased out "until" an event -/
-def phUntil (g : Game) (i : Nat) : Bool := (g.ext phUntilTag).any (fun r => r.head? == some (i : Int))
+def phaseOutCount (g : Game) (target : Nat) : Nat :=
+  g.evs.count (.phasedOut target)
+
+def phaseUntilLinkActive (g : Game) (target : Nat) (count : Int) : Bool :=
+  g.out.contains (target, true) && Int.ofNat (phaseOutCount g target) == count
+
+theorem phaseUntilLinkActive_later (g : Game) (target count : Nat)
+    (later : count < phaseOutCount g target) :
+    phaseUntilLinkActive g target (Int.ofNat count) = false := by
+  have different : Int.ofNat (phaseOutCount g target) ≠ Int.ofNat count :=
+    fun equal => (Nat.ne_of_gt later) (Int.ofNat.inj equal)
+  have mismatch : (Int.ofNat (phaseOutCount g target) == Int.ofNat count) = false :=
+    beq_eq_false_iff_ne.mpr different
+  simp only [phaseUntilLinkActive, mismatch, Bool.and_false]
+
+/-- 610.4a: an expired link does not affect a later instance of phasing. -/
+def phUntil (g : Game) (i : Nat) : Bool :=
+  (g.ext phUntilTag).any fun row =>
+    match row with
+    | [id] => id == Int.ofNat i
+    | [id, _, count] => id == Int.ofNat i && phaseUntilLinkActive g i count
+    | _ => false
+
+theorem phUntil_of_active_link (g : Game) (target source count : Nat)
+    (registered : [Int.ofNat target, Int.ofNat source, Int.ofNat count] ∈ g.ext phUntilTag)
+    (active : phaseUntilLinkActive g target (Int.ofNat count) = true) :
+    phUntil g target = true := by
+  apply List.any_eq_true.mpr
+  refine ⟨_, registered, ?_⟩
+  simp
+  exact active
 
 /-- permanents of the active player or team that phased out DIRECTLY: they phase in (702.26h); W3: not those
 departed player. The next untap actually taken can phase their objects in. -/

@@ -1,6 +1,7 @@
 import CR.ReplOne
 import CR.GameValidP3
 import CR.CovW1_K11
+import CR.Phasing
 /-!
 # Core item 2: the replacement rows live ON THE GAME, every effect event goes through `repl` (614-616)
 
@@ -625,19 +626,58 @@ theorem withExileReturns_idle (g : Game) (effect : EffI) (empty : g.ext exileRet
     (withExileReturns effect).run g = effect.run g := by
   simp [withExileReturns, empty, EffI.run]
 
+private def phaseReturnDueAfter (events : List Event) : List Int → Bool
+  | [_target, source, _count] => events.any (battlefieldDeparture source)
+  | _ => false
+
+def phaseReturnTargets (cursor : Nat) (g : Game) : List Nat :=
+  let events := g.evs.drop cursor
+  ((g.ext phUntilTag).filterMap fun row =>
+    match row with
+    | [target, _, count] =>
+      if 0 ≤ target && phaseReturnDueAfter events row && phaseUntilLinkActive g target.toNat count
+      then some target.toNat else none
+    | _ => none).eraseDups
+
+private def takePhaseReturns (cursor : Nat) : EffI :=
+  .book (fun g =>
+    let events := g.evs.drop cursor
+    let targets := phaseReturnTargets cursor g
+    { g with
+      phq := if targets.isEmpty then g.phq else g.phq ++ [(targets, false)]
+      ext := fun tag => if tag = phUntilTag then
+        (g.ext tag).filter (!phaseReturnDueAfter events ·) else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+/-- Source departures queue one request for every live phase return.
+The common phasing boundary applies the batch and its attached objects. -/
+def withPhaseReturns (effect : EffI) : EffI :=
+  .look (fun g => if (g.ext phUntilTag).any (fun row => row.length == 3) then g.evs.length + 1 else 0)
+    (fun
+    | 0 => effect
+    | cursor + 1 => .seq effect (takePhaseReturns cursor))
+
+theorem withPhaseReturns_queues (effect : EffI) (g : Game)
+    (registered : (g.ext phUntilTag).any (fun row => row.length == 3) = true)
+    (nonempty : (phaseReturnTargets g.evs.length (effect.run g)).isEmpty = false) :
+    ((withPhaseReturns effect).run g).phq =
+      (effect.run g).phq ++ [(phaseReturnTargets g.evs.length (effect.run g), false)] := by
+  simp only [withPhaseReturns, EffI.run, registered, ite_true, takePhaseReturns, nonempty,
+    Bool.false_eq_true, ite_false]
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
-  | .leave t z => withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z))
-  | .move t z => withExileReturns (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z))
-  | .first q z => withExileReturns (evT (evFirst q z) (dkG (fun i z => .move i z) (fun _ => .first q z)) (.first q z))
-  | .destroy t rz => withExileReturns (evT
+  | .leave t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)))
+  | .move t z => withPhaseReturns (withExileReturns (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)))
+  | .first q z => withPhaseReturns (withExileReturns (evT (evFirst q z) (dkG (fun i z => .move i z) (fun _ => .first q z)) (.first q z)))
+  | .destroy t rz => withPhaseReturns (withExileReturns (evT
       (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
-      (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz))
-  | .sacrifice t rz => withExileReturns
+      (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)))
+  | .sacrifice t rz => withPhaseReturns (withExileReturns
       (evT (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {})
-        (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz))
+        (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz)))
   | .token p => replToken p
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book

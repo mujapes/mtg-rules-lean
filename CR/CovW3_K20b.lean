@@ -72,6 +72,36 @@ theorem phaseOutBeforeEvent_requests (g : Game) (cursor target : Nat) (event : E
     Bool.and_self, ite_true]
   simp [untilB, phUntil]
 
+/-- Stage a shared phase-out and its source-departure links. The records
+become active only when the corresponding direct phase-out is logged. -/
+def phaseOutGroupUntilDeparture (cursor source : Nat) (requested : List Nat) : EffI :=
+  .look (fun g => if g.phq.isEmpty && cursor ≤ g.evs.length &&
+      !(g.evs.drop cursor).any (leavesPat source)
+    then 1 else 0) fun allowed =>
+      if allowed = 1 then
+        .book (fun g =>
+          let targets := requested.eraseDups.filter (fun id => (findBf g id).isSome)
+          let links := targets.map fun id =>
+            [Int.ofNat id, Int.ofNat source, Int.ofNat (phaseOutCount g id + 1)]
+          if targets.isEmpty then g else
+            { g with
+              phq := [(targets, true)]
+              ext := fun tag => if tag = phUntilTag then g.ext tag ++ links else g.ext tag })
+          (fun g => by
+            dsimp only
+            split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+      else .prims 0 []
+
+theorem phaseOutGroupUntilDeparture_too_late (g : Game) (cursor source : Nat)
+    (targets : List Nat) (departed : (g.evs.drop cursor).any (leavesPat source) = true) :
+    (phaseOutGroupUntilDeparture cursor source targets).run g = g := by
+  simp only [phaseOutGroupUntilDeparture, EffI.run, departed, Bool.not_true, Bool.and_false,
+    Bool.false_eq_true, ite_false, Nat.zero_ne_one, runPrims, List.foldl_nil]
+
+def phaseOutGroupUntilSpellDeparture (spell source : Nat) (targets : List Nat) : EffI :=
+  .look (fun g => (spellEntryCursor g spell).getD 0) fun cursor =>
+    if cursor = 0 then .prims 0 [] else phaseOutGroupUntilDeparture cursor source targets
+
 def phaseOutBeforeSpellEvent (spell target : Nat) (event : Event → Bool) : EffI :=
   .look (fun g => (spellEntryCursor g spell).getD 0) fun cursor =>
     if cursor = 0 then .prims 0 [] else phaseOutBeforeEvent cursor target event
@@ -177,9 +207,6 @@ structure PhaseDepartureLink where
   target : Nat
   outEvents : Nat
 
-def phaseOutCount (g : Game) (target : Nat) : Nat :=
-  g.evs.count (.phasedOut target)
-
 /-- Capture only targets actually phased out directly by this operation. -/
 def capturePhaseDeparture (before after : Game) (source target : Nat) : Option PhaseDepartureLink :=
   let count := phaseOutCount after target
@@ -261,5 +288,25 @@ theorem withDeparturePhaseReturns_request (g : Game) (departure : EffI)
   let before := { base with evs := [departure, stackEntry, castDone] }
   let effect := ReplGame.replT (phaseOutBeforeSpellEvent 5 3 (leavesPat 1))
   (effect.run after).phq.isEmpty && (phApply (effect.run before)).out.contains (3, true)
+
+#guard
+  let p (id : Nat) : SB.Perm :=
+    { id := id, ctrl := 0, name := 0, tough := 2, damage := 0, dt := false, legend := false }
+  let pl : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [{ zone := .battlefield, p := p 1 }, { zone := .battlefield, p := p 2 },
+      { zone := .battlefield, p := p 3 }], pls := [pl], fresh := 8,
+      evs := [.zone 6 7 .hand .stack] }
+  let effect := ReplGame.replT (phaseOutGroupUntilSpellDeparture 7 1 [2, 3])
+  let out := phApply (effect.run g)
+  let unscheduled := phOne (phOne out ([3], false)) ([3], true)
+  let queued := (ReplGame.replT (.leave 1 .graveyard)).run out
+  let stale := (ReplGame.replT (.leave 1 .graveyard)).run unscheduled
+  let returned := phApply queued
+  phUntil out 2 && phUntil out 3 && !phUntil unscheduled 3 &&
+    queued.phq == [([2, 3], false)] && stale.phq == [([2], false)] &&
+    (objById returned 2).any (fun o => o.zone == .battlefield) &&
+    (objById returned 3).any (fun o => o.zone == .battlefield) &&
+    (returned.ext phUntilTag).isEmpty
 
 end CR.CovW3_K20b
