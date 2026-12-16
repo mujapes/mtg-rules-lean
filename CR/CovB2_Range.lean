@@ -292,6 +292,17 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
     (ReplGame.replG (setShield (-1) (-1)) outgoing).isSome &&
     (ReplGame.replG (setShield (-1) 11) outgoing).isNone
 
+#guard
+  let warded := { triggerObserver 10 0 with p.kwp := [(SB.Flag.ward, 2)] }
+  let game := { observerBoard with objs := warded :: observerBoard.objs.drop 1 }
+  let watch (o : GO) : List GPat := if o.p.id == 10 then
+    [fun _ event => event == .cast 12 12 2, fun _ event => event == .cast 11 11 1] else []
+  let casts := collect watch game game [.cast 12 12 2, .cast 11 11 1]
+  let distantWard := collect (fun _ => []) game game [.target 12 10 2 0]
+  let nearbyWard := collect (fun _ => []) game game [.target 11 10 1 0]
+  (casts.map (·.ab) == [(10, 4)]) && distantWard.isEmpty &&
+    (nearbyWard.map (·.ab) == [(10, wardKey (ecode (11, 0)) 2)])
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

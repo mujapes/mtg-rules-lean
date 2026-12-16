@@ -171,14 +171,15 @@ theorem ecode_inj (y z : Nat × Nat) (h : ecode y = ecode z) :
 /-- THEOREM (702.21a): when a permanent with ward k (live kwP6) becomes the target of stack entry
 (sid, ix) controlled by an opponent, a ward trigger naming that entry with cost k is collected -/
 theorem ward_fires (abil) (pre post : Game) (sid c ix : Nat) (o : GO) (k : Nat)
-    (ho : o ∈ post.objs) (hb : onBf o = true) (hc : c ≠ o.p.ctrl) (hk : k ∈ wardCosts post o) :
+    (ho : o ∈ post.objs) (hb : onBf o = true) (hc : c ≠ o.p.ctrl) (hk : k ∈ wardCosts post o)
+    (within : combatSeatInRange post o.p.ctrl c = true) :
     ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ ∈ fires abil pre post (.target sid o.p.id c ix) := by
   unfold fires sourceFires
   refine List.mem_append_right _ (List.mem_append_left _ ?_)
   simp only [lookIn, looksBack, Bool.false_eq_true, ite_false, wardFires]
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
   have : (c != o.p.ctrl) = true := by simpa using hc
-  simp only [hb, beq_self_eq_true, this, Bool.and_self, ite_true]
+  simp only [hb, beq_self_eq_true, this, within, Bool.and_self, ite_true]
   exact List.mem_map.mpr ⟨k, hk, rfl⟩
 
 /-- THEOREM (701.6a + 702.21a): an unpaid ward trigger naming a spell counters it (card to graveyard) -/

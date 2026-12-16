@@ -644,6 +644,11 @@ def combatRange (g : Game) (seat : Nat) : Option Nat :=
 def combatSeatInRange (g : Game) (player defender : Nat) : Bool :=
   (combatRange g player).all fun range => inRange (combatRangeRing g.pls.length g) range player defender
 
+@[simp] theorem combatSeatInRange_self (g : Game) (player : Nat) :
+    combatSeatInRange g player player = true := by
+  unfold combatSeatInRange
+  cases combatRange g player <;> simp [self_in_range]
+
 /-- 611.2: a duration still running in g (.eot ones are removed by cleanupG, 514.2) -/
 def DDur.on (g : Game) : DDur → Bool
   | .while c => c (liveObjs g) g.pls
@@ -3210,7 +3215,7 @@ def pmatchG (g : Game) (r : RRow) (e : REv) : Bool :=
     pmatch r e || entryTypeProhibited g r object origin entry
   | _ => pmatch r e
 
-private def damageSourceController (g : Game) (source : Nat) : Option Nat :=
+def damageObjectController (g : Game) (source : Nat) : Option Nat :=
   ((objById g source).map (·.p.ctrl)).or
     ((g.lki.reverse.find? (·.id == source)).map (·.ctrl))
 
@@ -3218,7 +3223,7 @@ private def preventionParticipantsInRange (g : Game) (r : RRow) (controller sour
     (recipientInRange : Bool) : Bool :=
   let specifiesSource := decide (0 ≤ r.b)
   let specifiesRecipient := decide (0 ≤ r.a)
-  let sourceInRange := (damageSourceController g source).any (combatSeatInRange g controller)
+  let sourceInRange := (damageObjectController g source).any (combatSeatInRange g controller)
   (if specifiesSource || !specifiesRecipient then sourceInRange else true) &&
     (if specifiesRecipient || !specifiesSource then recipientInRange else true)
 

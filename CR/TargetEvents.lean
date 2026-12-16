@@ -418,12 +418,30 @@ private theorem announced_events_keep_holders (tgt legal s) :
   · exact announced_targets_keep_holders tgt legal s e target i
   · exact triggerDilemma_keeps_holders s e dilemma i
 
+private theorem reveal_fold_keeps_range_rows : ∀ (objects : List Nat) (g : Game),
+    (objects.foldl RevealLoop.revealOne g).ext combatRangeTag = g.ext combatRangeTag
+  | [], _ => rfl
+  | object :: objects, g => by
+    rw [List.foldl_cons, reveal_fold_keeps_range_rows]
+    unfold RevealLoop.revealOne
+    split <;> simp [Ext.put, Ext.emit, RevealLoop.revTag]
+
+private theorem ward_observation_range (g : Game) (start controller target : Nat) :
+    combatSeatInRange (phEnd (EnterTF.postMove g start)) controller target =
+      combatSeatInRange g controller target := by
+  have rows : (RevealLoop.revealAll g).ext combatRangeTag = g.ext combatRangeTag :=
+    reveal_fold_keeps_range_rows _ _
+  simp [combatSeatInRange, combatRange, combatRangeRing, phEnd, EnterTF.postMove, rows,
+    liveCombatRangeRing, -combatRangeTag]
+
 theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : Nat × Nat) (o : GO) (k : Nat)
     (hm : putsTgt m = true)
     (hs : (capply R ctr cpy dest tgt legal X m cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
     (hev : cc.c.ps.s.g.evs.length ≤ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.evs.length)
     (ht : Tgt.obj o.p.id ∈ (putTs tgt (capply R ctr cpy dest tgt legal X m cc) x).2)
     (ho : o ∈ (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g.objs) (hb : onBf o = true)
+    (within : combatSeatInRange (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g
+      o.p.ctrl cc.c.ps.holder = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g) o)
     (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X m cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
@@ -463,7 +481,7 @@ theorem ward_in_loop (R ctr cpy dest tgt legal X ap) (m : CMove) (cc : CC) (x : 
         · obtain ⟨_, _, _, _, rfl, _⟩ := blockCountEvents_are_count_changes _ _ _ counts
           rfl
       · exact announced_events_keep_holders tgt legal _ e announcements i)]
-    exact hk)⟩
+    exact hk) (by rw [ward_observation_range]; exact within)⟩
   apply triggerEvents_of_recent
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
@@ -478,6 +496,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
     (hl : (w, j) ∈ newW c3.c.ps.s)
     (ht : Tgt.obj o.p.id ∈ wch tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w)
     (ho : o ∈ c3.c.ps.s.g.objs) (hb : onBf o = true)
+    (within : combatSeatInRange c3.c.ps.s.g o.p.ctrl w.ctrl = true)
     (hc : w.ctrl ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd c3.c.ps.s.g) o)
     (hok : trigOK (wtg tgt (tchPrune R.trinst c3).c.ps.s (c3.c.ps.s.ann + j) w) legal c3.c.ps.s.g w = true)
@@ -493,7 +512,7 @@ theorem ward_on_trigger (R ctr cpy dest tgt legal X ap) (c3 : CC) (w : Waiting (
   refine List.mem_flatMap.mpr ⟨_, ?_, KwColour.ward_fires R.abil _ _ w.ab.1 _ _ o k ho hb hc (by
     rw [wardCosts_phpost _ c3.c.ps.s.g.evs.length]
     rw [wardCosts_ph_append c3.c.ps.s.g _ o (announced_events_keep_holders tgt legal _)]
-    exact hk)⟩
+    exact hk) (by rw [ward_observation_range]; exact within)⟩
   apply triggerEvents_of_recent
   simp only [GameValidAll.phEnd]
   refine PostMoveLoop.mem_drop_post _ _ _ _ ?_
@@ -531,6 +550,8 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
     (hs : (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.stack = x :: cc.c.ps.s.stack)
     (hsp : isSpell x = true) (ht : Tgt.obj o.p.id ∈ tgt x)
     (ho : o ∈ (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g.objs) (hb : onBf o = true)
+    (within : combatSeatInRange (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g
+      o.p.ctrl cc.c.ps.holder = true)
     (hc : cc.c.ps.holder ≠ o.p.ctrl) (hno : ∀ e, R.tonce (o.p.id, wardKey e k) = false)
     (hk : k ∈ wardCosts (GameValidAll.phEnd (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.g) o)
     (hwl : ∀ g e, (capply R ctr cpy dest tgt legal X (CMove.t (.base (.cast pl i))) cc).c.ps.s.wlegal g (o.p.id, wardKey e k) = true)
@@ -554,7 +575,7 @@ theorem ward_on_cast (R ctr cpy dest tgt legal X ap) (pl i : Nat) (cc : CC) (x :
         absorb, absorbA, absorbB, keepPriorAttackers, retireWalkerControlTargets, pruneChangedCreatureControllers,
         logC, setGame, CMove.apply0, TMove.applyT,
         TMove.apply, declEvs, List.append_nil, ite_self, before, costIn] using hmove
-    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb hc hno hk hwl hwi
+    have h := ward_in_loop R ctr cpy dest tgt legal X ap (CMove.t (.base (.cast pl i))) cc x o k rfl hs hev (by simp [putTs, hsp, ht]) ho hb within hc hno hk hwl hwi
     simpa [putTs, hsp] using h
 
 end CR.TargetEvents

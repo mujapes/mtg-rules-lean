@@ -64,7 +64,7 @@ spell or ability sid an opponent controls (115.10 event), each ward instance tri
 def wardFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
   match e with
   | .target sid t c ix => g.objs.flatMap fun o =>
-      if onBf o && o.p.id == t && c != o.p.ctrl then (wardCosts g o).map fun k => ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ else []
+      if onBf o && o.p.id == t && c != o.p.ctrl && combatSeatInRange g o.p.ctrl c then (wardCosts g o).map fun k => ⟨o.p.ctrl, (o.p.id, wardKey (ecode (sid, ix)) k)⟩ else []
   | _ => []
 
 /-- 702.85a/b: cascade, built into the loop from live kwP6: when a spell is cast (601.2a: it moves
@@ -83,6 +83,10 @@ private def triggerObjectInRange (g : Game) (source : GO) (id : Nat) : Bool :=
   id == source.p.id ||
     (objById g id).any (fun subject => combatSeatInRange g (trigCtl source) (trigCtl subject))
 
+private def triggerDamageObjectInRange (g : Game) (source : GO) (dealer : Nat) : Bool :=
+  dealer == source.p.id ||
+    (ReplGame.damageObjectController g dealer).any (combatSeatInRange g (trigCtl source))
+
 /-- 801.7/801.7a: inspect the participants in each supported event in the
 observation chosen by 603.10. A combined block event includes both creatures. -/
 def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
@@ -94,6 +98,30 @@ def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
     | .blocksAny blocker => triggerObjectInRange g source blocker
     | .becomesBlocked attacker | .unblocked attacker =>
       triggerObjectInRange g source attacker
+    | .tap object _ | .ctr object _ | .created object | .phasedOut object | .countered object
+    | .attacks object | .ctlLost object _ =>
+      triggerObjectInRange g source object
+    | .cast spell _ player => spell == source.p.id || combatSeatInRange g (trigCtl source) player
+    | .lifeChg player _ | .playerAttacks player | .lost player
+    | .planeswalkAway player | .roll player _ _ _ | .airbend player =>
+      combatSeatInRange g (trigCtl source) player
+    | .attacksAlone _ player => combatSeatInRange g (trigCtl source) player
+    | .creatureAttacksTarget attacker _ (.pl player) =>
+      triggerObjectInRange g source attacker && combatSeatInRange g (trigCtl source) player
+    | .creatureAttacksTarget attacker _ (.pw walker) =>
+      triggerObjectInRange g source attacker && triggerObjectInRange g source walker
+    | .targetAttacked (.pl player) => combatSeatInRange g (trigCtl source) player
+    | .targetAttacked (.pw walker) => triggerObjectInRange g source walker
+    | .dmgObj dealer recipient _ =>
+      triggerDamageObjectInRange g source dealer && triggerDamageObjectInRange g source recipient
+    | .unattached attachment host =>
+      triggerObjectInRange g source attachment && triggerObjectInRange g source host
+    | .dmgPl dealer recipient _ _ =>
+      triggerDamageObjectInRange g source dealer && combatSeatInRange g (trigCtl source) recipient
+    | .target _ recipient player _ =>
+      triggerObjectInRange g source recipient && combatSeatInRange g (trigCtl source) player
+    | .targetPl _ recipient player _ | .playerAttacksPlayer player recipient | .gift player recipient =>
+      combatSeatInRange g (trigCtl source) player && combatSeatInRange g (trigCtl source) recipient
     | .zone old new _ _ =>
       let first := if looksBack event then old else new
       let alternate := if looksBack event then new else old

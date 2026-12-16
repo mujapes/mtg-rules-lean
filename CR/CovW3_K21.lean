@@ -178,7 +178,7 @@ theorem exalted_iff (v : GV) (o : GO) (p : Nat) (e : Event) (x : Nat) :
 theorem exalted_fires (g : Game) (j : Nat) (ht : g.kwT[j]? = some exaltedT) (o : GO) (ho : o ∈ g.objs)
     (hz : o.zone = .battlefield) (hd : downNow g o.p.id = false) (p : Nat) (hp : (fExalted, p) ∈ kwP6 g o) (a : Nat) :
     (⟨o.p.ctrl, (o.p.id, kwKey j p o.p.ctrl a)⟩ : Waiting (Nat × Nat)) ∈ ktFires g (.attacksAlone a o.p.ctrl) :=
-  fires_bf exaltedT rfl g j ht o ho hz hd p hp _ a ((exalted_iff _ o p _ a).mpr rfl) (by simp [triggerEventInRange])
+  fires_bf exaltedT rfl g j ht o ho hz hd p hp _ a ((exalted_iff _ o p _ a).mpr rfl) (by simp [triggerEventInRange, trigCtl, hz])
 
 /-- THEOREM (702.83a): exalted's effect gives the creature that attacked alone +1/+1 (layer 7c, until end of turn) -/
 theorem exalted_eff (base : Nat → Int × Int) (k : Nat × Nat) (g : Game) (o : GO) (hi : o.p.id = ktX k)
@@ -465,7 +465,7 @@ theorem prowess_fires_noncreature (g : Game) (o : GO) (j param spell name : Nat)
       ktFires g (.cast spell name o.p.ctrl) := by
   apply kt_fires_mem g _ o present faceUp (by simp [triggerFacePublic, battlefield, publicZ]) j prowessT row battlefield param keyword
   · simp [prowessT, noncreatureSpell, Game.view, spellType]
-  · simp [triggerEventInRange]
+  · simp [triggerEventInRange, trigCtl, battlefield]
 
 theorem prowess_quiet_creature (g : Game) (o : GO) (param spell name player : Nat)
     (spellType : stackCreatureNow g spell = some true) :
