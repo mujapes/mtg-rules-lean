@@ -1,3 +1,4 @@
+import CR.KwR110a
 import CR.GameValidStackP3
 import CR.CovW1b_K14
 /-!
@@ -122,6 +123,23 @@ theorem mutate_logs_once (s t : Nat) (over : Bool) (g : Game)
 
 theorem mutate_pattern_own (source : GO) : mutatesPat source (mutateEvent source.p.id) = true := by
   simp [mutatesPat, mutateEvent]
+
+/-- A mutate ability uses the ordinary post-event trigger collection,
+including range restrictions and the permanent's current abilities. -/
+theorem mutate_ability_fires (abil : GO → List GPat) (before after : Game) (source : GO)
+    (present : source ∈ after.objs) (abilities : hasAbil after source = true)
+    (slot : Nat) (printed : (abil source)[slot]? = some mutatesPat)
+    (enabled : trigHas after source slot = true)
+    (range : triggerEventInRange after source (mutateEvent source.p.id) = true) :
+    (⟨source.p.ctrl, (source.p.id, 2 * slot + 2)⟩ : Waiting (Nat × Nat)) ∈
+      fires abil before after (mutateEvent source.p.id) := by
+  exact KwR110a.fires_ext abil before after source present abilities slot mutatesPat printed enabled
+    7310 [source.p.id] (mutate_pattern_own source) range
+
+theorem mutate_pattern_other (source : GO) (target : Nat) (other : source.p.id ≠ target) :
+    mutatesPat source (mutateEvent target) = false := by
+  simp [mutatesPat, mutateEvent]
+  omega
 
 /-- 702.140a: target a non-Human creature with the same owner as
 the mutating spell. The normal target rules still apply. -/
