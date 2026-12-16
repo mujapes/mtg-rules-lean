@@ -13,6 +13,38 @@ import CR.GameValidP3
 namespace CR.ActOnStack
 open CR CR.Gm CR.GameValid
 
+/-- 602.1c: the ordinary activation input inspects only its activated
+ability table. A battlefield source or an eligible off-battlefield
+source with no entry at the proposed index cannot start an activation. -/
+theorem activation_requires_slot (abil : GO → List Ab) (main : Bool) (c : CS)
+    (player source slot : Nat) (objects : List Nat)
+    (battlefield : ∀ o, findBf c.ps.s.g source = some o → (abil o)[slot]? = none)
+    (other : ∀ o, findHG c.ps.s.g player source = some o → (abil o)[slot]? = none) :
+    activate abil main c player source slot objects = c := by
+  unfold activate
+  split
+  · rfl
+  · cases found : findBf c.ps.s.g source with
+    | none =>
+      unfold handAct
+      cases hand : findHG c.ps.s.g player source with
+      | none => rfl
+      | some o => simp [other o hand]
+    | some o => simp [actBf, battlefield o found]
+
+/-- The immediate mana path likewise requires a slot in its own
+activated mana ability table. -/
+theorem mana_activation_requires_slot (abilities : GO → List MAb) (paying : Bool) (c : CS)
+    (player source slot : Nat)
+    (missing : ∀ o, findBf c.ps.s.g source = some o → (abilities o)[slot]? = none) :
+    activateMana abilities paying c player source slot = c := by
+  unfold activateMana
+  split
+  · rfl
+  · cases found : findBf c.ps.s.g source with
+    | none => rfl
+    | some o => simp [missing o found]
+
 /-- THEOREM (602.2a): an activation leaves the stack as it was or puts its entry on top of it -/
 theorem act_top (abil : GO → List Ab) (m : Bool) (c : CS) (pl src k : Nat) (cs : List Nat) :
     (activate abil m c pl src k cs).ps.s.stack = c.ps.s.stack ∨

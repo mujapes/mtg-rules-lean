@@ -1047,7 +1047,7 @@ rule	class	status	theorem	needs	note
 602.1	none	open		S602-ActivatingActivatedAbilities	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 602.1a	behaviour	proved	PayCosts.act_pays_own		
 602.1b	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: activation instructions after the colon (who may activate, when, cost aspects): Ab fields cover cost/timing (sorc, perTurn, W2b actWhen); "which players can activate" not modelled (only the controller)
-602.1c	behaviour	open		S602-ActivatingActivatedAbilities	SWEEP: definitional with no machine consequence: the only activation input is Move.act (activated abilities, Rules.ab/abG); triggered and static abilities have no activation path
+602.1c	behaviour	proved-guarded	ActOnStack.activation_requires_slot; ActOnStack.mana_activation_requires_slot	S602-ActivatingActivatedAbilities	Ordinary and mana activation reject missing entries in their activated ability tables. Triggered and static ability tables supply no activation slots.
 602.1d	none	open			
 602.1e	behaviour	open		S602-ActivatingActivatedAbilities	W2 open: modifications of "activation cost" applying to the total cost: actCost has power-up only; no generic activation-cost modifier
 602.2	behaviour	proved	GameActivate.act_one		
