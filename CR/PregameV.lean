@@ -268,16 +268,18 @@ def attractionInCommand (c : Cfg) (o : GO) : Bool :=
   attractionCard o && (c.attrs o.owner).contains o.p.id
 
 def startsInCommand (c : Cfg) (o : GO) : Bool :=
-  conspiracyFromSideboard c o || c.vang.contains o.p.id || supplementaryInCommand c o ||
-    attractionInCommand c o
+  !o.p.ctype.testBit SB.CT.dungeon &&
+    (conspiracyFromSideboard c o || c.vang.contains o.p.id || supplementaryInCommand c o ||
+      attractionInCommand c o)
 
 private def sameCard (a b : GO) : Bool := a.p.id == b.p.id && a.owner == b.owner
 
-/-- 103.2a / 400.11: sideboard cards belong outside the game's objects.
+/-- 103.2a, 309.2 and 400.11: set aside sideboard and dungeon cards.
 Bring selected variant cards into the setup's command-zone collection. -/
 def setupSideboard (c : Cfg) (g : Game) : Game :=
   let aside := fun o : GO =>
-    (o.zone == .outside || (c.side.contains o.p.id && o.zone == .library)) && !startsInCommand c o
+    o.p.ctype.testBit SB.CT.dungeon ||
+      ((o.zone == .outside || (c.side.contains o.p.id && o.zone == .library)) && !startsInCommand c o)
   let cards := g.objs.filter aside
   let command := g.outside.filter (fun o => startsInCommand c o && !g.objs.any (sameCard o))
   { g with
@@ -294,6 +296,20 @@ theorem sideboard_card_outside (c : Cfg) (g : Game) (o : GO)
   apply List.mem_append_right
   apply List.mem_map.mpr
   exact ⟨o, List.mem_filter.mpr ⟨ho, by simp [List.contains_iff_mem.mp hs, hl, hc]⟩, rfl⟩
+
+/-- 309.2: a dungeon card starts outside the game. Its type keeps it
+out of both the main deck and the selected command-zone decks. -/
+theorem setupDungeonCard_outside (c : Cfg) (g : Game) (o : GO)
+    (member : o ∈ g.objs) (dungeon : o.p.ctype.testBit SB.CT.dungeon = true) :
+    { o with zone := .outside } ∈ (setupSideboard c g).outside := by
+  unfold setupSideboard
+  apply List.mem_append_right
+  apply List.mem_map_of_mem
+  exact List.mem_filter.mpr ⟨member, by simp [dungeon]⟩
+
+theorem setupDungeonCard_not_command (c : Cfg) (o : GO)
+    (dungeon : o.p.ctype.testBit SB.CT.dungeon = true) :
+    startsInCommand c o = false := by simp [startsInCommand, dungeon]
 
 /-- 103.2b / 702.139a: stored rows are [owner, revealed card id]. -/
 def companionTag : Nat := 94
@@ -473,13 +489,17 @@ theorem companionAction_timing (seats : Nat) (pos : TurnPos) (c : CS) (player : 
 theorem companionAction_moves (seats player id : Nat) (pos : TurnPos) (c : CS)
     (card : GO) (rest : List GO)
     (hseat : player < seats) (havailable : companionAvailable c.ps.s.g player = some id)
-    (hpick : pickOut player (fun card => card.p.id == id) c.ps.s.g.outside = some (card, rest)) :
+    (hpick : pickOut player (fun card => card.p.id == id && !card.p.ctype.testBit SB.CT.dungeon)
+      c.ps.s.g.outside = some (card, rest)) :
     let after := (specialActionApply (companionAction seats) pos c player).ps.s.g
     after.outside = rest ∧ newOut card player .hand c.ps.s.g.fresh ∈ after.objs ∧
     after.evs = c.ps.s.g.evs ++ [.zone card.p.id c.ps.s.g.fresh .outside .hand] := by
   have hnbf (o : GO) : nbf .hand o = true := rfl
+  have allowed (g : Game) (o : GO) :
+      dungeonOutsideAllowed g player .hand o = !o.p.ctype.testBit SB.CT.dungeon := by
+    simp [dungeonOutsideAllowed, show (Zone.hand == Zone.command) = false from rfl]
   simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, SAct.run, companionAction, companionActionFor,
-    setGame, bringOut, finishOutsideEntry, hnbf, hseat, havailable, hpick]
+    setGame, bringOut, finishOutsideEntry, hnbf, allowed, hseat, havailable, hpick]
 
 theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl key : Nat)
     (hr : R.sa key = companionAction R.table.n) (hd : s.cc.c.ps.stepDone = false)

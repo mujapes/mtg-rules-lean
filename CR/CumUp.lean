@@ -77,6 +77,31 @@ theorem cumulativeUpkeepForEntry_controller (g : Game) (entry : Nat × Nat)
       (cumulativeUpkeepLife entry.1 player key perAge).run g := by
   simp [cumulativeUpkeepForEntry, ReplGame.lookL_run, recorded]
 
+/-- Install a cumulative-upkeep keyword row. Its parameter is the
+amount of life per age counter and its key retains the trigger controller. -/
+def cumulativeLifeRow (flag : Nat) : KT where
+  flag := flag
+  perPlayerBegin := true
+  pat := fun _ o amount event =>
+    if amount < 1024 && triggerAtUpkeep o event then some o.p.id else none
+
+def configureCumulativeLife (rules : Rules) (g : Game) (flag : Nat)
+    (choice : Game → Nat × Nat → Nat) : Option (Rules × Game) :=
+  let index := g.kwT.length
+  let effect := fun key =>
+    if isKT key && !isGT key && ktJ key == index then
+      .look (fun board => choice board key) fun selected =>
+        cumulativeUpkeepLife key.1 (ktC key) selected (ktP key)
+    else rules.eff key
+  if index < 64 ∧ rules.table.n ≤ 64 then
+    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [cumulativeLifeRow flag] })
+  else none
+
+theorem cumulativeLifeRow_matches (flag amount : Nat) (g : Game) (o : GO)
+    (valid : amount < 1024) (present : onBf o = true) :
+    (cumulativeLifeRow flag).pat g.view o amount (.begin (stepCode .upkeep) o.p.ctrl) = some o.p.id := by
+  simp [cumulativeLifeRow, triggerAtUpkeep, valid, present]
+
 theorem triggerAtUpkeep_controller (o : GO) (battlefield : onBf o = true) :
     triggerAtUpkeep o (.begin (stepCode .upkeep) o.p.ctrl) = true := by
   simp [triggerAtUpkeep, battlefield]
@@ -110,5 +135,24 @@ private def upkeepExample (choice life : Nat) : Game :=
   let result := (cumulativeUpkeepLife 1 0 5 2).run (upkeepExample 1 3)
   (findBf result 1).isNone && (objById result 3).any (·.zone == .graveyard) &&
     lifeV result 0 == 3
+
+private def cumulativeRulesExample : Rules :=
+  { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+    cost := fun _ => { colored := {}, generic := 0 }, sorc := fun _ => true,
+    ab := fun _ => [], mab := fun _ => [], main := true }
+
+#guard
+  let g := upkeepExample 1 20
+  let source := { g with pls := g.pls ++ g.pls, objs := g.objs.map (fun o =>
+    { o with p := { o.p with kwp := [(260, 2), (260, 1)] } }) }
+  (configureCumulativeLife cumulativeRulesExample source 260 (fun _ _ => 5)).any fun (rules, board) =>
+    let waiting := fires rules.abil board board (.begin (stepCode .upkeep) 0)
+    let priority : PS :=
+      { s := { g := board, stack := waiting.map (·.ab) }, active := 0, holder := 1, passes := 1 }
+    let c : CS := { ps := priority, pools := [{}, {}] }
+    let resolve := (TMove.base .pass).applyT rules (fun _ => none) (fun _ => none)
+      (fun _ => .graveyard) (fun _ => []) (fun _ _ => true)
+    let after := (resolve c).ps.s.g
+    waiting.length == 2 && ctrsAt after 1 ageKind == 2 && lifeV after 0 == 16
 
 end CR.Cum

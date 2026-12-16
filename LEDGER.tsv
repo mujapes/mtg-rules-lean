@@ -713,7 +713,7 @@ rule	class	status	theorem	needs	note
 308.2	none	open		S308-Kindreds	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 308.3	none	open			
 309.1	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
-309.2	behaviour	partial	DungeonLoop.openDungeonCard_already_inside; DungeonLoop.playerDungeonSba_returns_card	B3	The configured dungeon starts outside the game, becomes a command-zone object on venture, and returns outside on completion. General pregame registration remains open.
+309.2	behaviour	proved-guarded	PregameV.setupDungeonCard_outside; DungeonLoop.playerDungeonSba_returns_card	B3	Pregame puts dungeon cards outside the game. Venture brings an owned card into command, and finishing the dungeon returns it outside.
 309.2a	behaviour	proved-guarded	DungeonLoop.openDungeonCard_already_inside; DungeonLoop.run_start	B3	The configured opening checks that the player has no dungeon in play, brings the selected owned card into command, and gives the first room the new identity.
 309.2b	behaviour	proved-guarded	HubR111.nontrad_fixed; DungeonLoop.playerDungeonSba_returns_card	B3	The configured dungeon is a nontraditional command-zone object. Ordinary moves leave it there and dungeon completion returns it outside the game.
 309.2c	behaviour	proved-guarded	CommandTypes.nontrad_never_cast; HubR111.nontrad_stays	B3	The dungeon type is nontraditional, and the game’s command-zone move and cast gates protect dungeon cards there.
@@ -1812,8 +1812,8 @@ rule	class	status	theorem	needs	note
 702.23b	behaviour	proved	CovW3_K21.rampage_eff	BK/702.23-Rampage	cited only in module header Rampage | W3: bonus computed on the resolution game and written into the layer-7 row then
 702.23c	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.24	heading	open			cited only in module header CumUp
-702.24a	behaviour	partial	Cum.triggerAtUpkeep_controller; Cum.cumulativeUpkeepForEntry_controller	BK/702.24-CumulativeUpkeep	The configured upkeep instance places an age counter, offers life payment to the recorded controller, and sacrifices on decline or inability to pay. Other cost types and automatic card-data registration remain open.
-702.24b	behaviour	partial	Cum.cumulativeUpkeepLife_counts_placed	BK/702.24-CumulativeUpkeep	Each configured instance reads the permanent’s shared age counters after its own placement. Distinct choice keys allow separate payment decisions.
+702.24a	behaviour	partial	Cum.cumulativeLifeRow_matches; Cum.cumulativeUpkeepForEntry_controller	BK/702.24-CumulativeUpkeep	The registered life-payment keyword triggers on its controller’s upkeep, places an age counter, offers the payment to that controller, and sacrifices on refusal or inability to pay. Mana and other costs remain open.
+702.24b	behaviour	partial	Cum.cumulativeUpkeepLife_counts_placed; Cum.cumulativeLifeRow_matches	BK/702.24-CumulativeUpkeep	Registered life-payment instances trigger separately and read the same age counters after each placement. Other cost types remain open.
 702.25	heading	open			cited only in module header BlockTrig
 702.25a	behaviour	proved	CovW3_K21.flanking_iff	BK/702.25-Flanking	cited only in module header KwKinds | W3: blocked by a creature without (live) flanking -> blocker -1/-1 (flanking_iff, flanking_eff)
 702.25b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
