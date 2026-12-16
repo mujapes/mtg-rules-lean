@@ -2785,7 +2785,7 @@ rule	class	status	theorem	needs	note
 724.5a	behaviour	proved-guarded	PlayerControlLoop.accepted_act_uses_acting_seat	B9	An authenticated activation uses the ordinary activated ability proposal for the acting seat and its resources.
 724.5b	behaviour	open		B9	
 724.6	behaviour	proved-guarded	PlayerControlLoop.only_player_concedes	B9	Only the affected seat can submit its own concession at the player-control input boundary.
-724.7	behaviour	open		B9	
+724.7	behaviour	partial	PlayerControl.restriction_follows_grant; PlayerControlLoop.required_action_blocks_pass	B9	A configured control grant carries its policy into the affected turn. The authenticated input path refuses actions disallowed by that policy and supports requiring an action by refusing other inputs. Choices inside effect resolution still need integration.
 724.8	behaviour	proved-guarded	PlayerControl.own_choices_without_grant	B9	A player who is not controlled retains their own decisions while controlling another seat.
 724.9	behaviour	proved-guarded	PlayerControl.self_grant	B9	An active grant to a living seat’s own player leaves that player responsible for its decisions.
 725.1	behaviour	partial	EndPhaseResolution.end_on_pass_ok; instructions_after_request_skipped; Canon.crun_ok	B5	The canonical loop dispatches an end-turn instruction during a legal resolution, skipping later instructions and preserving game invariants.
