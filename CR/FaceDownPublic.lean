@@ -83,6 +83,50 @@ theorem face_down_hides_printed_face (g : Game) (viewer : Nat) (o : GO)
     simp [faceName, faceVisible, controlledFaceDownVisible, zone, down, other,
       reveal, look, permission, topVisible, forecastVisible]
 
+/-- 712.4: inspect an actual double-faced card by its current identity.
+Both printed faces are available only to a viewer allowed to see the card. -/
+def lookDoubleFace (g : Game) (viewer card : Nat) : Option (SB.Perm × SB.Perm) := do
+  let o ← objById g card
+  if faceVisible g viewer o && !o.token && !o.copy && (o.lay == Lay.tdfc || o.lay == Lay.mdfc) then
+    let front ← o.nrm
+    let back ← o.alt.head?
+    some (front, back)
+  else none
+
+theorem lookDoubleFace_allowed (g : Game) (viewer card : Nat) (o : GO) (front back : SB.Perm)
+    (found : objById g card = some o) (visible : faceVisible g viewer o = true)
+    (physicalCard : o.token = false ∧ o.copy = false) (layout : o.lay = Lay.tdfc ∨ o.lay = Lay.mdfc)
+    (normal : o.nrm = some front) (alternate : o.alt.head? = some back) :
+    lookDoubleFace g viewer card = some (front, back) := by
+  rcases layout with layout | layout <;>
+    simp [lookDoubleFace, found, visible, physicalCard.1, physicalCard.2, layout, normal, alternate]
+
+theorem lookDoubleFace_hidden (g : Game) (viewer card : Nat) (o : GO)
+    (found : objById g card = some o) (hidden : faceVisible g viewer o = false) :
+    lookDoubleFace g viewer card = none := by
+  simp [lookDoubleFace, found, hidden]
+
+/-- 712.14: a face-down exiled card exposes neither its visible
+name nor its printed faces without a separate look or reveal permission. -/
+theorem exile_face_down_hidden (g : Game) (viewer : Nat) (o : GO)
+    (found : objById g o.p.id = some o) (zone : o.zone = .exile)
+    (down : downNow g o.p.id = true) (reveal : (o.p.id, none) ∉ g.rvl)
+    (look : (o.p.id, some viewer) ∉ g.rvl) (permission : (viewer, o.p.id) ∉ g.dlook) :
+    faceName g viewer o = none ∧ lookDoubleFace g viewer o.p.id = none := by
+  have hidden : faceVisible g viewer o = false := by
+    simp [faceVisible, controlledFaceDownVisible, zone, down, reveal, look, permission,
+      topVisible, forecastVisible]
+  exact ⟨by simp [faceName, hidden], lookDoubleFace_hidden g viewer o.p.id o found hidden⟩
+
+#guard
+  let front : SB.Perm :=
+    { id := 1, ctrl := 0, name := 50, tough := 2, damage := 0, dt := false, legend := false }
+  let back := { front with name := 51 }
+  let card : GO := { zone := .exile, p := front, nrm := some front, alt := [back], lay := Lay.tdfc }
+  let g : Game := { objs := [card], pls := [], fresh := 2, down := [(1, (2, 2), 0)], dlook := [(0, 1)] }
+  ((lookDoubleFace g 0 1).map (fun (f, b) => (f.name, b.name))) == some (50, 51) &&
+    (lookDoubleFace g 1 1).isNone && (lookDoubleFace g 0 2).isNone
+
 /-- A face revealed publicly under 708.9. The old identity identifies
 the face-down card even when its destination is hidden. -/
 structure PublicFaceDownReveal where

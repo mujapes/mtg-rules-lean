@@ -2626,7 +2626,7 @@ rule	class	status	theorem	needs	note
 712.3a	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3b	none	open		B1	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 712.3c	none	open			
-712.4	behaviour	open		B1	
+712.4	behaviour	proved	Visibility.lookDoubleFace_allowed; Visibility.lookDoubleFace_hidden		The card inspection reads both printed faces for an authorized viewer and exposes neither face without permission.
 712.5	none	open			
 712.6	behaviour	open		B1	W1 open: needs a face piece not in W1: GO.parts (split halves 709.5x, meld 202.3c), transform/convert restrictions and triggers (701.27/701.28), Adventure/Omen exile destination (716.3d/721.3d), prepared/aftermath/fuse casting paths; W1 hub gave only the off-battlefield normal set (CovW1_K13) | W1b obstacle: each face's characteristics: GO.nrm/GO.alt hold them; a statement over the transform path (tfApply writes FaceC only: kw, kwp, colour, types) would not give the whole face | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 712.6a	behaviour	proved	CovW1_K13.leave_normal	B1a	W1: battlefield -> any zone gives only the normal set (hub W1 H2 leaveP); stack path CovR96a.off_stack_normal
@@ -2648,7 +2648,7 @@ rule	class	status	theorem	needs	note
 712.12	behaviour	proved-guarded	CovR96a.double_faced_cast_face_down; Visibility.face_down_profile; Visibility.face_down_hides_printed_face	B1	A face-down double-faced cast reads the front-face permission regardless of face-up choice. A recorded face-down profile supplies masked characteristics and hides the printed face from viewers without permission.
 712.12a	behaviour	proved-guarded	TransformFace.tfF_face_down; DayNightFace.dnTf_keeps_hidden_face; FaceUpLoop.upG_front; FaceUpLoop.revealUp_front_name	B1d	Face-down permanents refuse transform and convert effects, including day/night changes. Turning face up clears the back-face state and uses the front values supplied by the card data.
 712.13	behaviour	proved-guarded	FaceDownLoop.faceDown_dfc_blocked	B1d	The face-down effect leaves a modal or transforming double-faced permanent untouched.
-712.14	behaviour	open		B1	cited only in module header KwVisitLoop | W2 open: hidden DFC in exile: physical-substitute rule, no machine content
+712.14	behaviour	proved-guarded	Visibility.exile_face_down_hidden	B1	The observation APIs hide a face-down exiled card from viewers without permission. Physical card sleeves and substitutes are outside digital play.
 712.15	behaviour	proved	CovR95b.transform_same_object		
 712.16	behaviour	proved	CovW1b_K08.pick_face_honored	B1	W1 open: name choice is expressible (EffI.choose + Game.picks) but there is no domain of card names (Oracle names) for its feasibility, no multi-name objects (201.2a), and text-change effects (Game.txt) are read only off the machine (TransformLoop.wordNow) | W1b: either face's name
 713.1	none	open		B1f	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
