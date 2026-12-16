@@ -103,14 +103,14 @@ theorem auraRes_er (ts ok x) (s : WG) : ER L s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> er_rfl
 
 theorem resolveTop_er (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, ER L s (eff x s))
-    (k a : Nat) (s : WG) : ER L s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : ER L s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · er_rfl
   · exact (window_er _ _ _ _).after ((hE _ _).after (ER.same rfl rfl))
 
 theorem gpass_er (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, ER L s (eff x s)) (p : PS) :
-    ER L p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    ER L p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · er_rfl
   · split
     · er_rfl

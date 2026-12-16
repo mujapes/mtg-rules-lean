@@ -36,7 +36,7 @@ theorem gpass_newP (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, keyOf y = newKey (postG tbl x p rest) o →
       SB.dies (bfView (wb t)) y.p = false) :
-    ∃ y ∈ (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, keyOf y = newKey (postG tbl x p rest) o := by
+    ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, keyOf y = newKey (postG tbl x p rest) o := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨y, hy, hz, hyp⟩ := KwEntHook.resolve_obj _ x.1 o hf
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]
@@ -56,7 +56,7 @@ theorem gpass_comp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO) (e 
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, keyOf y = newKey (postG tbl x p rest) o →
       SB.dies (bfView (wb t)) y.p = false) :
-    ∃ y ∈ (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
+    ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       y.p.loyalty = (baseP (postG tbl x p rest) o).loyalty - 2 * e.2 := by
   obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe
   simp only [keyOf, newKey, Prod.mk.injEq] at hk
@@ -75,7 +75,7 @@ theorem gpass_imp (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO)
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, keyOf y = newKey (postG tbl x p rest) o →
       SB.dies (bfView (wb t)) y.p = false) :
-    ∃ y ∈ (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
+    ∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       ∃ more, y.p.ctrs = (baseP (postG tbl x p rest) o).ctrs
         ++ List.replicate (impN (postG tbl x p rest) o.p.id o.p.name) 4 ++ more := by
   obtain ⟨y, hy, hk⟩ := gpass_newP t abil tbl dest p x rest o hn hs hx hd h11 hr hf I hI hpres hsafe

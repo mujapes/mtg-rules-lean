@@ -76,8 +76,8 @@ theorem auraRes_hk (ts ok x) (s : WG) : WK s (auraRes ts ok x s) := by
     | pl q => exact attachPG_hk _ _ _
 
 theorem resolveTop_hk (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, WK s (eff x s))
-    (k a : Nat) (s : WG) : WK s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : WK s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · wk_rfl
   · refine HK.trans ?_ (window_hk _ _ _ _); refine HK.trans ?_ (hE _ _); wk_rfl
 

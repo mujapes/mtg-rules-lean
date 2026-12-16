@@ -5,7 +5,7 @@ set_option linter.deprecated false
 # R67 (GAPS 340): sneak, compleated, impending on lstep
 
 The loop's pass move (CMove.t (.base .pass)) on an untargeted spell on top is, on objs and joinAtk,
-gpass with effF and the table tblT (608.2b masking / 603.7c refs of the card table): apply_pass_eq
+gpassPrepared with effF and the table tblT (608.2b masking / 603.7c refs of the card table): apply_pass_eq
 (wardPay does nothing with a spell on top, 702.21a). So gpass_sneak / gpass_newP feed
 lstep_pass_key's record hk. Final theorems: lstep_sneak (on the battlefield tapped in the next loop
 state; the 508.4 row (F,k,n) is in the pass move's joinAtk and, given joinOK and the row not yet
@@ -33,12 +33,12 @@ def tblT (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (tgt : (Nat �
 /-- an untargeted spell on top: effT's resolution is effF's with the masked table -/
 theorem gpass_effT (t : CR.Table) (abil tbl dest tgt legal) (p : PS) (x rest)
     (hs : p.s.stack = x :: rest) (hx : isSpell x = true) (ht : tgt x = []) :
-    gpass t abil (effT tbl dest tgt legal) p
-      = gpass t abil (fun key s => logResolution key (effF (tblT tbl tgt legal x { p.s with stack := rest }) dest key s)) p := by
+    gpassPrepared t abil (effT tbl dest tgt legal) p
+      = gpassPrepared t abil (fun key s => logResolution key (effF (tblT tbl tgt legal x { p.s with stack := rest }) dest key s)) p := by
   have hw : isWard x = false := by simp [isSpell] at hx; simp [isWard, hx]
-  unfold gpass; split
+  unfold gpassPrepared; split
   · rfl
-  · simp only [hs, resolveTop]
+  · simp only [hs, resolveTopPrepared]
     simp [effT, effT0, tgtE, hx, hw, ht, auraRes, tblT]
 
 /-- 702.21a: with a spell (not a ward trigger) on top, the ward payment step does nothing -/
@@ -47,12 +47,12 @@ theorem wardPay_spell (R : Rules) (c : CS) (x rest) (hs : c.ps.s.stack = x :: re
   have hw : isWard x = false := by simp [isSpell] at hx; simp [isWard, hx]
   unfold wardPay; rw [hs]; simp [hw]
 
-/-- the loop's pass move changes the game exactly as gpass with effT does (logging aside) -/
+/-- the loop's pass move changes the game exactly as gpassPrepared with effT does (logging aside) -/
 theorem apply_pass_g (R ctr cpy dest tgt legal X) (c : CC) :
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.objs
-      = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.objs ∧
+      = (gpassPrepared R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.objs ∧
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.joinAtk
-      = (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.joinAtk := by
+      = (gpassPrepared R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) (wardPay R c.c).ps).s.g.joinAtk := by
   simp [CMove.apply, CMove.apply0, TMove.applyT, prune, pruneRegenerated, absorbM, absorbR, isChk, absorb, absorbB, absorbA, keepPriorAttackers, retireWalkerControlTargets, pruneChangedCreatureControllers, logC, setGame]
 
 /-- 508.4 (R21): the absorb that ends every move puts a not-yet-absorbed joinAtk row whose
@@ -89,10 +89,10 @@ theorem apply_pass_atk (R ctr cpy dest tgt legal X) (c : CC) (e : Nat × Nat × 
   have membership := List.mem_filter.mp keeps
   refine List.mem_filter.mpr ⟨(pruneRegenerated_attacker _ _ _).mpr ⟨membership.1, hr⟩, membership.2⟩
 
-/-- the pass move's game is gpass's game with effF and the masked table (untargeted spell on top) -/
+/-- the pass move's game is gpassPrepared's game with effF and the masked table (untargeted spell on top) -/
 theorem apply_pass_eq (R ctr cpy dest tgt legal X) (c : CC) (x rest)
     (hs : c.c.ps.s.stack = x :: rest) (hx : isSpell x = true) (ht : tgt x = []) :
-    let G := (gpass R.table R.abil (fun key s => logResolution key
+    let G := (gpassPrepared R.table R.abil (fun key s => logResolution key
       (effF (tblT (fun y => (R.eff y, ctr y, cpy y)) tgt legal x
         { c.c.ps.s with stack := rest }) dest key s)) c.c.ps).s.g
     ((CMove.t (.base .pass)).apply R ctr cpy dest tgt legal X c).c.ps.s.g.objs = G.objs ∧

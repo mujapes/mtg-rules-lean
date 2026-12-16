@@ -291,4 +291,32 @@ theorem resolutionProtection_preserves_events (s : WG) (effect : EffI) (g : Game
       countered && resolved.objs.any (fun o => o.zone == .exile && o.p.name == 10 &&
         freeTransformedFor resolved 0 o.p.id)
 
+#guard
+  (configureSiegeDefeat siegeDefeatRules siegeDefeatGame).any fun (rules, board) =>
+    let before : WG := { g := board, stack := [(3, 2)] }
+    let priority : PS := { s := before, active := 0, holder := 1, passes := 1 }
+    let after := (gpass rules.table rules.abil
+      (fun _ state => { state with g := prim 3 state.g (.dmg 0 4) }) priority).s
+    let defeating := resolveTop rules.abil
+      (fun key state => { state with g := (rules.eff key).run state.g }) 2 0 after
+    (findBf after.g 0).any (fun o => o.p.defense == 0) &&
+      after.stack.length == 1 && after.stack.all (fun key => key.1 == 0 && isKT key) &&
+      freeTransformedFor defeating.g 0 1
+
+#guard
+  let matching : Event := .lifeChg 0 1
+  let watched : DT :=
+    { ctrl := 0, src := 0, k := 1, dur := .once, born := 0
+      ref := some (0, .battlefield), pat := fun event => event == matching }
+  let original : WG :=
+    { g := siegeDefeatGame, stack := [(3, 2)], dels := [watched], dfresh := 1 }
+  let first := resolveTop (fun _ => []) (fun _ state =>
+    { state with g := { state.g with
+      evs := state.g.evs ++ [matching], dnew := [{ watched with k := 2, born := 1 }] } }) 2 0 original
+  let second := resolveTop (fun _ => []) (fun _ state =>
+    { state with g := { state.g with evs := state.g.evs ++ [matching] } }) 2 0 first
+  first.stack == [(0, 4)] && first.dels.map (·.uid) == [1] &&
+    first.g.dnew.isEmpty && first.g.drefs.contains ((0, 4), 0, .battlefield) &&
+    second.stack == [(0, 6)] && second.dels.isEmpty
+
 end CR.CovW1_K16

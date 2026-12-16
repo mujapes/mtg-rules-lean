@@ -91,14 +91,14 @@ theorem copyWG_wd (s : WG) (t : Nat) (c : Option Nat) : (copyWG s t c).wd = s.wd
 
 
 theorem resolveTop_wd (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff x s).wd = s.wd)
-    (k a : Nat) (s : WG) : (resolveTop abil eff k a s).wd = s.wd := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : (resolveTopPrepared abil eff k a s).wd = s.wd := by
+  unfold resolveTopPrepared; split
   · rfl
   · rw [window_wd, hE]
 
 theorem gpass_wd (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff x s).wd = s.wd) (p : PS) :
-    (gpass t abil eff p).s.wd = p.s.wd := by
-  unfold gpass; split
+    (gpassPrepared t abil eff p).s.wd = p.s.wd := by
+  unfold gpassPrepared; split
   · rfl
   · split
     · rfl
@@ -168,7 +168,7 @@ theorem tmove_wd (R : Rules) (m : TMove) (c : CS) : (m.apply R c).ps.s.wd = c.ps
 theorem tmoveT_wd (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     (m.applyT R ctr cpy dest tgt legal c).ps.s.wd = c.ps.s.wd := by
   unfold TMove.applyT; split
-  · show (gpass _ _ _ (wardPay R c).ps).s.wd = c.ps.s.wd
+  · show (gpassPrepared _ _ _ (wardPay R c).ps).s.wd = c.ps.s.wd
     rw [gpass_wd _ _ _ (fun x s => effT_wd _ dest tgt legal x s)]
     rcases wardPay_cases R c with e | ⟨x, rest, P, S, _, _, _, _, _, e⟩ <;> rw [e]
   · exact tmove_wd R _ c

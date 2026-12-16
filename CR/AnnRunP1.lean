@@ -61,14 +61,14 @@ theorem auraRes_ar (ts ok x) (s : WG) : AR s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> ar_rfl
 
 theorem resolveTop_ar (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, AR s (eff x s))
-    (k a : Nat) (s : WG) : AR s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : AR s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · ar_rfl
   · exact (window_ar _ _ _ _).after ((hE _ _).after (AR.same rfl rfl))
 
 theorem gpass_ar (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, AR s (eff x s)) (p : PS) :
-    AR p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    AR p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · ar_rfl
   · split
     · ar_rfl

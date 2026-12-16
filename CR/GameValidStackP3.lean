@@ -28,16 +28,16 @@ theorem activateMana_inv (mab paying) (c : CS) (pl src k : Nat) (h : Inv c) :
   · exact h
 
 theorem gpass_inv (t abil) (tbl : (Nat × Nat) → EffI) (c : CS) (h : Inv c) :
-    Inv { c with ps := gpass t abil (effOf tbl) c.ps } := by
-  show Valid12 (gpass t abil (effOf tbl) c.ps).s.g ∧ WinOK (gpass t abil (effOf tbl) c.ps).s ∧
-    TokensOnBf (gpass t abil (effOf tbl) c.ps).s.g
-  unfold gpass; split
+    Inv { c with ps := gpassPrepared t abil (effOf tbl) c.ps } := by
+  show Valid12 (gpassPrepared t abil (effOf tbl) c.ps).s.g ∧ WinOK (gpassPrepared t abil (effOf tbl) c.ps).s ∧
+    TokensOnBf (gpassPrepared t abil (effOf tbl) c.ps).s.g
+  unfold gpassPrepared; split
   · exact h
   · split
     · exact h
-    · exact ⟨resolveTop_valid abil _ (effOf_valid tbl) _ _ _ h.1,
+    · exact ⟨resolveTopPrepared_valid abil _ (effOf_valid tbl) _ _ _ h.1,
         resolveTop_ok abil tbl _ _ _ h.1 h.2.1, by
-          unfold resolveTop; split
+          unfold resolveTopPrepared; split
           · rename_i hs; rename_i hne; simp_all
           · exact window_tokens abil _ _ _⟩
 
@@ -605,8 +605,8 @@ def T3 (s : WG) : Prop := Valid12 s.g ∧ WinOK s ∧ TokensOnBf s.g
 def T2 (s : WG) : Prop := Valid12 s.g ∧ WinOK s
 
 theorem resolveTop_T3 (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s))
-    (n active : Nat) (s : WG) (h : T3 s) : T3 (resolveTop abil eff n active s) := by
-  unfold resolveTop; split
+    (n active : Nat) (s : WG) (h : T3 s) : T3 (resolveTopPrepared abil eff n active s) := by
+  unfold resolveTopPrepared; split
   · exact h
   · rename_i x rest hst
     have hr : T2 { s with stack := rest } := by
@@ -621,9 +621,9 @@ theorem resolveTop_T3 (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T
     rw [e] at hv; cases hv
 
 theorem gpass_T3 (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, T2 s → T2 (eff x s)) (c : CS) (h : Inv c) :
-    Inv { c with ps := gpass t abil eff c.ps } := by
-  show T3 (gpass t abil eff c.ps).s
-  unfold gpass; split
+    Inv { c with ps := gpassPrepared t abil eff c.ps } := by
+  show T3 (gpassPrepared t abil eff c.ps).s
+  unfold gpassPrepared; split
   · exact h
   · split
     · exact h
@@ -652,7 +652,7 @@ theorem effC_T2 (tbl : (Nat × Nat) → EffI × Option Nat) : ∀ x s, T2 s → 
 
 /-- full game with counterspells: R's card effects plus a per-entry counter target `ctr` -/
 def TMove.applyC (R : Rules) (ctr : (Nat × Nat) → Option Nat) : TMove → CS → CS
-  | .base .pass, c => { c with ps := gpass R.table R.abil (effC (fun x => (R.eff x, ctr x))) c.ps }
+  | .base .pass, c => { c with ps := gpassPrepared R.table R.abil (effC (fun x => (R.eff x, ctr x))) c.ps }
   | m, c => m.apply R c
 
 def tplayC (R : Rules) (ctr : (Nat × Nat) → Option Nat) (ms : List TMove) (c : CS) : CS := ms.foldl (fun c m => m.applyC R ctr c) c

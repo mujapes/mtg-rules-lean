@@ -352,7 +352,7 @@ def passStack (table : Table) (abil : GO → List GPat)
       | [] => some (updateStackWindow window { priority with passes := 0, stepDone := true } [])
       | _ :: _ =>
         let prepared := prepareResolution { window.state.cc.c with ps := priority }
-        let settled := resolveTop abil resolve table.n priority.active prepared.ps.s
+        let settled := resolveTopPrepared abil resolve table.n priority.active prepared.ps.s
         let fresh := updateStackWindow { window with state.cc.c := prepared }
           { priority with s := settled, passes := 0 } []
         let holder := if mayUseStack settled.g priority.active window.marker (stackControllers settled.g fresh) then

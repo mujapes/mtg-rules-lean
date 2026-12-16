@@ -473,8 +473,8 @@ theorem no_invalid_game_state (R ctr cpy dest tgt legal X) (ms : List CMove) (s 
 def PrioOK (n : Nat) (c : CS) : Prop := c.ps.holder < n ∧ c.ps.active < n ∧ c.ps.passes < n
 
 theorem gpass_prio (t : CR.Table) (abil eff) (c : CS) (h : PrioOK t.n c) :
-    PrioOK t.n { c with ps := gpass t abil eff c.ps } := by
-  unfold PrioOK gpass; split
+    PrioOK t.n { c with ps := gpassPrepared t abil eff c.ps } := by
+  unfold PrioOK gpassPrepared; split
   · rename_i hlt
     exact ⟨passNext_lt t c.ps.s.g c.ps.holder, h.2.1, Nat.lt_of_lt_of_le hlt (passLimit_le _ _)⟩
   · split

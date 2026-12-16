@@ -90,14 +90,14 @@ theorem auraRes_or (ts ok x) (s : WG) : OR s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> or_rfl
 
 theorem resolveTop_or (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, OR s (eff x s))
-    (k a : Nat) (s : WG) : OR s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : OR s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · or_rfl
   · exact (window_or _ _ _ _).after ((hE _ _).after (OR.same rfl))
 
 theorem gpass_or (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, OR s (eff x s)) (p : PS) :
-    OR p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    OR p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · or_rfl
   · split
     · or_rfl

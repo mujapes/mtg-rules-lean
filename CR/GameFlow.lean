@@ -38,7 +38,7 @@ def move (t : Table) (abil : GO → List GPat) (eff : (Nat × Nat) → WG → WG
     (fs : FS) (d : Option (Nat × Nat)) : FS :=
   if fs.ps.stepDone then advStep t.n attacked fs
   else match d with
-    | none => { fs with ps := gpass t abil eff fs.ps }
+    | none => { fs with ps := gpassPrepared t abil eff fs.ps }
     | some x => { fs with ps := gact fs.ps x }
 
 /-- 500.2: the step changes only from a finished step -/

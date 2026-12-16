@@ -195,7 +195,7 @@ theorem hcr_univ_false (k : Nat × Zone × Bool × Nat × List Nat) (p : SB.Perm
   have := h { objs := [{ zone := k.2.1, p := q }], pls := [] } _ (List.mem_singleton_self _) rfl
   simp [q, SB.Perm.isCreature] at this
 
-/-- window states reached from one start (the resolution window of gpass) -/
+/-- window states reached from one start (the resolution window of gpassPrepared) -/
 inductive LReach (w : WG) : WG → Prop
   | start : LReach w w
   | step (abil) (t : WG) : LReach w t → LReach w (wstepL abil t)

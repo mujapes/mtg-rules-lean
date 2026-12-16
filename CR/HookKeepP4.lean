@@ -3,7 +3,7 @@ set_option linter.deprecated false
 /-!
 # R60 (GAPS 340): HK frame, stage 2 (player moves)
 
-Gm.cast, activateMana, gpass and Move.apply keep the hooks (entH, entJ equal; ext 23 prefix-extended)
+Gm.cast, activateMana, gpassPrepared and Move.apply keep the hooks (entH, entJ equal; ext 23 prefix-extended)
 when every effect-table entry satisfies HKD. General: all Rules, all states.
 -/
 namespace CR.HookKeepP4
@@ -13,8 +13,8 @@ open CR.FcastRun
 macro "hk_rfl" : tactic => `(tactic| first | exact HK.refl _ | exact XE.hk ⟨rfl, rfl, rfl⟩)
 
 theorem gpass_hk (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, WK s (eff x s)) (p : PS) :
-    WK p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    WK p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · hk_rfl
   · split
     · hk_rfl

@@ -39,10 +39,10 @@ theorem gpass_sneak_all (t : CR.Table) (abil tbl dest) (p : PS) (x rest) (o : GO
     (hpres : ∀ t, I t → I (wstepL abil t))
     (hsafe : ∀ t, I t → ∀ y ∈ (wb t).objs, y.p.id = (sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh →
       y.zone = .battlefield → SB.dies (bfView (wb t)) y.p = false) :
-    (∃ y ∈ (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
+    (∃ y ∈ (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.objs, y.zone = .battlefield ∧
       y.p.id = (sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh ∧ y.p.tapped = true) ∧
     ((sxoRun (effCC tbl x { p.s with stack := rest })).g.fresh, k, n) ∈
-      (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.joinAtk := by
+      (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s.g.joinAtk := by
   have hg := leave_perm_g _ x.1 h11 hr
   obtain ⟨⟨y, hy, hz, hid, htp⟩, hj⟩ := sneak_loop_all _ x.1 o hf hp k n ht
   rw [gpass_perm t abil tbl dest p x rest hn hs hx hd h11]

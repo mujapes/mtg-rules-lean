@@ -195,13 +195,13 @@ theorem effF_v6 (tbl dest) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat)) 
     exact (v6_iff _).2 (sxoRun_v6x _ _ (effCC_v6x _ tbl x _ hp))
 
 theorem gpassF_v6 (t abil) (tbl dest) (c : CS) (h : Valid₆ c.ps.s) :
-    Valid₆ (gpass t abil (effF tbl dest) c.ps).s := by
-  unfold gpass; split
+    Valid₆ (gpassPrepared t abil (effF tbl dest) c.ps).s := by
+  unfold gpassPrepared; split
   · exact h
   · split
     · exact h
-    · show Valid₆ (resolveTop abil (effF tbl dest) t.n c.ps.active c.ps.s)
-      unfold resolveTop; split
+    · show Valid₆ (resolveTopPrepared abil (effF tbl dest) t.n c.ps.active c.ps.s)
+      unfold resolveTopPrepared; split
       · exact h
       · rename_i x rest hst
         exact window_v6 abil _ _ _ (effF_v6 tbl dest c.ps.s x rest hst h)

@@ -4,7 +4,7 @@ import CR.GameMain
 /-!
 # R54 (GAPS 340): resolving-permanent-spell entry rules ON THE LOOP
 
-The loop resolves through lstep -> gstep -> gpass -> resolveTop -> effT -> effF -> leaveStack ->
+The loop resolves through lstep -> gstep -> gpassPrepared -> resolveTopPrepared -> effT -> effF -> leaveStack ->
 moveStackObj; moveStackObj applies Game.entH (through entS: tapped/loyalty/ctrs/lore of the new
 permanent) and appends Game.entJ's 508.4 rows (entJA).
 R9 (core item 2, A): entH / entJ are no longer Game fields that card data "installs": they are the fixed
@@ -35,7 +35,7 @@ theorem impNV_eq (g : Game) (i nm : Nat) : EntR.impNV g.altp g.ext i nm = impN g
 theorem entH_eq (g : Game) : g.entH = EntR.allH := rfl
 theorem entJ_eq (g : Game) : g.entJ = sneakJ := rfl
 
-/-! ## the loop's own step: moveStackObj (reached from leaveStack/effF/resolveTop) -/
+/-! ## the loop's own step: moveStackObj (reached from leaveStack/effF/resolveTopPrepared) -/
 
 /-- the permanent a resolving spell o becomes (the object moveStackObj appends) -/
 def newP (g : Game) (o : GO) : SB.Perm :=

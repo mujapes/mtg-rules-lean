@@ -66,14 +66,14 @@ theorem auraRes_dr (ts ok x) (s : WG) : DR s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> dr_rfl
 
 theorem resolveTop_dr (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, DR s (eff x s))
-    (k a : Nat) (s : WG) : DR s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : DR s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · dr_rfl
   · exact (window_dr _ _ _ _).after ((hE _ _).after (DR.same rfl rfl))
 
 theorem gpass_dr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, DR s (eff x s)) (p : PS) :
-    DR p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    DR p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · dr_rfl
   · split
     · dr_rfl

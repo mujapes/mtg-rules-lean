@@ -412,8 +412,8 @@ theorem window_valid4 (abil) (n active : Nat) (s : WG) (h : WinOK s) :
 /-! ## resolving the top of the stack -/
 
 theorem resolveTop_ok (abil) (tbl : (Nat × Nat) → EffI) (n active : Nat) (s : WG)
-    (h12 : Valid12 s.g) (h : WinOK s) : WinOK (resolveTop abil (effOf tbl) n active s) := by
-  unfold resolveTop; split
+    (h12 : Valid12 s.g) (h : WinOK s) : WinOK (resolveTopPrepared abil (effOf tbl) n active s) := by
+  unfold resolveTopPrepared; split
   · exact h
   · rename_i x rest hst
     have hin : WinOK (effOf tbl x { s with stack := rest }) := by

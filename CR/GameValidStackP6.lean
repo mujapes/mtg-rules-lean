@@ -425,13 +425,13 @@ def TMove.applyT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   | .base .pass, c =>
     let paid := wardPay R c
     ManaCast.syncManaEffects paid
-      (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) paid.ps)
+      (gpassPrepared R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal) paid.ps)
   | m, c => m.apply R c
 
 /-- 106.3: mana requested by a resolving spell or nonmana ability goes
 into the requested pool after resolution. The pre-resolution log is ignored. -/
 theorem resolve_mana_gain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (seat : Nat) (mana : Mana)
-    (h : (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
+    (h : (gpassPrepared R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
       (wardPay R c).ps).s.g.evs = (wardPay R c).ps.s.g.evs ++ [ManaCast.manaGainEvent seat mana]) :
     ((TMove.base .pass).applyT R ctr cpy dest tgt legal c).pools =
       (wardPay R c).pools.set seat (((wardPay R c).pools.getD seat {}).add mana) :=
@@ -440,7 +440,7 @@ theorem resolve_mana_gain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (seat : 
 /-- 106.13: a resolving mana transfer moves the existing pool and its
 snow-mana count together. -/
 theorem resolve_mana_drain (R : Rules) (ctr cpy dest tgt legal) (c : CS) (source destination : Nat)
-    (h : (gpass R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
+    (h : (gpassPrepared R.table R.abil (effT (fun x => (R.eff x, ctr x, cpy x)) dest tgt legal)
       (wardPay R c).ps).s.g.evs = (wardPay R c).ps.s.g.evs ++ [ManaCast.manaDrainEvent source destination]) :
     let applied := (TMove.base .pass).applyT R ctr cpy dest tgt legal c
     let drained := ManaCast.drainTo (wardPay R c) source destination
@@ -533,13 +533,13 @@ def tplayT (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
   ms.foldl (fun c m => TMove.applyT R ctr cpy dest tgt legal m c) c
 
 theorem gpassT_v6 (t abil) (tbl dest tgt legal) (c : CS) (h : Valid₆ c.ps.s) :
-    Valid₆ (gpass t abil (effT tbl dest tgt legal) c.ps).s := by
-  unfold gpass; split
+    Valid₆ (gpassPrepared t abil (effT tbl dest tgt legal) c.ps).s := by
+  unfold gpassPrepared; split
   · exact h
   · split
     · exact h
-    · show Valid₆ (resolveTop abil (effT tbl dest tgt legal) t.n c.ps.active c.ps.s)
-      unfold resolveTop; split
+    · show Valid₆ (resolveTopPrepared abil (effT tbl dest tgt legal) t.n c.ps.active c.ps.s)
+      unfold resolveTopPrepared; split
       · exact h
       · rename_i x rest hst
         exact window_v6 abil _ _ _ (effT_v6 tbl dest tgt legal c.ps.s x rest hst h)

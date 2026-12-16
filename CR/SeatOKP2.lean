@@ -113,15 +113,15 @@ theorem window_seats {n : Nat} (abil) (k active : Nat) (s : WG) (h : Seats n s.g
 
 theorem resolveTop_seats {n : Nat} (abil) (eff : (Nat × Nat) → WG → WG)
     (hE : ∀ x s, Seats n s.g → Seats n (eff x s).g) (k active : Nat) (s : WG) (h : Seats n s.g) :
-    Seats n (resolveTop abil eff k active s).g := by
-  unfold resolveTop; split
+    Seats n (resolveTopPrepared abil eff k active s).g := by
+  unfold resolveTopPrepared; split
   · exact h
   · exact window_seats abil k active _ (hE _ _ h)
 
 theorem gpass_seats {n : Nat} (t abil) (eff : (Nat × Nat) → WG → WG)
     (hE : ∀ x s, Seats n s.g → Seats n (eff x s).g) (p : PS) (h : Seats n p.s.g) :
-    Seats n (gpass t abil eff p).s.g := by
-  unfold gpass; split
+    Seats n (gpassPrepared t abil eff p).s.g := by
+  unfold gpassPrepared; split
   · exact h
   · split
     · exact h

@@ -693,26 +693,6 @@ theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 :
       have lore := loreG_ok p _ e.1 e.2
       exact tbaG_ok R p _ lore.1 lore.2
 
-/-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
-duration, else once if any event matches -/
-def dfire (d : DT) (evs : List Event) : List (Waiting (Nat × Nat)) :=
-  if d.lasting then (evs.filter d.pat).map (fun _ => ⟨d.ctrl, (d.src, 2 * d.k + 2)⟩)
-  else if evs.any d.pat then [⟨d.ctrl, (d.src, 2 * d.k + 2)⟩] else []
-
-/-- 603.7b: a one-shot delayed trigger is gone once it triggered -/
-def dleft (d : DT) (evs : List Event) : Bool := d.lasting || !evs.any d.pat
-
-/-- 603.7c: the references of the delayed triggers that fired, keyed by the stack key they fire as -/
-def drefsOf (ds : List DT) (f : DT → List Event) : List ((Nat × Nat) × Nat × Zone) :=
-  ds.flatMap (fun d => match d.ref with
-    | some r => if (dfire d (f d)).isEmpty then [] else [((d.src, 2 * d.k + 2), r)]
-    | none => [])
-
-/-- 603.7a: number new delayed triggers k, k+1, ... -/
-def numb (k : Nat) : List DT → List DT
-  | [] => []
-  | d :: ds => { d with uid := k } :: numb (k + 1) ds
-
 theorem numb_ge : ∀ (k : Nat) (l : List DT), ∀ d ∈ numb k l, k ≤ d.uid
   | _, [], d, h => by simp [numb] at h
   | k, x :: xs, d, h => by
@@ -720,9 +700,6 @@ theorem numb_ge : ∀ (k : Nat) (l : List DT), ∀ d ∈ numb k l, k ≤ d.uid
     rcases h with rfl | h
     · exact Nat.le_refl _
     · exact Nat.le_of_succ_le (numb_ge (k + 1) xs d h)
-
-/-- the events a delayed trigger may see: new since `from`, and not before it existed (603.7a) -/
-def devs (g : Game) (frm : Nat) (d : DT) : List Event := g.evs.drop (max d.born frm)
 
 theorem dfire_not_spell (d : DT) (evs) (w : Waiting (Nat × Nat)) (hw : w ∈ dfire d evs) : isSpell w.ab = false := by
   unfold dfire at hw; split at hw
@@ -740,16 +717,6 @@ def stepCode : Step → Nat
 def beginsStep (step : Step) : Event → Bool
   | .begin code _ => code == stepCode step
   | _ => false
-
-/-- 603.2h (R26): the controller took the action of ability ab this turn (ledger tag = this turn's cleanup count) -/
-def tdoneG (g : Game) (c : Nat) (ab : Nat × Nat) : Bool := g.tdone.any (fun e => e.1 == g.cleanups && e.2.1 == c && e.2.2 == ab)
-
-/-- 603.2d/603.2h (R31, GAPS 332): a batch of triggered instances as it is put into the waiting list:
-once-each-turn ones whose action was taken this turn removed, then the extra-trigger effects in force
-add their copies (TrigMulti) -/
-def multT (fx : Game → List (Waiting (Nat × Nat) → Nat)) (once : (Nat × Nat) → Bool) (g : Game)
-    (l : List (Waiting (Nat × Nat))) : List (Waiting (Nat × Nat)) :=
-  TrigMulti.more (fx g) (TrigMulti.onceT once (tdoneG g) l)
 
 theorem multT_sub (fx once g l) (w : Waiting (Nat × Nat)) (h : w ∈ multT fx once g l) : w ∈ l :=
   (List.mem_filter.mp (TrigMulti.more_sub _ _ w h)).1

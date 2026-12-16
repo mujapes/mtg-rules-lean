@@ -39,7 +39,7 @@ theorem ticket_paid (g : Game) (pl n : Nat) (g' : Game) (e : payPC g pl PK.ticke
 
 /-- 117.3b: when all players pass on a nonempty stack, after the resolution the active player holds priority -/
 theorem active_after_resolve (t abil eff) (p : PS) (h : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack ≠ []) :
-    (gpass t abil eff p).holder = p.active :=
-  (gpass_resolves t abil eff p h hs).1
+    (gpassPrepared t abil eff p).holder = p.active :=
+  (gpass_prepared_resolves t abil eff p h hs).1
 
 end CR.SplitR101a4

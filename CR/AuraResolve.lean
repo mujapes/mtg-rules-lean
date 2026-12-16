@@ -102,9 +102,9 @@ theorem sequence_before_sbas (abil : GO → List GPat) (n active : Nat)
     let resolved := if isSpell x then
       leaveStack postEffect x.1 (spellResolutionZone s.g x.1 (dest x.1))
       else postEffect
-    resolveTop abil (effT0 tbl dest tgt legal) n active s =
+    resolveTopPrepared abil (effT0 tbl dest tgt legal) n active s =
       window (wsys abil) n active (logResolution x resolved) := by
-  simp [resolveTop, top, effT0, ordinary, untargeted, auraRes, effF,
+  simp [resolveTopPrepared, top, effT0, ordinary, untargeted, auraRes, effF,
     effCC, effC, effOf, script, EffI.run]
   split <;> rfl
 

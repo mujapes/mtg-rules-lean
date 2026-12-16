@@ -68,14 +68,14 @@ theorem auraRes_fr (ts ok x) (s : WG) : FR P s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> fr_rfl
 
 theorem resolveTop_fr (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, FR P s (eff x s))
-    (k a : Nat) (s : WG) : FR P s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : FR P s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · fr_rfl
   · exact (window_fr _ _ _ _).after ((hE _ _).after (FR.same rfl))
 
 theorem gpass_fr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, FR P s (eff x s)) (p : PS) :
-    FR P p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    FR P p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · fr_rfl
   · split
     · fr_rfl

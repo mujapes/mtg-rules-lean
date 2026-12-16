@@ -250,14 +250,14 @@ theorem auraRes_tr (ts ok x) (s : WG) : TR s (auraRes ts ok x s) := by
   rcases auraRes_cases ts ok x s with e | ⟨a, t, e⟩ <;> rw [e] <;> tr_rfl
 
 theorem resolveTop_tr (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, TR s (eff x s))
-    (k a : Nat) (s : WG) : TR s (resolveTop abil eff k a s) := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : TR s (resolveTopPrepared abil eff k a s) := by
+  unfold resolveTopPrepared; split
   · tr_rfl
   · exact (window_tr _ _ _ _).after ((hE _ _).after (TR.same rfl))
 
 theorem gpass_tr (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, TR s (eff x s)) (p : PS) :
-    TR p.s (gpass t abil eff p).s := by
-  unfold gpass; split
+    TR p.s (gpassPrepared t abil eff p).s := by
+  unfold gpassPrepared; split
   · tr_rfl
   · split
     · tr_rfl

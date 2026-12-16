@@ -192,24 +192,50 @@ theorem window_valid (abil) (n active : Nat) (s : WG) (h : Valid12 s.g) :
       (fun s h => wstep_valid abil s h) s hs) s h)
 
 /-- resolution keeps validity, GIVEN every card effect does (the effect table is a parameter) -/
-theorem resolveTop_valid (abil) (eff : (Nat × Nat) → WG → WG)
+theorem resolveTopPrepared_valid (abil) (eff : (Nat × Nat) → WG → WG)
     (heff : ∀ x s, Valid12 s.g → Valid12 (eff x s).g) (n active : Nat) (s : WG) (h : Valid12 s.g) :
-    Valid12 (resolveTop abil eff n active s).g := by
-  unfold resolveTop; split
+    Valid12 (resolveTopPrepared abil eff n active s).g := by
+  unfold resolveTopPrepared; split
   · exact h
   · exact window_valid abil n active _ (heff _ _ h)
 
+theorem resolveTop_valid (abil) (eff : (Nat × Nat) → WG → WG)
+    (heff : ∀ x s, Valid12 s.g → Valid12 (eff x s).g) (n active : Nat) (s : WG)
+    (h : Valid12 s.g) : Valid12 (resolveTop abil eff n active s).g := by
+  unfold resolveTop resolveTopPrepared observeResolution
+  split
+  · exact h
+  · rename_i key rest _
+    apply window_valid
+    refine transfer (eff key { s with stack := rest }).g _ ?_ rfl (heff _ _ h)
+    simp only [syncSiegePending, resolutionTriggers, List.map_map]
+    apply List.map_congr_left
+    intro o _
+    simp only [Function.comp_apply]
+    unfold syncSiegePendingObject
+    split <;> rfl
+
 /-- passing priority (incl. resolving when all pass) keeps validity, given valid effects -/
+theorem gpassPrepared_valid (t abil) (eff : (Nat × Nat) → WG → WG)
+    (heff : ∀ x s, Valid12 s.g → Valid12 (eff x s).g) (p : PS) (h : Valid12 p.s.g) :
+    Valid12 (gpassPrepared t abil eff p).s.g := by
+  unfold gpassPrepared; split
+  · exact h
+  · split
+    · exact h
+    · exact resolveTopPrepared_valid abil eff heff _ _ _ h
+
+/-! ## the effect language: every effect built from these instructions keeps the game valid -/
+
 theorem gpass_valid (t abil) (eff : (Nat × Nat) → WG → WG)
     (heff : ∀ x s, Valid12 s.g → Valid12 (eff x s).g) (p : PS) (h : Valid12 p.s.g) :
     Valid12 (gpass t abil eff p).s.g := by
-  unfold gpass; split
+  unfold gpass gpassPrepared
+  split
   · exact h
   · split
     · exact h
     · exact resolveTop_valid abil eff heff _ _ _ h
-
-/-! ## the effect language: every effect built from these instructions keeps the game valid -/
 
 /-- 702.122a/611.2: a noncreature becomes a creature until end of turn (Flag.eotCre: cleanup 514.2
 and leaving the battlefield 400.7 end it); something already a creature or a battle is unchanged -/

@@ -574,8 +574,8 @@ theorem effOf_valid (tbl : (Nat × Nat) → EffI) : ∀ x s, Valid12 s.g → Val
 /-- MAIN (so far): with effects written in the effect language, passing priority —
 including resolution and the SBA/trigger window — never produces an invalid game. -/
 theorem gpass_valid_lang (t abil) (tbl : (Nat × Nat) → EffI) (p : PS) (h : Valid12 p.s.g) :
-    Valid12 (gpass t abil (effOf tbl) p).s.g :=
-  gpass_valid t abil _ (effOf_valid tbl) p h
+    Valid12 (gpassPrepared t abil (effOf tbl) p).s.g :=
+  gpassPrepared_valid t abil _ (effOf_valid tbl) p h
 
 /-! ## whole games: any sequence of player moves from a valid start stays valid -/
 
@@ -857,7 +857,7 @@ def Move.apply (R : Rules) : Move → CS → CS
     activateMana (fun o =>
       if R.manaAllowed g o k then (abNow R.mab g o.p).map (mTrig R g o) else [])
       paying c pl src k
-  | .pass, c => { c with ps := gpass R.table R.abil (effOf R.eff) c.ps }
+  | .pass, c => { c with ps := gpassPrepared R.table R.abil (effOf R.eff) c.ps }
 
 theorem Move.apply_cast (R : Rules) (c : CS) (pl i : Nat) :
     (Move.cast pl i).apply R c = if decide (R.table.n ≤ pl) || landCast R c pl i || legCastBad c pl i then c else xsCast R pl c (Gm.cast R.cost R.sorc R.main c pl i) := rfl

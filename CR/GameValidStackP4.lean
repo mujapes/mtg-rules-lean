@@ -123,7 +123,7 @@ theorem effCC_T2 (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) : ∀
   · exact copy_T2 _ _ _ h1
 
 def TMove.applyCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) : TMove → CS → CS
-  | .base .pass, c => { c with ps := gpass R.table R.abil (effCC (fun x => (R.eff x, ctr x, cpy x))) c.ps }
+  | .base .pass, c => { c with ps := gpassPrepared R.table R.abil (effCC (fun x => (R.eff x, ctr x, cpy x))) c.ps }
   | m, c => m.apply R c
 
 def tplayCC (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (ms : List TMove) (c : CS) : CS :=
@@ -463,7 +463,7 @@ theorem effF_T2 (tbl dest) : ∀ x s, T2 s → T2 (effF tbl dest x s) := by
   · exact h1
 
 def TMove.applyF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) : TMove → CS → CS
-  | .base .pass, c => { c with ps := gpass R.table R.abil (effF (fun x => (R.eff x, ctr x, cpy x)) dest) c.ps }
+  | .base .pass, c => { c with ps := gpassPrepared R.table R.abil (effF (fun x => (R.eff x, ctr x, cpy x)) dest) c.ps }
   | m, c => m.apply R c
 
 def tplayF (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (ms : List TMove) (c : CS) : CS :=

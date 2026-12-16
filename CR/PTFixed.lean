@@ -21,14 +21,14 @@ theorem window_pt (abil) (k a : Nat) (s : WG) : (window (wsys abil) k a s).pt = 
   CR.LayerWindow.Main.window_pt abil k a s
 
 theorem resolveTop_pt (abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff x s).pt = s.pt)
-    (k a : Nat) (s : WG) : (resolveTop abil eff k a s).pt = s.pt := by
-  unfold resolveTop; split
+    (k a : Nat) (s : WG) : (resolveTopPrepared abil eff k a s).pt = s.pt := by
+  unfold resolveTopPrepared; split
   · rfl
   · rw [window_pt, hE]
 
 theorem gpass_pt (t abil) (eff : (Nat × Nat) → WG → WG) (hE : ∀ x s, (eff x s).pt = s.pt) (p : PS) :
-    (gpass t abil eff p).s.pt = p.s.pt := by
-  unfold gpass; split
+    (gpassPrepared t abil eff p).s.pt = p.s.pt := by
+  unfold gpassPrepared; split
   · rfl
   · split
     · rfl
@@ -108,7 +108,7 @@ theorem tmove_pt (R : Rules) (m : TMove) (c : CS) : (m.apply R c).ps.s.pt = c.ps
 theorem tmoveT_pt (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     (m.applyT R ctr cpy dest tgt legal c).ps.s.pt = c.ps.s.pt := by
   unfold TMove.applyT; split
-  · show (gpass _ _ _ (wardPay R c).ps).s.pt = c.ps.s.pt
+  · show (gpassPrepared _ _ _ (wardPay R c).ps).s.pt = c.ps.s.pt
     rw [gpass_pt _ _ _ (fun x s => effT_pt _ dest tgt legal x s)]
     rcases wardPay_cases R c with e | ⟨x, rest, P, S, _, _, _, _, _, e⟩ <;> rw [e]
   · exact tmove_pt R _ c

@@ -3,7 +3,7 @@ set_option linter.deprecated false
 /-!
 # R62 (GAPS 340): what a resolving pass does to a spell on top
 
-resolveTop / gpass with the spell-leaving effect effF: the game after the pass is exactly
+resolveTopPrepared / gpassPrepared with the spell-leaving effect effF: the game after the pass is exactly
 `window (wsys abil)` (117.5: SBAs + triggers) applied to `leaveStack s' x.1 z`, where
 s' = sxoRun (effCC tbl x {s with stack := rest}) (608.2: the spell's own effect, then
 replacement/sxo follow-ups) and z = safeZ (dest x.1) (608.3: permanent spell → battlefield),
@@ -19,9 +19,9 @@ its destination, then the window -/
 theorem resolveTop_spell (abil) (tbl : (Nat × Nat) → EffI × Option Nat × Option Nat) (dest : Nat → Zone)
     (n a : Nat) (s : WG) (x : Nat × Nat) (rest : List (Nat × Nat))
     (hs : s.stack = x :: rest) (hx : isSpell x = true) :
-    resolveTop abil (effF tbl dest) n a s =
+    resolveTopPrepared abil (effF tbl dest) n a s =
       window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 (spellResolutionZone s.g x.1 (dest x.1))) := by
-  unfold resolveTop; rw [hs]; simp only [effF, hx, if_true]
+  unfold resolveTopPrepared; rw [hs]; simp only [effF, hx, if_true]
 
 /-- the game component of leaving the stack, when no row of the game applies to the move (614.1 bridge) -/
 theorem leaveStack_g (s : WG) (t : Nat) (z : Zone)
@@ -38,7 +38,7 @@ theorem leave_perm_g (s : WG) (t : Nat) (h11 : (s.g.ext 11).any (· == [Int.ofNa
 /-- permanent spell (dest = battlefield): the leave, then the window -/
 theorem resolveTop_perm (abil tbl dest n a s x rest) (hs : s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield) :
-    resolveTop abil (effF tbl dest) n a s =
+    resolveTopPrepared abil (effF tbl dest) n a s =
       window (wsys abil) n a (leaveStack (sxoRun (effCC tbl x { s with stack := rest })) x.1 .battlefield) := by
   have hz : spellResolutionZone s.g x.1 (dest x.1) = .battlefield := by
     rw [hd, spellResolutionZone_battlefield]
@@ -49,10 +49,10 @@ theorem gpass_perm (t : CR.Table) (abil tbl dest) (p : PS) (x rest)
     (hn : ¬ p.passes + 1 < passLimit t.n p.s.g) (hs : p.s.stack = x :: rest) (hx : isSpell x = true)
     (hd : dest x.1 = .battlefield)
     (h11 : ((sxoRun (effCC tbl x { p.s with stack := rest })).g.ext 11).any (· == [Int.ofNat x.1]) = false) :
-    (gpass t abil (fun key s => logResolution key (effF tbl dest key s)) p).s =
+    (gpassPrepared t abil (fun key s => logResolution key (effF tbl dest key s)) p).s =
       window (wsys abil) t.n p.active
         (logResolution x (leaveStack (sxoRun (effCC tbl x { p.s with stack := rest })) x.1 .battlefield)) := by
-  unfold gpass; rw [if_neg hn, hs]
-  simp [resolveTop, hs, effF, hx, hd, spellResolutionZone_battlefield]
+  unfold gpassPrepared; rw [if_neg hn, hs]
+  simp [resolveTopPrepared, hs, effF, hx, hd, spellResolutionZone_battlefield]
 
 end CR.HookResolve
