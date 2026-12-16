@@ -110,6 +110,14 @@ theorem restartG_participation (g : Game) (ex : List Nat) (pl : Nat) :
     ((restartG ex g).pls[pl]?).map (·.lost) = (g.pls[pl]?).map (·.lost) := by
   simp [restartG, newPl, Option.map_map, Function.comp_def]
 
+/-- 801.17: a limited range changes neither the participants nor
+the cards collected by a restart. -/
+theorem restartG_ignores_ranges (g : Game) (ex : List Nat) (ranges : Nat → Option Nat) :
+    let configured := restartG ex (withCombatRanges g ranges)
+    let ordinary := restartG ex g
+    configured.pls = ordinary.pls ∧ configured.objs = ordinary.objs ∧
+      configured.outside = ordinary.outside := ⟨rfl, rfl, rfl⟩
+
 /-- A restart hands the first untap step to the restarting controller. -/
 theorem restart_first_turn (c : Cfg) (n ctl : Nat) (ex : List Nat) (sh0 ml) (s : FC) :
     (restart c n ctl ex sh0 ml s).pos = ⟨1, ctl % n, .untap⟩ ∧

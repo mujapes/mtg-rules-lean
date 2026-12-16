@@ -167,6 +167,22 @@ private def observerBoard : Game :=
     { objs := [triggerObserver 10 0, triggerObserver 11 1, triggerObserver 12 2]
       pls := List.replicate 4 player, fresh := 13 } (fun _ => some 1)
 
+/-- 801.12: the canonical SBA view compares world permanents using
+the influence of the permanent whose survival is being checked. -/
+theorem world_range_uses_controller (g : Game) (first second : SB.Perm) :
+    (bfView g).worldInRange first.ctrl second.ctrl =
+      combatSeatInRange g first.ctrl second.ctrl := rfl
+
+#guard
+  let older := { triggerObserver 10 0 with p.worldTs := some 1 }
+  let distant := { triggerObserver 12 2 with p.worldTs := some 2 }
+  let nearby := { triggerObserver 11 1 with p.worldTs := some 2 }
+  let apart := Gm.step { observerBoard with objs := [older, distant] }
+  let adjacent := Gm.step { observerBoard with objs := [older, nearby] }
+  (objById apart 10).any onBf && (objById apart 12).any onBf &&
+    adjacent.sevs.contains (.zone 10 13 .battlefield .graveyard) &&
+    (objById adjacent 11).any onBf
+
 #guard
   let recognize (o : GO) : List GPat := if o.p.id == 10 then
     [fun _ event => event == .becomesBlocked 11, fun _ event => event == .blocks 12 11] else []

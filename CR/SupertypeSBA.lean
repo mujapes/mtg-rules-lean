@@ -28,8 +28,9 @@ theorem nonlegendary_exempt (g : G) (o : Perm) (h : o.isLegendary = false) : leg
 /-- THEOREM (205.4f): a world permanent (it became one at t) with another world permanent that became one at
 t or later is put away by the SBA check -/
 theorem world_subject (g : G) (o : Perm) (t : Nat) (hw : o.worldTs = some t) (x : Perm) (hx : x ∈ g.bf)
-    (hid : x.id ≠ o.id) (u : Nat) (hu : x.worldTs = some u) (htu : t ≤ u) : dies g o = true := by
+    (hid : x.id ≠ o.id) (u : Nat) (hu : x.worldTs = some u) (htu : t ≤ u)
+    (within : g.worldInRange o.ctrl x.ctrl = true) : dies g o = true := by
   unfold dies; simp only [hw, Bool.or_eq_true, List.any_eq_true]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨x, hx, by simp [hid, hu, htu]⟩)))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨x, hx, by simp [hid, hu, htu, within]⟩)))))
 
 end CR.SupertypeSBA

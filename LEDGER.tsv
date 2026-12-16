@@ -2918,14 +2918,14 @@ rule	class	status	theorem	needs	note
 801.9	behaviour	partial	Gm.attach_out_of_range; Gm.putOnto_out_of_range; CovB2_Range.out_of_range_equipment_unattaches	Battle-protector information during attachment and state-based actions	The ordinary effect refuses out-of-range hosts. State-based actions detach Equipment and Fortifications that are already attached to an out-of-range ordinary permanent.
 801.10	behaviour	proved	CovB2_Range.primsR_cons	B2	per-part range guard (EffI.look) on primitives: out-of-range part noop (out_pl_noop), rest normal; effect author must build with primsR (not forced on every card effect)
 801.11	behaviour	open		B2	
-801.12	behaviour	open		B2	
+801.12	behaviour	partial	CovB2_Range.world_range_uses_controller; SB.world_unique	Additional reach through a battle’s protector	Canonical world SBAs compare timestamps only among world permanents whose controllers are in range.
 801.13	behaviour	open		B2	cited only in module header Range
 801.13a	behaviour	open		B2	
 801.13b	behaviour	open		B2	
 801.14	behaviour	proved	CovB2_Range.win_in_loses	B2	winR over EffI.lose; win_out_stays for out-of-range/teammates
 801.15	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
 801.16	behaviour	proved	CovB2_Range.loopR_spec	B2	loop draw for loop controllers and players in range of any; inLoop is an input
-801.17	behaviour	open		B2	
+801.17	behaviour	proved-guarded	RestartSub.restartG_ignores_ranges; RestartSub.restartG_participation	Whole-game restart operation	Restarting includes every remaining player and collects the same cards regardless of configured influence.
 801.18	behaviour	open		B2	
 802.1	behaviour	proved	TeamR105.multi_attack_ok	B2	
 802.2	behaviour	proved	TeamR105.opp_defending	B2	
