@@ -124,6 +124,52 @@ def attacksPlayerAlone (events : List CR.Event) (creature defender : Nat) : Bool
     | _ => none
   CR.ExtraPhases.alone declared creature defender
 
+theorem lone_player_event_iff (ap creature defender : Nat) (declared : List Nat)
+    (target : Nat → CR.ATgt) :
+    CR.Event.ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender] ∈
+      attacksPlayerAloneEvs declared target ↔
+    attacksPlayerAlone (creatureAttackEvs ap declared target) creature defender = true := by
+  have direct :
+      (creatureAttackEvs ap declared target).filterMap (fun
+        | .creatureAttacksTarget attacker _ (.pl player) => some (attacker, player)
+        | _ => none) =
+      declared.eraseDups.filterMap (fun attacker =>
+        (directPlayer (target attacker)).map fun player => (attacker, player)) := by
+    simp only [creatureAttackEvs, List.filterMap_map]
+    congr 1
+    funext attacker
+    cases h : target attacker <;> simp [h, directPlayer]
+  rw [attacksPlayerAlone, direct]
+  simp only [attacksPlayerAloneEvs, CR.ExtraPhases.alone, Bool.and_eq_true,
+    List.contains_iff_mem, List.mem_filterMap, beq_iff_eq]
+  constructor
+  · rintro ⟨⟨attacker, player⟩, membership, emitted⟩
+    simp only at emitted
+    split at emitted
+    · rename_i count
+      have args : [Int.ofNat attacker, Int.ofNat player] =
+          [Int.ofNat creature, Int.ofNat defender] := by simpa using emitted
+      simp only [List.cons.injEq, and_true] at args
+      have sameCreature := Int.ofNat_inj.mp args.1
+      have samePlayer := Int.ofNat_inj.mp args.2
+      subst attacker
+      subst player
+      exact ⟨membership, count⟩
+    · simp at emitted
+  · rintro ⟨membership, count⟩
+    refine ⟨(creature, defender), membership, ?_⟩
+    simp [count]
+
+theorem declaration_emits_lone_player_event (ap creature defender : Nat)
+    (choices : List (Nat × CR.ATgt)) (before after : CC)
+    (alone : attacksPlayerAlone
+      (creatureAttackEvs ap (after.atk.filter (!before.atk.contains ·)) after.dfd)
+      creature defender = true) :
+    CR.Event.ext attacksPlayerAloneTag [Int.ofNat creature, Int.ofNat defender] ∈
+      declEvs (.attackAt ap choices) before after := by
+  simp only [declEvs, attackDeclarationEvs]
+  exact List.mem_append_right _ (List.mem_append_right _ ((lone_player_event_iff ap creature defender _ after.dfd).mpr alone))
+
 theorem attacksPlayerAlone_other_targets (a b ap defender other : Nat)
     (different : other ≠ defender) :
     attacksPlayerAlone
