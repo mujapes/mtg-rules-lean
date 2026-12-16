@@ -14,7 +14,7 @@ it as a parameter (CR/KwStationLoop.stationE).
 * stationR_none: no recorded single creature: nothing
 -/
 namespace CR.KwStationOne
-open CR CR.Gm CR.GameValid CR.KwStationLoop
+open CR CR.Gm CR.GameValid CR.GameValidAll CR.KwStationLoop
 
 def stationAb1 (m : Cost) : Ab := { stationAb m with one := true }
 
@@ -57,5 +57,77 @@ theorem stationR_run (src ck t : Nat) (g : Game) (h : tappedFor g src = some t) 
 /-- no single recorded creature: no counters -/
 theorem stationR_none (src ck : Nat) (g : Game) (h : tappedFor g src = none) : (stationR src ck).run g = g := by
   simp [stationR, EffI.run, runPrims, h, prim]
+
+/-- 722.2a: an ability in a station band exists while the permanent
+has at least that many charge counters. An ordinary printed slot
+has no counter requirement. -/
+def stationSlotOn (charge : Nat) (o : GO) : Option Nat → Bool
+  | none => true
+  | some threshold => onBf o && decide (threshold ≤ o.p.ctrs.count charge)
+
+/-- Thresholds are keyed by printed ability slots. Suppressing a
+trigger preserves its index for the normal target and effect tables. -/
+def withStationThresholds (R : Rules) (charge : Nat)
+    (triggered activated mana : Nat → Nat → Option Nat) : Rules :=
+  { R with
+    abil := fun o => (R.abil o).zipIdx.map fun (pattern, slot) =>
+      if stationSlotOn charge o (triggered o.p.name slot) then pattern else fun _ _ => false
+    actWhen := fun o slot pos g =>
+      R.actWhen o slot pos g && stationSlotOn charge o (activated (l1 g o.p).name slot)
+    manaAllowed := fun g o slot =>
+      R.manaAllowed g o slot && stationSlotOn charge o (mana (l1 g o.p).name slot) }
+
+theorem station_threshold_gates_activation (R : Rules) (charge : Nat)
+    (triggered activated mana : Nat → Nat → Option Nat) (g : Game) (o : GO)
+    (slot threshold : Nat) (pos : TurnPos)
+    (registered : activated (l1 g o.p).name slot = some threshold) :
+    (withStationThresholds R charge triggered activated mana).actWhen o slot pos g =
+      (R.actWhen o slot pos g && onBf o && decide (threshold ≤ o.p.ctrs.count charge)) := by
+  simp [withStationThresholds, stationSlotOn, registered, Bool.and_assoc]
+
+theorem station_unmarked_activation (R : Rules) (charge : Nat)
+    (triggered activated mana : Nat → Nat → Option Nat) (g : Game) (o : GO)
+    (slot : Nat) (pos : TurnPos) (ordinary : activated (l1 g o.p).name slot = none) :
+    (withStationThresholds R charge triggered activated mana).actWhen o slot pos g =
+      R.actWhen o slot pos g := by
+  simp [withStationThresholds, stationSlotOn, ordinary]
+
+theorem station_threshold_keeps_trigger_slots (R : Rules) (charge : Nat)
+    (triggered activated mana : Nat → Nat → Option Nat) (o : GO) :
+    ((withStationThresholds R charge triggered activated mana).abil o).length = (R.abil o).length := by
+  simp [withStationThresholds]
+
+private def stationThresholdCard (counters : List Nat) : SB.Perm :=
+  { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false,
+    legend := false, creatureOrBattle := false, ctrs := counters }
+
+private def stationThresholdGame (counters : List Nat) : CS :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [{ zone := .battlefield, p := stationThresholdCard counters }]
+      pls := [player], fresh := 2 }
+  { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [{}] }
+
+private def stationThresholdRules : Rules :=
+  withStationThresholds
+    { table := ⟨1, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false, ab := fun _ => [], main := true
+      mab := fun _ => [{ tapC := false, out := { u := 1 } }] }
+    8 (fun _ _ => none) (fun _ _ => none) (fun name slot =>
+      if name == 1 && slot == 0 then some 2 else none)
+
+theorem station_mana_at_charge_threshold :
+    ((Move.mana 0 1 0 false).apply stationThresholdRules (stationThresholdGame [8, 9])).pools = [{}] ∧
+      ((Move.mana 0 1 0 false).apply stationThresholdRules (stationThresholdGame [8, 8])).pools = [{ u := 1 }] := by
+  have source (counters : List Nat) :
+      findBf (stationThresholdGame counters).ps.s.g 1 =
+        some { zone := .battlefield, p := stationThresholdCard counters } := rfl
+  have abilities (counters : List Nat) :
+      abNow stationThresholdRules.mab (stationThresholdGame counters).ps.s.g
+        (stationThresholdCard counters) = stationThresholdRules.mab 1 := by
+    apply abNow_l1
+    all_goals first | rfl | simp [rowsT, stationThresholdGame]
+  simp only [Move.apply, activateMana, source, abilities]
+  decide
 
 end CR.KwStationOne
