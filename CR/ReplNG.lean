@@ -57,6 +57,24 @@ private theorem replacePrimitive_NG (P) (source : Nat) (q : Prim) :
     split <;> split <;> rfl
   exact .inl (same ▸ found)
 
+private theorem departureReturns_NG (P) (effect : EffI) (valid : NG P effect) :
+    NG P (withPhaseReturns (withExileReturns effect)) := by
+  apply departureReturns_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    _ _ _ trivial effect valid
+  · intro cursor g permission present
+    apply Or.inl
+    dsimp only [consumeExileReturns] at present
+    split at present <;> exact present
+  · intro cursor g permission present
+    apply Or.inl
+    dsimp only [takePhaseReturns] at present
+    split at present <;> exact present
+  · intro card present
+    change NG P (if present = 1 then evT _ _ _ else EffI.prims 0 [])
+    split
+    · exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+    · trivial
+
 theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .prims src ps, _ =>
       foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -65,11 +83,16 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
       foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
         (.prims src []) (replacePrimitive_NG P src) trivial ps
   | .draw pl, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .leave t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .move t z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .first q z, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .destroy t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .sacrifice t rz, _ => evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .leave t z, _ => departureReturns_NG P _
+      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .move t z, _ => departureReturns_NG P _
+      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_NG P _
+      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .destroy t rz, _ => departureReturns_NG P _
+      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .sacrifice t rz, _ => departureReturns_NG P _
+      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .token p, _ => replToken_NG P p
   | .tokenOf pk, _ => by
     intro p

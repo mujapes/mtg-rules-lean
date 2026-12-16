@@ -65,6 +65,26 @@ private theorem replacePrimitive_HKD  (source : Nat) (q : Prim) :
   split <;> split
   all_goals first | exact HK.refl _ | exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
 
+private theorem departureReturns_HKD (effect : EffI) (valid : HKD effect) :
+    HKD (withPhaseReturns (withExileReturns effect)) := by
+  apply departureReturns_all HKD (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩)
+    _ _ _ trivial effect valid
+  · intro cursor g
+    dsimp only [consumeExileReturns]
+    split
+    · exact HK.refl _
+    · exact ⟨rfl, rfl, by simp [exileReturnLinkTag, KwSneak.sneakTgtTag]⟩
+  · intro cursor g
+    dsimp only [takePhaseReturns]
+    split
+    · exact HK.refl _
+    · exact ⟨rfl, rfl, by simp [phUntilTag, KwSneak.sneakTgtTag]⟩
+  · intro card present
+    change HKD (if present = 1 then evT _ _ _ else EffI.prims 0 [])
+    split
+    · exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+    · trivial
+
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
       foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -73,11 +93,16 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
       foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
         (.prims src []) (replacePrimitive_HKD src) trivial ps
   | .draw pl, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .leave t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .move t z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .first q z, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .destroy t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
-  | .sacrifice t rz, _ => evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
+  | .leave t z, _ => departureReturns_HKD _
+      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .move t z, _ => departureReturns_HKD _
+      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_HKD _
+      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .destroy t rz, _ => departureReturns_HKD _
+      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .sacrifice t rz, _ => departureReturns_HKD _
+      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .token p, _ => replToken_HKD p
   | .tokenOf pk, _ => by
     intro p

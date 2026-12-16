@@ -24,10 +24,37 @@ theorem lookL_all (P : EffI → Prop) (hl : ∀ r k, (∀ i, P (k i)) → P (.lo
   hl _ _ (fun n => lookN_all P hl r k hk n 0 [])
 
 
-theorem foldr_seq (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b)) (F : Prim → EffI) (init : EffI)
-    (hF : ∀ q, P (F q)) (hi : P init) : ∀ ps : List Prim, P (ps.foldr (fun q acc => .seq (F q) acc) init)
+theorem foldr_seq {α : Type} (P : EffI → Prop) (hs : ∀ a b, P a → P b → P (.seq a b)) (F : α → EffI) (init : EffI)
+    (hF : ∀ q, P (F q)) (hi : P init) : ∀ ps : List α, P (ps.foldr (fun q acc => .seq (F q) acc) init)
   | [] => hi
   | q :: qs => hs _ _ (hF q) (foldr_seq P hs F init hF hi qs)
+
+theorem departureReturns_all (P : EffI → Prop)
+    (look : ∀ read next, (∀ i, P (next i)) → P (.look read next))
+    (seq : ∀ a b, P a → P b → P (.seq a b))
+    (consume : ∀ cursor, P (consumeExileReturns cursor))
+    (phase : ∀ cursor, P (takePhaseReturns cursor))
+    (returnCard : ∀ card, P (returnExiledCard card))
+    (empty : P (.prims 0 [])) (effect : EffI) (valid : P effect) :
+    P (withPhaseReturns (withExileReturns effect)) := by
+  have exiles : P (withExileReturns effect) := by
+    unfold withExileReturns
+    apply look
+    intro cursor
+    cases cursor with
+    | zero => exact valid
+    | succ cursor =>
+      apply seq _ _ valid
+      apply lookL_all P look
+      intro cards
+      exact seq _ _ (consume cursor) (foldr_seq P seq returnExiledCard _ returnCard empty cards)
+  unfold withPhaseReturns
+  apply look
+  intro cursor
+  cases cursor with
+  | zero => exact exiles
+  | succ cursor => exact seq _ _ exiles (phase cursor)
+
 
 theorem evT_all (P : EffI → Prop) (hl : ∀ r k, (∀ i, P (k i)) → P (.look r k))
     (hs : ∀ a b, P a → P b → P (.seq a b)) (ev : Game → Option REv) (dk : REv → EffI) (orig : EffI)

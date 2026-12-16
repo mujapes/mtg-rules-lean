@@ -128,26 +128,50 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .attachP a q => some (fun _ => some (.attach a q true), dkG (fun i z => .move i z) (fun _ => .attachP a q))
   | _ => none
 
-theorem evInstr_replT (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) :
-    replT I = evT ev dk I := by
-  cases I <;> simp only [evInstr, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;> rfl
+def finishEventInstruction (instruction effect : EffI) : EffI :=
+  match instruction with
+  | .leave _ _ | .move _ _ | .first _ _ | .destroy _ _ | .sacrifice _ _ =>
+    withPhaseReturns (withExileReturns effect)
+  | _ => effect
 
-/-- THEOREM (item 9, the generic companion of every "no row applies" statement): an event instruction of an
-effect, with or without rows, runs as the one step decides: its event goes through `repl` on the game's rows
-(replG); the rows that applied write back; then nothing (replaced by nothing), the instruction as written
-(unchanged), or the replaced event. Theorems stated with "no row applies" are the special case evT_none -/
+theorem evInstr_replT (I : EffI) (ev : Game → Option REv) (dk : REv → EffI)
+    (h : evInstr I = some (ev, dk)) :
+    replT I = finishEventInstruction I (evT ev dk I) := by
+  cases I <;> simp only [evInstr, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;>
+    obtain ⟨rfl, rfl⟩ := h <;> rfl
+
+/-- A departure instruction may have linked one-shot returns following
+the replacement step. This is the condition for observing the step alone. -/
+def noLinkedReturns (instruction : EffI) (g : Game) : Prop :=
+  match instruction with
+  | .leave _ _ | .move _ _ | .first _ _ | .destroy _ _ | .sacrifice _ _ =>
+    g.ext exileReturnLinkTag = [] ∧ ((g.ext phUntilTag).any fun row => row.length == 3) = false
+  | _ => True
+
+theorem finishEventInstruction_run (I effect : EffI) (g : Game) (idle : noLinkedReturns I g) :
+    (finishEventInstruction I effect).run g = effect.run g := by
+  cases I <;> (try rfl) <;>
+    rcases idle with ⟨exiles, phase⟩ <;>
+    simp only [finishEventInstruction, withPhaseReturns, EffI.run, phase, Bool.false_eq_true, ite_false,
+      withExileReturns_idle g effect exiles]
+
+/-- The outcome of one event, when no linked return is waiting to
+follow it, has the ordinary replacement event and write-back semantics. -/
 theorem with_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) (g : Game) (e : REv)
-    (hv : ev g = some e) :
+    (hv : ev g = some e) (idle : noLinkedReturns I g) :
     (replT I).run g =
       match replG g e with
       | none => wbF ev g
       | some e' => if enc e' = enc e then I.run (wbF ev g) else (dk e').run (wbF ev g) := by
-  rw [evInstr_replT I ev dk h, evT_run, hv]; rfl
+  rw [evInstr_replT I ev dk h, finishEventInstruction_run I _ g idle, evT_run, hv]; rfl
 
-/-- the companion's bridge: with no applicable row the instruction runs as written -/
+/-- If no row applies and there is no linked return, the instruction
+runs as written. -/
 theorem no_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : evInstr I = some (ev, dk)) (g : Game)
-    (hn : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false) : (replT I).run g = I.run g := by
-  rw [evInstr_replT I ev dk h]; exact evT_none ev dk I g hn
+    (hn : ∀ e, ev g = some e → ∀ r ∈ rows g, r.applies e = false)
+    (idle : noLinkedReturns I g) : (replT I).run g = I.run g := by
+  rw [evInstr_replT I ev dk h, finishEventInstruction_run I _ g idle]
+  exact evT_none ev dk I g hn
 
 /-! ## 615.13: prevention events -/
 
@@ -176,11 +200,11 @@ theorem prevention_event (ev : Game → Option REv) (g : Game) (e : REv) (hv : e
 makes it not happen ("can't become tapped" / "instead nothing"), no object changes -/
 theorem tap_replaced (t : Nat) (on : Bool) (g : Game) (h : replG g (.tap t on) = none) :
     ((replT (.tap t on)).run g).objs = g.objs := by
-  rw [with_rows (.tap t on) _ _ rfl g (.tap t on) rfl, h]; exact (wbF_book _ g).1
+  rw [with_rows (.tap t on) _ _ rfl g (.tap t on) rfl trivial, h]; exact (wbF_book _ g).1
 
 theorem attach_replaced (a t : Nat) (g : Game) (h : replG g (.attach a t false) = none) :
     ((replT (.attach a t)).run g).objs = g.objs := by
-  rw [with_rows (.attach a t) _ _ rfl g _ rfl, h]; exact (wbF_book _ g).1
+  rw [with_rows (.attach a t) _ _ rfl g _ rfl trivial, h]; exact (wbF_book _ g).1
 
 /-- THEOREM (104.3 / 614.17, R8): losing the game by an effect is an event of the one step: the players whose
 loss a row replaces by nothing ("can't lose") are read off the game, their rows write back (one-shot rows go),
@@ -322,9 +346,9 @@ object cp - 1, 707.2; back face up, 712.8) on the new object -/
 theorem entry_mods_run (I : EffI) (ev : Game → Option REv) (mk : Nat → Zone → EffI) (tok : Nat → EffI)
     (h : evInstr I = some (ev, dkG mk tok)) (g : Game) (e : REv) (hv : ev g = some e)
     (i : Nat) (fr to : Zone) (m : EntM) (hr : replG g e = some (.move i fr to m))
-    (hne : enc (.move i fr to m) ≠ enc e) (hm : ¬ m.plain) :
+    (hne : enc (.move i fr to m) ≠ enc e) (hm : ¬ m.plain) (idle : noLinkedReturns I g) :
     (replT I).run g = (EffI.bind (mk i to) (entE m)).run (wbF ev g) := by
-  rw [with_rows I ev (dkG mk tok) h g e hv, hr]
+  rw [with_rows I ev (dkG mk tok) h g e hv idle, hr]
   simp only [hne, if_false, dkG, hm]
 
 /-- the copy case: a copy row's outcome is never plain -/

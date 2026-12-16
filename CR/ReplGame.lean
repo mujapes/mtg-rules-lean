@@ -604,7 +604,7 @@ theorem exileReturnTargets_departed (g : Game) (cursor source exiled new : Nat) 
   simp [exileReturnDue]
   exact List.any_eq_true.mp matched
 
-private def consumeExileReturns (cursor : Nat) : EffI :=
+def consumeExileReturns (cursor : Nat) : EffI :=
   .book (fun g =>
     let events := g.evs.drop cursor
     if events.isEmpty then g else { g with ext := fun tag =>
@@ -655,7 +655,7 @@ def phaseReturnTargets (cursor : Nat) (g : Game) : List Nat :=
       then some target.toNat else none
     | _ => none).eraseDups
 
-private def takePhaseReturns (cursor : Nat) : EffI :=
+def takePhaseReturns (cursor : Nat) : EffI :=
   .book (fun g =>
     let events := g.evs.drop cursor
     let targets := phaseReturnTargets cursor g
