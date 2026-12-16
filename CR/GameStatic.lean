@@ -17,7 +17,9 @@ abbrev Sab := Game → GO → List (Nat × Layer × (Int × Int → Int × Int))
 
 /-- an empty card table gives no ability instance -/
 @[simp] theorem abNow_nil {β : Type} (g : Game) (s : SB.Perm) : abNow (fun _ => ([] : List β)) g s = [] := by
-  unfold abNow UNow.abOf; split <;> simp
+  unfold abNow abOfObject
+  cases printed : (UNow.uNow g.tbase g (goOf g s) s.id).abP <;>
+    split <;> simp [UNow.abOf, printed, List.flatMap_eq_nil_iff]
 
 def staticEffs (sab : Nat → List Sab) (g : Game) : List (Nat × CEff (Int × Int)) :=
   (g.objs.filter onBf).flatMap fun src =>
@@ -65,7 +67,8 @@ theorem refreshS_nil (base ds) (g : Game) : refreshS base (fun _ => []) ds g = r
   have : ∀ l : List GO, List.flatMap (fun (_ : GO) => ([] : List (Nat × CEff (Int × Int)))) l = [] := by
     intro l; induction l <;> simp_all
   have h0 : ∀ s : SB.Perm, abNow (fun _ => ([] : List Sab)) g s = [] := by
-    intro s; unfold abNow UNow.abOf; split <;> simp
+    intro s
+    exact abNow_nil g s
   simp only [refreshS, staticEffs, cdaZ, h0, List.zipIdx_nil, List.flatMap_nil]; rw [this, this]; rfl
 
 /-! ## 704.3 + 613: recompute P/T before every SBA check; the loop still terminates -/

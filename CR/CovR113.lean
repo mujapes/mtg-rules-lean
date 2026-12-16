@@ -166,7 +166,7 @@ def wR (R0 : Rules) : Rules := { R0 with mab := fun _ => [{ tapC := true, out :=
 
 example (R0 : Rules) : ∃ o a, findBf wCS.ps.s.g 7 = some o ∧ o.p.ctrl = 0 ∧
     (abNow (wR R0).mab wCS.ps.s.g o.p)[0]? = some a ∧ a.tapC = true ∧ tapOK o = true ∧ 0 < wCS.pools.length :=
-  ⟨wLand, { tapC := true, out := { g := 1 } }, rfl, rfl, by simp only [wR]; rw [Gm.abNow_l1 _ _ _ (by rfl) (by rfl) (fun t ht => absurd ht (by rw [show rowsT wCS.ps.s.g = [] from rfl]; simp))]; rfl, rfl, by decide, by decide⟩
+  ⟨wLand, { tapC := true, out := { g := 1 } }, rfl, rfl, by simp only [wR]; rw [Gm.abNow_l1 _ _ _ (by rfl) (by rfl) (by rfl) (fun t ht => absurd ht (by rw [show rowsT wCS.ps.s.g = [] from rfl]; simp))]; rfl, rfl, by decide, by decide⟩
 
 example : findCast wCS.ps.s.g 0 7 = none ∧ payS wCS 0 { colored := { u := 1 }, generic := 0 } = none := by
   refine ⟨?_, by decide⟩; simp [findCast, findHand, wCS, wLand, findFree, freeFor, findLast, lastFor, findGyc, gycFor]

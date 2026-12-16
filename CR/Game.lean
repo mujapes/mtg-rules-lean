@@ -2333,12 +2333,32 @@ theorem kwP6_eq (g : Game) (o : GO) (h : lsAllP g = []) (hx : (g.ext lsTag).filt
   rfl
 
 
+/-- 709.4c / 709.5: a split object's printed ability table can come
+from two profiles or from the unlocked doors of a battlefield Room. -/
+def splitAbilityNames (g : Game) (o : GO) : Option (List Nat) := do
+  let normal ← o.nrm
+  if l1Hit g o.p.id then none
+  else if o.lay == Lay.split && onBf o then
+    some (([roomLeftUnlocked, roomRightUnlocked].zip (o.alt.take 2)).filterMap
+      (fun (door, face) => if o.p.des.contains door then some face.name else none))
+  else if (o.lay == Lay.split || o.lay == Lay.fuse) && o.p.name == normal.name then
+    some ((o.alt.take 2).map (·.name))
+  else none
+
+open UNow in
+def abOfObject {β : Type} (tab : Nat → List β) (g : Game) (o : GO) (v : CV) : List (Nat × Nat × β) :=
+  match splitAbilityNames g o with
+  | none => abOf tab v
+  | some names =>
+    (if v.abP.isSome then names.flatMap (fun name => abOf tab { v with abP := some name, abG := [] })
+      else []) ++ abOf tab { v with abP := none }
+
 open UNow in
 /-- 113 / 613.1f / 612 (core item 3): the abilities object s has NOW = the ability instances of the ONE pass's value
 of s (UNow.abOf: its layer-1 name's printed abilities unless face down, lost by 305.7 in layer 4 or by a
 "loses all abilities" row, then the granted instances, in 613.7 order inside layer 6); card table `tab` by name -/
 def abNow {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) : List β :=
-  (abOf tab (UNow.uNow g.tbase g (goOf g s) s.id)).map (·.2.2)
+  (abOfObject tab g (goOf g s) (UNow.uNow g.tbase g (goOf g s) s.id)).map (·.2.2)
 
 /-- the ability fields of a value -/
 def abF3 (c : UNow.CV) : Option Nat × List (Nat × Nat) × List (Nat × Nat) := (c.abP, c.abG, c.abX)
@@ -2354,7 +2374,7 @@ open UNow in
 abilities of its layer-1 value (none face down) -/
 theorem abNow_base {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm)
     (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
-    abNow tab g s = (abOf tab (cvOf g.tbase g (goOf g s))).map (·.2.2) := by
+    abNow tab g s = (abOfObject tab g (goOf g s) (cvOf g.tbase g (goOf g s))).map (·.2.2) := by
   have keepO : ∀ e ∈ uOwnOf g (goOf g s), ∀ c, abF3 (e.f c) = abF3 c := by
     intro e he c
     rcases own_cases g _ e he with ⟨e0, rfl⟩ | ⟨w, hw, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ | ⟨e0, rfl⟩ <;> rfl
@@ -2380,18 +2400,23 @@ theorem abNow_base {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm)
       have := (List.mem_filter.1 ((List.Perm.mem_iff (List.mergeSort_perm _ _)).1 he)).1; exact this
     simp only [phiF, keepO e hm]; rfl
   unfold abNow
-  have e1 : ∀ c c' : UNow.CV, abF3 c = abF3 c' → abOf tab c = abOf tab c' := by
-    intro c c' h; simp only [abF3, Prod.mk.injEq] at h; obtain ⟨h1, h2, h3⟩ := h; simp only [abOf, h1, h2, h3]
+  have e1 : ∀ c c' : UNow.CV, abF3 c = abF3 c' →
+      abOfObject tab g (goOf g s) c = abOfObject tab g (goOf g s) c' := by
+    intro c c' h
+    simp only [abF3, Prod.mk.injEq] at h
+    obtain ⟨h1, h2, h3⟩ := h
+    unfold abOfObject
+    split <;> simp only [abOf, h1, h2, h3]
   rw [e1 _ _ hv]
 
 open UNow in
 /-- THEOREM (113.3 + 613.1f on the one pass): s not face down, no rank-13 row, no 305.7 loss: s has the abilities
 of its layer-1 name (a copy has the copied card's abilities) -/
 theorem abNow_l1 {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (hd : downNow g s.id = false)
-    (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
+    (ordinary : splitAbilityNames g (goOf g s) = none) (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abNow tab g s = tab (l1 g s).name := by
   rw [abNow_base tab g s ha hl]
-  simp only [abOf, cvOf, goOf_p, hd]
+  simp only [abOfObject, ordinary, abOf, cvOf, goOf_p, hd]
   simp [List.filter_eq_self.2 (fun _ _ => rfl), List.map_map, Function.comp_def, List.zipIdx_map_fst]
 
 open UNow in
@@ -2400,13 +2425,13 @@ theorem abNow_down {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) 
     (ha : (abilityLines g).filterMap (uA g) = []) (hl : ∀ t ∈ rowsT g, ∀ v, (t.ap v).lost = false) :
     abNow tab g s = [] := by
   rw [abNow_base tab g s ha hl]
-  simp [abOf, cvOf, goOf_p, hd]
+  unfold abOfObject
+  split <;> simp [abOf, cvOf, goOf_p, hd]
 
 open UNow in
-/-- every ability an object has now is some card's ability (instances come from the card table) -/
-theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (a : β) (h : a ∈ abNow tab g s) :
-    ∃ n, a ∈ tab n := by
-  unfold abNow abOf at h
+private theorem projected_abOf_mem {β : Type} (tab : Nat → List β) (v : CV) (a : β)
+    (h : a ∈ (abOf tab v).map (·.2.2)) : ∃ n, a ∈ tab n := by
+  unfold abOf at h
   simp only [List.map_append, List.mem_append, List.mem_map, List.mem_filter, List.mem_filterMap] at h
   rcases h with ⟨x, ⟨hx, _⟩, rfl⟩ | ⟨x, ⟨e, _, he⟩, rfl⟩
   · split at hx
@@ -2417,6 +2442,21 @@ theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (
   · cases hk : (tab e.1)[e.2]? with
     | none => rw [hk] at he; cases he
     | some b => rw [hk] at he; cases he; exact ⟨e.1, List.mem_of_getElem? hk⟩
+
+open UNow in
+theorem abNow_mem {β : Type} (tab : Nat → List β) (g : Game) (s : SB.Perm) (a : β)
+    (h : a ∈ abNow tab g s) : ∃ n, a ∈ tab n := by
+  unfold abNow abOfObject at h
+  split at h
+  · exact projected_abOf_mem tab _ a h
+  · rw [List.map_append, List.mem_append] at h
+    rcases h with before | granted
+    · split at before
+      · obtain ⟨ability, found, rfl⟩ := List.mem_map.mp before
+        obtain ⟨name, _, inFace⟩ := List.mem_flatMap.mp found
+        apply projected_abOf_mem tab _ _ (List.mem_map.mpr ⟨ability, inFace, rfl⟩)
+      · simp at before
+    · exact projected_abOf_mem tab _ a granted
 
 open UNow in
 theorem own_ctl (g : Game) (x : GO) (e : CEff CV) (h : e ∈ uOwnOf g x) :

@@ -100,4 +100,29 @@ example :
       (some [roomRightUnlocked], [.zone 0 1 .stack .battlefield, .ext 7095 [1, 1]]) := by
   decide
 
+example :
+    let room := { roomExample with zone := .battlefield }
+    let fullyOpen := { room with p := { room.p with des := [roomLeftUnlocked, roomRightUnlocked] } }
+    let g : Game := { objs := [fullyOpen], pls := [] }
+    abNow (fun name => [name]) g fullyOpen.p = [1, 2] := by
+  dsimp only
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  decide
+
+example :
+    let room := { roomExample with zone := .battlefield }
+    let g : Game := { objs := [room], pls := [] }
+    abNow (fun name => [name]) g room.p = [] := by
+  dsimp only
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  decide
+
+example :
+    let room := roomExample.showAlt 2
+    let g : Game := { objs := [room], pls := [] }
+    abNow (fun name => [name]) g room.p = [2] := by
+  dsimp only
+  rw [abNow_base _ _ _ rfl (by intro row member; simp [rowsT] at member)]
+  decide
+
 end CR.RoomStack
