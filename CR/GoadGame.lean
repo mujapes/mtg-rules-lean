@@ -46,6 +46,7 @@ theorem goad_attacks (D : DRules) (goads : FC → List (Nat × Nat)) (s : FC) (a
   intro cp hcp
   apply ha
   apply List.mem_append_left
+  apply List.mem_append_left
   simp only [withGoad, goadReqs, List.mem_append, List.mem_flatMap]
   exact Or.inr ⟨cp, hcp, by simp⟩
 

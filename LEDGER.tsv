@@ -938,7 +938,7 @@ rule	class	status	theorem	needs	note
 508.1a	behaviour	proved	DeclM.attacker_can_attack		The declaration accepts untapped eligible creatures and excludes creatures that are also battles.
 508.1b	behaviour	partial	GameValidAllP6.attack_declared_defender; CovR95a.attack_different_defender_rollback; CovR95a.accepted_attack_uses_chosen_defender	Full shared-team declaration	For every accepted attacker, the announced player, planeswalker, or battle has a seated live opposing defender. One illegal target rejects the declaration, including a target belonging to a different defender in configured single-defender combat.
 508.1c	behaviour	proved	ConsistGame2.restriction_beats_requirement_atk		
-508.1d	behaviour	proved	CovR94.attack_max		R114: on the machine's declaration gate (DeclGate.gate + goad reqs); R112 absent claim wrong
+508.1d	behaviour	proved	CovR94.attack_max		The declaration gate maximizes satisfied attack requirements across legal candidates, including active goad and recorded attack requirements.
 508.1e	behaviour	proved	CovR94.band_announce		
 508.1f	behaviour	proved	GameAttack.declared_tapped		
 508.1g	behaviour	partial	CostGate.quoteAttack_locks_selected_costs; CostGate.quoteAttack_rejects_repeated_offer	Card-specific effects of paid attack costs	The payer chooses among supplied optional costs before funding the declaration. The quote includes only the selected offers and rejects repeated or missing choices. Card effects that depend on which optional cost was paid need support.

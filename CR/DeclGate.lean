@@ -396,14 +396,71 @@ inductive DeclarationInput where
 /-- "creature c attacks each combat if able" (a requirement) -/
 def mustAttack (c : Nat) (as : ADecl) : Bool := as.any (·.1 == c)
 
+namespace GoadRequirement
+
+/-- one step of `dedup`: add x unless it is there already -/
+def dstep (acc : List (Nat × Nat)) (x : Nat × Nat) : List (Nat × Nat) :=
+  if acc.contains x then acc else acc ++ [x]
+
+/-- keep the first copy of each element (order of first appearance) -/
+def dedup (l : List (Nat × Nat)) : List (Nat × Nat) := l.foldl dstep []
+
+theorem dstep_mem (acc : List (Nat × Nat)) (x z : Nat × Nat) : z ∈ dstep acc x ↔ z ∈ acc ∨ z = x := by
+  unfold dstep; split
+  · rename_i h
+    have hx : x ∈ acc := by simpa using h
+    constructor
+    · exact Or.inl
+    · rintro (h1 | h1)
+      · exact h1
+      · exact h1 ▸ hx
+  · rw [List.mem_append, List.mem_singleton]
+
+theorem dedup_mem_aux : ∀ (l acc : List (Nat × Nat)) (z : Nat × Nat),
+    z ∈ l.foldl dstep acc ↔ z ∈ acc ∨ z ∈ l
+  | [], acc, z => by simp
+  | y :: ys, acc, z => by
+    rw [List.foldl_cons, dedup_mem_aux ys, dstep_mem, List.mem_cons, or_assoc]
+
+theorem dedup_mem (l : List (Nat × Nat)) (x : Nat × Nat) : x ∈ dedup l ↔ x ∈ l := by
+  unfold dedup; rw [dedup_mem_aux]; simp
+
+theorem dedup_snoc (l : List (Nat × Nat)) (x : Nat × Nat) : dedup (l ++ [x]) = dstep (dedup l) x := by
+  unfold dedup; rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+theorem dedup_snoc_mem (l : List (Nat × Nat)) (x : Nat × Nat) (h : x ∈ l) :
+    dedup (l ++ [x]) = dedup l := by
+  have hm : x ∈ dedup l := (dedup_mem l x).mpr h
+  rw [dedup_snoc]; unfold dstep; simp [hm]
+
+theorem dedup_snoc_new (l : List (Nat × Nat)) (x : Nat × Nat) (h : x ∉ l) :
+    dedup (l ++ [x]) = dedup l ++ [x] := by
+  have hm : x ∉ dedup l := fun h' => h ((dedup_mem l x).mp h')
+  rw [dedup_snoc]; unfold dstep; simp [hm]
+
+/-- the goad designations in force: distinct (creature, goading player) pairs of Game.goad -/
+def goadPairs (g : Game) : List (Nat × Nat) := dedup (g.goad.map fun e => (e.1, e.2.1))
+
+/-- 701.15b: "c attacks" -/
+abbrev reqAtk := mustAttack
+/-- 701.15b: "c attacks a player other than p" -/
+def reqOther (c p : Nat) : ADecl → Bool :=
+  fun as => as.any fun x => x.1 == c && (match x.2 with | .pl q => q != p | _ => false)
+
+def goadReqsG (g : Game) : List (ADecl → Bool) :=
+  (goadPairs g).flatMap fun cp => [reqAtk cp.1, reqOther cp.1 cp.2]
+
+end GoadRequirement
+
 /-- Card-supplied declaration rules and requirements recorded by resolving effects. -/
 def attackRequirements (D : DRules) (s : FC) : List (ADecl → Bool) :=
-  D.aReqs s ++ (requiredAttackers s.cc.c.ps.s.g).map mustAttack
+  D.aReqs s ++ (requiredAttackers s.cc.c.ps.s.g).map mustAttack ++
+    GoadRequirement.goadReqsG s.cc.c.ps.s.g
 
 theorem recorded_attack_requirement (D : DRules) (s : FC) (attacker : Nat)
     (required : attacker ∈ requiredAttackers s.cc.c.ps.s.g) :
     mustAttack attacker ∈ attackRequirements D s :=
-  List.mem_append_right _ (List.mem_map_of_mem required)
+  List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem required))
 
 def gate (D : DRules) (s : FC) : FIn → Bool
   | .attack as => !s.cc.attacksDeclared &&

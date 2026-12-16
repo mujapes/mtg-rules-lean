@@ -6,7 +6,7 @@ import CR.CovR94
 
 Verified by grep against the machine (GAPS 374/375 corrected in R114): the loop empties the pools
 with `emptyPoolsK` (500.4), keeps day/night in `FC.dn` through `dnTurn` (732.1/732.2), and gates
-attack declarations by the requirements maximum (`DeclGate.gate`, `CovR94.withGoadG`, 508.1d).
+attack declarations by the requirements maximum (`DeclGate.gate`, `DeclGate.GoadRequirement.goadReqsG`, 508.1d).
 -/
 namespace CR.CovR114
 open CR CR.Gm CR.GameValid CR.GameValidAll

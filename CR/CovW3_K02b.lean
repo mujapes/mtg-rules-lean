@@ -7,6 +7,7 @@ import CR.EnterAttacking
 import CR.DeclGate
 import CR.NoBackInTime
 import CR.CovW3_K05
+import CR.CovR91
 /-!
 # W3 K02/K05: declaration triggers on the loop (508.1m, 508.2, 508.2b, 509.1i, 509.2a, 603.3)
 
@@ -559,6 +560,18 @@ private def declareWithRequiredAttack (proposed : DeclGate.ADecl) : FC :=
   let g := start.cc.c.ps.s.g
   let next := { start with cc.c.ps.s.g := { g with cleanups := g.cleanups + 1 } }
   DeclGate.gate recordedRequirementRules next (.attack [])
+
+private def goadedDeclaration : FC :=
+  { twoDefenderDeclaration with
+    cc.c.ps.s.g := (CR.CovR91.goadE 5 1).run twoDefenderDeclaration.cc.c.ps.s.g }
+
+private def goadedDeclarationRules : DeclGate.DRules :=
+  { aTgts := fun _ => [.pl 1, .pl 2] }
+
+#guard !DeclGate.gate goadedDeclarationRules goadedDeclaration (.attack [])
+#guard !DeclGate.gate goadedDeclarationRules goadedDeclaration (.attack [(5, .pl 1)])
+#guard DeclGate.gate goadedDeclarationRules goadedDeclaration (.attack [(5, .pl 2)])
+#guard DeclGate.gate recordedRequirementRules goadedDeclaration (.attack [(5, .pl 1)])
 
 private def twoDefenderRules (bothMayAttack : Bool) : DeclGate.DRules :=
   let groupRules : DeclGate.DRules := {

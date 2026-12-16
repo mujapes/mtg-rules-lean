@@ -12,7 +12,7 @@ Hub batch R94:
   LandPlayLoop.counts_one / put_not_played, GameValidAllP6.extra_land_refused / second_land_refused,
   CovR92.may_play_iff are restated on `Game.tlands`; `Pregame.pregame` starts the game with
   `tlands = 0`.
-* Row 6: the declaration gate's attack requirements (`DeclGate.DRules.aReqs`, 508.1d) get the goad
+* Row 6: the declaration gate's attack requirements (`DeclGate.attackRequirements`, 508.1d) get the goad
   requirements of the CURRENT game: one pair (creature, goading player) per distinct record of
   `Game.goad` (written by the goad effect `CovR91.goadE`, ended at the goader's turn start). Each pair
   gives the two 701.15b requirements "c attacks" and "c attacks a player other than p". The second one
@@ -41,97 +41,43 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.DeclGate
 
 /-! ## goad requirements read from the game -/
 
-/-- one step of `dedup`: add x unless it is there already -/
-def dstep (acc : List (Nat × Nat)) (x : Nat × Nat) : List (Nat × Nat) :=
-  if acc.contains x then acc else acc ++ [x]
-
-/-- keep the first copy of each element (order of first appearance) -/
-def dedup (l : List (Nat × Nat)) : List (Nat × Nat) := l.foldl dstep []
-
-theorem dstep_mem (acc : List (Nat × Nat)) (x z : Nat × Nat) : z ∈ dstep acc x ↔ z ∈ acc ∨ z = x := by
-  unfold dstep; split
-  · rename_i h
-    have hx : x ∈ acc := by simpa using h
-    constructor
-    · exact Or.inl
-    · rintro (h1 | h1)
-      · exact h1
-      · exact h1 ▸ hx
-  · rw [List.mem_append, List.mem_singleton]
-
-theorem dedup_mem_aux : ∀ (l acc : List (Nat × Nat)) (z : Nat × Nat),
-    z ∈ l.foldl dstep acc ↔ z ∈ acc ∨ z ∈ l
-  | [], acc, z => by simp
-  | y :: ys, acc, z => by
-    rw [List.foldl_cons, dedup_mem_aux ys, dstep_mem, List.mem_cons, or_assoc]
-
-theorem dedup_mem (l : List (Nat × Nat)) (x : Nat × Nat) : x ∈ dedup l ↔ x ∈ l := by
-  unfold dedup; rw [dedup_mem_aux]; simp
-
-theorem dedup_snoc (l : List (Nat × Nat)) (x : Nat × Nat) : dedup (l ++ [x]) = dstep (dedup l) x := by
-  unfold dedup; rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
-
-theorem dedup_snoc_mem (l : List (Nat × Nat)) (x : Nat × Nat) (h : x ∈ l) :
-    dedup (l ++ [x]) = dedup l := by
-  have hm : x ∈ dedup l := (dedup_mem l x).mpr h
-  rw [dedup_snoc]; unfold dstep; simp [hm]
-
-theorem dedup_snoc_new (l : List (Nat × Nat)) (x : Nat × Nat) (h : x ∉ l) :
-    dedup (l ++ [x]) = dedup l ++ [x] := by
-  have hm : x ∉ dedup l := fun h' => h ((dedup_mem l x).mp h')
-  rw [dedup_snoc]; unfold dstep; simp [hm]
-
-/-- the goad designations in force: distinct (creature, goading player) pairs of Game.goad -/
-def goadPairs (g : Game) : List (Nat × Nat) := dedup (g.goad.map fun e => (e.1, e.2.1))
-
-/-- 701.15b: "c attacks" -/
-def reqAtk (c : Nat) : ADecl → Bool := fun as => as.any (·.1 == c)
-/-- 701.15b: "c attacks a player other than p" -/
-def reqOther (c p : Nat) : ADecl → Bool :=
-  fun as => as.any fun x => x.1 == c && (match x.2 with | .pl q => q != p | _ => false)
-
-def goadReqsG (g : Game) : List (ADecl → Bool) :=
-  (goadPairs g).flatMap fun cp => [reqAtk cp.1, reqOther cp.1 cp.2]
-
-/-- the declaration rules D plus the goad requirements of the current game (508.1d data) -/
-def withGoadG (D : DRules) : DRules :=
-  { D with aReqs := fun s => D.aReqs s ++ goadReqsG s.cc.c.ps.s.g }
+open CR.DeclGate.GoadRequirement
 
 /-- THEOREM (508.1d): an accepted attack declaration is one of the possible declarations, breaks no
 restriction, and every possible declaration that breaks no restriction obeys at most as many
 requirements (goad requirements of the current game included) -/
-theorem attack_max (D : DRules) (s : FC) (as : ADecl) (h : gate (withGoadG D) s (.attack as) = true) :
-    as ∈ atkCands (withGoadG D) s ∧ D.aRestr s as = true ∧
-    ∀ c ∈ atkCands (withGoadG D) s, D.aRestr s c = true →
-      Req.count (attackRequirements (withGoadG D) s) c ≤ Req.count (attackRequirements (withGoadG D) s) as := by
+theorem attack_max (D : DRules) (s : FC) (as : ADecl) (h : gate D s (.attack as) = true) :
+    as ∈ atkCands D s ∧ D.aRestr s as = true ∧
+    ∀ c ∈ atkCands D s, D.aRestr s c = true →
+      Req.count (attackRequirements D s) c ≤ Req.count (attackRequirements D s) as := by
   obtain ⟨hm, hx⟩ := gate_atk h
   simp only [Req.maxOK, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_true_eq] at hx
   refine ⟨hm, hx.1, fun c hc hr => ?_⟩
   rcases hx.2 c hc with h1 | h1
-  · exact absurd hr (by simp [withGoadG] at h1; simp [h1])
+  · rw [hr] at h1; cases h1
   · exact h1
 
 /-- THEOREM (701.15b): every goad record in force (creature c goaded by player p) puts both of its
 requirements, "c attacks" and "c attacks a player other than p", into the attack requirements -/
 theorem goad_in_reqs (D : DRules) (s : FC) (e : Nat × Nat × Nat) (he : e ∈ s.cc.c.ps.s.g.goad) :
-    reqAtk e.1 ∈ (withGoadG D).aReqs s ∧ reqOther e.1 e.2.1 ∈ (withGoadG D).aReqs s := by
+    reqAtk e.1 ∈ attackRequirements D s ∧ reqOther e.1 e.2.1 ∈ attackRequirements D s := by
   have hp : (e.1, e.2.1) ∈ goadPairs s.cc.c.ps.s.g := by
     rw [goadPairs, dedup_mem]; exact List.mem_map.mpr ⟨e, he, rfl⟩
-  simp only [withGoadG, goadReqsG, List.mem_append, List.mem_flatMap]
+  simp only [attackRequirements, goadReqsG, List.mem_append, List.mem_flatMap]
   exact ⟨Or.inr ⟨_, hp, by simp⟩, Or.inr ⟨_, hp, by simp⟩⟩
 
 /-- THEOREM (701.15b + 508.1d): if some attack that breaks no restriction obeys every requirement,
 the accepted attack has every goaded creature attacking a PLAYER other than each player who goaded it -/
 theorem goad_attacks (D : DRules) (s : FC) (as c : ADecl)
-    (h : gate (withGoadG D) s (.attack as) = true)
-    (hc : c ∈ atkCands (withGoadG D) s) (hl : D.aRestr s c = true)
-    (hall : Req.count (attackRequirements (withGoadG D) s) c = (attackRequirements (withGoadG D) s).length) :
+    (h : gate D s (.attack as) = true)
+    (hc : c ∈ atkCands D s) (hl : D.aRestr s c = true)
+    (hall : Req.count (attackRequirements D s) c = (attackRequirements D s).length) :
     ∀ e ∈ s.cc.c.ps.s.g.goad, ∃ x ∈ as, x.1 = e.1 ∧ ∃ q, x.2 = .pl q ∧ q ≠ e.2.1 := by
-  have hm := accepted_max (withGoadG D) s as c h hc hl hall
+  have hm := accepted_max D s as c h hc hl hall
   have ha := GoadGame.all_obeyed _ _ hm
   intro e he
-  have h2 := ha _ (List.mem_append_left _ (goad_in_reqs D s e he).2)
+  have h2 := ha _ (goad_in_reqs D s e he).2
   simp only [reqOther, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h2
   obtain ⟨x, hx, h1, h3⟩ := h2
   refine ⟨x, hx, h1, ?_⟩
