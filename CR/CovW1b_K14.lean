@@ -431,6 +431,45 @@ example :
     let (before, after) := departureExample .exile
     (orderMergedExile before after 1 1 0 [5, 4]).isNone = true := by decide
 
+/-- 731.3e: after a card-only replacement has been selected, a nontoken
+merged permanent takes all components with it. For a token permanent,
+only the physical cards use the replacement destination. -/
+def cardOnlyMergedDestination (g : Game) (permanent component : GO)
+    (ordinary replacement : Zone) : Zone :=
+  if !mergedPermanentIsToken g permanent ||
+      (!component.token && !component.copy && !component.emblem) then replacement else ordinary
+
+/-- Include the battlefield identity and every physical component in the
+routing plan. The battlefield identity may represent a physical token
+even when the merged permanent's uppermost component is a card. -/
+def cardOnlyMergedMove (g : Game) (id : Nat) (ordinary replacement : Zone) :
+    List (Nat × Zone) :=
+  match findBf g id with
+  | none => []
+  | some permanent =>
+    let parts := g.objs.filter (fun o => o.partOf == some id && o.zone == .phased)
+    (permanent :: parts).map fun o =>
+      (o.p.id, cardOnlyMergedDestination g permanent o ordinary replacement)
+
+theorem nontoken_merged_replaces_all (g : Game) (permanent component : GO)
+    (ordinary replacement : Zone) (card : mergedPermanentIsToken g permanent = false) :
+    cardOnlyMergedDestination g permanent component ordinary replacement = replacement := by
+  simp [cardOnlyMergedDestination, card]
+
+theorem token_merged_keeps_token_destination (g : Game) (permanent component : GO)
+    (ordinary replacement : Zone) (token : mergedPermanentIsToken g permanent = true)
+    (physical : component.token = true) :
+    cardOnlyMergedDestination g permanent component ordinary replacement = ordinary := by
+  simp [cardOnlyMergedDestination, token, physical]
+
+example :
+    let g := (mergeStep 1 2 true).run mergeTokenExample
+    cardOnlyMergedMove g 1 .graveyard .exile = [(1, .exile), (2, .graveyard)] := by decide
+
+example :
+    let g := (mergeStep 1 2 false).run mergeTokenExample
+    cardOnlyMergedMove g 1 .graveyard .exile = [(1, .exile), (2, .exile)] := by decide
+
 /-- SCHEMA 713.8 / 731.3: once the permanent i a component belongs to has left the battlefield to zone z
 (its zone event is in the game's history), the SBA round puts the component card into z as a new card
 (owner's control, no longer a component), with its own zone event -/
