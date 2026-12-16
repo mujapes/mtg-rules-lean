@@ -495,9 +495,31 @@ def effLoop0 (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
     let original := (s.cc.c.ps.s.spellCopies.lookup k.1).map (·.original)
     R.effCtx s.pos.active R.table.n k (effChosen R s.chs s.kicks k s.dvs original)
 
-/-- core item 2 (614-616): every event of the resolving effect goes through the one replacement step on the
-game's rows (ReplGame.replT) -/
-def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI := ReplGame.replT (effLoop0 s R k)
+/-- The controller of the resolving spell or the recorded controller
+of the particular ability entry supplies its influence. -/
+def effectRangeController (s : FC) (key : Nat × Nat) : Option Nat :=
+  let waiting := s.cc.c.ps.s
+  let g := waiting.g
+  let source := objById g key.1
+  if source.any (planarTriggerExempt g) then none
+  else
+    (if isSpell key then source.map (·.p.ctrl) else recordedAbilityController waiting key).filter
+      fun controller => (combatRange g controller).isSome
+
+/-- 614–616, 801.10 and 801.13a: the ordinary replacement step also
+applies the resolving controller's range to the primitive instructions. -/
+def replaceLoopEffect (s : FC) (key : Nat × Nat) (effect : EffI) : EffI :=
+  match effectRangeController s key with
+  | none => ReplGame.replT effect
+  | some controller => ReplGame.rangedReplacement controller effect
+
+theorem replaceLoopEffect_without_range (s : FC) (key : Nat × Nat) (effect : EffI)
+    (unlimited : effectRangeController s key = none) :
+    replaceLoopEffect s key effect = ReplGame.replT effect := by
+  simp [replaceLoopEffect, unlimited]
+
+def effLoop (s : FC) (R : Rules) (k : Nat × Nat) : EffI :=
+  replaceLoopEffect s k (effLoop0 s R k)
 
 def rulesC (s : FC) (R : Rules) : Rules := { R with eff := effLoop s R }
 /-- 601.2f (R27): cost reductions (k generic) apply last, to the total with X, never below zero -/

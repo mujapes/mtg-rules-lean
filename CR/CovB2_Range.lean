@@ -330,6 +330,30 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
     (observe (configure (withSource phenomenon)) == [(10, 2)]) &&
     (observe (configure (withSource scheme))).isEmpty && (observe (withSource plane)).isEmpty
 
+#guard
+  let game : Game :=
+    { observerBoard with ext := fun tag => if tag == ReplGame.rTag then
+        [[-1, 0, 1, 1, 12, 0, 3, 2, 1, -1, 0]]
+      else observerBoard.ext tag }
+  let entry := (12, 2)
+  let state : GameValidAll.FC :=
+    { pos := ⟨1, 3, .main1⟩
+      cc := { c := { pools := List.replicate 4 {}
+                     ps := { active := 3, holder := 3, passes := 0
+                             s := { g := game, stack := [entry], etg := [(1, entry, [])]
+                                    eControllers := [(1, 0)] } } } } }
+  let rules : Rules :=
+    { table := ⟨4, by decide⟩, abil := fun _ => []
+      eff := fun _ => .prims 12 [.dmgPl 1 3 false, .life 2 2, .life 0 2]
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false
+      ab := fun _ => [], mab := fun _ => [], main := true }
+  let limited := (GameValidAll.effLoop state rules entry).run game
+  let ordinary := withCombatRanges game (fun _ => none)
+  let ordinaryState := { state with cc.c.ps.s.g := ordinary }
+  let unbounded := (GameValidAll.effLoop ordinaryState rules entry).run ordinary
+  limited.pls.map (·.life) == [22, 20, 20, 20] &&
+    unbounded.pls.map (·.life) == [22, 20, 19, 20]
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

@@ -158,7 +158,11 @@ theorem cascLoop_seatOK {n : Nat} (R : Rules) (g : Game) (chs) (sid : Nat) : (Di
 theorem rulesC_ok {n : Nat} (s : FC) (R : Rules) (hR : RulesOK n R) : RulesOK n (rulesC s R) := by
   refine ⟨fun k => ?_, hR.2.1, hR.2.2.1, hR.2.2.2⟩
   show (effLoop s R k).seatOK n
-  refine ReplKeep.replT_seat n _ ?_
+  suffices safe : (effLoop0 s R k).seatOK n by
+    unfold effLoop replaceLoopEffect
+    split
+    · exact ReplKeep.replT_seat n _ safe
+    · exact ReplKeep.rangedReplacement_seat n _ _ safe
   unfold effLoop0; split
   · exact cascLoop_seatOK _ _ _ _
   refine hR.2.2.2.1 _ _ _ _ ?_
