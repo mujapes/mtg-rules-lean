@@ -19,12 +19,24 @@ theorem enter_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n
     exact map_seats _ _ (by exact keepF _ (fun o => by unfold clearGO; split <;> simp)) h x hx
   · exact h
 
+private theorem phStep_seats {n : Nat} (ap : Nat) (g : Game) (h : Seats n g) :
+    Seats n (phStep ap g) := by
+  intro o' ho
+  obtain ⟨A, B, e⟩ := phStep_shape ap g
+  rw [e] at ho
+  obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho
+  simpa [phF] using h o hm
+
+private theorem untapPermanents_seats {n : Nat} (ap : Nat) (g : Game) (h : Seats n g) :
+    Seats n (untapPermanents ap g) := by
+  intro x hx
+  exact map_seats _ _ (keepF _ (fun o => by
+    unfold untapIn untapGO
+    split <;> (try split) <;> (try split) <;> (try split) <;> simp)) h x hx
+
 theorem enterP_seats {n : Nat} (p : TurnPos) (g : Game) (h : Seats n g) : Seats n (enterP p g) := by
   unfold enterP; split
-  · intro x hx
-    have h' : Seats n (phStep p.active g) := by
-      intro o' ho; obtain ⟨A, B, e⟩ := phStep_shape p.active g; rw [e] at ho; obtain ⟨o, hm, rfl⟩ := List.mem_map.mp ho; simpa [phF] using h o hm
-    exact map_seats _ _ (by exact keepF _ (fun o => by unfold untapIn untapGO; split <;> (try split) <;> (try split) <;> (try split) <;> simp)) h' x hx
+  · exact untapPermanents_seats _ _ (phStep_seats _ _ h)
   · exact enter_seats p g h
 
 /-- R37: the day/night transforms (dnTf) change no owner or controller -/
@@ -57,10 +69,13 @@ theorem entW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnP
   · split
     · exact h
     · refine tbaG_seats R p _ (loreG_seats p _ ?_)
-      show Seats n (dnEnter X p (enterP p s.g))
-      unfold dnEnter; split
-      · exact dnTf_seats X _ _ (enterP_seats p s.g h)
-      · exact enterP_seats p s.g h
+      show Seats n (enterPDN X p s.g)
+      unfold enterPDN; split
+      · rename_i isUntap
+        apply untapPermanents_seats
+        simp only [dnEnter, isUntap, ite_true]
+        exact dnTf_seats X _ _ (phStep_seats _ _ h)
+      · exact enter_seats p s.g h
 
 
 theorem thenW_seats {n : Nat} (R : Rules) (X : RCtx) (hX : RCtxOK n X) (p : TurnPos) (src : Option Nat) (s : WG) (h : Seats n s.g) :

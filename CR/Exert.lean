@@ -84,6 +84,6 @@ theorem exert_prevents_untap (g : Game) (ap : Nat) (o : GO)
 theorem exert_expires (g : Game) (ap player id : Nat)
     (turn : seatAllowed (phStep ap g) ap player = true) :
     [(player : Int), (id : Int)] ∉ (phUntap ap g).ext exertTag := by
-  simp [phUntap, expireExert, turn]
+  simp [phUntap, untapPermanents, expireExert, turn]
 
 end CR.Exert

@@ -111,12 +111,11 @@ theorem entW_fr (R : Rules) (X : RCtx) (hX : DrawNG P X) (p : TurnPos) (s : WG) 
   · split
     · fr_rfl
     · apply FR.same
-      show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).fcast = s.g.fcast
-      rw [show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).fcast = (loreG p (dnEnter X p (enterP p s.g))).fcast by unfold tbaG; split <;> rfl]
-      rw [show (loreG p (dnEnter X p (enterP p s.g))).fcast = (dnEnter X p (enterP p s.g)).fcast by unfold loreG; split <;> rfl]
-      rw [show (dnEnter X p (enterP p s.g)).fcast = (enterP p s.g).fcast by unfold dnEnter; split <;> rfl]
-      unfold enterP; split
-      · rfl
+      show (tbaG R p (loreG p (enterPDN X p s.g))).fcast = s.g.fcast
+      rw [show (tbaG R p (loreG p (enterPDN X p s.g))).fcast = (loreG p (enterPDN X p s.g)).fcast by unfold tbaG; split <;> rfl]
+      rw [show (loreG p (enterPDN X p s.g)).fcast = (enterPDN X p s.g).fcast by unfold loreG; split <;> rfl]
+      unfold enterPDN; split
+      · unfold dnEnter; split <;> rfl
       · show (enter p s.g).fcast = s.g.fcast; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
 

@@ -95,13 +95,14 @@ theorem entW_or (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : OR s (entW R X p
   · split
     · ck_rfl
     · intro e he hl
-      show e ∈ (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).ctleffs
-      rw [show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).ctleffs = (loreG p (dnEnter X p (enterP p s.g))).ctleffs by unfold tbaG; split <;> rfl]
-      rw [show (loreG p (dnEnter X p (enterP p s.g))).ctleffs = (dnEnter X p (enterP p s.g)).ctleffs by unfold loreG; split <;> rfl]
-      rw [show (dnEnter X p (enterP p s.g)).ctleffs = (enterP p s.g).ctleffs by unfold dnEnter; split <;> rfl]
-      revert e hl he; unfold enterP; split
+      show e ∈ (tbaG R p (loreG p (enterPDN X p s.g))).ctleffs
+      rw [show (tbaG R p (loreG p (enterPDN X p s.g))).ctleffs = (loreG p (enterPDN X p s.g)).ctleffs by unfold tbaG; split <;> rfl]
+      rw [show (loreG p (enterPDN X p s.g)).ctleffs = (enterPDN X p s.g).ctleffs by unfold loreG; split <;> rfl]
+      revert e hl he; unfold enterPDN; split
       · intro e he hl
-        simp only [phUntap, phStep, phEnd, List.mem_filter]
+        simp only [untapPermanents]
+        rw [show (dnEnter X p (phStep p.active s.g)).ctleffs = (phStep p.active s.g).ctleffs by unfold dnEnter; split <;> rfl]
+        simp only [phStep, phEnd, List.mem_filter]
         refine ⟨by simpa [phaseEvent, phaseOut, phaseIn] using he, ?_⟩
         revert hl; cases e.2.2 <;> simp [DDur.lasting, DDur.on]
       · exact fun e he hl => enter_ctl p s.g e he (DDur.lasting_eot _ hl)

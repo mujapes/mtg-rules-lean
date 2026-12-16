@@ -644,7 +644,7 @@ theorem scheme_main1 (R : Rules) (pos : TurnPos) (g : Game) (id : Nat) (rest : L
 initial trigger batch, after the turn-based roll has taken place. -/
 theorem visit_turn_trigger (R : Rules) (X : RCtx) (pos : TurnPos) (s : WG) (row id : Nat)
     (configured : R.tba = variantTba) (main : pos.step = .main1) :
-    let before := loreG pos (dnEnter X pos (enterP pos s.g))
+    let before := loreG pos (enterPDN X pos s.g)
     let ready := (entW0 R X pos s).g
     let roll := Event.roll pos.active 6 (before.dieO before.nRand 6) 1
     (archenemy before pos.active &&

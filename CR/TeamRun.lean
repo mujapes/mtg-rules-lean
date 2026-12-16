@@ -458,12 +458,11 @@ theorem entW_tr (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : TR s (entW R X p
   · split
     · tr_rfl
     · apply TR.same
-      show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).tk = s.g.tk
-      rw [show (tbaG R p (loreG p (dnEnter X p (enterP p s.g)))).tk = (loreG p (dnEnter X p (enterP p s.g))).tk by unfold tbaG; split <;> rfl]
-      rw [show (loreG p (dnEnter X p (enterP p s.g))).tk = (dnEnter X p (enterP p s.g)).tk by unfold loreG; split <;> rfl]
-      rw [show (dnEnter X p (enterP p s.g)).tk = (enterP p s.g).tk by unfold dnEnter; split <;> rfl]
-      unfold enterP; split
-      · rfl
+      show (tbaG R p (loreG p (enterPDN X p s.g))).tk = s.g.tk
+      rw [show (tbaG R p (loreG p (enterPDN X p s.g))).tk = (loreG p (enterPDN X p s.g)).tk by unfold tbaG; split <;> rfl]
+      rw [show (loreG p (enterPDN X p s.g)).tk = (enterPDN X p s.g).tk by unfold loreG; split <;> rfl]
+      unfold enterPDN; split
+      · unfold dnEnter; split <;> rfl
       · show (enter p s.g).tk = s.g.tk; unfold enter; split <;> first | rfl | (simp only [drawG]; split <;> rfl)
 
 

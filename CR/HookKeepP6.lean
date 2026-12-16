@@ -28,25 +28,29 @@ theorem entW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (hT : TbaHK R) (p : TurnP
     · exact window_hk _ _ _ _
   · split
     · exact HK.refl _
-    · have entered : XE s.g (enterP p s.g) := by
-        unfold enterP; split
-        · refine ⟨rfl, rfl, ?_⟩
-          simp only [phUntap, show KwSneak.sneakTgtTag ≠ exertTag by decide, if_false]
-          rfl
-        · unfold enter
+    · have entered : HK s.g (enterPDN X p s.g) := by
+        unfold enterPDN; split
+        · rename_i isUntap
+          let phased := phStep p.active s.g
+          let changed := dnEnter X p phased
+          have phase : XE s.g phased := by
+            exact ⟨rfl, rfl, rfl⟩
+          have night : HK phased changed := by
+            simp only [changed, dnEnter, isUntap, ite_true]
+            refine ⟨rfl, rfl, ?_⟩
+            rw [dnTf_ext_other _ _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
+            exact List.prefix_refl _
+          have untap : XE changed (untapPermanents p.active changed) := by
+            refine ⟨rfl, rfl, ?_⟩
+            simp [untapPermanents, show KwSneak.sneakTgtTag ≠ exertTag by decide]
+          exact (phase.hk.trans night).trans untap.hk
+        · apply XE.hk
+          unfold enter
           split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawG; split <;> first | exact ⟨rfl, rfl, rfl⟩ | (unfold drawEvG; split <;> exact ⟨rfl, rfl, rfl⟩))
-      have night : HK (enterP p s.g) (dnEnter X p (enterP p s.g)) := by
-        unfold dnEnter
-        split
-        · refine ⟨rfl, rfl, ?_⟩
-          rw [dnTf_ext_other _ _ _ _ (show KwSneak.sneakTgtTag ≠ StickerTrace.tag by decide)]
-          exact List.prefix_refl _
-        · exact HK.refl _
-      have lore : XE (dnEnter X p (enterP p s.g)) (loreG p (dnEnter X p (enterP p s.g))) := by
+      have lore : XE (enterPDN X p s.g) (loreG p (enterPDN X p s.g)) := by
         unfold loreG
         split <;> exact ⟨rfl, rfl, rfl⟩
-      exact ((entered.hk.trans night).trans lore.hk).trans (tbaG_hk R hT p _)
-
+      exact (entered.trans lore.hk).trans (tbaG_hk R hT p _)
 
 theorem thenW_hk (R : Rules) (X : RCtx) (hX : DrawHK X) (p : TurnPos) (src : Option Nat) (s : WG) : WK s (thenW R X p src s) := by
   unfold thenW; split

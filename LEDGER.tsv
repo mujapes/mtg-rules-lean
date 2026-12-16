@@ -884,7 +884,7 @@ rule	class	status	theorem	needs	note
 500.12	behaviour	proved	CovW3_K01c.between_steps	S500-General	W0b -> W3: missing hook: no events between steps needs a lemma that the step-advance branch of fcstep logs only the new step's TBA events (entW) — W3 turn edit | W3 open: no events between steps: the advance logs only the begin event and the TBA's events (begT/entW); statement not written | W3: a skipped step logs nothing; an entered step logs only its turn-based action's events and its begin event (no event between steps)
 501.1	behaviour	proved	CovW0_K01.beginning_order	S501-BeginningPhase	W0 K01: on fcstep/advanceG
 502.1	behaviour	proved	CovW3_K20.phasing_tba		audit 12-10: theorem is in a module with no import link to the game machine (standalone model): not counted until restated on the machine |  | W3: phase-in and phase-out sets read before the event (simultaneous, disjoint), TBA uses no stack
-502.2	behaviour	proved	DayNightLoop.stays		
+502.2	behaviour	proved-guarded	TurnBasedLoop.untap_step; DayNightLoop.stays		The main step-entry path applies day/night changes after phasing and before untapping. The card data supplies which permanents transform.
 502.2a	behaviour	proved	DayNightLoop.shared_day_becomes_night; shared_night_becomes_day; shared_no_designation; stored_is_used	B2	The untap step uses cast receipts from the previous shared turn. Day becomes night if no member of its active team cast a spell. Night becomes day only if one member cast at least two spells. A skipped untap step does not run the check.
 502.3	behaviour	proved	PhasingLoop.in_untaps		
 502.4	behaviour	proved	GameFlow.untap_no_priority		
@@ -2457,7 +2457,7 @@ rule	class	status	theorem	needs	note
 703.3	behaviour	proved	CovW3_K01b.advance_enters	needs theorem: TBAs before priority for every TBA step	W0b -> W3: missing hook: needs W3 loop lemmas: TBAs run in entW before priority (117.2c/703.3), no player has priority during resolution (117.2e), priority order (117.3), static abilities outside priority (117.2b) | W3: as 117.2c: TBA, then SBA/trigger window (settleC), then priority
 703.4	heading	open		S703-TurnBasedActions	W0 Part B: heading in sentence form, no machine behaviour
 703.4a	behaviour	proved	TurnBasedLoop.untap_step		
-703.4b	behaviour	proved	DayNightFace.untap_ts		
+703.4b	behaviour	proved-guarded	TurnBasedLoop.untap_step; DayNightFace.untap_ts		The day/night action sees the phased board and completes before untap eligibility is evaluated.
 703.4c	behaviour	partial	GameValidAll.declineUntap; PhasingLoop.declined_untap_keeps_tapped	S703-TurnBasedActions	The untap turn-based action honors a controller’s recorded choice to leave a permanent tapped if an active effect permits it. The same choice has no effect without the permission. Effects that limit the number of permanents that can untap still need a grouped selection.
 703.4d	behaviour	proved	TurnBasedLoop.draw_step		
 703.4e	behaviour	proved-guarded	CovW4_K34.scheme_main1	S703-TurnBasedActions	Entering the archenemy’s precombat main phase sets the top valid scheme in motion.

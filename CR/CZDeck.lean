@@ -1249,7 +1249,7 @@ theorem visit_main1 (rules : Rules) (pos : TurnPos) (g : Game)
 /-- 703.4g: the step-entry pipeline reads the game after its lore action. -/
 theorem visit_after_lore (rules : Rules) (X : RCtx) (pos : TurnPos) (s : WG)
     (configured : rules.tba = variantTba) (main : pos.step = .main1) :
-    let g := loreG pos (dnEnter X pos (enterP pos s.g))
+    let g := loreG pos (enterPDN X pos s.g)
     (archenemy g pos.active && (deck g kScheme pos.active).head?.any (ownedCommandScheme g pos.active)) = false →
       hasAttr g pos.active = true →
         (entW0 rules X pos s).g.evs = g.evs ++ [.roll pos.active 6 (g.dieO g.nRand 6) 1] := by

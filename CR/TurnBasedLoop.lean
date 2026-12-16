@@ -34,12 +34,12 @@ theorem shared_draw_seats (ap : Nat) (g : Game) (hs : teamTurns g = true) :
   intro seat
   simp [and_comm]
 
-/-- THEOREM (703.4a/b/c, 502.1-502.3): entering the untap step, phasing, untapping, then the day/night transforms (R34, CR/DayNightLoop) -/
+/-- THEOREM (703.4a/b/c, 502.1-502.3): entering the untap step, phasing, then the day/night transforms and untapping (R34, CR/DayNightLoop) -/
 theorem untap_step (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .untap) :
-    entW0 R X p s = { s with g := dnEnter X p (phUntap p.active s.g) } := by
-  simp [entW0, h, enterP, loreG, tbaG]
+    entW0 R X p s = { s with g := untapPermanents p.active (dnEnter X p (phStep p.active s.g)) } := by
+  simp [entW0, h, enterPDN, loreG, tbaG]
 
-/-- THEOREM (703.4b position, 502.2/502.3): the untap step's untapping reads the board after the phasing event -/
+/-- Phasing and untapping without a day/night update -/
 theorem phUntap_order (ap : Nat) (g : Game) :
     phUntap ap g = { phStep ap g with
       objs := (phStep ap g).objs.map (untapIn (phStep ap g) ap)
@@ -54,8 +54,7 @@ theorem cleanup_waits (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step 
 /-- THEOREM (703.4p): otherwise damage removal and the end of "this turn" effects happen at once -/
 theorem cleanup_acts (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) (h : p.step = .cleanup) (ho : turnOverMax R s.g p.active = false) :
     entW0 R X p s = { s with g := cleanupG s.g } := by
-  have hd : dnEnter X p (cleanupG s.g) = cleanupG s.g := by simp [dnEnter, flipT, h]
-  simp [entW0, h, ho, enterP, hd, enter, loreG, tbaG]
+  simp [entW0, h, ho, enterPDN, enter, loreG, tbaG]
 
 /-- In a cleanup that can proceed, the phase-entry action ends the
 effects marked to expire at end of turn. -/

@@ -92,6 +92,18 @@ example :
     optionalUntapExample.objs.map (fun o => (o.p.id, (untapIn optionalUntapExample 0 o).p.tapped)) =
       [(1, true), (2, false)] := by decide
 
+example :
+    let X : RCtx := { dnFlipL := fun _ g =>
+      if (findBf g 2).any (fun o => o.p.tapped) then [2] else [] }
+    let initial := { optionalUntapExample with
+      objs := (optionalUntapExample.objs.filter (·.p.id == 2)).map (fun o => { o with zone := .phased })
+      out := [(2, true)] }
+    let game := enterPDN X ⟨1, 0, .untap⟩ initial
+    game.tback.any (·.1 == 2) = true := by
+  simp [enterPDN, untapPermanents, dnEnter, dnTf, phStep, phEnd, phaseEvent, phaseIn, phaseOut,
+    goingOut, comingIn, optionalUntapExample, phaseReturnDue, phaseReturnSeat, phUntil, phUntilTag,
+    findBf, onBf, phz, attachedOut, faceTurnPermitted, downNow, faceTurnForbidden, faceTurnRestrictionTag, isMeldObject, Lay.meld, flipT]
+
 /-- the untap step of the loop: phasing, then the untap of the phased-in permanents -/
 theorem phUntap_objs (ap : Nat) (g : Game) : (phUntap ap g).objs = (phStep ap g).objs.map (untapIn (phStep ap g) ap) := rfl
 

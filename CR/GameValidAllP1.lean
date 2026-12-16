@@ -142,14 +142,15 @@ def untapIn (g : Game) (ap : Nat) (o : GO) : GO :=
   else if onBf o && (exertActive g ap o.p.id || declineUntap g o) then { o with p := o.p.clrF SB.Flag.sick }
   else untapGO o.p.ctrl o
 
-/-- 502.1, 502.3, and 805.4: after the phasing event, both active teammates
-untap the phased-in permanents they control. -/
-def phUntap (ap : Nat) (g : Game) : Game :=
-  let phased := phStep ap g
-  { phased with
-    objs := phased.objs.map (untapIn phased ap)
-    ext := fun tag => if tag = exertTag then expireExert phased ap else phased.ext tag
+/-- 502.3 and 805.4: untap the eligible permanents of the active player
+or active team after the earlier untap-step actions. -/
+def untapPermanents (ap : Nat) (g : Game) : Game :=
+  { g with
+    objs := g.objs.map (untapIn g ap)
+    ext := fun tag => if tag = exertTag then expireExert g ap else g.ext tag
     blkd := [] }
+
+def phUntap (ap : Nat) (g : Game) : Game := untapPermanents ap (phStep ap g)
 
 /-- the loop's turn-based action on entering a step: the untap step phases first -/
 def enterP (p : TurnPos) (g : Game) : Game := if p.step = .untap then phUntap p.active g else enter p g
@@ -227,16 +228,19 @@ theorem phStep_ok (ap : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
   · intro o' hm hz; obtain ⟨o, ho, rfl⟩ := back o' hm
     have := h6 o ho (hst o hz); simpa [phF, setGame] using this
 
+theorem untapPermanents_ok (ap : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (untapPermanents ap c.ps.s.g) c) ∧
+      Valid₆ (setGame (untapPermanents ap c.ps.s.g) c).ps.s := by
+  let edit := editG (untapIn c.ps.s.g ap) c
+  have inv := editG_inv (untapIn c.ps.s.g ap) (untapIn_pure _ ap) c h
+  have valid := editG_v6 (untapIn c.ps.s.g ap) (untapIn_pure _ ap) c h6
+  exact ⟨setGame_inv _ edit inv rfl rfl rfl,
+    v6_of_back edit.ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) valid⟩
+
 theorem phUntap_ok (ap : Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (phUntap ap c.ps.s.g) c) ∧ Valid₆ (setGame (phUntap ap c.ps.s.g) c).ps.s := by
-  have h' := phStep_ok ap c h h6
-  have r1 := editG_inv (untapIn (phStep ap c.ps.s.g) ap) (untapIn_pure _ ap) (setGame (phStep ap c.ps.s.g) c) h'.1
-  have r2 := editG_v6 (untapIn (phStep ap c.ps.s.g) ap) (untapIn_pure _ ap) (setGame (phStep ap c.ps.s.g) c) h'.2
-  have r1' : Inv (setGame (phUntap ap c.ps.s.g) (editG (untapIn (phStep ap c.ps.s.g) ap) (setGame (phStep ap c.ps.s.g) c))) :=
-    setGame_inv _ _ r1 rfl rfl rfl
-  have r2' : Valid₆ (setGame (phUntap ap c.ps.s.g) c).ps.s :=
-    v6_of_back (editG (untapIn (phStep ap c.ps.s.g) ap) (setGame (phStep ap c.ps.s.g) c)).ps.s _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) r2
-  exact ⟨r1', r2'⟩
+  have phased := phStep_ok ap c h h6
+  exact untapPermanents_ok ap (setGame (phStep ap c.ps.s.g) c) phased.1 phased.2
 
 theorem enterP_ok (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
     Inv (setGame (enterP p c.ps.s.g) c) ∧ Valid₆ (setGame (enterP p c.ps.s.g) c).ps.s := by
@@ -483,11 +487,21 @@ theorem dnTf_ok (X : RCtx) (l : List Nat) (c : CS) (h : Inv c) (h6 : Valid₆ c.
   ⟨setGame_inv_of_fresh_le _ c h (dnTf_idz X l _) (dnTf_fresh_le X l _) (dnTf_zt X l _),
    v6_of_back c.ps.s _ (keeps_of_map _ _ (dnTf_idz X l _).symm) (fun x hx _ => hx) h6⟩
 
-/-- 702.145c/f, 703.4b (R34, GAPS 341): entering the untap step, after the phasing event and untapping,
+/-- 702.145c/f, 703.4b (R34, GAPS 341): entering the untap step, after the phasing event and before untapping,
 the permanents the day/night of this turn transforms (card data X.dnFlipL, on the board of that moment);
 any other step: nothing. R37: with a new timestamp and the face data (dnTf) -/
 def dnEnter (X : RCtx) (p : TurnPos) (g : Game) : Game :=
   if p.step = .untap then dnTf X (X.dnFlipL X.dnNow g) g else g
+
+/-- 502.1–3: phase, apply the current day/night designation, then
+untap. Untap eligibility therefore sees the active face. -/
+def enterPDN (X : RCtx) (p : TurnPos) (g : Game) : Game :=
+  if p.step = .untap then untapPermanents p.active (dnEnter X p (phStep p.active g))
+  else enter p g
+
+theorem enterPDN_other (X : RCtx) (p : TurnPos) (g : Game) (other : p.step ≠ .untap) :
+    enterPDN X p g = dnEnter X p (enterP p g) := by
+  simp [enterPDN, dnEnter, enterP, other]
 
 /-- W3 (715.2, 702.1): the keyword flag of a chapter symbol (instance parameter = its chapter
 number N) in the parameterised keyword list; a Saga "with one or more chapter abilities" has one -/
@@ -599,7 +613,7 @@ def entW0 (R : Rules) (X : RCtx) (p : TurnPos) (s : WG) : WG :=
     window (wsys R.abil) R.table.n p.active { s with g := drawStepC X p.active s.g }
   -- 514.1 before 514.2: over maximum hand size, damage stays until the discard (discG)
   else if p.step = .cleanup && turnOverMax R s.g p.active then s
-  else { s with g := tbaG R p (loreG p (dnEnter X p (enterP p s.g))) }   -- W4: the variant turn-based action (tbaG); R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
+  else { s with g := tbaG R p (loreG p (enterPDN X p s.g)) }   -- W4: the variant turn-based action (tbaG); R31: 502.1/702.26a phasing in the untap step; R34: 703.4b/702.145c/f day/night transforms; W3: 505.4/703.4f lore counters
 
 /-- the day/night transforms keep every loop invariant (R34; R37: objects change in place, ids/zones kept) -/
 theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
@@ -607,6 +621,17 @@ theorem dnEnter_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ 
   unfold dnEnter; split
   · exact dnTf_ok X _ c h h6
   · exact ⟨h, h6⟩
+
+theorem enterPDN_ok (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (enterPDN X p c.ps.s.g) c) ∧ Valid₆ (setGame (enterPDN X p c.ps.s.g) c).ps.s := by
+  unfold enterPDN
+  split
+  · let phased := setGame (phStep p.active c.ps.s.g) c
+    have first := phStep_ok p.active c h h6
+    let face := setGame (dnEnter X p phased.ps.s.g) phased
+    have second := dnEnter_ok X p phased first.1 first.2
+    exact untapPermanents_ok p.active face second.1 second.2
+  · exact enter_ok p c h h6
 
 theorem loreO_idz (p : TurnPos) (g : Game) :
     (loreG p g).objs.map (fun o => (o.p.id, o.zone)) = g.objs.map (fun o => (o.p.id, o.zone)) := by
@@ -664,10 +689,9 @@ theorem entW0_ok (R : Rules) (X : RCtx) (p : TurnPos) (c : CS) (h : Inv c) (h6 :
     · exact window_v6 R.abil _ _ _ (v6_of_back c.ps.s _ f.2.2.1 (fun x hx _ => hx) h6)
   · split
     · exact ⟨h, h6⟩
-    · have e := enterP_ok p c h h6
-      have e2 := dnEnter_ok X p _ e.1 e.2
-      have e3 := loreG_ok p _ e2.1 e2.2
-      exact tbaG_ok R p _ e3.1 e3.2
+    · have e := enterPDN_ok X p c h h6
+      have lore := loreG_ok p _ e.1 e.2
+      exact tbaG_ok R p _ lore.1 lore.2
 
 /-- 603.7b: a delayed trigger's copies for these events: one per matching event if it has a
 duration, else once if any event matches -/
@@ -750,13 +774,13 @@ def phEvs (p : TurnPos) (g : Game) : List Event :=
 
 /-- Event batch emitted by the variant action after the lore step. -/
 def stepTbaEvents (R : Rules) (X : RCtx) (p : TurnPos) (g : Game) : List Event :=
-  let ready := loreG p (dnEnter X p (enterP p g))
+  let ready := loreG p (enterPDN X p g)
   if p.step = .main1 && R.tba.ok p ready p.active then R.tba.ev p.active ready else []
 
-/-- Day/night changes occur after phasing and untapping. Use the resulting
+/-- Day/night changes occur after phasing and before untapping. Use the resulting
 suffix so the step collects each transform without duplicating phasing events. -/
 def entryFaceTurnEvents (p : TurnPos) (before entered : Game) : List Event :=
-  if p.step = .untap then entered.evs.drop (enterP p before).evs.length else []
+  if p.step = .untap then entered.evs.drop (phStep p.active before).evs.length else []
 
 /-- Check the board after the step's turn-based action and event collection. -/
 def queueStateTriggers (s : WG) : WG :=
