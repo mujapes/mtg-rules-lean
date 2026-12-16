@@ -811,6 +811,10 @@ def exileCastCosts (player spell : Nat) (before : Game) (cards : List Nat) : Gam
     exileCastCosts player spell g [] = g := by
   simp [exileCastCosts, exGy]
 
+theorem exileCastCosts_outside (player spell : Nat) (g : Game) (cards : List Nat) :
+    (exileCastCosts player spell g cards).outside = g.outside :=
+  exGy_outside player cards g
+
 def xsCast (R : Rules) (pl : Nat) (c c' : CS) : CS :=
   if c'.ps.s.g.fresh = c.ps.s.g.fresh then c'
   else { c' with ps := { c'.ps with s := { c'.ps.s with g := exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) } } }

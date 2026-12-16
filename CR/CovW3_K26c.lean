@@ -23,7 +23,12 @@ theorem holder_leaves (ext : Nat → List (List Int)) (pls : List SB.Pl) (apl ta
   · unfold CovW3_K26.nextIn UNowPT.nextTitleSeat at hq; exact List.find?_some hq
   · have h1 : inGame pls apl = false := hall apl
     have h2 : CovW3_K26.nextIn pls apl = none := by
-      unfold CovW3_K26.nextIn UNowPT.nextTitleSeat; rw [List.find?_eq_none]; intro x _; rw [hall x]; decide
+      unfold CovW3_K26.nextIn UNowPT.nextTitleSeat
+      rw [List.find?_eq_none]
+      intro x _
+      change inGame pls x ≠ true
+      rw [hall x]
+      decide
     simp [holderF, holderV, UNowPT.titleHolder, hl, hout, h1, h2]
 
 /-- the city's blessing: extension-store tag 68 rows [player] (a designation for the rest of the game) -/
