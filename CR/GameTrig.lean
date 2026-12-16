@@ -87,10 +87,20 @@ private def triggerDamageObjectInRange (g : Game) (source : GO) (dealer : Nat) :
   dealer == source.p.id ||
     (ReplGame.damageObjectController g dealer).any (combatSeatInRange g (trigCtl source))
 
+/-- Rows registered by the Planechase configuration. -/
+def planeswalkingRowTag : Nat := 105
+
+/-- 801.18: planes and phenomena in the supported multiplayer
+Planechase variants observe trigger events across the table. -/
+def planarTriggerExempt (g : Game) (source : GO) : Bool :=
+  decide (2 < g.pls.length) && !(g.ext planeswalkingRowTag).isEmpty &&
+    source.zone == .command &&
+    (source.p.hasType SB.CT.plane || source.p.hasType SB.CT.phenomenon)
+
 /-- 801.7/801.7a: inspect the participants in each supported event in the
 observation chosen by 603.10. A combined block event includes both creatures. -/
 def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
-  if (combatRange g (trigCtl source)).isNone then true
+  if planarTriggerExempt g source || (combatRange g (trigCtl source)).isNone then true
   else
     match event with
     | .blocks blocker attacker =>
@@ -128,6 +138,11 @@ def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
       if (objById g first).isSome then triggerObjectInRange g source first
       else triggerObjectInRange g source first || triggerObjectInRange g source alternate
     | _ => true
+
+theorem planar_trigger_events_unrestricted (g : Game) (source : GO) (event : Event)
+    (exempt : planarTriggerExempt g source = true) :
+    triggerEventInRange g source event = true := by
+  simp [triggerEventInRange, exempt]
 
 @[simp] theorem self_blocks_summary_in_range (g : Game) (source : GO) :
     triggerEventInRange g source (.becomesBlocked source.p.id) = true := by

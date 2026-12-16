@@ -303,6 +303,20 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
   (casts.map (·.ab) == [(10, 4)]) && distantWard.isEmpty &&
     (nearbyWard.map (·.ab) == [(10, wardKey (ecode (11, 0)) 2)])
 
+#guard
+  let source := triggerObserver 10 0
+  let plane := { source with zone := .command, p.ctype := 2 ^ SB.CT.plane }
+  let phenomenon := { source with zone := .command, p.ctype := 2 ^ SB.CT.phenomenon }
+  let scheme := { source with zone := .command, p.ctype := 2 ^ SB.CT.scheme }
+  let withSource := fun o => { observerBoard with objs := o :: observerBoard.objs.drop 1 }
+  let watch (o : GO) : List GPat := if o.p.id == 10 then [fun _ _ => true] else []
+  let observe := fun game => (collect watch game game [.cast 12 12 2]).map (·.ab)
+  let configure := fun (game : Game) =>
+    { game with ext := fun tag => if tag == planeswalkingRowTag then [[0]] else game.ext tag }
+  (observe (configure (withSource plane)) == [(10, 2)]) &&
+    (observe (configure (withSource phenomenon)) == [(10, 2)]) &&
+    (observe (configure (withSource scheme))).isEmpty && (observe (withSource plane)).isEmpty
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

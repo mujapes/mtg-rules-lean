@@ -942,7 +942,7 @@ def encRow : GV → Event → List (Nat × Nat) := fun v e =>
 
 /-- The registered row distinguishes the inherent planeswalking ability
 from other game-trigger rows on the stack. -/
-def planeswalkingRowTag : Nat := 105
+abbrev planeswalkingRowTag := Gm.planeswalkingRowTag
 
 def isPlaneswalkingEntry (g : Game) (entry : Nat × Nat) : Bool :=
   isGT entry && (g.ext planeswalkingRowTag).contains [(ktJ entry : Int)]
