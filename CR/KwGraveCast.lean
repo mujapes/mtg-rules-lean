@@ -67,6 +67,18 @@ theorem flashback_marked (R : Rules) (kw : Nat → Option GyKw) (hR : R.gyc = gy
   rw [gx_some R g pl i nm (some j) true hu (by rw [hR]; simp [gycOf, hk, perm]), castMark_ext, cxMark_other _ _ _ h11]
   exact mark_exile_row pl i g
 
+/-- Jump-start uses the mana cost but still records the exile replacement for
+the new spell when its graveyard permission is used. -/
+theorem jumpStart_marked (R : Rules) (kw : Nat → Option GyKw) (hR : R.gyc = gycOf kw)
+    (g : Game) (pl i nm : Nat) (hk : kw nm = some .jumpstart)
+    (hu : gyUse R g pl i = true) (fd : Bool) (sp : Nat) (ad : List Nat)
+    (h11 : ∀ r ∈ R.castExt nm none g.fresh, r.1 ≠ 11) :
+    (castMark R fd none nm g sp ad (gxOf R g pl i nm none)).ext 11 =
+      g.ext 11 ++ [[Int.ofNat g.fresh]] := by
+  rw [gx_some R g pl i nm none true hu (by rw [hR]; simp [gycOf, hk, perm]),
+    castMark_ext, cxMark_other _ _ _ h11]
+  exact mark_exile_row pl i g
+
 /-- 702.138a/702.81a: an escape or retrace card cast from the graveyard carries no exile row: it goes
 where it would go (an escaped permanent spell resolves onto the battlefield, a retraced spell to the graveyard) -/
 theorem not_exiled (R : Rules) (kw : Nat → Option GyKw) (hR : R.gyc = gycOf kw) (g : Game) (pl i nm : Nat) (k : GyKw)
