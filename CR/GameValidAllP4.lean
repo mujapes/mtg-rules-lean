@@ -1231,6 +1231,12 @@ theorem beginningCombatDefender_is_live_opponent (g : Game) (ap defender : Nat) 
     · contradiction
   simpa [combatDefenderCandidates, Bool.and_eq_true] using member
 
+/-- Firebending mana survives step changes inside one combat phase.
+A skipped end-of-combat step must still empty it on leaving that combat. -/
+def keepKOnAdvance (source destination : Step) (c : CS) : Nat → Nat :=
+  keepK (inCombatS source &&
+    (inCombatS destination && decide (destination ≠ .beginCombat) || decide (destination = .endCombat))) c
+
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
     (s : FC) (i : FIn) : FC :=
@@ -1249,8 +1255,8 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
              chosenCombatDefender := beginningCombatDefender f.ps.s.g f.pos.active f.pos.step f.ps.stepDone }
     let nextC := settleC R { s.cc.c with
       ps := f.ps
-      pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools
-      fireK := keepK (inCombatS s.pos.step) s.cc.c }
+      pools := emptyPoolsK (keepKOnAdvance s.pos.step f.pos.step s.cc.c) s.cc.c.pools
+      fireK := keepKOnAdvance s.pos.step f.pos.step s.cc.c }
     let nextCombat := prune { cc0 with c := nextC }
     let newTurn := f.pos.turn != s.pos.turn
     { pos := f.pos, again := f.again,
@@ -1468,8 +1474,8 @@ theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FC
       dsimp only at ei ev ⊢
       rw [start_eq] at ei ev
       exact ⟨ei.1, ei.2.1, ei.2.2, ev⟩
-    have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } ∧
-        Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } : CS).ps.s := by
+    have e' : Inv { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c) s.cc.c.pools, fireK := keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c } ∧
+        Valid₆ ({ s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c) s.cc.c.pools, fireK := keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c } : CS).ps.s := by
       unfold advStepX; dsimp only
       by_cases hk : skipsAt R a (fsOf s) = true
       · simp only [hk, ite_true]; exact ⟨hq, hv⟩

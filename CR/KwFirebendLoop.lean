@@ -1,5 +1,5 @@
 import CR.GameCast
-import CR.GameValidAllP3
+import CR.GameValidAllP4
 /-!
 # CR 702.189a firebending (R42, GAPS 338 (2))
 "Whenever this creature attacks, add N {R}. This mana doesn't empty from your mana pool until end
@@ -64,4 +64,18 @@ theorem loop_keep (c : CS) (q : Nat) (hq : q < c.pools.length) :
 theorem loop_empty (c : CS) : ∀ m ∈ emptyPoolsK (keepK false c) c.pools, m = {} := by
   intro m hm; simp only [emptyPoolsK, keepK, Bool.false_eq_true, ↓reduceIte, List.mem_mapIdx] at hm
   obtain ⟨_, _, rfl⟩ := hm; rfl
+/-- The combat phase has ended even when its last step was skipped. -/
+theorem combat_exit_empties_fire_mana (source : Step) (c : CS) :
+    emptyPoolsK (keepKOnAdvance source .main2 c) c.pools = emptyPools c.pools := by
+  rw [show keepKOnAdvance source .main2 c = (fun _ => 0) by simp [keepKOnAdvance, inCombatS] <;> rfl]
+  exact emptyPoolsK_default _
+
+theorem new_combat_has_no_previous_fire_mana (source : Step) (c : CS) :
+    emptyPoolsK (keepKOnAdvance source .beginCombat c) c.pools = emptyPools c.pools := by
+  rw [show keepKOnAdvance source .beginCombat c = (fun _ => 0) by simp [keepKOnAdvance, inCombatS] <;> rfl]
+  exact emptyPoolsK_default _
+
+theorem entering_end_combat_keeps_fire_mana (c : CS) :
+    keepKOnAdvance .damage .endCombat c = keepK true c := rfl
+
 end CR.Gm

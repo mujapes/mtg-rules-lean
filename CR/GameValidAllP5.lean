@@ -185,7 +185,7 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · exact h.2
     · have hp : (pnext R a (fsOf s)).active < R.table.n := by
         exact pnext_active_lt R a (fsOf s) h.2 (advanceG_active_lt _ hn _ _ _ h.2)
-      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepK (inCombatS s.pos.step) s.cc.c) s.cc.c.pools, fireK := keepK (inCombatS s.pos.step) s.cc.c } := by
+      have h1 : PrioOK R.table.n { s.cc.c with ps := (advStepX R (skipX R s X) a (fsOf s)).ps, pools := emptyPoolsK (keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c) s.cc.c.pools, fireK := keepKOnAdvance s.pos.step (advStepX R (skipX R s X) a (fsOf s)).pos.step s.cc.c } := by
         unfold advStepX; dsimp only
         by_cases hk : skipsAt R a (fsOf s) = true
         · simp only [hk, ite_true]; exact ⟨hp, hp, hn⟩

@@ -2427,7 +2427,7 @@ rule	class	status	theorem	needs	note
 702.188	heading	open			
 702.188a	behaviour	proved	CovSweep_Cost.web_tapped		SWEEP: proved on the machine (CovSweep_Cost.web_tapped)
 702.189	heading	open			
-702.189a	behaviour	proved	KwFirebendLoop.emptyF_keep		
+702.189a	behaviour	proved	KwFirebendLoop.emptyF_keep; KwFirebendLoop.combat_exit_empties_fire_mana; KwFirebendLoop.new_combat_has_no_previous_fire_mana		Retained red mana survives combat step changes and empties at the combat boundary.
 702.189b	behaviour	open		BK/702.189-Firebending	cited only in module header KwActs | W3 open: firebending adds mana to a pool (CS), which no effect can reach (as 702.24a)
 702.190	heading	open			
 702.190a	behaviour	proved-guarded	GameValidAll.sneak_needs_blocker_step; GameValidAll.sneak_needs_unblocked_attacker; GameValidAll.sneak_gate_normal	BK/702.190-Sneak	The canonical cast gates the selected Sneak alternative to the caster’s declare-blockers step after declarations, with instant timing and a configured return choice whose first creature is controlled by the caster and remains unblocked. Other casting choices retain their normal timing.
