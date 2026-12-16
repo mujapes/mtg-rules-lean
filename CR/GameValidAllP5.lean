@@ -111,13 +111,15 @@ theorem fcAfterMove_prio (R ctr cpy dest tgt legal X ap m) (before after : CC)
   exact fcAgain_prio R ctr cpy dest tgt legal X ap _
     (fcRound_prio R ctr cpy dest tgt legal X ap before _ (ha _ (hw _ _ h)))
 
+private theorem capply_prio (R ctr cpy dest tgt legal X m) (cc : CC)
+    (h : PrioOK R.table.n cc.c) : PrioOK R.table.n (capply R ctr cpy dest tgt legal X m cc).c := by
+  unfold capply; split
+  · exact cmove_prio R ctr cpy dest tgt legal X m (costIn cc) h
+  · exact cmove_prio R ctr cpy dest tgt legal X m cc h
+
 theorem fcAct_prio (R ctr cpy dest tgt legal X ap m) (cc : CC) (h : PrioOK R.table.n cc.c) :
-    PrioOK R.table.n (fcAct R ctr cpy dest tgt legal X ap m cc).c := by
-  have moved : PrioOK R.table.n (capply R ctr cpy dest tgt legal X m cc).c := by
-    unfold capply; split
-    · exact cmove_prio R ctr cpy dest tgt legal X m (costIn cc) h
-    · exact cmove_prio R ctr cpy dest tgt legal X m cc h
-  exact fcAfterMove_prio R ctr cpy dest tgt legal X ap m cc _ moved
+    PrioOK R.table.n (fcAct R ctr cpy dest tgt legal X ap m cc).c :=
+  fcAfterMove_prio R ctr cpy dest tgt legal X ap m cc _ (capply_prio R ctr cpy dest tgt legal X m cc h)
 
 /-- A relation preserved by a completed move remains true after its
 events and triggers have been processed. -/
@@ -155,6 +157,45 @@ theorem fcAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c 
     · exact hm m c
   exact fcAfterMove_rel Rel trans R ctr cpy dest tgt legal X ap m cc _ (hc cc) hm ht hw ha
 
+theorem fcCastAct_prio (R ctr cpy dest tgt legal X ap pl card required choice cc result)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result)
+    (h : PrioOK R.table.n cc.c) : PrioOK R.table.n result.c := by
+  rcases fcCastAct_cases R ctr cpy dest tgt legal X ap pl card required choice cc result success with
+    rfl | ⟨_, _, rfl⟩
+  · exact fcAct_prio R ctr cpy dest tgt legal X ap _ cc h
+  · let move := CMove.t (.base (.cast pl card))
+    have moved := capply_prio R ctr cpy dest tgt legal X move cc h
+    exact fcAfterMove_prio R ctr cpy dest tgt legal X ap move cc _ moved
+
+private theorem fcCastAct_prio_of_result (R ctr cpy dest tgt legal X ap pl card required choice cc)
+    (s : FC) (n : Nat)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some s.cc)
+    (seats : R.table.n = n) (h : PrioOK n cc.c) (active : s.pos.active < n) : FCPrio n s := by
+  subst n
+  exact ⟨fcCastAct_prio R ctr cpy dest tgt legal X ap pl card required choice cc s.cc success h, active⟩
+
+theorem fcCastAct_rel (Rel : WG → WG → Prop) (trans : ∀ {a b c : WG}, Rel b c → Rel a b → Rel a c)
+    (R ctr cpy dest tgt legal X ap pl card required choice cc result)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result)
+    (hm : ∀ (m : CMove) (cc : CC), Rel cc.c.ps.s (m.apply R ctr cpy dest tgt legal X cc).c.ps.s)
+    (ht : ∀ (pre : Game) (cc : CC), Rel cc.c.ps.s (trigC R.abil R.tmore R.tonce pre cc).c.ps.s)
+    (hw : ∀ (cc : CC) es, Rel cc.c.ps.s (withEvs cc es).c.ps.s)
+    (ha : ∀ cc : CC, Rel cc.c.ps.s (annW tgt legal (tchPrune R.trinst cc)).c.ps.s)
+    (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → k ≠ ReplGame.rTag → e k = w.g.ext k) →
+      Rel w { w with g := { w.g with ext := e } })
+    (hp : ∀ (w : WG) effect, PayE pl effect → Rel w { w with g := tokGone (effect.run w.g) }) :
+    Rel cc.c.ps.s result.c.ps.s := by
+  rcases fcCastAct_cases R ctr cpy dest tgt legal X ap pl card required choice cc result success with
+    rfl | ⟨effect, valid, rfl⟩
+  · exact fcAct_rel Rel trans R ctr cpy dest tgt legal X ap _ cc hm ht hw ha h93
+  · let move := CMove.t (.base (.cast pl card))
+    let cast := capply R ctr cpy dest tgt legal X move cc
+    have moved : Rel cc.c.ps.s cast.c.ps.s :=
+      trans (h93 _ _ (fun k hk row => by simp [hk, row]))
+        (trans (hm move (costIn cc)) (h93 _ _ (fun k hk row => by simp [hk, row])))
+    exact fcAfterMove_rel Rel trans R ctr cpy dest tgt legal X ap move cc _
+      (trans (hp cast.c.ps.s effect valid) moved) hm ht hw ha
+
 /-- fcAct_prio for a result state given by its cc (R27: the castC branch, whose input is marked face down) -/
 theorem fcAct_prio2 (R' : Rules) (ctr cpy dest tg' legal X ap m) (cc : CC) (s2 : FC) (n : Nat)
     (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hT : R'.table.n = n) (hc : PrioOK n cc.c)
@@ -171,6 +212,7 @@ private theorem upReady_prio (R : Rules) (cc : CC) (pl i : Nat) (h : PrioOK R.ta
     PrioOK R.table.n (upReady R cc pl i).c := by
   exact h
 
+set_option maxHeartbeats 1000000 in
 theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPrio R.table.n s) :
     FCPrio R.table.n (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hn := R.table.hn
@@ -232,8 +274,11 @@ theorem fcstep_prio (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCPri
       · split
         · rename_i o _ _
           split
-          · exact fcAct_prio2 _ ctr cpy dest _ legal X _ _ _ _ _ rfl rfl
-              (fdIn_prio _ _ _ o.p.name s.cc.c _ _ _ _ _ _ _ h.1) h.2
+          · split
+            · exact h
+            · rename_i _ success
+              refine fcCastAct_prio_of_result _ ctr cpy dest _ legal X _ _ _ _ _ _ _ _ success rfl ?_ h.2
+              exact fdIn_prio _ _ _ o.p.name s.cc.c _ _ _ _ _ _ _ h.1
           · exact h
         · exact h
     · exact hcm _ _ _ rfl

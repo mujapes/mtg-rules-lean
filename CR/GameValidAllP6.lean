@@ -193,6 +193,14 @@ theorem fcstep_settled_gsa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) 
   · exact fun _ => game_window_ready R.abil R.table.n s.pos.active _
   · exact h
 
+theorem fcCastAct_settled (R ctr cpy dest tgt legal X ap pl card required choice cc result)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result) :
+    Gm.applies result.c.ps.s.g = false ∧ result.c.ps.s.pend = [] := by
+  rcases fcCastAct_cases R ctr cpy dest tgt legal X ap pl card required choice cc result success with
+    rfl | ⟨_, _, rfl⟩
+  · exact fcAct_settled R ctr cpy dest tgt legal X ap _ cc
+  · exact siegePriorityWindow_ready R.abil R.table.n ap _
+
 theorem fcstep_settled_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Settled s) (hd : ¬ s.cc.c.ps.stepDone = true) :
     Settled (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), Settled { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
@@ -220,7 +228,10 @@ theorem fcstep_settled_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h :
     · exact h
     · split
       · split
-        · exact fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _
+        · split
+          · exact h
+          · rename_i result success
+            exact fun _ => fcCastAct_settled _ ctr cpy dest _ legal X s.pos.active _ _ _ _ _ result success
         · exact h
       · exact h
   · exact hcm _ _ _
@@ -252,7 +263,10 @@ theorem fcstep_same_or_settled (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
       · exact Or.inl rfl
       · split
         · split
-          · exact Or.inr (fun _ => fcAct_settled _ ctr cpy dest _ legal X s.pos.active _ _)
+          · split
+            · exact Or.inl rfl
+            · rename_i result success
+              exact Or.inr (fun _ => fcCastAct_settled _ ctr cpy dest _ legal X s.pos.active _ _ _ _ _ result success)
           · exact Or.inl rfl
         · exact Or.inl rfl
     · unfold fcstep; dsimp only

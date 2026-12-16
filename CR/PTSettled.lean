@@ -66,6 +66,14 @@ theorem fcstep_boardL_gsa (R ctr cpy dest tgt legal X a) (s : FC) (pl k : Nat) (
   · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _
   · exact h
 
+theorem fcCastAct_boardL (R ctr cpy dest tgt legal X ap pl card required choice cc result)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result) :
+    result.c.ps.stepDone = false → Gm.setPT result.c.ps.s.pt result.c.ps.s.g = result.c.ps.s.g := by
+  rcases fcCastAct_cases R ctr cpy dest tgt legal X ap pl card required choice cc result success with
+    rfl | ⟨_, _, rfl⟩
+  · exact fun _ => fcAct_boardL R ctr cpy dest tgt legal X ap _ cc
+  · exact fun _ => CR.PTGame.window_board_layered R.abil R.table.n ap _
+
 theorem fcstep_boardL_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : BoardL s) (hd : ¬ s.cc.c.ps.stepDone = true) :
     BoardL (fcstep R ctr cpy dest tgt legal X a s i) := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), BoardL { s with cc := fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc } :=
@@ -95,7 +103,10 @@ theorem fcstep_boardL_in (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : 
     · exact h
     · split
       · split
-        · exact fun _ => fcAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _
+        · split
+          · exact h
+          · rename_i result success
+            exact fcCastAct_boardL _ ctr cpy dest _ legal X s.pos.active _ _ _ _ _ result success
         · exact h
       · exact h
   · exact hcm _ _ _
@@ -120,7 +131,7 @@ theorem gstep_boardL (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : Boar
   · exact h
   · split
     · exact fcstep_boardL R ctr cpy dest tgt legal X a s _ h
-    · exact fcstepF_or BoardL R ctr cpy dest tgt legal X a (fun s i h => fcstep_boardL R ctr cpy dest tgt legal X a s i h) (fun s i hi hd => fcstep_put_or R ctr cpy dest tgt legal X a s i (fun cc => cc.c.ps.stepDone = false → Gm.setPT cc.c.ps.s.pt cc.c.ps.s.g = cc.c.ps.s.g) (fun R' tg' m cc _ => fcAct_boardL R' ctr cpy dest tg' legal X s.pos.active m cc) (fun cc _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _) hi hd) s i h   -- R96
+    · exact fcstepF_or BoardL R ctr cpy dest tgt legal X a (fun s i h => fcstep_boardL R ctr cpy dest tgt legal X a s i h) (fun s i hi hd => fcstep_put_or R ctr cpy dest tgt legal X a s i (fun cc => cc.c.ps.stepDone = false → Gm.setPT cc.c.ps.s.pt cc.c.ps.s.g = cc.c.ps.s.g) (fun R' tg' pl card required choice cc result success => fcCastAct_boardL R' ctr cpy dest tg' legal X s.pos.active pl card required choice cc result success) (fun cc _ => CR.PTGame.window_board_layered R.abil R.table.n s.pos.active _) hi hd) s i h   -- R96
 
 theorem grun_boardL (R ctr cpy dest tgt legal X a) : ∀ (is : List FIn) (s : FC),
     BoardL s → BoardL (grun R ctr cpy dest tgt legal X a is s)

@@ -14,6 +14,8 @@ On the loop: card data `Rules.gyc nm = some (alt, ex)`; the castC input looks th
 `gyP` (its owner's permission row [pl, id] in Game.ext 10 added only when nothing else lets pl cast it),
 forces the alternative cost (`gyChoiceOK`), and as the cast goes through `castMark` records the row and,
 for an exiling permission, the row [spell id] in Game.ext 11 that `leaveStack` reads (`exZ`).
+For retrace and jump-start, `fcCastAct` pays the selected discard before collecting triggers.
+A failed payment returns the original cast-loop state.
 -/
 namespace CR.GraveCastLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll

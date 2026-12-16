@@ -248,21 +248,47 @@ theorem withEvs_objs (cc : CC) (es) : (withEvs cc es).c.ps.s.g.objs = cc.c.ps.s.
 theorem annW_objs (tgt legal) (cc : CC) : (annW tgt legal cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 theorem prune_objs (gr) (cc : CC) : (tchPrune gr cc).c.ps.s.g.objs = cc.c.ps.s.g.objs := rfl
 
-theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
-    (ctr cpy dest tgt legal ap m) (cc : CC) (h : Seats n cc.c.ps.s.g) :
-    Seats n (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
-  -- Seats only reads `objs`: pass through trigC/annW/withEvs by objs equalities, so no
-  -- unification compares whole games through fcAct's definition
-  have h1 : Seats n (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g := by
-    unfold capply; split
-    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m (costIn cc) h
-    · exact cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
-  have ha := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) (seats_objs (withEvs_objs _ _) h1))
+theorem fcAfterMove_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
+    (ctr cpy dest tgt legal ap m) (cc after : CC) (h : Seats n after.c.ps.s.g) :
+    Seats n (fcAfterMove R ctr cpy dest tgt legal X ap m cc after).c.ps.s.g :=
+  have ha := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) (seats_objs (withEvs_objs _ _) h))
   have h2 := cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
     (seats_objs (trigC_objs R.abil R.tmore R.tonce cc.c.ps.s.g _) ha)
   have hb := seats_objs (annW_objs tgt legal _) (seats_objs (prune_objs R.trinst _) h2)
   cmove_seats R hR X hX ctr cpy dest tgt legal (.t (.check R.table.n ap)) _
     (seats_objs (trigC_objs R.abil R.tmore R.tonce _ _) hb)
+
+private theorem capply_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
+    (ctr cpy dest tgt legal m) (cc : CC) (h : Seats n cc.c.ps.s.g) :
+    Seats n (capply R ctr cpy dest tgt legal X m cc).c.ps.s.g := by
+  unfold capply; split
+  · exact cmove_seats R hR X hX ctr cpy dest tgt legal m (costIn cc) h
+  · exact cmove_seats R hR X hX ctr cpy dest tgt legal m cc h
+
+theorem fcAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
+    (ctr cpy dest tgt legal ap m) (cc : CC) (h : Seats n cc.c.ps.s.g) :
+    Seats n (fcAct R ctr cpy dest tgt legal X ap m cc).c.ps.s.g :=
+  fcAfterMove_seats R hR X hX ctr cpy dest tgt legal ap m cc _
+    (capply_seats R hR X hX ctr cpy dest tgt legal m cc h)
+
+theorem fcCastAct_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : RCtxOK n X)
+    (ctr cpy dest tgt legal ap pl card required choice) (cc result : CC)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result)
+    (h : Seats n cc.c.ps.s.g) : Seats n result.c.ps.s.g := by
+  rcases fcCastAct_cases R ctr cpy dest tgt legal X ap pl card required choice cc result success with
+    rfl | ⟨effect, valid, rfl⟩
+  · exact fcAct_seats R hR X hX ctr cpy dest tgt legal ap _ cc h
+  · let move := CMove.t (.base (.cast pl card))
+    have moved := capply_seats R hR X hX ctr cpy dest tgt legal move cc h
+    exact fcAfterMove_seats R hR X hX ctr cpy dest tgt legal ap move cc _
+      (tokGone_seats _ (EffI.run_seats effect _ (payE_seatOK valid) moved))
+
+private theorem fcCastAct_seats_of_result {n : Nat} (R : Rules) (X : RCtx)
+    (ctr cpy dest tgt legal ap pl card required choice) (cc : CC) (s : FC)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some s.cc)
+    (rules : RulesOK n R) (ctx : RCtxOK n X) (h : Seats n cc.c.ps.s.g) :
+    Seats n s.cc.c.ps.s.g :=
+  fcCastAct_seats R rules X ctx ctr cpy dest tgt legal ap pl card required choice cc s.cc success h
 
 /-- fcAct_seats for a result given by its cc (R27: the face-down marked castC input) -/
 theorem fcAct_seats2 {n : Nat} (R : Rules) (X : RCtx) (ctr cpy dest tgt legal ap m) (cc : CC) (s2 : FC)
@@ -331,8 +357,11 @@ theorem fcstep_seats {n : Nat} (R : Rules) (hR : RulesOK n R) (X : RCtx) (hX : R
       · split
         · rename_i o _ _
           split
-          · exact fcAct_seats2 _ X ctr cpy dest _ legal s.pos.active _ _ _ rfl hRC hX
-              (fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h)
+          · split
+            · exact h
+            · rename_i _ success
+              refine fcCastAct_seats_of_result _ X ctr cpy dest _ legal s.pos.active _ _ _ _ _ _ success hRC hX ?_
+              exact fdIn_seats _ _ _ o.p.name s.cc.c _ _ _ _ _ _ h
           · exact h
         · exact h
     · exact hcm _ _ _ hRC

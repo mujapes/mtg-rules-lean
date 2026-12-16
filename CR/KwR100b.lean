@@ -23,7 +23,9 @@ theorem cast_records (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg 
   · rename_i hc
     simp only [Bool.and_eq_true] at hc
     split
-    · exact Or.inr ⟨rfl, hc.1.1.1.1.1.1.1.2⟩
+    · split
+      · exact Or.inl rfl
+      · exact Or.inr ⟨rfl, hc.1.1.1.1.1.1.1.2⟩
     · exact Or.inl rfl
   · exact Or.inl rfl
 

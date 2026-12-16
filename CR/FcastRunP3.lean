@@ -165,15 +165,23 @@ theorem landC_fr (R : Rules) (c : CS) (pl i : Nat) : FR P c.ps.s (landC R c pl i
         exact .inl hx'
     · simp only [h1, Bool.false_eq_true, ite_false]; fr_rfl
 
+private theorem fcCastAct_fr (R : Rules)
+    (X : RCtx) (hX : DrawNG P X) (ctr cpy dest tgt legal ap pl card required choice)
+    (cc : CC) (start result : FC)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result.cc)
+    (hR : ∀ y, NG P (R.eff y)) (prior : FR P start.cc.c.ps.s cc.c.ps.s) :
+    FR P start.cc.c.ps.s result.cc.c.ps.s :=
+  (fcCastAct_rel (FR P) FR.after R ctr cpy dest tgt legal X ap pl card required choice cc result.cc success
+    (cmove_fr R hR X hX ctr cpy dest tgt legal) (trigC_fr _ _ _)
+    (fun _ _ => FR.same rfl) (fun _ => FR.same rfl) (fun _ _ _ => FR.same rfl)
+    (fun w _ h => FR.same (payE_fc _ _ w.g h))).after prior
+
 theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (effLoop s R y)) (X : RCtx) (hX : DrawNG P X) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     FR P s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm : ∀ (R' : Rules) tg' (m : CMove), (∀ y, NG P (R'.eff y)) → FR P s.cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m s.cc).c.ps.s :=
     fun R' tg' m hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m s.cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl) (fun _ _ _ => FR.same rfl)
   have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (∀ y, NG P (R'.eff y)) → FR P cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
     fun R' tg' m cc hR' => fcAct_rel (FR P) FR.after R' ctr cpy dest tg' legal X _ m cc (cmove_fr R' hR' X hX ctr cpy dest tg' legal) (trigC_fr _ _ _) (fun _ _ => FR.same rfl) (fun _ => FR.same rfl) (fun _ _ _ => FR.same rfl)
-  have hg2 : ∀ (s2 : FC) (R' : Rules) tg' (m : CMove) (cc : CC), s2.cc = fcAct R' ctr cpy dest tg' legal X s.pos.active m cc →
-      (∀ y, NG P (R'.eff y)) → FR P s.cc.c.ps.s cc.c.ps.s → FR P s.cc.c.ps.s s2.cc.c.ps.s :=
-    fun s2 R' tg' m cc he hN h1 => he ▸ (hg R' tg' m cc hN).after h1
   have hRC : ∀ y, NG P ((rulesC s R).eff y) := hL s
   unfold fcstep; dsimp only
   by_cases hd : s.cc.c.ps.stepDone = true
@@ -213,7 +221,12 @@ theorem fcstep_fr (R : Rules) (hR : ∀ y, NG P (R.eff y)) (hL : ∀ s y, NG P (
       · fr_rfl
       · split
         · split
-          · exact (hg _ _ _ _ (fun y => hL s y)).after (FR.same (fdIn_fcast _ _ _ _ _ _ _ _ _ _ _))
+          · split
+            · fr_rfl
+            · rename_i _ success
+              refine fcCastAct_fr _ X hX ctr cpy dest _ legal s.pos.active _ _ _ _ _ s _ success ?_ ?_
+              · exact fun y => hL s y
+              · exact FR.same (fdIn_fcast _ _ _ _ _ _ _ _ _ _ _)
           · fr_rfl
         · fr_rfl
     · fr_byL hcm _ _ _ ?_

@@ -37,15 +37,13 @@ theorem fcstep_rel (Rel : WG → WG → Prop) (refl : ∀ a, Rel a a)
       { w with g := bringOut w.g player (fun card => card.p.id == id) .hand })
     (hdiscard : ∀ (w : WG) player id, Rel w { w with g := specialDiscardG w.g player id })
     (hDelayed : ∀ (c : CS) ds, Rel c.ps.s (addSpecialActionDelays c ds).ps.s)
+    (hpay : ∀ (w : WG) pl effect, PayE pl effect → Rel w { w with g := tokGone (effect.run w.g) })
     (h93 : ∀ (w : WG) (e : Nat → List (List Int)), (∀ k, k ≠ 93 → k ≠ ReplGame.rTag → e k = w.g.ext k) → Rel w { w with g := { w.g with ext := e } }) :
     Rel s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
 by
   have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC),
       Rel cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
     fun R' tg' m cc => fcAct_rel Rel trans R' ctr cpy dest tg' legal X _ m cc (hm R' tg') (ht _ _ _) hw (ha R'.trinst tg') h93
-  have hg2 : ∀ (s2 : FC) (R' : Rules) tg' (m : CMove) (cc : CC),
-      s2.cc = fcAct R' ctr cpy dest tg' legal X s.pos.active m cc → Rel s.cc.c.ps.s cc.c.ps.s → Rel s.cc.c.ps.s s2.cc.c.ps.s :=
-    fun s2 R' tg' m cc he h1 => he ▸ trans (hg R' tg' m cc) h1
   unfold fcstep; dsimp only
   by_cases hd' : s.cc.c.ps.stepDone = true
   · rw [if_pos hd']
@@ -86,7 +84,12 @@ by
       · exact refl _
       · split
         · split
-          · exact hg2 _ _ _ _ _ rfl (hf _ _ _ _ _ _ _ _ _)
+          · split
+            · exact refl _
+            · rename_i result success
+              exact trans (fcCastAct_rel Rel trans _ ctr cpy dest _ legal X s.pos.active
+                _ _ _ _ _ result success (hm _ _) (ht _ _ _) hw (ha _ _) h93 (fun w _ h => hpay w _ _ h))
+                (hf _ _ _ _ _ _ _ _ _)
           · exact refl _
         · exact refl _
     | protect => exact hg _ _ _ _

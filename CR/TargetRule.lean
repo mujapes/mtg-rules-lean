@@ -148,16 +148,18 @@ theorem fcstep_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
         split
         · rename_i hc
           split
-          · intro e he hn
-            rcases List.mem_cons.mp he with e1 | e1
-            · subst e1
-              obtain ⟨o', ho'⟩ := findCast_obj _ _ _ o hf
-              refine ⟨o.p.id, o', (by unfold objById at ho' ⊢; rwa [(gyP_objs R _ _ _).1] at ho'), ?_⟩
-              simp only [Bool.and_eq_true] at hc
-              have := hc.1.1.1.1.1.1.1.1.2
-              simp only [choiceOK, Bool.and_eq_true, List.all_eq_true] at this
-              exact this.1.1.2
-            · exact absurd e1 hn
+          · split
+            · exact newOK_same legal _ _ rfl
+            · intro e he hn
+              rcases List.mem_cons.mp he with e1 | e1
+              · subst e1
+                obtain ⟨o', ho'⟩ := findCast_obj _ _ _ o hf
+                refine ⟨o.p.id, o', (by unfold objById at ho' ⊢; rwa [(gyP_objs R _ _ _).1] at ho'), ?_⟩
+                simp only [Bool.and_eq_true] at hc
+                have := hc.1.1.1.1.1.1.1.1.2
+                simp only [choiceOK, Bool.and_eq_true, List.all_eq_true] at this
+                exact this.1.1.2
+              · exact absurd e1 hn
           · exact newOK_same legal _ _ rfl
         · exact newOK_same legal _ _ rfl
     | m mv tg =>

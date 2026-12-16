@@ -11,7 +11,7 @@ open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.
 
 theorem fcstep_or (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     OR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
-  Lib.fcstep_rel (OR) (fun _ => OR.same rfl) OR.after R X ctr cpy dest tgt legal a s i (hDelayed := fun _ _ => OR.same rfl) (h93 := fun _ _ _ => OR.same rfl)
+  Lib.fcstep_rel (OR) (fun _ => OR.same rfl) OR.after R X ctr cpy dest tgt legal a s i (hDelayed := fun _ _ => OR.same rfl) (hpay := fun w pl e h => OR.same (payE_outside pl e w.g h)) (h93 := fun _ _ _ => OR.same rfl)
     (cmove_or · X ctr cpy dest · legal) (trigC_or) (fun _ _ => by or_rfl) (fun _ _ _ => by or_rfl) (settleC_or R)
     (fun X' fs => advStepX_or R X' a fs) (landC_or R) (fun mv _ _ => by unfold preAct; split <;> or_rfl)
     (fun ids => OR.same (discTeamG_out R s.pos.active ids s.cc.c.ps.s.g))

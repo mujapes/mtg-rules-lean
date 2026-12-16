@@ -238,7 +238,8 @@ def FIn.isPut : FIn → Bool
 /-- a cast or land play, while a player may act, either leaves the state exactly as it was or ends
 in the loop's own move pipeline (fcAct / the priority check) -/
 theorem fcstep_put_or (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (Q : CC → Prop)
-    (hA : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), Q (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc))
+    (hA : ∀ (R' : Rules) tg' pl card required choice cc result,
+      fcCastAct R' ctr cpy dest tg' legal X s.pos.active pl card required choice cc = some result → Q result)
     (hC : ∀ cc : CC, Q ((CMove.t (.check R.table.n s.pos.active)).apply R ctr cpy dest tgt legal X cc))
     (hi : i.isPut = true) (hd : ¬ s.cc.c.ps.stepDone = true) :
     fcstep R ctr cpy dest tgt legal X a s i = s ∨ Q (fcstep R ctr cpy dest tgt legal X a s i).cc := by
@@ -250,7 +251,10 @@ theorem fcstep_put_or (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (Q : CC 
     · exact Or.inl rfl
     · split
       · split
-        · exact Or.inr (hA _ _ _ _)
+        · split
+          · exact Or.inl rfl
+          · rename_i result success
+            exact Or.inr (hA _ _ _ _ _ _ _ result success)
         · exact Or.inl rfl
       · exact Or.inl rfl
   | land j =>

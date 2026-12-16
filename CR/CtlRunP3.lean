@@ -28,21 +28,25 @@ theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s
   | check k active => ck_by window_or R.abil k active _
   | _ => ck_rfl
 
+theorem payE_ctleffs (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) :
+    (e.run g).ctleffs = g.ctleffs := by
+  have hp : ¬ HasCtl e := by
+    induction he with
+    | seq _ _ ha hb => exact fun h => h.elim ha hb
+    | discard => simp [discardEffect, HasCtl]
+    | discardEnter =>
+      simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, HasCtl]
+      intro entrant entered
+      repeat' split <;> simp_all [HasCtl]
+    | discardReveal _ _ _ valid => simpa [wardDiscardReveal, HasCtl] using valid
+    | _ => exact id
+  exact run_ctl_eq e g hp
+
 theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s.g.ctleffs := by
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]
   · show g'.ctleffs = c.ps.s.g.ctleffs
     exact hc.pres (fun g => g.ctleffs = c.ps.s.g.ctleffs) (fun e g he hg => by
-      have hp : ¬ HasCtl e := by
-        induction he with
-        | seq _ _ ha hb => exact fun h => h.elim ha hb
-        | discard => simp [discardEffect, HasCtl]
-        | discardEnter =>
-          simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, HasCtl]
-          intro entrant entered
-          repeat' split <;> simp_all [HasCtl]
-        | discardReveal _ _ _ valid => simpa [wardDiscardReveal, HasCtl] using valid
-        | _ => exact id
-      exact (run_ctl_eq e g hp).trans hg) rfl
+      exact (payE_ctleffs pl e g he).trans hg) rfl
 
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by

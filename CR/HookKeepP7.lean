@@ -158,13 +158,23 @@ private theorem saK_hk (kind owner : Nat) (g0 g1 : Game) : HK g1 (saK kind owner
   rw [saK_ext_other _ _ _ _ _ (by decide)]
   exact List.prefix_refl _
 
+private theorem fcCastAct_hk (R : Rules)
+    (X : RCtx) (hX : DrawHK X) (ctr cpy dest tgt legal ap pl card required choice)
+    (cc : CC) (start result : FC)
+    (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result.cc)
+    (hR : ∀ y, HKD (R.eff y)) (prior : WK start.cc.c.ps.s cc.c.ps.s) :
+    WK start.cc.c.ps.s result.cc.c.ps.s :=
+  prior.trans (fcCastAct_rel (fun a b => WK a b) (fun h2 h1 => HK.trans h1 h2) R ctr cpy dest tgt legal X
+    ap pl card required choice cc result.cc success
+    (cmove_hk R hR X hX ctr cpy dest tgt legal) (fun _ _ => trigC_hk _ _ _ _ _)
+    (fun _ _ => HK.refl _) (fun _ => HK.refl _)
+    (fun w e h => ⟨rfl, rfl, by show w.g.ext 23 <+: e 23; rw [h 23 (by decide) (by decide)]; exact List.prefix_refl _⟩)
+    (fun w e h => (payE_hk _ e w.g h).trans (XE.hk ⟨rfl, rfl, rfl⟩)))
+
 theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (effLoop s R y)) (X : RCtx) (hX : DrawHK X)
     (hS : SaHK R) (hT : HookKeepP6.TbaHK R) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     WK s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s := by
   have hcm := fun tg' m cc => fcAct_hk (rulesC s R) (hL s) X hX ctr cpy dest tg' legal s.pos.active m cc
-  have hg : ∀ (R' : Rules) tg' (m : CMove) (cc : CC), (∀ y, HKD (R'.eff y)) →
-      WK cc.c.ps.s (fcAct R' ctr cpy dest tg' legal X s.pos.active m cc).c.ps.s :=
-    fun R' tg' m cc hR' => fcAct_hk R' hR' X hX ctr cpy dest tg' legal _ m cc
   have hcR := fun m cc => cmove_hk R hR X hX ctr cpy dest tgt legal m cc
   unfold fcstep; dsimp only
   by_cases hd : s.cc.c.ps.stepDone = true
@@ -201,7 +211,12 @@ theorem fcstep_hk (R : Rules) (hR : ∀ y, HKD (R.eff y)) (hL : ∀ s y, HKD (ef
       · exact HK.refl _
       · split
         · split
-          · exact (fdIn_hk _ _ _ _ _ _ _ _ _ _ _).trans (hg _ _ _ _ (fun y => hL s y))
+          · split
+            · exact HK.refl _
+            · rename_i _ success
+              refine fcCastAct_hk _ X hX ctr cpy dest _ legal s.pos.active _ _ _ _ _ s _ success ?_ ?_
+              · exact fun y => hL s y
+              · exact fdIn_hk _ _ _ _ _ _ _ _ _ _ _
           · exact HK.refl _
         · exact HK.refl _
     · exact hcm _ _ _

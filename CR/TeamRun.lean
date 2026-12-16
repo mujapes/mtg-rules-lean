@@ -523,7 +523,7 @@ theorem landC_tr (R : Rules) (c : CS) (pl i : Nat) : TR c.ps.s (landC R c pl i).
 
 theorem fcstep_tr (R : Rules) (X : RCtx) (ctr cpy dest tgt legal a) (s : FC) (i : FIn) :
     TR s.cc.c.ps.s (fcstep R ctr cpy dest tgt legal X a s i).cc.c.ps.s :=
-  Lib.fcstep_rel (TR) (fun _ => TR.same rfl) TR.after R X ctr cpy dest tgt legal a s i (hDelayed := fun _ _ => TR.same rfl) (h93 := fun _ _ _ => TR.same rfl)
+  Lib.fcstep_rel (TR) (fun _ => TR.same rfl) TR.after R X ctr cpy dest tgt legal a s i (hDelayed := fun _ _ => TR.same rfl) (hpay := fun w _ e _ => TR.same (run_tk e w.g)) (h93 := fun _ _ _ => TR.same rfl)
     (cmove_tr · X ctr cpy dest · legal) (trigC_tr) (fun _ _ => by tr_rfl) (fun _ _ _ => by tr_rfl) (settleC_tr R)
     (fun X' fs => advStepX_tr R X' a fs) (landC_tr R) (fun mv _ _ => by unfold preAct; split <;> tr_rfl)
     (fun ids => TR.same (discTeamG_tk R s.pos.active ids s.cc.c.ps.s.g))

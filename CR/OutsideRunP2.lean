@@ -36,21 +36,25 @@ theorem tmove_or (R : Rules) (m : TMove) (c : CS) : OR c.ps.s (m.apply R c).ps.s
   | check k active => or_by window_or R.abil k active _
   | _ => or_rfl
 
+theorem payE_outside (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) :
+    (e.run g).outside = g.outside := by
+  have hp : ¬ BringsIn e := by
+    induction he with
+    | seq _ _ ha hb => exact fun h => h.elim ha hb
+    | discard => simp [discardEffect, BringsIn]
+    | discardEnter =>
+      simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, BringsIn]
+      intro entrant entered
+      repeat' split <;> simp_all [BringsIn]
+    | discardReveal _ _ _ valid => simpa [wardDiscardReveal, BringsIn] using valid
+    | _ => exact id
+  exact run_outside_eq e g hp
+
 theorem wardPay_out (R : Rules) (c : CS) : (wardPay R c).ps.s.g.outside = c.ps.s.g.outside := by
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', _, _, hc, e⟩ <;> rw [e]
   · show g'.outside = c.ps.s.g.outside
     exact hc.pres (fun g => g.outside = c.ps.s.g.outside) (fun e g he hg => by
-      have hp : ¬ BringsIn e := by
-        induction he with
-        | seq _ _ ha hb => exact fun h => h.elim ha hb
-        | discard => simp [discardEffect, BringsIn]
-        | discardEnter =>
-          simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, BringsIn]
-          intro entrant entered
-          repeat' split <;> simp_all [BringsIn]
-        | discardReveal _ _ _ valid => simpa [wardDiscardReveal, BringsIn] using valid
-        | _ => exact id
-      exact (run_outside_eq e g hp).trans hg) rfl
+      exact (payE_outside pl e g he).trans hg) rfl
 
 theorem tmoveT_or (R : Rules) (ctr cpy dest tgt legal) (m : TMove) (c : CS) :
     OR c.ps.s (m.applyT R ctr cpy dest tgt legal c).ps.s := by
