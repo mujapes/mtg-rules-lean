@@ -42,6 +42,41 @@ theorem grant_extra_grave_cast_effect (g : Game) (owner card cost : Nat) (exile 
       extraGraveCasts g owner card ++ [(cost, exile)] :=
   grant_extra_grave_cast g owner card cost exile
 
+/-- Record the caster's explicit choice for the current object. -/
+def chooseExtraGraveCast (g : Game) (owner card index : Nat) : Game :=
+  { g with ext := fun tag =>
+      if tag = extraGraveCastChoiceTag then
+        [.ofNat owner, .ofNat card, .ofNat index] :: g.ext tag
+      else g.ext tag }
+
+theorem chosen_extra_grave_cast (g : Game) (owner card index : Nat) :
+    extraGraveCastChoice (chooseExtraGraveCast g owner card index) owner card =
+      some [.ofNat owner, .ofNat card, .ofNat index] := by
+  simp [extraGraveCastChoice, chooseExtraGraveCast]
+
+theorem selected_extra_exile (R : Rules) (g : Game) (owner card name index cost : Nat)
+    (exile : Bool) (used : gyUse R g owner card = true)
+    (choice : extraGraveCastChoice g owner card = some [.ofNat owner, .ofNat card, .ofNat index])
+    (permission : (extraGraveCasts g owner card)[index]? = some (cost, exile)) :
+    gyChoiceOK R g owner card name (some cost) = true ∧
+      gxOf R g owner card name (some cost) = some (owner, card, exile) ∧
+      graveDiscardRequired R g owner card name (some cost) = none := by
+  have selected : gyPermissionAtCost R g owner card name (some cost) = some (some cost, exile) := by
+    simp [gyPermissionAtCost, choice, selectedExtraGraveCast, permission]
+  refine ⟨by simp [gyChoiceOK, used, selected], by simp [gxOf, used, selected], ?_⟩
+  cases printed : R.gyc name with
+  | none => simp [graveDiscardRequired, used, selected, printed]
+  | some p =>
+    obtain ⟨cost, flag⟩ := p
+    cases cost <;> simp [graveDiscardRequired, used, selected, printed]
+
+theorem selected_extra_wrong_cost (R : Rules) (g : Game) (owner card name index cost : Nat)
+    (alt : Option Nat) (exile : Bool) (used : gyUse R g owner card = true)
+    (choice : extraGraveCastChoice g owner card = some [.ofNat owner, .ofNat card, .ofNat index])
+    (permission : (extraGraveCasts g owner card)[index]? = some (cost, exile))
+    (wrong : alt ≠ some cost) : gyChoiceOK R g owner card name alt = false := by
+  simp [gyChoiceOK, gyPermissionAtCost, used, choice, selectedExtraGraveCast, permission, wrong]
+
 /-- An additional permission alone can make the graveyard card
 available through the normal cast finder. -/
 theorem extra_grave_cast_used (R : Rules) (g : Game) (pl i : Nat) (o : GO)
@@ -133,25 +168,27 @@ the announced cost must match it unless another permission applies. -/
 theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (j : Nat) (exile : Bool)
     (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (some j, exile))
     (noMayhem : mayhemPermission R g pl i nm = none)
-    (noExtra : extraGraveCastAt g pl i alt = none) :
+    (noExtra : extraGraveCastAt g pl i alt = none)
+    (automatic : extraGraveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = some j := by
   by_cases cost : alt = some j
   · subst alt
-    simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
-  · simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, noExtra, cost, Ne.symm cost]
+    simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp]
+  · simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, noMayhem, noExtra, cost, Ne.symm cost]
 
 /-- Retrace and jump-start do not prescribe a particular mana payment.
 The ordinary cost legality check still applies to the announced cost. -/
 theorem gy_no_prescribed_cost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (exile : Bool)
     (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (none, exile))
-    (notReserved : mayhemChoiceOK R nm alt = true) :
+    (notReserved : mayhemChoiceOK R nm alt = true)
+    (automatic : extraGraveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true := by
   cases alt with
-  | none => simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
+  | none => simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp]
   | some j =>
     cases extra : extraGraveCastAt g pl i (some j) <;>
       cases mayhem : (mayhemPermission R g pl i nm).filter (fun p => p.1 == some j) <;>
-        simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, extra, notReserved]
+        simp [gyChoiceOK, hu, gyPermissionAtCost, automatic, hp, mayhem, extra, notReserved]
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/
@@ -162,8 +199,8 @@ theorem gy_alt_only_there (R : Rules) (g : Game) (pl i nm j : Nat) (b : Bool)
 
 /-- the cast records (caster, card, exile?) exactly when it uses the permission -/
 theorem gx_some (R : Rules) (g : Game) (pl i nm : Nat) (a : Option Nat) (ex : Bool) (hu : gyUse R g pl i = true)
-    (hp : R.gyc nm = some (a, ex)) : gxOf R g pl i nm a = some (pl, i, ex) := by
-  simp [gxOf, hu, gyPermissionAtCost, hp]
+    (hp : R.gyc nm = some (a, ex)) (automatic : extraGraveCastChoice g pl i = none) : gxOf R g pl i nm a = some (pl, i, ex) := by
+  simp [gxOf, hu, gyPermissionAtCost, automatic, hp]
 
 theorem gx_none (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (hu : gyUse R g pl i = false) : gxOf R g pl i nm alt = none := by
   unfold gxOf; rw [if_neg (by simp [hu])]
@@ -247,7 +284,8 @@ theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
     (noOtherCast : findCast g pl i = none) (noOtherAbility : R.gyc o.p.name = none)
     (nonland : R.isLand o.p.name = false) (mayhem : R.mayhem o.p.name = some cost)
-    (discarded : wasDiscardedThisTurn g pl i = true) :
+    (discarded : wasDiscardedThisTurn g pl i = true)
+    (automatic : extraGraveCastChoice g pl i = none) :
     findCast (gyP R g pl i) pl i = some o ∧
     gyChoiceOK R g pl i o.p.name cost = true ∧ gxOf R g pl i o.p.name cost = some (pl, i, false) := by
   have permission : gyPermission R g pl i o.p.name = some (cost, false) := by
@@ -260,16 +298,17 @@ theorem mayhem_cast_permission (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     unfold findGyc gycFor
     rw [if_pos (by simp)]
     exact found
-  · simp [gyChoiceOK, gyPermissionAtCost, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
-  · simp [gxOf, gyPermissionAtCost, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
+  · simp [gyChoiceOK, gyPermissionAtCost, automatic, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
+  · simp [gxOf, gyPermissionAtCost, automatic, mayhemPermission, used, noOtherAbility, nonland, mayhem, discarded]
 
 /-- A distinct Mayhem cost selects Mayhem even if the card has an
 exiling permission for another cost. -/
 theorem mayhem_cost_selects_permission (R : Rules) (g : Game) (pl i nm : Nat) (a b : Option Nat)
     (used : gyUse R g pl i = true) (other : R.gyc nm = some (a, true)) (distinct : a ≠ b)
-    (mayhem : mayhemPermission R g pl i nm = some (b, false)) :
+    (mayhem : mayhemPermission R g pl i nm = some (b, false))
+    (automatic : extraGraveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm b = true ∧ gxOf R g pl i nm b = some (pl, i, false) := by
-  simp [gyChoiceOK, gxOf, used, gyPermissionAtCost, other, distinct, mayhem]
+  simp [gyChoiceOK, gxOf, used, gyPermissionAtCost, automatic, other, distinct, mayhem]
 
 /-- A matching card name alone never supplies mayhem permission. -/
 theorem mayhem_without_receipt (R : Rules) (g : Game) (pl i : Nat) (o : GO)

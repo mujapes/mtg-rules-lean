@@ -179,14 +179,30 @@ def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
   | some (some j) => alt != some j
   | _ => true
 
+def extraGraveCastChoiceTag : Nat := 212
+
+/-- Explicitly select one of the object's additional fixed-cost permissions.
+The row is [owner, card id, permission index]. -/
+def extraGraveCastChoice (g : Game) (pl i : Nat) : Option (List Int) :=
+  (g.ext extraGraveCastChoiceTag).find? (fun row => row.take 2 == [Int.ofNat pl, Int.ofNat i])
+
+def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int → Option (Option Nat × Bool)
+  | [_, _, .ofNat index] => do
+    let (cost, exile) ← (extraGraveCasts g pl i)[index]?
+    if alt == some cost then some (some cost, exile) else none
+  | _ => none
+
 /-- A graveyard permission with no prescribed cost can use another
 available cost. A matching permission with a prescribed cost takes
 precedence over that permission's fallback. -/
 def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
-  ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
-    ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
-      (extraGraveCastAt g pl i alt).orElse fun _ =>
-        (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
+  match extraGraveCastChoice g pl i with
+  | some row => selectedExtraGraveCast g pl i alt row
+  | none =>
+    ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
+      ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
+        (extraGraveCastAt g pl i alt).orElse fun _ =>
+          (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :

@@ -41,9 +41,10 @@ theorem not_from_hand (R : Rules) (g : Game) (pl i nm j : Nat) (hu : gyUse R g p
 
 /-- THEOREM (702.138a): from the graveyard an escape card must be cast for the escape cost -/
 theorem from_gy_escape_cost (R : Rules) (g : Game) (pl i nm j : Nat) (alt : Option Nat) (hu : gyUse R g pl i = true)
-    (hp : R.gyc nm = some (some j, false)) (noMayhem : mayhemPermission R g pl i nm = none) (noExtra : extraGraveCastAt g pl i alt = none) :
+    (hp : R.gyc nm = some (some j, false)) (noMayhem : mayhemPermission R g pl i nm = none) (noExtra : extraGraveCastAt g pl i alt = none)
+    (automatic : extraGraveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = some j :=
-  gy_alt R g pl i nm alt j false hu hp noMayhem noExtra
+  gy_alt R g pl i nm alt j false hu hp noMayhem noExtra automatic
 
 /-- THEOREM (702.138d): "escapes with [effect]": the escaped spell's effect is the escape version -/
 theorem escapes_with (sp j : Nat) (e1 e0 : EffI) (g : Game) (h : altPaid g sp = some j) :
