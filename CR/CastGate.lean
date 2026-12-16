@@ -234,14 +234,16 @@ theorem trig_in_force (R : Rules) (P : CPerm) (s : FC) (o : GO) :
 theorem lost_no_trigger (R : Rules) (P : CPerm) (s : FC) (pre post : Game) (e : Event)
     (hl : ∀ o l, P.trigG s o l = []) :
     fires (rulesAt R P s).abil pre post e =
-      ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o then grantFires (lookIn pre post e) o e else []) ++
+      ((lookIn pre post e).objs.flatMap fun o => if hasAbil (lookIn pre post e) o &&
+        triggerEventInRange (lookIn pre post e) o e then grantFires (lookIn pre post e) o e else []) ++
       (wardFires (lookIn pre post e) e ++ (cascFires (lookIn pre post e) e ++
         (tabFires (lookIn pre post e) e ++ graveyardEntryFires (rulesAt R P s).abil pre post e))) := by
   have noPrinted : (rulesAt R P s).abil = fun _ => [] := by
     funext o
     apply hl
   have read : sourceFires (fun _ => []) (lookIn pre post e) e =
-      fun o => if hasAbil (lookIn pre post e) o then grantFires (lookIn pre post e) o e else [] := by
+      fun o => if hasAbil (lookIn pre post e) o &&
+        triggerEventInRange (lookIn pre post e) o e then grantFires (lookIn pre post e) o e else [] := by
     funext o
     simp [sourceFires]
   simp only [fires, noPrinted, read]

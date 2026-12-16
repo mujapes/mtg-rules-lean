@@ -112,8 +112,9 @@ theorem grant_abG (g : Game) (o : GO) (ts nm k : Nat) (hr : UNow.uRows g = [abRo
 theorem granted_trigger_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (hb : hasAbil (lookIn pre post e) o = true) (ts nm k : Nat) (p : GPat)
     (hr : UNow.uRows (lookIn pre post e) = [abRowU o.p.id ts 0 nm k]) (he : UNow.uOwn (lookIn pre post e) o = [])
-    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
+    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true) :
     (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e :=
-  granted_fires abil pre post e o ho hb nm k p (grant_abG _ o ts nm k hr he) hp hm
+  granted_fires abil pre post e o ho hb nm k p (grant_abG _ o ts nm k hr he) hp hm within
 
 end CR.AbilInst

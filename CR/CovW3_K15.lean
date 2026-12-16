@@ -168,6 +168,7 @@ crossing or the chapter table. -/
 theorem saga_creature_printed_trigger (abil : GO → List GPat) (pre post : Game)
     (e : Event) (source : GO) (index : Nat) (pat : GPat)
     (present : source ∈ (lookIn pre post e).objs) (battlefield : onBf source = true)
+    (within : triggerEventInRange (lookIn pre post e) source e = true)
     (printed : (abil source)[index]? = some pat)
     (active : trigHas (lookIn pre post e) source index = true) (matched : pat source e = true) :
     let key := (source.p.id, 2 * index + 2)
@@ -175,7 +176,7 @@ theorem saga_creature_printed_trigger (abil : GO → List GPat) (pre post : Game
   constructor
   · unfold fires sourceFires
     refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨source, present, ?_⟩)
-    simp only [hasAbil, battlefield, Bool.true_or, ite_true]
+    simp only [hasAbil, battlefield, Bool.true_or, Bool.true_and, within, ite_true]
     refine List.mem_append_left _ (List.mem_filterMap.mpr
       ⟨index, List.mem_range.mpr (List.getElem?_eq_some_iff.mp printed).1, ?_⟩)
     simp [printed, active, matched]

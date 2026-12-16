@@ -156,6 +156,33 @@ theorem out_of_range_equipment_unattaches (g : Game) (equipment host : GO)
     (objById ((EffI.attach 11 10).run unattached) 11).any (fun o => o.p.attached.isNone) &&
     (objById (putOnto putFromHand 11 10) 11).any (fun o => o.zone == .hand)
 
+private def triggerObserver (id controller : Nat) : GO :=
+  { owner := controller, zone := .battlefield
+    p := { id, ctrl := controller, name := id, tough := 3, damage := 0, dt := false,
+           legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+
+private def observerBoard : Game :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  withCombatRanges
+    { objs := [triggerObserver 10 0, triggerObserver 11 1, triggerObserver 12 2]
+      pls := List.replicate 4 player, fresh := 13 } (fun _ => some 1)
+
+#guard
+  let recognize (o : GO) : List GPat := if o.p.id == 10 then
+    [fun _ event => event == .becomesBlocked 11, fun _ event => event == .blocks 12 11] else []
+  let triggered := collect recognize observerBoard observerBoard [.becomesBlocked 11, .blocks 12 11]
+  triggered.map (·.ab) == [(10, 2)]
+
+#guard
+  let moved := { triggerObserver 11 0 with owner := 2 }
+  let before := { observerBoard with objs := [triggerObserver 10 0, moved, triggerObserver 12 2] }
+  let after := { before with objs := [triggerObserver 10 0,
+    { moved with zone := .graveyard, p.id := 13, p.ctrl := 2 }, triggerObserver 12 2] }
+  let recognize (o : GO) : List GPat := if o.p.id == 10 || o.p.id == 12 then
+    [fun _ event => event == .zone 11 13 .battlefield .graveyard] else []
+  (collect recognize before after [.zone 11 13 .battlefield .graveyard]).map (·.ab) ==
+    [(10, 2)]
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

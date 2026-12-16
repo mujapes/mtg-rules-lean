@@ -36,7 +36,7 @@ theorem imp_trig_endstep (abil : GO → List GPat) (p : TurnPos) (s : WG) (o : G
   simp only [fires, lookIn, ite_self]
   apply List.mem_append_left
   refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
-  rw [sourceFires, if_pos ha]
+  simp only [sourceFires, triggerEventInRange, ite_self, ha, Bool.and_self, if_true]
   refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hl, ?_⟩)
   rw [hk]
   simp [impPat, hs, hc, ht, hth]

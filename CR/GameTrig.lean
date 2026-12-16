@@ -79,6 +79,36 @@ def cascFires (g : Game) (e : Event) : List (Waiting (Nat × Nat)) :=
 permanent or a spell, the owner of a card in any other zone -/
 def trigCtl (o : GO) : Nat := if o.zone == .battlefield || o.zone == .stack then o.p.ctrl else o.owner
 
+private def triggerObjectInRange (g : Game) (source : GO) (id : Nat) : Bool :=
+  id == source.p.id ||
+    (objById g id).any (fun subject => combatSeatInRange g (trigCtl source) (trigCtl subject))
+
+/-- 801.7/801.7a: inspect the participants in each supported event in the
+observation chosen by 603.10. A combined block event includes both creatures. -/
+def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
+  if (combatRange g (trigCtl source)).isNone then true
+  else
+    match event with
+    | .blocks blocker attacker =>
+      triggerObjectInRange g source blocker && triggerObjectInRange g source attacker
+    | .blocksAny blocker => triggerObjectInRange g source blocker
+    | .becomesBlocked attacker | .unblocked attacker =>
+      triggerObjectInRange g source attacker
+    | .zone old new _ _ =>
+      let first := if looksBack event then old else new
+      let alternate := if looksBack event then new else old
+      if (objById g first).isSome then triggerObjectInRange g source first
+      else triggerObjectInRange g source first || triggerObjectInRange g source alternate
+    | _ => true
+
+@[simp] theorem self_blocks_summary_in_range (g : Game) (source : GO) :
+    triggerEventInRange g source (.becomesBlocked source.p.id) = true := by
+  simp [triggerEventInRange, triggerObjectInRange]
+
+@[simp] theorem own_death_in_range (g : Game) (source : GO) (new : Nat) :
+    triggerEventInRange g source (.zone source.p.id new .battlefield .graveyard) = true := by
+  simp [triggerEventInRange, looksBack, triggerObjectInRange]
+
 /-- 805.4d: a row whose text refers to the individual taking a shared step
 tests the representative's event and the events for each other live teammate. -/
 def ktEvents (g : Game) (t : KT) (e : Event) : List Event :=
@@ -231,12 +261,18 @@ def grantFires (g : Game) (o : GO) (e : Event) : List (Waiting (Nat × Nat)) :=
 board that applies to that source. -/
 def sourceFires (abil : GO → List GPat) (g : Game) (e : Event) (o : GO) :
     List (Waiting (Nat × Nat)) :=
-  if hasAbil g o then
+  if hasAbil g o && triggerEventInRange g o e then
     ((List.range (abil o).length).filterMap fun k =>
       match (abil o)[k]? with
       | some p => if trigHas g o k && p o e then some ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ else none
       | none => none) ++ grantFires g o e
   else []
+
+/-- A printed or granted trigger cannot see an event outside its source's range. -/
+theorem sourceFires_out_of_range (abil : GO → List GPat) (g : Game) (e : Event)
+    (o : GO) (outside : triggerEventInRange g o e = false) :
+    sourceFires abil g e o = [] := by
+  simp [sourceFires, outside]
 
 theorem sourceFires_origin (abil : GO → List GPat) (g : Game) (e : Event) (o : GO)
     (w : Waiting (Nat × Nat)) (fires : w ∈ sourceFires abil g e o) :
@@ -338,11 +374,12 @@ instance's own stack key -/
 theorem granted_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (hb : hasAbil (lookIn pre post e) o = true) (nm k : Nat) (p : GPat)
     (hg : (nm, k) ∈ (UNow.uNow (lookIn pre post e).tbase (lookIn pre post e) o o.p.id).abG)
-    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true) :
+    (hp : ((lookIn pre post e).trgT nm)[k]? = some p) (hm : p o e = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true) :
     (⟨o.p.ctrl, (o.p.id, grantKey nm k)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  rw [if_pos hb]
+  rw [if_pos (Bool.and_eq_true_iff.mpr ⟨hb, within⟩)]
   refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(nm, k), hg, ?_⟩)
   simp [hp, hm]
 
@@ -385,7 +422,7 @@ theorem sba_death_triggers (abil : GO → List GPat) (g : Game) (o : GO) (k : Na
   simp only [collect, List.flatMap_cons, List.flatMap_nil, List.append_nil, fires, sourceFires, lookIn,
     looksBack, beq_self_eq_true, if_true]
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  simp only [sourceFires, hasAbil, hb, Bool.true_or, ite_true]
+  simp only [sourceFires, hasAbil, hb, Bool.true_or, own_death_in_range, Bool.and_true, ite_true]
   refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hlt, ?_⟩)
   simp [hk, hp n, hth]
 

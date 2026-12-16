@@ -15,13 +15,14 @@ open CR CR.Gm
 /-- every matching ability index of an object with abilities gives its own waiting trigger -/
 theorem fires_index (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO)
     (ho : o ∈ (lookIn pre post e).objs) (ha : hasAbil (lookIn pre post e) o = true)
-    (k : Nat) (p : GPat) (hk : (abil o)[k]? = some p) (hp : p o e = true) (hth : trigHas (lookIn pre post e) o k = true) :
+    (k : Nat) (p : GPat) (hk : (abil o)[k]? = some p) (hp : p o e = true) (hth : trigHas (lookIn pre post e) o k = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
   unfold fires sourceFires
   apply List.mem_append_left
   apply List.mem_flatMap.mpr
   refine ⟨o, ho, ?_⟩
-  rw [if_pos ha]
+  simp only [ha, within, Bool.and_self, if_true]
   apply List.mem_append_left; apply List.mem_filterMap.mpr
   refine ⟨k, List.mem_range.mpr (List.getElem?_eq_some_iff.mp hk).1, ?_⟩
   simp [hk, hp, hth]
@@ -40,9 +41,10 @@ theorem each_triggers (printed : Nat → List GPat) (kws : Nat → List Kw) (abi
     (pre post : Game) (e : Event) (o : GO) (ho : o ∈ (lookIn pre post e).objs)
     (ha : hasAbil (lookIn pre post e) o = true) (habil : abil o = allPats printed kws o.p.name)
     (p : GPat) (n : Nat) (hn : kws o.p.name = List.replicate n (.trig p)) (hp : p o e = true)
-    (j : Nat) (hj : j < n) (hth : trigHas (lookIn pre post e) o ((printed o.p.name).length + j) = true) :
+    (j : Nat) (hj : j < n) (hth : trigHas (lookIn pre post e) o ((printed o.p.name).length + j) = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true) :
     (⟨o.p.ctrl, (o.p.id, 2 * ((printed o.p.name).length + j) + 2)⟩ : Waiting (Nat × Nat)) ∈ fires abil pre post e := by
-  apply fires_index abil pre post e o ho ha _ p _ hp hth
+  apply fires_index abil pre post e o ho ha _ p _ hp hth within
   rw [habil, allPats, hn, List.getElem?_append_right (by omega)]
   simpa using kwPats_rep_get p n j hj
 

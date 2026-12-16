@@ -18,13 +18,14 @@ the command zone whose triggered ability matches an event triggers it, controlle
 theorem cmd_fires (abil : GO → List GPat) (pre post : Game) (e : Event) (o : GO) (k : Nat) (p : GPat)
     (ho : o ∈ (lookIn pre post e).objs) (hz : o.zone = .command) (hc : o.emblem = true ∨ o.p.nontrad = true)
     (hth : trigHas (lookIn pre post e) o k = true)
+    (within : triggerEventInRange (lookIn pre post e) o e = true)
     (hk : (abil o)[k]? = some p) (hp : p o e = true) :
     ⟨o.p.ctrl, (o.p.id, 2 * k + 2)⟩ ∈ fires abil pre post e := by
   have hh : hasAbil (lookIn pre post e) o = true := by
     rcases hc with hc | hc <;> simp [hasAbil, cmdAbil, hz, hc]
   unfold fires sourceFires
   refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨o, ho, ?_⟩)
-  rw [if_pos hh]
+  simp only [hh, within, Bool.and_self, if_true]
   have hkl : k < (abil o).length := by
     rcases Nat.lt_or_ge k (abil o).length with h | h
     · exact h
