@@ -2778,7 +2778,7 @@ rule	class	status	theorem	needs	note
 724.1	behaviour	partial	PlayerControl.later_control_grant_appends; GameValidAll.withXqT_player_control	B9	A grant is queued for the affected seat and activated by the normal turn boundary. It expires at the next turn boundary.
 724.1a	behaviour	partial	PlayerControl.advanceControl	B9	The newest waiting grant is selected when the affected seat takes a turn. Short-duration grants still need coverage.
 724.1b	behaviour	open		B9	
-724.2	behaviour	open		B9	
+724.2	behaviour	partial	PlayerControl.scoped_control_chooses_and_restores	B9	A configured effect can grant control during its resolution, use the controller’s choices, and restore the previous decision maker afterward. Card-specific search and cast integration remains open.
 724.3	behaviour	proved-guarded	PlayerControl.control_grant_keeps_objects; PlayerControlLoop.accepted_act_uses_acting_seat	B9	The next-turn grant changes who submits the decision and leaves object and acting-seat control unchanged.
 724.4	behaviour	partial	PlayerControlLoop.outside_uses_own_visibility	B9	The player-control observation exposes the controlled player’s permitted in-game looks, with no delegated outside-game visibility.
 724.5	behaviour	partial	PlayerControlLoop.accepted_act_uses_acting_seat	B9	The input boundary checks single-player decisions. Combined combat-damage and effect-script choices still need coverage.
@@ -2807,7 +2807,7 @@ rule	class	status	theorem	needs	note
 726.2	behaviour	proved	CovW3_K26.monSteal_fires	B9	cited only in module header Sourceless | W3: both inherent abilities as Game.gT rows (no source, controlled by the monarch): monDraw_iff/_fires, monSteal_iff/_fires/_eff
 726.3	behaviour	proved	CovW3_K26.give_one	B9	W3: becoming the monarch replaces the record: one holder
 726.4	behaviour	proved	CovW3_K26c.holder_leaves	B9	W3 partial: holder reading passes the designation to the active player when the holder has left; the "next player in turn order" fallback (active player leaving) not written | W3: the holder reading (CovW3_K26.holderV) passes the monarch to the active player, else the next player in turn order still in the game, else nobody, as the holder leaves
-726.5	behaviour	open		B9	W3 open: static effects reading "the monarch" when there is none: no static effect reads CovW3_K26.holder (no statement beyond holder = none)
+726.5	behaviour	partial	UNowPT.monarchAbRow_off; UNowPT.monarchAbRow_reads_holder	S726-Monarch	Monarch-dependent static P/T operations use the live holder and do nothing when there is no monarch. Other static layers still need the same integration.
 727.1	behaviour	proved	CovW3_K26.none_at_start	B9	W3: initiative = ext tag 64 record; none until an effect gives it
 727.2	behaviour	proved-guarded	CovW3_K26.iniUpk_iff; CovW3_K26.iniTake_on_give; CovW3_K26.iniSteal_fires; CovW3_K26.iniSteal_eff; GameValidAll.combatHitGroup_mem	B9	Rules data registers the three sourceless initiative triggers. The combat damage batch groups actual creature hits by damaged player and source controller, so each controller contributes one trigger regardless of the number of their creatures that hit.
 727.3	behaviour	proved	CovW3_K26.give_one	B9	W3: taking the initiative replaces the record: one holder

@@ -117,6 +117,26 @@ objects its ability selects) -/
 def PSel.ok (s : PSel) (src obj : CV) : Bool :=
   obj.bf && (obj.ty.ctype &&& s.ctype) == s.ctype && (obj.col &&& xcol src s.col) == xcol src s.col &&
     s.subs.all fun w => obj.ty.subs.contains (wordOf src wSub w)
+def monarchTag : Nat := 63
+
+def titleSeatInGame (players : List SB.Pl) (seat : Nat) : Bool :=
+  (players[seat]?).any (!·.lost)
+
+def nextTitleSeat (players : List SB.Pl) (active : Nat) : Option Nat :=
+  ((List.range players.length).map (fun offset => (active + 1 + offset) % players.length)).find?
+    (titleSeatInGame players)
+
+/-- Read a player designation and apply its succession rule when the
+recorded holder has left the game. -/
+def titleHolder (ext : Nat → List (List Int)) (players : List SB.Pl)
+    (active tag : Nat) : Option Nat :=
+  match (ext tag).getLast? with
+  | some (recorded :: _) =>
+    if titleSeatInGame players recorded.toNat then some recorded.toNat
+    else if titleSeatInGame players active then some active
+    else nextTitleSeat players active
+  | _ => none
+
 /-- a static P/T ability as card data in the row language: its sublayer, whether it affects only its source,
 whether it excludes its source, the selector (source value, object value), the change -/
 structure PAb where
@@ -135,6 +155,7 @@ structure PAb where
   requiresSolved : Bool := false
   levelBand : Option (Nat × Option Nat) := none
   attachedOnly : Bool := false
+  monarchOp : Option (Nat → POp) := none
 
 /-- ONE P/T row type -/
 structure PRow where
@@ -257,15 +278,17 @@ theorem mem_staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source i
     simp [staticCountIds, combatSeatInRange, range]
 
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
+  let monarchOp := a.monarchOp.bind fun op => (titleHolder g.ext g.pls g.apl monarchTag).map op
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
-            else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
+            else (a.monarchOp.isNone || monarchOp.isSome) &&
+                 hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
                  (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
      combatSeatInRange g (m j).1.ctrl (m i).1.ctrl &&
      (!a.attachedOnly || (attachedRecipient g j i && (m i).1.bf)) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
-   fun m pt => a.op.ap (staticCountIds ids g m j) m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
+   fun m pt => (monarchOp.getD a.op).ap (staticCountIds ids g m j) m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
 
 def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   (objIds g).flatMap fun j => (names g).flatMap fun nm =>
@@ -584,6 +607,23 @@ theorem solvedAbRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j
   funext i
   simp only [PRow.g, abRow, hfl, Bool.false_eq_true, ite_false, restricted, Bool.not_true,
     Bool.false_or, unsolved, Bool.and_false, Bool.false_and]
+
+/-- 726.5: a configured monarch-dependent static P/T ability does
+nothing in a game with no monarch, even if its source otherwise exists. -/
+theorem monarchAbRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat)
+    (a : PAb) (m : M PV) (op : Nat → POp)
+    (dependent : a.monarchOp = some op) (unlocked : a.fromLock = false)
+    (noMonarch : titleHolder g.ext g.pls g.apl monarchTag = none) :
+    (abRow ptab ids g j nm k a).g m = m := by
+  funext target
+  simp [PRow.g, abRow, dependent, unlocked, noMonarch]
+
+theorem monarchAbRow_reads_holder (ptab : Nat → List PAb) (ids : List Nat) (g : Game)
+    (j nm k seat : Nat) (a : PAb) (op : Nat → POp) (m : M PV) (pt : Int × Int)
+    (dependent : a.monarchOp = some op)
+    (monarch : titleHolder g.ext g.pls g.apl monarchTag = some seat) :
+    (abRow ptab ids g j nm k a).f m pt = (op seat).ap (staticCountIds ids g m j) m j pt := by
+  simp [abRow, dependent, monarch]
 
 /-- The source's level counter range gates its layer-7 effect. -/
 theorem levelBandRow_off (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat)

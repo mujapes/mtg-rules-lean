@@ -1,5 +1,6 @@
 import CR.KwTrigRes
 import CR.DungeonLoop
+import CR.UNowPT
 /-!
 # W3 K26: the monarch (726) and the initiative (727) as player designations with game-inherent triggers
 
@@ -14,22 +15,12 @@ when they trigger (gt_fires_iff).
 namespace CR.CovW3_K26
 open CR CR.Gm CR.GameValid CR.KwTrigGen CR.KwTrigRes
 
-def monTag : Nat := 63
+abbrev monTag : Nat := UNowPT.monarchTag
 def iniTag : Nat := 64
 
-/-- player p is still in the game (the view's player list) -/
-def inGame (pls : List SB.Pl) (p : Nat) : Bool := (pls[p]?).any (!·.lost)
-
-/-- 726.4/727.4: the next player in turn order after seat a who is still in the game (none if nobody is) -/
-def nextIn (pls : List SB.Pl) (a : Nat) : Option Nat :=
-  ((List.range pls.length).map (fun d => (a + 1 + d) % pls.length)).find? (inGame pls)
-
-/-- the holder of designation tag: the last recorded player if still in the game; else the active
-player if still in the game (726.4/727.4); none if no effect ever gave it (726.1/727.1) -/
-def holderV (ext : Nat → List (List Int)) (pls : List SB.Pl) (apl : Nat) (tag : Nat) : Option Nat :=
-  match (ext tag).getLast? with
-  | some (i :: _) => if inGame pls i.toNat then some i.toNat else if inGame pls apl then some apl else nextIn pls apl
-  | _ => none
+abbrev inGame := UNowPT.titleSeatInGame
+abbrev nextIn := UNowPT.nextTitleSeat
+abbrev holderV := UNowPT.titleHolder
 
 def holder (g : Game) (tag : Nat) : Option Nat := holderV g.ext g.pls g.apl tag
 def holderG (v : GV) (tag : Nat) : Option Nat := holderV v.ext v.pls v.apl tag
@@ -42,7 +33,7 @@ def giveE (tag p : Nat) : EffI := .book (giveB tag p) (fun _ => ⟨rfl, Nat.le_r
 /-- THEOREM (726.1, 727.1): with no record (no effect has made anyone the monarch / given the
 initiative) there is no holder -/
 theorem none_at_start (g : Game) (tag : Nat) (h : g.ext tag = []) : holder g tag = none := by
-  simp [holder, holderV, h]
+  simp [holder, holderV, UNowPT.titleHolder, h]
 
 /-- THEOREM (726.3, 727.3, 727.5): after p becomes the monarch / takes the initiative, p (in the game)
 is the only holder: the record is exactly [p] whatever it was, so the previous holder ceases to be it;
@@ -51,13 +42,13 @@ theorem give_one (tag p : Nat) (g : Game) (hp : inGame g.pls p = true) :
     ((giveE tag p).run g).ext tag = [[(p : Int)]] ∧ holder ((giveE tag p).run g) tag = some p ∧
     ((giveE tag p).run g).evs = g.evs ++ [.ext tag [(p : Int)]] ∧ ((giveE tag p).run g).objs = g.objs := by
   refine ⟨by simp [giveE, EffI.run, giveB], ?_, rfl, rfl⟩
-  simp [holder, holderV, giveE, EffI.run, giveB, hp]
+  simp [holder, holderV, UNowPT.titleHolder, giveE, EffI.run, giveB, hp]
 
 /-- THEOREM (726.4, 727.4): if the holder has left the game, the active player (still in the game) holds
 the designation from that moment on -/
 theorem holder_left (g : Game) (tag : Nat) (i : Int) (rest : List Int) (hl : (g.ext tag).getLast? = some (i :: rest))
     (hout : inGame g.pls i.toNat = false) (ha : inGame g.pls g.apl = true) : holder g tag = some g.apl := by
-  simp [holder, holderV, hl, hout, ha]
+  simp [holder, holderV, UNowPT.titleHolder, hl, hout, ha]
 
 /-- THEOREM (726.5): when no one is the monarch, no player is "the monarch" for an effect -/
 theorem no_holder (g : Game) (tag p : Nat) (h : holder g tag = none) : holder g tag ≠ some p := by
