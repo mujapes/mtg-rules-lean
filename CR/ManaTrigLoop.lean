@@ -22,6 +22,42 @@ theorem mTrig_out (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).ou
     (replaceManaProduction R g o a).out.add (R.mtrig g o (replaceManaProduction R g o a)) := rfl
 theorem mTrig_tap (R : Rules) (g : Game) (o : GO) (a : MAb) : (mTrig R g o a).tapC = a.tapC := rfl
 
+/-- The card data records the printed target and loyalty conditions,
+and supplies a production ability when it can add mana in some state. -/
+structure ManaActivationSpec where
+  targets : Nat
+  loyalty : Option Int := none
+  produces : Option MAb
+
+def isManaActivation (spec : ManaActivationSpec) : Bool :=
+  spec.targets == 0 && spec.loyalty.isNone && spec.produces.isSome
+
+def classifiedManaActivations (specs : List ManaActivationSpec) : List MAb :=
+  specs.filterMap fun spec => if isManaActivation spec then spec.produces else none
+
+/-- The ordinary mana move reads the classified slots after any
+preexisting mana abilities. -/
+def withClassifiedManaActivations (R : Rules) (printed : Nat → List ManaActivationSpec) : Rules :=
+  { R with mab := fun name => R.mab name ++ classifiedManaActivations (printed name) }
+
+theorem manaActivation_classification (spec : ManaActivationSpec) :
+    isManaActivation spec = true ↔
+      spec.targets = 0 ∧ spec.loyalty = none ∧ spec.produces.isSome = true := by
+  simp [isManaActivation, and_assoc]
+
+/-- The normal ability table retains an ability that can add mana
+even when its current production is zero. Targeted and loyalty
+abilities are excluded even when their current output is positive. -/
+theorem classified_activation_slots (R : Rules) (name : Nat) :
+    let zero : MAb := { tapC := false, out := {} }
+    let adds : MAb := { out := { g := 1 } }
+    let specs : List ManaActivationSpec := [
+      { targets := 0, produces := some zero },
+      { targets := 1, produces := some adds },
+      { targets := 0, loyalty := some 0, produces := some adds },
+      { targets := 0, produces := none }]
+    (withClassifiedManaActivations R (fun _ => specs)).mab name = R.mab name ++ [zero] := rfl
+
 /-- What kind of event the triggered ability watches. -/
 inductive ManaTriggerEvent where
   | activation | resolution | addedToPool | other

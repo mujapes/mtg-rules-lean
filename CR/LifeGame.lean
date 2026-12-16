@@ -1,6 +1,7 @@
 import CR.GameEff
 import CR.ReplGame
 import CR.TeamR104
+import CR.LinkedLoop
 /-!
 # 119 Life on the real Game (GameEff primitives)
 
@@ -299,6 +300,55 @@ def paySimultaneousLife (source : Nat) (payments : List (Nat × Nat)) : EffI :=
     if simultaneousLifeLegal g source payments then
       payments.map (fun (player, amount) => (player, -(amount : Int)))
     else []
+
+private def entryLifePayment (source player amount slot key : Nat) (enter : EffI) : EffI :=
+  let payments := [(player, amount)]
+  .choose player key false 0 2
+    (fun g option => option == 0 || (simultaneousLifeLegal g source payments &&
+      (objById g source).any (fun o => o.zone != .stack && canMoveCardIn g .battlefield o)))
+    fun selected =>
+      if selected == 1 then
+        .seq (paySimultaneousLife source payments)
+          (.bind enter fun permanent =>
+            .look (fun g => if (findBf g permanent).isSome then 1 else 0) fun entered =>
+              if entered == 1 then LinkedLoop.record permanent (.printed slot) amount
+              else .prims source [])
+      else enter
+
+/-- An effect that puts a card onto the battlefield can offer its
+linked life payment as part of the entry. If replacement sends the card
+elsewhere, there is no entry payment or linked receipt. -/
+def moveWithLinkedLifePayment (source player amount slot key : Nat) : EffI :=
+  let move := ReplGame.evMove source .battlefield
+  let decode := ReplGame.dkG (fun i z => .move i z) (fun _ => .prims source [])
+  ReplGame.evT move
+    (fun event => match event with
+      | .move id _ .battlefield entry =>
+        let payer := if 0 < entry.ctl then entry.ctl - 1 else player
+        entryLifePayment id payer amount slot key (decode event)
+      | _ => decode event)
+    (entryLifePayment source player amount slot key (.move source .battlefield))
+
+private def entryPaymentExample (life : Int) : Game :=
+  let p : SB.Perm :=
+    { id := 0, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  let player : SB.Pl := { life := life, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .hand, p := p }], pls := [player], fresh := 1, picks := fun _ => 1 }
+
+/-- 607.2g: the amount actually chosen for payment belongs to the
+new permanent's linked ability, under that printed pair only. -/
+theorem entry_life_payment_links :
+    let after := (moveWithLinkedLifePayment 0 0 2 3 0).run (entryPaymentExample 20)
+    lifeV after 0 = 18 ∧ LinkedLoop.refsG 1 (.printed 3) after = [2] ∧
+      LinkedLoop.refsG 1 (.printed 4) after = [] := by
+  decide
+
+example :
+    let after := (moveWithLinkedLifePayment 0 0 2 3 0).run (entryPaymentExample 1)
+    lifeV after 0 = 1 ∧ LinkedLoop.refsG 1 (.printed 3) after = [] ∧
+      (findBf after 1).isSome = true := by
+  decide
 
 theorem ineligible_simultaneous_life_unchanged (source : Nat) (payments : List (Nat × Nat))
     (g : Game) (illegal : simultaneousLifeLegal g source payments = false) :
