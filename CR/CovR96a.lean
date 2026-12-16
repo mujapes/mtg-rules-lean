@@ -139,7 +139,11 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
     (hk : s.cc.c.ps.s.g.faceCh j = k + 1) (hf : o.alt[k]? = some f)
-    (hc : choiceOK R (faceIn s j (k + 1)).cc.c.ps.s.g legal j f.name md x tg = false) :
+    (hc : let prepared := faceIn s j (k + 1)
+      let g := prepared.cc.c.ps.s.g
+      let player := castPl g prepared.cc.c.ps.holder j
+      choiceOK (resolutionCastRules (ckR R (o.showAlt (k + 1))) g player j f.name)
+        g legal j f.name md x tg = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s := by
   have hand : o.zone = .hand := by
     have found := List.find?_some hh
@@ -239,7 +243,11 @@ theorem split_only_chosen_half (R ctr cpy dest tgt legal X a) (s : FC) (j md x :
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hh : findHand s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder j) j = some o)
     (_hl : o.lay = Lay.split) (hk : s.cc.c.ps.s.g.faceCh j = k + 1) (hf : o.alt[k]? = some f)
-    (hc : choiceOK R (faceIn s j (k + 1)).cc.c.ps.s.g legal j f.name md x tg = false) :
+    (hc : let prepared := faceIn s j (k + 1)
+      let g := prepared.cc.c.ps.s.g
+      let player := castPl g prepared.cc.c.ps.holder j
+      choiceOK (resolutionCastRules (ckR R (o.showAlt (k + 1))) g player j f.name)
+        g legal j f.name md x tg = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg) = s :=
   chosen_evaluated R ctr cpy dest tgt legal X a s j md x tg o n f k hd ho hn hh hk hf hc
 

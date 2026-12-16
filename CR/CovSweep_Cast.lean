@@ -60,7 +60,8 @@ theorem etb_x_of_spell (g : Game) (t : Nat) (o : GO)
 controller no choice of X: a cast input naming any X other than 0 does nothing -/
 theorem text_x_no_choice (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : List Tgt) (o : GO)
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
-    (hx : (ckR R o).xs o.p.name = 0) (hx0 : x ≠ 0) :
+    (hx : (resolutionCastRules (ckR R o) s.cc.c.ps.s.g
+      (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name).xs o.p.name = 0) (hx0 : x ≠ 0) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s :=
   castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf (by simp [choiceOK, hx, hx0])
 
@@ -87,6 +88,6 @@ theorem land_not_cast (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hl : (ckR R o).isLand o.p.name = true) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg) = s :=
-  castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf (by simp [choiceOK, hl])
+  castC_illegal R ctr cpy dest tgt legal X a s i md x tg o hd hf (by simp [choiceOK, resolutionCastRules, hl])
 
 end CR.CovSweep_Cast
