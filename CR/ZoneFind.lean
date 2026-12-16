@@ -211,4 +211,39 @@ private def auraDepartureExample : Game :=
   auraDepartureSubjects settled captured == (some 3, some 4) &&
     auraDepartureSubjects ((EffI.move 3 .hand).run settled) captured == (none, some 4)
 
+/-- Find the object a declined madness cast moved from exile. The trigger
+supplies the discarded card's exile identity and its own resolution events. -/
+def madnessPublicSuccessor (g : Game) (exiled : Nat) (resolution : List Event) : Option Nat :=
+  match resolution.findSome? (fun event =>
+    match event with
+    | .zone old fresh .exile target =>
+      if old == exiled then some (fresh, target) else none
+    | _ => none) with
+  | some (fresh, target) =>
+    if target != .stack && publicZ target &&
+        (objById g fresh).any (fun o => o.zone == target)
+    then some fresh else none
+  | none => none
+
+theorem madnessPublicSuccessor_found (g : Game) (exiled fresh : Nat) (target : Zone)
+    (notCast : target ≠ .stack) (visible : publicZ target = true)
+    (present : (objById g fresh).any (fun o => o.zone == target) = true) :
+    madnessPublicSuccessor g exiled [.zone exiled fresh .exile target] = some fresh := by
+  simp [madnessPublicSuccessor, notCast, visible, present]
+
+theorem madnessPublicSuccessor_cast (g : Game) (exiled fresh : Nat) :
+    madnessPublicSuccessor g exiled [.zone exiled fresh .exile .stack] = none := by
+  simp [madnessPublicSuccessor]
+
+#guard
+  let exiled : SB.Perm :=
+    { id := 1, name := 1, ctrl := 0, tough := 0, damage := 0, dt := false, legend := false }
+  let g : Game := { objs := [{ zone := .exile, p := exiled }], pls := [], fresh := 2 }
+  let returned := (ReplGame.replT (.move 1 .graveyard)).run g
+  let events := returned.evs.drop g.evs.length
+  let hidden := (ReplGame.replT (.move 1 .hand)).run g
+  madnessPublicSuccessor returned 1 events == some 2 &&
+    (madnessPublicSuccessor hidden 1 (hidden.evs.drop g.evs.length)).isNone &&
+    (madnessPublicSuccessor ((EffI.move 2 .exile).run returned) 1 events).isNone
+
 end CR.ZoneFind
