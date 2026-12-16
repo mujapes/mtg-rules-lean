@@ -1416,7 +1416,7 @@ rule	class	status	theorem	needs	note
 701.12	heading	open			cited only in module header Exchange
 701.12a	behaviour	proved	CovW0_K25.exch_all_or_nothing	BA/701.12-Exchange	W0b K25: on EffI.control/look
 701.12b	behaviour	proved	CovW0_K25.exch_control		W0b K25: on EffI.control/look
-701.12c	behaviour	proved	CovW0_K25.exchange_life	lifeDelta helper; need Game-level life exchange as gain/loss	W0 K25: on machine prims/EffI.run
+701.12c	behaviour	proved-guarded	LifeG.exchangeLifeTotals; LifeG.exchange_life_run; LifeG.exchange_life_prohibited	lifeDelta helper; need Game-level life exchange as gain/loss	Both deltas are computed from the pre-exchange totals. A prohibition cancels the whole exchange. Ordinary gain and loss replacements may alter the proposed deltas.
 701.12d	behaviour	proved-guarded	Exch.exchangeCards_blocked	BA/701.12-Exchange	For hand, library, graveyard, exile, and command, selected cards must have the same owner. Replacement outcomes are checked before committing any move. Battlefield attachments remain a separate case.
 701.12e	behaviour	proved-guarded	Exch.exchangeAttachedCard_blocked	BA/701.12-Exchange	The scripted exchange checks both same-owner card moves and the arriving card’s legal attachment to the original object through the replacement path. An invalid, prevented, or redirected step cancels the exchange, leaving the original attachment in place.
 701.12f	behaviour	proved-guarded	Exch.exchangeZones_captures_both	BA/701.12-Exchange	The action captures both sets and still exchanges cards when one set is empty, within the supported card zones.
@@ -3031,10 +3031,10 @@ rule	class	status	theorem	needs	note
 810.9b	behaviour	proved-guarded	LifeG.simultaneous_life_bounded; LifeG.ineligible_simultaneous_life_unchanged	Simultaneous team payments	Check each shared pool against the sum of its simultaneous payments before applying any loss. Zero payments are always allowed.
 810.9c	behaviour	proved	LifeG.setToE_team_total		The ordinary life primitive applies the delta to the targeted player’s team.
 810.9d	behaviour	proved-guarded	LifeG.chosen_life_team_member; LifeG.set_each_life_run	Effects setting each player’s life total	Choose one live member of each team and snapshot the deltas before performing the life changes.
-810.9e	behaviour	proved	ExchangeFight.teammates_cannot_exchange_life	B2	The numerical exchange effect rejects teammates sharing a life total before creating any changes.
+810.9e	behaviour	proved-guarded	LifeG.exchange_life_teammates	B2	A proposed life exchange between teammates leaves the game unchanged.
 810.9f	behaviour	proved-guarded	LifeG.redistribution_team_unique; LifeG.illegal_redistribution_unchanged	Life redistribution effects	At most one member of each team may be affected. The assignment is rejected unless it redistributes the original totals.
-810.9g	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	A stored life-gain prohibition covers matching gains for any teammate, including lifelink.
-810.9h	behaviour	partial	ReplGame.life_prohibition_teammate	Life exchange and redistribution	Stored prohibitions cover a teammate’s life-loss events, including damage results and ward, Phyrexian, and additional life payments. Zero payment remains available.
+810.9g	behaviour	partial	ReplGame.life_prohibition_teammate; LifeG.exchange_life_prohibited	Life exchange and redistribution	A stored life-gain prohibition covers teammate gains, including lifelink. The life exchange and redistribution effects reject allocations that require a prohibited gain.
+810.9h	behaviour	partial	ReplGame.life_prohibition_teammate; LifeG.prohibited_redistribution_unchanged	Life exchange and redistribution	Stored prohibitions cover teammate life losses, including damage results and ward, Phyrexian, and additional payments. Life exchange and redistribution reject allocations that require a prohibited loss. Zero payment remains available.
 810.10	behaviour	proved	TeamR104.poison_shared	B2	
 810.10a	behaviour	proved-guarded	TeamR104.poison_read_shared; TeamR104.opponentsPoison	B2	Individual reads use the team total. Opponent-wide reads count one pool per opposing team.
 810.10b	behaviour	partial	Gm.shared_poison_removed; Gm.shared_poison_opponent_unchanged	Effect dispatch	The Game operation drains the shared pool and leaves opponents unchanged. General effect dispatch still needs a poison-loss instruction.

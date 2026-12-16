@@ -212,18 +212,64 @@ theorem redistribution_team_unique (g : Game) (assignments : List (Nat × Int))
   simp only [redistributionLegal, together, ite_true, Bool.and_eq_true, decide_eq_true_eq] at legal
   simpa [List.map_map, Function.comp_def] using legal.1.2
 
+private def lifeDeltaAllowed (source : Nat) (g : Game) (player : Nat) (delta : Int) : Bool :=
+  delta == 0 || !ReplGame.costProhibited g (.prim source (.life player delta))
+
+def redistributionAllowed (source : Nat) (g : Game) (assignments : List (Nat × Int)) : Bool :=
+  redistributionLegal g assignments &&
+    assignments.all (fun (player, total) => lifeDeltaAllowed source g player (total - lifeV g player))
+
 def redistributeLife (source : Nat) (assignments : List (Nat × Int)) : EffI :=
   applyLifeDeltas source fun g =>
-    if redistributionLegal g assignments then
+    if redistributionAllowed source g assignments then
       assignments.map (fun (player, total) => (player, total - lifeV g player))
     else []
 
-theorem illegal_redistribution_unchanged (source : Nat) (assignments : List (Nat × Int)) (g : Game)
-    (illegal : redistributionLegal g assignments = false) :
+theorem prohibited_redistribution_unchanged (source : Nat) (assignments : List (Nat × Int)) (g : Game)
+    (illegal : redistributionAllowed source g assignments = false) :
     (redistributeLife source assignments).run g = g := by
   unfold redistributeLife
   rw [apply_life_deltas_run]
   simp [illegal, runPrims]
+
+theorem illegal_redistribution_unchanged (source : Nat) (assignments : List (Nat × Int)) (g : Game)
+    (illegal : redistributionLegal g assignments = false) :
+    (redistributeLife source assignments).run g = g :=
+  prohibited_redistribution_unchanged source assignments g (by simp [redistributionAllowed, illegal])
+
+private def lifeExchangeAssignments (g : Game) (first second : Nat) : List (Nat × Int) :=
+  [(first, lifeV g second), (second, lifeV g first)]
+
+/-- 701.12c: read both totals before committing any life changes.
+Both directions must be legal, and a shared team supplies at most one total. -/
+def exchangeLifeTotals (source first second : Nat) : EffI :=
+  applyLifeDeltas source fun g =>
+    let assignments := lifeExchangeAssignments g first second
+    if redistributionAllowed source g assignments then
+      assignments.map (fun (player, total) => (player, total - lifeV g player))
+    else []
+
+theorem exchange_life_run (source first second : Nat) (g : Game) :
+    (exchangeLifeTotals source first second).run g =
+      (redistributeLife source (lifeExchangeAssignments g first second)).run g := by
+  unfold exchangeLifeTotals redistributeLife
+  rw [apply_life_deltas_run, apply_life_deltas_run]
+
+theorem exchange_life_teammates (source first second : Nat) (g : Game)
+    (together : shared g = true) (sameTeam : teamOf g first = teamOf g second) :
+    (exchangeLifeTotals source first second).run g = g := by
+  rw [exchange_life_run]
+  apply illegal_redistribution_unchanged
+  simp [redistributionLegal, lifeExchangeAssignments, together, sameTeam]
+
+theorem exchange_life_prohibited (source first second : Nat) (g : Game)
+    (blocked : ReplGame.costProhibited g (.prim source (.life first (lifeV g second - lifeV g first))) = true)
+    (different : lifeV g second ≠ lifeV g first) :
+    (exchangeLifeTotals source first second).run g = g := by
+  rw [exchange_life_run]
+  apply prohibited_redistribution_unchanged
+  have nonzero : lifeV g second - lifeV g first ≠ 0 := by omega
+  simp [redistributionAllowed, lifeExchangeAssignments, lifeDeltaAllowed, blocked, nonzero]
 
 private def paymentPool (g : Game) (player : Nat) : Nat :=
   if shared g then teamOf g player else player
@@ -283,5 +329,27 @@ example : simultaneousLifeLegal sharedLifeExample 0 [(0, 12), (1, 9)] = false :=
 example :
     ((paySimultaneousLife 0 [(0, 12), (1, 8)]).run sharedLifeExample).evs =
       [.lifeChg 0 (-12), .lifeChg 1 (-8)] := by decide
+
+private def sharedLifeExchangeExample (pattern seat : Int) : Game :=
+  { sharedLifeExample with ext := fun tag => if tag = ReplGame.rTag then
+    [[-1, 0, pattern, seat, -1, -1, 11, 0, 0, -1, 0]] else [] }
+
+example :
+    let g := (exchangeLifeTotals 0 1 3).run (sharedLifeExchangeExample 3 0)
+    (lifeV g 1, lifeV g 3, g.evs) = (20, 30, []) := by decide
+
+example :
+    let g := (exchangeLifeTotals 0 1 3).run (sharedLifeExchangeExample 4 2)
+    (lifeV g 1, lifeV g 3, g.evs) = (20, 30, []) := by decide
+
+example :
+    let g := (exchangeLifeTotals 0 1 3).run sharedLifeExample
+    (lifeV g 1, lifeV g 3, g.evs) = (30, 20, [.lifeChg 1 10, .lifeChg 3 (-10)]) := by decide
+
+example :
+    let before := { sharedLifeExample with ext := fun tag => if tag = ReplGame.rTag then
+      [[-1, 0, 3, 1, -1, -1, 4, 2, 0, -1, 0]] else [] }
+    let g := (ReplGame.replT (exchangeLifeTotals 0 1 3)).run before
+    (lifeV g 1, lifeV g 3, g.evs) = (40, 20, [.lifeChg 1 20, .lifeChg 3 (-10)]) := by decide
 
 end CR.LifeG
