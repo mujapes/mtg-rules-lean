@@ -2239,7 +2239,7 @@ rule	class	status	theorem	needs	note
 702.139a	behaviour	proved-guarded	PregameV.setupCompanions_recorded; PregameV.companionAction_timing; PregameV.companionAction_taken	BK/702.139-Companion	Pregame validates and records a single companion per player. The configured special action uses that record.
 702.139b	behaviour	proved-guarded	PregameV.companionDeck_mem; PregameV.companionPick; PregameV.setupZFor	BK/702.139-Companion	The supplied companion restriction receives only its owner’s starting library after sideboarding and before commanders move.
 702.139c	behaviour	proved-guarded	PregameV.companionAction_once; OutsideRun.outside_never_grows	BK/702.139-Companion	After use, the companion stays in the game zones and its outside-game action remains unavailable for that game.
-702.139d	behaviour	proved-guarded	PregameV.companionAction_moves; PregameV.companionAction_taken	BK/702.139-Companion	The configured companion move is available in Commander as well as other variants.
+702.139d	behaviour	proved-guarded	PregameV.withCommanderCompanionAction; PregameV.withCommanderCompanionAction_ok	BK/702.139-Companion	The configured Commander special action brings in a declared companion only if it still meets the Commander import rules.
 702.140	heading	open			cited only in module header Merge
 702.140a	behaviour	partial	CovW1c_K14.mutateTargetLegal	BK/702.140-Mutate	The resolver checks the owner, creature type, Human subtype, and ordinary targeting rules. Cast costs and target announcement remain open.
 702.140b	behaviour	proved-guarded	CovW1c_K14.illegal_mutate_enters_ordinary	Bool helper; needs mutate resolution on Game	The mutate resolver falls back to the ordinary creature entry when the target is illegal.
@@ -2463,14 +2463,14 @@ rule	class	status	theorem	needs	note
 703.4e	behaviour	proved-guarded	CovW4_K34.scheme_main1	S703-TurnBasedActions	Entering the archenemy’s precombat main phase sets the top valid scheme in motion.
 703.4f	behaviour	proved	CovW3_K15.lore_tba	S703-TurnBasedActions	W3 hub: as 505.4 (immediately after the precombat main phase begins, before priority)
 703.4g	behaviour	proved-guarded	CZDeck.visit_after_lore; CZDeck.attractions_configured	B6	The installed turn action rolls to visit after the lore-counter action during the precombat main phase.
-703.4h	behaviour	open		S703-TurnBasedActions	
+703.4h	behaviour	partial	CovW3_K02b.phase_advance_records_new_combat_defender; GameValidAll.beginningCombatDefender_is_live_opponent; GameValidAll.beginningCombatDefender_is_in_range	S703-TurnBasedActions	Beginning-of-combat entry records one live in-range opponent when that option applies. Eligibility depends on the supplied game setup and recorded choice.
 703.4i	behaviour	proved	CovR95a.attack_tba		
 703.4j	behaviour	proved	CovR95a.block_tba		
 703.4k	behaviour	proved	CovR95a.assign_tba		
 703.4m	behaviour	open		S703-TurnBasedActions	SWEEP: needs an order-independence lemma for the damage fold: damageStepR (GameValidStackP7:33) deals the accepted assignment in one step but folds primRD entry by entry over the evolving game; simultaneity (the result does not depend on the order of the entries) is not proved
 703.4n	behaviour	proved	TurnBasedLoop.cleanup_waits		
 703.4p	behaviour	proved	TurnBasedLoop.cleanup_acts		
-703.4q	behaviour	open		S703-TurnBasedActions	W0b -> W6: same as 500.4 (CovR114.pools_empty_after_step, emptyPoolsK); no distinct statement
+703.4q	behaviour	proved-guarded	CovR114.pools_empty_after_step	S703-TurnBasedActions	The ordinary step transition empties mana pools according to the supplied mana retention effects.
 704.1	behaviour	proved	SBAAuto.acts_when_applies		
 704.1a	none	open		S704-StateBasedActions	R110: definitional (card face symbols / type lists / predefined token profile / physical procedure), no machine behaviour
 704.2	behaviour	proved	GameValidAllP6.fcstep_settled	generic SBASys; needs loop-level SBA-before-priority theorem	W0b -> W3: missing hook: needs a fcstep theorem that every state handing priority to a player is an SBA fixpoint (settleC); Window.sbaFix is abstract, not on the loop | W3 audit: after every input, any state in which a player may get priority is an SBA fixpoint; the check takes no player input
@@ -3126,8 +3126,8 @@ rule	class	status	theorem	needs	note
 903.9c	behaviour	open		B3	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: commander zone replacement for a melded/merged permanent: components move one SBA round later, outside the 903.9b replacement | W1c (B3): commander melded/merged to command zone: components not moved by the 903.9b replacement | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 903.10	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.10a	behaviour	proved	CmdDmgR108.cmd21_loses		R108 real machine: combat_recorded, noncombat_not_recorded, copy_not_recorded, total_other; R111: infect combat damage recorded too (HubR111.infect_cmd_recorded on primD)
-903.11	behaviour	open		B3	
-903.11a	behaviour	partial	OutsideGame.commanderImportLegal_spec; OutsideGame.commanderImport_forbidden	B3	The Commander-specific import checks the supplied starting-deck names, ownership in the current game, and color identity before using the existing outside-card move. Callers must supply the format-specific permission and card data.
+903.11	behaviour	partial	OutsideGame.commander_empty; PregameV.withCommanderCompanionAction	B3	A configured Commander companion uses its explicit outside-game special action. The base Commander format supplies no ordinary outside cards. The generic game runner still needs to distinguish every Commander-specific import permission from ordinary outside-card effects.
+903.11a	behaviour	partial	OutsideGame.commanderImportLegal_spec; PregameV.commanderCompanionAvailable; PregameV.withCommanderCompanionAction_ok	B3	The configured companion is checked at action time against starting-deck names, current ownership, and printed commander color identity. The same eligibility predicate is available for specific Commander import effects.
 903.12	heading	open			
 903.12a	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)
 903.12b	none	open		B3	R108 reclass: not machine behaviour (setup/deck construction/draft/definition/heading)

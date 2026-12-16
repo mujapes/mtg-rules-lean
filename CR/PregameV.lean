@@ -4,6 +4,7 @@ import CR.RevealLoop
 import CR.Sticker
 import CR.GameMain
 import CR.SpecialLater
+import CR.OutsideGame
 /-!
 # W4: ONE pregame procedure for every variant (103, 800.6-7, 805.3, 808.4, 809.4, 903, 902, 904, 905)
 
@@ -300,6 +301,19 @@ sideboarding, before the commander leaves it. -/
 def companionDeck (g : Game) (player : Nat) : List GO :=
   g.objs.filter (fun o => o.owner == player && o.zone == .library)
 
+def commanderStartingNames (c : Cfg) (name : GO → Nat) (before : Game) (player : Nat) : List Nat :=
+  (companionDeck (setupSideboard c before) player).map name
+
+/-- A Commander companion's pregame declaration must also respect the
+printed identities of the commanders and its own starting deck. -/
+def withCommanderCompanionDeck (c : Cfg) (name identity : GO → Nat) : Cfg :=
+  { c with companionLegal := fun deck card =>
+    let commanders := deck.filter (fun o => c.cmdrs.contains o.p.id)
+    let colors := commanders.foldl (fun current o => current ||| identity o) 0
+    c.companionLegal deck card && !commanders.isEmpty &&
+      CardWords.isCard card && !(deck.any (fun o => name o == name card)) &&
+      (identity card &&& colors) == identity card }
+
 theorem companionDeck_mem (g : Game) (player : Nat) (o : GO) :
     o ∈ companionDeck g player ↔ o ∈ g.objs ∧ o.owner = player ∧ o.zone = .library := by
   simp [companionDeck, and_assoc, beq_iff_eq]
@@ -341,13 +355,76 @@ def companionAvailable (g : Game) (player : Nat) : Option Nat := do
 
 /-- Pay {3} during the owner's main phase to put the declared companion
 from outside the game into their hand. Priority and empty stack are checked by the loop. -/
-def companionAction (seats : Nat) : SAct where
+def companionActionFor (seats : Nat) (available : Game → Nat → Option Nat) : SAct where
   ok := fun pos g pl => pl < seats && (pos.step == .main1 || pos.step == .main2) &&
-    seatAllowed g pos.active pl && (companionAvailable g pl).isSome
+    seatAllowed g pos.active pl && (available g pl).isSome
   se := true
   fee := fun _ _ _ => some { colored := {}, generic := 3 }
-  takeOutside := fun pl g => if pl < seats then companionAvailable g pl else none
+  takeOutside := fun pl g => if pl < seats then available g pl else none
   e := fun pl g tag => if tag = companionUsedTag then [(pl : Int)] :: g.ext tag else g.ext tag
+
+abbrev companionAction (seats : Nat) : SAct := companionActionFor seats companionAvailable
+
+/-- 702.139d and 903.11a: the special action is an explicit permission
+to enter a Commander game. Check starting-deck names, current ownership,
+and color identity when the action is attempted. -/
+def commanderCompanionAvailable (startingNames : Nat → List Nat) (name identity : GO → Nat)
+    (commanderIdentity : Nat → Nat) (g : Game) (player : Nat) : Option Nat := do
+  let id ← companionAvailable g player
+  let (card, _) ← pickOut player (fun candidate => candidate.p.id == id) g.outside
+  if OutsideGame.commanderImportLegal (startingNames player) name identity commanderIdentity g player card
+    then some id else none
+
+def withCommanderCompanionAction (rules : Rules) (key : Nat) (startingNames : Nat → List Nat)
+    (name identity : GO → Nat) (commanderIdentity : Nat → Nat) : Rules :=
+  let action := companionActionFor rules.table.n
+    (commanderCompanionAvailable startingNames name identity commanderIdentity)
+  { rules with sa := fun index => if index = key then action else rules.sa index }
+
+theorem companionActionFor_seat (seats player id : Nat) (available : Game → Nat → Option Nat)
+    (g : Game) (h : (companionActionFor seats available).takeOutside player g = some id) : player < seats := by
+  by_cases seated : player < seats
+  · exact seated
+  · simp [companionActionFor, seated] at h
+
+theorem withCommanderCompanionAction_ok (rules : Rules) (key : Nat) (startingNames : Nat → List Nat)
+    (name identity : GO → Nat) (commanderIdentity : Nat → Nat)
+    (h : SeatOK.RulesOK rules.table.n rules) :
+    SeatOK.RulesOK rules.table.n
+      (withCommanderCompanionAction rules key startingNames name identity commanderIdentity) := by
+  refine ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ?_, Nat.le_refl _⟩
+  intro action player g id htake
+  by_cases selected : action = key
+  · exact companionActionFor_seat rules.table.n player id _ g
+      (by simpa [withCommanderCompanionAction, selected] using htake)
+  · exact h.2.2.2.2.1 action player g id (by simpa [withCommanderCompanionAction, selected] using htake)
+
+private def commanderCompanionExample (color : Nat) (duplicate : Bool) : Game :=
+  let printed (id name colors : Nat) : SB.Perm :=
+    { id := id, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false,
+      name := name, color := colors }
+  let general : GO := { zone := .command, cmdr := some 1, p := printed 1 1 1 }
+  let repeated : GO := { zone := .graveyard, p := printed 3 2 1 }
+  { objs := general :: (if duplicate then [repeated] else [])
+    pls := [], fresh := 4
+    outside := [{ zone := .outside, p := printed 2 2 color }]
+    ext := fun tag => if tag = companionTag then [[0, 2]] else [] }
+
+example :
+    commanderCompanionAvailable (fun _ => []) (·.p.name) (·.p.color) (fun _ => 1)
+      (commanderCompanionExample 1 false) 0 = some 2 := by decide
+
+example :
+    commanderCompanionAvailable (fun _ => [2]) (·.p.name) (·.p.color) (fun _ => 1)
+      (commanderCompanionExample 1 false) 0 = none := by decide
+
+example :
+    commanderCompanionAvailable (fun _ => []) (·.p.name) (·.p.color) (fun _ => 1)
+      (commanderCompanionExample 1 true) 0 = none := by decide
+
+example :
+    commanderCompanionAvailable (fun _ => []) (·.p.name) (·.p.color) (fun _ => 1)
+      (commanderCompanionExample 2 false) 0 = none := by decide
 
 def withCompanionAction (rules : Rules) (key : Nat) : Rules :=
   { rules with sa := fun action => if action = key then companionAction rules.table.n else rules.sa action }
@@ -356,7 +433,7 @@ theorem companionAction_seat (seats player id : Nat) (g : Game)
     (h : (companionAction seats).takeOutside player g = some id) : player < seats := by
   by_cases hn : player < seats
   · exact hn
-  · simp [companionAction, hn] at h
+  · simp [companionAction, companionActionFor, hn] at h
 
 theorem withCompanionAction_ok (rules : Rules) (key : Nat)
     (h : SeatOK.RulesOK rules.table.n rules) :
@@ -381,7 +458,7 @@ theorem companionAction_once (seats : Nat) (pos : TurnPos) (c : CS) (player : Na
     · rfl
   unfold companionAvailable
   rw [marked]
-  simp [specialActionBase, specialActionAt, SAct.run, companionAction, setGame]
+  simp [specialActionBase, specialActionAt, SAct.run, companionAction, companionActionFor, setGame]
 
 theorem companionAction_timing (seats : Nat) (pos : TurnPos) (c : CS) (player : Nat) :
     specialActionReady (companionAction seats) pos c player = true ↔
@@ -389,7 +466,7 @@ theorem companionAction_timing (seats : Nat) (pos : TurnPos) (c : CS) (player : 
       (pos.step = .main1 ∨ pos.step = .main2) ∧ seatAllowed c.ps.s.g pos.active player = true ∧
       (companionAvailable c.ps.s.g player).isSome = true ∧ c.ps.s.stack = [] ∧
       (payS c player { colored := {}, generic := 3 }).isSome = true := by
-  simp [specialActionReady, companionAction, and_assoc, beq_iff_eq]
+  simp [specialActionReady, companionAction, companionActionFor, and_assoc, beq_iff_eq]
 
 theorem companionAction_moves (seats player id : Nat) (pos : TurnPos) (c : CS)
     (card : GO) (rest : List GO)
@@ -399,7 +476,7 @@ theorem companionAction_moves (seats player id : Nat) (pos : TurnPos) (c : CS)
     after.outside = rest ∧ newOut card player .hand c.ps.s.g.fresh ∈ after.objs ∧
     after.evs = c.ps.s.g.evs ++ [.zone card.p.id c.ps.s.g.fresh .outside .hand] := by
   have hnbf (o : GO) : nbf .hand o = true := rfl
-  simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, SAct.run, companionAction,
+  simp [specialActionApply, addSpecialActionDelays, specialActionMove, specialActionBase, specialActionAt, SAct.run, companionAction, companionActionFor,
     setGame, bringOut, finishOutsideEntry, hnbf, hseat, havailable, hpick]
 
 theorem companionAction_taken (R ctr cpy dest tgt legal X active) (s : FC) (pl key : Nat)
