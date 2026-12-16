@@ -53,6 +53,13 @@ theorem exileBeforeSpellEvent_at_cursor (g : Game) (spell target cursor : Nat)
       (exileBeforeEvent (cursor + 1) target event record).run g := by
   simp [exileBeforeSpellEvent, EffI.run, found]
 
+/-- Exile a permanent until the specified source leaves the battlefield.
+The return follows the actual exiled object between resolving instructions. -/
+def exileUntilDeparture (cursor source target : Nat) : EffI :=
+  exileBeforeEvent cursor target (leavesPat source) fun exiled =>
+    if source == target then .move exiled .battlefield
+    else ReplGame.registerExileReturn source exiled
+
 /-- Apply a linked return within the same resolving instruction, immediately
 after the specified departure. The exile identity is the one captured at entry. -/
 def returnExiledOnDeparture (departure : EffI) (source exiled : Nat) : EffI :=
@@ -172,5 +179,23 @@ theorem quality_reads_only (g : Game) (c : Nat) (s s' : SB.Perm)
   (objById after 6).any (fun o => o.zone == .graveyard) &&
     (objById after 7).any (fun o => o.zone == .battlefield && o.p.ctrl == o.owner) &&
     (objById skipped 2).any (fun o => o.zone == .battlefield) && after.dnew.isEmpty
+
+#guard
+  let permanent (id : Nat) : SB.Perm :=
+    { id := id, ctrl := 1, name := id, tough := 2, damage := 0, dt := false, legend := false }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game :=
+    { objs := [{ zone := .battlefield, p := permanent 1 },
+      { zone := .battlefield, p := permanent 2 }], pls := [player, player], fresh := 5 }
+  let exiled := (ReplGame.replT (exileUntilDeparture 0 1 2)).run g
+  let unchanged := (ReplGame.replT (.tap 1 true)).run exiled
+  let departed := (ReplGame.replT (.destroy 1)).run unchanged
+  let expired := (ReplGame.replT (.move 5 .hand)).run exiled
+  let withoutReturn := (ReplGame.replT (.leave 1 .graveyard)).run expired
+  (objById unchanged 5).any (fun o => o.zone == .exile) &&
+    (objById departed 7).any (fun o => o.zone == .battlefield && o.p.ctrl == o.owner) &&
+    departed.dnew.isEmpty && (departed.ext ReplGame.exileReturnLinkTag).isEmpty &&
+    (objById withoutReturn 6).any (fun o => o.zone == .hand) &&
+    (objById withoutReturn 8).isNone && (withoutReturn.ext ReplGame.exileReturnLinkTag).isEmpty
 
 end CR.CovW1b_K06

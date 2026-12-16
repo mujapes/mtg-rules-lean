@@ -555,17 +555,89 @@ def replacePrimitive (source : Nat) (q : Prim) : EffI :=
         | some outcome => decodePrimitive source outcome)
   else evT (fun _ => some event) (decodePrimitive source) (.primsK source [q])
 
+def exileReturnLinkTag : Nat := 205
+
+/-- Record the exact identity of a card exiled until a particular
+permanent leaves the battlefield. -/
+def registerExileReturn (source exiled : Nat) : EffI :=
+  .book (fun g =>
+    let row := [Int.ofNat source, Int.ofNat exiled]
+    if (g.ext exileReturnLinkTag).contains row then g
+    else { g with ext := fun tag =>
+      if tag = exileReturnLinkTag then g.ext tag ++ [row] else g.ext tag })
+    (fun g => by
+      dsimp only
+      split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def battlefieldDeparture (source : Int) : Event → Bool
+  | .zone old _ .battlefield dest => Int.ofNat old == source && dest != .battlefield
+  | _ => false
+
+private def exileReturnDue (events : List Event) : List Int → Bool
+  | [source, _] => events.any (battlefieldDeparture source)
+  | _ => false
+
+def exileReturnTargets (cursor : Nat) (g : Game) : List Nat :=
+  let events := g.evs.drop cursor
+  ((g.ext exileReturnLinkTag).filterMap fun row =>
+    match row with
+    | [_, exiled] => if 0 ≤ exiled && exileReturnDue events row then some exiled.toNat else none
+    | _ => none).eraseDups
+
+theorem exileReturnTargets_departed (g : Game) (cursor source exiled new : Nat) (dest : Zone)
+    (registered : [Int.ofNat source, Int.ofNat exiled] ∈ g.ext exileReturnLinkTag)
+    (departed : Event.zone source new .battlefield dest ∈ g.evs.drop cursor)
+    (otherZone : dest ≠ .battlefield) :
+    exiled ∈ exileReturnTargets cursor g := by
+  unfold exileReturnTargets
+  apply List.mem_eraseDups.mpr
+  apply List.mem_filterMap.mpr
+  refine ⟨_, registered, ?_⟩
+  have matched : (g.evs.drop cursor).any (battlefieldDeparture (Int.ofNat source)) = true :=
+    List.any_eq_true.mpr ⟨_, departed, by simp [battlefieldDeparture, otherZone]⟩
+  simp [exileReturnDue]
+  exact List.any_eq_true.mp matched
+
+private def consumeExileReturns (cursor : Nat) : EffI :=
+  .book (fun g =>
+    let events := g.evs.drop cursor
+    { g with ext := fun tag =>
+      if tag = exileReturnLinkTag then (g.ext tag).filter (!exileReturnDue events ·) else g.ext tag })
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+private def returnExiledCard (card : Nat) : EffI :=
+  .look (fun g => if (objById g card).any (fun o => o.zone == .exile) then 1 else 0) fun present =>
+    if present = 1 then evT (evMove card .battlefield)
+      (dkG (fun id zone => .move id zone) (fun _ => .move card .battlefield)) (.move card .battlefield)
+    else .prims 0 []
+
+/-- Resolve the zone change and then the due one-shot returns, before the
+surrounding effect continues. Each return uses the ordinary zone replacement path. -/
+def withExileReturns (effect : EffI) : EffI :=
+  .look (fun g => if (g.ext exileReturnLinkTag).isEmpty then 0 else g.evs.length + 1) fun
+    | 0 => effect
+    | cursor + 1 =>
+      .seq effect (lookL (exileReturnTargets cursor) fun cards =>
+        .seq (consumeExileReturns cursor)
+          (cards.foldr (fun card next => .seq (returnExiledCard card) next) (.prims 0 [])))
+
+theorem withExileReturns_idle (g : Game) (effect : EffI) (empty : g.ext exileReturnLinkTag = []) :
+    (withExileReturns effect).run g = effect.run g := by
+  simp [withExileReturns, empty, EffI.run]
+
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI
   | .prims src ps => ps.foldr (fun q acc => .seq (replacePrimitive src q) acc) (.prims src [])   -- R8 core item 5: each primitive as written runs on the keyword-aware path
   | .draw pl => evT (fun _ => some (.draw pl)) (dkG (fun i z => .move i z) (fun _ => .draw pl)) (.draw pl)
-  | .leave t z => evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z)
-  | .move t z => evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z)
-  | .first q z => evT (evFirst q z) (dkG (fun i z => .move i z) (fun _ => .first q z)) (.first q z)
-  | .destroy t rz => evT (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
-      (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz)
-  | .sacrifice t rz => evT (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {})
-      (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz)
+  | .leave t z => withExileReturns (evT (evMove t z) (dkG (fun i z => .leave i z) (fun _ => .leave t z)) (.leave t z))
+  | .move t z => withExileReturns (evT (evMove t z) (dkG (fun i z => .move i z) (fun _ => .move t z)) (.move t z))
+  | .first q z => withExileReturns (evT (evFirst q z) (dkG (fun i z => .move i z) (fun _ => .first q z)) (.first q z))
+  | .destroy t rz => withExileReturns (evT
+      (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t))
+      (dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz)) (.destroy t rz))
+  | .sacrifice t rz => withExileReturns
+      (evT (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {})
+        (dkG (fun i z => .sacrifice i (fun _ => z)) (fun _ => .sacrifice t rz)) (.sacrifice t rz))
   | .token p => replToken p
   | .tokenOf pk => .lookToken pk fun
       | none => .book id id_book
