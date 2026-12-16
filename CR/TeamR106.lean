@@ -15,6 +15,79 @@ set_option linter.unusedVariables false
 namespace CR.TeamR106
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.GameLeaveAll CR.TeamR104 CR.TeamRun
 
+open CR.MultiR102
+
+/-- Teams supply their players in seating order. In an even-sized team,
+the emperor takes the first of the two central seats. -/
+def emperorSeat (members team : Nat) : Nat := team * members + (members - 1) / 2
+
+private def emperorAt (members seat : Nat) : Bool :=
+  seat == emperorSeat members (seat / members)
+
+/-- 809.6a: find the smallest initial range reaching the required
+number of opposing generals. The radius is measured on the initial ring. -/
+def emperorInitialRange (teams members player : Nat) : Option Nat :=
+  let seats := List.range (teams * members)
+  let opposingGenerals := seats.filter fun seat =>
+    seat / members != player / members && !emperorAt members seat
+  let required := if emperorAt members player then 2 else 1
+  seats.find? fun radius =>
+    decide (required ≤ (opposingGenerals.filter (inRange seats radius player)).length)
+
+private def emperorOptions (teams members : Nat) : MP :=
+  let team := fun player => player / members
+  if members == 3 then empMP (emperorAt members) team
+  else { rng := emperorInitialRange teams members, team := team, adjOnly := true }
+
+private def emperorRangesValid (teams members : Nat) : Bool :=
+  let seats := List.range (teams * members)
+  let emperors := (List.range teams).map (emperorSeat members)
+  let ranges := (emperorOptions teams members).rng
+  seats.all (fun player => (ranges player).isSome) &&
+    emperors.all (fun emperor => emperors.all (fun other =>
+      emperor == other || !(ranges emperor).any (fun radius => inRange seats radius emperor other)))
+
+/-- 809.1–4 and 809.6: configure the seating and turn starter. The
+caller supplies the team selected by the pregame random procedure. -/
+def setupEmperor (g : Game) (teams members startingTeam : Nat) : Option (Game × MP × Nat) :=
+  if 2 ≤ teams ∧ 3 ≤ members ∧ startingTeam < teams ∧ g.pls.length = teams * members ∧
+      (members = 3 ∨ emperorRangesValid teams members = true) then
+    let configured := { g with
+      team := some (fun player => player / members)
+      emp := some (emperorSeat members)
+      tshare := false }
+    some (configured, emperorOptions teams members, emperorSeat members startingTeam)
+  else none
+
+theorem emperor_setup_roles (g configured : Game) (teams members startingTeam first player : Nat)
+    (options : MP) (setup : setupEmperor g teams members startingTeam = some (configured, options, first)) :
+    configured.emp = some (emperorSeat members) ∧
+      teamOf configured player = player / members ∧ first = emperorSeat members startingTeam := by
+  unfold setupEmperor at setup
+  split at setup
+  · cases setup
+    exact ⟨rfl, rfl, rfl⟩
+  · contradiction
+
+theorem emperor_setup_size (g configured : Game) (teams members startingTeam first : Nat)
+    (options : MP) (setup : setupEmperor g teams members startingTeam = some (configured, options, first)) :
+    2 ≤ teams ∧ 3 ≤ members ∧ startingTeam < teams ∧ configured.pls.length = teams * members := by
+  unfold setupEmperor at setup
+  split at setup
+  · rename_i valid
+    cases setup
+    exact ⟨valid.1, valid.2.1, valid.2.2.1, valid.2.2.2.1⟩
+  · contradiction
+
+example : (List.range 4).map (emperorInitialRange 2 4) =
+    [some 1, some 3, some 2, some 1] := by decide
+
+private def emperorExample : Game :=
+  { objs := [], pls := List.replicate 8 { life := 20, poison := 0, drewEmpty := false, lost := false } }
+
+example : (setupEmperor emperorExample 2 4 1).map (fun (_, options, first) =>
+    (first, options.rng first, options.adjOnly)) = some (5, some 3, true) := by decide
+
 /-! ## the variant is fixed for the whole game -/
 
 theorem lrun_variant (R ctr cpy dest tgt legal X a) (is : List FIn) (s : FC) :

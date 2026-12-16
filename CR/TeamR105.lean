@@ -308,6 +308,28 @@ theorem near_opp (left : Bool) (M : MP) (n : Nat) (g : Game) (a q : Nat) (h : ne
     exact ⟨h1, h2, by simpa using ht⟩
 
 
+/-- 808.2 / 808.4: each team supplies a contiguous block of seats.
+Seats are ordered to the left, so integer division selects the central
+seat or the one immediately left of the midpoint. -/
+def teamVsTeamStart (sizes : List Nat) (startingTeam : Nat) : Option Nat :=
+  sizes[startingTeam]?.map fun size => (sizes.take startingTeam).sum + size / 2
+
+def setupTeamVsTeam (g : Game) (sizes : List Nat) (startingTeam : Nat) : Option (Game × MP × Nat) := do
+  if !(decide (2 ≤ sizes.length ∧ sizes.sum = g.pls.length) &&
+      sizes.all (fun size => size != 0)) then none else
+    let seats := (sizes.zipIdx).flatMap (fun (size, team) => List.replicate size team)
+    let team := fun seat => seats[seat]?.getD seat
+    let first ← teamVsTeamStart sizes startingTeam
+    some ({ g with team := some team, tshare := false, emp := none }, { team := team }, first)
+
+theorem team_vs_team_start_middle (sizes : List Nat) (startingTeam size : Nat)
+    (selected : sizes[startingTeam]? = some size) :
+    teamVsTeamStart sizes startingTeam = some ((sizes.take startingTeam).sum + size / 2) := by
+  simp [teamVsTeamStart, selected]
+
+example : teamVsTeamStart [3, 4, 5] 1 = some 5 := by decide
+example : teamVsTeamStart [3, 4, 5] 2 = some 9 := by decide
+
 /-- 811.1–3: seats are occupied in repeating team order. A setup
 supplies the roster size and the players already seated in that order. -/
 def alternatingTeam (teams seat : Nat) : Nat := seat % teams
