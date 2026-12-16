@@ -93,6 +93,28 @@ theorem returnPhaseBatch_request (g : Game) (events : List Event) (links : List 
       g.phq ++ [(departingPhaseTargets g events links, false)] := by
   simp only [returnPhaseBatch, EffI.run, nonempty, Bool.false_eq_true, if_false]
 
+theorem returnPhaseBatch_applies (g : Game) (events : List Event) (links : List (Nat × Nat))
+    (noPending : g.phq = [])
+    (nonempty : (departingPhaseTargets g events links).isEmpty = false) :
+    let after := phApply ((returnPhaseBatch events links).run g)
+    after.objs = (phOne g (departingPhaseTargets g events links, false)).objs ∧
+      after.phq = [] := by
+  let queued := (returnPhaseBatch events links).run g
+  have pending : queued.phq = [(departingPhaseTargets g events links, false)] := by
+    rw [returnPhaseBatch_request g events links nonempty, noPending, List.nil_append]
+  have objs : queued.objs = g.objs := by
+    simp only [queued, returnPhaseBatch, EffI.run, nonempty, Bool.false_eq_true, if_false]
+  have out : queued.out = g.out := by
+    simp only [queued, returnPhaseBatch, EffI.run, nonempty, Bool.false_eq_true, if_false]
+  obtain ⟨applied, cleared, _, _⟩ := loop_applies queued _ pending
+  refine ⟨?_, cleared⟩
+  rw [applied]
+  simp only [phOne, Bool.false_eq_true, if_false, phaseIn, objs, out]
+  have attachments : attachedOut queued = attachedOut g := by
+    funext id
+    simp only [attachedOut, objs]
+  rw [attachments]
+
 #guard
   let card (id : Nat) : GO :=
     let p : SB.Perm :=
