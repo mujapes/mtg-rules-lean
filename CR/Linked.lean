@@ -21,6 +21,7 @@ effect `eff` (607.5) -/
 inductive Pair where
   | printed (k : Nat)
   | granted (eff k : Nat)
+  | castExile
 deriving DecidableEq, Repr
 
 /-- one thing the first ability of a pair did: the card exiled, object created, value chosen,
@@ -39,12 +40,31 @@ def record (L : Ledger) (o : Nat) (p : Pair) (v : Nat) : Ledger := L ++ [⟨o, p
 def refs (L : Ledger) (o : Nat) (p : Pair) : List Nat :=
   (L.filter (fun r => r.obj == o && r.pair == p)).map (·.val)
 
+/-- 607.2q: the new permanent retains the card identities recorded
+for its spell's exile costs. Other links on the spell stay with it. -/
+def carryCastExile (ledger : Ledger) (spell permanent : Nat) : Ledger :=
+  (refs ledger spell .castExile).foldl (fun current id =>
+    record current permanent .castExile id) ledger
+
 /-! ## 607.1 -/
 
 /-- what the first ability did is what the second refers to -/
 theorem refs_record (L : Ledger) (o : Nat) (p : Pair) (v : Nat) :
     refs (record L o p v) o p = refs L o p ++ [v] := by
   simp [refs, record, List.filter_append]
+
+theorem carryCastExile_refs (ledger : Ledger) (spell permanent : Nat) :
+    refs (carryCastExile ledger spell permanent) permanent .castExile =
+      refs ledger permanent .castExile ++ refs ledger spell .castExile := by
+  have added (ids : List Nat) (ledger : Ledger) :
+      refs (ids.foldl (fun current id => record current permanent .castExile id) ledger)
+        permanent .castExile = refs ledger permanent .castExile ++ ids := by
+    induction ids generalizing ledger with
+    | nil => simp
+    | cons id rest ih =>
+      rw [List.foldl_cons, ih, refs_record]
+      simp [List.append_assoc]
+  exact added _ _
 
 /-- "and not by any other ability": another pair of the same object adds nothing -/
 theorem other_ability (L : Ledger) (o : Nat) (p q : Pair) (v : Nat) (h : q ≠ p) :

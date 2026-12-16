@@ -798,13 +798,26 @@ def xsList (R : Rules) (pl : Nat) (c c' : CS) : List Nat :=
 def xrList (R : Rules) (pl : Nat) (c c' : CS) : List Nat :=
   (R.xret c.ps.s.g c.ps.s.g.fresh).filter (fun i => (findBf c'.ps.s.g i).any (·.p.ctrl == pl))
 
+/-- Record the new exile identities from the cost payment itself,
+starting after the earlier sacrifice and return costs have finished. -/
+def exileCastCosts (player spell : Nat) (before : Game) (cards : List Nat) : Game :=
+  let after := exGy player before cards
+  let exiled := (after.evs.drop before.evs.length).filterMap fun
+    | .zone _ id .graveyard .exile => some id
+    | _ => none
+  { after with links := exiled.foldl (fun links id => CR.Linked.record links spell .castExile id) after.links }
+
+@[simp] theorem exileCastCosts_nil (player spell : Nat) (g : Game) :
+    exileCastCosts player spell g [] = g := by
+  simp [exileCastCosts, exGy]
+
 def xsCast (R : Rules) (pl : Nat) (c c' : CS) : CS :=
   if c'.ps.s.g.fresh = c.ps.s.g.fresh then c'
-  else { c' with ps := { c'.ps with s := { c'.ps.s with g := exGy pl (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) } } }
+  else { c' with ps := { c'.ps with s := { c'.ps.s with g := exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) } } }
 
 /-- every property of the cast result kept by the caster's sacrifices holds after the cost part -/
 theorem xsCast_cases (P : CS → Prop) (R : Rules) (pl : Nat) (c c' : CS) (h0 : P c')
-    (h1 : ∀ l r e, P { c' with ps := { c'.ps with s := { c'.ps.s with g := exGy pl (retAll (sacAll c'.ps.s.g l) r) e } } }) : P (xsCast R pl c c') := by
+    (h1 : ∀ l r e, P { c' with ps := { c'.ps with s := { c'.ps.s with g := exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g l) r) e } } }) : P (xsCast R pl c c') := by
   unfold xsCast; split
   · exact h0
   · exact h1 _ _ _

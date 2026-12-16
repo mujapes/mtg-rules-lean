@@ -1,5 +1,6 @@
 import CR.ExtStore
 import CR.CovW1b_K14
+import CR.GameValidStackP3
 /-!
 # R33 core pass (b): sacrifice as a cast cost part, on the loop (601.2h, 701.21a);
 # emerge (702.119a), casualty (702.153a), bargain (702.166a) as leaves on it
@@ -49,11 +50,12 @@ theorem none_chosen (R : Rules) (pl : Nat) (c c' : CS) (h : R.xsac c.ps.s.g c.ps
     (he : R.xexi c.ps.s.g c.ps.s.g.fresh = []) (hr : R.xret c.ps.s.g c.ps.s.g.fresh = []) : xsCast R pl c c' = c' := by
   unfold xsCast xsList xrList; rw [h, he, hr]; split
   · rfl
-  · rfl
+  · simp only [exileCastCosts_nil]
+    rfl
 
 /-- THEOREM: otherwise the cast's game is the caster's sacrifices of the chosen permanents (701.21a) -/
 theorem xsCast_go (R : Rules) (pl : Nat) (c c' : CS) (h : c'.ps.s.g.fresh ≠ c.ps.s.g.fresh) :
-    (xsCast R pl c c').ps.s.g = exGy pl (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) := by
+    (xsCast R pl c c').ps.s.g = exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) := by
   simp [xsCast, h]
 
 /-! ## the keywords (card data: which permanents may be chosen) -/
@@ -143,5 +145,32 @@ theorem exGy_nil (pl : Nat) (g : Game) : exGy pl g [] = g := rfl
 /-- THEOREM (400.7): the exile is a zone change only of a card the caster owns in a graveyard -/
 theorem exQ_spec (pl i : Nat) (o : GO) (h : exQ pl i o = true) : o.p.id = i ∧ o.zone = .graveyard ∧ o.owner = pl := by
   simp only [exQ, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h; exact ⟨h.2.1.1, h.2.1.2, h.2.2⟩
+
+private def linkedCostFixture : CS :=
+  let card (id : Nat) (zone : Zone) : GO :=
+    let p : SB.Perm :=
+      { id := id, ctrl := 0, name := id, tough := 2, damage := 0, dt := false,
+        legend := false, creatureOrBattle := true }
+    { zone := zone, p := p }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let g : Game := { objs := [card 1 .hand, card 2 .graveyard, card 3 .exile]
+                    pls := [player], fresh := 4 }
+  { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{}] }
+
+private def linkedCostRules : Rules :=
+  { table := ⟨1, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
+    cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => false, ab := fun _ => [], mab := fun _ => [],
+    main := true, xexi := fun _ _ => [2] }
+
+/-- 607.2q: the permanent remembers the card exiled as its spell's
+cost. Existing exiled cards and other spell links do not follow it. -/
+theorem paidExileLinkFollowsPermanent :
+    let cast := ((Move.cast 0 1).apply linkedCostRules linkedCostFixture).ps.s.g
+    let annotated := { cast with links := Linked.record cast.links 4 (.printed 0) 3 }
+    let resolved := GameValidStack.moveStackObj annotated 4 .battlefield
+    Linked.refs cast.links 4 .castExile = [5] ∧
+      Linked.refs resolved.links 6 .castExile = [5] ∧
+      Linked.refs resolved.links 6 (.printed 0) = [] := by
+  decide
 
 end CR.CastSacCost

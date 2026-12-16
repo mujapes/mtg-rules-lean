@@ -321,6 +321,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
       evs := events
       dnew := g.dnew ++ resolvingEntryDelays g o z events.length
+      links := if z = .battlefield then Linked.carryCastExile g.links t g.fresh else g.links
       ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext))
         else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
         else g.ext

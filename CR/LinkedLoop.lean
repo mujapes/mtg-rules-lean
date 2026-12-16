@@ -1,4 +1,5 @@
 import CR.GameValidP3
+import CR.ReplGame
 /-!
 # 607 linked abilities on the real Game (GAPS 306, R13)
 
@@ -43,6 +44,54 @@ def chooseWord (o slot player key first second : Nat) (rest : List Nat := []) : 
   let words := first :: second :: rest
   .choose player key false 0 words.length (fun _ _ => true) fun index =>
     record o (.printed slot) (words.getD index first)
+
+/-- 607.2m: when an effect puts a permanent onto the battlefield
+with an anchor choice, record the choice on its new identity. A move
+that is prevented or sent elsewhere creates no anchor choice. -/
+def chooseAnchorEntry (source slot key first second : Nat) : EffI :=
+  .bind (ReplGame.replT (.move source .battlefield)) fun permanent =>
+    .look (fun g => ((findBf g permanent).map (fun o => o.p.ctrl + 1)).getD 0) fun
+    | 0 => .prims 0 []
+    | controller + 1 => chooseWord permanent slot controller key first second
+
+def anchorChosen (g : Game) (o slot word : Nat) : Bool :=
+  Linked.chosen g.links o (.printed slot) == some word
+
+/-- The configured activation slot functions only with its linked
+anchor choice. All other slot numbers keep their original meaning. -/
+def withAnchorActivations (R : Rules) (anchor : Nat → Nat → Option (Nat × Nat)) : Rules :=
+  { R with actWhen := fun o index pos g =>
+      R.actWhen o index pos g && (anchor (l1 g o.p).name index).all fun (slot, word) =>
+        anchorChosen g o.p.id slot word }
+
+theorem anchor_activation_needs_word (R : Rules) (anchor) (g : Game) (o : GO)
+    (index slot word : Nat) (pos : TurnPos)
+    (registered : anchor (l1 g o.p).name index = some (slot, word))
+    (unselected : anchorChosen g o.p.id slot word = false) :
+    (withAnchorActivations R anchor).actWhen o index pos g = false := by
+  simp [withAnchorActivations, registered, unselected]
+
+private def anchorEntryExample : Game :=
+  let card : SB.Perm :=
+    { id := 0, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+      legend := false, creatureOrBattle := true }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .hand, p := card }], pls := [player], fresh := 1, picks := fun _ => 1 }
+
+theorem effect_entry_records_anchor :
+    let after := (chooseAnchorEntry 0 3 0 77 99).run anchorEntryExample
+    anchorChosen after 1 3 99 = true ∧ anchorChosen after 1 3 77 = false ∧
+      anchorChosen after 0 3 99 = false := by
+  decide
+
+example :
+    let blocked := { anchorEntryExample with ext := fun tag =>
+      if tag = ReplGame.rTag then
+        [[-1, 0, 6, 0, ReplGame.zc .hand, ReplGame.zc .battlefield, 11, 0, 0, -1, 0]]
+      else [] }
+    let after := (chooseAnchorEntry 0 3 0 77 99).run blocked
+    anchorChosen after 1 3 99 = false ∧ (findBf after 1).isNone = true := by
+  decide
 
 /-- 607.5: the two abilities installed by one effect share a captured
 grant identity. Different grant effects reserve different identities. -/
