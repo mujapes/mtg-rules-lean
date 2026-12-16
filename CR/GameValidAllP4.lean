@@ -157,8 +157,22 @@ replacement. The graveyard finder checks the card's zone and owner. -/
 def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
   if !R.isLand nm && wasDiscardedThisTurn g pl i then (R.mayhem nm).map (·, false) else none
 
+def extraGraveCastTag : Nat := 211
+
+/-- Additional fixed-cost permissions attached to an object. Each row is
+[owner, card id, alternative cost index, exile instead (0 or 1)]. -/
+def extraGraveCasts (g : Game) (pl i : Nat) : List (Nat × Bool) :=
+  (g.ext extraGraveCastTag).filterMap fun row => match row with
+    | [.ofNat owner, .ofNat card, .ofNat cost, .ofNat exile] =>
+      if owner == pl && card == i && exile <= 1 then some (cost, exile == 1) else none
+    | _ => none
+
+def extraGraveCastAt (g : Game) (pl i : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
+  alt.bind fun j => ((extraGraveCasts g pl i).find? (·.1 == j)).map fun p => (some p.1, p.2)
+
 def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
-  (R.gyc nm).orElse fun _ => mayhemPermission R g pl i nm
+  (R.gyc nm).orElse fun _ => (mayhemPermission R g pl i nm).orElse fun _ =>
+    (extraGraveCasts g pl i).head?.map fun p => (some p.1, p.2)
 
 def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
   match R.mayhem nm with
@@ -171,7 +185,8 @@ precedence over that permission's fallback. -/
 def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
   ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
     ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
-      (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
+      (extraGraveCastAt g pl i alt).orElse fun _ =>
+        (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
@@ -196,7 +211,8 @@ def gyP (R : Rules) (g : Game) (pl i : Nat) : Game :=
 mana cost), and that cost is offered only there (a flashback cost is not a way to cast it from the hand) -/
 def gyChoiceOK (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Bool :=
   if gyUse R g pl i then (gyPermissionAtCost R g pl i nm alt).isSome
-  else (match R.gyc nm with | some (some j, _) => alt != some j | _ => true) && mayhemChoiceOK R nm alt
+  else ((match R.gyc nm with | some (some j, _) => alt != some j | _ => true) && mayhemChoiceOK R nm alt) &&
+    (extraGraveCastAt g pl i alt).isNone
 
 /-- what the cast records when it goes through: (caster, card id, exile it instead?) -/
 def gxOf (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Nat × Nat × Bool) :=

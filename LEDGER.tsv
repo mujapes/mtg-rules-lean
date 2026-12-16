@@ -1034,7 +1034,7 @@ rule	class	status	theorem	needs	note
 601.3b	behaviour	partial	CovW2_K03.conditional_flash_timing; CovW2_K03.conditional_flash_inactive	Conditional flash	The announced cast can evaluate a conditional flash permission using the chosen face and costs. Searching for a satisfying proposal before announcement is incomplete.
 601.3c	behaviour	proved	CovW2_K03.flash_if_paid	S601-CastingSpells	W2 (2026-12-11)
 601.3d	behaviour	partial	CovW2_K03.conditional_flash_timing; CovW2_K03.conditional_flash_inactive	Conditional flash	A conditional flash permission evaluates the caster, current game and submitted cast choices. The announced-cast path applies this timing check.
-601.3e	behaviour	proved	GraveCastLoop.gy_alt		
+601.3e	behaviour	proved	GraveCastLoop.gy_alt; KwGraveCast.extra_fixed_cast; KwGraveCast.extra_cost_only_from_graveyard		A cast through a fixed-cost graveyard permission satisfies that permission’s cost. Additional object permissions with distinct cost indices retain their own exile designations.
 601.3f	behaviour	proved-guarded	CovW2_K03b.unseen_quality_cast_refused	Face-down exile with registered quality restrictions	The ordinary announced-cast action rejects the card before payment if the player cannot look at it.
 601.4	behaviour	proved	CovSweep_Cost.later_choice_enables		SWEEP: proved on the machine (CovSweep_Cost.later_choice_enables)
 601.5	behaviour	proved	GameValidAllP5.castC_illegal	S601-CastingSpells	R101: theorem is this rule's own content, credited to no other rule

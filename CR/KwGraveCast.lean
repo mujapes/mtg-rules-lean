@@ -45,12 +45,13 @@ theorem exiles (k : GyKw) : (perm k).2 = true ↔ (∃ j, k = .flashback j) ∨ 
 /-- Flashback, escape and harmonize prescribe their alternative cost. -/
 theorem alt_forced (R : Rules) (kw : Nat → Option GyKw) (hR : R.gyc = gycOf kw) (g : Game) (pl i nm : Nat)
     (k : GyKw) (hk : kw nm = some k) (hu : gyUse R g pl i = true) (alt : Option Nat)
-    (fixed : (perm k).1.isSome = true) (noMayhem : mayhemPermission R g pl i nm = none) :
+    (fixed : (perm k).1.isSome = true) (noMayhem : mayhemPermission R g pl i nm = none)
+    (noExtra : extraGraveCastAt g pl i alt = none) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = (perm k).1 := by
   cases k <;> simp only [perm, Option.isSome_none, Bool.false_eq_true] at fixed ⊢
-  · exact gy_alt R g pl i nm alt _ true hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem
-  · exact gy_alt R g pl i nm alt _ false hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem
-  · exact gy_alt R g pl i nm alt _ true hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem
+  · exact gy_alt R g pl i nm alt _ true hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem noExtra
+  · exact gy_alt R g pl i nm alt _ false hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem noExtra
+  · exact gy_alt R g pl i nm alt _ true hu (by rw [hR]; simp [gycOf, hk, perm]) noMayhem noExtra
 
 /-- The cost is chosen independently of the retrace or jump-start
 permission, which supplies the additional discard. -/
@@ -111,11 +112,12 @@ theorem discard_permission_at_cost (R : Rules) (g : Game) (pl card name : Nat)
     (alt : Option Nat) (exile : Bool) (used : gyUse R g pl card = true)
     (permission : R.gyc name = some (none, exile))
     (noMayhem : mayhemPermission R g pl card name = none)
+    (noExtra : extraGraveCastAt g pl card alt = none)
     (notReserved : mayhemChoiceOK R name alt = true) :
     graveDiscardRequired R g pl card name alt = some (!exile) ∧
       gxOf R g pl card name alt = some (pl, card, exile) := by
   cases alt <;>
-    simp [graveDiscardRequired, gxOf, used, gyPermissionAtCost, permission, noMayhem, notReserved, Option.filter]
+    simp [graveDiscardRequired, gxOf, used, gyPermissionAtCost, permission, noMayhem, noExtra, notReserved, Option.filter]
 
 /-- A cast using either discard permission commits only when it has a
 chosen card, the cast pushes its spell, and that discard resolves. -/
@@ -138,6 +140,34 @@ theorem discard_cast_success (R ctr cpy dest tgt legal X ap pl card land choice 
     · simp [fcCastAct, ← show cast = capply R ctr cpy dest tgt legal X (.t (.base (.cast pl card))) cc from rfl,
         pushed]
 
+/-- The selected additional permission supplies its own exile
+designation and does not use a discard attached to the printed permission. -/
+theorem extra_fixed_cast (R : Rules) (g : Game) (pl card nm alt : Nat) (exile : Bool)
+    (used : gyUse R g pl card = true)
+    (printed : (R.gyc nm).filter (fun p => p.1 == some alt) = none)
+    (mayhem : (mayhemPermission R g pl card nm).filter (fun p => p.1 == some alt) = none)
+    (extra : extraGraveCastAt g pl card (some alt) = some (some alt, exile)) :
+    gyChoiceOK R g pl card nm (some alt) = true ∧
+      gxOf R g pl card nm (some alt) = some (pl, card, exile) ∧
+      graveDiscardRequired R g pl card nm (some alt) = none := by
+  have selected : gyPermissionAtCost R g pl card nm (some alt) = some (some alt, exile) := by
+    simp [gyPermissionAtCost, printed, mayhem, extra]
+  exact ⟨by simp [gyChoiceOK, used, selected],
+    by simp [gxOf, used, selected],
+    by
+      cases data : R.gyc nm with
+      | none => simp [graveDiscardRequired, used, selected, data]
+      | some p =>
+        obtain ⟨cost, flag⟩ := p
+        cases cost <;> simp [graveDiscardRequired, used, selected, data]⟩
+
+/-- An additional graveyard-only cost cannot pay for a cast from hand. -/
+theorem extra_cost_only_from_graveyard (R : Rules) (g : Game) (pl card nm alt : Nat)
+    (unused : gyUse R g pl card = false) (exile : Bool)
+    (extra : extraGraveCastAt g pl card (some alt) = some (some alt, exile)) :
+    gyChoiceOK R g pl card nm (some alt) = false := by
+  simp [gyChoiceOK, unused, extra]
+
 #guard
   let cost : Cost := ⟨{}, 1, 0, {}⟩
   let rules (keyword : GyKw) : Rules :=
@@ -150,27 +180,34 @@ theorem discard_cast_success (R ctr cpy dest tgt legal X ap pl card land choice 
       ctype := 1 <<< SB.CT.sorcery }
   let payment : SB.Perm := { spell with id := 2, name := 6 }
   let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
-  let run (keyword : GyKw) (land : Bool) (choice : List (List Int)) (alt : Option Nat) (permanent : Bool) (mayhem : Bool) :=
+  let run (keyword : GyKw) (land : Bool) (choice : List (List Int)) (alt : Option Nat) (permanent : Bool) (mayhem extra : Bool) :=
     let g : Game :=
       { objs := [{ zone := .graveyard, p := if permanent then { spell with ctype := 1 <<< SB.CT.artifact } else spell },
                  { zone := .hand, p := { payment with ctype := if land then 1 <<< SB.CT.land else 0 } }],
         pls := [player, player], fresh := 3,
         ext := fun tag => if tag == graveDiscardChoiceTag then choice else [] }
+    let g := if extra then (grantExtraGraveCastEffect 0 1 0 true).run g else g
     let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
       { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{ c := 1 }, {}] } } }
     let r := if mayhem then { rules keyword with mayhem := fun name => if name == 5 then some (some 0) else none }
       else rules keyword
     (fcstep r (fun _ => none) (fun _ => none) (fun _ => .graveyard)
       (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 0 [] alt)).cc.c
-  let retraced := run .retrace true [[0, 1, 2]] none false false
-  let jumped := run .jumpstart false [[0, 1, 2]] none false false
-  let wrong := run .retrace false [[0, 1, 2]] none false false
-  let missing := run .jumpstart false [] none false false
-  let alternateRetrace := run .retrace true [[0, 1, 2]] (some 0) false false
-  let alternateJump := run .jumpstart false [[0, 1, 2]] (some 0) false false
-  let permanent := run .jumpstart false [[0, 1, 2]] none true false
-  let reserved := run .retrace true [[0, 1, 2]] (some 0) false true
-  retraced.ps.s.stack == [(3, 0)] && (objById retraced.ps.s.g 4).any (·.zone == .graveyard) &&
+  let retraced := run .retrace true [[0, 1, 2]] none false false false
+  let jumped := run .jumpstart false [[0, 1, 2]] none false false false
+  let wrong := run .retrace false [[0, 1, 2]] none false false false
+  let missing := run .jumpstart false [] none false false false
+  let alternateRetrace := run .retrace true [[0, 1, 2]] (some 0) false false false
+  let alternateJump := run .jumpstart false [[0, 1, 2]] (some 0) false false false
+  let permanent := run .jumpstart false [[0, 1, 2]] none true false false
+  let reserved := run .retrace true [[0, 1, 2]] (some 0) false true false
+  let printedAndExtra := run .retrace true [[0, 1, 2]] none false false true
+  let choseExtra := run .retrace true [] (some 0) false false true
+  printedAndExtra.ps.s.stack == [(3, 0)] && (printedAndExtra.ps.s.g.ext 11).isEmpty &&
+    (objById printedAndExtra.ps.s.g 4).any (·.zone == .graveyard) &&
+    choseExtra.ps.s.stack == [(3, 0)] && choseExtra.ps.s.g.ext 11 == [[3]] &&
+    (findHand choseExtra.ps.s.g 0 2).isSome &&
+    retraced.ps.s.stack == [(3, 0)] && (objById retraced.ps.s.g 4).any (·.zone == .graveyard) &&
     (retraced.ps.s.g.ext 11).isEmpty &&
     jumped.ps.s.stack == [(3, 0)] && (objById jumped.ps.s.g 4).any (·.zone == .graveyard) &&
     jumped.ps.s.g.ext 11 == [[3]] &&

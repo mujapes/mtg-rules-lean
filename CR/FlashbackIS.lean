@@ -46,9 +46,9 @@ theorem others_same (isIS kw) (nm : Nat) (hk : ∀ j, kw nm ≠ some (.flashback
 /-- THEOREM (702.34a, 601.3 on the loop): such a card in its owner's graveyard is never cast through its own permission -/
 theorem no_gy_use (R : Rules) (isIS kw) (hR : R.gyc = gycIS isIS kw) (g : Game) (pl i : Nat) (o : GO) (j : Nat)
     (ho : g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) = some o)
-    (noMayhem : R.mayhem o.p.name = none) (hk : kw o.p.name = some (.flashback j)) (hi : isIS o.p.name = false) : gyUse R g pl i = false :=
+    (noExtra : extraGraveCasts g pl i = []) (noMayhem : R.mayhem o.p.name = none) (hk : kw o.p.name = some (.flashback j)) (hi : isIS o.p.name = false) : gyUse R g pl i = false :=
   no_perm R g pl i o ho (by
     have h := fb_needs_is isIS kw _ j hk hi
-    simp [gyPermission, mayhemPermission, hR, h, noMayhem])
+    simp [gyPermission, mayhemPermission, hR, h, noMayhem, noExtra])
 
 end CR.FlashbackIS

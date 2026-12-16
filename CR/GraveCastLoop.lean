@@ -19,6 +19,44 @@ A failed payment returns the original cast-loop state.
 namespace CR.GraveCastLoop
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
 
+/-- Attach an additional fixed-cost permission to the current card
+object. A later object created by a zone change has a different id. -/
+def grantExtraGraveCast (g : Game) (owner card cost : Nat) (exile : Bool) : Game :=
+  { g with ext := fun tag =>
+      if tag = extraGraveCastTag then
+        g.ext tag ++ [[.ofNat owner, .ofNat card, .ofNat cost, .ofNat (if exile then 1 else 0)]]
+      else g.ext tag }
+
+theorem grant_extra_grave_cast (g : Game) (owner card cost : Nat) (exile : Bool) :
+    extraGraveCasts (grantExtraGraveCast g owner card cost exile) owner card =
+      extraGraveCasts g owner card ++ [(cost, exile)] := by
+  cases exile <;> simp [extraGraveCasts, grantExtraGraveCast, List.filterMap_append]
+
+/-- An effect can add the permission for this object's lifetime. -/
+def grantExtraGraveCastEffect (owner card cost : Nat) (exile : Bool) : EffI :=
+  .book (fun g => grantExtraGraveCast g owner card cost exile)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem grant_extra_grave_cast_effect (g : Game) (owner card cost : Nat) (exile : Bool) :
+    extraGraveCasts ((grantExtraGraveCastEffect owner card cost exile).run g) owner card =
+      extraGraveCasts g owner card ++ [(cost, exile)] :=
+  grant_extra_grave_cast g owner card cost exile
+
+/-- An additional permission alone can make the graveyard card
+available through the normal cast finder. -/
+theorem extra_grave_cast_used (R : Rules) (g : Game) (pl i : Nat) (o : GO)
+    (found : g.objs.find? (fun o => o.p.id == i && o.zone == .graveyard && o.owner == pl) = some o)
+    (noOtherCast : findCast g pl i = none)
+    (extra : extraGraveCasts g pl i = p :: ps) :
+    gyUse R g pl i = true := by
+  unfold gyUse gyObj
+  rw [noOtherCast, found]
+  have valid : (gyPermission R g pl i o.p.name).isSome = true := by
+    cases printed : R.gyc o.p.name <;>
+      cases mayhem : mayhemPermission R g pl i o.p.name <;>
+        simp [gyPermission, printed, mayhem, extra]
+  simp [valid]
+
 /-- 601.3: a permission row of another board does not matter: casting looks at hand, free and lasting
 permissions first, none of which read Game.ext -/
 theorem findCast_ext (g : Game) (pl i : Nat) (e : Nat → List (List Int)) (h : findCast g pl i = none) :
@@ -94,12 +132,13 @@ theorem no_row (g : Game) (pl i : Nat) (h : gycFor g pl i = false) : findGyc g p
 the announced cost must match it unless another permission applies. -/
 theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (j : Nat) (exile : Bool)
     (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (some j, exile))
-    (noMayhem : mayhemPermission R g pl i nm = none) :
+    (noMayhem : mayhemPermission R g pl i nm = none)
+    (noExtra : extraGraveCastAt g pl i alt = none) :
     gyChoiceOK R g pl i nm alt = true ↔ alt = some j := by
   by_cases cost : alt = some j
   · subst alt
     simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
-  · simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, cost, Ne.symm cost]
+  · simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, noExtra, cost, Ne.symm cost]
 
 /-- Retrace and jump-start do not prescribe a particular mana payment.
 The ordinary cost legality check still applies to the announced cost. -/
@@ -110,12 +149,9 @@ theorem gy_no_prescribed_cost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Opti
   cases alt with
   | none => simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
   | some j =>
-    cases mayhem : mayhemPermission R g pl i nm with
-    | none => simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, notReserved]
-    | some p =>
-      obtain ⟨cost, flag⟩ := p
-      by_cases matchCost : cost = some j <;>
-        simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, matchCost, notReserved]
+    cases extra : extraGraveCastAt g pl i (some j) <;>
+      cases mayhem : (mayhemPermission R g pl i nm).filter (fun p => p.1 == some j) <;>
+        simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, extra, notReserved]
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/
@@ -238,9 +274,10 @@ theorem mayhem_cost_selects_permission (R : Rules) (g : Game) (pl i nm : Nat) (a
 /-- A matching card name alone never supplies mayhem permission. -/
 theorem mayhem_without_receipt (R : Rules) (g : Game) (pl i : Nat) (o : GO)
     (found : g.objs.find? (fun x => x.p.id == i && x.zone == .graveyard && x.owner == pl) = some o)
+    (noExtra : extraGraveCasts g pl i = [])
     (noOtherAbility : R.gyc o.p.name = none)
     (missing : wasDiscardedThisTurn g pl i = false) : gyUse R g pl i = false := by
   apply no_perm R g pl i o found
-  simp [gyPermission, mayhemPermission, noOtherAbility, missing]
+  simp [gyPermission, mayhemPermission, noOtherAbility, missing, noExtra]
 
 end CR.GraveCastLoop
