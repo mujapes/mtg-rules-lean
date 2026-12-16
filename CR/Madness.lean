@@ -81,9 +81,11 @@ def discardWithRegisteredMadness (player card : Nat) : EffI :=
   ReplGame.registeredDiscard player card
 
 theorem discardWithRegisteredMadness_no_option (g : Game) (player card : Nat)
-    (ordinary : madnessDiscardOptions g player card = []) :
+    (ordinary : madnessDiscardOptions g player card = [])
+    (noReveal : ReplGame.hiddenDiscardReveal g card = none) :
     (discardWithRegisteredMadness player card).run g = (discardEffect player card).run g := by
-  simp [discardWithRegisteredMadness, ReplGame.registeredDiscard, EffI.run, chooseMadnessDiscard, ordinary]
+  simp [discardWithRegisteredMadness, ReplGame.registeredDiscard, ReplGame.withDiscardReveal_none _ _ _ noReveal,
+    EffI.run, chooseMadnessDiscard, ordinary]
 
 /-- Install the exile trigger and dispatch its selected keyword parameter to
 the card data's alternative-cost table. -/
@@ -270,7 +272,11 @@ private def madnessExample : Game :=
        [-1, 0, 6, 1, 1, 2, 8, 2, 0, -1, 1]]
     let entryExt tag := if tag = ReplGame.rTag then entryRows else prepared.ext tag
     let entered := pay { prepared with ext := entryExt } [.discard]
-    successful && (pay prepared [.discard, .life 21]).isNone &&
+    let shownExt tag := if tag = ReplGame.rTag then
+      [[-1, 0, 6, 1, 1, 3, Int.ofNat ReplGame.revealRedirectAct, 0, 0, -1, 1]] else prepared.ext tag
+    let shown := pay { prepared with ext := shownExt } [.discard]
+    successful && shown.any (fun (after, _) =>
+      (objById after 2).any (fun o => o.zone == .library) && after.rvl.contains (2, none)) && (pay prepared [.discard, .life 21]).isNone &&
       (pay prohibited [.discard]).isNone &&
       entered.any (fun (after, _) =>
         (objById after 2).any (fun o => o.zone == .battlefield && o.p.tapped && o.p.plus == 2) &&
@@ -353,7 +359,11 @@ private def madnessExample : Game :=
   let after := completed.cc.c.ps.s
   let waiting := incomplete.cc.c.ps.s
   let special := specialDiscardG redirected 0 1
-  (objById after.g 2).any (fun o => o.zone == .battlefield && o.p.tapped) &&
+  let shown := rows [[-1, 0, 6, 1, 1, 3, Int.ofNat ReplGame.revealRedirectAct, 0, 0, -1, 1]]
+  let revealed := (discard (start shown) [1]).cc.c.ps.s.g
+  (objById revealed 2).any (fun o => o.zone == .library) &&
+    revealed.rvl.contains (2, none) && (specialDiscardG shown 0 1).rvl.contains (2, none) &&
+    (objById after.g 2).any (fun o => o.zone == .battlefield && o.p.tapped) &&
     (after.stack.head?).any (fun key => key.1 == 2 && !isSpell key) &&
     completed.again && (after.g.ext ReplGame.rTag).isEmpty &&
     (findHand waiting.g 0 1).isSome && waiting.g.evs == g.evs &&

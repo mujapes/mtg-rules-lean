@@ -89,9 +89,14 @@ theorem recruit_nonland (pl c : Nat) (sol : SB.Perm) (g : Game)
   let run (before : Game) := (ReplGame.replT (recruitE 0 1 { card with kwp := [] })).run before
   let exiled := run g
   let hidden := run { g with ext := ext }
+  let shownExt tag := if tag = ReplGame.rTag then
+    [[-1, 0, 6, 1, 1, 3, Int.ofNat ReplGame.revealRedirectAct, 0, 0, -1, 1]] else g.ext tag
+  let shown := run { g with ext := shownExt }
   exiled.evs.contains (Mad.madnessExiledEvent 2 260 0) &&
     exiled.evs.contains (.created 3) &&
     (objById hidden 2).any (fun o => o.zone == .library) &&
-    !hidden.evs.contains (.created 3) && !hidden.evs.contains (Mad.madnessExiledEvent 2 260 0)
+    !hidden.evs.contains (.created 3) && !hidden.evs.contains (Mad.madnessExiledEvent 2 260 0) &&
+    (objById shown 2).any (fun o => o.zone == .library) &&
+    shown.rvl.contains (2, none) && shown.evs.contains (.created 3)
 
 end CR.KwRecruit

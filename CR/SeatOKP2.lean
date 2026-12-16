@@ -379,6 +379,7 @@ theorem payE_seatOK {n pl : Nat} {e : EffI} (h : PayE pl e) : e.seatOK n := by
     · unfold ReplGame.entE ReplGame.entX
       repeat' first | constructor | split | trivial
     · trivial
+  | discardReveal _ _ _ valid => exact fun _ => ⟨valid, trivial⟩
   | _ => trivial
 
 theorem tokGone_seats {n : Nat} (g : Game) (h : Seats n g) : Seats n (tokGone g) := fun o ho => h o (tokGone_sub g o ho)

@@ -3355,6 +3355,9 @@ def _root_.CR.Gm.Prim.setAmt : Prim → Nat → Prim
   | .poison p n, _ => .poison p n | .ctr t k _, m => .ctr t k m | .unctr t k _, m => .unctr t k m
   | .loy t _, m => .loy t m | .heal t _, m => .heal t m
 
+/-- A hand move redirected together with a public reveal of the moved card. -/
+def revealRedirectAct : Nat := 15
+
 /-- what the row does to the event (none: the event does not happen) -/
 def rw (r : RRow) (e : REv) : Option REv :=
   match r.act, e with
@@ -3363,6 +3366,7 @@ def rw (r : RRow) (e : REv) : Option REv :=
     | 1, .prim s q => if q.amt ≤ r.x.toNat then none else some (.prim s (q.setAmt (q.amt - r.x.toNat)))   -- 615.6/615.7
     | 2, .move i fr _ m => some (.move i fr (zd r.x.toNat) m)            -- 614.6
     | 2, .destroy i => some (.move i .battlefield (zd r.x.toNat) {})
+    | 15, .move i .hand _ m => some (.move i .hand (zd r.x.toNat) m) -- 701.9c
     | 3, .prim s (.dmg _ n) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n else .dmg r.x.toNat n))   -- 614.9
     | 3, .prim s (.dmgPl _ n cb) => some (.prim s (if r.y = 1 then .dmgPl r.x.toNat n cb else .dmg r.x.toNat n))
     | 4, .prim s q => let m := (q.amt * r.x + r.y).toNat; if m = 0 then none else some (.prim s (q.setAmt m))   -- 614.1a / 614.16

@@ -32,6 +32,7 @@ theorem payE_fc (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : (e.run g).fc
       simp only [EffI.run]
       repeat' first | exact runPrims_fc _ _ _ | split
     · simpa [present, EffI.run, runPrims] using unchanged
+  | discardReveal _ _ _ step => exact step g
   | sacrifice i rz =>
     rcases sacrifice_shape g i rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_fc _ _ _
   | writeBack tr =>

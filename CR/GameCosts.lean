@@ -51,7 +51,9 @@ def qualifiedDiscardOK (g : Game) (player id : Nat) (quality : GO → Bool) : Bo
       | .prohibited => false
       | .replaced => true
       | .happens (.move card .hand destination _) =>
-        card == id && publicZ destination && destination != .stack && GameValid.canMoveCard destination o
+        card == id && (publicZ destination ||
+          ReplGame.hiddenDiscardReveal { g with tshare := false } id == some destination) &&
+          destination != .stack && GameValid.canMoveCard destination o
       | .happens _ => false
 
 /-- can this one action be paid right now? (118.3) -/
@@ -175,11 +177,25 @@ hidden zone fails before anything can pay the rest of the cost. -/
 theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → Bool)
     (destination : Zone) (entry : ReplOne.EntM)
     (hidden : publicZ destination = false)
+    (noReveal : ReplGame.hiddenDiscardReveal { g with tshare := false } id = none)
     (redirected : discardActionEvent g id =
       .happens (.move id .hand destination entry)) (rest : List CAct) :
     payAll g player (.discardMatching id quality :: rest) = none := by
-  simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, Bool.and_false, Bool.false_and]
-  cases g.objs.find? (fun o => o.p.id == id && isZ .hand player o) <;> rfl
+  simp only [payAll, canPay, qualifiedDiscardOK, redirected, hidden, noReveal, Bool.and_false, Bool.false_and, Bool.false_or, reduceCtorEq]
+  cases g.objs.find? (fun o => o.p.id == id && isZ .hand player o) <;> simp
+
+/-- A public reveal makes the chosen card's characteristics usable as a
+qualified discard cost even when the replacement puts it in a hidden zone. -/
+theorem qualified_discard_revealed (g : Game) (player id : Nat) (quality : GO → Bool) (card : GO)
+    (destination : Zone) (entry : ReplOne.EntM) (rest : List CAct)
+    (chosen : g.objs.find? (fun o => o.p.id == id && isZ .hand player o) = some card)
+    (matching : quality card = true)
+    (redirected : discardActionEvent g id = .happens (.move id .hand destination entry))
+    (revealed : ReplGame.hiddenDiscardReveal { g with tshare := false } id = some destination)
+    (legal : destination ≠ .stack ∧ GameValid.canMoveCard destination card = true) :
+    payAll g player (.discardMatching id quality :: rest) =
+      payAll (doPay g player (.discardMatching id quality)) player rest := by
+  simp [payAll, canPay, qualifiedDiscardOK, chosen, matching, redirected, revealed, legal.1, legal.2]
 
 #guard
   let card : SB.Perm :=
@@ -198,6 +214,23 @@ theorem qualified_discard_hidden (g : Game) (player id : Nat) (quality : GO → 
   exilesFor (.discard 1) && exilesFor (.discardMatching 1 (fun _ => true)) &&
     (payAll blocked 0 [.discard 1]).isNone &&
     (payAll g 0 [.discard 1, .life 21]).isNone
+
+#guard
+  let card : SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 0, damage := 0, dt := false, legend := false }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let board : Game := { objs := [{ zone := .hand, p := card }], pls := [player], fresh := 2 }
+  let replace (action : Nat) :=
+    { board with ext := fun tag =>
+      if tag = ReplGame.rTag then [[-1, 0, 6, 1, 1, 3, Int.ofNat action, 0, 0, -1, 1]]
+      else board.ext tag }
+  let cost : CAct := .discardMatching 1 (fun _ => true)
+  let revealed := replace ReplGame.revealRedirectAct
+  (payAll (replace 2) 0 [cost]).isNone &&
+    (payAll revealed 0 [cost]).any (fun after =>
+      (objById after 2).any (fun o => o.zone == .library) &&
+        after.rvl.contains (2, none) && (after.ext ReplGame.rTag).isEmpty) &&
+    (payAll revealed 0 [cost, .life 21]).isNone
 
 /-- no action costs: exactly the general cast (castFrom) -/
 theorem castFromA_plain (perm sorc m) (c : CS) (z : Zone) (pl i : Nat) :

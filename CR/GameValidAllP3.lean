@@ -412,7 +412,10 @@ theorem discardMove_cases (g : Game) (pl id : Nat) :
 
 def discardWithReplacement (g : Game) (player id : Nat) : Game :=
   let after := recordDiscard g (discardMove g player id) player id
-  ReplGame.recordReplacedDiscardMadness g after id
+  let reveal := ReplGame.discardRevealDestination g id
+    (ReplGame.replacedDiscard g id) (ReplGame.discardTrace g id)
+  ReplGame.recordReplacedDiscardMadness g
+    (ReplGame.revealDiscardResult g.evs.length id reveal after) id
 
 /-- If the replacement removes the event, only its write-back is committed. -/
 theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
@@ -429,6 +432,7 @@ theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
   have actual : discardMove g pl id = updated := by simp [discardMove, cancelled, updated]
   unfold discardWithReplacement
   rw [actual, receipt]
+  simp only [cancelled, ReplGame.discardRevealDestination, ReplGame.revealDiscardResult_none]
   unfold ReplGame.recordReplacedDiscardMadness
   cases choice : ReplGame.discardMadness g id with
   | none => rfl
@@ -437,6 +441,44 @@ theorem discardWithReplacement_cancelled (g : Game) (pl id : Nat)
     simp only [choice]
     split
     · simp [Mad.recordMadnessExileAt, events]; rfl
+    · rfl
+
+/-- A battlefield redirect uses the recorded entry modifications. Its
+battlefield event creates neither a discard receipt nor a madness exile trigger. -/
+theorem discardWithReplacement_battlefield (g : Game) (pl id : Nat) (card : GO)
+    (mods : ReplOne.EntM) (chosen : ReplGame.replacedDiscard g id = some (.move id .hand .battlefield mods))
+    (found : findHand (discWb g pl id) pl id = some card)
+    (canEnter : canMoveCard .battlefield card = true) :
+    discardWithReplacement g pl id = castFallbackEnter (discWb g pl id) card mods := by
+  let moved := castFallbackEnter (discWb g pl id) card mods
+  have hand : card.zone = .hand := by
+    have test := List.find?_some found
+    simp only [Bool.and_eq_true, beq_iff_eq] at test
+    exact test.1.2
+  have events : moved.evs = g.evs ++ [.zone card.p.id g.fresh .hand .battlefield] := by
+    obtain ⟨ext, e⟩ := ReplStack.fin_eq (discWb g pl id) mods (toBf (ReplStack.hookG (discWb g pl id) card.p.id mods) card)
+    change (ReplStack.fin (discWb g pl id) mods (toBf (ReplStack.hookG (discWb g pl id) card.p.id mods) card)).evs = _
+    rw [e]
+    change g.evs ++ [.zone card.p.id g.fresh card.zone .battlefield] = _
+    rw [hand]
+  have receipt : recordDiscard g moved pl id = moved := by
+    unfold recordDiscard recordDiscardAt
+    simp only [events, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero, ite_self]
+    rw [← events]
+  have actual : discardMove g pl id = moved := by
+    simp only [discardMove, chosen, if_pos rfl, found, canEnter, ite_true, moved]
+  unfold discardWithReplacement
+  rw [actual, receipt]
+  simp only [chosen, ReplGame.discardRevealDestination, publicZ, Bool.not_true, Bool.false_and,
+    Bool.and_false, Bool.false_eq_true, ite_false, ReplGame.revealDiscardResult_none]
+  unfold ReplGame.recordReplacedDiscardMadness
+  cases choice : ReplGame.discardMadness g id with
+  | none => rfl
+  | some selected =>
+    obtain ⟨flag, cost⟩ := selected
+    simp only [choice]
+    split
+    · simp [Mad.recordMadnessExileAt, events]; rw [← events]
     · rfl
 
 /-- 514.1: pl discards the chosen cards, one by one, only while over the maximum

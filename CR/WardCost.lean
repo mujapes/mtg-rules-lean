@@ -95,7 +95,9 @@ theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHa
     (hc : ReplGame.traceG g (.move i .hand .graveyard {}) = []) :
     wpstep pl g m (i :: r) .discard = some (discardEffect pl i, m, r) ∧
     (discardEffect pl i).run g = Gm.discard g pl i := by
-  refine ⟨by simp [wpstep, h, resolveWardDiscard, ordinary, resolveWardPart_original _ _ _ _ hc], ?_⟩
+  refine ⟨by
+    simp [wpstep, h, resolveWardDiscard, ordinary, resolveWardPart_original _ _ _ _ hc,
+      wardDiscardPayment, ReplGame.hiddenDiscardReveal, hc], ?_⟩
   simp only [discardEffect, EffI.run, Gm.discard, recordDiscard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   have hidden (o : GO) :

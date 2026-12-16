@@ -834,6 +834,57 @@ def discardTrace (g : Game) (card : Nat) : List (Nat × Nat × Nat) :=
 def replacedDiscard (g : Game) (card : Nat) : Option REv :=
   (repl (pickDiscard g card) (discardRows g card) (.move card .hand .graveyard {})).1
 
+/-- Recover a public reveal from the chosen replacement trace, for the
+actual hidden destination of the selected hand object. -/
+def discardRevealDestination (g : Game) (card : Nat) (outcome : Option REv)
+    (trace : List (Nat × Nat × Nat)) : Option Zone :=
+  match outcome with
+  | some (.move target .hand dest _) =>
+    if target == card && dest != .hand && !publicZ dest && dest != .outside &&
+        trace.any (fun (tag, _, _) => tag % 3 == 0 &&
+          ((g.ext rTag)[tag / 3]?.bind parse).any (fun row => row.act == revealRedirectAct)) then
+      some dest else none
+  | _ => none
+
+@[simp] theorem discardRevealDestination_empty (g : Game) (card : Nat) (outcome : Option REv) :
+    discardRevealDestination g card outcome [] = none := by
+  unfold discardRevealDestination
+  split <;> simp
+
+def hiddenDiscardReveal (g : Game) (card : Nat) : Option Zone :=
+  let marked := (discardMadness g card).isSome
+  let proposed := REv.move card .hand .graveyard {}
+  let trace := if marked then discardTrace g card else traceG g proposed
+  let outcome := if marked then replacedDiscard g card else replG g proposed
+  discardRevealDestination g card outcome trace
+
+def revealDiscardResult (start card : Nat) (dest : Option Zone) (g : Game) : Game :=
+  { g with rvl := match dest with
+    | none => g.rvl
+    | some destination =>
+      match (g.evs.drop start).find? (fun event => match event with
+        | .zone old _ .hand to => old == card && to == destination
+        | _ => false) with
+      | some (.zone _ successor _ _) => g.rvl ++ [(successor, none)]
+      | _ => g.rvl }
+
+@[simp] theorem revealDiscardResult_none (start card : Nat) (g : Game) :
+    revealDiscardResult start card none g = g := rfl
+
+/-- A reveal is recorded only when the chosen hand card reaches the
+hidden destination prescribed by the replacement. -/
+def withDiscardReveal (card : Nat) (effect : EffI) : EffI :=
+  lookL (fun g => (hiddenDiscardReveal g card).toList.map zc) fun
+    | [destination] => .look (·.evs.length) fun start =>
+      .seq effect (.book (revealDiscardResult start card (some (zd destination)))
+        (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+    | _ => effect
+
+theorem withDiscardReveal_none (card : Nat) (effect : EffI) (g : Game)
+    (ordinary : hiddenDiscardReveal g card = none) :
+    (withDiscardReveal card effect).run g = effect.run g := by
+  simp [withDiscardReveal, lookL_run, ordinary]
+
 private theorem rowRep_keepsHandMove (g : Game) (tag : Nat) (row : RRow)
     (card : Nat) (dest : Zone) (mods : EntM) (result : REv)
     (h : (rowRep g tag row).rewrite (.move card .hand dest mods) = some result) :
@@ -919,7 +970,7 @@ private def markDiscardInstruction (mark : List (List Int)) : EffI :=
 
 /-- Mark this hand-to-graveyard instruction as a discard for the replacement pass. -/
 def registeredDiscard (player card : Nat) : EffI :=
-  .look (fun g => if (Mad.chooseMadnessDiscard g player card).isSome then 1 else 0) fun available =>
+  withDiscardReveal card <| .look (fun g => if (Mad.chooseMadnessDiscard g player card).isSome then 1 else 0) fun available =>
     if available = 1 then
       .seq (markDiscardInstruction [[Int.ofNat card]])
         (.seq (discardEffect player card) (markDiscardInstruction []))

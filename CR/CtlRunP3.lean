@@ -40,6 +40,7 @@ theorem wardPay_ctl (R : Rules) (c : CS) : (wardPay R c).ps.s.g.ctleffs = c.ps.s
           simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, HasCtl]
           intro entrant entered
           repeat' split <;> simp_all [HasCtl]
+        | discardReveal _ _ _ valid => simpa [wardDiscardReveal, HasCtl] using valid
         | _ => exact id
       exact (run_ctl_eq e g hp).trans hg) rfl
 

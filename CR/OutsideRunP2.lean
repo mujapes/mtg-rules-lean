@@ -48,6 +48,7 @@ theorem wardPay_out (R : Rules) (c : CS) : (wardPay R c).ps.s.g.outside = c.ps.s
           simp [wardDiscardEnter, discardEffect, ReplGame.entE, ReplGame.entX, ReplGame.copyF, BringsIn]
           intro entrant entered
           repeat' split <;> simp_all [BringsIn]
+        | discardReveal _ _ _ valid => simpa [wardDiscardReveal, BringsIn] using valid
         | _ => exact id
       exact (run_outside_eq e g hp).trans hg) rfl
 

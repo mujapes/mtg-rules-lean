@@ -205,6 +205,16 @@ theorem wardDiscardEnter_run (pl id : Nat) (mods : EntM) (g : Game) :
   cases present : (findBf ((discardEffect pl id .battlefield).run g) g.fresh).isSome <;>
     simp [present, EffI.run, runPrims]
 
+def wardDiscardReveal (id : Nat) (destination : Zone) (body : EffI) : EffI :=
+  .look (·.evs.length) fun start =>
+    .seq body (.book (ReplGame.revealDiscardResult start id (some destination))
+      (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))
+
+def wardDiscardPayment (g : Game) (id : Nat) (body : EffI) : EffI :=
+  match ReplGame.hiddenDiscardReveal g id with
+  | none => body
+  | some destination => wardDiscardReveal id destination body
+
 /-- The effects a payment may run. Replacement write-back changes only the
 replacement store. The material effects retain the payer and chosen object. -/
 inductive PayE (pl : Nat) : EffI → Prop
@@ -213,6 +223,8 @@ inductive PayE (pl : Nat) : EffI → Prop
   | discard (i : Nat) (z : Zone) :
       PayE pl (discardEffect pl i z)
   | discardEnter (i : Nat) (mods : EntM) : PayE pl (wardDiscardEnter pl i mods)
+  | discardReveal (i : Nat) (dest : Zone) {body : EffI} :
+      PayE pl body → PayE pl (wardDiscardReveal i dest body)
   | sacrifice (i : Nat) (rz : Zone → Zone) : PayE pl (.sacrifice i rz)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
@@ -330,7 +342,7 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
   | .discard => match ids with
     | i :: r =>
       if inHand g pl i then
-        (resolveWardDiscard g pl i).map (fun e => (e, m, r))
+        (resolveWardDiscard g pl i).map (fun e => (wardDiscardPayment g i e, m, r))
       else none
     | [] => none
   | .sac q => match ids with
@@ -400,7 +412,13 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
         | none => simp [resolved] at h
         | some body =>
           simp only [resolved, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-          exact h.1 ▸ resolveWardDiscard_payE g pl i body resolved
+          have valid := resolveWardDiscard_payE g pl i body resolved
+          have payment : PayE pl (wardDiscardPayment g i body) := by
+            unfold wardDiscardPayment
+            split
+            · exact valid
+            · exact .discardReveal _ _ valid
+          exact h.1 ▸ payment
       · cases h
   | sac q =>
     cases ids with
@@ -432,7 +450,13 @@ theorem wpay_replaced_discard (pl src i : Nat) (ps : List WPart) (g : Game) (m :
     (hr : ReplGame.costEvent g (.move i .hand .graveyard {}) = .replaced) :
     wpay pl src (.discard :: ps) g m (i :: ids) =
       wpay pl src ps (ReplGame.wbG (ReplGame.traceG g (.move i .hand .graveyard {})) g) m ids := by
-  simp [wpay, WPart.at, wpstep, hi, resolveWardDiscard, ordinary, resolveWardPart, hr, EffI.run]
+  have cancelled : ReplGame.replG g (.move i .hand .graveyard {}) = none := by
+    unfold ReplGame.costEvent at hr
+    split at hr
+    · contradiction
+    · assumption
+  simp [wpay, WPart.at, wpstep, hi, resolveWardDiscard, ordinary, resolveWardPart, hr, EffI.run,
+    wardDiscardPayment, ReplGame.hiddenDiscardReveal, ReplGame.discardRevealDestination, cancelled]
 
 theorem wpay_chain (pl src : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
     wpay pl src ps g m ids = some (g', m') → PayChain pl g g'
