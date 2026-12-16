@@ -57,12 +57,12 @@ def stationPower (g : Game) (creature : Nat) : Nat :=
 entry, even if another activation has since used the same permanent. -/
 def stationForEntry (s : WG) (entry : Nat × Nat) (charge : Nat)
     (value : Game → Nat → Nat := stationPower) : EffI :=
-  match recordedCrewMembers s entry with
+  match recordedCrewReferences s entry with
   | some [creature] => stationBy value entry.1 creature charge
   | _ => .prims entry.1 []
 
 theorem station_entry_uses_recorded_creature (s : WG) (entry : Nat × Nat)
-    (charge creature : Nat) (recorded : recordedCrewMembers s entry = some [creature]) :
+    (charge creature : Nat) (recorded : recordedCrewReferences s entry = some [creature]) :
     (stationForEntry s entry charge).run s.g =
       prim entry.1 s.g (.ctr entry.1 charge (stationPower s.g creature)) := by
   simp [stationForEntry, recorded, station_by_run]

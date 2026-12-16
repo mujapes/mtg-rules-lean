@@ -1016,6 +1016,7 @@ def preAct (s : FC) (ts : (Nat × Nat) → List Tgt) : Move → FC
         eControllers := (w.efresh, player) :: (w.eControllers.filter (fun row => entries.any (·.1 == row.1))),
         eActivationX := w.eActivationX.filter (fun row => entries.any (·.1 == row.1)),
         eCrewMembers := w.eCrewMembers.filter (fun row => entries.any (·.1 == row.1)),
+        eCopiedCrewReferences := w.eCopiedCrewReferences.filter (fun row => entries.any (·.1 == row.1)),
         efresh := w.efresh + 1 } } } } }
   | _ => s
 

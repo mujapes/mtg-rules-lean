@@ -170,6 +170,7 @@ structure WG where
   eControllers : List (Nat × Nat) := []  -- controller of each announced ability, keyed by its entry id
   eActivationX : List (Nat × Nat) := []  -- chosen X of each successfully activated entry
   eCrewMembers : List (Nat × List Nat) := [] -- creatures tapped for each successful crew activation
+  eCopiedCrewReferences : List (Nat × List Nat) := [] -- copied instructions read the original tapped creatures
   efresh : Nat := 0       -- next ability entry id
   tch   : List (Nat × Nat × List Tgt) := []   -- 603.3d: target choices for triggers about to be put (log index, chooser, targets)
   -- R33 core pass (a), GAPS 332: the Rules data the SBA-round trigger window needs, carried like pt/ty (reason for

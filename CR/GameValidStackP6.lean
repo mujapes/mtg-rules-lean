@@ -81,6 +81,15 @@ def recordedCrew (s : WG) (entry : Nat × Nat) : Option (Nat × List Nat) := do
 def recordedCrewMembers (s : WG) (entry : Nat × Nat) : Option (List Nat) :=
   (recordedCrew s entry).map (·.2)
 
+/-- 707.10: a copied instruction sees the objects tapped for the
+original ability's cost without treating the copy as a new payment. -/
+def crewCostReferences (s : WG) (uid : Nat) : Option (List Nat) :=
+  (s.eCopiedCrewReferences.lookup uid).or (s.eCrewMembers.lookup uid)
+
+def recordedCrewReferences (s : WG) (entry : Nat × Nat) : Option (List Nat) := do
+  let record ← recOf s entry
+  crewCostReferences s record.1
+
 /-- The event identifies the resolving crew ability and the creatures
 tapped to pay that entry's cost, even with another crew entry on the stack. -/
 def crewResolutionEvents (entry : Nat × Nat) (s : WG) : List Event :=

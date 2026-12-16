@@ -35,6 +35,7 @@ private def copyUsing (s : WG) (uid controller : Nat)
         eControllers := (fresh, controller) :: s.eControllers
         eActivationX := transferMetadata s.eActivationX fresh (s.eActivationX.lookup uid)
         eCrewMembers := transferMetadata s.eCrewMembers fresh ((s.eCrewMembers.lookup uid).map (fun _ => []))
+        eCopiedCrewReferences := transferMetadata s.eCopiedCrewReferences fresh (crewCostReferences s uid)
         efresh := fresh + 1 }
     else s
 
@@ -129,5 +130,39 @@ theorem copy_ability_data (s : WG) (uid controller : Nat) (key : Nat × Nat) (ta
   · unfold recordedCrewMembers recordedCrew
     rw [record]
     cases lookup : s.eCrewMembers.lookup uid <;> simp [copyEntry, copyUsing, found, ability, present, live, transferred_metadata, lookup]
+
+theorem copy_preserves_crew_cost_references (s : WG) (uid controller : Nat)
+    (key : Nat × Nat) (targets : List Tgt)
+    (found : (syncE s.stack s.etg).find? (·.1 == uid) = some (uid, key, targets))
+    (ability : isSpell key = false) (present : key ∈ s.stack) (live : liveP s.g controller = true) :
+    recordedCrewReferences (copyEntry s uid controller) key = crewCostReferences s uid := by
+  have record := (copy_ability_data s uid controller key targets found ability present live).2.1
+  have inherited : (copyEntry s uid controller).eCopiedCrewReferences.lookup s.efresh =
+      crewCostReferences s uid := by
+    simpa [copyEntry, copyUsing, found, ability, present, live] using
+      transferred_metadata s.eCopiedCrewReferences s.efresh (crewCostReferences s uid)
+  have paid : (copyEntry s uid controller).eCrewMembers.lookup s.efresh =
+      (s.eCrewMembers.lookup uid).map (fun _ => []) := by
+    simpa [copyEntry, copyUsing, found, ability, present, live] using
+      transferred_metadata s.eCrewMembers s.efresh ((s.eCrewMembers.lookup uid).map (fun _ => []))
+  unfold recordedCrewReferences
+  rw [record]
+  change ((copyEntry s uid controller).eCopiedCrewReferences.lookup s.efresh).or
+    ((copyEntry s uid controller).eCrewMembers.lookup s.efresh) = crewCostReferences s uid
+  rw [inherited, paid]
+  cases previous : s.eCopiedCrewReferences.lookup uid <;>
+    cases original : s.eCrewMembers.lookup uid <;> simp [crewCostReferences, previous, original]
+
+theorem copied_crew_effect_reuses_original_payment :
+    let player : CR.SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+    let ability := (4, 1)
+    let original : WG :=
+      { g := { objs := [], pls := [player], fresh := 8 }
+        stack := [ability], etg := [(2, ability, [])], efresh := 3, eCrewMembers := [(2, [7])] }
+    let once := copyEntry original 2 0
+    let twice := copyEntry once 3 0
+    recordedCrewReferences twice ability = some [7] ∧
+      recordedCrewMembers twice ability = some [] := by
+  decide
 
 end CR.AbilityCopy
