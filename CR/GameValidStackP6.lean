@@ -227,6 +227,7 @@ inductive PayE (pl : Nat) : EffI → Prop
   | discardReveal (i : Nat) (dest : Zone) {body : EffI} :
       PayE pl body → PayE pl (wardDiscardReveal i dest body)
   | sacrifice (i : Nat) (rz : Zone → Zone) : PayE pl (.sacrifice i rz)
+  | returnPermanent (i : Nat) (z : Zone) : PayE pl (.leave i z)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
   | recordMadness (before : Game) (i : Nat) :
@@ -271,6 +272,17 @@ theorem resolveWardPart_original (g : Game) (e : REv) (orig : EffI) (decode : RE
   have h : ReplGame.replG g e = some e :=
     congrArg Prod.fst (ReplGame.empty_trace_unchanged _ _ _ _ htags)
   simp [resolveWardPart, ReplGame.costEvent, h, ht]
+
+/-- A return cost uses the resolved zone for that move. -/
+def returnPart (i : Nat) : REv → EffI
+  | .move target .battlefield to _ => if target = i then .leave i to else .leave i .hand
+  | _ => .leave i .hand
+
+theorem returnPart_payE (pl i : Nat) (out : REv) : PayE pl (returnPart i out) := by
+  unfold returnPart
+  split
+  · split <;> exact .returnPermanent _ _
+  · exact .returnPermanent _ _
 
 /-- Use a resolved life modification for the payer. -/
 def lifePart (pl : Nat) (d : Int) : REv → EffI

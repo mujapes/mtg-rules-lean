@@ -1201,11 +1201,16 @@ def opponentTargetsOK (R : Rules) (g : Game) (caster name : Nat) (targets : List
         targets.zipIdx.all (fun (target, index) =>
           g.picks (opponent, castOpponentTargetKey g.fresh (index + 1)) == castTargetCode target))
 
+/-- Aftermath's zone restriction applies to the selected half even
+when a separate effect would otherwise allow its cast. -/
+def aftermathCastBlocked (R : Rules) (g : Game) (card : Nat) : Bool :=
+  (objById g card).any fun o => R.aftermath o.p.name && o.zone != .graveyard
+
 /-- Check the declared object costs supplied by the casting rules. These are
 the same IDs that `xsCast` reads from the proposed spell's future ID. -/
 def castCostProhibited (R : Rules) (g : Game) (pl card : Nat) : Bool :=
   let controlled := fun i => (findBf g i).any (·.p.ctrl == pl)
-  epicCastBanned g pl || decide (R.table.n ≤ pl) ||
+  aftermathCastBlocked R g card || epicCastBanned g pl || decide (R.table.n ≤ pl) ||
   (R.xsac g g.fresh).any (fun i => controlled i &&
       ReplGame.costProhibited g (.move i .battlefield .graveyard {})) ||
   (R.xret g g.fresh).any (fun i => controlled i &&
@@ -1618,11 +1623,78 @@ def graveDiscardPayment (R : Rules) (g : Game) (pl id : Nat) (land : Bool) : Opt
 def jumpStartSpellOK (g : Game) (spell : Nat) : Bool :=
   (findStack g spell).any fun o => (l1 g o.p).nonperm
 
+inductive GraveCastPayment where
+  | discard (land : Bool)
+  | beam
+
+/-- The printed Beam me up permission wins the default matching slot
+or is picked explicitly. Other graveyard permissions keep their costs. -/
+def graveCastRequired (R : Rules) (g : Game) (pl card name : Nat)
+    (alt : Option Nat) : Option GraveCastPayment :=
+  if alt.isSome && R.beam name == alt && R.gyc name == some (alt, true) &&
+      gyUse R g pl card &&
+      (graveCastChoice g pl card).all (· == [Int.ofNat pl, Int.ofNat card, -2]) then
+    some .beam
+  else if R.aftermath name then none
+  else (graveDiscardRequired R g pl card name alt).map .discard
+
+/-- An aftermath spell cast from a graveyard carries its own exile
+instruction independently of the permission that allowed the cast. -/
+def graveCastReceipt (R : Rules) (g : Game) (pl card : Nat) (o : GO)
+    (alt : Option Nat) : Option (Nat × Nat × Bool) :=
+  if R.aftermath o.p.name && o.zone == .graveyard then some (pl, card, true)
+  else gxOf R g pl card o.p.name alt
+
+/-- The cost choice identifies a creature on the battlefield instead
+of a card in the caster's hand. -/
+def beamChoiceTag : Nat := 213
+
+def graveCastPaymentChoice (g : Game) (pl card : Nat) : Option GraveCastPayment → Option Nat
+  | some .beam =>
+    (g.ext beamChoiceTag).findSome? fun
+      | [.ofNat player, .ofNat spell, .ofNat creature] =>
+        if player == pl && spell == card then some creature else none
+      | _ => none
+  | _ => graveDiscardChoice g pl card
+
+def graveCastSpellOK (g : Game) (spell : Nat) : GraveCastPayment → Bool
+  | .discard land => land || jumpStartSpellOK g spell
+  | .beam => jumpStartSpellOK g spell
+
+/-- Check the current creature and controller before resolving the
+replacement step for the return cost. -/
+def beamReturnOK (R : Rules) (g : Game) (pl id : Nat) : Bool :=
+  (findBf g id).any fun o =>
+    let now := UNow.uNow g.tbase g o id
+    now.ctrl == pl && ({ o.p with ctype := now.ty.ctype, creatureOrBattle := now.ty.cre } : SB.Perm).isCreature &&
+      R.canBeam g o
+
+def graveCastPayment (R : Rules) (g : Game) (pl id : Nat) : GraveCastPayment → Option EffI
+  | .discard land => graveDiscardPayment R g pl id land
+  | .beam =>
+    if beamReturnOK R g pl id then
+      resolveWardPart g (.move id .battlefield .hand {}) (.leave id .hand) (returnPart id)
+    else none
+
+theorem graveCastPayment_legal (R : Rules) (g : Game) (pl id : Nat)
+    (kind : GraveCastPayment) (effect : EffI) (paid : graveCastPayment R g pl id kind = some effect) :
+    PayE pl effect := by
+  cases kind with
+  | discard land =>
+    cases land
+    · exact discardPayment_payE _ _ _ _ paid
+    · exact qualifiedDiscardPayment_payE _ _ _ _ _ paid
+  | beam =>
+    by_cases allowed : beamReturnOK R g pl id = true
+    · simp only [graveCastPayment, allowed, if_true] at paid
+      exact resolveWardPart_payE _ _ _ _ _ (.returnPermanent _ _) (returnPart_payE _ _) _ paid
+    · simp [graveCastPayment, allowed] at paid
+
 /-- Commit a cast only after its spell reaches the stack and its costs
-succeed. The cast and any discard share one trigger window. -/
+succeed. The cast and the additional payment share one trigger window. -/
 def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
-    (ap pl card : Nat) (required : Option Bool) (choice : Option Nat) (cc : CC) : Option CC :=
+    (ap pl card : Nat) (required : Option GraveCastPayment) (choice : Option Nat) (cc : CC) : Option CC :=
   let move := CMove.t (.base (.cast pl card))
   match required with
   | none =>
@@ -1630,12 +1702,12 @@ def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat �
     if cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack then
       some (fcAfterMove R ctr cpy dest tgt legal X ap move cc cast)
     else none
-  | some land => do
+  | some kind => do
     let id ← choice
     let cast := capply R ctr cpy dest tgt legal X move cc
     if !(cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack &&
-        (land || jumpStartSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh)) then none else
-    let effect ← graveDiscardPayment R cast.c.ps.s.g pl id land
+        graveCastSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh kind) then none else
+    let effect ← graveCastPayment R cast.c.ps.s.g pl id kind
     let paid := { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c }
     some (fcAfterMove R ctr cpy dest tgt legal X ap move cc paid)
 
@@ -1736,10 +1808,11 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
           let ok := phyPaymentOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) pn && asOK (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (redC (credFD R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name + credAF R fd s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name alt) o.p.name (costX priceRules o.p.name x) o.p.name) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) &&
             (Gm.cast (redC k o.p.name (costX priceRules o.p.name x)) R.sorc R.main (asGo (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name)) (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i).ps.s.g.fresh != s.cc.c.ps.s.g.fresh
           if ok then
-            match fcCastAct { rulesC s R with cost := redC k o.p.name (costX priceRules o.p.name x) } ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i
-                (graveDiscardRequired R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt)
-                (graveDiscardChoice s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i)
-                { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX priceRules o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (gxOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) } with
+            let caster := castPl s.cc.c.ps.s.g s.cc.c.ps.holder i
+            let required := graveCastRequired R s.cc.c.ps.s.g caster i o.p.name alt
+            match fcCastAct { rulesC s R with cost := redC k o.p.name (costX priceRules o.p.name x) } ctr cpy dest (tgtC { s with chs := (s.cc.c.ps.s.g.fresh, (md, x, tg)) :: s.chs } tgt) legal X ap caster i
+                required (graveCastPaymentChoice s.cc.c.ps.s.g caster i required)
+                { s.cc with c := fdIn (xR md x (snkR s (conspireRules R accomplices))) fd true o.p.name s.cc.c alt (costSpent (redC k o.p.name (costX priceRules o.p.name x) o.p.name) + asAmt R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) adds (graveCastReceipt R s.cc.c.ps.s.g caster i o alt) (asOf R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name) ((castPl s.cc.c.ps.s.g s.cc.c.ps.holder i), pn) } with
             | none => s
             | some completed =>
                 { s with
@@ -1881,28 +1954,24 @@ theorem fcCastAct_cases (R ctr cpy dest tgt legal X ap pl card required choice c
     split at success
     · exact Or.inl (Option.some.inj success).symm
     · cases success
-  | some land =>
+  | some kind =>
     cases choice with
     | none => cases success
     | some id =>
       let move := CMove.t (.base (.cast pl card))
       let cast := capply R ctr cpy dest tgt legal X move cc
       change (if !(cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack &&
-          (land || jumpStartSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh)) then none
-        else (graveDiscardPayment R cast.c.ps.s.g pl id land).bind fun effect =>
+          graveCastSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh kind) then none
+        else (graveCastPayment R cast.c.ps.s.g pl id kind).bind fun effect =>
           some (fcAfterMove R ctr cpy dest tgt legal X ap move cc
             { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c })) = some result at success
       split at success
       · cases success
-      · cases paid : graveDiscardPayment R cast.c.ps.s.g pl id land with
+      · cases paid : graveCastPayment R cast.c.ps.s.g pl id kind with
         | none => simp [paid] at success
         | some effect =>
           simp only [paid, Option.bind_some, Option.some.injEq] at success
-          have validEffect : PayE pl effect := by
-            cases land
-            · exact discardPayment_payE _ _ _ _ paid
-            · exact qualifiedDiscardPayment_payE _ _ _ _ _ paid
-          exact Or.inr ⟨effect, validEffect, success.symm⟩
+          exact Or.inr ⟨effect, graveCastPayment_legal _ _ _ _ _ _ paid, success.symm⟩
 
 theorem fcCastAct_ok (R ctr cpy dest tgt legal X ap pl card required choice cc result)
     (success : fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = some result)

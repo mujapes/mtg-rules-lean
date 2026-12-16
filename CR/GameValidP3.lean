@@ -743,6 +743,9 @@ structure Rules where
   credA : Game → Nat → Nat → Option Nat → Nat := fun _ _ _ _ => 0   -- R37 (GAPS 346 (c)): 601.2f reductions that depend on the alternative cost chosen (card data; 702.180a harmonize: the tapped creature's power), added to cred by castC (GameValidAllP4.credAF)
   mayhem : Nat → Option (Option Nat) := fun _ => none   -- 702.187: some none uses the normal cost, some (some j) uses alternative cost j
   gyc : Nat → Option (Option Nat × Bool) := fun _ => none   -- 601.3 (R35, GAPS 344): card nm's own static permission to be cast from its owner's graveyard (flashback 702.34a, escape 702.138a, harmonize 702.180a, jump-start 702.133a, retrace 702.81a): (alternative cost index it must be cast for, none = its mana cost; exiled instead whenever it would leave the stack)
+  aftermath : Nat → Bool := fun _ => false   -- 702.127: whether the selected spell half has aftermath
+  beam : Nat → Option Nat := fun _ => none   -- 702.196a: the spell name's Beam me up alternative-cost slot
+  canBeam : Game → GO → Bool := fun _ _ => true   -- 702.196b: whether a creature may be returned to pay Beam me up
   disturb : Nat → Option Nat := fun _ => none   -- 702.146a: front-face name to the configured alternative-cost slot on the back face
   assist : Nat → Bool := fun _ => false   -- 702.132a (R35, GAPS 340): card nm has assist (another player chosen by the caster may pay generic mana of its total cost)
   castExt : Nat → Option Nat → Nat → List (Nat × List Int) := fun _ _ _ => []   -- R36 (GAPS 346 (b)): card nm cast for alternative cost alt (none = its mana cost) as spell id sp: extension-store rows (tag, row) the cast writes as it goes through (disturb 702.146b marks the spell for EnterTF, 712.11a). Reason for a new field: castMark had no card-data hook keyed by the cost paid; the rows only touch Game.ext, which no invariant reads

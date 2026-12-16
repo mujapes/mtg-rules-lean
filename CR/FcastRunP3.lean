@@ -35,6 +35,11 @@ theorem payE_fc (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : (e.run g).fc
   | discardReveal _ _ _ step => exact step g
   | sacrifice i rz =>
     rcases sacrifice_shape g i rz with e | ⟨z, _, _, e⟩ <;> rw [e] <;> first | rfl | exact moveBf_fc _ _ _
+  | returnPermanent id zone =>
+    simp only [EffI.run]
+    split
+    · rfl
+    · exact moveBf_fc _ _ _
   | writeBack tr =>
     simp only [EffI.run, ReplGame.wbG]
     split <;> rfl

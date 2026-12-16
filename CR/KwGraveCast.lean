@@ -131,7 +131,7 @@ theorem discard_permission_at_cost (R : Rules) (g : Game) (pl card name : Nat)
 /-- A cast using either discard permission commits only when it has a
 chosen card, the cast pushes its spell, and that discard resolves. -/
 theorem discard_cast_success (R ctr cpy dest tgt legal X ap pl card land choice cc) :
-    (fcCastAct R ctr cpy dest tgt legal X ap pl card (some land) choice cc).isSome = true ↔
+    (fcCastAct R ctr cpy dest tgt legal X ap pl card (some (.discard land)) choice cc).isSome = true ↔
       ∃ id, choice = some id ∧
         let cast := capply R ctr cpy dest tgt legal X (.t (.base (.cast pl card))) cc
         cast.c.ps.s.stack = (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack ∧
@@ -145,7 +145,7 @@ theorem discard_cast_success (R ctr cpy dest tgt legal X ap pl card land choice 
     · cases typed : (land || jumpStartSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh) <;>
         cases paid : graveDiscardPayment R cast.c.ps.s.g pl id land <;>
         simp [fcCastAct, ← show cast = capply R ctr cpy dest tgt legal X (.t (.base (.cast pl card))) cc from rfl,
-          pushed, typed, paid]
+          graveCastSpellOK, graveCastPayment, pushed, typed, paid]
     · simp [fcCastAct, ← show cast = capply R ctr cpy dest tgt legal X (.t (.base (.cast pl card))) cc from rfl,
         pushed]
 
