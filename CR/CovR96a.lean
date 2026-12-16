@@ -41,8 +41,8 @@ theorem cast_eq (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : Lis
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
-      if faceOK false o (s.cc.c.ps.s.g.faceCh j) = true then
-        faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j (s.cc.c.ps.s.g.faceCh j)) (.castC j md x tg alt adds dv fd))
+      if faceOK false o (announcedFace s j o fd) = true then
+        faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j (announcedFace s j o fd)) (.castC j md x tg alt adds dv fd))
       else s := by
   simp [fcstepF, faceStep, hd, ho, hn, ordinary]
 
@@ -53,13 +53,13 @@ theorem land_eq (R ctr cpy dest tgt legal X a) (s : FC) (j : Nat) (o : GO) (n : 
       if faceOK true o (s.cc.c.ps.s.g.faceCh j) = true then
         faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j (s.cc.c.ps.s.g.faceCh j)) (.land j))
       else s := by
-  simp [fcstepF, faceStep, hd, ho, hn, forceTransformed]
+  simp [fcstepF, faceStep, hd, ho, hn, forceTransformed, announcedFace]
 
 /-- a choice the layout does not allow: nothing happens -/
 theorem cast_refused (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm)
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false)
-    (hk : faceOK false o (s.cc.c.ps.s.g.faceCh j) = false) :
+    (hk : faceOK false o (announcedFace s j o fd) = false) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s := by
   rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary]; simp [hk]
 
@@ -151,7 +151,7 @@ theorem chosen_evaluated (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
     exact found.1.2
   have ordinary : (forceTransformed false s o || disturbTransformed R s none o) = false := by
     simp [forceTransformed, disturbTransformed, transformCastCard, hand]
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg none [] [] false o n hd ho hn ordinary, hk]
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg none [] [] false o n hd ho hn ordinary, announcedFace_up, hk]
   split
   · have hid : (o.showAlt (k + 1)).p.id = j := by
       rw [(showAlt_data o (k + 1)).2.2.2.2.2]
@@ -256,7 +256,7 @@ theorem split_needs_half (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
     (hl : o.lay = Lay.split) (hk : s.cc.c.ps.s.g.faceCh j = 0) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s :=
   cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.tdfc])
-    (by simp [faceOK, hk, hl])
+    (by simp [announcedFace, Lay.tdfc, Lay.mdfc, Lay.split, faceOK, hk, hl])
 
 /-- a split card has two halves: a third "half" is refused -/
 theorem split_two_halves (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm) (k : Nat)
@@ -265,7 +265,7 @@ theorem split_two_halves (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) 
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s :=
   cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
     (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.tdfc])
-    (by simp [faceOK, hk, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
+    (by simp [announcedFace, faceOK, hk, hl, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
 
 /-- THEOREM (709.3a): only the chosen half of a split card is evaluated to see if it can be cast:
 when the announcement check fails for the chosen half the cast is refused, whatever the other half
@@ -288,7 +288,8 @@ theorem split_half_cast (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (
     (hl : o.lay = Lay.split) (hk : s.cc.c.ps.s.g.faceCh j = k + 1) (h2 : k < 2) (hlen : k < o.alt.length) :
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
       faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j (k + 1)) (.castC j md x tg alt adds dv fd)) := by
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc]), hk]
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc])]
+  rw [show announcedFace s j o fd = k + 1 by simp [announcedFace, hl, hk, Lay.split, Lay.tdfc, Lay.mdfc]]
   have : faceOK false o (k + 1) = true := by
     simp [faceOK, hl, Lay.split]; omega
   simp [this]
@@ -317,8 +318,9 @@ theorem fuse_from_hand_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Na
   refine ⟨fun hz => ?_, fun hz => ?_⟩
   · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
       (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.fuse, Lay.tdfc])
-      (by simp [faceOK, hk, hl, Lay.split, Lay.fuse, hz])
-  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc]), hk]
+      (by simp [announcedFace, Lay.tdfc, Lay.mdfc, Lay.fuse, faceOK, hk, hl, Lay.split, Lay.fuse, hz])
+  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc])]
+    rw [show announcedFace s j o fd = 0 by simp [announcedFace, hl, hk, Lay.fuse, Lay.tdfc, Lay.mdfc]]
     have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.split, Lay.fuse, hz]
     simp [this]
 
@@ -327,13 +329,13 @@ theorem fuse_from_hand_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Na
 /-- (nonmodal double-faced default, part of the second 712 characteristics rule only; not counted) a nonmodal double-faced card is cast with its front face up:
 the loop refuses any choice of its back face at the cast (casting it "transformed" is a separate
 permission), so the spell has the front face's characteristics. -/
-theorem tdfc_front_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n : SB.Perm) (k : Nat)
+theorem tdfc_front_only (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv (o : GO) (n : SB.Perm) (k : Nat)
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hl : o.lay = Lay.tdfc) (hk : s.cc.c.ps.s.g.faceCh j = k + 1)
     (ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false) :
-    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s :=
-  cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary
-    (by simp [faceOK, hk, hl, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv false) = s :=
+  cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv false o n hd ho hn ordinary
+    (by simp [faceOK, announcedFace, hk, hl, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
 
 /-- 712.6b: without a transformed casting permission, the loop
 offers only the front face of a nonmodal double-faced card. -/
@@ -349,21 +351,64 @@ theorem tdfc_default_cast (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
       else s := by
   rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv false o front ready found normal ordinary]
   cases choice : s.cc.c.ps.s.g.faceCh j <;>
-    simp [faceOK, layout, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype]
+    simp [faceOK, announcedFace, choice, layout, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype]
 
 /-- THEOREM (712.8b): the player casting a modal double-faced card chooses which face they cast
 before it is put onto the stack: either choice is accepted, and the loop's cast then runs with that
 face in use. -/
-theorem mdfc_choose_face (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv fd (o : GO) (n b : SB.Perm) (k : Nat)
+theorem mdfc_choose_face (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg : List Tgt) alt adds dv (o : GO) (n b : SB.Perm) (k : Nat)
     (hd : s.cc.c.ps.stepDone = false) (ho : objById s.cc.c.ps.s.g j = some o) (hn : o.nrm = some n)
     (hl : o.lay = Lay.mdfc) (hb : o.alt = [b]) (hk : s.cc.c.ps.s.g.faceCh j = k) (h1 : k ≤ 1) :
-    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) =
-      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv fd)) := by
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc]), hk]
+    fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv false) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s j k) (.castC j md x tg alt adds dv false)) := by
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv false o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.split, Lay.fuse, Lay.mdfc, Lay.tdfc])]
+  rw [announcedFace_up, hk]
   have : faceOK false o k = true := by
     have : k = 0 ∨ k = 1 := by omega
     rcases this with rfl | rfl <;> simp [faceOK, hl, hb, Lay.mdfc, Lay.split, Lay.fuse]
   simp [this]
+
+/-- 712.12: a permitted face-down cast of a double-faced card
+evaluates the card's front-face permission and applies the face-down profile. -/
+theorem double_faced_cast_face_down (R ctr cpy dest tgt legal X a) (s : FC)
+    (card : Nat) (o : GO) (front : SB.Perm)
+    (ready : s.cc.c.ps.stepDone = false)
+    (found : objById s.cc.c.ps.s.g card = some o) (normal : o.nrm = some front)
+    (layout : o.lay = Lay.tdfc ∨ o.lay = Lay.mdfc)
+    (ordinary : (forceTransformed false s o || disturbTransformed R s none o) = false) :
+    fcstepF R ctr cpy dest tgt legal X a s (.castC card 0 0 [] none [] [] true) =
+      faceBack s (fcstep R ctr cpy dest tgt legal X a (faceIn s card 0)
+        (.castC card 0 0 [] none [] [] true)) := by
+  rw [cast_eq R ctr cpy dest tgt legal X a s card 0 0 [] none [] [] true o front ready found normal ordinary]
+  rcases layout with layout | layout <;>
+    simp [announcedFace, faceOK, layout, Lay.tdfc, Lay.mdfc, Lay.split, Lay.fuse]
+
+#guard
+  let front : SB.Perm :=
+    { id := 1, ctrl := 0, name := 11, tough := 2, damage := 0, dt := false, legend := false,
+      ctype := 1 <<< SB.CT.creature, creatureOrBattle := true }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let base : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 7, 0, {}⟩, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true }
+  let run (layout : Nat) (rules : Rules) :=
+    let card : GO :=
+      { zone := .hand, p := front, nrm := some front
+        alt := [{ front with name := 12 }], lay := layout }
+    let board : Game := { objs := [card], pls := [player, player], fresh := 2, faceCh := fun _ => 1 }
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := board }, active := 0, holder := 0, passes := 0 }, pools := [{ c := 3 }, {}] } } }
+    gstep rules (fun _ => none) (fun _ => none) (fun _ => .battlefield)
+      (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 0 [] none [] [] true)
+  let allowed := { base with fdProf := fun n => if n == 11 then some ((2, 2), 0) else none }
+  [Lay.tdfc, Lay.mdfc].all fun layout =>
+    let cast := run layout allowed
+    let g := cast.cc.c.ps.s.g
+    let refused := (run layout base).cc.c.ps.s.g
+    (objById g 2).any (fun o => o.zone == .stack && o.p.name == 11 && (l1 g o.p).name == 0) &&
+      downNow g 2 && (cast.cc.c.pools.head?).any (·.c == 0) &&
+      refused.fresh == 2 && !downNow refused 2
 
 /-- THEOREM (712.6e, spell): a modal double-faced spell has only the characteristics of the face
 that is up: cast with its back face chosen, the object on the stack is the back face's set. -/

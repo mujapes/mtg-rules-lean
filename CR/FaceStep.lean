@@ -100,6 +100,14 @@ def disturbTransformed (R : Rules) (s : FC) (alt : Option Nat) (o : GO) : Bool :
     (findCast g pl o.p.id).isNone &&
     (graveCastChoice g pl o.p.id).all (· == [Int.ofNat pl, Int.ofNat o.p.id, -2])
 
+/-- A face-down double-faced spell uses the card's front-face data
+to find its permission, regardless of any face choice for a face-up cast. -/
+def announcedFace (s : FC) (card : Nat) (o : GO) (faceDown : Bool) : Nat :=
+  if faceDown && (o.lay == Lay.tdfc || o.lay == Lay.mdfc) then 0 else s.cc.c.ps.s.g.faceCh card
+
+@[simp] theorem announcedFace_up (s : FC) (card : Nat) (o : GO) :
+    announcedFace s card o false = s.cc.c.ps.s.g.faceCh card := rfl
+
 /-- one cast / land play of card j through the choice of its set of characteristics -/
 def faceStep (run : FC → FC) (land : Bool) (s : FC) (j : Nat) (faceDown : Bool := false)
     (disturb : GO → Bool := fun _ => false) : FC :=
@@ -107,9 +115,9 @@ def faceStep (run : FC → FC) (land : Bool) (s : FC) (j : Nat) (faceDown : Bool
   | none => run s
   | some o =>
     let transformed := forceTransformed land s o || disturb o
-    let index := if transformed then 1 else s.cc.c.ps.s.g.faceCh j
+    let index := if transformed then 1 else announcedFace s j o faceDown
     if o.nrm.isNone then run s
-    else if (transformed && !faceDown) || (!transformed && faceOK land o (s.cc.c.ps.s.g.faceCh j)) then
+    else if (transformed && !faceDown) || (!transformed && faceOK land o (announcedFace s j o faceDown)) then
       faceBack s (run (faceIn s j index transformed))
     else s
 
@@ -147,7 +155,7 @@ theorem faceStep_rel (Rel : FC → FC → Prop) (refl : ∀ s, Rel s s)
     split
     · exact hr s
     · dsimp only; split
-      · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else s.cc.c.ps.s.g.faceCh j)
+      · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else announcedFace s j o faceDown)
           (forceTransformed land s o || disturb o)
         change Rel s (faceBack s (run selected))
         by_cases returned : (run selected).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh
@@ -293,7 +301,7 @@ theorem fcstepF_or (P : FC → Prop) (R : Rules) (ctr cpy dest tgt legal) (X : R
       split
       · exact hr s i h
       · dsimp only; split
-        · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else s.cc.c.ps.s.g.faceCh j)
+        · let selected := faceIn s j (if forceTransformed land s o || disturb o then 1 else announcedFace s j o faceDown)
             (forceTransformed land s o || disturb o)
           change P (faceBack s (fcstep R ctr cpy dest tgt legal X a selected i))
           by_cases returned : (fcstep R ctr cpy dest tgt legal X a selected i).cc.c.ps.s.g.fresh = s.cc.c.ps.s.g.fresh

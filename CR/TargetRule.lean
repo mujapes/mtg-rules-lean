@@ -193,7 +193,7 @@ theorem fcstepF_newOK (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) :
       · exact h0
       · dsimp only; split
         · let transformed := forceTransformed land s o || disturb o
-          let index := if transformed then 1 else s.cc.c.ps.s.g.faceCh j
+          let index := if transformed then 1 else announcedFace s j o faceDown
           let selected := faceIn s j index transformed
           change ∃ s0, Seen s s0 ∧ NewOK legal s0
             (faceBack s (fcstep R ctr cpy dest tgt legal X a selected i))

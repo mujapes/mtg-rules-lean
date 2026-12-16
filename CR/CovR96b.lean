@@ -53,7 +53,10 @@ theorem two_choices (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat) (tg :
   have ordinary : (forceTransformed false s o || disturbTransformed R s alt o) = false := by
     rcases hl with layout | layout | layout <;>
       simp [forceTransformed, disturbTransformed, transformCastCard, layout, Lay.adventure, Lay.omen, Lay.prototype, Lay.tdfc]
-  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary, hk]
+  have choice : announcedFace s j o fd = k := by
+    rcases hl with layout | layout | layout <;>
+      simp [announcedFace, layout, hk, Lay.adventure, Lay.omen, Lay.prototype, Lay.tdfc, Lay.mdfc]
+  rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn ordinary, choice]
   have : faceOK false o k = true := by
     have hk' : k = 0 ∨ k = 1 := by omega
     rcases hl with hl | hl | hl <;> rcases hk' with rfl | rfl <;>
@@ -218,8 +221,9 @@ theorem prepare_never_alt (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Nat)
   refine ⟨fun k hk => ?_, fun hk => ⟨?_, showAlt_zero o n hn⟩⟩
   · exact cast_refused R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn
       (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])
-      (by simp [faceOK, hk, hl, Lay.prepare, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
-  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc]), hk]
+      (by simp [announcedFace, faceOK, hk, hl, Lay.prepare, Lay.tdfc, Lay.split, Lay.fuse, Lay.mdfc, Lay.adventure, Lay.omen, Lay.prototype])
+  · rw [cast_eq R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn (by simp [forceTransformed, disturbTransformed, transformCastCard, hl, Lay.prepare, Lay.tdfc])]
+    rw [show announcedFace s j o fd = 0 by simp [announcedFace, hl, hk, Lay.prepare, Lay.tdfc, Lay.mdfc]]
     have : faceOK false o 0 = true := by simp [faceOK, hl, Lay.prepare, Lay.split, Lay.fuse]
     simp [this]
 
