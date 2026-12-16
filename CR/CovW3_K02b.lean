@@ -468,7 +468,7 @@ private def advanceFromAttackers (fallback : Bool) (start : FC) : FC :=
 #guard
   let attacked := declareAgainst 1
   let moved := (EffI.move 5 .graveyard).run attacked.cc.c.ps.s.g
-  let pruned := purgeFC (reselectionRules (.pl 2)) { attacked with cc.c.ps.s.g := moved }
+  let pruned := GameLeaveAll.purgeFC (reselectionRules (.pl 2)) { attacked with cc.c.ps.s.g := moved }
   pruned.cc.atk.isEmpty && (advanceFromAttackers false pruned).pos.step == .blockers
 
 private def attackWithKeyword (flag : Nat) (start : FC) : FC :=

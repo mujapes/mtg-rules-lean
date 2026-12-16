@@ -17,7 +17,7 @@ theorem pools_empty_after_step (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn)
     (hd : s.cc.c.ps.stepDone = true) (hh : holdC R s = false) (hc : inCombatS s.pos.step = false) :
     ∀ m ∈ (fcstep R ctr cpy dest tgt legal X a s i).cc.c.pools, m = {} := by
   have h := Gm.loop_empty s.cc.c
-  simp only [fcstep, hd, hh, hc, if_true, Bool.false_eq_true, if_false]
+  simp only [fcstep, keepKOnAdvance, hd, hh, hc, Bool.false_and, if_true, Bool.false_eq_true, if_false]
   split <;> simp only [GameValidStack.prune, GameValidAll.settleC] <;> split <;> simpa [GameValidStack.TMove.apply] using h
 
 /-- THEOREM (732.1): once the game has day or night it never returns to neither: the turn-change
