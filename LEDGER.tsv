@@ -1812,8 +1812,8 @@ rule	class	status	theorem	needs	note
 702.23b	behaviour	proved	CovW3_K21.rampage_eff	BK/702.23-Rampage	cited only in module header Rampage | W3: bonus computed on the resolution game and written into the layer-7 row then
 702.23c	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.24	heading	open			cited only in module header CumUp
-702.24a	behaviour	open		BK/702.24-CumulativeUpkeep	cited only in module header TrampleWardCum | W3 open: paying a cost while an ability resolves: EffI.run is Game -> Game and mana pools live in CS (Gm.CS.pools), so no effect can pay mana; ward's "unless pays" is the only payment step (Rules.wpay) - needs an in-resolution payment step
-702.24b	behaviour	open		BK/702.24-CumulativeUpkeep	SWEEP: needs payment inside a resolution (702.24a open): cumulative upkeep's "pay for each age counter" needs pools during EffI.run (Game -> Game, pools are in CS); per-instance triggering is kwT and age counters are Perm.ctrs by kind
+702.24a	behaviour	partial	Cum.triggerAtUpkeep_controller; Cum.cumulativeUpkeepForEntry_controller	BK/702.24-CumulativeUpkeep	The configured upkeep instance places an age counter, offers life payment to the recorded controller, and sacrifices on decline or inability to pay. Other cost types and automatic card-data registration remain open.
+702.24b	behaviour	partial	Cum.cumulativeUpkeepLife_counts_placed	BK/702.24-CumulativeUpkeep	Each configured instance reads the permanent’s shared age counters after its own placement. Distinct choice keys allow separate payment decisions.
 702.25	heading	open			cited only in module header BlockTrig
 702.25a	behaviour	proved	CovW3_K21.flanking_iff	BK/702.25-Flanking	cited only in module header KwKinds | W3: blocked by a creature without (live) flanking -> blocker -1/-1 (flanking_iff, flanking_eff)
 702.25b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)

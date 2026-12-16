@@ -1,3 +1,6 @@
+import CR.GameValidAllP1
+import CR.LifeGame
+
 /-!
 # 702.24 cumulative upkeep
 At the beginning of your upkeep: put an age counter on it, then you may pay the cost once
@@ -29,4 +32,83 @@ theorem run_total (k : Nat) : ∀ a, run k ⟨a, true⟩ * 2 = k * (2 * a + k + 
     intro a; simp only [run, upkeep, ite_true]
     have := ih (a + 1)
     rw [Nat.add_mul, this]; simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one, Nat.one_mul, Nat.mul_comm, Nat.mul_left_comm]; omega
+/-! ## Cumulative upkeep with a life payment on the game machine -/
+
+open CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
+
+/-- The shared age-counter kind. The choice key identifies a payment
+decision, not a private set of counters for that ability. -/
+def ageKind : Nat := 5
+
+def triggerAtUpkeep : GPat := fun o event =>
+  onBf o && event == .begin (stepCode .upkeep) o.p.ctrl
+
+private def sacrificeIfControlled (source player : Nat) : EffI :=
+  .look (fun g => if (findBf g source).any (fun o => o.p.ctrl == player) then 1 else 0)
+    fun controls => if controls = 1 then .sacrifice source else .prims source []
+
+private def offerUpkeepLife (source player key perAge : Nat) : EffI :=
+  .look (fun g => ctrsAt g source ageKind * perAge) fun amount =>
+    let payments := [(player, amount)]
+    .choose player key false 0 2
+      (fun g option => option == 0 || CR.LifeG.simultaneousLifeLegal g source payments)
+      fun selected =>
+        if selected == 1 then CR.LifeG.paySimultaneousLife source payments
+        else sacrificeIfControlled source player
+
+/-- 702.24a: place an age counter through the ordinary replacement-aware
+effect path, then pay life based on the actual counter total or sacrifice. -/
+def cumulativeUpkeepLife (source player key perAge : Nat) : EffI :=
+  .look (fun g => if (findBf g source).isSome then 1 else 0) fun present =>
+    if present = 1 then .seq (.prims source [.ctr source ageKind 1])
+      (offerUpkeepLife source player key perAge)
+    else .prims source []
+
+/-- Route a resolving instance to its recorded controller, even if
+control of the source changed after the ability went on the stack. -/
+def cumulativeUpkeepForEntry (entry : Nat × Nat) (key perAge : Nat) : EffI :=
+  ReplGame.lookL (fun g => (resolvingAbilityController g entry).toList) fun
+    | [player] => cumulativeUpkeepLife entry.1 player key perAge
+    | _ => .prims entry.1 []
+
+theorem cumulativeUpkeepForEntry_controller (g : Game) (entry : Nat × Nat)
+    (key perAge player : Nat) (recorded : resolvingAbilityController g entry = some player) :
+    (cumulativeUpkeepForEntry entry key perAge).run g =
+      (cumulativeUpkeepLife entry.1 player key perAge).run g := by
+  simp [cumulativeUpkeepForEntry, ReplGame.lookL_run, recorded]
+
+theorem triggerAtUpkeep_controller (o : GO) (battlefield : onBf o = true) :
+    triggerAtUpkeep o (.begin (stepCode .upkeep) o.p.ctrl) = true := by
+  simp [triggerAtUpkeep, battlefield]
+
+theorem cumulativeUpkeepLife_gone (g : Game) (source player key perAge : Nat)
+    (absent : findBf g source = none) : (cumulativeUpkeepLife source player key perAge).run g = g := by
+  simp [cumulativeUpkeepLife, absent, EffI.run, runPrims]
+
+/-- 702.24b: each instance prices its offer from the same permanent's
+actual total, after that instance has placed its own age counter. -/
+theorem cumulativeUpkeepLife_counts_placed (g : Game) (source player key perAge : Nat)
+    (present : (findBf g source).isSome = true) :
+    (cumulativeUpkeepLife source player key perAge).run g =
+      (offerUpkeepLife source player key perAge).run (prim source g (.ctr source ageKind 1)) := by
+  simp [cumulativeUpkeepLife, present, EffI.run, runPrims]
+
+private def upkeepExample (choice life : Nat) : Game :=
+  let p : SB.Perm :=
+    { id := 1, ctrl := 0, name := 1, tough := 2, damage := 0, dt := false,
+      legend := false, ctrs := [ageKind] }
+  let player : SB.Pl := { life, poison := 0, drewEmpty := false, lost := false }
+  { objs := [{ zone := .battlefield, p }], pls := [player], fresh := 2, picks := fun _ => choice }
+
+#guard
+  let first := (cumulativeUpkeepLife 1 0 5 2).run (upkeepExample 1 20)
+  let second := (cumulativeUpkeepLife 1 0 6 1).run first
+  (ctrsAt first 1 ageKind, lifeV first 0, ctrsAt second 1 ageKind, lifeV second 0) ==
+    (2, 16, 3, 13)
+
+#guard
+  let result := (cumulativeUpkeepLife 1 0 5 2).run (upkeepExample 1 3)
+  (findBf result 1).isNone && (objById result 3).any (·.zone == .graveyard) &&
+    lifeV result 0 == 3
+
 end CR.Cum
