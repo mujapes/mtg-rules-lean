@@ -378,49 +378,55 @@ theorem consp_cmd (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
   exact ⟨x, List.mem_map.mpr ⟨o, ho, by simp [hc, x]⟩, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem conspiracy_owner_controls (c : Cfg) (g : Game) (o : GO)
-    (ho : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true) :
+    (ho : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧
       x.owner = o.owner ∧ x.p.ctrl = o.owner := by
   obtain ⟨x, hx, hid, zone, ctrl, owner, _⟩ :=
-    consp_cmd c g o ho (by simp [startsInCommand, eligible])
+    consp_cmd c g o ho (by simp [startsInCommand, notDungeon, eligible])
   exact ⟨x, hx, hid, zone, owner, ctrl.trans owner⟩
 
 theorem vanguard_owner_controls (c : Cfg) (g : Game) (o : GO) (ho : o ∈ g.objs)
-    (hv : o.p.id ∈ c.vang) :
+    (hv : o.p.id ∈ c.vang)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = o.owner := by
-  obtain ⟨x, hx, hid, hz, hc, hown, _⟩ := consp_cmd c g o ho (by simp [startsInCommand, hv])
+  obtain ⟨x, hx, hid, hz, hc, hown, _⟩ := consp_cmd c g o ho (by simp [startsInCommand, notDungeon, hv])
   exact ⟨x, hx, hid, hz, hc.trans hown⟩
 
 theorem supplementary_command (c : Cfg) (g : Game) (o : GO)
-    (ho : o ∈ g.objs) (hs : supplementaryInCommand c o = true) :
+    (ho : o ∈ g.objs) (hs : supplementaryInCommand c o = true)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧
       x.owner = o.owner ∧ x.p.ctrl = o.owner ∧ x.p.nontrad = true := by
   let x : GO := { o with zone := .command, p := { o.p with ctrl := o.owner, ts := 0 } }
-  have eligible : startsInCommand c o = true := by simp [startsInCommand, hs]
-  refine ⟨x, List.mem_map.mpr ⟨o, ho, by simp [commandSetup, eligible, x]⟩, rfl, rfl, rfl, rfl, ?_⟩
+  have eligible : startsInCommand c o = true := by simp [startsInCommand, notDungeon, hs]
+  refine ⟨x, List.mem_map.mpr ⟨o, ho, by simp [eligible, x]⟩, rfl, rfl, rfl, rfl, ?_⟩
   simp only [supplementaryInCommand, Bool.or_eq_true, Bool.and_eq_true] at hs
   rcases hs with ⟨hp | hp, _⟩ | ⟨hp, _⟩ <;> simp [x, SB.Perm.nontrad, hp]
 
 /-- 718.2: the designated Attraction begins in command under its owner's control. -/
 theorem attraction_command (c : Cfg) (g : Game) (o : GO)
-    (present : o ∈ g.objs) (selected : attractionInCommand c o = true) :
+    (present : o ∈ g.objs) (selected : attractionInCommand c o = true)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ctrl = o.owner := by
   obtain ⟨x, mem, id, zone, controller, owner, _⟩ :=
-    consp_cmd c g o present (by simp [startsInCommand, selected])
+    consp_cmd c g o present (by simp [startsInCommand, notDungeon, selected])
   exact ⟨x, mem, id, zone, controller.trans owner⟩
 
 theorem vanguard_beginning_timestamp (c : Cfg) (g : Game) (o : GO)
-    (present : o ∈ g.objs) (selected : o.p.id ∈ c.vang) :
+    (present : o ∈ g.objs) (selected : o.p.id ∈ c.vang)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ts = 0 := by
   obtain ⟨x, mem, id, zone, _, _, stamp⟩ :=
-    consp_cmd c g o present (by simp [startsInCommand, selected])
+    consp_cmd c g o present (by simp [startsInCommand, notDungeon, selected])
   exact ⟨x, mem, id, zone, stamp⟩
 
 theorem conspiracy_beginning_timestamp (c : Cfg) (g : Game) (o : GO)
-    (present : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true) :
+    (present : o ∈ g.objs) (eligible : conspiracyFromSideboard c o = true)
+    (notDungeon : o.p.ctype.testBit SB.CT.dungeon = false) :
     ∃ x ∈ (commandSetup c g).objs, x.p.id = o.p.id ∧ x.zone = .command ∧ x.p.ts = 0 := by
   obtain ⟨x, mem, id, zone, _, _, stamp⟩ :=
-    consp_cmd c g o present (by simp [startsInCommand, eligible])
+    consp_cmd c g o present (by simp [startsInCommand, notDungeon, eligible])
   exact ⟨x, mem, id, zone, stamp⟩
 
 theorem command_control_stable (g : Game) (o : GO) (present : o ∈ g.objs)
