@@ -458,6 +458,19 @@ private def declareAgainst (defender : Nat) : FC :=
 #guard (declareAgainst 2).cc.atk.isEmpty
 #guard !(declareAgainst 2).cc.attacksDeclared
 
+private def advanceFromAttackers (fallback : Bool) (start : FC) : FC :=
+  EndPhaseResolution.step (reselectionRules (.pl 2)) (fun _ => none) (fun _ => none)
+    (fun _ => .graveyard) (fun _ => []) (fun _ _ => true) {} fallback
+    { start with cc.attacksDeclared := true, cc.c.ps.stepDone := true } (.m .pass)
+
+#guard (advanceFromAttackers true singleDefenderDeclaration).pos.step == .endCombat
+#guard (advanceFromAttackers false (declareAgainst 1)).pos.step == .blockers
+#guard
+  let attacked := declareAgainst 1
+  let moved := (EffI.move 5 .graveyard).run attacked.cc.c.ps.s.g
+  let pruned := purgeFC (reselectionRules (.pl 2)) { attacked with cc.c.ps.s.g := moved }
+  pruned.cc.atk.isEmpty && (advanceFromAttackers false pruned).pos.step == .blockers
+
 private def attackWithKeyword (flag : Nat) (start : FC) : FC :=
   let game := (KwR109a.gainKwE 5 1 flag .game).run start.cc.c.ps.s.g
   let start := { start with cc.c.ps.s.g := game }

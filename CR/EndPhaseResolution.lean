@@ -253,23 +253,42 @@ private def isPass : FIn → Bool
   | .m .pass _ => true
   | _ => false
 
+/-- 508.8: leaving combat later does not undo an earlier attack or
+a creature's entry onto the battlefield attacking. -/
+def combatHadAttacker (combat : CC) : Bool :=
+  !combat.atk.isEmpty || !combat.retiredDef.isEmpty
+
+theorem combatHadAttacker_of_removed (before after : CC) (attacker : Nat)
+    (attacking : attacker ∈ before.atk) (removed : attacker ∉ after.atk) :
+    combatHadAttacker { after with retiredDef := rememberDefenders before after } = true := by
+  have current := rememberDefenders_removed before after attacker attacking removed
+  cases entries : rememberDefenders before after with
+  | nil => simp [entries] at current
+  | cons first rest => simp [combatHadAttacker]
+
+private def attackForAdvance (fallback : Bool) (s : FC) : Bool :=
+  if s.pos.step = .attackers then combatHadAttacker s.cc else fallback
+
 /-- The resolution-aware loop uses the usual input processing for every
 input without a phase-ending outcome. -/
 private def phaseStep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
     (attacked : Bool) (s : FC) (input : FIn) : FC :=
+  let actual := attackForAdvance attacked s
   if !gameOver R.table.n s && !needProt s && !waitF s && (out s || isPass input) then
     match endOnPass R tgt legal X s with
     | some ended => annFC R ctr cpy dest tgt legal X (purgeFC R (dnFC X ended))
-    | none => lstep R ctr cpy dest tgt legal X attacked (AfterPhaseStep.prepare R attacked s) input
-  else lstep R ctr cpy dest tgt legal X attacked (AfterPhaseStep.prepare R attacked s) input
+    | none => lstep R ctr cpy dest tgt legal X actual (AfterPhaseStep.prepare R actual s) input
+  else lstep R ctr cpy dest tgt legal X actual (AfterPhaseStep.prepare R actual s) input
 
 private theorem phaseStep_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (valid : FCOK s) (priority : FCPrio R.table.n s) (settled : Settled s) :
     let next := phaseStep R ctr cpy dest tgt legal X attacked s input
     FCOK next ∧ FCPrio R.table.n next ∧ Settled next := by
-  have ready := AfterPhaseStep.prepare_ok R attacked s valid priority settled
+  let actual := attackForAdvance attacked s
+  have ready := AfterPhaseStep.prepare_ok R actual s valid priority settled
   unfold phaseStep
+  dsimp only
   split
   · split
     · rename_i ended done
@@ -278,31 +297,33 @@ private theorem phaseStep_ok (R ctr cpy dest tgt legal X attacked) (s : FC) (inp
       have transformed := dnFC_all _ X ended endOK.1 endOK.2.1
       have purged := purgeFC_all R _ transformed.1 transformed.2
       exact annFC_all R ctr cpy dest tgt legal X _ purged.1 purged.2.1 purged.2.2
-    · exact lstep_all R ctr cpy dest tgt legal X attacked _ input ready.1 ready.2.1 ready.2.2
-  · exact lstep_all R ctr cpy dest tgt legal X attacked _ input ready.1 ready.2.1 ready.2.2
+    · exact lstep_all R ctr cpy dest tgt legal X (attackForAdvance attacked s) _ input ready.1 ready.2.1 ready.2.2
+  · exact lstep_all R ctr cpy dest tgt legal X (attackForAdvance attacked s) _ input ready.1 ready.2.1 ready.2.2
 
 private theorem phaseStep_seats {n : Nat} (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn)
     (hR : RulesOK n R) (hX : RCtxOK n X) (seated : Seats n s.cc.c.ps.s.g) :
     Seats n (phaseStep R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.g := by
   unfold phaseStep
+  dsimp only
   split
   · split
     · rename_i ended done
       exact annFC_seats R hR X hX ctr cpy dest tgt legal _ (purgeFC_seats R _ (dnFC_seats X ended
         (end_on_pass_seats R tgt legal X s ended hR hX seated done)))
-    · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked _ input (AfterPhaseStep.prepare_seats R attacked s seated)
-  · exact lstep_seats R hR X hX ctr cpy dest tgt legal attacked _ input (AfterPhaseStep.prepare_seats R attacked s seated)
+    · exact lstep_seats R hR X hX ctr cpy dest tgt legal (attackForAdvance attacked s) _ input (AfterPhaseStep.prepare_seats R (attackForAdvance attacked s) s seated)
+  · exact lstep_seats R hR X hX ctr cpy dest tgt legal (attackForAdvance attacked s) _ input (AfterPhaseStep.prepare_seats R (attackForAdvance attacked s) s seated)
 
 private theorem phaseStep_pt (R ctr cpy dest tgt legal X attacked) (s : FC) (input : FIn) :
     (phaseStep R ctr cpy dest tgt legal X attacked s input).cc.c.ps.s.pt = s.cc.c.ps.s.pt := by
   unfold phaseStep
+  dsimp only
   split
   · split
     · rename_i ended done
       rw [PTFixed.annFC_pt, PTFixed.purgeFC_pt, PTFixed.dnFC_pt]
       exact end_on_pass_pt R tgt legal X s ended done
-    · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked _ input).trans (AfterPhaseStep.prepare_pt R attacked s)
-  · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal attacked _ input).trans (AfterPhaseStep.prepare_pt R attacked s)
+    · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal (attackForAdvance attacked s) _ input).trans (AfterPhaseStep.prepare_pt R (attackForAdvance attacked s) s)
+  · exact (PTFixed.lstep_pt R X ctr cpy dest tgt legal (attackForAdvance attacked s) _ input).trans (AfterPhaseStep.prepare_pt R (attackForAdvance attacked s) s)
 
 /-- After first-strike priority closes, the next mandatory action is
 the regular combat damage assignment. -/
