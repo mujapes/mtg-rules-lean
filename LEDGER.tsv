@@ -1185,7 +1185,7 @@ rule	class	status	theorem	needs	note
 608.3d	behaviour	proved	CovW1c_K14.merge_component	S608-ResolvingSpellsandAbilities	W1 open: GO.parts (component cards of a meld/merged permanent) not implemented: splitting one object into several cards on leaving changes the fresh+1 frame of every mover; needs its own hub pass (W6) | W1b obstacle: mutate resolution: the mutating spell resolves through finishSpell/moveStackObj, whose only hook (ent, GameSpell.EntOnly) may change only the new object and ext; merging it into the target needs a resolution-path hook (merge itself is on the machine: CovW1b_K14.mergeStep) | W1c B6: a mutating spell resolves into the component zone as a component of its target, which stays the same object
 608.3e	behaviour	partial	ReplStack.prohibited_entry_destination; ReplGame.entry_copy_type_mask; outZ_moved; outG_other_tag	S608-ResolvingSpellsandAbilities	When a registered replacement row prohibits the battlefield move, the resolving spell attempts to go to its owner’s graveyard. The game applies replacements to that separate move. A type prohibition sees the copiable profile selected by an entry replacement. Other prospective characteristics and continuous effects are outside this coverage.
 608.3f	behaviour	proved	CopySpellLoop.copy_resolves_token		
-608.3g	behaviour	open		S608-ResolvingSpellsandAbilities	W3 open: a static ability of the resolving permanent creating a delayed trigger as it enters: entry hooks (entH) cannot create delayed triggers (Perm only)
+608.3g	behaviour	proved-guarded	GameValidStack.resolving_spell_delays; GameValidStack.no_resolving_delay_off_battlefield; TurnCastKeywords.withResolvingDelays	S608-ResolvingSpellsandAbilities	The actual stack-to-battlefield move creates registered delayed abilities. Other destinations create none. The copy operation carries the paid alternative-cost registration to the copy. Card data supplies the ability slot and effect.
 609.1	none	open		S609-Effects	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 609.2	behaviour	proved	CovW0_K06.prim_off_bf	S609-Effects	W0b K06: on GameEff.prim/onObj
 609.3	behaviour	proved	CovW0_K01.as_much_as_possible	S609-Effects	W0b K01: on runPrims/prim
@@ -2130,7 +2130,7 @@ rule	class	status	theorem	needs	note
 702.108a	behaviour	proved-guarded	CovW3_K21.prowess_fires_noncreature; CovW3_K21.prowess_quiet_creature; CovW3_K21.prowess_eff		The live cast event checks the spell’s current creature type, including face-down profiles and layer effects, before triggering prowess. The effect adds +1/+1 until end of turn.
 702.108b	behaviour	proved	KwR109b.each_triggers		R109: n keyword instances = n separate waiting triggers in GameTrig.fires (distinct indices)
 702.109	heading	open			cited only in module header Temp
-702.109a	behaviour	open		BK/702.109-Dash	cited only in module header CostCompose | W2 open: dash's return/haste: delayed trigger (W3); alternative cost part = ckTable dash
+702.109a	behaviour	partial	TurnCastKeywords.withDashDelay	BK/702.109-Dash	A configured dash alternative cost records a delayed return to hand on battlefield entry. Haste and automatic card-data registration remain open.
 702.110	heading	open			cited only in module header Sacrifice
 702.110a	behaviour	proved	CovW3_K21b.exploit_eff	BK/702.110-Exploit	cited only in module header KwKinds | W3: ETB row; may sacrifice a creature you control (choice), else nothing (exploit_iff/_eff)
 702.110b	behaviour	proved	CovW3_K21b.exploit_eff	BK/702.110-Exploit	cited only in module header KwActs | W3: the sacrifice logs Event.ext 62 [3, source, creature] ("exploits")
@@ -2287,7 +2287,7 @@ rule	class	status	theorem	needs	note
 702.151a	behaviour	open		BK/702.151-Reconfigure	SWEEP: needs an unattach effect: EffI has attach/attachP/putOnto but no "unattach this permanent" case (GameValidP2:371); reconfigure's attach half is EffI.attach, the creature status after unattach is SB.fixP (reconf)
 702.151b	behaviour	proved	CardTypesP3.reconf_unattach_creature		
 702.152	heading	open			cited only in module header Temp
-702.152a	behaviour	open		BK/702.152-Blitz	cited only in module header CostCompose | W2 open: blitz's sacrifice/draw delayed trigger (W3)
+702.152a	behaviour	partial	TurnCastKeywords.withBlitzDelay	BK/702.152-Blitz	A configured blitz alternative cost records a delayed sacrifice on battlefield entry. Haste, the death-triggered draw, and automatic card-data registration remain open.
 702.152b	behaviour	proved	KwInstancesPaid.one_alt		
 702.153	heading	open			cited only in module header Sacrifice
 702.153a	behaviour	proved	CastSacCost.casualty_power		
@@ -2414,7 +2414,7 @@ rule	class	status	theorem	needs	note
 702.184b	none	open		BK/702.184-Station	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.184c	behaviour	partial	KwStationLoop.station_by_run	BK/702.184-Station	The resolving station effect can read the counter count through a supplied characteristic reader instead of power. Dispatching that reader from a static ability remains open.
 702.185	heading	open			cited only in module header KwVisitLoop
-702.185a	behaviour	proved	KwVisitLoop.warp_dt		
+702.185a	behaviour	proved-guarded	TurnCastKeywords.withWarpDelay; KwVisitLoop.warp_dt	BK/702.185-Warp	A configured warp alternative cost registers a one-shot trigger on battlefield entry. The trigger runs the existing warp exile effect with the supplied normal mana cost.
 702.185b	behaviour	proved-guarded	KwVisitLoop.warpExile; warped_exile_recorded; no_warp_record_without_exile	BK/702.185-Warp	The registered delayed warp effect tags the new exile object and grants its owner the later cast permission. A replacement that sends the permanent elsewhere produces no warp record.
 702.185c	behaviour	proved-guarded	TurnCastKeywords.warped_this_turn_iff	BK/702.185-Warp	The current turn contains a warp cast exactly when its cast log records a spell with that card’s designated warp alternative cost paid.
 702.186	heading	open			cited only in module header KwSolved

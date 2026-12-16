@@ -80,6 +80,6 @@ theorem chosen_spell_copy_targets (s : FC) (tgt : (Nat × Nat) → List Tgt)
     result.cc.c.ps.s.stack = (s.cc.c.ps.s.g.fresh, 0) :: s.cc.c.ps.s.stack ∧
       tgtC result tgt (s.cc.c.ps.s.g.fresh, 0) = retgtL (s.cc.c.ps.s.g.ext 52) s.cc.c.ps.s.g.fresh 0 chosen := by
   simp only [copySpellChoosingTargets, accepted, ite_true]
-  simp [copyWithTargets, copyWG, allowed, found, tgtC, copySpellCastExt, evokePaidTag, faceDownSpellCopyTag, fresh]
+  simp [copyWithTargets, copyWG, allowed, found, tgtC, copySpellCastExt, resolvingDelayTag, evokePaidTag, faceDownSpellCopyTag, fresh]
 
 end CR.SpellCopyTargets

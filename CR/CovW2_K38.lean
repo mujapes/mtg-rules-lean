@@ -234,7 +234,7 @@ theorem copied_spell_targets (s : FC) (tgt : (Nat × Nat) → List Tgt) (source 
       retgtL ((spellCopyOrigin w source).targetChanges ++ w.g.ext 52) w.g.fresh 0
         ((spellCopyOrigin w source).newTargets.getD choices.2.2) := by
   cases selected : (spellCopyOrigin s.cc.c.ps.s source).newTargets <;>
-    simp [tgtC, copyWG, copySpellCastExt, evokePaidTag, faceDownSpellCopyTag, allowed, found, fresh, recorded, selected]
+    simp [tgtC, copyWG, copySpellCastExt, resolvingDelayTag, evokePaidTag, faceDownSpellCopyTag, allowed, found, fresh, recorded, selected]
 
 /-- 202.3e and 707.10: mana value reads a spell copy's inherited
 X from the copy's own identity. -/
@@ -245,6 +245,6 @@ theorem copied_spell_X (s : WG) (source x mode : Nat) (controller : Option Nat) 
     (record : (s.g.ext 55).find? (fun row => row.head? == some (source : Int)) =
         some [(source : Int), x, mode]) :
     Dig.recordedCastX (copyWG s source controller).g s.g.fresh = some x := by
-  simp [Dig.recordedCastX, copyWG, allowed, found, copySpellCastExt, List.find?_append, fresh, record]
+  simp [Dig.recordedCastX, copyWG, allowed, found, copySpellCastExt, resolvingDelayTag, List.find?_append, fresh, record]
 
 end CR.CovW2_K38

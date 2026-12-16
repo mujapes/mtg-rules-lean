@@ -282,6 +282,27 @@ theorem stack_move_has_zone (spell next : Nat) (z : Zone) (original : GO) (enter
     .zone spell next .stack z ∈ stackMoveEvents spell next z original entering := by
   simp [stackMoveEvents]
 
+/-- Rows contain the spell ID and the ability index of a delayed trigger
+created by an alternative cost when the spell becomes a permanent. -/
+def resolvingDelayTag : Nat := 187
+
+def resolvingEntryDelays (g : Game) (spell : GO) (destination : Zone) (birth : Nat) : List DT :=
+  if destination != .battlefield then [] else
+    let caster := (g.evs.reverse.findSome? fun
+      | .cast id _ player => if id = spell.p.id then some player else none
+      | _ => none).getD spell.p.ctrl
+    (g.ext resolvingDelayTag).filterMap fun
+      | [id, ability] =>
+        if id == (spell.p.id : Int) && ability ≥ 0 then
+          some {
+            ctrl := caster, src := g.fresh, k := ability.toNat
+            dur := .once, ref := some (g.fresh, .battlefield), born := birth, tag := g.cleanups
+            pat := fun event => match event with
+              | .begin 10 _ => true -- end step
+              | _ => false }
+        else none
+      | _ => none
+
 def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
   match g.objs.find? (fun o => o.p.id == t && o.zone == .stack) with
   | none => g
@@ -290,6 +311,7 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       ({ o.p with id := g.fresh, attached := none, ctrl := entCtl g o z, ts := g.fresh }).reborn))
     let card := { o with zone := z, token := o.token || (o.copy && z == .battlefield), p := entering }
     let event := Event.zone t g.fresh .stack z
+    let events := g.evs ++ stackMoveEvents t g.fresh z o entering
     let moved : Game := { g with
       objs := g.objs.filter (fun x => x.p.id != t) ++ [card]
       fresh := g.fresh + 1
@@ -297,7 +319,8 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       dkwp := if z = .battlefield then rekey t g.fresh g.dkwp else g.dkwp
       tback := entTb g o g.fresh
       joinAtk := g.joinAtk ++ entJA g o z g.fresh
-      evs := g.evs ++ stackMoveEvents t g.fresh z o entering
+      evs := events
+      dnew := g.dnew ++ resolvingEntryDelays g o z events.length
       ext := if z = .battlefield then battlefieldEntryExt entering g.cleanups (carrySpellPrevention t g.fresh (rkX t g.fresh g.ext))
         else if z = .graveyard then descentExt g.tbase g.cleanups g.ext [card] [event]
         else g.ext
@@ -306,6 +329,34 @@ def moveStackObj (g : Game) (t : Nat) (z : Zone) : Game :=
       teffs := if z = .battlefield then rekey t g.fresh g.teffs else g.teffs
       pteffs := if z = .battlefield then rekey t g.fresh g.pteffs else g.pteffs }
     StickerClock.renewSelected (fun o => o.p.id == t && o.zone == .stack) z g moved
+
+/-- 608.3g: create the delayed trigger in the same transition as
+battlefield entry. A prevented entry creates none. -/
+theorem resolving_spell_delays (g : Game) (t : Nat) (z : Zone) (o : GO)
+    (found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) = some o) :
+    (moveStackObj g t z).dnew =
+      g.dnew ++ resolvingEntryDelays g o z (moveStackObj g t z).evs.length := by
+  simp [moveStackObj, found, StickerClock.renewSelected, StickerClock.renewMoved]
+
+theorem no_resolving_delay_off_battlefield (g : Game) (t : Nat) (z : Zone)
+    (notBattlefield : z ≠ .battlefield) : (moveStackObj g t z).dnew = g.dnew := by
+  cases found : g.objs.find? (fun x => x.p.id == t && x.zone == .stack) with
+  | none => simp [moveStackObj, found]
+  | some o => simp [resolving_spell_delays g t z o found, resolvingEntryDelays, notBattlefield]
+
+private def delayedEntryExample : Game :=
+  let spell : SB.Perm :=
+    { id := 1, ctrl := 1, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
+  { objs := [{ zone := .stack, p := spell }]
+    pls := [], fresh := 2, evs := [.cast 1 1 0]
+    ext := fun tag => if tag = resolvingDelayTag then [[1, 7]] else [] }
+
+example :
+    let g := moveStackObj delayedEntryExample 1 .battlefield
+    g.dnew.map (fun d => (d.ctrl, d.src, d.k, d.ref == some (2, .battlefield), d.pat (.begin 10 1))) =
+      [(0, 2, 7, true, true)] := by decide
+
+example : (moveStackObj delayedEntryExample 1 .graveyard).dnew.isEmpty = true := by decide
 
 /-- 708.4: the permanent gets the face and keyword profiles of the
 face-down spell even though the zone change allocates a new identity. -/
@@ -617,9 +668,19 @@ def copySpellCastExt (g : Game) (source : Nat) : Nat → List (List Int) := fun 
   if tag == 55 || tag == evokePaidTag then
     let original := (g.ext tag).find? (fun row => row.head? == some (source : Int))
     (g.ext tag) ++ (original.map (fun row => (g.fresh : Int) :: row.drop 1)).toList
+  else if tag = resolvingDelayTag then
+    g.ext tag ++ ((g.ext tag).filter (fun row => row.head? == some (source : Int))).map
+      (fun row => (g.fresh : Int) :: row.drop 1)
   else if tag = faceDownSpellCopyTag ∧ spellUsesFaceDownProfile g source = true then
     g.ext tag ++ [[Int.ofNat g.fresh]]
   else g.ext tag
+
+theorem copySpellCastExt_delay (g : Game) (source ability : Nat)
+    (recorded : [(source : Int), (ability : Int)] ∈ g.ext resolvingDelayTag) :
+    [(g.fresh : Int), (ability : Int)] ∈ copySpellCastExt g source resolvingDelayTag := by
+  simp only [copySpellCastExt, resolvingDelayTag, evokePaidTag, ↓reduceIte]
+  apply List.mem_append_right
+  exact List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨recorded, by simp⟩, rfl⟩
 
 /-- 707.10: the copy is controlled (and owned) by the player who put it on the stack: `c`, the controller
 of the copying spell/ability (falls back to the original's if that is unknown) -/

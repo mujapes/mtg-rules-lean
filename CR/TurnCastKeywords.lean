@@ -1,10 +1,11 @@
 import CR.GameValidAllP4
 import CR.NthResolutionTrigger
+import CR.KwVisitLoop
 
 /-! # Surge and warp in the current turn's cast history -/
 
 namespace CR.TurnCastKeywords
-open CR.Gm CR.GameValid CR.GameValidAll
+open CR.Gm CR.GameValid CR.GameValidAll CR.GameValidStack
 
 /-- The proposed spell has not generated its cast event yet. Thus any
 qualifying cast in the current turn is another spell. -/
@@ -54,5 +55,78 @@ theorem warped_this_turn_iff (g : Game) (warp : Nat → Nat → Bool) :
     | some option => exact ⟨spell, name, player, option, present, paid, by simpa [paid] using holds⟩
   · rintro ⟨spell, name, player, option, present, paid, holds⟩
     exact ⟨Event.cast spell name player, present, by simp [paid, holds]⟩
+
+/-- Associate a delayed end-step ability with the alternative cost
+that creates it. The cast path records the spell's new identity. -/
+def withResolvingDelays (R : Rules) (delay : Nat → Nat → Option Nat) : Rules :=
+  { R with castExt := fun name alternative spell =>
+    R.castExt name alternative spell ++
+      ((alternative.bind (delay name)).toList.map fun (ability : Nat) =>
+        (resolvingDelayTag, [Int.ofNat spell, Int.ofNat ability])) }
+
+theorem resolvingDelay_paid (R : Rules) (delay : Nat → Nat → Option Nat)
+    (name option spell ability : Nat) (marked : delay name option = some ability) :
+    (resolvingDelayTag, [(spell : Int), (ability : Int)]) ∈
+      (withResolvingDelays R delay).castExt name (some option) spell := by
+  simp [withResolvingDelays, marked]
+
+theorem resolvingDelay_unpaid (R : Rules) (delay : Nat → Nat → Option Nat) (name spell : Nat) :
+    (withResolvingDelays R delay).castExt name none spell = R.castExt name none spell := by
+  simp [withResolvingDelays]
+
+/-- The delayed ability refers to the particular new incarnation
+produced by the recorded spell, including when the spell was a copy. -/
+def hasResolvingDelay (g : Game) (permanent ability : Nat) : Bool :=
+  g.evs.any fun
+    | .zone spell target .stack .battlefield =>
+      target == permanent && (g.ext resolvingDelayTag).contains [(spell : Int), (ability : Int)]
+    | _ => false
+
+/-- The card data reserves an ability index for this delayed action.
+An unrelated trigger at a different index uses the previous rule table. -/
+def withResolvingDelayEffect (R : Rules) (paid : Nat → Nat → Bool) (ability : Nat)
+    (effect : Nat → EffI) : Rules :=
+  let marked := withResolvingDelays R fun name option =>
+    if paid name option then some ability else none
+  { marked with
+    eff := fun key =>
+      if key.2 = 2 * ability + 2 then
+        EffI.look (fun g => if hasResolvingDelay g key.1 ability then 1 else 0) fun selected =>
+          if selected = 1 then effect key.1 else R.eff key
+      else R.eff key }
+
+def withDashDelay (R : Rules) (paid : Nat → Nat → Bool) (ability : Nat) : Rules :=
+  withResolvingDelayEffect R paid ability (fun id => .leave id .hand)
+
+def withBlitzDelay (R : Rules) (paid : Nat → Nat → Bool) (ability : Nat) : Rules :=
+  withResolvingDelayEffect R paid ability (fun id => .sacrifice id)
+
+def withWarpDelay (R : Rules) (paid : Nat → Nat → Bool) (ability : Nat) (cost : Cost) : Rules :=
+  withResolvingDelayEffect R paid ability (fun id => KwVisitLoop.warpExile id cost)
+
+private def delayExampleRules : Rules where
+  table := ⟨2, by decide⟩
+  abil _ := []
+  eff _ := .prims 0 []
+  cost _ := ⟨{}, 0, 0, {}⟩
+  sorc _ := false
+  ab _ := []
+  mab _ := []
+  main := true
+
+example :
+    let rules := withDashDelay delayExampleRules (fun name option => name == 1 && option == 0) 7
+    let spell : SB.Perm :=
+      { id := 1, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := 1 }
+    let before : Game := { objs := [{ zone := .stack, p := spell }], pls := [], fresh := 2 }
+    let entered := moveStackObj (cxMark (rules.castExt 1 (some 0) 1) before) 1 .battlefield
+    let queued := entered.dnew.flatMap (fun d => dfire d [.begin (stepCode .endStep) 0])
+    let after := queued.foldl (fun g waiting => (rules.eff waiting.ab).run g) entered
+    after.evs = [.zone 1 2 .stack .battlefield, .zone 2 entered.fresh .battlefield .hand] := by
+  simp [withDashDelay, withResolvingDelayEffect, delayExampleRules, withResolvingDelays,
+    cxMark, moveStackObj, resolvingEntryDelays, dfire, DT.lasting, stepCode,
+    StickerClock.renewSelected, StickerClock.renewMoved, stackMoveEvents,
+    Lay.split, resolvingDelayTag, hasResolvingDelay, EffI.run, moveBf, findBf, onBf, StickerTrace.keepsStickers, battlefieldEntryExt, battlefieldEntryTag,
+    entryCounterPlacerTag, entryCounterExt, counterStampTag, carrySpellPrevention, ReplGame.rTag, rkX, entO_id, StickerClock.renew, StickerTrace.tag]
 
 end CR.TurnCastKeywords

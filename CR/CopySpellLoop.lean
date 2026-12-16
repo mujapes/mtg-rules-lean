@@ -58,7 +58,7 @@ theorem copy_face_down_profile (s : WG) (t : Nat) (c : Option Nat) (o : GO)
     exact List.any_eq_true.mpr ⟨(t, pt, bits), List.mem_of_find?_eq_some profile, by simp⟩
   rw [copyWG_eq s t c o hc hf]
   refine ⟨freshFace, ?_, copyObj s c o, by simp, rfl, ?_⟩
-  · simp [spellUsesFaceDownProfile, copySpellCastExt, faceDownSpellCopyTag, evokePaidTag, down]
+  · simp [spellUsesFaceDownProfile, copySpellCastExt, resolvingDelayTag, faceDownSpellCopyTag, evokePaidTag, down]
   · simp [copyObj, spellCopyObject, spellCopyValues, id.1, down, fdP, profile]
 
 /-- 903.3 / 707.10: copying never makes the new spell a commander. -/
