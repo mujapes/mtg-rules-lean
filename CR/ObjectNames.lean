@@ -3,7 +3,7 @@ import CR.CovW0_K13
 /-! # 201.2: the current names of a game object -/
 
 namespace CR.ObjectNames
-open CR.Gm
+open CR.Gm CR.GameValid
 
 private def namesOfRoom (o : GO) : List Nat :=
   (CR.RoomStack.unlockedDoors o).map (·.name)
@@ -44,6 +44,42 @@ theorem registered_split_type (g : Game) (o : GO) (normal left right : CR.SB.Per
       splitPrintedTypes (g.tbase left.name) (g.tbase right.name) := by
   simp [registerSplitProfiles, layout, normalFace, alternatives]
 
+def nameSettingTag : Nat := 201
+
+private def nameSettingRow (g : Game) (id : Nat) : List Int → Option (List Nat)
+  | target :: through :: names =>
+    if target == (id : Int) && lsLive g through then some (names.map Int.toNat) else none
+  | _ => none
+
+/-- Use the latest live name-setting effect for the current object. -/
+def nameSetting (g : Game) (id : Nat) : Option (List Nat) :=
+  (g.ext nameSettingTag).findSome? (nameSettingRow g id)
+
+private def setNamesGame (g : Game) (id : Nat) (names : List Nat) (untilCleanup : Bool) : Game :=
+  if (objById g id).isSome then
+    let through := if untilCleanup then (g.cleanups : Int) else -1
+    let row := [(id : Int), through] ++ names.map Int.ofNat
+    { g with ext := fun tag => if tag = nameSettingTag then row :: g.ext tag else g.ext tag }
+  else g
+
+/-- An effect can replace one or more names without changing which
+copiable profile supplies the object's printed abilities. -/
+def setNames (id : Nat) (names : List Nat) (untilCleanup : Bool := true) : EffI :=
+  .book (fun g => setNamesGame g id names untilCleanup) (fun g => by
+    dsimp only
+    unfold setNamesGame
+    split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+def setName (id name : Nat) (untilCleanup : Bool := true) : EffI :=
+  setNames id [name] untilCleanup
+
+theorem nameSetting_setNames (g : Game) (id : Nat) (names : List Nat) (untilCleanup : Bool)
+    (present : (objById g id).isSome = true) :
+    nameSetting ((setNames id names untilCleanup).run g) id = some names := by
+  cases untilCleanup <;>
+    simp [setNames, setNamesGame, present, EffI.run, nameSetting, nameSettingRow, lsLive,
+      List.map_map, Function.comp_def]
+
 /-- A split card outside the stack offers both names. A split spell uses
 the cast half unless it was fused. An unlocked Room supplies the names
 of its open doors, and a face-down object has no name. -/
@@ -58,7 +94,7 @@ def names (g : Game) (o : GO) : List Nat :=
     else if (o.lay == Lay.split || o.lay == Lay.fuse) && !halves.isEmpty &&
         (o.zone != .stack || (o.lay == Lay.fuse && name == combined)) then halves
     else [name]
-  active.filter (· != 0)
+  ((nameSetting g o.p.id).getD active).filter (· != 0)
 
 def named (g : Game) (o : GO) (name : Nat) : Bool :=
   (names g o).any (fun candidate => namesMatch g candidate name)
@@ -76,16 +112,38 @@ def allDifferent (g : Game) : List GO → Bool
   | [] => true
   | first :: rest => differentName g first rest && allDifferent g rest
 
-theorem face_down_has_no_name (g : Game) (o : GO) (down : downNow g o.p.id = true) :
+theorem face_down_has_no_name (g : Game) (o : GO) (down : downNow g o.p.id = true)
+    (unchanged : nameSetting g o.p.id = none) :
     names g o = [] := by
-  simp [names, down]
+  simp [names, down, unchanged]
 
 theorem split_card_has_both_names (g : Game) (o : GO)
     (up : downNow g o.p.id = false) (ordinary : l1Hit g o.p.id = false)
     (split : o.lay = Lay.split) (elsewhere : o.zone ≠ .stack) (room : onBf o = false)
-    (halves : o.alt ≠ []) :
+    (halves : o.alt ≠ []) (unchanged : nameSetting g o.p.id = none) :
     names g o = ((o.alt.take 2).map (·.name)).filter (· != 0) := by
-  simp [names, up, ordinary, split, elsewhere, room, halves]
+  simp [names, up, ordinary, split, elsewhere, room, halves, unchanged]
+
+/-- 612.8: a name-setting effect replaces every previous name. -/
+theorem setName_only (g : Game) (o : GO) (name : Nat) (untilCleanup : Bool)
+    (present : (objById g o.p.id).isSome = true) (nonzero : name ≠ 0) :
+    names ((setName o.p.id name untilCleanup).run g) o = [name] := by
+  simp [names, setName, nameSetting_setNames g o.p.id [name] untilCleanup present, nonzero]
+
+theorem setNames_keeps_objects (g : Game) (id : Nat) (names : List Nat) (untilCleanup : Bool) :
+    ((setNames id names untilCleanup).run g).objs = g.objs := by
+  simp only [setNames, EffI.run, setNamesGame]
+  split <;> rfl
+
+example :
+    let p : CR.SB.Perm :=
+      { id := 1, ctrl := 0, name := 12, tough := 2, damage := 0, dt := false, legend := false }
+    let o : GO := { zone := .battlefield, p }
+    let original : Game := { objs := [o], pls := [], fresh := 2 }
+    let first := (setNames 1 [13, 14] false).run original
+    let latest := (setName 1 15).run first
+    (names latest o, names { latest with cleanups := 1 } o, latest.objs.map (·.p.name)) =
+      ([15], [13, 14], [12]) := by decide
 
 theorem matches_each_name (g : Game) (a b : GO) (left right : Nat)
     (inA : left ∈ names g a) (inB : right ∈ names g b)

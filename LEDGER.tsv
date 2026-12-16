@@ -818,7 +818,7 @@ rule	class	status	theorem	needs	note
 400.11b	behaviour	proved	CovW1b_K10.from_outside; GameValid.newOut_card_data	R101 (c) needs outside cards staying until game end	R101 (c) needs outside cards staying until game end | W1b: the card leaves the outside list and is a new object in the game
 400.11c	behaviour	proved	OutsideGame.run_outside_eq		
 400.12	behaviour	proved	ZoneAll.all_cards		
-401.1	behaviour	open	KwCtrLoop.ingest_top	R101 (c) theorem is 702.115a's; needs deck-becomes-library	R101 (c) theorem is 702.115a's; needs deck-becomes-library
+401.1	behaviour	proved	PregameV.prepareLibraries_deck_placed		The pregame constructor loads each validated main-deck declaration into its owner’s library before shuffling and drawing opening hands.
 401.2	behaviour	proved-guarded	LibOrder.drawG_rest; Visibility.zoneFaces_same_under_reorder		The internal library retains its deck order. Card-face observations are invariant under permutations and do not expose library positions.
 401.3	none	open	Zones405.draw_counts	S401-Library	R101 (d) information rule (counting)
 401.4	behaviour	proved	Discover.bottom_same		
@@ -1232,7 +1232,7 @@ rule	class	status	theorem	needs	note
 612.5	behaviour	partial	TextChange.exchange_keeps		SWEEP: partial stays: needs a text-box exchange record (Game.txt holds single word replacements; abilities are Rules.ab by name, not text a permanent could swap); TextChange is a standalone model
 612.6	behaviour	open	TextChange.fullText	fullText Txt helper; need Game-level full-text effect	fullText Txt helper; need Game-level full-text effect | W1b obstacle: as 612.1 (full text) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
 612.7	behaviour	open		S612-TextChangingEffects	SWEEP: needs a card-name domain for "choose a card name" and readers of Game.txt on the loop: Game.txt is read only by TransformLoop.wordNow (off the loop's characteristics)
-612.8	behaviour	open	TextChange.setName	setName Txt helper; need Game-level name-setting effect	setName Txt helper; need Game-level name-setting effect | W1b obstacle: as 612.1 (name setting) | LAYER HUB 12-11 done: store tag 69 + LayerPass read by colNow/kw6/kwP6/protPl (colour, keyword bits, player protection); still missing for this row: layers 3/4 (text, types: LayerType.tyG folds teffs outside the pass), CDA flag and 613.8 dependency in the loop readers (they pass noCDA/noDep), base P/T accessor (208.4), printed loyalty/defense off the battlefield
+612.8	behaviour	partial	ObjectNames.setName_only; ObjectNames.setNames_keeps_objects	S612-TextChangingEffects	A live name setting replaces the current names in the canonical name query without changing the printed profile used by abilities. The legend rule and sticker spelling still need the same name reader.
 612.9	behaviour	partial	Sticker.nameNow; Sticker.insertNameWords_keeps	B6	Positioned name sticker effects add words to the live name reader. Numeric name readers and general layer-3 name changes remain open.
 612.10	behaviour	partial	TextChange.change_splice		SWEEP: partial stays: needs spell text on the machine (splice adds text): a spell's effect is Rules.eff by name/mode, there is no text to add or change; TextChange is a standalone model
 613.1	behaviour	proved	Layers.order_sorted		

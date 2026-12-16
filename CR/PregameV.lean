@@ -1139,6 +1139,46 @@ theorem pregame_starting_plane (c : Cfg) (n : Nat) (sh0 : Nat → List Nat)
   exact ⟨initialPlane_rotates_prefix _ _ id rest h, initialPlane_turns_up _ _ id rest h,
     initialPlane_faceUp _ _ id rest h, initialPlane_events _ _, trivial⟩
 
+/-- Seat and identity declarations for the cards in the submitted main decks. -/
+def deckDeclarations (seats : Nat) (decks : Nat → List Nat) : List (Nat × Nat) :=
+  (List.range seats).flatMap fun player => (decks player).map (player, ·)
+
+private def mainDeckCard (declared : List (Nat × Nat)) (o : GO) : Bool :=
+  declared.contains (o.owner, o.p.id) && o.zone == .outside &&
+    !o.token && !o.copy && !o.emblem && !o.p.nontrad
+
+/-- 401.1: assign each submitted card to its owner's library before
+the opening shuffle. Each identity must refer to a single owned card
+outside the game and be distinct from an object already in the game. -/
+def prepareLibraries (seats : Nat) (decks : Nat → List Nat) (g : Game) : Option Game :=
+  let declared := deckDeclarations seats decks
+  let cards := g.outside.filter (mainDeckCard declared)
+  if (cards.map fun o => (o.owner, o.p.id)).isPerm declared &&
+      decide (declared.map Prod.snd).Nodup &&
+      cards.all (fun o => o.p.id < g.fresh && (objById g o.p.id).isNone) &&
+      (seats == g.pls.length && g.objs.all (·.zone != .library)) then
+    some { g with
+      objs := g.objs ++ cards.map (fun o => { o with zone := .library })
+      outside := g.outside.filter (fun o => !mainDeckCard declared o) }
+  else none
+
+theorem prepareLibraries_deck_placed (seats : Nat) (decks : Nat → List Nat) (g result : Game)
+    (loaded : prepareLibraries seats decks g = some result) (player card : Nat)
+    (selected : (player, card) ∈ deckDeclarations seats decks) :
+    ∃ o ∈ result.objs, o.owner = player ∧ o.p.id = card ∧ o.zone = .library := by
+  unfold prepareLibraries at loaded
+  dsimp only at loaded
+  split at loaded
+  · rename_i checked
+    simp only [Bool.and_eq_true] at checked
+    have agreement := List.isPerm_iff.mp checked.1.1.1
+    have included := agreement.mem_iff.mpr selected
+    obtain ⟨o, included, identity⟩ := List.mem_map.mp included
+    cases loaded
+    exact ⟨{ o with zone := .library }, List.mem_append_right _ (List.mem_map_of_mem included),
+      congrArg Prod.fst identity, congrArg Prod.snd identity, rfl⟩
+  · simp at loaded
+
 /-- Opening-hand visibility ends when turn one starts. Earlier visibility
 records, such as the companion announcement, are carried over. -/
 theorem pregame_opening_visibility_ends (c : Cfg) (n sh0 ml) (g : Game) :
@@ -1153,6 +1193,34 @@ def pregameV (c : Cfg) (n : Nat) (sh0 : Nat → List Nat) (ml : Nat → List (Li
            cc := { c := { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := g, pend := s.cc.c.ps.s.pend ++ setup.2 }, active := ap, holder := ap, passes := 0 } },
                    prot := s.cc.prot },
            turnNo := 1, casts := 0 }
+
+/-- Run pregame from declarations without requiring the caller to
+construct library-zone objects. -/
+def pregameWithDecks (c : Cfg) (n : Nat) (decks sh0 : Nat → List Nat)
+    (ml : Nat → List (List Nat) × List Nat) (s : FC) : Option FC := do
+  let game ← prepareLibraries n decks s.cc.c.ps.s.g
+  pure (pregameV c n sh0 ml { s with cc := { s.cc with c :=
+    { s.cc.c with ps := { s.cc.c.ps with s := { s.cc.c.ps.s with g := game } } } } })
+
+
+private def submittedDeckExample : FC :=
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let cards : List GO := (List.range 8).map fun id =>
+    { zone := .outside,
+      p := { id, ctrl := 0, name := id, tough := 0, damage := 0, dt := false, legend := false } }
+  let g : Game := { objs := [], outside := cards, pls := [player], fresh := 8 }
+  { pos := ⟨1, 0, .untap⟩, cc := { c := { ps := { s := { g }, active := 0, holder := 0, passes := 0 }, pools := [{}] } } }
+
+#guard
+  let start := pregameWithDecks {} 1 (fun _ => List.range 8) (fun _ => List.range 8)
+    (fun _ => ([], [])) submittedDeckExample
+  start.any fun state =>
+    let g := state.cc.c.ps.s.g
+    g.outside.isEmpty && (g.objs.filter (isZ .hand 0)).length == 7 &&
+      (g.objs.filter (isZ .library 0)).length == 1
+
+#guard
+  (prepareLibraries 1 (fun _ => [0, 0]) submittedDeckExample.cc.c.ps.s.g).isNone
 
 
 /-! ## Constructed and Limited Attraction decks -/
