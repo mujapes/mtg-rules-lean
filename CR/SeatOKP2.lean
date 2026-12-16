@@ -32,7 +32,7 @@ theorem primGR_seats {n : Nat} (sp pick) (rs : List (Rep Prim)) (src : Nat) (g :
 
 theorem dmgFoldD_seats {n : Nat} (X : RCtx) (g0 : Game) :
     ∀ (l : List (Nat × Tgt × Nat)) (g : Game), Seats n g →
-      Seats n (l.foldl (fun h a => ReplDmg.primGR (srcOf g0 a.1) (X.pick (chooser g0 a)) (X.reps g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
+      Seats n (l.foldl (fun h a => ReplDmg.primGR (srcOf g0 a.1) (X.pick (chooser g0 a)) (combatReplacements X g0 (srcOf g0 a.1)) a.1 h (toPrim a)) g)
   | [], _, h => h
   | a :: l, g, h => by
     simp only [List.foldl_cons]
