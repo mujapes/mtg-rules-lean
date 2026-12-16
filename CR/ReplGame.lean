@@ -279,7 +279,7 @@ theorem staticRegeneration_preserves_shields (i : Nat) (g : Game) (o : GO)
 source. Card data supplies the chosen source and the required type and color
 masks. A finite shield retains its remaining amount for later events. -/
 def chosenDamageShield (recipient : Tgt) (source requiredTypes requiredColors : Nat)
-    (amount : Option Nat) (thisTurn : Bool) : EffI :=
+    (amount : Option Nat) (thisTurn : Bool) (controller : Option Nat := none) : EffI :=
   .book (fun g =>
     let pattern : Int := match recipient with | .obj _ => 17 | .pl _ => 18
     let target := match recipient with | .obj id => id | .pl player => player
@@ -287,7 +287,7 @@ def chosenDamageShield (recipient : Tgt) (source requiredTypes requiredColors : 
     let action : Int := if amount.isSome then 1 else 0
     let expiry : Int := if thisTurn then (g.cleanups : Int) else -1
     let row : List Int := [-1, 0, pattern, (target : Int), (source : Int), (quality : Int),
-      action, (amount.getD 0 : Int), 0, expiry, 0]
+      action, (amount.getD 0 : Int), 0, expiry, 0] ++ controller.toList.map Int.ofNat
     let eligible := amount != some 0 && (parse row).any (fun r => chosenShieldSource g r source)
     { g with ext := fun tag => if tag == rTag && eligible then g.ext tag ++ [row] else g.ext tag })
     (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)

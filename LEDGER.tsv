@@ -2908,7 +2908,7 @@ rule	class	status	theorem	needs	note
 801.3	behaviour	proved-guarded	CovR95a.accepted_attack_in_range; MultiR102.battle_range_follows_protector; AttackTgt.attacked_in_range	Configured range option	The canonical declaration checks each attacker’s range. For a battle, the player who protects it determines eligibility.
 801.4	behaviour	proved	MultiR102.tgt_pl_out	B2	
 801.5	behaviour	open		B2	
-801.5a	behaviour	proved	MultiR102.moved_tgt	B2	
+801.5a	behaviour	proved-guarded	MultiR102.moved_tgt; DamageSourceChoice.eligibleForPlayer_without_range	Target and damage source choices	The target gate and chosen damage source reader reject out-of-range choices. Other ways to choose objects still depend on the effect.
 801.5b	behaviour	proved-guarded	MultiR102.ranged_chooser_keeps_option	Effects using the ranged chooser	A feasible effect option keeps its chosen index regardless of which objects or players the option refers to.
 801.5c	behaviour	proved-guarded	MultiR102.withRangedEffectChooser_fallback; MultiR102.effectChooserOptions_local	Effects using the ranged chooser	If no appropriate player is within range, the effect uses the first appropriate live seat to its controller’s left.
 801.6	behaviour	proved	MultiR102.act_out	B2	
@@ -2921,7 +2921,7 @@ rule	class	status	theorem	needs	note
 801.12	behaviour	partial	CovB2_Range.world_range_uses_controller; SB.world_unique	Additional reach through a battle’s protector	Canonical world SBAs compare timestamps only among world permanents whose controllers are in range.
 801.13	behaviour	open		B2	cited only in module header Range
 801.13a	behaviour	partial	CovB2_Range.replaced_primitive_outside	Effects using the range-aware primitive wrapper	An out-of-range replacement output has no effect while its replacement write-back and other instructions still run. Canonical effect integration and split redirections remain open.
-801.13b	behaviour	partial	ReplGame.preventionInRange_not_damage; CovB2_Range.prevention_outside_range	Prevention rows with a battlefield source	Specified sources or recipients determine the range check. General prevention requires both. Resolved shields need persistent controller metadata.
+801.13b	behaviour	partial	ReplGame.preventionInRange_not_damage; CovB2_Range.prevention_outside_range	Prevention rows with a battlefield source or a recorded controller	Specified sources or recipients determine the range check. General prevention requires both. A chosen-source shield retains its controller when its amount changes. Legacy effects without controller metadata remain open.
 801.14	behaviour	proved	CovB2_Range.win_in_loses	B2	winR over EffI.lose; win_out_stays for out-of-range/teammates
 801.15	behaviour	proved	CovB2_Range.drawR_spec	B2	drawR = drawE record + lose for controller and in-range players; others untouched
 801.16	behaviour	proved	CovB2_Range.loopR_spec	B2	loop draw for loop controllers and players in range of any; inLoop is an input

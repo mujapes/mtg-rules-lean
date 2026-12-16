@@ -3037,10 +3037,15 @@ structure RRow where
   y : Int
   fin : Int
   once : Bool
+  controller : Option Nat := none
 
 def parse : List Int → Option RRow
-  | [src, sf, pat, a, b, c, act, x, y, fin, once] =>
-      some ⟨src, sf != 0, pat.toNat, a, b, c, act.toNat, x, y, fin, once != 0⟩
+  | src :: sf :: pat :: a :: b :: c :: act :: x :: y :: fin :: once :: rest =>
+    let row : RRow := ⟨src, sf != 0, pat.toNat, a, b, c, act.toNat, x, y, fin, once != 0, none⟩
+    match rest with
+    | [] => some row
+    | [controller] => if 0 ≤ controller then some { row with controller := some controller.toNat } else none
+    | _ => none
   | _ => none
 
 /-- the source of a row is in force: no source object (a resolved effect's shield) or on the battlefield
@@ -3227,12 +3232,15 @@ private def preventionParticipantsInRange (g : Game) (r : RRow) (controller sour
   (if specifiesSource || !specifiesRecipient then sourceInRange else true) &&
     (if specifiesRecipient || !specifiesSource then recipientInRange else true)
 
-/-- 801.13b: prevention from a known permanent checks the participants
-specified by the prevention effect, or both participants for an open shield. -/
+private def preventionController (g : Game) (r : RRow) : Option Nat :=
+  r.controller.or (if r.src < 0 then none else (objById g r.src.toNat).map (·.p.ctrl))
+
+/-- 801.13b: the prevention controller must be in range of the
+participants specified by the effect, or both if neither is specified. -/
 def preventionInRange (g : Game) (r : RRow) (event : REv) : Bool :=
-  if !prevK r event || decide (r.src < 0) then true
+  if !prevK r event then true
   else
-    ((objById g r.src.toNat).map (·.p.ctrl)).all fun controller =>
+    (preventionController g r).all fun controller =>
       if (combatRange g controller).isNone then true
       else
         match event with
@@ -3324,7 +3332,9 @@ def wbRow (tr : List (Nat × Nat × Nat)) (p : List Int × Nat) : Option (List I
   | some (_, bef, aft), some r =>
       if r.act = 1 then
         let left := r.x - ((bef - aft : Nat) : Int)
-        if left ≤ 0 then none else some [r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act, left, r.y, r.fin, if r.once then 1 else 0]
+        if left ≤ 0 then none
+        else some ([r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act,
+          left, r.y, r.fin, if r.once then 1 else 0] ++ r.controller.toList.map Int.ofNat)
       else if r.once then none else some p.1
   | _, _ => some p.1
 

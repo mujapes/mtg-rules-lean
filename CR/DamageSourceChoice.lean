@@ -32,14 +32,26 @@ def eligible (s : WG) (g : Game) (spellRefs : List Nat) (source : Nat) : Bool :=
     onBf o || o.zone == .stack || (o.zone == .command && !downNow g o.p.id)) ||
   referenced s g source || spellRefs.contains source
 
+/-- 801.5a: with limited influence, the chosen damage source
+must be observable by the player making the choice. -/
+def eligibleForPlayer (s : WG) (g : Game) (player : Nat) (spellRefs : List Nat) (source : Nat) : Bool :=
+  eligible s g spellRefs source &&
+    ((combatRange g player).isNone ||
+      (ReplGame.damageObjectController g source).any (combatSeatInRange g player))
+
+theorem eligibleForPlayer_without_range (s : WG) (g : Game) (player source : Nat)
+    (spellRefs : List Nat) (unlimited : combatRange g player = none) :
+    eligibleForPlayer s g player spellRefs source = eligible s g spellRefs source := by
+  simp [eligibleForPlayer, unlimited]
+
 /-- The effect's proposal names candidate identities. The actual
 resolution checks availability before installing the shield. -/
 def chooseShieldSource (s : WG) (player key : Nat) (candidates spellRefs : List Nat)
     (recipient : Tgt) (types colors : Nat) (amount : Option Nat) (thisTurn : Bool) : EffI :=
   .choose player key false candidates.length candidates.length
-    (fun g choice => candidates[choice]?.any (eligible s g spellRefs))
+    (fun g choice => candidates[choice]?.any (eligibleForPlayer s g player spellRefs))
     (fun choice => match candidates[choice]? with
-      | some source => ReplGame.chosenDamageShield recipient source types colors amount thisTurn
+      | some source => ReplGame.chosenDamageShield recipient source types colors amount thisTurn (some player)
       | none => .prims 0 [])
 
 theorem replacement_reference_eligible (s : WG) (g : Game) (spellRefs : List Nat)
@@ -66,11 +78,23 @@ theorem chosen_shield_installed (s : WG) (g : Game) (player key source choice : 
     (candidates spellRefs : List Nat) (recipient : Tgt) (types colors : Nat)
     (amount : Option Nat) (thisTurn : Bool)
     (selected : pickC g player key false candidates.length candidates.length
-      (fun g choice => candidates[choice]?.any (eligible s g spellRefs)) = choice)
+      (fun g choice => candidates[choice]?.any (eligibleForPlayer s g player spellRefs)) = choice)
     (found : candidates[choice]? = some source) :
     (chooseShieldSource s player key candidates spellRefs recipient types colors amount thisTurn).run g =
-      (ReplGame.chosenDamageShield recipient source types colors amount thisTurn).run g := by
+      (ReplGame.chosenDamageShield recipient source types colors amount thisTurn (some player)).run g := by
   simp only [chooseShieldSource, EffI.run]
   rw [selected, found]
+
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let source (id controller : Nat) : GO :=
+    { owner := controller, zone := .battlefield
+      p := { id, ctrl := controller, name := id, tough := 1, damage := 0, dt := false, legend := false } }
+  let game := withCombatRanges
+    { objs := [source 10 2, source 11 1], pls := List.replicate 4 player, fresh := 12 }
+    (fun _ => some 1)
+  let effect := chooseShieldSource { g := game } 0 0 [10, 11] [] (.pl 0) 0 0 (some 3) true
+  let recorded := ((effect.run game).ext ReplGame.rTag).head?.bind ReplGame.parse
+  recorded.map (fun row => (row.b, row.controller)) == some (11, some 0)
 
 end CR.DamageSourceChoice

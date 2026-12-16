@@ -293,6 +293,19 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
     (ReplGame.replG (setShield (-1) 11) outgoing).isNone
 
 #guard
+  let shield (controller : Nat) :=
+    (ReplGame.chosenDamageShield (.pl 0) 12 0 0 (some 3) true (some controller)).run observerBoard
+  let damage : ReplOne.REv := .prim 12 (.dmgPl 0 1 false)
+  let outside := shield 0
+  let inside := shield 1
+  let spent := ReplGame.wbG (ReplGame.traceG inside damage) inside
+  let remaining := (spent.ext ReplGame.rTag).head?.bind ReplGame.parse
+  (ReplGame.replG outside damage).isSome &&
+    (ReplGame.replG inside damage).isNone &&
+    (remaining.map (fun row => (row.controller, row.x)) == some (some 1, 2)) &&
+    (ReplGame.replG spent damage).isNone
+
+#guard
   let warded := { triggerObserver 10 0 with p.kwp := [(SB.Flag.ward, 2)] }
   let game := { observerBoard with objs := warded :: observerBoard.objs.drop 1 }
   let watch (o : GO) : List GPat := if o.p.id == 10 then
