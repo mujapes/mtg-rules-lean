@@ -2866,16 +2866,16 @@ rule	class	status	theorem	needs	note
 732.2c	behaviour	proved	CovR95b.neither_stays		
 733.1	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 733.1a	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-733.1b	behaviour	open		S733-TakingShortcuts	W0b -> W6: missing hook: no loop detector on the machine (grep 733/loop draw = 0); mandatory-loop draw and unless-loops need a W6 loop model
+733.1b	behaviour	partial	RunRelation.ShortcutProposal; RunRelation.takeShortcut	S733-TakingShortcuts	Fixed-length input traces can express repeated predictable actions. Proposal exchange and loop discovery remain external.
 733.1c	none	open			
 733.2	heading	open		S733-TakingShortcuts	W0 Part B: heading in sentence form, no machine behaviour
-733.2a	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-733.2b	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-733.2c	none	open		S733-TakingShortcuts	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-733.3	behaviour	open		S733-TakingShortcuts	
+733.2a	behaviour	partial	RunRelation.ShortcutProposal	S733-TakingShortcuts	A fixed sequence carries a legality premise for each prefix and must begin and end with priority. Predictability across hidden information still needs a proof.
+733.2b	behaviour	partial	RunRelation.shortcutReply; RunRelation.shortcutReplies_bound	S733-TakingShortcuts	Process live players in turn order. Each player may accept or shorten to a point at which they have priority. The general input loop does not solicit replies.
+733.2c	behaviour	partial	RunRelation.takeShortcut; RunRelation.shortcutContinuation	S733-TakingShortcuts	Run the accepted prefix using lrun and carry the abandoned choice to the continuation predicate. General input dispatch must enforce that predicate.
+733.3	behaviour	partial	RunRelation.fragmentedLoopPlayer; RunRelation.fragmentedLoop_active	S733-TakingShortcuts	Apply turn order to supplied participants. The executor must discover independent repeating actions and request an alternate choice.
 733.4	behaviour	partial	RunRelation.mandatoryLoop_period; RunRelation.mandatoryDraw_stops; AnnRunP3.annLoop_cut	S733-TakingShortcuts	A supplied certificate of legal forced transitions proves periodic event traces and allows the runner to record a global draw. The cutoff alone is insufficient. Automatic certification from game inputs and limited-range draws remain open.
-733.5	behaviour	open		S733-TakingShortcuts	
-733.6	behaviour	open		S733-TakingShortcuts	W0b -> W6: missing hook: no loop detector on the machine (grep 733/loop draw = 0); mandatory-loop draw and unless-loops need a W6 loop model
+733.5	behaviour	partial	RunRelation.forbiddenRepeat; RunRelation.external_action_free	S733-TakingShortcuts	A choice outside the certified loop cannot be constrained by the loop. General resolution must classify the actions and apply the constraint.
+733.6	behaviour	partial	RunRelation.unless_choice_free; RunRelation.unlessLoop_period	S733-TakingShortcuts	The supplied classifier distinguishes optional payments and unpaid actions. On the declining trace the certificate proves event periodicity. Automatic detection and payment classification remain open.
 734.1	behaviour	proved	CovW0_K01.illegal_reversed	R101 (c) PARTIAL; IllegalCast.reverts credited to 601.6	W0 K01: on fcstep/advanceG (was PARTIAL IllegalCast.reverts)
 734.2	behaviour	proved	CovW0_K01.illegal_keeps_priority	S734-HandlingIllegalActions	W0 K01: on fcstep/advanceG
 800.1	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour

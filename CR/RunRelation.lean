@@ -106,6 +106,145 @@ structure MandatoryLoop (allowed mandatory : FC → FIn → Prop)
     let next := lstep R ctr cpy dest tgt legal X a s i
     next.cc.c.ps.s.g.evs = s.cc.c.ps.s.g.evs ++ eventsAt (phase s)
 
+/-- A shortcut fixes the input sequence before other players reply.
+Each supplied prefix is evaluated by the ordinary game runner. -/
+def shortcutState (s : FC) (inputs : List FIn) (count : Nat) : FC :=
+  lrun R ctr cpy dest tgt legal X a (inputs.take count) s
+
+def shortcutPriority (s : FC) : Bool :=
+  !gameOver R.table.n s && !s.cc.c.ps.stepDone && !needProt s && !waitF s &&
+    (!noPrio s.pos.step || (s.pos.step == .cleanup && s.again)) &&
+    (s.pos.step != .attackers || s.cc.attacksDeclared) &&
+    (s.pos.step != .blockers || s.cc.blocksDeclared) &&
+    (s.pos.step != .damage || s.cc.stage > 0)
+
+structure ShortcutProposal (allowed : FC → FIn → Prop) (s : FC) where
+  proposer : Nat
+  inputs : List FIn
+  startsWithPriority : shortcutPriority R s = true ∧ s.cc.c.ps.holder = proposer
+  legalInputs : ∀ n i, inputs[n]? = some i →
+    allowed (shortcutState R ctr cpy dest tgt legal X a s inputs n) i
+  endsWithPriority :
+    shortcutPriority R (shortcutState R ctr cpy dest tgt legal X a s inputs inputs.length) = true
+
+/-- Accept the current endpoint, or shorten it at the replying player's
+own priority. An empty result means the action is unavailable. -/
+def shortcutReply (s : FC) (inputs : List FIn) (endpoint player : Nat)
+    (shorten : Option Nat) : Option Nat :=
+  match shorten with
+  | none => some endpoint
+  | some count =>
+    let atChoice := shortcutState R ctr cpy dest tgt legal X a s inputs count
+    if count < endpoint && shortcutPriority R atChoice &&
+        atChoice.cc.c.ps.holder == player then some count else none
+
+/-- Apply each reply in turn order. Actors come from the supplied turn
+order, so the replies cannot substitute a different player. -/
+def shortcutReplies (s : FC) (inputs : List FIn) :
+    Nat → List Nat → List (Option Nat) → Option Nat
+  | endpoint, [], [] => some endpoint
+  | endpoint, player :: others, reply :: rest => do
+    let next ← shortcutReply R ctr cpy dest tgt legal X a s inputs endpoint player reply
+    shortcutReplies s inputs next others rest
+  | _, _, _ => none
+
+/-- The executed prefix and the abandoned next choice. The holder at a
+shortened endpoint must choose a different legal input. -/
+def takeShortcut (allowed : FC → FIn → Prop) (s : FC)
+    (proposal : ShortcutProposal R ctr cpy dest tgt legal X a allowed s)
+    (replies : List (Option Nat)) : Option (FC × Option FIn) := do
+  let otherPlayers := ((liveCombatRangeRing R.table.n s.cc.c.ps.s.g).filter (· != proposal.proposer)).mergeSort
+    (fun u v => rank R.table.n proposal.proposer u ≤ rank R.table.n proposal.proposer v)
+  let endpoint ← shortcutReplies R ctr cpy dest tgt legal X a s proposal.inputs
+    proposal.inputs.length otherPlayers replies
+  some (shortcutState R ctr cpy dest tgt legal X a s proposal.inputs endpoint,
+    proposal.inputs[endpoint]?)
+
+def shortcutContinuation (allowed : FC → FIn → Prop) (result : FC × Option FIn)
+    (choice : FIn) : Prop :=
+  allowed result.1 choice ∧ result.2 ≠ some choice
+
+theorem shortcutReply_accept (s : FC) (inputs : List FIn) (endpoint player : Nat) :
+    shortcutReply R ctr cpy dest tgt legal X a s inputs endpoint player none =
+      some endpoint := rfl
+
+theorem shortcutReply_cannot_extend (s : FC) (inputs : List FIn) (endpoint player count : Nat)
+    (later : endpoint ≤ count) :
+    shortcutReply R ctr cpy dest tgt legal X a s inputs endpoint player (some count) = none := by
+  simp [shortcutReply, Nat.not_lt.mpr later]
+
+theorem shortcutReplies_bound (s : FC) (inputs : List FIn)
+    (endpoint : Nat) (players : List Nat) (replies : List (Option Nat)) (count : Nat)
+    (ran : shortcutReplies R ctr cpy dest tgt legal X a s inputs endpoint players replies =
+      some count) : count ≤ endpoint := by
+  induction players generalizing replies endpoint with
+  | nil =>
+    cases replies <;> simp [shortcutReplies] at ran
+    exact Nat.le_of_eq ran.symm
+  | cons player others ih =>
+    cases replies with
+    | nil => simp [shortcutReplies] at ran
+    | cons reply rest =>
+      cases reply with
+      | none => exact ih endpoint rest (by simpa [shortcutReplies, shortcutReply] using ran)
+      | some cut =>
+        by_cases accepted : cut < endpoint
+        · have tail : shortcutReplies R ctr cpy dest tgt legal X a s inputs cut others rest =
+              some count := by
+            simp only [shortcutReplies, shortcutReply, accepted, decide_true, Bool.true_and] at ran
+            split at ran
+            · exact ran
+            · simp at ran
+          exact Nat.le_trans (ih cut rest tail) (Nat.le_of_lt accepted)
+        · simp [shortcutReplies, shortcutReply, accepted] at ran
+
+/-- 733.3: from the actual turn order starting with the active player,
+pick the first player whose independent choice repeats the loop. -/
+def fragmentedLoopPlayer (turnOrder participants : List Nat) : Option Nat :=
+  turnOrder.find? participants.contains
+
+theorem fragmentedLoop_active (active : Nat) (others participants : List Nat)
+    (inLoop : active ∈ participants) :
+    fragmentedLoopPlayer (active :: others) participants = some active := by
+  simp [fragmentedLoopPlayer, inLoop]
+
+theorem fragmentedLoop_skip (seat : Nat) (others participants : List Nat)
+    (outsideLoop : seat ∉ participants) :
+    fragmentedLoopPlayer (seat :: others) participants =
+      fragmentedLoopPlayer others participants := by
+  simp [fragmentedLoopPlayer, outsideLoop]
+
+/-- 733.3, 733.5 and 733.6: a demand to break a fragmented loop can
+constrain only the designated player's repeated choice. Actions external
+to the loop and optional payments in an unless effect confer no such duty. -/
+def forbiddenRepeat (turnOrder participants : List Nat)
+    (player : Nat) (sameChoice fromLoop unlessPayment : Bool) : Bool :=
+  fragmentedLoopPlayer turnOrder participants == some player &&
+    sameChoice && fromLoop && !unlessPayment
+
+theorem external_action_free (turnOrder participants : List Nat) (player : Nat)
+    (sameChoice unlessPayment : Bool) :
+    forbiddenRepeat turnOrder participants player sameChoice false unlessPayment = false := by
+  simp [forbiddenRepeat]
+
+theorem unless_choice_free (turnOrder participants : List Nat) (player : Nat)
+    (sameChoice fromLoop : Bool) :
+    forbiddenRepeat turnOrder participants player sameChoice fromLoop true = false := by
+  simp [forbiddenRepeat]
+
+example : fragmentedLoopPlayer [2, 3, 0, 1] [0, 3] = some 3 := by decide
+
+example : forbiddenRepeat [2, 3, 0, 1] [0, 3] 3 true true false = true := by decide
+
+/-- 733.6: on continuations where nobody chooses the unless payment, the
+unpaid action can count as mandatory. The certificate must still prove
+progress and closure for every continuation admitted by that restriction. -/
+abbrev UnlessLoop (allowed mandatory unpaid payment : FC → FIn → Prop)
+    (unlimited : FC → Prop) (initial : FC) :=
+  MandatoryLoop R ctr cpy dest tgt legal X a
+    (fun s i => allowed s i ∧ ¬ payment s i)
+    (fun s i => mandatory s i ∨ unpaid s i) unlimited initial
+
 /-- Every legal stream prefix stays in the certified region. A progress
 certificate is additional evidence, separate from running any finite prefix. -/
 theorem mandatoryLoop_prefix (allowed mandatory : FC → FIn → Prop) (unlimited : FC → Prop)
@@ -153,6 +292,20 @@ theorem mandatoryLoop_period (allowed mandatory : FC → FIn → Prop) (unlimite
       (state (n + loop.period)).cc.c.ps.s.g.evs.length =
     (state (n + 1)).cc.c.ps.s.g.evs.drop (state n).cc.c.ps.s.g.evs.length
   rw [suffix, suffix, phase, phase, ← Nat.add_assoc, Nat.add_mod_right]
+
+theorem unlessLoop_period (allowed mandatory unpaid payment : FC → FIn → Prop)
+    (unlimited : FC → Prop) (s : FC)
+    (loop : UnlessLoop R ctr cpy dest tgt legal X a allowed mandatory unpaid payment unlimited s)
+    (inputs : Nat → FIn)
+    (legalInputs : ∀ n, allowed (streamState R ctr cpy dest tgt legal X a s inputs n) (inputs n))
+    (declines : ∀ n, ¬ payment (streamState R ctr cpy dest tgt legal X a s inputs n) (inputs n))
+    (n : Nat) :
+    let state := streamState R ctr cpy dest tgt legal X a s inputs
+    (state (n + loop.period + 1)).cc.c.ps.s.g.evs.drop
+      (state (n + loop.period)).cc.c.ps.s.g.evs.length =
+    (state (n + 1)).cc.c.ps.s.g.evs.drop (state n).cc.c.ps.s.g.evs.length :=
+  mandatoryLoop_period R ctr cpy dest tgt legal X a _ _ unlimited s loop inputs
+    (fun k => ⟨legalInputs k, declines k⟩) n
 
 /-- 104.4b / 733.4: record a global draw from a mandatory-loop certificate.
 The executor does not infer this certificate from its announcement cutoff. -/
