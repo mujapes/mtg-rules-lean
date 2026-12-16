@@ -90,6 +90,33 @@ the resulting exiled object can receive the free transformed cast. -/
 def siegeDefeat (battle controller : Nat) : EffI :=
   .bind (.leave battle .exile) (offerFreeTransformed controller)
 
+/-- The intrinsic defeat ability uses a live keyword instance so the
+normal collector accounts for effects that remove abilities. -/
+def siegeDefeatRow (flag : Nat) : KT where
+  flag := flag
+  pat := fun _ o _ event =>
+    if o.p.siege && lastDefenseRemoved o.p.id event then some o.p.id else none
+
+def configureSiegeDefeat (rules : Rules) (g : Game) (flag : Nat) : Option (Rules × Game) :=
+  let index := g.kwT.length
+  let effect := fun key =>
+    if isKT key && !isGT key && ktJ key == index then siegeDefeat key.1 (ktC key)
+    else rules.eff key
+  if index < 64 ∧ rules.table.n ≤ 64 then
+    some ({ rules with eff := effect }, { g with kwT := g.kwT ++ [siegeDefeatRow flag] })
+  else none
+
+theorem siegeDefeatRow_matches (flag parameter before : Nat) (g : Game) (o : GO)
+    (siege : o.p.siege = true) (positive : 0 < before) :
+    (siegeDefeatRow flag).pat g.view o parameter (.ext counterPlacementEventTag
+      [o.p.id, SpecialCounterKind.defense.key, before, 0]) = some o.p.id := by
+  simp [siegeDefeatRow, siege, lastDefenseRemoved_matches _ _ positive]
+
+theorem siegeDefeatRow_ignores_other_events (flag parameter : Nat) (g : Game) (o : GO)
+    (event : Event) (other : lastDefenseRemoved o.p.id event = false) :
+    (siegeDefeatRow flag).pat g.view o parameter event = none := by
+  simp [siegeDefeatRow, other]
+
 private def siegeDefeatGame : Game :=
   let front : SB.Perm :=
     { id := 0, ctrl := 0, name := 10, tough := 0, damage := 0, dt := false,
@@ -127,6 +154,25 @@ private def siegeDefeatRules : Rules :=
   { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 []
     cost := fun _ => ⟨{}, 3, 0, {}⟩, sorc := fun _ => true,
     ab := fun _ => [], mab := fun _ => [], main := true }
+
+#guard
+  let flag := 262
+  let board := { siegeDefeatGame with objs := siegeDefeatGame.objs.map fun o =>
+    { o with p := { o.p with kwp := [(flag, 0)] }
+             nrm := o.nrm.map fun printed => { printed with kwp := [(flag, 0)] } } }
+  (configureSiegeDefeat siegeDefeatRules board flag).any fun (rules, ready) =>
+    let partialLoss := (removeDefenseCounters 0 1).run ready
+    let defeated := (removeDefenseCounters 0 3).run partialLoss
+    let damageDefeat := prim 3 ready (.dmg 0 4)
+    let gained (pre post : Game) :=
+      collect rules.abil pre post (post.evs.drop pre.evs.length)
+    let waiting := gained partialLoss defeated
+    let resolve (w : Waiting (Nat × Nat)) := (rules.eff w.ab).run defeated
+    (gained ready partialLoss).isEmpty && waiting.length == 1 &&
+      (gained ready damageDefeat).map (·.ab) == waiting.map (·.ab) &&
+      waiting.any fun w =>
+        w.ctrl == 0 && (objById (resolve w) 0).isNone &&
+          freeTransformedFor (resolve w) 0 1
 
 private def siegeDefeatCast : FC :=
   let game := (siegeDefeat 0 0).run siegeDefeatGame
