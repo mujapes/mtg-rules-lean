@@ -1,5 +1,6 @@
 import CR.KwVisitLoop
 import CR.Airbend
+import CR.Choice
 /-!
 # Three new events on the loop: roll (706/701.52), gift (702.174c), airbend (701.65b) (R31)
 
@@ -28,6 +29,108 @@ theorem logE_run (e : Event) (g : Game) : (logE e).run g = { g with evs := g.evs
 /-- 706.2 + R31: pl rolls an s-sided die (kind k), the result is the next random input; the roll is logged -/
 def rollEv (pl s k : Nat) (then_ : Nat → EffI) : EffI :=
   roll s (fun r => .seq (logE (.roll pl s r k)) (then_ r))
+
+/-- A numbered batch shares its die size and applicable modifiers
+with any additional batch required by its results chart. -/
+structure NumberedDice where
+  sides : Nat
+  count : Nat
+  modifiers : Game → List Int := fun _ => []
+
+def numberedFaces (dice : NumberedDice) (g : Game) : List Nat :=
+  (List.range dice.count).map (fun offset => g.dieO (g.nRand + offset) dice.sides)
+
+private def lowestRolls (results : List Int) : List Nat :=
+  (results.zipIdx.filter (fun (result, _) => results.all (fun other => result ≤ other))).map Prod.snd
+
+/-- 706.6: the player chooses a particular die when several are tied
+for the lowest result. A missing choice takes the first tied die. -/
+def ignoredLowestRoll (g : Game) (player choice : Nat) (results : List Int) : Option Nat :=
+  Choice.choosePlayerRef g player choice (lowestRolls results)
+
+theorem ignored_roll_is_lowest (g : Game) (player choice index : Nat) (results : List Int)
+    (ignored : ignoredLowestRoll g player choice results = some index) :
+    index ∈ lowestRolls results := by
+  exact Choice.choosePlayerRef_member g player choice index _ ignored
+
+private def recordNumberedRolls (player : Nat) (dice : NumberedDice) (remaining : List Nat) (g : Game) : Game :=
+  { g with nRand := g.nRand + dice.count
+           evs := g.evs ++ remaining.map (fun face => .roll player dice.sides face 0) }
+
+private theorem rollNumberedBook (player : Nat) (dice : NumberedDice) (remaining : List Nat) :
+    BookOnly (recordNumberedRolls player dice remaining) :=
+  fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩
+
+def numberedRemaining (dice : NumberedDice) (player : Nat) (ignoreLowest : Option Nat) (g : Game) :
+    List Nat :=
+  let faces := numberedFaces dice g
+  let shift := Die.total (dice.modifiers g)
+  let ignored := ignoreLowest.bind (fun choice =>
+    ignoredLowestRoll g player choice (faces.map (fun (face : Nat) => (face : Int) + shift)))
+  (faces.zipIdx.filter (fun (_, index) => ignored != some index)).map Prod.fst
+
+/-- 706.3b / 706.4 / 706.6: consume the physical rolls, emit events
+for the retained rolls, and give only their results to the same effect. -/
+def rollNumbered (dice : NumberedDice) (player : Nat) (ignoreLowest : Option Nat)
+    (next : List Int → EffI) : EffI :=
+  ReplGame.lookL (numberedRemaining dice player ignoreLowest) fun faces =>
+    .look (fun g => ReplGame.i2s (Die.total (dice.modifiers g))) fun sign =>
+    .look (fun g => (Die.total (dice.modifiers g)).natAbs) fun amount =>
+      .seq (.book (recordNumberedRolls player dice faces) (rollNumberedBook player dice faces))
+        (next (faces.map (fun (face : Nat) => (face : Int) + ReplGame.si2 sign amount)))
+
+theorem roll_numbered_run (dice : NumberedDice) (player : Nat) (ignoreLowest : Option Nat)
+    (next : List Int → EffI) (g : Game) :
+    let faces := numberedRemaining dice player ignoreLowest g
+    (rollNumbered dice player ignoreLowest next).run g =
+      (next (faces.map (fun (face : Nat) => (face : Int) + Die.total (dice.modifiers g)))).run
+        (recordNumberedRolls player dice faces g) := by
+  unfold rollNumbered
+  rw [ReplGame.lookL_run]
+  simp [EffI.run, ReplGame.si2_i2s]
+
+/-- 706.3c: perform another batch using the same dice and re-evaluate
+the applicable modifiers on that batch. -/
+def rollNumberedAgain (dice : NumberedDice) (player : Nat) (ignoreLowest : Option Nat)
+    (between : List Int → EffI) (next : List Int → List Int → EffI) : EffI :=
+  rollNumbered dice player ignoreLowest fun first =>
+    .seq (between first) (rollNumbered dice player ignoreLowest (next first))
+
+/-- 706.5: exactly two equal results constitute doubles. -/
+def rolledDoubles : List Int → Bool
+  | [a, b] => a == b
+  | _ => false
+
+theorem rolled_doubles_pair (a b : Int) : rolledDoubles [a, b] = true ↔ a = b := by
+  simp [rolledDoubles]
+
+def rollForDoubles (dice : NumberedDice) (player : Nat) (use : List Int → EffI)
+    (bonus : EffI) : EffI :=
+  rollNumbered { dice with count := 2 } player none fun results =>
+    .seq (use results) (if rolledDoubles results then bonus else .prims 0 [])
+
+private def tiedRollExample : Game :=
+  { objs := [], pls := []
+    dieO := fun offset _ => if offset = 1 then 6 else 2
+    picks := fun _ => 2 }
+
+example :
+    let g := (rollNumbered ⟨6, 3, fun _ => []⟩ 0 (some 7) (fun _ => .prims 0 [])).run tiedRollExample
+    (g.nRand, g.evs) = (3, [.roll 0 6 2 0, .roll 0 6 6 0]) := by
+  simp only [roll_numbered_run, EffI.run, runPrims]
+  decide
+
+example :
+    numberedRemaining ⟨6, 3, fun _ => []⟩ 0 (some 7) { tiedRollExample with picks := fun _ => 0 } =
+      [6, 2] := by decide
+
+example :
+    let g := (rollNumberedAgain ⟨6, 1, fun g => [g.nRand]⟩ 0 none (fun _ => .prims 0 [])
+      (fun first second => .book (fun g => { g with evs := g.evs ++ [.ext 0 (first ++ second)] })
+        (fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩))).run tiedRollExample
+    (g.nRand, g.evs) = (2, [.roll 0 6 2 0, .roll 0 6 6 0, .ext 0 [2, 7]]) := by
+  simp only [rollNumberedAgain, roll_numbered_run, EffI.run]
+  decide
 
 /-- 706.7: all die kinds, including the planar die, satisfy a generic roll trigger. -/
 def rollPat (whose : GO → Nat → Bool) : GPat := fun source event =>

@@ -2521,11 +2521,11 @@ rule	class	status	theorem	needs	note
 706.2b	behaviour	partial	DieRoll.add_survives_reroll		SWEEP: partial stays: needs the modifier choice order (reroll first, then additions) on the machine; DieRoll is a standalone model of Roll/mods
 706.3	heading	open		S706-RollingaDie	W0 Part B: heading in sentence form, no machine behaviour
 706.3a	behaviour	proved	CovW0_K39.table_effect	S706-RollingaDie	W0 K39: on RandomLoop.roll (EffI.look dieO)
-706.3b	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
-706.3c	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
-706.4	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
-706.5	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
-706.6	behaviour	open		S706-RollingaDie	W0b -> W6: missing hook: roll/flip have no winner/loser record and no ignore-roll (706.6) or roll-again (706.3c) construct; result-table paragraph grouping (706.3b) is text structure
+706.3b	behaviour	proved-guarded	KwEventsLoop.roll_numbered_run	S706-RollingaDie	One resolving effect rolls the dice, applies the supplied modifiers and runs the continuation with the retained results.
+706.3c	behaviour	proved-guarded	KwEventsLoop.rollNumberedAgain; KwEventsLoop.roll_numbered_run	S706-RollingaDie	An additional roll uses the original die size, count and modifier reader with fresh random inputs.
+706.4	behaviour	proved-guarded	KwEventsLoop.roll_numbered_run	S706-RollingaDie	The caller supplies the instruction that receives the roll results without requiring a table.
+706.5	behaviour	proved-guarded	KwEventsLoop.rollForDoubles; KwEventsLoop.rolled_doubles_pair	S706-RollingaDie	Roll two dice and run the doubles bonus only when their results are equal.
+706.6	behaviour	proved-guarded	KwEventsLoop.ignored_roll_is_lowest; KwEventsLoop.roll_numbered_run	S706-RollingaDie	The player chooses a tied lowest die to ignore. The continuation and trigger log receive only the retained dice.
 706.7	behaviour	proved-guarded	CovW4_K34.pd_roll_event; CovW4_K34.pd_effect_roll; KwEventsLoop.planar_roll_pattern	needs planar die (Planechase) roll triggers	Both planar roll paths emit the generic roll event. The numeric-result accessor returns none for the planar die.
 706.8	behaviour	open		S706-RollingaDie	W0b -> W6: single-card mechanics (Celebr-8000 doubles, Centaur of Attention stored results); stored results are Linked ledger notes already (706.8a/b proved)
 706.8a	behaviour	proved	CovR91.store_notes		
