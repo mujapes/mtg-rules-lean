@@ -126,19 +126,25 @@ theorem sub_main_waits (c : Cfg) (n sh0 ml) (s : FC) :
     (subEnd (subStart c n sh0 ml s)).pos = s.pos ∧ (subEnd (subStart c n sh0 ml s)).cc.c.ps.s.stack = s.cc.c.ps.s.stack :=
   ⟨rfl, rfl, rfl, rfl⟩
 
-/-- THEOREM (730.5): at the end of a subgame each traditional card in it outside its command zone goes to
-its owner's main-game library; (730.5b, 730.5c) its command-zone cards (vanguards, commanders) return to
-the main-game command zone; tokens and other objects cease to exist -/
-theorem sub_end_cards (x : Sub) (o : GO) (ho : o ∈ x.sub.cc.c.ps.s.g.objs) (hc : isCardO o = true) :
+/-- The return step keeps ordinary deck cards and the designated
+command objects. Supplementary deck objects use their own return path. -/
+theorem sub_end_cards (x : Sub) (o : GO) (ho : o ∈ x.sub.cc.c.ps.s.g.objs) (hc : isCardO o = true)
+    (ordinary : isSupplementaryMember x.main.cc.c.ps.s.g o.p.id = false) :
     (o.zone ≠ .command → o.p.nontrad = false → toDeck o ∈ (subEnd x).cc.c.ps.s.g.objs) ∧
-    (o.zone = .command → o ∈ (subEnd x).cc.c.ps.s.g.objs) := by
+    (o.zone = .command → returnsFromCommand o = true → o ∈ (subEnd x).cc.c.ps.s.g.objs) := by
   have hb : ∀ y, back o = some y → y ∈ (subEnd x).cc.c.ps.s.g.objs := by
     intro y hy
     simp only [subEnd, setGame, List.mem_append, List.mem_filterMap]
-    exact Or.inr ⟨o, ho, hy⟩
+    exact Or.inr ⟨o, ho, by simp [returnSupplementary, hc, ordinary, hy]⟩
   constructor
   · intro hz hn; apply hb; simp [back, hc, hz, hn]
-  · intro hz; apply hb; simp [back, hc, hz]
+  · intro hz returns; apply hb; simp [back, hc, hz, returns]
+
+theorem sub_supplementary_returns (x : Sub) (o : GO) (ho : o ∈ x.sub.cc.c.ps.s.g.objs)
+    (card : isCardO o = true) (member : isSupplementaryMember x.main.cc.c.ps.s.g o.p.id = true) :
+    { toDeck o with zone := .command } ∈ (subEnd x).cc.c.ps.s.g.objs := by
+  simp only [subEnd, setGame, List.mem_append, List.mem_filterMap]
+  exact Or.inr ⟨o, ho, by simp [returnSupplementary, card, member]⟩
 
 theorem sub_end_gone (x : Sub) (o : GO) (hc : isCardO o = false) : back o = none := by simp [back, hc]
 

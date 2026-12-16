@@ -2828,18 +2828,18 @@ rule	class	status	theorem	needs	note
 730.1a	behaviour	partial	RestartSub.run_subgame_keeps_main; waiting_subgame_cannot_resume; CovW4_K29.sub_main_waits	B5	A subgame runs the canonical loop while the main game is suspended. Resumption requires a terminal subgame. The spell or ability that creates a subgame still needs a resolution hook.
 730.1b	behaviour	partial	RestartSub.subgame_starts_with_independent_window; CovW4_K29.sub_fresh	B5	Fresh game state and trigger records are isolated. Printed card tables carry over. The creating effect has no hook to apply the subgame result.
 730.2	behaviour	partial	CovW4_K29.sub_library; RestartSub.subgame_starts_with_independent_window	B5	The subgame starts with the imported libraries and takes normal game inputs. The caller supplies starting seat, setup choices, and shuffle outcomes.
-730.2a	behaviour	open		B5	
-730.2b	behaviour	open		B5	
-730.2c	behaviour	open		B5	
+730.2a	behaviour	proved-guarded	RestartSub.sub_deck_order_perm; RestartSub.subgame_planar_order_uses_remaining	B5	Shuffle only the supplementary cards still in the main-game decks. Face-up cards stay in the main game.
+730.2b	behaviour	proved-guarded	CovW4_K29.sub_command; RestartSub.subgameCfg	B5	The command-zone vanguard transfers into subgame setup.
+730.2c	behaviour	proved-guarded	CovW4_K29.sub_command; RestartSub.subgameCfg	B5	Only commanders present in the main-game command zone are selected for subgame command-zone setup.
 730.3	behaviour	proved-guarded	RestartSub.short_opening_library_mark	B5	With a seven-card opening hand, short libraries are flagged independently of mulligans for the first upkeep state-based actions.
-730.4	behaviour	open		B5	
-730.4a	behaviour	open		B5	
+730.4	behaviour	proved-guarded	CovW4_K29.sub_outside; RestartSub.subgame_players	B5	Objects not transferred and cards already outside remain outside the subgame. Departed players stay out.
+730.4a	behaviour	partial	RestartSub.subgame_departure_record; RestartSub.imported_original_leaves_main; RestartSub.resume_subgame_defers_departure_triggers	B5	Outside entry events retain main-game provenance. The resume operation removes imported originals and queues departure triggers after the supplied finishing continuation. Automatic creator-effect dispatch remains open.
 730.4b	behaviour	proved-guarded	CovW4_K29.sub_fresh; RestartSub.run_subgame_keeps_main	B5	Player counters are independent in the two game states.
 730.5	behaviour	partial	RestartSub.returned_card_ids_remain_fresh; CovW4_K29.sub_end_cards	B5	The terminal subgame returns the represented traditional cards and shuffles the libraries. The creating effect’s continuation and queued main-game departure triggers still need coverage.
-730.5a	behaviour	open		B5	
-730.5b	behaviour	open		B5	
-730.5c	behaviour	open		B5	
-730.6	behaviour	open		B5	
+730.5a	behaviour	proved-guarded	CovW4_K29.sub_supplementary_returns; RestartSub.shuffled_returned_deck_perm	B5	Return the supplementary cards face down, place displaced cards at the bottom before shuffling, and use a valid shuffle permutation.
+730.5b	behaviour	proved-guarded	CovW4_K29.sub_end_cards; RestartSub.returnsFromCommand	B5	A vanguard card in the subgame command zone returns to the main-game command zone.
+730.5c	behaviour	proved-guarded	CovW4_K29.sub_end_cards; RestartSub.returnsFromCommand	B5	A commander still in the subgame command zone returns to the main-game command zone.
+730.6	behaviour	proved-guarded	CovW4_K29.sub_nested	B5	A nested subgame suspends and resumes the current inner game at the same turn position.
 731.1	behaviour	open		S731-MergingwithPermanents	SWEEP: definitional, no separate machine consequence: the only merge keyword is mutate (702.140, CovW1c_K14 B6); this row only points there
 731.2	behaviour	proved	CovW1b_K14.merge_same_object	S731-MergingwithPermanents	cited only in module header Merge | W1b: mergeStep links the component under or on top; merge_top / merge_under
 731.2a	behaviour	proved	CovW1b_K14.merge_top	S731-MergingwithPermanents	cited only in module header Merge | W1b: only the topmost component's characteristics (copiable change kept in cvo)
