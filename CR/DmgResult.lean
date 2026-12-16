@@ -195,7 +195,7 @@ def srcOf (g : Game) (i : Nat) : SB.Perm :=
 /-- 510.2: every assignment's results, sources read once from the pre-damage game `g0` -/
 def damageStepR (tox : Nat → Nat) (kind : Nat → Kind) (g0 : Game) (dealers : List Nat)
     (asg : List (Nat × Tgt × Nat)) : Game :=
-  (shMerge g0 (mergeDamageAssignments (asg.filter (dealsNow g0 dealers))) []).foldl
+  (shMerge g0 (asg.filter (dealsNow g0 dealers)) []).foldl
     (fun g a => let sp := srcOf g0 a.1; dealDmg sp sp.ctrl (tox a.1) true kind g a.2.1 a.2.2) g0
 
 /-- 510.4: a creature that doesn't deal damage in this step changes nothing -/
