@@ -182,6 +182,7 @@ def tags : List Nat := [
   Gm.phaseControllerTag,
   CR.GameValidAll.optionalUntapTag,
   Gm.phaseMissedTurnTag,
+  Gm.attachmentProtectionTag,
   CR.GameValidStack.resolvingDelayTag,
   CR.GameValidStack.evokePaidTag,
   CR.Prov.provokeTag,

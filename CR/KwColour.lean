@@ -115,7 +115,7 @@ theorem prot_equip_falls (g : Game) (o : SB.Perm) (t : Nat) (ha : o.aura = false
 
 /-- The SBA view checks live protection and the attachment controller’s range. -/
 theorem shield_live (g : Game) (t a : Nat) (h o : GO) (hh : objById g t = some h) (ho : objById g a = some o) :
-    (bfView g).shield t a = (protFrom g h o.p || !attachmentHostInRange g o.p h.p) := by
+    (bfView g).shield t a = (protFromAttachment g h o || !attachmentHostInRange g o.p h.p) := by
   simp [bfView, bfViewB, shieldAtt, hh, ho]
 
 /-! ## players -/

@@ -2903,10 +2903,35 @@ theorem battlefieldPermanentInRange_retire (g : Game) :
       recordedBattleProtector g target.id from rfl, current]
   rfl
 
+/-- Each row exempts one protection instance from removing the named
+attachment. Each grant has its own timestamp. An attachment of -1
+allows all Auras. -/
+def attachmentProtectionTag : Nat := 191
+
+def attachmentProtectionExemptions (g : Game) (host attachment : GO) (quality : Nat) : Nat :=
+  (g.ext attachmentProtectionTag).eraseDups.countP fun
+    | [permanent, except, protection, source, ending, _] =>
+      permanent == (host.p.id : Int) && protection == (quality : Int) &&
+        (except == (attachment.p.id : Int) || (except == -1 && attachment.p.aura)) &&
+        (source < 0 || lsOnBf g source.toNat) && lsLive g ending
+    | _ => false
+
+/-- Exemptions only affect an attachment already on this host. Every
+other active instance of the same quality continues to apply. -/
+def protFromAttachment (g : Game) (host attachment : GO) : Bool :=
+  if (g.ext attachmentProtectionTag).isEmpty || attachment.p.attached != some host.p.id then
+    protFrom g host attachment.p
+  else
+    let keywords := kwP6 g host
+    keywords.any fun (flag, quality) =>
+      flag == SB.Flag.protection && Qual.hits g quality attachment.p &&
+        attachmentProtectionExemptions g host attachment quality <
+          keywords.countP (· == (SB.Flag.protection, quality))
+
 /-- Attachment restriction for state-based actions (702.16c, 801.8, 801.9). -/
 def shieldAtt (g : Game) (t a : Nat) : Bool :=
   match objById g t, objById g a with
-  | some h, some x => protFrom g h x.p || !attachmentHostInRange g x.p h.p
+  | some h, some x => protFromAttachment g h x || !attachmentHostInRange g x.p h.p
   | _, _ => false
 
 /-- Attachment restriction for an Aura enchanting a player (702.16c/e, 801.8). -/
