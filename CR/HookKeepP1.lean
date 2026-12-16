@@ -152,7 +152,13 @@ theorem primD_hk (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : HK g (primD 
         · exact damagePlayer_hk _ _ _ _ _
       have toxic (g' : Game) : HK g' (toxG sp pl cmb g') := by
         unfold toxG; split
-        · exact XE.hk ⟨rfl, rfl, stampSpecialCounter_ext_other _ _ _ _ (by decide)⟩
+        · dsimp only
+          split
+          · unfold ReplGame.wbG; split
+            · exact HK.refl _
+            · refine ⟨rfl, rfl, ?_⟩
+              simp [ReplGame.rTag, KwSneak.sneakTgtTag, List.prefix_refl]
+          · exact XE.hk ⟨rfl, rfl, stampSpecialCounter_ext_other _ _ _ _ (by decide)⟩
         · exact HK.refl _
       have h2 := h1.trans (toxic _)
       split

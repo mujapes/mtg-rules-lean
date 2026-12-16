@@ -25,7 +25,12 @@ theorem prim_prefix (src : Nat) (g : Game) (q : Prim) : g.evs <+: (prim src g q)
 theorem prim_prefix' (src : Nat) (g : Game) (q : Prim) (l : List Event) (h : g.evs = l) : l <+: (prim src g q).evs := h ▸ prim_prefix src g q
 
 theorem toxG_evs (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).evs = g.evs := by
-  unfold toxG; split <;> rfl
+  unfold toxG; split
+  · dsimp only
+    split
+    · unfold ReplGame.wbG; split <;> rfl
+    · rfl
+  · rfl
 
 theorem gainFromDamage_prefix (src : Nat) (g : Game) (pl n : Nat) :
     g.evs <+: (gainFromDamage src g pl n).evs := by

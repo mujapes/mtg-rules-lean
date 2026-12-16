@@ -72,7 +72,13 @@ theorem putOnto_tk (g : Game) (t h : Nat) : Game.tk (putOnto g t h) = Game.tk g 
   rcases putOnto_cases g t h with e | e | e <;> rw [e]
   all_goals first | rfl | exact mvBf_tk _ _ | exact (attachG_tk _ _ _).trans (mvBf_tk _ _)
 
-theorem toxG_tk (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).tk = g.tk := by unfold toxG; split <;> rfl
+theorem toxG_tk (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : (toxG sp pl cmb g).tk = g.tk := by
+  unfold toxG; split
+  · dsimp only
+    split
+    · unfold ReplGame.wbG; split <;> rfl
+    · rfl
+  · rfl
 
 theorem gainFromDamage_tk (src : Nat) (g : Game) (pl n : Nat) : (gainFromDamage src g pl n).tk = g.tk := by
   simp only [gainFromDamage]; split

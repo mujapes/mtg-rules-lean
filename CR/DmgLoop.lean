@@ -46,7 +46,10 @@ def toxOf (sp : SB.Perm) : Nat := ((sp.kwp.filter (·.1 == toxBit)).map (·.2)).
 /-- 120.3g/702.164c: combat damage to a player from a source with toxic: that many poison counters more -/
 def toxG (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : Game :=
   if cmb && 0 < toxOf sp then
-    stampSpecialCounter { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } pl .poison
+    let event := ReplOne.REv.prim sp.id (.poison pl (toxOf sp))
+    if ReplGame.costProhibited g event then
+      ReplGame.wbG (ReplGame.traceG g event) g
+    else stampSpecialCounter { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } pl .poison
   else g
 
 /-- Apply lifelink only when its controller can gain life. -/
@@ -294,7 +297,10 @@ theorem prim_dkeeps (src : Nat) (g : Game) (q : Prim) : DKeeps g (prim src g q) 
 
 theorem toxG_dkeeps (sp : SB.Perm) (pl : Nat) (cmb : Bool) (g : Game) : DKeeps g (toxG sp pl cmb g) := by
   unfold toxG; split
-  · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
+  · dsimp only
+    split
+    · unfold ReplGame.wbG; split <;> exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
   · exact DKeeps.refl g
 
 theorem gainFromDamage_dkeeps (src : Nat) (g : Game) (pl n : Nat) :

@@ -301,7 +301,12 @@ theorem hitR_ctrl (w d : Bool) (k : Nat) (p : SB.Perm) : (hitR w d k p).ctrl = p
   · split <;> split <;> rfl
 
 theorem toxG_seats {n : Nat} (sp : SB.Perm) (pl : Nat) (c : Bool) (g : Game) (h : Seats n g) : Seats n (toxG sp pl c g) := by
-  unfold toxG; split <;> exact fun x hx => h x hx
+  unfold toxG; split
+  · dsimp only
+    split
+    · unfold ReplGame.wbG; split <;> exact h
+    · exact fun x hx => h x hx
+  · exact h
 
 theorem gainFromDamage_seats {n : Nat} (src : Nat) (g : Game) (pl k : Nat)
     (h : Seats n g) : Seats n (gainFromDamage src g pl k) := by

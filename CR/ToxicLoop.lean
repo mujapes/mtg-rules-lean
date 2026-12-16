@@ -38,10 +38,34 @@ theorem toxic_combat (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
   simp only [SB.Perm.has] at hi hl; simp [primD, hn, hi, hl, hv]
 
 /-- the toxic step itself: exactly toxOf sp poison counters for pl and a fresh timestamp -/
-theorem toxG_poison (sp : SB.Perm) (pl : Nat) (g : Game) (h : 0 < toxOf sp) :
+theorem toxG_poison (sp : SB.Perm) (pl : Nat) (g : Game) (h : 0 < toxOf sp)
+    (allowed : ReplGame.costProhibited g (.prim sp.id (.poison pl (toxOf sp))) = false) :
     toxG sp pl true g = stampSpecialCounter
       { g with pls := g.pls.modify pl (fun q => { q with poison := q.poison + toxOf sp }) } pl .poison := by
-  simp [toxG, h]
+  simp [toxG, h, allowed]
+
+theorem toxG_prohibited (sp : SB.Perm) (pl : Nat) (g : Game)
+    (blocked : ReplGame.costProhibited g (.prim sp.id (.poison pl (toxOf sp))) = true) :
+    (toxG sp pl true g).pls = g.pls ∧ (toxG sp pl true g).fresh = g.fresh := by
+  by_cases amount : 0 < toxOf sp
+  · simp only [toxG, amount, blocked, decide_true, Bool.true_and, ite_true, ReplGame.wbG]
+    split <;> exact ⟨rfl, rfl⟩
+  · simp [toxG, amount]
+
+private def protectedToxicPool : Game :=
+  let player : SB.Pl := { life := 15, poison := 0, drewEmpty := false, lost := false }
+  { objs := [], pls := List.replicate 4 player
+    team := some (fun seat => seat / 2), tshare := true
+    ext := fun tag => if tag = ReplGame.rTag then
+      [[-1, 0, 20, 0, -1, -1, 11, 0, 0, -1, 0]] else [] }
+
+example :
+    let source : SB.Perm :=
+      { id := 4, ctrl := 3, tough := 2, damage := 0, dt := false, legend := false,
+        name := 4, kwp := [(toxBit, 2)] }
+    let g := primD source 4 protectedToxicPool (.dmgPl 1 3 true)
+    (poisonV g 1, (g.pls[1]?).map (·.life), g.evs.contains (.dmgPl 4 1 3 true)) =
+      (0, some 12, true) := by decide
 
 /-- 702.164c + 702.90b: toxic and infect together: both give poison (n from infect, then the toxic value) -/
 theorem toxic_infect (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
