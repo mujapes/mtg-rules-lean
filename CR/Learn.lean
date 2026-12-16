@@ -83,8 +83,17 @@ theorem takeLesson_spec (isLesson : GO → Bool) (player id : Nat) (g : Game) :
     { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
       cost := fun _ => zero, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [], main := true }
   (Mad.configureMadness rules board 260 (fun _ => zero)).any fun (_, ready) =>
-    let after := (ReplGame.replT (learn (fun _ => false) 0 (some 1) none)).run ready
-    after.evs.contains (Mad.madnessExiledEvent 3 260 0) &&
+    let competing := { ready with ext := fun tag =>
+      if tag = ReplGame.rTag then [[-1, 0, 6, 1, 1, 3, 2, 6, 0, -1, 1]] else ready.ext tag }
+    let pick (slot : Nat) :=
+      { competing with picks := fun key =>
+        if key = (0, ReplGame.rKey + competing.evs.length) then slot else 0 }
+    let after := (ReplGame.replT (learn (fun _ => false) 0 (some 1) none)).run (pick 1)
+    let redirected := (ReplGame.replT (learn (fun _ => false) 0 (some 1) none)).run (pick 0)
+    (objById redirected 3).any (fun o => o.zone == .command) &&
+      !redirected.evs.contains (Mad.madnessExiledEvent 3 260 0) &&
+      (redirected.ext ReplGame.rTag).isEmpty &&
+      after.evs.contains (Mad.madnessExiledEvent 3 260 0) &&
       (objById after 4).any (fun o => o.zone == .hand)
 
 end CR.Learn
