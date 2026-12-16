@@ -7,10 +7,15 @@ open CR CR.Gm CR.GameValid
 def nonlandInHand (g : Game) (pl c : Nat) : Bool :=
   (findHand g pl c).any (fun o => !o.p.hasType SB.CT.land)
 
-/-- A discard redirected to a hidden zone does not supply card characteristics. -/
-def publicDiscardSince (g : Game) (start card : Nat) : Bool :=
+/-- A hidden discard supplies characteristics if the payment or effect revealed
+that card to everyone. Match both identities across the zone change. -/
+def publicDiscardSince (g : Game) (start revealStart card : Nat) : Bool :=
+  let reveals := g.rvl.drop revealStart
   (g.evs.drop start).any fun
-    | .zone old _ .hand to => old == card && to != .hand && publicZ to
+    | .zone old new .hand to =>
+      old == card && to != .hand &&
+        ((publicZ to && !downNow g new) ||
+          reveals.contains (old, none) || reveals.contains (new, none))
     | _ => false
 
 def drawE (pl : Nat) : EffI := .draw pl
@@ -19,14 +24,15 @@ def drawE (pl : Nat) : EffI := .draw pl
 if the attempted discard caused that hand object to leave. -/
 def discardThen (pl c : Nat) (k : Bool → EffI) : EffI :=
   .look (fun g => if nonlandInHand g pl c then g.evs.length + 1 else 0) fun marker =>
-    .seq (ReplGame.registeredDiscard pl c) (.look
-      (fun g => if marker > 0 && publicDiscardSince g (marker - 1) c then 1 else 0)
-      (fun count => k (count == 1)))
+    .look (·.rvl.length) fun revealStart =>
+      .seq (ReplGame.registeredDiscard pl c) (.look
+        (fun g => if marker > 0 && publicDiscardSince g (marker - 1) revealStart c then 1 else 0)
+        (fun count => k (count == 1)))
 
 theorem discardThen_run (pl c : Nat) (k : Bool → EffI) (g : Game) :
     (discardThen pl c k).run g =
       let after := (ReplGame.registeredDiscard pl c).run g
-      (k (nonlandInHand g pl c && publicDiscardSince after g.evs.length c)).run after := by
+      (k (nonlandInHand g pl c && publicDiscardSince after g.evs.length g.rvl.length c)).run after := by
   cases h : nonlandInHand g pl c <;> simp [discardThen, EffI.run, h]
   split <;> simp_all
 
@@ -34,7 +40,7 @@ theorem repl_discardThen_run (pl c : Nat) (k : Bool → EffI) (g : Game) :
     (ReplGame.replT (discardThen pl c k)).run g =
       let after := (ReplGame.replT (ReplGame.registeredDiscard pl c)).run g
       (ReplGame.replT
-        (k (nonlandInHand g pl c && publicDiscardSince after g.evs.length c))).run after := by
+        (k (nonlandInHand g pl c && publicDiscardSince after g.evs.length g.rvl.length c))).run after := by
   cases h : nonlandInHand g pl c <;> simp [discardThen, ReplGame.replT, EffI.run, h]
   split <;> simp_all
 
@@ -46,7 +52,7 @@ theorem recruit_run (pl c : Nat) (sol : SB.Perm) (g : Game) :
     (recruitE pl c sol).run g =
       let before := (drawE pl).run g
       let after := (ReplGame.registeredDiscard pl c).run before
-      if nonlandInHand before pl c && publicDiscardSince after before.evs.length c
+      if nonlandInHand before pl c && publicDiscardSince after before.evs.length before.rvl.length c
       then create after sol else after := by
   simp only [recruitE, EffI.run, discardThen_run]
   split <;> simp_all [EffI.run, runPrims]
@@ -55,10 +61,20 @@ theorem recruit_run (pl c : Nat) (sol : SB.Perm) (g : Game) :
 theorem recruit_nonland (pl c : Nat) (sol : SB.Perm) (g : Game)
     (nonland : nonlandInHand ((drawE pl).run g) pl c = true)
     (discarded : publicDiscardSince
-      ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) ((drawE pl).run g).evs.length c = true) :
+      ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) ((drawE pl).run g).evs.length
+      ((drawE pl).run g).rvl.length c = true) :
     (recruitE pl c sol).run g =
       create ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) sol := by
   simp [recruit_run, nonland, discarded]
+
+#guard
+  let hidden : Game :=
+    { objs := [], pls := [], fresh := 3,
+      evs := [.zone 1 2 .hand .library], rvl := [(1, none), (2, some 0)] }
+  publicDiscardSince hidden 0 0 1 &&
+    !publicDiscardSince hidden 0 1 1 &&
+    !publicDiscardSince { hidden with rvl := [(3, none)] } 0 0 1 &&
+    publicDiscardSince { hidden with rvl := [(2, some 0), (2, none)] } 0 1 1
 
 #guard
   let card : SB.Perm :=

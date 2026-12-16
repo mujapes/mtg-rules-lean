@@ -100,7 +100,7 @@ theorem connive_draws_first (pl t : Nat) (cs : List Nat) (g : Game) :
 theorem discard_step (pl c : Nat) (rest : List Nat) (acc : Nat) (k : Nat → EffI) (g : Game) :
     (discardC pl (c :: rest) acc k).run g =
       let after := (ReplGame.registeredDiscard pl c).run g
-      let counted := nonlandInHand g pl c && publicDiscardSince after g.evs.length c
+      let counted := nonlandInHand g pl c && publicDiscardSince after g.evs.length g.rvl.length c
       (discardC pl rest (if counted then acc + 1 else acc) k).run after := by
   exact discardThen_run _ _ _ _
 

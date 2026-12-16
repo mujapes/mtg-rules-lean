@@ -23,7 +23,7 @@ theorem connive_run (pl c t : Nat) (g : Game) :
     (conniveE pl c t).run g =
       let before := (drawE pl).run g
       let after := (ReplGame.registeredDiscard pl c).run before
-      if nonlandInHand before pl c && publicDiscardSince after before.evs.length c
+      if nonlandInHand before pl c && publicDiscardSince after before.evs.length before.rvl.length c
       then prim 0 after (.plus t 1) else after := by
   simp only [conniveE, EffI.run, discardThen_run]
   split <;> rfl
@@ -32,7 +32,8 @@ theorem connive_run (pl c t : Nat) (g : Game) :
 theorem connive_nonland (pl c t : Nat) (g : Game)
     (nonland : nonlandInHand ((drawE pl).run g) pl c = true)
     (discarded : publicDiscardSince
-      ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) ((drawE pl).run g).evs.length c = true) :
+      ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) ((drawE pl).run g).evs.length
+      ((drawE pl).run g).rvl.length c = true) :
     (conniveE pl c t).run g =
       prim 0 ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) (.plus t 1) := by
   simp [connive_run, nonland, discarded]
