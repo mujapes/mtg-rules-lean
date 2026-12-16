@@ -76,14 +76,11 @@ def defOK (M : MP) (n : Nat) (g : Game) (a q : Nat) : Bool :=
   decide (q < n) && liveP g q && a != q && M.team a != M.team q && inR M n g a q &&
     (!M.adjOnly || dist (ring n g) a q == 1)
 
-def atkIn (M : MP) (n : Nat) (s : FC) (a : Nat) : ATgt → Bool
-  | .pl q => defOK M n (gOf s) a q
-  | .pw i => match ctrlOf (gOf s) i with
-    | some c => defOK M n (gOf s) a c
-    | none => false
-  | .battle i => match s.cc.prot i with
-    | some c => defOK M n (gOf s) a c
-    | none => false
+def atkIn (M : MP) (n : Nat) (s : FC) (player : Nat) (target : ATgt) : Bool :=
+  (defOf (gOf s) s.cc.prot target).any (defOK M n (gOf s) player)
+
+def attackIn (M : MP) (n : Nat) (s : FC) (entry : Nat × ATgt) : Bool :=
+  atkIn M n s (declaringController (gOf s) s.pos.active entry.1) entry.2
 
 /-- Range for a reselection uses the attacking creature's controller.
 A battle is reachable through its current protector. -/
@@ -110,7 +107,7 @@ theorem reselection_battle_requires_reachable_protector (M : MP) (n : Nat) (s : 
   simpa only [Option.any_eq_true] using allowed
 
 def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
-  | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
+  | .attack as => as.all (attackIn M n s)
   | .castC _ _ _ tg _ _ _ _ => tg.all (targetInRange M n s s.cc.c.ps.holder)
   | .m (.cast pl _) tg => (tg.getD []).all (targetInRange M n s pl)
   | .m (.act pl src _ _) tg => objectInRange M n s pl src && (tg.getD []).all (targetInRange M n s pl)
@@ -189,13 +186,13 @@ theorem player_reselection_range_gap (M : MP) (n : Nat) (s : FC) (attacker playe
     (attacking : attacker ∈ s.cc.atk)
     (opponent : opposingTeam (gOf s) s.cc.c.ps.active player = true)
     (live : liveP (gOf s) player = true) (seated : player < (gOf s).pls.length)
-    (outside : inR M n (gOf s) s.pos.active player = false)
+    (outside : inR M n (gOf s) (declaringController (gOf s) s.pos.active attacker) player = false)
     (unconfigured : (gOf s).ext combatRangeTag = [])
     (multipleDefenders : s.cc.chosenCombatDefender = none) :
     mgate M n s (.attack [(attacker, .pl player)]) = false ∧
       reatkOK s.cc (attacker, .pl player) = true := by
   constructor
-  · simp [mgate, atkIn, defOK_inR outside]
+  · simp [mgate, attackIn, atkIn, defOf, defOK_inR outside]
   · change s.cc.c.ps.s.g.ext combatRangeTag = [] at unconfigured
     simp only [combatRangeTag] at unconfigured
     simp [reatkOK, atkTgtOK, defOf, attacking, configuredReselectionInRange, combatTargetInRange, unconfigured,
@@ -275,53 +272,53 @@ variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Na
 
 /-- 801.3: a creature can't attack a player outside its controller's range of influence -/
 theorem atk_out_of_range {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as)
-    (h : inR M R.table.n (gOf s) s.pos.active q = false) :
+    (h : inR M R.table.n (gOf s) (declaringController (gOf s) s.pos.active c) q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK_inR h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [attackIn, atkIn, defOf, defOK_inR h]))
 
 /-- 801.3/805.10a/810.7: a creature can't attack a teammate of its controller -/
 theorem atk_teammate {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as)
-    (h : M.team s.pos.active = M.team q) :
+    (h : M.team (declaringController (gOf s) s.pos.active c) = M.team q) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [attackIn, atkIn, defOf, defOK, h]))
 
 /-- 801.3: only opponents: never its own controller -/
-theorem atk_self {as : List (Nat × ATgt)} {c : Nat} (hm : (c, .pl s.pos.active) ∈ as) :
+theorem atk_self {as : List (Nat × ATgt)} {c : Nat} (hm : (c, .pl (declaringController (gOf s) s.pos.active c)) ∈ as) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
   atk_teammate hm rfl
 
 /-- 801.2d/801.3: a planeswalker can be attacked only if its controller could be -/
 theorem atk_pw_out {as : List (Nat × ATgt)} {c i q : Nat} (hm : (c, .pw i) ∈ as)
-    (hc : ctrlOf (gOf s) i = some q) (h : defOK M R.table.n (gOf s) s.pos.active q = false) :
+    (hc : defOf (gOf s) s.cc.prot (.pw i) = some q) (h : defOK M R.table.n (gOf s) (declaringController (gOf s) s.pos.active c) q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, hc, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [attackIn, atkIn, hc, h]))
 
 /-- 801.2d/801.3: a battle can be attacked only if its protector could be -/
 theorem atk_battle_out {as : List (Nat × ATgt)} {c i q : Nat} (hm : (c, .battle i) ∈ as)
-    (hc : s.cc.prot i = some q) (h : defOK M R.table.n (gOf s) s.pos.active q = false) :
+    (hc : defOf (gOf s) s.cc.prot (.battle i) = some q) (h : defOK M R.table.n (gOf s) (declaringController (gOf s) s.pos.active c) q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, hc, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [attackIn, atkIn, hc, h]))
 
 theorem atkIn_some {n s p} {t : ATgt} (h : atkIn M n s p t = true) :
     ∃ q, defOK M n (gOf s) p q = true := by
-  cases t with
-  | pl q => exact ⟨q, h⟩
-  | pw i => simp only [atkIn] at h; split at h <;> first | exact ⟨_, h⟩ | simp at h
-  | battle i => simp only [atkIn] at h; split at h <;> first | exact ⟨_, h⟩ | simp at h
+  simp only [atkIn, Option.any_eq_true] at h
+  obtain ⟨q, _, possible⟩ := h
+  exact ⟨q, possible⟩
 
 /-- 801.3: if no opponent is within range, creatures that player controls can't attack -/
 theorem no_opp_no_attack {as : List (Nat × ATgt)} (hne : as ≠ [])
-    (h : ∀ q ∈ ring R.table.n (gOf s), defOK M R.table.n (gOf s) s.pos.active q = false) :
+    (h : ∀ entry ∈ as, ∀ q ∈ ring R.table.n (gOf s),
+      defOK M R.table.n (gOf s) (declaringController (gOf s) s.pos.active entry.1) q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s := by
   apply refused
   obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil as hne
-  cases hg : atkIn M R.table.n s s.pos.active x.2
-  · exact all_false (f := fun x => atkIn M R.table.n s s.pos.active x.2) hx hg
+  cases hg : attackIn M R.table.n s x
+  · exact all_false (f := attackIn M R.table.n s) hx hg
   · obtain ⟨q, hq⟩ := atkIn_some hg
     have hin : q ∈ ring R.table.n (gOf s) := by
       simp only [defOK, Bool.and_eq_true, decide_eq_true_eq] at hq
       simp only [ring, List.mem_filter, List.mem_range]; exact ⟨hq.1.1.1.1.1, hq.1.1.1.1.2⟩
-    rw [h q hin] at hq; exact absurd hq (by simp)
+    rw [h x hx q hin] at hq; exact absurd hq (by simp)
 
 /-- 801.4/801.5a: a spell can't target a player outside its caster's range of influence -/
 theorem tgt_pl_out {i md x q : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.pl q ∈ tg)
@@ -356,9 +353,9 @@ theorem mana_out {pl src k : Nat} {py : Bool} {tg : Option (List Tgt)}
 
 /-- 809.3c: with the Emperor attack rule a player attacks only a player seated next to them -/
 theorem adj_only {as : List (Nat × ATgt)} {c q : Nat} (hm : (c, .pl q) ∈ as) (hM : M.adjOnly = true)
-    (h : dist (ring R.table.n (gOf s)) s.pos.active q ≠ 1) :
+    (h : dist (ring R.table.n (gOf s)) (declaringController (gOf s) s.pos.active c) q ≠ 1) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [atkIn, defOK, hM, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [attackIn, atkIn, defOf, defOK, hM, h]))
 
 /-- 801.2b: a player may always target themself (the range never refuses it) -/
 theorem self_ok {i md x : Nat} {al ad dv fd} :
@@ -389,7 +386,7 @@ theorem off_ok {i md x : Nat} {tg : List Tgt} {al ad dv fd} (hM : ∀ p, M.rng p
 /-- 805.10b/801.3: an attack declaration that changes the game attacks only living opponents
 (other team) within range -/
 theorem moved_atk {as : List (Nat × ATgt)} (hmv : mstep M R ctr cpy dest tgt legal X a s (.attack as) ≠ s)
-    {c q : Nat} (hm : (c, .pl q) ∈ as) : defOK M R.table.n (gOf s) s.pos.active q = true := by
+    {c q : Nat} (hm : (c, .pl q) ∈ as) : defOK M R.table.n (gOf s) (declaringController (gOf s) s.pos.active c) q = true := by
   cases hg : mgate M R.table.n s (.attack as)
   · exact absurd (refused M R ctr cpy dest tgt legal X a hg) hmv
   · simp only [mgate, List.all_eq_true] at hg; exact hg _ hm

@@ -222,19 +222,19 @@ variable (M : MP) (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Na
 active player may send each attacking creature at a different opponent in ONE declaration (or all at
 one): the gate passes the declaration to the real loop unchanged -/
 theorem multi_attack_ok (as : List (Nat × ATgt)) (hM : M.adjOnly = false) (hr : ∀ p, M.rng p = none)
-    (hall : ∀ x ∈ as, ∃ q, x.2 = .pl q ∧ q < R.table.n ∧ liveP (gOf s) q = true ∧ M.team s.pos.active ≠ M.team q) :
+    (hall : ∀ x ∈ as, ∃ q, x.2 = .pl q ∧ q < R.table.n ∧ liveP (gOf s) q = true ∧ M.team (declaringController (gOf s) s.pos.active x.1) ≠ M.team q) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = lstep R ctr cpy dest tgt legal X a s (.attack as) := by
   apply accepted_eq
   simp only [mgate, List.all_eq_true]
   intro x hx
   obtain ⟨q, e, hq, hl, ht⟩ := hall x hx
-  have hne : s.pos.active ≠ q := fun h => ht (by rw [h])
-  rw [e]; simp [atkIn, defOK, inR, hr, hM, hq, hl, ht, hne]
+  have hne : declaringController (gOf s) s.pos.active x.1 ≠ q := fun h => ht (by rw [h])
+  simp [attackIn, atkIn, e, defOf, defOK, inR, hr, hM, hq, hl, ht, hne]
 
 /-- THEOREM (802.2): every opponent of the active player still in the game is a defending player:
 an attack on any one of them is passed to the loop -/
 theorem opp_defending (c q : Nat) (hM : M.adjOnly = false) (hr : ∀ p, M.rng p = none)
-    (hq : q < R.table.n) (hl : liveP (gOf s) q = true) (ht : M.team s.pos.active ≠ M.team q) :
+    (hq : q < R.table.n) (hl : liveP (gOf s) q = true) (ht : M.team (declaringController (gOf s) s.pos.active c) ≠ M.team q) :
     mstep M R ctr cpy dest tgt legal X a s (.attack [(c, .pl q)]) = lstep R ctr cpy dest tgt legal X a s (.attack [(c, .pl q)]) :=
   multi_attack_ok M R ctr cpy dest tgt legal X a s _ hM hr (fun x hx => by
     simp at hx; subst hx; exact ⟨q, rfl, hq, hl, ht⟩)
@@ -312,15 +312,11 @@ theorem near_opp (left : Bool) (M : MP) (n : Nat) (g : Game) (a q : Nat) (h : ne
 next to the attacker, or a battle whose protector is not, can't be attacked: the game does not move -/
 theorem alt_adj_obj (M : MP) (R : Rules) (ctr cpy dest tgt legal X a) (s : FC) {as : List (Nat × ATgt)} {c : Nat}
     (t : ATgt) (hm : (c, t) ∈ as) (hM : M.adjOnly = true) (q : Nat)
-    (hq : (∃ i, t = .pw i ∧ ctrlOf (gOf s) i = some q) ∨ (∃ i, t = .battle i ∧ s.cc.prot i = some q) ∨ t = .pl q)
-    (h : dist (ring R.table.n (gOf s)) s.pos.active q ≠ 1) :
+    (hq : defOf (gOf s) s.cc.prot t = some q)
+    (h : dist (ring R.table.n (gOf s)) (declaringController (gOf s) s.pos.active c) q ≠ 1) :
     mstep M R ctr cpy dest tgt legal X a s (.attack as) = s := by
   apply refused M R ctr cpy dest tgt legal X a
-  apply all_false hm
-  rcases hq with ⟨i, rfl, hc⟩ | ⟨i, rfl, hc⟩ | rfl
-  · simp [atkIn, defOK, hM, h, hc]
-  · simp [atkIn, defOK, hM, h, hc]
-  · simp [atkIn, defOK, hM, h]
+  exact all_false hm (by simp [attackIn, atkIn, hq, defOK, hM, h])
 
 /-- THEOREM (800.4: multiplayer games continue after players leave): without teams, while two
 players are still in the game it goes on -/

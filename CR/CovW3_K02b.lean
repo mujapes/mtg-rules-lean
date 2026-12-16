@@ -881,6 +881,15 @@ private def teammateAttackDeclaration : FC :=
 #guard !teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.playerAttacks 0)
 #guard teammateAttackDeclaration.cc.c.ps.s.g.evs.contains (.attacksAlone 7 2)
 
+#guard
+  let range (seat : Nat) := if seat == 0 then some 0 else some 1
+  let rules : MultiR102.MP := { rng := range, team := (· % 2) }
+  let s := MultiR102.withMultiplayerCombatRanges rules
+    { alternatingTeamDamage with pos.step := .attackers, cc.atk := [] }
+  !MultiR102.inR rules 4 (MultiR102.gOf s) 0 3 &&
+    MultiR102.mgate rules 4 s (.attack [(7, .pl 3)]) &&
+    attackProposalOK 4 s [(7, .pl 3)]
+
 private def alternatingTeamBlocks : FC :=
   { alternatingTeamDamage with pos.step := .blockers, cc.blk := [], cc.blocksDeclared := false }
 
