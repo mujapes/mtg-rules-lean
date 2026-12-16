@@ -66,8 +66,10 @@ theorem bf_filter_rm (g : Game) (q : GO → Bool) :
 unchanged when the layer evaluation gives the same keywords. -/
 theorem attack_rm (g : Game) (ap : Nat) (hk : ∀ o, kw6 (rmPh g) o = kw6 g o) :
     eligible (rmPh g) ap = eligible g ap := by
-  unfold eligible
-  simp only [hk]
+  have exceptions (id : Nat) (permission : AttackException) :
+      attackAsThough (rmPh g) id permission = attackAsThough g id permission := rfl
+  unfold eligible attackTimingOK attackDefenderOK
+  simp only [hk, exceptions]
   exact congrArg _ (filter_rm _ (fun o h => by simp [onBf_ph o h]) g.objs)
 
 /-- THEOREM (702.26b): finding a permanent on the battlefield by id (targets, legality on resolution, damage) -/
