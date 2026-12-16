@@ -2410,7 +2410,7 @@ rule	class	status	theorem	needs	note
 702.183	heading	open			cited only in module header KwStationLoop
 702.183a	behaviour	proved	KwStationLoop.tiered_run		
 702.184	heading	open			cited only in module header KwStationLoop
-702.184a	behaviour	proved	KwStationLoop.station_run		
+702.184a	behaviour	proved-guarded	KwStationOne.one_refused; KwStationOne.station_entry_uses_recorded_creature; KwStationOne.station_reads_departed_creature_power		The configured station activation taps exactly one creature, and resolution can use the recorded stack entry and last battlefield power.
 702.184b	none	open		BK/702.184-Station	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
 702.184c	behaviour	partial	KwStationLoop.station_by_run	BK/702.184-Station	The resolving station effect can read the counter count through a supplied characteristic reader instead of power. Dispatching that reader from a static ability remains open.
 702.185	heading	open			cited only in module header KwVisitLoop

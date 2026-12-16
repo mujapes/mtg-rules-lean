@@ -1,4 +1,5 @@
 import CR.KwStationLoop
+import CR.CovSweep_Lki
 /-!
 # 702.184a station on the loop, completed (R31, GAPS 338 (1))
 
@@ -14,7 +15,7 @@ it as a parameter (CR/KwStationLoop.stationE).
 * stationR_none: no recorded single creature: nothing
 -/
 namespace CR.KwStationOne
-open CR CR.Gm CR.GameValid CR.GameValidAll CR.KwStationLoop
+open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.KwStationLoop
 
 def stationAb1 (m : Cost) : Ab := { stationAb m with one := true }
 
@@ -45,13 +46,40 @@ def tappedFor (g : Game) (src : Nat) : Option Nat :=
   | some [t] => some t
   | _ => none
 
+/-- 608.2h: after the tapped creature leaves, its last battlefield
+power is the value to use for station. -/
+def stationPower (g : Game) (creature : Nat) : Nat :=
+  match findBf g creature with
+  | some o => o.p.power
+  | none => ((CovSweep_Lki.lkiOf g creature).map (·.power)).getD 0
+
+/-- Resolution may use the tapped creature recorded on this stack
+entry, even if another activation has since used the same permanent. -/
+def stationForEntry (s : WG) (entry : Nat × Nat) (charge : Nat)
+    (value : Game → Nat → Nat := stationPower) : EffI :=
+  match recordedCrewMembers s entry with
+  | some [creature] => stationBy value entry.1 creature charge
+  | _ => .prims entry.1 []
+
+theorem station_entry_uses_recorded_creature (s : WG) (entry : Nat × Nat)
+    (charge creature : Nat) (recorded : recordedCrewMembers s entry = some [creature]) :
+    (stationForEntry s entry charge).run s.g =
+      prim entry.1 s.g (.ctr entry.1 charge (stationPower s.g creature)) := by
+  simp [stationForEntry, recorded, station_by_run]
+
+theorem station_reads_departed_creature_power (g : Game) (creature : Nat) (o : GO)
+    (found : findBf g creature = some o)
+    (gone : findBf (moveBf g creature .graveyard) creature = none) :
+    stationPower (moveBf g creature .graveyard) creature = o.p.power := by
+  simp [stationPower, gone, CovSweep_Lki.moveBf_lki g creature .graveyard o found]
+
 /-- 702.184a: put charge counters (kind ck) equal to the tapped creature's power on src -/
 def stationR (src ck : Nat) : EffI :=
-  .look (fun g => match tappedFor g src with | some t => powOf g t | none => 0) (fun n => .prims src [.ctr src ck n])
+  .look (fun g => match tappedFor g src with | some t => stationPower g t | none => 0) (fun n => .prims src [.ctr src ck n])
 
 /-- THEOREM (702.184a, 608.2h): the counters are the recorded creature's power as it resolves -/
 theorem stationR_run (src ck t : Nat) (g : Game) (h : tappedFor g src = some t) :
-    (stationR src ck).run g = prim src g (.ctr src ck (powOf g t)) := by
+    (stationR src ck).run g = prim src g (.ctr src ck (stationPower g t)) := by
   simp [stationR, EffI.run, runPrims, h]
 
 /-- no single recorded creature: no counters -/
