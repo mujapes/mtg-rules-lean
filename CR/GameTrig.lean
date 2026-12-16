@@ -189,11 +189,34 @@ theorem ktEvents_live_teammate (g : Game) (t : KT) (step active pl : Nat)
     have ha := seatAllowed_teammate g active pl hs hteam.symm hl
     simp [ktEvents, hs, ht, hm, he, ha]
 
+/-- The Siege subtype supplies this ability independently of printed
+keyword data. This flag is reserved for the engine's defeat row. -/
+def siegeDefeatFlag : Nat := 262
+
+def ktInstances (g : Game) (o : GO) (t : KT) : List (Nat × Nat) :=
+  let keywords := kwP6 g o
+  if t.flag == siegeDefeatFlag && onBf o && o.p.siege &&
+      (UNow.uNow g.tbase g o o.p.id).abP.isSome && !keywords.contains (siegeDefeatFlag, 0) then
+    keywords ++ [(siegeDefeatFlag, 0)]
+  else keywords
+
+theorem ktInstances_of_other_flag (g : Game) (o : GO) (t : KT)
+    (other : t.flag ≠ siegeDefeatFlag) : ktInstances g o t = kwP6 g o := by
+  simp [ktInstances, other]
+
+theorem ktInstances_contains (g : Game) (o : GO) (t : KT) (v : Nat × Nat)
+    (present : v ∈ kwP6 g o) : v ∈ ktInstances g o t := by
+  unfold ktInstances
+  dsimp only
+  split
+  · exact List.mem_append_left _ present
+  · exact present
+
 def ktChunk (g : Game) (e : Event) (o : GO) (j : Nat) (t : KT) : List (Waiting (Nat × Nat)) :=
   let events := (ktEvents g t e).filter (triggerEventInRange g o)
   let view := g.view
   let ctrl := trigCtl o
-  ((kwP6 g o).filter (fun v => v.1 == t.flag)).flatMap fun v =>
+  ((ktInstances g o t).filter (fun v => v.1 == t.flag)).flatMap fun v =>
     events.filterMap fun ev => (t.pat view o v.2 ev).map fun x => ⟨ctrl, (o.p.id, kwKey j v.2 ctrl x)⟩
 
 /-- The object's face is publicly known on the board this trigger
