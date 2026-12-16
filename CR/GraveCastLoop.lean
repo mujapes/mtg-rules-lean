@@ -6,13 +6,12 @@ import CR.GameFlashback
 * 601.3 "A player can begin to cast a spell only if a rule or effect allows that player to cast it";
   601.3e "If a rule or effect states that a spell can be cast only by paying an alternative cost ...".
 * 702.34a flashback, 702.138a escape, 702.180a harmonize: "You may cast this card from your graveyard"
-  for an alternative cost; 702.133a jump-start and 702.81a retrace: from the graveyard for its mana cost
-  plus an additional cost. Flashback, jump-start and harmonize add: "If the [...] cost was paid, exile
+  for an alternative cost; 702.133a jump-start and 702.81a retrace: from the graveyard with an additional discard cost. Flashback, jump-start and harmonize add: "If the [...] cost was paid, exile
   this card instead of putting it anywhere else any time it would leave the stack."
 
-On the loop: card data `Rules.gyc nm = some (alt, ex)`; the castC input looks the card up on the board
+On the loop: card data `Rules.gyc nm = some (alt, ex)` uses `none` for permissions with no prescribed cost; the castC input looks the card up on the board
 `gyP` (its owner's permission row [pl, id] in Game.ext 10 added only when nothing else lets pl cast it),
-forces the alternative cost (`gyChoiceOK`), and as the cast goes through `castMark` records the row and,
+checks any prescribed cost (`gyChoiceOK`), and as the cast goes through `castMark` records the row and,
 for an exiling permission, the row [spell id] in Game.ext 11 that `leaveStack` reads (`exZ`).
 For retrace and jump-start, `fcCastAct` pays the selected discard before collecting triggers.
 A failed payment returns the original cast-loop state.
@@ -91,17 +90,32 @@ card in a graveyard through the graveyard permission: the row is written only by
 theorem no_row (g : Game) (pl i : Nat) (h : gycFor g pl i = false) : findGyc g pl i = none := by
   unfold findGyc; rw [if_neg (by simp [h])]
 
-/-- 601.3e/118.9a: from the graveyard the spell is cast for exactly the permission's alternative cost
-(none = its mana cost) -/
-theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (p : Option Nat × Bool)
-    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some p)
+/-- 601.3e/118.9a: when the permission prescribes an alternative cost,
+the announced cost must match it unless another permission applies. -/
+theorem gy_alt (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (j : Nat) (exile : Bool)
+    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (some j, exile))
     (noMayhem : mayhemPermission R g pl i nm = none) :
-    gyChoiceOK R g pl i nm alt = true ↔ alt = p.1 := by
-  by_cases sameCost : alt = p.1
+    gyChoiceOK R g pl i nm alt = true ↔ alt = some j := by
+  by_cases cost : alt = some j
   · subst alt
     simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
-  · have reversed : p.1 ≠ alt := Ne.symm sameCost
-    simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, sameCost, reversed]
+  · simp [gyChoiceOK, hu, gyPermissionAtCost, hp, noMayhem, cost, Ne.symm cost]
+
+/-- Retrace and jump-start do not prescribe a particular mana payment.
+The ordinary cost legality check still applies to the announced cost. -/
+theorem gy_no_prescribed_cost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) (exile : Bool)
+    (hu : gyUse R g pl i = true) (hp : R.gyc nm = some (none, exile))
+    (notReserved : mayhemChoiceOK R nm alt = true) :
+    gyChoiceOK R g pl i nm alt = true := by
+  cases alt with
+  | none => simp [gyChoiceOK, hu, gyPermissionAtCost, hp]
+  | some j =>
+    cases mayhem : mayhemPermission R g pl i nm with
+    | none => simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, notReserved]
+    | some p =>
+      obtain ⟨cost, flag⟩ := p
+      by_cases matchCost : cost = some j <;>
+        simp [gyChoiceOK, hu, gyPermissionAtCost, hp, mayhem, matchCost, notReserved]
 
 /-- 702.34a: the graveyard alternative cost (a flashback cost) is not a way to cast the card from
 anywhere else -/

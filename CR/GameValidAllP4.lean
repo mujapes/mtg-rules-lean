@@ -160,20 +160,23 @@ def mayhemPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat
 def gyPermission (R : Rules) (g : Game) (pl i nm : Nat) : Option (Option Nat × Bool) :=
   (R.gyc nm).orElse fun _ => mayhemPermission R g pl i nm
 
-/-- The announced cost selects among permissions with different costs. -/
+def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
+  match R.mayhem nm with
+  | some (some j) => alt != some j
+  | _ => true
+
+/-- A graveyard permission with no prescribed cost can use another
+available cost. A matching permission with a prescribed cost takes
+precedence over that permission's fallback. -/
 def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
   ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
-    (mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)
+    ((mayhemPermission R g pl i nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
+      (R.gyc nm).filter (fun permission => permission.1.isNone && mayhemChoiceOK R nm alt)
 
 @[simp] theorem gyPermission_of_gyc (R : Rules) (g : Game) (pl i nm : Nat)
     (permission : Option Nat × Bool) (h : R.gyc nm = some permission) :
     gyPermission R g pl i nm = some permission := by
   simp [gyPermission, h]
-
-def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
-  match R.mayhem nm with
-  | some (some j) => alt != some j
-  | _ => true
 
 /-- the graveyard card pl owns with id i, if its card data gives it a graveyard permission (Rules.gyc) -/
 def gyObj (R : Rules) (g : Game) (pl i : Nat) : Option GO :=
@@ -1457,15 +1460,15 @@ def keepKOnAdvance (source destination : Step) (c : CS) : Nat → Nat :=
   keepK (inCombatS source &&
     (inCombatS destination && decide (destination ≠ .beginCombat) || decide (destination = .endCombat))) c
 
-/-- 702.81a and 702.133a: the static mana-cost graveyard permission
-requires a land discard for retrace and any card for jump-start.
-Mayhem and permissions with alternative costs have no such discard. -/
+/-- 702.81a and 702.133a: retrace requires a land discard and jump-start
+requires any card. The discard follows the permission used, including
+when the caster pays a separate alternative cost. -/
 def graveDiscardRequired (R : Rules) (g : Game) (pl card name : Nat)
     (alt : Option Nat) : Option Bool :=
-  if gyUse R g pl card && alt.isNone then
-    match R.gyc name with
-    | some (none, exile) => some (!exile)
-    | _ => none
+  if gyUse R g pl card then
+    match R.gyc name, gyPermissionAtCost R g pl card name alt with
+    | some (none, exile), some (none, _) => some (!exile)
+    | _, _ => none
   else none
 
 def graveDiscardChoiceTag : Nat := 210
@@ -1482,6 +1485,10 @@ def graveDiscardPayment (R : Rules) (g : Game) (pl id : Nat) (land : Bool) : Opt
     qualifiedDiscardPayment g pl id (fun o => R.isLand o.p.name || o.p.ctype.testBit SB.CT.land)
   else discardPayment g pl id
 
+/-- Jump-start checks the characteristics of the resulting spell. -/
+def jumpStartSpellOK (g : Game) (spell : Nat) : Bool :=
+  (findStack g spell).any fun o => (l1 g o.p).nonperm
+
 /-- Commit the discard only after the announced spell reaches the stack.
 The original move and the discard then share one trigger window. -/
 def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
@@ -1493,7 +1500,8 @@ def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat �
   | some land => do
     let id ← choice
     let cast := capply R ctr cpy dest tgt legal X move cc
-    if cast.c.ps.s.stack != (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack then none else
+    if !(cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack &&
+        (land || jumpStartSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh)) then none else
     let effect ← graveDiscardPayment R cast.c.ps.s.g pl id land
     let paid := { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c }
     some (fcAfterMove R ctr cpy dest tgt legal X ap move cc paid)
@@ -1728,7 +1736,8 @@ theorem fcCastAct_cases (R ctr cpy dest tgt legal X ap pl card required choice c
     | some id =>
       let move := CMove.t (.base (.cast pl card))
       let cast := capply R ctr cpy dest tgt legal X move cc
-      change (if cast.c.ps.s.stack != (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack then none
+      change (if !(cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack &&
+          (land || jumpStartSpellOK cast.c.ps.s.g cc.c.ps.s.g.fresh)) then none
         else (graveDiscardPayment R cast.c.ps.s.g pl id land).bind fun effect =>
           some (fcAfterMove R ctr cpy dest tgt legal X ap move cc
             { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c })) = some result at success

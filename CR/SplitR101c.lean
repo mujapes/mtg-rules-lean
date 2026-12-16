@@ -31,12 +31,13 @@ theorem prepare_only_normal (R ctr cpy dest tgt legal X a) (s : FC) (j md x : Na
     fcstepF R ctr cpy dest tgt legal X a s (.castC j md x tg alt adds dv fd) = s :=
   (CovR96b.prepare_never_alt R ctr cpy dest tgt legal X a s j md x tg alt adds dv fd o n hd ho hn hl).1 k hk
 
-/-- 702.81a: retrace casts from the graveyard paying the mana cost (no alternative cost) -/
-theorem retrace_mana_cost (R : Rules) (kw : Nat → Option KwGraveCast.GyKw) (hR : R.gyc = KwGraveCast.gycOf kw) (g : Game) (pl i nm : Nat)
-    (hk : kw nm = some .retrace) (hu : gyUse R g pl i = true) (alt : Option Nat)
-    (noMayhem : mayhemPermission R g pl i nm = none) :
-    gyChoiceOK R g pl i nm alt = true ↔ alt = none :=
-  KwGraveCast.mana_cost_from_gy R kw hR g pl i nm (Or.inr hk) hu alt noMayhem
+/-- 702.81a: retrace allows the ordinary cost or an otherwise legal
+alternative cost, with a land discarded in either case. -/
+theorem retrace_cast_cost (R : Rules) (kw : Nat → Option KwGraveCast.GyKw) (hR : R.gyc = KwGraveCast.gycOf kw)
+    (g : Game) (pl i nm : Nat) (hk : kw nm = some .retrace) (hu : gyUse R g pl i = true) (alt : Option Nat)
+    (notReserved : mayhemChoiceOK R nm alt = true) :
+    gyChoiceOK R g pl i nm alt = true :=
+  KwGraveCast.cost_from_gy R kw hR g pl i nm (Or.inr hk) hu alt notReserved
 
 /-- 717.2d: a permanent with no level has level 1 -/
 theorem no_level_is_one (g : Game) (t : Nat) (o : GO)
