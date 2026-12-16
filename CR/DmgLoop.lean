@@ -102,12 +102,33 @@ theorem damagePlayer_objs (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
   · simp only [damageWithoutLifeLoss, cdmRec_eq, ReplGame.wbG]; split <;> rfl
   · simp only [prim]; split <;> rfl
 
-/-- Infect replaces life loss with a placement of poison counters. -/
+/-- Damage with infect still happened when poison placement was prohibited. -/
+def infectDamageWithoutPoison (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :=
+  let event := ReplOne.REv.prim src (.poison pl n)
+  let after := ReplGame.wbG (ReplGame.traceG g event) g
+  { after with
+    pls := cdmPls g src pl n cmb g.pls
+    evs := g.evs ++ [.dmgPl src pl n cmb] }
+
+/-- Infect proposes poison counters instead of life loss. A prohibition
+cancels placement without canceling combat damage or its other results. -/
 def infectDamagePlayer (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) : Game :=
-  stampSpecialCounter
+  if ReplGame.costProhibited g (.prim src (.poison pl n)) then
+    infectDamageWithoutPoison src g pl n cmb
+  else stampSpecialCounter
     { g with
       pls := cdmPls g src pl n cmb (g.pls.modify pl (fun q => { q with poison := q.poison + n }))
       evs := g.evs ++ [.dmgPl src pl n cmb] } pl .poison
+
+@[simp] theorem infectDamagePlayer_evs (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool) :
+    (infectDamagePlayer src g pl n cmb).evs = g.evs ++ [.dmgPl src pl n cmb] := by
+  unfold infectDamagePlayer; split <;> rfl
+
+theorem infectDamagePlayer_prohibited (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
+    (blocked : ReplGame.costProhibited g (.prim src (.poison pl n)) = true) (seat : Nat) :
+    ((infectDamagePlayer src g pl n cmb).pls[seat]?).map (·.poison) =
+      (g.pls[seat]?).map (·.poison) := by
+  simp [infectDamagePlayer, blocked, infectDamageWithoutPoison, cdmPls_poison]
 
 /-- Damage that places minus counters renews their kind's timestamp. A shield
 prevents both the damage event and the placement. -/
@@ -338,7 +359,10 @@ theorem primD_dkeeps (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : DKeeps g
           infectDamagePlayer src g pl n cmb
           else damagePlayer src g pl n cmb) := by
         split
-        · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
+        · unfold infectDamagePlayer; split
+          · simp only [infectDamageWithoutPoison, ReplGame.wbG]
+            split <;> exact ⟨rfl, rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+          · exact ⟨rfl, rfl, Nat.le_succ _, rfl, rfl, rfl⟩
         · exact damagePlayer_dkeeps _ _ _ _ _
       have h2 := h1.trans (toxG_dkeeps sp pl cmb _)
       split

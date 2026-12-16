@@ -338,7 +338,10 @@ theorem primD_seats {n : Nat} (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) (
           (infectDamagePlayer src g pl k c)
           else damagePlayer src g pl k c) := by
         split
-        · exact fun x hx => h x hx
+        · unfold infectDamagePlayer; split
+          · simp only [infectDamageWithoutPoison, ReplGame.wbG]
+            split <;> exact fun x hx => h x hx
+          · exact fun x hx => h x hx
         · exact damagePlayer_seats _ _ _ _ _ h
       have h2 := toxG_seats sp pl c _ h1
       split

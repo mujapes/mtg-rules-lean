@@ -28,19 +28,25 @@ theorem infect_cmd_recorded (sp : SB.Perm) (src : Nat) (g : Game) (pl n k : Nat)
   have hkey : cmdKey g src = some k := by simp [cmdKey, ho, ht, hc, hk]
   simp only [SB.Perm.has] at hi hl
   simp only [primD, hn, hv, false_or, Bool.not_true, Bool.false_eq_true, ite_false, SB.Perm.has, hi, hl, ite_true]
+  have record :
+      ((infectDamagePlayer src g pl n true).pls[pl]?).map (fun q => total q.cdm k) =
+        some (total p.cdm k + n) := by
+    unfold infectDamagePlayer; split <;>
+      simp [infectDamageWithoutPoison, cdmPls, hkey, hp, total_add]
   unfold toxG; split
   · dsimp only
     split
-    · unfold ReplGame.wbG; split <;> simp [infectDamagePlayer, cdmPls, hkey, hp, total_add]
-    · simp [infectDamagePlayer, cdmPls, hkey, hp, total_add]
-  · simp [infectDamagePlayer, cdmPls, hkey, hp, total_add]
+    · unfold ReplGame.wbG; split <;> exact record
+    · simpa [List.getElem?_modify] using record
+  · exact record
 
 /-- THEOREM (903.10a): ... and the poison is still given (702.90b): both results of the one event -/
 theorem infect_cmd_poison (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0)
-    (ht : toxOf sp = 0) (hv : liveP g pl = true) :
+    (ht : toxOf sp = 0) (hv : liveP g pl = true)
+    (allowed : ReplGame.costProhibited g (.prim src (.poison pl n)) = false) :
     ((primD sp src g (.dmgPl pl n cmb)).pls[pl]?).map (·.poison) = (g.pls[pl]?).map (·.poison + n) :=
-  (CR.KwR98g.infect_no_life_loss sp src g pl n cmb hi hl hn ht hv pl).2
+  (CR.KwR98g.infect_no_life_loss sp src g pl n cmb hi hl hn ht hv allowed pl).2
 
 /-- THEOREM (400.4b, 311.2, 312.2, 313.2, 314.2, 315.3, 111.8): "move card t to zone z" changes
 nothing when every object named t fails the move's zone filter -/

@@ -67,6 +67,16 @@ example :
     (poisonV g 1, (g.pls[1]?).map (·.life), g.evs.contains (.dmgPl 4 1 3 true)) =
       (0, some 12, true) := by decide
 
+example :
+    let source : SB.Perm :=
+      { id := 4, ctrl := 3, tough := 2, damage := 0, dt := false, legend := false,
+        name := 4, kwp := [(toxBit, 2)], kw := 2 ^ SB.Flag.infect }
+    let first := primD source 4 protectedToxicPool (.dmgPl 1 3 true)
+    let second := primD source 4 first (.dmgPl 3 3 true)
+    (poisonV second 1, poisonV second 3, (second.pls[1]?).map (·.life),
+      second.evs.contains (.dmgPl 4 1 3 true)) =
+      (0, 5, some 15, true) := by decide
+
 /-- 702.164c + 702.90b: toxic and infect together: both give poison (n from infect, then the toxic value) -/
 theorem toxic_infect (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat)
     (hi : sp.has Flag.infect = true) (hl : sp.has Flag.lifelink = false) (hn : n ≠ 0) (hv : liveP g pl = true) :

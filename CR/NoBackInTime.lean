@@ -69,7 +69,7 @@ theorem primD_prefix (sp : SB.Perm) (src : Nat) (g : Game) (q : Prim) : g.evs <+
           (infectDamagePlayer src g pl n cmb)
           else damagePlayer src g pl n cmb).evs := by
         split
-        · exact List.prefix_append _ _
+        · rw [infectDamagePlayer_evs]; exact List.prefix_append _ _
         · exact damagePlayer_prefix _ _ _ _ _
       have h2 := h1.trans (by rw [toxG_evs]; exact List.prefix_refl _ :
         (if sp.has Flag.infect then

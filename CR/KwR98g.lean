@@ -65,11 +65,12 @@ theorem infect_damage (sp : SB.Perm) (src : Nat) (g : Game) (t n : Nat) (hf : sp
 player's life total change; the damaged player gets that many poison counters -/
 theorem infect_no_life_loss (sp : SB.Perm) (src : Nat) (g : Game) (pl n : Nat) (cmb : Bool)
     (hi : sp.has SB.Flag.infect = true) (hl : sp.has SB.Flag.lifelink = false) (hn : n ≠ 0)
-    (ht : toxOf sp = 0) (hv : liveP g pl = true) (q : Nat) :
+    (ht : toxOf sp = 0) (hv : liveP g pl = true)
+    (allowed : ReplGame.costProhibited g (.prim src (.poison pl n)) = false) (q : Nat) :
     ((primD sp src g (.dmgPl pl n cmb)).pls[q]?).map (·.life) = (g.pls[q]?).map (·.life) ∧
     ((primD sp src g (.dmgPl pl n cmb)).pls[pl]?).map (·.poison) = (g.pls[pl]?).map (·.poison + n) := by
   rw [rd_infect_player sp src g pl n cmb hi hl hn ht hv]
-  simp only [infectDamagePlayer, stampSpecialCounter_pls]
+  simp only [infectDamagePlayer, allowed, Bool.false_eq_true, ite_false, stampSpecialCounter_pls]
   constructor
   · simp only [cdmPls_life, List.getElem?_modify]; split <;> cases g.pls[q]? <;> simp
   · simp only [cdmPls_poison, List.getElem?_modify]; cases g.pls[pl]? <;> simp
