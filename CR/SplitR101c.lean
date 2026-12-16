@@ -36,7 +36,7 @@ alternative cost, with a land discarded in either case. -/
 theorem retrace_cast_cost (R : Rules) (kw : Nat → Option KwGraveCast.GyKw) (hR : R.gyc = KwGraveCast.gycOf kw)
     (g : Game) (pl i nm : Nat) (hk : kw nm = some .retrace) (hu : gyUse R g pl i = true) (alt : Option Nat)
     (notReserved : mayhemChoiceOK R nm alt = true)
-    (automatic : extraGraveCastChoice g pl i = none) :
+    (automatic : graveCastChoice g pl i = none) :
     gyChoiceOK R g pl i nm alt = true :=
   KwGraveCast.cost_from_gy R kw hR g pl i nm (Or.inr hk) hu alt notReserved automatic
 

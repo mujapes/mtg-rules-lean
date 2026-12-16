@@ -148,7 +148,7 @@ def tags : List Nat := [
   CR.GameValidAll.hybridCastChoiceTag,
   CR.GameValidAll.graveDiscardChoiceTag,
   CR.GameValidAll.extraGraveCastTag,
-  CR.GameValidAll.extraGraveCastChoiceTag,
+  CR.GameValidAll.graveCastChoiceTag,
   CR.GameValidStack.resolvingAbilityControllerTag,
   CR.GameValidAll.turnResolutionStartTag,
   Gm.activationXChoiceTag,

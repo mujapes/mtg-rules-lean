@@ -179,12 +179,13 @@ def mayhemChoiceOK (R : Rules) (nm : Nat) (alt : Option Nat) : Bool :=
   | some (some j) => alt != some j
   | _ => true
 
-def extraGraveCastChoiceTag : Nat := 212
+def graveCastChoiceTag : Nat := 212
 
-/-- Explicitly select one of the object's additional fixed-cost permissions.
-The row is [owner, card id, permission index]. -/
-def extraGraveCastChoice (g : Game) (pl i : Nat) : Option (List Int) :=
-  (g.ext extraGraveCastChoiceTag).find? (fun row => row.take 2 == [Int.ofNat pl, Int.ofNat i])
+/-- Choose the graveyard permission for this cast. The row is
+[owner, card id, source]. Printed is -2, Mayhem is -1, and a nonnegative
+source is the index of an additional fixed-cost permission. -/
+def graveCastChoice (g : Game) (pl i : Nat) : Option (List Int) :=
+  (g.ext graveCastChoiceTag).find? (fun row => row.take 2 == [Int.ofNat pl, Int.ofNat i])
 
 def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int → Option (Option Nat × Bool)
   | [_, _, .ofNat index] => do
@@ -196,7 +197,10 @@ def selectedExtraGraveCast (g : Game) (pl i : Nat) (alt : Option Nat) : List Int
 available cost. A matching permission with a prescribed cost takes
 precedence over that permission's fallback. -/
 def gyPermissionAtCost (R : Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat) : Option (Option Nat × Bool) :=
-  match extraGraveCastChoice g pl i with
+  match graveCastChoice g pl i with
+  | some [_, _, -2] =>
+    (R.gyc nm).filter (fun p => p.1 == alt || (p.1.isNone && mayhemChoiceOK R nm alt))
+  | some [_, _, -1] => (mayhemPermission R g pl i nm).filter (fun p => p.1 == alt)
   | some row => selectedExtraGraveCast g pl i alt row
   | none =>
     ((R.gyc nm).filter (fun permission => permission.1 == alt)).orElse fun _ =>
@@ -1497,7 +1501,7 @@ requires any card. The discard follows the permission used, including
 when the caster pays a separate alternative cost. -/
 def graveDiscardRequired (R : Rules) (g : Game) (pl card name : Nat)
     (alt : Option Nat) : Option Bool :=
-  if gyUse R g pl card then
+  if gyUse R g pl card && !(graveCastChoice g pl card == some [Int.ofNat pl, Int.ofNat card, -1]) then
     match R.gyc name, gyPermissionAtCost R g pl card name alt with
     | some (none, exile), some (none, _) => some (!exile)
     | _, _ => none

@@ -72,7 +72,7 @@ theorem beam_loop_one (R : GameValid.Rules) (canBeam pick) (hR : R.xret = beamX 
 new spell (id g.fresh) in ext 11, so exZ sends it to exile whatever zone it would go to -/
 theorem beam_exiled (R : GameValid.Rules) (g : Game) (pl i nm : Nat) (alt : Option Nat)
     (hg : R.gyc nm = some (alt, true)) (hu : GameValidAll.gyUse R g pl i = true)
-    (automatic : GameValidAll.extraGraveCastChoice g pl i = none) (z : Zone) :
+    (automatic : GameValidAll.graveCastChoice g pl i = none) (z : Zone) :
     GameValidAll.gxOf R g pl i nm alt = some (pl, i, true) ∧
     GameValidStack.exZ (GameValidAll.gyMark (some (pl, i, true)) g) g.fresh z = .exile := by
   refine ⟨by simp [GameValidAll.gxOf, GameValidAll.gyPermissionAtCost, automatic, hu, hg], ?_⟩
