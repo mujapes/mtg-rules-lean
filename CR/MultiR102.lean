@@ -43,7 +43,7 @@ def inR (M : MP) (n : Nat) (g : Game) (a b : Nat) : Bool :=
 
 def ctrlOf (g : Game) (i : Nat) : Option Nat := (g.objs.find? (·.p.id == i)).map (·.p.ctrl)
 
-/-- 801.2d: an object is in range iff its controller is -/
+/-- 801.2d: the controller-based range test, available with just the game state. -/
 def objIn (M : MP) (n : Nat) (g : Game) (a i : Nat) : Bool :=
   match ctrlOf g i with
   | some c => inR M n g a c
@@ -52,6 +52,24 @@ def objIn (M : MP) (n : Nat) (g : Game) (a i : Nat) : Bool :=
 def tgtIn (M : MP) (n : Nat) (g : Game) (a : Nat) : Tgt → Bool
   | .pl q => inR M n g a q
   | .obj i => objIn M n g a i
+
+/-- 801.2d: a battlefield battle is also within range through its protector. -/
+def battleProtectorInRange (M : MP) (n : Nat) (s : FC) (player battle : Nat) : Bool :=
+  let g := gOf s
+  (permOf g battle).any (·.hasType SB.CT.battle) &&
+    (protNow g s.cc.prot battle).any (inR M n g player)
+
+def objectInRange (M : MP) (n : Nat) (s : FC) (player id : Nat) : Bool :=
+  objIn M n (gOf s) player id || battleProtectorInRange M n s player id
+
+def targetInRange (M : MP) (n : Nat) (s : FC) (player : Nat) : Tgt → Bool
+  | .pl opponent => tgtIn M n (gOf s) player (.pl opponent)
+  | .obj id => objectInRange M n s player id
+
+theorem battle_target_in_protector_range (M : MP) (n : Nat) (s : FC) (player battle : Nat)
+    (reachable : battleProtectorInRange M n s player battle = true) :
+    targetInRange M n s player (.obj battle) = true := by
+  simp [targetInRange, objectInRange, reachable]
 
 /-- 801.3, 805.10a, 809.3c: q is a player a may attack (or whose permanents a may attack) -/
 def defOK (M : MP) (n : Nat) (g : Game) (a q : Nat) : Bool :=
@@ -93,10 +111,10 @@ theorem reselection_battle_requires_reachable_protector (M : MP) (n : Nat) (s : 
 
 def mgate (M : MP) (n : Nat) (s : FC) : FIn → Bool
   | .attack as => as.all (fun x => atkIn M n s s.pos.active x.2)
-  | .castC _ _ _ tg _ _ _ _ => tg.all (tgtIn M n (gOf s) s.cc.c.ps.holder)
-  | .m (.cast pl _) tg => (tg.getD []).all (tgtIn M n (gOf s) pl)
-  | .m (.act pl src _ _) tg => objIn M n (gOf s) pl src && (tg.getD []).all (tgtIn M n (gOf s) pl)
-  | .m (.mana pl src _ _) _ => objIn M n (gOf s) pl src
+  | .castC _ _ _ tg _ _ _ _ => tg.all (targetInRange M n s s.cc.c.ps.holder)
+  | .m (.cast pl _) tg => (tg.getD []).all (targetInRange M n s pl)
+  | .m (.act pl src _ _) tg => objectInRange M n s pl src && (tg.getD []).all (targetInRange M n s pl)
+  | .m (.mana pl src _ _) _ => objectInRange M n s pl src
   | _ => true
 
 /-- Publish the multiplayer range settings to the combat state once
@@ -247,7 +265,9 @@ theorem battle_range_follows_protector :
     inR options 4 g 0 1 = true ∧ inR options 4 g 0 2 = false ∧
       atkIn options 4 s 0 (.battle 9) = true ∧
       reselectionInRange options 4 combat (5, .battle 9) = true ∧
-      reatkOK configured (5, .battle 9) = true := by decide
+      reatkOK configured (5, .battle 9) = true ∧
+      targetInRange options 4 s 0 (.obj 9) = true ∧
+      mgate options 4 s (.castC 12 0 0 [.obj 9] none [] [] false) = true := by decide
 
 section thms
 variable {M : MP} {R : Rules} {ctr cpy : (Nat × Nat) → Option Nat} {dest : Nat → Zone}
@@ -307,30 +327,30 @@ theorem no_opp_no_attack {as : List (Nat × ATgt)} (hne : as ≠ [])
 theorem tgt_pl_out {i md x q : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.pl q ∈ tg)
     (h : inR M R.table.n (gOf s) s.cc.c.ps.holder q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [tgtIn, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [targetInRange, tgtIn, h]))
 
-/-- 801.2/801.4: nor an object whose controller is outside that range -/
-theorem tgt_obj_out {i md x o c : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.obj o ∈ tg)
-    (hc : ctrlOf (gOf s) o = some c) (h : inR M R.table.n (gOf s) s.cc.c.ps.holder c = false) :
+/-- 801.2/801.4: an object outside the caster's range cannot be targeted. -/
+theorem tgt_obj_out {i md x o : Nat} {tg : List Tgt} {al ad dv fd} (hm : Tgt.obj o ∈ tg)
+    (h : objectInRange M R.table.n s s.cc.c.ps.holder o = false) :
     mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) = s :=
-  refused M R ctr cpy dest tgt legal X a (all_false hm (by simp [tgtIn, objIn, hc, h]))
+  refused M R ctr cpy dest tgt legal X a (all_false hm (by simpa [targetInRange] using h))
 
 /-- 801.4: an ability's chosen targets obey the same range -/
 theorem act_tgt_out {pl src k : Nat} {cs : List Nat} {tg : List Tgt} {q : Nat} (hm : Tgt.pl q ∈ tg)
     (h : inR M R.table.n (gOf s) pl q = false) :
     mstep M R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) (some tg)) = s := by
   apply refused; simp only [mgate, Option.getD_some, Bool.and_eq_false_iff]
-  exact Or.inr (all_false hm (by simp [tgtIn, h]))
+  exact Or.inr (all_false hm (by simp [targetInRange, tgtIn, h]))
 
 /-- 801.6: a player can't activate abilities of an object outside their range of influence -/
 theorem act_out {pl src k : Nat} {cs : List Nat} {tg : Option (List Tgt)}
-    (h : objIn M R.table.n (gOf s) pl src = false) :
+    (h : objectInRange M R.table.n s pl src = false) :
     mstep M R ctr cpy dest tgt legal X a s (.m (.act pl src k cs) tg) = s := by
   apply refused; simp [mgate, h]
 
 /-- 801.6 (mana abilities are activated abilities, 605.1a) -/
 theorem mana_out {pl src k : Nat} {py : Bool} {tg : Option (List Tgt)}
-    (h : objIn M R.table.n (gOf s) pl src = false) :
+    (h : objectInRange M R.table.n s pl src = false) :
     mstep M R ctr cpy dest tgt legal X a s (.m (.mana pl src k py) tg) = s := by
   apply refused; simp [mgate, h]
 
@@ -345,7 +365,7 @@ theorem self_ok {i md x : Nat} {al ad dv fd} :
     mstep M R ctr cpy dest tgt legal X a s (.castC i md x [.pl s.cc.c.ps.holder] al ad dv fd) =
       lstep R ctr cpy dest tgt legal X a s (.castC i md x [.pl s.cc.c.ps.holder] al ad dv fd) := by
   apply accepted_eq
-  simp only [mgate, tgtIn, inR, List.all_cons, List.all_nil, Bool.and_true]
+  simp only [mgate, targetInRange, tgtIn, inR, List.all_cons, List.all_nil, Bool.and_true]
   split
   · rfl
   · exact self_in_range _ _ _
@@ -359,10 +379,10 @@ theorem off_ok {i md x : Nat} {tg : List Tgt} {al ad dv fd} (hM : ∀ p, M.rng p
   simp only [mgate, List.all_eq_true]
   intro t ht
   cases t with
-  | pl q => simp [tgtIn, inR, hM]
+  | pl q => simp [targetInRange, tgtIn, inR, hM]
   | obj o =>
     have := hc o ht
-    simp only [tgtIn, objIn]; split
+    simp only [targetInRange, objectInRange, objIn]; split
     · simp [inR, hM]
     · simp_all
 
@@ -377,7 +397,7 @@ theorem moved_atk {as : List (Nat × ATgt)} (hmv : mstep M R ctr cpy dest tgt le
 /-- 801.4/801.5a: a cast that changes the game chose only targets within the caster's range -/
 theorem moved_tgt {i md x : Nat} {tg : List Tgt} {al ad dv fd}
     (hmv : mstep M R ctr cpy dest tgt legal X a s (.castC i md x tg al ad dv fd) ≠ s) {t : Tgt} (ht : t ∈ tg) :
-    tgtIn M R.table.n (gOf s) s.cc.c.ps.holder t = true := by
+    targetInRange M R.table.n s s.cc.c.ps.holder t = true := by
   cases hg : mgate M R.table.n s (.castC i md x tg al ad dv fd)
   · exact absurd (refused M R ctr cpy dest tgt legal X a hg) hmv
   · simp only [mgate, List.all_eq_true] at hg; exact hg _ ht
@@ -396,13 +416,13 @@ theorem emp_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps
     (hd : dist (combatRangeRing R.table.n (gOf s)) s.cc.c.ps.holder q ≤ 2) :
     mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) =
       lstep R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) := by
-  apply accepted_eq; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
+  apply accepted_eq; simp [mgate, targetInRange, tgtIn, inR, empMP, he, inRange, hd]
 
 /-- 809.3a: a general does not -/
 theorem gen_no_reach2 {emp team} {i md x q : Nat} {al ad dv fd} (he : emp s.cc.c.ps.holder = false)
     (hd : dist (combatRangeRing R.table.n (gOf s)) s.cc.c.ps.holder q = 2) :
     mstep (empMP emp team) R ctr cpy dest tgt legal X a s (.castC i md x [.pl q] al ad dv fd) = s := by
-  apply refused; simp [mgate, tgtIn, inR, empMP, he, inRange, hd]
+  apply refused; simp [mgate, targetInRange, tgtIn, inR, empMP, he, inRange, hd]
 end emp
 
 end CR.MultiR102

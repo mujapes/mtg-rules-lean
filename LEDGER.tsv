@@ -2904,7 +2904,7 @@ rule	class	status	theorem	needs	note
 801.2a	behaviour	proved	MiscM.neighbour_in_range		R112: restated on the machine (MiscM.neighbour_in_range)
 801.2b	behaviour	proved	MiscM.self_in_range		R112: restated on the machine (MiscM.self_in_range)
 801.2c	behaviour	partial	GameValidAll.withXqT_combat_range_rows; CovW3_K02b.same_turn_keeps_combat_range_ring; MultiR102.four_seat_reselection_range_gap	B2	Configured runs use a start-of-turn seating snapshot. The four-seat regression keeps a player out of range after a mid-turn departure, keeps that result when the options are reapplied, and finds the player in range at the next turn. The canonical loop also refreshes the snapshot when the new turn skips untap. States without a snapshot fall back to live seating.
-801.2d	behaviour	proved	MultiR102.atk_battle_out	B2	
+801.2d	behaviour	proved-guarded	MultiR102.battle_target_in_protector_range; MultiR102.battle_range_follows_protector	Multiplayer gate with a current protection assignment	Battlefield battles are in range through either their controller or their protector. The casting and activation gate reads the current protection assignment.
 801.3	behaviour	proved-guarded	CovR95a.accepted_attack_in_range; MultiR102.battle_range_follows_protector; AttackTgt.attacked_in_range	Configured range option	The canonical declaration checks each attacker’s range. For a battle, the player who protects it determines eligibility.
 801.4	behaviour	proved	MultiR102.tgt_pl_out	B2	
 801.5	behaviour	open		B2	
