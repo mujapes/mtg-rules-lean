@@ -58,31 +58,31 @@ theorem room_spell_copy_doors (s : WG) (c : Option Nat) (o : GO)
   cases hn : o.nrm <;> simp_all [roomDoors, spellCopyObject]
 
 theorem room_enters_from_elsewhere_locked (g : Game) (o : GO) (p : SB.Perm)
-    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (layout : o.lay = Lay.split) (normal : o.nrm.isSome = true) (permanent : p.nonperm = false)
     (visible : faceDownEntry g o = false) (origin : o.zone ≠ .stack) :
     (entO g o .battlefield p).des.contains roomLeftUnlocked = false ∧
       (entO g o .battlefield p).des.contains roomRightUnlocked = false := by
   have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
-  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, lr, Ne.symm lr]
+  simp [entO, roomEntryDesignations, stripRoomDesignations, layout, normal, permanent, visible, origin, lr, Ne.symm lr]
 
 theorem room_enters_from_left_spell (g : Game) (o : GO) (p : SB.Perm)
-    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (layout : o.lay = Lay.split) (normal : o.nrm.isSome = true) (permanent : p.nonperm = false)
     (visible : faceDownEntry g o = false) (origin : o.zone = .stack)
     (castDoor : o.alt[0]?.any (fun door => door.name == o.p.name) = true) :
     (entO g o .battlefield p).des.contains roomLeftUnlocked = true ∧
       (entO g o .battlefield p).des.contains roomRightUnlocked = false := by
   have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
-  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, castDoor, lr, Ne.symm lr]
+  simp [entO, roomEntryDesignations, stripRoomDesignations, layout, normal, permanent, visible, origin, castDoor, lr, Ne.symm lr]
 
 theorem room_enters_from_right_spell (g : Game) (o : GO) (p : SB.Perm)
-    (layout : o.lay = Lay.split) (permanent : p.nonperm = false)
+    (layout : o.lay = Lay.split) (normal : o.nrm.isSome = true) (permanent : p.nonperm = false)
     (visible : faceDownEntry g o = false) (origin : o.zone = .stack)
     (castLeft : o.alt[0]?.any (fun door => door.name == o.p.name) = false)
     (castRight : o.alt[1]?.any (fun door => door.name == o.p.name) = true) :
     (entO g o .battlefield p).des.contains roomLeftUnlocked = false ∧
       (entO g o .battlefield p).des.contains roomRightUnlocked = true := by
   have lr : roomLeftUnlocked ≠ roomRightUnlocked := by decide
-  simp [entO, roomEntryDesignations, layout, permanent, visible, origin, castLeft, castRight,
+  simp [entO, roomEntryDesignations, stripRoomDesignations, layout, normal, permanent, visible, origin, castLeft, castRight,
     lr, Ne.symm lr]
 
 private def roomExample : GO :=

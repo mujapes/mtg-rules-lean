@@ -23,7 +23,7 @@ theorem entO_none (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (ht : g.entT o = 
     (lore : o.zone = .stack ∨ EntR.loreAdd g.ext o p.kwp = 0) :
     entO g o z p = p := by
   unfold entO; split
-  · rcases lore with origin | empty <;> simp [ht, hp, entryLore, *]
+  · rcases lore with origin | empty <;> simp [ht, hp, entryLore, roomEntryDesignations, *]
   · simp [nrmP, hn]
 
 /-- THEOREM (614.12, 305.1): a land played enters as a new object (id = the object counter) on the

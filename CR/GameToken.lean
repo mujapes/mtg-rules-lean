@@ -73,7 +73,7 @@ theorem tokE_p (g : Game) (p : SB.Perm) :
       tapped := (tokO g p).p.tapped || g.entT (tokO g p) || (tokenEntryMods g (tokO g p)).1
       plus := (tokO g p).p.plus + g.entP1 (tokO g p) + (tokenEntryMods g (tokO g p)).2
       lore := (tokO g p).p.lore + entryLore g (tokO g p) (tokO g p).p } := by
-  simp [tokE, entO, tokO]
+  simp [tokE, entO, tokO, roomEntryDesignations, Lay.split]
 @[simp] theorem tokE_id (g : Game) (p : SB.Perm) : (tokE g p).p.id = g.fresh := by rw [tokE_p]; rfl
 @[simp] theorem tokE_ctrl (g : Game) (p : SB.Perm) : (tokE g p).p.ctrl = p.ctrl := by rw [tokE_p]; rfl
 @[simp] theorem tokE_ctype (g : Game) (p : SB.Perm) : (tokE g p).p.ctype = p.ctype := by rw [tokE_p]; rfl
@@ -94,7 +94,8 @@ theorem tokE_plain (g : Game) (p : SB.Perm) (h1 : g.entT (tokO g p) = false) (h2
   dsimp only
   rw [entO, if_pos rfl, h1, h2, noLayeredMods]
   have zone : (tokO g p).zone ≠ .stack := by simp [tokO]
-  simp [entryLore, lore, zone]
+  have noRoom : (tokO g p).lay ≠ Lay.split := by simp [tokO, Lay.split]
+  simp [entryLore, lore, zone, roomEntryDesignations, noRoom]
 
 /-- creating never removes or changes an existing object -/
 theorem create_keeps (g : Game) (p : SB.Perm) : ∀ o ∈ g.objs, o ∈ (create g p).objs := by

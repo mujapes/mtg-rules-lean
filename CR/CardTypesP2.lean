@@ -111,18 +111,19 @@ theorem new_of_appP (P : SB.Perm → Prop) (g : Game) (l : List GO) (n : GO) (hn
   · rw [List.mem_singleton.mp hy]; exact hn
 
 /-- 614.12 (R27): a new object apart from what "enters tapped / with +1/+1 counters" effects gave it -/
-def NewObjE (p : SB.Perm) : Prop := NewObj { p with tapped := false, plus := 0, lore := 0 }   -- W3b: lore counters it enters with (715.3a/b) are an entry effect too
+def NewObjE (p : SB.Perm) : Prop :=
+  NewObj { p with tapped := false, plus := 0, lore := 0, des := stripRoomDesignations p.des }
 
 theorem entO_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObj p) : NewObjE (entO g o z p) := by
   obtain ⟨a, b, _, _, e, f, k, l, m, n, q⟩ := h
   unfold entO; split
-  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+  · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, entry_room_designations_only g o p q⟩
   · unfold nrmP; split
     · have hs : p.kw.testBit SB.Flag.sick = true := n
-      refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, q⟩   -- R96: the normal set on the new object keeps its status
+      refine ⟨a, b, rfl, rfl, e, f, k, rfl, m, ?_, by simp [q, stripRoomDesignations]⟩   -- R96: the normal set on the new object keeps its status
       show (kwWear _ p.kw).testBit SB.Flag.sick = true
       rw [kwWear_testBit, if_pos (by decide : statM.testBit SB.Flag.sick = true)]; exact hs
-    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, q⟩
+    · exact ⟨a, b, rfl, rfl, e, f, k, rfl, m, n, by simp [q, stripRoomDesignations]⟩
 
 /-- R54: the resolving-spell entry hook keeps the NewObjE form (it changes only tapped/loyalty/ctrs) -/
 theorem entS_newE (g : Game) (o : GO) (z : Zone) (p : SB.Perm) (h : NewObjE p) : NewObjE (entS g o z p) := by

@@ -598,16 +598,30 @@ def entryLore (g : Game) (o : GO) (p : Perm) : Nat :=
 def roomLeftUnlocked : SB.Desig := .other 7091
 def roomRightUnlocked : SB.Desig := .other 7092
 
+def stripRoomDesignations (designations : List SB.Desig) : List SB.Desig :=
+  designations.filter (fun d => d != roomLeftUnlocked && d != roomRightUnlocked)
+
 /-- 709.5d: a Room entering from the stack unlocks its chosen door.
 An ordinary battlefield entry starts with both doors locked. -/
 def roomEntryDesignations (g : Game) (o : GO) (p : Perm) : List SB.Desig :=
-  if o.lay == Lay.split && !p.nonperm && !faceDownEntry g o then
-    let rest := p.des.filter (fun d => d != roomLeftUnlocked && d != roomRightUnlocked)
+  if o.lay == Lay.split && o.nrm.isSome && !p.nonperm && !faceDownEntry g o then
+    let rest := stripRoomDesignations p.des
     if o.zone != .stack then rest
     else if o.alt[0]?.any (fun door => door.name == o.p.name) then roomLeftUnlocked :: rest
     else if o.alt[1]?.any (fun door => door.name == o.p.name) then roomRightUnlocked :: rest
     else rest
   else p.des
+
+theorem entry_room_designations_only (g : Game) (o : GO) (p : Perm) (clean : p.des = []) :
+    stripRoomDesignations (roomEntryDesignations g o p) = [] := by
+  unfold roomEntryDesignations
+  split
+  · split
+    · simp [clean, stripRoomDesignations]
+    · split
+      · simp [clean, stripRoomDesignations]
+      · split <;> simp [clean, stripRoomDesignations]
+  · simp [clean, stripRoomDesignations]
 
 /-- 614.1c/614.12 (R27, GAPS 326): the entering permanent as modified by the "enters tapped / enters
 with counters" replacement effects in force for o; any other destination zone: (R96, 709.4/716.4/721.4)
