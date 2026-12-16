@@ -26,6 +26,44 @@ def wgC (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (tf : Nat �
   { s with pt := UNowPT.ptA base ptab, ptIdem := UNowPT.ptA_idem base ptab, tyOf := tf, ty := tyGT,
            tyS := tyGT_stable tf (UNowPT.ptA base ptab) }
 
+/-- 208.5: supply zero independently for each missing printed P/T
+component before the ordinary continuous-effect layers run. -/
+def printedBasePT (values : Nat → Option Int × Option Int) (id : Nat) : Int × Int :=
+  let (power, toughness) := values id
+  (power.getD 0, toughness.getD 0)
+
+def wgPrintedPT (values : Nat → Option Int × Option Int) (ptab : Nat → List UNowPT.PAb)
+    (tf : Nat → Option Nat) (s : WG) : WG :=
+  wgC (printedBasePT values) ptab tf s
+
+theorem printedBasePT_no_power (values : Nat → Option Int × Option Int) (g : Game) (o : GO)
+    (found : g.objs.find? (·.p.id == o.p.id) = some o) (plain : l1Hit g o.p.id = false)
+    (key : o.p.pk = none) (setPT : o.p.cpt = none) (missing : (values o.p.id).1 = none) :
+    (ptB (printedBasePT values) g o.p.id).1 = 0 := by
+  rw [ptB_plain _ g o found plain key setPT]
+  simp [printedBasePT, missing]
+
+theorem printedBasePT_no_toughness (values : Nat → Option Int × Option Int) (g : Game) (o : GO)
+    (found : g.objs.find? (·.p.id == o.p.id) = some o) (plain : l1Hit g o.p.id = false)
+    (key : o.p.pk = none) (setPT : o.p.cpt = none) (missing : (values o.p.id).2 = none) :
+    (ptB (printedBasePT values) g o.p.id).2 = 0 := by
+  rw [ptB_plain _ g o found plain key setPT]
+  simp [printedBasePT, missing]
+
+#guard
+  let creature (id : Nat) : GO :=
+    { zone := .battlefield
+      p := { id := id, ctrl := 0, name := id, power := 9, tough := 9, damage := 0, dt := false,
+             legend := false, creatureOrBattle := true, ctype := 2 ^ SB.CT.creature } }
+  let a := creature 1
+  let b := creature 2
+  let g : Game :=
+    { objs := [a, b], pls := [], fresh := 3
+      tbase := fun _ => ⟨2 ^ SB.CT.creature, true, []⟩ }
+  let base := fun id => if id == 1 then (none, some 4) else (some 3, none)
+  let state := wgPrintedPT base (fun _ => []) (fun _ => none) { g := g }
+  state.pt g a == (0, 4) && state.pt g b == (3, 0)
+
 /-- a loop state put on the canonical instance -/
 def fcC (base : Nat → Int × Int) (ptab : Nat → List UNowPT.PAb) (tf : Nat → Option Nat) (s : FC) : FC :=
   { s with cc := { s.cc with c := { s.cc.c with ps := { s.cc.c.ps with s := wgC base ptab tf s.cc.c.ps.s } } } }
