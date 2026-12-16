@@ -382,6 +382,21 @@ theorem prevention_outside_range (g : Game) (tag : Nat) (row : ReplGame.RRow) (e
     ((objById result 12).map (·.p.tapped) == some false) &&
     ((objById result 11).map (·.p.tapped) == some true)
 
+#guard
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let host := { triggerObserver 13 2 with
+    p.ctype := 2 ^ SB.CT.battle, p.siege := true, p.defense := 5 }
+  let aura := { triggerObserver 10 0 with
+    p.ctype := 2 ^ SB.CT.enchantment, p.creatureOrBattle := false, p.aura := true }
+  let game := withCombatRanges
+    { objs := [host, aura], pls := List.replicate 5 player, fresh := 14 } (fun _ => some 1)
+  let near := (EffI.attach 10 13).run (setBattleProtector game 13 1)
+  let far := (EffI.attach 10 13).run (setBattleProtector game 13 3)
+  let invalid := { far with objs := [host, { aura with p.attached := some 13 }] }
+  (objById near 10).any (fun o => o.p.attached == some 13) &&
+    (objById far 10).any (fun o => o.p.attached.isNone) &&
+    (Gm.step invalid).sevs.contains (.zone 10 14 .battlefield .graveyard)
+
 /-- 801.14: the players who lose when pl "wins": opponents within pl's range -/
 def winWho (M : MP) (n pl : Nat) (g : Game) : List Nat :=
   (List.range g.pls.length).filter fun q => q != pl && M.team q != M.team pl && inR M n g pl q

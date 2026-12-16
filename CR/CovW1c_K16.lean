@@ -1,6 +1,6 @@
 import CR.GameValidStackP7
 /-!
-# W1c K16: the battle's protector on the machine (GameValidStackP7.protNow, read by defOf)
+# W1c K16: the battle's protector on the machine (GameValidStackP7.protNow, currentBattleProtector, read by defOf)
 
 The loop reads a battle's protector through `defOf` (attack legality 508.1b, the defending player of an
 attack on a battle, blocking 310.9c): `protNow` = the designated protector (CC.prot) while that player
@@ -11,7 +11,7 @@ namespace CR.CovW1c_K16
 open CR CR.Gm CR.GameValid CR.GameValidStack
 
 theorem pick_ok (g : Game) (b p : Nat) (h : protPick g b = some p) : protOK g b p = true := by
-  unfold protPick at h
+  unfold protPick chooseBattleProtector at h
   split at h
   · cases h
   · rename_i c cs hl
@@ -21,6 +21,7 @@ theorem pick_ok (g : Game) (b p : Nat) (h : protPick g b = some p) : protOK g b 
       cases he : (c :: cs)[g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)]? with
       | none => simp
       | some x => simpa using List.mem_of_getElem? he
+    change protOK g b ((c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c) = true
     generalize (c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c = x at hm ⊢
     rw [← hl] at hm
     exact (List.mem_filter.mp hm).2
@@ -30,7 +31,7 @@ player can be its protector: in the game, an opponent of a Siege's controller, t
 battle with no battle type -/
 theorem protNow_ok (g : Game) (prot : Nat → Option Nat) (b p : Nat) (h : protNow g prot b = some p) :
     protOK g b p = true := by
-  unfold protNow at h
+  unfold protNow currentBattleProtector at h
   split at h
   · split at h
     · cases h; assumption
@@ -44,7 +45,7 @@ theorem protNow_ok (g : Game) (prot : Nat → Option Nat) (b p : Nat) (h : protN
 /-- SCHEMA (310.9f, 704.5y): a designated protector who can still be the protector stays the protector -/
 theorem protNow_keep (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
     (hok : protOK g b p = true) : protNow g prot b = some p := by
-  simp [protNow, hd, hok]
+  simp [protNow, currentBattleProtector, hd, hok]
 
 theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf : f p = true) :
     ((List.range n).find? f).isSome = true := by
@@ -57,10 +58,10 @@ theorem find_range_some (n : Nat) (f : Nat → Bool) (p : Nat) (hp : p < n) (hf 
 always has a protector (none designated, or one who can't be: the controller chooses one) -/
 theorem protNow_exists (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hp : p < g.pls.length)
     (hok : protOK g b p = true) (hna : (attackedBattleIds g g.atkB).contains b = false) : (protNow g prot b).isSome = true := by
-  unfold protNow
+  unfold protNow currentBattleProtector
   have hpick : (protPick g b).isSome = true := by
     have hm : p ∈ (List.range g.pls.length).filter (protOK g b) := List.mem_filter.mpr ⟨List.mem_range.mpr hp, hok⟩
-    unfold protPick; split
+    unfold protPick chooseBattleProtector; split
     · rename_i hl; rw [hl] at hm; simp at hm
     · rfl
   split
@@ -74,7 +75,7 @@ theorem siege_opponent (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q : S
     (hq : permOf g b = some q) (hs : q.siege = true) (h : protNow g prot b = some p) :
     opposingTeam g q.ctrl p = true ∧ liveP g p = true := by
   have := protNow_ok g prot b p h
-  simp only [protOK, hq, Option.all_some, hs, if_true, Bool.and_eq_true] at this
+  simp only [protOK_spec, hq, Option.all_some, hs, if_true, Bool.and_eq_true] at this
   exact ⟨this.2, this.1⟩
 
 /-- SCHEMA (704.5x, no battle type): the protector of a battle with no battle type is its controller -/
@@ -82,7 +83,7 @@ theorem untyped_controller (g : Game) (prot : Nat → Option Nat) (b p : Nat) (q
     (hq : permOf g b = some q) (hs : q.siege = false) (hn : q.battleNS = true) (h : protNow g prot b = some p) :
     p = q.ctrl := by
   have := protNow_ok g prot b p h
-  simp only [protOK, hq, Option.all_some, hs, hn, Bool.false_eq_true, if_false, if_true, Bool.and_eq_true, beq_iff_eq] at this
+  simp only [protOK_spec, hq, Option.all_some, hs, hn, Bool.false_eq_true, if_false, if_true, Bool.and_eq_true, beq_iff_eq] at this
   exact this.2.symm
 
 /-- SCHEMA (310.9g): a protector does not change when the permanent stops being a battle (or it is no
@@ -91,7 +92,7 @@ theorem not_battle_keeps (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd 
     (hl : liveP g p = true) (hnb : ∀ q, permOf g b = some q → q.siege = false ∧ q.battleNS = false) :
     protNow g prot b = some p := by
   apply protNow_keep g prot b p hd
-  simp only [protOK, hl, Bool.true_and]
+  simp only [protOK_spec, hl, Bool.true_and]
   cases hq : permOf g b with
   | none => rfl
   | some q => obtain ⟨h1, h2⟩ := hnb q hq; simp [h1, h2]
@@ -114,7 +115,7 @@ is not replaced: the battle has no protector until combat ends -/
 theorem protNow_waits (g : Game) (prot : Nat → Option Nat) (b p : Nat) (hd : prot b = some p)
     (hn : protOK g b p = false) (ha : (attackedBattleIds g g.atkB).contains b = true) : protNow g prot b = none := by
   have ha2 : b ∈ attackedBattleIds g g.atkB := by simpa using ha
-  simp [protNow, hd, hn, ha2]
+  simp [protNow, currentBattleProtector, hd, hn, ha2]
 
 /-- THEOREM (310.11): a Siege that is being attacked is not put into the graveyard for lack of a protector -/
 theorem attacked_siege_waits (V : SB.G) (o : SB.Perm) (ha : V.atkB.contains o.id = true) :
@@ -131,7 +132,7 @@ theorem repair_untyped_battle (g : Game) (prot : Nat → Option Nat) (b : Nat) (
     repairProtector g prot b = some p.ctrl := by
   have htype : p.hasType SB.CT.battle = true := by
     simp [SB.Perm.hasType, SB.CT.battle, SB.CT.creature, SB.CT.planeswalker, hs, hb]
-  have hc : protOK g b p.ctrl = true := by simp [protOK, ho, hs, hb, hl]
+  have hc : protOK g b p.ctrl = true := by simp [protOK_spec, ho, hs, hb, hl]
   have hsome := protNow_exists g prot b p.ctrl hn hc ha
   have hnot : b ∉ attackedBattleIds g g.atkB := by simpa using ha
   rw [show repairProtector g prot b = protNow g prot b by simp [repairProtector, ho, htype, hs, hnot]]
@@ -140,7 +141,7 @@ theorem repair_untyped_battle (g : Game) (prot : Nat → Option Nat) (b : Nat) (
   | some player =>
     have hok := protNow_ok g prot b player he
     have hctrl : p.ctrl = player := by
-      simp only [protOK, ho, Option.all_some, hs, Bool.false_eq_true, ite_false, hb, ite_true, Bool.and_eq_true,
+      simp only [protOK_spec, ho, Option.all_some, hs, Bool.false_eq_true, ite_false, hb, ite_true, Bool.and_eq_true,
         beq_iff_eq] at hok
       exact hok.2
     rw [hctrl]
@@ -188,6 +189,6 @@ theorem siege_has_protector (g : Game) (b : Nat) (p : SB.Perm)
   simp only [len, live]
   congr 1
   funext i
-  simp [protOK, hp, hs, Bool.and_comm]
+  simp [protOK_spec, hp, hs, Bool.and_comm]
 
 end CR.CovW1c_K16

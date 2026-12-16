@@ -191,27 +191,20 @@ theorem opposingTeam_without_teams (g : Game) (p q : Nat) (h : g.team = none) :
 an opponent of its controller (310.12a), for a battle with no battle type its controller (704.5x); for
 a permanent that is not (or no longer) a battle, or is gone, any player still in the game (310.9g:
 the protector does not change when it stops being a battle) -/
-def protOK (g : Game) (b p : Nat) : Bool :=
-  liveP g p && (permOf g b).all fun q => if q.siege then opposingTeam g q.ctrl p else if q.battleNS then q.ctrl == p else true
+abbrev protOK := battleProtectorLegal
 
-/-- R10 (704.5x/704.5y: the battle's CONTROLLER CHOOSES an appropriate player): the choice input of the loop
-(Game.picks, key (controller, pKey + battle id)) selects among the appropriate players in seat order (default:
-the first); none: no player can be chosen -/
-def pKey : Nat := 2 ^ 42
-def protPick (g : Game) (b : Nat) : Option Nat :=
-  match (List.range g.pls.length).filter (protOK g b) with
-  | [] => none
-  | c :: cs => some ((c :: cs).getD (g.picks (((permOf g b).map (·.ctrl)).getD 0, pKey + b)) c)
+theorem protOK_spec (g : Game) (battle player : Nat) :
+    protOK g battle player =
+      (liveP g player && (permOf g battle).all fun p =>
+        if p.siege then opposingTeam g p.ctrl player else if p.battleNS then p.ctrl == player else true) := rfl
 
-/-- W1c (B4, 704.5x/704.5y as state-based actions): the battle's protector as the loop sees it: the
-designated one (CC.prot, chosen by the controller as a Siege enters, 310.12a) while it can be the
-protector; otherwise (none designated, or one who can't be its protector) the one the controller
-chooses now. The choice is a function of the game, so performing it as an SBA (before any player
-gets priority) or reading it here is the same; no SBA round and no termination measure change -/
-def protNow (g : Game) (prot : Nat → Option Nat) (b : Nat) : Option Nat :=
-  match prot b with
-  | some p => if protOK g b p then some p else if (attackedBattleIds g g.atkB).contains b then none else protPick g b   -- R12 (310.11): no new protector while it is being attacked
-  | none => if (attackedBattleIds g g.atkB).contains b then none else protPick g b
+/-- The protector choice uses the battle controller's configured selection. -/
+abbrev pKey := battleProtectorChoiceKey
+abbrev protPick := chooseBattleProtector
+
+/-- The designated protector remains in place whenever still appropriate. -/
+def protNow (g : Game) (prot : Nat → Option Nat) (battle : Nat) : Option Nat :=
+  currentBattleProtector g (prot battle) battle
 
 /-- A previously designated protector can be replaced after the battle stops being attacked.
 An unassigned Siege still waits for its entry choice. A battle without a subtype uses
@@ -241,7 +234,7 @@ theorem repair_invalid_unattacked (g : Game) (prot : Nat → Option Nat) (battle
     (hp : prot battle = some old) (hbad : protOK g battle old = false) :
     repairProtector g prot battle = protPick g battle := by
   have hm : battle ∉ attackedBattleIds g g.atkB := by simpa using ha
-  simp [repairProtector, ho, hb, hp, protNow, hbad, hm]
+  simp [repairProtector, ho, hb, hp, protNow, currentBattleProtector, hbad, hm]
 
 /-- 506.2: the player behind an attack target: the player, the planeswalker's controller,
 the battle's protector (310.9) -/
@@ -748,7 +741,10 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
   -- 310.12a: as a Siege enters, its controller chooses an opponent to protect it (once)
   | .protect who b pl, s =>
     if (permOf s.c.ps.s.g b).any (fun p => p.siege && p.ctrl == who && opposingTeam s.c.ps.s.g p.ctrl pl) && decide (pl < R.table.n) && s.prot b == none && liveP s.c.ps.s.g pl
-    then { s with prot := fun x => if x = b then some pl else s.prot x } else s
+    then { s with
+      c := setGame (setBattleProtector s.c.ps.s.g b pl) s.c
+      prot := fun x => if x = b then some pl else s.prot x }
+    else s
   | .draw ap, s =>   -- then SBAs and triggers before anyone gets priority (117.5)
     let c1 := setGame (drawC X ap s.c.ps.s.g) s.c
     { s with c := { c1 with ps := { c1.ps with s := window (wsys R.abil) R.table.n ap c1.ps.s } } }
@@ -761,6 +757,20 @@ def CMove.apply0 (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat
                snapFS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).fs) else s.snapFS,
                snapDS := if s.stage = 0 then cs.filter (fun c => (kwNow g c).ds) else s.snapDS }
     else s
+
+/-- An accepted protection choice is also readable by game-level
+effects and state-based actions. -/
+theorem protect_records_choice (R ctr cpy dest tgt legal X who battle player) (s : CC)
+    (unassigned : s.prot battle = none)
+    (accepted : ((CMove.protect who battle player).apply0 R ctr cpy dest tgt legal X s).prot battle = some player) :
+    recordedBattleProtector
+      ((CMove.protect who battle player).apply0 R ctr cpy dest tgt legal X s).c.ps.s.g battle = some player := by
+  simp only [CMove.apply0] at accepted ⊢
+  split
+  · simp [setGame]
+  · rename_i denied
+    rw [if_neg denied, unassigned] at accepted
+    cases accepted
 
 /-- 508.4: what a joinAtk entry attacks -/
 def joinTgt : Nat × Nat → ATgt

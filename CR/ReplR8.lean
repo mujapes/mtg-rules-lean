@@ -506,7 +506,7 @@ theorem block_no_state (R ctr cpy dest tgt legal X dp B) (s : CC) :
 theorem band_no_state (R ctr cpy dest tgt legal X ap bs) (s : CC) :
     (CMove.apply0 R ctr cpy dest tgt legal X (.band ap bs) s).c = s.c := rfl
 theorem protect_no_state (R ctr cpy dest tgt legal X who b pl) (s : CC) :
-    (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c = s.c := by
+    evState (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c.ps.s.g = evState s.c.ps.s.g := by
   simp only [CMove.apply0]; split <;> rfl
 
 /-- THEOREM (603.3b ordering, 608.2d choices): ordering triggers changes no replaceable state -/

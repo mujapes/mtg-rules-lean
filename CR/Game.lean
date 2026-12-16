@@ -2718,10 +2718,54 @@ reference it made to i still finds i in the expected zone (else it does nothing 
 def refOk (g : Game) (y : Nat × Nat) (i : Nat) : Bool :=
   g.drefs.all (fun r => !(r.1 == y && r.2.1 == i) || g.objs.any (fun x => x.p.id == i && x.zone == r.2.2))
 
-/-- The game-only attachment check handles ordinary permanent hosts.
-A battle's range can depend on a protector stored in the combat state. -/
+def battleProtectorTag : Nat := 183
+
+def setBattleProtector (g : Game) (battle player : Nat) : Game :=
+  { g with ext := fun tag => if tag = battleProtectorTag then
+      [(battle : Int), (player : Int)] :: (g.ext tag).filter (·.head? != some (battle : Int))
+    else g.ext tag }
+
+def recordedBattleProtector (g : Game) (battle : Nat) : Option Nat :=
+  (g.ext battleProtectorTag).findSome? fun row => match row with
+    | [id, player] => if id = (battle : Int) then some player.toNat else none
+    | _ => none
+
+@[simp] theorem recordedBattleProtector_set (g : Game) (battle player : Nat) :
+    recordedBattleProtector (setBattleProtector g battle player) battle = some player := by
+  simp [recordedBattleProtector, setBattleProtector]
+
+private def protectorPermanent (g : Game) (battle : Nat) : Option SB.Perm :=
+  (g.objs.find? fun o => o.p.id == battle && onBf o).map (·.p)
+
+def battleProtectorLegal (g : Game) (battle player : Nat) : Bool :=
+  ((g.pls[player]?).any (!·.lost)) && (protectorPermanent g battle).all fun permanent =>
+    if permanent.siege then teamOf g permanent.ctrl != teamOf g player
+    else if permanent.battleNS then permanent.ctrl == player else true
+
+def battleProtectorChoiceKey : Nat := 2 ^ 42
+
+def chooseBattleProtector (g : Game) (battle : Nat) : Option Nat :=
+  match (List.range g.pls.length).filter (battleProtectorLegal g battle) with
+  | [] => none
+  | player :: rest =>
+    let controller := ((protectorPermanent g battle).map (·.ctrl)).getD 0
+    some ((player :: rest).getD (g.picks (controller, battleProtectorChoiceKey + battle)) player)
+
+def currentBattleProtector (g : Game) (designated : Option Nat) (battle : Nat) : Option Nat :=
+  match designated with
+  | some player =>
+    if battleProtectorLegal g battle player then some player
+    else if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
+  | none => if (attackedBattleIds g g.atkB).contains battle then none else chooseBattleProtector g battle
+
+/-- 801.2d: an Aura or Equipment can also reach a battle through the
+protector selected for it. A pending Siege entry may still await its choice. -/
 def attachmentHostInRange (g : Game) (attachment host : SB.Perm) : Bool :=
-  host.hasType SB.CT.battle || combatSeatInRange g attachment.ctrl host.ctrl
+  combatSeatInRange g attachment.ctrl host.ctrl ||
+    (host.hasType SB.CT.battle &&
+      let designated := recordedBattleProtector g host.id
+      if host.siege && designated.isNone then true
+      else (currentBattleProtector g designated host.id).any (combatSeatInRange g attachment.ctrl))
 
 /-- Attachment restriction for state-based actions (702.16c, 801.8, 801.9). -/
 def shieldAtt (g : Game) (t a : Nat) : Bool :=
@@ -3533,14 +3577,33 @@ the battlefield and its cards are put into that zone together (713.8, 731.3) -/
 def bfView (g : Game) : G := { bfViewB g with partDest := partDestNow g }
 
 
+theorem shieldAtt_retire (g : Game) : shieldAtt (retireBattleAttacks g) = shieldAtt g := by
+  funext host attachment
+  unfold shieldAtt
+  rw [show objById (retireBattleAttacks g) host = objById g host from rfl,
+      show objById (retireBattleAttacks g) attachment = objById g attachment from rfl]
+  cases objById g host <;> cases objById g attachment <;> try rfl
+  rename_i target source
+  have current (choice : Option Nat) (battle : Nat) :
+      currentBattleProtector (retireBattleAttacks g) choice battle =
+        currentBattleProtector g choice battle := by
+    unfold currentBattleProtector
+    rw [attackedBattleIds_retire]
+    rfl
+  unfold attachmentHostInRange
+  dsimp only
+  rw [show recordedBattleProtector (retireBattleAttacks g) target.p.id =
+      recordedBattleProtector g target.p.id from rfl, current]
+  rfl
+
 theorem bfView0_retire (g : Game) : bfView0 (retireBattleAttacks g) = bfView0 g := by
   unfold bfView0
-  rw [attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   rfl
 
 theorem bfViewB_retire (g : Game) : bfViewB (retireBattleAttacks g) = bfViewB g := by
   unfold bfViewB
-  rw [attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
+  rw [shieldAtt_retire, attackedBattleIds_retire, show plView (retireBattleAttacks g) = plView g from plView_congr4 rfl rfl rfl rfl]
   congr 1
   funext i
   unfold doutOf

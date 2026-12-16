@@ -270,7 +270,12 @@ theorem cmove_ok0 (R ctr cpy dest tgt legal X) (m : CMove) (s : CC) (h : Inv s.c
     cases m <;> exact this
   | block dp B => exact ⟨h, h6⟩
   | band _ _ => exact ⟨h, h6⟩
-  | protect _ _ _ => show Inv (CMove.apply0 R ctr cpy dest tgt legal X (.protect _ _ _) s).c ∧ _; simp only [CMove.apply0]; split <;> exact ⟨h, h6⟩
+  | protect _ _ _ =>
+    simp only [CMove.apply0]
+    split
+    · exact ⟨setGame_inv _ _ h rfl rfl rfl,
+        v6_of_back _ _ (keeps_of_map _ _ rfl) (fun x hx _ => hx) h6⟩
+    · exact ⟨h, h6⟩
   | attackAt ap as =>
     have r := tplayT_ok R ctr cpy dest tgt legal
       [.attack ap ((as.filter fun x => atkTgtOK s.c.ps.s.g s.prot R.table.n ap x.2).map (·.1))] s.c h h6

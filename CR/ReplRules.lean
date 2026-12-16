@@ -5,8 +5,8 @@ import CR.GameValidAllP4
 
 Every statement is about `ReplGame.replG` / `ReplGame.evT` on the game's own rows (`ReplGame.rows`:
 the stored rows of ext 70 and the rules' regeneration / shield rows), for every game; the loop's effect
-table IS `replT` of the card data's effect (`effLoop_replT`, by definition), so all of it is on
-`Canon.crun`.
+table uses the same replacement step on the card data’s effects. The unrestricted case is
+`effLoop_replT`, and configured influence adds recipient checks.
 -/
 namespace CR.ReplRules
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll CR.ReplOne CR.ReplGame
@@ -170,7 +170,9 @@ theorem shield_amount (g : Game) (k : Nat) (r : RRow) (s : Nat) (q : Prim) (h : 
 theorem shield_left (tr : List (Nat × Nat × Nat)) (row : List Int) (i bef aft : Nat) (r : RRow)
     (ht : tr.find? (·.1 == 3 * i) = some (3 * i, bef, aft)) (hp : parse row = some r) (h : r.act = 1) :
     wbRow tr (row, i) = if r.x - ((bef - aft : Nat) : Int) ≤ 0 then none else
-      some [r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act, r.x - ((bef - aft : Nat) : Int), r.y, r.fin, if r.once then 1 else 0] := by
+      some ([r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act,
+        r.x - ((bef - aft : Nat) : Int), r.y, r.fin, if r.once then 1 else 0] ++
+        r.controller.toList.map Int.ofNat) := by
   unfold wbRow; simp only [ht, hp, h, if_true]
 
 /-- THEOREM ("the next time": a one-shot row is used up by the event it applied to) -/
@@ -319,7 +321,9 @@ theorem shield_game (g : Game) (tr : List (Nat × Nat × Nat)) (htr : tr ≠ [])
     ∀ (row : List Int) (i bef aft : Nat) (r : RRow), tr.find? (·.1 == 3 * i) = some (3 * i, bef, aft) →
       parse row = some r → r.act = 1 →
       wbRow tr (row, i) = if r.x - ((bef - aft : Nat) : Int) ≤ 0 then none else
-        some [r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act, r.x - ((bef - aft : Nat) : Int), r.y, r.fin, if r.once then 1 else 0] := by
+        some ([r.src, if r.self then 1 else 0, r.pat, r.a, r.b, r.c, r.act,
+        r.x - ((bef - aft : Nat) : Int), r.y, r.fin, if r.once then 1 else 0] ++
+        r.controller.toList.map Int.ofNat) := by
   refine ⟨?_, fun row i bef aft r ht hp h => shield_left tr row i bef aft r ht hp h⟩
   unfold ReplGame.wbG
   cases tr with

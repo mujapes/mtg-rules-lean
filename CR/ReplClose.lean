@@ -81,7 +81,8 @@ by their own action (509.1, 702.22c, 310.12a, 603.3b, 708.8, 116.2 under SActPur
 theorem closing_no_state :
     (∀ R ctr cpy dest tgt legal X dp B (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.block dp B) s).c = s.c) ∧
     (∀ R ctr cpy dest tgt legal X ap bs (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.band ap bs) s).c = s.c) ∧
-    (∀ R ctr cpy dest tgt legal X who b pl (s : CC), (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c = s.c) ∧
+    (∀ R ctr cpy dest tgt legal X who b pl (s : CC),
+      evState (CMove.apply0 R ctr cpy dest tgt legal X (.protect who b pl) s).c.ps.s.g = evState s.c.ps.s.g) ∧
     (∀ (g : Game) pl rk ch, evState (setOrd g pl rk ch) = evState g) ∧
     (∀ (g : Game) i, evState (upG g i) = evState g) ∧
     (∀ (a : SAct), SActPure a → ∀ pl (g : Game), evState (a.run pl g) = evState g) :=

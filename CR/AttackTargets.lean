@@ -31,9 +31,9 @@ theorem battle_attackable (g : Game) (prot : Nat → Option Nat) (n ap i d : Nat
     atkTgtOK g prot n ap (.battle i) = true := by
   have hl : liveP g d = true := by
     have h := hok
-    simp only [protOK, Bool.and_eq_true] at h
+    simp only [protOK_spec, Bool.and_eq_true] at h
     exact h.1
-  simp [atkTgtOK, defOf, protNow, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hs, hd, hok, hc, hl, hn]
+  simp [atkTgtOK, defOf, protNow, currentBattleProtector, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hs, hd, hok, hc, hl, hn]
 
 /-- 310.5 and 310.9a: the attack-target check also accepts a battle with no
 battle subtype when its controller is the appropriate defending player. -/
@@ -41,8 +41,8 @@ theorem non_siege_attackable (g : Game) (prot : Nat → Option Nat) (n ap i : Na
     (hp : permOf g i = some p) (hb : p.battleNS = true) (hs : p.siege = false)
     (hd : prot i = some p.ctrl) (hl : liveP g p.ctrl = true) (hc : opposingTeam g ap p.ctrl = true) (hn : p.ctrl < n) :
     atkTgtOK g prot n ap (.battle i) = true := by
-  have hprot : protOK g i p.ctrl = true := by simp [protOK, hp, hs, hb, hl]
-  simp [atkTgtOK, defOf, protNow, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hb, hd, hprot, hc, hl, hn]
+  have hprot : protOK g i p.ctrl = true := by simp [protOK_spec, hp, hs, hb, hl]
+  simp [atkTgtOK, defOf, protNow, currentBattleProtector, hp, SB.Perm.hasType, SB.CT.creature, SB.CT.planeswalker, SB.CT.battle, hb, hd, hprot, hc, hl, hn]
 
 /-- THEOREM (310.9d, 508.1b): a battle the attacking player protects can't be attacked by them -/
 theorem own_battle (g : Game) (prot : Nat → Option Nat) (n ap i : Nat) (hd : protNow g prot i = some ap) :   -- W1c: the protector as of now (704.5x/y)
