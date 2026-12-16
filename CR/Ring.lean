@@ -1,6 +1,7 @@
 import CR.CtrActs
 import CR.ReplGame
 import CR.GameValidStackP7
+import CR.GameValidAllP1
 /-!
 # 701.54 the Ring tempts you
 * 54c first time: get The Ring emblem; each temptation raises the level (abilities unlock at
@@ -227,12 +228,8 @@ private def ringLoot (owner discardKey : Nat) : EffI :=
     | id :: _ => .first (fun o => isZ .hand owner o && o.p.id == id) .graveyard
     | [] => .prims 0 [])
 
-private def endCombatPattern : Event → Bool
-  | .begin 8 _ => true
-  | _ => false
-
 private def ringSacrificeLater (owner blocker delayKey : Nat) : EffI :=
-  .delay blocker owner delayKey ⟨.once, some (blocker, .battlefield)⟩ endCombatPattern
+  .delay blocker owner delayKey ⟨.once, some (blocker, .battlefield)⟩ (GameValidAll.beginsStep .endCombat)
 
 private def ringLifeLoss (owner : Nat) : EffI :=
   ReplGame.lookL

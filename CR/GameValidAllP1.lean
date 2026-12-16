@@ -698,6 +698,11 @@ def stepCode : Step → Nat
   | .untap => 0 | .upkeep => 1 | .draw => 2 | .main1 => 3 | .beginCombat => 4 | .attackers => 5
   | .blockers => 6 | .damage => 7 | .endCombat => 8 | .main2 => 9 | .endStep => 10 | .cleanup => 11
 
+/-- Match the beginning of a specific step, regardless of the active seat. -/
+def beginsStep (step : Step) : Event → Bool
+  | .begin code _ => code == stepCode step
+  | _ => false
+
 /-- 603.2h (R26): the controller took the action of ability ab this turn (ledger tag = this turn's cleanup count) -/
 def tdoneG (g : Game) (c : Nat) (ab : Nat × Nat) : Bool := g.tdone.any (fun e => e.1 == g.cleanups && e.2.1 == c && e.2.2 == ab)
 

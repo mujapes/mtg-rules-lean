@@ -23,14 +23,12 @@ namespace CR.KwMobDelay
 open CR CR.Gm CR.GameValid CR.GameValidAll CR.KwTokenLoop
 
 /-- 603.2b/702.181a: "at the beginning of the next end step" -/
-def endPat : Event → Bool
-  | .begin st _ => st == stepCode .endStep
-  | _ => false
+def endPat : Event → Bool := beginsStep .endStep
 
-theorem endPat_end (ap : Nat) : endPat (Event.begin (stepCode .endStep) ap) = true := by simp [endPat]
+theorem endPat_end (ap : Nat) : endPat (Event.begin (stepCode .endStep) ap) = true := by simp [endPat, beginsStep]
 
 theorem endPat_other (s : Step) (ap : Nat) (h : s ≠ .endStep) : endPat (Event.begin (stepCode s) ap) = false := by
-  cases s <;> simp_all [endPat, stepCode]
+  cases s <;> simp_all [endPat, beginsStep, stepCode]
 
 /-- 513.2: the ordinary trigger batch after the end step has started
 contains no matching event unless a new end step actually began. -/
