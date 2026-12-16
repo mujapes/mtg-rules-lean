@@ -24,12 +24,53 @@ private def addDamageAssignment (part : Nat × Tgt × Nat) :
     List (Nat × Tgt × Nat) → List (Nat × Tgt × Nat)
   | [] => [part]
   | first :: rest =>
-    if first.1 == part.1 && first.2.1 == part.2.1 then
+    if first.1 = part.1 ∧ first.2.1 = part.2.1 then
       (first.1, first.2.1, first.2.2 + part.2.2) :: rest
     else first :: addDamageAssignment part rest
 
 def mergeDamageAssignments (assignments : List (Nat × Tgt × Nat)) : List (Nat × Tgt × Nat) :=
   assignments.foldl (fun events part => addDamageAssignment part events) []
+
+/-- The amount assigned by a specific source to a specific recipient. -/
+def assignedDamage (source : Nat) (recipient : Tgt) (assignments : List (Nat × Tgt × Nat)) : Nat :=
+  (assignments.map (fun a => if a.1 = source ∧ a.2.1 = recipient then a.2.2 else 0)).sum
+
+private theorem addDamageAssignment_amount (part : Nat × Tgt × Nat)
+    (source : Nat) (recipient : Tgt) (events : List (Nat × Tgt × Nat)) :
+    assignedDamage source recipient (addDamageAssignment part events) =
+      assignedDamage source recipient events + assignedDamage source recipient [part] := by
+  induction events with
+  | nil => simp [addDamageAssignment, assignedDamage]
+  | cons first rest ih =>
+    obtain ⟨s, t, n⟩ := first
+    obtain ⟨p, q, m⟩ := part
+    simp only [addDamageAssignment]
+    split
+    · rename_i equal
+      obtain ⟨rfl, rfl⟩ := equal
+      simp only [assignedDamage, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+      split <;> omega
+    · change assignedDamage source recipient ((s, t, n) :: addDamageAssignment (p, q, m) rest) =
+        assignedDamage source recipient ((s, t, n) :: rest) + assignedDamage source recipient [(p, q, m)]
+      simp only [assignedDamage, List.map_cons, List.sum_cons] at ih ⊢
+      omega
+
+/-- Combining duplicate entries preserves every source/recipient amount,
+even when their entries were separated in the announcement. -/
+theorem mergeDamageAssignments_amount (source : Nat) (recipient : Tgt)
+    (assignments : List (Nat × Tgt × Nat)) :
+    assignedDamage source recipient (mergeDamageAssignments assignments) =
+      assignedDamage source recipient assignments := by
+  have total (input acc : List (Nat × Tgt × Nat)) :
+      assignedDamage source recipient (input.foldl (fun events part => addDamageAssignment part events) acc) =
+        assignedDamage source recipient acc + assignedDamage source recipient input := by
+    induction input generalizing acc with
+    | nil => simp [assignedDamage]
+    | cons part rest ih =>
+      rw [List.foldl_cons, ih, addDamageAssignment_amount]
+      simp only [assignedDamage, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+      omega
+  simpa [mergeDamageAssignments, assignedDamage] using total assignments []
 
 example : mergeDamageAssignments [(1, .obj 4, 2), (2, .obj 4, 5), (1, .obj 4, 3)] =
     [(1, .obj 4, 5), (2, .obj 4, 5)] := by decide
