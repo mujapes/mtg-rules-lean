@@ -1,4 +1,4 @@
-import CR.MultiR102
+import CR.TeamR105
 
 namespace CR.GrandMelee
 open CR CR.Gm CR.MultiR102 CR.GameValid CR.GameValidStack CR.GameValidAll
@@ -671,6 +671,95 @@ def advanceMarkedStep (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) →
       let next := mstep options rules ctr cpy dest tgt legal context attacked localState input
       storeWindow state marker { window with state := next, passed := [] }
 
+/-- Reconcile simultaneous losses with every stack window and the
+marker schedule before allowing another marked turn to start. -/
+def refreshDepartures (rules : Rules) (context : RCtx) (previous : Game)
+    (state : ConcurrentGame) : ConcurrentGame :=
+  let departed := (ring previous.pls.length previous).filter fun player => !liveP state.game player
+  if departed.isEmpty then state
+  else
+    let purged := (GameLeaveAll.ctlW (GameLeaveAll.purgeAll { g := state.game })).g
+    let game := repairBattleRecords purged (recordedBattleProtector purged)
+    let localWindows := state.windows.map fun window =>
+      let waiting := { window.state.cc.c.ps.s with g := gameInWindow state.game window }
+      let updated := GameLeaveAll.ctlW (GameLeaveAll.purgeAll waiting)
+      { window with state.cc.c.ps.s := updated, passed := window.passed.filter (liveP game) }
+    let updated := { state with
+      game
+      windows := localWindows
+      deferredExtraTurns := state.deferredExtraTurns.filter (liveP game) }
+    let scheduled := synchronizeMarkers updated
+      (applyDepartures game (localWindows.map (·.marker)) departed)
+    if (ring game.pls.length game).length ≤ 1 then scheduled
+    else beginReadyTurns rules context scheduled
+
+theorem refresh_no_departures (rules : Rules) (context : RCtx) (previous : Game)
+    (state : ConcurrentGame)
+    (unchanged : (ring previous.pls.length previous).filter (fun player => !liveP state.game player) = []) :
+    refreshDepartures rules context previous state = state := by
+  simp [refreshDepartures, unchanged]
+
+def concedeConcurrent (rules : Rules) (context : RCtx) (player : Nat) (state : ConcurrentGame) :
+    ConcurrentGame :=
+  refreshDepartures rules context state.game { state with game := concedeG state.game player }
+
+private def isMarkedAction : FIn → Bool
+  | .m (.mana ..) _ | .attack _ | .block _ | .fight _ | .land _ | .band _ | .discard _
+  | .order .. | .protect .. | .up .. | .exileSA .. | .sa .. => true
+  | _ => false
+
+/-- Combat and special actions use the ordinary loop within the
+selected marked turn, with Grand Melee's attack-left policy. -/
+def applyMarkedAction (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (context : RCtx) (attacked : Bool) (state : ConcurrentGame) (marker : Nat) (input : FIn) :
+    ConcurrentGame :=
+  match state.windows.find? (·.marker.number == marker) with
+  | none => state
+  | some window =>
+    if !window.marker.takingTurn || window.state.cc.c.ps.stepDone || !isMarkedAction input then state
+    else
+      let base := (loadWindow state window).state
+      let localState := { base with cc.c.ps.s.g := gameInWindow state.game window }
+      let next := TeamR105.sstep true options rules ctr cpy dest tgt legal context attacked localState input
+      let passed := if next.cc.c.ps.passes = 0 then [] else window.passed
+      storeWindow state marker { window with state := next, passed }
+
+inductive Input where
+  | pass (marker player : Nat)
+  | announce (marker player : Nat) (origin : Option Nat) (abilityTargets : List (Nat × Nat)) (move : FIn)
+  | advance (marker : Nat) (attacked : Bool) (move : FIn := .m .pass)
+  | action (marker : Nat) (attacked : Bool) (move : FIn)
+  | concede (player : Nat)
+
+/-- A Grand Melee input advances one numbered window and publishes
+its changes to the shared game before reconciling departures. -/
+def step (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (context : RCtx) (state : ConcurrentGame) (input : Input) : ConcurrentGame :=
+  if (ring state.game.pls.length state.game).length ≤ 1 then state
+  else
+    let next := match input with
+      | .pass marker player => passCanonicalStack rules ctr cpy dest tgt legal marker player state context
+      | .announce marker player origin targets move =>
+        announceOnStack options rules ctr cpy dest tgt legal context false state player marker origin targets move
+      | .advance marker attacked move =>
+        advanceMarkedStep options rules ctr cpy dest tgt legal context attacked state marker move
+      | .action marker attacked move =>
+        applyMarkedAction options rules ctr cpy dest tgt legal context attacked state marker move
+      | .concede player => { state with game := concedeG state.game player }
+    refreshDepartures rules context state.game next
+
+def run (options : MP) (rules : Rules) (ctr cpy : (Nat × Nat) → Option Nat)
+    (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool)
+    (context : RCtx) (state : ConcurrentGame) (inputs : List Input) : ConcurrentGame :=
+  inputs.foldl (step options rules ctr cpy dest tgt legal context) state
+
+theorem step_after_game (options : MP) (rules : Rules) ctr cpy dest tgt legal context state input
+    (finished : (ring state.game.pls.length state.game).length ≤ 1) :
+    step options rules ctr cpy dest tgt legal context state input = state := by
+  simp [step, finished]
+
 theorem announcement_outside_selected_stack (options : MP) (rules : Rules)
     (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone) (tgt : (Nat × Nat) → List Tgt)
     (legal : Game → Tgt → Bool) (context : RCtx) (advance : Bool)
@@ -748,6 +837,9 @@ example :
   let deferred := advance 1 (grant 1)
   let extra := advance 2 deferred
   let normal := advance 1 extra
+  let conceded := step defaultOptions rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+    (fun _ => []) (fun _ _ => true) {} first (.concede 4)
+  let removed := advance 1 conceded
   (first.windows.map (·.marker.holder) == [0, 4, 8]) &&
     (blocked.windows.map (·.marker.takingTurn) == [false, true, true]) &&
     (reopened.windows.map (·.marker.holder) == [1, 5, 8]) &&
@@ -756,6 +848,8 @@ example :
     (immediate.windows.head?.map (fun w => (w.marker.holder, w.state.turnNo)) == some (0, 2)) &&
     (deferred.deferredExtraTurns == [1]) &&
     (extra.windows.head?.map (fun w => (w.marker.holder, w.resumesOrdinaryTurn)) == some (1, true)) &&
-    (normal.windows.head?.map (fun w => (w.marker.holder, w.resumesOrdinaryTurn)) == some (1, false))
+    (normal.windows.head?.map (fun w => (w.marker.holder, w.resumesOrdinaryTurn)) == some (1, false)) &&
+    (conceded.windows.map (fun w => (w.marker.holder, w.marker.removals)) == [(0, 1), (4, 0), (8, 0)]) &&
+    (removed.windows.map (·.marker.number) == [2, 3])
 
 end CR.GrandMelee

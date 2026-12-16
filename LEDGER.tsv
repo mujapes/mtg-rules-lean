@@ -2973,7 +2973,7 @@ rule	class	status	theorem	needs	note
 806.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 806.2c	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 806.3	none	open		B2	W0 Part B: card layout/iconography, physical, pregame/seating input, shortcut etiquette or pure definition; no machine behaviour
-807.1	behaviour	open		B2	
+807.1	behaviour	partial	GrandMelee.step_after_game; GrandMelee.refresh_no_departures; GrandMelee.initial_marker_count	Concurrent individual play	The variant has an input runner over a shared game and distinct stacks and turn markers. Unmodeled interactions include simultaneous trigger placement and shared combat state.
 807.2	heading	open		B2	W0 Part B: heading in sentence form, no machine behaviour
 807.2a	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
 807.2b	none	open		B2	R110: variant setup option (which options a format uses), no machine behaviour
