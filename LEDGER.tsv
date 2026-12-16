@@ -581,7 +581,7 @@ rule	class	status	theorem	needs	note
 205.4b	behaviour	proved	SuperType.updT_sup		
 205.4c	behaviour	proved	SuperType.updT_basic		
 205.4d	behaviour	proved	SupertypeSBA.legend_subject		
-205.4e	behaviour	proved	LegendCast.not_bad_of		
+205.4e	behaviour	proved	LegendCast.not_bad_of; LegendCast.castC_grave_refused; GameValidAll.fcCastAct_no_push		A blocked legendary spell leaves the cast transaction unchanged, including a cast prepared from the graveyard.
 205.4f	behaviour	proved	SupertypeSBA.world_subject		
 205.4g	none	open	SnowPool.nonsnow_source_same	S205-TypeLine	R101 (d) definition of snow permanent
 205.4h	behaviour	proved	CZDeck.clearSchemesFor_keeps_ongoing	Archenemy	An ongoing face-up scheme remains face up when its owner’s scheme cleanup runs.

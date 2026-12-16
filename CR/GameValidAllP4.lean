@@ -1613,14 +1613,18 @@ def graveDiscardPayment (R : Rules) (g : Game) (pl id : Nat) (land : Bool) : Opt
 def jumpStartSpellOK (g : Game) (spell : Nat) : Bool :=
   (findStack g spell).any fun o => (l1 g o.p).nonperm
 
-/-- Commit the discard only after the announced spell reaches the stack.
-The original move and the discard then share one trigger window. -/
+/-- Commit a cast only after its spell reaches the stack and its costs
+succeed. The cast and any discard share one trigger window. -/
 def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx)
     (ap pl card : Nat) (required : Option Bool) (choice : Option Nat) (cc : CC) : Option CC :=
   let move := CMove.t (.base (.cast pl card))
   match required with
-  | none => some (fcAct R ctr cpy dest tgt legal X ap move cc)
+  | none =>
+    let cast := capply R ctr cpy dest tgt legal X move cc
+    if cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack then
+      some (fcAfterMove R ctr cpy dest tgt legal X ap move cc cast)
+    else none
   | some land => do
     let id ← choice
     let cast := capply R ctr cpy dest tgt legal X move cc
@@ -1629,6 +1633,15 @@ def fcCastAct (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat �
     let effect ← graveDiscardPayment R cast.c.ps.s.g pl id land
     let paid := { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c }
     some (fcAfterMove R ctr cpy dest tgt legal X ap move cc paid)
+
+/-- A refused stack move cannot commit the cast or its payment. -/
+theorem fcCastAct_no_push (R ctr cpy dest tgt legal X ap pl card required choice cc)
+    (blocked : let move := CMove.t (.base (.cast pl card))
+      (capply R ctr cpy dest tgt legal X move cc).c.ps.s.stack ≠
+        (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack) :
+    fcCastAct R ctr cpy dest tgt legal X ap pl card required choice cc = none := by
+  dsimp only at blocked
+  cases required <;> cases choice <;> simp [fcCastAct, blocked]
 
 def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Zone)
     (tgt : (Nat × Nat) → List Tgt) (legal : Game → Tgt → Bool) (X : RCtx) (a : Bool)
@@ -1694,7 +1707,9 @@ def fcstep (R : Rules) (ctr cpy : (Nat × Nat) → Option Nat) (dest : Nat → Z
             gyChoiceOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name alt && choiceOK (resolutionCastRules (chR R fd) s.cc.c.ps.s.g
               (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name) s.cc.c.ps.s.g legal o.p.id o.p.name md x tg && costChoiceOK R o.p.name alt adds && divChoiceOK R o.p.name md tg dv &&
             resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
-            !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
+            !legCastBad
+              (setGame (gyP R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) s.cc.c)
+              (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i &&   -- 205.4e (R21)
             (fdChoiceOK R fd (frL s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) o.p.name x alt &&
              (hybridCastChoicesOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i o.p.name fd alt &&
                (opponentModeOK R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o.p.name md fd &&
@@ -1853,7 +1868,14 @@ theorem fcCastAct_cases (R ctr cpy dest tgt legal X ap pl card required choice c
         result = fcAfterMove R ctr cpy dest tgt legal X ap move cc
           { cast with c := setGame (tokGone (effect.run cast.c.ps.s.g)) cast.c } := by
   cases required with
-  | none => exact Or.inl (Option.some.inj success).symm
+  | none =>
+    let move := CMove.t (.base (.cast pl card))
+    let cast := capply R ctr cpy dest tgt legal X move cc
+    change (if cast.c.ps.s.stack == (cc.c.ps.s.g.fresh, 0) :: cc.c.ps.s.stack then
+      some (fcAct R ctr cpy dest tgt legal X ap move cc) else none) = some result at success
+    split at success
+    · exact Or.inl (Option.some.inj success).symm
+    · cases success
   | some land =>
     cases choice with
     | none => cases success

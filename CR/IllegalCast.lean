@@ -30,10 +30,12 @@ theorem reverts (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg : Lis
             resolutionCastChoiceOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i x alt &&
             !legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i) = false) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
+  have unchanged : setGame s.cc.c.ps.s.g s.cc.c = s.cc.c := by cases s.cc.c; rfl
   cases ha : auraTargetsOK s.cc.c.ps.s o (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) false tg <;>
     cases he : exileCastQualityOK s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) o <;>
     cases hp : castCostProhibited R s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i <;>
     simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, chR_up,
+      gyP_of_found (ckR R o) _ _ _ o hf, unchanged,
       castCostProhibited_ckR, he, ha, hp, Bool.not_false, Bool.not_true, Bool.true_and, hc, Bool.and_false, Bool.false_and]
 
 /-- 601.2e: the division check alone (601.2d) -/

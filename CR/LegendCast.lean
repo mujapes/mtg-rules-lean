@@ -6,7 +6,7 @@ R21 hub edit: `legCastBad c pl i` (GameValidP3) = the object pl would cast is a 
 or sorcery (Perm.legend and the instant/sorcery card type, `nonperm`) and pl controls no legendary
 creature or legendary planeswalker on the battlefield (phased-out permanents don't count, 702.26b).
 `Move.apply (.cast ..)` refuses it next to 305.9, and the castC announcement check refuses it as
-its last conjunct (so the castC bookkeeping never records a refused cast).
+its announcement check. The cast commits its bookkeeping only after the core move pushes a spell.
 -/
 namespace CR.LegendCast
 open CR CR.Gm CR.GameValid CR.GameValidStack CR.GameValidAll
@@ -47,6 +47,53 @@ theorem castC_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat) (tg
     (hd : s.cc.c.ps.stepDone = false) (hf : findCast s.cc.c.ps.s.g (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = some o)
     (hb : legCastBad s.cc.c (castPl s.cc.c.ps.s.g s.cc.c.ps.holder i) i = true) :
     fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv) = s := by
-  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf, hb, Bool.not_true, Bool.and_false, Bool.false_and]
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, gyP_of_found R _ _ _ o hf, hf,
+    gyP_of_found (ckR R o) _ _ _ o hf]
+  have unchanged : setGame s.cc.c.ps.s.g s.cc.c = s.cc.c := by cases s.cc.c; rfl
+  simp only [unchanged, hb, Bool.not_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, ite_false]
+
+/-- A graveyard cast checks the legendary restriction on the state
+that includes the graveyard permission. -/
+theorem castC_grave_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x : Nat)
+    (tg : List Tgt) alt adds dv fd (o : GO) (hd : s.cc.c.ps.stepDone = false)
+    (found : let g := s.cc.c.ps.s.g
+      let pl := castPl g s.cc.c.ps.holder i
+      findCast (gyP R g pl i) pl i = some o)
+    (blocked : let g := s.cc.c.ps.s.g
+      let pl := castPl g s.cc.c.ps.holder i
+      legCastBad (setGame (gyP (ckR R o) g pl i) s.cc.c) pl i = true) :
+    fcstep R ctr cpy dest tgt legal X a s (.castC i md x tg alt adds dv fd) = s := by
+  dsimp only at found blocked
+  simp only [fcstep, hd, Bool.false_eq_true, ite_false, found, blocked,
+    Bool.not_true, Bool.and_false, Bool.false_and]
+
+#guard
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 1, 0, {}⟩, sorc := fun _ => true, ab := fun _ => [], mab := fun _ => [],
+      main := true, gyc := fun n => if n == 5 then some (some 0, true) else none,
+      alts := fun _ => [⟨{}, 1, 0, {}⟩], isLand := (· == 6) }
+  let spell : SB.Perm :=
+    { id := 1, ctrl := 0, name := 5, tough := 0, damage := 0, dt := false, legend := true,
+      ctype := 1 <<< SB.CT.sorcery }
+  let legend : SB.Perm :=
+    { spell with id := 2, name := 7, tough := 2, creatureOrBattle := true, ctype := 1 <<< SB.CT.creature }
+  let land : SB.Perm := { spell with name := 6, ctype := 1 <<< SB.CT.land, legend := false }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let run (objects : List GO) (alt : Option Nat) :=
+    let g : Game := { objs := objects, pls := [player, player], fresh := 3 }
+    let start : FC := { pos := ⟨1, 0, .main1⟩, cc := { c :=
+      { ps := { s := { g := g }, active := 0, holder := 0, passes := 0 }, pools := [{ c := 1 }, {}] } } }
+    fcstep rules (fun _ => none) (fun _ => none) (fun _ => .graveyard)
+      (fun _ => []) (fun _ _ => true) {} false start (.castC 1 0 0 [] alt)
+  let refused := run [{ zone := .graveyard, p := spell }] (some 0)
+  let allowed := run [{ zone := .graveyard, p := spell }, { zone := .battlefield, p := legend }] (some 0)
+  let landCast := run [{ zone := .hand, p := land }] none
+  refused.cc.c.ps.s.stack.isEmpty && refused.cc.c.ps.s.g.fresh == 3 &&
+    refused.casts == 0 && refused.chs.isEmpty && refused.kicks.isEmpty && refused.dvs.isEmpty &&
+    (refused.cc.c.pools.head?).any (·.c == 1) && (refused.cc.c.ps.s.g.ext 11).isEmpty &&
+    allowed.cc.c.ps.s.stack == [(3, 0)] && allowed.casts == 1 &&
+    landCast.cc.c.ps.s.stack.isEmpty && landCast.cc.c.ps.s.g.fresh == 3 &&
+    landCast.casts == 0 && landCast.chs.isEmpty && (landCast.cc.c.pools.head?).any (·.c == 1)
 
 end CR.LegendCast
