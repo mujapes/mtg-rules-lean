@@ -57,51 +57,61 @@ theorem attackedPlayerAlone_restarts_at_combat (g : Game) (ap creature player : 
   simp [attackedPlayerAloneThisCombat, thisCombat, List.foldl_append, keepCombatEvent,
     CR.PlayerAttacks.attacksPlayerAlone, CR.ExtraPhases.alone]
 
+private def onlyCreature (ids : List Nat) (creature : Nat) : Bool :=
+  ids.head? == some creature && ids.all (· == creature)
+
+private theorem onlyCreature_iff (ids : List Nat) (creature : Nat) :
+    onlyCreature ids creature = true ↔
+      creature ∈ ids ∧ ∀ other ∈ ids, other = creature := by
+  cases ids with
+  | nil => simp [onlyCreature]
+  | cons x rest =>
+    simp only [onlyCreature, List.head?_cons, List.all_cons, Bool.and_eq_true, beq_iff_eq,
+      Option.some.injEq, List.mem_cons]
+    constructor
+    · rintro ⟨rfl, _, tail⟩
+      refine ⟨.inl rfl, fun id h => h.elim (fun eq => eq) ?_⟩
+      intro member
+      exact beq_iff_eq.mp (List.all_eq_true.mp tail id member)
+    · rintro ⟨_, all⟩
+      have hx := all x (.inl rfl)
+      exact ⟨hx, hx, List.all_eq_true.mpr fun id h => beq_iff_eq.mpr (all id (.inr h))⟩
+
 /-- 506.6: check the current attacking creatures and destinations. -/
 def attackingPlayerAlone (combat : CC) (creature player : Nat) : Bool :=
-  let attackers := combat.atk.filter fun attacker => combat.dfd attacker == .pl player
-  attackers.head? == some creature && attackers.all (· == creature)
+  onlyCreature (combat.atk.filter fun attacker => combat.dfd attacker == .pl player) creature
 
 theorem attackingPlayerAlone_iff (combat : CC) (creature player : Nat) :
     attackingPlayerAlone combat creature player = true ↔
       creature ∈ combat.atk ∧ combat.dfd creature = .pl player ∧
         ∀ other ∈ combat.atk, combat.dfd other = .pl player → other = creature := by
-  have single (ids : List Nat) :
-      (ids.head? == some creature && ids.all (· == creature)) = true ↔
-        creature ∈ ids ∧ ∀ other ∈ ids, other = creature := by
-    cases ids with
-    | nil => simp
-    | cons x rest =>
-      simp only [List.head?_cons, List.all_cons, Bool.and_eq_true, beq_iff_eq,
-        Option.some.injEq, List.mem_cons]
-      constructor
-      · rintro ⟨rfl, _, tail⟩
-        exact ⟨.inl rfl, fun id h => h.elim (fun eq => eq) (fun member => beq_iff_eq.mp (List.all_eq_true.mp tail id member))⟩
-      · rintro ⟨_, all⟩
-        have hx := all x (.inl rfl)
-        exact ⟨hx, hx, List.all_eq_true.mpr fun id h => beq_iff_eq.mpr (all id (.inr h))⟩
-  rw [attackingPlayerAlone, single]
+  rw [attackingPlayerAlone, onlyCreature_iff]
   simp [and_assoc]
 
 /-- 506.7: consult the requirements recorded at the actual declaration. -/
 def hadToAttackThisCombat (g : Game) (creature : Nat) : Bool :=
   (thisCombat g).contains (.ext hadToAttackTag [Int.ofNat creature])
 
-/-- 506.5: the sole distinct blocker in the declaration, if any. -/
-def declaredBlockerAlone (events : List Event) : Option Nat :=
-  CR.Exal.alone ((events.filterMap fun
-    | .blocks blocker _ => some blocker
-    | _ => none).eraseDups)
-
 def blockedAloneThisCombat (g : Game) (creature : Nat) : Bool :=
   declaredBlockerAlone (thisCombat g) == some creature
 
 /-- Current combat roles can change after the declaration. -/
 def attackingAlone (combat : CC) (creature : Nat) : Bool :=
-  CR.Exal.alone combat.atk.eraseDups == some creature
+  onlyCreature combat.atk creature
 
 def blockingAlone (combat : CC) (creature : Nat) : Bool :=
-  CR.Exal.alone (combat.blk.map Prod.fst).eraseDups == some creature
+  onlyCreature (combat.blk.map Prod.fst) creature
+
+theorem attackingAlone_iff (combat : CC) (creature : Nat) :
+    attackingAlone combat creature = true ↔
+      creature ∈ combat.atk ∧ ∀ other ∈ combat.atk, other = creature :=
+  onlyCreature_iff _ _
+
+theorem blockingAlone_iff (combat : CC) (creature : Nat) :
+    blockingAlone combat creature = true ↔
+      (∃ pair ∈ combat.blk, pair.1 = creature) ∧ ∀ pair ∈ combat.blk, pair.1 = creature := by
+  rw [blockingAlone, onlyCreature_iff]
+  simp
 
 theorem one_blocker_many_attackers (blocker a b : Nat) :
     declaredBlockerAlone (blockEvs [] [(blocker, a), (blocker, b)]) = some blocker := by

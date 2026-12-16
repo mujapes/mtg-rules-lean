@@ -25,6 +25,7 @@ theorem blocker_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (b a : Nat
   have hAny : s0.blk.any (fun p => p.1 == b) = false := by
     simp [List.any_eq_false]; intro x y hxy; exact fresh (x, y) hxy
   simp only [declEvs, blockEvs]
+  apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
   exact List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr
     (List.mem_map.mpr ⟨(b, a), hNew, rfl⟩), by simp [hAny]⟩, rfl⟩
@@ -33,6 +34,7 @@ theorem pair_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (b a : Nat) (
     (hOld : (b, a) ∉ s0.blk) : Event.blocks b a ∈ declEvs (.block dp B) s0 s1 := by
   have hNew : (b, a) ∈ s1.blk.eraseDups.filter (fun p => !s0.blk.contains p) := by simp [h, hOld]
   simp only [declEvs, blockEvs]
+  apply List.mem_append_left
   apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_left
   exact List.mem_map.mpr ⟨(b, a), hNew, rfl⟩
 
@@ -41,8 +43,15 @@ theorem unblocked_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (a : Nat
   have hAny : s1.blk.any (fun p => p.2 == a) = false := by
     simp [List.any_eq_false]; intro x y hxy; exact hn (x, y) hxy
   simp only [declEvs, unblockedEvs, hf]
+  apply List.mem_append_left
   apply List.mem_append_right
   exact List.mem_map.mpr ⟨a, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr ha, by simp [hAny]⟩, rfl⟩
+
+/-- 506.5: a lone declared blocker gets a trigger event even when it blocks several attackers. -/
+theorem blocks_alone_event (dp : Nat) (B : List (Nat × Nat)) (s0 s1 : CC) (blocker : Nat)
+    (alone : declaredBlockerAlone (blockEvs s0.blk s1.blk) = some blocker) :
+    Event.ext blocksAloneTag [Int.ofNat blocker] ∈ declEvs (.block dp B) s0 s1 :=
+  List.mem_append_right _ ((blocksAloneEvs_iff _ _).mpr alone)
 
 theorem attack_no_unblocked (ap : Nat) (as : List (Nat × ATgt)) (s0 s1 : CC) (a : Nat) :
     Event.unblocked a ∉ declEvs (.attackAt ap as) s0 s1 := by

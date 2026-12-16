@@ -23,7 +23,9 @@ def unblockedEvs (before after : CC) : List Event :=
 def declEvs : CMove → CC → CC → List Event
   | .t (.attack ap _), s0, s1 => attackExertEvs s0 s1 ++ attackDeclarationEvs ap s0 s1
   | .attackAt ap _, s0, s1 => attackExertEvs s0 s1 ++ attackDeclarationEvs ap s0 s1
-  | .block _ _, s0, s1 => blockEvs s0.blk s1.blk ++ unblockedEvs s0 s1
+  | .block _ _, s0, s1 =>
+    let events := blockEvs s0.blk s1.blk
+    events ++ unblockedEvs s0 s1 ++ blocksAloneEvs events
   | _, _, _ => []
 
 /-- Done by Codex (508.4). A creature already put onto the battlefield attacking

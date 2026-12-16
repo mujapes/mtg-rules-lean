@@ -1051,6 +1051,26 @@ example : blockEvs [] [(1, 3), (1, 4), (2, 3), (1, 3)] =
     [.blocks 1 3, .blocks 1 4, .blocks 2 3, .blocksAny 1, .blocksAny 2,
       .becomesBlocked 3, .becomesBlocked 4] := by decide
 
+/-- 506.5: the sole distinct blocker in the declaration, if any. -/
+def declaredBlockerAlone (events : List Event) : Option Nat :=
+  CR.Exal.alone ((events.filterMap fun
+    | .blocks blocker _ => some blocker
+    | _ => none).eraseDups)
+
+def blocksAloneTag : Nat := 182
+
+def blocksAloneEvs (events : List Event) : List Event :=
+  (declaredBlockerAlone events).toList.map fun blocker =>
+    .ext blocksAloneTag [Int.ofNat blocker]
+
+theorem blocksAloneEvs_iff (events : List Event) (blocker : Nat) :
+    Event.ext blocksAloneTag [Int.ofNat blocker] ∈ blocksAloneEvs events ↔
+      declaredBlockerAlone events = some blocker := by
+  cases h : declaredBlockerAlone events with
+  | none => simp [blocksAloneEvs, h]
+  | some id =>
+    simp [blocksAloneEvs, h, Int.ofNat_inj, eq_comm]
+
 /-- Done by Codex (GAPS 305). Log the declaration before absorbing creatures put onto
 the battlefield attacking (508.3a, 508.4); use the effective block pairs for 509.3. -/
 def attackEvs (ap : Nat) (attackers : List Nat) : List Event :=
