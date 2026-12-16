@@ -152,22 +152,88 @@ theorem mergeH_kept (t x : Nat) (top : Bool) (g : Game) : Kept (mergeH t x top g
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+def mergeTopTag : Nat := 186
+
+/-- The uppermost component has its own identity even though the
+merged permanent keeps the original battlefield identity. -/
+private def componentAfterStack (g : Game) (id : Nat) : Nat :=
+  (g.evs.reverse.findSome? fun
+    | .zone old fresh .stack .phased => if old = id then some fresh else none
+    | _ => none).getD id
+
+def mergeTopComponent (g : Game) (permanent : Nat) : Option GO :=
+  ((g.ext mergeTopTag).find? (fun row => row.head? == some (permanent : Int))).bind fun row =>
+    (row[1]?.bind fun id => objById g (componentAfterStack g id.toNat)).filter
+      (fun o => o.partOf == some permanent && o.zone == .phased)
+
+def mergedPermanentIsToken (g : Game) (permanent : GO) : Bool :=
+  if onBf permanent then ((mergeTopComponent g permanent.p.id).map (·.token)).getD permanent.token
+  else permanent.token
+
+def recordMergedTop (t x : Nat) (g : Game) : Game :=
+  { g with
+    down := (g.down.filter (fun row => row.1 != t)) ++
+      ((g.down.filter (fun row => row.1 == x)).map (fun row => (t, row.2)))
+    ext := fun tag => if tag = mergeTopTag then
+      [(t : Int), (x : Int)] :: (g.ext tag).filter (fun row => row.head? != some (t : Int))
+      else g.ext tag }
+
+theorem recordMergedTop_book (t x : Nat) : BookOnly (recordMergedTop t x) :=
+  fun g => ⟨rfl, Nat.le_refl g.fresh, rfl, rfl, rfl⟩
+
+private def mergeBook (t x : Nat) (top : Bool) (g : Game) : Game :=
+  let moved := StickerComponent.merge .phased x t g
+  if top && StickerComponent.canAdopt g .phased x t then recordMergedTop t x moved
+  else moved
+
+private theorem mergeBook_only (t x : Nat) (top : Bool) : BookOnly (mergeBook t x top) := by
+  intro g
+  have sticker := StickerComponent.merge_book .phased x t g
+  unfold mergeBook
+  dsimp only
+  split <;> exact sticker
+
+private theorem mergeBook_evs (t x : Nat) (top : Bool) (g : Game) :
+    (mergeBook t x top g).evs = g.evs := by
+  unfold mergeBook
+  dsimp only
+  split <;> exact StickerComponent.merge_evs .phased x t g
+
+theorem merged_permanent_token_by_top (g : Game) (permanent component : GO)
+    (onBattlefield : onBf permanent = true)
+    (uppermost : mergeTopComponent g permanent.p.id = some component) :
+    mergedPermanentIsToken g permanent = component.token := by
+  simp [mergedPermanentIsToken, onBattlefield, uppermost]
+
 def mergeStep (t x : Nat) (top : Bool) : EffI :=
-  .gen (mergeH t x top) (StickerComponent.merge .phased x t) (mergeH_kept t x top)
-    (StickerComponent.merge_book .phased x t)
+  .gen (mergeH t x top) (mergeBook t x top) (mergeH_kept t x top)
+    (mergeBook_only t x top)
+
+/-- 731.2e: the face status on the battlefield follows a component
+merged on top. Its original component record remains available. -/
+theorem top_merge_face_status (t x : Nat) (g : Game)
+    (legal : StickerComponent.canAdopt g .phased x t = true) :
+    downNow ((mergeStep t x true).run g) t = downNow g x := by
+  change downNow (mergeBook t x true g) t = downNow g x
+  simp [mergeBook, recordMergedTop, StickerComponent.merge, StickerComponent.join, legal, downNow, List.any_append, List.any_filter, List.any_map,
+    Function.comp_def]
 
 theorem mergeStep_stickers (t x : Nat) (top : Bool) (g : Game)
     (legal : StickerComponent.canAdopt g .phased x t = true) :
     ((mergeStep t x top).run g).ext StickerTrace.tag =
       StickerComponent.mergeRows g x t :=
-  StickerComponent.merge_rows _ _ _ _ legal
+  by
+    change (mergeBook t x top g).ext StickerTrace.tag = _
+    have frame := StickerComponent.merge_rows .phased x t g legal
+    have distinct : StickerTrace.tag ≠ mergeTopTag := by decide
+    cases top <;> simpa [mergeBook, recordMergedTop, legal, distinct] using frame
 
 /-- 731.2 / 731.2b / 731.2c: merging keeps the permanent the same object: no new object, no zone event,
 every id and zone unchanged (it has not just entered, not just come under anyone's control) -/
 theorem merge_same_object (t x : Nat) (top : Bool) (g : Game) :
     ((mergeStep t x top).run g).evs = g.evs ∧ g.fresh ≤ ((mergeStep t x top).run g).fresh ∧
       ((mergeStep t x top).run g).objs.map (fun o => (o.p.id, o.zone, o.p.ctrl)) = g.objs.map (fun o => (o.p.id, o.zone, o.p.ctrl)) := by
-  refine ⟨StickerComponent.merge_evs _ _ _ _, (StickerComponent.merge_book .phased x t g).2.1, ?_⟩
+  refine ⟨mergeBook_evs t x top g, (mergeBook_only t x top g).2.1, ?_⟩
   show (g.objs.map (mergeH t x top g)).map _ = _
   simp only [List.map_map]; apply List.map_congr_left; intro o _
   have k := mergeH_kept t x top g o
@@ -200,7 +266,78 @@ theorem merge_commander_component (t x : Nat) (top : Bool) (g : Game) (o c : GO)
   refine ⟨mergeH t x top g o, List.mem_map_of_mem ho, ?_⟩
   cases top <;> simp [mergeH, hot, hob, hc, wear]
 
+private def mergeTokenExample : Game :=
+  let face (id : Nat) : SB.Perm :=
+    { id := id, ctrl := 0, tough := 2, damage := 0, dt := false, legend := false, name := id }
+  { objs := [
+      { zone := .battlefield, token := false, p := face 1 },
+      { zone := .phased, token := true, p := face 2 },
+      { zone := .phased, token := false, p := face 3 }]
+    pls := [], fresh := 4 }
+
+example :
+    let g := (mergeStep 1 2 true).run mergeTokenExample
+    (objById g 1).map (mergedPermanentIsToken g) = some true := by decide
+
+example :
+    let g := (mergeStep 1 2 true).run mergeTokenExample
+    let h := (mergeStep 1 3 false).run g
+    (objById h 1).map (mergedPermanentIsToken h) = some true := by decide
+
+example :
+    let g := (mergeStep 1 2 true).run mergeTokenExample
+    let h := (mergeStep 1 3 true).run g
+    (objById h 1).map (mergedPermanentIsToken h) = some false := by decide
+
+example :
+    let g := { mergeTokenExample with down := [(2, (2, 2), 1)] }
+    downNow ((mergeStep 1 2 true).run g) 1 = true := by decide
+
+example :
+    let g := { mergeTokenExample with down := [(1, (2, 2), 1)] }
+    downNow ((mergeStep 1 2 true).run g) 1 = false := by decide
+
 /-! ## components leave with their permanent (713.8, 731.3) -/
+
+/-- 731.3c: track each card produced by the departure of one merged
+permanent, using the component identities in the pre-departure state. -/
+def mergedDepartureIds (before after : Game) (permanent : Nat) (destination : Zone) : List Nat :=
+  let components := (before.objs.filter (fun o => o.partOf == some permanent)).map (·.p.id)
+  (((after.evs.drop before.evs.length) ++ (after.sevs.drop before.sevs.length)).filterMap fun
+    | .zone old fresh origin arrived =>
+      if arrived == destination &&
+          ((origin == .battlefield && old == permanent) ||
+            (origin == .phased && components.contains old)) then some fresh else none
+    | _ => none).eraseDups
+
+theorem merged_departure_component_found (before after : Game) (permanent fresh : Nat)
+    (destination : Zone) (component : GO) (member : component ∈ before.objs)
+    (merged : component.partOf = some permanent)
+    (departed : Event.zone component.p.id fresh .phased destination ∈ (after.evs.drop before.evs.length) ++ (after.sevs.drop before.sevs.length)) :
+    fresh ∈ mergedDepartureIds before after permanent destination := by
+  have componentId : component.p.id ∈
+      (before.objs.filter (fun o => o.partOf == some permanent)).map (·.p.id) :=
+    List.mem_map_of_mem (List.mem_filter.mpr ⟨member, by simp [merged]⟩)
+  unfold mergedDepartureIds
+  apply List.mem_eraseDups.mpr
+  exact List.mem_filterMap.mpr ⟨_, departed, by simp [componentId]⟩
+
+theorem merged_departure_permanent_found (before after : Game) (permanent fresh : Nat)
+    (destination : Zone)
+    (departed : Event.zone permanent fresh .battlefield destination ∈ (after.evs.drop before.evs.length) ++ (after.sevs.drop before.sevs.length)) :
+    fresh ∈ mergedDepartureIds before after permanent destination := by
+  unfold mergedDepartureIds
+  apply List.mem_eraseDups.mpr
+  exact List.mem_filterMap.mpr ⟨_, departed, by simp⟩
+
+example :
+    let before := { mergeTokenExample with
+      objs := mergeTokenExample.objs.map (fun o =>
+        if o.p.id = 2 then { o with partOf := some 1 } else o) }
+    let after := { before with
+      evs := [.zone 1 4 .battlefield .exile]
+      sevs := [.zone 2 5 .phased .exile, .zone 3 6 .phased .exile] }
+    mergedDepartureIds before after 1 .exile = [4, 5] := by decide
 
 /-- SCHEMA 713.8 / 731.3: once the permanent i a component belongs to has left the battlefield to zone z
 (its zone event is in the game's history), the SBA round puts the component card into z as a new card

@@ -139,7 +139,7 @@ def triggerEventInRange (g : Game) (source : GO) (event : Event) : Bool :=
       let alternate := if looksBack event then new else old
       if (objById g first).isSome then triggerObjectInRange g source first
       else triggerObjectInRange g source first || triggerObjectInRange g source alternate
-    | .ext 7095 [target, _] | .ext 7096 [target] =>
+    | .ext 7095 [target, _] | .ext 7096 [target] | .ext 7310 [target] =>
       decide (0 ≤ target) && triggerObjectInRange g source target.toNat
     | .ext 7096 [target, actor] =>
       decide (0 ≤ target ∧ 0 ≤ actor) && triggerObjectInRange g source target.toNat &&
