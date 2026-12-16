@@ -47,6 +47,44 @@ theorem lethal_defense_damage_logs_removal (g : Game) (source battle damage : Na
   exact List.any_eq_true.mpr ⟨_, List.mem_cons_of_mem _ event,
     lastDefenseRemoved_matches battle o.p.defense defended⟩
 
+def defenseCounterSubject (target : Nat) (o : GO) : Bool :=
+  onBf o && o.p.id == target && (o.p.siege || o.p.battleNS)
+
+private def removeDefenseFrom (target amount : Nat) (o : GO) : GO :=
+  if defenseCounterSubject target o then { o with p := { o.p with defense := o.p.defense - amount } }
+  else o
+
+/-- Remove defense counters directly, without dealing damage. The count event
+uses the same before-and-after encoding as counters lost to damage. -/
+def removeDefenseCounters (target amount : Nat) : EffI :=
+  .gen (fun _ => removeDefenseFrom target amount)
+    (fun g =>
+      match g.objs.find? (defenseCounterSubject target) with
+      | none => g
+      | some o =>
+        let before := o.p.defense
+        if amount == 0 || before == 0 then g
+        else { g with evs := g.evs ++ [.ext counterPlacementEventTag
+          [target, SpecialCounterKind.defense.key, before, Int.ofNat (before - amount)]] })
+    (fun _ o => by
+      unfold removeDefenseFrom
+      split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    (fun g => by
+      dsimp only
+      split
+      · exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩
+      · split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
+
+theorem removeDefenseCounters_last (target amount : Nat) (g : Game) (o : GO)
+    (found : g.objs.find? (defenseCounterSubject target) = some o)
+    (defended : 0 < o.p.defense) (enough : o.p.defense ≤ amount) :
+    (((removeDefenseCounters target amount).run g).evs.drop g.evs.length).any
+      (lastDefenseRemoved target) = true := by
+  have positive : amount ≠ 0 := by omega
+  have before : o.p.defense ≠ 0 := by omega
+  simp [removeDefenseCounters, EffI.run, genRun, found, positive, before,
+    Nat.sub_eq_zero_of_le enough, lastDefenseRemoved_matches target o.p.defense defended]
+
 /-- 310.12b: after the Siege's triggered ability resolves, only
 the resulting exiled object can receive the free transformed cast. -/
 def siegeDefeat (battle controller : Nat) : EffI :=
@@ -70,6 +108,14 @@ private def siegeDefeatGame : Game :=
   let first := prim 3 shielded (.dmg 0 5)
   let after := runPrims 3 first [.dmg 0 2, .dmg 0 2, .dmg 0 1]
   first.evs.isEmpty && (after.evs.filter (lastDefenseRemoved 0)).length == 1
+
+#guard
+  let first := (removeDefenseCounters 0 1).run siegeDefeatGame
+  let after := (removeDefenseCounters 0 5).run first
+  let repeated := (removeDefenseCounters 0 1).run after
+  (objById first 0).any (fun o => o.p.defense == 3) &&
+    (objById after 0).any (fun o => o.p.defense == 0 && o.p.damage == 0) &&
+    (repeated.evs.filter (lastDefenseRemoved 0)).length == 1
 
 theorem siege_defeat_offers_exiled_back_face :
     let game := (siegeDefeat 0 0).run siegeDefeatGame
