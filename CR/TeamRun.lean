@@ -62,6 +62,10 @@ theorem retAll_tk : ∀ (l : List Nat) (g : Game), Game.tk (retAll g l) = Game.t
 theorem exGy_tk (pl : Nat) : ∀ (l : List Nat) (g : Game), Game.tk (exGy pl g l) = Game.tk g
   | [], _ => rfl
   | i :: l, g => (exGy_tk pl l _).trans (by show Game.tk (moveFirst (exQ pl i) .exile g) = Game.tk g; unfold moveFirst; split <;> rfl)
+
+theorem exileCastCosts_tk (player spell : Nat) (g : Game) (cards : List Nat) :
+    (exileCastCosts player spell g cards).tk = g.tk :=
+  exGy_tk player cards g
 theorem bringOut_tk (g : Game) (pl : Nat) (q : GO → Bool) (z : Zone) : Game.tk (bringOut g pl q z) = Game.tk g := by
   rcases bringOut_cases g pl q z with e | ⟨c, rest, _, _, _, hr, e⟩ <;> rw [e] <;> rfl
 theorem mvBf_tk (g : Game) (t : Nat) : Game.tk (mvBf g t) = Game.tk g := by
@@ -220,7 +224,7 @@ syntax "gtk" : tactic
 macro_rules | `(tactic| gtk) => `(tactic| first | rfl | (split <;> gtk) |
   (simp (config := { failIfUnchanged := true }) only [Gm.step, wstep, lay, setPT, setTY, GameValidStack.leaveStack, GameValidStack.leaveRaw, GameValidStack.lsS, ReplStack.fin, ReplStack.hookG, ReplStack.outG,
     moveStackObj, counterWG, attachT, attachG_tk, attachPG_tk, runPrims_tk, moveFirst_tk, moveBf_tk, setTap_tk,
-    putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk, discTeamG_tk] <;> gtk))
+    putOnto_tk, step_tk, tapAll_tk, sacAll_tk, retAll_tk, exGy_tk, exileCastCosts_tk, TMove.apply, editG, setGame, damageStep, enter, untapStepG, cleanupG, drawG, damageStepR_tk, discG_tk, discTeamG_tk] <;> gtk))
 
 macro "tr_rfl" : tactic => `(tactic| (apply TR.same; gtk))
 macro "tr_by " t:term : tactic => `(tactic| (apply TR.mid ($t) <;> gtk))

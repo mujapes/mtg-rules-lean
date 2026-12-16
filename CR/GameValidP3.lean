@@ -815,6 +815,14 @@ theorem exileCastCosts_outside (player spell : Nat) (g : Game) (cards : List Nat
     (exileCastCosts player spell g cards).outside = g.outside :=
   exGy_outside player cards g
 
+theorem exileCastCosts_ctleffs (player spell : Nat) (g : Game) (cards : List Nat) :
+    (exileCastCosts player spell g cards).ctleffs = g.ctleffs :=
+  exGy_ctleffs player cards g
+
+theorem exileCastCosts_fcast (player spell : Nat) (g : Game) (cards : List Nat) :
+    (exileCastCosts player spell g cards).fcast = g.fcast :=
+  exGy_fcast player cards g
+
 def xsCast (R : Rules) (pl : Nat) (c c' : CS) : CS :=
   if c'.ps.s.g.fresh = c.ps.s.g.fresh then c'
   else { c' with ps := { c'.ps with s := { c'.ps.s with g := exileCastCosts pl c.ps.s.g.fresh (retAll (sacAll c'.ps.s.g (xsList R pl c c')) (xrList R pl c c')) (R.xexi c.ps.s.g c.ps.s.g.fresh) } } }
