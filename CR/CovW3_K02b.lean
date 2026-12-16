@@ -972,6 +972,15 @@ private def strikePasses := passes.map DeclGate.DeclarationInput.game
     (firstStrikeSubmission :: strikePasses ++ secondStrikeSubmissions ++ strikePasses ++ [.game (.m .pass)])
   result.game.pos.step == .endCombat
 
+#guard
+  let first := (canonicalStrikeRun firstStrikeDamage (firstStrikeSubmission :: strikePasses)).game
+  let remaining := (EffI.move 5 .graveyard).run first.cc.c.ps.s.g
+  let start := { first with cc.atk := first.cc.atk.filter (· != 5), cc.c.ps.s.g := remaining }
+  let result := (canonicalStrikeRun start secondStrikeSubmissions).game
+  start.cc.stage == 1 && start.cc.snapFS == [5] &&
+    stepDealersC start.cc == [7, 11] && result.cc.stage == 2 &&
+    (result.cc.c.ps.s.g.objs.filter (·.zone == .graveyard)).length == 4
+
 private def doubleStrikeDamage : FC :=
   { threePlayerDamage with
     cc.blk := [(11, 7)]

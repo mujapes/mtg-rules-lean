@@ -478,8 +478,23 @@ def stepDealersC (s : CC) : List Nat :=
   let g := s.c.ps.s.g
   let cs := s.atk ++ s.blk.map (·.1)
   let dealers := if s.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
-    else (strikeSteps cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)).getD 1 []
+    else regularStrikeDealers cs (fun c => ⟨s.snapFS.contains c, s.snapDS.contains c⟩) (kwNow g) (alive g)
   dealers.filter (combatDamageAvailable s)
+
+theorem mem_regular_combat_dealers (s : CC) (creature : Nat) (regular : s.stage ≠ 0) :
+    creature ∈ stepDealersC s ↔
+      (creature ∈ s.atk ∨ ∃ pair ∈ s.blk, pair.1 = creature) ∧
+        alive s.c.ps.s.g creature = true ∧
+        ((creature ∉ s.snapFS ∧ creature ∉ s.snapDS) ∨
+          (kwNow s.c.ps.s.g creature).ds = true) ∧ combatDamageAvailable s creature = true := by
+  simp [stepDealersC, regular, regularStrikeDealers]
+  constructor
+  · rintro (⟨attacking, available, live, eligible⟩ | ⟨blocking, available, live, eligible⟩)
+    · exact ⟨.inl attacking, live, eligible, available⟩
+    · exact ⟨.inr blocking, live, eligible, available⟩
+  · rintro ⟨attacking | blocking, live, eligible, available⟩
+    · exact .inl ⟨attacking, available, live, eligible⟩
+    · exact .inr ⟨blocking, available, live, eligible⟩
 
 /-- 506.4c: a removed planeswalker gives an unblocked attacker no combat damage recipient. -/
 theorem no_planeswalker_damage (s : CC) (a w : Nat) (ha : a ∈ s.atk) (hd : s.dfd a = .pw w)

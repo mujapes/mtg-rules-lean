@@ -36,7 +36,7 @@ def stepDealers (x : FX) : List Nat :=
   let g := gOf x
   let cs := dealers x.fd.fb
   if x.stage = 0 then (strikeSteps cs (kwNow g) (kwNow g) (alive g)).headD []
-  else (strikeSteps cs (kwSnap x) (kwNow g) (alive g)).getD 1 []
+  else regularStrikeDealers cs (kwSnap x) (kwNow g) (alive g)
 
 def amountsIn (g : Game) (fb : FB) (ds : List Nat) (asg : List (Nat × Tgt × Nat)) : Bool :=
   fb.fa.attackers.all fun a => !ds.contains a || CR.legal (atkOf g a) (blkList g fb a) (!(blockersFor fb a).isEmpty) (assignOf g fb asg a)

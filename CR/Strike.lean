@@ -16,11 +16,16 @@ structure KW where
   ds : Bool
 deriving DecidableEq, Repr
 
+/-- Once a second step is scheduled, only surviving combatants and their
+first-step snapshot determine who can assign damage. -/
+def regularStrikeDealers (cs : List Nat) (k0 k1 : Nat → KW) (alive : Nat → Bool) : List Nat :=
+  cs.filter fun c => alive c && ((!(k0 c).fs && !(k0 c).ds) || (k1 c).ds)
+
 /-- the damage steps: list of lists of creature ids that assign damage. -/
 def strikeSteps (cs : List Nat) (k0 k1 : Nat → KW) (alive : Nat → Bool) : List (List Nat) :=
   if cs.any (fun c => (k0 c).fs || (k0 c).ds) then
     [cs.filter (fun c => (k0 c).fs || (k0 c).ds),
-     cs.filter (fun c => alive c && ((!(k0 c).fs && !(k0 c).ds) || (k1 c).ds))]
+     regularStrikeDealers cs k0 k1 alive]
   else [cs]
 
 /-! ## Theorems (all creatures, all keyword changes) -/
@@ -42,7 +47,7 @@ theorem no_double_hit (cs : List Nat) k0 k1 alive (c : Nat) (h1 : (k1 c).ds = fa
   rintro ⟨s1, s2, he, h1m, h2m⟩
   unfold strikeSteps at he; split at he
   · simp at he; obtain ⟨rfl, rfl⟩ := he
-    simp at h1m h2m
+    simp [regularStrikeDealers] at h1m h2m
     rcases h1m.2 with h | h <;> simp_all
   · simp at he
 
@@ -51,7 +56,7 @@ and is a participant, assigns damage in step 2 (whatever it had before). -/
 theorem double_strike_hits (cs : List Nat) k0 k1 alive (c : Nat) (hc : c ∈ cs) (ha : alive c = true)
     (hd : (k1 c).ds = true) (s1 s2 : List Nat) (he : strikeSteps cs k0 k1 alive = [s1, s2]) : c ∈ s2 := by
   unfold strikeSteps at he; split at he
-  · simp at he; obtain ⟨_, rfl⟩ := he; simp [hc, ha, hd]
+  · simp at he; obtain ⟨_, rfl⟩ := he; simp [regularStrikeDealers, hc, ha, hd]
   · simp at he
 
 /-- everyone in combat without first/double strike at step 1 who survives hits in step 2. -/
@@ -59,7 +64,7 @@ theorem regulars_hit (cs : List Nat) k0 k1 alive (c : Nat) (hc : c ∈ cs) (ha :
     (hf : (k0 c).fs = false) (hd : (k0 c).ds = false) (s1 s2 : List Nat)
     (he : strikeSteps cs k0 k1 alive = [s1, s2]) : c ∈ s2 ∧ c ∉ s1 := by
   unfold strikeSteps at he; split at he
-  · simp at he; obtain ⟨rfl, rfl⟩ := he; simp [hc, ha, hf, hd]
+  · simp at he; obtain ⟨rfl, rfl⟩ := he; simp [regularStrikeDealers, hc, ha, hf, hd]
   · simp at he
 
 end CR
