@@ -199,6 +199,8 @@ inductive PayE (pl : Nat) : EffI → Prop
   | sacrifice (i : Nat) (rz : Zone → Zone) : PayE pl (.sacrifice i rz)
   | writeBack (tr : List (Nat × Nat × Nat)) :
       PayE pl (.book (ReplGame.wbG tr) (ReplGame.wbG_book tr))
+  | recordMadness (before : Game) (i : Nat) :
+      PayE pl (ReplGame.recordDiscardMadnessEffect before i)
   | seq {a b : EffI} : PayE pl a → PayE pl b → PayE pl (.seq a b)
 
 /-- A prohibition voids the proposed payment. An ordinary replacement pays
@@ -252,6 +254,33 @@ def discardPart (pl i : Nat) (out : REv) : EffI :=
     | _ => .graveyard
   discardEffect pl i z
 
+/-- A discard paid during ward resolution uses the ordinary replacement
+loop and records madness only for the card that actually arrives in exile. -/
+def resolveWardDiscard (g : Game) (pl i : Nat) : Option EffI :=
+  if (ReplGame.discardMadness g i).isNone then
+    resolveWardPart g (.move i .hand .graveyard {}) (discardEffect pl i) (discardPart pl i)
+  else
+    let trace := ReplGame.discardTrace g i
+    let bookkeeping := EffI.book (ReplGame.wbG trace) (ReplGame.wbG_book trace)
+    match ReplGame.discardCostEvent g i with
+    | .prohibited => none
+    | .replaced => some bookkeeping
+    | .happens out => some (.seq bookkeeping
+        (.seq (discardPart pl i out) (ReplGame.recordDiscardMadnessEffect g i)))
+
+theorem resolveWardDiscard_payE (g : Game) (pl i : Nat) (e : EffI)
+    (h : resolveWardDiscard g pl i = some e) : PayE pl e := by
+  unfold resolveWardDiscard at h
+  split at h
+  · exact resolveWardPart_payE _ _ _ _ _ (.discard _ _) (fun _ => .discard _ _) _ h
+  · dsimp only at h
+    split at h
+    · cases h
+    · cases h
+      exact .writeBack _
+    · cases h
+      exact .seq (.writeBack _) (.seq (.discard _ _) (.recordMadness _ _))
+
 /-- Use a resolved destination for the chosen permanent. -/
 def sacrificePart (i : Nat) (out : REv) : EffI :=
   .sacrifice i (fun start => match out with
@@ -274,8 +303,7 @@ def wpstep (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) : WPart → Option 
   | .discard => match ids with
     | i :: r =>
       if inHand g pl i then
-        (resolveWardPart g (.move i .hand .graveyard {})
-          (discardEffect pl i) (discardPart pl i)).map (fun e => (e, m, r))
+        (resolveWardDiscard g pl i).map (fun e => (e, m, r))
       else none
     | [] => none
   | .sac q => match ids with
@@ -341,7 +369,11 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
     | cons i t =>
       simp only [wpstep] at h
       split at h
-      · exact fromResolved _ _ _ (.discard _ _) (fun _ => .discard _ _) _ h
+      · cases resolved : resolveWardDiscard g pl i with
+        | none => simp [resolved] at h
+        | some body =>
+          simp only [resolved, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+          exact h.1 ▸ resolveWardDiscard_payE g pl i body resolved
       · cases h
   | sac q =>
     cases ids with
@@ -358,21 +390,22 @@ theorem wpstep_payE (pl : Nat) (g : Game) (m : Mana) (ids : List Nat) (p : WPart
 
 /-- 614.17b: a prohibited discard offered as a ward cost makes payment fail. -/
 theorem wpay_prohibited_discard (pl src i : Nat) (ps : List WPart) (g : Game) (m : Mana)
-    (ids : List Nat) (h : ReplGame.costProhibited g (.move i .hand .graveyard {}) = true) :
+    (ids : List Nat) (ordinary : ReplGame.discardMadness g i = none)
+    (h : ReplGame.costProhibited g (.move i .hand .graveyard {}) = true) :
     wpay pl src (.discard :: ps) g m (i :: ids) = none := by
   unfold ReplGame.costProhibited at h
   cases he : ReplGame.costEvent g (.move i .hand .graveyard {}) <;>
     simp [he] at h
-  simp [wpay, WPart.at, wpstep, resolveWardPart, he]
+  simp [wpay, WPart.at, wpstep, resolveWardDiscard, ordinary, resolveWardPart, he]
 
 /-- 118.11: if an ordinary replacement cancels the chosen discard, that
 part is paid and the next part sees the updated replacement store. -/
 theorem wpay_replaced_discard (pl src i : Nat) (ps : List WPart) (g : Game) (m : Mana)
-    (ids : List Nat) (hi : inHand g pl i = true)
+    (ids : List Nat) (hi : inHand g pl i = true) (ordinary : ReplGame.discardMadness g i = none)
     (hr : ReplGame.costEvent g (.move i .hand .graveyard {}) = .replaced) :
     wpay pl src (.discard :: ps) g m (i :: ids) =
       wpay pl src ps (ReplGame.wbG (ReplGame.traceG g (.move i .hand .graveyard {})) g) m ids := by
-  simp [wpay, WPart.at, wpstep, hi, resolveWardPart, hr, EffI.run]
+  simp [wpay, WPart.at, wpstep, hi, resolveWardDiscard, ordinary, resolveWardPart, hr, EffI.run]
 
 theorem wpay_chain (pl src : Nat) : ∀ (ps : List WPart) (g : Game) (m : Mana) (ids : List Nat) (g' : Game) (m' : Mana),
     wpay pl src ps g m ids = some (g', m') → PayChain pl g g'

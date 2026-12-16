@@ -91,10 +91,11 @@ theorem part_life (pl n : Nat) (g : Game) (m : Mana) (ids : List Nat) (h : (n : 
 
 /-- a discard part: exactly the general discard (701.9) of the picked card -/
 theorem part_discard (pl i : Nat) (g : Game) (m : Mana) (r : List Nat) (h : inHand g pl i = true)
+    (ordinary : ReplGame.discardMadness g i = none)
     (hc : ReplGame.traceG g (.move i .hand .graveyard {}) = []) :
     wpstep pl g m (i :: r) .discard = some (discardEffect pl i, m, r) ∧
     (discardEffect pl i).run g = Gm.discard g pl i := by
-  refine ⟨by simp [wpstep, h, resolveWardPart_original _ _ _ _ hc], ?_⟩
+  refine ⟨by simp [wpstep, h, resolveWardDiscard, ordinary, resolveWardPart_original _ _ _ _ hc], ?_⟩
   simp only [discardEffect, EffI.run, Gm.discard, recordDiscard]
   rw [if_neg (by simp), entZ_other _ _ _ (by decide)]
   have hidden (o : GO) :
@@ -166,11 +167,12 @@ theorem ward_cant_pay (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat ×
 theorem ward_prohibited_discard (R : Rules) (c : CS) (x : Nat × Nat) (rest : List (Nat × Nat))
     (i : Nat) (ids : List Nat) (ps : List WPart) (hst : c.ps.s.stack = x :: rest)
     (hk : R.wcost (wardCostOf x) = .discard :: ps) (hp : R.wpick x = i :: ids)
+    (ordinary : ReplGame.discardMadness c.ps.s.g i = none)
     (hc : ReplGame.costProhibited c.ps.s.g (.move i .hand .graveyard {}) = true) :
     wardPay R c = c := by
   apply ward_cant_pay R c x rest hst
   rw [wardParts, hk, hp]
-  exact wpay_prohibited_discard _ _ i _ _ _ ids hc
+  exact wpay_prohibited_discard _ _ i _ _ _ ids ordinary hc
 
 /-- THEOREM (118.3 + 702.21a): if any part of the cost can never be paid, ward is never paid:
 wardPay changes nothing, whatever the choices -/

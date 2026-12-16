@@ -1086,10 +1086,11 @@ def chooseMadnessDiscard (g : Game) (player card : Nat) : Option (Nat × Nat) :=
 end CR.Mad
 
 namespace CR.ReplGame
-open CR.Gm CR.ReplOne
+open CR.Gm CR.GameValid CR.ReplOne
 
-private def discardMadness (g : Game) (card : Nat) : Option (Nat × Nat) :=
-  (objById g card).bind fun o => Mad.chooseMadnessDiscard g o.owner card
+def discardMadness (g : Game) (card : Nat) : Option (Nat × Nat) :=
+  if (g.ext Mad.madnessFlagsTag).isEmpty then none
+  else (objById g card).bind fun o => Mad.chooseMadnessDiscard g o.owner card
 
 -- Stored rows use a multiple of three. Keep the temporary row outside
 -- that range so write-back cannot consume an unrelated stored row.
@@ -1122,11 +1123,28 @@ def discardTrace (g : Game) (card : Nat) : List (Nat × Nat × Nat) :=
 def replacedDiscard (g : Game) (card : Nat) : Option REv :=
   (repl (pickDiscard g card) (discardRows g card) (.move card .hand .graveyard {})).1
 
+/-- Classify the result using the replacement effects that actually ran on
+the discard, including madness. -/
+def discardCostEvent (g : Game) (card : Nat) : CostEvent :=
+  match replacedDiscard g card with
+  | some event => .happens event
+  | none =>
+    match (discardTrace g card).getLast? with
+    | none => .replaced
+    | some (tag, _, _) =>
+      if tag % 3 = 0 && ((g.ext rTag)[tag / 3]?.bind parse).any (·.act == 11)
+      then .prohibited
+      else .replaced
+
 def recordReplacedDiscardMadness (before after : Game) (card : Nat) : Game :=
   { after with evs := match discardMadness before card with
     | some (flag, cost) =>
       if (discardTrace before card).any (fun row => row.1 == madnessReplacementTag (rows before))
       then (Mad.recordMadnessExileAt before.evs.length card flag cost after).evs else after.evs
     | none => after.evs }
+
+def recordDiscardMadnessEffect (before : Game) (card : Nat) : EffI :=
+  .book (fun after => recordReplacedDiscardMadness before after card)
+    (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 end CR.ReplGame

@@ -81,6 +81,7 @@ theorem payE_hk (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : HK g (e.run 
     split
     · exact HK.refl _
     · exact ⟨rfl, rfl, by simp [ReplGame.rTag, KwSneak.sneakTgtTag]⟩
+  | recordMadness => exact fun _ => HK.refl _
   | seq _ _ ha hb => exact ⟨ha, hb⟩
   | discard =>
     intro start

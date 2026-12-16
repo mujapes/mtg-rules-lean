@@ -25,6 +25,7 @@ theorem payE_fc (pl : Nat) (e : EffI) (g : Game) (he : PayE pl e) : (e.run g).fc
   | writeBack tr =>
     simp only [EffI.run, ReplGame.wbG]
     split <;> rfl
+  | recordMadness => rfl
   | seq _ _ ha hb =>
     exact (hb _).trans (ha _)
 

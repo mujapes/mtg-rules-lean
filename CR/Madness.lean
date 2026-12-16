@@ -236,4 +236,22 @@ private def madnessExample : Game :=
       firstBatch.cc.c.ps.s.pend.length == 1 &&
       completed.again && completed.cc.c.ps.s.stack.map (·.1) == [3]
 
+#guard
+  let rules : Rules :=
+    { table := ⟨2, by decide⟩, abil := fun _ => [], eff := fun _ => .prims 0 [],
+      cost := fun _ => ⟨{}, 0, 0, {}⟩, sorc := fun _ => true,
+      ab := fun _ => [], mab := fun _ => [], main := false }
+  let before := { madnessExample with pls := madnessExample.pls ++ madnessExample.pls, kwT := [] }
+  (configureMadness rules before 260 (fun _ => ⟨{}, 0, 0, {}⟩)).any fun (_, prepared) =>
+    let pay (g : Game) (parts : List WPart) := wpay 0 0 parts g {} [1]
+    let prohibitInExile := [-1, 0, 6, 1, 1, 5, 11, 0, 0, -1, 1]
+    let prohibited := { prepared with ext := fun tag =>
+      if tag = ReplGame.rTag then [prohibitInExile] else prepared.ext tag }
+    let successful := (pay prepared [.discard]).any fun (after, _) =>
+      (objById after 2).any (fun o => o.zone == .exile) &&
+      (fires (fun _ => []) prepared after (madnessExiledEvent 2 260 0)).length == 1 &&
+      after.evs.contains (madnessExiledEvent 2 260 0)
+    successful && (pay prepared [.discard, .life 21]).isNone &&
+      (pay prohibited [.discard]).isNone
+
 end CR.Mad
