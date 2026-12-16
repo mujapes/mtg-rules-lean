@@ -442,6 +442,14 @@ private def singleDefenderGame (pick : Nat) : Game :=
 #guard beginningCombatDefender (singleDefenderGame 0) 0 .beginCombat false == some 1
 #guard beginningCombatDefender (singleDefenderGame 2) 0 .beginCombat true == none
 
+#guard
+  let game := { singleDefenderGame 2 with pls := List.replicate 4 player }
+  let limited := withCombatRanges game (fun _ => some 1)
+  beginningCombatDefender limited 0 .beginCombat false == some 1
+#guard
+  let limited := withCombatRanges (singleDefenderGame 2) (fun _ => some 0)
+  (beginningCombatDefender limited 0 .beginCombat false).isNone
+
 private def singleDefenderDeclaration : FC :=
   { pending with
     pos.step := .attackers

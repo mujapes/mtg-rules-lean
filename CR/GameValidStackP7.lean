@@ -920,6 +920,9 @@ private def combatRange (g : Game) (seat : Nat) : Option Nat :=
     | [player, range] => if player = (seat : Int) then some range.toNat else none
     | _ => none
 
+def combatSeatInRange (g : Game) (player defender : Nat) : Bool :=
+  (combatRange g player).all fun range => inRange (combatRangeRing g.pls.length g) range player defender
+
 /-- 801.3/508.7e: the defender must be within the attacking creature's
 controller's range. A battle is itself in range when its protector is in range (801.2d). -/
 def combatTargetInRange (s : CC) (entry : Nat × ATgt) : Bool :=

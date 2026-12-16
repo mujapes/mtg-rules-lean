@@ -1206,10 +1206,11 @@ def withSingleDefenderCombat (g : Game) (enabled : Bool) : Game :=
 def combatDefenderChoiceKey : Nat := 2 ^ 47
 
 def combatDefenderCandidates (g : Game) (ap : Nat) : List Nat :=
-  (List.range g.pls.length).filter fun seat => opposingTeam g ap seat && liveP g seat
+  (List.range g.pls.length).filter fun seat =>
+    opposingTeam g ap seat && liveP g seat && combatSeatInRange g ap seat
 
 /-- Entering a combat with the single-defender option stores a choice
-among the active player's live opponents. A skipped step makes no choice. -/
+among the active player's live opponents within range. A skipped step makes no choice. -/
 def beginningCombatDefender (g : Game) (ap : Nat) (step : Step) (skipped : Bool) : Option Nat :=
   if step == .beginCombat && !skipped && !(g.ext singleDefenderCombatTag).isEmpty then
     let candidates := combatDefenderCandidates g ap
@@ -1217,20 +1218,31 @@ def beginningCombatDefender (g : Game) (ap : Nat) (step : Step) (skipped : Bool)
     if candidates.contains nominated then some nominated else candidates.head?
   else none
 
+theorem beginningCombatDefender_is_candidate (g : Game) (ap defender : Nat) (step : Step)
+    (skipped : Bool) (chosen : beginningCombatDefender g ap step skipped = some defender) :
+    defender ∈ combatDefenderCandidates g ap := by
+  unfold beginningCombatDefender at chosen
+  split at chosen
+  · dsimp only at chosen
+    split at chosen
+    · rename_i nominated
+      cases chosen
+      exact List.contains_iff_mem.mp nominated
+    · exact List.mem_of_head? chosen
+  · contradiction
+
 theorem beginningCombatDefender_is_live_opponent (g : Game) (ap defender : Nat) (step : Step)
     (skipped : Bool) (chosen : beginningCombatDefender g ap step skipped = some defender) :
     defender < g.pls.length ∧ opposingTeam g ap defender = true ∧ liveP g defender = true := by
-  have member : defender ∈ combatDefenderCandidates g ap := by
-    unfold beginningCombatDefender at chosen
-    split at chosen
-    · dsimp only at chosen
-      split at chosen
-      · rename_i nominated
-        cases chosen
-        exact List.contains_iff_mem.mp nominated
-      · exact List.mem_of_head? chosen
-    · contradiction
-  simpa [combatDefenderCandidates, Bool.and_eq_true] using member
+  have member := beginningCombatDefender_is_candidate g ap defender step skipped chosen
+  simp only [combatDefenderCandidates, List.mem_filter, List.mem_range, Bool.and_eq_true] at member
+  exact ⟨member.1, member.2.1.1, member.2.1.2⟩
+
+theorem beginningCombatDefender_is_in_range (g : Game) (ap defender : Nat) (step : Step)
+    (skipped : Bool) (chosen : beginningCombatDefender g ap step skipped = some defender) :
+    combatSeatInRange g ap defender = true := by
+  have member := beginningCombatDefender_is_candidate g ap defender step skipped chosen
+  exact (Bool.and_eq_true_iff.mp (List.mem_filter.mp member).2).2
 
 /-- Firebending mana survives step changes inside one combat phase.
 A skipped end-of-combat step must still empty it on leaving that combat. -/
