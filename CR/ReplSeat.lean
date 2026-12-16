@@ -32,6 +32,14 @@ private theorem returnExiledCard_seat (n card : Nat) : (returnExiledCard card).s
   · exact evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
   · trivial
 
+private theorem replFirst_seat (n : Nat) (q : GO → Bool) (z : Zone) :
+    (replFirst q z).seatOK n := by
+  have decode : ∀ e, (dkG (fun i to => .move i to) (fun _ => .first q z) e).seatOK n :=
+    dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)
+  exact replFirst_all (EffI.seatOK n) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩) q z
+    (evT_seat n _ _ _ decode trivial) trivial trivial decode (fun _ => trivial)
+    (fun _ _ _ _ => trivial)
+
 private theorem departureReturns_seat (n : Nat) (effect : EffI) (safe : effect.seatOK n) :
     (withPhaseReturns (withExileReturns effect)).seatOK n := by
   have exiles : (withExileReturns effect).seatOK n := by
@@ -63,8 +71,7 @@ theorem replT_seat (n : Nat) : ∀ e, e.seatOK n → (replT e).seatOK n
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_seat n _
-      (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_seat n _ (replFirst_seat n q z)
   | .destroy t rz, _ => departureReturns_seat n _
       (evT_seat n _ _ _ (dkG_seat n _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_seat n _

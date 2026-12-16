@@ -10,58 +10,54 @@ share one draw-then-discard rule:
 * 701.50b the counter goes on t if t is still on the battlefield; if t is gone nothing is put
           (608.2b, Prim.plus on a missing object does nothing) while the draw/discard still happen
 * 701.50d connive N: N draws, N discards (each chosen), one counter per nonland card discarded:
-          `conniveN pl cs t` with the discards' kinds read as each is discarded
+          `conniveN pl cs t` performs all draws before the discards
 -/
 namespace CR.KwConnive
 open CR CR.Gm CR.GameValid CR.KwRecruit
 
 def conniveE (pl c t : Nat) : EffI :=
-  .seq (drawE pl) (.look (fun g => kindOf g c) (fun b =>
-    if b = 0 then .prims 0 [] else .seq (.move c .graveyard) (if b = 1 then .prims 0 [.plus t 1] else .prims 0 [])))
+  .seq (drawE pl) (discardThen pl c fun nonland =>
+    if nonland then .prims 0 [.plus t 1] else .prims 0 [])
 
 theorem connive_run (pl c t : Nat) (g : Game) :
     (conniveE pl c t).run g =
-      let g1 := (drawE pl).run g
-      (if kindOf g1 c = 0 then EffI.prims 0 [] else .seq (.move c .graveyard)
-        (if kindOf g1 c = 1 then .prims 0 [.plus t 1] else .prims 0 [])).run g1 := rfl
+      let before := (drawE pl).run g
+      let after := (ReplGame.registeredDiscard pl c).run before
+      if nonlandInHand before pl c && publicDiscardSince after before.evs.length c
+      then prim 0 after (.plus t 1) else after := by
+  simp only [conniveE, EffI.run, discardThen_run]
+  split <;> rfl
 
-/-- 701.50a: a nonland card discarded: the conniving permanent gets one +1/+1 counter -/
-theorem connive_nonland (pl c t : Nat) (g : Game) (h : kindOf ((drawE pl).run g) c = 1) :
-    (conniveE pl c t).run g = prim 0 ((EffI.move c .graveyard).run ((drawE pl).run g)) (.plus t 1) := by
-  rw [connive_run]; simp only [h]; rfl
+/-- 701.50a: a nonland discard adds one +1/+1 counter. -/
+theorem connive_nonland (pl c t : Nat) (g : Game)
+    (nonland : nonlandInHand ((drawE pl).run g) pl c = true)
+    (discarded : publicDiscardSince
+      ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) ((drawE pl).run g).evs.length c = true) :
+    (conniveE pl c t).run g =
+      prim 0 ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) (.plus t 1) := by
+  simp [connive_run, nonland, discarded]
 
-/-- 701.50a: a land card discarded: no counter -/
-theorem connive_land (pl c t : Nat) (g : Game) (h : kindOf ((drawE pl).run g) c = 2) :
-    (conniveE pl c t).run g = (EffI.move c .graveyard).run ((drawE pl).run g) := by
-  rw [connive_run]; simp only [h]; rfl
+/-- 701.50b: the counter requires the conniving permanent to remain on the battlefield. -/
+theorem connive_gone (pl c t : Nat) (g : Game)
+    (gone : present ((ReplGame.registeredDiscard pl c).run ((drawE pl).run g)) t = false) :
+    (conniveE pl c t).run g = (ReplGame.registeredDiscard pl c).run ((drawE pl).run g) := by
+  rw [connive_run]
+  dsimp only
+  split <;> simp [prim, gone]
 
-/-- nothing discarded under that name: only the draw -/
-theorem connive_none (pl c t : Nat) (g : Game) (h : kindOf ((drawE pl).run g) c = 0) :
-    (conniveE pl c t).run g = (drawE pl).run g := by
-  rw [connive_run]; simp only [h]; rfl
+/-- Process the chosen discards in order, then give the actual nonland count to the continuation. -/
+def discardC (pl : Nat) (cs : List Nat) (acc : Nat) (k : Nat → EffI) : EffI :=
+  match cs with
+  | [] => k acc
+  | c :: rest => discardThen pl c fun nonland =>
+    discardC pl rest (if nonland then acc + 1 else acc) k
 
-/-- 701.50b/608.2b: if the conniving permanent has left the battlefield, no counter is put
-(the draw and discard still happen) -/
-theorem connive_gone (pl c t : Nat) (g : Game) (h : kindOf ((drawE pl).run g) c = 1)
-    (hg : present ((EffI.move c .graveyard).run ((drawE pl).run g)) t = false) :
-    (conniveE pl c t).run g = (EffI.move c .graveyard).run ((drawE pl).run g) := by
-  rw [connive_nonland pl c t g h]; simp [prim, hg]
+def conniveN (pl : Nat) (cs : List Nat) (t : Nat) : EffI :=
+  .seq (ReplGame.drawBatchE pl cs.length)
+    (discardC pl cs 0 fun count => .prims 0 [.plus t count])
 
-/-- connive and recruit are the same draw/discard rule with a different reward -/
-theorem connive_recruit_same_discard (pl c t : Nat) (sol : SB.Perm) (g : Game) (h : kindOf ((drawE pl).run g) c = 2) :
-    (conniveE pl c t).run g = (recruitE pl c sol).run g := by
-  rw [connive_land pl c t g h, recruit_land pl c sol g h]
-
-/-- 701.50d connive N: one connive per chosen discard, in order (each draw/discard pair is its own
-step; the counters add up: one per nonland discard) -/
-def conniveN (pl : Nat) (cs : List Nat) (t : Nat) : EffI := cs.foldr (fun c e => .seq (conniveE pl c t) e) (.prims 0 [])
-
-theorem conniveN_nil (pl t : Nat) (g : Game) : (conniveN pl [] t).run g = g := rfl
-
-theorem conniveN_cons (pl c : Nat) (cs : List Nat) (t : Nat) (g : Game) :
-    (conniveN pl (c :: cs) t).run g = (conniveN pl cs t).run ((conniveE pl c t).run g) := rfl
-
-/-- 701.50e: connive 0 does nothing at all (no draw, no discard, no event) -/
-theorem connive_zero (pl t : Nat) (g : Game) : ((conniveN pl [] t).run g).evs = g.evs := rfl
+theorem connive_zero (pl t : Nat) (g : Game) :
+    ((conniveN pl [] t).run g).evs = g.evs := by
+  simp [conniveN, discardC, ReplGame.drawBatchE, ReplGame.rep, EffI.run, runPrims, prim]
 
 end CR.KwConnive

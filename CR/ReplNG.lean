@@ -75,6 +75,17 @@ private theorem departureReturns_NG (P) (effect : EffI) (valid : NG P effect) :
     · exact evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
     · trivial
 
+private theorem replFirst_NG (P) (q : GO → Bool) (z : Zone) : NG P (replFirst q z) := by
+  have decode : ∀ e, NG P (dkG (fun i to => .move i to) (fun _ => .first q z) e) :=
+    dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)
+  refine replFirst_all (NG P) (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩) q z
+    (evT_NG P _ _ _ decode trivial) trivial trivial decode ?_ (fun _ _ _ _ _ _ hx => .inl hx)
+  intro card g x hx
+  have unchanged : (ReplGame.wbG (discardTrace g card) g).fcast = g.fcast := by
+    unfold ReplGame.wbG
+    split <;> rfl
+  exact .inl (by simpa only [unchanged] using hx)
+
 theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
   | .prims src ps, _ =>
       foldr_seq (NG P) (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -87,8 +98,7 @@ theorem replT_NG (P) : ∀ e, NG P e → NG P (replT e)
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_NG P _
-      (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_NG P _ (replFirst_NG P q z)
   | .destroy t rz, _ => departureReturns_NG P _
       (evT_NG P _ _ _ (dkG_NG P _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_NG P _

@@ -878,6 +878,12 @@ def registeredDiscard (player card : Nat) : EffI :=
         (.seq (discardEffect player card) (markDiscardInstruction []))
     else discardEffect player card
 
+/-- Identify a discard by the original hand object in a newly recorded zone change. -/
+def discardedSince (g : Game) (start card : Nat) : Bool :=
+  (g.evs.drop start).any fun
+    | .zone old _ .hand to => old == card && to != .hand
+    | _ => false
+
 private def markedMadness (q : GO → Bool) (z : Zone) (g : Game) : Option Nat :=
   if z != .graveyard || (g.ext discardInstructionTag).isEmpty then none else
     match evFirst q z g with
@@ -886,7 +892,7 @@ private def markedMadness (q : GO → Bool) (z : Zone) (g : Game) : Option Nat :
         some card else none
     | _ => none
 
-private def replFirst (q : GO → Bool) (z : Zone) : EffI :=
+def replFirst (q : GO → Bool) (z : Zone) : EffI :=
   let original := EffI.first q z
   let decode := dkG (fun i to => .move i to) (fun _ => original)
   .look (fun g => if (markedMadness q z g).isSome then 1 else 0) fun marked =>
@@ -910,6 +916,12 @@ private def replFirst (q : GO → Bool) (z : Zone) : EffI :=
           | _ => .seq writeBack move
         | _ => original
     else evT (evFirst q z) decode original
+
+theorem replFirst_unmarked (q : GO → Bool) (z : Zone) (g : Game)
+    (clear : g.ext discardInstructionTag = []) :
+    (replFirst q z).run g =
+      (evT (evFirst q z) (dkG (fun i to => .move i to) (fun _ => .first q z)) (.first q z)).run g := by
+  simp [replFirst, markedMadness, EffI.run, clear]
 
 /-- Wrap each event-producing instruction in the replacement step. -/
 def replT : EffI → EffI

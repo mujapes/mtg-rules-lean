@@ -67,6 +67,35 @@ theorem evT_all (P : EffI → Prop) (hl : ∀ r k, (∀ i, P (k i)) → P (.look
     · exact ho
   · exact ho
 
+theorem replFirst_all (P : EffI → Prop)
+    (hl : ∀ r k, (∀ i, P (k i)) → P (.look r k))
+    (hs : ∀ a b, P a → P b → P (.seq a b)) (q : GO → Bool) (z : Zone)
+    (ordinary : P (evT (evFirst q z) (dkG (fun i to => .move i to) (fun _ => .first q z)) (.first q z)))
+    (original : P (.first q z)) (empty : P (.prims 0 []))
+    (decoded : ∀ e, P (dkG (fun i to => .move i to) (fun _ => .first q z) e))
+    (writeBack : ∀ card, P (.book (fun g => ReplGame.wbG (discardTrace g card) g) (fun g => wbG_book _ g)))
+    (record : ∀ start card flag cost, P (.book (Mad.recordMadnessExileAt start card flag cost)
+      (fun _ => ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩))) : P (replFirst q z) := by
+  unfold replFirst
+  apply hl
+  intro marked
+  dsimp only
+  split
+  · apply lookL_all P hl
+    intro data
+    split
+    · rename_i card start len payload
+      have move : P (((ReplGame.dec (payload.drop len)).map
+          (dkG (fun i to => .move i to) (fun _ => .first q z))).getD (.prims 0 [])) := by
+        cases h : ReplGame.dec (payload.drop len) with
+        | none => simpa only [h, Option.map_none, Option.getD_none] using empty
+        | some e => simpa only [h, Option.map_some, Option.getD_some] using decoded e
+      split
+      · exact hs _ _ (writeBack card) (hs _ _ move (record start card _ _))
+      · exact hs _ _ (writeBack card) move
+    · exact original
+  · exact ordinary
+
 theorem replacePrimitive_all (P : EffI → Prop)
     (hl : ∀ r k, (∀ i, P (k i)) → P (.look r k))
     (hs : ∀ a b, P a → P b → P (.seq a b)) (source : Nat) (q : Prim)

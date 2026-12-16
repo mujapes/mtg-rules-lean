@@ -116,7 +116,6 @@ def evInstr : EffI → Option ((Game → Option REv) × (REv → EffI))
   | .draw pl => some (fun _ => some (.draw pl), dkG (fun i z => .move i z) (fun _ => .draw pl))
   | .leave t z => some (evMove t z, dkG (fun i z => .leave i z) (fun _ => .leave t z))
   | .move t z => some (evMove t z, dkG (fun i z => .move i z) (fun _ => .move t z))
-  | .first q z => some (evFirst q z, dkG (fun i z => .move i z) (fun _ => .first q z))
   | .destroy t rz => some (fun g => (findBf g t).bind fun o => if o.p.has SB.Flag.indestr then none else some (.destroy t),
       dkG (fun i z => .destroy i (fun _ => z)) (fun _ => .destroy t rz))
   | .sacrifice t rz => some (fun g => (findBf g t).map fun o => .move t .battlefield (finAfter o (rz .graveyard)) {},
@@ -172,6 +171,14 @@ theorem no_rows (I : EffI) (ev : Game → Option REv) (dk : REv → EffI) (h : e
     (idle : noLinkedReturns I g) : (replT I).run g = I.run g := by
   rw [evInstr_replT I ev dk h, finishEventInstruction_run I _ g idle]
   exact evT_none ev dk I g hn
+
+/-- An ordinary selected move uses the event step when no discard is marked. -/
+theorem first_unmarked_run (q : GO → Bool) (z : Zone) (g : Game)
+    (clear : g.ext discardInstructionTag = []) (idle : noLinkedReturns (.first q z) g) :
+    (replT (.first q z)).run g =
+      (evT (evFirst q z) (dkG (fun i to => .move i to) (fun _ => .first q z)) (.first q z)).run g := by
+  change (finishEventInstruction (.first q z) (replFirst q z)).run g = _
+  rw [finishEventInstruction_run _ _ _ idle, replFirst_unmarked _ _ _ clear]
 
 /-! ## 615.13: prevention events -/
 

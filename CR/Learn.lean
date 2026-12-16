@@ -6,12 +6,7 @@ import CR.Madness
 namespace CR.Learn
 open CR CR.Gm CR.GameValid
 
-/-- The usual discard replacement may change the destination. Count only
-a new zone change of the chosen hand card that actually left the hand. -/
-def discardedSince (g : Game) (start id : Nat) : Bool :=
-  (g.evs.drop start).any fun
-    | .zone old _ .hand to => old == id && to != .hand
-    | _ => false
+def discardedSince := ReplGame.discardedSince
 
 def learnDiscard (player id : Nat) : EffI :=
   CR.Mad.discardWithRegisteredMadness player id

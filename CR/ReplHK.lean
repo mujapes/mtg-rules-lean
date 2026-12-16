@@ -85,6 +85,19 @@ private theorem departureReturns_HKD (effect : EffI) (valid : HKD effect) :
     · exact evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial
     · trivial
 
+private theorem replFirst_HKD (q : GO → Bool) (z : Zone) : HKD (replFirst q z) := by
+  have decode : ∀ e, HKD (dkG (fun i to => .move i to) (fun _ => .first q z) e) :=
+    dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)
+  refine replFirst_all HKD (fun _ _ h => h) (fun _ _ a b => ⟨a, b⟩) q z
+    (evT_HKD _ _ _ decode trivial) trivial trivial decode ?_ (fun _ _ _ _ g => ?_)
+  · intro card g
+    change HK g (ReplGame.wbG (discardTrace g card) g)
+    unfold ReplGame.wbG
+    split
+    · exact HK.refl _
+    · exact ⟨rfl, rfl, by simp [rTag, KwSneak.sneakTgtTag]⟩
+  · exact ⟨rfl, rfl, List.prefix_refl _⟩
+
 theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
   | .prims src ps, _ =>
       foldr_seq HKD (fun _ _ a b => ⟨a, b⟩) (replacePrimitive src)
@@ -97,8 +110,7 @@ theorem replT_HKD : ∀ e, HKD e → HKD (replT e)
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .move t z, _ => departureReturns_HKD _
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
-  | .first q z, _ => departureReturns_HKD _
-      (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
+  | .first q z, _ => departureReturns_HKD _ (replFirst_HKD q z)
   | .destroy t rz, _ => departureReturns_HKD _
       (evT_HKD _ _ _ (dkG_HKD _ _ (fun _ _ => trivial) (fun _ => trivial)) trivial)
   | .sacrifice t rz, _ => departureReturns_HKD _
