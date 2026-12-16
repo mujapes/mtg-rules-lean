@@ -225,6 +225,22 @@ def madnessPublicSuccessor (g : Game) (exiled : Nat) (resolution : List Event) :
     then some fresh else none
   | none => none
 
+/-- Run a dependent instruction only if the recorded public successor still exists. -/
+def withMadnessPublicSuccessor (exiled : Nat) (resolution : List Event) (effect : Nat → EffI) : EffI :=
+  .look (fun g => ((madnessPublicSuccessor g exiled resolution).map Nat.succ).getD 0)
+    (fun id => match id with
+      | 0 => .prims 0 []
+      | id + 1 => effect id)
+
+theorem withMadnessPublicSuccessor_run (g : Game) (exiled : Nat) (resolution : List Event)
+    (effect : Nat → EffI) :
+    (withMadnessPublicSuccessor exiled resolution effect).run g =
+      match madnessPublicSuccessor g exiled resolution with
+      | none => g
+      | some id => (effect id).run g := by
+  cases h : madnessPublicSuccessor g exiled resolution <;>
+    simp [withMadnessPublicSuccessor, EffI.run, runPrims, h]
+
 theorem madnessPublicSuccessor_found (g : Game) (exiled fresh : Nat) (target : Zone)
     (notCast : target ≠ .stack) (visible : publicZ target = true)
     (present : (objById g fresh).any (fun o => o.zone == target) = true) :
@@ -242,7 +258,9 @@ theorem madnessPublicSuccessor_cast (g : Game) (exiled fresh : Nat) :
   let returned := (ReplGame.replT (.move 1 .graveyard)).run g
   let events := returned.evs.drop g.evs.length
   let hidden := (ReplGame.replT (.move 1 .hand)).run g
+  let follow := ReplGame.replT (withMadnessPublicSuccessor 1 events (fun id => .move id .exile))
   madnessPublicSuccessor returned 1 events == some 2 &&
+    (objById (follow.run returned) 3).any (fun o => o.zone == .exile) &&
     (madnessPublicSuccessor hidden 1 (hidden.evs.drop g.evs.length)).isNone &&
     (madnessPublicSuccessor ((EffI.move 2 .exile).run returned) 1 events).isNone
 
