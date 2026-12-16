@@ -240,15 +240,32 @@ def attachedRecipient (g : Game) (source target : Nat) : Bool :=
   (g.objs.find? (fun o => o.p.id == source && onBf o)).any
     (fun o => o.p.attached == some target)
 
+/-- 801.11: static power and toughness counts use the ability source's
+controller from the current layer pass. -/
+def staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source : Nat) : List Nat :=
+  let controller := (values source).1.ctrl
+  match combatRange g controller with
+  | none => ids
+  | some range =>
+    let ring := combatRangeRing g.pls.length g
+    ids.filter fun id => inRange ring range controller (values id).1.ctrl
+
+theorem mem_staticCountIds (ids : List Nat) (g : Game) (values : M PV) (source id : Nat) :
+    id ∈ staticCountIds ids g values source ↔
+      id ∈ ids ∧ combatSeatInRange g (values source).1.ctrl (values id).1.ctrl = true := by
+  cases range : combatRange g (values source).1.ctrl <;>
+    simp [staticCountIds, combatSeatInRange, range]
+
 def abRow (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) : PRow :=
   ⟨a.sub, if a.self then (j : Int) else -1, tsOf g j, a.sub == .ptCDA, false,
    fun m => if a.fromLock then ids.any (fun i => (m i).2.lk.contains (j, nm, a.grp))
             else hasI ptab (m j).1 nm k && (a.sub == .ptCDA || (m j).1.bf) &&
                  (!a.requiresSolved || solvedSource g j) && levelBandOn g j a.levelBand,
    fun m i => if a.fromLock then (m i).2.lk.contains (j, nm, a.grp) else (!a.other || i != j) &&
+     combatSeatInRange g (m j).1.ctrl (m i).1.ctrl &&
      (!a.attachedOnly || (attachedRecipient g j i && (m i).1.bf)) &&
      (match a.ws with | some s => s.ok (m j).1 (m i).1 | none => a.sel (m j).1 (m i).1),
-   fun m pt => a.op.ap ids m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
+   fun m pt => a.op.ap (staticCountIds ids g m j) m j pt, if a.stamp then some (j, nm, a.grp) else none⟩
 
 def absRows (ptab : Nat → List PAb) (g : Game) : List PRow :=
   (objIds g).flatMap fun j => (names g).flatMap fun nm =>
@@ -336,6 +353,30 @@ pass has no power or toughness (0, 0), even with a printed P/T (a Vehicle); off 
 def ptA (base : Nat → Int × Int) (ptab : Nat → List PAb) : Game → GO → Nat × Int := fun g o =>
   let w := uAll g.tbase base ptab (erase g) (eraseO o) o.p.id
   if onBf o && !w.1.ty.cre then (0, 0) else (w.2.pt.1.toNat, w.2.pt.2)
+
+#guard
+  let permanent (id controller type : Nat) : GO :=
+    { owner := controller, zone := .battlefield
+      p := { id, ctrl := controller, name := id, tough := 2, damage := 0, dt := false,
+             legend := false, ctype := 2 ^ type } }
+  let player : SB.Pl := { life := 20, poison := 0, drewEmpty := false, lost := false }
+  let artifact := permanent 10 0 SB.CT.artifact
+  let nearby := permanent 12 1 SB.CT.creature
+  let distant := permanent 13 2 SB.CT.creature
+  let effect : PAb :=
+    let count := PE.cnt (fun _ candidate => candidate.bf && candidate.ty.cre) true
+    { sub := .ptMod, self := false, other := false, sel := fun _ target => target.bf && target.ty.cre
+      op := .mod count count }
+  let table := fun name => if name == 10 then [effect] else []
+  let board : Game :=
+    { objs := [artifact, permanent 11 0 SB.CT.creature, nearby, distant, permanent 14 2 SB.CT.creature]
+      pls := List.replicate 4 player, fresh := 15
+      tbase := fun name => if name == 10 then ⟨2 ^ SB.CT.artifact, false, []⟩
+        else ⟨2 ^ SB.CT.creature, true, []⟩ }
+  let limited := withCombatRanges board (fun _ => some 1)
+  ptA (fun _ => (2, 2)) table limited nearby == (4, 4) &&
+    ptA (fun _ => (2, 2)) table limited distant == (2, 2) &&
+    ptA (fun _ => (2, 2)) table board nearby == (6, 6)
 
 theorem ptA_dep (base ptab) (q) (g : Game) (o : GO) :
     ptA base ptab (Gm.setPT q g) (Gm.upd q g o) = ptA base ptab g o := by
@@ -556,7 +597,8 @@ of this pass and the earlier 7x rows): an object is affected exactly when the se
 object value), the source excluded for "other" -/
 theorem abRow_hits (ptab : Nat → List PAb) (ids : List Nat) (g : Game) (j nm k : Nat) (a : PAb) (m : M PV) (hfl : a.fromLock = false)
     (hs : a.self = false) (hn : a.ws = none) (unrestricted : a.attachedOnly = false) (i : Nat) :
-    (abRow ptab ids g j nm k a).hits m i = ((!a.other || i != j) && a.sel (m j).1 (m i).1) := by
+    (abRow ptab ids g j nm k a).hits m i =
+      ((!a.other || i != j) && combatSeatInRange g (m j).1.ctrl (m i).1.ctrl && a.sel (m j).1 (m i).1) := by
   simp [PRow.hits, abRow, hs, hfl, hn, unrestricted]
 
 /-- A bonus for the currently equipped or enchanted creature. It
@@ -569,7 +611,8 @@ theorem attachedBonus_target (ptab : Nat → List PAb) (ids : List Nat) (g : Gam
     (source nm k target : Nat) (power toughness : Int) (m : M PV)
     (distinct : target ≠ source) :
     (abRow ptab ids g source nm k (attachedBonus power toughness)).hits m target =
-      (attachedRecipient g source target && (m target).1.bf && (m target).1.ty.cre) := by
+      (combatSeatInRange g (m source).1.ctrl (m target).1.ctrl &&
+        attachedRecipient g source target && (m target).1.bf && (m target).1.ty.cre) := by
   simp [attachedBonus, PRow.hits, abRow, distinct, Bool.and_assoc]
 
 /-- THEOREM (value expressions read the live view): "+1/+1 for each [selector]" counts on the current map -/
