@@ -80,26 +80,26 @@ def departingPhaseTargets (g : Game) (events : List Event) (links : List (Nat ×
 
 /-- Queue one phasing request for every eligible target from a shared departure batch.
 The caller supplies the links still active at the time of the departure. -/
-def returnPhaseBatch (events : Game → List Event) (links : List (Nat × Nat)) : EffI :=
+def returnPhaseBatch (events : Game → List Event) (links : Game → List (Nat × Nat)) : EffI :=
   .book (fun g =>
-    let targets := departingPhaseTargets g (events g) links
+    let targets := departingPhaseTargets g (events g) (links g)
     if targets.isEmpty then g else { g with phq := g.phq ++ [(targets, false)] })
     (fun g => by
       dsimp only; split <;> exact ⟨rfl, Nat.le_refl _, rfl, rfl, rfl⟩)
 
 theorem returnPhaseBatch_request (g : Game) (events : List Event) (links : List (Nat × Nat))
     (nonempty : (departingPhaseTargets g events links).isEmpty = false) :
-    ((returnPhaseBatch (fun _ => events) links).run g).phq =
+    ((returnPhaseBatch (fun _ => events) (fun _ => links)).run g).phq =
       g.phq ++ [(departingPhaseTargets g events links, false)] := by
   simp only [returnPhaseBatch, EffI.run, nonempty, Bool.false_eq_true, if_false]
 
 theorem returnPhaseBatch_applies (g : Game) (events : List Event) (links : List (Nat × Nat))
     (noPending : g.phq = [])
     (nonempty : (departingPhaseTargets g events links).isEmpty = false) :
-    let after := phApply ((returnPhaseBatch (fun _ => events) links).run g)
+    let after := phApply ((returnPhaseBatch (fun _ => events) (fun _ => links)).run g)
     after.objs = (phOne g (departingPhaseTargets g events links, false)).objs ∧
       after.phq = [] := by
-  let queued := (returnPhaseBatch (fun _ => events) links).run g
+  let queued := (returnPhaseBatch (fun _ => events) (fun _ => links)).run g
   have pending : queued.phq = [(departingPhaseTargets g events links, false)] := by
     rw [returnPhaseBatch_request g events links nonempty, noPending, List.nil_append]
   have objs : queued.objs = g.objs := by
@@ -124,25 +124,52 @@ theorem returnPhaseBatch_applies (g : Game) (events : List Event) (links : List 
   let g : Game :=
     { objs := [card 3, card 4, card 5, card 6], pls := [], fresh := 9,
       out := [(3, true), (4, true), (5, true), (6, false)], evs := events }
-  let queued := (returnPhaseBatch (fun _ => events) [(1, 3), (2, 4), (1, 3), (9, 5), (2, 6)]).run g
+  let queued := (returnPhaseBatch (fun _ => events) (fun _ => [(1, 3), (2, 4), (1, 3), (9, 5), (2, 6)])).run g
   let returned := phApply queued
   queued.phq == [([3, 4], false)] &&
     returned.objs.map (·.zone) == [.battlefield, .battlefield, .phased, .phased] &&
     returned.out == [(5, true), (6, false)] && returned.evs == g.evs
 
+/-- A link retains the count of phase-out events for this target when
+its initiating phase-out was applied. A later phase-out invalidates it. -/
+structure PhaseDepartureLink where
+  source : Nat
+  target : Nat
+  outEvents : Nat
+
+def phaseOutCount (g : Game) (target : Nat) : Nat :=
+  g.evs.count (.phasedOut target)
+
+/-- Capture only targets actually phased out directly by this operation. -/
+def capturePhaseDeparture (before after : Game) (source target : Nat) : Option PhaseDepartureLink :=
+  let count := phaseOutCount after target
+  if !before.out.contains (target, true) && after.out.contains (target, true) &&
+      phaseOutCount before target < count
+  then some ⟨source, target, count⟩ else none
+
+def PhaseDepartureLink.active (link : PhaseDepartureLink) (g : Game) : Bool :=
+  g.out.contains (link.target, true) && phaseOutCount g link.target == link.outEvents
+
+theorem PhaseDepartureLink.inactive_after_later_out (link : PhaseDepartureLink) (g : Game)
+    (later : link.outEvents < phaseOutCount g link.target) : link.active g = false := by
+  simp [active, Nat.ne_of_gt later]
+
+def activeDepartureLinks (g : Game) (links : List PhaseDepartureLink) : List (Nat × Nat) :=
+  links.filterMap (fun link => if link.active g then some (link.source, link.target) else none)
+
 /-- Resolve a single configured departure operation and take its fresh zone events.
 The ordinary resolution boundary then applies the one batch of return requests. -/
-def withDeparturePhaseReturns (departure : EffI) (links : List (Nat × Nat)) : EffI :=
+def withDeparturePhaseReturns (departure : EffI) (links : List PhaseDepartureLink) : EffI :=
   .look (fun g => g.evs.length) fun start =>
-    .seq departure (returnPhaseBatch (fun g => g.evs.drop start) links)
+    .seq departure (returnPhaseBatch (fun g => g.evs.drop start) (fun g => activeDepartureLinks g links))
 
 theorem withDeparturePhaseReturns_request (g : Game) (departure : EffI)
-    (links : List (Nat × Nat))
+    (links : List PhaseDepartureLink)
     (nonempty : (departingPhaseTargets (departure.run g)
-      ((departure.run g).evs.drop g.evs.length) links).isEmpty = false) :
+      ((departure.run g).evs.drop g.evs.length) (activeDepartureLinks (departure.run g) links)).isEmpty = false) :
     ((withDeparturePhaseReturns departure links).run g).phq =
       (departure.run g).phq ++ [(departingPhaseTargets (departure.run g)
-        ((departure.run g).evs.drop g.evs.length) links, false)] := by
+        ((departure.run g).evs.drop g.evs.length) (activeDepartureLinks (departure.run g) links), false)] := by
   simp only [withDeparturePhaseReturns, returnPhaseBatch, EffI.run, nonempty,
     Bool.false_eq_true, if_false]
 
@@ -155,11 +182,22 @@ theorem withDeparturePhaseReturns_request (g : Game) (departure : EffI)
   let g : Game :=
     { objs := [card 1 .battlefield, card 3 .phased, card 4 .phased, card 5 .phased],
       pls := [player], fresh := 9, out := [(3, true), (4, true), (5, true)],
-      evs := [.zone 2 8 .battlefield .exile] }
-  let effect := withDeparturePhaseReturns (.leave 1 .exile) [(1, 3), (1, 4), (2, 5)]
+      evs := [.phasedOut 3, .phasedOut 4, .phasedOut 5, .phasedOut 5, .zone 2 8 .battlefield .exile] }
+  let effect := withDeparturePhaseReturns (.leave 1 .exile)
+    [⟨1, 3, 1⟩, ⟨1, 4, 1⟩, ⟨2, 5, 2⟩, ⟨1, 5, 1⟩]
   let queued := (ReplGame.replT effect).run g
   let returned := phApply queued
   queued.phq == [([3, 4], false)] &&
     (objById returned 9).any (·.zone == .exile) && returned.out == [(5, true)]
+
+#guard
+  let p : SB.Perm :=
+    { id := 3, ctrl := 0, name := 0, tough := 1, damage := 0, dt := false, legend := false }
+  let before : Game := { objs := [{ zone := .battlefield, p := p }], pls := [], fresh := 4 }
+  let firstOut := phOne before ([3], true)
+  let cameIn := phOne firstOut ([3], false)
+  let secondOut := phOne cameIn ([3], true)
+  (capturePhaseDeparture before firstOut 1 3).any (fun link =>
+    link.active firstOut && !link.active cameIn && !link.active secondOut)
 
 end CR.CovW3_K20b
