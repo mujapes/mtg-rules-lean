@@ -57,6 +57,32 @@ theorem attackedPlayerAlone_restarts_at_combat (g : Game) (ap creature player : 
   simp [attackedPlayerAloneThisCombat, thisCombat, List.foldl_append, keepCombatEvent,
     CR.PlayerAttacks.attacksPlayerAlone, CR.ExtraPhases.alone]
 
+/-- 506.6: check the current attacking creatures and destinations. -/
+def attackingPlayerAlone (combat : CC) (creature player : Nat) : Bool :=
+  let attackers := combat.atk.filter fun attacker => combat.dfd attacker == .pl player
+  attackers.head? == some creature && attackers.all (· == creature)
+
+theorem attackingPlayerAlone_iff (combat : CC) (creature player : Nat) :
+    attackingPlayerAlone combat creature player = true ↔
+      creature ∈ combat.atk ∧ combat.dfd creature = .pl player ∧
+        ∀ other ∈ combat.atk, combat.dfd other = .pl player → other = creature := by
+  have single (ids : List Nat) :
+      (ids.head? == some creature && ids.all (· == creature)) = true ↔
+        creature ∈ ids ∧ ∀ other ∈ ids, other = creature := by
+    cases ids with
+    | nil => simp
+    | cons x rest =>
+      simp only [List.head?_cons, List.all_cons, Bool.and_eq_true, beq_iff_eq,
+        Option.some.injEq, List.mem_cons]
+      constructor
+      · rintro ⟨rfl, _, tail⟩
+        exact ⟨.inl rfl, fun id h => h.elim (fun eq => eq) (fun member => beq_iff_eq.mp (List.all_eq_true.mp tail id member))⟩
+      · rintro ⟨_, all⟩
+        have hx := all x (.inl rfl)
+        exact ⟨hx, hx, List.all_eq_true.mpr fun id h => beq_iff_eq.mpr (all id (.inr h))⟩
+  rw [attackingPlayerAlone, single]
+  simp [and_assoc]
+
 /-- 506.7: consult the requirements recorded at the actual declaration. -/
 def hadToAttackThisCombat (g : Game) (creature : Nat) : Bool :=
   (thisCombat g).contains (.ext hadToAttackTag [Int.ofNat creature])
@@ -85,6 +111,30 @@ theorem one_blocker_many_attackers (blocker a b : Nat) :
   · simp [declaredBlockerAlone, blockEvs, List.eraseDups_cons, CR.Exal.alone, Ne.symm same]
 
 example : declaredBlockerAlone (blockEvs [] [(11, 13), (12, 13)]) = none := by decide
+
+/-- 508.6: current attacks depend on the live creature and current target. -/
+def playerIsAttacking (combat : CC) (player defender : Nat) : Bool :=
+  let g := combat.c.ps.s.g
+  combat.atk.any fun attacker =>
+    combat.dfd attacker == .pl defender &&
+      (findBf g attacker).any (fun creature => ctlLive g creature == player)
+
+/-- 508.6: declaration history keeps the original player target. -/
+def playerAttackedThisCombat (g : Game) (player defender : Nat) : Bool :=
+  (thisCombat g).contains (.playerAttacksPlayer player defender)
+
+theorem playerIsAttacking_iff (combat : CC) (player defender : Nat) :
+    playerIsAttacking combat player defender = true ↔
+      ∃ attacker ∈ combat.atk, combat.dfd attacker = .pl defender ∧
+        ∃ creature, findBf combat.c.ps.s.g attacker = some creature ∧
+          ctlLive combat.c.ps.s.g creature = player := by
+  simp [playerIsAttacking, List.any_eq_true, Bool.and_eq_true, Option.any_eq_true]
+
+theorem clearing_attackers_does_not_erase_declaration (combat : CC) (player defender : Nat) :
+    playerIsAttacking { combat with atk := [] } player defender = false ∧
+      playerAttackedThisCombat ({ combat with atk := [] } : CC).c.ps.s.g player defender =
+        playerAttackedThisCombat combat.c.ps.s.g player defender := by
+  exact ⟨rfl, rfl⟩
 
 def firstBefore (st : Step) (pos : TurnPos) (g : Game) : Bool :=
   (begun g (stepCode .beginCombat) == 0 && begun g (stepCode .main2) == 0) ||
