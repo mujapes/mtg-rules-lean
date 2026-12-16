@@ -1638,41 +1638,44 @@ theorem castC_phyrexian_refused (R ctr cpy dest tgt legal X a) (s : FC) (i md x 
 
 def FCOK (s : FC) : Prop := Inv s.cc.c ∧ Valid₆ s.cc.c.ps.s ∧ CombatOK s.cc
 
-/-- one accepted combat/board move keeps FCOK (shared by every move branch of fcstep) -/
+/-- Trigger collection and the priority window preserve the validity of a
+completed move, including any changes made by its costs. -/
+theorem fcAfterMove_ok (R ctr cpy dest tgt legal X ap m) (before after : CC)
+    (hi : Inv after.c) (h6 : Valid₆ after.c.ps.s) :
+    let result := fcAfterMove R ctr cpy dest tgt legal X ap m before after
+    Inv result.c ∧ Valid₆ result.c.ps.s ∧ CombatOK result :=
+  have rw := withEvs_ok after (moveEvents tgt m before after) hi h6
+  have rp := tchPrune_ok R.trinst _ rw.1 rw.2
+  have ra := annW_ok tgt legal _ rp.1 rp.2
+  have r2 := fcRound_ok R ctr cpy dest tgt legal X ap before _ ra.1 ra.2
+  have rp2 := tchPrune_ok R.trinst _ r2.1 r2.2
+  have ra2 := annW_ok tgt legal _ rp2.1 rp2.2
+  have r3 := fcRound_ok R ctr cpy dest tgt legal X ap _ _ ra2.1 ra2.2
+  ⟨r3.1, r3.2, cmove_combat R ctr cpy dest tgt legal X _ _⟩
+
+theorem fcAct_ok (R ctr cpy dest tgt legal X ap m) (cc : CC)
+    (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) :
+    let result := fcAct R ctr cpy dest tgt legal X ap m cc
+    Inv result.c ∧ Valid₆ result.c.ps.s ∧ CombatOK result := by
+  have moved : Inv (capply R ctr cpy dest tgt legal X m cc).c ∧
+      Valid₆ (capply R ctr cpy dest tgt legal X m cc).c.ps.s := by
+    unfold capply; split
+    · exact cmove_ok R ctr cpy dest tgt legal X m (costIn cc) hi h6
+    · exact cmove_ok R ctr cpy dest tgt legal X m cc hi h6
+  exact fcAfterMove_ok R ctr cpy dest tgt legal X ap m cc _ moved.1 moved.2
+
+/-- One accepted move preserves game and combat validity. -/
 theorem fcAct_fcok (ctr cpy dest legal X) (ap : Nat) (s1 : FC) (h1 : FCOK s1) (R' : Rules) tg' (m : CMove) :
     FCOK { s1 with cc := fcAct R' ctr cpy dest tg' legal X ap m s1.cc } :=
+  fcAct_ok R' ctr cpy dest tg' legal X ap m s1.cc h1.1 h1.2.1
 
-  have r : Inv (capply R' ctr cpy dest tg' legal X m s1.cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m s1.cc).c.ps.s := by
-    unfold capply; split
-    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn s1.cc) h1.1 h1.2.1
-    · exact cmove_ok R' ctr cpy dest tg' legal X m s1.cc h1.1 h1.2.1
-  have rw := withEvs_ok _ (moveEvents tg' m s1.cc (capply R' ctr cpy dest tg' legal X m s1.cc)) r.1 r.2
-  have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
-  have ra := annW_ok tg' legal _ rp.1 rp.2
-  have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap s1.cc _ ra.1 ra.2
-  have rp2 := tchPrune_ok R'.trinst _ r2.1 r2.2
-  have ra2 := annW_ok tg' legal _ rp2.1 rp2.2
-  have r3 := fcRound_ok R' ctr cpy dest tg' legal X ap _ _ ra2.1 ra2.2
-  ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
-
-/-- the same from any combat state whose game state is valid (R27: castC hands fcAct a state
-marked face down, fdIn) -/
+/-- Use the validity of the actual input state when it was prepared by the
+cast branch before handing the move to the priority loop. -/
 theorem fcAct_ok2 (ctr cpy dest legal X) (ap : Nat) (R' : Rules) tg' (m : CMove) (cc : CC) (s2 : FC)
-    (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) : FCOK s2 :=
-
-  have r : Inv (capply R' ctr cpy dest tg' legal X m cc).c ∧ Valid₆ (capply R' ctr cpy dest tg' legal X m cc).c.ps.s := by
-    unfold capply; split
-    · exact cmove_ok R' ctr cpy dest tg' legal X m (costIn cc) hi h6
-    · exact cmove_ok R' ctr cpy dest tg' legal X m cc hi h6
-  have rw := withEvs_ok _ (moveEvents tg' m cc (capply R' ctr cpy dest tg' legal X m cc)) r.1 r.2
-  have rp := tchPrune_ok R'.trinst _ rw.1 rw.2
-  have ra := annW_ok tg' legal _ rp.1 rp.2
-  have r2 := fcRound_ok R' ctr cpy dest tg' legal X ap cc _ ra.1 ra.2
-  have rp2 := tchPrune_ok R'.trinst _ r2.1 r2.2
-  have ra2 := annW_ok tg' legal _ rp2.1 rp2.2
-  have r3 := fcRound_ok R' ctr cpy dest tg' legal X ap _ _ ra2.1 ra2.2
-  have hf : FCOK { s2 with cc := fcAct R' ctr cpy dest tg' legal X ap m cc } := ⟨r3.1, r3.2, cmove_combat R' ctr cpy dest tg' legal X _ _⟩
-  by unfold FCOK; rw [he]; exact hf
+    (he : s2.cc = fcAct R' ctr cpy dest tg' legal X ap m cc) (hi : Inv cc.c) (h6 : Valid₆ cc.c.ps.s) : FCOK s2 := by
+  unfold FCOK
+  rw [he]
+  exact fcAct_ok R' ctr cpy dest tg' legal X ap m cc hi h6
 
 /-- fcstep_ok, step-advance half (split off R16: the whole tree went over 8M heartbeats) -/
 theorem fcstep_ok_done (R ctr cpy dest tgt legal X a) (s : FC) (i : FIn) (h : FCOK s)

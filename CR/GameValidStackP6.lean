@@ -637,6 +637,23 @@ theorem payChain_back {pl : Nat} {g g' : Game} (hc : PayChain pl g g') : Keeps g
   | refl _ => exact fun o ho hz => ⟨o, ho, rfl, hz⟩
   | step e g g' _ _ ih => exact keeps_trans _ _ _ ih (EffI.back e g)
 
+/-- Committing a successful payment keeps both directions of stack
+consistency when the payment leaves the stack entries in place. -/
+theorem payChain_setGame_ok {pl : Nat} {c : CS} {g' : Game}
+    (paid : PayChain pl c.ps.s.g g') (h : Inv c) (h6 : Valid₆ c.ps.s) :
+    Inv (setGame (tokGone g') c) ∧ Valid₆ (setGame (tokGone g') c).ps.s := by
+  obtain ⟨valid, keeps, zones⟩ := payChain_ok paid h.1 h.2.1.2.1
+  refine ⟨⟨tokGone_valid g' valid, ⟨?_, tokGone_v5 g' zones, h.2.1.2.2⟩, tokGone_tokens g'⟩, ?_⟩
+  · intro entry onStack spell
+    obtain ⟨o, present, id, zone⟩ := h.2.1.1 entry onStack spell
+    obtain ⟨o', present', id', zone'⟩ := keeps_trans _ _ _ keeps (tokGone_keeps g' zones) o present zone
+    exact ⟨o', present', id'.trans id, zone'⟩
+  · intro o present zone
+    obtain ⟨old, oldPresent, id, oldZone⟩ :=
+      keeps_trans _ _ _ (tokGone_back g') (payChain_back paid) o present zone
+    have listed := h6 old oldPresent oldZone
+    rwa [id] at listed
+
 theorem wardPay_inv (R : Rules) (c : CS) (h : Inv c) : Inv (wardPay R c) := by
   rcases wardPay_cases R c with e | ⟨x, rest, P, S, pl, g', hst, hw, hc, e⟩
   · rw [e]; exact h
